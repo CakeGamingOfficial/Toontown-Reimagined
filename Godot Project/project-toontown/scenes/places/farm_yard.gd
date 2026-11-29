@@ -6,7 +6,6 @@ extends RefCounted
 
 const _TT := "res://assets/neighborhoods/toontown_central/toontown_central.glb"
 const _PICNIC := "res://assets/neighborhoods/acorn_acres/picnic_tables.glb"
-const _CHECKER := "res://assets/neighborhoods/acorn_acres/checker_game.glb"
 
 const _GRASS := Color(0.42, 0.74, 0.28)
 const _PATH := Color(0.78, 0.64, 0.38)
@@ -16,7 +15,6 @@ const _RED := Color(0.86, 0.22, 0.16)
 const _ROOF := Color(0.62, 0.14, 0.12)
 const _WHITE := Color(0.96, 0.95, 0.9)
 const _WATER := Color(0.28, 0.62, 0.86)
-const _HAY := Color(0.86, 0.72, 0.28)
 
 # Panda Z-up on the Central export becomes Godot Y-up.
 const _UPRIGHT := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
@@ -35,6 +33,7 @@ const _CLOTHES := "res://assets/neighborhoods/funny_farm/FF_ClothingShop.glb"
 const _HQ_MODEL := "res://assets/neighborhoods/funny_farm/FF_ToonHQ.glb"
 const _GAZEBO := "res://assets/neighborhoods/funny_farm/FF_Gazebo.glb"
 const _FLOWERS := "res://assets/neighborhoods/funny_farm/FF_Flowers.glb"
+const _HAYBALE := "res://assets/neighborhoods/funny_farm/FF_Haybale.glb"
 const _WINDMILL := "res://assets/neighborhoods/funny_farm/FF_Windmill.glb"
 const _MILL_SCALE := 14.0
 const _SHOP_SCALE := 16.0
@@ -782,7 +781,6 @@ static func _games(zone: Node3D) -> void:
 	var index := 0
 	while index < spots.size():
 		_prop(zone, _PICNIC, "FarmPicnic", spots[index], 1.0)
-		_prop(zone, _CHECKER, "FarmChecker", spots[index] + Vector3(0.0, 1.2, 0.0), 0.6)
 		index += 1
 
 
@@ -878,10 +876,23 @@ static func _signpost(zone: Node3D) -> void:
 
 
 static func _hay(zone: Node3D) -> void:
-	var spots: Array[Vector3] = [Vector3(64.0, 0.8, 28.0), Vector3(-36.0, 0.8, 48.0), Vector3(36.0, 0.8, -28.0)]
+	var packed := load(_HAYBALE) as PackedScene
+	if packed == null:
+		return
+	var spots: Array[Vector3] = [Vector3(64.0, 0.0, 28.0), Vector3(-36.0, 0.0, 48.0), Vector3(36.0, 0.0, -28.0)]
 	var index := 0
 	while index < spots.size():
-		zone.add_child(_pad(Vector3(6.0, 1.6, 3.0), spots[index], _HAY, "HayBale"))
+		var bale := packed.instantiate() as Node3D
+		if bale != null:
+			bale.name = "HayBale"
+			bale.set_meta("no_solid", true)
+			bale.rotation.y = float(index) * 0.8
+			# The mesh floor is at local y=-0.301. The scale is meters to feet.
+			bale.scale = Vector3(_FENCE_SCALE, _FENCE_SCALE, _FENCE_SCALE)
+			bale.position = spots[index] + Vector3(0.0, 0.301 * _FENCE_SCALE, 0.0)
+			_PAINT.paint(bale)
+			_mesh_solid(bale)
+			zone.add_child(bale)
 		index += 1
 
 

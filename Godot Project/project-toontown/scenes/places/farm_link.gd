@@ -7,6 +7,8 @@ extends RefCounted
 ## A shaft's name is the zone it comes out in.
 
 const _GLB := "res://assets/neighborhoods/donalds_dreamland/donalds_dreamland.glb"
+const _FF_SIGN := "res://assets/neighborhoods/funny_farm/FF_PlaygroundSign.glb"
+const _FF_SIGN_LEFT := "res://assets/neighborhoods/funny_farm/FF_PlaygroundSign_Left.glb"
 const _SOURCE := "linktunnel_dl_9101_DNARoot"
 const _TT_GLB := "res://assets/neighborhoods/toontown_central/toontown_central.glb"
 const _TT_SOURCE := "linktunnel_tt_2226_DNARoot"
@@ -37,7 +39,7 @@ static func _farm(host: Node3D) -> void:
 		return
 	preload("res://scenes/places/farm_yard.gd").build(zone)
 	# South gate, on the main-entrance path. Walking out runs north into the playground.
-	_barn_gate(zone, "linktunnel_ff_7100_DNARoot", Vector3(0.0, 0.0, 154.0), Vector3(0.0, 0.0, -1.0), "FUNNY FARMS", "PLAYGROUND")
+	_barn_gate(zone, "linktunnel_ff_7100_DNARoot", Vector3(0.0, 0.0, 154.0), Vector3(0.0, 0.0, -1.0), "BARNYARD BOULEVARD", "FUNNY FARMS")
 	# Barn Street is the west end of the ring. Orchard Street is the east end.
 	# Neither is an exit yet.
 	_barn_gate(zone, "farm_barn_west", Vector3(-136.0, 0.0, -2.0), Vector3(1.0, 0.0, 0.0), "BARN STREET", "")
@@ -65,16 +67,99 @@ static func _pillow(host: Node3D) -> void:
 	var pillow := host.find_child("pillow_main", true, false) as Node3D
 	if pillow == null:
 		return
-	# Middle of the headboard, on the bed, shoved back against the near wall.
-	# The Toon HQ is off the pillow's right side, so the mouth opens +X.
-	var mouth := Vector3(-12.0, 1.6, -64.0)
+	# The pillow fills x -120..-58, y -15..1.6, z -59..58. The west face is the
+	# headboard. The arch is 34 deep, so the mouth sits on the bed and the
+	# back of the shaft meets the wall. It opens east, toward the playground.
+	var mouth := Vector3(-86.0, 1.6, -0.4)
 	_shaft(pillow, "linktunnel_dl_9300_DNARoot", mouth, Vector3(1.0, 0.0, 0.0))
 	var placed := pillow.find_child("linktunnel_dl_9300_DNARoot", true, false)
 	if placed != null:
 		_solidify(placed)
+	# Melodyland posts flank a mouth about 16 to each side, a step in front.
+	_post_signs(pillow, mouth, Vector3(1.0, 0.0, 0.0))
 
 
-static func _shaft(parent: Node, link_name: String, mouth_at: Vector3, out_dir: Vector3, source: Node3D = null) -> void:
+## Two Funny Farms posts, standing like the Melodyland signs at Lullaby Lane.
+## Both boards face out of the tunnel. Mirroring the mesh turns the letters
+## backwards, so each post is spun instead and the glove stays on the model.
+static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3) -> void:
+	var packed := load(_FF_SIGN) as PackedScene
+	var packed_left := load(_FF_SIGN_LEFT) as PackedScene
+	if packed == null or packed_left == null:
+		return
+	var out := out_dir
+	out.y = 0.0
+	if out.length_squared() < 0.01:
+		return
+	out = out.normalized()
+	var side := out.cross(Vector3.UP)
+	# Melodyland posts are about 7 tall. The imported sign already carries
+	# the glTF scale, so this fit is only the rest of the way there.
+	var fit := 6.95 / (0.789 * 1.8376)
+	var at := mouth + out * 1.5
+	at.y = mouth.y
+	# Both boards face out. The glove model on +X is the viewer's left post.
+	# The other post uses the left-pointing model so its glove aims at the arch.
+	var face := Basis(Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0), Vector3(1.0, 0.0, 0.0))
+	_one_post(parent, packed, at + side * 16.0, fit, face)
+	_one_post(parent, packed_left, at - side * 16.0, fit, face)
+
+
+static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: float, face: Basis) -> void:
+	var sign := packed.instantiate() as Node3D
+	if sign == null:
+		return
+	sign.name = "PlaygroundSign"
+	parent.add_child(sign)
+	sign.global_transform = Transform3D(face.scaled(Vector3(fit, fit, fit)), at)
+	var ground := at.y
+	parent.get_tree().process_frame.connect(_plant_post.bind(sign, ground), CONNECT_ONE_SHOT)
+
+
+## The imported sign keeps its own lift. Wait a frame so the pillow collision
+## exists, then drop the base onto whatever is under it.
+static func _plant_post(sign: Node3D, ground: float) -> void:
+	if not is_instance_valid(sign):
+		return
+	var low := _mesh_min_y(sign)
+	if low > 1.0e7:
+		_solidify(sign)
+		return
+	sign.global_position.y += _floor_y(sign, ground) - low
+	_solidify(sign)
+
+
+static func _floor_y(sign: Node3D, fallback: float) -> float:
+	var world := sign.get_world_3d()
+	if world == null:
+		return fallback
+	var space := world.direct_space_state
+	if space == null:
+		return fallback
+	var from := sign.global_position + Vector3(0.0, 40.0, 0.0)
+	var to := sign.global_position + Vector3(0.0, -40.0, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collide_with_areas = false
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return fallback
+	return hit.position.y
+
+
+static func _mesh_min_y(node: Node3D) -> float:
+	var low := 1.0e8
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh != null:
+			var box := mesh_node.global_transform * mesh_node.mesh.get_aabb()
+			low = minf(low, box.position.y)
+	for child in node.get_children():
+		if child is Node3D:
+			low = minf(low, _mesh_min_y(child as Node3D))
+	return low
+
+
+static func _shaft(parent: Node, link_name: String, mouth_at: Vector3, out_dir: Vector3, source: Node3D = null, top := "", bottom := "") -> void:
 	if parent.get_node_or_null(link_name) != null or parent.find_child(link_name, true, false) != null:
 		return
 	var template: Node3D = source
@@ -86,7 +171,7 @@ static func _shaft(parent: Node, link_name: String, mouth_at: Vector3, out_dir: 
 	tunnel.name = link_name
 	parent.add_child(tunnel)
 	# The copied shaft still wears its original street name.
-	_lettering(tunnel, link_name)
+	_lettering(tunnel, link_name, top, bottom)
 	_seat_mouth(tunnel, mouth_at, out_dir)
 
 
@@ -173,7 +258,7 @@ static func _mouth(node: Node) -> Node3D:
 
 ## The baked sign is two Mickey lines: the place you come out, then its hood.
 ## Both sit on the mouth plane, local Y 95, centered on local X 60.
-static func _lettering(tunnel: Node3D, link_name: String) -> void:
+static func _lettering(tunnel: Node3D, link_name: String, top := "", bottom := "") -> void:
 	var zone := 0
 	for part in link_name.split("_"):
 		if part.is_valid_int():
@@ -193,10 +278,16 @@ static func _lettering(tunnel: Node3D, link_name: String) -> void:
 	elif zone == 9000:
 		street = "Playground"
 		hood = "Donald's Dreamland"
-	if street == "":
+	if street == "" and top == "":
 		return
+	# Dreamland arches keep Donald's picture. The two yellow lines name the exit.
+	var keep_picture := hood == "Donald's Dreamland"
+	if top != "":
+		street = top
+	if bottom != "":
+		hood = bottom
 	# The imported shaft names the letter mesh baseline2, not baseline.
-	_clear_letters(tunnel, hood != "Donald's Dreamland")
+	_clear_letters(tunnel, not keep_picture)
 	# The plaque is the XZ card at local Y 95. The cream inside the red
 	# border is about 14 wide, so a long name has to shrink to stay on it.
 	_line(tunnel, street, Vector3(60.0, 95.4, 23.3), 1.6, 14.0)

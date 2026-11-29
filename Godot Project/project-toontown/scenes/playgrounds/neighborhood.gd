@@ -68,6 +68,7 @@ func _ready() -> void:
 	if preload("res://scenes/interiors/shop_door.gd").street_zone(scene_file_path) != 0:
 		preload("res://scenes/interiors/shop_door.gd").prepare(self)
 	preload("res://scenes/playgrounds/playground_collision.gd").finish(self, false)
+	preload("res://scenes/playgrounds/classic_roam.gd").place(self)
 	if scene_file_path.ends_with("daisy_gardens.tscn"):
 		preload("res://scenes/playgrounds/playground_butterflies.gd").place(self)
 		preload("res://scenes/playgrounds/playground_flower.gd").place(self)

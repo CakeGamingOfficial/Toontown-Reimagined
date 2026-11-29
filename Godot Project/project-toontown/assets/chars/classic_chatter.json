@@ -1,0 +1,192 @@
+{
+  "mickey": {
+    "greet": [
+      "Welcome to Toontown Central.",
+      "Hi, my name is Mickey. What's yours?"
+    ],
+    "comment": [
+      "Hey, have you seen Donald?",
+      "I'm going to go watch the fog roll in at Donald's Dock.",
+      "If you see my pal Goofy, say hi to him for me.",
+      "I hear Daisy has planted some new flowers in her garden."
+    ],
+    "bye": [
+      "I'm going to MelodyLand to see Minnie!",
+      "Gosh, I'm late for my date with Minnie!",
+      "Looks like it's time for Pluto's dinner.",
+      "I think I'll go swimming at Donald's Dock.",
+      "It's time for a nap. I'm going to Dreamland."
+    ]
+  },
+  "minnie": {
+    "greet": [
+      "Welcome to Melodyland.",
+      "Hi, my name is Minnie. What's yours?"
+    ],
+    "comment": [
+      "The hills are alive with the sound of music!",
+      "You have a cool outfit, %.",
+      "Hey, have you seen Mickey?",
+      "If you see my friend Goofy, say hi to him for me.",
+      "Wow, there are lots of Cogs near Donald's Dreamland.",
+      "I heard it's foggy at the Donald's Dock.",
+      "Be sure and try the maze in Daisy Gardens.",
+      "I think I'll go catch some tunes.",
+      "Hey %, look at that over there.",
+      "I love the sound of music.",
+      "I bet you didn't know Melodyland is also called TuneTown!  Hee Hee!",
+      "I love to play the Matching Game. Do you?",
+      "I like to make people giggle.",
+      "Boy, trotting around in heels all day is hard on your feet!",
+      "Nice shirt, %.",
+      "Is that a jellybean on the ground?"
+    ],
+    "bye": [
+      "Gosh, I'm late for my date with Mickey!",
+      "Looks like it's time for Pluto's dinner.",
+      "It's time for a nap. I'm going to Dreamland."
+    ]
+  },
+  "daisy": {
+    "greet": [
+      "Welcome to my garden!",
+      "Hello, I'm Daisy. What's your name?",
+      "It's so nice to see you %!"
+    ],
+    "comment": [
+      "My prize winning flower is at the center of the garden maze.",
+      "I just love strolling through the maze.",
+      "I haven't seen Goofy all day.",
+      "I wonder where Goofy is.",
+      "Have you seen Donald? I can't find him anywhere.",
+      "If you see my friend Minnie, please say \"Hello\" to her for me.",
+      "The better gardening tools you have the better plants you can grow.",
+      "There are far too many Cogs near Donald's Dock.",
+      "Watering your garden every day keeps your plants happy.",
+      "To grow a Pink Daisy plant a yellow and red jellybean together.",
+      "Yellow daisies are easy to grow, just plant a yellow jellybean.",
+      "If you see sand under a plant it needs water or it will wilt!"
+    ],
+    "bye": [
+      "I'm going to Melody Land to see Minnie!",
+      "I'm late for my picnic with Donald!",
+      "I think I'll go swimming at Donald's Dock.",
+      "Oh, I'm a little sleepy. I think I'll go to Dreamland."
+    ]
+  },
+  "donald": {
+    "greet": [
+      "Welcome to Dreamland.",
+      "Hi, my name is Donald. What's yours?"
+    ],
+    "comment": [
+      "Sometimes this place gives me the creeps.",
+      "Be sure and try the maze in Daisy Gardens.",
+      "Oh boy, I'm having a good day.",
+      "Hey, have you seen Mickey?",
+      "If you see my buddy Goofy, say hi to him for me.",
+      "I think I'll go fishing this afternoon.",
+      "Wow, there are lots of Cogs at Donald's Dock.",
+      "Hey, didn't I take you on a boat ride at Donald's Dock?",
+      "I haven't seen Daisy all day.",
+      "I hear Daisy has planted some new flowers in her garden.",
+      "Quack."
+    ],
+    "bye": [
+      "I'm going to Melody Land to see Minnie!",
+      "Gosh, I'm late for my date with Daisy!",
+      "I think I'll go swimming at my dock.",
+      "I think I'll take my boat for a spin at my dock."
+    ]
+  },
+  "goofy": {
+    "greet": [
+      "Welcome to Goofy Speedway.",
+      "Hi, my name is Goofy. What's yours?",
+      "Gawrsh, it's nice to see you %!"
+    ],
+    "comment": [
+      "Boy, I saw a terrific race earlier.",
+      "Watch out for banana peels on the race track!",
+      "Have you upgraded your kart lately?",
+      "We just got in some new rims at the kart shop.",
+      "Hey, have you seen Donald?",
+      "If you see my friend Mickey, say hi to him for me.",
+      "D'oh! I forgot to fix Mickey's breakfast!",
+      "Gawrsh there sure are a lot of Cogs near Donald's Dock.",
+      "At the Brrrgh branch of my Gag Shop, Hypno-Goggles are on sale for only 1 jellybean!",
+      "Goofy's Gag Shops offer the best jokes, tricks, and funnybone-ticklers in all of Toontown!",
+      "At Goofy's Gag Shops, every pie in the face is guaranteed to make a laugh or you get your jellybeans back!"
+    ],
+    "bye": [
+      "I'm going to Melody Land to see Mickey!",
+      "Gosh, I'm late for my game with Donald!",
+      "I think I'll go swimming at Donald's Dock.",
+      "It's time for a nap. I'm going to Dreamland."
+    ]
+  },
+  "chip": {
+    "pair": "Dale",
+    "greet": [
+      "Welcome to Chip 'n Dale's Acorn Acres!",
+      "Hello, I'm Chip. What's your name?",
+      "No, I'm Chip.",
+      "It's so nice to see you %!",
+      "We are Chip and Dale!"
+    ],
+    "comment": [
+      "I like golf.",
+      "We have the best acorns in Toontown.",
+      "The golf holes with volcanoes are the most challenging for me."
+    ],
+    "bye": [
+      "We're going to the The Brrrgh and play with Pluto.",
+      "We'll visit Donald and fix him.",
+      "I think I'll go swimming at Donald's Dock.",
+      "Oh, I'm a little sleepy. I think I'll go to Dreamland."
+    ]
+  },
+  "dale": {
+    "echo": true,
+    "greet": [
+      "It's so nice to see you %!",
+      "Hello, I'm Dale. What's your name?",
+      "Hi I'm Chip.",
+      "Welcome to Chip 'n Dale's Acorn Acres!",
+      "We are Chip and Dale!"
+    ],
+    "comment": [
+      "I like picnics.",
+      "Acorns are tasty, try some.",
+      "Those windmills can be hard too."
+    ],
+    "bye": [
+      "Hihihi Pluto is fun to play with.",
+      "Yeah, let's fix Donald.",
+      "A swim sounds refreshing.",
+      "I'm getting tired and could use a nap."
+    ]
+  },
+  "oswald": {
+    "greet": [
+      "Welcome to Funny Farm.",
+      "Hi, my name is Oswald. What's yours?",
+      "It's so nice to see you %!"
+    ],
+    "comment": [
+      "Have you been down the cow slide yet?",
+      "The windmill is my favorite spot on the farm.",
+      "If you see my pal Mickey, say hi to him for me.",
+      "I hear Daisy has planted some new flowers in her garden.",
+      "Hey, have you seen Donald?",
+      "Wow, there are lots of Cogs near Donald's Dock."
+    ],
+    "bye": [
+      "I'm going to Melodyland to see Minnie!",
+      "Gosh, I'm late for my date with Ortensia!",
+      "I think I'll go swimming at Donald's Dock.",
+      "It's time for a nap. I'm going to Dreamland.",
+      "See you later, %!"
+    ]
+  }
+}
