@@ -77,6 +77,7 @@ const _SCENES := {
 	4000: "res://assets/neighborhoods/minnies_melodyland/minnies_melodyland.glb",
 	5000: "res://assets/neighborhoods/daisy_gardens/daisy_gardens.glb",
 	9000: "res://assets/neighborhoods/donalds_dreamland/donalds_dreamland.glb",
+	7000: "res://assets/neighborhoods/funny_farm/FF_playground.glb",
 }
 
 var _subjects: Array[ToonActor] = []

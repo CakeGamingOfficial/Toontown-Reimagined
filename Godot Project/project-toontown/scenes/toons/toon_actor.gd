@@ -347,9 +347,25 @@ func _ensure_lod(lod: int) -> bool:
 	return true
 
 
+func wear_disguise() -> void:
+	disguised = true
+	# putOnSuit parents the head on joint_head. Look pitch would stare at the floor.
+	_look_enabled = false
+	_looking = false
+	_pitch = 0.0
+	_show_body(_wanted_lod())
+
+
+func refresh_disguise() -> void:
+	if not disguised:
+		return
+	_show_body(_wanted_lod())
+
+
 func drop_disguise() -> void:
 	disguised = false
 	_shown = -1
+	_look_enabled = true
 	_show_body(_wanted_lod())
 
 
@@ -3054,7 +3070,7 @@ func _load_closed_eyes() -> Texture2D:
 
 
 func _tick_look(delta: float) -> void:
-	if _head_emote != "" or not is_instance_valid(_look) or not _look_enabled:
+	if disguised or _head_emote != "" or not is_instance_valid(_look) or not _look_enabled:
 		return
 	if not _looking:
 		_look_wait -= delta

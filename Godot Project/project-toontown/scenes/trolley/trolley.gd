@@ -47,6 +47,7 @@ var _place := ""
 var _seat_wait := 0.0
 var _exiting := false
 var _exit_age := 0.0
+var _board_lock := 0.0
 var _cam_from := Vector3.ZERO
 var _look_from := Vector3.ZERO
 var _cam_blend := 1.0
@@ -69,7 +70,12 @@ func setup(host: Node) -> bool:
 	_collect(_car, "key", _keys, _key_rest)
 	_collect(_car, "front_wheels", _front, _front_rest)
 	_collect(_car, "back_wheels", _back, _back_rest)
-	_car.position.x = _rest.x - 35.0
+	if _car.has_meta("trolley_skip_enter") and bool(_car.get_meta("trolley_skip_enter")):
+		_car.position = _rest
+		_mode = "wait"
+		_age = 0.0
+	else:
+		_car.position.x = _rest.x - _travel()
 	_clock = Label3D.new()
 	_clock.name = "TrolleyClock"
 	_clock.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -79,20 +85,21 @@ func setup(host: Node) -> bool:
 	_clock.pixel_size = 0.05
 	_clock.outline_size = 10
 	_clock.outline_modulate = Color(0.2, 0.0, 0.0)
-	_clock.position = Vector3(15.86, 13.82, 11.68)
+	_clock.position = _dna(Vector3(15.86, 13.82, 11.68))
 	_clock.visible = false
 	if _station != null:
 		_station.add_child(_clock)
 	_build_exit()
 	_build_fog()
-	_mode = "enter"
-	_age = 0.0
-	_play(AWAY_SFX)
+	if _mode != "wait":
+		_mode = "enter"
+		_age = 0.0
+		_play(AWAY_SFX)
 	return true
 
 
 func can_board() -> bool:
-	return _car != null and not _departing and (_mode == "wait" or _mode == "countdown") and not _aboard and not _seats_full()
+	return _car != null and _board_lock <= 0.0 and not _departing and (_mode == "wait" or _mode == "countdown") and not _aboard and not _seats_full()
 
 
 ## Trolley.enterBoarding parents the camera to the car and holds it there
@@ -104,10 +111,10 @@ func holds_camera() -> bool:
 func near(body: Node3D) -> bool:
 	if _car == null or body == null:
 		return false
-	var door := _car.global_transform * Vector3(-8.0, 0.0, 1.2)
+	var door := _board_global()
 	var offset := body.global_position - door
 	offset.y = 0.0
-	if offset.length() > _REACH:
+	if offset.length() > _board_reach():
 		return false
 	return body.global_position.y >= door.y - 2.5
 
@@ -141,12 +148,14 @@ func board(body: CharacterBody3D, actor: Node3D) -> bool:
 func tick(delta: float) -> void:
 	if _car == null:
 		return
+	if _board_lock > 0.0:
+		_board_lock = maxf(_board_lock - delta, 0.0)
 	if _aboard:
 		_cam_blend = minf(_cam_blend + delta / BOARD_CAM, 1.0)
 	if _mode == "enter":
 		_age += delta
 		var t := clampf(_age / ENTER_TIME, 0.0, 1.0)
-		_roll(_ease_out(t), ENTER_TIME, 35.0)
+		_roll(_ease_out(t), ENTER_TIME, _travel())
 		if t >= 1.0:
 			_mode = "wait"
 			_car.position = _rest
@@ -164,7 +173,7 @@ func tick(delta: float) -> void:
 	elif _mode == "leave":
 		_age += delta
 		var t := clampf(_age / EXIT_TIME, 0.0, 1.0)
-		_roll(_ease_in(t), EXIT_TIME, 35.0)
+		_roll(_ease_in(t), EXIT_TIME, _travel())
 		_place_rider(delta)
 		if t >= 1.0 and not _departing:
 			_departing = true
@@ -198,8 +207,9 @@ func _go_play() -> void:
 
 
 func _roll(t: float, seconds: float, distance: float) -> void:
-	var start := _rest.x - 35.0 if _mode == "enter" else _rest.x
-	var end := _rest.x if _mode == "enter" else _rest.x + 35.0
+	var span := _travel()
+	var start := _rest.x - span if _mode == "enter" else _rest.x
+	var end := _rest.x if _mode == "enter" else _rest.x + span
 	_car.position.x = lerpf(start, end, t)
 	var key_angle := deg_to_rad(float(int(round(seconds))) * 360.0 * t)
 	var wheel_angle := deg_to_rad(distance / (2.0 * PI * 0.95) * 360.0 * t)
@@ -213,22 +223,22 @@ func _roll(t: float, seconds: float, distance: float) -> void:
 func aim(camera: Camera3D) -> void:
 	if camera == null or _car == null:
 		return
-	var dest := _car.global_transform * Vector3(-35.0, 0.0, 8.0)
-	var look := _car.global_transform * Vector3(0.0, 0.0, 8.0)
+	var dest := _camera_dest()
+	var look := _camera_look()
 	var t := clampf(_cam_blend, 0.0, 1.0)
 	var pos := _cam_from.lerp(dest, t)
 	var focus := _look_from.lerp(look, t)
 	# Trolley.enterTrolleyLeaving swings beside the car over 3 seconds.
 	if _leave_blend > 0.0:
 		var u := _ease_in_out(clampf(_leave_blend, 0.0, 1.0))
-		var beside := _car.global_transform * Vector3(0.0, 18.55, 3.75)
-		var beside_look := _car.global_transform * Vector3(0.0, -4.0, 3.75)
+		var beside := _camera_leave_pos()
+		var beside_look := _camera_leave_look()
 		pos = pos.lerp(beside, u)
 		focus = focus.lerp(beside_look, u)
 	camera.global_position = pos
 	if camera.global_position.distance_squared_to(focus) > 0.04:
-		var up := _car.global_basis.z
-		if up.dot(Vector3.UP) < 0.0:
+		var up := Vector3.UP if _y_up_car() else _car.global_basis.z
+		if not _y_up_car() and up.dot(Vector3.UP) < 0.0:
 			up = -up
 		camera.look_at(focus, up if up.length_squared() > 0.01 else Vector3.UP)
 
@@ -237,8 +247,8 @@ func _remember_camera() -> void:
 	_cam_blend = 0.0
 	var camera := _host._camera as Camera3D if _host != null else null
 	if camera == null or _car == null:
-		_cam_from = _car.global_transform * Vector3(-35.0, 0.0, 8.0) if _car != null else Vector3.ZERO
-		_look_from = _car.global_transform * Vector3(0.0, 0.0, 8.0) if _car != null else Vector3.FORWARD
+		_cam_from = _camera_dest() if _car != null else Vector3.ZERO
+		_look_from = _camera_look() if _car != null else Vector3.FORWARD
 		return
 	_cam_from = camera.global_position
 	_look_from = _cam_from - camera.global_basis.z * 12.0
@@ -355,14 +365,20 @@ func _drop_off() -> void:
 	_stand(0.016)
 	ToonNet.release_trolley_seat(_place)
 	_seat = -1
+	_board_lock = 1.5
 	if _host != null:
 		_host._locked = false
 
 
 func _off_point() -> Vector3:
-	if _station == null or _body == null:
-		return _body.global_position if _body != null else Vector3.ZERO
-	return _station.global_transform * Vector3(21.0 - float(maxi(_seat, 0)) * 3.0, -5.0, 0.2)
+	if _body == null:
+		return Vector3.ZERO
+	var mark := _car.find_child("trolley_exit", true, false) as Node3D if _car != null else null
+	if mark != null:
+		return mark.global_position
+	if _station == null:
+		return _body.global_position
+	return _station.global_transform * _dna(Vector3(21.0 - float(maxi(_seat, 0)) * 3.0, -5.0, 0.2))
 
 
 func _seat_local(age: float, length: float) -> Vector3:
@@ -374,17 +390,14 @@ func _seat_local(age: float, length: float) -> Vector3:
 	return _seat_point()
 
 
-## fillSlot spreads the bench by 3. Seat 0 is the original single seat.
-func _along() -> float:
-	return -4.5 + float(clampi(_seat, 0, 3)) * 3.0
-
-
 func _seat_point() -> Vector3:
-	return Vector3(-3.9, _along(), 3.0)
+	var row := -4.5 + float(clampi(_seat, 0, 3)) * 3.0
+	return _mark_local("trolley_seat", _dna(Vector3(-3.9, row, 3.0)))
 
 
 func _step_point() -> Vector3:
-	return Vector3(-5.0, _along(), 1.4)
+	var row := -4.5 + float(clampi(_seat, 0, 3)) * 3.0
+	return _mark_local("trolley_step", _dna(Vector3(-5.0, row, 1.4)))
 
 
 func _place_name() -> String:
@@ -483,7 +496,7 @@ func _approach_heading() -> float:
 func _sit_heading() -> float:
 	if _car == null or _host == null:
 		return 0.0
-	var ahead := -_car.global_basis.x
+	var ahead := _car.global_basis.z if _y_up_car() else -_car.global_basis.x
 	ahead.y = 0.0
 	if ahead.length_squared() < 0.0001:
 		return 0.0
@@ -639,10 +652,12 @@ func _paint_fog() -> void:
 		return
 	var traveled := _car.position.x - _rest.x
 	var amount := 0.0
+	var start := 15.0 * _unit()
+	var span := 7.0 * _unit()
 	if _mode == "enter":
-		amount = clampf((-15.0 - traveled) / 7.0, 0.0, 1.0)
+		amount = clampf((-start - traveled) / span, 0.0, 1.0)
 	elif _mode == "leave":
-		amount = clampf((traveled - 15.0) / 7.0, 0.0, 1.0)
+		amount = clampf((traveled - start) / span, 0.0, 1.0)
 	_fog.color.a = amount
 
 
@@ -667,6 +682,88 @@ func _ease_out(t: float) -> float:
 
 func _ease_in(t: float) -> float:
 	return t * t * t
+
+
+## DNA stations were modeled in Panda feet. A smaller custom car sets
+## trolley_unit on trolley_car (see farm_yard.gd).
+func _unit() -> float:
+	if _car != null and _car.has_meta("trolley_unit"):
+		return float(_car.get_meta("trolley_unit"))
+	return 1.0
+
+
+func _travel() -> float:
+	return 35.0 * _unit()
+
+
+func _dna(point: Vector3) -> Vector3:
+	var p := point
+	# Panda DNA props carry Z-up offsets. Godot glTF cars use Y-up in car space.
+	if _y_up_car():
+		p = Vector3(point.x, point.z, point.y)
+	return p * _unit()
+
+
+func _y_up_car() -> bool:
+	return _car != null and _car.has_meta("trolley_y_up") and bool(_car.get_meta("trolley_y_up"))
+
+
+func _mark_local(name: String, fallback: Vector3) -> Vector3:
+	if _car == null:
+		return fallback
+	var mark := _car.find_child(name, true, false) as Node3D
+	if mark == null:
+		return fallback
+	return _car.global_transform.affine_inverse() * mark.global_position
+
+
+func _camera_global(name: String, dna_fallback: Vector3) -> Vector3:
+	if _car == null:
+		return Vector3.ZERO
+	var mark := _car.find_child(name, true, false) as Node3D
+	if mark != null:
+		return mark.global_position
+	return _car.global_transform * _dna(dna_fallback)
+
+
+func _camera_dest() -> Vector3:
+	return _camera_global("trolley_cam", Vector3(-35.0, 0.0, 8.0))
+
+
+func _camera_look() -> Vector3:
+	var mark := _car.find_child("trolley_cam_look", true, false) as Node3D if _car != null else null
+	if mark != null:
+		return mark.global_position
+	var seat := _car.find_child("trolley_seat", true, false) as Node3D if _car != null else null
+	if _y_up_car() and seat != null:
+		return seat.global_position + Vector3(0.0, 0.8, 0.0)
+	return _camera_global("trolley_cam_look", Vector3(0.0, 0.0, 8.0))
+
+
+func _camera_leave_pos() -> Vector3:
+	if _y_up_car():
+		var base := _camera_dest()
+		return base + Vector3(0.0, 4.0, 0.0)
+	return _car.global_transform * _dna(Vector3(0.0, 18.55, 3.75))
+
+
+func _camera_leave_look() -> Vector3:
+	if _y_up_car():
+		return _camera_look()
+	return _car.global_transform * _dna(Vector3(0.0, -4.0, 3.75))
+
+
+func _board_global() -> Vector3:
+	var mark := _car.find_child("trolley_board", true, false) as Node3D
+	if mark != null:
+		return mark.global_position
+	return _car.global_transform * _dna(Vector3(-8.0, 0.0, 1.2))
+
+
+func _board_reach() -> float:
+	if _car != null and _car.has_meta("trolley_reach"):
+		return float(_car.get_meta("trolley_reach"))
+	return maxf(_REACH * _unit(), _REACH)
 
 
 func _play(path: String) -> void:

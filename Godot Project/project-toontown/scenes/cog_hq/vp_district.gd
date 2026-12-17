@@ -306,6 +306,8 @@ static func _amount(kind: String) -> int:
 		amount = 2
 	elif kind == "swat":
 		amount = 5
+	elif kind == "fence":
+		amount = 1
 	if _nerfed():
 		amount = maxi(int(round(float(amount) * 0.5)), 1)
 	return amount

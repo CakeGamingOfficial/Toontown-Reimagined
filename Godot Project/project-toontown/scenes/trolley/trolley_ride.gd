@@ -10,7 +10,7 @@ const _RULES_PANEL := preload("res://assets/gui/rules/minigame-rules-panel.png")
 const _PLAY_UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
 const _PLAY_DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
 const _PLAY_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
-const _ZONES: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000]
+const _ZONES: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000, 7000]
 const _GAMES: Array[Dictionary] = [
 	{"id": 2, "script": "res://scenes/trolley/game_cannon.gd", "music": "res://assets/audio/bgm/MG_cannon_game.ogg", "loop": true, "volume": 0.8},
 	{"id": 5, "script": "res://scenes/trolley/game_ring.gd", "music": "res://assets/audio/bgm/MG_toontag.ogg", "loop": false, "volume": 0.8},
@@ -417,7 +417,9 @@ func _reward(raw: int) -> void:
 	# getScoreMult, then the jellybean holiday. They stack. The cap is 255.
 	# Trolley Tracks reports hasScoreMult 0, so its beans skip the safezone scale.
 	var zone := 1.0
-	if _game == null or not bool(_game.get("flat_score")):
+	# Trolley Tracks sets flat_score. Every other game leaves it unset, and
+	# bool() has no constructor for that null.
+	if _game == null or _game.get("flat_score") != true:
 		zone = _multiplier()
 	var paid := clampi(int(round(float(raw) * zone * float(_HOLIDAYS.bean_scale("trolley")))), 0, 255)
 	ToonNet.finish_trolley(paid)
@@ -492,6 +494,10 @@ func _seal_round() -> void:
 
 func _quiet(node: Node) -> void:
 	for child in node.get_children():
+		# The shop stays on this ride. SpeedChat's click lives here, and freeing
+		# it makes the next button press read a dead stream.
+		if str(child.name) == "SpeedChat":
+			continue
 		_quiet(child)
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.queue_free()

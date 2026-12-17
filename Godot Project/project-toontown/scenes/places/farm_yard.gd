@@ -20,10 +20,13 @@ const _WATER := Color(0.28, 0.62, 0.86)
 const _UPRIGHT := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 
 static var _central: Node
+static var _fence_post_bottom: float = -1.0
+static var _fence_panel_bottom: float = -1.0
 
 
-const _GATE := "res://assets/neighborhoods/funny_farm/FF_Tunnel.glb"
+const _GATE := "res://assets/neighborhoods/funny_farm/FF_Tunnel_Central_Opening.glb"
 const _GATE_SCALE := 18.0
+const _CENTRAL_OPENING_SIGN_LIFT := 0.9394
 const _SLIDE := "res://assets/neighborhoods/funny_farm/CowSlide.glb"
 const _SLIDE_SCALE := 10.0
 const _GROUND := "res://assets/neighborhoods/funny_farm/FF_playground.glb"
@@ -35,13 +38,26 @@ const _GAZEBO := "res://assets/neighborhoods/funny_farm/FF_Gazebo.glb"
 const _FLOWERS := "res://assets/neighborhoods/funny_farm/FF_Flowers.glb"
 const _HAYBALE := "res://assets/neighborhoods/funny_farm/FF_Haybale.glb"
 const _WINDMILL := "res://assets/neighborhoods/funny_farm/FF_Windmill.glb"
+const _TROLLEY := "res://assets/neighborhoods/funny_farm/FF_Trolley.glb"
 const _MILL_SCALE := 14.0
+# Meshy export is ~1 m across; playground units are feet, not barn prop scale.
+const _TROLLEY_SCALE := 4.0
 const _SHOP_SCALE := 16.0
 const _FENCE_END := "res://assets/neighborhoods/funny_farm/funny-farms-fence-end-post.glb"
 const _FENCE_JOIN := "res://assets/neighborhoods/funny_farm/funny-farms-fence-join-post.glb"
 const _FENCE_PANEL := "res://assets/neighborhoods/funny_farm/funny-farms-fence-panel-2m.glb"
 # The pieces are modeled in meters. The playground is in feet.
 const _FENCE_SCALE := 3.28084
+# Same walk line as trees and shop props. No raycast on Grass_Terrain.
+const _LAWN_Y := 0.0
+# Post outer face on the grass rim. Height comes from _level_fence, not pull-in.
+const _FENCE_INSET := 0.4
+# Grass export drops junk verts near the plaza. Only the real lawn counts.
+const _FENCE_MIN_REACH := 40.0
+const _FENCE_FLOOR_MIN := -1.5
+const _FENCE_FLOOR_MAX := 4.6
+# Physics mesh can sit slightly under the painted grass.
+const _FENCE_GROUND_PAD := 0.1
 const _PAINT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
 
 
@@ -66,12 +82,13 @@ static func barn_gate(line_top: String, line_bottom: String) -> Node3D:
 			model.position = Vector3(0.0, -0.58 * _GATE_SCALE, 0.83 * _GATE_SCALE)
 			barn.add_child(model)
 			_mesh_solid(model)
-	# The wood board is just above the arch, under the loft window.
+	# The larger arch shifts the signboard up without changing sign width.
+	var sign_lift := _CENTRAL_OPENING_SIGN_LIFT
 	if line_bottom == "":
-		_tunnel_line(barn, line_top, 14.4, 1.5, 13.0)
+		_tunnel_line(barn, line_top, 14.4 + sign_lift, 1.5, 13.0)
 	else:
-		_tunnel_line(barn, line_top, 15.2, 1.15, 13.0)
-		_tunnel_line(barn, line_bottom, 13.6, 1.15, 12.0)
+		_tunnel_line(barn, line_top, 15.2 + sign_lift, 1.15, 13.0)
+		_tunnel_line(barn, line_bottom, 13.6 + sign_lift, 1.15, 12.0)
 	return barn
 
 
@@ -275,18 +292,23 @@ static func build(zone: Node3D) -> void:
 
 static func _terrain(zone: Node3D) -> void:
 	var packed := load(_GROUND) as PackedScene
-	if packed == null:
-		return
-	var ground := packed.instantiate() as Node3D
-	if ground == null:
-		return
-	ground.name = "FarmGround"
-	var water := ground.find_child("Fishing_Pond_Water", true, false)
-	if water != null:
-		water.name = "fishing_pond"
-	# Materials are white. The pasture, dirt, and pond colors live on the vertices.
-	_PAINT.paint(ground)
-	zone.add_child(ground)
+	if packed != null:
+		var ground := packed.instantiate() as Node3D
+		if ground != null:
+			ground.name = "FarmGround"
+			var water := ground.find_child("Fishing_Pond_Water", true, false)
+			if water != null:
+				water.name = "fishing_pond"
+			# Materials are white. The pasture, dirt, and pond colors live on the vertices.
+			_PAINT.paint(ground)
+			zone.add_child(ground)
+			# The playground collision node already ran, before this ground existed.
+			# Without these shapes the tunnel exit drops the toon through the lawn.
+			_walk_surface(ground)
+			return
+	_ground(zone)
+	_paths(zone)
+	_track(zone)
 
 
 static func _ground(zone: Node3D) -> void:
@@ -299,6 +321,7 @@ static func _ground(zone: Node3D) -> void:
 	disc.position = Vector3(0.0, -0.3, 0.0)
 	disc.name = "FarmLawn"
 	zone.add_child(disc)
+	_mesh_solid(disc)
 	var plaza := CylinderMesh.new()
 	plaza.top_radius = 8.0
 	plaza.bottom_radius = 8.0
@@ -345,17 +368,17 @@ static func _fence(zone: Node3D) -> void:
 		length += ring[step].distance_to(ring[step + 1])
 		step += 1
 	var span := 2.0 * _FENCE_SCALE
-	var bays := maxi(int(round(length / span)), 1)
+	var bays := maxi(int(ceil(length / span)), 1)
 	var spacing := length / float(bays)
 	var points: Array[Vector3] = []
 	var walked := 0.0
 	var next_at := 0.0
 	var cursor := 0
-	while cursor < ring.size() - 1 and points.size() < bays:
+	while cursor < ring.size() - 1:
 		var from: Vector3 = ring[cursor]
 		var to: Vector3 = ring[cursor + 1]
 		var seg := from.distance_to(to)
-		while walked + seg >= next_at and points.size() < bays:
+		while walked + seg >= next_at:
 			var along := 0.0
 			if seg > 0.001:
 				along = (next_at - walked) / seg
@@ -385,7 +408,10 @@ static func _fence(zone: Node3D) -> void:
 				var yaw := atan2(-dir.z, dir.x)
 				_fence_piece(fence, panel_packed, points[index], yaw, true)
 		index += 1
+	_fence_barrier(fence, points, open)
 	zone.add_child(fence)
+	_fence_bend(fence)
+	_level_fence_later(zone)
 
 
 static func _fence_ring(zone: Node3D) -> Array[Vector3]:
@@ -423,20 +449,58 @@ static func _fence_ring(zone: Node3D) -> Array[Vector3]:
 		var reach := sqrt(dx * dx + dz * dz)
 		if reach > bins[slot]:
 			bins[slot] = reach
-			best[slot] = Vector3(point.x, 0.0, point.z)
+			# Outer vertex Y is the visible lawn at that compass point.
+			best[slot] = Vector3(point.x, point.y, point.z)
 		index += 1
+	_fence_fill_ring_bins(bins, best, center)
 	var ring: Array[Vector3] = []
 	bin = 0
 	while bin < best.size():
 		var edge := best[bin]
-		var outward := edge - center
+		var outward_xz := Vector3(edge.x - center.x, 0.0, edge.z - center.z)
 		# Keep the post on the grass, with its outer face on the lawn edge.
-		if outward.length() > 1.0:
-			edge = center + outward.normalized() * (outward.length() - 0.4)
+		if outward_xz.length() > _FENCE_INSET + 0.5:
+			var pull := outward_xz.normalized() * (outward_xz.length() - _FENCE_INSET)
+			edge = Vector3(center.x + pull.x, edge.y, center.z + pull.z)
 		ring.append(edge)
 		bin += 1
 	ring.append(ring[0])
 	return ring
+
+
+static func _fence_bin_rim(bins: PackedFloat32Array, slot: int) -> bool:
+	return bins[slot] >= _FENCE_MIN_REACH
+
+
+static func _fence_nearest_reach(bins: PackedFloat32Array, slot: int) -> float:
+	var step := 1
+	while step < bins.size():
+		var left := (slot - step + bins.size()) % bins.size()
+		var right := (slot + step) % bins.size()
+		var has_l := _fence_bin_rim(bins, left)
+		var has_r := _fence_bin_rim(bins, right)
+		if has_l and has_r:
+			return (bins[left] + bins[right]) * 0.5
+		if has_l:
+			return bins[left]
+		if has_r:
+			return bins[right]
+		step += 1
+	return 140.0
+
+
+static func _fence_fill_ring_bins(bins: PackedFloat32Array, best: Array[Vector3], center: Vector3) -> void:
+	# Broken export leaves bins empty; those used to fall back to the plaza center and open a hole.
+	var slot := 0
+	while slot < bins.size():
+		if _fence_bin_rim(bins, slot):
+			slot += 1
+			continue
+		var reach := _fence_nearest_reach(bins, slot)
+		bins[slot] = reach
+		var ang := TAU * (float(slot) + 0.5) / float(bins.size())
+		best[slot] = Vector3(center.x + cos(ang) * reach, _LAWN_Y, center.z + sin(ang) * reach)
+		slot += 1
 
 
 static func _fence_oval(center: Vector3, radius_x: float, radius_z: float) -> Array[Vector3]:
@@ -445,19 +509,142 @@ static func _fence_oval(center: Vector3, radius_x: float, radius_z: float) -> Ar
 	var index := 0
 	while index <= steps:
 		var ang := TAU * float(index) / float(steps)
-		ring.append(Vector3(center.x + cos(ang) * radius_x, 0.0, center.z + sin(ang) * radius_z))
+		ring.append(Vector3(center.x + cos(ang) * radius_x, _LAWN_Y, center.z + sin(ang) * radius_z))
 		index += 1
 	return ring
 
 
 static func _fence_gap(at: Vector3) -> bool:
+	# out points into the playground. Only the arch is open, not a circle on the hill.
 	var mouths: Array[Vector3] = [Vector3(0.0, 0.0, 154.0), Vector3(-136.0, 0.0, -2.0), Vector3(136.0, 0.0, -4.0)]
+	var outs: Array[Vector3] = [Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0)]
 	var index := 0
 	while index < mouths.size():
-		if at.distance_to(mouths[index]) < 20.0:
+		var out := outs[index]
+		var side := out.cross(Vector3.UP)
+		var offset := at - mouths[index]
+		var across := absf(offset.dot(side))
+		var along := offset.dot(out)
+		# The scaled tunnel arch is about 15 ft wide. Stay clear of the jambs.
+		if across < 12.0 and along > -28.0 and along < 18.0:
 			return true
 		index += 1
 	return false
+
+
+static func _level_fence_later(zone: Node3D) -> void:
+	if Engine.is_editor_hint():
+		return
+	var tree := zone.get_tree()
+	if tree == null:
+		return
+	# Playground trimesh collision is built after farm_link.solidify on the first pass.
+	tree.process_frame.connect(func() -> void:
+		tree.process_frame.connect(_level_fence.bind(zone), CONNECT_ONE_SHOT)
+	, CONNECT_ONE_SHOT)
+
+
+static func _fence_level_excludes(fence: Node3D) -> Array[RID]:
+	var list: Array[RID] = []
+	for node in fence.find_children("*", "StaticBody3D", true, false):
+		list.append((node as StaticBody3D).get_rid())
+	return list
+
+
+static func _fence_floor_y(zone: Node3D, at: Vector3, exclude: Array[RID]) -> float:
+	var world := zone.get_world_3d()
+	if world == null:
+		return _LAWN_Y
+	var space := world.direct_space_state
+	if space == null:
+		return _LAWN_Y
+	var skip: Array[RID] = exclude.duplicate()
+	var best := at.y
+	var best_gap := INF
+	var found := false
+	var tries := 0
+	var from := Vector3(at.x, _FENCE_FLOOR_MAX + 3.0, at.z)
+	var to := Vector3(at.x, _FENCE_FLOOR_MIN - 2.0, at.z)
+	while tries < 16:
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collide_with_areas = false
+		query.collision_mask = 1
+		query.exclude = skip
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var y: float = hit.position.y
+		if y >= _FENCE_FLOOR_MIN and y <= _FENCE_FLOOR_MAX:
+			var gap := absf(y - at.y)
+			if gap < best_gap:
+				best_gap = gap
+				best = y
+				found = true
+		if hit.has("rid"):
+			skip.append(hit.rid)
+		else:
+			break
+		tries += 1
+	if found:
+		return best + _FENCE_GROUND_PAD
+	return at.y
+
+
+static func _level_fence(zone: Node3D) -> void:
+	var fence := zone.find_child("FarmFence", true, false) as Node3D
+	if fence == null:
+		return
+	var exclude := _fence_level_excludes(fence)
+	if _fence_post_bottom < 0.0:
+		var join := load(_FENCE_JOIN) as PackedScene
+		if join != null:
+			_fence_post_bottom = _fence_model_bottom(join)
+	if _fence_panel_bottom < 0.0:
+		var panel := load(_FENCE_PANEL) as PackedScene
+		if panel != null:
+			_fence_panel_bottom = _fence_model_bottom(panel)
+	for child in fence.get_children():
+		if child is Node3D:
+			var piece := child as Node3D
+			if piece.name == "FenceKeep":
+				continue
+			var at := piece.global_position
+			var floor_y := _fence_floor_y(zone, at, exclude)
+			var bottom := _fence_panel_bottom if piece.name == "FencePanel" else _fence_post_bottom
+			if bottom < 0.0:
+				bottom = 0.0
+			piece.global_position = Vector3(at.x, floor_y - bottom, at.z)
+	_fence_bend(fence)
+
+
+static func _fence_model_bottom(packed: PackedScene) -> float:
+	var piece := packed.instantiate() as Node3D
+	if piece == null:
+		return 0.0
+	piece.scale = Vector3(_FENCE_SCALE, _FENCE_SCALE, _FENCE_SCALE)
+	var foot := INF
+	for mesh in piece.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var rel := piece.transform.affine_inverse() * mi.transform
+		var box := mi.get_aabb()
+		var base := box.position
+		var size := box.size
+		var corners: Array[Vector3] = [
+			base,
+			base + Vector3(size.x, 0.0, 0.0),
+			base + Vector3(0.0, size.y, 0.0),
+			base + Vector3(size.x, size.y, 0.0),
+			base + Vector3(0.0, 0.0, size.z),
+			base + Vector3(size.x, 0.0, size.z),
+			base + Vector3(0.0, size.y, size.z),
+			base + size,
+		]
+		for corner in corners:
+			foot = minf(foot, (rel * corner).y)
+	piece.free()
+	return 0.0 if foot == INF else foot
 
 
 static func _fence_piece(parent: Node3D, packed: PackedScene, at: Vector3, yaw: float, panel: bool) -> void:
@@ -465,10 +652,18 @@ static func _fence_piece(parent: Node3D, packed: PackedScene, at: Vector3, yaw: 
 	if piece == null:
 		return
 	piece.name = "FencePanel" if panel else "FencePost"
-	piece.position = at
 	piece.rotation.y = yaw
 	piece.scale = Vector3(_FENCE_SCALE, _FENCE_SCALE, _FENCE_SCALE)
 	_PAINT.paint(piece)
+	var bottom := _fence_panel_bottom if panel else _fence_post_bottom
+	if bottom < 0.0:
+		if panel:
+			_fence_panel_bottom = _fence_model_bottom(packed)
+			bottom = _fence_panel_bottom
+		else:
+			_fence_post_bottom = _fence_model_bottom(packed)
+			bottom = _fence_post_bottom
+	piece.position = Vector3(at.x, at.y - bottom, at.z)
 	var body := StaticBody3D.new()
 	body.name = "FenceSolid"
 	var shape := CollisionShape3D.new()
@@ -483,6 +678,79 @@ static func _fence_piece(parent: Node3D, packed: PackedScene, at: Vector3, yaw: 
 	body.add_child(shape)
 	piece.add_child(body)
 	parent.add_child(piece)
+
+
+static func _fence_barrier(fence: Node3D, points: Array[Vector3], open: Array[bool]) -> void:
+	# Tall enough that a jump (about 4.5 ft) cannot clear the pickets.
+	var wall_h := 20.0
+	var index := 0
+	while index < points.size():
+		var next_i := (index + 1) % points.size()
+		if not open[index] and not open[next_i]:
+			var a := points[index]
+			var b := points[next_i]
+			var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
+			var span := flat.length()
+			if span > 0.05:
+				var body := StaticBody3D.new()
+				body.name = "FenceKeep"
+				body.collision_layer = 1
+				body.collision_mask = 0
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(span, wall_h, 1.4)
+				shape.shape = box
+				body.add_child(shape)
+				var floor_y := minf(a.y, b.y)
+				body.position = Vector3((a.x + b.x) * 0.5, floor_y + wall_h * 0.5, (a.z + b.z) * 0.5)
+				body.rotation.y = atan2(-flat.z, flat.x)
+				fence.add_child(body)
+		index += 1
+
+
+static func _fence_bend(fence: Node3D) -> void:
+	var kids := fence.get_children()
+	var index := 0
+	while index < kids.size():
+		var piece := kids[index] as Node3D
+		if piece != null and piece.name == "FencePanel":
+			var aim := _fence_next_post(kids, index)
+			if aim != null:
+				_fence_tilt(piece, aim.global_position)
+		index += 1
+
+
+static func _fence_next_post(kids: Array, after: int) -> Node3D:
+	var index := after + 1
+	while index < kids.size():
+		var piece := kids[index] as Node3D
+		if piece != null and piece.name == "FencePost":
+			return piece
+		index += 1
+	index = 0
+	while index < after:
+		var piece := kids[index] as Node3D
+		if piece != null and piece.name == "FencePost":
+			return piece
+		index += 1
+	return null
+
+
+static func _fence_tilt(panel: Node3D, target: Vector3) -> void:
+	var origin := panel.global_position
+	var dir := target - origin
+	if dir.length() < 0.05:
+		return
+	var along := dir.normalized()
+	var up := Vector3.UP - along * along.dot(Vector3.UP)
+	if up.length_squared() < 0.0001:
+		up = Vector3(0.0, 0.0, 1.0)
+	up = up.normalized()
+	var side := along.cross(up).normalized()
+	up = side.cross(along).normalized()
+	# The panel mesh runs 2 m along local X. Stretch that to the next post.
+	var basis := Basis(along * (dir.length() / 2.0), up * _FENCE_SCALE, side * _FENCE_SCALE)
+	panel.global_transform = Transform3D(basis, origin)
 
 
 static func _gate(ang: float) -> bool:
@@ -533,11 +801,14 @@ static func _shops(zone: Node3D) -> void:
 	# Doors face back down the dirt spur. The landmark stays for its door.
 	# The front is local +Z. The doorway sits on the north path end, facing the playground.
 	_modeled_shop(zone, "sz20_toon_landmark_hqTT_DNARoot", Vector3(0.0, 0.0, -119.0), _HQ_MODEL, 0.49, 1.21, 1.90, -0.49, 0.50, false)
-	# The doorway sits on the path end. wide, tall, back, front, and opening are model units.
-	_modeled_shop(zone, "sz19_toon_landmark_TT_gag_shop_DNARoot", Vector3(-107.0, 0.0, -74.0), _GAG_SHOP, 0.30, 1.41, 1.90, -0.87, 0.58)
+	# The doorway sits on the south end of the spur just west of Toon HQ.
+	_modeled_shop(zone, "sz19_toon_landmark_TT_gag_shop_DNARoot", Vector3(-60.0, 0.0, -86.0), _GAG_SHOP, 0.30, 1.41, 1.90, -0.87, 0.58)
 	# Doorway is offset toward the left of the shell. It sits on the northeast spur.
 	_modeled_shop(zone, "sz21_toon_landmark_TT_clothes_shop_DNARoot", Vector3(96.0, 0.0, -86.0), _CLOTHES, 0.467, 1.684, 1.90, -0.816, 0.36, false, -0.215, -0.215)
-	_modeled_shop(zone, "sz22_toon_landmark_TT_pet_shop_DNARoot", Vector3(129.0, 0.0, 75.0), _PET_SHOP, 0.42, 1.42, 1.90, -0.46, 0.45)
+	var pet := Vector3(129.0, 0.0, 75.0)
+	# Door and shell bottoms are at the model origin. Seat that origin on the lawn.
+	pet.y = _lawn_y(zone, pet)
+	_modeled_shop(zone, "sz22_toon_landmark_TT_pet_shop_DNARoot", pet, _PET_SHOP, 0.42, 1.42, 1.90, -0.46, 0.45)
 
 
 static func _shop(zone: Node3D, source_name: String, at: Vector3, wide: float, deep: float, tall: float, kind: String, title: String) -> void:
@@ -600,8 +871,8 @@ static func _modeled_shop(zone: Node3D, source_name: String, tip: Vector3, path:
 		var shift := tip - door.global_position
 		shift.y = 0.0
 		landmark.global_position += shift
-		# The pet shop interior looks this door up. Point it out of the new doorway.
-		if source_name.contains("pet_shop"):
+		# The pet shop and gag shop interiors look this door up. Point it out of the new doorway.
+		if source_name.contains("pet_shop") or source_name.contains("gag_shop"):
 			door.set_meta("shop_mouth", tip)
 			door.set_meta("shop_forward", aim)
 			door.set_meta("shop_shell", 0.0)
@@ -609,6 +880,31 @@ static func _modeled_shop(zone: Node3D, source_name: String, tip: Vector3, path:
 	if source_name.contains("toon_landmark_hq"):
 		_seat_hq_doors(landmark, tip)
 	_hide_meshes(landmark)
+
+
+static func _lawn_y(zone: Node3D, at: Vector3) -> float:
+	var mesh_node := zone.find_child("Grass_Terrain", true, false) as MeshInstance3D
+	if mesh_node == null or mesh_node.mesh == null:
+		return at.y
+	var verts: PackedVector3Array = mesh_node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var xf := mesh_node.transform
+	var parent := mesh_node.get_parent() as Node3D
+	while parent != null and parent != zone:
+		xf = parent.transform * xf
+		parent = parent.get_parent() as Node3D
+	var best := at.y
+	var best_d := INF
+	var index := 0
+	while index < verts.size():
+		var point := xf * verts[index]
+		var dx := point.x - at.x
+		var dz := point.z - at.z
+		var dist := dx * dx + dz * dz
+		if dist < best_d:
+			best_d = dist
+			best = point.y
+		index += 1
+	return best
 
 
 static func _landmark_door(node: Node) -> Node3D:
@@ -767,12 +1063,60 @@ static func _pond(zone: Node3D) -> void:
 
 
 static func _trolley(zone: Node3D) -> void:
-	var station := _pull("prop_trolley_station_DNARoot")
-	if station == null:
+	var packed := load(_TROLLEY) as PackedScene
+	if packed == null:
 		return
+	var station := Node3D.new()
 	station.name = "FarmTrolley"
-	# Southeast spur. After the upright, yaw 0 faces north, so this turn faces the plaza.
-	_seat(station, Vector3(98.0, 0.0, 90.0), 0.84)
+	var car := Node3D.new()
+	car.name = "trolley_car"
+	# Boarding, travel, and bench offsets in trolley.gd assume Toon Central size (~11 ft).
+	car.set_meta("trolley_unit", _TROLLEY_SCALE / 11.0)
+	car.set_meta("trolley_skip_enter", true)
+	car.set_meta("trolley_reach", 7.0)
+	car.set_meta("trolley_y_up", true)
+	# Track roll is on trolley_car +X; the glTF car was authored on local Z.
+	car.rotate_y(PI * 0.5)
+	station.add_child(car)
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		return
+	model.name = "FunnyFarmsTrolley"
+	model.set_meta("no_solid", true)
+	# Y-up glTF. Do not use _seat/_UPRIGHT here; that basis is only for Central DNA props.
+	model.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * _TROLLEY_SCALE), Vector3.ZERO)
+	_PAINT.paint(model)
+	car.add_child(model)
+	var board := Marker3D.new()
+	board.name = "trolley_board"
+	board.position = Vector3(0.15, 0.35, 1.25)
+	model.add_child(board)
+	var step := Marker3D.new()
+	step.name = "trolley_step"
+	step.position = Vector3(0.05, 0.35, 0.85)
+	model.add_child(step)
+	var seat := Marker3D.new()
+	seat.name = "trolley_seat"
+	seat.position = Vector3(-0.05, 0.65, 0.55)
+	model.add_child(seat)
+	var exit := Marker3D.new()
+	exit.name = "trolley_exit"
+	# Past the boarding trigger. The door reach is 7 ft; this is about 10 ft out on the step side.
+	exit.position = Vector3(0.15, 0.35, 3.8)
+	model.add_child(exit)
+	var cam := Marker3D.new()
+	cam.name = "trolley_cam"
+	# Boarding side (+Z on the glTF). Pull back toward the plaza, not down the track.
+	cam.position = Vector3(0.0, 2.0, 2.6)
+	model.add_child(cam)
+	var cam_look := Marker3D.new()
+	cam_look.name = "trolley_cam_look"
+	cam_look.position = Vector3(0.0, 1.35, 0.55)
+	model.add_child(cam_look)
+	_mesh_solid(model)
+	# Southeast spur on the ring path, facing back toward the plaza.
+	station.position = Vector3(98.0, 0.0, 90.0)
+	station.rotation.y = 0.84
 	zone.add_child(station)
 
 
@@ -819,12 +1163,22 @@ static func _slide(zone: Node3D) -> void:
 		if model != null:
 			model.name = "CowSlideModel"
 			model.set_meta("no_solid", true)
-			# The imported node already sits the mesh on y=0. The cow itself is on local -Z.
-			model.rotation.y = PI
+			# The imported node already sits the mesh on y=0. The cow is on local -Z,
+			# so leaving this unspun points the chute away from the playground.
+			model.rotation.y = 0.0
 			model.scale = Vector3(_SLIDE_SCALE, _SLIDE_SCALE, _SLIDE_SCALE)
 			rig.add_child(model)
 			_mesh_solid(model)
 	zone.add_child(rig)
+
+
+static func _walk_surface(ground: Node) -> void:
+	var grass := ground.find_child("Grass_Terrain", true, false)
+	var dirt := ground.find_child("Dirt_Paths", true, false)
+	if grass != null:
+		_mesh_solid(grass)
+	if dirt != null:
+		_mesh_solid(dirt)
 
 
 static func _mesh_solid(node: Node) -> void:

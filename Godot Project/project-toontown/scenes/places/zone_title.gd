@@ -134,6 +134,7 @@ const _PLACE: Dictionary = {
 }
 
 const _PLACE_BY_SCENE: Dictionary = {
+	"res://scenes/cog_hq/sellbot_vp.tscn": "Senior V.P. Battle",
 	"res://scenes/cog_hq/sellbot_front_factory.tscn": "Front Entrance",
 	"res://scenes/cog_hq/sellbot_side_factory.tscn": "Side Entrance",
 	"res://scenes/interiors/gag_shop.tscn": "Gag Shop",

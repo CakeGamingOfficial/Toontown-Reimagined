@@ -25,6 +25,7 @@ ambient_light_color = Color(1, 1, 1, 1)
 
 [node name="LoopyLane" type="Node3D" unique_id=2033067260]
 script = ExtResource("4_street")
+metadata/street_current = "2225"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=593455107]
 environment = SubResource("Environment_day")

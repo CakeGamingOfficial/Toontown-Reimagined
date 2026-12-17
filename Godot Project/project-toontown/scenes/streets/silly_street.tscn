@@ -1,9 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3 uid="uid://0edyi8n3u66q"]
 
-[ext_resource type="PackedScene" path="res://assets/neighborhoods/toontown_central/streets/silly_street.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/streets/ttc_street.gd" id="4_street"]
+[ext_resource type="PackedScene" uid="uid://biss4bofw10fd" path="res://assets/neighborhoods/toontown_central/streets/silly_street.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://cylhm3k2y5rdy" path="res://scenes/streets/ttc_street.gd" id="4_street"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_day"]
 sky_top_color = Color(0.27, 0.55, 0.95, 1)
@@ -23,28 +23,29 @@ sky = SubResource("Sky_day")
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="SillyStreet" type="Node3D"]
+[node name="SillyStreet" type="Node3D" unique_id=671586389]
 script = ExtResource("4_street")
+metadata/street_current = "2132"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=670327016]
 environment = SubResource("Environment_day")
 
-[node name="SunPivot" type="Node3D" parent="."]
+[node name="SunPivot" type="Node3D" parent="." unique_id=666751327]
 transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 0, 0, 0)
 
-[node name="Sun" type="DirectionalLight3D" parent="SunPivot"]
+[node name="Sun" type="DirectionalLight3D" parent="SunPivot" unique_id=519302967]
 transform = Transform3D(1, 0, 0, 0, 0.642788, -0.766044, 0, 0.766044, 0.642788, 0, 0, 0)
 light_color = Color(1, 0.97, 0.88, 1)
 
-[node name="Fill" type="DirectionalLight3D" parent="."]
+[node name="Fill" type="DirectionalLight3D" parent="." unique_id=250498618]
 transform = Transform3D(-0.766044, 0.219846, 0.604023, 0, 0.939693, -0.34202, -0.642788, -0.262003, -0.719846, 0, 0, 0)
 light_color = Color(0.72, 0.84, 1, 1)
 light_energy = 0.35
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
+[node name="Geometry" parent="." unique_id=437670447 instance=ExtResource("1_geom")]
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=220962209]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -184, 8, 492)
 current = true
 script = ExtResource("3_fly")

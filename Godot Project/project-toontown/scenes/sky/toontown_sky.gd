@@ -4,6 +4,7 @@ extends Node3D
 ## Background sky for every neighborhood. Call ensure(self) from _ready.
 ## "tt" is the Toontown Central cloud sky. Daisy Gardens, Goofy Speedway,
 ## MiniGolf, and the Toontorial use that same sky, because the original game does.
+## "ff" shares the Toon cloud textures and adds a warm farm horizon.
 ## The other kinds use that hood's own sky painting.
 ## Saving the scene puts the imported sky and the original environment back.
 
@@ -117,11 +118,12 @@ func _make_material() -> ShaderMaterial:
 		material.shader = shader
 		material.set_shader_parameter("night", _night)
 		return material
-	if kind == "tt" or not PROFILES.has(kind):
+	if kind == "tt" or kind == "ff" or not PROFILES.has(kind):
 		shader.code = FileAccess.get_file_as_string(SKY_SHADER_PATH)
 		material.shader = shader
 		material.set_shader_parameter("gradient_tex", GRADIENT)
 		material.set_shader_parameter("cloud_tex", CLOUDS)
+		material.set_shader_parameter("farm_horizon", kind == "ff")
 		material.set_shader_parameter("night", _night)
 		return material
 	var profile: Dictionary = PROFILES[kind]

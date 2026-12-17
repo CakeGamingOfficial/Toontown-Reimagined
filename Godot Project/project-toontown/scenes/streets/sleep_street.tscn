@@ -1,28 +1,30 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://dcxmhc775n3qk"]
 
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="1_hood"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="PackedScene" uid="uid://dwij5i7mx6ocs" path="res://assets/neighborhoods/donalds_dreamland/streets/sleep_street.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
-background_color = Color(0.12, 0.14, 0.28, 1)
+background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="SleepStreet" type="Node3D"]
-script = ExtResource("1_hood")
+[node name="SleepStreet" type="Node3D" unique_id=1691944930]
+script = ExtResource("4_hood")
 music_path = "res://assets/neighborhoods/donalds_dreamland/audio/DL_SZ.ogg"
 sky_kind = "dl"
+zones_path = "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_zones.json"
+metadata/street_current = "9125"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=745623774]
 environment = SubResource("Environment_day")
 
-[node name="9300_street" type="Node3D" parent="."]
+[node name="Geometry" parent="." unique_id=1605524977 instance=ExtResource("1_geom")]
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 40)
+[node name="Camera" type="Camera3D" parent="." unique_id=1248049455]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 140)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")

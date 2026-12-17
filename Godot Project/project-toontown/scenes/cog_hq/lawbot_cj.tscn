@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://s7jqdrdwbj7f"]
 
-[ext_resource type="PackedScene" path="res://assets/cog_hq/lawbot_cj.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+[ext_resource type="PackedScene" uid="uid://yqm0j0nylipe" path="res://assets/cog_hq/lawbot_cj.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+[ext_resource type="PackedScene" uid="uid://m3y74fuv33s5" path="res://assets/cogs/bosses/lawbot_cj.glb" id="5_f1n3k"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -11,20 +12,28 @@ background_color = Color(0.28, 0.32, 0.38, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="LawbotCj" type="Node3D"]
+[node name="LawbotCj" type="Node3D" unique_id=1254671769]
 script = ExtResource("4_hood")
 music_path = "res://assets/cog_hq/audio/LB_juryBG.ogg"
 sky_kind = "cog"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=825995820]
 environment = SubResource("Environment_day")
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.200, 0, 77.800)
+[node name="Geometry" parent="." unique_id=1207449995 instance=ExtResource("1_geom")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.2, 0, 77.8)
+visible = false
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=1826690732]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14, 45)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")
+
+[node name="CjPreview" parent="." unique_id=1216438391 instance=ExtResource("5_f1n3k")]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
+
+[node name="CjCam" type="Camera3D" parent="." unique_id=1820201382]
+transform = Transform3D(-1, 3.8025895e-08, -7.871959e-08, 0, 0.90044713, 0.43496552, 8.742278e-08, 0.43496552, -0.90044713, 0, 11.2, -16)
+current = true
+fov = 40.0

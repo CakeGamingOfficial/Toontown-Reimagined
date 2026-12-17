@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dtay2oq04yg0k"]
 
-[ext_resource type="Script" path="res://scenes/trolley/trolley_ride.gd" id="1_ride"]
+[ext_resource type="Script" uid="uid://bgutys6c5pm1u" path="res://scenes/trolley/trolley_ride.gd" id="1_ride"]
 
-[node name="TrolleyRide" type="Node3D"]
+[node name="TrolleyRide" type="Node3D" unique_id=94580715]
 script = ExtResource("1_ride")

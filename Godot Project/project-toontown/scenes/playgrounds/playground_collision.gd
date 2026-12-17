@@ -79,6 +79,7 @@ func _close_street() -> void:
 	set_meta("street_closed", true)
 	_add_collision(self)
 	_BATCH.sweep_empty(self)
+	_BATCH.resync_solids(self)
 
 
 func _factory_interior() -> bool:

@@ -630,6 +630,8 @@ func _find(trip: int, cog_id: int) -> Dictionary:
 
 func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 	var spec: Dictionary = row.get("cog", {})
+	# The line is the battle cell. The face-off still starts where the suit is standing.
+	var stood := _cog_stand(int(row.get("do_id", 0)), origin)
 	return {
 		"id": int(row.get("do_id", 0)),
 		"code": String(spec.get("code", "")),
@@ -640,8 +642,21 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"height": float(spec.get("height", 4.0)),
 		"skeleton": bool(spec.get("skeleton", false)),
 		"boss": bool(spec.get("boss", false)),
-		"pos": [origin.x, origin.y, origin.z],
+		"pos": [stood.x, stood.y, stood.z],
 	}
+
+
+func _cog_stand(cog_id: int, fallback: Vector3) -> Vector3:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null:
+		return fallback
+	var suits := tree.current_scene.get_node_or_null("StreetSuits")
+	if suits == null:
+		return fallback
+	for child in suits.get_children():
+		if child is Node3D and int(child.get_meta("do_id", 0)) == cog_id:
+			return (child as Node3D).global_position
+	return fallback
 
 
 func _roll_factory(trip: int, toons: int) -> Array:

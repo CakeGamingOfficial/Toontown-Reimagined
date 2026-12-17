@@ -138,7 +138,17 @@ const _BOSSBOT_SUITS: Array = [
 	{"code": "cr", "name": "Corporate Raider", "body": "c", "height": 8.23},
 	{"code": "tbc", "name": "The Big Cheese", "body": "a", "height": 9.34},
 ]
-# Suit.setHeight for the lawbot ladder, the same order putOnSuit uses.
+# Suit.setHeight for the cashbot ladder, the same order putOnSuit uses.
+const _CASHBOT_SUITS: Array = [
+	{"code": "sc", "name": "Short Change", "body": "c", "height": 4.77},
+	{"code": "pp", "name": "Penny Pincher", "body": "a", "height": 5.26},
+	{"code": "tw", "name": "Tightwad", "body": "c", "height": 5.41},
+	{"code": "bc", "name": "Bean Counter", "body": "b", "height": 5.95},
+	{"code": "nc", "name": "Number Cruncher", "body": "a", "height": 7.22},
+	{"code": "mb", "name": "Money Bags", "body": "c", "height": 6.97},
+	{"code": "ls", "name": "Loan Shark", "body": "b", "height": 8.58},
+	{"code": "rb", "name": "Robber Baron", "body": "a", "height": 8.95},
+]
 const _LAWBOT_SUITS: Array = [
 	{"code": "bf", "name": "Bottom Feeder", "body": "c", "height": 4.81},
 	{"code": "b", "name": "Bloodsucker", "body": "b", "height": 6.17},
@@ -467,7 +477,12 @@ func _ready() -> void:
 	_COURSE_RUN.trip = ""
 	_boss_trip = from_boss
 	_BOSS_GATE.trip = ""
-	if not restoring and not arriving and not logging_in and not incoming and not _tasks.in_playground:
+	var scene_path := _scene_path()
+	var hood_here := _PLACES.hood_for_scene(scene_path)
+	if hood_here == 0 and not scene_path.is_empty():
+		hood_here = _PLACES.hood_for_file(scene_path.get_file())
+	var on_playground := _PLACES.is_playground(hood_here)
+	if not restoring and not arriving and not logging_in and not incoming and not _tasks.in_playground and not on_playground:
 		queue_free()
 		return
 	var trip: Dictionary = {}
@@ -475,6 +490,8 @@ func _ready() -> void:
 		trip = _LINKS.take()
 	_active = true
 	_hood = _current_hood()
+	var boss_intro := _boss_intro_scene()
+	_spawn(arriving or logging_in or from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not boss_intro))
 	_SHOP.prepare(get_parent(), _hood)
 	_PET.prepare(get_parent(), _hood)
 	_KART.prepare(get_parent())
@@ -501,8 +518,6 @@ func _ready() -> void:
 		window.close_requested.connect(_keep_quests)
 	_quiet_fly_camera()
 	_collect_tunnels(get_parent())
-	var boss_intro := _boss_intro_scene()
-	_spawn(arriving or logging_in or from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not boss_intro))
 	if _player != null and _is_sad():
 		_player.set_sad(true)
 	_ready_hud()
@@ -1024,6 +1039,8 @@ func _current_hood() -> int:
 	if current != null:
 		scene_path = current.scene_file_path
 	var hood: int = _PLACES.hood_for_scene(scene_path)
+	if hood == 0 and not scene_path.is_empty():
+		hood = _PLACES.hood_for_file(scene_path.get_file())
 	if hood == 0 and _tasks != null:
 		hood = _tasks.last_hood
 	if hood == 0:
@@ -4476,6 +4493,25 @@ func wear_lawbot_suit() -> void:
 	_wear_cog_suit(spec)
 
 
+func wear_cashbot_suit() -> void:
+	# putToonInCogSuit for the Chief Financial Officer introduction.
+	if _cog_suit != null:
+		return
+	var spec := _cashbot_suit()
+	spec["dept"] = "m"
+	_wear_cog_suit(spec)
+
+
+func _cashbot_suit() -> Dictionary:
+	var progress := DisguisePage.suit_progress(2)
+	var cog_type := 0
+	if DisguisePage.suit_complete(2):
+		cog_type = clampi(int(progress.get("type", 0)), 0, _CASHBOT_SUITS.size() - 1)
+	var spec: Dictionary = (_CASHBOT_SUITS[cog_type] as Dictionary).duplicate()
+	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
+	return spec
+
+
 func _lawbot_suit() -> Dictionary:
 	var progress := DisguisePage.suit_progress(1)
 	var cog_type := 0
@@ -4585,7 +4621,7 @@ func _wear_cog_suit(spec: Dictionary) -> void:
 	head.reparent(head_pos)
 	head.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.2))
 	# The walk pose turns the body back on. Leave it hidden for the whole lobby.
-	_player.disguised = true
+	_player.wear_disguise()
 	for child in _player.get_children():
 		if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
 			child.visible = false
@@ -4627,6 +4663,11 @@ func _suit_chain_scale(joint: Node3D, suit: Node) -> float:
 func _follow_disguise(delta: float) -> void:
 	if _cog_suit == null or not is_instance_valid(_cog_suit) or _body == null or _player == null:
 		return
+	if _locked:
+		var host := get_parent()
+		var show := host.find_child("VpShow", true, false) if host != null else null
+		if show != null and show.has_method("holds_camera") and bool(show.call("holds_camera")):
+			return
 	# The suit rides the body. look_at was flipping it against the walk cycle.
 	_cog_suit.position = Vector3.ZERO
 	_cog_suit.rotation = Vector3(0.0, deg_to_rad(_shown_heading), 0.0)

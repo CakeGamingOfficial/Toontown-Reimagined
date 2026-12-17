@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://oivswrkyweqt"]
 
-[ext_resource type="Script" path="res://scenes/racing/kart_race.gd" id="1_race"]
+[ext_resource type="Script" uid="uid://cwufv2sgik2ef" path="res://scenes/racing/kart_race.gd" id="1_race"]
 
-[node name="KartRace" type="Node3D"]
+[node name="KartRace" type="Node3D" unique_id=551185762]
 script = ExtResource("1_race")

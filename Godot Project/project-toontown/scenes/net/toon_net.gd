@@ -52,6 +52,9 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 var _next_id := 1
 var _port := _PORT
 var _dedicated := false
+var _puppet_root: Node3D
+var _toon_spawner: MultiplayerSpawner
+var _toon_puppets: Dictionary = {}
 ## solo, host, or join when the playtest launcher started this process.
 var _launch := ""
 var _launch_error := ""
@@ -115,6 +118,7 @@ func _ready() -> void:
 		_apply_launch_args()
 	if is_authority():
 		_HOLIDAYS.tick_county(0.0)
+	_ready_toon_spawner()
 
 
 static func live() -> ToonNet:
@@ -866,6 +870,8 @@ func _blank(id: int, district_name: String) -> Dictionary:
 func _store(channel: String, state: Dictionary) -> void:
 	var packed := _pack(state) as Dictionary
 	_states[channel] = packed
+	if _role == "host" and channel.begins_with("toon:"):
+		_ensure_toon_puppet(channel, packed)
 	state_changed.emit(channel)
 	if _role == "host":
 		_receive_state.rpc(channel, packed)
@@ -2850,7 +2856,59 @@ func _return_to_place() -> void:
 	ToonLoading.change_to(path)
 
 
+func _ready_toon_spawner() -> void:
+	_puppet_root = Node3D.new()
+	_puppet_root.name = "RemotePuppets"
+	add_child(_puppet_root)
+	_toon_spawner = MultiplayerSpawner.new()
+	_toon_spawner.name = "ToonSpawner"
+	_toon_spawner.spawn_path = NodePath("..")
+	_toon_spawner.spawn_limit = 128
+	_puppet_root.add_child(_toon_spawner)
+	_toon_spawner.spawn_function = _spawn_toon
+
+
+func _spawn_toon(data: Variant) -> Node:
+	var state: Dictionary = {}
+	if data is Dictionary:
+		state = data as Dictionary
+	var peer := int(state.get("peer", 0))
+	var node := Node3D.new()
+	node.name = "ToonPuppet%d" % peer
+	node.set_script(load("res://scenes/toons/toon_puppet.gd"))
+	node.set_meta("peer", peer)
+	node.set_meta("state", state)
+	node.set_meta("self_puppet", peer == peer_id())
+	return node
+
+
+func _ensure_toon_puppet(channel: String, state: Dictionary) -> void:
+	if _toon_spawner == null or multiplayer.multiplayer_peer == null:
+		return
+	var peer := channel.trim_prefix("toon:").to_int()
+	if peer <= 0 or _toon_puppets.has(peer):
+		return
+	var payload: Dictionary = state.duplicate(true)
+	payload["peer"] = peer
+	_toon_spawner.spawn(payload)
+	var born := _puppet_root.get_node_or_null("ToonPuppet%d" % peer)
+	if born != null:
+		_toon_puppets[peer] = born
+
+
+func _release_toon_puppet(id: int) -> void:
+	if multiplayer.multiplayer_peer == null or not multiplayer.is_server():
+		_toon_puppets.erase(id)
+		return
+	var found: Variant = _toon_puppets.get(id)
+	_toon_puppets.erase(id)
+	var node := found as Node
+	if node != null and is_instance_valid(node):
+		node.queue_free()
+
+
 func _drop_toon(id: int) -> void:
+	_release_toon_puppet(id)
 	var channel := "toon:%d" % id
 	if not _states.has(channel):
 		return

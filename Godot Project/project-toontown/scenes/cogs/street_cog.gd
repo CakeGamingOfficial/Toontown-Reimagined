@@ -1078,9 +1078,6 @@ func set_walking(moving: bool) -> void:
 ## must not freeze the one the local toon is wearing.
 func play_step(moving: bool, delta: float) -> void:
 	set_meta("disguise", true)
-	var neck := find_child("joint_head", true, false) as Node3D
-	if neck != null and not has_meta("neck_rest"):
-		set_meta("neck_rest", neck.transform)
 	_detail = 2
 	if bool(get_meta("tray", false)) and _pose_tray(moving, delta):
 		pass
@@ -1088,10 +1085,8 @@ func play_step(moving: bool, delta: float) -> void:
 		_march(delta)
 	else:
 		_idle(delta)
-	# The walk clip swings joint_head. The toon head is parented there, so put
-	# the neck back on the rest pose and let the body mesh do the stepping.
-	if neck != null and has_meta("neck_rest"):
-		neck.transform = get_meta("neck_rest")
+	# putOnSuit parents the toon head on joint_head. The walk clip moves that
+	# joint with the collar, so the head has to stay on the posed neck.
 
 
 func _process(delta: float) -> void:
@@ -1150,6 +1145,10 @@ func _process(delta: float) -> void:
 			_fly_in(delta)
 	elif _phase == 1:
 		_roam(delta)
+		# Sellbot courtyard keeps the lobby crossing behind the factory doors.
+		# That span is above the yard, so the suit stays on the path but does not draw.
+		if _behind_lobby():
+			visible = false
 	else:
 		_fly_out(delta)
 
@@ -1316,6 +1315,20 @@ func _roam(delta: float) -> void:
 		_pose_clip(_walk, frame, (frame + 1) % frames, blend)
 	else:
 		_idle(delta)
+
+
+## DNA visgroup 11099 sits behind the Sellbot HQ lobby doors. Those two points
+## are the only stand positions above the yard and past the platform.
+func _behind_lobby() -> bool:
+	if _route.size() < 2:
+		return false
+	var origin := _points[_route[_slot]]
+	var goal := _points[_route[(_slot + 1) % _route.size()]]
+	return _lobby_point(origin) or _lobby_point(goal)
+
+
+func _lobby_point(point: Vector3) -> bool:
+	return point.y > 8.0 and point.z < -120.0
 
 
 ## Drop the suit back onto the segment it is supposed to be walking.

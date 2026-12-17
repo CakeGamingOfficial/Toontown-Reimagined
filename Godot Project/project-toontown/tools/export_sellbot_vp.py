@@ -353,6 +353,8 @@ def export_clips() -> None:
         if frames[-1] != frame_count - 1:
             frames.append(frame_count - 1)
         print(f"bake {clip} source={frame_count} kept={len(frames)}", flush=True)
+        # The intro plays these clips with the head part at rest. reverseHead
+        # (pitch -540) is the angry face, and baking it turns the skull off the collar.
         walked = []
         for frame in frames:
             restore(root, saved)

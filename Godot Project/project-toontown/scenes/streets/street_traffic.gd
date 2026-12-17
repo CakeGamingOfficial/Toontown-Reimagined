@@ -717,9 +717,7 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, cogs: Ar
 	var take: Dictionary = cog.get("takeover", {})
 	if not take.is_empty() and String(cog.get("take_stage", "lane")) == "door":
 		return _step_door(cog, take, delta, district, slug)
-	var slot := int(cog.get("slot", 0))
-	if slot < 0 or slot >= route.size():
-		return false
+	var slot := _slot_on(cog, points, route)
 	var origin := _point_at(points, route[slot])
 	var nxt := (slot + 1) % route.size()
 	var goal := _point_at(points, route[nxt])
@@ -1161,11 +1159,21 @@ func _drift(record: Dictionary, delta: float) -> void:
 	record["count"] = base + adjust
 
 
+func _slot_on(cog: Dictionary, points: Array, route: PackedInt32Array) -> int:
+	var slot := int(cog.get("slot", 0))
+	if slot >= 0 and slot < route.size():
+		return slot
+	# A cog parked from a stair loop can carry a slot past this route.
+	slot = _nearest_slot(points, route, _vec_at(cog, "position", _vec_at(cog, "ground", Vector3.ZERO)))
+	cog["slot"] = slot
+	return slot
+
+
 func _assign_path(cog: Dictionary, points: Array, route: PackedInt32Array) -> void:
 	if route.size() < 2:
 		cog["phase"] = 2
 		return
-	var slot := int(cog.get("slot", 0))
+	var slot := _slot_on(cog, points, route)
 	var take: Dictionary = cog.get("takeover", {})
 	if not take.is_empty():
 		var door_slot := nearest_route(points, route, read_pos(take.get("pos", [])))

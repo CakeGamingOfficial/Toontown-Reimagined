@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dvn8d4okjv2um"]
 
-[ext_resource type="PackedScene" path="res://assets/neighborhoods/acorn_acres/acorn_acres.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/playgrounds/acorn_acres.gd" id="4_acres"]
+[ext_resource type="PackedScene" uid="uid://du04hfg7igauf" path="res://assets/neighborhoods/acorn_acres/acorn_acres.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://bxgrx0ir48iau" path="res://scenes/playgrounds/acorn_acres.gd" id="4_acres"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -11,18 +11,17 @@ background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="AcornAcres" type="Node3D"]
+[node name="AcornAcres" type="Node3D" unique_id=737427321]
 script = ExtResource("4_acres")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=272914489]
 environment = SubResource("Environment_day")
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
+[node name="Geometry" parent="." unique_id=1525790315 instance=ExtResource("1_geom")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 20, 0)
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=1902964469]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 190, -250)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")

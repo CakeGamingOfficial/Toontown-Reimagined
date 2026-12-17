@@ -1,8 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://dobnjdo171oyo"]
 
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="1_hood"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="1_hood"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -10,19 +10,18 @@ background_color = Color(0.45, 0.72, 0.95, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="FunnyFarm" type="Node3D"]
+[node name="FunnyFarm" type="Node3D" unique_id=2055188698]
 script = ExtResource("1_hood")
 music_path = "res://assets/audio/bgm/FF_Playground.ogg"
-sky_kind = "tt"
+sky_kind = "ff"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=915773336]
 environment = SubResource("Environment_day")
 
-[node name="7000_safe_zone" type="Node3D" parent="."]
+[node name="7000_safe_zone" type="Node3D" parent="." unique_id=735995095]
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=1253105600]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 30)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")

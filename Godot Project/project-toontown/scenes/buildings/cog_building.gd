@@ -95,6 +95,9 @@ var _victory_look := Vector3.ZERO
 var _clock_key := ""
 var _clock_left := 0.0
 var _clock_age := 0.0
+var _reserve_key := ""
+var _reserve_left := 0.0
+var _reserve_age := 0.0
 ## Street boarding uses the panda elevator points. The far car uses the interior seats.
 var _spots: Array = _STAND
 var _floor_out := false
@@ -307,9 +310,17 @@ func _show(run: Dictionary, delta: float) -> void:
 		out_closed = 0.0
 		_once("floor-open", _OPEN_SFX)
 	elif fight_state == "reserves":
-		var elapsed := 3.0 - float(fight.get("left", 0.0))
-		out_closed = 1.0 - clampf(elapsed / 2.0, 0.0, 1.0)
-		_once("reserves", _OPEN_SFX)
+		var elapsed := _reserve_elapsed(fight, delta)
+		var hold := float(fight.get("reserve_hold", 3.0))
+		# openTime, then the hold, then SUIT_LEAVE_ELEVATOR_TIME, then closeTime.
+		if elapsed < 2.0:
+			out_closed = 1.0 - clampf(elapsed / 2.0, 0.0, 1.0)
+			_once("reserves", _OPEN_SFX)
+		elif elapsed < hold + 2.0:
+			out_closed = 0.0
+		else:
+			out_closed = clampf((elapsed - hold - 2.0) / 2.0, 0.0, 1.0)
+			_once("reserves-close", _CLOSE_SFX)
 	_slide(_car, closed)
 	_slide(_out, out_closed)
 	if buildings != null:
@@ -391,7 +402,7 @@ func _show(run: Dictionary, delta: float) -> void:
 	elif state == "failed":
 		_banner.text = "The Cogs kept the building."
 	elif fight_state == "reserves":
-		_banner.text = "More Cogs are coming!"
+		_banner.visible = false
 	elif state == "battle":
 		_banner.visible = false
 	else:
@@ -534,6 +545,22 @@ func _victor_laff(run: Dictionary) -> Array:
 			continue
 		found.append(int(toon.get("max_hp", 0)))
 	return found
+
+
+func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
+	var span := maxf(float(fight.get("reserve_span", 3.0)), 0.1)
+	var posted := float(fight.get("left", span))
+	var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if key != _reserve_key:
+		_reserve_key = key
+		_reserve_left = posted
+		_reserve_age = 0.0
+	elif absf(posted - (_reserve_left - _reserve_age)) > 0.75:
+		_reserve_left = posted
+		_reserve_age = 0.0
+	else:
+		_reserve_age += delta
+	return clampf(span - maxf(_reserve_left - _reserve_age, 0.0), 0.0, span)
 
 
 func _smooth_left(run: Dictionary, delta: float) -> float:

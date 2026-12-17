@@ -1,9 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://siojpp8rbmpv"]
 
-[ext_resource type="PackedScene" path="res://assets/interiors/estate/house_interior.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+[ext_resource type="PackedScene" uid="uid://dbgxfquaonfn3" path="res://assets/interiors/estate/house_interior.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -11,19 +11,18 @@ background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="HouseInterior0" type="Node3D"]
+[node name="HouseInterior0" type="Node3D" unique_id=5666712]
 script = ExtResource("4_hood")
 music_path = "res://assets/neighborhoods/toon_estate/audio/TC_nbrhood.ogg"
-sky_kind = "tt"
 estate_slot = 0
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=316299034]
 environment = SubResource("Environment_day")
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
+[node name="Geometry" parent="." unique_id=1295051301 instance=ExtResource("1_geom")]
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=565138319]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6, 20)
 current = true
 far = 400.0

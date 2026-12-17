@@ -177,6 +177,8 @@ var _witness: ToonActor
 var _intro_at := 0
 var _intro_wait := 0.0
 var _defeat_left := 0.0
+var _defeat_said := false
+var _cj_epilogue := false
 var _ctrl_down := false
 var _delete_down := false
 var _podium: Node3D
@@ -208,6 +210,9 @@ var _restocked := false
 var _judge_wave := 0
 var _area_at := -100.0
 var _area_seq := 0
+var _cj_jump := -1.0
+var _cj_landed := false
+var _cj_boom := false
 var _seen_area := 0
 var _cj_send := 0.0
 var _claims: Array = []
@@ -237,6 +242,16 @@ var _cam_was: Camera3D
 var _suited := false
 var _eyes_fixed := false
 var _mata_suit: Node3D
+var _elev: Node3D
+var _elev_left: Node3D
+var _elev_right: Node3D
+var _elev_left_x := 0.0
+var _elev_right_x := 0.0
+var _intro_cones: Array[Node3D] = []
+var _cfo_belt_l: StandardMaterial3D
+var _cfo_belt_r: StandardMaterial3D
+var _cfo_belt_lu := 0.0
+var _cfo_belt_ru := 0.0
 var _hit_left := 0.0
 var _throw_left := 0.0
 var _poser: Node
@@ -252,6 +267,13 @@ var _music: AudioStreamPlayer
 var _belt_loop: AudioStreamPlayer
 var _power_root: Control
 var _power_fill: ColorRect
+var _pie_meter: Control
+var _pie_well: ColorRect
+var _pie_top: ColorRect
+var _pie_left: ColorRect
+var _pie_bottom: ColorRect
+var _pie_right: ColorRect
+var _pie_fill: ColorRect
 var _leave_button: TextureButton
 var _leave_label: Label
 var _suit_at := -1.0
@@ -259,6 +281,8 @@ var _strip_at := -1.0
 var _eyes_back := -1.0
 var _threat_dusted := false
 var _slip_left := 0.0
+var _slip_span := 1.2
+var _slip_hold := false
 var _flat_return := -1
 var _epilogue_on := false
 var _ceo_field_send := 0.0
@@ -415,7 +439,7 @@ func start_vp(boss: Node) -> void:
 		_vp_forward = Vector3(0, 0, 1)
 	else:
 		_vp_forward = _vp_forward.normalized()
-	_tell("The pie cage is behind him. Hold the mouse to wind up, then release. A pie through the door he opens on a side attack stuns him. While he is stunned, a pie on his body does 1. His gears hit on the way, and the jump hits anyone still on the ground. At 100, one more pie on his body ends it.")
+	_tell("The pie cage is behind him. Press Delete to throw a pie. A pie through the door he opens on a side attack stuns him. While he is stunned, a pie on his body does 1. His gears hit on the way, and the jump hits anyone still on the ground. At 100, one more pie on his body ends it.")
 
 
 func start_cfo_intro(boss: Node) -> void:
@@ -545,7 +569,7 @@ func start_cannons(boss: Node) -> void:
 	_head_talk = 5.0
 	_lock_toon()
 	play_music("between")
-	_tell("Bah, so you passed the bar exam.")
+	_cj_say("Bah, so you passed the bar exam.", 6.0)
 
 
 func start_evidence(boss: Node) -> void:
@@ -578,12 +602,14 @@ func start_evidence(boss: Node) -> void:
 		prosecute.position = Vector3(0.0, 4.791, 12.716)
 	_show_battle_props(false)
 	_show_witness(true)
-	_mode = "cj_session"
+	# The line is said on the toon's own camera. The side shot after it is silent.
+	_mode = "cj_trial"
 	_act_t = 0.0
 	_line_at = -1
-	_lock_toon()
+	_release_camera()
+	_free_toon()
 	play_music("between")
-	_tell("Court is now in session")
+	_cj_say("Court is now in session", 4.0)
 
 
 func start_ceo_intro(boss: Node) -> void:
@@ -595,12 +621,15 @@ func start_ceo_intro(boss: Node) -> void:
 		"First take off your cog suits...",
 		"and then fight these waiters.",
 	]), "cogs")
-	play_music("between")
+	# enterIntroduction plays promotionMusic, encntr_suit_winning_indoor.
+	play_music("promotion")
 
 
 func skip_ceo_intro() -> void:
 	_mode = ""
 	_gil_job = ""
+	_quiet_movie()
+	_release_slip()
 	_release_camera()
 	if _boss != null:
 		_boss.call("finish_ceo_intro")
@@ -611,6 +640,10 @@ func start_banquet(boss: Node) -> void:
 	_place_banquet(boss)
 	_place_gil(Vector3(0.0, -20.0, 0.0))
 	_banquet_door(0.0)
+	# __arrangeToonsAroundResistanceToon. Radius 9, 25 degrees apart, facing Gil.
+	_clear_waiter()
+	_lock_toon()
+	_arrange_around_gil(9.0, 25.0)
 	_ceo_say(PackedStringArray([
 		"Good Job! Now put on the waiters' clothes.",
 		"What's taking so long? ",
@@ -631,6 +664,8 @@ func start_ceo_threat(boss: Node) -> void:
 		"",
 		"Get them!!!",
 	]), "threat")
+	# enterPrepareBattleThree switches to betweenPhaseMusic.
+	play_music("between")
 
 
 func start_seltzer(boss: Node) -> void:
@@ -642,7 +677,7 @@ func start_seltzer(boss: Node) -> void:
 	_carry = false
 	_place_seltzer()
 	_banquet_door(90.0)
-	_show_gil_suit()
+	_show_gil_briefing()
 	_ceo_say(PackedStringArray([
 		"Good Job! Now squirt the C.E.O. with the water on the tables...",
 		"or use golf balls to slow him down.",
@@ -687,7 +722,7 @@ func _process(delta: float) -> void:
 	if _mode == "cj_defeat":
 		_tick_cj_defeat(delta)
 		return
-	if _mode == "cj_pass" or _mode == "cj_roll" or _mode == "cj_rise" or _mode == "cj_pages" or _mode == "cj_appear" or _mode == "cj_session" or _mode == "cj_victory" or _mode == "cj_epilogue":
+	if _mode == "cj_pass" or _mode == "cj_roll" or _mode == "cj_rise" or _mode == "cj_pages" or _mode == "cj_appear" or _mode == "cj_trial" or _mode == "cj_session" or _mode == "cj_victory" or _mode == "cj_epilogue":
 		_tick_cj_act(delta)
 		_pressed = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		return
@@ -772,7 +807,10 @@ func _tick_vp(delta: float, body: CharacterBody3D) -> void:
 			_boss.call("note_vp_attack", "front")
 		elif _attack_left <= 0.0 and _attack_live:
 			_attack_live = false
-			if _attack_kind == "area" and body.velocity.y <= 1.0:
+			# announceAreaAttack zaps anyone who is not airborne. The top of a
+			# jump and the way down both have almost no upward speed, so a
+			# speed check was hitting a toon who had already left the floor.
+			if _attack_kind == "area" and body.is_on_floor():
 				_boss.call("note_vp_attack", "area")
 	if _boss.has_method("vp_ending") and bool(_boss.call("vp_ending")):
 		_drop_pie()
@@ -1324,9 +1362,7 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 		_cannon = false
 		_cool = 0.3
 		_free_toon()
-	var state: Dictionary = _boss.call("world_state")
-	var balls := 12 - int(state.get("shots", 0))
-	_boss.call("paint_world", "Arrows aim. Control fires. E leaves. Shots %d. Jury %d seconds." % [balls, int(maxf(70.0 - _clock, 0.0))])
+	_boss.call("paint_world", "Arrows aim. Control fires. E leaves. Jury %d seconds." % int(maxf(70.0 - _clock, 0.0)))
 	if _clock >= 70.0 and _cj_driving():
 		_end_cannons()
 
@@ -1410,7 +1446,8 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 	if _hint != "":
 		ammo_line += "\n" + _hint
 	_boss.call("paint_world", ammo_line)
-	_pose_cj_head(delta)
+	_tick_cj_acting(delta)
+	_tick_fling(delta)
 
 
 func _place_lawyers(count: int) -> void:
@@ -1874,6 +1911,7 @@ func _begin(boss: Node) -> void:
 	_epilogue_on = false
 	_strip_at = -1.0
 	_eyes_back = -1.0
+	_release_slip()
 	_threat_dusted = false
 	_golf = false
 	_attack_left = 0.0
@@ -1906,13 +1944,13 @@ func _begin(boss: Node) -> void:
 
 
 func _hold_pie(delta: float, body: CharacterBody3D, pies: int) -> void:
-	# LocalToon.presentPie / tossPie. Hold winds the throw, release sends it
-	# in the direction the toon faces. Walking or jumping puts the pie away.
+	# LocalToon.presentPie / tossPie. Delete or the mouse winds the throw.
+	# Walking or jumping puts the pie away.
 	var actor := _local_toon()
 	if _pie_toss >= 0.0:
 		_advance_toss(delta, actor)
 		return
-	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_DELETE)
 	if _pie_age < 0.0:
 		if not down or _pressed or _cool > 0.0 or pies <= 0 or actor == null:
 			return
@@ -1987,9 +2025,17 @@ func _release_pie(actor: Node) -> void:
 		up = up.normalized()
 	var vel := forward * speed + up * lift
 	var at := _pie_node.global_position
-	var host := _root if _root != null else self
+	var host: Node = self
+	if _root != null:
+		host = _root
 	_pie_node.reparent(host)
 	_pie_node.global_position = at
+	# getTossPieInterval leaves a copy at HPR (89.42, -10.56, 87.94) in the
+	# toon's frame. The wrist pose at the release frame turns the disc edge-on.
+	var facing := Basis.IDENTITY
+	if actor is Node3D:
+		facing = (actor as Node3D).global_basis
+	_aim_toss(_pie_node, facing)
 	_pies.append({
 		"at": at,
 		"vel": vel,
@@ -2012,9 +2058,7 @@ func _show_held_pie(actor: Node) -> void:
 	_drop_held_mesh()
 	var wrap := Node3D.new()
 	wrap.name = "HeldPie"
-	var packed := load("res://assets/battle/props/fruitpie.glb") as PackedScene
-	if packed != null:
-		wrap.add_child(packed.instantiate())
+	_attach_fruit_pie(wrap)
 	var joint := actor.find_child("def_joint_right_hold", true, false) as Node3D
 	if joint != null:
 		joint.add_child(wrap)
@@ -2046,6 +2090,28 @@ func _grow_pie() -> void:
 		return
 	var scale := lerpf(0.01, 0.75, clampf(_pie_age, 0.0, 1.0))
 	_pie_node.scale = Vector3(scale, scale, scale)
+
+
+## The exported fruit pie already carries the tart's 0.75 scale. The wrapper
+## is what grows to that size, so the mesh itself stays at 1.
+func _attach_fruit_pie(wrap: Node3D) -> void:
+	var packed := load("res://assets/battle/props/fruitpie.glb") as PackedScene
+	if packed == null:
+		return
+	var pie := packed.instantiate() as Node3D
+	if pie == null:
+		return
+	pie.scale = Vector3.ONE
+	wrap.add_child(pie)
+
+
+## getTossPieInterval. Heading, pitch, then roll, in the toon's frame.
+func _aim_toss(pie: Node3D, facing: Basis) -> void:
+	var turn := Quaternion(Vector3(0, 0, 1), deg_to_rad(89.42))
+	var tilt := Quaternion(Vector3(1, 0, 0), deg_to_rad(-10.56))
+	var twist := Quaternion(Vector3(0, 1, 0), deg_to_rad(87.94))
+	pie.global_basis = facing.orthonormalized() * Basis(turn * tilt * twist)
+	pie.scale = Vector3(0.75, 0.75, 0.75)
 
 
 func _pie_power_of(elapsed: float) -> float:
@@ -2108,22 +2174,66 @@ func _retire_pie(shot: Dictionary) -> void:
 
 func _show_pie_power(showing: bool, amount: float) -> void:
 	if not showing:
-		if _power_root != null:
-			_power_root.visible = false
+		if _pie_meter != null:
+			_pie_meter.visible = false
 		return
-	if _power_root == null:
-		_show_power(false)
-	if _power_root == null or _power_fill == null:
+	_ensure_pie_meter()
+	if _pie_meter == null or _pie_fill == null:
 		return
-	var shown := clampf(amount, 0.0, 100.0)
-	_power_root.visible = true
-	_power_fill.offset_right = lerpf(-156.0, 156.0, shown / 100.0)
-	_power_fill.color = Color(0.95, 0.35, 0.55)
+	var view := get_viewport().get_visible_rect().size
+	# makePiePowerMeter: frame (-0.2, 0.2, -0.03, 0.03), sunken border 0.005, at z 0.8.
+	ToonGui.place(_pie_meter, view, 0.0, 0.8, 0.4, 0.06)
+	var bevel := 0.005 * view.y * 0.5
+	var width := _pie_meter.size.x
+	var height := _pie_meter.size.y
+	_pie_well.position = Vector2.ZERO
+	_pie_well.size = Vector2(width, height)
+	# Sunken relief: dark along the top and left, light along the bottom and right.
+	_pie_top.position = Vector2.ZERO
+	_pie_top.size = Vector2(width, bevel)
+	_pie_left.position = Vector2(0.0, bevel)
+	_pie_left.size = Vector2(bevel, maxf(height - bevel, 0.0))
+	_pie_bottom.position = Vector2(bevel, height - bevel)
+	_pie_bottom.size = Vector2(maxf(width - bevel, 0.0), bevel)
+	_pie_right.position = Vector2(width - bevel, 0.0)
+	_pie_right.size = Vector2(bevel, maxf(height - bevel, 0.0))
+	var inner_w := maxf(width - bevel * 2.0, 0.0)
+	var inner_h := maxf(height - bevel * 2.0, 0.0)
+	_pie_fill.position = Vector2(bevel, bevel)
+	_pie_fill.size = Vector2(inner_w * clampf(amount, 0.0, 100.0) / 100.0, inner_h)
+	_pie_meter.visible = true
+
+
+func _ensure_pie_meter() -> void:
+	if _pie_meter != null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 31
+	add_child(layer)
+	_pie_meter = Control.new()
+	_pie_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pie_meter.visible = false
+	layer.add_child(_pie_meter)
+	_pie_well = _pie_swatch(Color(0.8, 0.8, 0.8))
+	_pie_top = _pie_swatch(Color(0.4, 0.4, 0.4))
+	_pie_left = _pie_swatch(Color(0.4, 0.4, 0.4))
+	_pie_bottom = _pie_swatch(Color(1, 1, 1))
+	_pie_right = _pie_swatch(Color(1, 1, 1))
+	_pie_fill = _pie_swatch(Color(0.4, 0.6, 1.0))
+
+
+func _pie_swatch(color: Color) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = color
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pie_meter.add_child(rect)
+	return rect
 
 
 func _touch_pie(a: Vector3, b: Vector3) -> int:
 	# Insides polygons live on the axle. The chest tube and the back shield live
-	# on the pelvis. The pie's own sphere has radius 1, so the tubes use 4.5.
+	# on the pelvis. This export's face looks along local +Y, so that side is
+	# the chest. The pie's own sphere has radius 1, so the tubes use 4.5.
 	_touch_peer = 0
 	var axle := _vp_joint("joint_axle")
 	var pelvis := _vp_joint("joint_pelvis")
@@ -2135,21 +2245,24 @@ func _touch_pie(a: Vector3, b: Vector3) -> int:
 		if peer > 0:
 			_touch_peer = peer
 			return 3
+		# The panel's closed pose is the opening. Shut, a pie there is armor.
+		# Open, that same gap is BossInsides: it stuns him. The swung panel is
+		# out of the way, and the chest behind the gap must not count first.
+		var front := _on_closed_door("DoorFront", world, Vector3(5, -4, 0.32), Vector3(0, -4, 0), Vector3(0, 4, 0), Vector3(5, 4, 0.32))
+		if front:
+			return 4 if _door_front else 2
+		var rear := _on_closed_door("DoorRear", world, Vector3(-5, 4, 0.84), Vector3(0, 4, 0), Vector3(0, -4, 0), Vector3(-5, -4, 0.84))
+		if rear:
+			return 4 if _door_rear else 2
 		var hip := pelvis.global_transform.affine_inverse() * world
-		if _on_tube(hip, Vector3(0, -1, 4), Vector3(0, -1, 9), 4.5):
+		if _on_tube(hip, Vector3(0, 1, 4), Vector3(0, 1, 9), 4.5):
 			return 1
-		# The door panel rides the hinge. Closed, it is armor. The insides
-		# polygons stay on the axle and only count while that door is open.
-		if _on_door_panel("DoorFront", world, Vector3(5, -4, 0.32), Vector3(0, -4, 0), Vector3(0, 4, 0), Vector3(5, 4, 0.32)):
-			return 2
-		if _on_door_panel("DoorRear", world, Vector3(-5, 4, 0.84), Vector3(0, 4, 0), Vector3(0, -4, 0), Vector3(-5, -4, 0.84)):
-			return 2
 		var leg := axle.global_transform.affine_inverse() * world
 		if _on_rect(leg, -2.0, -4.0, 4.0, 0.5, 5.0):
 			return 4 if _door_front else 2
 		if _on_rect(leg, 2.0, -4.0, 4.0, 0.5, 5.0):
 			return 4 if _door_rear else 2
-		if _on_tube(hip, Vector3(0, 1, 4), Vector3(0, 1, 7), 4.5):
+		if _on_tube(hip, Vector3(0, -1, 4), Vector3(0, -1, 7), 4.5):
 			return 2
 		if _on_gear(hip):
 			return 2
@@ -2177,11 +2290,18 @@ func _on_tube(local: Vector3, a: Vector3, b: Vector3, radius: float) -> bool:
 	return local.distance_to(a + span * along) <= radius
 
 
-func _on_door_panel(hinge_name: String, world: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> bool:
+func _on_closed_door(hinge_name: String, world: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> bool:
 	var hinge := _vp_joint(hinge_name)
 	if hinge == null:
 		return false
-	var local := hinge.global_transform.affine_inverse() * world
+	var parent := hinge.get_parent() as Node3D
+	if parent == null:
+		return false
+	if not _door_closed.has(hinge_name):
+		_door_closed[hinge_name] = hinge.quaternion
+	var closed: Quaternion = _door_closed[hinge_name]
+	var placed := parent.global_transform * Transform3D(Basis(closed), hinge.position)
+	var local := placed.affine_inverse() * world
 	return _on_tri(local, a, b, c) or _on_tri(local, a, c, d)
 
 
@@ -2395,9 +2515,7 @@ func _hold_remote_pie(actor: Node3D, peer: int, pose: float) -> void:
 	if pie == null or not is_instance_valid(pie):
 		pie = Node3D.new()
 		pie.name = "RemotePie"
-		var packed := load("res://assets/battle/props/fruitpie.glb") as PackedScene
-		if packed != null:
-			pie.add_child(packed.instantiate())
+		_attach_fruit_pie(pie)
 		joint.add_child(pie)
 		pie.transform = Transform3D.IDENTITY
 		_hand_pies[peer] = pie
@@ -2486,13 +2604,18 @@ func _spawn_seen_pie(row: Dictionary) -> void:
 		return
 	var wrap := Node3D.new()
 	wrap.name = "SeenPie"
-	var packed := load("res://assets/battle/props/fruitpie.glb") as PackedScene
-	if packed != null:
-		wrap.add_child(packed.instantiate())
+	_attach_fruit_pie(wrap)
 	var host: Node = _root if _root != null else self
 	host.add_child(wrap)
 	wrap.global_position = at
-	wrap.scale = Vector3(0.75, 0.75, 0.75)
+	var side := forward.cross(up)
+	if side.length_squared() < 0.0001:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var lifted := side.cross(forward)
+	if lifted.length_squared() < 0.0001:
+		lifted = Vector3.UP
+	_aim_toss(wrap, Basis(side, forward, lifted.normalized()))
 	_pies.append({
 		"at": at,
 		"prev": at,
@@ -3297,19 +3420,42 @@ func _tick_cj_intro(delta: float) -> void:
 
 
 func _cj_line(text: String) -> void:
+	_cj_say(text)
+
+
+## The Chief Justice says a line. It shows as the round text and plays the Cog chatter.
+## An empty line clears it. seconds is how long a chat balloon lasts, when the
+## Chief Justice has one.
+func _cj_say(text: String, seconds: float = 0.0) -> void:
 	if _boss != null:
 		_boss.call("set_round_text", text)
+	if _cj != null and is_instance_valid(_cj):
+		var hold := seconds if seconds > 0.0 else 60.0
+		_bubble(_cj, text, "cog")
+		if text != "":
+			_cj.set_meta("chat_until", Time.get_ticks_msec() + int(hold * 1000.0))
 	if text != "":
 		ToonSpeech.cog(text)
+
+
+## The witness toon says a line. It shows as the round text and plays the toon chatter.
+## An empty line clears it.
+func _witness_say(text: String) -> void:
+	if _boss != null:
+		_boss.call("set_round_text", text)
+	if _witness != null and is_instance_valid(_witness):
+		_bubble(_witness, text, "toon")
+		if text != "":
+			ToonSpeech.speak(_witness, text)
 
 
 func _cj_clip(t: float) -> String:
 	# Ff_speech for 10s, look right, the reverse, neutral, then speech again.
 	if t < 10.0 or (t >= 18.0 and t < 25.0):
-		return "Ff_speech"
+		return "Cj_Ff_speech"
 	if t < 16.0:
-		return "Ff_lookRt"
-	return "Ff_neutral"
+		return "Cj_Ff_lookRt"
+	return "Cj_Ff_neutral"
 
 
 func _cj_clip_time(t: float) -> float:
@@ -3327,7 +3473,7 @@ func _cj_clip_time(t: float) -> float:
 	return 0.0
 
 
-func _pose_cj_clip(clip: String, at: float) -> bool:
+func _pose_cj_clip(clip: String, at: float, looping: bool = true) -> bool:
 	if _cj == null or not is_instance_valid(_cj):
 		return false
 	var path := "res://assets/cogs/bosses/anims/%s.walk" % clip
@@ -3343,8 +3489,11 @@ func _pose_cj_clip(clip: String, at: float) -> bool:
 	var frames := int(bank.get("frames", 0))
 	if frames <= 1 or _poser == null:
 		return false
-	var loop := clip == "Ff_speech" or clip == "Ff_neutral"
-	_poser.call("_pose_elapsed", bank, maxf(at, 0.0), 24.0, loop)
+	var clips: Array = bank.get("clips", [])
+	if clips.is_empty():
+		return false
+	var loop := looping and (clip.ends_with("speech") or clip.ends_with("neutral"))
+	_poser.call("_pose_elapsed", bank, maxf(at, 0.0), _cj_clip_rate(clip), loop)
 	return true
 
 
@@ -3391,14 +3540,20 @@ func start_cj_defeat(boss: Node) -> void:
 	_boss = boss
 	_mode = "cj_defeat"
 	_defeat_left = 4.0
+	_defeat_said = false
 	_head_back = true
-	_head_talk = 4.0
-	_boss.call("set_round_text", "I find in favor of the plaintiff")
+	_cj_say("")
 
 
 func _tick_cj_defeat(delta: float) -> void:
 	_defeat_left -= delta
+	var elapsed := 4.0 - _defeat_left
+	# reverseHead, then Ff_speech. The ruling is said one second in.
+	_pose_cj_clip("Cj_Ff_speech", elapsed, false)
 	_pose_cj_head(delta)
+	if not _defeat_said and elapsed >= 1.0:
+		_defeat_said = true
+		_cj_say("I find in favor of the plaintiff", 4.0)
 	if _defeat_left <= 0.0 and _boss != null:
 		_mode = ""
 		_boss.call("finish_cj_defeat")
@@ -3412,13 +3567,7 @@ func _tick_cj_act(delta: float) -> void:
 			_start_cj_roll()
 		return
 	if _mode == "cj_roll":
-		var along := clampf(_act_t / maxf(_roll_span, 0.1), 0.0, 1.0)
-		if _cj != null:
-			_cj.position = _cj_from.lerp(_cj_to, along)
-		_scroll_treads(delta)
-		if along >= 1.0:
-			_mode = "cj_rise"
-			_act_t = 0.0
+		_tick_cj_roll(delta)
 		return
 	if _mode == "cj_rise":
 		var lift := clampf(_act_t / 5.0, 0.0, 1.0)
@@ -3428,6 +3577,15 @@ func _tick_cj_act(delta: float) -> void:
 			_refl_podium.position.z = lerpf(_refl_base, _refl_base + 19.145, lift)
 		if lift >= 1.0:
 			_start_cannon_pages()
+		return
+	if _mode == "cj_trial":
+		if _pose_cj_clip("Cj_Ff_neutral", _act_t):
+			_rest_cj_head()
+		if _act_t >= 4.0:
+			_cj_say("")
+			_mode = "cj_session"
+			_act_t = 0.0
+			_lock_toon()
 		return
 	if _mode == "cj_session":
 		_aim_session_camera()
@@ -3456,11 +3614,45 @@ func _start_cj_roll() -> void:
 	_cj_from = Vector3(-2.798, -60.0, 0.0)
 	_cj_to = Vector3(-2.798, 89.0, 19.145)
 	_roll_span = maxf(_cj_from.distance_to(_cj_to) / 7.5, 0.1)
+	# The roll movie parents the camera to the toon and releases them.
+	_release_camera()
+	_free_toon()
 	_sfx("res://assets/cog_hq/audio/CHQ_VP_ramp_slide.ogg")
-	_tell("Jury selection will now commence.")
+	_cj_say("Jury selection will now commence.", 45.0)
+
+
+## BossCogTurnSpeed is 20 and BossCogRollSpeed is 7.5. Back to the toons,
+## roll to the bench, then turn around and face them. The podium rises after.
+func _tick_cj_roll(delta: float) -> void:
+	var turn := 180.0 / 20.0
+	var face_at := turn + _roll_span
+	var done := face_at + turn
+	if _cj != null:
+		if _act_t < turn:
+			_cj.position = _cj_from
+			_face_cj(lerpf(0.0, 180.0, _act_t / turn))
+			_scroll_cj_turn(delta, true)
+		elif _act_t < face_at:
+			var along := (_act_t - turn) / maxf(_roll_span, 0.1)
+			_cj.position = _cj_from.lerp(_cj_to, along)
+			_face_cj(180.0)
+			_scroll_treads(delta)
+		else:
+			var along := clampf((_act_t - face_at) / turn, 0.0, 1.0)
+			_cj.position = _cj_to
+			_face_cj(lerpf(180.0, 0.0, along))
+			_scroll_cj_turn(delta, false)
+	if _act_t >= done:
+		_face_cj(0.0)
+		if _cj != null:
+			_cj.position = _cj_to
+		_mode = "cj_rise"
+		_act_t = 0.0
 
 
 func _start_cannon_pages() -> void:
+	# PrepareBattleTwo controls the toons again after the roll.
+	_lock_toon()
 	_show_witness(true)
 	_pages = PackedStringArray([
 		"Oh no! They're putting only Cogs on the jury!",
@@ -3472,7 +3664,7 @@ func _start_cannon_pages() -> void:
 	_mode = "cj_pages"
 	_act_t = 0.0
 	play_music("battle3")
-	_tell(_pages[0])
+	_witness_say(_pages[0])
 
 
 func _start_evidence_pages() -> void:
@@ -3498,7 +3690,7 @@ func _start_evidence_pages() -> void:
 	_mode = "cj_pages"
 	_act_t = 0.0
 	_show_witness(true)
-	_tell(_pages[0])
+	_witness_say(_pages[0])
 
 
 func _tick_pages() -> void:
@@ -3513,13 +3705,14 @@ func _tick_pages() -> void:
 	if _page >= _pages.size():
 		_finish_pages()
 		return
-	_tell(_pages[_page])
+	_witness_say(_pages[_page])
 
 
 func _finish_pages() -> void:
 	var next := _page_next
 	_page_next = ""
 	_pages = PackedStringArray()
+	_witness_say("")
 	if next == "appear":
 		_mode = "cj_appear"
 		_act_t = 0.0
@@ -3568,6 +3761,9 @@ func _open_evidence_round() -> void:
 	_restocked = false
 	_judge_wave = 0
 	_area_at = -100.0
+	_cj_jump = -1.0
+	_cj_landed = false
+	_cj_boom = false
 	_free_toon()
 	play_music("battle3")
 	_tell("Hurry, touch the witness stand to get evidence. Press the Delete key to throw the evidence at the lawyers, or at the defense pan.")
@@ -3611,7 +3807,7 @@ func _tick_cj_victory(delta: float) -> void:
 			"No. I declare a mistrial! A new one will be scheduled.",
 			"Hrrmpphh. I'll be in my chambers.",
 		])
-		_tell(lines[spoken])
+		_cj_say(lines[spoken], 6.0)
 	if _cj != null and _act_t >= 9.6:
 		var roll := clampf((_act_t - 9.6) / 4.0, 0.0, 1.0)
 		_cj.position = _cj_from.lerp(_cj_to, roll)
@@ -3625,7 +3821,12 @@ func _tick_cj_victory(delta: float) -> void:
 		elif opened > 4.5:
 			_court_door.position.z = _court_door_z
 	if _act_t >= 14.2:
-		_begin_cj_epilogue()
+		if _cj != null:
+			_cj.visible = false
+		_cj_say("")
+		_mode = ""
+		if _boss != null:
+			_boss.call("finish_cj_victory")
 
 
 func _begin_cj_epilogue() -> void:
@@ -3799,11 +4000,41 @@ func _cannon_adjust(moving: bool) -> void:
 
 
 func _scroll_treads(delta: float) -> void:
+	var step := delta * 3.5
+	if _nudge_cj_tread("left_tread", step):
+		_nudge_cj_tread("right_tread", step)
+		return
 	var treads := _exact_child(_cj, "treads")
 	if treads == null:
 		return
-	_tread_u += delta * 3.5
+	_tread_u += step
 	_scroll_uv(treads)
+
+
+## rollLeftTreads and rollRightTreads. A rising heading runs the belts one
+## way, and the turn back to the toons runs them the other way.
+func _scroll_cj_turn(delta: float, heading_rising: bool) -> void:
+	var left_rate := -3.5 if heading_rising else 3.5
+	_nudge_cj_tread("right_tread", left_rate * delta)
+	_nudge_cj_tread("left_tread", -left_rate * delta)
+
+
+func _nudge_cj_tread(node_name: String, amount: float) -> bool:
+	if _cj == null:
+		return false
+	var mesh := _cj.find_child(node_name, true, false) as MeshInstance3D
+	if mesh == null:
+		return false
+	var mat := mesh.get_surface_override_material(0) as StandardMaterial3D
+	if mat == null:
+		var active := mesh.get_active_material(0)
+		if active is StandardMaterial3D:
+			mat = (active as StandardMaterial3D).duplicate() as StandardMaterial3D
+			mesh.set_surface_override_material(0, mat)
+	if mat == null:
+		return false
+	mat.uv1_offset.x += amount
+	return true
 
 
 func _scroll_uv(node: Node) -> void:
@@ -3823,6 +4054,79 @@ func _scroll_surface(node: Node, amount: float) -> void:
 			mat.uv1_offset.x = amount
 	for child in node.get_children():
 		_scroll_surface(child, amount)
+
+
+## Battle three loops Ff_neutral. Contempt plays Fb_jump, and the stomp lands
+## 1.21s in, only if the toon is still on the floor.
+func _tick_cj_acting(delta: float) -> void:
+	if _cj_jump >= 0.0:
+		_cj_jump += delta
+		if _pose_cj_clip("Cj_Fb_jump", _cj_jump):
+			_rest_cj_head()
+		else:
+			_pose_cj_head(delta)
+		if not _cj_boom and _cj_jump >= 1.1:
+			_cj_boom = true
+			_sfx("res://assets/audio/battle/ENC_cogfall_apart.ogg")
+		if not _cj_landed and _cj_jump >= 1.21:
+			_cj_landed = true
+			var body := _body()
+			if body != null and body.is_on_floor():
+				fling_toon(true)
+				if _boss != null:
+					_boss.call("note_area_attack")
+		if _cj_jump >= maxf(_cj_clip_span("Cj_Fb_jump"), 1.3):
+			_cj_jump = -1.0
+		return
+	if _pose_cj_clip("Cj_Ff_neutral", _clock):
+		_rest_cj_head()
+	else:
+		_pose_cj_head(delta)
+
+
+func _begin_cj_jump() -> void:
+	_cj_jump = 0.0
+	_cj_landed = false
+	_cj_boom = false
+	_sfx("res://assets/cogs/bosses/audio/General_throw_miss.ogg")
+
+
+func _cj_clip_span(clip: String) -> float:
+	var bank := _anim_banks.get(clip, {}) as Dictionary
+	var frames := int(bank.get("frames", 0))
+	if frames <= 1:
+		return 3.0
+	return float(frames) / _cj_clip_rate(clip)
+
+
+func _cj_clip_rate(clip: String) -> float:
+	if not clip.begins_with("Cj_"):
+		return 24.0
+	if not _anim_banks.has("_cj_fps"):
+		var loaded := {"Cj_Ff_neutral": 24.0, "Cj_Ff_speech": 24.0, "Cj_Ff_lookRt": 24.0, "Cj_Fb_jump": 24.0}
+		var path := "res://assets/cogs/bosses/anims/clips.json"
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				for key in (parsed as Dictionary).keys():
+					var row: Variant = (parsed as Dictionary)[key]
+					if row is Dictionary:
+						loaded[str(key)] = float((row as Dictionary).get("fps", 24.0))
+		_anim_banks["_cj_fps"] = loaded
+	var rates: Dictionary = _anim_banks.get("_cj_fps", {})
+	return float(rates.get(clip, 24.0))
+
+
+func _rest_cj_head() -> void:
+	var head := _exact_child(_cj, "bossCog-head")
+	if head == null:
+		head = _exact_child(_cj, "head")
+	if head == null:
+		return
+	if not head.has_meta("rest"):
+		head.set_meta("rest", head.basis)
+	var rest: Basis = head.get_meta("rest")
+	head.basis = rest
 
 
 func _pose_cj_head(delta: float) -> void:
@@ -4094,13 +4398,9 @@ func _apply_cj_field() -> void:
 	var area := int(snap.get("area", 0))
 	if area > _seen_area:
 		_seen_area = area
-		_sfx("res://assets/cog_hq/audio/CHQ_GOON_tractor_beam_alarmed.ogg")
 		_hint = "You're all in contempt of court!"
 		_hint_left = 4.0
-		_head_talk = 4.0
-		var body := _body()
-		if body != null and body.is_on_floor():
-			_boss.call("note_area_attack")
+		_begin_cj_jump()
 
 
 func _show_remote_shots() -> void:
@@ -4147,7 +4447,7 @@ func _tick_evidence_hints(delta: float) -> void:
 		_hint = "Press the Delete key to throw the evidence\n at the lawyers or into the scale!"
 
 
-func _tick_cj_judge(delta: float, body: CharacterBody3D) -> void:
+func _tick_cj_judge(delta: float, _stood: CharacterBody3D) -> void:
 	if not _cj_driving():
 		return
 	var wave := int(_clock / 6.0)
@@ -4159,10 +4459,7 @@ func _tick_cj_judge(delta: float, body: CharacterBody3D) -> void:
 		_area_seq += 1
 		_hint = "You're all in contempt of court!"
 		_hint_left = 4.0
-		_head_talk = 4.0
-		_sfx("res://assets/cog_hq/audio/CHQ_GOON_tractor_beam_alarmed.ogg")
-		if body != null and body.is_on_floor():
-			_boss.call("note_area_attack")
+		_begin_cj_jump()
 		return
 	if randi_range(1, 100) > 25:
 		return
@@ -4223,6 +4520,12 @@ func _place_cj(at: Vector3, heading: float) -> void:
 		geom.add_child(_cj)
 	_cj.visible = true
 	_cj.position = at
+	_face_cj(heading)
+
+
+func _face_cj(heading: float) -> void:
+	if _cj == null:
+		return
 	# The export faces him backward, the same way the other bosses are baked.
 	_cj.basis = _panda_hpr(heading - 180.0, 0.0, 0.0)
 
@@ -5405,90 +5708,160 @@ func _throw_impact() -> float:
 
 
 func _tick_cfo_intro(delta: float) -> void:
-	if _intro_done or _root == null:
+	# makeIntroductionMovie, after the elevator doors. The first 7 seconds are
+	# the open doors and the hold looking out at Mata, matching the reference.
+	if _intro_done or _root == null or _boss == null:
 		return
 	var t := _clock
 	if _door_base.is_empty() and t > 0.05:
 		_bind_doors()
+	_bind_elev()
+	_tick_elev_doors(t)
+	_seat_cfo_toon()
+	_wear_mata()
+	var roll := 35.0 / 7.5
+	var turn := 90.0 / 20.0
+	var boss_at := 11.0
+	var discover := boss_at + roll + turn
+	var imposters := discover + 1.5
+	var suits := imposters + 4.0
+	var mata_suit := suits + 2.0
+	var busy := mata_suit + 1.0
+	var run_at := busy + 1.0
+	var get_them := run_at + 4.0
+	const PRELUDE := 7.0
+	if t < PRELUDE:
+		_place_mata(Vector3(94.0, -220.0, 0.0), 110.0, false, false, delta)
+		_aim_elevator()
+		_lock_toon()
+		if t >= 0.05 and _once("elev_slide"):
+			_sfx("res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg")
+		if t >= 3.0 and _once("elev_final"):
+			_sfx("res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg")
+		return
+	var m := t - PRELUDE
 	var cfo := _root.get_node_or_null("CFO") as Node3D
+	_tag_cfo(cfo)
 	if cfo != null:
-		if t < 8.0:
+		if m < boss_at:
 			cfo.position = Vector3(120.0, -195.0, 0.0)
-		elif t < 11.0:
-			cfo.position = Vector3(120.0, lerpf(-195.0, -230.0, (t - 8.0) / 3.0), 0.0)
+			_face_cfo(cfo, 180.0)
+		elif m < boss_at + roll:
+			var along := (m - boss_at) / roll
+			cfo.position = Vector3(120.0, lerpf(-195.0, -230.0, along), 0.0)
+			_face_cfo(cfo, 180.0)
+			_scroll_cfo_belts(3.5, 3.5, delta)
+		elif m < discover:
+			var along := (m - boss_at - roll) / turn
+			cfo.position = Vector3(120.0, -230.0, 0.0)
+			_face_cfo(cfo, lerpf(180.0, 90.0, along))
+			_scroll_cfo_belts(3.5, -3.5, delta)
 		else:
 			cfo.position = Vector3(120.0, -230.0, 0.0)
-	if t < 17.5:
-		_rise(_door2, _span(t, 3.0, 6.0, 0.0, 30.0))
+			_face_cfo(cfo, 90.0)
+		if m >= boss_at:
+			_tick_cfo_anim(delta)
+	var door_close := run_at + 1.0
+	if m < 6.0:
+		_rise(_door2, 0.0)
+	elif m < 9.0:
+		_rise(_door2, _span(m, 6.0, 9.0, 0.0, 30.0))
+	elif m < door_close:
+		_rise(_door2, 30.0)
 	else:
-		_rise(_door2, _span(t, 17.5, 20.5, 30.0, 0.0))
-	if t < 8.0:
-		_rise(_door1, _span(t, 6.0, 8.0, 0.0, 30.0))
+		_rise(_door2, _span(m, door_close, door_close + 3.0, 30.0, 0.0))
+	if m < 9.0:
+		_rise(_door1, 0.0)
+	elif m < 11.0:
+		_rise(_door1, _span(m, 9.0, 11.0, 0.0, 30.0))
+	elif m < 14.0:
+		_rise(_door1, 30.0)
 	else:
-		_rise(_door1, _span(t, 8.0, 11.0, 30.0, 0.0))
-	var paths: Array = [
-		[Vector3(111.0, -287.0, 0.0), Vector3(101.0, -323.0, 0.0), Vector3(111.0, -287.0, 0.0), Vector3(104.0, -316.0, 0.0)],
-		[Vector3(119.0, -315.0, 0.0), Vector3(121.0, -280.0, 0.0)],
-		[Vector3(102.0, -320.0, 0.0), Vector3(127.0, -337.0, 0.0)],
-	]
-	for index in paths.size():
-		var goon := _root.get_node_or_null("IntroGoon%d" % index) as Node3D
-		if goon != null:
-			goon.position = _patrol(paths[index], t)
-			_plant_goon_shadow(goon)
+		_rise(_door1, _span(m, 14.0, 17.0, 30.0, 0.0))
+	_tick_intro_goons(m, delta)
 	var spot := Vector3(94.0, -220.0, 0.0)
+	var heading := 110.0
 	var moving := false
-	if t < 3.0:
-		spot = Vector3(94.0, -220.0, 0.0)
-	elif t < 6.0:
-		spot = Vector3(94.0, -220.0, 0.0).lerp(Vector3(120.0, -255.0, 0.0), (t - 3.0) / 3.0)
+	var jumping := false
+	if m < 3.0:
+		pass
+	elif m < 6.0:
+		var along := (m - 3.0) / 3.0
+		spot = Vector3(94.0, -220.0, 0.0).lerp(Vector3(120.0, -255.0, 0.0), along)
+		heading = _lerp_deg(110.0, 180.0, clampf(m - 3.0, 0.0, 1.0))
 		moving = true
-	elif t < 17.5:
+	elif m < run_at:
 		spot = Vector3(120.0, -255.0, 0.0)
-	elif t < 19.0:
-		spot = Vector3(120.0, -255.0, 0.0).lerp(Vector3(109.0, -294.0, 0.0), (t - 17.5) / 1.5)
+		heading = 0.0 if m >= 9.0 else 180.0
+	elif m < run_at + 1.0:
+		spot = Vector3(120.0, -255.0, 0.0)
+		heading = _lerp_deg(0.0, 180.0, m - run_at)
 		moving = true
-	elif t < 20.5:
-		spot = Vector3(109.0, -294.0, 0.0).lerp(Vector3(93.935, -341.065, 2.0), (t - 19.0) / 1.5)
+	elif m < run_at + 2.5:
+		var along := (m - run_at - 1.0) / 1.5
+		spot = Vector3(120.0, -255.0, 0.0).lerp(Vector3(109.0, -294.0, 0.0), along)
+		heading = 180.0
 		moving = true
 	else:
-		spot = Vector3(93.935, -341.065, 2.0)
-	_wear_mata()
-	if t >= 15.2 and _suited:
+		var along := clampf((m - run_at - 2.5) / 1.5, 0.0, 1.0)
+		spot = Vector3(109.0, -294.0, 0.0).lerp(Vector3(93.935, -341.065, 2.0), along)
+		heading = 180.0
+		moving = true
+		jumping = true
+	if m >= run_at and _mata != null:
+		_mata.set_meta("intro_slip", false)
+		if _once("release_mata") and _mata.has_method("release_pose"):
+			_mata.call("release_pose")
+	_place_mata(spot, heading, moving, jumping, delta)
+	if m >= mata_suit + 0.3 and _once("mata_pop"):
 		_drop_mata_suit()
-	if t >= 19.0 and not _eyes_fixed and _mata != null and _mata.has_method("set_expression"):
-		_eyes_fixed = true
-		_mata.call("set_expression", "normal")
-	_aim_track([
-		[0.0, Vector3(82.0, -219.0, 5.0), 267.0, 0.0],
-		[3.0, Vector3(82.0, -219.0, 5.0), 267.0, 0.0],
-		[7.0, Vector3(108.0, -244.0, 4.0), 211.5, 0.0, true],
-		[7.05, Vector3(61.1, -228.8, 10.2), -90.0, 0.0],
-		[11.0, Vector3(61.1, -228.8, 10.2), -90.0, 0.0],
-		[12.5, Vector3(93.3, -230.0, 0.7), -92.9, 39.7, true],
-		[22.0, Vector3(93.3, -230.0, 0.7), -92.9, 39.7],
-	], t)
+		if _mata != null:
+			_mata.set_meta("intro_slip", true)
+			_mata.set_meta("slip_at", m)
+	if _mata != null and bool(_mata.get_meta("intro_slip", false)) and _mata.has_method("pose_action"):
+		_mata.call("pose_action", "slip-backward", m - float(_mata.get_meta("slip_at", m)))
+	if m >= suits + 0.3 and _once("player_pop"):
+		_pop_player()
+	_pose_player_slip(m, suits + 0.3)
+	if m < 3.0:
+		_aim_movie(Vector3(82.0, -219.0, 5.0), 267.0, 0.0)
+	elif m < 9.0:
+		var along := clampf((m - 3.0) / 4.0, 0.0, 1.0)
+		_aim_movie(Vector3(82.0, -219.0, 5.0).lerp(Vector3(108.0, -244.0, 4.0), along), _lerp_deg(267.0, 211.5, along), 0.0)
+	elif m < discover:
+		_aim_movie(Vector3(61.1, -228.8, 10.2), -90.0, 0.0)
+	elif m < imposters:
+		var along := clampf((m - discover) / 1.5, 0.0, 1.0)
+		_aim_movie(Vector3(61.1, -228.8, 10.2).lerp(Vector3(93.3, -230.0, 0.7), along), _lerp_deg(-90.0, -92.9, along), lerpf(0.0, 39.7, along), lerpf(0.0, 8.3, along))
+	elif m < suits:
+		_aim_movie(Vector3(93.3, -230.0, 0.7), -92.9, 39.7, 8.3)
+	elif m < mata_suit:
+		_aim_movie(Vector3(113.0, -228.0, 10.0), 90.0, 0.0)
+	elif m < get_them:
+		_aim_movie(Vector3(133.0, -243.0, 5.0), 143.0, 0.0)
+	else:
+		_aim_movie(Vector3(93.3, -230.0, 0.7), -92.9, 39.7, 8.3)
+	if _movie_cam != null:
+		_movie_cam.fov = 60.0
 	_lock_toon()
-	if t >= 8.0:
-		_tick_cfo_anim(delta)
-	if _mata != null:
-		var world := _panda_world(spot)
-		if _mata.global_position.distance_squared_to(world) > 0.04:
-			_mata.look_at(world, Vector3.UP)
-		_mata.global_position = world
-		if _mata.has_method("set_locomotion"):
-			_mata.call("set_locomotion", 8.0 if moving else 0.0, false, false, delta)
-		if _mata_suit != null and is_instance_valid(_mata_suit):
-			_mata_suit.global_position = _mata.global_position
-			_mata_suit.global_rotation = _mata.global_rotation
-			_mata_suit.set_meta("walking", moving)
-	_cue(0.4, "Hey, you made it!  Follow me to the main vault before the C.F.O. finds us!", false)
-	_cue(6.0, "Blast it!  We're too late!", false)
-	_cue(11.0, "Ah-HAH!", true)
-	_cue(12.6, "I thought I smelled something a little toony in here!  Imposters!", true)
-	_cue(16.6, "Keep him busy!  I'm going to set a trap!", false)
-	_cue(20.6, "Get them!!!", true)
-	if t >= 22.5:
+	_speak_at(m, 0.0, "Hey, you made it!  Follow me to the main vault before the C.F.O. finds us!", false, _mata)
+	_quiet_at(m, 5.0, _mata)
+	_speak_at(m, 9.0, "Blast it!  We're too late!", false, _mata)
+	_quiet_at(m, 14.0, _mata)
+	_speak_at(m, discover, "Ah-HAH!", true, cfo)
+	_speak_at(m, imposters, "I thought I smelled something a little toony in here!  Imposters!", true, cfo)
+	_quiet_at(m, suits, cfo)
+	_speak_at(m, busy, "Keep him busy!  I'm going to set a trap!", false, _mata)
+	_quiet_at(m, get_them, _mata)
+	_speak_at(m, get_them, "Get them!!!", true, cfo)
+	if m >= get_them and _once("eyes"):
+		if _mata != null and _mata.has_method("set_expression"):
+			_mata.call("set_expression", "normal")
+		var actor := _toon_actor()
+		if actor != null:
+			actor.set_expression("normal")
+	_quiet_at(m, get_them + 2.0, cfo)
+	if m >= get_them + 2.0:
 		_intro_done = true
 		_mode = ""
 		_boss.call("cfo_intro_done")
@@ -5499,6 +5872,28 @@ func finish_cfo_intro() -> void:
 	if _mode == "cfo_intro":
 		_mode = ""
 	_drop_mata_suit()
+	_bubble(_mata, "", "")
+	var cfo := _root.get_node_or_null("CFO") as Node3D if _root != null else null
+	_bubble(cfo, "", "")
+	if _boss != null:
+		_boss.call("set_round_text", "")
+	var actor := _toon_actor()
+	if actor != null:
+		actor.release_pose()
+		actor.set_expression("normal")
+	if _boss != null:
+		var host := _boss.get_parent()
+		var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+		if toon != null and toon.has_method("clear_disguise"):
+			toon.call("clear_disguise")
+	for cone in _intro_cones:
+		if cone != null and is_instance_valid(cone):
+			cone.queue_free()
+	_intro_cones.clear()
+	if _elev_left != null and is_instance_valid(_elev_left):
+		_elev_left.position.x = _elev_left_x
+	if _elev_right != null and is_instance_valid(_elev_right):
+		_elev_right.position.x = _elev_right_x
 	_release_camera()
 	_free_toon()
 	_reset_doors()
@@ -5510,6 +5905,293 @@ func finish_cfo_intro() -> void:
 		var goon := _root.get_node_or_null("IntroGoon%d" % index) as Node3D
 		if goon != null:
 			goon.visible = false
+
+
+func _once(key: String) -> bool:
+	if _intro_said.has(key):
+		return false
+	_intro_said[key] = true
+	return true
+
+
+func _lerp_deg(from_h: float, to_h: float, along: float) -> float:
+	return from_h + wrapf(to_h - from_h, -180.0, 180.0) * clampf(along, 0.0, 1.0)
+
+
+func _bind_elev() -> void:
+	if _elev != null and is_instance_valid(_elev):
+		return
+	_elev = _find("elevator_origin")
+	if _elev == null:
+		return
+	_elev_left = _elev.find_child("left_door", true, false) as Node3D
+	_elev_right = _elev.find_child("right_door", true, false) as Node3D
+	if _elev_left != null:
+		_elev_left_x = _elev_left.position.x
+	if _elev_right != null:
+		_elev_right_x = _elev_right.position.x
+
+
+func _tick_elev_doors(t: float) -> void:
+	# ELEVATOR_CFO. Open is the exported rest. Closed is width 8.166, over 3 seconds.
+	if _elev_left == null or _elev_right == null:
+		return
+	var along := 1.0
+	if t < 3.0:
+		var u := clampf(t / 3.0, 0.0, 1.0)
+		along = 1.0 - (1.0 - u) * (1.0 - u)
+	_elev_left.position.x = lerpf(_elev_left_x + 8.166, _elev_left_x, along)
+	_elev_right.position.x = lerpf(_elev_right_x - 8.166, _elev_right_x, along)
+
+
+func _aim_elevator() -> void:
+	_grab_camera()
+	if _movie_cam == null:
+		return
+	_movie_cam.fov = 60.0
+	if _elev == null:
+		_aim_movie(Vector3(82.0, -219.0, 5.0), 267.0, 0.0)
+		return
+	_movie_cam.global_position = _elev.to_global(Vector3(0.0, 30.0, 8.0))
+	var focus := _elev.to_global(Vector3(0.0, 0.0, 8.0))
+	if _movie_cam.global_position.distance_squared_to(focus) > 0.04:
+		_movie_cam.look_at(focus, Vector3.UP)
+
+
+func _seat_cfo_toon() -> void:
+	var body := _body()
+	if body == null or _elev == null:
+		return
+	var spot := _elev.to_global(Vector3(-2.5, 9.0, 0.1))
+	body.velocity = Vector3.ZERO
+	body.global_position = spot
+	var host := _boss.get_parent() if _boss != null else null
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	if toon != null and toon.has_method("wear_cashbot_suit"):
+		toon.call("wear_cashbot_suit")
+	if toon != null and toon.has_method("aim_fishing") and not _intro_said.has("player_pop"):
+		var ahead := _elev.to_global(Vector3(-2.5, 8.0, 0.1))
+		var flat := ahead - spot
+		flat.y = 0.0
+		if flat.length_squared() > 0.01:
+			toon.call("aim_fishing", rad_to_deg(atan2(flat.x, -flat.z)))
+
+
+func _place_mata(panda: Vector3, heading: float, moving: bool, jumping: bool, delta: float) -> void:
+	if _mata == null:
+		return
+	var world := _panda_world(panda)
+	var rad := deg_to_rad(heading)
+	var ahead := _panda_world(panda + Vector3(-sin(rad), cos(rad), 0.0))
+	_mata.global_position = world
+	var flat := ahead - world
+	flat.y = 0.0
+	if flat.length_squared() > 0.04:
+		_mata.look_at(_mata.global_position + flat, Vector3.UP)
+	var suited := _mata_suit != null and is_instance_valid(_mata_suit)
+	if suited:
+		_mata_suit.global_position = _mata.global_position
+		_mata_suit.global_rotation = _mata.global_rotation
+		if _mata_suit.has_method("set_walking"):
+			_mata_suit.call("set_walking", moving)
+		return
+	if bool(_mata.get_meta("intro_slip", false)):
+		return
+	if _mata.has_method("set_locomotion"):
+		_mata.call("set_locomotion", 20.0 if moving else 0.0, false, jumping, delta)
+
+
+func _pop_player() -> void:
+	var body := _body()
+	if body != null:
+		_puff(body.global_position)
+	if _boss == null:
+		return
+	var host := _boss.get_parent()
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	if toon != null and toon.has_method("clear_disguise"):
+		toon.call("clear_disguise")
+	var actor := _toon_actor(body)
+	if actor != null:
+		actor.set_expression("sad")
+		actor.set_meta("slip_at", _clock)
+
+
+func _pose_player_slip(m: float, popped_at: float) -> void:
+	if m < popped_at or not _intro_said.has("player_pop"):
+		return
+	var actor := _toon_actor()
+	if actor == null:
+		return
+	actor.pose_action("slip-backward", m - popped_at)
+
+
+func _tag_cfo(cfo: Node3D) -> void:
+	if cfo == null or cfo.has_meta("cfo_tagged") or _boss == null:
+		return
+	cfo.set_meta("cfo_tagged", true)
+	cfo.set_meta("nametag_lift", 28.0)
+	var host := _boss.get_parent()
+	var tags := host.find_child("Nametags", true, false) if host != null else null
+	if tags != null and tags.has_method("add"):
+		tags.call("add", cfo, "C.F.O.\nCashbot", "cog")
+
+
+func _bubble(node: Node, text: String, kind: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	node.set_meta("chat_kind", kind)
+	node.set_meta("chat_line", text)
+	node.set_meta("chat_until", 0 if text == "" else Time.get_ticks_msec() + 60000)
+
+
+func _speak_at(m: float, at: float, text: String, cog: bool, who: Node) -> void:
+	var key := "line:%s" % at
+	if m < at or _intro_said.has(key):
+		return
+	_intro_said[key] = true
+	_bubble(who, text, "cog" if cog else "")
+	if _boss != null:
+		_boss.call("cfo_intro_line", text, cog)
+
+
+func _quiet_at(m: float, at: float, who: Node) -> void:
+	var key := "quiet:%s" % at
+	if m < at or _intro_said.has(key):
+		return
+	_intro_said[key] = true
+	_bubble(who, "", "")
+	if _boss != null:
+		_boss.call("set_round_text", "")
+
+
+func _scroll_cfo_belts(left_rate: float, right_rate: float, delta: float) -> void:
+	# rollLeftTreads drives the right_tread mesh. Forward roll runs both the same way.
+	_cfo_belt_lu += left_rate * delta
+	_cfo_belt_ru += right_rate * delta
+	_cfo_belt("right_tread", _cfo_belt_lu, true)
+	_cfo_belt("left_tread", _cfo_belt_ru, false)
+
+
+func _cfo_belt(node_name: String, offset: float, left: bool) -> void:
+	if _root == null:
+		return
+	var cfo := _root.get_node_or_null("CFO") as Node3D
+	if cfo == null:
+		return
+	var mesh := cfo.find_child(node_name, true, false) as MeshInstance3D
+	if mesh == null:
+		return
+	var mat := _cfo_belt_l if left else _cfo_belt_r
+	if mat == null or not is_instance_valid(mat):
+		var source := mesh.get_active_material(0) as StandardMaterial3D
+		if source == null:
+			return
+		mat = source.duplicate() as StandardMaterial3D
+		if left:
+			_cfo_belt_l = mat
+		else:
+			_cfo_belt_r = mat
+	mesh.set_surface_override_material(0, mat)
+	mat.uv1_offset.x = offset
+
+
+func _intro_legs(index: int) -> Array:
+	# __makeGoonMovieForIntro. Duration, from x/y/h, to x/y/h.
+	if index == 0:
+		return [
+			[9.0, 111.0, -287.0, 165.0, 101.0, -323.0, 165.0],
+			[1.0, 101.0, -323.0, 165.0, 101.0, -323.0, 345.0],
+			[9.0, 101.0, -323.0, 345.0, 111.0, -287.0, 345.0],
+			[1.0, 111.0, -287.0, 345.0, 111.0, -287.0, 165.0],
+			[9.5, 111.0, -287.0, 165.0, 104.0, -316.0, 165.0],
+			[1.0, 104.0, -316.0, 165.0, 104.0, -316.0, 165.0],
+		]
+	if index == 1:
+		return [
+			[9.0, 119.0, -315.0, 357.0, 121.0, -280.0, 357.0],
+			[1.0, 121.0, -280.0, 357.0, 121.0, -280.0, 177.0],
+			[9.0, 121.0, -280.0, 177.0, 119.0, -315.0, 177.0],
+			[1.0, 119.0, -315.0, 177.0, 119.0, -315.0, 357.0],
+			[9.0, 119.0, -315.0, 357.0, 121.0, -280.0, 357.0],
+		]
+	return [
+		[9.0, 102.0, -320.0, 231.0, 127.0, -337.0, 231.0],
+		[1.0, 127.0, -337.0, 231.0, 127.0, -337.0, 51.0],
+		[9.0, 127.0, -337.0, 51.0, 102.0, -320.0, 51.0],
+		[1.0, 102.0, -320.0, 51.0, 102.0, -320.0, 231.0],
+		[9.0, 102.0, -320.0, 231.0, 127.0, -337.0, 231.0],
+	]
+
+
+func _walk_legs(legs: Array, t: float) -> Dictionary:
+	var cursor := 0.0
+	for index in legs.size():
+		var leg: Array = legs[index]
+		var span := float(leg[0])
+		var last := index == legs.size() - 1
+		if t < cursor + span or last:
+			var along := 1.0 if span <= 0.0 else clampf((t - cursor) / span, 0.0, 1.0)
+			return {
+				"pos": Vector3(lerpf(float(leg[1]), float(leg[4]), along), lerpf(float(leg[2]), float(leg[5]), along), 0.0),
+				"h": _lerp_deg(float(leg[3]), float(leg[6]), along),
+				"done": last and t >= cursor + span,
+			}
+		cursor += span
+	return {"pos": Vector3.ZERO, "h": 0.0, "done": true}
+
+
+func _tick_intro_goons(m: float, delta: float) -> void:
+	var goon_t := m - 3.0
+	for index in 3:
+		var goon := _root.get_node_or_null("IntroGoon%d" % index) as Node3D
+		if goon == null:
+			continue
+		var step := _walk_legs(_intro_legs(index), maxf(goon_t, 0.0))
+		var done := bool(step.get("done", false))
+		goon.visible = goon_t >= 0.0 and not done
+		if not goon.visible:
+			_aim_intro_cone(index, Vector3.ZERO, 0.0, false)
+			continue
+		var pos: Vector3 = step["pos"]
+		var heading := float(step["h"])
+		var size := goon.scale
+		goon.position = pos
+		goon.rotation = Vector3(0.0, 0.0, deg_to_rad(heading) + PI)
+		goon.scale = size
+		_plant_goon_shadow(goon)
+		var collapse := index == 0 and goon_t >= 29.5
+		_step_intro_goon(goon, delta, collapse)
+		_aim_intro_cone(index, _panda_world(pos), heading, not collapse)
+
+
+func _step_intro_goon(node: Node3D, delta: float, collapse: bool) -> void:
+	var clip := "collapse" if collapse else "walk"
+	var time := 100.0
+	if not collapse:
+		time = float(node.get_meta("step", 0.0)) + delta
+		node.set_meta("step", time)
+	var bank := _battle_goon_bank(node, clip)
+	var frames := int(bank.get("frames", 0))
+	if frames <= 1 or _poser == null:
+		return
+	if _goon_rates.is_empty():
+		_load_goon_rates()
+	var fps := float(_goon_rates.get(clip, 24.0))
+	_poser.call("_pose_elapsed", bank, time, fps, not collapse)
+
+
+func _aim_intro_cone(index: int, at: Vector3, heading: float, showing: bool) -> void:
+	while _intro_cones.size() <= index:
+		_intro_cones.append(_make_goon_cone())
+	var rad := deg_to_rad(heading)
+	var face := _godot_dir(at, Vector2(-sin(rad), cos(rad)))
+	_aim_goon_cone({
+		"cone": _intro_cones[index],
+		"face": face,
+		"reach": 12.0,
+		"fov": 70.0,
+	}, at, showing)
 
 
 func start_flee() -> void:
@@ -6351,11 +7033,11 @@ func _wear_mata() -> void:
 		if piece is Node3D:
 			(piece as Node3D).visible = false
 	head.reparent(joint)
+	# The suit root is already upright. The same extra basis used to tip this face down.
 	var scale := _mata.transform.basis.get_scale().x
 	if scale < 0.01:
 		scale = 1.0
-	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	head.transform = Transform3D(upright.scaled(Vector3.ONE * scale), Vector3(0, 0.2, 0))
+	head.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale), Vector3(0.0, 0.0, 0.2))
 	for child in _mata.get_children():
 		if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
 			child.visible = false
@@ -6386,8 +7068,6 @@ func _drop_mata_suit() -> void:
 				child.visible = true
 		if _mata.has_method("set_expression"):
 			_mata.call("set_expression", "sad")
-		if _mata.has_method("play_emote"):
-			_mata.call("play_emote", 14)
 		_puff(_mata.global_position)
 		var host := _mata.get_parent()
 		var tags := host.find_child("Nametags", true, false) if host != null else null
@@ -6449,7 +7129,7 @@ func _release_camera() -> void:
 	_cam_was = null
 
 
-func _aim_movie(at: Vector3, heading: float, pitch: float) -> void:
+func _aim_movie(at: Vector3, heading: float, pitch: float, roll: float = 0.0) -> void:
 	_grab_camera()
 	if _movie_cam == null:
 		return
@@ -6460,6 +7140,9 @@ func _aim_movie(at: Vector3, heading: float, pitch: float) -> void:
 	var focus := _panda_world(look)
 	if _movie_cam.global_position.distance_squared_to(focus) > 0.04:
 		_movie_cam.look_at(focus, Vector3.UP)
+	if absf(roll) > 0.05:
+		# Panda roll is around the look axis. Godot's camera looks down local -Z.
+		_movie_cam.rotate_object_local(Vector3(0, 0, -1), deg_to_rad(roll))
 
 
 func _aim_at(at: Vector3, focus_at: Vector3) -> void:
@@ -6504,11 +7187,13 @@ func _ceo_say(lines: PackedStringArray, next: String) -> void:
 	_mode = "ceo_talk"
 	if not lines.is_empty():
 		_tell(lines[0])
+		_movie_bubble(lines[0], _line_is_ceo(0))
 
 
 func _tick_ceo_talk(delta: float) -> void:
-	if _page_next == "seltzer" and _root != null and _root.get_node_or_null("GilSuit") == null:
-		_show_gil_suit()
+	if _page_next == "seltzer" and _ceo_beat < 2:
+		if _gil == null or not is_instance_valid(_gil) or not _gil.visible:
+			_show_gil_briefing()
 	_tick_door(delta)
 	_tick_puffs(delta)
 	if _suit_at >= 0.0 and _clock >= _suit_at:
@@ -6517,16 +7202,16 @@ func _tick_ceo_talk(delta: float) -> void:
 	if _strip_at >= 0.0 and _clock >= _strip_at:
 		_strip_at = -1.0
 		_clear_waiter()
-		_slip_left = 1.2
+		_begin_slip()
 		_sad_eyes()
 	if _eyes_back >= 0.0 and _clock >= _eyes_back:
 		_normal_eyes()
-	if _slip_left > 0.0:
-		_slip_left = maxf(_slip_left - delta, 0.0)
-		var body := _body()
-		var actor := _toon_actor(body) if body != null else null
+	if _slip_hold:
+		var actor := _toon_actor()
 		if actor != null:
-			actor.pose_action("slip-backward", 1.2 - _slip_left)
+			if _slip_left > 0.0:
+				_slip_left = maxf(_slip_left - delta, 0.0)
+			actor.pose_action("slip-backward", _slip_span - _slip_left)
 	if _gil_job == "walk_in":
 		_tick_walk_in(delta)
 		return
@@ -7541,6 +8226,15 @@ func _py2_suit(do_id: int) -> int:
 	return (word & 0xffffffff) >> 29
 
 
+func _show_gil_briefing() -> void:
+	# The seltzer briefing is Gil in his own clothes, facing back toward the elevator.
+	_hide_gil_suit()
+	_place_gil(Vector3(0.0, -5.0, 0.0))
+	if _gil != null and is_instance_valid(_gil):
+		_gil.basis = _panda_hpr(0.0, 0.0, 0.0)
+		_gil.visible = true
+
+
 func _show_gil_suit() -> void:
 	if _root == null:
 		return
@@ -7603,10 +8297,65 @@ func _hide_gil_suit() -> void:
 	_hide_gil()
 
 
+func _line_is_ceo(index: int) -> bool:
+	match _page_next:
+		"banquet":
+			return index == 1 or index == 2
+		"threat":
+			return true
+		"seltzer":
+			return index >= 2
+		_:
+			return false
+
+
+func _ceo_node() -> Node3D:
+	if _root == null:
+		return null
+	var ceo := _root.get_node_or_null("CEO") as Node3D
+	if ceo == null:
+		return null
+	_tag_ceo(ceo)
+	return ceo
+
+
+func _tag_ceo(ceo: Node3D) -> void:
+	if ceo == null or ceo.has_meta("ceo_tagged") or _boss == null:
+		return
+	ceo.set_meta("ceo_tagged", true)
+	var host := _boss.get_parent()
+	var tags := host.find_child("Nametags", true, false) if host != null else null
+	if tags != null and tags.has_method("add"):
+		tags.call("add", ceo, "C.E.O.", "cog")
+
+
+func _movie_bubble(text: String, cog: bool) -> void:
+	var speaker: Node = _ceo_node() if cog else _gil
+	var other: Node = _gil if cog else _ceo_node()
+	if other != speaker:
+		_bubble(other, "", "")
+	if speaker == null or text == "":
+		return
+	_bubble(speaker, text, "cog" if cog else "toon")
+	if cog:
+		ToonSpeech.cog(text)
+	elif _gil != null and is_instance_valid(_gil):
+		ToonSpeech.speak(_gil, text)
+
+
+func _quiet_movie() -> void:
+	_bubble(_gil, "", "")
+	if _root != null:
+		_bubble(_root.get_node_or_null("CEO"), "", "")
+	_tell("")
+
+
 func _ceo_line(index: int) -> void:
 	if index < 0 or index >= _pages.size() or _pages[index].is_empty():
 		return
-	_tell(_pages[index])
+	var text := _pages[index]
+	_tell(text)
+	_movie_bubble(text, _line_is_ceo(index))
 
 
 func _tick_intro_movie(delta: float) -> void:
@@ -7619,7 +8368,7 @@ func _tick_intro_movie(delta: float) -> void:
 		_ceo_line(1)
 	if _ceo_beat < 2 and _act_t >= 6.0:
 		_ceo_beat = 2
-		_tell("")
+		_quiet_movie()
 		_puff_dust()
 		_strip_at = _clock + 0.3
 	if _ceo_beat < 3 and _act_t >= 9.0:
@@ -7633,7 +8382,7 @@ func _tick_intro_movie(delta: float) -> void:
 		_tick_gil_walk(delta)
 	if _ceo_beat < 5 and _act_t >= 18.5:
 		_ceo_beat = 5
-		_tell("")
+		_quiet_movie()
 		_finish_gil_walk()
 
 
@@ -7641,7 +8390,7 @@ func _tick_banquet_movie(delta: float) -> void:
 	_aim_banquet_movie()
 	if _ceo_beat < 1 and _act_t >= 3.0:
 		_ceo_beat = 1
-		_tell("")
+		_quiet_movie()
 		_puff_dust()
 		_suit_at = _clock + 0.3
 	if _ceo_beat < 2 and _act_t >= 4.0:
@@ -7694,8 +8443,9 @@ func _tick_threat_movie() -> void:
 		_ceo_line(3)
 	if _ceo_beat < 4 and _act_t >= 13.0:
 		_ceo_beat = 4
-		_tell("")
+		_quiet_movie()
 		_normal_eyes()
+		_release_slip()
 		_mode = ""
 		_page_next = ""
 		_release_camera()
@@ -7713,7 +8463,7 @@ func _tick_seltzer_movie() -> void:
 		_ceo_line(1)
 	if _ceo_beat < 2 and _act_t >= 8.0:
 		_ceo_beat = 2
-		_hide_gil_suit()
+		_hide_gil()
 		_banquet_door(0.0)
 		_ceo_line(2)
 	if _ceo_beat < 3 and _act_t >= 11.0:
@@ -7722,13 +8472,14 @@ func _tick_seltzer_movie() -> void:
 	if _ceo_beat < 4 and _act_t >= 14.0:
 		_ceo_beat = 4
 		_release_camera()
-		_hide_gil_suit()
+		_hide_gil()
 		_scale_club(1.0)
 		_page_next = ""
 		_mode = "seltzer"
 		_golf = false
 		_station = ""
 		_play_music_file("res://assets/cog_hq/audio/BossBot_CEO_v2.ogg", "ceo2")
+		_quiet_movie()
 		_tell("Press E at a table bottle or a golf ball. Left and right aim. Hold the jump key, then release. E steps off. Snacks ride the belts.")
 
 
@@ -7778,7 +8529,11 @@ func _aim_threat_movie() -> void:
 
 func _aim_seltzer_movie() -> void:
 	if _act_t < 8.0:
-		_aim_movie(Vector3(0.0, 8.0, 5.44), -180.0, 0.0)
+		# Camera sits on the toon the way the suit shot used suit height / 2.
+		var height := 3.0
+		if _gil != null and is_instance_valid(_gil) and _gil.has_method("clamped_height"):
+			height = maxf(float(_gil.call("clamped_height")), 3.0)
+		_aim_movie(Vector3(0.0, 8.0, 3.0 + height * 0.5), -180.0, 0.0)
 		return
 	_aim_movie(Vector3(0.0, _ceo_panda_y() - 45.0, 5.0), 0.0, 14.0)
 
@@ -7798,6 +8553,29 @@ func _aim_walk_in(body: CharacterBody3D) -> void:
 			forward = Vector3(0.0, 0.0, -1.0)
 	var from := body.global_position - forward * (9.0 * height * 0.333333) + Vector3.UP * height
 	_aim_world(from, body.global_position + forward * 1.5 + Vector3.UP * height)
+
+
+func _begin_slip() -> void:
+	var actor := _toon_actor()
+	var length := 1.2
+	if actor != null:
+		var span := actor.action_length("slip-backward")
+		if span > 0.05:
+			length = span
+	_slip_span = length
+	_slip_left = length
+	_slip_hold = true
+
+
+func _release_slip() -> void:
+	if not _slip_hold:
+		_slip_left = 0.0
+		return
+	_slip_hold = false
+	_slip_left = 0.0
+	var actor := _toon_actor()
+	if actor != null:
+		actor.release_pose()
 
 
 func _sad_eyes() -> void:
@@ -7919,6 +8697,7 @@ func _finish_gil_walk() -> void:
 	_hide_gil()
 	if job == "intro_leave":
 		_mode = ""
+		_release_slip()
 		_release_camera()
 		if _boss != null:
 			_boss.call("finish_ceo_intro")
@@ -7947,6 +8726,7 @@ func _finish_walk_in() -> void:
 		_wear_waiter()
 		_suit_at = -1.0
 	play_music("ceo")
+	_bubble(_gil, "", "")
 	_tell("Walk into a can on the conveyor. Serve it to a hungry cog. Three plates in a row make it explode.")
 
 
@@ -9129,6 +9909,7 @@ func start_ceo_victory(boss: Node) -> void:
 	_lock_toon()
 	_play_music_file("res://assets/cog_hq/audio/BossBot_CEO_v2.ogg", "ceo2")
 	_tell("No! The Chairman won't like this.")
+	_movie_bubble("No! The Chairman won't like this.", true)
 	_aim_ceo_victory()
 
 
@@ -9141,9 +9922,10 @@ func _tick_ceo_victory(delta: float) -> void:
 	if _ceo_win < 1 and _clock >= 3.0:
 		_ceo_win = 1
 		_tell("Arrrggghhh!!!!")
+		_movie_bubble("Arrrggghhh!!!!", true)
 	elif _ceo_win < 2 and _clock >= 5.0:
 		_ceo_win = 2
-		_tell("")
+		_quiet_movie()
 		var ceo: Node3D = null
 		if _root != null:
 			ceo = _root.get_node_or_null("CEO") as Node3D
@@ -9252,6 +10034,43 @@ func stand_gil_epilogue() -> void:
 
 
 func _arrange_epilogue() -> void:
+	# Bossbot reward arc. Radius 7, 15 degrees apart.
+	_arrange_around_gil(7.0, 15.0)
+
+
+func gil_say(text: String) -> void:
+	if _gil == null or not is_instance_valid(_gil):
+		return
+	_gil.set_meta("chat_kind", "toon")
+	_gil.set_meta("chat_line", text)
+	if text == "":
+		_gil.set_meta("chat_until", 0)
+		return
+	_gil.set_meta("chat_until", Time.get_ticks_msec() + 120000)
+	ToonSpeech.speak(_gil, text)
+
+
+func ceo_victory_dance() -> void:
+	# MovieToonVictory. The involved toons dance. Gil stays for the speech.
+	_sfx("res://assets/audio/sfx/ENC_Win.mp3")
+	var seen: Array[Node] = []
+	var actor := _toon_actor()
+	if actor != null:
+		actor.play_emote(6)
+		seen.append(actor)
+	var host: Node = _boss.get_parent() if _boss != null else null
+	if host == null:
+		return
+	for node in host.find_children("*", "ToonActor", true, false):
+		if node == _gil or seen.has(node):
+			continue
+		if int(node.get_meta("peer", 0)) <= 0:
+			continue
+		if node.has_method("play_emote"):
+			node.call("play_emote", 6)
+
+
+func _arrange_around_gil(radius: float, step: float) -> void:
 	if _gil == null or not is_instance_valid(_gil):
 		return
 	var people: Array[Node3D] = []
@@ -9278,8 +10097,8 @@ func _arrange_epilogue() -> void:
 	var book: Node = host.find_child("RemoteToons", true, false) if host != null else null
 	for index in count:
 		var person := people[index]
-		var angle := 90.0 - 15.0 * (float(index) - center)
-		var spot := _gil.to_global(Vector3(cos(deg_to_rad(angle)) * 7.0, sin(deg_to_rad(angle)) * 7.0, 0.0))
+		var angle := 90.0 - step * (float(index) - center)
+		var spot := _gil.to_global(Vector3(cos(deg_to_rad(angle)) * radius, sin(deg_to_rad(angle)) * radius, 0.0))
 		if person is CharacterBody3D:
 			var mover := person as CharacterBody3D
 			mover.velocity = Vector3.ZERO
@@ -9668,7 +10487,7 @@ func play_music(which: String) -> void:
 	match which:
 		"battle", "battle1":
 			file = "encntr_general_bg.ogg"
-		"battle3":
+		"battle3", "promotion":
 			file = "encntr_suit_winning_indoor.ogg"
 		"jury":
 			file = "LB_juryBG.ogg"
@@ -9687,6 +10506,9 @@ func _play_music_file(path: String, which: String) -> void:
 	var stream := load(path) as AudioStream
 	if stream == null:
 		return
+	# The CFO room is the pie theme, the CJ room is the jury loop, and the
+	# CEO room is his first theme. Leaving that player up plays the score twice.
+	_hold_place_music()
 	if _music == null or not is_instance_valid(_music):
 		_music = AudioStreamPlayer.new()
 		_music.name = "CfoMusic"
@@ -9704,6 +10526,17 @@ func _play_music_file(path: String, which: String) -> void:
 	_music.stream = stream
 	_music.volume_db = -4.0
 	_music.play()
+
+
+func _hold_place_music() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var place := scene.get_node_or_null("NeighborhoodMusic") as AudioStreamPlayer
+	if place == null:
+		return
+	place.set_meta("boss_held", true)
+	place.stop()
 
 
 func start_cfo_victory() -> void:

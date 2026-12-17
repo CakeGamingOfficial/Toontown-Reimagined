@@ -1,9 +1,10 @@
 extends RefCounted
 
 ## The original street stashes every visgroup except the blocks listed for the
-## floor under the avatar. Those blocks, including the shops, are drawn as one
-## surface per texture. A takeover pulls that shop back out so it can still
-## squish. Swinging doors, closed door pictures, and signs stay on their block.
+## floor under the avatar. Shops in those blocks are drawn as one surface per
+## texture. A takeover pulls that shop back out so it can still squish.
+## The pavement stays on the visgroup, so stashing the block hides its street.
+## Swinging doors, closed door pictures, and signs stay on their block.
 
 class Bucket extends RefCounted:
 	var material: Material
@@ -240,6 +241,23 @@ static func show_zones(host: Node, zone_name: String, zones: Array[Node3D]) -> v
 	_use_meshes(live, meshes)
 	live.set_meta("shown", zone_name)
 	live.set_meta("fold_gen", gen)
+
+
+## Folding finishes after the first visibility pass, and the street floor is
+## added then. Drop the remembered body list so the new floor is included.
+static func resync_solids(root: Node) -> void:
+	_resync_solids(root)
+
+
+static func _resync_solids(node: Node) -> void:
+	if _is_zone(node):
+		var zone := node as Node3D
+		if zone.has_meta("street_bodies"):
+			zone.remove_meta("street_bodies")
+		set_solid(zone, zone.visible)
+		return
+	for child in node.get_children():
+		_resync_solids(child)
 
 
 static func set_solid(zone: Node, shown: bool) -> void:
@@ -598,8 +616,22 @@ static func _add_landmark_solid(landmark: Node3D, faces: PackedVector3Array) -> 
 	landmark.add_child(body)
 
 
+static func _street_group(lowered: String) -> bool:
+	if not lowered.begins_with("streets"):
+		return false
+	var tail := lowered.substr(7)
+	return tail.is_empty() or tail.is_valid_int()
+
+
 static func _leave_alone(node_name: String) -> bool:
 	var lowered := node_name.to_lower()
+	# Street.doEnterZone stashes the whole visgroup. The pavement has to stay
+	# inside it. Folding the street out left the trees and hydrants on the
+	# sky, because that group's ground was no longer drawn with the block.
+	# The importer numbers duplicate names, so the groups are streets, streets2,
+	# streets3, and so on. Only the first one used to stay with its block.
+	if _street_group(lowered):
+		return true
 	if _landmark(lowered):
 		return true
 	# A prop shadow is a soft card. Folding it into the shop and then laying the
@@ -619,7 +651,12 @@ static func _take(mesh: MeshInstance3D, into_zone: Transform3D, job: Job, all_fa
 	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
 		return false
 	for surface in mesh.mesh.get_surface_count():
-		if mesh.mesh.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+		# Floor cards are QuadMesh. surface_get_primitive_type exists only on ArrayMesh.
+		# A primitive mesh is already triangles.
+		if mesh.mesh is ArrayMesh:
+			if (mesh.mesh as ArrayMesh).surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+				return false
+		elif not mesh.mesh is PrimitiveMesh:
 			return false
 		var arrays: Array = mesh.mesh.surface_get_arrays(surface)
 		var verts: Variant = arrays[Mesh.ARRAY_VERTEX]

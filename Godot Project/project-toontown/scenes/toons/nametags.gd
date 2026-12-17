@@ -15,6 +15,10 @@ const _SUIT_CARD_DOWN := Color(0.2, 0.2, 0.2, 0.6)
 const _SUIT_INK := Color(0.0, 0.0, 0.0, 1.0)
 const _SUIT_INK_OVER := Color(0.5, 0.5, 0.5, 1.0)
 const _SUIT_INK_DOWN := Color(1.0, 1.0, 1.0, 1.0)
+## A toon's own name stays this color. putOnSuit is the only time it changes.
+const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
+## The slate on a disguised toon's card in the Sellbot introduction.
+const _DISGUISE_INK := Color(0.25, 0.22, 0.50, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
@@ -44,6 +48,7 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	var text_color := Color(0.25, 0.28, 0.75)
 	var face := ToonGui.font()
 	if kind == "player":
+		text_color = _TOON_INK
 		var bought := _bought_font()
 		if bought != null:
 			face = bought
@@ -128,7 +133,7 @@ func apply_font(path: String) -> void:
 	if face == null:
 		return
 	for item in _tags:
-		if String(item.get("kind", "")) != "player":
+		if String(item.get("kind", "")) != "player" or item.has("toon_plain"):
 			continue
 		var panel := item["label"] as Control
 		if panel == null:
@@ -161,6 +166,12 @@ func dress_suit(actor: Node3D, text: String, lift: float) -> void:
 		if not item.has("toon_plain"):
 			item["toon_plain"] = String(item.get("plain", ""))
 			item["toon_lift"] = float(item.get("lift", 3.6))
+			var kept := _TOON_INK
+			var current := item["label"] as Control
+			var named := current.get_child(0) as Label if current != null else null
+			if named != null:
+				kept = named.get_theme_color("font_color")
+			item["toon_ink"] = kept
 		item["plain"] = text
 		item["lift"] = lift
 		var panel := item["label"] as Control
@@ -168,7 +179,7 @@ func dress_suit(actor: Node3D, text: String, lift: float) -> void:
 		if written != null:
 			written.text = text
 			written.add_theme_font_override("font", ToonGui.suit_font())
-			written.add_theme_color_override("font_color", _SUIT_INK)
+			written.add_theme_color_override("font_color", _DISGUISE_INK)
 		if panel != null:
 			panel.add_theme_stylebox_override("panel", _suit_card())
 		return
@@ -183,13 +194,15 @@ func undress_suit(actor: Node3D) -> void:
 		var text := String(item["toon_plain"])
 		item["plain"] = text
 		item["lift"] = float(item["toon_lift"])
+		var restored: Color = item.get("toon_ink", _TOON_INK)
 		item.erase("toon_plain")
 		item.erase("toon_lift")
+		item.erase("toon_ink")
 		var panel := item["label"] as Control
 		var written := panel.get_child(0) as Label if panel != null else null
 		if written != null:
 			written.text = text
-			written.add_theme_color_override("font_color", Color(0.25, 0.28, 0.75))
+			written.add_theme_color_override("font_color", restored)
 			var face := _bought_font()
 			written.add_theme_font_override("font", face if face != null else ToonGui.font())
 		if panel != null:
@@ -387,8 +400,8 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 		return
 	var bubble := _chat_panel(item)
 	var words := bubble.get_node_or_null("Words") as Label
+	var px := 18
 	if words != null:
-		var px := 18
 		var face := ToonGui.font()
 		var name_label := label.get_child(0) as Label
 		if name_label != null:
@@ -397,13 +410,20 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 			if named != null:
 				face = named
 		words.add_theme_font_override("font", face)
+		words.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
 		ToonGui.show_speech(words, line, px)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bubble.visible = label.visible
 	bubble.reset_size()
 	var fill := bubble.get_theme_stylebox("panel") as StyleBoxFlat
+	var paper := Color(1, 1, 1, 1)
 	if fill != null:
-		fill.bg_color = _ChatSettings.bubble(String(actor.get_meta("chat_kind", "")))
-	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - 4.0)
+		paper = _ChatSettings.bubble(String(actor.get_meta("chat_kind", "")))
+		fill.bg_color = paper
+		fill.set_corner_radius_all(maxi(int(px * 0.42), 6))
+	_seat_tail(bubble, paper)
+	var tail_drop := 14.0
+	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
 	_keep_on_screen(bubble)
 
 
@@ -415,15 +435,29 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 16
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 1, 0.98)
-	box.border_color = Color(0.05, 0.05, 0.05)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(12)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 4
-	box.content_margin_bottom = 4
+	box.bg_color = Color(1, 1, 1, 1)
+	box.border_color = Color(0, 0, 0, 1)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	bubble.add_theme_stylebox_override("panel", box)
+	var tail := Polygon2D.new()
+	tail.name = "Tail"
+	tail.color = Color.WHITE
+	tail.z_as_relative = false
+	tail.z_index = 17
+	bubble.add_child(tail)
+	var edge := Line2D.new()
+	edge.name = "TailLine"
+	edge.width = 2.0
+	edge.default_color = Color.BLACK
+	edge.joint_mode = Line2D.LINE_JOINT_ROUND
+	edge.z_as_relative = false
+	edge.z_index = 17
+	bubble.add_child(edge)
 	var words := Label.new()
 	words.name = "Words"
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -435,6 +469,21 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 		layer.add_child(bubble)
 	item["chat"] = bubble
 	return bubble
+
+
+func _seat_tail(bubble: Control, paper: Color) -> void:
+	var tail := bubble.get_node_or_null("Tail") as Polygon2D
+	var edge := bubble.get_node_or_null("TailLine") as Line2D
+	if tail == null or edge == null:
+		return
+	# The point sits left of center and aims down at the speaker, like chatbox.
+	var left := bubble.size.x * 0.36
+	var drop := 14.0
+	tail.color = paper
+	tail.position = Vector2(left, bubble.size.y - 2.0)
+	tail.polygon = PackedVector2Array([Vector2(0, 0), Vector2(18, 0), Vector2(-4, drop)])
+	edge.position = tail.position
+	edge.points = PackedVector2Array([Vector2(0, 0), Vector2(-4, drop), Vector2(18, 0)])
 
 
 func _keep_on_screen(control: Control) -> void:

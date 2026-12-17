@@ -305,9 +305,14 @@ func _apply_unlock() -> void:
 	_layout_buttons()
 
 
+func _tap() -> void:
+	if _click == null or not is_instance_valid(_click) or _click.stream == null:
+		return
+	_click.play()
+
+
 func _press_speed() -> void:
-	if _click.stream != null:
-		_click.play()
+	_tap()
 	if _plus_ready and (_dock == null or not _dock.visible):
 		_show_dock()
 		return
@@ -669,8 +674,7 @@ func _reopen_rect() -> Rect2:
 
 
 func _press_reopen() -> void:
-	if _click.stream != null:
-		_click.play()
+	_tap()
 	_show_dock()
 
 
@@ -761,8 +765,7 @@ func _phrase_hotkey(event: InputEvent) -> bool:
 		if _plus_ready:
 			_show_dock()
 		_open_menu()
-	if _click != null and _click.stream != null:
-		_click.play()
+	_tap()
 	return true
 
 
@@ -1057,8 +1060,7 @@ func _send_typed(text: String) -> void:
 	if MagicWords.looks_like(spoken):
 		var scene := get_tree().current_scene
 		_log_magic(MagicWords.invoke(scene, spoken))
-		if _click.stream != null:
-			_click.play()
+		_tap()
 		return
 	if _whisper_name != "":
 		_send_whisper(spoken, false)
@@ -1067,8 +1069,7 @@ func _send_typed(text: String) -> void:
 	phrase_is_speedchat = false
 	phrase_said.emit(spoken)
 	_publish(spoken, false, -1)
-	if _click.stream != null:
-		_click.play()
+	_tap()
 
 
 func _remember(spoken: String) -> void:
@@ -1117,8 +1118,7 @@ func _send_whisper(spoken: String, speedchat: bool) -> void:
 	else:
 		FriendsBook.leave_whisper(_whisper_slot, _speaker_name(), spoken)
 	_log_whisper("To %s:" % _whisper_name, spoken)
-	if _click.stream != null:
-		_click.play()
+	_tap()
 
 
 func _publish(spoken: String, speedchat: bool, emote: int = -1) -> void:

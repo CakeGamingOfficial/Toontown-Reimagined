@@ -8,6 +8,10 @@ class_name RemoteToons
 ## broadcast, and this fills in the frames between them.
 
 const _PERIOD := 0.2
+## Render one broadcast behind the newest pose, between the two snapshots
+## that bracket that time. Chasing the latest packet is what rubber-bands.
+const _INTERP_DELAY := 0.2
+const _SNAP_BUFFER := 8
 # Farther than ~run travels in a few broadcasts. A door or ~tp is much farther.
 const _SNAP := 96.0
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
@@ -78,9 +82,11 @@ func bind(world: Node, body: Node3D, actor: ToonActor, tags: Nametags) -> void:
 		add_child(layer)
 		add_child(_tags)
 		_tags.layer = layer
+	add_to_group("remote_toons")
 	var net := ToonNet.live()
 	if net != null and not net.state_changed.is_connected(_on_state):
 		net.state_changed.connect(_on_state)
+	_watch_puppets()
 	for channel in ToonNet.channels("toon:"):
 		_apply(channel)
 
@@ -373,9 +379,24 @@ func _apply(channel: String) -> void:
 		return
 	var puppet: Dictionary = _puppets.get(peer, {})
 	var actor: ToonActor = puppet.get("actor")
+	if actor != null and not is_instance_valid(actor):
+		actor = null
+	if actor == null:
+		actor = _actor_on_puppet(peer)
+		if actor != null:
+			puppet["actor"] = actor
 	var style_key := _style_key(state.get("style", {})) + "|" + _worn_key(state.get("accessories", {}))
 	if actor == null or not is_instance_valid(actor):
+		if _await_spawn(peer, puppet):
+			puppet["pending"] = state
+			if int(puppet.get("pending_at", 0)) == 0:
+				puppet["pending_at"] = Time.get_ticks_msec()
+			_puppets[peer] = puppet
+			return
 		actor = _create(state)
+		var holder := _puppet_node(peer)
+		if holder != null and actor != null:
+			actor.reparent(holder)
 		if actor == null:
 			return
 		var tag: Control = null
@@ -396,8 +417,10 @@ func _apply(channel: String) -> void:
 	var jumped := actor.global_position.distance_squared_to(target) > _SNAP * _SNAP
 	if jumped:
 		actor.global_position = target
+		puppet["snaps"] = []
 	puppet["pos"] = target
 	puppet["heading"] = float(state.get("heading", 0.0))
+	_remember_snap(puppet, target, float(puppet["heading"]))
 	puppet["speed"] = float(state.get("speed", 0.0))
 	puppet["anim"] = String(state.get("anim", "neutral"))
 	puppet["clip_pose"] = float(state.get("clip_pose", -1.0))
@@ -437,6 +460,115 @@ func _apply(channel: String) -> void:
 	if shown != null:
 		shown.visible = true
 	_sync_pet(peer, puppet, state)
+
+
+func claim_puppet(node: Node3D) -> void:
+	if node == null:
+		return
+	var peer := int(node.get_meta("peer", 0))
+	if peer == 0 or peer == ToonNet.peer_id() or bool(node.get_meta("self_puppet", false)):
+		return
+	if not node.tree_exiting.is_connected(_puppet_left):
+		node.tree_exiting.connect(_puppet_left.bind(peer))
+	var arrived := ToonNet.latest("toon:%d" % peer)
+	if arrived.is_empty():
+		return
+	_apply("toon:%d" % peer)
+
+
+func _puppet_left(peer: int) -> void:
+	_drop(peer)
+
+
+func _watch_puppets() -> void:
+	var net := ToonNet.live()
+	if net == null:
+		return
+	var root := net.get_node_or_null("RemotePuppets")
+	if root == null:
+		return
+	for child in root.get_children():
+		if child is MultiplayerSpawner:
+			continue
+		if child is Node3D:
+			claim_puppet(child as Node3D)
+
+
+func _puppet_node(peer: int) -> Node3D:
+	var net := ToonNet.live()
+	if net == null:
+		return null
+	var root := net.get_node_or_null("RemotePuppets")
+	if root == null:
+		return null
+	return root.get_node_or_null("ToonPuppet%d" % peer) as Node3D
+
+
+func _actor_on_puppet(peer: int) -> ToonActor:
+	var node := _puppet_node(peer)
+	if node == null:
+		return null
+	for child in node.get_children():
+		if child is ToonActor:
+			return child as ToonActor
+	return null
+
+
+func _await_spawn(peer: int, puppet: Dictionary) -> bool:
+	if not ToonNet.networked():
+		return false
+	if _puppet_node(peer) != null:
+		return false
+	var started := int(puppet.get("pending_at", 0))
+	if started == 0:
+		return true
+	return Time.get_ticks_msec() - started < 1000
+
+
+func _remember_snap(puppet: Dictionary, pos: Vector3, heading: float) -> void:
+	var raw: Variant = puppet.get("snaps", [])
+	var snaps: Array = raw if raw is Array else []
+	var snap := {
+		"t": Time.get_ticks_msec() / 1000.0,
+		"pos": pos,
+		"heading": heading,
+	}
+	snaps.append(snap)
+	while snaps.size() > _SNAP_BUFFER:
+		snaps.pop_front()
+	puppet["snaps"] = snaps
+
+
+func _play_snapshot(actor: ToonActor, puppet: Dictionary) -> void:
+	var raw: Variant = puppet.get("snaps", [])
+	var snaps: Array = raw if raw is Array else []
+	if snaps.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0 - _INTERP_DELAY
+	var first: Dictionary = snaps[0] as Dictionary
+	if snaps.size() == 1 or now <= float(first["t"]):
+		actor.global_position = first["pos"]
+		_face(actor, float(first["heading"]))
+		return
+	var last: Dictionary = snaps[snaps.size() - 1] as Dictionary
+	if now >= float(last["t"]):
+		actor.global_position = last["pos"]
+		_face(actor, float(last["heading"]))
+		return
+	var index := 0
+	while index + 1 < snaps.size() and float((snaps[index + 1] as Dictionary)["t"]) < now:
+		index += 1
+	var before: Dictionary = snaps[index] as Dictionary
+	var after: Dictionary = snaps[index + 1] as Dictionary
+	var span := float(after["t"]) - float(before["t"])
+	var weight := 0.0
+	if span > 0.0001:
+		weight = clampf((now - float(before["t"])) / span, 0.0, 1.0)
+	var from: Vector3 = before["pos"]
+	var toward: Vector3 = after["pos"]
+	actor.global_position = from.lerp(toward, weight)
+	var turn := angle_difference(deg_to_rad(float(before["heading"])), deg_to_rad(float(after["heading"])))
+	_face(actor, float(before["heading"]) + rad_to_deg(turn) * weight)
 
 
 func _create(state: Dictionary) -> ToonActor:
@@ -523,12 +655,7 @@ func _move_puppets(delta: float) -> void:
 				actor.set_locomotion(0.0, false, false, 0.0)
 				actor.remove_meta("net_clip")
 			continue
-		var target: Vector3 = puppet.get("pos", actor.global_position)
-		var blend := clampf(delta / _PERIOD, 0.0, 1.0)
-		actor.global_position = actor.global_position.lerp(target, blend)
-		var heading := float(puppet.get("heading", 0.0))
-		var turn := angle_difference(deg_to_rad(facing(actor)), deg_to_rad(heading))
-		_face(actor, facing(actor) + rad_to_deg(turn) * blend)
+		_play_snapshot(actor, puppet)
 		var anim := String(puppet.get("anim", "neutral"))
 		actor.set_sad(anim == "sad-walk" or anim == "sad-neutral")
 		if bool(puppet.get("fishing", false)):

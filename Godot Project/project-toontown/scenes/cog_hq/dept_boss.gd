@@ -402,7 +402,7 @@ func _start_show(phase: String) -> void:
 			"Now you need to attack the V.P. Cog directly.",
 			"I've got a whole bunch of pies you can use!",
 			"Jump up and touch the bottom of my cage and I'll give you some pies.",
-			"Hold the mouse to wind up, then let go to throw.",
+			"Press the Delete key to throw pies once you've got them!",
 		])
 	_show.call("pages", phase, lines)
 	_button("Continue", _next_show)
@@ -515,6 +515,7 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 	# two floors and splits the Toons. A side with nobody folds into reserves.
 	if _kind == "vp":
 		if _show != null:
+			_show.call("park_for_battle", 2 if skeleton else 1)
 			var alone := _boss_peers().size() < 2
 			var cage := (3 if alone else 2) if skeleton else (1 if alone else 0)
 			_show.call("seat_cage", cage)
@@ -680,12 +681,13 @@ func _start_pies() -> void:
 
 
 func _stand_for_pies() -> void:
-	# Battle two ends with the toon beside him. P3PosA is on the roll path,
-	# and standing there puts the orbit camera under the treads.
+	# Battle two leaves the Toon on the upper line, facing him. The camera sits
+	# behind the Toon, so that spot looks down the ramp instead of into the treads.
 	var toon := _avatar()
 	if toon == null or not toon.has_method("place_for_battle"):
 		return
-	var spot := Vector3(-55.0, 20.0, 18.0)
+	var side := arena_side()
+	var spot := Vector3(-31.0, 60.0, 18.0) if side == 0 else Vector3(31.0, 60.0, 18.0)
 	toon.call("place_for_battle", _panda_world(spot), _heading_between(spot, Vector3(0.0, 60.0, 18.0)))
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
@@ -1117,6 +1119,7 @@ func ceo_victory_done() -> void:
 func _show_ceo_reward() -> void:
 	if _rounds != null:
 		_rounds.call("play_music", "between")
+		_rounds.call("ceo_victory_dance")
 	var loadout := _loadout()
 	var earned := {}
 	var any := false
@@ -1134,8 +1137,39 @@ func _show_ceo_reward() -> void:
 	if _rounds != null:
 		_rounds.call("play_music", "epilogue")
 		_rounds.call("stand_gil_epilogue")
-	_body.text = "\n".join(_cj_reward_lines)
-	_button("Return to the lobby", _leave)
+	_open_ceo_pages()
+
+
+func _open_ceo_pages() -> void:
+	_epi_pages = _cj_reward_lines.duplicate()
+	_epi_at = 0
+	_clear_row()
+	if _epi_pages.is_empty():
+		_button("Return to the lobby", _leave)
+		return
+	_show_ceo_page()
+	_button("Continue", _ceo_page_next)
+
+
+func _show_ceo_page() -> void:
+	if _epi_at < 0 or _epi_at >= _epi_pages.size():
+		return
+	var text := _epi_pages[_epi_at]
+	_body.text = text
+	if _rounds != null:
+		_rounds.call("gil_say", text)
+
+
+func _ceo_page_next() -> void:
+	_epi_at += 1
+	if _epi_at >= _epi_pages.size():
+		_body.text = ""
+		if _rounds != null:
+			_rounds.call("gil_say", "")
+		_clear_row()
+		_button("Return to the lobby", _leave)
+		return
+	_show_ceo_page()
 
 
 func _sync_ceo_chat() -> void:
@@ -1670,6 +1704,19 @@ func note_body() -> void:
 		_pose_attack("downhit")
 
 
+func note_vp_crush() -> void:
+	# BossCogElectricFence. The body is 1 laff. A nerfed hit still floors at 1.
+	var amount := 1
+	if ToonNet.networked():
+		var sim := load("res://scenes/cog_hq/vp_district.gd") as GDScript
+		if sim != null and bool(sim.call("running")):
+			ToonNet.vp_hit("struck:fence")
+			_say("The V.P. rolled over you for %d." % amount)
+			return
+	_hurt(amount)
+	_say("The V.P. rolled over you for %d." % amount)
+
+
 func note_vp_attack(kind: String) -> void:
 	if _vp_dizzy or _near:
 		return
@@ -2054,12 +2101,43 @@ func _choose_attack() -> void:
 		_begin_attack("recover")
 		return
 	var roll := randi() % 6
+	var kind := "directed"
 	if roll == 0:
-		_begin_attack("area")
+		kind = "area"
 	elif roll == 1:
-		_begin_attack("front")
-	else:
-		_begin_attack("directed")
+		kind = "front"
+	var near: Array[int] = []
+	if kind == "directed":
+		near = _toons_near_vp()
+		if near.is_empty():
+			kind = "area"
+	_begin_attack(kind)
+	if kind == "directed" and not near.is_empty():
+		_event["target"] = near[randi() % near.size()]
+
+
+func _toons_near_vp() -> Array[int]:
+	# CollisionSphere(0, 0, 0, 50) on the boss. Nobody inside it turns a directed attack into an area attack.
+	var found: Array[int] = []
+	var host := get_parent()
+	if host == null:
+		return found
+	var vp := host.find_child("VP", true, false) as Node3D
+	if vp == null:
+		return found
+	var center := vp.global_position
+	var local := _avatar() as Node3D
+	if local != null and local.global_position.distance_to(center) <= 50.0:
+		found.append(ToonNet.peer_id())
+	for node in host.find_children("", "ToonActor", true, false):
+		if not (node is Node3D):
+			continue
+		var peer := int(node.get_meta("peer", 0))
+		if peer <= 0 or found.has(peer):
+			continue
+		if (node as Node3D).global_position.distance_to(center) <= 50.0:
+			found.append(peer)
+	return found
 
 
 func _choose_strafe() -> void:
@@ -2101,6 +2179,8 @@ func _begin_attack(kind: String) -> void:
 	if kind == "dizzy":
 		_vp_dizzy = true
 		_hits = 0
+		# hitBossInsides stops the heal for the whole stun.
+		_set_damage(_boss_damage(), 0.0)
 		var delay := _progress(20.0, 5.0)
 		_attack_open = delay
 		_attack_wait = delay
@@ -2164,7 +2244,7 @@ func _enter_near() -> void:
 	_event = {}
 	if _show != null:
 		_show.call("pose", "sink")
-	_say("He is down. One more pie on his body.")
+		_show.call("place_damage", 1.0)
 
 
 func _attack_damage(kind: String) -> int:
@@ -2579,11 +2659,13 @@ func _open_vp_sides(skeleton: bool) -> bool:
 	if side_b.is_empty():
 		_fold_reserves(left, right)
 	var mine := ToonNet.peer_id()
-	var opened := _open_boss_side(left, side_a, 0, skeleton)
+	# setBattlePos composes BossCogBattleA/B onto the VP heading of -90.
+	# Side A faces +X, toward him. Side B's local 180 faces -X, toward him.
+	var opened := _open_boss_side(left, side_a, 0, skeleton, null, -90.0)
 	if not side_b.is_empty():
 		var kept_id := _fight_id
 		var kept_slug := _battle_slug
-		if _open_boss_side(right, side_b, 1, skeleton) and not side_b.has(mine):
+		if _open_boss_side(right, side_b, 1, skeleton, null, 90.0) and not side_b.has(mine):
 			_fight_id = kept_id
 			_battle_slug = kept_slug
 			opened = kept_id != 0
@@ -2762,8 +2844,10 @@ func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, 
 	if peers.is_empty():
 		return false
 	var riders: Array = []
-	for peer in peers:
-		riders.append(_boss_rider(int(peer)))
+	for seat in peers.size():
+		var rider: Dictionary = _boss_rider(int(peers[seat]))
+		rider["seat"] = seat
+		riders.append(rider)
 	var round_number := round_override if round_override > 0 else (2 if skeleton else 1)
 	_battle_round = round_number
 	_battle_slug = "boss_%s_%d_%s" % [slug_kind, round_number, "b" if side == 1 else "a"]
@@ -2921,7 +3005,13 @@ func _sync_suits(fight: Dictionary) -> void:
 		_suits.add_child(body)
 		body.present(cog, {})
 		body.set_meta("do_id", int(id))
-		body.hold_fight(true, _slot_point(cog.get("slot", [])), 0.0)
+		var at := _slot_point(cog.get("from", cog.get("slot", [])))
+		var face := 0.0
+		if cog.has("from_h"):
+			face = deg_to_rad(float(cog["from_h"]))
+		var emerge := 3.8 / maxf(float(cog.get("height", 4.0)), 0.5)
+		body.scale = Vector3.ONE * emerge
+		body.hold_fight(true, at, face)
 
 
 func _battle_plan(hard: bool, skeleton: bool) -> Dictionary:

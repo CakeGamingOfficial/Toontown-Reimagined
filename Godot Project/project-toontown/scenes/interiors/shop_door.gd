@@ -39,6 +39,7 @@ const _STREETS: Dictionary = {
 	"oak_street.tscn": 5300,
 	"lullaby_lane.tscn": 9100,
 	"pajama_place.tscn": 9200,
+	"sleep_street.tscn": 9300,
 }
 
 static var zone := 0

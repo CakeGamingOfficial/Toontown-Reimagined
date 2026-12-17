@@ -39,6 +39,7 @@ func _ready() -> void:
 		return
 	# The farm link has to exist before collision and before the toon looks for a shaft.
 	preload("res://scenes/places/farm_link.gd").place(self)
+	_ensure_playground_toon()
 	_day = _DAY.new()
 	_day.name = "DayCycle"
 	add_child(_day)
@@ -132,6 +133,15 @@ func _ready_playground_treasures() -> void:
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)
 
 
+func _ensure_playground_toon() -> void:
+	var places := preload("res://scenes/places/hood_places.gd")
+	var hood := places.hood_for_scene(scene_file_path)
+	if hood == 0 and not scene_file_path.is_empty():
+		hood = places.hood_for_file(scene_file_path.get_file())
+	if hood != 0 and places.is_playground(hood):
+		preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
+
+
 func _attach_returning_toon() -> void:
 	var places := preload("res://scenes/places/hood_places.gd")
 	var toon := preload("res://scenes/playgrounds/playground_toon.gd")
@@ -161,9 +171,14 @@ func _attach_returning_toon() -> void:
 			gate.trip = "in"
 	# A playground always has someone to walk. A street does too when a door,
 	# a tunnel, or a factory car is bringing them back.
-	if places.hood_for_scene(scene_file_path) == 0 and not toon.expects_avatar():
+	var hood := places.hood_for_scene(scene_file_path)
+	if hood == 0 and not scene_file_path.is_empty():
+		hood = places.hood_for_file(scene_file_path.get_file())
+	var playground := hood != 0 and places.is_playground(hood)
+	if hood == 0 and not playground and not toon.expects_avatar():
 		return
-	toon.attach(self)
+	if not playground:
+		toon.attach(self)
 
 
 func _process(_delta: float) -> void:

@@ -13,10 +13,6 @@ const _SOURCE := "linktunnel_dl_9101_DNARoot"
 const _TT_GLB := "res://assets/neighborhoods/toontown_central/toontown_central.glb"
 const _TT_SOURCE := "linktunnel_tt_2226_DNARoot"
 
-const _GRASS := Color(0.36, 0.72, 0.32)
-const _WALK := Color(0.78, 0.74, 0.64)
-const _ROAD := Color(0.42, 0.44, 0.46)
-
 static var _template: Node3D
 static var _tt_template: Node3D
 
@@ -28,9 +24,9 @@ static func place(host: Node3D) -> void:
 	elif file == "funny_farm.tscn":
 		_farm(host)
 	elif file == "sleep_street.tscn":
-		_street(host, "9300_street", "linktunnel_dl_9000_DNARoot", "linktunnel_ff_7100_DNARoot")
+		_sleep(host)
 	elif file == "barnyard_boulevard.tscn":
-		_street(host, "7100_street", "linktunnel_dl_9300_DNARoot", "linktunnel_ff_7000_DNARoot")
+		_boulevard(host)
 
 
 static func _farm(host: Node3D) -> void:
@@ -47,18 +43,51 @@ static func _farm(host: Node3D) -> void:
 	_solidify(zone)
 
 
-static func _street(host: Node3D, zone_name: String, near_name: String, far_name: String) -> void:
-	var zone := host.get_node_or_null(zone_name) as Node3D
-	if zone == null:
+## A copy of Lullaby Lane. The playground mouth already faces Donald's
+## Dreamland. The far mouth was Tenor Terrace in Minnie's Melodyland. That
+## arch comes out and the Funny Farm barn tunnel goes in its place.
+static func _sleep(host: Node3D) -> void:
+	var geom := host.get_node_or_null("Geometry") as Node3D
+	if geom == null:
 		return
-	zone.add_child(_slab(Vector3(190.0, 0.4, 44.0), Vector3(0.0, -0.2, 0.0), _GRASS))
-	zone.add_child(_slab(Vector3(190.0, 0.4, 8.0), Vector3(0.0, -0.12, -10.0), _WALK))
-	zone.add_child(_slab(Vector3(190.0, 0.4, 8.0), Vector3(0.0, -0.12, 10.0), _WALK))
-	zone.add_child(_slab(Vector3(190.0, 0.4, 14.0), Vector3(0.0, -0.05, 0.0), _ROAD))
-	# Near mouth faces +X, into the street, back toward its playground.
-	_shaft(zone, near_name, Vector3(-80.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
-	# Far mouth faces -X, into the street, on toward the next zone.
-	_shaft(zone, far_name, Vector3(80.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0))
+	var dream := geom.find_child("linktunnel_dl_9000_DNARoot", true, false) as Node3D
+	if dream != null:
+		_lettering(dream, dream.name)
+	if geom.find_child("linktunnel_ff_7100_DNARoot", true, false) != null:
+		return
+	var old := geom.find_child("linktunnel_mm_4301_DNARoot", true, false) as Node3D
+	if old == null:
+		return
+	var origin := _mouth(old)
+	var marker: Node3D = origin if origin != null else old
+	var mouth := marker.global_position
+	# tunnel_origin +Y points out of the shaft onto the street.
+	var out := marker.global_transform.basis.y
+	var parent := old.get_parent()
+	old.free()
+	if parent == null:
+		return
+	var barn := preload("res://scenes/places/farm_yard.gd").barn_gate("Barnyard Boulevard", "Funny Farm")
+	barn.name = "linktunnel_ff_7100_DNARoot"
+	parent.add_child(barn)
+	_seat_mouth(barn, mouth, out)
+	_post_signs(parent, mouth, out, true)
+
+
+## A copy of Loopy Lane. Its playground arch comes out on Funny Farm.
+## Its other street arch comes out on Sleep Street.
+static func _boulevard(host: Node3D) -> void:
+	var geom := host.get_node_or_null("Geometry") as Node3D
+	if geom == null:
+		return
+	var farm := geom.find_child("linktunnel_tt_2000_DNARoot", true, false) as Node3D
+	var sleep := geom.find_child("linktunnel_mm_4101_DNARoot", true, false) as Node3D
+	if farm != null:
+		farm.name = "linktunnel_ff_7000_DNARoot"
+		_lettering(farm, farm.name)
+	if sleep != null:
+		sleep.name = "linktunnel_dl_9300_DNARoot"
+		_lettering(sleep, sleep.name)
 
 
 static func _pillow(host: Node3D) -> void:
@@ -82,7 +111,7 @@ static func _pillow(host: Node3D) -> void:
 ## Two Funny Farms posts, standing like the Melodyland signs at Lullaby Lane.
 ## Both boards face out of the tunnel. Mirroring the mesh turns the letters
 ## backwards, so each post is spun instead and the glove stays on the model.
-static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3) -> void:
+static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3, plant_now: bool = false) -> void:
 	var packed := load(_FF_SIGN) as PackedScene
 	var packed_left := load(_FF_SIGN_LEFT) as PackedScene
 	if packed == null or packed_left == null:
@@ -100,12 +129,12 @@ static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3) -> voi
 	at.y = mouth.y
 	# Both boards face out. The glove model on +X is the viewer's left post.
 	# The other post uses the left-pointing model so its glove aims at the arch.
-	var face := Basis(Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0), Vector3(1.0, 0.0, 0.0))
-	_one_post(parent, packed, at + side * 16.0, fit, face)
-	_one_post(parent, packed_left, at - side * 16.0, fit, face)
+	var face := Basis(-side, Vector3.UP, out)
+	_one_post(parent, packed, at + side * 16.0, fit, face, plant_now)
+	_one_post(parent, packed_left, at - side * 16.0, fit, face, plant_now)
 
 
-static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: float, face: Basis) -> void:
+static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: float, face: Basis, plant_now: bool = false) -> void:
 	var sign := packed.instantiate() as Node3D
 	if sign == null:
 		return
@@ -113,6 +142,13 @@ static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: flo
 	parent.add_child(sign)
 	sign.global_transform = Transform3D(face.scaled(Vector3(fit, fit, fit)), at)
 	var ground := at.y
+	# A street folds its meshes on the first frame. The posts have to be on
+	# the ground before that, or the folded copy stays in the air.
+	if plant_now:
+		var low := _mesh_min_y(sign)
+		if low < 1.0e7:
+			sign.global_position.y += ground - low
+		return
 	parent.get_tree().process_frame.connect(_plant_post.bind(sign, ground), CONNECT_ONE_SHOT)
 
 
@@ -215,7 +251,10 @@ static func _barn_gate(parent: Node, gate_name: String, mouth_at: Vector3, out_d
 	var barn := preload("res://scenes/places/farm_yard.gd").barn_gate(line_top, line_bottom)
 	barn.name = gate_name
 	parent.add_child(barn)
-	_seat_mouth(barn, mouth_at, out_dir)
+	var planted := mouth_at
+	if parent is Node3D:
+		planted.y = preload("res://scenes/places/farm_yard.gd")._lawn_y(parent as Node3D, mouth_at)
+	_seat_mouth(barn, planted, out_dir)
 
 
 static func _tunnel() -> Node3D:
@@ -331,20 +370,6 @@ static func _line(tunnel: Node3D, text: String, at: Vector3, tall: float, wide: 
 	label.scale = Vector3(-fit, fit, 1.0)
 	label.position = at
 	tunnel.add_child(label)
-
-
-static func _slab(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = at
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mesh
 
 
 static func _solidify(node: Node) -> void:

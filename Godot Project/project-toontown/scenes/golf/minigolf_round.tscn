@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dmygrml2u61mw"]
 
-[ext_resource type="Script" path="res://scenes/golf/minigolf_round.gd" id="1_round"]
+[ext_resource type="Script" uid="uid://c3grujdkewl21" path="res://scenes/golf/minigolf_round.gd" id="1_round"]
 
-[node name="MiniGolfRound" type="Node3D"]
+[node name="MiniGolfRound" type="Node3D" unique_id=1114980611]
 script = ExtResource("1_round")

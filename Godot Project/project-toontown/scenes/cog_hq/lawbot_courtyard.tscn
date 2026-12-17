@@ -1,10 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://qiaogwlssupl"]
 
-[ext_resource type="PackedScene" path="res://assets/cog_hq/lawbot_courtyard.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
-[ext_resource type="PackedScene" path="res://assets/cog_hq/sky/cog_sky.glb" id="5_sky"]
+[ext_resource type="PackedScene" uid="uid://djvx6s7ddb45r" path="res://assets/cog_hq/lawbot_courtyard.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+[ext_resource type="PackedScene" uid="uid://ch32cp47srynf" path="res://assets/cog_hq/sky/cog_sky.glb" id="5_sky"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -12,21 +12,22 @@ background_color = Color(0.28, 0.32, 0.38, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="LawbotCourtyard" type="Node3D"]
+[node name="LawbotCourtyard" type="Node3D" unique_id=1615940028]
 script = ExtResource("4_hood")
 music_path = "res://assets/cog_hq/audio/LB_courtyard.ogg"
 sky_kind = "cog"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1648143331]
 environment = SubResource("Environment_day")
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 179.700, 0, -190.100)
+[node name="Geometry" parent="." unique_id=1431912974 instance=ExtResource("1_geom")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 179.7, 0, -190.1)
 script = ExtResource("2_collision")
 
-[node name="CogSky" parent="." instance=ExtResource("5_sky")]
-[node name="Camera" type="Camera3D" parent="."]
+[node name="CogSky" parent="." unique_id=1028775461 instance=ExtResource("5_sky")]
+visible = false
+
+[node name="Camera" type="Camera3D" parent="." unique_id=1396383895]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 22, 80)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")

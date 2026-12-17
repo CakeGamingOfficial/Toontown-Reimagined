@@ -142,6 +142,8 @@ static func is_building_interior(path: String) -> bool:
 
 
 static func hood_for_scene(path: String) -> int:
+	if path.is_empty():
+		return 0
 	if is_gag_shop(path):
 		return int(_SHOP.hood)
 	if is_pet_shop(path):
@@ -156,11 +158,23 @@ static func hood_for_scene(path: String) -> int:
 		return preload("res://scenes/interiors/shop_door.gd").hood_id()
 	if is_house(path) or is_estate(path):
 		return ESTATE
+	var file := path.get_file()
 	var keys: Array = _SCENES.keys()
 	for i in keys.size():
 		var key := int(keys[i])
-		if String(_SCENES[key]) == path:
+		var scene := String(_SCENES[key])
+		if scene == path or scene.get_file() == file:
 			return key
+	return 0
+
+
+static func hood_for_file(file: String) -> int:
+	if file.is_empty():
+		return 0
+	for key in _SCENES:
+		var scene := String(_SCENES[key])
+		if scene.get_file() == file:
+			return int(key)
 	return 0
 
 

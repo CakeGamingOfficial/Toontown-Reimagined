@@ -511,21 +511,23 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	# 0.54 to 0.83). The tb landmark is scale 1, which stretches the tower.
 	# The imported child still carries the glTF Z-up spin, and leaving both
 	# on lays the tower on its side.
-	building.global_transform = _suit_slot(landmark).global_transform
+	var slot := _suit_slot(landmark)
 	if office:
-		# office.glb is still Panda Z-up. Suit towers were exported already stood up.
-		_stand_office(building)
+		# setupCogdo: setPosHprScale(suitSlot, 15.463, 0, 0, 0, 0, 0, 1, 1, 1).
+		# The slot is already stood up, and the office mesh's height is its
+		# local Z, which is that slot's up axis. A second stand-up lays the
+		# building on its side. Scale stays 1, unlike a squeezed cog tower.
+		var placed := slot.global_transform
+		var upright := placed.basis.orthonormalized()
+		building.global_transform = Transform3D(upright, placed * Vector3(15.463, 0.0, 0.0))
 	else:
-		_drop_import_spin(building)
-	if String(landmark.name).to_lower().contains("animated_building"):
+		building.global_transform = slot.global_transform
+	_drop_import_spin(building)
+	if not office and String(landmark.name).to_lower().contains("animated_building"):
 		# DistributedAnimBuilding.adjustSbNodepathScale. The anim slot is scale 1.
 		var squeezed := building.scale
 		squeezed.x = 0.543667
 		building.scale = squeezed
-	if office:
-		# setupCogdo places the office 15.463 along the slot, then darkens it.
-		var forward := building.global_basis.orthonormalized()
-		building.global_position += forward * Vector3(15.463, 0.0, 0.0)
 	building.set_meta("rest", building.global_transform)
 	building.set_meta("rest_scale", building.scale)
 	building.set_meta("dept", kind)
@@ -535,14 +537,19 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	_dress(building, faced)
 	_use_vertex_colors(building)
 	_quiet(building)
+	# The front shell is wound inward. From the sidewalk those faces are the
+	# back, so a one-sided wall is a hole. The egg drew them from both sides.
+	_both_sides(building)
 	# One surface per texture. The elevator alone was a dozen separate draws,
 	# and every taken block on the street paid that cost.
 	preload("res://scenes/playgrounds/street_batch.gd").flatten_prop(building)
-	# setupCogdo shows the office model alone. The toon flats stay hidden.
-	if not office:
-		_suit_flats(landmark, building, false)
-	else:
+	# The toon flats hide either way. A cog tower hangs suit walls on them.
+	# A field office hangs the cogdo cards, or that side of the block is sky.
+	_suit_flats(landmark, building, office)
+	if office:
+		# setupCogdo setColorScale(0.6) on the office and the walls with it.
 		_tint(building, Color(0.6, 0.6, 0.6))
+		_both_sides(building)
 	_actors[block] = building
 	return building
 
@@ -564,7 +571,14 @@ func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> void:
 		return
 	var rows: Array = landmark.get_meta("block_nodes")
 	for item in rows:
-		if not (item is Node3D) or item == landmark or not (item as Node).has_meta("cog_walls"):
+		if not (item is Node3D) or item == landmark:
+			continue
+		# The street fold measures these walls while it clears the toon
+		# meshes. A building that is already taken is built first, so measure
+		# them here while the toon walls still exist.
+		if not (item as Node).has_meta("cog_walls"):
+			capture_flat(item as Node3D)
+		if not (item as Node).has_meta("cog_walls"):
 			continue
 		var slots: Array = (item as Node).get_meta("cog_walls")
 		for slot in slots:
@@ -957,6 +971,21 @@ func _zone_shown(landmark: Node) -> bool:
 	return true
 
 
+func _both_sides(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		if mesh.mesh != null:
+			for index in mesh.mesh.get_surface_count():
+				var mat := mesh.get_active_material(index) as BaseMaterial3D
+				if mat == null or mat.cull_mode == BaseMaterial3D.CULL_DISABLED:
+					continue
+				var copy := mat.duplicate() as BaseMaterial3D
+				copy.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mesh.set_surface_override_material(index, copy)
+	for child in node.get_children():
+		_both_sides(child)
+
+
 func _front_piece(node: Node, priority: int) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
@@ -1103,15 +1132,6 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 		wide *= 8.0 / 20.0
 	label.scale = Vector3(glyph * wide, glyph / z_scale, glyph)
 	sign.add_child(label)
-
-
-## Panda (x, y, z) becomes Godot (x, z, -y). office.glb was not run through that.
-func _stand_office(building: Node3D) -> void:
-	var z_up := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
-	var current := building.global_transform
-	var scale := current.basis.get_scale()
-	var rot := current.basis.orthonormalized() * z_up
-	building.global_transform = Transform3D(rot.scaled(scale), current.origin)
 
 
 func _drop_import_spin(root: Node3D) -> void:

@@ -81,8 +81,14 @@ var _face_key := ""
 var _face_left := 0.0
 var _face_age := 0.0
 var _face_elapsed := 0.0
+var _reserve_key := ""
+var _reserve_left := 0.0
+var _reserve_age := 0.0
+var _reserve_frame := -1
+var _reserve_now := 0.0
 var _face_from: Dictionary = {}
 var _face_spoke := ""
+var _vp_door_token := ""
 var _cog_cards: Dictionary = {}
 static var sad_fight := -1
 
@@ -184,7 +190,7 @@ func _process(delta: float) -> void:
 	if battle_state == "faceoff" or battle_state == "reserves":
 		_hide_gag_gui()
 		_banner.text = ""
-		if battle_state == "reserves" and not String(fight.get("slug", "")).begins_with("boss_ceo"):
+		if battle_state == "reserves" and int(fight.get("building", 0)) == 0 and not String(fight.get("slug", "")).begins_with("boss_ceo"):
 			_banner.text = "More Cogs are coming!"
 		return
 	# TownBattle and the which-toon / which-cog panel exist only while a gag
@@ -344,7 +350,17 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 	if _factory_street() and cog is Node3D:
 		var body := cog as Node3D
 		var here := _point()
-		ToonNet.ask_factory(_street_district(), cog_id, body.global_position, _yaw(here, body.global_position), toon_name, hp.x, hp.y)
+		var origin := body.global_position
+		var yaw := _yaw(here, body.global_position)
+		var suits := get_parent().get_node_or_null("StreetSuits")
+		if suits != null and suits.has_method("cell_battle"):
+			var posed: Variant = suits.call("cell_battle", int(body.get_meta("cell", -1)))
+			if posed is Dictionary and not (posed as Dictionary).is_empty():
+				var row: Dictionary = posed
+				if row.get("origin") is Vector3:
+					origin = row["origin"]
+					yaw = float(row.get("yaw", yaw))
+		ToonNet.ask_factory(_street_district(), cog_id, origin, yaw, toon_name, hp.x, hp.y)
 		return
 	if _street_slug() == "cashbot_mint" and cog is Node3D:
 		var mint_body := cog as Node3D
@@ -854,11 +870,13 @@ func _play(fight: Dictionary, _delta: float) -> void:
 				if _boss_card_waits(String(fight.get("slug", ""))):
 					_apply_my_reward(fight)
 					DisguisePage.take_reward()
+				elif int(fight.get("building", 0)) != 0:
+					_reward_token += 1
+					_show_reward(fight, _reward_token, true)
 				else:
 					_reward_token += 1
-					_show_reward(fight, _reward_token)
-			elif _mine(fight):
-				_show_suit_card()
+					_show_reward(fight, _reward_token, false)
+			# A cleared floor banks the gag points. The card waits for the top floor.
 		_dance += _delta
 		_pose_roster(fight, "victory", _dance)
 		return
@@ -1512,6 +1530,9 @@ func _pose_local(clip: String, elapsed: float) -> void:
 func _place_bodies(fight: Dictionary, delta: float) -> void:
 	var state := String(fight.get("state", ""))
 	var faceoff := state == "faceoff"
+	var slug := String(fight.get("slug", ""))
+	if slug.begins_with("boss_vp"):
+		_vp_cog_doors(fight, state == "faceoff" or state == "reserves")
 	if faceoff:
 		_age_faceoff(fight, delta)
 	var toon := _toon()
@@ -1562,8 +1583,12 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			continue
 		if faceoff:
 			_walk_cog(fight, suit, cog, toon_center)
+		elif state == "reserves" and int(fight.get("building", 0)) != 0:
+			_walk_building_reserve(fight, suit, cog, toon_center, delta)
 		elif state == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
-			if String(fight.get("slug", "")).begins_with("boss_ceo") and cog.has_method("fly_into_battle"):
+			if String(fight.get("slug", "")).begins_with("boss_vp"):
+				_walk_cog_vp_reserve(fight, suit, cog, toon_center)
+			elif String(fight.get("slug", "")).begins_with("boss_ceo") and cog.has_method("fly_into_battle"):
 				cog.call("fly_into_battle", stand, deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
 			else:
 				var door := _vec(suit.get("from", suit.get("slot", [])))
@@ -1924,7 +1949,50 @@ func _join_index(fight: Dictionary, cog_id: int) -> int:
 	return -1
 
 
+## DistributedSuitInterior.__playReservesJoining, then createAdjustInterval.
+## The new suits stand in the open car, then every suit walks to the new line.
+func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3, delta: float) -> void:
+	var hold := float(fight.get("reserve_hold", 3.0))
+	var elapsed := _reserve_elapsed(fight, delta)
+	var start := _vec(suit.get("from", suit.get("slot", [])))
+	var slot := _vec(suit.get("slot", []))
+	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
+	var walk := travel / SUIT_SPEED
+	var along := 0.0
+	if elapsed > hold:
+		along = 1.0 if walk < 0.05 else clampf((elapsed - hold) / walk, 0.0, 1.0)
+	var spot := start.lerp(slot, along)
+	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, slot)
+	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	cog.call("hold_fight", true, spot, deg_to_rad(facing))
+	if cog.has_method("march"):
+		cog.call("march", along > 0.001 and along < 1.0)
+
+
+func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
+	var span := maxf(float(fight.get("reserve_span", 3.0)), 0.1)
+	var posted := float(fight.get("left", span))
+	var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	var frame := Engine.get_process_frames()
+	if key == _reserve_key and frame == _reserve_frame:
+		return _reserve_now
+	if key != _reserve_key:
+		_reserve_key = key
+		_reserve_left = posted
+		_reserve_age = 0.0
+	elif absf(posted - (_reserve_left - _reserve_age)) > 0.75:
+		_reserve_left = posted
+		_reserve_age = 0.0
+	else:
+		_reserve_age += delta
+	_reserve_frame = frame
+	_reserve_now = clampf(span - maxf(_reserve_left - _reserve_age, 0.0), 0.0, span)
+	return _reserve_now
+
+
 func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
+	var slug := String(fight.get("slug", ""))
+	var vp := slug.begins_with("boss_vp")
 	var taunt_for := float(fight.get("taunt_for", 3.5))
 	var start := _vec(suit.get("from", suit.get("slot", [])))
 	var slot := _vec(suit.get("slot", []))
@@ -1932,12 +2000,17 @@ func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vect
 	# moves at suitSpeed, and the longest one is what ends the face-off.
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 	var walk := travel / SUIT_SPEED
+	var delay := float(suit.get("spawn_delay", 0.0)) if vp else 0.0
 	var along := 0.0
-	if _face_elapsed > taunt_for:
-		along = 1.0 if walk < 0.05 else clampf((_face_elapsed - taunt_for) / walk, 0.0, 1.0)
+	if _face_elapsed > taunt_for + delay:
+		along = 1.0 if walk < 0.05 else clampf((_face_elapsed - taunt_for - delay) / walk, 0.0, 1.0)
 	var spot := start.lerp(slot, _ease(along))
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, toon_center)
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	if vp and cog is Node3D:
+		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
+		var grow := minf(along / 1.5, 1.0) if along > 0.0 else 0.0
+		(cog as Node3D).scale = Vector3.ONE * lerpf(emerge, 1.0, _ease(grow))
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	var walking := along > 0.001 and along < 1.0
 	if cog.has_method("march"):
@@ -2122,7 +2195,7 @@ func _suit_worth(suit: Dictionary) -> bool:
 	return false
 
 
-func _show_reward(fight: Dictionary, token: int) -> void:
+func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 	var rows: Array = fight.get("reward_rows", [])
 	_apply_my_reward(fight)
 	var recovered := ""
@@ -2164,31 +2237,34 @@ func _show_reward(fight: Dictionary, token: int) -> void:
 		if notes != "":
 			recovered = notes if recovered == "" else "%s\n%s" % [recovered, notes]
 		quests = tasks.take_quest_gains()
-	for item in rows:
+	if card:
+		for item in rows:
+			if token != _reward_token or not is_inside_tree():
+				return
+			if not (item is Dictionary):
+				continue
+			var row: Dictionary = item
+			var before := _exp_dict(row.get("before", []))
+			var earned := _exp_dict(row.get("earned", []))
+			var display := _loadout()
+			if int(row.get("id", 0)) != ToonNet.peer_id():
+				display = _display_loadout(row.get("before", []), row.get("earned", []))
+			if display == null:
+				continue
+			var quest_line := ""
+			var mine: Array = []
+			var suit := {}
+			if int(row.get("id", 0)) == ToonNet.peer_id():
+				quest_line = recovered
+				mine = quests
+				suit = DisguisePage.take_reward()
+				suit["local"] = true
+			await _reward.present(String(row.get("name", "Toon")), display, before, earned, quest_line, false, mine, false, suit)
 		if token != _reward_token or not is_inside_tree():
 			return
-		if not (item is Dictionary):
-			continue
-		var row: Dictionary = item
-		var before := _exp_dict(row.get("before", []))
-		var earned := _exp_dict(row.get("earned", []))
-		var display := _loadout()
-		if int(row.get("id", 0)) != ToonNet.peer_id():
-			display = _display_loadout(row.get("before", []), row.get("earned", []))
-		if display == null:
-			continue
-		var quest_line := ""
-		var mine: Array = []
-		var suit := {}
-		if int(row.get("id", 0)) == ToonNet.peer_id():
-			quest_line = recovered
-			mine = quests
-			suit = DisguisePage.take_reward()
-			suit["local"] = true
-		await _reward.present(String(row.get("name", "Toon")), display, before, earned, quest_line, false, mine, false, suit)
-	if token != _reward_token or not is_inside_tree():
-		return
-	ToonNet.finish_reward(int(fight.get("id", 0)))
+		ToonNet.finish_reward(int(fight.get("id", 0)))
+	else:
+		DisguisePage.take_reward()
 	if leaving and (bool(fight.get("mint_won", false)) or bool(fight.get("factory_won", false))):
 		await _SUMMARY.present()
 	if leaving and bool(fight.get("mint_won", false)):
@@ -2395,6 +2471,10 @@ func _caption(parent: Node) -> Label:
 func _start_music() -> void:
 	if _music != null:
 		return
+	# The boss score is already the fight theme. A second encounter track
+	# on top of it plays the battle twice.
+	if _boss_score() != null:
+		return
 	_place = _place_track(get_parent())
 	if _place != null:
 		_place.stop()
@@ -2416,10 +2496,21 @@ func _stop_music() -> void:
 		_music.stop()
 		_music.queue_free()
 		_music = null
-	if _place != null and is_instance_valid(_place):
+	if _place != null and is_instance_valid(_place) and _place.get_meta("boss_held", false) != true:
 		_place.volume_db = linear_to_db(PLACE_VOLUME)
 		_place.play()
 	_place = null
+
+
+func _boss_score() -> AudioStreamPlayer:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	var named := scene.find_child("VpMusic", true, false) as AudioStreamPlayer
+	if named != null:
+		return named
+	# CFO, CJ, and CEO share this player.
+	return scene.find_child("CfoMusic", true, false) as AudioStreamPlayer
 
 
 func _place_track(node: Node) -> AudioStreamPlayer:
@@ -2632,9 +2723,14 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 	var right: Vector3 = basis["right"]
 	var state := String(fight.get("state", ""))
 	if state == "reserves":
-		var out := _vec(fight.get("out", []))
-		_place_camera(camera, out + Vector3(0.0, 2.0, 8.0), out + Vector3(0.0, 2.0, 0.0), 52.0, delta)
-		return
+		var hold := float(fight.get("reserve_hold", 0.0))
+		var elapsed := _reserve_elapsed(fight, delta)
+		# The elevator shot lasts through the open and the hold. The walk
+		# back to the line uses the battle camera.
+		if int(fight.get("building", 0)) == 0 or elapsed < hold:
+			var out := _vec(fight.get("out", []))
+			_place_camera(camera, out + Vector3(0.0, 2.0, 8.0), out + Vector3(0.0, 2.0, 0.0), 52.0, delta)
+			return
 	if state == "movie":
 		var movie := _gags as GagMovie
 		if movie != null and movie.has_aim():
@@ -2747,6 +2843,51 @@ func _battle_basis(fight: Dictionary) -> Dictionary:
 
 func _boss_card_waits(slug: String) -> bool:
 	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo")
+
+
+func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
+	var span := float(fight.get("reserve_span", fight.get("left", 3.0)))
+	var elapsed := span - float(fight.get("left", 0.0))
+	var start := _vec(suit.get("from", suit.get("slot", [])))
+	var slot := _vec(suit.get("slot", []))
+	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
+	var walk := maxf(travel / SUIT_SPEED, 0.1)
+	var index := maxf(float(_join_index(fight, int(suit.get("id", 0)))), 0.0)
+	var along := 0.0
+	if elapsed > index:
+		along = 1.0 if walk < 0.05 else clampf((elapsed - index) / walk, 0.0, 1.0)
+	var spot := start.lerp(slot, _ease(along))
+	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, toon_center)
+	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	if cog is Node3D:
+		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
+		var grow := minf(along / 1.5, 1.0) if along > 0.0 else 0.0
+		(cog as Node3D).scale = Vector3.ONE * lerpf(emerge, 1.0, _ease(grow))
+	cog.call("hold_fight", true, spot, deg_to_rad(facing))
+	if cog.has_method("march"):
+		cog.call("march", along > 0.001 and along < 1.0)
+
+
+func _vp_cog_doors(fight: Dictionary, open: bool) -> void:
+	var token := "%s:%s" % [String(fight.get("slug", "")), "open" if open else "shut"]
+	if _vp_door_token == token:
+		return
+	_vp_door_token = token
+	var host := get_parent()
+	if host == null:
+		return
+	var boss := host.get_node_or_null("DeptBoss")
+	if boss == null:
+		return
+	var show := boss.get_node_or_null("VpShow")
+	if show == null:
+		return
+	var rear := String(fight.get("slug", "")).ends_with("_b")
+	if open:
+		if show.has_method("open_cog_doors"):
+			show.call("open_cog_doors", rear)
+	elif show.has_method("close_cog_doors"):
+		show.call("close_cog_doors")
 
 
 func _battle_forward(heading: float) -> Vector3:

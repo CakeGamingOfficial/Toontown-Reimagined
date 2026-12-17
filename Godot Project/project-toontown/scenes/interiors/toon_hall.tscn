@@ -1,7 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://cl1p27u41oi04"]
 
-[ext_resource type="Script" path="res://scenes/interiors/toon_hall.gd" id="1_hall"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="2_fly"]
+[ext_resource type="Script" uid="uid://cs271s1pw8gpv" path="res://scenes/interiors/toon_hall.gd" id="1_hall"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="2_fly"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -9,13 +9,13 @@ background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="ToonHall" type="Node3D"]
+[node name="ToonHall" type="Node3D" unique_id=383417359]
 script = ExtResource("1_hall")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1271091219]
 environment = SubResource("Environment_day")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=518097279]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 8)
 current = true
 far = 400.0

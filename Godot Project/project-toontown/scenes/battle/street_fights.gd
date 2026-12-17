@@ -790,6 +790,14 @@ func _begin_faceoff(fight: Dictionary) -> void:
 		_mark(fight)
 		return
 	var walk := _face_walk(fight)
+	var slug := String(fight.get("slug", ""))
+	if slug.begins_with("boss_vp"):
+		var last_delay := 0.0
+		for item in fight.get("cogs", []):
+			if item is Dictionary:
+				last_delay = maxf(last_delay, float((item as Dictionary).get("spawn_delay", 0.0)))
+		# showSuitsJoining: one second between each suit, then scaleInterval(1.5).
+		walk += last_delay + 1.5
 	var lead: Dictionary = (fight["cogs"] as Array)[0]
 	fight["state"] = "faceoff"
 	fight["taunt_for"] = FACEOFF_TAUNT_T
@@ -1811,9 +1819,11 @@ func _open_reward(fight: Dictionary, toons: Array) -> void:
 	_publish_merits(fight)
 	fight["reward_rows"] = _reward_rows(fight, toons)
 	fight["state"] = "reward"
+	# The gag card is the end of a cog building. A street battle only dances.
 	# DistributedBattleFinal plays the dance. The gag card waits for the boss reward.
 	var boss_floor := _boss_card_waits(String(fight.get("slug", "")))
-	fight["left"] = FLOOR_REWARD_TIME if boss_floor else REWARD_TIME
+	var building_end := int(fight.get("building", 0)) != 0
+	fight["left"] = REWARD_TIME if building_end and not boss_floor else FLOOR_REWARD_TIME
 	fight["finished"] = []
 	fight["beats"] = []
 	fight["seq"] = int(fight.get("seq", 0)) + 1
@@ -1909,6 +1919,16 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	fight["reserves"] = stay
 	if joining.is_empty():
 		return false
+	var indoors := int(fight.get("building", 0)) != 0
+	if indoors:
+		# The suits already on the floor keep their marks until the elevator opens.
+		for item in fight.get("cogs", []):
+			if not (item is Dictionary):
+				continue
+			var standing: Dictionary = item
+			standing["from"] = standing.get("slot", standing.get("from", []))
+			if standing.has("h"):
+				standing["from_h"] = float(standing["h"])
 	var ids: Array = []
 	for cog in joining:
 		_add_cog(fight, cog)
@@ -1917,11 +1937,30 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	fight["joining"] = ids
 	fight["state"] = "reserves"
 	# SuitTimings.fromSky, then one second between each suit. Waiter and diner
-	# reserves fly in. A building floor still walks out under the old banner.
+	# reserves fly in. A building floor opens the far elevator, holds them
+	# inside, then walks them out to the line.
 	var span := 3.0
-	if String(fight.get("slug", "")).begins_with("boss_ceo"):
+	var hold := 0.0
+	var slug := String(fight.get("slug", ""))
+	if indoors:
+		# openTime plus SUIT_HOLD_ELEVATOR_TIME. The doors then wait
+		# SUIT_LEAVE_ELEVATOR_TIME and take closeTime to shut.
+		hold = 3.0
+		var walk := 0.1
+		for item in fight.get("cogs", []):
+			if not (item is Dictionary):
+				continue
+			var row: Dictionary = item
+			walk = maxf(walk, _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
+		span = hold + maxf(walk, 4.0)
+	elif slug.begins_with("boss_ceo"):
 		span = 6.5 + float(maxi(ids.size() - 1, 0))
+	elif slug.begins_with("boss_vp"):
+		# showSuitsJoining staggers each suit one second apart, then they scale up.
+		span = 1.5 + float(maxi(ids.size(), 1)) + 2.0
+	fight["reserve_hold"] = hold
 	fight["left"] = span
+	fight["reserve_span"] = span
 	fight["beats"] = []
 	fight["choices"] = []
 	fight["seq"] = int(fight.get("seq", 0)) + 1
@@ -2299,6 +2338,60 @@ func _place(fight: Dictionary) -> void:
 		if indoors:
 			toon["h"] = float(toon_head[mini(placed, toon_head.size() - 1)])
 		placed += 1
+	_stamp_vp_spawns(fight)
+
+
+func _stamp_vp_spawns(fight: Dictionary) -> void:
+	var slug := String(fight.get("slug", ""))
+	if not slug.begins_with("boss_vp"):
+		return
+	var spawn := _vp_spawn_point(fight)
+	if spawn == Vector3.ZERO:
+		return
+	var origin := _point(fight.get("origin", []))
+	var look := origin - spawn
+	look.y = 0.0
+	var face_h := 180.0
+	if look.length_squared() > 0.04:
+		face_h = rad_to_deg(atan2(-look.x, -look.z))
+	var cogs: Array = fight.get("cogs", [])
+	for index in cogs.size():
+		if not (cogs[index] is Dictionary):
+			continue
+		var cog: Dictionary = cogs[index]
+		cog["from"] = [spawn.x, spawn.y, spawn.z]
+		cog["from_h"] = face_h
+		cog["spawn_delay"] = float(index)
+
+
+func _vp_spawn_point(fight: Dictionary) -> Vector3:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.current_scene != null:
+		var vp := tree.current_scene.find_child("VP", true, false) as Node3D
+		if vp != null:
+			# showSuitsJoining parks every suit on the boss at (0, 0, 0).
+			return vp.global_position
+	var round := int(fight.get("boss_round", 1))
+	var depth := -35.0 if round == 1 else 60.0
+	var height := 0.0 if round == 1 else 18.0
+	return _panda_to_world(Vector3(0.0, depth, height))
+
+
+func _panda_to_world(panda: Vector3) -> Vector3:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return panda
+	var host := tree.current_scene
+	if host == null:
+		return panda
+	var geom := host.get_node_or_null("Geometry") as Node3D
+	if geom == null:
+		return panda
+	for room_name in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]:
+		var turned := geom.get_node_or_null(room_name) as Node3D
+		if turned != null:
+			return turned.to_global(panda)
+	return geom.to_global(panda)
 
 
 func _battle_slot(origin: Vector3, right: Vector3, forward: Vector3, spot: Vector2) -> Array:
