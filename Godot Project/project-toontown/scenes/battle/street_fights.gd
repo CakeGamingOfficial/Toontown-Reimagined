@@ -1819,11 +1819,11 @@ func _open_reward(fight: Dictionary, toons: Array) -> void:
 	_publish_merits(fight)
 	fight["reward_rows"] = _reward_rows(fight, toons)
 	fight["state"] = "reward"
-	# The gag card is the end of a cog building. A street battle only dances.
-	# DistributedBattleFinal plays the dance. The gag card waits for the boss reward.
+	# Street, Cog HQ, and cog building battles all show the gag experience card,
+	# so they wait for every toon to finish it (or REWARD_TIME). A boss floor
+	# only dances here. DistributedBattleFinal's card waits for the boss reward.
 	var boss_floor := _boss_card_waits(String(fight.get("slug", "")))
-	var building_end := int(fight.get("building", 0)) != 0
-	fight["left"] = REWARD_TIME if building_end and not boss_floor else FLOOR_REWARD_TIME
+	fight["left"] = FLOOR_REWARD_TIME if boss_floor else REWARD_TIME
 	fight["finished"] = []
 	fight["beats"] = []
 	fight["seq"] = int(fight.get("seq", 0)) + 1

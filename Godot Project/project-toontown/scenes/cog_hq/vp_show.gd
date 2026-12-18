@@ -6,7 +6,10 @@ extends Node
 
 const _ROLL_SPEED := 7.5
 const _RIDE := 8.0
-const _OPEN := 4.0
+# The doors take 1.75 seconds to part, then the party waits in the open car
+# until the cut to the arena, six seconds after the doors start to move.
+const _OPEN := 6.0
+const _DOOR_OPEN_TIME := 1.75
 const _CAGE_Z: Array[float] = [100.0, 81.0, 63.0, 44.0, 25.0, 18.0]
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _DOOBERS: Array = [
@@ -1013,7 +1016,8 @@ func _slide_room(delta: float) -> void:
 	if _door_goal != _door_heard:
 		_door_heard = _door_goal
 		sfx("CHQ_VP_door_open.ogg" if _door_goal > 0.5 else "CHQ_VP_door_close.ogg")
-	_door_u = move_toward(_door_u, _door_goal, delta / 4.0)
+	var door_time := _DOOR_OPEN_TIME if _door_goal > _door_u else 4.0
+	_door_u = move_toward(_door_u, _door_goal, delta / door_time)
 	var entrance := _geom.find_child("elevatorEntrance", true, false) as Node3D
 	if entrance == null:
 		return

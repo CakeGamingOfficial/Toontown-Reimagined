@@ -184,6 +184,7 @@ var _aim_actor: ToonActor
 var _aim_cog: Node3D
 var _lineup: Callable
 var _gear_mat: Material
+var _death_player: AudioStreamPlayer
 var _gear_size := Vector2(0.16, 0.16)
 var _gears: Array[Dictionary] = []
 var _boom_mats: Array[Material] = []
@@ -3681,10 +3682,14 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			var cog: Variant = row.get("cog")
 			if _live(cog) and cog is Node and (cog as Node).has_method("play_lose"):
 				(cog as Node).call("play_lose", elapsed)
+		# MovieUtil deathSoundTrack. A soft piece of the spin, then the loud
+		# piece, then the crash at a third of full volume.
 		if elapsed >= 0.8 and _latch(gate, "spin"):
-			_sfx("Cog_Death.ogg")
+			_death_sfx("Cog_Death.ogg", 0.2, 1.5, 1.2)
+		if elapsed >= 2.0 and _latch(gate, "spin_loud"):
+			_death_sfx("Cog_Death.ogg", 0.8, 0.6, 3.0)
 		if elapsed >= 5.0 and _latch(gate, "crash"):
-			_sfx("ENC_cogfall_apart.ogg")
+			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
 			_burst_gears(index, points[index], elapsed, delta, waits, gate)
 		_duck_line(toons, elapsed, duck_len)
@@ -3711,8 +3716,12 @@ func _burst_gears(index: int, origin: Vector3, elapsed: float, delta: float, wai
 			waits[index] = 0.4
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+	# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
+	# next one is born for what is left of the 5.7 second interval.
 	if elapsed >= 0.7 and _latch(gate, "single:%d" % index):
-		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 5.7)
+		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 4.2)
+	if elapsed >= 4.9 and _latch(gate, "single2:%d" % index):
+		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
 	if elapsed >= 5.2 and _latch(gate, "ten:%d" % index):
 		for _copy in 10:
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 1.2)
@@ -3839,13 +3848,33 @@ func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, 
 		offset = offset.normalized()
 	elif offset.length_squared() < 0.0001:
 		offset = Vector3.UP
-	gear.global_position = origin + Vector3(0.0, -2.0, 0.0) + offset * radius
+	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
+	# sphere around the gear point. ETRADIATE aims it away from the radiate
+	# origin, 2 feet below, so the spray leans upward. The offset force is
+	# added to the launch speed once, not every frame.
+	var spot := origin + offset * radius
+	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
+	if away.length_squared() < 0.0001:
+		away = Vector3.UP
+	gear.global_position = spot
 	_gears.append({
 		"node": gear,
-		"velocity": offset.normalized() * amplitude,
-		"accel": Vector3(0.0, lift, 0.0),
+		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
+		"sink": origin + Vector3(0.0, -79.0, 0.0),
 		"life": life,
 	})
+
+
+## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
+## point, amplitude 95.01, radius 15.97, falling off with distance squared.
+## It is a gentle pull, so the gears arc instead of climbing forever.
+func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
+	var toward := sink - at
+	var distance := toward.length()
+	if distance < 0.01:
+		return Vector3.ZERO
+	var ratio := 15.9701 / distance
+	return toward / distance * (95.01 * ratio * ratio)
 
 
 func _tick_gears(delta: float) -> void:
@@ -3856,8 +3885,7 @@ func _tick_gears(delta: float) -> void:
 		if not is_instance_valid(node):
 			continue
 		var velocity: Vector3 = record["velocity"]
-		var accel: Vector3 = record["accel"]
-		velocity += accel * delta
+		velocity += _gear_pull(node.global_position, record["sink"]) * delta
 		node.global_position += velocity * delta
 		record["velocity"] = velocity
 		var life := float(record["life"]) - delta
@@ -5330,6 +5358,43 @@ func _sfx(file_name: String) -> void:
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
+## One piece of the cog death sound: volume is 0 to 1, from_time is where in
+## the file it starts, and duration cuts it short (0 plays to the end). Each
+## new piece replaces the one before, like the Sequence in MovieUtil.
+func _death_sfx(file_name: String, volume: float, from_time: float, duration: float) -> void:
+	if _death_player != null and is_instance_valid(_death_player):
+		_death_player.stop()
+		_death_player.queue_free()
+	_death_player = null
+	var path := _SFX + file_name
+	var stream: AudioStream = null
+	if ResourceLoader.exists(path):
+		stream = load(path) as AudioStream
+	if stream == null:
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null:
+			stream = AudioStreamOggVorbis.load_from_buffer(file.get_buffer(file.get_length()))
+	if stream == null:
+		return
+	var player := ToonAudio.effect_player()
+	player.stream = stream
+	player.volume_db = linear_to_db(volume)
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play(from_time)
+	_death_player = player
+	if duration > 0.0:
+		get_tree().create_timer(duration).timeout.connect(_cut_death_sfx.bind(player), CONNECT_ONE_SHOT)
+
+
+func _cut_death_sfx(player: AudioStreamPlayer) -> void:
+	if is_instance_valid(player):
+		player.stop()
+		player.queue_free()
+	if player == _death_player:
+		_death_player = null
 
 
 func _clear_owner(owner: int) -> void:

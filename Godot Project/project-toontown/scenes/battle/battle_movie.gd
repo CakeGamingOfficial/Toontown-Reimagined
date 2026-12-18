@@ -121,8 +121,12 @@ func play_defeat() -> void:
 				clock["wait"] = 0.4
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+		# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
+		# next one is born for what is left of the 5.7 second interval.
 		if elapsed >= 0.7 and _latch(gate, "single"):
-			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 5.7)
+			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 4.2)
+		if elapsed >= 4.9 and _latch(gate, "single2"):
+			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
 		if elapsed >= 5.2 and _latch(gate, "burst_ten"):
 			for _index in 10:
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 1.2)
@@ -608,13 +612,33 @@ func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, 
 		offset = offset.normalized()
 	elif offset.length_squared() < 0.0001:
 		offset = Vector3.UP
-	gear.global_position = origin + Vector3(0.0, -2.0, 0.0) + offset * radius
+	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
+	# sphere around the gear point. ETRADIATE aims it away from the radiate
+	# origin, 2 feet below, so the spray leans upward. The offset force is
+	# added to the launch speed once, not every frame.
+	var spot := origin + offset * radius
+	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
+	if away.length_squared() < 0.0001:
+		away = Vector3.UP
+	gear.global_position = spot
 	_gears.append({
 		"node": gear,
-		"velocity": offset.normalized() * amplitude,
-		"accel": Vector3(0.0, lift, 0.0),
+		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
+		"sink": origin + Vector3(0.0, -79.0, 0.0),
 		"life": life,
 	})
+
+
+## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
+## point, amplitude 95.01, radius 15.97, falling off with distance squared.
+## It is a gentle pull, so the gears arc instead of climbing forever.
+func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
+	var toward := sink - at
+	var distance := toward.length()
+	if distance < 0.01:
+		return Vector3.ZERO
+	var ratio := 15.9701 / distance
+	return toward / distance * (95.01 * ratio * ratio)
 
 
 func _tick_gears(delta: float) -> void:
@@ -625,8 +649,7 @@ func _tick_gears(delta: float) -> void:
 		if not is_instance_valid(node):
 			continue
 		var velocity: Vector3 = record["velocity"]
-		var accel: Vector3 = record["accel"]
-		velocity += accel * delta
+		velocity += _gear_pull(node.global_position, record["sink"]) * delta
 		node.global_position += velocity * delta
 		record["velocity"] = velocity
 		var life := float(record["life"]) - delta

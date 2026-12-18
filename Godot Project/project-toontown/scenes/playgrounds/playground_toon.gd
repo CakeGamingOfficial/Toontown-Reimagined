@@ -1277,9 +1277,10 @@ func _arrival_spot() -> Dictionary:
 		return _estate_door_drop()
 	if _hood == _PLACES.ESTATE:
 		return _estate_drop()
-	if _PLACES.is_playground(_hood):
+	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
-		# which picks one of that playground's drop points at random.
+		# which picks one of that hood's drop points at random. Sellbot HQ
+		# has six of them around the courtyard.
 		var choice: Dictionary = _PLACES.random_drop(_hood)
 		var spot: Vector3 = choice["point"]
 		return {"point": _snap_drop(spot), "heading": float(choice["heading"])}

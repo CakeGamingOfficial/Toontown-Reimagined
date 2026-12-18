@@ -870,12 +870,11 @@ func _play(fight: Dictionary, _delta: float) -> void:
 				if _boss_card_waits(String(fight.get("slug", ""))):
 					_apply_my_reward(fight)
 					DisguisePage.take_reward()
-				elif int(fight.get("building", 0)) != 0:
+				else:
+					# Every won battle shows the gag experience card: streets, Cog HQs,
+					# and the top floor of a cog building.
 					_reward_token += 1
 					_show_reward(fight, _reward_token, true)
-				else:
-					_reward_token += 1
-					_show_reward(fight, _reward_token, false)
 			# A cleared floor banks the gag points. The card waits for the top floor.
 		_dance += _delta
 		_pose_roster(fight, "victory", _dance)

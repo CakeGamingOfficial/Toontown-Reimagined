@@ -1127,8 +1127,15 @@ func _tick_cfo(delta: float, body: CharacterBody3D) -> void:
 			slide -= 1.0
 		var moved := absf(turn) + absf(slide) > 0.0
 		# armMinH / armMaxH. The swing is relative to the crane's aim at him.
-		var raw_h := _crane_h + turn * delta * 40.0
-		var raw_y := _crane_y + slide * delta * 10.0
+		# emptyRotateSpeed / emptySlideSpeed, and the held object's own
+		# craneRotateSpeed / craneSlideSpeed: a safe turns slower and slides faster.
+		var turn_speed := 20.0
+		var slide_speed := 10.0
+		if _held >= 0 and _held < 100:
+			turn_speed = 16.0
+			slide_speed = 11.0
+		var raw_h := _crane_h + turn * delta * turn_speed
+		var raw_y := _crane_y + slide * delta * slide_speed
 		_crane_h = clampf(raw_h, -45.0, 45.0)
 		_crane_y = clampf(raw_y, 8.0, 25.0)
 		swinging = moved
@@ -3477,6 +3484,12 @@ func _pose_cj_clip(clip: String, at: float, looping: bool = true) -> bool:
 	if _cj == null or not is_instance_valid(_cj):
 		return false
 	var path := "res://assets/cogs/bosses/anims/%s.walk" % clip
+	if not FileAccess.file_exists(path) and (clip == "Cj_Ff_speech" or clip == "Cj_Ff_lookRt"):
+		# Without the speech or look clip, he stands in his neutral loop
+		# instead of freezing with only the head moving.
+		clip = "Cj_Ff_neutral"
+		path = "res://assets/cogs/bosses/anims/%s.walk" % clip
+		looping = true
 	if not FileAccess.file_exists(path):
 		return false
 	if not _anim_banks.has(clip):

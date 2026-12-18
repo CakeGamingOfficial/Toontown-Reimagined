@@ -188,6 +188,14 @@ static func is_playground(hood: int) -> bool:
 
 ## HoodMgr.getDropPoint. Each row is panda (x, y, z, heading).
 static func random_drop(hood: int) -> Dictionary:
+	if _HQ_DROPS.has(hood_of(hood)):
+		var hq: Dictionary = _HQ_DROPS[hood_of(hood)]
+		var hq_rows: Array = hq["rows"]
+		var pick: Array = hq_rows[randi() % hq_rows.size()]
+		return {
+			"point": Vector3(float(pick[0]) + float(hq["dx"]), float(pick[2]) + 0.35, -float(pick[1]) + float(hq["dz"])),
+			"heading": float(pick[3]),
+		}
 	var rows := _playground_drops(hood_of(hood))
 	if rows.is_empty():
 		return {"point": drop_for(hood), "heading": heading_for(hood)}
@@ -196,6 +204,23 @@ static func random_drop(hood: int) -> Dictionary:
 		"point": Vector3(float(row[0]), float(row[2]) + 0.35, -float(row[1])),
 		"heading": float(row[3]),
 	}
+
+
+## HoodMgr.dropPoints for the Cog HQ exteriors, panda (x, y, z, heading).
+## Each export parks its courtyard on the origin, so every hood carries its
+## own shift: panda (x, y, z) becomes (x + dx, z + 0.35, -y + dz). The first
+## row of each hood is the one drop_for keeps.
+const _HQ_DROPS: Dictionary = {
+	11000: {"dx": -5.0, "dz": -145.4, "rows": [[64.0, -128.0, 0.26, 36.0], [9.0, -140.0, 0.26, 0.0], [-82.0, -112.0, 0.26, -127.0], [-73.0, -213.0, 0.26, -23.0], [-20.0, -243.0, 0.26, -9.0], [79.0, -208.0, 0.26, 43.0]]},
+	12000: {"dx": -177.3, "dz": -103.4, "rows": [[102.0, -437.0, -23.439, 360.0], [124.0, -437.0, -23.439, 360.0], [110.0, -446.0, -23.439, 360.0], [132.0, -446.0, -23.439, 360.0]]},
+	13000: {"dx": 179.7, "dz": -190.1, "rows": [[77.5, 129.13, -68.4, -166.6], [-57.7, 80.75, -68.4, -139.2], [203.3, 46.36, -68.4, -213.37], [88.2, -336.52, -68.4, -720.4], [232.77, -305.33, -68.4, -651.0], [-20.16, -345.76, -68.4, -777.98]]},
+}
+
+
+## True where the toon should land on any of the hood's drop points, the way
+## HoodMgr.getPlaygroundCenterFromId picks one at random.
+static func has_random_drops(hood: int) -> bool:
+	return is_playground(hood) or _HQ_DROPS.has(hood_of(hood))
 
 
 static func has_drop(hood: int) -> bool:

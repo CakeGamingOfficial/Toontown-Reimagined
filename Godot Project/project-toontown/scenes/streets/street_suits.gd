@@ -164,6 +164,20 @@ func _ready() -> void:
 		_adjust_left = randf_range(300.0, 310.0)
 	if not ToonNet.is_authority():
 		ToonNet.request_suits(district_id, street_slug)
+	_warm_now()
+
+
+## Builds one of every cog on this street's list while the loading screen is
+## still up. Building them one per frame after the toon arrived made the first
+## second of walking choppy, because each first build also loads that cog's
+## models and textures. A cog from outside the list, such as an invasion cog
+## from the district, still warms one per frame in _process.
+func _warm_now() -> void:
+	while StreetCog.index_next():
+		pass
+	for item in _catalog:
+		if item is Dictionary and not _code_ready(str((item as Dictionary).get("code", ""))):
+			_warm_code(item)
 
 
 func _process(delta: float) -> void:

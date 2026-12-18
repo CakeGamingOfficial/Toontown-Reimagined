@@ -174,6 +174,12 @@ var _fight_time := 0.0
 var _take: Dictionary = {}
 var _take_stage := ""
 var _door_goal := Vector3.ZERO
+## Sellbot courtyard lobby doors. See _behind_lobby.
+const _LOBBY_WALL_Z := -105.6
+var _lobby_hidden := false
+## How far the suit is drawn to the side so it walks the doorway straight.
+var _door_shift := Vector3.ZERO
+var _courtyard_check := -1
 var _building_suit := false
 var _from_building := false
 var _return_door := Vector3.ZERO
@@ -1144,11 +1150,18 @@ func _process(delta: float) -> void:
 		else:
 			_fly_in(delta)
 	elif _phase == 1:
+		_unshift_doorway()
 		_roam(delta)
+		_shift_doorway()
 		# Sellbot courtyard keeps the lobby crossing behind the factory doors.
 		# That span is above the yard, so the suit stays on the path but does not draw.
+		# It draws again once it walks back out through a door.
 		if _behind_lobby():
 			visible = false
+			_lobby_hidden = true
+		elif _lobby_hidden:
+			_lobby_hidden = false
+			visible = true
 	else:
 		_fly_out(delta)
 
@@ -1291,6 +1304,13 @@ func _roam(delta: float) -> void:
 				_begin_door()
 			elif _building_suit and _return_door.length_squared() > 1.0 and _door_still_cog():
 				_begin_enter()
+			elif _in_sellbot_courtyard() and global_position.y > 8.0:
+				# DistributedSuitPlannerAI only ends a path on a STREET_POINT.
+				# The raised platform holds the lobby doors and the lobby
+				# itself, so a suit there walks on until it is back in the yard
+				# and takes off from there.
+				_edges_left = 1
+				_step_lane()
 			else:
 				_begin_fly_out()
 			return
@@ -1322,9 +1342,90 @@ func _roam(delta: float) -> void:
 func _behind_lobby() -> bool:
 	if _route.size() < 2:
 		return false
+	if _in_sellbot_courtyard():
+		# The four lobby doors stand in a row on the raised platform, at z -105.1.
+		# The suit draws while it walks up to a door and through the doorway, and
+		# stops drawing once it is past that wall. SellbotHqDoors swings the leaf.
+		return global_position.y > 8.0 and global_position.z < _LOBBY_WALL_Z
 	var origin := _points[_route[_slot]]
 	var goal := _points[_route[(_slot + 1) % _route.size()]]
 	return _lobby_point(origin) or _lobby_point(goal)
+
+
+## DistributedDoor.avatarEnterDoorTrack walks a suit straight through the
+## doorway, 1.5 feet to the side of the door's center line, through the one
+## leaf that opened. Going in, that is the right leaf (+X here). Coming out,
+## the left leaf (-X). The DNA lobby path leaves each door at an angle toward
+## the next door, and runs down the middle of the double door, so the suit
+## is drawn on the open leaf's line instead: it eases over during its last
+## DOOR_EASE feet up the platform, walks the doorway straight, and eases back
+## after it comes out. Its place on the path, and so its timing, does not change.
+const DOOR_SIDE := 1.5
+const DOOR_EASE := 6.0
+
+
+func _shift_doorway() -> void:
+	_door_shift = Vector3.ZERO
+	if _route.size() < 2 or not _in_sellbot_courtyard():
+		return
+	if global_position.y < 8.0 or global_position.z < _LOBBY_WALL_Z:
+		return
+	var from := _points[_route[_slot]]
+	var to := _points[_route[(_slot + 1) % _route.size()]]
+	var here := global_position
+	var side := 0.0
+	var toward := Vector2.ZERO
+	if _lobby_point(to) and _doorway_point(from):
+		# In through the doorway, straight toward the lobby.
+		side = from.x + DOOR_SIDE - here.x
+		toward = Vector2(0.0, -1.0)
+	elif _lobby_point(from) and _doorway_point(to):
+		# Out through the doorway, straight toward the yard.
+		side = to.x - DOOR_SIDE - here.x
+		toward = Vector2(0.0, 1.0)
+	elif _doorway_point(to) and not _lobby_point(from):
+		# Walking up to a door: drift onto the open leaf's line.
+		var left := Vector2(here.x, here.z).distance_to(Vector2(to.x, to.z))
+		var weight := clampf(1.0 - left / DOOR_EASE, 0.0, 1.0)
+		if weight <= 0.0:
+			return
+		side = DOOR_SIDE * weight
+		var aim := Vector2(to.x + DOOR_SIDE - (here.x + side), to.z - here.z)
+		toward = aim.normalized() if aim.length_squared() > 0.0025 else Vector2(0.0, -1.0)
+	elif _doorway_point(from) and not _lobby_point(to):
+		# Just came out of a door: drift back onto the path.
+		var gone := Vector2(here.x, here.z).distance_to(Vector2(from.x, from.z))
+		var weight := clampf(1.0 - gone / DOOR_EASE, 0.0, 1.0)
+		if weight <= 0.0:
+			return
+		side = -DOOR_SIDE * weight
+		var run := Vector2(to.x - from.x, to.z - from.z).normalized()
+		var ahead := Vector2(from.x, from.z) + run * DOOR_EASE
+		var aim := ahead - Vector2(here.x + side, here.z)
+		toward = aim.normalized() if aim.length_squared() > 0.0025 else run
+	else:
+		return
+	_door_shift = Vector3(side, 0.0, 0.0)
+	global_position += _door_shift
+	_face(toward)
+
+
+## The point on the platform just in front of a lobby door.
+func _doorway_point(point: Vector3) -> bool:
+	return point.y > 8.0 and point.z < -100.0 and point.z > -110.0
+
+
+func _unshift_doorway() -> void:
+	if _door_shift != Vector3.ZERO:
+		global_position -= _door_shift
+		_door_shift = Vector3.ZERO
+
+
+func _in_sellbot_courtyard() -> bool:
+	if _courtyard_check == -1:
+		var scene := get_tree().current_scene if is_inside_tree() else null
+		_courtyard_check = 1 if scene != null and scene.scene_file_path.ends_with("sellbot_courtyard.tscn") else 0
+	return _courtyard_check == 1
 
 
 func _lobby_point(point: Vector3) -> bool:

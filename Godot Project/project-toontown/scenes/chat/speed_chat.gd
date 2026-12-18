@@ -36,6 +36,10 @@ const _BUTTON_GAP := 8.0
 ## The phrase list sits under the whole chat window, not against its bottom edge.
 const _MENU_GAP := 20.0
 const _REOPEN_PAD := 4.0
+## The chat window, the phrase menus, the gear settings, and the alert line
+## were sized on a window 974 pixels tall. Each is scaled as a whole with the
+## window height, the way the SpeedChat buttons already are.
+const _REF_HEIGHT := 974.0
 const _BLUE := Color(0.4, 0.68, 1.0)
 const _SAY_LIMIT := 120
 const _HELP := "Welcome to SpeedChat++. Main shows the channels left on in the gear menu. Each other tab is one channel."
@@ -349,6 +353,7 @@ func _open_menu() -> void:
 	else:
 		shown.insert(1, unite)
 	_panel = _column(shown)
+	_panel.scale = Vector2.ONE * _ui_k()
 	add_child(_panel)
 	_panel.z_index = 40
 	_place_phrase_menu()
@@ -420,6 +425,7 @@ func _add_holder(rows: VBoxContainer, item: Dictionary) -> void:
 	button.mouse_entered.connect(_hover_holder.bind(button))
 	rows.add_child(button)
 	_subs.append(submenu)
+	submenu.scale = Vector2.ONE * _ui_k()
 	add_child(submenu)
 
 
@@ -500,8 +506,9 @@ func _hover_holder(button: Button) -> void:
 	if submenu == null:
 		return
 	submenu.visible = true
+	submenu.scale = Vector2.ONE * _ui_k()
 	submenu.z_index = 50 + _open_subs.size()
-	submenu.global_position = button.global_position + Vector2(button.size.x - 8.0, 0.0)
+	submenu.global_position = button.global_position + Vector2((button.size.x - 8.0) * _ui_k(), 0.0)
 	if not _open_subs.has(submenu):
 		_open_subs.append(submenu)
 	_fit(submenu)
@@ -605,8 +612,9 @@ func _named(raw: String) -> String:
 func _place_phrase_menu() -> void:
 	if _panel == null or not is_instance_valid(_panel):
 		return
+	_panel.scale = Vector2.ONE * _ui_k()
 	if _dock != null and _dock.visible:
-		var below := _dock.position.y + _dock.size.y + _MENU_GAP
+		var below := _dock.position.y + _dock.size.y * _dock.scale.y + _MENU_GAP * _ui_k()
 		_panel.position = Vector2(_dock.position.x, below)
 		_fit(_panel, below)
 	else:
@@ -619,14 +627,16 @@ func _fit(panel: Control, floor_y: float = -1.0) -> void:
 		return
 	panel.reset_size()
 	var view := get_viewport().get_visible_rect().size
+	# The panel draws at its scale, so keep that drawn size on the screen.
+	var shown := panel.size * panel.scale
 	@warning_ignore("shadowed_global_identifier")
 	var floor := 8.0 if floor_y < 0.0 else floor_y
-	if panel.global_position.y + panel.size.y > view.y - 12.0:
-		panel.global_position.y = maxf(floor, view.y - 12.0 - panel.size.y)
+	if panel.global_position.y + shown.y > view.y - 12.0:
+		panel.global_position.y = maxf(floor, view.y - 12.0 - shown.y)
 	if floor_y >= 0.0 and panel.global_position.y < floor_y:
 		panel.global_position.y = floor_y
-	if panel.global_position.x + panel.size.x > view.x - 8.0:
-		panel.global_position.x = maxf(8.0, view.x - 8.0 - panel.size.x)
+	if panel.global_position.x + shown.x > view.x - 8.0:
+		panel.global_position.x = maxf(8.0, view.x - 8.0 - shown.x)
 
 
 func _layout_buttons() -> void:
@@ -684,6 +694,13 @@ func _home_rect(speedchat: bool) -> Rect2:
 	if speedchat:
 		x += box + _BUTTON_GAP
 	return Rect2(x, _CORNER_PAD, box, box)
+
+
+## How much the chat panels are scaled for this window: 1 at 974 pixels tall.
+func _ui_k() -> float:
+	if not is_inside_tree():
+		return 1.0
+	return clampf(get_viewport().get_visible_rect().size.y / _REF_HEIGHT, 0.4, 4.0)
 
 
 func _button_box() -> float:
@@ -1013,8 +1030,11 @@ func _layout_dock() -> void:
 		chrome = frame.get_minimum_size().x
 	# Wide enough for every tab, Pin, the gear, and Close, with no scroller.
 	var width := header_w + chrome + 4.0
-	var height := clampf(view.y * 0.32, 200.0, 300.0)
-	_dock.position = Vector2(12, 12)
+	var k := _ui_k()
+	# The height rule is in drawn pixels. The dock's own size is before its scale.
+	var height := clampf(view.y * 0.32 / k, 200.0, 300.0)
+	_dock.scale = Vector2.ONE * k
+	_dock.position = Vector2(12, 12) * k
 	_dock.size = Vector2(width, height)
 	_dock.custom_minimum_size = _dock.size
 	_place_phrase_menu()
@@ -1523,7 +1543,9 @@ func _place_alert() -> void:
 	var view := size
 	if view.x < 32.0:
 		view = get_viewport_rect().size
-	_alert_box.position = Vector2(maxf((view.x - _alert_box.size.x) * 0.5, 8.0), 28.0)
+	var k := _ui_k()
+	_alert_box.scale = Vector2.ONE * k
+	_alert_box.position = Vector2(maxf((view.x - _alert_box.size.x * k) * 0.5, 8.0), 28.0 * k)
 
 
 ## Boarding groups, guilds, and system notices can drop a line in later.
@@ -1749,10 +1771,12 @@ func _place_settings() -> void:
 	if _settings == null or _dock == null or not _settings_open:
 		return
 	_settings.reset_size()
+	var k := _ui_k()
+	_settings.scale = Vector2.ONE * k
 	var view := get_viewport().get_visible_rect().size
-	var at := _dock.position + Vector2(_dock.size.x + 8.0, 0.0)
-	if at.x + _settings.size.x > view.x - 8.0:
-		at.x = maxf(8.0, view.x - 8.0 - _settings.size.x)
+	var at := _dock.position + Vector2(_dock.size.x * _dock.scale.x + 8.0 * k, 0.0)
+	if at.x + _settings.size.x * k > view.x - 8.0:
+		at.x = maxf(8.0, view.x - 8.0 - _settings.size.x * k)
 	_settings.position = at
 
 

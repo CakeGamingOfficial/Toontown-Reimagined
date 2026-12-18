@@ -84,9 +84,12 @@ static func present() -> void:
 	button.position = card.position + Vector2(card.size.x * 0.5 - button.size.x * 0.5, card.size.y * 0.74)
 	ToonGui.button_sounds(button)
 	root.add_child(button)
-	var done := false
-	button.pressed.connect(func() -> void: done = true)
-	while not done and is_instance_valid(layer):
+	# A lambda gets its own copy of a plain local, so setting it inside the
+	# button's callback never reached this loop. An array is shared, so the
+	# press is seen here and the card closes.
+	var done: Array[bool] = [false]
+	button.pressed.connect(func() -> void: done[0] = true)
+	while not done[0] and is_instance_valid(layer):
 		await tree.process_frame
 	if is_instance_valid(layer):
 		layer.queue_free()

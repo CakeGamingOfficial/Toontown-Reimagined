@@ -28,6 +28,10 @@ const _BUILDING_WRAP := 8.5
 ## considerVisible keeps a building nametag only while distance squared is under this.
 const _BUILDING_REACH := 1600.0
 const _TEXT_PX := 18
+## _TEXT_PX and the other pixel sizes were picked on a window 974 pixels tall.
+## The cells already sit in aspect units, so the cards, arrows, and margin
+## chat balloons grow and shrink with the window height to match them.
+const _REF_HEIGHT := 974.0
 ## getArrowColor / the inactive or ready name color for each code we draw.
 const _TOON_INK := Color(0.0, 0.6, 0.2, 1.0)
 const _TOON_ARROW := Color(0.3, 0.7, 0.3, 1.0)
@@ -83,6 +87,7 @@ var _playground: Array[Dictionary] = []
 var _playground_host: Node
 var _sticky: Dictionary = {}
 var _sticky_at: Dictionary = {}
+var _scale := 1.0
 
 
 func setup(layer: CanvasLayer) -> void:
@@ -99,6 +104,7 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 	if view.size.x < 2.0 or view.size.y < 2.0:
 		_hide_all()
 		return
+	_scale = clampf(view.size.y / _REF_HEIGHT, 0.4, 4.0)
 	var wish: Array[Dictionary] = []
 	for item in people:
 		if item is Dictionary:
@@ -372,13 +378,22 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	var font: Font = item["font"]
 	var wrap := float(item["wrap"])
 	var ink: Color = item["ink"]
-	if String(widget.get("text", "")) != text or widget.get("font") != font:
-		var wrapped := _wrap(font, text, _TEXT_PX, _TEXT_PX * wrap)
-		ToonGui.style_label(label, ink, _TEXT_PX, Color(0, 0, 0, 0), 0)
+	var px := _px()
+	if String(widget.get("text", "")) != text or widget.get("font") != font or int(widget.get("px", 0)) != px:
+		var wrapped := _wrap(font, text, px, px * wrap)
+		ToonGui.style_label(label, ink, px, Color(0, 0, 0, 0), 0)
 		label.add_theme_font_override("font", font)
 		label.text = wrapped
 		widget["text"] = text
 		widget["font"] = font
+		widget["px"] = px
+		# rotateArrow scales the 1-unit arrow quad by 0.5, which is about one em.
+		arrow.size = Vector2(px, px)
+		arrow.pivot_offset = arrow.size * 0.5
+		var pad := float(px) * 0.1
+		card.content_margin_left = pad
+		card.content_margin_right = pad
+		card.content_margin_bottom = pad
 	else:
 		label.add_theme_color_override("font_color", ink)
 	card.modulate_color = item["card"]
@@ -393,6 +408,11 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	if aim.length_squared() > 1.0:
 		arrow.rotation = atan2(aim.y, aim.x)
 	root.visible = true
+
+
+## The name size for this window. 18 pixels on a window 974 pixels tall.
+func _px() -> int:
+	return maxi(int(round(_TEXT_PX * _scale)), 8)
 
 
 func _wrap(font: Font, text: String, px: int, budget: float) -> String:
@@ -438,13 +458,19 @@ func _place_margin_chat(widget: Dictionary, item: Dictionary, panel_size: Vector
 		var raw_font: Variant = item.get("font")
 		if raw_font is Font:
 			written.add_theme_font_override("font", raw_font)
-		ToonGui.show_speech(written, chat, _TEXT_PX)
+		ToonGui.show_speech(written, chat, _px())
 	bubble.visible = true
 	var fill := bubble.get_theme_stylebox("panel") as StyleBoxFlat
 	if fill != null:
 		fill.bg_color = _ChatSettings.bubble(String(item.get("chat_kind", "")))
+		fill.set_border_width_all(maxi(int(round(3.0 * _scale)), 1))
+		fill.set_corner_radius_all(int(round(12.0 * _scale)))
+		fill.content_margin_left = 8.0 * _scale
+		fill.content_margin_right = 8.0 * _scale
+		fill.content_margin_top = 4.0 * _scale
+		fill.content_margin_bottom = 4.0 * _scale
 	bubble.reset_size()
-	bubble.position = Vector2((panel_size.x - bubble.size.x) * 0.5, -bubble.size.y - 4.0)
+	bubble.position = Vector2((panel_size.x - bubble.size.x) * 0.5, -bubble.size.y - 4.0 * _scale)
 
 
 func _hide_all() -> void:
