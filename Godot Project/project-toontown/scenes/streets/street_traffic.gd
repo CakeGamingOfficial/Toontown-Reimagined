@@ -700,6 +700,19 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, cogs: Ar
 	var fights := get_node_or_null("StreetFights")
 	if phase == 1 and fights != null and fights.has_method("cog_paused") and bool(fights.call("cog_paused", int(cog.get("do_id", 0)))):
 		return true
+	# Like the original, a Cog that walks into a battle joins it if there
+	# is room and otherwise flies away; it never walks through.
+	if phase == 1 and fights != null and fights.has_method("walk_into_battle") and String(cog.get("take_stage", "lane")) != "door":
+		var here := _vec_at(cog, "position", Vector3.ZERO)
+		var outcome := String(fights.call("walk_into_battle", district, slug, int(cog.get("do_id", 0)), here))
+		if outcome == "joined":
+			return true
+		if outcome == "leave":
+			cog["phase"] = 2
+			cog["fly"] = 0.0
+			cog["ground"] = here
+			cog["pathed"] = false
+			return true
 	if phase == 0:
 		if bool(cog.get("from_building", false)):
 			var walking := _step_exit(cog, delta)

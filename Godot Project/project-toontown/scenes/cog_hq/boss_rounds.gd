@@ -5895,7 +5895,7 @@ func _tick_cfo_intro(delta: float) -> void:
 	else:
 		_aim_movie(Vector3(93.3, -230.0, 0.7), -92.9, 39.7, 8.3)
 	if _movie_cam != null:
-		_movie_cam.fov = 60.0
+		_movie_cam.fov = _panda_fov(60.0)
 	_lock_toon()
 	_speak_at(m, 0.0, "Hey, you made it!  Follow me to the main vault before the C.F.O. finds us!", false, _mata)
 	_quiet_at(m, 5.0, _mata)
@@ -5997,11 +5997,25 @@ func _tick_elev_doors(t: float) -> void:
 	_elev_right.position.x = lerpf(_elev_right_x - 8.166, _elev_right_x, along)
 
 
+# The original sets the lens width side to side, and its sets were built for
+# a 4:3 screen. Godot's fov is top to bottom. Keep the original's side-to-side
+# width on wide screens, so the shot zooms in a little and never shows past
+# the edge of the set (60 -> about 36 on 16:9, about 46.8 on 4:3).
+func _panda_fov(horizontal: float) -> float:
+	var aspect := 4.0 / 3.0
+	var view := get_viewport()
+	if view != null:
+		var size := view.get_visible_rect().size
+		if size.y > 0.0:
+			aspect = maxf(size.x / size.y, 4.0 / 3.0)
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(horizontal) * 0.5) / aspect))
+
+
 func _aim_elevator() -> void:
 	_grab_camera()
 	if _movie_cam == null:
 		return
-	_movie_cam.fov = 60.0
+	_movie_cam.fov = _panda_fov(60.0)
 	if _elev == null:
 		_aim_movie(Vector3(82.0, -219.0, 5.0), 267.0, 0.0)
 		return
@@ -6027,7 +6041,7 @@ func _seat_cfo_toon() -> void:
 		var flat := ahead - spot
 		flat.y = 0.0
 		if flat.length_squared() > 0.01:
-			toon.call("aim_fishing", rad_to_deg(atan2(flat.x, -flat.z)))
+			toon.call("aim_fishing", rad_to_deg(atan2(-flat.x, -flat.z)))
 
 
 func _place_mata(panda: Vector3, heading: float, moving: bool, jumping: bool, delta: float) -> void:
@@ -8777,7 +8791,7 @@ func _tick_walk_in(delta: float) -> void:
 			var flat := look - body.global_position
 			flat.y = 0.0
 			if flat.length_squared() > 0.0001:
-				toon.call("aim_fishing", rad_to_deg(atan2(flat.x, -flat.z)))
+				toon.call("aim_fishing", rad_to_deg(atan2(-flat.x, -flat.z)))
 		else:
 			toon.call("aim_fishing", 0.0)
 	var actor := _toon_actor(body)
@@ -9226,7 +9240,7 @@ func _stand_in_elevator() -> void:
 	var host := _boss.get_parent() if _boss != null else null
 	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
 	if flat.length_squared() > 0.01 and toon != null and toon.has_method("aim_fishing"):
-		toon.call("aim_fishing", rad_to_deg(atan2(flat.x, -flat.z)))
+		toon.call("aim_fishing", rad_to_deg(atan2(-flat.x, -flat.z)))
 	var actor := _toon_actor(body)
 	if actor != null:
 		if actor.get_parent() != body:
@@ -9458,7 +9472,7 @@ func _zap_fore() -> void:
 	var to_ceo := _boss_pos - body.global_position
 	to_ceo.y = 0.0
 	if to_ceo.length_squared() > 0.04:
-		var heading := rad_to_deg(atan2(to_ceo.x, -to_ceo.z))
+		var heading := rad_to_deg(atan2(-to_ceo.x, -to_ceo.z))
 		var toon := _playground_toon()
 		if toon != null and toon.has_method("aim_fishing"):
 			toon.call("aim_fishing", heading)

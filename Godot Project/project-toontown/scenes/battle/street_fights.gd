@@ -2573,6 +2573,36 @@ func cog_paused(cog_id: int) -> bool:
 	return _cog_busy(cog_id)
 
 
+## DistributedSuitPlannerAI.checkForBattle: a walking Cog that reaches a
+## battle joins it if there is room, and otherwise flies away. Returns
+## "" when no battle is in the way, "joined", or "leave".
+const BATTLE_CELL := 12.0
+
+
+func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> String:
+	if not ToonNet.is_authority() or cog_id == 0 or _cog_busy(cog_id):
+		return ""
+	for item in _fights:
+		var fight: Dictionary = item
+		if int(fight.get("district", -1)) != district or String(fight.get("slug", "")) != slug:
+			continue
+		var state := String(fight.get("state", ""))
+		if state == "gone" or state == "":
+			continue
+		if _flat(_point(fight.get("origin", [])), at) > BATTLE_CELL:
+			continue
+		var room := (fight.get("cogs", []) as Array).size() < MAX_COGS
+		if room and (state == "faceoff" or state == "input"):
+			var cog := _find_cog(district, slug, cog_id)
+			if not cog.is_empty() and int(cog.get("phase", -1)) == 1:
+				_add_cog(fight, cog)
+				_place(fight)
+				_mark(fight)
+				return "joined"
+		return "leave"
+	return ""
+
+
 func _cog_busy(cog_id: int) -> bool:
 	for item in _fights:
 		var fight: Dictionary = item
