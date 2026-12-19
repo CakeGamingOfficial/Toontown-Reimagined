@@ -3341,11 +3341,33 @@ func _seat_hands(joints: Array) -> void:
 		wrist.transform = rest
 
 
+# Joint and mesh lookups run many times a frame. Remember what each search
+# found, and search again only if that node is gone or no longer inside.
+var _found_parts: Dictionary = {}
+
+
 func _find(node: Node, wanted: String) -> Node3D:
+	if node == null:
+		return null
+	var key := "%d:%s" % [node.get_instance_id(), wanted]
+	var known: Variant = _found_parts.get(key)
+	if known != null and is_instance_valid(known):
+		var hit := known as Node3D
+		if hit != null and String(hit.name) == wanted and (hit == node or node.is_ancestor_of(hit)):
+			return hit
+	var result := _search_part(node, wanted)
+	if result != null:
+		if _found_parts.size() > 256:
+			_found_parts.clear()
+		_found_parts[key] = result
+	return result
+
+
+func _search_part(node: Node, wanted: String) -> Node3D:
 	if String(node.name) == wanted and node is Node3D:
 		return node as Node3D
 	for child in node.get_children():
-		var found := _find(child, wanted)
+		var found := _search_part(child, wanted)
 		if found:
 			return found
 	return null

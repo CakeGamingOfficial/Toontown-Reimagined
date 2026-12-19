@@ -112,6 +112,8 @@ var _alerted := false
 var _jump_was := false
 var _has_gag := false
 var _memos := 0
+var _lost := false
+var _ending := -1.0
 var _max_memos := 1
 var _bosses := 0
 var _floor_y := 0.0
@@ -210,6 +212,8 @@ func begin(run: Dictionary, origin: Vector3, toon: Node) -> void:
 	_alerted = false
 	_has_gag = false
 	_memos = 0
+	_lost = false
+	_ending = -1.0
 	_toon = toon
 	_roll = MazeRoll.new(maxi(int(run.get("maze_seed", 1)), 1))
 	_book = _read_book()
@@ -273,6 +277,15 @@ func play(delta: float, toon: Node) -> void:
 		_move_suits(delta)
 	if _open:
 		_open_left = maxf(_EXIT_TIME - (_age - _opened_at), 0.0)
+	if _ending >= 0.0:
+		_ending = maxf(_ending - delta, 0.0)
+		if body is CharacterBody3D:
+			(body as CharacterBody3D).velocity = Vector3.ZERO
+		body.global_position = _last_pos
+		_write_hud()
+		if _ending <= 0.0:
+			_finish(toon, true)
+		return
 	if _left_maze:
 		if body is CharacterBody3D:
 			(body as CharacterBody3D).velocity = Vector3.ZERO
@@ -307,12 +320,12 @@ func play(delta: float, toon: Node) -> void:
 		_tune(_RUSH, 0.9)
 		_say("Hurry up! 60 seconds to go!")
 	if not _open and _age >= _TIMEOUT and not ToonNet.networked():
-		_finish(toon, false)
+		_time_up()
 		return
 	if _open:
 		_open_left = maxf(_EXIT_TIME - (_age - _opened_at), 0.0)
 		if _open_left <= 0.0 and not ToonNet.networked():
-			_finish(toon, true)
+			_time_up()
 			return
 		if body.global_position.distance_to(_exit_at) < 3.0:
 			if ToonNet.networked():
@@ -479,11 +492,24 @@ func shutdown(made_it: bool) -> void:
 	_finish(_toon, made_it)
 
 
+# Original rule: when time runs out the building carries on, but a Toon
+# who is not through the exit loses the memos they were carrying. The
+# score still counts every memo picked up, so only the counter drops.
+# The result stays on screen for 5 seconds (FinishDurationSeconds).
+func _time_up() -> void:
+	if _ending >= 0.0:
+		return
+	_lost = true
+	_ending = 5.0
+	_say("Time's up! You dropped your memos.")
+	_sfx(_LOSE)
+
+
 func _finish(toon: Node, made_it: bool) -> void:
 	if not _live:
 		return
 	if made_it:
-		if not _left_maze:
+		if not _left_maze and not _lost:
 			_sfx(_WIN)
 	else:
 		_sfx(_LOSE)
@@ -644,6 +670,19 @@ func _cell(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= _width or y >= _height:
 		return 1
 	return _cells[y * _width + x]
+
+
+# CogdoMazeBossSuit.pickRandomValidSpot: any walkable tile in the
+# 10x10 box around the boss, not the boss's own tile.
+func _drop_spot(tx: int, ty: int) -> Vector2i:
+	var spots: Array[Vector2i] = []
+	for x in range(tx - 5, tx + 5):
+		for y in range(ty - 5, ty + 5):
+			if _walkable(x, y, []):
+				spots.append(Vector2i(x, y))
+	if spots.is_empty():
+		return Vector2i(tx, ty)
+	return spots[_roll.pick(spots.size())]
 
 
 func _walkable(tx: int, ty: int, taken: Array) -> bool:
@@ -1035,7 +1074,8 @@ func _think_suit(index: int) -> void:
 	if actor != null:
 		_face_suit(actor, float(_HEADING[chosen]))
 	if suit["boss"] == true and int(suit["thinks"]) % 3 == 0:
-		_drop_cabinet(tx, ty)
+		var drop := _drop_spot(tx, ty)
+		_drop_cabinet(drop.x, drop.y)
 	_suits[index] = suit
 
 
@@ -1166,7 +1206,10 @@ func _touch_suits(body: Node3D, toon: Node) -> void:
 			continue
 		var loadout: ToonLoadout = toon.call("battle_loadout")
 		if loadout != null:
-			loadout.take_damage(int(suit["damage"]))
+			# DistCogdoMazeGameAI: damage grows with the playground.
+			var hit := int(suit["damage"])
+			hit += int(round(float(hit) * 9.0 * _hood_difficulty()))
+			loadout.take_damage(hit)
 			loadout.save()
 			_sfx(_HIT)
 			if loadout.hp <= 0:
@@ -1189,7 +1232,8 @@ func _coolers_near(body: Node3D) -> void:
 	var local := _root.to_local(body.global_position)
 	var here := Vector2(local.x, local.z)
 	for cooler in _coolers:
-		if here.distance_to(cooler) > 2.5:
+		# Cooler trigger radius 2.5 plus the Toon's own 1.0 radius.
+		if here.distance_to(cooler) > 3.5:
 			continue
 		_has_gag = true
 		_cool = _BALLOON_WAIT
@@ -1463,7 +1507,7 @@ func _write_hud() -> void:
 		clock = "   %.0f" % _open_left
 	elif _age >= _TIMEOUT - _ALERT:
 		clock = "   %.0f" % maxf(_TIMEOUT - _age, 0.0)
-	_hud.text = "Memos: %d%s" % [_memos, clock]
+	_hud.text = "Memos: %d%s" % [0 if _lost else _memos, clock]
 	var view := get_viewport().get_visible_rect().size
 	if _memo_card != null:
 		_memo_card.position = Vector2(16.0, 12.0)

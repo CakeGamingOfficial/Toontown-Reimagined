@@ -1302,6 +1302,10 @@ func _ensure_cast() -> void:
 		if packed != null:
 			_vp = packed.instantiate() as Node3D
 			_vp.name = "VP"
+			# Heading (Z) first, then the ramp tilt (X) about his own sideways
+			# axis. The default order tilted about the room's X axis, so on a
+			# ramp that runs along X he leaned sideways instead of lying flat.
+			_vp.rotation_order = EULER_ORDER_ZXY
 			_geom.add_child(_vp)
 			_banks.clear()
 			_pose = ""

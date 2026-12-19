@@ -321,13 +321,34 @@ static func _find_starting(node: Node, prefix: String) -> Node3D:
 	return null
 
 
+# Door lookups run every frame while you walk around a playground, and each
+# one used to search the whole building. Remember what was found and only
+# search again if that node is gone or has moved out of the building.
+static var _found: Dictionary = {}
+
+
 static func _find_exact(node: Node, wanted: String) -> Node3D:
 	if node == null:
 		return null
+	var key := "%d:%s" % [node.get_instance_id(), wanted]
+	var known: Variant = _found.get(key)
+	if known != null and is_instance_valid(known):
+		var hit := known as Node3D
+		if hit != null and str(hit.name) == wanted and (hit == node or node.is_ancestor_of(hit)):
+			return hit
+	var result := _search_exact(node, wanted)
+	if result != null:
+		if _found.size() > 512:
+			_found.clear()
+		_found[key] = result
+	return result
+
+
+static func _search_exact(node: Node, wanted: String) -> Node3D:
 	if node is Node3D and str(node.name) == wanted:
 		return node as Node3D
 	for child in node.get_children():
-		var found := _find_exact(child, wanted)
+		var found := _search_exact(child, wanted)
 		if found != null:
 			return found
 	return null

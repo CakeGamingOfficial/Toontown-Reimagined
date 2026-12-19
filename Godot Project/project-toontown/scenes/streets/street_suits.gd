@@ -39,6 +39,17 @@ const HOOD := {
 	12000: Vector2i(10, 20),
 	13000: Vector2i(10, 20),
 }
+## Cog HQ zones and the one department that walks there, as an index into
+## DEPTS. HQ suit planners only plan their own department, and invasions stay
+## on the streets.
+const HQ_DEPT := {
+	10000: 0,
+	11000: 3,
+	11200: 3,
+	12000: 2,
+	13000: 1,
+	13200: 1,
+}
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
 	"loopy_lane": "res://assets/neighborhoods/toontown_central/streets/loopy_lane_suits.json",
@@ -1843,7 +1854,7 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 ## SuitInvasionManager. New street cogs are the invading cog. Cogs already
 ## walking stay until they leave.
 func _apply_invasion(cog: Dictionary) -> Dictionary:
-	if cog.is_empty():
+	if cog.is_empty() or HQ_DEPT.has(_zone):
 		return cog
 	var plan: Dictionary = _HOLIDAYS.plan_for(district_id)
 	if plan.is_empty():
@@ -1926,6 +1937,8 @@ func _cog_by_code(code: String) -> Dictionary:
 
 
 func _pick_dept() -> int:
+	if HQ_DEPT.has(_zone):
+		return int(HQ_DEPT[_zone])
 	# SuitBattleGlobals.pickFromFreqList rolls 0..99 against weights that sum to 100.
 	var roll := randi_range(0, 99)
 	var count := 0

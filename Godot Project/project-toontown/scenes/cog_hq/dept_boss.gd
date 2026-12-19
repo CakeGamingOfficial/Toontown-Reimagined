@@ -197,6 +197,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_follow_phase()
+	_keep_toon_camera()
 	if _over:
 		return
 	if _fight_id == 0 and _kind == "vp" and (_phase == "cogs" or _phase == "skele"):
@@ -300,6 +301,21 @@ func _build_hud() -> void:
 	box.add_child(_row)
 	ToonGui.style_label(_title, Color(0.15, 0.1, 0.25), 22, Color(0, 0, 0, 0), 0)
 	ToonGui.style_label(_body, Color(0.1, 0.1, 0.12), 16, Color(0, 0, 0, 0), 0)
+	# The original shows no boss panel. Keep only the buttons row, which holds
+	# Skip during cutscenes. The title, bar and text stay hidden but still
+	# exist, since the rest of the fight writes to them.
+	_title.visible = false
+	_bar.visible = false
+	_body.visible = false
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.custom_minimum_size = Vector2(0, 0)
+	# Bottom-right corner, growing up and to the left from there.
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -24.0
+	panel.offset_bottom = -24.0
+	_row.alignment = BoxContainer.ALIGNMENT_END
 
 
 func _go(phase: String) -> void:
@@ -2435,7 +2451,7 @@ func _publish_phase(file: String) -> void:
 func _run_magic(command: String) -> String:
 	var order := {
 		"vp": ["intro", "cogs", "roll", "prepare2", "skele", "prepare3", "pies", "reward"],
-		"cfo": ["intro", "cogs", "cranes", "reward"],
+		"cfo": ["intro", "cogs", "lesson", "cranes", "reward"],
 		"cj": ["intro", "cogs", "cannons", "evidence", "reward"],
 		"ceo": ["intro", "cogs", "banquet", "cogs2", "seltzer", "reward"],
 	}
@@ -2446,6 +2462,11 @@ func _run_magic(command: String) -> String:
 	if command == "stop":
 		return "This boss has no Frolic state yet."
 	if command == "skip":
+		if _kind == "cfo" and _phase == "lesson":
+			# End the lesson the way its own Skip button does, so the cranes,
+			# camera and toon are set up the same as after watching it.
+			_skip_cfo_lesson()
+			return "Skipped to cranes."
 		var steps: Array = order.get(_kind, [])
 		var index := steps.find(_phase)
 		if index < 0 or index + 1 >= steps.size():
@@ -2547,7 +2568,33 @@ func _watch_fight() -> void:
 	_sync_suits(found)
 
 
+## The room scene ships a fixed "Camera" for testing. When a cog battle ends,
+## by winning or by a skip, nothing hands the view back, so that camera stayed
+## on and the screen looked frozen. During the playable rounds, give the
+## camera back to the toon whenever that fixed camera is the one showing.
+func _keep_toon_camera() -> void:
+	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer"]):
+		return
+	if _fight_id != 0:
+		return
+	var host := get_parent()
+	if host == null:
+		return
+	var shown := get_viewport().get_camera_3d()
+	if shown == null or shown.get_parent() != host or String(shown.name) != "Camera":
+		return
+	var toon := host.find_child("ToonCamera", true, false) as Camera3D
+	if toon != null:
+		toon.current = true
+
+
 func _close_battle() -> void:
+	if _fight_id != 0:
+		# A skip or phase change can leave the battle running with the toon
+		# still held in it. End it properly so the toon and camera come back.
+		var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+		if fights != null and fights.has_method("end_fight"):
+			fights.call("end_fight", _fight_id)
 	_fight_id = 0
 	_fight_seen = false
 	if _layer != null:
@@ -2948,6 +2995,13 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 	_battle_round = round_number
 	_battle_slug = "boss_%s_%d" % [_kind, round_number]
 	var origin: Vector3 = avatar.call("battle_point")
+	var yaw := 180.0
+	if _kind == "cfo" and round_number == 1:
+		# initializeBattles(1, CashbotBossBattleOnePosHpr): the cell sits at
+		# BossCogBattleAPosHpr (0, -25) composed onto the C.F.O. at
+		# (120, -230) heading 90, so (145, -230), facing heading 90.
+		origin = _panda_world(Vector3(145.0, -230.0, 0.0))
+		yaw = 90.0
 	var rider := {
 		"id": ToonNet.peer_id(),
 		"name": String(avatar.call("battle_name")),
@@ -2962,7 +3016,7 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 		waiting,
 		[rider],
 		origin,
-		180.0,
+		yaw,
 		0,
 		[origin.x, origin.y, origin.z],
 		false,
@@ -3309,9 +3363,39 @@ func _button(text: String, call: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if text == "Skip":
+		_style_skip(button)
 	button.pressed.connect(call)
 	_row.add_child(button)
 	return button
+
+
+## A small rounded grey "Skip Cutscene" button for the bottom-right corner.
+func _style_skip(button: Button) -> void:
+	button.text = "Skip Cutscene"
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.custom_minimum_size = Vector2(150, 34)
+	button.add_theme_font_size_override("font_size", 16)
+	var looks := {
+		"normal": Color(0.55, 0.55, 0.57, 0.92),
+		"hover": Color(0.66, 0.66, 0.68, 0.95),
+		"pressed": Color(0.42, 0.42, 0.44, 0.95),
+		"focus": Color(0.55, 0.55, 0.57, 0.92),
+	}
+	for state in looks:
+		var box := StyleBoxFlat.new()
+		box.bg_color = looks[state]
+		box.set_corner_radius_all(14)
+		box.border_color = Color(0.85, 0.85, 0.87, 0.9)
+		box.set_border_width_all(1)
+		box.content_margin_left = 16.0
+		box.content_margin_right = 16.0
+		box.content_margin_top = 4.0
+		box.content_margin_bottom = 4.0
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", Color(0.93, 0.93, 0.95))
+	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_pressed_color", Color(0.85, 0.85, 0.87))
 
 
 func _clear_row() -> void:

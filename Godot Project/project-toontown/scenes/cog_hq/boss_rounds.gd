@@ -248,6 +248,10 @@ var _elev_right: Node3D
 var _elev_left_x := 0.0
 var _elev_right_x := 0.0
 var _intro_cones: Array[Node3D] = []
+## goon.glb has its origin about 1.6 above its feet. Placed at a floor point,
+## a goon sank halfway into the floor. The drawn model is lifted by this times
+## its scale; its gameplay spot stays on the floor.
+const _GOON_LIFT := 1.6
 var _cfo_belt_l: StandardMaterial3D
 var _cfo_belt_r: StandardMaterial3D
 var _cfo_belt_lu := 0.0
@@ -449,7 +453,8 @@ func start_cfo_intro(boss: Node) -> void:
 	_intro_said.clear()
 	_clock = 0.0
 	# CashbotBossOffstagePosHpr. He rolls in once the vault door opens.
-	_model_or_box("res://assets/cogs/bosses/cashbot_boss.glb", Vector3(120.0, -195.0, 0.0), "CFO", Color(0.15, 0.45, 0.2), Vector3(3.0, 6.0, 2.4))
+	var cfo_model := _model_or_box("res://assets/cogs/bosses/cashbot_boss.glb", Vector3(120.0, -195.0, 0.0), "CFO", Color(0.15, 0.45, 0.2), Vector3(3.0, 6.0, 2.4))
+	_solid_treads(cfo_model)
 	_summon_mata()
 	var starts := [Vector3(111.0, -287.0, 0.0), Vector3(119.0, -315.0, 0.0), Vector3(102.0, -320.0, 0.0)]
 	for index in starts.size():
@@ -529,6 +534,7 @@ func _lay_cranes() -> void:
 	_zap_seen = 0
 	# CashbotBossBattleThreePosHpr. The vault room is already the scene.
 	var boss_node := _model_or_box("res://assets/cogs/bosses/cashbot_boss.glb", Vector3(120.0, -315.0, 0.0), "CFO", Color(0.15, 0.45, 0.2), Vector3(3.0, 6.0, 2.4))
+	_solid_treads(boss_node)
 	_boss_pos = boss_node.global_position
 	var cranes := [Vector3(97.4, -337.6, 0.0), Vector3(97.4, -292.4, 0.0), Vector3(142.6, -292.4, 0.0), Vector3(142.6, -337.6, 0.0)]
 	for index in cranes.size():
@@ -4700,6 +4706,11 @@ func _camera() -> Camera3D:
 	if host == null:
 		return null
 	var toon := host.get_node_or_null("ToonCamera") as Camera3D
+	if toon == null:
+		# The toon camera lives under PlaygroundToon, not on the room itself.
+		# Missing it fell back to the room's fixed "Camera", so the view froze
+		# after the crane lesson.
+		toon = host.find_child("ToonCamera", true, false) as Camera3D
 	if toon != null:
 		return toon
 	return host.find_child("Camera", true, false) as Camera3D
@@ -4762,6 +4773,25 @@ func _panda_box(x: float, y: float, z: float, color: Color, size: Vector3, node_
 	# The boss glb root converts panda (x, y, z) to Godot (x, z, -y).
 	mesh.position = Vector3(x, y, z)
 	return mesh
+
+
+## The tread and side shells are open on the inside. With back faces culled,
+## any view from low or inside the treads looks straight through them. Draw
+## both faces, the way the room shows them in the original.
+func _solid_treads(model: Node3D) -> void:
+	if model == null:
+		return
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var piece := mesh as MeshInstance3D
+		var holder := String(piece.get_parent().name)
+		if holder != "treads" and holder != "sides":
+			continue
+		for index in piece.mesh.get_surface_count():
+			var mat := piece.get_active_material(index)
+			if mat is BaseMaterial3D:
+				var both := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				both.cull_mode = BaseMaterial3D.CULL_DISABLED
+				piece.set_surface_override_material(index, both)
 
 
 func _model_or_box(path: String, at: Vector3, node_name: String, color: Color, size: Vector3) -> Node3D:
@@ -5122,10 +5152,10 @@ func _show_field_goon(index: int) -> void:
 		at = _remote_goon_hang(rider, goon)
 	goon["at"] = at
 	var scale := float(goon.get("scale", 1.0))
-	node.global_position = at
-	node.scale = Vector3.ONE * scale
 	var phase := String(goon.get("phase", "walk"))
 	var carrying := _held == 100 + index or not rider.is_empty()
+	node.global_position = at if carrying else at + Vector3.UP * _GOON_LIFT * scale
+	node.scale = Vector3.ONE * scale
 	if not carrying and (phase == "emerge" or phase == "walk"):
 		_yaw_goon(node, goon.get("face", Vector3(0.0, 0.0, -1.0)))
 	_pose_battle_goon(node, goon)
@@ -5367,7 +5397,17 @@ func _point_arm(pad: Node3D, node_name: String, swing: float) -> Vector3:
 	if node != null:
 		var fitting := _fit_crane >= 0 and node_name == "Stick%d" % _fit_crane
 		if not fitting:
-			node.global_position = _controls_at(pad) if node_name.begins_with("Stick") else pad.global_position
+			if node_name.begins_with("Stick"):
+				node.global_position = _controls_at(pad)
+			elif node_name.begins_with("Arm"):
+				# DistributedCashbotBossCrane hinge sits 17.6 behind the crane
+				# root, whose +Y faces the boss. Its height here follows this
+				# game's cable instead of the original 38.5: the magnet rides at
+				# 12 and its cable reaches 20 above that, so the arm sits just
+				# over the cable top and magnet reach is unchanged.
+				node.global_position = pad.global_position + Vector3.UP * 33.0 - to_boss.normalized() * 17.6
+			else:
+				node.global_position = pad.global_position
 		_point_arm_node(node, aim)
 	return aim
 
@@ -6000,11 +6040,14 @@ func _place_mata(panda: Vector3, heading: float, moving: bool, jumping: bool, de
 	var flat := ahead - world
 	flat.y = 0.0
 	if flat.length_squared() > 0.04:
-		_mata.look_at(_mata.global_position + flat, Vector3.UP)
+		_turn_mata(_mata.global_position + flat)
 	var suited := _mata_suit != null and is_instance_valid(_mata_suit)
 	if suited:
+		_hide_mata_body()
 		_mata_suit.global_position = _mata.global_position
-		_mata_suit.global_rotation = _mata.global_rotation
+		# The suit is a Godot-upright cog, so it turns with look_at.
+		if flat.length_squared() > 0.04:
+			_mata_suit.look_at(_mata_suit.global_position + flat, Vector3.UP)
 		if _mata_suit.has_method("set_walking"):
 			_mata_suit.call("set_walking", moving)
 		return
@@ -6195,8 +6238,14 @@ func _step_intro_goon(node: Node3D, delta: float, collapse: bool) -> void:
 
 
 func _aim_intro_cone(index: int, at: Vector3, heading: float, showing: bool) -> void:
-	while _intro_cones.size() <= index:
+	var tries := 0
+	while _intro_cones.size() <= index and tries < 8:
 		_intro_cones.append(_make_goon_cone())
+		tries += 1
+	if index >= _intro_cones.size():
+		# The light could not be made this frame. Skip it rather than stop
+		# the game on an out-of-range read.
+		return
 	var rad := deg_to_rad(heading)
 	var face := _godot_dir(at, Vector2(-sin(rad), cos(rad)))
 	_aim_goon_cone({
@@ -6287,6 +6336,14 @@ func _summon_mata() -> void:
 	style.legs = "m"
 	style.first_name = "Mata"
 	style.last_name = "Hairy"
+	# A second summon used to leave the first Mata standing where it was
+	# made, lying on its side on the floor. Clear every old one first.
+	_drop_mata_suit()
+	for old in host.find_children("MataHairy*", "Node3D", false, false):
+		var old_tags := host.find_child("Nametags", true, false)
+		if old_tags != null and old_tags.has_method("release"):
+			old_tags.call("release", old)
+		old.queue_free()
 	_mata = ToonActor.new()
 	_mata.name = "MataHairy"
 	host.add_child(_mata)
@@ -6787,10 +6844,13 @@ func _tick_cfo_lesson(delta: float) -> void:
 		if on_crane:
 			var pad := _root.get_node_or_null("Crane0") as Node3D
 			if pad != null:
-				_mata.global_position = _controls_at(pad)
+				# He stands on top of the control podium, not inside it.
+				var stand := _controls_at(pad)
+				stand.y = _podium_top(pad, stand.y)
+				_mata.global_position = stand
 			var focus := _panda_world(Vector3(120.0, -315.0, 0.0))
 			if _mata.global_position.distance_squared_to(focus) > 0.04:
-				_mata.look_at(focus, Vector3.UP)
+				_turn_mata(focus)
 			if _mata.has_method("play_gesture"):
 				_mata.call("play_gesture", "leverNeutral", 1.0, true)
 		else:
@@ -6801,7 +6861,7 @@ func _tick_cfo_lesson(delta: float) -> void:
 				spot = spot.lerp(Vector3(136.0, -212.9, 0.0), clampf((t - run_at) / 3.0, 0.0, 1.0))
 			var world := _panda_world(spot)
 			if _mata.global_position.distance_squared_to(world) > 0.04:
-				_mata.look_at(world, Vector3.UP)
+				_turn_mata(world)
 			_mata.global_position = world
 		if _mata.has_method("set_locomotion"):
 			_mata.call("set_locomotion", 12.0 if moving else 0.0, false, jumping, delta)
@@ -6854,7 +6914,7 @@ func start_cfo_epilogue() -> void:
 		var ahead := _panda_world(Vector3(120.0, -319.0, 0.0))
 		_mata.global_position = spot
 		if spot.distance_squared_to(ahead) > 0.04:
-			_mata.look_at(ahead, Vector3.UP)
+			_turn_mata(ahead)
 	_lock_toon()
 	_aim_at(Vector3(129.0, -327.0, 6.0), Vector3(120.0, -315.0, 3.0))
 
@@ -7051,9 +7111,9 @@ func _wear_mata() -> void:
 	if scale < 0.01:
 		scale = 1.0
 	head.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale), Vector3(0.0, 0.0, 0.2))
-	for child in _mata.get_children():
-		if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
-			child.visible = false
+	# Hide the rest of the toon while he wears the suit. Only the head rides
+	# on the suit's neck. _place_mata keeps them hidden every frame.
+	_hide_mata_body()
 	suit.set_meta("toon_head", head)
 	suit.set_meta("toon_neck", neck)
 	if suit.has_method("_release_nametag"):
@@ -7063,6 +7123,55 @@ func _wear_mata() -> void:
 	var tags := host.find_child("Nametags", true, false)
 	if tags != null and tags.has_method("dress_suit"):
 		tags.call("dress_suit", _mata, "Mata Hairy\nShort Change\nLevel 1", 5.3)
+
+
+## The highest point of a crane's control podium, remembered on the node.
+func _podium_top(pad: Node3D, fallback: float) -> float:
+	if pad.has_meta("podium_top"):
+		return float(pad.get_meta("podium_top"))
+	var top := -INF
+	for mesh in pad.find_children("*", "MeshInstance3D", true, false):
+		var piece := mesh as MeshInstance3D
+		if piece.mesh == null:
+			continue
+		top = maxf(top, (piece.global_transform * piece.get_aabb()).end.y)
+	if top == -INF:
+		return fallback
+	pad.set_meta("podium_top", top)
+	return top
+
+
+## Turns Mata Hairy to face a world point. ToonActor models are built in
+## panda axes, the same as the witness toon, which stands with a panda basis.
+## look_at gave him a Godot-upright basis instead, which tipped the model over
+## and sank it half into the floor.
+func _turn_mata(world_target: Vector3) -> void:
+	if _mata == null or not is_instance_valid(_mata):
+		return
+	var space: Node3D = _root
+	if space == null and _boss != null:
+		var host := _boss.get_parent()
+		space = host.get_node_or_null("Geometry") as Node3D if host != null else null
+	if space == null:
+		return
+	var here := space.to_local(_mata.global_position)
+	var there := space.to_local(world_target)
+	var step := Vector2(there.x - here.x, there.y - here.y)
+	if step.length_squared() < 0.0004:
+		return
+	var heading := rad_to_deg(atan2(-step.x, step.y))
+	var size := _mata.basis.get_scale().x
+	if size < 0.01:
+		size = 1.0
+	_mata.global_basis = space.global_basis.orthonormalized() * _panda_hpr(heading, 0.0, 0.0).scaled(Vector3.ONE * size)
+
+
+func _hide_mata_body() -> void:
+	if _mata == null or not is_instance_valid(_mata):
+		return
+	for child in _mata.get_children():
+		if child is Node3D:
+			(child as Node3D).visible = false
 
 
 func _drop_mata_suit() -> void:
@@ -7077,8 +7186,8 @@ func _drop_mata_suit() -> void:
 		head.transform = Transform3D.IDENTITY
 	if _mata != null and is_instance_valid(_mata):
 		for child in _mata.get_children():
-			if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
-				child.visible = true
+			if child is Node3D:
+				(child as Node3D).visible = true
 		if _mata.has_method("set_expression"):
 			_mata.call("set_expression", "sad")
 		_puff(_mata.global_position)
@@ -10702,8 +10811,12 @@ func _stop_birds() -> void:
 
 
 func _face_cfo(cfo: Node3D, heading: float) -> void:
-	# The exported body already faces heading 180.
-	cfo.rotation.z = deg_to_rad(heading - 180.0)
+	# The exported face looks along local +Y, panda heading 0. In the original
+	# the torso always ends up facing the boss heading (geom H180 with the
+	# pelvis forward while rolling, geom H0 with it reversed after), so the
+	# face turns straight to the heading. The old -180 put his back to the
+	# camera.
+	cfo.rotation.z = deg_to_rad(heading)
 
 
 func _roll_camera(cfo: Node3D) -> void:
@@ -10798,7 +10911,7 @@ func _tick_battle_goon(index: int, delta: float, body: CharacterBody3D) -> void:
 	goon["at"] = at
 	var node := _root.get_node_or_null("Goon%d" % index) as Node3D
 	if node != null:
-		node.global_position = at
+		node.global_position = at if carrying else at + Vector3.UP * _GOON_LIFT * scale
 		node.visible = true
 		node.scale = Vector3.ONE * scale
 		if not carrying and (phase == "emerge" or phase == "walk"):

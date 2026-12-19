@@ -305,6 +305,13 @@ var _line_text := ""
 var _line_left := 0.0
 var _line_kind := ""
 var _cam_yaw := 0.0
+# The height the camera follows. It eases toward the feet so each stair step
+# lifts the view smoothly instead of popping it up a few inches at a time.
+var _cam_feet_y := NAN
+var _cam_tick := 0
+# Remembered results of searches through the whole place for docks and
+# fishermen. Searching every physics step cost about 10 ms a step.
+var _scan_cache := {}
 var _cam_pitch := 0.0
 var _cam_distance := 1.0
 var _door_cam := false
@@ -999,6 +1006,10 @@ func _speedway_camera() -> bool:
 func _boss_camera() -> bool:
 	var host := get_parent()
 	if host == null:
+		return false
+	# Only the four boss rooms have a VpShow or BossRounds. Searching every
+	# other place for them each frame cost about 3 ms in Toontown Central.
+	if not (String(host.name) in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]):
 		return false
 	# The VP movie writes this same camera. Leaving the orbit on top of it
 	# snaps every introduction shot back to the toon.
@@ -2009,6 +2020,20 @@ func _try_fishing() -> void:
 		_book.refresh_jar()
 
 
+## host.find_children, remembered for two seconds per place. The playground
+## has thousands of nodes, so a fresh search every physics step was the
+## biggest cost in Toontown Central.
+func _find_cached(host: Node, pattern: String, type: String) -> Array:
+	var key := "%s|%s" % [pattern, type]
+	var now := Time.get_ticks_msec()
+	var entry: Dictionary = _scan_cache.get(key, {})
+	if int(entry.get("host", 0)) == host.get_instance_id() and now - int(entry.get("at", 0)) < 2000:
+		return entry["nodes"]
+	var found := host.find_children(pattern, type, true, false)
+	_scan_cache[key] = {"host": host.get_instance_id(), "at": now, "nodes": found}
+	return found
+
+
 func _nearest_shore() -> Node3D:
 	var host := get_parent()
 	if host == null or _body == null:
@@ -2017,7 +2042,9 @@ func _nearest_shore() -> Node3D:
 	var best_gap := INF
 	# Each shore is named FishingShore. A second one is renamed FishingShore2,
 	# so an exact search only ever found the dock by Toon HQ.
-	for node in host.find_children("FishingShore*", "Node3D", true, false):
+	for node in _find_cached(host, "FishingShore*", "Node3D"):
+		if not is_instance_valid(node):
+			continue
 		var spot := node as Node3D
 		if spot == null or not spot.has_meta("heading") or not spot.is_visible_in_tree():
 			continue
@@ -2056,7 +2083,9 @@ func _nearest_fisherman() -> Node3D:
 		return null
 	var best: Node3D = null
 	var best_gap := _FISHER_REACH
-	for node in host.find_children("Fishermen", "StaticBody3D", true, false):
+	for node in _find_cached(host, "Fishermen", "StaticBody3D"):
+		if not is_instance_valid(node):
+			continue
 		var body := node as Node3D
 		if body == null or not body.is_visible_in_tree():
 			continue
@@ -5326,6 +5355,15 @@ func _place_camera() -> void:
 	# behind, looking level. A drag rides that same sphere, so the default
 	# view grows with a tall toon and stays put for a short one.
 	var feet := _player.global_position
+	var now := Time.get_ticks_usec()
+	var step := clampf(float(now - _cam_tick) / 1000000.0, 0.0, 0.1)
+	_cam_tick = now
+	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
+		# A teleport, a new place or a long fall: no easing.
+		_cam_feet_y = feet.y
+	else:
+		_cam_feet_y = lerpf(_cam_feet_y, feet.y, 1.0 - exp(-12.0 * step))
+	feet.y = _cam_feet_y
 	var orbit := _heading + _cam_yaw
 	var forward := _forward(orbit)
 	var target := feet + Vector3(0.0, _eye_height, 0.0)

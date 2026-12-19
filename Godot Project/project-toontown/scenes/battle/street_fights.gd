@@ -304,6 +304,16 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 	_begin_faceoff(fight)
 
 
+## Ends a fight early, the way a finished one ends. Boss rounds call this
+## when a skip moves past a cog battle, so the toons are let go instead of
+## staying held in a battle nothing runs anymore.
+func end_fight(fight_id: int) -> void:
+	var fight := _by_id(fight_id)
+	if fight.is_empty() or String(fight.get("state", "")) == "gone":
+		return
+	_close_fight(fight)
+
+
 func state_of(fight_id: int) -> String:
 	var fight := _by_id(fight_id)
 	if fight.is_empty():

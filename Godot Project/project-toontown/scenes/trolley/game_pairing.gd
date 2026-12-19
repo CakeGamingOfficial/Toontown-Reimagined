@@ -56,6 +56,14 @@ func _init() -> void:
 
 
 func _build() -> void:
+	# PairingGameGlobals.calcGameDuration: 120 seconds in the easiest
+	# playground, down to 90 in the hardest.
+	var hood := int(_RIDE.hood)
+	var zone := _RIDE._ZONES.find(hood)
+	var difficulty := 0.0
+	if zone >= 0 and _RIDE._ZONES.size() > 1:
+		difficulty = float(zone) / float(_RIDE._ZONES.size() - 1)
+	duration = 120.0 - 30.0 * difficulty
 	_show("res://assets/minigames/memory_room.glb")
 	var deck: Array[int] = []
 	for rank in 8:

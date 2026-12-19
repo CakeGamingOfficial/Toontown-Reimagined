@@ -806,8 +806,10 @@ func _cogdo_end(run: Dictionary) -> void:
 	if open_at >= 0.0 and age >= open_at + MAZE_EXIT:
 		maze_result(district, slug, run_id, true)
 		return
+	# Like the original, running out of time ends the maze but the
+	# building carries on; it does not count as a loss.
 	if open_at < 0.0 and age >= MAZE_INTRO + MAZE_LIMIT:
-		maze_result(district, slug, run_id, false)
+		maze_result(district, slug, run_id, true)
 
 
 func _publish_cogdos(delta: float) -> void:
