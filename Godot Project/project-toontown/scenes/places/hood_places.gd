@@ -178,6 +178,28 @@ static func hood_for_file(file: String) -> int:
 	return 0
 
 
+## The playground beside each Cog HQ, at the other end of its tunnel. Bossbot
+## HQ opens on the MiniGolf, which has no treasures to heal a sad toon, so it
+## goes one tunnel further to Acorn Acres.
+const _NEAR_HQ: Dictionary = {
+	"sellbot_": 5000,
+	"cashbot_": 9000,
+	"lawbot_": 3000,
+	"bossbot_": 6000,
+}
+
+
+## Where a toon who goes sad wakes up: the closest playground. A street belongs
+## to its own playground. Returns 0 when the place has no playground of its own.
+static func sad_home(scene_path: String, zone_id: int) -> int:
+	var file := scene_path.get_file()
+	for prefix in _NEAR_HQ:
+		if file.begins_with(String(prefix)):
+			return int(_NEAR_HQ[prefix])
+	var hood := hood_of(zone_id)
+	return hood if hood >= 1000 and hood < 10000 else 0
+
+
 static func is_playground(hood: int) -> bool:
 	match hood_of(hood):
 		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000:

@@ -8,6 +8,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _PANEL := preload("res://assets/gui/purchase/gagShopPanel.png")
 const _SIGN := preload("res://assets/gui/purchase/Goofys_Sign.png")
@@ -604,20 +605,16 @@ func _load_loadout() -> void:
 
 
 func _read_loadouts() -> Dictionary:
-	if not FileAccess.file_exists(_LOADOUT_PATH):
+	if not _SAFE.has(_LOADOUT_PATH):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_LOADOUT_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_LOADOUT_PATH))
 	if parsed is Dictionary:
 		return parsed
 	return {}
 
 
 func _write_loadouts(book: Dictionary) -> void:
-	var file := FileAccess.open(_LOADOUT_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(book))
-	file.close()
+	_SAFE.write(_LOADOUT_PATH, JSON.stringify(book))
 
 
 func _paint_timer() -> void:

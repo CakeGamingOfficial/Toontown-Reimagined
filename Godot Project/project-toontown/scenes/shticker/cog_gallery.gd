@@ -12,6 +12,7 @@ extends Control
 ## summons for that cog. The scroll icon is not in the exported book gui,
 ## so the button is the original OK button and its "Summon" hover.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SAVE := "user://cog_gallery.json"
 const _GUI := "res://assets/gui/shticker/gallery/"
 const _FRAME := preload("res://assets/gui/shticker/gallery/frame.png")
@@ -158,10 +159,7 @@ static func note(cog: String) -> void:
 	counts[code] = int(counts.get(code, 0)) + 1
 	slots[slot] = counts
 	root["slots"] = slots
-	var file := FileAccess.open(_SAVE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(root))
+	_SAFE.write(_SAVE, JSON.stringify(root))
 
 
 func _init() -> void:
@@ -997,9 +995,9 @@ static func _counts() -> Dictionary:
 
 
 static func _read_file() -> Dictionary:
-	if not FileAccess.file_exists(_SAVE):
+	if not _SAFE.has(_SAVE):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_SAVE))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_SAVE))
 	if parsed is Dictionary:
 		return parsed
 	return {}

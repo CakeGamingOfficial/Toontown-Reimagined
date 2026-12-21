@@ -2523,9 +2523,20 @@ func _defeat() -> void:
 	if _rounds != null:
 		_rounds.call("shutdown")
 	_over = true
-	load("res://scenes/playgrounds/playground_toon.gd").went_sad = true
-	_GATE.trip = "out"
-	ToonLoading.change_to(_lobby)
+	# Same as a cog battle: the sad animation plays, then a playground.
+	var host := get_parent()
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	var fight := host.get_node_or_null("StreetFight") if host != null else null
+	if toon != null and fight != null and fight.has_method("_begin_sad"):
+		if toon.has_method("hold_for_battle"):
+			toon.call("hold_for_battle", true)
+		fight.call("_begin_sad", ToonNet.peer_id(), {})
+		return
+	var arrival := load("res://scenes/playgrounds/playground_toon.gd")
+	arrival.went_sad = true
+	arrival.teleport_in = true
+	arrival.portal_in = true
+	ToonLoading.change_to(_PLACES.scene_for(_playground_home()))
 
 
 func _loadout() -> ToonLoadout:

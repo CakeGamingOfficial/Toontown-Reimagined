@@ -5,6 +5,7 @@ extends RefCounted
 ## track's organic level, and checkGagBonus covers every gag at or below it.
 ## Water falls by one unit every 45 seconds. Below zero, the plant wilts.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _DATA := "res://scenes/estate/garden_data.json"
 const _FILE := "user://garden.json"
@@ -535,19 +536,16 @@ static func _ensure() -> void:
 		return
 	_loaded = true
 	_rows = []
-	if not FileAccess.file_exists(_FILE):
+	if not _SAFE.has(_FILE):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
 	if parsed is Dictionary:
 		var saved: Array = (parsed as Dictionary).get("slots", [])
 		_rows = saved
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_FILE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": _rows}))
+	_SAFE.write(_FILE, JSON.stringify({"slots": _rows}))
 
 
 static func _load_book() -> Dictionary:

@@ -86,6 +86,7 @@ static var portal_in := false
 ## Set when a street battle drops this toon to 0 laff. The next playground
 ## shows DeathForceAcknowledge once, then the Sad walk until a treasure heals them.
 static var went_sad := false
+const _TOO_SAD := "You are too sad to fight the Cogs!\n\nPick up treasures in a playground until you are happy again."
 const _DEATH_ACK := "The Cogs took all your gags!\n\nYou are sad. You may not leave the playground until you are happy."
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
@@ -1108,7 +1109,11 @@ func battle_hp() -> Vector2i:
 
 ## A building, facility, or boss door. Empty means it is safe to walk in.
 ## Laff at a fifth of the meter, or no sound, throw, squirt, or drop.
-func confirm_danger(place: String) -> bool:
+## A sad toon is turned away from anything that leads to a Cog fight.
+func confirm_danger(place: String, cogs := true) -> bool:
+	if cogs and _is_sad():
+		await tell_too_sad()
+		return false
 	var lines := _danger_lines(place)
 	if lines.is_empty():
 		return true
@@ -1118,6 +1123,14 @@ func confirm_danger(place: String) -> bool:
 	if is_inside_tree():
 		_locked = was_locked
 	return going
+
+
+func tell_too_sad() -> void:
+	var was_locked := _locked
+	_locked = true
+	await _death_ack(_TOO_SAD)
+	if is_inside_tree():
+		_locked = was_locked
 
 
 func _danger_lines(place: String) -> PackedStringArray:
@@ -4138,7 +4151,7 @@ func _try_building_door() -> void:
 
 
 func _enter_building() -> void:
-	if not await confirm_danger("this building"):
+	if not await confirm_danger("this building", false):
 		return
 	_locked = true
 	var near: Dictionary = _BLDG.closest(_body.global_position)
@@ -4784,7 +4797,7 @@ func place_at(point: Vector3, heading: float) -> void:
 
 
 ## DeathForceAcknowledge. The laff meter sits on the left of the card at 0.
-func _death_ack() -> void:
+func _death_ack(text := _DEATH_ACK) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 80
 	_hud().add_child(layer)
@@ -4805,7 +4818,7 @@ func _death_ack() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(frame)
 	var message := Label.new()
-	message.text = _DEATH_ACK
+	message.text = text
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -4,6 +4,7 @@ extends RefCounted
 ## Developer overlays for street spawn chances, cog attack tables, and the
 ## natural invasion pool. The shipped JSON is left as it was.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SPAWN_FILE := "user://dev_spawns.json"
 const _ATTACK_FILE := "user://dev_attacks.json"
 const _INVASION_FILE := "user://dev_invasions.json"
@@ -181,16 +182,13 @@ static func _ensure() -> void:
 
 
 static func _read(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
+	if not _SAFE.has(path):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(path))
 	if parsed is Dictionary:
 		return parsed
 	return {}
 
 
 static func _write(path: String, record: Dictionary) -> void:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(record, "\t"))
+	_SAFE.write(path, JSON.stringify(record, "\t"))

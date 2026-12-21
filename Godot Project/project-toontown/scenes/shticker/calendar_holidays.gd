@@ -4,6 +4,7 @@ extends RefCounted
 ## weekday list. Yearly rows are the start and end the calendar actually drew:
 ## the first day, then the last day. ~startholiday adds one to today.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _NAMES := {
 	1: "Summer Fireworks",
 	2: "New Year Fireworks",
@@ -1050,11 +1051,11 @@ static func _load_invasion() -> void:
 	if _invasion_loaded:
 		return
 	_invasion_loaded = true
-	if not FileAccess.file_exists(_INVASION_PATH):
+	if not _SAFE.has(_INVASION_PATH):
 		_remember_half_hour()
 		_save_invasion()
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_INVASION_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_INVASION_PATH))
 	if not (parsed is Dictionary):
 		_remember_half_hour()
 		_save_invasion()
@@ -1095,15 +1096,11 @@ static func _save_invasion() -> void:
 	var given := {}
 	for key in _natural_given.keys():
 		given[str(int(key))] = String(_natural_given[key])
-	var file := FileAccess.open(_INVASION_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({
+	_SAFE.write(_INVASION_PATH, JSON.stringify({
 		"rows": _rows,
 		"queue": _queue,
 		"given": given,
 	}))
-	file.close()
 
 
 ## A start while one is already running waits. The next one begins when that one ends.

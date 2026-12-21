@@ -7,6 +7,7 @@ extends RefCounted
 ## UNITE! and also from the disguise page. A summons is spent from that cog's
 ## button on the Cog Gallery, and the disguise page can still spend the first card.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://boss_rewards.json"
 const _SOS_FILE := "res://scenes/shticker/sos_toons.json"
 const _MAX_SOS := 16
@@ -1031,16 +1032,13 @@ static func _load_catalog() -> void:
 
 
 static func _read() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {"sos": [], "unites": [], "summons": [], "pink": 0}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		return parsed
 	return {"sos": [], "unites": [], "summons": [], "pink": 0}
 
 
 static func _write(record: Dictionary) -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(record))
+	_SAFE.write(_PATH, JSON.stringify(record))

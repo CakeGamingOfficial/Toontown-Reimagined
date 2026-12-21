@@ -76,6 +76,7 @@ var _cam_from := Vector3.ZERO
 var _look_from := Vector3.ZERO
 var _cam_blend := -1.0
 var _avoid := 0
+var _sad_told := 0
 var _declined := 0
 var _exiting := false
 var _exit_age := 0.0
@@ -221,10 +222,17 @@ func _offer(_delta: float) -> void:
 			best = block
 			best_dist = dist
 	if best == 0:
+		_sad_told = 0
 		return
 	_ask = 1.2
-	_return = buildings.call("elevator_spot", best)
 	var hp: Vector2i = toon.call("battle_hp")
+	if hp.x <= 0:
+		# Told once. Walking away from the elevator arms it again.
+		if _sad_told != best:
+			_sad_told = best
+			toon.call("tell_too_sad")
+		return
+	_return = buildings.call("elevator_spot", best)
 	ToonNet.ask_board(_district(), _slug(), best, str(toon.call("battle_name")), hp.x, hp.y)
 
 
@@ -529,7 +537,11 @@ func _credit_building(run: Dictionary) -> void:
 		# A field office is its own objective. It does not count as a cog building.
 		tasks.note_field(zone, _victor_laff(run))
 		return
-	tasks.note_building(String(run.get("track", "")), int(run.get("floors", 1)), zone, _victor_laff(run))
+	# A shared building counts for a task about any of its departments.
+	var depts := String(run.get("mix", ""))
+	if depts == "":
+		depts = String(run.get("track", ""))
+	tasks.note_building(depts, int(run.get("floors", 1)), zone, _victor_laff(run))
 
 
 func _victor_laff(run: Dictionary) -> Array:
@@ -586,7 +598,7 @@ func _aim_victory(elevator: Node3D, high: bool) -> void:
 	if _victory_shot != shot:
 		_victory_shot = shot
 		var height := 17.0 if high else 9.4
-		_victory_cam = elevator.global_transform * Vector3(0.0, -32.5, height)
+		_victory_cam = _before(elevator, 32.5, height)
 		_victory_look = elevator.global_transform * Vector3(0.0, 0.0, 5.0)
 	camera.global_position = _victory_cam
 	camera.fov = 75.0 if high else 52.0
@@ -1355,13 +1367,20 @@ func _aim_board(elevator: Node3D) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var dest: Vector3 = elevator.global_transform * Vector3(0.0, -16.0, 5.5)
+	var dest := _before(elevator, 16.0, 5.5)
 	var look: Vector3 = elevator.global_transform * Vector3(0.0, 0.0, 5.5)
 	var blend := clampf(_cam_blend, 0.0, 1.0)
 	camera.global_position = _cam_from.lerp(dest, blend)
 	var focus := _look_from.lerp(look, blend)
 	if camera.global_position.distance_squared_to(focus) > 0.04:
 		camera.look_at(focus, Vector3.UP)
+
+
+## A spot out in front of the doors. The distance is in street units, so a
+## smaller doorway does not pull the camera in.
+func _before(elevator: Node3D, distance: float, height: float) -> Vector3:
+	var out := (elevator.global_basis * Vector3(0.0, -1.0, 0.0)).normalized()
+	return elevator.global_transform * Vector3(0.0, 0.0, height) + out * distance
 
 
 func _remember_cam() -> void:
@@ -1392,7 +1411,7 @@ func _paint_clock(elevator: Node3D, show: bool, left: float) -> void:
 		right = Vector3.RIGHT
 	right = right.normalized()
 	var at: Vector3 = elevator.global_transform * Vector3(0.0, 2.0, 7.5)
-	_clock.global_transform = Transform3D(Basis(right, Vector3.UP, face).orthonormalized(), at)
+	_clock.global_transform = Transform3D(Basis(right, Vector3.UP, face).orthonormalized().scaled(Vector3.ONE * minf(elevator.global_basis.z.length(), 1.0)), at)
 	var whole := ceili(left) if left > 0.0 else 0
 	var text := str(whole)
 	if _clock.text != text:

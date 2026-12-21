@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 
 
 func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
-	if not ToonNet.is_authority() or cog_id == 0 or peer < 0:
+	if not ToonNet.is_authority() or cog_id == 0 or peer < 0 or hp <= 0:
 		return
 	var existing := _fight_with(district, slug, peer, cog_id)
 	if not existing.is_empty():
@@ -263,7 +263,7 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 
 ## A factory battle cell. The cogs are already chosen; they are not street suits.
 func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: String, hp: int, max_hp: int, origin: Vector3, yaw: float, mint_id: int = 0) -> void:
-	if not ToonNet.is_authority() or cogs.is_empty() or peer < 0:
+	if not ToonNet.is_authority() or cogs.is_empty() or peer < 0 or hp <= 0:
 		return
 	var lead := 0
 	if cogs[0] is Dictionary:
@@ -529,6 +529,7 @@ func _age_runs(fight: Dictionary, delta: float) -> void:
 	# __serverRunDone. The last toon ran home, so the battle resumes with no reward.
 	if living == 0 and int(fight.get("building", 0)) == 0:
 		fight["state"] = "gone"
+		_cogs_dance(fight)
 		_mark(fight)
 		return
 	_place(fight)
@@ -632,6 +633,7 @@ func _tick(fight: Dictionary, delta: float) -> void:
 		_drop_missing(fight)
 		if (fight["toons"] as Array).is_empty():
 			fight["state"] = "gone"
+			_cogs_dance(fight)
 			_mark(fight)
 			return
 		# Everyone still here is in the hole. Wait out TOON_RUN_T, then end the fight.
@@ -1807,6 +1809,11 @@ func _finish_movie(fight: Dictionary) -> void:
 			_floor_bank.erase(building)
 			_close_fight(fight)
 			return
+		if not kept.is_empty():
+			# DistributedSuitAI.resume. Nobody won, so there is no reward.
+			_close_fight(fight)
+			_cogs_dance(fight)
+			return
 		_open_reward(fight, toons)
 		return
 	if _join_reserves(fight, kept):
@@ -1858,6 +1865,20 @@ func _close_fight(fight: Dictionary) -> void:
 	fight["beats"] = []
 	fight["seq"] = int(fight.get("seq", 0)) + 1
 	_mark(fight)
+
+
+## DistributedSuitAI.resume: a cog left standing when the toons flee or go sad
+## does its victory dance, then flies away.
+func _cogs_dance(fight: Dictionary) -> void:
+	if int(fight.get("building", 0)) != 0:
+		return
+	var traffic := get_parent()
+	if traffic == null or not traffic.has_method("dance_cog"):
+		return
+	for item in fight.get("cogs", []):
+		var cog: Dictionary = item
+		if int(cog.get("hp", 0)) > 0:
+			traffic.call("dance_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), cog.get("slot", []))
 
 
 func _stash_floor(fight: Dictionary) -> void:

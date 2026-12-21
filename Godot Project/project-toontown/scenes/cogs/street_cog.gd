@@ -102,6 +102,9 @@ var _goal := Vector3.ZERO
 var _edges_left := 40
 var _detail := 2
 var _phase := 0
+## SuitTimings.victoryDance.
+const DANCE_SECONDS := 9.08
+var _dance_key := ""
 var _fly := 0.0
 var _till_land := FROM_SKY
 var _impact := 0.0
@@ -415,6 +418,10 @@ func _resume(state: Dictionary) -> void:
 		_play_propeller(false)
 		var dur := float(maxi(_landing_frames, 1)) / _landing_fps
 		_pose_elapsed(_landing, dur - _fly, _landing_fps, false)
+		return
+	if _phase == 4:
+		_dance_key = ""
+		_set_alpha(1.0)
 		return
 	if _phase == 3:
 		_set_alpha(1.0)
@@ -931,6 +938,10 @@ func follow_net(state: Dictionary) -> void:
 	set_meta("playback", true)
 	if bool(get_meta("in_fight", false)):
 		return
+	if int(state.get("phase", -1)) == 4:
+		if _phase == 1:
+			dance_then_fly()
+		return
 	if _path_ready or not bool(state.get("pathed", false)):
 		return
 	set_meta("net_edges", int(state.get("edges", 40)))
@@ -1143,6 +1154,9 @@ func _process(delta: float) -> void:
 	_detail = _camera_detail()
 	if _phase == 3:
 		_enter_building(delta)
+		return
+	if _phase == 4:
+		_dance(delta)
 		return
 	if _phase == 0:
 		if _from_building:
@@ -1503,6 +1517,44 @@ func _enter_building(delta: float) -> void:
 
 
 ## The suit is leaving the street. Rise on the propeller instead of popping out.
+## DistributedSuit.enterDanceThenFlyAway. The toons fled or went sad.
+func dance_then_fly() -> void:
+	if _lose_on or _dismissed or _phase != 1:
+		return
+	hold_fight(false, global_position, rotation.y)
+	_phase = 4
+	_fly = 0.0
+	_dance_key = ""
+	_ground = global_position
+
+
+func _dance(delta: float) -> void:
+	_fly += delta
+	if _fly >= DANCE_SECONDS:
+		_begin_fly_out()
+		return
+	if _dance_key == "":
+		_dance_key = _dance_clip()
+	if _dance_key == "":
+		_idle(delta)
+		return
+	var frames := int((_attacks.get(_dance_key, {}) as Dictionary).get("frames", 0))
+	var length := float(frames) / _attack_fps(_dance_key) if frames > 1 else DANCE_SECONDS
+	play_attack(_dance_key, fposmod(_fly, length))
+
+
+## The victory clip when this body has one. Where it is missing, the closest
+## clip that is there: a song and dance, then a scolding finger.
+func _dance_clip() -> String:
+	var folder := body
+	if bool(_source.get("skeleton", false)):
+		folder = "robot_%s" % body
+	for key in ["victory", "song-and-dance", "finger-wag"]:
+		if FileAccess.file_exists("res://assets/cogs/anims/%s/%s.walk" % [folder, key]):
+			return key
+	return ""
+
+
 func fly_away() -> bool:
 	if bool(get_meta("in_fight", false)) or _lose_on:
 		_dismissed = true
@@ -1553,6 +1605,7 @@ func _begin_fly_out() -> void:
 	_phase = 2
 	_fly = 0.0
 	_ground = global_position
+	_dance_key = ""
 	_set_alpha(1.0)
 	_attach_propeller()
 	_play_propeller(false)

@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Task tracker visibility and text colors from the Options UI tab.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://ui_settings.json"
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _TASK_GREEN := Color(0.275, 0.65, 0.31)
@@ -162,12 +163,9 @@ static func _read() -> void:
 	_done = 1
 	_progress_hex = ""
 	_done_hex = ""
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var page: Dictionary = parsed
@@ -210,7 +208,4 @@ static func _write() -> void:
 		"progress_hex": _progress_hex,
 		"done_hex": _done_hex,
 	}
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(page))
+	_SAFE.write(_PATH, JSON.stringify(page))

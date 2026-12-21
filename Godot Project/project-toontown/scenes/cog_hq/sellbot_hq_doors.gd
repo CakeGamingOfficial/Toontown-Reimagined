@@ -332,11 +332,23 @@ func play_exit(toon: Node) -> void:
 			toon.call("_fade_in")
 		return
 	var door := origin.get_parent() as Node3D
+	# Black from the first frame. The room must not show until the door is open
+	# and the toon is standing in it, or it flashes up before the fade.
+	var cover: ColorRect = toon.call("_blackout") if toon != null else null
+	if cover != null:
+		cover.color.a = 1.0
 	_drop_door_parts(door)
 	_swing_leaf(door, "leftDoor", "doorFrameHoleLeft", -100.0, 0.0)
 	_sound(_OPEN_SFX)
 	await get_tree().create_timer(0.6).timeout
-	if not is_instance_valid(self) or toon == null:
+	# A slow load can still be on screen. Fade only once it has gone.
+	var loading := get_node_or_null("/root/ToonLoadingScreen") as CanvasLayer
+	var give_up := Time.get_ticks_msec() + 4000
+	while loading != null and is_instance_valid(loading) and loading.visible and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if not is_instance_valid(self) or not is_instance_valid(toon):
 		return
 	var into := _room_dir(origin, door)
 	var right := _right_of(into)
@@ -348,9 +360,7 @@ func play_exit(toon: Node) -> void:
 		goal.y = _floor_y(origin, goal, start.y, feet)
 		feet.global_position = start
 	var facing := rad_to_deg(atan2(-into.x, -into.z))
-	var cover: ColorRect = toon.call("_blackout")
-	if cover != null:
-		cover.color.a = 1.0
+	if cover != null and is_instance_valid(cover):
 		var fade := create_tween()
 		fade.tween_property(cover, "color:a", 0.0, 0.2)
 	await toon._hall_stride(goal, 0.2, facing)

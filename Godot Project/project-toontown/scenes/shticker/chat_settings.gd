@@ -4,6 +4,7 @@ extends RefCounted
 ## Channel toggles for the Shticker Book Chat tab. SpeedChat++'s gear menu
 ## is a shortcut to this same list, stored with that toon's chat log.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://chat_log.json"
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const ROWS: Array[Dictionary] = [
@@ -150,19 +151,13 @@ static func _write() -> void:
 	record["speed_color"] = _speed_color
 	record["plus_color"] = _plus_color
 	saved[_key] = record
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(saved))
+	_SAFE.write(_PATH, JSON.stringify(saved))
 
 
 static func _logs() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {}
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed

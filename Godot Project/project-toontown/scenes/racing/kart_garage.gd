@@ -5,6 +5,7 @@ extends RefCounted
 ## bought the kart. The speedway boards stay on this machine.
 ## RaceManagerAI pays tickets back plus winnings only when the time qualifies.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
 const _FILE := "user://kart_garage.json"
 const _MAX_HP := 137
@@ -306,8 +307,8 @@ static func _ensure() -> void:
 			"day": _day(),
 			"week": _week(),
 		}
-		if FileAccess.file_exists(_FILE):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+		if _SAFE.has(_FILE):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
 			if parsed is Dictionary:
 				_book = parsed
 	_roll_periods()
@@ -414,7 +415,4 @@ static func _week() -> int:
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_FILE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_FILE, JSON.stringify(_book))

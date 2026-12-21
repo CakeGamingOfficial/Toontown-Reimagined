@@ -327,8 +327,15 @@ func _release_idle(rows: Array) -> void:
 			child.call("hold_fight", false, child.global_position, child.rotation.y)
 
 
+## A sad toon cannot fight. Cogs walk right past, and an open battle will not
+## take them, until they have some laff again.
+func _too_sad() -> bool:
+	var toon := _toon()
+	return toon == null or int((toon.call("battle_hp") as Vector2i).x) <= 0
+
+
 func _try_start() -> void:
-	if _cool > 0.0 or _ask_wait > 0.0 or _busy():
+	if _cool > 0.0 or _ask_wait > 0.0 or _busy() or _too_sad():
 		return
 	var cog := _nearest_cog(REACH)
 	if cog == null:
@@ -387,7 +394,7 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 
 func _try_join(fight: Dictionary, mine: bool) -> void:
 	var join_state := String(fight.get("state", ""))
-	if mine or _ask_wait > 0.0 or _busy() or (join_state != "faceoff" and join_state != "input"):
+	if mine or _ask_wait > 0.0 or _busy() or _too_sad() or (join_state != "faceoff" and join_state != "input"):
 		return
 	var origin := _vec(fight.get("origin", []))
 	var here := _point()
@@ -1360,7 +1367,12 @@ func _run_home() -> void:
 
 func _leave_sad() -> void:
 	var tasks := ToonTasks.for_selected()
-	var hood := 0 if tasks == null else tasks.return_hood()
+	var place := get_parent()
+	var hood := 0
+	if place != null:
+		hood = _PLACES.sad_home(place.scene_file_path, _battle_hood())
+	if hood == 0 and tasks != null:
+		hood = tasks.playground_hood()
 	if hood == 0:
 		hood = _PLACES.TTC
 	_ARRIVAL.went_sad = true

@@ -3,21 +3,21 @@ extends Control
 
 ## SuitAvatarPanel. Clicking a cog nametag opens phase_3.5 suit_detail_panel
 ## at (1.1, 0, 0.525). The head is the cog's own head parts, turned to face
-## the card. Close is the black suit-font word at the bottom.
+## the card. A cog card has no Friends button. Close is the black suit-font word at the bottom.
 
 const _CARD := preload("res://assets/gui/cogs/suit_panel.png")
 const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
-const _FRIEND_UP := preload("res://assets/gui/friends/Frnds_Btn_UP.png")
-const _FRIEND_DOWN := preload("res://assets/gui/friends/Frnds_Btn_DN.png")
-const _FRIEND_HOVER := preload("res://assets/gui/friends/Frnds_Btn_RLVR.png")
 
 # suit_detail_panel avatar_panel bounds, then geom_scale 0.21 and geom_pos z 0.02.
 const _FRAME := Vector2(1.1, 0.525)
 const _CARD_SIZE := Vector2(2.4, 4.4) * 0.21
 const _CARD_SHIFT := Vector2(-0.1, -0.1) * 0.21 + Vector2(0.0, 0.02)
+const _HEAD_VIEW := 2.2
+# Model space to the card: up is +Y and the face looks at the camera (+Z).
+const _TO_CARD := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
 const _BODY := ["legs", "hands", "torso", "arms", "node", "CorpIcon"]
 
 var _open := false
@@ -34,8 +34,6 @@ var _level_label: Label
 var _dept_label: Label
 var _icon: TextureRect
 var _close: Button
-var _friend: TextureButton
-var _friend_label: Label
 
 
 func _ready() -> void:
@@ -122,7 +120,10 @@ func _build() -> void:
 	_head = Node3D.new()
 	_stage.add_child(_head)
 	_camera = Camera3D.new()
-	_camera.fov = 32.0
+	# The original card is flat, with no perspective. A head whose longest
+	# side is 1 fills 1 / _HEAD_VIEW of the picture.
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = _HEAD_VIEW
 	_camera.current = true
 	_stage.add_child(_camera)
 	_head_view = TextureRect.new()
@@ -152,32 +153,6 @@ func _build() -> void:
 	_close.add_theme_stylebox_override("pressed", empty)
 	_close.add_theme_stylebox_override("focus", empty)
 	add_child(_close)
-	# ToonAvatarPanel's Friends button. Same art as the friends list's add-a-toon button.
-	_friend = TextureButton.new()
-	_friend.texture_normal = _FRIEND_UP
-	_friend.texture_pressed = _FRIEND_DOWN
-	_friend.texture_hover = _FRIEND_HOVER
-	_friend.ignore_texture_size = true
-	_friend.stretch_mode = TextureButton.STRETCH_SCALE
-	_friend.focus_mode = Control.FOCUS_NONE
-	_friend.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_friend.pressed.connect(_ask_friend)
-	_friend.mouse_entered.connect(func() -> void: _paint_friend(Color(1, 1, 0.5)))
-	_friend.mouse_exited.connect(func() -> void: _paint_friend(Color.WHITE))
-	_friend.button_down.connect(func() -> void: _paint_friend(Color(0.5, 1, 0.5)))
-	_friend.button_up.connect(func() -> void: _paint_friend(Color(1, 1, 0.5)))
-	ToonGui.button_sounds(_friend)
-	add_child(_friend)
-	_friend_label = Label.new()
-	_friend_label.text = "Friends"
-	_friend_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_friend_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_friend_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_friend_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_friend_label.gui_input.connect(_on_friend_label)
-	_friend_label.mouse_entered.connect(func() -> void: _paint_friend(Color(1, 1, 0.5)))
-	_friend_label.mouse_exited.connect(func() -> void: _paint_friend(Color.WHITE))
-	add_child(_friend_label)
 
 
 func _suit_label() -> Label:
@@ -198,17 +173,14 @@ func _layout() -> void:
 	var frame_x := maxf(_FRAME.x, edge - 0.02 - _CARD_SIZE.x * 0.5 - _CARD_SHIFT.x)
 	var frame := Vector2(frame_x, _FRAME.y)
 	ToonGui.place(_card, view, frame.x + _CARD_SHIFT.x, frame.y + _CARD_SHIFT.y, _CARD_SIZE.x, _CARD_SIZE.y)
-	# The head sits on the frame origin. SuitAvatarPanel scales it so its
-	# longest side is 0.3.
-	_place(view, frame, _head_view, 0.0, 0.02, 0.3, 0.3)
+	# The neck joint sits on the frame origin. SuitAvatarPanel scales the
+	# head so its longest side is 0.3.
+	_place(view, frame, _head_view, 0.0, 0.0, 0.3 * _HEAD_VIEW, 0.3 * _HEAD_VIEW)
 	_place(view, frame, _name_label, 0.0125, 0.36, 0.36, 0.1)
 	_place(view, frame, _level_label, 0.0, -0.1, 0.4, 0.07)
 	_place(view, frame, _icon, 0.0, -0.175, 0.139, 0.139)
 	_place(view, frame, _dept_label, 0.0, -0.28, 0.4, 0.07)
 	_place(view, frame, _close, 0.0, -0.36, 0.28, 0.07)
-	# Sits in the gap under the name. text_pos (0.06, -0.02), left aligned, like the toon card.
-	_place(view, frame, _friend, -0.103, 0.24, 0.09, 0.09)
-	_place(view, frame, _friend_label, 0.057, 0.22, 0.2, 0.06)
 	var unit := view.y * 0.5
 	var face := ToonGui.suit_font()
 	ToonGui.style_label(_name_label, Color.BLACK, int(unit * 0.047), Color.WHITE, maxi(int(unit * 0.004), 1))
@@ -223,31 +195,6 @@ func _layout() -> void:
 	_close.add_theme_color_override("font_color", Color.BLACK)
 	_close.add_theme_color_override("font_hover_color", Color(1, 0, 0))
 	_close.add_theme_color_override("font_pressed_color", Color(0.5, 0, 0))
-	var impress := ToonGui.font()
-	if impress:
-		_friend_label.add_theme_font_override("font", impress)
-	ToonGui.style_label(_friend_label, Color.WHITE, int(unit * 0.05), Color(0.1, 0.25, 0.55), maxi(int(unit * 0.006), 1))
-
-
-func _ask_friend() -> void:
-	var hud := get_parent()
-	if hud == null:
-		return
-	var friends := hud.get_node_or_null("FriendsList") as FriendsList
-	if friends != null:
-		friends.offer_cog(_name_label.text)
-
-
-func _on_friend_label(event: InputEvent) -> void:
-	var mouse := event as InputEventMouseButton
-	if mouse == null or not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
-		return
-	_friend_label.accept_event()
-	_ask_friend()
-
-
-func _paint_friend(color: Color) -> void:
-	_friend_label.add_theme_color_override("font_color", color)
 
 
 func _place(view: Vector2, frame: Vector2, control: Control, x: float, z: float, width: float, height: float) -> void:
@@ -256,38 +203,53 @@ func _place(view: Vector2, frame: Vector2, control: Control, x: float, z: float,
 
 func _mount_head(actor: Node3D) -> void:
 	_clear_head()
-	for node in actor.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if mesh == null or mesh.mesh == null or _BODY.has(String(mesh.name)):
+	# avatar.headParts: only what is fixed to the head joint. The fly-in
+	# propeller stays parented there after it hides, and is not a head part.
+	var joint := actor.find_child("joint_head", true, false) as Node3D
+	if joint != null:
+		_copy_parts(joint, joint.global_transform.affine_inverse(), Transform3D(_TO_CARD))
+	if _head.get_child_count() == 0:
+		# No separate head. The actor itself faces -Z, so turn it around.
+		_copy_parts(actor, actor.global_transform.affine_inverse(), Transform3D(Basis(Vector3.UP, PI)))
+		_frame_head(true)
+		return
+	_frame_head(false)
+
+
+func _copy_parts(node: Node, to_origin: Transform3D, turn: Transform3D) -> void:
+	for child in node.get_children():
+		var part := String(child.name)
+		if part == "Propeller" or part == "HealthLight" or _BODY.has(part):
 			continue
-		var copy := mesh.duplicate() as MeshInstance3D
-		copy.transform = actor.global_transform.affine_inverse() * mesh.global_transform
-		_head.add_child(copy)
-	_frame_head()
+		var mesh := child as MeshInstance3D
+		if mesh != null and mesh.mesh != null and mesh.visible:
+			var copy := MeshInstance3D.new()
+			copy.mesh = mesh.mesh
+			copy.material_override = mesh.material_override
+			for index in mesh.get_surface_override_material_count():
+				copy.set_surface_override_material(index, mesh.get_surface_override_material(index))
+			copy.transform = turn * to_origin * mesh.global_transform
+			_head.add_child(copy)
+		_copy_parts(child, to_origin, turn)
 
 
-func _frame_head() -> void:
+func _frame_head(centered: bool) -> void:
 	var merged := AABB()
 	var found := false
 	for node in _head.get_children():
 		var mesh := node as MeshInstance3D
-		if mesh == null:
-			continue
 		var box := mesh.transform * mesh.get_aabb()
 		merged = box if not found else merged.merge(box)
 		found = true
 	if not found:
 		return
-	var center := merged.get_center()
-	for node in _head.get_children():
-		var mesh := node as MeshInstance3D
-		mesh.position -= center
-	var biggest := maxf(merged.size.x, maxf(merged.size.y, merged.size.z))
-	if biggest < 0.001:
-		biggest = 1.0
+	var biggest := maxf(merged.get_longest_axis_size(), 0.001)
 	_head.scale = Vector3.ONE / biggest
 	_head.rotation = Vector3.ZERO
-	_camera.position = Vector3(0.0, 0.05, 2.15)
+	_head.position = Vector3.ZERO
+	if centered:
+		_head.position = Vector3(0.0, 0.5, 0.0) - merged.get_center() / biggest
+	_camera.position = Vector3(0.0, 0.0, 4.0)
 	_camera.rotation = Vector3.ZERO
 
 

@@ -24,7 +24,7 @@ const _FLY_SPEED := 36.0
 const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 137\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 137\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -209,7 +209,7 @@ const _USAGE := {
 	"beans": "~beans 100",
 	"minigame": "~mg maze, or ~mg random",
 	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky laser, ~suit flunky waiter",
-	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice",
+	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice",
 	"freebldg": "~freebldg",
 	"gm": "~togglegm, or ~setgm 1",
 	"districts": "~districts",
@@ -1816,7 +1816,7 @@ static func _spawn_building(scene: Node, args: PackedStringArray) -> String:
 	if suits == null or buildings == null or body == null or not suits.has_method("spawn_building"):
 		return "Cog buildings can only be spawned on a street."
 	if args.is_empty():
-		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice."
+		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice."
 	return String(suits.call("spawn_building", " ".join(args), body.global_position))
 
 

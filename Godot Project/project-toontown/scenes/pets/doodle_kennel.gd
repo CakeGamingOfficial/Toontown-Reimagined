@@ -3,6 +3,7 @@ extends RefCounted
 ## One doodle per toon, the way DistributedToon.hasPet is one pet. The record
 ## is the name chosen in the pet shop and the nine PetDNA fields.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://doodle.json"
 
 static var _loaded := false
@@ -108,9 +109,9 @@ static func _ensure() -> void:
 	_slots.resize(ToonRoster.SLOT_COUNT)
 	for index in _slots.size():
 		_slots[index] = {}
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed = JSON.parse_string(_SAFE.read(_PATH))
 	if not (parsed is Dictionary):
 		return
 	var saved: Array = (parsed as Dictionary).get("slots", [])
@@ -120,7 +121,4 @@ static func _ensure() -> void:
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": _slots}))
+	_SAFE.write(_PATH, JSON.stringify({"slots": _slots}))

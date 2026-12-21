@@ -5,6 +5,7 @@ extends Control
 ## A part you do not have yet is the dashed hole. The dial is the promotion
 ## meter for the suit you are wearing in that department.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _DIR := "res://assets/gui/shticker/disguise/"
 const _SAVE := "user://cog_disguise.json"
 ## The file is one record per toon. Older saves kept a single suit for the
@@ -806,8 +807,8 @@ static func _write_disk(record: Dictionary) -> void:
 static func _ensure_book() -> void:
 	if not _book_loaded:
 		_book_loaded = true
-		if FileAccess.file_exists(_SAVE):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_SAVE))
+		if _SAFE.has(_SAVE):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_SAVE))
 			if parsed is Dictionary:
 				_book = parsed
 	_claim_legacy()
@@ -836,11 +837,7 @@ static func _claim_legacy() -> void:
 
 
 static func _write_book() -> void:
-	var file := FileAccess.open(_SAVE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
-	file.close()
+	_SAFE.write(_SAVE, JSON.stringify(_book))
 
 
 ## A deleted or replaced toon takes their cog suit with them.

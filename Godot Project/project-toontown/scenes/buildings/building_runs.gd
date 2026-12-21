@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 
 func board(district: int, slug: String, block: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	_ensure_catalog()
-	if not ToonNet.is_authority() or peer < 0 or block == 0:
+	if not ToonNet.is_authority() or peer < 0 or block == 0 or hp <= 0:
 		return
 	var building := _building(district, slug, block)
 	if building.is_empty() or String(building.get("state", "")) == "clearing":
@@ -104,6 +104,7 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"slug": slug,
 			"block": block,
 			"track": String(building.get("track", "c")),
+			"mix": String(building.get("mix", "")),
 			"difficulty": int(building.get("difficulty", 0)),
 			"floors": maxi(int(building.get("floors", 1)), 1),
 			"cogdo": bool(building.get("cogdo", false)),
@@ -472,7 +473,7 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 
 
 func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -> Dictionary:
-	var cog := _invade(String(run.get("track", "c")), int(run.get("district", 0)), level)
+	var cog := _invade(StreetSuits.row_track(run), int(run.get("district", 0)), level)
 	if cog.is_empty():
 		return {}
 	var row := {

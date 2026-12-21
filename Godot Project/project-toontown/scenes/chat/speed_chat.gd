@@ -9,6 +9,7 @@ extends Control
 signal menu_opened
 signal phrase_said(text: String)
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _UP := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_UP.png")
 const _DOWN := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_DN.png")
 const _HOVER := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_RLVR.png")
@@ -1243,22 +1244,16 @@ func _stored_record() -> Dictionary:
 
 
 func _read_logs() -> Dictionary:
-	if not FileAccess.file_exists(_LOG_PATH):
+	if not _SAFE.has(_LOG_PATH):
 		return {}
-	var file := FileAccess.open(_LOG_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_LOG_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
 
 
 func _write_logs(saved: Dictionary) -> void:
-	var file := FileAccess.open(_LOG_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(saved))
+	_SAFE.write(_LOG_PATH, JSON.stringify(saved))
 
 
 func _on_console() -> void:

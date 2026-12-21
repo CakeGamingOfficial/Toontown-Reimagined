@@ -963,7 +963,10 @@ func _hurt(amount: int, key: String) -> void:
 		return
 	_leaving = true
 	var tasks := ToonTasks.for_selected()
-	var hood := 0 if tasks == null else tasks.return_hood()
+	var place := get_tree().current_scene
+	var hood := 0 if place == null else _PLACES.sad_home(place.scene_file_path, 0)
+	if hood == 0 and tasks != null:
+		hood = tasks.playground_hood()
 	if hood == 0:
 		hood = _PLACES.TTC
 	_ARRIVAL.went_sad = true

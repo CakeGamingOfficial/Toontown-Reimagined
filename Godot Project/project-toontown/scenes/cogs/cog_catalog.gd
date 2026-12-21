@@ -4,6 +4,7 @@ extends RefCounted
 ## The cog list from assets/cogs/catalog.json, with developer edits from
 ## user://dev_cogs.json laid on top. The catalog file itself is left as shipped.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _FILE := "res://assets/cogs/catalog.json"
 const _EDITS := "user://dev_cogs.json"
 
@@ -83,9 +84,9 @@ static func _ensure() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
 	if parsed is Dictionary:
 		_book = parsed
-	if not FileAccess.file_exists(_EDITS):
+	if not _SAFE.has(_EDITS):
 		return
-	var edits: Variant = JSON.parse_string(FileAccess.get_file_as_string(_EDITS))
+	var edits: Variant = JSON.parse_string(_SAFE.read(_EDITS))
 	if typeof(edits) != TYPE_DICTIONARY:
 		return
 	_edits = edits
@@ -126,9 +127,7 @@ static func _write() -> void:
 	for code in _removed.keys():
 		removed.append(String(code))
 	_edits["removed"] = removed
-	var file := FileAccess.open(_EDITS, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_edits, "\t"))
+	_SAFE.write(_EDITS, JSON.stringify(_edits, "\t"))
 	ToonNet.share_dev("cogs", {"cogs": _edits.get("cogs", []), "removed": removed})
 
 

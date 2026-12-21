@@ -4,6 +4,7 @@ extends RefCounted
 ## Six toon slots, saved on this machine. There is no account server yet,
 ## so Pick a Toon reads and writes user://toons.json.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const SLOT_COUNT := 6
 const _PATH := "user://toons.json"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -108,12 +109,9 @@ static func _ensure() -> void:
 	_loaded = true
 	_slots = []
 	_slots.resize(SLOT_COUNT)
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	_selected = int(parsed.get("selected", -1))
@@ -149,7 +147,4 @@ static func _save() -> void:
 			stored.append((slot as ToonStyle).to_dict())
 		else:
 			stored.append(null)
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"selected": _selected, "slots": stored}, "  "))
+	_SAFE.write(_PATH, JSON.stringify({"selected": _selected, "slots": stored}, "  "))

@@ -5,6 +5,7 @@ extends RefCounted
 ## toon-up, trap, lure, sound, throw, squirt, drop. Level 0 of throw is the
 ## Cupcake and level 0 of squirt is the Squirting Flower.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const TRACK_COUNT := 7
 const LEVEL_COUNT := 7
 const TOON_UP := 0
@@ -554,8 +555,8 @@ static func _gag_edit(track: int, level: int) -> Dictionary:
 static func _gag_table() -> Dictionary:
 	if not _gag_edits_ready:
 		_gag_edits_ready = true
-		if FileAccess.file_exists(_GAG_EDITS):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_GAG_EDITS))
+		if _SAFE.has(_GAG_EDITS):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_GAG_EDITS))
 			if typeof(parsed) == TYPE_DICTIONARY:
 				_gag_edits = parsed
 	var snap := ToonNet.latest("dev:gags")
@@ -566,9 +567,7 @@ static func _gag_table() -> Dictionary:
 
 
 static func _write_gag_edits() -> void:
-	var file := FileAccess.open(_GAG_EDITS, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_gag_edits, "\t"))
+	_SAFE.write(_GAG_EDITS, JSON.stringify(_gag_edits, "\t"))
 	ToonNet.share_dev("gags", {"edits": _gag_edits})
 
 
@@ -794,11 +793,8 @@ func save() -> void:
 		"organic": organic_levels(),
 	}
 	root["slots"] = slots
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
+	if not _SAFE.write(_PATH, JSON.stringify(root)):
 		return
-	file.store_string(JSON.stringify(root))
-	file.close()
 	ToonNet.keep_toon()
 
 
@@ -856,12 +852,9 @@ func _load() -> void:
 
 
 func _read_file() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {}
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var text := file.get_as_text()
+	var text := _SAFE.read(_PATH)
 	if text.is_empty():
 		return {}
 	var parsed: Variant = JSON.parse_string(text)

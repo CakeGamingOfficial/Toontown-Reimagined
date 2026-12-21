@@ -19,6 +19,26 @@ const _FIELD := preload("res://assets/buildings/field_office/office.glb")
 const _FIELD_SIGN := preload("res://assets/buildings/field_office/sign.glb")
 const _FIELD_ELEVATOR := preload("res://assets/buildings/field_office/elevator.glb")
 const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
+## Buildings shared by several departments. These never take a street on their
+## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order.
+const _MIXED := {
+	"cl": "res://assets/buildings/multi/lawbot-bossbot-v4.glb",
+	"cm": "res://assets/buildings/multi/cashbot-bossbot-v4.glb",
+	"cs": "res://assets/buildings/multi/sellbot-bossbot-v4.glb",
+	"lm": "res://assets/buildings/multi/cashbot-lawbot-v4.glb",
+	"ls": "res://assets/buildings/multi/sellbot-lawbot-v4.glb",
+	"ms": "res://assets/buildings/multi/sellbot-cashbot-v4.glb",
+	"clms": "res://assets/buildings/multi/four-department-v2.glb",
+}
+## The flats beside a shared building. Same five heights and names as suit_walls.
+const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
+const _MIXED_LIGHTS := preload("res://scenes/buildings/cog_elevator_floor_lights.gd")
+## The models are built at about a third of street size.
+const _MIXED_TALL := 3.0
+const _MIXED_THIN := 0.75
+## How far each building's wings sit behind its elevator, in street units. The
+## flats beside the lot are only 1 to 3 behind it, so they cut through the wings.
+const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0}
 const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
@@ -55,6 +75,7 @@ const _TOTAL_TIME := 8.0
 const _INIT_HEIGHT := 125.0
 
 static var _wall_source: Node3D
+static var _mixed_wall_source: Node3D
 static var _door_source: Node3D
 static var _cogdo_source: Node3D
 
@@ -65,6 +86,7 @@ var district_id := -1
 
 var _landmarks: Dictionary = {}
 var _shown: Dictionary = {}
+static var _leaf_shader: Shader
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
 var _heard: Dictionary = {}
@@ -245,7 +267,7 @@ func _signature(rows: Array) -> String:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
-		parts.append("%s:%s:%s:%s:%s" % [row.get("block", 0), row.get("state", ""), row.get("since", 0), row.get("floors", 0), row.get("track", "")])
+		parts.append("%s:%s:%s:%s:%s%s" % [row.get("block", 0), row.get("state", ""), row.get("since", 0), row.get("floors", 0), row.get("track", ""), row.get("mix", "")])
 	return "|".join(parts) + "#" + _HOLIDAYS.invasion_sig(district_id)
 
 
@@ -272,6 +294,33 @@ static func track_named(raw: String) -> String:
 			return "s"
 		_:
 			return ""
+
+
+## "sellbot cashbot", "sellbot-cashbot" or "all". Empty when the words do not
+## name a building that exists.
+static func mixed_key(words: PackedStringArray) -> String:
+	var found := {}
+	for word in words:
+		if word.to_lower() in ["all", "four", "every", "multi"]:
+			return "clms"
+		var track := track_named(word)
+		if track != "":
+			found[track] = true
+	var key := ""
+	for track in _DEPTS:
+		if found.has(track):
+			key += track
+	return key if _MIXED.has(key) else ""
+
+
+static func mixed_name(mix: String) -> String:
+	if mix == "clms":
+		return "four-department"
+	var names: PackedStringArray = []
+	# Sellbot first, the way the models are named.
+	for index in range(mix.length() - 1, -1, -1):
+		names.append(dept_name(mix.substr(index, 1)))
+	return "/".join(names)
 
 
 static func dept_name(track: String) -> String:
@@ -362,6 +411,10 @@ func _sync(rows: Array) -> void:
 		var elapsed := _elapsed(int(row.get("since", 0)))
 		var dropping := state == "becoming" and elapsed < _TOTAL_TIME
 		if state == "clearing":
+			var coming := String(row.get("mix", ""))
+			if _MIXED.has(coming):
+				# Read the model while the shop empties, not on the frame it drops.
+				ResourceLoader.load_threaded_request(String(_MIXED[coming]))
 			_show_shop(landmark)
 			landmark.set_meta("suit_approaching", true)
 			_drop_actor(block)
@@ -492,12 +545,24 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	var office := bool(row.get("cogdo", false))
 	var track := _face_track(row)
 	# A field office is tt_m_ara_cbe_fieldOfficeMoverShaker, not a department tower.
+	var mix := String(row.get("mix", ""))
+	if not _MIXED.has(mix):
+		mix = ""
 	var kind := "field" if office else track
+	if mix != "":
+		kind = "mix_" + mix
 	var have: Variant = _actors.get(block)
 	if have is Node3D and is_instance_valid(have) and String((have as Node).get_meta("dept", "")) == kind:
 		return have
 	if have != null:
 		_drop_actor(block)
+	if mix != "":
+		var tower := _mixed_tower(landmark, row, mix)
+		if tower != null:
+			tower.set_meta("dept", kind)
+			_suit_flats(landmark, tower)
+			_actors[block] = tower
+		return tower
 	var model: PackedScene = _FIELD if office else _model(track)
 	if model == null:
 		return null
@@ -554,6 +619,173 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	return building
 
 
+## A building shared by several departments. The model brings its own elevator,
+## doors and floor lights. They are hung on an "elevator" node that uses the
+## street elevator's axes and size (X across, Y in, Z up, leaves 4 wide), so
+## boarding, the camera and the doors work the same as on any cog building.
+func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
+	var packed := load(String(_MIXED[mix])) as PackedScene
+	if packed == null:
+		return null
+	var holder := _holder()
+	# An ordinary tower on this lot says where the door belongs and how wide it is.
+	var probe := _SALES.instantiate() as Node3D
+	holder.add_child(probe)
+	probe.global_transform = _suit_slot(landmark).global_transform
+	_drop_import_spin(probe)
+	if String(landmark.name).to_lower().contains("animated_building"):
+		var squeezed := probe.scale
+		squeezed.x = 0.543667
+		probe.scale = squeezed
+	var probe_door := _find(probe, "door_origin")
+	var lot_door := probe_door.global_transform if probe_door != null else probe.global_transform
+	probe.free()
+	var out := -lot_door.basis.y
+	out.y = 0.0
+	out = out.normalized() if out.length_squared() > 0.0001 else Vector3.BACK
+	var tower := Node3D.new()
+	tower.name = "CogBuilding%d" % int(row.get("block", 0))
+	holder.add_child(tower)
+	var model := packed.instantiate() as Node3D
+	model.name = "Model"
+	tower.add_child(model)
+	var threshold := _find_exact(model, "ElevatorThreshold")
+	var left := _find_exact(model, "Door_L")
+	var right := _find_exact(model, "Door_R")
+	if threshold == null or left == null or right == null:
+		tower.free()
+		return null
+	# Keep the 8 x 9 opening identical on every lot. Align the full threshold, including lateral offset.
+	var upright := Basis(Vector3.UP.cross(out), Vector3.UP, out)
+	var fit_basis := upright.scaled(Vector3.ONE * _MIXED_TALL)
+	var forward := _mixed_forward(landmark, lot_door.origin, out, float(_MIXED_WINGS.get(mix, 0.0)))
+	tower.global_transform = Transform3D(fit_basis, lot_door.origin + out * forward + Vector3.UP * 0.06 - fit_basis * threshold.position)
+	var half_opening := 4.0 / _MIXED_TALL
+	var car := Node3D.new()
+	car.name = "elevator"
+	tower.add_child(car)
+	var unit := 1.0 / _MIXED_TALL
+	car.transform = Transform3D(Basis(Vector3(unit, 0, 0), Vector3(0, 0, -unit), Vector3(0, unit, 0)), threshold.position)
+	for side in [[left, "left-door", "DoorOpen_L"], [right, "right-door", "DoorOpen_R"]]:
+		var leaf_node := side[0] as Node3D
+		var tucked := _find_exact(model, String(side[2])) as Node3D
+		var slider := Node3D.new()
+		slider.name = String(side[1])
+		car.add_child(slider)
+		var closed_world := leaf_node.global_position
+		leaf_node.reparent(slider, true)
+		var open_offset := Vector3.ZERO
+		if tucked != null:
+			open_offset = car.to_local(tucked.global_position) - car.to_local(closed_world)
+		slider.set_meta("mixed_open_offset", open_offset)
+		_trim_leaf(leaf_node as MeshInstance3D, car, 4.6)
+	car.set_meta("mixed_model", model)
+	tower.set_meta("elevator", car)
+	_floors(car, int(row.get("floors", 1)))
+	var story := int(row.get("story", -1))
+	_show_story(car, story)
+	_set_doors(car, story >= 0)
+	var marker := Node3D.new()
+	marker.name = "door_origin"
+	tower.add_child(marker)
+	marker.global_transform = Transform3D(lot_door.basis, car.global_position)
+	_quiet(model)
+	_mixed_solid(tower, model, threshold.position, half_opening)
+	for node in model.find_children("*", "AnimationPlayer", true, false):
+		var player := node as AnimationPlayer
+		for clip in player.get_animation_list():
+			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			player.play(clip)
+	tower.set_meta("rest", tower.global_transform)
+	tower.set_meta("rest_scale", tower.scale)
+	return tower
+
+
+## Steps a shared building out until its wings stand in front of the flats beside
+## it. The front flat on the block decides how far.
+func _mixed_forward(landmark: Node3D, door: Vector3, out: Vector3, wings: float) -> float:
+	_remember_block(landmark)
+	if not landmark.has_meta("block_nodes"):
+		return 0.0
+	var side := Vector3.UP.cross(out)
+	var front := -INF
+	for item in landmark.get_meta("block_nodes"):
+		if not (item is Node3D) or item == landmark:
+			continue
+		if not (item as Node).has_meta("cog_walls"):
+			capture_flat(item as Node3D)
+		for slot in (item as Node).get_meta("cog_walls", []):
+			var wall: Transform3D = slot["xform"]
+			var near := wall.origin - door
+			var far := wall * Vector3(1.0, 0.0, 0.0) - door
+			# Only a flat facing the street, beside this building.
+			if absf(near.dot(out) - far.dot(out)) > 1.0 or absf(near.dot(out)) > 5.0:
+				continue
+			if minf(absf(near.dot(side)), absf(far.dot(side))) > 24.0:
+				continue
+			front = maxf(front, near.dot(out))
+	if front == -INF:
+		return 0.0
+	return clampf(front + wings + 1.0, 0.0, 7.0)
+
+
+## Some of these elevators are slimmer than their open doors. Whatever slides
+## past the door frame is not drawn, so it never sticks out of the building.
+func _trim_leaf(leaf: MeshInstance3D, car: Node3D, reach: float) -> void:
+	if leaf == null or leaf.mesh == null:
+		return
+	if _leaf_shader == null:
+		_leaf_shader = Shader.new()
+		_leaf_shader.code = "shader_type spatial;\nrender_mode cull_disabled;\nuniform vec4 tint : source_color;\nuniform float metal;\nuniform float rough;\nuniform vec3 middle;\nuniform vec3 side;\nuniform float reach;\nvarying vec3 spot;\nvoid vertex() { spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\nvoid fragment() {\n\tif (abs(dot(spot - middle, side)) > reach) { discard; }\n\tALBEDO = tint.rgb;\n\tMETALLIC = metal;\n\tROUGHNESS = rough;\n}"
+	for surface in leaf.mesh.get_surface_count():
+		var was := leaf.mesh.surface_get_material(surface) as BaseMaterial3D
+		if was == null:
+			continue
+		var mat := ShaderMaterial.new()
+		mat.shader = _leaf_shader
+		mat.set_shader_parameter("tint", was.albedo_color)
+		mat.set_shader_parameter("metal", was.metallic)
+		mat.set_shader_parameter("rough", was.roughness)
+		mat.set_shader_parameter("middle", car.global_position)
+		mat.set_shader_parameter("side", car.global_basis.x.normalized())
+		mat.set_shader_parameter("reach", reach)
+		leaf.set_surface_override_material(surface, mat)
+
+
+## Solid on both sides of the doorway, above it and behind the car.
+func _mixed_solid(tower: Node3D, model: Node3D, door: Vector3, leaf: float) -> void:
+	var facade := _find_exact(model, "Facade") as MeshInstance3D
+	if facade == null:
+		return
+	var box := facade.transform * facade.get_aabb()
+	var size := tower.global_basis.get_scale()
+	var body := StaticBody3D.new()
+	body.name = "LandmarkSolid"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	# The tower is stretched. A solid must not be, so it stands on its own.
+	body.top_level = true
+	tower.add_child(body)
+	body.global_transform = tower.global_transform.orthonormalized()
+	var front := door.z
+	var back := box.position.z
+	var parts: Array[AABB] = [
+		AABB(Vector3(box.position.x, 0, back), Vector3(door.x - leaf - box.position.x, box.size.y, front - back)),
+		AABB(Vector3(door.x + leaf, 0, back), Vector3(box.end.x - door.x - leaf, box.size.y, front - back)),
+		AABB(Vector3(door.x - leaf, 3.0, back), Vector3(leaf * 2.0, box.size.y - 3.0, front - back)),
+		AABB(Vector3(door.x - leaf, 0, back), Vector3(leaf * 2.0, 3.0, front - 2.0 - back)),
+	]
+	for part in parts:
+		if part.size.x <= 0.01 or part.size.y <= 0.01 or part.size.z <= 0.01:
+			continue
+		var shape := CollisionShape3D.new()
+		var solid := BoxShape3D.new()
+		solid.size = part.size * size
+		shape.shape = solid
+		shape.position = part.get_center() * size
+		body.add_child(shape)
+
+
 ## DNAFlatBuilding.setup_suit_flat_building. Each toon wall becomes the suit
 ## wall of that story, and a wall that had a joke door gets suit_door centered
 ## on it. The pieces ride down with the tower. The toon flat hides when it lands.
@@ -593,6 +825,10 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 		# DNA stores these as wall_cogdo_build, beside the suit wall of that story.
 		wanted = wanted.replace("wall_suit_build", "wall_cogdo_build")
 		library = _cogdo_source
+	elif String(tower.get_meta("dept", "")).begins_with("mix_"):
+		if _mixed_wall_source == null:
+			_mixed_wall_source = _MIXED_WALLS.instantiate() as Node3D
+		library = _mixed_wall_source
 	var source := _find_static(library, wanted)
 	if source == null:
 		return
@@ -601,6 +837,8 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 		return
 	tower.add_child(piece)
 	var xform: Transform3D = slot["xform"]
+	if tower.has_meta("elevator") and library == _mixed_wall_source:
+		xform = _clear_of_car(tower, xform)
 	piece.global_transform = xform
 	_use_vertex_colors(piece)
 	_quiet(piece)
@@ -622,6 +860,37 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 	_quiet(door)
 	_black_door(door)
 	_front_piece(door, 3)
+
+
+## A few lots have a flat that reaches across the doorway. End it at the edge of
+## the elevator, or it stands inside the car. The building hides the cut.
+func _clear_of_car(tower: Node3D, wall: Transform3D) -> Transform3D:
+	var car := tower.get_meta("elevator") as Node3D
+	var side := tower.global_basis.x.normalized()
+	var out := tower.global_basis.z.normalized()
+	var near := wall.origin - car.global_position
+	if absf(wall.basis.x.dot(out)) > 1.0 or absf(near.dot(out)) > 14.0:
+		return wall
+	var from := near.dot(side)
+	var span := wall.basis.x.dot(side)
+	var to := from + span
+	# The Sellbot/Lawbot front has gaps between its columns, so end it farther out.
+	var edge := 11.0 if String(tower.get_meta("dept", "")) == "mix_ls" else 5.5
+	if absf(span) < 0.1 or maxf(from, to) <= -edge or minf(from, to) >= edge:
+		return wall
+	# Keep the longer end.
+	var keep_right := maxf(from, to) - edge >= -edge - minf(from, to)
+	var cut := edge if keep_right else -edge
+	var inner_is_start := (from < to) == keep_right
+	var at := clampf((cut - from) / span, 0.0, 1.0)
+	var left := 1.0 - at if inner_is_start else at
+	if left < 0.02:
+		left = 0.02
+	var trimmed := wall
+	if inner_is_start:
+		trimmed.origin = wall.origin + wall.basis.x * (1.0 - left)
+	trimmed.basis.x = wall.basis.x * left
+	return trimmed
 
 
 ## The suit door's center card has no texture, so it imports gray. The opening
@@ -1214,6 +1483,9 @@ func _floors(elevator: Node, floors: int) -> void:
 ## -1 is an empty elevator: every bulb stays at LIGHT_OFF.
 func _show_story(elevator: Node, story: int) -> void:
 	var floors := int(elevator.get_meta("floor_count", 1))
+	if elevator.has_meta("mixed_model"):
+		_mixed_lights(elevator.get_meta("mixed_model") as Node3D, floors, story)
+		return
 	var lights: Array[Node] = []
 	_collect_lights(elevator, lights)
 	for light in lights:
@@ -1229,6 +1501,21 @@ func _show_story(elevator: Node, story: int) -> void:
 		if story >= 0 and index == story:
 			color = _LIGHT_ON
 		_paint_bulb(light, color)
+
+
+## The model's own lights: one lit lamp per floor. While toons are inside, only
+## the floor they are on stays bright.
+func _mixed_lights(model: Node3D, floors: int, story: int) -> void:
+	_MIXED_LIGHTS.set_floor_count(model, floors)
+	if story < 0:
+		return
+	for index in floors:
+		var lens := _find_exact(model, "FloorLens%d" % (index + 1)) as MeshInstance3D
+		if lens == null or index == story:
+			continue
+		var dim := StandardMaterial3D.new()
+		dim.albedo_color = Color("6b573b")
+		lens.material_override = dim
 
 
 ## Door the suit-building nametag hangs on. The landmark stands in until the car exists.
@@ -1274,6 +1561,8 @@ func set_doors(block: int, closed: float) -> void:
 		return
 	var elevator: Node = (have as Node).get_meta("elevator")
 	if not is_instance_valid(elevator):
+		return
+	if _move_mixed_elevator_doors(elevator, closed):
 		return
 	var slide := _DOOR_SLIDE * clampf(closed, 0.0, 1.0)
 	var left := _find(elevator, "left-door")
@@ -1334,7 +1623,22 @@ func _paint_bulb(node: Node, color: Color) -> void:
 		_paint_bulb(child, color)
 
 
+func _move_mixed_elevator_doors(elevator: Node, closed: float) -> bool:
+	if not elevator.has_meta("mixed_model"):
+		return false
+	var open_amount := 1.0 - clampf(closed, 0.0, 1.0)
+	for name in ["left-door", "right-door"]:
+		var slider := elevator.get_node_or_null(NodePath(name)) as Node3D
+		if slider != null:
+			var offset: Vector3 = slider.get_meta("mixed_open_offset", Vector3.ZERO)
+			# Clear the jamb first; then slide sideways into the pocket.
+			slider.position = Vector3(offset.x * smoothstep(0.18, 1.0, open_amount), offset.y * smoothstep(0.0, 0.38, open_amount), offset.z * open_amount)
+	return true
+
+
 func _set_doors(elevator: Node, closed: bool) -> void:
+	if _move_mixed_elevator_doors(elevator, 1.0 if closed else 0.0):
+		return
 	var left := _find(elevator, "left-door")
 	if left == null:
 		left = _find(elevator, "left_door")

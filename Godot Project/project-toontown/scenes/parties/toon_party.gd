@@ -7,6 +7,7 @@ extends Node3D
 ## A party lasts PARTY_DURATION, 30 minutes. Cannon, trampoline, catch, tug,
 ## and cog pies pay the original jellybean amounts.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
@@ -860,15 +861,12 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_FILE):
+	if not _SAFE.has(_FILE):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
 	if parsed is Dictionary:
 		_party = parsed
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_FILE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_party))
+	_SAFE.write(_FILE, JSON.stringify(_party))

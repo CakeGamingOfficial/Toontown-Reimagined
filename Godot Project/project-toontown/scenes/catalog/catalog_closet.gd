@@ -7,6 +7,7 @@ extends RefCounted
 ## seat, so a new toon made there must not inherit the last toon's closet.
 ## The toon slot file is left alone, because writing it clears jellybeans and tasks.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://catalog.json"
 const _MAIL := "user://mailbox.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
@@ -358,18 +359,15 @@ static func _ensure_mail() -> void:
 	if _mail_loaded:
 		return
 	_mail_loaded = true
-	if not FileAccess.file_exists(_MAIL):
+	if not _SAFE.has(_MAIL):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_MAIL))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_MAIL))
 	if parsed is Dictionary:
 		_mail = parsed
 
 
 static func _write_mail() -> void:
-	var file := FileAccess.open(_MAIL, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_mail))
+	_SAFE.write(_MAIL, JSON.stringify(_mail))
 
 
 static func catalog_tokens() -> PackedStringArray:
@@ -419,8 +417,8 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if FileAccess.file_exists(_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	if _SAFE.has(_PATH):
+		var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 		if parsed is Dictionary:
 			_book = parsed
 	_ensure_mail()
@@ -457,7 +455,4 @@ static func _rekey_owners() -> void:
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_PATH, JSON.stringify(_book))

@@ -4,6 +4,7 @@ extends RefCounted
 ## the same counters DistributedGolfCourseAI writes, then the cups that come
 ## from that history raise max laff by one and fill the meter.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://golf.json"
 const _ROSTER := preload("res://scenes/toons/toon_roster.gd")
 const _RULES := preload("res://scenes/golf/minigolf_rules.gd")
@@ -280,18 +281,12 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
+	var parsed = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		_rows = parsed
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_rows))
+	_SAFE.write(_PATH, JSON.stringify(_rows))

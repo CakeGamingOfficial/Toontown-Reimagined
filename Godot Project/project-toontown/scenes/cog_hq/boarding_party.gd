@@ -265,6 +265,10 @@ static func take_pull(seen: int) -> Dictionary:
 		return {}
 	if not _members(group).has(ToonNet.peer_id()):
 		return {}
+	# A sad toon is not pulled into a Cog fight with the group.
+	var loadout := ToonLoadout.for_selected()
+	if loadout != null and loadout.hp < 1:
+		return {}
 	return order
 
 

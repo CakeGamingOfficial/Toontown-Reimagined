@@ -3,6 +3,7 @@ extends Node
 ## Street suits keep walking after you leave. Entering a shop or another
 ## street unloads the block, and this holds the population until you come back.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const WALK_SPEED := 4.8
 const FROM_SKY := 6.5
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
@@ -499,6 +500,7 @@ func _cog_building_row(plan: Dictionary, state: String) -> Dictionary:
 		"floors": int(plan.get("floors", 1)),
 		"title": String(plan.get("title", "")),
 		"cogdo": bool(plan.get("cogdo", false)),
+		"mix": String(plan.get("mix", "")),
 		"state": state,
 	}
 
@@ -537,6 +539,7 @@ func start_takeover(district: int, slug: String, plan: Dictionary) -> void:
 		"floors": int(plan.get("floors", 1)),
 		"title": String(plan.get("title", "")),
 		"cogdo": bool(plan.get("cogdo", false)),
+		"mix": String(plan.get("mix", "")),
 		"state": "clearing",
 		"clear_left": _CLEAR_OUT,
 	})
@@ -725,6 +728,13 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, cogs: Ar
 		return staying
 	if phase == 2:
 		return _step_fly(cog, delta, true)
+	if phase == 4:
+		# DanceThenFlyAway. fly is the dance clock until the takeoff.
+		cog["fly"] = float(cog.get("fly", 0.0)) + delta
+		if float(cog["fly"]) >= StreetCog.DANCE_SECONDS:
+			cog["phase"] = 2
+			cog["fly"] = 0.0
+		return true
 	if phase == 3:
 		return _step_enter(cog, delta)
 	var take: Dictionary = cog.get("takeover", {})
@@ -943,8 +953,9 @@ func _queue_building_suits(record: Dictionary, points: Array, route: PackedInt32
 		var door := _door_for(slug, int(row.get("block", 0)))
 		if door.is_empty():
 			return
-		var dest := _return_door(district, slug, String(row.get("track", "c")), door)
-		var cog := _pick_track(record, String(row.get("track", "c")))
+		var track := StreetSuits.row_track(row)
+		var dest := _return_door(district, slug, track, door)
+		var cog := _pick_track(record, track)
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))
@@ -1239,7 +1250,7 @@ func _assign_path(cog: Dictionary, points: Array, route: PackedInt32Array) -> vo
 
 
 func _fresh(cog: Dictionary, points: Array, route: PackedInt32Array, others: Array) -> Dictionary:
-	var slot := _open_slot(route, others)
+	var slot := _open_slot(points, route, others)
 	var ground := _point_at(points, route[slot])
 	return {
 		"cog": cog,
@@ -1261,29 +1272,45 @@ func _fresh(cog: Dictionary, points: Array, route: PackedInt32Array, others: Arr
 	}
 
 
-func _open_slot(route: PackedInt32Array, others: Array) -> int:
+# DistributedSuitPlannerAI.pathCollision: a new Cog may not start where
+# another Cog will be within PATH_COLLISION_BUFFER (5 seconds) either way.
+# At walking speed that is about 24 units, so pick a landing spot at least
+# that far from every other Cog. If the street is too crowded for that,
+# take the spot with the most room.
+const PATH_COLLISION_BUFFER := 5.0
+
+
+func _open_slot(points: Array, route: PackedInt32Array, others: Array) -> int:
 	var count := route.size()
 	if count < 1:
 		return 0
-	var taken := PackedInt32Array()
+	if others.is_empty():
+		return randi() % count
+	var clear := PATH_COLLISION_BUFFER * WALK_SPEED
+	var spots: Array[Vector3] = []
 	for item in others:
 		var other: Dictionary = item
-		taken.append(int(other.get("slot", 0)))
-	if taken.is_empty():
-		return randi() % count
-	var best := 0
-	var best_gap := -1
+		var at := _vec_at(other, "ground", Vector3.ZERO)
+		if int(other.get("phase", 1)) == 1 or not other.has("ground"):
+			at = _vec_at(other, "position", at)
+		spots.append(at)
+	var best := randi() % count
+	var best_gap := -1.0
+	var roomy: Array[int] = []
 	var slot := randi() % count
 	for _step in count:
-		var gap := count
-		for other in taken:
-			var along := absi(slot - int(other))
-			along = mini(along, count - along)
-			gap = mini(gap, along)
+		var here := _point_at(points, route[slot])
+		var gap := INF
+		for at in spots:
+			gap = minf(gap, Vector2(here.x - at.x, here.z - at.z).length())
+		if gap >= clear:
+			roomy.append(slot)
 		if gap > best_gap:
 			best_gap = gap
 			best = slot
 		slot = (slot + 1) % count
+	if not roomy.is_empty():
+		return roomy[randi() % roomy.size()]
 	return best
 
 
@@ -1417,6 +1444,35 @@ func park_cog(district: int, slug: String, cog_id: int, point: Array) -> void:
 		cog["position"] = Vector3(float(point[0]), float(point[1]), float(point[2]))
 		record.erase("sig")
 		_streets[key] = record
+		_publish_street(key)
+		return
+
+
+## A cog that outlasted its battle. It dances where it stands, then leaves.
+## The street on screen owns its suits; any other street is only a record.
+func dance_cog(district: int, slug: String, cog_id: int, point: Array) -> void:
+	var suits := _live_suits()
+	if suits != null and int(suits.get("district_id")) == district and str(suits.get("street_slug")) == slug and bool(suits.get("visuals")):
+		for child in suits.get_children():
+			if int(child.get_meta("do_id", 0)) == cog_id and child.has_method("dance_then_fly"):
+				if not bool(child.get_meta("playback", false)):
+					child.call("dance_then_fly")
+				break
+	var key := _key(district, slug)
+	if not _streets.has(key):
+		return
+	var record: Dictionary = _streets[key]
+	for item in record.get("cogs", []):
+		if not (item is Dictionary) or int((item as Dictionary).get("do_id", 0)) != cog_id:
+			continue
+		var cog: Dictionary = item
+		if point.size() >= 3:
+			cog["position"] = Vector3(float(point[0]), float(point[1]), float(point[2]))
+		cog["ground"] = _vec_at(cog, "position", Vector3.ZERO)
+		cog["phase"] = 4
+		cog["fly"] = 0.0
+		cog["pathed"] = false
+		record.erase("sig")
 		_publish_street(key)
 		return
 
@@ -1571,9 +1627,9 @@ func _live_suits() -> Node:
 
 
 func _load_state() -> void:
-	if not FileAccess.file_exists(_STATE_PATH):
+	if not _SAFE.has(_STATE_PATH):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_STATE_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_STATE_PATH))
 	if not (parsed is Dictionary):
 		return
 	var root: Dictionary = parsed
@@ -1621,11 +1677,7 @@ func _write_state() -> void:
 		buildings[name] = _pack(_blocks[key])
 	if streets.is_empty() and buildings.is_empty():
 		return
-	var file := FileAccess.open(_STATE_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"streets": streets, "buildings": buildings}))
-	file.close()
+	_SAFE.write(_STATE_PATH, JSON.stringify({"streets": streets, "buildings": buildings}))
 
 
 func _unpack_street(raw: Dictionary) -> Dictionary:

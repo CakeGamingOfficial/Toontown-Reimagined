@@ -6,6 +6,7 @@ extends RefCounted
 ## A friend whose id starts with av: is someone in a district. A toon: id is
 ## another toon on this machine. Codes saved here still work while offline.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const MAX_FRIENDS := 50
 const _CODES_PER_DAY := 5
 const _CODE_LIFE := 2 * 24 * 60 * 60
@@ -405,21 +406,19 @@ static func _ensure() -> void:
 		_slots = {}
 		_secrets = []
 		_inbox = {}
-		if FileAccess.file_exists(_PATH):
-			var file := FileAccess.open(_PATH, FileAccess.READ)
-			if file != null:
-				var parsed: Variant = JSON.parse_string(file.get_as_text())
-				if typeof(parsed) == TYPE_DICTIONARY:
-					var body: Dictionary = parsed
-					var stored: Variant = body.get("slots", {})
-					if typeof(stored) == TYPE_DICTIONARY:
-						_slots = stored
-					var secrets: Variant = body.get("secrets", [])
-					if typeof(secrets) == TYPE_ARRAY:
-						_secrets = secrets
-					var inbox: Variant = body.get("inbox", {})
-					if typeof(inbox) == TYPE_DICTIONARY:
-						_inbox = inbox
+		if _SAFE.has(_PATH):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
+			if typeof(parsed) == TYPE_DICTIONARY:
+				var body: Dictionary = parsed
+				var stored: Variant = body.get("slots", {})
+				if typeof(stored) == TYPE_DICTIONARY:
+					_slots = stored
+				var secrets: Variant = body.get("secrets", [])
+				if typeof(secrets) == TYPE_ARRAY:
+					_secrets = secrets
+				var inbox: Variant = body.get("inbox", {})
+				if typeof(inbox) == TYPE_DICTIONARY:
+					_inbox = inbox
 	if not _rekeyed:
 		_rekeyed = _rekey_owners()
 
@@ -545,7 +544,4 @@ static func reset_slot(index: int) -> void:
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": _slots, "secrets": _secrets, "inbox": _inbox}, "  "))
+	_SAFE.write(_PATH, JSON.stringify({"slots": _slots, "secrets": _secrets, "inbox": _inbox}, "  "))

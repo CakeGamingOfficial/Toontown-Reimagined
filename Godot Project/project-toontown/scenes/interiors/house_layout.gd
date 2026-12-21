@@ -3,6 +3,7 @@ extends RefCounted
 ## Where this toon's catalog furniture sits. Anything owned and not placed,
 ## and not in the trash, is in the attic. houseDesign keeps the same three piles.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://house_layout.json"
 const _LIFE := 7 * 24 * 60 * 60
 const _EXTRA := 5
@@ -220,15 +221,12 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		_book = parsed
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_PATH, JSON.stringify(_book))

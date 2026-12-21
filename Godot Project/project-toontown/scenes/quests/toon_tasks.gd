@@ -18,6 +18,7 @@ extends RefCounted
 ## the current tasks use those objectives. Turning a finished task in
 ## assigns whatever it points at next. Minnie's Melodyland follows Daisy Gardens.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const COG := "cog"
 const TROLLEY := "trolley"
 const RECOVER := "recover"
@@ -875,7 +876,7 @@ func note_building(track: String, floors: int, zone: int, helpers: Array = []) -
 		if not _place_ok(info, zone):
 			continue
 		var need := String(info.get("track", "any"))
-		if need != "" and need != "any" and need != dept:
+		if need != "" and need != "any" and not dept.contains(need):
 			continue
 		if floors < int(info.get("floors", 1)):
 			continue
@@ -1653,6 +1654,21 @@ func return_hood() -> int:
 	return 0
 
 
+## Where a sad toon wakes up. Always a playground: a Cog HQ counts as the last
+## place visited, but a sad toon must not land back among the Cogs.
+func playground_hood() -> int:
+	if _playground(last_hood):
+		return last_hood
+	for index in range(visited.size() - 1, -1, -1):
+		if _playground(int(visited[index])):
+			return int(visited[index])
+	return 2000
+
+
+func _playground(hood: int) -> bool:
+	return hood >= 1000 and hood < 10000
+
+
 func _returnable(hood: int) -> bool:
 	return hood >= 1000 and hood != 16000 and hood != 18000
 
@@ -1832,13 +1848,9 @@ func save() -> void:
 		"tracked": tracked_id,
 	}
 	root["slots"] = slots
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
+	if not _SAFE.write(_PATH, JSON.stringify(root)):
 		return
-	file.store_string(JSON.stringify(root))
-	# keep_toon reads this file back. Closing first flushes it; a read while
-	# the write is still open comes back empty and would store a blank journal.
-	file.close()
+	# keep_toon reads this file back, so the write has to be finished first.
 	ToonNet.keep_toon()
 
 
@@ -2262,9 +2274,9 @@ static func _read_quest_file(path: String) -> void:
 static func _read_dev_quests() -> void:
 	_dev_quests = {}
 	_dev_deleted = {}
-	if not FileAccess.file_exists(_DEV_QUESTS):
+	if not _SAFE.has(_DEV_QUESTS):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_DEV_QUESTS))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_DEV_QUESTS))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var root: Dictionary = parsed
@@ -2284,10 +2296,7 @@ static func _write_dev_quests() -> void:
 	var deleted: Array = []
 	for quest_id in _dev_deleted.keys():
 		deleted.append(int(quest_id))
-	var file := FileAccess.open(_DEV_QUESTS, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"quests": quests, "deleted": deleted}, "\t"))
+	_SAFE.write(_DEV_QUESTS, JSON.stringify({"quests": quests, "deleted": deleted}, "\t"))
 
 
 func _money(reward_id: int) -> int:
@@ -2553,12 +2562,9 @@ func _load() -> void:
 
 
 func _read_file() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {}
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var text := file.get_as_text()
+	var text := _SAFE.read(_PATH)
 	if text.is_empty():
 		return {}
 	var parsed: Variant = JSON.parse_string(text)

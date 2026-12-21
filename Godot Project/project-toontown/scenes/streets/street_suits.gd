@@ -949,6 +949,16 @@ static func dress_plan(cog: Dictionary, plan: Dictionary) -> void:
 		dress_waiter(cog)
 
 
+## A building's department. One shared by several gives each cog its own pick.
+static func row_track(row: Dictionary) -> String:
+	var mix := String(row.get("mix", ""))
+	if mix != "":
+		return mix.substr(randi() % mix.length(), 1)
+	return String(row.get("track", "c"))
+
+
+## ~spawnbuilding sellbot cashbot 3 and ~spawnbuilding all 5 make a building
+## shared by several departments. The street never makes one by itself.
 ## ~spawnbuilding sellbot 1 takes the closest toon building and makes it that
 ## many stories of that department. ~spawnbuilding flunky does the same as a
 ## real takeover by that cog. ~spawnbuilding fieldoffice makes a Sellbot Field
@@ -972,6 +982,25 @@ func spawn_building(query: String, near: Vector3) -> String:
 	var track := ""
 	var floors := 0
 	var cog: Dictionary = {}
+	var mix := ""
+	if not field_office:
+		var words := " ".join(args).replace("-", " ").replace("/", " ").replace("+", " ").replace("&", " ").split(" ", false)
+		var depts: PackedStringArray = []
+		for word in words:
+			if word.is_valid_int() or word.to_lower() == "and":
+				continue
+			depts.append(word)
+		var named := 0
+		for word in depts:
+			if String(buildings.call("track_named", word)) != "":
+				named += 1
+		if (named == depts.size() and named > 1) or (depts.size() == 1 and depts[0].to_lower() in ["all", "four", "every", "multi"]):
+			mix = String(buildings.call("mixed_key", depts))
+			if mix == "":
+				return "Name two departments, or ~spawnbuilding all 5 for every department."
+			if words.is_empty() or not words[words.size() - 1].is_valid_int():
+				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
+			args = PackedStringArray([mix.substr(0, 1), words[words.size() - 1]])
 	if field_office:
 		track = "s"
 		floors = 2
@@ -1019,6 +1048,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 		"floors": floors,
 		"title": String(shop.get("title", "")),
 		"cogdo": field_office,
+		"mix": mix,
 	}
 	if not _apply_building("spawn", plan):
 		if field_office:
@@ -1028,6 +1058,8 @@ func spawn_building(query: String, near: Vector3) -> String:
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	if field_office:
 		return "Successfully spawned a Sellbot Field Office."
+	if mix != "":
+		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("mixed_name", mix))]
 	if cog.is_empty():
 		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("dept_name", track))]
 	return "Successfully spawned building with Cog '%s'!" % String(cog.get("name", query))
@@ -1235,8 +1267,9 @@ func _queue_building_suits() -> void:
 		if doors.is_empty():
 			return
 		var door: Dictionary = doors[randi() % doors.size()]
-		var dest := _return_door(String(row.get("track", "c")), door)
-		var cog := _apply_invasion(_pick_track(String(row.get("track", "c"))))
+		var track := row_track(row)
+		var dest := _return_door(track, door)
+		var cog := _apply_invasion(_pick_track(track))
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))

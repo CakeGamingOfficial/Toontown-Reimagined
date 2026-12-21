@@ -5,6 +5,7 @@ extends RefCounted
 ## Jellybean Day, Jellybean Week, and Double Bean Days - Fishing pay double. Every tenth new species is a fishing trophy.
 ## set_rod is what Clarabelle's Cattlelog calls when a pole is delivered.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const MAX := 20
 const TOTAL := 70
 const PER_TROPHY := 10
@@ -297,12 +298,9 @@ static func _ensure() -> void:
 		_tanks[index] = []
 		_albums[index] = {}
 		_rods[index] = 0
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var stored: Array = (parsed as Dictionary).get("slots", [])
@@ -329,8 +327,4 @@ static func _write() -> void:
 	var slots: Array = []
 	for index in ToonRoster.SLOT_COUNT:
 		slots.append({"tank": _tanks[index], "album": _albums[index], "rod": int(_rods[index])})
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": slots}))
-	file.close()
+	_SAFE.write(_PATH, JSON.stringify({"slots": slots}))
