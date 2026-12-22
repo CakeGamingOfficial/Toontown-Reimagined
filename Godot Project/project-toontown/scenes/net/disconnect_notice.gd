@@ -18,6 +18,8 @@ const _LOST := "Your internet connection to the servers has been unexpectedly br
 const _RESET := "The district you were playing on has been reset.  Everyone who was playing on that district has been disconnected.  However, you should be able to connect again and go right back into the game."
 const _AGAIN := "\n\nTry to connect again?"
 const _BOOT_RESET := 153
+const _KICKED := "The owner of this server has removed you from the district."
+const _BOOT_KICKED := 1001
 
 var _root: Control
 var _message: Label
@@ -56,7 +58,11 @@ func _ready() -> void:
 
 
 func show_reason(code: int) -> void:
-	var body := _RESET if code == _BOOT_RESET else _LOST
+	var body := _LOST
+	if code == _BOOT_RESET:
+		body = _RESET
+	elif code == _BOOT_KICKED:
+		body = _KICKED
 	_message.text = body + _AGAIN
 	visible = true
 	_layout()

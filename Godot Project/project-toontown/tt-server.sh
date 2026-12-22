@@ -2,7 +2,8 @@
 # Runs the Toontown district in the background and updates it with one command.
 #
 # Set it up once:   bash "$HOME/tt/tt-server.sh" setup
-# After that:       tt update | start | stop | restart | say | status | log | backup
+# After that:       tt update | start | stop | restart | status | log | backup
+#                    players | say | kick | invasion
 #
 # Godot is found the same way start-server.sh finds it, and that script still
 # does the running. This one adds a service, backups and safe updates around it.
@@ -15,7 +16,8 @@ LOG="${HOME}/toontown-server.log"
 SAVES="${XDG_DATA_HOME:-${HOME}/.local/share}/godot/app_userdata/Toontown-Reimagined"
 BACKUPS="${HOME}/toontown-backups"
 KEEP_BACKUPS=10
-NOTICE="${SAVES}/server_notice.txt"
+ORDER="${SAVES}/server_command.txt"
+ANSWER="${SAVES}/server_reply.txt"
 # How long players get before a stop, unless the command says otherwise.
 DEFAULT_MINUTES=5
 MINUTE="${TT_MINUTE:-60}"
@@ -92,18 +94,31 @@ minutes() {
 	if [ "$1" -eq 1 ]; then echo "1 minute"; else echo "$1 minutes"; fi
 }
 
-# The running district picks this file up, tells everyone, and removes it.
-announce() {
+# Hands the running district one line and prints its answer. The district takes
+# the file away when it is done, so a file that stays means nobody read it.
+order() {
 	is_running || return 1
-	rm -f "$NOTICE"
-	printf '%s\n' "$1" >"${NOTICE}.new" && mv -f "${NOTICE}.new" "$NOTICE" || return 1
+	rm -f "$ORDER" "$ANSWER"
+	printf '%s\n' "$1" >"${ORDER}.new" && mv -f "${ORDER}.new" "$ORDER" || return 1
 	local tries
-	for tries in 1 2 3 4 5 6; do
-		[ -f "$NOTICE" ] || return 0
-		sleep 1
+	for tries in $(seq 24); do
+		if [ ! -f "$ORDER" ]; then
+			cat "$ANSWER" 2>/dev/null
+			rm -f "$ANSWER"
+			return 0
+		fi
+		sleep 0.25
 	done
-	rm -f "$NOTICE"
+	rm -f "$ORDER"
 	return 1
+}
+
+announce() { order "say $1" >/dev/null; }
+
+ask() {
+	need_setup
+	is_running || die "The server is stopped."
+	order "$1" || die "The server did not answer. It may still be starting, or be too old for this command."
 }
 
 # How many toons are on, from what the district printed since it last started.
@@ -319,7 +334,10 @@ usage() {
 	say "  tt stop      stop the server"
 	say "  tt restart   stop it and start it again"
 	say "  tt status    see if it is running, and which version"
+	say "  tt players   see who is online and where"
 	say "  tt say ...   show everyone online a message"
+	say "  tt kick NAME            take someone off the server"
+	say "  tt invasion flunky 500  start a Cog invasion (tt invasion stop ends it)"
 	say "  tt log       watch what it prints (Ctrl+C to leave; the server keeps going)"
 	say "  tt backup    back up everyone's toons now"
 	say ""
@@ -336,11 +354,20 @@ main() {
 		stop) halt "${2:-}" "close" && say "The server is stopped." ;;
 		restart) halt "${2:-}" "restart" && start_server ;;
 		say)
-			need_setup
 			shift
 			[ -n "$*" ] || die "Type a message too. For example: tt say Trolley party at 8"
-			announce "$*" || die "The message did not go out. The server is stopped, or too old to show messages."
-			say "Everyone online was told."
+			ask "say $*"
+			;;
+		players) ask "players" ;;
+		kick)
+			shift
+			[ -n "$*" ] || die "Type the toon's name too. For example: tt kick Flippy"
+			ask "kick $*"
+			;;
+		invasion)
+			shift
+			[ -n "$*" ] || die "Say which Cog too. For example: tt invasion flunky 500, or tt invasion stop"
+			ask "invasion $*"
 			;;
 		status) status ;;
 		log) tail -n 40 -F "$LOG" ;;

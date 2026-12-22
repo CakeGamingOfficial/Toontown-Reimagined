@@ -73,9 +73,13 @@ var _reset_told := false
 var _shutdown_started := false
 var _stop_file := ""
 var _stop_wait := 0.0
-## tt-server.sh leaves one line here for the district to tell everyone.
-const _NEWS := "user://server_notice.txt"
-var _news_wait := 0.0
+## tt-server.sh leaves one line in the first file, and reads the answer in the
+## second once the first is gone.
+const _ORDER := "user://server_command.txt"
+const _ANSWER := "user://server_reply.txt"
+## Not one of the original boot codes. An older game shows its lost-connection text.
+const _BOOT_KICKED := 1001
+var _order_wait := 0.0
 var _vp_idle := 0.0
 var _vp_pub := 0.0
 ## Host unix minus this machine's unix, and the host's local offset from UTC.
@@ -767,9 +771,9 @@ func _become_dedicated() -> void:
 		return
 	_status = "Dedicated server listening on UDP port %d.\nDistricts: %s\n%s\nCtrl+C tells connected toons, then stops the server." % [_port, ", ".join(names), _address_block()]
 	print(_status)
-	# A line left from before this start is old news.
-	if FileAccess.file_exists(_NEWS):
-		DirAccess.remove_absolute(_NEWS)
+	# A line left from before this start is an old order.
+	if FileAccess.file_exists(_ORDER):
+		DirAccess.remove_absolute(_ORDER)
 
 
 func _process(delta: float) -> void:
@@ -780,7 +784,7 @@ func _process(delta: float) -> void:
 		_tick_cj_district(delta)
 		_tick_picnic()
 	_tick_clock(delta)
-	_tick_news(delta)
+	_tick_orders(delta)
 	if _stop_file == "" or _shutdown_started:
 		return
 	_stop_wait -= delta
@@ -795,23 +799,135 @@ func _process(delta: float) -> void:
 	_request_shutdown()
 
 
-## The file goes away once it is read, which tells tt that the line went out.
-func _tick_news(delta: float) -> void:
+func _tick_orders(delta: float) -> void:
 	if not _dedicated or _shutdown_started:
 		return
-	_news_wait -= delta
-	if _news_wait > 0.0:
+	_order_wait -= delta
+	if _order_wait > 0.0:
 		return
-	_news_wait = 1.0
-	if not FileAccess.file_exists(_NEWS):
+	_order_wait = 0.5
+	if not FileAccess.file_exists(_ORDER):
 		return
-	var text := FileAccess.get_file_as_string(_NEWS).replace("\n", " ").strip_edges().left(200)
-	DirAccess.remove_absolute(_NEWS)
-	var social := ToonSocial.live()
-	if text == "" or social == null:
-		return
-	social.announce(text)
-	print("Told everyone: %s" % text)
+	var line := FileAccess.get_file_as_string(_ORDER).replace("\n", " ").strip_edges().left(200)
+	var answer := _follow_order(line.get_slice(" ", 0), line.substr(line.get_slice(" ", 0).length()).strip_edges())
+	var file := FileAccess.open(_ANSWER, FileAccess.WRITE)
+	if file != null:
+		file.store_string(answer + "\n")
+		file.close()
+	# Last, since its absence is what tells tt the answer is ready.
+	DirAccess.remove_absolute(_ORDER)
+
+
+func _follow_order(verb: String, rest: String) -> String:
+	match verb:
+		"say":
+			var social := ToonSocial.live()
+			if social == null or rest == "":
+				return "There was nothing to say."
+			social.announce(rest)
+			print("Told everyone: %s" % rest)
+			return "Everyone online was told."
+		"players":
+			return _roll_call()
+		"kick":
+			return _kick(rest)
+		"invasion":
+			return _order_invasion(rest)
+	return "The running server does not know that command. Try tt restart after an update."
+
+
+func _roll_call() -> String:
+	if _peers.is_empty():
+		return "Nobody is playing."
+	var rows: PackedStringArray = []
+	for peer: int in _peers:
+		var state: Dictionary = _states.get("toon:%d" % peer, {})
+		var called := String(state.get("name", "")).strip_edges()
+		if called == "":
+			called = "Someone picking a toon"
+		var where := _district_phrase(int(_peers[peer]))
+		var place := String(state.get("place", "")).get_file().get_basename().capitalize()
+		if place != "":
+			where = "%s, %s" % [place, where]
+		rows.append("%s (%s)" % [called, where])
+	rows.sort()
+	return "%d playing:\n  %s" % [rows.size(), "\n  ".join(rows)]
+
+
+func _kick(wanted: String) -> String:
+	var key := wanted.strip_edges().to_lower()
+	if key == "":
+		return "Type the toon's name too."
+	var exact: Array[int] = []
+	var close: Array[int] = []
+	for peer: int in _peers:
+		var state: Dictionary = _states.get("toon:%d" % peer, {})
+		var called := String(state.get("name", "")).strip_edges().to_lower()
+		if called == key:
+			exact.append(peer)
+		elif called != "" and called.contains(key):
+			close.append(peer)
+	var found := close if exact.is_empty() else exact
+	if found.is_empty():
+		return "Nobody online is called %s." % wanted
+	if found.size() > 1:
+		return "More than one toon matches %s. Type the whole name." % wanted
+	var id := found[0]
+	var who := _peer_label(id)
+	_boot.rpc_id(id, _BOOT_KICKED)
+	_drop_after_boot(id)
+	print("%s was kicked." % who)
+	return "Kicked %s." % who
+
+
+## The notice has to arrive before the link goes.
+func _drop_after_boot(id: int) -> void:
+	await get_tree().create_timer(0.5).timeout
+	if multiplayer.multiplayer_peer != null and _peers.has(id):
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+
+## Takes the same words as ~invasion. "in" picks a district by name. Without it,
+## the one with the most toons gets the invasion.
+func _order_invasion(rest: String) -> String:
+	var words := rest.split(" ", false)
+	var target := _busiest_district()
+	var cut := words.find("in")
+	if cut >= 0:
+		var asked := " ".join(words.slice(cut + 1)).to_lower()
+		words = words.slice(0, cut)
+		target = 0
+		var names: PackedStringArray = []
+		for row in _districts:
+			names.append(String(row["name"]))
+			if asked != "" and String(row["name"]).to_lower().begins_with(asked):
+				target = int(row["id"])
+		if target == 0:
+			return "There is no district called that. The districts are %s." % ", ".join(names)
+	if words.is_empty():
+		return "Say which Cog too, or stop."
+	if words[0].to_lower() != "stop":
+		words.insert(0, "start")
+	# The invasion words act on the district this process sits in.
+	var seat := _here
+	_here = target
+	var answer: String = MagicWords._invasion_word(words)
+	_here = seat
+	print("Invasion order for %s: %s" % [_name_of(target), answer.replace("\n", " ")])
+	return "%s: %s" % [_name_of(target), answer]
+
+
+func _busiest_district() -> int:
+	var counts: Dictionary = {}
+	var best := _here
+	for peer: int in _peers:
+		var id := int(_peers[peer])
+		if id == WELCOME_VALLEY:
+			continue
+		counts[id] = int(counts.get(id, 0)) + 1
+		if int(counts[id]) > int(counts.get(best, 0)):
+			best = id
+	return best
 
 
 func _address_block() -> String:
