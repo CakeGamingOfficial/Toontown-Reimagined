@@ -23,6 +23,10 @@ const _ANIMAL := {
 
 static var _voice: AudioStreamPlayer
 static var _cog: AudioStreamPlayer
+static var _noted := ""
+static var _noted_at := 0
+## The orange of an NPC's name tag, a little darker so it reads on the log.
+const _NPC_INK := Color(0.8, 0.36, 0.08)
 
 
 static func speak(actor: Node, text: String) -> void:
@@ -34,6 +38,51 @@ static func speak(actor: Node, text: String) -> void:
 	elif actor is ToonActor:
 		species = (actor as ToonActor).species()
 	play(species, text)
+
+
+## An NPC says a line. It sounds the same as speak, and it is also kept in
+## SpeedChat++ under the NPC tab.
+static func npc(actor: Node, text: String) -> void:
+	speak(actor, text)
+	note_npc(actor, text)
+
+
+## Only the chat log. The walking characters have no voice clips.
+static func note_npc(actor: Node, text: String) -> void:
+	if text.strip_edges().is_empty() or actor == null or not is_instance_valid(actor):
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var who := _npc_name(tree, actor)
+	# Two parts of a scene can hand over the same line at once.
+	var now := Time.get_ticks_msec()
+	var stamp := who + "|" + text
+	if stamp == _noted and now - _noted_at < 1500:
+		return
+	_noted = stamp
+	_noted_at = now
+	var chat: Node = null
+	if tree.current_scene != null:
+		chat = tree.current_scene.find_child("SpeedChat", true, false)
+	if chat == null:
+		chat = tree.root.find_child("SpeedChat", true, false)
+	if chat != null and chat.has_method("log_npc_line"):
+		chat.call("log_npc_line", who, text, _NPC_INK)
+
+
+## The name on their tag, since a node name cannot hold every character.
+static func _npc_name(tree: SceneTree, actor: Node) -> String:
+	for board in tree.get_nodes_in_group("nametag_boards"):
+		if not board.has_method("cards"):
+			continue
+		for card: Dictionary in board.call("cards"):
+			var held: Variant = card.get("actor")
+			if is_instance_valid(held) and held == actor:
+				var plain := String(card.get("plain", "")).get_slice("\n", 0)
+				if plain != "":
+					return plain
+	return String(actor.name)
 
 
 static func play(species: String, text: String) -> void:

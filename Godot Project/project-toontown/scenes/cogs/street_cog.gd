@@ -726,6 +726,16 @@ func play_lose(elapsed: float) -> void:
 		fraction = 0.0
 	_pose_clip(_lose_bank, frame, following, fraction)
 	_keep_lose_face()
+	if elapsed >= LOSE_SECONDS:
+		_hide_lose()
+
+
+## MovieUtil removes the lose actor when its clip ends. In a building the cog
+## stays on the roster until the floor is cleared, so its scraps are hidden here.
+func _hide_lose() -> void:
+	var lose := get_node_or_null("LoseActor") as Node3D
+	if lose != null:
+		lose.visible = false
 
 
 func _start_lose() -> void:
@@ -1112,6 +1122,8 @@ func _process(delta: float) -> void:
 	# The death actor is posed by the battle movie. Idle would put the suit back.
 	if _lose_on:
 		_lose_age += delta
+		if _lose_age >= LOSE_SECONDS:
+			_hide_lose()
 	if _dismissed and _can_depart():
 		_drop_defeated()
 		return

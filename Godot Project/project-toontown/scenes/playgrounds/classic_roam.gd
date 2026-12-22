@@ -13,7 +13,14 @@ const _NEAR := 8.0
 const _CHATTY := 120.0
 const _INTEREST := 50.0
 
+## How far across each character is, for the solid post a toon bumps into.
+const _GIRTH := {"chip": 0.6, "dale": 0.6, "pluto": 0.8}
+const _GIRTH_USUAL := 0.9
+## Every character's solid body. The ray that finds the ground skips them all.
+static var _solids: Array[RID] = []
+
 var route: Dictionary = {}
+var _solid: AnimatableBody3D
 
 var _actor: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -85,6 +92,41 @@ func _ready() -> void:
 	add_child(_actor)
 	global_position = _shifted(_plant(_spot("a")), Vector3(0.0, 0.0, 1.0))
 	_wait = _rng.randf_range(1.0, 5.0)
+	_make_solid()
+
+
+## A post around the character, so a toon walks around instead of through. It
+## has flat ends: a round one would let a toon step up onto it.
+func _make_solid() -> void:
+	var who := String(route.get("id", ""))
+	var girth := float(_GIRTH.get(who, _GIRTH_USUAL))
+	var tall := maxf(_name_lift() - 0.5, 1.5)
+	_solid = AnimatableBody3D.new()
+	_solid.name = "Solid"
+	_solid.sync_to_physics = false
+	_solid.collision_layer = 1
+	_solid.collision_mask = 0
+	_add_post(girth, tall, Vector3.ZERO)
+	if who == "pluto":
+		# He is longer than he is wide, and his head is out in front.
+		_add_post(0.7, tall, Vector3(0.0, 0.0, -1.5))
+	add_child(_solid)
+	_solids.append(_solid.get_rid())
+
+
+func _add_post(girth: float, tall: float, at: Vector3) -> void:
+	var post := CylinderShape3D.new()
+	post.radius = girth
+	post.height = tall
+	var shape := CollisionShape3D.new()
+	shape.shape = post
+	shape.position = at + Vector3(0.0, tall * 0.5, 0.0)
+	_solid.add_child(shape)
+
+
+func _exit_tree() -> void:
+	if _solid != null:
+		_solids.erase(_solid.get_rid())
 
 
 func _process(delta: float) -> void:
@@ -278,6 +320,7 @@ func _speak(category: String, index: int, face: bool, relay: bool) -> void:
 	set_meta("chat_line", line)
 	set_meta("chat_kind", "")
 	set_meta("chat_until", Time.get_ticks_msec() + int(hold * 1000.0))
+	ToonSpeech.note_npc(self, line)
 	if face:
 		_face_toon()
 	if not relay:
@@ -469,6 +512,7 @@ func _plant(pos: Vector3) -> Vector3:
 		return pos
 	var query := PhysicsRayQueryParameters3D.create(pos + Vector3(0.0, 20.0, 0.0), pos + Vector3(0.0, -30.0, 0.0))
 	query.collide_with_areas = false
+	query.exclude = _solids
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
 		return pos

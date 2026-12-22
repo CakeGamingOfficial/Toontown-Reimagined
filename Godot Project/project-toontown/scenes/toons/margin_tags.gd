@@ -146,6 +146,10 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		return
 	var lift := float(item.get("lift", 3.2))
 	var point := actor.global_position + Vector3.UP * lift
+	# Building floors sit far above their street. A cog walking the street down
+	# there is not in the room with you.
+	if absf(camera.global_position.y - point.y) > 150.0:
+		return
 	if not _needs_margin(camera, point, view):
 		return
 	# SuitBaseNameWithLevel is the name, the department, then the level.

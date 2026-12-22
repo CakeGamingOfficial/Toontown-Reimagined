@@ -1167,7 +1167,10 @@ func _sos_arrive(npc: ToonActor, greeting: String, still: Callable) -> void:
 		npc.visible = true
 		npc.set_hole_clip(false, 0.0)
 		npc.pose_action("wave", elapsed - 1.8)
-		npc.set_meta("chat_line", greeting)
+		if String(npc.get_meta("chat_line", "")) != greeting:
+			npc.set_meta("chat_line", greeting)
+			npc.set_meta("chat_until", Time.get_ticks_msec() + 8000)
+			ToonSpeech.npc(npc, greeting)
 	)
 	var leftover: Variant = gate.get("hole")
 	if leftover is Node and is_instance_valid(leftover):
@@ -1207,6 +1210,8 @@ func _sos_leave(npc: ToonActor, still: Callable) -> void:
 		return
 	npc.end_action(bow)
 	npc.set_meta("chat_line", "See you later!")
+	npc.set_meta("chat_until", Time.get_ticks_msec() + 5000)
+	ToonSpeech.npc(npc, "See you later!")
 	await _sos_drop(npc, still)
 	if is_instance_valid(npc):
 		npc.set_meta("chat_line", "")
@@ -4228,7 +4233,9 @@ func _forward(cog: Node3D) -> Vector3:
 ## be world up and local Y has to be the direction the cog is facing.
 func _upright(host: Node3D) -> Basis:
 	var ahead := _forward(host)
-	var right := Vector3.UP.cross(ahead)
+	# Right-handed. UP x ahead mirrors the basis, and setting scale on a
+	# mirrored node turns it upside down and backwards.
+	var right := ahead.cross(Vector3.UP)
 	if right.length_squared() < 0.0001:
 		right = Vector3.RIGHT
 	else:

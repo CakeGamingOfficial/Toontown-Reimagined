@@ -197,7 +197,7 @@ func _gesture(suffix: String, rate: float, loop: bool) -> void:
 
 func _line(text: String, color: Color, poster: String) -> void:
 	_show_poster(poster)
-	ToonSpeech.speak(_tom(), text)
+	ToonSpeech.npc(_tom(), text)
 	ToonGui.show_speech(_label, text, 26)
 	_label.add_theme_color_override("font_color", color)
 	_bubble_on = true

@@ -619,7 +619,7 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			_finish_adjust(fight)
 	else:
 		fight["left"] = maxf(float(fight.get("left", 0.0)) - delta, 0.0)
-	if state == "faceoff" or state == "input":
+	if state == "faceoff" or state == "input" or state == "reserves":
 		fight["pulse"] = float(fight.get("pulse", 0.0)) + delta
 		if float(fight["pulse"]) >= 0.5:
 			fight["pulse"] = 0.0
@@ -834,7 +834,8 @@ func _face_walk(fight: Dictionary) -> float:
 	# DistributedBattleBldgAI waits out the run from elevatorPos (0, -30, 0).
 	if int(fight.get("building", 0)) != 0:
 		longest = maxf(longest, 30.0 / TOON_SPEED)
-	return longest
+	# A Cog already on its mark left no time for the toons to reach theirs.
+	return maxf(longest, 1.2)
 
 
 func _taunt_line(cog: Dictionary) -> String:

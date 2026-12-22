@@ -440,8 +440,10 @@ func _beside_party_person(body: Node3D) -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
-	for node in host.find_children("PartyPerson*", "StaticBody3D", true, false):
+	for node: Node in get_tree().get_nodes_in_group("party_person"):
 		var person := node as Node3D
+		if person == null or not host.is_ancestor_of(person):
+			continue
 		if person.global_position.distance_to(body.global_position) <= 2.4:
 			return true
 	return false

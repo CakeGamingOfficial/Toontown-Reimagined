@@ -426,6 +426,7 @@ func _ready_butterflies() -> void:
 				elif String(child.name).begins_with("flutter_"):
 					frames.append(child)
 				_select_wing(child, wing, colors[made % colors.size()])
+				_drop_other_wings(child, _wing_kind(wing))
 			frames.sort_custom(func(a, b): return String(a.name) < String(b.name))
 			var points: Array = areas[area_index]
 			var start: int = (copy * 5) % points.size()
@@ -563,6 +564,17 @@ func _select_wing_kind(node: Node, wanted: int, tint: Color) -> void:
 		mesh_instance.lod_bias = 128.0
 	for child in node.get_children():
 		_select_wing_kind(child, wanted, tint)
+
+
+## Every pose carries all six wing colors and a butterfly only ever shows one.
+## The rest were about 250 hidden nodes that moved with each butterfly.
+func _drop_other_wings(node: Node, wanted: int) -> void:
+	for child: Node in node.get_children():
+		var kind := _wing_kind(String(child.name))
+		if kind > 0 and kind != wanted:
+			child.free()
+		else:
+			_drop_other_wings(child, wanted)
 
 
 func _wing_kind(node_name: String) -> int:

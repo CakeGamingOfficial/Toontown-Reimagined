@@ -90,6 +90,7 @@ static func _stand(origin: Node3D, row: Array, body_name: String, group: Node) -
 		return
 	var body := (load("res://scenes/playgrounds/party_people.gd") as GDScript).new() as StaticBody3D
 	body.name = body_name
+	body.add_to_group("party_person")
 	origin.add_child(body)
 	body.global_position = origin.global_position + Vector3(0.0, 0.02, 0.0)
 	body.global_basis = Basis.IDENTITY
@@ -142,7 +143,7 @@ func _greet() -> void:
 		_group.set_meta("talking", true)
 	_hold(true)
 	_face_player()
-	ToonSpeech.speak(_actor, _ASK)
+	ToonSpeech.npc(_actor, _ASK)
 	var yes := await _ask(_ASK)
 	if not is_inside_tree():
 		_finish_talk()
@@ -304,7 +305,7 @@ func _say(text: String, seconds: float) -> void:
 		_layer.add_child(_line)
 	_GUI.show_speech(_words, text, 22)
 	_line.visible = true
-	ToonSpeech.speak(_actor, text)
+	ToonSpeech.npc(_actor, text)
 
 
 func _place_line() -> void:

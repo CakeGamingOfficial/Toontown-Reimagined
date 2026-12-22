@@ -266,7 +266,7 @@ func _show_line(text: String, speaker: Node3D) -> void:
 	ToonGui.show_speech(label, text, 22)
 	_bubble.visible = true
 	_waiting = true
-	ToonSpeech.speak(speaker, text)
+	ToonSpeech.npc(speaker, text)
 	_place_bubble()
 
 

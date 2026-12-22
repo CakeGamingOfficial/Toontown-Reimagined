@@ -893,7 +893,7 @@ func _caged_say(text: String, scale_override := -1.0, wave := true) -> void:
 		_emote(0)
 		_stand_in_cage()
 	if text != "":
-		ToonSpeech.speak(_toon, text)
+		ToonSpeech.npc(_toon, text)
 
 
 func _normal_eyes() -> void:
@@ -2214,7 +2214,7 @@ func _cheer() -> void:
 	_caged_line = "Yippee!"
 	_toon.set_meta("chat_line", "Yippee!")
 	_toon.set_meta("chat_until", Time.get_ticks_msec() + 2500)
-	ToonSpeech.speak(_toon, "Yippee!")
+	ToonSpeech.npc(_toon, "Yippee!")
 	if _toon.has_method("play_gesture"):
 		_toon.call("play_gesture", "jump", 1.0, false)
 
@@ -3251,7 +3251,7 @@ func _boss_say(text: String, seconds: float) -> void:
 	_toon.set_meta("chat_line", text)
 	_toon.set_meta("chat_kind", "toon")
 	_toon.set_meta("chat_until", Time.get_ticks_msec() + int(seconds * 1000.0))
-	ToonSpeech.speak(_toon, text)
+	ToonSpeech.npc(_toon, text)
 
 
 func _ring_toons() -> void:

@@ -28,6 +28,15 @@ const _MINT_RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
 ## Toon.getDiedInterval: lose, ENC_Lose at 2s, then a 1.5s shrink starting at 5.333.
 const _LOSE_SHRINK := 5.333
 const _LOSE_END := 6.833
+## A toon speeds up over the first moment of the run in and slows over the last.
+const _RUN_START := 0.18
+const _RUN_STOP := 0.3
+## The start each toon gets on the next, and the hop when the Cog speaks up.
+const _RUN_GAP := 0.16
+const _STARTLE_AT := 0.45
+const _STARTLE_FOR := 0.42
+const _PUFF_GAP := 0.1
+const _PUFF_LIFE := 0.5
 
 var _layer: CanvasLayer
 var _banner: Label
@@ -62,9 +71,11 @@ var _place: AudioStreamPlayer
 var _in_it := false
 var _clock_key := ""
 var _clock_left := 0.0
+var _clock_posted := 0.0
 var _clock_age := 0.0
 var _line_key := ""
 var _line_left := 0.0
+var _line_posted := 0.0
 var _line_age := 0.0
 var _ask_wait := 0.0
 var _saved_fov := -1.0
@@ -79,14 +90,20 @@ var _dying := false
 var _sad_started: Dictionary = {}
 var _face_key := ""
 var _face_left := 0.0
+var _face_posted := 0.0
 var _face_age := 0.0
 var _face_elapsed := 0.0
 var _reserve_key := ""
 var _reserve_left := 0.0
+var _reserve_posted := 0.0
 var _reserve_age := 0.0
 var _reserve_frame := -1
 var _reserve_now := 0.0
 var _face_from: Dictionary = {}
+## Toons on their way into a face-off: the heading they show, their eyes, and
+## the dust at their heels. _settle_entrances clears each one afterwards.
+var _entrances: Dictionary = {}
+var _puff_look: StandardMaterial3D
 var _face_spoke := ""
 var _vp_door_token := ""
 var _cog_cards: Dictionary = {}
@@ -162,6 +179,7 @@ func _process(delta: float) -> void:
 			_place_bodies(item, delta)
 			if String((item as Dictionary).get("state", "")) == "reward":
 				_apply_my_reward(item)
+	_settle_entrances()
 	_place_cog_cards(rows)
 	_release_idle(rows)
 	_keep_flee_pins(delta)
@@ -1564,8 +1582,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if row.has("from"):
 				start = _vec(row.get("from"))
 			var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
-			var eased := _ease(along)
-			var spot := start.lerp(slot, eased)
+			var span := maxf(float(fight.get("adjust_for", 0.0)), 0.1)
+			var spot := start.lerp(slot, _run_along(along * span, span))
 			var moving := along < 1.0 and travel > 0.08
 			var facing := _line_heading(row, slot, cog_center)
 			if moving:
@@ -1862,6 +1880,8 @@ func _cog_head_pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	return xform
 
 
+## The battle clocks run here between the server's posts. A post that has not
+## changed is an old one, not a correction, so it never moves a clock.
 func _age_faceoff(fight: Dictionary, delta: float) -> void:
 	var total := float(fight.get("taunt_for", 3.5)) + float(fight.get("walk", 0.1))
 	var posted := float(fight.get("left", total))
@@ -1871,11 +1891,12 @@ func _age_faceoff(fight: Dictionary, delta: float) -> void:
 		_face_left = posted
 		_face_age = 0.0
 		_face_from.clear()
-	elif absf(posted - (_face_left - _face_age)) > 0.75:
+	elif posted != _face_posted and absf(posted - (_face_left - _face_age)) > 0.75:
 		_face_left = posted
 		_face_age = 0.0
 	else:
 		_face_age += delta
+	_face_posted = posted
 	var remain := maxf(_face_left - _face_age, 0.0)
 	_face_elapsed = clampf(total - remain, 0.0, total)
 
@@ -1883,16 +1904,16 @@ func _age_faceoff(fight: Dictionary, delta: float) -> void:
 func _walk_toons(fight: Dictionary, toon: Node, delta: float) -> void:
 	var taunt_for := float(fight.get("taunt_for", 3.5))
 	var walk := maxf(float(fight.get("walk", 0.1)), 0.1)
-	var along := 0.0
-	if _face_elapsed > taunt_for:
-		along = clampf((_face_elapsed - taunt_for) / walk, 0.0, 1.0)
 	var lead := _cog_node(int(fight.get("taunt_cog", _lead_cog(fight))))
-	var focus := _center(fight.get("cogs", []))
+	var line := _center(fight.get("cogs", []))
+	var focus := line
 	if lead is Node3D:
 		focus = (lead as Node3D).global_position
+	var index := -1
 	for member in fight.get("toons", []):
 		if not (member is Dictionary):
 			continue
+		index += 1
 		var row: Dictionary = member
 		var peer := int(row.get("id", 0))
 		var slot := _vec(row.get("slot", []))
@@ -1903,24 +1924,177 @@ func _walk_toons(fight: Dictionary, toon: Node, delta: float) -> void:
 			var seated := _elevator_seat(int(row.get("seat", 0)))
 			if seated.length_squared() > 1.0:
 				_face_from[key] = seated
+		# The face-off lasts as long as the slowest Cog. A toon runs at a toon's
+		# pace inside that time and waits on the mark, so the feet do not slide.
+		var gap := minf(float(index) * _RUN_GAP, walk * 0.25)
+		var age := _face_elapsed - taunt_for - gap
+		var known: Vector3 = _face_from.get(key, current)
+		var travel := Vector2(slot.x - known.x, slot.z - known.z).length()
+		var running := travel > 3.0
+		var pace := 4.5
+		if travel > 6.0:
+			pace = 11.0
+		elif running:
+			pace = 8.0
+		var span := clampf(travel / pace + (_RUN_START + _RUN_STOP) * 0.5, 0.1, maxf(walk - gap - 0.05, 0.1))
+		var along := _run_along(age, span)
 		if not _face_from.has(key):
 			_face_from[key] = _join_from(current, slot, along)
 		var start: Vector3 = _face_from[key]
-		var spot := start.lerp(slot, _ease(along))
-		var facing := _turn_heading(_yaw(start, focus), _yaw(start, slot), _yaw(slot, focus), along)
+		var ahead := slot - start
+		ahead.y = 0.0
+		# Each one swings a little wide, to alternate sides.
+		var bow := Vector3.ZERO
+		if ahead.length_squared() > 4.0:
+			bow = Vector3.UP.cross(ahead.normalized()) * minf(ahead.length() * 0.06, 0.9) * (1.0 if index % 2 == 0 else -1.0)
+		var spot := start.lerp(slot, along) + bow * 4.0 * along * (1.0 - along)
+		var moving := along > 0.001 and along < 0.999 and travel > 0.08
+		var goal := _yaw(start, focus)
+		if moving and along < 0.86:
+			goal = _yaw(Vector3.ZERO, ahead + bow * 4.0 * (1.0 - 2.0 * along))
+		elif along >= 0.86:
+			goal = _line_heading(row, slot, line)
 		var actor: ToonActor = null
 		if peer == ToonNet.peer_id():
-			toon.call("place_for_battle", spot, facing)
 			actor = toon.call("battle_actor")
 		else:
-			toon.call("pin_remote", peer, spot, facing)
 			actor = toon.call("remote_actor", peer)
+		var info := _entrance(key, actor, goal)
+		var shown := float(info["heading"])
+		var off := rad_to_deg(angle_difference(deg_to_rad(shown), deg_to_rad(goal)))
+		shown += off * (1.0 - exp(-(12.0 if moving else 8.0) * delta))
+		info["heading"] = shown
+		var startle := (_face_elapsed - _STARTLE_AT - gap) / _STARTLE_FOR
+		var hopping := startle > 0.0 and startle < 1.0 and age < 0.0
+		if hopping:
+			spot.y += sin(startle * PI) * 0.7
+		if peer == ToonNet.peer_id():
+			toon.call("place_for_battle", spot, shown)
+		else:
+			toon.call("pin_remote", peer, spot, shown)
 		if actor == null:
 			continue
-		if along > 0.001 and along < 1.0:
-			actor.set_locomotion(9.0, false, false, delta)
+		if moving:
+			actor.set_locomotion(9.0 if running else 4.5, false, false, delta)
+		elif hopping:
+			actor.set_locomotion(0.0, false, true, delta)
 		else:
-			actor.set_locomotion(0.0, false, false, delta)
+			actor.set_locomotion(0.0, absf(off) > 14.0, false, delta)
+		var mood := "normal"
+		if startle > 0.0:
+			mood = "surprised" if startle < 3.0 and age < 0.0 else "angry"
+		_entrance_mood(info, actor, mood)
+		_entrance_dust(info, spot, shown, moving and running and along < 0.9, delta)
+
+
+## How far along the run a toon is, from 0 to 1, after age seconds of span.
+func _run_along(age: float, span: float) -> float:
+	if age <= 0.0:
+		return 0.0
+	if age >= span:
+		return 1.0
+	var up := minf(_RUN_START, span * 0.4)
+	var down := minf(_RUN_STOP, span * 0.4)
+	var top := 1.0 / (span - (up + down) * 0.5)
+	if age < up:
+		return top * age * age / (2.0 * up)
+	if age <= span - down:
+		return top * (age - up * 0.5)
+	var rest := span - age
+	return 1.0 - top * rest * rest / (2.0 * down)
+
+
+func _entrance(key: String, actor: ToonActor, heading: float) -> Dictionary:
+	if not _entrances.has(key):
+		var from := heading
+		if actor != null:
+			# A toon model is Z-up, so its own Y is the way it faces.
+			var facing := actor.global_transform.basis.y
+			facing.y = 0.0
+			if facing.length_squared() > 0.0001:
+				from = _yaw(Vector3.ZERO, facing)
+		_entrances[key] = {"heading": from, "mood": "normal", "actor": actor, "dust": 0.0, "foot": 1.0, "frame": 0}
+	var info: Dictionary = _entrances[key]
+	info["frame"] = Engine.get_process_frames()
+	return info
+
+
+func _entrance_mood(info: Dictionary, actor: ToonActor, mood: String) -> void:
+	info["actor"] = actor
+	if String(info["mood"]) == mood:
+		return
+	info["mood"] = mood
+	actor.set_expression(mood)
+
+
+## A puff at each heel in turn while a toon runs.
+func _entrance_dust(info: Dictionary, spot: Vector3, heading: float, kicking: bool, delta: float) -> void:
+	if not kicking:
+		return
+	info["dust"] = float(info["dust"]) - delta
+	if float(info["dust"]) > 0.0:
+		return
+	info["dust"] = _PUFF_GAP
+	info["foot"] = -float(info["foot"])
+	var yaw := deg_to_rad(heading)
+	var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var side := Vector3.UP.cross(ahead) * float(info["foot"]) * 0.35
+	_puff(spot - ahead * 0.4 + side + Vector3(0.0, 0.4, 0.0))
+
+
+func _puff(at: Vector3) -> void:
+	if _puff_look == null:
+		_puff_look = _make_puff_look()
+	var look := _puff_look.duplicate() as StandardMaterial3D
+	var card := QuadMesh.new()
+	card.size = Vector2(1.1, 1.1)
+	card.material = look
+	var puff := MeshInstance3D.new()
+	puff.name = "RunDust"
+	puff.mesh = card
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	puff.scale = Vector3.ONE * 0.4
+	add_child(puff)
+	puff.global_position = at
+	var life := puff.create_tween().set_parallel(true)
+	life.tween_property(puff, "scale", Vector3.ONE, _PUFF_LIFE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	life.tween_property(puff, "position:y", at.y + 0.45, _PUFF_LIFE)
+	life.tween_property(look, "albedo_color:a", 0.0, _PUFF_LIFE)
+	life.chain().tween_callback(puff.queue_free)
+
+
+func _make_puff_look() -> StandardMaterial3D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	fade.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var disc := GradientTexture2D.new()
+	disc.gradient = fade
+	disc.width = 32
+	disc.height = 32
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(0.5, 0.0)
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = disc
+	look.albedo_color = Color(0.93, 0.9, 0.84, 0.6)
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	look.billboard_keep_scale = true
+	return look
+
+
+## The face-off is over, or its fight went away. The eyes go back to normal.
+func _settle_entrances() -> void:
+	var now := Engine.get_process_frames()
+	for key: String in _entrances.keys():
+		var info: Dictionary = _entrances[key]
+		if int(info["frame"]) == now:
+			continue
+		var actor: Variant = info["actor"]
+		if is_instance_valid(actor) and String(info["mood"]) != "normal":
+			(actor as ToonActor).set_expression("normal")
+		_entrances.erase(key)
 
 
 func _toon_here(toon: Node, peer: int, fallback: Vector3) -> Vector3:
@@ -1991,11 +2165,12 @@ func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
 		_reserve_key = key
 		_reserve_left = posted
 		_reserve_age = 0.0
-	elif absf(posted - (_reserve_left - _reserve_age)) > 0.75:
+	elif posted != _reserve_posted and absf(posted - (_reserve_left - _reserve_age)) > 0.75:
 		_reserve_left = posted
 		_reserve_age = 0.0
 	else:
 		_reserve_age += delta
+	_reserve_posted = posted
 	_reserve_frame = frame
 	_reserve_now = clampf(span - maxf(_reserve_left - _reserve_age, 0.0), 0.0, span)
 	return _reserve_now
@@ -2137,11 +2312,12 @@ func _lineup_along(fight: Dictionary, delta: float) -> float:
 		_line_key = key
 		_line_left = posted
 		_line_age = 0.0
-	elif absf(posted - (_line_left - _line_age)) > 0.35:
+	elif posted != _line_posted and absf(posted - (_line_left - _line_age)) > 0.35:
 		_line_left = posted
 		_line_age = 0.0
 	else:
 		_line_age += delta
+	_line_posted = posted
 	return clampf(1.0 - maxf(_line_left - _line_age, 0.0) / total, 0.0, 1.0)
 
 
@@ -2155,11 +2331,12 @@ func _seconds(fight: Dictionary, delta: float) -> int:
 		_clock_key = key
 		_clock_left = posted
 		_clock_age = 0.0
-	elif absf(posted - (_clock_left - _clock_age)) > 0.75:
+	elif posted != _clock_posted and absf(posted - (_clock_left - _clock_age)) > 0.75:
 		_clock_left = posted
 		_clock_age = 0.0
 	else:
 		_clock_age += delta
+	_clock_posted = posted
 	return int(ceil(maxf(_clock_left - _clock_age, 0.0)))
 
 
@@ -2741,6 +2918,17 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		if int(fight.get("building", 0)) == 0 or elapsed < hold:
 			var out := _vec(fight.get("out", []))
 			_place_camera(camera, out + Vector3(0.0, 2.0, 8.0), out + Vector3(0.0, 2.0, 0.0), 52.0, delta)
+			return
+		# Then the low shot from the first face-off, on the Cogs walking up.
+		var coming := Vector3.ZERO
+		var count := 0
+		for item: Variant in fight.get("joining", []):
+			var suit := _cog_node(int(item)) as Node3D
+			if suit != null:
+				coming += suit.global_position
+				count += 1
+		if count > 0:
+			_place_camera(camera, origin - forward * 10.0 + Vector3.UP * 4.0, coming / float(count) + Vector3.UP * 2.0, 65.0, delta)
 			return
 	if state == "movie":
 		var movie := _gags as GagMovie

@@ -211,11 +211,7 @@ func _tick(run: Dictionary, delta: float) -> void:
 	if state == "resting":
 		return
 	if state == "floorboard":
-		run["left"] = maxf(float(run.get("left", 0.0)) - delta, 0.0)
-		if float(run["left"]) > 0.0:
-			_mark(run)
-			return
-		_ride_next(run)
+		_tick_floorboard(run, delta)
 		return
 	if state == "boarding":
 		run["grace"] = maxf(float(run.get("grace", 0.0)) - delta, 0.0)
@@ -373,8 +369,15 @@ func _begin_liberate(run: Dictionary) -> void:
 	_mark(run)
 
 
-## The far elevator's countdown finished. The next floor's ride starts.
+## The far elevator's doors have shut. The next floor's ride starts. As in
+## DistributedSuitInteriorAI.handleAllAboard, a toon who is not in the car is
+## no longer part of the run, and their client puts them back on the street.
 func _ride_next(run: Dictionary) -> void:
+	var riding: Array = []
+	for item in run.get("toons", []):
+		if item is Dictionary and _aboard(run, int((item as Dictionary).get("id", 0))):
+			riding.append(item)
+	run["toons"] = riding
 	var story := int(run.get("floor", 0)) + 1
 	run["floor"] = story
 	run["room"] = room_kind(story, int(run.get("floors", 1)))
@@ -383,36 +386,86 @@ func _ride_next(run: Dictionary) -> void:
 	run["state"] = "riding"
 	run["left"] = RIDE_TIME
 	run["depart"] = false
+	run["aboard"] = []
 	_mark(run)
 
 
-## DistributedElevatorInt. Walking into the far car starts its countdown.
+## The clock runs until every toon is in the car or it reaches 0. Either way
+## depart is set, which holds the car for the last walk-in and shuts the doors.
+func _tick_floorboard(run: Dictionary, delta: float) -> void:
+	run["left"] = maxf(float(run.get("left", 0.0)) - delta, 0.0)
+	run["grace"] = maxf(float(run.get("grace", 0.0)) - delta, 0.0)
+	if (run.get("aboard", []) as Array).is_empty():
+		_reopen_floor(run)
+		return
+	if not bool(run.get("depart", false)):
+		if _all_aboard(run) or float(run["left"]) <= 0.0:
+			run["depart"] = true
+			run["left"] = float(run["grace"]) + CLOSE_TIME
+	elif float(run["left"]) <= 0.0:
+		_ride_next(run)
+		return
+	_mark(run)
+
+
+func _reopen_floor(run: Dictionary) -> void:
+	run["state"] = "resting"
+	run["left"] = 0.0
+	run["depart"] = false
+	run["aboard"] = []
+	_mark(run)
+
+
+func _aboard(run: Dictionary, peer: int) -> bool:
+	return (run.get("aboard", []) as Array).has(peer)
+
+
+## A toon who went sad on this floor is not coming, so nobody waits for them.
+func _all_aboard(run: Dictionary) -> bool:
+	for item in run.get("toons", []):
+		if not (item is Dictionary):
+			continue
+		var toon: Dictionary = item
+		if int(toon.get("hp", 0)) > 0 and not _aboard(run, int(toon.get("id", 0))):
+			return false
+	return true
+
+
+## DistributedElevatorInt. The first toon into the far car starts its
+## countdown. The others board one at a time while it runs.
 func next_floor(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
 	var run := _run_for(district, slug, block)
-	if run.is_empty() or String(run.get("state", "")) != "resting":
+	if run.is_empty() or not _has(run, peer):
 		return
-	if not _has(run, peer):
+	var state := String(run.get("state", ""))
+	if state == "resting":
+		run["state"] = "floorboard"
+		run["left"] = BOARD_TIME
+		run["depart"] = false
+		run["aboard"] = []
+	elif state != "floorboard" or bool(run.get("depart", false)) or _aboard(run, peer):
 		return
-	run["state"] = "floorboard"
-	run["left"] = BOARD_TIME
-	run["depart"] = false
+	(run["aboard"] as Array).append(peer)
+	run["grace"] = 1.0
 	_mark(run)
 
 
-## Hop off puts the run back in the room. The toon stays in the building.
+## Hop off puts that toon back in the room. The clock keeps running for anyone
+## still in the car. With nobody left in it, the car waits again.
 func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
 	var run := _run_for(district, slug, block)
-	if run.is_empty() or String(run.get("state", "")) != "floorboard":
+	if run.is_empty() or String(run.get("state", "")) != "floorboard" or bool(run.get("depart", false)):
 		return
-	if not _has(run, peer):
+	if not _aboard(run, peer):
 		return
-	run["state"] = "resting"
-	run["left"] = 0.0
-	run["depart"] = false
+	(run["aboard"] as Array).erase(peer)
+	if (run["aboard"] as Array).is_empty():
+		_reopen_floor(run)
+		return
 	_mark(run)
 
 
@@ -454,7 +507,7 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	var origin := room_origin(int(run.get("block", 0)))
 	var active: Array = []
 	for index in active_levels.size():
-		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index), story)
+		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != ""), story)
 		if not made.is_empty():
 			active.append(made)
 	var heads := _stand_headings(kind, active.size())
@@ -551,7 +604,7 @@ func _stand_headings(kind: String, count: int) -> Array:
 	return heads
 
 
-func _stand(origin: Vector3, kind: String, index: int) -> Vector3:
+func _stand(origin: Vector3, kind: String, index: int, shared: bool = false) -> Vector3:
 	var spots: Array[Vector3] = [
 		Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
 		Vector3(-7.0, 0.0, -24.0), Vector3(-10.0, 0.0, 0.0),
@@ -566,6 +619,13 @@ func _stand(origin: Vector3, kind: String, index: int) -> Vector3:
 			Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
 			Vector3(-10.0, 0.0, -6.0), Vector3(-17.0, 11.0, -34.0),
 		]
+		if shared:
+			# The gallery's stairs reach further into the room, so the first
+			# three stand between them. The fourth is on the upper deck.
+			spots = [
+				Vector3(0.0, 0.0, -15.0), Vector3(5.5, 0.0, -20.0),
+				Vector3(-5.5, 0.0, -9.0), Vector3(-16.0, 12.0, -30.0),
+			]
 	return origin + spots[mini(index, spots.size() - 1)]
 
 
@@ -635,6 +695,11 @@ func _drop_missing(run: Dictionary) -> void:
 			changed = true
 	if changed:
 		run["toons"] = kept
+		var aboard: Array = []
+		for peer: int in run.get("aboard", []):
+			if here.has(peer):
+				aboard.append(peer)
+		run["aboard"] = aboard
 		_mark(run)
 
 

@@ -310,6 +310,7 @@ var _cam_yaw := 0.0
 # lifts the view smoothly instead of popping it up a few inches at a time.
 var _cam_feet_y := NAN
 var _cam_tick := 0
+var _cam_frame := 0
 # Remembered results of searches through the whole place for docks and
 # fishermen. Searching every physics step cost about 10 ms a step.
 var _scan_cache := {}
@@ -3028,7 +3029,7 @@ func _say_clerk(actor: Node3D, text: String, seconds: float) -> void:
 		_hud().add_child(_clerk_line)
 	ToonGui.show_speech(_clerk_label, text, 22)
 	_clerk_line.visible = true
-	ToonSpeech.speak(actor, text)
+	ToonSpeech.npc(actor, text)
 
 
 func _place_clerk_line(delta: float) -> void:
@@ -5371,6 +5372,14 @@ func _place_camera() -> void:
 	var now := Time.get_ticks_usec()
 	var step := clampf(float(now - _cam_tick) / 1000000.0, 0.0, 0.1)
 	_cam_tick = now
+	# A walking toon only moves on a physics tick. Easing on every drawn frame
+	# slid the camera up a slope between those moves, so the toon and the name
+	# card shook. Ease once per tick and all three move together.
+	var frame := Engine.get_physics_frames()
+	var ticks := clampi(frame - _cam_frame, 0, 6)
+	_cam_frame = frame
+	if _active and not _locked and not _portaling and not _filming:
+		step = float(ticks) / float(Engine.physics_ticks_per_second)
 	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
 		# A teleport, a new place or a long fall: no easing.
 		_cam_feet_y = feet.y

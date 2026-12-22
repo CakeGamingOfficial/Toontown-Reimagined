@@ -8,6 +8,32 @@ const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 const _LOBBY := preload("res://assets/buildings/cog/suit_interior.glb")
 const _HALL := preload("res://assets/buildings/cog/cubicle_room.glb")
 const _OFFICE := preload("res://assets/buildings/cog/boss_suit_office.glb")
+## A building shared by several departments has its own three rooms. They keep
+## the elevator markers and the size of the originals. Loaded when first needed.
+const _MIXED_ROOMS := {
+	"lobby": "res://assets/buildings/multi/interior/multi-department-battle-floor-v3.glb",
+	"hall": "res://assets/buildings/multi/interior/multi-department-cubicle-room-v3.glb",
+	"office": "res://assets/buildings/multi/interior/executive-gallery.glb",
+}
+## Each room has one Accent_ node per department: its light, glow and emblem.
+const _ACCENTS := {
+	"c": "Accent_Bossbot",
+	"l": "Accent_Lawbot",
+	"m": "Accent_Cashbot",
+	"s": "Accent_Sellbot",
+}
+## The battle floor's wall panels beside the exit elevator, left to right. Two
+## departments take the wide panels, one on each side of the elevator.
+const _BAY_X := {"s": -37.9, "m": -22.0, "l": 22.0, "c": 37.9}
+const _WIDE_BAYS: Array[float] = [-22.0, 22.0]
+## Sellbot and Bossbot glows are cut to the narrow end panels. In a wide panel
+## they use these, which fade out like the other two.
+const _WIDE_GLOWS := {
+	"s": "res://assets/buildings/multi/interior/wall-glow-sellbot-wide.png",
+	"c": "res://assets/buildings/multi/interior/wall-glow-bossbot-wide.png",
+}
+## Steel dressing outside the walkable space. The toon never reaches it.
+const _DRESSING: Array[String] = ["MultiDepartmentFinish", "MultiDepartmentBattleLighting"]
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
 const _ELEVATOR_MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 ## DistributedBattleBldg.setBossBattle. A normal floor and the top floor
@@ -19,6 +45,14 @@ const _WAIT_MUSIC := "res://assets/buildings/cog/audio/encntr_toon_winning_indoo
 const _ELEVATOR_VOL := 0.8
 const _BATTLE_VOL := 0.9
 const _WAIT_VOL := 0.7
+## A building shared by several departments has its own themes. The elevator
+## ride keeps the original song. Each row is the song and its volume; the first
+## and last were mixed louder than the originals, so they play lower to match.
+const _MIXED_THEMES := {
+	_FLOOR_MUSIC: ["res://assets/buildings/multi/audio/multi_general_bg_indoor.ogg", 0.51],
+	_BOSS_MUSIC: ["res://assets/buildings/multi/audio/multi_suit_winning_indoor.ogg", 0.9],
+	_WAIT_MUSIC: ["res://assets/buildings/multi/audio/multi_toon_winning_indoor.ogg", 0.41],
+}
 const _OPEN_SFX := "res://assets/buildings/cog/audio/elevator_door_open.ogg"
 const _CLOSE_SFX := "res://assets/buildings/cog/audio/elevator_door_close.ogg"
 const _HOP_UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
@@ -45,6 +79,12 @@ const _STAND: Array[Vector3] = [
 	Vector3(-1.5, 5.0, 0.1), Vector3(1.5, 5.0, 0.1),
 	Vector3(-2.5, 3.0, 0.1), Vector3(2.5, 3.0, 0.1),
 ]
+## A shared building's street car is a foot shallower, 5.7 to its back wall, and
+## its floor is at Z 0. The same two rows stand closer to the doors.
+const _MIXED_STAND: Array[Vector3] = [
+	Vector3(-1.5, 3.7, 0.02), Vector3(1.5, 3.7, 0.02),
+	Vector3(-2.5, 1.9, 0.02), Vector3(2.5, 1.9, 0.02),
+]
 const _OFF: Array[Vector3] = [
 	Vector3(-1.5, -5.0, 0.1), Vector3(1.5, -5.0, 0.1),
 	Vector3(-2.5, -7.0, 0.1), Vector3(2.5, -7.0, 0.1),
@@ -61,6 +101,8 @@ var _bubble: SubViewportContainer
 var _car: Node3D
 var _out: Node3D
 var _suits: Node3D
+var _floor_tags: Nametags
+var _out_shut := 1.0
 var _layer: CanvasLayer
 var _banner: Label
 var _music: AudioStreamPlayer
@@ -95,9 +137,11 @@ var _victory_cam := Vector3.ZERO
 var _victory_look := Vector3.ZERO
 var _clock_key := ""
 var _clock_left := 0.0
+var _clock_posted := 0.0
 var _clock_age := 0.0
 var _reserve_key := ""
 var _reserve_left := 0.0
+var _reserve_posted := 0.0
 var _reserve_age := 0.0
 ## Street boarding uses the panda elevator points. The far car uses the interior seats.
 var _spots: Array = _STAND
@@ -112,6 +156,7 @@ func _ready() -> void:
 	_suits = Node3D.new()
 	_suits.name = "FloorSuits"
 	add_child(_suits)
+	_prepare_floor_tags()
 	_layer = CanvasLayer.new()
 	_layer.layer = 20
 	add_child(_layer)
@@ -156,6 +201,36 @@ func _process(delta: float) -> void:
 	_show(run, delta)
 	_sync_cogs(run)
 	_mask_remotes(run)
+	_place_floor_tags()
+
+
+## A cog looks beside itself for the board that draws its name and its speech
+## balloon. The street has one, and the floors need their own.
+func _prepare_floor_tags() -> void:
+	_floor_tags = Nametags.new()
+	_floor_tags.name = "Nametags"
+	_suits.add_child(_floor_tags)
+	var layer := CanvasLayer.new()
+	layer.name = "CogNametags"
+	layer.layer = 6
+	add_child(layer)
+	_floor_tags.layer = layer
+	_floor_tags.occlude = _floor_tag_hidden
+
+
+func _place_floor_tags() -> void:
+	if _floor_tags == null:
+		return
+	_floor_tags.camera = get_viewport().get_camera_3d()
+	_floor_tags.place()
+
+
+## A cog waiting behind the shut elevator doors keeps its name to itself.
+func _floor_tag_hidden(actor: Node3D, _point: Vector3) -> bool:
+	if _out == null or _out_shut < 0.5:
+		return false
+	var here: Vector3 = _out.global_transform.affine_inverse() * actor.global_position
+	return absf(here.x) < 4.5 and here.y > 0.8 and here.y < 7.5
 
 
 func _mine() -> Dictionary:
@@ -251,6 +326,7 @@ func _leave() -> void:
 		_banner.visible = false
 		return
 	_inside = false
+	_floor_out = false
 	_banner.visible = false
 	if _bubble != null:
 		_bubble.visible = false
@@ -316,7 +392,12 @@ func _show(run: Dictionary, delta: float) -> void:
 	if state == "resting" or state == "floorboard":
 		# The far car is the one that goes up. It stays open while you board.
 		out_closed = 0.0
-		_once("floor-open", _OPEN_SFX)
+		if state == "floorboard" and bool(run.get("depart", false)):
+			out_closed = 1.0 - clampf(float(run.get("left", 0.0)) / 2.0, 0.0, 1.0)
+			if out_closed > 0.0:
+				_once("floor-close", _CLOSE_SFX)
+		else:
+			_once("floor-open", _OPEN_SFX)
 	elif fight_state == "reserves":
 		var elapsed := _reserve_elapsed(fight, delta)
 		var hold := float(fight.get("reserve_hold", 3.0))
@@ -331,6 +412,7 @@ func _show(run: Dictionary, delta: float) -> void:
 			_once("reserves-close", _CLOSE_SFX)
 	_slide(_car, closed)
 	_slide(_out, out_closed)
+	_out_shut = out_closed
 	if buildings != null:
 		var outside := 0.0
 		if state == "closing":
@@ -355,14 +437,14 @@ func _show(run: Dictionary, delta: float) -> void:
 	elif state == "battle":
 		_hold_street()
 		if fight_state == "reward" and not _boss_floor(run):
-			_play_music(_WAIT_MUSIC, _WAIT_VOL)
+			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			_play_music(_BOSS_MUSIC, _BATTLE_VOL)
+			_play_theme(run, _BOSS_MUSIC, _BATTLE_VOL)
 		else:
-			_play_music(_FLOOR_MUSIC, _BATTLE_VOL)
+			_play_theme(run, _FLOOR_MUSIC, _BATTLE_VOL)
 	elif state == "resting" or state == "floorboard":
 		_hold_street()
-		_play_music(_WAIT_MUSIC, _WAIT_VOL)
+		_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 	elif state == "suite":
 		_hold_street()
 		_banner.visible = true
@@ -393,14 +475,23 @@ func _show(run: Dictionary, delta: float) -> void:
 	if state == "resting":
 		_banner.visible = false
 		_offer_next(run)
+		_step_far_car(run, delta)
 		return
 	if state == "floorboard":
 		_banner.visible = false
-		_present_out(run, delta)
+		if _in_far_car(run, ToonNet.peer_id()):
+			_present_out(run, delta)
+		else:
+			# Someone else is in the car. This toon still has the room, and can
+			# see the clock and the others waiting.
+			_offer_next(run)
+			_paint_clock(_out, not bool(run.get("depart", false)), float(run.get("left", 0.0)))
+			_step_far_car(run, delta)
 		return
 	_hide_board_gui()
 	_release_riders()
 	if state == "riding":
+		_floor_out = false
 		_banner.visible = false
 		_aim_ride(6.0 - float(run.get("left", 0.0)))
 		_pose_ride(run, delta)
@@ -462,7 +553,8 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 		var seat := index
 		if rider.has("seat"):
 			seat = int(rider.get("seat", index))
-		var stand: Vector3 = _STAND[seat % _STAND.size()]
+		var stands := _street_stand(elevator)
+		var stand: Vector3 = stands[seat % stands.size()]
 		var out_point: Vector3 = _OUT[seat % _OUT.size()]
 		var mid := Vector3(stand.x, stand.y - 5.0, stand.z)
 		var local := stand
@@ -567,11 +659,12 @@ func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
 		_reserve_key = key
 		_reserve_left = posted
 		_reserve_age = 0.0
-	elif absf(posted - (_reserve_left - _reserve_age)) > 0.75:
+	elif posted != _reserve_posted and absf(posted - (_reserve_left - _reserve_age)) > 0.75:
 		_reserve_left = posted
 		_reserve_age = 0.0
 	else:
 		_reserve_age += delta
+	_reserve_posted = posted
 	return clampf(span - maxf(_reserve_left - _reserve_age, 0.0), 0.0, span)
 
 
@@ -582,11 +675,12 @@ func _smooth_left(run: Dictionary, delta: float) -> float:
 		_clock_key = key
 		_clock_left = posted
 		_clock_age = 0.0
-	elif absf(posted - (_clock_left - _clock_age)) > 0.45:
+	elif posted != _clock_posted and absf(posted - (_clock_left - _clock_age)) > 0.45:
 		_clock_left = posted
 		_clock_age = 0.0
 	else:
 		_clock_age += delta
+	_clock_posted = posted
 	return maxf(_clock_left - _clock_age, 0.0)
 
 
@@ -780,7 +874,8 @@ func _ensure_room(run: Dictionary) -> void:
 	var kind := String(run.get("room", "lobby"))
 	if kind == "":
 		kind = "lobby"
-	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind:
+	var mix := String(run.get("mix", ""))
+	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix:
 		return
 	if _room != null:
 		_room.queue_free()
@@ -790,20 +885,126 @@ func _ensure_room(run: Dictionary) -> void:
 		packed = _HALL
 	elif kind == "office":
 		packed = _OFFICE
+	if mix != "":
+		var shared := load(String(_MIXED_ROOMS.get(kind, _MIXED_ROOMS["lobby"]))) as PackedScene
+		if shared != null:
+			packed = shared
 	_room = packed.instantiate() as Node3D
 	if _room == null:
 		return
 	_room.name = "SuitFloor"
 	_room.set_meta("block", block)
 	_room.set_meta("kind", kind)
+	_room.set_meta("mix", mix)
 	_room.position = _RUNS.room_origin(block)
 	add_child(_room)
-	_solid_room(_room)
+	if mix != "":
+		_show_departments(_room, mix)
+		if kind == "office":
+			_back_gallery(_room)
+		elif kind == "lobby":
+			_back_floor(_room)
+	# The gallery brings its own simple collision, with ramps over the stairs.
+	if _room.find_children("*", "StaticBody3D", true, false).is_empty():
+		_solid_room(_room)
 	# The floor model marks elevator-in and elevator-out. The cars hang on those.
 	_car = _park_car("In", _find(_room, "elevator-in"))
 	_out = _park_car("Out", _find(_room, "elevator-out"))
+	for car: Node3D in [_car, _out]:
+		if car == null or mix == "":
+			continue
+		var emblem: Sprite3D = preload("res://scenes/streets/street_buildings.gd").mixed_emblem(mix)
+		if emblem != null:
+			# The car is Z-up with its back wall at Y 6.8. Turn it to the doors.
+			car.add_child(emblem)
+			emblem.position = Vector3(0.0, 6.74, 6.36)
+			emblem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_slide(_car, 1.0)
 	_slide(_out, 1.0)
+
+
+## The camera can swing out past the wall behind a toon, where the floor ends and
+## the sky shows. This dark base runs on under the battle floor. The
+## cubicle room must not have one, since its walls carry on far below.
+func _back_floor(room: Node3D) -> void:
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.2, 0.22, 0.24)
+	steel.roughness = 1.0
+	var slab := BoxMesh.new()
+	slab.size = Vector3(240.0, 0.5, 240.0)
+	slab.material = steel
+	var back := MeshInstance3D.new()
+	# _solid_room leaves anything named shadow alone.
+	back.name = "shadow_backing"
+	back.mesh = slab
+	back.position = Vector3(0.0, -0.8, 0.0)
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	room.add_child(back)
+
+
+## The gallery's walls only touch the edges of its floor and ceiling, and the sky
+## shows through the seams. A plain slab behind each one covers them.
+func _back_gallery(room: Node3D) -> void:
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.2, 0.22, 0.24)
+	steel.roughness = 1.0
+	for height: float in [-0.29, 28.75]:
+		var slab := BoxMesh.new()
+		slab.size = Vector3(72.0, 0.5, 86.0)
+		slab.material = steel
+		var back := MeshInstance3D.new()
+		# _solid_room leaves anything named shadow alone.
+		back.name = "shadow_backing"
+		back.mesh = slab
+		back.position = Vector3(0.0, height, -3.0)
+		back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		room.add_child(back)
+
+
+## Only the departments that share this building keep their light and emblem.
+func _show_departments(room: Node3D, mix: String) -> void:
+	for dept: String in _ACCENTS:
+		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
+		if accent != null:
+			accent.visible = mix.contains(dept)
+			# The logo sits 0.01 in front of its metal disc and flickers from
+			# across the room. A little more space stops that.
+			var logo := _exact_name(room, "shadow_%s__Emblem" % String(_ACCENTS[dept])) as Node3D
+			if logo != null:
+				logo.position.z += 0.06
+	if mix.length() == 2 and String(room.get_meta("kind", "")) == "lobby":
+		_flank_elevator(room, mix)
+
+
+## Slides the two lit emblems into the wide panels. _BAY_X runs left to right in
+## the same order as the elevator emblem, so both read the same way.
+func _flank_elevator(room: Node3D, mix: String) -> void:
+	var slot := 0
+	for dept: String in _BAY_X:
+		if not mix.contains(dept) or slot >= _WIDE_BAYS.size():
+			continue
+		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
+		if accent != null:
+			accent.position.x += _WIDE_BAYS[slot] - float(_BAY_X[dept])
+			_widen_glow(accent, dept)
+		slot += 1
+
+
+func _widen_glow(accent: Node3D, dept: String) -> void:
+	var path := String(_WIDE_GLOWS.get(dept, ""))
+	var glow := _exact_name(accent, "shadow_%s__Glow" % String(_ACCENTS[dept])) as MeshInstance3D
+	if path == "" or glow == null or glow.mesh == null or not ResourceLoader.exists(path):
+		return
+	var source := glow.mesh.surface_get_material(0) as BaseMaterial3D
+	if source == null:
+		return
+	var lit := source.duplicate() as BaseMaterial3D
+	lit.albedo_texture = load(path) as Texture2D
+	var pane := QuadMesh.new()
+	pane.size = Vector2(13.62, 6.06)
+	pane.material = lit
+	glow.mesh = pane
+	glow.position = Vector3(float(_BAY_X[dept]), 7.52, -29.49)
 
 
 func _park_car(car_name: String, anchor: Node3D) -> Node3D:
@@ -821,7 +1022,75 @@ func _park_car(car_name: String, anchor: Node3D) -> Node3D:
 	_drop_spin(car)
 	preload("res://scenes/streets/street_buildings.gd").frame_solid(car)
 	_car_floor(car)
+	_car_walls(car)
+	_car_sill(car)
 	return car
+
+
+## The frame stops at Z 0 and the room's floor ends in front of it a hair lower,
+## so the sky showed under the doors. This closes the gap from just below.
+func _car_sill(car: Node3D) -> void:
+	var slab := BoxMesh.new()
+	# X -9.7..9.7 to reach under the gallery's door posts, Y -0.05..7.35, top at Z -0.04.
+	slab.size = Vector3(19.4, 7.4, 0.5)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.2, 0.22, 0.24)
+	steel.roughness = 1.0
+	slab.material = steel
+	var sill := MeshInstance3D.new()
+	sill.name = "CarSill"
+	sill.mesh = slab
+	sill.position = Vector3(0.0, 3.65, -0.29)
+	sill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(sill)
+
+
+## Nothing is under the room past the frame, so a toon who gets behind the doors
+## falls. The panels beside the doors and the car's own walls are always solid.
+## The doors have their own body, which _slide turns on while they are shut.
+func _car_walls(car: Node3D) -> void:
+	# Panda axes: X across, Y in, Z up. The panels stand at Y 0.8, X 4 to 6.84.
+	_car_block(car, "CarWalls", [
+		[Vector3(4.0, 0.5, 9.0), Vector3(6.0, 1.05, 4.5)],
+		[Vector3(4.0, 0.5, 9.0), Vector3(-6.0, 1.05, 4.5)],
+		[Vector3(0.5, 6.0, 9.0), Vector3(4.25, 3.8, 4.5)],
+		[Vector3(0.5, 6.0, 9.0), Vector3(-4.25, 3.8, 4.5)],
+		[Vector3(9.0, 0.5, 9.0), Vector3(0.0, 7.05, 4.5)],
+	])
+	_car_block(car, "CarDoors", [[Vector3(8.0, 0.7, 9.0), Vector3(0.0, 1.15, 4.5)]])
+
+
+func _car_block(car: Node3D, block_name: String, boxes: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = block_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for item: Array in boxes:
+		var box := BoxShape3D.new()
+		box.size = item[0]
+		var shape := CollisionShape3D.new()
+		shape.shape = box
+		shape.position = item[1]
+		body.add_child(shape)
+	car.add_child(body)
+
+
+## Shut doors stop a toon in the room. They never close on a toon in the car.
+func _block_doors(car: Node3D, closed: float) -> void:
+	var body := car.get_node_or_null("CarDoors") as StaticBody3D
+	if body == null:
+		return
+	var shut := closed > 0.9
+	var toon := _toon()
+	if shut and toon != null:
+		var here: Vector3 = car.global_transform.affine_inverse() * (toon.call("battle_point") as Vector3)
+		# The doors stand from Y 0.8 to 1.5. A toon pressed against the front of
+		# them is at about 0.45, and must not count as inside.
+		if absf(here.x) < 4.5 and here.y > 1.15 and here.y < 7.5 and absf(here.z) < 6.0:
+			shut = false
+	var layer := 1 if shut else 0
+	if body.collision_layer != layer:
+		body.collision_layer = layer
 
 
 ## The elevator ground is a flat polygon over the hole in the suit floor.
@@ -852,6 +1121,8 @@ func _sync_cogs(run: Dictionary) -> void:
 			wanted[int((item as Dictionary).get("id", 0))] = item
 	var have := {}
 	for child in _suits.get_children():
+		if child == _floor_tags:
+			continue
 		have[int(child.get_meta("do_id", 0))] = child
 	for id in have.keys():
 		if wanted.has(int(id)):
@@ -895,6 +1166,10 @@ func _suit_timing() -> Dictionary:
 
 func _clear_cogs() -> void:
 	for child in _suits.get_children():
+		if child == _floor_tags:
+			continue
+		if child is Node3D:
+			_floor_tags.release(child as Node3D)
 		child.queue_free()
 
 
@@ -965,11 +1240,17 @@ func _seat_index(run: Dictionary) -> int:
 	return 0
 
 
+func _street_stand(elevator: Node3D) -> Array[Vector3]:
+	if elevator != null and elevator.has_meta("mixed_model"):
+		return _MIXED_STAND
+	return _STAND
+
+
 ## fillSlot parents the toon to the street elevator, runs to ElevatorPoints, and
 ## turns to face out. The camera eases to the boarding shot over 1.5 seconds.
 func _present_board(run: Dictionary, delta: float) -> void:
-	_spots = _STAND
 	var elevator := _street_elevator(int(run.get("block", 0)))
+	_spots = _street_stand(elevator)
 	var open := String(run.get("state", "")) == "boarding" and not bool(run.get("depart", false))
 	_paint_clock(elevator, open, float(run.get("left", 0.0)))
 	if _hop != null:
@@ -986,6 +1267,7 @@ func _present_board(run: Dictionary, delta: float) -> void:
 ## DistributedSuitInterior enterResting. Control is the toon's, and the far
 ## elevator is the one that goes up.
 func _offer_next(run: Dictionary) -> void:
+	_board_key = ""
 	_hide_board_gui()
 	_spots = _STAND
 	var toon := _toon()
@@ -998,11 +1280,10 @@ func _offer_next(run: Dictionary) -> void:
 		if not _inside_out(here):
 			_floor_out = false
 		return
-	if not _inside_out(here):
+	if not _inside_out(here) or bool(run.get("depart", false)):
 		return
 	_ask = 1.2
-	_board_key = ""
-	_riders.clear()
+	_riders.erase(ToonNet.peer_id())
 	_cam_blend = -1.0
 	ToonNet.ask_next(_district(), _slug(), int(run.get("block", 0)))
 
@@ -1014,11 +1295,13 @@ func _present_out(run: Dictionary, delta: float) -> void:
 	var key := "floor:%s:%s" % [int(run.get("id", 0)), int(run.get("floor", 0))]
 	if _board_key != key:
 		_board_key = key
-		_riders.clear()
+		_riders.erase(ToonNet.peer_id())
 		_cam_blend = -1.0
-	var toon := _toon()
-	if toon != null:
-		toon.call("hold_for_battle", true)
+		# Once, as the toon boards. This stands the toon still, so calling it
+		# every frame restarts the run and the toon slides in on one pose.
+		var toon := _toon()
+		if toon != null:
+			toon.call("hold_for_battle", true)
 	_spots = _SEATS
 	var open := not bool(run.get("depart", false))
 	_paint_clock(_out, open, float(run.get("left", 0.0)))
@@ -1028,8 +1311,53 @@ func _present_out(run: Dictionary, delta: float) -> void:
 		_remember_cam()
 	_cam_blend = minf(_cam_blend + delta / _BOARD_CAM, 1.0)
 	_aim_interior(_out)
-	_step_party(run, _out, delta)
+	_step_far_car(run, delta)
+
+
+## Seats only the toons who have boarded. One who hopped off runs back out into
+## the room, then walks freely again.
+func _step_far_car(run: Dictionary, delta: float) -> void:
+	if _out == null:
+		return
+	_spots = _SEATS
+	var mine := ToonNet.peer_id()
+	var index := 0
+	for item in run.get("toons", []):
+		if not (item is Dictionary):
+			continue
+		var rider: Dictionary = item
+		var peer := int(rider.get("id", 0))
+		if _in_far_car(run, peer):
+			_remote_exits.erase(peer)
+			_step_rider(peer, int(rider.get("seat", index)), int(run.get("block", 0)), _out, delta)
+		index += 1
 	_spots = _STAND
+	for peer: int in _riders.keys():
+		if _in_far_car(run, peer):
+			continue
+		var info: Dictionary = _riders[peer]
+		_riders.erase(peer)
+		if peer != mine:
+			_start_floor_exit(peer, info)
+
+
+func _start_floor_exit(peer: int, info: Dictionary) -> void:
+	var from: Vector3 = info.get("at", Vector3.ZERO)
+	var dest: Vector3 = _out.global_transform * Vector3(0.0, -6.0, 0.0)
+	dest.y = from.y
+	_remote_exits[peer] = {"age": 0.0, "from": from, "to": dest, "heading": _out_heading(_out)}
+
+
+## A server from before this list sends the whole party at once.
+func _in_far_car(run: Dictionary, peer: int) -> bool:
+	if String(run.get("state", "")) != "floorboard":
+		return false
+	if not run.has("aboard"):
+		return true
+	for item: Variant in run["aboard"]:
+		if int(item) == peer:
+			return true
+	return false
 
 
 ## The far car is the same panda elevator. -Y is out the doors, Z is up.
@@ -1078,6 +1406,8 @@ func _inside_out(here: Vector3) -> bool:
 
 
 func _solid_room(room: Node) -> void:
+	if _DRESSING.has(str(room.name)):
+		return
 	if room is MeshInstance3D:
 		var mesh := room as MeshInstance3D
 		var low := str(mesh.name).to_lower()
@@ -1584,6 +1914,15 @@ func _boss_floor(run: Dictionary) -> bool:
 	return int(run.get("floor", 0)) + 1 >= maxi(int(run.get("floors", 1)), 1)
 
 
+func _play_theme(run: Dictionary, path: String, volume: float) -> void:
+	if String(run.get("mix", "")) != "" and _MIXED_THEMES.has(path):
+		var theme: Array = _MIXED_THEMES[path]
+		if ToonAudio.present(String(theme[0])):
+			_play_music(String(theme[0]), float(theme[1]))
+			return
+	_play_music(path, volume)
+
+
 func _play_music(path: String, volume: float) -> void:
 	if _tune == path and _music != null and _music.playing:
 		return
@@ -1613,6 +1952,10 @@ var _street_on := false
 
 func _hold_street() -> void:
 	if _street != null and is_instance_valid(_street):
+		# A street battle that ends late puts the song back. Keep it down.
+		if _street.playing:
+			_street_on = true
+			_street.stop()
 		return
 	_street = _street_player()
 	if _street == null:
@@ -1637,7 +1980,9 @@ func _street_player() -> AudioStreamPlayer:
 			if child == _music:
 				continue
 			var player := child as AudioStreamPlayer
-			if player != null and str(player.name) == "StreetMusic":
+			# Toontown Central and Donald's Dock streets name it StreetMusic. The
+			# rest are built by neighborhood.gd.
+			if player != null and str(player.name) in ["StreetMusic", "NeighborhoodMusic"]:
 				return player
 		current = current.get_parent()
 	return null
@@ -1671,6 +2016,7 @@ func _slide(car: Node3D, closed: float) -> void:
 		left.position.x = slide
 	if right != null:
 		right.position.x = -slide
+	_block_doors(car, closed)
 
 
 func _drop_spin(root: Node3D) -> void:

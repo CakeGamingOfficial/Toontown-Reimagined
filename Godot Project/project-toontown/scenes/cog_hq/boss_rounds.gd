@@ -3459,7 +3459,7 @@ func _witness_say(text: String) -> void:
 	if _witness != null and is_instance_valid(_witness):
 		_bubble(_witness, text, "toon")
 		if text != "":
-			ToonSpeech.speak(_witness, text)
+			ToonSpeech.npc(_witness, text)
 
 
 func _cj_clip(t: float) -> String:
@@ -8476,7 +8476,7 @@ func _movie_bubble(text: String, cog: bool) -> void:
 	if cog:
 		ToonSpeech.cog(text)
 	elif _gil != null and is_instance_valid(_gil):
-		ToonSpeech.speak(_gil, text)
+		ToonSpeech.npc(_gil, text)
 
 
 func _quiet_movie() -> void:
@@ -10183,7 +10183,7 @@ func gil_say(text: String) -> void:
 		_gil.set_meta("chat_until", 0)
 		return
 	_gil.set_meta("chat_until", Time.get_ticks_msec() + 120000)
-	ToonSpeech.speak(_gil, text)
+	ToonSpeech.npc(_gil, text)
 
 
 func ceo_victory_dance() -> void:

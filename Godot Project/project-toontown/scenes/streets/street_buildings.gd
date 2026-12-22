@@ -36,6 +36,27 @@ const _MIXED_LIGHTS := preload("res://scenes/buildings/cog_elevator_floor_lights
 ## The models are built at about a third of street size.
 const _MIXED_TALL := 3.0
 const _MIXED_THIN := 0.75
+## Eyes_Look_Around, copied from four-department-v2.glb. The two-department models
+## have the same pupil nodes but were exported without the clip.
+const _EYE_TIMES: Array[float] = [0.0, 0.35, 0.75, 1.3, 1.65, 2.12, 2.48, 2.92, 3.3, 4.0]
+const _EYE_LENGTH := 4.0
+## Which look each time above holds: 0 ahead, 1 and 2 to the sides, 3 up.
+const _EYE_LOOKS: Array[int] = [0, 0, 1, 1, 0, 2, 2, 3, 0, 0]
+const _EYE_UPPER: Array[Quaternion] = [
+	Quaternion(0.0, 0.0, 0.0, 1.0),
+	Quaternion(0.0347, -0.1131, 0.004, 0.993),
+	Quaternion(0.0434, 0.1044, -0.0046, 0.9936),
+	Quaternion(-0.0436, 0.0262, 0.0011, 0.9987),
+]
+const _EYE_LOWER: Array[Quaternion] = [
+	Quaternion(0.0, 0.0, 0.0, 1.0),
+	Quaternion(0.0243, -0.0861, 0.0021, 0.996),
+	Quaternion(0.0304, 0.0795, -0.0024, 0.9964),
+	Quaternion(-0.0305, 0.0199, 0.0006, 0.9993),
+]
+## Model units. Without it the Sellbot and Lawbot pupils sink into the lens
+## when they look to the side.
+const _EYE_LIFT := 0.04
 ## How far each building's wings sit behind its elevator, in street units. The
 ## flats beside the lot are only 1 to 3 behind it, so they cut through the wings.
 const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0}
@@ -65,6 +86,30 @@ const _LIGHT_OFF := Color(0.5, 0.5, 0.5)
 const _LIGHT_ON := Color(1.0, 1.0, 1.0)
 ## ElevatorUtils.getLeftClosePoint for a normal elevator. Open is the origin.
 const _DOOR_SLIDE := 3.5
+## The blank panel under each shared building's eyes, in model units: its center
+## on the wall, then the width and height the shop name can fill.
+const _MIXED_PANELS := {
+	"cl": [Vector3(0.0, 4.42, 3.285), Vector2(3.3, 0.9)],
+	"cm": [Vector3(2.28, 3.9, 3.04), Vector2(2.2, 0.44)],
+	"cs": [Vector3(0.0, 4.28, 3.21), Vector2(2.3, 0.5)],
+	"lm": [Vector3(0.5, 9.8, 6.21), Vector2(3.4, 1.25)],
+	"ls": [Vector3(-0.02, 5.4, 1.9), Vector2(3.2, 0.68)],
+	"ms": [Vector3(0.77, 4.19, 3.415), Vector2(2.2, 0.42)],
+	"clms": [Vector3(0.37, 4.95, 3.13), Vector2(2.8, 0.8)],
+}
+## The emblem on the back wall of a shared building's elevators.
+const _MIXED_EMBLEMS := {
+	"cl": "res://assets/buildings/multi/emblems/lawbot-bossbot-emblem.png",
+	"cm": "res://assets/buildings/multi/emblems/cashbot-bossbot-emblem.png",
+	"cs": "res://assets/buildings/multi/emblems/sellbot-bossbot-emblem.png",
+	"lm": "res://assets/buildings/multi/emblems/cashbot-lawbot-emblem.png",
+	"ls": "res://assets/buildings/multi/emblems/sellbot-lawbot-emblem.png",
+	"ms": "res://assets/buildings/multi/emblems/sellbot-cashbot-emblem.png",
+	"clms": "res://assets/buildings/multi/emblems/four-department-emblem.png",
+}
+## Sellbot and Lawbot has no blank panel, so the usual plaque hangs on the
+## columns: its center and size. The name goes on the lower part of it.
+const _MIXED_PLAQUES := {"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)]}
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
@@ -677,8 +722,11 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 		var open_offset := Vector3.ZERO
 		if tucked != null:
 			open_offset = car.to_local(tucked.global_position) - car.to_local(closed_world)
+		# Some models park the open doors up to 2.6 back, inside the car. Sliding
+		# that deep cut through the riders, so stay just behind the frame.
+		open_offset.y = clampf(open_offset.y, 0.0, 0.3)
 		slider.set_meta("mixed_open_offset", open_offset)
-		_trim_leaf(leaf_node as MeshInstance3D, car, 4.6)
+		_trim_leaf(leaf_node as MeshInstance3D, car, 4.1)
 	car.set_meta("mixed_model", model)
 	tower.set_meta("elevator", car)
 	_floors(car, int(row.get("floors", 1)))
@@ -691,14 +739,136 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	marker.global_transform = Transform3D(lot_door.basis, car.global_position)
 	_quiet(model)
 	_mixed_solid(tower, model, threshold.position, half_opening)
+	_mixed_sign(tower, String(row.get("title", "")), mix)
+	var back := _find_exact(model, "BoardingBack") as MeshInstance3D
+	var emblem: Sprite3D = mixed_emblem(mix)
+	if back != null and back.mesh != null and emblem != null:
+		tower.add_child(emblem)
+		emblem.scale = Vector3.ONE * unit
+		emblem.position = back.position + Vector3(0.0, 0.62, back.mesh.get_aabb().end.z + 0.02)
+	elif emblem != null:
+		emblem.free()
+	var has_clip := false
 	for node in model.find_children("*", "AnimationPlayer", true, false):
 		var player := node as AnimationPlayer
 		for clip in player.get_animation_list():
 			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			player.play(clip)
+			has_clip = true
+	if not has_clip:
+		_mixed_eyes(model)
 	tower.set_meta("rest", tower.global_transform)
 	tower.set_meta("rest_scale", tower.scale)
 	return tower
+
+
+## The departments' emblem at street size, about where a regular elevator hangs
+## its medallion. It faces +Z. One-sided, because the ride's camera sits behind
+## the back wall and looks out through it.
+static func mixed_emblem(mix: String) -> Sprite3D:
+	if not _MIXED_EMBLEMS.has(mix):
+		return null
+	var art := load(String(_MIXED_EMBLEMS[mix])) as Texture2D
+	if art == null:
+		return null
+	var icon := Sprite3D.new()
+	icon.name = "DeptEmblem"
+	icon.texture = art
+	icon.pixel_size = (4.6 if mix == "clms" else 5.4) / float(art.get_width())
+	icon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	icon.double_sided = false
+	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return icon
+
+
+## Puts the shop name on a shared building. The words are broken wherever the
+## letters come out largest inside the panel.
+func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
+	if not _MIXED_PANELS.has(mix):
+		return
+	if _MIXED_PLAQUES.has(mix):
+		var hang: Array = _MIXED_PLAQUES[mix]
+		var size: Vector2 = hang[1]
+		var plaque := _SIGN.instantiate() as Node3D
+		if plaque != null:
+			plaque.name = "ShopPlaque"
+			tower.add_child(plaque)
+			# suitSign is 2.096 wide and 0.646 tall, already facing the street.
+			plaque.position = hang[0]
+			plaque.scale = Vector3(size.x / 2.096, size.y / 0.646, 1.0)
+			_sign_material(plaque)
+			_quiet(plaque)
+	var panel: Array = _MIXED_PANELS[mix]
+	var room: Vector2 = panel[1]
+	var words := (title.strip_edges() + ", Inc." if title.strip_edges() != "" else "Cogs, Inc.").split(" ", false)
+	var font := ToonGui.suit_font()
+	var font_size := 64
+	var line_height := font.get_height(font_size)
+	var best := 0.0
+	var text := " ".join(words)
+	for first: int in words.size():
+		for last: int in range(first, words.size()):
+			var limit := font.get_string_size(" ".join(words.slice(first, last + 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var lines := PackedStringArray()
+			var widest := 0.0
+			var line := ""
+			for word: String in words:
+				var longer := word if line == "" else line + " " + word
+				if line != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > limit + 0.5:
+					lines.append(line)
+					longer = word
+				line = longer
+			lines.append(line)
+			for done: String in lines:
+				widest = maxf(widest, font.get_string_size(done, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+			var fit := minf(room.x / maxf(widest, 1.0), room.y / (line_height * float(lines.size())))
+			if fit > best:
+				best = fit
+				text = "\n".join(lines)
+	var label := Label3D.new()
+	label.name = "ShopName"
+	label.text = text
+	label.font = font
+	label.font_size = font_size
+	# A short name on a big panel stays about as large as on any cog building.
+	label.pixel_size = minf(best, 0.5 / line_height)
+	label.modulate = Color(1, 1, 1)
+	label.outline_modulate = Color(0.08, 0.08, 0.1, 0.9)
+	label.outline_size = 10
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.double_sided = false
+	label.render_priority = 4
+	label.outline_render_priority = 3
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tower.add_child(label)
+	label.position = panel[0]
+
+
+## Gives a shared building with no clip of its own the four-department eye motion.
+func _mixed_eyes(model: Node3D) -> void:
+	var clip := Animation.new()
+	clip.length = _EYE_LENGTH
+	clip.loop_mode = Animation.LOOP_LINEAR
+	for eye_name: String in ["Eye_L", "Eye_R", "EyeLower_L", "EyeLower_R"]:
+		var eye := _find_exact(model, eye_name)
+		if eye == null:
+			continue
+		eye.position.z += _EYE_LIFT
+		var looks: Array[Quaternion] = _EYE_LOWER if eye_name.begins_with("EyeLower") else _EYE_UPPER
+		var rest := eye.quaternion
+		var track := clip.add_track(Animation.TYPE_ROTATION_3D)
+		clip.track_set_path(track, model.get_path_to(eye))
+		for index: int in _EYE_TIMES.size():
+			clip.rotation_track_insert_key(track, _EYE_TIMES[index], rest * looks[_EYE_LOOKS[index]].normalized())
+	if clip.get_track_count() == 0:
+		return
+	var library := AnimationLibrary.new()
+	library.add_animation("Eyes_Look_Around", clip)
+	var player := AnimationPlayer.new()
+	player.name = "EyePlayer"
+	model.add_child(player)
+	player.add_animation_library("", library)
+	player.play("Eyes_Look_Around")
 
 
 ## Steps a shared building out until its wings stand in front of the flats beside
@@ -1584,9 +1754,10 @@ func set_story(block: int, story: int) -> void:
 	if not (have as Node).has_meta("elevator"):
 		return
 	var elevator: Node = (have as Node).get_meta("elevator")
+	# Lights only. set_doors runs first on every frame, and a story of -1 while
+	# the doors were closing threw them open again.
 	if is_instance_valid(elevator):
 		_show_story(elevator, story)
-		_set_doors(elevator, story >= 0)
 
 
 ## DistributedSuitInterior.setElevatorLights. The street car and both floor

@@ -1782,7 +1782,7 @@ func _place_bubble() -> void:
 	_place_control(_bubble, point, Vector2(150, -70))
 	if _bubble.visible and not _welcome_voiced:
 		_welcome_voiced = true
-		ToonSpeech.speak(tom, WELCOME)
+		ToonSpeech.npc(tom, WELCOME)
 
 
 func _place_control(control: Control, world: Vector3, nudge: Vector2) -> void:

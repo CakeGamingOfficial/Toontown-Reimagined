@@ -14,6 +14,14 @@ var model_yaw := 0.0
 var _banks: Dictionary = {}
 var _gltf: AnimationPlayer
 var _gltf_clip := ""
+## A closed-lid card sits over the open eyes. Only one of them shows at a time.
+var _lids: Array[MeshInstance3D] = []
+var _open_eyes: Array[MeshInstance3D] = []
+var _shut := false
+var _blink_at := 0
+
+const _LID_PARTS: Array[String] = ["eyesclose", "blink"]
+const _OPEN_PARTS: Array[String] = ["eyes", "eyesopen", "eyespupil", "pupil_left", "pupil_right"]
 
 
 func _ready() -> void:
@@ -34,9 +42,43 @@ func _ready() -> void:
 	_rename_ears(self)
 	_show_both_sides()
 	_seat_pupils()
+	_find_lids()
+
+
+func _find_lids() -> void:
+	for child in find_children("*", "MeshInstance3D", true, false):
+		var part := child as MeshInstance3D
+		if _LID_PARTS.has(String(part.name)):
+			_lids.append(part)
+		elif _OPEN_PARTS.has(String(part.name)):
+			_open_eyes.append(part)
+	_blink_at = Time.get_ticks_msec() + randi_range(500, 4000)
+	_shut = true
+	_set_shut(false)
+
+
+func _tick_blink() -> void:
+	if _lids.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if now < _blink_at:
+		return
+	_set_shut(not _shut)
+	_blink_at = now + (120 if _shut else randi_range(1500, 6000))
+
+
+func _set_shut(shut: bool) -> void:
+	if _lids.is_empty() or shut == _shut:
+		return
+	_shut = shut
+	for part in _lids:
+		part.visible = shut
+	for part in _open_eyes:
+		part.visible = not shut
 
 
 func pose(clip_name: String, elapsed: float, rate: float, loop: bool) -> void:
+	_tick_blink()
 	if _gltf != null:
 		_play_gltf(clip_name, rate, loop)
 		return
@@ -121,45 +163,24 @@ func _seat_pupils() -> void:
 		card.sorting_offset = 0.02
 
 
-func _apply_pose(clips: Array, joints: Array, frame: int, following: int, blend: float) -> void:
+## A whole body is too much to rebuild on every drawn frame, so each half step
+## of the 24 fps clip is built once and kept. The joints use the same half step.
+func _apply_pose(clips: Array, joints: Array, frame: int, following: int, fraction: float) -> void:
+	var half := 1 if fraction >= 0.5 else 0
+	var blend := 0.5 * float(half)
 	for clip in clips:
 		var record: Dictionary = clip
 		var instance := record["instance"] as MeshInstance3D
 		if not is_instance_valid(instance):
 			continue
-		var original := record["original"] as Mesh
-		var surfaces: Array = record["surfaces"]
-		var posed := ArrayMesh.new()
-		for surface_index in surfaces.size():
-			var surface: Dictionary = surfaces[surface_index]
-			var frames: Array = surface["frames"]
-			if frames.is_empty():
-				continue
-			var positions: PackedVector3Array = frames[frame % frames.size()]
-			if blend > 0.001:
-				var nxt: PackedVector3Array = frames[following % frames.size()]
-				var mixed := PackedVector3Array()
-				mixed.resize(positions.size())
-				for index in positions.size():
-					mixed[index] = positions[index].lerp(nxt[index], blend)
-				positions = mixed
-			var uvs: PackedVector2Array = surface["uv"]
-			if positions.is_empty():
-				continue
-			var arrays: Array = []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = positions
-			if uvs.size() == positions.size():
-				arrays[Mesh.ARRAY_TEX_UV] = uvs
-			arrays[Mesh.ARRAY_NORMAL] = _face_normals(positions)
-			posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			if surface_index < original.get_surface_count():
-				posed.surface_set_material(posed.get_surface_count() - 1, original.surface_get_material(surface_index))
-		if posed.get_surface_count() == 0:
-			instance.visible = false
-			continue
-		instance.visible = true
-		instance.mesh = posed
+		var built: Dictionary = record["built"]
+		var still: bool = record["still"]
+		var key := 0 if still else frame * 2 + half
+		if not built.has(key):
+			built[key] = _build_pose(record, 0 if still else frame, following, 0.0 if still else blend)
+		var posed: ArrayMesh = built[key]
+		if posed != null and instance.mesh != posed:
+			instance.mesh = posed
 	for joint in joints:
 		var record: Dictionary = joint
 		var node := record["node"] as Node3D
@@ -176,6 +197,38 @@ func _apply_pose(clips: Array, joints: Array, frame: int, following: int, blend:
 				posed_frame.basis.z.lerp(nxt.basis.z, blend)
 			)
 		node.transform = posed_frame
+
+
+func _build_pose(record: Dictionary, frame: int, following: int, blend: float) -> ArrayMesh:
+	var original := record["original"] as Mesh
+	var surfaces: Array = record["surfaces"]
+	var posed := ArrayMesh.new()
+	for surface_index in surfaces.size():
+		var surface: Dictionary = surfaces[surface_index]
+		var frames: Array = surface["frames"]
+		if frames.is_empty():
+			continue
+		var positions: PackedVector3Array = frames[frame % frames.size()]
+		if blend > 0.001:
+			var nxt: PackedVector3Array = frames[following % frames.size()]
+			var mixed := PackedVector3Array()
+			mixed.resize(positions.size())
+			for index in positions.size():
+				mixed[index] = positions[index].lerp(nxt[index], blend)
+			positions = mixed
+		var uvs: PackedVector2Array = surface["uv"]
+		if positions.is_empty():
+			continue
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		if uvs.size() == positions.size():
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_NORMAL] = _face_normals(positions)
+		posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if surface_index < original.get_surface_count():
+			posed.surface_set_material(posed.get_surface_count() - 1, original.surface_get_material(surface_index))
+	return posed if posed.get_surface_count() > 0 else null
 
 
 func _face_normals(positions: PackedVector3Array) -> PackedVector3Array:
@@ -205,6 +258,7 @@ func _read_bank(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {"clips": clips, "joints": joints, "frames": 0}
+	var taken: Array[MeshInstance3D] = []
 	var magic := file.get_buffer(8)
 	if magic.slice(0, 6).get_string_from_ascii() != "TWALK3":
 		file.close()
@@ -232,13 +286,20 @@ func _read_bank(path: String) -> Dictionary:
 					positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
 				frames.append(positions)
 			surfaces.append({"uv": uvs, "frames": frames})
-		var instance := _find(self, node_name) as MeshInstance3D
-		if instance != null and instance.mesh != null and not surfaces.is_empty():
-			clips.append({
-				"instance": instance,
-				"original": instance.mesh,
-				"surfaces": surfaces,
-			})
+		if surfaces.is_empty():
+			continue
+		var instance := _find_mesh(node_name, surfaces, taken)
+		if instance == null:
+			continue
+		taken.append(instance)
+		clips.append({
+			"instance": instance,
+			"original": instance.mesh,
+			"surfaces": surfaces,
+			"built": {},
+			# A part that never changes shape only needs one mesh and its joint.
+			"still": _holds_still(surfaces),
+		})
 	var joint_count := file.get_32()
 	for _joint_index in joint_count:
 		var name_len := file.get_16()
@@ -270,6 +331,38 @@ func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
 	var z := Vector3(cells[8], cells[9], cells[10])
 	var origin := Vector3(cells[12], cells[13], cells[14])
 	return Transform3D(Basis(x, y, z), origin)
+
+
+## A part's mesh often shares its name with the joint that holds it. Godot adds
+## a number to the second one, so "daisyduck" is imported as "daisyduck2". Match
+## on the name without that number, and on the shape the clip was made from.
+func _find_mesh(wanted: String, surfaces: Array, taken: Array[MeshInstance3D]) -> MeshInstance3D:
+	for child in find_children("*", "MeshInstance3D", true, false):
+		var part := child as MeshInstance3D
+		var title := String(part.name)
+		if part.mesh == null or taken.has(part) or not title.begins_with(wanted):
+			continue
+		var extra := title.substr(wanted.length())
+		if extra != "" and not extra.is_valid_int():
+			continue
+		if part.mesh.get_surface_count() != surfaces.size():
+			continue
+		return part
+	return null
+
+
+func _holds_still(surfaces: Array) -> bool:
+	for surface: Dictionary in surfaces:
+		var frames: Array = surface["frames"]
+		if frames.is_empty():
+			continue
+		var first: PackedVector3Array = frames[0]
+		for step in range(1, frames.size(), maxi(frames.size() / 6, 1)):
+			var later: PackedVector3Array = frames[step]
+			for index in range(0, first.size(), 7):
+				if first[index].distance_squared_to(later[index]) > 0.000001:
+					return false
+	return true
 
 
 func _find(node: Node, wanted: String) -> Node:
