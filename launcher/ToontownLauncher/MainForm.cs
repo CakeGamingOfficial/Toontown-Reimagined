@@ -838,7 +838,7 @@ namespace ToontownLauncher
                 var info = await ReleaseClient.GetLatestAsync(PlayChannel(), _cancel.Token);
                 Remember(info);
                 ShowVersion();
-                var needed = PacksToDownload(info);
+                var needed = await PacksToDownload(info);
                 if (needed.Count == 0)
                 {
                     RememberInstalled(info.Tag);
@@ -1399,17 +1399,30 @@ namespace ToontownLauncher
             return true;
         }
 
-        System.Collections.Generic.List<ReleasePack> PacksToDownload(ReleaseInfo info)
+        async System.Threading.Tasks.Task<System.Collections.Generic.List<ReleasePack>> PacksToDownload(ReleaseInfo info)
         {
             var needed = new System.Collections.Generic.List<ReleasePack>();
+            // Progress messages can land after the check ends. This drops those.
+            var checking = true;
             var saved = _config.TagFor(PlayChannel());
             var sameRelease = saved.Length > 0 && saved == info.Tag;
             foreach (var pack in info.Packs)
             {
                 var dest = Path.Combine(ChannelDir(), pack.Name);
-                if (!sameRelease || !File.Exists(dest))
+                if (sameRelease && File.Exists(dest))
+                    continue;
+                // A new release often holds a pack that did not change. Keep that one.
+                var label = pack.Name;
+                var progress = new Progress<int>(delegate (int pct)
+                {
+                    if (!checking)
+                        return;
+                    SetPatch("Checking " + label + "...", pct, label);
+                });
+                if (!await PackFile.MatchesAsync(dest, pack, progress, _cancel.Token))
                     needed.Add(pack);
             }
+            checking = false;
             return needed;
         }
 

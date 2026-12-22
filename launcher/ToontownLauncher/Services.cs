@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -281,6 +282,8 @@ namespace ToontownLauncher
     {
         public string Name;
         public string Url;
+        public long Size = -1;
+        public string Sha256 = "";
     }
 
     sealed class ReleaseInfo
@@ -417,6 +420,8 @@ namespace ToontownLauncher
                     var pack = new ReleasePack();
                     pack.Name = name;
                     pack.Url = url;
+                    pack.Size = LongOf(asset, "size");
+                    pack.Sha256 = Sha256Of(asset);
                     info.Packs.Add(pack);
                     seen[name] = true;
                 }
@@ -431,6 +436,28 @@ namespace ToontownLauncher
             if (!hasMain)
                 throw new InvalidOperationException("The latest release (" + info.Tag + ") has no Toontown.pck.");
             return info;
+        }
+
+        static long LongOf(Dictionary<string, object> root, string key)
+        {
+            long value;
+            if (!root.ContainsKey(key) || root[key] == null)
+                return -1;
+            if (!long.TryParse(Convert.ToString(root[key], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+                return -1;
+            return value;
+        }
+
+        // GitHub lists each release file's fingerprint as "sha256:" and 64 letters.
+        static string Sha256Of(Dictionary<string, object> asset)
+        {
+            const string mark = "sha256:";
+            if (!asset.ContainsKey("digest") || asset["digest"] == null)
+                return "";
+            var text = asset["digest"].ToString().Trim();
+            if (!text.StartsWith(mark, StringComparison.OrdinalIgnoreCase) || text.Length != mark.Length + 64)
+                return "";
+            return text.Substring(mark.Length);
         }
 
         static string PackName(string name)
@@ -501,6 +528,58 @@ namespace ToontownLauncher
 
     static class PackFile
     {
+        // True when this computer already has the exact file the release holds, so
+        // it does not need to come down again. The size is checked first because
+        // reading a whole pack takes several seconds.
+        public static Task<bool> MatchesAsync(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
+        {
+            return Task.Run(delegate { return Matches(path, pack, progress, cancel); }, cancel);
+        }
+
+        static bool Matches(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
+        {
+            if (pack.Size <= 0 || pack.Sha256.Length == 0 || !File.Exists(path))
+                return false;
+            try
+            {
+                if (new FileInfo(path).Length != pack.Size)
+                    return false;
+                using (var sha = SHA256.Create())
+                using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan))
+                {
+                    var buffer = new byte[1024 * 1024];
+                    long got = 0;
+                    var last = -1;
+                    while (true)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        var read = input.Read(buffer, 0, buffer.Length);
+                        if (read <= 0)
+                            break;
+                        sha.TransformBlock(buffer, 0, read, null, 0);
+                        got += read;
+                        var pct = (int)(got * 100L / pack.Size);
+                        if (progress != null && pct != last)
+                        {
+                            last = pct;
+                            progress.Report(pct);
+                        }
+                    }
+                    sha.TransformFinalBlock(buffer, 0, 0);
+                    var found = BitConverter.ToString(sha.Hash).Replace("-", "");
+                    return string.Equals(found, pack.Sha256, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         public static void Replace(string partial, string finalPath)
         {
             if (!File.Exists(partial))
