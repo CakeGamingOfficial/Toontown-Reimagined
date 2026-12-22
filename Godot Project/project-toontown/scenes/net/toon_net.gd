@@ -79,6 +79,8 @@ const _ORDER := "user://server_command.txt"
 const _ANSWER := "user://server_reply.txt"
 ## Not one of the original boot codes. An older game shows its lost-connection text.
 const _BOOT_KICKED := 1001
+const BOOT_OUTDATED := 1002
+const BOOT_MISMATCH := 1003
 var _order_wait := 0.0
 var _vp_idle := 0.0
 var _vp_pub := 0.0
@@ -878,6 +880,20 @@ func _kick(wanted: String) -> String:
 	_drop_after_boot(id)
 	print("%s was kicked." % who)
 	return "Kicked %s." % who
+
+
+## toon_social.gd has told this game why.
+func turn_away(id: int) -> void:
+	print("%s was turned away. Their game is not the right version for this server." % _peer_label(id))
+	_drop_after_boot(id)
+
+
+func was_turned_away(code: int) -> void:
+	_boot_code = code
+	if _role != "client" or _voluntary:
+		return
+	_lost = true
+	_show_disconnect(code)
 
 
 ## The notice has to arrive before the link goes.
@@ -2817,6 +2833,9 @@ func _on_peer(id: int) -> void:
 		var state: Dictionary = _states[channel]
 		_receive_state.rpc_id(id, String(channel), state)
 	_join_result.rpc_id(id, _here, "")
+	var social := ToonSocial.live()
+	if social != null:
+		social.expect_hello(id)
 
 
 func _on_peer_gone(id: int) -> void:
@@ -2868,6 +2887,9 @@ func _on_connected() -> void:
 	_launch_joined = true
 	_role = "client"
 	_forget_clock()
+	var social := ToonSocial.live()
+	if social != null:
+		social.hello()
 	if not _rejoining:
 		return
 	_rejoining = false

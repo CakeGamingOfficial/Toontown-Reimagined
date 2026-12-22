@@ -1,5 +1,5 @@
-; An empty project for tools/pack_clips.gd to run in. It keeps the real game,
-; and its district server, from starting while the packs are built.
+; An empty project for tools/pack_phases.gd to run in. It keeps the real game,
+; and its district server, from starting while a release is built.
 
 config_version=5
 

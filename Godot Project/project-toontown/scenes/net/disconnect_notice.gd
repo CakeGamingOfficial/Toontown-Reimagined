@@ -20,9 +20,15 @@ const _AGAIN := "\n\nTry to connect again?"
 const _BOOT_RESET := 153
 const _KICKED := "The owner of this server has removed you from the district."
 const _BOOT_KICKED := 1001
+const _OUTDATED := "Your game is out of date.\n\nClose it and press Play in the launcher to update."
+const _BOOT_OUTDATED := 1002
+const _MISMATCH := "Your game and this server are on different versions.\n\nClose the game and press Play in the launcher to update.  If you already did, the server needs its own update."
+const _BOOT_MISMATCH := 1003
 
 var _root: Control
 var _message: Label
+## Trying again can't help a game that is the wrong version.
+var _hopeless := false
 
 
 func _ready() -> void:
@@ -66,7 +72,11 @@ func show_reason(code: int) -> void:
 		body = _RESET
 	elif code == _BOOT_KICKED:
 		body = _KICKED
-	_message.text = body + _AGAIN
+	_hopeless = code == _BOOT_OUTDATED or code == _BOOT_MISMATCH
+	if _hopeless:
+		_message.text = _OUTDATED if code == _BOOT_OUTDATED else _MISMATCH
+	else:
+		_message.text = body + _AGAIN
 	visible = true
 	_layout()
 
@@ -77,6 +87,9 @@ func hide_notice() -> void:
 
 func _retry() -> void:
 	visible = false
+	if _hopeless:
+		leave_game.emit()
+		return
 	retry_connect.emit()
 
 
