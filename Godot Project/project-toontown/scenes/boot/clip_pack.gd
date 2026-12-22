@@ -6,6 +6,7 @@ extends Node
 ## still reads them from the project folder.
 
 const _CLIPS := "Toontown-clips.pck"
+const _ANIMS := "Toontown-anims.pck"
 
 
 func _init() -> void:
@@ -13,6 +14,7 @@ func _init() -> void:
 		return
 	var dir := OS.get_executable_path().get_base_dir()
 	_open(dir, _CLIPS, true)
+	_open(dir, _ANIMS, true)
 	var listing := DirAccess.open(dir)
 	if listing == null:
 		return
@@ -21,7 +23,7 @@ func _init() -> void:
 	var file_name := listing.get_next()
 	while file_name != "":
 		if not listing.current_is_dir() and file_name.get_extension().to_lower() == "pck":
-			if file_name != "Toontown.pck" and file_name != _CLIPS:
+			if file_name != "Toontown.pck" and file_name != _CLIPS and file_name != _ANIMS:
 				names.append(file_name)
 		file_name = listing.get_next()
 	listing.list_dir_end()
