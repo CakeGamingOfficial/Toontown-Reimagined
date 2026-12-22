@@ -277,6 +277,7 @@ func _place_line(label: Label, book_z: float, scale: float, page_size: Vector2, 
 	var top := _book_point(0.0, book_z + scale * 0.35, page_size).y
 	label.position = Vector2(page_size.x * 0.08, top)
 	label.size = Vector2(page_size.x * 0.84, height)
+	ToonGui.settle(label, Vector2(page_size.x * 0.84, height))
 	ToonGui.style_label(label, color, maxi(int(height * 0.8), 11), Color(0, 0, 0, 0), 0)
 
 

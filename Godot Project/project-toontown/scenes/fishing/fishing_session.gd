@@ -1202,6 +1202,7 @@ func _layout_panel(panel: Control, view: Vector2, width: float, height: float) -
 	var text := panel.get_node("Text") as Control
 	text.position = Vector2(panel.size.x * 0.08, panel.size.y * 0.08)
 	text.size = Vector2(panel.size.x * 0.84, panel.size.y * 0.62)
+	ToonGui.settle(text, Vector2(panel.size.x * 0.84, panel.size.y * 0.62))
 	var button := panel.get_child(panel.get_child_count() - 1) as Control
 	var side := panel.size.y * 0.22
 	button.size = Vector2(side, side)

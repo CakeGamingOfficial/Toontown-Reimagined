@@ -349,6 +349,7 @@ func _place_in(control: Control, x: float, y: float, width: float, height: float
 		return
 	control.position = Vector2(x, y)
 	control.size = Vector2(width, height)
+	ToonGui.settle(control, Vector2(width, height))
 
 
 func _pull(group: Dictionary) -> Dictionary:

@@ -504,6 +504,7 @@ func _apply_anchor(label: Label, anchor: Vector2, font_aspect: float, align: int
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.position = origin
 	label.size = Vector2(maxf(width, 1.0), height)
+	ToonGui.settle(label, Vector2(maxf(width, 1.0), height))
 
 
 func _make_card(alpha: float, parent: Node = null) -> TextureRect:

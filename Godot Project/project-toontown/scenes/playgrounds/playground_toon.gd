@@ -901,6 +901,7 @@ func show_popup(message: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.position = Vector2(panel.size.x * 0.1, panel.size.y * 0.1)
 	label.size = Vector2(panel.size.x * 0.8, panel.size.y * 0.48)
+	ToonGui.settle(label, Vector2(panel.size.x * 0.8, panel.size.y * 0.48))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), int(panel.size.y * 0.075), Color(0, 0, 0, 0), 0)
 	panel.add_child(label)
@@ -4850,9 +4851,10 @@ func _death_ack(text := _DEATH_ACK) -> void:
 	ToonGui.place(message, view, 0.12, 0.12, 1.45, 0.7)
 	ToonGui.place(button, view, 0.0, -0.38, 0.13, 0.13)
 	var monkey := style.species() == "p"
-	var meter_x := -0.46 if monkey else -0.48
+	# The card is wider than the original, so the meter sits farther out, clear of the words.
+	var meter_x := -0.80 if monkey else -0.82
 	var meter_px := view.y * (0.085 if monkey else 0.1)
-	meter.place(Vector2(view.x * 0.5 + meter_x * view.y * 0.5, view.y * 0.5 - (-0.035) * view.y * 0.5), meter_px)
+	meter.place(Vector2(view.x * 0.5 + meter_x * view.y * 0.5, view.y * 0.5 - 0.1 * view.y * 0.5), meter_px)
 	await button.pressed
 	if is_instance_valid(layer):
 		layer.queue_free()

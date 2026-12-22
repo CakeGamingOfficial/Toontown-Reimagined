@@ -769,3 +769,4 @@ func _put(node: Control, box: Rect2) -> void:
 		return
 	node.position = box.position
 	node.size = box.size
+	ToonGui.settle(node, box.size)

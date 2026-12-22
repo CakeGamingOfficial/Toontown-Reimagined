@@ -1312,6 +1312,7 @@ func _layout() -> void:
 	var well := _aspect_rect(1.05, -0.78, 0.36, 0.28)
 	_score_label.position = well.position
 	_score_label.size = well.size
+	ToonGui.settle(_score_label, well.size)
 	for index in _cards.size():
 		var center_x := x_off - spacing * float(index)
 		var panel_at := _aspect_rect(center_x, -0.75, card_w, card_h)

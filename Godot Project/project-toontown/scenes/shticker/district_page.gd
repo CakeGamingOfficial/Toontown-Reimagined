@@ -540,6 +540,7 @@ func _place_notice() -> void:
 	_notice_frame.size = frame
 	_notice_text.position = _notice_frame.position + Vector2(frame.x * 0.08, frame.y * 0.12)
 	_notice_text.size = Vector2(frame.x * 0.84, frame.y * 0.46)
+	ToonGui.settle(_notice_text, Vector2(frame.x * 0.84, frame.y * 0.46))
 	ToonGui.style_label(_notice_text, Color(0.08, 0.08, 0.08), maxi(int(_page.y * 0.032), 12), Color(0, 0, 0, 0), 0)
 	var ok := frame.y * 0.22
 	_notice_ok.size = Vector2(ok * 2.2, ok)

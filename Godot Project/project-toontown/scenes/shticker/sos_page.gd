@@ -414,6 +414,7 @@ func _label(text: String) -> Label:
 func _place_label(label: Label, card: Vector2, x: float, y: float, width: float, height: float, px: int) -> void:
 	label.position = Vector2(card.x * x, card.y * y)
 	label.size = Vector2(card.x * width, card.y * height)
+	ToonGui.settle(label, Vector2(card.x * width, card.y * height))
 	label.add_theme_font_size_override("font_size", maxi(px, 8))
 	label.add_theme_color_override("font_color", _INK)
 

@@ -1561,6 +1561,7 @@ func _open_dialog(message: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.position = Vector2(panel.size.x * 0.08, panel.size.y * 0.08)
 	label.size = Vector2(panel.size.x * 0.84, panel.size.y * 0.42)
+	ToonGui.settle(label, Vector2(panel.size.x * 0.84, panel.size.y * 0.42))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), int(panel.size.y * 0.11), Color(0, 0, 0, 0), 0)
 	panel.add_child(label)

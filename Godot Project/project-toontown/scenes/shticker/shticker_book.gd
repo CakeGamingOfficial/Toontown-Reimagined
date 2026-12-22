@@ -1570,6 +1570,7 @@ func _layout_map(page_size: Vector2, body_px: int) -> void:
 	var here_size := _map_span(0.84, 0.15, page_size)
 	_here.position = _map_footer(-0.43, -0.726, page_size) - here_size * 0.5
 	_here.size = here_size
+	ToonGui.settle(_here, here_size)
 	ToonGui.style_label(_here, Color(0, 0, 0, 1), here_px, Color(0, 0, 0, 0), 0)
 	var home_size := _map_span(0.425 * 0.66, 0.108333 * 1.1, page_size)
 	_place_pill(_go_home, _map_footer(0.15, -0.74, page_size) - home_size * 0.5, home_size, maxi(int(page_size.y * 0.042), 12))
