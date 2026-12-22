@@ -150,6 +150,9 @@ var _board_key := ""
 var _ride_token := ""
 var _ride_freed: Dictionary = {}
 var _maze: Node
+## The next floor's room, loaded in the background during the battle below it.
+var _next_path := ""
+var _next_scene: PackedScene
 
 
 func _ready() -> void:
@@ -199,6 +202,7 @@ func _process(delta: float) -> void:
 		return
 	_enter(run)
 	_show(run, delta)
+	_load_ahead(run)
 	_sync_cogs(run)
 	_mask_remotes(run)
 	_place_floor_tags()
@@ -335,6 +339,8 @@ func _leave() -> void:
 	_cam_blend = -1.0
 	_quiet()
 	_release_street()
+	_next_path = ""
+	_next_scene = null
 	_clear_cogs()
 	if _room != null:
 		_room.queue_free()
@@ -886,7 +892,10 @@ func _ensure_room(run: Dictionary) -> void:
 	elif kind == "office":
 		packed = _OFFICE
 	if mix != "":
-		var shared := load(String(_MIXED_ROOMS.get(kind, _MIXED_ROOMS["lobby"]))) as PackedScene
+		var path := String(_MIXED_ROOMS.get(kind, _MIXED_ROOMS["lobby"]))
+		var shared := _next_scene if path == _next_path else null
+		if shared == null:
+			shared = load(path) as PackedScene
 		if shared != null:
 			packed = shared
 	_room = packed.instantiate() as Node3D
@@ -902,6 +911,7 @@ func _ensure_room(run: Dictionary) -> void:
 		_show_departments(_room, mix)
 		if kind == "office":
 			_back_gallery(_room)
+			_gild_statues(_room)
 		elif kind == "lobby":
 			_back_floor(_room)
 	# The gallery brings its own simple collision, with ramps over the stairs.
@@ -921,6 +931,51 @@ func _ensure_room(run: Dictionary) -> void:
 			emblem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_slide(_car, 1.0)
 	_slide(_out, 1.0)
+
+
+## The big textured rooms take most of a second to load, which froze the elevator
+## ride. The battle on the floor below is plenty of time to do it quietly.
+func _load_ahead(run: Dictionary) -> void:
+	if String(run.get("mix", "")) == "" or String(run.get("state", "")) != "battle":
+		return
+	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
+	var path := String(_MIXED_ROOMS.get(kind, ""))
+	if path == "":
+		return
+	if path != _next_path:
+		_next_path = path
+		_next_scene = null
+		if ResourceLoader.load_threaded_request(path) != OK:
+			_next_path = ""
+		return
+	if _next_scene == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+		_next_scene = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+## The statues are nearly all metal in the model. Metal only shows what it
+## reflects, and the room has nothing to reflect, so they looked olive. This
+## keeps their painted detail and lights it as plain gold.
+func _gild_statues(room: Node3D) -> void:
+	var done: Dictionary = {}
+	for item in room.find_children("*", "MeshInstance3D", true, false):
+		var part := item as MeshInstance3D
+		if part.mesh == null:
+			continue
+		for index in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(index) as BaseMaterial3D
+			if source == null or not source.resource_name.begins_with("Polished Gold"):
+				continue
+			if not done.has(source):
+				var gold := source.duplicate() as BaseMaterial3D
+				gold.metallic = 0.0
+				gold.metallic_texture = null
+				gold.roughness = 0.45
+				gold.roughness_texture = null
+				# Brighter than white on purpose, to hold up in the dim room. A glow
+				# would need its own shader, and that freezes the first visit.
+				gold.albedo_color = Color(1.4, 1.22, 0.7) if source.albedo_texture != null else Color(0.98, 0.7, 0.18)
+				done[source] = gold
+			part.set_surface_override_material(index, done[source] as Material)
 
 
 ## The camera can swing out past the wall behind a toon, where the floor ends and
