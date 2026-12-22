@@ -48,6 +48,9 @@ func _ready() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A wrapping label asks for the height it needed at its old, narrow width. The
+	# first time, that pushed the words thousands of pixels below the box.
+	_message.clip_text = true
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_message)
 	_root.add_child(_choice(_OK_UP, _OK_DOWN, _OK_HOVER, "OK", _retry))
