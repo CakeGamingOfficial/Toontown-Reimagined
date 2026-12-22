@@ -176,6 +176,8 @@ func _send(msg: Dictionary) -> void:
 func _social_up(msg: Dictionary) -> void:
 	if not ToonNet.is_authority():
 		return
+	# Only the district itself can speak as the district.
+	msg.erase("notice")
 	var peer := multiplayer.get_remote_sender_id()
 	var state := ToonNet.latest("toon:%d" % peer)
 	var known := int(state.get("av", 0))
@@ -225,6 +227,29 @@ func _route_card(msg: Dictionary, from_peer: int) -> void:
 		_tell(dest, {"kind": "card_pull", "to_av": asker, "from_av": target})
 		return
 	_tell(_peer_of(int(msg.get("to_av", 0))), msg)
+
+
+## A line from the district to every toon, such as a restart coming up. It goes
+## out as clear chat from nobody, so a game from before "notice" still logs it.
+func announce(text: String) -> void:
+	for peer in _each_peer():
+		_tell(peer, {
+			"kind": "say",
+			"notice": true,
+			"text": text,
+			"speedchat": true,
+			"from_av": -1,
+			"from_name": "District",
+		})
+
+
+func _show_notice(text: String) -> void:
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return
+	var chat := tree.root.find_child("SpeedChat", true, false)
+	if chat != null and chat.has_method("alert"):
+		chat.call("alert", text)
 
 
 func _answer_card(asker: int) -> void:
@@ -448,7 +473,9 @@ func _tell(peer: int, msg: Dictionary) -> void:
 
 func _show(msg: Dictionary) -> void:
 	var kind := String(msg.get("kind", ""))
-	if kind == "say" or kind == "whisper":
+	if bool(msg.get("notice", false)):
+		_show_notice(String(msg.get("text", "")))
+	elif kind == "say" or kind == "whisper":
 		_show_chat(msg)
 	elif kind == "unite":
 		_receive_unite(msg)

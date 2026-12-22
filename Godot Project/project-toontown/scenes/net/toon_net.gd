@@ -73,6 +73,9 @@ var _reset_told := false
 var _shutdown_started := false
 var _stop_file := ""
 var _stop_wait := 0.0
+## tt-server.sh leaves one line here for the district to tell everyone.
+const _NEWS := "user://server_notice.txt"
+var _news_wait := 0.0
 var _vp_idle := 0.0
 var _vp_pub := 0.0
 ## Host unix minus this machine's unix, and the host's local offset from UTC.
@@ -764,6 +767,9 @@ func _become_dedicated() -> void:
 		return
 	_status = "Dedicated server listening on UDP port %d.\nDistricts: %s\n%s\nCtrl+C tells connected toons, then stops the server." % [_port, ", ".join(names), _address_block()]
 	print(_status)
+	# A line left from before this start is old news.
+	if FileAccess.file_exists(_NEWS):
+		DirAccess.remove_absolute(_NEWS)
 
 
 func _process(delta: float) -> void:
@@ -774,6 +780,7 @@ func _process(delta: float) -> void:
 		_tick_cj_district(delta)
 		_tick_picnic()
 	_tick_clock(delta)
+	_tick_news(delta)
 	if _stop_file == "" or _shutdown_started:
 		return
 	_stop_wait -= delta
@@ -786,6 +793,25 @@ func _process(delta: float) -> void:
 	if text.is_empty():
 		return
 	_request_shutdown()
+
+
+## The file goes away once it is read, which tells tt that the line went out.
+func _tick_news(delta: float) -> void:
+	if not _dedicated or _shutdown_started:
+		return
+	_news_wait -= delta
+	if _news_wait > 0.0:
+		return
+	_news_wait = 1.0
+	if not FileAccess.file_exists(_NEWS):
+		return
+	var text := FileAccess.get_file_as_string(_NEWS).replace("\n", " ").strip_edges().left(200)
+	DirAccess.remove_absolute(_NEWS)
+	var social := ToonSocial.live()
+	if text == "" or social == null:
+		return
+	social.announce(text)
+	print("Told everyone: %s" % text)
 
 
 func _address_block() -> String:

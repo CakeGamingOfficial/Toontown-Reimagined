@@ -2,7 +2,7 @@
 # Runs the Toontown district in the background and updates it with one command.
 #
 # Set it up once:   bash "$HOME/tt/tt-server.sh" setup
-# After that:       tt update | start | stop | restart | status | log | backup
+# After that:       tt update | start | stop | restart | say | status | log | backup
 #
 # Godot is found the same way start-server.sh finds it, and that script still
 # does the running. This one adds a service, backups and safe updates around it.
@@ -15,6 +15,10 @@ LOG="${HOME}/toontown-server.log"
 SAVES="${XDG_DATA_HOME:-${HOME}/.local/share}/godot/app_userdata/Toontown-Reimagined"
 BACKUPS="${HOME}/toontown-backups"
 KEEP_BACKUPS=10
+NOTICE="${SAVES}/server_notice.txt"
+# How long players get before a stop, unless the command says otherwise.
+DEFAULT_MINUTES=5
+MINUTE="${TT_MINUTE:-60}"
 READY="Dedicated server listening on UDP port"
 READY_WAIT="${TT_READY_WAIT:-180}"
 WANTED_VERSION="4.8"
@@ -84,6 +88,88 @@ start_server() {
 	return 1
 }
 
+minutes() {
+	if [ "$1" -eq 1 ]; then echo "1 minute"; else echo "$1 minutes"; fi
+}
+
+# The running district picks this file up, tells everyone, and removes it.
+announce() {
+	is_running || return 1
+	rm -f "$NOTICE"
+	printf '%s\n' "$1" >"${NOTICE}.new" && mv -f "${NOTICE}.new" "$NOTICE" || return 1
+	local tries
+	for tries in 1 2 3 4 5 6; do
+		[ -f "$NOTICE" ] || return 0
+		sleep 1
+	done
+	rm -f "$NOTICE"
+	return 1
+}
+
+# How many toons are on, from what the district printed since it last started.
+players_on() {
+	awk -v ready="$READY" '
+		index($0, ready) { on = 0 }
+		/^Peer [0-9]+ joined .*\. [0-9]+ connected\.$/ { on = $(NF - 1) }
+		/ disconnected\. [0-9]+ still connected\.$/ { on = $(NF - 2) }
+		END { print on + 0 }
+	' "$LOG" 2>/dev/null || echo 0
+}
+
+# "now", a number of minutes, or nothing for the usual wait.
+read_minutes() {
+	case "${1:-}" in
+		"") echo "$DEFAULT_MINUTES" ;;
+		now) echo 0 ;;
+		*[!0-9]*) return 1 ;;
+		*) [ "${#1}" -le 3 ] && echo "$((10#$1))" ;;
+	esac
+}
+
+call_off() {
+	trap - INT
+	announce "The district will stay open after all."
+	say ""
+	say "Called off. The server is still running."
+	exit 1
+}
+
+# Tells players a stop is coming, and waits. $1 is minutes, $2 what will happen.
+countdown() {
+	local left="$1"
+	local what="$2"
+	is_running && [ "$left" -gt 0 ] || return 0
+	local on
+	on="$(players_on)"
+	if [ "$on" -eq 0 ]; then
+		say "Nobody is playing, so there is no need to wait."
+		return 0
+	fi
+	if ! announce "The district will ${what} in $(minutes "$left")."; then
+		say "The server that is running now is too old to show messages, so players get no warning this time."
+		return 0
+	fi
+	say "${on} playing. Told them the district will ${what} in $(minutes "$left"). Press Ctrl+C to call it off."
+	trap call_off INT
+	while [ "$left" -gt 0 ]; do
+		sleep "$MINUTE"
+		left=$((left - 1))
+		if [ "$(players_on)" -eq 0 ]; then
+			say "Everyone has left."
+			break
+		fi
+		case "$left" in
+			1 | 2 | 3 | 5 | 10 | 15 | 30)
+				announce "The district will ${what} in $(minutes "$left")."
+				say "$(minutes "$left") left."
+				;;
+		esac
+	done
+	trap - INT
+	[ "$left" -gt 0 ] || { announce "The district will ${what} now." && sleep 3; }
+	return 0
+}
+
 stop_server() {
 	is_running || systemctl --user is-failed --quiet "$SERVICE" || return 0
 	say "Telling players the district is closing, then stopping..."
@@ -132,6 +218,8 @@ go_back() {
 
 update() {
 	need_setup
+	local wait_for
+	wait_for="$(read_minutes "$1")" || die "Use a number of minutes, or now. For example: tt update 10"
 	by_hand && die "A server is already running in another window. Press Ctrl+C there first, then try again."
 	repo rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 || die "This copy does not follow a GitHub branch."
 	find_godot >/dev/null || die "Could not find Godot ${WANTED_VERSION} in ${HOME}."
@@ -153,6 +241,7 @@ update() {
 		repo diff --name-only HEAD -- | head -n 10
 		die "Nothing was updated. Ask before removing them."
 	fi
+	countdown "$wait_for" "restart for an update"
 	stop_server
 	backup || { start_server; die "The backup failed, so nothing was updated."; }
 	if ! repo merge -q --ff-only '@{u}'; then
@@ -166,6 +255,14 @@ update() {
 	fi
 	start_server || { stop_server; go_back "$old"; }
 	say "Updated to $(repo log -1 --format='%h  %s')"
+}
+
+halt() {
+	need_setup
+	local wait_for
+	wait_for="$(read_minutes "$1")" || die "Use a number of minutes, or now. For example: tt restart 10"
+	countdown "$wait_for" "$2"
+	stop_server
 }
 
 setup() {
@@ -206,6 +303,7 @@ status() {
 	need_setup
 	if is_running; then
 		say "The server is running since $(systemctl --user show -p ActiveEnterTimestamp --value "$SERVICE")."
+		say "Playing now: $(players_on)"
 	elif by_hand; then
 		say "The server is running by hand in another window."
 	else
@@ -221,18 +319,29 @@ usage() {
 	say "  tt stop      stop the server"
 	say "  tt restart   stop it and start it again"
 	say "  tt status    see if it is running, and which version"
+	say "  tt say ...   show everyone online a message"
 	say "  tt log       watch what it prints (Ctrl+C to leave; the server keeps going)"
 	say "  tt backup    back up everyone's toons now"
+	say ""
+	say "Update, stop and restart give players ${DEFAULT_MINUTES} minutes when anyone is on. Pick your own"
+	say "time with a number, like tt update 10, or use tt update now."
 }
 
 # In one function, so an update that replaces this file can not change it midway.
 main() {
 	case "${1:-}" in
 		setup) setup ;;
-		update) update ;;
+		update) update "${2:-}" ;;
 		start) need_setup; start_server ;;
-		stop) need_setup; stop_server; say "The server is stopped." ;;
-		restart) need_setup; stop_server; start_server ;;
+		stop) halt "${2:-}" "close" && say "The server is stopped." ;;
+		restart) halt "${2:-}" "restart" && start_server ;;
+		say)
+			need_setup
+			shift
+			[ -n "$*" ] || die "Type a message too. For example: tt say Trolley party at 8"
+			announce "$*" || die "The message did not go out. The server is stopped, or too old to show messages."
+			say "Everyone online was told."
+			;;
 		status) status ;;
 		log) tail -n 40 -F "$LOG" ;;
 		backup) backup ;;
