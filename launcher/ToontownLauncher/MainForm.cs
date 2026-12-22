@@ -127,7 +127,7 @@ namespace ToontownLauncher
             _subs = new[] {
                 "Play checks GitHub, then starts Toontown.exe.",
                 "Your friend types one of your addresses and the same port. 127.0.0.1 is this computer only.",
-                "Toontown.pck is required. Toontown.exe is never replaced."
+                "Play downloads the packs and Toontown.exe when they change."
             };
             _bannerTop = new[] { Color.FromArgb(40, 168, 255), Color.FromArgb(107, 70, 193), Color.FromArgb(13, 148, 136) };
             _bannerBot = new[] { Color.FromArgb(184, 240, 255), Color.FromArgb(233, 216, 253), Color.FromArgb(204, 251, 241) };
@@ -770,7 +770,7 @@ namespace ToontownLauncher
             var tag = CurrentTag();
             if (!File.Exists(GameExe()) || !File.Exists(PackPath()))
             {
-                SetPatch("Add Toontown.exe under game/" + PlayChannel() + ". Packs download into that folder.", 0, "Toontown.exe is never replaced.");
+                SetPatch("Press Play to download the game.", 0, "");
                 return;
             }
             if (string.IsNullOrEmpty(tag))
@@ -821,11 +821,6 @@ namespace ToontownLauncher
                 return;
             }
             EnsureExe();
-            if (!File.Exists(GameExe()))
-            {
-                SetPatch("game/" + PlayChannel() + "/Toontown.exe was not found. Play does not download or replace that file.", 0, "");
-                return;
-            }
             _busy = true;
             SetBusy(true);
             SetPlayBusy(true);
@@ -861,11 +856,13 @@ namespace ToontownLauncher
                         SetPatch("Downloading " + label + "...", pct, label);
                     });
                     await ReleaseClient.DownloadAsync(pack.Url, partial, pack.Name, progress, _cancel.Token);
+                    if (pack.Sha256.Length > 0 && !await PackFile.MatchesAsync(partial, pack, null, _cancel.Token))
+                        throw new InvalidOperationException("The download of " + pack.Name + " was damaged. Try again.");
                     PackFile.Replace(partial, dest);
                 }
                 RememberInstalled(info.Tag);
                 ShowVersion();
-                SetPatch("Updated to " + info.Tag + ".", 100, "Packs are in the game folder.");
+                SetPatch("Updated to " + info.Tag + ".", 100, "The game folder is up to date.");
                 FinishUpdate(launch, mode);
             }
             catch (OperationCanceledException)
@@ -903,7 +900,7 @@ namespace ToontownLauncher
             var exe = GameExe();
             if (!File.Exists(exe))
             {
-                Fail("game/" + PlayChannel() + "/Toontown.exe was not found. Play does not download or replace that file.");
+                Fail("game/" + PlayChannel() + "/Toontown.exe was not found, and this release does not hold one.");
                 return;
             }
             if (!File.Exists(PackPath()))
@@ -1422,6 +1419,19 @@ namespace ToontownLauncher
                 if (!await PackFile.MatchesAsync(dest, pack, progress, _cancel.Token))
                     needed.Add(pack);
             }
+            // Toontown.exe is checked even when the release is already installed. An
+            // older launcher took the packs and left the old one behind.
+            if (info.Game != null)
+            {
+                var dest = Path.Combine(ChannelDir(), info.Game.Name);
+                var current = File.Exists(dest);
+                if (current && info.Game.Sha256.Length > 0)
+                    current = await PackFile.MatchesAsync(dest, info.Game, null, _cancel.Token);
+                else if (current)
+                    current = sameRelease;
+                if (!current)
+                    needed.Add(info.Game);
+            }
             checking = false;
             return needed;
         }
@@ -1433,7 +1443,7 @@ namespace ToontownLauncher
                 return;
             foreach (var partial in Directory.GetFiles(dir, "*.partial"))
             {
-                if (!partial.EndsWith(".pck.partial", StringComparison.OrdinalIgnoreCase))
+                if (!partial.EndsWith(".pck.partial", StringComparison.OrdinalIgnoreCase) && !partial.EndsWith(".exe.partial", StringComparison.OrdinalIgnoreCase))
                     continue;
                 try { File.Delete(partial); }
                 catch (Exception) { }

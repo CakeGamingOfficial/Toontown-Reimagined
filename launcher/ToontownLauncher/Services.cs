@@ -293,6 +293,9 @@ namespace ToontownLauncher
         public string Page;
         public string Body;
         public List<ReleasePack> Packs;
+        // Toontown.exe, when the release holds one. A new version of Godot makes
+        // packs that an older Toontown.exe can not open.
+        public ReleasePack Game;
 
         public ReleaseInfo()
         {
@@ -409,7 +412,8 @@ namespace ToontownLauncher
                     var asset = item as Dictionary<string, object>;
                     if (asset == null || !asset.ContainsKey("name") || asset["name"] == null)
                         continue;
-                    var name = PackName(asset["name"].ToString());
+                    var isGame = string.Equals(asset["name"].ToString().Trim(), "Toontown.exe", StringComparison.OrdinalIgnoreCase);
+                    var name = isGame ? "Toontown.exe" : PackName(asset["name"].ToString());
                     if (name.Length == 0 || seen.ContainsKey(name))
                         continue;
                     if (!asset.ContainsKey("browser_download_url") || asset["browser_download_url"] == null)
@@ -422,7 +426,10 @@ namespace ToontownLauncher
                     pack.Url = url;
                     pack.Size = LongOf(asset, "size");
                     pack.Sha256 = Sha256Of(asset);
-                    info.Packs.Add(pack);
+                    if (isGame)
+                        info.Game = pack;
+                    else
+                        info.Packs.Add(pack);
                     seen[name] = true;
                 }
             }
@@ -596,7 +603,6 @@ namespace ToontownLauncher
             try
             {
                 File.Move(partial, finalPath);
-                File.Delete(backup);
             }
             catch
             {
@@ -604,6 +610,11 @@ namespace ToontownLauncher
                     File.Move(backup, finalPath);
                 throw;
             }
+            // Windows keeps a program's file while it runs. The new one is already
+            // in place, so the old one can wait for the next update.
+            try { File.Delete(backup); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 
