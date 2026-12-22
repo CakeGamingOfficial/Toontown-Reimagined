@@ -85,7 +85,7 @@ func _build() -> void:
 	_home_x = _line()
 	_x = _home_x
 	_make_toon(_panda(_x, 0.0, 1.0))
-	_toon.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+	_toon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_sling = _spawn("res://assets/minigames/slingshot_sling.glb", _home_x, 10.0, 0.0)
 	_band = MeshInstance3D.new()
 	_band.name = "RubberBand"
@@ -680,7 +680,7 @@ func _show_chute(open: bool) -> void:
 
 func _put_toon() -> void:
 	_toon.position = _panda(_x, _y, _z)
-	_toon.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+	_toon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_draw_band()
 
 

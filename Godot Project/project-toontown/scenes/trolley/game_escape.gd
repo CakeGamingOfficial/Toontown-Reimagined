@@ -64,7 +64,7 @@ func _build() -> void:
 	_z = 13.59
 	_respawn = Vector2(_x, _z)
 	_make_toon(_panda(_x, 0.0, _z))
-	_toon.rotation_degrees = Vector3(0.0, _heading + 180.0, 0.0)
+	_toon.rotation_degrees = Vector3(-90.0, _heading, 0.0)
 	_camera.fov = 40.0
 	_camera.far = 2000.0
 	_frame()
@@ -746,7 +746,7 @@ func _finish_run(delta: float) -> void:
 
 func _put_toon() -> void:
 	_toon.position = _panda(_x, 0.0, _z)
-	_toon.rotation_degrees = Vector3(0.0, _heading + 180.0, 0.0)
+	_toon.rotation_degrees = Vector3(-90.0, _heading, 0.0)
 	if _mode == "run" and _shoot_wait <= 0.2:
 		_toon.set_locomotion(_vx, false, not _grounded, get_process_delta_time())
 

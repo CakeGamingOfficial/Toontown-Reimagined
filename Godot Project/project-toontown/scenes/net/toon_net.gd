@@ -3203,7 +3203,12 @@ static func minigame_state() -> Dictionary:
 	var net := live()
 	if net == null:
 		return {}
-	return net.latest(net._mg_channel(net.district_id()))
+	var district := net.district_id()
+	var state: Dictionary = net.latest(net._mg_channel(district))
+	# What the last trolley left behind stays here until somebody in the new game speaks.
+	if int(state.get("round", -1)) != int(net.latest("trolley:%d" % district).get("stamp", 0)):
+		return {}
+	return state
 
 
 func _mg_channel(district: int) -> String:

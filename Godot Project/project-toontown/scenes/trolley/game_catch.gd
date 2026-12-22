@@ -39,6 +39,7 @@ const _TABLES: Array = [
 const _SUITS: PackedStringArray = ["f", "tm", "pp", "dt"]
 const _SHADOW_TEX := preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
 
+var _forest: Node3D
 var _fruit := "apple"
 var _players := 1
 var _difficulty := 0.0
@@ -106,7 +107,7 @@ func _build() -> void:
 		house = "res://assets/minigames/treehouse_4players.glb"
 	elif _players == 3 and ResourceLoader.exists("res://assets/minigames/treehouse_3players.glb"):
 		house = "res://assets/minigames/treehouse_3players.glb"
-	_show(house)
+	_forest = _show(house)
 	_schedule()
 	_ready_cogs()
 	_px = lineup_x(4.0)
@@ -114,6 +115,8 @@ func _build() -> void:
 	var toon := _make_toon(_panda(_px, _py, 0.0))
 	_show_heading()
 	_aim_camera()
+	_fill_screen()
+	get_viewport().size_changed.connect(_fill_screen)
 	show_board("avatar")
 	_perfect = Label.new()
 	_perfect.text = "PERFECT!"
@@ -414,14 +417,13 @@ func _apply_turn(delta: float) -> void:
 	_show_heading()
 
 
-## Panda heading 0 faces +Y, away from this camera. The toon model faces the
-## camera at yaw 0, so the shown yaw is the heading plus a half turn.
+## Panda heading 0 faces +Y, away from this camera, and so does the toon at yaw 0.
 func _show_heading() -> void:
 	if _toon == null:
 		return
-	# Assign the whole rotation. Setting only yaw leaves a leftover pitch
-	# from Godot's euler decomposition, and the toon turns onto their side.
-	_toon.rotation_degrees = Vector3(0.0, wrapf(_heading + 180.0, -180.0, 180.0), 0.0)
+	# The actor stands up through a quarter turn of its own. Without it the toon
+	# lies on its back.
+	_toon.rotation_degrees = Vector3(-90.0, wrapf(_heading, -180.0, 180.0), 0.0)
 
 
 func _bump_cog() -> void:
@@ -738,6 +740,13 @@ func _grid(column: int, row: int) -> Vector2:
 	return Vector2(x * _half_w, y * _half_h)
 
 
+## The forest falls just short of the edges of a 16:9 window, so wide ones stretch it.
+func _fill_screen() -> void:
+	var view := get_viewport().get_visible_rect().size
+	if _forest != null:
+		_forest.scale.x = maxf(view.x / maxf(view.y, 1.0) / 1.68, 1.0)
+
+
 func _aim_camera() -> void:
 	var spots: Array[Vector2] = [
 		Vector2(-29.36, 28.17),
@@ -746,6 +755,8 @@ func _aim_camera() -> void:
 		Vector2(-35.59, 32.1),
 	]
 	var spot := spots[_players - 1]
+	# Panda's 52 degrees across a 4:3 window, as a height.
+	_camera.fov = 40.2
 	_camera.position = _panda(0.0, spot.x, spot.y)
 	var pitch := deg_to_rad(35.0)
 	_camera.look_at(_camera.position + Vector3(0.0, -sin(pitch), -cos(pitch)), Vector3.UP)
