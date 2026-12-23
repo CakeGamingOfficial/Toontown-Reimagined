@@ -18,6 +18,12 @@ const MAX_TOONS := 4
 const MAZE_INTRO := 24.0
 const MAZE_LIMIT := 240.0
 const MAZE_EXIT := 60.0
+## CogdoMazeGameGlobals.FinishDurationSeconds.
+const MAZE_FINISH := 5.0
+## How long a toon who went sad stays in the visit, to fall over and leave.
+const MAZE_SAD := 9.0
+## __outroPenthouse. The cage, the walk, the thanks and the goodbye.
+const RESCUE_TIME := 16.0
 ## SuitBuildingGlobals.SuitBuildingInfo, street buildings only (index is difficulty).
 const _BLDG: Array = [
 	{"suit_min": 1, "suit_max": 3, "boss_min": 4, "boss_max": 4, "pool_min": 8, "pool_max": 10, "mult": [1.0]},
@@ -120,6 +126,8 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"toons": [],
 			"cogs": [],
 			"fight": 0,
+			# Every client builds the same CogdoMazeFactory layout from this seed.
+			"maze_seed": randi_range(1, 1000000),
 			"exit": [0.0, 0.0, 0.0],
 		}
 		var traffic := _traffic()
@@ -196,6 +204,7 @@ func _tick(run: Dictionary, delta: float) -> void:
 		return
 	if state == "maze":
 		run["maze_age"] = float(run.get("maze_age", 0.0)) + delta
+		_drop_sad(run)
 		_cogdo_end(run)
 		return
 	# CogdoExecutiveSuiteIntro lasts 7 seconds, then the battle floor starts.
@@ -236,6 +245,11 @@ func _tick(run: Dictionary, delta: float) -> void:
 		run["left"] = RIDE_TIME
 	elif state == "riding":
 		_begin_floor(run)
+	elif state == "mazeend":
+		_ride_up(run)
+	elif state == "rescue":
+		run["state"] = "exit"
+		run["left"] = EXIT_TIME
 	elif state == "exit":
 		_begin_liberate(run)
 	elif state == "liberating":
@@ -248,35 +262,34 @@ func _tick(run: Dictionary, delta: float) -> void:
 	_mark(run)
 
 
-func maze_result(district: int, slug: String, run_id: int, made_it: bool) -> void:
-	if not ToonNet.is_authority():
-		return
-	for item in _runs:
-		if not (item is Dictionary):
-			continue
-		var run: Dictionary = item
-		if int(run.get("district", 0)) != district or String(run.get("slug", "")) != slug:
-			continue
-		if int(run.get("id", -1)) != run_id or String(run.get("state", "")) != "maze":
-			continue
-		if made_it:
-			run["maze_done"] = true
-			run["state"] = "resting"
-			run["left"] = 0.0
-		else:
-			run["state"] = "failed"
-			run["left"] = 2.0
-		_mark(run)
-		_wait = 0.0
-		return
+## DistCogdoMazeGameAI.enterFinish. The score is what they had when it ended.
+func _finish_maze(run: Dictionary) -> void:
+	run["state"] = "mazeend"
+	run["left"] = MAZE_FINISH
+	run["maze_done"] = true
+	run["maze_time"] = maxf(float(run.get("maze_age", 0.0)) - MAZE_INTRO, 0.0)
+	_publish_cogdo(run)
+	_mark(run)
+
+
+## DistributedCogdoInteriorAI.enterResting calls handleAllAboard by itself, so
+## the party goes straight up to the penthouse.
+func _ride_up(run: Dictionary) -> void:
+	run["floor"] = int(run.get("floor", 0)) + 1
+	run["room"] = "penthouse"
+	run["fight"] = 0
+	run["acts"] = []
+	# The Cogs are already standing there when the doors open.
+	run["plan"] = _floor_cogs(run)
+	run["cogs"] = (run["plan"] as Dictionary).get("active", [])
+	run["state"] = "riding"
+	run["left"] = RIDE_TIME
+	_mark(run)
 
 
 func _begin_floor(run: Dictionary) -> void:
 	# CogdoLayout: floor 0 is the maze. The next floor is the executive battle.
 	if bool(run.get("cogdo", false)) and int(run.get("floor", 0)) == 0 and not bool(run.get("maze_done", false)):
-		# Every client builds the same CogdoMazeFactory layout from this seed.
-		if int(run.get("maze_seed", 0)) == 0:
-			run["maze_seed"] = 1 + int(run.get("id", 1)) * 17 + int(run.get("block", 0)) * 131
 		run["state"] = "maze"
 		run["left"] = 240.0
 		run["room"] = "lobby"
@@ -291,10 +304,11 @@ func _begin_floor(run: Dictionary) -> void:
 	if run.get("cogdo", false) == true and int(run.get("floor", 0)) > 0 and run.get("suite_done", false) != true:
 		run["state"] = "suite"
 		run["left"] = 7.0
-		run["room"] = "office"
+		run["room"] = "penthouse"
 		_mark(run)
 		return
-	var plan := _floor_cogs(run)
+	var plan: Dictionary = run["plan"] if run.has("plan") else _floor_cogs(run)
+	run.erase("plan")
 	var cogs: Array = plan.get("active", [])
 	if cogs.is_empty():
 		run["state"] = "failed"
@@ -346,8 +360,10 @@ func _after_floor(run: Dictionary) -> void:
 	var story := int(run.get("floor", 0)) + 1
 	if story >= int(run.get("floors", 1)):
 		## The reward card has finished. The toons run out, then the shop returns.
-		run["state"] = "exit"
-		run["left"] = EXIT_TIME
+		## In a Field Office they free the shopkeeper first.
+		var office := bool(run.get("cogdo", false))
+		run["state"] = "rescue" if office else "exit"
+		run["left"] = RESCUE_TIME if office else EXIT_TIME
 		run["cogs"] = []
 		run["fight"] = 0
 		_mark(run)
@@ -504,6 +520,8 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 		chances.append(randi_range(1, 100))
 	chances.sort()
 	var kind := room_kind(story, int(run.get("floors", 1)))
+	if bool(run.get("cogdo", false)):
+		kind = "penthouse"
 	var origin := room_origin(int(run.get("block", 0)))
 	var active: Array = []
 	for index in active_levels.size():
@@ -597,7 +615,7 @@ func _stand_headings(kind: String, count: int) -> Array:
 	var authored: Array = [75.0, 170.0, -91.0, -44.0]
 	if kind == "hall":
 		authored = [170.0, 56.0, -52.0, 10.0]
-	elif kind == "office":
+	elif kind == "office" or kind == "penthouse":
 		authored = [170.0, 120.0, 12.0, 38.0]
 	for index in count:
 		heads.append(float(authored[mini(index, authored.size() - 1)]))
@@ -613,6 +631,12 @@ func _stand(origin: Vector3, kind: String, index: int, shared: bool = false) -> 
 		spots = [
 			Vector3(0.0, 0.0, -18.0), Vector3(10.0, 0.0, -12.0),
 			Vector3(-9.0, 0.0, -11.0), Vector3(-3.0, 0.0, -13.0),
+		]
+	elif kind == "penthouse":
+		# BossOffice_SuitPositions. The fourth stands clear of the bookcase.
+		spots = [
+			Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
+			Vector3(-10.0, 0.0, -6.0), Vector3(-10.0, 0.0, -30.0),
 		]
 	elif kind == "office":
 		spots = [
@@ -642,6 +666,8 @@ func _room_depth(kind: String) -> float:
 		return 40.0
 	if kind == "office":
 		return 37.5
+	if kind == "penthouse":
+		return 49.06
 	return 30.0
 
 
@@ -778,7 +804,18 @@ func cogdo_act(district: int, slug: String, run_id: int, peer: int, op: String, 
 	if not ToonNet.is_authority():
 		return
 	var run := _run_by_id(district, slug, run_id)
-	if run.is_empty() or String(run.get("state", "")) != "maze":
+	if run.is_empty():
+		return
+	var state := String(run.get("state", ""))
+	# The Toon-Up from the maze lands during the ride up.
+	if state != "maze" and not (op == "laff" and (state == "mazeend" or state == "riding" or state == "suite")):
+		return
+	# Laff changes in the maze, and the battle upstairs starts from this list.
+	if op == "laff":
+		_note_laff(run, peer, suit, int(x))
+		return
+	if op == "sad":
+		_note_laff(run, peer, 0, 0)
 		return
 	if op == "hit" and not _take_hit(run, suit):
 		return
@@ -796,6 +833,31 @@ func cogdo_act(district: int, slug: String, run_id: int, peer: int, op: String, 
 	_publish_cogdo(run)
 	if op == "door":
 		_cogdo_end(run)
+
+
+func _note_laff(run: Dictionary, peer: int, hp: int, most: int) -> void:
+	for item in run.get("toons", []):
+		if not (item is Dictionary) or int((item as Dictionary).get("id", 0)) != peer:
+			continue
+		var toon: Dictionary = item
+		if most > 0:
+			toon["max_hp"] = most
+		toon["hp"] = clampi(hp, 0, int(toon.get("max_hp", 1)))
+		if int(toon["hp"]) <= 0 and not toon.has("sad_at"):
+			toon["sad_at"] = float(run.get("maze_age", 0.0))
+		_mark(run)
+
+
+func _drop_sad(run: Dictionary) -> void:
+	var kept: Array = []
+	for item in run.get("toons", []):
+		var toon: Dictionary = item
+		if toon.has("sad_at") and float(run.get("maze_age", 0.0)) - float(toon["sad_at"]) > MAZE_SAD:
+			continue
+		kept.append(toon)
+	if kept.size() != (run["toons"] as Array).size():
+		run["toons"] = kept
+		_mark(run)
 
 
 func _run_by_id(district: int, slug: String, run_id: int) -> Dictionary:
@@ -856,26 +918,31 @@ func _take_door(run: Dictionary, peer: int) -> bool:
 	return true
 
 
+## The game is over when every toon still standing is in the exit, or the time
+## runs out. Running out does not end the visit; it only costs them.
 func _cogdo_end(run: Dictionary) -> void:
 	if String(run.get("state", "")) != "maze":
 		return
 	var age := float(run.get("maze_age", 0.0))
 	var open_at := float(run.get("maze_open", -1.0))
 	var doors: Array = run.get("maze_doors", [])
-	var toons: Array = run.get("toons", [])
-	var district := int(run.get("district", 0))
-	var slug := String(run.get("slug", ""))
-	var run_id := int(run.get("id", -1))
-	if not toons.is_empty() and doors.size() >= toons.size():
-		maze_result(district, slug, run_id, true)
+	var waiting := 0
+	var standing := 0
+	for item in run.get("toons", []):
+		var toon: Dictionary = item
+		if int(toon.get("hp", 0)) <= 0:
+			continue
+		standing += 1
+		if not doors.has(int(toon.get("id", 0))):
+			waiting += 1
+	if standing == 0:
 		return
-	if open_at >= 0.0 and age >= open_at + MAZE_EXIT:
-		maze_result(district, slug, run_id, true)
-		return
-	# Like the original, running out of time ends the maze but the
-	# building carries on; it does not count as a loss.
-	if open_at < 0.0 and age >= MAZE_INTRO + MAZE_LIMIT:
-		maze_result(district, slug, run_id, true)
+	if waiting == 0:
+		_finish_maze(run)
+	elif open_at >= 0.0 and age >= open_at + MAZE_EXIT:
+		_finish_maze(run)
+	elif open_at < 0.0 and age >= MAZE_INTRO + MAZE_LIMIT:
+		_finish_maze(run)
 
 
 func _publish_cogdos(delta: float) -> void:

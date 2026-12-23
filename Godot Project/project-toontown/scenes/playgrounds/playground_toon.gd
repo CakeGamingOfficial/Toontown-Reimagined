@@ -1131,6 +1131,15 @@ func hold_for_battle(held: bool) -> void:
 	_player.set_locomotion(0.0, false, false, 0.0)
 
 
+## A held toon that something else is walking, like the Field Office maze.
+func walk_held(speed: float, delta: float) -> void:
+	if _player == null:
+		return
+	_player.set_locomotion(speed, false, false, delta)
+	if _remotes != null:
+		_remotes.note(_heading, speed, false, false, false)
+
+
 func show_laff_meter(shown: bool) -> void:
 	if _meter != null:
 		_meter.visible = shown

@@ -35,6 +35,21 @@ const _WIDE_GLOWS := {
 ## Steel dressing outside the walkable space. The toon never reaches it.
 const _DRESSING: Array[String] = ["MultiDepartmentFinish", "MultiDepartmentBattleLighting"]
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
+## A Field Office. DistributedCogdoInterior's penthouse, elevator and paintings.
+const _PENTHOUSE := "res://assets/buildings/field_office/field_penthouse.glb"
+const _SUITE_CAR := "res://assets/buildings/field_office/field_elevator_in.glb"
+const _PAINTING := "res://assets/buildings/field_office/field_painting_mover.glb"
+const _EAGLE := "res://assets/buildings/field_office/field_painting_eagle.glb"
+const _CAGE_DOOR := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_door.ogg"
+const _CAGE_LOWER := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_lower.ogg"
+const _FIELD_CARD := preload("res://scenes/buildings/field_card.gd")
+const _FIELD_MAZE := preload("res://scenes/buildings/field_maze.gd")
+const _MAZE_AT := Vector3(90.0, 0.0, 90.0)
+## Panda's axes in Godot: X across, Y into the room, Z up.
+const _PANDA := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+## cageHeights. Hung from the ceiling, and on the floor.
+const _CAGE_HIGH := 11.36
+const _CAGE_LOW := 0.01
 const _ELEVATOR_MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 ## DistributedBattleBldg.setBossBattle. A normal floor and the top floor
 ## each have their own indoor battle theme.
@@ -97,12 +112,20 @@ const _OUT: Array[Vector3] = [
 const _EXIT_OPEN := 2.0
 
 var _room: Node3D
-var _bubble: SubViewportContainer
+var _field: Node
+var _cage: Node3D
+var _cage_door: Node3D
+var _captive: ToonActor
+var _captive_free := false
+var _rescue_line := ""
+var _rescue_said := ""
+var _room_age := 0.0
 var _car: Node3D
 var _out: Node3D
 var _suits: Node3D
 var _floor_tags: Nametags
 var _out_shut := 1.0
+var _car_shut := 0.0
 var _layer: CanvasLayer
 var _banner: Label
 var _music: AudioStreamPlayer
@@ -231,6 +254,9 @@ func _place_floor_tags() -> void:
 
 ## A cog waiting behind the shut elevator doors keeps its name to itself.
 func _floor_tag_hidden(actor: Node3D, _point: Vector3) -> bool:
+	# Nobody can see into the room until the doors of the ride open.
+	if _car_shut > 0.5 and String(_raw_mine().get("state", "")) == "riding":
+		return true
 	if _out == null or _out_shut < 0.5:
 		return false
 	var here: Vector3 = _out.global_transform.affine_inverse() * actor.global_position
@@ -332,8 +358,10 @@ func _leave() -> void:
 	_inside = false
 	_floor_out = false
 	_banner.visible = false
-	if _bubble != null:
-		_bubble.visible = false
+	if _maze != null:
+		_maze.call("clear")
+	if _field != null:
+		_field.call("quiet")
 	_hide_board_gui()
 	_release_riders()
 	_cam_blend = -1.0
@@ -342,10 +370,7 @@ func _leave() -> void:
 	_next_path = ""
 	_next_scene = null
 	_clear_cogs()
-	if _room != null:
-		_room.queue_free()
-		_room = null
-		_car = null
+	_drop_room()
 	var toon := _toon()
 	if toon == null:
 		return
@@ -365,19 +390,18 @@ func _leave() -> void:
 
 func _show(run: Dictionary, delta: float) -> void:
 	var state := String(run.get("state", ""))
-	if state != "maze" and _maze != null and _maze.has_method("busy") and _maze.call("busy") == true:
-		var made := false
-		if _maze.has_method("reached_exit"):
-			made = _maze.call("reached_exit") == true
-		_maze.call("shutdown", made)
-	_place_bubble(run, state)
+	var office: bool = run.get("cogdo", false) == true
+	if office and _maze.call("busy") and int(run.get("floor", 0)) > 0:
+		_maze.call("settle", run)
+		_maze.call("clear")
 	if state == "exit" or state == "liberating":
 		_present_victory(run, delta)
 		return
-	if state != "maze":
-		_ensure_room(run)
-	if _room != null:
-		_room.visible = state != "maze"
+	_ensure_room(run)
+	if office:
+		_show_field(run, state, delta)
+		if state == "maze" or state == "mazeend" or state == "suite" or state == "rescue":
+			return
 	var block := int(run.get("block", 0))
 	var buildings := _buildings()
 	var fight := _fight_of(run)
@@ -419,6 +443,7 @@ func _show(run: Dictionary, delta: float) -> void:
 	_slide(_car, closed)
 	_slide(_out, out_closed)
 	_out_shut = out_closed
+	_car_shut = closed
 	if buildings != null:
 		var outside := 0.0
 		if state == "closing":
@@ -451,23 +476,6 @@ func _show(run: Dictionary, delta: float) -> void:
 	elif state == "resting" or state == "floorboard":
 		_hold_street()
 		_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
-	elif state == "suite":
-		_hold_street()
-		_banner.visible = true
-		_banner.text = "Oh no, they've got the shop keeper!\nDefeat the Cogs and free the captive."
-		_present_suite(run)
-		return
-	elif state == "maze":
-		_hold_street()
-		_banner.visible = true
-		_banner.text = "Mover & Shaker Field Office"
-		var walker := _toon()
-		if walker != null:
-			walker.call("hold_for_battle", false)
-		if _maze != null and _maze.has_method("begin"):
-			_maze.call("begin", run, _RUNS.room_origin(block) + Vector3(90.0, 0.0, 90.0), walker)
-			_maze.call("play", delta, walker)
-		return
 	elif state == "victory" or state == "failed":
 		_hold_street()
 		_quiet()
@@ -524,7 +532,7 @@ func _show(run: Dictionary, delta: float) -> void:
 func _present_victory(run: Dictionary, delta: float) -> void:
 	_drop_floor()
 	_credit_building(run)
-	_banner.visible = run.get("cogdo", false) == true
+	_banner.visible = false
 	_hide_board_gui()
 	var block := int(run.get("block", 0))
 	var buildings := _buildings()
@@ -536,8 +544,6 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 	var elapsed := (_EXIT_OPEN + _EXIT_RUN) - left
 	if state == "liberating":
 		elapsed = _EXIT_OPEN + _EXIT_RUN
-	if run.get("cogdo", false) == true and elapsed > 4.0:
-		_banner.text = "Bye!"
 	var closed := 0.0
 	if elapsed < _EXIT_OPEN:
 		closed = 1.0 - clampf(elapsed / _EXIT_OPEN, 0.0, 1.0)
@@ -600,10 +606,8 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 func _drop_floor() -> void:
 	if _room == null:
 		return
-	_room.queue_free()
-	_room = null
-	_car = null
-	_out = null
+	_drop_room()
+	_quiet_field()
 	_clear_cogs()
 	_quiet()
 	_release_street()
@@ -632,9 +636,8 @@ func _credit_building(run: Dictionary) -> void:
 	var zone := int(preload("res://scenes/interiors/shop_door.gd").street_zone(path))
 	if bool(run.get("cogdo", false)):
 		var rewards = load("res://scenes/cog_hq/boss_rewards.gd")
-		var line := String(rewards.call("grant_field_sos", int(run.get("difficulty", 0))))
-		if line != "" and _banner != null:
-			_banner.text = line
+		# chooseSOSCard goes by the playground, not by how tough the building is.
+		_rescue_line = String(rewards.call("grant_field_sos", int(_maze.call("hood_step"))))
 		# A field office is its own objective. It does not count as a cog building.
 		tasks.note_field(zone, _victor_laff(run))
 		return
@@ -714,140 +717,304 @@ func _aim_victory(frame: Transform3D, high: bool) -> void:
 		camera.look_at(_victory_look, Vector3.UP)
 
 
-func _place_bubble(run: Dictionary, state: String) -> void:
-	var cogdo: bool = run.get("cogdo", false) == true
-	var office := cogdo and (state == "suite" or state == "exit" or state == "liberating" or state == "battle")
-	if not office:
-		if _bubble != null:
-			_bubble.visible = false
-		return
-	if _bubble == null:
-		_bubble = _bubble_view()
-		if _bubble == null or _layer == null:
-			return
-		_layer.add_child(_bubble)
-		_layer.move_child(_banner, -1)
-	_bubble.visible = state != "battle"
-	var view := get_viewport().get_visible_rect().size
-	_bubble.position = Vector2(view.x * 0.5 - 340.0, 24.0)
-	_bubble.size = Vector2(680.0, 170.0)
-	if state == "suite" or state == "exit" or state == "liberating":
-		_banner.position = _bubble.position + Vector2(70.0, 36.0)
-		_banner.size = Vector2(540.0, 100.0)
-
-
-func _bubble_view() -> SubViewportContainer:
-	var box := SubViewportContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.stretch = true
-	var view := SubViewport.new()
-	view.transparent_bg = true
-	view.own_world_3d = true
-	view.size = Vector2i(680, 170)
-	box.add_child(view)
-	var stage := Node3D.new()
-	view.add_child(stage)
-	var packed := load("res://assets/buildings/field_office/field_flythru.glb") as PackedScene
-	if packed == null:
-		return box
-	var model := packed.instantiate() as Node3D
-	if model == null:
-		return box
-	stage.add_child(model)
-	var keep := _exact_name(model, "chatBubble")
-	if keep != null:
-		for node in model.find_children("*", "MeshInstance3D", true, false):
-			var mesh := node as MeshInstance3D
-			var under := false
-			var walk: Node = mesh
-			while walk != null:
-				if walk == keep:
-					under = true
-					break
-				walk = walk.get_parent()
-			mesh.visible = under
-	var bounds := _merged_bounds(model)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.current = true
-	stage.add_child(cam)
-	if bounds.size.length() > 0.01:
-		var center := bounds.get_center()
-		var size := bounds.size
-		var axis := 0
-		var thin := size.x
-		if size.y < thin:
-			axis = 1
-			thin = size.y
-		if size.z < thin:
-			axis = 2
-		var span := maxf(size.x, maxf(size.y, size.z))
-		var offset := Vector3.ZERO
-		offset[axis] = span
-		cam.global_position = center + offset
-		var up := Vector3.UP if axis != 1 else Vector3.BACK
-		if cam.global_position.distance_squared_to(center) > 0.0001:
-			cam.look_at(center, up)
-		cam.size = span * 1.2
-	var light := DirectionalLight3D.new()
-	light.light_energy = 1.6
-	stage.add_child(light)
-	if bounds.size.length() > 0.01:
-		light.global_position = cam.global_position
-		light.look_at(bounds.get_center(), Vector3.UP)
-	return box
-
-
-func _merged_bounds(root: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if mesh.mesh == null or not mesh.visible:
-			continue
-		var world := mesh.global_transform * mesh.get_aabb()
-		if first:
-			box = world
-			first = false
+## The parts of a visit that only a Field Office has.
+func _show_field(run: Dictionary, state: String, delta: float) -> void:
+	_room_age += delta
+	if _cage != null:
+		_tick_penthouse(delta)
+	if state == "riding" and int(run.get("floor", 0)) == 0:
+		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT)
+	elif state == "maze" or state == "mazeend":
+		_hold_street()
+		_banner.visible = false
+		var walker := _toon()
+		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT)
+		_slide(_car, 1.0 - clampf(2.0 - _field_age("maze", delta) * 0.5, 0.0, 1.0))
+		_release_riders()
+		_maze.call("play", run, delta, walker)
+	elif state == "riding":
+		# CogdoElevatorMovie, five seconds of the ride up.
+		var since := 6.0 - float(run.get("left", 0.0))
+		if since < 5.0:
+			_say_field("Great job, Toons!\nYou get a Toon-Up from the jokes you saved!")
 		else:
-			box = box.merge(world)
-	return box
+			_quiet_field()
+	elif state == "suite":
+		_hold_street()
+		_banner.visible = false
+		_present_suite(run, delta)
+	elif state == "rescue":
+		_hold_street()
+		_banner.visible = false
+		_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
+		_present_rescue(run, delta)
+	else:
+		_quiet_field()
 
 
-func _present_suite(run: Dictionary) -> void:
-	_ensure_room(run)
-	if _room == null:
-		return
-	var captive := _room.get_node_or_null("Captive") as ToonActor
-	if captive == null:
-		captive = _make_captive(int(run.get("block", 0)))
-	var toon := _toon()
-	if toon != null:
-		toon.call("visit_friend", _room.global_position + Vector3(0.0, 0.2, 6.0), 0.0)
-		toon.call("hold_for_battle", true)
+## Seconds this client has spent in one part of the visit.
+func _field_age(part: String, delta: float) -> float:
+	if String(get_meta("field_part", "")) != part:
+		set_meta("field_part", part)
+		set_meta("field_age", 0.0)
+	set_meta("field_age", float(get_meta("field_age")) + delta)
+	return float(get_meta("field_age"))
+
+
+func _say_field(line: String) -> void:
+	if _field == null:
+		_field = _FIELD_CARD.new()
+		add_child(_field)
+	_field.call("say", line, "Executive Suite", true)
+
+
+func _quiet_field() -> void:
+	if _field != null:
+		_field.call("quiet")
+
+
+## CogdoExecutiveSuiteIntro. The camera rises to look at the cage.
+func _present_suite(run: Dictionary, delta: float) -> void:
+	_say_field("Oh no, they've got the shop keeper!\nDefeat the Cogs and free the captive.")
+	_name_captive()
+	_slide(_car, 0.0)
+	_slide(_out, 1.0)
+	_out_shut = 1.0
+	_pose_ride(run, delta)
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or captive == null:
+	if camera == null or _room == null:
 		return
-	camera.global_position = captive.global_position + Vector3(0.0, 5.0, 10.0)
+	if String(get_meta("field_part", "")) != "suite":
+		_cam_from = camera.global_position
+		set_meta("field_look", camera.global_basis.orthonormalized())
+	var age := _field_age("suite", delta)
+	var spot := _room.global_position + Vector3(8.0, 13.0, 0.0)
+	camera.global_position = _cam_from.lerp(spot, smoothstep(0.0, 1.0, age / 3.0))
 	camera.fov = 52.0
-	var look := captive.global_position + Vector3(0.0, 3.0, 0.0)
-	if camera.global_position.distance_squared_to(look) > 0.04:
+	var from: Basis = get_meta("field_look")
+	camera.global_basis = from.slerp(Basis.IDENTITY, smoothstep(0.0, 1.0, (age - 2.5) / 0.5))
+
+
+## __outroPenthouse. The cage comes down, the shopkeeper walks out, says thank
+## you with an SOS card and waves goodbye.
+func _present_rescue(run: Dictionary, delta: float) -> void:
+	_quiet_field()
+	_hide_board_gui()
+	_name_captive()
+	_credit_building(run)
+	_clear_cogs()
+	_slide(_car, 1.0)
+	_slide(_out, 1.0)
+	var age := _RUNS.RESCUE_TIME - _smooth_left(run, delta)
+	if _room == null or _cage == null:
+		return
+	var origin := _room.global_position
+	var index := 0
+	for item in run.get("toons", []):
+		if not (item is Dictionary):
+			continue
+		var peer := int((item as Dictionary).get("id", 0))
+		if not _riders.has(peer):
+			_riders[peer] = {"pose": ""}
+		var row: Array[float] = [0.0, -4.0, 4.0, -8.0]
+		_put_rider(peer, origin + Vector3(row[index % 4], 0.1, 6.0), 0.0, false, delta, _riders[peer])
+		index += 1
+	var toon := _toon()
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and toon != null:
+		var mine: Vector3 = toon.call("battle_point")
+		camera.global_position = mine + Vector3(0.0, 9.0, 9.0)
+		camera.fov = 52.0
+		var look := mine + Vector3(5.0, 0.0, -15.0)
+		if _captive != null and age > 4.5:
+			look = _captive.global_position + Vector3(0.0, 2.0, 0.0)
 		camera.look_at(look, Vector3.UP)
+	var down := 1.0 - pow(1.0 - clampf(age / 0.75, 0.0, 1.0), 2.0)
+	_cage.position = _panda_spot(_cage.position, lerpf(_CAGE_HIGH, _CAGE_LOW, down))
+	if age > 0.02:
+		_once("cage-lower", _CAGE_LOWER)
+	if age > 0.75:
+		_once("cage-door", _CAGE_DOOR)
+	if _cage_door != null:
+		var swing := 1.0 - pow(1.0 - clampf((age - 0.75) / 0.5, 0.0, 1.0), 2.0)
+		_cage_door.basis = Basis(Vector3.RIGHT, deg_to_rad(90.0 * swing))
+	if _captive == null:
+		return
+	if age < 1.5:
+		return
+	_captive_free = true
+	var leave := _cage.global_transform * Vector3(0.0, -2.0, 0.0)
+	var stop := origin + Vector3(0.0, 0.0, -10.0)
+	leave.y = origin.y
+	if age < 3.0:
+		var along := (age - 1.5) / 1.5
+		_captive.global_position = leave.lerp(stop, along)
+		var away := _heading_of(stop - leave)
+		_stand_captive(rad_to_deg(lerp_angle(deg_to_rad(away), PI, clampf((age - 2.5) / 0.5, 0.0, 1.0))))
+		_captive.set_locomotion(3.2, false, false, delta)
+		return
+	_captive.global_position = stop
+	_stand_captive(180.0)
+	if age < 4.5:
+		_captive_says("Yippee!", 1.5)
+		_captive.set_locomotion(0.0, false, age < 4.2, delta)
+		return
+	if age < _RUNS.RESCUE_TIME - 2.5:
+		_captive_says(_thanks(), _RUNS.RESCUE_TIME - 7.0)
+	else:
+		_captive_says("Bye!", 2.5)
+		_captive.play_gesture("wave", 1.0, false)
+	_captive.set_locomotion(0.0, false, false, delta)
 
 
-func _make_captive(block: int) -> ToonActor:
-	var actor := ToonActor.new()
-	actor.name = "Captive"
-	_room.add_child(actor)
-	actor.position = Vector3(-3.0, 0.2, -2.0)
+## A full set of SOS pages gets told so, but still gets thanked.
+func _thanks() -> String:
+	var thanks := "Thanks for the rescue!"
+	if _rescue_line == "":
+		return thanks
+	return _rescue_line if _rescue_line.begins_with(thanks) else thanks + "\n" + _rescue_line
+
+
+## The cage hangs in the model's own axes, where up is Z.
+func _panda_spot(at: Vector3, height: float) -> Vector3:
+	return Vector3(at.x, at.y, height)
+
+
+func _stand_captive(heading: float) -> void:
+	_captive.global_basis = Basis(Vector3.UP, deg_to_rad(heading)) * _PANDA
+
+
+func _captive_says(line: String, seconds: float) -> void:
+	if _rescue_said == line or _captive == null:
+		return
+	_rescue_said = line
+	_captive.set_meta("chat_line", line)
+	_captive.set_meta("chat_until", Time.get_ticks_msec() + int(seconds * 1000.0))
+	ToonSpeech.npc(_captive, line)
+
+
+## __makeShopOwnerNpc. The shopkeeper of this very shop, two feet from the bars.
+func _make_captive(block: int) -> void:
+	_captive_free = false
+	_rescue_line = ""
+	_rescue_said = ""
 	var style := _captive_style(block)
-	if style != null:
-		actor.show_style(style)
-		actor.name = style.first_name
-	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	actor.transform.basis = upright.rotated(Vector3.UP, deg_to_rad(180.0))
-	actor.play_gesture("cringe", 1.0, true)
-	return actor
+	if style == null:
+		return
+	_captive = ToonActor.new()
+	_captive.name = "Captive"
+	_room.add_child(_captive)
+	_captive.show_style(style)
+	_captive.set_meta("tag_name", style.first_name)
+
+
+func _name_captive() -> void:
+	if _captive == null or not _captive.has_meta("tag_name"):
+		return
+	var tags := _name_board()
+	if tags == null:
+		return
+	tags.call("add", _captive, String(_captive.get_meta("tag_name")), "npc")
+	_captive.remove_meta("tag_name")
+
+
+func _name_board() -> Node:
+	var toon := _toon()
+	return toon.get_node_or_null("Nametags") if toon != null else null
+
+
+func _drop_room() -> void:
+	if _captive != null and is_instance_valid(_captive):
+		var tags := _name_board()
+		if tags != null:
+			tags.call("release", _captive)
+	_captive = null
+	_cage = null
+	_cage_door = null
+	_out = null
+	_car = null
+	if _room != null:
+		_room.queue_free()
+	_room = null
+
+
+## The first floor is the maze, so its elevator stands at the maze's own door.
+func _build_maze_floor() -> Node3D:
+	var room := Node3D.new()
+	var marker := Node3D.new()
+	marker.name = "elevator-in"
+	room.add_child(marker)
+	marker.transform = _FIELD_MAZE.elevator_frame()
+	return room
+
+
+func _build_penthouse(track: String) -> Node3D:
+	var packed := load(_PENTHOUSE) as PackedScene
+	if packed == null:
+		return null
+	var room := packed.instantiate() as Node3D
+	# Nobody walks here outside of a battle, so the floor is all that is solid.
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(130.0, 2.0, 130.0)
+	shape.shape = box
+	shape.position = Vector3(0.0, -1.0, 0.0)
+	body.add_child(shape)
+	room.add_child(body)
+	# PAINTING_DICT. Four on the walls: the eagle for a Lawbot office.
+	var art := load(_EAGLE if track == "l" else _PAINTING) as PackedScene
+	for index in 4:
+		var hook := _exact_name(room, "loc_painting%d" % (index + 1)) as Node3D
+		if hook == null or art == null:
+			continue
+		var painting := art.instantiate() as Node3D
+		hook.add_child(painting)
+		_drop_spin(painting)
+	return room
+
+
+## The cage door swings with the cage, and a few cards always face the camera.
+func _rig_penthouse(block: int) -> void:
+	_cage = _exact_name(_room, "cage") as Node3D
+	_cage_door = _exact_name(_room, "cage_door") as Node3D
+	if _cage == null:
+		return
+	if _cage_door != null:
+		_cage_door.reparent(_cage, true)
+	_make_captive(block)
+	var cards: Array[Node3D] = []
+	for wanted: String in ["hook", "floorLamp1", "floorLamp2", "floorLamp3", "floorLamp4"]:
+		var card := _exact_name(_room, wanted) as Node3D
+		if card != null:
+			card.set_meta("rest_basis", card.basis)
+			cards.append(card)
+	var blinkers: Array[Node] = []
+	for wanted: String in ["seq_node_counterFlash_GRP", "seq_node_monitorFlicker_GRP", "seq_node_monitorFlicker_GRP1"]:
+		var blinker := _exact_name(_room, wanted)
+		if blinker != null:
+			blinkers.append(blinker)
+	_room.set_meta("cards", cards)
+	_room.set_meta("blinkers", blinkers)
+
+
+func _tick_penthouse(delta: float) -> void:
+	if _room == null or not _room.has_meta("cards"):
+		return
+	for blinker: Node in _room.get_meta("blinkers"):
+		var shown := int(_room_age * 4.0) % maxi(blinker.get_child_count(), 1)
+		for index in blinker.get_child_count():
+			(blinker.get_child(index) as Node3D).visible = index == shown
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		for card: Node3D in _room.get_meta("cards"):
+			var gap := camera.global_position - card.global_position
+			# A Panda billboard shows its -Y face. Turn it about its own Z.
+			card.basis = Basis(Vector3(0, 0, 1), atan2(gap.x, gap.z)) * (card.get_meta("rest_basis") as Basis)
+	if _captive != null and not _captive_free:
+		_captive.global_position = _cage.global_transform * Vector3(0.0, -2.0, 0.0)
+		_stand_captive(180.0)
+		_captive.set_locomotion(0.0, false, false, delta)
 
 
 func _captive_style(block: int) -> ToonStyle:
@@ -888,11 +1055,14 @@ func _ensure_room(run: Dictionary) -> void:
 	var kind := String(run.get("room", "lobby"))
 	if kind == "":
 		kind = "lobby"
+	var office: bool = run.get("cogdo", false) == true
+	if office:
+		kind = "maze" if int(run.get("floor", 0)) == 0 else "penthouse"
 	var mix := String(run.get("mix", ""))
 	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix:
 		return
 	if _room != null:
-		_room.queue_free()
+		_drop_room()
 		_clear_cogs()
 	var packed := _LOBBY
 	if kind == "hall":
@@ -906,7 +1076,12 @@ func _ensure_room(run: Dictionary) -> void:
 			shared = load(path) as PackedScene
 		if shared != null:
 			packed = shared
-	_room = packed.instantiate() as Node3D
+	if kind == "maze":
+		_room = _build_maze_floor()
+	elif kind == "penthouse":
+		_room = _build_penthouse(String(run.get("track", "s")))
+	else:
+		_room = packed.instantiate() as Node3D
 	if _room == null:
 		return
 	_room.name = "SuitFloor"
@@ -915,6 +1090,9 @@ func _ensure_room(run: Dictionary) -> void:
 	_room.set_meta("mix", mix)
 	_room.position = _RUNS.room_origin(block)
 	add_child(_room)
+	if office:
+		_fit_field_room(run, kind)
+		return
 	if mix != "":
 		_show_departments(_room, mix)
 		if kind == "office":
@@ -939,6 +1117,25 @@ func _ensure_room(run: Dictionary) -> void:
 			emblem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_slide(_car, 1.0)
 	_slide(_out, 1.0)
+
+
+func _fit_field_room(run: Dictionary, kind: String) -> void:
+	var car := load(_SUITE_CAR) as PackedScene
+	if kind == "maze":
+		_room.position += _MAZE_AT
+		_car = _park_car("In", _find(_room, "elevator-in"), car)
+		_out = null
+		_slide(_car, 1.0)
+		return
+	_car = _park_car("In", _exact_name(_room, "elevatorIN_node") as Node3D, car)
+	_out = _park_car("Out", _exact_name(_room, "elevatorOUT_node") as Node3D, car)
+	for shaft: Node3D in [_car, _out]:
+		var frame := _exact_name(shaft, "frame") as Node3D
+		if frame != null:
+			frame.visible = false
+	_slide(_car, 1.0)
+	_slide(_out, 1.0)
+	_rig_penthouse(int(run.get("block", 0)))
 
 
 ## The big textured rooms take most of a second to load, which froze the elevator
@@ -1070,8 +1267,8 @@ func _widen_glow(accent: Node3D, dept: String) -> void:
 	glow.position = Vector3(float(_BAY_X[dept]), 7.52, -29.49)
 
 
-func _park_car(car_name: String, anchor: Node3D) -> Node3D:
-	var car := _ELEVATOR.instantiate() as Node3D
+func _park_car(car_name: String, anchor: Node3D, model: PackedScene = _ELEVATOR) -> Node3D:
+	var car := model.instantiate() as Node3D
 	if car == null or _room == null:
 		return null
 	car.name = car_name
@@ -1733,11 +1930,7 @@ func _step_exit(delta: float) -> void:
 	_quiet()
 	_release_street()
 	_clear_cogs()
-	if _room != null:
-		_room.queue_free()
-		_room = null
-		_car = null
-		_out = null
+	_drop_room()
 
 
 func _move_local(pos: Vector3, heading: float, running: bool, delta: float) -> void:
@@ -2137,7 +2330,7 @@ func _mask_remotes(run: Dictionary) -> void:
 		var other: Dictionary = item
 		var together := mine > 0 and int(other.get("id", 0)) == mine
 		var state := String(other.get("state", ""))
-		var gone := state == "riding" or state == "battle" or state == "victory" or state == "failed" or state == "resting" or state == "floorboard" or state == "maze"
+		var gone := state == "riding" or state == "battle" or state == "victory" or state == "failed" or state == "resting" or state == "floorboard" or state == "maze" or state == "mazeend" or state == "suite" or state == "rescue"
 		if together or not gone:
 			continue
 		for rider in other.get("toons", []):

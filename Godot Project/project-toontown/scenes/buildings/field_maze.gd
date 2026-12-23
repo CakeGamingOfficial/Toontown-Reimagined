@@ -13,10 +13,14 @@ const _MEMO := "res://assets/buildings/field_office/field_maze_memo.glb"
 const _BALLOON := "res://assets/buildings/field_office/field_maze_balloon.glb"
 const _MAP_FRAME := "res://assets/buildings/field_office/minimap_frame.png"
 const _MAP_ICONS := "res://assets/buildings/field_office/minimap_icons.png"
-const _MEMO_CARD := "res://assets/buildings/field_office/field_memo_card.glb"
-const _BOSS_GUI := "res://assets/buildings/field_office/field_boss_gui.glb"
 const _ARROW := "res://assets/buildings/field_office/field_arrow.glb"
 const _SHADOW := "res://assets/cog_hq/square_drop_shadow.jpg"
+const _BOSS_ART := "res://assets/buildings/field_office/field_boss_gui_0.png"
+const _BOSS_ICON := "res://assets/buildings/field_office/field_boss_gui_1.png"
+const _MEMO_ART := "res://assets/buildings/field_office/field_memo_card_0.png"
+const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
+const _BOOM := "res://assets/battle/props/explosion.glb"
+const _CARD := preload("res://scenes/buildings/field_card.gd")
 const _CABINET := "res://assets/buildings/field_office/field_maze_cabinet.glb"
 const _MUSIC := "res://assets/cog_hq/audio/CHQ_FACT_bg.ogg"
 const _RUSH := "res://assets/buildings/cog/audio/encntr_suit_winning_indoor.ogg"
@@ -34,7 +38,6 @@ const _LOSE := "res://assets/audio/sfx/MG_lose.ogg"
 const _SPIN := "res://assets/audio/battle/Cog_Death.ogg"
 const _FALL_APART := "res://assets/audio/battle/ENC_cogfall_apart.ogg"
 const _ANGRY := "res://assets/audio/sfx/tt_s_ara_cmg_bossCogAngry.ogg"
-const _BARK := "res://assets/audio/dial/AV_dog_long.mp3"
 const _SPLASH := "res://assets/buildings/field_office/field_splash.glb"
 const _LAFF_HEADS: Dictionary = {
 	"d": preload("res://assets/gui/tutorial/laff/doghead.png"),
@@ -68,8 +71,32 @@ const _THROW_REACH := 18.0
 const _HURT_WAIT := 2.0
 const _BALLOON_WAIT := 1.2
 const _HINT_TIME := 6.0
+const _TICK := 0.05
+## CogdoMazeLocalPlayer. The hit is slip-backward for 2.25 seconds.
+const _SLIP_TIME := 2.25
+## OrthoDrive stops a toon one unit from a wall.
+const _WALL := 1.0
+## CogdoMazeDrop. The shadow comes first, then the fall, the shake and the fade.
+const _SHADOW_TIME := 2.0
+const _FALL_TIME := 1.0
+const _SHAKE_TIME := 1.3
+const _FADE_TIME := 1.0
+## CogdoMazeSuit.doDeathTrack plays lose from frame 80 to 140.
+const _LOSE_FROM := 80.0 / 24.0
+const _LOSE_FOR := 60.0 / 24.0
+## CogdoMazeBossSuit.startWalkAnim loops frames 43 to 81 at one and a half speed.
+const _STOMP_FROM := 43.0 / 24.0
+const _STOMP_SPAN := 38.0 / 24.0
+const _STOMP_RATE := 1.5
+const _BALLOONS: Array[Color] = [
+	Color(1.0, 0.27, 0.27), Color(1.0, 0.66, 0.15), Color(0.31, 1.0, 0.29),
+	Color(0.31, 0.62, 1.0), Color(0.91, 0.32, 1.0),
+]
 const _DOOR_SLIDE := 3.5
 const _INTRO_TIME := 24.0
+## matching_game_gui's arrow, and the throw clip where the balloon leaves.
+const _THROW_FROM := 61.0
+const _THROW_RATE := 1.5
 const _INTRO: PackedStringArray = [
 	"This is the Toon Resistance! The Movers & Shakers\nhave our Jokes, and they've locked the exit!",
 	"Grab water balloons at coolers, and throw them at Cogs!\nSmall Cogs drop Jokes, BIG COGS open the exit.",
@@ -83,42 +110,51 @@ const _RIGHT := 3
 const _HEADING: Array[int] = [0, 180, 90, 270]
 
 var _live := false
+var _playing := false
+var _finished := false
+var _settled := false
+var _sad := false
 var _run_id := -1
-var _district := 0
-var _slug := ""
+var _seat := 0
+var _party_size := 1
 var _acts: Array = []
 var _act_at := 0
 var _asked: Dictionary = {}
 var _left_maze := false
 var _catching := false
 var _pals: Array[TextureRect] = []
+var _district := 0
+var _slug := ""
+## The server's clock for this maze, smoothed. The first 24 seconds are the intro.
+var _now := -1.0
+## The step the Cogs have been worked out to, and how far past it this frame is.
 var _age := 0.0
+var _past := 0.0
 var _hurt := 0.0
 var _cool := 0.0
 var _hint_left := 0.0
+var _hints: Dictionary = {}
 var _open := false
 var _told_exit := false
-var _intro := 0.0
 var _intro_phase := -1
+var _intro_from := Vector3.ZERO
+var _intro_basis := Basis.IDENTITY
 var _slip := 0.0
-var _slip_at := Vector3.ZERO
 var _release := -1.0
-var _code := ""
-var _revealed: Array[bool] = [false, false, false, false]
-var _code_label: Label
+var _throw_left := -1.0
 var _open_left := 0.0
 var _opened_at := 0.0
 var _alerted := false
 var _jump_was := false
 var _has_gag := false
+var _gag_ink := Color.WHITE
 var _memos := 0
-var _lost := false
-var _ending := -1.0
 var _max_memos := 1
 var _bosses := 0
 var _floor_y := 0.0
-var _last_pos := Vector3.ZERO
+var _heading := 0.0
 var _shake := 0.0
+var _cam_reach := 40.0
 var _width := 0
 var _height := 0
 var _origin := 0
@@ -126,10 +162,10 @@ var _book: Dictionary = {}
 var _cells := PackedByteArray()
 var _roll: MazeRoll
 var _root: Node3D
-var _hud: Label
-var _card: Panel
-var _line: Label
-var _hint_text := ""
+var _layer: CanvasLayer
+var _card: Node
+var _message: Label
+var _message_ink := Color(1.0, 1.0, 0.0)
 var _map_root: Control
 var _map_rect: TextureRect
 var _map_image: Image
@@ -140,30 +176,39 @@ var _enter_icon: TextureRect
 var _exit_icon: TextureRect
 var _cog_icons: Array[TextureRect] = []
 var _cooler_icons: Array[TextureRect] = []
-var _portrait: Control
-var _memo_card: Control
-var _boss_card: Control
-var _boss_closed: Node3D
-var _boss_open: Node3D
-var _digits: Array[Label] = []
-var _flash: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _memo_icon: TextureRect
+var _memo_count: Label
+var _boss_frame: TextureRect
+var _boss_title: Label
+var _boss_door: TextureRect
+var _boss_marks: Array[TextureRect] = []
+var _boss_crosses: Array[TextureRect] = []
+var _boss_state: Array[int] = [0, 0, 0, 0]
+var _clock_face: TextureRect
+var _clock_num: Label
 var _arrows: Array[Node3D] = []
 var _quest: Node3D
 var _quake: AudioStreamPlayer
 var _stomp_left := 0.0
 var _splats: Array[Dictionary] = []
+var _booms: Array[Dictionary] = []
+var _boom_mats: Array[Material] = []
 var _toon: Node
 var _exit_at := Vector3.ZERO
 var _left_door: Node3D
 var _right_door: Node3D
 var _left_open := Vector3.ZERO
 var _right_open := Vector3.ZERO
+var _guide: StreetCog
+var _guide_h := 0.0
 var _gag: Node3D
+var _remote_gags: Dictionary = {}
 var _suits: Array[Dictionary] = []
 var _drops: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []
 var _falls: Array[Dictionary] = []
 var _coolers: Array[Vector2] = []
+var _cooler_spots: Array[Dictionary] = []
 
 
 class MazeRoll:
@@ -192,11 +237,12 @@ func _ready() -> void:
 	process_priority = 20
 
 
-func running() -> bool:
+func busy() -> bool:
 	return _live
 
 
-func begin(run: Dictionary, origin: Vector3, toon: Node) -> void:
+## CogdoMazeFactory. The rooms are up before the elevator doors open on them.
+func prepare(run: Dictionary, origin: Vector3) -> void:
 	if _live and _run_id == int(run.get("id", -1)):
 		return
 	clear()
@@ -204,17 +250,6 @@ func begin(run: Dictionary, origin: Vector3, toon: Node) -> void:
 	_run_id = int(run.get("id", -1))
 	_district = int(run.get("district", 0))
 	_slug = String(run.get("slug", ""))
-	_age = 0.0
-	_open = false
-	_told_exit = false
-	_open_left = 0.0
-	_opened_at = 0.0
-	_alerted = false
-	_has_gag = false
-	_memos = 0
-	_lost = false
-	_ending = -1.0
-	_toon = toon
 	_roll = MazeRoll.new(maxi(int(run.get("maze_seed", 1)), 1))
 	_book = _read_book()
 	_root = Node3D.new()
@@ -222,7 +257,7 @@ func begin(run: Dictionary, origin: Vector3, toon: Node) -> void:
 	_root.position = origin
 	add_child(_root)
 	if _book.is_empty():
-		_finish(toon, false)
+		push_warning("The Field Office maze data is missing.")
 		return
 	_layout_rooms()
 	_assemble()
@@ -230,200 +265,308 @@ func begin(run: Dictionary, origin: Vector3, toon: Node) -> void:
 	_place_rooms()
 	_place_dividers()
 	_place_exit()
-	_build_collision()
 	_spawn_suits()
-	_build_hud()
-	_build_arrows()
-	_tune(_MUSIC, 0.8)
-	_intro = _INTRO_TIME
-	_intro_phase = -1
+	_floor_y = _root.global_position.y
+	_build_guide()
 	_set_doors(0.0)
-	var body := _body_of(toon)
-	_plant(toon, _entrance_tile())
-	if body != null:
-		_floor_y = _root.global_position.y
-		body.global_position.y = _floor_y
-		_last_pos = body.global_position
-	if toon != null:
-		toon.call("hold_for_battle", false)
 
 
-func play(delta: float, toon: Node) -> void:
-	if not _live or toon == null:
+## Where the elevator's doors stand, as the rooms' own elevator marker would.
+static func elevator_frame() -> Transform3D:
+	return Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)), Vector3(0.0, 0.0, 74.497))
+
+
+func play(run: Dictionary, delta: float, toon: Node) -> void:
+	if toon == null:
+		return
+	if not _live:
 		return
 	_toon = toon
-	var body := _body_of(toon)
-	if body == null:
+	var body := _body()
+	if body == null or _root == null or _cells.is_empty():
 		return
-	if _intro > 0.0:
-		_intro = maxf(_intro - delta, 0.0)
-		_play_intro(body)
-		_paint_map(body)
-		_write_hud()
-		if _intro <= 0.0:
-			_set_doors(1.0)
-			_say("Grab water balloons at coolers, and throw them at Cogs!")
+	if not _playing:
+		_start(run)
+	_tick_clock(delta)
+	var over := String(run.get("state", "")) == "mazeend"
+	if _now < _INTRO_TIME and not over:
+		_play_intro()
 		return
+	if _guide != null:
+		_begin_game()
 	_hurt = maxf(_hurt - delta, 0.0)
 	_slip = maxf(_slip - delta, 0.0)
 	_cool = maxf(_cool - delta, 0.0)
-	_hint_left = maxf(_hint_left - delta, 0.0)
-	var clock := _cogdo_clock()
-	if ToonNet.networked():
-		if clock >= 0.0:
-			_catch_up(clock)
-	else:
-		_age += delta
-		_move_suits(delta)
-	if _open:
-		_open_left = maxf(_EXIT_TIME - (_age - _opened_at), 0.0)
-	if _ending >= 0.0:
-		_ending = maxf(_ending - delta, 0.0)
-		if body is CharacterBody3D:
-			(body as CharacterBody3D).velocity = Vector3.ZERO
-		body.global_position = _last_pos
-		_write_hud()
-		if _ending <= 0.0:
-			_finish(toon, true)
-		return
-	if _left_maze:
-		if body is CharacterBody3D:
-			(body as CharacterBody3D).velocity = Vector3.ZERO
-		body.global_position = _last_pos
-		_paint_map(body)
-		_write_hud()
-		return
-	_release_throw(body, delta)
-	_tick_arrows(body, delta)
+	_catch_up(_now - _INTRO_TIME)
+	_draw_suits(delta)
+	_tick_arrows()
 	_tick_splats(delta)
+	_tick_booms(delta)
 	_rumble_bosses(body, delta)
 	_tick_quake()
-	_clamp_toon(body, delta)
-	_hold_balloon(body)
 	_spin_memos(delta)
-	_touch_suits(body, toon)
-	if not _live:
-		return
-	_gather(body)
-	_coolers_near(body)
 	_shots_fly(delta)
 	_cabinets(delta, body)
-	var jumping := Keybinds.held("jump")
-	if jumping and not _jump_was:
-		_throw(body)
-	_jump_was = jumping
-	_slide_doors(delta)
+	if over:
+		_end_game(run)
+	elif not _left_maze and not _sad:
+		_walk(body, delta)
+		_release_throw(body, delta)
+		_touch_suits(body)
+		_gather(body)
+		_coolers_near(body)
+		var jumping := Keybinds.held("jump")
+		if jumping and not _jump_was:
+			_throw()
+		_jump_was = jumping
+		_reach_exit(body)
+	elif not _sad:
+		_toon.call("walk_held", 0.0, delta)
+	_hold_balloon()
+	_follow_remote_gags()
+	_slide_doors()
 	_paint_map(body)
-	_write_hud()
 	if not _open and _age >= _TIMEOUT - _ALERT and not _alerted:
 		_alerted = true
 		_tune(_RUSH, 0.9)
-		_say("Hurry up! 60 seconds to go!")
-	if not _open and _age >= _TIMEOUT and not ToonNet.networked():
-		_time_up()
-		return
+		_say("Hurry up! 60 seconds to go!", 3.0)
 	if _open:
-		_open_left = maxf(_EXIT_TIME - (_age - _opened_at), 0.0)
-		if _open_left <= 0.0 and not ToonNet.networked():
-			_time_up()
-			return
-		if body.global_position.distance_to(_exit_at) < 3.0:
-			if ToonNet.networked():
-				if not _left_maze:
-					_left_maze = true
-					_tell("door", 0, 0.0, 0.0, 0.0)
-					_sfx(_WIN)
-					_say("Waiting for other Toons...")
-			else:
-				_finish(toon, true)
+		_open_left = maxf(_EXIT_TIME - (_age + _past - _opened_at), 0.0)
+	_draw_hud(delta)
 
 
-func _process(_delta: float) -> void:
-	if not _live or _root == null:
+func _start(run: Dictionary) -> void:
+	_playing = true
+	var index := 0
+	var mine := ToonNet.peer_id()
+	var toons: Array = run.get("toons", [])
+	_party_size = maxi(toons.size(), 1)
+	for item in toons:
+		if item is Dictionary and int((item as Dictionary).get("id", 0)) == mine:
+			_seat = index
+		index += 1
+	_toon.call("hold_for_battle", true)
+	_toon.call("show_street_buttons", false)
+	_build_hud()
+	_build_arrows()
+	_tune(_MUSIC, 0.8)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		_intro_from = camera.global_position
+		_intro_basis = camera.global_basis.orthonormalized()
+
+
+## The server publishes the clock twenty times a second. Following it a hair
+## behind keeps the Cogs smooth, and no act is ever applied late.
+func _tick_clock(delta: float) -> void:
+	var snap := ToonNet.latest(_cogdo_channel())
+	var told := float(snap.get("age", 0.0))
+	if _now < 0.0 or absf(told - _now) > 2.0:
+		_now = told
 		return
-	var body := _body_of(_toon)
+	var gap := told - _now
+	_now = clampf(_now + delta * (1.0 + clampf((gap - 0.08) * 2.0, -0.5, 2.0)), _now, maxf(told, _now))
+
+
+## endIntro. The toons stand in a row at the south end and the Cogs come out.
+func _begin_game() -> void:
+	_guide.queue_free()
+	_guide = null
+	if _card != null:
+		_card.call("quiet")
+	_set_doors(1.0)
+	for suit in _suits:
+		var actor: Node3D = suit["actor"]
+		if actor != null:
+			actor.visible = true
+	# CogdoMazeGame.placePlayer.
+	var tx := int(float(_width) / 2.0) - int(float(_party_size) / 2.0) + _seat
+	var ty := 2
+	while ty < _height and not _open_tile(tx, ty):
+		ty += 1
+	var local := _corner(tx, ty)
+	_heading = 0.0
+	_toon.call("visit_friend", _root.to_global(Vector3(local.x, 0.0, local.z)), _heading)
+	_hint("find", "Find a Water Cooler", 0.0)
+
+
+func _reach_exit(body: Node3D) -> void:
+	var near := body.global_position.distance_to(_exit_at) < 4.0
+	if not near:
+		return
+	if not _open:
+		if not _told_exit:
+			_told_exit = true
+			_say("The exit will open when\nyou've busted all four BIG COGS!", 3.0)
+		return
+	_left_maze = true
+	_pop_balloon()
+	_report("door", 0, 0.0, 0.0, 0.0)
+	_sfx(_WIN)
+	_tune("", 0.0)
+	_say("Waiting for other Toons..." if _party_size > 1 else "", 0.0)
+
+
+## CogdoMazeGameFinish. Five seconds on whoever is left, then the elevator.
+func _end_game(run: Dictionary) -> void:
+	if _finished:
+		_toon.call("walk_held", 0.0, 0.0)
+		return
+	_finished = true
+	_pop_balloon()
+	var actor := _actor()
+	if actor != null:
+		actor.clear_gesture()
+	if (run.get("maze_doors", []) as Array).has(ToonNet.peer_id()):
+		_left_maze = true
+		_say("", 0.0)
+		return
+	_memos = 0
+	_sfx(_LOSE)
+	_say("Oh no, time ran out! You lost your jokes.", 5.0)
+	if actor != null:
+		actor.play_gesture("sad-neutral", 1.0, true)
+
+
+## DistributedCogdoInteriorAI._gameDone. A toon in the exit gets laff for the
+## score. A toon who missed it loses some, but never the last point.
+func settle(run: Dictionary) -> void:
+	if not _live or not _playing or _settled:
+		return
+	_settled = true
+	var loadout := _toon.call("battle_loadout") as ToonLoadout if _toon != null else null
+	if loadout != null and loadout.hp > 0:
+		var hood := hood_step() / 5.0
+		if (run.get("maze_doors", []) as Array).has(ToonNet.peer_id()):
+			var memos := (run.get("maze_memos", []) as Array).size()
+			_toon.call("heal", int(round(_score(memos, float(run.get("maze_time", _TIMEOUT))) * (hood * 112.0 + 25.0))))
+		else:
+			var penalty := mini(int(round(hood * 50.0)), loadout.hp - 1)
+			if penalty > 0:
+				loadout.take_damage(penalty)
+				loadout.save()
+		_report_laff(loadout)
+	var actor := _actor()
+	if actor != null:
+		actor.clear_gesture()
+
+
+## The top floor's battle reads laff from the visit, not from this toon.
+func _report_laff(loadout: ToonLoadout) -> void:
+	_report("laff", loadout.hp, float(loadout.max_hp), 0.0, 0.0)
+
+
+func _process(delta: float) -> void:
+	if not _live or not _playing or _root == null:
+		return
+	var body := _body()
 	var camera := get_viewport().get_camera_3d()
 	if body == null or camera == null:
 		return
-	if _intro > 0.0:
+	if _now < _INTRO_TIME and _guide != null:
 		_aim_intro(camera)
 		return
-	# CogdoMazeCameraManager. Pitch 60, at least 40 back, clamped inside the rooms.
+	# CogdoMazeCameraManager. It keeps one angle, 60 degrees down, and slides
+	# along with the toon until the rooms run out.
 	var local := _root.to_local(body.global_position)
-	var panda := Vector2(local.x, -local.z)
 	var low := _corner_panda(3, 5)
 	var high := _corner_panda(_width - 3, _height - 3)
-	panda.x = clampf(panda.x, low.x, high.x)
-	panda.y = clampf(panda.y, low.y, high.y)
-	var anchor := _root.to_global(Vector3(panda.x, 3.0, -panda.y))
-	_shake = maxf(_shake - 2.2 * _delta, 0.0)
-	var rumble := sin(_age * 48.0) * _shake * 0.08
-	camera.global_position = anchor + Vector3(rumble, 34.64, 20.0 + rumble * 0.35)
-	camera.fov = 52.0
-	var look := body.global_position + Vector3(0.0, 3.0, 0.0)
-	if camera.global_position.distance_squared_to(look) > 0.04:
-		camera.look_at(look, Vector3.UP)
+	var at := Vector2(clampf(local.x, low.x, high.x), clampf(-local.z, low.y, high.y))
+	var anchor := _root.to_global(Vector3(at.x, 0.0, -at.y))
+	var wanted := 40.0 + float(_pals_near(body)) / 3.0 * 21.0
+	_cam_reach = move_toward(_cam_reach, wanted, 24.0 * delta)
+	_shake = maxf(_shake - 2.2 * delta, 0.0)
+	var rumble := sin(_now * 48.0) * minf(_shake, 5.0) * 0.08
+	var tilt := deg_to_rad(60.0)
+	var back := Vector3(0.0, sin(tilt), cos(tilt))
+	camera.global_position = anchor + back * _cam_reach + Vector3(rumble, rumble * 0.35, 0.0)
+	_frame_view(camera)
+	camera.look_at(camera.global_position - back, Vector3.UP)
 
 
-func _play_intro(body: Node3D) -> void:
-	if body is CharacterBody3D:
-		(body as CharacterBody3D).velocity = Vector3.ZERO
-	body.global_position = _last_pos
-	var phase := 0
-	if _intro <= 8.0:
-		phase = 2
-	elif _intro <= 16.0:
-		phase = 1
-	if phase != _intro_phase and phase < _INTRO.size():
+func _pals_near(body: Node3D) -> int:
+	var found := 0
+	for rider in _party():
+		if not (rider is Dictionary):
+			continue
+		var peer := int((rider as Dictionary).get("id", 0))
+		if peer == ToonNet.peer_id():
+			continue
+		var actor: ToonActor = _toon.call("remote_actor", peer)
+		if actor != null and actor.global_position.distance_to(body.global_position) <= 6.0 * _CELL:
+			found += 1
+	return found
+
+
+## CogdoMazeGameIntro. One Mover & Shaker stands by the exit for the whole movie.
+func _build_guide() -> void:
+	for suit in _suits:
+		var actor: Node3D = suit["actor"]
+		if actor != null:
+			actor.visible = false
+	_guide = _make_suit("ms", 2.5)
+	# setPos(exit, -5, -5, 0), then lookAt(exit).
+	_guide.position = _root.to_local(_exit_at) + Vector3(-5.0, 0.1, 5.0)
+	_guide_h = -45.0
+	_face_suit(_guide, _guide_h)
+
+
+func _play_intro() -> void:
+	var third := _INTRO_TIME / 3.0
+	var phase := clampi(int(_now / third), 0, _INTRO.size() - 1)
+	if phase != _intro_phase:
 		_intro_phase = phase
-		_say(_INTRO[phase])
-		_sfx(_BARK)
-	var closing := 1.0
-	if _intro > 16.0:
-		closing = clampf((_INTRO_TIME - _intro) / 8.0, 0.0, 1.0)
-	_set_doors(closing)
-	_pose_intro_boss()
+		_card.call("say", _INTRO[phase])
+	# The exit shuts once the camera has reached it.
+	_set_doors(clampf((_now - 4.0) / 1.0, 0.0, 1.0))
+	if _guide == null:
+		return
+	if _now < 2.0:
+		_guide.play_step(false, get_process_delta_time())
+	elif _now < third * 2.0:
+		_guide.play_attack("effort", _now - 2.0)
+	else:
+		var turn := smoothstep(0.0, 1.0, _now - third * 2.0)
+		_face_suit(_guide, _guide_h + 180.0 * turn)
+		_guide.play_attack("victory", fposmod(_now - third * 2.0, _VICTORY_TIME))
+
+
+## A heading and a pitch in the original's own degrees.
+func _panda_dir(h: float, p: float) -> Vector3:
+	var turn := deg_to_rad(h)
+	var rise := deg_to_rad(p)
+	return Vector3(-sin(turn) * cos(rise), sin(rise), -cos(turn) * cos(rise))
+
+
+## The lens was 52 degrees across a 4 by 3 screen. Keeping that height on a wide
+## screen shows more at the sides, instead of cutting off the toon's own row.
+func _frame_view(camera: Camera3D) -> void:
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.fov = 40.2
 
 
 func _aim_intro(camera: Camera3D) -> void:
-	var look := _exit_at + Vector3(0.0, 4.0, 0.0)
-	var at := _exit_at + Vector3(0.0, 14.0, 22.0)
-	if _intro <= 16.0 and _intro > 8.0 and not _coolers.is_empty():
-		var cooler: Vector2 = _coolers[0]
-		look = _root.to_global(Vector3(cooler.x, 2.0, cooler.y))
-		at = look + Vector3(-12.0, 10.0, 12.0)
-	elif _intro <= 8.0:
-		for suit in _suits:
-			if suit["boss"] != true:
-				continue
-			var actor: Node3D = suit["actor"]
-			if actor == null:
-				continue
-			look = actor.global_position + Vector3(0.0, 6.0, 0.0)
-			at = look + Vector3(0.0, 8.0, 18.0)
-			break
-	camera.global_position = at
-	camera.fov = 52.0
-	if camera.global_position.distance_squared_to(look) > 0.04:
-		camera.look_at(look, Vector3.UP)
-
-
-func _pose_intro_boss() -> void:
-	# CogdoMazeIntroMovie. Effort plays once during the exit shot.
-	# Victory loops once the camera is on the boss. Suit B's victory clip is 217 frames.
-	var elapsed := _INTRO_TIME - _intro
-	for suit in _suits:
-		if suit.get("boss") != true:
-			continue
-		var actor: Node3D = suit["actor"]
-		if not (actor is StreetCog):
-			break
-		var cog := actor as StreetCog
-		if _intro <= 8.0:
-			cog.play_attack("victory", fposmod(8.0 - _intro, _VICTORY_TIME))
-		elif elapsed >= 2.0:
-			cog.play_attack("effort", elapsed - 2.0)
-		break
+	_frame_view(camera)
+	var third := _INTRO_TIME / 3.0
+	if _now < third:
+		var spot := _exit_at + Vector3(10.0, 20.0, 25.0)
+		camera.global_position = _intro_from.lerp(spot, smoothstep(0.0, 1.0, _now / 4.0))
+		var look := Basis.looking_at(_panda_dir(30.0, -30.0), Vector3.UP)
+		camera.global_basis = _intro_basis.slerp(look, smoothstep(0.0, 1.0, (_now - 2.0) / 2.0))
+		return
+	var focus := _exit_at
+	if _now < third * 2.0 and not _cooler_spots.is_empty():
+		var cooler: Dictionary = _shown_cooler()
+		var since := _now - third
+		var base := _root.to_global(cooler["at"] as Vector3)
+		camera.global_position = base + _panda_dir(float(cooler["h"]) + 150.0 + since, 60.0 + since) * (25.0 + 0.8 * since)
+		focus = base + Vector3(0.0, 3.0, 0.0)
+	elif _guide != null:
+		var base := _guide.global_position
+		camera.global_position = base + Vector3(0.0, 7.0, 0.0) + _panda_dir(_guide_h + 180.0, 15.0) * 20.0
+		focus = base + Vector3(0.0, 10.0, 0.0)
+	if camera.global_position.distance_squared_to(focus) > 0.04:
+		camera.look_at(focus, Vector3.UP)
 
 
 func _set_doors(closed: float) -> void:
@@ -435,35 +578,73 @@ func _set_doors(closed: float) -> void:
 
 
 func clear() -> void:
+	if _playing and _toon != null and is_instance_valid(_toon):
+		_toon.call("show_street_buttons", true)
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if camera != null:
+			camera.keep_aspect = Camera3D.KEEP_WIDTH
+			camera.fov = 52.0
 	_live = false
+	_playing = false
+	_finished = false
+	_settled = false
+	_sad = false
+	_seat = 0
+	_now = -1.0
+	_age = 0.0
+	_past = 0.0
+	_hurt = 0.0
+	_cool = 0.0
+	_slip = 0.0
+	_release = -1.0
+	_throw_left = -1.0
+	_shake = 0.0
+	_cam_reach = 40.0
+	_hint_left = 0.0
+	_hints = {}
+	_open = false
+	_told_exit = false
+	_open_left = 0.0
+	_opened_at = 0.0
+	_alerted = false
+	_has_gag = false
+	_memos = 0
+	_intro_phase = -1
 	_left_maze = false
 	_catching = false
 	_act_at = 0
 	_acts = []
 	_asked = {}
+	_boss_state = [0, 0, 0, 0]
 	_pals.clear()
 	_suits.clear()
 	_drops.clear()
 	_shots.clear()
 	_falls.clear()
 	_coolers.clear()
+	_cooler_spots.clear()
 	_cells = PackedByteArray()
 	_gag = null
+	_remote_gags.clear()
+	_guide = null
 	_left_door = null
 	_right_door = null
+	_layer = null
+	_card = null
+	_message = null
 	_map_image = null
 	_map_tex = null
 	_map_root = null
-	_portrait = null
-	_memo_card = null
-	_boss_card = null
-	_boss_closed = null
-	_boss_open = null
-	_digits.clear()
+	_map_rect = null
+	_boss_marks.clear()
+	_boss_crosses.clear()
+	_clock_face = null
+	_clock_num = null
 	_arrows.clear()
 	_quest = null
 	_you = null
 	_splats.clear()
+	_booms.clear()
 	_stomp_left = 0.0
 	if _quake != null:
 		_quake.stop()
@@ -473,98 +654,33 @@ func clear() -> void:
 	_cog_icons.clear()
 	_cooler_icons.clear()
 	_seen = PackedByteArray()
-	if _root != null:
-		_root.queue_free()
-		_root = null
+	_root = null
 	for child in get_children():
 		child.queue_free()
 
 
-func busy() -> bool:
-	return _live
-
-
-func reached_exit() -> bool:
-	return _left_maze
-
-
-func shutdown(made_it: bool) -> void:
-	_finish(_toon, made_it)
-
-
-# Original rule: when time runs out the building carries on, but a Toon
-# who is not through the exit loses the memos they were carrying. The
-# score still counts every memo picked up, so only the counter drops.
-# The result stays on screen for 5 seconds (FinishDurationSeconds).
-func _time_up() -> void:
-	if _ending >= 0.0:
-		return
-	_lost = true
-	_ending = 5.0
-	_say("Time's up! You dropped your memos.")
-	_sfx(_LOSE)
-
-
-func _finish(toon: Node, made_it: bool) -> void:
-	if not _live:
-		return
-	if made_it:
-		if not _left_maze and not _lost:
-			_sfx(_WIN)
-	else:
-		_sfx(_LOSE)
-	var score := _score()
-	var hood := _hood_difficulty()
-	var loadout: ToonLoadout = null
-	if toon != null:
-		loadout = toon.call("battle_loadout") as ToonLoadout
-	if loadout != null:
-		if made_it:
-			var reward := int(round(score * (hood * 112.0 + 25.0)))
-			if reward > 0:
-				loadout.gain_hp(reward)
-				loadout.save()
-		else:
-			var penalty := int(round(hood * 50.0))
-			if penalty > 0 and loadout.hp > 1:
-				loadout.take_damage(mini(penalty, loadout.hp - 1))
-				loadout.save()
-	var runs := get_node_or_null("/root/StreetTraffic/BuildingRuns")
-	var district := 0
-	var slug := ""
-	var host := get_parent()
-	if host != null:
-		district = int(host.call("_district"))
-		slug = String(host.call("_slug"))
-	var run_id := _run_id
-	clear()
-	if toon != null:
-		toon.call("hold_for_battle", true)
-	if runs != null and runs.has_method("maze_result"):
-		runs.call("maze_result", district, slug, run_id, made_it)
-
-
-func _score() -> float:
-	var adjusted := clampf(_age - _PERFECT, 0.0, _MAX_TIME)
+## DistCogdoMazeGameAI.enterFinish.
+func _score(memos: int, taken: float) -> float:
+	var adjusted := clampf(taken - _PERFECT, 0.0, _MAX_TIME)
 	var time_score := 1.0 - adjusted / _MAX_TIME
 	var pickup := 0.0
 	if _max_memos > 0:
-		pickup = float(_memos) / float(_max_memos)
+		pickup = float(memos) / float(_max_memos)
 	return clampf(pickup * 0.7 + time_score * 0.5, 0.0, 1.0)
 
 
 func _hood_difficulty() -> float:
+	return hood_step() / 5.0
+
+
+## MinigameGlobals.SafeZones, from Toontown Central up to Donald's Dreamland.
+func hood_step() -> float:
 	var zone := 2000
 	var host := get_parent()
 	if host != null and host.get_parent() != null:
 		zone = int(preload("res://scenes/interiors/shop_door.gd").street_zone(host.get_parent().scene_file_path))
-	var hood := zone - posmod(zone, 1000)
-	# MinigameGlobals.SafeZones. Toontown Central is the easy end.
 	var order: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000]
-	var index := order.find(hood)
-	if index < 0:
-		index = 0
-	return float(index) / 5.0
+	return float(maxi(order.find(zone - posmod(zone, 1000)), 0))
 
 
 func _read_book() -> Dictionary:
@@ -761,6 +877,8 @@ func _keep_coolers(quad: int, angle: float, ax: float, ay: float) -> void:
 		var turned := _turn(Vector2(float(pos[0]), float(pos[1])) + _turn(Vector2(0.0, -1.5), float(cooler.get("h", 0.0))), angle)
 		var world := Vector2(ax, ay) + turned
 		_coolers.append(Vector2(world.x, -world.y))
+		var stand := Vector2(ax, ay) + _turn(Vector2(float(pos[0]), float(pos[1])), angle)
+		_cooler_spots.append({"at": Vector3(stand.x, 0.0, -stand.y), "h": float(cooler.get("h", 0.0)) + angle})
 
 
 func _place_dividers() -> void:
@@ -830,46 +948,10 @@ func _place_exit() -> void:
 	_exit_at = wrap.global_position
 
 
-func _slide_doors(_delta: float) -> void:
-	if not _open:
-		return
-	# ElevatorUtils opens a normal door in 2 seconds.
-	var blend := clampf((_EXIT_TIME - _open_left) / 2.0, 0.0, 1.0)
-	if _left_door != null:
-		_left_door.position = Vector3(_DOOR_SLIDE, 0.0, 0.0).lerp(_left_open, blend)
-	if _right_door != null:
-		_right_door.position = Vector3(-_DOOR_SLIDE, 0.0, 0.0).lerp(_right_open, blend)
-
-
-func _build_collision() -> void:
-	var solid := StaticBody3D.new()
-	solid.name = "MazeSolids"
-	_root.add_child(solid)
-	var floor_shape := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	var span := float(_width) * _CELL
-	floor_box.size = Vector3(span, 2.0, span)
-	floor_shape.shape = floor_box
-	floor_shape.position = Vector3(0.0, -1.0, 0.0)
-	solid.add_child(floor_shape)
-	for y in _height:
-		var x := 0
-		while x < _width:
-			if _cell(x, y) != 1:
-				x += 1
-				continue
-			var start := x
-			while x < _width and _cell(x, y) == 1:
-				x += 1
-			var length := x - start
-			var shape := CollisionShape3D.new()
-			var box := BoxShape3D.new()
-			box.size = Vector3(_CELL * float(length), 12.0, _CELL)
-			shape.shape = box
-			var cx := (float(start) + float(length) * 0.5 - float(_origin)) * _CELL
-			var cz := (float(y) + 0.5 - float(_origin)) * _CELL
-			shape.position = Vector3(cx, 6.0, -cz)
-			solid.add_child(shape)
+func _slide_doors() -> void:
+	if _open:
+		# CogdoGameExit moves its doors in one second.
+		_set_doors(1.0 - clampf(_age + _past - _opened_at, 0.0, 1.0))
 
 
 func _spawn_suits() -> void:
@@ -881,16 +963,12 @@ func _spawn_suits() -> void:
 	]
 	_bosses = counts[0]
 	_max_memos = counts[1] * 3 + counts[2] * 2
-	_code = ""
-	_revealed = [false, false, false, false]
-	for _digit in 4:
-		_code += "0123456789ABCDEF".substr(_roll.pick(16), 1)
 	var taken: Array = []
 	var spots: Array = []
 	for count in counts:
 		spots.append(_spot_list(count, taken))
 	var kinds: Array[Dictionary] = [
-		{"code": "ms", "hp": 2, "memos": 0, "damage": 3, "scale": 2.5, "period": 192.0 * 2.0, "boss": true},
+		{"code": "ms", "hp": 2, "memos": 0, "damage": 3, "scale": 2.5, "period": 192.0, "boss": true},
 		{"code": "nd", "hp": 1, "memos": 3, "damage": 1, "scale": 1.3, "period": 64.0, "boss": false},
 		{"code": "cc", "hp": 1, "memos": 2, "damage": 2, "scale": 1.33, "period": 160.0, "boss": false},
 	]
@@ -913,6 +991,8 @@ func _spawn_suits() -> void:
 				"boss": kind["boss"] == true,
 				"slot": serial if kind["boss"] == true else -1,
 				"dying": -1.0,
+				"was_h": 180.0,
+				"walked": 0.0,
 				"tx": tile.x,
 				"ty": tile.y,
 				"nx": tile.x,
@@ -1011,49 +1091,71 @@ func _cog_row(code: String) -> Dictionary:
 	return {"code": code, "name": code, "dept": "s", "body": "c", "height": 4.0, "level": 1}
 
 
-func _move_suits(delta: float) -> void:
+## One the camera can look at from inside the walls.
+func _shown_cooler() -> Dictionary:
+	for item in _cooler_spots:
+		var spot := (item["at"] as Vector3) + _panda_dir(float(item["h"]) + 150.0, 60.0) * 28.0
+		if absf(spot.x) < 68.0 and absf(spot.z) < 68.0:
+			return item
+	return _cooler_spots[0]
+
+
+## MazeSuit.thinkSuits on a fixed step, so every client works out the same walk.
+func _step_suits(delta: float) -> void:
 	for index in _suits.size():
 		var suit: Dictionary = _suits[index]
-		var actor: Node3D = suit["actor"]
-		if actor == null:
+		if float(suit["dying"]) >= 0.0:
 			continue
 		suit["age"] = float(suit["age"]) + delta
-		var dur := float(suit["dur"])
-		var along := 1.0
-		if dur > 0.0:
-			along = clampf(float(suit["age"]) / dur, 0.0, 1.0)
-		var origin: Vector3 = suit["from"]
-		var dest: Vector3 = suit["to"]
-		if float(suit.get("dying", -1.0)) >= 0.0:
-			var clock := float(suit["dying"]) + delta
-			suit["dying"] = clock
-			if actor is StreetCog:
-				(actor as StreetCog).play_lose(clock)
-			if clock >= 2.5:
-				actor.queue_free()
-				suit["actor"] = null
-			_suits[index] = suit
-			continue
-		actor.position = origin.lerp(dest, along)
-		if actor is StreetCog:
-			var cog := actor as StreetCog
-			if suit["boss"] == true:
-				cog.play_attack("stomp", fposmod(float(suit["age"]), 0.9))
-			else:
-				cog.play_step(true, delta)
-		if along >= 1.0:
+		while float(suit["age"]) >= float(suit["dur"]) - 0.0001:
 			_think_suit(index)
+
+
+## The walk between two steps, drawn at whatever rate the game runs.
+func _draw_suits(delta: float) -> void:
+	for suit in _suits:
+		var actor := suit["actor"] as StreetCog
+		if actor == null:
+			continue
+		if float(suit["dying"]) >= 0.0:
+			_draw_death(suit, actor, delta)
+			continue
+		var dur := maxf(float(suit["dur"]), 0.01)
+		var age := float(suit["age"]) + _past
+		actor.position = (suit["from"] as Vector3).lerp(suit["to"] as Vector3, clampf(age / dur, 0.0, 1.0))
+		var turn := clampf(age / (0.6 * dur), 0.0, 1.0)
+		var heading := rad_to_deg(lerp_angle(deg_to_rad(float(suit["was_h"])), deg_to_rad(float(_HEADING[int(suit["dir"])])), turn))
+		_face_suit(actor, heading)
 		if suit["boss"] == true:
-			_pose_boss(suit, actor, delta)
+			suit["walked"] = float(suit["walked"]) + delta
+			actor.play_attack("stomp", _STOMP_FROM + fposmod(float(suit["walked"]) * _STOMP_RATE, _STOMP_SPAN))
+			_pose_boss(suit, actor, heading, delta)
+		else:
+			# startWalkAnim plays the walk at the speed over DEFAULT_SPEED, 4.
+			actor.play_step(true, delta * _CELL / dur / 4.0)
+
+
+func _draw_death(suit: Dictionary, actor: StreetCog, delta: float) -> void:
+	var clock := float(suit["dying"]) + delta
+	var was := float(suit["dying"])
+	suit["dying"] = clock
+	actor.play_lose(_LOSE_FROM + clock)
+	if was < 1.5 and clock >= 1.5:
+		_boom(actor.global_position + Vector3(0.0, 4.0 + 1.5 * float(suit["scale"]), 0.0))
+	if was < 1.6 and clock >= 1.6:
+		_sfx(_FALL_APART, 0.32)
+	if clock >= _LOSE_FOR:
+		actor.queue_free()
+		suit["actor"] = null
 
 
 func _think_suit(index: int) -> void:
 	var suit: Dictionary = _suits[index]
 	var blocked: Array = []
 	for other_index in _suits.size():
-		if other_index == index:
-			continue
 		var other: Dictionary = _suits[other_index]
+		if other_index == index or float(other["dying"]) >= 0.0:
+			continue
 		blocked.append(Vector2i(int(other["tx"]), int(other["ty"])))
 		blocked.append(Vector2i(int(other["nx"]), int(other["ny"])))
 	var tx := int(suit["nx"])
@@ -1068,11 +1170,9 @@ func _think_suit(index: int) -> void:
 	suit["dir"] = chosen
 	suit["from"] = _corner(tx, ty)
 	suit["to"] = _corner(nxt.x, nxt.y)
-	suit["age"] = 0.0
+	suit["age"] = maxf(float(suit["age"]) - float(suit["dur"]), 0.0)
+	suit["was_h"] = float(_HEADING[facing])
 	suit["thinks"] = int(suit["thinks"]) + 1
-	var actor: Node3D = suit["actor"]
-	if actor != null:
-		_face_suit(actor, float(_HEADING[chosen]))
 	if suit["boss"] == true and int(suit["thinks"]) % 3 == 0:
 		var drop := _drop_spot(tx, ty)
 		_drop_cabinet(drop.x, drop.y)
@@ -1121,165 +1221,247 @@ func _opposite(dir: int) -> int:
 	return _LEFT
 
 
+## CogdoMazeDrop. A shadow grows, a filing cabinet lands on it, shakes and fades.
 func _drop_cabinet(tx: int, ty: int) -> void:
-	var choices: Array[Vector2i] = []
-	for x in range(tx - 5, tx + 6):
-		for y in range(ty - 5, ty + 6):
-			if _walkable(x, y, []):
-				choices.append(Vector2i(x, y))
-	if choices.is_empty():
-		return
-	var spot := choices[_roll.pick(choices.size())]
+	var roll := float(_roll.pick(31) - 15)
 	var packed := load(_CABINET) as PackedScene
 	if packed == null:
 		return
-	var node := Node3D.new()
 	var mesh := packed.instantiate() as Node3D
-	if mesh != null:
-		node.add_child(mesh)
-	var base := _corner(spot.x, spot.y)
+	if mesh == null:
+		return
+	var node := Node3D.new()
+	node.add_child(mesh)
+	var base := _corner(tx, ty)
+	base.y = 0.0
 	node.position = base + Vector3(0.0, 70.0, 0.0)
-	node.rotation_degrees = Vector3(0.0, 0.0, float(_roll.pick(31) - 15))
+	node.rotation_degrees = Vector3(0.0, 0.0, -roll)
 	_root.add_child(node)
 	var shadow := _square_shadow()
-	shadow.position = base + Vector3(0.0, 0.15, 0.0)
-	shadow.scale = Vector3.ONE * 0.05
+	shadow.position = base + Vector3(0.0, 0.2, 0.0)
+	shadow.scale = Vector3.ONE * 0.01
 	_root.add_child(shadow)
-	_falls.append({"node": node, "age": 0.0, "base": base, "popped": false, "shadow": shadow})
+	_falls.append({"node": node, "age": 0.0, "base": base, "popped": false, "shadow": shadow, "give": randf_range(0.4, 0.65)})
 
 
 func _cabinets(delta: float, body: Node3D) -> void:
 	var kept: Array[Dictionary] = []
+	var land_at := _SHADOW_TIME + _FALL_TIME
 	for item in _falls:
-		var node: Node3D = item["node"]
-		if node == null:
-			continue
+		var node := item["node"] as Node3D
+		var shadow := item["shadow"] as Node3D
 		var age := float(item["age"]) + delta
 		item["age"] = age
-		var base: Vector3 = item["base"]
-		var height := 70.0
-		if age > 2.0:
-			var fall := clampf((age - 2.0) / 1.0, 0.0, 1.0)
-			height = 70.0 * (1.0 - fall * fall)
-		node.position = base + Vector3(0.0, height, 0.0)
-		var shadow: Node3D = item.get("shadow")
-		if shadow != null:
-			var grown := clampf(age / 2.0, 0.0, 1.0)
-			shadow.scale = Vector3.ONE * lerpf(0.05, 1.0, grown)
-			shadow.position = base + Vector3(0.0, 0.15, 0.0)
-		if age >= 3.0 and item.get("landed", false) != true:
-			item["landed"] = true
-			_plant_cabinet(item)
-			_sfx(_LAND)
-			var dist := body.global_position.distance_to(node.global_position)
-			var landed := 4.0 * (1.0 - dist / _DROP_REACH)
-			if landed > 0.0:
-				_shake = maxf(_shake, landed)
-		if age >= 3.0 and item["popped"] != true and body.global_position.distance_to(node.global_position) < 2.0:
-			item["popped"] = true
-			_pop_balloon()
-			_sfx(_DROP_HIT)
-			_say("Falling objects pop your balloon")
-		if age < 4.0:
-			kept.append(item)
-		else:
+		if age >= land_at + _SHAKE_TIME + _FADE_TIME:
 			node.queue_free()
-			var wall: Node = item.get("wall")
-			if wall != null:
-				wall.queue_free()
-			if shadow != null:
-				shadow.queue_free()
+			shadow.queue_free()
+			continue
+		kept.append(item)
+		var base: Vector3 = item["base"]
+		var fall := clampf((age - _SHADOW_TIME) / _FALL_TIME, 0.0, 1.0)
+		node.position = base + Vector3(0.0, 70.0 * (1.0 - fall * fall), 0.0)
+		shadow.scale = Vector3.ONE * maxf(clampf(age, 0.0, 1.0), 0.01)
+		var fade := clampf((age - land_at - _SHAKE_TIME) / _FADE_TIME, 0.0, 1.0)
+		_fade_shadow(shadow, 0.4 * clampf(age / _SHADOW_TIME, 0.0, 1.0) * (1.0 - fade))
+		if age < land_at:
+			# The cabinet is over a toon's head until the very end of the fall.
+			if fall > 0.96:
+				_cabinet_hits(item, body)
+			continue
+		if item.get("landed", false) != true:
+			item["landed"] = true
+			_sfx(_LAND, 0.6)
+			var near := 4.0 * (1.0 - body.global_position.distance_to(node.global_position) / _DROP_REACH)
+			if near > 0.0:
+				_shake = minf(_shake + near * 1.5, 5.0)
+		var since := age - land_at
+		node.scale = _cabinet_squash(since, float(item["give"]))
+		if since < 0.5:
+			_cabinet_hits(item, body)
+		if fade > 0.0:
+			_fade_cabinet(node, 1.0 - fade)
 	_falls = kept
 
 
-func _touch_suits(body: Node3D, toon: Node) -> void:
+## dropShakeSeq. Each pair squashes it and lets it back up, a little less each time.
+func _cabinet_squash(since: float, give: float) -> Vector3:
+	var amount := 0.0
+	if since < 0.5:
+		amount = give * sin(PI * since / 0.5)
+	elif since < 0.9:
+		amount = give / 8.0 * sin(PI * (since - 0.5) / 0.4)
+	elif since < _SHAKE_TIME:
+		amount = give / 16.0 * sin(PI * (since - 0.9) / 0.4)
+	return Vector3(1.0 + amount, 1.0 - amount, 1.0 + amount * 0.5)
+
+
+func _cabinet_hits(item: Dictionary, body: Node3D) -> void:
+	if item["popped"] == true or _slip > 0.0 or _hurt > 0.0 or _left_maze or _sad or _finished:
+		return
+	var at := _root.to_global(item["base"] as Vector3)
+	if Vector2(at.x - body.global_position.x, at.z - body.global_position.z).length() > 2.0:
+		return
+	item["popped"] = true
+	if _has_gag:
+		_hint("squashed", "Falling objects pop your balloon", _HINT_TIME)
+	_sfx(_DROP_HIT)
+	_knock_down()
+	_report("bump", -1, body.global_position.x, body.global_position.z, 0.0)
+
+
+func _fade_shadow(shadow: Node3D, alpha: float) -> void:
+	var mat := (shadow as MeshInstance3D).material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color.a = alpha
+
+
+func _fade_cabinet(node: Node3D, alpha: float) -> void:
+	for item in node.find_children("*", "GeometryInstance3D", true, false):
+		(item as GeometryInstance3D).transparency = 1.0 - alpha
+
+
+## CogdoMazePlayer enterHit. Down for 2.25 seconds, then safe for two more.
+func _knock_down() -> void:
+	_pop_balloon()
+	_slip = _SLIP_TIME
+	_hurt = _SLIP_TIME + _HURT_WAIT
+	_release = -1.0
+	_throw_left = -1.0
+	_catching = false
+	var actor := _actor()
+	if actor != null:
+		actor.clear_gesture()
+		actor.play_emote(14)
+
+
+func _touch_suits(body: Node3D) -> void:
 	if _hurt > 0.0 or _slip > 0.0:
 		return
 	for suit in _suits:
-		if float(suit.get("dying", -1.0)) >= 0.0:
+		var actor := suit["actor"] as Node3D
+		if actor == null or float(suit["dying"]) >= 0.0:
 			continue
-		var actor: Node3D = suit["actor"]
-		if actor == null:
-			continue
-		var reach := 1.5 * float(suit["scale"])
+		# MazeSuitSphere is 2 across at three quarters, times the suit, and the toon.
+		var reach := 1.5 * float(suit["scale"]) + 0.6
 		if body.global_position.distance_to(actor.global_position) > reach:
 			continue
-		var loadout: ToonLoadout = toon.call("battle_loadout")
+		var loadout := _toon.call("battle_loadout") as ToonLoadout
+		_sfx(_HIT)
+		_report("bump", int(suit["id"]), body.global_position.x, body.global_position.z, 0.0)
 		if loadout != null:
 			# DistCogdoMazeGameAI: damage grows with the playground.
 			var hit := int(suit["damage"])
 			hit += int(round(float(hit) * 9.0 * _hood_difficulty()))
 			loadout.take_damage(hit)
 			loadout.save()
-			_sfx(_HIT)
+			_report_laff(loadout)
 			if loadout.hp <= 0:
-				_finish(toon, false)
+				_go_sad()
 				return
-		_hurt = _HURT_WAIT
-		_slip = 2.25
-		_slip_at = body.global_position
-		var dancer := body.get_node_or_null("Toon")
-		if dancer != null and dancer.has_method("play_emote"):
-			dancer.call("play_emote", 14)
-		_catching = false
-		_tell("bump", int(suit.get("id", 0)), body.global_position.x, body.global_position.z, 0.0)
+		var held := _has_gag
+		_knock_down()
+		# A Cog knocks you over but leaves the balloon in your hands.
+		if held:
+			_fill_balloon()
 		return
+
+
+## A toon who runs out of laff in the maze goes sad the way one does in battle.
+func _go_sad() -> void:
+	_sad = true
+	_pop_balloon()
+	_report("sad", 0, 0.0, 0.0, 0.0)
+	var place := get_parent().get_parent()
+	var fight: Node = null
+	if place != null:
+		for child in place.get_children():
+			if child.has_method("_begin_sad"):
+				fight = child
+	if fight != null:
+		fight.call("_begin_sad", ToonNet.peer_id(), {})
 
 
 func _coolers_near(body: Node3D) -> void:
-	if _has_gag or _cool > 0.0:
+	if _has_gag or _cool > 0.0 or _slip > 0.0 or _release >= 0.0:
 		return
 	var local := _root.to_local(body.global_position)
-	var here := Vector2(local.x, local.z)
 	for cooler in _coolers:
-		# Cooler trigger radius 2.5 plus the Toon's own 1.0 radius.
-		if here.distance_to(cooler) > 3.5:
+		# The trigger is 2.5 around the spout, plus the toon's own 1.
+		if Vector2(local.x, local.z).distance_to(cooler) > 3.5:
 			continue
-		_has_gag = true
 		_cool = _BALLOON_WAIT
-		_attach_gag(body)
-		_tell("gag", 0, 0.0, 0.0, 0.0)
+		_fill_balloon()
+		_report("gag", 0, 0.0, 0.0, 0.0)
 		_sfx(_FILL)
-		_say("Press 'Ctrl' to throw your water balloon")
+		if not _hints.has("throw"):
+			_hint("throw", "Press '%s' to throw your water balloon" % _throw_key(), 0.0)
+		elif _hint_left <= 0.0:
+			_say("", 0.0)
 		return
 
 
-func _attach_gag(body: Node3D) -> void:
-	if _gag != null:
-		_gag.queue_free()
+func _throw_key() -> String:
+	var name := Keybinds.label("jump")
+	return name if name != "" else "Ctrl"
+
+
+func _fill_balloon() -> void:
+	_pop_balloon()
+	_has_gag = true
+	_gag_ink = _BALLOONS[randi() % _BALLOONS.size()]
+	_gag = _balloon(_gag_ink)
+
+
+## The balloon in the hands and in the air is twice the model's size.
+func _balloon(ink: Color) -> Node3D:
 	var packed := load(_BALLOON) as PackedScene
 	if packed == null:
-		return
-	_gag = packed.instantiate() as Node3D
-	if _gag == null:
-		return
-	body.add_child(_gag)
-	_gag.position = Vector3(0.6, 3.2, 0.4)
+		return null
+	var node := packed.instantiate() as Node3D
+	if node == null:
+		return null
+	_root.add_child(node)
+	node.scale = Vector3.ONE * 2.0
+	for item in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := item as MeshInstance3D
+		for index in mesh.get_surface_override_material_count():
+			var source := mesh.get_active_material(index) as BaseMaterial3D
+			if source == null:
+				continue
+			var skin := source.duplicate() as BaseMaterial3D
+			skin.albedo_color = ink
+			mesh.set_surface_override_material(index, skin)
+	return node
 
 
 func _pop_balloon() -> void:
 	_has_gag = false
-	if _gag != null:
+	if _gag != null and is_instance_valid(_gag):
 		_gag.queue_free()
-		_gag = null
+	_gag = null
 
 
-func _throw(body: Node3D) -> void:
-	if _slip > 0.0:
+func _throw() -> void:
+	if _slip > 0.0 or not _has_gag or _release >= 0.0:
 		return
-	if not _has_gag:
-		_say("Find a Water Cooler")
-		return
-	if _release >= 0.0:
-		return
-	var dancer := body.get_node_or_null("Toon")
-	if dancer != null and dancer.has_method("play_gesture"):
-		dancer.call("play_gesture", "throw", 1.5, false)
-	# The water balloon leaves the hand near the end of the throw.
-	_release = 0.35
+	var actor := _actor()
+	if actor != null:
+		# The clip starts at frame 61, with the arm already back.
+		actor.play_gesture("throw", _THROW_RATE, false)
+		var cycle: Variant = actor.get("_cycle_time")
+		if cycle is Dictionary:
+			(cycle as Dictionary)["throw"] = _THROW_FROM
+	_catching = false
+	_release = 3.0 / 24.0 / _THROW_RATE
+	_throw_left = 0.55
 
 
 func _release_throw(body: Node3D, delta: float) -> void:
+	if _throw_left >= 0.0:
+		_throw_left -= delta
+		var actor := _actor()
+		if _throw_left < 0.0 and actor != null:
+			actor.clear_gesture()
 	if _release < 0.0:
 		return
 	_release -= delta
@@ -1289,137 +1471,99 @@ func _release_throw(body: Node3D, delta: float) -> void:
 	if not _has_gag:
 		return
 	_pop_balloon()
-	_sfx(_THROW)
-	var packed := load(_BALLOON) as PackedScene
-	if packed == null:
-		return
-	var balloon := packed.instantiate() as Node3D
+	_say("", 0.0)
+	_launch(body.global_position, _heading, _gag_ink, true)
+	_report("throw", 0, body.global_position.x, body.global_position.z, _heading)
+
+
+## getThrowInterval. A ProjectileInterval from the hand to the floor 18 ahead.
+func _launch(from: Vector3, heading: float, ink: Color, mine: bool) -> void:
+	var balloon := _balloon(ink)
 	if balloon == null:
 		return
-	_root.add_child(balloon)
-	var actor := body.get_node_or_null("Toon") as Node3D
-	var forward := Vector3(0.0, 0.0, -1.0)
-	if actor != null:
-		forward = actor.global_transform.basis.y
-		actor.call("clear_gesture")
-	forward.y = 0.0
-	if forward.length_squared() < 0.001:
-		forward = Vector3(0.0, 0.0, -1.0)
-	forward = forward.normalized()
-	balloon.global_position = body.global_position + Vector3(0.0, 3.0, 0.0) + forward * 1.2
-	_tell("throw", 0, forward.x, forward.z, 0.0)
-	_shots.append({
-		"node": balloon,
-		"vel": forward * (_THROW_REACH / _THROW_TIME),
-		"left": _THROW_TIME,
-		"hits": true,
-	})
+	_sfx(_THROW)
+	var forward := _panda_dir(heading, 0.0)
+	var side := forward.cross(Vector3.UP)
+	var start := from + side * 0.52 + forward * 0.97 + Vector3(0.0, 2.24, 0.0)
+	balloon.global_position = start
+	var rise := (from.y - start.y + 16.087 * _THROW_TIME * _THROW_TIME) / _THROW_TIME
+	var over := (from + forward * _THROW_REACH - start) / _THROW_TIME
+	_shots.append({"node": balloon, "from": start, "vel": Vector3(over.x, rise, over.z), "age": 0.0, "hits": mine})
 
 
 func _shots_fly(delta: float) -> void:
 	var kept: Array[Dictionary] = []
 	for item in _shots:
-		var node: Node3D = item["node"]
-		if node == null:
-			continue
-		var vel: Vector3 = item["vel"]
-		node.global_position += vel * delta
-		item["left"] = float(item["left"]) - delta
-		var local := _root.to_local(node.global_position)
-		var tile := _tile_of(local)
-		if not _open_tile(tile.x, tile.y) or float(item["left"]) <= 0.0:
-			node.queue_free()
-			continue
-		if item.get("hits", true) == true and _hit_suit(node.global_position):
+		var node := item["node"] as Node3D
+		var gone := false
+		# Two looks a frame, or a slow computer throws it clean through a Cog.
+		for _half in 2:
+			var age := float(item["age"]) + delta * 0.5
+			item["age"] = age
+			node.global_position = (item["from"] as Vector3) + (item["vel"] as Vector3) * age + Vector3(0.0, -16.087 * age * age, 0.0)
+			var tile := _tile_of(_root.to_local(node.global_position))
+			gone = age >= _THROW_TIME or not _open_tile(tile.x, tile.y)
+			if not gone:
+				gone = _hit_suit(node.global_position, item["hits"] == true)
+			if gone:
+				break
+		if gone:
 			node.queue_free()
 			continue
 		kept.append(item)
 	_shots = kept
 
 
-func _hit_suit(at: Vector3) -> bool:
-	var best := -1
-	var nearest := 1000.0
-	for index in _suits.size():
-		var suit: Dictionary = _suits[index]
-		if float(suit.get("dying", -1.0)) >= 0.0:
+## CogdoMazeSplattable. A tube 1.5 around and 4 high, times the suit's size.
+## A friend's balloon stops at the Cog too, but only the thrower reports it.
+func _hit_suit(at: Vector3, mine: bool) -> bool:
+	for suit in _suits:
+		var actor := suit["actor"] as Node3D
+		if actor == null or float(suit["dying"]) >= 0.0:
 			continue
-		var actor: Node3D = suit["actor"]
-		if actor == null:
+		var grown := float(suit["scale"])
+		var gap := Vector2(at.x - actor.global_position.x, at.z - actor.global_position.z).length()
+		if gap > 1.5 * grown + 0.5 or at.y - actor.global_position.y > 5.5 * grown + 0.5:
 			continue
-		var dist := at.distance_to(actor.global_position + Vector3(0.0, 2.0, 0.0))
-		var limit := 1.7 * float(suit["scale"])
-		if dist < limit and dist < nearest:
-			nearest = dist
-			best = index
-	if best < 0:
-		return false
-	var suit: Dictionary = _suits[best]
-	var was := int(suit["hp"])
-	_sfx(_HIT)
-	_sfx(_SPLAT)
-	var struck: Node3D = suit["actor"]
-	if struck != null:
-		_splash(struck.global_position)
-	if ToonNet.networked():
-		var slot_now := int(suit.get("slot", -1))
-		if suit["boss"] == true and was >= 2 and slot_now >= 0 and slot_now < _flash.size():
-			_flash[slot_now] = 0.45
-			_say("Big Cogs take TWO hits to defeat")
-		_tell("hit", int(suit["id"]), 0.0, 0.0, 0.0)
+		if mine:
+			if suit["boss"] == true:
+				_hint("boss", "Big Cogs take TWO hits to defeat", _HINT_TIME)
+			else:
+				_hint("minion", "Smaller Cogs drop jokes", _HINT_TIME)
+			_report("hit", int(suit["id"]), 0.0, 0.0, 0.0)
 		return true
-	suit["hp"] = was - 1
-	if suit["boss"] == true and was >= 2:
-		_sfx(_ANGRY)
-		_wound_boss(suit, struck)
-	var slot := int(suit.get("slot", -1))
-	if suit["boss"] == true and int(suit["hp"]) > 0 and slot >= 0 and slot < _flash.size():
-		_flash[slot] = 0.45
-		_say("Big Cogs take TWO hits to defeat")
-	if int(suit["hp"]) > 0:
-		_suits[best] = suit
-		return true
-	_defeat(best)
-	return true
+	return false
 
 
 func _defeat(index: int) -> void:
 	var suit: Dictionary = _suits[index]
+	suit["dying"] = 0.0
+	var slot := int(suit["slot"])
 	if suit["boss"] == true:
 		_bosses -= 1
+		if slot >= 0 and slot < _boss_state.size():
+			_boss_state[slot] = 2
 		if _bosses <= 0:
 			_open_exit()
-	else:
-		_say("Smaller Cogs drop jokes")
-	var slot := int(suit.get("slot", -1))
-	if slot >= 0 and slot < _revealed.size():
-		_revealed[slot] = true
-	var actor: Node3D = suit["actor"]
-	var origin := Vector3.ZERO
+	var origin := (suit["from"] as Vector3).lerp(suit["to"] as Vector3, clampf(float(suit["age"]) / maxf(float(suit["dur"]), 0.01), 0.0, 1.0))
+	var actor := suit["actor"] as StreetCog
 	if actor != null:
-		origin = actor.position
-		suit["dying"] = 0.0
-		if actor is StreetCog:
-			(actor as StreetCog).play_lose(0.0)
-		_suits[index] = suit
-	if suit["boss"] == true and actor != null:
-		suit["blink"] = -1.0
-		suit["spin"] = 0.0
-		_tint_boss(actor, Color.WHITE)
-	_sfx(_SPIN)
-	_sfx(_FALL_APART)
+		if suit["boss"] == true:
+			suit["blink"] = -1.0
+			suit["spin"] = 0.0
+			_tint_boss(actor, Color.WHITE)
+		actor.play_lose(_LOSE_FROM)
+	_sfx(_SPIN, 0.8, 0.6, 1.6)
 	var count := int(suit["memos"])
-	if count > 0:
-		var start := float((int(suit["id"]) * 47) % 360)
-		var step := 360.0 / float(count)
-		for memo_index in count:
-			var angle := deg_to_rad(start + step * float(memo_index))
-			var drop := _memo_node()
-			if drop == null:
-				continue
-			drop.position = origin + Vector3(cos(angle) * 2.0, 1.0, sin(angle) * 2.0)
-			_root.add_child(drop)
-			_drops.append({"node": drop, "id": int(suit["id"]) * 8 + memo_index})
+	var start := float((int(suit["id"]) * 47) % 360)
+	for memo_index in count:
+		var angle := deg_to_rad(start + 360.0 / float(count) * float(memo_index))
+		var drop := _memo_node()
+		if drop == null:
+			continue
+		drop.position = Vector3(origin.x + cos(angle) * 2.0, 1.0, origin.z + sin(angle) * 2.0)
+		_root.add_child(drop)
+		_drops.append({"node": drop, "id": int(suit["id"]) * 8 + memo_index})
 
 
 func _open_exit() -> void:
@@ -1430,7 +1574,7 @@ func _open_exit() -> void:
 	_open_left = _EXIT_TIME
 	_alerted = true
 	_tune(_RUSH, 0.9)
-	_say("THE EXIT IS OPEN FOR 60 SECONDS!\nGET THERE FAST FOR A BIGGER TOON-UP")
+	_say("THE EXIT IS OPEN FOR 60 SECONDS!\nGET THERE FAST FOR A BIGGER TOON-UP", 0.0)
 
 
 func _memo_node() -> Node3D:
@@ -1448,170 +1592,185 @@ func _memo_node() -> Node3D:
 
 
 func _gather(body: Node3D) -> void:
-	var kept: Array[Dictionary] = []
 	for item in _drops:
-		var node: Node3D = item["node"]
-		if node == null:
+		var memo_id := int(item["id"])
+		if _asked.has(memo_id):
 			continue
-		if body.global_position.distance_to(node.global_position) < 1.6:
-			var memo_id := int(item.get("id", -1))
-			if ToonNet.networked():
-				if not _asked.has(memo_id):
-					_asked[memo_id] = true
-					_tell("memo", memo_id, 0.0, 0.0, 0.0)
-				kept.append(item)
-				continue
-			_memos += 1
-			_sfx(_PICKUP)
-			node.queue_free()
-			continue
-		kept.append(item)
-	_drops = kept
+		var at := (item["node"] as Node3D).global_position
+		if Vector2(at.x - body.global_position.x, at.z - body.global_position.z).length() < 2.0:
+			_asked[memo_id] = true
+			_report("memo", memo_id, 0.0, 0.0, 0.0)
 
 
-func _clamp_toon(body: Node3D, delta: float) -> void:
-	if body is CharacterBody3D:
-		(body as CharacterBody3D).velocity.y = 0.0
-	if _slip > 0.0:
-		body.global_position = _slip_at
-		if body is CharacterBody3D:
-			(body as CharacterBody3D).velocity = Vector3.ZERO
+## OrthoWalk. The keys are the screen's own directions, at one speed.
+func _walk(body: Node3D, delta: float) -> void:
+	var push := Vector2.ZERO
+	if _slip <= 0.0 and not Keybinds.typing():
+		push.x = float(_pressed("right", KEY_RIGHT)) - float(_pressed("left", KEY_LEFT))
+		push.y = float(_pressed("forward", KEY_UP)) - float(_pressed("back", KEY_DOWN))
+	var at := body.global_position
+	if push != Vector2.ZERO:
+		push = push.normalized()
+		_heading = rad_to_deg(atan2(-push.x, push.y))
+		var step := minf(_RUN * delta, _CELL * 0.5)
+		var local := _root.to_local(at)
+		var spot := Vector2(local.x, -local.z)
+		var across := spot.x + push.x * step
+		if push.x != 0.0 and _clear_at(across + signf(push.x) * _WALL, spot.y) and not _cabinet_blocks(spot, Vector2(across, spot.y)):
+			spot.x = across
+		var along := spot.y + push.y * step
+		if push.y != 0.0 and _clear_at(spot.x, along + signf(push.y) * _WALL) and not _cabinet_blocks(spot, Vector2(spot.x, along)):
+			spot.y = along
+		at = _root.to_global(Vector3(spot.x, 0.0, -spot.y))
+	at.y = _floor_y
+	_toon.call("visit_friend", at, _heading)
+	_toon.call("walk_held", _RUN if push != Vector2.ZERO else 0.0, delta)
+
+
+## The arrow keys work here whatever the walking keys are, as on the trolley.
+func _pressed(action: String, arrow: Key) -> bool:
+	return Keybinds.held(action) or Input.is_physical_key_pressed(arrow)
+
+
+func _clear_at(px: float, py: float) -> bool:
+	var tile := _tile_of(Vector3(px, 0.0, -py))
+	return _open_tile(tile.x, tile.y)
+
+
+func _say(line: String, seconds: float = 0.0) -> void:
+	if _message == null:
 		return
-	body.global_position.y = _floor_y
-	var flat := Vector2(body.global_position.x, body.global_position.z)
-	var last := Vector2(_last_pos.x, _last_pos.z)
-	var step := flat - last
-	var cap := _RUN * delta
-	if step.length() > cap and cap > 0.0:
-		step = step.normalized() * cap
-		body.global_position.x = last.x + step.x
-		body.global_position.z = last.y + step.y
-	if _cabinet_blocks(body.global_position):
-		body.global_position.x = _last_pos.x
-		body.global_position.z = _last_pos.z
-	_last_pos = body.global_position
+	_message.text = line
+	_hint_left = seconds
 
 
-func _near_closed_door(body: Node3D) -> void:
-	if _told_exit or _open or body.global_position.distance_to(_exit_at) > 3.0:
+## Each hint is only worth saying once. A hint with no time stays until the next.
+func _hint(key: String, line: String, seconds: float) -> void:
+	if _hints.has(key):
 		return
-	_told_exit = true
-	_say("The exit will open when\nyou've busted all four BIG COGS!")
+	_hints[key] = true
+	_say(line, seconds)
 
 
-func _write_hud() -> void:
-	if _hud == null:
-		return
-	var clock := ""
-	if _open:
-		clock = "   %.0f" % _open_left
-	elif _age >= _TIMEOUT - _ALERT:
-		clock = "   %.0f" % maxf(_TIMEOUT - _age, 0.0)
-	_hud.text = "Memos: %d%s" % [0 if _lost else _memos, clock]
-	var view := get_viewport().get_visible_rect().size
-	if _memo_card != null:
-		_memo_card.position = Vector2(16.0, 12.0)
-		_memo_card.size = Vector2(72.0, 88.0)
-		_hud.position = Vector2(96.0, 36.0)
-	if _boss_card != null:
-		_boss_card.position = Vector2(view.x * 0.5 - 210.0, view.y - 150.0)
-		_boss_card.size = Vector2(420.0, 120.0)
-		var open_door := true
-		for shown in _revealed:
-			if not shown:
-				open_door = false
-		if _boss_closed != null:
-			_boss_closed.visible = not open_door
-		if _boss_open != null:
-			_boss_open.visible = open_door
-		for index in _digits.size():
-			var digit := _digits[index]
-			digit.position = Vector2(70.0 + float(index) * 78.0, 58.0)
-			digit.size = Vector2(48.0, 36.0)
-			var revealed := index < _revealed.size() and _revealed[index]
-			digit.text = _code.substr(index, 1) if revealed and index < _code.length() else ""
-			if index < _flash.size():
-				_flash[index] = maxf(_flash[index] - get_process_delta_time(), 0.0)
-				var hot := _flash[index] > 0.0
-				digit.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if hot else Color(0.0, 0.0, 0.0))
-	if _code_label != null:
-		_code_label.text = "BIG COGS"
-		_code_label.position = Vector2(view.x * 0.5 - 160.0, view.y - 168.0)
-		_code_label.size = Vector2(320.0, 28.0)
-	if _card != null:
-		_card.visible = _hint_left > 0.0 and _hint_text != ""
-		if _line != null:
-			_line.text = _hint_text
-	if _portrait != null:
-		_portrait.visible = _intro > 0.0
-		var box := get_viewport().get_visible_rect().size
-		_portrait.position = Vector2(24.0, 150.0)
-	var body := _body_of(_toon)
-	if body != null:
-		_near_closed_door(body)
+func _art(path: String, region: Rect2) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	var sheet := load(path) as Texture2D
+	if sheet != null:
+		var part := AtlasTexture.new()
+		part.atlas = sheet
+		part.region = Rect2(region.position * sheet.get_size(), region.size * sheet.get_size())
+		rect.texture = part
+	rect.visible = false
+	_layer.add_child(rect)
+	return rect
 
 
-func _say(line: String) -> void:
-	_hint_left = _HINT_TIME
-	_hint_text = line
+func _words() -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_layer.add_child(label)
+	return label
 
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 22
-	add_child(layer)
-	_hud = Label.new()
-	_hud.position = Vector2(24.0, 24.0)
-	_hud.size = Vector2(420.0, 48.0)
-	# CogdoMemoGui. The count is the toon font, yellow, with a gray shadow.
-	ToonGui.style_label(_hud, Color(0.95, 0.95, 0.0), 32, Color(0.2, 0.2, 0.2), 2)
-	layer.add_child(_hud)
-	_card = Panel.new()
-	_card.visible = false
-	_card.position = Vector2(180.0, 150.0)
-	_card.size = Vector2(620.0, 110.0)
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color(1.0, 1.0, 1.0)
-	paper.content_margin_left = 12.0
-	paper.content_margin_right = 12.0
-	paper.content_margin_top = 8.0
-	paper.content_margin_bottom = 8.0
-	_card.add_theme_stylebox_override("panel", paper)
-	layer.add_child(_card)
-	_line = Label.new()
-	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_line.size = Vector2(596.0, 94.0)
-	_line.position = Vector2(12.0, 8.0)
-	# CogdoGameMovie. The spoken lines are the toon font, black on a white card.
-	ToonGui.style_label(_line, Color(0.0, 0.0, 0.0), 26, Color(0.0, 0.0, 0.0, 0.0), 0)
-	_card.add_child(_line)
-	_code_label = Label.new()
-	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# CogdoMazeBossGui. The title and the code are the suit font.
-	_code_label.add_theme_font_override("font", ToonGui.suit_font())
-	_code_label.add_theme_font_size_override("font_size", 28)
-	_code_label.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
-	_code_label.add_theme_color_override("font_outline_color", Color(1.0, 1.0, 1.0))
-	_code_label.add_theme_constant_override("outline_size", 4)
-	layer.add_child(_code_label)
-	_build_map(layer)
-	_memo_card = _card_view(layer, _MEMO_CARD, "")
-	_boss_card = _card_view(layer, _BOSS_GUI, "")
-	if _boss_card != null:
-		_boss_closed = _named(_boss_card, "doorClosed")
-		_boss_open = _named(_boss_card, "doorOpen")
-		if _boss_open != null:
-			_boss_open.visible = false
-		for _index in 4:
-			var digit := Label.new()
-			digit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			digit.add_theme_font_override("font", ToonGui.suit_font())
-			digit.add_theme_font_size_override("font_size", 26)
-			digit.add_theme_color_override("font_color", Color(0.0, 0.0, 0.0))
-			digit.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_boss_card.add_child(digit)
-			_digits.append(digit)
-	_build_portrait(layer)
+	_layer = CanvasLayer.new()
+	_layer.layer = 22
+	_layer.visible = false
+	add_child(_layer)
+	_card = _CARD.new()
+	add_child(_card)
+	_build_map(_layer)
+	# CogdoMazeBossGui. One card for each Mover & Shaker and the door they guard.
+	_boss_frame = _art(_BOSS_ART, Rect2(0.008, 0.008, 0.984, 0.484))
+	_boss_door = _art(_BOSS_ART, Rect2(0.258, 0.508, 0.234, 0.234))
+	for _index in 4:
+		_boss_marks.append(_art(_BOSS_ICON, Rect2(0.883, 0.016, 0.109, 0.468)))
+	for _index in 4:
+		_boss_crosses.append(_art(_BOSS_ART, Rect2(0.758, 0.508, 0.109, 0.234)))
+	_boss_title = _words()
+	_boss_title.text = "BIG COGS:"
+	_memo_icon = _art(_MEMO_ART, Rect2(0.508, 0.016, 0.359, 0.718))
+	_memo_count = _words()
+	_memo_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_message = _words()
+	_clock_face = TextureRect.new()
+	_clock_face.texture = _CLOCK
+	_clock_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_clock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_clock_face)
+	_clock_num = _words()
+
+
+## Every place here is aspect2d, as the original set it. What sat against an
+## edge of its square screen keeps the same distance from the edge of a wide one.
+func _draw_hud(delta: float) -> void:
+	if _layer == null:
+		return
+	_layer.visible = true
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 1.0:
+		return
+	var unit := view.y * 0.5
+	var edge := view.x / view.y
+	if _hint_left > 0.0:
+		_hint_left -= delta
+		if _hint_left <= 0.0:
+			_message.text = ""
+	ToonGui.style_label(_message, _message_ink, _px(0.09, unit), Color(0.0, 0.0, 0.0, 0.0), 0)
+	_message.add_theme_font_override("font", ToonGui.sign_font())
+	_message.add_theme_color_override("font_shadow_color", Color(0.3, 0.3, 0.3))
+	_message.add_theme_constant_override("shadow_offset_x", maxi(int(0.0054 * unit), 1))
+	_message.add_theme_constant_override("shadow_offset_y", maxi(int(0.0054 * unit), 1))
+	ToonGui.place(_message, view, 0.0, -0.42, 2.4, 0.3)
+	_draw_bosses(view, unit, delta)
+	var left := -edge + 0.42
+	_memo_icon.visible = _memos > 0
+	_memo_count.visible = _memos > 0
+	ToonGui.place(_memo_icon, view, left, -0.875, 0.2, 0.2)
+	_memo_count.text = str(_memos)
+	ToonGui.style_label(_memo_count, Color(1.0, 1.0, 0.0), _px(0.11, unit), Color(0.2, 0.2, 0.2), 3)
+	ToonGui.place(_memo_count, view, left + 0.24, -0.875, 0.3, 0.14)
+	var seconds := _open_left if _open else maxf(_TIMEOUT - _age - _past, 0.0)
+	var shown := str(ceili(seconds))
+	_clock_num.text = shown
+	var size := 0.45 * (0.2 if shown.length() > 2 else (0.27 if shown.length() == 2 else 0.34))
+	ToonGui.style_label(_clock_num, Color(1, 0, 0) if seconds <= 5.0 else Color(0, 0, 0), _px(size, unit), Color(0, 0, 0, 0), 0)
+	var corner := edge - 0.17
+	# The friends button has the corner, so the stopwatch hangs under it.
+	ToonGui.place(_clock_face, view, corner, 0.5, 0.334, 0.328)
+	ToonGui.place(_clock_num, view, corner - 0.011, 0.484, 0.26, 0.16)
+
+
+func _px(height: float, unit: float) -> int:
+	return maxi(int(round(height * unit)), 8)
+
+
+func _draw_bosses(view: Vector2, unit: float, delta: float) -> void:
+	var middle := -0.83
+	_boss_frame.visible = true
+	_boss_door.visible = true
+	ToonGui.place(_boss_frame, view, 0.0, middle, 1.064 * 0.8, 0.532 * 0.8 * 0.5 * 2.0)
+	ToonGui.place(_boss_door, view, 0.3195 * 0.8, middle - 0.039 * 0.8, 0.22, 0.22)
+	if _bosses <= 0 and _boss_door.get_meta("open", false) != true:
+		_boss_door.set_meta("open", true)
+		(_boss_door.texture as AtlasTexture).region.position.x = 0.508 * (_boss_door.texture as AtlasTexture).atlas.get_size().x
+	ToonGui.style_label(_boss_title, Color.BLACK, _px(0.055 * 0.8, unit), Color(0, 0, 0, 0), 0)
+	_boss_title.add_theme_font_override("font", ToonGui.suit_font())
+	ToonGui.place(_boss_title, view, -0.163 * 0.8, middle + 0.12 * 0.8, 0.5, 0.06)
+	for index in _boss_marks.size():
+		var mark := _boss_marks[index]
+		var cross := _boss_crosses[index]
+		var px := (-0.339 + 0.135 * float(index)) * 0.8
+		mark.visible = true
+		cross.visible = _boss_state[index] == 2
+		ToonGui.place(mark, view, px, middle - 0.053 * 0.8, 0.112 * 0.8, 0.224 * 0.8)
+		ToonGui.place(cross, view, px, middle - 0.053 * 0.8, 0.112 * 0.8, 0.224 * 0.8)
+		mark.modulate = Color(1.0, 0.4, 0.4) if _boss_state[index] == 1 else Color.WHITE
 
 
 func _build_map(layer: CanvasLayer) -> void:
@@ -1641,7 +1800,8 @@ func _build_map(layer: CanvasLayer) -> void:
 	_exit_icon = _map_icon(0.883, 0.258, 0.992, 0.367)
 	for _index in _coolers.size():
 		_cooler_icons.append(_map_icon(0.211, 0.18, 0.273, 0.242))
-	for _index in _suits.size():
+	# Only the Mover & Shakers are on the original's map.
+	for _index in 4:
 		_cog_icons.append(_map_icon(0.133, 0.18, 0.195, 0.242))
 	for _index in 3:
 		var pal := TextureRect.new()
@@ -1683,10 +1843,13 @@ func _paint_map(body: Node3D) -> void:
 	if _map_image == null or _map_rect == null or _map_root == null:
 		return
 	var view := get_viewport().get_visible_rect().size
-	_map_root.position = Vector2(view.x - 214.0, view.y - 214.0)
-	_map_root.size = Vector2(196.0, 196.0)
-	_map_rect.position = Vector2(22.0, 22.0)
-	_map_rect.size = Vector2(152.0, 152.0)
+	# MapGuiPos (1.05, -0.71), MapGuiScale 0.225. The frame is 2.5 across.
+	var unit := view.y * 0.5
+	var wide := 2.5 * 0.225 * unit
+	_map_root.size = Vector2(wide, wide)
+	_map_root.position = Vector2(view.x - 0.283 * unit - wide * 0.5, view.y * 0.5 + 0.71 * unit - wide * 0.5)
+	_map_rect.size = Vector2.ONE * 2.0 * 0.225 * unit
+	_map_rect.position = (_map_root.size - _map_rect.size) * 0.5
 	var here := _tile_of(_root.to_local(body.global_position))
 	if not _open:
 		_reveal(here)
@@ -1706,7 +1869,7 @@ func _paint_map(body: Node3D) -> void:
 	var door := _tile_of(_root.to_local(_exit_at))
 	if _open and _exit_icon != null:
 		_exit_icon.texture = _icon_region(0.008, 0.133, 0.117, 0.242)
-	_place_icon(_exit_icon, door, true)
+	_place_icon(_exit_icon, door, _open)
 	for index in _cooler_icons.size():
 		if index >= _coolers.size():
 			break
@@ -1717,18 +1880,19 @@ func _paint_map(body: Node3D) -> void:
 		if index >= _suits.size():
 			break
 		var suit: Dictionary = _suits[index]
-		var alive := suit.get("actor") != null
+		var alive := float(suit["dying"]) < 0.0
 		_place_icon(_cog_icons[index], Vector2i(int(suit["tx"]), int(suit["ty"])), alive)
 	_mark_pals()
 	_mark_you(body, here)
 
 
-func _mark_you(body: Node3D, tile: Vector2i) -> void:
+func _mark_you(_body_node: Node3D, tile: Vector2i) -> void:
 	if _you == null:
 		return
 	if _you.texture == null:
-		var dancer := body.get_node_or_null("Toon")
+		var dancer: Node = null
 		var species := "d"
+		dancer = _actor()
 		if dancer != null and dancer.has_method("species"):
 			var found := String(dancer.call("species"))
 			if _LAFF_HEADS.has(found):
@@ -1738,9 +1902,7 @@ func _mark_you(body: Node3D, tile: Vector2i) -> void:
 			var ink: Variant = dancer.call("head_color")
 			if ink is Color:
 				_you.modulate = ink
-	_place_icon(_you, tile, true)
-	_you.size = Vector2(22.0, 22.0)
-	_you.position -= Vector2(2.0, 2.0)
+	_place_icon(_you, tile, not _left_maze)
 
 
 func _seen_at(tile: Vector2i) -> bool:
@@ -1770,80 +1932,9 @@ func _place_icon(icon: TextureRect, tile: Vector2i, shown: bool) -> void:
 	var span := _map_rect.size
 	var px := _map_rect.position.x + (float(tile.x) + 0.5) / float(_width) * span.x
 	var py := _map_rect.position.y + (1.0 - (float(tile.y) + 0.5) / float(_height)) * span.y
-	icon.size = Vector2(18.0, 18.0)
-	icon.position = Vector2(px - 9.0, py - 9.0)
-
-
-func _build_portrait(layer: CanvasLayer) -> void:
-	# CogdoMazeGameIntro. The resistance dog wears a Short Change suit, head showing.
-	var box := SubViewportContainer.new()
-	box.name = "Resistance"
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.stretch = true
-	box.size = Vector2(150.0, 170.0)
-	box.visible = false
-	layer.add_child(box)
-	var view := SubViewport.new()
-	view.size = Vector2i(150, 170)
-	view.transparent_bg = true
-	view.own_world_3d = true
-	box.add_child(view)
-	var stage := Node3D.new()
-	view.add_child(stage)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-28.0, 18.0, 0.0)
-	light.light_energy = 1.3
-	stage.add_child(light)
-	var cam := Camera3D.new()
-	cam.fov = 26.0
-	cam.current = true
-	stage.add_child(cam)
-	var suit := StreetCog.new()
-	stage.add_child(suit)
-	suit.present(_cog_row("sc"), {})
-	suit.set_process(false)
-	suit.play_step(false, 0.0)
-	var actor := ToonActor.new()
-	stage.add_child(actor)
-	var style := ToonStyle.new()
-	style.first_name = "Resistance"
-	style.head = "dss"
-	style.torso = "ss"
-	style.legs = "m"
-	style.gender = "m"
-	style.arm_color = 2
-	style.glove_color = 0
-	style.leg_color = 2
-	style.head_color = 2
-	style.top_tex = 1
-	style.top_color = 8
-	style.bot_tex = 1
-	style.bot_color = 14
-	actor.show_style(style)
-	var neck := suit.find_child("joint_head", true, false) as Node3D
-	var head := actor.find_child("head_look", true, false) as Node3D
-	if neck != null and head != null:
-		for piece in neck.get_children():
-			if piece is Node3D:
-				(piece as Node3D).visible = false
-		var seat := Node3D.new()
-		neck.add_child(seat)
-		head.reparent(seat)
-		head.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.2))
-		for child in actor.get_children():
-			if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
-				child.visible = false
-	var bounds := _merged_bounds(stage)
-	if bounds.size.length() > 0.2:
-		var focus := bounds.position + Vector3(bounds.size.x * 0.5, bounds.size.y * 0.78, bounds.size.z * 0.5)
-		var reach := maxf(bounds.size.y, 1.0) * 0.95
-		cam.global_position = focus + Vector3(0.0, bounds.size.y * 0.06, -reach)
-		cam.look_at(focus, Vector3.UP)
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-8.0, 180.0, 0.0)
-	fill.light_energy = 1.2
-	stage.add_child(fill)
-	_portrait = box
+	var across := span.x * 0.12
+	icon.size = Vector2(across, across)
+	icon.position = Vector2(px, py) - icon.size * 0.5
 
 
 func _build_arrows() -> void:
@@ -1874,6 +1965,11 @@ func _paint_arrow(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(1.0, 1.0, 0.0)
+		var drawn := (node as MeshInstance3D).get_active_material(0) as BaseMaterial3D
+		if drawn != null:
+			mat.albedo_texture = drawn.albedo_texture
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.5
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		(node as MeshInstance3D).material_override = mat
@@ -1881,9 +1977,10 @@ func _paint_arrow(node: Node) -> void:
 		_paint_arrow(child)
 
 
-func _tick_arrows(body: Node3D, _delta: float) -> void:
+func _tick_arrows() -> void:
+	var body := _body()
 	var bob := sin(Time.get_ticks_msec() / 1000.0 * 2.0) * 2.0
-	var show_cooler := not _has_gag and _intro <= 0.0
+	var show_cooler := not _has_gag and not _left_maze and not _finished
 	for index in _arrows.size():
 		if index >= _coolers.size():
 			break
@@ -1893,16 +1990,24 @@ func _tick_arrows(body: Node3D, _delta: float) -> void:
 		mark.position = Vector3(cooler.x, 10.0 + bob, cooler.y)
 		var cam := get_viewport().get_camera_3d()
 		if cam != null and mark.visible:
-			mark.look_at(cam.global_position, Vector3.UP)
+			# setBillboardAxis with a quarter roll. The art points right, so that is down.
+			var facing := cam.global_position - mark.global_position
+			facing.y = 0.0
+			if facing.length_squared() > 0.01:
+				facing = facing.normalized()
+				mark.global_basis = Basis(Vector3.DOWN, facing.cross(Vector3.DOWN), facing)
 	if _quest == null:
 		return
-	_quest.visible = _open
-	if not _open:
+	_quest.visible = _open and not _left_maze and not _finished
+	if not _quest.visible or body == null:
 		return
 	_quest.global_position = body.global_position + Vector3(0.0, 5.0, 0.0)
 	var door := _exit_at + Vector3(0.0, 3.0, 0.0)
-	if _quest.global_position.distance_squared_to(door) > 0.04:
-		_quest.look_at(door, Vector3.UP)
+	var away := door - _quest.global_position
+	away.y = 0.0
+	if away.length_squared() > 0.04:
+		away = away.normalized()
+		_quest.global_basis = Basis(away, Vector3.UP.cross(away), Vector3.UP)
 
 
 func _square_shadow() -> MeshInstance3D:
@@ -1922,100 +2027,11 @@ func _square_shadow() -> MeshInstance3D:
 	return shadow
 
 
-func _card_view(layer: CanvasLayer, path: String, only: String) -> SubViewportContainer:
-	var box := SubViewportContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.stretch = true
-	layer.add_child(box)
-	var view := SubViewport.new()
-	view.transparent_bg = true
-	view.own_world_3d = true
-	view.size = Vector2i(512, 256)
-	box.add_child(view)
-	var stage := Node3D.new()
-	view.add_child(stage)
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return box
-	var model := packed.instantiate() as Node3D
-	if model == null:
-		return box
-	stage.add_child(model)
-	if only != "":
-		_show_only(model, only)
-	var bounds := _merged_bounds(model)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.current = true
-	stage.add_child(cam)
-	_frame_card(cam, bounds)
-	var light := DirectionalLight3D.new()
-	light.light_energy = 1.5
-	stage.add_child(light)
-	if bounds.size.length() > 0.01:
-		light.global_position = cam.global_position
-		light.look_at(bounds.get_center(), Vector3.UP)
-	return box
-
-
-func _show_only(root: Node, needle: String) -> void:
-	var keep := _exact(root, needle)
-	if keep == null:
-		return
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		var under := false
-		var walk: Node = mesh
-		while walk != null:
-			if walk == keep:
-				under = true
-				break
-			walk = walk.get_parent()
-		mesh.visible = under
-
-
-func _frame_card(cam: Camera3D, bounds: AABB) -> void:
-	if bounds.size.length() < 0.01:
-		cam.position = Vector3(0.0, 0.0, 2.0)
-		cam.look_at(Vector3.ZERO, Vector3.UP)
-		return
-	var center := bounds.get_center()
-	var size := bounds.size
-	var axis := 0
-	var thin := size.x
-	if size.y < thin:
-		axis = 1
-		thin = size.y
-	if size.z < thin:
-		axis = 2
-	var span := maxf(size.x, maxf(size.y, size.z))
-	var offset := Vector3.ZERO
-	offset[axis] = span
-	cam.global_position = center + offset
-	var up := Vector3.UP if axis != 1 else Vector3.BACK
-	if cam.global_position.distance_squared_to(center) > 0.0001:
-		cam.look_at(center, up)
-	cam.size = span * 1.15
-
-
-func _merged_bounds(root: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if mesh.mesh == null or not mesh.visible:
-			continue
-		var world := mesh.global_transform * mesh.get_aabb()
-		if first:
-			box = world
-			first = false
-		else:
-			box = box.merge(world)
-	return box
-
-
 func _tune(path: String, volume: float) -> void:
 	var host := get_parent()
+	if path == "" and host != null:
+		host.call("_quiet")
+		return
 	if host != null and host.has_method("_play_music"):
 		host.call("_play_music", path, volume)
 
@@ -2078,28 +2094,16 @@ func _rumble_bosses(body: Node3D, delta: float) -> void:
 	if _stomp_left > 0.0:
 		return
 	_stomp_left = _STOMP_WAIT
-	var nearest := 9999.0
-	var where := Vector3.ZERO
-	var found := false
 	for suit in _suits:
-		if suit.get("boss") != true:
+		var actor := suit["actor"] as Node3D
+		if suit["boss"] != true or actor == null or float(suit["dying"]) >= 0.0:
 			continue
-		if float(suit.get("dying", -1.0)) >= 0.0:
-			continue
-		var actor: Node3D = suit["actor"]
-		if actor == null:
-			continue
-		var dist := body.global_position.distance_to(actor.global_position)
-		if dist < nearest:
-			nearest = dist
-			where = actor.global_position
-			found = true
-	if not found:
-		return
-	_stomp_at(where)
-	var strength := 1.2 * (1.0 - nearest / _BOSS_REACH)
-	if strength > 0.0:
-		_shake = maxf(_shake, strength)
+		var near := body.global_position.distance_to(actor.global_position)
+		if near < 70.0:
+			_stomp_at(actor.global_position)
+		var strength := 1.2 * (1.0 - near / _BOSS_REACH)
+		if strength > 0.0:
+			_shake = minf(_shake + strength * 1.5, 5.0)
 
 
 func _stomp_at(at: Vector3) -> void:
@@ -2109,6 +2113,7 @@ func _stomp_at(at: Vector3) -> void:
 	var player := ToonAudio.effect_3d()
 	player.stream = stream
 	player.max_distance = 70.0
+	player.volume_db = linear_to_db(0.3)
 	player.unit_size = 8.0
 	_root.add_child(player)
 	player.global_position = at
@@ -2125,8 +2130,9 @@ func _tick_quake() -> void:
 		_quake = ToonAudio.effect_player()
 		add_child(_quake)
 		_quake.stream = stream
-	var loud := clampf(3.0 * _shake / 5.0, 0.0, 1.0)
-	if loud <= 0.02:
+	# The original never lets it stop. This keeps the floor humming, softly.
+	var loud := clampf(3.0 * maxf(_shake, 0.35) / 5.0, 0.0, 1.0)
+	if _left_maze or _finished:
 		if _quake.playing:
 			_quake.stop()
 		return
@@ -2135,28 +2141,44 @@ func _tick_quake() -> void:
 		_quake.play()
 
 
-func _hold_balloon(body: Node3D) -> void:
-	var dancer := body.get_node_or_null("Toon")
-	if dancer == null or not dancer.has_method("play_gesture"):
+func _hold_balloon() -> void:
+	var actor := _actor()
+	if actor == null:
 		return
-	# Catching is gameneutral while you stand and gamerun while you move.
 	if _has_gag and _slip <= 0.0 and _release < 0.0:
-		var moving := false
-		var rate := 1.0
-		if body is CharacterBody3D:
-			var flat := Vector2((body as CharacterBody3D).velocity.x, (body as CharacterBody3D).velocity.z)
-			moving = flat.length() > 0.8
-			var actor := dancer as Node3D
-			if moving and actor != null:
-				var forward := actor.global_transform.basis.y
-				if Vector2(forward.x, forward.z).dot(flat) < 0.0:
-					rate = -1.0
-		dancer.call("play_gesture", "catch-run" if moving else "catch-neutral", rate, true)
+		var moving := absf(actor.gait_speed) > 0.8
+		actor.play_gesture("catch-run" if moving else "catch-neutral", 1.0, true)
 		_catching = true
-		return
-	if _catching and _release < 0.0 and dancer.has_method("clear_gesture"):
+	elif _catching:
 		_catching = false
-		dancer.call("clear_gesture")
+		if _throw_left < 0.0:
+			actor.clear_gesture()
+	_seat_balloon(_gag, actor)
+	if _gag != null:
+		_gag.visible = _slip <= 0.0
+
+
+## leftHand, moved to the middle of the toon and down a little.
+func _seat_balloon(gag: Node3D, actor: ToonActor) -> void:
+	if gag == null or not is_instance_valid(gag):
+		return
+	var hand := actor.find_child("def_joint_left_hold", true, false) as Node3D
+	var forward := actor.global_basis.y.normalized()
+	var at := actor.global_position + Vector3(0.0, 2.4, 0.0) + forward * 1.2
+	if hand != null:
+		var reach := hand.global_position - actor.global_position
+		at = actor.global_position + Vector3(0.0, reach.y - 0.2, 0.0) + forward * reach.dot(forward)
+	gag.global_position = at
+
+
+func _follow_remote_gags() -> void:
+	for peer: int in _remote_gags.keys():
+		var gag: Variant = _remote_gags[peer]
+		var actor: ToonActor = _toon.call("remote_actor", peer)
+		if not is_instance_valid(gag) or actor == null:
+			_remote_gags.erase(peer)
+			continue
+		_seat_balloon(gag as Node3D, actor)
 
 
 func _spin_memos(delta: float) -> void:
@@ -2176,14 +2198,14 @@ func _wound_boss(suit: Dictionary, actor: Node) -> void:
 		_tint_boss(actor, Color(1.0, 0.4, 0.4))
 
 
-func _pose_boss(suit: Dictionary, actor: Node3D, delta: float) -> void:
+func _pose_boss(suit: Dictionary, actor: Node3D, heading: float, delta: float) -> void:
 	var spin := float(suit.get("spin", 0.0))
 	if spin > 0.0:
 		spin = maxf(spin - delta, 0.0)
 		suit["spin"] = spin
 		var along := 1.0 - spin
 		var ease := 1.0 - (1.0 - along) * (1.0 - along)
-		_face_suit(actor, float(_HEADING[int(suit["dir"])]) + ease * 720.0)
+		_face_suit(actor, heading + ease * 720.0)
 	if float(suit.get("blink", -1.0)) < 0.0:
 		return
 	var clock := float(suit["blink"]) + delta
@@ -2215,39 +2237,24 @@ func _tint_boss(actor: Node, ink: Color) -> void:
 		_tint_boss(child, ink)
 
 
-func _show_remote_slip(peer: int) -> void:
-	if peer == ToonNet.peer_id() or _toon == null or not _toon.has_method("remote_actor"):
+func _show_remote_slip(peer: int, suit: int) -> void:
+	if peer == ToonNet.peer_id():
 		return
+	if suit < 0:
+		_show_remote_gag(peer, false)
 	var actor: ToonActor = _toon.call("remote_actor", peer)
-	if actor != null and actor.has_method("play_emote"):
+	if actor != null:
 		actor.play_emote(14)
 
 
-func _plant_cabinet(item: Dictionary) -> void:
-	if item.get("wall") != null or _root == null:
-		return
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.6, 4.0, 1.6)
-	shape.shape = box
-	shape.position = Vector3(0.0, 2.0, 0.0)
-	body.add_child(shape)
-	var base: Vector3 = item["base"]
-	body.position = base
-	_root.add_child(body)
-	item["wall"] = body
-
-
-func _cabinet_blocks(at: Vector3) -> bool:
-	if _root == null:
-		return false
+## A landed cabinet is solid until it fades. A toon already inside can walk out.
+func _cabinet_blocks(from: Vector2, to: Vector2) -> bool:
 	for item in _falls:
-		if item.get("landed", false) != true:
+		if item.get("landed", false) != true or float(item["age"]) < _SHADOW_TIME + _FALL_TIME + 0.5:
 			continue
 		var base: Vector3 = item["base"]
-		var world := _root.to_global(base)
-		if Vector2(at.x - world.x, at.z - world.z).length() < 1.15:
+		var spot := Vector2(base.x, -base.z)
+		if to.distance_to(spot) < 2.0 and to.distance_to(spot) < from.distance_to(spot):
 			return true
 	return false
 
@@ -2256,27 +2263,19 @@ func _cogdo_channel() -> String:
 	return "cogdo:%d:%s:%d" % [_district, _slug, _run_id]
 
 
-func _cogdo_clock() -> float:
-	if not ToonNet.networked():
-		return -1.0
-	var snap := ToonNet.latest(_cogdo_channel())
-	if not snap.has("age"):
-		return -1.0
-	return maxf(float(snap.get("age", 0.0)) - _INTRO_TIME, 0.0)
-
-
+## Every client walks the same 0.05 second grid, so the Cogs turn at the same
+## corners. An act is applied on the step it was stamped for.
 func _catch_up(target: float) -> void:
-	# Every client steps the same 0.05 second grid, so suit turns stay in step.
 	_sync_act_list()
-	var goal := float(floor(target / 0.05)) * 0.05
 	var guard := 0
-	while _age + 0.0001 < goal and guard < 80:
+	while _age + _TICK <= target + 0.0001 and guard < 6000:
 		guard += 1
-		var next := _age + 0.05
+		var next := _age + _TICK
 		while _act_at < _acts.size() and _act_stamp(_act_at) <= next + 0.0001:
 			_apply_one_act()
 		_age = next
-		_move_suits(0.05)
+		_step_suits(_TICK)
+	_past = clampf(target - _age, 0.0, _TICK)
 
 
 func _sync_act_list() -> void:
@@ -2311,65 +2310,53 @@ func _apply_one_act() -> void:
 	if act.size() > 5:
 		aim_x = float(act[4])
 		aim_z = float(act[5])
+	var aim_h := float(act[6]) if act.size() > 6 else 0.0
 	if op == "hit":
-		_apply_hit(peer, suit)
+		_apply_hit(suit)
 	elif op == "memo":
 		_apply_memo(peer, suit)
 	elif op == "throw":
-		_ghost_throw(peer, aim_x, aim_z)
+		_ghost_throw(peer, aim_x, aim_z, aim_h)
 	elif op == "gag":
 		_show_remote_gag(peer, true)
 	elif op == "bump":
-		_show_remote_slip(peer)
+		_show_remote_slip(peer, suit)
 
 
-func _apply_hit(peer: int, suit_id: int) -> void:
+func _apply_hit(suit_id: int) -> void:
 	var index := _suit_index(suit_id)
 	if index < 0:
 		return
 	var suit: Dictionary = _suits[index]
-	if float(suit.get("dying", -1.0)) >= 0.0 or int(suit["hp"]) <= 0:
+	if float(suit["dying"]) >= 0.0:
 		return
-	var was := int(suit["hp"])
-	if peer != ToonNet.peer_id():
-		_sfx(_HIT)
+	var actor := suit["actor"] as Node3D
+	if actor != null:
 		_sfx(_SPLAT)
-		var struck: Node3D = suit["actor"]
-		if struck != null:
-			_splash(struck.global_position)
-	if suit["boss"] == true and was >= 2:
-		_sfx(_ANGRY)
-		var boss_body: Node = suit["actor"]
-		_wound_boss(suit, boss_body)
-		var slot := int(suit.get("slot", -1))
-		if slot >= 0 and slot < _flash.size():
-			_flash[slot] = 0.45
-		if peer != ToonNet.peer_id():
-			_say("Big Cogs take TWO hits to defeat")
-	suit["hp"] = was - 1
-	if int(suit["hp"]) > 0:
-		_suits[index] = suit
+		_splash(actor.global_position)
+	suit["hp"] = int(suit["hp"]) - 1
+	if int(suit["hp"]) <= 0:
+		_defeat(index)
 		return
-	_defeat(index)
+	_sfx(_ANGRY)
+	_wound_boss(suit, actor)
+	var slot := int(suit["slot"])
+	if slot >= 0 and slot < _boss_state.size():
+		_boss_state[slot] = 1
 
 
+## The counter is this toon's own. The score at the end counts everybody's.
 func _apply_memo(peer: int, memo_id: int) -> void:
-	var kept: Array[Dictionary] = []
-	var found := false
-	for item in _drops:
-		if int(item.get("id", -2)) == memo_id and not found:
-			found = true
-			var node: Node3D = item["node"]
-			if node != null:
-				node.queue_free()
+	for index in _drops.size():
+		var item: Dictionary = _drops[index]
+		if int(item["id"]) != memo_id:
 			continue
-		kept.append(item)
-	_drops = kept
-	if not found:
+		(item["node"] as Node3D).queue_free()
+		_drops.remove_at(index)
+		if peer == ToonNet.peer_id():
+			_memos += 1
+			_sfx(_PICKUP)
 		return
-	_memos += 1
-	if peer == ToonNet.peer_id():
-		_sfx(_PICKUP)
 
 
 func _suit_index(suit_id: int) -> int:
@@ -2380,57 +2367,24 @@ func _suit_index(suit_id: int) -> int:
 	return -1
 
 
-func _ghost_throw(peer: int, aim_x: float, aim_z: float) -> void:
+func _ghost_throw(peer: int, at_x: float, at_z: float, heading: float) -> void:
+	if peer == ToonNet.peer_id():
+		return
 	_show_remote_gag(peer, false)
-	if peer == ToonNet.peer_id() or _toon == null or _root == null:
-		return
-	if not _toon.has_method("remote_actor"):
-		return
-	var actor: ToonActor = _toon.call("remote_actor", peer)
-	if actor == null:
-		return
-	var packed := load(_BALLOON) as PackedScene
-	if packed == null:
-		return
-	var balloon := packed.instantiate() as Node3D
-	if balloon == null:
-		return
-	var forward := Vector3(aim_x, 0.0, aim_z)
-	if forward.length_squared() < 0.001:
-		forward = Vector3(0.0, 0.0, -1.0)
-	forward = forward.normalized()
-	_root.add_child(balloon)
-	balloon.global_position = actor.global_position + Vector3(0.0, 3.0, 0.0) + forward * 1.2
-	_shots.append({
-		"node": balloon,
-		"vel": forward * (_THROW_REACH / _THROW_TIME),
-		"left": _THROW_TIME,
-		"hits": false,
-	})
+	_launch(Vector3(at_x, _floor_y, at_z), heading, _BALLOONS[peer % _BALLOONS.size()], false)
 
 
 func _show_remote_gag(peer: int, hold: bool) -> void:
-	if peer == ToonNet.peer_id() or _toon == null or not _toon.has_method("remote_actor"):
+	if peer == ToonNet.peer_id():
 		return
-	var actor: ToonActor = _toon.call("remote_actor", peer)
-	if actor == null:
-		return
-	var old := actor.get_node_or_null("CogdoBalloon")
-	if not hold:
-		if old != null:
-			old.queue_free()
-		return
-	if old != null:
-		return
-	var packed := load(_BALLOON) as PackedScene
-	if packed == null:
-		return
-	var balloon := packed.instantiate() as Node3D
-	if balloon == null:
-		return
-	balloon.name = "CogdoBalloon"
-	actor.add_child(balloon)
-	balloon.position = Vector3(0.6, 3.2, 0.4)
+	var old: Variant = _remote_gags.get(peer)
+	if is_instance_valid(old):
+		if hold:
+			return
+		(old as Node).queue_free()
+	_remote_gags.erase(peer)
+	if hold:
+		_remote_gags[peer] = _balloon(_BALLOONS[peer % _BALLOONS.size()])
 
 
 func _mark_pals() -> void:
@@ -2478,21 +2432,83 @@ func _party() -> Array:
 	return []
 
 
-func _tell(op: String, suit: int, x: float, y: float, h: float) -> void:
-	if not ToonNet.networked():
+## Playing alone runs the same server code on this computer.
+func _report(op: String, suit: int, x: float, y: float, h: float) -> void:
+	if ToonNet.networked():
+		ToonNet.cogdo_act(_district, _slug, _run_id, op, suit, x, y, h)
 		return
-	ToonNet.cogdo_act(_district, _slug, _run_id, op, suit, x, y, h)
+	var runs := get_node_or_null("/root/StreetTraffic/BuildingRuns")
+	if runs != null:
+		runs.call("cogdo_act", _district, _slug, _run_id, ToonNet.peer_id(), op, suit, x, y, h)
 
 
-func _sfx(path: String) -> void:
+func _sfx(path: String, volume: float = 1.0, from: float = 0.0, seconds: float = 0.0) -> void:
 	var stream := ToonAudio.stream(path)
 	if stream == null:
 		return
 	var player := ToonAudio.effect_player()
 	add_child(player)
 	player.stream = stream
+	player.volume_db = linear_to_db(maxf(volume, 0.001))
 	player.finished.connect(player.queue_free)
-	player.play()
+	player.play(from)
+	if seconds > 0.0:
+		get_tree().create_timer(seconds).timeout.connect(player.queue_free)
+
+
+## createKapowExplosionTrack. Ten cards, one after another, facing the camera.
+func _boom(at: Vector3) -> void:
+	if _boom_mats.is_empty():
+		var packed := load(_BOOM) as PackedScene
+		if packed == null:
+			return
+		var root := packed.instantiate()
+		for index in 10:
+			var found := root.find_child("boom%d" % index, true, false) as MeshInstance3D
+			var source := found.get_active_material(0) as BaseMaterial3D if found != null else null
+			if source == null:
+				continue
+			var card := StandardMaterial3D.new()
+			card.albedo_texture = source.albedo_texture
+			# Every frame is one square of the same sheet.
+			var marks: PackedVector2Array = found.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			var low := marks[0]
+			var high := marks[0]
+			for mark in marks:
+				low = low.min(mark)
+				high = high.max(mark)
+			card.uv1_offset = Vector3(low.x, low.y, 0.0)
+			card.uv1_scale = Vector3(high.x - low.x, high.y - low.y, 1.0)
+			card.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			card.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			card.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			card.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_boom_mats.append(card)
+		root.free()
+	if _boom_mats.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(8.0, 8.0)
+	var node := MeshInstance3D.new()
+	node.mesh = quad
+	node.material_override = _boom_mats[0]
+	_root.add_child(node)
+	node.global_position = at
+	_booms.append({"node": node, "age": 0.0})
+
+
+func _tick_booms(delta: float) -> void:
+	var kept: Array[Dictionary] = []
+	for item in _booms:
+		var node := item["node"] as MeshInstance3D
+		item["age"] = float(item["age"]) + delta
+		var frame := int(float(item["age"]) * 24.0)
+		if frame >= _boom_mats.size() + 4:
+			node.queue_free()
+			continue
+		node.material_override = _boom_mats[mini(frame, _boom_mats.size() - 1)]
+		kept.append(item)
+	_booms = kept
 
 
 func _hide_cones(node: Node) -> void:
@@ -2556,16 +2572,14 @@ func _tile_of(local: Vector3) -> Vector2i:
 	return Vector2i(tx, ty)
 
 
-func _plant(toon: Node, cell: Vector2i) -> void:
-	if toon == null or _root == null:
-		return
-	var local := _corner(cell.x, cell.y)
-	local.x += _CELL * 0.5
-	local.z -= _CELL * 0.5
-	toon.call("visit_friend", _root.to_global(local), 0.0)
-
-
-func _body_of(toon: Node) -> Node3D:
-	if toon == null:
+## The toon's body stands in the street beside the script that drives it.
+func _body() -> Node3D:
+	if _toon == null or not is_instance_valid(_toon) or _toon.get_parent() == null:
 		return null
-	return toon.get_node_or_null("Player") as Node3D
+	return _toon.get_parent().get_node_or_null("Player") as Node3D
+
+
+func _actor() -> ToonActor:
+	if _toon == null or not is_instance_valid(_toon):
+		return null
+	return _toon.call("battle_actor") as ToonActor

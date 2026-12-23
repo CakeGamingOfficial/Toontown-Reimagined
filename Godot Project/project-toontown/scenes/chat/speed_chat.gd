@@ -2226,7 +2226,7 @@ func _apply_holiday_menus() -> void:
 
 func _inside_field_office() -> bool:
 	var states := PackedStringArray([
-		"maze", "suite", "battle", "resting", "riding",
+		"maze", "mazeend", "suite", "rescue", "battle", "resting", "riding",
 		"floorboard", "exit", "liberating", "closing",
 	])
 	var host: Node = self
