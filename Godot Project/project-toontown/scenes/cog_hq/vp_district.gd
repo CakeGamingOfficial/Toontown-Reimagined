@@ -13,6 +13,7 @@ static var _clock := 0.0
 static var _battle_at := 0.0
 static var _hits := 0
 static var _dizzy := false
+static var _low := false
 static var _near := false
 static var _ending := false
 static var _attack_wait := 5.0
@@ -38,7 +39,8 @@ static func take_dirty() -> bool:
 
 
 static func begin() -> void:
-	if active:
+	# A fight that has already been won does not hold up the next one.
+	if active and not _ending:
 		return
 	active = true
 	dirty = true
@@ -49,6 +51,7 @@ static func begin() -> void:
 	_battle_at = 0.0
 	_hits = 0
 	_dizzy = false
+	_low = false
 	_near = false
 	_ending = false
 	_attack_wait = 5.0
@@ -131,10 +134,17 @@ static func hit(kind: String, peer: int, peers: Array) -> int:
 		_seq += 1
 		_event = {"kind": "downhit", "damage": dealt, "delay": 0.0, "radius": 0.0, "side": 0, "dir": 0, "target": 0, "seq": _seq, "t": float(_damage()) / 100.0}
 		return 0
+	if kind == "swat_left" or kind == "swat_right":
+		if not _near:
+			_begin(kind, peers)
+		return 0
+	# BossCogElectricFence. His body hurts to touch whatever he is doing.
+	if kind == "struck:fence":
+		return _amount("fence")
 	if kind.begins_with("struck:"):
 		if _dizzy or _near:
 			return 0
-		var seq := _seq
+		var seq := "%d:%s" % [_seq, kind]
 		var seen: Array = _struck.get(peer, [])
 		if seen.has(seq):
 			return 0
@@ -214,16 +224,29 @@ static func _choose_strafe() -> void:
 static func _begin(kind: String, peers: Array) -> void:
 	if kind == "dizzy":
 		_dizzy = true
+		_low = true
 		_hits = 0
+		# hitBossInsides stops the heal for the whole stun, and cleanupAttacks
+		# shuts the door he was throwing from.
+		_set_damage(_damage(), 0.0)
+		_strafe_open = 0.0
 		var delay := _progress(20.0, 5.0)
 		_attack_open = delay
 		_attack_wait = delay
 		_event = {}
 		dirty = true
 		return
-	var rising := _dizzy
+	# doDirectedAttack needs a toon within 50 of him. With nobody there he jumps.
+	if kind == "directed" and peers.is_empty():
+		kind = "area"
+	var swat := kind.begins_with("swat")
+	var rising := _low and not swat
+	var sinking := swat and not _low
 	_dizzy = false
-	if kind == "area":
+	_low = swat
+	if swat:
+		_attack_open = 5.5
+	elif kind == "area":
 		var rate := 2.0 if _rate <= 0.0 else minf(200.0, _rate * 1.2)
 		_set_damage(_damage(), rate)
 		_attack_open = 4.21
@@ -247,9 +270,9 @@ static func _begin(kind: String, peers: Array) -> void:
 	elif kind == "directed":
 		delay = 1.2
 		radius = 3.0
-	elif kind == "recover":
-		delay = _attack_open
-		radius = 0.0
+	elif swat:
+		delay = 3.5 if sinking else 1.0
+		radius = 10.0
 	if rising:
 		delay += 2.5
 		_attack_wait += 2.5
@@ -268,6 +291,20 @@ static func _begin(kind: String, peers: Array) -> void:
 		"rise": 2.5 if rising else 0.0,
 	}
 	dirty = true
+
+
+## __makeBossDamageMovie. Where the pies have pushed him to, in the arena's own
+## space: the room is shifted (-7.345, 0, 74.855) and panda's Y runs along -Z.
+static func spot() -> Vector3:
+	var top := Vector3(0.0, 60.0, 18.0)
+	var bottom := Vector3(0.0, -110.0, -6.5)
+	var death := Vector3(0.0, -175.0, -6.5)
+	var first := top.distance_to(bottom)
+	var along := float(_damage()) / 100.0 * (first + bottom.distance_to(death))
+	var at := top.lerp(bottom, clampf(along / first, 0.0, 1.0))
+	if along > first:
+		at = bottom.lerp(death, clampf((along - first) / bottom.distance_to(death), 0.0, 1.0))
+	return Vector3(at.x - 7.345, at.z, 74.855 - at.y)
 
 
 static func _enter_near() -> void:
@@ -304,7 +341,7 @@ static func _amount(kind: String) -> int:
 		amount = 10
 	elif kind == "strafe":
 		amount = 2
-	elif kind == "swat":
+	elif kind.begins_with("swat"):
 		amount = 5
 	elif kind == "fence":
 		amount = 1

@@ -801,8 +801,14 @@ func _begin_faceoff(fight: Dictionary) -> void:
 		fight["state"] = "gone"
 		_mark(fight)
 		return
-	var walk := _face_walk(fight)
 	var slug := String(fight.get("slug", ""))
+	if slug.begins_with("boss_ceo"):
+		# moveSuitsToInitialPos and toonsToBattlePosition. Both sides start on
+		# their marks. Walking in from the kitchen door took half a minute.
+		for item in fight.get("cogs", []):
+			if item is Dictionary:
+				(item as Dictionary)["from"] = (item as Dictionary).get("slot", [])
+	var walk := _face_walk(fight)
 	if slug.begins_with("boss_vp"):
 		var last_delay := 0.0
 		for item in fight.get("cogs", []):
@@ -812,9 +818,13 @@ func _begin_faceoff(fight: Dictionary) -> void:
 		walk += last_delay + 1.5
 	var lead: Dictionary = (fight["cogs"] as Array)[0]
 	fight["state"] = "faceoff"
-	fight["taunt_for"] = FACEOFF_TAUNT_T
+	var taunt_for := FACEOFF_TAUNT_T
+	if slug.begins_with("boss_ceo"):
+		# doInitialSuitsJoining is only a short wait, with no taunt.
+		taunt_for = 0.0
+	fight["taunt_for"] = taunt_for
 	fight["walk"] = walk
-	fight["left"] = FACEOFF_TAUNT_T + walk
+	fight["left"] = taunt_for + walk
 	fight["taunt"] = _taunt_line(lead)
 	fight["taunt_cog"] = int(lead.get("id", 0))
 	fight["cam_side"] = 5.0 if randi() % 2 == 0 else -5.0

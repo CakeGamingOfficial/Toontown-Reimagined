@@ -55,12 +55,15 @@ var _cj_won := false
 var _ceo_won := false
 var _cj_hit_seq := 0
 var _ceo_seq := 0
+var _ceo_live := false
+var _ceo_event := -1
+var _ceo_snap: Dictionary = {}
+var _ceo_rank_send := 0.0
 var _ceo_do_id := 0
 var _serve_seq := 0
 var _serve_clock: TextureRect
 var _serve_count: Label
 var _serve_shown := -1
-var _ceo_send := 0.0
 var _weight := 1
 var _ammo := 0
 var _ammo_max := 0
@@ -72,8 +75,6 @@ var _diners: Array[float] = []
 var _diner_rows: Array[Dictionary] = []
 var _hungry := 0
 var _serve_left := 300.0
-var _ceo_speed := 0.0
-var _ceo_speed_at := 0.0
 var _ceo_over_one := false
 var _ceo_over_two := false
 var _ceo_exp_before: Dictionary = {}
@@ -111,6 +112,8 @@ var _recover_rate := 0.0
 var _recover_at := 0.0
 var _hits := 0
 var _vp_dizzy := false
+## He is still down after a stun or a swat, and has to stand up to do anything else.
+var _vp_low := false
 var _near := false
 var _attack_wait := 0.0
 var _strafe_wait := 0.0
@@ -119,14 +122,13 @@ var _attack_open := 0.0
 var _strafe_open := 0.0
 var _pending := ""
 var _event: Dictionary = {}
-var _helmet := false
-var _gave_helmet := false
-var _helmet_left := -1.0
-var _helmet_at := -1000.0
-var _cfo_started := 0.0
+## Which safe the C.F.O. is wearing. Minus one is a bare head.
+var _helmet := -1
 var _cfo_bye := 0
-var _swing_left := 15.0
 var _cfo_seq := -1
+var _cfo_hits := -1
+var _cfo_event := -1
+var _cfo_live := false
 var _cfo_hit_seq := 0
 var _epi_pages: PackedStringArray = PackedStringArray()
 var _cfo_reward_lines: PackedStringArray = PackedStringArray()
@@ -200,6 +202,8 @@ func _process(delta: float) -> void:
 	_keep_toon_camera()
 	if _over:
 		return
+	if _kind == "ceo":
+		_share_ceo_rank(delta)
 	if _fight_id == 0 and _kind == "vp" and (_phase == "cogs" or _phase == "skele"):
 		_claim_vp_fight()
 	if (_kind == "cj" or _kind == "ceo") and _cj_hold:
@@ -230,17 +234,9 @@ func _process(delta: float) -> void:
 	_cool = maxf(_cool - delta, 0.0)
 	_stun = maxf(_stun - delta, 0.0)
 	if _phase == "cranes":
-		if ToonNet.networked():
-			_follow_cfo()
-		elif _helmet_left > 0.0 and not _helmet and _dizzy <= 0.0:
-			_helmet_left = maxf(_helmet_left - delta, 0.0)
-			if _helmet_left <= 0.0:
-				_helmet = true
-				_say("He put on a safe helmet.")
-		# waitForNextAttack(15), then BossCogSlowDirectedAttack. The swing ends dizzy.
-		_swing_left -= delta
-		if _swing_left <= 0.0:
-			_cfo_swing()
+		if not ToonNet.networked():
+			_cfo_sim().call("tick", delta, [ToonNet.peer_id()])
+		_follow_cfo()
 	else:
 		_dizzy = maxf(_dizzy - delta, 0.0)
 	_bonus = maxf(_bonus - delta, 0.0)
@@ -251,11 +247,9 @@ func _process(delta: float) -> void:
 	if _phase == "pies" or _phase == "cranes" or _phase == "cannons" or _phase == "evidence" or _phase == "banquet" or _phase == "seltzer":
 		if _kind == "cj" and _phase == "evidence" and ToonNet.networked():
 			_follow_cj()
-		elif _kind == "ceo" and _phase == "seltzer" and ToonNet.networked():
-			_ceo_send -= delta
-			if ToonNet.is_authority() and _ceo_send <= 0.0:
-				_ceo_send = 0.2
-				ToonNet.ceo_sync()
+		elif _kind == "ceo" and _phase == "seltzer":
+			if not ToonNet.networked():
+				_ceo_sim().call("tick", delta, [ToonNet.peer_id()])
 			_follow_ceo()
 		return
 
@@ -328,6 +322,8 @@ func _go(phase: String) -> void:
 	_phase = phase
 	_clock = 0.0
 	_holding = false
+	if _serve_clock != null:
+		_paint_serve_clock()
 	if _layer != null:
 		_layer.visible = true
 	_clear_row()
@@ -673,7 +669,9 @@ func _start_pies() -> void:
 	_recover_at = _clock
 	_hits = 0
 	_vp_dizzy = false
+	_vp_low = false
 	_near = false
+	_vp_ending = false
 	_pies_left = 0
 	_attack_wait = 5.0
 	_strafe_wait = 9.0
@@ -692,6 +690,7 @@ func _start_pies() -> void:
 		_show.call("music", "battle3")
 		_show.call("widen")
 		_show.call("release_show")
+		_show.call("ready_for_pies")
 	_stand_for_pies()
 	_rounds.call("start_vp", self)
 
@@ -741,20 +740,29 @@ func _skip_cfo_lesson() -> void:
 	finish_cfo_lesson()
 
 
+func _cfo_sim() -> GDScript:
+	return load("res://scenes/cog_hq/cfo_district.gd") as GDScript
+
+
 func _arm_cranes() -> void:
 	_title.text = "Battle Three"
 	_hp = 0
-	_helmet = false
-	_gave_helmet = false
+	_helmet = -1
 	_dizzy = 0.0
-	_cfo_started = _clock
-	_helmet_at = -1000.0
-	_swing_left = 15.0
 	_cfo_seq = -1
-	_schedule_helmet()
+	_cfo_hits = -1
+	_cfo_event = -1
+	_cfo_live = false
+	if _cfo_hit_seq == 0:
+		# The district counts each number once. Coming back into the same fight
+		# must not start over from one that it has already seen.
+		_cfo_hit_seq = randi_range(1, 40000)
 	_paint_bar()
 	if ToonNet.networked():
 		ToonNet.cfo_begin()
+	else:
+		_cfo_sim().call("stop")
+		_cfo_sim().call("begin")
 
 
 func _start_cranes() -> void:
@@ -806,12 +814,16 @@ func _start_banquet() -> void:
 	_stuffed.clear()
 	for table_index in tables:
 		for seat_index in seats:
-			var look := _make_cog("c", maxi(_diner_level - 4, 1), 0, false, 0, _diner_rows.size())
+			# newSuitRandom at level 11 or 12 only ever gives the top two Bossbots.
+			# The middle body has no seated animations, in the original either.
+			var look := _make_cog("c", _diner_level, randi_range(clampi(_diner_level - 4, 1, 8), 8), false, 0, _diner_rows.size())
 			var row := {
 				"status": "hungry",
-				"left": hungry + randf_range(-5.0, 5.0),
-				"hungry": hungry,
-				"eat": eating,
+				# Nobody runs out of patience before they are first served.
+				"left": hungry,
+				"fed": false,
+				"hungry": hungry + randf_range(-5.0, 5.0),
+				"eat": eating + randf_range(-5.0, 5.0),
 				"plates": 0,
 				"level": _diner_level,
 				"table": table_index,
@@ -832,9 +844,59 @@ func _start_seltzer() -> void:
 	_title.text = "Battle Four"
 	_hp = 0
 	_paint_bar()
+	_ceo_live = false
+	_ceo_won = false
+	_ceo_event = -1
+	_ceo_snap = {}
+	# A second visit must not repeat the serials of the first.
+	_ceo_seq = randi() % 90000
+	var table := _ceo_table()
+	var tables := int(table.get("tables", 8))
+	var flat_for := int(table.get("flat", 3))
 	if ToonNet.networked():
-		ToonNet.ceo_begin(0, _max_hp)
+		ToonNet.ceo_begin(tables, flat_for)
+	else:
+		_ceo_sim().call("stop")
+		_ceo_sim().call("begin", tables, flat_for)
 	_rounds.call("start_seltzer", self)
+
+
+func _ceo_sim() -> GDScript:
+	return load("res://scenes/cog_hq/ceo_district.gd") as GDScript
+
+
+## The room as the district last had it.
+func ceo_state() -> Dictionary:
+	return _ceo_snap
+
+
+func ceo_seat(state: Dictionary) -> void:
+	if ToonNet.networked():
+		ToonNet.ceo_seat(state)
+		return
+	var station := String(state.get("station", ""))
+	var spot := int(state.get("table", -1)) if station == "bottle" else int(state.get("index", -1))
+	_ceo_sim().call("seat", ToonNet.peer_id(), station, spot)
+
+
+## Everyone needs the same tables, so the room goes by one toon's rank. It is
+## settled long before the banquet starts.
+func _share_ceo_rank(delta: float) -> void:
+	if not ToonNet.networked() or (_phase != "intro" and _phase != "cogs") or not ToonNet.ceo_driving():
+		return
+	_ceo_rank_send -= delta
+	if _ceo_rank_send > 0.0:
+		return
+	_ceo_rank_send = 2.0
+	ToonNet.ceo_field({"rank": _own_ceo_rank(), "do_id": ceo_do_id()})
+
+
+func ceo_table() -> Dictionary:
+	return _ceo_table()
+
+
+func _own_ceo_rank() -> int:
+	return clampi(int(float(DisguisePage.promotions(0)) / 77.0 * 5.0), 0, 4)
 
 
 func _difficulty() -> Array:
@@ -882,6 +944,9 @@ func _tick_banquet(delta: float) -> void:
 		var status := String(row.get("status", ""))
 		if status == "dead":
 			_stuffed[index] = true
+			continue
+		if status == "hungry" and not bool(row.get("fed", false)):
+			hungry_count += 1
 			continue
 		row["left"] = float(row.get("left", 0.0)) - delta
 		if status == "hungry" and float(row["left"]) <= 0.0:
@@ -965,6 +1030,7 @@ func _serve(index: int) -> void:
 	if status != "hungry" and status != "angry":
 		return
 	row["status"] = "eating"
+	row["fed"] = true
 	row["left"] = float(row.get("eat", 25.0))
 	_diner_rows[index] = row
 	_say("You served cog %d." % (index + 1))
@@ -1350,23 +1416,6 @@ func _finish_cfo_victory() -> void:
 		_open_cfo_pages(_cfo_reward_lines)
 
 
-func _cfo_swing() -> void:
-	# BossCogAttackTimes slow directed, plus progressValue(10, 0). Damage is 10.
-	var along := clampf(maxf(float(_hp) / 500.0, (_clock - _cfo_started) / 1800.0), 0.0, 1.0)
-	_swing_left = 7.84 + lerpf(10.0, 0.0, along)
-	if _over:
-		return
-	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "swing", 0.0, 1.0)
-	elif _dizzy > 0.0:
-		_dizzy = 0.0
-		_schedule_helmet()
-	if _rounds != null:
-		_rounds.call("note_cfo_throw")
-	_hurt(10)
-	_say("The C.F.O. swung for 10.")
-
-
 func _open_cfo_pages(lines: PackedStringArray) -> void:
 	# ResistanceToonCongratulations, one chat page at a time.
 	var card := _REWARDS.latest_unite()
@@ -1578,6 +1627,7 @@ func world_state() -> Dictionary:
 		"speed": _ceo_speed_now(),
 		"flat": int(_ceo_table().get("flat", 3)),
 		"do_id": ceo_do_id(),
+		"rank": int(_ceo_table().get("rank", 0)),
 	}
 
 
@@ -1720,7 +1770,12 @@ func note_body() -> void:
 		_pose_attack("downhit")
 
 
-func note_vp_crush() -> void:
+func note_vp_crush(swat := "") -> void:
+	if swat != "" and _phase == "pies" and not _near:
+		if ToonNet.networked():
+			ToonNet.vp_hit("swat_" + swat)
+		else:
+			_begin_attack("swat_" + swat)
 	# BossCogElectricFence. The body is 1 laff. A nerfed hit still floors at 1.
 	var amount := 1
 	if ToonNet.networked():
@@ -1733,7 +1788,15 @@ func note_vp_crush() -> void:
 	_say("The V.P. rolled over you for %d." % amount)
 
 
+func aim_vp(at: Vector3) -> void:
+	if _show != null:
+		_show.call("aim_torso", at)
+
+
 func note_vp_attack(kind: String) -> void:
+	if _kind == "cfo":
+		_note_cfo_attack(kind)
+		return
 	if _vp_dizzy or _near:
 		return
 	if _rounds != null:
@@ -1746,37 +1809,40 @@ func note_vp_attack(kind: String) -> void:
 	_say("The V.P. hit you for %d." % amount)
 
 
-func note_safe(impact: float) -> void:
-	# hitBoss. A dizzy CFO takes the fall. Otherwise the safe is a helmet.
+## BossCogDamageLevels. The slow gears do 10, an arm 5 and touching him 1.
+func _note_cfo_attack(kind: String) -> void:
+	if _rounds != null:
+		_rounds.call("fling_toon", false)
+	var amount := 10
+	if kind.begins_with("swat"):
+		amount = 5
+	elif kind == "fence":
+		amount = 1
+	_hurt(amount)
+	_say("The C.F.O. hit you for %d." % amount)
+
+
+## zapToon. A touch on one of his front corners gets that arm.
+func note_cfo_touch(side: String) -> void:
+	_note_cfo_attack("fence")
+	if side != "":
+		_cfo_hit("swat_" + side, 0.0, 1.0)
+
+
+func note_safe(impact: float, index: int) -> void:
+	_cfo_hit("safe:%d" % index, impact, 1.0)
+
+
+func _cfo_hit(kind: String, impact: float, scale: float) -> void:
+	var serial := _next_cfo_serial()
 	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "safe", impact, 1.0)
-		return
-	if _dizzy > 0.0:
-		_record_cfo(maxi(2, int(impact * 50.0)))
-		return
-	if _helmet and impact >= 0.5:
-		_helmet = false
-		_say("The helmet flew off.")
-		_schedule_helmet()
-		return
-	if not _helmet and _clock - _helmet_at > 300.0:
-		_helmet = true
-		_helmet_at = _clock
-		_helmet_left = -1.0
-		_say("He caught the safe and wore it as a helmet.")
-		return
-	_say("The safe bounced off.")
+		ToonNet.cfo_hit(serial, kind, impact, scale)
+	else:
+		_cfo_sim().call("hit", serial, kind, impact, scale)
 
 
 func note_goon_hit(impact: float, scale: float = 1.0) -> void:
-	# A goon only hurts him when he is not holding a safe.
-	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "goon", impact, scale)
-		return
-	if _helmet:
-		_say("The goon bounced off his helmet.")
-		return
-	_record_cfo(maxi(2, int(impact * 25.0 * scale)))
+	_cfo_hit("goon", impact, scale)
 
 
 func _next_cfo_serial() -> int:
@@ -1785,48 +1851,34 @@ func _next_cfo_serial() -> int:
 
 
 func _follow_cfo() -> void:
-	var snap := ToonNet.latest("cfo-boss")
+	var snap: Dictionary = ToonNet.latest("cfo-boss") if ToonNet.networked() else _cfo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
-	var seq := int(snap.get("seq", 0))
 	var hp := int(snap.get("hp", _hp))
+	if not _cfo_live and hp >= _max_hp:
+		# Still the end of the fight before this one.
+		return
+	_cfo_live = true
+	var hits := int(snap.get("hits", 0))
+	if _cfo_hits >= 0 and hits > _cfo_hits and _rounds != null:
+		_rounds.call("note_cfo_hit")
+	_cfo_hits = hits
+	var seq := int(snap.get("seq", 0))
 	if seq != _cfo_seq:
 		_cfo_seq = seq
-		if hp > _hp and _rounds != null:
-			_rounds.call("note_cfo_hit")
 		var line := String(snap.get("line", ""))
 		if line != "":
 			_say(line)
 	_hp = mini(hp, _max_hp)
-	_helmet = bool(snap.get("helmet", _helmet))
-	_dizzy = float(snap.get("dizzy", _dizzy))
+	_helmet = int(snap.get("helmet", -1))
+	_dizzy = 1.0 if bool(snap.get("dizzy", false)) else 0.0
+	var event: Dictionary = snap.get("event", {})
+	var step := int(event.get("seq", 0))
+	if step != _cfo_event:
+		if _cfo_event >= 0 and step > 0 and _hp < _max_hp and _rounds != null:
+			_rounds.call("note_cfo_event", event)
+		_cfo_event = step
 	_check_boss()
-
-
-func _record_cfo(damage: int) -> void:
-	# recordHit. Fifteen or more dizzies him, and he stays dizzy.
-	_hp = mini(_hp + damage, _max_hp)
-	if _rounds != null:
-		_rounds.call("note_cfo_hit")
-	if _dizzy <= 0.0 and damage >= 15:
-		_dizzy = 1.0
-		_helmet = false
-		_helmet_left = -1.0
-		_say("The hit did %d and dizzied him." % damage)
-	elif _dizzy <= 0.0:
-		_say("The hit did %d." % damage)
-		_schedule_helmet()
-	else:
-		_say("The hit did %d." % damage)
-	_check_boss()
-
-
-func _schedule_helmet() -> void:
-	# waitForNextHelmet. Forty-five seconds at the start, fifteen near the end.
-	if _dizzy > 0.0 or _helmet:
-		return
-	var along := clampf(maxf(float(_hp) / 500.0, (_clock - _cfo_started) / 1800.0), 0.0, 1.0)
-	_helmet_left = lerpf(45.0, 15.0, along)
 
 
 func note_goon(strength: int = 5) -> void:
@@ -1991,6 +2043,11 @@ func note_crush() -> void:
 	_say("The table flattened. That did %d." % dealt)
 
 
+func can_snack() -> bool:
+	var loadout := _loadout()
+	return loadout != null and loadout.hp > 0 and loadout.hp < loadout.max_hp
+
+
 func note_snack(amount: int) -> void:
 	var healed := maxi(amount, 1)
 	_heal(healed)
@@ -2000,14 +2057,8 @@ func note_snack(amount: int) -> void:
 func note_golf_ball(amount: int) -> void:
 	if _phase != "seltzer" or amount < 1:
 		return
-	if ToonNet.networked():
-		_ceo_seq += 1
-		ToonNet.ceo_hit(ToonNet.peer_id() * 100000 + _ceo_seq, "golf", amount)
-		_say("The golf ball slowed him.")
-		return
-	_ceo_speed = minf(_ceo_speed_now() + float(amount), 90.0)
-	_ceo_speed_at = _clock
-	_say("The golf ball slowed him. Slow %d." % int(_ceo_speed))
+	_ceo_hit("golf", amount)
+	_say("The golf ball slowed him.")
 
 
 func note_golf(area: bool) -> void:
@@ -2021,18 +2072,20 @@ func note_golf(area: bool) -> void:
 
 
 func _ceo_speed_now() -> float:
-	if ToonNet.networked():
-		return float(ToonNet.latest("ceo-boss").get("speed", 0.0))
-	return maxf(_ceo_speed - 20.0 * (_clock - _ceo_speed_at) / 60.0, 0.0)
+	return float(_ceo_snap.get("speed", 0.0))
 
 
 func _ceo_damage(dealt: int) -> void:
+	_ceo_hit("seltzer", dealt)
+
+
+func _ceo_hit(kind: String, amount: int) -> void:
+	_ceo_seq += 1
+	var serial := ToonNet.peer_id() * 100000 + _ceo_seq % 100000
 	if ToonNet.networked():
-		_ceo_seq += 1
-		ToonNet.ceo_hit(ToonNet.peer_id() * 100000 + _ceo_seq, "seltzer", dealt)
-		return
-	_hp = mini(_hp + dealt, _max_hp)
-	_check_boss()
+		ToonNet.ceo_hit(serial, kind, amount)
+	else:
+		_ceo_sim().call("hit", serial, kind, amount)
 
 
 func ceo_do_id() -> int:
@@ -2068,27 +2121,41 @@ func _follow_banquet() -> void:
 		row["left"] = src.get("left", row.get("left", 0.0))
 		row["plates"] = src.get("plates", row.get("plates", 0))
 		row["lean"] = int(src.get("lean", row.get("lean", 0)))
+		row["fed"] = bool(src.get("fed", row.get("fed", false)))
+		row["hungry"] = src.get("hungry", row.get("hungry", 30.0))
+		row["eat"] = src.get("eat", row.get("eat", 25.0))
 		_diner_rows[index] = row
 		if index < _plates.size():
 			_plates[index] = int(row["plates"])
 
 
 func _follow_ceo() -> void:
-	var snap := ToonNet.latest("ceo-boss")
+	var snap: Dictionary = ToonNet.latest("ceo-boss") if ToonNet.networked() else _ceo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := clampi(int(snap.get("hp", _hp)), 0, _max_hp)
-	if hp == _hp:
+	if not _ceo_live and hp >= _max_hp:
+		# Still the end of the fight before this one.
 		return
+	_ceo_live = true
+	_ceo_snap = snap
+	if hp > _hp and _rounds != null:
+		_rounds.call("note_ceo_hurt")
 	_hp = hp
-	_paint_bar()
+	var event: Dictionary = snap.get("event", {})
+	var step := int(event.get("seq", 0))
+	if step != _ceo_event:
+		if _ceo_event >= 0 and step > 0 and _hp < _max_hp and _rounds != null:
+			_rounds.call("note_ceo_event", event)
+		_ceo_event = step
 	_check_boss()
 
 
 func _ceo_damage_mult() -> float:
-	if _clock > 1800.0:
-		return _clock / 1800.0 + 1.0
-	if _clock > 1200.0:
+	var clock := float(_ceo_snap.get("clock", _clock))
+	if clock > 1800.0:
+		return clock / 1800.0 + 1.0
+	if clock > 1200.0:
 		return 1.25
 	return 1.0
 
@@ -2194,7 +2261,10 @@ func _begin_attack(kind: String) -> void:
 	_pending = kind
 	if kind == "dizzy":
 		_vp_dizzy = true
+		_vp_low = true
 		_hits = 0
+		# cleanupAttacks. The door he was throwing from swings shut on the pie.
+		_strafe_open = 0.0
 		# hitBossInsides stops the heal for the whole stun.
 		_set_damage(_boss_damage(), 0.0)
 		var delay := _progress(20.0, 5.0)
@@ -2203,9 +2273,14 @@ func _begin_attack(kind: String) -> void:
 		_event = {}
 		_pose_attack(kind)
 		return
-	var rising := _vp_dizzy
+	var swat := kind.begins_with("swat")
+	var rising := _vp_low and not swat
+	var sinking := swat and not _vp_low
 	_vp_dizzy = false
-	if kind == "area":
+	_vp_low = swat
+	if swat:
+		_attack_open = 5.5
+	elif kind == "area":
 		var rate := 2.0 if _recover_rate <= 0.0 else minf(200.0, _recover_rate * 1.2)
 		_set_damage(_boss_damage(), rate)
 		_attack_open = 4.21
@@ -2227,9 +2302,10 @@ func _begin_attack(kind: String) -> void:
 	elif kind == "directed":
 		delay = 1.2
 		radius = 3.0
-	elif kind == "recover":
-		delay = _attack_open
-		radius = 0.0
+	elif swat:
+		delay = 3.5 if sinking else 1.0
+		radius = 10.0
+	# BossCogRecoverDizzyAttack is the same spin as the front attack, gears and all.
 	# Fb_down2Up is 60 frames. He stands up before the throw, the jump, or the spin.
 	if rising:
 		delay += 2.5
@@ -2269,7 +2345,7 @@ func _attack_damage(kind: String) -> int:
 		amount = 10
 	elif kind == "strafe":
 		amount = 2
-	elif kind == "swat":
+	elif kind.begins_with("swat"):
 		amount = 5
 	if nerfed():
 		amount = maxi(int(round(float(amount) * 0.5)), 1)
@@ -2300,6 +2376,8 @@ func _pose_attack(kind: String) -> void:
 		which = "throw"
 	elif kind == "front" or kind == "recover":
 		which = "spin"
+	elif kind.begins_with("swat"):
+		which = kind
 	_show.call("pose", which)
 
 
@@ -3214,8 +3292,9 @@ func _floor_row(code: int) -> Dictionary:
 
 
 func _ceo_table() -> Dictionary:
-	var promotions := DisguisePage.promotions(0)
-	var rank := clampi(int(float(promotions) / 77.0 * 5.0), 0, 4)
+	var rank := _own_ceo_rank()
+	if ToonNet.networked():
+		rank = clampi(int(ToonNet.latest("ceo-field").get("rank", rank)), 0, 4)
 	# BossbotBossDifficultySettings: tables, diners per table, diner level.
 	var rows: Array = [
 		{"tables": 8, "diners": 4, "level": 11},

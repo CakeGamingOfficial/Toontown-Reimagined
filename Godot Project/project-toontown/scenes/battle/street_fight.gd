@@ -2025,6 +2025,8 @@ func _walk_toons(fight: Dictionary, toon: Node, delta: float) -> void:
 			var seated := _elevator_seat(int(row.get("seat", 0)))
 			if seated.length_squared() > 1.0:
 				_face_from[key] = seated
+		if String(fight.get("slug", "")).begins_with("boss_ceo"):
+			_face_from[key] = slot
 		# The face-off lasts as long as the slowest Cog. A toon runs at a toon's
 		# pace inside that time and waits on the mark, so the feet do not slide.
 		var gap := minf(float(index) * _RUN_GAP, walk * 0.25)

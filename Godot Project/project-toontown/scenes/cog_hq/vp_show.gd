@@ -97,6 +97,10 @@ var _drop_sound := false
 var _pending_pages: PackedStringArray = []
 var _exp_before: Dictionary = {}
 var _pose_hold := -1.0
+var _torso_goal := 0.0
+var _torso_turn := 0.0
+var _torso_base := Transform3D.IDENTITY
+var _torso_wrote := Transform3D(Basis.IDENTITY, Vector3(9999.0, 0.0, 0.0))
 var _suits_lost := false
 var _iris: ColorRect
 var _gears: Array[Dictionary] = []
@@ -312,7 +316,7 @@ func holds_camera() -> bool:
 func place_damage(along: float) -> void:
 	if _movie != "" or _vp == null:
 		return
-	# __makeBossDamageMovie. Heading 180 faces down the ramp. resumeUntil plays
+	# __makeBossDamageMovie. Heading 180 faces the cage. resumeUntil plays
 	# forward; recovering damage scrubs the same movie backward.
 	var now := Time.get_ticks_msec() / 1000.0
 	var first := Vector3(0, 60, 18).distance_to(Vector3(0, -110, -6.5)) / _ROLL_SPEED
@@ -338,10 +342,9 @@ func place_damage(along: float) -> void:
 		var u := 0.0 if second <= 0.001 else (_damage_at - first) / second
 		spot = Vector3(0, -110, -6.5).lerp(Vector3(0, -175, -6.5), clampf(u, 0.0, 1.0))
 	_vp.position = spot
-	# The front door is on local +Y at rotation 0. The toons stand on the pit
-	# side, so battle three has to face that way. _face_h(180) leaves the door
-	# pointing at the cage.
-	_face_h(0.0)
+	# SellbotBossBattleThreeHpr. He faces the cage and the toons, and every pie
+	# backs him down the ramp behind him.
+	_face_h(180.0)
 	_stick_floor()
 	# reverse=1. Both belts use the negative tread speed for the whole movie.
 	_left_tread = _damage_left - 3.5 * _damage_at
@@ -363,6 +366,7 @@ func _process(delta: float) -> void:
 	if _movie == "intro" and _arrived and _speech_time() < 37.0:
 		_speech_anim(_speech_time())
 	_advance_pose(delta)
+	_turn_torso(delta)
 	_pie_lines(delta)
 	if _movie == "intro":
 		_hold(true)
@@ -1043,16 +1047,17 @@ func _ramp_out(which: String) -> bool:
 	# True tucks the ramp into the wall. False leaves it extended.
 	# The walk uses A and B, and both tuck in as the toons back up, just
 	# before Attack!!. The roll uses the ramp on this Toon's side.
-	# Ramp C points at the elevator. It comes out only for the skelecog fight.
+	# Ramp C is the one behind him in battle three. It slides out for the pie
+	# speech and stays out, or the pies would knock him off into the air.
 	if which == "C":
-		return phase != "skele"
+		return not (phase in ["prepare3", "pies", "reward"])
 	if phase == "intro":
 		if _ramps_closed:
 			return true
 		return false
 	if phase == "cogs":
 		return true
-	if phase == "roll" or phase == "prepare2" or phase == "skele":
+	if phase == "roll" or phase == "prepare2":
 		if which == "A":
 			return side != 0
 		return side != 1
@@ -1281,6 +1286,28 @@ func release_show() -> void:
 	_hold(false)
 
 
+## enterBattleThree puts the cage at index 4 and the VP up top whatever came
+## before it, so a round reached by a magic word starts the same as a real one.
+func ready_for_pies() -> void:
+	_ensure_cast()
+	_remove_suits()
+	_vp_clear_say()
+	close_cog_doors()
+	_damage_at = -1.0
+	_down = false
+	_got_pies = false
+	_threw = false
+	_pie_advice = 30.0
+	_throw_advice = -1.0
+	_cage_chat = 15.0
+	_advice_at = 100
+	seat_cage(4)
+	if _vp != null:
+		_vp.visible = true
+	_stand(Vector3(0, 60, 18), 180.0)
+	pose("neutral")
+
+
 func _ensure_cast() -> void:
 	if _geom == null:
 		var host := _boss.get_parent() if _boss != null else null
@@ -1415,6 +1442,15 @@ func pose(which: String) -> void:
 	if _down and (which == "jump" or which == "throw" or which == "spin"):
 		follow = which
 		which = "rise"
+	elif not _down and (which == "swat_left" or which == "swat_right"):
+		# ltSwing and rtSwing are made from down low, so he drops first.
+		follow = which
+		which = "sink"
+	elif _down and which == "hit":
+		which = "downhit"
+		sfx("AA_sound_aoogah.ogg")
+	if which != "throw" and follow != "throw":
+		_torso_goal = 0.0
 	var clip := "Fb_neutral"
 	var loop := true
 	var nxt := ""
@@ -1467,7 +1503,7 @@ func pose(which: String) -> void:
 			else:
 				clip = "Fb_down2Up"
 				loop = false
-				nxt = "down"
+				nxt = follow if follow != "" else "down"
 				rate = -1.0
 				_down = true
 				sfx("CHQ_VP_collapse.ogg")
@@ -1484,6 +1520,12 @@ func pose(which: String) -> void:
 			nxt = "neutral"
 			_down = false
 			sfx("CHQ_VP_frisbee_gears.ogg")
+		"swat_left", "swat_right":
+			clip = "Fb_downLtSwing" if which == "swat_left" else "Fb_downRtSwing"
+			loop = false
+			nxt = "down"
+			_down = true
+			_cue = "swing"
 		"spin":
 			clip = "Bb2Ff_spin"
 			loop = false
@@ -1596,6 +1638,34 @@ func _capture_vp_head_bind() -> void:
 	if neck != null:
 		_vp_neck_rest = neck.transform
 		_vp_neck_saved = true
+
+
+## doDirectedAttack turns the pelvis to the toon in the second before the throw
+## and back again after it.
+func aim_torso(at: Vector3) -> void:
+	if _vp == null:
+		return
+	var local := _vp.global_transform.affine_inverse() * at
+	# His front is local +Y.
+	_torso_goal = atan2(-local.x, local.y)
+
+
+func _turn_torso(delta: float) -> void:
+	if _vp == null:
+		return
+	if _pose == "Fb_neutral" and _pose_time > 0.5:
+		_torso_goal = 0.0
+	_torso_turn = lerp_angle(_torso_turn, _torso_goal, clampf(delta * 5.0, 0.0, 1.0))
+	var pelvis := _vp.find_child("joint_pelvis", true, false) as Node3D
+	if pelvis == null:
+		return
+	# A clip that moves this joint has just written it. One that does not has
+	# left the last turn on it, so that comes off first.
+	if pelvis.transform.is_equal_approx(_torso_wrote):
+		pelvis.transform = _torso_base
+	_torso_base = pelvis.transform
+	pelvis.transform = Transform3D(_torso_base.basis * Basis(Vector3(0.0, 0.0, 1.0), _torso_turn), _torso_base.origin)
+	_torso_wrote = pelvis.transform
 
 
 func _apply_vp_head() -> void:
@@ -1904,7 +1974,19 @@ func _begin_crush(body: CharacterBody3D) -> void:
 	if actor != null and actor.has_method("release_pose"):
 		actor.call("release_pose")
 	if _boss != null and _boss.has_method("note_vp_crush"):
-		_boss.call("note_vp_crush")
+		_boss.call("note_vp_crush", _swat_side(body.global_position))
+
+
+## DistributedBossCogAI.zapToon. A toon who touches him from in front, but well
+## off to one side, gets a swat with that arm.
+func _swat_side(at: Vector3) -> String:
+	var local := _vp.global_transform.affine_inverse() * at
+	# The original's own space has his front along -Y.
+	var ahead := local.y
+	var across := -local.x
+	if ahead <= 0.0 or absf(across / maxf(ahead, 0.001)) <= 0.5:
+		return ""
+	return "right" if across < 0.0 else "left"
 
 
 func _advance_crush(delta: float) -> void:
@@ -2791,6 +2873,10 @@ func _begin_epilogue() -> void:
 		_vp.visible = false
 	_ring_toons()
 	_victory_dance()
+	# doToonVictory opens on the first toon. Nothing else aims this shot.
+	_reward_focus = null
+	_reward_side = false
+	_reward_cam = true
 	_t = 0.0
 	_movie = "dance"
 	_finish_as = "victory"
@@ -3238,7 +3324,7 @@ func _toon_name_here() -> String:
 	if people.is_empty() or _boss == null:
 		return "Toon"
 	var host := _boss.get_parent()
-	var body := host.get_node_or_null("Player") if host != null else null
+	var body := host.get_node_or_null("PlaygroundToon") if host != null else null
 	if body != null and body.has_method("battle_name"):
 		return String(body.call("battle_name"))
 	return "Toon"
@@ -3281,9 +3367,15 @@ func _ring_toons() -> void:
 	for index in count:
 		var person := people[index]
 		var angle := deg_to_rad(270.0 - 15.0 * (float(index) - center))
-		var stand := around + Vector3(cos(angle) * 15.0, 0.0, sin(angle) * 15.0)
+		# Panda's Y runs along -Z here. Without that they stood behind the cage, in the wall.
+		var stand := around + Vector3(cos(angle) * 15.0, 0.0, -sin(angle) * 15.0)
 		stand.y = _world(Vector3(0.0, 0.0, 18.0)).y
 		person.global_position = stand
+		if person.name == &"Player":
+			# The body turns as a whole below, so the toon in it has to face its front.
+			var walker := host.get_node_or_null("PlaygroundToon")
+			if walker != null and walker.has_method("visit_friend"):
+				walker.call("visit_friend", stand, 0.0)
 		if person.global_position.distance_squared_to(around) > 0.25:
 			person.look_at(Vector3(around.x, person.global_position.y, around.z), Vector3.UP)
 
@@ -3445,6 +3537,8 @@ func _play_cue() -> void:
 		sfx("ENC_cogfall_apart.ogg")
 	elif _cue == "death":
 		sfx("CHQ_VP_big_death.ogg")
+	elif _cue == "swing":
+		sfx("CHQ_VP_swipe.ogg")
 
 
 func _gear_shower() -> void:

@@ -783,6 +783,7 @@ func _process(delta: float) -> void:
 		_HOLIDAYS.tick_county(delta)
 		_tick_vp_district(delta)
 		_tick_cfo_district(delta)
+		_tick_ceo_district(delta)
 		_tick_cj_district(delta)
 		_tick_picnic()
 	_tick_clock(delta)
@@ -1570,7 +1571,7 @@ func _accept_vp_hit(sender: int, kind: String) -> void:
 	var sim := _vp_script()
 	if sim == null:
 		return
-	var peers := _vp_peers()
+	var peers := _vp_near(sim)
 	var dealt := int(sim.call("hit", kind, sender, peers))
 	if dealt <= 0 or sender <= 0:
 		return
@@ -1607,7 +1608,7 @@ func _tick_vp_district(delta: float) -> void:
 	_vp_idle = 0.0
 	if not bool(sim.call("running")):
 		return
-	var state: Dictionary = sim.call("tick", delta, _vp_peers())
+	var state: Dictionary = sim.call("tick", delta, _vp_near(sim))
 	_vp_pub -= delta
 	if bool(sim.call("take_dirty")) or _vp_pub <= 0.0:
 		_vp_pub = 0.2
@@ -1706,9 +1707,25 @@ func _tick_cfo_district(delta: float) -> void:
 		return
 	if not bool(sim.call("running")):
 		return
-	sim.call("tick", delta)
+	sim.call("tick", delta, _cfo_peers())
 	if bool(sim.call("take_dirty")):
 		_store("cfo-boss", sim.call("snapshot"))
+
+
+## Everyone in the vault. He throws at them in turn.
+func _cfo_peers() -> Array:
+	var mine := district_id()
+	var peers: Array = []
+	for key in _states.keys():
+		var channel := String(key)
+		if not channel.begins_with("toon:"):
+			continue
+		var state: Dictionary = _states[channel]
+		if int(state.get("district", -1)) != mine:
+			continue
+		if String(state.get("place", "")).ends_with("cashbot_cfo.tscn"):
+			peers.append(channel.trim_prefix("toon:").to_int())
+	return peers
 
 
 func _cfo_occupied() -> bool:
@@ -1733,25 +1750,67 @@ func _ceo_script() -> GDScript:
 	return load("res://scenes/cog_hq/ceo_district.gd") as GDScript
 
 
-func _ceo_begin(hp: int, maximum: int) -> void:
+func _ceo_begin(tables: int, flat_for: int) -> void:
 	if is_authority():
 		var sim := _ceo_script()
 		if sim != null:
-			sim.call("begin", hp, maximum)
+			sim.call("begin", tables, flat_for)
 			_store("ceo-boss", sim.call("snapshot"))
 		return
 	if _role == "client":
-		_request_ceo_begin.rpc_id(1, hp, maximum)
+		_request_ceo_begin.rpc_id(1, tables, flat_for)
 
 
 func _accept_ceo_hit(serial: int, kind: String, amount: int) -> void:
 	var sim := _ceo_script()
-	if sim == null:
+	if sim == null or not bool(sim.call("running")):
 		return
-	if not bool(sim.call("running")):
-		sim.call("begin", 0, 500)
 	sim.call("hit", serial, kind, amount)
 	_store("ceo-boss", sim.call("snapshot"))
+
+
+func _tick_ceo_district(delta: float) -> void:
+	if _role == "offline":
+		return
+	var sim := _ceo_script()
+	if sim == null or not bool(sim.call("running")):
+		return
+	var peers := _ceo_peers()
+	if peers.is_empty():
+		sim.call("stop")
+		_clear_ceo_room()
+		return
+	sim.call("tick", delta, peers)
+	if bool(sim.call("take_dirty")):
+		_store("ceo-boss", sim.call("snapshot"))
+
+
+## Everyone in the banquet hall.
+func _ceo_peers() -> Array:
+	var mine := district_id()
+	var peers: Array = []
+	for key in _states.keys():
+		var channel := String(key)
+		if not channel.begins_with("toon:"):
+			continue
+		var state: Dictionary = _states[channel]
+		if int(state.get("district", -1)) != mine:
+			continue
+		if String(state.get("place", "")).ends_with("bossbot_ceo.tscn"):
+			peers.append(channel.trim_prefix("toon:").to_int())
+	return peers
+
+
+func _clear_ceo_room() -> void:
+	for key in _states.keys():
+		var channel := String(key)
+		if channel != "ceo-field" and channel != "ceo-serve" and not channel.begins_with("ceo-seat:"):
+			continue
+		_states.erase(channel)
+		state_changed.emit(channel)
+		if _role == "host":
+			_clear_state.rpc(channel)
+	_store("ceo-boss", {"live": false, "hp": 0})
 
 
 func _cj_begin(hp: int, maximum: int) -> void:
@@ -1823,8 +1882,16 @@ func _accept_ceo_serve(index: int) -> void:
 func _accept_ceo_seat(sender: int, state: Dictionary) -> void:
 	if sender <= 0:
 		return
+	var sim := _ceo_script()
+	if sim == null or not bool(sim.call("running")):
+		return
+	var station := String(state.get("station", ""))
+	var spot := int(state.get("table", -1)) if station == "bottle" else int(state.get("index", -1))
+	state["ok"] = bool(sim.call("seat", sender, station, spot))
 	state["peer"] = sender
 	_store("ceo-seat:%d" % sender, state)
+	if bool(sim.call("take_dirty")):
+		_store("ceo-boss", sim.call("snapshot"))
 
 
 func _cj_sim_peer() -> int:
@@ -1908,7 +1975,7 @@ func _clear_cfo_cranes() -> void:
 		state_changed.emit("cfo-field")
 		if _role == "host":
 			_clear_state.rpc("cfo-field")
-	_store("cfo-boss", {"live": false, "hp": 0, "helmet": false, "dizzy": 0.0, "seq": 0, "line": ""})
+	_store("cfo-boss", {"live": false, "hp": 0, "hits": 0, "helmet": -1, "dizzy": false, "seq": 0, "line": "", "event": {}})
 
 
 func _vp_peers() -> Array:
@@ -1925,6 +1992,18 @@ func _vp_peers() -> Array:
 			continue
 		peers.append(channel.trim_prefix("toon:").to_int())
 	return peers
+
+
+## The boss's nearBubble. Only toons within 50 of him get gears thrown at them.
+func _vp_near(sim: GDScript) -> Array:
+	var at: Vector3 = sim.call("spot")
+	var near: Array = []
+	for peer in _vp_peers():
+		var state: Dictionary = _states.get("toon:%d" % int(peer), {})
+		var where := Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))
+		if where.distance_to(at) <= 50.0:
+			near.append(peer)
+	return near
 
 
 func _heal_toon(target: int) -> void:
@@ -2525,11 +2604,11 @@ static func cj_begin(hp: int, maximum: int) -> void:
 	net._cj_begin(hp, maximum)
 
 
-static func ceo_begin(hp: int, maximum: int) -> void:
+static func ceo_begin(tables: int, flat_for: int) -> void:
 	var net := live()
 	if net == null or not net.networked():
 		return
-	net._ceo_begin(hp, maximum)
+	net._ceo_begin(tables, flat_for)
 
 
 static func ceo_driving() -> bool:
@@ -2570,15 +2649,6 @@ static func ceo_seat(state: Dictionary) -> void:
 		return
 	if net._role == "client":
 		net._request_ceo_seat.rpc_id(1, state)
-
-
-static func ceo_sync() -> void:
-	var net := live()
-	if net == null or not is_authority():
-		return
-	var sim := load("res://scenes/cog_hq/ceo_district.gd") as GDScript
-	if sim != null and bool(sim.call("running")):
-		net._store("ceo-boss", sim.call("snapshot"))
 
 
 static func ceo_hit(serial: int, kind: String, amount: int) -> void:
@@ -3926,10 +3996,10 @@ func _request_ceo_seat(state: Dictionary) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _request_ceo_begin(hp: int, maximum: int) -> void:
+func _request_ceo_begin(tables: int, flat_for: int) -> void:
 	if not is_authority():
 		return
-	_ceo_begin(hp, maximum)
+	_ceo_begin(tables, flat_for)
 
 
 @rpc("any_peer", "reliable")

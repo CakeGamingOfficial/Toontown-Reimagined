@@ -5478,8 +5478,27 @@ func _place_camera() -> void:
 	var pitch := clampf(deg_to_rad(_cam_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
+	_keep_camera_inside(target)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
+
+
+## The VP's cage hangs right by a wall. A toon throwing pies from there has it
+## at their back, and the camera ended up inside it, looking at nothing.
+func _keep_camera_inside(target: Vector3) -> void:
+	var host := get_parent()
+	if host == null or host.name != &"SellbotVp" or _body == null:
+		return
+	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
+	query.exclude = [_body.get_rid()]
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var out := _camera.global_position - target
+	var room := maxf(target.distance_to(hit["position"] as Vector3) - 0.6, 1.0)
+	_camera.global_position = target + out.normalized() * minf(room, out.length())
 
 
 func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
