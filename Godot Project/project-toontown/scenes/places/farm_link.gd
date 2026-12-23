@@ -49,6 +49,7 @@ static func _farm(host: Node3D) -> void:
 	# Neither is an exit yet.
 	_barn_gate(zone, "farm_barn_west", Vector3(-136.0, 0.0, -2.0), Vector3(1.0, 0.0, 0.0), "BARN STREET", "")
 	_barn_gate(zone, "farm_barn_east", Vector3(136.0, 0.0, -4.0), Vector3(-1.0, 0.0, 0.0), "ORCHARD STREET", "")
+	preload("res://scenes/places/farm_yard.gd").level_gates(zone, ["linktunnel_ff_7100_DNARoot", "farm_barn_west", "farm_barn_east"])
 	_solidify(zone)
 
 

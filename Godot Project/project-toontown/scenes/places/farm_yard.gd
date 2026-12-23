@@ -24,7 +24,10 @@ static var _fence_post_bottom: float = -1.0
 static var _fence_panel_bottom: float = -1.0
 
 
-const _GATE := "res://assets/neighborhoods/funny_farm/FF_Tunnel_Central_Opening.glb"
+## The barn from FF_Tunnel_Central_Opening.glb at 50,000 triangles, with a side
+## passage the size of the ones in the other tunnels. The toon runs in and
+## turns left on every tunnel, so the barn needs somewhere to turn.
+const _GATE := "res://assets/neighborhoods/funny_farm/FF_Tunnel_Curved.glb"
 const _GATE_SCALE := 18.0
 const _CENTRAL_OPENING_SIGN_LIFT := 0.9394
 const _SLIDE := "res://assets/neighborhoods/funny_farm/CowSlide.glb"
@@ -81,8 +84,8 @@ static func barn_gate(line_top: String, line_bottom: String) -> Node3D:
 			model.scale = Vector3(_GATE_SCALE, _GATE_SCALE, _GATE_SCALE)
 			model.position = Vector3(0.0, -0.58 * _GATE_SCALE, 0.83 * _GATE_SCALE)
 			barn.add_child(model)
-			# 1.7 million triangles. Making every one solid froze the way in, so
-			# the two sides and the lintel are plain boxes.
+			# Making every triangle solid froze the way in, so the two sides, the
+			# lintel and the back are plain boxes.
 			_gate_collision(barn)
 	# The larger arch shifts the signboard up without changing sign width.
 	var sign_lift := _CENTRAL_OPENING_SIGN_LIFT
@@ -128,14 +131,17 @@ static func _tunnel_line(barn: Node3D, text: String, high: float, tall: float, w
 static func _gate_collision(barn: Node3D) -> void:
 	var s := _GATE_SCALE
 	var half_w := 0.95 * s
-	var hole := 7.5
-	var depth := 1.15 * s
+	var hole := 8.0
+	var depth := 26.6
 	var height := 1.66 * s
 	var thick := half_w - hole
 	barn.add_child(_solid(Vector3(thick, depth, height), Vector3(-(hole + thick * 0.5), -depth * 0.5, height * 0.5)))
 	barn.add_child(_solid(Vector3(thick, depth, height), Vector3(hole + thick * 0.5, -depth * 0.5, height * 0.5)))
 	var header_h := height * 0.42
 	barn.add_child(_solid(Vector3(hole * 2.0, depth, header_h), Vector3(0.0, -depth * 0.5, height - header_h * 0.5)))
+	barn.add_child(_solid(Vector3(hole * 2.0, 1.6, height), Vector3(0.0, -depth + 0.8, height * 0.5)))
+	# Some streets have no ground inside the arch.
+	barn.add_child(_solid(Vector3(half_w * 2.0, depth, 1.0), Vector3(0.0, -depth * 0.5, -0.45)))
 
 
 static func _gate_shell(barn: Node3D) -> void:
@@ -1181,6 +1187,114 @@ static func _walk_surface(ground: Node) -> void:
 		_mesh_solid(grass)
 	if dirt != null:
 		_mesh_solid(dirt)
+
+
+## The lawn climbs under the barns, and would cover their wooden floors. Inside
+## each barn it slopes down below the boards, to see and to walk on.
+static func level_gates(zone: Node3D, gate_names: Array[String]) -> void:
+	for mesh_name: String in ["Grass_Terrain", "Dirt_Paths"]:
+		var node := zone.find_child(mesh_name, true, false) as MeshInstance3D
+		if node == null or node.mesh == null or node.mesh.get_surface_count() != 1:
+			continue
+		for gate_name: String in gate_names:
+			var gate := zone.find_child(gate_name, true, false) as Node3D
+			var origin := gate.find_child("tunnel_origin", true, false) as Node3D if gate != null else null
+			if origin != null:
+				var to_gate := origin.global_transform.affine_inverse() * node.global_transform
+				_level_inside(node, to_gate, Rect2(-10.6, -26.3, 21.2, 26.3), 2.4)
+				# The side passage the tunnel turns into.
+				_level_inside(node, to_gate, Rect2(-15.5, -26.3, 4.9, 16.6), 0.0)
+		for child: Node in node.get_children():
+			if child is StaticBody3D:
+				node.remove_child(child)
+				child.free()
+		_mesh_solid(node)
+
+
+## Cuts the ground along the barn's edges, so nothing outside it moves.
+static func _level_inside(node: MeshInstance3D, to_gate: Transform3D, area: Rect2, ramp: float) -> void:
+	var left := area.position.x
+	var right := area.end.x
+	var back := area.position.y
+	var front := area.end.y
+	var low := 0.02
+	var old := node.mesh
+	var arrays := old.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if indices.is_empty() or normals.size() != points.size() or colors.size() != points.size():
+		return
+	var from_gate := to_gate.affine_inverse()
+	var kept := PackedInt32Array()
+	var cuts: Array[Vector3] = [Vector3(1.0, 0.0, left), Vector3(1.0, 0.0, right), Vector3(0.0, 1.0, front), Vector3(0.0, 1.0, front - ramp), Vector3(0.0, 1.0, back)]
+	var index := 0
+	while index < indices.size():
+		var piece: Array = []
+		var box := AABB()
+		for corner in 3:
+			var at := indices[index + corner]
+			var place := to_gate * points[at]
+			piece.append([place, normals[at], colors[at]])
+			box = AABB(place, Vector3.ZERO) if corner == 0 else box.expand(place)
+		if box.position.x >= right or box.end.x <= left or box.position.y >= front or box.end.y <= back:
+			kept.append_array(indices.slice(index, index + 3))
+			index += 3
+			continue
+		index += 3
+		var pieces: Array = [piece]
+		for cut: Vector3 in cuts:
+			var next: Array = []
+			for poly: Array in pieces:
+				for side: float in [1.0, -1.0]:
+					var part := _cut_piece(poly, cut, side)
+					if part.size() >= 3:
+						next.append(part)
+			pieces = next
+		for poly: Array in pieces:
+			var middle := Vector3.ZERO
+			for corner: Array in poly:
+				middle += corner[0] / float(poly.size())
+			var inside := middle.x > left and middle.x < right and middle.y < front and middle.y > back
+			var first := points.size()
+			for corner: Array in poly:
+				var place: Vector3 = corner[0]
+				if inside and place.z > low:
+					place.z = lerpf(place.z, low, clampf((front - place.y) / ramp, 0.0, 1.0) if ramp > 0.0 else 1.0)
+				points.append(from_gate * place)
+				normals.append(corner[1])
+				colors.append(corner[2])
+			for corner in range(1, poly.size() - 1):
+				kept.append_array(PackedInt32Array([first, first + corner, first + corner + 1]))
+	var fresh: Array = []
+	fresh.resize(Mesh.ARRAY_MAX)
+	fresh[Mesh.ARRAY_VERTEX] = points
+	fresh[Mesh.ARRAY_NORMAL] = normals
+	fresh[Mesh.ARRAY_COLOR] = colors
+	fresh[Mesh.ARRAY_INDEX] = kept
+	var override := node.get_surface_override_material(0)
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fresh)
+	made.surface_set_material(0, old.surface_get_material(0))
+	node.mesh = made
+	node.set_surface_override_material(0, override)
+
+
+## The part of a flat piece on one side of a line. cut is (x, y, distance).
+static func _cut_piece(poly: Array, cut: Vector3, side: float) -> Array:
+	var out: Array = []
+	for index in poly.size():
+		var a: Array = poly[index]
+		var b: Array = poly[(index + 1) % poly.size()]
+		var from: float = (a[0].x * cut.x + a[0].y * cut.y - cut.z) * side
+		var to: float = (b[0].x * cut.x + b[0].y * cut.y - cut.z) * side
+		if from >= 0.0:
+			out.append(a)
+		if (from > 0.0 and to < 0.0) or (from < 0.0 and to > 0.0):
+			var t := from / (from - to)
+			out.append([a[0].lerp(b[0], t), a[1].lerp(b[1], t), a[2].lerp(b[2], t)])
+	return out
 
 
 static func _mesh_solid(node: Node) -> void:

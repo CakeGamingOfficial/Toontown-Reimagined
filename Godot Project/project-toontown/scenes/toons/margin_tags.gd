@@ -460,6 +460,8 @@ func _place_margin_chat(widget: Dictionary, item: Dictionary, panel_size: Vector
 	var written := bubble.get_node_or_null("Words") as Label
 	if written != null:
 		var raw_font: Variant = item.get("font")
+		# A label's own colour is white, and so is the balloon.
+		ToonGui.style_label(written, Color(0.05, 0.05, 0.05), _px(), Color(0, 0, 0, 0), 0)
 		if raw_font is Font:
 			written.add_theme_font_override("font", raw_font)
 		ToonGui.show_speech(written, chat, _px())

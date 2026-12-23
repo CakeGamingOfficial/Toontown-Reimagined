@@ -29,6 +29,9 @@ const _BOTTLE_SIDE := 0.6
 const _TABLE_MIN := Vector3(-6.1, -5.85, -0.41)
 const _TABLE_MAX := Vector3(6.1, 5.85, 4.45)
 const _CLOSE_RADIUS := 10.0
+## How long the jury box takes to slide back, which is how long the cannons have.
+const _JURY_TIME := 60.0
+const _JUROR_HEADS: PackedStringArray = ["dss", "css", "hss", "rss", "fss", "bss", "sss", "pss"]
 ## CashbotBossCranePosHprs, CashbotToonsBattleThreeStartPosHpr.
 const _CFO_SPOT := Vector3(120.0, -315.0, 0.0)
 const _VAULT_STARTS: Array[Vector3] = [
@@ -245,7 +248,25 @@ var _cj_landed := false
 var _cj_boom := false
 var _seen_area := 0
 var _cj_send := 0.0
-var _claims: Array = []
+## The last few seats and stuns this toon made. Each has a number, so the one
+## who runs the courtroom counts it once.
+var _cj_acts: Array = []
+var _cj_act_n := 0
+var _cj_acts_seen: Dictionary = {}
+var _cj_field_n := 0
+var _cj_field_seen := -1
+## A seat or a stun made here stands this long before the shared one replaces it.
+var _chair_hold: Dictionary = {}
+var _stun_hold: Dictionary = {}
+var _air: Array[Dictionary] = []
+var _air_friends: Dictionary = {}
+var _juror_pool: Dictionary = {}
+var _cannon_rest := 0.0
+var _throw_down := false
+var _lawyer_rest := 0.0
+var _note_label: Label
+var _note_shown := ""
+var _bonus_said := false
 var _cannon_move: AudioStreamPlayer
 var _toss_t := 0.0
 var _tint_root: Node3D
@@ -408,6 +429,14 @@ var _cable_shadow: MeshInstance3D
 
 
 func shutdown() -> void:
+	_court_note("")
+	if _boss != null and is_instance_valid(_boss) and _boss.has_method("paint_court_clock"):
+		_boss.call("paint_court_clock", -1.0)
+	_cannon = false
+	_cannon_adjust(false)
+	_air.clear()
+	_air_friends.clear()
+	_juror_pool.clear()
 	_clear_waiter()
 	_restore_jury()
 	if _mode == "cfo":
@@ -689,7 +718,7 @@ func start_evidence(boss: Node) -> void:
 	else:
 		scale.add_child(defense)
 		defense.position = Vector3(0.0, -4.692, 12.693)
-	var geom := _geometry()
+	var geom := _court()
 	_boss_pos = geom.to_global(Vector3(-3.0, 12.0, 0.0)) if geom != null else Vector3(-3.0, 12.0, 0.0)
 	_place_lawyers(int(boss.call("lawyer_count")))
 	_place_gavels(int(boss.call("gavel_count")))
@@ -1669,13 +1698,9 @@ func _tick_treasures(delta: float, body: CharacterBody3D) -> void:
 
 
 func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
-	if not _cj_driving() and ToonNet.networked():
-		var snap := ToonNet.latest("cj-field")
-		if snap.has("clock"):
-			_clock = float(snap.get("clock", _clock))
-		_apply_cj_field()
+	_follow_cj_field()
 	_publish_cj(delta)
-	var along := clampf(_clock / 70.0, 0.0, 1.0)
+	var along := clampf(_clock / _JURY_TIME, 0.0, 1.0)
 	var slide := Vector3(30.0, 0.0, 12.645) * along
 	if _jury != null:
 		_jury.position = _jury_start + slide
@@ -1683,73 +1708,118 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 		_reflect.position = _reflect_start + slide
 	_tick_chairs(delta)
 	_pose_witness()
-	if _clock >= 70.0:
-		_flying = false
-		if _cannon and _cannon_pad != null and body != null:
-			body.global_position = _cannon_pad.to_global(Vector3(3.0, 0.0, 0.0))
-			body.velocity = Vector3.ZERO
-		if _cj_driving():
+	_tick_air(delta)
+	_show_friend_air()
+	var left := maxf(_JURY_TIME - _clock, 0.0)
+	_boss.call("paint_court_clock", left)
+	if _clock >= _JURY_TIME:
+		_cannon_adjust(false)
+		# A Toon who is still in the air gets to land.
+		if _air.is_empty() or _clock > _JURY_TIME + 4.0:
 			_end_cannons()
 		return
-	if _flying:
-		_tick_flight(delta, body)
-		return
-	var cannons := _named("Cannon")
+	var shots := maxi(12 - int((_boss.call("world_state") as Dictionary).get("shots", 0)), 0)
 	if not _cannon:
-		if _KEYS.use_held() and _cool <= 0.0:
-			for pad in cannons:
-				if _near(body, pad.global_position, 3.0):
-					_cannon = true
-					_cannon_pad = pad
-					_crane_h = 0.0
-					_barrel_p = 10.0
-					_cool = 0.3
-					_lock_toon()
-					_aim_cannon()
-					break
-		var left := maxf(70.0 - _clock, 0.0)
-		_boss.call("paint_world", "Jury box %d seconds left. Toon jurors %d." % [int(left), _toon_jurors()])
-		if _clock >= 70.0 and _cj_driving():
-			_end_cannons()
+		_cannon_rest = maxf(_cannon_rest - delta, 0.0)
+		if shots > 0:
+			_court_note("Walk up to your cannon to use it." if _cannon_rest <= 0.0 else "")
+			if _cannon_rest <= 0.0:
+				_try_cannon(body)
+		else:
+			_court_note("You are out of Toons to fire. %d Toons in the jury." % _toon_jurors())
 		return
-	if Input.is_physical_key_pressed(KEY_LEFT):
-		_crane_h += delta * 15.0
-	if Input.is_physical_key_pressed(KEY_RIGHT):
-		_crane_h -= delta * 15.0
-	if Input.is_physical_key_pressed(KEY_UP):
-		_barrel_p += delta * 15.0
-	if Input.is_physical_key_pressed(KEY_DOWN):
-		_barrel_p -= delta * 15.0
-	_crane_h = clampf(_crane_h, -55.0, 50.0)
-	_barrel_p = clampf(_barrel_p, 10.0, 85.0)
+	var turn := 0.0
+	var tilt := 0.0
+	if _KEYS.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
+		turn += 1.0
+	if _KEYS.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
+		turn -= 1.0
+	if _KEYS.held("forward") or Input.is_physical_key_pressed(KEY_UP):
+		tilt += 1.0
+	if _KEYS.held("back") or Input.is_physical_key_pressed(KEY_DOWN):
+		tilt -= 1.0
+	_crane_h = clampf(_crane_h + turn * delta * 15.0, -55.0, 50.0)
+	_barrel_p = clampf(_barrel_p + tilt * delta * 15.0, 10.0, 85.0)
 	_aim_cannon()
-	var aiming := Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_DOWN)
-	_cannon_adjust(aiming)
-	var firing := Input.is_key_pressed(KEY_CTRL)
-	if firing and not _ctrl_down:
-		_launch_flight(body)
+	_stand_at_cannon(body)
+	_cannon_adjust(turn != 0.0 or tilt != 0.0)
+	var firing := (Input.is_key_pressed(KEY_CTRL) or _KEYS.held("jump")) and not _KEYS.typing()
+	if firing and not _ctrl_down and _air.is_empty() and _cool <= 0.0:
+		_fire_juror()
+		shots -= 1
 	_ctrl_down = firing
-	if _KEYS.use_held() and _cool <= 0.0:
-		_cannon = false
+	_court_note("Move to aim. Ctrl fires. %d left. %d Toons in the jury." % [maxi(shots, 0), _toon_jurors()])
+	if (_KEYS.use_held() and _cool <= 0.0) or (shots <= 0 and _air.is_empty()):
+		_leave_cannon()
+
+
+func _try_cannon(body: CharacterBody3D) -> void:
+	for pad in _cannon_pads:
+		if pad == null or not is_instance_valid(pad) or not _near(body, pad.global_position, 6.0):
+			continue
+		var taken := false
+		for actor in _remote_actors():
+			if _near_point(actor.global_position, pad.to_global(Vector3(0.0, -5.0, 0.0)), 2.0):
+				taken = true
+		if taken:
+			continue
+		_cannon = true
+		_cannon_pad = pad
+		_crane_h = 0.0
+		_barrel_p = 20.0
 		_cool = 0.3
-		_free_toon()
-	_boss.call("paint_world", "Arrows aim. Control fires. E leaves. Jury %d seconds." % int(maxf(70.0 - _clock, 0.0)))
-	if _clock >= 70.0 and _cj_driving():
-		_end_cannons()
+		_ctrl_down = true
+		_lock_toon()
+		_aim_cannon()
+		_stand_at_cannon(body)
+		_show_leave()
+		return
+
+
+## The toon stays at the breech and turns with the cannon. The view is over it.
+func _stand_at_cannon(body: CharacterBody3D) -> void:
+	if _cannon_pad == null or _root == null or body == null:
+		return
+	var h := deg_to_rad(-90.0 + _crane_h)
+	var ahead := Vector3(-sin(h), cos(h), 0.0)
+	var pad := _cannon_pad.position
+	var spot := _root.to_global(pad - ahead * 5.0)
+	var facing := _root.global_basis * ahead
+	var host := _boss.get_parent()
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	if toon != null and toon.has_method("visit_friend"):
+		toon.call("visit_friend", spot, rad_to_deg(atan2(-facing.x, -facing.z)))
+	else:
+		body.global_position = spot
+	body.velocity = Vector3.ZERO
+	_aim_at(pad - ahead * 17.0 + Vector3(0.0, 0.0, 11.0), pad + ahead * 90.0 + Vector3(0.0, 0.0, 12.0))
+
+
+func _leave_cannon() -> void:
+	if not _cannon:
+		return
+	_cannon = false
+	_cool = 0.3
+	_cannon_rest = 2.0
+	_cannon_adjust(false)
+	_release_camera()
+	var body := _body()
+	if body != null and _cannon_pad != null:
+		var h := deg_to_rad(-90.0 + _crane_h)
+		body.global_position = _root.to_global(_cannon_pad.position - Vector3(-sin(h), cos(h), 0.0) * 9.0)
+		body.velocity = Vector3.ZERO
+	_free_toon()
+	_show_leave()
 
 
 func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
-	_take_remote_stuns()
 	_publish_cj(delta)
 	_show_remote_shots()
-	if not _cj_driving() and ToonNet.networked():
-		_apply_cj_field()
+	_follow_cj_field()
+	_take_remote_acts()
 	_tick_evidence_hints(delta)
 	_tick_cj_judge(delta, body)
-	var stand := _find("witnessStandSeatCenter")
-	if stand == null:
-		stand = _find("WitnessStand")
-	if stand != null and _near(body, stand.global_position, 4.0):
+	if _at_witness_stand(body):
 		var before: Dictionary = _boss.call("world_state")
 		var had := int(before.get("ammo", 0))
 		_boss.call("restock_evidence")
@@ -1760,16 +1830,14 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 			_hint = ""
 			if not _threw:
 				_hint_left = 30.0
-	var deleting := Input.is_physical_key_pressed(KEY_DELETE)
-	if deleting and not _delete_down and _cool <= 0.0:
-		if bool(_boss.call("throw_evidence")):
-			_threw = true
-			_hint = ""
-			_launch(body, 22.0, Color(0.45, 0.28, 0.12), "evidence")
-		else:
-			_hint = "You need to get more evidence!"
-			_hint_left = 20.0
+	var ammo := int((_boss.call("world_state") as Dictionary).get("ammo", 0))
+	var deleting := Input.is_physical_key_pressed(KEY_DELETE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if deleting and not _delete_down and ammo <= 0 and _pie_age < 0.0 and _restocked:
+		_hint = "You need to get more evidence!"
+		_hint_left = 6.0
 	_delete_down = deleting
+	if not _toon_down():
+		_hold_pie(delta, body, ammo)
 	_pose_witness()
 	_tick_tint(delta)
 	_fly(_shots, delta)
@@ -1778,7 +1846,7 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 	for shot in _shots:
 		if bool(shot["done"]) or defense == null:
 			continue
-		if _near_point(shot["at"], defense.global_position, 2.4):
+		if _in_pan("defensePan", shot):
 			shot["done"] = true
 			_boss.call("note_evidence")
 			_sfx("res://assets/cog_hq/audio/LB_evidence_hit.ogg")
@@ -1786,20 +1854,27 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 			_tint(pan if pan != null else defense, Color(0.15, 0.25, 1.0, 0.55))
 		elif _hit_evidence_toon(shot):
 			shot["done"] = true
-		elif _near_prosecution(shot["at"]):
+		elif _in_pan("prosecutionPan", shot):
 			shot["done"] = true
 			_tint(_cj, Color(0.2, 1.0, 0.35, 0.55))
 		else:
 			for index in _lawyers.size():
 				var lawyer := _lawyers[index]["node"] as Node3D
-				if lawyer != null and _near_point(shot["at"], lawyer.global_position, 1.6):
+				if lawyer != null and _on_path(shot, lawyer.global_position + Vector3(0.0, 3.0, 0.0), 3.6):
 					shot["done"] = true
-					_lawyers[index]["stun"] = 5.0
-					_boss.call("stun_lawyer", index)
+					_stun(index, true)
+					break
 	var stunned := 0
+	for shot in _shots:
+		if bool(shot["done"]):
+			var spent := shot.get("mesh") as Node3D
+			if spent != null and is_instance_valid(spent):
+				spent.queue_free()
+			shot["mesh"] = null
+	_shots = _shots.filter(func(shot: Dictionary) -> bool: return not bool(shot["done"]))
 	for index in _lawyers.size():
-		if _cj_driving():
-			_lawyers[index]["stun"] = maxf(float(_lawyers[index]["stun"]) - delta, 0.0)
+		_lawyers[index]["stun"] = maxf(float(_lawyers[index]["stun"]) - delta, 0.0)
+		_show_stun(index)
 		if float(_lawyers[index]["stun"]) > 0.0:
 			stunned += 1
 	if stunned == _lawyers.size() and not _lawyers.is_empty():
@@ -1813,12 +1888,31 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 	_swing_gavels(0.0 if not _cj_driving() and ToonNet.networked() else delta, body)
 	var state: Dictionary = _boss.call("world_state")
 	_tilt_scale(float(state.get("hp", 1350)))
-	var ammo_line := "Evidence %d. Throw at the defense pan." % int(state.get("ammo", 0))
+	var bonus := float(state.get("bonus", 0.0))
+	_boss.call("paint_court_clock", bonus if bonus > 0.0 else -1.0)
+	if bonus > 0.0 and not _bonus_said:
+		_hint = "All the lawyers are stunned! Your evidence counts double!"
+		_hint_left = 5.0
+	_bonus_said = bonus > 0.0
+	var ammo_line := "Evidence: %d" % int(state.get("ammo", 0))
 	if _hint != "":
-		ammo_line += "\n" + _hint
+		ammo_line = _hint + "\n" + ammo_line
+	_court_note(ammo_line)
 	_boss.call("paint_world", ammo_line)
 	_tick_cj_acting(delta)
 	_tick_fling(delta)
+
+
+## Touching any side of the witness stand gives evidence. It is a solid box, so
+## nobody can come near the seat in the middle.
+func _at_witness_stand(body: CharacterBody3D) -> bool:
+	var stand := _find("Witnessstand_Geo") as MeshInstance3D
+	if stand == null or _root == null:
+		return false
+	var box := (_root.global_transform.affine_inverse() * stand.global_transform) * stand.get_aabb()
+	var at := _root.to_local(body.global_position)
+	var gap := Vector2(at.x - clampf(at.x, box.position.x, box.end.x), at.y - clampf(at.y, box.position.y, box.end.y))
+	return gap.length() <= 2.5
 
 
 func _place_lawyers(count: int) -> void:
@@ -1860,6 +1954,11 @@ func _place_lawyers(count: int) -> void:
 		})
 
 
+## The street Cogs stand along Y, and the courtroom's up is Z.
+func _stand_cog(heading: float) -> Basis:
+	return _panda_hpr(heading, 0.0, 0.0) * Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, -1.0, 0.0))
+
+
 func _spawn_lawyer(pick: Array, seat: Vector3, heading: float, index: int) -> Node3D:
 	var script := load("res://scenes/cogs/street_cog.gd") as GDScript
 	var cog := script.new() as Node3D
@@ -1874,7 +1973,7 @@ func _spawn_lawyer(pick: Array, seat: Vector3, heading: float, index: int) -> No
 		"level": 1,
 	}, _read_suit_timing())
 	cog.position = seat
-	cog.basis = _panda_hpr(heading, 0.0, 0.0)
+	cog.basis = _stand_cog(heading)
 	return cog
 
 
@@ -1892,8 +1991,11 @@ func _read_suit_timing() -> Dictionary:
 func _tick_lawyer_throws(delta: float, body: CharacterBody3D) -> void:
 	var wave := int(_clock / 6.0)
 	var previous := int((_clock - delta) / 6.0)
-	var launch := wave != previous and wave > 0
-	var geom := _geometry()
+	_lawyer_rest = maxf(_lawyer_rest - delta, 0.0)
+	# They hold their fire after he jumps, and for as long as the bonus lasts.
+	var bonus := float((_boss.call("world_state") as Dictionary).get("bonus", 0.0))
+	var launch := wave != previous and wave > 0 and _lawyer_rest <= 0.0 and bonus <= 0.0
+	var geom := _court()
 	for index in _lawyers.size():
 		var lawyer: Dictionary = _lawyers[index]
 		var node := lawyer["node"] as Node3D
@@ -1920,7 +2022,7 @@ func _tick_lawyer_throws(delta: float, body: CharacterBody3D) -> void:
 		if phase == "wind":
 			if book != null and node != null:
 				book.visible = elapsed >= 1.0
-				book.global_position = node.global_position + Vector3(0.0, 3.2, 0.0)
+				book.global_position = _hold_point(node)
 			if elapsed < 3.15:
 				continue
 			if bool(lawyer["cut"]) or stun > 0.0:
@@ -1973,6 +2075,11 @@ func _begin_lawyer_throw(index: int, body: CharacterBody3D) -> void:
 		node.set_process(false)
 
 
+func _hold_point(lawyer: Node3D) -> Vector3:
+	var hand := _exact_child(lawyer, "joint_Rhold")
+	return hand.global_position if hand != null else lawyer.global_position + Vector3(0.0, 3.2, 0.0)
+
+
 func _aim_lawyer_book(index: int, body: CharacterBody3D, geom: Node3D) -> void:
 	var lawyer: Dictionary = _lawyers[index]
 	var seat: Vector3 = lawyer["seat"]
@@ -1982,15 +2089,17 @@ func _aim_lawyer_book(index: int, body: CharacterBody3D, geom: Node3D) -> void:
 		from_at = geom.to_local(book.global_position)
 	var dest := from_at
 	if String(lawyer["kind"]) == "attack" and body != null and geom != null:
-		var toon := geom.to_local(body.global_position)
+		var targets: Array[Node3D] = [body]
+		targets.append_array(_remote_actors())
+		var toon := geom.to_local(targets[randi() % targets.size()].global_position)
 		var flat := Vector3(toon.x - seat.x, toon.y - seat.y, 0.0)
 		if flat.length() > 0.1:
 			flat = flat.normalized() * 200.0
 		dest = Vector3(seat.x + flat.x, seat.y + flat.y, seat.z + 1.3)
 	else:
-		var pan := _root.find_child("prosecutionPan", true, false) as Node3D
-		if pan != null and geom != null:
-			dest = geom.to_local(pan.global_position)
+		var cup := _pan_cup("prosecutionPan")
+		if cup != Vector3.INF and geom != null:
+			dest = geom.to_local(cup)
 		else:
 			dest = Vector3(-11.4, 12.0, 19.0)
 	lawyer["from"] = from_at
@@ -2465,7 +2574,8 @@ func _release_pie(actor: Node) -> void:
 	if _pie_node == null or not is_instance_valid(_pie_node):
 		_pie_node = null
 		return
-	if _boss == null or not bool(_boss.call("take_pie")):
+	var evidence := _mode == "evidence"
+	if _boss == null or not bool(_boss.call("throw_evidence" if evidence else "take_pie")):
 		_pie_node.queue_free()
 		_pie_node = null
 		return
@@ -2496,12 +2606,16 @@ func _release_pie(actor: Node) -> void:
 	if actor is Node3D:
 		facing = (actor as Node3D).global_basis
 	_aim_toss(_pie_node, facing)
-	_pies.append({
+	if evidence:
+		_threw = true
+		_hint = ""
+	var rows := _shots if evidence else _pies
+	rows.append({
 		"at": at,
 		"vel": vel,
 		"prev": at,
 		"done": false,
-		"kind": "pie",
+		"kind": "evidence" if evidence else "pie",
 		"mesh": _pie_node,
 		"grav": 32.0,
 		"life": 3.0,
@@ -2509,7 +2623,7 @@ func _release_pie(actor: Node) -> void:
 		"splat": false,
 		"code": 0,
 	})
-	if ToonNet.networked():
+	if ToonNet.networked() and not evidence:
 		ToonNet.vp_throw(at, forward, up, _pie_power)
 	_pie_node = null
 
@@ -2518,7 +2632,10 @@ func _show_held_pie(actor: Node) -> void:
 	_drop_held_mesh()
 	var wrap := Node3D.new()
 	wrap.name = "HeldPie"
-	_attach_fruit_pie(wrap)
+	if _mode == "evidence":
+		_attach_book(wrap)
+	else:
+		_attach_fruit_pie(wrap)
 	var joint := actor.find_child("def_joint_right_hold", true, false) as Node3D
 	if joint != null:
 		joint.add_child(wrap)
@@ -2563,6 +2680,15 @@ func _attach_fruit_pie(wrap: Node3D) -> void:
 		return
 	pie.scale = Vector3.ONE
 	wrap.add_child(pie)
+
+
+func _attach_book(wrap: Node3D) -> void:
+	var packed := load("res://assets/cog_hq/lawbook.glb") as PackedScene
+	if packed == null:
+		return
+	var book := packed.instantiate() as Node3D
+	book.scale = Vector3(0.6, 0.6, 0.6)
+	wrap.add_child(book)
 
 
 ## getTossPieInterval. Heading, pitch, then roll, in the toon's frame.
@@ -3694,11 +3820,25 @@ func _place_battle_cannons() -> void:
 	for index in count:
 		var at := start + (finish - start) * (float(index + 1) / float(count + 1))
 		var pad := _model_or_box("res://assets/minigames/toon_cannon.glb", at, "Cannon%d" % index, Color(0.45, 0.3, 0.15), Vector3(1.6, 1.2, 2.2))
+		# The glb's root stands it up for Godot. The courtroom has already done that,
+		# and twice over the barrel points into the floor.
+		var turned := pad.get_node_or_null("toon_cannon") as Node3D
+		if turned != null:
+			turned.transform = Transform3D.IDENTITY
 		pad.basis = _panda_hpr(-90.0, 0.0, 0.0)
 		pad.scale = Vector3(0.1, 0.1, 0.1)
 		pad.visible = false
 		_cannon_pads.append(pad)
 		_cannon_pad = pad
+
+
+## Which of the toons in the room this one is, lowest number first.
+func _court_rank() -> int:
+	var rank := 0
+	for actor in _remote_actors():
+		if int(actor.get_meta("peer")) < ToonNet.peer_id():
+			rank += 1
+	return rank
 
 
 func _court_toons() -> int:
@@ -3733,65 +3873,143 @@ func _exact_child(node: Node, want: String) -> Node3D:
 	return null
 
 
-func _launch_flight(body: CharacterBody3D) -> void:
-	if body == null or not bool(_boss.call("note_shot")):
-		return
-	var geom := _geometry()
-	if geom == null:
+## The cannon fires a helper into the jury. The toon at the cannon stays put.
+func _fire_juror() -> void:
+	if _cannon_pad == null or not bool(_boss.call("note_shot")):
 		return
 	var barrel := _exact_child(_cannon_pad, "cannon")
-	var muzzle := body.global_position + Vector3(0.0, 2.0, 0.0)
+	var from := _cannon_pad.position + Vector3(0.0, 0.0, 4.0)
 	if barrel != null:
-		muzzle = barrel.to_global(Vector3(0.0, 6.0, 0.0))
-	_fly_from = geom.to_local(muzzle)
+		from = _root.to_local(barrel.to_global(Vector3(0.0, 5.0, 0.0)))
 	var heading := deg_to_rad(-90.0 + _crane_h)
 	var angle := deg_to_rad(_barrel_p)
-	var horiz := 80.0 * cos(angle)
-	_fly_vel = Vector3(horiz * -sin(heading), horiz * cos(heading), 80.0 * sin(angle))
-	_fly_time = 0.0
-	_flying = true
+	var flat := 80.0 * cos(angle)
+	var look := randi() % _JUROR_HEADS.size()
+	var juror := _flying_juror(look)
+	_air.append({
+		"node": juror,
+		"look": look,
+		"from": from,
+		"vel": Vector3(-sin(heading) * flat, cos(heading) * flat, 80.0 * sin(angle)),
+		"h": rad_to_deg(heading),
+		"t": 0.0,
+		"at": from,
+	})
+	_pose_air(juror, from, rad_to_deg(heading))
 	_sfx("res://assets/audio/sfx/MG_cannon_fire_alt.ogg")
+	var pad_body := _body()
+	if pad_body != null and _cannon_pad != null:
+		_puff_dust(_cannon_pad)
 
 
-func _tick_flight(delta: float, body: CharacterBody3D) -> void:
-	if body == null:
-		_flying = false
+func _flying_juror(look: int) -> ToonActor:
+	var spare := _juror_pool.get(look) as ToonActor
+	if spare != null and is_instance_valid(spare):
+		_juror_pool.erase(look)
+		spare.visible = true
+		return spare
+	var juror := ToonActor.new()
+	juror.name = "FlyingJuror"
+	_root.add_child(juror)
+	juror.show_style(_juror_style(look))
+	juror.set_meta("look", look)
+	return juror
+
+
+## The first of each costs a good part of a second to load. That is spent while
+## he is talking, and not on the first shot.
+func _ready_juror() -> void:
+	for look in _JUROR_HEADS.size():
+		if _juror_pool.has(look):
+			continue
+		var juror := _flying_juror(look)
+		juror.pose_action("sit", 0.0)
+		juror.pose_action("swim", 0.0)
+		_rest_juror(juror)
 		return
-	var geom := _geometry()
-	if geom == null:
+
+
+func _rest_juror(juror: Node3D) -> void:
+	if juror == null or not is_instance_valid(juror):
 		return
-	_fly_time += delta
-	var pos := _fly_from + _fly_vel * _fly_time + Vector3(0.0, 0.0, -16.0 * _fly_time * _fly_time)
-	body.global_position = geom.to_global(pos)
-	body.velocity = Vector3.ZERO
-	_ride_camera(body, geom.to_global(pos + _fly_vel))
-	for index in _chairs.size():
-		var seat := _chairs[index]["node"] as Node3D
-		if seat != null and seat.global_position.distance_to(body.global_position) < 3.5:
-			_land_cannon(body, index)
-			return
-	if _fly_time > 0.15 and pos.z <= 0.3:
-		_land_cannon(body, -1)
+	var look := int(juror.get_meta("look", -1))
+	if look < 0 or _juror_pool.has(look):
+		juror.queue_free()
+		return
+	juror.visible = false
+	_juror_pool[look] = juror
 
 
-func _land_cannon(body: CharacterBody3D, chair_index: int) -> void:
-	_flying = false
-	_cannon = false
-	_cool = 0.4
-	if chair_index >= 0:
-		_seat_toon(chair_index)
-	if _cannon_pad != null:
-		body.global_position = _cannon_pad.to_global(Vector3(3.0, 0.0, 0.0))
-	body.velocity = Vector3.ZERO
-	_free_toon()
-	_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
-	if _clock >= 70.0 and _cj_driving():
-		_end_cannons()
+func _pose_air(juror: Node3D, at: Vector3, heading: float) -> void:
+	juror.position = at
+	juror.basis = _panda_hpr(heading, 0.0, 0.0) * _panda_hpr(0.0, -80.0, 0.0)
+	if juror is ToonActor:
+		(juror as ToonActor).pose_synced_loop("swim")
+
+
+func _tick_air(delta: float) -> void:
+	var kept: Array[Dictionary] = []
+	for shot in _air:
+		var node := shot["node"] as Node3D
+		var was: Vector3 = shot["at"]
+		shot["t"] = float(shot["t"]) + delta
+		var t := float(shot["t"])
+		var at: Vector3 = (shot["from"] as Vector3) + (shot["vel"] as Vector3) * t + Vector3(0.0, 0.0, -16.0 * t * t)
+		shot["at"] = at
+		if node != null:
+			_pose_air(node, at, float(shot["h"]))
+		var landed := -1
+		var best := 5.5
+		for index in _chairs.size():
+			var chair := _chairs[index]["node"] as Node3D
+			if chair == null:
+				continue
+			var seat := _root.to_local(chair.global_position) + Vector3(0.0, 0.0, 1.5)
+			var gap := seat.distance_to(Geometry3D.get_closest_point_to_segment(seat, was, at))
+			if gap < best:
+				best = gap
+				landed = index
+		if landed < 0 and at.z > 0.3 and t < 6.0:
+			kept.append(shot)
+			continue
+		if landed >= 0:
+			_seat_toon(landed, int(shot["look"]))
+		else:
+			_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+		_rest_juror(node)
+	_air = kept
+
+
+## The helpers that the other toons have in the air.
+func _show_friend_air() -> void:
+	if _root == null or not ToonNet.networked():
+		return
+	var live: Dictionary = {}
+	for channel in ToonNet.channels("cj-shots:"):
+		var peer := channel.trim_prefix("cj-shots:").to_int()
+		if peer == ToonNet.peer_id():
+			continue
+		for item in ToonNet.latest(channel).get("air", []):
+			var row: Dictionary = item
+			live[peer] = true
+			var node := _air_friends.get(peer) as ToonActor
+			if node == null or not is_instance_valid(node):
+				node = _flying_juror(int(row.get("look", 0)))
+				_air_friends[peer] = node
+				node.position = Vector3(float(row.get("x", 0.0)), float(row.get("y", 0.0)), float(row.get("z", 0.0)))
+			var at := Vector3(float(row.get("x", 0.0)), float(row.get("y", 0.0)), float(row.get("z", 0.0)))
+			_pose_air(node, node.position.lerp(at, 0.25), float(row.get("h", 0.0)))
+	for peer in _air_friends.keys():
+		if live.has(peer):
+			continue
+		_rest_juror(_air_friends[peer] as Node3D)
+		_air_friends.erase(peer)
 
 
 func _end_cannons() -> void:
-	_flying = false
-	_cannon = false
+	_leave_cannon()
+	_court_note("")
+	_boss.call("paint_court_clock", -1.0)
 	_free_toon()
 	if _jury_loop != null and is_instance_valid(_jury_loop):
 		_jury_loop.stop()
@@ -3800,148 +4018,152 @@ func _end_cannons() -> void:
 
 
 func _place_chairs() -> void:
-	_claims.clear()
-	if _jury == null:
+	_cj_acts.clear()
+	_chair_hold.clear()
+	if _jury == null or _root == null:
 		return
 	var front_a := Vector3(59.3, -18.2, 14.05)
 	var front_b := Vector3(59.3, 48.0, 14.05)
 	var back_a := Vector3(75.1, -18.2, 28.2)
 	var back_b := Vector3(75.1, 48.0, 28.2)
+	var frame := _jury.get_parent() as Node3D
 	for index in 12:
 		var row := front_a.lerp(front_b, float(index) / 5.0) if index < 6 else back_a.lerp(back_b, float(index - 6) / 5.0)
 		var chair := Node3D.new()
 		chair.name = "CjChair%d" % index
 		_jury.add_child(chair)
-		chair.position = row - _jury_baked
+		# The rows are where the seats end up. The box they ride on hangs from a
+		# node far under the floor.
+		chair.position = frame.to_local(_root.to_global(row)) - _jury_baked
 		chair.basis = _panda_hpr(-90.0, 0.0, 0.0)
 		var cushion := _box(Vector3.ZERO, Color(0.85, 0.75, 0.35), Vector3(0.7, 0.08, 0.7), "Cushion")
-		chair.add_child(cushion)
+		_adopt(chair, cushion)
 		cushion.position = Vector3(0.0, 0.0, 0.9)
 		var seat_model := _model_or_box("res://assets/cog_hq/jury_chair.glb", Vector3.ZERO, "ChairModel", Color(0.45, 0.32, 0.18), Vector3(1.2, 0.8, 1.2))
-		chair.add_child(seat_model)
+		_adopt(chair, seat_model)
 		seat_model.position = Vector3.ZERO
 		seat_model.scale = Vector3(0.5, 0.5, 0.5)
-		var cog := _juror_cog()
-		chair.add_child(cog)
+		var cog := _juror_cog(chair)
 		cog.visible = false
 		var prop := _propeller()
-		cog.add_child(prop)
-		prop.position = Vector3(0.0, 1.6, 0.0)
+		var head := _exact_child(cog, "joint_head")
+		_adopt(head if head != null else cog, prop)
+		prop.position = Vector3.ZERO
 		prop.visible = false
 		_chairs.append({
 			"node": chair,
 			"cog": cog,
 			"prop": prop,
 			"state": "empty",
+			"held": false,
+			"look": index % _JUROR_HEADS.size(),
 			"due": randf_range(1.0, 20.0),
 			"fly": 0.0,
 		})
 
 
-func _juror_cog() -> Node3D:
-	var packed := load("res://assets/cogs/suits/bf.glb") as PackedScene
-	if packed != null:
-		var cog := packed.instantiate() as Node3D
-		cog.name = "JurorCog"
-		return cog
-	return _box(Vector3.ZERO, Color(0.45, 0.15, 0.15), Vector3(0.8, 1.6, 0.8), "JurorCog")
+func _juror_cog(chair: Node3D) -> Node3D:
+	var script := load("res://scenes/cogs/street_cog.gd") as GDScript
+	var cog := script.new() as Node3D
+	chair.add_child(cog)
+	cog.call("present", {"code": "bf", "name": "Bottom Feeder", "dept": "l", "body": "c", "height": 4.81, "level": 1}, _read_suit_timing())
+	cog.name = "JurorCog"
+	cog.call("_release_nametag")
+	cog.set_process(false)
+	cog.basis = _stand_cog(180.0)
+	var bank: Variant = cog.call("_read_bank", "res://assets/cogs/anims/c/sit.walk")
+	if bank is Dictionary and not (bank as Dictionary).is_empty():
+		cog.call("_pose_elapsed", bank, 0.5, 24.0, true)
+	return cog
 
 
 func _tick_chairs(delta: float) -> void:
-	_take_remote_seats()
+	_take_remote_acts()
+	var driving := _cj_driving()
 	for chair in _chairs:
 		var state := String(chair["state"])
 		var cog := chair["cog"] as Node3D
-		if _cj_driving() and (state == "empty" or state == "toon") and _clock >= float(chair["due"]):
+		var prop := chair.get("prop") as Node3D
+		if driving and (state == "empty" or state == "toon") and _clock >= float(chair["due"]):
+			chair["held"] = state == "toon"
 			chair["state"] = "fly"
 			chair["fly"] = 0.0
 			state = "fly"
-		if state == "toon":
-			var juror := chair.get("juror") as ToonActor
-			if juror != null:
-				juror.visible = true
-				juror.pose_synced_loop("sit")
 		if state == "fly":
-			if cog != null:
-				cog.visible = true
 			if not bool(chair.get("spun", false)):
 				chair["spun"] = true
 				_sfx("res://assets/cog_hq/audio/ENC_propeller_in.ogg")
-			var prop := chair.get("prop") as Node3D
-			if prop != null:
-				prop.visible = true
-				prop.rotate_y(delta * 24.0)
-			if _cj_driving():
-				chair["fly"] = float(chair["fly"]) + delta
+			chair["fly"] = float(chair["fly"]) + delta
 			var frac := clampf(float(chair["fly"]) / 10.0, 0.0, 1.0)
 			var seat := chair["node"] as Node3D
 			var height := 16.0
-			if seat != null and _jury != null:
-				height = maxf(30.0 - (_jury.position.z + seat.position.z), 2.0)
+			if seat != null and _root != null:
+				height = maxf(30.0 - _root.to_local(seat.global_position).z, 2.0)
 			if cog != null:
 				cog.position = Vector3(0.0, -75.0, height).lerp(Vector3(0.0, -1.25, 0.95), frac)
-			if frac >= 1.0 and _cj_driving():
+			if prop != null:
+				prop.rotate_z(delta * 24.0)
+			if frac >= 1.0 and driving:
 				chair["state"] = "cog"
+				chair["held"] = false
 				state = "cog"
-				if cog != null:
-					cog.position = Vector3(0.0, -1.25, 0.95)
-				var prop_done := chair.get("prop") as Node3D
-				if prop_done != null:
-					prop_done.visible = false
-				var seated := chair.get("juror") as Node3D
-				if seated != null:
-					seated.visible = false
 		if state == "cog":
 			if cog != null:
-				cog.visible = true
 				cog.position = Vector3(0.0, -1.25, 0.95)
-			var parked := chair.get("prop") as Node3D
-			if parked != null:
-				parked.visible = false
 			if bool(chair.get("spun", false)):
 				chair["spun"] = false
 				_sfx("res://assets/cog_hq/audio/LB_cog_jury.ogg")
 				_sfx("res://assets/cog_hq/audio/ENC_propeller_out.ogg")
+		var toon_here := state == "toon" or (state == "fly" and bool(chair.get("held", false)))
+		if state == "toon":
+			chair["spun"] = false
+		if cog != null:
+			cog.visible = state == "fly" or state == "cog"
+		if prop != null:
+			prop.visible = state == "fly"
+		if toon_here:
+			_seat_juror(chair)
+		var juror := chair.get("juror") as ToonActor
+		if juror != null:
+			juror.visible = toon_here
+			if toon_here:
+				juror.pose_synced_loop("sit")
 		var cushion := (chair["node"] as Node3D).get_node_or_null("Cushion") as MeshInstance3D
 		if cushion != null and cushion.material_override is StandardMaterial3D:
 			var paint := cushion.material_override as StandardMaterial3D
-			var shown := String(chair["state"])
-			if shown == "toon":
+			if toon_here:
 				paint.albedo_color = Color(0.25, 0.35, 0.9)
-			elif shown == "cog":
+			elif state == "cog":
 				paint.albedo_color = Color(0.45, 0.45, 0.45)
 			else:
 				paint.albedo_color = Color(0.85, 0.75, 0.35)
 	_boss.call("set_jurors", _toon_jurors())
 
 
-func _seat_toon(index: int, announce := true) -> void:
+## Either side can take any seat back. A Cog already on the way still lands,
+## and the toon keeps the seat until it does.
+func _seat_toon(index: int, look: int, mine := true) -> void:
 	if index < 0 or index >= _chairs.size():
 		return
-	var state := String(_chairs[index]["state"])
-	if not announce and state != "empty":
-		return
-	if state == "cog":
-		_boss.call("set_round_text", "That chair already has a cog.")
-		return
-	if state == "fly":
-		_boss.call("set_round_text", "You reached the chair, but a cog is already flying in.")
-		return
-	_chairs[index]["state"] = "toon"
-	_chairs[index]["due"] = _clock + randf_range(9.0, 19.0)
-	if not _claims.has(index):
-		_claims.append(index)
-	_seat_juror(index)
+	var chair: Dictionary = _chairs[index]
+	chair["look"] = look
+	if String(chair["state"]) == "fly":
+		chair["held"] = true
+	else:
+		chair["state"] = "toon"
+		chair["held"] = false
+		chair["due"] = _clock + randf_range(15.0, 20.0)
 	_sfx("res://assets/cog_hq/audio/LB_toon_jury.ogg")
-	_boss.call("set_jurors", _toon_jurors())
-	if announce:
-		_boss.call("set_round_text", "You seated a Toon. A cog will come for that chair.")
+	if mine:
+		_chair_hold[index] = _clock + 1.0
+		_note_act("seat", index, look)
 
 
 func _toon_jurors() -> int:
 	var count := 0
 	for chair in _chairs:
-		if String(chair["state"]) == "toon":
+		var state := String(chair["state"])
+		if state == "toon" or (state == "fly" and bool(chair.get("held", false))):
 			count += 1
 	return count
 
@@ -3969,11 +4191,13 @@ func start_cj_intro(boss: Node) -> void:
 	_place_cj(Vector3(-2.798, -60.0, 0.0), 0.0)
 	_place_witness()
 	settle_cj_court()
-	_cj_line("Hmmm what's on the docket today?")
+	# The room is still being built. Speaking now would play no sound.
+	_cj_line.call_deferred("Hmmm what's on the docket today?")
 
 
 func skip_cj_intro() -> void:
 	_mode = ""
+	_cj_say("")
 	_release_camera()
 	_drop_cj_suit()
 	_free_toon()
@@ -4020,7 +4244,7 @@ func _tick_cj_intro(delta: float) -> void:
 	if _intro_at < 6 and t >= 27.0:
 		_intro_at = 6
 		_normal_eyes()
-		_cj_line("Attack!!")
+		_cj_say("Attack!!", 4.0)
 		_mode = ""
 		_release_camera()
 		_free_toon()
@@ -4039,12 +4263,29 @@ func _cj_say(text: String, seconds: float = 0.0) -> void:
 	if _boss != null:
 		_boss.call("set_round_text", text)
 	if _cj != null and is_instance_valid(_cj):
+		_tag_court(_cj, "Chief Justice\nLawbot", "cog", 20.0)
 		var hold := seconds if seconds > 0.0 else 60.0
 		_bubble(_cj, text, "cog")
 		if text != "":
 			_cj.set_meta("chat_until", Time.get_ticks_msec() + int(hold * 1000.0))
 	if text != "":
 		ToonSpeech.cog(text)
+
+
+## The boards draw the balloons, and only for someone who has a name on them.
+func _tag_court(who: Node3D, text: String, kind: String, lift: float) -> void:
+	if who == null or who.has_meta("court_tagged") or _boss == null:
+		return
+	var host := _boss.get_parent()
+	var tags := host.find_child("Nametags", true, false) if host != null else null
+	if tags == null or not tags.has_method("add"):
+		return
+	who.set_meta("court_tagged", true)
+	if lift > 0.0:
+		who.set_meta("nametag_lift", lift)
+	if tags.has_method("remove"):
+		tags.call("remove", who)
+	tags.call("add", who, text, kind)
 
 
 ## The witness toon says a line. It shows as the round text and plays the toon chatter.
@@ -4153,6 +4394,7 @@ func _drop_cj_suit() -> void:
 
 func start_cj_defeat(boss: Node) -> void:
 	_boss = boss
+	_quiet_court()
 	_mode = "cj_defeat"
 	_defeat_left = 4.0
 	_defeat_said = false
@@ -4178,6 +4420,8 @@ func _tick_cj_act(delta: float) -> void:
 	_act_t += delta
 	_pose_cj_head(delta)
 	if _mode == "cj_pass":
+		if _act_t >= 0.3:
+			_ready_juror()
 		if _act_t >= 5.0:
 			_start_cj_roll()
 		return
@@ -4328,6 +4572,7 @@ func _finish_pages() -> void:
 	_page_next = ""
 	_pages = PackedStringArray()
 	_witness_say("")
+	_release_camera()
 	if next == "appear":
 		_mode = "cj_appear"
 		_act_t = 0.0
@@ -4335,15 +4580,15 @@ func _finish_pages() -> void:
 		_begin_cannon_toss()
 	elif next == "evidence":
 		_open_evidence_round()
-	elif next == "reward":
+	elif next == "leave":
 		_mode = ""
 		_free_toon()
 		if _boss != null:
-			_boss.call("finish_cj_victory")
+			_boss.call("cj_epilogue_done")
 
 
 func _open_cannon_round() -> void:
-	var mine: Node3D = _cannon_pads[0] if not _cannon_pads.is_empty() else _cannon_pad
+	var mine: Node3D = _cannon_pads[_court_rank() % _cannon_pads.size()] if not _cannon_pads.is_empty() else _cannon_pad
 	for pad in _cannon_pads:
 		if pad != null and is_instance_valid(pad):
 			if _root != null and pad.get_parent() != _root:
@@ -4357,11 +4602,19 @@ func _open_cannon_round() -> void:
 		_cannon_pad = mine
 	_mode = "cannon"
 	_clock = 0.0
+	_cannon_rest = 0.0
+	_cj_field_seen = -1
+	for actor in [_local_actor()] + _remote_actors():
+		if actor is ToonActor:
+			(actor as ToonActor).release_pose()
 	_free_toon()
 	var body := _body()
 	if body != null and _cannon_pad != null:
-		body.global_position = _cannon_pad.to_global(Vector3(0.0, 8.0, 0.0))
-		body.velocity = Vector3.ZERO
+		# Everyone starts behind a cannon of their own, facing the jury.
+		_crane_h = 0.0
+		_stand_at_cannon(body)
+		_release_camera()
+		body.global_position = _root.to_global(_cannon_pad.position + Vector3(-12.0, 0.0, 0.0))
 	play_music("jury")
 	_loop_jury()
 
@@ -4370,8 +4623,14 @@ func _open_evidence_round() -> void:
 	_show_battle_props(true)
 	_mode = "evidence"
 	_clock = 0.0
+	_cj_acts.clear()
+	_stun_hold.clear()
+	_cj_field_seen = -1
+	_lawyer_rest = 0.0
+	_bonus_said = false
+	_show_room_scale(false)
 	_hint = ""
-	_hint_left = 30.0
+	_hint_left = 6.0
 	_threw = false
 	_restocked = false
 	_judge_wave = 0
@@ -4386,6 +4645,7 @@ func _open_evidence_round() -> void:
 
 func start_cj_victory(boss: Node) -> void:
 	_boss = boss
+	_quiet_court()
 	_mode = "cj_victory"
 	_act_t = 0.0
 	_line_at = -1
@@ -4400,13 +4660,7 @@ func start_cj_victory(boss: Node) -> void:
 
 
 func _tick_cj_victory(delta: float) -> void:
-	var cam := _camera()
-	var geom := _geometry()
-	if cam != null and geom != null:
-		var look := geom.to_global(Vector3(-2.8, 89.0, 22.0))
-		cam.global_position = geom.to_global(Vector3(-3.0, 45.0, 25.0))
-		if cam.global_position.distance_squared_to(look) > 0.04:
-			cam.look_at(look, Vector3.UP)
+	_aim_at(Vector3(-3.0, 45.0, 25.0), Vector3(-2.8, 89.0, 22.0))
 	var spoken := -1
 	if _act_t >= 9.6:
 		spoken = 2
@@ -4444,33 +4698,60 @@ func _tick_cj_victory(delta: float) -> void:
 			_boss.call("finish_cj_victory")
 
 
-func _begin_cj_epilogue() -> void:
-	if _court_door != null:
-		_court_door.position.z = _court_door_z
+## The trial is over. Nothing of it stays on the screen or in the air.
+func _quiet_court() -> void:
+	_drop_pie()
+	_hint = ""
+	_court_note("")
+	if _boss != null:
+		_boss.call("paint_court_clock", -1.0)
+	for lawyer in _lawyers:
+		var book := lawyer.get("book") as Node3D
+		if book != null and is_instance_valid(book):
+			book.visible = false
+
+
+## The witness thanks the toons and says what they won, once the scores are closed.
+func start_cj_epilogue(boss: Node, won: PackedStringArray) -> void:
+	_begin(boss)
 	pose_cj_epilogue()
 	_pages = PackedStringArray([
 		"You did it!  Thank you for a spectacular defense!",
 		"Here, take these papers the Chief Justice left behind.",
 		"With it you'll be able to summon Cogs from your Cog Gallery page.",
 	])
+	for line in won:
+		if line.strip_edges() != "":
+			_pages.append(line)
+	for line in (_boss.call("cj_epilogue_lines") as PackedStringArray):
+		_pages.append(line)
 	_page = 0
-	_page_next = "reward"
-	if _boss != null and _boss.has_method("cj_epilogue_lines"):
-		var extra: PackedStringArray = _boss.call("cj_epilogue_lines")
-		for line in extra:
-			_pages.append(String(line))
+	_page_next = "leave"
 	_mode = "cj_epilogue"
 	_act_t = 0.0
+	_lock_toon()
 	play_music("epilogue")
-	_tell(_pages[0])
+	_witness_say(_pages[0])
 
 
 func settle_cj_court() -> void:
+	_show_room_scale(false)
 	_retract_jury()
 	_lower_podium()
 	_place_cj(Vector3(-2.798, -60.0, 0.0), 0.0)
 	if _witness != null and is_instance_valid(_witness):
 		_witness.visible = false
+
+
+## The room has a scale of its own on the same spot, without its pans.
+func _show_room_scale(shown: bool) -> void:
+	var court := _court()
+	var room := court.get_node_or_null("LawbotCourtroom3") if court != null else null
+	if room == null and court != null:
+		room = court.find_child("LawbotCourtroom3", true, false)
+	var scale := room.get_node_or_null("scale") as Node3D if room != null else null
+	if scale != null:
+		scale.visible = shown
 
 
 func _retract_jury() -> void:
@@ -4516,33 +4797,68 @@ func _show_battle_props(shown: bool) -> void:
 
 
 func _aim_witness_camera() -> void:
-	if _witness == null or not _witness.visible:
+	if _witness == null or not _witness.visible or _root == null:
 		return
-	var cam := _camera()
-	if cam == null:
-		return
-	var look := _witness.to_global(Vector3(0.0, 0.0, 2.0))
-	cam.global_position = _witness.to_global(Vector3(0.0, 8.0, 2.0))
-	if cam.global_position.distance_squared_to(look) > 0.04:
-		cam.look_at(look, Vector3.UP)
+	var at := _root.to_local(_witness.to_global(Vector3(0.0, 8.0, 2.0)))
+	_aim_at(at, _root.to_local(_witness.to_global(Vector3(0.0, 0.0, 2.0))))
 
 
 func _aim_session_camera() -> void:
-	var cam := _camera()
-	var geom := _geometry()
-	if cam == null or geom == null:
-		return
-	var look := geom.to_global(Vector3(-2.8, 89.0, 19.0))
-	cam.global_position = geom.to_global(Vector3(-15.0, 15.0, 20.0))
-	if cam.global_position.distance_squared_to(look) > 0.04:
-		cam.look_at(look, Vector3.UP)
+	_aim_at(Vector3(-15.0, 15.0, 20.0), Vector3(-2.8, 89.0, 19.0))
 
 
-func _near_prosecution(at: Vector3) -> bool:
-	if _root == null:
-		return false
-	var pan := _root.find_child("Prosecution", true, false) as Node3D
-	return pan != null and _near_point(at, pan.global_position, 2.4)
+## The cup at the end of the chains, which rises and falls with the scale.
+func _pan_cup(which: String) -> Vector3:
+	var pan := _scale_model.find_child(which, true, false) as Node3D if _scale_model != null else null
+	if pan == null:
+		return Vector3.INF
+	var cup := pan.find_child("Scale_cup_2" if which == "defensePan" else "Scale_pan_1", true, false) as Node3D
+	for item in ([cup] if cup is MeshInstance3D else (cup if cup != null else pan).find_children("*", "MeshInstance3D", true, false)):
+		var mesh := item as MeshInstance3D
+		return mesh.global_transform * mesh.get_aabb().get_center()
+	return pan.global_position
+
+
+func _on_path(shot: Dictionary, target: Vector3, reach: float) -> bool:
+	var at: Vector3 = shot["at"]
+	var was: Vector3 = shot.get("prev", at)
+	return Geometry3D.get_closest_point_to_segment(target, was, at).distance_to(target) <= reach
+
+
+func _in_pan(which: String, shot: Dictionary) -> bool:
+	return _on_path(shot, _pan_cup(which), 3.8)
+
+
+func _stun(index: int, mine: bool) -> void:
+	_lawyers[index]["stun"] = 5.0
+	if mine:
+		_stun_hold[index] = _clock + 1.0
+		_note_act("stun", index, 0)
+	_boss.call("stun_lawyer", index)
+
+
+## Stars go around a stunned lawyer's head, and he drops what he was about to throw.
+func _show_stun(index: int) -> void:
+	var lawyer: Dictionary = _lawyers[index]
+	var node := lawyer["node"] as Node3D
+	var dazed := float(lawyer["stun"]) > 0.0
+	var stars := lawyer.get("stars") as Node3D
+	if stars == null:
+		if not dazed or node == null:
+			return
+		var packed := load("res://assets/cogs/bosses/stun.glb") as PackedScene
+		if packed == null:
+			return
+		stars = Node3D.new()
+		node.add_child(stars)
+		stars.add_child(packed.instantiate())
+		# The stars are laid out for Z up, and the Cog stands along Y.
+		stars.position = Vector3(0.0, float(node.get("height")) + 0.6, 0.0)
+		stars.basis = Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+		lawyer["stars"] = stars
+	stars.visible = dazed
+	if dazed:
+		_pose_stun(stars)
 
 
 func _tint(root: Node3D, color: Color) -> void:
@@ -4590,6 +4906,29 @@ func _evidence_prop(at: Vector3) -> Node3D:
 	prop.global_position = at
 	prop.scale = Vector3(0.45, 0.45, 0.45)
 	return prop
+
+
+## LawbotBoss shows its hints in the middle of the screen, over the toons.
+func _court_note(text: String) -> void:
+	if _note_label == null:
+		if text == "":
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = 29
+		add_child(layer)
+		_note_label = Label.new()
+		_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_note_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_note_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_note_label)
+	var view := get_viewport().get_visible_rect().size
+	ToonGui.place(_note_label, view, 0.0, 0.55, 2.4, 0.3)
+	_note_label.visible = text != ""
+	if text == _note_shown:
+		return
+	_note_shown = text
+	_note_label.text = text
+	ToonGui.style_label(_note_label, Color.WHITE, maxi(int(0.075 * view.y * 0.5), 14), Color(0.0, 0.0, 0.0, 0.85), 5)
 
 
 func _cannon_adjust(moving: bool) -> void:
@@ -4837,41 +5176,40 @@ func _toss_cannons(delta: float) -> void:
 	_open_cannon_round()
 
 
-func _take_remote_stuns() -> void:
+func _note_act(kind: String, index: int, look: int) -> void:
+	if not ToonNet.networked():
+		return
+	_cj_act_n = maxi(_cj_act_n + 1, int(Time.get_unix_time_from_system() * 10.0) % 1000000000)
+	_cj_acts.append({"n": _cj_act_n, "k": kind, "i": index, "l": look})
+	while _cj_acts.size() > 12:
+		_cj_acts.pop_front()
+
+
+## Whoever runs the courtroom takes in what the others did, each thing once.
+func _take_remote_acts() -> void:
 	if not _cj_driving() or not ToonNet.networked():
 		return
 	var mine := ToonNet.peer_id()
 	for channel in ToonNet.channels("cj-shots:"):
-		if channel.trim_prefix("cj-shots:").to_int() == mine:
+		var peer := channel.trim_prefix("cj-shots:").to_int()
+		if peer == mine:
 			continue
 		var snap := ToonNet.latest(channel)
-		var stuns: Array = snap.get("stuns", [])
-		for claimed in stuns:
-			var lawyer_index := int(claimed)
-			if lawyer_index < 0 or lawyer_index >= _lawyers.size():
-				continue
-			if float(_lawyers[lawyer_index].get("stun", 0.0)) > 0.0:
-				continue
-			_lawyers[lawyer_index]["stun"] = 5.0
-			_boss.call("stun_lawyer", lawyer_index)
-
-
-func _take_remote_seats() -> void:
-	if not _cj_driving() or not ToonNet.networked():
-		return
-	var mine := ToonNet.peer_id()
-	for channel in ToonNet.channels("cj-shots:"):
-		if channel.trim_prefix("cj-shots:").to_int() == mine:
+		if String(snap.get("round", "")) != _mode:
 			continue
-		var snap := ToonNet.latest(channel)
-		var seated: Array = snap.get("seated", [])
-		for claimed in seated:
-			var chair_index := int(claimed)
-			if chair_index < 0 or chair_index >= _chairs.size():
+		var seen := int(_cj_acts_seen.get(peer, 0))
+		for item in snap.get("acts", []):
+			var act: Dictionary = item
+			var number := int(act.get("n", 0))
+			if number <= seen:
 				continue
-			if String(_chairs[chair_index].get("state", "")) != "empty":
-				continue
-			_seat_toon(chair_index, false)
+			seen = number
+			var index := int(act.get("i", -1))
+			if String(act.get("k", "")) == "seat":
+				_seat_toon(index, int(act.get("l", 0)), false)
+			elif index >= 0 and index < _lawyers.size():
+				_stun(index, false)
+		_cj_acts_seen[peer] = seen
 
 
 func _touch_lawyer_books(body: CharacterBody3D) -> void:
@@ -4929,6 +5267,8 @@ func _cj_snapshot() -> Dictionary:
 			"state": String(chair.get("state", "empty")),
 			"fly": float(chair.get("fly", 0.0)),
 			"due": float(chair.get("due", 0.0)),
+			"held": bool(chair.get("held", false)),
+			"look": int(chair.get("look", 0)),
 		})
 	var lawyers: Array = []
 	for lawyer in _lawyers:
@@ -4950,7 +5290,10 @@ func _cj_snapshot() -> Dictionary:
 			"step": int(gavel.get("step", 0)),
 			"struck": bool(gavel.get("struck", false)),
 		})
+	_cj_field_n += 1
 	return {
+		"n": _cj_field_n,
+		"round": _mode,
 		"clock": _clock,
 		"area": _area_seq,
 		"chairs": chairs,
@@ -4966,11 +5309,26 @@ func _shot_snapshot() -> Dictionary:
 			continue
 		var at: Vector3 = shot["at"]
 		rows.append({"x": at.x, "y": at.y, "z": at.z})
-	var stuns: Array = []
-	for lawyer_index in _lawyers.size():
-		if float(_lawyers[lawyer_index].get("stun", 0.0)) > 0.0:
-			stuns.append(lawyer_index)
-	return {"shots": rows, "seated": _claims, "stuns": stuns}
+	var air: Array = []
+	for shot in _air:
+		var at: Vector3 = shot["at"]
+		air.append({"x": at.x, "y": at.y, "z": at.z, "h": float(shot["h"]), "look": int(shot["look"])})
+	return {"round": _mode, "shots": rows, "air": air, "acts": _cj_acts.duplicate(true)}
+
+
+## The shared courtroom, once for each time it is sent. A leftover from the
+## round before must not move this one.
+func _follow_cj_field() -> void:
+	if not ToonNet.networked() or _cj_driving():
+		return
+	var snap := ToonNet.latest("cj-field")
+	var number := int(snap.get("n", 0))
+	if String(snap.get("round", "")) != _mode or number == _cj_field_seen:
+		return
+	_cj_field_seen = number
+	if _mode == "cannon":
+		_clock = float(snap.get("clock", _clock))
+	_apply_cj_field()
 
 
 func _apply_cj_field() -> void:
@@ -4981,8 +5339,10 @@ func _apply_cj_field() -> void:
 	for index in mini(chairs.size(), _chairs.size()):
 		var chair_row: Dictionary = chairs[index]
 		var remote_state := String(chair_row.get("state", "empty"))
-		if _claims.has(index) and remote_state == "empty":
+		if _clock < float(_chair_hold.get(index, -1.0)):
 			continue
+		_chairs[index]["held"] = bool(chair_row.get("held", false))
+		_chairs[index]["look"] = int(chair_row.get("look", 0))
 		_chairs[index]["state"] = remote_state
 		_chairs[index]["fly"] = float(chair_row.get("fly", 0.0))
 		_chairs[index]["due"] = float(chair_row.get("due", 0.0))
@@ -4994,7 +5354,8 @@ func _apply_cj_field() -> void:
 			_lawyers[index]["hit"] = false
 		_lawyers[index]["phase"] = arrived
 		_lawyers[index]["t"] = float(lawyer_row.get("t", 0.0))
-		_lawyers[index]["stun"] = float(lawyer_row.get("stun", 0.0))
+		if _clock >= float(_stun_hold.get(index, -1.0)):
+			_lawyers[index]["stun"] = float(lawyer_row.get("stun", 0.0))
 		_lawyers[index]["kind"] = String(lawyer_row.get("kind", ""))
 		var book := _lawyers[index].get("book") as Node3D
 		if book != null:
@@ -5072,6 +5433,7 @@ func _tick_cj_judge(delta: float, _stood: CharacterBody3D) -> void:
 	if (_area_at < 0.0 or _clock - _area_at > 15.0) and randi_range(1, 100) <= 11:
 		_area_at = _clock
 		_area_seq += 1
+		_lawyer_rest = 9.0
 		_hint = "You're all in contempt of court!"
 		_hint_left = 4.0
 		_begin_cj_jump()
@@ -5115,9 +5477,8 @@ func pose_cj_epilogue() -> void:
 	_place_witness()
 	if _witness == null:
 		return
-	var geom := _geometry()
-	if geom != null and _witness.get_parent() != geom:
-		geom.add_child(_witness)
+	var geom := _court()
+	_adopt(geom, _witness)
 	_witness.visible = true
 	_witness.position = Vector3(-3.0, 0.0, 0.0)
 	_witness.basis = _panda_hpr(180.0, 0.0, 0.0)
@@ -5127,12 +5488,12 @@ func pose_cj_epilogue() -> void:
 
 
 func _place_cj(at: Vector3, heading: float) -> void:
-	var geom := _geometry()
+	var geom := _court()
 	if geom == null:
 		return
 	if _cj == null or not is_instance_valid(_cj):
 		_cj = _model_or_box("res://assets/cogs/bosses/lawbot_cj.glb", Vector3.ZERO, "CjBoss", Color(0.35, 0.4, 0.55), Vector3(3.0, 8.0, 3.0))
-		geom.add_child(_cj)
+		_adopt(geom, _cj)
 	_cj.visible = true
 	_cj.position = at
 	_face_cj(heading)
@@ -5146,13 +5507,14 @@ func _face_cj(heading: float) -> void:
 
 
 func _place_witness() -> void:
-	var geom := _geometry()
+	var geom := _court()
 	if geom == null:
 		return
 	if _witness != null and is_instance_valid(_witness):
 		return
 	_witness = ToonActor.new()
-	_witness.name = "Witness"
+	# The board above the toons reads this.
+	_witness.name = "Bumpy Bumblebehr"
 	geom.add_child(_witness)
 	_witness.show_style(_witness_style())
 	_witness.position = Vector3(54.0, 100.0, 0.0)
@@ -5185,8 +5547,7 @@ func _show_witness(sitting: bool) -> void:
 		return
 	var edge := _find("witnessStandSeatEdge")
 	if edge != null:
-		if _witness.get_parent() != edge:
-			edge.add_child(_witness)
+		_adopt(edge, _witness)
 		_witness.position = Vector3(0.0, -1.15, -1.5)
 		_witness.basis = _panda_hpr(180.0, 0.0, 0.0)
 	_witness.visible = true
@@ -5199,31 +5560,40 @@ func _pose_witness() -> void:
 		_witness.pose_synced_loop("sit")
 
 
-func _seat_juror(index: int) -> void:
-	var chair := _chairs[index]["node"] as Node3D
-	if chair == null:
+func _juror_style(look: int) -> ToonStyle:
+	var style := ToonStyle.new()
+	var pick := posmod(look, _JUROR_HEADS.size())
+	var color: int = [17, 4, 9, 23, 12, 6, 20, 14][pick]
+	style.gender = "m"
+	style.head = _JUROR_HEADS[pick]
+	style.torso = "ms"
+	style.legs = "m"
+	style.arm_color = color
+	style.glove_color = 0
+	style.leg_color = color
+	style.head_color = color
+	style.top_tex = 3
+	style.top_color = 3
+	style.bot_tex = 7
+	style.bot_color = 2
+	return style
+
+
+func _seat_juror(chair: Dictionary) -> void:
+	var seat := chair["node"] as Node3D
+	if seat == null:
 		return
-	var juror := _chairs[index].get("juror") as ToonActor
+	var look := int(chair.get("look", 0))
+	var juror := chair.get("juror") as ToonActor
+	if juror != null and int(chair.get("shown_look", -1)) == look:
+		return
 	if juror == null:
 		juror = ToonActor.new()
 		juror.name = "ToonJuror"
-		chair.add_child(juror)
-		var style := ToonStyle.new()
-		style.gender = "m"
-		style.head = "dss"
-		style.torso = "ms"
-		style.legs = "m"
-		style.arm_color = 17
-		style.glove_color = 0
-		style.leg_color = 17
-		style.head_color = 17
-		style.top_tex = 3
-		style.top_color = 3
-		style.bot_tex = 7
-		style.bot_color = 2
-		juror.show_style(style)
-		_chairs[index]["juror"] = juror
-	juror.visible = true
+		seat.add_child(juror)
+		chair["juror"] = juror
+	juror.show_style(_juror_style(look))
+	chair["shown_look"] = look
 	juror.position = Vector3(0.0, -1.2, 0.2)
 	juror.basis = _panda_hpr(180.0, 0.0, 0.0)
 	juror.pose_action("sit", 0.0)
@@ -5341,6 +5711,16 @@ func _geometry() -> Node3D:
 	return host.get_node_or_null("Geometry") as Node3D
 
 
+## The courtroom's own space. The glb's root turns its axes over, so a position
+## from the original goes here and not on Geometry.
+func _court() -> Node3D:
+	var geom := _geometry()
+	if geom == null:
+		return null
+	var room := geom.get_node_or_null("LawbotCj") as Node3D
+	return room if room != null else geom
+
+
 func _find(node_name: String) -> Node3D:
 	var geom := _geometry()
 	if geom == null:
@@ -5388,6 +5768,16 @@ func _solid_treads(model: Node3D) -> void:
 				var both := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				both.cull_mode = BaseMaterial3D.CULL_DISABLED
 				piece.set_surface_override_material(index, both)
+
+
+## _model_or_box and _box hang what they make on the round. This moves it to the
+## piece it belongs to, and keeps its place as that piece's own.
+func _adopt(parent: Node, node: Node3D) -> void:
+	if parent == null or node == null or node.get_parent() == parent:
+		return
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	parent.add_child(node)
 
 
 func _model_or_box(path: String, at: Vector3, node_name: String, color: Color, size: Vector3) -> Node3D:
@@ -8348,6 +8738,9 @@ func _step_off() -> void:
 		if _crane >= 0:
 			_leave_crane()
 		return
+	if _mode == "cannon":
+		_leave_cannon()
+		return
 	if not _golf or _squashed:
 		return
 	var body := _body()
@@ -8385,7 +8778,7 @@ func _leave_station() -> void:
 
 
 func _show_leave() -> void:
-	var show := (_mode == "seltzer" and _golf) or (_mode == "cfo" and _crane >= 0)
+	var show := (_mode == "seltzer" and _golf) or (_mode == "cfo" and _crane >= 0) or (_mode == "cannon" and _cannon)
 	if not is_inside_tree():
 		if _leave_button != null:
 			_leave_button.visible = false
@@ -8421,6 +8814,8 @@ func _show_leave() -> void:
 	ToonGui.style_label(_leave_label, Color.WHITE, px, Color(0, 0, 0, 0), 0)
 	if _mode == "cfo":
 		_leave_label.text = "Leave Crane"
+	elif _mode == "cannon":
+		_leave_label.text = "Leave Cannon"
 	else:
 		_leave_label.text = "Leave Bottle" if _station == "bottle" else "Leave Golf Ball"
 	ToonGui.place(_leave_label, view, 1.05, -0.93, 0.9, 0.1)
@@ -10879,8 +11274,7 @@ func pose_ceo_epilogue() -> void:
 	_place_gil(Vector3(0.0, 90.0, 0.0))
 	if _gil == null or not is_instance_valid(_gil):
 		return
-	if geom != null and _gil.get_parent() != geom:
-		geom.add_child(_gil)
+	_adopt(geom, _gil)
 	_gil.position = Vector3(0.0, 90.0, 0.0)
 	_gil.basis = _panda_hpr(180.0, 0.0, 0.0)
 	_gil.visible = true

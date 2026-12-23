@@ -54,6 +54,7 @@ var _toon_jurors := 0
 var _cj_won := false
 var _ceo_won := false
 var _cj_hit_seq := 0
+var _court_left := -1.0
 var _ceo_seq := 0
 var _ceo_live := false
 var _ceo_event := -1
@@ -782,7 +783,12 @@ func _start_evidence() -> void:
 	_hp = clampi(1350 + adjust, 0, _max_hp)
 	var row: Array = _difficulty()
 	_ammo_max = int(row[0])
-	_ammo = _ammo_max
+	# Everyone starts empty-handed. The evidence is at the witness stand.
+	_ammo = 0
+	if _cj_hit_seq == 0:
+		# The district counts each number once. Coming back into the same trial
+		# must not start over from one that it has already seen.
+		_cj_hit_seq = randi_range(1, 40000)
 	_weight = 1
 	if int(row[4]) != 0:
 		_weight = 1 + maxi(_toon_jurors - int(row[5]), 0)
@@ -978,8 +984,15 @@ func _tick_banquet(delta: float) -> void:
 	_paint_serve_clock()
 
 
+## The courtroom's clock. The cannons run by it, and so does the evidence bonus.
+func paint_court_clock(left: float) -> void:
+	_court_left = left
+	_paint_serve_clock()
+
+
 func _paint_serve_clock() -> void:
-	var show := _kind == "ceo" and _phase == "banquet" and _serve_left >= 0.0
+	var left := _court_left if _kind == "cj" else _serve_left
+	var show := left >= 0.0 and (_kind == "cj" or (_kind == "ceo" and _phase == "banquet"))
 	if _serve_clock == null:
 		if not show or _layer == null:
 			return
@@ -999,7 +1012,7 @@ func _paint_serve_clock() -> void:
 	if not show:
 		_serve_shown = -1
 		return
-	var whole := int(ceili(_serve_left))
+	var whole := int(ceili(left))
 	var view := get_viewport().get_visible_rect().size
 	var clock_w := 0.7417 * 0.45
 	var clock_h := 0.7292 * 0.45
@@ -1351,8 +1364,15 @@ func _show_cj_reward() -> void:
 	await _SUMMARY.present()
 	if not is_inside_tree() or _body == null:
 		return
-	_body.text = "\n".join(_cj_reward_lines)
-	_button("Return to the lobby", _leave)
+	if _rounds != null:
+		_rounds.call("start_cj_epilogue", self, _cj_reward_lines)
+	else:
+		cj_epilogue_done()
+
+
+func cj_epilogue_done() -> void:
+	if _phase == "reward":
+		_button("Return to the lobby", _leave)
 
 
 func _sync_cj_chat() -> void:
@@ -2719,6 +2739,13 @@ func _open_cj_sides() -> bool:
 	var boss := Vector3(-2.798, -60.0, 0.0)
 	var spot_a := _panda_world(boss + Vector3(0.0, -25.0, 0.0))
 	var spot_b := _panda_world(boss + Vector3(0.0, 25.0, 0.0))
+	# The Cogs come out from under him. Without a start they walked in from a
+	# far corner of the building, which took half a minute.
+	var under := _panda_world(boss)
+	for plan in [left, right]:
+		for cog in plan.get("active", []):
+			if cog is Dictionary:
+				cog["pos"] = [under.x, under.y, under.z]
 	var mine := ToonNet.peer_id()
 	var opened := _open_boss_side(left, side_a, 0, false, spot_a, 0.0, "cj")
 	if not side_b.is_empty():
