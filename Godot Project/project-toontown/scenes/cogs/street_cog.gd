@@ -13,6 +13,7 @@ const FROM_SKY := 6.5
 ## SuitTimings.fromSuitBuilding and DistributedSuit.STAND_OUTSIDE_DOOR.
 const FROM_BUILDING := 2.0
 const STAND_OUTSIDE := 2.5
+const NEAR_LANE := 6.0
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
 const GROUND_FRAME := 28
 const DEFAULT_FPS := 24.0
@@ -1202,9 +1203,12 @@ static func exit_span(door: Vector3, street: Vector3) -> Dictionary:
 		return {"start": door, "end": door, "yaw": 0.0}
 	var flat := delta / length
 	var outside := door + flat * STAND_OUTSIDE
+	outside.y = door.y
+	# An outhouse stands right beside the lane, so the walk ends on the lane.
+	if length > STAND_OUTSIDE and length < NEAR_LANE:
+		outside = street
 	var start := outside - flat * (WALK_SPEED * FROM_BUILDING)
 	start.y = door.y
-	outside.y = door.y
 	return {"start": start, "end": outside, "yaw": atan2(-flat.x, -flat.z)}
 
 

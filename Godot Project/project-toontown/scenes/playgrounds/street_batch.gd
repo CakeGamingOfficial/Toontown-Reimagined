@@ -438,6 +438,10 @@ static func _collect(node: Node, zone: Node3D, into_zone: Transform3D, job: Job,
 		return
 	if node != zone and _leave_alone(String(node.name)):
 		return
+	# The farm barn tunnel is 1.7 million triangles and has walls of its own.
+	# Folding it held Sleep Street still for eight seconds on the way in.
+	if node != zone and node.has_meta("no_solid"):
+		return
 	if node is MeshInstance3D and node != zone:
 		var mesh := node as MeshInstance3D
 		if mesh.visible and _take(mesh, into_zone, job):

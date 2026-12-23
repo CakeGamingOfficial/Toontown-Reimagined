@@ -81,7 +81,9 @@ static func barn_gate(line_top: String, line_bottom: String) -> Node3D:
 			model.scale = Vector3(_GATE_SCALE, _GATE_SCALE, _GATE_SCALE)
 			model.position = Vector3(0.0, -0.58 * _GATE_SCALE, 0.83 * _GATE_SCALE)
 			barn.add_child(model)
-			_mesh_solid(model)
+			# 1.7 million triangles. Making every one solid froze the way in, so
+			# the two sides and the lintel are plain boxes.
+			_gate_collision(barn)
 	# The larger arch shifts the signboard up without changing sign width.
 	var sign_lift := _CENTRAL_OPENING_SIGN_LIFT
 	if line_bottom == "":

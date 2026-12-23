@@ -26,6 +26,10 @@ const _STATE_PATH := "user://street_state.json"
 var _remembered := false
 var _dirty := false
 var _save_wait := 2.0
+## The save is put together one street per frame. All of them at once held the
+## server still for a moment, every time.
+var _save_left: Array = []
+var _save_text: Dictionary = {}
 ## Set while the Reload button is putting the same suits back. The street
 ## that is closing must not park an empty roster over them.
 var _keep_spawns := false
@@ -67,21 +71,6 @@ func _ready() -> void:
 	var group_ui: Node = load("res://scenes/toons/boarding_group.gd").new()
 	group_ui.name = "BoardingGroup"
 	add_child(group_ui)
-
-
-## Parked suits in one district. The live street adds the suits it is drawing.
-func suit_total(district: int = -1) -> int:
-	var want := district
-	if want < 0:
-		want = ToonNet.district_id()
-	var total := 0
-	for key in _streets:
-		if _district_of(String(key)) != want:
-			continue
-		var record: Dictionary = _streets[key]
-		var cogs: Array = record.get("cogs", [])
-		total += cogs.size()
-	return total
 
 
 func keep_actor(code: String, suit: Node) -> void:
@@ -480,6 +469,9 @@ func _publish_buildings() -> void:
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
 	# CogdoRatio 0.5 of the street's building quota. The taking cog is a Sellbot.
 	# FieldOfficeNumFloors is 1 game floor; CogdoLayout adds the executive battle.
+	# A lot marked narrow has a neighbor where the office's wide front would go.
+	if bool(picked.get("narrow", false)):
+		return
 	var plan: Dictionary = _plans.get(_key(district, slug), {})
 	var target := int(plan.get("target", 0))
 	if target <= 0:
@@ -657,18 +649,30 @@ func _process(delta: float) -> void:
 		_dirty = true
 	elif _live_suits() != null:
 		_dirty = true
+	if not _save_left.is_empty():
+		var next: Variant = _save_left.pop_back()
+		if _streets.has(next):
+			_save_text[next] = JSON.stringify(_pack(_streets[next]))
+		if _save_left.is_empty():
+			_write_state()
+			_save_wait = 2.0
+		return
 	if not _dirty:
 		return
 	_save_wait -= delta
 	if _save_wait > 0.0:
 		return
-	_write_state()
 	_dirty = false
-	_save_wait = 2.0
+	_save_text.clear()
+	_save_left = _streets.keys()
+	if _save_left.is_empty():
+		_write_state()
+		_save_wait = 2.0
 
 
 func _exit_tree() -> void:
 	if _remembered and ToonNet.is_authority():
+		_save_text.clear()
 		_write_state()
 
 
@@ -952,16 +956,33 @@ func _door_book(slug: String) -> Dictionary:
 	return book
 
 
+func _building_suits(cogs: Array) -> int:
+	var count := 0
+	for item in cogs:
+		if item is Dictionary and bool((item as Dictionary).get("building_suit", false)):
+			count += 1
+	return count
+
+
+## pointCollision. Two suits do not come out of one door on top of each other.
+func _exit_clear(exit: Vector3, cogs: Array) -> bool:
+	for item in cogs:
+		var cog: Dictionary = item
+		var at := _vec_at(cog, "position", Vector3.ZERO)
+		if bool(cog.get("from_building", false)):
+			at = _vec_at(cog, "exit", at)
+		if Vector2(at.x - exit.x, at.z - exit.z).length() < StreetSuits.EXIT_ROOM:
+			return false
+	return true
+
+
 func _queue_building_suits(record: Dictionary, points: Array, route: PackedInt32Array, cogs: Array) -> void:
 	var district := int(record.get("district", 1))
 	var slug := String(record.get("slug", ""))
 	var rows := _established(district, slug)
-	var target := int(float(rows.size()) * StreetSuits.SUIT_BUILDING_NUM_SUITS)
-	var have := 0
-	for item in cogs:
-		if item is Dictionary and bool((item as Dictionary).get("building_suit", false)):
-			have += 1
-	var burst := mini(int((target - have + 3) / 4), TOTAL_MAX_SUITS - suit_total(district))
+	var have := _building_suits(cogs)
+	var target := mini(int(float(rows.size()) * StreetSuits.SUIT_BUILDING_NUM_SUITS), TOTAL_MAX_SUITS - (cogs.size() - have))
+	var burst := int((target - have + 3) / 4)
 	while burst > 0:
 		if rows.is_empty():
 			return
@@ -975,6 +996,9 @@ func _queue_building_suits(record: Dictionary, points: Array, route: PackedInt32
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))
+		if not _exit_clear(exit, cogs):
+			burst -= 1
+			continue
 		var span := StreetCog.exit_span(_as_vec(door.get("pos", [])), exit)
 		var slot := _nearest_slot(points, route, exit)
 		var job := _fresh(cog, points, route, cogs)
@@ -1088,16 +1112,13 @@ func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: fl
 	record["upkeep"] = randf_range(10.0, 12.0)
 	var cogs: Array = record.get("cogs", [])
 	var desired := int(record.get("desired", record.get("count", 0)))
-	var deficit := desired - cogs.size()
 	var district := int(record.get("district", 1))
 	var slug := String(record.get("slug", ""))
-	var have_buildings := 0
-	for item in cogs:
-		if item is Dictionary and bool((item as Dictionary).get("building_suit", false)):
-			have_buildings += 1
-	var building_target := int(float(_established(district, slug).size()) * StreetSuits.SUIT_BUILDING_NUM_SUITS)
-	var reserved := maxi(building_target - have_buildings, 0)
-	var burst := mini(int((deficit + 3) / 4), TOTAL_MAX_SUITS - suit_total(district) - reserved)
+	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
+	# buildings apart, and each street has its own limit.
+	var from_buildings := _building_suits(cogs)
+	var target := mini(desired, TOTAL_MAX_SUITS - from_buildings)
+	var burst := int((target - (cogs.size() - from_buildings) + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district) else 0
 	while burst > 0 or county_take > 0:
 		var plan := claim_takeover(district, slug)
@@ -1672,7 +1693,8 @@ func _write_state() -> void:
 		return
 	var streets := {}
 	for key in _streets.keys():
-		streets[String(key)] = _pack(_streets[key])
+		streets[String(key)] = _save_text[key] if _save_text.has(key) else JSON.stringify(_pack(_streets[key]))
+	_save_text.clear()
 	var suits := _live_suits()
 	if suits != null and suits.has_method("capture_record"):
 		var live: Variant = suits.call("capture_record")
@@ -1684,7 +1706,7 @@ func _write_state() -> void:
 			# Leaving the street already parked this record. Don't replace it
 			# with the empty roster left behind after the suits were moved out.
 			if not slug.is_empty() and not streets.has(live_key):
-				streets[live_key] = _pack(record)
+				streets[live_key] = JSON.stringify(_pack(record))
 	var buildings := {}
 	for key in _blocks.keys():
 		var name := String(key)
@@ -1693,7 +1715,10 @@ func _write_state() -> void:
 		buildings[name] = _pack(_blocks[key])
 	if streets.is_empty() and buildings.is_empty():
 		return
-	_SAFE.write(_STATE_PATH, JSON.stringify({"streets": streets, "buildings": buildings}))
+	var parts: PackedStringArray = []
+	for key in streets:
+		parts.append(JSON.stringify(key) + ":" + String(streets[key]))
+	_SAFE.write(_STATE_PATH, "{\"streets\":{" + ",".join(parts) + "},\"buildings\":" + JSON.stringify(buildings) + "}")
 
 
 func _unpack_street(raw: Dictionary) -> Dictionary:

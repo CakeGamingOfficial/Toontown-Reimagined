@@ -6223,6 +6223,10 @@ func _walk_tunnels(node: Node) -> void:
 		var from_zone := _zone_above(node)
 		if from_zone < 1000 and node.has_meta("link_from_zone"):
 			from_zone = int(node.get_meta("link_from_zone"))
+		# Sleep Street is a copy of Lullaby Lane and keeps its cell numbers. Leaving
+		# by those, the far side looks for a tunnel from Lullaby Lane.
+		if _LINKS.zone_for_scene(_scene_path()) == 9300:
+			from_zone = 9300
 		if origin != null and scene != "" and from_zone >= 1000:
 			_LINKS.request_scene(scene)
 			_tunnels.append({

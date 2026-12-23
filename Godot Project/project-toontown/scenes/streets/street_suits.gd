@@ -12,8 +12,11 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 ## record. They do not pick DNA themselves.
 
 const DEPTS: PackedStringArray = ["c", "l", "m", "s"]
+## Every street has a planner of its own, so this is the most one street can hold.
 const TOTAL_MAX_SUITS := 50
 const SUIT_BUILDING_NUM_SUITS := 1.5
+## How far the nearest Cog must be before another walks out of a door.
+const EXIT_ROOM := 12.0
 ## SuitHoodInfo min and max for each street zone.
 const HOOD := {
 	1100: Vector2i(1, 5),
@@ -31,6 +34,7 @@ const HOOD := {
 	5100: Vector2i(1, 5),
 	5200: Vector2i(1, 5),
 	5300: Vector2i(1, 5),
+	7100: Vector2i(5, 15),
 	9100: Vector2i(1, 5),
 	9200: Vector2i(1, 5),
 	9300: Vector2i(1, 5),
@@ -66,6 +70,7 @@ const STREETS := {
 	"sleet_street": "res://assets/neighborhoods/the_burrrgh/streets/sleet_street_suits.json",
 	"walrus_way": "res://assets/neighborhoods/the_burrrgh/streets/walrus_way_suits.json",
 	"polar_place": "res://assets/neighborhoods/the_burrrgh/streets/polar_place_suits.json",
+	"barnyard_boulevard": "res://assets/neighborhoods/funny_farm/streets/barnyard_boulevard_suits.json",
 	"pajama_place": "res://assets/neighborhoods/donalds_dreamland/streets/pajama_place_suits.json",
 	"lullaby_lane": "res://assets/neighborhoods/donalds_dreamland/streets/lullaby_lane_suits.json",
 	"sleep_street": "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_suits.json",
@@ -1190,13 +1195,10 @@ func _park() -> void:
 
 
 func _authorize() -> void:
-	var have_buildings := _count_building_suits()
-	var building_target := int(float(established_suit_buildings()) * SUIT_BUILDING_NUM_SUITS)
-	var reserved := maxi(building_target - have_buildings, 0)
-	var room := TOTAL_MAX_SUITS - reserved - _district_used()
-	var deficit := _desired - (_living + _queue.size())
-	var burst := int((deficit + 3) / 4)
-	burst = mini(burst, room)
+	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
+	# buildings apart. A street with buildings is busier, not the same.
+	var target := mini(_desired, TOTAL_MAX_SUITS - _count_building_suits())
+	var burst := int((target - _fly_in_suits() + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district_id) else 0
 	while burst > 0 or county_take > 0:
 		var traffic := get_node_or_null("/root/StreetTraffic")
@@ -1231,7 +1233,7 @@ func _authorize() -> void:
 		_queue.append(job)
 		if burst > 0:
 			burst -= 1
-	if _living + _queue.size() >= _desired:
+	if _fly_in_suits() >= _desired:
 		_refilling = false
 	_queue_building_suits()
 
@@ -1255,10 +1257,8 @@ func _load_doors() -> void:
 
 func _queue_building_suits() -> void:
 	var rows := _established_rows()
-	var target := int(float(rows.size()) * SUIT_BUILDING_NUM_SUITS)
-	var have := _count_building_suits()
-	var burst := int((target - have + 3) / 4)
-	burst = mini(burst, TOTAL_MAX_SUITS - _district_used())
+	var target := mini(int(float(rows.size()) * SUIT_BUILDING_NUM_SUITS), TOTAL_MAX_SUITS - _fly_in_suits())
+	var burst := int((target - _count_building_suits() + 3) / 4)
 	while burst > 0:
 		var row := _pick_established(rows)
 		if row.is_empty():
@@ -1273,6 +1273,9 @@ func _queue_building_suits() -> void:
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))
+		if not _exit_clear(exit):
+			burst -= 1
+			continue
 		var span := StreetCog.exit_span(_as_vec(door.get("pos", [])), exit)
 		var net_id := ToonNet.next_id()
 		cog["do_id"] = net_id
@@ -1293,6 +1296,21 @@ func _queue_building_suits() -> void:
 			"yaw": span["yaw"],
 		})
 		burst -= 1
+
+
+## pointCollision. Two suits do not come out of one door on top of each other.
+func _exit_clear(exit: Vector3) -> bool:
+	var spots: Array[Vector3] = []
+	for child in get_children():
+		if child is Node3D and child.has_method("capture"):
+			spots.append((child as Node3D).global_position)
+	for job in _queue:
+		if bool(job.get("building_suit", false)):
+			spots.append(_as_vec(job.get("exit", [])))
+	for at in spots:
+		if Vector2(at.x - exit.x, at.z - exit.z).length() < EXIT_ROOM:
+			return false
+	return true
 
 
 func _return_door(track: String, fallback: Dictionary) -> Dictionary:
@@ -1342,6 +1360,11 @@ func _pick_established(rows: Array) -> Dictionary:
 	if open.is_empty():
 		return {}
 	return open[randi() % open.size()]
+
+
+## numFlyInSuits. Everything that did not walk out of a cog building.
+func _fly_in_suits() -> int:
+	return maxi(_living + _queue.size() - _count_building_suits(), 0)
 
 
 func _count_building_suits() -> int:
@@ -1402,14 +1425,6 @@ func _nudge() -> void:
 	elif wanted > _street_max:
 		_adjust = _street_max - _base
 	_desired = _base + _adjust
-
-
-func _district_used() -> int:
-	var other := 0
-	var traffic := get_node_or_null("/root/StreetTraffic")
-	if traffic != null and traffic.has_method("suit_total"):
-		other = int(traffic.call("suit_total"))
-	return other + _living + _queue.size()
 
 
 func _take_suit(cog: Dictionary) -> Node3D:
@@ -1564,7 +1579,7 @@ func _cog_in_battle(suit: Node) -> bool:
 
 func _on_departed(suit: Node) -> void:
 	_living = maxi(_living - 1, 0)
-	if _refilling and _living + _queue.size() < _desired:
+	if _refilling and _fly_in_suits() < _desired:
 		_upkeep = 0.0
 	if not is_instance_valid(suit) or bool(suit.get_meta("discard", false)):
 		return
@@ -1573,7 +1588,7 @@ func _on_departed(suit: Node) -> void:
 	suit.set_meta("pooled", true)
 	var code := str(suit.get("cog_code"))
 	var traffic := get_node_or_null("/root/StreetTraffic")
-	if traffic != null and traffic.has_method("keep_actor") and int(traffic.call("suit_total", district_id)) + _pool_size() < TOTAL_MAX_SUITS:
+	if traffic != null and traffic.has_method("keep_actor") and _pool_size() < TOTAL_MAX_SUITS:
 		traffic.call("keep_actor", code, suit)
 		return
 	var waiting: Array = _pool.get(code, [])

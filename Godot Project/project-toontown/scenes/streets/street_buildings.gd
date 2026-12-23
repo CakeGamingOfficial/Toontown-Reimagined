@@ -212,6 +212,7 @@ static func plan_one(blocks: Array, tracks: Array, levels: Array, used: Dictiona
 		"title": String(chosen.get("title", "")),
 		"level": level,
 		"pos": chosen.get("pos", []),
+		"narrow": bool(chosen.get("narrow", false)),
 	}
 
 

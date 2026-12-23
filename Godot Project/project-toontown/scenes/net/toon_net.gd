@@ -43,6 +43,12 @@ var _parent := 1
 var _welcome := false
 var _role := "offline"
 var _states: Dictionary = {}
+## Which street's Cogs each player is sent. The server keeps one per player, and
+## a client remembers the one it asked for.
+var _street_watch: Dictionary = {}
+var _watching := ""
+var _street_sent: Dictionary = {}
+const _STREET_STEP := "step:"
 var _peers: Dictionary = {}
 ## Peer id to the toon's permanent avId. The bank row outlives the connection.
 var _avatars: Dictionary = {}
@@ -1032,8 +1038,72 @@ func _store(channel: String, state: Dictionary) -> void:
 	if _role == "host" and channel.begins_with("toon:"):
 		_ensure_toon_puppet(channel, packed)
 	state_changed.emit(channel)
-	if _role == "host":
-		_receive_state.rpc(channel, packed)
+	if _role != "host":
+		return
+	if _street_cogs(channel):
+		# Only the players on that street see those Cogs. Every street going to
+		# every player is most of the traffic once the streets are full.
+		var step := _street_step(channel, packed)
+		for peer in _street_watch:
+			if String(_street_watch[peer]) == channel and _peers.has(peer):
+				_receive_state.rpc_id(int(peer), _STREET_STEP + channel, step)
+		return
+	_receive_state.rpc(channel, packed)
+
+
+## The Cogs that turned a corner, landed or left since the last send. A player
+## who steps onto the street gets the whole list first, then only these.
+func _street_step(channel: String, packed: Dictionary) -> Dictionary:
+	var before: Dictionary = _street_sent.get(channel, {})
+	var now := {}
+	var rows: Array = []
+	for item in packed.get("rows", []):
+		if not (item is Dictionary):
+			continue
+		var row: Dictionary = item
+		var id := int(row.get("do_id", 0))
+		var sig := "%s:%s:%s:%s:%s" % [row.get("phase", -1), row.get("pathed", false), row.get("slot", 0), row.get("edges", 0), row.get("take_stage", "")]
+		now[id] = sig
+		if String(before.get(id, "")) != sig:
+			rows.append(row)
+	var gone: Array = []
+	for id in before:
+		if not now.has(id):
+			gone.append(id)
+	_street_sent[channel] = now
+	return {"rows": rows, "gone": gone}
+
+
+func _apply_street_step(channel: String, step: Dictionary) -> void:
+	var fresh := {}
+	for item in step.get("rows", []):
+		if item is Dictionary:
+			fresh[int((item as Dictionary).get("do_id", 0))] = item
+	var gone: Array = step.get("gone", [])
+	var rows: Array = []
+	for item in (_states.get(channel, {}) as Dictionary).get("rows", []):
+		if not (item is Dictionary):
+			continue
+		var id := int((item as Dictionary).get("do_id", 0))
+		if gone.has(id):
+			continue
+		if fresh.has(id):
+			rows.append(fresh[id])
+			fresh.erase(id)
+		else:
+			rows.append(item)
+	rows.append_array(fresh.values())
+	_states[channel] = {"rows": rows}
+	state_changed.emit(channel)
+
+
+## "suits:<district>:<street>". Factories, mints and offices have boards of
+## their own and still go to everyone.
+func _street_cogs(channel: String) -> bool:
+	if not channel.begins_with("suits:"):
+		return false
+	var slug := channel.get_slice(":", 2)
+	return load("res://scenes/streets/street_suits.gd").STREETS.has(slug)
 
 
 func _where_text() -> String:
@@ -2881,9 +2951,30 @@ func _request_suits(district: int, slug: String, peer := 0) -> void:
 			traffic.call("ensure", district, slug, who)
 		if traffic != null and traffic.has_method("ensure_buildings"):
 			traffic.call("ensure_buildings", district, slug)
+		var channel := "suits:%d:%s" % [district, slug]
+		if peer > 0 and _peers.has(peer) and _street_cogs(channel) and String(_street_watch.get(peer, "")) != channel:
+			_street_watch[peer] = channel
+			if _states.has(channel):
+				_receive_state.rpc_id(peer, channel, _states[channel])
 		return
 	if _role == "client":
+		var wanted := "suits:%d:%s" % [district, slug]
+		if wanted != _watching and _street_cogs(wanted):
+			# What is left from the last visit is where those Cogs used to be.
+			_watching = wanted
+			_states.erase(wanted)
 		_request_street.rpc_id(1, district, slug)
+
+
+## A street can take longer to load than the 5 seconds the link waits by default,
+## and the player was dropped on the way in.
+func _be_patient(id: int) -> void:
+	var link := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if link == null:
+		return
+	var other := link.get_peer(id)
+	if other != null:
+		other.set_timeout(32, 30000, 60000)
 
 
 func _on_peer(id: int) -> void:
@@ -2891,6 +2982,7 @@ func _on_peer(id: int) -> void:
 	# Those welcome calls are authority-only, so a client must not send them.
 	if not multiplayer.is_server():
 		return
+	_be_patient(id)
 	_peers[id] = _here
 	_recount()
 	if _dedicated:
@@ -2900,6 +2992,8 @@ func _on_peer(id: int) -> void:
 	_publish_clock()
 	_receive_districts.rpc_id(id, _pack_rows())
 	for channel in _states.keys():
+		if _street_cogs(String(channel)):
+			continue
 		var state: Dictionary = _states[channel]
 		_receive_state.rpc_id(id, String(channel), state)
 	_join_result.rpc_id(id, _here, "")
@@ -2911,6 +3005,7 @@ func _on_peer(id: int) -> void:
 func _on_peer_gone(id: int) -> void:
 	var who := _peer_label(id)
 	_peers.erase(id)
+	_street_watch.erase(id)
 	_avatars.erase(id)
 	_recount()
 	if _dedicated:
@@ -2953,6 +3048,7 @@ func _print_move(peer: int, previous: int, id: int) -> void:
 
 
 func _on_connected() -> void:
+	_be_patient(1)
 	_lost = false
 	_launch_joined = true
 	_role = "client"
@@ -3194,6 +3290,9 @@ func _join_result(id: int, reason: String) -> void:
 	districts_changed.emit()
 	district_seated.emit(id)
 	claim_toon()
+	# After a dropped connection the server no longer knows which street this is.
+	if _watching != "":
+		_request_street.rpc_id(1, int(_watching.get_slice(":", 1)), _watching.get_slice(":", 2))
 
 
 @rpc("authority", "reliable")
@@ -3213,6 +3312,9 @@ func _receive_districts(rows: Array) -> void:
 @rpc("authority", "reliable")
 func _receive_state(channel: String, state: Dictionary) -> void:
 	if is_authority():
+		return
+	if channel.begins_with(_STREET_STEP):
+		_apply_street_step(channel.trim_prefix(_STREET_STEP), state)
 		return
 	_states[channel] = state
 	if channel == "clock":

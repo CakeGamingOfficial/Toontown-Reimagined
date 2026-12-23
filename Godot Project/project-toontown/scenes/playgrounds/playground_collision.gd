@@ -101,6 +101,8 @@ func _add_collision(node: Node) -> void:
 		return
 	if "sky" in node.name.to_lower():
 		return
+	if node.has_meta("no_solid"):
+		return
 	if node is MeshInstance3D:
 		_collide_mesh(node as MeshInstance3D)
 	for child in node.get_children():
