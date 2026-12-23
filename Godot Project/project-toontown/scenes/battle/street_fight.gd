@@ -48,6 +48,11 @@ var _asking := false
 var _ask_seq := -1
 var _pending := Vector2i(-1, -1)
 var _draft_target := -999
+## The cog this toon has already sent a gag at, until the round starts.
+var _sent_cog := -1
+var _ring: MeshInstance3D
+var _ring_cog := -1
+var _ring_age := 0.0
 var _need_target := false
 var _sos_toons := false
 var _sent_seq := -1
@@ -161,6 +166,7 @@ func _process(delta: float) -> void:
 	_ask_wait = maxf(_ask_wait - delta, 0.0)
 	if _dying:
 		_place_cog_cards([])
+		_show_ring(delta, false)
 		return
 	if _running_home:
 		return
@@ -181,6 +187,7 @@ func _process(delta: float) -> void:
 				_apply_my_reward(item)
 	_settle_entrances()
 	_place_cog_cards(rows)
+	_show_ring(delta, mine)
 	_release_idle(rows)
 	_keep_flee_pins(delta)
 	if not mine:
@@ -602,8 +609,66 @@ func _unhandled_input(event: InputEvent) -> void:
 	var slot := _cog_slot_at(click.position)
 	if slot < 0:
 		return
+	# The same click a gag button makes.
+	ToonGui.play_sfx(self, ToonGui.CLICK_SFX)
+	_ring_age = 0.0
 	_on_target(slot)
 	get_viewport().set_input_as_handled()
+
+
+## The cog this toon is aiming at right now. -1 for none, for a gag that hits
+## the whole group, and for one that goes to a toon.
+func _aimed_cog() -> int:
+	if String(_fight.get("state", "")) != "input" or not _has_toon(_fight, ToonNet.peer_id()):
+		return -1
+	if _sent_seq == int(_fight.get("seq", 0)):
+		return _sent_cog
+	if _menu == null or not _menu.hold_choices or not _asking or _draft_target < 0:
+		return -1
+	return -1 if _draft_targets_toons(_pending.x, _pending.y) else _draft_target
+
+
+## A gold ring on the ground around that cog. It jumps out when the cog is
+## clicked and then breathes slowly.
+func _show_ring(delta: float, mine: bool) -> void:
+	var aimed := _aimed_cog() if mine else -1
+	var cog: Node3D = null
+	if aimed >= 0:
+		cog = _cog_node(aimed) as Node3D
+	if cog == null or not cog.is_visible_in_tree():
+		_ring_cog = -1
+		if _ring != null and is_instance_valid(_ring):
+			_ring.visible = false
+		return
+	if _ring == null or not is_instance_valid(_ring):
+		_ring = _make_ring()
+		add_child(_ring)
+	if _ring_cog != aimed:
+		_ring_cog = aimed
+		_ring_age = 0.0
+	_ring_age += delta
+	var pop := 1.0 + 0.5 * maxf(1.0 - _ring_age / 0.25, 0.0)
+	var breathe := 1.0 + 0.05 * sin(_ring_age * 5.0)
+	_ring.visible = true
+	_ring.global_position = cog.global_position + Vector3(0.0, 0.12, 0.0)
+	_ring.scale = Vector3(pop * breathe, 1.0, pop * breathe)
+
+
+func _make_ring() -> MeshInstance3D:
+	var shape := TorusMesh.new()
+	shape.inner_radius = 1.45
+	shape.outer_radius = 1.85
+	shape.rings = 40
+	shape.ring_segments = 6
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.albedo_color = Color(1.0, 0.82, 0.1)
+	shape.material = look
+	var ring := MeshInstance3D.new()
+	ring.name = "TargetRing"
+	ring.mesh = shape
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
 
 
 func _cog_slot_at(mouse: Vector2) -> int:
@@ -807,6 +872,7 @@ func _loadout() -> ToonLoadout:
 @warning_ignore("shadowed_global_identifier")
 func _send(track: int, level: int, target: int, exp: int) -> void:
 	_sent_seq = int(_fight.get("seq", _ask_seq))
+	_sent_cog = -1 if _draft_targets_toons(track, level) else target
 	_need_target = false
 	_hud.hide_choose()
 	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, exp)
@@ -1655,6 +1721,8 @@ func _show_cog_health(suit: Dictionary, cog: Node) -> void:
 func _place_cog_cards(rows: Array) -> void:
 	var seen: Dictionary = {}
 	var picking := _menu != null and _menu.visible
+	var aimed := _aimed_cog()
+	var numbers := preload("res://scenes/shticker/ui_settings.gd").cog_cards_on()
 	var view := get_viewport()
 	var camera: Camera3D = view.get_camera_3d() if view != null else null
 	var root: Control = null
@@ -1696,12 +1764,15 @@ func _place_cog_cards(rows: Array) -> void:
 				title += " v2.0"
 			(card.get_node("Level") as Label).text = title
 			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
+			(card.get_node("Hp") as Label).visible = numbers
+			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
 			var ratio := clampf(float(hp) / float(maximum), 0.0, 1.0)
 			var light := card.get_node("Light") as Panel
 			var light_box: Variant = light.get_meta("bulb", null)
 			if light_box is StyleBoxFlat:
 				(light_box as StyleBoxFlat).bg_color = _cog_light_color(ratio)
 			_show_cog_face(card, String(suit.get("code", "")))
+			_mark_card(card, cog_id == aimed)
 			card.visible = true
 			var screen := camera.unproject_position(point)
 			card.position = screen - Vector2(card.size.x * 0.5, card.size.y + 8.0)
@@ -1733,7 +1804,10 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.55, 0.55, 0.58, 0.78)
 	box.set_corner_radius_all(18)
+	box.border_color = Color(1.0, 0.82, 0.1)
 	card.add_theme_stylebox_override("panel", box)
+	card.set_meta("box", box)
+	card.pivot_offset = card.size * 0.5
 	var light := Panel.new()
 	light.name = "Light"
 	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1780,9 +1854,31 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(hp_label, Color(0.08, 0.08, 0.1), 28, Color(1, 1, 1, 0.35), 1)
 	card.add_child(hp_label)
+	var tag := Label.new()
+	tag.name = "Target"
+	tag.text = "TARGET"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag.position = Vector2(12, 6)
+	tag.size = Vector2(94, 22)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.visible = false
+	ToonGui.style_label(tag, Color(1.0, 0.86, 0.15), 18, Color(0.1, 0.08, 0.0), 5)
+	card.add_child(tag)
 	root.add_child(card)
 	_cog_cards[cog_id] = card
 	return card
+
+
+## The card of the cog being aimed at gets a gold edge, a tag, and a little more size.
+func _mark_card(card: Control, on: bool) -> void:
+	var box: Variant = card.get_meta("box", null)
+	if box is StyleBoxFlat:
+		(box as StyleBoxFlat).set_border_width_all(6 if on else 0)
+		(box as StyleBoxFlat).bg_color = Color(0.72, 0.7, 0.6, 0.92) if on else Color(0.55, 0.55, 0.58, 0.78)
+	(card.get_node("Target") as Label).visible = on
+	card.scale = Vector2(1.12, 1.12) if on else Vector2.ONE
+	card.z_index = 1 if on else 0
 
 
 func _cog_light_color(ratio: float) -> Color:

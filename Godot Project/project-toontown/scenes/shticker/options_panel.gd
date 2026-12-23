@@ -59,6 +59,8 @@ var _gag_caption: Label
 var _gag_toggle: TextureButton
 var _play_caption: Label
 var _play_toggle: TextureButton
+var _cards_caption: Label
+var _cards_toggle: TextureButton
 var _custom_menu: Control
 var _custom_card: Panel
 var _custom_title: Label
@@ -271,41 +273,50 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		top += menu_h + page_size.y * 0.012
 	var room := maxf(action_y - top - page_size.y * 0.015, 1.0)
 	if _play_caption != null:
-		var play_h := minf(room, 52.0)
+		var play_h := minf(room * 0.5, 52.0)
 		_play_caption.position = Vector2(0, top)
 		_play_caption.size = Vector2(page_size.x * 0.62, play_h)
 		ToonGui.style_label(_play_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_play_toggle, Vector2(page_size.x * 0.66, top + play_h * 0.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
-	var row_h := minf(room / float(maxi(_bind_buttons.size(), 1)), 36.0)
+		_cards_caption.position = Vector2(0, top + play_h)
+		_cards_caption.size = Vector2(page_size.x * 0.62, play_h)
+		ToonGui.style_label(_cards_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_cards_toggle, Vector2(page_size.x * 0.66, top + play_h * 1.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
+	var bind_rows := ceili(float(_bind_buttons.size()) * 0.5)
+	var row_h := minf(room / float(maxi(bind_rows, 1)), 36.0)
 	for index in _bind_buttons.size():
-		var y := top + float(index) * row_h
+		var x := 0.0 if index < bind_rows else page_size.x * 0.5
+		var y := top + float(index % maxi(bind_rows, 1)) * row_h
 		var caption := _bind_captions[index]
-		caption.position = Vector2(0, y)
-		caption.size = Vector2(page_size.x * 0.46, row_h)
+		caption.position = Vector2(x, y)
+		caption.size = Vector2(page_size.x * 0.25, row_h)
 		ToonGui.style_label(caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		var button := _bind_buttons[index]
-		button.position = Vector2(page_size.x * 0.52, y + row_h * 0.12)
-		button.size = Vector2(page_size.x * 0.28, row_h * 0.76)
+		button.position = Vector2(x + page_size.x * 0.27, y + row_h * 0.12)
+		button.size = Vector2(page_size.x * 0.21, row_h * 0.76)
 		var key_name := button.get_child(0) as Label
 		ToonGui.style_label(key_name, Color(0.1, 0.1, 0.12), _pill_px(row_h * 0.76, body_px), Color(0, 0, 0, 0), 0)
 	var restore_h := minf(36.0, room * 0.1)
 	var pad_room := maxf(room - restore_h - page_size.y * 0.008, 1.0)
-	var pad_h := minf(pad_room / float(maxi(_pad_buttons.size(), 1)), 36.0)
+	# Two columns. A single list no longer fits above the buttons under it.
+	var pad_rows := ceili(float(_pad_buttons.size()) * 0.5)
+	var pad_h := minf(pad_room / float(maxi(pad_rows, 1)), 36.0)
 	for index in _pad_buttons.size():
-		var pad_y := top + float(index) * pad_h
+		var pad_x := 0.0 if index < pad_rows else page_size.x * 0.5
+		var pad_y := top + float(index % maxi(pad_rows, 1)) * pad_h
 		var pad_px := mini(body_px, maxi(int(pad_h * 0.72), 11))
 		var pad_caption := _pad_captions[index]
-		pad_caption.position = Vector2(0, pad_y)
-		pad_caption.size = Vector2(page_size.x * 0.46, pad_h)
+		pad_caption.position = Vector2(pad_x, pad_y)
+		pad_caption.size = Vector2(page_size.x * 0.25, pad_h)
 		ToonGui.style_label(pad_caption, Color(0.1, 0.1, 0.1), pad_px, Color(0, 0, 0, 0), 0)
 		var pad_button := _pad_buttons[index]
-		pad_button.position = Vector2(page_size.x * 0.52, pad_y + pad_h * 0.12)
-		pad_button.size = Vector2(page_size.x * 0.34, pad_h * 0.76)
+		pad_button.position = Vector2(pad_x + page_size.x * 0.27, pad_y + pad_h * 0.12)
+		pad_button.size = Vector2(page_size.x * 0.21, pad_h * 0.76)
 		var pad_name := pad_button.get_child(0) as Label
 		pad_name.clip_text = true
 		ToonGui.style_label(pad_name, Color(0.1, 0.1, 0.12), _pill_px(pad_h * 0.76, pad_px), Color(0, 0, 0, 0), 0)
 	if _pad_restore != null:
-		var restore_y := top + float(_pad_buttons.size()) * pad_h
+		var restore_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
 		var restore_box := Vector2(page_size.x * 0.34, maxf(restore_h * 0.86, 22.0))
 		var restore_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
 		_place_pill(_pad_restore, Vector2(page_size.x * 0.52, restore_y), restore_box, restore_px)
@@ -314,7 +325,7 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		if restore_name != null:
 			restore_name.clip_text = true
 	if _pad_clear != null:
-		var clear_y := top + float(_pad_buttons.size()) * pad_h
+		var clear_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
 		var clear_box := Vector2(page_size.x * 0.28, maxf(restore_h * 0.86, 22.0))
 		var clear_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
 		_place_pill(_pad_clear, Vector2(page_size.x * 0.18, clear_y), clear_box, clear_px)
@@ -517,6 +528,8 @@ func _show_group() -> void:
 	if _play_caption != null:
 		_play_caption.visible = play
 		_play_toggle.visible = play
+		_cards_caption.visible = play
+		_cards_toggle.visible = play
 	if not ui and _custom_menu != null:
 		_custom_menu.visible = false
 	for index in _color_captions.size():
@@ -673,10 +686,24 @@ func _play_row() -> void:
 	_play_toggle = _pill("On")
 	_play_toggle.pressed.connect(_toggle_gag_lock)
 	_page.add_child(_play_toggle)
+	_cards_caption = Label.new()
+	_cards_caption.text = "Cog Health Numbers"
+	_cards_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cards_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cards_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_cards_caption)
+	_cards_toggle = _pill("On")
+	_cards_toggle.pressed.connect(_toggle_cog_cards)
+	_page.add_child(_cards_toggle)
 
 
 func _toggle_gag_lock() -> void:
 	_UI.set_gag_lock_on(not _UI.gag_lock_on())
+	_paint_ui()
+
+
+func _toggle_cog_cards() -> void:
+	_UI.set_cog_cards_on(not _UI.cog_cards_on())
 	_paint_ui()
 
 
@@ -701,6 +728,7 @@ func _paint_ui() -> void:
 	_paint_switch(_ui_toggle, _UI.tracker_on())
 	_paint_switch(_discord_toggle, _UI.discord_on())
 	_paint_switch(_play_toggle, _UI.gag_lock_on())
+	_paint_switch(_cards_toggle, _UI.cog_cards_on())
 	if _gag_toggle == null:
 		return
 	var gag_label := _gag_toggle.get_child(0) as Label

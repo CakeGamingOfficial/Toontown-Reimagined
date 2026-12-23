@@ -41,6 +41,7 @@ const _CORP_TINT := Color(0.863, 0.776, 0.769)
 const _SALES_TINT := Color(0.843, 0.745, 0.745)
 const _LEGAL_TINT := Color(0.749, 0.776, 0.824)
 const _MONEY_TINT := Color(0.749, 0.769, 0.749)
+const _BEAN := preload("res://assets/gui/quests/jellybean.png")
 const _SHOPS := "res://assets/interiors/shops/shops.json"
 ## A finished task tints the scroll lightGreen and the headline (0, 0.3, 0).
 const _LIGHT_GREEN := Color(0.784, 1.0, 0.863)
@@ -65,6 +66,9 @@ var _reward_text := ""
 var _choosing := false
 ## QuestBookPoster shrinks the body type. The choice card and the briefing keep the full poster.
 var _journal := false
+## The jellybeans this task pays, on the right side of the scroll.
+var _bean: TextureRect
+var _beans: Label
 var _return: Label
 var _left_name: Label
 var _right_name: Label
@@ -188,6 +192,17 @@ func _init() -> void:
 	_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_reward.visible = false
+	_bean = TextureRect.new()
+	_bean.texture = _BEAN
+	_bean.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bean.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_bean.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_bean.mouse_filter = MOUSE_FILTER_IGNORE
+	_bean.visible = false
+	add_child(_bean)
+	_beans = _label()
+	_beans.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_beans.visible = false
 	_quest_id = _label()
 	_quest_id.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quest_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -204,6 +219,7 @@ func layout(card: Vector2) -> void:
 	_place_tracking(card)
 	_badge.size = card * Vector2(26.0 / 230.0, 26.0 / 180.0)
 	_place_quest_id(card)
+	_place_beans(card)
 	_badge_box.set_corner_radius_all(maxi(int(_badge.size.x * 0.5), 1))
 	_count.position = Vector2.ZERO
 	_count.size = _badge.size
@@ -299,6 +315,10 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_quest_id.visible = quest_id > 0
 	_reward_text = String(task.get("reward_line", ""))
 	_reward.text = _reward_text
+	var beans := int(task.get("bonus_beans", 0))
+	_beans.text = str(beans)
+	_beans.visible = beans > 0
+	_bean.visible = beans > 0
 	_complete = bool(task.get("ready", false))
 	var goal := int(task.get("goal", 1))
 	var done := mini(maxi(int(task.get("progress", 0)), 0), goal)
@@ -981,6 +1001,20 @@ func _place_quest_id(card: Vector2) -> void:
 	if _quest_id.visible:
 		badge_x = (origin.x + text_w + card.x * (6.0 / 230.0)) / card.x
 	_badge.position = Vector2(card.x * badge_x, card.y * (28.0 / 180.0))
+
+
+## The jellybean and its number stand in the empty strip to the right of the
+## pictures. The widest card, with two pictures, ends just short of it.
+func _place_beans(card: Vector2) -> void:
+	var middle := card.x * 0.882
+	var icon := Vector2(card.x * 0.115, card.y * 0.125)
+	_bean.position = Vector2(middle - icon.x * 0.5, card.y * 0.215)
+	_bean.size = icon
+	var px := maxi(int(card.y * 0.038 / 0.58), 9)
+	ToonGui.style_label(_beans, _INK, px, Color(0, 0, 0, 0), 0)
+	_beans.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_beans.position = Vector2(middle - card.x * 0.08, card.y * 0.335)
+	_beans.size = Vector2(card.x * 0.16, float(px) * 1.4)
 
 
 func _place_tracking(card: Vector2) -> void:

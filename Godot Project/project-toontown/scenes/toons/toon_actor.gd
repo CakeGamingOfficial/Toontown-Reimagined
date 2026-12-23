@@ -477,6 +477,8 @@ const _WALK_SPEED := 0.5
 ## Toon.setSpeed: forward at RunCutOff plays the run loop. Walking, backing
 ## up, and turning in place play the walk loop.
 const _RUN_CUTOFF := 8.0
+## The normal forward speed, which the run clip was made for.
+const _RUN_SPEED := 20.0
 const _WALK_STEPS := "res://assets/audio/sfx/AV_footstep_walkloop.mp3"
 const _RUN_STEPS := "res://assets/audio/sfx/AV_footstep_runloop.mp3"
 
@@ -581,7 +583,8 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 	# Toon.setSpeed. RunCutOff and above is the run loop. Slower forward
 	# motion, backing up, and turning in place stay on the walk loop.
 	if forward_speed >= _RUN_CUTOFF:
-		if _play_bank("run", 1.0, delta):
+		# With Run on, the feet keep up with the ground.
+		if _play_bank("run", clampf(forward_speed / _RUN_SPEED, 1.0, 1.4), delta):
 			return
 		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, 1.0, delta)
 	elif forward_speed > _WALK_SPEED:

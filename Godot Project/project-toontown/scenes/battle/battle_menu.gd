@@ -107,6 +107,7 @@ var _slots: Array[TextureButton] = []
 var _icons: Array[TextureRect] = []
 var _counts: Array[Label] = []
 var _total: Label
+var _info_rect := Rect2()
 var _detail_icon: TextureRect
 var _detail_name: Label
 var _detail_amount: Label
@@ -423,7 +424,8 @@ func _layout() -> void:
 		tallest = float(deepest) * well + float(maxi(deepest - 1, 0)) * step
 	var name_h := clampf(name_w * 0.42, 26.0, 36.0)
 	var xp_h := clampf(name_w * 0.28, 16.0, 22.0)
-	var strip_y := view.y - margin - name_h - xp_h
+	# The gag bar sits right on the bottom edge of the screen.
+	var strip_y := view.y - name_h - xp_h
 	var room := strip_y - 40.0
 	if tallest > room and tallest > 0.0:
 		var scale := room / tallest
@@ -438,7 +440,7 @@ func _layout() -> void:
 	var info_h := 78.0
 	var info_y := popup_top - 6.0 - info_h
 	_dock.position = Vector2(lane_left, strip_y)
-	_dock.size = Vector2(maxf(lane_right - lane_left, 1.0), view.y - margin - strip_y)
+	_dock.size = Vector2(maxf(lane_right - lane_left, 1.0), view.y - strip_y)
 	var row_x := lane_left + maxf((lane_w - tracks_w) * 0.5, 0.0)
 	var column_x: Array[float] = []
 	column_x.resize(ToonLoadout.TRACK_COUNT)
@@ -481,7 +483,12 @@ func _layout() -> void:
 		skill.size = back.size
 		skill.z_index = 2
 		skill.clip_text = true
-		ToonGui.style_label(skill, Color.WHITE, maxi(int(xp_h * 0.72), 10), Color(0.05, 0.08, 0.14), 2)
+		# A maxed track reads 10500 / 10500, which was cut off at both ends.
+		var skill_px := maxi(int(xp_h * 0.72), 10)
+		var skill_w := ToonGui.font().get_string_size(skill.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, skill_px).x
+		if skill_w > name_w - 6.0:
+			skill_px = maxi(int(float(skill_px) * (name_w - 6.0) / skill_w), 8)
+		ToonGui.style_label(skill, Color.WHITE, skill_px, Color(0.05, 0.08, 0.14), 2)
 		var hit := _xp_hits[track]
 		hit.visible = true
 		hit.position = back.position
@@ -586,6 +593,7 @@ func _show_xp(track: int) -> void:
 	_detail_credit.visible = false
 	_detail_name.text = ToonLoadout.TRACK_NAMES[track]
 	_detail_data.text = _xp_line(track)
+	_seat_info()
 
 
 func _xp_line(track: int) -> String:
@@ -677,6 +685,7 @@ func _show_detail(track: int, level: int) -> void:
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)
+	_seat_info()
 
 
 ## Damage and hit chance for the gag under the cursor. Knockback is half of a
@@ -1133,18 +1142,49 @@ func _command(text: String, tint: Color) -> TextureButton:
 
 ## Hovering a gag fills this strip with the hit chance and the damage each cog would take.
 func _seat_bottom(rect: Rect2) -> void:
-	var icon := minf(rect.size.y * 0.46, 28.0)
-	_detail_icon.position = rect.position
-	_detail_icon.size = Vector2(icon, icon)
-	var text := Rect2(rect.position + Vector2(icon + 8.0, 0.0), Vector2(maxf(rect.size.x - icon - 8.0, 1.0), rect.size.y))
-	var top_h := 18.0
-	var name_w := text.size.x * 0.34
-	_fit_line(_detail_name, Rect2(text.position, Vector2(name_w, top_h)), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.026)
-	_fit_line(_detail_amount, Rect2(text.position + Vector2(name_w, 0.0), Vector2(text.size.x * 0.28, top_h)), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.024)
-	_fit_line(_detail_credit, Rect2(text.position + Vector2(text.size.x * 0.64, 0.0), Vector2(text.size.x * 0.36, top_h)), HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER, 0.022)
-	_fit_line(_detail_data, Rect2(text.position + Vector2(0.0, top_h), Vector2(text.size.x, text.size.y - top_h)), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, 0.022)
-	_detail_data.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_rect = rect
 	_fit_line(_total, rect, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.03)
+	_total.add_theme_font_size_override("font_size", _info_px(0.034, 22))
+	_seat_info()
+
+
+## A readable size on a big screen, and never tiny in a small window.
+func _info_px(part: float, least: int) -> int:
+	return maxi(int(round(get_viewport().get_visible_rect().size.y * part)), least)
+
+
+## The block rests on the bottom of its strip, just over the gags, and grows
+## upward as more cogs add lines. The gags themselves stay where they are.
+func _seat_info() -> void:
+	if _detail_data == null or _info_rect.size.x < 2.0:
+		return
+	var name_px := _info_px(0.029, 20)
+	var data_px := _info_px(0.025, 17)
+	var icon := float(name_px) * 1.6
+	var top_h := float(name_px) * 1.35
+	var left := _info_rect.position.x + icon + 8.0
+	var wide := maxf(_info_rect.size.x - icon - 8.0, 1.0)
+	var face := ToonGui.font()
+	var most := maxf(_info_rect.end.y - 8.0 - top_h, 1.0)
+	var tall := 0.0
+	while true:
+		tall = face.get_multiline_string_size(_detail_data.text, HORIZONTAL_ALIGNMENT_LEFT, wide, data_px).y + 4.0
+		if tall <= most or data_px <= 11:
+			break
+		data_px -= 1
+	tall = minf(tall, most)
+	var top := _info_rect.end.y - tall - top_h
+	_detail_icon.position = Vector2(_info_rect.position.x, top)
+	_detail_icon.size = Vector2(icon, icon)
+	_fit_line(_detail_name, Rect2(left, top, wide * 0.42, top_h), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.026)
+	_fit_line(_detail_amount, Rect2(left + wide * 0.42, top, wide * 0.2, top_h), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.024)
+	_fit_line(_detail_credit, Rect2(left + wide * 0.62, top, wide * 0.38, top_h), HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER, 0.022)
+	_fit_line(_detail_data, Rect2(left, top + top_h, wide, tall), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, 0.022)
+	_detail_data.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_name.add_theme_font_size_override("font_size", name_px)
+	_detail_amount.add_theme_font_size_override("font_size", _info_px(0.027, 18))
+	_detail_credit.add_theme_font_size_override("font_size", _info_px(0.024, 16))
+	_detail_data.add_theme_font_size_override("font_size", data_px)
 
 
 func _card_rect(card: Control, x: float, y: float, w: float, h: float) -> Rect2:

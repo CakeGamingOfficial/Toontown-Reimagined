@@ -11,6 +11,7 @@ const _FIREWORKS := preload("res://scenes/effects/firework_show.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
 const _SHOP := preload("res://scenes/interiors/gag_shop_door.gd")
@@ -102,6 +103,9 @@ var _ack_was_locked := false
 
 const FORWARD_SPEED := 20.0
 const REVERSE_SPEED := 10.0
+## How much faster forward and side steps are with Run on.
+const RUN_BOOST := 1.25
+const _RUN_NOTE_SECONDS := 1.2
 const TURN_SPEED := 100.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const GRAVITY := 64.348
@@ -163,6 +167,22 @@ const _LAWBOT_SUITS: Array = [
 const _CAM_PITCH_HOME := 0.0
 const _CAM_PITCH_MIN := -18.0
 const _CAM_PITCH_MAX := 42.0
+## LocalAvatar.cameraPositions, in the order Tab steps through them. X is to
+## the toon's right and Y is ahead, both for a toon 3 units tall. Z is height
+## over the eyes and does not grow with the toon. The second one is the view
+## out of the toon's own eyes.
+const _CAM_VIEWS: Array[Vector3] = [
+	Vector3(0.0, -9.0, 0.0),
+	Vector3(0.0, 0.5, 0.0),
+	Vector3(5.7, 7.65, 2.0),
+	Vector3(0.0, -24.0, 4.0),
+	Vector3(0.0, -12.0, 4.0),
+]
+const _CAM_EYES := 1
+## How far up and down the toon can look through its own eyes.
+const _CAM_EYES_PITCH := 55.0
+## The toon's own body goes here while it looks through its eyes.
+const _SELF_LAYER := 1 << 18
 const _CAM_DIST_MIN := 0.38
 const _CAM_DIST_MAX := 2.1
 
@@ -299,6 +319,8 @@ var entered_district := -1
 var _loadout: ToonLoadout
 var _book: ShtickerBook
 var _map: Control
+var _run_note: Label
+var _run_fade: Tween
 var _meter: LaffMeter
 var _line: PanelContainer
 var _line_label: Label
@@ -316,6 +338,12 @@ var _cam_frame := 0
 var _scan_cache := {}
 var _cam_pitch := 0.0
 var _cam_distance := 1.0
+## Which of _CAM_VIEWS is in use. It stays the same from place to place.
+static var _cam_view := 0
+## The last drawn frame that the follow camera was in charge.
+var _cam_follow_frame := -10
+var _self_hidden := false
+var _self_tick := 0
 var _door_cam := false
 var _cam_steering := false
 var _right_yaw := 0.0
@@ -651,6 +679,7 @@ func _keep_quests() -> void:
 
 
 func _process(delta: float) -> void:
+	_show_self()
 	_follow_disguise(delta)
 	if not _active or _player == null:
 		return
@@ -802,9 +831,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		_book.toggle_hotkey()
 		get_viewport().set_input_as_handled()
 		return
+	if _KEYS.event_is(event, "run"):
+		_UI_SETTINGS.set_run_on(not _UI_SETTINGS.run_on())
+		_note_run()
+		get_viewport().set_input_as_handled()
+		return
+	if _KEYS.event_is(event, "camera") and Engine.get_process_frames() - _cam_follow_frame <= 2:
+		var back := event is InputEventKey and (event as InputEventKey).shift_pressed
+		_set_cam_view(_cam_view + (-1 if back else 1))
+		get_viewport().set_input_as_handled()
+		return
 	if _map != null and _map_hotkey(event):
 		_map.call("toggle")
 		get_viewport().set_input_as_handled()
+
+
+## A short line near the bottom of the screen, so the key never leaves anyone guessing.
+func _note_run() -> void:
+	if _run_note == null or not is_instance_valid(_run_note):
+		_run_note = Label.new()
+		_run_note.name = "RunNote"
+		_run_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hud().add_child(_run_note)
+	if _run_fade != null and _run_fade.is_valid():
+		_run_fade.kill()
+	var view := get_viewport().get_visible_rect().size
+	ToonGui.style_label(_run_note, Color(1, 1, 1), maxi(int(view.y * 0.034), 14), Color(0, 0, 0, 0.9), 6)
+	_run_note.text = "Run On" if _UI_SETTINGS.run_on() else "Run Off"
+	_run_note.size = Vector2(view.x * 0.3, view.y * 0.06)
+	_run_note.position = Vector2(view.x * 0.35, view.y * 0.8)
+	_run_note.modulate.a = 1.0
+	_run_note.visible = true
+	_run_fade = _run_note.create_tween()
+	_run_fade.tween_interval(_RUN_NOTE_SECONDS)
+	_run_fade.tween_property(_run_note, "modulate:a", 0.0, 0.3)
+	_run_fade.tween_callback(_run_note.hide)
 
 
 func _peek_hotkey(event: InputEvent) -> bool:
@@ -5168,6 +5230,8 @@ func _walk(delta: float) -> void:
 		speed = FORWARD_SPEED
 	elif reversing:
 		speed = -REVERSE_SPEED
+	if speed > 0.0 and _UI_SETTINGS.run_on() and not _is_sad():
+		speed *= RUN_BOOST
 	speed *= MagicWords.run_scale()
 	var forward := _forward(move_heading)
 	_body.velocity.x = forward.x * speed
@@ -5391,12 +5455,76 @@ func _place_camera() -> void:
 	var orbit := _heading + _cam_yaw
 	var forward := _forward(orbit)
 	var target := feet + Vector3(0.0, _eye_height, 0.0)
-	var distance := 9.0 * (_eye_height / 3.0) * _cam_distance
-	var pitch := deg_to_rad(_cam_pitch)
+	_cam_follow_frame = Engine.get_process_frames()
+	if _cam_view == _CAM_EYES:
+		_look_through_eyes(target, forward)
+		return
+	var seat := _CAM_VIEWS[_cam_view]
+	var grown := _eye_height / 3.0
+	var spot := Vector3(seat.x * grown, seat.y * grown, seat.z)
+	var flat := Vector2(spot.x, spot.y).length()
+	# A seat off to one side or in front swings the same orbit around.
+	forward = _forward(orbit + rad_to_deg(atan2(spot.x, -spot.y)))
+	var distance := spot.length() * _cam_distance
+	var pitch := clampf(deg_to_rad(_cam_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
+
+
+func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
+	var tilt := deg_to_rad(_cam_pitch)
+	_camera.global_position = eyes + forward * _CAM_VIEWS[_CAM_EYES].y
+	_camera.look_at(_camera.global_position + forward * cos(tilt) - Vector3(0.0, sin(tilt), 0.0), Vector3.UP)
+	_camera.cull_mask &= ~_SELF_LAYER
+	# A hat or a gag picked up since then has to go too.
+	_self_tick -= 1
+	if not _self_hidden or _self_tick <= 0:
+		_self_hidden = true
+		_self_tick = 20
+		_move_self(_body, true)
+
+
+## Everyone else still sees the toon. Only this camera stops drawing it, and
+## only while it is behind the toon's eyes, so battles and movies show it.
+func _show_self() -> void:
+	if not _self_hidden or _camera == null:
+		return
+	_camera.cull_mask |= _SELF_LAYER
+	if _cam_view != _CAM_EYES:
+		_self_hidden = false
+		_move_self(_body, false)
+
+
+func _move_self(node: Node, hidden: bool) -> void:
+	if node == null:
+		return
+	if node is VisualInstance3D:
+		var visual := node as VisualInstance3D
+		if hidden and visual.layers != _SELF_LAYER:
+			visual.set_meta("seen_layers", visual.layers)
+			visual.layers = _SELF_LAYER
+		elif not hidden and visual.layers == _SELF_LAYER:
+			visual.layers = int(visual.get_meta("seen_layers", 1))
+			visual.remove_meta("seen_layers")
+	for child in node.get_children():
+		_move_self(child, hidden)
+
+
+func _set_cam_view(index: int) -> void:
+	_cam_view = posmod(index, _CAM_VIEWS.size())
+	_cam_yaw = 0.0
+	_right_yaw = 0.0
+	_cam_pitch = _CAM_PITCH_HOME
+	_cam_distance = 1.0
+
+
+func _tilt_camera(amount: float) -> void:
+	if _cam_view == _CAM_EYES:
+		_cam_pitch = clampf(_cam_pitch + amount, -_CAM_EYES_PITCH, _CAM_EYES_PITCH)
+	else:
+		_cam_pitch = clampf(_cam_pitch + amount, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
 
 
 func _stick_look(delta: float) -> void:
@@ -5404,7 +5532,7 @@ func _stick_look(delta: float) -> void:
 	if look.length_squared() < 0.0001:
 		return
 	var yaw := -look.x * 110.0 * delta
-	_cam_pitch = clampf(_cam_pitch + look.y * 70.0 * delta, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
+	_tilt_camera(look.y * 70.0 * delta)
 	var steering := _KEYS.held("forward") or _KEYS.held("back")
 	if _KEYS.aim_held() and steering:
 		if not _cam_steering:
@@ -5459,7 +5587,7 @@ func _steer_camera(event: InputEvent) -> void:
 			return
 		var yaw := -motion.relative.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
-		_cam_pitch = clampf(_cam_pitch + motion.relative.y * 0.1, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
+		_tilt_camera(motion.relative.y * 0.1)
 		var steering := _KEYS.held("forward") or _KEYS.held("back")
 		if right and steering:
 			# Forward and back keep the camera behind the toon and follow the drag.

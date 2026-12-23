@@ -13,6 +13,15 @@ const _SOURCE := "linktunnel_dl_9101_DNARoot"
 const _TT_GLB := "res://assets/neighborhoods/toontown_central/toontown_central.glb"
 const _TT_SOURCE := "linktunnel_tt_2226_DNARoot"
 
+# Melodyland posts are about 7 tall. The imported sign already carries the glTF
+# scale, so this is only the rest of the way there.
+const _SIGN_FIT := 6.95 / (0.789 * 1.8376)
+## The old Sleep Street signs with the road on their +Y side. The rest have a
+## wall there.
+const _ROAD_AHEAD: Array[String] = [
+	"neighborhood_sign_MM_DNARoot3", "neighborhood_sign_MM_DNARoot5", "neighborhood_sign_MM_DNARoot7",
+]
+
 static var _template: Node3D
 static var _tt_template: Node3D
 
@@ -53,6 +62,8 @@ static func _sleep(host: Node3D) -> void:
 	var dream := geom.find_child("linktunnel_dl_9000_DNARoot", true, false) as Node3D
 	if dream != null:
 		_lettering(dream, dream.name)
+	_farm_signs(geom)
+	preload("res://scenes/places/sleep_names.gd").place(geom)
 	if geom.find_child("linktunnel_ff_7100_DNARoot", true, false) != null:
 		return
 	var old := geom.find_child("linktunnel_mm_4301_DNARoot", true, false) as Node3D
@@ -72,6 +83,36 @@ static func _sleep(host: Node3D) -> void:
 	parent.add_child(barn)
 	_seat_mouth(barn, mouth, out)
 	_post_signs(parent, mouth, out, true)
+
+
+## Lullaby Lane has seven signs along the road that point to Minnie's
+## Melodyland. The same end of Sleep Street goes to Funny Farm, so a farm sign
+## stands on each spot with its glove pointing the same way.
+static func _farm_signs(geom: Node3D) -> void:
+	var right := load(_FF_SIGN) as PackedScene
+	var left := load(_FF_SIGN_LEFT) as PackedScene
+	if right == null or left == null:
+		return
+	for old_node in geom.find_children("neighborhood_sign_MM_DNARoot*", "Node3D", true, false):
+		var old := old_node as Node3D
+		if old.get_child_count() == 0:
+			continue
+		var board := old.get_child(0) as Node3D
+		var parent := old.get_parent()
+		if board == null or parent == null:
+			continue
+		# The board is flat on its local Y, and the glove is to the right of
+		# someone looking along it. Both farm models read from either side, but
+		# only the front has the cow, so the front goes toward the road.
+		var along := board.global_transform.basis.y
+		along.y = 0.0
+		along = along.normalized()
+		var road_ahead := _ROAD_AHEAD.has(String(old.name))
+		var front := along if road_ahead else -along
+		var face := Basis(Vector3.UP.cross(front), Vector3.UP, front)
+		var at := old.global_position
+		old.free()
+		_one_post(parent, left if road_ahead else right, at, _SIGN_FIT, face, true)
 
 
 ## A copy of Loopy Lane. Its playground arch comes out on Funny Farm.
@@ -122,16 +163,13 @@ static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3, plant_
 		return
 	out = out.normalized()
 	var side := out.cross(Vector3.UP)
-	# Melodyland posts are about 7 tall. The imported sign already carries
-	# the glTF scale, so this fit is only the rest of the way there.
-	var fit := 6.95 / (0.789 * 1.8376)
 	var at := mouth + out * 1.5
 	at.y = mouth.y
 	# Both boards face out. The glove model on +X is the viewer's left post.
 	# The other post uses the left-pointing model so its glove aims at the arch.
 	var face := Basis(-side, Vector3.UP, out)
-	_one_post(parent, packed, at + side * 16.0, fit, face, plant_now)
-	_one_post(parent, packed_left, at - side * 16.0, fit, face, plant_now)
+	_one_post(parent, packed, at + side * 16.0, _SIGN_FIT, face, plant_now)
+	_one_post(parent, packed_left, at - side * 16.0, _SIGN_FIT, face, plant_now)
 
 
 static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: float, face: Basis, plant_now: bool = false) -> void:

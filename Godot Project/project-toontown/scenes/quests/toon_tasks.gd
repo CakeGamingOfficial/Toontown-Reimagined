@@ -351,6 +351,7 @@ const _ZONE_NAME: Dictionary = {
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
 }
+const _BONUS := preload("res://scenes/quests/task_bonus.gd")
 const _QUEST_FILE := "res://scenes/quests/ttc_quests.json"
 const _DOCK_FILE := "res://scenes/quests/dd_quests.json"
 const _GARDEN_FILE := "res://scenes/quests/dg_quests.json"
@@ -1107,6 +1108,8 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	_remove(quest_id)
 	if not _done.has(quest_id):
 		_done.append(quest_id)
+	# Every step pays its own jellybeans, by how hard that step was.
+	preload("res://scenes/toons/jellybeans.gd").add_beans(_BONUS.beans(info))
 	# A reward is paid when the task does not point at another one.
 	# The id chosen at HQ is what a generic Central quest pays.
 	if next_id == 0 and pay > 0:
@@ -1186,10 +1189,26 @@ func choice_pages(quest_id: int) -> PackedStringArray:
 
 func after_pages(quest_id: int) -> PackedStringArray:
 	var place := _place_fill(quest_id)
-	var spoken := _DIALOG.complete_pages(quest_id, _av_name(), String(place["name"]), String(place["building"]), String(place["street"]), String(place["where"]), _reward_line(quest_id))
+	var spoken := _DIALOG.complete_pages(quest_id, _av_name(), String(place["name"]), String(place["building"]), String(place["street"]), String(place["where"]), _with_bonus(quest_id, _reward_line(quest_id)))
 	if not spoken.is_empty():
 		return spoken
-	return _pages(quest_id, "after")
+	var pages := _pages(quest_id, "after")
+	var bonus := _with_bonus(quest_id, "")
+	if not pages.is_empty() and bonus != "":
+		pages.append(bonus)
+	return pages
+
+
+## The toon who takes the task back says how many jellybeans came with it.
+func _with_bonus(quest_id: int, line: String) -> String:
+	if not _known(quest_id):
+		return line
+	var beans := _BONUS.beans(_info(quest_id))
+	if beans <= 0:
+		return line
+	if line == "":
+		return "You get %d jellybeans!" % beans
+	return "%s\nYou also get %d jellybeans!" % [line, beans]
 
 
 func is_complete(quest_id: int) -> bool:
@@ -1258,6 +1277,7 @@ func _card(entry: Dictionary) -> Dictionary:
 		card["pay"] = pay
 		_stamp_reward(card, pay)
 	card["reward_line"] = _poster_reward(quest_id, pay)
+	card["bonus_beans"] = _BONUS.beans(info)
 	var dest := _dest(entry)
 	# dest is the toon you visit or hand the task back to. The template npc
 	# stays 0 on a quest you return to whoever gave it.
@@ -1980,6 +2000,7 @@ func _offer_card(quest_id: int, pay: int = -1) -> Dictionary:
 		card["pay"] = pay
 		_stamp_reward(card, pay)
 	card["reward_line"] = _poster_reward(quest_id, maxi(pay, 0))
+	card["bonus_beans"] = _BONUS.beans(info)
 	return card
 
 
@@ -2400,8 +2421,6 @@ func _collect(info: Dictionary) -> void:
 		quest_carry = maxi(quest_carry, 3)
 	if reward_id == 502:
 		quest_carry = maxi(quest_carry, 4)
-	_grant_suit_part(reward_id)
-	_grant_money(reward_id)
 	if reward_id == 1000:
 		clothing_tickets += 1
 	grant_teleport(_teleport_zone(reward_id))

@@ -320,9 +320,25 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 		_plans[key] = saved
 	if not _blocks.has(key):
 		_blocks[key] = []
+	_rename_rows(_blocks[key], blocks)
 	if _HOLIDAYS.is_county(district):
 		_fill_cog_district(district, slug)
 	keep_buildings(district, slug, building_rows(district, slug))
+
+
+## A Cog building saves its shop's name. If the shop has been renamed since, the
+## saved building takes the new name.
+func _rename_rows(rows: Array, blocks: Array) -> void:
+	var titles := {}
+	for item in blocks:
+		if item is Dictionary:
+			titles[int((item as Dictionary).get("block", 0))] = String((item as Dictionary).get("title", ""))
+	for item in rows:
+		if not (item is Dictionary):
+			continue
+		var title := String(titles.get(int((item as Dictionary).get("block", 0)), ""))
+		if title != "":
+			(item as Dictionary)["title"] = title
 
 
 ## newSuitShouldAttemptTakeover. One walking cog is reserved per building still needed.

@@ -12874,5 +12874,203 @@
     ]
    }
   ]
+ },
+ "9801": {
+  "street": 9300,
+  "block": 1,
+  "title": "The Drowsy Duck Inn",
+  "npcs": []
+ },
+ "9802": {
+  "street": 9300,
+  "block": 2,
+  "title": "Power Nap Battery Store",
+  "npcs": []
+ },
+ "9804": {
+  "street": 9300,
+  "block": 4,
+  "title": "Quacked Out Quilts",
+  "npcs": []
+ },
+ "9805": {
+  "street": 9300,
+  "block": 5,
+  "title": "Moonbeam Lighting",
+  "npcs": []
+ },
+ "9807": {
+  "street": 9300,
+  "block": 7,
+  "title": "Grandma Nod's Naptime Nighties",
+  "npcs": []
+ },
+ "9808": {
+  "street": 9300,
+  "block": 8,
+  "title": "Yawn & Order Law Office",
+  "npcs": []
+ },
+ "9809": {
+  "street": 9300,
+  "block": 9,
+  "title": "Rest Assured Insurance",
+  "npcs": []
+ },
+ "9813": {
+  "street": 9300,
+  "block": 13,
+  "title": "Gone with the Wink",
+  "npcs": []
+ },
+ "9816": {
+  "street": 9300,
+  "block": 16,
+  "title": "Good Knight Suits of Armor",
+  "npcs": []
+ },
+ "9817": {
+  "street": 9300,
+  "block": 17,
+  "title": "Lull-a-Buy Baby Goods",
+  "npcs": []
+ },
+ "9819": {
+  "street": 9300,
+  "block": 19,
+  "title": "Out like a Light",
+  "npcs": []
+ },
+ "9820": {
+  "street": 9300,
+  "block": 20,
+  "title": "Sleepwalker Shoes",
+  "npcs": []
+ },
+ "9822": {
+  "street": 9300,
+  "block": 22,
+  "title": "Snooze Button Alarm Clocks",
+  "npcs": []
+ },
+ "9825": {
+  "street": 9300,
+  "block": 25,
+  "title": "Bed Head Hair Salon",
+  "npcs": []
+ },
+ "9826": {
+  "street": 9300,
+  "block": 26,
+  "title": "Dream Diary Publishers",
+  "npcs": []
+ },
+ "9827": {
+  "street": 9300,
+  "block": 27,
+  "title": "Sleepyhead Hat Shop",
+  "npcs": []
+ },
+ "9828": {
+  "street": 9300,
+  "block": 28,
+  "title": "Catch Some Z's Fishing Supplies",
+  "npcs": []
+ },
+ "9829": {
+  "street": 9300,
+  "block": 29,
+  "title": "Twinkle Twinkle Telescopes",
+  "npcs": []
+ },
+ "9830": {
+  "street": 9300,
+  "block": 30,
+  "title": "Pillowcase Detectives",
+  "npcs": []
+ },
+ "9831": {
+  "street": 9300,
+  "block": 31,
+  "title": "Duck Down Comforters",
+  "npcs": []
+ },
+ "9833": {
+  "street": 9300,
+  "block": 33,
+  "title": "The Big Sleepover",
+  "npcs": []
+ },
+ "9834": {
+  "street": 9300,
+  "block": 34,
+  "title": "Sweet Dreams Candy Shop",
+  "npcs": []
+ },
+ "9836": {
+  "street": 9300,
+  "block": 36,
+  "title": "Nightmare Removal",
+  "npcs": []
+ },
+ "9839": {
+  "street": 9300,
+  "block": 39,
+  "title": "Land of Nod Tour Company",
+  "npcs": []
+ },
+ "9840": {
+  "street": 9300,
+  "block": 40,
+  "title": "Warm Milk Midnight Snack Bar",
+  "npcs": []
+ },
+ "9842": {
+  "street": 9300,
+  "block": 42,
+  "title": "Sleep Like a Log Cabin Rentals",
+  "npcs": []
+ },
+ "9843": {
+  "street": 9300,
+  "block": 43,
+  "title": "Heavy Eyelids Weight Room",
+  "npcs": []
+ },
+ "9844": {
+  "street": 9300,
+  "block": 44,
+  "title": "Pillow Talk Radio Station",
+  "npcs": []
+ },
+ "9845": {
+  "street": 9300,
+  "block": 45,
+  "title": "The Dozing Donald Diner",
+  "npcs": []
+ },
+ "9847": {
+  "street": 9300,
+  "block": 47,
+  "title": "Under the Covers Book Binding",
+  "npcs": []
+ },
+ "9849": {
+  "street": 9300,
+  "block": 49,
+  "title": "Nap till Noon",
+  "npcs": []
+ },
+ "9850": {
+  "street": 9300,
+  "block": 50,
+  "title": "Early Bird Coffee House",
+  "npcs": []
+ },
+ "9851": {
+  "street": 9300,
+  "block": 51,
+  "title": "Teddy Bear Tuck-Ins",
+  "npcs": []
  }
 }

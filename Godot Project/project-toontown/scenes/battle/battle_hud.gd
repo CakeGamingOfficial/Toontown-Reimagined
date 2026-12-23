@@ -94,6 +94,7 @@ func _ready() -> void:
 		arrow.stretch_mode = TextureButton.STRETCH_SCALE
 		arrow.focus_mode = Control.FOCUS_NONE
 		arrow.pressed.connect(_on_arrow.bind(slot))
+		ToonGui.button_sounds(arrow)
 		add_child(arrow)
 		_arrows.append(arrow)
 	_back = TextureButton.new()
@@ -104,6 +105,7 @@ func _ready() -> void:
 	_back.stretch_mode = TextureButton.STRETCH_SCALE
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.pressed.connect(func() -> void: backed.emit())
+	ToonGui.button_sounds(_back)
 	add_child(_back)
 	_back_text = _label(HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 	_back_text.text = "BACK"
