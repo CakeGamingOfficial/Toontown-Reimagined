@@ -114,6 +114,12 @@ const _MIXED_PLAQUES := {"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)]}
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
 const _SETTLE_SFX := "res://assets/buildings/cog/audio/cogbldg_settle.ogg"
+## loadAnimToToonSfx. The toons take the building back.
+const _WEAKEN_SFX := "res://assets/buildings/cog/audio/cogbldg_weaken.ogg"
+const _GROW_SFX := "res://assets/buildings/cog/audio/toonbldg_grow.ogg"
+const _TOON_SETTLE_SFX := "res://assets/buildings/cog/audio/toonbldg_settle.ogg"
+## animToToon waits half of the 8 seconds before the shop grows.
+const _GROW_AT := 4.0
 ## animToSuit. The building falls for 85 percent of the 8 second takeover, from 125 units up.
 const _DROP_TIME := 6.8
 const _TOTAL_TIME := 8.0
@@ -135,6 +141,7 @@ static var _leaf_shader: Shader
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
 var _heard: Dictionary = {}
+var _heard_back := {}
 var _data: Dictionary = {}
 var _sig := ""
 var _shade: StandardMaterial3D
@@ -474,6 +481,7 @@ func _sync(rows: Array) -> void:
 			if tower != null:
 				_active[block] = row
 				_liberate(landmark as Node3D, tower, elapsed)
+				_hear_back(block, landmark, elapsed)
 			continue
 		landmark.remove_meta("suit_approaching")
 		if dropping:
@@ -510,6 +518,7 @@ func _animate() -> void:
 		var elapsed := _elapsed(int(row.get("since", 0)))
 		if String(row.get("state", "")) == "liberating":
 			_liberate(landmark as Node3D, building as Node3D, elapsed)
+			_hear_back(int(block), landmark, elapsed)
 			continue
 		if elapsed >= _TOTAL_TIME:
 			_settle(landmark as Node3D, row)
@@ -526,7 +535,8 @@ func _animate() -> void:
 func _elapsed(since: int) -> float:
 	if since <= 0:
 		return _TOTAL_TIME
-	return maxf(float(Time.get_unix_time_from_system() * 1000.0 - float(since)) / 1000.0, 0.0)
+	# The server wrote this time, so measure it on the server's clock.
+	return maxf(ToonNet.now() - float(since) / 1000.0, 0.0)
 
 
 func _show_shop(landmark: Node) -> void:
@@ -1219,6 +1229,7 @@ func _drop_actor(block: int) -> void:
 	var have: Variant = _actors.get(block)
 	_actors.erase(block)
 	_heard.erase(block)
+	_heard_back.erase(block)
 	if have is Node and is_instance_valid(have):
 		(have as Node).queue_free()
 
@@ -1259,7 +1270,7 @@ func _pose(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 	_hide_taken(landmark)
 	building.global_transform = rest
 	var bounce := _bounce_scale(elapsed - _DROP_TIME)
-	building.scale = Vector3(rest_scale.x, rest_scale.y * bounce, rest_scale.z)
+	building.scale = _squashed(building, rest_scale, bounce)
 
 
 func _bounce_scale(elapsed: float) -> float:
@@ -1297,14 +1308,31 @@ func _liberate(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 	var rest_scale := Vector3.ONE
 	if building.has_meta("rest_scale"):
 		rest_scale = building.get_meta("rest_scale")
-	building.visible = suit > 0.02
-	building.scale = Vector3(rest_scale.x, rest_scale.y * suit, rest_scale.z)
-	if elapsed < 4.0:
+	# animToToon removes the tower once it is flat. _cull_towers would show it again.
+	building.set_meta("tower_sunk", suit <= 0.02)
+	building.visible = suit > 0.02 and _zone_shown(landmark)
+	building.scale = _squashed(building, rest_scale, suit)
+	if elapsed < _GROW_AT:
 		_hide_taken(landmark)
 		return
-	var grown := _axis_scale(elapsed - 4.0, 11, 1.2, 4.0, 4.0, 1.0, 0.01)
+	var grown := _axis_scale(elapsed - _GROW_AT, 11, 1.2, 4.0, 4.0, 1.0, 0.01)
 	_squash_list(landmark, "block_nodes", grown, 0.0, false)
 	_squash_list(landmark, "door_props", grown, 0.0, false)
+
+
+## The same scale with only the height changed. Street models keep Panda's Z up
+## under a turn, so height is their Z. A shared building's height is its Y.
+func _squashed(node: Node3D, full: Vector3, amount: float) -> Vector3:
+	var next := full
+	var best := 0
+	var most := -1.0
+	for axis in 3:
+		var along := absf(node.global_basis[axis].normalized().y)
+		if along > most:
+			most = along
+			best = axis
+	next[best] = full[best] * amount
+	return next
 
 
 ## createBounceTrack. The last step of a growing shop settles at full height.
@@ -1380,6 +1408,8 @@ func _cull_towers() -> void:
 		var show := true
 		if landmark != null and is_instance_valid(landmark):
 			show = _zone_shown(landmark)
+		if bool((building as Node3D).get_meta("tower_sunk", false)):
+			show = false
 		var actor := building as Node3D
 		var hidden := not show
 		if actor.visible == show and bool(actor.get_meta("tower_culled", not hidden)) == hidden:
@@ -1462,6 +1492,19 @@ func _hear(block: int, elapsed: float) -> void:
 	if prev < _TOTAL_TIME and elapsed >= _TOTAL_TIME:
 		_sfx(_SETTLE_SFX)
 	_heard[block] = elapsed
+
+
+## animToToon's sounds. The tower weakens, then the shop grows and settles.
+func _hear_back(block: int, landmark: Node, elapsed: float) -> void:
+	var prev := float(_heard_back.get(block, -1.0))
+	_heard_back[block] = elapsed
+	if not _zone_shown(landmark):
+		return
+	if prev < 0.0 and elapsed < 1.0:
+		_sfx(_WEAKEN_SFX)
+	if prev >= 0.0 and prev < _GROW_AT and elapsed >= _GROW_AT:
+		_sfx(_GROW_SFX)
+		_sfx(_TOON_SETTLE_SFX)
 
 
 func _sfx(path: String) -> void:
@@ -1721,6 +1764,16 @@ func elevator_node(block: int) -> Node3D:
 	if elevator is Node3D and is_instance_valid(elevator):
 		return elevator
 	return null
+
+
+## Where the elevator stands while the tower is at full size. A bouncing or
+## sinking tower must not move the toons who just ran out of it.
+func elevator_frame(block: int, elevator: Node3D) -> Transform3D:
+	var tower: Variant = _actors.get(block)
+	if not (tower is Node3D) or not is_instance_valid(tower) or not (tower as Node).has_meta("rest"):
+		return elevator.global_transform
+	var rest: Transform3D = (tower as Node).get_meta("rest")
+	return rest * ((tower as Node3D).global_transform.affine_inverse() * elevator.global_transform)
 
 
 func set_doors(block: int, closed: float) -> void:
@@ -2034,7 +2087,7 @@ func _squash_list(landmark: Node3D, key: String, crush: float, darken: float, hi
 			if solid != null and not body.has_meta("cog_walls"):
 				solid.collision_layer = 0
 			continue
-		var next := Vector3(shop_scale.x, shop_scale.y * crush, shop_scale.z)
+		var next := _squashed(body, shop_scale, crush)
 		body.visible = true
 		preload("res://scenes/playgrounds/street_batch.gd").unfold(body)
 		if body.scale != next:

@@ -718,7 +718,9 @@ func play_lose(elapsed: float) -> void:
 	var frames := int(_lose_bank.get("frames", 0))
 	if frames <= 1:
 		return
-	var cursor := clampf(elapsed / LOSE_SECONDS, 0.0, 1.0) * float(frames - 1)
+	# The clip is 199 frames at 24 a second and the movie stops it at 6 seconds.
+	# Squeezing all of it into those 6 ran the cog ahead of its own sounds.
+	var cursor := clampf(elapsed * 24.0, 0.0, float(frames - 1))
 	var frame := mini(int(cursor), frames - 1)
 	var following := mini(frame + 1, frames - 1)
 	var fraction := cursor - float(frame)

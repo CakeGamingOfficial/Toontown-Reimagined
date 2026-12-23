@@ -1705,13 +1705,18 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				if cog.has_method("begin_react"):
 					cog.call("begin_react", "", 0.0)
 			_clear_taunt(cog, fight)
-		_show_cog_health(suit, cog)
+		_show_cog_health(suit, cog, faceoff or state == "reserves")
 
 
-func _show_cog_health(suit: Dictionary, cog: Node) -> void:
+## A cog building hands the same ids to the cogs on a floor every time. Until
+## the round starts, the health kept for that id can be from a cog that was
+## already defeated, which made a new one walk up blinking red.
+func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool) -> void:
 	if not cog.has_method("set_battle_hp"):
 		return
 	var cog_id := int(suit.get("id", 0))
+	if arriving:
+		_shown["c:%d" % cog_id] = int(suit.get("hp", 1))
 	var hp := int(_shown.get("c:%d" % cog_id, suit.get("hp", 1)))
 	cog.call("set_battle_hp", hp, int(suit.get("max_hp", hp)))
 

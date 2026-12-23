@@ -201,7 +201,7 @@ func _throw(pie_name: String, level: int, hit: bool, on_contact: Callable) -> vo
 			_billboard(pie.get_meta("splat") as Node3D)
 		_once("throw", elapsed, 2.6, _SFX + "AA_pie_throw_only.mp3")
 		if hit:
-			_once("hit", elapsed, _PIE_LEAVES, _SFX + _throw_hit_sound(level))
+			_once("hit", elapsed, 2.95, _SFX + _throw_hit_sound(level))
 		if elapsed >= react_at and _latch(gate, "hit"):
 			on_contact.call()
 	)

@@ -86,6 +86,12 @@ var _from := ""
 var _out := ""
 
 
+var _tell := false
+var _step_at := 0
+var _step_told := 0
+var _steps := 0
+
+
 func _init() -> void:
 	var check := false
 	for arg in OS.get_cmdline_user_args():
@@ -95,6 +101,8 @@ func _init() -> void:
 			_out = arg.trim_prefix("--out=").replace("\\", "/")
 		elif arg == "--check":
 			check = true
+		elif arg == "--progress":
+			_tell = true
 	var here := (get_script() as Script).resource_path
 	_root = ProjectSettings.globalize_path(here).get_base_dir().get_base_dir().replace("\\", "/")
 	if _out == "" or (_from == "" and not check):
@@ -160,6 +168,8 @@ func _build() -> bool:
 	var manifest := {}
 	names.append(_MAIN)
 	for pack in names:
+		_steps += (packs[pack] as Array).size() * 2
+	for pack in names:
 		if not _write(pack, packs[pack] as Array, manifest):
 			return false
 	DirAccess.remove_absolute(list)
@@ -192,13 +202,25 @@ func _check() -> bool:
 	if found.size() != files.size():
 		printerr("Expected %d files and found %d." % [files.size(), found.size()])
 		return false
+	_steps = found.size()
 	for item in found:
+		_step(1)
 		if String(files.get(item, "")) != FileAccess.get_md5("res://" + item):
 			printerr("%s did not come out the same." % item)
 			return false
 	DirAccess.remove_absolute(at)
 	print("  All %d files are there, each in one place." % found.size())
 	return true
+
+
+## With --progress the release builder app is reading along. It gets a line like
+## "@ 1200 58000" now and then, and "@write files bytes name" before a pack is
+## written, so it can watch that file grow.
+func _step(count: int) -> void:
+	_step_at += count
+	if _tell and (_step_at - _step_told >= 100 or _step_at >= _steps):
+		_step_told = _step_at
+		print("@ %d %d" % [_step_at, _steps])
 
 
 func _pack_of(item: String) -> String:
@@ -238,6 +260,7 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 	if packer.pck_start(path) != OK:
 		printerr("Could not start %s." % path)
 		return false
+	var bytes := 0
 	for entry: Array in files:
 		var item := String(entry[0])
 		var source := String(entry[1])
@@ -246,6 +269,12 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 			printerr("Could not add %s." % item)
 			return false
 		manifest[item] = sum
+		if _tell:
+			var opened := FileAccess.open(source, FileAccess.READ)
+			bytes += opened.get_length() if opened != null else 0
+		_step(1)
+	if _tell:
+		print("@write %d %d %s" % [files.size(), bytes, pack])
 	if packer.flush() != OK:
 		printerr("Could not finish %s." % path)
 		return false
@@ -255,6 +284,7 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 		return false
 	var size := done.get_length()
 	done.close()
+	_step(files.size())
 	print("  %-15s %6d files %8.1f MB" % [pack, files.size(), float(size) / 1000000.0])
 	if size >= _LIMIT:
 		printerr("%s is too big for GitHub. The limit is 2147 MB." % pack)

@@ -547,6 +547,9 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 		buildings.call("set_doors", block, closed)
 	if elevator == null:
 		return
+	var frame := elevator.global_transform
+	if buildings != null:
+		frame = buildings.call("elevator_frame", block, elevator)
 	var face_out := _out_heading(elevator)
 	var face_in := wrapf(face_out + 180.0, 0.0, 360.0)
 	var run_age := clampf(elapsed - _EXIT_OPEN, 0.0, _EXIT_RUN)
@@ -570,18 +573,18 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 			local = stand
 		elif run_age < 0.25:
 			local = stand.lerp(mid, run_age / 0.25)
-			heading = _heading_of(elevator.global_transform.basis * (mid - stand))
+			heading = _heading_of(frame.basis * (mid - stand))
 			running = true
 		elif run_age < 0.75:
 			local = mid.lerp(out_point, (run_age - 0.25) / 0.5)
-			heading = _heading_of(elevator.global_transform.basis * (out_point - mid))
+			heading = _heading_of(frame.basis * (out_point - mid))
 			running = true
 		else:
 			local = out_point
 			var turn := clampf((run_age - 0.75) / 0.25, 0.0, 1.0)
-			var traveled := _heading_of(elevator.global_transform.basis * (out_point - mid))
+			var traveled := _heading_of(frame.basis * (out_point - mid))
 			heading = rad_to_deg(lerp_angle(deg_to_rad(traveled), deg_to_rad(face_in), turn))
-		var pos: Vector3 = elevator.global_transform * local
+		var pos: Vector3 = frame * local
 		if not _riders.has(peer):
 			_riders[peer] = {"pose": ""}
 		var info: Dictionary = _riders[peer]
@@ -591,7 +594,7 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 			_plant = pos
 			_plant_heading = heading
 		index += 1
-	_aim_victory(elevator, state == "liberating")
+	_aim_victory(frame, state == "liberating")
 
 
 func _drop_floor() -> void:
@@ -690,16 +693,21 @@ func _smooth_left(run: Dictionary, delta: float) -> float:
 	return maxf(_clock_left - _clock_age, 0.0)
 
 
-func _aim_victory(elevator: Node3D, high: bool) -> void:
+## walkOutCameraTrack. 32.5 out, 9.4 up and tilted down 12 degrees while the
+## toons run out, then 17 up and 13 degrees while the shop comes back.
+func _aim_victory(frame: Transform3D, high: bool) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or elevator == null:
+	if camera == null:
 		return
 	var shot := "high" if high else "low"
 	if _victory_shot != shot:
 		_victory_shot = shot
-		var height := 17.0 if high else 9.4
-		_victory_cam = _before(elevator, 32.5, height)
-		_victory_look = elevator.global_transform * Vector3(0.0, 0.0, 5.0)
+		var out := frame.basis * Vector3(0.0, -1.0, 0.0)
+		out.y = 0.0
+		out = out.normalized()
+		var tilt := deg_to_rad(13.0 if high else 12.0)
+		_victory_cam = frame.origin + out * 32.5 + Vector3.UP * (17.0 if high else 9.4)
+		_victory_look = _victory_cam - out * cos(tilt) * 10.0 - Vector3.UP * sin(tilt) * 10.0
 	camera.global_position = _victory_cam
 	camera.fov = 75.0 if high else 52.0
 	if camera.global_position.distance_squared_to(_victory_look) > 0.04:

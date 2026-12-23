@@ -516,9 +516,11 @@ func pose_lose(elapsed: float) -> void:
 	var clips: Array = _lose_bank.get("clips", [])
 	if frames <= 1 or clips.is_empty():
 		return
+	# MovieUtil takes the lose actor away here, before the clip runs out.
+	_lose_root.visible = elapsed < LOSE_SECONDS
 	# Snap to a frame. Blending the burst rubber-bands the pieces into sheets
 	# that cover the whole view.
-	var frame := mini(int(clampf(elapsed / LOSE_SECONDS, 0.0, 1.0) * float(frames - 1)), frames - 1)
+	var frame := clampi(int(elapsed * 24.0), 0, frames - 1)
 	if frame == _lose_shown:
 		return
 	_lose_shown = frame

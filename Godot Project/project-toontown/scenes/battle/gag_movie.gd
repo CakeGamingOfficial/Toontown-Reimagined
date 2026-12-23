@@ -185,6 +185,8 @@ var _aim_cog: Node3D
 var _lineup: Callable
 var _gear_mat: Material
 var _death_player: AudioStreamPlayer
+## Sounds already read from the disk, so the next one starts on time.
+static var _heard: Dictionary = {}
 var _gear_size := Vector2(0.16, 0.16)
 var _gears: Array[Dictionary] = []
 var _boom_mats: Array[Material] = []
@@ -1806,6 +1808,7 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 	var pending := {"n": parties.size()}
 	_chording = true
 	var clock := 0.0
+	var began := Time.get_ticks_usec()
 	for index in parties.size():
 		var party: Array = parties[index]
 		var delay := float(delays[index]) if index < delays.size() else 0.0
@@ -1825,7 +1828,7 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 		if not is_inside_tree():
 			_chording = false
 			return
-		clock += get_process_delta_time()
+		clock = _keep_time(clock, began)
 	_chording = false
 	_aim_time = clock
 	_clear_spawned()
@@ -1936,7 +1939,8 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 		else:
 			_once("throw", elapsed, 2.6, "AA_pie_throw_only.ogg", stamp)
 			if hit:
-				_once("pie", elapsed, 2.7, _pie_hit(level), stamp)
+				# The splat is loud right away, so it starts as the pie lands.
+				_once("pie", elapsed, 2.95, _pie_hit(level), stamp)
 		if elapsed >= 3.0 and _latch(gate, "hit"):
 			contact.call()
 	)
@@ -2312,6 +2316,12 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		# The button lands at 2.44. The shadow grows until the object appears at 4.3.
 		if elapsed >= 2.44 and _latch(gate, "box"):
 			_sfx("AA_drop_trigger_box.ogg")
+		# MovieDrop. The whistle ends as the object shows up. The boat has none:
+		# its own sound builds for two seconds and crashes as it lands.
+		if level < 6 and elapsed >= 2.81 and _latch(gate, "whistle"):
+			gate["whistling"] = _sfx("incoming_whistleALT.ogg")
+		if level == 6 and elapsed >= (2.44 if hit else 2.34) and _latch(gate, "boat"):
+			_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
 		for index in props.size():
 			var falling := props[index]
 			var shadow := shadows[index]
@@ -2376,8 +2386,11 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 				falling.scale = Vector3.ONE * base * maxf(1.0 - faded, 0.01)
 		_react_marks(marks, elapsed, 4.3, react, 4.3)
 		if elapsed >= 4.3 + fall and _latch(gate, "land"):
-			_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
-			if hit and level == 6:
+			if is_instance_valid(gate.get("whistling")):
+				(gate["whistling"] as AudioStreamPlayer).queue_free()
+			if level < 6:
+				_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
+			elif hit:
 				_sfx("AA_drop_boat_cog.ogg")
 		if elapsed >= 4.3 and _latch(gate, "hit"):
 			contact.call()
@@ -4411,6 +4424,7 @@ func _fly(prop: Node3D, aim: Node3D, height: float, elapsed: float, leave: float
 
 func _run(length: float, still: Callable, step: Callable) -> void:
 	var elapsed := 0.0
+	var began := Time.get_ticks_usec()
 	while elapsed < length:
 		if not still.call():
 			return
@@ -4421,9 +4435,17 @@ func _run(length: float, still: Callable, step: Callable) -> void:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
-		elapsed += get_process_delta_time()
+		elapsed = _keep_time(elapsed, began)
 	if still.call():
 		step.call(length)
+
+
+## Godot shortens the step after a long hitch, but a sound that is playing does
+## not wait. Catch up, or the rest of the movie stays behind its own sounds.
+func _keep_time(clock: float, began: int) -> float:
+	var next := clock + get_process_delta_time()
+	var real := float(Time.get_ticks_usec() - began) / 1000000.0
+	return real if real - next > 0.08 else next
 
 
 ## MovieUtil.getToonTeleportOutInterval. The street calls this the moment Run is accepted.
@@ -5349,22 +5371,24 @@ func _latch(gate: Dictionary, id: String) -> bool:
 	return true
 
 
-func _sfx(file_name: String) -> void:
+func _sfx(file_name: String) -> AudioStreamPlayer:
 	var path := file_name if file_name.begins_with("res://") else _SFX + file_name
-	var stream: AudioStream = null
-	if ResourceLoader.exists(path):
+	var stream: AudioStream = _heard.get(path)
+	if stream == null and ResourceLoader.exists(path):
 		stream = load(path) as AudioStream
 	if stream == null:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file != null:
 			stream = AudioStreamOggVorbis.load_from_buffer(file.get_buffer(file.get_length()))
 	if stream == null:
-		return
+		return null
+	_heard[path] = stream
 	var player := ToonAudio.effect_player()
 	player.stream = stream
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
+	return player
 
 
 ## One piece of the cog death sound: volume is 0 to 1, from_time is where in
