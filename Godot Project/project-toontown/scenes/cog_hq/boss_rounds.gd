@@ -7,6 +7,9 @@ extends Node
 ## so a round that has locked the toon uses that key for the round.
 
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _BOSS_BAR := preload("res://scenes/cog_hq/boss_bar.gd")
+## The rounds that show his health, and the name over the bar.
+const _BAR_ROUNDS := {"cfo": "C.F.O.", "seltzer": "C.E.O."}
 const _LEAVE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
 const _LEAVE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _LEAVE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
@@ -57,6 +60,7 @@ var _touch_peer := 0
 var _gear_caught := false
 var _cage_touch := false
 var _was_dizzy := false
+var _boss_bar: CanvasLayer
 var _swat_left := 0.0
 var _fling := -1.0
 var _fling_area := false
@@ -818,6 +822,7 @@ func start_seltzer(boss: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_boss_bar()
 	if _mode == "" or _boss == null:
 		return
 	_clock += delta
@@ -872,6 +877,24 @@ func _process(delta: float) -> void:
 	elif _mode == "seltzer":
 		_tick_seltzer(delta, body)
 	_pressed = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+## The last round of the C.F.O. and C.E.O. keeps the boss's health on the screen.
+## The rounds count damage up, so what is left is the maximum less that.
+func _tick_boss_bar() -> void:
+	if _BAR_ROUNDS.has(_mode) and _boss != null and is_instance_valid(_boss):
+		var state: Dictionary = _boss.call("world_state")
+		var most := float(state.get("max", 500))
+		if _boss_bar == null:
+			_boss_bar = _BOSS_BAR.new()
+			_boss_bar.name = "BossBar"
+			add_child(_boss_bar)
+		_boss_bar.call("show_health", String(_BAR_ROUNDS[_mode]), most - float(state.get("hp", 0)), most)
+	elif _boss_bar != null:
+		if _mode == "cfo_flee" or _mode == "ceo_victory":
+			_boss_bar.call("finish")
+		else:
+			_boss_bar.call("hide_bar")
 
 
 func _tick_vp(delta: float, body: CharacterBody3D) -> void:
