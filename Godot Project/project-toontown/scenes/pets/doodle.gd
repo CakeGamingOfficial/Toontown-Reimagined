@@ -17,6 +17,11 @@ const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _FPS := {"happy": 12.0, "neutral": 12.0, "walk": 24.0, "run": 24.0, "sadwalk": 24.0, "walkHappy": 24.0, "jump": 24.0, "speak": 24.0, "toBeg": 24.0, "fromBeg": 24.0, "fromPlayDead": 24.0, "swallow": 24.0, "toDig": 24.0, "dig": 24.0, "fromDig": 24.0, "disappear": 24.0, "reappear": 24.0}
 const _PALETTE := "pets_palette_3cmla_1.png"
 const _PUPIL := "pets_palette_2tmla_1.png"
+## The eye pictures are see-through around the edges. They draw in this order.
+const _EYE_ORDER := {"eyeWhites": 1, "leftPupil": 2, "rightPupil": 2, "leftHighlight": 3, "rightHighlight": 3, "leftBrow": 4, "rightBrow": 4}
+const _LIDDED := ["leftPupil", "rightPupil", "leftHighlight", "rightHighlight"]
+const _STAND := 2.2
+const _NEAR := 1.5
 
 static var _parts: Array = []
 static var _clips: PackedByteArray = PackedByteArray()
@@ -35,6 +40,9 @@ var _acts: Array = []
 var _act_left := 0.0
 var _act_heal := 0
 var _called := 0.0
+var _want := ""
+var _going := false
+var _home_slot := -1
 var _said := ""
 var _panel: CanvasLayer
 var _clip := "neutral"
@@ -78,6 +86,9 @@ func _ready() -> void:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if _EYE_ORDER.has(String(info["name"])):
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.render_priority = int(_EYE_ORDER[String(info["name"])])
 		mesh_node.material_override = material
 		add_child(mesh_node)
 		var key := String(info["name"])
@@ -95,7 +106,28 @@ func _ready() -> void:
 	tag.outline_size = 8
 	tag.visible = false
 	add_child(tag)
+	if not gui:
+		_add_shadow()
 	_pose()
+
+
+func _add_shadow() -> void:
+	var shadow := MeshInstance3D.new()
+	shadow.name = "Shadow"
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2(2.2, 2.2)
+	shadow.mesh = quad
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	material.albedo_texture = load("res://assets/neighborhoods/toontown_central/props/drop_shadow.png") as Texture2D
+	shadow.material_override = material
+	shadow.position = Vector3(0.0, 0.05, 0.0)
+	add_child(shadow)
 
 
 func show_pet(dna: Array, pet_name: String) -> void:
@@ -128,7 +160,8 @@ func follow(body: Node3D) -> void:
 		back = Vector3(0.0, 0.0, 1.0)
 	else:
 		back = back.normalized()
-	global_position = body.global_position + back * 2.2
+	_home_slot = _KENNEL.slot()
+	global_position = body.global_position + back * _STAND
 	global_position.y = body.global_position.y
 	_load_life()
 
@@ -179,43 +212,83 @@ func _follow(delta: float) -> void:
 	if _owner_body == null or not is_instance_valid(_owner_body):
 		_clip = "neutral"
 		return
-	var back := _owner_body.global_transform.basis.z
-	back.y = 0.0
-	if back.length_squared() < 0.0001:
-		back = Vector3(0.0, 0.0, 1.0)
-	else:
-		back = back.normalized()
-	var goal := _owner_body.global_position + back * 2.2
-	goal.y = _owner_body.global_position.y
-	var offset := goal - global_position
+	var unhappy: bool = _LIFE.unhappy(_mood, _rows)
+	var offset := _owner_body.global_position - global_position
 	offset.y = 0.0
 	var distance := offset.length()
-	var pace := 3.6 if _LIFE.unhappy(_mood, _rows) else 12.0
-	var dash := pace * 1.6
-	if _called > 0.0:
-		goal = _owner_body.global_position
-		goal.y = _owner_body.global_position.y
-		offset = goal - global_position
-		offset.y = 0.0
-		distance = offset.length()
-		pace = 20.0
-		dash = 20.0
+	var called := _called > 0.0
+	var left := distance - (_NEAR if called else _STAND)
+	if left < 0.05:
+		_going = false
+	elif called or left > 0.7:
+		_going = true
+	if called:
 		_called -= delta
-	if distance > 8.0:
-		_clip = "run"
-		global_position += offset.normalized() * minf(dash * delta, distance)
-		look_at(global_position + offset, Vector3.UP)
-	elif distance > 0.55:
-		_clip = "walkHappy" if _LIFE.dominant(_mood, _rows) == "excitement" else "walk"
-		if _LIFE.unhappy(_mood, _rows):
-			_clip = "sadwalk"
-		global_position += offset.normalized() * minf(pace * delta, distance)
-		look_at(global_position + offset, Vector3.UP)
+		if not _going:
+			_called = 0.0
+			_look_along(offset)
+			var want := _want
+			_want = ""
+			if want == "scratch":
+				scratch()
+			elif want == "feed":
+				feed()
+			if _act_left > 0.0:
+				_stand(delta)
+				return
+		elif _called <= 0.0:
+			_want = ""
+	if _going:
+		var pace := 3.6 if unhappy else 12.0
+		if left > 6.0:
+			_clip = "run"
+			pace *= 1.6
+		else:
+			_clip = "walkHappy" if _LIFE.dominant(_mood, _rows) == "excitement" else "walk"
+			if unhappy:
+				_clip = "sadwalk"
+		if called:
+			pace = 20.0
+		global_position += offset.normalized() * minf(pace * delta, left)
+		_look_along(offset)
 	else:
 		_clip = "happy" if _LIFE.contented(_mood, _rows) and _LIFE.dominant(_mood, _rows) != "neutral" else "neutral"
-		if _LIFE.unhappy(_mood, _rows):
+		if unhappy:
 			_clip = "sad"
-	global_position.y = _owner_body.global_position.y
+	_stand(delta)
+
+
+func _look_along(offset: Vector3) -> void:
+	if offset.length_squared() > 0.0001:
+		look_at(global_position + offset, Vector3.UP)
+
+
+## Keeps the doodle's feet on the ground when its toon jumps or climbs a step.
+func _stand(delta: float) -> void:
+	var height := _owner_body.global_position.y
+	var floor_y := height
+	var mask := 1
+	var skip: Array[RID] = []
+	if _owner_body is CollisionObject3D:
+		mask = (_owner_body as CollisionObject3D).collision_mask
+		skip.append((_owner_body as CollisionObject3D).get_rid())
+	var top := global_position
+	top.y = maxf(global_position.y, minf(height, global_position.y + 4.0)) + 1.5
+	var ray := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 40.0, mask, skip)
+	var found := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not found.is_empty():
+		floor_y = (found["position"] as Vector3).y
+	if _owner_swims():
+		floor_y = maxf(floor_y, height)
+	global_position.y = lerpf(global_position.y, floor_y, 1.0 - exp(-14.0 * delta))
+
+
+func _owner_swims() -> bool:
+	var host := get_parent().get_node_or_null("PlaygroundToon")
+	if host == null:
+		return false
+	var actor: Variant = host.get("_player")
+	return actor is Object and is_instance_valid(actor) and (actor as Object).has_method("under_water") and bool((actor as Object).call("under_water"))
 
 
 func _apply_dna() -> void:
@@ -347,6 +420,9 @@ func _pose() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if _blink > 3.4 and _eyes_shut != "":
 		_paint("eyeWhites", Color.WHITE, _eyes_shut if _blink < 3.55 else _eyes_open)
+		for part in _LIDDED:
+			if _nodes.has(part):
+				(_nodes[part] as MeshInstance3D).visible = _blink >= 3.55
 		if _blink >= 3.55:
 			_blink = 0.0
 
@@ -435,7 +511,8 @@ func _live(delta: float) -> void:
 
 
 func _remember() -> void:
-	if remote or gui:
+	# A pick of another toon must not write this doodle over theirs.
+	if remote or gui or _home_slot < 0 or _home_slot != _KENNEL.slot():
 		return
 	_KENNEL.update_life(_mood, _tricks)
 
@@ -557,14 +634,14 @@ func ask_trick(trick_id: int) -> void:
 	var happy := _LIFE.contented(_mood, _rows)
 	var low := 0.5 if happy else 0.1
 	var high := 0.97 if happy else 0.6
-	var cutoff := lerpf(low, high, float(_tricks[trick_id])) * accuracy
+	var aptitude := minf(float(_tricks[trick_id]) + _KENNEL.boost(trick_id), 1.0)
+	var cutoff := lerpf(low, high, aptitude) * accuracy
 	if _LIFE.active(_mood, _rows, "fatigue"):
 		cutoff *= 0.5
 	if randf() >= cutoff:
 		_begin([{"clip": "neutral", "seconds": 1.0}], 0)
 		return
-	var aptitude := float(_tricks[trick_id])
-	_tricks[trick_id] = minf(aptitude + 0.0005, 1.0)
+	_tricks[trick_id] = minf(float(_tricks[trick_id]) + 0.0005, 1.0)
 	_mood = _LIFE.nudge(_mood, {"fatigue": lerpf(0.65, 0.1, aptitude)})
 	var heals: Array = [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
@@ -576,7 +653,8 @@ func ask_trick(trick_id: int) -> void:
 func feed() -> void:
 	if remote or gui or _act_left > 0.0:
 		return
-	if _owner_body != null and global_position.distance_to(_owner_body.global_position) > 4.0:
+	if _owner_body != null and _away() > 4.0:
+		_fetch("feed")
 		return
 	if not _BEANS.take_beans(1, true):
 		return
@@ -598,7 +676,8 @@ func feed() -> void:
 func scratch() -> void:
 	if remote or gui or _act_left > 0.0:
 		return
-	if _owner_body != null and global_position.distance_to(_owner_body.global_position) > 2.0:
+	if _owner_body != null and _away() > 2.0:
+		_fetch("scratch")
 		return
 	_mood = _LIFE.nudge(_mood, {
 		"affection": 0.45, "anger": -0.1, "boredom": -0.8, "excitement": 0.5,
@@ -610,10 +689,23 @@ func scratch() -> void:
 	_hide_panel()
 
 
+func _away() -> float:
+	var offset := _owner_body.global_position - global_position
+	offset.y = 0.0
+	return offset.length()
+
+
+## Too far away to reach. The doodle comes over first, then gets its treat.
+func _fetch(what: String) -> void:
+	call_over()
+	_want = what
+
+
 func call_over() -> void:
 	if remote or gui:
 		return
-	_called = 3.0
+	_want = ""
+	_called = 6.0
 	_acts.clear()
 	_act_left = 0.0
 	_hide_panel()
@@ -652,7 +744,7 @@ func _steps(trick_id: int) -> Array:
 		return [{"clip": "backflip", "seconds": 4.88}]
 	if trick_id == 5:
 		return [{"clip": "dance", "seconds": 7.42}]
-	return [{"clip": "speak", "seconds": 0.75}]
+	return [{"clip": "speak", "seconds": 1.16}]
 
 
 func _heal_near(amount: int) -> void:
@@ -722,13 +814,14 @@ func _toggle_panel() -> void:
 	_panel.add_child(box)
 	var view := get_viewport().get_visible_rect().size
 	box.position = Vector2(view.x - 180.0, view.y * 0.35)
-	_life_button(column, "Feed", feed)
+	_life_button(column, "Feed", feed, _BEANS.pouch() + _BEANS.bank() <= 0)
 	_life_button(column, "Scratch", scratch)
 	_life_button(column, "Call", call_over)
 
 
-func _life_button(column: VBoxContainer, text: String, action: Callable) -> void:
+func _life_button(column: VBoxContainer, text: String, action: Callable, off := false) -> void:
 	var button := Button.new()
+	button.disabled = off
 	button.text = text
 	button.custom_minimum_size = Vector2(140.0, 32.0)
 	button.add_theme_font_override("font", _GUI.font())

@@ -128,6 +128,7 @@ var _credit_level := -1
 var _no_credit := false
 ## A group can hold a gag, look at the other toons, and lock it in.
 var hold_choices := false
+var _sos_frame := 1.0
 var _draft := Vector2i(-99, -1)
 var _lock: TextureButton
 var _lock_ready := false
@@ -1034,6 +1035,7 @@ func _open_sos() -> void:
 		button.text = "%s (%d)" % [String(body.get("name", "SOS")), int(body.get("calls", 1))]
 		button.pressed.connect(_use_sos.bind(int(body.get("id", 0))))
 		_sos_list.add_child(button)
+	_place_sos_list()
 
 
 func _use_sos(npc_id: int) -> void:
@@ -1057,6 +1059,7 @@ func _show_tricks() -> void:
 		button.text = names[trick]
 		button.pressed.connect(_use_doodle.bind(trick))
 		_sos_list.add_child(button)
+	_place_sos_list()
 
 
 func _reopen_sos() -> void:
@@ -1080,6 +1083,16 @@ func _hide_sos() -> void:
 		_sos_list.visible = false
 
 
+## A long list, such as the doodle's seven tricks, moves up to stay on the screen.
+func _place_sos_list() -> void:
+	if _sos_list == null or _sos == null:
+		return
+	var tall := maxf(_sos_list.get_combined_minimum_size().y, 180.0)
+	var top := minf(_sos.position.y - 24.0 * _sos_frame, get_viewport_rect().size.y - tall - 12.0)
+	_sos_list.position = Vector2(_sos.position.x - 196.0, maxf(top, 8.0))
+	_sos_list.size = Vector2(188, tall)
+
+
 func _paint_rewards(frame: float) -> void:
 	var slips := _REWARDS.pink_slips()
 	_fire.disabled = slips <= 0
@@ -1094,8 +1107,8 @@ func _paint_rewards(frame: float) -> void:
 	_sos.modulate = _COMMAND if can_call else _COMMAND_OFF
 	if _sos_list == null:
 		return
-	_sos_list.position = Vector2(_sos.position.x - 196.0, _sos.position.y - 24.0 * frame)
-	_sos_list.size = Vector2(188, 180)
+	_sos_frame = frame
+	_place_sos_list()
 
 
 func _image(texture: Texture2D) -> TextureRect:

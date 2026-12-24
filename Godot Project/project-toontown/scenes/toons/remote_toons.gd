@@ -223,7 +223,9 @@ func _send() -> void:
 	var record := _KENNEL.current()
 	var mine = _world.get_node_or_null("Doodle") if _world != null else null
 	var pet_present := false
+	var pet_facts := {}
 	if not record.is_empty():
+		pet_facts = _KENNEL.battle_facts()
 		for number in record.get("dna", []):
 			pet_dna.append(int(number))
 		pet_name = String(record.get("name", ""))
@@ -301,6 +303,8 @@ func _send() -> void:
 		"pet_name": pet_name,
 		"pet_dna": pet_dna,
 		"pet_present": pet_present,
+		"pet_skill": pet_facts.get("skill", []),
+		"pet_happy": bool(pet_facts.get("happy", true)),
 		"pet_x": pet_x,
 		"pet_y": pet_y,
 		"pet_z": pet_z,

@@ -5,7 +5,9 @@ extends Node
 ## Drag a piece across the floor. Paintings stick to the wall and roll by 22.5
 ## degrees. Floor pieces turn by the same step. A table item sits on a table.
 ## DELETE sends an attic or room item to the trash instead of placing it.
-## A window fills slot 2 or slot 4, the side of the room the toon is on.
+## A window fills the first open hole in the room on view.
+## Walking keys slide the view, and so does dragging a piece to the edge of the
+## screen. Other Room jumps to the bedroom and back.
 ## The camera walks camPosList, starting at the 40-unit shot, and turns in
 ## 90 degree steps. Dragging the view turns that same heading, and the wheel
 ## steps the four heights. Grid rounds the floor the way ROUND_TO does, and it
@@ -20,6 +22,8 @@ const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _DOORS := preload("res://scenes/interiors/house_door.gd")
+const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
 const _CREAM := Color(0.945, 0.875, 0.706, 1)
 const _INK := Color(0.16, 0.1, 0.05, 1)
@@ -31,6 +35,12 @@ const _DOOR_RADIUS := 7.5
 const _GRID := 1.0
 const _BACK: Array[float] = [20.0, 20.0, 15.0, 10.0]
 const _UP: Array[float] = [20.0, 30.0, 40.0, 50.0]
+## The middle of the front room and of the bedroom behind the arch, and the
+## window holes in each, the clearest wall first.
+const _ROOMS: Array[Vector3] = [Vector3(-1.5, 0.4, 12.0), Vector3(-12.5, 0.4, -14.0)]
+const _ROOM_SPLIT := -2.0
+const _HOLES: Array[Array] = [[0, 5, 4], [2, 1, 3]]
+const _PAN := 18.0
 const _PAPER: Array[String] = ["wallpaper", "flooring", "moulding", "wainscoting"]
 ## LocalToon.loadFurnitureGui. The attic card sits at (-1.19, 0.33) with scale 0.04.
 const _ATTIC := preload("res://assets/gui/house/attic.png")
@@ -74,6 +84,9 @@ var _grid := _GRID
 var _ask: PanelContainer
 var _ask_text: Label
 var _ask_cancel: Button
+var _buttons: Array[Button] = []
+var _rids: Array[RID] = []
+var _pointer := Vector2.ZERO
 
 
 func open_house(host: Node) -> void:
@@ -83,8 +96,7 @@ func open_house(host: Node) -> void:
 		return
 	_root = scene.get_node_or_null("OrderedFurniture") as Node3D
 	_bounds = _measure(scene)
-	_focus = _bounds.get_center()
-	_focus.y = _bounds.position.y + 0.4
+	_focus = _ROOMS[0]
 	_load_names()
 	_build()
 
@@ -128,13 +140,14 @@ func _build() -> void:
 	_cams.visible = false
 	_cams.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cams.z_index = 12
-	# Six 108-wide buttons plus the gaps. The combined minimum is 0 until a
+	# Seven 108-wide buttons plus the gaps. The combined minimum is 0 until a
 	# layout pass, which left this bar with no clickable rect.
-	_cams.custom_minimum_size = Vector2(688, 40)
+	_cams.custom_minimum_size = Vector2(804, 40)
 	_cams.add_child(_tool("Zoom\nIn", _zoom.bind(-1)))
 	_cams.add_child(_tool("Zoom\nOut", _zoom.bind(1)))
 	_cams.add_child(_tool("Camera\nLeft", _orbit.bind(-1.0)))
 	_cams.add_child(_tool("Camera\nRight", _orbit.bind(1.0)))
+	_cams.add_child(_tool("Other\nRoom", _other_room))
 	_grid_button = _tool("Grid\nOn", _toggle_grid)
 	_cams.add_child(_grid_button)
 	_delete_button = _tool("DELETE", _toggle_delete)
@@ -166,6 +179,7 @@ func _build() -> void:
 	ask_row.add_child(_ask_cancel)
 	ask_column.add_child(ask_row)
 	hud.add_child(_ask)
+	get_viewport().size_changed.connect(_dock)
 	_dock()
 
 
@@ -175,7 +189,9 @@ func _pile(title: String) -> PanelContainer:
 	panel.custom_minimum_size = Vector2(210, 280)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(_CREAM.r, _CREAM.g, _CREAM.b, 0.94)
+	box.bg_color = Color(_CREAM.r, _CREAM.g, _CREAM.b, 0.96)
+	box.border_color = Color(0.45, 0.28, 0.12)
+	box.set_border_width_all(3)
 	box.set_corner_radius_all(10)
 	box.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", box)
@@ -266,6 +282,9 @@ func _begin() -> void:
 	_cams.visible = true
 	if _host.has_method("furniture_lock"):
 		_host.call("furniture_lock", true)
+	var body := _toon_body()
+	if body != null:
+		_focus = _ROOMS[_room_at(body.global_position)]
 	_refresh()
 	_dock()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -286,13 +305,97 @@ func _finish() -> void:
 	_tools.visible = false
 	_cams.visible = false
 	_ask.visible = false
+	_step_clear()
 	if _host.has_method("furniture_lock"):
 		_host.call("furniture_lock", false)
 
 
+func _toon_body() -> Node3D:
+	return _host.get("_body") as Node3D if _host != null else null
+
+
+func _room_at(at: Vector3) -> int:
+	return 0 if at.z > _ROOM_SPLIT else 1
+
+
+func _other_room() -> void:
+	_focus = _ROOMS[1 - _room_at(_focus)]
+	_show_camera()
+
+
+## A piece may have been set down on the toon, who is out of sight while the
+## room is being arranged. They come back inside the front door instead.
+func _step_clear() -> void:
+	var body := _toon_body()
+	if body == null or _root == null:
+		return
+	for child in _root.get_children():
+		var piece := child as Node3D
+		if piece == null or _flat(piece):
+			continue
+		var box := _world_box(piece).grow(0.9)
+		var at := body.global_position
+		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z:
+			continue
+		var origin := _DOORS.find_origin(_host.get_parent())
+		if origin != null:
+			var drop: Vector3 = _DOORS.inside_drop(origin)["point"]
+			body.global_position = Vector3(drop.x, at.y + 0.1, drop.z)
+		return
+
+
+## Rugs lie flat, paintings hang, and lamps sit on tables. Nobody bumps them.
+func _flat(piece: Node3D) -> bool:
+	var id := _FURNITURE.item_id(String(piece.get_meta("token", "")))
+	return _FURNITURE.is_rug(id) or _FURNITURE.is_painting(id) or _FURNITURE.on_table(id)
+
+
+func _process(delta: float) -> void:
+	if not _editing or _ask.visible:
+		return
+	var push := Vector2.ZERO
+	if _dragging:
+		# A painting hangs near the top of the view, so the edge would pull the
+		# room away from under it.
+		if _selected == null or _FURNITURE.is_painting(_FURNITURE.item_id(String(_selected.get_meta("token", "")))):
+			return
+		var view := get_viewport().get_visible_rect().size
+		var rim := view * 0.05
+		if _pointer.x < rim.x:
+			push.x -= 1.0
+		elif _pointer.x > view.x - rim.x:
+			push.x += 1.0
+		if _pointer.y < rim.y:
+			push.y -= 1.0
+		elif _pointer.y > view.y - rim.y:
+			push.y += 1.0
+	else:
+		push.x = float(_KEYS.held("right")) - float(_KEYS.held("left"))
+		push.y = float(_KEYS.held("back")) - float(_KEYS.held("forward"))
+	if push == Vector2.ZERO:
+		return
+	var yaw := Basis(Vector3.UP, deg_to_rad(_cam_heading))
+	var moved := _focus + yaw * Vector3(push.x, 0.0, push.y).normalized() * _PAN * delta
+	_look_at_spot(moved)
+	if _dragging:
+		_drag(_pointer)
+
+
+func _look_at_spot(at: Vector3) -> void:
+	_focus = Vector3(
+		clampf(at.x, _bounds.position.x + 2.0, _bounds.end.x - 2.0), _focus.y,
+		clampf(at.z, _bounds.position.z + 2.0, _bounds.end.z - 6.0)
+	)
+	_show_camera()
+
+
 func _refresh() -> void:
 	_FURNITURE.settle()
-	var owned := _CLOSET.catalog_tokens()
+	var owned := _FURNITURE.owned()
+	_rids.clear()
+	if _root != null:
+		for node in _root.find_children("*", "CollisionObject3D", true, false):
+			_rids.append((node as CollisionObject3D).get_rid())
 	_fill(_attic_list, _attic_tokens(owned), _use)
 	_fill(_room_list, _room_tokens(), _pick_token)
 	_fill(_trash_list, _LAYOUT.in_trash(owned), _restore)
@@ -307,7 +410,7 @@ func _fill(list: VBoxContainer, tokens: PackedStringArray, pressed: Callable) ->
 	if tokens.is_empty():
 		var empty := Label.new()
 		empty.text = "Nothing here."
-		ToonGui.style_label(empty, _INK, 14, Color(0, 0, 0, 0), 0)
+		ToonGui.style_label(empty, _INK, _px(), Color(0, 0, 0, 0), 0)
 		list.add_child(empty)
 		return
 	for token in tokens:
@@ -316,6 +419,7 @@ func _fill(list: VBoxContainer, tokens: PackedStringArray, pressed: Callable) ->
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
 		_style_button(button)
+		button.add_theme_font_size_override("font_size", _px())
 		button.pressed.connect(pressed.bind(token))
 		list.add_child(button)
 
@@ -344,30 +448,16 @@ func _bring(token: String) -> void:
 	model.name = token.replace(":", "_")
 	model.set_meta("token", token)
 	_root.add_child(model)
+	_FURNITURE.make_solid(model)
+	for node in model.find_children("*", "CollisionObject3D", true, false):
+		_rids.append((node as CollisionObject3D).get_rid())
 	if _FURNITURE.is_painting(_FURNITURE.item_id(token)):
-		model.position = Vector3(_bounds.position.x + _bounds.size.x - 0.35, _bounds.position.y + 1.7, _focus.z)
-		model.rotation.y = -PI * 0.5
+		_hang(model)
+		_look_at_spot(model.global_position)
 	else:
-		var landed := _snap(Vector3(_focus.x, _bounds.position.y + 0.02, _focus.z))
-		model.position = landed
 		_select(model)
-		var fitted := _fit(model.global_position)
-		if bool(fitted.get("ok", false)):
-			model.position = _root.to_local(fitted["pos"] as Vector3)
-		else:
-			var away := model.global_position - _door_center()
-			away.y = 0.0
-			if away.length() < 0.1:
-				away = Vector3(0.0, 0.0, -1.0)
-			away = away.normalized()
-			for _step in 8:
-				landed += away * 2.0
-				landed = _snap(landed)
-				model.position = _root.to_local(landed)
-				fitted = _fit(model.global_position)
-				if bool(fitted.get("ok", false)):
-					model.position = _root.to_local(fitted["pos"] as Vector3)
-					break
+		model.global_position = _open_spot(model)
+	_FURNITURE.refresh_billboards(_host.get_parent())
 	_save(model)
 	_select(model)
 	_refresh()
@@ -391,16 +481,83 @@ func _seat_window(token: String) -> void:
 	_refresh()
 
 
-## bringWindowFromAttic. Slot 2 is the south wall, slot 4 the far wall.
-## The exported interior stores Panda Y as negative Godot Z.
+## The first open hole in the room on view. When every hole there has a window,
+## the new one takes the place of the first.
 func _window_slot() -> int:
-	var body := _host as Node3D
-	var scene := _host.get_parent() as Node3D
-	if body == null or scene == null:
-		return 2
-	if -scene.to_local(body.global_position).z < 2.3:
-		return 2
-	return 4
+	var slots := _LAYOUT.windows()
+	var holes: Array = _HOLES[_room_at(_focus)]
+	for hole: int in holes:
+		if hole >= slots.size() or slots[hole].is_empty():
+			return hole
+	return holes[0]
+
+
+## Starting in the middle of the view and working outward, the first patch of
+## floor this piece fits on without touching anything.
+func _open_spot(piece: Node3D) -> Vector3:
+	var floor_y := _bounds.position.y + 0.02
+	var middle := _snap(Vector3(_focus.x, floor_y, _focus.z))
+	for ring in 9:
+		var count := maxi(ring * 8, 1)
+		for step in count:
+			var turn := TAU * float(step) / float(count)
+			var at := _snap(middle + Vector3(sin(turn), 0.0, cos(turn)) * float(ring) * 2.0)
+			if _is_open(piece, at):
+				return at
+	return middle
+
+
+func _is_open(piece: Node3D, at: Vector3) -> bool:
+	var space := piece.get_world_3d().direct_space_state
+	var eye := Vector3(_focus.x, at.y + 1.0, _focus.z)
+	var query := PhysicsRayQueryParameters3D.create(eye, at + Vector3(0.0, 1.0, 0.0))
+	query.collision_mask = 1
+	query.exclude = _rids
+	if eye.distance_to(at) > 1.5 and not space.intersect_ray(query).is_empty():
+		return false
+	var mine := _world_box(piece)
+	mine.position += at - piece.global_position
+	var id := _FURNITURE.item_id(String(piece.get_meta("token", "")))
+	if not _FURNITURE.is_rug(id):
+		for child in _root.get_children():
+			var other := child as Node3D
+			if other == null or other == piece:
+				continue
+			var other_id := _FURNITURE.item_id(String(other.get_meta("token", "")))
+			if _FURNITURE.is_rug(other_id) or _FURNITURE.is_painting(other_id):
+				continue
+			var theirs := _world_box(other).grow(0.2)
+			if mine.position.x < theirs.end.x and mine.end.x > theirs.position.x and mine.position.z < theirs.end.z and mine.end.z > theirs.position.z:
+				return false
+	return _collect(piece, _world_pts(_pose(piece, at), _foot_corners(piece)), not _FURNITURE.is_rug(id), false).is_empty()
+
+
+## Hangs a painting on the wall across from the camera, clear of the windows,
+## the arch, and the other paintings.
+func _hang(piece: Node3D) -> void:
+	var yaw := Basis(Vector3.UP, deg_to_rad(_cam_heading))
+	var best := {}
+	for slide: float in [4.0, 8.0, 12.0, 0.0, -4.0, -8.0, -12.0]:
+		var from := _focus + yaw * Vector3(slide, 0.0, 0.0)
+		from.y = _bounds.position.y + 6.0
+		var hit := _wall_ray(from, yaw * Vector3(0.0, 0.0, -1.0))
+		if hit.is_empty() or String((hit["collider"] as Node).name).begins_with("windowcut"):
+			continue
+		var crowded := false
+		for child in _root.get_children():
+			var other := child as Node3D
+			if other != null and other != piece and other.global_position.distance_to(hit["position"] as Vector3) < 3.0 and _FURNITURE.is_painting(_FURNITURE.item_id(String(other.get_meta("token", "")))):
+				crowded = true
+		if crowded:
+			continue
+		if best.is_empty() or _focus.distance_to(hit["position"]) < _focus.distance_to(best["position"]) - 6.0:
+			best = hit
+	if best.is_empty():
+		piece.global_position = Vector3(_focus.x, _bounds.position.y + 6.0, _focus.z)
+		return
+	var normal: Vector3 = best["normal"]
+	piece.global_position = (best["position"] as Vector3) + normal * 0.08
+	piece.rotation.y = _wall_yaw(normal)
 
 
 func _pick_token(token: String) -> void:
@@ -411,8 +568,12 @@ func _pick_token(token: String) -> void:
 		_select(null)
 		_held = token
 		_tools.visible = true
+		_look_at_spot(_ROOMS[0 if _window_index(token) in _HOLES[0] else 1])
 		return
-	_select(_piece(token))
+	var piece := _piece(token)
+	_select(piece)
+	if piece != null:
+		_look_at_spot(piece.global_position)
 
 
 func _restore(token: String) -> void:
@@ -482,6 +643,7 @@ func _commit_token(token: String) -> void:
 	_FURNITURE.settle()
 	if piece != null and is_instance_valid(piece):
 		piece.free()
+		_FURNITURE.refresh_billboards(_host.get_parent())
 	if hole >= 0:
 		_FURNITURE.fill_window(_host.get_parent(), hole, "")
 	if token.split(":")[0] in _PAPER:
@@ -499,6 +661,7 @@ func _return_token(token: String) -> void:
 	_LAYOUT.forget(token)
 	if piece != null and is_instance_valid(piece):
 		piece.free()
+		_FURNITURE.refresh_billboards(_host.get_parent())
 	if hole >= 0:
 		_FURNITURE.fill_window(_host.get_parent(), hole, "")
 	if token.split(":")[0] in _PAPER:
@@ -615,11 +778,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if click.pressed:
 			_press(click.position)
 		else:
+			# The room is written down once, when the piece is let go.
+			if _dragging and _selected != null and is_instance_valid(_selected):
+				_save(_selected)
+				_FURNITURE.refresh_billboards(_host.get_parent())
 			_dragging = false
 			_looking = false
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging:
-		_drag((event as InputEventMouseMotion).position)
+		_pointer = (event as InputEventMouseMotion).position
+		_drag(_pointer)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
@@ -643,6 +811,7 @@ func _press(screen: Vector2) -> void:
 	_looking = false
 	_select(piece)
 	_dragging = true
+	_pointer = screen
 	_refresh()
 
 
@@ -666,7 +835,7 @@ func _drag(screen: Vector2) -> void:
 		var point: Vector3 = hit.position
 		var normal: Vector3 = hit.normal
 		next = point + normal * 0.08
-		next.y = maxf(next.y, _bounds.position.y + 0.8)
+		next.y = clampf(next.y, _bounds.position.y + 3.0, _bounds.position.y + 9.0)
 		turned = _wall_yaw(normal)
 	else:
 		var dropped: Variant = _floor_point(origin, dir)
@@ -685,7 +854,6 @@ func _drag(screen: Vector2) -> void:
 		next = fitted["pos"] as Vector3
 	_selected.position = _root.to_local(next)
 	_selected.rotation.y = turned
-	_save(_selected)
 
 
 func _toggle_grid() -> void:
@@ -911,6 +1079,7 @@ func _hit_walls(a: Vector3, b: Vector3, hits: Array) -> void:
 		var query := PhysicsRayQueryParameters3D.create(from, b)
 		query.collision_mask = 1
 		query.collide_with_areas = false
+		query.exclude = _rids
 		var found := space.intersect_ray(query)
 		if found.is_empty():
 			return
@@ -1194,7 +1363,7 @@ func _wall_ray(origin: Vector3, dir: Vector3) -> Dictionary:
 	var space := _root.get_world_3d().direct_space_state
 	if space == null:
 		return {}
-	var skip: Array[RID] = []
+	var skip: Array[RID] = _rids.duplicate()
 	var end := origin + dir * 200.0
 	for _step in 8:
 		var query := PhysicsRayQueryParameters3D.create(origin, end)
@@ -1266,13 +1435,8 @@ func _piece(token: String) -> Node3D:
 
 
 func _wall_yaw(normal: Vector3) -> float:
-	if normal.x > 0.5:
-		return -PI * 0.5
-	if normal.x < -0.5:
-		return PI * 0.5
-	if normal.z > 0.5:
-		return PI
-	return 0.0
+	# A painting has one side, and it looks along its own +Z, out from the wall.
+	return atan2(normal.x, normal.z)
 
 
 func _over_gui() -> bool:
@@ -1283,7 +1447,9 @@ func _over_gui() -> bool:
 func _label(token: String) -> String:
 	var bits := token.split(":")
 	var key := bits[0] + ":" + _FURNITURE.item_id(token) if bits.size() >= 2 else token
-	var named := String(_names.get(key, ""))
+	var named := _FURNITURE.starter_name(_FURNITURE.item_id(token))
+	if named == "":
+		named = String(_names.get(key, ""))
 	if named == "":
 		named = bits[0].capitalize() if bits.size() >= 2 else "Furniture"
 	if bits.size() >= 2 and bits[0] in _PAPER and _LAYOUT.surface(bits[0]) == token:
@@ -1315,6 +1481,10 @@ func _measure(scene: Node3D) -> AABB:
 		return AABB(Vector3(-8, 0, -8), Vector3(16, 4, 16))
 	for mesh in geom.find_children("*", "MeshInstance3D", true, false):
 		var shape := mesh as MeshInstance3D
+		# Only the walls and the floor are the room. A window brings a whole
+		# view with it, and that reaches far outside and under the floor.
+		if shape.mesh == null or not (String(shape.name).begins_with("wall_") or String(shape.name).begins_with("floor")):
+			continue
 		var local := shape.get_aabb()
 		var world := shape.global_transform * local
 		if not started:
@@ -1356,18 +1526,45 @@ func _dock() -> void:
 		ToonGui.place(_move_label, view, -1.202 + shift, 0.706, 0.4, 0.1)
 	if _attic == null:
 		return
-	_attic.position = Vector2(18, 18)
-	_attic.size = _attic.get_combined_minimum_size()
-	_room.position = Vector2(view.x - 228, 18)
-	_room.size = _room.get_combined_minimum_size()
-	_trash.position = Vector2(view.x - 228, 310)
-	_trash.size = _trash.get_combined_minimum_size()
-	_tools.position = Vector2(18, view.y - 132)
-	_tools.size = _bar_size(_tools)
-	_cams.position = Vector2(maxf(150.0, view.x * 0.5 - 230.0), view.y - 56)
+	# The lists keep clear of the attic button, the friends button, the laff
+	# meter, and the book.
+	var fit := _scale()
+	for button in _buttons:
+		button.custom_minimum_size = Vector2(108, 36) * fit
+		button.add_theme_font_size_override("font_size", _px())
+	var wide := 0.25 * view.y
+	var rim := 18.0 * fit
+	_seat(_attic, Vector2(rim, 0.215 * view.y), Vector2(wide, 0.34 * view.y))
+	_seat(_room, Vector2(view.x - wide - rim, 0.135 * view.y), Vector2(wide, 0.36 * view.y))
+	_seat(_trash, Vector2(view.x - wide - rim, 0.505 * view.y), Vector2(wide, 0.32 * view.y))
+	_cams.custom_minimum_size = Vector2(804, 40) * fit
 	_cams.size = _bar_size(_cams)
+	_cams.position = Vector2((view.x - _cams.size.x) * 0.5, 0.93 * view.y - _cams.size.y)
+	_tools.custom_minimum_size = Vector2(456, 40) * fit
+	_tools.size = _bar_size(_tools)
+	_tools.position = Vector2((view.x - _tools.size.x) * 0.5, _cams.position.y - _tools.size.y - 8.0 * fit)
 	_ask.position = Vector2(maxf(18.0, view.x * 0.5 - 180.0), maxf(18.0, view.y * 0.5 - 70.0))
 	_ask.size = _ask.get_combined_minimum_size()
+
+
+func _scale() -> float:
+	return maxf(get_viewport().get_visible_rect().size.y / 974.0, 0.6)
+
+
+func _px() -> int:
+	return maxi(int(round(17.0 * _scale())), 11)
+
+
+func _seat(panel: PanelContainer, at: Vector2, size: Vector2) -> void:
+	var scroll := panel.find_child("Scroll", true, false) as ScrollContainer
+	if scroll != null:
+		scroll.custom_minimum_size = Vector2(size.x - 24.0, 40.0)
+	var title := panel.find_child("Title", true, false) as Label
+	if title != null:
+		title.add_theme_font_size_override("font_size", _px() + 3)
+	panel.custom_minimum_size = size
+	panel.position = at
+	panel.size = size
 
 
 func _bar_size(bar: HBoxContainer) -> Vector2:
@@ -1392,6 +1589,7 @@ func _tool(text: String, pressed: Callable) -> Button:
 	button.custom_minimum_size = Vector2(108, 36)
 	_style_button(button)
 	button.pressed.connect(pressed)
+	_buttons.append(button)
 	return button
 
 
@@ -1404,7 +1602,11 @@ func _style_button(button: Button) -> void:
 	flat.content_margin_left = 8
 	flat.content_margin_right = 8
 	button.add_theme_stylebox_override("normal", flat)
-	button.add_theme_stylebox_override("hover", flat)
-	button.add_theme_stylebox_override("pressed", flat)
+	var lit := flat.duplicate() as StyleBoxFlat
+	lit.bg_color = Color(1.0, 0.97, 0.78)
+	button.add_theme_stylebox_override("hover", lit)
+	button.add_theme_stylebox_override("pressed", lit)
+	button.add_theme_color_override("font_hover_color", _INK)
+	button.add_theme_color_override("font_pressed_color", _INK)
 	button.add_theme_color_override("font_color", _INK)
 	button.add_theme_font_override("font", ToonGui.font())

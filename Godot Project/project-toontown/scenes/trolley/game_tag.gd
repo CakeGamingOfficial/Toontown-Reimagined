@@ -1,336 +1,650 @@
 extends "res://scenes/trolley/trolley_minigame.gd"
 
-## Tag Game. Treasures are worth 2. The toon who is IT cannot pick them up.
-## IT runs 1.3 times faster. TagGameGlobals.DURATION is 60.
+## Tag Game. Treasures are worth 2 jellybeans each. The toon who is IT cannot
+## pick them up and runs 1.3 times faster, until they tag somebody else. A toon
+## who was just tagged spins on the spot for a second, so the rest can scatter.
+##
+## With friends aboard, every game works out who is IT the same way. Each player
+## shares one number: their score, how many tags there had been when they last
+## tagged someone, and who that was. The newest tag wins. Alone, three other
+## toons play along.
 
 const _SPEED := 20.0
 const _IT_SPEED := 1.3
-const _TAG_REACH := 2.4
+const _BOT_SPEED := 17.0
+const _BOT_IT_SPEED := 21.5
+const _TAG_REACH := 3.0
+const _GRAB_REACH := 2.6
+const _DAZE := 1.0
+## The hedge ring just inside the fence, and the tree at the top of the arena.
+const _RADIUS := 60.0
+const _TREE := Vector2(0, 60)
+const _TREE_R := 9.0
+const _TREASURES := 5
+const _RESPAWN := 3.0
+const _WORTH := 2
+const _CAMERA := Vector2(-27.0, 25.0)
 const _SPOTS: Array[Vector2] = [
-	Vector2(0, 0), Vector2(5, 20), Vector2(0, 40), Vector2(-5, -20),
-	Vector2(0, -40), Vector2(20, 0), Vector2(40, 5), Vector2(-20, -5),
-	Vector2(-40, 0), Vector2(22, 20), Vector2(-20, 22), Vector2(20, -20),
-	Vector2(-25, -20), Vector2(20, 40), Vector2(20, -44), Vector2(-24, 40),
-	Vector2(-20, -40),
+	Vector2(0, 0), Vector2(6, 24), Vector2(0, 42), Vector2(-6, -24),
+	Vector2(0, -48), Vector2(24, 0), Vector2(48, 6), Vector2(-24, -6),
+	Vector2(-48, 0), Vector2(26, 24), Vector2(-24, 26), Vector2(24, -24),
+	Vector2(-30, -24), Vector2(26, 40), Vector2(22, -46), Vector2(-28, 40),
+	Vector2(-24, -44), Vector2(42, -26), Vector2(-44, -24), Vector2(44, 28),
 ]
 const _STARTS: Array[Vector2] = [
-	Vector2(0, 10), Vector2(10, 0), Vector2(0, -10), Vector2(-10, 0),
+	Vector2(0, 12), Vector2(12, 0), Vector2(0, -12), Vector2(-12, 0),
 ]
+## The treasure from the playground the trolley left.
+const _SHAPES := {
+	1000: "res://assets/neighborhoods/donalds_dock/props/starfish_treasure_solid.glb",
+	2000: "res://assets/neighborhoods/toontown_central/props/icecream_solid.glb",
+	3000: "res://assets/neighborhoods/the_burrrgh/props/snowflake_treasure_solid.glb",
+	4000: "res://assets/neighborhoods/minnies_melodyland/props/music_treasure_solid.glb",
+	5000: "res://assets/neighborhoods/daisy_gardens/props/flower_treasure_solid.glb",
+	9000: "res://assets/neighborhoods/donalds_dreamland/props/zzz_treasure_solid.glb",
+}
+const _SHADOW := preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
 
-var _px := 0.0
-var _py := 10.0
-var _others: Array[Dictionary] = []
-var _treasures: Array[Dictionary] = []
-var _it := 0
-var _it_peer := -1
 var _live := false
-var _tag_wait := 0.0
+var _me := 0
+var _px := 0.0
+var _py := 0.0
+var _heading := 0.0
+var _daze := 0.0
+var _it := 0
+var _was_it := -1
+var _tags_made := 0
+## The last tag this toon made, and the seat it caught. It stays in the shared
+## number, so a tag that arrives late is still counted.
+var _my_tag_at := 0
+var _my_tag_on := 0
+var _it_age := 0.0
+var _missing := 0.0
+var _elapsed := 0.0
+var _luck := 0
+var _sent := -1
+var _sent_wait := 0.0
+var _bots: Array[Dictionary] = []
+var _treasures: Array[Dictionary] = []
+var _scores: Array[int] = []
+var _cards: Array[MinigameBoard] = []
+var _crown: Node3D
+var _crown_text: Label3D
 var _banner: Label
+var _pointer: Control
+var _look := Vector2.ZERO
 
 
 func _init() -> void:
 	title = "Tag Game"
-	instructions = "Collect the treasures. You cannot collect treasure when you are IT!"
+	instructions = "Collect the treasures. You cannot collect treasure when you are IT!\nTag another Toon to make them IT."
 	duration = 60.0
 
 
 func _build() -> void:
 	_show("res://assets/minigames/tag_arena.glb")
 	_live = party_size() > 1
-	if _live:
-		var spot: Vector2 = _STARTS[party_index()]
-		_px = spot.x
-		_py = spot.y
-		_it_peer = party_peer(shared_int(party_size()))
-		ToonNet.note_minigame("it", _it_peer)
+	_luck = shared_int(1000000)
+	var count := party_size() if _live else 4
+	_me = party_index() if _live else 0
+	_it = shared_int(count)
+	for _i in count:
+		_scores.append(0)
+	var spot: Vector2 = _STARTS[_me]
+	_px = spot.x
+	_py = spot.y
+	_look = spot
 	_make_toon(_panda(_px, _py, 0.0))
+	_heading = _heading_of(spot)
+	_stand(_toon, _heading)
 	if not _live:
-		for i in range(3):
-			var start: Vector2 = _STARTS[i + 1]
-			var actor := ToonActor.new()
-			actor.name = "Racer%d" % (i + 1)
-			add_child(actor)
-			var gender := "f" if i == 1 else "m"
-			var style := ToonStyle.random_named(gender)
-			actor.show_style(style)
-			actor.position = _panda(start.x, start.y, 0.0)
-			_others.append({"actor": actor, "at": start, "name": style.first_name})
-		_it = shared_int(4)
-	for _i in range(4):
-		_drop_treasure()
-	var layer := CanvasLayer.new()
-	layer.layer = 21
-	add_child(layer)
-	_banner = Label.new()
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_banner.offset_top = -120
-	_banner.offset_bottom = -60
-	_banner.offset_left = -360
-	_banner.offset_right = 360
-	_banner.add_theme_font_size_override("font_size", 36)
-	_banner.add_theme_color_override("font_color", Color(0.95, 0.95, 0.65))
-	layer.add_child(_banner)
-	_paint_it()
-	show_board("points")
-	_aim(0.0, -18.0, 14.0, _px, _py, 1.0)
+		for who in range(1, count):
+			_add_bot(who)
+	for slot in _TREASURES:
+		_add_treasure(slot)
+	_build_crown()
+	_build_hud()
+	show_board("avatar")
+	_make_cards()
+	_follow(1.0)
+	_announce(false)
+
+
+func begin() -> void:
+	super.begin()
+	for card in _cards:
+		card.visible = true
+		card.prime(0)
+		card.relayout()
+	_banner.visible = true
+	_pop()
 
 
 func _play(delta: float) -> void:
-	_tag_wait = maxf(_tag_wait - delta, 0.0)
-	var move := _stick()
-	var speed := _SPEED * (_IT_SPEED if _am_it() else 1.0)
-	if move.length() > 0.1:
-		move = move.normalized()
-		_px += move.x * speed * delta
-		_py += move.y * speed * delta
-		_face(_toon, move)
-	_px = clampf(_px, -46.0, 46.0)
-	_py = clampf(_py, -46.0, 46.0)
-	_toon.position = _panda(_px, _py, 0.0)
-	_toon.clear_gesture()
-	_toon.set_locomotion(speed if move.length() > 0.1 else 0.0, false, false, delta)
+	_elapsed += delta
+	_it_age += delta
 	if _live:
-		_sync_live()
-		_grab_live(delta)
-		_tag_live()
-	else:
-		_drive_others(delta)
-		_grab(delta)
-		_try_tag()
-	_camera.position = _panda(_px, _py - 18.0, 14.0)
-	_camera.look_at(_panda(_px, _py, 1.0), Vector3.UP)
+		_hear()
+		_replace_missing(delta)
+	_walk(delta)
+	for bot in _bots:
+		_drive(bot, delta)
+	_tick_treasures(delta)
+	_try_tag()
+	_follow(1.0 - exp(-9.0 * delta))
+	_move_crown()
+	_pointer.queue_redraw()
+	_scores[_me] = score
+	for index in _cards.size():
+		if _cards[index] != _board:
+			_cards[index].sync(_scores[index])
+	if _live:
+		_tell(delta)
 
 
-func _drive_others(delta: float) -> void:
-	var it_at := _feet(_it)
-	for i in range(_others.size()):
-		var who: int = i + 1
-		var item: Dictionary = _others[i]
-		var actor := item["actor"] as ToonActor
-		var at: Vector2 = item["at"]
-		var speed := _SPEED * (_IT_SPEED if _it == who else 1.0)
-		var want := Vector2.ZERO
-		if _it == who:
-			var nearest := _px
-			var nearest_y := _py
-			var best := at.distance_to(Vector2(_px, _py))
-			for other_i in range(_others.size()):
-				if other_i == i:
-					continue
-				var other_at: Vector2 = _others[other_i]["at"]
-				var gap := at.distance_to(other_at)
-				if gap < best:
-					best = gap
-					nearest = other_at.x
-					nearest_y = other_at.y
-			want = Vector2(nearest - at.x, nearest_y - at.y)
-		else:
-			want = at - it_at
-			var bean := _nearest_treasure(at)
-			if bean.length_squared() > 0.01 and at.distance_to(it_at) > 8.0:
-				want = bean - at
-		var moving := want.length() > 0.2
-		if moving:
-			want = want.normalized()
-			at += want * speed * delta
-			_face(actor, want)
-		at.x = clampf(at.x, -46.0, 46.0)
-		at.y = clampf(at.y, -46.0, 46.0)
-		item["at"] = at
-		actor.position = _panda(at.x, at.y, 0.0)
-		actor.clear_gesture()
-		actor.set_locomotion(speed if moving else 0.0, false, false, delta)
+# ---- Moving ----------------------------------------------------------------
 
 
-func _grab(delta: float) -> void:
-	var feet: Array[Vector2] = [Vector2(_px, _py)]
-	for item in _others:
-		feet.append(item["at"])
-	for treasure in _treasures:
-		if float(treasure["wait"]) > 0.0:
-			treasure["wait"] = float(treasure["wait"]) - delta
-			if float(treasure["wait"]) <= 0.0:
-				var spot := _free_spot()
-				treasure["at"] = spot
-				var node := treasure["node"] as Node3D
-				node.position = _panda(spot.x, spot.y, 0.1)
-				node.visible = true
-			continue
-		var at: Vector2 = treasure["at"]
-		for who in range(feet.size()):
-			if who == _it:
-				continue
-			if feet[who].distance_to(at) > 1.8:
-				continue
-			if who == 0:
-				score += 2
-				_sfx("SZ_DD_treasure")
-			treasure["wait"] = 4.0
-			(treasure["node"] as Node3D).visible = false
-			break
-
-
-func _try_tag() -> void:
-	if _tag_wait > 0.0:
+func _walk(delta: float) -> void:
+	var wish := _stick()
+	if wish.length() > 1.0:
+		wish = wish.normalized()
+	if _daze > 0.0:
+		_daze -= delta
+		var turn := 1.0 - clampf(_daze / _DAZE, 0.0, 1.0)
+		_stand(_toon, _heading + 720.0 * (1.0 - (1.0 - turn) * (1.0 - turn)))
+		_toon.set_locomotion(0.0, false, false, delta)
 		return
-	var it_at := _feet(_it)
-	var caught := -1
-	var best := _TAG_REACH
-	if _it != 0 and it_at.distance_to(Vector2(_px, _py)) < best:
-		caught = 0
-		best = it_at.distance_to(Vector2(_px, _py))
-	for i in range(_others.size()):
-		if _it == i + 1:
+	var moving := wish.length() > 0.1
+	if moving:
+		var speed := _SPEED * (_IT_SPEED if _it == _me else 1.0)
+		var next := _fence(Vector2(_px, _py) + wish * speed * delta)
+		_px = next.x
+		_py = next.y
+		_heading = rad_to_deg(lerp_angle(deg_to_rad(_heading), deg_to_rad(_heading_of(wish)), 1.0 - exp(-14.0 * delta)))
+	_toon.position = _panda(_px, _py, 0.0)
+	_stand(_toon, _heading)
+	_toon.set_locomotion(9.0 if moving else 0.0, false, false, delta)
+
+
+## Keeps a toon inside the ring of the arena and out of the tree.
+func _fence(at: Vector2) -> Vector2:
+	var away := at - _TREE
+	if away.length() < _TREE_R:
+		at = _TREE + (away.normalized() if away.length() > 0.01 else Vector2(0, -1)) * _TREE_R
+	return at.limit_length(_RADIUS)
+
+
+func _heading_of(move: Vector2) -> float:
+	return rad_to_deg(atan2(-move.x, move.y))
+
+
+## The actor stands up through a quarter turn of its own. Without it the toon
+## lies on its back.
+func _stand(actor: Node3D, heading: float) -> void:
+	actor.rotation_degrees = Vector3(-90.0, wrapf(heading, -180.0, 180.0), 0.0)
+
+
+func _follow(share: float) -> void:
+	_look = _look.lerp(Vector2(_px, _py), share)
+	_aim(_look.x, _look.y + _CAMERA.x, _CAMERA.y, _look.x, _look.y + 4.0, 1.0)
+
+
+# ---- The three toons who play along when nobody else is aboard --------------
+
+
+func _add_bot(who: int) -> void:
+	var actor := ToonActor.new()
+	actor.name = "Racer%d" % who
+	add_child(actor)
+	var style := ToonStyle.random_named("f" if who == 2 else "m")
+	# A long name does not fit on the score card.
+	for _try in 40:
+		if style.display_name().length() <= 14:
+			break
+		style = ToonStyle.random_named("f" if who == 2 else "m")
+	actor.show_style(style)
+	var at: Vector2 = _STARTS[who]
+	actor.position = _panda(at.x, at.y, 0.0)
+	var called := style.display_name()
+	if _tags != null and called != "":
+		_tags.add(actor, called, "player")
+	var bot := {
+		"who": who, "actor": actor, "style": style, "name": called,
+		"at": at, "way": at.normalized(), "daze": 0.0, "drift": randf() * TAU,
+	}
+	_bots.append(bot)
+	_stand(actor, _heading_of(at))
+
+
+func _drive(bot: Dictionary, delta: float) -> void:
+	var actor := bot["actor"] as ToonActor
+	var who := int(bot["who"])
+	var at: Vector2 = bot["at"]
+	var way: Vector2 = bot["way"]
+	if float(bot["daze"]) > 0.0:
+		bot["daze"] = float(bot["daze"]) - delta
+		var turn := 1.0 - clampf(float(bot["daze"]) / _DAZE, 0.0, 1.0)
+		_stand(actor, _heading_of(way) + 720.0 * (1.0 - (1.0 - turn) * (1.0 - turn)))
+		actor.set_locomotion(0.0, false, false, delta)
+		return
+	bot["drift"] = float(bot["drift"]) + delta * 1.7
+	var wish := _hunt(who, at) if who == _it else _dodge(who, at, float(bot["drift"]))
+	# The rim turns them back before they run along it.
+	var rim := smoothstep(_RADIUS - 16.0, _RADIUS, at.length())
+	if who != _it:
+		wish -= at.normalized() * rim * 2.4
+	var trunk := at - _TREE
+	if trunk.length() < _TREE_R + 7.0:
+		wish += trunk.normalized() * 1.5
+	if wish.length() > 0.05:
+		var turned := lerp_angle(way.angle(), wish.angle(), 1.0 - exp(-7.0 * delta))
+		way = Vector2.from_angle(turned)
+	bot["way"] = way
+	var speed := _BOT_IT_SPEED if who == _it else _BOT_SPEED
+	at = _fence(at + way * speed * delta)
+	bot["at"] = at
+	actor.position = _panda(at.x, at.y, 0.0)
+	_stand(actor, _heading_of(way))
+	actor.set_locomotion(9.0, false, false, delta)
+
+
+## Close toons and toons with a full pocket are worth chasing. The one who just
+## made this toon IT is not, or the same two would swap it back and forth.
+func _hunt(who: int, at: Vector2) -> Vector2:
+	var best := 1e9
+	var prey := Vector2.ZERO
+	for other in _scores.size():
+		if other == who:
 			continue
-		var gap := it_at.distance_to(_others[i]["at"])
+		var gap := at.distance_to(_feet(other)) - minf(float(_scores[other]), 30.0) * 0.5
+		if other == _was_it and _scores.size() > 2:
+			gap += 60.0
 		if gap < best:
 			best = gap
-			caught = i + 1
-	if caught < 0:
-		return
-	_it = caught
-	_tag_wait = 0.8
-	_sfx("MG_Tag_C")
-	_paint_it()
+			prey = _feet(other)
+	return (prey - at).normalized()
 
 
-func _drop_treasure() -> void:
-	var spot := _free_spot()
-	var node := _spawn("res://assets/minigames/treasure.glb", spot.x, spot.y, 0.1, 1.0)
-	if node == null:
-		node = _box(Vector3(0.8, 0.8, 0.8), Color(1.0, 0.85, 0.15))
-		add_child(node)
-		node.position = _panda(spot.x, spot.y, 0.4)
-	_treasures.append({"node": node, "at": spot, "wait": 0.0})
-
-
-func _free_spot() -> Vector2:
-	var open: Array[Vector2] = []
-	for spot in _SPOTS:
-		var taken := false
-		for treasure in _treasures:
-			if float(treasure["wait"]) <= 0.0 and (treasure["at"] as Vector2).distance_to(spot) < 1.0:
-				taken = true
-				break
-		if not taken:
-			open.append(spot)
-	if open.is_empty():
-		return _SPOTS[shared_int(_SPOTS.size())]
-	return open[shared_int(open.size())]
-
-
-func _nearest_treasure(at: Vector2) -> Vector2:
-	var best := 999.0
-	var found := Vector2.ZERO
+func _dodge(who: int, at: Vector2, drift: float) -> Vector2:
+	var threat := at - _feet(_it)
+	var scare := clampf((24.0 - threat.length()) / 16.0, 0.0, 1.0)
+	var wish := threat.normalized() * scare * 2.6
+	# Sidestep rather than run in a straight line that a faster toon always wins.
+	wish += threat.normalized().orthogonal() * scare * sin(drift)
+	var best := 1e9
+	var bean := Vector2.ZERO
 	for treasure in _treasures:
 		if float(treasure["wait"]) > 0.0:
 			continue
 		var spot: Vector2 = treasure["at"]
-		var gap := at.distance_to(spot)
-		if gap < best:
-			best = gap
-			found = spot
-	return found
+		var cost := at.distance_to(spot) - minf(_feet(_it).distance_to(spot), 24.0) * 0.8
+		if cost < best:
+			best = cost
+			bean = spot
+	if best < 1e8:
+		wish += (bean - at).normalized() * (1.0 - scare * 0.7)
+	for other in _scores.size():
+		var gap := at - _feet(other)
+		if other != who and other != _it and gap.length() < 6.0 and gap.length() > 0.01:
+			wish += gap.normalized() * 0.5
+	return wish
 
 
-func _feet(who: int) -> Vector2:
-	if who == 0:
-		return Vector2(_px, _py)
-	return _others[who - 1]["at"]
+# ---- Treasures --------------------------------------------------------------
 
 
-func _face(actor: Node3D, move: Vector2) -> void:
-	var ahead := actor.position + Vector3(move.x, 0.0, -move.y)
-	if ahead.distance_squared_to(actor.position) < 0.0001:
-		return
-	actor.look_at(ahead, Vector3.UP)
+func _add_treasure(slot: int) -> void:
+	var hood := int(_RIDE.hood)
+	var root := Node3D.new()
+	root.name = "Treasure%d" % slot
+	add_child(root)
+	var model := _prop(String(_SHAPES.get(hood, _SHAPES[2000])))
+	if model == null:
+		model = _ball(0.8, Color(1.0, 0.85, 0.15))
+		model.position.y = 1.0
+	root.add_child(model)
+	model.scale *= 1.35
+	var shade := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2(3.4, 3.4)
+	shade.mesh = quad
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = Color(0, 0, 0, 0.5)
+	paint.albedo_texture = _SHADOW
+	shade.material_override = paint
+	root.add_child(shade)
+	shade.position.y = 0.06
+	_treasures.append({"node": root, "model": model, "at": Vector2.ZERO, "turn": 0, "wait": 0.0})
+	_put_out(slot)
 
 
-func _am_it() -> bool:
+## Every game puts the same treasure in the same place, because the spot comes
+## from the trolley's shared number, the treasure, and how often it was taken.
+func _put_out(slot: int) -> void:
+	var treasure: Dictionary = _treasures[slot]
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("%d:%d:%d" % [_luck, slot, int(treasure["turn"])])
+	# Each treasure keeps to its own share of the spots, so two never overlap.
+	var pick := slot + _TREASURES * roll.randi_range(0, _SPOTS.size() / _TREASURES - 1)
+	var spot: Vector2 = _SPOTS[pick] + Vector2(roll.randf_range(-4.0, 4.0), roll.randf_range(-4.0, 4.0))
+	treasure["at"] = spot
+	treasure["wait"] = 0.0
+	var node := treasure["node"] as Node3D
+	node.position = _panda(spot.x, spot.y, 0.0)
+	node.scale = Vector3.ONE * 0.05
+	node.visible = true
+	var tween := node.create_tween()
+	tween.tween_property(node, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _tick_treasures(delta: float) -> void:
+	var taken: Array = []
 	if _live:
-		return _it_peer == ToonNet.peer_id()
-	return _it == 0
-
-
-func _sync_live() -> void:
-	var state := ToonNet.minigame_state()
-	var it := int(state.get("it", -1))
-	if it >= 0 and it != _it_peer:
-		_it_peer = it
-		_paint_it()
-	var raw: Variant = state.get("taken", [])
-	if not (raw is Array):
-		return
-	for item in raw:
-		var index := int(item)
-		if index < 0 or index >= _treasures.size():
-			continue
-		var treasure: Dictionary = _treasures[index]
-		if float(treasure["wait"]) > 0.0:
-			continue
-		treasure["wait"] = 4.0
-		(treasure["node"] as Node3D).visible = false
-		_treasures[index] = treasure
-
-
-func _grab_live(delta: float) -> void:
-	for index in _treasures.size():
-		var treasure: Dictionary = _treasures[index]
+		var raw: Variant = ToonNet.minigame_state().get("taken", [])
+		if raw is Array:
+			for item in raw as Array:
+				taken.append(int(item))
+	for slot in _treasures.size():
+		var treasure: Dictionary = _treasures[slot]
+		(treasure["model"] as Node3D).rotate_y(delta * 1.2)
 		if float(treasure["wait"]) > 0.0:
 			treasure["wait"] = float(treasure["wait"]) - delta
 			if float(treasure["wait"]) <= 0.0:
-				var spot: Vector2 = _SPOTS[index % _SPOTS.size()]
-				treasure["at"] = spot
-				var node := treasure["node"] as Node3D
-				node.position = _panda(spot.x, spot.y, 0.1)
-				node.visible = true
-			_treasures[index] = treasure
+				treasure["turn"] = int(treasure["turn"]) + 1
+				_put_out(slot)
 			continue
-		if _am_it():
+		var id := int(treasure["turn"]) * _TREASURES + slot
+		if taken.has(id):
+			_pick_up(slot)
 			continue
-		var at: Vector2 = treasure["at"]
-		if Vector2(_px, _py).distance_to(at) > 1.8:
-			continue
-		score += 2
-		_sfx("SZ_DD_treasure")
-		treasure["wait"] = 4.0
-		(treasure["node"] as Node3D).visible = false
-		_treasures[index] = treasure
-		ToonNet.note_minigame("take", index)
-		break
+		for who in _scores.size():
+			if who == _it or (_live and who != _me):
+				continue
+			if _feet(who).distance_to(treasure["at"]) > _GRAB_REACH:
+				continue
+			if who == _me:
+				score += _WORTH
+				_sfx("SZ_DD_treasure")
+				if _live and id < 256:
+					ToonNet.note_minigame("take", id)
+			else:
+				_scores[who] += _WORTH
+			_pick_up(slot)
+			break
 
 
-func _tag_live() -> void:
-	if _tag_wait > 0.0 or not _am_it():
-		return
-	var best := -1
-	var reach := _TAG_REACH
-	for actor in other_toons():
-		var gap := panda_of(actor).distance_to(Vector2(_px, _py))
-		if gap < reach:
-			reach = gap
-			best = int(actor.get_meta("peer", -1))
-	if best < 0:
-		return
-	ToonNet.note_minigame("it", best)
-	_tag_wait = 0.8
-	_sfx("MG_Tag_C")
-	_paint_it()
+## The treasure hops up over the toon who took it and shrinks away.
+func _pick_up(slot: int) -> void:
+	var treasure: Dictionary = _treasures[slot]
+	treasure["wait"] = _RESPAWN
+	var node := treasure["node"] as Node3D
+	var tween := node.create_tween()
+	tween.tween_property(node, "position", node.position + Vector3(0.0, 4.5, 0.0), 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(node, "scale", Vector3.ONE * 0.05, 0.4)
+	tween.tween_callback(func() -> void: node.visible = false)
 
 
-func _paint_it() -> void:
+# ---- Who is IT --------------------------------------------------------------
+
+
+func _feet(who: int) -> Vector2:
+	if who == _me:
+		return Vector2(_px, _py)
 	if _live:
-		if _am_it():
-			_banner.text = "You Are IT!"
-		else:
-			var label := "Someone"
-			for i in party_size():
-				if party_peer(i) == _it_peer:
-					label = party_name(i)
-			_banner.text = "%s is IT!" % label
+		var actor := _remotes.actor_for(party_peer(who)) if _remotes != null else null
+		# Somebody who has left is nowhere near anyone.
+		return panda_of(actor) if actor != null and actor.visible else Vector2(9999, 9999)
+	return _bots[who - 1]["at"]
+
+
+func _body(who: int) -> Node3D:
+	if who == _me:
+		return _toon
+	if _live:
+		return _remotes.actor_for(party_peer(who)) if _remotes != null else null
+	return _bots[who - 1]["actor"]
+
+
+func _called(who: int) -> String:
+	if _live:
+		return party_name(who)
+	return String(_bots[who - 1]["name"]) if who > 0 else "You"
+
+
+## The toon who is IT decides whether they touched someone. Alone, this game
+## decides for everyone.
+func _try_tag() -> void:
+	if _it_age < _DAZE + 0.2:
 		return
-	if _it == 0:
-		_banner.text = "You Are IT!"
-	else:
-		_banner.text = "%s is IT!" % str(_others[_it - 1]["name"])
+	if _live and _it != _me:
+		return
+	var from := _feet(_it)
+	var best := _TAG_REACH
+	var caught := -1
+	for who in _scores.size():
+		if who == _it:
+			continue
+		var gap := from.distance_to(_feet(who))
+		if gap < best:
+			best = gap
+			caught = who
+	if caught >= 0:
+		_claim(caught)
+
+
+func _claim(who: int) -> void:
+	_tags_made += 1
+	_my_tag_at = _tags_made
+	_my_tag_on = who
+	_make_it(who)
+	_sent_wait = 0.0
+
+
+func _make_it(who: int) -> void:
+	_was_it = _it
+	_it = who
+	_it_age = 0.0
+	_missing = 0.0
+	if who == _me:
+		_daze = _DAZE
+	elif not _live:
+		_bots[who - 1]["daze"] = _DAZE
+	_sfx("MG_Tag_A" if who == _me else "MG_Tag_C")
+	_announce(true)
+
+
+## One number for each player: score, tags so far, and who the last tag caught.
+func _tell(delta: float) -> void:
+	_sent_wait -= delta
+	var word := clampi(score, 0, 255)
+	word |= (_my_tag_at & 1023) << 8
+	word |= _my_tag_on << 18
+	if word == _sent or _sent_wait > 0.0:
+		return
+	_sent = word
+	_sent_wait = 0.25
+	ToonNet.note_minigame("tug", word)
+
+
+func _hear() -> void:
+	var raw: Variant = ToonNet.minigame_state().get("tugs", {})
+	if not (raw is Dictionary):
+		return
+	var newest := _tags_made
+	var caught := -1
+	for who in _scores.size():
+		var word := int((raw as Dictionary).get(str(party_peer(who)), 0))
+		if who == _me:
+			continue
+		_scores[who] = word & 255
+		var made := (word >> 8) & 1023
+		if made > newest or (made == newest and made > 0 and made == _my_tag_at and who < _me):
+			newest = made
+			caught = (word >> 18) & 3
+	if caught < 0:
+		return
+	_tags_made = newest
+	# Two tags at once. The lower seat's one counts, in every game.
+	if _my_tag_at == newest:
+		_my_tag_at = 0
+	if caught < _scores.size() and caught != _it:
+		_make_it(caught)
+
+
+## Whoever is IT may drop out of the ride. The first toon still here takes over.
+func _replace_missing(delta: float) -> void:
+	if _elapsed < 5.0 or _it == _me or _body(_it) != null:
+		_missing = 0.0
+		return
+	_missing += delta
+	if _missing < 2.5:
+		return
+	for who in _me:
+		if _body(who) != null:
+			return
+	_claim(_me)
+
+
+# ---- Signs ------------------------------------------------------------------
+
+
+func _build_crown() -> void:
+	_crown = Node3D.new()
+	_crown.name = "ItSign"
+	add_child(_crown)
+	_crown_text = Label3D.new()
+	_crown_text.text = "IT!"
+	_crown_text.font = ToonGui.sign_font()
+	_crown_text.font_size = 96
+	_crown_text.pixel_size = 0.022
+	_crown_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_crown_text.modulate = Color(1.0, 0.25, 0.15)
+	_crown_text.outline_modulate = Color(1, 1, 1)
+	_crown_text.outline_size = 22
+	_crown.add_child(_crown_text)
+	var ring := MeshInstance3D.new()
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 1.9
+	hoop.outer_radius = 2.3
+	ring.mesh = hoop
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = Color(1.0, 0.25, 0.15)
+	ring.material_override = paint
+	ring.scale = Vector3(1.0, 0.25, 1.0)
+	ring.position.y = 0.1
+	_crown.add_child(ring)
+
+
+func _move_crown() -> void:
+	var body := _body(_it)
+	_crown.visible = body != null and body.visible
+	if not _crown.visible:
+		return
+	_crown.position = Vector3(body.position.x, 0.0, body.position.z)
+	_crown_text.position.y = 6.6 + absf(sin(_elapsed * 5.0)) * 0.7
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 21
+	add_child(layer)
+	_pointer = Control.new()
+	_pointer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pointer.draw.connect(_draw_pointer)
+	layer.add_child(_pointer)
+	_banner = Label.new()
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	layer.add_child(_banner)
+
+
+func _announce(pop: bool) -> void:
+	if _banner == null:
+		return
+	var mine := _it == _me
+	_banner.text = "You are IT!" if mine else "%s is IT!" % _called(_it)
+	var px := _font_px(0.15)
+	ToonGui.style_sign(_banner, Color(1.0, 0.35, 0.2) if mine else Color(1.0, 0.95, 0.4), px, Color(0.1, 0.1, 0.3), maxi(int(px / 6), 2))
+	var box := _aspect_rect(0.0, -0.78, 2.4, 0.24)
+	_banner.position = box.position
+	_banner.size = box.size
+	_banner.pivot_offset = box.size * 0.5
+	if pop:
+		_pop()
+
+
+func _pop() -> void:
+	_banner.scale = Vector2.ONE * 1.8
+	var tween := _banner.create_tween()
+	tween.tween_property(_banner, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_view_resized() -> void:
+	super._on_view_resized()
+	_announce(false)
+
+
+## An arrow at the edge of the screen. It points at IT, or at the nearest toon to
+## chase when this toon is IT.
+func _draw_pointer() -> void:
+	if not playing or _camera == null:
+		return
+	var goal := _it
+	if _it == _me:
+		var best := 1e9
+		for who in _scores.size():
+			var gap := _feet(who).distance_to(Vector2(_px, _py))
+			if who != _me and gap < best:
+				best = gap
+				goal = who
+	var there := _feet(goal)
+	if goal == _me or there.x > 9000.0:
+		return
+	var view := _pointer.size
+	var point := _panda(there.x, there.y, 2.0)
+	var shown := _camera.unproject_position(point)
+	if not _camera.is_position_behind(point) and Rect2(Vector2.ZERO, view).grow(-20.0).has_point(shown):
+		return
+	var way := Vector2(there.x - _px, _py - there.y).normalized()
+	# Clear of the score cards on top and the banner underneath.
+	var middle := Vector2(view.x * 0.5, view.y * 0.47)
+	var reach := minf((middle.x - view.y * 0.08) / maxf(absf(way.x), 0.001), view.y * 0.27 / maxf(absf(way.y), 0.001))
+	var tip := middle + way * reach
+	var side := way.orthogonal()
+	var size := view.y * 0.045
+	var color := Color(1.0, 0.95, 0.4) if _it == _me else Color(1.0, 0.25, 0.15)
+	for pass_ in 2:
+		var grow := size * (1.35 if pass_ == 0 else 1.0)
+		_pointer.draw_colored_polygon(PackedVector2Array([tip + way * grow, tip - way * grow * 0.6 + side * grow * 0.8, tip - way * grow * 0.6 - side * grow * 0.8]), Color(0.1, 0.1, 0.3) if pass_ == 0 else color)
+
+
+## Everyone's score card, right to left from the clock.
+func _make_cards() -> void:
+	var count := _scores.size()
+	for index in count:
+		var card := _board
+		if index != _me:
+			card = MinigameBoard.new()
+			if _live:
+				var rider: Dictionary = _RIDE.riders[index] if index < _RIDE.riders.size() else {}
+				var look: Variant = rider.get("style", {})
+				if look is Dictionary and not (look as Dictionary).is_empty():
+					card.who = ToonStyle.from_dict(look)
+				var state := ToonNet.latest("toon:%d" % party_peer(index))
+				card.who_laff = Vector2i(int(state.get("hp", 15)), int(state.get("max_hp", 15)))
+			else:
+				card.who = _bots[index - 1]["style"]
+			card.who_name = _called(index)
+			_board.get_parent().add_child(card)
+			card.visible = false
+			card.open("avatar")
+		card.move_to(Vector2(0.75 - 0.4 * float(count - 1 - index), 0.85))
+		_cards.append(card)

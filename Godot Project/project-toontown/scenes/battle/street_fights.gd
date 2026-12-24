@@ -6,6 +6,7 @@ extends Node
 ## before choosing. The clock is BBbattleInputTimeout, not a delay before the fight.
 
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _FACTORY := preload("res://scenes/cog_hq/factory_props.gd")
@@ -966,20 +967,42 @@ func _apply_pet(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 	var who := String(toon.get("name", "A toon"))
 	var trick := int(choice.get("level", 0))
 	var names: PackedStringArray = ["Jump", "Beg", "Play Dead", "Rollover", "Backflip", "Dance", "Speak"]
-	var heal := preload("res://scenes/pets/doodle_kennel.gd").battle_trick(trick)
+	var facts := _pet_facts(int(choice.get("id", 0)))
+	var heal := 0
+	if not facts.is_empty():
+		heal = _KENNEL.roll_trick(trick, facts["skill"], bool(facts["happy"]))
 	if heal <= 0:
 		var balked := _beat("%s's Doodle balked." % who, -6, trick, toon, {}, false, 0)
 		balked["kind"] = "pet"
 		beats.append(balked)
 		return
-	var before := int(toon.get("hp", 0))
-	toon["hp"] = mini(before + heal, int(toon.get("max_hp", before)))
+	# A doodle's trick heals every toon in the battle, not only its owner.
 	var word := names[clampi(trick, 0, names.size() - 1)]
-	var line := _beat("%s's Doodle did %s and healed %d laff." % [who, word, int(toon.get("hp", 0)) - before], -6, trick, toon, {}, true, heal)
-	line["kind"] = "pet"
-	line["toon_hp"] = int(toon.get("hp", 0))
-	line["toon_id"] = int(toon.get("id", 0))
-	beats.append(line)
+	for item in fight.get("toons", []):
+		var patient: Dictionary = item
+		var before := int(patient.get("hp", 0))
+		if before <= 0 or bool(patient.get("running", false)):
+			continue
+		patient["hp"] = mini(before + heal, int(patient.get("max_hp", before)))
+		var gained := int(patient.get("hp", 0)) - before
+		var line := _beat("%s's Doodle did %s and healed %d laff." % [who, word, gained], -6, trick, toon, {}, true, gained)
+		line["kind"] = "pet"
+		line["toon_hp"] = int(patient.get("hp", 0))
+		line["toon_id"] = int(patient.get("id", 0))
+		beats.append(line)
+
+
+## The doodle is saved on its owner's computer. Their game sends how well it
+## knows each trick and whether it is happy along with where they are standing.
+func _pet_facts(peer: int) -> Dictionary:
+	if peer == ToonNet.peer_id():
+		return _KENNEL.battle_facts() if _KENNEL.has_pet() else {}
+	var state := ToonNet.latest("toon:%d" % peer)
+	var dna: Variant = state.get("pet_dna", [])
+	if not (dna is Array) or (dna as Array).size() < 9:
+		return {}
+	var skill: Variant = state.get("pet_skill", [])
+	return {"skill": skill if skill is Array else [], "happy": bool(state.get("pet_happy", true))}
 
 
 func _apply_reward(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
@@ -2060,6 +2083,8 @@ func _group_gag(beat: Dictionary) -> bool:
 
 
 func _same_gag(lead: Dictionary, other: Variant) -> bool:
+	if other is Dictionary and String(lead.get("kind", "")) == "pet" and String((other as Dictionary).get("kind", "")) == "pet":
+		return int(lead.get("toon", -1)) == int((other as Dictionary).get("toon", -2))
 	if not (other is Dictionary) or not _group_gag(lead):
 		return false
 	var nxt: Dictionary = other

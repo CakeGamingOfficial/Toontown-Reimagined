@@ -1430,7 +1430,7 @@ func _estate_door_drop() -> Dictionary:
 	var house := _DOORS.find_house(get_parent(), _estate_slot())
 	if house == null:
 		return _estate_drop()
-	var origin := _DOORS.find_origin(house)
+	var origin := _DOORS.find_anchor(house)
 	if origin == null:
 		return _estate_drop()
 	var drop: Dictionary = _DOORS.outside_drop(house, origin)
@@ -5308,11 +5308,13 @@ func _place_mailbox() -> void:
 	var box = _MAILBOX.new()
 	box.name = "Mailbox"
 	house.add_child(box)
-	# phase_5.5 mailboxHouse sits at house-local (19, -4, 0), heading 90.
-	# Y-up turns that into (19, 0, 4).
-	box.position = Vector3(19.0, 0.0, 4.0)
-	box.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	# phase_5.5 mailboxHouse sits at house-local (19, -4, 0), heading 90. The
+	# house keeps its own Z-up numbers and the mailbox model stands along Y,
+	# so it is stood up first and turned after.
+	box.position = Vector3(19.0, -4.0, 0.0)
+	box.basis = Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5) * Basis(Vector3(1.0, 0.0, 0.0), PI * 0.5)
 	box.build()
+	box.global_position = _snap_drop(box.global_position)
 	_mail_box = box
 
 
@@ -5484,10 +5486,14 @@ func _place_camera() -> void:
 
 
 ## The VP's cage hangs right by a wall. A toon throwing pies from there has it
-## at their back, and the camera ended up inside it, looking at nothing.
+## at their back, and the camera ended up inside it, looking at nothing. A toon
+## who has just come in has the front door at their back in the same way.
 func _keep_camera_inside(target: Vector3) -> void:
 	var host := get_parent()
-	if host == null or host.name != &"SellbotVp" or _body == null:
+	if host == null or _body == null:
+		return
+	var in_yard: bool = _PLACES.is_estate(host.scene_file_path)
+	if host.name != &"SellbotVp" and not in_yard and not _PLACES.is_house(host.scene_file_path):
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
 	query.exclude = [_body.get_rid()]
@@ -5496,9 +5502,21 @@ func _keep_camera_inside(target: Vector3) -> void:
 	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
+	# Out in the yard only the house counts. A tree or a flower bed passing
+	# behind the toon should not tug the camera.
+	if in_yard and not _part_of_house(hit["collider"] as Node):
+		return
 	var out := _camera.global_position - target
 	var room := maxf(target.distance_to(hit["position"] as Vector3) - 0.6, 1.0)
 	_camera.global_position = target + out.normalized() * minf(room, out.length())
+
+
+func _part_of_house(node: Node) -> bool:
+	while node != null:
+		if String(node.name).begins_with("esHouse_"):
+			return true
+		node = node.get_parent()
+	return false
 
 
 func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:

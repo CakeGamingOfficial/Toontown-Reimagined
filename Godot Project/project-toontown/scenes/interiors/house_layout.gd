@@ -24,6 +24,37 @@ static func seed(rows: Array) -> void:
 	_write()
 
 
+## The furniture a house comes with is remembered like anything bought, once,
+## where the house had it.
+static func seed_starters(rows: Array) -> void:
+	_ensure()
+	var record := _record()
+	if bool(record.get("starters", false)):
+		return
+	var placed: Array = record.get("placed", [])
+	placed.append_array(rows)
+	record["placed"] = placed
+	record["starters"] = true
+	_book[_key()] = record
+	_write()
+
+
+## House furniture is not in the catalog's list, so what is thrown out for good
+## is written down here.
+static func discard(token: String) -> void:
+	var record := _record()
+	var gone: Array = record.get("gone", [])
+	if not gone.has(token):
+		gone.append(token)
+	record["gone"] = gone
+	_book[_key()] = record
+	_write()
+
+
+static func is_gone(token: String) -> bool:
+	return (_record().get("gone", []) as Array).has(token)
+
+
 static func spot(token: String) -> Dictionary:
 	for row in _placed():
 		if String(row.get("token", "")) == token:
@@ -105,6 +136,8 @@ static func sweep() -> PackedStringArray:
 		gone.append(oldest)
 		_release(record, oldest)
 		kept.pop_front()
+	if gone.is_empty():
+		return gone
 	record["trash"] = kept
 	_book[_key()] = record
 	_write()

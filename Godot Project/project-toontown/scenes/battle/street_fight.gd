@@ -528,6 +528,9 @@ func _ask(fight: Dictionary, seq: int, loadout: ToonLoadout) -> void:
 	if pick.x == -2:
 		_send(-2, -1, -1, 0)
 		return
+	if pick.x == -6:
+		_send(-6, pick.y, -1, 0)
+		return
 	if pick.x < 0:
 		_send(pick.x, -1, -1, 0)
 		return
@@ -1043,10 +1046,14 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 			applied[missed_key] = true
 			_apply_beat(missed_row)
 			_credit(fight, missed_row)
+		if String(lead.get("kind", "")) == "pet" and bool(lead.get("hit", false)) and int(lead.get("toon", -1)) == ToonNet.peer_id():
+			preload("res://scenes/pets/doodle_kennel.gd").learn(int(lead.get("level", 0)))
 		index = cursor
 
 
 func _same_gag(lead: Dictionary, nxt: Dictionary) -> bool:
+	if String(lead.get("kind", "")) == "pet" and String(nxt.get("kind", "")) == "pet":
+		return int(lead.get("toon", -1)) == int(nxt.get("toon", -2))
 	if String(lead.get("kind", "")) != "gag" or String(nxt.get("kind", "")) != "gag":
 		return false
 	var track := int(lead.get("track", -1))
@@ -1587,7 +1594,7 @@ func _push_laff(toon_id: int) -> void:
 
 
 func _beat_key(beat: Dictionary) -> String:
-	return "%s:%s:%s:%s:%s" % [beat.get("toon", 0), beat.get("cog", 0), beat.get("track", -1), beat.get("level", 0), beat.get("damage", 0)]
+	return "%s:%s:%s:%s:%s:%s" % [beat.get("toon_id", 0), beat.get("toon", 0), beat.get("cog", 0), beat.get("track", -1), beat.get("level", 0), beat.get("damage", 0)]
 
 
 func _idle_others(active: Array) -> void:

@@ -30,15 +30,6 @@ const _BAR_TEXT := Color(0.05, 0.14, 0.2)
 const _VISIBLE := 10
 const _BOXES := 8
 
-const _DAISY: PackedStringArray = ["School Daisy", "Lazy Daisy", "Midsummer Daisy", "Freshasa Daisy", "Whoopsie Daisy", "Upsy Daisy", "Crazy Daisy", "Hazy Dazy"]
-const _TULIP: PackedStringArray = ["Onelip", "Twolip", "Threelip"]
-const _CARNATION: PackedStringArray = ["What-in Carnation", "Instant Carnation", "Hybrid Carnation", "Side Carnation", "Model Carnation"]
-const _LILY: PackedStringArray = ["Lily-of-the-Alley", "Lily Pad", "Tiger Lily", "Livered Lily", "Chili Lily", "Silly Lily", "Indubitab Lily", "Dilly Lilly"]
-const _DAFFODIL: PackedStringArray = ["Laff-o-dil", "Daffy Dill", "Giraff-o-dil", "Time and a half-o-dil"]
-const _PANSY: PackedStringArray = ["Dandy Pansy", "Chim Pansy", "Potsen Pansy", "Marzi Pansy", "Smarty Pansy"]
-const _PETUNIA: PackedStringArray = ["Car Petunia", "Platoonia"]
-const _ROSE: PackedStringArray = ["Summer's Last Rose", "Corn Rose", "Tinted Rose", "Stinking Rose", "Istilla Rose"]
-
 var _mode := 0
 var _species := 0
 var _variety := 0
@@ -52,6 +43,8 @@ var _basket: Control
 var _album: Control
 var _trophies: Control
 var _specials: Control
+var _cups: Array[Control] = []
+var _plates: Array[Label] = []
 var _rows: Array[Button] = []
 var _basket_art: TextureRect
 var _basket_info: Label
@@ -204,6 +197,17 @@ func _build_trophies() -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.mouse_filter = MOUSE_FILTER_IGNORE
 	_trophies.add_child(art)
+	for index in _GARDEN.TROPHY_NAME.size():
+		var cup := Control.new()
+		cup.mouse_filter = MOUSE_FILTER_IGNORE
+		cup.draw.connect(_draw_cup.bind(cup, index))
+		_trophies.add_child(cup)
+		_cups.append(cup)
+		var plate := _caption()
+		plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		plate.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_trophies.add_child(plate)
+		_plates.append(plate)
 
 
 func _caption() -> Label:
@@ -330,6 +334,57 @@ func _place_case(body: Rect2) -> void:
 	var side := minf(body.size.x * 0.8, body.size.y * 0.92)
 	art.position = Vector2(body.position.x + (body.size.x - side) * 0.5, body.position.y)
 	art.size = Vector2(side, side)
+	# Two shelves, two trophies on each. The numbers are where the painted
+	# boards sit in the picture of the case.
+	var px := maxi(int(side * 0.044), 10)
+	for index in _cups.size():
+		var middle := 0.32 if index % 2 == 0 else 0.68
+		var shelf := 0.505 if index < 2 else 0.79
+		var tall := 0.215 if index < 2 else 0.165
+		var wide := tall * 0.9
+		_cups[index].position = art.position + Vector2(middle - wide * 0.5, shelf - tall) * side
+		_cups[index].size = Vector2(wide, tall) * side
+		_cups[index].queue_redraw()
+		_plates[index].position = art.position + Vector2(middle - 0.18, shelf + 0.012) * side
+		_plates[index].size = Vector2(0.36, 0.085) * side
+		ToonGui.style_label(_plates[index], Color(1.0, 0.95, 0.75), px, Color(0.2, 0.1, 0.0), maxi(int(px * 0.25), 2))
+
+
+func _paint_trophies() -> void:
+	var won: int = _GARDEN.trophies()
+	for index in _cups.size():
+		_plates[index].text = _GARDEN.TROPHY_NAME[index] if index < won else "Pick %d kinds" % ((index + 1) * _GARDEN.PER_TROPHY)
+		_cups[index].queue_redraw()
+
+
+## A cup with a flower on it. One that has not been won is only its shadow.
+func _draw_cup(cup: Control, index: int) -> void:
+	var size := cup.size
+	if size.x < 2.0:
+		return
+	var won := index < int(_GARDEN.trophies())
+	var metals: Array[Color] = [Color(0.80, 0.50, 0.25), Color(0.78, 0.80, 0.86), Color(1.0, 0.80, 0.22), Color(0.55, 0.88, 0.95)]
+	var metal: Color = metals[index] if won else Color(0.25, 0.16, 0.08, 0.28)
+	var dark := metal.darkened(0.3) if won else metal
+	var at := func(x: float, y: float) -> Vector2: return Vector2(x, y) * size
+	if won:
+		cup.draw_arc(at.call(0.19, 0.27), size.x * 0.13, 0.0, TAU, 28, dark, size.x * 0.055, true)
+		cup.draw_arc(at.call(0.81, 0.27), size.x * 0.13, 0.0, TAU, 28, dark, size.x * 0.055, true)
+	var bowl := PackedVector2Array([at.call(0.2, 0.06), at.call(0.8, 0.06)])
+	for step in 9:
+		var turn := float(step) / 8.0
+		bowl.append(at.call(0.5 + 0.28 * cos(turn * PI), 0.32 + 0.26 * sin(turn * PI)))
+	cup.draw_colored_polygon(bowl, metal)
+	cup.draw_colored_polygon(PackedVector2Array([at.call(0.45, 0.57), at.call(0.55, 0.57), at.call(0.6, 0.82), at.call(0.4, 0.82)]), dark)
+	cup.draw_colored_polygon(PackedVector2Array([at.call(0.3, 0.82), at.call(0.7, 0.82), at.call(0.76, 1.0), at.call(0.24, 1.0)]), metal)
+	if not won:
+		return
+	cup.draw_colored_polygon(PackedVector2Array([at.call(0.2, 0.06), at.call(0.8, 0.06), at.call(0.79, 0.12), at.call(0.21, 0.12)]), metal.lightened(0.45))
+	var heart: Vector2 = at.call(0.5, 0.32)
+	for petal in 6:
+		var turn := TAU * float(petal) / 6.0
+		cup.draw_circle(heart + Vector2(cos(turn), sin(turn)) * size.x * 0.09, size.x * 0.06, Color(1.0, 1.0, 1.0), true, -1.0, true)
+	cup.draw_circle(heart, size.x * 0.06, Color(0.95, 0.35, 0.45), true, -1.0, true)
 
 
 func _style_button(button: Button, px: int) -> void:
@@ -401,6 +456,7 @@ func _paint() -> void:
 		return
 	_paint_basket()
 	_paint_album()
+	_paint_trophies()
 
 
 func _paint_basket() -> void:
@@ -517,22 +573,4 @@ func _first_variety() -> int:
 
 
 func _funny(species: int, variety: int) -> String:
-	var table := _DAISY
-	match species:
-		50:
-			table = _TULIP
-		51:
-			table = _CARNATION
-		52:
-			table = _LILY
-		53:
-			table = _DAFFODIL
-		54:
-			table = _PANSY
-		55:
-			table = _PETUNIA
-		56:
-			table = _ROSE
-	if variety < 0 or variety >= table.size():
-		return "????"
-	return table[variety]
+	return _GARDEN.flower_name(species, variety)

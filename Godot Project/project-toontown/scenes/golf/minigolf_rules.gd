@@ -379,6 +379,18 @@ static func _kind(node: Node) -> String:
 	return ""
 
 
+## The floor under a point beside the ball, for the toon's feet.
+static func ground_at(hole_id: int, point: Vector3) -> float:
+	var world := _world(hole(hole_id))
+	var state: PhysicsDirectSpaceState3D = world.get("state")
+	if state == null:
+		return point.y
+	var hit := _ray(state, point + Vector3.UP * 2.0, point + Vector3.DOWN * 2.0)
+	if hit.is_empty():
+		return point.y
+	return (hit["position"] as Vector3).y
+
+
 static func _settle(info: Dictionary, origin: Vector3) -> Vector3:
 	var world := _world(info)
 	var state: PhysicsDirectSpaceState3D = world.get("state")
@@ -449,6 +461,16 @@ static func _slide(world: Dictionary, pos: Vector3, vel: Vector3) -> Dictionary:
 				touched = _surface(world, hit)
 				vel = _bounce(vel, normal, touched)
 				blocked = true
+			elif normal.y >= 0.45 and dist <= flat_step.length() + BALL_RADIUS:
+				# The ball met a slope. It rolls up the face. A flat step here put
+				# its centre under the thin green, and it dropped out of the hole.
+				touched = _surface(world, hit)
+				var left := clampf(flat_step.length() + BALL_RADIUS - dist, 0.0, flat_step.length())
+				vel = _bounce(vel, normal, touched)
+				pos = (hit["position"] as Vector3) + normal * (BALL_RADIUS + 0.01)
+				if vel.length_squared() > 0.0001:
+					pos += vel.normalized() * left
+				return {"pos": pos, "vel": vel, "kind": touched}
 		if not blocked:
 			pos += flat_step
 	if vel.y > 0.0:
@@ -478,7 +500,16 @@ static func _slide(world: Dictionary, pos: Vector3, vel: Vector3) -> Dictionary:
 			else:
 				pos.y -= drop
 		else:
-			pos.y -= drop
+			# Nothing underneath. If the green is just above, the ball slipped
+			# through it, so it goes back on top.
+			var above := _ray(state, pos + Vector3.UP * 1.0, pos)
+			if not above.is_empty() and (above["normal"] as Vector3).y > 0.45:
+				var normal: Vector3 = above["normal"]
+				pos = (above["position"] as Vector3) + normal * BALL_RADIUS
+				touched = _surface(world, above)
+				vel = _bounce(vel, normal, touched)
+			else:
+				pos.y -= drop
 	return {"pos": pos, "vel": vel, "kind": touched}
 
 

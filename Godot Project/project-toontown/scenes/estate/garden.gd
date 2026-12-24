@@ -3,23 +3,86 @@ extends RefCounted
 ## GardenGlobals plus the plot record. Flowers spend one jellybean per bean in
 ## the recipe. Gag trees are planted on tree plots. A ripe tree sets that
 ## track's organic level, and checkGagBonus covers every gag at or below it.
-## Water falls by one unit every 45 seconds. Below zero, the plant wilts.
+## Once a day, counted from when it was planted, a plant drinks one unit of
+## water and grows by one. A day without water it does not grow, and a few of
+## those in a row and it wilts.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _DATA := "res://scenes/estate/garden_data.json"
 const _FILE := "user://garden.json"
-const _DRAIN := 45.0
+## Seconds between one drink and the next.
+const _DRAIN := 86400.0
+## A can never fills a plant past this many days.
+const WATER_MAX := 20
 const _SHOVEL_SKILL: Array[int] = [80, 160, 320, 640]
 const _CAN_SKILL: Array[int] = [100, 200, 400, 1000]
-const _SHOVEL_NAME: PackedStringArray = ["Tin Shovel", "Steel Shovel", "Silver Shovel", "Gold Shovel"]
+const _SHOVEL_NAME: PackedStringArray = ["Tin Shovel", "Bronze Shovel", "Silver Shovel", "Gold Shovel"]
 const _CAN_NAME: PackedStringArray = ["Small Watering Can", "Medium Watering Can", "Large Watering Can", "Huge Watering Can"]
 const _GAGS: PackedStringArray = ["Toon-Up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
+## Each kind of flower's own name, in the order its recipes are listed.
+const _DAISY: PackedStringArray = ["School Daisy", "Lazy Daisy", "Midsummer Daisy", "Freshasa Daisy", "Whoopsie Daisy", "Upsy Daisy", "Crazy Daisy", "Hazy Dazy"]
+const _TULIP: PackedStringArray = ["Onelip", "Twolip", "Threelip"]
+const _CARNATION: PackedStringArray = ["What-in Carnation", "Instant Carnation", "Hybrid Carnation", "Side Carnation", "Model Carnation"]
+const _LILY: PackedStringArray = ["Lily-of-the-Alley", "Lily Pad", "Tiger Lily", "Livered Lily", "Chili Lily", "Silly Lily", "Indubitab Lily", "Dilly Lilly"]
+const _DAFFODIL: PackedStringArray = ["Laff-o-dil", "Daffy Dill", "Giraff-o-dil", "Time and a half-o-dil"]
+const _PANSY: PackedStringArray = ["Dandy Pansy", "Chim Pansy", "Potsen Pansy", "Marzi Pansy", "Smarty Pansy"]
+const _PETUNIA: PackedStringArray = ["Car Petunia", "Platoonia"]
+const _ROSE: PackedStringArray = ["Summer's Last Rose", "Corn Rose", "Tinted Rose", "Stinking Rose", "Istilla Rose"]
+const PER_TROPHY := 10
+const TROPHY_NAME: PackedStringArray = ["Green Thumb", "Flower Friend", "Garden Star", "Master Gardener"]
 const _LEVELS: PackedStringArray = ["1", "2", "3", "4", "5", "6", "7"]
 
 static var _book: Dictionary = {}
 static var _rows: Array = []
 static var _loaded := false
+
+
+static func flower_name(species: int, variety: int) -> String:
+	var tables: Array[PackedStringArray] = [_DAISY, _TULIP, _CARNATION, _LILY, _DAFFODIL, _PANSY, _PETUNIA, _ROSE]
+	var index := species - 49
+	if index < 0 or index >= tables.size() or variety < 0 or variety >= tables[index].size():
+		return "Flower"
+	return tables[index][variety]
+
+
+## What to call a plant that is in the ground.
+static func title(plant: Dictionary) -> String:
+	if int(plant.get("kind", 1)) == 1 and plant.has("species"):
+		return flower_name(int(plant.get("species", 0)), int(plant.get("variety", 0)))
+	return String(plant.get("name", "Plant"))
+
+
+static func _a(thing: String) -> String:
+	return ("an " if thing.left(1) in "AEIOU" else "a ") + thing
+
+
+static func trophies() -> int:
+	return mini(int(collected() / PER_TROPHY), TROPHY_NAME.size())
+
+
+## The toon who is walking around has a set of pockets of their own. Anything
+## won in the garden goes there first, or their next save would undo it.
+static func _pockets() -> ToonLoadout:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.current_scene != null:
+		var toon := tree.current_scene.get_node_or_null("PlaygroundToon")
+		if toon != null and toon.has_method("battle_loadout"):
+			var live: Variant = toon.call("battle_loadout")
+			if live is ToonLoadout:
+				return live
+	return ToonLoadout.for_selected()
+
+
+## Digs up whatever is on the plot. Nothing comes back for it.
+static func dig_up(estate: int, plot: int) -> String:
+	var spots := plots(estate)
+	if plot < 0 or plot >= spots.size() or not (spots[plot] is Dictionary) or (spots[plot] as Dictionary).is_empty():
+		return "Nothing is planted here."
+	var name := title(spots[plot])
+	spots[plot] = {}
+	_save()
+	return "You dug up the %s." % name
 
 
 static func shovel_name() -> String:
@@ -141,7 +204,7 @@ static func plant_flower(estate: int, plot: int, species: int, variety: int, bea
 		"kind": 1,
 		"species": species,
 		"variety": variety,
-		"name": _species_name(species),
+		"name": flower_name(species, variety),
 		"water": 0,
 		"growth": 0,
 		"stage": 0,
@@ -150,7 +213,7 @@ static func plant_flower(estate: int, plot: int, species: int, variety: int, bea
 	}
 	_gain_shovel(2)
 	_save()
-	return "You planted a %s." % _species_name(species)
+	return "You planted %s." % _a(flower_name(species, variety))
 
 
 static func plant_tree(estate: int, plot: int, track: int, level: int) -> String:
@@ -175,7 +238,7 @@ static func plant_tree(estate: int, plot: int, track: int, level: int) -> String
 	}
 	_gain_shovel(2)
 	_save()
-	return "You planted a %s." % String((spots[plot] as Dictionary).get("name", "tree"))
+	return "You planted %s." % _a(title(spots[plot]))
 
 
 static func place_statue(estate: int, plot: int) -> String:
@@ -199,12 +262,14 @@ static func water(estate: int, plot: int) -> String:
 	var plant: Dictionary = spots[plot]
 	if plant.is_empty() or bool(plant.get("wilted", false)):
 		return "There is nothing here to water."
-	plant["water"] = int(plant.get("water", 0)) + can_power()
-	plant["at"] = Time.get_unix_time_from_system()
+	var before := maxi(int(plant.get("water", 0)), 0)
+	if before >= WATER_MAX:
+		return "The %s has all the water it can hold." % title(plant)
+	plant["water"] = mini(before + can_power(), WATER_MAX)
 	spots[plot] = plant
 	_gain_can(1)
 	_save()
-	return "You watered the %s." % String(plant.get("name", "plant"))
+	return "You watered the %s." % title(plant)
 
 
 static func harvest(estate: int, plot: int) -> String:
@@ -228,29 +293,34 @@ static func harvest(estate: int, plot: int) -> String:
 		var organic_row: Array = _record().get("organic", [])
 		organic_row[track] = maxi(int(organic_row[track]), level)
 		_record()["organic"] = organic_row
-		var pockets := ToonLoadout.for_selected()
-		var tree := Engine.get_main_loop() as SceneTree
-		if tree != null and tree.current_scene != null and tree.current_scene.has_method("battle_loadout"):
-			var live: Variant = tree.current_scene.call("battle_loadout")
-			if live is ToonLoadout:
-				pockets = live
+		var pockets := _pockets()
 		pockets.raise_organic(track, level)
 		plant["stage"] = 2
-		plant["growth"] = 0
-		plant["water"] = 1
+		plant["growth"] = int(_thresholds(plant)[1])
 		plant["at"] = Time.get_unix_time_from_system()
 		spots[plot] = plant
 		_gain_shovel(4)
 		_save()
 		return "Your organic %s is now level %s." % [_GAGS[track], _LEVELS[level]]
 	var basket: Array = _record().get("basket", [])
+	if basket.size() >= BASKET_MAX:
+		return "Your flower basket is full. Sell your flowers at the wheelbarrow first."
 	basket.append({"name": plant.get("name", "Flower"), "value": int(plant.get("value", 1)), "species": plant.get("species", 0), "variety": plant.get("variety", 0)})
 	_record()["basket"] = basket
+	var before := trophies()
+	var laff := _pockets().max_hp
 	_note_collection(int(plant.get("species", 0)), int(plant.get("variety", 0)))
+	var won := trophies() > before
+	var raised := _pockets().max_hp > laff
 	spots[plot] = {}
 	_gain_shovel(4)
 	_save()
-	return "You picked a %s." % String(plant.get("name", "flower"))
+	var line := "You picked %s." % _a(title(plant))
+	if won:
+		line += " You have now picked %d kinds of flower and won the %s trophy!" % [collected(), TROPHY_NAME[trophies() - 1]]
+		if raised:
+			line += " Your laff limit went up by one."
+	return line
 
 
 static func sell_basket() -> int:
@@ -266,6 +336,11 @@ static func sell_basket() -> int:
 	record["basket"] = []
 	_save()
 	return total
+
+
+## What the wheelbarrow pays today, with a holiday's extra beans counted in.
+static func basket_worth() -> int:
+	return basket_value() * int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("garden"))
 
 
 static func basket_value() -> int:
@@ -356,7 +431,7 @@ static func describe(plot: Dictionary) -> String:
 	if plot.is_empty():
 		return "Empty"
 	if bool(plot.get("wilted", false)):
-		return "%s wilted" % String(plot.get("name", "Plant"))
+		return "%s wilted" % title(plot)
 	var stage := int(plot.get("stage", 0))
 	var word := "seedling"
 	if stage == 1:
@@ -365,7 +440,15 @@ static func describe(plot: Dictionary) -> String:
 		word = "established"
 	elif stage >= 3:
 		word = "ready"
-	return "%s (%s, water %d)" % [String(plot.get("name", "Plant")), word, int(plot.get("water", 0))]
+	var name := title(plot)
+	if int(plot.get("kind", 1)) == 2:
+		return name
+	var water := int(plot.get("water", 0))
+	var thirst := "needs water" if water <= 0 else "watered for %d day%s" % [water, "" if water == 1 else "s"]
+	if stage >= 3:
+		return "%s - ready to pick, %s" % [name, thirst]
+	var left := maxi(int(_thresholds(plot)[2]) - int(plot.get("growth", 0)), 1)
+	return "%s - %s, %s, ready in %d day%s" % [name, word, thirst, left, "" if left == 1 else "s"]
 
 
 static func _tick() -> void:
@@ -383,7 +466,9 @@ static func _tick() -> void:
 		if steps <= 0:
 			continue
 		plant["at"] = float(plant.get("at", now)) + float(steps) * _DRAIN
-		for _step in steps:
+		for _step in mini(steps, 200):
+			if bool(plant.get("wilted", false)):
+				break
 			var water := int(plant.get("water", 0))
 			if water > 0:
 				plant["water"] = water - 1
@@ -405,10 +490,8 @@ static func _advance(plant: Dictionary) -> void:
 	var need := _thresholds(plant)
 	var growth := int(plant.get("growth", 0))
 	var stage := 0
-	var covered := 0
 	for point in need:
-		covered += point
-		if growth >= covered:
+		if growth >= int(point):
 			stage += 1
 	plant["stage"] = mini(stage, 3)
 
@@ -462,11 +545,10 @@ static func _note_collection(species: int, variety: int) -> void:
 	if not owned.has(key):
 		owned.append(key)
 		_record()["collected"] = owned
-		if owned.size() % 10 == 0:
-			var loadout := ToonLoadout.for_selected()
+		if owned.size() % PER_TROPHY == 0:
+			var loadout := _pockets()
 			if loadout != null and loadout.max_hp < 137:
-				var maximum := loadout.max_hp + 1
-				loadout.set_hp(maximum, maximum)
+				loadout.set_hp(loadout.hp + 1, loadout.max_hp + 1)
 				loadout.save()
 
 
@@ -522,6 +604,7 @@ static func _record() -> Dictionary:
 		slot = 0
 	while _rows.size() <= slot:
 		_rows.append({})
+	_fresh_owner(slot)
 	if not (_rows[slot] is Dictionary) or (_rows[slot] as Dictionary).is_empty():
 		_rows[slot] = {
 			"shovel": 0, "shovel_skill": 0, "can": 0, "can_skill": 0,
@@ -529,6 +612,20 @@ static func _record() -> Dictionary:
 			"plots": [], "basket": [], "collected": [],
 		}
 	return _rows[slot]
+
+
+static func _fresh_owner(slot: int) -> void:
+	# The garden belongs to the toon, not to the seat. A new toon in an old
+	# seat starts with bare ground.
+	var owner := ToonRoster.avatar_id()
+	if owner <= 0 or not (_rows[slot] is Dictionary):
+		return
+	var row: Dictionary = _rows[slot]
+	var was := int(row.get("owner", 0))
+	if was > 0 and was != owner:
+		_rows[slot] = {}
+	elif was == 0 and not row.is_empty():
+		row["owner"] = owner
 
 
 static func _ensure() -> void:

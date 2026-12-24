@@ -105,7 +105,9 @@ static func note() -> String:
 ## One award per match. The client applies it when the score card appears.
 static func award(match_id: int, game: Dictionary) -> bool:
 	var av := _ROSTER.avatar_id()
-	var key := "%s:%d" % [_who(), match_id]
+	# The district counts rounds from one again after a restart, so the holes
+	# and the clock keep a new round from looking like one already counted.
+	var key := "%s:%d:%s:%.1f" % [_who(), match_id, str(game.get("holes", [])), float(game.get("ended", 0.0))]
 	if _seen.has(key):
 		return true
 	var avs: Array = game.get("avs", [])

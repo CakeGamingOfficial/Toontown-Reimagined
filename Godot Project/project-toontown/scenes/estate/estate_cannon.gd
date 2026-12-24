@@ -153,7 +153,8 @@ func _ready() -> void:
 	layer.layer = 24
 	add_child(layer)
 	_note = Label.new()
-	_note.position = Vector2(24, 24)
+	# Clear of the button in the corner.
+	_note.position = Vector2(170, 20)
 	_note.size = Vector2(640, 80)
 	_note.visible = false
 	layer.add_child(_note)
@@ -181,7 +182,7 @@ func _watch_entry() -> void:
 	if body == null:
 		return
 	var held := false
-	var host := body.get_parent()
+	var host := _keeper()
 	if host != null and host.has_method("is_held"):
 		held = bool(host.call("is_held"))
 	if held:
@@ -203,7 +204,7 @@ func _watch_entry() -> void:
 
 
 func _enter(index: int, body: CharacterBody3D) -> void:
-	var host := body.get_parent()
+	var host := _keeper()
 	if host != null and host.has_method("hold_for_race"):
 		host.call("hold_for_race", true)
 	_occupied = index
@@ -315,12 +316,41 @@ func _hit_along(start: Vector3, step: Vector3) -> bool:
 	if normal.y > 0.55 and _vel.y <= 0.0:
 		_body.global_position = hit.position + Vector3(0.0, 0.2, 0.0)
 		_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+		if _over_fence(hit.position):
+			# There is no gate in the fence. Coming down past it would strand
+			# the toon, so they start again beside their cannon.
+			var actor := _actor()
+			if actor != null and actor.has_method("clear_gesture"):
+				actor.call("clear_gesture")
+			_exit_cannon()
+			return true
 		_finish_flight()
 		return true
 	_body.global_position = hit.position + normal * 0.3
 	_bounce_off(normal, _HOUSE, 50)
 	_sfx("res://assets/audio/battle/AA_drop_sandbag.ogg")
 	return true
+
+
+## A line from the middle of the yard crosses the fence only on its way out.
+func _over_fence(at: Vector3) -> bool:
+	var geometry := get_parent().get_node_or_null("Geometry")
+	if geometry == null or not geometry.has_method("_estate_fence"):
+		return false
+	var middle := Vector2(0.0, 30.0)
+	var spot := Vector2(at.x, at.z)
+	for node in geometry.find_children("fence*", "MeshInstance3D", true, false):
+		var fence := node as MeshInstance3D
+		if fence.mesh == null or not bool(geometry.call("_estate_fence", fence)):
+			continue
+		var faces := fence.mesh.get_faces()
+		for index in range(0, faces.size() - 2, 3):
+			for edge in 3:
+				var a := fence.global_transform * faces[index + edge]
+				var b := fence.global_transform * faces[index + (edge + 1) % 3]
+				if Geometry2D.segment_intersects_segment(middle, spot, Vector2(a.x, a.z), Vector2(b.x, b.z)) != null:
+					return true
+	return false
 
 
 func _touch_target() -> void:
@@ -390,7 +420,8 @@ func _end_rental() -> void:
 func _exit_cannon() -> void:
 	_loop_adjust(false)
 	if _occupied >= 0 and _body != null:
-		_body.global_position = _rigs[_occupied].to_global(Vector3(2.0, 0.0, 4.0))
+		var beside := _rigs[_occupied].to_global(Vector3(3.0, 0.0, 4.0))
+		_body.global_position = _ground(beside) + Vector3(0.0, 0.2, 0.0)
 	_release()
 
 
@@ -402,7 +433,7 @@ func _release() -> void:
 	if _body != null and is_instance_valid(_body):
 		_body.collision_layer = _layer
 		_body.velocity = Vector3.ZERO
-		var host := _body.get_parent()
+		var host := _keeper()
 		if host != null and host.has_method("hold_for_race"):
 			host.call("hold_for_race", false)
 	_body = null
@@ -417,10 +448,14 @@ func _player() -> CharacterBody3D:
 	var host := get_parent()
 	if host == null:
 		return null
-	var toon := host.get_node_or_null("PlaygroundToon")
-	if toon == null:
-		return null
-	return toon.get_node_or_null("Player") as CharacterBody3D
+	return host.get_node_or_null("Player") as CharacterBody3D
+
+
+## The walking body hangs on the estate itself. The script that moves it, and
+## that can hold it still, sits beside it.
+func _keeper() -> Node:
+	var host := get_parent()
+	return host.get_node_or_null("PlaygroundToon") if host != null else null
 
 
 func _actor() -> Node:
