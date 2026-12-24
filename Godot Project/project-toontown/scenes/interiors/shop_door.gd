@@ -41,6 +41,7 @@ const _STREETS: Dictionary = {
 	"pajama_place.tscn": 9200,
 	"sleep_street.tscn": 9300,
 	"barnyard_boulevard.tscn": 7100,
+	"haywire_highway.tscn": 7200,
 }
 
 static var zone := 0
@@ -624,7 +625,7 @@ static func _swing(host: Node, panel: Node3D, degrees: float) -> void:
 	tween.tween_method(_set_swing.bind(panel), 0.0, _swing_to(panel, degrees), 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## The Barnyard Boulevard doors were made to open 85 degrees.
+## The farm street doors were made to open 85 degrees.
 static func _swing_to(panel: Node3D, degrees: float) -> float:
 	return signf(degrees) * float(panel.get_meta("swing_most", absf(degrees)))
 

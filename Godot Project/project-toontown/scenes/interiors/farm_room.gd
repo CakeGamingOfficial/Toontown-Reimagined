@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The Barnyard Boulevard shops each have a room that matches the building.
+## The farm street shops each have a room that matches the building.
 ## The room is one baked, unlit mesh. The door, the way in and the
 ## shopkeeper's spot still come from the ordinary shop room it is laid over.
 

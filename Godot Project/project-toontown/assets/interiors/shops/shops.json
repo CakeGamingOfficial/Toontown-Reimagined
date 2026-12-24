@@ -14261,5 +14261,701 @@
     ]
    }
   ]
+ },
+ "7701": {
+  "street": 7200,
+  "block": 1,
+  "title": "Fill 'Er Up, Buttercup",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7201,
+    "name": "Buttercup Fillmore",
+    "gender": "f",
+    "dna": [
+     "cll",
+     "ls",
+     "l",
+     "f",
+     23,
+     0,
+     23,
+     23,
+     1,
+     26,
+     1,
+     26,
+     10,
+     27
+    ]
+   }
+  ]
+ },
+ "7702": {
+  "street": 7200,
+  "block": 2,
+  "title": "Hit the Hay Inn",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7202,
+    "name": "Dozy Dale",
+    "gender": "m",
+    "dna": [
+     "hss",
+     "ls",
+     "l",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     1,
+     2,
+     1,
+     2,
+     1,
+     19
+    ]
+   }
+  ]
+ },
+ "7703": {
+  "street": 7200,
+  "block": 3,
+  "title": "Grits and Giggles",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7203,
+    "name": "Flo Flapjack",
+    "gender": "f",
+    "dna": [
+     "css",
+     "ld",
+     "l",
+     "f",
+     10,
+     0,
+     10,
+     10,
+     0,
+     21,
+     0,
+     21,
+     3,
+     2
+    ]
+   }
+  ]
+ },
+ "7704": {
+  "street": 7200,
+  "block": 4,
+  "title": "Boot Scootin' Boutique",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7204,
+    "name": "Lacey Boots",
+    "gender": "f",
+    "dna": [
+     "hsl",
+     "ld",
+     "l",
+     "f",
+     11,
+     0,
+     11,
+     11,
+     0,
+     24,
+     0,
+     24,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "7705": {
+  "street": 7200,
+  "block": 5,
+  "title": "Tire and Tire Again",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7205,
+    "name": "Treadwell Turner",
+    "gender": "m",
+    "dna": [
+     "mss",
+     "ss",
+     "s",
+     "m",
+     8,
+     0,
+     8,
+     8,
+     53,
+     27,
+     42,
+     27,
+     13,
+     27
+    ]
+   }
+  ]
+ },
+ "7706": {
+  "street": 7200,
+  "block": 6,
+  "title": "Outstanding in Our Field",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7206,
+    "name": "Patch Strawman",
+    "gender": "m",
+    "dna": [
+     "cll",
+     "ss",
+     "l",
+     "m",
+     13,
+     0,
+     13,
+     13,
+     0,
+     2,
+     0,
+     2,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "7707": {
+  "street": 7200,
+  "block": 7,
+  "title": "Pop Goes the Kernel",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7207,
+    "name": "Colonel Kernel",
+    "gender": "m",
+    "dna": [
+     "csl",
+     "ls",
+     "l",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     11,
+     4,
+     0,
+     4,
+     0,
+     4
+    ]
+   }
+  ]
+ },
+ "7708": {
+  "street": 7200,
+  "block": 8,
+  "title": "Lost and Confounded",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7208,
+    "name": "Miles Astray",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ms",
+     "l",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     1,
+     10,
+     1,
+     10,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "7709": {
+  "street": 7200,
+  "block": 9,
+  "title": "Fit as a Fiddle",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7209,
+    "name": "Fiona Fiddle",
+    "gender": "f",
+    "dna": [
+     "fsl",
+     "ld",
+     "s",
+     "f",
+     12,
+     0,
+     12,
+     12,
+     0,
+     27,
+     0,
+     27,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "7710": {
+  "street": 7200,
+  "block": 10,
+  "title": "Nuts and Dolts",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7210,
+    "name": "Dolton Bolt",
+    "gender": "m",
+    "dna": [
+     "fls",
+     "ls",
+     "l",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     0,
+     9,
+     0,
+     9,
+     0,
+     17
+    ]
+   }
+  ]
+ },
+ "7711": {
+  "street": 7200,
+  "block": 11,
+  "title": "Hold Your Hats",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7211,
+    "name": "Brimley Strawson",
+    "gender": "m",
+    "dna": [
+     "dsl",
+     "ms",
+     "s",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     46,
+     27,
+     35,
+     27,
+     6,
+     27
+    ]
+   }
+  ]
+ },
+ "7712": {
+  "street": 7200,
+  "block": 12,
+  "title": "Totally Wired",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7212,
+    "name": "Watson Watts",
+    "gender": "m",
+    "dna": [
+     "mss",
+     "ss",
+     "l",
+     "m",
+     22,
+     0,
+     22,
+     22,
+     0,
+     5,
+     0,
+     5,
+     0,
+     6
+    ]
+   }
+  ]
+ },
+ "7713": {
+  "street": 7200,
+  "block": 13,
+  "title": "Never a Flat Moment",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7213,
+    "name": "Al Ignment",
+    "gender": "m",
+    "dna": [
+     "rll",
+     "ls",
+     "s",
+     "m",
+     19,
+     0,
+     19,
+     19,
+     1,
+     5,
+     1,
+     5,
+     1,
+     15
+    ]
+   }
+  ]
+ },
+ "7714": {
+  "street": 7200,
+  "block": 14,
+  "title": "Sole Survivor",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7214,
+    "name": "Solomon Sole",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ms",
+     "s",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     0,
+     10,
+     0,
+     10,
+     0,
+     19
+    ]
+   }
+  ]
+ },
+ "7715": {
+  "street": 7200,
+  "block": 15,
+  "title": "Waffle Lot of Fun",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7215,
+    "name": "Belgian Bill",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ms",
+     "m",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     0,
+     2,
+     0,
+     2,
+     1,
+     4
+    ]
+   }
+  ]
+ },
+ "7716": {
+  "street": 7200,
+  "block": 16,
+  "title": "If the Hat Fits",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7216,
+    "name": "Topper Tipton",
+    "gender": "m",
+    "dna": [
+     "pls",
+     "ls",
+     "s",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     37,
+     27,
+     26,
+     27,
+     7,
+     4
+    ]
+   }
+  ]
+ },
+ "7717": {
+  "street": 7200,
+  "block": 17,
+  "title": "The Last Straw",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7217,
+    "name": "Crowley Scarewell",
+    "gender": "m",
+    "dna": [
+     "cls",
+     "ss",
+     "s",
+     "m",
+     13,
+     0,
+     13,
+     13,
+     8,
+     5,
+     8,
+     5,
+     3,
+     18
+    ]
+   }
+  ]
+ },
+ "7718": {
+  "street": 7200,
+  "block": 18,
+  "title": "No Strings Attached",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7218,
+    "name": "Banjo Strum",
+    "gender": "m",
+    "dna": [
+     "hll",
+     "ls",
+     "l",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     1,
+     6,
+     1,
+     6,
+     1,
+     14
+    ]
+   }
+  ]
+ },
+ "7719": {
+  "street": 7200,
+  "block": 19,
+  "title": "Fix and Giggles",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7219,
+    "name": "Rachel Ratchet",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "ls",
+     "l",
+     "f",
+     1,
+     0,
+     1,
+     1,
+     0,
+     5,
+     0,
+     5,
+     5,
+     5
+    ]
+   }
+  ]
+ },
+ "7720": {
+  "street": 7200,
+  "block": 20,
+  "title": "Butter Late Than Never",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7220,
+    "name": "Betty Butters",
+    "gender": "f",
+    "dna": [
+     "rls",
+     "ss",
+     "l",
+     "f",
+     21,
+     0,
+     21,
+     21,
+     1,
+     11,
+     1,
+     11,
+     14,
+     27
+    ]
+   }
+  ]
+ },
+ "7721": {
+  "street": 7200,
+  "block": 21,
+  "title": "Detour de Force",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7221,
+    "name": "Rhoda Detour",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "ms",
+     "m",
+     "f",
+     7,
+     0,
+     7,
+     7,
+     1,
+     24,
+     1,
+     24,
+     3,
+     2
+    ]
+   }
+  ]
+ },
+ "7722": {
+  "street": 7200,
+  "block": 22,
+  "title": "Bale Me Out",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7222,
+    "name": "Bailey Bales",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "sd",
+     "m",
+     "f",
+     14,
+     0,
+     14,
+     14,
+     1,
+     7,
+     1,
+     7,
+     3,
+     7
+    ]
+   }
+  ]
+ },
+ "7723": {
+  "street": 7200,
+  "block": 23,
+  "title": "Crossed Wires",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7223,
+    "name": "Connie Nection",
+    "gender": "f",
+    "dna": [
+     "rls",
+     "ld",
+     "l",
+     "f",
+     8,
+     0,
+     8,
+     8,
+     25,
+     27,
+     16,
+     27,
+     10,
+     27
+    ]
+   }
+  ]
+ },
+ "7724": {
+  "street": 7200,
+  "block": 24,
+  "title": "Pumped Up Pumps",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7224,
+    "name": "Gus Guzzler",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ms",
+     "l",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     0,
+     5,
+     0,
+     5,
+     0,
+     10
+    ]
+   }
+  ]
  }
 }

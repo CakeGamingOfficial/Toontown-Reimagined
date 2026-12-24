@@ -1,0 +1,116 @@
+extends "res://scenes/streets/farm_street.gd"
+
+## Haywire Highway, zone 7200, off the west side of Funny Farm.
+## The road and everything beside it are one model with the moving parts named.
+## haywire_street.json places the shops and lists the solids, the billboards and
+## what spins. Cogs from a taken shop come and go through the tin sheds.
+## The road ends at the haystack for now.
+
+const _GROUND := preload("res://assets/neighborhoods/funny_farm/haywire/haywire_street.glb")
+const _SHED := preload("res://assets/neighborhoods/funny_farm/haywire/shed.glb")
+const _SHED_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/shed_door.glb")
+const _MODELS := {
+	"boot_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/boot_0.glb"),
+	"boot_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/boot_1.glb"),
+	"diner_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/diner_0.glb"),
+	"diner_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/diner_1.glb"),
+	"fiddle_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/fiddle_0.glb"),
+	"fiddle_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/fiddle_1.glb"),
+	"hat_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/hat_0.glb"),
+	"hat_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/hat_1.glb"),
+	"hayhouse_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/hayhouse_0.glb"),
+	"hayhouse_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/hayhouse_1.glb"),
+	"popcorn_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/popcorn_0.glb"),
+	"popcorn_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/popcorn_1.glb"),
+	"pump_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/pump_0.glb"),
+	"pump_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/pump_1.glb"),
+	"scarecrow_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/scarecrow_0.glb"),
+	"scarecrow_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/scarecrow_1.glb"),
+	"signpost_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/signpost_0.glb"),
+	"signpost_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/signpost_1.glb"),
+	"tires_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/tires_0.glb"),
+	"tires_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/tires_1.glb"),
+	"toolbox_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/toolbox_0.glb"),
+	"toolbox_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/toolbox_1.glb"),
+	"wires_0": preload("res://assets/neighborhoods/funny_farm/haywire/shops/wires_0.glb"),
+	"wires_1": preload("res://assets/neighborhoods/funny_farm/haywire/shops/wires_1.glb"),
+}
+
+var _movers: Array[Dictionary] = []
+var _clock := 0.0
+
+
+func _zone_name() -> String:
+	return "7200"
+
+
+func _plan_path() -> String:
+	return "res://assets/neighborhoods/funny_farm/haywire/haywire_street.json"
+
+
+func _names_path() -> String:
+	return "res://assets/neighborhoods/funny_farm/streets/haywire_highway_buildings.json"
+
+
+func _ground() -> PackedScene:
+	return _GROUND
+
+
+func _model(key: String) -> PackedScene:
+	return _MODELS.get(key) as PackedScene
+
+
+func _sign_of(row: Dictionary) -> Array:
+	var sign: Array = row["sign"]
+	return [Vector3(sign[0], sign[1], sign[2]), Vector2(sign[3], sign[4]), sign[5], sign[6]]
+
+
+func _cog_house() -> PackedScene:
+	return _SHED
+
+
+func _cog_house_door() -> PackedScene:
+	return _SHED_DOOR
+
+
+func _gates(zone: Node3D) -> void:
+	_gate(zone, "linktunnel_ff_7000_DNARoot", "FUNNY FARMS", "PLAYGROUND", Vector3(-71.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
+
+
+func _dress(ground: Node, plan: Dictionary) -> void:
+	for row: Dictionary in plan["label"]:
+		var label := _words(String(row["t"]), Vector2(row["w"], row["h"]))
+		label.name = "Billboard"
+		var ink: Array = row["c"]
+		label.modulate = Color(ink[0], ink[1], ink[2])
+		var at: Array = row["p"]
+		label.position = Vector3(at[0], at[1], at[2])
+		label.rotation = Vector3(0.0, deg_to_rad(float(row["yaw"])), deg_to_rad(float(row["r"])))
+		label.visibility_range_end = _FAR
+		add_child(label, true)
+	for row: Dictionary in plan["move"]:
+		var part := ground.find_child(String(row["n"]), true, false) as Node3D
+		if part == null:
+			continue
+		var axis: Array = row["axis"]
+		_movers.append({
+			"part": part,
+			"rest": part.transform,
+			"axis": Vector3(axis[0], axis[1], axis[2]).normalized(),
+			"speed": float(row["speed"]),
+			"bob": float(row.get("bob", 0.0)),
+			"phase": float(row.get("phase", 0.0)),
+		})
+
+
+## The baler and the windmills never stop.
+func _process(delta: float) -> void:
+	super(delta)
+	_clock = fmod(_clock + delta, 1000.0 * TAU)
+	for row in _movers:
+		var part: Node3D = row["part"]
+		var rest: Transform3D = row["rest"]
+		if float(row["bob"]) > 0.0:
+			part.position.y = rest.origin.y + sin(_clock * 3.0 + float(row["phase"])) * float(row["bob"])
+		else:
+			part.basis = Basis(row["axis"], fmod(_clock * float(row["speed"]), TAU)) * rest.basis
