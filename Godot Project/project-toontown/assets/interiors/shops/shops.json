@@ -14957,5 +14957,701 @@
     ]
    }
   ]
+ },
+ "7725": {
+  "street": 7200,
+  "block": 25,
+  "title": "Moo-ving On Up",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7225,
+    "name": "Lulu Moobell",
+    "gender": "f",
+    "dna": [
+     "cls",
+     "md",
+     "m",
+     "f",
+     7,
+     0,
+     7,
+     7,
+     1,
+     0,
+     1,
+     0,
+     1,
+     25
+    ]
+   }
+  ]
+ },
+ "7726": {
+  "street": 7200,
+  "block": 26,
+  "title": "Cock-a-Doodle Due",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7226,
+    "name": "Dawn Tickington",
+    "gender": "f",
+    "dna": [
+     "cls",
+     "md",
+     "l",
+     "f",
+     4,
+     0,
+     4,
+     4,
+     0,
+     5,
+     0,
+     5,
+     14,
+     27
+    ]
+   }
+  ]
+ },
+ "7727": {
+  "street": 7200,
+  "block": 27,
+  "title": "Steeped in Trouble",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7227,
+    "name": "Earl Grayson",
+    "gender": "m",
+    "dna": [
+     "rll",
+     "ls",
+     "l",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     10,
+     27,
+     0,
+     27,
+     0,
+     13
+    ]
+   }
+  ]
+ },
+ "7728": {
+  "street": 7200,
+  "block": 28,
+  "title": "Wishy Washy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7228,
+    "name": "Sudsy Scrubb",
+    "gender": "f",
+    "dna": [
+     "mss",
+     "ss",
+     "l",
+     "f",
+     14,
+     0,
+     14,
+     14,
+     0,
+     6,
+     0,
+     6,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "7729": {
+  "street": 7200,
+  "block": 29,
+  "title": "Gas Me If You Can",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7229,
+    "name": "Petra Leum",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "ms",
+     "m",
+     "f",
+     9,
+     0,
+     9,
+     9,
+     1,
+     11,
+     1,
+     11,
+     10,
+     27
+    ]
+   }
+  ]
+ },
+ "7730": {
+  "street": 7200,
+  "block": 30,
+  "title": "Boots and Hollers",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7230,
+    "name": "Heely Cobbler",
+    "gender": "f",
+    "dna": [
+     "css",
+     "ld",
+     "m",
+     "f",
+     4,
+     0,
+     4,
+     4,
+     22,
+     21,
+     0,
+     21,
+     4,
+     21
+    ]
+   }
+  ]
+ },
+ "7731": {
+  "street": 7200,
+  "block": 31,
+  "title": "Straw Poll",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7231,
+    "name": "Barley Standing",
+    "gender": "m",
+    "dna": [
+     "csl",
+     "ss",
+     "m",
+     "m",
+     15,
+     0,
+     15,
+     15,
+     1,
+     12,
+     1,
+     12,
+     1,
+     14
+    ]
+   }
+  ]
+ },
+ "7732": {
+  "street": 7200,
+  "block": 32,
+  "title": "Fiddlesticks",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7232,
+    "name": "Viola Stringer",
+    "gender": "f",
+    "dna": [
+     "dls",
+     "ld",
+     "m",
+     "f",
+     7,
+     0,
+     7,
+     7,
+     0,
+     1,
+     0,
+     1,
+     26,
+     27
+    ]
+   }
+  ]
+ },
+ "7733": {
+  "street": 7200,
+  "block": 33,
+  "title": "Eggs Over Queasy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7233,
+    "name": "Sunny Sideup",
+    "gender": "f",
+    "dna": [
+     "rss",
+     "sd",
+     "s",
+     "f",
+     12,
+     0,
+     12,
+     12,
+     1,
+     7,
+     1,
+     7,
+     10,
+     27
+    ]
+   }
+  ]
+ },
+ "7734": {
+  "street": 7200,
+  "block": 34,
+  "title": "Mad as a Hat Rack",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7234,
+    "name": "Derby Downs",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ls",
+     "l",
+     "m",
+     10,
+     0,
+     10,
+     10,
+     52,
+     27,
+     41,
+     27,
+     12,
+     27
+    ]
+   }
+  ]
+ },
+ "7735": {
+  "street": 7200,
+  "block": 35,
+  "title": "Wrench in the Works",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7235,
+    "name": "Allen Wrench",
+    "gender": "m",
+    "dna": [
+     "csl",
+     "ss",
+     "s",
+     "m",
+     9,
+     0,
+     8,
+     5,
+     0,
+     11,
+     0,
+     11,
+     2,
+     10
+    ]
+   }
+  ]
+ },
+ "7736": {
+  "street": 7200,
+  "block": 36,
+  "title": "Ear Today, Corn Tomorrow",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7236,
+    "name": "Kernella Cobb",
+    "gender": "f",
+    "dna": [
+     "rss",
+     "ss",
+     "s",
+     "f",
+     11,
+     0,
+     11,
+     11,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1
+    ]
+   }
+  ]
+ },
+ "7737": {
+  "street": 7200,
+  "block": 37,
+  "title": "Wrong Way Ray's",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7237,
+    "name": "Ray Wrongway",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ls",
+     "l",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "7738": {
+  "street": 7200,
+  "block": 38,
+  "title": "Second-Hand Clocks",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7238,
+    "name": "Tic Tockley",
+    "gender": "m",
+    "dna": [
+     "fss",
+     "ss",
+     "l",
+     "m",
+     12,
+     0,
+     12,
+     12,
+     1,
+     5,
+     1,
+     5,
+     1,
+     12
+    ]
+   }
+  ]
+ },
+ "7739": {
+  "street": 7200,
+  "block": 39,
+  "title": "The Inside Scoop",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7239,
+    "name": "Angus Grazer",
+    "gender": "m",
+    "dna": [
+     "dss",
+     "ss",
+     "s",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     8,
+     3,
+     8,
+     3,
+     1,
+     17
+    ]
+   }
+  ]
+ },
+ "7740": {
+  "street": 7200,
+  "block": 40,
+  "title": "Hung Out to Dry",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7240,
+    "name": "Lyne Pegson",
+    "gender": "m",
+    "dna": [
+     "rsl",
+     "ms",
+     "l",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     1,
+     7,
+     1,
+     7,
+     1,
+     16
+    ]
+   }
+  ]
+ },
+ "7741": {
+  "street": 7200,
+  "block": 41,
+  "title": "Spare Me the Details",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7241,
+    "name": "Wanda Wheeler",
+    "gender": "f",
+    "dna": [
+     "rss",
+     "md",
+     "m",
+     "f",
+     11,
+     0,
+     11,
+     11,
+     40,
+     27,
+     29,
+     27,
+     0,
+     27
+    ]
+   }
+  ]
+ },
+ "7742": {
+  "street": 7200,
+  "block": 42,
+  "title": "Tea'd Off",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7242,
+    "name": "Chamomile Brewer",
+    "gender": "f",
+    "dna": [
+     "fls",
+     "ms",
+     "m",
+     "f",
+     14,
+     0,
+     14,
+     14,
+     0,
+     2,
+     0,
+     2,
+     17,
+     27
+    ]
+   }
+  ]
+ },
+ "7743": {
+  "street": 7200,
+  "block": 43,
+  "title": "Rise and Shine Straw",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7243,
+    "name": "Nap Haystead",
+    "gender": "m",
+    "dna": [
+     "dss",
+     "ss",
+     "m",
+     "m",
+     14,
+     0,
+     14,
+     14,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "7744": {
+  "street": 7200,
+  "block": 44,
+  "title": "Short Circuit City",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7244,
+    "name": "Sparky Plugg",
+    "gender": "m",
+    "dna": [
+     "dsl",
+     "ls",
+     "s",
+     "m",
+     12,
+     0,
+     12,
+     12,
+     1,
+     11,
+     1,
+     11,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "7745": {
+  "street": 7200,
+  "block": 45,
+  "title": "Flapjack of All Trades",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7245,
+    "name": "Jack Griddle",
+    "gender": "m",
+    "dna": [
+     "fsl",
+     "ss",
+     "l",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     1,
+     8,
+     1,
+     8,
+     0,
+     20
+    ]
+   }
+  ]
+ },
+ "7746": {
+  "street": 7200,
+  "block": 46,
+  "title": "Tread Lightly",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7246,
+    "name": "Rolly Rimm",
+    "gender": "m",
+    "dna": [
+     "dll",
+     "ss",
+     "s",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     27,
+     27,
+     18,
+     27,
+     3,
+     8
+    ]
+   }
+  ]
+ },
+ "7747": {
+  "street": 7200,
+  "block": 47,
+  "title": "Cap in Hand",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7247,
+    "name": "Bonnie Bonnet",
+    "gender": "f",
+    "dna": [
+     "rll",
+     "sd",
+     "l",
+     "f",
+     13,
+     0,
+     13,
+     13,
+     0,
+     21,
+     0,
+     21,
+     24,
+     27
+    ]
+   }
+  ]
+ },
+ "7748": {
+  "street": 7200,
+  "block": 48,
+  "title": "Point of No Return",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 7248,
+    "name": "Rosie Compass",
+    "gender": "f",
+    "dna": [
+     "hls",
+     "sd",
+     "m",
+     "f",
+     7,
+     0,
+     7,
+     7,
+     0,
+     21,
+     0,
+     21,
+     14,
+     27
+    ]
+   }
+  ]
  }
 }

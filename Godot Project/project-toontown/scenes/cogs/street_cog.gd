@@ -13,7 +13,7 @@ const FROM_SKY := 6.5
 ## SuitTimings.fromSuitBuilding and DistributedSuit.STAND_OUTSIDE_DOOR.
 const FROM_BUILDING := 2.0
 const STAND_OUTSIDE := 2.5
-const NEAR_LANE := 6.0
+const NEAR_LANE := 10.8
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
 const GROUND_FRAME := 28
 const DEFAULT_FPS := 24.0
@@ -1204,7 +1204,8 @@ static func exit_span(door: Vector3, street: Vector3) -> Dictionary:
 	var flat := delta / length
 	var outside := door + flat * STAND_OUTSIDE
 	outside.y = door.y
-	# An outhouse stands right beside the lane, so the walk ends on the lane.
+	# A farm outhouse or shed stands close to the lane, so the Cog goes straight
+	# across the sidewalk to it. Stopping short would cut the corner along the walk.
 	if length > STAND_OUTSIDE and length < NEAR_LANE:
 		outside = street
 	var start := outside - flat * (WALK_SPEED * FROM_BUILDING)

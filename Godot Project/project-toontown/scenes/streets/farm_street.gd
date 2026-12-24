@@ -42,6 +42,11 @@ const _DOOR_SWING := 85.0
 ## Coming out, a toon stops here. Two shops have a lamp a little farther on.
 const _DOOR_CLEAR := 4.6
 
+## Panda's Z-up axes, which the ponds and the HQ doors keep.
+const _UPRIGHT := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+## A Toon leaving the HQ stops this far out. The usual eight is in the road.
+const _HQ_CLEAR := 5.0
+
 var _outhouses: Array[Dictionary] = []
 
 
@@ -415,6 +420,86 @@ func _gate(zone: Node3D, link: String, top: String, bottom: String, mouth: Vecto
 func _limit(node: Node, reach: float) -> void:
 	for found in node.find_children("*", "GeometryInstance3D", true, false):
 		(found as GeometryInstance3D).visibility_range_end = reach
+
+
+# --- fishing and Toon HQ --------------------------------------------------
+
+
+## The water is part of the ground model. fishing_spots.gd hangs the fish and the
+## docks on fishing_pond, and the fisherman stands on his own marker, facing turn.
+func _fishing(fisherman: Vector3, turn: float) -> void:
+	var pond := Node3D.new()
+	pond.name = "fishing_pond"
+	pond.basis = _UPRIGHT
+	add_child(pond)
+	var stand := Node3D.new()
+	stand.name = "npc_fisherman_origin_0"
+	stand.transform = Transform3D(_UPRIGHT.rotated(Vector3.UP, deg_to_rad(turn)), fisherman)
+	add_child(stand)
+
+
+## What toon_hq_door.gd looks for on a Toon HQ: two doors, their panels and where
+## they stand. Both are the same doorway, the way Funny Farm's HQ has it.
+## closed is the shut door and leaf is the side that swings. A model with the door
+## painted on needs neither. hall is how wide and deep the building is.
+func _toon_hq(tip: Vector3, yaw: float, half: float, hall: Vector2, closed: PackedScene = null, leaf: PackedScene = null) -> void:
+	var front := Basis(Vector3.UP, deg_to_rad(yaw))
+	var hq := Node3D.new()
+	hq.name = "farm_toon_landmark_hq_DNARoot"
+	hq.position = tip
+	hq.basis = front
+	hq.set_meta("no_solid", true)
+	hq.set_meta("hq_reach", _HQ_CLEAR)
+	add_child(hq)
+	# The camera stops at a body of the building's own, the way it does at a shop.
+	var solid := StaticBody3D.new()
+	solid.name = "LandmarkSolid"
+	solid.collision_layer = 1
+	solid.collision_mask = 0
+	hq.add_child(solid)
+	_box(solid, Vector3(0.0, _WALL_TOP * 0.5, 0.35 - hall.y * 0.5), Vector3(hall.x, _WALL_TOP, hall.y))
+	# A door's Y points out of the building and its Z points up.
+	var out := Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, 1.0, 0.0))
+	for index in 2:
+		var origin := Node3D.new()
+		origin.name = "door_origin_%d" % index
+		origin.basis = out
+		hq.add_child(origin)
+		var door := Node3D.new()
+		door.name = "door_%d" % index
+		door.basis = out
+		hq.add_child(door)
+		var left := Node3D.new()
+		left.name = "leftDoor"
+		left.position.x = half
+		door.add_child(left)
+		var right := Node3D.new()
+		right.name = "rightDoor"
+		right.position.x = -half
+		right.set_meta("door_paint", true)
+		door.add_child(right)
+		if closed == null or leaf == null or index > 0:
+			continue
+		var shut := closed.instantiate() as Node3D
+		shut.name = "door_flat"
+		shut.basis = out.inverse()
+		door.add_child(shut)
+		var swing := leaf.instantiate() as Node3D
+		swing.basis = out.inverse()
+		swing.position.y = 0.1
+		right.add_child(swing)
+		var hole := Node3D.new()
+		hole.name = "doorFrameHoleRight"
+		hole.visible = false
+		door.add_child(hole)
+		var card := MeshInstance3D.new()
+		var dark := QuadMesh.new()
+		dark.size = Vector2(half, 7.1)
+		card.mesh = dark
+		card.basis = out.inverse()
+		# door_motion.gd brings the card forward a little more when it shows it.
+		card.position = Vector3(-half * 0.5, 0.17, 3.55)
+		hole.add_child(card)
 
 
 # --- solid ground and walls -----------------------------------------------

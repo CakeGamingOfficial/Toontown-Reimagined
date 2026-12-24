@@ -134,7 +134,7 @@ const _HQ_BRANCH: Array[int] = [
 	4000, 4100, 4200, 4300,
 	5000, 5100, 5200, 5300,
 	9000, 9100, 9200,
-	7000,
+	7000, 7100, 7200,
 ]
 
 ## Where each branch's tunnels come out. Cog HQ shafts that the loader renames

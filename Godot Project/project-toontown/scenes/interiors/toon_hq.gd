@@ -16,6 +16,7 @@ const _MUSIC: Dictionary = {
 	2000: "res://assets/neighborhoods/toontown_central/audio/TC_SZ_activity.mp3",
 	3000: "res://assets/neighborhoods/the_burrrgh/audio/TB_nbrhood.ogg",
 	4000: "res://assets/neighborhoods/minnies_melodyland/audio/MM_nbrhood.ogg",
+	7000: "res://assets/audio/bgm/FF_safezone.ogg",
 	5000: "res://assets/neighborhoods/daisy_gardens/audio/DG_nbrhood.ogg",
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_nbrhood.ogg",
 }
@@ -154,6 +155,24 @@ const _OFFICERS: Dictionary = {
 		["HQ Officer", "dls", "ss", "l", "m", 17, 0, 17, 17, 1, 12, 0, 17],
 		["HQ Officer", "fsl", "ls", "l", "m", 10, 0, 10, 10, 1, 0, 0, 14],
 		["HQ Officer", "fls", "ms", "l", "m", 3, 0, 3, 3, 1, 0, 0, 11],
+	],
+	7520: [
+		["HQ Officer", "hsl", "ls", "l", "m", 8, 0, 8, 8, 1, 6, 1, 1],
+		["HQ Officer", "cll", "md", "l", "f", 12, 0, 12, 12, 1, 8, 11, 27],
+		["HQ Officer", "dls", "ss", "l", "m", 4, 0, 4, 4, 1, 5, 0, 13],
+		["HQ Officer", "rss", "ls", "l", "f", 21, 0, 21, 21, 1, 7, 12, 27],
+	],
+	7180: [
+		["HQ Officer", "rls", "ms", "l", "m", 5, 0, 5, 5, 1, 5, 1, 17],
+		["HQ Officer", "hss", "ls", "l", "f", 19, 0, 19, 19, 1, 9, 11, 27],
+		["HQ Officer", "csl", "ls", "l", "m", 10, 0, 10, 10, 0, 6, 0, 19],
+		["HQ Officer", "dss", "md", "l", "f", 7, 0, 7, 7, 1, 8, 8, 4],
+	],
+	7280: [
+		["HQ Officer", "fll", "ls", "l", "m", 9, 0, 9, 9, 1, 6, 1, 20],
+		["HQ Officer", "dsl", "ms", "l", "f", 17, 0, 17, 17, 1, 7, 12, 27],
+		["HQ Officer", "hll", "ss", "l", "m", 14, 0, 14, 14, 1, 5, 0, 16],
+		["HQ Officer", "cls", "ld", "l", "f", 3, 0, 3, 3, 1, 9, 2, 2],
 	],
 	9756: [
 		["HQ Officer", "csl", "ls", "l", "f", 22, 0, 22, 22, 1, 7, 12, 27],

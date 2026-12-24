@@ -38,7 +38,10 @@ const _PONDS := {
 	"sleep_street.tscn": {"count": 2, "center": Vector3(223.988, -2.1, -21.045), "radius": 14.0},
 	"pajama_place.tscn": {"count": 2, "center": Vector3(90.966, -2.1, 270.577), "radius": 14.0},
 	"toon_estate.tscn": {"count": 3, "center": Vector3(30, -0.3, 126), "radius": 16.0},
-	"funny_farm.tscn": {"count": 2, "center": Vector3(-88.1, -1.96, 78.3), "radius": 15.0},
+	# The farm water is not see-through, so its spots ride just above it.
+	"funny_farm.tscn": {"count": 2, "center": Vector3(-88.1, -1.82, 78.3), "radius": 9.0},
+	"barnyard_boulevard.tscn": {"count": 2, "center": Vector3(83, 0.27, 165), "radius": 14.0},
+	"haywire_highway.tscn": {"count": 2, "center": Vector3(-54, 0.29, 246), "radius": 12.0},
 }
 
 static var _shadow_mesh: QuadMesh

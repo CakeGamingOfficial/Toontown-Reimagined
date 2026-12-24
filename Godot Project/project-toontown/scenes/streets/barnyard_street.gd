@@ -66,6 +66,13 @@ const _SIGNS := {
 const _QUIET_SHOPS := {37: "Root Awakening", 38: "Bright Bulb Ideas"}
 const _BANK_TOP := 0.7
 const _DOCK_TOP := 0.95
+## The outer two units of boardwalk, which make it as wide as the older streets'.
+const _EDGE := preload("res://assets/neighborhoods/funny_farm/barnyard_new/boardwalk_edge.glb")
+const _EDGE_FAR := 600.0
+## The HQ model's front wall, before it is scaled up, and half its doorway.
+const _HQ_FRONT := 0.49
+const _HQ_HALF := 2.4
+const _HQ_HALL := Vector2(17.2, 14.4)
 
 
 func _zone_name() -> String:
@@ -107,6 +114,21 @@ func _cog_house_door() -> PackedScene:
 func _gates(zone: Node3D) -> void:
 	_gate(zone, "linktunnel_ff_7000_DNARoot", "FUNNY FARMS", "PLAYGROUND", Vector3(-71.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
 	_gate(zone, "linktunnel_dl_9300_DNARoot", "SLEEP STREET", "DONALD'S DREAMLAND", Vector3(61.0, 0.0, 300.0), Vector3(-1.0, 0.0, 0.0))
+
+
+## The boardwalk's edge, a fisherman on the bank by the west dock, and the door on
+## the painted HQ.
+func _dress(_ground_model: Node, plan: Dictionary) -> void:
+	var edge := _EDGE.instantiate()
+	add_child(edge)
+	_limit(edge, _EDGE_FAR)
+	_fishing(Vector3(50.6, _BANK_TOP, 172.0), 90.0)
+	for row: Dictionary in plan["place"]:
+		if String(row["m"]) == "hq":
+			var at: Array = row["p"]
+			var turn := Basis(Vector3.UP, deg_to_rad(float(row["yaw"])))
+			var tip := Vector3(at[0], _DECK_TOP, at[2]) + turn * Vector3(0.0, 0.0, _HQ_FRONT * float(row["s"]))
+			_toon_hq(tip, float(row["yaw"]), _HQ_HALF, _HQ_HALL)
 
 
 ## The pond's bank and its four docks.

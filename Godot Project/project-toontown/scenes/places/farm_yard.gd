@@ -36,6 +36,17 @@ const _GROUND := "res://assets/neighborhoods/funny_farm/FF_playground.glb"
 const _GAG_SHOP := "res://assets/neighborhoods/funny_farm/FF_GagShop.glb"
 const _PET_SHOP := "res://assets/neighborhoods/funny_farm/FF_PetShop.glb"
 const _CLOTHES := "res://assets/neighborhoods/funny_farm/FF_ClothingShop.glb"
+const _HQ_DOORS := preload("res://scenes/interiors/toon_hq_door.gd")
+const _DOCK := "res://assets/neighborhoods/funny_farm/haywire/dock.glb"
+## Where a Toon stands on each dock, and the way it faces. fishing_shore_data.gd
+## has the same four.
+const _DOCK_SPOTS := [
+	[Vector3(-79.8, 0.35, 70.0), 135.0],
+	[Vector3(-96.6, 0.8, 86.8), -45.0],
+	[Vector3(-71.1, 0.35, 95.3), 45.0],
+	[Vector3(-105.1, 0.35, 61.3), -135.0],
+]
+const _FISHERMAN := Vector3(-71.6, 0.0, 70.2)
 const _HQ_MODEL := "res://assets/neighborhoods/funny_farm/FF_ToonHQ.glb"
 const _GAZEBO := "res://assets/neighborhoods/funny_farm/FF_Gazebo.glb"
 const _FLOWERS := "res://assets/neighborhoods/funny_farm/FF_Flowers.glb"
@@ -307,6 +318,7 @@ static func _terrain(zone: Node3D) -> void:
 			var water := ground.find_child("Fishing_Pond_Water", true, false)
 			if water != null:
 				water.name = "fishing_pond"
+				_docks(zone)
 			# Materials are white. The pasture, dirt, and pond colors live on the vertices.
 			_PAINT.paint(ground)
 			zone.add_child(ground)
@@ -317,6 +329,43 @@ static func _terrain(zone: Node3D) -> void:
 	_ground(zone)
 	_paths(zone)
 	_track(zone)
+
+
+## Four docks for the pond and the fisherman's spot. A dock's origin is where a
+## Toon stands to cast, three units short of the end over the water.
+static func _docks(zone: Node3D) -> void:
+	var packed := load(_DOCK) as PackedScene
+	if packed == null:
+		return
+	for row: Array in _DOCK_SPOTS:
+		var dock := packed.instantiate() as Node3D
+		dock.name = "PondDock"
+		dock.set_meta("no_solid", true)
+		dock.position = row[0]
+		dock.rotation_degrees.y = float(row[1])
+		zone.add_child(dock, true)
+		var body := StaticBody3D.new()
+		body.name = "DockSolid"
+		dock.add_child(body)
+		var hull := ConvexPolygonShape3D.new()
+		var points := PackedVector3Array()
+		for side: float in [-2.4, 2.4]:
+			points.append(Vector3(side, 0.0, -3.0))
+			points.append(Vector3(side, 0.0, 8.8))
+			points.append(Vector3(side, -0.9, 10.6))
+			points.append(Vector3(side, -0.9, -3.0))
+		hull.points = points
+		var deck := CollisionShape3D.new()
+		deck.shape = hull
+		body.add_child(deck)
+		# A rail across the end and one down each side, over the water.
+		body.add_child(_shape(Vector3(5.4, 3.0, 0.8), Vector3(0.0, 1.5, -2.9)))
+		for side: float in [-2.6, 2.6]:
+			body.add_child(_shape(Vector3(0.5, 3.0, 8.0), Vector3(side, 1.5, 1.2)))
+	var stand := Node3D.new()
+	stand.name = "npc_fisherman_origin_0"
+	stand.transform = Transform3D(_UPRIGHT.rotated(Vector3.UP, deg_to_rad(-45.0)), _FISHERMAN)
+	zone.add_child(stand)
 
 
 static func _ground(zone: Node3D) -> void:
@@ -930,18 +979,24 @@ static func _landmark_door(node: Node) -> Node3D:
 static func _seat_hq_doors(landmark: Node3D, tip: Vector3) -> void:
 	var index := 0
 	while index < 2:
+		# The door hangs on this marker, so the marker goes first.
+		var origin := _named(landmark, "door_origin_%d" % index)
+		if origin != null:
+			origin.global_position = tip
+			# Y is the way out. The second door is on the side of the building this
+			# came from, so leaving by it put a Toon behind the barn.
+			var facing := _face(tip)
+			origin.global_basis = Basis(-facing.x, facing.z, Vector3.UP)
 		var door := _named(landmark, "door_%d" % index)
 		if door != null:
-			var left := _named(door, "leftDoor")
-			var right := _named(door, "rightDoor")
+			# Each leaf has its door's number after its name.
+			var left: Node3D = _HQ_DOORS._find_starting(door, "leftDoor")
+			var right: Node3D = _HQ_DOORS._find_starting(door, "rightDoor")
 			if left != null and right != null:
 				var mid := (left.global_position + right.global_position) * 0.5
 				door.global_position += tip - mid
 			else:
 				door.global_position = tip
-		var origin := _named(landmark, "door_origin_%d" % index)
-		if origin != null:
-			origin.global_position = tip
 		index += 1
 
 
