@@ -70,6 +70,10 @@ var _journal := false
 var _bean: TextureRect
 var _beans: Label
 var _return: Label
+## The Teleport button and its price. Only the journal offers it.
+var _trip: TextureButton
+var _trip_bean: TextureRect
+var _trip_cost: Label
 var _left_name: Label
 var _right_name: Label
 var _aux: Label
@@ -220,6 +224,7 @@ func layout(card: Vector2) -> void:
 	_badge.size = card * Vector2(26.0 / 230.0, 26.0 / 180.0)
 	_place_quest_id(card)
 	_place_beans(card)
+	_place_trip(card)
 	_badge_box.set_corner_radius_all(maxi(int(_badge.size.x * 0.5), 1))
 	_count.position = Vector2.ZERO
 	_count.size = _badge.size
@@ -270,6 +275,7 @@ func layout(card: Vector2) -> void:
 
 
 signal track_pressed(quest_id: int)
+signal trip_pressed
 
 
 ## The Shticker Book page uses QuestBookPoster, which is the same card with smaller type.
@@ -288,6 +294,27 @@ func _info_wrap() -> float:
 ## The journal page can be clicked. Choice cards and the briefing cannot.
 func allow_track() -> void:
 	_trackable = true
+
+
+## The book hands over one of its own buttons, so it matches the other pages.
+func offer_trip(button: TextureButton, cost: int, affordable: bool) -> void:
+	_trip = button
+	_trip.pressed.connect(func() -> void: trip_pressed.emit())
+	add_child(_trip)
+	_trip_bean = TextureRect.new()
+	_trip_bean.texture = _BEAN
+	_trip_bean.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_trip_bean.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_trip_bean.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_trip_bean.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_trip_bean)
+	_trip_cost = _label()
+	_trip_cost.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_trip_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_trip_cost.text = "-%d" % cost
+	if not affordable:
+		for part: CanvasItem in [_trip, _trip_bean, _trip_cost]:
+			part.modulate = Color(1, 1, 1, 0.55)
 
 
 func show_tracked(on: bool) -> void:
@@ -1015,6 +1042,25 @@ func _place_beans(card: Vector2) -> void:
 	_beans.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_beans.position = Vector2(middle - card.x * 0.08, card.y * 0.335)
 	_beans.size = Vector2(card.x * 0.16, float(px) * 1.4)
+
+
+## Under the task's own jellybeans, in the empty strip beside the location.
+func _place_trip(card: Vector2) -> void:
+	if _trip == null:
+		return
+	var middle := card.x * 0.855
+	_trip.size = Vector2(card.x * 0.2, card.y * 0.095)
+	_trip.position = Vector2(middle - _trip.size.x * 0.5, card.y * 0.585)
+	ToonGui.pill_fit(_trip)
+	var px := maxi(int(card.y * 0.034 / 0.58), 8)
+	ToonGui.style_label(_trip.get_child(0) as Label, Color(0.12, 0.12, 0.14), px, Color(0, 0, 0, 0), 0)
+	var icon := Vector2(card.x * 0.06, card.y * 0.07)
+	_trip_bean.size = icon
+	_trip_bean.position = Vector2(middle - icon.x - card.x * 0.005, card.y * 0.69)
+	ToonGui.style_label(_trip_cost, _INK, px, Color(0, 0, 0, 0), 0)
+	_trip_cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_trip_cost.position = Vector2(middle + card.x * 0.005, card.y * 0.69)
+	_trip_cost.size = Vector2(card.x * 0.1, icon.y)
 
 
 func _place_tracking(card: Vector2) -> void:

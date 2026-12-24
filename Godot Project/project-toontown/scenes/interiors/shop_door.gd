@@ -472,6 +472,17 @@ static func _forward(building: Node3D, door: Node3D) -> Vector3:
 	var polygons := _polygons(building)
 	var ahead := _side_reach(polygons, spot, axis)
 	var behind := _side_reach(polygons, spot, -axis)
+	# Every street shop hangs its door slab a few feet out from the door's own
+	# origin, always toward the sidewalk. That settles the front by itself. The
+	# street outline is only a guess, and Donald's Dock has none.
+	var lean := (spot - door.global_position).dot(axis)
+	if absf(lean) > 1.0:
+		if lean < 0.0:
+			axis = -axis
+			ahead = behind
+		door.set_meta("shop_forward", axis)
+		door.set_meta("shop_reach", ahead)
+		return axis
 	if behind > ahead:
 		axis = -axis
 	elif ahead == behind:

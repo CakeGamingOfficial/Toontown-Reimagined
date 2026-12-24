@@ -84,6 +84,8 @@ static var keep_last_hood := false
 # Set with teleport_in when the map threw a portal. Arrival then plays
 # getTeleportInTrack instead of the login disc.
 static var portal_in := false
+## The Teleport button on a ToonTask. {"kind", "zone"} of the door to land at.
+static var task_trip := {}
 ## Set when a street battle drops this toon to 0 laff. The next playground
 ## shows DeathForceAcknowledge once, then the Sad walk until a treasure heals them.
 static var went_sad := false
@@ -477,6 +479,8 @@ func _ready() -> void:
 	var arriving := from_toontorial
 	var logging_in := teleport_in
 	var from_portal := portal_in
+	var task_stop := task_trip
+	task_trip = {}
 	var sad_arrival := went_sad
 	went_sad = false
 	var from_door := door_trip
@@ -656,6 +660,8 @@ func _ready() -> void:
 			_tasks.note_hood(_hood)
 	if arriving or logging_in:
 		if from_portal:
+			if not task_stop.is_empty():
+				await _stand_at_task(task_stop)
 			await _portal_in()
 		elif _boss_intro_scene():
 			# The department introduction is already playing. A teleport hole
@@ -4868,6 +4874,54 @@ func teleport_to_scene(path: String, point: Vector3, heading: float, hood: int) 
 	if _tasks != null:
 		_tasks.note_hood(hood)
 	ToonLoading.change_to(path)
+
+
+## The Teleport button on a ToonTask. The jellybeans are paid as the hole is
+## thrown, and given back if the Toon could not leave.
+func teleport_to_task(trip: Dictionary) -> void:
+	if _is_sad() or _portaling:
+		return
+	var cost := int(trip.get("cost", 0))
+	if not _BEANS.take_beans(cost):
+		return
+	if not await _play_teleport_out():
+		_BEANS.add_beans(cost)
+		return
+	portal_in = true
+	teleport_in = true
+	task_trip = trip
+	if _tasks != null:
+		_tasks.note_hood(int(trip["hood"]))
+	ToonLoading.change_to(String(trip["scene"]))
+
+
+## Lands on the sidewalk, facing the door. The Toon is still hidden here.
+func _stand_at_task(trip: Dictionary) -> void:
+	_locked = true
+	await get_tree().physics_frame
+	var kind := String(trip.get("kind", ""))
+	var drop := {}
+	if kind == "hall":
+		drop = _hall_outside_drop()
+	elif kind == "library":
+		drop = _library_outside_drop()
+	elif kind == "hq":
+		_HQ.door_index = 0
+		drop = _hq_outside_drop()
+	else:
+		_BLDG.zone = int(trip.get("zone", 0))
+		drop = _building_outside_drop()
+	var point: Vector3 = drop["point"]
+	if point == Vector3.ZERO:
+		return
+	place_at(point, float(drop["heading"]))
+	# These two measure the front wall over a few frames, then stand clear of it.
+	if kind == "hall":
+		await _settle_hall_exit()
+	elif kind == "library":
+		await _settle_library_exit()
+	if _body != null:
+		place_at(_body.global_position, wrapf(_heading + 180.0, -180.0, 180.0))
 
 
 func facing() -> float:

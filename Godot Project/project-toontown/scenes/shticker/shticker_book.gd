@@ -131,6 +131,7 @@ const _DEVELOPER_PAGE := preload("res://scenes/shticker/developer_page.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _TRIP := preload("res://scenes/quests/task_trip.gd")
 const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 
@@ -1233,7 +1234,45 @@ func _fill_tasks() -> void:
 			poster.allow_track()
 			poster.track_pressed.connect(_pick_task)
 			poster.show_tracked(int(task.get("id", 0)) == _tracked_id(cards))
+			_offer_trip(poster, task)
 	_layout_tasks(sheet.size)
+
+
+## A task with somebody to see gets a Teleport button, paid in jellybeans.
+func _offer_trip(poster: QuestPoster, task: Dictionary) -> void:
+	var scene := get_tree().current_scene
+	if _guided or scene == null or (_loadout != null and _loadout.hp < 1):
+		return
+	var arrival := scene.get_node_or_null("PlaygroundToon")
+	if arrival == null or not arrival.has_method("teleport_to_task"):
+		return
+	var trip: Dictionary = _TRIP.plan(task, scene.scene_file_path, _tasks)
+	if trip.is_empty():
+		return
+	poster.offer_trip(_pill("Teleport"), int(trip["cost"]), _beans_held() >= int(trip["cost"]))
+	poster.trip_pressed.connect(_ask_trip.bind(trip))
+
+
+## The jar pays first, then the bank and the vault.
+func _beans_held() -> int:
+	return _BEANS.pouch() + _BEANS.bank() + _BEANS.vault()
+
+
+func _ask_trip(trip: Dictionary) -> void:
+	var cost := int(trip["cost"])
+	if _beans_held() < cost:
+		_ask_confirm("You need %d jellybeans to teleport. You have %d." % [cost, _beans_held()], Callable())
+		return
+	_ask_confirm("Teleport to %s for %d jellybeans?" % [String(trip["place"]), cost], _take_trip.bind(trip))
+
+
+func _take_trip(trip: Dictionary) -> void:
+	var scene := get_tree().current_scene
+	var arrival: Node = scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	if arrival == null or not arrival.has_method("teleport_to_task"):
+		return
+	close()
+	arrival.call("teleport_to_task", trip)
 
 
 func _tracked_id(cards: Array[Dictionary]) -> int:
@@ -1305,6 +1344,7 @@ func _ask_confirm(message_text: String, action: Callable) -> void:
 	dialog.add_child(frame)
 	var message := Label.new()
 	message.text = message_text
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.mouse_filter = MOUSE_FILTER_IGNORE

@@ -552,16 +552,38 @@ func _suit_row(code: String) -> Dictionary:
 func _place_stage(stage: Node3D) -> void:
 	if stage == null:
 		return
-	var dock: Node3D = stage.find_child("tug_of_war_dock.egg", true, false) as Node3D
+	var dock: Node3D = _stage_part(stage, "tug_of_war_dock")
 	if dock != null:
 		dock.position = Vector3(0.0, 18.39, -0.025)
 		dock.scale = Vector3(0.4, 0.4, 0.4)
-	var card: Node3D = stage.find_child("tug_of_war_rope.egg", true, false) as Node3D
+	var card: Node3D = _stage_part(stage, "tug_of_war_rope")
 	if card != null:
 		card.visible = false
-	var sky: Node3D = stage.find_child("TT_sky.egg", true, false) as Node3D
+	var sky: Node3D = _stage_part(stage, "TT_sky")
 	if sky != null:
 		sky.position = Vector3(0.0, 0.0, -5.0)
+		_unlight(sky)
+
+
+## The sky and cloud panels face different ways, so the sun would shade them apart.
+func _unlight(part: Node3D) -> void:
+	for found in part.find_children("*", "MeshInstance3D", true, false):
+		var panel := found as MeshInstance3D
+		for index in panel.mesh.get_surface_count():
+			var paint := panel.get_active_material(index) as StandardMaterial3D
+			if paint == null:
+				continue
+			paint = paint.duplicate() as StandardMaterial3D
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			panel.set_surface_override_material(index, paint)
+
+
+## Godot swaps the dot in an imported node's name for an underscore.
+func _stage_part(stage: Node3D, part: String) -> Node3D:
+	var found := stage.find_child(part + "_egg", true, false) as Node3D
+	if found == null:
+		found = stage.find_child(part + ".egg", true, false) as Node3D
+	return found
 
 
 func _deal_sides() -> void:
