@@ -87,6 +87,7 @@ var _invite_label: Label
 var _theme_label: Label
 var _name_label: Label
 var _desc_label: Label
+var _count_label: Label
 var _price_label: Label
 var _icon: TextureRect
 var _layout: Dictionary = {}
@@ -178,8 +179,7 @@ func _build() -> void:
 	_title = _caption(_panel, Color(0.35, 0.12, 0.08), HORIZONTAL_ALIGNMENT_CENTER)
 	_title.set_meta("lines", 2)
 	_pin_text(_title, "title_locator", 1.7, 0.18)
-	_info = _caption(_panel, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	_info.set_meta("edge", Color(0, 0, 0, 0.9))
+	_info = _caption(_panel, Color(0.1, 0.08, 0.28), HORIZONTAL_ALIGNMENT_CENTER)
 	_info.set_meta("lines", 4)
 	_info_pin = [_info, "box", -0.4, 0.64, -0.76, -0.46]
 	_pins.append(_info_pin)
@@ -228,12 +228,14 @@ func _apply_pin(pin: Array) -> void:
 		var bx1 := float(pin[3])
 		var bz0 := float(pin[4])
 		var bz1 := float(pin[5])
-		_GUI.place(control, _view, _ax((bx0 + bx1) * 0.5), _az((bz0 + bz1) * 0.5), (bx1 - bx0) * _FRAME_S, (bz1 - bz0) * _FRAME_S)
+		control.set_meta("tall", (bz1 - bz0) * _FRAME_S * _view.y * 0.5)
 		_fit(control)
+		_GUI.place(control, _view, _ax((bx0 + bx1) * 0.5), _az((bz0 + bz1) * 0.5), (bx1 - bx0) * _FRAME_S, (bz1 - bz0) * _FRAME_S)
 	else:
 		var point: Dictionary = _layout["locators"][String(pin[2])]
-		_GUI.place(control, _view, _ax(float(point["x"])), _az(float(point["z"])), float(pin[3]), float(pin[4]))
+		control.set_meta("tall", float(pin[4]) * _view.y * 0.5)
 		_fit(control)
+		_GUI.place(control, _view, _ax(float(point["x"])), _az(float(point["z"])), float(pin[3]), float(pin[4]))
 	if control == _grid:
 		_layout_grid()
 
@@ -267,7 +269,11 @@ func _fit(control: Control) -> void:
 	var lines := 1
 	if label.has_meta("lines"):
 		lines = maxi(int(label.get_meta("lines")), 1)
-	var px := maxi(int(label.size.y / float(lines) * 0.72), 10)
+	# A single line never wraps, so it cannot stretch itself down the page.
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF if lines == 1 else TextServer.AUTOWRAP_WORD_SMART
+	# The height it was given, not the height its words have stretched it to.
+	var tall := float(label.get_meta("tall", label.size.y))
+	var px := maxi(int(tall / float(lines) * 0.72), 10)
 	var outline := 0
 	if edge.a > 0.0:
 		outline = maxi(int(float(px) / 14.0), 1)
@@ -304,6 +310,9 @@ func _art(parent: Node, stem: String, call: Callable) -> TextureButton:
 	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_SCALE
 	button.focus_mode = Control.FOCUS_NONE
+	# One arrow picture serves both ways.
+	button.flip_h = stem.contains("revious")
+	button.flip_v = stem.ends_with("ButtonDown")
 	button.pressed.connect(call)
 	button.resized.connect(_fit_button.bind(button))
 	_GUI.button_sounds(button)
@@ -396,20 +405,24 @@ func _build_editor() -> void:
 	_desc_label.set_meta("lines", 3)
 	_pin_text(_desc_label, "step_05_activityDescription_text_locator", 0.5, 0.18)
 	_price_label = _caption(page, Color(0.1, 0.08, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
-	_pin_text(_price_label, "step_05_activityPrice_text_locator", 0.36, 0.07)
+	_pin_box(_price_label, -0.98, -0.45, -0.97, -0.88)
 	_cost = _caption(page, Color(0.15, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER)
-	_pin_text(_cost, "step_05_totalPrice_locator", 0.55, 0.08)
-	_beans_label = _caption(page, Color(0.95, 0.9, 0.15), HORIZONTAL_ALIGNMENT_RIGHT)
-	_beans_label.set_meta("edge", Color(0, 0, 0, 0.9))
-	_pin_box(_beans_label, -1.05, -0.45, 0.52, 0.66)
+	_pin_box(_cost, -0.36, 0.95, -0.82, -0.74)
+	_beans_label = _caption(page, Color(0.15, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER)
+	_beans_label.set_meta("lines", 2)
+	_pin_box(_beans_label, -0.21, 0.2, -1.01, -0.84)
+	_count_label = _caption(page, Color(0.1, 0.08, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
+	_count_label.set_meta("lines", 3)
+	_pin_box(_count_label, -0.87, -0.45, 0.06, 0.31)
 	var grounds := _caption(page, Color(0.85, 0.05, 0.05), HORIZONTAL_ALIGNMENT_CENTER)
 	grounds.text = "PARTY GROUNDS MAP"
 	grounds.set_meta("edge", Color(1, 1, 1, 0.8))
-	_pin_text(grounds, "step_05_partyGrounds_text_locator", 0.7, 0.08)
+	_pin_box(grounds, -0.4, 1.0, 0.31, 0.4)
 	_grid = Control.new()
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(_grid)
-	_pin_box(_grid, -0.11, 0.55, -0.447, 0.289)
+	# Measured on the picture: 18 by 15 squares, edge to edge.
+	_pin_box(_grid, -0.235, 0.812, -0.649, 0.228)
 	for y in _ROWS:
 		for x in _COLS:
 			var cell := Button.new()
@@ -419,7 +432,6 @@ func _build_editor() -> void:
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			cell.add_child(mark)
 			_grid.add_child(cell)
 			_cells.append(cell)
@@ -512,7 +524,7 @@ func _build_date() -> void:
 		_date_list.add_child(button)
 		_date_buttons.append(button)
 	_asap_button = _art(page, "step_06__send_button__send", _on_asap)
-	_stamp(_asap_button, "As Soon As Possible", Color.WHITE)
+	_stamp(_asap_button, "Start Soon", Color.WHITE)
 
 
 func _build_time() -> void:
@@ -554,8 +566,8 @@ func _build_invite() -> void:
 	_theme_label = _caption(page, Color(0.12, 0.08, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
 	_pin_text(_theme_label, "step_06_theme_locator", 0.8, 0.08)
 	_invite_label = _caption(page, Color(0.1, 0.08, 0.22), HORIZONTAL_ALIGNMENT_CENTER)
-	_invite_label.set_meta("lines", 6)
-	_pin_box(_invite_label, -0.62, 0.62, -0.55, 0.12)
+	_invite_label.set_meta("lines", 11)
+	_pin_box(_invite_label, -0.68, 0.66, -0.8, 0.24)
 	var send := _art(page, "step_06__send_button__send", _on_next)
 	_send_label = _stamp(send, "Send Invites", Color.WHITE)
 
@@ -651,7 +663,7 @@ func _show(page: String) -> void:
 	elif page == "date":
 		_title.text = "Pick A Day For Your Party"
 		_move_info(-0.7, 0.7, 0.4, 0.5, 2)
-		_info.text = "As Soon As Possible uses the next 5-minute mark."
+		_info.text = "Pick a day, or press Start Soon to begin in a few minutes."
 		_next.visible = _day_index >= 0
 		_asap_button.visible = _day_index < 0
 		_paint_days()
@@ -869,7 +881,8 @@ func _paint_editor() -> void:
 	_paint_list()
 	_paint_buy()
 	_cost.text = "Total Cost: %d beans" % _total()
-	_beans_label.text = str(maxi(_beans() - _total(), 0))
+	_beans_label.text = "You'll have\n%d left" % maxi(_beans() - _total(), 0)
+	_count_label.text = "%d of %d\nUse the arrows\nto see more" % [_offered_indices.find(_catalog_index) + 1, _offered_indices.size()]
 
 
 func _paint_grid() -> void:
@@ -888,8 +901,13 @@ func _paint_grid() -> void:
 				button.modulate = Color(1, 1, 1, 0)
 				mark.visible = false
 				continue
-			mark.visible = true
-			mark.texture = _square_for(_items[owner])
+			# One picture across the whole spot, drawn from its first square.
+			var item: Dictionary = _items[owner]
+			var first: Vector2i = _covers(int(item["x"]), int(item["y"]), int(item["w"]), int(item["h"]))[0]
+			mark.visible = first == Vector2i(x, y)
+			mark.position = Vector2.ZERO
+			mark.size = button.size * Vector2(int(item["w"]), int(item["h"]))
+			mark.texture = _square_for(item)
 			button.modulate = Color(1, 1, 0.55) if owner == _selected else Color.WHITE
 
 

@@ -733,6 +733,15 @@ func _ask_goto() -> void:
 		return
 	var where := ToonSocial.lookup(av)
 	var place := String(where.get("place", ""))
+	var party_at := place.find("?party=")
+	var other_party := false
+	if party_at >= 0:
+		var party := load("res://scenes/parties/toon_party.gd") as GDScript
+		other_party = String(party.call("party_key")) != place.substr(party_at + 7)
+		if not bool(party.call("visit_key", place.substr(party_at + 7))):
+			_show_notice("%s is at a private party." % friend_name, ["OK"], [func() -> void: _hide_dialog()])
+			return
+		place = place.substr(0, party_at)
 	if place == "":
 		_show_notice("%s went away." % friend_name, ["OK"], [func() -> void: _hide_dialog()])
 		return
@@ -750,7 +759,7 @@ func _ask_goto() -> void:
 	var tree := get_tree()
 	if tree != null and tree.current_scene != null:
 		here = tree.current_scene.scene_file_path
-	if here == place:
+	if here == place and not other_party:
 		var host := _host()
 		if host != null and host.has_method("visit_friend"):
 			host.call("visit_friend", point, heading)

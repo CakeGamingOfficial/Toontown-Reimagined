@@ -1161,6 +1161,10 @@ func _place_of(world: Node) -> String:
 	if world != null and world.is_inside_tree():
 		var current := world.get_tree().current_scene
 		if current != null and current.scene_file_path != "":
+			# Every party is on the same grounds. Only guests of this one belong here.
+			if current.scene_file_path.ends_with("party_grounds.tscn"):
+				var party := load("res://scenes/parties/toon_party.gd") as GDScript
+				return "%s?party=%s" % [current.scene_file_path, String(party.call("party_key"))]
 			return current.scene_file_path
 	if world == null:
 		return ""

@@ -54,6 +54,8 @@ func _ready() -> void:
 	_close_hq_doors(self)
 	if not Engine.is_editor_hint():
 		preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
+		preload("res://scenes/parties/toon_party.gd").place_gate(self)
+		preload("res://scenes/playgrounds/party_people.gd").place(self)
 		preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, "dd")
 		preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
 

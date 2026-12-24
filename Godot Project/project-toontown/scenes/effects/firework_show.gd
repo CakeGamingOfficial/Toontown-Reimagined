@@ -751,10 +751,10 @@ func _step_rockets() -> void:
 	var t := _clock + _delay
 	var flying := t < 8.0
 	for item in _rockets:
+		if not is_instance_valid(item["joint"]) or not is_instance_valid(item["rocket"]):
+			continue
 		var joint := item["joint"] as Node3D
 		var rocket := item["rocket"] as Node3D
-		if not is_instance_valid(joint) or not is_instance_valid(rocket):
-			continue
 		if flying:
 			_rocket_pose(joint, t)
 			# Panda roll is around local Y, which this model still uses.
@@ -872,13 +872,17 @@ func _rocket_mat(tex: Texture2D, additive: bool) -> StandardMaterial3D:
 
 
 func _quench_rocket(item: Dictionary) -> void:
-	var fire := item["fire"] as CPUParticles3D
-	if fire != null and is_instance_valid(fire):
+	# The flames and smoke can already be gone (freed) by the time this runs.
+	if is_instance_valid(item["fire"]):
+		var fire := item["fire"] as CPUParticles3D
 		fire.emitting = false
 		fire.queue_free()
-		item["fire"] = null
+	item["fire"] = null
+	if not is_instance_valid(item["smoke"]):
+		item["smoke"] = null
+		return
 	var smoke := item["smoke"] as CPUParticles3D
-	if smoke == null or not is_instance_valid(smoke) or not smoke.emitting:
+	if not smoke.emitting:
 		return
 	smoke.emitting = false
 	var mat := smoke.material_override as StandardMaterial3D
@@ -906,13 +910,10 @@ func _play_rocket_sound(offset: float) -> void:
 func _drop_rocket() -> void:
 	var t := _clock + _delay
 	for item in _rockets:
-		var fire := item["fire"] as CPUParticles3D
-		if fire != null and is_instance_valid(fire):
-			fire.queue_free()
-		var smoke := item["smoke"] as CPUParticles3D
-		if smoke != null and is_instance_valid(smoke):
-			smoke.queue_free()
-		var rocket := item["rocket"] as Node3D
-		if rocket != null and is_instance_valid(rocket) and (t >= 8.0 or bool(item.get("lit", false))):
-			rocket.visible = false
+		if is_instance_valid(item["fire"]):
+			(item["fire"] as Node).queue_free()
+		if is_instance_valid(item["smoke"]):
+			(item["smoke"] as Node).queue_free()
+		if is_instance_valid(item["rocket"]) and (t >= 8.0 or bool(item.get("lit", false))):
+			(item["rocket"] as Node3D).visible = false
 	_rockets.clear()

@@ -658,7 +658,12 @@ func _prop(path: String) -> Node3D:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return null
-	return packed.instantiate() as Node3D
+	var node := packed.instantiate() as Node3D
+	# The sky hides everything called cloud1, taking it for a painted sky card.
+	var puff := node.find_child("cloud1", true, false)
+	if puff != null:
+		puff.name = "bumper_puff"
+	return node
 
 
 func _sfx(path: String) -> void:

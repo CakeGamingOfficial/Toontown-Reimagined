@@ -115,6 +115,10 @@ func _ready() -> void:
 	_notice = script.new() as Node
 	_notice.name = "DisconnectNotice"
 	add_child(_notice)
+	# Both ends need it under this name for the party calls to find each other.
+	var parties := (load("res://scenes/parties/party_board.gd") as GDScript).new() as Node
+	parties.name = "PartyBoard"
+	add_child(parties)
 	_notice.connect("retry_connect", _retry_connect)
 	_notice.connect("leave_game", _leave_after_drop)
 	var window := get_tree().root
@@ -3014,6 +3018,9 @@ func _on_peer_gone(id: int) -> void:
 	districts_changed.emit()
 	_drop_toon(id)
 	MiniGolf.drop_peer(id)
+	var parties := get_node_or_null("PartyBoard")
+	if parties != null:
+		parties.call("drop", id)
 	_tell_race(id, "drop", {})
 	_clear_trolley_peer(id)
 	_clear_picnic_peer(id)

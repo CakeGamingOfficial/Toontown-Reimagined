@@ -410,6 +410,23 @@ func is_held() -> bool:
 	return _locked
 
 
+## A party activity moves the toon itself. This keeps the heading for when it
+## lets go, and tells everyone else how the toon looks meanwhile.
+func party_pose(heading: float, speed: float, jumping: bool, clip: String) -> void:
+	_heading = heading
+	if _remotes == null:
+		return
+	if clip != "":
+		_remotes.note_anim(heading, clip)
+	else:
+		_remotes.note(heading, speed, false, jumping, false)
+
+
+func _party_playing() -> bool:
+	var party := get_parent().get_node_or_null("PartyGrounds")
+	return party != null and party.has_method("holds_camera") and bool(party.call("holds_camera"))
+
+
 func heal(amount: int) -> void:
 	if _loadout == null or amount <= 0 or _loadout.hp >= _loadout.max_hp:
 		return
@@ -714,7 +731,7 @@ func _process(delta: float) -> void:
 		return
 	# Physics stops while a movie holds the toon. Publish a stand so the last
 	# walk does not keep playing on everyone else's screen.
-	if _locked and _remotes != null and not _through_door:
+	if _locked and _remotes != null and not _through_door and not _party_playing():
 		var stuck_anim := _remotes.published_anim()
 		var racing := get_parent().get_node_or_null("SpeedwayRacing")
 		var boarding := racing != null and racing.has_method("holds_camera") and bool(racing.call("holds_camera"))

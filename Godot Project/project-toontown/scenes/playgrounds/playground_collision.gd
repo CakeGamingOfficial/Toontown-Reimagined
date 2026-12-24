@@ -135,9 +135,9 @@ func _collide_mesh(mesh: MeshInstance3D) -> void:
 	# Lawbot floors are translucent so the reflection shows through. They are still the floor.
 	# The estate fence is an alpha card. The original collision_fence is a
 	# solid wall behind it, and that node was not exported.
-	if cutout and not _party_piece(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)):
+	if cutout and not _party_piece(mesh) and not _party_grounds(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)):
 		return
-	var both_sides := _flat_wall(mesh) or _estate_fence(mesh)
+	var both_sides := _flat_wall(mesh) or _estate_fence(mesh) or _party_grounds(mesh)
 	var before := mesh.get_child_count()
 	mesh.create_trimesh_collision()
 	if not both_sides:
@@ -165,6 +165,12 @@ func _lawbot_floor(mesh: MeshInstance3D) -> bool:
 	if lower.contains("shadow") or lower.contains("shad") or lower.contains("refl"):
 		return false
 	return lower.contains("floor") or lower.contains("ground")
+
+
+## The party grounds are painted on see-through cards, but the grass is still the
+## floor and the brick wall around it still keeps everyone in.
+func _party_grounds(mesh: MeshInstance3D) -> bool:
+	return mesh.name == &"partyGrounds_ground" or mesh.name == &"partyGrounds_wall"
 
 
 ## partyGate_TT and the other playground gates. Hats, clocks, and pole balls are
