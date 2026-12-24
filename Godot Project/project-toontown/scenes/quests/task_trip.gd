@@ -5,9 +5,18 @@ extends RefCounted
 ## sidewalk in front of the door, so a building the Cogs have taken still has
 ## to be won back first.
 
-## Change these two numbers to change the price.
-const NEAR_COST := 10
-const FAR_COST := 25
+## The price for each playground and its streets, in the order Toons reach
+## them. Change these numbers to change the prices.
+const COST := {
+	2000: 10,  # Toontown Central
+	1000: 20,  # Donald's Dock
+	5000: 30,  # Daisy Gardens
+	4000: 40,  # Minnie's Melodyland
+	3000: 50,  # The Brrrgh
+	9000: 60,  # Donald's Dreamland
+}
+## Anywhere that is not on the list.
+const OTHER_COST := 10
 
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
@@ -55,8 +64,7 @@ static func plan(card: Dictionary, scene_path: String, tasks: ToonTasks) -> Dict
 		return {}
 	trip["scene"] = scene
 	trip["hood"] = _LINKS.hood_of(int(trip["zone"]))
-	var near := here > 0 and _LINKS.hood_of(here) == int(trip["hood"])
-	trip["cost"] = NEAR_COST if near else FAR_COST
+	trip["cost"] = int(COST.get(int(trip["hood"]), OTHER_COST))
 	return trip
 
 
