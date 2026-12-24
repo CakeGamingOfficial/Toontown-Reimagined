@@ -11,6 +11,10 @@ const _HALF := 11.0
 const _FRONT := 4.0
 const _BACK := -28.0
 const _HIGH := 12.0
+## No wall stands farther out than this from the plain room.
+const _SPREAD := 6.0
+## The plain room, for a shop with no shape of its own.
+const _PLAIN := [[-_HALF, _FRONT], [-_HALF, _BACK], [_HALF, _BACK], [_HALF, _FRONT]]
 
 
 static func has_room(zone: int) -> bool:
@@ -42,7 +46,7 @@ static func build(host: Node3D, zone: int, title: String) -> void:
 	room.name = "FarmRoom"
 	host.add_child(room)
 	var row := _row(zone)
-	_make_solid(room, row.get("solids", []))
+	_make_solid(room, row)
 	_hang_name(room, row.get("sign", {}), title)
 
 
@@ -57,20 +61,37 @@ static func _row(zone: int) -> Dictionary:
 	return {}
 
 
-static func _make_solid(room: Node3D, solids: Array) -> void:
+static func _make_solid(room: Node3D, row: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.name = "FarmSolid"
 	room.add_child(body)
+	var high := float(row.get("high", _HIGH))
 	var middle := (_FRONT + _BACK) * 0.5
-	var deep := _FRONT - _BACK
-	_box(body, Vector3(0.0, -0.5, middle), Vector3(_HALF * 2.0 + 2.0, 1.0, deep + 2.0))
-	_box(body, Vector3(0.0, _HIGH + 0.5, middle), Vector3(_HALF * 2.0 + 2.0, 1.0, deep + 2.0))
-	for side: float in [-1.0, 1.0]:
-		_box(body, Vector3(side * (_HALF + 0.5), _HIGH * 0.5, middle), Vector3(1.0, _HIGH, deep))
-	_box(body, Vector3(0.0, _HIGH * 0.5, _FRONT + 0.5), Vector3(_HALF * 2.0, _HIGH, 1.0))
-	_box(body, Vector3(0.0, _HIGH * 0.5, _BACK - 0.5), Vector3(_HALF * 2.0, _HIGH, 1.0))
-	for solid: Array in solids:
+	var wide := (_HALF + _SPREAD) * 2.0
+	var deep := _FRONT - _BACK + _SPREAD * 2.0
+	_box(body, Vector3(0.0, -0.5, middle), Vector3(wide, 1.0, deep))
+	_box(body, Vector3(0.0, high + 0.5, middle), Vector3(wide, 1.0, deep))
+	_wall_in(body, row.get("walls", _PLAIN), high)
+	for solid: Array in row.get("solids", []):
 		_box(body, Vector3(solid[0], solid[1], solid[2]), Vector3(solid[3], solid[4], solid[5]), solid[6])
+
+
+## Every room is a slightly different shape. The corners run around it as x and
+## z, and a wall goes between each two, just outside the line.
+static func _wall_in(body: StaticBody3D, corners: Array, high: float) -> void:
+	var middle := Vector2(0.0, (_FRONT + _BACK) * 0.5)
+	for index in corners.size():
+		var from := Vector2(corners[index][0], corners[index][1])
+		var next: Array = corners[(index + 1) % corners.size()]
+		var along := Vector2(next[0], next[1]) - from
+		if along.length() < 0.01:
+			continue
+		var center := from + along * 0.5
+		var out := along.orthogonal().normalized()
+		if out.dot(center - middle) < 0.0:
+			out = -out
+		center += out * 0.5
+		_box(body, Vector3(center.x, high * 0.5, center.y), Vector3(along.length() + 0.4, high, 1.0), -rad_to_deg(along.angle()))
 
 
 static func _box(body: StaticBody3D, where: Vector3, size: Vector3, turn := 0.0) -> void:
@@ -99,5 +120,5 @@ static func _hang_name(room: Node3D, board: Dictionary, title: String) -> void:
 	# Fit the name to the board: as large as the width and the height allow.
 	var drawn := label.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size)
 	label.pixel_size = minf(float(board["w"]) / maxf(drawn.x, 1.0), float(board["h"]) / maxf(drawn.y, 1.0))
-	label.position = Vector3(0.0, board["y"], -27.18)
+	label.position = Vector3(0.0, board["y"], float(board.get("z", -27.18)))
 	room.add_child(label)

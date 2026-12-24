@@ -24,7 +24,7 @@ const _FLY_SPEED := 36.0
 const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 137\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 137\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -106,6 +106,17 @@ const _WORDS: Dictionary = {
 	"tasks": "quest",
 	"toontask": "quest",
 	"toontasks": "quest",
+	"taskcredit": "taskcredit",
+	"taskmultiplier": "taskcredit",
+	"taskmult": "taskcredit",
+	"creditmultiplier": "taskcredit",
+	"autotask": "autotask",
+	"autocomplete": "autotask",
+	"onetick": "autotask",
+	"taskdrops": "taskdrops",
+	"taskchance": "taskdrops",
+	"guaranteedrops": "taskdrops",
+	"guaranteeddrops": "taskdrops",
 	"startholiday": "startholiday",
 	"starth": "startholiday",
 	"endholiday": "endholiday",
@@ -216,6 +227,9 @@ const _USAGE := {
 	"district": "~district host, ~district join 127.0.0.1, or ~district open Name",
 	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes",
 	"quest": "~quest finish 164, ~quest finish 1, ~quest set 164, or ~quest set 2 175",
+	"taskcredit": "~taskcredit 5, or ~taskcredit 1 for normal",
+	"autotask": "~autotask, ~autotask on, or ~autotask off",
+	"taskdrops": "~taskdrops, ~taskdrops on, or ~taskdrops off",
 	"startholiday": "~startholiday 3",
 	"endholiday": "~endholiday 3",
 	"holiday": "~holiday 7, or ~holiday Fish Bingo",
@@ -369,6 +383,9 @@ const _ZONE_NAMES: Dictionary = {
 	17000: "Chip 'n Dale's Minigolf",
 	18000: "the Party Grounds",
 }
+
+## The most ~taskcredit takes. The longest task asks for far less than this.
+const _CREDIT_MOST := 10000.0
 
 static var _run := false
 static var _run_loaded := false
@@ -577,6 +594,12 @@ static func invoke(scene: Node, text: String) -> String:
 			return _accessory(scene, word, args)
 		"quest":
 			return _quest_word(scene, args)
+		"taskcredit":
+			return _task_credit(args)
+		"autotask":
+			return _auto_task(args)
+		"taskdrops":
+			return _task_drops(args)
 		"startholiday":
 			return _holiday_word(scene, args, true)
 		"endholiday":
@@ -1847,6 +1870,46 @@ static func _summon_suit(scene: Node, args: PackedStringArray) -> String:
 	if body == null:
 		return "Cogs can only be summoned on a street."
 	return String(suits.call("summon_named", query, level, body.global_position))
+
+
+## ~taskcredit 5. Everything that counts toward a ToonTask counts this many times.
+static func _task_credit(args: PackedStringArray) -> String:
+	if args.is_empty():
+		return "ToonTask credit is x%s. Try ~taskcredit 5, or ~taskcredit 1 for normal." % String.num(ToonTasks.credit_scale).trim_suffix(".0")
+	var raw := args[0].to_lower().trim_prefix("x").trim_suffix("x")
+	if raw == "off" or raw == "reset" or raw == "normal":
+		raw = "1"
+	if not raw.is_valid_float():
+		return "Use a number, such as ~taskcredit 5 or ~taskcredit 0.5."
+	var scale := raw.to_float()
+	if not is_finite(scale) or scale < 0.0 or scale > _CREDIT_MOST:
+		return "The multiplier has to be from 0 to %d." % int(_CREDIT_MOST)
+	ToonTasks.credit_scale = scale
+	if scale == 0.0:
+		return "ToonTask credit is x0. Tasks that count things won't move."
+	if is_equal_approx(scale, 1.0):
+		return "ToonTask credit is back to normal."
+	return "ToonTask credit is now x%s." % String.num(scale).trim_suffix(".0")
+
+
+static func _auto_task(args: PackedStringArray) -> String:
+	ToonTasks.one_tick = _switch(args, ToonTasks.one_tick)
+	return "One-tick tasks are on. Any credit finishes the ToonTask." if ToonTasks.one_tick else "One-tick tasks are off."
+
+
+static func _task_drops(args: PackedStringArray) -> String:
+	ToonTasks.sure_drops = _switch(args, ToonTasks.sure_drops)
+	return "ToonTask items are guaranteed to drop." if ToonTasks.sure_drops else "ToonTask items drop by chance again."
+
+
+## on or off when it is said. Otherwise the opposite of now.
+static func _switch(args: PackedStringArray, now: bool) -> bool:
+	var said := "" if args.is_empty() else args[0].to_lower()
+	if said == "on" or said == "1" or said == "true":
+		return true
+	if said == "off" or said == "0" or said == "false":
+		return false
+	return not now
 
 
 static func _quest_word(scene: Node, args: PackedStringArray) -> String:

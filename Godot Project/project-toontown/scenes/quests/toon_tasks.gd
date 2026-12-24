@@ -390,6 +390,11 @@ const _DEV_QUESTS := "user://dev_tasks.json"
 ## The playground journal. Friend and phone progress write through this, so a
 ## second copy loaded from disk cannot overwrite them.
 static var _live: ToonTasks
+## ~taskcredit, ~autotask, and ~taskdrops. Each goes back when the game closes.
+static var credit_scale := 1.0
+static var one_tick := false
+static var sure_drops := false
+static var _credit_left: Dictionary = {}
 
 var has_book := false
 var met_flippy := false
@@ -653,7 +658,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
 			var before_v2 := int(entry["progress"])
-			entry["progress"] = before_v2 + gain
+			_credit(entry, info, gain)
 			_remember_gain(quest_id, before_v2, int(entry["progress"]), info)
 			changed = true
 		elif kind == COG:
@@ -669,7 +674,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
 			var before := int(entry["progress"])
-			entry["progress"] = before + gain
+			_credit(entry, info, gain)
 			_remember_gain(quest_id, before, int(entry["progress"]), info)
 			changed = true
 		elif kind == SKELE:
@@ -685,7 +690,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
 			var before_bone := int(entry["progress"])
-			entry["progress"] = before_bone + gain
+			_credit(entry, info, gain)
 			_remember_gain(quest_id, before_bone, int(entry["progress"]), info)
 			changed = true
 		elif kind == RECOVER:
@@ -699,7 +704,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			var item_name := String(info.get("caption", "item"))
 			if found:
 				var before := int(entry["progress"])
-				entry["progress"] = mini(before + 1, int(info["goal"]))
+				_credit(entry, info, 1)
 				_remember_gain(quest_id, before, int(entry["progress"]), info)
 				_battle_notes.append("Items Recovered: %s" % item_name)
 			else:
@@ -726,7 +731,7 @@ func note_factory(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
-		entry["progress"] = int(entry["progress"]) + gain
+		_credit(entry, info, gain)
 		changed = true
 	if changed:
 		save()
@@ -790,7 +795,7 @@ func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
-		entry["progress"] = int(entry["progress"]) + gain
+		_credit(entry, info, gain)
 		changed = true
 	if changed:
 		save()
@@ -813,7 +818,7 @@ func note_mint(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
-		entry["progress"] = int(entry["progress"]) + gain
+		_credit(entry, info, gain)
 		changed = true
 	if changed:
 		save()
@@ -836,7 +841,7 @@ func note_supervisor(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
-		entry["progress"] = int(entry["progress"]) + gain
+		_credit(entry, info, gain)
 		changed = true
 	if changed:
 		save()
@@ -859,7 +864,7 @@ func note_foreman(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
-		entry["progress"] = int(entry["progress"]) + gain
+		_credit(entry, info, gain)
 		changed = true
 	if changed:
 		save()
@@ -890,7 +895,7 @@ func note_building(track: String, floors: int, zone: int, helpers: Array = []) -
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
 		var before := int(entry["progress"])
-		entry["progress"] = before + gain
+		_credit(entry, info, gain)
 		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
@@ -914,9 +919,9 @@ func note_fish(zone: int = 0) -> void:
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
 		var chance := int(info.get("chance", 100))
-		if randf() * 100.0 > float(chance):
+		if not sure_drops and randf() * 100.0 > float(chance):
 			continue
-		entry["progress"] = mini(int(entry["progress"]) + 1, int(info["goal"]))
+		_credit(entry, info, 1)
 		changed = true
 		# findItemInWater returns the first item. One catch recovers one task.
 		break
@@ -2181,6 +2186,27 @@ func _gain(info: Dictionary, helpers: Array) -> int:
 	return count
 
 
+## Every bit of task credit lands here, so ~taskcredit and ~autotask reach all
+## of them. A multiplier such as 0.5 saves up the part left over.
+func _credit(entry: Dictionary, info: Dictionary, gain: int) -> void:
+	var goal := int(info.get("goal", 1))
+	var earned := float(gain) * credit_scale
+	if earned <= 0.0:
+		return
+	if one_tick:
+		entry["progress"] = goal
+		return
+	# The journal is read back whole, so the part left over is kept here.
+	var key := "%d:%d" % [_slot, int(entry["id"])]
+	earned += float(_credit_left.get(key, 0.0))
+	var whole := floori(earned + 0.0001)
+	entry["progress"] = mini(int(entry["progress"]) + whole, goal)
+	if int(entry["progress"]) >= goal or earned - float(whole) < 0.0001:
+		_credit_left.erase(key)
+	else:
+		_credit_left[key] = earned - float(whole)
+
+
 ## Quests.LocationBasedQuest.isLocationMatch. Anywhere is stored as hood 0
 ## and zone 0. A playground or Cog HQ courtyard matches the whole hood. A
 ## street, factory, or mint matches that branch only. A toon-building interior
@@ -2233,6 +2259,9 @@ func _holder_ok(info: Dictionary, code: String, dept: String, level: int) -> boo
 
 ## RecoverItemQuest.testRecover. A long dry streak raises the chance to 100.
 func _recover_roll(entry: Dictionary, chance: int) -> bool:
+	if sure_drops:
+		entry["misses"] = 0
+		return true
 	var misses := int(entry.get("misses", 0))
 	var roll := float(chance)
 	if roll <= 0.0:
