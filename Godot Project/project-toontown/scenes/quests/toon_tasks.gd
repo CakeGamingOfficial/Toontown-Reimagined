@@ -339,6 +339,9 @@ const _TELEPORT_ZONE: Dictionary = {
 	308: 13000,
 	309: 10000,
 }
+## No ToonTask pays teleport access to Funny Farm or Goofy Speedway. Going
+## there once is enough, and Toons who already have been there keep it.
+const _VISIT_ACCESS: Array[int] = [7000, 8000]
 const _ZONE_NAME: Dictionary = {
 	1000: "Donald's Dock",
 	2000: "Toontown Central",
@@ -1699,7 +1702,8 @@ func has_visited(hood: int) -> bool:
 
 ## MapPage.__buttonCallback. The name is a trip only after this hood is on the list.
 func has_teleport(zone_id: int) -> bool:
-	return teleport.has(zone_id - posmod(zone_id, 1000))
+	var hood := zone_id - posmod(zone_id, 1000)
+	return teleport.has(hood) or (_VISIT_ACCESS.has(hood) and visited.has(hood))
 
 
 ## addTeleportAccess. A quest reward and a later Cog HQ both call this.

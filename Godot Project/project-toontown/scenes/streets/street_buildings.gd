@@ -36,6 +36,13 @@ const _MIXED_LIGHTS := preload("res://scenes/buildings/cog_elevator_floor_lights
 ## The models are built at about a third of street size.
 const _MIXED_TALL := 3.0
 const _MIXED_THIN := 0.75
+## The eyes and the sign sit within this far of the middle, in model units. The
+## sides beyond it are what gives way on a tight lot, never closer than the second.
+const _MIXED_KEEP := 3.0
+const _MIXED_LEAST := 3.4
+## A cog tower before its lot squeezes it, and how deep the space it needs is.
+const _TOWER_WIDE := 30.0
+const _TOWER_DEEP := 12.0
 ## Eyes_Look_Around, copied from four-department-v2.glb. The two-department models
 ## have the same pupil nodes but were exported without the clip.
 const _EYE_TIMES: Array[float] = [0.0, 0.35, 0.75, 1.3, 1.65, 2.12, 2.48, 2.92, 3.3, 4.0]
@@ -138,6 +145,8 @@ var district_id := -1
 var _landmarks: Dictionary = {}
 var _shown: Dictionary = {}
 static var _leaf_shader: Shader
+## Fronts already narrowed, so the same building on the same lot is worked out once.
+static var _slim_fronts := {}
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
 var _heard: Dictionary = {}
@@ -716,6 +725,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	var fit_basis := upright.scaled(Vector3.ONE * _MIXED_TALL)
 	var forward := _mixed_forward(landmark, lot_door.origin, out, float(_MIXED_WINGS.get(mix, 0.0)))
 	tower.global_transform = Transform3D(fit_basis, lot_door.origin + out * forward + Vector3.UP * 0.06 - fit_basis * threshold.position)
+	_mixed_slim(landmark, tower, model, threshold.position.x, mix)
 	var half_opening := 4.0 / _MIXED_TALL
 	var car := Node3D.new()
 	car.name = "elevator"
@@ -880,6 +890,97 @@ func _mixed_eyes(model: Node3D) -> void:
 	model.add_child(player)
 	player.add_animation_library("", library)
 	player.play("Eyes_Look_Around")
+
+
+## A shared building is up to 43 across, and some lots have less than that before
+## the next tower. Its sides are drawn in to fit, only as low down as they are too
+## wide. The doorway, eyes and sign are in the middle and keep their shape.
+func _mixed_slim(landmark: Node3D, tower: Node3D, model: Node3D, door_x: float, mix: String) -> void:
+	var facade := _find_exact(model, "Facade") as MeshInstance3D
+	if facade == null or facade.mesh == null:
+		return
+	var room := _mixed_room(landmark, tower, door_x)
+	var low := minf(door_x - room.x, -_MIXED_LEAST)
+	var high := maxf(door_x + room.y, maxf(_MIXED_LEAST, door_x + 1.9))
+	var box := facade.transform * facade.get_aabb()
+	if box.position.x >= low and box.end.x <= high:
+		return
+	var key := "%s %.1f %.1f" % [mix, low, high]
+	if not _slim_fronts.has(key):
+		_slim_fronts[key] = _slim_mesh(facade, low, high, maxf(_MIXED_KEEP, door_x + 1.6))
+	facade.mesh = _slim_fronts[key]
+
+
+## How far this building can reach to each side of its door before the next
+## block's tower, in model units.
+func _mixed_room(landmark: Node3D, tower: Node3D, door_x: float) -> Vector2:
+	var into := tower.global_transform.affine_inverse()
+	var room := Vector2(INF, INF)
+	for other in _landmarks.values():
+		if other == landmark or not (other is Node3D) or not is_instance_valid(other):
+			continue
+		if (other as Node3D).global_position.distance_to(landmark.global_position) > 70.0:
+			continue
+		var slot := _suit_slot(other as Node3D)
+		if slot == other:
+			continue
+		var spot := Rect2()
+		for index in 4:
+			var corner := into * (slot.global_transform * Vector3(_TOWER_WIDE * float(index % 2), _TOWER_DEEP * float(index >> 1), 0.0))
+			var flat := Vector2(corner.x - door_x, corner.z)
+			spot = Rect2(flat, Vector2.ZERO) if index == 0 else spot.expand(flat)
+		# Only a tower beside this one on the same line. One around the corner or
+		# behind stays covered, and the wings close the gaps next to it.
+		var faces := -slot.global_basis.y.normalized().dot(tower.global_basis.z.normalized())
+		if faces < 0.9 or absf((into * slot.global_position).z - 3.2) > 3.0:
+			continue
+		if spot.position.x > 0.0:
+			room.y = minf(room.y, spot.position.x)
+		elif spot.end.x < 0.0:
+			room.x = minf(room.x, -spot.end.x)
+	return room
+
+
+func _slim_mesh(facade: MeshInstance3D, low: float, high: float, keep: float) -> Mesh:
+	var from := facade.mesh
+	var shift := facade.position
+	var slim := ArrayMesh.new()
+	for surface in from.get_surface_count():
+		var arrays := from.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		# How wide each story is, so an upper story that fits is left alone.
+		var bottom := from.get_aabb().position.y
+		var steps := int(from.get_aabb().size.y) + 3
+		var lefts := PackedFloat32Array()
+		var rights := PackedFloat32Array()
+		lefts.resize(steps)
+		rights.resize(steps)
+		for point in points:
+			var step := int(point.y - bottom)
+			for near in range(maxi(step - 1, 0), step + 3):
+				lefts[near] = minf(lefts[near], point.x + shift.x)
+				rights[near] = maxf(rights[near], point.x + shift.x)
+		for index in points.size():
+			var point := points[index]
+			var x := point.x + shift.x
+			if absf(x) <= _MIXED_KEEP or (x > 0.0 and x <= keep):
+				continue
+			var up := point.y - bottom
+			var step := int(up)
+			var part := up - float(step)
+			if x > 0.0:
+				var edge := lerpf(rights[step], rights[step + 1], part)
+				if edge > high:
+					var hold := minf(keep, high - 0.3)
+					points[index].x = hold + (x - hold) * (high - hold) / (edge - hold) - shift.x
+			else:
+				var edge := lerpf(lefts[step], lefts[step + 1], part)
+				if edge < low:
+					points[index].x = -_MIXED_KEEP + (x + _MIXED_KEEP) * (low + _MIXED_KEEP) / (edge + _MIXED_KEEP) - shift.x
+		arrays[Mesh.ARRAY_VERTEX] = points
+		slim.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		slim.surface_set_material(surface, from.surface_get_material(surface))
+	return slim
 
 
 ## Steps a shared building out until its wings stand in front of the flats beside

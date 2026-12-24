@@ -136,12 +136,12 @@ const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 
 const _HOODS: Array[int] = [
-	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000,
+	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000, 7000,
 ]
 const _HOOD_NAMES: PackedStringArray = [
 	"Donald's Dock", "Toontown Central", "The Brrrgh", "Minnie's Melodyland",
 	"Daisy Gardens", "Chip 'n Dale's Acorn Acres", "Goofy Speedway", "Donald's Dreamland",
-	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ",
+	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ", "Funny Farm",
 ]
 # Fractions of the map picture. MapPage leaves the name blank until the pointer
 # is over that playground.
@@ -158,6 +158,7 @@ const _HOOD_HIT: Array[Rect2] = [
 	Rect2(0.02, 0.68, 0.16, 0.26),
 	Rect2(0.02, 0.04, 0.22, 0.22),
 	Rect2(0.78, 0.04, 0.18, 0.20),
+	Rect2(0.13, 0.245, 0.23, 0.13),
 ]
 
 var _tasks: ToonTasks

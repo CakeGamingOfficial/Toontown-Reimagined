@@ -4432,7 +4432,7 @@ func _right_jamb(frame: Dictionary) -> Vector3:
 	var mouth: Vector3 = frame.get("mouth", _body.global_position)
 	var outward: Vector3 = frame.get("outward", Vector3.ZERO)
 	var side := _door_side(outward)
-	return mouth + side * 1.5 + _flat_out(outward) * 5.0
+	return mouth + side * float(frame.get("side", 1.5)) + _flat_out(outward) * 5.0
 
 
 func _frame_into_heading(frame: Dictionary) -> float:
@@ -4459,7 +4459,7 @@ func _door_side(outward: Vector3) -> Vector3:
 func _into_door(frame: Dictionary) -> Vector3:
 	var mouth: Vector3 = frame.get("mouth", _body.global_position)
 	var outward: Vector3 = frame.get("outward", Vector3.ZERO)
-	var point := mouth - _flat_out(outward) * 2.0 + _door_side(outward) * 1.5
+	var point := mouth - _flat_out(outward) * float(frame.get("deep", 2.0)) + _door_side(outward) * float(frame.get("side", 1.5))
 	point.y = _body.global_position.y
 	return point
 
@@ -5564,14 +5564,25 @@ func _keep_camera_inside(target: Vector3) -> void:
 	if host == null or _body == null:
 		return
 	var in_yard: bool = _PLACES.is_estate(host.scene_file_path)
-	if host.name != &"SellbotVp" and not in_yard and not _PLACES.is_house(host.scene_file_path):
+	# A Barnyard Boulevard shop is solid from the inside too, and a toon who has
+	# just come out has one at their back.
+	var on_farm := host.scene_file_path.ends_with("barnyard_boulevard.tscn")
+	if host.name != &"SellbotVp" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
-	query.exclude = [_body.get_rid()]
+	var skip: Array[RID] = [_body.get_rid()]
+	if on_farm:
+		# Lamps, trees and fences are one body. Passing one should not tug the camera.
+		var street := host.get_node_or_null("Geometry/StreetSolid") as CollisionObject3D
+		if street != null:
+			skip.append(street.get_rid())
+	query.exclude = skip
 	query.collision_mask = 1
 	query.collide_with_areas = false
 	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
+		return
+	if on_farm and not (hit["collider"] is StaticBody3D):
 		return
 	# Out in the yard only the house counts. A tree or a flower bed passing
 	# behind the toon should not tug the camera.

@@ -8,6 +8,7 @@ const _DOOR := preload("res://scenes/interiors/shop_door.gd")
 const _PANELS := preload("res://scenes/interiors/house_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _FARM := preload("res://scenes/interiors/farm_room.gd")
 const _ROOM := "res://assets/interiors/shops/shop_%d.glb"
 # ToonInterior.enter plays TownLoader.activityMusic. Daisy Gardens uses its
 # street theme for that track. The others have a separate activity file.
@@ -17,6 +18,7 @@ const _MUSIC: Dictionary = {
 	3000: "res://assets/neighborhoods/the_burrrgh/audio/TB_SZ_activity.ogg",
 	4000: "res://assets/neighborhoods/minnies_melodyland/audio/MM_SZ_activity.ogg",
 	5000: "res://assets/neighborhoods/daisy_gardens/audio/DG_SZ.ogg",
+	7000: "res://assets/audio/bgm/FF_safezone.ogg",
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_SZ_activity.ogg",
 }
 const MUSIC_VOLUME := 0.7
@@ -69,7 +71,9 @@ func _process(_delta: float) -> void:
 
 
 func _build_room() -> void:
-	var path := _ROOM % _DOOR.zone
+	# A Barnyard Boulevard shop borrows the door and markers of the room its row
+	# names, and farm_room.gd lays its own themed room around them.
+	var path := _ROOM % int(_DOOR.record(_DOOR.zone).get("room", _DOOR.zone))
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Shop room missing for zone %d" % _DOOR.zone)
@@ -77,7 +81,12 @@ func _build_room() -> void:
 	var geom := packed.instantiate()
 	geom.name = "Geometry"
 	geom.set_script(_COLLISION)
+	var farm := _FARM.has_room(_DOOR.zone)
+	if farm:
+		_FARM.strip(geom)
 	add_child(geom)
+	if farm:
+		_FARM.build(self, _DOOR.zone, String(_DOOR.record(_DOOR.zone).get("title", "")))
 	_PANELS.seal(_PANELS.find_door(self))
 	_collect_billboards(geom)
 
