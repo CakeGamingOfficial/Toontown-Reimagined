@@ -10,6 +10,9 @@ const SKY_HEIGHT := FROM_SKY * WALK_SPEED
 const TOTAL_MAX_SUITS := 50
 ## clearOutToonInterior, then the drop starts. The cog is already inside.
 const _CLEAR_OUT := 4.0
+## How long a Cog building takes to land, in milliseconds. street_buildings.gd
+## plays the drop for this long.
+const _LANDED := 9000
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -685,7 +688,13 @@ func _tick_buildings(delta: float) -> void:
 			if not (item is Dictionary):
 				continue
 			var row: Dictionary = item
-			if String(row.get("state", "suit")) != "clearing":
+			var state := String(row.get("state", "suit"))
+			if state == "becoming" and absi(now - int(row.get("since", 0))) >= _LANDED:
+				# The tower is down. Its Cogs can start coming out.
+				row["state"] = "suit"
+				changed = true
+				continue
+			if state != "clearing":
 				continue
 			row["clear_left"] = float(row.get("clear_left", _CLEAR_OUT)) - delta
 			if float(row["clear_left"]) > 0.0:
