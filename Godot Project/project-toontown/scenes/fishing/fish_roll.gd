@@ -26,9 +26,9 @@ const _HOOD := {
 	9000: [9100, 9200],
 }
 
-## The farm's three ponds are fed by the creeks from Toontown Central and Daisy
+## The farm's four ponds are fed by the creeks from Toontown Central and Daisy
 ## Gardens, so they have the fish from both.
-const _FARM_PONDS: Array[int] = [7000, 7100, 7200]
+const _FARM_PONDS: Array[int] = [7000, 7100, 7200, 7300]
 const _FARM_CREEKS: Array[int] = [2000, 5000]
 
 static var _built := false

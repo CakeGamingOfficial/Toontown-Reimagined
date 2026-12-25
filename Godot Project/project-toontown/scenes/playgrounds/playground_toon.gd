@@ -5608,7 +5608,7 @@ func _keep_camera_inside(target: Vector3) -> void:
 	var in_yard: bool = _PLACES.is_estate(host.scene_file_path)
 	# A farm street shop is solid from the inside too, and a toon who has
 	# just come out has one at their back.
-	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn"]
+	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn", "pitchfork_place.tscn"]
 	if host.name != &"SellbotVp" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)

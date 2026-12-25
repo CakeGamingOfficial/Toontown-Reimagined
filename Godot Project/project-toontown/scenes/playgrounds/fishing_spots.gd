@@ -42,6 +42,7 @@ const _PONDS := {
 	"funny_farm.tscn": {"count": 2, "center": Vector3(-88.1, -1.82, 78.3), "radius": 9.0},
 	"barnyard_boulevard.tscn": {"count": 2, "center": Vector3(83, 0.27, 165), "radius": 14.0},
 	"haywire_highway.tscn": {"count": 2, "center": Vector3(-54, 0.29, 246), "radius": 12.0},
+	"pitchfork_place.tscn": {"count": 2, "center": Vector3(10, 0.29, 199), "radius": 12.0},
 }
 
 static var _shadow_mesh: QuadMesh

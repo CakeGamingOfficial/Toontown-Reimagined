@@ -36,6 +36,7 @@ const _CREW := {
 	"funny_farm.tscn": ["Fisherman Clover", "cls", "ms", "m", "f", 12, 0, 12, 12, 1, 10, 11, 27],
 	"barnyard_boulevard.tscn": ["Fisherman Barley", "hsl", "ls", "m", "m", 6, 0, 6, 6, 1, 3, 1, 9],
 	"haywire_highway.tscn": ["Fisherman Tangle", "dll", "ss", "l", "m", 16, 0, 16, 16, 1, 2, 0, 15],
+	"pitchfork_place.tscn": ["Fisherman Bob Appleby", "csl", "ls", "m", "m", 8, 0, 8, 8, 1, 4, 1, 12],
 	"pajama_place.tscn": ["Fisherman Jung", "dls", "ss", "l", "m", 14, 0, 14, 14, 0, 7, 0, 10],
 }
 

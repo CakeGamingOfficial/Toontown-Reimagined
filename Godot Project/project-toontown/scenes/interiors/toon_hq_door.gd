@@ -42,6 +42,7 @@ const _ZONE_BY_SCENE: Dictionary = {
 	"res://scenes/playgrounds/funny_farm.tscn": 7520,
 	"res://scenes/streets/barnyard_boulevard.tscn": 7180,
 	"res://scenes/streets/haywire_highway.tscn": 7280,
+	"res://scenes/streets/pitchfork_place.tscn": 7380,
 	"res://scenes/streets/lullaby_lane.tscn": 9652,
 	"res://scenes/streets/pajama_place.tscn": 9756,
 }
@@ -72,6 +73,7 @@ const _DOOR_COLOR: Dictionary = {
 	7520: Color(0.86, 0.22, 0.16),
 	7180: Color(0.86, 0.22, 0.16),
 	7280: Color(0.36, 0.56, 0.84),
+	7380: Color(0.36, 0.56, 0.84),
 	9652: Color(0.8, 0.5, 0.3),
 	9756: Color(0.8, 0.5, 0.3),
 }

@@ -45,11 +45,10 @@ static func _farm(host: Node3D) -> void:
 	preload("res://scenes/places/farm_yard.gd").build(zone)
 	# South gate, on the main-entrance path. Walking out runs north into the playground.
 	_barn_gate(zone, "linktunnel_ff_7100_DNARoot", Vector3(0.0, 0.0, 154.0), Vector3(0.0, 0.0, -1.0), "BARNYARD BOULEVARD", "FUNNY FARMS")
-	# Haywire Highway is the west end of the ring. Pitchfork Place is the east end,
-	# and is not an exit yet.
+	# Haywire Highway is the west end of the ring and Pitchfork Place is the east end.
 	_barn_gate(zone, "linktunnel_ff_7200_DNARoot", Vector3(-136.0, 0.0, -2.0), Vector3(1.0, 0.0, 0.0), "HAYWIRE HIGHWAY", "FUNNY FARMS")
-	_barn_gate(zone, "farm_barn_east", Vector3(136.0, 0.0, -4.0), Vector3(-1.0, 0.0, 0.0), "PITCHFORK PLACE", "")
-	preload("res://scenes/places/farm_yard.gd").level_gates(zone, ["linktunnel_ff_7100_DNARoot", "linktunnel_ff_7200_DNARoot", "farm_barn_east"])
+	_barn_gate(zone, "linktunnel_ff_7300_DNARoot", Vector3(136.0, 0.0, -4.0), Vector3(-1.0, 0.0, 0.0), "PITCHFORK PLACE", "FUNNY FARMS")
+	preload("res://scenes/places/farm_yard.gd").level_gates(zone, ["linktunnel_ff_7100_DNARoot", "linktunnel_ff_7200_DNARoot", "linktunnel_ff_7300_DNARoot"])
 	_solidify(zone)
 
 

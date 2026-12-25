@@ -2,7 +2,8 @@ extends Node3D
 
 ## What the farm streets share: the shops, their signs and doors, the lots Cogs
 ## build on, the little houses Cogs come and go by, and what is solid.
-## barnyard_street.gd and haywire_street.gd say what goes on each street.
+## barnyard_street.gd, haywire_street.gd and pitchfork_street.gd say what goes
+## on each street.
 ## This node sits under the street scene as Geometry. It is ready before the
 ## street is, so the tunnels are here when the toon looks for them.
 

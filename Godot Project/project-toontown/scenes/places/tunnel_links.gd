@@ -54,6 +54,7 @@ const _BRANCH: Dictionary = {
 	7000: "res://scenes/playgrounds/funny_farm.tscn",
 	7100: "res://scenes/streets/barnyard_boulevard.tscn",
 	7200: "res://scenes/streets/haywire_highway.tscn",
+	7300: "res://scenes/streets/pitchfork_place.tscn",
 	8000: "res://scenes/playgrounds/goofy_speedway.tscn",
 	9000: "res://scenes/playgrounds/donalds_dreamland.tscn",
 	9300: "res://scenes/streets/sleep_street.tscn",
@@ -134,7 +135,7 @@ const _HQ_BRANCH: Array[int] = [
 	4000, 4100, 4200, 4300,
 	5000, 5100, 5200, 5300,
 	9000, 9100, 9200,
-	7000, 7100, 7200,
+	7000, 7100, 7200, 7300,
 ]
 
 ## Where each branch's tunnels come out. Cog HQ shafts that the loader renames
@@ -162,9 +163,10 @@ const _EXITS: Dictionary = {
 	5300: [5000, 11000],
 	6000: [1000, 17000],
 	8000: [2000],
-	7000: [7100, 7200],
+	7000: [7100, 7200, 7300],
 	7100: [9300, 7000],
 	7200: [7000],
+	7300: [7000],
 	9000: [9100, 9200, 9300],
 	9300: [9000, 7100],
 	9100: [9000, 4300],
