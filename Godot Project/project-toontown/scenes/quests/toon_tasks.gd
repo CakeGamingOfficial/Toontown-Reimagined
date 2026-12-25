@@ -375,6 +375,13 @@ const _BUILDING := {
 	9506: "Clothing Shop",
 }
 const _TRACKS := ["Toon-up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
+## The Brrrgh's gag track choices, one for each pair a Toon can be missing.
+const _BRRRGH_CHOICES: Array[int] = [5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008]
+## Throw, Squirt, and one track from each of the four playgrounds that train one.
+const _ALL_TRACKS := 6
+## The last tier goes on for good, so its tasks can be taken again.
+const _LAST_TIER := 49
+const _TRAP := 1
 ## Quests the toontorial hands out itself. One of these in the journal means
 ## HQ is still waiting, even when the id is below the Central reward quests.
 const _SCRIPTED: Array[int] = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400]
@@ -416,6 +423,8 @@ var last_hood := 0
 var visited: Array[int] = []
 
 var _slot := -1
+## A made-up gag track that is ready to use right away. -1 when there is none.
+var _makeup_track := -1
 var _active: Array[Dictionary] = []
 var _done: Array[int] = []
 ## The task the bottom tracker and its arrow follow. 0 means the first one.
@@ -500,7 +509,9 @@ func offers_for(npc_id: int) -> Array[Dictionary]:
 
 
 func assign(quest_id: int, from_npc: int = 0, pay: int = 0) -> void:
-	if not _known(quest_id) or _is_active(quest_id) or _done.has(quest_id):
+	if not _known(quest_id) or _is_active(quest_id):
+		return
+	if _done.has(quest_id) and not _repeats(quest_id):
 		return
 	if bool(_info(quest_id).get("hold", false)):
 		return
@@ -517,6 +528,7 @@ func assign(quest_id: int, from_npc: int = 0, pay: int = 0) -> void:
 	if pay > 0:
 		row["pay"] = pay
 	_active.append(row)
+	_mend_pay()
 	if tracked_id == 0:
 		tracked_id = quest_id
 	save()
@@ -933,7 +945,10 @@ func note_fish(zone: int = 0) -> void:
 func ready_hq() -> Dictionary:
 	for entry in _active:
 		var quest_id := int(entry["id"])
-		if not _known(quest_id) or not is_complete(quest_id):
+		if not _known(quest_id):
+			continue
+		# Bringing something to HQ is finished by walking in, like any visit.
+		if not is_complete(quest_id) and String(_info(quest_id).get("kind", "")) != VISIT:
 			continue
 		var card := _card(entry)
 		if String(card.get("turn_in", "")) != "hq":
@@ -960,6 +975,8 @@ func pending_hq() -> int:
 ## TrackChoiceQuest aimed at HQ. The officer asks for the choice instead of
 ## saying the task is still unfinished.
 func hq_track_choice() -> int:
+	if _fix_choice():
+		save()
 	for entry in _active:
 		var quest_id := int(entry["id"])
 		var info: Dictionary = _info(quest_id)
@@ -968,7 +985,82 @@ func hq_track_choice() -> int:
 		var dest := _dest(entry)
 		if dest == 0 or dest == 1000:
 			return quest_id
-	return 0
+	return makeup_choice()
+
+
+## The tracks whose first gag this Toon can use.
+func _owned_tracks() -> Array[int]:
+	var found: Array[int] = []
+	var loadout := ToonLoadout.for_slot(_slot) if _slot >= 0 else ToonLoadout.for_selected()
+	for track in ToonLoadout.TRACK_COUNT:
+		if loadout.unlocked(track, 0):
+			found.append(track)
+	return found
+
+
+## chooseTrackChoiceQuest for The Brrrgh. Both choices are tracks the Toon is
+## still missing, and Trap comes first for a Toon who has passed on it so far.
+func _brrrgh_choice() -> int:
+	var owned := _owned_tracks()
+	var best := _BRRRGH_CHOICES[0]
+	var best_score := -1
+	for quest_id in _BRRRGH_CHOICES:
+		var score := 0
+		for track in choice_tracks(quest_id):
+			if not owned.has(int(track)):
+				score += 11 if int(track) == _TRAP else 10
+		if score > best_score:
+			best = quest_id
+			best_score = score
+	return best
+
+
+## A choice handed out before it looked at the Toon can name a track the Toon
+## already has. That one is swapped for the right pair.
+func _fix_choice() -> bool:
+	for entry in _active:
+		var quest_id := int(entry["id"])
+		if not _BRRRGH_CHOICES.has(quest_id):
+			continue
+		var right := _brrrgh_choice()
+		if right == quest_id:
+			return false
+		var owned := _owned_tracks()
+		for track in choice_tracks(quest_id):
+			if owned.has(int(track)):
+				entry["id"] = right
+				if tracked_id == quest_id:
+					tracked_id = right
+				return true
+	return false
+
+
+## The Brrrgh once offered tracks a Toon already had, and training one of those
+## again left the Toon a track short. HQ offers that Toon the choice again.
+func makeup_choice() -> int:
+	if reward_tier < 12:
+		return 0
+	for entry in _active:
+		if String(_info(int(entry["id"])).get("kind", "")) == TRACK:
+			return 0
+	var owned := _owned_tracks()
+	if owned.size() >= _ALL_TRACKS:
+		return 0
+	# Tiers 12 and 13 are the training itself. A new track there is not owned yet.
+	if reward_tier < 14 and not owned.has(track_id):
+		return 0
+	return _brrrgh_choice()
+
+
+## The track a made-up choice opened at once. The playground hands out the gag.
+func take_makeup_track() -> int:
+	var track := _makeup_track
+	_makeup_track = -1
+	return track
+
+
+func _repeats(quest_id: int) -> bool:
+	return int(_info(quest_id).get("tier", 0)) == _LAST_TIER
 
 
 ## The two gag tracks this choice offers. Toontown Central is Toon-up and Sound.
@@ -1134,7 +1226,8 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 ## Quest 400. The NPC presents Sound and Toon-up, then the training film starts.
 func choose_track(quest_id: int, track: int) -> void:
 	var entry := _entry(quest_id)
-	if entry.is_empty() or not _known(quest_id):
+	var makeup := entry.is_empty() and quest_id != 0 and quest_id == makeup_choice()
+	if (entry.is_empty() and not makeup) or not _known(quest_id):
 		return
 	var info: Dictionary = _info(quest_id)
 	if String(info["kind"]) != TRACK:
@@ -1145,6 +1238,12 @@ func choose_track(quest_id: int, track: int) -> void:
 	if track < 0 or track >= ToonLoadout.TRACK_COUNT:
 		return
 	track_id = track
+	if makeup:
+		# The training was already done once, so none of it is asked for again.
+		if reward_tier >= 14:
+			_makeup_track = track
+		save()
+		return
 	track_progress = 0
 	_remove(quest_id)
 	if not _done.has(quest_id):
@@ -1158,6 +1257,8 @@ func choose_track(quest_id: int, track: int) -> void:
 func for_npc(npc_id: int) -> Dictionary:
 	if npc_id == 0:
 		return {}
+	if _fix_choice():
+		save()
 	var waiting: Dictionary = {}
 	for entry in _active:
 		if _dest(entry) != npc_id:
@@ -1192,7 +1293,12 @@ func busy_pages(quest_id: int) -> PackedStringArray:
 
 
 func choice_pages(quest_id: int) -> PackedStringArray:
-	return _pages(quest_id, "choice")
+	var pages := PackedStringArray()
+	if _entry(quest_id).is_empty() and quest_id == makeup_choice():
+		pages.append("Hold on. The last gag track you trained was one you already had!")
+		pages.append("That was our mix-up, so you get to choose again.")
+	pages.append_array(_pages(quest_id, "choice"))
+	return pages
 
 
 func after_pages(quest_id: int) -> PackedStringArray:
@@ -1331,6 +1437,8 @@ func _follow(info: Dictionary) -> int:
 		var options: Array = nxt
 		if options.is_empty():
 			return 0
+		if _BRRRGH_CHOICES.has(int(options[0])):
+			return _brrrgh_choice()
 		return int(options[randi() % options.size()])
 	return int(nxt)
 
@@ -1595,11 +1703,21 @@ func _reward_line(quest_id: int) -> String:
 	if teleport_zone != 0:
 		return "You now have teleport access to %s." % _zone_name(teleport_zone)
 	if reward_id == 400:
+		if reward_tier >= 14:
+			return "You may now carry and use \"%s\" gags." % track
 		return "You can now train for \"%s\" gags." % track
 	if reward_id == 500:
 		return "You can now have 2 ToonTasks."
 	if reward_id == 501:
 		return "You can now have 3 ToonTasks."
+	if reward_id == 502:
+		return "You can now have 4 ToonTasks."
+	var suit := _suit_part_name(reward_id)
+	if not suit.is_empty():
+		return "You get a %s for your Cog disguise." % suit
+	var payout := _money(reward_id)
+	if payout > 0:
+		return "You get %d jellybeans!" % payout
 	var beans := _bean_limit(reward_id)
 	if beans > 0:
 		return "You can now carry %d jellybeans." % beans
@@ -1746,7 +1864,15 @@ func task_lines() -> PackedStringArray:
 func task_entries() -> Array:
 	var rows: Array = []
 	for entry in _active:
-		rows.append({"id": int(entry["id"]), "progress": int(entry["progress"])})
+		# The district hands this row back on every new playground. A task without
+		# its reward here would lose it, and pay nothing when it was finished.
+		rows.append({
+			"id": int(entry["id"]),
+			"progress": int(entry["progress"]),
+			"to_npc": int(entry.get("to_npc", 0)),
+			"pay": int(entry.get("pay", 0)),
+			"misses": int(entry.get("misses", 0)),
+		})
 	return rows
 
 
@@ -1830,13 +1956,27 @@ func apply_dict(record: Dictionary) -> void:
 	_done.clear()
 	for finished in record.get("done", []):
 		_done.append(int(finished))
+	# An older district row has only the task and its count. The rest of what
+	# this journal knew about the same task still holds.
+	var had: Dictionary = {}
+	for entry in _active:
+		had[int(entry["id"])] = entry
 	_active.clear()
 	for entry in record.get("active", []):
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
 		var quest_num := int(entry.get("id", 0))
-		if _known(quest_num):
-			_active.append(_kept(quest_num, int(entry.get("progress", 0)), int(entry.get("to_npc", 0)), int(entry.get("pay", 0)), int(entry.get("misses", 0))))
+		if not _known(quest_num):
+			continue
+		var old: Dictionary = had.get(quest_num, {})
+		_active.append(_kept(
+			quest_num,
+			int(entry.get("progress", 0)),
+			int(entry.get("to_npc", old.get("to_npc", 0))),
+			int(entry.get("pay", old.get("pay", 0))),
+			int(entry.get("misses", old.get("misses", 0)))
+		))
+	_mend_pay()
 	tracked_id = int(record.get("tracked", 0))
 
 
@@ -2059,9 +2199,22 @@ func _reward_offers(npc_id: int) -> Array[Dictionary]:
 
 
 func _next_rewards() -> Array[int]:
+	var picked: Array[int] = []
+	var left := _rewards_left()
+	for index in mini(3, left.size()):
+		picked.append(left[index])
+	return picked
+
+
+## Everything this tier still owes. A reward that a task in the journal is
+## already going to pay is spoken for, so no second task offers it.
+func _rewards_left() -> Array[int]:
 	var pending: Array[int] = []
 	for reward_id in reward_history:
 		pending.append(reward_id)
+	for entry in _active:
+		if int(entry.get("pay", 0)) > 0:
+			pending.append(int(entry["pay"]))
 	var left: Array[int] = []
 	for reward_id in _required(reward_tier):
 		var found := pending.find(reward_id)
@@ -2069,10 +2222,24 @@ func _next_rewards() -> Array[int]:
 			pending.remove_at(found)
 			continue
 		left.append(reward_id)
-	var picked: Array[int] = []
-	for index in mini(3, left.size()):
-		picked.append(left[index])
-	return picked
+	return left
+
+
+## Playing online used to drop the reward HQ had promised for a task. A task
+## that names no reward of its own gets the next one this tier still owes.
+func _mend_pay() -> bool:
+	if reward_tier < 2:
+		return false
+	var changed := false
+	for entry in _active:
+		if int(entry.get("pay", 0)) > 0 or str(_info(int(entry["id"])).get("final", "")) != "any":
+			continue
+		var left := _rewards_left()
+		if left.is_empty():
+			break
+		entry["pay"] = left[0]
+		changed = true
+	return changed
 
 
 ## Quest 4002 is Trap or Sound. Quest 4001 is Trap or Toon-up. Sound is track 3.
@@ -2571,7 +2738,7 @@ func _load() -> void:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
 		var quest_id := int(entry.get("id", 0))
-		if not _known(quest_id) or _done.has(quest_id):
+		if not _known(quest_id) or (_done.has(quest_id) and not _repeats(quest_id)):
 			continue
 		_active.append(_kept(quest_id, int(entry.get("progress", 0)), int(entry.get("to_npc", 0)), int(entry.get("pay", 0)), int(entry.get("misses", 0))))
 	tracked_id = int(stored.get("tracked", 0))
@@ -2608,6 +2775,10 @@ func _load() -> void:
 		reward_history.append(100)
 		repaired = true
 	if _settle_tier():
+		repaired = true
+	if _fix_choice():
+		repaired = true
+	if _mend_pay():
 		repaired = true
 	if repaired:
 		save()

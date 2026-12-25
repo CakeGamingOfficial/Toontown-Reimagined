@@ -2490,6 +2490,7 @@ func _try_officer() -> void:
 			_end_hq_movie()
 			return
 		_tasks.choose_track(choosing, track)
+		_after_track_choice()
 		if _book != null:
 			_book.refresh_tasks()
 		await _speak_pages(actor, _tasks.after_pages(choosing))
@@ -2585,6 +2586,7 @@ func _try_quest_npc() -> void:
 			_say_clerk(actor, "Come back when you have decided.", 1.5)
 			return
 		_tasks.choose_track(quest_id, track)
+		_after_track_choice()
 		if _book != null:
 			_book.refresh_tasks()
 		await _speak_pages(actor, _tasks.after_pages(quest_id))
@@ -2813,7 +2815,38 @@ func _quest_laff() -> int:
 	return mini(total, 137)
 
 
+## The journal fills the saved laff meter. The Toon being played has its own copy.
+func _task_heal() -> void:
+	if _loadout == null or _loadout.hp >= _loadout.max_hp:
+		return
+	_loadout.set_hp(_loadout.max_hp, _loadout.max_hp)
+	_loadout.save()
+	ToonNet.set_battle_laff(_loadout.hp, _loadout.max_hp)
+
+
+## A choice made up for later opens its track at once.
+func _after_track_choice() -> void:
+	_task_heal()
+	var track := _tasks.take_makeup_track()
+	if track >= 0 and _loadout != null:
+		_loadout.set_gag(track, 0, _loadout.count_of(track, 0), true)
+		_loadout.save()
+
+
+## DeliverGagQuest. The gags that were asked for come out of the pouch.
+func _hand_over_gags(card: Dictionary) -> void:
+	if _loadout == null or String(card.get("kind", "")) != ToonTasks.GAG:
+		return
+	var track := int(card.get("gag_track", 0))
+	var level := int(card.get("gag_level", 0))
+	for index in int(card.get("goal", 1)):
+		_loadout.spend_gag(track, level)
+	_loadout.save()
+
+
 func _grant_task_reward(card: Dictionary, paid: int) -> void:
+	_hand_over_gags(card)
+	_task_heal()
 	var laff := int(card.get("laff", 0))
 	var carry := int(card.get("carry", 0))
 	var beans := int(card.get("beans", 0))
