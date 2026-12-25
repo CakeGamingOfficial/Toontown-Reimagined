@@ -10,7 +10,8 @@ const MAX_RACERS := 4
 const MAX_TICKETS := 99999
 const MAX_ACCESSORIES := 16
 const COUNTDOWN := 30.0
-const ENTER_RACE := 6.0
+## The race waits this long for everyone to load before it starts without them.
+const READY_WAIT := 30.0
 const RACE_COUNTDOWN := 3
 const SIGN_TIME := 15.0
 const LAPS := 3
@@ -18,6 +19,8 @@ const BANANA := 1
 const TURBO := 2
 const ANVIL := 3
 const PIE := 4
+## Not a gag. Somebody slid on a peel, so it is gone for everyone.
+const SLIP := 5
 
 const _WINNINGS: Array[float] = [3.0, 1.0, 0.5, 0.15]
 const PRACTICE_TICKETS := 20

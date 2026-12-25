@@ -106,9 +106,13 @@ func setup(track: int, kind: int, racers: int, result: Dictionary) -> void:
 ## One more kart is in. Everyone who has finished keeps their line, even when
 ## they have already left the track.
 func place_racer(place: int, racer_name: String, style: ToonStyle, seconds: float, tickets: int, mine: bool) -> void:
-	if place < 1 or place > _rows.size() or _rows[place - 1].has("time"):
+	if place < 1 or place > _rows.size():
 		return
 	var row := _rows[place - 1]
+	if row.has("time"):
+		# A record bonus is counted a moment after the finish.
+		row["tickets"] = tickets
+		return
 	row["time"] = _time_text(seconds)
 	row["age"] = 0.0
 	row["tickets"] = tickets

@@ -13,6 +13,8 @@ const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _RESULTS := preload("res://scenes/racing/race_results.gd")
+const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
+const _SPLAT := "res://assets/battle/props/splat.glb"
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 const _SOLIDS := "res://assets/racing/tracks/collision.json"
@@ -56,6 +58,8 @@ const _GRAVITY := 32.0
 const _FALL := 96.5
 ## A kart that is driving but going nowhere for this long is put back on the road.
 const _STUCK_TIME := 3.0
+## hitBanana turns the kart around twice in a second. It keeps its heading.
+const _SPIN_TIME := 1.0
 const _YAW_SLOW := 140.0
 const _YAW_FAST := 100.0
 const _RACE_BUS := "RaceTempo"
@@ -78,6 +82,7 @@ var _steer := 0.0
 var _yaw := 0.0
 var _turbo := 0.0
 var _spin := 0.0
+var _windshield: _WINDSHIELD
 var _started := false
 var _finished := false
 var _results: _RESULTS
@@ -156,6 +161,9 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_place_kart()
 	_place_props()
+	await _wait_for_all()
+	if not is_inside_tree():
+		return
 	await _countdown()
 	if not is_inside_tree():
 		return
@@ -182,6 +190,8 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_sync_remotes(delta)
 	_sync_race()
+	if _kart != null:
+		_tick_pies(delta)
 	if not _started or _finished or _kart == null:
 		return
 	_clock += delta
@@ -191,7 +201,6 @@ func _physics_process(delta: float) -> void:
 		if _gag_spin == 0.0:
 			_gag = _gag_roll
 	_turbo = maxf(_turbo - delta, 0.0)
-	_tick_pies(delta)
 	if _clock >= _limit:
 		_end(false, "You took too long to finish the race.  Your tickets have not been refunded.  Keep trying!")
 		return
@@ -208,8 +217,7 @@ func _drive(delta: float) -> void:
 		_spin = maxf(_spin - delta, 0.0)
 		_speed = 0.0
 		_slide = 0.0
-		_yaw += 240.0 * delta
-		_kart.rotation.y = deg_to_rad(_yaw)
+		_turn_model(_kart, _spin)
 		_kart.velocity = Vector3.ZERO
 		_kart.move_and_slide()
 		_aim_camera(delta)
@@ -315,6 +323,18 @@ func _drive(delta: float) -> void:
 	_rescue()
 	_watch_stuck(delta, throttle)
 	_aim_camera(delta)
+
+
+## spinCar. Only the kart's body goes round. Where it points stays the same.
+func _turn_model(kart: Node3D, left: float) -> void:
+	var turned := TAU * 2.0 * (1.0 - left / _SPIN_TIME) if left > 0.0 else 0.0
+	var body := kart.get_node_or_null("Kart") as Node3D
+	if body != null:
+		body.rotation.y = PI + turned
+	var seat := kart.get_node_or_null("ToonSeat") as Node3D
+	if seat != null:
+		seat.rotation.y = turned
+		seat.position = Vector3(0.0, 0.1555, -0.1238).rotated(Vector3.UP, turned)
 
 
 func _nose() -> Vector3:
@@ -508,10 +528,11 @@ func _throw_gag() -> void:
 	_sync_race()
 
 
-func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -1) -> void:
+func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -1, seq: int = 0) -> void:
 	var peel := Area3D.new()
 	peel.position = at if placed else _kart.global_position - _nose() * 5.0
 	peel.set_meta("owner", owner)
+	peel.set_meta("seq", seq)
 	peel.set_meta("born", Time.get_ticks_msec())
 	var shape := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
@@ -532,28 +553,50 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -
 		var mine := int(peel.get_meta("owner", -1)) == ToonNet.peer_id()
 		if mine and Time.get_ticks_msec() - int(peel.get_meta("born", 0)) < 600:
 			return
-		_spin = 1.4
+		_spin = _SPIN_TIME
+		if seq > 0:
+			ToonNet.race_act("slip", {"peel": seq})
 		peel.queue_free()
 	)
 
 
-func _shoot_pie() -> void:
+## Piejectile. Every racer sees the pie fly from whoever threw it. With a target
+## it chases that kart for up to eight seconds.
+func _shoot_pie(owner: int = 0, target: int = 0) -> void:
+	var from: Node3D = _kart
+	var pace := _speed
+	if owner != 0 and owner != ToonNet.peer_id():
+		from = _remotes.get(owner) as Node3D
+		if from == null:
+			return
+		pace = float(from.get_meta("speed", 0.0))
+	var aim := -from.global_basis.z
+	aim.y = 0.0
+	aim = aim.normalized()
 	var pie := Node3D.new()
 	pie.name = "Pie"
-	pie.position = _kart.global_position + Vector3.UP * 2.0
+	pie.position = from.global_position + Vector3.UP * 2.0
 	var show := _prop(_PIE, 3.0)
 	if show != null:
 		# FlyingGag tips the pie and copies it at scale 3.
 		show.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
 		pie.add_child(show)
-	var aim := _nose()
 	pie.set_meta("aim", aim)
-	pie.set_meta("vel", aim * (_speed + 50.0) + Vector3.UP * 50.0)
-	pie.set_meta("life", 3.2)
+	pie.set_meta("vel", aim * (pace + 50.0) + Vector3.UP * 50.0)
+	pie.set_meta("target", target)
+	pie.set_meta("life", 8.0 if target != 0 else 3.2)
+	pie.set_meta("age", 0.0)
+	pie.set_meta("gap", 0.0)
 	pie.set_meta("splat", 0.0)
 	pie.set_meta("spin", randf_range(-360.0, 360.0))
 	add_child(pie)
 	_pies.append(pie)
+
+
+func _kart_of(peer: int) -> Node3D:
+	if peer == ToonNet.peer_id():
+		return _kart
+	return _remotes.get(peer) as Node3D
 
 
 func _tick_pies(delta: float) -> void:
@@ -562,31 +605,69 @@ func _tick_pies(delta: float) -> void:
 		if not is_instance_valid(pie):
 			spent.append(pie)
 			continue
+		var target := int(pie.get_meta("target"))
+		var prey := _kart_of(target) if target != 0 else null
 		var resting := float(pie.get_meta("splat"))
 		if resting > 0.0:
 			resting -= delta
 			pie.set_meta("splat", resting)
+			if prey != null:
+				pie.global_position = prey.global_position + Vector3.UP * 3.0
+			if _camera != null and pie.global_position.distance_squared_to(_camera.global_position) > 0.04:
+				pie.look_at(_camera.global_position, Vector3.UP)
 			if resting <= 0.0:
 				pie.queue_free()
 				spent.append(pie)
 			continue
-		var life := float(pie.get_meta("life")) - delta
+		var age := float(pie.get_meta("age")) + delta
+		pie.set_meta("age", age)
+		var ratio := clampf(age / 8.0, 0.0, 1.0)
 		var vel := pie.get_meta("vel") as Vector3
-		var aim := pie.get_meta("aim") as Vector3
-		var drag := 0.2 + 0.8 * clampf(1.0 - life / 3.2, 0.0, 1.0)
-		vel += aim * 100.0 * delta
-		vel.y += 3.0 * delta
-		vel -= vel * drag * delta
-		pie.position += vel * delta
+		var push := pie.get_meta("aim") as Vector3
+		if prey != null:
+			var gap := pie.global_position.distance_to(prey.global_position)
+			var pace := absf(_speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
+			push = pie.global_position.direction_to(prey.global_position)
+			# The engine pushes much harder when the target is getting away.
+			if gap - 10.0 / 60.0 > float(pie.get_meta("gap")):
+				push *= 150.0 + 150.0 * ratio + pace * (1.0 + ratio) + gap * (1.0 + ratio)
+			else:
+				push *= 10.0 + 10.0 * ratio + pace * (0.5 + 0.5 * ratio) + gap * (0.5 + 0.5 * ratio)
+			pie.set_meta("gap", gap)
+		else:
+			push *= 100.0
+		vel += push * delta
+		vel.y -= _FALL * delta
+		vel -= vel * (0.2 + 0.8 * ratio) * delta
+		var was := pie.global_position
+		var now := was + vel * delta
+		var road := _ground(Vector3(now.x, maxf(was.y, now.y) + 10.0, now.z)).y + 2.0
+		if now.y < road:
+			now.y = road
+			vel.y = 0.0
+		pie.global_position = now
 		pie.rotate_object_local(Vector3.RIGHT, deg_to_rad(float(pie.get_meta("spin")) * delta))
 		pie.set_meta("vel", vel)
-		pie.set_meta("life", life)
-		if life <= 0.0:
-			# The flying pie is already scale 3. This lands it at the splat size of 6.
-			pie.scale = Vector3.ONE * 2.0
-			pie.set_meta("splat", 1.0)
+		# A fast pie covers more than its reach in one step, so check the whole step.
+		if prey != null and Geometry3D.get_closest_point_to_segment(prey.global_position, was, now).distance_to(prey.global_position) < 7.0:
+			_splat(pie)
+			if prey == _kart:
+				_windshield.splat()
+		elif age >= float(pie.get_meta("life")):
+			pie.set_meta("target", 0)
+			_splat(pie)
 	for done in spent:
 		_pies.erase(done)
+
+
+## addSplatEffect. The cream-pie splat faces the camera for a second.
+func _splat(pie: Node3D) -> void:
+	for child in pie.get_children():
+		child.queue_free()
+	var show := _prop(_SPLAT, 1.0)
+	if show != null:
+		pie.add_child(show)
+	pie.set_meta("splat", 1.0)
 
 
 func _drop_anvil() -> void:
@@ -705,6 +786,7 @@ func _show_results(result: Dictionary) -> void:
 	_results.closed.connect(_leave)
 	var style := ToonRoster.selected_style()
 	var tickets := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
+	ToonNet.race_act("prize", {"tickets": tickets})
 	_results.place_racer(int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, true)
 	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_1.ogg")
 
@@ -729,6 +811,7 @@ func _sync_results(race: Dictionary) -> void:
 		var tickets := 0
 		if qualified:
 			tickets = fee + _RULES.winnings_for(place, _RACES.entered(race), fee, race_type, true)
+		tickets = int(racer.get("tickets", tickets))
 		var dressed: Variant = racer.get("style", {})
 		var style: ToonStyle = null
 		if dressed is Dictionary and not (dressed as Dictionary).is_empty():
@@ -748,6 +831,15 @@ func _lift_iris() -> void:
 	var fade := create_tween()
 	fade.tween_property(shade, "color:a", 0.0, 0.6)
 	fade.tween_callback(layer.queue_free)
+
+
+## waitingForReady. The countdown starts once everyone has loaded the track.
+func _wait_for_all() -> void:
+	ToonNet.race_act("ready", {})
+	var until := Time.get_ticks_msec() + int((_RULES.READY_WAIT + 5.0) * 1000.0)
+	while is_inside_tree() and String(_RACES.mine().get("phase", "")) == "enter" and Time.get_ticks_msec() < until:
+		_hud_note.text = "Waiting for other players..."
+		await get_tree().process_frame
 
 
 func _countdown() -> void:
@@ -1127,6 +1219,8 @@ func _build_hud() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_hud_root)
+	_windshield = _WINDSHIELD.new()
+	_hud_root.add_child(_windshield)
 	_map_line = Line2D.new()
 	_map_line.width = 2.0
 	_map_line.default_color = Color.WHITE
@@ -1429,16 +1523,24 @@ func _apply_events(race: Dictionary) -> void:
 		var target := int(event.get("target", 0))
 		var at := Vector3(float(event.get("x", 0.0)), float(event.get("y", 0.0)), float(event.get("z", 0.0)))
 		if gag == _RULES.BANANA:
-			_drop_peel(at, true, owner)
+			_drop_peel(at, true, owner, seq)
+		elif gag == _RULES.SLIP:
+			_clear_peel(target)
+			var slid := _remotes.get(owner) as Node3D
+			if slid != null:
+				slid.set_meta("spin", _SPIN_TIME)
 		elif gag == _RULES.PIE:
-			if owner == ToonNet.peer_id():
-				_shoot_pie()
-			elif target == ToonNet.peer_id():
-				_spin = 1.4
+			_shoot_pie(owner, target)
 		elif gag == _RULES.ANVIL and target == ToonNet.peer_id():
 			_drop_anvil()
 		elif gag == _RULES.ANVIL:
 			_anvil_remote(target)
+
+
+func _clear_peel(seq: int) -> void:
+	for child in get_children():
+		if child is Area3D and int(child.get_meta("seq", 0)) == seq and seq > 0:
+			child.queue_free()
 
 
 func _apply_loot(race: Dictionary) -> void:
@@ -1577,6 +1679,12 @@ func _follow_remote(show: Node3D, racer: Dictionary, slot: int, delta: float) ->
 	if driver != null:
 		driver.pose_synced_loop("sit")
 	_tick_remote_flat(show, delta)
+	show.set_meta("speed", float(racer.get("speed", 0.0)))
+	var sliding := float(show.get_meta("spin", 0.0))
+	if sliding > 0.0:
+		sliding = maxf(sliding - delta, 0.0)
+		show.set_meta("spin", sliding)
+		_turn_model(show, sliding)
 	var spot := Vector3(float(racer.get("x", 0.0)), float(racer.get("y", 0.0)), float(racer.get("z", 0.0)))
 	var parked := spot.length_squared() < 4.0 and float(racer.get("along", 0.0)) <= 0.0
 	if parked:
@@ -1584,6 +1692,8 @@ func _follow_remote(show: Node3D, racer: Dictionary, slot: int, delta: float) ->
 			var grid := _grid_start(slot)
 			if grid != Vector3.INF:
 				show.global_position = grid
+			# On the grid everyone faces up the road.
+			show.rotation.y = deg_to_rad(_yaw)
 			show.set_meta("parked", true)
 		return
 	if not bool(show.get_meta("got", false)):
@@ -1617,7 +1727,7 @@ func _tick_remote_flat(show: Node3D, delta: float) -> void:
 		return
 	flat += delta
 	show.set_meta("flat", flat)
-	var weight := show.get_meta("anvil") as Node3D
+	var weight: Node3D = show.get_meta("anvil") as Node3D if show.has_meta("anvil") else null
 	var body := show.get_node_or_null("Kart") as Node3D
 	if weight != null and is_instance_valid(weight):
 		weight.position.y = lerpf(50.0, 0.6, clampf(flat / 1.0, 0.0, 1.0))
@@ -1625,7 +1735,7 @@ func _tick_remote_flat(show: Node3D, delta: float) -> void:
 			weight.scale.y = lerpf(9.0, 4.0, clampf((flat - 1.0) / 0.2, 0.0, 1.0))
 		if flat >= 1.2:
 			weight.queue_free()
-			show.set_meta("anvil", null)
+			show.remove_meta("anvil")
 	if body != null and flat >= 0.92 and flat < 1.7:
 		body.scale = Vector3(1.0, 0.1, 1.0)
 	elif body != null and flat >= 1.7 and flat < 2.0:

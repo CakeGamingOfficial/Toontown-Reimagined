@@ -381,9 +381,7 @@ func _step_movie(delta: float) -> void:
 		if _board_kart != null and _board_kart.get_parent() != get_parent():
 			_toss_from = _board_kart.global_position
 			_toss_yaw = _board_kart.global_rotation.y
-			var kept := _board_kart.global_transform
-			get_parent().add_child(_board_kart)
-			_board_kart.global_transform = kept
+			_board_kart.reparent(get_parent())
 		var flight := clampf((t - 3.6) / 1.2, 0.0, 1.0)
 		_fly_kart(flight)
 		return
@@ -412,7 +410,7 @@ func _put_in_hand() -> void:
 	var hand := toon.find_child("def_joint_right_hold", true, false) as Node3D
 	if hand == null:
 		return
-	hand.add_child(_board_kart)
+	_board_kart.reparent(hand, false)
 	_board_kart.position = Vector3.ZERO
 	_board_kart.rotation = Vector3.ZERO
 	_board_kart.scale = Vector3.ONE * 0.1
@@ -769,7 +767,7 @@ func _make_waiter(block: Dictionary, toon_name: String, dna: Array, dressed: Dic
 	label.text = toon_name
 	label.font = _GUI.sign_font()
 	label.font_size = 42
-	label.pixel_size = 0.02
+	label.pixel_size = 0.012
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(0.1, 0.35, 0.85)
 	label.outline_modulate = Color.WHITE

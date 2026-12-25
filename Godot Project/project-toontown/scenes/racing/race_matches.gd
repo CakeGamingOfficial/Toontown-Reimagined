@@ -102,7 +102,7 @@ static func pad_closed(pad_index: int) -> bool:
 	if not (listed is Array):
 		return false
 	for item in listed as Array:
-		if item is Dictionary and int((item as Dictionary).get("pad", -1)) == pad_index:
+		if item is Dictionary and int((item as Dictionary).get("pad", -1)) == pad_index and String((item as Dictionary).get("phase", "")) == "enter":
 			return true
 	return false
 
@@ -153,8 +153,16 @@ func _act(peer: int, kind: String, state: Dictionary) -> void:
 		_throw(peer, state)
 	elif kind == "box":
 		_box(peer, int(state.get("slot", -1)))
+	elif kind == "ready":
+		var race := _race_with(peer)
+		if not race.is_empty():
+			_racer(race, peer)["ready"] = true
+	elif kind == "slip":
+		_slip(peer, int(state.get("peel", 0)))
 	elif kind == "finish":
 		_finish(peer, float(state.get("time", 0.0)))
+	elif kind == "prize":
+		_prize(peer, int(state.get("tickets", 0)))
 	elif kind == "exit":
 		_exit(peer)
 	if kind != "pose":
@@ -194,7 +202,7 @@ func _tick(delta: float) -> bool:
 	for race in _races:
 		if String(race["phase"]) == "enter":
 			race["timer"] = float(race["timer"]) - delta
-			if float(race["timer"]) <= 0.0:
+			if float(race["timer"]) <= 0.0 or _all_ready(race):
 				race["phase"] = "run"
 				changed = true
 		var boxes: Array = race["down"]
@@ -215,6 +223,22 @@ func _tick(delta: float) -> bool:
 		_races.erase(race)
 		changed = true
 	return changed
+
+
+## waitingForReady. Nobody gets a head start for loading the track faster.
+func _all_ready(race: Dictionary) -> bool:
+	for racer in race["racers"] as Array:
+		if not bool((racer as Dictionary).get("ready", false)):
+			return false
+	return true
+
+
+## hitSomebody. One toon slides on a peel, and it goes from every track.
+func _slip(peer: int, peel: int) -> void:
+	var race := _race_with(peer)
+	if race.is_empty() or peel <= 0:
+		return
+	_push_event(race, _RULES.SLIP, peer, peel, Vector3.ZERO)
 
 
 func _join(peer: int, state: Dictionary) -> void:
@@ -320,6 +344,7 @@ func _consider(pad: Dictionary) -> bool:
 		copy["along"] = 0.0
 		copy["place"] = 0
 		copy["done"] = false
+		copy["ready"] = false
 		racers.append(copy)
 	_races.append({
 		"id": _seq,
@@ -328,7 +353,7 @@ func _consider(pad: Dictionary) -> bool:
 		"type": int(pad["type"]),
 		"laps": int(pad["laps"]),
 		"phase": "enter",
-		"timer": _RULES.ENTER_RACE,
+		"timer": _RULES.READY_WAIT,
 		"racers": racers,
 		"events": [],
 		"down": [],
@@ -423,6 +448,16 @@ func _finish(peer: int, total_time: float) -> void:
 	})
 
 
+## What a racer took home, record bonus and all, for the others' results.
+func _prize(peer: int, tickets: int) -> void:
+	var race := _race_with(peer)
+	if race.is_empty():
+		return
+	for row in race["home"] as Array:
+		if int((row as Dictionary).get("peer", 0)) == peer:
+			row["tickets"] = maxi(tickets, 0)
+
+
 func _exit(peer: int) -> void:
 	_leave_pad(peer)
 	var gone: Array = []
@@ -468,29 +503,32 @@ func _anvil_target(race: Dictionary, owner: int) -> int:
 	return second_peer
 
 
+## d_launchPie. The nearest kart up to 500 ahead and 50 to either side, or else
+## one up to 80 behind.
 func _pie_target(race: Dictionary, owner: int, at: Vector3, nose: Vector3) -> int:
-	var flat_nose := Vector3(nose.x, 0.0, nose.z)
-	if flat_nose.length_squared() < 0.01:
+	var ahead := Vector2(nose.x, nose.z)
+	if ahead.length_squared() < 0.01:
 		return 0
-	flat_nose = flat_nose.normalized()
+	ahead = ahead.normalized()
 	var best := 0
-	var best_d := 120.0
+	var best_d := 500.0
+	var behind := 0
 	for racer in race["racers"] as Array:
-		if not (racer is Dictionary):
+		if not (racer is Dictionary) or bool((racer as Dictionary).get("done", false)):
 			continue
 		var who := int((racer as Dictionary).get("peer", 0))
 		if who == owner:
 			continue
-		var spot := Vector3(float((racer as Dictionary).get("x", 0.0)), 0.0, float((racer as Dictionary).get("z", 0.0)))
-		var offset := Vector3(spot.x - at.x, 0.0, spot.z - at.z)
-		var dist := offset.length()
-		if dist < 0.5 or dist >= best_d:
+		var offset := Vector2(float((racer as Dictionary).get("x", 0.0)) - at.x, float((racer as Dictionary).get("z", 0.0)) - at.z)
+		var forward := offset.dot(ahead)
+		if absf(offset.cross(ahead)) >= 50.0:
 			continue
-		if offset.normalized().dot(flat_nose) < 0.45:
-			continue
-		best = who
-		best_d = dist
-	return best
+		if forward >= 0.0 and forward < best_d:
+			best = who
+			best_d = forward
+		elif forward < 0.0 and forward > -80.0:
+			behind = who
+	return best if best != 0 else behind
 
 
 func _push_event(race: Dictionary, gag: int, owner: int, target: int, at: Vector3) -> void:
@@ -554,9 +592,11 @@ func _find_peer(peer: int) -> Dictionary:
 	return {}
 
 
+## The pad opens again once its race is under way.
 func _race_for(pad_index: int) -> int:
 	for index in _races.size():
-		if int((_races[index] as Dictionary).get("pad", -1)) == pad_index:
+		var race: Dictionary = _races[index]
+		if int(race.get("pad", -1)) == pad_index and String(race.get("phase", "")) == "enter":
 			return index
 	return -1
 
