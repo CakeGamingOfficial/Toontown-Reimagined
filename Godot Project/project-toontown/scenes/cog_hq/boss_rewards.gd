@@ -32,15 +32,18 @@ static var _catalog: Array = []
 
 
 static var _held: Dictionary = {}
+static var _held_gift := 0
 
 
 static func grant_sos() -> String:
 	return _store_sos(_roll_sos(), _CALLS)
 
 
-static func hold_vp_sos(rentals: int = 0) -> Dictionary:
-	if _held.is_empty():
-		_held = _roll_sos(rentals)
+## A group rescues the same Toon. The gift is the number they all share, or 0 alone.
+static func hold_vp_sos(rentals: int = 0, gift: int = 0) -> Dictionary:
+	if _held.is_empty() or gift != _held_gift:
+		_held = _roll_sos(rentals, gift)
+		_held_gift = gift
 	return _held.duplicate(true)
 
 
@@ -144,10 +147,19 @@ static func _store_sos(card: Dictionary, calls: int) -> String:
 	return "%s joined your SOS cards (%d calls)." % [String(card.get("name", "An SOS Toon")), calls]
 
 
-static func grant_unite() -> String:
-	var menu := randi() % 3
+static func _dice(gift: int) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	if gift > 0:
+		dice.seed = gift
+	return dice
+
+
+## The C.F.O.'s phrase is one draw for the whole group.
+static func grant_unite(gift: int = 0) -> String:
+	var dice := _dice(gift)
+	var menu := dice.randi() % 3
 	var count := 5 if menu == 0 else (4 if menu == 1 else 8)
-	var item := randi() % count
+	var item := dice.randi() % count
 	var record := _read()
 	var unites: Array = record.get("unites", [])
 	unites.append({"menu": menu, "item": item})
@@ -855,7 +867,7 @@ static func _flash_near(origin: Node3D, tint: Color) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.45)
 	var painted: Array[MeshInstance3D] = []
-	for node in tree.root.find_children("", "ToonActor", true, false):
+	for node in tree.root.find_children("*", "ToonActor", true, false):
 		if not (node is Node3D):
 			continue
 		var actor := node as Node3D
@@ -947,7 +959,7 @@ static func _unite_label(menu: int, item: int) -> String:
 	return "Gag-up %s" % _TRACKS[clampi(item, 0, 6)]
 
 
-static func _roll_sos(rentals: int = 0) -> Dictionary:
+static func _roll_sos(rentals: int = 0, gift: int = 0) -> Dictionary:
 	# A full party of rental suits draws only 3-star cards. One to three
 	# rentals stop at 4 stars. No rentals draw 3 through 5.
 	var high := 5
@@ -955,7 +967,7 @@ static func _roll_sos(rentals: int = 0) -> Dictionary:
 		high = 3
 	elif rentals >= 1:
 		high = 4
-	return _roll_band(3, high)
+	return _roll_band(3, high, gift)
 
 
 static func _roll_kind() -> String:
@@ -1004,7 +1016,7 @@ static func _choose_summon(pref_dept: int, cog_type: int, pref_kind: String) -> 
 	return {}
 
 
-static func _roll_band(low: int, high: int) -> Dictionary:
+static func _roll_band(low: int, high: int, gift: int = 0) -> Dictionary:
 	_load_catalog()
 	if _catalog.is_empty():
 		return {}
@@ -1017,7 +1029,7 @@ static func _roll_band(low: int, high: int) -> Dictionary:
 			stars.append(item)
 	if stars.is_empty():
 		return {}
-	var picked: Dictionary = stars[randi() % stars.size()]
+	var picked: Dictionary = stars[_dice(gift).randi() % stars.size()]
 	return picked.duplicate(true)
 
 

@@ -20,8 +20,8 @@ signal card_ready(card: Dictionary)
 ## fixes that don't touch that. A game from before this check counts as 1.
 ## Adding, removing or renaming an @rpc in toon_net.gd needs no change here,
 ## because the two lists of names are compared as well.
-const _VERSION := 2
-const _OLDEST := 2
+const _VERSION := 3
+const _OLDEST := 3
 const _HELLO_WAIT := 10.0
 const _LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const _CODES_PER_DAY := 5
@@ -649,7 +649,7 @@ func _place() -> String:
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return ""
-	return tree.current_scene.scene_file_path
+	return preload("res://scenes/estate/estate_visit.gd").place_key(tree.current_scene.scene_file_path)
 
 
 func _take_context() -> int:

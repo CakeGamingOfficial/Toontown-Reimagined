@@ -7,6 +7,7 @@ extends Node3D
 
 const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _GARDEN_DIR := "res://assets/estate/garden/"
 const _GAGS: PackedStringArray = ["Toon-Up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -274,6 +275,8 @@ func _process(_delta: float) -> void:
 	var near := -1
 	if body != null and toon != null and not (toon.has_method("is_held") and bool(toon.call("is_held"))):
 		near = _closest(body.global_position)
+		if near >= 0 and _VISIT.visiting() and not _may_look(near):
+			near = -1
 	if near >= 0 and _reading(toon):
 		near = -1
 	if near != _spot:
@@ -281,6 +284,12 @@ func _process(_delta: float) -> void:
 		if near >= 0:
 			(_prompt.get_node("Caption") as Label).text = _offer(near)
 	_prompt.visible = near >= 0
+
+
+## A guest can look at what is growing and water it. The bare plots and the
+## wheelbarrow are the owner's.
+func _may_look(plot: int) -> bool:
+	return plot != _BARROW and not (_GARDEN.plots(_estate)[plot] as Dictionary).is_empty()
 
 
 func _reading(toon: Node) -> bool:
@@ -309,6 +318,10 @@ func _press() -> void:
 	_busy = true
 	_prompt.visible = false
 	_hold(true)
+	# A doodle that was tagging along wanders off while its Toon is gardening.
+	var pet := get_parent().get_node_or_null("Doodle")
+	if pet != null:
+		pet.call("let_be")
 	_panel = _PANEL.new()
 	_layer.add_child(_panel)
 	if _spot == _BARROW:
@@ -362,6 +375,11 @@ func _show(plot: int) -> void:
 		])
 		var planted := int(plant.get("kind", kind))
 		var wilted := bool(plant.get("wilted", false))
+		if _VISIT.visiting():
+			if planted != 2 and not wilted:
+				_panel.choice("Water", _water.bind(plot))
+			_panel.choice("Close", _close)
+			return
 		if planted != 2:
 			if not wilted:
 				_panel.choice("Water", _water.bind(plot))
@@ -470,6 +488,15 @@ func _dig(plot: int) -> void:
 
 
 func _water(plot: int) -> void:
+	if _VISIT.visiting():
+		var plant: Dictionary = _GARDEN.plots(_estate)[plot]
+		if plant.is_empty():
+			_close()
+			return
+		var said := _GARDEN.water_for(plant)
+		ToonNet.home_act(_VISIT.owner_peer(), "water", {"plot": plot, "power": _GARDEN.can_power()})
+		_result("Garden", said)
+		return
 	var line := _GARDEN.water(_estate, plot)
 	_dress(plot)
 	_result("Garden", line, plot)

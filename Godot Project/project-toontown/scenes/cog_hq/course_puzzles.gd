@@ -6,6 +6,7 @@ extends Node
 ## door opens either way, matching the server. A battle blocker waits on its cell.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SLIDE := "res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg"
 const _WILD := 8
 const _BOMB := 7
@@ -91,7 +92,10 @@ func _ready() -> void:
 		for item in (spec as Dictionary).get("entities", []):
 			if item is Dictionary:
 				_add(piece, piece_index, item)
+	# Everyone on the course gets the same hedges.
+	seed(_TRIPS.floor_seed("bossbot_course.tscn"))
 	_prepare_mazes(host)
+	randomize()
 	_layer = CanvasLayer.new()
 	_layer.name = "CourseGames"
 	_layer.layer = 28
@@ -112,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	var here := Vector3.ZERO
 	if toon.has_method("battle_point"):
 		here = toon.call("battle_point")
+	_poll_shared()
 	_poll_doors(here, delta)
 	_poll_blockers()
 	_poll_mazes(toon, here, delta)
@@ -140,6 +145,30 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 			_greens.append({
 				"id": ent_id, "piece": piece_index, "node": node, "spec": spec, "done": false,
 			})
+
+
+## A challenge one Toon beats is beaten for the group. Anyone still playing it
+## shares the win.
+func _poll_shared() -> void:
+	var marks := _TRIPS.marks()
+	if marks.is_empty():
+		return
+	for kind: String in ["mole", "green"]:
+		for item in (_moles if kind == "mole" else _greens):
+			if bool(item["done"]) or not marks.has(_game_key(item)):
+				continue
+			if not _active.is_empty() and is_same(_active.get(kind), item):
+				if kind == "mole":
+					_finish_mole(true)
+				else:
+					_finish_green(true)
+				continue
+			item["done"] = true
+			_fire(int(item["piece"]), int(item["id"]))
+
+
+func _game_key(item: Dictionary) -> String:
+	return "game:%d:%d" % [int(item["piece"]), int(item["id"])]
 
 
 func _poll_starts(toon: Node, here: Vector3) -> void:
@@ -300,6 +329,8 @@ func _whack(index: int) -> void:
 func _finish_mole(won: bool) -> void:
 	var mole: Dictionary = _active["mole"]
 	mole["done"] = true
+	if won:
+		_TRIPS.mark(_game_key(mole), true)
 	var toon: Node = _active["toon"]
 	_close_panel()
 	if toon != null:
@@ -488,6 +519,8 @@ func _whites(grid: PackedInt32Array) -> int:
 func _finish_green(won: bool) -> void:
 	var green: Dictionary = _active["green"]
 	green["done"] = true
+	if won:
+		_TRIPS.mark(_game_key(green), true)
 	var toon: Node = _active["toon"]
 	var left := maxi(int(floor(float(_active.get("left", 0.0)))), 0)
 	_close_panel()

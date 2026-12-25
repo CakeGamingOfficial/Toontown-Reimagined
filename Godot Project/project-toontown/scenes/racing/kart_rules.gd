@@ -28,6 +28,13 @@ const PERIOD_BONUS: Array[int] = [10, 100, 1000]
 const QUAL_NEED: Array[int] = [1, 10, 100]
 const WIN_NEED: Array[int] = [1, 10, 100]
 const CIRCUIT_NEED: Array[int] = [1, 5, 25]
+## Grand Prix. Three races, and the points decide who won all of it.
+const CIRCUIT_POINTS: Array[int] = [10, 8, 6, 4]
+## The next race starts by itself after this long on the results.
+const NEXT_WAIT := 30.0
+## DelayEndCircuitRace. The last race's results are read before the final ones.
+const FINAL_WAIT := 10.0
+const _CIRCUITS: Array = [[0, 20, 40], [1, 21, 41], [60, 62, 64], [61, 63, 65]]
 
 const TRACK_IDS: Array[int] = [0, 1, 20, 21, 40, 41, 60, 61, 62, 63, 64, 65]
 
@@ -197,6 +204,19 @@ static func next_track(previous: int, genre_name: String, pad_index: int) -> Dic
 		var index := pair.find(previous) + 1
 		track_id = int(pair[index % pair.size()])
 	return {"track": track_id, "type": race_type, "laps": LAPS}
+
+
+## getCircuitLoop. The series starts on the track the tunnel was showing.
+static func circuit_loop(track_id: int) -> Array:
+	for loop: Array in _CIRCUITS:
+		var at := loop.find(track_id)
+		if at >= 0:
+			return loop.slice(at) + loop.slice(0, at)
+	return [track_id]
+
+
+static func circuit_points(place: int) -> int:
+	return CIRCUIT_POINTS[clampi(place - 1, 0, CIRCUIT_POINTS.size() - 1)]
 
 
 static func track_index(track_id: int) -> int:

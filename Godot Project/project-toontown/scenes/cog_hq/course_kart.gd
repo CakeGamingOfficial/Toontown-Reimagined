@@ -7,6 +7,7 @@ extends Node
 ## The President's cart returns to the country club.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COURSE := "res://scenes/cog_hq/bossbot_course.tscn"
 const _CLUB := "res://scenes/cog_hq/bossbot_country_club.tscn"
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
@@ -16,6 +17,8 @@ const _REACH := 6.0
 const _COUNTDOWN := 15.0
 const _BOARD := 1.0
 const _EXIT := 1.0
+## How long the kart waits for the server to say which trip this is.
+const _ANSWER := 5.0
 
 var _karts: Array[Node3D] = []
 var _kart: Node3D
@@ -95,6 +98,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _kart != null and bool(_kart.get_meta("outside")):
+			_left = _TRIPS.seconds_left("course", int(_kart.get_meta("course", 0)), _left)
 		_stand()
 		_show_clock(true)
 		if _left <= 0.0:
@@ -216,6 +221,8 @@ func _begin(kart: Node3D) -> void:
 	_age = 0.0
 	_from = BoardingParty.approach(toon, kart.global_position + Vector3(0.0, 1.4, 0.0))
 	toon.call("hold_for_battle", true)
+	if bool(kart.get_meta("outside")):
+		_TRIPS.seat("course", int(kart.get_meta("course", 0)))
 
 
 func _seat() -> Vector3:
@@ -250,15 +257,20 @@ func _depart() -> void:
 		return
 	_show_clock(false)
 	if bool(_kart.get_meta("outside")):
-		var shared := BoardingParty.roll()
-		if shared.is_empty():
-			_RUN.begin(int(_kart.get_meta("course", 0)))
+		var which := int(_kart.get_meta("course", 0))
+		var seat := _TRIPS.seated("course", which)
+		if seat.is_empty() and _age < _COUNTDOWN + _ANSWER:
+			return
+		_phase = "gone"
+		if seat.is_empty():
+			_RUN.begin(which)
 		else:
-			_RUN.begin_at(int(_kart.get_meta("course", 0)), int(shared.get("layout", 0)))
+			_RUN.begin_at(which, int(seat["layout"]))
 		var course_names: PackedStringArray = ["The Front Three", "The Middle Six", "The Back Nine"]
 		_SUMMARY.start(course_names[_RUN.course])
 		ToonLoading.change_to(_COURSE)
 		return
+	_phase = "gone"
 	if bool(_kart.get_meta("exit")):
 		_RUN.trip = "out"
 		await _SUMMARY.present()

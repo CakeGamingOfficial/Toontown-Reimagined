@@ -70,6 +70,8 @@ static var lap_total := 3
 static var return_point := Vector3.ZERO
 static var return_heading := 0.0
 static var armed := false
+## Which race of a Grand Prix this is. The deposit is only taken on the first.
+static var leg := 0
 
 var _points: PackedVector3Array = PackedVector3Array()
 var _kart: CharacterBody3D
@@ -130,15 +132,19 @@ var _pose_left := 0.0
 var _event_seq := 0
 var _loot_seq := 0
 var _remotes: Dictionary = {}
+var _moving_on := false
+var _gone := false
+var _paid := false
 
 
-static func launch(which: int, kind: int, laps: int, point: Vector3, heading: float) -> void:
+static func launch(which: int, kind: int, laps: int, point: Vector3, heading: float, which_leg: int = 0) -> void:
 	track_id = which
 	race_type = kind
 	lap_total = laps
 	return_point = point
 	return_heading = heading
 	armed = true
+	leg = which_leg
 	ToonLoading.change_to(_SCENE)
 
 
@@ -147,7 +153,7 @@ func _ready() -> void:
 		_leave()
 		return
 	armed = false
-	var fee := _RULES.entry_fee(track_id, race_type)
+	var fee := _RULES.entry_fee(track_id, race_type) if leg == 0 else 0
 	if _GARAGE.tickets() < fee:
 		_leave()
 		return
@@ -753,7 +759,7 @@ func _end(finished: bool, reason: String) -> void:
 		ToonNet.race_act("finish", {"time": _clock})
 		var place := _RACES.my_place()
 		var waits := 0
-		while place <= 0 and waits < 20 and is_inside_tree():
+		while place <= 0 and waits < 60 and is_inside_tree():
 			await get_tree().create_timer(0.05).timeout
 			place = _RACES.my_place()
 			waits += 1
@@ -761,8 +767,11 @@ func _end(finished: bool, reason: String) -> void:
 			place = _standing()
 		var racers: int = _RACES.entered(_RACES.mine())
 		var qualified := _clock <= _RULES.qualifying(track_id)
-		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers)
+		var row := _RACES.my_finish()
+		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers, int(row.get("bonus", 0)))
 		result["place"] = place
+		result["points"] = row.get("points", [])
+		result["total"] = float(row.get("total", _clock))
 	if not is_inside_tree():
 		return
 	if not reason.is_empty():
@@ -783,11 +792,10 @@ func _show_results(result: Dictionary) -> void:
 	_results = _RESULTS.new()
 	_hud_root.get_parent().add_child(_results)
 	_results.setup(track_id, race_type, racers, result)
-	_results.closed.connect(_leave)
+	_results.closed.connect(_after_results)
 	var style := ToonRoster.selected_style()
 	var tickets := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
-	ToonNet.race_act("prize", {"tickets": tickets})
-	_results.place_racer(int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, true)
+	_results.place_racer(ToonNet.peer_id(), int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, result.get("points", []), float(result.get("total", _clock)), true)
 	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_1.ogg")
 
 
@@ -810,13 +818,40 @@ func _sync_results(race: Dictionary) -> void:
 		var qualified := seconds <= _RULES.qualifying(track_id)
 		var tickets := 0
 		if qualified:
-			tickets = fee + _RULES.winnings_for(place, _RACES.entered(race), fee, race_type, true)
-		tickets = int(racer.get("tickets", tickets))
+			if race_type != _RULES.CIRCUIT:
+				tickets = fee + _RULES.winnings_for(place, _RACES.entered(race), fee, race_type, true)
+			tickets += int(racer.get("bonus", 0))
 		var dressed: Variant = racer.get("style", {})
 		var style: ToonStyle = null
 		if dressed is Dictionary and not (dressed as Dictionary).is_empty():
 			style = ToonStyle.from_dict(dressed)
-		_results.place_racer(place, String(racer.get("name", "Toon")), style, seconds, tickets, false)
+		_results.place_racer(int(racer.get("peer", 0)), place, String(racer.get("name", "Toon")), style, seconds, tickets, racer.get("points", []), float(racer.get("total", seconds)), false)
+	if race_type != _RULES.CIRCUIT or not bool(race.get("over", false)):
+		return
+	var final_rows: Array = race.get("final", [])
+	if final_rows.is_empty():
+		_results.leg_over(int(race.get("legs_left", 0)))
+	elif not _paid:
+		_paid = true
+		_results.circuit_over(final_rows, _GARAGE.finish_circuit(_RACES.my_final()))
+
+
+func _after_results() -> void:
+	if race_type == _RULES.CIRCUIT and int(_RACES.mine().get("legs_left", 0)) > 0:
+		ToonNet.race_act("next", {})
+		return
+	_leave()
+
+
+## sendToonsToNextCircuitRace. The district has moved everyone to the next track.
+func _next_leg(race: Dictionary) -> bool:
+	if _moving_on:
+		return true
+	if int(race.get("leg", 0)) <= leg:
+		return false
+	_moving_on = true
+	launch(int(race.get("track", 0)), race_type, int(race.get("laps", lap_total)), return_point, return_heading, int(race.get("leg", 0)))
+	return true
 
 
 func _lift_iris() -> void:
@@ -1498,7 +1533,7 @@ func _send_pose(delta: float) -> void:
 
 func _sync_race() -> void:
 	var race := _RACES.mine()
-	if race.is_empty():
+	if race.is_empty() or _next_leg(race):
 		return
 	_apply_events(race)
 	_apply_loot(race)
@@ -1866,7 +1901,15 @@ func _leave_early() -> void:
 	_leave()
 
 
+## Any other way off the track, such as a teleport, still has to free the
+## racers who are waiting on this one.
+func _exit_tree() -> void:
+	if not _moving_on and not _gone:
+		ToonNet.race_act("exit", {})
+
+
 func _leave() -> void:
+	_gone = true
 	ToonNet.race_act("exit", {})
 	var pads = load("res://scenes/racing/speedway_racing.gd")
 	pads.park_return(return_point, return_heading)

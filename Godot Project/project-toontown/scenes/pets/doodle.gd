@@ -22,6 +22,30 @@ const _EYE_ORDER := {"eyeWhites": 1, "leftPupil": 2, "rightPupil": 2, "leftHighl
 const _LIDDED := ["leftPupil", "rightPupil", "leftHighlight", "rightHighlight"]
 const _STAND := 2.2
 const _NEAR := 1.5
+## PetConstants and PetGoalMgr. Every second and a half the doodle weighs
+## wandering against going to see each Toon it has noticed. What it is already
+## doing counts a little extra, and that wears off over a minute.
+const _THINK := 1.5
+const _NOTICES := 3
+const _KEEP_ON := 1.3
+const _KEEP_FOR := 60.0
+const _HUNGRY := 1.2
+const _LIKED := 1.2
+const _LIKED_FOR := 7.0
+## PetChase stops this far off, and only walks once it is nearly facing the way.
+const _STOP := 5.0
+const _TURN := TAU
+const _FACING := 0.35
+const _PACE := 12.0
+const _SAD_PACE := 3.6
+const _EARSHOT := 30.0
+## SpeedChat's pet phrases, from PetObserve.
+const _HEARD := {
+	"here boy!": "come", "here girl!": "come", "follow me!": "come", "follow me.": "come",
+	"stay.": "stay", "stay here!": "stay", "wait here.": "stay",
+	"good boy!": "praise", "good girl!": "praise", "nice doodle.": "praise",
+	"please don't bother me.": "away",
+}
 
 static var _parts: Array = []
 static var _clips: PackedByteArray = PackedByteArray()
@@ -30,6 +54,8 @@ static var _textures: Dictionary = {}
 
 var gui := false
 var remote := false
+## The player whose doodle this is, when it is somebody else's.
+var peer := 0
 var _owner_body: Node3D
 var _rows: Array = []
 var _mood: Dictionary = {}
@@ -41,7 +67,18 @@ var _act_left := 0.0
 var _act_heal := 0
 var _called := 0.0
 var _want := ""
-var _going := false
+var _caller: Node3D
+var _goal := ""
+var _goal_body: Node3D
+var _goal_age := 0.0
+var _mode := ""
+var _focus: Node3D
+var _think_left := 0.0
+var _liked: Dictionary = {}
+var _spot := Vector3.ZERO
+var _spot_left := 0.0
+var _bumped := false
+var _stuck := 0.0
 var _home_slot := -1
 var _said := ""
 var _panel: CanvasLayer
@@ -107,6 +144,7 @@ func _ready() -> void:
 	tag.visible = false
 	add_child(tag)
 	if not gui:
+		add_to_group("doodles")
 		_add_shadow()
 	_pose()
 
@@ -163,7 +201,16 @@ func follow(body: Node3D) -> void:
 	_home_slot = _KENNEL.slot()
 	global_position = body.global_position + back * _STAND
 	global_position.y = body.global_position.y
+	_caller = body
+	_goal = "chase"
+	_goal_body = body
+	_mode = "chase"
+	_focus = body
+	_like(body)
 	_load_life()
+	var net := ToonNet.live()
+	if net != null and not net.home_note.is_connected(_on_note):
+		net.home_note.connect(_on_note)
 
 
 func hold_trick(clip: String, elapsed: float, reverse := false, start_frame := 0) -> void:
@@ -212,50 +259,225 @@ func _follow(delta: float) -> void:
 	if _owner_body == null or not is_instance_valid(_owner_body):
 		_clip = "neutral"
 		return
-	var unhappy: bool = _LIFE.unhappy(_mood, _rows)
-	var offset := _owner_body.global_position - global_position
-	offset.y = 0.0
-	var distance := offset.length()
-	var called := _called > 0.0
-	var left := distance - (_NEAR if called else _STAND)
-	if left < 0.05:
-		_going = false
-	elif called or left > 0.7:
-		_going = true
-	if called:
-		_called -= delta
-		if not _going:
-			_called = 0.0
-			_look_along(offset)
-			var want := _want
-			_want = ""
-			if want == "scratch":
-				scratch()
-			elif want == "feed":
-				feed()
-			if _act_left > 0.0:
-				_stand(delta)
-				return
-		elif _called <= 0.0:
-			_want = ""
-	if _going:
-		var pace := 3.6 if unhappy else 12.0
-		if left > 6.0:
-			_clip = "run"
-			pace *= 1.6
-		else:
-			_clip = "walkHappy" if _LIFE.dominant(_mood, _rows) == "excitement" else "walk"
-			if unhappy:
-				_clip = "sadwalk"
-		if called:
-			pace = 20.0
-		global_position += offset.normalized() * minf(pace * delta, left)
-		_look_along(offset)
+	if _called > 0.0 and is_instance_valid(_caller):
+		_answer(delta)
 	else:
-		_clip = "happy" if _LIFE.contented(_mood, _rows) and _LIFE.dominant(_mood, _rows) != "neutral" else "neutral"
-		if unhappy:
-			_clip = "sad"
+		_called = 0.0
+		_think(delta)
+		if _mode == "chase" and is_instance_valid(_focus):
+			_pursue(delta)
+		elif _mode == "stay":
+			_idle()
+		else:
+			_roam(delta)
 	_stand(delta)
+
+
+## Called over, or fetching a treat. It comes straight here, whatever is in the way.
+func _answer(delta: float) -> void:
+	var offset := _caller.global_position - global_position
+	offset.y = 0.0
+	var left := offset.length() - _NEAR
+	_called -= delta
+	if left < 0.05:
+		_called = 0.0
+		_look_along(offset)
+		var want := _want
+		_want = ""
+		if want == "scratch":
+			_scratched()
+		elif want == "feed":
+			feed()
+		elif want == "eat":
+			_eat()
+		if _act_left <= 0.0:
+			_idle()
+		return
+	if _called <= 0.0:
+		_want = ""
+	_clip = "run" if left > 6.0 else _walk_clip()
+	global_position += offset.normalized() * minf(20.0 * delta, left)
+	_look_along(offset)
+
+
+func _idle() -> void:
+	_clip = "happy" if _LIFE.contented(_mood, _rows) and _LIFE.dominant(_mood, _rows) != "neutral" else "neutral"
+	if _LIFE.unhappy(_mood, _rows):
+		_clip = "sad"
+
+
+func _walk_clip() -> String:
+	if _LIFE.unhappy(_mood, _rows):
+		return "sadwalk"
+	return "walkHappy" if _LIFE.dominant(_mood, _rows) == "excitement" else "walk"
+
+
+## PetGoalMgr.updatePriorities.
+func _think(delta: float) -> void:
+	_goal_age += delta
+	_think_left -= delta
+	if _goal == "chase" and not is_instance_valid(_goal_body):
+		_goal = ""
+		_think_left = 0.0
+	if _think_left > 0.0:
+		return
+	_think_left = _THINK
+	var best := -1.0
+	var choices: Array = []
+	if _goal != "":
+		best = _worth(_goal, _goal_body) * lerpf(_KEEP_ON, 1.0, minf(_goal_age / _KEEP_FOR, 1.0))
+		choices = [[_goal, _goal_body]]
+	var goals: Array = [["wander", null]]
+	for body in _company():
+		goals.append(["chase", body])
+	for goal: Array in goals:
+		var worth := _worth(goal[0], goal[1])
+		if worth > best:
+			best = worth
+			choices = [goal]
+		elif worth == best:
+			choices.append(goal)
+	var chosen: Array = choices.pick_random()
+	if chosen[0] == _goal and chosen[1] == _goal_body:
+		return
+	_goal = chosen[0]
+	_goal_body = chosen[1]
+	_goal_age = 0.0
+	_set_mode(_goal, _goal_body)
+
+
+func _set_mode(mode: String, body: Node3D) -> void:
+	_mode = mode
+	_focus = body
+	_spot_left = 0.0
+	_stuck = 0.0
+
+
+func _worth(goal: String, body: Node3D) -> float:
+	var worth := 1.0
+	if goal != "chase" or not is_instance_valid(body):
+		return worth
+	if _LIFE.dominant(_mood, _rows) == "hunger":
+		worth *= _HUNGRY
+	if Time.get_ticks_msec() / 1000.0 - float(_liked.get(body.get_instance_id(), -100.0)) < _LIKED_FOR:
+		worth *= _LIKED
+	return worth
+
+
+## Its own Toon always, and the nearest of the others.
+func _company() -> Array[Node3D]:
+	var others: Array[Node3D] = []
+	for remotes in get_tree().get_nodes_in_group("remote_toons"):
+		for actor in remotes.call("people"):
+			others.append(actor)
+	others.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	var found: Array[Node3D] = [_owner_body]
+	for body in others:
+		if found.size() < _NOTICES:
+			found.append(body)
+	return found
+
+
+func _like(body: Node3D) -> void:
+	if body != null:
+		_liked[body.get_instance_id()] = Time.get_ticks_msec() / 1000.0
+
+
+func _pursue(delta: float) -> void:
+	if _steer(_focus.global_position, delta):
+		_stuck = 0.0
+		return
+	if not _bumped:
+		return
+	# PetUnstick. Something is between them, so it noses about for a way round.
+	_bumped = false
+	_stuck += delta
+	if _stuck > 1.0:
+		_set_mode("wander", null)
+
+
+## PetWander. A spot somewhere ahead, then a wait that depends on how far it was.
+func _roam(delta: float) -> void:
+	_spot_left -= delta
+	if _spot_left <= 0.0:
+		var far := _bell(3.0, 30.0)
+		var turn := deg_to_rad(_bell(-135.0, 135.0))
+		if _bumped:
+			_bumped = false
+			turn += PI
+		_spot = global_position + Vector3.FORWARD.rotated(Vector3.UP, rotation.y + turn) * far
+		_spot_left = far / _pace() * randf_range(1.2, 3.0)
+	var was := _bumped
+	_steer(_spot, delta)
+	if _bumped and not was:
+		_spot = global_position
+		_spot_left *= 0.5
+
+
+## normalDistrib: a bell curve that never leaves the range.
+func _bell(low: float, high: float) -> float:
+	for _try in 20:
+		var pick := randfn((low + high) * 0.5, (high - low) / 6.0)
+		if pick >= low and pick <= high:
+			return pick
+	return (low + high) * 0.5
+
+
+func _pace() -> float:
+	return _SAD_PACE if _LIFE.unhappy(_mood, _rows) else _PACE
+
+
+## PetChase. Turns to face the target, and walks once it nearly does.
+func _steer(target: Vector3, delta: float) -> bool:
+	var offset := target - global_position
+	offset.y = 0.0
+	var far := offset.length()
+	if far <= _STOP:
+		_idle()
+		return true
+	var wanted := atan2(-offset.x, -offset.z)
+	var off := angle_difference(rotation.y, wanted)
+	rotation.y += clampf(off, -_TURN * delta, _TURN * delta)
+	_clip = _walk_clip()
+	if absf(off) > _FACING:
+		return true
+	var step := Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * minf(_pace() * delta, far - _STOP)
+	if _blocked(step):
+		_bumped = true
+		_idle()
+		return false
+	global_position += step
+	return true
+
+
+## A wall ahead, a drop it can't climb back from, or the edge of the yard.
+func _blocked(step: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var ahead := step.normalized()
+	var chest := global_position + Vector3.UP * 1.2
+	var ray := PhysicsRayQueryParameters3D.create(chest, chest + ahead * 1.6, _walls(), _own_shape())
+	var hit := space.intersect_ray(ray)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y < 0.5:
+		return true
+	var toe := global_position + ahead * 1.2 + Vector3.UP * 2.0
+	ray = PhysicsRayQueryParameters3D.create(toe, toe + Vector3.DOWN * 40.0, _walls(), _own_shape())
+	hit = space.intersect_ray(ray)
+	if hit.is_empty():
+		return true
+	var ground := maxf((hit["position"] as Vector3).y, _water_at(toe))
+	return absf(ground - global_position.y) > 2.0
+
+
+func _walls() -> int:
+	return (_owner_body as CollisionObject3D).collision_mask if _owner_body is CollisionObject3D else 1
+
+
+func _own_shape() -> Array[RID]:
+	var skip: Array[RID] = []
+	if _owner_body is CollisionObject3D:
+		skip.append((_owner_body as CollisionObject3D).get_rid())
+	return skip
 
 
 func _look_along(offset: Vector3) -> void:
@@ -263,32 +485,27 @@ func _look_along(offset: Vector3) -> void:
 		look_at(global_position + offset, Vector3.UP)
 
 
-## Keeps the doodle's feet on the ground when its toon jumps or climbs a step.
+## Keeps the doodle's feet on the ground. In the pond it paddles on top.
 func _stand(delta: float) -> void:
-	var height := _owner_body.global_position.y
-	var floor_y := height
-	var mask := 1
-	var skip: Array[RID] = []
-	if _owner_body is CollisionObject3D:
-		mask = (_owner_body as CollisionObject3D).collision_mask
-		skip.append((_owner_body as CollisionObject3D).get_rid())
-	var top := global_position
-	top.y = maxf(global_position.y, minf(height, global_position.y + 4.0)) + 1.5
-	var ray := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 40.0, mask, skip)
+	var top := global_position + Vector3.UP * 2.0
+	if _called > 0.0:
+		# It cuts straight across, so it may have a bank to climb.
+		top.y = maxf(global_position.y, minf(_caller.global_position.y, global_position.y + 4.0)) + 1.5
+	var ray := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 40.0, _walls(), _own_shape())
 	var found := get_world_3d().direct_space_state.intersect_ray(ray)
+	var floor_y := global_position.y
 	if not found.is_empty():
 		floor_y = (found["position"] as Vector3).y
-	if _owner_swims():
-		floor_y = maxf(floor_y, height)
+	floor_y = maxf(floor_y, _water_at(global_position))
 	global_position.y = lerpf(global_position.y, floor_y, 1.0 - exp(-14.0 * delta))
 
 
-func _owner_swims() -> bool:
-	var host := get_parent().get_node_or_null("PlaygroundToon")
-	if host == null:
-		return false
-	var actor: Variant = host.get("_player")
-	return actor is Object and is_instance_valid(actor) and (actor as Object).has_method("under_water") and bool((actor as Object).call("under_water"))
+func _water_at(at: Vector3) -> float:
+	for box in ToonActor._water_planes(self):
+		if at.x >= box.position.x and at.x <= box.end.x and at.z >= box.position.z and at.z <= box.end.z:
+			# Shoulders out of the water.
+			return box.end.y - 0.9
+	return -INF
 
 
 func _apply_dna() -> void:
@@ -653,11 +870,16 @@ func ask_trick(trick_id: int) -> void:
 func feed() -> void:
 	if remote or gui or _act_left > 0.0:
 		return
+	_caller = _owner_body
 	if _owner_body != null and _away() > 4.0:
 		_fetch("feed")
 		return
 	if not _BEANS.take_beans(1, true):
 		return
+	_eat()
+
+
+func _eat() -> void:
 	_mood = _LIFE.nudge(_mood, {
 		"affection": 0.35, "anger": -0.07, "boredom": -0.5, "excitement": 0.5,
 		"fatigue": -0.2, "hunger": -0.5, "loneliness": -0.08, "playfulness": 0.1,
@@ -676,9 +898,14 @@ func feed() -> void:
 func scratch() -> void:
 	if remote or gui or _act_left > 0.0:
 		return
+	_caller = _owner_body
 	if _owner_body != null and _away() > 2.0:
 		_fetch("scratch")
 		return
+	_scratched()
+
+
+func _scratched() -> void:
 	_mood = _LIFE.nudge(_mood, {
 		"affection": 0.45, "anger": -0.1, "boredom": -0.8, "excitement": 0.5,
 		"fatigue": -0.25, "loneliness": -0.2, "playfulness": 0.1,
@@ -690,25 +917,97 @@ func scratch() -> void:
 
 
 func _away() -> float:
-	var offset := _owner_body.global_position - global_position
+	var offset := _caller.global_position - global_position
 	offset.y = 0.0
 	return offset.length()
 
 
 ## Too far away to reach. The doodle comes over first, then gets its treat.
 func _fetch(what: String) -> void:
-	call_over()
+	_come_to(_caller)
 	_want = what
 
 
 func call_over() -> void:
-	if remote or gui:
-		return
+	if not remote and not gui:
+		_come_to(_owner_body)
+
+
+func _come_to(body: Node3D) -> void:
+	_caller = body
+	_like(body)
+	_set_mode("chase", body)
 	_want = ""
 	_called = 6.0
 	_acts.clear()
 	_act_left = 0.0
 	_hide_panel()
+
+
+## Its Toon is busy with the garden.
+func let_be() -> void:
+	if _mode == "chase" and _focus == _owner_body:
+		_set_mode("wander", null)
+
+
+## What a Toon says from the SpeedChat menu reaches every doodle nearby. A trick
+## is for the closest one.
+static func hear(host: Node, body: Node3D, text: String, trick: int) -> void:
+	var what := "trick" if trick >= 0 else String(_HEARD.get(text.strip_edges().to_lower(), ""))
+	if what == "" or host == null:
+		return
+	var near: Array[Node3D] = []
+	for node in host.get_tree().get_nodes_in_group("doodles"):
+		var pet := node as Node3D
+		if pet.visible and (pet.get("_owner_body") != null or int(pet.get("peer")) > 0) and pet.global_position.distance_to(body.global_position) <= _EARSHOT:
+			near.append(pet)
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(body.global_position) < b.global_position.distance_squared_to(body.global_position))
+	if what == "trick":
+		near = near.slice(0, 1)
+	for pet in near:
+		if int(pet.get("peer")) > 0:
+			ToonNet.home_act(int(pet.get("peer")), "pet", {"what": what, "trick": trick})
+		else:
+			pet.call("listen", what, body, trick)
+
+
+## Somebody visiting, or being visited, wants this doodle.
+func _on_note(from: int, kind: String, state: Dictionary) -> void:
+	if kind != "pet" or remote or gui:
+		return
+	for remotes in get_tree().get_nodes_in_group("remote_toons"):
+		var body := remotes.call("actor_for", from) as Node3D
+		if body != null:
+			listen(String(state.get("what", "")), body, int(state.get("trick", -1)))
+			return
+
+
+func listen(what: String, who: Node3D, trick: int = -1) -> void:
+	if _act_left > 0.0:
+		return
+	if what in ["feed", "scratch", "call"]:
+		_come_to(who)
+		if what == "feed":
+			# The guest has already paid the jellybean.
+			_want = "eat"
+		elif what == "scratch":
+			_want = "scratch"
+		return
+	if what in ["come", "stay", "praise", "trick"]:
+		_like(who)
+		_mood = _LIFE.nudge(_mood, {
+			"boredom": -0.85, "restlessness": -0.1, "playfulness": 0.2, "loneliness": -0.4,
+			"sadness": -0.1, "fatigue": -0.05, "excitement": 0.05, "anger": -0.05,
+		})
+	if what == "come":
+		_set_mode("chase", who)
+	elif what == "stay":
+		_set_mode("stay", who)
+	elif what == "away" and _focus == who:
+		_set_mode("wander", null)
+	elif what == "trick":
+		ask_trick(trick)
 
 
 func _begin(steps: Array, heal: int) -> void:
@@ -770,7 +1069,7 @@ func _toon_body(node: Node) -> Node3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if remote or gui or not (event is InputEventMouseButton):
+	if gui or (remote and peer <= 0) or not visible or not (event is InputEventMouseButton):
 		return
 	var click := event as InputEventMouseButton
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
@@ -814,9 +1113,25 @@ func _toggle_panel() -> void:
 	_panel.add_child(box)
 	var view := get_viewport().get_visible_rect().size
 	box.position = Vector2(view.x - 180.0, view.y * 0.35)
-	_life_button(column, "Feed", feed, _BEANS.pouch() + _BEANS.bank() <= 0)
+	var broke: bool = _BEANS.pouch() + _BEANS.bank() <= 0
+	if remote:
+		_life_button(column, "Feed", _ask_owner.bind("feed"), broke)
+		_life_button(column, "Scratch", _ask_owner.bind("scratch"))
+		_life_button(column, "Call", _ask_owner.bind("call"))
+		return
+	_life_button(column, "Feed", feed, broke)
 	_life_button(column, "Scratch", scratch)
 	_life_button(column, "Call", call_over)
+
+
+## Somebody else's doodle lives in their game, so that is where it is asked.
+func _ask_owner(what: String) -> void:
+	_hide_panel()
+	if not _clip in ["neutral", "happy", "sad", "walk", "walkHappy", "sadwalk", "run"]:
+		return
+	if what == "feed" and not _BEANS.take_beans(1, true):
+		return
+	ToonNet.home_act(peer, "pet", {"what": what})
 
 
 func _life_button(column: VBoxContainer, text: String, action: Callable, off := false) -> void:

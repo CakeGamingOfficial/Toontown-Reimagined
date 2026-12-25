@@ -9,6 +9,7 @@ extends RefCounted
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
 const _FILE := "res://assets/estate/furniture/house_catalog.json"
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _DIR := "res://assets/estate/furniture/"
 const _SLOTS: PackedStringArray = [
 	"windowcut_a", "windowcut_b", "windowcut_c", "windowcut_d", "windowcut_e", "windowcut_f",
@@ -63,22 +64,7 @@ static func place(host: Node) -> void:
 	if not _LAYOUT.known():
 		_LAYOUT.seed(_grid(owned_of("furniture")))
 	_LAYOUT.seed_starters(house_rows)
-	var tokens := owned_furniture()
-	for token in tokens:
-		var spot: Dictionary = _LAYOUT.spot(token)
-		if spot.is_empty():
-			continue
-		var model := make(item_id(token))
-		if model == null:
-			continue
-		model.name = token.replace(":", "_")
-		model.set_meta("token", token)
-		model.position = Vector3(float(spot.get("x", 0.0)), maxf(float(spot.get("y", 0.02)), 0.0), float(spot.get("z", 0.0)))
-		model.rotation.y = deg_to_rad(float(spot.get("h", 0.0)))
-		model.rotation.z = deg_to_rad(float(spot.get("r", 0.0)))
-		root.add_child(model)
-		make_solid(model)
-	refresh_billboards(host)
+	_stock(host, root)
 	var slots := PackedStringArray()
 	if _LAYOUT.has_windows():
 		slots = _LAYOUT.windows()
@@ -96,6 +82,40 @@ static func place(host: Node) -> void:
 		if index >= _SLOTS.size() or slots[index].is_empty():
 			continue
 		fill_window(host, index, slots[index])
+
+
+## A guest sees the owner move things. Everything is put down again where the
+## owner's card says it goes.
+static func refill(host: Node) -> void:
+	var root := host.get_node_or_null("OrderedFurniture") as Node3D if host != null else null
+	if root == null:
+		place(host)
+		return
+	for piece in root.get_children():
+		piece.free()
+	_stock(host, root)
+	var slots := _LAYOUT.windows()
+	for index in _SLOTS.size():
+		fill_window(host, index, slots[index] if index < slots.size() else "")
+
+
+static func _stock(host: Node, root: Node3D) -> void:
+	var tokens := owned_furniture()
+	for token in tokens:
+		var spot: Dictionary = _LAYOUT.spot(token)
+		if spot.is_empty():
+			continue
+		var model := make(item_id(token))
+		if model == null:
+			continue
+		model.name = token.replace(":", "_")
+		model.set_meta("token", token)
+		model.position = Vector3(float(spot.get("x", 0.0)), maxf(float(spot.get("y", 0.02)), 0.0), float(spot.get("z", 0.0)))
+		model.rotation.y = deg_to_rad(float(spot.get("h", 0.0)))
+		model.rotation.z = deg_to_rad(float(spot.get("r", 0.0)))
+		root.add_child(model)
+		make_solid(model)
+	refresh_billboards(host)
 
 
 ## Takes the bed, the bank, and the rest out of the room's model. Each keeps
@@ -170,6 +190,8 @@ static func refresh_billboards(host: Node) -> void:
 
 
 static func settle() -> void:
+	if _VISIT.visiting():
+		return
 	for token in _LAYOUT.sweep():
 		if is_starter(item_id(token)):
 			_LAYOUT.discard(token)
@@ -177,9 +199,14 @@ static func settle() -> void:
 			_CLOSET.drop_catalog(token)
 
 
+## What the owner of this house has bought from Clarabelle.
+static func bought() -> PackedStringArray:
+	return _VISIT.tokens() if _VISIT.visiting() else _CLOSET.catalog_tokens()
+
+
 ## Everything this toon can put in a house, the house's own pieces included.
 static func owned() -> PackedStringArray:
-	var tokens := _CLOSET.catalog_tokens()
+	var tokens := bought()
 	for id: String in _molds:
 		var token := "furniture:%s:0" % id
 		if not _LAYOUT.is_gone(token):
@@ -198,7 +225,7 @@ static func owned_furniture() -> PackedStringArray:
 static func owned_of(kind: String) -> PackedStringArray:
 	var tokens := PackedStringArray()
 	var prefix := kind + ":"
-	for token in _CLOSET.catalog_tokens():
+	for token in bought():
 		if token.begins_with(prefix):
 			tokens.append(token)
 	return tokens

@@ -272,13 +272,6 @@ static func take_pull(seen: int) -> Dictionary:
 	return order
 
 
-static func roll() -> Dictionary:
-	var found: Variant = my_group().get("roll", {})
-	if found is Dictionary:
-		return found
-	return {}
-
-
 func _process(delta: float) -> void:
 	if not ToonNet.is_authority():
 		return
@@ -496,14 +489,6 @@ func _board(sender: int, dest: int) -> void:
 
 func _start_pull(group: Dictionary, dest: int, delay: float) -> void:
 	preload("res://scenes/cog_hq/party_scale.gd").note_group(_members(group))
-	var info := zone_info(String(group.get("zone", "")))
-	var roll := {}
-	var kind := String(info.get("kind", ""))
-	if kind == "mint":
-		roll = {"floor": randi() % 20, "ride": _next_pull}
-	elif kind == "office" or kind == "course":
-		roll = {"layout": dest * 3 + randi() % 3}
-	group["roll"] = roll
 	group["pull"] = {
 		"token": _next_pull,
 		"dest": dest,
@@ -684,7 +669,6 @@ func _fresh(leader: int, zone: String, district: int) -> Dictionary:
 		"asked": {},
 		"dest": 0,
 		"pull": {},
-		"roll": {},
 	}
 
 

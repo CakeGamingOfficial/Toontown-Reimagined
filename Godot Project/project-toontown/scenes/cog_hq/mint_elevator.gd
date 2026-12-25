@@ -8,6 +8,7 @@ extends Node
 const _MODEL := "res://assets/cog_hq/mint/mint_elevator.glb"
 const _MINT := "res://scenes/cog_hq/cashbot_mint.tscn"
 const _YARD := "res://scenes/cog_hq/cashbot_trainyard.tscn"
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 const _OPEN_SFX := "res://assets/buildings/cog/audio/elevator_door_open.ogg"
@@ -20,6 +21,8 @@ const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
 const _REACH := 5.0
 const _COUNTDOWN := 15.0
 const _CLOSE_TIME := 2.0
+## How long the closed car waits for the server to say which trip this is.
+const _ANSWER := 5.0
 const _BOARD := 1.0
 const _BOARD_RUN := 0.75
 const _BOARD_CAM := 1.5
@@ -35,7 +38,6 @@ const _JUMP := Vector3(0.0, 0.15, 4.5)
 static var trip := ""
 static var mint_id := 12500
 static var floor_num := 0
-static var ride := 0
 
 var _cars: Array[Node3D] = []
 var _car: Node3D
@@ -121,6 +123,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _car != null:
+			_left = _TRIPS.seconds_left("mint", int(_car.get_meta("mint")), _left)
 		_show_clock(true)
 		_stand()
 		if _left <= 0.0:
@@ -231,6 +235,7 @@ func _begin_board(car: Node3D) -> void:
 	_cue = ""
 	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
 	toon.call("hold_for_battle", true)
+	_TRIPS.seat("mint", int(car.get_meta("mint")))
 	_remember_cam()
 	_slide(0.0)
 
@@ -278,20 +283,20 @@ func _depart() -> void:
 	if _car == null:
 		_release()
 		return
+	var which := int(_car.get_meta("mint"))
+	var seat := _TRIPS.seated("mint", which)
+	if seat.is_empty() and _age < _CLOSE_TIME + _ANSWER:
+		return
+	_phase = "gone"
 	trip = "in"
-	ride += 1
-	mint_id = int(_car.get_meta("mint"))
-	var shared := BoardingParty.roll()
-	floor_num = int(shared.get("floor", randi() % 20)) if not shared.is_empty() else randi() % 20
-	if not shared.is_empty():
-		ride = int(shared.get("ride", ride))
+	mint_id = which
+	floor_num = int(seat["layout"]) if not seat.is_empty() else randi() % 20
 	var mint_name := "Coin Mint"
 	if mint_id == 12600:
 		mint_name = "Dollar Mint"
 	elif mint_id == 12700:
 		mint_name = "Bullion Mint"
 	_SUMMARY.start(mint_name)
-	ToonNet.publish("mint-trip", {"mint": mint_id, "floor": floor_num, "ride": ride})
 	ToonLoading.change_to(_MINT)
 
 
@@ -300,6 +305,7 @@ func _hop_off() -> void:
 		return
 	_phase = "hop"
 	_age = 0.0
+	_TRIPS.unseat()
 	_from = _toon().call("battle_point") if _toon() != null else Vector3.ZERO
 	if _hop != null:
 		_hop.visible = false

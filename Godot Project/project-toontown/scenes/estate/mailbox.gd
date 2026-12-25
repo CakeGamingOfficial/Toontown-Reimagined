@@ -8,6 +8,7 @@ signal done
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PAPER := Color(0.98, 0.93, 0.72, 1.0)
 const _INK := Color(0.15, 0.12, 0.2, 1.0)
 const _BLUE := Color(0.18, 0.38, 0.82, 1.0)
@@ -56,7 +57,7 @@ func _find_named(node: Node, wanted: String) -> Node3D:
 func _process(_delta: float) -> void:
 	if _flag == null:
 		return
-	var raised := _CLOSET.mail_count() > 0
+	var raised := bool(_VISIT.card().get("mail", false)) if _VISIT.visiting() else _CLOSET.mail_count() > 0
 	_flag.rotation_degrees.x = 0.0 if raised else -70.0
 
 

@@ -6,37 +6,37 @@ extends RefCounted
 
 const _MAX := 500
 
-static var active := false
-static var dirty := false
+var active := false
+var dirty := false
 
-static var _hp := 0
-static var _hits := 0
-static var _helmet := -1
-static var _dizzy := false
-static var _helmet_left := -1.0
-static var _helmets: Dictionary = {}
-static var _clock := 0.0
-static var _seq := 0
-static var _line := ""
-static var _claims: Dictionary = {}
-static var _seen: Dictionary = {}
-static var _attack_left := 0.0
-static var _event: Dictionary = {}
-static var _event_seq := 0
-static var _turns: Array[int] = []
+var _hp := 0
+var _hits := 0
+var _helmet := -1
+var _dizzy := false
+var _helmet_left := -1.0
+var _helmets: Dictionary = {}
+var _clock := 0.0
+var _seq := 0
+var _line := ""
+var _claims: Dictionary = {}
+var _seen: Dictionary = {}
+var _attack_left := 0.0
+var _event: Dictionary = {}
+var _event_seq := 0
+var _turns: Array[int] = []
 
 
-static func running() -> bool:
+func running() -> bool:
 	return active
 
 
-static func take_dirty() -> bool:
+func take_dirty() -> bool:
 	var was := dirty
 	dirty = false
 	return was
 
 
-static func begin() -> void:
+func begin() -> void:
 	# A room that has just beaten him starts over. Anyone joining a live fight
 	# must not reset it.
 	if active and _hp < _MAX:
@@ -62,14 +62,14 @@ static func begin() -> void:
 	_schedule_helmet()
 
 
-static func stop() -> void:
+func stop() -> void:
 	active = false
 	dirty = true
 	_claims.clear()
 	_line = ""
 
 
-static func claim(peer: int, crane: int) -> int:
+func claim(peer: int, crane: int) -> int:
 	if not active:
 		begin()
 	if crane < 0 or crane > 3:
@@ -85,7 +85,7 @@ static func claim(peer: int, crane: int) -> int:
 	return crane
 
 
-static func tick(delta: float, peers: Array) -> Dictionary:
+func tick(delta: float, peers: Array) -> Dictionary:
 	if not active:
 		return {"live": false}
 	if _hp >= _MAX:
@@ -104,7 +104,7 @@ static func tick(delta: float, peers: Array) -> Dictionary:
 
 
 ## doNextAttack. The toons take turns. Standing up to throw ends the dizzy.
-static func _next_attack(peers: Array) -> void:
+func _next_attack(peers: Array) -> void:
 	_dizzy = false
 	dirty = true
 	for peer in peers:
@@ -126,13 +126,13 @@ static func _next_attack(peers: Array) -> void:
 		_schedule_helmet()
 
 
-static func _tell(kind: String, target: int) -> void:
+func _tell(kind: String, target: int) -> void:
 	_event_seq += 1
 	_event = {"seq": _event_seq, "kind": kind, "target": target, "seed": randi() % 100000}
 	dirty = true
 
 
-static func hit(serial: int, kind: String, impact: float, scale: float) -> void:
+func hit(serial: int, kind: String, impact: float, scale: float) -> void:
 	if not active:
 		begin()
 	if _seen.has(serial) or _hp >= _MAX:
@@ -177,7 +177,7 @@ static func hit(serial: int, kind: String, impact: float, scale: float) -> void:
 	_speak("The safe bounced off. Dizzy him with a goon first.")
 
 
-static func snapshot() -> Dictionary:
+func snapshot() -> Dictionary:
 	return {
 		"live": active,
 		"hp": _hp,
@@ -190,7 +190,7 @@ static func snapshot() -> Dictionary:
 	}
 
 
-static func _record(damage: int) -> void:
+func _record(damage: int) -> void:
 	_hp = mini(_hp + damage, _MAX)
 	_hits += 1
 	dirty = true
@@ -210,18 +210,18 @@ static func _record(damage: int) -> void:
 
 
 ## progressValue. His damage or half an hour, whichever is further along.
-static func _along() -> float:
+func _along() -> float:
 	return clampf(maxf(float(_hp) / float(_MAX), _clock / 1800.0), 0.0, 1.0)
 
 
-static func _schedule_helmet() -> void:
+func _schedule_helmet() -> void:
 	if _dizzy or _helmet >= 0:
 		return
 	_helmet_left = lerpf(45.0, 15.0, _along())
 	dirty = true
 
 
-static func _speak(text: String) -> void:
+func _speak(text: String) -> void:
 	_line = text
 	_seq += 1
 	dirty = true

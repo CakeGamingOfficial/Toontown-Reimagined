@@ -110,6 +110,16 @@ static func local_id(friend: Dictionary) -> int:
 	return 0
 
 
+static func knows(av: int) -> bool:
+	if av <= 0:
+		return false
+	var wanted := "av:%d" % av
+	for item in _mine():
+		if String((item as Dictionary).get("id", "")) == wanted:
+			return true
+	return false
+
+
 static func true_friend_of(av: int) -> bool:
 	if av <= 0:
 		return false

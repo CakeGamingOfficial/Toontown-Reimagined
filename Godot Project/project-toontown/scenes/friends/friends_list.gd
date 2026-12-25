@@ -742,47 +742,12 @@ func _ask_goto() -> void:
 	if av <= 0 or not FriendsBook.is_online(_picked):
 		_offline_notice("This only works if %s is online")
 		return
-	var where := ToonSocial.lookup(av)
-	var place := String(where.get("place", ""))
-	var party_at := place.find("?party=")
-	var other_party := false
-	if party_at >= 0:
-		var party := load("res://scenes/parties/toon_party.gd") as GDScript
-		other_party = String(party.call("party_key")) != place.substr(party_at + 7)
-		if not bool(party.call("visit_key", place.substr(party_at + 7))):
-			_show_notice("%s is at a private party." % friend_name, ["OK"], [func() -> void: _hide_dialog()])
-			return
-		place = place.substr(0, party_at)
-	if place == "":
-		_show_notice("%s went away." % friend_name, ["OK"], [func() -> void: _hide_dialog()])
+	var why: String = preload("res://scenes/friends/go_to.gd").friend(av, friend_name, _host())
+	if why != "":
+		_show_notice(why, ["OK"], [func() -> void: _hide_dialog()])
 		return
-	if int(where.get("district", -1)) != ToonNet.district_id():
-		_show_notice(
-			"%s is in the %s District." % [friend_name, String(where.get("district_name", "another"))],
-			["OK"],
-			[func() -> void: _hide_dialog()]
-		)
-		return
-	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
-	point += Vector3(3.0, 0.0, 0.0)
-	var heading := float(where.get("heading", 0.0))
-	var here := ""
-	var tree := get_tree()
-	if tree != null and tree.current_scene != null:
-		here = tree.current_scene.scene_file_path
-	if here == place and not other_party:
-		var host := _host()
-		if host != null and host.has_method("visit_friend"):
-			host.call("visit_friend", point, heading)
-			_hide_dialog()
-			_hide_card()
-			return
-	ToonSocial.visit_on = true
-	ToonSocial.visit_scene = place
-	ToonSocial.visit_point = point
-	ToonSocial.visit_heading = heading
 	_hide_dialog()
-	ToonLoading.change_to(place)
+	_hide_card()
 
 
 func _ask_whisper() -> void:

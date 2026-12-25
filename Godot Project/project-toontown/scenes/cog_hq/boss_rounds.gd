@@ -6,6 +6,7 @@ extends Node
 ## the room. Ctrl throws, grabs, or fires. Jump is Ctrl in the keybinds,
 ## so a round that has locked the toon uses that key for the round.
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _BOSS_BAR := preload("res://scenes/cog_hq/boss_bar.gd")
 ## The rounds that show his health, and the name over the bar.
@@ -1090,7 +1091,7 @@ func _hit_toon(at: Vector3) -> int:
 	if host == null:
 		return 0
 	var local := ToonNet.peer_id()
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if not node.has_meta("peer"):
 			continue
 		var peer := int(node.get_meta("peer"))
@@ -1116,7 +1117,7 @@ func _attack_target(peer: int, body: CharacterBody3D) -> Vector3:
 	if peer > 0 and peer != ToonNet.peer_id() and _boss != null:
 		var host := _boss.get_parent()
 		if host != null:
-			for node in host.find_children("", "ToonActor", true, false):
+			for node in _TRIPS.others(host):
 				if int(node.get_meta("peer", 0)) == peer and node is Node3D:
 					return (node as Node3D).global_position
 	return body.global_position
@@ -2418,7 +2419,7 @@ func _show_friend_stations() -> void:
 	for channel in ToonNet.channels("ceo-seat:"):
 		var row := ToonNet.latest(channel)
 		var peer := int(row.get("peer", 0))
-		if peer <= 0 or peer == ToonNet.peer_id():
+		if peer <= 0 or peer == ToonNet.peer_id() or not _TRIPS.boss_peers().has(peer):
 			continue
 		var station := String(row.get("station", ""))
 		var node: Node3D = null
@@ -3147,7 +3148,7 @@ func _show_remote_pies() -> void:
 		return
 	var local := _local_toon()
 	var live: Dictionary = {}
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if node == local or not node.has_meta("peer"):
 			continue
 		var actor := node as Node3D
@@ -3886,7 +3887,7 @@ func _court_toons() -> int:
 	var host := _boss.get_parent() if _boss != null else null
 	if host == null:
 		return 1
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if node.has_meta("peer"):
 			count += 1
 	return mini(count, 8)
@@ -4027,6 +4028,8 @@ func _show_friend_air() -> void:
 	var live: Dictionary = {}
 	for channel in ToonNet.channels("cj-shots:"):
 		var peer := channel.trim_prefix("cj-shots:").to_int()
+		if not _TRIPS.boss_peers().has(peer):
+			continue
 		if peer == ToonNet.peer_id():
 			continue
 		for item in ToonNet.latest(channel).get("air", []):
@@ -5232,6 +5235,8 @@ func _take_remote_acts() -> void:
 	var mine := ToonNet.peer_id()
 	for channel in ToonNet.channels("cj-shots:"):
 		var peer := channel.trim_prefix("cj-shots:").to_int()
+		if not _TRIPS.boss_peers().has(peer):
+			continue
 		if peer == mine:
 			continue
 		var snap := ToonNet.latest(channel)
@@ -5271,20 +5276,7 @@ func _touch_lawyer_books(body: CharacterBody3D) -> void:
 
 
 func _cj_driving() -> bool:
-	if not ToonNet.networked():
-		return true
-	var best := ToonNet.peer_id()
-	var mine := ToonNet.district_id()
-	for channel in ToonNet.channels("toon:"):
-		var row := ToonNet.latest(channel)
-		if int(row.get("district", -1)) != mine:
-			continue
-		if not String(row.get("place", "")).ends_with("lawbot_cj.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if peer > 0 and peer < best:
-			best = peer
-	return ToonNet.peer_id() == best
+	return _TRIPS.leading_boss()
 
 
 func _publish_cj(delta: float) -> void:
@@ -5361,7 +5353,7 @@ func _shot_snapshot() -> Dictionary:
 func _follow_cj_field() -> void:
 	if not ToonNet.networked() or _cj_driving():
 		return
-	var snap := ToonNet.latest("cj-field")
+	var snap := _TRIPS.boss_channel("cj-field")
 	var number := int(snap.get("n", 0))
 	if String(snap.get("round", "")) != _mode or number == _cj_field_seen:
 		return
@@ -5372,7 +5364,7 @@ func _follow_cj_field() -> void:
 
 
 func _apply_cj_field() -> void:
-	var snap := ToonNet.latest("cj-field")
+	var snap := _TRIPS.boss_channel("cj-field")
 	if snap.is_empty():
 		return
 	var chairs: Array = snap.get("chairs", [])
@@ -5425,6 +5417,8 @@ func _show_remote_shots() -> void:
 	var mine := ToonNet.peer_id()
 	for channel in ToonNet.channels("cj-shots:"):
 		var peer := channel.trim_prefix("cj-shots:").to_int()
+		if not _TRIPS.boss_peers().has(peer):
+			continue
 		if peer == mine:
 			continue
 		var snap := ToonNet.latest(channel)
@@ -5954,20 +5948,7 @@ func _crane_taken(index: int) -> bool:
 
 
 func _sim_owner() -> bool:
-	if not ToonNet.networked():
-		return true
-	var best := ToonNet.peer_id()
-	var mine := ToonNet.district_id()
-	for channel in ToonNet.channels("toon:"):
-		var row := ToonNet.latest(channel)
-		if int(row.get("district", -1)) != mine:
-			continue
-		if not String(row.get("place", "")).ends_with("cashbot_cfo.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if peer > 0 and peer < best:
-			best = peer
-	return ToonNet.peer_id() == best
+	return _TRIPS.leading_boss()
 
 
 func _prepare_field() -> void:
@@ -5979,7 +5960,7 @@ func _prepare_field() -> void:
 		_apply_field()
 		return
 	if not _field_ready:
-		var snap := ToonNet.latest("cfo-field")
+		var snap := _TRIPS.boss_channel("cfo-field")
 		if not snap.is_empty():
 			_apply_field()
 			_field_ready = true
@@ -6061,7 +6042,7 @@ func _publish_field(delta: float) -> void:
 func _apply_field() -> void:
 	if _root == null or _boss == null or not ToonNet.networked():
 		return
-	var snap := ToonNet.latest("cfo-field")
+	var snap := _TRIPS.boss_channel("cfo-field")
 	if snap.is_empty():
 		return
 	var rows: Array = snap.get("safes", [])
@@ -6230,7 +6211,7 @@ func _remote_actors() -> Array[Node3D]:
 	if host == null:
 		return found
 	var local := ToonNet.peer_id()
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if not node.has_meta("peer"):
 			continue
 		var peer := int(node.get_meta("peer"))
@@ -6250,6 +6231,8 @@ func _read_cranes() -> void:
 	for channel in ToonNet.channels("cfo-crane:"):
 		var row := ToonNet.latest(channel)
 		var peer := int(row.get("peer", channel.trim_prefix("cfo-crane:").to_int()))
+		if not _TRIPS.boss_peers().has(peer):
+			continue
 		if peer == me:
 			if _crane >= 0 and int(row.get("crane", -1)) < 0 and int(row.get("seq", 0)) == _sent_seq and _sent_seq > 0:
 				_leave_crane()
@@ -6372,19 +6355,7 @@ func _leave_crane() -> void:
 
 
 func _cfo_room_peers() -> Array[int]:
-	var peers: Array[int] = [ToonNet.peer_id()]
-	if not ToonNet.networked():
-		return peers
-	for channel in ToonNet.channels("toon:"):
-		var row := ToonNet.latest(channel)
-		if int(row.get("district", -1)) != ToonNet.district_id():
-			continue
-		if not String(row.get("place", "")).ends_with("cashbot_cfo.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if peer > 0 and not peers.has(peer):
-			peers.append(peer)
-	return peers
+	return _TRIPS.boss_peers()
 
 
 ## The crane root's heading. It looks at the middle of the vault, wherever he is.
@@ -9994,15 +9965,7 @@ func _normal_eyes() -> void:
 
 
 func _fight_ids() -> Array[int]:
-	var ids: Array[int] = [ToonNet.peer_id()]
-	var host: Node = _boss.get_parent() if _boss != null else null
-	if host != null:
-		for node in host.find_children("*", "ToonActor", true, false):
-			var peer := int(node.get_meta("peer", 0))
-			if peer > 0 and not ids.has(peer):
-				ids.append(peer)
-	ids.sort()
-	return ids
+	return _TRIPS.boss_peers()
 
 
 func _tick_walk_in(delta: float) -> void:
@@ -10640,7 +10603,7 @@ func _fore_targets(body: CharacterBody3D) -> Array[Vector3]:
 		spots.append(body.global_position + Vector3.UP)
 	var host: Node = _boss.get_parent() if _boss != null else null
 	if host != null:
-		for node in host.find_children("*", "ToonActor", true, false):
+		for node in _TRIPS.others(host):
 			if int(node.get_meta("peer", 0)) <= 0:
 				continue
 			var actor := node as Node3D
@@ -11373,7 +11336,7 @@ func ceo_victory_dance() -> void:
 	var host: Node = _boss.get_parent() if _boss != null else null
 	if host == null:
 		return
-	for node in host.find_children("*", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if node == _gil or seen.has(node):
 			continue
 		if int(node.get_meta("peer", 0)) <= 0:
@@ -11392,7 +11355,7 @@ func _arrange_around_gil(radius: float, step: float) -> void:
 	var host: Node = _boss.get_parent() if _boss != null else null
 	var local_actor := _toon_actor(body)
 	if host != null:
-		for node in host.find_children("*", "ToonActor", true, false):
+		for node in _TRIPS.others(host):
 			var actor := node as ToonActor
 			if actor == null or actor == _gil or actor == local_actor or not actor.visible:
 				continue

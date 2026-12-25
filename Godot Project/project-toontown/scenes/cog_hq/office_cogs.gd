@@ -3,6 +3,7 @@ extends Node
 ## Stage room cogs. Laser-cell suits stay hidden until the puzzle fails, and
 ## then they are virtual: the battle pays no jury notices.
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 
 var _board: Node
@@ -58,14 +59,14 @@ func _ready() -> void:
 	var catalog := _read(_CATALOG)
 	_timing = catalog.get("timing", {})
 	_suits = load("res://scenes/cogs/street_cog.gd")
-	ToonNet.request_suits(district_id, street_slug)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _board != null:
 		_board.set("camera", get_viewport().get_camera_3d())
 		_board.call("place")
-	_apply_net()
+	if _TRIPS.follow(self, delta):
+		_apply_net()
 	for cog_id in _spawned.keys():
 		var actor: Node3D = _spawned[cog_id]
 		if actor == null or not is_instance_valid(actor):
@@ -90,7 +91,7 @@ func _apply_net() -> void:
 			var spec: Dictionary = row.get("cog", {})
 			parts.append("%d:%d" % [int(row.get("do_id", 0)), 1 if bool(spec.get("hidden", false)) else 0])
 	var sig := "|".join(parts)
-	if sig == _sig:
+	if sig == _sig and _got:
 		return
 	_sig = sig
 	_got = true

@@ -718,38 +718,11 @@ func _go() -> void:
 	if not _can_travel():
 		_notice("You can't go to %s from here." % _called, ["OK"], [_hide_notice])
 		return
-	if int(where.get("district", -1)) != ToonNet.district_id():
-		_notice(
-			"%s is in the %s District." % [_called, String(where.get("district_name", "another"))],
-			["OK"],
-			[_hide_notice]
-		)
+	var why: String = preload("res://scenes/friends/go_to.gd").friend(_av, _called, _scene())
+	if why != "":
+		_notice(why, ["OK"], [_hide_notice])
 		return
-	var place := String(where.get("place", ""))
-	if place == "":
-		_notice("%s went away." % _called, ["OK"], [_hide_notice])
-		return
-	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
-	point += Vector3(3.0, 0.0, 0.0)
-	var heading := float(where.get("heading", 0.0))
-	var here := ""
-	var tree := get_tree()
-	if tree != null and tree.current_scene != null:
-		here = tree.current_scene.scene_file_path
-	if here == place:
-		var host := _scene()
-		if host != null and host.has_method("visit_friend"):
-			host.call("visit_friend", point, heading)
-			close()
-			return
-		_notice("You can't reach %s from here." % _called, ["OK"], [_hide_notice])
-		return
-	ToonSocial.visit_on = true
-	ToonSocial.visit_scene = place
-	ToonSocial.visit_point = point
-	ToonSocial.visit_heading = heading
 	close()
-	ToonLoading.change_to(place)
 
 
 func _whisper() -> void:
@@ -1039,7 +1012,7 @@ func _district_text() -> String:
 func _hood_name(place: String) -> String:
 	if place == "":
 		return ""
-	var found: Dictionary = _ZONES.caption(place)
+	var found: Dictionary = _ZONES.caption(place.get_slice("?", 0))
 	var text := String(found.get("text", ""))
 	if text == "":
 		return ""

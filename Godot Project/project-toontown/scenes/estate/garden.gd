@@ -7,6 +7,7 @@ extends RefCounted
 ## water and grows by one. A day without water it does not grow, and a few of
 ## those in a row and it wilts.
 
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _DATA := "res://scenes/estate/garden_data.json"
@@ -180,6 +181,11 @@ static func organic_level(track: int) -> int:
 
 
 static func plots(estate: int) -> Array:
+	if _VISIT.visiting():
+		var theirs: Array = _VISIT.card().get("plots", [])
+		while theirs.size() < _layout(estate).size():
+			theirs.append({})
+		return theirs
 	_tick()
 	var record := _record()
 	var saved: Array = record.get("plots", [])
@@ -318,6 +324,25 @@ static func water(estate: int, plot: int) -> String:
 	_gain_can(1)
 	_save()
 	return "You watered the %s." % title(plant)
+
+
+## Watering a friend's plant. It is practice for the guest, and their game asks
+## the owner's to do the watering.
+static func water_for(plant: Dictionary) -> String:
+	if int(plant.get("water", 0)) >= WATER_MAX:
+		return "The %s has all the water it can hold." % title(plant)
+	_gain_can(1)
+	_save()
+	return "You watered the %s." % title(plant)
+
+
+static func guest_water(estate: int, plot: int, power: int) -> void:
+	var spots := plots(estate)
+	if _VISIT.visiting() or plot < 0 or plot >= spots.size() or not _grows(spots[plot]):
+		return
+	var plant: Dictionary = spots[plot]
+	plant["water"] = mini(maxi(int(plant.get("water", 0)), 0) + clampi(power, 1, WATER_MAX), WATER_MAX)
+	_save()
 
 
 static func harvest(estate: int, plot: int) -> String:

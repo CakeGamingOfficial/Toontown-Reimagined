@@ -37,6 +37,7 @@ func _ready() -> void:
 	_prepare_cog_sky()
 	if Engine.is_editor_hint():
 		return
+	preload("res://scenes/estate/estate_visit.gd").arrive(scene_file_path)
 	# The farm link has to exist before collision and before the toon looks for a shaft.
 	preload("res://scenes/places/farm_link.gd").place(self)
 	_ensure_playground_toon()

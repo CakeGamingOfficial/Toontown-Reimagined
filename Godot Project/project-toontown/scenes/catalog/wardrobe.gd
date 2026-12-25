@@ -36,6 +36,8 @@ var _bottoms: Array[Dictionary] = []
 var _top := 0
 var _bottom := 0
 var _kept := false
+## In a friend's house the clothes can be tried on, not worn home.
+var trying := false
 var _shirt_name: Label
 var _bottom_name: Label
 var _top_left: BaseButton
@@ -483,6 +485,9 @@ func _wear(item: Dictionary) -> void:
 
 
 func _done() -> void:
+	if trying:
+		_cancel()
+		return
 	var shirt: Dictionary = _tops[_top] if _top >= 0 and _top < _tops.size() else {}
 	var bottom: Dictionary = _bottoms[_bottom] if _bottom >= 0 and _bottom < _bottoms.size() else {}
 	_CLOSET.wear_outfit(_style, shirt, bottom)

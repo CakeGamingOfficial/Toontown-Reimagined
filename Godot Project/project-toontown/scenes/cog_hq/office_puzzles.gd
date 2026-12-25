@@ -8,6 +8,7 @@ extends Node
 ## be completed when its button is out of reach.
 
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COGS := preload("res://scenes/cog_hq/office_cogs.gd")
 const _PRESS := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
 const _SLIDE := "res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg"
@@ -45,6 +46,8 @@ static func place(host: Node) -> void:
 
 
 func _ready() -> void:
+	# Everyone on the floor gets the same laser fields.
+	seed(_TRIPS.floor_seed("lawbot_office.tscn"))
 	var rooms: Dictionary = _RUN.book().get("rooms", {})
 	var host := get_parent()
 	if host == null:
@@ -64,6 +67,7 @@ func _ready() -> void:
 			if item is Dictionary:
 				_add(piece, piece_index, item)
 		_lights_barrel(piece, room_id)
+	randomize()
 
 
 func _physics_process(delta: float) -> void:
@@ -72,6 +76,7 @@ func _physics_process(delta: float) -> void:
 	if toon == null or body == null:
 		return
 	var here := body.global_position
+	_poll_shared()
 	_poll_buttons(here)
 	_poll_lasers(toon, here, delta)
 	_poll_doors(here, delta)
@@ -327,7 +332,24 @@ func _step_laser(laser: Dictionary, tile_x: int, tile_y: int, old_x: int, old_y:
 	_draw_grid(laser)
 
 
-func _laser_win(laser: Dictionary) -> void:
+## What the rest of the group has done to the laser fields.
+func _poll_shared() -> void:
+	var marks := _TRIPS.marks()
+	for laser in _lasers:
+		if str(laser["state"]) != "live":
+			continue
+		match str(marks.get(_laser_key(laser), "")):
+			"won":
+				_laser_win(laser, true)
+			"failed":
+				_laser_fail(laser, true)
+
+
+func _laser_key(laser: Dictionary) -> String:
+	return "laser:%d:%d" % [int(laser["piece"]), int(laser["id"])]
+
+
+func _laser_win(laser: Dictionary, told := false) -> void:
 	if str(laser["state"]) != "live":
 		return
 	laser["state"] = "won"
@@ -338,13 +360,13 @@ func _laser_win(laser: Dictionary) -> void:
 	if toon != null and toon.has_method("heal"):
 		toon.call("heal", _RUN.reward)
 	_RUN.reward = mini(_RUN.reward + 5, 10)
-	var board := get_node_or_null("/root/StreetTraffic/OfficeBoard")
-	if board != null and board.has_method("remove_cell"):
-		board.call("remove_cell", ToonNet.district_id(), int(laser["piece"]), int(laser["cell"]))
+	if not told:
+		_TRIPS.mark(_laser_key(laser), "won")
+		_TRIPS.send("cell", {"piece": int(laser["piece"]), "cell": int(laser["cell"]), "reveal": false})
 	_fire(int(laser["piece"]), int(laser["id"]))
 
 
-func _laser_fail(laser: Dictionary) -> void:
+func _laser_fail(laser: Dictionary, told := false) -> void:
 	if str(laser["state"]) != "live":
 		return
 	laser["state"] = "failed"
@@ -352,9 +374,9 @@ func _laser_fail(laser: Dictionary) -> void:
 	mesh.visible = false
 	_once(_LASER_ON)
 	_RUN.reward = 5
-	var board := get_node_or_null("/root/StreetTraffic/OfficeBoard")
-	if board != null and board.has_method("reveal_cell"):
-		board.call("reveal_cell", ToonNet.district_id(), int(laser["piece"]), int(laser["cell"]))
+	if not told:
+		_TRIPS.mark(_laser_key(laser), "failed")
+		_TRIPS.send("cell", {"piece": int(laser["piece"]), "cell": int(laser["cell"]), "reveal": true})
 
 
 func _fire(piece: int, ent_id: int) -> void:
@@ -660,7 +682,7 @@ func _make_stomper(node: Node3D, spec: Dictionary) -> Dictionary:
 		"range": float(spec.get("range", 8.0)),
 		"motion": int(spec.get("motion", 3)),
 		"damage": int(spec.get("damage", 10)),
-		"age": 0.0,
+		"age": fposmod(ToonNet.now(), 3600.0),
 	}
 
 
@@ -674,7 +696,7 @@ func _make_platform(node: Node3D, spec: Dictionary) -> Dictionary:
 		"period": float(spec.get("period", 4.0)),
 		"wait": float(spec.get("waitPercent", 0.1)),
 		"phase": float(spec.get("phaseShift", 0.0)),
-		"age": 0.0,
+		"age": fposmod(ToonNet.now(), 3600.0),
 	}
 
 
@@ -699,7 +721,7 @@ func _make_mover(piece: Node3D, spec: Dictionary) -> Dictionary:
 		"back": float(spec.get("pos1Move", 2.0)),
 		"wait_a": float(spec.get("pos0Wait", 0.0)),
 		"wait_b": float(spec.get("pos1Wait", 3.0)),
-		"age": 0.0,
+		"age": fposmod(ToonNet.now(), 3600.0),
 	}
 
 

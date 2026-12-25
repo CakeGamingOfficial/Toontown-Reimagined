@@ -5,6 +5,7 @@ extends Node
 ## floor returns to the lobby.
 
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _OFFICE := "res://scenes/cog_hq/lawbot_office.tscn"
 const _LOBBY := "res://scenes/cog_hq/lawbot_da_lobby.tscn"
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
@@ -18,6 +19,8 @@ const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
 const _REACH := 5.0
 const _COUNTDOWN := 15.0
 const _CLOSE_TIME := 2.0
+## How long the closed car waits for the server to say which trip this is.
+const _ANSWER := 5.0
 const _BOARD := 1.0
 const _BOARD_RUN := 0.75
 const _BOARD_CAM := 1.5
@@ -105,6 +108,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _car != null and bool(_car.get_meta("outside")):
+			_left = _TRIPS.seconds_left("office", int(_car.get_meta("office", 0)), _left)
 		_show_clock(true)
 		_stand()
 		if _left <= 0.0:
@@ -319,6 +324,8 @@ func _begin_board(car: Node3D) -> void:
 	_age = 0.0
 	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
 	toon.call("hold_for_battle", true)
+	if bool(car.get_meta("outside")):
+		_TRIPS.seat("office", int(car.get_meta("office", 0)))
 	_remember_cam()
 	_slide(0.0)
 
@@ -362,15 +369,20 @@ func _depart() -> void:
 		return
 	var outside := bool(_car.get_meta("outside"))
 	if outside:
-		var shared := BoardingParty.roll()
-		if shared.is_empty():
-			_RUN.begin(int(_car.get_meta("office", 0)))
+		var which := int(_car.get_meta("office", 0))
+		var seat := _TRIPS.seated("office", which)
+		if seat.is_empty() and _age < _CLOSE_TIME + _ANSWER:
+			return
+		_phase = "gone"
+		if seat.is_empty():
+			_RUN.begin(which)
 		else:
-			_RUN.begin_at(int(_car.get_meta("office", 0)), int(shared.get("layout", 0)))
+			_RUN.begin_at(which, int(seat["layout"]))
 		var office_names: PackedStringArray = ["Lawbot A Office", "Lawbot B Office", "Lawbot C Office", "Lawbot D Office"]
 		_SUMMARY.start(office_names[_RUN.office])
 		ToonLoading.change_to(_OFFICE)
 		return
+	_phase = "gone"
 	if _RUN.has_next():
 		_RUN.advance()
 		ToonLoading.change_to(_OFFICE)
@@ -385,6 +397,8 @@ func _hop_off() -> void:
 		return
 	_phase = "hop"
 	_age = 0.0
+	if _car != null and bool(_car.get_meta("outside")):
+		_TRIPS.unseat()
 	_from = _toon().call("battle_point") if _toon() != null else Vector3.ZERO
 	if _hop != null:
 		_hop.visible = false

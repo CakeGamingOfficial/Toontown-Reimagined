@@ -21,6 +21,8 @@ signal district_rejected(reason: String)
 ## The seat this client asked for. Population updates do not emit this.
 signal district_seated(id: int)
 signal state_changed(channel: String)
+## Something a Toon on the same estate asked for, such as petting a doodle.
+signal home_note(from: int, kind: String, state: Dictionary)
 
 const WELCOME_VALLEY := 0
 const LOW_POP := 399
@@ -88,8 +90,6 @@ const _BOOT_KICKED := 1001
 const BOOT_OUTDATED := 1002
 const BOOT_MISMATCH := 1003
 var _order_wait := 0.0
-var _vp_idle := 0.0
-var _vp_pub := 0.0
 ## Host unix minus this machine's unix, and the host's local offset from UTC.
 var _clock_skew := 0.0
 var _clock_zone := 0.0
@@ -307,6 +307,17 @@ static func publish(channel: String, state: Dictionary) -> void:
 	net._store(channel, state)
 
 
+## Takes a channel away from everyone.
+static func forget(channel: String) -> void:
+	var net := live()
+	if net == null or not is_authority() or not net._states.has(channel):
+		return
+	net._states.erase(channel)
+	net.state_changed.emit(channel)
+	if net._role == "host":
+		net._clear_state.rpc(channel)
+
+
 ## A client owns its own toon. The district AI relays that pose to everyone else.
 ## The running holiday list. The district keeps one copy and sends it to everyone.
 static func share_holidays(ids: Array) -> void:
@@ -424,6 +435,30 @@ static func race_act(kind: String, state: Dictionary) -> void:
 		return
 	if net._role == "client":
 		net._race_act.rpc_id(1, kind, state)
+
+
+## What this Toon's estate looks like, for the friends who visit it. An empty
+## card means the owner is out.
+static func share_home(state: Dictionary) -> void:
+	var net := live()
+	if net == null or net._role == "offline":
+		return
+	var packed := net._pack(state) as Dictionary
+	if is_authority():
+		net._keep_home(peer_id(), packed)
+	elif net._role == "client":
+		net._share_home.rpc_id(1, packed)
+
+
+## Asks another player's game for something at the estate both are on.
+static func home_act(peer: int, kind: String, state: Dictionary = {}) -> void:
+	var net := live()
+	if net == null or net._role == "offline" or peer <= 0:
+		return
+	if is_authority():
+		net._pass_home_act(peer_id(), peer, kind, state)
+	elif net._role == "client":
+		net._home_act.rpc_id(1, peer, kind, state)
 
 
 static func channels(prefix: String) -> PackedStringArray:
@@ -791,10 +826,6 @@ func _become_dedicated() -> void:
 func _process(delta: float) -> void:
 	if is_authority():
 		_HOLIDAYS.tick_county(delta)
-		_tick_vp_district(delta)
-		_tick_cfo_district(delta)
-		_tick_ceo_district(delta)
-		_tick_cj_district(delta)
 		_tick_picnic()
 	_tick_clock(delta)
 	_tick_orders(delta)
@@ -859,7 +890,7 @@ func _roll_call() -> String:
 		if called == "":
 			called = "Someone picking a toon"
 		var where := _district_phrase(int(_peers[peer]))
-		var place := String(state.get("place", "")).get_file().get_basename().capitalize()
+		var place := String(state.get("place", "")).get_slice("?", 0).get_file().get_basename().capitalize()
 		if place != "":
 			where = "%s, %s" % [place, where]
 		rows.append("%s (%s)" % [called, where])
@@ -1490,38 +1521,6 @@ func _ask_factory(district: int, cog_id: int, where: Vector3, yaw: float, toon_n
 		_request_factory.rpc_id(1, district, cog_id, where.x, where.y, where.z, yaw, toon_name, hp, max_hp)
 
 
-func _ask_mint(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if is_authority():
-		_open_mint(district, cog_id, where, yaw, peer_id(), toon_name, hp, max_hp)
-		return
-	if _role == "client":
-		_request_mint.rpc_id(1, district, cog_id, where.x, where.y, where.z, yaw, toon_name, hp, max_hp)
-
-
-func _ask_mint_roster(district: int, mint: int, floor_num: int, ride: int) -> void:
-	if is_authority():
-		_open_mint_roster(district, peer_id(), mint, floor_num, ride)
-		return
-	if _role == "client":
-		_request_mint_roster.rpc_id(1, district, mint, floor_num, ride)
-
-
-func _ask_office(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if is_authority():
-		_open_office(district, cog_id, where, yaw, peer_id(), toon_name, hp, max_hp)
-		return
-	if _role == "client":
-		_request_office.rpc_id(1, district, cog_id, where.x, where.y, where.z, yaw, toon_name, hp, max_hp)
-
-
-func _ask_course(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if is_authority():
-		_open_course(district, cog_id, where, yaw, peer_id(), toon_name, hp, max_hp)
-		return
-	if _role == "client":
-		_request_course.rpc_id(1, district, cog_id, where.x, where.y, where.z, yaw, toon_name, hp, max_hp)
-
-
 func _ask_factory_switch(trip: int, kind: int, ent_id: int, on: bool) -> void:
 	if _role == "client":
 		_request_factory_switch.rpc_id(1, trip, kind, ent_id, on)
@@ -1555,6 +1554,12 @@ func _boarding_act(sender: int, action: String, payload: Dictionary) -> void:
 		party.call("act_from", sender, action, payload)
 
 
+func _facility_act(sender: int, action: String, payload: Dictionary) -> void:
+	var trips := get_node_or_null("/root/StreetTraffic/FacilityTrips")
+	if trips != null:
+		trips.call("act", sender, int(_peers.get(sender, district_id())), action, payload)
+
+
 func _factory_act(sender: int, action: String, payload: Dictionary) -> void:
 	var board := get_node_or_null("/root/StreetTraffic/FactoryBoard")
 	if board == null or not board.has_method("act"):
@@ -1572,30 +1577,6 @@ func _open_factory(district: int, cog_id: int, where: Vector3, yaw: float, peer:
 		board.call("engage", district, cog_id, where, yaw, peer, toon_name, hp, max_hp)
 
 
-func _open_mint(district: int, cog_id: int, where: Vector3, yaw: float, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
-	var board := get_node_or_null("/root/StreetTraffic/MintBoard")
-	if board != null and board.has_method("engage"):
-		board.call("engage", district, peer, cog_id, where, yaw, peer, toon_name, hp, max_hp)
-
-
-func _open_mint_roster(district: int, owner: int, mint: int, floor_num: int, ride: int) -> void:
-	var board := get_node_or_null("/root/StreetTraffic/MintBoard")
-	if board != null and board.has_method("ensure"):
-		board.call("ensure", district, owner, mint, floor_num, ride)
-
-
-func _open_office(district: int, cog_id: int, where: Vector3, yaw: float, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
-	var board := get_node_or_null("/root/StreetTraffic/OfficeBoard")
-	if board != null and board.has_method("engage"):
-		board.call("engage", district, cog_id, where, yaw, peer, toon_name, hp, max_hp)
-
-
-func _open_course(district: int, cog_id: int, where: Vector3, yaw: float, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
-	var board := get_node_or_null("/root/StreetTraffic/CourseBoard")
-	if board != null and board.has_method("engage"):
-		board.call("engage", district, cog_id, where, yaw, peer, toon_name, hp, max_hp)
-
-
 func _ask_gag(fight_id: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
 	if is_authority():
 		_choose_fight(fight_id, peer_id(), track, level, target, exp, locked)
@@ -1604,18 +1585,21 @@ func _ask_gag(fight_id: int, track: int, level: int, target: int, exp: int, lock
 		_choose_gag.rpc_id(1, fight_id, track, level, target, exp, locked)
 
 
-func _vp_script() -> GDScript:
-	return load("res://scenes/cog_hq/vp_district.gd") as GDScript
+## The boss room that player is in. boss_room.gd runs it.
+func _boss_act(sender: int, method: String, args: Array = []) -> Variant:
+	var trips := get_node_or_null("/root/StreetTraffic/FacilityTrips")
+	var room: RefCounted = trips.call("room_of", sender) if trips != null else null
+	return room.callv(method, args) if room != null else null
 
 
-func _vp_begin() -> void:
-	if is_authority():
-		var sim := _vp_script()
-		if sim != null:
-			sim.call("begin")
-		return
-	if _role == "client":
-		_request_vp_begin.rpc_id(1)
+func _accept_vp_hit(sender: int, kind: String) -> void:
+	var dealt: Variant = _boss_act(sender, "vp_hit", [sender, kind])
+	if dealt != null and int(dealt) > 0 and sender > 0:
+		_grant_hurt(sender, int(dealt))
+
+
+func _accept_vp_throw(sender: int, x: float, y: float, z: float, fx: float, fy: float, fz: float, ux: float, uy: float, uz: float, power: float) -> void:
+	_boss_act(sender, "vp_throw", [sender, [x, y, z, fx, fy, fz, ux, uy, uz, power]])
 
 
 func _vp_report(kind: String) -> void:
@@ -1634,24 +1618,6 @@ func _vp_throw(x: float, y: float, z: float, fx: float, fy: float, fz: float, ux
 		_request_vp_throw.rpc_id(1, x, y, z, fx, fy, fz, ux, uy, uz, power)
 
 
-func _accept_vp_throw(sender: int, x: float, y: float, z: float, fx: float, fy: float, fz: float, ux: float, uy: float, uz: float, power: float) -> void:
-	var sim := _vp_script()
-	if sim == null:
-		return
-	sim.call("note_throw", sender, x, y, z, fx, fy, fz, ux, uy, uz, power)
-
-
-func _accept_vp_hit(sender: int, kind: String) -> void:
-	var sim := _vp_script()
-	if sim == null:
-		return
-	var peers := _vp_near(sim)
-	var dealt := int(sim.call("hit", kind, sender, peers))
-	if dealt <= 0 or sender <= 0:
-		return
-	_grant_hurt(sender, dealt)
-
-
 func _grant_hurt(target: int, amount: int) -> void:
 	if target <= 0 or amount <= 0 or not _avatars.has(target):
 		return
@@ -1667,358 +1633,6 @@ func _grant_hurt(target: int, amount: int) -> void:
 	_apply_heal.rpc_id(target, maximum, seq, gained)
 
 
-func _tick_vp_district(delta: float) -> void:
-	if _role == "offline":
-		return
-	var sim := _vp_script()
-	if sim == null:
-		return
-	if not _vp_occupied():
-		_vp_idle += delta
-		if _vp_idle > 3.0 and bool(sim.call("running")):
-			sim.call("stop")
-			_store("vp-pies", {"live": false})
-		return
-	_vp_idle = 0.0
-	if not bool(sim.call("running")):
-		return
-	var state: Dictionary = sim.call("tick", delta, _vp_near(sim))
-	_vp_pub -= delta
-	if bool(sim.call("take_dirty")) or _vp_pub <= 0.0:
-		_vp_pub = 0.2
-		_store("vp-pies", state)
-
-
-func _vp_occupied() -> bool:
-	var mine := district_id()
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if String(state.get("place", "")).ends_with("sellbot_vp.tscn"):
-			return true
-	return false
-
-
-func _cfo_script() -> GDScript:
-	return load("res://scenes/cog_hq/cfo_district.gd") as GDScript
-
-
-func _cfo_begin() -> void:
-	if is_authority():
-		var sim := _cfo_script()
-		if sim != null:
-			sim.call("begin")
-			_store("cfo-boss", sim.call("snapshot"))
-		return
-	if _role == "client":
-		_request_cfo_begin.rpc_id(1)
-
-
-func _accept_cfo_field(sender: int, state: Dictionary) -> void:
-	if sender <= 0 or sender != _cfo_sim_peer():
-		return
-	state["peer"] = sender
-	_store("cfo-field", state)
-
-
-func _cfo_sim_peer() -> int:
-	var mine := district_id()
-	var best := 0
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if not String(state.get("place", "")).ends_with("cashbot_cfo.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if peer <= 0:
-			continue
-		if best == 0 or peer < best:
-			best = peer
-	return best
-
-
-func _accept_cfo_crane(sender: int, state: Dictionary) -> void:
-	var sim := _cfo_script()
-	if sim == null or sender <= 0:
-		return
-	if not bool(sim.call("running")):
-		sim.call("begin")
-	var granted := int(sim.call("claim", sender, int(state.get("want", -1))))
-	state["crane"] = granted
-	state["peer"] = sender
-	_store("cfo-crane:%d" % sender, state)
-	_store("cfo-boss", sim.call("snapshot"))
-
-
-func _accept_cfo_hit(serial: int, kind: String, impact: float, scale: float) -> void:
-	var sim := _cfo_script()
-	if sim == null:
-		return
-	if not bool(sim.call("running")):
-		sim.call("begin")
-	sim.call("hit", serial, kind, impact, scale)
-	_store("cfo-boss", sim.call("snapshot"))
-
-
-func _tick_cfo_district(delta: float) -> void:
-	if _role == "offline":
-		return
-	var sim := _cfo_script()
-	if sim == null:
-		return
-	if not _cfo_occupied():
-		if bool(sim.call("running")):
-			sim.call("stop")
-			_clear_cfo_cranes()
-		return
-	if not bool(sim.call("running")):
-		return
-	sim.call("tick", delta, _cfo_peers())
-	if bool(sim.call("take_dirty")):
-		_store("cfo-boss", sim.call("snapshot"))
-
-
-## Everyone in the vault. He throws at them in turn.
-func _cfo_peers() -> Array:
-	var mine := district_id()
-	var peers: Array = []
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if String(state.get("place", "")).ends_with("cashbot_cfo.tscn"):
-			peers.append(channel.trim_prefix("toon:").to_int())
-	return peers
-
-
-func _cfo_occupied() -> bool:
-	var mine := district_id()
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if String(state.get("place", "")).ends_with("cashbot_cfo.tscn"):
-			return true
-	return false
-
-
-func _cj_script() -> GDScript:
-	return load("res://scenes/cog_hq/cj_district.gd") as GDScript
-
-
-func _ceo_script() -> GDScript:
-	return load("res://scenes/cog_hq/ceo_district.gd") as GDScript
-
-
-func _ceo_begin(tables: int, flat_for: int) -> void:
-	if is_authority():
-		var sim := _ceo_script()
-		if sim != null:
-			sim.call("begin", tables, flat_for)
-			_store("ceo-boss", sim.call("snapshot"))
-		return
-	if _role == "client":
-		_request_ceo_begin.rpc_id(1, tables, flat_for)
-
-
-func _accept_ceo_hit(serial: int, kind: String, amount: int) -> void:
-	var sim := _ceo_script()
-	if sim == null or not bool(sim.call("running")):
-		return
-	sim.call("hit", serial, kind, amount)
-	_store("ceo-boss", sim.call("snapshot"))
-
-
-func _tick_ceo_district(delta: float) -> void:
-	if _role == "offline":
-		return
-	var sim := _ceo_script()
-	if sim == null or not bool(sim.call("running")):
-		return
-	var peers := _ceo_peers()
-	if peers.is_empty():
-		sim.call("stop")
-		_clear_ceo_room()
-		return
-	sim.call("tick", delta, peers)
-	if bool(sim.call("take_dirty")):
-		_store("ceo-boss", sim.call("snapshot"))
-
-
-## Everyone in the banquet hall.
-func _ceo_peers() -> Array:
-	var mine := district_id()
-	var peers: Array = []
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if String(state.get("place", "")).ends_with("bossbot_ceo.tscn"):
-			peers.append(channel.trim_prefix("toon:").to_int())
-	return peers
-
-
-func _clear_ceo_room() -> void:
-	for key in _states.keys():
-		var channel := String(key)
-		if channel != "ceo-field" and channel != "ceo-serve" and not channel.begins_with("ceo-seat:"):
-			continue
-		_states.erase(channel)
-		state_changed.emit(channel)
-		if _role == "host":
-			_clear_state.rpc(channel)
-	_store("ceo-boss", {"live": false, "hp": 0})
-
-
-func _cj_begin(hp: int, maximum: int) -> void:
-	if is_authority():
-		var sim := _cj_script()
-		if sim != null:
-			sim.call("begin", hp, maximum)
-			_store("cj-scale", sim.call("snapshot"))
-		return
-	if _role == "client":
-		_request_cj_begin.rpc_id(1, hp, maximum)
-
-
-func _accept_cj_hit(serial: int, kind: String, amount: int) -> void:
-	var sim := _cj_script()
-	if sim == null:
-		return
-	if not bool(sim.call("running")):
-		sim.call("begin", 1350, 2700)
-	sim.call("hit", serial, kind, amount)
-	_store("cj-scale", sim.call("snapshot"))
-
-
-func _accept_cj_field(sender: int, state: Dictionary) -> void:
-	if sender <= 0 or sender != _cj_sim_peer():
-		return
-	state["peer"] = sender
-	_store("cj-field", state)
-
-
-func _accept_cj_shots(sender: int, state: Dictionary) -> void:
-	if sender <= 0:
-		return
-	state["peer"] = sender
-	_store("cj-shots:%d" % sender, state)
-
-
-func _ceo_driver() -> int:
-	var mine := district_id()
-	var best := 0
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if not String(state.get("place", "")).ends_with("bossbot_ceo.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if best == 0 or peer < best:
-			best = peer
-	if best == 0:
-		return multiplayer.get_unique_id() if _role != "offline" else 1
-	return best
-
-
-func _accept_ceo_field(sender: int, state: Dictionary) -> void:
-	if sender <= 0 or sender != _ceo_driver():
-		return
-	_store("ceo-field", state)
-
-
-func _accept_ceo_serve(index: int) -> void:
-	var seq := int(_states.get("ceo-serve", {}).get("seq", 0)) + 1
-	_store("ceo-serve", {"seq": seq, "index": index})
-
-
-func _accept_ceo_seat(sender: int, state: Dictionary) -> void:
-	if sender <= 0:
-		return
-	var sim := _ceo_script()
-	if sim == null or not bool(sim.call("running")):
-		return
-	var station := String(state.get("station", ""))
-	var spot := int(state.get("table", -1)) if station == "bottle" else int(state.get("index", -1))
-	state["ok"] = bool(sim.call("seat", sender, station, spot))
-	state["peer"] = sender
-	_store("ceo-seat:%d" % sender, state)
-	if bool(sim.call("take_dirty")):
-		_store("ceo-boss", sim.call("snapshot"))
-
-
-func _cj_sim_peer() -> int:
-	var mine := district_id()
-	var best := 0
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if not String(state.get("place", "")).ends_with("lawbot_cj.tscn"):
-			continue
-		var peer := channel.trim_prefix("toon:").to_int()
-		if peer <= 0:
-			continue
-		if best == 0 or peer < best:
-			best = peer
-	return best
-
-
-func _tick_cj_district(_delta: float) -> void:
-	if _role == "offline":
-		return
-	var sim := _cj_script()
-	if sim == null:
-		return
-	if not _cj_occupied():
-		if bool(sim.call("running")):
-			sim.call("stop")
-			_store("cj-scale", sim.call("snapshot"))
-		return
-	if not bool(sim.call("running")):
-		return
-	if bool(sim.call("take_dirty")):
-		_store("cj-scale", sim.call("snapshot"))
-
-
-func _cj_occupied() -> bool:
-	var mine := district_id()
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if String(state.get("place", "")).ends_with("lawbot_cj.tscn"):
-			return true
-	return false
-
-
 func _grant_cj_heal(target: int, amount: int) -> void:
 	if target <= 0 or amount <= 0 or not _avatars.has(target):
 		return
@@ -2032,52 +1646,6 @@ func _grant_cj_heal(target: int, amount: int) -> void:
 		_take_heal(maximum, seq, gained)
 		return
 	_apply_heal.rpc_id(target, maximum, seq, gained)
-
-
-func _clear_cfo_cranes() -> void:
-	var keys: Array = _states.keys()
-	for key in keys:
-		var channel := String(key)
-		if not channel.begins_with("cfo-crane:"):
-			continue
-		_states.erase(channel)
-		state_changed.emit(channel)
-		if _role == "host":
-			_clear_state.rpc(channel)
-	if _states.has("cfo-field"):
-		_states.erase("cfo-field")
-		state_changed.emit("cfo-field")
-		if _role == "host":
-			_clear_state.rpc("cfo-field")
-	_store("cfo-boss", {"live": false, "hp": 0, "hits": 0, "helmet": -1, "dizzy": false, "seq": 0, "line": "", "event": {}})
-
-
-func _vp_peers() -> Array:
-	var mine := district_id()
-	var peers: Array = []
-	for key in _states.keys():
-		var channel := String(key)
-		if not channel.begins_with("toon:"):
-			continue
-		var state: Dictionary = _states[channel]
-		if int(state.get("district", -1)) != mine:
-			continue
-		if not String(state.get("place", "")).ends_with("sellbot_vp.tscn"):
-			continue
-		peers.append(channel.trim_prefix("toon:").to_int())
-	return peers
-
-
-## The boss's nearBubble. Only toons within 50 of him get gears thrown at them.
-func _vp_near(sim: GDScript) -> Array:
-	var at: Vector3 = sim.call("spot")
-	var near: Array = []
-	for peer in _vp_peers():
-		var state: Dictionary = _states.get("toon:%d" % int(peer), {})
-		var where := Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))
-		if where.distance_to(at) <= 50.0:
-			near.append(peer)
-	return near
 
 
 func _heal_toon(target: int) -> void:
@@ -2647,7 +2215,10 @@ static func vp_begin() -> void:
 	var net := live()
 	if net == null or not net.networked():
 		return
-	net._vp_begin()
+	if is_authority():
+		net._boss_act(peer_id(), "vp_begin")
+	elif net._role == "client":
+		net._request_vp_begin.rpc_id(1)
 
 
 static func vp_hit(kind: String) -> void:
@@ -2668,28 +2239,34 @@ static func cfo_begin() -> void:
 	var net := live()
 	if net == null or not net.networked():
 		return
-	net._cfo_begin()
+	if is_authority():
+		net._boss_act(peer_id(), "cfo_begin")
+	elif net._role == "client":
+		net._request_cfo_begin.rpc_id(1)
 
 
 static func cj_begin(hp: int, maximum: int) -> void:
 	var net := live()
 	if net == null or not net.networked():
 		return
-	net._cj_begin(hp, maximum)
+	if is_authority():
+		net._boss_act(peer_id(), "cj_begin", [hp, maximum])
+	elif net._role == "client":
+		net._request_cj_begin.rpc_id(1, hp, maximum)
 
 
 static func ceo_begin(tables: int, flat_for: int) -> void:
 	var net := live()
 	if net == null or not net.networked():
 		return
-	net._ceo_begin(tables, flat_for)
+	if is_authority():
+		net._boss_act(peer_id(), "ceo_begin", [tables, flat_for])
+	elif net._role == "client":
+		net._request_ceo_begin.rpc_id(1, tables, flat_for)
 
 
 static func ceo_driving() -> bool:
-	var net := live()
-	if net == null or not net.networked():
-		return true
-	return peer_id() == net._ceo_driver()
+	return bool((load("res://scenes/cog_hq/facility_trips.gd") as GDScript).call("leading_boss"))
 
 
 static func ceo_field(state: Dictionary) -> void:
@@ -2697,7 +2274,7 @@ static func ceo_field(state: Dictionary) -> void:
 	if net == null or not net.networked() or not ceo_driving():
 		return
 	if is_authority():
-		net._store("ceo-field", state)
+		net._boss_act(peer_id(), "ceo_field", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_ceo_field.rpc_id(1, state)
@@ -2708,7 +2285,7 @@ static func ceo_serve(index: int) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_ceo_serve(index)
+		net._boss_act(peer_id(), "ceo_serve", [index])
 		return
 	if net._role == "client":
 		net._request_ceo_serve.rpc_id(1, index)
@@ -2719,7 +2296,7 @@ static func ceo_seat(state: Dictionary) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_ceo_seat(peer_id(), state)
+		net._boss_act(peer_id(), "ceo_seat", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_ceo_seat.rpc_id(1, state)
@@ -2730,7 +2307,7 @@ static func ceo_hit(serial: int, kind: String, amount: int) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_ceo_hit(serial, kind, amount)
+		net._boss_act(peer_id(), "ceo_hit", [serial, kind, amount])
 		return
 	if net._role == "client":
 		net._request_ceo_hit.rpc_id(1, serial, kind, amount)
@@ -2741,7 +2318,7 @@ static func cj_hit(serial: int, kind: String, amount: int) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_cj_hit(serial, kind, amount)
+		net._boss_act(peer_id(), "cj_hit", [serial, kind, amount])
 		return
 	if net._role == "client":
 		net._request_cj_hit.rpc_id(1, serial, kind, amount)
@@ -2752,7 +2329,7 @@ static func cj_field(state: Dictionary) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_cj_field(peer_id(), state)
+		net._boss_act(peer_id(), "cj_field", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_cj_field.rpc_id(1, state)
@@ -2763,7 +2340,7 @@ static func cj_shots(state: Dictionary) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_cj_shots(peer_id(), state)
+		net._boss_act(peer_id(), "cj_shots", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_cj_shots.rpc_id(1, state)
@@ -2785,7 +2362,7 @@ static func cfo_field(state: Dictionary) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_cfo_field(peer_id(), state)
+		net._boss_act(peer_id(), "cfo_field", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_cfo_field.rpc_id(1, state)
@@ -2796,7 +2373,7 @@ static func cfo_crane(state: Dictionary) -> void:
 	if net == null or not net.networked():
 		return
 	if is_authority():
-		net._accept_cfo_crane(peer_id(), state)
+		net._boss_act(peer_id(), "cfo_crane", [peer_id(), state])
 		return
 	if net._role == "client":
 		net._request_cfo_crane.rpc_id(1, state)
@@ -2807,7 +2384,7 @@ static func cfo_hit(serial: int, kind: String, impact: float, scale: float) -> v
 	if net == null or not net.networked() or kind == "":
 		return
 	if is_authority():
-		net._accept_cfo_hit(serial, kind, impact, scale)
+		net._boss_act(peer_id(), "cfo_hit", [serial, kind, impact, scale])
 		return
 	if net._role == "client":
 		net._request_cfo_hit.rpc_id(1, serial, kind, impact, scale)
@@ -2855,34 +2432,6 @@ static func ask_factory(district: int, cog_id: int, where: Vector3, yaw: float, 
 	net._ask_factory(district, cog_id, where, yaw, toon_name, hp, max_hp)
 
 
-static func ask_mint(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	var net := live()
-	if net == null:
-		return
-	net._ask_mint(district, cog_id, where, yaw, toon_name, hp, max_hp)
-
-
-static func request_mint(district: int, mint: int, floor_num: int, ride: int) -> void:
-	var net := live()
-	if net == null:
-		return
-	net._ask_mint_roster(district, mint, floor_num, ride)
-
-
-static func ask_office(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	var net := live()
-	if net == null:
-		return
-	net._ask_office(district, cog_id, where, yaw, toon_name, hp, max_hp)
-
-
-static func ask_course(district: int, cog_id: int, where: Vector3, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	var net := live()
-	if net == null:
-		return
-	net._ask_course(district, cog_id, where, yaw, toon_name, hp, max_hp)
-
-
 static func ask_factory_switch(trip: int, kind: int, ent_id: int, on: bool) -> void:
 	var net := live()
 	if net == null or not networked():
@@ -2899,6 +2448,18 @@ static func boarding_act(action: String, payload: Dictionary) -> void:
 		return
 	if net._role == "client":
 		net._request_boarding_act.rpc_id(1, action, payload)
+
+
+## Mints, D.A. offices and golf courses. facility_trips.gd reads these.
+static func facility_act(action: String, payload: Dictionary) -> void:
+	var net := live()
+	if net == null:
+		return
+	if is_authority():
+		net._facility_act(peer_id(), action, payload)
+		return
+	if net._role == "client":
+		net._request_facility_act.rpc_id(1, action, payload)
 
 
 static func factory_act(action: String, payload: Dictionary) -> void:
@@ -3017,6 +2578,7 @@ func _on_peer_gone(id: int) -> void:
 	_broadcast()
 	districts_changed.emit()
 	_drop_toon(id)
+	_keep_home(id, {})
 	MiniGolf.drop_peer(id)
 	var parties := get_node_or_null("PartyBoard")
 	if parties != null:
@@ -3027,6 +2589,9 @@ func _on_peer_gone(id: int) -> void:
 	var factory := get_node_or_null("/root/StreetTraffic/FactoryBoard")
 	if factory != null and factory.has_method("drop"):
 		factory.call("drop", id)
+	var trips := get_node_or_null("/root/StreetTraffic/FacilityTrips")
+	if trips != null:
+		trips.call("drop", id)
 	var party := get_node_or_null("/root/StreetTraffic/BoardingParty")
 	if party != null and party.has_method("drop"):
 		party.call("drop", id)
@@ -3805,6 +3370,51 @@ func _share_party(state: Dictionary) -> void:
 
 
 @rpc("any_peer", "reliable")
+func _share_home(state: Dictionary) -> void:
+	if is_authority():
+		_keep_home(multiplayer.get_remote_sender_id(), state)
+
+
+func _keep_home(peer: int, state: Dictionary) -> void:
+	var channel := "home:%d" % peer
+	if not state.is_empty():
+		# The card is for the Toon this player is, whatever it says.
+		if peer != peer_id() and int(_avatars.get(peer, state.get("av", 0))) != int(state.get("av", 0)):
+			return
+		_store(channel, state)
+		return
+	if not _states.has(channel):
+		return
+	_states.erase(channel)
+	state_changed.emit(channel)
+	if _role == "host":
+		_clear_state.rpc(channel)
+
+
+@rpc("any_peer", "reliable")
+func _home_act(peer: int, kind: String, state: Dictionary) -> void:
+	if is_authority():
+		_pass_home_act(multiplayer.get_remote_sender_id(), peer, kind, state)
+
+
+## Only between two Toons on one estate, in the yard or the house.
+func _pass_home_act(from: int, to: int, kind: String, state: Dictionary) -> void:
+	var mine := String(latest("toon:%d" % from).get("place", ""))
+	var theirs := String(latest("toon:%d" % to).get("place", ""))
+	if not mine.contains("?home=") or mine.get_slice("?home=", 1) != theirs.get_slice("?home=", 1):
+		return
+	if to == peer_id():
+		home_note.emit(from, kind, state)
+	elif _peers.has(to):
+		_home_noted.rpc_id(to, from, kind, state)
+
+
+@rpc("authority", "reliable")
+func _home_noted(from: int, kind: String, state: Dictionary) -> void:
+	home_note.emit(from, kind, state)
+
+
+@rpc("any_peer", "reliable")
 func _minigolf_act(kind: String, a: int, b: float, c: float) -> void:
 	if not is_authority():
 		return
@@ -3988,50 +3598,17 @@ func _request_factory(district: int, cog_id: int, x: float, y: float, z: float, 
 
 
 @rpc("any_peer", "reliable")
-func _request_mint(district: int, cog_id: int, x: float, y: float, z: float, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if not is_authority():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if _peers.has(sender):
-		district = int(_peers[sender])
-	_open_mint(district, cog_id, Vector3(x, y, z), yaw, sender, toon_name, hp, max_hp)
-
-
-@rpc("any_peer", "reliable")
-func _request_mint_roster(district: int, mint: int, floor_num: int, ride: int) -> void:
-	if not is_authority():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if _peers.has(sender):
-		district = int(_peers[sender])
-	_open_mint_roster(district, sender, mint, floor_num, ride)
-
-
-@rpc("any_peer", "reliable")
-func _request_office(district: int, cog_id: int, x: float, y: float, z: float, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if not is_authority():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if _peers.has(sender):
-		district = int(_peers[sender])
-	_open_office(district, cog_id, Vector3(x, y, z), yaw, sender, toon_name, hp, max_hp)
-
-
-@rpc("any_peer", "reliable")
-func _request_course(district: int, cog_id: int, x: float, y: float, z: float, yaw: float, toon_name: String, hp: int, max_hp: int) -> void:
-	if not is_authority():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if _peers.has(sender):
-		district = int(_peers[sender])
-	_open_course(district, cog_id, Vector3(x, y, z), yaw, sender, toon_name, hp, max_hp)
-
-
-@rpc("any_peer", "reliable")
 func _request_boarding_act(action: String, payload: Dictionary) -> void:
 	if not is_authority():
 		return
 	_boarding_act(multiplayer.get_remote_sender_id(), action, payload)
+
+
+@rpc("any_peer", "reliable")
+func _request_facility_act(action: String, payload: Dictionary) -> void:
+	if not is_authority():
+		return
+	_facility_act(multiplayer.get_remote_sender_id(), action, payload)
 
 
 @rpc("any_peer", "reliable")
@@ -4066,84 +3643,84 @@ func _choose_gag(fight_id: int, track: int, level: int, target: int, exp: int, l
 func _request_cfo_begin() -> void:
 	if not is_authority():
 		return
-	_cfo_begin()
+	_boss_act(multiplayer.get_remote_sender_id(), "cfo_begin")
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_cfo_field(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_cfo_field(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "cfo_field", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_cfo_crane(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_cfo_crane(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "cfo_crane", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_ceo_field(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_ceo_field(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "ceo_field", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "reliable")
 func _request_ceo_serve(index: int) -> void:
 	if not is_authority():
 		return
-	_accept_ceo_serve(index)
+	_boss_act(multiplayer.get_remote_sender_id(), "ceo_serve", [index])
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_ceo_seat(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_ceo_seat(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "ceo_seat", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "reliable")
 func _request_ceo_begin(tables: int, flat_for: int) -> void:
 	if not is_authority():
 		return
-	_ceo_begin(tables, flat_for)
+	_boss_act(multiplayer.get_remote_sender_id(), "ceo_begin", [tables, flat_for])
 
 
 @rpc("any_peer", "reliable")
 func _request_ceo_hit(serial: int, kind: String, amount: int) -> void:
 	if not is_authority():
 		return
-	_accept_ceo_hit(serial, kind, amount)
+	_boss_act(multiplayer.get_remote_sender_id(), "ceo_hit", [serial, kind, amount])
 
 
 @rpc("any_peer", "reliable")
 func _request_cj_begin(hp: int, maximum: int) -> void:
 	if not is_authority():
 		return
-	_cj_begin(hp, maximum)
+	_boss_act(multiplayer.get_remote_sender_id(), "cj_begin", [hp, maximum])
 
 
 @rpc("any_peer", "reliable")
 func _request_cj_hit(serial: int, kind: String, amount: int) -> void:
 	if not is_authority():
 		return
-	_accept_cj_hit(serial, kind, amount)
+	_boss_act(multiplayer.get_remote_sender_id(), "cj_hit", [serial, kind, amount])
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_cj_field(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_cj_field(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "cj_field", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "unreliable_ordered")
 func _request_cj_shots(state: Dictionary) -> void:
 	if not is_authority():
 		return
-	_accept_cj_shots(multiplayer.get_remote_sender_id(), state)
+	_boss_act(multiplayer.get_remote_sender_id(), "cj_shots", [multiplayer.get_remote_sender_id(), state])
 
 
 @rpc("any_peer", "reliable")
@@ -4157,14 +3734,14 @@ func _request_cj_toonup(target: int, amount: int) -> void:
 func _request_cfo_hit(serial: int, kind: String, impact: float, scale: float) -> void:
 	if not is_authority():
 		return
-	_accept_cfo_hit(serial, kind, impact, scale)
+	_boss_act(multiplayer.get_remote_sender_id(), "cfo_hit", [serial, kind, impact, scale])
 
 
 @rpc("any_peer", "reliable")
 func _request_vp_begin() -> void:
 	if not is_authority():
 		return
-	_vp_begin()
+	_boss_act(multiplayer.get_remote_sender_id(), "vp_begin")
 
 
 @rpc("any_peer", "reliable")

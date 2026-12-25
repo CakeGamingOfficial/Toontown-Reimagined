@@ -366,6 +366,9 @@ func _heading_for(path: String) -> String:
 		return "Heading to the Trolley..."
 	var places = _places()
 	if places.is_estate(path) or places.is_house(path):
+		var visit = load("res://scenes/estate/estate_visit.gd")
+		if visit.leaving_for_visit():
+			return "Heading to %s estate..." % visit.possessive(visit.owner_name())
 		return "Heading to your estate..."
 	var info: Dictionary = _titles().caption(path)
 	if info.is_empty():

@@ -913,7 +913,7 @@ func _paint_boards() -> void:
 		var period := slot % 3
 		var lines := "%s\n%s" % [_RULES.track_name(track_id), _RULES.PERIOD_NAMES[period]]
 		var place := 1
-		for row in _GARAGE.board(track_id, period):
+		for row in _RACES.board(track_id, period):
 			if row is Array and (row as Array).size() >= 4:
 				var record: Array = row
 				lines += "\n%d. %s  %s" % [place, String(record[3]), _RULES.clock(float(record[0]))]

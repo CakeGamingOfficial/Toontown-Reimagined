@@ -1067,7 +1067,14 @@
     {"text": "Rollover!", "say": "Rollover!", "trick": 3},
     {"text": "Backflip!", "say": "Backflip!", "trick": 4},
     {"text": "Dance!", "say": "Dance!", "trick": 5},
-    {"text": "Speak!", "say": "Speak!", "trick": 6}
+    {"text": "Speak!", "say": "Speak!", "trick": 6},
+    {"text": "Here boy!", "say": "Here boy!"},
+    {"text": "Here girl!", "say": "Here girl!"},
+    {"text": "Stay.", "say": "Stay."},
+    {"text": "Good boy!", "say": "Good boy!"},
+    {"text": "Good girl!", "say": "Good girl!"},
+    {"text": "Nice Doodle.", "say": "Nice Doodle."},
+    {"text": "Please don't bother me.", "say": "Please don't bother me."}
    ]
   },
   {

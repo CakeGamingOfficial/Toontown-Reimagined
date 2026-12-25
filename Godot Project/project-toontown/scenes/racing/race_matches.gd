@@ -8,6 +8,11 @@ extends Node
 const _CHANNEL := "race"
 const _LAYOUT := "res://assets/racing/speedway.json"
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
+const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
+const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _BOARDS := "race_boards"
+# The countdown and "Go!" are over before a kart's own clock starts.
+const _START_LAG := 3.6
 
 var _pads: Array = []
 var _races: Array = []
@@ -15,16 +20,25 @@ var _seq := 1
 var _loot_seq := 1
 var _since := 0.0
 var _throw_at: Dictionary = {}
+var _roll_left := 0.0
+var _rolls := -1
 
 
 func _ready() -> void:
 	_load_pads()
 	_publish()
+	_publish_boards.call_deferred()
 
 
 func _process(delta: float) -> void:
 	if not ToonNet.is_authority():
 		return
+	_roll_left -= delta
+	if _roll_left <= 0.0:
+		_roll_left = 60.0
+		if _GARAGE.rolls() != _rolls or ToonNet.latest(_BOARDS).is_empty():
+			_rolls = _GARAGE.rolls()
+			_publish_boards()
 	var changed := _tick(delta)
 	var hot := false
 	for pad in _pads:
@@ -83,6 +97,24 @@ static func mine() -> Dictionary:
 	return {}
 
 
+## The records of the district this toon is in.
+static func board(track_id: int, period: int) -> Array:
+	var shared := ToonNet.latest(_BOARDS)
+	if shared.is_empty():
+		return _GARAGE.board(track_id, period)
+	var track: Variant = (shared.get("rows", {}) as Dictionary).get(str(track_id), {})
+	if track is Dictionary and (track as Dictionary).get(str(period), null) is Array:
+		return (track as Dictionary)[str(period)]
+	return _GARAGE.default_board(track_id)
+
+
+## The Grand Prix runs every Monday, and for as long as its holiday is started.
+static func grand_prix() -> bool:
+	if _HOLIDAYS.running(14) or _HOLIDAYS.running(16):
+		return true
+	return int(Time.get_datetime_dict_from_system().get("weekday", 0)) == 1
+
+
 static func wait_left(pad_index: int) -> float:
 	var row := _pad_row(pad_index)
 	return float(row.get("wait", -1.0))
@@ -102,7 +134,9 @@ static func pad_closed(pad_index: int) -> bool:
 	if not (listed is Array):
 		return false
 	for item in listed as Array:
-		if item is Dictionary and int((item as Dictionary).get("pad", -1)) == pad_index and String((item as Dictionary).get("phase", "")) == "enter":
+		if not (item is Dictionary) or int((item as Dictionary).get("leg", 0)) > 0:
+			continue
+		if int((item as Dictionary).get("pad", -1)) == pad_index and String((item as Dictionary).get("phase", "")) == "enter":
 			return true
 	return false
 
@@ -112,6 +146,24 @@ static func entered(race: Dictionary) -> int:
 	var racers: Variant = race.get("racers", [])
 	var here := (racers as Array).size() if racers is Array else 0
 	return maxi(int(race.get("entered", 0)), maxi(here, 1))
+
+
+## This toon's line in the finishing order. Empty until the district has it.
+static func my_finish() -> Dictionary:
+	return _own_row(mine().get("home", []))
+
+
+## How the whole Grand Prix came out for this toon.
+static func my_final() -> Dictionary:
+	return _own_row(mine().get("final", []))
+
+
+static func _own_row(listed: Variant) -> Dictionary:
+	if listed is Array:
+		for row in listed as Array:
+			if row is Dictionary and int((row as Dictionary).get("peer", 0)) == ToonNet.peer_id():
+				return row
+	return {}
 
 
 static func my_place() -> int:
@@ -161,8 +213,10 @@ func _act(peer: int, kind: String, state: Dictionary) -> void:
 		_slip(peer, int(state.get("peel", 0)))
 	elif kind == "finish":
 		_finish(peer, float(state.get("time", 0.0)))
-	elif kind == "prize":
-		_prize(peer, int(state.get("tickets", 0)))
+	elif kind == "next":
+		var race := _race_with(peer)
+		if not race.is_empty():
+			_racer(race, peer)["next"] = true
 	elif kind == "exit":
 		_exit(peer)
 	if kind != "pose":
@@ -190,6 +244,8 @@ func _tick(delta: float) -> bool:
 			var picked := _RULES.next_track(int(pad["track"]), String(pad["genre"]), int(pad["index"]))
 			pad["track"] = int(picked.get("track", 0))
 			pad["type"] = int(picked.get("type", 0))
+			if int(pad["type"]) == _RULES.BATTLE and grand_prix():
+				pad["type"] = _RULES.CIRCUIT
 			pad["laps"] = int(picked.get("laps", _RULES.LAPS))
 			changed = true
 	for pad in _pads:
@@ -204,7 +260,10 @@ func _tick(delta: float) -> bool:
 			race["timer"] = float(race["timer"]) - delta
 			if float(race["timer"]) <= 0.0 or _all_ready(race):
 				race["phase"] = "run"
+				race["began"] = Time.get_ticks_msec()
 				changed = true
+		elif int(race["type"]) == _RULES.CIRCUIT and _tick_circuit(race, delta):
+			changed = true
 		var boxes: Array = race["down"]
 		var kept: Array = []
 		for box in boxes:
@@ -223,6 +282,104 @@ func _tick(delta: float) -> bool:
 		_races.erase(race)
 		changed = true
 	return changed
+
+
+## raceOver and endCircuitRace. The points are added up once everyone is in, and
+## then the same racers go on to the next track.
+func _tick_circuit(race: Dictionary, delta: float) -> bool:
+	var racers: Array = race["racers"]
+	if racers.is_empty():
+		return false
+	if not bool(race["over"]):
+		for racer in racers:
+			if not bool((racer as Dictionary).get("done", false)):
+				return false
+		race["over"] = true
+		race["timer"] = _RULES.FINAL_WAIT if (race["loop"] as Array).is_empty() else _RULES.NEXT_WAIT + 3.0
+		return true
+	if not (race["final"] as Array).is_empty():
+		return false
+	race["timer"] = float(race["timer"]) - delta
+	if (race["loop"] as Array).is_empty():
+		if float(race["timer"]) > 0.0:
+			return false
+		race["final"] = _final_rows(race)
+		return true
+	if float(race["timer"]) > 0.0:
+		for racer in racers:
+			if not bool((racer as Dictionary).get("next", false)):
+				return false
+	_next_leg(race)
+	return true
+
+
+func _next_leg(race: Dictionary) -> void:
+	var loop: Array = race["loop"]
+	race["track"] = int(loop.pop_front())
+	race["leg"] = int(race["leg"]) + 1
+	race["phase"] = "enter"
+	race["timer"] = _RULES.READY_WAIT
+	race["over"] = false
+	race["entered"] = (race["racers"] as Array).size()
+	for field in ["events", "down", "loot", "home"]:
+		race[field] = []
+	for racer in race["racers"] as Array:
+		_fresh_racer(racer)
+
+
+func _fresh_racer(racer: Dictionary) -> void:
+	for field in ["x", "y", "z", "yaw", "speed", "along"]:
+		racer[field] = 0.0
+	racer["lap"] = 0
+	racer["place"] = 0
+	racer["done"] = false
+	racer["ready"] = false
+	racer["next"] = false
+
+
+## The most points wins, and the faster total breaks a tie. A toon who left
+## part way still holds their place, but only those who finished are paid.
+func _final_rows(race: Dictionary) -> Array:
+	var tallies: Dictionary = race["tallies"]
+	var home: Array = []
+	for row in race["home"] as Array:
+		home.append(int((row as Dictionary).get("peer", 0)))
+	var order: Array = tallies.keys()
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var one := _sum(tallies[a]["points"])
+		var two := _sum(tallies[b]["points"])
+		if one != two:
+			return one > two
+		if float(tallies[a]["clock"]) != float(tallies[b]["clock"]):
+			return float(tallies[a]["clock"]) < float(tallies[b]["clock"])
+		# Level all the way. Whoever came in first in the last race is ahead.
+		return home.find(b) < 0 or (home.has(a) and home.find(a) < home.find(b)))
+	var fee := _RULES.entry_fee(int(race["track"]), _RULES.CIRCUIT)
+	var rows: Array = []
+	for index in order.size():
+		var peer := int(order[index])
+		var tally: Dictionary = tallies[peer]
+		var points: Array = tally["points"]
+		var stayed := home.has(peer)
+		rows.append({
+			"peer": peer,
+			"place": index + 1,
+			"points": _sum(points),
+			"stayed": stayed,
+			"fee": fee if stayed else 0,
+			"winnings": _RULES.winnings_for(index + 1, order.size(), fee, _RULES.CIRCUIT, true) if stayed else 0,
+			"bonus": int(tally["bonus"]),
+			"swept": _sum(points) == points.size() * _RULES.CIRCUIT_POINTS[0],
+			"qualified": bool(tally["qualified"]),
+		})
+	return rows
+
+
+func _sum(points: Array) -> int:
+	var total := 0
+	for amount in points:
+		total += int(amount)
+	return total
 
 
 ## waitingForReady. Nobody gets a head start for loading the track faster.
@@ -335,16 +492,7 @@ func _consider(pad: Dictionary) -> bool:
 	var racers: Array = []
 	for seat in seats:
 		var copy: Dictionary = (seat as Dictionary).duplicate(true)
-		copy["x"] = 0.0
-		copy["y"] = 0.0
-		copy["z"] = 0.0
-		copy["yaw"] = 0.0
-		copy["speed"] = 0.0
-		copy["lap"] = 0
-		copy["along"] = 0.0
-		copy["place"] = 0
-		copy["done"] = false
-		copy["ready"] = false
+		_fresh_racer(copy)
 		racers.append(copy)
 	_races.append({
 		"id": _seq,
@@ -360,6 +508,12 @@ func _consider(pad: Dictionary) -> bool:
 		"loot": [],
 		"home": [],
 		"entered": racers.size(),
+		"loop": _RULES.circuit_loop(int(pad["track"])).slice(1) if kind == _RULES.CIRCUIT else [],
+		"leg": 0,
+		"over": false,
+		"tallies": {},
+		"final": [],
+		"began": 0,
 	})
 	pad["seats"] = []
 	pad["wait"] = -1.0
@@ -439,7 +593,31 @@ func _finish(peer: int, total_time: float) -> void:
 	racer["done"] = true
 	racer["place"] = place
 	racer["clock"] = total_time
+	var track := int(race["track"])
+	var kind := int(race["type"])
+	var qualified := total_time <= _RULES.qualifying(track)
+	var bonus := 0
+	if qualified and kind != _RULES.PRACTICE and _fair_time(race, total_time):
+		bonus = _GARAGE.note_record(track, total_time, kind, int(race["entered"]), String(racer.get("name", "Toon")))
+		if bonus > 0:
+			_publish_boards()
+	var points: Array = []
+	var total := total_time
+	if kind == _RULES.CIRCUIT:
+		var tallies: Dictionary = race["tallies"]
+		if not tallies.has(peer):
+			tallies[peer] = {"points": [], "clock": 0.0, "bonus": 0, "qualified": true}
+		var tally: Dictionary = tallies[peer]
+		(tally["points"] as Array).append(_RULES.circuit_points(place))
+		tally["clock"] = float(tally["clock"]) + total_time
+		tally["bonus"] = int(tally["bonus"]) + bonus
+		tally["qualified"] = bool(tally["qualified"]) and qualified
+		points = (tally["points"] as Array).duplicate()
+		total = float(tally["clock"])
 	home.append({
+		"bonus": bonus,
+		"points": points,
+		"total": total,
 		"peer": peer,
 		"place": place,
 		"clock": total_time,
@@ -448,14 +626,16 @@ func _finish(peer: int, total_time: float) -> void:
 	})
 
 
-## What a racer took home, record bonus and all, for the others' results.
-func _prize(peer: int, tickets: int) -> void:
-	var race := _race_with(peer)
-	if race.is_empty():
-		return
-	for row in race["home"] as Array:
-		if int((row as Dictionary).get("peer", 0)) == peer:
-			row["tickets"] = maxi(tickets, 0)
+## A computer that fell behind counts fewer seconds than really passed. That
+## time still finishes the race, but it can't go up on everyone's leaderboard.
+func _fair_time(race: Dictionary, total_time: float) -> bool:
+	var passed := float(Time.get_ticks_msec() - int(race["began"])) / 1000.0 - _START_LAG
+	return total_time > 0.0 and passed - total_time < 10.0
+
+
+func _publish_boards() -> void:
+	if ToonNet.is_authority():
+		ToonNet.publish(_BOARDS, {"rows": _GARAGE.shared_boards()})
 
 
 func _exit(peer: int) -> void:
@@ -596,7 +776,7 @@ func _find_peer(peer: int) -> Dictionary:
 func _race_for(pad_index: int) -> int:
 	for index in _races.size():
 		var race: Dictionary = _races[index]
-		if int(race.get("pad", -1)) == pad_index and String(race.get("phase", "")) == "enter":
+		if int(race["leg"]) == 0 and int(race.get("pad", -1)) == pad_index and String(race.get("phase", "")) == "enter":
 			return index
 	return -1
 
@@ -694,5 +874,9 @@ func _export() -> Dictionary:
 			"loot": race["loot"],
 			"entered": int(race["entered"]),
 			"home": race["home"],
+			"leg": int(race["leg"]),
+			"legs_left": (race["loop"] as Array).size(),
+			"over": bool(race["over"]),
+			"final": race["final"],
 		})
 	return {"pads": pads, "races": races}

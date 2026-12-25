@@ -16,6 +16,8 @@ const _SNAP_BUFFER := 8
 const _SNAP := 96.0
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
 const _DOOR := preload("res://scenes/interiors/door_motion.gd")
@@ -196,6 +198,9 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = _PERIOD
+		# A Cog HQ trip can get its number a moment after the room opens.
+		if _TRIPS.inside(_VISIT.plain(_place)):
+			_place = _place_of(_world)
 		_send()
 	_move_puppets(delta)
 
@@ -259,7 +264,7 @@ func _send() -> void:
 		"district": ToonNet.district_id(),
 		"district_name": ToonNet.district_name(),
 		"place": _place,
-		"spot": _place.get_file().get_basename().replace("_", " "),
+		"spot": _VISIT.plain(_place).get_file().get_basename().replace("_", " "),
 		"av": av,
 		"name": style.display_name(),
 		"x": where.x,
@@ -314,7 +319,6 @@ func _send() -> void:
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
 		"suit_ready": DisguisePage.suit_complete(3),
-		"vp_ready": bool(_actor.get_meta("vp_ready", false)) if _actor != null else false,
 		"exp": _experience(),
 	})
 
@@ -382,7 +386,7 @@ func _apply(channel: String) -> void:
 		_hide(peer)
 		return
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if actor != null and not is_instance_valid(actor):
 		actor = null
 	if actor == null:
@@ -508,12 +512,19 @@ func _puppet_node(peer: int) -> Node3D:
 	return root.get_node_or_null("ToonPuppet%d" % peer) as Node3D
 
 
+## A freed body can't go into a typed variable, so look before taking it.
+func _actor_in(puppet: Dictionary) -> ToonActor:
+	var found: Variant = puppet.get("actor")
+	return found as ToonActor if is_instance_valid(found) else null
+
+
 func _actor_on_puppet(peer: int) -> ToonActor:
 	var node := _puppet_node(peer)
 	if node == null:
 		return null
 	for child in node.get_children():
-		if child is ToonActor:
+		# The last room frees the body it had as this one opens.
+		if child is ToonActor and not child.is_queued_for_deletion():
 			return child as ToonActor
 	return null
 
@@ -614,17 +625,27 @@ func unpin_all() -> void:
 
 func actor_for(peer: int) -> ToonActor:
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if actor != null and is_instance_valid(actor):
 		return actor
 	return null
+
+
+## The other Toons who are here to be seen, for a doodle to take an interest in.
+func people() -> Array[ToonActor]:
+	var found: Array[ToonActor] = []
+	for peer in _puppets:
+		var actor := actor_for(int(peer))
+		if actor != null and actor.visible and not bool((_puppets[peer] as Dictionary).get("departing", false)):
+			found.append(actor)
+	return found
 
 
 func _move_puppets(delta: float) -> void:
 	for peer in _puppets.keys():
 		var puppet: Dictionary = _puppets[peer]
 		_move_pet(puppet, delta)
-		var actor: ToonActor = puppet.get("actor")
+		var actor := _actor_in(puppet)
 		if actor == null or not is_instance_valid(actor):
 			continue
 		if bool(puppet.get("departing", false)):
@@ -1013,7 +1034,7 @@ func _drop_pole(puppet: Dictionary) -> void:
 
 func _hide(peer: int) -> void:
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if actor != null and is_instance_valid(actor):
 		actor.visible = false
 		actor.set_swimming(false)
@@ -1027,7 +1048,7 @@ func _drop(peer: int) -> void:
 	var puppet: Dictionary = _puppets.get(peer, {})
 	if puppet.is_empty():
 		return
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if _tags != null and actor != null and is_instance_valid(actor):
 		_tags.release(actor)
 	_drop_pole(puppet)
@@ -1061,6 +1082,7 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 		else:
 			add_child(pet)
 		pet.show_pet(dna, pet_name)
+		pet.peer = peer
 		puppet["pet"] = pet
 		puppet["pet_key"] = key
 	elif String(puppet.get("pet_key", "")) != key:
@@ -1161,11 +1183,8 @@ func _place_of(world: Node) -> String:
 	if world != null and world.is_inside_tree():
 		var current := world.get_tree().current_scene
 		if current != null and current.scene_file_path != "":
-			# Every party is on the same grounds. Only guests of this one belong here.
-			if current.scene_file_path.ends_with("party_grounds.tscn"):
-				var party := load("res://scenes/parties/toon_party.gd") as GDScript
-				return "%s?party=%s" % [current.scene_file_path, String(party.call("party_key"))]
-			return current.scene_file_path
+			# Every party is on the same grounds, and six scenes serve every estate.
+			return _VISIT.place_key(current.scene_file_path)
 	if world == null:
 		return ""
 	if world.scene_file_path != "":

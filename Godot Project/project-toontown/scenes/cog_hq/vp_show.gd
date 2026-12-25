@@ -4,6 +4,7 @@ extends Node
 ## the doobers are DistributedSellbotBoss. The boss model stays in panda space
 ## under the room, which already turns that space upright.
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _ROLL_SPEED := 7.5
 const _RIDE := 8.0
 # The doors take 1.75 seconds to part, then the party waits in the open car
@@ -108,9 +109,6 @@ var _gear_mesh: Mesh
 var _gear_time := 0.0
 var _gear_birth := 0.0
 var _ramps_closed := false
-var _waiting := false
-var _wait_t := 0.0
-var _wait_label: Label
 var _music_key := ""
 var _caged_line := ""
 var _saved_fov := -1.0
@@ -175,7 +173,6 @@ func play(which: String) -> void:
 		_seat_toons()
 		_remember_exp()
 		_ramps_closed = false
-		_waiting = false
 		if _boss != null and _boss.has_method("reset_vp_teams"):
 			_boss.call("reset_vp_teams")
 		pose("speech")
@@ -227,9 +224,6 @@ func next_page() -> void:
 	if _page >= _pages.size():
 		if _movie == "thanks":
 			_send_home()
-			return
-		if _movie == "prepare2" and _party().size() > 1:
-			_begin_wait()
 			return
 		_complete()
 		return
@@ -310,7 +304,7 @@ func holds_camera() -> bool:
 	# The roll is watched from the toon. The cage drop and the speeches keep the movie camera.
 	if _movie == "roll":
 		return false
-	return _movie != "" or _reward_cam or _waiting
+	return _movie != "" or _reward_cam
 
 
 func place_damage(along: float) -> void:
@@ -384,8 +378,6 @@ func _process(delta: float) -> void:
 			_march_toons(delta)
 			_move_doobers()
 			_aim_camera()
-	elif _waiting:
-		_poll_wait(delta)
 	elif _movie == "drop":
 		_t += delta
 		_lower_cage()
@@ -907,74 +899,6 @@ func _normal_eyes() -> void:
 			actor.call("set_expression", "normal")
 
 
-func _begin_wait() -> void:
-	# Shown only while somebody else is still reading. A solo group never waits.
-	_waiting = true
-	_wait_t = 0.0
-	_mark_ready(true)
-
-
-func _poll_wait(delta: float) -> void:
-	_wait_t += delta
-	if _all_ready():
-		_hide_wait_label()
-		_mark_ready(false)
-		_waiting = false
-		_complete()
-		return
-	if _wait_t >= 1.0:
-		_show_wait_label()
-
-
-func _all_ready() -> bool:
-	if not ToonNet.networked():
-		return true
-	for person in _party():
-		var peer := _peer_of(person)
-		if peer == ToonNet.peer_id():
-			continue
-		if not bool(ToonNet.latest("toon:%d" % peer).get("vp_ready", false)):
-			return false
-	return true
-
-
-func _mark_ready(ready: bool) -> void:
-	for person in _party():
-		if _peer_of(person) != ToonNet.peer_id():
-			continue
-		var actor := _actor_of(person)
-		if actor != null:
-			actor.set_meta("vp_ready", ready)
-
-
-func _show_wait_label() -> void:
-	if _wait_label != null:
-		return
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	layer.name = "VpWaiting"
-	add_child(layer)
-	_wait_label = Label.new()
-	_wait_label.text = "Waiting for other players..."
-	_wait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wait_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_wait_label.offset_top = 120
-	_wait_label.offset_left = -220
-	_wait_label.offset_right = 220
-	_wait_label.add_theme_font_size_override("font_size", 28)
-	_wait_label.add_theme_color_override("font_color", Color.WHITE)
-	layer.add_child(_wait_label)
-
-
-func _hide_wait_label() -> void:
-	if _wait_label == null:
-		return
-	var layer := _wait_label.get_parent()
-	_wait_label = null
-	if layer != null:
-		layer.queue_free()
-
-
 func _hide_barrels() -> void:
 	if _barrels != null and is_instance_valid(_barrels):
 		_barrels.queue_free()
@@ -1229,9 +1153,6 @@ func _complete() -> void:
 	if _finished:
 		return
 	_finished = true
-	_waiting = false
-	_hide_wait_label()
-	_mark_ready(false)
 	var which := _finish_as if _finish_as != "" else _movie
 	var wait_solid := false
 	if which == "intro":
@@ -1280,7 +1201,6 @@ func _stop_movie() -> void:
 
 func release_show() -> void:
 	# Battle three and the next fight use the toon camera. A speech must not keep the cage shot.
-	_waiting = false
 	_reward_cam = false
 	_stop_movie()
 	_hold(false)
@@ -3182,7 +3102,7 @@ func _party() -> Array[Node3D]:
 		var body := host.get_node_or_null(node_name) as Node3D
 		if body != null and not people.has(body):
 			people.append(body)
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if node == _toon or people.has(node):
 			continue
 		if not node.has_meta("peer"):
@@ -3352,7 +3272,7 @@ func _ring_toons() -> void:
 		var body := host.get_node_or_null(node_name) as Node3D
 		if body != null and not people.has(body):
 			people.append(body)
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if node == _toon or people.has(node):
 			continue
 		if not node.has_meta("peer"):

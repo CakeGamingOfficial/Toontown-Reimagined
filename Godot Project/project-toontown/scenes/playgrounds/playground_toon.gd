@@ -38,6 +38,8 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _MAILBOX := preload("res://scenes/estate/mailbox.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _HOUSE_EDIT := preload("res://scenes/interiors/house_editor.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _GUEST := preload("res://scenes/estate/estate_guest.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
@@ -501,6 +503,7 @@ func _ready() -> void:
 	var from_law := String(_LAW_DOORS.trip)
 	var from_sell := String(_SELL_DOORS.trip)
 	var restoring := reload_resume()
+	_VISIT.check(_scene_path())
 	var visiting := ToonSocial.visit_on
 	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != ""
 	from_toontorial = false
@@ -556,6 +559,12 @@ func _ready() -> void:
 	_HALL.prepare(get_parent())
 	_LIB.prepare(get_parent())
 	_place_mailbox()
+	if _VISIT.visiting():
+		var guest := _GUEST.new()
+		guest.name = "EstateGuest"
+		add_child(guest)
+	elif _VISIT.is_home(_scene_path()):
+		preload("res://scenes/estate/estate_host.gd").open(get_tree())
 	if _PLACES.is_house(_scene_path()):
 		_SURFACES.apply(get_parent())
 		preload("res://scenes/interiors/house_furniture.gd").place(get_parent())
@@ -1025,15 +1034,16 @@ func _close_popup() -> void:
 func _on_phrase(text: String) -> void:
 	var chat := _hud().get_node_or_null("SpeedChat")
 	_line_kind = "plus"
-	if chat != null and bool(chat.get("phrase_is_speedchat")):
+	var from_menu := chat != null and bool(chat.get("phrase_is_speedchat"))
+	if from_menu:
 		_line_kind = "speed"
 	say_line(text)
 	_line_kind = ""
-	if chat != null and int(chat.get("said_trick")) >= 0:
-		var pet := get_parent().get_node_or_null("Doodle")
-		if pet != null:
-			pet.call("ask_trick", int(chat.get("said_trick")))
+	var trick := int(chat.get("said_trick")) if chat != null else -1
+	if trick >= 0:
 		chat.set("said_trick", -1)
+	if from_menu and _body != null:
+		_DOODLE.hear(get_parent(), _body, text, trick)
 
 
 func say_line(text: String, seconds: float = -1.0) -> void:
@@ -1431,6 +1441,8 @@ func _boss_intro_scene() -> bool:
 
 
 func _own_home() -> bool:
+	if _VISIT.visiting():
+		return false
 	var slot := clampi(ToonRoster.selected_index(), 0, 5)
 	return _scene_path().ends_with("house_interior_%d.tscn" % slot)
 
@@ -1497,6 +1509,9 @@ func _try_bank() -> void:
 	if not _bank_ready:
 		return
 	_bank_ready = false
+	if _VISIT.visiting():
+		_GUEST.notice(self, "Sorry, this is not your bank.")
+		return
 	_locked = true
 	_body.velocity = Vector3.ZERO
 	_use_bank(bank)
@@ -1664,6 +1679,9 @@ func _use_closet(closet: Node3D) -> void:
 	var book := _WARDROBE.new() as Control
 	book.name = "Wardrobe"
 	_hud().add_child(book)
+	if _VISIT.visiting():
+		book.set("trying", true)
+		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
 	var style := ToonRoster.selected_style()
 	var camera_yaw := _cam_yaw
@@ -4365,6 +4383,7 @@ func _enter_house(slot: int) -> void:
 	else:
 		await _walk_into_door(_body.global_position)
 	door_trip = "in"
+	_VISIT.stay()
 	ToonLoading.change_to(_PLACES.house_scene(slot))
 
 
@@ -4375,6 +4394,7 @@ func _leave_house(slot: int) -> void:
 	await _line_up_at_origin(origin)
 	await _walk_into_door(_interior_door_goal(origin))
 	door_trip = "out"
+	_VISIT.stay()
 	ToonLoading.change_to(_PLACES.estate_scene(slot))
 
 
@@ -5444,6 +5464,9 @@ func _try_mailbox() -> void:
 		_mail_ready = false
 		return
 	_mail_ready = false
+	if _VISIT.visiting():
+		_GUEST.notice(self, "Sorry, this is not your mailbox.")
+		return
 	_locked = true
 	_body.velocity = Vector3.ZERO
 	if _player != null:

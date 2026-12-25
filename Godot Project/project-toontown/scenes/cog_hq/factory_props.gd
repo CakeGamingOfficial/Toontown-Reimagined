@@ -26,7 +26,7 @@ const _WEAR_SPAN := 6.25
 const _WEAR_TEX := 6.0
 const _CELL := 3.0
 
-static var _levels: Array[int] = []
+static var _levels: Array[Dictionary] = []
 
 var _time := 0.0
 var _leaving := false

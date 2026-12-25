@@ -1136,16 +1136,23 @@ func _spawn_state(state: Dictionary) -> Node3D:
 	var cog: Variant = state.get("cog", {})
 	if not (cog is Dictionary) or (cog as Dictionary).is_empty():
 		return null
+	# This one already went in to take over its building. It was saved while it
+	# stood at the door with nobody listening for it.
+	if ToonNet.is_authority() and String(state.get("take_stage", "")) == "inside":
+		return null
 	var suit := _take_suit(cog as Dictionary)
 	var takeover: Variant = state.get("takeover", {})
 	if takeover is Dictionary:
 		suit.set_meta("takeover", takeover)
 	var playback := not ToonNet.is_authority()
-	if playback:
-		suit.set_meta("playback", true)
-	elif not bool(suit.get_meta("hooked", false)):
+	suit.set_meta("playback", playback)
+	# A kept suit may come from another street, which was the one listening for
+	# it to leave. With nobody listening it stood at the door it had taken over,
+	# or stayed here unseen after it was beaten.
+	for link in suit.get_signal_connection_list("departed"):
+		suit.disconnect("departed", link["callable"])
+	if not playback:
 		suit.connect("departed", _on_departed.bind(suit))
-		suit.set_meta("hooked", true)
 	var resume := state
 	if int(state.get("phase", -1)) < 0:
 		resume = {}

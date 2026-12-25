@@ -23,7 +23,9 @@ const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _FACTORY := preload("res://scenes/cog_hq/factory_props.gd")
-const _MINT := preload("res://scenes/cog_hq/mint_props.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+## The bonus for the last Cog in each D.A. office, A to D.
+const _OFFICE_NOTICES: PackedInt32Array = [75, 150, 225, 300]
 const _MINT_RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
 ## Toon.getDiedInterval: lose, ENC_Lose at 2s, then a 1.5s shrink starting at 5.333.
 const _LOSE_SHRINK := 5.333
@@ -88,6 +90,7 @@ var _reward_key := ""
 var _reward_token := 0
 var _paid_key := ""
 var _factory_key := ""
+var _spoils_key := ""
 var _mint_key := ""
 var _dance := 0.0
 var _win: AudioStreamPlayer
@@ -394,25 +397,9 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 					yaw = float(row.get("yaw", yaw))
 		ToonNet.ask_factory(_street_district(), cog_id, origin, yaw, toon_name, hp.x, hp.y)
 		return
-	if _street_slug() == "cashbot_mint" and cog is Node3D:
-		var mint_body := cog as Node3D
-		var mint_here := _point()
-		ToonNet.ask_mint(_street_district(), cog_id, mint_body.global_position, _yaw(mint_here, mint_body.global_position), toon_name, hp.x, hp.y)
-		return
-	if _street_slug() == "lawbot_office" and cog is Node3D:
-		var office_body := cog as Node3D
-		var office_here := _point()
-		ToonNet.ask_office(_street_district(), cog_id, office_body.global_position, _yaw(office_here, office_body.global_position), toon_name, hp.x, hp.y)
-		return
-	if _street_slug() == "bossbot_course" and cog is Node3D:
-		var course_body := cog as Node3D
-		var course_here := _point()
-		ToonNet.ask_course(_street_district(), cog_id, course_body.global_position, _yaw(course_here, course_body.global_position), toon_name, hp.x, hp.y)
-		return
-	if _street_slug() == "bossbot_course" and cog is Node3D:
-		var course_body := cog as Node3D
-		var course_here := _point()
-		ToonNet.ask_course(_street_district(), cog_id, course_body.global_position, _yaw(course_here, course_body.global_position), toon_name, hp.x, hp.y)
+	if _TRIPS.is_slug(_street_slug()) and cog is Node3D:
+		var at := (cog as Node3D).global_position
+		_TRIPS.send("fight", {"cog": cog_id, "at": at, "yaw": _yaw(_point(), at), "name": toon_name, "hp": hp.x, "max": hp.y})
 		return
 	ToonNet.ask_fight(_street_district(), _street_slug(), cog_id, toon_name, hp.x, hp.y)
 
@@ -437,17 +424,8 @@ func _try_join(fight: Dictionary, mine: bool) -> void:
 	if _factory_street():
 		ToonNet.ask_factory(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
 		return
-	if _street_slug() == "cashbot_mint":
-		ToonNet.ask_mint(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
-		return
-	if _street_slug() == "lawbot_office":
-		ToonNet.ask_office(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
-		return
-	if _street_slug() == "bossbot_course":
-		ToonNet.ask_course(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
-		return
-	if _street_slug() == "bossbot_course":
-		ToonNet.ask_course(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
+	if _TRIPS.is_slug(_street_slug()):
+		_TRIPS.send("fight", {"cog": _first_cog(fight), "at": origin, "yaw": 0.0, "name": str(toon.call("battle_name")), "hp": hp.x, "max": hp.y})
 		return
 	ToonNet.ask_fight(_street_district(), _street_slug(), _first_cog(fight), str(toon.call("battle_name")), hp.x, hp.y)
 
@@ -2498,6 +2476,24 @@ func _suit_worth(suit: Dictionary) -> bool:
 	return false
 
 
+## PromotionManagerAI.recoverMerits for the buildings that pay after each battle.
+## The factory saves its Cogs until the foreman falls. A mint pays just below.
+func _take_spoils(fight: Dictionary, spoils: Array) -> void:
+	if _factory_street():
+		for cog: Dictionary in spoils:
+			_FACTORY.remember(int(cog.get("level", 1)), bool(cog.get("v2", false)))
+		return
+	var facility: Dictionary = fight.get("facility", {})
+	var which := int(facility.get("which", 0))
+	var bosses := bool(fight.get("boss_down", false))
+	match String(facility.get("kind", "")):
+		"office":
+			var notices := int(_OFFICE_NOTICES[clampi(which, 0, 3)]) if bosses else 0
+			DisguisePage.recover_merits(spoils, 1.0 + float(facility.get("floor", 0)) * 0.5, [0, notices, 0, 0])
+		"course":
+			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
+
+
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 	var rows: Array = fight.get("reward_rows", [])
 	_apply_my_reward(fight)
@@ -2505,6 +2501,11 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 	var quests: Array = []
 	var tasks := ToonTasks.live()
 	var leaving := false
+	var spoils: Array = fight.get("spoils", [])
+	var spoils_key := str(fight.get("id", 0))
+	if not spoils.is_empty() and _spoils_key != spoils_key:
+		_spoils_key = spoils_key
+		_take_spoils(fight, spoils)
 	if bool(fight.get("factory_won", false)):
 		var win_key := "factory:%s" % fight.get("id", 0)
 		if _factory_key != win_key:
@@ -2520,7 +2521,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 				tasks.note_foreman(11500, helpers)
 				if part_line.contains("recovered"):
 					tasks.note_part(11500, helpers)
-	if String(fight.get("slug", "")) == "cashbot_mint":
+	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
 		if _mint_key != mint_key:
 			_mint_key = mint_key
@@ -2530,7 +2531,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 			var which := int(fight.get("mint", 0))
 			if which == 0:
 				which = _MINT_RIDE.mint_id
-			DisguisePage.grant_mint(_MINT.collect(), which)
+			DisguisePage.grant_mint(spoils, which)
 			if supervisor and tasks != null:
 				var helpers := _other_laff(fight)
 				tasks.note_mint(which, helpers)
@@ -2615,6 +2616,7 @@ func _display_loadout(before: Variant, earned: Variant) -> ToonLoadout:
 		if amount > 0 and int(exp[track]) <= 0 and track != ToonLoadout.THROW and track != ToonLoadout.SQUIRT:
 			exp[track] = 1
 	var display := ToonLoadout.new()
+	display._blank()
 	display.apply_dict({"hp": 15, "max_hp": 15, "exp": exp})
 	return display
 
@@ -2830,7 +2832,7 @@ func _place_track(node: Node) -> AudioStreamPlayer:
 ## BattleBlocker.__handleToonEnter. Walking into the cell sphere starts that
 ## cell's battle. The sphere does not stop the toon.
 func touch_cell(cell: int) -> void:
-	if _street_slug() != "cashbot_mint":
+	if _TRIPS.kind_of(_street_slug()) != "mint":
 		return
 	if _cool > 0.0 or _ask_wait > 0.0 or _busy():
 		return
@@ -3235,7 +3237,7 @@ func _vec(value: Variant) -> Vector3:
 ## Street curbs rise 0.5. Suit points sit on the road. Feet on the sidewalk
 ## are that step higher, and a fight does not start from there.
 func _on_sidewalk(here: Vector3, street_y: float) -> bool:
-	if _factory_street() or _street_slug() == "cashbot_mint":
+	if _factory_street() or _TRIPS.kind_of(_street_slug()) == "mint":
 		return false
 	return here.y > street_y + 0.35
 

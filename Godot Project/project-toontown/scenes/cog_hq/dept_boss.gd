@@ -5,6 +5,7 @@ extends Node
 ## DistributedBossbotBoss. Cog rounds use the toon's gags. The signature round
 ## uses that boss's damage rule.
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _GATE := preload("res://scenes/cog_hq/boss_gate.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
@@ -29,6 +30,9 @@ const _CJ: Array = [
 	[26, 7, 9, 3, 1, 1], [24, 8, 9, 4, 1, 1], [22, 8, 10, 4, 1, 0],
 ]
 
+## Rounds that nobody starts ahead of the others.
+const _TOGETHER: PackedStringArray = ["cogs", "skele", "cogs2", "pies", "cranes", "cannons", "evidence", "banquet", "seltzer"]
+
 var _kind := ""
 var _dept := 0
 var _letter := ""
@@ -39,6 +43,14 @@ var _max_hp := 1
 var _hp := 0
 var _phase := ""
 var _vp_teams: Array = []
+var _waiting_for := ""
+var _released := 0
+var _ready_send := 0.0
+var _claim_wait := 0.0
+var _laff_wait := 0.0
+var _sim: RefCounted
+var _serve_field := -1.0
+var _opened := 0
 var _phase_seen := 0
 var _over := false
 var _cogs: Array[Dictionary] = []
@@ -199,27 +211,38 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_join_group(delta)
 	_follow_phase()
 	_keep_toon_camera()
 	if _over:
 		return
+	if _waiting_for != "":
+		_wait_for_group(delta)
+		return
+	_open_for_group()
+	_watch_laff(delta)
 	if _kind == "ceo":
 		_share_ceo_rank(delta)
 	if _fight_id == 0 and _kind == "vp" and (_phase == "cogs" or _phase == "skele"):
 		_claim_vp_fight()
-	if (_kind == "cj" or _kind == "ceo") and _cj_hold:
+	if _cj_hold:
 		if _kind == "cj":
 			_sync_cj_chat()
-		else:
+		elif _kind == "ceo":
 			_sync_ceo_chat()
-		if (_phase == "cogs" or _phase == "cogs2") and _partner_running():
+		elif _kind == "cfo":
+			_sync_cfo_chat()
+		var battling := _phase == "cogs" or _phase == "cogs2" or _phase == "skele"
+		if battling and _partner_running():
 			return
 		_cj_hold = false
-		if _phase == "cogs" or _phase == "cogs2":
+		if battling:
 			_advance_from_cogs()
 		return
 	if _fight_id == 0 and _kind == "cj" and _phase == "cogs":
 		_claim_cj_fight()
+	if _fight_id == 0 and _kind == "cfo" and _phase == "cogs" and ToonNet.networked():
+		_claim_side_fight("cfo", 1, "")
 	if _fight_id == 0 and _kind == "ceo" and (_phase == "cogs" or _phase == "cogs2"):
 		_claim_ceo_fight()
 	if _kind == "cj":
@@ -313,7 +336,52 @@ func _build_hud() -> void:
 	_row.alignment = BoxContainer.ALIGNMENT_END
 
 
+## The group starts a round together. The server says when everyone is ready.
 func _go(phase: String) -> void:
+	if not ToonNet.networked() or not _TOGETHER.has(phase):
+		_waiting_for = ""
+		_enter(phase)
+		return
+	if _waiting_for == phase:
+		return
+	_waiting_for = phase
+	_ready_send = 0.0
+	_clear_row()
+	_wait_for_group(0.0)
+
+
+func _wait_for_group(delta: float) -> void:
+	var state := _TRIPS.boss_channel("boss")
+	var number := int(state.get("n", 0))
+	if String(state.get("phase", "")) == _waiting_for and number != _released:
+		_released = number
+		var phase := _waiting_for
+		_waiting_for = ""
+		_enter(phase)
+		return
+	_ready_send -= delta
+	if _ready_send > 0.0:
+		return
+	_ready_send = 1.0
+	_TRIPS.send("ready", {"phase": _waiting_for, "seen": _released})
+	if _TRIPS.boss_peers().size() > 1 and _row.get_child_count() == 0:
+		var note := Label.new()
+		note.text = "Waiting for other players..."
+		ToonGui.style_label(note, Color.WHITE, 18, Color(0.15, 0.05, 0.2), 4)
+		_row.add_child(note)
+
+
+## Until the server has this Toon in the room, it keeps asking.
+func _join_group(delta: float) -> void:
+	if not ToonNet.networked() or (_TRIPS.boss_channel("boss").get("peers", []) as Array).has(ToonNet.peer_id()):
+		return
+	_claim_wait -= delta
+	if _claim_wait <= 0.0:
+		_claim_wait = 1.0
+		_TRIPS.claim()
+
+
+func _enter(phase: String) -> void:
 	# The introduction leaves him standing in the vault for the cog battle.
 	var keep_cfo := _kind == "cfo" and _phase == "intro" and phase == "cogs"
 	if _rounds != null and keep_cfo:
@@ -334,6 +402,8 @@ func _go(phase: String) -> void:
 	if phase == "intro":
 		_intro()
 	elif phase == "cogs" or phase == "cogs2" or phase == "skele":
+		if phase == "cogs":
+			_vp_teams.clear()
 		_start_cogs(phase == "cogs2", phase == "skele")
 	elif phase == "roll" or phase == "prepare2" or phase == "prepare3":
 		_start_show(phase)
@@ -456,7 +526,7 @@ func set_line(text: String) -> void:
 
 func hold_caged_toon() -> Dictionary:
 	if _caged.is_empty():
-		_caged = _REWARDS.hold_vp_sos(_sellbot_rentals())
+		_caged = _REWARDS.hold_vp_sos(_sellbot_rentals(), _gift())
 	return _caged
 
 
@@ -505,9 +575,9 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 	if _kind == "cj":
 		_cj_hold = false
 		_remember_cj_exp()
-		if ToonNet.is_authority() and _open_cj_sides():
+		if not ToonNet.networked() and _open_cj_sides():
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle One"
 			_body.text = "The Chief Justice's cogs."
 			return
@@ -515,15 +585,18 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 		_cj_hold = false
 		if not hard:
 			_remember_ceo_exp()
-		if ToonNet.is_authority() and _open_ceo_sides(hard):
+		if not ToonNet.networked() and _open_ceo_sides(hard):
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle Three" if hard else "Battle One"
 			_body.text = "The diners who are still standing." if hard else "The waiters."
 			return
 	if _kind == "cfo" and _rounds != null:
 		_rounds.call("play_music", "battle")
 		_remember_cfo_exp()
+		_cj_hold = false
+		if ToonNet.networked():
+			return
 	# BattleOne / BattleTwo are DistributedBattleFinal fights. The V.P. builds
 	# two floors and splits the Toons. A side with nobody folds into reserves.
 	if _kind == "vp":
@@ -532,9 +605,9 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 			var alone := _boss_peers().size() < 2
 			var cage := (3 if alone else 2) if skeleton else (1 if alone else 0)
 			_show.call("seat_cage", cage)
-		if ToonNet.is_authority() and _open_vp_sides(skeleton):
+		if not ToonNet.networked() and _open_vp_sides(skeleton):
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle Two" if skeleton else "Battle One"
 			_body.text = "The V.P.'s skelecogs." if skeleton else "The V.P.'s cogs."
 			return
@@ -741,8 +814,11 @@ func _skip_cfo_lesson() -> void:
 	finish_cfo_lesson()
 
 
-func _cfo_sim() -> GDScript:
-	return load("res://scenes/cog_hq/cfo_district.gd") as GDScript
+## Playing alone, this room keeps the boss itself.
+func _cfo_sim() -> RefCounted:
+	if _sim == null:
+		_sim = (load("res://scenes/cog_hq/cfo_district.gd") as GDScript).new()
+	return _sim
 
 
 func _arm_cranes() -> void:
@@ -871,8 +947,10 @@ func _start_seltzer() -> void:
 	_rounds.call("start_seltzer", self)
 
 
-func _ceo_sim() -> GDScript:
-	return load("res://scenes/cog_hq/ceo_district.gd") as GDScript
+func _ceo_sim() -> RefCounted:
+	if _sim == null:
+		_sim = (load("res://scenes/cog_hq/ceo_district.gd") as GDScript).new()
+	return _sim
 
 
 ## The room as the district last had it.
@@ -906,12 +984,11 @@ func ceo_table() -> Dictionary:
 
 
 func _own_ceo_rank() -> int:
-	return clampi(int(float(DisguisePage.promotions(0)) / 77.0 * 5.0), 0, 4)
+	return clampi(int(_party_average(0) / 77.0 * 5.0), 0, 4)
 
 
 func _difficulty() -> Array:
-	var promotions := DisguisePage.promotions(_dept)
-	var level := clampi(int(float(promotions) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
+	var level := clampi(int(_party_average(_dept) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
 	return _CJ[level]
 
 
@@ -939,10 +1016,13 @@ func _finish_serving() -> void:
 
 func _tick_banquet(delta: float) -> void:
 	if ToonNet.networked() and not ToonNet.ceo_driving():
+		_serve_left = maxf(_serve_left - delta, 0.0)
 		_follow_banquet()
 		_paint_serve_clock()
+		if _serve_left <= 0.0:
+			_finish_serving()
 		return
-	var order := ToonNet.latest("ceo-serve")
+	var order := _TRIPS.boss_channel("ceo-serve")
 	var seq := int(order.get("seq", 0))
 	if seq != _serve_seq and seq > 0:
 		_serve_seq = seq
@@ -1084,7 +1164,7 @@ func _start_reward() -> void:
 	elif _kind == "cfo":
 		if journal != null:
 			journal.note_cfo(_zone)
-		lines.append(_REWARDS.grant_unite())
+		lines.append(_REWARDS.grant_unite(_gift()))
 		for extra in _dept_promotion_lines():
 			lines.append(extra)
 	elif _kind == "cj":
@@ -1592,7 +1672,7 @@ func cj_epilogue_lines() -> PackedStringArray:
 
 
 func _follow_cj() -> void:
-	var snap := ToonNet.latest("cj-scale")
+	var snap := _TRIPS.boss_channel("cj-scale")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := clampi(int(snap.get("hp", _hp)), 0, _max_hp)
@@ -1618,8 +1698,7 @@ func cj_bonus_line() -> String:
 	var extra := _weight - 1
 	if extra <= 0:
 		return ""
-	var promotions := DisguisePage.promotions(_dept)
-	var rank := clampi(int(float(promotions) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
+	var rank := clampi(int(_party_average(_dept) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
 	var seated := _toon_jurors
 	var one := extra == 1
 	if rank == 6:
@@ -1803,11 +1882,9 @@ func note_vp_crush(swat := "") -> void:
 	# BossCogElectricFence. The body is 1 laff. A nerfed hit still floors at 1.
 	var amount := 1
 	if ToonNet.networked():
-		var sim := load("res://scenes/cog_hq/vp_district.gd") as GDScript
-		if sim != null and bool(sim.call("running")):
-			ToonNet.vp_hit("struck:fence")
-			_say("The V.P. rolled over you for %d." % amount)
-			return
+		ToonNet.vp_hit("struck:fence")
+		_say("The V.P. rolled over you for %d." % amount)
+		return
 	_hurt(amount)
 	_say("The V.P. rolled over you for %d." % amount)
 
@@ -1875,7 +1952,7 @@ func _next_cfo_serial() -> int:
 
 
 func _follow_cfo() -> void:
-	var snap: Dictionary = ToonNet.latest("cfo-boss") if ToonNet.networked() else _cfo_sim().call("snapshot")
+	var snap: Dictionary = _TRIPS.boss_channel("cfo-boss") if ToonNet.networked() else _cfo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := int(snap.get("hp", _hp))
@@ -2117,7 +2194,7 @@ func ceo_do_id() -> int:
 		return 0
 	if _ceo_do_id > 0:
 		return _ceo_do_id
-	var shared := int(ToonNet.latest("ceo-field").get("do_id", 0))
+	var shared := int(_TRIPS.boss_channel("ceo-field").get("do_id", 0))
 	if shared > 0:
 		_ceo_do_id = shared
 		return _ceo_do_id
@@ -2128,14 +2205,17 @@ func ceo_do_id() -> int:
 
 
 func _follow_banquet() -> void:
-	var field := ToonNet.latest("ceo-field")
+	var field := _TRIPS.boss_channel("ceo-field")
 	var shared := int(field.get("do_id", 0))
 	if shared > 0:
 		_ceo_do_id = shared
 	var rows: Array = field.get("diners", [])
 	if rows.is_empty():
 		return
-	_serve_left = float(field.get("serve", _serve_left))
+	var serve := float(field.get("serve", _serve_left))
+	if serve >= 0.0 and not is_equal_approx(serve, _serve_field):
+		_serve_field = serve
+		_serve_left = serve
 	for index in mini(rows.size(), _diner_rows.size()):
 		if not (rows[index] is Dictionary):
 			continue
@@ -2154,7 +2234,7 @@ func _follow_banquet() -> void:
 
 
 func _follow_ceo() -> void:
-	var snap: Dictionary = ToonNet.latest("ceo-boss") if ToonNet.networked() else _ceo_sim().call("snapshot")
+	var snap: Dictionary = _TRIPS.boss_channel("ceo-boss") if ToonNet.networked() else _ceo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := clampi(int(snap.get("hp", _hp)), 0, _max_hp)
@@ -2240,7 +2320,7 @@ func _toons_near_vp() -> Array[int]:
 	var local := _avatar() as Node3D
 	if local != null and local.global_position.distance_to(center) <= 50.0:
 		found.append(ToonNet.peer_id())
-	for node in host.find_children("", "ToonActor", true, false):
+	for node in _TRIPS.others(host):
 		if not (node is Node3D):
 			continue
 		var peer := int(node.get_meta("peer", 0))
@@ -2410,7 +2490,7 @@ func _pose_attack(kind: String) -> void:
 
 
 func _adopt_vp() -> Dictionary:
-	var snap := ToonNet.latest("vp-pies")
+	var snap := _TRIPS.boss_channel("vp-pies")
 	var event := {}
 	var was_dizzy := _vp_dizzy
 	var was_near := _near
@@ -2507,17 +2587,9 @@ func _stamp_now() -> int:
 func magic_command(command: String) -> String:
 	var parent := get_parent()
 	var file := "" if parent == null else parent.scene_file_path.get_file()
-	if ToonNet.networked() and not ToonNet.is_authority():
-		ToonNet.share_dev("boss", {
-			"file": file,
-			"district": ToonNet.district_id(),
-			"command": command,
-			"serial": _stamp_now(),
-		})
-		return "Asked the district to run ~boss %s." % command
 	var before := _phase
 	var reply := _run_magic(command)
-	if _phase != before:
+	if _phase != before or _waiting_for != "":
 		_publish_phase(file)
 	return reply
 
@@ -2529,17 +2601,11 @@ func _follow_phase() -> void:
 		return
 	var parent := get_parent()
 	var file := "" if parent == null else parent.scene_file_path.get_file()
-	if String(snap.get("file", "")) != file or int(snap.get("district", -1)) != ToonNet.district_id():
-		return
-	if snap.has("command"):
-		if not ToonNet.is_authority():
-			return
-		_phase_seen = serial
-		magic_command(String(snap.get("command", "")))
+	if String(snap.get("file", "")) != file or int(snap.get("district", -1)) != ToonNet.district_id() or String(snap.get("trip", "")) != _TRIPS.slug():
 		return
 	_phase_seen = serial
 	var phase := String(snap.get("phase", ""))
-	if phase != "" and phase != _phase:
+	if phase != "" and phase != _phase and phase != _waiting_for:
 		_go(phase)
 
 
@@ -2549,7 +2615,8 @@ func _publish_phase(file: String) -> void:
 	ToonNet.share_dev("boss", {
 		"file": file,
 		"district": ToonNet.district_id(),
-		"phase": _phase,
+		"trip": _TRIPS.slug(),
+		"phase": _waiting_for if _waiting_for != "" else _phase,
 		"serial": serial,
 	})
 
@@ -2623,6 +2690,19 @@ func _heal(amount: int) -> void:
 	loadout.save()
 
 
+## The server takes the laff for the V.P.'s hits, so this only sees it afterwards.
+func _watch_laff(delta: float) -> void:
+	if not ToonNet.networked() or _phase != "pies" or _vp_ending:
+		return
+	_laff_wait -= delta
+	if _laff_wait > 0.0:
+		return
+	_laff_wait = 0.5
+	var loadout := _loadout()
+	if loadout != null and loadout.hp <= 0:
+		_defeat()
+
+
 func _defeat() -> void:
 	if _over:
 		return
@@ -2674,7 +2754,7 @@ func _watch_fight() -> void:
 		if alive != null and alive.hp <= 0:
 			return
 		# handleBattleADone waits until battle B is gone, then rolls.
-		if (_kind == "cj" or _kind == "ceo") and _partner_running():
+		if _partner_running():
 			_cj_hold = true
 			_title.text = "Battle Three" if _phase == "cogs2" else "Battle One"
 			_body.text = "The other side is still fighting."
@@ -2770,10 +2850,49 @@ func _open_cj_sides() -> bool:
 	return opened
 
 
+## The server names a group's battles after its trip.
+func _group_slug(slug: String) -> String:
+	return "%s:%s" % [slug, _TRIPS.slug().get_slice(":", 1)] if ToonNet.networked() else slug
+
+
+## The server picked this Toon's game to work out the Cogs for everyone.
+func _open_for_group() -> void:
+	if not ToonNet.networked() or _opened == _released or not (_phase == "cogs" or _phase == "cogs2" or _phase == "skele"):
+		return
+	var state := _TRIPS.boss_channel("boss")
+	if int(state.get("n", 0)) != _released or int(state.get("opener", 0)) != ToonNet.peer_id():
+		return
+	_opened = _released
+	match _kind:
+		"vp":
+			_open_vp_sides(_phase == "skele")
+		"cfo":
+			_open_cfo_sides()
+		"cj":
+			_open_cj_sides()
+		"ceo":
+			_open_ceo_sides(_phase == "cogs2")
+
+
+## generateSuits runs once for each side. (0, -25) and (0, 25) on the C.F.O. at
+## (120, -230), heading 90.
+func _open_cfo_sides() -> void:
+	var left := _cfo_floor()
+	var right := _cfo_floor()
+	var teams := _cj_teams()
+	for key in ["active", "reserves"]:
+		for cog: Dictionary in right[key]:
+			cog["id"] = int(cog["id"]) + 1500
+	_open_boss_side(left, teams[0], 0, false, _panda_world(Vector3(145.0, -230.0, 0.0)), 90.0, "cfo")
+	_open_boss_side(right, teams[1], 1, false, _panda_world(Vector3(95.0, -230.0, 0.0)), 270.0, "cfo")
+
+
 func _partner_running() -> bool:
 	var prefix := ""
-	if _kind == "cj":
-		prefix = "boss_cj_1_"
+	if _kind == "cj" or _kind == "cfo":
+		prefix = "boss_%s_1_" % _kind
+	elif _kind == "vp":
+		prefix = "boss_vp_%d_" % (2 if _phase == "skele" else 1)
 	elif _kind == "ceo" and _phase == "cogs2":
 		prefix = "boss_ceo_3_"
 	elif _kind == "ceo":
@@ -2783,7 +2902,7 @@ func _partner_running() -> bool:
 	var district := ToonNet.district_id()
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	for side in ["a", "b"]:
-		var slug := prefix + String(side)
+		var slug := _group_slug(prefix + String(side))
 		if slug == _battle_slug:
 			continue
 		if ToonNet.is_authority() and fights != null and fights.has_method("slug_active"):
@@ -2907,9 +3026,16 @@ func _rental_suit(peer: int) -> bool:
 	return not bool(ToonNet.latest("toon:%d" % peer).get("suit_ready", false))
 
 
+## The number this group's prizes are drawn from. 0 when playing alone.
+func _gift() -> int:
+	return int(_TRIPS.mine().get("gift", 0)) if ToonNet.networked() else 0
+
+
 func _sellbot_rentals() -> int:
 	var count := 0
-	for id in _boss_peers():
+	# He is caged before everyone has walked in, so count who rode up.
+	var riders: Array = _TRIPS.mine().get("riders", []) if ToonNet.networked() else []
+	for id in (riders if not riders.is_empty() else _boss_peers()):
 		if _rental_suit(int(id)):
 			count += 1
 	return count
@@ -2980,16 +3106,9 @@ func _split_bit(peers: Array) -> int:
 
 
 func _boss_peers() -> Array:
-	var peers: Array = [ToonNet.peer_id()]
-	var host := get_parent()
-	if host != null:
-		for node in host.find_children("", "ToonActor", true, false):
-			if not node.has_meta("peer"):
-				continue
-			var peer := int(node.get_meta("peer"))
-			if peer > 0 and not peers.has(peer):
-				peers.append(peer)
-	return peers
+	# The sides are drawn from whoever was there when the round opened.
+	var team: Array = _TRIPS.boss_channel("boss").get("team", [])
+	return team.duplicate() if team.has(ToonNet.peer_id()) else Array(_TRIPS.boss_peers())
 
 
 func _boss_rider(peer: int) -> Dictionary:
@@ -3011,9 +3130,28 @@ func _boss_rider(peer: int) -> Dictionary:
 	}
 
 
+## showSuitsJoining. The V.P.'s and C.F.O.'s Cogs come out of the boss.
+func _cog_spawn(round_number: int) -> Variant:
+	if _kind == "cfo":
+		return _panda_world(Vector3(120.0, -230.0, 0.0))
+	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+	if _kind == "vp" and fights != null:
+		return fights.call("_vp_spawn_point", {"boss_round": round_number})
+	return null
+
+
 func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, spot: Variant = null, yaw := 180.0, slug_kind := "vp", round_override := 0) -> bool:
 	if peers.is_empty():
 		return false
+	if ToonNet.networked():
+		var at := _panda_world(Vector3(25.0 if side == 1 else -25.0, 60.0 if skeleton else -35.0, 18.0 if skeleton else 0.0))
+		_TRIPS.send("open", {
+			"side": side, "round": round_override if round_override > 0 else (2 if skeleton else 1),
+			"peers": peers, "active": plan.get("active", []), "reserves": plan.get("reserves", []),
+			"origin": spot if spot is Vector3 else at, "yaw": yaw,
+			"spawn": _cog_spawn(round_override if round_override > 0 else (2 if skeleton else 1)),
+		})
+		return true
 	var riders: Array = []
 	for seat in peers.size():
 		var rider: Dictionary = _boss_rider(int(peers[seat]))
@@ -3071,7 +3209,7 @@ func _claim_vp_fight() -> void:
 
 func _claim_side_fight(kind: String, round_number: int, music: String) -> void:
 	for side in ["a", "b"]:
-		var slug := "boss_%s_%d_%s" % [kind, round_number, side]
+		var slug := _group_slug("boss_%s_%d_%s" % [kind, round_number, side])
 		var key := "%d:%s" % [ToonNet.district_id(), slug]
 		var rows: Array = ToonNet.latest("fights:" + key).get("rows", [])
 		for item in rows:
@@ -3145,7 +3283,8 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 		[origin.x, origin.y, origin.z],
 		false,
 		0,
-		round_number
+		round_number,
+		_cog_spawn(round_number)
 	))
 	if fight_id == 0:
 		return false
@@ -3329,7 +3468,7 @@ func _floor_row(code: int) -> Dictionary:
 func _ceo_table() -> Dictionary:
 	var rank := _own_ceo_rank()
 	if ToonNet.networked():
-		rank = clampi(int(ToonNet.latest("ceo-field").get("rank", rank)), 0, 4)
+		rank = clampi(int(_TRIPS.boss_channel("ceo-field").get("rank", rank)), 0, 4)
 	# BossbotBossDifficultySettings: tables, diners per table, diner level.
 	var rows: Array = [
 		{"tables": 8, "diners": 4, "level": 11},

@@ -16,6 +16,7 @@ extends Node3D
 ## flight. A wall bounces like a house.
 
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _SPEED := 80.0
 const _GRAVITY := 32.0
 const _TIMEOUT := 20.0
@@ -79,9 +80,16 @@ var _in_bumper := false
 var _in_sky := false
 
 
+## The owner's rental. A friend's cannons are open to their guests.
+static func _rented() -> bool:
+	if _VISIT.visiting():
+		return bool(_VISIT.card().get("cannons", false))
+	return _CLOSET.cannon_rental_active()
+
+
 static func place(host: Node) -> void:
 	var existing := host.get_node_or_null("EstateCannons")
-	if not _CLOSET.cannon_rental_active():
+	if not _rented():
 		if existing != null:
 			existing.queue_free()
 		return
@@ -161,7 +169,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _CLOSET.cannon_rental_active():
+	if not _rented():
 		_end_rental()
 		return
 	_spring_target(delta)

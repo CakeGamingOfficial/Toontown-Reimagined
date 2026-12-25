@@ -131,6 +131,7 @@ const _EVENTS_PAGE := preload("res://scenes/shticker/events_page.gd")
 const _DEVELOPER_PAGE := preload("res://scenes/shticker/developer_page.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _TRIP := preload("res://scenes/quests/task_trip.gd")
 const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
@@ -1183,6 +1184,11 @@ func _refresh_map() -> void:
 		if lines.size() > 1:
 			place = lines[1]
 		_here.text = "You are in: %s\n%s" % [lines[0], place]
+	var visiting: bool = _VISIT.visiting() and _VISIT.is_home(scene_path)
+	if visiting:
+		_here.text = "You are at %s estate" % _VISIT.possessive(_VISIT.owner_name())
+	elif _VISIT.is_home(scene_path):
+		_here.text = "You are at\nyour estate"
 	for index in _HOODS.size():
 		var seen := _HOODS[index] == 2000 or (_tasks != null and _tasks.has_visited(_HOODS[index]))
 		_hood_labels[index].visible = false
@@ -1208,7 +1214,7 @@ func _refresh_map() -> void:
 	else:
 		back_caption.text = "Back to Playground"
 	_fit_pill(_go_back)
-	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and not at_home
+	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and (visiting or not at_home)
 
 
 func _fill_tasks() -> void:

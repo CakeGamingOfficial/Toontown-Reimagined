@@ -18,43 +18,43 @@ const TABLES: Array[Vector2] = [
 const _TABLE_HALF := Vector2(6.1, 5.85)
 const _BUBBLE := 10.0
 
-static var active := false
-static var dirty := false
+var active := false
+var dirty := false
 
-static var _hp := 0
-static var _speed := 0.0
-static var _speed_at := 0.0
-static var _clock := 0.0
-static var _attack_left := 0.0
-static var _beat := 0.0
-static var _count := 8
-static var _flat_for := 3.0
-static var _pos := Vector2(0.0, 355.0)
-static var _heading := 0.0
-static var _move := -1
-static var _turning := false
-static var _rider := 0
-static var _threat: Dictionary = {}
-static var _seats: Dictionary = {}
+var _hp := 0
+var _speed := 0.0
+var _speed_at := 0.0
+var _clock := 0.0
+var _attack_left := 0.0
+var _beat := 0.0
+var _count := 8
+var _flat_for := 3.0
+var _pos := Vector2(0.0, 355.0)
+var _heading := 0.0
+var _move := -1
+var _turning := false
+var _rider := 0
+var _threat: Dictionary = {}
+var _seats: Dictionary = {}
 ## Table index to the time it pops back up. -1 while he is still on it.
-static var _flats: Dictionary = {}
-static var _over := 0
-static var _event: Dictionary = {}
-static var _event_seq := 0
-static var _seen: Dictionary = {}
+var _flats: Dictionary = {}
+var _over := 0
+var _event: Dictionary = {}
+var _event_seq := 0
+var _seen: Dictionary = {}
 
 
-static func running() -> bool:
+func running() -> bool:
 	return active
 
 
-static func take_dirty() -> bool:
+func take_dirty() -> bool:
 	var was := dirty
 	dirty = false
 	return was
 
 
-static func begin(tables: int, flat_for: int) -> void:
+func begin(tables: int, flat_for: int) -> void:
 	# A room that has just beaten him starts over. Anyone joining a live fight
 	# must not reset it.
 	if active and _hp < _MAX:
@@ -84,7 +84,7 @@ static func begin(tables: int, flat_for: int) -> void:
 	_seen.clear()
 
 
-static func stop() -> void:
+func stop() -> void:
 	active = false
 	dirty = true
 	_seen.clear()
@@ -92,7 +92,7 @@ static func stop() -> void:
 
 
 ## One toon per bottle and per golf spot.
-static func seat(peer: int, station: String, index: int) -> bool:
+func seat(peer: int, station: String, index: int) -> bool:
 	if not active or peer <= 0:
 		return false
 	if station == "":
@@ -110,7 +110,7 @@ static func seat(peer: int, station: String, index: int) -> bool:
 	return true
 
 
-static func hit(serial: int, kind: String, amount: int) -> void:
+func hit(serial: int, kind: String, amount: int) -> void:
 	if not active or _seen.has(serial) or _hp >= _MAX:
 		return
 	_seen[serial] = true
@@ -125,7 +125,7 @@ static func hit(serial: int, kind: String, amount: int) -> void:
 	_threat[peer] = float(_threat.get(peer, 0.0)) + float(_hp)
 
 
-static func tick(delta: float, peers: Array) -> Dictionary:
+func tick(delta: float, peers: Array) -> Dictionary:
 	if not active:
 		return {"live": false}
 	if _hp >= _MAX:
@@ -147,7 +147,7 @@ static func tick(delta: float, peers: Array) -> Dictionary:
 	return snapshot()
 
 
-static func snapshot() -> Dictionary:
+func snapshot() -> Dictionary:
 	var flats: Dictionary = {}
 	for index in _flats.keys():
 		var until := float(_flats[index])
@@ -171,11 +171,11 @@ static func snapshot() -> Dictionary:
 
 
 ## Speed damage wears off at 20 a minute.
-static func _slowed() -> float:
+func _slowed() -> float:
 	return maxf(_speed - 20.0 * (_clock - _speed_at) / 60.0, 0.0)
 
 
-static func _tick_move(delta: float) -> void:
+func _tick_move(delta: float) -> void:
 	if _move < 0:
 		return
 	if _rider != 0:
@@ -212,7 +212,7 @@ static func _tick_move(delta: float) -> void:
 
 ## closeBubble. A table goes down when he reaches it, and pops back up a few
 ## seconds after he has rolled off.
-static func _tick_flats() -> void:
+func _tick_flats() -> void:
 	for index in _count:
 		var away: Vector2 = (_pos - TABLES[index]).abs() - _TABLE_HALF
 		var under := Vector2(maxf(away.x, 0.0), maxf(away.y, 0.0)).length() <= _BUBBLE
@@ -230,7 +230,7 @@ static func _tick_flats() -> void:
 
 
 ## doNextAttack.
-static func _next_attack(peers: Array) -> void:
+func _next_attack(peers: Array) -> void:
 	dirty = true
 	if _move >= 0:
 		_attack_left = 5.0
@@ -265,7 +265,7 @@ static func _next_attack(peers: Array) -> void:
 
 
 ## The toon who has bothered him most, or one time in ten anyone at all.
-static func _victim(peers: Array) -> int:
+func _victim(peers: Array) -> int:
 	var standing: Array[int] = []
 	for peer in peers:
 		var row: Array = _seats.get(int(peer), ["", -1])
@@ -288,7 +288,7 @@ static func _victim(peers: Array) -> int:
 	return pick
 
 
-static func _upright() -> int:
+func _upright() -> int:
 	var open: Array[int] = []
 	for index in _count:
 		if not _flats.has(index):
@@ -298,7 +298,7 @@ static func _upright() -> int:
 	return open[randi() % open.size()]
 
 
-static func _start_move(table: int, rider: int) -> void:
+func _start_move(table: int, rider: int) -> void:
 	if table < 0 or table >= _count:
 		_attack_left = 3.0
 		return
@@ -309,6 +309,6 @@ static func _start_move(table: int, rider: int) -> void:
 	_attack_left = 3.0
 
 
-static func _tell(kind: String, target: int) -> void:
+func _tell(kind: String, target: int) -> void:
 	_event_seq += 1
 	_event = {"seq": _event_seq, "kind": kind, "target": target, "seed": randi() % 100000}

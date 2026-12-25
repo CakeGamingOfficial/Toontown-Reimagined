@@ -9,8 +9,7 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
-const _FACTORY := preload("res://scenes/cog_hq/factory_props.gd")
-const _MINT := preload("res://scenes/cog_hq/mint_props.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const INPUT_TIME := 20.0
 const REWARD_TIME := 120.0
@@ -207,7 +206,7 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 
 
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
-func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0) -> int:
+func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null) -> int:
 	if not ToonNet.is_authority() or cogs.is_empty() or riders.is_empty():
 		return 0
 	var exit_at: Array = [origin.x, origin.y, origin.z]
@@ -237,6 +236,8 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 	if boss_round > 0:
 		# ToontownBattleGlobals.getBossBattleCreditMultiplier.
 		fight["boss_round"] = boss_round
+	if spawn is Vector3:
+		fight["spawn"] = [spawn.x, spawn.y, spawn.z]
 	_next += 1
 	_fights.append(fight)
 	if building != 0 and floor_index <= 0:
@@ -263,7 +264,7 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 
 
 ## A factory battle cell. The cogs are already chosen; they are not street suits.
-func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: String, hp: int, max_hp: int, origin: Vector3, yaw: float, mint_id: int = 0) -> void:
+func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: String, hp: int, max_hp: int, origin: Vector3, yaw: float, mint_id: int = 0, facility: Dictionary = {}) -> void:
 	if not ToonNet.is_authority() or cogs.is_empty() or peer < 0 or hp <= 0:
 		return
 	var lead := 0
@@ -295,6 +296,8 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 	}
 	if mint_id != 0:
 		fight["mint"] = mint_id
+	if not facility.is_empty():
+		fight["facility"] = facility
 	_next += 1
 	_fights.append(fight)
 	for cog in cogs:
@@ -355,7 +358,7 @@ func _cog_v2(cog: Dictionary) -> bool:
 
 
 func _pays_promotion(slug: String) -> bool:
-	if _factory_slug(slug) or slug == "cashbot_mint" or slug == "lawbot_office" or slug == "bossbot_course":
+	if _facility_slug(slug):
 		return false
 	if slug.begins_with("boss_"):
 		return false
@@ -371,6 +374,11 @@ func _publish_merits(fight: Dictionary) -> void:
 	fight["merits"] = []
 
 
+## A Cog HQ building pays from "spoils", by its own rules, when the card comes up.
+func _facility_slug(slug: String) -> bool:
+	return _factory_slug(slug) or _TRIPS.is_slug(slug)
+
+
 func _factory_slug(slug: String) -> bool:
 	return slug == "sellbot_factory" or slug.begins_with("sellbot_factory:")
 
@@ -382,7 +390,7 @@ func can_run(fight: Dictionary) -> bool:
 	if String(fight.get("state", "")) != "input":
 		return false
 	var slug := String(fight.get("slug", ""))
-	if slug == "sellbot_factory" or slug.begins_with("sellbot_factory:") or slug == "cashbot_mint" or slug == "lawbot_office" or slug == "bossbot_course":
+	if _facility_slug(slug):
 		return false
 	if slug.begins_with("boss_"):
 		return false
@@ -774,6 +782,13 @@ func _credit_mult(fight: Dictionary) -> float:
 		mult *= 3.0
 	elif minted == 12500:
 		mult *= 2.0
+	# getStageCreditMultiplier goes by the floor. getCountryClubCreditMultiplier
+	# goes by the course.
+	var facility: Dictionary = fight.get("facility", {})
+	if String(facility.get("kind", "")) == "office":
+		mult *= 1.0 + float(facility["floor"]) * 0.5
+	elif String(facility.get("kind", "")) == "course":
+		mult *= 2.0 + float(facility["which"]) * 0.5
 	return mult
 
 
@@ -1789,19 +1804,22 @@ func _finish_movie(fight: Dictionary) -> void:
 	var kept: Array = []
 	var traffic := get_parent()
 	var factory := _factory_slug(String(fight.get("slug", "")))
-	var mint := String(fight.get("slug", "")) == "cashbot_mint"
+	var mint := _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint"
 	var boss_down := bool(fight.get("boss_down", false))
 	for item in cogs:
 		var cog: Dictionary = item
 		if int(cog.get("hp", 0)) <= 0:
-			if factory:
-				_FACTORY.remember(int(cog.get("level", 1)), _cog_v2(cog))
+			if _facility_slug(String(fight.get("slug", ""))):
 				if bool(cog.get("boss", false)):
 					boss_down = true
-			if mint:
-				_MINT.remember(int(cog.get("level", 1)), _cog_v2(cog))
-				if bool(cog.get("boss", false)):
-					boss_down = true
+				var spoils: Array = fight.get("spoils", [])
+				spoils.append({
+					"dept": String(cog.get("dept", "")),
+					"level": int(cog.get("level", 1)),
+					"v2": _cog_v2(cog),
+					"virtual": bool(cog.get("virtual", false)),
+				})
+				fight["spoils"] = spoils
 			if int(fight.get("building", 0)) == 0:
 				_HOLIDAYS.note_cog(int(fight.get("district", 0)), String(cog.get("code", "")), bool(cog.get("skeleton", false)))
 			if _pays_promotion(String(fight.get("slug", ""))):
@@ -1981,7 +1999,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			joining.append(cog)
 		else:
 			stay.append(cog)
-	fight["reserves"] = stay
+	# The two sides of a boss battle share this list, so it is changed in place.
+	reserves.assign(stay)
 	if joining.is_empty():
 		return false
 	var indoors := int(fight.get("building", 0)) != 0
@@ -2410,7 +2429,7 @@ func _place(fight: Dictionary) -> void:
 
 func _stamp_vp_spawns(fight: Dictionary) -> void:
 	var slug := String(fight.get("slug", ""))
-	if not slug.begins_with("boss_vp"):
+	if not slug.begins_with("boss_vp") and not fight.has("spawn"):
 		return
 	var spawn := _vp_spawn_point(fight)
 	if spawn == Vector3.ZERO:
@@ -2428,10 +2447,14 @@ func _stamp_vp_spawns(fight: Dictionary) -> void:
 		var cog: Dictionary = cogs[index]
 		cog["from"] = [spawn.x, spawn.y, spawn.z]
 		cog["from_h"] = face_h
-		cog["spawn_delay"] = float(index)
+		if slug.begins_with("boss_vp"):
+			cog["spawn_delay"] = float(index)
 
 
 func _vp_spawn_point(fight: Dictionary) -> Vector3:
+	# The server has no boss room to look in, so the opener sends the spot.
+	if fight.has("spawn"):
+		return _point(fight["spawn"])
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.current_scene != null:
 		var vp := tree.current_scene.find_child("VP", true, false) as Node3D

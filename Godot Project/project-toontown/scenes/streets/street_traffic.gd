@@ -14,6 +14,7 @@ const _CLEAR_OUT := 4.0
 ## plays the drop for this long.
 const _LANDED := 9000
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
@@ -65,6 +66,9 @@ func _ready() -> void:
 	var course: Node = load("res://scenes/cog_hq/course_board.gd").new()
 	course.name = "CourseBoard"
 	add_child(course)
+	var trips: Node = _TRIPS.new()
+	trips.name = "FacilityTrips"
+	add_child(trips)
 	var runs: Node = load("res://scenes/buildings/building_runs.gd").new()
 	runs.name = "BuildingRuns"
 	add_child(runs)
@@ -218,7 +222,7 @@ func inject_suit(district: int, slug: String, cog: Dictionary, slot: int) -> voi
 
 ## A client asked for a street this process is not standing on. Plan it as data
 ## until a scene claims the record and draws it.
-func ensure(district: int, slug: String, peer := 0) -> void:
+func ensure(district: int, slug: String, _peer := 0) -> void:
 	if not ToonNet.is_authority():
 		return
 	if slug == "sellbot_factory" or slug.begins_with("sellbot_factory:"):
@@ -226,17 +230,8 @@ func ensure(district: int, slug: String, peer := 0) -> void:
 		if board != null and board.has_method("ensure"):
 			board.call("ensure", district, slug)
 		return
-	if slug == "cashbot_mint":
-		return
-	if slug == "lawbot_office":
-		var office := get_node_or_null("OfficeBoard")
-		if office != null and office.has_method("ensure"):
-			office.call("ensure", district, peer)
-		return
-	if slug == "bossbot_course":
-		var course := get_node_or_null("CourseBoard")
-		if course != null and course.has_method("ensure"):
-			course.call("ensure", district, peer)
+	if _TRIPS.is_slug(slug):
+		get_node("FacilityTrips").call("ensure", slug)
 		return
 	remember_state()
 	var key := _key(district, slug)
@@ -1446,21 +1441,8 @@ func cog_rows(district: int, slug: String) -> Array:
 		if board != null and board.has_method("rows"):
 			return board.call("rows", district, slug)
 		return []
-	if slug == "cashbot_mint":
-		var mint_board := get_node_or_null("MintBoard")
-		if mint_board != null and mint_board.has_method("rows_for"):
-			return mint_board.call("rows_for", district, ToonNet.peer_id())
-		return []
-	if slug == "lawbot_office":
-		var office := get_node_or_null("OfficeBoard")
-		if office != null and office.has_method("rows"):
-			return office.call("rows", district)
-		return []
-	if slug == "bossbot_course":
-		var course := get_node_or_null("CourseBoard")
-		if course != null and course.has_method("rows"):
-			return course.call("rows", district)
-		return []
+	if _TRIPS.is_slug(slug):
+		return get_node("FacilityTrips").call("rows", slug)
 	var scene := get_tree().current_scene
 	if scene != null:
 		var suits := scene.get_node_or_null("StreetSuits")
@@ -1529,20 +1511,8 @@ func dismiss_cog(district: int, slug: String, cog_id: int) -> void:
 		if board != null and board.has_method("dismiss"):
 			board.call("dismiss", district, slug, cog_id)
 		return
-	if slug == "cashbot_mint":
-		var mint_board := get_node_or_null("MintBoard")
-		if mint_board != null and mint_board.has_method("dismiss"):
-			mint_board.call("dismiss", district, cog_id)
-		return
-	if slug == "lawbot_office":
-		var office := get_node_or_null("OfficeBoard")
-		if office != null and office.has_method("dismiss"):
-			office.call("dismiss", district, cog_id)
-		return
-	if slug == "bossbot_course":
-		var course := get_node_or_null("CourseBoard")
-		if course != null and course.has_method("dismiss"):
-			course.call("dismiss", district, cog_id)
+	if _TRIPS.is_slug(slug):
+		get_node("FacilityTrips").call("dismiss", slug, cog_id)
 		return
 	var scene := get_tree().current_scene
 	if scene != null:

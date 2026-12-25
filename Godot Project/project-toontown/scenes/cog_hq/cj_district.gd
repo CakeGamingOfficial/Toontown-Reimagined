@@ -3,25 +3,25 @@ extends RefCounted
 ## The district owns the scale the way the Chief Justice server did.
 ## Evidence adds, a lawyer's book subtracts, and each hit counts once.
 
-static var active := false
-static var dirty := false
+var active := false
+var dirty := false
 
-static var _hp := 1350
-static var _max := 2700
-static var _seen: Dictionary = {}
+var _hp := 1350
+var _max := 2700
+var _seen: Dictionary = {}
 
 
-static func running() -> bool:
+func running() -> bool:
 	return active
 
 
-static func take_dirty() -> bool:
+func take_dirty() -> bool:
 	var was := dirty
 	dirty = false
 	return was
 
 
-static func begin(hp: int, maximum: int) -> void:
+func begin(hp: int, maximum: int) -> void:
 	if active:
 		return
 	active = true
@@ -31,13 +31,13 @@ static func begin(hp: int, maximum: int) -> void:
 	_seen.clear()
 
 
-static func stop() -> void:
+func stop() -> void:
 	active = false
 	dirty = true
 	_seen.clear()
 
 
-static func hit(serial: int, kind: String, amount: int) -> void:
+func hit(serial: int, kind: String, amount: int) -> void:
 	if not active:
 		begin(_hp, _max)
 	if _seen.has(serial):
@@ -50,5 +50,5 @@ static func hit(serial: int, kind: String, amount: int) -> void:
 	dirty = true
 
 
-static func snapshot() -> Dictionary:
+func snapshot() -> Dictionary:
 	return {"live": active, "hp": _hp, "max": _max}

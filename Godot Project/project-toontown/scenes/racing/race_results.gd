@@ -28,6 +28,7 @@ const _TURN := 5.0
 const _MONEY: PackedStringArray = ["Deposit:", "Winnings:", "Bonus:", "Race Total:"]
 # Nobody is kept on a finished track for good.
 const _PATIENCE := 90.0
+const _POINTS_X := 0.75
 
 var _track := 0
 var _kind := 0
@@ -46,12 +47,20 @@ var _exit_text: Label
 var _shown := -1
 var _age := 0.0
 var _count_time := 0.0
+var _circuit := false
+var _legs_left := 0
+var _over := false
+var _done := false
+## Counted from when everyone is in. The points add up, then the lines trade places.
+var _sum_age := 0.0
+var _total_word: Label
 
 
 func setup(track: int, kind: int, racers: int, result: Dictionary) -> void:
 	_track = track
 	_kind = kind
 	_result = result
+	_circuit = kind == _RULES.CIRCUIT
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_card(_TOP)
@@ -62,7 +71,7 @@ func setup(track: int, kind: int, racers: int, result: Dictionary) -> void:
 	_word(_money, "Tickets", 0.0, _LOW + 0.25, 0.1, 1.0, HORIZONTAL_ALIGNMENT_CENTER)
 	for index in _MONEY.size():
 		var height := _LOW + 0.1 - float(index) * 0.1
-		_word(_money, _MONEY[index], -0.6, height, _BIG, 0.6, HORIZONTAL_ALIGNMENT_LEFT)
+		_total_word = _word(_money, _MONEY[index], -0.6, height, _BIG, 0.6, HORIZONTAL_ALIGNMENT_LEFT)
 		_amounts.append(_word(_money, "0", 0.05, height, _BIG, 0.4, HORIZONTAL_ALIGNMENT_RIGHT))
 	_prize = _layer()
 	_prize_title = _word(_prize, "", 0.0, _LOW + 0.25, 0.1, 1.0, HORIZONTAL_ALIGNMENT_CENTER)
@@ -97,22 +106,60 @@ func setup(track: int, kind: int, racers: int, result: Dictionary) -> void:
 	_exit_text = _word(self, "Exit Race", 1.12, -0.63, 0.05, 0.5, HORIZONTAL_ALIGNMENT_CENTER)
 	_exit_text.set_meta("ink", Color.WHITE)
 	_exit_text.visible = false
+	if _circuit:
+		_word(self, "Circuit Points", _POINTS_X, _TOP + 0.34, _SMALL, 0.4, HORIZONTAL_ALIGNMENT_CENTER)
+	_start_count()
+	_show_page(0)
+
+
+func _start_count() -> void:
+	_age = 0.0
+	_count_time = 0.0
 	for amount in _steps():
 		if amount > 0:
 			_count_time += 1.0
+
+
+## Everyone is in, and there are more races to come.
+func leg_over(legs_left: int) -> void:
+	if _over:
+		return
+	_over = true
+	_legs_left = legs_left
+	if legs_left > 0:
+		_exit_text.text = "Next Race"
+
+
+## setCircuitPlace. The lower card counts the tickets for the whole Grand Prix.
+func circuit_over(rows: Array, mine: Dictionary) -> void:
+	_over = true
+	_done = true
+	_result = mine
+	_total_word.text = "Circuit Total:"
+	for item in rows:
+		var last: Dictionary = item
+		for row in _placed:
+			if int(row["peer"]) == int(last.get("peer", 0)):
+				row["tickets"] = int(last.get("fee", 0)) + int(last.get("winnings", 0)) + int(last.get("bonus", 0))
+				row["paid"] = 0.0
+				row["final"] = int(last.get("place", 1))
+	_start_count()
+	_shown = -1
 	_show_page(0)
 
 
 ## One more kart is in. Everyone who has finished keeps their line, even when
 ## they have already left the track.
-func place_racer(place: int, racer_name: String, style: ToonStyle, seconds: float, tickets: int, mine: bool) -> void:
+func place_racer(peer: int, place: int, racer_name: String, style: ToonStyle, seconds: float, tickets: int, points: Array, total: float, mine: bool) -> void:
 	if place < 1 or place > _rows.size():
 		return
 	var row := _rows[place - 1]
 	if row.has("time"):
-		# A record bonus is counted a moment after the finish.
-		row["tickets"] = tickets
 		return
+	row["peer"] = peer
+	row["points"] = points
+	row["total"] = total
+	row["place"] = place
 	row["time"] = _time_text(seconds)
 	row["age"] = 0.0
 	row["tickets"] = tickets
@@ -130,23 +177,89 @@ func place_racer(place: int, racer_name: String, style: ToonStyle, seconds: floa
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _over:
+		_sum_age += delta
 	for row in _placed:
 		_paint_row(row, delta)
+	if _circuit:
+		_paint_points()
 	_paint_money()
 	var ready := _age >= maxf(_count_time, _TURN)
+	if _circuit and not _done:
+		ready = _over and _legs_left > 0 and _sum_age > 3.0
 	_exit.visible = ready
 	_exit_text.visible = ready
 	var pages := _pages()
-	if ready:
-		_show_page(int((_age - maxf(_count_time, _TURN)) / _TURN) % pages.size())
-	if _age >= _PATIENCE:
+	var turned := _age - maxf(_count_time, _TURN)
+	if turned >= 0.0:
+		_show_page(int(turned / _TURN) % pages.size())
+	if _age >= _PATIENCE and (not _circuit or _done):
 		_close()
 	_layout()
 
 
 func _close() -> void:
+	if _circuit and not _done:
+		# The others may still be reading. Everyone goes on together.
+		_exit.disabled = true
+		_exit_text.text = "Waiting for other players..."
+		closed.emit()
+		return
 	set_process(false)
 	closed.emit()
+
+
+## circuitFinished. The new points run into the total, then the lines slide to
+## where the totals put them.
+func _paint_points() -> void:
+	var added := clampf(_sum_age - 1.0, 0.0, 1.0)
+	var slid := smoothstep(2.0, 3.0, _sum_age)
+	for row in _placed:
+		var points: Array = row["points"]
+		if points.is_empty():
+			continue
+		var fresh := int(points[points.size() - 1])
+		var before := _sum(points) - fresh
+		(row["sum"] as Label).text = str(before + int(added * float(fresh)))
+		(row["new"] as Label).text = "" if added >= 1.0 else "+%d" % (fresh - int(added * float(fresh)))
+		var from := int(row["place"]) - 1
+		var to := _circuit_spot(row)
+		if slid > 0.0:
+			(row["number"] as Label).text = "%d -" % int(row.get("final", to + 1))
+		var drop := lerpf(float(from), float(to), slid) - float(from)
+		for part: Control in row["parts"]:
+			_shift(part, drop * -0.18)
+
+
+func _circuit_spot(row: Dictionary) -> int:
+	var spot := 0
+	for other in _placed:
+		if int(other["peer"]) == int(row["peer"]):
+			continue
+		var mine := _sum(row["points"])
+		var theirs := _sum(other["points"])
+		var ahead := float(other["total"]) - float(row["total"])
+		if theirs > mine or (theirs == mine and (ahead < 0.0 or (ahead == 0.0 and int(other["place"]) < int(row["place"])))):
+			spot += 1
+	return spot
+
+
+func _sum(points: Array) -> int:
+	var total := 0
+	for amount in points:
+		total += int(amount)
+	return total
+
+
+func _shift(part: Control, amount: float) -> void:
+	if part.has_meta("box"):
+		var box: Vector4 = part.get_meta("home", part.get_meta("box"))
+		part.set_meta("home", box)
+		part.set_meta("box", Vector4(box.x, box.y + amount, box.z, box.w))
+	elif part.has_meta("spot"):
+		var spot: Vector3 = part.get_meta("home", part.get_meta("spot"))
+		part.set_meta("home", spot)
+		part.set_meta("spot", Vector3(spot.x, spot.y + amount, spot.z))
 
 
 func _steps() -> Array[int]:
@@ -156,7 +269,7 @@ func _steps() -> Array[int]:
 ## Page 0 is the tickets, -1 the new record, and the rest are trophies.
 func _pages() -> Array[int]:
 	var pages: Array[int] = [-2]
-	if int(_result.get("bonus", 0)) > 0:
+	if int(_result.get("bonus", 0)) > 0 and not _done:
 		pages.append(-1)
 	for index: int in _result.get("trophies", PackedInt32Array()):
 		pages.append(index)
@@ -223,7 +336,10 @@ func _paint_row(row: Dictionary, delta: float) -> void:
 	time.text = String(row["time"]) if news.is_empty() else news
 	time.set_meta("ink", _RED if bool(row["qualified"]) or bool(row["record"]) else _INK)
 	time.set_meta("size", 0.06)
-	if bool(row["qualified"]):
+	if row.has("paid"):
+		row["paid"] = float(row["paid"]) + delta
+		(row["won"] as Label).text = "%d Tickets" % int(clampf(float(row["paid"]) / 2.0, 0.0, 1.0) * float(row["tickets"]))
+	elif bool(row["qualified"]):
 		(row["won"] as Label).text = "%d Tickets" % int(clampf(age / 2.0, 0.0, 1.0) * float(row["tickets"]))
 	else:
 		(row["won"] as Label).text = "Did Not Qualify"
@@ -244,7 +360,11 @@ func _add_row(index: int) -> void:
 	row["name"] = _word(self, "", -0.23, height, 0.05, 0.52, HORIZONTAL_ALIGNMENT_CENTER)
 	row["clock"] = _word(self, "--'--''--", 0.2, height, _SMALL, 0.42, HORIZONTAL_ALIGNMENT_CENTER)
 	(row["clock"] as Label).set_meta("ink", _FAINT)
-	row["won"] = _word(self, "", 0.45, height, 0.05, 0.5, HORIZONTAL_ALIGNMENT_LEFT)
+	row["won"] = _word(self, "", 0.42, height, _SMALL if _circuit else 0.05, 0.5, HORIZONTAL_ALIGNMENT_LEFT)
+	row["sum"] = _word(self, "", 0.77, height, 0.05, 0.12, HORIZONTAL_ALIGNMENT_RIGHT)
+	row["new"] = _word(self, "", 0.79, height, 0.05, 0.14, HORIZONTAL_ALIGNMENT_LEFT)
+	(row["new"] as Label).set_meta("ink", Color(1, 0, 0, 1))
+	row["parts"] = [row["number"], head, row["name"], row["clock"], row["won"], row["sum"], row["new"]]
 	_rows.append(row)
 
 

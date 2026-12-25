@@ -3,42 +3,42 @@ extends RefCounted
 ## DistributedSellbotBossAI for the pie round. The district rolls his attacks
 ## and his damage. Clients only report pies and hits.
 
-static var active := false
-static var dirty := false
+var active := false
+var dirty := false
 
-static var _stored := 0
-static var _rate := 0.0
-static var _recover_at := 0.0
-static var _clock := 0.0
-static var _battle_at := 0.0
-static var _hits := 0
-static var _dizzy := false
-static var _low := false
-static var _near := false
-static var _ending := false
-static var _attack_wait := 5.0
-static var _strafe_wait := 9.0
-static var _attack_open := 0.0
-static var _strafe_open := 0.0
-static var _strafe_side := -1
-static var _seq := 0
-static var _event := {}
-static var _struck: Dictionary = {}
-static var _throws: Array = []
-static var _throw_seq := 0
+var _stored := 0
+var _rate := 0.0
+var _recover_at := 0.0
+var _clock := 0.0
+var _battle_at := 0.0
+var _hits := 0
+var _dizzy := false
+var _low := false
+var _near := false
+var _ending := false
+var _attack_wait := 5.0
+var _strafe_wait := 9.0
+var _attack_open := 0.0
+var _strafe_open := 0.0
+var _strafe_side := -1
+var _seq := 0
+var _event := {}
+var _struck: Dictionary = {}
+var _throws: Array = []
+var _throw_seq := 0
 
 
-static func running() -> bool:
+func running() -> bool:
 	return active
 
 
-static func take_dirty() -> bool:
+func take_dirty() -> bool:
 	var was := dirty
 	dirty = false
 	return was
 
 
-static func begin() -> void:
+func begin() -> void:
 	# A fight that has already been won does not hold up the next one.
 	if active and not _ending:
 		return
@@ -66,7 +66,7 @@ static func begin() -> void:
 	_throw_seq = 0
 
 
-static func stop() -> void:
+func stop() -> void:
 	active = false
 	dirty = true
 	_event = {}
@@ -76,7 +76,7 @@ static func pie_toonup() -> int:
 	return 2 if _nerfed() else 1
 
 
-static func tick(delta: float, peers: Array) -> Dictionary:
+func tick(delta: float, peers: Array) -> Dictionary:
 	if not active:
 		return {"live": false}
 	_clock += delta
@@ -105,7 +105,7 @@ static func tick(delta: float, peers: Array) -> Dictionary:
 	return state
 
 
-static func hit(kind: String, peer: int, peers: Array) -> int:
+func hit(kind: String, peer: int, peers: Array) -> int:
 	if not active or _ending:
 		return 0
 	if kind == "opening":
@@ -155,7 +155,7 @@ static func hit(kind: String, peer: int, peers: Array) -> int:
 	return 0
 
 
-static func note_throw(peer: int, x: float, y: float, z: float, fx: float, fy: float, fz: float, ux: float, uy: float, uz: float, power: float) -> void:
+func note_throw(peer: int, x: float, y: float, z: float, fx: float, fy: float, fz: float, ux: float, uy: float, uz: float, power: float) -> void:
 	if not active:
 		return
 	_throw_seq += 1
@@ -173,11 +173,11 @@ static func note_throw(peer: int, x: float, y: float, z: float, fx: float, fy: f
 	dirty = true
 
 
-static func struck_damage(kind: String) -> int:
+func struck_damage(kind: String) -> int:
 	return _amount(kind)
 
 
-static func _choose_attack(peers: Array) -> void:
+func _choose_attack(peers: Array) -> void:
 	if _dizzy:
 		_begin("recover", peers)
 		return
@@ -190,7 +190,7 @@ static func _choose_attack(peers: Array) -> void:
 		_begin("directed", peers)
 
 
-static func _choose_strafe() -> void:
+func _choose_strafe() -> void:
 	_strafe_wait = 9.0
 	if _dizzy or _near:
 		return
@@ -221,7 +221,7 @@ static func _choose_strafe() -> void:
 	dirty = true
 
 
-static func _begin(kind: String, peers: Array) -> void:
+func _begin(kind: String, peers: Array) -> void:
 	if kind == "dizzy":
 		_dizzy = true
 		_low = true
@@ -295,7 +295,7 @@ static func _begin(kind: String, peers: Array) -> void:
 
 ## __makeBossDamageMovie. Where the pies have pushed him to, in the arena's own
 ## space: the room is shifted (-7.345, 0, 74.855) and panda's Y runs along -Z.
-static func spot() -> Vector3:
+func spot() -> Vector3:
 	var top := Vector3(0.0, 60.0, 18.0)
 	var bottom := Vector3(0.0, -110.0, -6.5)
 	var death := Vector3(0.0, -175.0, -6.5)
@@ -307,7 +307,7 @@ static func spot() -> Vector3:
 	return Vector3(at.x - 7.345, at.z, 74.855 - at.y)
 
 
-static func _enter_near() -> void:
+func _enter_near() -> void:
 	_near = true
 	_dizzy = true
 	_attack_wait = 99999.0
@@ -317,25 +317,25 @@ static func _enter_near() -> void:
 	dirty = true
 
 
-static func _damage() -> int:
+func _damage() -> int:
 	var elapsed := _clock - _recover_at
 	return int(maxf(float(_stored) - _rate * elapsed / 60.0, 0.0))
 
 
-static func _set_damage(amount: int, rate: float) -> void:
+func _set_damage(amount: int, rate: float) -> void:
 	_stored = clampi(amount, 0, 100)
 	_rate = rate
 	_recover_at = _clock
 
 
-static func _progress(start: float, finish: float) -> float:
+func _progress(start: float, finish: float) -> float:
 	var along := float(_damage()) / 100.0
 	var timed := (_clock - _battle_at) / 1800.0
 	var t := clampf(maxf(along, timed), 0.0, 1.0)
 	return start + (finish - start) * t
 
 
-static func _amount(kind: String) -> int:
+func _amount(kind: String) -> int:
 	var amount := 3
 	if kind == "area":
 		amount = 10
@@ -360,7 +360,7 @@ static func _nerfed() -> bool:
 	return false
 
 
-static func _snapshot() -> Dictionary:
+func _snapshot() -> Dictionary:
 	var front := _strafe_open > 0.0 and _strafe_side == 0
 	var rear := _strafe_open > 0.0 and _strafe_side == 1
 	return {

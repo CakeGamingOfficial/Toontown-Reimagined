@@ -48,7 +48,18 @@ const _UPRIGHT := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3
 ## A Toon leaving the HQ stops this far out. The usual eight is in the road.
 const _HQ_CLEAR := 5.0
 
+const _COG_HOUSE := preload("res://scenes/streets/cog_outhouse.gd")
+## An outhouse goes with its closest shop and any other whose middle is this
+## near. The ones across the road are farther.
+const _BESIDE := 33.0
+## How often an outhouse looks at its shops, and how long the change takes.
+const _LOOK_EVERY := 0.25
+const _SWAP_TIME := 0.9
+## No shop has a side door here, so an outhouse takes its joke by its own number.
+const _JOKE_STEP := 40
+
 var _outhouses: Array[Dictionary] = []
+var _look_in := 0.0
 
 
 func _ready() -> void:
@@ -64,7 +75,7 @@ func _ready() -> void:
 	_place(plan["place"])
 	_share_walls(ground, plan)
 	_make_solid(plan)
-	_place_outhouses(plan["outhouse"])
+	_place_outhouses(plan["outhouse"], plan["place"])
 	# A tunnel takes its own zone from the first numbered node above it.
 	var zone := Node3D.new()
 	zone.name = _zone_name()
@@ -349,7 +360,7 @@ func _cog_flats(shop: Dictionary, row: Dictionary) -> Array:
 	return [{"wall": wall, "xform": middle * face}, {"wall": wall, "xform": middle * end}]
 
 
-func _place_outhouses(rows: Array) -> void:
+func _place_outhouses(rows: Array, shops: Array) -> void:
 	var body := StaticBody3D.new()
 	body.name = "OuthouseSolid"
 	body.collision_layer = 1
@@ -357,16 +368,21 @@ func _place_outhouses(rows: Array) -> void:
 	add_child(body)
 	for row: Dictionary in rows:
 		var at: Array = row["p"]
-		var house := _cog_house().instantiate() as Node3D
+		var house := Node3D.new()
 		house.name = "Outhouse"
 		add_child(house, true)
+		var wood := _cog_house().instantiate() as Node3D
+		wood.name = "Wood"
+		house.add_child(wood)
 		house.position = Vector3(at[0], at[1], at[2])
 		house.rotation_degrees.y = float(row["yaw"])
 		var door := _cog_house_door().instantiate() as Node3D
 		door.name = "Door"
 		door.position = _DOOR_HINGE
-		house.add_child(door)
+		wood.add_child(door)
 		_limit(house, _FAR)
+		# joke_doors.gd finds it by this.
+		house.set_meta("joke_house", _JOKE_STEP * posmod(int(_zone_name()) / 100, 10) + _outhouses.size())
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(7.4, _WALL_TOP, 6.4)
@@ -377,13 +393,112 @@ func _place_outhouses(rows: Array) -> void:
 		sound.max_distance = 90.0
 		sound.unit_size = 12.0
 		house.add_child(sound)
-		_outhouses.append({"at": house.transform * Vector3(0.0, 0.0, -2.0), "door": door, "sound": sound, "open": false})
+		_outhouses.append({"at": house.transform * Vector3(0.0, 0.0, -2.0), "door": door, "sound": sound, "open": false,
+			"house": house, "wood": wood, "metal": null, "look": "", "want": "", "seen": false, "swap": 1.0,
+			"shops": _beside(row, shops)})
+
+
+## The shops an outhouse goes with, closest first. One around a corner counts.
+func _beside(row: Dictionary, shops: Array) -> Array[int]:
+	var at := Vector2(float(row["p"][0]), float(row["p"][2]))
+	var order: Array = []
+	for shop: Dictionary in shops:
+		if not shop.has("b") or _quiet_shops().has(int(shop["b"])):
+			continue
+		var spot: Array = shop["p"]
+		order.append([at.distance_to(Vector2(float(spot[0]), float(spot[2]))), int(shop["b"])])
+	order.sort()
+	var found: Array[int] = []
+	for pair: Array in order:
+		if found.is_empty() or float(pair[0]) < _BESIDE:
+			found.append(int(pair[1]))
+	return found
+
+
+## Which Cogs an outhouse belongs to now: a department, a shared building's
+## departments after a dash, or nothing while Toons have both shops.
+func _cogs_beside(house: Dictionary, buildings: Node) -> String:
+	for block: int in house["shops"]:
+		var look := String(buildings.call("cog_look", block))
+		if look != "":
+			return look
+	return ""
+
+
+func _watch_shops() -> void:
+	var buildings := get_parent().get_node_or_null("StreetBuildings")
+	if buildings == null:
+		return
+	for house in _outhouses:
+		var look := _cogs_beside(house, buildings)
+		house["want"] = look
+		if look == String(house["look"]):
+			house["seen"] = true
+			continue
+		if float(house["swap"]) < 1.0:
+			continue
+		# One that was already taken when the street loaded just stands there.
+		if bool(house["seen"]):
+			house["swap"] = 0.0
+		else:
+			_dress_outhouse(house, look)
+		house["seen"] = true
+		# No jokes from the moment it starts to change.
+		_hush(house, look)
+
+
+func _hush(house: Dictionary, look: String) -> void:
+	var node: Node3D = house["house"]
+	if look != "":
+		node.set_meta("cog_building", true)
+	elif node.has_meta("cog_building"):
+		node.remove_meta("cog_building")
+
+
+func _dress_outhouse(house: Dictionary, look: String) -> void:
+	house["look"] = look
+	var old: Variant = house["metal"]
+	if old is Node3D:
+		(old as Node3D).queue_free()
+		house["metal"] = null
+	(house["wood"] as Node3D).visible = look == ""
+	(house["house"] as Node3D).scale.y = 1.0
+	var door := (house["wood"] as Node3D).get_node("Door") as Node3D
+	if look != "":
+		var metal: Node3D = _COG_HOUSE.build(look.get_slice("-", 0), look.get_slice("-", 1) if look.contains("-") else "")
+		(house["house"] as Node3D).add_child(metal)
+		_limit(metal, _FAR)
+		house["metal"] = metal
+		door = metal.get_node("Door") as Node3D
+	door.rotation_degrees.y = (house["door"] as Node3D).rotation_degrees.y
+	house["door"] = door
+
+
+## Squashes flat, comes back up as the other one, and settles with a bounce.
+func _swap(house: Dictionary, delta: float) -> void:
+	var before := float(house["swap"])
+	if before >= 1.0:
+		return
+	var along := minf(before + delta / _SWAP_TIME, 1.0)
+	house["swap"] = along
+	if along >= 0.35 and before < 0.35:
+		_dress_outhouse(house, String(house["want"]))
+		_hush(house, String(house["want"]))
+	var tall := 1.0 - along / 0.35
+	if along >= 0.35:
+		var up := (along - 0.35) / 0.65
+		tall = 1.0 - cos(up * PI * 2.5) * (1.0 - up)
+	(house["house"] as Node3D).scale.y = 1.0 if along >= 1.0 else maxf(tall, 0.02)
 
 
 ## A door swings open while a Cog is on its way out or in.
 func _process(delta: float) -> void:
 	if _outhouses.is_empty():
 		return
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = _LOOK_EVERY
+		_watch_shops()
 	var suits := get_parent().get_node_or_null("StreetSuits")
 	var busy: Array[Vector3] = []
 	if suits != null:
@@ -394,6 +509,7 @@ func _process(delta: float) -> void:
 			if phase == 3 or (phase == 0 and bool(cog.get("_from_building"))):
 				busy.append((cog as Node3D).global_position)
 	for house in _outhouses:
+		_swap(house, delta)
 		var spot: Vector3 = house["at"]
 		var open := false
 		for at in busy:
@@ -403,6 +519,7 @@ func _process(delta: float) -> void:
 		var sound: AudioStreamPlayer3D = house["sound"]
 		if open != bool(house["open"]):
 			house["open"] = open
+			(house["house"] as Node3D).set_meta("cog_at_door", open)
 			sound.stream = _OPEN_SFX if open else _CLOSE_SFX
 			sound.play()
 		var door: Node3D = house["door"]

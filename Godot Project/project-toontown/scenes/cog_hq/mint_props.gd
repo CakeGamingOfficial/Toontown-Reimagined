@@ -1,8 +1,7 @@
 extends Node
 
 ## Stompers, gears, barrels, crates, belts, sinking platforms, and goons from
-## the mint room specs. Cog levels are remembered until the reward for the
-## battle that defeated them.
+## the mint room specs.
 
 const _FLOORS := preload("res://scenes/cog_hq/mint_floor.gd")
 const _MOTION := "res://assets/cog_hq/facility_motion.json"
@@ -19,7 +18,6 @@ const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 
-static var _levels: Array[int] = []
 static var _walk: Dictionary = {}
 static var _walk_joints: Dictionary = {}
 
@@ -38,18 +36,6 @@ var _goons: Array[Dictionary] = []
 var _motion: Dictionary = {}
 
 
-static func remember(level: int, v2: bool = false) -> void:
-	_levels.append({"level": level, "v2": v2})
-
-
-static func collect() -> Array:
-	var copy: Array = []
-	for level in _levels:
-		copy.append(level)
-	_levels.clear()
-	return copy
-
-
 static func place(host: Node) -> void:
 	if Engine.is_editor_hint() or host == null:
 		return
@@ -64,7 +50,8 @@ static func place(host: Node) -> void:
 
 
 func _ready() -> void:
-	_levels.clear()
+	# Everyone on the floor sees the stompers fall together.
+	_time = fposmod(ToonNet.now(), 3600.0)
 	var host := get_parent()
 	if host == null:
 		return
@@ -74,10 +61,6 @@ func _ready() -> void:
 	_motion = _load_motion()
 	_mixers_from(host)
 	_goons_from(host)
-
-
-func _exit_tree() -> void:
-	_levels.clear()
 
 
 func _physics_process(delta: float) -> void:

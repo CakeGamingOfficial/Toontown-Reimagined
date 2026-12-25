@@ -1341,6 +1341,26 @@ func block_taken(block: int) -> bool:
 	return landmark != null and is_instance_valid(landmark) and landmark.has_meta("cog_building")
 
 
+## The Cogs standing on a block right now, for what goes with the building: a
+## department, or "c-cl" for a shared one. Empty from the moment the building
+## starts sinking, and until a falling one lands.
+func cog_look(block: int) -> String:
+	for item in _rows():
+		if not (item is Dictionary) or int((item as Dictionary).get("block", 0)) != block:
+			continue
+		var row: Dictionary = item
+		var state := String(row.get("state", "suit"))
+		if state == "clearing":
+			return ""
+		if state == "becoming" and _elapsed(int(row.get("since", 0))) < _DROP_TIME:
+			return ""
+		if state == "liberating" and _elapsed(int(row.get("since", 0))) >= _GROW_AT:
+			return ""
+		var mix := String(row.get("mix", ""))
+		return "%s-%s" % [mix.substr(0, 1), mix] if _MIXED.has(mix) else _face_track(row)
+	return ""
+
+
 func _release_block(block: int) -> void:
 	var landmark: Node = _shown.get(block)
 	_shown.erase(block)
