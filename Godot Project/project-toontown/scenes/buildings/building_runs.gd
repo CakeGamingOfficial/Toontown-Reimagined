@@ -37,6 +37,14 @@ const _BLDG: Array = [
 	{"suit_min": 9, "suit_max": 11, "boss_min": 12, "boss_max": 12, "pool_min": 14, "pool_max": 20, "mult": [1.4, 1.8, 2.6, 3.4, 4.0]},
 ]
 
+## The four-department building is packed. Its floors draw from a pool this many
+## times bigger, open with a full line of four, and can hold this many Cogs
+## besides the boss. The levels stay the same as in any other building.
+const _CROWD_MIX := "clms"
+const _CROWD_POOL := 2.0
+const _CROWD_LEAST := 4
+const _CROWD_MOST := 10
+
 var _runs: Array = []
 var _next := 1
 var _catalog: Array = []
@@ -494,15 +502,20 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	var suit_min := int(info["suit_min"])
 	var suit_max := int(info["suit_max"])
 	var levels: Array = []
-	while pool >= suit_min and levels.size() < 8:
+	var crowd := String(run.get("mix", "")) == _CROWD_MIX
+	if crowd:
+		pool = int(float(pool) * _CROWD_POOL)
+	while pool >= suit_min and levels.size() < (_CROWD_MOST if crowd else 8):
 		var picked := randi_range(suit_min, mini(pool, suit_max))
 		levels.append(picked)
 		pool -= picked
+	while crowd and levels.size() < _CROWD_LEAST:
+		levels.append(randi_range(suit_min, suit_max))
 	var top := story + 1 >= int(run.get("floors", 1))
 	if top:
 		levels.append(randi_range(int(info["boss_min"]), int(info["boss_max"])))
 	levels.sort()
-	var num_active := randi_range(1, mini(4, levels.size()))
+	var num_active := mini(4, levels.size()) if crowd else randi_range(1, mini(4, levels.size()))
 	if top and levels.size() > 1:
 		var boss_at := levels.size() - 1
 		var spot := 0 if num_active == 1 else maxi(num_active - 2, 0)
@@ -548,7 +561,7 @@ func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -
 	if cog.is_empty():
 		return {}
 	var row := {
-		"id": 700000 + int(run.get("block", 0)) * 16 + story * 8 + index,
+		"id": 700000 + int(run.get("block", 0)) * 80 + story * 16 + index,
 		"code": String(cog.get("code", "f")),
 		"name": String(cog.get("name", "Cog")),
 		"dept": String(cog.get("dept", "c")),

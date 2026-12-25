@@ -28,7 +28,7 @@ const _MIXED := {
 	"lm": "res://assets/buildings/multi/cashbot-lawbot-v4.glb",
 	"ls": "res://assets/buildings/multi/sellbot-lawbot-v4.glb",
 	"ms": "res://assets/buildings/multi/sellbot-cashbot-v4.glb",
-	"clms": "res://assets/buildings/multi/four-department-v2.glb",
+	"clms": "res://assets/buildings/multi/high-population-four-department-v4.glb",
 }
 ## The flats beside a shared building. Same five heights and names as suit_walls.
 const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
@@ -43,7 +43,7 @@ const _MIXED_LEAST := 3.4
 ## A cog tower before its lot squeezes it, and how deep the space it needs is.
 const _TOWER_WIDE := 30.0
 const _TOWER_DEEP := 12.0
-## Eyes_Look_Around, copied from four-department-v2.glb. The two-department models
+## Eyes_Look_Around, copied from the four-department model. The two-department models
 ## have the same pupil nodes but were exported without the clip.
 const _EYE_TIMES: Array[float] = [0.0, 0.35, 0.75, 1.3, 1.65, 2.12, 2.48, 2.92, 3.3, 4.0]
 const _EYE_LENGTH := 4.0
@@ -772,9 +772,15 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	var has_clip := false
 	for node in model.find_children("*", "AnimationPlayer", true, false):
 		var player := node as AnimationPlayer
+		# The four-department model has a short look around and a longer idle that
+		# also moves the crown. The longer one covers both.
+		var idle := ""
 		for clip in player.get_animation_list():
-			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-			player.play(clip)
+			if idle == "" or player.get_animation(clip).length > player.get_animation(idle).length:
+				idle = clip
+		if idle != "":
+			player.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
+			player.play(idle)
 			has_clip = true
 	if not has_clip:
 		_mixed_eyes(model)
@@ -902,13 +908,40 @@ func _mixed_slim(landmark: Node3D, tower: Node3D, model: Node3D, door_x: float, 
 	var room := _mixed_room(landmark, tower, door_x)
 	var low := minf(door_x - room.x, -_MIXED_LEAST)
 	var high := maxf(door_x + room.y, maxf(_MIXED_LEAST, door_x + 1.9))
-	var box := facade.transform * facade.get_aabb()
+	var parts := _mixed_parts(model)
+	var box := _mixed_box(model, parts)
 	if box.position.x >= low and box.end.x <= high:
 		return
 	var key := "%s %.1f %.1f" % [mix, low, high]
 	if not _slim_fronts.has(key):
-		_slim_fronts[key] = _slim_mesh(facade, low, high, maxf(_MIXED_KEEP, door_x + 1.6))
-	facade.mesh = _slim_fronts[key]
+		_slim_fronts[key] = _slim_meshes(model, parts, low, high, maxf(_MIXED_KEEP, door_x + 1.6))
+	var slim: Array = _slim_fronts[key]
+	for index in parts.size():
+		parts[index].mesh = slim[index]
+
+
+## The front, and any office wings and window tiers built onto it.
+func _mixed_parts(model: Node3D) -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = [_find_exact(model, "Facade") as MeshInstance3D]
+	for group_name: String in ["HighPopulationSellbot", "NewWindowTiersAndCrown"]:
+		var group := _find_exact(model, group_name)
+		if group == null:
+			continue
+		for node in group.find_children("*", "MeshInstance3D", true, false):
+			parts.append(node as MeshInstance3D)
+	return parts
+
+
+func _mixed_box(model: Node3D, parts: Array[MeshInstance3D]) -> AABB:
+	var box := AABB()
+	for index in parts.size():
+		var part := _part_place(model, parts[index]) * parts[index].mesh.get_aabb()
+		box = part if index == 0 else box.merge(part)
+	return box
+
+
+func _part_place(model: Node3D, part: Node3D) -> Transform3D:
+	return model.global_transform.affine_inverse() * part.global_transform
 
 
 ## How far this building can reach to each side of its door before the next
@@ -941,44 +974,90 @@ func _mixed_room(landmark: Node3D, tower: Node3D, door_x: float) -> Vector2:
 	return room
 
 
-func _slim_mesh(facade: MeshInstance3D, low: float, high: float, keep: float) -> Mesh:
-	var from := facade.mesh
-	var shift := facade.position
+## Every part is drawn in by the same amount at the same height, so windows stay on
+## their walls.
+func _slim_meshes(model: Node3D, parts: Array[MeshInstance3D], low: float, high: float, keep: float) -> Array:
+	var box := _mixed_box(model, parts)
+	# How wide each story is, so an upper story that fits is left alone.
+	var bottom := box.position.y
+	var steps := int(box.size.y) + 3
+	var lefts := PackedFloat32Array()
+	var rights := PackedFloat32Array()
+	lefts.resize(steps)
+	rights.resize(steps)
+	for index in parts.size():
+		var place := _part_place(model, parts[index])
+		for surface in parts[index].mesh.get_surface_count():
+			var arrays := parts[index].mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if index == 0:
+				for point in points:
+					var at := place * point
+					_note_width(lefts, rights, int(at.y - bottom), int(at.y - bottom), at.x, at.x)
+				continue
+			# A flat wall only has corners, so each face fills in the stories it spans.
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(points.size()))
+			for corner in range(0, order.size() - 2, 3):
+				var a := place * points[order[corner]]
+				var b := place * points[order[corner + 1]]
+				var c := place * points[order[corner + 2]]
+				_note_width(lefts, rights, int(minf(a.y, minf(b.y, c.y)) - bottom), int(maxf(a.y, maxf(b.y, c.y)) - bottom), minf(a.x, minf(b.x, c.x)), maxf(a.x, maxf(b.x, c.x)))
+	var slim: Array = []
+	for part in parts:
+		slim.append(_slim_mesh(part.mesh, _part_place(model, part), bottom, lefts, rights, low, high, keep))
+	return slim
+
+
+func _note_width(lefts: PackedFloat32Array, rights: PackedFloat32Array, first: int, last: int, left: float, right: float) -> void:
+	for near in range(maxi(first - 1, 0), mini(last + 3, lefts.size())):
+		lefts[near] = minf(lefts[near], left)
+		rights[near] = maxf(rights[near], right)
+
+
+func _slim_mesh(from: Mesh, place: Transform3D, bottom: float, lefts: PackedFloat32Array, rights: PackedFloat32Array, low: float, high: float, keep: float) -> Mesh:
 	var slim := ArrayMesh.new()
+	var shaped := from as ArrayMesh
+	if shaped != null and shaped.get_blend_shape_count() > 0:
+		slim.blend_shape_mode = shaped.blend_shape_mode
+		for index in shaped.get_blend_shape_count():
+			slim.add_blend_shape(shaped.get_blend_shape_name(index))
+	var back := place.affine_inverse()
 	for surface in from.get_surface_count():
 		var arrays := from.surface_get_arrays(surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		# How wide each story is, so an upper story that fits is left alone.
-		var bottom := from.get_aabb().position.y
-		var steps := int(from.get_aabb().size.y) + 3
-		var lefts := PackedFloat32Array()
-		var rights := PackedFloat32Array()
-		lefts.resize(steps)
-		rights.resize(steps)
-		for point in points:
-			var step := int(point.y - bottom)
-			for near in range(maxi(step - 1, 0), step + 3):
-				lefts[near] = minf(lefts[near], point.x + shift.x)
-				rights[near] = maxf(rights[near], point.x + shift.x)
+		var moved := PackedVector3Array()
+		moved.resize(points.size())
 		for index in points.size():
-			var point := points[index]
-			var x := point.x + shift.x
-			if absf(x) <= _MIXED_KEEP or (x > 0.0 and x <= keep):
-				continue
-			var up := point.y - bottom
-			var step := int(up)
-			var part := up - float(step)
-			if x > 0.0:
-				var edge := lerpf(rights[step], rights[step + 1], part)
-				if edge > high:
-					var hold := minf(keep, high - 0.3)
-					points[index].x = hold + (x - hold) * (high - hold) / (edge - hold) - shift.x
+			var at := place * points[index]
+			var x := at.x
+			if absf(x) > _MIXED_KEEP and not (x > 0.0 and x <= keep):
+				var up := maxf(at.y - bottom, 0.0)
+				var step := mini(int(up), lefts.size() - 2)
+				var part := up - float(step)
+				if x > 0.0:
+					var edge := lerpf(rights[step], rights[step + 1], part)
+					if edge > high:
+						var hold := minf(keep, high - 0.3)
+						at.x = hold + (x - hold) * (high - hold) / (edge - hold)
+				else:
+					var edge := lerpf(lefts[step], lefts[step + 1], part)
+					if edge < low:
+						at.x = -_MIXED_KEEP + (x + _MIXED_KEEP) * (low + _MIXED_KEEP) / (edge + _MIXED_KEEP)
+				moved[index] = back * at
 			else:
-				var edge := lerpf(lefts[step], lefts[step + 1], part)
-				if edge < low:
-					points[index].x = -_MIXED_KEEP + (x + _MIXED_KEEP) * (low + _MIXED_KEEP) / (edge + _MIXED_KEEP) - shift.x
-		arrays[Mesh.ARRAY_VERTEX] = points
-		slim.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				moved[index] = points[index]
+		arrays[Mesh.ARRAY_VERTEX] = moved
+		# The crown's sway is kept as a second copy of the points. It moves in too.
+		var shapes: Array[Array] = []
+		if slim.get_blend_shape_count() > 0:
+			shapes = from.surface_get_blend_shape_arrays(surface)
+			if slim.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED:
+				for shape in shapes:
+					var swayed: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
+					for index in swayed.size():
+						swayed[index] += moved[index] - points[index]
+					shape[Mesh.ARRAY_VERTEX] = swayed
+		slim.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 		slim.surface_set_material(surface, from.surface_get_material(surface))
 	return slim
 
@@ -1039,7 +1118,7 @@ func _mixed_solid(tower: Node3D, model: Node3D, door: Vector3, leaf: float) -> v
 	var facade := _find_exact(model, "Facade") as MeshInstance3D
 	if facade == null:
 		return
-	var box := facade.transform * facade.get_aabb()
+	var box := _mixed_box(model, _mixed_parts(model))
 	var size := tower.global_basis.get_scale()
 	var body := StaticBody3D.new()
 	body.name = "LandmarkSolid"
