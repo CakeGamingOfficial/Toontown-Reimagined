@@ -39,7 +39,7 @@ const _PONDS := {
 	"pajama_place.tscn": {"count": 2, "center": Vector3(90.966, -2.1, 270.577), "radius": 14.0},
 	"toon_estate.tscn": {"count": 3, "center": Vector3(30, -0.3, 126), "radius": 16.0},
 	# The farm water is not see-through, so its spots ride just above it.
-	"funny_farm.tscn": {"count": 2, "center": Vector3(-88.1, -1.82, 78.3), "radius": 9.0},
+	"funny_farm.tscn": {"count": 2, "center": Vector3(-66, -1.56, 66), "radius": 9.0},
 	"barnyard_boulevard.tscn": {"count": 2, "center": Vector3(83, 0.27, 165), "radius": 14.0},
 	"haywire_highway.tscn": {"count": 2, "center": Vector3(-54, 0.29, 246), "radius": 12.0},
 	"pitchfork_place.tscn": {"count": 2, "center": Vector3(10, 0.29, 199), "radius": 12.0},

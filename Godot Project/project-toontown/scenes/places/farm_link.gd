@@ -42,13 +42,10 @@ static func _farm(host: Node3D) -> void:
 	var zone := host.get_node_or_null("7000_safe_zone") as Node3D
 	if zone == null:
 		return
-	preload("res://scenes/places/farm_yard.gd").build(zone)
-	# South gate, on the main-entrance path. Walking out runs north into the playground.
-	_barn_gate(zone, "linktunnel_ff_7100_DNARoot", Vector3(0.0, 0.0, 154.0), Vector3(0.0, 0.0, -1.0), "BARNYARD BOULEVARD", "FUNNY FARMS")
-	# Haywire Highway is the west end of the ring and Pitchfork Place is the east end.
-	_barn_gate(zone, "linktunnel_ff_7200_DNARoot", Vector3(-136.0, 0.0, -2.0), Vector3(1.0, 0.0, 0.0), "HAYWIRE HIGHWAY", "FUNNY FARMS")
-	_barn_gate(zone, "linktunnel_ff_7300_DNARoot", Vector3(136.0, 0.0, -4.0), Vector3(-1.0, 0.0, 0.0), "PITCHFORK PLACE", "FUNNY FARMS")
-	preload("res://scenes/places/farm_yard.gd").level_gates(zone, ["linktunnel_ff_7100_DNARoot", "linktunnel_ff_7200_DNARoot", "linktunnel_ff_7300_DNARoot"])
+	var farm := preload("res://scenes/places/farm_playground.gd")
+	farm.build(zone)
+	for gate: Array in farm.GATES:
+		_barn_gate(zone, String(gate[0]), gate[1], gate[2], String(gate[3]), "FUNNY FARMS")
 	_solidify(zone)
 
 
@@ -289,10 +286,7 @@ static func _barn_gate(parent: Node, gate_name: String, mouth_at: Vector3, out_d
 	var barn := preload("res://scenes/places/farm_yard.gd").barn_gate(line_top, line_bottom)
 	barn.name = gate_name
 	parent.add_child(barn)
-	var planted := mouth_at
-	if parent is Node3D:
-		planted.y = preload("res://scenes/places/farm_yard.gd")._lawn_y(parent as Node3D, mouth_at)
-	_seat_mouth(barn, planted, out_dir)
+	_seat_mouth(barn, mouth_at, out_dir)
 
 
 static func _tunnel() -> Node3D:

@@ -639,6 +639,8 @@ func _ready() -> void:
 			await _settle_kart_exit()
 		if from_hq == "out":
 			await _settle_hq_exit()
+		if from_bldg == "out" and _BLDG.street_zone(_scene_path()) == 0:
+			await _settle_building_exit()
 		_fade_in()
 		_DOORS.play_close(self)
 		if sad_arrival:
@@ -4351,6 +4353,18 @@ func _building_inside_drop() -> Dictionary:
 	var drop: Dictionary = _DOORS.inside_drop(origin)
 	var point: Vector3 = drop["point"]
 	return {"point": _shop_floor(point), "heading": float(drop["heading"])}
+
+
+## A playground's clothing shop has no measured door until prepare_landmarks,
+## which runs after the Toon is placed. This stands them outside it.
+func _settle_building_exit() -> void:
+	await get_tree().physics_frame
+	var drop := _building_outside_drop()
+	var point: Vector3 = drop["point"]
+	if point == Vector3.ZERO or _body == null:
+		return
+	plant(_snap_drop(point), float(drop["heading"]))
+	_body.velocity = Vector3.ZERO
 
 
 func _building_outside_drop() -> Dictionary:

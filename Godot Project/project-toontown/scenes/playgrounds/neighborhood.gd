@@ -129,6 +129,8 @@ func _ready_playground_treasures() -> void:
 		playground = "br"
 	elif file == "donalds_dreamland.tscn":
 		playground = "dl"
+	elif file == "funny_farm.tscn":
+		playground = "ff"
 	if playground == "":
 		return
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)
