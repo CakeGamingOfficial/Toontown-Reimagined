@@ -9,7 +9,7 @@ extends Node
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _BOSS_BAR := preload("res://scenes/cog_hq/boss_bar.gd")
 ## The rounds that show his health, and the name over the bar.
-const _BAR_ROUNDS := {"cfo": "C.F.O.", "seltzer": "C.E.O."}
+const _BAR_ROUNDS := {"vp": "V.P.", "cfo": "C.F.O.", "evidence": "Chief Justice", "seltzer": "C.E.O."}
 const _LEAVE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
 const _LEAVE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _LEAVE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
@@ -879,22 +879,39 @@ func _process(delta: float) -> void:
 	_pressed = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
-## The last round of the C.F.O. and C.E.O. keeps the boss's health on the screen.
-## The rounds count damage up, so what is left is the maximum less that.
+## The last round keeps the boss's health on the screen. The rounds count damage
+## up, so what is left is the maximum less that.
 func _tick_boss_bar() -> void:
-	if _BAR_ROUNDS.has(_mode) and _boss != null and is_instance_valid(_boss):
-		var state: Dictionary = _boss.call("world_state")
-		var most := float(state.get("max", 500))
+	var here := _boss != null and is_instance_valid(_boss)
+	# The V.P. falls while his round is still running.
+	var beaten := _mode == "vp" and here and bool(_boss.call("vp_ending"))
+	if _BAR_ROUNDS.has(_mode) and here and not beaten:
+		var left := _boss_left()
 		if _boss_bar == null:
 			_boss_bar = _BOSS_BAR.new()
 			_boss_bar.name = "BossBar"
 			add_child(_boss_bar)
-		_boss_bar.call("show_health", String(_BAR_ROUNDS[_mode]), most - float(state.get("hp", 0)), most)
+		_boss_bar.call("show_health", String(_BAR_ROUNDS[_mode]), left.x, left.y)
 	elif _boss_bar != null:
-		if _mode == "cfo_flee" or _mode == "ceo_victory":
+		if beaten or _mode == "cfo_flee" or _mode == "ceo_victory" or _mode == "cj_victory":
 			_boss_bar.call("finish")
 		else:
 			_boss_bar.call("hide_bar")
+
+
+## The health the boss has left, and what a full bar is.
+func _boss_left() -> Vector2:
+	var state: Dictionary = _boss.call("world_state")
+	var most := float(state.get("max", 500))
+	if _mode == "vp":
+		# He shakes damage off as time passes. At 100 he still needs one last pie.
+		return Vector2(maxf(most - float(_boss.call("boss_damage")), 1.0), most)
+	var left := most - float(state.get("hp", 0))
+	if _mode == "evidence":
+		# The scale starts part of the way over, so the bar is full there. When
+		# his lawyers push the scale back past that, the full bar grows with him.
+		return Vector2(left, maxf(most - float(_boss.call("cj_scale_start")), left))
+	return Vector2(left, most)
 
 
 func _tick_vp(delta: float, body: CharacterBody3D) -> void:

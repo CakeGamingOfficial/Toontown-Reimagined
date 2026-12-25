@@ -16,6 +16,8 @@ const _LAG := 0.45
 const _LINGER := 1.4
 ## Each department's own metal.
 const _METAL := {
+	"V.P.": Color(0.5, 0.2, 0.31),
+	"Chief Justice": Color(0.23, 0.33, 0.56),
 	"C.F.O.": Color(0.2, 0.47, 0.29),
 	"C.E.O.": Color(0.5, 0.31, 0.18),
 }

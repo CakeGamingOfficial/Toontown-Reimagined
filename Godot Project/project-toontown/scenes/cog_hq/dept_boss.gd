@@ -778,9 +778,13 @@ func _start_cannons() -> void:
 	_rounds.call("start_cannons", self)
 
 
+## Where the scale stands when the trial opens. Every Toon juror tips it a little.
+func cj_scale_start() -> int:
+	return clampi(1350 + (_toon_jurors - 8) * 68, 0, _max_hp)
+
+
 func _start_evidence() -> void:
-	var adjust := (_toon_jurors - 8) * 68
-	_hp = clampi(1350 + adjust, 0, _max_hp)
+	_hp = cj_scale_start()
 	var row: Array = _difficulty()
 	_ammo_max = int(row[0])
 	# Everyone starts empty-handed. The evidence is at the witness stand.
@@ -2178,6 +2182,10 @@ func _ceo_damage_mult() -> float:
 	if clock > 1200.0:
 		return 1.25
 	return 1.0
+
+
+func boss_damage() -> int:
+	return _boss_damage()
 
 
 func _boss_damage() -> int:
