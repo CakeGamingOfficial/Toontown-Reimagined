@@ -26,6 +26,8 @@ const _NONE := Vector2(INF, INF)
 const _NAME_TALL := 0.055
 
 # QuestMapGlobals.CornerPosTable. Top-right X, Y, then bottom-left X, Y, in Panda space.
+# The Funny Farm streets and Sleep Street had no card. tools/street_maps draws theirs,
+# and its SPAN table is where their rows come from.
 const _CORNER := {
 	1100: [596.439575, 146.409653, 28.039612, -421.990356],
 	1200: [34.281967, -47.717041, -464.517944, -546.516968],
@@ -44,6 +46,10 @@ const _CORNER := {
 	5300: [203.715881, 429.168274, -390.284027, -164.83165],
 	9100: [279.354584, 111.658554, -423.445221, -591.141357],
 	9200: [420.817871, 204.719116, -220.182007, -436.280853],
+	7100: [290.0, 118.0, -210.0, -382.0],
+	7200: [216.0, 136.0, -424.0, -504.0],
+	7300: [474.0, 95.0, -216.0, -595.0],
+	9300: [348.0, 290.0, -292.0, -350.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -85,6 +91,10 @@ const _HQ := {
 	5300: [-138.597, 77.1236],
 	9100: [-250.0, -160.0],
 	9200: [322.91, -67.1147],
+	7100: [-77.0, -138.0],
+	7200: [-42.0, -95.0],
+	7300: [10.0, -300.0],
+	9300: [-144.0, 42.0],
 }
 const _FISH := {
 	1100: [368.148, -339.916],
@@ -104,6 +114,10 @@ const _FISH := {
 	5300: [120.848, -55.6079],
 	9100: [106.796, -197.427],
 	9200: [239.646, -330.58],
+	7100: [83.0, -165.0],
+	7200: [-54.0, -246.0],
+	7300: [10.0, -199.0],
+	9300: [224.0, 14.0],
 }
 # QuestMapGlobals.CogInfoPosTable, the card's local X and Z.
 const _COG_AT := {
@@ -124,6 +138,10 @@ const _COG_AT := {
 	5300: [-0.3, -0.3],
 	9100: [0.2, -0.2],
 	9200: [-0.25, -0.2],
+	7100: [0.335, -0.35],
+	7200: [0.335, -0.35],
+	7300: [0.335, -0.35],
+	9300: [0.335, -0.35],
 }
 # SuitPlannerBase.SuitHoodInfo track tuple: Bossbot, Lawbot, Cashbot, Sellbot.
 const _SUIT := {
@@ -144,6 +162,10 @@ const _SUIT := {
 	5300: [5, 5, 5, 85],
 	9100: [25, 25, 25, 25],
 	9200: [5, 5, 85, 5],
+	7100: [25, 25, 25, 25],
+	7200: [25, 25, 25, 25],
+	7300: [25, 25, 25, 25],
+	9300: [25, 25, 25, 25],
 }
 
 var _tasks: ToonTasks
@@ -777,6 +799,8 @@ func _dna(zone: int) -> String:
 			return "minnies_melody_land"
 		5000:
 			return "daisys_garden"
+		7000:
+			return "funny_farm"
 		9000:
 			return "donalds_dreamland"
 		_:
