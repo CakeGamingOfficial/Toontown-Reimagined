@@ -107,6 +107,13 @@ static func pad_closed(pad_index: int) -> bool:
 	return false
 
 
+## toonCount. Everyone who started, whoever has left since.
+static func entered(race: Dictionary) -> int:
+	var racers: Variant = race.get("racers", [])
+	var here := (racers as Array).size() if racers is Array else 0
+	return maxi(int(race.get("entered", 0)), maxi(here, 1))
+
+
 static func my_place() -> int:
 	var race := mine()
 	var racers: Variant = race.get("racers", [])
@@ -326,6 +333,8 @@ func _consider(pad: Dictionary) -> bool:
 		"events": [],
 		"down": [],
 		"loot": [],
+		"home": [],
+		"entered": racers.size(),
 	})
 	pad["seats"] = []
 	pad["wait"] = -1.0
@@ -399,13 +408,19 @@ func _finish(peer: int, total_time: float) -> void:
 	var racer := _racer(race, peer)
 	if racer.is_empty() or bool(racer.get("done", false)):
 		return
-	var place := 1
-	for other in race["racers"] as Array:
-		if bool((other as Dictionary).get("done", false)):
-			place += 1
+	# playersFinished. Someone who came in and then left still came in.
+	var home: Array = race["home"]
+	var place := home.size() + 1
 	racer["done"] = true
 	racer["place"] = place
 	racer["clock"] = total_time
+	home.append({
+		"peer": peer,
+		"place": place,
+		"clock": total_time,
+		"name": String(racer.get("name", "Toon")),
+		"style": racer.get("style", {}),
+	})
 
 
 func _exit(peer: int) -> void:
@@ -637,5 +652,7 @@ func _export() -> Dictionary:
 			"events": race["events"],
 			"down": down,
 			"loot": race["loot"],
+			"entered": int(race["entered"]),
+			"home": race["home"],
 		})
 	return {"pads": pads, "races": races}

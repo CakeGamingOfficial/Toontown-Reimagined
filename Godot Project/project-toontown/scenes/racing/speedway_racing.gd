@@ -887,9 +887,9 @@ func _read_layout() -> void:
 			label.outline_size = 8
 			label.outline_modulate = Color.WHITE
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			add_child(label)
 			label.global_position = pos + Vector3.UP * 4.5
 			label.rotation.y = deg_to_rad(-heading)
-			add_child(label)
 			_boards.append({"label": label, "kind": kind})
 	_paint_boards()
 

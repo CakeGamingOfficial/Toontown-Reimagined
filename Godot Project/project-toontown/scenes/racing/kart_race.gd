@@ -12,6 +12,7 @@ const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _RESULTS := preload("res://scenes/racing/race_results.gd")
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 const _SOLIDS := "res://assets/racing/tracks/collision.json"
@@ -79,6 +80,7 @@ var _turbo := 0.0
 var _spin := 0.0
 var _started := false
 var _finished := false
+var _results: _RESULTS
 var _clock := 0.0
 var _laps := 0
 var _index := 0
@@ -417,7 +419,9 @@ func _watch_lap() -> void:
 	var near_start := _near(_index, start)
 	if near_start and not _on_start and _passed_mid:
 		_laps += 1
-		_split = _clock
+		# The last lap's time stays up at the finish.
+		if _laps < lap_total:
+			_split = _clock
 		_passed_mid = false
 		_set_music_tempo(1.0 + float(_laps) * 0.5)
 		if _laps >= lap_total:
@@ -674,32 +678,62 @@ func _end(finished: bool, reason: String) -> void:
 			waits += 1
 		if place <= 0:
 			place = _standing()
-		var racers := 1
-		var listed: Variant = _RACES.mine().get("racers", [])
-		if listed is Array and not (listed as Array).is_empty():
-			racers = (listed as Array).size()
+		var racers: int = _RACES.entered(_RACES.mine())
 		var qualified := _clock <= _RULES.qualifying(track_id)
 		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers)
-	_show_results(result, reason)
-	await get_tree().create_timer(4.0).timeout
-	if is_inside_tree():
-		_leave()
-
-
-func _show_results(result: Dictionary, reason: String) -> void:
+		result["place"] = place
+	if not is_inside_tree():
+		return
 	if not reason.is_empty():
 		_hud_note.text = reason
+		await get_tree().create_timer(4.0).timeout
+		if is_inside_tree():
+			_leave()
 		return
-	var qualified := bool(result.get("qualified", false))
-	var line := "Qualified!" if qualified else "Did Not Qualify"
-	var total := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
-	_hud_note.text = "%s\n%s\nDeposit: %d\nWinnings: %d\nBonus: %d\nRace Total: %d" % [
-		line, _RULES.clock(float(result.get("time", _clock))), int(result.get("fee", 0)),
-		int(result.get("winnings", 0)), int(result.get("bonus", 0)), total,
-	]
-	var trophies: Variant = result.get("trophies", [])
-	if trophies is PackedStringArray and not (trophies as PackedStringArray).is_empty():
-		_hud_note.text += "\nTrophies: " + ", ".join(trophies)
+	_show_results(result)
+
+
+## RaceGUI.enableResultMode. The driving display goes away, and the cards stay
+## until the exit button is pressed.
+func _show_results(result: Dictionary) -> void:
+	_hud_root.visible = false
+	_map_line.visible = false
+	var racers: int = _RACES.entered(_RACES.mine())
+	_results = _RESULTS.new()
+	_hud_root.get_parent().add_child(_results)
+	_results.setup(track_id, race_type, racers, result)
+	_results.closed.connect(_leave)
+	var style := ToonRoster.selected_style()
+	var tickets := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
+	_results.place_racer(int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, true)
+	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_1.ogg")
+
+
+## The others come in while the cards are up.
+func _sync_results(race: Dictionary) -> void:
+	if _results == null or not is_instance_valid(_results):
+		return
+	var listed: Variant = race.get("home", [])
+	if not (listed is Array):
+		return
+	var fee := _RULES.entry_fee(track_id, race_type)
+	for item in listed as Array:
+		if not (item is Dictionary):
+			continue
+		var racer: Dictionary = item
+		if int(racer.get("peer", 0)) == ToonNet.peer_id():
+			continue
+		var place := int(racer.get("place", 0))
+		var seconds := float(racer.get("clock", 0.0))
+		var qualified := seconds <= _RULES.qualifying(track_id)
+		var tickets := 0
+		if qualified:
+			tickets = fee + _RULES.winnings_for(place, _RACES.entered(race), fee, race_type, true)
+		var dressed: Variant = racer.get("style", {})
+		var style: ToonStyle = null
+		if dressed is Dictionary and not (dressed as Dictionary).is_empty():
+			style = ToonStyle.from_dict(dressed)
+		_results.place_racer(place, String(racer.get("name", "Toon")), style, seconds, tickets, false)
 
 
 func _lift_iris() -> void:
@@ -974,7 +1008,7 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 	# so the same question mark cannot pay two karts.
 	if not _RACES.mine().is_empty() and pad.has_meta("slot"):
 		pad.visible = false
-		pad.monitoring = false
+		pad.set_deferred("monitoring", false)
 		pad.set_meta("pending", Time.get_ticks_msec())
 		ToonNet.race_act("box", {"slot": int(pad.get_meta("slot"))})
 		_sync_race()
@@ -983,11 +1017,11 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 	_gag = 0
 	_gag_spin = 2.0
 	pad.visible = false
-	pad.monitoring = false
+	pad.set_deferred("monitoring", false)
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
 		if is_instance_valid(pad):
 			pad.visible = true
-			pad.monitoring = true
+			pad.set_deferred("monitoring", true)
 	)
 
 
@@ -1375,6 +1409,7 @@ func _sync_race() -> void:
 	_apply_events(race)
 	_apply_loot(race)
 	_apply_boxes(race)
+	_sync_results(race)
 
 
 func _apply_events(race: Dictionary) -> void:
@@ -1446,7 +1481,7 @@ func _apply_boxes(race: Dictionary) -> void:
 		if not hidden:
 			pad.set_meta("pending", 0)
 		pad.visible = not hidden
-		pad.monitoring = not hidden
+		pad.set_deferred("monitoring", not hidden)
 
 
 func _sync_remotes(delta: float) -> void:

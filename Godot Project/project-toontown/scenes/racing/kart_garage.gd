@@ -146,7 +146,7 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 	var fee := _RULES.entry_fee(track_id, race_type)
 	var won := 0
 	var bonus := 0
-	var names: PackedStringArray = []
+	var prizes := PackedInt32Array()
 	if qualified:
 		_note_best(track_id, total_time)
 		if race_type == _RULES.PRACTICE:
@@ -155,14 +155,15 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 			won = _RULES.winnings_for(place, racers, fee, race_type, true)
 			_note_history(track_id, place)
 			bonus = _note_record(track_id, total_time, race_type)
-		names = _note_trophies()
+		prizes = _note_trophies()
 		set_tickets(tickets() + won + fee + bonus)
 	return {
-		"fee": fee,
+		# What came back, so the results card adds up.
+		"fee": fee if qualified else 0,
 		"winnings": won,
 		"bonus": bonus,
 		"qualified": qualified,
-		"trophies": names,
+		"trophies": prizes,
 		"time": total_time,
 	}
 
@@ -192,7 +193,7 @@ static func _note_record(track_id: int, total_time: float, race_type: int) -> in
 	var bonus := 0
 	var records: Dictionary = _book.get("records", {})
 	var track: Dictionary = records.get(str(track_id), {})
-	var racer := _racer_name()
+	var racer := racer_name()
 	for period in range(3):
 		var rows: Array = track.get(str(period), _default_board(track_id))
 		for index in rows.size():
@@ -208,10 +209,10 @@ static func _note_record(track_id: int, total_time: float, race_type: int) -> in
 	return bonus
 
 
-static func _note_trophies() -> PackedStringArray:
+static func _note_trophies() -> PackedInt32Array:
 	var flags: Array = _row().get("trophies", _blank_trophies())
 	var history: Array = _row().get("history", _blank_history())
-	var earned: PackedStringArray = []
+	var earned := PackedInt32Array()
 	for which in range(3):
 		_award_steps(flags, earned, int(history[which]), which * 3, _RULES.QUAL_NEED)
 		_award_steps(flags, earned, int(history[3 + which]), 10 + which * 3, _RULES.WIN_NEED)
@@ -237,20 +238,21 @@ static func _note_trophies() -> PackedStringArray:
 			if _award(flags, earned, 30 + cup):
 				_grant_laff()
 	_row()["trophies"] = flags
+	earned.sort()
 	return earned
 
 
-static func _award_steps(flags: Array, earned: PackedStringArray, count: int, first: int, needs: Array) -> void:
+static func _award_steps(flags: Array, earned: PackedInt32Array, count: int, first: int, needs: Array) -> void:
 	for step in needs.size():
 		if count >= int(needs[step]):
 			_award(flags, earned, first + step)
 
 
-static func _award(flags: Array, earned: PackedStringArray, index: int) -> bool:
+static func _award(flags: Array, earned: PackedInt32Array, index: int) -> bool:
 	if index < 0 or index >= flags.size() or int(flags[index]) == 1:
 		return false
 	flags[index] = 1
-	earned.append(_RULES.trophy_text(index))
+	earned.append(index)
 	return true
 
 
@@ -263,7 +265,7 @@ static func _grant_laff() -> void:
 	loadout.save()
 
 
-static func _racer_name() -> String:
+static func racer_name() -> String:
 	var style := ToonRoster.selected_style()
 	if style == null:
 		return "Toon"

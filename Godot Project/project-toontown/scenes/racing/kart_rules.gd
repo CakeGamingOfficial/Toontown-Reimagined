@@ -251,10 +251,7 @@ static func trophy_text(index: int) -> String:
 
 static func clock(seconds: float) -> String:
 	var whole := maxi(int(seconds), 0)
-	var hundredths := int(round((seconds - float(whole)) * 100.0))
-	if hundredths >= 100:
-		hundredths = 0
-		whole += 1
+	var hundredths := clampi(int(seconds * 100.0) - whole * 100, 0, 99)
 	var mins := whole / 60
 	var secs := whole % 60
 	return "%02d:%02d:%02d" % [mins, secs, hundredths]

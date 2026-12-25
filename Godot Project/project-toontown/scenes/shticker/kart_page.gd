@@ -7,6 +7,7 @@ extends Control
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
+const _TROPHY := preload("res://scenes/racing/race_trophy.gd")
 const _DIR := "res://assets/gui/shticker/karts/"
 const _TAB := preload("res://assets/gui/shticker/fishing/page_tab.png")
 const _MAPS := "res://assets/racing/maps/"
@@ -63,6 +64,7 @@ var _record_names: Array[Label] = []
 var _record_times: Array[Label] = []
 var _panels: Array[Panel] = []
 var _marks: Array[Label] = []
+var _prizes: Array[Control] = []
 var _trophy_line: Label
 var _tickets: Label
 var _ticket_art: TextureRect
@@ -313,6 +315,12 @@ func _build_trophies() -> void:
 		mark.mouse_filter = MOUSE_FILTER_IGNORE
 		panel.add_child(mark)
 		_marks.append(mark)
+		var prize := Control.new()
+		prize.mouse_filter = MOUSE_FILTER_IGNORE
+		prize.set_anchors_preset(PRESET_FULL_RECT)
+		prize.draw.connect(_draw_prize.bind(prize, index))
+		panel.add_child(prize)
+		_prizes.append(prize)
 	_trophy_line = Label.new()
 	_trophy_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_trophy_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -487,6 +495,7 @@ func _paint_trophies() -> void:
 	for index in _panels.size():
 		var won := index < flags.size() and int(flags[index]) == 1
 		_marks[index].visible = not won
+		_prizes[index].visible = won
 		_marks[index].text = "?"
 		var style := _panels[index].get_theme_stylebox("panel") as StyleBoxFlat
 		if style != null:
@@ -693,6 +702,10 @@ func _show_kart() -> void:
 	_world.add_child(_kart)
 	var dist := 8.5 if _GARAGE.body_type() == 2 else 7.0
 	_camera.look_at_from_position(Vector3(0, 2.2, dist), Vector3(0, 0.7, 0), Vector3.UP)
+
+
+func _draw_prize(prize: Control, index: int) -> void:
+	_TROPHY.paint(prize, Rect2(prize.size * 0.06, prize.size * 0.88), index)
 
 
 func _grow(index: int) -> void:
