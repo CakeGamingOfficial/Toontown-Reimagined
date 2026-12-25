@@ -142,6 +142,10 @@ var _look_from := Vector3.ZERO
 var _cam_blend := -1.0
 var _avoid := 0
 var _sad_told := 0
+## The block whose warning is up, and the ones it was answered yes and no for.
+var _warning := 0
+var _warned := 0
+var _refused := 0
 var _declined := 0
 var _exiting := false
 var _exit_age := 0.0
@@ -302,7 +306,7 @@ func _rows() -> Array:
 
 
 func _offer(_delta: float) -> void:
-	if _ask > 0.0:
+	if _ask > 0.0 or _warning != 0:
 		return
 	var toon := _toon()
 	if toon == null or bool(toon.call("battle_busy")):
@@ -317,8 +321,16 @@ func _offer(_delta: float) -> void:
 		if left == null or _away_from(left, here):
 			_avoid = 0
 			_declined = 0
+	# Shuffling about in the doorway is not walking away.
+	var asked := maxi(_warned, _refused)
+	if asked != 0:
+		var at := _street_elevator(asked)
+		if at == null or _car_gap(at, here) > REACH + 0.6:
+			_warned = 0
+			_refused = 0
 	var best := 0
 	var best_dist := REACH
+	var field := false
 	for item in _building_rows():
 		if not (item is Dictionary):
 			continue
@@ -337,6 +349,7 @@ func _offer(_delta: float) -> void:
 		if dist < best_dist:
 			best = block
 			best_dist = dist
+			field = bool(row.get("cogdo", false))
 	if best == 0:
 		_sad_told = 0
 		return
@@ -348,8 +361,31 @@ func _offer(_delta: float) -> void:
 			_sad_told = best
 			toon.call("tell_too_sad")
 		return
+	# Asked once at each elevator, and again only after walking away from it.
+	if _refused == best:
+		return
+	if _warned != best:
+		_warn(toon, best, "this Field Office" if field else "this Cog building")
+		return
 	_return = buildings.call("elevator_spot", best)
 	ToonNet.ask_board(_district(), _slug(), best, str(toon.call("battle_name")), hp.x, hp.y)
+
+
+## Low on laff or without a gag that hurts, a Toon is asked first. Anyone else is
+## let straight on.
+func _warn(toon: Node, block: int, place: String) -> void:
+	_warning = block
+	var ok: bool = await toon.call("confirm_danger", place)
+	if not is_inside_tree():
+		return
+	_warning = 0
+	if ok:
+		_warned = block
+		_refused = 0
+		_ask = 0.0
+	else:
+		_refused = block
+		_warned = 0
 
 
 func _enter(run: Dictionary) -> void:

@@ -1219,11 +1219,12 @@ func battle_hp() -> Vector2i:
 	return Vector2i(_loadout.hp, _loadout.max_hp)
 
 
-## A building, facility, or boss door. Empty means it is safe to walk in.
+## A Cog building, facility, or boss door. Shops never ask. Empty means it is safe
+## to walk in.
 ## Laff at a fifth of the meter, or no sound, throw, squirt, or drop.
 ## A sad toon is turned away from anything that leads to a Cog fight.
-func confirm_danger(place: String, cogs := true) -> bool:
-	if cogs and _is_sad():
+func confirm_danger(place: String) -> bool:
+	if _is_sad():
 		await tell_too_sad()
 		return false
 	var lines := _danger_lines(place)
@@ -4309,8 +4310,6 @@ func _try_building_door() -> void:
 
 
 func _enter_building() -> void:
-	if not await confirm_danger("this building", false):
-		return
 	_locked = true
 	var near: Dictionary = _BLDG.closest(_body.global_position)
 	if near.is_empty():
