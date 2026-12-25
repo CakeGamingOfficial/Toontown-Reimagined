@@ -254,6 +254,34 @@ func _rows() -> Array:
 	return state.get("rows", [])
 
 
+## For the stream HUD: the battle this toon is in, with the health shown on the
+## screen right now. Empty outside of a battle.
+func battle_view() -> Dictionary:
+	if _dying or _running_home:
+		return {}
+	var fight := _joined(_rows())
+	if fight.is_empty():
+		return {}
+	var cogs: Array = []
+	for item in fight.get("cogs", []):
+		if not (item is Dictionary):
+			continue
+		var suit: Dictionary = item
+		var hp := int(_shown.get("c:%d" % int(suit.get("id", 0)), suit.get("hp", 0)))
+		if hp <= 0:
+			continue
+		cogs.append({
+			"code": String(suit.get("code", "")),
+			"name": String(suit.get("name", "")),
+			"level": int(suit.get("level", 1)),
+			"hp": hp,
+			"max_hp": maxi(int(suit.get("max_hp", hp)), hp),
+			"second": int(suit.get("revives", 0)) > 0,
+			"lured": bool(suit.get("lured", false)),
+		})
+	return {"state": String(fight.get("state", "")), "cogs": cogs, "toons": (fight.get("toons", []) as Array).size()}
+
+
 func _joined(rows: Array) -> Dictionary:
 	var peer := ToonNet.peer_id()
 	for item in rows:

@@ -128,6 +128,13 @@ func finish() -> void:
 		_puff(1.0)
 
 
+## For the stream HUD. Empty while the bar is away.
+func reading() -> Dictionary:
+	if not _open or _name == null:
+		return {}
+	return {"name": _name.text, "hp": ceili(_target), "max_hp": roundi(_max)}
+
+
 func hide_bar() -> void:
 	_open = false
 

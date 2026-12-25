@@ -9,6 +9,7 @@ const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _SHOP := preload("res://scenes/interiors/gag_shop_door.gd")
+const _LIVE := preload("res://scenes/stream/live_status.gd")
 
 const _HOOD := {
 	1000: "Donald's Dock",
@@ -43,6 +44,9 @@ var _look_left := 0.0
 
 func _ready() -> void:
 	_started = int(Time.get_unix_time_from_system())
+	var status := _LIVE.new()
+	status.name = "LiveStatus"
+	add_child(status)
 	if _UI.discord_on():
 		_link()
 		_publish()
@@ -182,6 +186,11 @@ func _where(path: String, scene: Node) -> String:
 	if scene.has_method("in_cutscene") and bool(scene.call("in_cutscene")):
 		return "In a Cutscene — " + where
 	return where
+
+
+## The stream HUD names places the way Discord does.
+func place_of(path: String) -> Dictionary:
+	return _place(path)
 
 
 func _place(path: String) -> Dictionary:

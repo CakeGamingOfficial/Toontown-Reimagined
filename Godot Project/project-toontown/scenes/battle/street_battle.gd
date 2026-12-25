@@ -115,6 +115,16 @@ func _arm_lock(_track: int, _level: int) -> void:
 	_menu.arm_lock(true)
 
 
+## For the stream HUD, the same as StreetFight.battle_view.
+func battle_view() -> Dictionary:
+	if not _active or _flunky == null:
+		return {}
+	var cogs: Array = []
+	if _cog_hp > 0:
+		cogs.append({"code": _flunky.cog_code, "name": _flunky.cog_name, "level": _flunky.cog_level, "hp": _cog_hp, "max_hp": _cog_max_hp, "second": false, "lured": false})
+	return {"state": "input", "cogs": cogs, "toons": 1}
+
+
 func active() -> bool:
 	return _active
 

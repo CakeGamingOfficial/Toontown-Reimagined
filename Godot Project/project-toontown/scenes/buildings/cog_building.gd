@@ -270,6 +270,17 @@ func _mine() -> Dictionary:
 	return run
 
 
+## For the stream HUD: which floor this toon is on. Empty on the street.
+func ride_view() -> Dictionary:
+	if not _inside:
+		return {}
+	var run := _mine()
+	if run.is_empty():
+		return {}
+	var kind := "Field Office" if bool(run.get("cogdo", false)) else "Cog Building"
+	return {"place": "%s, floor %d of %d" % [kind, int(run.get("floor", 0)) + 1, int(run.get("floors", 1))]}
+
+
 func _raw_mine() -> Dictionary:
 	var peer := ToonNet.peer_id()
 	for item in _rows():
