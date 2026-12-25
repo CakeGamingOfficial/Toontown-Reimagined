@@ -351,6 +351,14 @@ func _enter(run: Dictionary) -> void:
 	_ensure_room(run)
 
 
+## The end of a fight lets the toon go, and their own camera then pulls against
+## the shot of the ending. Only when they were let go: holding stands them still.
+func _keep_held() -> void:
+	var toon := _toon()
+	if toon != null and not bool(toon.call("held_for_battle")):
+		toon.call("hold_for_battle", true)
+
+
 func _leave() -> void:
 	if not _inside:
 		_banner.visible = false
@@ -530,6 +538,7 @@ func _show(run: Dictionary, delta: float) -> void:
 
 
 func _present_victory(run: Dictionary, delta: float) -> void:
+	_keep_held()
 	_drop_floor()
 	_credit_building(run)
 	_banner.visible = false
@@ -798,6 +807,7 @@ func _present_suite(run: Dictionary, delta: float) -> void:
 ## __outroPenthouse. The cage comes down, the shopkeeper walks out, says thank
 ## you with an SOS card and waves goodbye.
 func _present_rescue(run: Dictionary, delta: float) -> void:
+	_keep_held()
 	_quiet_field()
 	_hide_board_gui()
 	_name_captive()
