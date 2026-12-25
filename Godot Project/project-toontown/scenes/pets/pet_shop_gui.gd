@@ -6,6 +6,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
@@ -670,7 +671,11 @@ func _layout() -> void:
 	if view.y < 1.0:
 		return
 	_fit_text(view.y / 648.0)
-	_GUI.place(_timer, view, 1.15, 0.9, 0.2, 0.08)
+	var timer_x := 1.15
+	if _UI.handheld_on():
+		# Clear of the friends button once it grows. The doodle's ears are wider.
+		timer_x = 1.0 if _page == "choose" else 0.8
+	_GUI.place(_timer, view, timer_x, 0.9, 0.2, 0.08)
 	for page in _pages.values():
 		for child in (page as Control).get_children():
 			if child.has_meta("card") and not (child.get_meta("card") as Dictionary).is_empty():
@@ -702,3 +707,6 @@ func _layout() -> void:
 		if _page == "confirm":
 			spot = Vector4(-0.13, 0.5, 0.395, 0.395)
 		_GUI.place(_picture, view, spot.x, spot.y, spot.z, spot.w)
+	if _pages.has(_page):
+		var timer := Rect2(_timer.position, _timer.size)
+		_UI.grow_screen(self, view, _UI.used_area((_pages[_page] as Control).get_children()).merge(timer))

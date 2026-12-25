@@ -5,6 +5,7 @@ extends Control
 ## LocalToon put bFriendsList. F7 is OTPGlobals.FriendsListHotkey. Pages run
 ## pets, online toons, all toons, online players, all players, then ignored.
 
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _CLOSED := preload("res://assets/gui/friends/FriendsBox_Closed.png")
 const _ROLLOVER := preload("res://assets/gui/friends/FriendsBox_Rollover.png")
@@ -292,6 +293,7 @@ func _build_dialog() -> void:
 	_shade.visible = false
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
+	_shade.visibility_changed.connect(func() -> void: _grow(get_viewport().get_visible_rect().size))
 	_dialog = TextureRect.new()
 	_dialog.texture = _DIALOG
 	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -515,10 +517,19 @@ func _host() -> Node:
 	return layer.get_parent()
 
 
+## The list grows out of its corner in Handheld Mode. A question in the middle
+## of the screen keeps its own place.
+func _grow(view: Vector2) -> void:
+	pivot_offset = Vector2(view.x, 0.0)
+	var big := 1.0 if _shade != null and _shade.visible else _UI_SETTINGS.size_up()
+	scale = Vector2(big, big)
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
+	_grow(view)
 	var edge := view.x / view.y
 	var button_x := maxf(1.192, edge - _CORNER_PAD - _BUTTON_W * 0.5)
 	var panel_x := maxf(1.1, edge - _CORNER_PAD - _PANEL_W * 0.5)

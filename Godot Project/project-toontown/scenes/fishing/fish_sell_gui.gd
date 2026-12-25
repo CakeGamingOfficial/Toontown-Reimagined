@@ -6,6 +6,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _BUCKET := preload("res://assets/gui/shticker/fishing/bucket.png")
@@ -196,6 +197,7 @@ func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 1.0:
 		return
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.0, -0.75, 1.0, 0.75))
 	var root := get_node("Sheet") as Control
 	var px := maxi(int(round(0.045 * view.y * 0.5)), 12)
 	ToonGui.place(root.get_node("Dialog"), view, 0.0, 0.0, 2.0, 1.5)

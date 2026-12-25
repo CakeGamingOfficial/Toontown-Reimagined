@@ -131,7 +131,7 @@ func _refresh() -> void:
 			if not is_inf(point.x):
 				_goal = point
 				_have = true
-	if text == _shown and _view == get_viewport_rect().size:
+	if text == _shown and _view == get_viewport_rect().size and is_equal_approx(_scale, _ui_scale(_view)):
 		return
 	_shown = text
 	_label.text = text
@@ -158,7 +158,7 @@ func _place() -> void:
 
 
 static func _ui_scale(view: Vector2) -> float:
-	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0)
+	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0) * _UI.size_up()
 
 
 func _apply_scale(k: float) -> void:

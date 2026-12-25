@@ -49,6 +49,7 @@ const _CANCEL_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _CANCEL_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 ## BookIcon_CLSD is 102 by 72. The original button is a square card, so the icon is stretched taller.
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
@@ -1514,7 +1515,8 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	_place_button()
 	# The open book is 2 by 1.5 aspect units, 75% of the screen tall, shifted up 0.1.
-	var book_h := view.y * 0.75
+	# Handheld Mode opens it as tall as the screen has room for.
+	var book_h := view.y * (0.9 if _UI.handheld_on() else 0.75)
 	var book_w := book_h * (2.0 / 1.5)
 	if book_w > view.x:
 		book_w = view.x
@@ -1817,17 +1819,27 @@ func _notification(what: int) -> void:
 		_place_button()
 
 
+## Handheld Mode was switched on this book's own Options page.
+func resize_screen() -> void:
+	_layout()
+	get_viewport().size_changed.emit()
+
+
 func _place_button() -> void:
 	if not is_inside_tree():
 		return
 	var view := get_viewport_rect().size
 	if view.x < 1.0:
 		return
-	_button.position = _button_home()
+	var home := closed_rect(view)
+	_button.custom_minimum_size = home.size
+	_button.size = home.size
+	_button.position = home.position
 
 
 static func closed_rect(view: Vector2) -> Rect2:
-	return Rect2(Vector2(view.x - _BUTTON_SIZE.x - 28.0, view.y - _BUTTON_SIZE.y - 22.0), _BUTTON_SIZE)
+	var box := _BUTTON_SIZE * _UI.size_up()
+	return Rect2(Vector2(view.x - box.x - 28.0, view.y - box.y - 22.0), box)
 
 
 func _button_home() -> Vector2:

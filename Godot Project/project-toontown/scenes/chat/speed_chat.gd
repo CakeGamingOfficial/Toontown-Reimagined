@@ -30,6 +30,7 @@ var _EMOTE_TINT := Color(0.2, 0.72, 0.32)
 const _POP_AT := Vector2(-0.3, -0.1)
 const _HOME_SCALE := 1.179
 const _POP_SCALE := 2.0
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _BTN := 0.15
 ## SpeedChat+ (white and blue) sits in the corner. SpeedChat (green) is beside it.
 const _CORNER_PAD := 12.0
@@ -701,11 +702,11 @@ func _home_rect(speedchat: bool) -> Rect2:
 func _ui_k() -> float:
 	if not is_inside_tree():
 		return 1.0
-	return clampf(get_viewport().get_visible_rect().size.y / _REF_HEIGHT, 0.4, 4.0)
+	return clampf(get_viewport().get_visible_rect().size.y / _REF_HEIGHT, 0.4, 4.0) * _UI_SETTINGS.size_up()
 
 
 func _button_box() -> float:
-	return _BTN * get_viewport().get_visible_rect().size.y * 0.5
+	return _BTN * get_viewport().get_visible_rect().size.y * 0.5 * _UI_SETTINGS.size_up()
 
 
 func _glide(button: TextureButton, start: Rect2, home: Rect2, weight: float) -> void:
@@ -1034,6 +1035,9 @@ func _layout_dock() -> void:
 	var k := _ui_k()
 	# The height rule is in drawn pixels. The dock's own size is before its scale.
 	var height := clampf(view.y * 0.32 / k, 200.0, 300.0)
+	if _UI_SETTINGS.handheld_on():
+		# The words are bigger, so the box shows fewer lines and leaves the game in view.
+		height = clampf(view.y * 0.25 / k, 140.0, 300.0)
 	_dock.scale = Vector2.ONE * k
 	_dock.position = Vector2(12, 12) * k
 	_dock.size = Vector2(width, height)

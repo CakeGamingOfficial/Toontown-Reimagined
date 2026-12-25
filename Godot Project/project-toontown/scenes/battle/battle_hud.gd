@@ -9,6 +9,7 @@ extends Control
 signal chose(slot: int)
 signal backed
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _STATUS := preload("res://assets/gui/battle/ToonBtl_Status_BG.png")
 const _BUTTON := preload("res://assets/gui/rules/InventoryButtonUp.png")
 const _PASS := preload("res://assets/gui/battle/tt_t_gui_bat_pass.png")
@@ -233,7 +234,10 @@ func _build_card(index: int) -> void:
 
 
 func _layout() -> void:
-	var view := get_viewport().get_visible_rect().size
+	# Drawn larger as a whole in Handheld Mode, the same way as the gag menu.
+	var big := _UI.size_up()
+	scale = Vector2(big, big)
+	var view := get_viewport().get_visible_rect().size / big
 	if view.y < 2.0:
 		return
 	# Your card is the lowest. Other toons stack above it, clear of the fight.
@@ -249,7 +253,7 @@ func _layout() -> void:
 	if mine >= 0:
 		order.append(mine)
 	var gap := 6.0
-	var card_h := clampf(view.y * 0.09, 72.0, 96.0)
+	var card_h := clampf(view.y * big * 0.09, 72.0, 96.0)
 	var card_w := card_h * 2.55
 	var shown := order.size()
 	var stack_h := float(shown) * card_h + float(maxi(shown - 1, 0)) * gap
@@ -355,13 +359,20 @@ func _dress_meter(index: int, peer: int, hp: int, maximum: int, center: Vector2,
 	meter.set_hp(hp, maximum, true)
 
 
+## The bigger friends button of Handheld Mode reaches the clock, so it moves over.
+static func clock_x(view: Vector2) -> float:
+	if not _UI.handheld_on():
+		return 1.182
+	return minf(1.182, view.x / maxf(view.y, 1.0) - 0.59)
+
+
 func _place_clock(view: Vector2) -> void:
 	var on := _seconds >= 0 and _state == "input"
 	_clock.visible = on
 	_clock_num.visible = on
 	if not on:
 		return
-	ToonGui.place(_clock, view, 1.182, 0.842, 0.7417 * 0.4, 0.7292 * 0.4)
+	ToonGui.place(_clock, view, clock_x(view), 0.842, 0.7417 * 0.4, 0.7292 * 0.4)
 	_clock_num.position = _clock.position
 	_clock_num.size = _clock.size
 	_clock_num.text = str(_seconds)

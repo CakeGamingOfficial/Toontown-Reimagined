@@ -7,6 +7,7 @@ extends Control
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
@@ -180,6 +181,8 @@ func _layout() -> void:
 	_style_signs(view)
 	_place_balloon(view)
 	_layout_cells()
+	# The page already fills the window. Handheld Mode keeps it clear of the chat box.
+	_UI.grow_screen(self, view, Rect2(Vector2.ZERO, view))
 
 
 func _style_signs(view: Vector2) -> void:

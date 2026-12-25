@@ -8,6 +8,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _PANEL := preload("res://assets/gui/purchase/gagShopPanel.png")
@@ -270,6 +271,8 @@ func _label() -> Label:
 
 
 func _layout() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.23, -0.55, 1.33, 1.0))
 	# storePurchaseActivateButtons parks the inventory at (0.2, -0.04).
 	var shop_x := 0.2
 	var shop_z := -0.04

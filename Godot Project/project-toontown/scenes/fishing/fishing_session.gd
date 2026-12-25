@@ -6,6 +6,7 @@ extends Node
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -1006,32 +1007,91 @@ func _layout() -> void:
 		return
 	var view := get_viewport().get_visible_rect().size
 	var root := _cast_button.get_parent()
+	var dock: float = _BINGO.dock_size(view)
 	# fishingGui.bam bounds, multiplied by the castGui scale of 0.67.
-	ToonGui.place(root.get_node("Boards"), view, 0.0, -0.8693, 2.68, 0.3209)
-	ToonGui.place(root.get_node("JarArt"), view, -0.7457, -0.8090, 0.3444, 0.3759)
-	ToonGui.place(root.get_node("BucketArt"), view, 0.7688, -0.7876, 0.4161, 0.4670)
-	ToonGui.place(root.get_node("JarFrame"), view, -0.7450, -0.8254, 0.2935, 0.1769)
-	ToonGui.place(root.get_node("BucketFrame"), view, 0.7688, -0.8790, 0.2459, 0.1715)
-	ToonGui.place(_jar, view, -0.7450, -0.8254, 0.2935, 0.1769)
-	ToonGui.place(_bucket, view, 0.7688, -0.8790, 0.2459, 0.1715)
+	_place_big(root.get_node("Boards"), view, dock, -1.0, 0.0, -0.8693, 2.68, 0.3209)
+	_place_big(root.get_node("JarArt"), view, dock, -1.0, -0.7457, -0.8090, 0.3444, 0.3759)
+	_place_big(root.get_node("BucketArt"), view, dock, -1.0, 0.7688, -0.7876, 0.4161, 0.4670)
+	_place_big(root.get_node("JarFrame"), view, dock, -1.0, -0.7450, -0.8254, 0.2935, 0.1769)
+	_place_big(root.get_node("BucketFrame"), view, dock, -1.0, 0.7688, -0.8790, 0.2459, 0.1715)
+	_place_big(_jar, view, dock, -1.0, -0.7450, -0.8254, 0.2935, 0.1769)
+	_place_big(_bucket, view, dock, -1.0, 0.7688, -0.8790, 0.2459, 0.1715)
 	# DirectButton scale (0.036, 1, 0.048) on the 4x3 cast card, then the
 	# gui scale of 0.67. "Cast" sits under the circle, text_pos (0, -4).
-	ToonGui.place(_cast_button, view, 0.0, -0.4688, 0.0965, 0.0965)
-	ToonGui.place(_cast_caption, view, 0.0, -0.558, 0.22, 0.1)
-	ToonGui.place(_exit_button, view, 1.1725, -0.8911, 0.1662, 0.1508)
-	ToonGui.place(_exit_caption, view, 1.1725, -0.9515, 0.24, 0.09)
-	ToonGui.place(_clock_face, view, _CLOCK_X, _CLOCK_Z, _CLOCK_W, _CLOCK_H)
+	_place_big(_cast_button, view, dock, _CAST_FOOT, 0.0, -0.4688, 0.0965, 0.0965)
+	_place_big(_cast_caption, view, dock, _CAST_FOOT, 0.0, -0.558, 0.22, 0.1)
+	_place_big(_exit_button, view, dock, -1.0, 1.1725, -0.8911, 0.1662, 0.1508)
+	_place_big(_exit_caption, view, dock, -1.0, 1.1725, -0.9515, 0.24, 0.09)
+	var clock := _clock_box(view)
+	ToonGui.place(_clock_face, view, clock.position.x, clock.position.y, clock.size.x, clock.size.y)
 	_paint_clock(true)
-	var unit := view.y * 0.5
+	var unit := view.y * 0.5 * dock
 	_jar.add_theme_font_size_override("font_size", maxi(int(round(0.1072 * unit)), 1))
 	_bucket.add_theme_font_size_override("font_size", maxi(int(round(0.0603 * unit)), 1))
 	_cast_caption.add_theme_font_size_override("font_size", maxi(int(round(0.0724 * unit)), 1))
 	_exit_caption.add_theme_font_size_override("font_size", maxi(int(round(0.067 * unit)), 1))
+	_raise_cards()
 	_layout_panel(_modal, view, 1.7, 1.15)
+	_grow_card(_modal, view, -0.98)
 	_layout_panel(_reward, view, 1.35, 0.85)
+	_grow_reward(view)
 	_seat_fish()
 	_seat_boot()
 	_layout_arrow()
+
+
+## The part of the plank the Cast button stands on. It grows from here.
+const _CAST_FOOT := -0.63
+
+
+## ToonGui.place, drawn `big` times larger away from the middle of the line at `foot`.
+func _place_big(control: Control, view: Vector2, big: float, foot: float, x: float, z: float, w: float, h: float) -> void:
+	ToonGui.place(control, view, x * big, foot + (z - foot) * big, w * big, h * big)
+
+
+## Handheld Mode moves the clock in from the corner, clear of the friends button.
+func _clock_box(view: Vector2) -> Rect2:
+	var big := _UI.size_up()
+	if big <= 1.0:
+		return Rect2(_CLOCK_X, _CLOCK_Z, _CLOCK_W, _CLOCK_H)
+	var box := Vector2(_CLOCK_W, _CLOCK_H) * big
+	return Rect2(Vector2(minf(_CLOCK_X, view.x / view.y - 0.38 - box.x * 0.5), 0.99 - box.y * 0.5), box)
+
+
+## The catch card and the messages go over the chat box in Handheld Mode, where
+## both are larger and would meet.
+func _raise_cards() -> void:
+	if _UI.size_up() <= 1.0 or _layer.get_node_or_null("Cards") != null:
+		return
+	var cards := CanvasLayer.new()
+	cards.name = "Cards"
+	cards.layer = _layer.layer + 1
+	_layer.add_child(cards)
+	_modal.reparent(cards, false)
+	_reward.reparent(cards, false)
+
+
+## A card in the middle, as large as fits between `foot` and the top of the window.
+func _grow_card(card: Control, view: Vector2, foot: float) -> void:
+	var big := _UI.size_up()
+	if big <= 1.0:
+		card.scale = Vector2.ONE
+		return
+	var unit := view.y * 0.5
+	var low := unit - foot * unit
+	var high := 0.02 * unit
+	big = maxf(minf(big, minf((low - high) / card.size.y, view.x * 0.98 / card.size.x)), 1.0)
+	var middle := card.position + card.size * 0.5
+	var half := card.size.y * big * 0.5
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2(big, big)
+	card.position.y = clampf(middle.y, high + half, maxf(low - half, high + half)) - card.size.y * 0.5
+
+
+## The catch card stays above the Cast button, which can throw again from there.
+func _grow_reward(view: Vector2) -> void:
+	var dock: float = _BINGO.dock_size(view)
+	_grow_card(_reward, view, _CAST_FOOT + (-0.4688 + 0.0483 - _CAST_FOOT) * dock + 0.02)
 
 
 ## FishPanel. The species name sits above the swim window, the weight and
@@ -1044,6 +1104,7 @@ func _seat_fish() -> void:
 	var card_w := _DLG_W * _FISH_SX
 	var card_h := _DLG_H * _FISH_SZ
 	ToonGui.place(_reward, view, _DLG_CX * _FISH_SX, _FISH_Z + _DLG_CZ * _FISH_SZ, card_w, card_h)
+	_grow_reward(view)
 	var frame := _reward.get_node("Dialog") as Control
 	frame.position = Vector2.ZERO
 	frame.size = _reward.size
@@ -1086,6 +1147,7 @@ func _hide_fish() -> void:
 	ToonGui.style_label(_reward_label, Color(0, 0, 0), 22, Color(0, 0, 0, 0), 0)
 	var view := get_viewport().get_visible_rect().size
 	_layout_panel(_reward, view, 1.35, 0.85)
+	_grow_reward(view)
 
 
 func _fish_label(label_name: String) -> Label:
@@ -1125,6 +1187,7 @@ func _seat_boot() -> void:
 	var card_w := _DLG_W * _ITEM_SX
 	var card_h := _DLG_H * _ITEM_SZ
 	ToonGui.place(_reward, view, _DLG_CX * _ITEM_SX, _ITEM_Z + _DLG_CZ * _ITEM_SZ, card_w, card_h)
+	_grow_reward(view)
 	var frame := _reward.get_node("Dialog") as Control
 	frame.position = Vector2.ZERO
 	frame.size = _reward.size
@@ -1184,14 +1247,15 @@ func _paint_clock(force: bool) -> void:
 	elif digits >= 3:
 		text_scale = 0.2
 	var view := get_viewport().get_visible_rect().size
-	var px := maxi(int(round(text_scale * 0.45 * view.y * 0.5)), 10)
+	var box := _clock_box(view)
+	var px := maxi(int(round(text_scale * 0.45 * view.y * 0.5 * box.size.x / _CLOCK_W)), 10)
 	var late := whole <= 5
 	ToonGui.style_label(_clock, Color(1, 0, 0) if late else Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
 	_clock.text = str(whole)
 	# alarm_clock.png is 61x61. The face is centered at pixel (28.5, 33.5).
-	var face_x := _CLOCK_X + (28.5 / 61.0 - 0.5) * _CLOCK_W
-	var face_z := _CLOCK_Z - (33.5 / 61.0 - 0.5) * _CLOCK_H
-	ToonGui.place(_clock, view, face_x, face_z, (29.0 / 61.0) * _CLOCK_W, (27.0 / 61.0) * _CLOCK_H)
+	var face_x := box.position.x + (28.5 / 61.0 - 0.5) * box.size.x
+	var face_z := box.position.y - (33.5 / 61.0 - 0.5) * box.size.y
+	ToonGui.place(_clock, view, face_x, face_z, (29.0 / 61.0) * box.size.x, (27.0 / 61.0) * box.size.y)
 
 
 func _layout_panel(panel: Control, view: Vector2, width: float, height: float) -> void:
@@ -1217,6 +1281,11 @@ func _layout_arrow() -> void:
 	# The arrow node sits at z=-0.695 in the gui, then the gui scale of 0.67.
 	# Roll is around that point, so the control's origin is the pivot.
 	var origin := Vector2(view.x * 0.5, view.y * 0.5 + 0.46565 * unit)
+	if _UI.handheld_on():
+		var dock: float = _BINGO.dock_size(view)
+		origin.y = view.y * 0.5 - (_CAST_FOOT + (-0.46565 - _CAST_FOOT) * dock) * unit
+		# A full pull reaches 0.475 down, and has to stay in the window.
+		unit *= minf(dock, 1.2)
 	_arrow.position = origin
 	_arrow.pivot_offset = Vector2.ZERO
 	# The cast heading uses -angle, the same as angleNP.setH. Roll the arrow

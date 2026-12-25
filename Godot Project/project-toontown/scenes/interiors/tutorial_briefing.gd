@@ -666,7 +666,7 @@ func _flat_icon(texture: Texture2D, at: Vector2) -> TextureRect:
 func _present_laff() -> void:
 	var view := _view()
 	var big := view.y * 0.46
-	var small := view.y * 0.15
+	var small := LaffMeter.docked_height(view)
 	var shown := Vector2(view.x * 0.3, view.y * 0.4)
 	var dock := LaffMeter.corner(view, small)
 	_meter.set_hp(15, 15, true)

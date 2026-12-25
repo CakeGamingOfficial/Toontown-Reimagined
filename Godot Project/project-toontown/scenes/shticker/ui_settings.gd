@@ -13,6 +13,7 @@ static var _gag_across := false
 static var _gag_lock := true
 static var _run := false
 static var _cog_cards := true
+static var _handheld := false
 static var _progress := 0
 static var _done := 1
 static var _progress_hex := ""
@@ -86,6 +87,78 @@ static func set_cog_cards_on(on: bool) -> void:
 		return
 	_cog_cards = on
 	_write()
+
+
+## Bigger gags, buttons and words for a small screen, such as a handheld PC.
+const _HANDHELD_SIZE := 1.35
+## Over the chat box and friends list, and under the screen fade.
+const _HANDHELD_Z := 70
+
+
+static func handheld_on() -> bool:
+	_ensure()
+	return _handheld
+
+
+static func set_handheld_on(on: bool) -> void:
+	_ensure()
+	if _handheld == on:
+		return
+	_handheld = on
+	_write()
+
+
+## What the on-screen pieces multiply their size by.
+static func size_up() -> float:
+	return _HANDHELD_SIZE if handheld_on() else 1.0
+
+
+## Handheld Mode for a whole screen, such as a shop. The part of it in `area`
+## (pixels, before growing) is drawn larger, as far as the window has room, and
+## stays inside the window. It is also drawn over the chat box and the corner
+## buttons. Does nothing while the mode is off.
+static func grow_screen(root: Control, view: Vector2, area: Rect2) -> void:
+	var big := size_up()
+	if big <= 1.0 or area.size.x < 1.0 or area.size.y < 1.0:
+		root.scale = Vector2.ONE
+		root.pivot_offset = Vector2.ZERO
+		return
+	root.z_index = maxi(root.z_index, _HANDHELD_Z)
+	var room := view * 0.98
+	big = maxf(minf(big, minf(room.x / area.size.x, room.y / area.size.y)), 1.0)
+	root.scale = Vector2(big, big)
+	if big <= 1.0:
+		root.pivot_offset = Vector2.ZERO
+		return
+	var edge := view * 0.01
+	var middle := area.get_center()
+	var half := area.size * big * 0.5
+	var seat := Vector2(
+		clampf(middle.x, edge.x + half.x, view.x - edge.x - half.x),
+		clampf(middle.y, edge.y + half.y, view.y - edge.y - half.y)
+	)
+	# The point that stays still. Kept in the window, so the grown screen still
+	# covers all of it and clicks do not reach what is behind.
+	var still := (seat - middle * big) / (1.0 - big)
+	root.pivot_offset = still.clamp(Vector2.ZERO, view)
+
+
+## The space the pictures and buttons of a page take up. Words are inside them.
+static func used_area(parts: Array) -> Rect2:
+	var area := Rect2()
+	for part in parts:
+		var control := part as Control
+		if control == null or control is Label or control is ColorRect or not control.visible:
+			continue
+		var box := Rect2(control.position, control.size)
+		area = box if area.size == Vector2.ZERO else area.merge(box)
+	return area
+
+
+## A box in aspect units, as ToonGui.place takes them, in pixels.
+static func aspect_area(view: Vector2, left: float, bottom: float, right: float, top: float) -> Rect2:
+	var unit := view.y * 0.5
+	return Rect2(view * 0.5 + Vector2(left, -top) * unit, Vector2(right - left, top - bottom) * unit)
 
 
 ## The run key. It stays the way the player left it.
@@ -191,6 +264,7 @@ static func _read() -> void:
 	_gag_lock = true
 	_run = false
 	_cog_cards = true
+	_handheld = false
 	_progress = 0
 	_done = 1
 	_progress_hex = ""
@@ -207,6 +281,7 @@ static func _read() -> void:
 	_gag_lock = bool(page.get("gag_lock", true))
 	_run = bool(page.get("run", false))
 	_cog_cards = bool(page.get("cog_cards", true))
+	_handheld = bool(page.get("handheld", false))
 	_progress = clampi(int(page.get("progress", 0)), 0, count() - 1)
 	_done = clampi(int(page.get("done", 1)), 0, count() - 1)
 	_progress_hex = _clean_hex(String(page.get("progress_hex", "")))
@@ -239,6 +314,7 @@ static func _write() -> void:
 		"gag_lock": _gag_lock,
 		"run": _run,
 		"cog_cards": _cog_cards,
+		"handheld": _handheld,
 		"progress": _progress,
 		"done": _done,
 		"progress_hex": _progress_hex,

@@ -55,6 +55,8 @@ var _ui_caption: Label
 var _ui_toggle: TextureButton
 var _discord_caption: Label
 var _discord_toggle: TextureButton
+var _hand_caption: Label
+var _hand_toggle: TextureButton
 var _gag_caption: Label
 var _gag_toggle: TextureButton
 var _play_caption: Label
@@ -204,6 +206,7 @@ func _ensure() -> void:
 	_color_row("SpeedChat Color", "speed")
 	_color_row("SpeedChat++ Color", "plus")
 	_ui_row()
+	_handheld_row()
 	_discord_row()
 	_gag_row()
 	_play_row()
@@ -414,6 +417,8 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		ui_rows += 1
 	if _gag_caption != null:
 		ui_rows += 1
+	if _hand_caption != null:
+		ui_rows += 1
 	var ui_h := minf(room / float(maxi(ui_rows, 1)), 52.0)
 	var ui_at := 0
 	if _ui_caption != null:
@@ -422,6 +427,13 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		ToonGui.style_label(_ui_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_ui_toggle, Vector2(page_size.x * 0.66, top + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
 		ui_at = 1
+	if _hand_caption != null:
+		var hand_y := top + float(ui_at) * ui_h
+		_hand_caption.position = Vector2(0, hand_y)
+		_hand_caption.size = Vector2(page_size.x * 0.62, ui_h)
+		ToonGui.style_label(_hand_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_hand_toggle, Vector2(page_size.x * 0.66, hand_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
+		ui_at += 1
 	if _discord_caption != null:
 		var discord_y := top + float(ui_at) * ui_h
 		_discord_caption.position = Vector2(0, discord_y)
@@ -519,6 +531,9 @@ func _show_group() -> void:
 	if _ui_caption != null:
 		_ui_caption.visible = ui
 		_ui_toggle.visible = ui
+	if _hand_caption != null:
+		_hand_caption.visible = ui
+		_hand_toggle.visible = ui
 	if _discord_caption != null:
 		_discord_caption.visible = ui
 		_discord_toggle.visible = ui
@@ -654,6 +669,28 @@ func _ui_row() -> void:
 	_page.add_child(_ui_toggle)
 
 
+func _handheld_row() -> void:
+	_hand_caption = Label.new()
+	_hand_caption.text = "Handheld Mode"
+	_hand_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hand_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hand_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_hand_caption)
+	_hand_toggle = _pill("Off")
+	_hand_toggle.pressed.connect(_toggle_handheld)
+	_page.add_child(_hand_toggle)
+
+
+func _toggle_handheld() -> void:
+	_UI.set_handheld_on(not _UI.handheld_on())
+	_paint_ui()
+	var host := get_parent()
+	while host != null and not host.has_method("resize_screen"):
+		host = host.get_parent()
+	if host != null:
+		host.call("resize_screen")
+
+
 func _discord_row() -> void:
 	_discord_caption = Label.new()
 	_discord_caption.text = "Discord Rich Presence"
@@ -727,6 +764,7 @@ func _toggle_gag_rows() -> void:
 func _paint_ui() -> void:
 	_paint_switch(_ui_toggle, _UI.tracker_on())
 	_paint_switch(_discord_toggle, _UI.discord_on())
+	_paint_switch(_hand_toggle, _UI.handheld_on())
 	_paint_switch(_play_toggle, _UI.gag_lock_on())
 	_paint_switch(_cards_toggle, _UI.cog_cards_on())
 	if _gag_toggle == null:

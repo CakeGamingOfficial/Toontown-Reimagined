@@ -1735,6 +1735,7 @@ func _place_cog_cards(rows: Array) -> void:
 	var picking := _menu != null and _menu.visible
 	var aimed := _aimed_cog()
 	var numbers := preload("res://scenes/shticker/ui_settings.gd").cog_cards_on()
+	var big := preload("res://scenes/shticker/ui_settings.gd").size_up()
 	var view := get_viewport()
 	var camera: Camera3D = view.get_camera_3d() if view != null else null
 	var root: Control = null
@@ -1787,11 +1788,15 @@ func _place_cog_cards(rows: Array) -> void:
 			_mark_card(card, cog_id == aimed)
 			card.visible = true
 			var screen := camera.unproject_position(point)
-			card.position = screen - Vector2(card.size.x * 0.5, card.size.y + 8.0)
+			# The card grows around its middle, so its extra size sticks out on every side.
+			card.scale *= big
+			var extra := card.size * (big - 1.0) * 0.5
+			card.position = screen - Vector2(card.size.x * 0.5, card.size.y + extra.y + 8.0)
 			var bounds := root.get_viewport().get_visible_rect().size
 			var margin := 8.0
-			card.position.x = clampf(card.position.x, margin, maxf(bounds.x - card.size.x - margin, margin))
-			card.position.y = clampf(card.position.y, margin, maxf(bounds.y - card.size.y - margin, margin))
+			var low := extra + Vector2(margin, margin)
+			card.position.x = clampf(card.position.x, low.x, maxf(bounds.x - card.size.x - low.x, low.x))
+			card.position.y = clampf(card.position.y, low.y, maxf(bounds.y - card.size.y - low.y, low.y))
 			seen[cog_id] = true
 	for cog_id in _cog_cards.keys():
 		if seen.has(cog_id):

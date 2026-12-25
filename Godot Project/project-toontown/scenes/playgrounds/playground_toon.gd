@@ -2120,12 +2120,17 @@ func _try_fishing() -> void:
 	var session := _CAST.new()
 	session.open(_player, _camera, spot, _body.global_position, _heading)
 	add_child(session)
+	# The bigger Exit button of Handheld Mode takes the book button's corner.
+	if _book != null and _UI_SETTINGS.handheld_on():
+		_book.set_corner_button(false)
 	await session.finished
 	if not is_inside_tree():
 		return
 	_casting = false
 	_locked = false
 	if _book != null:
+		if _UI_SETTINGS.handheld_on():
+			_book.set_corner_button(true)
 		_book.refresh_jar()
 
 

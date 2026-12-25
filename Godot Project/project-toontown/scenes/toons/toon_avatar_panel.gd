@@ -4,6 +4,7 @@ extends Control
 ## ToonAvatarPanel plus ToonAvatarDetailPanel. Clicking another toon's nametag
 ## opens the green card. Toon Details asks that toon for the gag page.
 
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ZONES := preload("res://scenes/places/zone_title.gd")
 const _CARD := preload("res://assets/gui/friends/avatar_panel.png")
 const _INFO := preload("res://assets/gui/friends/avatarInfoPanel.png")
@@ -470,6 +471,7 @@ func _build_dialog() -> void:
 	_shade.z_index = 20
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
+	_shade.visibility_changed.connect(func() -> void: _grow(get_viewport().get_visible_rect().size))
 	_dialog = TextureRect.new()
 	_dialog.texture = _DIALOG
 	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -869,10 +871,19 @@ func _clear_notice() -> void:
 	_notice_labels.clear()
 
 
+## The list grows out of its corner in Handheld Mode. A question in the middle
+## of the screen keeps its own place.
+func _grow(view: Vector2) -> void:
+	pivot_offset = Vector2(view.x, 0.0)
+	var big := 1.0 if _shade != null and _shade.visible else _UI_SETTINGS.size_up()
+	scale = Vector2(big, big)
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
+	_grow(view)
 	var unit := view.y * 0.5
 	var edge := view.x / view.y
 	var card_x := maxf(1.1, edge - 0.02 - _CARD_W * 0.5)

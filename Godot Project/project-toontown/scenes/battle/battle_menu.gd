@@ -352,8 +352,15 @@ func _build() -> void:
 	add_child(_sos_list)
 
 
+## Handheld Mode draws the whole menu larger, so it is laid out in a smaller view.
+func _view() -> Vector2:
+	return get_viewport().get_visible_rect().size / scale.y
+
+
 func _layout() -> void:
-	var view := get_viewport().get_visible_rect().size
+	var big := _UI.size_up()
+	scale = Vector2(big, big)
+	var view := _view()
 	if view.y < 2.0:
 		return
 	_menu.visible = false
@@ -366,7 +373,7 @@ func _layout() -> void:
 		_icons[index].visible = false
 		_counts[index].visible = false
 	var margin := 12.0
-	var well := clampf(view.y * 0.068, 46.0, 68.0)
+	var well := clampf(view.y * big * 0.068, 46.0, 68.0)
 	var gap := 6.0
 	var open_tracks: Array[int] = []
 	for track in ToonLoadout.TRACK_COUNT:
@@ -392,7 +399,7 @@ func _layout() -> void:
 	_place_command(_lock, stack_x - command - gap, stack_y, command, lock_on)
 	var lane_left := margin
 	if not _tutorial:
-		var card_h := clampf(view.y * 0.09, 72.0, 96.0)
+		var card_h := clampf(view.y * big * 0.09, 72.0, 96.0)
 		lane_left = 10.0 + card_h * 2.55 + 16.0
 	var lane_right := stack_x - 16.0
 	var lane_w := maxf(lane_right - lane_left, 1.0)
@@ -517,7 +524,11 @@ func _layout() -> void:
 				var level := levels[index]
 				var at := Vector2(column_x[track] + inset, top + float(index) * (well + step))
 				_seat_gag(track, level, at, well)
-	_seat_bottom(Rect2(lane_left, info_y, lane_w, info_h))
+	var info_w := lane_w
+	if big > 1.0:
+		# Tall gag columns push these words up beside the battle clock.
+		info_w = minf(lane_w, view.x * 0.5 + (BattleHud.clock_x(view) - 0.18) * view.y * 0.5 - lane_left)
+	_seat_bottom(Rect2(lane_left, info_y, info_w, info_h))
 	_paint_total()
 	_layout_run()
 	_paint_rewards(1.0)
@@ -963,7 +974,7 @@ func _run_choice(up: Texture2D, down: Texture2D, hover: Texture2D, caption: Stri
 func _layout_run() -> void:
 	if _run_dialog == null or not is_instance_valid(_run_dialog):
 		return
-	var view := get_viewport_rect().size
+	var view := _view()
 	if view.y < 2.0:
 		return
 	_run_dialog.position = Vector2.ZERO
@@ -1088,7 +1099,7 @@ func _place_sos_list() -> void:
 	if _sos_list == null or _sos == null:
 		return
 	var tall := maxf(_sos_list.get_combined_minimum_size().y, 180.0)
-	var top := minf(_sos.position.y - 24.0 * _sos_frame, get_viewport_rect().size.y - tall - 12.0)
+	var top := minf(_sos.position.y - 24.0 * _sos_frame, _view().y - tall - 12.0)
 	_sos_list.position = Vector2(_sos.position.x - 196.0, maxf(top, 8.0))
 	_sos_list.size = Vector2(188, tall)
 

@@ -6,6 +6,7 @@ extends Control
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
@@ -785,6 +786,9 @@ func _layout() -> void:
 		if _view.size != pixels:
 			_view.size = pixels
 	_layout_clock(view)
+	if _pages.has(_page):
+		var clock := Rect2(_clock.position, _clock.size)
+		_UI.grow_screen(self, view, _UI.used_area((_pages[_page] as Control).get_children()).merge(clock))
 
 
 func _fit_label(label: Label, view: Vector2) -> void:

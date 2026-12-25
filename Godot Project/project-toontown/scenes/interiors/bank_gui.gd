@@ -6,6 +6,7 @@ extends Control
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _JAR := preload("res://assets/gui/tutorial/book/jar.png")
@@ -185,6 +186,7 @@ func _layout() -> void:
 	_blocker.position = Vector2.ZERO
 	_blocker.size = view
 	_put(_dialog, _DIALOG_AT, _DIALOG_SIZE)
+	_UI.grow_screen(self, view, Rect2(_dialog.position, _dialog.size))
 	_put(_jar, _JAR_AT, _JAR_SIZE)
 	_put(_bank, _BANK_AT, _BANK_SIZE)
 	_put(_deposit, _DEPOSIT_AT, _ARROW_SIZE)
