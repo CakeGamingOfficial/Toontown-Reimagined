@@ -406,6 +406,7 @@ func _build_hole(info: Dictionary) -> void:
 	var hole := packed.instantiate()
 	hole.name = "Hole"
 	_world.add_child(hole)
+	_hide_walls(hole)
 	_show_barriers(hole, _hole_id)
 	for record in MiniGolfRules.movers(_hole_id):
 		if typeof(record) != TYPE_DICTIONARY:
@@ -432,6 +433,13 @@ func _build_hole(info: Dictionary) -> void:
 			anchor.add_child(board)
 		_world.add_child(anchor)
 		_movers.append(anchor)
+
+
+## GolfHoleBase hides golfBarrier, every node named collision and one digit.
+## They are the walls that keep the ball on the course, tinted for the editor.
+func _hide_walls(hole: Node) -> void:
+	for wall: Node in hole.find_children("collision?", "Node3D", true, false):
+		(wall as Node3D).visible = false
 
 
 func _show_barriers(hole: Node, hole_id: int) -> void:
