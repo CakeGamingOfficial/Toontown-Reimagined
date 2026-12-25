@@ -9,6 +9,7 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const MAX := 20
 const TOTAL := 70
 const PER_TROPHY := 10
+const TROPHY_NAME: PackedStringArray = ["Guppy", "Minnow", "Fish", "Flying Fish", "Shark", "Swordfish", "Killer Whale"]
 const _PATH := "user://fish_tank.json"
 const _GENUS: PackedStringArray = [
 	"Balloon Fish", "Cat Fish", "Clown Fish", "Frozen Fish", "Star Fish", "Holey Mackerel",
@@ -89,6 +90,10 @@ static func collected() -> int:
 	return (_albums[slot] as Dictionary).size()
 
 
+static func trophies() -> int:
+	return mini(int(collected() / PER_TROPHY), TROPHY_NAME.size())
+
+
 static func fish() -> Array:
 	_ensure()
 	var slot := _slot()
@@ -130,7 +135,7 @@ static func add_fish(genus: int, species: int, weight: int) -> bool:
 ## crossing another ten species earns one trophy.
 static func sell() -> Dictionary:
 	var beans := value()
-	var before := collected()
+	var before := trophies()
 	_ensure()
 	var slot := _slot()
 	if slot >= 0:
@@ -145,12 +150,11 @@ static func sell() -> Dictionary:
 				album[key] = weight
 		(_tanks[slot] as Array).clear()
 		_write()
-	var after := collected()
-	var trophies := mini(int(after / PER_TROPHY), 7) - mini(int(before / PER_TROPHY), 7)
+	var won := trophies() - before
 	if beans > 0:
 		beans *= int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("fish"))
 		preload("res://scenes/toons/jellybeans.gd").add_beans(beans)
-	return {"beans": beans, "trophies": maxi(trophies, 0), "collected": after, "total": TOTAL}
+	return {"beans": beans, "trophies": maxi(won, 0), "collected": collected(), "total": TOTAL}
 
 
 static func has_genus(index: int) -> bool:

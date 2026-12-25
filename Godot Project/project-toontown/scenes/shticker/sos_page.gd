@@ -11,6 +11,7 @@ signal tab_ready(icon: Texture2D)
 const _SLOTS := 16
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _CARD := "res://assets/minigames/playing_card.glb"
+const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
 const _DNA := "res://scenes/shticker/sos_dna.json"
 const _MINNIE := preload("res://assets/gui/picnic/MinnieFont.ttf")
 const _INK := Color(0.3, 0.25, 0.2, 1)
@@ -119,11 +120,13 @@ func layout(page_size: Vector2) -> void:
 		_fronts[index].position = Vector2.ZERO
 		_fronts[index].size = card.size
 		_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
-		_place_label(_names[index], card.size, 0.06, 0.58, 0.88, 0.16, int(card_h * 0.11))
-		_place_label(_counts[index], card.size, 0.06, 0.74, 0.88, 0.12, int(card_h * 0.1))
+		# NPCFriendCard. The name sits on z -0.45, the count on z -0.9, and the
+		# stars are a row of their own below both.
+		_place_label(_names[index], card.size, 0.06, 0.53, 0.88, 0.14, int(card_h * 0.11))
+		_place_label(_counts[index], card.size, 0.06, 0.67, 0.88, 0.12, int(card_h * 0.1))
 		var head_side := card_h * 0.34
 		_heads[index].size = Vector2(head_side, head_side)
-		_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.22)
+		_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.19)
 		var radius := card_h * 0.045
 		var stars: Array = _stars[index]
 		for star_index in stars.size():
@@ -344,7 +347,7 @@ func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
-	port.size = Vector2i(300, 220)
+	port.size = Vector2i(600, 440)
 	port.gui_disable_input = true
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(port)
@@ -364,13 +367,27 @@ func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
 	key.rotation_degrees = Vector3(-50.0, 20.0, 0.0)
 	stage.add_child(key)
 	var holder := Node3D.new()
-	# Pitch +90 faces card_back at a camera on +Z. Pitch -90 faces card_front.
-	holder.rotation_degrees.x = 90.0 if back else -90.0
+	# The model stands upright, so card_front already faces a camera on +Z and
+	# half a turn shows card_back. A pitch of 90 is edge on and draws nothing.
+	holder.rotation_degrees.y = 180.0 if back else 0.0
 	stage.add_child(holder)
 	var model := packed.instantiate() as Node3D
 	holder.add_child(model)
 	model.scale = Vector3(0.7, 0.7, 0.7)
 	model.rotate_object_local(Vector3.UP, PI)
+	var logo := model.find_child("logo", true, false) as MeshInstance3D
+	if logo != null and logo.mesh != null:
+		var skin := StandardMaterial3D.new()
+		skin.albedo_texture = _LOGO
+		skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		logo.material_override = skin
+		# The quad is wider than it is tall and this logo is square, with an
+		# empty border that may hang past the card.
+		var span := logo.mesh.get_aabb().size
+		if span.x > 0.01 and span.z > 0.01:
+			logo.scale = Vector3(3.7 / span.x, 1.0, 3.7 / span.z)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 2.7
@@ -389,7 +406,11 @@ func _copy_plate(port: SubViewport) -> Texture2D:
 	var image := port.get_texture().get_image()
 	if image == null or image.is_empty():
 		return null
-	return ImageTexture.create_from_image(image)
+	# Trim the empty edge so the card fills its slot.
+	var used := image.get_used_rect()
+	if used.size.x < 2 or used.size.y < 2:
+		return null
+	return ImageTexture.create_from_image(image.get_region(used))
 
 
 func _load_dna() -> void:

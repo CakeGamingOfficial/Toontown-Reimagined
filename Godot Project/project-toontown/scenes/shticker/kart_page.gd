@@ -40,10 +40,18 @@ var _sheets: Array[Control] = []
 var _view: SubViewport
 var _holder: SubViewportContainer
 var _world: Node3D
+var _camera: Camera3D
 var _kart: Node3D
 var _frame: TextureRect
 var _viewer: TextureRect
 var _icon: TextureRect
+var _mark: Control
+var _part_view: SubViewport
+var _part_holder: SubViewportContainer
+var _part_world: Node3D
+var _part_camera: Camera3D
+var _part: Node3D
+var _part_shown := Vector2i(-1, -1)
 var _caption: Label
 var _delete: TextureButton
 var _left: TextureButton
@@ -115,7 +123,8 @@ func _process(delta: float) -> void:
 
 func layout(page_size: Vector2) -> void:
 	_page_size = page_size
-	var title_box := _rect(-0.45, 0.60, 0.45, 0.70)
+	# The title's baseline is z 0.65, so the words stand above the kart frame.
+	var title_box := _rect(-0.45, 0.65, 0.45, 0.75)
 	_put(_title, title_box)
 	ToonGui.style_label(_title, Color(0.08, 0.08, 0.08), _px(0.1), Color(0, 0, 0, 0), 0)
 	var tabs: Array = _layout.get("tabs", [])
@@ -132,7 +141,6 @@ func layout(page_size: Vector2) -> void:
 		sheet.size = page_size
 	_put(_frame, _bounds(_piece("uiKartViewerFrame1")))
 	_put(_holder, _rect(-0.38, 0.004, 0.38, 0.579))
-	_view.size = Vector2i(maxi(int(_holder.size.x), 32), maxi(int(_holder.size.y), 32))
 	_put(_rotate_left, _bounds(_piece("rotate_left_up")))
 	_put(_rotate_right, _bounds(_piece("rotate_right_up")))
 	_style_rotate(_rotate_left)
@@ -143,9 +151,7 @@ func layout(page_size: Vector2) -> void:
 	_style_delete()
 	_put(_left, _arrow_box(_piece("ArrowLeftButtonUp")))
 	_put(_right, _arrow_box(_piece("ArrowRightButtonUp")))
-	var caption_box := _rect(-0.42, -0.56, 0.42, -0.49)
-	_put(_caption, caption_box)
-	ToonGui.style_label(_caption, Color(0.5, 0.0, 0.0), _px(0.0715), Color(0, 0, 0), 1)
+	_fit_caption()
 	for button in _cats:
 		_put(button, _bounds(_piece(String(button.get_meta("key")) + "_up")))
 	for index in _record_names.size():
@@ -197,10 +203,13 @@ func _build_customize() -> void:
 	sheet.add_child(_holder)
 	_world = Node3D.new()
 	_view.add_child(_world)
-	var camera := Camera3D.new()
-	camera.look_at_from_position(Vector3(0, 2.2, 7.0), Vector3(0, 0.5, 0), Vector3.UP)
-	camera.current = true
-	_world.add_child(camera)
+	_camera = Camera3D.new()
+	# KartViewer stretches the kart to 1.5 times its height under a square 40
+	# degree lens. In a 4:3 window that is this lens on a kart left alone.
+	_camera.fov = 28.0
+	_camera.look_at_from_position(Vector3(0, 2.2, 7.0), Vector3(0, 0.7, 0), Vector3.UP)
+	_camera.current = true
+	_world.add_child(_camera)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35, 25, 0)
 	_world.add_child(light)
@@ -226,10 +235,15 @@ func _build_customize() -> void:
 	_icon.mouse_filter = MOUSE_FILTER_IGNORE
 	_icon.z_index = 2
 	sheet.add_child(_icon)
+	_build_part(sheet)
+	_mark = Control.new()
+	_mark.mouse_filter = MOUSE_FILTER_IGNORE
+	_mark.z_index = 2
+	_mark.draw.connect(_draw_mark)
+	sheet.add_child(_mark)
 	_caption = Label.new()
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_caption.mouse_filter = MOUSE_FILTER_IGNORE
 	sheet.add_child(_caption)
 	_delete = _states("uiAccessorydelete")
@@ -245,6 +259,8 @@ func _build_customize() -> void:
 	sheet.add_child(_delete)
 	_left = _camel("ArrowLeftButton")
 	_right = _camel("ArrowRightButton")
+	# Both arrow pictures point left. The original turns the right one around.
+	_right.flip_h = true
 	_left.pressed.connect(_step.bind(-1))
 	_right.pressed.connect(_step.bind(1))
 	_left.z_index = 4
@@ -437,13 +453,16 @@ func _paint() -> void:
 	if _caption == null:
 		return
 	_caption.text = _caption_text()
+	_fit_caption()
 	var card := _current()
 	var acc_id := int(card.get("id", -1)) if not card.is_empty() else -1
 	var can_delete := acc_id >= 0 and _GARAGE.owns(acc_id)
 	_delete.visible = can_delete and _kind != ""
 	_place_icon()
 	_icon.texture = _icon_for(card)
-	_icon.modulate = _swatch(card) if _kind == "color" or _kind == "accent" else Color.WHITE
+	_show_part(acc_id)
+	_mark.visible = _icon.texture == null and _part == null
+	_mark.queue_redraw()
 	var stuck := _kind == "" or _owned_here().size() < 2
 	_paint_arrow(_left, "ArrowLeftButton", stuck)
 	_paint_arrow(_right, "ArrowRightButton", stuck)
@@ -530,27 +549,124 @@ func _field() -> int:
 	return _MODEL.field_for(_kind)
 
 
+## The picture for a rim or a decal. Hood, trunk, and wheel pieces are shown as
+## their own models, and paint and "none" are drawn by _draw_mark.
 func _icon_for(card: Dictionary) -> Texture2D:
-	if card.is_empty() or _kind == "":
-		return _art("icons/NoAccessoryIcon3")
 	var acc_id := int(card.get("id", -1))
-	if acc_id < 0 and _kind != "color" and _kind != "accent" and _kind != "rim":
-		return _art("icons/NoAccessoryIcon3")
-	if _kind == "color" or _kind == "accent":
-		return _art("icons/Kartmenu_paintbucket")
 	if _kind == "decal" and acc_id >= 0:
-		var number := int(card.get("decal", 0))
 		var slug := "kart%d" % (clampi(_GARAGE.body_type(), 0, 2) + 1)
-		var hood := load("%s%s_HoodDecal_%d.png" % [_MAPS, slug, number]) as Texture2D
-		if hood != null:
-			return hood
-	var tex_name := String(card.get("tex", ""))
-	if tex_name.is_empty():
-		return _art("icons/NoAccessoryIcon3")
-	var icon := _art("icons/" + tex_name)
-	if icon != null:
-		return icon
-	return load(_MAPS + tex_name + ".png") as Texture2D
+		return load("%s%s_HoodDecal_%d.png" % [_MAPS, slug, int(card.get("decal", 0))]) as Texture2D
+	if _kind == "rim":
+		var rim: Dictionary = card if acc_id >= 0 else _MODEL.item(40)
+		return load(_MAPS + String(rim.get("tex", "kart_Rim_1")) + ".png") as Texture2D
+	return null
+
+
+func _build_part(sheet: Control) -> void:
+	_part_view = SubViewport.new()
+	_part_view.own_world_3d = true
+	_part_view.transparent_bg = true
+	_part_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_part_holder = SubViewportContainer.new()
+	_part_holder.mouse_filter = MOUSE_FILTER_IGNORE
+	_part_holder.stretch = true
+	_part_holder.visible = false
+	_part_holder.z_index = 2
+	_part_holder.add_child(_part_view)
+	sheet.add_child(_part_holder)
+	_part_world = Node3D.new()
+	_part_view.add_child(_part_world)
+	_part_camera = Camera3D.new()
+	_part_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_part_camera.near = 0.01
+	_part_camera.current = true
+	_part_world.add_child(_part_camera)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-35, 25, 0)
+	_part_world.add_child(light)
+	var sky := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0, 0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.75, 0.75)
+	sky.environment = env
+	_part_world.add_child(sky)
+
+
+func _show_part(acc_id: int) -> void:
+	var wanted := acc_id if _kind in ["hood", "trunk", "front", "back"] else -1
+	var paint := int(_GARAGE.dna()[2])
+	if _part_shown == Vector2i(wanted, paint):
+		return
+	_part_shown = Vector2i(wanted, paint)
+	if _part != null:
+		_part.free()
+		_part = null
+	if wanted >= 0:
+		_part = _MODEL.part(wanted, paint)
+	_part_holder.visible = _part != null
+	if _part == null:
+		return
+	_part_world.add_child(_part)
+	var bounds := _part_bounds(_part)
+	var reach := maxf(bounds.size.length(), 0.05)
+	var middle := bounds.get_center()
+	_part_camera.size = reach * 0.95
+	_part_camera.far = reach * 6.0
+	# Spare tires and the pieces for the back wheels are only finished on the
+	# side that faces away from the driver. Splash Fenders face outward.
+	var view := Vector3(0.6, 0.45, 1.0)
+	if wanted == 28:
+		view = Vector3(-1.0, 0.35, -0.3)
+	elif wanted == 12 or wanted == 17 or wanted >= 27:
+		view.z = -1.0
+	_part_camera.look_at_from_position(middle + view.normalized() * reach * 2.0, middle, Vector3.UP)
+
+
+func _part_bounds(piece: Node3D) -> AABB:
+	var bounds := AABB()
+	var started := false
+	for node in piece.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		bounds = bounds.merge(box) if started else box
+		started = true
+	return bounds
+
+
+## A paint can in the chosen color, or a crossed circle when nothing is fitted.
+func _draw_mark() -> void:
+	var size := minf(_mark.size.x, _mark.size.y)
+	if size < 4.0:
+		return
+	var middle := _mark.size * 0.5
+	var line := maxf(size * 0.03, 1.0)
+	var ink := Color(0.25, 0.2, 0.18)
+	if _kind != "color" and _kind != "accent":
+		var red := Color(0.82, 0.16, 0.12)
+		var radius := size * 0.32
+		var slant := Vector2(radius, radius) * 0.7071
+		_mark.draw_arc(middle, radius, 0.0, TAU, 48, red, size * 0.08, true)
+		_mark.draw_line(middle - slant, middle + slant, red, size * 0.08, true)
+		return
+	var paint := _swatch(_current())
+	var wide := size * 0.27
+	var top := middle.y - size * 0.16
+	var bottom := middle.y + size * 0.3
+	_mark.draw_arc(Vector2(middle.x, top), wide, PI, TAU, 32, Color(0.5, 0.5, 0.54), line, true)
+	var tin := Rect2(middle.x - wide, top, wide * 2.0, bottom - top)
+	_mark.draw_rect(tin, Color(0.76, 0.77, 0.8))
+	_mark.draw_rect(Rect2(tin.position.x, top + size * 0.13, tin.size.x, size * 0.22), paint)
+	_mark.draw_rect(tin, ink, false, line)
+	var rim := PackedVector2Array()
+	for step in 33:
+		var angle := TAU * float(step) / 32.0
+		rim.append(Vector2(middle.x + cos(angle) * wide, top + sin(angle) * size * 0.07))
+	_mark.draw_colored_polygon(rim.slice(0, 32), paint)
+	_mark.draw_polyline(rim, ink, line, true)
 
 
 func _swatch(card: Dictionary) -> Color:
@@ -575,6 +691,8 @@ func _show_kart() -> void:
 	_kart = _MODEL.build()
 	_kart.rotation.y = _yaw
 	_world.add_child(_kart)
+	var dist := 8.5 if _GARAGE.body_type() == 2 else 7.0
+	_camera.look_at_from_position(Vector3(0, 2.2, dist), Vector3(0, 0.7, 0), Vector3.UP)
 
 
 func _grow(index: int) -> void:
@@ -634,7 +752,8 @@ func _style_rotate(button: TextureButton) -> void:
 	if caption == null:
 		return
 	caption.position = Vector2.ZERO
-	caption.size = button.size
+	# Leaves the right end of the button for its turning arrow.
+	caption.size = Vector2(button.size.x * 0.84, button.size.y)
 	_sign(caption, Color.WHITE, _px(0.035))
 
 
@@ -693,11 +812,28 @@ func _sign(label: Label, color: Color, px: int) -> void:
 	label.add_theme_font_override("font", ToonGui.sign_font())
 
 
+## One line above the category buttons. A long name is written smaller.
+func _fit_caption() -> void:
+	if _page_size == Vector2.ZERO:
+		return
+	var box := _rect(-0.75, -0.54, 0.75, -0.47)
+	var px := _px(0.0715)
+	var words := ToonGui.font().get_string_size(_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if words > box.size.x:
+		px = maxi(int(float(px) * box.size.x / words), 8)
+	ToonGui.style_label(_caption, Color(0.5, 0.0, 0.0), px, Color(0, 0, 0), 1)
+	_put(_caption, box)
+
+
 func _place_icon() -> void:
 	if _icon == null or _page_size == Vector2.ZERO:
 		return
 	var lift := 0.035 if _delete != null and _delete.visible else 0.0
-	_put(_icon, _rect(-0.126, -0.425 + lift, 0.126, -0.172 + lift))
+	var box := _rect(-0.126, -0.425 + lift, 0.126, -0.172 + lift)
+	_put(_icon, box)
+	_put(_mark, box)
+	_put(_part_holder, box)
+	_mark.queue_redraw()
 
 
 func _place_confirm() -> void:

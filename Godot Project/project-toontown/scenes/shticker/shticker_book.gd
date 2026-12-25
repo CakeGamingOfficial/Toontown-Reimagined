@@ -1206,6 +1206,7 @@ func _refresh_map() -> void:
 		back_caption.text = "Back to Cog Headquarters"
 	else:
 		back_caption.text = "Back to Playground"
+	_fit_pill(_go_back)
 	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and not at_home
 
 
@@ -1754,6 +1755,20 @@ func _place_pill(button: TextureButton, at: Vector2, box: Vector2, body_px: int)
 	var caption := button.get_child(0) as Label
 	var fit := maxi(int(box.y / 1.45), 8)
 	var px := mini(maxi(body_px - 1, 8), fit)
+	button.set_meta("caption_px", px)
+	_fit_pill(button)
+
+
+## Shrinks a long caption until it fits between the round ends of its button.
+func _fit_pill(button: TextureButton) -> void:
+	var caption := button.get_child(0) as Label
+	var px := int(button.get_meta("caption_px", 0))
+	if caption == null or px <= 0:
+		return
+	var words := ToonGui.font().get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var room := button.size.x * 0.84
+	if words > room:
+		px = maxi(int(float(px) * room / words), 8)
 	ToonGui.style_label(caption, Color(0.12, 0.12, 0.14), px, Color(0, 0, 0, 0), 0)
 
 

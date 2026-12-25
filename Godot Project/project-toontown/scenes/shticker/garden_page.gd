@@ -9,6 +9,9 @@ const _BASKET := preload("res://assets/gui/shticker/flower_basket.png")
 const _ALBUM := preload("res://assets/gui/shticker/fishing/album.png")
 const _CASE := preload("res://assets/gui/shticker/fishing/trophy_case.png")
 const _TAB := preload("res://assets/gui/shticker/fishing/page_tab.png")
+const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
+const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
+const _OK_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
 const _SCROLL_UP := preload("res://assets/gui/friends/FndsLst_ScrollUp.png")
 const _SCROLL_DOWN := preload("res://assets/gui/friends/FndsLst_ScrollDN.png")
 const _SCROLL_HOVER := preload("res://assets/gui/friends/FndsLst_ScrollUp_Rllvr.png")
@@ -61,6 +64,13 @@ var _beans: Array[ColorRect] = []
 var _collected: Label
 var _album_up: TextureButton
 var _album_down: TextureButton
+var _special := 0
+var _answer := ""
+var _special_rows: Array[Button] = []
+var _special_photo: Control
+var _special_info: Label
+var _special_use: TextureButton
+var _special_use_name: Label
 
 
 func _ready() -> void:
@@ -99,6 +109,7 @@ func _ready() -> void:
 	_build_basket()
 	_build_album()
 	_build_trophies()
+	_build_specials()
 	_set_mode(0)
 
 
@@ -118,6 +129,7 @@ func layout(page_size: Vector2) -> void:
 	_place_basket(body, body_px)
 	_place_album(body, body_px)
 	_place_case(body)
+	_place_specials(body, body_px)
 	_paint()
 
 
@@ -208,6 +220,37 @@ func _build_trophies() -> void:
 		plate.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_trophies.add_child(plate)
 		_plates.append(plate)
+
+
+func _build_specials() -> void:
+	for id: int in _GARDEN.SPECIALS:
+		var row := _text_button()
+		row.set_meta("special", id)
+		row.pressed.connect(_choose_special.bind(id))
+		_specials.add_child(row)
+		_special_rows.append(row)
+	_special_photo = Control.new()
+	_special_photo.mouse_filter = MOUSE_FILTER_IGNORE
+	_special_photo.draw.connect(_draw_special)
+	_specials.add_child(_special_photo)
+	_special_info = _caption()
+	_special_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_special_info.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_special_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_specials.add_child(_special_info)
+	_special_use = TextureButton.new()
+	_special_use.texture_normal = _OK_UP
+	_special_use.texture_pressed = _OK_DOWN
+	_special_use.texture_hover = _OK_HOVER
+	_special_use.ignore_texture_size = true
+	_special_use.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_special_use.focus_mode = FOCUS_NONE
+	_special_use.pressed.connect(_use_special)
+	_specials.add_child(_special_use)
+	_special_use_name = _caption()
+	_special_use_name.text = "Use Special"
+	_special_use_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_specials.add_child(_special_use_name)
 
 
 func _caption() -> Label:
@@ -350,6 +393,90 @@ func _place_case(body: Rect2) -> void:
 		ToonGui.style_label(_plates[index], Color(1.0, 0.95, 0.75), px, Color(0.2, 0.1, 0.0), maxi(int(px * 0.25), 2))
 
 
+func _place_specials(body: Rect2, body_px: int) -> void:
+	for row in _special_rows:
+		row.size = Vector2(body.size.x * 0.44, body.size.y * 0.06)
+		_style_button(row, body_px)
+	var right := body.position.x + body.size.x * 0.5
+	var wide := body.size.x * 0.46
+	var side := minf(wide * 0.7, body.size.y * 0.4)
+	_special_photo.position = Vector2(right + (wide - side) * 0.5, body.position.y + body.size.y * 0.03)
+	_special_photo.size = Vector2(side, side)
+	_special_photo.queue_redraw()
+	_special_info.position = Vector2(right, _special_photo.position.y + side + body.size.y * 0.02)
+	_special_info.size = Vector2(wide, body.size.y * 0.26)
+	ToonGui.style_label(_special_info, _BROWN, body_px, Color(0, 0, 0, 0), 0)
+	var button := body.size.y * 0.11
+	_special_use.position = Vector2(right + (wide - button) * 0.5, body.position.y + body.size.y * 0.74)
+	_special_use.size = Vector2(button, button)
+	_special_use_name.position = Vector2(right, _special_use.position.y + button)
+	_special_use_name.size = Vector2(wide, body.size.y * 0.06)
+	ToonGui.style_label(_special_use_name, _BROWN, body_px, Color(0, 0, 0, 0), 0)
+
+
+func _paint_specials() -> void:
+	var owned: Array[int] = []
+	for row in _special_rows:
+		var id := int(row.get_meta("special"))
+		var count: int = _GARDEN.special_count(id)
+		row.visible = count > 0
+		if count < 1:
+			continue
+		row.text = "%s x %d" % [String(_GARDEN.SPECIALS[id]["name"]), count]
+		row.position = Vector2(_page.x * 0.02, _special_photo.position.y + float(owned.size()) * row.size.y)
+		owned.append(id)
+	if not owned.has(_special):
+		_special = owned[0] if not owned.is_empty() else 0
+	for row in _special_rows:
+		row.add_theme_color_override("font_color", _BROWN if int(row.get_meta("special")) == _special else _BROWN.lightened(0.4))
+	var showing := _special != 0
+	_special_photo.visible = showing
+	_special_use.visible = showing
+	_special_use_name.visible = showing
+	if not _answer.is_empty():
+		_special_info.text = _answer
+	elif showing:
+		_special_info.text = String(_GARDEN.SPECIALS[_special]["about"])
+	else:
+		_special_info.text = "You have no gardening specials. Clarabelle sells Insta-Grow Fertilizer in her Cattlelog."
+	_special_photo.queue_redraw()
+
+
+func _choose_special(id: int) -> void:
+	_special = id
+	_answer = ""
+	_paint_specials()
+
+
+func _use_special() -> void:
+	_answer = _GARDEN.use_special(_special)
+	_paint_specials()
+
+
+## A tied sack with a sprout on its label.
+func _draw_special() -> void:
+	var box := _special_photo.size
+	if box.x < 2.0 or _special != _GARDEN.FERTILIZER:
+		return
+	var cloth := Color(0.80, 0.66, 0.42)
+	var fold := Color(0.60, 0.46, 0.26)
+	var leaf := Color(0.30, 0.65, 0.25)
+	var at := func(x: float, y: float) -> Vector2: return Vector2(x, y) * box
+	_special_photo.draw_rect(Rect2(Vector2.ZERO, box), Color(1.0, 1.0, 0.749))
+	_special_photo.draw_colored_polygon(PackedVector2Array([
+		at.call(0.40, 0.28), at.call(0.60, 0.28), at.call(0.76, 0.42), at.call(0.82, 0.66), at.call(0.77, 0.88),
+		at.call(0.66, 0.93), at.call(0.34, 0.93), at.call(0.23, 0.88), at.call(0.18, 0.66), at.call(0.24, 0.42),
+	]), cloth)
+	_special_photo.draw_colored_polygon(PackedVector2Array([
+		at.call(0.42, 0.27), at.call(0.33, 0.10), at.call(0.45, 0.14), at.call(0.52, 0.08), at.call(0.58, 0.14), at.call(0.68, 0.10), at.call(0.58, 0.27),
+	]), cloth.lightened(0.15))
+	_special_photo.draw_rect(Rect2(at.call(0.38, 0.245), Vector2(0.24, 0.05) * box), fold)
+	_special_photo.draw_circle(at.call(0.5, 0.63), box.x * 0.19, Color(1.0, 0.98, 0.90), true, -1.0, true)
+	_special_photo.draw_line(at.call(0.5, 0.75), at.call(0.5, 0.60), leaf.darkened(0.2), box.x * 0.025, true)
+	_special_photo.draw_colored_polygon(PackedVector2Array([at.call(0.5, 0.63), at.call(0.42, 0.61), at.call(0.37, 0.52), at.call(0.46, 0.53)]), leaf)
+	_special_photo.draw_colored_polygon(PackedVector2Array([at.call(0.5, 0.60), at.call(0.54, 0.51), at.call(0.63, 0.49), at.call(0.59, 0.58)]), leaf.lightened(0.15))
+
+
 func _paint_trophies() -> void:
 	var won: int = _GARDEN.trophies()
 	for index in _cups.size():
@@ -401,6 +528,7 @@ func _style_meter(bar: Control, px: int) -> void:
 
 func _set_mode(mode: int) -> void:
 	_mode = mode
+	_answer = ""
 	if _title != null:
 		_title.text = _TITLES[mode]
 	_basket.visible = mode == 0
@@ -457,6 +585,7 @@ func _paint() -> void:
 	_paint_basket()
 	_paint_album()
 	_paint_trophies()
+	_paint_specials()
 
 
 func _paint_basket() -> void:

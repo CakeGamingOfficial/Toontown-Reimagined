@@ -32,6 +32,15 @@ const _ROSE: PackedStringArray = ["Summer's Last Rose", "Corn Rose", "Tinted Ros
 const PER_TROPHY := 10
 const TROPHY_NAME: PackedStringArray = ["Green Thumb", "Flower Friend", "Garden Star", "Master Gardener"]
 const _LEVELS: PackedStringArray = ["1", "2", "3", "4", "5", "6", "7"]
+## GardenGlobals.Specials. The fertilizer is the one that is used from the book.
+const FERTILIZER := 102
+const SPECIALS := {
+	FERTILIZER: {
+		"name": "Insta-Grow Fertilizer",
+		"price": 7500,
+		"about": "Your whole garden grows a day older at once. Make sure all your plants are watered first.",
+	},
+}
 
 static var _book: Dictionary = {}
 static var _rows: Array = []
@@ -83,6 +92,45 @@ static func dig_up(estate: int, plot: int) -> String:
 	spots[plot] = {}
 	_save()
 	return "You dug up the %s." % name
+
+
+## What Clarabelle has delivered, by its number in SPECIALS.
+static func special_count(id: int) -> int:
+	return int(_specials().get(str(id), 0))
+
+
+static func add_special(id: int, amount: int = 1) -> void:
+	if not SPECIALS.has(id):
+		return
+	var owned := _specials()
+	owned[str(id)] = maxi(int(owned.get(str(id), 0)) + amount, 0)
+	_record()["specials"] = owned
+	_save()
+
+
+static func _specials() -> Dictionary:
+	var owned: Variant = _record().get("specials", {})
+	return owned as Dictionary if owned is Dictionary else {}
+
+
+## DistributedToonAI.tryToUseSpecial. The whole garden gets a day older at once,
+## so a dry plant gets thirstier while a watered one grows.
+static func use_special(id: int) -> String:
+	if id != FERTILIZER or special_count(id) < 1:
+		return "You do not have any of that."
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null or tree.current_scene.get_node_or_null("GardenPlots") == null:
+		return "You can only use that in your garden."
+	_tick()
+	var growing := 0
+	for spot: Variant in _record().get("plots", []):
+		if spot is Dictionary and _grows(spot):
+			_pass_day(spot)
+			growing += 1
+	if growing == 0:
+		return "Nothing is growing in your garden yet."
+	add_special(id, -1)
+	return "Success! Your watered plants just grew."
 
 
 static func shovel_name() -> String:
@@ -460,7 +508,11 @@ static func _tick() -> void:
 		if not (spots[index] is Dictionary):
 			continue
 		var plant: Dictionary = spots[index]
-		if plant.is_empty() or bool(plant.get("wilted", false)):
+		if int(plant.get("kind", 1)) == 2 and bool(plant.get("wilted", false)):
+			# Statues used to dry out like plants, and then could not be dug up.
+			plant.erase("wilted")
+			changed = true
+		if not _grows(plant):
 			continue
 		var steps := int((now - float(plant.get("at", now))) / _DRAIN)
 		if steps <= 0:
@@ -469,21 +521,29 @@ static func _tick() -> void:
 		for _step in mini(steps, 200):
 			if bool(plant.get("wilted", false)):
 				break
-			var water := int(plant.get("water", 0))
-			if water > 0:
-				plant["water"] = water - 1
-				plant["growth"] = int(plant.get("growth", 0)) + 1
-				_advance(plant)
-			else:
-				plant["water"] = water - 1
-				var floor := -2 if int(plant.get("kind", 1)) == 1 else -1
-				if int(plant["water"]) < floor:
-					plant["wilted"] = true
+			_pass_day(plant)
 		spots[index] = plant
 		changed = true
 	if changed:
 		record["plots"] = spots
 		_save()
+
+
+## A statue is not a plant. It never gets thirsty.
+static func _grows(plant: Dictionary) -> bool:
+	return not plant.is_empty() and int(plant.get("kind", 1)) != 2 and not bool(plant.get("wilted", false))
+
+
+static func _pass_day(plant: Dictionary) -> void:
+	var water := int(plant.get("water", 0))
+	plant["water"] = water - 1
+	if water > 0:
+		plant["growth"] = int(plant.get("growth", 0)) + 1
+		_advance(plant)
+		return
+	var floor := -2 if int(plant.get("kind", 1)) == 1 else -1
+	if int(plant["water"]) < floor:
+		plant["wilted"] = true
 
 
 static func _advance(plant: Dictionary) -> void:

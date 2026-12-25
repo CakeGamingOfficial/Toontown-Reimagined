@@ -11,6 +11,7 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://catalog.json"
 const _MAIL := "user://mailbox.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
+const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _EMOTE := [
 	"Wave", "Happy", "Sad", "Angry", "Sleepy", "Shrug", "Dance", "Think", "Bored",
 	"Applause", "Cringe", "Confused", "Belly Flop", "Bow", "Banana Peel",
@@ -50,6 +51,8 @@ static func owns(item: Dictionary) -> bool:
 		return int(row.get("nametag", -1)) == item_id
 	if kind == "pole":
 		return _TANK.rod() >= item_id
+	if kind == "garden":
+		return _GARDEN.special_count(item_id) > 0
 	if _kept(kind):
 		return _list(row, "catalog").has(_token(item))
 	return false
@@ -156,6 +159,8 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 		row["font"] = String(item.get("font", ""))
 	elif kind == "pole":
 		_TANK.set_rod(item_id)
+	elif kind == "garden":
+		_GARDEN.add_special(item_id)
 	elif kind == "rental" and item_id == 1:
 		_start_cannon_rental(int(item.get("minutes", 2880)))
 	elif _kept(kind):
@@ -314,9 +319,10 @@ static func _arrived(item: Dictionary) -> bool:
 
 
 ## getDeliveryTime is in minutes. Clothes and wallpaper take an hour.
-## Furniture and fishing poles take a day. SpeedChat phrases are ready now.
+## Furniture, fishing poles, and fertilizer take a day. SpeedChat phrases are
+## ready now.
 static func _delivery_seconds(kind: String) -> int:
-	if kind == "furniture" or kind == "pole":
+	if kind == "furniture" or kind == "pole" or kind == "garden":
 		return 24 * 60 * 60
 	if kind == "emote" or kind == "phrase" or kind == "nametag":
 		return 0
