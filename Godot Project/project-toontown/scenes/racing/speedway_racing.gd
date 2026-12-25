@@ -11,6 +11,7 @@ const _RACE := preload("res://scenes/racing/kart_race.gd")
 const _RACES := preload("res://scenes/racing/race_matches.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _LAYOUT := "res://assets/racing/speedway.json"
+const _SIGN := preload("res://scenes/racing/tunnel_sign.gd")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 const _APPEAR := "res://assets/racing/audio/KART_Appear.ogg"
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
@@ -110,9 +111,7 @@ func _process(delta: float) -> void:
 				var picked: Dictionary = _RULES.next_track(int(pad.get("track", -1)), String(pad.get("genre", "")), int(pad.get("index", 0)))
 				pad["track"] = int(picked.get("track", 0))
 				pad["type"] = int(picked.get("type", 0))
-		var sign := pad.get("sign") as Label3D
-		if sign != null:
-			sign.text = "%s\n%s" % [_RULES.track_name(int(pad.get("track", 0))), _RULES.RACE_NAMES[int(pad.get("type", 0))]]
+	_letter_signs(delta)
 	_board_left -= delta
 	if _board_left <= 0.0:
 		_board_left = 10.0
@@ -134,6 +133,29 @@ func _process(delta: float) -> void:
 		return
 	_near = true
 	_offer(hit)
+
+
+func _letter_signs(delta: float) -> void:
+	for index in _pads.size():
+		var pad: Dictionary = _pads[index]
+		var sign := pad.get("sign") as _SIGN
+		if sign == null:
+			continue
+		sign.show_race(int(pad.get("track", 0)), int(pad.get("type", 0)))
+		# The server only sends the wait when something changes on a pad, so it
+		# is counted down here in between.
+		var told := _RACES.wait_left(index)
+		var left := -1.0
+		if _boarding and index == _board_pad:
+			left = _race_left
+		elif told >= 0.0:
+			if is_equal_approx(told, float(pad.get("told", -1.0))):
+				left = maxf(float(pad.get("clock", told)) - delta, 0.0)
+			else:
+				left = told
+		pad["told"] = told
+		pad["clock"] = left
+		sign.show_wait(left)
 
 
 func _offer(hit: Dictionary) -> void:
@@ -845,16 +867,7 @@ func _read_layout() -> void:
 			}
 			_pads.append(current)
 			if not bool(current["viewing"]):
-				var sign := Label3D.new()
-				sign.font = _GUI.sign_font()
-				sign.font_size = 48
-				sign.pixel_size = 0.025
-				sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-				sign.modulate = Color(0.05, 0.2, 0.55)
-				sign.outline_modulate = Color.WHITE
-				sign.text = _RULES.track_name(int(current["track"]))
-				add_child(sign)
-				current["sign"] = sign
+				current["sign"] = _SIGN.hang(get_parent(), genre_name, index)
 		elif name.begins_with("starting_block") and not current.is_empty():
 			var blocks: Array = current.get("blocks", [])
 			blocks.append({
@@ -868,9 +881,6 @@ func _read_layout() -> void:
 				"block_index": blocks.size(),
 			})
 			current["blocks"] = blocks
-			var sign := current.get("sign") as Label3D
-			if sign != null and blocks.size() == 1:
-				sign.global_position = pos + Vector3.UP * 7.0
 		elif name == "leaderBoard_stadium" or name == "leaderBoard_city" or name == "leaderBoard_country":
 			var kind := "stadium"
 			if name.ends_with("city"):
