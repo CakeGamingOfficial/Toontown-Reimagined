@@ -54,6 +54,13 @@ const _INDEX_PATHS: PackedStringArray = [
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 ## DistributedFactorySuit.setVirtual. Additive red, no depth write.
 const _LASER := preload("res://scenes/cogs/cog_laser.gdshader")
+const _BLUEPRINT := preload("res://scenes/cogs/cog_blueprint.gdshader")
+const _BLUEPRINT_GLOW := preload("res://scenes/cogs/cog_blueprint_glow.gdshader")
+## The blast is at 5.4 seconds.
+const _FADE_FROM := 5.5
+const _FADE_FOR := 0.7
+## What a v3.0 Cog says when it comes back for the last time.
+const _LASER_LINES: PackedStringArray = ["I've been told I'm very focused.", "You're looking a little light-headed.", "I'm down to the bare beams.", "Third time's the charm. For me."]
 const _WAITER_BLAZER := "res://assets/cogs/suits/waiter_m_blazer.png"
 const _WAITER_SLEEVE := "res://assets/cogs/suits/waiter_m_sleeve.png"
 const _WAITER_LEG := "res://assets/cogs/suits/waiter_m_leg.png"
@@ -175,7 +182,7 @@ static var _health_mesh: ArrayMesh
 # MovieUtil.SUIT_LOSE_DURATION. Suit.getLoseActor plays the lose-mod across it.
 const LOSE_SECONDS := 8.25
 ## These two falls were never exported, and a missing clip leaves the suit standing still.
-const _STAND_IN := {"slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
+const _STAND_IN := {"glower": ["magic1"], "slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
 var _lose_on := false
 var _lose_tried := false
 var _lose_age := 0.0
@@ -184,6 +191,11 @@ var _lose_age := 0.0
 var _dismissed := false
 var _revives := 0
 var _laser := false
+## 3 for a v3.0 Cog, which gets back up twice. 0 for every other kind.
+var _version := 0
+var is_skelecog: bool:
+	get:
+		return bool(_source.get("skeleton", false))
 var _waiter := false
 var _lose_bank: Dictionary = {}
 var _fight_time := 0.0
@@ -211,11 +223,14 @@ var _exit := Vector3.ZERO
 ## most of all. A skelecog mesh only has the 1.0173 factor, so its own scale
 ## is still applied here.
 func _apply_suit_scale(cog: Dictionary) -> void:
+	scale = Vector3.ONE * full_size(cog)
+
+
+static func full_size(cog: Dictionary) -> float:
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
-		scale = Vector3.ONE * float(cog["scale"])
-	else:
-		# The Head Drafter is a Rough Draft drawn too big.
-		scale = Vector3.ONE * float(cog.get("size", 1.0))
+		return float(cog["scale"]) * float(cog.get("size", 1.0))
+	# The Head Drafter is a Rough Draft drawn too big.
+	return float(cog.get("size", 1.0))
 
 
 func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, start: int, timing: Dictionary, propeller: Dictionary, resume: Dictionary = {}) -> void:
@@ -232,6 +247,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
+	_version = int(cog.get("version", 0))
 	_laser = want_laser
 	_waiter = want_waiter
 	name = cog_name
@@ -743,8 +759,27 @@ func play_lose(elapsed: float) -> void:
 		fraction = 0.0
 	_pose_clip(_lose_bank, frame, following, fraction)
 	_keep_lose_face()
+	if _laser and _version >= 3:
+		_fade_pieces(elapsed)
 	if elapsed >= LOSE_SECONDS:
 		_hide_lose()
+
+
+## A Skelecog leaves its scraps lying there. One made of light goes out right after the blast.
+func _fade_pieces(elapsed: float) -> void:
+	var lose := get_node_or_null("LoseActor") as Node3D
+	if lose == null or elapsed < _FADE_FROM:
+		return
+	var left := 1.0 - clampf((elapsed - _FADE_FROM) / _FADE_FOR, 0.0, 1.0)
+	lose.visible = left > 0.0
+	for node: Node in lose.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for index: int in part.get_surface_override_material_count():
+			var paint := part.get_surface_override_material(index) as ShaderMaterial
+			if paint == null or paint.shader != _BLUEPRINT:
+				continue
+			paint.set_shader_parameter("shown", left)
+			(paint.next_pass as ShaderMaterial).set_shader_parameter("shown", left)
 
 
 ## MovieUtil removes the lose actor when its clip ends. In a building the cog
@@ -786,23 +821,44 @@ func _start_lose() -> void:
 	_lose_on = true
 
 
+## A toon who walks in late missed the movies, so the Cog catches up to the life it is on.
+func match_life(row: Dictionary) -> void:
+	if bool(row.get("skeleton", false)) and not bool(_source.get("skeleton", false)):
+		finish_revive()
+	if _version >= 3 and bool(row.get("laser", false)) and not _laser:
+		finish_revive()
+	# It may have been hit since, and the fight knows by how much.
+	remove_meta("risen")
+
+
 ## Suit.makeSkeleton after the lose. The v2.0 card comes off with the old suit.
+## A v3.0 keeps its card, and the second time it comes back as light.
 func finish_revive() -> void:
 	if _source.is_empty():
 		return
+	var last := _version >= 3 and bool(_source.get("skeleton", false))
 	# Suit.makeSkeleton uses the same generateSuit scale the suited body wore.
 	# A battle row that never carried it would stand the robot up at size 1.
 	var worn := 1.0
 	var standing := get_node_or_null("Suit")
-	if standing != null:
+	if standing != null and not last:
 		worn = _egg_scale(standing)
 	if absf(worn - 1.0) > 0.001:
 		_source["scale"] = worn
-	StreetSuits.dress_skeleton(_source)
-	_source["revives"] = 0
-	_revives = 0
-	_laser = false
+	# The boss of a building keeps its name.
+	var titled := str(_source.get("name", "")) if _source.has("size") else ""
+	if last:
+		StreetSuits.dress_laser(_source)
+	else:
+		StreetSuits.dress_skeleton(_source)
+	_source["revives"] = 1 if _version >= 3 and not last else 0
+	_revives = int(_source["revives"])
+	_laser = last
 	_waiter = false
+	if titled != "":
+		_source["name"] = titled
+	elif last:
+		_source["name"] = "Laser Skelecog"
 	cog_name = str(_source.get("name", "Skelecog"))
 	name = cog_name
 	_clear_lose()
@@ -826,6 +882,9 @@ func finish_revive() -> void:
 	_paint_hands(actor)
 	_quiet_shadows(actor)
 	_paint_medallion(actor)
+	if last:
+		_dress_look(actor)
+		_draw_in()
 	_release_nametag()
 	_add_nametag()
 	_walk = _read_bank(String(paths["walk"]))
@@ -833,9 +892,42 @@ func finish_revive() -> void:
 	_landing = _read_bank(String(paths["landing"]))
 	if bool(get_meta("in_fight", false)):
 		var maximum := maxi(_max_hp, 1)
+		if last:
+			maximum = ceili(maximum * 0.5)
 		set_battle_hp(maximum, maximum)
+		set_meta("risen", maximum)
 	var frames := maxi(int(_neutral.get("frames", 1)), 1)
 	_pose_clip(_neutral, 0, 1 % frames, 0.0)
+
+
+## The blueprint is drawn from the feet up, and the Cog has something to say about it.
+func _draw_in() -> void:
+	var tween := create_tween()
+	tween.tween_method(_set_drawn, 0.0, maxf(height, 5.0) * 1.5, 1.1)
+	tween.tween_callback(_set_drawn.bind(1000.0))
+	var line := _LASER_LINES[absi(int(get_meta("do_id", 0))) % _LASER_LINES.size()]
+	set_meta("chat_line", line)
+	set_meta("chat_until", Time.get_ticks_msec() + 2600)
+	ToonSpeech.cog(line)
+	get_tree().create_timer(2.6).timeout.connect(func() -> void:
+		if String(get_meta("chat_line", "")) == line:
+			set_meta("chat_line", ""))
+	var stream := ToonAudio.stream("res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+	if stream == null:
+		return
+	var speaker := ToonAudio.effect_3d()
+	speaker.stream = stream
+	add_child(speaker)
+	speaker.play()
+	speaker.finished.connect(speaker.queue_free)
+
+
+func _set_drawn(high: float) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("drawn", high)
+		var glow := material.next_pass as ShaderMaterial
+		if glow != null:
+			glow.set_shader_parameter("drawn", high)
 
 
 func _clear_lose() -> void:
@@ -1078,6 +1170,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
+	_version = int(cog.get("version", 0))
 	_laser = bool(cog.get("laser", false))
 	_waiter = bool(cog.get("waiter", false))
 	name = cog_name
@@ -1851,7 +1944,9 @@ func _add_nametag() -> void:
 		return
 	var dept_name := str(_DEPT_NAMES.get(dept, "Bossbot"))
 	var level_text := "Level %d" % cog_level
-	if _revives > 0:
+	if _version >= 3:
+		level_text += " v3.0"
+	elif _revives > 0:
 		level_text += " v2.0"
 	# SuitBaseNameWithLevel: name, department, level, on the translucent suit card.
 	board.call("add", self, "%s\n%s\n%s" % [cog_name, dept_name, level_text], "cog")
@@ -2014,7 +2109,7 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 		_paint_hand_node(child, tint)
 
 
-## Laser is a skelecog drawn as red light. A waiter keeps the cog and wears
+## Laser is a skelecog drawn as red light, or as a blueprint for a v3.0. A waiter keeps the cog and wears
 ## the white suit from phase_3.5/maps/waiter_m_*.png.
 func _dress_look(actor: Node) -> void:
 	if _laser:
@@ -2035,6 +2130,12 @@ func _paint_laser(node: Node) -> void:
 						material = _shade_material(source as BaseMaterial3D)
 						mesh_node.set_surface_override_material(index, material)
 				if material == null:
+					continue
+				if _version >= 3:
+					material.shader = _BLUEPRINT
+					var glow := ShaderMaterial.new()
+					glow.shader = _BLUEPRINT_GLOW
+					material.next_pass = glow
 					continue
 				var tint: Variant = material.get_shader_parameter("albedo_color")
 				var color := Color(1, 0, 0, 1)
@@ -2302,6 +2403,9 @@ func _set_pose_blend(overrides: Array, amount: float) -> void:
 		var material := item as ShaderMaterial
 		if material != null:
 			material.set_shader_parameter("pose_blend", amount)
+			var glow := material.next_pass as ShaderMaterial
+			if glow != null:
+				glow.set_shader_parameter("pose_blend", amount)
 
 
 static func _custom_rgba(points: PackedVector3Array) -> PackedFloat32Array:

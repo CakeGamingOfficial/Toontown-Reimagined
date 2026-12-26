@@ -16,6 +16,7 @@ const _LOBBY := "res://scenes/cog_hq/protobot_lobby.tscn"
 const _BLUEPRINT := "res://scenes/cog_hq/protobot_blueprint.tscn"
 const _WORKS := "res://scenes/cog_hq/protobot_works.tscn"
 const _CHAMBER := "res://scenes/cog_hq/protobot_chamber.tscn"
+const _CRD := "res://scenes/cog_hq/protobot_crd.tscn"
 ## Where a toon stands after each door, and the way they face.
 const _ARRIVE := {
 	"lobby in": [_LOBBY, Vector3(0.0, 0.35, 38.0), 0.0],
@@ -26,6 +27,8 @@ const _ARRIVE := {
 	"works out": [_YARD, Vector3(-112.0, 0.35, -70.0), -90.0],
 	"chamber in": [_CHAMBER, Vector3(0.0, 0.35, -12.0), 0.0],
 	"chamber out": [_YARD, Vector3(112.0, 0.35, -70.0), 90.0],
+	"boss in": [_CRD, Vector3(0.0, 0.35, 80.0), 0.0],
+	"boss out": [_LOBBY, Vector3(0.0, 0.35, -36.0), 180.0],
 }
 
 ## The door a toon is on their way through, or empty. PlaygroundToon reads it.

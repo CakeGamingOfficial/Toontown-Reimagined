@@ -1,7 +1,7 @@
 extends Node
 
 ## One trip per group for the Cashbot Mints, the D.A. Offices, the Bossbot golf
-## courses, the Protobot buildings and the four boss fights. The district server keeps who is riding, the Cogs on each floor
+## courses, the Protobot buildings and the five boss fights. The district server keeps who is riding, the Cogs on each floor
 ## and the puzzles that are finished. Two groups never share Cogs. The Sellbot
 ## Factory keeps its own the same way, in factory_board.gd.
 ##
@@ -17,13 +17,16 @@ const KINDS := {
 	"cfo": {"slug": "cashbot_cfo", "lobby": "cashbot_lobby.tscn"},
 	"cj": {"slug": "lawbot_cj", "lobby": "lawbot_lobby.tscn"},
 	"ceo": {"slug": "bossbot_ceo", "lobby": "bossbot_lobby.tscn"},
+	"crd": {"slug": "protobot_crd", "lobby": "protobot_lobby.tscn"},
 }
-const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo"]
+const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo", "crd"]
 ## The buildings in Protobot HQ, in the order the doors count them.
 const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn"]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
+## The Chief Research Director's elevator waits thirty seconds.
+const _LONG_BOARD := 31.0
 const _LATE := 1.5
 const _MAX := 4
 const _BOSS_MAX := 8
@@ -93,7 +96,7 @@ static func seconds_left(kind: String, which: int, fallback: float) -> float:
 	var info := seated(kind, which)
 	if info.is_empty():
 		return fallback
-	return clampf(float(info.get("ends", 0.0)) - ToonNet.now(), 0.0, 15.0)
+	return clampf(float(info.get("ends", 0.0)) - ToonNet.now(), 0.0, 30.0 if kind == "crd" else 15.0)
 
 
 ## The floor this player stands on, as {kind, which, layout, floor}.
@@ -269,6 +272,10 @@ func act(peer: int, district: int, action: String, payload: Dictionary) -> void:
 			var room: RefCounted = room_of(peer)
 			if room != null:
 				room.open(peer, payload)
+		"lever":
+			var room: RefCounted = room_of(peer)
+			if room != null:
+				room.crd_pull(int(payload.get("machine", -1)), int(payload.get("lever", -1)))
 		"mark":
 			_mark(peer, String(payload.get("key", "")), payload.get("value", true))
 		"cell":
@@ -340,7 +347,7 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 	if trip.is_empty() or float(trip["ends"]) - ToonNet.now() < _LATE or (trip["peers"] as Dictionary).size() >= (_BOSS_MAX if BOSSES.has(kind) else _MAX):
 		var picks := _layouts(kind, which)
 		var id := _open(district, kind, which, picks[randi() % picks.size()])
-		_trips[id]["ends"] = ToonNet.now() + _BOARD
+		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if kind == "crd" else _BOARD)
 		_cars[key] = {"trip": id}
 		car = _cars[key]
 	_join(peer, int(car["trip"]))
@@ -501,6 +508,9 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"skeleton": bool(spec.get("skeleton", false)),
 		"boss": int(spec.get("boss", 0)) == 1,
 		"revives": int(spec.get("revives", 0)),
+		"version": int(spec.get("version", 0)),
+		"titled": spec.has("size"),
+		"laser": bool(spec.get("laser", false)),
 		"virtual": bool(spec.get("virtual", false)),
 		"pos": spot,
 	}

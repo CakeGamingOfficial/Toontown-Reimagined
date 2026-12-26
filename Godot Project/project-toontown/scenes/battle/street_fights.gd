@@ -245,6 +245,9 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 	if boss_round > 0:
 		# ToontownBattleGlobals.getBossBattleCreditMultiplier.
 		fight["boss_round"] = boss_round
+	if slug.begins_with("boss_crd"):
+		# The C.R.D.'s Cogs walk out of the glass tubes, as the Mastermind's do.
+		fight["wave"] = true
 	if spawn is Vector3:
 		fight["spawn"] = [spawn.x, spawn.y, spawn.z]
 	_next += 1
@@ -1219,6 +1222,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		if revived:
 			beat["cog_hp"] = 0
 			beat["revived"] = true
+			beat["lasered"] = bool(suit.get("laser", false))
 		beats.append(beat)
 		if not group:
 			return
@@ -1321,6 +1325,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		if revived:
 			beat["cog_hp"] = 0
 			beat["revived"] = true
+			beat["lasered"] = bool(suit.get("laser", false))
 		_tag_surge(fight, beat, track)
 		beats.append(beat)
 		_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), damage, beats.size() - 1)
@@ -1399,6 +1404,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	if revived:
 		beat["cog_hp"] = 0
 		beat["revived"] = true
+		beat["lasered"] = bool(suit.get("laser", false))
 	beats.append(beat)
 	if bool(laid.get("credit", false)):
 		_grant(fight, int(laid.get("owner", 0)), 1, int(laid.get("level", 0)), true)
@@ -1714,8 +1720,15 @@ func _attack_row(code: String) -> Dictionary:
 	return {}
 
 
+## A v3.0 on its last life fights with lasers, whatever Cog it used to be.
+func _attacks_of(suit: Dictionary) -> Dictionary:
+	if bool(suit.get("laser", false)) and int(suit.get("version", 0)) >= 3:
+		return ProtoMoves.LASER
+	return _attack_row(String(suit.get("code", "")))
+
+
 func _rel_level(suit: Dictionary) -> int:
-	var table := _attack_row(String(suit.get("code", "")))
+	var table := _attacks_of(suit)
 	var base := int(table.get("base", 0))
 	return clampi(int(suit.get("level", 1)) - base - 1, 0, 4)
 
@@ -1728,7 +1741,7 @@ func _table_at(row: Array, index: int) -> int:
 
 ## pickSuitAttack rolls 0-99 against the frequency column for this level.
 func _pick_attack(suit: Dictionary) -> Dictionary:
-	var table := _attack_row(String(suit.get("code", "")))
+	var table := _attacks_of(suit)
 	var attacks: Array = table.get("attacks", [])
 	if attacks.is_empty():
 		return {}
@@ -2020,7 +2033,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	if reserves.is_empty() or kept.size() >= 4:
 		return false
 	var wave := bool(fight.get("wave", false))
-	if wave and kept.size() > 1:
+	if wave and int(fight.get("boss_round", 0)) == 0 and kept.size() > 1:
 		return false
 	var hurt := float(fight.get("hurt", 0.0))
 	var joining: Array = []
@@ -2125,6 +2138,8 @@ func _time_beats(beats: Array) -> float:
 			# track covers the group, so the extra time is added once.
 			if killed and not _gag_killed(lead):
 				dur += GagMovie.LOSE_SECONDS
+		if slice.any(func(beat: Dictionary) -> bool: return bool(beat.get("lasered", false))):
+			dur += GagMovie.LASER_SECONDS
 		# The dust cloud plays after the throw. The movie stays up until it finishes.
 		if _vanished_trap(slice):
 			dur += GagMovie.DUST_SECONDS
@@ -2312,6 +2327,7 @@ func _apply_combos(fight: Dictionary, beats: Array) -> void:
 		if revived:
 			beat["cog_hp"] = 0
 			beat["revived"] = true
+			beat["lasered"] = bool(suit.get("laser", false))
 		else:
 			beat["cog_hp"] = int(suit.get("hp", 0))
 		beats[beat_index] = beat
@@ -2332,19 +2348,31 @@ func _hurt_cog(suit: Dictionary, damage: int, track := -1) -> void:
 
 
 ## useSkeleRevive. The killing hit plays the lose, then the suit stands back
-## up as a Skelecog with full health. A cog that is already a Skelecog stays down.
+## up as a Skelecog with full health. A cog that is already a Skelecog stays down,
+## unless it is a v3.0, which comes back once more as a laser Skelecog.
 func _revive_suit(suit: Dictionary) -> bool:
-	if int(suit.get("hp", 1)) > 0 or bool(suit.get("skeleton", false)):
+	var again := bool(suit.get("skeleton", false))
+	if int(suit.get("hp", 1)) > 0 or (again and int(suit.get("version", 0)) < 3):
 		return false
 	if int(suit.get("revives", 0)) < 1:
 		return false
+	if again:
+		suit["laser"] = true
+		suit["max_hp"] = _laser_hp(int(suit.get("max_hp", 1)))
 	suit["revives"] = int(suit.get("revives", 0)) - 1
 	suit["had_revives"] = true
 	suit["hp"] = int(suit.get("max_hp", 1))
 	suit.erase("killed_track")
 	suit["skeleton"] = true
-	suit["name"] = "Skelecog"
+	# The boss of a building is still the boss.
+	if not bool(suit.get("titled", false)):
+		suit["name"] = "Laser Skelecog" if again else "Skelecog"
 	return true
+
+
+## The last life of a v3.0 has half the health. It hits harder instead.
+static func _laser_hp(full: int) -> int:
+	return ceili(full * 0.5)
 
 
 func _add_toon(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
@@ -2404,6 +2432,9 @@ func _avatar(toon: Dictionary) -> int:
 func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	var level := int(cog.get("level", 1))
 	var hp := Cog.hp_for_level(level)
+	var laser := bool(cog.get("laser", false)) and int(cog.get("version", 0)) >= 3
+	if laser:
+		hp = _laser_hp(hp)
 	var row := {
 		"id": int(cog.get("id", 0)),
 		"code": String(cog.get("code", "")),
@@ -2417,6 +2448,9 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"skeleton": bool(cog.get("skeleton", false)),
 		"boss": bool(cog.get("boss", false)),
 		"revives": int(cog.get("revives", 0)),
+		"version": int(cog.get("version", 0)),
+		"titled": bool(cog.get("titled", cog.has("size"))),
+		"laser": laser,
 		"virtual": bool(cog.get("virtual", false)),
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
@@ -2760,6 +2794,8 @@ func _cog_info(row: Variant) -> Dictionary:
 		"dept": String(body.get("dept", "c")),
 		"skeleton": bool(body.get("skeleton", false)),
 		"revives": int(body.get("revives", 0)),
+		"version": int(body.get("version", 0)),
+		"laser": bool(body.get("laser", false)),
 		"body": String(body.get("body", "c")),
 		"height": float(body.get("height", 4.0)),
 		"phase": int(source.get("phase", -1)),
@@ -2818,4 +2854,4 @@ func slug_active(district: int, slug: String) -> bool:
 
 
 func _boss_card_waits(slug: String) -> bool:
-	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo")
+	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo") or slug.begins_with("boss_crd")

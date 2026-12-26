@@ -176,6 +176,18 @@ static func for_selected() -> ToonLoadout:
 	return for_slot(ToonRoster.selected_index())
 
 
+## The copy the Toon on the screen is using, which the laff meter follows.
+## A separate copy would leave the meter behind, and the next save would undo it.
+static func in_play() -> ToonLoadout:
+	var tree := Engine.get_main_loop() as SceneTree
+	var toon := tree.current_scene.get_node_or_null("PlaygroundToon") if tree != null and tree.current_scene != null else null
+	if toon != null and toon.has_method("battle_loadout"):
+		var live := toon.call("battle_loadout") as ToonLoadout
+		if live != null and live._slot == ToonRoster.selected_index():
+			return live
+	return for_selected()
+
+
 static func for_slot(index: int) -> ToonLoadout:
 	var loadout := ToonLoadout.new()
 	loadout._slot = index

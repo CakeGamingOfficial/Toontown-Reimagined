@@ -10,7 +10,12 @@ extends RefCounted
 ## flight    when a thrown prop leaves the hand and how long it flies
 ## tumble    turns a second for a thrown prop
 ## cards     flat particles. on is "cog" or "toon"
-## stage     a prop placed by itself. on is "toon", "head", "beam", "path" or "shot"
+## stage     a prop placed by itself. on is "toon", "head", "beam", "path", "shot" or "print"
+##           a beam goes to the chest, or to "aim" (side, up, toward the Cog) from the
+##           toon's feet. "wave" is [how far, how fast, where in the swing] it sweeps.
+##           "dance" is [across, up, how fast] a card wanders. "print" is a picture
+##           drawn on the floor that gets up at "flip" and bonks the toon.
+## cross     [from, until] the toon looks at the end of its own nose
 ## tint      a color the toon turns, and how strongly over time
 ## shake     [from, until, strength] for the camera
 
@@ -18,7 +23,73 @@ const _R := "joint_Rhold"
 const _L := "joint_Lhold"
 const _W := Color(1, 1, 1, 1)
 
+## What every v3.0 Cog fights with on its last life. Read like a row of attack_tables.json.
+const LASER := {"base": 7, "attacks": [
+	{"name": "Laser Focus!", "key": "LaserFocus", "anim": "glower", "group": false, "hp": [12, 15, 19, 22, 26], "acc": [65, 70, 75, 80, 85], "freq": [30, 30, 30, 30, 30]},
+	{"name": "Point Taken!", "key": "PointTaken", "anim": "finger-wag", "group": false, "hp": [10, 13, 16, 19, 22], "acc": [65, 70, 75, 80, 85], "freq": [25, 25, 25, 25, 25]},
+	{"name": "Laser Printer!", "key": "LaserPrinter", "anim": "pen-squirt", "group": false, "hp": [11, 14, 17, 20, 24], "acc": [65, 70, 75, 80, 85], "freq": [25, 25, 25, 25, 25]},
+	{"name": "Light Show!", "key": "LightShow", "anim": "magic2", "group": true, "hp": [10, 12, 15, 17, 20], "acc": [50, 55, 60, 65, 70], "freq": [20, 20, 20, 20, 20]},
+]}
+const _BEAM := Color(0.15, 0.55, 1.0, 0.45)
+const _CORE := Color(0.92, 0.99, 1.0, 0.95)
+const _RED := Color(1.0, 0.1, 0.08, 0.9)
+
 const MOVES := {
+	# A v3.0 Cog on its last life
+	"Laser Focus!": {
+		"span": 5.4, "hit": ["slip-backward", 2.35], "dodge": ["sidestep-left", 1.5],
+		"cues": [[0.9, "SA_glower_power.ogg"], [2.25, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"], [2.4, "SA_canned_impact_only.ogg", true]],
+		"shake": [2.3, 2.9, 0.25],
+		"stage": [
+			{"prop": "glare-beam", "on": "beam", "from": 2.25, "until": 3.2, "size": 2.4, "color": _BEAM, "grow": [[2.25, 0.2], [2.4, 1.2], [2.9, 1.0], [3.2, 0.05]]},
+			{"prop": "glare-beam", "on": "beam", "from": 2.25, "until": 3.2, "size": 0.9, "color": _CORE, "grow": [[2.25, 0.2], [2.4, 1.2], [2.9, 1.0], [3.2, 0.05]]},
+		],
+		"cards": [
+			{"on": "cog", "file": "soft-dot", "tint": Color(0.45, 0.8, 1.0, 1.0), "at": Vector3(0, 0.92, -0.6), "speed": 1.4, "life": 0.5, "count": 46, "size": 0.4, "start": 0.7, "dur": 1.6, "spread": 180.0},
+			{"on": "toon", "file": "", "tint": Color(0.6, 0.9, 1.0, 1.0), "at": Vector3(0, 2.4, 0), "speed": 6.0, "life": 0.6, "count": 50, "size": 0.45, "start": 2.35, "dur": 0.7, "spread": 180.0, "gravity": -4.0},
+		],
+		"tint": [Color(0.55, 0.85, 1.0), [[2.35, 0.0], [2.45, 0.85], [3.0, 0.7], [4.2, 0.0]]],
+	},
+	"Point Taken!": {
+		"span": 6.0, "hit": ["conked", 3.35], "dodge": ["duck", 2.7],
+		"cues": [[1.2, "SA_finger_wag.ogg"], [3.25, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"], [3.35, "SA_canned_impact_only.ogg", true]],
+		"cross": [2.0, 3.35],
+		"stage": [
+			{"card": "soft-dot", "on": "head", "at": Vector3(0, 0.15, 1.15), "from": 1.1, "until": 3.3, "size": 1.0, "tint": Color(1.0, 0.05, 0.03), "dance": [0.9, 0.8, 5.0], "settle": 2.0},
+			{"prop": "glare-beam", "on": "beam", "from": 3.25, "until": 3.75, "size": 1.5, "color": _RED, "aim": Vector3(0, 3.0, 0.3)},
+			{"prop": "glare-beam", "on": "beam", "from": 3.25, "until": 3.75, "size": 0.6, "color": _CORE, "aim": Vector3(0, 3.0, 0.3)},
+		],
+		"cards": [{"on": "toon", "file": "", "tint": Color(1.0, 0.55, 0.3, 1.0), "at": Vector3(0, 3.0, 0), "speed": 5.0, "life": 0.5, "count": 34, "size": 0.4, "start": 3.35, "dur": 0.4, "spread": 180.0, "gravity": -5.0}],
+		"tint": [Color(0.25, 0.2, 0.22), [[3.35, 0.0], [3.5, 0.75], [4.6, 0.75], [5.6, 0.0]]],
+	},
+	"Laser Printer!": {
+		"span": 6.4, "hit": ["conked", 3.55], "dodge": ["sidestep-left", 2.7],
+		"cues": [[1.3, "SA_fountain_pen.ogg"], [1.3, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"], [3.55, "SA_hardball_impact_only.ogg", true]],
+		"stage": [
+			{"card": "toon-print", "on": "print", "from": 1.3, "until": 5.2, "size": 1.0, "drawn": [[1.3, 0.0], [2.9, 1.0]], "flip": [[3.05, 0.0], [3.55, 84.0], [3.75, 70.0], [4.6, 70.0], [5.1, 0.0]]},
+			{"prop": "glare-beam", "on": "beam", "from": 1.3, "until": 2.9, "size": 0.9, "color": _BEAM, "print": true, "wave": [1.1, 17.0, 0.0]},
+			{"prop": "glare-beam", "on": "beam", "from": 1.3, "until": 2.9, "size": 0.35, "color": _CORE, "print": true, "wave": [1.1, 17.0, 0.0]},
+		],
+		"cards": [{"on": "toon", "file": "", "tint": Color(0.6, 0.9, 1.0, 1.0), "at": Vector3(0, 2.8, 0), "speed": 5.0, "life": 0.5, "count": 34, "size": 0.45, "start": 3.55, "dur": 0.4, "spread": 180.0}],
+	},
+	"Light Show!": {
+		"span": 6.0, "hit": ["cringe", 2.6], "dodge": ["duck", 1.8],
+		"splices": [
+			{"clip": "cringe", "delay": 0.01, "start": 0.3, "play": 0.8},
+			{"clip": "cringe", "delay": 0.01, "start": 0.3, "play": 0.0},
+		],
+		"cues": [[1.4, "SA_razzle_dazzle.ogg"], [1.6, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"]],
+		"stage": [
+			{"prop": "glare-beam", "on": "beam", "from": 1.5, "until": 4.0, "size": 1.2, "color": Color(0.1, 0.45, 1.0, 0.5), "aim": Vector3(0, 2.6, 0), "wave": [4.5, 4.2, 0.0]},
+			{"prop": "glare-beam", "on": "beam", "from": 1.6, "until": 4.0, "size": 1.0, "color": Color(0.35, 1.0, 1.0, 0.5), "aim": Vector3(0, 3.4, 0), "wave": [4.5, 5.1, 2.1]},
+			{"prop": "glare-beam", "on": "beam", "from": 1.7, "until": 4.0, "size": 0.8, "color": Color(0.95, 0.98, 1.0, 0.6), "aim": Vector3(0, 1.6, 0), "wave": [4.5, 6.0, 4.2]},
+		],
+		"cards": [
+			{"on": "cog", "file": "soft-dot", "tint": Color(0.5, 0.85, 1.0, 0.9), "at": Vector3(0, 0.9, 0), "speed": 4.5, "life": 0.7, "count": 44, "size": 0.35, "start": 1.3, "dur": 2.6, "spread": 180.0},
+			{"on": "toon", "file": "", "tint": Color(0.6, 0.95, 1.0, 1.0), "at": Vector3(0, 2.3, 0), "speed": 3.5, "life": 0.5, "count": 30, "size": 0.4, "start": 2.6, "dur": 1.4, "spread": 180.0},
+		],
+		"tint": [Color(0.4, 0.75, 1.0), [[2.6, 0.0], [2.7, 0.7], [2.95, 0.15], [3.2, 0.7], [3.45, 0.15], [3.7, 0.7], [4.6, 0.0]]],
+	},
 	# Rough Draft
 	"Scribble!": {
 		"span": 5.0, "hit": ["conked", 2.1], "dodge": ["duck", 0.6],

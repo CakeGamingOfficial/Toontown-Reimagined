@@ -1457,7 +1457,7 @@ func _scene_path() -> String:
 
 func _boss_intro_scene() -> bool:
 	var path := _scene_path()
-	return path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn")
+	return path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn") or path.ends_with("protobot_crd.tscn")
 
 
 func _own_home() -> bool:
@@ -4754,22 +4754,11 @@ func _cashbot_suit() -> Dictionary:
 	return spec
 
 
-## Nothing calls this yet. Protobots have no headquarters to wear the suit in.
-func wear_protobot_suit() -> void:
-	if _cog_suit != null:
-		return
-	var spec := _protobot_suit()
+## A Protobot disguise, as crd_show.gd puts on the whole group.
+static func protobot_suit(cog_type: int, level: int) -> Dictionary:
+	var spec: Dictionary = (_PROTOBOT_SUITS[clampi(cog_type, 0, _PROTOBOT_SUITS.size() - 1)] as Dictionary).duplicate()
 	spec["dept"] = "p"
-	_wear_cog_suit(spec)
-
-
-func _protobot_suit() -> Dictionary:
-	var progress := DisguisePage.suit_progress(4)
-	var cog_type := 0
-	if DisguisePage.suit_complete(4):
-		cog_type = clampi(int(progress.get("type", 0)), 0, _PROTOBOT_SUITS.size() - 1)
-	var spec: Dictionary = (_PROTOBOT_SUITS[cog_type] as Dictionary).duplicate()
-	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
+	spec["level"] = maxi(level, 1)
 	return spec
 
 

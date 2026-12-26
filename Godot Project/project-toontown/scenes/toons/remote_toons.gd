@@ -292,12 +292,14 @@ func _send() -> void:
 			DisguisePage.ready_for_promotion(1),
 			DisguisePage.ready_for_promotion(2),
 			DisguisePage.ready_for_promotion(3),
+			DisguisePage.ready_for_promotion(4),
 		],
 		"boss_promos": [
 			DisguisePage.promotions(0),
 			DisguisePage.promotions(1),
 			DisguisePage.promotions(2),
 			DisguisePage.promotions(3),
+			DisguisePage.promotions(4),
 		],
 		"ghost": MagicWords.ghosting(),
 		"asleep": MagicWords.asleep(),
@@ -319,6 +321,7 @@ func _send() -> void:
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
 		"suit_ready": DisguisePage.suit_complete(3),
+		"proto_suit": _protobot_suit(),
 		"exp": _experience(),
 	})
 
@@ -338,6 +341,13 @@ func _sellbot_type() -> int:
 	if not DisguisePage.suit_complete(3):
 		return 0
 	return clampi(int(DisguisePage.suit_progress(3).get("type", 0)), 0, 7)
+
+
+## The rank and level the C.R.D.'s volunteers are dressed as.
+func _protobot_suit() -> Array:
+	var progress := DisguisePage.suit_progress(4)
+	var rank := clampi(int(progress.get("type", 0)), 0, 7) if DisguisePage.suit_complete(4) else 0
+	return [rank, int(progress.get("level", 0)) + 1]
 
 
 func _held() -> bool:

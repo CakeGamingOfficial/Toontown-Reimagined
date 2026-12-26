@@ -132,7 +132,7 @@ static func present() -> void:
 
 static func _inside() -> bool:
 	var path := _scene_path()
-	return path.contains("sellbot_factory") or path.contains("cashbot_mint") or path.contains("lawbot_office") or path.contains("bossbot_course") or path.contains("protobot_blueprint") or path.contains("protobot_works") or path.contains("protobot_chamber") or path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn")
+	return path.contains("sellbot_factory") or path.contains("cashbot_mint") or path.contains("lawbot_office") or path.contains("bossbot_course") or path.contains("protobot_blueprint") or path.contains("protobot_works") or path.contains("protobot_chamber") or path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn") or path.ends_with("protobot_crd.tscn")
 
 
 static func _scene_path() -> String:

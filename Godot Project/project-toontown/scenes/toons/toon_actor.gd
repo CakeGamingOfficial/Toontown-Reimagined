@@ -3129,6 +3129,20 @@ func _ease_out(t: float) -> float:
 	return 1.0 - (1.0 - clamped) * (1.0 - clamped)
 
 
+## Both eyes on the end of the nose. The gaze moves them back by itself.
+func cross_eyes() -> void:
+	var inward: Array[Vector3] = []
+	for left: bool in [true, false]:
+		var one := _pupil_point(left, 0.95, -0.2)
+		var other := _pupil_point(left, -0.95, -0.2)
+		var home := 0.0
+		for pupil: Dictionary in _pupils:
+			if (String(pupil["side"]) == "left") == left:
+				home = (pupil["rest"] as Vector3).x
+		inward.append(one if absf(home + one.x) < absf(home + other.x) else other)
+	_place_pupils(inward[0], inward[1])
+
+
 func _pupil_point(left: bool, x: float, y: float) -> Vector3:
 	if left:
 		return _pupil_side(_LEFT_A, _LEFT_B, _LEFT_AD, _LEFT_BC, _LEFT_D, _LEFT_C, x, y)

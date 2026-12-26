@@ -164,6 +164,7 @@ func _attach_returning_toon() -> void:
 	preload("res://scenes/cog_hq/course_cogs.gd").place(self)
 	preload("res://scenes/cog_hq/course_puzzles.gd").place(self)
 	preload("res://scenes/cog_hq/protobot_ride.gd").place(self)
+	preload("res://scenes/cog_hq/protobot_lift.gd").place(self)
 	preload("res://scenes/cog_hq/protobot_hall_cogs.gd").place(self)
 	preload("res://scenes/cog_hq/boss_gate.gd").place(self)
 	preload("res://scenes/cog_hq/dept_boss.gd").place(self)
@@ -174,6 +175,8 @@ func _attach_returning_toon() -> void:
 		var gate := preload("res://scenes/cog_hq/boss_gate.gd")
 		if String(gate.trip) == "" and not toon.expects_avatar():
 			gate.trip = "in"
+	elif boss_file == "protobot_crd.tscn" and not toon.expects_avatar():
+		preload("res://scenes/cog_hq/protobot_place.gd").trip = "boss in"
 	# A playground always has someone to walk. A street does too when a door,
 	# a tunnel, or a factory car is bringing them back.
 	var hood := places.hood_for_scene(scene_file_path)

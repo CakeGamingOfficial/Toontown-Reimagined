@@ -2,16 +2,14 @@ extends "res://scenes/cog_hq/protobot_place.gd"
 
 ## The lobby behind the tower doors in Protobot HQ, zone 14100. All eight
 ## Protobot heads float here, one for each rank. The elevator at the north end
-## goes to the Chief Research Director and stays shut until that fight is built.
+## goes to the Chief Research Director. protobot_lift.gd runs it.
 
 const _PLAN := "res://assets/cog_hq/protobot/proto_lobby.json"
 const _PALE := Color(0.8, 0.92, 1.0)
 const _OUT_HIGH := 12.4
 const _DOORS: Array[Dictionary] = [
 	{"at": Vector3(0, -46, 0), "out": Vector3(0, 1, 0), "wide": 20.0},
-	{"at": Vector3(0, 46, 0), "out": Vector3(0, -1, 0), "wide": 20.0},
 ]
-const _NOT_YET := "The elevator to the Chief Research Director is still being tested.\n\nSo far it only goes sideways."
 ## The tanks, in the order the ranks go up: along the left wall, then the right.
 const _TANKS: Array[Vector2] = [
 	Vector2(-31, -24), Vector2(-31, -8), Vector2(-31, 8), Vector2(-31, 24),
@@ -65,13 +63,8 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if Engine.is_editor_hint() or get_parent() == null:
 		return
-	match _door_at(_DOORS):
-		-1:
-			_told = -1
-		0:
-			_go_through("OutDoor", _OUT_HIGH, "lobby out")
-		1:
-			_tell(1, _NOT_YET)
+	if _door_at(_DOORS) == 0:
+		_go_through("OutDoor", _OUT_HIGH, "lobby out")
 
 
 func _fill_tanks() -> void:

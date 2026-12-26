@@ -16,6 +16,7 @@ const _ROOMS := {
 	"cashbot_cfo.tscn": {"title": "Chief Financial Officer", "dept": 2, "letter": "m", "zone": 12000, "lobby": "res://scenes/cog_hq/cashbot_lobby.tscn", "max_hp": 500, "kind": "cfo"},
 	"lawbot_cj.tscn": {"title": "Chief Justice", "dept": 1, "letter": "l", "zone": 13000, "lobby": "res://scenes/cog_hq/lawbot_lobby.tscn", "max_hp": 2700, "kind": "cj"},
 	"bossbot_ceo.tscn": {"title": "Chief Executive Officer", "dept": 0, "letter": "c", "zone": 10000, "lobby": "res://scenes/cog_hq/bossbot_lobby.tscn", "max_hp": 500, "kind": "ceo"},
+	"protobot_crd.tscn": {"title": "Chief Research Director", "dept": 4, "letter": "p", "zone": 14500, "lobby": "res://scenes/cog_hq/protobot_lobby.tscn", "max_hp": 600, "kind": "crd"},
 }
 const _SUITS := {
 	"s": [["cc", "Cold Caller"], ["tm", "Telemarketer"], ["nd", "Name Dropper"], ["gh", "Glad Hander"]],
@@ -31,6 +32,10 @@ const _CJ: Array = [
 ]
 
 ## Rounds that nobody starts ahead of the others.
+## The C.R.D.'s two battles: the middle of each, and the machine tube its Cogs
+## walk out of. Side A is on the left as the group faces him.
+const _CRD_CELLS: Array[Vector3] = [Vector3(-27, 0.1, 24), Vector3(27, 0.1, 24)]
+const _CRD_TUBES: Array[Vector3] = [Vector3(-57, 0.1, 6.5), Vector3(57, 0.1, 6.5)]
 const _TOGETHER: PackedStringArray = ["cogs", "skele", "cogs2", "pies", "cranes", "cannons", "evidence", "banquet", "seltzer"]
 
 var _kind := ""
@@ -67,6 +72,8 @@ var _cj_won := false
 var _ceo_won := false
 var _cj_hit_seq := 0
 var _court_left := -1.0
+var _sabotage: Node
+var _broken := 0
 var _ceo_seq := 0
 var _ceo_live := false
 var _ceo_event := -1
@@ -207,6 +214,12 @@ func _ready() -> void:
 		_show.name = "VpShow"
 		add_child(_show)
 		_show.call("bind", self)
+	elif _kind == "crd":
+		_show = load("res://scenes/cog_hq/crd_show.gd").new()
+		_show.name = "CrdShow"
+		add_child(_show)
+		_show.call("bind", self)
+		_show.call("play", "ride")
 	_go("intro")
 
 
@@ -255,6 +268,8 @@ func _process(delta: float) -> void:
 		_claim_side_fight("cfo", 1, "")
 	if _fight_id == 0 and _kind == "ceo" and (_phase == "cogs" or _phase == "cogs2"):
 		_claim_ceo_fight()
+	if _fight_id == 0 and _kind == "crd" and _phase == "cogs" and ToonNet.networked():
+		_claim_side_fight("crd", 1, "battle")
 	if _kind == "cj":
 		_sync_cj_chat()
 	if _kind == "ceo":
@@ -263,6 +278,13 @@ func _process(delta: float) -> void:
 		_sync_cfo_chat()
 	if _fight_id != 0:
 		_watch_fight()
+		return
+	if _phase == "sabotage":
+		return
+	if _phase == "unbuilt":
+		var body := get_parent().get_node_or_null("Player") as Node3D
+		if body != null and body.global_position.z > 65.0:
+			_leave()
 		return
 	_clock += delta
 	_cool = maxf(_cool - delta, 0.0)
@@ -348,7 +370,9 @@ func _build_hud() -> void:
 
 ## The group starts a round together. The server says when everyone is ready.
 func _go(phase: String) -> void:
-	if not ToonNet.networked() or not _TOGETHER.has(phase):
+	# The C.R.D. opens the doors once the whole car is there.
+	var together := _TOGETHER.has(phase) or (_kind == "crd" and (phase == "intro" or phase == "sabotage"))
+	if not ToonNet.networked() or not together:
 		_waiting_for = ""
 		_enter(phase)
 		return
@@ -374,7 +398,8 @@ func _wait_for_group(delta: float) -> void:
 		return
 	_ready_send = 1.0
 	_TRIPS.send("ready", {"phase": _waiting_for, "seen": _released})
-	if _TRIPS.boss_peers().size() > 1 and _row.get_child_count() == 0:
+	var riders: Array = _TRIPS.mine().get("riders", [])
+	if maxi(_TRIPS.boss_peers().size(), riders.size()) > 1 and _row.get_child_count() == 0:
 		var note := Label.new()
 		note.text = "Waiting for other players..."
 		ToonGui.style_label(note, Color.WHITE, 18, Color(0.15, 0.05, 0.2), 4)
@@ -398,6 +423,7 @@ func _enter(phase: String) -> void:
 		_rounds.call("finish_cfo_intro")
 	elif _rounds != null:
 		_rounds.call("shutdown")
+	_end_sabotage()
 	_phase = phase
 	_clock = 0.0
 	_holding = false
@@ -411,6 +437,10 @@ func _enter(phase: String) -> void:
 		_close_battle()
 	if phase == "intro":
 		_intro()
+	elif phase == "sabotage":
+		_start_sabotage()
+	elif phase == "unbuilt":
+		_stop_for_now()
 	elif phase == "cogs" or phase == "cogs2" or phase == "skele":
 		if phase == "cogs":
 			_vp_teams.clear()
@@ -439,7 +469,7 @@ func _enter(phase: String) -> void:
 
 func _intro() -> void:
 	_title.text = _boss_name
-	if _kind == "vp" and _show != null:
+	if (_kind == "vp" or _kind == "crd") and _show != null:
 		_body.text = ""
 		_show.call("play", "intro")
 		_button("Skip", _skip_show)
@@ -529,6 +559,37 @@ func show_finished(which: String) -> void:
 		_go("reward")
 
 
+## Sabotage comes next. Until it is built the fight ends after battle one, and the
+## group can look round and ride back down.
+func _start_sabotage() -> void:
+	_title.text = "Sabotage"
+	_broken = 0
+	if _show != null:
+		_show.call("music", "battle2")
+	_sabotage = load("res://scenes/cog_hq/crd_sabotage.gd").new()
+	_sabotage.name = "CrdSabotage"
+	add_child(_sabotage)
+	_sabotage.call("start", self)
+
+
+func sabotage_finished(broken: int) -> void:
+	_broken = broken
+	_go("unbuilt")
+
+
+func _end_sabotage() -> void:
+	if _sabotage != null and is_instance_valid(_sabotage):
+		_sabotage.call("shutdown")
+	_sabotage = null
+
+
+func _stop_for_now() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null:
+		toon.call("show_popup", "You broke %d of the C.R.D.'s 3 machines!\n\nThe rest of this fight is still being put together, so this is as far as it goes for now. Take the elevator back down when you're ready." % _broken)
+	_button("Return to the lobby", _leave)
+
+
 func set_line(text: String) -> void:
 	if _body != null:
 		_body.text = text
@@ -601,6 +662,15 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 			_title.text = "Battle Three" if hard else "Battle One"
 			_body.text = "The diners who are still standing." if hard else "The waiters."
 			return
+	if _kind == "crd":
+		_title.text = "Battle One"
+		_body.text = "The C.R.D.'s Protobots."
+		_cj_hold = false
+		if _show != null:
+			_show.call("music", "battle")
+		if not ToonNet.networked():
+			_open_crd_sides()
+		return
 	if _kind == "cfo" and _rounds != null:
 		_rounds.call("play_music", "battle")
 		_remember_cfo_exp()
@@ -741,6 +811,8 @@ func _advance_from_cogs() -> void:
 		_go("lesson")
 	elif _kind == "cj":
 		_go("cannons")
+	elif _kind == "crd":
+		_go("sabotage")
 	else:
 		_go("banquet")
 
@@ -1085,8 +1157,9 @@ func paint_court_clock(left: float) -> void:
 
 
 func _paint_serve_clock() -> void:
-	var left := _court_left if _kind == "cj" else _serve_left
-	var show := left >= 0.0 and (_kind == "cj" or (_kind == "ceo" and _phase == "banquet"))
+	var timed := _kind == "cj" or _kind == "crd"
+	var left := _court_left if timed else _serve_left
+	var show := left >= 0.0 and (timed or (_kind == "ceo" and _phase == "banquet"))
 	if _serve_clock == null:
 		if not show or _layer == null:
 			return
@@ -1665,7 +1738,11 @@ func _leave() -> void:
 	_clear_cj_chat()
 	_clear_ceo_chat()
 	_clear_cfo_chat()
-	_GATE.trip = "out"
+	if _kind == "crd":
+		_over = true
+		preload("res://scenes/cog_hq/protobot_place.gd").trip = "boss out"
+	else:
+		_GATE.trip = "out"
 	ToonLoading.change_to(_lobby)
 
 
@@ -2638,6 +2715,17 @@ func _run_magic(command: String) -> String:
 		"cj": ["intro", "cogs", "cannons", "evidence", "reward"],
 		"ceo": ["intro", "cogs", "banquet", "cogs2", "seltzer", "reward"],
 	}
+	if _kind == "crd":
+		if command == "skip" and _phase == "intro":
+			_skip_show()
+			return "Skipped the opening."
+		if command == "skip" and _phase == "cogs":
+			_go("sabotage")
+			return "Skipped the Cog battle."
+		if command == "skip" and _phase == "sabotage":
+			_go("unbuilt")
+			return "Skipped Sabotage."
+		return "The rest of this fight is not built yet."
 	var final_phase := {"vp": "pies", "cfo": "cranes", "cj": "evidence", "ceo": "seltzer"}
 	if command == "start":
 		_go("intro")
@@ -2719,6 +2807,7 @@ func _defeat() -> void:
 	if _rounds != null:
 		_rounds.call("shutdown")
 	_over = true
+	_end_sabotage()
 	# Same as a cog battle: the sad animation plays, then a playground.
 	var host := get_parent()
 	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
@@ -2736,7 +2825,7 @@ func _defeat() -> void:
 
 
 func _loadout() -> ToonLoadout:
-	return ToonLoadout.for_selected()
+	return ToonLoadout.in_play()
 
 
 func _journal() -> ToonTasks:
@@ -2780,7 +2869,7 @@ func _watch_fight() -> void:
 ## on and the screen looked frozen. During the playable rounds, give the
 ## camera back to the toon whenever that fixed camera is the one showing.
 func _keep_toon_camera() -> void:
-	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer"]):
+	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer", "sabotage", "unbuilt"]):
 		return
 	if _fight_id != 0:
 		return
@@ -2882,6 +2971,8 @@ func _open_for_group() -> void:
 			_open_cj_sides()
 		"ceo":
 			_open_ceo_sides(_phase == "cogs2")
+		"crd":
+			_open_crd_sides()
 
 
 ## generateSuits runs once for each side. (0, -25) and (0, 25) on the C.F.O. at
@@ -2897,9 +2988,35 @@ func _open_cfo_sides() -> void:
 	_open_boss_side(right, teams[1], 1, false, _panda_world(Vector3(95.0, -230.0, 0.0)), 270.0, "cfo")
 
 
+## Nine Cogs a side, levels 9 to 12, and the highest one out first is a v3.0.
+func _open_crd_sides() -> void:
+	var left := _building_floor(17, false, 0)
+	var right := _building_floor(17, false, 0)
+	for key: String in ["active", "reserves"]:
+		for cog: Dictionary in right[key]:
+			cog["id"] = int(cog["id"]) + 500
+	for plan: Dictionary in [left, right]:
+		var top: Dictionary = {}
+		for cog: Dictionary in plan["active"]:
+			if top.is_empty() or int(cog["level"]) > int(top["level"]):
+				top = cog
+		StreetSuits.dress_v3(top)
+	var teams := _cj_teams()
+	if (teams[1] as Array).is_empty():
+		_fold_reserves(left, right)
+	_open_boss_side(left, teams[0], 0, false, _CRD_CELLS[0], 0.0, "crd")
+	var kept_id := _fight_id
+	var kept_slug := _battle_slug
+	if not (teams[1] as Array).is_empty():
+		_open_boss_side(right, teams[1], 1, false, _CRD_CELLS[1], 0.0, "crd")
+		if not (teams[1] as Array).has(ToonNet.peer_id()):
+			_fight_id = kept_id
+			_battle_slug = kept_slug
+
+
 func _partner_running() -> bool:
 	var prefix := ""
-	if _kind == "cj" or _kind == "cfo":
+	if _kind == "cj" or _kind == "cfo" or _kind == "crd":
 		prefix = "boss_%s_1_" % _kind
 	elif _kind == "vp":
 		prefix = "boss_vp_%d_" % (2 if _phase == "skele" else 1)
@@ -3141,7 +3258,9 @@ func _boss_rider(peer: int) -> Dictionary:
 
 
 ## showSuitsJoining. The V.P.'s and C.F.O.'s Cogs come out of the boss.
-func _cog_spawn(round_number: int) -> Variant:
+func _cog_spawn(round_number: int, side := 0) -> Variant:
+	if _kind == "crd":
+		return _CRD_TUBES[side]
 	if _kind == "cfo":
 		return _panda_world(Vector3(120.0, -230.0, 0.0))
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
@@ -3159,7 +3278,7 @@ func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, 
 			"side": side, "round": round_override if round_override > 0 else (2 if skeleton else 1),
 			"peers": peers, "active": plan.get("active", []), "reserves": plan.get("reserves", []),
 			"origin": spot if spot is Vector3 else at, "yaw": yaw,
-			"spawn": _cog_spawn(round_override if round_override > 0 else (2 if skeleton else 1)),
+			"spawn": _cog_spawn(round_override if round_override > 0 else (2 if skeleton else 1), side),
 		})
 		return true
 	var riders: Array = []
@@ -3192,7 +3311,8 @@ func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, 
 		[origin.x, origin.y, origin.z],
 		false,
 		0,
-		round_number
+		round_number,
+		_cog_spawn(round_number, side) if _kind == "crd" else null
 	))
 	if fight_id == 0:
 		return false
@@ -3336,8 +3456,9 @@ func _sync_suits(fight: Dictionary) -> void:
 		var face := 0.0
 		if cog.has("from_h"):
 			face = deg_to_rad(float(cog["from_h"]))
-		var emerge := 3.8 / maxf(float(cog.get("height", 4.0)), 0.5)
-		body.scale = Vector3.ONE * emerge
+		# The V.P.'s Cogs start small and grow as they walk out of him.
+		if _kind == "vp":
+			body.scale *= (3.8 / maxf(float(cog.get("height", 4.0)), 0.5))
 		body.hold_fight(true, at, face)
 
 
@@ -3471,6 +3592,7 @@ func _floor_row(code: int) -> Dictionary:
 		14: {"min": 9, "max": 12, "boss": 12, "pool": 206},
 		15: {"min": 1, "max": 5, "boss": 5, "pool": 33},
 		16: {"min": 4, "max": 5, "boss": 5, "pool": 50},
+		17: {"min": 9, "max": 12, "boss": 12, "pool": 275},
 	}
 	return rows.get(code, rows[9])
 

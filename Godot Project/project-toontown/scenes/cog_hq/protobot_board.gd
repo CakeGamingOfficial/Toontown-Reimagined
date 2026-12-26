@@ -26,6 +26,9 @@ const _GROUPS: Array = [
 ## each toon. They come out when one Cog or none is left standing.
 const _TUBES: Array = [[12, -18.0, 698.0], [12, 18.0, 698.0], [12, 0.0, 702.0]]
 const _TUBE_PLACE := 2
+## Which Cogs besides the boss are v3.0, as [group, place in it], for each building.
+## Blueprint Hall only has its boss. The boss of every building is one.
+const _THIRD: Array = [[], [[1, 1]], [[1, 1], [2, 1], [2, 2]]]
 ## How far above its own levels a Protobot may be. The Test Chamber has pushed them.
 const _PUSHED: Array[int] = [4, 4, 8]
 ## Only met at the end of the Test Chamber, so it is not in the Cog list: nothing
@@ -33,9 +36,9 @@ const _PUSHED: Array[int] = [4, 4, 8]
 const _MASTERMIND := {"code": "mt", "name": "The Mastermind", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
 ## Which Cog the boss of each place is, their own name, and how much too big they are.
 const _BOSSES: Array[Dictionary] = [
-	{"code": "rd", "name": "Head Drafter", "size": 2.0, "revives": 0},
-	{"code": "te", "name": "Works Manager", "size": 2.3, "revives": 1},
-	{"code": "mt", "name": "The Mastermind", "size": 1.75, "revives": 0},
+	{"code": "rd", "name": "Head Drafter", "size": 2.0},
+	{"code": "te", "name": "Works Manager", "size": 2.3},
+	{"code": "mt", "name": "The Mastermind", "size": 1.75},
 ]
 
 
@@ -67,7 +70,10 @@ static func roll(toons: int, which: int = 0) -> Array:
 				continue
 			var pick: Dictionary = able.pick_random()
 			used.append(String(pick["code"]))
-			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})})
+			var suit := _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})
+			if boss or [cell, index] in _THIRD[clampi(which, 0, _THIRD.size() - 1)]:
+				StreetSuits.dress_v3(suit)
+			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": suit})
 	if which == _TUBE_PLACE:
 		var spares: Array[Dictionary] = protobots.filter(func(row: Dictionary) -> bool: return int(row.get("type", 1)) >= 4 and row != _MASTERMIND)
 		spares.shuffle()
@@ -88,7 +94,6 @@ static func _suit(row: Dictionary, level: int, plan: Array, cell: int, leader: D
 		var size := float(leader["size"])
 		suit["boss"] = 1
 		suit["name"] = String(leader["name"])
-		suit["revives"] = int(leader["revives"])
 		suit["size"] = size
 		suit["height"] = float(row["height"]) * size
 		suit["head_tall"] = float(row.get("head_tall", 0.0)) * size

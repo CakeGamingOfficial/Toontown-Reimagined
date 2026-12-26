@@ -12,6 +12,7 @@ const _SIMS := {
 	"cfo": "res://scenes/cog_hq/cfo_district.gd",
 	"cj": "res://scenes/cog_hq/cj_district.gd",
 	"ceo": "res://scenes/cog_hq/ceo_district.gd",
+	"crd": "res://scenes/cog_hq/crd_district.gd",
 }
 ## Rounds that begin with a Cog battle.
 const BATTLES: PackedStringArray = ["cogs", "skele", "cogs2"]
@@ -142,7 +143,7 @@ func leave(peer: int) -> void:
 
 func close() -> void:
 	_end_battles()
-	for channel: String in ["boss", "vp-pies", "cfo-boss", "cfo-field", "cj-scale", "cj-field", "ceo-boss", "ceo-field", "ceo-serve"]:
+	for channel: String in ["boss", "vp-pies", "cfo-boss", "cfo-field", "cj-scale", "cj-field", "ceo-boss", "ceo-field", "ceo-serve", "crd-boss"]:
 		ToonNet.forget("%s:%s" % [channel, named])
 
 
@@ -177,6 +178,8 @@ func _release(phase: String) -> void:
 	_line = []
 	_asked.clear()
 	_opener = 0
+	if phase == "sabotage":
+		sim.call("begin", _team.size())
 	if BATTLES.has(phase):
 		_ask()
 
@@ -329,6 +332,14 @@ func ceo_hit(serial: int, what: String, amount: int) -> void:
 func ceo_field(peer: int, state: Dictionary) -> void:
 	if kind == "ceo" and peer == lead():
 		send("ceo-field", state)
+
+
+func crd_pull(machine: int, lever: int) -> void:
+	if kind != "crd" or _phase != "sabotage":
+		return
+	sim.call("pull", machine, lever)
+	if bool(sim.call("take_dirty")):
+		send("crd-boss", sim.call("snapshot"))
 
 
 func ceo_serve(index: int) -> void:

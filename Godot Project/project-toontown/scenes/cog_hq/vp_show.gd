@@ -1047,11 +1047,11 @@ func _grab_barrels() -> void:
 		var kind := String(barrel.get_meta("kind", ""))
 		var grab := int(barrel.get_meta("grab", 0))
 		if kind == "healBarrel":
-			var loadout := ToonLoadout.for_selected()
+			var loadout := ToonLoadout.in_play()
 			loadout.set_hp(mini(loadout.hp + grab, loadout.max_hp), loadout.max_hp)
 			loadout.save()
 		elif kind == "gagBarrel":
-			var loadout := ToonLoadout.for_selected()
+			var loadout := ToonLoadout.in_play()
 			var got := 0
 			for _n in grab:
 				if loadout.purchase(int(barrel.get_meta("track", 0)), int(barrel.get_meta("level", 0))) <= 0:
@@ -3007,7 +3007,7 @@ func _wear_one(anchor: Node3D, spec: Dictionary) -> void:
 	suit.present({
 		"code": spec["code"],
 		"name": spec["name"],
-		"dept": "s",
+		"dept": String(spec.get("dept", "s")),
 		"body": spec["body"],
 		"height": spec["height"],
 		"level": int(spec["level"]),

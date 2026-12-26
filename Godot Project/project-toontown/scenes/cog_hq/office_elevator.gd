@@ -53,6 +53,7 @@ var _pulled := 0
 var _kind := "office"
 var _lobby_file := "lawbot_da_lobby.tscn"
 var _called := "this office"
+var _count_from := _COUNTDOWN
 
 
 static func place(host: Node) -> void:
@@ -351,7 +352,7 @@ func _step_board() -> void:
 	if _age >= _BOARD:
 		_phase = "wait"
 		_age = 0.0
-		_left = _COUNTDOWN
+		_left = _count_from
 		_animate(0.0)
 		if _hop != null:
 			_hop.visible = true

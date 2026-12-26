@@ -18,6 +18,8 @@ const _SPRAY_LEN := 1.5
 const _SPRAY_SCALE: Array[float] = [0.2, 0.3, 0.1, 0.6, 0.8, 1.0, 2.0]
 # MovieUtil.SUIT_LOSE_DURATION. The lose-mod plays after the hit react.
 const LOSE_SECONDS := 8.25
+## A v3.0 Cog is drawn back in and says its line before anyone else goes.
+const LASER_SECONDS := 2.8
 ## MovieTrap.createCartoonExplosionTrack. dust-chan is 40 frames at 24 fps.
 const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
@@ -1070,6 +1072,7 @@ func play(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, c
 		await _cog_death(marks, still)
 		_finish_revives(marks)
 	_rest(actor, marks)
+	await _watch_laser(beats, cog_of, still)
 
 
 func _party_has_npc(beats: Array) -> bool:
@@ -1937,6 +1940,20 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 		var who: ToonActor = actor_of.call(int((rows[0] as Dictionary).get("toon", 0)))
 		if who != null:
 			_rest(who, _marks(rows, cog_of))
+	await _watch_laser(beats, cog_of, still)
+
+
+## The camera stays on a v3.0 while it is drawn back in for its last life.
+func _watch_laser(beats: Array, cog_of: Callable, still: Callable) -> void:
+	for item: Variant in beats:
+		if not (item is Dictionary) or not bool((item as Dictionary).get("lasered", false)):
+			continue
+		_aim_cog = cog_of.call(int((item as Dictionary).get("cog", 0))) as Node3D
+		_aim_open = LASER_SECONDS + 1.0
+		_aim_open_name = "three_wide"
+		_aim_open_on = "cog"
+		await _wait(LASER_SECONDS, still)
+		return
 
 
 func _play_party(party: Array, actor: ToonActor, marks: Array, delay: float, actor_of: Callable, still: Callable, contact: Callable, pending: Dictionary) -> void:
@@ -3599,6 +3616,11 @@ func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -
 func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
 	var move := ProtoMoves.row(title)
 	fx["proto"] = move
+	if bool(cog.get("is_skelecog")):
+		# The robot is not as tall as the suit it came out of.
+		var skull := _joint(cog, "joint_head")
+		if skull != null:
+			tall = cog.to_local(skull.global_position).y + 0.6
 	fx["cog"] = cog
 	fx["tall"] = tall
 	var everyone: Array[ToonActor] = []
@@ -3654,6 +3676,8 @@ func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, vi
 			node.visible = false
 			if spot.has("color"):
 				_paint_clear(node, spot["color"])
+			if spot.has("tint"):
+				(node.get_child(0) as Sprite3D).modulate = spot["tint"]
 			stage.append({"node": node, "spot": spot, "toon": host})
 	fx["stage"] = stage
 	if move.has("dark"):
@@ -3781,6 +3805,10 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 				force = float(shake[2]) * (1.0 - (elapsed - float(shake[0])) / (float(shake[1]) - float(shake[0])))
 			camera.v_offset = sin(elapsed * 61.0) * force
 			camera.h_offset = sin(elapsed * 47.0) * force * 0.5
+	if move.has("cross") and elapsed >= float(move["cross"][0]) and elapsed < float(move["cross"][1]):
+		for actor: ToonActor in struck:
+			if is_instance_valid(actor):
+				actor.cross_eyes()
 	for item in fx["stage"]:
 		var row: Dictionary = item
 		var spot: Dictionary = row["spot"]
@@ -3816,6 +3844,11 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 				back = back.normalized()
 				var from := toon.global_position if spot["on"] == "toon" else _head_spot(toon)
 				var hop := absf(sin((elapsed - begin) * 7.0)) * float(spot.get("hop", 0.0))
+				if spot.has("dance"):
+					# All over the face, then still on the end of the nose.
+					var dance: Array = spot["dance"]
+					var loose := 1.0 - smoothstep(float(spot["settle"]) - 0.4, float(spot["settle"]), elapsed)
+					at += Vector3(sin(elapsed * float(dance[2])) * float(dance[0]), cos(elapsed * float(dance[2]) * 1.4) * float(dance[1]), 0.0) * loose
 				node.global_position = from + Vector3.UP.cross(back) * at.x + Vector3.UP * (at.y + hop) + back * at.z
 				if spot.has("card"):
 					var camera := get_viewport().get_camera_3d()
@@ -3827,6 +3860,14 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 					_face_along(node, back, 0.0)
 			"beam":
 				var goal := toon.global_position + Vector3.UP * 2.5
+				var sweep: Array = spot.get("wave", [0.0, 0.0, 0.0])
+				var swing := side * sin((elapsed - begin) * float(sweep[1]) + float(sweep[2])) * float(sweep[0])
+				if spot.has("aim"):
+					var aim: Vector3 = spot["aim"]
+					goal = toon.global_position + side * aim.x + Vector3.UP * aim.y - ahead * aim.z
+				elif spot.has("print"):
+					goal = _print_spot(toon, ahead) - ahead * _PRINT_TALL * clampf((elapsed - begin) / (until - begin), 0.0, 1.0)
+				goal += swing
 				node.global_position = muzzle
 				node.look_at(goal, Vector3.UP, true)
 				node.scale = Vector3(size, size, muzzle.distance_to(goal))
@@ -3838,6 +3879,22 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 				var flown := (elapsed - begin) / (float(spot["until"]) - begin)
 				node.global_position = muzzle + (goal - muzzle) * flown
 				_face_along(node, ahead, flown * float(spot.get("tumble", 0.0)) * TAU)
+			"print":
+				# Feet toward the toon. It swings up on them.
+				var flat := -ahead
+				var turn := deg_to_rad(_ramp(elapsed, spot["flip"], 0.0))
+				var rise := flat * cos(turn) + Vector3.UP * sin(turn)
+				var across := Vector3.UP.cross(flat)
+				node.global_position = _print_spot(toon, ahead)
+				node.global_basis = Basis(across, rise, across.cross(rise)).scaled(Vector3.ONE * size)
+				var picture := node.get_child(0) as Sprite3D
+				var whole := picture.texture.get_size()
+				var shown := maxf(_ramp(elapsed, spot["drawn"], 0.0), 0.01)
+				picture.centered = false
+				picture.pixel_size = _PRINT_TALL / whole.y
+				picture.offset = Vector2(-whole.x * 0.5, 0.0)
+				picture.region_enabled = true
+				picture.region_rect = Rect2(0.0, whole.y * (1.0 - shown), whole.x, whole.y * shown)
 			"path":
 				var middle := cog.global_position + ahead * 10.0
 				var everyone: Array = fx["everyone"]
@@ -3846,6 +3903,14 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 				node.global_position = cog.global_position.lerp(middle, _ramp(elapsed, spot["along"], float(spot["along"][0][1]))) + Vector3.UP * float(spot["rise"])
 				_face_along(node, ahead, 0.0)
 				node.scale = Vector3(float(spot.get("wide", size)), size, size)
+
+
+## Laser Printer draws just in front of the toon, a little off the floor.
+const _PRINT_TALL := 4.2
+
+
+func _print_spot(toon: Node3D, ahead: Vector3) -> Vector3:
+	return toon.global_position - ahead * 0.9 + Vector3.UP * 0.08
 
 
 func _keep_actor(fx: Dictionary, actor: ToonActor) -> void:
@@ -5948,7 +6013,8 @@ func _death_sfx(file_name: String, volume: float, from_time: float, duration: fl
 		get_tree().create_timer(duration).timeout.connect(_cut_death_sfx.bind(player), CONNECT_ONE_SHOT)
 
 
-func _cut_death_sfx(player: AudioStreamPlayer) -> void:
+## The scene can close before the timer does, so the player may already be gone.
+func _cut_death_sfx(player: Variant) -> void:
 	if is_instance_valid(player):
 		player.stop()
 		player.queue_free()

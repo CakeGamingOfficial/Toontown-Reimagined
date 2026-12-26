@@ -96,6 +96,16 @@ const _ZONES := {
 		"lets": ["Let's go to the C.E.O. Battle."],
 		"going": ["We're going to the C.E.O. Battle."],
 	},
+	"protobot_lobby.tscn": {
+		"max": 8, "seats": 8, "kind": "boss", "promo": 4,
+		"ride": "protobot_crd.tscn",
+		"names": ["C.R.D. Battle"],
+		"laff": [0],
+		"lets": ["Let's go to the C.R.D. Battle."],
+		"going": ["We're going to the C.R.D. Battle."],
+		"refuse": "You cannot board this elevator until you have a finished Protobot disguise and all the schematics for your next promotion.",
+		"short": "schematics",
+	},
 }
 
 var _groups: Array = []
@@ -226,7 +236,7 @@ static func gate(toon: Node, file: String, dest: int, told: bool) -> int:
 	var promo := int(zone_info(file).get("promo", -1))
 	if promo >= 0 and not DisguisePage.ready_for_promotion(promo):
 		if not told and toon.has_method("show_popup"):
-			toon.call("show_popup", "You cannot board this elevator until you have earned a promotion.")
+			toon.call("show_popup", String(zone_info(file).get("refuse", "You cannot board this elevator until you have earned a promotion.")))
 		return -1 if not told else 0
 	return 1
 
@@ -569,7 +579,8 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 	if kind == "laff":
 		return _who_failed(group, failed, "you have less than %d laff points." % need, "%s has less than %d laff points." % ["%s", need], "%s have less than %d laff points." % ["%s", need])
 	if kind == "promo":
-		return _who_failed(group, failed, "you do not have enough promotion merits.", "%s does not have enough promotion merits.", "%s do not have enough promotion merits.")
+		var short := String(info.get("short", "promotion merits"))
+		return _who_failed(group, failed, "you do not have enough %s." % short, "%%s does not have enough %s." % short, "%%s do not have enough %s." % short)
 	if kind == "battle":
 		return _who_failed(group, failed, "you are in battle.", "%s is in battle.", "%s are in battle.")
 	if need_space and _members(group).size() > int(info.get("seats", 4)):

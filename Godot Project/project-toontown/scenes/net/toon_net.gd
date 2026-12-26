@@ -1688,7 +1688,7 @@ func _take_heal(max_hp: int, seq: int, gained: int) -> void:
 	if seq <= _BANK.laff_seq() or gained == 0:
 		return
 	_BANK.note_laff_seq(seq)
-	var loadout := ToonLoadout.for_selected()
+	var loadout := ToonLoadout.in_play()
 	var maximum := maxi(max_hp, loadout.max_hp)
 	if gained > 0:
 		loadout.set_hp(loadout.hp, maximum)

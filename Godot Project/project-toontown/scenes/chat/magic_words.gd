@@ -219,7 +219,7 @@ const _USAGE := {
 	"max": "~max",
 	"beans": "~beans 100",
 	"minigame": "~mg maze, or ~mg random",
-	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky laser, ~suit flunky waiter",
+	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky v3, ~suit flunky laser, ~suit flunky waiter",
 	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice",
 	"freebldg": "~freebldg",
 	"gm": "~togglegm, or ~setgm 1",
@@ -1126,9 +1126,9 @@ static func _boss(scene: Node, word: String, args: PackedStringArray) -> String:
 	var start := true
 	if not args.is_empty():
 		command = args[0].to_lower()
-	elif word in ["vp", "cfo", "cj", "ceo"]:
+	elif word in ["vp", "cfo", "cj", "ceo", "crd"]:
 		command = word
-	if command in ["vp", "cfo", "cj", "ceo"]:
+	if command in ["vp", "cfo", "cj", "ceo", "crd"]:
 		boss_type = command
 		command = "create"
 		if args.size() > 1 and args[1].is_valid_int():
@@ -1142,16 +1142,19 @@ static func _boss(scene: Node, word: String, args: PackedStringArray) -> String:
 		"cfo": "res://scenes/cog_hq/cashbot_cfo.tscn",
 		"cj": "res://scenes/cog_hq/lawbot_cj.tscn",
 		"ceo": "res://scenes/cog_hq/bossbot_ceo.tscn",
+		"crd": "res://scenes/cog_hq/protobot_crd.tscn",
 	}
 	var in_boss := false
-	if scene != null and scene.scene_file_path.get_file() in ["sellbot_vp.tscn", "cashbot_cfo.tscn", "lawbot_cj.tscn", "bossbot_ceo.tscn"]:
+	if scene != null and scene.scene_file_path.get_file() in ["sellbot_vp.tscn", "cashbot_cfo.tscn", "lawbot_cj.tscn", "bossbot_ceo.tscn", "protobot_crd.tscn"]:
 		in_boss = true
 	if command == "create":
 		if in_boss:
 			return "You're already in a boss battle. Please finish this one."
 		if not rooms.has(boss_type):
-			return "Unknown boss type. Use vp, cfo, cj, or ceo."
+			return "Unknown boss type. Use vp, cfo, cj, ceo, or crd."
 		_ARRIVAL.teleport_in = true
+		if boss_type == "crd":
+			preload("res://scenes/cog_hq/protobot_place.gd").trip = "boss in"
 		ToonLoading.change_to(String(rooms[boss_type]))
 		if start:
 			return "Created a %s boss battle." % boss_type.to_upper()

@@ -570,6 +570,7 @@ func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -
 		"level": int(cog.get("level", level)),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"revives": int(cog.get("revives", 0)),
+		"version": int(cog.get("version", 0)),
 		"laser": bool(cog.get("laser", false)),
 		"waiter": bool(cog.get("waiter", false)),
 		"pos": [spot.x, spot.y, spot.z],

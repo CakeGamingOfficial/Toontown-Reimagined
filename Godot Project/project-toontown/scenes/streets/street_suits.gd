@@ -899,7 +899,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	elif bool(parsed.get("waiter", false)):
 		shown = "Waiter %s" % shown
 	if bool(parsed["revives"]):
-		shown += " v2.0"
+		shown += " v3.0" if bool(parsed.get("third", false)) else " v2.0"
 	# A client does not create the suit. The district AI does, then everyone plays it.
 	if not ToonNet.is_authority():
 		ToonNet.ask_summon(district_id, street_slug, query, int(cog["level"]), near)
@@ -924,6 +924,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 static func parse_summon(query: String) -> Dictionary:
 	var skeleton := false
 	var revives := false
+	var third := false
 	var laser := false
 	var waiter := false
 	var names := PackedStringArray()
@@ -938,6 +939,9 @@ static func parse_summon(query: String) -> Dictionary:
 			waiter = true
 		elif key == "v2" or key == "v2.0" or key == "version2" or key == "revive":
 			revives = true
+		elif key == "v3" or key == "v3.0" or key == "version3":
+			revives = true
+			third = true
 		else:
 			names.append(part)
 	var conflict := ""
@@ -949,6 +953,7 @@ static func parse_summon(query: String) -> Dictionary:
 		"name": " ".join(names),
 		"skeleton": skeleton,
 		"revives": revives,
+		"third": third,
 		"laser": laser,
 		"waiter": waiter,
 		"conflict": conflict,
@@ -984,6 +989,14 @@ static func dress_v2(cog: Dictionary) -> void:
 	cog["laser"] = false
 
 
+## Three lives: the suit, a Skelecog, then a blueprint made of laser light. The
+## name card says v3.0 through all of them.
+static func dress_v3(cog: Dictionary) -> void:
+	dress_v2(cog)
+	cog["revives"] = 2
+	cog["version"] = 3
+
+
 ## Suit.makeWaiter. The white jacket, sleeves, and legs replace the business suit.
 static func dress_waiter(cog: Dictionary) -> void:
 	cog["waiter"] = true
@@ -994,6 +1007,8 @@ static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
 		dress_laser(cog)
 	elif bool(parsed.get("skeleton", false)):
 		dress_skeleton(cog)
+	elif bool(parsed.get("third", false)):
+		dress_v3(cog)
 	elif bool(parsed.get("revives", false)):
 		dress_v2(cog)
 	if bool(parsed.get("waiter", false)):

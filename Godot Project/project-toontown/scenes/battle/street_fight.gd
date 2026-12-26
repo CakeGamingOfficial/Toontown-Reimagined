@@ -1736,6 +1736,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					cog.call("march", false)
 				if cog.has_method("begin_react"):
 					cog.call("begin_react", "", 0.0)
+				if cog.has_method("match_life"):
+					cog.call("match_life", suit)
 			_clear_taunt(cog, fight)
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
 
@@ -1749,6 +1751,10 @@ func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool) -> void:
 	var cog_id := int(suit.get("id", 0))
 	if arriving:
 		_shown["c:%d" % cog_id] = int(suit.get("hp", 1))
+	# A Cog that got back up has its health back, before the next hit in this round.
+	if cog.has_meta("risen"):
+		_shown["c:%d" % cog_id] = int(cog.get_meta("risen"))
+		cog.remove_meta("risen")
 	var hp := int(_shown.get("c:%d" % cog_id, suit.get("hp", 1)))
 	cog.call("set_battle_hp", hp, int(suit.get("max_hp", hp)))
 
@@ -1798,7 +1804,9 @@ func _place_cog_cards(rows: Array) -> void:
 				continue
 			var level := int(suit.get("level", 1))
 			var title := "Level %d" % level
-			if int(suit.get("revives", 0)) > 0:
+			if int(suit.get("version", 0)) >= 3:
+				title += " v3.0"
+			elif int(suit.get("revives", 0)) > 0:
 				title += " v2.0"
 			(card.get_node("Level") as Label).text = title
 			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
@@ -2354,8 +2362,9 @@ func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vect
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
 	if vp and cog is Node3D:
 		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
-		var grow := minf(along / 1.5, 1.0) if along > 0.0 else 0.0
-		(cog as Node3D).scale = Vector3.ONE * lerpf(emerge, 1.0, _ease(grow))
+		# Full size a second and a half after setting off, or on arriving.
+		var grow := 1.0 if along >= 1.0 else minf(along * walk / 1.5, 1.0)
+		(cog as Node3D).scale = Vector3.ONE * StreetCog.full_size(suit) * lerpf(emerge, 1.0, _ease(grow))
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	var walking := along > 0.001 and along < 1.0
 	if cog.has_method("march"):
@@ -3248,7 +3257,7 @@ func _battle_basis(fight: Dictionary) -> Dictionary:
 
 
 func _boss_card_waits(slug: String) -> bool:
-	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo")
+	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo") or slug.begins_with("boss_crd")
 
 
 func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
@@ -3267,8 +3276,9 @@ func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_c
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
 	if cog is Node3D and not bool(fight.get("wave", false)):
 		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
-		var grow := minf(along / 1.5, 1.0) if along > 0.0 else 0.0
-		(cog as Node3D).scale = Vector3.ONE * lerpf(emerge, 1.0, _ease(grow))
+		# Full size a second and a half after setting off, or on arriving.
+		var grow := 1.0 if along >= 1.0 else minf(along * walk / 1.5, 1.0)
+		(cog as Node3D).scale = Vector3.ONE * StreetCog.full_size(suit) * lerpf(emerge, 1.0, _ease(grow))
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	if cog.has_method("march"):
 		cog.call("march", along > 0.001 and along < 1.0)
