@@ -2,15 +2,17 @@ class_name KartGarage
 extends RefCounted
 
 ## Tickets, kart DNA, trunk, best times, and trophies belong to the toon who
-## bought the kart. The speedway boards stay on this machine.
+## bought the kart. The district keeps the speedway boards in its own copy.
 ## RaceManagerAI pays tickets back plus winnings only when the time qualifies.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
 const _FILE := "user://kart_garage.json"
 const _MAX_HP := 137
 
 static var _book: Dictionary = {}
 static var _loaded := false
+static var _rolls := 0
 
 
 static func tickets() -> int:
@@ -78,8 +80,31 @@ static func board(track_id: int, period: int) -> Array:
 	var track: Dictionary = records.get(str(track_id), {})
 	var rows: Array = track.get(str(period), [])
 	if rows.is_empty():
-		return _default_board(track_id)
+		return default_board(track_id)
 	return rows
+
+
+## Only the boards somebody is on. The rest are still all Goofy's.
+static func shared_boards() -> Dictionary:
+	_ensure()
+	var shared := {}
+	var records: Dictionary = _book.get("records", {})
+	for track_id in _RULES.TRACK_IDS:
+		var track: Dictionary = records.get(str(track_id), {})
+		for period in range(3):
+			var rows: Array = track.get(str(period), [])
+			if rows.is_empty() or float((rows[0] as Array)[0]) >= _RULES.record_time(track_id):
+				continue
+			if not shared.has(str(track_id)):
+				shared[str(track_id)] = {}
+			shared[str(track_id)][str(period)] = rows
+	return shared
+
+
+## Goes up whenever a new day or week clears a board.
+static func rolls() -> int:
+	_ensure()
+	return _rolls
 
 
 static func buy_kart(body: int, cost: int) -> String:
@@ -139,30 +164,61 @@ static func delete_accessory(accessory: int) -> void:
 	_save()
 
 
-static func finish_race(track_id: int, race_type: int, total_time: float, qualified: bool, place: int, racers: int) -> Dictionary:
+static func finish_race(track_id: int, race_type: int, total_time: float, qualified: bool, place: int, racers: int, record_bonus: int) -> Dictionary:
 	# exitedRace. The deposit comes back only after a qualifying finish.
 	_ensure()
 	var fee := _RULES.entry_fee(track_id, race_type)
 	var won := 0
 	var bonus := 0
-	var names: PackedStringArray = []
+	var prizes := PackedInt32Array()
 	if qualified:
 		_note_best(track_id, total_time)
 		if race_type == _RULES.PRACTICE:
 			won = _RULES.PRACTICE_TICKETS
+		elif race_type == _RULES.CIRCUIT:
+			# The deposit and the winnings wait for the end of the Grand Prix.
+			fee = 0
+			bonus = record_bonus
 		else:
 			won = _RULES.winnings_for(place, racers, fee, race_type, true)
 			_note_history(track_id, place)
-			bonus = _note_record(track_id, total_time, race_type)
-		names = _note_trophies()
+			bonus = record_bonus
+		prizes = _note_trophies()
 		set_tickets(tickets() + won + fee + bonus)
 	return {
-		"fee": fee,
+		# What came back, so the results card adds up.
+		"fee": fee if qualified else 0,
 		"winnings": won,
 		"bonus": bonus,
 		"qualified": qualified,
-		"trophies": names,
+		"trophies": prizes,
 		"time": total_time,
+	}
+
+
+## endCircuitRace. The district has already worked out the places and the pay.
+static func finish_circuit(row: Dictionary) -> Dictionary:
+	_ensure()
+	var fee := int(row.get("fee", 0))
+	var won := int(row.get("winnings", 0))
+	var history: Array = _row().get("history", _blank_history())
+	var most: int = _RULES.CIRCUIT_NEED[2]
+	if int(row.get("place", 0)) == 1:
+		history[6] = mini(int(history[6]) + 1, most)
+	if bool(row.get("swept", false)):
+		history[10] = mini(int(history[10]) + 1, most)
+	if bool(row.get("qualified", false)):
+		history[11] = mini(int(history[11]) + 1, most)
+	_row()["history"] = history
+	var prizes := _note_trophies()
+	set_tickets(tickets() + fee + won)
+	return {
+		"fee": fee,
+		"winnings": won,
+		# Already paid, race by race.
+		"bonus": int(row.get("bonus", 0)),
+		"trophies": prizes,
+		"circuit": true,
 	}
 
 
@@ -187,16 +243,16 @@ static func _note_history(track_id: int, place: int) -> void:
 	_row()["history"] = history
 
 
-static func _note_record(track_id: int, total_time: float, race_type: int) -> int:
+static func note_record(track_id: int, total_time: float, race_type: int, racers: int, racer: String) -> int:
+	_ensure()
 	var bonus := 0
 	var records: Dictionary = _book.get("records", {})
 	var track: Dictionary = records.get(str(track_id), {})
-	var racer := _racer_name()
 	for period in range(3):
-		var rows: Array = track.get(str(period), _default_board(track_id))
+		var rows: Array = track.get(str(period), default_board(track_id))
 		for index in rows.size():
 			if total_time < float((rows[index] as Array)[0]):
-				rows.insert(index, [total_time, race_type, 1, racer])
+				rows.insert(index, [total_time, race_type, racers, racer])
 				while rows.size() > 10:
 					rows.pop_back()
 				track[str(period)] = rows
@@ -204,16 +260,21 @@ static func _note_record(track_id: int, total_time: float, race_type: int) -> in
 				break
 	records[str(track_id)] = track
 	_book["records"] = records
+	if bonus > 0:
+		_save()
 	return bonus
 
 
-static func _note_trophies() -> PackedStringArray:
+static func _note_trophies() -> PackedInt32Array:
 	var flags: Array = _row().get("trophies", _blank_trophies())
 	var history: Array = _row().get("history", _blank_history())
-	var earned: PackedStringArray = []
+	var earned := PackedInt32Array()
 	for which in range(3):
 		_award_steps(flags, earned, int(history[which]), which * 3, _RULES.QUAL_NEED)
 		_award_steps(flags, earned, int(history[3 + which]), 10 + which * 3, _RULES.WIN_NEED)
+	_award_steps(flags, earned, int(history[11]), 20, _RULES.CIRCUIT_NEED)
+	_award_steps(flags, earned, int(history[6]), 23, _RULES.CIRCUIT_NEED)
+	_award_steps(flags, earned, int(history[10]), 26, _RULES.CIRCUIT_NEED)
 	var qual_total := int(history[0]) + int(history[1]) + int(history[2])
 	var win_total := int(history[3]) + int(history[4]) + int(history[5])
 	if qual_total >= 100:
@@ -236,20 +297,21 @@ static func _note_trophies() -> PackedStringArray:
 			if _award(flags, earned, 30 + cup):
 				_grant_laff()
 	_row()["trophies"] = flags
+	earned.sort()
 	return earned
 
 
-static func _award_steps(flags: Array, earned: PackedStringArray, count: int, first: int, needs: Array) -> void:
+static func _award_steps(flags: Array, earned: PackedInt32Array, count: int, first: int, needs: Array) -> void:
 	for step in needs.size():
 		if count >= int(needs[step]):
 			_award(flags, earned, first + step)
 
 
-static func _award(flags: Array, earned: PackedStringArray, index: int) -> bool:
+static func _award(flags: Array, earned: PackedInt32Array, index: int) -> bool:
 	if index < 0 or index >= flags.size() or int(flags[index]) == 1:
 		return false
 	flags[index] = 1
-	earned.append(_RULES.trophy_text(index))
+	earned.append(index)
 	return true
 
 
@@ -262,14 +324,14 @@ static func _grant_laff() -> void:
 	loadout.save()
 
 
-static func _racer_name() -> String:
+static func racer_name() -> String:
 	var style := ToonRoster.selected_style()
 	if style == null:
 		return "Toon"
 	return style.display_name()
 
 
-static func _default_board(track_id: int) -> Array:
+static func default_board(track_id: int) -> Array:
 	var rows: Array = []
 	var time := _RULES.record_time(track_id)
 	for _index in range(10):
@@ -306,8 +368,8 @@ static func _ensure() -> void:
 			"day": _day(),
 			"week": _week(),
 		}
-		if FileAccess.file_exists(_FILE):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+		if _SAFE.has(_FILE):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
 			if parsed is Dictionary:
 				_book = parsed
 	_roll_periods()
@@ -393,6 +455,7 @@ static func _roll_periods() -> void:
 		_book["week"] = week
 		changed = true
 	if changed:
+		_rolls += 1
 		_save()
 
 
@@ -400,7 +463,7 @@ static func _clear_period(period: int) -> void:
 	var records: Dictionary = _book.get("records", {})
 	for track_id in _RULES.TRACK_IDS:
 		var track: Dictionary = records.get(str(track_id), {})
-		track[str(period)] = _default_board(track_id)
+		track[str(period)] = default_board(track_id)
 		records[str(track_id)] = track
 	_book["records"] = records
 
@@ -414,7 +477,4 @@ static func _week() -> int:
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_FILE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_FILE, JSON.stringify(_book))

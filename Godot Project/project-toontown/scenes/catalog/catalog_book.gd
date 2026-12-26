@@ -7,6 +7,7 @@ extends Control
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
@@ -38,6 +39,7 @@ const _BLUE := Color(0.733, 0.78, 0.933, 0.92)
 const _BODY := preload("res://scenes/toons/toon_body.gdshader")
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
+const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _SHOE_LEGS := "res://assets/toons/parts/legs_s.glb"
 ## CatalogItem.makeFrameModel pitches the picture 20 degrees and turns it
 ## once every 10 seconds, from heading 90 to -270.
@@ -179,6 +181,8 @@ func _layout() -> void:
 	_style_signs(view)
 	_place_balloon(view)
 	_layout_cells()
+	# The page already fills the window. Handheld Mode keeps it clear of the chat box.
+	_UI.grow_screen(self, view, Rect2(Vector2.ZERO, view))
 
 
 func _style_signs(view: Vector2) -> void:
@@ -450,6 +454,15 @@ func _issue(style: ToonStyle) -> Array[Dictionary]:
 		"price": 1000,
 		"gender": "",
 		"minutes": 2880,
+	}], style)
+	# One bag at a time, the way getPurchaseLimit has it.
+	var bag: Dictionary = _GARDEN.SPECIALS[_GARDEN.FERTILIZER]
+	_take(rows, seen, [{
+		"kind": "garden",
+		"id": _GARDEN.FERTILIZER,
+		"name": String(bag["name"]),
+		"price": int(bag["price"]),
+		"gender": "",
 	}], style)
 	return rows
 
@@ -797,6 +810,8 @@ func _kind_name(kind: String) -> String:
 		return "Fishing Rod"
 	if kind == "rental":
 		return "Rental Item"
+	if kind == "garden":
+		return "Garden Supplies"
 	if kind == "trick":
 		return "Doodle Training"
 	return ""

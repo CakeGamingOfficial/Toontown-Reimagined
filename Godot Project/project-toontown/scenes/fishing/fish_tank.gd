@@ -5,9 +5,11 @@ extends RefCounted
 ## Jellybean Day, Jellybean Week, and Double Bean Days - Fishing pay double. Every tenth new species is a fishing trophy.
 ## set_rod is what Clarabelle's Cattlelog calls when a pole is delivered.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const MAX := 20
 const TOTAL := 70
 const PER_TROPHY := 10
+const TROPHY_NAME: PackedStringArray = ["Guppy", "Minnow", "Fish", "Flying Fish", "Shark", "Swordfish", "Killer Whale"]
 const _PATH := "user://fish_tank.json"
 const _GENUS: PackedStringArray = [
 	"Balloon Fish", "Cat Fish", "Clown Fish", "Frozen Fish", "Star Fish", "Holey Mackerel",
@@ -88,6 +90,10 @@ static func collected() -> int:
 	return (_albums[slot] as Dictionary).size()
 
 
+static func trophies() -> int:
+	return mini(int(collected() / PER_TROPHY), TROPHY_NAME.size())
+
+
 static func fish() -> Array:
 	_ensure()
 	var slot := _slot()
@@ -129,7 +135,7 @@ static func add_fish(genus: int, species: int, weight: int) -> bool:
 ## crossing another ten species earns one trophy.
 static func sell() -> Dictionary:
 	var beans := value()
-	var before := collected()
+	var before := trophies()
 	_ensure()
 	var slot := _slot()
 	if slot >= 0:
@@ -144,12 +150,11 @@ static func sell() -> Dictionary:
 				album[key] = weight
 		(_tanks[slot] as Array).clear()
 		_write()
-	var after := collected()
-	var trophies := mini(int(after / PER_TROPHY), 7) - mini(int(before / PER_TROPHY), 7)
+	var won := trophies() - before
 	if beans > 0:
 		beans *= int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("fish"))
 		preload("res://scenes/toons/jellybeans.gd").add_beans(beans)
-	return {"beans": beans, "trophies": maxi(trophies, 0), "collected": after, "total": TOTAL}
+	return {"beans": beans, "trophies": maxi(won, 0), "collected": collected(), "total": TOTAL}
 
 
 static func has_genus(index: int) -> bool:
@@ -297,12 +302,9 @@ static func _ensure() -> void:
 		_tanks[index] = []
 		_albums[index] = {}
 		_rods[index] = 0
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var stored: Array = (parsed as Dictionary).get("slots", [])
@@ -329,8 +331,4 @@ static func _write() -> void:
 	var slots: Array = []
 	for index in ToonRoster.SLOT_COUNT:
 		slots.append({"tank": _tanks[index], "album": _albums[index], "rod": int(_rods[index])})
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": slots}))
-	file.close()
+	_SAFE.write(_PATH, JSON.stringify({"slots": slots}))

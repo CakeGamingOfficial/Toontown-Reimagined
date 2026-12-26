@@ -11,6 +11,7 @@ const _FIREWORKS := preload("res://scenes/effects/firework_show.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
 const _SHOP := preload("res://scenes/interiors/gag_shop_door.gd")
@@ -31,13 +32,17 @@ const _BOSS := preload("res://scenes/cog_hq/dept_boss.gd")
 const _BOSS_GATE := preload("res://scenes/cog_hq/boss_gate.gd")
 const _LAW_DOORS := preload("res://scenes/cog_hq/lawbot_doors.gd")
 const _SELL_DOORS := preload("res://scenes/cog_hq/sellbot_hq_doors.gd")
+const _PROTO_DOORS := preload("res://scenes/cog_hq/protobot_place.gd")
 const _BANK_GUI := preload("res://scenes/interiors/bank_gui.gd")
 const _CATALOG := preload("res://scenes/catalog/catalog_book.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _MAILBOX := preload("res://scenes/estate/mailbox.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _HOUSE_EDIT := preload("res://scenes/interiors/house_editor.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _GUEST := preload("res://scenes/estate/estate_guest.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
+const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _QUEST_DIALOG := preload("res://scenes/quests/quest_dialog.gd")
@@ -83,9 +88,12 @@ static var keep_last_hood := false
 # Set with teleport_in when the map threw a portal. Arrival then plays
 # getTeleportInTrack instead of the login disc.
 static var portal_in := false
+## The Teleport button on a ToonTask. {"kind", "zone"} of the door to land at.
+static var task_trip := {}
 ## Set when a street battle drops this toon to 0 laff. The next playground
 ## shows DeathForceAcknowledge once, then the Sad walk until a treasure heals them.
 static var went_sad := false
+const _TOO_SAD := "You are too sad to fight the Cogs!\n\nPick up treasures in a playground until you are happy again."
 const _DEATH_ACK := "The Cogs took all your gags!\n\nYou are sad. You may not leave the playground until you are happy."
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
@@ -101,6 +109,9 @@ var _ack_was_locked := false
 
 const FORWARD_SPEED := 20.0
 const REVERSE_SPEED := 10.0
+## How much faster forward and side steps are with Run on.
+const RUN_BOOST := 1.25
+const _RUN_NOTE_SECONDS := 1.2
 const TURN_SPEED := 100.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const GRAVITY := 64.348
@@ -138,7 +149,27 @@ const _BOSSBOT_SUITS: Array = [
 	{"code": "cr", "name": "Corporate Raider", "body": "c", "height": 8.23},
 	{"code": "tbc", "name": "The Big Cheese", "body": "a", "height": 9.34},
 ]
-# Suit.setHeight for the lawbot ladder, the same order putOnSuit uses.
+# Suit.setHeight for the cashbot ladder, the same order putOnSuit uses.
+const _CASHBOT_SUITS: Array = [
+	{"code": "sc", "name": "Short Change", "body": "c", "height": 4.77},
+	{"code": "pp", "name": "Penny Pincher", "body": "a", "height": 5.26},
+	{"code": "tw", "name": "Tightwad", "body": "c", "height": 5.41},
+	{"code": "bc", "name": "Bean Counter", "body": "b", "height": 5.95},
+	{"code": "nc", "name": "Number Cruncher", "body": "a", "height": 7.22},
+	{"code": "mb", "name": "Money Bags", "body": "c", "height": 6.97},
+	{"code": "ls", "name": "Loan Shark", "body": "b", "height": 8.58},
+	{"code": "rb", "name": "Robber Baron", "body": "a", "height": 8.95},
+]
+const _PROTOBOT_SUITS: Array = [
+	{"code": "rd", "name": "Rough Draft", "body": "c", "height": 4.63},
+	{"code": "td", "name": "Test Dummy", "body": "b", "height": 6.17},
+	{"code": "lr", "name": "Lab Rat", "body": "b", "height": 4.8},
+	{"code": "bt", "name": "Beta Tester", "body": "c", "height": 6.4},
+	{"code": "te", "name": "Trial and Error", "body": "a", "height": 6.71},
+	{"code": "ts", "name": "Test Subject", "body": "b", "height": 7.9},
+	{"code": "tk", "name": "Think Tank", "body": "c", "height": 8.23},
+	{"code": "cl", "name": "Classified", "body": "a", "height": 8.95},
+]
 const _LAWBOT_SUITS: Array = [
 	{"code": "bf", "name": "Bottom Feeder", "body": "c", "height": 4.81},
 	{"code": "b", "name": "Bloodsucker", "body": "b", "height": 6.17},
@@ -152,6 +183,22 @@ const _LAWBOT_SUITS: Array = [
 const _CAM_PITCH_HOME := 0.0
 const _CAM_PITCH_MIN := -18.0
 const _CAM_PITCH_MAX := 42.0
+## LocalAvatar.cameraPositions, in the order Tab steps through them. X is to
+## the toon's right and Y is ahead, both for a toon 3 units tall. Z is height
+## over the eyes and does not grow with the toon. The second one is the view
+## out of the toon's own eyes.
+const _CAM_VIEWS: Array[Vector3] = [
+	Vector3(0.0, -9.0, 0.0),
+	Vector3(0.0, 0.5, 0.0),
+	Vector3(5.7, 7.65, 2.0),
+	Vector3(0.0, -24.0, 4.0),
+	Vector3(0.0, -12.0, 4.0),
+]
+const _CAM_EYES := 1
+## How far up and down the toon can look through its own eyes.
+const _CAM_EYES_PITCH := 55.0
+## The toon's own body goes here while it looks through its eyes.
+const _SELF_LAYER := 1 << 18
 const _CAM_DIST_MIN := 0.38
 const _CAM_DIST_MAX := 2.1
 
@@ -288,6 +335,8 @@ var entered_district := -1
 var _loadout: ToonLoadout
 var _book: ShtickerBook
 var _map: Control
+var _run_note: Label
+var _run_fade: Tween
 var _meter: LaffMeter
 var _line: PanelContainer
 var _line_label: Label
@@ -295,8 +344,22 @@ var _line_text := ""
 var _line_left := 0.0
 var _line_kind := ""
 var _cam_yaw := 0.0
+# The height the camera follows. It eases toward the feet so each stair step
+# lifts the view smoothly instead of popping it up a few inches at a time.
+var _cam_feet_y := NAN
+var _cam_tick := 0
+var _cam_frame := 0
+# Remembered results of searches through the whole place for docks and
+# fishermen. Searching every physics step cost about 10 ms a step.
+var _scan_cache := {}
 var _cam_pitch := 0.0
 var _cam_distance := 1.0
+## Which of _CAM_VIEWS is in use. It stays the same from place to place.
+static var _cam_view := 0
+## The last drawn frame that the follow camera was in charge.
+var _cam_follow_frame := -10
+var _self_hidden := false
+var _self_tick := 0
 var _door_cam := false
 var _cam_steering := false
 var _right_yaw := 0.0
@@ -327,7 +390,7 @@ static func expects_avatar() -> bool:
 		return true
 	if String(_SHOP.trip) != "" or String(_PET.trip) != "" or String(_HALL.trip) != "" or String(_LIB.trip) != "" or String(_TELLER.trip) != "":
 		return true
-	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "":
+	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "" or String(_PROTO_DOORS.trip) != "":
 		return true
 	return false
 
@@ -361,6 +424,23 @@ func hold_for_race(holding: bool) -> void:
 
 func is_held() -> bool:
 	return _locked
+
+
+## A party activity moves the toon itself. This keeps the heading for when it
+## lets go, and tells everyone else how the toon looks meanwhile.
+func party_pose(heading: float, speed: float, jumping: bool, clip: String) -> void:
+	_heading = heading
+	if _remotes == null:
+		return
+	if clip != "":
+		_remotes.note_anim(heading, clip)
+	else:
+		_remotes.note(heading, speed, false, jumping, false)
+
+
+func _party_playing() -> bool:
+	var party := get_parent().get_node_or_null("PartyGrounds")
+	return party != null and party.has_method("holds_camera") and bool(party.call("holds_camera"))
 
 
 func heal(amount: int) -> void:
@@ -413,6 +493,8 @@ func _ready() -> void:
 	var arriving := from_toontorial
 	var logging_in := teleport_in
 	var from_portal := portal_in
+	var task_stop := task_trip
+	task_trip = {}
 	var sad_arrival := went_sad
 	went_sad = false
 	var from_door := door_trip
@@ -432,9 +514,11 @@ func _ready() -> void:
 	var from_boss := String(_BOSS_GATE.trip)
 	var from_law := String(_LAW_DOORS.trip)
 	var from_sell := String(_SELL_DOORS.trip)
+	var from_proto := String(_PROTO_DOORS.trip)
 	var restoring := reload_resume()
+	_VISIT.check(_scene_path())
 	var visiting := ToonSocial.visit_on
-	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != ""
+	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != "" or from_proto != ""
 	from_toontorial = false
 	teleport_in = false
 	portal_in = false
@@ -467,7 +551,12 @@ func _ready() -> void:
 	_COURSE_RUN.trip = ""
 	_boss_trip = from_boss
 	_BOSS_GATE.trip = ""
-	if not restoring and not arriving and not logging_in and not incoming and not _tasks.in_playground:
+	var scene_path := _scene_path()
+	var hood_here := _PLACES.hood_for_scene(scene_path)
+	if hood_here == 0 and not scene_path.is_empty():
+		hood_here = _PLACES.hood_for_file(scene_path.get_file())
+	var on_playground := _PLACES.is_playground(hood_here)
+	if not restoring and not arriving and not logging_in and not incoming and not _tasks.in_playground and not on_playground:
 		queue_free()
 		return
 	var trip: Dictionary = {}
@@ -475,12 +564,20 @@ func _ready() -> void:
 		trip = _LINKS.take()
 	_active = true
 	_hood = _current_hood()
+	var boss_intro := _boss_intro_scene()
+	_spawn(arriving or logging_in or from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not boss_intro))
 	_SHOP.prepare(get_parent(), _hood)
 	_PET.prepare(get_parent(), _hood)
 	_KART.prepare(get_parent())
 	_HALL.prepare(get_parent())
 	_LIB.prepare(get_parent())
 	_place_mailbox()
+	if _VISIT.visiting():
+		var guest := _GUEST.new()
+		guest.name = "EstateGuest"
+		add_child(guest)
+	elif _VISIT.is_home(_scene_path()):
+		preload("res://scenes/estate/estate_host.gd").open(get_tree())
 	if _PLACES.is_house(_scene_path()):
 		_SURFACES.apply(get_parent())
 		preload("res://scenes/interiors/house_furniture.gd").place(get_parent())
@@ -491,6 +588,7 @@ func _ready() -> void:
 			editor.open_house(self)
 	_TELLER.prepare(get_parent())
 	_HQ.prepare(get_parent())
+	_STREET_CLERK.place(get_parent())
 	_paint_interior()
 	var window := get_tree().root
 	if _BLDG.street_zone(_scene_path()) != 0:
@@ -501,7 +599,6 @@ func _ready() -> void:
 		window.close_requested.connect(_keep_quests)
 	_quiet_fly_camera()
 	_collect_tunnels(get_parent())
-	_spawn(arriving or logging_in or from_factory == "in" or from_office == "in" or from_course == "in" or from_boss == "in")
 	if _player != null and _is_sad():
 		_player.set_sad(true)
 	_ready_hud()
@@ -518,7 +615,7 @@ func _ready() -> void:
 		_minigolf = null
 	# setFactoryInteriorZone. The exterior doors close, then enterTeleportIn
 	# plays on the factory floor. The toon does not ride the interior car.
-	if from_factory == "in" or from_office == "in" or from_course == "in" or from_boss == "in":
+	if from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()) or (from_proto != "" and from_portal):
 		await _portal_in()
 		if sad_arrival:
 			await _death_ack()
@@ -556,6 +653,8 @@ func _ready() -> void:
 			await _settle_kart_exit()
 		if from_hq == "out":
 			await _settle_hq_exit()
+		if from_bldg == "out" and _BLDG.street_zone(_scene_path()) == 0:
+			await _settle_building_exit()
 		_fade_in()
 		_DOORS.play_close(self)
 		if sad_arrival:
@@ -586,13 +685,17 @@ func _ready() -> void:
 			_tasks.note_hood(_hood)
 	if arriving or logging_in:
 		if from_portal:
+			if not task_stop.is_empty():
+				await _stand_at_task(task_stop)
 			await _portal_in()
-		elif _scene_path().ends_with("bossbot_ceo.tscn"):
-			# The introduction is already playing. The hole would leave them
-			# hidden while the camera looks at the elevator.
+		elif _boss_intro_scene():
+			# The department introduction is already playing. A teleport hole
+			# would hide the toon and pull the camera off the elevator.
 			_fade_in()
 			if _player != null:
 				_player.visible = true
+			_locked = true
+			return
 		else:
 			_fade_in()
 			await _pop_up()
@@ -600,6 +703,12 @@ func _ready() -> void:
 		if _player != null:
 			_player.set_sad(true)
 		await _death_ack()
+	if _boss_intro_scene():
+		_fade_in()
+		if _player != null:
+			_player.visible = true
+		_locked = true
+		return
 	_locked = false
 	_place_camera()
 
@@ -618,6 +727,7 @@ func _keep_quests() -> void:
 
 
 func _process(delta: float) -> void:
+	_show_self()
 	_follow_disguise(delta)
 	if not _active or _player == null:
 		return
@@ -652,7 +762,7 @@ func _process(delta: float) -> void:
 		return
 	# Physics stops while a movie holds the toon. Publish a stand so the last
 	# walk does not keep playing on everyone else's screen.
-	if _locked and _remotes != null and not _through_door:
+	if _locked and _remotes != null and not _through_door and not _party_playing():
 		var stuck_anim := _remotes.published_anim()
 		var racing := get_parent().get_node_or_null("SpeedwayRacing")
 		var boarding := racing != null and racing.has_method("holds_camera") and bool(racing.call("holds_camera"))
@@ -699,6 +809,17 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var place := get_parent()
+	if place != null and not bool(place.get_meta("street_ready", true)):
+		# Toontown Central and Donald's Dock fold their own blocks and never
+		# pump that queue. Keep folding here or the toon stays planted.
+		var geom := place.get_node_or_null("Geometry")
+		if geom != null and geom.has_method("pump_street"):
+			geom.call("pump_street")
+		if not bool(place.get_meta("street_ready", true)):
+			if _body != null:
+				_body.velocity = Vector3.ZERO
+			return
 	if _squish_left > 0.0:
 		_squish_left = maxf(_squish_left - delta, 0.0)
 		if _body != null:
@@ -752,13 +873,48 @@ func _unhandled_input(event: InputEvent) -> void:
 	_steer_camera(event)
 	if _filming or _locked:
 		return
+	if _battle_hold:
+		return
 	if _book != null and _tasks != null and _tasks.book_ready() and _book_hotkey(event):
 		_book.toggle_hotkey()
+		get_viewport().set_input_as_handled()
+		return
+	if _KEYS.event_is(event, "run"):
+		_UI_SETTINGS.set_run_on(not _UI_SETTINGS.run_on())
+		_note_run()
+		get_viewport().set_input_as_handled()
+		return
+	if _KEYS.event_is(event, "camera") and Engine.get_process_frames() - _cam_follow_frame <= 2:
+		var back := event is InputEventKey and (event as InputEventKey).shift_pressed
+		_set_cam_view(_cam_view + (-1 if back else 1))
 		get_viewport().set_input_as_handled()
 		return
 	if _map != null and _map_hotkey(event):
 		_map.call("toggle")
 		get_viewport().set_input_as_handled()
+
+
+## A short line near the bottom of the screen, so the key never leaves anyone guessing.
+func _note_run() -> void:
+	if _run_note == null or not is_instance_valid(_run_note):
+		_run_note = Label.new()
+		_run_note.name = "RunNote"
+		_run_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hud().add_child(_run_note)
+	if _run_fade != null and _run_fade.is_valid():
+		_run_fade.kill()
+	var view := get_viewport().get_visible_rect().size
+	ToonGui.style_label(_run_note, Color(1, 1, 1), maxi(int(view.y * 0.034), 14), Color(0, 0, 0, 0.9), 6)
+	_run_note.text = "Run On" if _UI_SETTINGS.run_on() else "Run Off"
+	_run_note.size = Vector2(view.x * 0.3, view.y * 0.06)
+	_run_note.position = Vector2(view.x * 0.35, view.y * 0.8)
+	_run_note.modulate.a = 1.0
+	_run_note.visible = true
+	_run_fade = _run_note.create_tween()
+	_run_fade.tween_interval(_RUN_NOTE_SECONDS)
+	_run_fade.tween_property(_run_note, "modulate:a", 0.0, 0.3)
+	_run_fade.tween_callback(_run_note.hide)
 
 
 func _peek_hotkey(event: InputEvent) -> bool:
@@ -855,6 +1011,7 @@ func show_popup(message: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.position = Vector2(panel.size.x * 0.1, panel.size.y * 0.1)
 	label.size = Vector2(panel.size.x * 0.8, panel.size.y * 0.48)
+	ToonGui.settle(label, Vector2(panel.size.x * 0.8, panel.size.y * 0.48))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), int(panel.size.y * 0.075), Color(0, 0, 0, 0), 0)
 	panel.add_child(label)
@@ -893,15 +1050,16 @@ func _close_popup() -> void:
 func _on_phrase(text: String) -> void:
 	var chat := _hud().get_node_or_null("SpeedChat")
 	_line_kind = "plus"
-	if chat != null and bool(chat.get("phrase_is_speedchat")):
+	var from_menu := chat != null and bool(chat.get("phrase_is_speedchat"))
+	if from_menu:
 		_line_kind = "speed"
 	say_line(text)
 	_line_kind = ""
-	if chat != null and int(chat.get("said_trick")) >= 0:
-		var pet := get_parent().get_node_or_null("Doodle")
-		if pet != null:
-			pet.call("ask_trick", int(chat.get("said_trick")))
+	var trick := int(chat.get("said_trick")) if chat != null else -1
+	if trick >= 0:
 		chat.set("said_trick", -1)
+	if from_menu and _body != null:
+		_DOODLE.hear(get_parent(), _body, text, trick)
 
 
 func say_line(text: String, seconds: float = -1.0) -> void:
@@ -963,6 +1121,10 @@ func _boss_camera() -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
+	# Only the four boss rooms have a VpShow or BossRounds. Searching every
+	# other place for them each frame cost about 3 ms in Toontown Central.
+	if not (String(host.name) in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]):
+		return false
 	# The VP movie writes this same camera. Leaving the orbit on top of it
 	# snaps every introduction shot back to the toon.
 	var show := host.find_child("VpShow", true, false)
@@ -1002,6 +1164,8 @@ func _current_hood() -> int:
 	if current != null:
 		scene_path = current.scene_file_path
 	var hood: int = _PLACES.hood_for_scene(scene_path)
+	if hood == 0 and not scene_path.is_empty():
+		hood = _PLACES.hood_for_file(scene_path.get_file())
 	if hood == 0 and _tasks != null:
 		hood = _tasks.last_hood
 	if hood == 0:
@@ -1014,6 +1178,37 @@ func hold_for_battle(held: bool) -> void:
 	if not held or _player == null:
 		return
 	_player.set_locomotion(0.0, false, false, 0.0)
+	# Everyone else would keep seeing the last steps the toon took.
+	if _remotes != null and _remotes.published_anim() in ["walk", "run", "reverse", "turn", "jump", "sad-walk"]:
+		_remotes.note(_heading, 0.0, false, false, false)
+
+
+func held_for_battle() -> bool:
+	return _battle_hold
+
+
+## A held toon that something else is walking, like the Field Office maze.
+func walk_held(speed: float, delta: float) -> void:
+	if _player == null:
+		return
+	_player.set_locomotion(speed, false, false, delta)
+	if _remotes != null:
+		_remotes.note(_heading, speed, false, false, false)
+
+
+func show_laff_meter(shown: bool) -> void:
+	if _meter != null:
+		_meter.visible = shown
+
+
+func show_street_buttons(shown: bool) -> void:
+	if _book != null:
+		_book.set_corner_button(shown)
+	if _map != null and _map.has_method("set_corner_button"):
+		_map.call("set_corner_button", shown)
+	var tracker := _hud().get_node_or_null("TaskTracker")
+	if tracker != null and tracker.has_method("hold_for_battle"):
+		tracker.call("hold_for_battle", not shown)
 
 
 func battle_busy() -> bool:
@@ -1039,6 +1234,61 @@ func battle_hp() -> Vector2i:
 	if _loadout == null:
 		return Vector2i(ToonLoadout.START_HP, ToonLoadout.START_HP)
 	return Vector2i(_loadout.hp, _loadout.max_hp)
+
+
+## A Cog building, facility, or boss door. Shops never ask. Empty means it is safe
+## to walk in.
+## Laff at a fifth of the meter, or no sound, throw, squirt, or drop.
+## A sad toon is turned away from anything that leads to a Cog fight.
+func confirm_danger(place: String) -> bool:
+	if _is_sad():
+		await tell_too_sad()
+		return false
+	var lines := _danger_lines(place)
+	if lines.is_empty():
+		return true
+	var was_locked := _locked
+	_locked = true
+	var going := await _yes_no(lines)
+	if is_inside_tree():
+		_locked = was_locked
+	return going
+
+
+func tell_too_sad() -> void:
+	var was_locked := _locked
+	_locked = true
+	await _death_ack(_TOO_SAD)
+	if is_inside_tree():
+		_locked = was_locked
+
+
+func _danger_lines(place: String) -> PackedStringArray:
+	if _loadout == null or _loadout.max_hp <= 0:
+		return PackedStringArray()
+	var low := _loadout.hp > 0 and _loadout.hp * 5 <= _loadout.max_hp
+	var bare := _no_damage_gags()
+	if not low and not bare:
+		return PackedStringArray()
+	var lines := PackedStringArray()
+	if low:
+		lines.append("Your laff is very low.")
+	if bare:
+		lines.append("You have no gags that can damage a cog.")
+	lines.append("Go into %s anyway?" % place)
+	return lines
+
+
+func _no_damage_gags() -> bool:
+	if _loadout == null:
+		return false
+	for track in [3, 4, 5, 6]:
+		if not _loadout.track_open(track):
+			continue
+		for level in ToonLoadout.LEVEL_COUNT:
+			if _loadout.count_of(track, level) > 0:
+				return false
+	return true
 
 
 func battle_loadout() -> ToonLoadout:
@@ -1117,6 +1367,9 @@ func _arrival_spot() -> Dictionary:
 	var sell: Dictionary = _SELL_DOORS.arrival(get_parent())
 	if not sell.is_empty():
 		return {"point": _snap_drop(sell["point"]), "heading": float(sell["heading"])}
+	var proto: Dictionary = _PROTO_DOORS.arrival(get_parent())
+	if not proto.is_empty():
+		return {"point": _snap_drop(proto["point"]), "heading": float(proto["heading"])}
 	var scene_path := _scene_path()
 	if _factory_trip != "":
 		var ride: Dictionary = _FACTORY.arrival(get_parent(), _factory_entrance, _factory_trip == "in")
@@ -1181,9 +1434,10 @@ func _arrival_spot() -> Dictionary:
 		return _estate_door_drop()
 	if _hood == _PLACES.ESTATE:
 		return _estate_drop()
-	if _PLACES.is_playground(_hood):
+	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
-		# which picks one of that playground's drop points at random.
+		# which picks one of that hood's drop points at random. Sellbot HQ
+		# has six of them around the courtyard.
 		var choice: Dictionary = _PLACES.random_drop(_hood)
 		var spot: Vector3 = choice["point"]
 		return {"point": _snap_drop(spot), "heading": float(choice["heading"])}
@@ -1204,7 +1458,14 @@ func _scene_path() -> String:
 	return ""
 
 
+func _boss_intro_scene() -> bool:
+	var path := _scene_path()
+	return path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn") or path.ends_with("protobot_crd.tscn")
+
+
 func _own_home() -> bool:
+	if _VISIT.visiting():
+		return false
 	var slot := clampi(ToonRoster.selected_index(), 0, 5)
 	return _scene_path().ends_with("house_interior_%d.tscn" % slot)
 
@@ -1231,7 +1492,7 @@ func _estate_door_drop() -> Dictionary:
 	var house := _DOORS.find_house(get_parent(), _estate_slot())
 	if house == null:
 		return _estate_drop()
-	var origin := _DOORS.find_origin(house)
+	var origin := _DOORS.find_anchor(house)
 	if origin == null:
 		return _estate_drop()
 	var drop: Dictionary = _DOORS.outside_drop(house, origin)
@@ -1271,6 +1532,9 @@ func _try_bank() -> void:
 	if not _bank_ready:
 		return
 	_bank_ready = false
+	if _VISIT.visiting():
+		_GUEST.notice(self, "Sorry, this is not your bank.")
+		return
 	_locked = true
 	_body.velocity = Vector3.ZERO
 	_use_bank(bank)
@@ -1438,6 +1702,9 @@ func _use_closet(closet: Node3D) -> void:
 	var book := _WARDROBE.new() as Control
 	book.name = "Wardrobe"
 	_hud().add_child(book)
+	if _VISIT.visiting():
+		book.set("trying", true)
+		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
 	var style := ToonRoster.selected_style()
 	var camera_yaw := _cam_yaw
@@ -1898,13 +2165,32 @@ func _try_fishing() -> void:
 	var session := _CAST.new()
 	session.open(_player, _camera, spot, _body.global_position, _heading)
 	add_child(session)
+	# The bigger Exit button of Handheld Mode takes the book button's corner.
+	if _book != null and _UI_SETTINGS.handheld_on():
+		_book.set_corner_button(false)
 	await session.finished
 	if not is_inside_tree():
 		return
 	_casting = false
 	_locked = false
 	if _book != null:
+		if _UI_SETTINGS.handheld_on():
+			_book.set_corner_button(true)
 		_book.refresh_jar()
+
+
+## host.find_children, remembered for two seconds per place. The playground
+## has thousands of nodes, so a fresh search every physics step was the
+## biggest cost in Toontown Central.
+func _find_cached(host: Node, pattern: String, type: String) -> Array:
+	var key := "%s|%s" % [pattern, type]
+	var now := Time.get_ticks_msec()
+	var entry: Dictionary = _scan_cache.get(key, {})
+	if int(entry.get("host", 0)) == host.get_instance_id() and now - int(entry.get("at", 0)) < 2000:
+		return entry["nodes"]
+	var found := host.find_children(pattern, type, true, false)
+	_scan_cache[key] = {"host": host.get_instance_id(), "at": now, "nodes": found}
+	return found
 
 
 func _nearest_shore() -> Node3D:
@@ -1915,7 +2201,9 @@ func _nearest_shore() -> Node3D:
 	var best_gap := INF
 	# Each shore is named FishingShore. A second one is renamed FishingShore2,
 	# so an exact search only ever found the dock by Toon HQ.
-	for node in host.find_children("FishingShore*", "Node3D", true, false):
+	for node in _find_cached(host, "FishingShore*", "Node3D"):
+		if not is_instance_valid(node):
+			continue
 		var spot := node as Node3D
 		if spot == null or not spot.has_meta("heading") or not spot.is_visible_in_tree():
 			continue
@@ -1954,7 +2242,9 @@ func _nearest_fisherman() -> Node3D:
 		return null
 	var best: Node3D = null
 	var best_gap := _FISHER_REACH
-	for node in host.find_children("Fishermen", "StaticBody3D", true, false):
+	for node in _find_cached(host, "Fishermen", "StaticBody3D"):
+		if not is_instance_valid(node):
+			continue
 		var body := node as Node3D
 		if body == null or not body.is_visible_in_tree():
 			continue
@@ -2044,10 +2334,9 @@ func _glide_fish_camera(weight: float, from: Vector3, at: Vector3, look: Vector3
 
 
 func _try_clerk() -> void:
-	if _body == null or not _PLACES.is_gag_shop(_scene_path()):
-		_clerk_ready = true
+	if _body == null:
 		return
-	var clerk := _nearest_clerk()
+	var clerk := _nearest_clerk() if _PLACES.is_gag_shop(_scene_path()) else _street_clerk()
 	if clerk == null:
 		_clerk_ready = true
 		return
@@ -2250,6 +2539,7 @@ func _try_officer() -> void:
 			_end_hq_movie()
 			return
 		_tasks.choose_track(choosing, track)
+		_after_track_choice()
 		if _book != null:
 			_book.refresh_tasks()
 		await _speak_pages(actor, _tasks.after_pages(choosing))
@@ -2345,6 +2635,7 @@ func _try_quest_npc() -> void:
 			_say_clerk(actor, "Come back when you have decided.", 1.5)
 			return
 		_tasks.choose_track(quest_id, track)
+		_after_track_choice()
 		if _book != null:
 			_book.refresh_tasks()
 		await _speak_pages(actor, _tasks.after_pages(quest_id))
@@ -2573,7 +2864,38 @@ func _quest_laff() -> int:
 	return mini(total, 137)
 
 
+## The journal fills the saved laff meter. The Toon being played has its own copy.
+func _task_heal() -> void:
+	if _loadout == null or _loadout.hp >= _loadout.max_hp:
+		return
+	_loadout.set_hp(_loadout.max_hp, _loadout.max_hp)
+	_loadout.save()
+	ToonNet.set_battle_laff(_loadout.hp, _loadout.max_hp)
+
+
+## A choice made up for later opens its track at once.
+func _after_track_choice() -> void:
+	_task_heal()
+	var track := _tasks.take_makeup_track()
+	if track >= 0 and _loadout != null:
+		_loadout.set_gag(track, 0, _loadout.count_of(track, 0), true)
+		_loadout.save()
+
+
+## DeliverGagQuest. The gags that were asked for come out of the pouch.
+func _hand_over_gags(card: Dictionary) -> void:
+	if _loadout == null or String(card.get("kind", "")) != ToonTasks.GAG:
+		return
+	var track := int(card.get("gag_track", 0))
+	var level := int(card.get("gag_level", 0))
+	for index in int(card.get("goal", 1)):
+		_loadout.spend_gag(track, level)
+	_loadout.save()
+
+
 func _grant_task_reward(card: Dictionary, paid: int) -> void:
+	_hand_over_gags(card)
+	_task_heal()
 	var laff := int(card.get("laff", 0))
 	var carry := int(card.get("carry", 0))
 	var beans := int(card.get("beans", 0))
@@ -2789,6 +3111,18 @@ func _nearest_officer() -> Node3D:
 	return best
 
 
+## The gag seller beside a street's Toon HQ, when the toon is in front of them.
+func _street_clerk() -> Node3D:
+	var clerk := get_tree().get_first_node_in_group(_STREET_CLERK.GROUP) as Node3D
+	if clerk == null or not get_parent().is_ancestor_of(clerk):
+		return null
+	var center := clerk.global_position + _clerk_forward(clerk) * _CLERK_FORWARD
+	var offset := center - _body.global_position
+	if absf(offset.y) > 4.0 or Vector2(offset.x, offset.z).length() > _STREET_CLERK.REACH:
+		return null
+	return clerk
+
+
 func _nearest_clerk() -> Node3D:
 	var host := get_parent()
 	if host == null:
@@ -2884,7 +3218,7 @@ func _say_clerk(actor: Node3D, text: String, seconds: float) -> void:
 		_hud().add_child(_clerk_line)
 	ToonGui.show_speech(_clerk_label, text, 22)
 	_clerk_line.visible = true
-	ToonSpeech.speak(actor, text)
+	ToonSpeech.npc(actor, text)
 
 
 func _place_clerk_line(delta: float) -> void:
@@ -4051,6 +4385,18 @@ func _building_inside_drop() -> Dictionary:
 	return {"point": _shop_floor(point), "heading": float(drop["heading"])}
 
 
+## A playground's clothing shop has no measured door until prepare_landmarks,
+## which runs after the Toon is placed. This stands them outside it.
+func _settle_building_exit() -> void:
+	await get_tree().physics_frame
+	var drop := _building_outside_drop()
+	var point: Vector3 = drop["point"]
+	if point == Vector3.ZERO or _body == null:
+		return
+	plant(_snap_drop(point), float(drop["heading"]))
+	_body.velocity = Vector3.ZERO
+
+
 func _building_outside_drop() -> Dictionary:
 	var building := _BLDG.find_for_zone(_BLDG.zone)
 	if building == null:
@@ -4081,6 +4427,7 @@ func _enter_house(slot: int) -> void:
 	else:
 		await _walk_into_door(_body.global_position)
 	door_trip = "in"
+	_VISIT.stay()
 	ToonLoading.change_to(_PLACES.house_scene(slot))
 
 
@@ -4091,6 +4438,7 @@ func _leave_house(slot: int) -> void:
 	await _line_up_at_origin(origin)
 	await _walk_into_door(_interior_door_goal(origin))
 	door_trip = "out"
+	_VISIT.stay()
 	ToonLoading.change_to(_PLACES.estate_scene(slot))
 
 
@@ -4190,7 +4538,7 @@ func _right_jamb(frame: Dictionary) -> Vector3:
 	var mouth: Vector3 = frame.get("mouth", _body.global_position)
 	var outward: Vector3 = frame.get("outward", Vector3.ZERO)
 	var side := _door_side(outward)
-	return mouth + side * 1.5 + _flat_out(outward) * 5.0
+	return mouth + side * float(frame.get("side", 1.5)) + _flat_out(outward) * 5.0
 
 
 func _frame_into_heading(frame: Dictionary) -> float:
@@ -4217,7 +4565,7 @@ func _door_side(outward: Vector3) -> Vector3:
 func _into_door(frame: Dictionary) -> Vector3:
 	var mouth: Vector3 = frame.get("mouth", _body.global_position)
 	var outward: Vector3 = frame.get("outward", Vector3.ZERO)
-	var point := mouth - _flat_out(outward) * 2.0 + _door_side(outward) * 1.5
+	var point := mouth - _flat_out(outward) * float(frame.get("deep", 2.0)) + _door_side(outward) * float(frame.get("side", 1.5))
 	point.y = _body.global_position.y
 	return point
 
@@ -4390,6 +4738,33 @@ func wear_lawbot_suit() -> void:
 	_wear_cog_suit(spec)
 
 
+func wear_cashbot_suit() -> void:
+	# putToonInCogSuit for the Chief Financial Officer introduction.
+	if _cog_suit != null:
+		return
+	var spec := _cashbot_suit()
+	spec["dept"] = "m"
+	_wear_cog_suit(spec)
+
+
+func _cashbot_suit() -> Dictionary:
+	var progress := DisguisePage.suit_progress(2)
+	var cog_type := 0
+	if DisguisePage.suit_complete(2):
+		cog_type = clampi(int(progress.get("type", 0)), 0, _CASHBOT_SUITS.size() - 1)
+	var spec: Dictionary = (_CASHBOT_SUITS[cog_type] as Dictionary).duplicate()
+	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
+	return spec
+
+
+## A Protobot disguise, as crd_show.gd puts on the whole group.
+static func protobot_suit(cog_type: int, level: int) -> Dictionary:
+	var spec: Dictionary = (_PROTOBOT_SUITS[clampi(cog_type, 0, _PROTOBOT_SUITS.size() - 1)] as Dictionary).duplicate()
+	spec["dept"] = "p"
+	spec["level"] = maxi(level, 1)
+	return spec
+
+
 func _lawbot_suit() -> Dictionary:
 	var progress := DisguisePage.suit_progress(1)
 	var cog_type := 0
@@ -4499,7 +4874,7 @@ func _wear_cog_suit(spec: Dictionary) -> void:
 	head.reparent(head_pos)
 	head.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.2))
 	# The walk pose turns the body back on. Leave it hidden for the whole lobby.
-	_player.disguised = true
+	_player.wear_disguise()
 	for child in _player.get_children():
 		if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
 			child.visible = false
@@ -4514,7 +4889,7 @@ func _wear_cog_suit(spec: Dictionary) -> void:
 	_cache_eye_height()
 	if _nametags != null:
 		var card := "%s\n%s\nLevel %d" % [_player.name, String(spec["name"]), int(spec["level"])]
-		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3)
+		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3, head)
 	_follow_disguise(0.0)
 
 
@@ -4541,6 +4916,11 @@ func _suit_chain_scale(joint: Node3D, suit: Node) -> float:
 func _follow_disguise(delta: float) -> void:
 	if _cog_suit == null or not is_instance_valid(_cog_suit) or _body == null or _player == null:
 		return
+	if _locked:
+		var host := get_parent()
+		var show := host.find_child("VpShow", true, false) if host != null else null
+		if show != null and show.has_method("holds_camera") and bool(show.call("holds_camera")):
+			return
 	# The suit rides the body. look_at was flipping it against the walk cycle.
 	_cog_suit.position = Vector3.ZERO
 	_cog_suit.rotation = Vector3(0.0, deg_to_rad(_shown_heading), 0.0)
@@ -4594,8 +4974,102 @@ func teleport_to_hood(hood: int, remember := true) -> void:
 	ToonLoading.change_to(_PLACES.scene_for(hood))
 
 
+func teleport_to_scene(path: String, point: Vector3, heading: float, hood: int) -> void:
+	if _is_sad():
+		return
+	if not await _play_teleport_out():
+		return
+	portal_in = true
+	teleport_in = true
+	ToonSocial.visit_on = true
+	ToonSocial.visit_scene = path
+	ToonSocial.visit_point = point
+	ToonSocial.visit_heading = heading
+	if _tasks != null:
+		_tasks.note_hood(hood)
+	ToonLoading.change_to(path)
+
+
+## The Teleport button on a ToonTask. The jellybeans are paid as the hole is
+## thrown, and given back if the Toon could not leave.
+## The last Cog of a building is beaten. The toon jumps into the hole here and out of
+## it at the other end. The caller changes the place.
+func leave_by_hole() -> void:
+	for _frame: int in 180:
+		if not battle_busy():
+			break
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if await _play_teleport_out():
+		_player.visible = false
+		portal_in = true
+
+
+func teleport_to_task(trip: Dictionary) -> void:
+	if _is_sad() or _portaling:
+		return
+	var cost := int(trip.get("cost", 0))
+	if not _BEANS.take_beans(cost):
+		return
+	if not await _play_teleport_out():
+		_BEANS.add_beans(cost)
+		return
+	portal_in = true
+	teleport_in = true
+	task_trip = trip
+	if _tasks != null:
+		_tasks.note_hood(int(trip["hood"]))
+	ToonLoading.change_to(String(trip["scene"]))
+
+
+## Lands on the sidewalk, facing the door. The Toon is still hidden here.
+func _stand_at_task(trip: Dictionary) -> void:
+	_locked = true
+	await get_tree().physics_frame
+	var kind := String(trip.get("kind", ""))
+	var drop := {}
+	if kind == "hall":
+		drop = _hall_outside_drop()
+	elif kind == "library":
+		drop = _library_outside_drop()
+	elif kind == "hq":
+		_HQ.door_index = 0
+		drop = _hq_outside_drop()
+	else:
+		_BLDG.zone = int(trip.get("zone", 0))
+		drop = _building_outside_drop()
+	var point: Vector3 = drop["point"]
+	if point == Vector3.ZERO:
+		return
+	place_at(point, float(drop["heading"]))
+	# These two measure the front wall over a few frames, then stand clear of it.
+	if kind == "hall":
+		await _settle_hall_exit()
+	elif kind == "library":
+		await _settle_library_exit()
+	if _body != null:
+		place_at(_body.global_position, wrapf(_heading + 180.0, -180.0, 180.0))
+
+
+func facing() -> float:
+	return _heading
+
+
+func place_at(point: Vector3, heading: float) -> void:
+	if _body == null:
+		return
+	_body.velocity = Vector3.ZERO
+	_body.global_position = point
+	_heading = heading
+	_home = _body.global_position
+	_home_heading = heading
+	if _player != null:
+		_face(_player, heading)
+
+
 ## DeathForceAcknowledge. The laff meter sits on the left of the card at 0.
-func _death_ack() -> void:
+func _death_ack(text := _DEATH_ACK) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 80
 	_hud().add_child(layer)
@@ -4616,7 +5090,7 @@ func _death_ack() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(frame)
 	var message := Label.new()
-	message.text = _DEATH_ACK
+	message.text = text
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4647,9 +5121,10 @@ func _death_ack() -> void:
 	ToonGui.place(message, view, 0.12, 0.12, 1.45, 0.7)
 	ToonGui.place(button, view, 0.0, -0.38, 0.13, 0.13)
 	var monkey := style.species() == "p"
-	var meter_x := -0.46 if monkey else -0.48
+	# The card is wider than the original, so the meter sits farther out, clear of the words.
+	var meter_x := -0.80 if monkey else -0.82
 	var meter_px := view.y * (0.085 if monkey else 0.1)
-	meter.place(Vector2(view.x * 0.5 + meter_x * view.y * 0.5, view.y * 0.5 - (-0.035) * view.y * 0.5), meter_px)
+	meter.place(Vector2(view.x * 0.5 + meter_x * view.y * 0.5, view.y * 0.5 - 0.1 * view.y * 0.5), meter_px)
 	await button.pressed
 	if is_instance_valid(layer):
 		layer.queue_free()
@@ -4963,6 +5438,8 @@ func _walk(delta: float) -> void:
 		speed = FORWARD_SPEED
 	elif reversing:
 		speed = -REVERSE_SPEED
+	if speed > 0.0 and _UI_SETTINGS.run_on() and not _is_sad():
+		speed *= RUN_BOOST
 	speed *= MagicWords.run_scale()
 	var forward := _forward(move_heading)
 	_body.velocity.x = forward.x * speed
@@ -5030,11 +5507,13 @@ func _place_mailbox() -> void:
 	var box = _MAILBOX.new()
 	box.name = "Mailbox"
 	house.add_child(box)
-	# phase_5.5 mailboxHouse sits at house-local (19, -4, 0), heading 90.
-	# Y-up turns that into (19, 0, 4).
-	box.position = Vector3(19.0, 0.0, 4.0)
-	box.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	# phase_5.5 mailboxHouse sits at house-local (19, -4, 0), heading 90. The
+	# house keeps its own Z-up numbers and the mailbox model stands along Y,
+	# so it is stood up first and turned after.
+	box.position = Vector3(19.0, -4.0, 0.0)
+	box.basis = Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5) * Basis(Vector3(1.0, 0.0, 0.0), PI * 0.5)
 	box.build()
+	box.global_position = _snap_drop(box.global_position)
 	_mail_box = box
 
 
@@ -5051,6 +5530,9 @@ func _try_mailbox() -> void:
 		_mail_ready = false
 		return
 	_mail_ready = false
+	if _VISIT.visiting():
+		_GUEST.notice(self, "Sorry, this is not your mailbox.")
+		return
 	_locked = true
 	_body.velocity = Vector3.ZERO
 	if _player != null:
@@ -5166,15 +5648,160 @@ func _place_camera() -> void:
 	# behind, looking level. A drag rides that same sphere, so the default
 	# view grows with a tall toon and stays put for a short one.
 	var feet := _player.global_position
+	var now := Time.get_ticks_usec()
+	var step := clampf(float(now - _cam_tick) / 1000000.0, 0.0, 0.1)
+	_cam_tick = now
+	# A walking toon only moves on a physics tick. Easing on every drawn frame
+	# slid the camera up a slope between those moves, so the toon and the name
+	# card shook. Ease once per tick and all three move together.
+	var frame := Engine.get_physics_frames()
+	var ticks := clampi(frame - _cam_frame, 0, 6)
+	_cam_frame = frame
+	if _active and not _locked and not _portaling and not _filming:
+		step = float(ticks) / float(Engine.physics_ticks_per_second)
+	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
+		# A teleport, a new place or a long fall: no easing.
+		_cam_feet_y = feet.y
+	else:
+		_cam_feet_y = lerpf(_cam_feet_y, feet.y, 1.0 - exp(-12.0 * step))
+	feet.y = _cam_feet_y
 	var orbit := _heading + _cam_yaw
 	var forward := _forward(orbit)
 	var target := feet + Vector3(0.0, _eye_height, 0.0)
-	var distance := 9.0 * (_eye_height / 3.0) * _cam_distance
-	var pitch := deg_to_rad(_cam_pitch)
+	_cam_follow_frame = Engine.get_process_frames()
+	if _cam_view == _CAM_EYES:
+		_look_through_eyes(target, forward)
+		return
+	var seat := _CAM_VIEWS[_cam_view]
+	var grown := _eye_height / 3.0
+	var spot := Vector3(seat.x * grown, seat.y * grown, seat.z)
+	var flat := Vector2(spot.x, spot.y).length()
+	# A seat off to one side or in front swings the same orbit around.
+	forward = _forward(orbit + rad_to_deg(atan2(spot.x, -spot.y)))
+	var distance := spot.length() * _cam_distance
+	var pitch := clampf(deg_to_rad(_cam_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
+	_rise_over_maze(target, forward)
+	_keep_camera_inside(target)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
+
+
+## The Test Chamber's maze is seen from above, or the walls would fill the picture.
+func _rise_over_maze(target: Vector3, forward: Vector3) -> void:
+	var host := get_parent()
+	if host == null or host.name != &"ProtobotChamber":
+		return
+	var up := float(host.get_node("Geometry").call("maze_view", -target.z))
+	if up > 0.0:
+		var seat := target - forward * 13.0 + Vector3(0.0, 17.0, 0.0)
+		# The walls over the two doorways are 4 units thick, and only as far as this.
+		seat.z = clampf(seat.z, -260.5, -173.5)
+		_camera.global_position = _camera.global_position.lerp(seat, up)
+
+
+## The VP's cage hangs right by a wall. A toon throwing pies from there has it
+## at their back, and the camera ended up inside it, looking at nothing. A toon
+## who has just come in has the front door at their back in the same way.
+func _keep_camera_inside(target: Vector3) -> void:
+	var host := get_parent()
+	if host == null or _body == null:
+		return
+	var in_yard: bool = _PLACES.is_estate(host.scene_file_path)
+	# A farm street shop is solid from the inside too, and a toon who has
+	# just come out has one at their back.
+	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn", "pitchfork_place.tscn"]
+	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and host.name != &"ProtobotBlueprint" and host.name != &"ProtobotWorks" and host.name != &"ProtobotChamber" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
+		return
+	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
+	var skip: Array[RID] = [_body.get_rid()]
+	if on_farm:
+		# Lamps, trees and fences are one body. Passing one should not tug the camera.
+		var street := host.get_node_or_null("Geometry/StreetSolid") as CollisionObject3D
+		if street != null:
+			skip.append(street.get_rid())
+	if host.name == &"ProtobotChamber":
+		var maze := host.get_node("Geometry").call("camera_skips") as CollisionObject3D
+		if maze != null:
+			skip.append(maze.get_rid())
+	query.exclude = skip
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	if on_farm and not (hit["collider"] is StaticBody3D):
+		return
+	# Out in the yard only the house counts. A tree or a flower bed passing
+	# behind the toon should not tug the camera.
+	if in_yard and not _part_of_house(hit["collider"] as Node):
+		return
+	var out := _camera.global_position - target
+	var room := maxf(target.distance_to(hit["position"] as Vector3) - 0.6, 1.0)
+	_camera.global_position = target + out.normalized() * minf(room, out.length())
+
+
+func _part_of_house(node: Node) -> bool:
+	while node != null:
+		if String(node.name).begins_with("esHouse_"):
+			return true
+		node = node.get_parent()
+	return false
+
+
+func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
+	var tilt := deg_to_rad(_cam_pitch)
+	_camera.global_position = eyes + forward * _CAM_VIEWS[_CAM_EYES].y
+	_camera.look_at(_camera.global_position + forward * cos(tilt) - Vector3(0.0, sin(tilt), 0.0), Vector3.UP)
+	_camera.cull_mask &= ~_SELF_LAYER
+	# A hat or a gag picked up since then has to go too.
+	_self_tick -= 1
+	if not _self_hidden or _self_tick <= 0:
+		_self_hidden = true
+		_self_tick = 20
+		_move_self(_body, true)
+
+
+## Everyone else still sees the toon. Only this camera stops drawing it, and
+## only while it is behind the toon's eyes, so battles and movies show it.
+func _show_self() -> void:
+	if not _self_hidden or _camera == null:
+		return
+	_camera.cull_mask |= _SELF_LAYER
+	if _cam_view != _CAM_EYES:
+		_self_hidden = false
+		_move_self(_body, false)
+
+
+func _move_self(node: Node, hidden: bool) -> void:
+	if node == null:
+		return
+	if node is VisualInstance3D:
+		var visual := node as VisualInstance3D
+		if hidden and visual.layers != _SELF_LAYER:
+			visual.set_meta("seen_layers", visual.layers)
+			visual.layers = _SELF_LAYER
+		elif not hidden and visual.layers == _SELF_LAYER:
+			visual.layers = int(visual.get_meta("seen_layers", 1))
+			visual.remove_meta("seen_layers")
+	for child in node.get_children():
+		_move_self(child, hidden)
+
+
+func _set_cam_view(index: int) -> void:
+	_cam_view = posmod(index, _CAM_VIEWS.size())
+	_cam_yaw = 0.0
+	_right_yaw = 0.0
+	_cam_pitch = _CAM_PITCH_HOME
+	_cam_distance = 1.0
+
+
+func _tilt_camera(amount: float) -> void:
+	if _cam_view == _CAM_EYES:
+		_cam_pitch = clampf(_cam_pitch + amount, -_CAM_EYES_PITCH, _CAM_EYES_PITCH)
+	else:
+		_cam_pitch = clampf(_cam_pitch + amount, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
 
 
 func _stick_look(delta: float) -> void:
@@ -5182,7 +5809,7 @@ func _stick_look(delta: float) -> void:
 	if look.length_squared() < 0.0001:
 		return
 	var yaw := -look.x * 110.0 * delta
-	_cam_pitch = clampf(_cam_pitch + look.y * 70.0 * delta, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
+	_tilt_camera(look.y * 70.0 * delta)
 	var steering := _KEYS.held("forward") or _KEYS.held("back")
 	if _KEYS.aim_held() and steering:
 		if not _cam_steering:
@@ -5237,7 +5864,7 @@ func _steer_camera(event: InputEvent) -> void:
 			return
 		var yaw := -motion.relative.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
-		_cam_pitch = clampf(_cam_pitch + motion.relative.y * 0.1, _CAM_PITCH_MIN, _CAM_PITCH_MAX)
+		_tilt_camera(motion.relative.y * 0.1)
 		var steering := _KEYS.held("forward") or _KEYS.held("back")
 		if right and steering:
 			# Forward and back keep the camera behind the toon and follow the drag.
@@ -5602,13 +6229,14 @@ func _try_tunnel() -> void:
 		if gap < best_gap:
 			best_gap = gap
 			best = i
-	# HoodMgr listens for enter on the sphere, not overlap. Coming out of the
-	# shaft leaves the toon on the sidewalk, and the trip cannot start again
-	# until they have stepped clear and walked back in.
+	# HoodMgr listens for enter on the sphere, not overlap, and not for which
+	# way the toon is facing. Coming out of the shaft leaves them on the
+	# sidewalk, and the trip cannot start again until they have stepped clear.
+	# Backing in is still an enter.
 	if best < 0:
 		_tunnel_ready = true
 		return
-	if not _tunnel_ready or not _KEYS.held("forward"):
+	if not _tunnel_ready or not (_KEYS.held("forward") or _KEYS.held("back")):
 		return
 	_tunnel_ready = false
 	var chosen: Dictionary = _tunnels[best]
@@ -5781,6 +6409,28 @@ func _aim_tunnel_camera(origin: Node3D, cam_from: Vector3, blend: float) -> void
 		_camera.look_at(focus, Vector3.UP)
 
 
+func plant_feet() -> void:
+	if _body == null:
+		return
+	_body.velocity = Vector3.ZERO
+	var space := _body.get_world_3d().direct_space_state
+	if space == null:
+		return
+	var x := _body.global_position.x
+	var z := _body.global_position.z
+	var top := _home.y + 40.0
+	var query := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, _home.y - 40.0, z))
+	query.exclude = [_body.get_rid()]
+	query.collide_with_areas = false
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		_snap_feet()
+		return
+	var point: Vector3 = hit["position"]
+	_body.global_position = Vector3(x, point.y + 0.05, z)
+	_home = _body.global_position
+
+
 func _snap_feet() -> void:
 	var space := _body.get_world_3d().direct_space_state
 	var from := _body.global_position + Vector3(0.0, 2.0, 0.0)
@@ -5822,6 +6472,10 @@ func _walk_tunnels(node: Node) -> void:
 		var from_zone := _zone_above(node)
 		if from_zone < 1000 and node.has_meta("link_from_zone"):
 			from_zone = int(node.get_meta("link_from_zone"))
+		# Sleep Street is a copy of Lullaby Lane and keeps its cell numbers. Leaving
+		# by those, the far side looks for a tunnel from Lullaby Lane.
+		if _LINKS.zone_for_scene(_scene_path()) == 9300:
+			from_zone = 9300
 		if origin != null and scene != "" and from_zone >= 1000:
 			_LINKS.request_scene(scene)
 			_tunnels.append({

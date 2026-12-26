@@ -4,6 +4,7 @@ class_name JokeDoors
 ## Knock-knock doors for every street. The original sphere sits on a side door
 ## (door_single_* / door_garage_*), not the shop's front door. Those spheres
 ## were not in the street export, so the side-door panel stands in for one.
+## The farm streets have no side doors, so their outhouses tell the jokes.
 ## A cog takeover removes the door, same as DistributedBuildingAI.exitBecomingSuit.
 ## Stepping up tells the joke every time. The heal matches that playground's
 ## treasure, and only the heal waits before the same door will give it again.
@@ -25,6 +26,8 @@ const _TALL := 10.0
 ## The marker sits on the panel. nametag_lift holds the Door card just above
 ## that spot, so the joke balloon stays on screen in front of the door.
 const _DOOR_RAISE := 0.5
+## The middle of an outhouse's door.
+const _HOUSE_SPOT := Vector3(0.0, 4.8, 0.3)
 const _DOOR_INK := Color(0.25, 0.28, 0.75)
 
 const _LOOPY := {
@@ -204,6 +207,17 @@ func _ready() -> void:
 	_index_landmarks(host, landmarks)
 	var zone_id := _SHOP.street_zone(host.scene_file_path)
 	_collect_sides(host, landmarks, zone_id)
+	_collect_houses(host, zone_id)
+
+
+## farm_street.gd marks each outhouse with the number of its joke, and with
+## cog_building while Cogs have it.
+func _collect_houses(host: Node, zone_id: int) -> void:
+	for node in host.find_children("Outhouse*", "Node3D", true, false):
+		if not node.has_meta("joke_house"):
+			continue
+		var house := node as Node3D
+		_add_door(house, house, int(house.get_meta("joke_house")), zone_id, _HOUSE_SPOT, Vector3.BACK)
 
 
 func _index_landmarks(node: Node, found: Dictionary) -> void:
@@ -239,18 +253,21 @@ func _try_side(anchor: Node3D, slab: Node3D, landmarks: Dictionary, zone_id: int
 
 
 func _add_side(anchor: Node3D, slab: Node3D, landmark: Node3D, block: int, zone_id: int) -> void:
+	var spot := _center(slab)
+	var out := _normal(slab, spot, landmark)
+	var into_anchor := anchor.global_transform.affine_inverse()
+	_add_door(anchor, landmark, block, zone_id, into_anchor * spot, into_anchor.basis * out)
+
+
+func _add_door(anchor: Node3D, landmark: Node3D, block: int, zone_id: int, local_spot: Vector3, local_out: Vector3) -> void:
 	var marker := Marker3D.new()
 	marker.name = "DoorTag%d_%d" % [block, _doors.size()]
 	# The card sits just over the panel. Nametags would otherwise lift an
 	# empty marker by 3.6 and the joke balloon would leave the screen.
 	marker.set_meta("nametag_lift", 1.15)
 	add_child(marker)
-	var spot := _center(slab)
-	var out := _normal(slab, spot, landmark)
-	var into_anchor := anchor.global_transform.affine_inverse()
-	var local_spot: Vector3 = into_anchor * spot
-	var local_out: Vector3 = into_anchor.basis * out
-	var point := spot + out * _FRONT
+	var out := (anchor.global_transform.basis * local_out).normalized()
+	var point := anchor.global_transform * local_spot + out * _FRONT
 	_doors.append({
 		"building": landmark,
 		"door": anchor,
@@ -492,7 +509,7 @@ func _visit(door: Dictionary, toon: Node, where: Vector3, busy: bool, other: boo
 		return bool(door["playing"])
 	# Leaving and coming back tells the joke again. The heal is the only
 	# part that waits.
-	if near and not bool(door["near"]) and not other and not busy:
+	if near and not bool(door["near"]) and not other and not busy and not _cog_at(door):
 		if _begin(door, toon):
 			door["near"] = true
 			return true
@@ -718,6 +735,12 @@ func _asleep(door: Dictionary) -> bool:
 	if landmark == null:
 		return true
 	return landmark.has_meta("cog_building") or landmark.has_meta("suit_approaching")
+
+
+## A Cog on its way through an outhouse has the door open.
+func _cog_at(door: Dictionary) -> bool:
+	var landmark := _live(door, "building")
+	return landmark != null and bool(landmark.get_meta("cog_at_door", false))
 
 
 func _cue(door: Dictionary, path: String, from: float) -> void:

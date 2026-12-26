@@ -27,10 +27,11 @@ const _HOP_DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
 const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
 const _REJECT := "You cannot board this elevator until you have earned a promotion."
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _ROOMS := {
 	"sellbot_lobby.tscn": {"boss": "res://scenes/cog_hq/sellbot_vp.tscn", "dept": 3, "marker": "elevator_locator"},
-	"cashbot_lobby.tscn": {"boss": "res://scenes/cog_hq/cashbot_cfo.tscn", "dept": 2, "marker": "door_origin_0"},
-	"lawbot_lobby.tscn": {"boss": "res://scenes/cog_hq/lawbot_cj.tscn", "dept": 1, "marker": "LBElevator1"},
+	"cashbot_lobby.tscn": {"boss": "res://scenes/cog_hq/cashbot_cfo.tscn", "dept": 2, "marker": "elevator_locator"},
+	"lawbot_lobby.tscn": {"boss": "res://scenes/cog_hq/lawbot_cj.tscn", "dept": 1, "marker": "elevator_locator"},
 	"bossbot_lobby.tscn": {"boss": "res://scenes/cog_hq/bossbot_ceo.tscn", "dept": 0, "marker": "elevator_locator"},
 }
 
@@ -48,6 +49,7 @@ var _from := Vector3.ZERO
 var _away := false
 var _refused := false
 var _group_told := false
+var _danger := false
 var _pulled := 0
 var _cue := ""
 var _cam_from := Vector3.ZERO
@@ -116,7 +118,9 @@ func drop() -> Dictionary:
 	var forward := -_door.global_transform.basis.z
 	forward.y = 0.0
 	if forward.length_squared() < 0.01:
-		forward = _door.global_transform.basis.y
+		# The markers keep panda's axes, and the room is behind them. Only the
+		# V.P.'s is turned round.
+		forward = _door.global_transform.basis.y * (1.0 if _car != null else -1.0)
 		forward.y = 0.0
 	if forward.length_squared() < 0.01:
 		forward = Vector3(0, 0, 1)
@@ -184,6 +188,8 @@ func _process(delta: float) -> void:
 	var body := _body()
 	var close := body != null and body.global_position.distance_to(_door.global_position) <= _REACH
 	if not close:
+		if _boarding:
+			_TRIPS.unseat()
 		_boarding = false
 		_left = 0.0
 		_hop.visible = false
@@ -192,7 +198,7 @@ func _process(delta: float) -> void:
 	_hop.visible = not _boarding
 	_note.visible = true
 	if _boarding:
-		_left -= delta
+		_left = _TRIPS.seconds_left(_kind(), 0, _left - delta)
 		_note.text = "The elevator leaves in %d..." % ceili(_left)
 		if _left <= 0.0:
 			_depart()
@@ -214,7 +220,7 @@ func _ride(delta: float) -> void:
 		return
 	_age += delta
 	if _phase == "board" or _phase == "wait":
-		_left = maxf(_left - delta, 0.0)
+		_left = _TRIPS.seconds_left(_kind(), 0, maxf(_left - delta, 0.0))
 		_show_clock(true)
 		if _hop != null:
 			_hop.visible = true
@@ -240,6 +246,8 @@ func _ride(delta: float) -> void:
 
 
 func _offer() -> void:
+	if _danger:
+		return
 	var toon := _toon()
 	if toon == null or bool(toon.call("battle_busy")):
 		return
@@ -260,7 +268,22 @@ func _offer() -> void:
 		_refused = true
 		return
 	_group_told = false
-	if BoardingParty.leading():
+	_confirm_boss(BoardingParty.leading())
+
+
+func _confirm_boss(lead: bool) -> void:
+	_danger = true
+	var toon := _toon()
+	var ok := true
+	if toon != null and toon.has_method("confirm_danger"):
+		ok = await toon.confirm_danger("this boss battle")
+	_danger = false
+	if not ok:
+		_refused = true
+		return
+	if not is_inside_tree():
+		return
+	if lead:
 		BoardingParty.request("board", {"dest": 0})
 		_away = true
 		return
@@ -275,6 +298,7 @@ func _start_board() -> void:
 	_age = 0.0
 	_left = _COUNTDOWN
 	_cue = ""
+	_TRIPS.seat(_kind(), 0)
 	_from = BoardingParty.approach(toon, _car.global_transform * _SEAT)
 	toon.call("hold_for_battle", true)
 	_remember_cam()
@@ -332,6 +356,7 @@ func _hop_off() -> void:
 		return
 	_phase = "hop"
 	_age = 0.0
+	_TRIPS.unseat()
 	var toon := _toon()
 	_from = toon.call("battle_point") if toon != null else Vector3.ZERO
 	if _hop != null:
@@ -384,13 +409,13 @@ func _out_heading() -> float:
 	return _heading(out)
 
 
+## The other players are told too. Without that they keep seeing the last thing
+## the toon did, which is running in.
 func _animate(speed: float) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
-	var actor: Variant = toon.call("battle_actor")
-	if actor != null and actor.has_method("set_locomotion"):
-		actor.call("set_locomotion", speed, false, false, get_process_delta_time())
+	toon.call("walk_held", speed, get_process_delta_time())
 
 
 func _aim() -> void:
@@ -482,12 +507,31 @@ func _toon() -> Node:
 
 
 func _board() -> void:
+	if _danger:
+		return
 	if not DisguisePage.ready_for_promotion(_dept):
 		_note.text = _REJECT
 		_note.visible = true
 		return
+	_confirm_hop()
+
+
+func _confirm_hop() -> void:
+	_danger = true
+	var toon := _toon()
+	var ok := true
+	if toon != null and toon.has_method("confirm_danger"):
+		ok = await toon.confirm_danger("this boss battle")
+	_danger = false
+	if not ok or not is_inside_tree():
+		return
 	_boarding = true
 	_left = _COUNTDOWN
+	_TRIPS.seat(_kind(), 0)
+
+
+func _kind() -> String:
+	return _TRIPS.boss_of_lobby(get_parent().scene_file_path.get_file())
 
 
 func _depart() -> void:

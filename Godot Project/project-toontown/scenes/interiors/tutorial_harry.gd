@@ -319,7 +319,7 @@ func _show_world(text: String, color: Color, confirm: bool) -> void:
 	_world_label.add_theme_color_override("font_color", color)
 	_world_arrow.visible = confirm
 	_world.visible = true
-	ToonSpeech.speak(_harry, text)
+	ToonSpeech.npc(_harry, text)
 
 
 func _hide_world() -> void:
@@ -481,7 +481,7 @@ func _show_book(text: String, color: Color, confirm: bool) -> void:
 	_chat_label.add_theme_color_override("font_color", color)
 	_chat_arrow.visible = confirm
 	_chat.visible = true
-	ToonSpeech.speak(_harry, text)
+	ToonSpeech.npc(_harry, text)
 	_place_book_chat()
 
 

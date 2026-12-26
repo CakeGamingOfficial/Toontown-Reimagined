@@ -80,6 +80,14 @@ const _ZONES := {
 		"lets": ["Let's go to the Front Three.", "Let's go to the Middle Six.", "Let's go to the Back Nine."],
 		"going": ["We're going to the Front Three.", "We're going to the Middle Six.", "We're going to the Back Nine."],
 	},
+	"protobot_yard.tscn": {
+		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,
+		"ride": ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn"],
+		"names": ["Blueprint Hall", "Prototype Works", "Test Chamber"],
+		"laff": [0, 0, 0],
+		"lets": ["Let's go to Blueprint Hall.", "Let's go to Prototype Works.", "Let's go to the Test Chamber."],
+		"going": ["We're going to Blueprint Hall.", "We're going to Prototype Works.", "We're going to the Test Chamber."],
+	},
 	"bossbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 0,
 		"ride": "bossbot_ceo.tscn",
@@ -87,6 +95,16 @@ const _ZONES := {
 		"laff": [0],
 		"lets": ["Let's go to the C.E.O. Battle."],
 		"going": ["We're going to the C.E.O. Battle."],
+	},
+	"protobot_lobby.tscn": {
+		"max": 8, "seats": 8, "kind": "boss", "promo": 4,
+		"ride": "protobot_crd.tscn",
+		"names": ["C.R.D. Battle"],
+		"laff": [0],
+		"lets": ["Let's go to the C.R.D. Battle."],
+		"going": ["We're going to the C.R.D. Battle."],
+		"refuse": "You cannot board this elevator until you have a finished Protobot disguise and all the schematics for your next promotion.",
+		"short": "schematics",
 	},
 }
 
@@ -182,7 +200,8 @@ static func allow_scene(path: String) -> bool:
 	if not has_active_group():
 		return true
 	var info := zone_info(String(my_group().get("zone", "")))
-	return path.get_file() == String(info.get("ride", ""))
+	var ride: Variant = info.get("ride", "")
+	return (ride as Array).has(path.get_file()) if ride is Array else path.get_file() == String(ride)
 
 
 static func warn_leave() -> void:
@@ -217,7 +236,7 @@ static func gate(toon: Node, file: String, dest: int, told: bool) -> int:
 	var promo := int(zone_info(file).get("promo", -1))
 	if promo >= 0 and not DisguisePage.ready_for_promotion(promo):
 		if not told and toon.has_method("show_popup"):
-			toon.call("show_popup", "You cannot board this elevator until you have earned a promotion.")
+			toon.call("show_popup", String(zone_info(file).get("refuse", "You cannot board this elevator until you have earned a promotion.")))
 		return -1 if not told else 0
 	return 1
 
@@ -265,14 +284,11 @@ static func take_pull(seen: int) -> Dictionary:
 		return {}
 	if not _members(group).has(ToonNet.peer_id()):
 		return {}
+	# A sad toon is not pulled into a Cog fight with the group.
+	var loadout := ToonLoadout.for_selected()
+	if loadout != null and loadout.hp < 1:
+		return {}
 	return order
-
-
-static func roll() -> Dictionary:
-	var found: Variant = my_group().get("roll", {})
-	if found is Dictionary:
-		return found
-	return {}
 
 
 func _process(delta: float) -> void:
@@ -491,14 +507,7 @@ func _board(sender: int, dest: int) -> void:
 
 
 func _start_pull(group: Dictionary, dest: int, delay: float) -> void:
-	var info := zone_info(String(group.get("zone", "")))
-	var roll := {}
-	var kind := String(info.get("kind", ""))
-	if kind == "mint":
-		roll = {"floor": randi() % 20, "ride": _next_pull}
-	elif kind == "office" or kind == "course":
-		roll = {"layout": dest * 3 + randi() % 3}
-	group["roll"] = roll
+	preload("res://scenes/cog_hq/party_scale.gd").note_group(_members(group))
 	group["pull"] = {
 		"token": _next_pull,
 		"dest": dest,
@@ -570,7 +579,8 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 	if kind == "laff":
 		return _who_failed(group, failed, "you have less than %d laff points." % need, "%s has less than %d laff points." % ["%s", need], "%s have less than %d laff points." % ["%s", need])
 	if kind == "promo":
-		return _who_failed(group, failed, "you do not have enough promotion merits.", "%s does not have enough promotion merits.", "%s do not have enough promotion merits.")
+		var short := String(info.get("short", "promotion merits"))
+		return _who_failed(group, failed, "you do not have enough %s." % short, "%%s does not have enough %s." % short, "%%s do not have enough %s." % short)
 	if kind == "battle":
 		return _who_failed(group, failed, "you are in battle.", "%s is in battle.", "%s are in battle.")
 	if need_space and _members(group).size() > int(info.get("seats", 4)):
@@ -679,7 +689,6 @@ func _fresh(leader: int, zone: String, district: int) -> Dictionary:
 		"asked": {},
 		"dest": 0,
 		"pull": {},
-		"roll": {},
 	}
 
 

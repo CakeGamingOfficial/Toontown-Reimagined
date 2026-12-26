@@ -5,15 +5,18 @@ extends Node
 ## DistributedBossbotBoss. Cog rounds use the toon's gags. The signature round
 ## uses that boss's damage rule.
 
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _GATE := preload("res://scenes/cog_hq/boss_gate.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 
 const _ROOMS := {
 	"sellbot_vp.tscn": {"title": "Senior V.P.", "dept": 3, "letter": "s", "zone": 11000, "lobby": "res://scenes/cog_hq/sellbot_lobby.tscn", "max_hp": 100, "kind": "vp"},
 	"cashbot_cfo.tscn": {"title": "Chief Financial Officer", "dept": 2, "letter": "m", "zone": 12000, "lobby": "res://scenes/cog_hq/cashbot_lobby.tscn", "max_hp": 500, "kind": "cfo"},
 	"lawbot_cj.tscn": {"title": "Chief Justice", "dept": 1, "letter": "l", "zone": 13000, "lobby": "res://scenes/cog_hq/lawbot_lobby.tscn", "max_hp": 2700, "kind": "cj"},
 	"bossbot_ceo.tscn": {"title": "Chief Executive Officer", "dept": 0, "letter": "c", "zone": 10000, "lobby": "res://scenes/cog_hq/bossbot_lobby.tscn", "max_hp": 500, "kind": "ceo"},
+	"protobot_crd.tscn": {"title": "Chief Research Director", "dept": 4, "letter": "p", "zone": 14500, "lobby": "res://scenes/cog_hq/protobot_lobby.tscn", "max_hp": 600, "kind": "crd"},
 }
 const _SUITS := {
 	"s": [["cc", "Cold Caller"], ["tm", "Telemarketer"], ["nd", "Name Dropper"], ["gh", "Glad Hander"]],
@@ -28,6 +31,14 @@ const _CJ: Array = [
 	[26, 7, 9, 3, 1, 1], [24, 8, 9, 4, 1, 1], [22, 8, 10, 4, 1, 0],
 ]
 
+## Rounds that nobody starts ahead of the others.
+## The C.R.D.'s two battles: the middle of each, and the machine tube its Cogs
+## walk out of. Side A is on the left as the group faces him.
+const _CRD_CELLS: Array[Vector3] = [Vector3(-27, 0.1, 24), Vector3(27, 0.1, 24)]
+const _CRD_SECOND := 6
+const _CRD_TUBES: Array[Vector3] = [Vector3(-57, 0.1, 6.5), Vector3(57, 0.1, 6.5)]
+const _TOGETHER: PackedStringArray = ["cogs", "skele", "cogs2", "pies", "cranes", "cannons", "evidence", "banquet", "seltzer"]
+
 var _kind := ""
 var _dept := 0
 var _letter := ""
@@ -38,6 +49,14 @@ var _max_hp := 1
 var _hp := 0
 var _phase := ""
 var _vp_teams: Array = []
+var _waiting_for := ""
+var _released := 0
+var _ready_send := 0.0
+var _claim_wait := 0.0
+var _laff_wait := 0.0
+var _sim: RefCounted
+var _serve_field := -1.0
+var _opened := 0
 var _phase_seen := 0
 var _over := false
 var _cogs: Array[Dictionary] = []
@@ -53,13 +72,20 @@ var _toon_jurors := 0
 var _cj_won := false
 var _ceo_won := false
 var _cj_hit_seq := 0
+var _court_left := -1.0
+var _sabotage: Node
+var _review: Node
+var _broken := 0
 var _ceo_seq := 0
+var _ceo_live := false
+var _ceo_event := -1
+var _ceo_snap: Dictionary = {}
+var _ceo_rank_send := 0.0
 var _ceo_do_id := 0
 var _serve_seq := 0
 var _serve_clock: TextureRect
 var _serve_count: Label
 var _serve_shown := -1
-var _ceo_send := 0.0
 var _weight := 1
 var _ammo := 0
 var _ammo_max := 0
@@ -71,8 +97,6 @@ var _diners: Array[float] = []
 var _diner_rows: Array[Dictionary] = []
 var _hungry := 0
 var _serve_left := 300.0
-var _ceo_speed := 0.0
-var _ceo_speed_at := 0.0
 var _ceo_over_one := false
 var _ceo_over_two := false
 var _ceo_exp_before: Dictionary = {}
@@ -91,15 +115,19 @@ var _fight_seen := false
 var _battle_slug := ""
 var _battle_round := 1
 var _suits: Node3D
+var _cog_tags: Nametags
 var _plates: Array[int] = []
 var _stuffed: Array[bool] = []
 var _diner_level := 11
+var _party_size := 0
 var _rounds: Node
 var _show: Node
 var _caged: Dictionary = {}
 var _vp_ending := false
 var _suit_promoted := false
-var _net_doors := false
+var _net_front := false
+var _net_rear := false
+var _strafe_side := -1
 var _vp_seq := 0
 var _pies_left := 0
 var _stored := 0
@@ -107,6 +135,8 @@ var _recover_rate := 0.0
 var _recover_at := 0.0
 var _hits := 0
 var _vp_dizzy := false
+## He is still down after a stun or a swat, and has to stand up to do anything else.
+var _vp_low := false
 var _near := false
 var _attack_wait := 0.0
 var _strafe_wait := 0.0
@@ -115,14 +145,13 @@ var _attack_open := 0.0
 var _strafe_open := 0.0
 var _pending := ""
 var _event: Dictionary = {}
-var _helmet := false
-var _gave_helmet := false
-var _helmet_left := -1.0
-var _helmet_at := -1000.0
-var _cfo_started := 0.0
+## Which safe the C.F.O. is wearing. Minus one is a bare head.
+var _helmet := -1
 var _cfo_bye := 0
-var _swing_left := 15.0
 var _cfo_seq := -1
+var _cfo_hits := -1
+var _cfo_event := -1
+var _cfo_live := false
 var _cfo_hit_seq := 0
 var _epi_pages: PackedStringArray = PackedStringArray()
 var _cfo_reward_lines: PackedStringArray = PackedStringArray()
@@ -133,6 +162,9 @@ var _cj_exp_before: Dictionary = {}
 var _cj_chat_bonus := -2
 var _cj_hold := false
 var _epi_at := 0
+var _dancing := false
+var _dance_heading := 0.0
+var _crd_done := false
 var _epi_danced := false
 var _epi_fired := false
 var _round_line := ""
@@ -168,12 +200,14 @@ func _ready() -> void:
 	_zone = int(info.get("zone", 0))
 	_lobby = String(info.get("lobby", ""))
 	_boss_name = String(info.get("title", "Boss"))
+	_SUMMARY.start(_boss_name)
 	_max_hp = int(info.get("max_hp", 1))
 	_hp = 0 if _kind != "cj" else 1350
 	_mark_spawn(host)
 	_suits = Node3D.new()
 	_suits.name = "BossSuits"
 	host.add_child(_suits)
+	_prepare_cog_tags()
 	if host.get_node_or_null("StreetFight") == null:
 		var battle: Node = load("res://scenes/battle/street_fight.gd").new()
 		battle.name = "StreetFight"
@@ -187,30 +221,66 @@ func _ready() -> void:
 		_show.name = "VpShow"
 		add_child(_show)
 		_show.call("bind", self)
+	elif _kind == "crd":
+		_show = load("res://scenes/cog_hq/crd_show.gd").new()
+		_show.name = "CrdShow"
+		add_child(_show)
+		_show.call("bind", self)
+		_show.call("play", "ride")
 	_go("intro")
 
 
+## A boss splits the group into two battles. The end card counts both of them.
+func _keep_score() -> void:
+	for round_number: int in [1, 2, 3]:
+		for side: String in ["a", "b"]:
+			var slug := _group_slug("boss_%s_%d_%s" % [_kind, round_number, side])
+			var rows: Array = ToonNet.latest("fights:%d:%s" % [ToonNet.district_id(), slug]).get("rows", [])
+			_SUMMARY.take(rows)
+
+
 func _process(delta: float) -> void:
+	if _cog_tags != null:
+		_cog_tags.camera = get_viewport().get_camera_3d()
+		_cog_tags.place()
+	_keep_score()
+	_join_group(delta)
 	_follow_phase()
+	_keep_toon_camera()
 	if _over:
+		_after_crd()
 		return
+	if _waiting_for != "":
+		_wait_for_group(delta)
+		return
+	_open_for_group()
+	_watch_laff(delta)
+	if _kind == "ceo":
+		_share_ceo_rank(delta)
 	if _fight_id == 0 and _kind == "vp" and (_phase == "cogs" or _phase == "skele"):
 		_claim_vp_fight()
-	if (_kind == "cj" or _kind == "ceo") and _cj_hold:
+	if _cj_hold:
 		if _kind == "cj":
 			_sync_cj_chat()
-		else:
+		elif _kind == "ceo":
 			_sync_ceo_chat()
-		if (_phase == "cogs" or _phase == "cogs2") and _partner_running():
+		elif _kind == "cfo":
+			_sync_cfo_chat()
+		var battling := _phase == "cogs" or _phase == "cogs2" or _phase == "skele"
+		if battling and _partner_running():
 			return
 		_cj_hold = false
-		if _phase == "cogs" or _phase == "cogs2":
+		if battling:
 			_advance_from_cogs()
 		return
 	if _fight_id == 0 and _kind == "cj" and _phase == "cogs":
 		_claim_cj_fight()
+	if _fight_id == 0 and _kind == "cfo" and _phase == "cogs" and ToonNet.networked():
+		_claim_side_fight("cfo", 1, "")
 	if _fight_id == 0 and _kind == "ceo" and (_phase == "cogs" or _phase == "cogs2"):
 		_claim_ceo_fight()
+	if _fight_id == 0 and _kind == "crd" and (_phase == "cogs" or _phase == "cogs2") and ToonNet.networked():
+		_claim_side_fight("crd", 2 if _phase == "cogs2" else 1, "battle")
 	if _kind == "cj":
 		_sync_cj_chat()
 	if _kind == "ceo":
@@ -220,21 +290,15 @@ func _process(delta: float) -> void:
 	if _fight_id != 0:
 		_watch_fight()
 		return
+	if _phase == "sabotage" or _phase == "review":
+		return
 	_clock += delta
 	_cool = maxf(_cool - delta, 0.0)
 	_stun = maxf(_stun - delta, 0.0)
 	if _phase == "cranes":
-		if ToonNet.networked():
-			_follow_cfo()
-		elif _helmet_left > 0.0 and not _helmet and _dizzy <= 0.0:
-			_helmet_left = maxf(_helmet_left - delta, 0.0)
-			if _helmet_left <= 0.0:
-				_helmet = true
-				_say("He put on a safe helmet.")
-		# waitForNextAttack(15), then BossCogSlowDirectedAttack. The swing ends dizzy.
-		_swing_left -= delta
-		if _swing_left <= 0.0:
-			_cfo_swing()
+		if not ToonNet.networked():
+			_cfo_sim().call("tick", delta, [ToonNet.peer_id()])
+		_follow_cfo()
 	else:
 		_dizzy = maxf(_dizzy - delta, 0.0)
 	_bonus = maxf(_bonus - delta, 0.0)
@@ -245,11 +309,9 @@ func _process(delta: float) -> void:
 	if _phase == "pies" or _phase == "cranes" or _phase == "cannons" or _phase == "evidence" or _phase == "banquet" or _phase == "seltzer":
 		if _kind == "cj" and _phase == "evidence" and ToonNet.networked():
 			_follow_cj()
-		elif _kind == "ceo" and _phase == "seltzer" and ToonNet.networked():
-			_ceo_send -= delta
-			if ToonNet.is_authority() and _ceo_send <= 0.0:
-				_ceo_send = 0.2
-				ToonNet.ceo_sync()
+		elif _kind == "ceo" and _phase == "seltzer":
+			if not ToonNet.networked():
+				_ceo_sim().call("tick", delta, [ToonNet.peer_id()])
 			_follow_ceo()
 		return
 
@@ -295,24 +357,99 @@ func _build_hud() -> void:
 	box.add_child(_row)
 	ToonGui.style_label(_title, Color(0.15, 0.1, 0.25), 22, Color(0, 0, 0, 0), 0)
 	ToonGui.style_label(_body, Color(0.1, 0.1, 0.12), 16, Color(0, 0, 0, 0), 0)
+	# The original shows no boss panel. Keep only the buttons row, which holds
+	# Skip during cutscenes. The title, bar and text stay hidden but still
+	# exist, since the rest of the fight writes to them.
+	_title.visible = false
+	_bar.visible = false
+	_body.visible = false
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.custom_minimum_size = Vector2(0, 0)
+	# Bottom-right corner, growing up and to the left from there.
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -24.0
+	panel.offset_bottom = -24.0
+	_row.alignment = BoxContainer.ALIGNMENT_END
 
 
+## The group starts a round together. The server says when everyone is ready.
 func _go(phase: String) -> void:
+	# The C.R.D. opens the doors once the whole car is there.
+	var together := _TOGETHER.has(phase) or (_kind == "crd" and (phase == "intro" or phase == "sabotage" or phase == "review"))
+	if not ToonNet.networked() or not together:
+		_waiting_for = ""
+		_enter(phase)
+		return
+	if _waiting_for == phase:
+		return
+	_waiting_for = phase
+	_ready_send = 0.0
+	_clear_row()
+	_wait_for_group(0.0)
+
+
+func _wait_for_group(delta: float) -> void:
+	var state := _TRIPS.boss_channel("boss")
+	var number := int(state.get("n", 0))
+	if String(state.get("phase", "")) == _waiting_for and number != _released:
+		_released = number
+		var phase := _waiting_for
+		_waiting_for = ""
+		_enter(phase)
+		return
+	_ready_send -= delta
+	if _ready_send > 0.0:
+		return
+	_ready_send = 1.0
+	_TRIPS.send("ready", {"phase": _waiting_for, "seen": _released})
+	var riders: Array = _TRIPS.mine().get("riders", [])
+	if maxi(_TRIPS.boss_peers().size(), riders.size()) > 1 and _row.get_child_count() == 0:
+		var note := Label.new()
+		note.text = "Waiting for other players..."
+		ToonGui.style_label(note, Color.WHITE, 18, Color(0.15, 0.05, 0.2), 4)
+		_row.add_child(note)
+
+
+## Until the server has this Toon in the room, it keeps asking.
+func _join_group(delta: float) -> void:
+	if not ToonNet.networked() or (_TRIPS.boss_channel("boss").get("peers", []) as Array).has(ToonNet.peer_id()):
+		return
+	_claim_wait -= delta
+	if _claim_wait <= 0.0:
+		_claim_wait = 1.0
+		_TRIPS.claim()
+
+
+func _enter(phase: String) -> void:
 	# The introduction leaves him standing in the vault for the cog battle.
 	var keep_cfo := _kind == "cfo" and _phase == "intro" and phase == "cogs"
 	if _rounds != null and keep_cfo:
 		_rounds.call("finish_cfo_intro")
 	elif _rounds != null:
 		_rounds.call("shutdown")
+	_end_sabotage()
 	_phase = phase
 	_clock = 0.0
 	_holding = false
+	if _serve_clock != null:
+		_paint_serve_clock()
 	if _layer != null:
 		_layer.visible = true
 	_clear_row()
+	# A leftover cog battle keeps aiming the camera over the roll and the pie round.
+	if phase != "cogs" and phase != "cogs2" and phase != "skele":
+		_close_battle()
 	if phase == "intro":
 		_intro()
+	elif phase == "sabotage":
+		_start_sabotage()
+	elif phase == "review":
+		_start_review()
 	elif phase == "cogs" or phase == "cogs2" or phase == "skele":
+		if phase == "cogs":
+			_vp_teams.clear()
 		_start_cogs(phase == "cogs2", phase == "skele")
 	elif phase == "roll" or phase == "prepare2" or phase == "prepare3":
 		_start_show(phase)
@@ -338,7 +475,7 @@ func _go(phase: String) -> void:
 
 func _intro() -> void:
 	_title.text = _boss_name
-	if _kind == "vp" and _show != null:
+	if (_kind == "vp" or _kind == "crd") and _show != null:
 		_body.text = ""
 		_show.call("play", "intro")
 		_button("Skip", _skip_show)
@@ -363,7 +500,7 @@ func _intro() -> void:
 
 func _intro_line() -> String:
 	if _kind == "vp":
-		return "The Senior V.P. is in. Defeat his cogs, then his skelecogs. Get pies from the cage. A pie in the open doors stuns him. While he is stunned, each pie on his body does 1. He falls at 100, then one more pie in the doors ends it."
+		return "The Senior V.P. is in. Defeat his cogs, then his skelecogs. Get pies from the cage. A pie in the open doors stuns him. While he is stunned, each pie on his body does 1. He falls at 100, then one more pie on his body ends it."
 	if _kind == "cfo":
 		return "The Chief Financial Officer is in the vault. Defeat his cogs, then use the cranes. The first safe becomes his helmet. Knock it off, drop a goon to dizzy him, then safes do up to 50. He falls at 500."
 	if _kind == "cj":
@@ -394,7 +531,7 @@ func _start_show(phase: String) -> void:
 			"Now you need to attack the V.P. Cog directly.",
 			"I've got a whole bunch of pies you can use!",
 			"Jump up and touch the bottom of my cage and I'll give you some pies.",
-			"Click to throw pies once you've got them!",
+			"Press the Delete key to throw pies once you've got them!",
 		])
 	_show.call("pages", phase, lines)
 	_button("Continue", _next_show)
@@ -428,6 +565,47 @@ func show_finished(which: String) -> void:
 		_go("reward")
 
 
+## Ninety seconds to break the machines. Each one broken takes Cogs out of the next battle.
+func _start_sabotage() -> void:
+	_title.text = "Sabotage"
+	_broken = 0
+	if _show != null:
+		_show.call("music", "battle2")
+	_sabotage = load("res://scenes/cog_hq/crd_sabotage.gd").new()
+	_sabotage.name = "CrdSabotage"
+	add_child(_sabotage)
+	_sabotage.call("start", self)
+
+
+func sabotage_finished() -> void:
+	_go("cogs2")
+
+
+func _end_sabotage() -> void:
+	if _sabotage != null and is_instance_valid(_sabotage):
+		_broken = int(_sabotage.call("broken"))
+		_sabotage.call("shutdown")
+	_sabotage = null
+	if _review != null and is_instance_valid(_review):
+		_review.call("shutdown")
+	_review = null
+
+
+## The boss itself: match its shield with the paint taps, then throw anything.
+func _start_review() -> void:
+	_title.text = "Peer Review"
+	if _show != null:
+		_show.call("music", "battle3")
+	_review = load("res://scenes/cog_hq/crd_review.gd").new()
+	_review.name = "CrdReview"
+	add_child(_review)
+	_review.call("start", self)
+
+
+func review_finished() -> void:
+	_go("reward")
+
+
 func set_line(text: String) -> void:
 	if _body != null:
 		_body.text = text
@@ -435,7 +613,7 @@ func set_line(text: String) -> void:
 
 func hold_caged_toon() -> Dictionary:
 	if _caged.is_empty():
-		_caged = _REWARDS.hold_vp_sos(_sellbot_rentals())
+		_caged = _REWARDS.hold_vp_sos(_sellbot_rentals(), _gift())
 	return _caged
 
 
@@ -484,9 +662,9 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 	if _kind == "cj":
 		_cj_hold = false
 		_remember_cj_exp()
-		if ToonNet.is_authority() and _open_cj_sides():
+		if not ToonNet.networked() and _open_cj_sides():
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle One"
 			_body.text = "The Chief Justice's cogs."
 			return
@@ -494,25 +672,40 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 		_cj_hold = false
 		if not hard:
 			_remember_ceo_exp()
-		if ToonNet.is_authority() and _open_ceo_sides(hard):
+		if not ToonNet.networked() and _open_ceo_sides(hard):
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle Three" if hard else "Battle One"
 			_body.text = "The diners who are still standing." if hard else "The waiters."
 			return
+	if _kind == "crd":
+		_title.text = "Battle Two" if hard else "Battle One"
+		_body.text = "The C.R.D.'s second batch." if hard else "The C.R.D.'s Protobots."
+		_cj_hold = false
+		if not hard:
+			_remember_ceo_exp()
+		if _show != null:
+			_show.call("music", "battle")
+		if not ToonNet.networked():
+			_open_crd_sides(hard)
+		return
 	if _kind == "cfo" and _rounds != null:
 		_rounds.call("play_music", "battle")
 		_remember_cfo_exp()
+		_cj_hold = false
+		if ToonNet.networked():
+			return
 	# BattleOne / BattleTwo are DistributedBattleFinal fights. The V.P. builds
 	# two floors and splits the Toons. A side with nobody folds into reserves.
 	if _kind == "vp":
 		if _show != null:
+			_show.call("park_for_battle", 2 if skeleton else 1)
 			var alone := _boss_peers().size() < 2
 			var cage := (3 if alone else 2) if skeleton else (1 if alone else 0)
 			_show.call("seat_cage", cage)
-		if ToonNet.is_authority() and _open_vp_sides(skeleton):
+		if not ToonNet.networked() and _open_vp_sides(skeleton):
 			return
-		if ToonNet.networked() and not ToonNet.is_authority():
+		if ToonNet.networked():
 			_title.text = "Battle Two" if skeleton else "Battle One"
 			_body.text = "The V.P.'s skelecogs." if skeleton else "The V.P.'s cogs."
 			return
@@ -625,7 +818,7 @@ func _living() -> int:
 
 func _advance_from_cogs() -> void:
 	if _phase == "cogs2":
-		_go("seltzer")
+		_go("review" if _kind == "crd" else "seltzer")
 		return
 	if _phase == "skele":
 		_go("prepare3" if _kind == "vp" else "pies")
@@ -636,6 +829,8 @@ func _advance_from_cogs() -> void:
 		_go("lesson")
 	elif _kind == "cj":
 		_go("cannons")
+	elif _kind == "crd":
+		_go("sabotage")
 	else:
 		_go("banquet")
 
@@ -648,13 +843,16 @@ func _start_pies() -> void:
 	_recover_at = _clock
 	_hits = 0
 	_vp_dizzy = false
+	_vp_low = false
 	_near = false
+	_vp_ending = false
 	_pies_left = 0
 	_attack_wait = 5.0
 	_strafe_wait = 9.0
 	_battle_at = _clock
 	_attack_open = 0.0
 	_strafe_open = 0.0
+	_strafe_side = -1
 	_pending = ""
 	_event = {}
 	_paint_bar()
@@ -665,7 +863,32 @@ func _start_pies() -> void:
 		_show.call("pose", "neutral")
 		_show.call("music", "battle3")
 		_show.call("widen")
+		_show.call("release_show")
+		_show.call("ready_for_pies")
+	_stand_for_pies()
 	_rounds.call("start_vp", self)
+
+
+func _stand_for_pies() -> void:
+	# Battle two leaves the Toon on the upper line, facing him. The camera sits
+	# behind the Toon, so that spot looks down the ramp instead of into the treads.
+	var toon := _avatar()
+	if toon == null or not toon.has_method("place_for_battle"):
+		return
+	var side := arena_side()
+	var spot := Vector3(-31.0, 60.0, 18.0) if side == 0 else Vector3(31.0, 60.0, 18.0)
+	toon.call("place_for_battle", _panda_world(spot), _heading_between(spot, Vector3(0.0, 60.0, 18.0)))
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		camera.fov = 72.0
+
+
+func _heading_between(from_panda: Vector3, to_panda: Vector3) -> float:
+	var flat := _panda_world(to_panda) - _panda_world(from_panda)
+	flat.y = 0.0
+	if flat.length_squared() < 0.04:
+		return 0.0
+	return rad_to_deg(atan2(-flat.x, -flat.z))
 
 
 func _start_lesson() -> void:
@@ -691,20 +914,32 @@ func _skip_cfo_lesson() -> void:
 	finish_cfo_lesson()
 
 
+## Playing alone, this room keeps the boss itself.
+func _cfo_sim() -> RefCounted:
+	if _sim == null:
+		_sim = (load("res://scenes/cog_hq/cfo_district.gd") as GDScript).new()
+	return _sim
+
+
 func _arm_cranes() -> void:
 	_title.text = "Battle Three"
 	_hp = 0
-	_helmet = false
-	_gave_helmet = false
+	_helmet = -1
 	_dizzy = 0.0
-	_cfo_started = _clock
-	_helmet_at = -1000.0
-	_swing_left = 15.0
 	_cfo_seq = -1
-	_schedule_helmet()
+	_cfo_hits = -1
+	_cfo_event = -1
+	_cfo_live = false
+	if _cfo_hit_seq == 0:
+		# The district counts each number once. Coming back into the same fight
+		# must not start over from one that it has already seen.
+		_cfo_hit_seq = randi_range(1, 40000)
 	_paint_bar()
 	if ToonNet.networked():
 		ToonNet.cfo_begin()
+	else:
+		_cfo_sim().call("stop")
+		_cfo_sim().call("begin")
 
 
 func _start_cranes() -> void:
@@ -719,12 +954,21 @@ func _start_cannons() -> void:
 	_rounds.call("start_cannons", self)
 
 
+## Where the scale stands when the trial opens. Every Toon juror tips it a little.
+func cj_scale_start() -> int:
+	return clampi(1350 + (_toon_jurors - 8) * 68, 0, _max_hp)
+
+
 func _start_evidence() -> void:
-	var adjust := (_toon_jurors - 8) * 68
-	_hp = clampi(1350 + adjust, 0, _max_hp)
+	_hp = cj_scale_start()
 	var row: Array = _difficulty()
 	_ammo_max = int(row[0])
-	_ammo = _ammo_max
+	# Everyone starts empty-handed. The evidence is at the witness stand.
+	_ammo = 0
+	if _cj_hit_seq == 0:
+		# The district counts each number once. Coming back into the same trial
+		# must not start over from one that it has already seen.
+		_cj_hit_seq = randi_range(1, 40000)
 	_weight = 1
 	if int(row[4]) != 0:
 		_weight = 1 + maxi(_toon_jurors - int(row[5]), 0)
@@ -756,12 +1000,16 @@ func _start_banquet() -> void:
 	_stuffed.clear()
 	for table_index in tables:
 		for seat_index in seats:
-			var look := _make_cog("c", maxi(_diner_level - 4, 1), 0, false, 0, _diner_rows.size())
+			# newSuitRandom at level 11 or 12 only ever gives the top two Bossbots.
+			# The middle body has no seated animations, in the original either.
+			var look := _make_cog("c", _diner_level, randi_range(clampi(_diner_level - 4, 1, 8), 8), false, 0, _diner_rows.size())
 			var row := {
 				"status": "hungry",
-				"left": hungry + randf_range(-5.0, 5.0),
-				"hungry": hungry,
-				"eat": eating,
+				# Nobody runs out of patience before they are first served.
+				"left": hungry,
+				"fed": false,
+				"hungry": hungry + randf_range(-5.0, 5.0),
+				"eat": eating + randf_range(-5.0, 5.0),
 				"plates": 0,
 				"level": _diner_level,
 				"table": table_index,
@@ -782,14 +1030,65 @@ func _start_seltzer() -> void:
 	_title.text = "Battle Four"
 	_hp = 0
 	_paint_bar()
+	_ceo_live = false
+	_ceo_won = false
+	_ceo_event = -1
+	_ceo_snap = {}
+	# A second visit must not repeat the serials of the first.
+	_ceo_seq = randi() % 90000
+	var table := _ceo_table()
+	var tables := int(table.get("tables", 8))
+	var flat_for := int(table.get("flat", 3))
 	if ToonNet.networked():
-		ToonNet.ceo_begin(0, _max_hp)
+		ToonNet.ceo_begin(tables, flat_for)
+	else:
+		_ceo_sim().call("stop")
+		_ceo_sim().call("begin", tables, flat_for)
 	_rounds.call("start_seltzer", self)
 
 
+func _ceo_sim() -> RefCounted:
+	if _sim == null:
+		_sim = (load("res://scenes/cog_hq/ceo_district.gd") as GDScript).new()
+	return _sim
+
+
+## The room as the district last had it.
+func ceo_state() -> Dictionary:
+	return _ceo_snap
+
+
+func ceo_seat(state: Dictionary) -> void:
+	if ToonNet.networked():
+		ToonNet.ceo_seat(state)
+		return
+	var station := String(state.get("station", ""))
+	var spot := int(state.get("table", -1)) if station == "bottle" else int(state.get("index", -1))
+	_ceo_sim().call("seat", ToonNet.peer_id(), station, spot)
+
+
+## Everyone needs the same tables, so the room goes by one toon's rank. It is
+## settled long before the banquet starts.
+func _share_ceo_rank(delta: float) -> void:
+	if not ToonNet.networked() or (_phase != "intro" and _phase != "cogs") or not ToonNet.ceo_driving():
+		return
+	_ceo_rank_send -= delta
+	if _ceo_rank_send > 0.0:
+		return
+	_ceo_rank_send = 2.0
+	ToonNet.ceo_field({"rank": _own_ceo_rank(), "do_id": ceo_do_id()})
+
+
+func ceo_table() -> Dictionary:
+	return _ceo_table()
+
+
+func _own_ceo_rank() -> int:
+	return clampi(int(_party_average(0) / 77.0 * 5.0), 0, 4)
+
+
 func _difficulty() -> Array:
-	var promotions := DisguisePage.promotions(_dept)
-	var level := clampi(int(float(promotions) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
+	var level := clampi(int(_party_average(_dept) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
 	return _CJ[level]
 
 
@@ -817,10 +1116,13 @@ func _finish_serving() -> void:
 
 func _tick_banquet(delta: float) -> void:
 	if ToonNet.networked() and not ToonNet.ceo_driving():
+		_serve_left = maxf(_serve_left - delta, 0.0)
 		_follow_banquet()
 		_paint_serve_clock()
+		if _serve_left <= 0.0:
+			_finish_serving()
 		return
-	var order := ToonNet.latest("ceo-serve")
+	var order := _TRIPS.boss_channel("ceo-serve")
 	var seq := int(order.get("seq", 0))
 	if seq != _serve_seq and seq > 0:
 		_serve_seq = seq
@@ -832,6 +1134,9 @@ func _tick_banquet(delta: float) -> void:
 		var status := String(row.get("status", ""))
 		if status == "dead":
 			_stuffed[index] = true
+			continue
+		if status == "hungry" and not bool(row.get("fed", false)):
+			hungry_count += 1
 			continue
 		row["left"] = float(row.get("left", 0.0)) - delta
 		if status == "hungry" and float(row["left"]) <= 0.0:
@@ -863,8 +1168,16 @@ func _tick_banquet(delta: float) -> void:
 	_paint_serve_clock()
 
 
+## The courtroom's clock. The cannons run by it, and so does the evidence bonus.
+func paint_court_clock(left: float) -> void:
+	_court_left = left
+	_paint_serve_clock()
+
+
 func _paint_serve_clock() -> void:
-	var show := _kind == "ceo" and _phase == "banquet" and _serve_left >= 0.0
+	var timed := _kind == "cj" or _kind == "crd"
+	var left := _court_left if timed else _serve_left
+	var show := left >= 0.0 and (timed or (_kind == "ceo" and _phase == "banquet"))
 	if _serve_clock == null:
 		if not show or _layer == null:
 			return
@@ -884,7 +1197,7 @@ func _paint_serve_clock() -> void:
 	if not show:
 		_serve_shown = -1
 		return
-	var whole := int(ceili(_serve_left))
+	var whole := int(ceili(left))
 	var view := get_viewport().get_visible_rect().size
 	var clock_w := 0.7417 * 0.45
 	var clock_h := 0.7292 * 0.45
@@ -915,6 +1228,7 @@ func _serve(index: int) -> void:
 	if status != "hungry" and status != "angry":
 		return
 	row["status"] = "eating"
+	row["fed"] = true
 	row["left"] = float(row.get("eat", 25.0))
 	_diner_rows[index] = row
 	_say("You served cog %d." % (index + 1))
@@ -941,6 +1255,9 @@ func _start_reward() -> void:
 		_rounds.call("hold_epilogue")
 	_over = true
 	_title.text = "Victory"
+	if _kind == "crd":
+		_start_crd_reward()
+		return
 	var lines: PackedStringArray = []
 	var journal := _journal()
 	if _kind == "vp":
@@ -951,7 +1268,7 @@ func _start_reward() -> void:
 	elif _kind == "cfo":
 		if journal != null:
 			journal.note_cfo(_zone)
-		lines.append(_REWARDS.grant_unite())
+		lines.append(_REWARDS.grant_unite(_gift()))
 		for extra in _dept_promotion_lines():
 			lines.append(extra)
 	elif _kind == "cj":
@@ -993,6 +1310,100 @@ func _start_reward() -> void:
 		_show_ceo_reward()
 		return
 	_button("Return to the lobby", _leave)
+
+
+## The Toon dances, sees what its gags earned and the end card, and then what the
+## C.R.D. left behind. After that it can look round and ride back down.
+func _start_crd_reward() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	var body := get_parent().get_node_or_null("Player") as Node3D
+	var actor: ToonActor = toon.call("battle_actor") if toon != null else null
+	var camera := Camera3D.new()
+	camera.name = "CrdVictoryCam"
+	get_parent().add_child(camera)
+	if body != null and actor != null:
+		toon.call("hold_for_race", true)
+		var way := Vector3(-body.global_position.x, 0, -body.global_position.z)
+		way = way.normalized() if way.length() > 3.0 else Vector3(0, 0, 1)
+		_dance_heading = rad_to_deg(atan2(-way.x, -way.z))
+		toon.call("visit_friend", body.global_position, _dance_heading)
+		camera.look_at_from_position(body.global_position + way * 7.5 + Vector3(0, 3.4, 0), body.global_position + Vector3(0, 2.9, 0))
+		camera.current = true
+		actor.play_gesture("victory", 1.0, true)
+		_dancing = true
+	if _show != null:
+		_show.call("music", "between")
+	_sound_once("res://assets/audio/sfx/ENC_Win.mp3")
+	# These are saved before any card is up, so closing the game keeps them.
+	var prize: int = _REWARDS.grant_prototype()
+	var lines := _dept_promotion_lines()
+	var spoken := _apply_suit_promotion()
+	await get_tree().create_timer(2.5).timeout
+	if not is_inside_tree():
+		return
+	var loadout := _loadout()
+	if loadout != null and not _ceo_exp_before.is_empty():
+		var earned := {}
+		var most := 0
+		for track in ToonLoadout.TRACK_COUNT:
+			earned[track] = maxi(loadout.experience_of(track) - int(_ceo_exp_before.get(track, 0)), 0)
+			most = maxi(most, int(earned[track]))
+		if most > 0:
+			await play_gag_reward(loadout, _ceo_exp_before, earned, "", false)
+	if not is_inside_tree():
+		return
+	await _SUMMARY.present()
+	if not is_inside_tree():
+		return
+	var cards: CanvasLayer = load("res://scenes/cog_hq/crd_prize.gd").new()
+	add_child(cards)
+	var lab := preload("res://scenes/battle/prototypes.gd")
+	if prize >= 0:
+		await cards.call("show_card", "You got a Prototype!", "%s: %s\n\nIt works once. Use it from the SOS page in a Cog battle." % [lab.NAMES[prize], lab.WHAT[prize]], prize)
+	else:
+		await cards.call("show_card", "No room for a Prototype!", "The C.R.D. left one behind, but you already hold %d. Use one in a Cog battle to make room." % lab.MOST)
+	if spoken.begins_with("You have been promoted"):
+		cards.visible = false
+		await _play_promotion()
+		cards.visible = true
+		lines.insert(0, spoken)
+	for line in lines:
+		await cards.call("show_card", "Protobot suit", line)
+	cards.queue_free()
+	_dancing = false
+	if _show != null:
+		_show.call("music", "epilogue")
+	if toon != null:
+		if actor != null:
+			actor.clear_gesture()
+			actor.release_held_pose()
+		toon.call("hold_for_race", false)
+	var view: Camera3D = toon.get("_camera") if toon != null else null
+	if view != null:
+		view.current = true
+	camera.queue_free()
+	_crd_done = true
+	_button("Return to the lobby", _leave)
+
+
+func _sound_once(path: String) -> void:
+	var player := ToonAudio.effect_player()
+	player.stream = load(path) as AudioStream
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+## Other players see the dance too. Later, walking into the elevator leaves.
+func _after_crd() -> void:
+	if _dancing:
+		get_parent().get_node("PlaygroundToon").call("party_pose", _dance_heading, 0.0, false, "victory")
+	if not _crd_done:
+		return
+	var body := get_parent().get_node_or_null("Player") as Node3D
+	if body != null and body.global_position.z > 65.0:
+		_crd_done = false
+		_leave()
 
 
 func cfo_intro_line(text: String, cog: bool) -> void:
@@ -1085,6 +1496,7 @@ func ceo_victory_done() -> void:
 func _show_ceo_reward() -> void:
 	if _rounds != null:
 		_rounds.call("play_music", "between")
+		_rounds.call("ceo_victory_dance")
 	var loadout := _loadout()
 	var earned := {}
 	var any := false
@@ -1096,13 +1508,45 @@ func _show_ceo_reward() -> void:
 				any = true
 	if any and loadout != null:
 		await play_gag_reward(loadout, _ceo_exp_before, earned, "", false)
+	await _SUMMARY.present()
 	if not is_inside_tree() or _body == null:
 		return
 	if _rounds != null:
 		_rounds.call("play_music", "epilogue")
 		_rounds.call("stand_gil_epilogue")
-	_body.text = "\n".join(_cj_reward_lines)
-	_button("Return to the lobby", _leave)
+	_open_ceo_pages()
+
+
+func _open_ceo_pages() -> void:
+	_epi_pages = _cj_reward_lines.duplicate()
+	_epi_at = 0
+	_clear_row()
+	if _epi_pages.is_empty():
+		_button("Return to the lobby", _leave)
+		return
+	_show_ceo_page()
+	_button("Continue", _ceo_page_next)
+
+
+func _show_ceo_page() -> void:
+	if _epi_at < 0 or _epi_at >= _epi_pages.size():
+		return
+	var text := _epi_pages[_epi_at]
+	_body.text = text
+	if _rounds != null:
+		_rounds.call("gil_say", text)
+
+
+func _ceo_page_next() -> void:
+	_epi_at += 1
+	if _epi_at >= _epi_pages.size():
+		_body.text = ""
+		if _rounds != null:
+			_rounds.call("gil_say", "")
+		_clear_row()
+		_button("Return to the lobby", _leave)
+		return
+	_show_ceo_page()
 
 
 func _sync_ceo_chat() -> void:
@@ -1199,10 +1643,18 @@ func _show_cj_reward() -> void:
 				any = true
 	if any and loadout != null:
 		await play_gag_reward(loadout, _cj_exp_before, earned, "", false)
+	await _SUMMARY.present()
 	if not is_inside_tree() or _body == null:
 		return
-	_body.text = "\n".join(_cj_reward_lines)
-	_button("Return to the lobby", _leave)
+	if _rounds != null:
+		_rounds.call("start_cj_epilogue", self, _cj_reward_lines)
+	else:
+		cj_epilogue_done()
+
+
+func cj_epilogue_done() -> void:
+	if _phase == "reward":
+		_button("Return to the lobby", _leave)
 
 
 func _sync_cj_chat() -> void:
@@ -1257,29 +1709,13 @@ func _finish_cfo_victory() -> void:
 		await play_gag_reward(loadout, _cfo_exp_before, _cfo_earned, "", false)
 	else:
 		await get_tree().create_timer(4.5).timeout
+	await _SUMMARY.present()
 	if not is_inside_tree():
 		return
 	if _rounds != null:
 		_rounds.call("finish_cfo_victory")
 	if _phase == "reward":
 		_open_cfo_pages(_cfo_reward_lines)
-
-
-func _cfo_swing() -> void:
-	# BossCogAttackTimes slow directed, plus progressValue(10, 0). Damage is 10.
-	var along := clampf(maxf(float(_hp) / 500.0, (_clock - _cfo_started) / 1800.0), 0.0, 1.0)
-	_swing_left = 7.84 + lerpf(10.0, 0.0, along)
-	if _over:
-		return
-	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "swing", 0.0, 1.0)
-	elif _dizzy > 0.0:
-		_dizzy = 0.0
-		_schedule_helmet()
-	if _rounds != null:
-		_rounds.call("note_cfo_throw")
-	_hurt(10)
-	_say("The C.F.O. swung for 10.")
 
 
 func _open_cfo_pages(lines: PackedStringArray) -> void:
@@ -1417,7 +1853,11 @@ func _leave() -> void:
 	_clear_cj_chat()
 	_clear_ceo_chat()
 	_clear_cfo_chat()
-	_GATE.trip = "out"
+	if _kind == "crd":
+		_over = true
+		preload("res://scenes/cog_hq/protobot_place.gd").trip = "boss out"
+	else:
+		_GATE.trip = "out"
 	ToonLoading.change_to(_lobby)
 
 
@@ -1434,7 +1874,7 @@ func cj_epilogue_lines() -> PackedStringArray:
 
 
 func _follow_cj() -> void:
-	var snap := ToonNet.latest("cj-scale")
+	var snap := _TRIPS.boss_channel("cj-scale")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := clampi(int(snap.get("hp", _hp)), 0, _max_hp)
@@ -1460,8 +1900,7 @@ func cj_bonus_line() -> String:
 	var extra := _weight - 1
 	if extra <= 0:
 		return ""
-	var promotions := DisguisePage.promotions(_dept)
-	var rank := clampi(int(float(promotions) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
+	var rank := clampi(int(_party_average(_dept) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
 	var seated := _toon_jurors
 	var one := extra == 1
 	if rank == 6:
@@ -1493,6 +1932,7 @@ func world_state() -> Dictionary:
 		"speed": _ceo_speed_now(),
 		"flat": int(_ceo_table().get("flat", 3)),
 		"do_id": ceo_do_id(),
+		"rank": int(_ceo_table().get("rank", 0)),
 	}
 
 
@@ -1560,12 +2000,13 @@ func nerfed() -> bool:
 func tick_vp(delta: float) -> Dictionary:
 	if ToonNet.networked():
 		return _adopt_vp()
+	if _phase == "pies":
+		_strafe_open = maxf(_strafe_open - delta, 0.0)
 	if _phase != "pies" or _near:
 		var waiting := _vp_state()
 		waiting["event"] = {}
 		return waiting
 	_attack_open = maxf(_attack_open - delta, 0.0)
-	_strafe_open = maxf(_strafe_open - delta, 0.0)
 	_hp = _boss_damage()
 	_attack_wait -= delta
 	if _attack_wait <= 0.0:
@@ -1586,14 +2027,12 @@ func note_opening() -> void:
 	if _show != null:
 		_show.call("flash")
 	if ToonNet.networked():
-		ToonNet.vp_hit("opening")
 		if _near:
-			_start_victory()
-		else:
-			_say("The doors are open. He is stunned.")
+			return
+		ToonNet.vp_hit("opening")
+		_say("The doors are open. He is stunned.")
 		return
 	if _near:
-		_start_victory()
 		return
 	_begin_attack("dizzy")
 	_say("The doors are open. He is stunned.")
@@ -1607,9 +2046,16 @@ func note_friend_pie(peer: int) -> void:
 
 
 func note_body() -> void:
-	if _phase != "pies" or _near or not _vp_dizzy:
-		if _phase == "pies" and not _near:
-			_say("That pie hit his armor.")
+	if _phase != "pies":
+		return
+	if _near:
+		if ToonNet.networked():
+			ToonNet.vp_hit("body")
+		else:
+			_start_victory()
+		return
+	if not _vp_dizzy:
+		_say("That pie hit his armor.")
 		return
 	if ToonNet.networked():
 		ToonNet.vp_hit("body")
@@ -1629,9 +2075,35 @@ func note_body() -> void:
 		_pose_attack("downhit")
 
 
+func note_vp_crush(swat := "") -> void:
+	if swat != "" and _phase == "pies" and not _near:
+		if ToonNet.networked():
+			ToonNet.vp_hit("swat_" + swat)
+		else:
+			_begin_attack("swat_" + swat)
+	# BossCogElectricFence. The body is 1 laff. A nerfed hit still floors at 1.
+	var amount := 1
+	if ToonNet.networked():
+		ToonNet.vp_hit("struck:fence")
+		_say("The V.P. rolled over you for %d." % amount)
+		return
+	_hurt(amount)
+	_say("The V.P. rolled over you for %d." % amount)
+
+
+func aim_vp(at: Vector3) -> void:
+	if _show != null:
+		_show.call("aim_torso", at)
+
+
 func note_vp_attack(kind: String) -> void:
+	if _kind == "cfo":
+		_note_cfo_attack(kind)
+		return
 	if _vp_dizzy or _near:
 		return
+	if _rounds != null:
+		_rounds.call("fling_toon", kind == "area")
 	var amount := _attack_damage(kind)
 	if ToonNet.networked():
 		ToonNet.vp_hit("struck:" + kind)
@@ -1640,37 +2112,40 @@ func note_vp_attack(kind: String) -> void:
 	_say("The V.P. hit you for %d." % amount)
 
 
-func note_safe(impact: float) -> void:
-	# hitBoss. A dizzy CFO takes the fall. Otherwise the safe is a helmet.
+## BossCogDamageLevels. The slow gears do 10, an arm 5 and touching him 1.
+func _note_cfo_attack(kind: String) -> void:
+	if _rounds != null:
+		_rounds.call("fling_toon", false)
+	var amount := 10
+	if kind.begins_with("swat"):
+		amount = 5
+	elif kind == "fence":
+		amount = 1
+	_hurt(amount)
+	_say("The C.F.O. hit you for %d." % amount)
+
+
+## zapToon. A touch on one of his front corners gets that arm.
+func note_cfo_touch(side: String) -> void:
+	_note_cfo_attack("fence")
+	if side != "":
+		_cfo_hit("swat_" + side, 0.0, 1.0)
+
+
+func note_safe(impact: float, index: int) -> void:
+	_cfo_hit("safe:%d" % index, impact, 1.0)
+
+
+func _cfo_hit(kind: String, impact: float, scale: float) -> void:
+	var serial := _next_cfo_serial()
 	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "safe", impact, 1.0)
-		return
-	if _dizzy > 0.0:
-		_record_cfo(maxi(2, int(impact * 50.0)))
-		return
-	if _helmet and impact >= 0.5:
-		_helmet = false
-		_say("The helmet flew off.")
-		_schedule_helmet()
-		return
-	if not _helmet and _clock - _helmet_at > 300.0:
-		_helmet = true
-		_helmet_at = _clock
-		_helmet_left = -1.0
-		_say("He caught the safe and wore it as a helmet.")
-		return
-	_say("The safe bounced off.")
+		ToonNet.cfo_hit(serial, kind, impact, scale)
+	else:
+		_cfo_sim().call("hit", serial, kind, impact, scale)
 
 
 func note_goon_hit(impact: float, scale: float = 1.0) -> void:
-	# A goon only hurts him when he is not holding a safe.
-	if ToonNet.networked():
-		ToonNet.cfo_hit(_next_cfo_serial(), "goon", impact, scale)
-		return
-	if _helmet:
-		_say("The goon bounced off his helmet.")
-		return
-	_record_cfo(maxi(2, int(impact * 25.0 * scale)))
+	_cfo_hit("goon", impact, scale)
 
 
 func _next_cfo_serial() -> int:
@@ -1679,48 +2154,34 @@ func _next_cfo_serial() -> int:
 
 
 func _follow_cfo() -> void:
-	var snap := ToonNet.latest("cfo-boss")
+	var snap: Dictionary = _TRIPS.boss_channel("cfo-boss") if ToonNet.networked() else _cfo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
-	var seq := int(snap.get("seq", 0))
 	var hp := int(snap.get("hp", _hp))
+	if not _cfo_live and hp >= _max_hp:
+		# Still the end of the fight before this one.
+		return
+	_cfo_live = true
+	var hits := int(snap.get("hits", 0))
+	if _cfo_hits >= 0 and hits > _cfo_hits and _rounds != null:
+		_rounds.call("note_cfo_hit")
+	_cfo_hits = hits
+	var seq := int(snap.get("seq", 0))
 	if seq != _cfo_seq:
 		_cfo_seq = seq
-		if hp > _hp and _rounds != null:
-			_rounds.call("note_cfo_hit")
 		var line := String(snap.get("line", ""))
 		if line != "":
 			_say(line)
 	_hp = mini(hp, _max_hp)
-	_helmet = bool(snap.get("helmet", _helmet))
-	_dizzy = float(snap.get("dizzy", _dizzy))
+	_helmet = int(snap.get("helmet", -1))
+	_dizzy = 1.0 if bool(snap.get("dizzy", false)) else 0.0
+	var event: Dictionary = snap.get("event", {})
+	var step := int(event.get("seq", 0))
+	if step != _cfo_event:
+		if _cfo_event >= 0 and step > 0 and _hp < _max_hp and _rounds != null:
+			_rounds.call("note_cfo_event", event)
+		_cfo_event = step
 	_check_boss()
-
-
-func _record_cfo(damage: int) -> void:
-	# recordHit. Fifteen or more dizzies him, and he stays dizzy.
-	_hp = mini(_hp + damage, _max_hp)
-	if _rounds != null:
-		_rounds.call("note_cfo_hit")
-	if _dizzy <= 0.0 and damage >= 15:
-		_dizzy = 1.0
-		_helmet = false
-		_helmet_left = -1.0
-		_say("The hit did %d and dizzied him." % damage)
-	elif _dizzy <= 0.0:
-		_say("The hit did %d." % damage)
-		_schedule_helmet()
-	else:
-		_say("The hit did %d." % damage)
-	_check_boss()
-
-
-func _schedule_helmet() -> void:
-	# waitForNextHelmet. Forty-five seconds at the start, fifteen near the end.
-	if _dizzy > 0.0 or _helmet:
-		return
-	var along := clampf(maxf(float(_hp) / 500.0, (_clock - _cfo_started) / 1800.0), 0.0, 1.0)
-	_helmet_left = lerpf(45.0, 15.0, along)
 
 
 func note_goon(strength: int = 5) -> void:
@@ -1885,6 +2346,11 @@ func note_crush() -> void:
 	_say("The table flattened. That did %d." % dealt)
 
 
+func can_snack() -> bool:
+	var loadout := _loadout()
+	return loadout != null and loadout.hp > 0 and loadout.hp < loadout.max_hp
+
+
 func note_snack(amount: int) -> void:
 	var healed := maxi(amount, 1)
 	_heal(healed)
@@ -1894,14 +2360,8 @@ func note_snack(amount: int) -> void:
 func note_golf_ball(amount: int) -> void:
 	if _phase != "seltzer" or amount < 1:
 		return
-	if ToonNet.networked():
-		_ceo_seq += 1
-		ToonNet.ceo_hit(ToonNet.peer_id() * 100000 + _ceo_seq, "golf", amount)
-		_say("The golf ball slowed him.")
-		return
-	_ceo_speed = minf(_ceo_speed_now() + float(amount), 90.0)
-	_ceo_speed_at = _clock
-	_say("The golf ball slowed him. Slow %d." % int(_ceo_speed))
+	_ceo_hit("golf", amount)
+	_say("The golf ball slowed him.")
 
 
 func note_golf(area: bool) -> void:
@@ -1915,18 +2375,20 @@ func note_golf(area: bool) -> void:
 
 
 func _ceo_speed_now() -> float:
-	if ToonNet.networked():
-		return float(ToonNet.latest("ceo-boss").get("speed", 0.0))
-	return maxf(_ceo_speed - 20.0 * (_clock - _ceo_speed_at) / 60.0, 0.0)
+	return float(_ceo_snap.get("speed", 0.0))
 
 
 func _ceo_damage(dealt: int) -> void:
+	_ceo_hit("seltzer", dealt)
+
+
+func _ceo_hit(kind: String, amount: int) -> void:
+	_ceo_seq += 1
+	var serial := ToonNet.peer_id() * 100000 + _ceo_seq % 100000
 	if ToonNet.networked():
-		_ceo_seq += 1
-		ToonNet.ceo_hit(ToonNet.peer_id() * 100000 + _ceo_seq, "seltzer", dealt)
-		return
-	_hp = mini(_hp + dealt, _max_hp)
-	_check_boss()
+		ToonNet.ceo_hit(serial, kind, amount)
+	else:
+		_ceo_sim().call("hit", serial, kind, amount)
 
 
 func ceo_do_id() -> int:
@@ -1934,7 +2396,7 @@ func ceo_do_id() -> int:
 		return 0
 	if _ceo_do_id > 0:
 		return _ceo_do_id
-	var shared := int(ToonNet.latest("ceo-field").get("do_id", 0))
+	var shared := int(_TRIPS.boss_channel("ceo-field").get("do_id", 0))
 	if shared > 0:
 		_ceo_do_id = shared
 		return _ceo_do_id
@@ -1945,14 +2407,17 @@ func ceo_do_id() -> int:
 
 
 func _follow_banquet() -> void:
-	var field := ToonNet.latest("ceo-field")
+	var field := _TRIPS.boss_channel("ceo-field")
 	var shared := int(field.get("do_id", 0))
 	if shared > 0:
 		_ceo_do_id = shared
 	var rows: Array = field.get("diners", [])
 	if rows.is_empty():
 		return
-	_serve_left = float(field.get("serve", _serve_left))
+	var serve := float(field.get("serve", _serve_left))
+	if serve >= 0.0 and not is_equal_approx(serve, _serve_field):
+		_serve_field = serve
+		_serve_left = serve
 	for index in mini(rows.size(), _diner_rows.size()):
 		if not (rows[index] is Dictionary):
 			continue
@@ -1962,29 +2427,47 @@ func _follow_banquet() -> void:
 		row["left"] = src.get("left", row.get("left", 0.0))
 		row["plates"] = src.get("plates", row.get("plates", 0))
 		row["lean"] = int(src.get("lean", row.get("lean", 0)))
+		row["fed"] = bool(src.get("fed", row.get("fed", false)))
+		row["hungry"] = src.get("hungry", row.get("hungry", 30.0))
+		row["eat"] = src.get("eat", row.get("eat", 25.0))
 		_diner_rows[index] = row
 		if index < _plates.size():
 			_plates[index] = int(row["plates"])
 
 
 func _follow_ceo() -> void:
-	var snap := ToonNet.latest("ceo-boss")
+	var snap: Dictionary = _TRIPS.boss_channel("ceo-boss") if ToonNet.networked() else _ceo_sim().call("snapshot")
 	if not bool(snap.get("live", false)):
 		return
 	var hp := clampi(int(snap.get("hp", _hp)), 0, _max_hp)
-	if hp == _hp:
+	if not _ceo_live and hp >= _max_hp:
+		# Still the end of the fight before this one.
 		return
+	_ceo_live = true
+	_ceo_snap = snap
+	if hp > _hp and _rounds != null:
+		_rounds.call("note_ceo_hurt")
 	_hp = hp
-	_paint_bar()
+	var event: Dictionary = snap.get("event", {})
+	var step := int(event.get("seq", 0))
+	if step != _ceo_event:
+		if _ceo_event >= 0 and step > 0 and _hp < _max_hp and _rounds != null:
+			_rounds.call("note_ceo_event", event)
+		_ceo_event = step
 	_check_boss()
 
 
 func _ceo_damage_mult() -> float:
-	if _clock > 1800.0:
-		return _clock / 1800.0 + 1.0
-	if _clock > 1200.0:
+	var clock := float(_ceo_snap.get("clock", _clock))
+	if clock > 1800.0:
+		return clock / 1800.0 + 1.0
+	if clock > 1200.0:
 		return 1.25
 	return 1.0
+
+
+func boss_damage() -> int:
+	return _boss_damage()
 
 
 func _boss_damage() -> int:
@@ -2011,12 +2494,43 @@ func _choose_attack() -> void:
 		_begin_attack("recover")
 		return
 	var roll := randi() % 6
+	var kind := "directed"
 	if roll == 0:
-		_begin_attack("area")
+		kind = "area"
 	elif roll == 1:
-		_begin_attack("front")
-	else:
-		_begin_attack("directed")
+		kind = "front"
+	var near: Array[int] = []
+	if kind == "directed":
+		near = _toons_near_vp()
+		if near.is_empty():
+			kind = "area"
+	_begin_attack(kind)
+	if kind == "directed" and not near.is_empty():
+		_event["target"] = near[randi() % near.size()]
+
+
+func _toons_near_vp() -> Array[int]:
+	# CollisionSphere(0, 0, 0, 50) on the boss. Nobody inside it turns a directed attack into an area attack.
+	var found: Array[int] = []
+	var host := get_parent()
+	if host == null:
+		return found
+	var vp := host.find_child("VP", true, false) as Node3D
+	if vp == null:
+		return found
+	var center := vp.global_position
+	var local := _avatar() as Node3D
+	if local != null and local.global_position.distance_to(center) <= 50.0:
+		found.append(ToonNet.peer_id())
+	for node in _TRIPS.others(host):
+		if not (node is Node3D):
+			continue
+		var peer := int(node.get_meta("peer", 0))
+		if peer <= 0 or found.has(peer):
+			continue
+		if (node as Node3D).global_position.distance_to(center) <= 50.0:
+			found.append(peer)
+	return found
 
 
 func _choose_strafe() -> void:
@@ -2027,37 +2541,56 @@ func _choose_strafe() -> void:
 		_strafe_wait = 0.5
 		return
 	_pending = "strafe"
-	_strafe_open = 0.7 + _strafe_span()
+	_strafe_side = randi() % 2
+	_strafe_open = _strafe_hold()
 	_event = {
 		"kind": "strafe",
 		"damage": 2,
 		"delay": _strafe_open,
 		"radius": 6.0,
-		"side": randi() % 2,
+		"side": _strafe_side,
 		"dir": randi() % 2,
 		"t": float(_boss_damage()) / 100.0,
 		"target": 0,
+		"seed": randi(),
 	}
 
 
-func _strafe_span() -> float:
+func _strafe_hold() -> float:
+	# doStrafe opens the door, waits 0.7, flies the gears for 1 second, then closes.
 	var t := float(_boss_damage()) / 100.0
-	return 5.0 - 4.0 * t
+	var time := 5.0 - 4.0 * t
+	var count := int(4.0 + 6.0 * t + 0.5)
+	if count < 1:
+		count = 1
+	var rate := time / float(count)
+	return 0.7 + float(count - 1) * rate + 1.0
 
 
 func _begin_attack(kind: String) -> void:
 	_pending = kind
 	if kind == "dizzy":
 		_vp_dizzy = true
+		_vp_low = true
 		_hits = 0
+		# cleanupAttacks. The door he was throwing from swings shut on the pie.
+		_strafe_open = 0.0
+		# hitBossInsides stops the heal for the whole stun.
+		_set_damage(_boss_damage(), 0.0)
 		var delay := _progress(20.0, 5.0)
 		_attack_open = delay
 		_attack_wait = delay
 		_event = {}
 		_pose_attack(kind)
 		return
+	var swat := kind.begins_with("swat")
+	var rising := _vp_low and not swat
+	var sinking := swat and not _vp_low
 	_vp_dizzy = false
-	if kind == "area":
+	_vp_low = swat
+	if swat:
+		_attack_open = 5.5
+	elif kind == "area":
 		var rate := 2.0 if _recover_rate <= 0.0 else minf(200.0, _recover_rate * 1.2)
 		_set_damage(_boss_damage(), rate)
 		_attack_open = 4.21
@@ -2071,8 +2604,23 @@ func _begin_attack(kind: String) -> void:
 		_attack_open = 2.65
 	_attack_wait = _attack_open
 	var damage := _attack_damage(kind)
-	var radius := 50.0 if kind == "area" else (4.0 if kind == "directed" else 12.0)
-	var delay := 0.2 if kind == "area" else (1.1 if kind == "directed" else _attack_open * 0.55)
+	var radius := 12.0
+	var delay := 1.9
+	if kind == "area":
+		delay = 1.21
+		radius = 50.0
+	elif kind == "directed":
+		delay = 1.2
+		radius = 3.0
+	elif swat:
+		delay = 3.5 if sinking else 1.0
+		radius = 10.0
+	# BossCogRecoverDizzyAttack is the same spin as the front attack, gears and all.
+	# Fb_down2Up is 60 frames. He stands up before the throw, the jump, or the spin.
+	if rising:
+		delay += 2.5
+		_attack_wait += 2.5
+		_attack_open += 2.5
 	_event = {
 		"kind": kind,
 		"damage": damage,
@@ -2082,6 +2630,8 @@ func _begin_attack(kind: String) -> void:
 		"dir": 0,
 		"t": float(_boss_damage()) / 100.0,
 		"target": 0,
+		"seed": randi(),
+		"rise": 2.5 if rising else 0.0,
 	}
 	_pose_attack(kind)
 
@@ -2094,7 +2644,9 @@ func _enter_near() -> void:
 	_attack_open = 99999.0
 	_pending = ""
 	_event = {}
-	_say("He is down. One more pie in the doors.")
+	if _show != null:
+		_show.call("pose", "sink")
+		_show.call("place_damage", 1.0)
 
 
 func _attack_damage(kind: String) -> int:
@@ -2103,7 +2655,7 @@ func _attack_damage(kind: String) -> int:
 		amount = 10
 	elif kind == "strafe":
 		amount = 2
-	elif kind == "swat":
+	elif kind.begins_with("swat"):
 		amount = 5
 	if nerfed():
 		amount = maxi(int(round(float(amount) * 0.5)), 1)
@@ -2134,13 +2686,16 @@ func _pose_attack(kind: String) -> void:
 		which = "throw"
 	elif kind == "front" or kind == "recover":
 		which = "spin"
+	elif kind.begins_with("swat"):
+		which = kind
 	_show.call("pose", which)
 
 
 func _adopt_vp() -> Dictionary:
-	var snap := ToonNet.latest("vp-pies")
+	var snap := _TRIPS.boss_channel("vp-pies")
 	var event := {}
 	var was_dizzy := _vp_dizzy
+	var was_near := _near
 	if bool(snap.get("live", false)):
 		_stored = int(snap.get("hp", 0))
 		_recover_rate = 0.0
@@ -2149,7 +2704,8 @@ func _adopt_vp() -> Dictionary:
 		_hits = int(snap.get("hits", 0))
 		_vp_dizzy = bool(snap.get("dizzy", false))
 		_near = bool(snap.get("near", false))
-		_net_doors = bool(snap.get("doors", false))
+		_net_front = bool(snap.get("door_front", false))
+		_net_rear = bool(snap.get("door_rear", false))
 		if bool(snap.get("ending", false)):
 			_start_victory()
 		var seq := int(snap.get("seq", 0))
@@ -2165,15 +2721,25 @@ func _adopt_vp() -> Dictionary:
 				_pose_attack("dizzy")
 		elif _vp_dizzy and not was_dizzy:
 			_pose_attack("dizzy")
+		if _near and not was_near and not bool(snap.get("ending", false)) and _show != null:
+			_show.call("pose", "sink")
 	var state := _vp_state()
 	state["event"] = event
+	var thrown: Variant = snap.get("throws", [])
+	state["throws"] = thrown if thrown is Array else []
 	return state
 
 
 func _vp_state() -> Dictionary:
-	var doors := _net_doors if ToonNet.networked() else (_vp_dizzy or _attack_open > 0.0 or _strafe_open > 0.0 or _near)
+	var front := _net_front
+	var rear := _net_rear
+	if not ToonNet.networked() and _strafe_open > 0.0:
+		front = _strafe_side == 0
+		rear = _strafe_side == 1
 	return {
-		"doors": doors,
+		"doors": front or rear,
+		"door_front": front,
+		"door_rear": rear,
 		"dizzy": _vp_dizzy,
 		"near": _near,
 		"hp": _boss_damage(),
@@ -2223,17 +2789,9 @@ func _stamp_now() -> int:
 func magic_command(command: String) -> String:
 	var parent := get_parent()
 	var file := "" if parent == null else parent.scene_file_path.get_file()
-	if ToonNet.networked() and not ToonNet.is_authority():
-		ToonNet.share_dev("boss", {
-			"file": file,
-			"district": ToonNet.district_id(),
-			"command": command,
-			"serial": _stamp_now(),
-		})
-		return "Asked the district to run ~boss %s." % command
 	var before := _phase
 	var reply := _run_magic(command)
-	if _phase != before:
+	if _phase != before or _waiting_for != "":
 		_publish_phase(file)
 	return reply
 
@@ -2245,17 +2803,11 @@ func _follow_phase() -> void:
 		return
 	var parent := get_parent()
 	var file := "" if parent == null else parent.scene_file_path.get_file()
-	if String(snap.get("file", "")) != file or int(snap.get("district", -1)) != ToonNet.district_id():
-		return
-	if snap.has("command"):
-		if not ToonNet.is_authority():
-			return
-		_phase_seen = serial
-		magic_command(String(snap.get("command", "")))
+	if String(snap.get("file", "")) != file or int(snap.get("district", -1)) != ToonNet.district_id() or String(snap.get("trip", "")) != _TRIPS.slug():
 		return
 	_phase_seen = serial
 	var phase := String(snap.get("phase", ""))
-	if phase != "" and phase != _phase:
+	if phase != "" and phase != _phase and phase != _waiting_for:
 		_go(phase)
 
 
@@ -2265,7 +2817,8 @@ func _publish_phase(file: String) -> void:
 	ToonNet.share_dev("boss", {
 		"file": file,
 		"district": ToonNet.district_id(),
-		"phase": _phase,
+		"trip": _TRIPS.slug(),
+		"phase": _waiting_for if _waiting_for != "" else _phase,
 		"serial": serial,
 	})
 
@@ -2273,10 +2826,35 @@ func _publish_phase(file: String) -> void:
 func _run_magic(command: String) -> String:
 	var order := {
 		"vp": ["intro", "cogs", "roll", "prepare2", "skele", "prepare3", "pies", "reward"],
-		"cfo": ["intro", "cogs", "cranes", "reward"],
+		"cfo": ["intro", "cogs", "lesson", "cranes", "reward"],
 		"cj": ["intro", "cogs", "cannons", "evidence", "reward"],
 		"ceo": ["intro", "cogs", "banquet", "cogs2", "seltzer", "reward"],
 	}
+	if _kind == "crd":
+		if command == "skip" and _phase == "intro":
+			_skip_show()
+			return "Skipped the opening."
+		if command == "skip" and _phase == "cogs":
+			_go("sabotage")
+			return "Skipped the Cog battle."
+		if command == "skip" and _phase == "sabotage":
+			_go("cogs2")
+			return "Skipped Sabotage."
+		if command == "skip" and _phase == "cogs2":
+			_go("review")
+			return "Skipped the second Cog battle."
+		if command == "skip" and _phase == "review":
+			_go("reward")
+			return "Skipped Peer Review."
+		if command in ["final", "pie", "crane"] and _phase != "reward":
+			_skip_show()
+			_go("review")
+			return "Skipped to the final round."
+		if command in ["kill", "victory", "finish"] and _phase != "reward":
+			_skip_show()
+			_go("reward")
+			return "Killed the boss."
+		return "Cannot skip the %s state." % _phase
 	var final_phase := {"vp": "pies", "cfo": "cranes", "cj": "evidence", "ceo": "seltzer"}
 	if command == "start":
 		_go("intro")
@@ -2284,6 +2862,11 @@ func _run_magic(command: String) -> String:
 	if command == "stop":
 		return "This boss has no Frolic state yet."
 	if command == "skip":
+		if _kind == "cfo" and _phase == "lesson":
+			# End the lesson the way its own Skip button does, so the cranes,
+			# camera and toon are set up the same as after watching it.
+			_skip_cfo_lesson()
+			return "Skipped to cranes."
 		var steps: Array = order.get(_kind, [])
 		var index := steps.find(_phase)
 		if index < 0 or index + 1 >= steps.size():
@@ -2334,19 +2917,44 @@ func _heal(amount: int) -> void:
 	loadout.save()
 
 
+## The server takes the laff for the V.P.'s hits, so this only sees it afterwards.
+func _watch_laff(delta: float) -> void:
+	if not ToonNet.networked() or _phase != "pies" or _vp_ending:
+		return
+	_laff_wait -= delta
+	if _laff_wait > 0.0:
+		return
+	_laff_wait = 0.5
+	var loadout := _loadout()
+	if loadout != null and loadout.hp <= 0:
+		_defeat()
+
+
 func _defeat() -> void:
 	if _over:
 		return
 	if _rounds != null:
 		_rounds.call("shutdown")
 	_over = true
-	load("res://scenes/playgrounds/playground_toon.gd").went_sad = true
-	_GATE.trip = "out"
-	ToonLoading.change_to(_lobby)
+	_end_sabotage()
+	# Same as a cog battle: the sad animation plays, then a playground.
+	var host := get_parent()
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	var fight := host.get_node_or_null("StreetFight") if host != null else null
+	if toon != null and fight != null and fight.has_method("_begin_sad"):
+		if toon.has_method("hold_for_battle"):
+			toon.call("hold_for_battle", true)
+		fight.call("_begin_sad", ToonNet.peer_id(), {})
+		return
+	var arrival := load("res://scenes/playgrounds/playground_toon.gd")
+	arrival.went_sad = true
+	arrival.teleport_in = true
+	arrival.portal_in = true
+	ToonLoading.change_to(_PLACES.scene_for(_playground_home()))
 
 
 func _loadout() -> ToonLoadout:
-	return ToonLoadout.for_selected()
+	return ToonLoadout.in_play()
 
 
 func _journal() -> ToonTasks:
@@ -2374,7 +2982,7 @@ func _watch_fight() -> void:
 		if alive != null and alive.hp <= 0:
 			return
 		# handleBattleADone waits until battle B is gone, then rolls.
-		if (_kind == "cj" or _kind == "ceo") and _partner_running():
+		if _partner_running():
 			_cj_hold = true
 			_title.text = "Battle Three" if _phase == "cogs2" else "Battle One"
 			_body.text = "The other side is still fighting."
@@ -2385,7 +2993,33 @@ func _watch_fight() -> void:
 	_sync_suits(found)
 
 
+## The room scene ships a fixed "Camera" for testing. When a cog battle ends,
+## by winning or by a skip, nothing hands the view back, so that camera stayed
+## on and the screen looked frozen. During the playable rounds, give the
+## camera back to the toon whenever that fixed camera is the one showing.
+func _keep_toon_camera() -> void:
+	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer", "sabotage", "review", "reward"]):
+		return
+	if _fight_id != 0:
+		return
+	var host := get_parent()
+	if host == null:
+		return
+	var shown := get_viewport().get_camera_3d()
+	if shown == null or shown.get_parent() != host or String(shown.name) != "Camera":
+		return
+	var toon := host.find_child("ToonCamera", true, false) as Camera3D
+	if toon != null:
+		toon.current = true
+
+
 func _close_battle() -> void:
+	if _fight_id != 0:
+		# A skip or phase change can leave the battle running with the toon
+		# still held in it. End it properly so the toon and camera come back.
+		var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+		if fights != null and fights.has_method("end_fight"):
+			fights.call("end_fight", _fight_id)
 	_fight_id = 0
 	_fight_seen = false
 	if _layer != null:
@@ -2393,6 +3027,10 @@ func _close_battle() -> void:
 	if _suits == null:
 		return
 	for child in _suits.get_children():
+		if child == _cog_tags:
+			continue
+		if child is Node3D and _cog_tags != null:
+			_cog_tags.release(child as Node3D)
 		child.queue_free()
 
 
@@ -2421,6 +3059,13 @@ func _open_cj_sides() -> bool:
 	var boss := Vector3(-2.798, -60.0, 0.0)
 	var spot_a := _panda_world(boss + Vector3(0.0, -25.0, 0.0))
 	var spot_b := _panda_world(boss + Vector3(0.0, 25.0, 0.0))
+	# The Cogs come out from under him. Without a start they walked in from a
+	# far corner of the building, which took half a minute.
+	var under := _panda_world(boss)
+	for plan in [left, right]:
+		for cog in plan.get("active", []):
+			if cog is Dictionary:
+				cog["pos"] = [under.x, under.y, under.z]
 	var mine := ToonNet.peer_id()
 	var opened := _open_boss_side(left, side_a, 0, false, spot_a, 0.0, "cj")
 	if not side_b.is_empty():
@@ -2437,10 +3082,87 @@ func _open_cj_sides() -> bool:
 	return opened
 
 
+## The server names a group's battles after its trip.
+func _group_slug(slug: String) -> String:
+	return "%s:%s" % [slug, _TRIPS.slug().get_slice(":", 1)] if ToonNet.networked() else slug
+
+
+## The server picked this Toon's game to work out the Cogs for everyone.
+func _open_for_group() -> void:
+	if not ToonNet.networked() or _opened == _released or not (_phase == "cogs" or _phase == "cogs2" or _phase == "skele"):
+		return
+	var state := _TRIPS.boss_channel("boss")
+	if int(state.get("n", 0)) != _released or int(state.get("opener", 0)) != ToonNet.peer_id():
+		return
+	_opened = _released
+	match _kind:
+		"vp":
+			_open_vp_sides(_phase == "skele")
+		"cfo":
+			_open_cfo_sides()
+		"cj":
+			_open_cj_sides()
+		"ceo":
+			_open_ceo_sides(_phase == "cogs2")
+		"crd":
+			_open_crd_sides(_phase == "cogs2")
+
+
+## generateSuits runs once for each side. (0, -25) and (0, 25) on the C.F.O. at
+## (120, -230), heading 90.
+func _open_cfo_sides() -> void:
+	var left := _cfo_floor()
+	var right := _cfo_floor()
+	var teams := _cj_teams()
+	for key in ["active", "reserves"]:
+		for cog: Dictionary in right[key]:
+			cog["id"] = int(cog["id"]) + 1500
+	_open_boss_side(left, teams[0], 0, false, _panda_world(Vector3(145.0, -230.0, 0.0)), 90.0, "cfo")
+	_open_boss_side(right, teams[1], 1, false, _panda_world(Vector3(95.0, -230.0, 0.0)), 270.0, "cfo")
+
+
+## The first batch is nine Cogs a side, levels 9 to 12, and the highest one out
+## first is a v3.0. The second is levels 11 and 12 and mostly v3.0s: six a side,
+## less one for each machine the group broke.
+func _open_crd_sides(second: bool) -> void:
+	var size := _CRD_SECOND - clampi(_broken, 0, 3) if second else 0
+	var left := _building_floor(18 if second else 17, false, 0, size)
+	var right := _building_floor(18 if second else 17, false, 0, size)
+	for key: String in ["active", "reserves"]:
+		for cog: Dictionary in right[key]:
+			cog["id"] = int(cog["id"]) + 500
+	for plan: Dictionary in [left, right]:
+		var top: Dictionary = {}
+		for cog: Dictionary in plan["active"]:
+			if top.is_empty() or int(cog["level"]) > int(top["level"]):
+				top = cog
+		StreetSuits.dress_v3(top)
+		if second:
+			var rest: Array = ((plan["active"] as Array) + (plan["reserves"] as Array)).filter(func(cog: Dictionary) -> bool: return cog != top)
+			rest.shuffle()
+			for index: int in ceili(float(size) * 0.6) - 1:
+				StreetSuits.dress_v3(rest[index])
+	var teams := _cj_teams()
+	if (teams[1] as Array).is_empty():
+		_fold_reserves(left, right)
+	_open_boss_side(left, teams[0], 0, false, _CRD_CELLS[0], 0.0, "crd", 2 if second else 1)
+	var kept_id := _fight_id
+	var kept_slug := _battle_slug
+	if not (teams[1] as Array).is_empty():
+		_open_boss_side(right, teams[1], 1, false, _CRD_CELLS[1], 0.0, "crd", 2 if second else 1)
+		if not (teams[1] as Array).has(ToonNet.peer_id()):
+			_fight_id = kept_id
+			_battle_slug = kept_slug
+
+
 func _partner_running() -> bool:
 	var prefix := ""
-	if _kind == "cj":
-		prefix = "boss_cj_1_"
+	if _kind == "cj" or _kind == "cfo":
+		prefix = "boss_%s_1_" % _kind
+	elif _kind == "crd":
+		prefix = "boss_crd_%d_" % (2 if _phase == "cogs2" else 1)
+	elif _kind == "vp":
+		prefix = "boss_vp_%d_" % (2 if _phase == "skele" else 1)
 	elif _kind == "ceo" and _phase == "cogs2":
 		prefix = "boss_ceo_3_"
 	elif _kind == "ceo":
@@ -2450,7 +3172,7 @@ func _partner_running() -> bool:
 	var district := ToonNet.district_id()
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	for side in ["a", "b"]:
-		var slug := prefix + String(side)
+		var slug := _group_slug(prefix + String(side))
 		if slug == _battle_slug:
 			continue
 		if ToonNet.is_authority() and fights != null and fights.has_method("slug_active"):
@@ -2497,11 +3219,13 @@ func _open_vp_sides(skeleton: bool) -> bool:
 	if side_b.is_empty():
 		_fold_reserves(left, right)
 	var mine := ToonNet.peer_id()
-	var opened := _open_boss_side(left, side_a, 0, skeleton)
+	# setBattlePos composes BossCogBattleA/B onto the VP heading of -90.
+	# Side A faces +X, toward him. Side B's local 180 faces -X, toward him.
+	var opened := _open_boss_side(left, side_a, 0, skeleton, null, -90.0)
 	if not side_b.is_empty():
 		var kept_id := _fight_id
 		var kept_slug := _battle_slug
-		if _open_boss_side(right, side_b, 1, skeleton) and not side_b.has(mine):
+		if _open_boss_side(right, side_b, 1, skeleton, null, 90.0) and not side_b.has(mine):
 			_fight_id = kept_id
 			_battle_slug = kept_slug
 			opened = kept_id != 0
@@ -2572,9 +3296,16 @@ func _rental_suit(peer: int) -> bool:
 	return not bool(ToonNet.latest("toon:%d" % peer).get("suit_ready", false))
 
 
+## The number this group's prizes are drawn from. 0 when playing alone.
+func _gift() -> int:
+	return int(_TRIPS.mine().get("gift", 0)) if ToonNet.networked() else 0
+
+
 func _sellbot_rentals() -> int:
 	var count := 0
-	for id in _boss_peers():
+	# He is caged before everyone has walked in, so count who rode up.
+	var riders: Array = _TRIPS.mine().get("riders", []) if ToonNet.networked() else []
+	for id in (riders if not riders.is_empty() else _boss_peers()):
 		if _rental_suit(int(id)):
 			count += 1
 	return count
@@ -2645,16 +3376,9 @@ func _split_bit(peers: Array) -> int:
 
 
 func _boss_peers() -> Array:
-	var peers: Array = [ToonNet.peer_id()]
-	var host := get_parent()
-	if host != null:
-		for node in host.find_children("", "ToonActor", true, false):
-			if not node.has_meta("peer"):
-				continue
-			var peer := int(node.get_meta("peer"))
-			if peer > 0 and not peers.has(peer):
-				peers.append(peer)
-	return peers
+	# The sides are drawn from whoever was there when the round opened.
+	var team: Array = _TRIPS.boss_channel("boss").get("team", [])
+	return team.duplicate() if team.has(ToonNet.peer_id()) else Array(_TRIPS.boss_peers())
 
 
 func _boss_rider(peer: int) -> Dictionary:
@@ -2676,12 +3400,38 @@ func _boss_rider(peer: int) -> Dictionary:
 	}
 
 
+## showSuitsJoining. The V.P.'s and C.F.O.'s Cogs come out of the boss.
+func _cog_spawn(round_number: int, side := 0) -> Variant:
+	if _kind == "crd":
+		return _CRD_TUBES[side]
+	if _kind == "cfo":
+		return _panda_world(Vector3(120.0, -230.0, 0.0))
+	if _kind == "cj":
+		# Out from under him, each battle's Cogs on their own side.
+		return _panda_world(Vector3(-2.798, -52.0 if side == 1 else -68.0, 0.0))
+	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+	if _kind == "vp" and fights != null:
+		return fights.call("_vp_spawn_point", {"boss_round": round_number})
+	return null
+
+
 func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, spot: Variant = null, yaw := 180.0, slug_kind := "vp", round_override := 0) -> bool:
 	if peers.is_empty():
 		return false
+	if ToonNet.networked():
+		var at := _panda_world(Vector3(25.0 if side == 1 else -25.0, 60.0 if skeleton else -35.0, 18.0 if skeleton else 0.0))
+		_TRIPS.send("open", {
+			"side": side, "round": round_override if round_override > 0 else (2 if skeleton else 1),
+			"peers": peers, "active": plan.get("active", []), "reserves": plan.get("reserves", []),
+			"origin": spot if spot is Vector3 else at, "yaw": yaw,
+			"spawn": _cog_spawn(round_override if round_override > 0 else (2 if skeleton else 1), side),
+		})
+		return true
 	var riders: Array = []
-	for peer in peers:
-		riders.append(_boss_rider(int(peer)))
+	for seat in peers.size():
+		var rider: Dictionary = _boss_rider(int(peers[seat]))
+		rider["seat"] = seat
+		riders.append(rider)
 	var round_number := round_override if round_override > 0 else (2 if skeleton else 1)
 	_battle_round = round_number
 	_battle_slug = "boss_%s_%d_%s" % [slug_kind, round_number, "b" if side == 1 else "a"]
@@ -2707,7 +3457,8 @@ func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, 
 		[origin.x, origin.y, origin.z],
 		false,
 		0,
-		round_number
+		round_number,
+		_cog_spawn(round_number, side) if _kind in ["crd", "cj"] else null
 	))
 	if fight_id == 0:
 		return false
@@ -2734,7 +3485,7 @@ func _claim_vp_fight() -> void:
 
 func _claim_side_fight(kind: String, round_number: int, music: String) -> void:
 	for side in ["a", "b"]:
-		var slug := "boss_%s_%d_%s" % [kind, round_number, side]
+		var slug := _group_slug("boss_%s_%d_%s" % [kind, round_number, side])
 		var key := "%d:%s" % [ToonNet.district_id(), slug]
 		var rows: Array = ToonNet.latest("fights:" + key).get("rows", [])
 		for item in rows:
@@ -2759,11 +3510,13 @@ func _panda_world(panda: Vector3) -> Vector3:
 	var geom := host.get_node_or_null("Geometry") as Node3D if host != null else null
 	if geom == null:
 		return panda
-	# The banquet root turns panda (x, y, z) into Godot (x, z, -y). The waiter
-	# fight is boss (0, 355, 0) plus (20, -400, 0), which is on that floor.
-	var converted := geom.get_node_or_null("BossbotCeo") as Node3D
-	if converted != null:
-		return converted.to_global(panda)
+	# The room glb root turns panda (x, y, z) into Godot (x, z, -y).
+	# Geometry itself is only the scene offset, so a battle parked on it
+	# sits under the floor.
+	for room_name in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]:
+		var converted := geom.get_node_or_null(room_name) as Node3D
+		if converted != null:
+			return converted.to_global(panda)
 	return geom.to_global(panda)
 
 
@@ -2780,6 +3533,13 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 	_battle_round = round_number
 	_battle_slug = "boss_%s_%d" % [_kind, round_number]
 	var origin: Vector3 = avatar.call("battle_point")
+	var yaw := 180.0
+	if _kind == "cfo" and round_number == 1:
+		# initializeBattles(1, CashbotBossBattleOnePosHpr): the cell sits at
+		# BossCogBattleAPosHpr (0, -25) composed onto the C.F.O. at
+		# (120, -230) heading 90, so (145, -230), facing heading 90.
+		origin = _panda_world(Vector3(145.0, -230.0, 0.0))
+		yaw = 90.0
 	var rider := {
 		"id": ToonNet.peer_id(),
 		"name": String(avatar.call("battle_name")),
@@ -2794,12 +3554,13 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 		waiting,
 		[rider],
 		origin,
-		180.0,
+		yaw,
 		0,
 		[origin.x, origin.y, origin.z],
 		false,
 		0,
-		round_number
+		round_number,
+		_cog_spawn(round_number)
 	))
 	if fight_id == 0:
 		return false
@@ -2808,6 +3569,19 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 	if _layer != null:
 		_layer.visible = false
 	return true
+
+
+## A Cog looks beside itself for the board that draws its name and the balloon
+## that says its attack. The street has one, and a boss room needs its own.
+func _prepare_cog_tags() -> void:
+	_cog_tags = Nametags.new()
+	_cog_tags.name = "CogNames"
+	_suits.add_child(_cog_tags)
+	var layer := CanvasLayer.new()
+	layer.name = "CogNametags"
+	layer.layer = 6
+	add_child(layer)
+	_cog_tags.layer = layer
 
 
 func _sync_suits(fight: Dictionary) -> void:
@@ -2819,6 +3593,8 @@ func _sync_suits(fight: Dictionary) -> void:
 			wanted[int((item as Dictionary).get("id", 0))] = item
 	var have := {}
 	for child in _suits.get_children():
+		if child == _cog_tags:
+			continue
 		have[int(child.get_meta("do_id", 0))] = child
 	for id in have.keys():
 		if wanted.has(int(id)):
@@ -2837,7 +3613,14 @@ func _sync_suits(fight: Dictionary) -> void:
 		_suits.add_child(body)
 		body.present(cog, {})
 		body.set_meta("do_id", int(id))
-		body.hold_fight(true, _slot_point(cog.get("slot", [])), 0.0)
+		var at := _slot_point(cog.get("from", cog.get("slot", [])))
+		var face := 0.0
+		if cog.has("from_h"):
+			face = deg_to_rad(float(cog["from_h"]))
+		# The V.P.'s Cogs start small and grow as they walk out of him.
+		if _kind == "vp":
+			body.scale *= (3.8 / maxf(float(cog.get("height", 4.0)), 0.5))
+		body.hold_fight(true, at, face)
 
 
 func _battle_plan(hard: bool, skeleton: bool) -> Dictionary:
@@ -2925,13 +3708,14 @@ func _diner_floor() -> Dictionary:
 	return {"active": active, "reserves": reserves}
 
 
-func _building_floor(code: int, skeleton: bool, revives: int) -> Dictionary:
+## size asks for exactly that many Cogs. Otherwise the pool decides.
+func _building_floor(code: int, skeleton: bool, revives: int, size: int = 0) -> Dictionary:
 	var info: Dictionary = _floor_row(code)
 	var pool := randi_range(int(info["pool"]), int(info["pool"]))
 	var suit_min := int(info["min"])
 	var suit_max := int(info["max"])
 	var levels: Array[int] = []
-	while pool >= suit_min and levels.size() < 8:
+	while pool >= suit_min and levels.size() < (size - 1 if size > 0 else 8):
 		var picked := randi_range(suit_min, mini(pool, suit_max))
 		levels.append(picked)
 		pool -= picked
@@ -2970,13 +3754,16 @@ func _floor_row(code: int) -> Dictionary:
 		14: {"min": 9, "max": 12, "boss": 12, "pool": 206},
 		15: {"min": 1, "max": 5, "boss": 5, "pool": 33},
 		16: {"min": 4, "max": 5, "boss": 5, "pool": 50},
+		17: {"min": 9, "max": 12, "boss": 12, "pool": 275},
+		18: {"min": 11, "max": 12, "boss": 12, "pool": 275},
 	}
 	return rows.get(code, rows[9])
 
 
 func _ceo_table() -> Dictionary:
-	var promotions := DisguisePage.promotions(0)
-	var rank := clampi(int(float(promotions) / 77.0 * 5.0), 0, 4)
+	var rank := _own_ceo_rank()
+	if ToonNet.networked():
+		rank = clampi(int(_TRIPS.boss_channel("ceo-field").get("rank", rank)), 0, 4)
 	# BossbotBossDifficultySettings: tables, diners per table, diner level.
 	var rows: Array = [
 		{"tables": 8, "diners": 4, "level": 11},
@@ -3059,12 +3846,20 @@ func _open_ceo_sides(diners: bool) -> bool:
 	return opened
 
 
+func _scaled_level(base: int) -> int:
+	if _party_size <= 0:
+		_party_size = maxi(_boss_peers().size(), 1)
+	return preload("res://scenes/cog_hq/party_scale.gd").level(base, _party_size)
+
+
 func _make_cog(dept: String, level: int, forced_type: int, skeleton: bool, revives: int, cog_id: int) -> Dictionary:
 	var cog_type := forced_type
 	if cog_type <= 0:
 		cog_type = randi_range(maxi(level - 4, 1), mini(level, 8))
+	var shown := _scaled_level(level)
 	var found := _catalog_cog(dept, cog_type)
-	var hp := Cog.hp_for_level(level)
+	var hp := Cog.hp_for_level(shown)
+	level = shown
 	return {
 		"id": 800000 + cog_id,
 		"code": String(found.get("code", "f")),
@@ -3127,9 +3922,39 @@ func _button(text: String, call: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if text == "Skip":
+		_style_skip(button)
 	button.pressed.connect(call)
 	_row.add_child(button)
 	return button
+
+
+## A small rounded grey "Skip Cutscene" button for the bottom-right corner.
+func _style_skip(button: Button) -> void:
+	button.text = "Skip Cutscene"
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.custom_minimum_size = Vector2(150, 34)
+	button.add_theme_font_size_override("font_size", 16)
+	var looks := {
+		"normal": Color(0.55, 0.55, 0.57, 0.92),
+		"hover": Color(0.66, 0.66, 0.68, 0.95),
+		"pressed": Color(0.42, 0.42, 0.44, 0.95),
+		"focus": Color(0.55, 0.55, 0.57, 0.92),
+	}
+	for state in looks:
+		var box := StyleBoxFlat.new()
+		box.bg_color = looks[state]
+		box.set_corner_radius_all(14)
+		box.border_color = Color(0.85, 0.85, 0.87, 0.9)
+		box.set_border_width_all(1)
+		box.content_margin_left = 16.0
+		box.content_margin_right = 16.0
+		box.content_margin_top = 4.0
+		box.content_margin_bottom = 4.0
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", Color(0.93, 0.93, 0.95))
+	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_pressed_color", Color(0.85, 0.85, 0.87))
 
 
 func _clear_row() -> void:

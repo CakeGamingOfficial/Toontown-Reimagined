@@ -136,51 +136,51 @@ light_energy = 0.35
 [node name="Geometry" parent="." unique_id=1133550800 instance=ExtResource("1_geom")]
 script = ExtResource("2_collision")
 
-[node name="base_grass" parent="Geometry/ToontownCentral/toontownCentral/2000_safe_zone/toontown_central_DNARoot/toontown_central/mainfloor" parent_id_path=PackedInt32Array(1133550800, 1332233503) index="1" unique_id=909093590]
+[node name="base_grass" parent="Geometry/ToontownCentral/toontownCentral/2000_safe_zone/toontown_central_DNARoot/toontown_central/mainfloor" parent_id_path=PackedInt32Array(1133550800, 1782272928) index="1" unique_id=910596773]
 visible = false
 
-[node name="o3_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="0" unique_id=1763398546]
+[node name="node23" parent="Geometry/ToontownCentral/toontownCentral/2000_safe_zone/prop_gazebo_DNARoot" parent_id_path=PackedInt32Array(1133550800, 1600889484) index="0" unique_id=1654756435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0067977905, 0.19420767, 0)
+
+[node name="o3_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="0" unique_id=152075791]
 surface_material_override/0 = SubResource("ShaderMaterial_uu11m")
 
-[node name="o4_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="1" unique_id=749109299]
+[node name="o4_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="1" unique_id=90878726]
 surface_material_override/0 = SubResource("ShaderMaterial_dv6lg")
 
-[node name="o6_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="2" unique_id=1455156000]
+[node name="o6_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="2" unique_id=1050730669]
 surface_material_override/0 = SubResource("ShaderMaterial_t40kx")
 
-[node name="o5_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="3" unique_id=280561505]
+[node name="o5_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="3" unique_id=1032582433]
 surface_material_override/0 = SubResource("ShaderMaterial_ca6uo")
 
-[node name="o7_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="4" unique_id=1665031016]
+[node name="o7_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="4" unique_id=1577227906]
 surface_material_override/0 = SubResource("ShaderMaterial_b82es")
 
-[node name="o8_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 149375929) index="5" unique_id=238593298]
+[node name="o8_1" parent="Geometry/ToontownCentral/Sky/node65/cloud1" parent_id_path=PackedInt32Array(1133550800, 1623250680) index="5" unique_id=1838627883]
 surface_material_override/0 = SubResource("ShaderMaterial_ee2ot")
 
-[node name="o7_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="0" unique_id=1714203571]
+[node name="o7_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="0" unique_id=505868841]
 surface_material_override/0 = SubResource("ShaderMaterial_yitp6")
 
-[node name="o6_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="1" unique_id=158680713]
+[node name="o6_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="1" unique_id=705838195]
 surface_material_override/0 = SubResource("ShaderMaterial_li62u")
 
-[node name="o5_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="2" unique_id=1919754094]
+[node name="o5_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="2" unique_id=1139400306]
 surface_material_override/0 = SubResource("ShaderMaterial_n41wp")
 
-[node name="o4_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="3" unique_id=1980382458]
+[node name="o4_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="3" unique_id=1496643384]
 surface_material_override/0 = SubResource("ShaderMaterial_d7f2j")
 
-[node name="o3_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="4" unique_id=404930344]
+[node name="o3_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="4" unique_id=803836894]
 surface_material_override/0 = SubResource("ShaderMaterial_17abp")
 
-[node name="o8_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 1338536221) index="5" unique_id=523125631]
+[node name="o8_2" parent="Geometry/ToontownCentral/Sky/node65/cloud2" parent_id_path=PackedInt32Array(1133550800, 2062926206) index="5" unique_id=1948089237]
 surface_material_override/0 = SubResource("ShaderMaterial_irhwa")
 
-[node name="Sky2" parent="Geometry/ToontownCentral/Sky/node65" parent_id_path=PackedInt32Array(1133550800, 27532194) index="2" unique_id=641135907]
+[node name="Sky2" parent="Geometry/ToontownCentral/Sky/node65" parent_id_path=PackedInt32Array(1133550800, 778455206) index="2" unique_id=1476226422]
 surface_material_override/0 = SubResource("StandardMaterial3D_78lsx")
 surface_material_override/1 = SubResource("ShaderMaterial_ci5by")
-
-[node name="node23" parent="Geometry/ToontownCentral/toontownCentral/2000_safe_zone/prop_gazebo_DNARoot" parent_id_path=PackedInt32Array(1133550800, 2024403887) index="0" unique_id=1433633411]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0067977905, 0.19420767, 0)
 
 [node name="Camera" type="Camera3D" parent="." unique_id=822209480]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 6, 80)

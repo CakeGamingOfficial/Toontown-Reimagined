@@ -297,6 +297,11 @@ func _make_flutter_player(actor: Dictionary) -> void:
 	actor["caches"] = caches
 	actor["rate"] = randf_range(0.6, 1.4)
 	play.visible = false
+	# The poses now live in caches. The imported frames are about 450 hidden
+	# nodes on every butterfly, and moving it moved all of them.
+	actor.erase("frames")
+	for frame: Node in frames:
+		frame.free()
 
 
 func _capture_visible_meshes(root: Node) -> Array:

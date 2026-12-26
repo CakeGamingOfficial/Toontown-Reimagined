@@ -5,8 +5,10 @@ extends Node
 ## floor returns to the lobby.
 
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _OFFICE := "res://scenes/cog_hq/lawbot_office.tscn"
 const _LOBBY := "res://scenes/cog_hq/lawbot_da_lobby.tscn"
+const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 const _OPEN_SFX := "res://assets/buildings/cog/audio/elevator_door_open.ogg"
 const _CLOSE_SFX := "res://assets/buildings/cog/audio/elevator_door_close.ogg"
@@ -17,6 +19,8 @@ const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
 const _REACH := 5.0
 const _COUNTDOWN := 15.0
 const _CLOSE_TIME := 2.0
+## How long the closed car waits for the server to say which trip this is.
+const _ANSWER := 5.0
 const _BOARD := 1.0
 const _BOARD_RUN := 0.75
 const _BOARD_CAM := 1.5
@@ -41,8 +45,15 @@ var _cam_from := Vector3.ZERO
 var _look_from := Vector3.FORWARD
 var _cam_blend := -1.0
 var _warned := false
+var _danger := false
+var _declined := false
 var _group_told := false
 var _pulled := 0
+## The Protobot HQ doors take these over. They are a trip of another kind.
+var _kind := "office"
+var _lobby_file := "lawbot_da_lobby.tscn"
+var _called := "this office"
+var _count_from := _COUNTDOWN
 
 
 static func place(host: Node) -> void:
@@ -102,6 +113,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _car != null and bool(_car.get_meta("outside")):
+			_left = _TRIPS.seconds_left(_kind, int(_car.get_meta("office", 0)), _left)
 		_show_clock(true)
 		_stand()
 		if _left <= 0.0:
@@ -216,6 +229,8 @@ func _sign(geom: Node, index: int) -> void:
 
 
 func _offer() -> void:
+	if _danger:
+		return
 	var toon := _toon()
 	if toon == null or bool(toon.call("battle_busy")):
 		return
@@ -230,20 +245,48 @@ func _offer() -> void:
 			continue
 		if bool(car.get_meta("outside")):
 			var office := int(car.get_meta("office", 0))
-			var gate := BoardingParty.gate(toon, "lawbot_da_lobby.tscn", office, _group_told)
+			var gate := BoardingParty.gate(toon, _lobby_file, office, _group_told)
 			if gate < 1:
 				_group_told = true
 				return
 			_group_told = false
-			if BoardingParty.leading():
-				BoardingParty.request("board", {"dest": office})
-				return
 		elif not _floor_open():
+			return
+		if _deeper(car) and _declined:
+			return
+		if _deeper(car):
+			_confirm_in(car, _called)
 			return
 		_warned = false
 		_begin_board(car)
 		return
 	_group_told = false
+	_declined = false
+
+
+func _deeper(car: Node3D) -> bool:
+	if bool(car.get_meta("outside")):
+		return true
+	return _RUN.has_next()
+
+
+func _confirm_in(car: Node3D, place: String) -> void:
+	_danger = true
+	var toon := _toon()
+	var ok := true
+	if toon != null and toon.has_method("confirm_danger"):
+		ok = await toon.confirm_danger(place)
+	_danger = false
+	if not ok:
+		_declined = true
+		return
+	if not is_inside_tree() or car == null or _toon() == null:
+		return
+	if bool(car.get_meta("outside")) and BoardingParty.leading():
+		BoardingParty.request("board", {"dest": int(car.get_meta("office", 0))})
+		return
+	_warned = false
+	_begin_board(car)
 
 
 func _floor_open() -> bool:
@@ -284,8 +327,10 @@ func _begin_board(car: Node3D) -> void:
 	_car = car
 	_phase = "board"
 	_age = 0.0
-	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
+	_from = BoardingParty.approach(toon, car.global_transform * _seat())
 	toon.call("hold_for_battle", true)
+	if bool(car.get_meta("outside")):
+		_TRIPS.seat(_kind, int(car.get_meta("office", 0)))
 	_remember_cam()
 	_slide(0.0)
 
@@ -295,7 +340,7 @@ func _step_board() -> void:
 	if toon == null or _car == null:
 		_release()
 		return
-	var seat: Vector3 = _car.global_transform * _SEAT
+	var seat: Vector3 = _car.global_transform * _seat()
 	var toward := _heading(seat - _from)
 	var face := toward
 	if _age >= _BOARD * _BOARD_RUN:
@@ -307,7 +352,7 @@ func _step_board() -> void:
 	if _age >= _BOARD:
 		_phase = "wait"
 		_age = 0.0
-		_left = _COUNTDOWN
+		_left = _count_from
 		_animate(0.0)
 		if _hop != null:
 			_hop.visible = true
@@ -329,18 +374,26 @@ func _depart() -> void:
 		return
 	var outside := bool(_car.get_meta("outside"))
 	if outside:
-		var shared := BoardingParty.roll()
-		if shared.is_empty():
-			_RUN.begin(int(_car.get_meta("office", 0)))
+		var which := int(_car.get_meta("office", 0))
+		var seat := _TRIPS.seated("office", which)
+		if seat.is_empty() and _age < _CLOSE_TIME + _ANSWER:
+			return
+		_phase = "gone"
+		if seat.is_empty():
+			_RUN.begin(which)
 		else:
-			_RUN.begin_at(int(_car.get_meta("office", 0)), int(shared.get("layout", 0)))
+			_RUN.begin_at(which, int(seat["layout"]))
+		var office_names: PackedStringArray = ["Lawbot A Office", "Lawbot B Office", "Lawbot C Office", "Lawbot D Office"]
+		_SUMMARY.start(office_names[_RUN.office])
 		ToonLoading.change_to(_OFFICE)
 		return
+	_phase = "gone"
 	if _RUN.has_next():
 		_RUN.advance()
 		ToonLoading.change_to(_OFFICE)
 		return
 	_RUN.trip = "out"
+	await _SUMMARY.present()
 	ToonLoading.change_to(_LOBBY)
 
 
@@ -349,6 +402,8 @@ func _hop_off() -> void:
 		return
 	_phase = "hop"
 	_age = 0.0
+	if _car != null and bool(_car.get_meta("outside")):
+		_TRIPS.unseat()
 	_from = _toon().call("battle_point") if _toon() != null else Vector3.ZERO
 	if _hop != null:
 		_hop.visible = false
@@ -372,6 +427,10 @@ func _step_hop() -> void:
 		_release()
 
 
+func _seat() -> Vector3:
+	return _SEAT
+
+
 func _stand() -> void:
 	if _car == null:
 		return
@@ -379,7 +438,7 @@ func _stand() -> void:
 	if toon == null:
 		return
 	var face := _heading(-_car.global_transform.basis.y)
-	toon.call("visit_friend", _car.global_transform * _SEAT, face)
+	toon.call("visit_friend", _car.global_transform * _seat(), face)
 	_animate(0.0)
 	_aim()
 
@@ -416,13 +475,13 @@ func _remember_doors(car: Node) -> void:
 			door.set_meta("open_x", door.position.x)
 
 
+## The other players are told too. Without that they keep seeing the last thing
+## the toon did, which is running in.
 func _animate(speed: float) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
-	var actor: Variant = toon.call("battle_actor")
-	if actor != null and actor.has_method("set_locomotion"):
-		actor.call("set_locomotion", speed, false, false, get_process_delta_time())
+	toon.call("walk_held", speed, get_process_delta_time())
 
 
 func _aim() -> void:

@@ -7,13 +7,17 @@ extends Node
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _CATALOG := "res://assets/streets/props/catalog.json"
-const _ORDER := "res://assets/streets/props/order.json"
+## Every prop's corners in the order the reels store them. Godot shuffles the
+## corners when it imports a street, and may shuffle them differently next time,
+## so each mesh is matched against this when it loads.
+const _REST := "res://assets/streets/props/rest.iprop"
 const _BONUSES := "res://assets/streets/props/bonuses.json"
 
 static var _catalog: Dictionary = {}
 static var _catalog_loaded := false
-static var _order: Dictionary = {}
-static var _order_loaded := false
+static var _rest: Dictionary = {}
+static var _rest_loaded := false
+static var _orders: Dictionary = {}
 static var _bonuses: Dictionary = {}
 static var _bonuses_loaded := false
 static var _clips: Dictionary = {}
@@ -42,8 +46,8 @@ class Prop extends RefCounted:
 	var sad_on := false
 	var label: Label3D
 	var sound: AudioStreamPlayer3D
-	## Clip corner i is drawn at this Godot vertex. Empty means the orders already match.
-	var order: Array = []
+	## For each surface, the clip corner that each Godot vertex draws.
+	var order: Array[PackedInt32Array] = []
 
 
 static func attach(host: Node3D) -> void:
@@ -69,7 +73,7 @@ static func bonus_for(slug: String, zone: String) -> int:
 
 func _ready() -> void:
 	_load_catalog()
-	_load_order()
+	_load_rest()
 	_collect(get_parent())
 
 
@@ -107,15 +111,105 @@ func _load_catalog() -> void:
 		_catalog = parsed
 
 
-func _load_order() -> void:
-	if _order_loaded:
+func _load_rest() -> void:
+	if _rest_loaded:
 		return
-	_order_loaded = true
-	if not FileAccess.file_exists(_ORDER):
+	_rest_loaded = true
+	var file := FileAccess.open(_REST, FileAccess.READ)
+	if file == null:
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_ORDER))
-	if parsed is Dictionary:
-		_order = parsed
+	if file.get_buffer(8).slice(0, 6).get_string_from_ascii() != "IREST1":
+		return
+	for _key in file.get_32():
+		var key := file.get_buffer(file.get_32()).get_string_from_utf8()
+		var surfaces: Array = []
+		for _surface in file.get_32():
+			var count := file.get_32()
+			var floats := file.get_buffer(count * 20).to_float32_array()
+			var points := PackedVector3Array()
+			var uvs := PackedVector2Array()
+			points.resize(count)
+			uvs.resize(count)
+			for index in count:
+				points[index] = Vector3(floats[index * 3], floats[index * 3 + 1], floats[index * 3 + 2])
+				uvs[index] = Vector2(floats[count * 3 + index * 2], floats[count * 3 + index * 2 + 1])
+			surfaces.append({"points": points, "uvs": uvs})
+		_rest[key] = surfaces
+
+
+## Which clip corner each vertex of this mesh draws. Empty when the mesh is not
+## the prop the reels were made from. Copies of one prop share the answer.
+static func _match_order(key: String, mesh: Mesh) -> Array[PackedInt32Array]:
+	var none: Array[PackedInt32Array] = []
+	var surfaces: Array = _rest.get(key, [])
+	if surfaces.is_empty() or mesh.get_surface_count() < surfaces.size():
+		return none
+	var found: Array[PackedInt32Array] = []
+	var stamp := key
+	var drawn: Array = []
+	for surface in surfaces.size():
+		var arrays := mesh.surface_get_arrays(surface)
+		if not (arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array):
+			return none
+		drawn.append(arrays)
+		stamp += ":%d:%d" % [hash(arrays[Mesh.ARRAY_VERTEX]), hash(arrays[Mesh.ARRAY_TEX_UV])]
+	if _orders.has(stamp):
+		return _orders[stamp]
+	for surface in surfaces.size():
+		var rest: Dictionary = surfaces[surface]
+		var row := _match_surface(rest["points"], rest["uvs"], drawn[surface][Mesh.ARRAY_VERTEX], drawn[surface][Mesh.ARRAY_TEX_UV])
+		if row.is_empty():
+			found.clear()
+			break
+		found.append(row)
+	if found.is_empty():
+		push_warning("Street prop %s does not match its reels, so it stays still." % key)
+	_orders[stamp] = found
+	return found
+
+
+const _CELL := 0.02
+const _MISS := 0.0001
+
+
+## Corners that share a place and a texture spot always move together, so the
+## first one stands for all of them.
+static func _match_surface(points: PackedVector3Array, uvs: PackedVector2Array, verts: PackedVector3Array, vert_uvs: PackedVector2Array) -> PackedInt32Array:
+	var row := PackedInt32Array()
+	if points.size() != verts.size() or verts.size() != vert_uvs.size():
+		return row
+	var cells: Dictionary = {}
+	var seen: Dictionary = {}
+	for index in points.size():
+		var twin := [points[index], uvs[index]]
+		if seen.has(twin):
+			continue
+		seen[twin] = true
+		var cell := Vector3i((points[index] / _CELL).floor())
+		if not cells.has(cell):
+			cells[cell] = []
+		(cells[cell] as Array).append(index)
+	row.resize(verts.size())
+	for vertex in verts.size():
+		var home := Vector3i((verts[vertex] / _CELL).floor())
+		var best := -1
+		var near := _MISS
+		# The import rounds a little, so a corner can land one cell over.
+		for reach: int in [0, 1]:
+			for x in range(-reach, reach + 1):
+				for y in range(-reach, reach + 1):
+					for z in range(-reach, reach + 1):
+						for index: int in cells.get(home + Vector3i(x, y, z), []):
+							var gap := points[index].distance_squared_to(verts[vertex]) + uvs[index].distance_squared_to(vert_uvs[vertex])
+							if gap < near:
+								near = gap
+								best = index
+			if best >= 0 and near < 0.000001:
+				break
+		if best < 0:
+			return PackedInt32Array()
+		row[vertex] = best
+	return row
 
 
 func _collect(host: Node) -> void:
@@ -134,15 +228,15 @@ func _collect(host: Node) -> void:
 		prop.root = node as Node3D
 		prop.key = key
 		prop.track = _track_of(key)
-		var ordering: Variant = _order.get(key, [])
-		if ordering is Array:
-			prop.order = ordering
 		prop.zone_node = _zone_node(node)
 		if prop.zone_node != null:
 			prop.zone = str(prop.zone_node.name)
 		var verts: Array = row.get("verts", [])
 		_take_meshes(node, prop.meshes, verts)
 		if prop.meshes.is_empty():
+			continue
+		prop.order = _match_order(key, prop.meshes[0].mesh)
+		if prop.order.is_empty():
 			continue
 		prop.label = _cheer_label(prop)
 		prop.sound = ToonAudio.effect_3d()
@@ -485,8 +579,8 @@ func _pose(prop: Prop, cursor: float) -> void:
 			var positions: PackedVector3Array = current[surface]
 			if amount > 0.001 and surface < following.size():
 				positions = _blend_positions(positions, following[surface], amount)
-			var perm: Array = prop.order[surface] if surface < prop.order.size() and prop.order[surface] is Array else []
-			positions = _scatter(positions, perm)
+			if surface < prop.order.size():
+				positions = _gather(positions, prop.order[surface])
 			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
 			arrays[Mesh.ARRAY_VERTEX] = positions
 			posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -506,15 +600,15 @@ func _blend_positions(a: PackedVector3Array, b: PackedVector3Array, amount: floa
 	return out
 
 
-## The street import keeps the shape and shuffles the corner order. perm[i] is
-## where clip corner i is drawn.
-func _scatter(src: PackedVector3Array, perm: Array) -> PackedVector3Array:
-	if perm.size() != src.size():
+## The street import keeps the shape and shuffles the corner order. order[i] is
+## the clip corner that vertex i draws.
+func _gather(src: PackedVector3Array, order: PackedInt32Array) -> PackedVector3Array:
+	if order.size() != src.size():
 		return src
 	var dst := PackedVector3Array()
 	dst.resize(src.size())
 	for i in src.size():
-		dst[int(perm[i])] = src[i]
+		dst[i] = src[order[i]]
 	return dst
 
 

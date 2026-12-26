@@ -261,7 +261,7 @@ static func _factory(chat: Node, file: String) -> Dictionary:
 	if file == "sellbot_factory.tscn":
 		meet = true
 		zone = _stood(chat)
-	elif file != "lawbot_office.tscn" and file != "bossbot_course.tscn":
+	elif file != "lawbot_office.tscn" and file != "bossbot_course.tscn" and file != "protobot_blueprint.tscn" and file != "protobot_works.tscn" and file != "protobot_chamber.tscn":
 		return {}
 	var items: Array = []
 	if meet:

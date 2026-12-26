@@ -5,6 +5,7 @@ extends Control
 ## LocalToon put bFriendsList. F7 is OTPGlobals.FriendsListHotkey. Pages run
 ## pets, online toons, all toons, online players, all players, then ignored.
 
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _CLOSED := preload("res://assets/gui/friends/FriendsBox_Closed.png")
 const _ROLLOVER := preload("res://assets/gui/friends/FriendsBox_Rollover.png")
@@ -292,6 +293,7 @@ func _build_dialog() -> void:
 	_shade.visible = false
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
+	_shade.visibility_changed.connect(func() -> void: _grow(get_viewport().get_visible_rect().size))
 	_dialog = TextureRect.new()
 	_dialog.texture = _DIALOG
 	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -515,10 +517,19 @@ func _host() -> Node:
 	return layer.get_parent()
 
 
+## The list grows out of its corner in Handheld Mode. A question in the middle
+## of the screen keeps its own place.
+func _grow(view: Vector2) -> void:
+	pivot_offset = Vector2(view.x, 0.0)
+	var big := 1.0 if _shade != null and _shade.visible else _UI_SETTINGS.size_up()
+	scale = Vector2(big, big)
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
+	_grow(view)
 	var edge := view.x / view.y
 	var button_x := maxf(1.192, edge - _CORNER_PAD - _BUTTON_W * 0.5)
 	var panel_x := maxf(1.1, edge - _CORNER_PAD - _PANEL_W * 0.5)
@@ -731,38 +742,12 @@ func _ask_goto() -> void:
 	if av <= 0 or not FriendsBook.is_online(_picked):
 		_offline_notice("This only works if %s is online")
 		return
-	var where := ToonSocial.lookup(av)
-	var place := String(where.get("place", ""))
-	if place == "":
-		_show_notice("%s went away." % friend_name, ["OK"], [func() -> void: _hide_dialog()])
+	var why: String = preload("res://scenes/friends/go_to.gd").friend(av, friend_name, _host())
+	if why != "":
+		_show_notice(why, ["OK"], [func() -> void: _hide_dialog()])
 		return
-	if int(where.get("district", -1)) != ToonNet.district_id():
-		_show_notice(
-			"%s is in the %s District." % [friend_name, String(where.get("district_name", "another"))],
-			["OK"],
-			[func() -> void: _hide_dialog()]
-		)
-		return
-	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
-	point += Vector3(3.0, 0.0, 0.0)
-	var heading := float(where.get("heading", 0.0))
-	var here := ""
-	var tree := get_tree()
-	if tree != null and tree.current_scene != null:
-		here = tree.current_scene.scene_file_path
-	if here == place:
-		var host := _host()
-		if host != null and host.has_method("visit_friend"):
-			host.call("visit_friend", point, heading)
-			_hide_dialog()
-			_hide_card()
-			return
-	ToonSocial.visit_on = true
-	ToonSocial.visit_scene = place
-	ToonSocial.visit_point = point
-	ToonSocial.visit_heading = heading
 	_hide_dialog()
-	ToonLoading.change_to(place)
+	_hide_card()
 
 
 func _ask_whisper() -> void:

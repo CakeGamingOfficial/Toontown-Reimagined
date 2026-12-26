@@ -411,5 +411,59 @@
  ],
  "_": [
   "Boo!"
+ ],
+ "lr": [
+  "I smell a rat. Oh wait, that's me.",
+  "You've walked right into my maze.",
+  "I'd call you my guinea pig, but that's my cousin.",
+  "Say cheese!"
+ ],
+ "rd": [
+  "Don't look at me yet, I'm not finished!",
+  "I'm a work in progress, but you're a work in pieces.",
+  "Let me pencil you in for a defeat.",
+  "I'm about to write you out of this."
+ ],
+ "td": [
+  "Buckle up, Toon!",
+  "I've hit walls tougher than you.",
+  "This is only a test. For me, anyway.",
+  "Brace yourself for impact!"
+ ],
+ "bt": [
+  "I found a bug. It's you.",
+  "Have you tried turning yourself off and on again?",
+  "You won't make it to the full release.",
+  "Loading your defeat... 99 percent."
+ ],
+ "te": [
+  "We can do this! No, we can't!",
+  "Two heads are better than one Toon.",
+  "If at first we don't succeed, we'll squash you again.",
+  "He's Trial. He's Error. You're in trouble."
+ ],
+ "ts": [
+  "They said I'd only feel a tiny pinch!",
+  "I haven't slept in nine experiments.",
+  "Quick, trade places with me!",
+  "I feel fine. FINE. Totally fine."
+ ],
+ "tk": [
+  "I've thought about this. You lose.",
+  "You're in deep water now, Toon.",
+  "Don't tap on the glass.",
+  "Tanks for coming."
+ ],
+ "cl": [
+  "This battle never happened.",
+  "I could tell you my name, but it's ██████.",
+  "You don't have clearance to win.",
+  "You've seen too much, Toon."
+ ],
+ "mt": [
+  "I planned for this. I planned for you.",
+  "You passed every test. How disappointing.",
+  "Great minds think alike. Yours is not included.",
+  "You were the experiment all along, Toon."
  ]
 }

@@ -1,7 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://dnpuyqjyfy5fm"]
 
-[ext_resource type="Script" path="res://scenes/interiors/gag_shop.gd" id="1_shop"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="2_fly"]
+[ext_resource type="Script" uid="uid://dqnxraveg70n8" path="res://scenes/interiors/gag_shop.gd" id="1_shop"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="2_fly"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -9,13 +9,13 @@ background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="GagShop" type="Node3D"]
+[node name="GagShop" type="Node3D" unique_id=899308011]
 script = ExtResource("1_shop")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1111066749]
 environment = SubResource("Environment_day")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=2039374884]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 8)
 current = true
 far = 400.0

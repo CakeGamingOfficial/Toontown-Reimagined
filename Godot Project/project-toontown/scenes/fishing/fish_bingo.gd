@@ -6,6 +6,7 @@ extends Control
 signal marked
 signal paid(amount: int)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _ROLL := preload("res://scenes/fishing/fish_roll.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _NET := preload("res://scenes/net/toon_net.gd")
@@ -496,6 +497,10 @@ func _layout() -> void:
 		return
 	position = Vector2.ZERO
 	size = view
+	# Grows out of the bottom edge with the fishing dock.
+	var big := dock_size(view)
+	scale = Vector2(big, big)
+	pivot_offset = Vector2(view.x * 0.5, view.y)
 	# BingoCardGui sits at (0.75, -0.65). The card image is g, scaled by 0.035.
 	ToonGui.place(_card, view, 0.75, -0.6283, 0.6896, 0.7591)
 	for cell_index in _cells.size():
@@ -528,6 +533,12 @@ func _layout() -> void:
 		var bx := _bulbs[bulb * 2]
 		var by := _bulbs[bulb * 2 + 1]
 		ToonGui.place(_lights[bulb], view, 0.75 + bx * 0.035, -0.65 + by * 0.035, 0.035, 0.035)
+
+
+## How much larger Handheld Mode draws the dock. The exit button, 1.256 from the
+## middle, has to stay in the window.
+static func dock_size(view: Vector2) -> float:
+	return maxf(minf(_UI.size_up(), (view.x / view.y - 0.02) / 1.256), 1.0)
 
 
 func _style_at(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, sign: bool) -> void:

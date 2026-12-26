@@ -25,6 +25,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.345, 0, 74.855)
 script = ExtResource("2_collision")
 
 [node name="CogSky" parent="." unique_id=527011357 instance=ExtResource("5_sky")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0)
 
 [node name="Camera" type="Camera3D" parent="." unique_id=1814224219]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 80)

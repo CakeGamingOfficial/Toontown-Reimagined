@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 
 
 func _build_room() -> void:
-	var path := "res://assets/interiors/pet_shop/pet_shop_%d.glb" % _DOOR.hood
+	var path := "res://assets/interiors/pet_shop/pet_shop_%d.glb" % _room_hood()
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Pet shop room missing for hood %d" % _DOOR.hood)
@@ -113,10 +113,18 @@ func _build_room() -> void:
 	_DOOR.seal(_DOOR.find_interior_door(self))
 
 
+func _room_hood() -> int:
+	# Funny Farm uses the Toontown Central room. Leaving still returns to hood 7000.
+	if _CLERKS.has(_DOOR.hood):
+		return _DOOR.hood
+	return 2000
+
+
 func _place_clerks() -> void:
-	if not _CLERKS.has(_DOOR.hood):
+	var room := _room_hood()
+	if not _CLERKS.has(room):
 		return
-	var rows: Array = _CLERKS[_DOOR.hood]
+	var rows: Array = _CLERKS[room]
 	for index in rows.size():
 		var origin := find_child("npc_origin_%d" % index, true, false) as Node3D
 		if origin == null:
@@ -124,7 +132,7 @@ func _place_clerks() -> void:
 		var row: Array = rows[index]
 		var body := StaticBody3D.new()
 		body.name = "Clerk%d" % index
-		var ids: Array = _CLERK_IDS.get(_DOOR.hood, [])
+		var ids: Array = _CLERK_IDS.get(room, [])
 		if index < ids.size():
 			body.set_meta("npc_id", int(ids[index]))
 		add_child(body)
@@ -201,7 +209,7 @@ func _panda_transform(cells: Array) -> Transform3D:
 
 
 func _play_music() -> void:
-	var path := String(_MUSIC.get(_DOOR.hood, _MUSIC[2000]))
+	var path := String(_MUSIC.get(_room_hood(), _MUSIC[2000]))
 	var stream := ToonAudio.stream(path)
 	if stream == null:
 		return

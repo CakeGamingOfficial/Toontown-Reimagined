@@ -193,6 +193,7 @@ func _build_calendar() -> void:
 		events.name = "Events"
 		events.mouse_filter = MOUSE_FILTER_IGNORE
 		events.clip_text = true
+		events.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		events.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		events.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		button.add_child(events)
@@ -246,8 +247,10 @@ func _build_invites() -> void:
 func _place_calendar(_body: Rect2) -> void:
 	# Locators from tt_m_gui_sbk_calendar.bam. The month is parented at z -0.1.
 	_center(_month_card, 0.0, 0.7304, 0.5904, 0.1552)
-	_center(_month_label, 0.0, 0.7003, 0.5, 0.07)
-	_center(_year_label, 0.0, 0.6703, 0.36, 0.04)
+	# Text in the original stands on its locator, so each label is lifted by
+	# about half of its height.
+	_center(_month_label, 0.0, 0.7243, 0.5, 0.07)
+	_center(_year_label, 0.0, 0.6833, 0.36, 0.04)
 	ToonGui.style_label(_month_label, _MONTH_INK, maxi(int(_units(0.0, 0.07).y * 0.7), 14), Color(0, 0, 0, 0), 0)
 	ToonGui.style_label(_year_label, _YEAR_INK, maxi(int(_units(0.0, 0.04).y * 0.7), 11), Color(0, 0, 0, 0), 0)
 	_center(_left_arrow, -0.3363, 0.7304, 0.0953, 0.1556)
@@ -258,8 +261,8 @@ func _place_calendar(_body: Rect2) -> void:
 	var week_x: Array[float] = [-0.7371, -0.4904, -0.2441, 0.0041, 0.2512, 0.4997, 0.7459]
 	for index in 7:
 		var weekday := _calendar.get_node("Week%d" % index) as Label
-		_center(weekday, week_x[index], 0.6131, 0.2, 0.045)
-		ToonGui.style_label(weekday, _WEEK_INK, maxi(int(weekday.size.y * 0.75), 11), Color(0, 0, 0, 0), 0)
+		_center(weekday, week_x[index], 0.6291, 0.2, 0.075)
+		ToonGui.style_label(weekday, _WEEK_INK, maxi(int(_units(0.0, 0.045).y * 0.75), 11), Color(0, 0, 0, 0), 0)
 	var number_px := maxi(int(_units(0.0, 0.045).y * 0.85), 12)
 	for index in _day_buttons.size():
 		var column := index % 7
@@ -273,13 +276,13 @@ func _place_calendar(_body: Rect2) -> void:
 		button.pivot_offset = box * 0.5
 		var number := button.get_meta("number") as Label
 		var number_box := _units(0.16, 0.05)
-		number.position = _spot(x + 0.1259, z - 0.0329, 0.1) - number_box * 0.5
+		number.position = _spot(x + 0.1259, z - 0.0190, 0.1) - number_box * 0.5
 		number.size = number_box
 		ToonGui.style_label(number, _DAY_INK, number_px, Color(0, 0, 0, 0), 0)
 		var events := button.get_node_or_null("Events") as Label
 		if events != null:
-			events.position = Vector2(_units(0.0071, 0.0).x, _units(0.0, 0.0389).y)
-			events.size = Vector2(_units(0.23, 0.0).x, _units(0.0, 0.14).y)
+			events.position = Vector2(_units(0.0071, 0.0).x, _units(0.0, 0.0480).y)
+			events.size = Vector2(_units(0.23, 0.0).x, _units(0.0, 0.132).y)
 			ToonGui.style_label(events, Color(0.08, 0.08, 0.12), maxi(int(_units(0.0, 0.03).y), 8), Color(0, 0, 0, 0), 0)
 			events.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			events.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -481,6 +484,8 @@ func _fill_month() -> void:
 		if events != null:
 			var holiday_lines: PackedStringArray = _HOLIDAYS.lines(when.x, when.y, when.z, _filter != 2)
 			events.text = "\n".join(holiday_lines)
+			# A long name is cut short in the box. Pointing at the day shows all of it.
+			button.tooltip_text = events.text
 
 
 func _cell_date(day_number: int, count: int, previous_year: int, previous_month: int, previous_count: int) -> Vector3i:

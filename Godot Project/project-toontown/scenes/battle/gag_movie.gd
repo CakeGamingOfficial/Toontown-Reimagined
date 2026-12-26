@@ -6,20 +6,27 @@ extends Node
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
 const _PROPS := "res://assets/battle/props/"
+const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
+const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
 const _SFX := "res://assets/audio/battle/"
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
 const _HEIGHT := 4.88
 # Panda Z-up into Godot Y-up. Storm-cloud bolts are cards in local X/Z, so this stands them up.
 const _Z_UP := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-# MovieUtil.SPRAY_LEN. The spray mesh runs along local +Y, and Panda's lookAt aims that axis.
+# MovieUtil.SPRAY_LEN. The spray mesh runs along local +Y, from the nozzle out.
 const _SPRAY_LEN := 1.5
 const _SPRAY_SCALE: Array[float] = [0.2, 0.3, 0.1, 0.6, 0.8, 1.0, 2.0]
 # MovieUtil.SUIT_LOSE_DURATION. The lose-mod plays after the hit react.
-const LOSE_SECONDS := 6.0
+const LOSE_SECONDS := 8.25
+## A v3.0 Cog is drawn back in and says its line before anyone else goes.
+const LASER_SECONDS := 2.8
 ## MovieTrap.createCartoonExplosionTrack. dust-chan is 40 frames at 24 fps.
 const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const FIRE_SECONDS := 10.5
+## The boom and the launch share this time. The duck starts here.
+const _FIRE_BOOM := 7.25
 const _GAGS: Array = [
 	["feather", "megaphone", "lipstick", "cane", "", "cubes", "ladder"],
 	["banana", "rake", "marbles", "quicksand", "trapdoor", "tnt", "traintrack"],
@@ -80,11 +87,12 @@ const _TRAP_REACH: Array[float] = [2.6, 4.5, 3.7, 2.6, 2.6, 5.1, 2.6]
 # MovieUtil.getSuitRakeOffset. Added to the rake's distance, in suit space.
 const _RAKE_OFFSET := {
 	"gh": 1.4, "f": 1.0, "cc": 0.7, "tw": 1.3, "bf": 1.0, "sc": 0.8,
-	"ym": 0.1, "mm": 0.05, "tm": 0.07, "nd": 0.07, "pp": 0.04,
+	"ym": 0.1, "mm": 0.05, "tm": 0.07, "lr": 0.07, "nd": 0.07, "pp": 0.04,
 	"bc": 0.36, "b": 0.41, "dt": 0.31, "ac": 0.39, "ds": 0.41,
 	"hh": 0.8, "cr": 2.1, "tbc": 1.4, "bs": 0.4, "sd": 1.02,
 	"le": 1.3, "bw": 1.4, "nc": 0.6, "mb": 1.85, "ls": 1.4,
 	"rb": 1.6, "ms": 0.7, "tf": 0.75, "m": 0.9, "mh": 1.3,
+	"rd": 0.7, "td": 0.41, "bt": 1.4, "te": 0.4, "ts": 1.02, "tk": 2.1, "cl": 1.6, "mt": 1.6,
 }
 const _ATTACK_HELD := {
 	"Pound Key!": ["phone", "receiver"],
@@ -105,6 +113,7 @@ const _ATTACK_HELD := {
 	"Watercooler!": ["watercooler"],
 	"Cigar Smoke!": ["cigar"],
 	"Glower Power!": ["dagger", "dagger"],
+	"Side Effects!": ["test-tube"],
 }
 const _ATTACK_THROWN := {
 	"Clip On Tie!": "clip-on-tie",
@@ -126,6 +135,8 @@ const _ATTACK_THROWN := {
 	"Pecking Order!": "bird",
 	"Throw Book!": "lawbook",
 	"Tee Off!": "golf-ball",
+	"Nibble!": "teeth",
+	"Cheesed Off!": "cheese",
 }
 const _HEAL_TIME: Array[float] = [3.2, 3.6, 3.4, 6.4, 4.6, 7.7, 9.0]
 ## MovieNPCSOS teleportIn (hole plus jump, then the wave) and teleportOut (bow or curtsy, then the 3.4s teleport).
@@ -155,6 +166,8 @@ const _SHOTS: Dictionary = {
 	"group_low": {"rel": false, "x": 15.0, "y": 0.0, "z": 3.0},
 	"suit_behind": {"rel": false, "x": 12.37, "y": 11.5, "z": 8.16, "flip": true},
 	"toon_group": {"rel": false, "x": 10.0, "y": 0.0, "z": 10.0},
+	"gadget_hit": {"rel": false, "x": 14.5, "y": 1.0, "z": 5.0, "look": 4.0, "along": 1.0},
+	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
 }
 
 var _spawned: Array[Node] = []
@@ -179,7 +192,12 @@ var _aim_flip := 1.0
 var _aim_actor: ToonActor
 var _aim_cog: Node3D
 var _lineup: Callable
+var _line: Callable
+var _dodges: Dictionary = {}
 var _gear_mat: Material
+var _death_player: AudioStreamPlayer
+## Sounds already read from the disk, so the next one starts on time.
+static var _heard: Dictionary = {}
 var _gear_size := Vector2(0.16, 0.16)
 var _gears: Array[Dictionary] = []
 var _boom_mats: Array[Material] = []
@@ -187,8 +205,9 @@ var _boom_size := Vector2.ONE
 var _booms: Array[MeshInstance3D] = []
 
 
-func set_lineup(toons: Callable) -> void:
+func set_lineup(toons: Callable, cogs := Callable()) -> void:
 	_lineup = toons
+	_line = cogs
 
 
 func _ready() -> void:
@@ -202,12 +221,14 @@ func _ready() -> void:
 
 ## The server holds the movie for this long. Playback uses the same numbers,
 ## so a client cannot finish after the round has already moved on.
-static func seconds(kind: String, track: int, level: int, died: bool, attack := "") -> float:
+static func seconds(kind: String, track: int, level: int, died: bool, attack := "", hit := true) -> float:
 	if kind == "run":
 		# BattleBase.TOON_RUN_T. The hole closes, then the toon is gone.
 		return 3.3
 	if kind == "fire":
 		return FIRE_SECONDS
+	if kind == "prototype":
+		return _LAB.SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -217,6 +238,69 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return length + (5.6 if died else 0.0)
 	if kind != "gag":
 		return 2.2
+	return maxf(_gag_length(track, level, attack), _reaction_end(track, level, attack, hit))
+
+
+## The suit clips run at 24 frames a second.
+const _REACT_FOR := {
+	"pie-small": 54.0 / 24.0, "squirt-small": 95.0 / 24.0, "soak": 164.0 / 24.0, "drop-react": 71.0 / 24.0,
+	"flatten": 144.0 / 24.0, "rake-react": 74.0 / 24.0, "slip-backward": 105.0 / 24.0, "sidestep-left": 122.0 / 24.0,
+}
+
+
+## When the last frame of the suit's reaction plays. The original movies wait for the
+## whole clip, so the next gag or the lose track never cuts a reaction short.
+static func _reaction_end(track: int, level: int, attack: String, hit: bool) -> float:
+	var step: float = _REACT_FOR["sidestep-left"]
+	if attack == "spring":
+		if level == 0 or level == 2:
+			return float(_REACT_FOR["slip-backward"])
+		if level == 1:
+			return float(_REACT_FOR["rake-react"])
+		return 0.9 + float(_REACT_FOR["flatten"]) if level >= 6 else 0.0
+	match track:
+		2:
+			return 0.0 if hit else (2.3 if level >= 5 else 3.7) + step
+		3:
+			return _sound_react(level) + float(_REACT_FOR["squirt-small"]) if hit else 0.0
+		4:
+			return 3.0 + float(_REACT_FOR["pie-small"]) if hit else 2.45 + step
+		5:
+			if level >= 6:
+				return 0.48 + (2.9 + 1.75 + float(_REACT_FOR["slip-backward"]) - 15.0 / 24.0 if hit else 1.8 + step)
+			if level == 5:
+				return 2.9 + float(_REACT_FOR["soak"]) if hit else 1.8 + step
+			if level <= 0:
+				return 2.7 + float(_REACT_FOR["squirt-small"]) if hit else 2.5 + step
+			var when := _squirt_when(level)
+			return float(when["spray"]) + 0.1 + float(_REACT_FOR["squirt-small"]) if hit else float(when["dodge"]) + step
+		6:
+			return 4.3 + (float(_REACT_FOR["flatten" if level >= 3 else "drop-react"]) if hit else step)
+	return 0.0
+
+
+static func _sound_react(level: int) -> float:
+	return 5.8 if level >= 6 else 2.8
+
+
+## One toon's gag lasts as long as its slowest cog. A group gag can hit one and miss another.
+static func party_seconds(party: Array) -> float:
+	var span := 0.0
+	for item: Variant in party:
+		if item is Dictionary:
+			var row: Dictionary = item
+			span = maxf(span, seconds("gag", int(row.get("track", 0)), int(row.get("level", 0)), false, String(row.get("attack", "")), bool(row.get("hit", false))))
+	return span
+
+
+func _span(track: int, level: int, marks: Array, attack := "") -> float:
+	var span := 0.0
+	for mark: Variant in marks:
+		span = maxf(span, seconds("gag", track, level, false, attack, bool((mark as Dictionary).get("hit", false))))
+	return span if not marks.is_empty() else seconds("gag", track, level, false, attack)
+
+
+static func _gag_length(track: int, level: int, attack: String) -> float:
 	if track == 4:
 		return 4.8
 	if track == 5:
@@ -356,8 +440,7 @@ static func chorus_seconds(beats: Array) -> float:
 		var party: Array = parties[index]
 		if party.is_empty():
 			continue
-		var row: Dictionary = party[0]
-		span = maxf(span, float(delays[index]) + seconds("gag", int(row.get("track", 0)), int(row.get("level", 0)), false))
+		span = maxf(span, float(delays[index]) + party_seconds(party))
 	return span
 
 
@@ -460,8 +543,7 @@ static func _aimed_delays(parties: Array, track: int) -> PackedFloat32Array:
 		var inner := 0.0
 		for party_index in members:
 			delays[party_index] = suit_at + inner
-			var beat: Dictionary = (parties[party_index] as Array)[0]
-			var length := seconds("gag", track, int(beat.get("level", 0)), false)
+			var length := party_seconds(parties[party_index])
 			singles_end = maxf(singles_end, delays[party_index] + length)
 			inner += per
 		suit_at += gap
@@ -508,8 +590,14 @@ static func _attack_span(title: String, body: String) -> float:
 			return 5.6 if body == "b" else 7.2
 		"Demotion!":
 			return 7.4
+		"Cheesed Off!":
+			return 5.4
+		"Side Effects!":
+			return 5.8
+		"Rat Race!":
+			return 7.2
 		_:
-			return 0.0
+			return float(ProtoMoves.row(title).get("span", 0.0))
 
 
 static func _clip_len(clip: String) -> float:
@@ -572,7 +660,7 @@ static func _attack_splices(title: String, hit: bool) -> Array:
 					{"clip": "conked", "delay": 0.01, "start": 0.3, "play": 0.71},
 					{"clip": "conked", "delay": 0.01, "start": 0.3, "play": 0.0},
 				]
-			"Spin!":
+			"Spin!", "Rat Race!":
 				return [
 					{"clip": "duck", "delay": 0.01, "start": 0.01, "play": 1.1},
 					{"clip": "think", "delay": 0.0, "start": 2.26, "play": 1.1, "source": 0.66},
@@ -597,7 +685,7 @@ static func _attack_splices(title: String, hit: bool) -> Array:
 			"Buzz Word!":
 				return [{"clip": "cringe", "delay": 0.0, "start": 0.0, "play": 0.0}]
 			_:
-				return []
+				return ProtoMoves.row(title).get("splices", [])
 	match title:
 		"Schmooze!":
 			return [
@@ -649,6 +737,9 @@ static func _react(hit: String, hit_t: float, dodge: String, dodge_t: float) -> 
 
 static func _attack_react(title: String, body: String) -> Dictionary:
 	var heavy := body == "a" or body == "b"
+	if ProtoMoves.has(title):
+		var move := ProtoMoves.row(title)
+		return _react(String(move["hit"][0]), float(move["hit"][1]), String(move["dodge"][0]), float(move["dodge"][1]))
 	if title == "Clip On Tie!" or title == "Power Tie!":
 		return _react("conked", (3.3 if heavy else 2.61), "sidestep-left", (3.1 if heavy else 2.34))
 	if title == "Finger Wag!":
@@ -707,7 +798,7 @@ static func _attack_react(title: String, body: String) -> Dictionary:
 			praise = 2.7
 			duck_at = 0.9
 		return _react("conked", praise, "duck", duck_at)
-	if title == "Spin!":
+	if title == "Spin!" or title == "Rat Race!":
 		return _react("duck", 1.7, "sidestep-left", 0.91)
 	if title == "Sacked!":
 		return _react("struggle", 3.88, "sidestep-left", 3.0)
@@ -743,6 +834,9 @@ static func _attack_react(title: String, body: String) -> Dictionary:
 		"Pecking Order!": _react("cringe", 4.2, "sidestep-left", 2.8),
 		"Bite!": _react("cringe", 3.2, "sidestep-left", 2.9),
 		"Chomp!": _react("cringe", 3.2, "sidestep-left", 2.75),
+		"Nibble!": _react("cringe", 3.2, "sidestep-left", 2.75),
+		"Cheesed Off!": _react("conked", 3.5, "sidestep-left", 2.7),
+		"Side Effects!": _react("cringe", 2.2, "sidestep-left", 1.3),
 	}
 	if known.has(title):
 		return known[title]
@@ -766,8 +860,10 @@ func _throw_flight(title: String, body: String, missed: bool) -> Vector2:
 			return Vector2(2.98, 0.9)
 		"Market Crash!":
 			return Vector2(2.42, 1.5)
-		"Bite!", "Chomp!":
+		"Bite!", "Chomp!", "Nibble!":
 			return Vector2(3.03, 0.4)
+		"Cheesed Off!":
+			return Vector2(3.03, 0.5)
 		"Play Hardball!":
 			return Vector2(3.09 if body == "b" else 2.39, 0.5)
 		"Bounce Check!":
@@ -777,6 +873,9 @@ func _throw_flight(title: String, body: String, missed: bool) -> Vector2:
 		"Tee Off!":
 			return Vector2(4.35, 0.5)
 		_:
+			var toss: Array = ProtoMoves.row(title).get("flight", [])
+			if toss.size() == 2:
+				return Vector2(float(toss[0]), float(toss[1]))
 			return Vector2(1.4, 0.75 if missed else 0.5)
 
 
@@ -875,8 +974,19 @@ func _attack_cues(title: String, body: String, hit: bool) -> Array:
 			return [[2.5, "SA_mumbo_jumbo.ogg"]]
 		"Guilt Trip!":
 			return [[1.1, "SA_guilt_trip.ogg"]]
-		_:
+		"Cheesed Off!":
+			if hit:
+				return [[2.9, "SA_powertie_throw.ogg"], [3.5, "SA_canned_impact_only.ogg"]]
+			return [[2.9, "SA_powertie_throw.ogg"]]
+		"Side Effects!":
+			return [[1.5, "SA_watercooler_spray_only.ogg"]]
+		"Rat Race!":
+			if hit:
+				return [[2.1, "SA_paradigm_shift.ogg"]]
 			return []
+		_:
+			var heard: Array = ProtoMoves.row(title).get("cues", [])
+			return heard.filter(func(cue: Array) -> bool: return hit or cue.size() < 3)
 
 
 func has_aim() -> bool:
@@ -889,7 +999,7 @@ func end_aim() -> void:
 	_aim_cog = null
 
 
-func aim_camera(camera: Camera3D, basis: Dictionary) -> void:
+func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 	if not _aiming or camera == null:
 		return
 	var name := _aim_close_name if _aim_time >= _aim_open else _aim_open_name
@@ -919,15 +1029,12 @@ func aim_camera(camera: Camera3D, basis: Dictionary) -> void:
 		side *= _aim_flip
 	var ahead := float(shot.get("y", 0.0))
 	var pos := anchor + right * side + forward * ahead + Vector3.UP * rise
-	var look := origin + Vector3.UP * 2.0
+	var look := origin + Vector3.UP * float(shot.get("look", 2.0)) + forward * float(shot.get("along", 0.0))
 	if bool(shot.get("rel", false)):
 		look = anchor + Vector3.UP * (height * 0.66)
 	if pos.distance_squared_to(look) < 0.36:
 		pos = look - forward * 6.0 + Vector3.UP * 2.0
-	camera.fov = 80.0
-	camera.global_position = pos
-	if camera.global_position.distance_squared_to(look) > 0.25:
-		camera.look_at(look, Vector3.UP)
+	_CAMERA.glide(camera, pos, look, 80.0, delta)
 
 
 func clear_traps() -> void:
@@ -970,6 +1077,7 @@ func play(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, c
 		await _cog_death(marks, still)
 		_finish_revives(marks)
 	_rest(actor, marks)
+	await _watch_laser(beats, cog_of, still)
 
 
 func _party_has_npc(beats: Array) -> bool:
@@ -1165,7 +1273,10 @@ func _sos_arrive(npc: ToonActor, greeting: String, still: Callable) -> void:
 		npc.visible = true
 		npc.set_hole_clip(false, 0.0)
 		npc.pose_action("wave", elapsed - 1.8)
-		npc.set_meta("chat_line", greeting)
+		if String(npc.get_meta("chat_line", "")) != greeting:
+			npc.set_meta("chat_line", greeting)
+			npc.set_meta("chat_until", Time.get_ticks_msec() + 8000)
+			ToonSpeech.npc(npc, greeting)
 	)
 	var leftover: Variant = gate.get("hole")
 	if leftover is Node and is_instance_valid(leftover):
@@ -1205,6 +1316,8 @@ func _sos_leave(npc: ToonActor, still: Callable) -> void:
 		return
 	npc.end_action(bow)
 	npc.set_meta("chat_line", "See you later!")
+	npc.set_meta("chat_until", Time.get_ticks_msec() + 5000)
+	ToonSpeech.npc(npc, "See you later!")
 	await _sos_drop(npc, still)
 	if is_instance_valid(npc):
 		npc.set_meta("chat_line", "")
@@ -1326,6 +1439,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _heal(actor, _prop_name(track, level), level, beats, actor_of, still, contact)
 	elif kind == "fire":
 		await _fire(actor, marks, still, contact)
+	elif kind == "prototype":
+		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
 	elif kind == "pet":
 		await _play_pet(lead, actor, still, contact)
 	elif kind == "run":
@@ -1336,6 +1451,90 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _wait(1.2, still)
 		if still.call():
 			contact.call()
+
+
+## A ray is aimed like the water gun. The Overclock is a box with a button on it.
+func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var which := clampi(int(lead.get("level", 0)), 0, _LAB.COUNT - 1)
+	var works := bool(lead.get("hit", true))
+	var ray := which != _LAB.OVERCLOCK
+	var ink: Color = _LAB.INKS[which]
+	var prop: Node3D = _LAB.prop(which)
+	add_child(prop)
+	var beam: MeshInstance3D = _LAB.beam(ink)
+	add_child(beam)
+	beam.visible = false
+	var face := actor.global_basis if actor != null else Basis()
+	if ray and actor != null and cog != null:
+		var look := cog.global_position
+		look.y = actor.global_position.y
+		if actor.global_position.distance_squared_to(look) > 0.25:
+			actor.look_at(look, Vector3.UP)
+	var home := cog.scale if cog != null else Vector3.ONE
+	var tall := 6.0
+	if cog != null and cog.get("height") is float:
+		tall = clampf(float(cog.get("height")), 4.0, 10.0)
+	var clip := "water-gun" if ray else "pushbutton"
+	var gate := {}
+	await _run(_LAB.SECONDS, still, func(elapsed: float) -> void:
+		var hand: Node3D = null
+		if actor != null and is_instance_valid(actor):
+			actor.pose_action(clip, elapsed)
+			hand = _joint(actor, "def_joint_right_hold" if ray else "def_joint_left_hold")
+		if is_instance_valid(prop):
+			prop.visible = hand != null and elapsed < _LAB.SECONDS - 0.5
+			if hand != null:
+				prop.global_position = hand.global_position + (Vector3(0, 0.15, 0) if ray else Vector3(0, 0.3, 0))
+				var way := Vector3.FORWARD
+				var lens := get_viewport().get_camera_3d()
+				if not ray and lens != null:
+					# The dial and the red button face whoever is watching.
+					way = (prop.global_position - lens.global_position) * Vector3(1, 0, 1)
+					way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+				if ray and cog != null and is_instance_valid(cog):
+					way = (cog.global_position + Vector3(0, tall * 0.5, 0) - prop.global_position).normalized()
+				prop.global_basis = Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * 0.72 * maxf(clampf(elapsed / 0.4, 0.0, 1.0), 0.01))
+		var on := ray and works and elapsed >= 2.0 and elapsed < 3.2 and cog != null and is_instance_valid(cog)
+		beam.visible = on
+		if on:
+			_LAB.stretch(beam, _LAB.tip(prop), cog.global_position + Vector3(0, tall * 0.45, 0), 0.32 + 0.1 * sin(elapsed * 40.0))
+		if ray:
+			_once("lab-ray", elapsed, 1.9, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+			if works and which == _LAB.SHRINK:
+				_once("lab-shrink", elapsed, 2.3, "SA_head_shrink_only.ogg")
+				if cog != null and is_instance_valid(cog) and elapsed >= 2.2:
+					cog.scale = home * lerpf(1.0, _LAB.SHRUNK, smoothstep(2.2, 3.1, elapsed))
+			elif works and which == _LAB.FREEZE and elapsed >= 2.8 and _latch(gate, "ice"):
+				_sfx("AA_sound_Opera_Singer_Cog_Glass.ogg")
+				if cog != null and is_instance_valid(cog):
+					_LAB.ice(cog, true, tall)
+					_prototype_sparks(cog.global_position + Vector3(0, tall * 0.5, 0), ink)
+		else:
+			_once("lab-click", elapsed, 2.1, "AA_drop_trigger_box.ogg")
+			if elapsed >= 2.3 and _latch(gate, "boost"):
+				_sfx("AA_heal_happydance.ogg")
+				for peer: Variant in lead.get("roster", []):
+					var friend: ToonActor = actor_of.call(int(peer))
+					if friend != null:
+						_prototype_sparks(friend.global_position + Vector3(0, 1.0, 0), ink)
+		if elapsed >= 2.8 and _latch(gate, "hit"):
+			contact.call()
+	)
+	for made: Node3D in [prop, beam]:
+		if is_instance_valid(made):
+			made.queue_free()
+	if actor != null and is_instance_valid(actor):
+		actor.end_action(clip)
+		actor.global_basis = face
+		actor.set_locomotion(0.0, false, false, 0.0)
+
+
+func _prototype_sparks(at: Vector3, ink: Color) -> void:
+	var puff: CPUParticles3D = _LAB.sparks(ink, 48, 9.0)
+	add_child(puff)
+	puff.global_position = at
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
 
 
 ## MoviePetSOS.__healJuggle. The doodle pops in, does the trick, and pops out.
@@ -1607,17 +1806,7 @@ func _fire(actor: ToonActor, marks: Array, still: Callable, contact: Callable) -
 	var gate := {}
 	await _run(FIRE_SECONDS, still, func(elapsed: float) -> void:
 		if actor != null and is_instance_valid(actor):
-			if elapsed < 3.5:
-				actor.pose_action("pushbutton", elapsed)
-			elif elapsed < 5.5:
-				actor.pose_action("wave", elapsed - 3.5)
-			elif elapsed < 7.3:
-				actor.pose_action("duck", elapsed - 5.5)
-			else:
-				if bool(state.get("face", false)):
-					actor.global_basis = face
-					state["face"] = false
-				actor.set_locomotion(0.0, false, false, 0.0)
+			_pose_fire_toon(actor, elapsed)
 		if button != null and is_instance_valid(button):
 			var grown := 1.0
 			if elapsed < 1.0:
@@ -1647,11 +1836,26 @@ func _fire(actor: ToonActor, marks: Array, still: Callable, contact: Callable) -
 	if actor != null and is_instance_valid(actor):
 		actor.end_action("pushbutton")
 		actor.end_action("wave")
+		actor.end_action("salute")
 		actor.end_action("duck")
 		if bool(state.get("face", false)):
 			actor.global_basis = face
 		actor.set_locomotion(0.0, false, false, 0.0)
 	_fire_clear(state.get("rig", {}))
+
+
+## Button, then the wave, then the salute. The duck starts as the cannon fires.
+func _pose_fire_toon(actor: ToonActor, elapsed: float) -> void:
+	var salute_for := actor.action_length("salute")
+	var salute_at := _FIRE_BOOM - salute_for
+	if elapsed < 3.5:
+		actor.pose_action("pushbutton", elapsed)
+	elif elapsed < salute_at:
+		actor.pose_action("wave", elapsed - 3.5)
+	elif elapsed < _FIRE_BOOM:
+		actor.pose_action("salute", elapsed - salute_at)
+	else:
+		actor.pose_action("duck", elapsed - _FIRE_BOOM)
 
 
 func _fire_rig(cog: Node3D) -> Dictionary:
@@ -1681,6 +1885,9 @@ func _fire_rig(cog: Node3D) -> Dictionary:
 	seat.scale = Vector3(1.0 / 1.6, 1.0, 1.0 / 1.6)
 	var home_scale := cog.scale
 	var home_xform := cog.transform
+	# Street placement only sees direct children. This mark keeps a later
+	# pass from pulling the cog back out of the barrel.
+	cog.set_meta("fire_cannon", true)
 	cog.reparent(seat, false)
 	cog.position = Vector3.ZERO
 	cog.rotation = Vector3.ZERO
@@ -1705,9 +1912,9 @@ func _fire_rig(cog: Node3D) -> Dictionary:
 
 
 func _fire_cannon(rig: Dictionary, local: float) -> void:
-	var holder := rig.get("holder") as Node3D
-	var barrel := rig.get("barrel") as Node3D
-	var cog := rig.get("cog") as Node3D
+	var holder := _node3d(rig.get("holder"))
+	var barrel := _node3d(rig.get("barrel"))
+	var cog := _node3d(rig.get("cog"))
 	if holder == null or not is_instance_valid(holder):
 		return
 	var base: Vector3 = rig.get("base", holder.global_position)
@@ -1758,18 +1965,27 @@ func _fire_cannon(rig: Dictionary, local: float) -> void:
 func _fire_clear(rig: Dictionary) -> void:
 	if rig.is_empty():
 		return
-	var cog := rig.get("cog") as Node3D
-	var host := rig.get("host") as Node
-	var holder := rig.get("holder") as Node3D
-	if cog != null and is_instance_valid(cog):
-		if host != null and is_instance_valid(host):
+	var cog := _node3d(rig.get("cog"))
+	# StreetSuits is a Node, not a Node3D. _node3d would drop it and the
+	# queue_free below would delete the cog with the cannon.
+	var host_value: Variant = rig.get("host")
+	var host: Node = host_value if _live(host_value) and host_value is Node else null
+	var holder := _node3d(rig.get("holder"))
+	if cog != null:
+		if cog.has_meta("fire_cannon"):
+			cog.remove_meta("fire_cannon")
+		if host != null:
 			cog.reparent(host, false)
 			cog.transform = rig.get("xform", Transform3D.IDENTITY)
 			cog.scale = rig.get("scale", Vector3.ONE)
 		cog.visible = false
 		if cog.has_method("begin_react"):
 			cog.call("begin_react", "", 0.0)
-	if holder != null and is_instance_valid(holder):
+		# The cannon took the cog off the street list, so the round's dismiss
+		# never found it. Mark it defeated now that it is back on that list.
+		if cog.has_method("defeat"):
+			cog.call("defeat")
+	if holder != null:
 		holder.queue_free()
 
 
@@ -1782,6 +1998,7 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 	var pending := {"n": parties.size()}
 	_chording = true
 	var clock := 0.0
+	var began := Time.get_ticks_usec()
 	for index in parties.size():
 		var party: Array = parties[index]
 		var delay := float(delays[index]) if index < delays.size() else 0.0
@@ -1801,7 +2018,7 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 		if not is_inside_tree():
 			_chording = false
 			return
-		clock += get_process_delta_time()
+		clock = _keep_time(clock, began)
 	_chording = false
 	_aim_time = clock
 	_clear_spawned()
@@ -1814,6 +2031,20 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 		var who: ToonActor = actor_of.call(int((rows[0] as Dictionary).get("toon", 0)))
 		if who != null:
 			_rest(who, _marks(rows, cog_of))
+	await _watch_laser(beats, cog_of, still)
+
+
+## The camera stays on a v3.0 while it is drawn back in for its last life.
+func _watch_laser(beats: Array, cog_of: Callable, still: Callable) -> void:
+	for item: Variant in beats:
+		if not (item is Dictionary) or not bool((item as Dictionary).get("lasered", false)):
+			continue
+		_aim_cog = cog_of.call(int((item as Dictionary).get("cog", 0))) as Node3D
+		_aim_open = LASER_SECONDS + 1.0
+		_aim_open_name = "three_wide"
+		_aim_open_on = "cog"
+		await _wait(LASER_SECONDS, still)
+		return
 
 
 func _play_party(party: Array, actor: ToonActor, marks: Array, delay: float, actor_of: Callable, still: Callable, contact: Callable, pending: Dictionary) -> void:
@@ -1857,7 +2088,7 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 	var aim := _first_cog(marks)
 	var hit := _any_hit(marks)
 	var gate := {}
-	await _run(seconds("gag", 4, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(4, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("throw", elapsed)
 		# tPieLeavesHand 2.7, tPieHitsSuit 3.0, tSuitDodges 2.45.
@@ -1912,7 +2143,8 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 		else:
 			_once("throw", elapsed, 2.6, "AA_pie_throw_only.ogg", stamp)
 			if hit:
-				_once("pie", elapsed, 2.7, _pie_hit(level), stamp)
+				# The splat is loud right away, so it starts as the pie lands.
+				_once("pie", elapsed, 2.95, _pie_hit(level), stamp)
 		if elapsed >= 3.0 and _latch(gate, "hit"):
 			contact.call()
 	)
@@ -1937,7 +2169,7 @@ func _flower(actor: ToonActor, marks: Array, still: Callable, contact: Callable)
 	var hit := _any_hit(marks)
 	var gate := {}
 	# Flower grows at 1.0s over 0.5s. Spray starts at 2.5 and lasts 0.3s.
-	await _run(seconds("gag", 5, 0, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, 0, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		if elapsed >= 1.0:
@@ -1994,7 +2226,7 @@ func _squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, stil
 		prop.position = Vector3.ZERO
 		prop.basis = Basis.IDENTITY
 	var gate := {}
-	await _run(seconds("gag", 5, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action(clip, elapsed)
 		if prop_name == "glass" or prop_name == "firehose":
@@ -2038,7 +2270,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 		_cloud_rain(prop)
 	else:
 		spouts = _geyser_rows(marks)
-	await _run(seconds("gag", 5, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		if cloud:
@@ -2146,7 +2378,7 @@ func _step_geysers(rows: Array, elapsed: float) -> void:
 				_cycle_splash(water, elapsed)
 		if not struck:
 			if elapsed >= 1.8 + delay:
-				_react_one(cog, "sidestep-left", elapsed - (1.8 + delay))
+				_dodge(cog, rows.size() > 1, elapsed - (1.8 + delay))
 			continue
 		var rise := elapsed - delay - 2.9
 		var lift := 0.0
@@ -2282,12 +2514,18 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		shadows.append(_shadow())
 	var gate := {}
 	var react := "flatten" if level >= 3 else "drop-react"
-	await _run(seconds("gag", 6, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(6, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		# The button lands at 2.44. The shadow grows until the object appears at 4.3.
 		if elapsed >= 2.44 and _latch(gate, "box"):
 			_sfx("AA_drop_trigger_box.ogg")
+		# MovieDrop. The whistle ends as the object shows up. The boat has none:
+		# its own sound builds for two seconds and crashes as it lands.
+		if level < 6 and elapsed >= 2.81 and _latch(gate, "whistle"):
+			gate["whistling"] = _sfx("incoming_whistleALT.ogg")
+		if level == 6 and elapsed >= (2.44 if hit else 2.34) and _latch(gate, "boat"):
+			_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
 		for index in props.size():
 			var falling := props[index]
 			var shadow := shadows[index]
@@ -2352,8 +2590,11 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 				falling.scale = Vector3.ONE * base * maxf(1.0 - faded, 0.01)
 		_react_marks(marks, elapsed, 4.3, react, 4.3)
 		if elapsed >= 4.3 + fall and _latch(gate, "land"):
-			_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
-			if hit and level == 6:
+			if is_instance_valid(gate.get("whistling")):
+				(gate["whistling"] as AudioStreamPlayer).queue_free()
+			if level < 6:
+				_sfx(_DROP_HIT[level] if hit else _DROP_MISS[level])
+			elif hit:
 				_sfx("AA_drop_boat_cog.ogg")
 		if elapsed >= 4.3 and _latch(gate, "hit"):
 			contact.call()
@@ -2544,7 +2785,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		lure_at = 2.6
 	elif level == 6:
 		lure_at = 2.4
-	await _run(seconds("gag", 2, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(2, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action(clip, elapsed)
 		if prop_name == "fishing-pole" or prop_name == "hypno-goggles":
@@ -2639,7 +2880,7 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 			continue
 		if not bool(row.get("hit", false)):
 			if elapsed >= miss_at:
-				_react_one(cog, "sidestep-left", elapsed - miss_at)
+				_dodge(cog, marks.size() > 1, elapsed - miss_at)
 			continue
 		if elapsed < react_at:
 			continue
@@ -2826,8 +3067,11 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 	var seat: Dictionary = _instrument_seat(level)
 	_seat(prop, actor, "def_joint_right_hold", seat["pos"], seat["hpr"], Vector3.ONE)
 	var gate := {}
-	var react_at := 2.8 + (3.0 if level >= 6 else 0.0)
-	await _run(seconds("gag", 3, level, false), still, func(elapsed: float) -> void:
+	var react_at := _sound_react(level)
+	var struck: Array = marks.filter(func(mark: Dictionary) -> bool: return bool(mark.get("hit", false)))
+	var rings: Array[MeshInstance3D] = []
+	var stay := 9.1 if level >= 6 else 4.2
+	await _run(_span(3, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("sound", elapsed)
 		# Megaphone shows, the instrument grows after 1s, and the note hits at 2.45.
@@ -2847,8 +3091,8 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 			size = lerpf(grown, grown * 1.7, (elapsed - 2.45) / 0.2)
 		elif elapsed >= 2.65 and elapsed < 2.85:
 			size = lerpf(grown * 1.7, grown, (elapsed - 2.65) / 0.2)
-		elif elapsed >= 4.2:
-			size = lerpf(grown, 0.01, clampf((elapsed - 4.2) / 0.1, 0.0, 1.0))
+		elif elapsed >= stay:
+			size = lerpf(grown, 0.01, clampf((elapsed - stay) / 0.1, 0.0, 1.0))
 		prop.scale = Vector3(size, size * (1.4 if elapsed >= 2.45 and elapsed < 2.65 else 1.0), size)
 		if level >= 6 and elapsed >= 2.2:
 			# The singer leaves the hand and stands in front of the toon.
@@ -2863,7 +3107,9 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 			ahead.y = 0.0
 			if ahead.length_squared() > 0.01:
 				prop.global_position = stage + ahead.normalized() * 1.6 * walked
-		_react_marks(marks, elapsed, react_at, "squirt-small")
+		if level >= 6:
+			_opera_rings(rings, prop, actor, elapsed)
+		_react_marks(struck, elapsed, react_at, "squirt-small")
 		_wake_lured(marks, elapsed, react_at)
 		var note_at := 2.45
 		var appear_at := 1.15
@@ -2883,7 +3129,61 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 		if elapsed >= react_at and _latch(gate, "hit"):
 			contact.call()
 	)
+	for ring: MeshInstance3D in rings:
+		if is_instance_valid(ring):
+			ring.queue_free()
 	actor.end_action("sound")
+
+
+## soundWave.ptf. One ring is born every 0.4 seconds from 2.8 on, for as long as the
+## singer holds the note. Each grows out of her mouth for 4 seconds and fades.
+const _RING_AT := 2.8
+const _RING_EVERY := 0.4
+const _RING_LIFE := 4.0
+const _RING_WIDE := 21.0
+const _RINGS := 7
+
+
+func _opera_rings(rings: Array[MeshInstance3D], singer: Node3D, actor: Node3D, elapsed: float) -> void:
+	while rings.size() < _RINGS and elapsed >= _RING_AT + _RING_EVERY * float(rings.size()):
+		var ring := MeshInstance3D.new()
+		var card := QuadMesh.new()
+		card.size = Vector2.ONE
+		card.material = _ring_paint()
+		ring.mesh = card
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ring)
+		var ahead := -actor.global_basis.z
+		ring.global_position = singer.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * 1.2 + Vector3.UP * 1.6
+		rings.append(ring)
+	for index: int in rings.size():
+		var age := (elapsed - _RING_AT - _RING_EVERY * float(index)) / _RING_LIFE
+		rings[index].visible = age > 0.0 and age < 1.0
+		rings[index].scale = Vector3.ONE * maxf(age * _RING_WIDE, 0.01)
+		((rings[index].mesh as QuadMesh).material as StandardMaterial3D).albedo_color.a = clampf(1.0 - age, 0.0, 1.0)
+
+
+func _ring_paint() -> StandardMaterial3D:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.78, 0.88, 0.93, 0.99])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var picture := GradientTexture2D.new()
+	picture.gradient = fade
+	picture.fill = GradientTexture2D.FILL_RADIAL
+	picture.fill_from = Vector2(0.5, 0.5)
+	picture.fill_to = Vector2(1.0, 0.5)
+	picture.width = 256
+	picture.height = 256
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paint.billboard_keep_scale = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.no_depth_test = true
+	paint.albedo_texture = picture
+	return paint
 
 
 func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_of: Callable, still: Callable, contact: Callable) -> void:
@@ -3038,6 +3338,11 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 				shown.visible = not missed and elapsed >= 0.6 and elapsed < 1.65
 			elif title == "Tee Off!" and shown.name == "golf-ball":
 				shown.visible = elapsed >= 1.7
+			elif title == "Cheesed Off!":
+				# It bursts into crumbs when it lands.
+				shown.visible = missed or elapsed < 3.6
+			elif thrown_name != "" and shown.name == thrown_name and ProtoMoves.has(title):
+				shown.visible = missed or elapsed < flight.x + flight.y
 			var flying := thrown_name != "" and shown.name == thrown_name and elapsed >= flight.x
 			if not flying:
 				var grow := Vector3.ONE
@@ -3049,6 +3354,10 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 				var victim := _first_victim(victims, actor_of)
 				if victim != null:
 					_arc(shown, victim.global_position + Vector3(0.0, 2.4, 0.0), elapsed, flight.x, flight.y, missed)
+					var tumble := float(ProtoMoves.row(title).get("tumble", 0.0))
+					if tumble != 0.0:
+						var toward := victim.global_position - cog.global_position
+						_face_along(shown, toward, (elapsed - flight.x) * tumble * TAU)
 		for item in victims:
 			if not (item is Dictionary):
 				continue
@@ -3168,6 +3477,20 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 2.2, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 1.3, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 0.5, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
+		"Cheesed Off!":
+			if struck and toon != null:
+				_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", Color(1.0, 0.78, 0.15, 1.0), Vector3(0, 2.6, 0), 5.0, 0.8, 60, 0.3, 3.5, 0.4, 180.0, Vector3.UP, -6.0)
+		"Side Effects!":
+			var goo := Color(0.35, 0.95, 0.2, 1.0)
+			_suit_card(fx, cog, "soft-dot", goo, Vector3(0, 3.0, -2.2), 11.0, 0.75, 70, 0.16, 1.5, 0.8, 7.0, Vector3(0, 0, -1), -2.0)
+			if struck and toon != null:
+				_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", goo, Vector3(0, 2.4, 0), 1.6, 0.9, 26, 0.12, 2.3, 2.0, 60.0, Vector3.UP, 0.0)
+		"Rat Race!":
+			var crumb := Color(1.0, 0.78, 0.15, 1.0)
+			_suit_card(fx, cog, "soft-dot", crumb, Vector3(0, 3.2, -3.0), 9.0, 1.2, 36, 0.08, 1.0, 1.5, 16.0, Vector3(0, 0, -1), 0.0)
+			if struck and toon != null:
+				for ring_high: float in [0.5, 1.3, 2.2]:
+					_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", crumb, Vector3(0.0, ring_high, 0.0), 4.0, 1.3, 24, 0.08, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 		"Head Shrink!":
 			_suit_card(fx, cog, "", gold, Vector3(0, 4.2, -2.9), 12.0, 1.15, 40, 0.16, 0.3, 1.4, 24.0, Vector3(0, 0, -1), -1.0)
 			var ring := Node3D.new()
@@ -3180,6 +3503,9 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 			(fx["sprays"] as Array).append({"node": dust, "start": 1.42, "dur": 3.5})
 			if toon != null:
 				_suit_card(fx, toon, "", gold, Vector3(0, 7.5, 0), 2.3, 1.2, 24, 0.14, 1.5, 2.5, 20.0, Vector3.DOWN, -4.0)
+		_:
+			if ProtoMoves.has(title):
+				_begin_proto_fx(fx, title, cog, tall, victims, actor_of)
 	return fx
 
 
@@ -3255,7 +3581,10 @@ func _step_suit_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Cal
 		return
 	for item in fx["sprays"]:
 		var row: Dictionary = item
-		var node := row.get("node") as GPUParticles3D
+		var spray: Variant = row.get("node")
+		if not is_instance_valid(spray):
+			continue
+		var node := spray as GPUParticles3D
 		if node == null:
 			continue
 		var start := float(row.get("start", 0.0))
@@ -3273,6 +3602,8 @@ func _step_suit_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Cal
 			ring.visible = true
 		else:
 			ring.visible = false
+	if fx.has("proto"):
+		_step_proto_fx(fx, elapsed, victims, actor_of)
 	if bool(fx.get("hit", false)):
 		_apply_body_fx(fx, elapsed, victims, actor_of)
 
@@ -3331,12 +3662,349 @@ func _apply_body_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Ca
 		elif title == "Head Shrink!":
 			var factor := _ramp(elapsed, [[2.9, 1.0], [4.0, 0.6], [5.6, 0.6], [6.0, 3.2], [6.4, 0.7], [6.7, 2.5], [7.0, 0.8], [7.2, 1.9], [7.4, 0.85], [7.55, 1.7], [7.7, 0.9], [7.8, 1.3], [7.9, 1.0]], 1.0)
 			_scale_heads(fx, actor, factor)
-		elif title == "Spin!":
+		elif title == "Side Effects!":
+			_tint_toon(fx, actor, _ramp(elapsed, [[2.2, 0.0], [2.6, 0.85], [4.2, 0.85], [5.2, 0.0]], 0.0), Color(0.4, 0.95, 0.3))
+		elif ProtoMoves.row(title).has("tint"):
+			var dye: Array = ProtoMoves.row(title)["tint"]
+			_tint_toon(fx, actor, _ramp(elapsed, dye[1], 0.0), dye[0])
+		elif title == "Spin!" or title == "Rat Race!":
 			var yaw := _ramp(elapsed, [[2.6, 0.0], [3.3, -10.0], [3.8, -30.0], [4.0, -60.0], [4.7, -700.0], [5.7, -1310.0], [6.1, 0.0]], 0.0)
 			var base: Basis = _saved_basis(fx, actor)
 			actor.global_basis = base.rotated(Vector3.UP, deg_to_rad(yaw))
 		elif title == "Re-Org!":
 			_reorg_head(fx, actor, elapsed)
+
+
+## The toon's own colors slide to another color and back. The body poses in its
+## shader, so a second skin laid over it would not follow along. A word in place
+## of the color drains the toon to gray.
+func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -> void:
+	var tinted: Dictionary = fx.get_or_add("tinted", {})
+	if not tinted.has(actor):
+		var rows: Array = []
+		for node in actor.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			var worn: Array[Material] = [mesh.material_override]
+			for index in mesh.get_surface_override_material_count():
+				worn.append(mesh.get_surface_override_material(index))
+			for material in worn:
+				var paint := material as ShaderMaterial
+				if paint == null or not (paint.get_shader_parameter("albedo_color") is Color):
+					continue
+				if rows.any(func(row: Dictionary) -> bool: return row["paint"] == paint):
+					continue
+				rows.append({"paint": paint, "color": paint.get_shader_parameter("albedo_color")})
+		tinted[actor] = rows
+	for item in tinted[actor]:
+		var row: Dictionary = item
+		var color: Color = row["color"]
+		var goal := Color(color.get_luminance(), color.get_luminance(), color.get_luminance())
+		if dye is Color:
+			goal = dye
+		goal.a = color.a
+		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", color.lerp(goal, amount))
+
+
+## The Protobot attacks in proto_moves.gd. Card heights on the cog are a share of
+## how tall it is, so one row fits every size.
+func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
+	var move := ProtoMoves.row(title)
+	fx["proto"] = move
+	if bool(cog.get("is_skelecog")):
+		# The robot is not as tall as the suit it came out of.
+		var skull := _joint(cog, "joint_head")
+		if skull != null:
+			tall = cog.to_local(skull.global_position).y + 0.6
+	fx["cog"] = cog
+	fx["tall"] = tall
+	var everyone: Array[ToonActor] = []
+	var struck: Array[ToonActor] = []
+	for item in victims:
+		var victim: Dictionary = item
+		var actor: ToonActor = actor_of.call(int(victim.get("id", 0)))
+		if actor == null or bool(victim.get("died", false)):
+			continue
+		everyone.append(actor)
+		if bool(victim.get("hit", false)):
+			struck.append(actor)
+	fx["everyone"] = everyone
+	fx["struck"] = struck
+	for item in move.get("cards", []):
+		var card: Dictionary = item
+		var hosts: Array = struck if card["on"] == "toon" else [cog]
+		for host: Node3D in hosts:
+			var at: Vector3 = card["at"]
+			var speed := float(card["speed"])
+			var way: Vector3 = card.get("dir", Vector3(0, 0, -1) if host == cog else Vector3.UP)
+			var from := host
+			if host == cog:
+				at.y *= tall
+				var spread := float(card["spread"])
+				if spread < 30.0 and not card.has("dir") and not everyone.is_empty():
+					# Aim at the toon's chest, and get there within the picture's life.
+					var goal := cog.to_local(_toon_middle(everyone) + Vector3.UP * 2.3)
+					var leg: Array = card.get("leg", [0.0, 1.0])
+					var path := goal - at
+					at += path * float(leg[0])
+					way = path.normalized()
+					speed = path.length() * (float(leg[1]) - float(leg[0])) / float(card["life"]) * 1.1
+			else:
+				from = _toon_anchor(fx, host)
+				if bool(card.get("toward", false)):
+					way = (cog.global_position + Vector3.UP * tall * 0.7 - host.global_position - at).normalized()
+			_suit_card(fx, from, card["file"], card["tint"], at, speed, card["life"], card["count"], card["size"], card["start"], card["dur"], card["spread"], way, card.get("gravity", 0.0))
+	if move.has("storm"):
+		var storm: Array = move["storm"]
+		_storm_cloud(fx, cog, tall, storm[0], storm[1])
+		for item in storm[2]:
+			var bolt: Array = item
+			_cloud_card(fx, bolt[0], bolt[1], bolt[2], bolt[3], bolt[4], bolt[5])
+	var stage: Array = []
+	for item in move.get("stage", []):
+		var spot: Dictionary = item
+		var hosts: Array = [null]
+		if spot["on"] != "path":
+			hosts = struck if bool(spot.get("hit", false)) else everyone
+		for host: ToonActor in hosts:
+			var node := _stage_card(String(spot["card"])) if spot.has("card") else _make(String(spot["prop"]))
+			node.visible = false
+			if spot.has("color"):
+				_paint_clear(node, spot["color"])
+			if spot.has("tint"):
+				(node.get_child(0) as Sprite3D).modulate = spot["tint"]
+			stage.append({"node": node, "spot": spot, "toon": host})
+	fx["stage"] = stage
+	if move.has("dark"):
+		fx["dark"] = _dark_room(fx, everyone)
+
+
+## A toon's own axes are Panda's, with Z up. Cards fall and rise along Y, so they
+## hang from a plain node standing where the toon is.
+func _toon_anchor(fx: Dictionary, toon: Node3D) -> Node3D:
+	var anchor := Node3D.new()
+	add_child(anchor)
+	anchor.global_position = toon.global_position
+	(fx["free"] as Array).append(anchor)
+	return anchor
+
+
+func _toon_middle(toons: Array) -> Vector3:
+	var middle := Vector3.ZERO
+	for actor: ToonActor in toons:
+		middle += actor.global_position / float(toons.size())
+	return middle
+
+
+## One flat picture that always faces the camera.
+func _stage_card(file_name: String) -> Node3D:
+	var wrap := Node3D.new()
+	var card := Sprite3D.new()
+	card.texture = load(_PARTICLE_CARDS + file_name + ".png") as Texture2D
+	card.pixel_size = 1.0 / 256.0
+	wrap.add_child(card)
+	add_child(wrap)
+	wrap.set_meta("gag_owner", _make_owner)
+	_spawned.append(wrap)
+	return wrap
+
+
+func _paint_clear(node: Node3D, color: Color) -> void:
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_color = color
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		(child as MeshInstance3D).material_override = paint
+
+
+## Cover Up! A black dome behind the toons and a black floor under them.
+func _dark_room(fx: Dictionary, everyone: Array[ToonActor]) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Only the far side is drawn, so a camera outside the dome still sees in.
+	paint.cull_mode = BaseMaterial3D.CULL_FRONT
+	paint.albedo_color = Color(0.01, 0.01, 0.03, 0.0)
+	var room := Node3D.new()
+	add_child(room)
+	(fx["free"] as Array).append(room)
+	var middle := (fx["cog"] as Node3D).global_position
+	if not everyone.is_empty():
+		middle = middle.lerp(_toon_middle(everyone), 0.5)
+	room.global_position = middle
+	room.global_basis = Basis(Vector3.UP.cross(_forward(fx["cog"])), Vector3.UP, _forward(fx["cog"]))
+	room.scale = Vector3(0.65, 1.0, 1.0)
+	var dome := MeshInstance3D.new()
+	var shell := SphereMesh.new()
+	shell.radius = 14.0
+	shell.height = 28.0
+	dome.mesh = shell
+	dome.material_override = paint
+	room.add_child(dome)
+	var floor_disc := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 14.0
+	disc.bottom_radius = 14.0
+	disc.height = 0.02
+	floor_disc.mesh = disc
+	var ground := paint.duplicate() as StandardMaterial3D
+	ground.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Drawn first, or it covers the damage number.
+	ground.render_priority = -1
+	fx["dark_floor"] = ground
+	floor_disc.material_override = ground
+	floor_disc.position.y = 0.06
+	room.add_child(floor_disc)
+	return paint
+
+
+## Stand a prop up with its front along a direction, tipped over by an angle.
+func _face_along(node: Node3D, toward: Vector3, tip: float) -> void:
+	var ahead := Vector3(toward.x, 0.0, toward.z)
+	if ahead.length_squared() < 0.001:
+		return
+	ahead = ahead.normalized()
+	var size := node.scale
+	node.global_basis = Basis(Vector3.UP.cross(ahead), Vector3.UP, ahead) * Basis(Vector3.RIGHT, tip)
+	node.scale = size
+
+
+func _head_spot(actor: ToonActor) -> Vector3:
+	var head := _joint(actor, "def_head")
+	if head == null:
+		head = _joint(actor, "joint_head")
+	if head == null:
+		return actor.global_position + Vector3.UP * 3.0
+	return head.global_position
+
+
+func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: Callable) -> void:
+	var move: Dictionary = fx["proto"]
+	var cog: Node3D = fx["cog"]
+	if not is_instance_valid(cog):
+		return
+	var tall := float(fx["tall"])
+	var struck: Array = fx["struck"]
+	if fx.has("dark"):
+		(fx["dark"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0)
+		(fx["dark_floor"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0) * 0.8
+	if move.has("shake"):
+		var shake: Array = move["shake"]
+		var camera := get_viewport().get_camera_3d()
+		if camera != null:
+			fx["camera"] = camera
+			var force := 0.0
+			if elapsed >= float(shake[0]) and elapsed < float(shake[1]):
+				force = float(shake[2]) * (1.0 - (elapsed - float(shake[0])) / (float(shake[1]) - float(shake[0])))
+			camera.v_offset = sin(elapsed * 61.0) * force
+			camera.h_offset = sin(elapsed * 47.0) * force * 0.5
+	if move.has("cross") and elapsed >= float(move["cross"][0]) and elapsed < float(move["cross"][1]):
+		for actor: ToonActor in struck:
+			if is_instance_valid(actor):
+				actor.cross_eyes()
+	for item in fx["stage"]:
+		var row: Dictionary = item
+		var spot: Dictionary = row["spot"]
+		var node: Node3D = row["node"]
+		var toon: ToonActor = row["toon"]
+		if not is_instance_valid(node) or (toon != null and not is_instance_valid(toon)):
+			continue
+		var grow: Array = spot.get("grow", [])
+		var begin := float(spot.get("from", grow[0][0] if not grow.is_empty() else 0.0))
+		var until := float(spot["until"])
+		var missed := toon != null and not struck.has(toon)
+		if missed and spot["on"] == "shot":
+			until += (until - begin) * 0.6
+		node.visible = elapsed >= begin and elapsed < until
+		if not node.visible:
+			continue
+		var size := maxf(float(spot["size"]) * _ramp(elapsed, grow, float(grow[0][1]) if not grow.is_empty() else 1.0), 0.01)
+		node.scale = Vector3.ONE * size
+		var at: Vector3 = spot.get("at", Vector3.ZERO)
+		var ahead := _forward(cog)
+		var side := Vector3.UP.cross(ahead)
+		var muzzle := cog.global_position + Vector3.UP * tall
+		var head := _joint(cog, "joint_head")
+		if head != null:
+			muzzle = head.global_position
+		muzzle += side * at.x + Vector3.UP * at.y + ahead * at.z
+		if spot["on"] == "shot":
+			muzzle = row.get_or_add("muzzle", muzzle)
+		match String(spot["on"]):
+			"toon", "head":
+				var back := cog.global_position - toon.global_position
+				back.y = 0.0
+				back = back.normalized()
+				var from := toon.global_position if spot["on"] == "toon" else _head_spot(toon)
+				var hop := absf(sin((elapsed - begin) * 7.0)) * float(spot.get("hop", 0.0))
+				if spot.has("dance"):
+					# All over the face, then still on the end of the nose.
+					var dance: Array = spot["dance"]
+					var loose := 1.0 - smoothstep(float(spot["settle"]) - 0.4, float(spot["settle"]), elapsed)
+					at += Vector3(sin(elapsed * float(dance[2])) * float(dance[0]), cos(elapsed * float(dance[2]) * 1.4) * float(dance[1]), 0.0) * loose
+				node.global_position = from + Vector3.UP.cross(back) * at.x + Vector3.UP * (at.y + hop) + back * at.z
+				if spot.has("card"):
+					var camera := get_viewport().get_camera_3d()
+					if camera != null:
+						node.look_at(camera.global_position, Vector3.UP, true)
+						node.scale = Vector3.ONE * size
+					node.rotate_object_local(Vector3.BACK, -floorf((elapsed - begin) * 8.0) * TAU / 8.0 * float(spot.get("roll", 0.0)))
+				else:
+					_face_along(node, back, 0.0)
+			"beam":
+				var goal := toon.global_position + Vector3.UP * 2.5
+				var sweep: Array = spot.get("wave", [0.0, 0.0, 0.0])
+				var swing := side * sin((elapsed - begin) * float(sweep[1]) + float(sweep[2])) * float(sweep[0])
+				if spot.has("aim"):
+					var aim: Vector3 = spot["aim"]
+					goal = toon.global_position + side * aim.x + Vector3.UP * aim.y - ahead * aim.z
+				elif spot.has("print"):
+					goal = _print_spot(toon, ahead) - ahead * _PRINT_TALL * clampf((elapsed - begin) / (until - begin), 0.0, 1.0)
+				goal += swing
+				node.global_position = muzzle
+				node.look_at(goal, Vector3.UP, true)
+				node.scale = Vector3(size, size, muzzle.distance_to(goal))
+				if bool(spot.get("flicker", false)):
+					node.rotate_object_local(Vector3.BACK, floorf(elapsed * 18.0) * 2.1)
+					node.visible = fmod(elapsed, 0.14) < 0.1
+			"shot":
+				var goal := toon.global_position + Vector3.UP * 2.5
+				var flown := (elapsed - begin) / (float(spot["until"]) - begin)
+				node.global_position = muzzle + (goal - muzzle) * flown
+				_face_along(node, ahead, flown * float(spot.get("tumble", 0.0)) * TAU)
+			"print":
+				# Feet toward the toon. It swings up on them.
+				var flat := -ahead
+				var turn := deg_to_rad(_ramp(elapsed, spot["flip"], 0.0))
+				var rise := flat * cos(turn) + Vector3.UP * sin(turn)
+				var across := Vector3.UP.cross(flat)
+				node.global_position = _print_spot(toon, ahead)
+				node.global_basis = Basis(across, rise, across.cross(rise)).scaled(Vector3.ONE * size)
+				var picture := node.get_child(0) as Sprite3D
+				var whole := picture.texture.get_size()
+				var shown := maxf(_ramp(elapsed, spot["drawn"], 0.0), 0.01)
+				picture.centered = false
+				picture.pixel_size = _PRINT_TALL / whole.y
+				picture.offset = Vector2(-whole.x * 0.5, 0.0)
+				picture.region_enabled = true
+				picture.region_rect = Rect2(0.0, whole.y * (1.0 - shown), whole.x, whole.y * shown)
+			"path":
+				var middle := cog.global_position + ahead * 10.0
+				var everyone: Array = fx["everyone"]
+				if not everyone.is_empty():
+					middle = _toon_middle(everyone)
+				node.global_position = cog.global_position.lerp(middle, _ramp(elapsed, spot["along"], float(spot["along"][0][1]))) + Vector3.UP * float(spot["rise"])
+				_face_along(node, ahead, 0.0)
+				node.scale = Vector3(float(spot.get("wide", size)), size, size)
+
+
+## Laser Printer draws just in front of the toon, a little off the floor.
+const _PRINT_TALL := 4.2
+
+
+func _print_spot(toon: Node3D, ahead: Vector3) -> Vector3:
+	return toon.global_position - ahead * 0.9 + Vector3.UP * 0.08
 
 
 func _keep_actor(fx: Dictionary, actor: ToonActor) -> void:
@@ -3447,6 +4115,15 @@ func _fx_toon(victims: Array, actor_of: Callable, hit_only: bool) -> ToonActor:
 func _end_suit_fx(fx: Dictionary) -> void:
 	if fx.is_empty():
 		return
+	var tinted: Dictionary = fx.get("tinted", {})
+	for rows: Array in tinted.values():
+		for item in rows:
+			var row: Dictionary = item
+			(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
+	var shaken: Variant = fx.get("camera")
+	if shaken is Camera3D and is_instance_valid(shaken):
+		(shaken as Camera3D).v_offset = 0.0
+		(shaken as Camera3D).h_offset = 0.0
 	for item in fx.get("actors", []):
 		var row: Dictionary = item
 		var actor := row.get("actor") as Node3D
@@ -3468,7 +4145,7 @@ func _end_suit_fx(fx: Dictionary) -> void:
 				if mesh != null and is_instance_valid(mesh):
 					mesh.scale = part.get("scale", mesh.scale)
 	for node in fx.get("free", []):
-		if node is Node and is_instance_valid(node):
+		if is_instance_valid(node) and node is Node:
 			(node as Node).queue_free()
 
 
@@ -3616,11 +4293,45 @@ func _react_marks(marks: Array, elapsed: float, at: float, hit_key: String, miss
 		var when := at if bool(row.get("hit", false)) else dodge
 		if elapsed < when:
 			continue
-		var key := hit_key
 		if not bool(row.get("hit", false)):
-			key = "sidestep-left"
+			_dodge(row.get("cog"), marks.size() > 1, elapsed - when)
+			continue
 		# A killing hit still plays the react. The lose-mod follows the gag.
-		_react_one(row.get("cog"), key, elapsed - when)
+		_react_one(row.get("cog"), hit_key, elapsed - when)
+
+
+## MovieUtil.createSuitDodgeMultitrack. The suits on one side step along with the one
+## that dodges, or it would land on the suit beside it. The side with fewer suits goes.
+func _dodge(cog: Variant, everyone: bool, elapsed: float) -> void:
+	var body := _node3d(cog)
+	if body == null:
+		return
+	var id := body.get_instance_id()
+	if not _dodges.has(id):
+		_dodges[id] = _dodge_plan(body, everyone)
+	var plan: Dictionary = _dodges[id]
+	_react_one(body, String(plan["key"]), elapsed)
+	for near: Variant in plan["with"]:
+		if _live(near) and String((near as Node).get("_fight_key")) in ["", String(plan["key"])]:
+			_react_one(near, String(plan["key"]), elapsed)
+
+
+func _dodge_plan(body: Node3D, everyone: bool) -> Dictionary:
+	if everyone or not _line.is_valid():
+		return {"key": "sidestep-left", "with": []}
+	var right := _rail_axes(body)["right"] as Vector3
+	var ups: Array = []
+	var downs: Array = []
+	for item: Variant in _line.call():
+		var other := _node3d(item)
+		if other == null or other == body or other.has_meta("lure_spot"):
+			continue
+		if (other.global_position - body.global_position).dot(right) < 0.0:
+			ups.append(other)
+		else:
+			downs.append(other)
+	# These axes face the toons, so a step to the left goes down them.
+	return {"key": "sidestep-left", "with": ups} if ups.size() <= downs.size() else {"key": "sidestep-right", "with": downs}
 
 
 func _cog_death(marks: Array, still: Callable) -> void:
@@ -3663,10 +4374,14 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			var cog: Variant = row.get("cog")
 			if _live(cog) and cog is Node and (cog as Node).has_method("play_lose"):
 				(cog as Node).call("play_lose", elapsed)
+		# MovieUtil deathSoundTrack. A soft piece of the spin, then the loud
+		# piece, then the crash at a third of full volume.
 		if elapsed >= 0.8 and _latch(gate, "spin"):
-			_sfx("Cog_Death.ogg")
+			_death_sfx("Cog_Death.ogg", 0.2, 1.5, 1.2)
+		if elapsed >= 2.0 and _latch(gate, "spin_loud"):
+			_death_sfx("Cog_Death.ogg", 0.8, 0.6, 3.0)
 		if elapsed >= 5.0 and _latch(gate, "crash"):
-			_sfx("ENC_cogfall_apart.ogg")
+			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
 			_burst_gears(index, points[index], elapsed, delta, waits, gate)
 		_duck_line(toons, elapsed, duck_len)
@@ -3693,8 +4408,12 @@ func _burst_gears(index: int, origin: Vector3, elapsed: float, delta: float, wai
 			waits[index] = 0.4
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+	# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
+	# next one is born for what is left of the 5.7 second interval.
 	if elapsed >= 0.7 and _latch(gate, "single:%d" % index):
-		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 5.7)
+		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 4.2)
+	if elapsed >= 4.9 and _latch(gate, "single2:%d" % index):
+		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
 	if elapsed >= 5.2 and _latch(gate, "ten:%d" % index):
 		for _copy in 10:
 			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 1.2)
@@ -3737,7 +4456,7 @@ func _prepare_death() -> void:
 			continue
 		if _boom_mats.is_empty():
 			_boom_size = _card_size(found.mesh)
-		var material := _sprite_material(found.get_active_material(0))
+		var material := _sprite_material(found.get_active_material(0), found.mesh)
 		if material != null:
 			_boom_mats.append(material)
 	root.free()
@@ -3754,12 +4473,12 @@ func _card_material(path: String, remember_size: bool) -> Material:
 		var mesh_node := meshes[0] as MeshInstance3D
 		if mesh_node.mesh != null and remember_size:
 			_gear_size = _card_size(mesh_node.mesh)
-		material = _sprite_material(mesh_node.get_active_material(0))
+		material = _sprite_material(mesh_node.get_active_material(0), mesh_node.mesh)
 	root.free()
 	return material
 
 
-func _sprite_material(source: Material) -> Material:
+func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
 	if source == null:
 		return null
 	var material := source.duplicate() as BaseMaterial3D
@@ -3768,7 +4487,30 @@ func _sprite_material(source: Material) -> Material:
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The source card only uses one cell of the sheet. A fresh quad is 0–1,
+	# so without this crop the whole sheet shows, black block and all.
+	if mesh != null:
+		_crop_card(material, mesh)
 	return material
+
+
+func _crop_card(material: BaseMaterial3D, mesh: Mesh) -> void:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var listed: Variant = arrays[Mesh.ARRAY_TEX_UV]
+	if listed == null or not (listed is PackedVector2Array):
+		return
+	var points: PackedVector2Array = listed
+	if points.is_empty():
+		return
+	var low := points[0]
+	var high := points[0]
+	for uv in points:
+		low.x = minf(low.x, uv.x)
+		low.y = minf(low.y, uv.y)
+		high.x = maxf(high.x, uv.x)
+		high.y = maxf(high.y, uv.y)
+	material.uv1_offset = Vector3(low.x, low.y, 0.0)
+	material.uv1_scale = Vector3(high.x - low.x, high.y - low.y, 1.0)
 
 
 func _card_size(mesh: Mesh) -> Vector2:
@@ -3798,13 +4540,33 @@ func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, 
 		offset = offset.normalized()
 	elif offset.length_squared() < 0.0001:
 		offset = Vector3.UP
-	gear.global_position = origin + Vector3(0.0, -2.0, 0.0) + offset * radius
+	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
+	# sphere around the gear point. ETRADIATE aims it away from the radiate
+	# origin, 2 feet below, so the spray leans upward. The offset force is
+	# added to the launch speed once, not every frame.
+	var spot := origin + offset * radius
+	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
+	if away.length_squared() < 0.0001:
+		away = Vector3.UP
+	gear.global_position = spot
 	_gears.append({
 		"node": gear,
-		"velocity": offset.normalized() * amplitude,
-		"accel": Vector3(0.0, lift, 0.0),
+		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
+		"sink": origin + Vector3(0.0, -79.0, 0.0),
 		"life": life,
 	})
+
+
+## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
+## point, amplitude 95.01, radius 15.97, falling off with distance squared.
+## It is a gentle pull, so the gears arc instead of climbing forever.
+func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
+	var toward := sink - at
+	var distance := toward.length()
+	if distance < 0.01:
+		return Vector3.ZERO
+	var ratio := 15.9701 / distance
+	return toward / distance * (95.01 * ratio * ratio)
 
 
 func _tick_gears(delta: float) -> void:
@@ -3815,8 +4577,7 @@ func _tick_gears(delta: float) -> void:
 		if not is_instance_valid(node):
 			continue
 		var velocity: Vector3 = record["velocity"]
-		var accel: Vector3 = record["accel"]
-		velocity += accel * delta
+		velocity += _gear_pull(node.global_position, record["sink"]) * delta
 		node.global_position += velocity * delta
 		record["velocity"] = velocity
 		var life := float(record["life"]) - delta
@@ -3885,6 +4646,11 @@ func _rest(actor: ToonActor, marks: Array) -> void:
 		var cog: Variant = row.get("cog")
 		if _live(cog) and cog is Node and (cog as Node).has_method("begin_react") and int(row.get("hp", 1)) > 0:
 			(cog as Node).call("begin_react", "", 0.0)
+	for plan: Dictionary in _dodges.values():
+		for near: Variant in plan["with"]:
+			if _live(near):
+				_react_one(near, "", 0.0)
+	_dodges.clear()
 	if actor != null:
 		actor.set_locomotion(0.0, false, false, 0.0)
 
@@ -4159,7 +4925,9 @@ func _forward(cog: Node3D) -> Vector3:
 ## be world up and local Y has to be the direction the cog is facing.
 func _upright(host: Node3D) -> Basis:
 	var ahead := _forward(host)
-	var right := Vector3.UP.cross(ahead)
+	# Right-handed. UP x ahead mirrors the basis, and setting scale on a
+	# mirrored node turns it upside down and backwards.
+	var right := ahead.cross(Vector3.UP)
 	if right.length_squared() < 0.0001:
 		right = Vector3.RIGHT
 	else:
@@ -4335,6 +5103,7 @@ func _fly(prop: Node3D, aim: Node3D, height: float, elapsed: float, leave: float
 
 func _run(length: float, still: Callable, step: Callable) -> void:
 	var elapsed := 0.0
+	var began := Time.get_ticks_usec()
 	while elapsed < length:
 		if not still.call():
 			return
@@ -4345,9 +5114,17 @@ func _run(length: float, still: Callable, step: Callable) -> void:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
-		elapsed += get_process_delta_time()
+		elapsed = _keep_time(elapsed, began)
 	if still.call():
 		step.call(length)
+
+
+## Godot shortens the step after a long hitch, but a sound that is playing does
+## not wait. Catch up, or the rest of the movie stays behind its own sounds.
+func _keep_time(clock: float, began: int) -> float:
+	var next := clock + get_process_delta_time()
+	var real := float(Time.get_ticks_usec() - began) / 1000000.0
+	return real if real - next > 0.08 else next
 
 
 ## MovieUtil.getToonTeleportOutInterval. The street calls this the moment Run is accepted.
@@ -4437,6 +5214,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_aim_open_name = "toon_group"
 		_aim_close_name = "toon_group"
 		return
+	if kind == "prototype":
+		_aim_open = 1.6
+		_assign_shot(true, "gadget_self", "toon")
+		_assign_shot(false, "toon_group" if level == _LAB.OVERCLOCK else "gadget_hit", "toon")
+		return
 	if kind == "cog":
 		_aim_open = 2.8
 		_aim_open_name = "throw_close"
@@ -4498,7 +5280,7 @@ func _train_trap() -> bool:
 	return false
 
 
-func _squirt_when(level: int) -> Dictionary:
+static func _squirt_when(level: int) -> Dictionary:
 	# MovieSquirt starts the spray on a frame of the toon clip. Clips are 24fps.
 	if level == 1:
 		return {"clip": "spit", "spray": 82.0 / 24.0, "hold": 0.2, "dodge": 82.0 / 24.0 - 0.5, "sound": 1.7}
@@ -4574,15 +5356,22 @@ func _pose_prop(prop: Node3D, clip_name: String, elapsed: float) -> void:
 		var node := record.get("node") as Node3D
 		if node == null or not is_instance_valid(node):
 			continue
-		node.transform = _prop_matrix(_blended_cells(record["frames"] as Array, frame, following, blend))
+		node.transform = _blend_prop_joint(record["frames"] as Array, frame, following, blend)
 	for item in bank.get("meshes", []):
 		var record: Dictionary = item
 		var instance := record.get("instance") as MeshInstance3D
 		if instance == null or not is_instance_valid(instance):
 			continue
-		var posed := _prop_surface(record, frame, following, blend)
-		if posed != null and instance.mesh != posed:
-			instance.mesh = posed
+		_use_prop_pose(record, instance)
+		var posed := _prop_blend_mesh(record, frame, following)
+		var amount := 0.0
+		if posed != null:
+			if instance.mesh != posed:
+				instance.mesh = posed
+			amount = 0.0 if following == frame else blend
+		for mat in record.get("pose_materials", []):
+			if mat is ShaderMaterial:
+				(mat as ShaderMaterial).set_shader_parameter("pose_blend", amount)
 
 
 func _bind_prop(prop: Node3D, clip_name: String) -> Dictionary:
@@ -4599,14 +5388,11 @@ func _bind_prop(prop: Node3D, clip_name: String) -> Dictionary:
 		var mesh := _mesh_under(prop, String(record.get("parent", "")))
 		if mesh == null:
 			continue
-		var poses: Array = []
-		poses.resize(int(source.get("frames", 0)))
 		bank["meshes"].append({
 			"instance": mesh,
 			"original": mesh.mesh,
 			"surfaces": record["surfaces"],
 			"bytes": record["bytes"],
-			"poses": poses,
 		})
 	return bank
 
@@ -4695,6 +5481,24 @@ func _parse_prop(path: String) -> Dictionary:
 	return {"frames": frame_count, "joints": joints, "meshes": meshes}
 
 
+## Rotation eases between the baked joints. A prop that is scaling away,
+## such as a splat, keeps the straight mix so the size does not pop.
+func _blend_prop_joint(frames: Array, frame: int, following: int, blend: float) -> Transform3D:
+	var current: PackedFloat32Array = frames[frame]
+	if blend <= 0.001 or following == frame:
+		return _prop_matrix(current)
+	var nxt: PackedFloat32Array = frames[following]
+	var from := _prop_matrix(current)
+	var to := _prop_matrix(nxt)
+	var from_scale := from.basis.get_scale()
+	var to_scale := to.basis.get_scale()
+	if from_scale.length_squared() < 0.0004 or to_scale.length_squared() < 0.0004 or from.basis.determinant() <= 0.0001 or to.basis.determinant() <= 0.0001:
+		return _prop_matrix(_blended_cells(frames, frame, following, blend))
+	var mixed_scale := from_scale.lerp(to_scale, blend)
+	var mixed := Basis(from.basis.get_rotation_quaternion()).slerp(Basis(to.basis.get_rotation_quaternion()), blend)
+	return Transform3D(mixed.scaled(mixed_scale), from.origin.lerp(to.origin, blend))
+
+
 func _blended_cells(frames: Array, frame: int, following: int, blend: float) -> PackedFloat32Array:
 	var current: PackedFloat32Array = frames[frame]
 	if blend <= 0.001 or following == frame:
@@ -4716,25 +5520,119 @@ func _prop_matrix(cells: PackedFloat32Array) -> Transform3D:
 	), Vector3(cells[12], cells[13], cells[14]))
 
 
-func _prop_surface(record: Dictionary, frame: int, following: int, blend: float) -> ArrayMesh:
-	var poses: Array = record["poses"]
-	var posed: ArrayMesh = null
-	if frame < poses.size():
-		posed = poses[frame] as ArrayMesh
-	if posed == null:
-		posed = _build_prop_mesh(record, frame)
-		if frame < poses.size():
-			poses[frame] = posed
-	if blend <= 0.001 or following == frame or posed == null:
-		return posed
-	var nxt := poses[following] as ArrayMesh
-	if nxt == null:
-		nxt = _build_prop_mesh(record, following)
-		if following < poses.size():
-			poses[following] = nxt
-	if nxt == null:
-		return posed
-	return _blend_prop_mesh(posed, nxt, blend)
+func _use_prop_pose(record: Dictionary, instance: MeshInstance3D) -> void:
+	if record.has("pose_materials"):
+		return
+	var source := instance.mesh
+	var materials: Array[ShaderMaterial] = []
+	var count := source.get_surface_count() if source != null else 0
+	for index in count:
+		var found := instance.get_surface_override_material(index)
+		if found == null and source != null:
+			found = source.surface_get_material(index)
+		var posed := _prop_pose_material(found)
+		instance.set_surface_override_material(index, posed)
+		materials.append(posed)
+	record["pose_materials"] = materials
+
+
+func _prop_pose_material(source: Material) -> ShaderMaterial:
+	var posed := ShaderMaterial.new()
+	posed.shader = _PROP_POSE
+	var albedo := Color.WHITE
+	var texture: Texture2D = null
+	var scissor := 0.0
+	if source is StandardMaterial3D:
+		var standard := source as StandardMaterial3D
+		albedo = standard.albedo_color
+		texture = standard.albedo_texture
+		if standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			scissor = standard.alpha_scissor_threshold
+		elif standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			scissor = 0.5
+	elif source is BaseMaterial3D:
+		var basic := source as BaseMaterial3D
+		albedo = basic.albedo_color
+		texture = basic.albedo_texture
+	posed.set_shader_parameter("albedo_color", albedo)
+	posed.set_shader_parameter("use_albedo_texture", 1.0 if texture != null else 0.0)
+	if texture != null:
+		posed.set_shader_parameter("albedo_texture", texture)
+	posed.set_shader_parameter("alpha_scissor", scissor)
+	posed.set_shader_parameter("pose_blend", 0.0)
+	return posed
+
+
+func _prop_blend_mesh(record: Dictionary, frame: int, following: int) -> ArrayMesh:
+	var cache: Dictionary = record.get("blend_meshes", {})
+	var key := frame * 10000 + following
+	var cached: ArrayMesh = cache.get(key) as ArrayMesh
+	if cached != null and cached.get_surface_count() > 0:
+		return cached
+	var current := _build_prop_mesh(record, frame)
+	var nxt := _build_prop_mesh(record, following)
+	if current == null or nxt == null or current.get_surface_count() != nxt.get_surface_count():
+		return null
+	var mixed := ArrayMesh.new()
+	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	for index in current.get_surface_count():
+		var left: Array = current.surface_get_arrays(index)
+		var right: Array = nxt.surface_get_arrays(index)
+		var positions: PackedVector3Array = left[Mesh.ARRAY_VERTEX]
+		var next_positions: PackedVector3Array = right[Mesh.ARRAY_VERTEX]
+		if positions.size() != next_positions.size() or positions.is_empty():
+			return null
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		var normal_slot: Variant = left[Mesh.ARRAY_NORMAL]
+		if normal_slot is PackedVector3Array:
+			var normals: PackedVector3Array = normal_slot
+			if normals.size() == positions.size():
+				arrays[Mesh.ARRAY_NORMAL] = normals
+		# A dollar or a magnet has no texture coordinates. The slot is null.
+		var uv_slot: Variant = left[Mesh.ARRAY_TEX_UV]
+		if uv_slot is PackedVector2Array:
+			var uvs: PackedVector2Array = uv_slot
+			if uvs.size() == positions.size():
+				arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_CUSTOM0] = _prop_rgba(next_positions)
+		var next_normal_slot: Variant = right[Mesh.ARRAY_NORMAL]
+		if next_normal_slot is PackedVector3Array:
+			var next_normals: PackedVector3Array = next_normal_slot
+			if next_normals.size() == positions.size():
+				arrays[Mesh.ARRAY_TANGENT] = _prop_tangents(next_normals)
+		mixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		mixed.surface_set_material(index, current.surface_get_material(index))
+	cache[key] = mixed
+	record["blend_meshes"] = cache
+	return mixed
+
+
+static func _prop_rgba(points: PackedVector3Array) -> PackedFloat32Array:
+	var packed := PackedFloat32Array()
+	packed.resize(points.size() * 4)
+	var at := 0
+	for point in points:
+		packed[at] = point.x
+		packed[at + 1] = point.y
+		packed[at + 2] = point.z
+		packed[at + 3] = 0.0
+		at += 4
+	return packed
+
+
+static func _prop_tangents(normals: PackedVector3Array) -> PackedFloat32Array:
+	var packed := PackedFloat32Array()
+	packed.resize(normals.size() * 4)
+	var at := 0
+	for normal in normals:
+		packed[at] = normal.x
+		packed[at + 1] = normal.y
+		packed[at + 2] = normal.z
+		packed[at + 3] = 1.0
+		at += 4
+	return packed
 
 
 func _build_prop_mesh(record: Dictionary, frame: int) -> ArrayMesh:
@@ -4756,34 +5654,15 @@ func _build_prop_mesh(record: Dictionary, frame: int) -> ArrayMesh:
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = positions
 		arrays[Mesh.ARRAY_NORMAL] = _face_normals(positions)
-		var uvs: PackedVector2Array = surface["uv"]
-		if uvs.size() == count:
-			arrays[Mesh.ARRAY_TEX_UV] = uvs
+		var uv_slot: Variant = surface.get("uv", null)
+		if uv_slot is PackedVector2Array:
+			var uvs: PackedVector2Array = uv_slot
+			if uvs.size() == count:
+				arrays[Mesh.ARRAY_TEX_UV] = uvs
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if original != null and surface_index < original.get_surface_count():
 			mesh.surface_set_material(surface_index, original.surface_get_material(surface_index))
 	return mesh
-
-
-func _blend_prop_mesh(current: ArrayMesh, nxt: ArrayMesh, blend: float) -> ArrayMesh:
-	var mixed := ArrayMesh.new()
-	for index in current.get_surface_count():
-		var left: Array = current.surface_get_arrays(index)
-		var right: Array = nxt.surface_get_arrays(index)
-		var positions: PackedVector3Array = left[Mesh.ARRAY_VERTEX]
-		var next_positions: PackedVector3Array = right[Mesh.ARRAY_VERTEX]
-		var blended := PackedVector3Array()
-		blended.resize(positions.size())
-		for vertex in positions.size():
-			blended[vertex] = positions[vertex].lerp(next_positions[vertex], blend)
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = blended
-		arrays[Mesh.ARRAY_NORMAL] = _face_normals(blended)
-		arrays[Mesh.ARRAY_TEX_UV] = left[Mesh.ARRAY_TEX_UV]
-		mixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mixed.surface_set_material(index, current.surface_get_material(index))
-	return mixed
 
 
 func _face_normals(positions: PackedVector3Array) -> PackedVector3Array:
@@ -4934,7 +5813,11 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 			return [_prop_row("bounced-check", right, Vector3.ZERO, Vector3(95.247, 79.025, 88.849), Vector3(8.5, 8.5, 8.5), true)]
 		"Market Crash!":
 			return [_prop_row("newspaper", right, Vector3(-0.07, 0.17, -0.13), Vector3(161.867, -33.149, -48.086), Vector3(3.0, 3.0, 3.0), true)]
-		"Bite!", "Chomp!":
+		"Cheesed Off!":
+			return [_prop_row("cheese", right, Vector3(0.0, 0.2, -0.45), Vector3(0.0, 90.0, 0.0), Vector3(1.5, 1.5, 1.5), true)]
+		"Side Effects!":
+			return [_prop_row("test-tube", right, Vector3.ZERO, Vector3.ZERO, Vector3(1.5, 1.5, 1.5), false)]
+		"Bite!", "Chomp!", "Nibble!":
 			return [_prop_row("teeth", right, Vector3(-0.05, 0.41, -0.54), Vector3(4.465, -3.563, 51.479), Vector3(3.0, 3.0, 3.0), true)]
 		"Eviction Notice!", "Restraining Order!":
 			return [_prop_row("shredder-paper", right, Vector3(-0.04, 0.15, -1.38), Vector3(10.584, -11.945, 18.316), one, true)]
@@ -4945,7 +5828,11 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 		"Throw Book!":
 			return [_prop_row("lawbook", right, Vector3.ZERO, Vector3.ZERO, one, true)]
 		_:
-			return []
+			var held: Array = []
+			for item in ProtoMoves.row(title).get("props", []):
+				var row: Array = item
+				held.append(_prop_row(row[0], row[1], row[2], row[3], row[4], row[5]))
+			return held
 
 
 func _prop_row(prop_name: String, joint_name: String, pos: Vector3, hpr: Vector3, grow: Vector3, thrown: bool) -> Dictionary:
@@ -5040,14 +5927,16 @@ func _spray(spray: Node3D, from_world: Vector3, to_world: Vector3, level: int) -
 		spray.visible = false
 		return
 	spray.reparent(self)
-	# look_at aims local -Z. This mesh's stream is local +Y, so aim that at the cog.
+	# The stream runs along local +Y, from the nozzle toward the cog.
+	# The basis has to stay right-handed. A mirrored one flips +Y when scaled,
+	# and the water shoots back at the toon.
 	var forward := dir / distance
 	var up := Vector3.UP
 	if absf(forward.dot(up)) > 0.98:
 		up = Vector3.FORWARD
-	var side := up.cross(forward).normalized()
-	up = forward.cross(side).normalized()
-	spray.global_basis = Basis(side, forward, up)
+	var right := forward.cross(up).normalized()
+	up = right.cross(forward).normalized()
+	spray.global_basis = Basis(right, forward, up)
 	spray.global_position = from_world
 	var reach := distance / _SPRAY_LEN
 	var thick := _SPRAY_SCALE[clampi(level, 0, _SPRAY_SCALE.size() - 1)]
@@ -5174,8 +6063,35 @@ func _latch(gate: Dictionary, id: String) -> bool:
 	return true
 
 
-func _sfx(file_name: String) -> void:
+func _sfx(file_name: String) -> AudioStreamPlayer:
 	var path := file_name if file_name.begins_with("res://") else _SFX + file_name
+	var stream: AudioStream = _heard.get(path)
+	if stream == null and ResourceLoader.exists(path):
+		stream = load(path) as AudioStream
+	if stream == null:
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null:
+			stream = AudioStreamOggVorbis.load_from_buffer(file.get_buffer(file.get_length()))
+	if stream == null:
+		return null
+	_heard[path] = stream
+	var player := ToonAudio.effect_player()
+	player.stream = stream
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+	return player
+
+
+## One piece of the cog death sound: volume is 0 to 1, from_time is where in
+## the file it starts, and duration cuts it short (0 plays to the end). Each
+## new piece replaces the one before, like the Sequence in MovieUtil.
+func _death_sfx(file_name: String, volume: float, from_time: float, duration: float) -> void:
+	if _death_player != null and is_instance_valid(_death_player):
+		_death_player.stop()
+		_death_player.queue_free()
+	_death_player = null
+	var path := _SFX + file_name
 	var stream: AudioStream = null
 	if ResourceLoader.exists(path):
 		stream = load(path) as AudioStream
@@ -5187,9 +6103,22 @@ func _sfx(file_name: String) -> void:
 		return
 	var player := ToonAudio.effect_player()
 	player.stream = stream
+	player.volume_db = linear_to_db(volume)
 	add_child(player)
 	player.finished.connect(player.queue_free)
-	player.play()
+	player.play(from_time)
+	_death_player = player
+	if duration > 0.0:
+		get_tree().create_timer(duration).timeout.connect(_cut_death_sfx.bind(player), CONNECT_ONE_SHOT)
+
+
+## The scene can close before the timer does, so the player may already be gone.
+func _cut_death_sfx(player: Variant) -> void:
+	if is_instance_valid(player):
+		player.stop()
+		player.queue_free()
+	if player == _death_player:
+		_death_player = null
 
 
 func _clear_owner(owner: int) -> void:

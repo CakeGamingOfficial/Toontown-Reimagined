@@ -15,6 +15,21 @@ const _ALERT_Y := 8.0
 const _STRAY := 10.0
 const _TOUCH := 3.5
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
+## SellbotLegFactoryCogs.BattleCells. The battle is parented to that nodepath,
+## then set to the local pos. East silo is the only cell that is not at the node.
+const _CELLS := {
+	0: [10014, 0.0, 0.0, 0.0],
+	1: [10030, 0.0, 0.0, 0.0],
+	2: [10023, 0.0, 0.0, 0.0],
+	3: [10032, 0.0, 0.0, 0.0],
+	4: [10034, 0.0, 0.0, 0.0],
+	5: [10037, 0.0, 0.0, 0.0],
+	6: [10036, 0.0, 0.0, 0.0],
+	7: [10064, 0.0, 0.0, 0.0],
+	8: [20058, 0.0, 0.0, 0.0],
+	9: [10047, 0.0, 0.0, 0.0],
+	10: [10068, -20.0, -10.0, 0.0],
+}
 ## SellbotLegFactorySpec battleBlocker cell and radius. The sphere is intangible.
 const _BLOCKERS := {
 	10031: [1, 10.0],
@@ -485,8 +500,29 @@ func _touch_blockers(toon: Node3D) -> void:
 			continue
 		_blocker_wait = 1.2
 		var hp: Vector2i = toon.call("battle_hp")
-		ToonNet.ask_factory(district_id, int(cog.get_meta("do_id", 0)), cog.global_position, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
+		var origin := cog.global_position
+		var yaw := 0.0
+		var posed := cell_battle(int(item["cell"]))
+		if not posed.is_empty():
+			origin = posed["origin"]
+			yaw = float(posed["yaw"])
+		ToonNet.ask_factory(district_id, int(cog.get_meta("do_id", 0)), origin, yaw, str(toon.call("battle_name")), hp.x, hp.y)
 		return
+
+
+## DistributedLevelBattle.setBattleCellId. The line faces the cell's heading.
+func cell_battle(cell: int) -> Dictionary:
+	if not _CELLS.has(cell):
+		return {}
+	var spec: Array = _CELLS[cell]
+	var parent := _nodes.get("nodepath-%d" % int(spec[0])) as Node3D
+	if parent == null:
+		return {}
+	var local := Vector3(float(spec[1]), float(spec[2]), float(spec[3]))
+	return {
+		"origin": parent.global_transform * local,
+		"yaw": rad_to_deg(_heading(parent, 0.0)),
+	}
 
 
 func _cell_cog(cell: int) -> Node3D:

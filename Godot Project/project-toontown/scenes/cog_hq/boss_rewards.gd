@@ -2,11 +2,14 @@ extends RefCounted
 
 ## What a department boss leaves behind. The V.P. files an SOS card
 ## (attemptAddNPCFriend, two calls, 16 cards). The C.F.O. leaves a Resistance
-## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. SOS and
+## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. The C.R.D.
+## leaves a Prototype, which is used from the SOS page in battle. SOS and
 ## Fire are the battle inventory buttons. A unite is said from SpeedChat
 ## UNITE! and also from the disguise page. A summons is spent from that cog's
 ## button on the Cog Gallery, and the disguise page can still spend the first card.
 
+const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://boss_rewards.json"
 const _SOS_FILE := "res://scenes/shticker/sos_toons.json"
 const _MAX_SOS := 16
@@ -31,15 +34,18 @@ static var _catalog: Array = []
 
 
 static var _held: Dictionary = {}
+static var _held_gift := 0
 
 
 static func grant_sos() -> String:
 	return _store_sos(_roll_sos(), _CALLS)
 
 
-static func hold_vp_sos(rentals: int = 0) -> Dictionary:
-	if _held.is_empty():
-		_held = _roll_sos(rentals)
+## A group rescues the same Toon. The gift is the number they all share, or 0 alone.
+static func hold_vp_sos(rentals: int = 0, gift: int = 0) -> Dictionary:
+	if _held.is_empty() or gift != _held_gift:
+		_held = _roll_sos(rentals, gift)
+		_held_gift = gift
 	return _held.duplicate(true)
 
 
@@ -67,7 +73,11 @@ static func grant_field_sos(difficulty: int) -> String:
 	var card := _roll_band(low, high)
 	if card.is_empty():
 		return ""
-	return _store_sos(card, 1)
+	var stored := _store_sos(card, 1)
+	if not stored.contains("joined your SOS"):
+		return stored
+	var friend := String(card.get("name", "a friend"))
+	return "Thanks for the rescue!\nIf you need help in a fight, use this SOS card to call my friend %s." % friend
 
 
 static func give_sos_named(query: String) -> String:
@@ -139,10 +149,19 @@ static func _store_sos(card: Dictionary, calls: int) -> String:
 	return "%s joined your SOS cards (%d calls)." % [String(card.get("name", "An SOS Toon")), calls]
 
 
-static func grant_unite() -> String:
-	var menu := randi() % 3
+static func _dice(gift: int) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	if gift > 0:
+		dice.seed = gift
+	return dice
+
+
+## The C.F.O.'s phrase is one draw for the whole group.
+static func grant_unite(gift: int = 0) -> String:
+	var dice := _dice(gift)
+	var menu := dice.randi() % 3
 	var count := 5 if menu == 0 else (4 if menu == 1 else 8)
-	var item := randi() % count
+	var item := dice.randi() % count
 	var record := _read()
 	var unites: Array = record.get("unites", [])
 	unites.append({"menu": menu, "item": item})
@@ -255,7 +274,8 @@ static func max_stock() -> String:
 	record["summons"] = summons
 	record["pink"] = 255
 	_write(record)
-	return "Filled %d SOS cards, %d unites, %d summons, and 255 pink slips." % [cards.size(), unites.size(), summons.size()]
+	fill_prototypes()
+	return "Filled %d SOS cards, %d unites, %d summons, 255 pink slips, and 10 Prototypes." % [cards.size(), unites.size(), summons.size()]
 
 
 static func give_every_unite() -> String:
@@ -320,6 +340,52 @@ static func grant_pink(count: int) -> String:
 	if added == 1:
 		return "The C.E.O. dropped a pink slip."
 	return "The C.E.O. dropped %d pink slips." % added
+
+
+## How many of each Prototype this Toon holds.
+static func prototypes() -> PackedInt32Array:
+	var saved: Array = _read().get("prototypes", [])
+	var held := PackedInt32Array()
+	for which: int in _LAB.COUNT:
+		held.append(maxi(int(saved[which]), 0) if which < saved.size() else 0)
+	return held
+
+
+static func prototype_count() -> int:
+	var total := 0
+	for held: int in prototypes():
+		total += held
+	return total
+
+
+## One more, any of the three when which is -1. Returns the one it was, or -1
+## when the Toon is already holding all they can.
+static func grant_prototype(which: int = -1) -> int:
+	if prototype_count() >= _LAB.MOST:
+		return -1
+	var picked := which if which >= 0 and which < _LAB.COUNT else randi() % _LAB.COUNT
+	_change_prototype(picked, 1)
+	return picked
+
+
+static func consume_prototype(which: int) -> void:
+	if which >= 0 and which < _LAB.COUNT and prototypes()[which] > 0:
+		_change_prototype(which, -1)
+
+
+static func fill_prototypes() -> void:
+	var which := 0
+	while prototype_count() < _LAB.MOST:
+		grant_prototype(which % _LAB.COUNT)
+		which += 1
+
+
+static func _change_prototype(which: int, by: int) -> void:
+	var record := _read()
+	var held := prototypes()
+	held[which] += by
+	record["prototypes"] = Array(held)
+	_write(record)
 
 
 static func sos_count() -> int:
@@ -850,7 +916,7 @@ static func _flash_near(origin: Node3D, tint: Color) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.45)
 	var painted: Array[MeshInstance3D] = []
-	for node in tree.root.find_children("", "ToonActor", true, false):
+	for node in tree.root.find_children("*", "ToonActor", true, false):
 		if not (node is Node3D):
 			continue
 		var actor := node as Node3D
@@ -942,7 +1008,7 @@ static func _unite_label(menu: int, item: int) -> String:
 	return "Gag-up %s" % _TRACKS[clampi(item, 0, 6)]
 
 
-static func _roll_sos(rentals: int = 0) -> Dictionary:
+static func _roll_sos(rentals: int = 0, gift: int = 0) -> Dictionary:
 	# A full party of rental suits draws only 3-star cards. One to three
 	# rentals stop at 4 stars. No rentals draw 3 through 5.
 	var high := 5
@@ -950,7 +1016,7 @@ static func _roll_sos(rentals: int = 0) -> Dictionary:
 		high = 3
 	elif rentals >= 1:
 		high = 4
-	return _roll_band(3, high)
+	return _roll_band(3, high, gift)
 
 
 static func _roll_kind() -> String:
@@ -999,7 +1065,7 @@ static func _choose_summon(pref_dept: int, cog_type: int, pref_kind: String) -> 
 	return {}
 
 
-static func _roll_band(low: int, high: int) -> Dictionary:
+static func _roll_band(low: int, high: int, gift: int = 0) -> Dictionary:
 	_load_catalog()
 	if _catalog.is_empty():
 		return {}
@@ -1012,7 +1078,7 @@ static func _roll_band(low: int, high: int) -> Dictionary:
 			stars.append(item)
 	if stars.is_empty():
 		return {}
-	var picked: Dictionary = stars[randi() % stars.size()]
+	var picked: Dictionary = stars[_dice(gift).randi() % stars.size()]
 	return picked.duplicate(true)
 
 
@@ -1027,16 +1093,13 @@ static func _load_catalog() -> void:
 
 
 static func _read() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {"sos": [], "unites": [], "summons": [], "pink": 0}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		return parsed
 	return {"sos": [], "unites": [], "summons": [], "pink": 0}
 
 
 static func _write(record: Dictionary) -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(record))
+	_SAFE.write(_PATH, JSON.stringify(record))

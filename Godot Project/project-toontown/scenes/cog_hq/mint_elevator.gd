@@ -8,6 +8,8 @@ extends Node
 const _MODEL := "res://assets/cog_hq/mint/mint_elevator.glb"
 const _MINT := "res://scenes/cog_hq/cashbot_mint.tscn"
 const _YARD := "res://scenes/cog_hq/cashbot_trainyard.tscn"
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 const _OPEN_SFX := "res://assets/buildings/cog/audio/elevator_door_open.ogg"
 const _CLOSE_SFX := "res://assets/buildings/cog/audio/elevator_door_close.ogg"
@@ -19,6 +21,8 @@ const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
 const _REACH := 5.0
 const _COUNTDOWN := 15.0
 const _CLOSE_TIME := 2.0
+## How long the closed car waits for the server to say which trip this is.
+const _ANSWER := 5.0
 const _BOARD := 1.0
 const _BOARD_RUN := 0.75
 const _BOARD_CAM := 1.5
@@ -34,7 +38,6 @@ const _JUMP := Vector3(0.0, 0.15, 4.5)
 static var trip := ""
 static var mint_id := 12500
 static var floor_num := 0
-static var ride := 0
 
 var _cars: Array[Node3D] = []
 var _car: Node3D
@@ -98,6 +101,8 @@ func _ready() -> void:
 
 
 var _group_told := false
+var _danger := false
+var _declined := false
 var _pulled := 0
 
 
@@ -118,6 +123,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _car != null:
+			_left = _TRIPS.seconds_left("mint", int(_car.get_meta("mint")), _left)
 		_show_clock(true)
 		_stand()
 		if _left <= 0.0:
@@ -165,6 +172,8 @@ func _yard(host: Node) -> void:
 
 
 func _offer() -> void:
+	if _danger:
+		return
 	var toon := _toon()
 	if toon == null or bool(toon.call("battle_busy")):
 		return
@@ -180,12 +189,33 @@ func _offer() -> void:
 			_group_told = true
 			return
 		_group_told = false
-		if BoardingParty.leading():
-			BoardingParty.request("board", {"dest": index})
+		if _declined:
 			return
-		_begin_board(car)
+		_confirm_in(car, "this mint")
 		return
 	_group_told = false
+	_declined = false
+
+
+func _confirm_in(car: Node3D, place: String) -> void:
+	_danger = true
+	var toon := _toon()
+	var ok := true
+	if toon != null and toon.has_method("confirm_danger"):
+		ok = await toon.confirm_danger(place)
+	_danger = false
+	if not ok:
+		_declined = true
+		return
+	if not is_inside_tree() or car == null or _toon() == null:
+		return
+	var here: Vector3 = _toon().call("battle_point")
+	if not _in_door(car, here):
+		return
+	if BoardingParty.leading():
+		BoardingParty.request("board", {"dest": _cars.find(car)})
+		return
+	_begin_board(car)
 
 
 func _in_door(car: Node3D, here: Vector3) -> bool:
@@ -205,6 +235,7 @@ func _begin_board(car: Node3D) -> void:
 	_cue = ""
 	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
 	toon.call("hold_for_battle", true)
+	_TRIPS.seat("mint", int(car.get_meta("mint")))
 	_remember_cam()
 	_slide(0.0)
 
@@ -252,14 +283,20 @@ func _depart() -> void:
 	if _car == null:
 		_release()
 		return
+	var which := int(_car.get_meta("mint"))
+	var seat := _TRIPS.seated("mint", which)
+	if seat.is_empty() and _age < _CLOSE_TIME + _ANSWER:
+		return
+	_phase = "gone"
 	trip = "in"
-	ride += 1
-	mint_id = int(_car.get_meta("mint"))
-	var shared := BoardingParty.roll()
-	floor_num = int(shared.get("floor", randi() % 20)) if not shared.is_empty() else randi() % 20
-	if not shared.is_empty():
-		ride = int(shared.get("ride", ride))
-	ToonNet.publish("mint-trip", {"mint": mint_id, "floor": floor_num, "ride": ride})
+	mint_id = which
+	floor_num = int(seat["layout"]) if not seat.is_empty() else randi() % 20
+	var mint_name := "Coin Mint"
+	if mint_id == 12600:
+		mint_name = "Dollar Mint"
+	elif mint_id == 12700:
+		mint_name = "Bullion Mint"
+	_SUMMARY.start(mint_name)
 	ToonLoading.change_to(_MINT)
 
 
@@ -268,6 +305,7 @@ func _hop_off() -> void:
 		return
 	_phase = "hop"
 	_age = 0.0
+	_TRIPS.unseat()
 	_from = _toon().call("battle_point") if _toon() != null else Vector3.ZERO
 	if _hop != null:
 		_hop.visible = false
@@ -370,13 +408,13 @@ func _sign(geom: Node3D, car: Node3D) -> void:
 	label.global_transform = Transform3D(Basis(right, Vector3.UP, face), origin.global_position + face * 0.2)
 
 
+## The other players are told too. Without that they keep seeing the last thing
+## the toon did, which is running in.
 func _animate(speed: float) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
-	var actor: Variant = toon.call("battle_actor")
-	if actor != null and actor.has_method("set_locomotion"):
-		actor.call("set_locomotion", speed, false, false, get_process_delta_time())
+	toon.call("walk_held", speed, get_process_delta_time())
 
 
 func _aim() -> void:

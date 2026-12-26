@@ -12,12 +12,15 @@ const DEPT_NAME := {
 	"l": "Lawbot",
 	"m": "Cashbot",
 	"s": "Sellbot",
+	"p": "Protobot",
 }
 const MEDALLION := {
 	"c": Color(0.863, 0.776, 0.769),
 	"s": Color(0.843, 0.745, 0.745),
 	"l": Color(0.749, 0.776, 0.824),
 	"m": Color(0.749, 0.769, 0.749),
+	# The Protobot badge is already painted.
+	"p": Color(1.0, 1.0, 1.0),
 }
 
 

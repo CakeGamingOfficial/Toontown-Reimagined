@@ -1,0 +1,51 @@
+extends RefCounted
+
+## The Go To button, from the friends list and from a Toon's panel.
+
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+
+
+## Takes this Toon to theirs. Returns what to say when it can't, or "".
+static func friend(av: int, called: String, host: Node) -> String:
+	var where := ToonSocial.lookup(av)
+	var full := String(where.get("place", ""))
+	if full == "":
+		return "%s went away." % called
+	if int(where.get("district", -1)) != ToonNet.district_id():
+		return "%s is in the %s District." % [called, String(where.get("district_name", "another"))]
+	var tree := Engine.get_main_loop() as SceneTree
+	var here := ""
+	if tree != null and tree.current_scene != null:
+		here = _VISIT.place_key(tree.current_scene.scene_file_path)
+	var place := _VISIT.plain(full)
+	var owner := _VISIT.owner_in(full)
+	if here != full:
+		# A group in a Cog HQ building rode in together. Nobody drops in on them.
+		if _TRIPS.inside(place):
+			return "%s is busy right now; try again later." % called
+		if full.contains("?party="):
+			var party := load("res://scenes/parties/toon_party.gd") as GDScript
+			if not bool(party.call("visit_key", full.get_slice("?party=", 1))):
+				return "%s is at a private party." % called
+		if owner > 0 and owner != ToonRoster.avatar_id():
+			if not FriendsBook.knows(owner):
+				return "Sorry, %s is in a toon's estate that you are not friends with." % called
+			if _VISIT.card_of(owner).is_empty():
+				return "%s is busy right now; try again later." % called
+	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
+	point += Vector3(3.0, 0.0, 0.0)
+	var heading := float(where.get("heading", 0.0))
+	if here == full:
+		if host == null or not host.has_method("visit_friend"):
+			return "You can't reach %s from here." % called
+		host.call("visit_friend", point, heading)
+		return ""
+	ToonSocial.visit_on = true
+	ToonSocial.visit_scene = place
+	ToonSocial.visit_point = point
+	ToonSocial.visit_heading = heading
+	if owner > 0:
+		_VISIT.visit(owner)
+	ToonLoading.change_to(place)
+	return ""

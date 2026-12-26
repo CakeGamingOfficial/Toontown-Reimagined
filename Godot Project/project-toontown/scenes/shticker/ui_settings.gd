@@ -2,12 +2,18 @@ extends RefCounted
 
 ## Task tracker visibility and text colors from the Options UI tab.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://ui_settings.json"
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _TASK_GREEN := Color(0.275, 0.65, 0.31)
 
 static var _tracker := true
 static var _discord := true
+static var _gag_across := false
+static var _gag_lock := true
+static var _run := false
+static var _cog_cards := true
+static var _handheld := false
 static var _progress := 0
 static var _done := 1
 static var _progress_hex := ""
@@ -38,6 +44,134 @@ static func set_discord_on(on: bool) -> void:
 	if _discord == on:
 		return
 	_discord = on
+	_write()
+
+
+## Battle gag menus. False stacks the levels above the track. True lays them in a row.
+static func gag_rows_across() -> bool:
+	_ensure()
+	return _gag_across
+
+
+static func set_gag_rows_across(across: bool) -> void:
+	_ensure()
+	if _gag_across == across:
+		return
+	_gag_across = across
+	_write()
+
+
+## Held gag choices. True waits for Lock In. False sends the gag on the first click.
+static func gag_lock_on() -> bool:
+	_ensure()
+	return _gag_lock
+
+
+static func set_gag_lock_on(on: bool) -> void:
+	_ensure()
+	if _gag_lock == on:
+		return
+	_gag_lock = on
+	_write()
+
+
+## The "45/90" on the card over each cog in a battle. The level and the light always show.
+static func cog_cards_on() -> bool:
+	_ensure()
+	return _cog_cards
+
+
+static func set_cog_cards_on(on: bool) -> void:
+	_ensure()
+	if _cog_cards == on:
+		return
+	_cog_cards = on
+	_write()
+
+
+## Bigger gags, buttons and words for a small screen, such as a handheld PC.
+const _HANDHELD_SIZE := 1.35
+## Over the chat box and friends list, and under the screen fade.
+const _HANDHELD_Z := 70
+
+
+static func handheld_on() -> bool:
+	_ensure()
+	return _handheld
+
+
+static func set_handheld_on(on: bool) -> void:
+	_ensure()
+	if _handheld == on:
+		return
+	_handheld = on
+	_write()
+
+
+## What the on-screen pieces multiply their size by.
+static func size_up() -> float:
+	return _HANDHELD_SIZE if handheld_on() else 1.0
+
+
+## Handheld Mode for a whole screen, such as a shop. The part of it in `area`
+## (pixels, before growing) is drawn larger, as far as the window has room, and
+## stays inside the window. It is also drawn over the chat box and the corner
+## buttons. Does nothing while the mode is off.
+static func grow_screen(root: Control, view: Vector2, area: Rect2) -> void:
+	var big := size_up()
+	if big <= 1.0 or area.size.x < 1.0 or area.size.y < 1.0:
+		root.scale = Vector2.ONE
+		root.pivot_offset = Vector2.ZERO
+		return
+	root.z_index = maxi(root.z_index, _HANDHELD_Z)
+	var room := view * 0.98
+	big = maxf(minf(big, minf(room.x / area.size.x, room.y / area.size.y)), 1.0)
+	root.scale = Vector2(big, big)
+	if big <= 1.0:
+		root.pivot_offset = Vector2.ZERO
+		return
+	var edge := view * 0.01
+	var middle := area.get_center()
+	var half := area.size * big * 0.5
+	var seat := Vector2(
+		clampf(middle.x, edge.x + half.x, view.x - edge.x - half.x),
+		clampf(middle.y, edge.y + half.y, view.y - edge.y - half.y)
+	)
+	# The point that stays still. Kept in the window, so the grown screen still
+	# covers all of it and clicks do not reach what is behind.
+	var still := (seat - middle * big) / (1.0 - big)
+	root.pivot_offset = still.clamp(Vector2.ZERO, view)
+
+
+## The space the pictures and buttons of a page take up. Words are inside them.
+static func used_area(parts: Array) -> Rect2:
+	var area := Rect2()
+	for part in parts:
+		var control := part as Control
+		if control == null or control is Label or control is ColorRect or not control.visible:
+			continue
+		var box := Rect2(control.position, control.size)
+		area = box if area.size == Vector2.ZERO else area.merge(box)
+	return area
+
+
+## A box in aspect units, as ToonGui.place takes them, in pixels.
+static func aspect_area(view: Vector2, left: float, bottom: float, right: float, top: float) -> Rect2:
+	var unit := view.y * 0.5
+	return Rect2(view * 0.5 + Vector2(left, -top) * unit, Vector2(right - left, top - bottom) * unit)
+
+
+## The run key. It stays the way the player left it.
+static func run_on() -> bool:
+	_ensure()
+	return _run
+
+
+static func set_run_on(on: bool) -> void:
+	_ensure()
+	if _run == on:
+		return
+	_run = on
 	_write()
 
 
@@ -126,21 +260,28 @@ static func _ensure() -> void:
 static func _read() -> void:
 	_tracker = true
 	_discord = true
+	_gag_across = false
+	_gag_lock = true
+	_run = false
+	_cog_cards = true
+	_handheld = false
 	_progress = 0
 	_done = 1
 	_progress_hex = ""
 	_done_hex = ""
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var page: Dictionary = parsed
 	_tracker = bool(page.get("tracker", true))
 	_discord = bool(page.get("discord", true))
+	_gag_across = bool(page.get("gag_across", false))
+	_gag_lock = bool(page.get("gag_lock", true))
+	_run = bool(page.get("run", false))
+	_cog_cards = bool(page.get("cog_cards", true))
+	_handheld = bool(page.get("handheld", false))
 	_progress = clampi(int(page.get("progress", 0)), 0, count() - 1)
 	_done = clampi(int(page.get("done", 1)), 0, count() - 1)
 	_progress_hex = _clean_hex(String(page.get("progress_hex", "")))
@@ -169,12 +310,14 @@ static func _write() -> void:
 	var page := {
 		"tracker": _tracker,
 		"discord": _discord,
+		"gag_across": _gag_across,
+		"gag_lock": _gag_lock,
+		"run": _run,
+		"cog_cards": _cog_cards,
+		"handheld": _handheld,
 		"progress": _progress,
 		"done": _done,
 		"progress_hex": _progress_hex,
 		"done_hex": _done_hex,
 	}
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(page))
+	_SAFE.write(_PATH, JSON.stringify(page))

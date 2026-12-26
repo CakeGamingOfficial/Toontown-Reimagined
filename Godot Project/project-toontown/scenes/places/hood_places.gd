@@ -30,12 +30,14 @@ const _SCENES: Dictionary = {
 	4000: "res://scenes/playgrounds/minnies_melodyland.tscn",
 	5000: "res://scenes/playgrounds/daisy_gardens.tscn",
 	6000: "res://scenes/playgrounds/acorn_acres.tscn",
+	7000: "res://scenes/playgrounds/funny_farm.tscn",
 	8000: "res://scenes/playgrounds/goofy_speedway.tscn",
 	9000: "res://scenes/playgrounds/donalds_dreamland.tscn",
 	10000: "res://scenes/cog_hq/bossbot_country_club.tscn",
 	11000: "res://scenes/cog_hq/sellbot_courtyard.tscn",
 	12000: "res://scenes/cog_hq/cashbot_trainyard.tscn",
 	13000: "res://scenes/cog_hq/lawbot_courtyard.tscn",
+	14000: "res://scenes/cog_hq/protobot_yard.tscn",
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
 	18000: "res://scenes/playgrounds/party_grounds.tscn",
 }
@@ -141,6 +143,8 @@ static func is_building_interior(path: String) -> bool:
 
 
 static func hood_for_scene(path: String) -> int:
+	if path.is_empty():
+		return 0
 	if is_gag_shop(path):
 		return int(_SHOP.hood)
 	if is_pet_shop(path):
@@ -155,17 +159,52 @@ static func hood_for_scene(path: String) -> int:
 		return preload("res://scenes/interiors/shop_door.gd").hood_id()
 	if is_house(path) or is_estate(path):
 		return ESTATE
+	var file := path.get_file()
 	var keys: Array = _SCENES.keys()
 	for i in keys.size():
 		var key := int(keys[i])
-		if String(_SCENES[key]) == path:
+		var scene := String(_SCENES[key])
+		if scene == path or scene.get_file() == file:
 			return key
 	return 0
 
 
+static func hood_for_file(file: String) -> int:
+	if file.is_empty():
+		return 0
+	for key in _SCENES:
+		var scene := String(_SCENES[key])
+		if scene.get_file() == file:
+			return int(key)
+	return 0
+
+
+## The playground beside each Cog HQ, at the other end of its tunnel. Bossbot
+## HQ opens on the MiniGolf, which has no treasures to heal a sad toon, so it
+## goes one tunnel further to Acorn Acres.
+const _NEAR_HQ: Dictionary = {
+	"sellbot_": 5000,
+	"cashbot_": 9000,
+	"lawbot_": 3000,
+	"bossbot_": 6000,
+	"protobot_": 7000,
+}
+
+
+## Where a toon who goes sad wakes up: the closest playground. A street belongs
+## to its own playground. Returns 0 when the place has no playground of its own.
+static func sad_home(scene_path: String, zone_id: int) -> int:
+	var file := scene_path.get_file()
+	for prefix in _NEAR_HQ:
+		if file.begins_with(String(prefix)):
+			return int(_NEAR_HQ[prefix])
+	var hood := hood_of(zone_id)
+	return hood if hood >= 1000 and hood < 10000 else 0
+
+
 static func is_playground(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 17000, 18000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000:
 			return true
 		_:
 			return false
@@ -173,6 +212,14 @@ static func is_playground(hood: int) -> bool:
 
 ## HoodMgr.getDropPoint. Each row is panda (x, y, z, heading).
 static func random_drop(hood: int) -> Dictionary:
+	if _HQ_DROPS.has(hood_of(hood)):
+		var hq: Dictionary = _HQ_DROPS[hood_of(hood)]
+		var hq_rows: Array = hq["rows"]
+		var pick: Array = hq_rows[randi() % hq_rows.size()]
+		return {
+			"point": Vector3(float(pick[0]) + float(hq["dx"]), float(pick[2]) + 0.35, -float(pick[1]) + float(hq["dz"])),
+			"heading": float(pick[3]),
+		}
 	var rows := _playground_drops(hood_of(hood))
 	if rows.is_empty():
 		return {"point": drop_for(hood), "heading": heading_for(hood)}
@@ -183,9 +230,27 @@ static func random_drop(hood: int) -> Dictionary:
 	}
 
 
+## HoodMgr.dropPoints for the Cog HQ exteriors, panda (x, y, z, heading).
+## Each export parks its courtyard on the origin, so every hood carries its
+## own shift: panda (x, y, z) becomes (x + dx, z + 0.35, -y + dz). The first
+## row of each hood is the one drop_for keeps.
+const _HQ_DROPS: Dictionary = {
+	11000: {"dx": -5.0, "dz": -145.4, "rows": [[64.0, -128.0, 0.26, 36.0], [9.0, -140.0, 0.26, 0.0], [-82.0, -112.0, 0.26, -127.0], [-73.0, -213.0, 0.26, -23.0], [-20.0, -243.0, 0.26, -9.0], [79.0, -208.0, 0.26, 43.0]]},
+	12000: {"dx": -177.3, "dz": -103.4, "rows": [[102.0, -437.0, -23.439, 360.0], [124.0, -437.0, -23.439, 360.0], [110.0, -446.0, -23.439, 360.0], [132.0, -446.0, -23.439, 360.0]]},
+	13000: {"dx": 179.7, "dz": -190.1, "rows": [[77.5, 129.13, -68.4, -166.6], [-57.7, 80.75, -68.4, -139.2], [203.3, 46.36, -68.4, -213.37], [88.2, -336.52, -68.4, -720.4], [232.77, -305.33, -68.4, -651.0], [-20.16, -345.76, -68.4, -777.98]]},
+	14000: {"dx": 0.0, "dz": 0.0, "rows": [[0.0, -148.0, 0.0, 0.0], [-19.0, -112.0, 0.0, -12.0], [19.0, -112.0, 0.0, 12.0], [-62.0, 30.0, 0.0, -90.0], [58.0, 52.0, 0.0, 118.0], [-22.0, 112.0, 0.0, 180.0]]},
+}
+
+
+## True where the toon should land on any of the hood's drop points, the way
+## HoodMgr.getPlaygroundCenterFromId picks one at random.
+static func has_random_drops(hood: int) -> bool:
+	return is_playground(hood) or _HQ_DROPS.has(hood_of(hood))
+
+
 static func has_drop(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 11000, 12000, 13000, 17000, 18000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 11000, 12000, 13000, 14000, 17000, 18000:
 			return true
 		_:
 			return false
@@ -206,6 +271,9 @@ static func drop_for(hood: int) -> Vector3:
 			return Vector3(0.0, 0.35, 0.0)
 		6000:
 			return Vector3(-165.8, 0.375, -108.0)
+		7000:
+			# On the south path, just inside the Barnyard Boulevard mouth.
+			return Vector3(0.0, 0.35, 112.0)
 		8000:
 			return Vector3(-0.7, 0.43, -62.0)
 		9000:
@@ -216,6 +284,8 @@ static func drop_for(hood: int) -> Vector3:
 			return Vector3(-75.3, -23.089, 333.6)
 		13000:
 			return Vector3(257.2, -68.05, -319.23)
+		14000:
+			return Vector3(0.0, 0.35, 148.0)
 		17000:
 			return Vector3(-49.6, 0.35, -102.0)
 		18000:
@@ -239,6 +309,8 @@ static func heading_for(hood: int) -> float:
 			return -10.5
 		6000:
 			return 252.0
+		7000:
+			return 0.0
 		8000:
 			return 182.0
 		9000:
@@ -249,6 +321,8 @@ static func heading_for(hood: int) -> float:
 			return 0.0
 		13000:
 			return -166.6
+		14000:
+			return 0.0
 		17000:
 			return 162.0
 		18000:
@@ -273,6 +347,8 @@ static func _playground_drops(hood: int) -> Array:
 			return [[0.0, 0.0, 0.0, -10.5], [76.0, 35.0, 1.1, -30.2], [97.0, 106.0, 0.0, 51.4], [51.0, 180.0, 10.0, 22.6], [-14.0, 203.0, 10.0, 85.6], [-58.0, 158.0, 10.0, -146.9], [-86.0, 128.0, 0.0, -178.9], [-64.0, 65.0, 0.0, 17.7], [-13.0, 39.0, 0.0, -15.7], [-12.0, 193.0, 0.0, -112.4], [87.0, 128.0, 0.0, 45.4]]
 		6000:
 			return [[-165.8, 108.0, 0.025, 252.0], [21.0, 130.0, 0.16, 170.0], [93.0, 78.5, 0.23, 112.0], [79.0, -1.6, 0.75, 163.0], [10.0, 33.0, 5.32, 130.379], [-200.0, -42.0, 0.025, 317.543], [-21.0, -65.0, 0.335, -18.0], [23.0, 68.5, 4.51, -22.808]]
+		7000:
+			return [[0.0, -112.0, 0.00, 0.0], [-30.0, -99.0, 0.00, -18.2], [-97.0, -50.0, 0.00, -66.6], [-95.0, -8.0, 0.00, -90.0], [-62.0, 10.0, 0.00, -106.2], [-30.0, 60.0, 4.00, -156.2], [30.0, 60.0, 4.00, 156.2], [62.0, 10.0, 0.00, 106.2], [95.0, -8.0, 0.00, 90.0], [84.0, -40.0, 0.00, 69.1], [20.0, -60.0, 0.24, 21.0], [-20.0, -60.0, 0.63, -21.0], [0.0, -36.0, 0.00, 0.0]]
 		8000:
 			return [[-0.7, 62.0, 0.08, 182.0], [-1.0, -30.0, 0.06, 183.0], [-13.0, -120.0, 0.0, 307.0], [16.4, -120.0, 0.0, 65.0], [-0.5, -90.0, 0.0, 182.0], [-30.0, -25.0, -0.373, 326.0], [29.0, -17.0, -0.373, 32.0]]
 		9000:

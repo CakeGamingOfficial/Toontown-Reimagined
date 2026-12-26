@@ -165,8 +165,12 @@ static func corner(view: Vector2, pixels: float) -> Vector2:
 func dock(view: Vector2) -> void:
 	if view.y < 2.0:
 		return
-	var pixels := view.y * 0.15
+	var pixels := docked_height(view)
 	place(corner(view, pixels), pixels)
+
+
+static func docked_height(view: Vector2) -> float:
+	return view.y * 0.15 * preload("res://scenes/shticker/ui_settings.gd").size_up()
 
 
 func place(center: Vector2, pixels: float) -> void:

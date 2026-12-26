@@ -9,7 +9,8 @@
     "c",
     "l",
     "m",
-    "s"
+    "s",
+    "p"
   ],
   "cogs": [
     {
@@ -857,6 +858,222 @@
         {
           "key": "song-and-dance",
           "file": "song-and-dance"
+        }
+      ]
+    },
+    {
+      "code": "rd",
+      "name": "Rough Draft",
+      "dept": "p",
+      "body": "c",
+      "type": 1,
+      "scale": 0.84541,
+      "height": 4.63,
+      "head_tall": 1.5,
+      "attacks": [
+        {
+          "key": "pen-squirt",
+          "file": "pen-squirt"
+        },
+        {
+          "key": "throw-paper",
+          "file": "throw-paper"
+        },
+        {
+          "key": "shredder",
+          "file": "shredder"
+        }
+      ]
+    },
+    {
+      "code": "td",
+      "name": "Test Dummy",
+      "dept": "p",
+      "body": "b",
+      "type": 2,
+      "scale": 0.82703,
+      "height": 6.17,
+      "head_tall": 1.4,
+      "attacks": [
+        {
+          "key": "effort",
+          "file": "effort"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
+        },
+        {
+          "key": "quick-jump",
+          "file": "quick-jump"
+        }
+      ]
+    },
+    {
+      "code": "lr",
+      "name": "Lab Rat",
+      "dept": "p",
+      "body": "b",
+      "type": 3,
+      "scale": 0.70888,
+      "height": 4.8,
+      "head_tall": 1.1,
+      "attacks": [
+        {
+          "key": "throw-paper",
+          "file": "throw-paper"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
+        },
+        {
+          "key": "pen-squirt",
+          "file": "pen-squirt"
+        },
+        {
+          "key": "magic3",
+          "file": "magic3"
+        }
+      ]
+    },
+    {
+      "code": "bt",
+      "name": "Beta Tester",
+      "dept": "p",
+      "body": "c",
+      "type": 4,
+      "scale": 1.14734,
+      "height": 6.4,
+      "head_tall": 2.3,
+      "attacks": [
+        {
+          "key": "throw-paper",
+          "file": "throw-paper"
+        },
+        {
+          "key": "glower",
+          "file": "glower"
+        },
+        {
+          "key": "speak",
+          "file": "speak"
+        },
+        {
+          "key": "effort",
+          "file": "effort"
+        }
+      ]
+    },
+    {
+      "code": "te",
+      "name": "Trial and Error",
+      "dept": "p",
+      "body": "a",
+      "type": 5,
+      "scale": 0.74257,
+      "height": 6.71,
+      "head_tall": 1.6,
+      "attacks": [
+        {
+          "key": "song-and-dance",
+          "file": "song-and-dance"
+        },
+        {
+          "key": "speak",
+          "file": "speak"
+        },
+        {
+          "key": "glower",
+          "file": "glower"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
+        }
+      ]
+    },
+    {
+      "code": "ts",
+      "name": "Test Subject",
+      "dept": "p",
+      "body": "b",
+      "type": 6,
+      "scale": 1.06805,
+      "height": 7.9,
+      "head_tall": 2.1,
+      "attacks": [
+        {
+          "key": "stomp",
+          "file": "stomp"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
+        },
+        {
+          "key": "magic2",
+          "file": "magic2"
+        },
+        {
+          "key": "effort",
+          "file": "effort"
+        }
+      ]
+    },
+    {
+      "code": "tk",
+      "name": "Think Tank",
+      "dept": "p",
+      "body": "c",
+      "type": 7,
+      "scale": 1.63043,
+      "height": 8.23,
+      "head_tall": 2.55,
+      "attacks": [
+        {
+          "key": "speak",
+          "file": "speak"
+        },
+        {
+          "key": "effort",
+          "file": "effort"
+        },
+        {
+          "key": "magic1",
+          "file": "magic1"
+        },
+        {
+          "key": "glower",
+          "file": "glower"
+        }
+      ]
+    },
+    {
+      "code": "cl",
+      "name": "Classified",
+      "dept": "p",
+      "body": "a",
+      "type": 8,
+      "scale": 1.15512,
+      "height": 8.95,
+      "head_tall": 1.98,
+      "attacks": [
+        {
+          "key": "finger-wag",
+          "file": "finger-wag"
+        },
+        {
+          "key": "rubber-stamp",
+          "file": "rubber-stamp"
+        },
+        {
+          "key": "magic2",
+          "file": "magic2"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
         }
       ]
     }

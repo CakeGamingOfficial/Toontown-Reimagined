@@ -14,6 +14,15 @@ signal secret_note(text: String)
 signal dropped_friend(av: int)
 signal card_ready(card: Dictionary)
 
+## Whether a game and a server can play together. Raise _VERSION when what they
+## say to each other changes in a way an older game would get wrong, and raise
+## _OLDEST to the same number to turn the older games away. Leave both alone for
+## fixes that don't touch that. A game from before this check counts as 1.
+## Adding, removing or renaming an @rpc in toon_net.gd needs no change here,
+## because the two lists of names are compared as well.
+const _VERSION := 3
+const _OLDEST := 3
+const _HELLO_WAIT := 10.0
 const _LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const _CODES_PER_DAY := 5
 const _CODE_LIFE := 2 * 24 * 60 * 60
@@ -34,6 +43,8 @@ var _made: Dictionary = {}
 var _invites: Dictionary = {}
 var _later: Dictionary = {}
 var _context := 1
+## Peers that have said which version they are.
+var _greeted: Dictionary = {}
 
 
 static func live() -> ToonSocial:
@@ -148,6 +159,52 @@ func unfriend(av: int) -> void:
 	})
 
 
+## The first thing a game says to a server it has just joined.
+func hello() -> void:
+	if ToonNet.networked() and not ToonNet.is_authority():
+		_social_up.rpc_id(1, {"kind": "hello", "version": _VERSION, "calls": _calls()})
+
+
+## A game from before this check never says hello.
+func expect_hello(peer: int) -> void:
+	_greeted.erase(peer)
+	if _OLDEST <= 1:
+		return
+	await get_tree().create_timer(_HELLO_WAIT).timeout
+	if not _greeted.has(peer) and multiplayer.get_peers().has(peer):
+		_turn_away(peer, ToonNet.BOOT_OUTDATED)
+
+
+func _check_hello(msg: Dictionary, peer: int) -> void:
+	_greeted[peer] = true
+	if int(msg.get("version", 1)) < _OLDEST:
+		_turn_away(peer, ToonNet.BOOT_OUTDATED)
+	elif String(msg.get("calls", "")) != _calls():
+		_turn_away(peer, ToonNet.BOOT_MISMATCH)
+
+
+## Godot numbers the @rpc functions by name. If the two sides have different
+## ones, every message after the odd one lands in the wrong function.
+func _calls() -> String:
+	var net := ToonNet.live()
+	if net == null:
+		return ""
+	var names: PackedStringArray = []
+	for key: Variant in (net.get_script() as Script).get_rpc_config():
+		names.append(String(key))
+	names.sort()
+	return ",".join(names).md5_text()
+
+
+## This goes over the social link because the one in toon_net.gd may be the part
+## that doesn't match.
+func _turn_away(peer: int, code: int) -> void:
+	_social_down.rpc_id(peer, {"kind": "turned_away", "code": code})
+	var net := ToonNet.live()
+	if net != null:
+		net.turn_away(peer)
+
+
 func _process(_delta: float) -> void:
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
@@ -176,7 +233,12 @@ func _send(msg: Dictionary) -> void:
 func _social_up(msg: Dictionary) -> void:
 	if not ToonNet.is_authority():
 		return
+	# Only the district itself can speak as the district.
+	msg.erase("notice")
 	var peer := multiplayer.get_remote_sender_id()
+	if String(msg.get("kind", "")) == "hello":
+		_check_hello(msg, peer)
+		return
 	var state := ToonNet.latest("toon:%d" % peer)
 	var known := int(state.get("av", 0))
 	if known > 0:
@@ -189,6 +251,11 @@ func _social_up(msg: Dictionary) -> void:
 
 @rpc("authority", "reliable")
 func _social_down(msg: Dictionary) -> void:
+	if String(msg.get("kind", "")) == "turned_away":
+		var net := ToonNet.live()
+		if net != null:
+			net.was_turned_away(int(msg.get("code", 0)))
+		return
 	_show(msg)
 
 
@@ -225,6 +292,29 @@ func _route_card(msg: Dictionary, from_peer: int) -> void:
 		_tell(dest, {"kind": "card_pull", "to_av": asker, "from_av": target})
 		return
 	_tell(_peer_of(int(msg.get("to_av", 0))), msg)
+
+
+## A line from the district to every toon, such as a restart coming up. It goes
+## out as clear chat from nobody, so a game from before "notice" still logs it.
+func announce(text: String) -> void:
+	for peer in _each_peer():
+		_tell(peer, {
+			"kind": "say",
+			"notice": true,
+			"text": text,
+			"speedchat": true,
+			"from_av": -1,
+			"from_name": "District",
+		})
+
+
+func _show_notice(text: String) -> void:
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return
+	var chat := tree.root.find_child("SpeedChat", true, false)
+	if chat != null and chat.has_method("alert"):
+		chat.call("alert", text)
 
 
 func _answer_card(asker: int) -> void:
@@ -448,7 +538,9 @@ func _tell(peer: int, msg: Dictionary) -> void:
 
 func _show(msg: Dictionary) -> void:
 	var kind := String(msg.get("kind", ""))
-	if kind == "say" or kind == "whisper":
+	if bool(msg.get("notice", false)):
+		_show_notice(String(msg.get("text", "")))
+	elif kind == "say" or kind == "whisper":
 		_show_chat(msg)
 	elif kind == "unite":
 		_receive_unite(msg)
@@ -557,7 +649,7 @@ func _place() -> String:
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return ""
-	return tree.current_scene.scene_file_path
+	return preload("res://scenes/estate/estate_visit.gd").place_key(tree.current_scene.scene_file_path)
 
 
 func _take_context() -> int:

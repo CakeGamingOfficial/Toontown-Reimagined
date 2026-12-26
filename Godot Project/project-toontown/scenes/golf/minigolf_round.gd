@@ -11,13 +11,19 @@ const _HOME := "res://scenes/playgrounds/chip_n_dales_minigolf.tscn"
 const _MILL := preload("res://assets/minigolf/windmill.glb")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _RECORDS := preload("res://scenes/golf/golf_records.gd")
+const _GOLFER := preload("res://scenes/golf/minigolf_golfer.gd")
 
 var _world: Node3D
 var _movers: Array[Node3D] = []
 var _camera: Camera3D
 var _balls: Array[MeshInstance3D] = []
-var _toon: ToonActor
-var _putter: Node3D
+var _golfers: Dictionary = {}
+var _stance := Vector3.ZERO
+var _stance_aim := 0.0
+var _feet := 0.0
+var _feet_key := ""
+var _swing_age := 0.0
+var _react_age := 0.0
 var _hit: AudioStreamPlayer
 var _cup_sfx: AudioStreamPlayer
 var _hole_id := -1
@@ -108,6 +114,8 @@ func _process(delta: float) -> void:
 		_hole_id = hole_id
 		_build_hole(MiniGolfRules.hole(hole_id))
 	var token := "%s:%s:%s" % [int(game.get("shot", 0)), String(game.get("phase", "")), int(game.get("turn", 0))]
+	if String(game.get("phase", "")) == "tee":
+		_aim = float(game.get("aim", _aim))
 	if token != _token:
 		_token = token
 		_aim = float(game.get("aim", _aim))
@@ -115,9 +123,11 @@ func _process(delta: float) -> void:
 	var shot := int(game.get("shot", 0))
 	if shot != _shot and String(game.get("phase", "")) == "roll" and _hit != null and _hit.stream != null:
 		_hit.play()
+	if shot != _shot:
+		_swing_age = 0.0
 	_move_balls(game, delta)
 	_move_obstacles(float(game.get("clock", 0.0)))
-	_move_toon(game)
+	_move_toon(game, delta)
 	_aim_camera(game, delta)
 	_fill_hud(game)
 	_play(game, delta)
@@ -149,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.keycode == KEY_CTRL and phase == "aim" and _hold >= 0.0:
 			_release()
 	elif event is InputEventMouseMotion and phase == "aim":
-		_aim -= (event as InputEventMouseMotion).relative.x * 0.004
+		_aim += (event as InputEventMouseMotion).relative.x * 0.004
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index != MOUSE_BUTTON_LEFT:
@@ -165,7 +175,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _nudge(phase: String, step: int) -> void:
 	if phase == "tee":
 		var game := MiniGolf.mine()
-		var tee := clampi(int(game.get("tee", 1)) + step, 0, 2)
+		# From behind the ball, the tees run left to right or right to left.
+		var tees: Array = MiniGolfRules.hole(_hole_id)["tees"]
+		if tees.size() > 1:
+			var across: Vector3 = (tees[tees.size() - 1] as Vector3) - (tees[0] as Vector3)
+			var aim := float(game.get("aim", _aim))
+			if across.dot(Vector3(-sin(aim), 0.0, cos(aim))) < 0.0:
+				step = -step
+		var tee := clampi(int(game.get("tee", 1)) + step, 0, tees.size() - 1)
 		ToonNet.minigolf_act("tee", tee, 0.0, 0.0)
 	elif phase == "aim":
 		_aim += float(step) * 0.08
@@ -284,31 +301,74 @@ func _along(game: Dictionary) -> Vector3:
 	return Vector3(x, y, z)
 
 
-func _move_toon(game: Dictionary) -> void:
-	var show := _my_turn(game) and String(game.get("phase", "")) != "roll" and String(game.get("phase", "")) != "card"
-	if not show:
-		if _toon != null:
-			_toon.visible = false
-		if _putter != null:
-			_putter.visible = false
+func _move_toon(game: Dictionary, delta: float) -> void:
+	var phase := String(game.get("phase", ""))
+	var turn := int(game.get("turn", 0))
+	var golfer: Node3D = null
+	if phase != "card":
+		golfer = _golfer(game, turn)
+	for other in _golfers.values():
+		if other is Node3D:
+			(other as Node3D).visible = other == golfer
+	if golfer == null:
 		return
-	if _toon == null:
-		var style := ToonRoster.selected_style()
-		if style == null:
-			return
-		_toon = ToonActor.new()
-		_toon.name = "Golfer"
-		add_child(_toon)
-		_toon.show_style(style)
-	_toon.visible = true
-	var ball := _balls[int(game.get("turn", 0))]
-	var forward := Vector3(cos(_aim), 0.0, sin(_aim))
-	_toon.global_position = ball.global_position - forward * 1.35
-	_toon.global_position.y = ball.global_position.y - MiniGolfRules.BALL_RADIUS
-	if forward.length_squared() > 0.0001:
-		_toon.look_at(_toon.global_position + forward, Vector3.UP)
-	_toon.set_locomotion(0.0, false, false, 0.016)
-	_show_putter(ball.global_position, forward)
+	if phase == "tee" or phase == "aim":
+		_react_age = 0.0
+		var aim := float(game.get("aim", _aim))
+		if _my_turn(game) and phase == "aim":
+			aim = _aim
+		else:
+			aim = lerp_angle(_stance_aim, aim, 1.0 - exp(-12.0 * delta))
+		_stance = _balls[turn].global_position
+		_stance_aim = aim
+		_find_feet(turn)
+		var pull := 0.0
+		if _hold >= 0.0:
+			pull = float(MiniGolfRules.power_from_hold(_hold)) / 100.0
+		golfer.call("address", _stance, _feet, aim, pull)
+	elif phase == "roll":
+		_swing_age += delta
+		golfer.call("follow_through", _stance, _feet, _stance_aim, _swing_age)
+	elif phase == "sunk":
+		_react_age += delta
+		var cup: Vector3 = MiniGolfRules.hole(_hole_id)["cup"]
+		golfer.call("react", _balls[turn].global_position.distance_to(cup) < 1.0, _react_age)
+
+
+## The floor beside the ball can be the course edge, so the feet look for it.
+func _find_feet(turn: int) -> void:
+	var key := "%d:%d:%.1f:%s" % [_hole_id, turn, _stance_aim, str(_stance.snapped(Vector3.ONE * 0.2))]
+	if key == _feet_key:
+		return
+	_feet_key = key
+	var spot := _stance - Vector3(-sin(_stance_aim), 0.0, cos(_stance_aim)) * 1.75
+	spot.y = _stance.y - MiniGolfRules.BALL_RADIUS
+	_feet = MiniGolfRules.ground_at(_hole_id, spot)
+
+
+func _golfer(game: Dictionary, turn: int) -> Node3D:
+	var avs: Array = game.get("avs", [])
+	if turn < 0 or turn >= avs.size():
+		return null
+	var av := int(avs[turn])
+	if _golfers.has(av):
+		return _golfers[av]
+	var style: ToonStyle = null
+	if av == ToonRoster.avatar_id():
+		style = ToonRoster.selected_style()
+	else:
+		var peers: Array = game.get("peers", [])
+		if turn < peers.size():
+			var worn: Variant = ToonNet.latest("toon:%d" % int(peers[turn])).get("style", {})
+			if worn is Dictionary and not (worn as Dictionary).is_empty():
+				style = ToonStyle.from_dict(worn)
+	if style == null:
+		return null
+	var golfer: Node3D = _GOLFER.new()
+	add_child(golfer)
+	golfer.call("dress", style)
+	_golfers[av] = golfer
+	return golfer
 
 
 func _aim_camera(game: Dictionary, _delta: float) -> void:
@@ -346,6 +406,7 @@ func _build_hole(info: Dictionary) -> void:
 	var hole := packed.instantiate()
 	hole.name = "Hole"
 	_world.add_child(hole)
+	_hide_walls(hole)
 	_show_barriers(hole, _hole_id)
 	for record in MiniGolfRules.movers(_hole_id):
 		if typeof(record) != TYPE_DICTIONARY:
@@ -372,6 +433,13 @@ func _build_hole(info: Dictionary) -> void:
 			anchor.add_child(board)
 		_world.add_child(anchor)
 		_movers.append(anchor)
+
+
+## GolfHoleBase hides golfBarrier, every node named collision and one digit.
+## They are the walls that keep the ball on the course, tinted for the editor.
+func _hide_walls(hole: Node) -> void:
+	for wall: Node in hole.find_children("collision?", "Node3D", true, false):
+		(wall as Node3D).visible = false
 
 
 func _show_barriers(hole: Node, hole_id: int) -> void:
@@ -441,9 +509,9 @@ func _fill_hud(game: Dictionary) -> void:
 	if reward:
 		_help.text = _RECORDS.note()
 	elif phase == "tee":
-		_help.text = "Left or Right changes the tee. Control or Jump starts the hole."
+		_help.text = "Press Left or Right to pick a spot.\nPress Control or Jump, or click, to start."
 	elif phase == "aim":
-		_help.text = "Left, Right, or the stick aims. Up faces the cup.\nHold Control or Jump, then let go."
+		_help.text = "Move the mouse or press Left and Right to aim. Up faces the cup.\nHold the mouse button, Control, or Jump, then let go to swing."
 	if shown:
 		var amount := 0
 		if _hold >= 0.0:
@@ -533,7 +601,6 @@ func _build_hud() -> void:
 	_exit_caption = _ink(_board, false)
 	_exit_caption.text = "Exit Course"
 	_exit_caption.visible = false
-	_board.add_child(_exit_caption)
 	var view := get_viewport()
 	if not view.size_changed.is_connected(_layout_hud):
 		view.size_changed.connect(_layout_hud)
@@ -560,8 +627,8 @@ func _layout_hud() -> void:
 	ToonGui.place(_exit_course, view, 0.0, 0.375 - 0.42, 0.1125, 0.1125)
 	_put_text(_title, view, 0.0, 0.375 + 0.4, 1.6, 0.07, true, Color(0.0, 0.5, 0.125, 1.0))
 	_put_text(_exit_caption, view, 0.15, 0.375 - 0.42, 0.5, 0.04, false, Color(0, 0, 0, 1))
-	_put_text(_help, view, 0.0, -0.78, 1.4, 0.1, false, Color(1, 1, 1, 1))
-	ToonGui.place(_help, view, 0.0, -0.78, 1.4, 0.24)
+	_put_text(_help, view, 0.0, -0.83, 2.1, 0.066, false, Color(1, 1, 1, 1))
+	ToonGui.place(_help, view, 0.0, -0.83, 2.1, 0.24)
 	_help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
 	_help.add_theme_constant_override("shadow_offset_x", 1)
 	_help.add_theme_constant_override("shadow_offset_y", 1)
@@ -730,19 +797,6 @@ func _seek_mesh(node: Node) -> Mesh:
 		if found != null:
 			return found
 	return null
-
-
-func _show_putter(ball: Vector3, forward: Vector3) -> void:
-	if _putter == null:
-		var packed := load("res://assets/minigolf/putter.glb") as PackedScene
-		if packed == null:
-			return
-		_putter = packed.instantiate()
-		add_child(_putter)
-	_putter.visible = true
-	_putter.global_position = ball - forward * 0.55
-	if forward.length_squared() > 0.0001:
-		_putter.look_at(ball, Vector3.UP)
 
 
 func _sound(path: String) -> AudioStreamPlayer:

@@ -14,6 +14,16 @@ const RIDE_TIME := 6.0
 const EXIT_TIME := 3.0
 const LIBERATE_TIME := 8.0
 const MAX_TOONS := 4
+## CogdoMazeGame intro is not part of the 240 second maze clock.
+const MAZE_INTRO := 24.0
+const MAZE_LIMIT := 240.0
+const MAZE_EXIT := 60.0
+## CogdoMazeGameGlobals.FinishDurationSeconds.
+const MAZE_FINISH := 5.0
+## How long a toon who went sad stays in the visit, to fall over and leave.
+const MAZE_SAD := 9.0
+## __outroPenthouse. The cage, the walk, the thanks and the goodbye.
+const RESCUE_TIME := 16.0
 ## SuitBuildingGlobals.SuitBuildingInfo, street buildings only (index is difficulty).
 const _BLDG: Array = [
 	{"suit_min": 1, "suit_max": 3, "boss_min": 4, "boss_max": 4, "pool_min": 8, "pool_max": 10, "mult": [1.0]},
@@ -27,12 +37,21 @@ const _BLDG: Array = [
 	{"suit_min": 9, "suit_max": 11, "boss_min": 12, "boss_max": 12, "pool_min": 14, "pool_max": 20, "mult": [1.4, 1.8, 2.6, 3.4, 4.0]},
 ]
 
+## The four-department building is packed. Its floors draw from a pool this many
+## times bigger, open with a full line of four, and can hold this many Cogs
+## besides the boss. The levels stay the same as in any other building.
+const _CROWD_MIX := "clms"
+const _CROWD_POOL := 2.0
+const _CROWD_LEAST := 4
+const _CROWD_MOST := 10
+
 var _runs: Array = []
 var _next := 1
 var _catalog: Array = []
 var _catalog_gen := -1
 var _dirty: Dictionary = {}
 var _wait := 0.0
+var _cogdo_gap := 0.0
 
 
 static func room_origin(block: int) -> Vector3:
@@ -76,17 +95,17 @@ func _process(delta: float) -> void:
 		kept.append(run)
 	_runs = kept
 	_wait -= delta
-	if _dirty.is_empty() or _wait > 0.0:
-		return
-	_wait = 0.4
-	for key in _dirty.keys():
-		_publish(String(key))
-	_dirty.clear()
+	if not _dirty.is_empty() and _wait <= 0.0:
+		_wait = 0.4
+		for key in _dirty.keys():
+			_publish(String(key))
+		_dirty.clear()
+	_publish_cogdos(delta)
 
 
 func board(district: int, slug: String, block: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	_ensure_catalog()
-	if not ToonNet.is_authority() or peer < 0 or block == 0:
+	if not ToonNet.is_authority() or peer < 0 or block == 0 or hp <= 0:
 		return
 	var building := _building(district, slug, block)
 	if building.is_empty() or String(building.get("state", "")) == "clearing":
@@ -99,6 +118,7 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"slug": slug,
 			"block": block,
 			"track": String(building.get("track", "c")),
+			"mix": String(building.get("mix", "")),
 			"difficulty": int(building.get("difficulty", 0)),
 			"floors": maxi(int(building.get("floors", 1)), 1),
 			"cogdo": bool(building.get("cogdo", false)),
@@ -114,6 +134,8 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"toons": [],
 			"cogs": [],
 			"fight": 0,
+			# Every client builds the same CogdoMazeFactory layout from this seed.
+			"maze_seed": randi_range(1, 1000000),
 			"exit": [0.0, 0.0, 0.0],
 		}
 		var traffic := _traffic()
@@ -189,16 +211,24 @@ func _tick(run: Dictionary, delta: float) -> void:
 			_after_floor(run)
 		return
 	if state == "maze":
+		run["maze_age"] = float(run.get("maze_age", 0.0)) + delta
+		_drop_sad(run)
+		_cogdo_end(run)
+		return
+	# CogdoExecutiveSuiteIntro lasts 7 seconds, then the battle floor starts.
+	if state == "suite":
+		run["left"] = maxf(float(run.get("left", 0.0)) - delta, 0.0)
+		if float(run["left"]) > 0.0:
+			_mark(run)
+			return
+		run["suite_done"] = true
+		_begin_floor(run)
 		return
 	# DistributedSuitInterior enterResting. The toon walks to the far elevator.
 	if state == "resting":
 		return
 	if state == "floorboard":
-		run["left"] = maxf(float(run.get("left", 0.0)) - delta, 0.0)
-		if float(run["left"]) > 0.0:
-			_mark(run)
-			return
-		_ride_next(run)
+		_tick_floorboard(run, delta)
 		return
 	if state == "boarding":
 		run["grace"] = maxf(float(run.get("grace", 0.0)) - delta, 0.0)
@@ -223,6 +253,11 @@ func _tick(run: Dictionary, delta: float) -> void:
 		run["left"] = RIDE_TIME
 	elif state == "riding":
 		_begin_floor(run)
+	elif state == "mazeend":
+		_ride_up(run)
+	elif state == "rescue":
+		run["state"] = "exit"
+		run["left"] = EXIT_TIME
 	elif state == "exit":
 		_begin_liberate(run)
 	elif state == "liberating":
@@ -235,26 +270,29 @@ func _tick(run: Dictionary, delta: float) -> void:
 	_mark(run)
 
 
-func maze_result(district: int, slug: String, run_id: int, made_it: bool) -> void:
-	if not ToonNet.is_authority():
-		return
-	for item in _runs:
-		if not (item is Dictionary):
-			continue
-		var run: Dictionary = item
-		if int(run.get("district", 0)) != district or String(run.get("slug", "")) != slug:
-			continue
-		if int(run.get("id", -1)) != run_id or String(run.get("state", "")) != "maze":
-			continue
-		if made_it:
-			run["maze_done"] = true
-			run["state"] = "resting"
-			run["left"] = 0.0
-		else:
-			run["state"] = "failed"
-			run["left"] = 2.0
-		_mark(run)
-		return
+## DistCogdoMazeGameAI.enterFinish. The score is what they had when it ended.
+func _finish_maze(run: Dictionary) -> void:
+	run["state"] = "mazeend"
+	run["left"] = MAZE_FINISH
+	run["maze_done"] = true
+	run["maze_time"] = maxf(float(run.get("maze_age", 0.0)) - MAZE_INTRO, 0.0)
+	_publish_cogdo(run)
+	_mark(run)
+
+
+## DistributedCogdoInteriorAI.enterResting calls handleAllAboard by itself, so
+## the party goes straight up to the penthouse.
+func _ride_up(run: Dictionary) -> void:
+	run["floor"] = int(run.get("floor", 0)) + 1
+	run["room"] = "penthouse"
+	run["fight"] = 0
+	run["acts"] = []
+	# The Cogs are already standing there when the doors open.
+	run["plan"] = _floor_cogs(run)
+	run["cogs"] = (run["plan"] as Dictionary).get("active", [])
+	run["state"] = "riding"
+	run["left"] = RIDE_TIME
+	_mark(run)
 
 
 func _begin_floor(run: Dictionary) -> void:
@@ -263,9 +301,22 @@ func _begin_floor(run: Dictionary) -> void:
 		run["state"] = "maze"
 		run["left"] = 240.0
 		run["room"] = "lobby"
+		run["maze_age"] = 0.0
+		run["acts"] = []
+		run["maze_hp"] = {}
+		run["maze_doors"] = []
+		run["maze_memos"] = []
+		run["maze_open"] = -1.0
 		_mark(run)
 		return
-	var plan := _floor_cogs(run)
+	if run.get("cogdo", false) == true and int(run.get("floor", 0)) > 0 and run.get("suite_done", false) != true:
+		run["state"] = "suite"
+		run["left"] = 7.0
+		run["room"] = "penthouse"
+		_mark(run)
+		return
+	var plan: Dictionary = run["plan"] if run.has("plan") else _floor_cogs(run)
+	run.erase("plan")
 	var cogs: Array = plan.get("active", [])
 	if cogs.is_empty():
 		run["state"] = "failed"
@@ -317,8 +368,10 @@ func _after_floor(run: Dictionary) -> void:
 	var story := int(run.get("floor", 0)) + 1
 	if story >= int(run.get("floors", 1)):
 		## The reward card has finished. The toons run out, then the shop returns.
-		run["state"] = "exit"
-		run["left"] = EXIT_TIME
+		## In a Field Office they free the shopkeeper first.
+		var office := bool(run.get("cogdo", false))
+		run["state"] = "rescue" if office else "exit"
+		run["left"] = RESCUE_TIME if office else EXIT_TIME
 		run["cogs"] = []
 		run["fight"] = 0
 		_mark(run)
@@ -340,8 +393,15 @@ func _begin_liberate(run: Dictionary) -> void:
 	_mark(run)
 
 
-## The far elevator's countdown finished. The next floor's ride starts.
+## The far elevator's doors have shut. The next floor's ride starts. As in
+## DistributedSuitInteriorAI.handleAllAboard, a toon who is not in the car is
+## no longer part of the run, and their client puts them back on the street.
 func _ride_next(run: Dictionary) -> void:
+	var riding: Array = []
+	for item in run.get("toons", []):
+		if item is Dictionary and _aboard(run, int((item as Dictionary).get("id", 0))):
+			riding.append(item)
+	run["toons"] = riding
 	var story := int(run.get("floor", 0)) + 1
 	run["floor"] = story
 	run["room"] = room_kind(story, int(run.get("floors", 1)))
@@ -350,36 +410,86 @@ func _ride_next(run: Dictionary) -> void:
 	run["state"] = "riding"
 	run["left"] = RIDE_TIME
 	run["depart"] = false
+	run["aboard"] = []
 	_mark(run)
 
 
-## DistributedElevatorInt. Walking into the far car starts its countdown.
+## The clock runs until every toon is in the car or it reaches 0. Either way
+## depart is set, which holds the car for the last walk-in and shuts the doors.
+func _tick_floorboard(run: Dictionary, delta: float) -> void:
+	run["left"] = maxf(float(run.get("left", 0.0)) - delta, 0.0)
+	run["grace"] = maxf(float(run.get("grace", 0.0)) - delta, 0.0)
+	if (run.get("aboard", []) as Array).is_empty():
+		_reopen_floor(run)
+		return
+	if not bool(run.get("depart", false)):
+		if _all_aboard(run) or float(run["left"]) <= 0.0:
+			run["depart"] = true
+			run["left"] = float(run["grace"]) + CLOSE_TIME
+	elif float(run["left"]) <= 0.0:
+		_ride_next(run)
+		return
+	_mark(run)
+
+
+func _reopen_floor(run: Dictionary) -> void:
+	run["state"] = "resting"
+	run["left"] = 0.0
+	run["depart"] = false
+	run["aboard"] = []
+	_mark(run)
+
+
+func _aboard(run: Dictionary, peer: int) -> bool:
+	return (run.get("aboard", []) as Array).has(peer)
+
+
+## A toon who went sad on this floor is not coming, so nobody waits for them.
+func _all_aboard(run: Dictionary) -> bool:
+	for item in run.get("toons", []):
+		if not (item is Dictionary):
+			continue
+		var toon: Dictionary = item
+		if int(toon.get("hp", 0)) > 0 and not _aboard(run, int(toon.get("id", 0))):
+			return false
+	return true
+
+
+## DistributedElevatorInt. The first toon into the far car starts its
+## countdown. The others board one at a time while it runs.
 func next_floor(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
 	var run := _run_for(district, slug, block)
-	if run.is_empty() or String(run.get("state", "")) != "resting":
+	if run.is_empty() or not _has(run, peer):
 		return
-	if not _has(run, peer):
+	var state := String(run.get("state", ""))
+	if state == "resting":
+		run["state"] = "floorboard"
+		run["left"] = BOARD_TIME
+		run["depart"] = false
+		run["aboard"] = []
+	elif state != "floorboard" or bool(run.get("depart", false)) or _aboard(run, peer):
 		return
-	run["state"] = "floorboard"
-	run["left"] = BOARD_TIME
-	run["depart"] = false
+	(run["aboard"] as Array).append(peer)
+	run["grace"] = 1.0
 	_mark(run)
 
 
-## Hop off puts the run back in the room. The toon stays in the building.
+## Hop off puts that toon back in the room. The clock keeps running for anyone
+## still in the car. With nobody left in it, the car waits again.
 func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
 	var run := _run_for(district, slug, block)
-	if run.is_empty() or String(run.get("state", "")) != "floorboard":
+	if run.is_empty() or String(run.get("state", "")) != "floorboard" or bool(run.get("depart", false)):
 		return
-	if not _has(run, peer):
+	if not _aboard(run, peer):
 		return
-	run["state"] = "resting"
-	run["left"] = 0.0
-	run["depart"] = false
+	(run["aboard"] as Array).erase(peer)
+	if (run["aboard"] as Array).is_empty():
+		_reopen_floor(run)
+		return
 	_mark(run)
 
 
@@ -392,15 +502,20 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	var suit_min := int(info["suit_min"])
 	var suit_max := int(info["suit_max"])
 	var levels: Array = []
-	while pool >= suit_min and levels.size() < 8:
+	var crowd := String(run.get("mix", "")) == _CROWD_MIX
+	if crowd:
+		pool = int(float(pool) * _CROWD_POOL)
+	while pool >= suit_min and levels.size() < (_CROWD_MOST if crowd else 8):
 		var picked := randi_range(suit_min, mini(pool, suit_max))
 		levels.append(picked)
 		pool -= picked
+	while crowd and levels.size() < _CROWD_LEAST:
+		levels.append(randi_range(suit_min, suit_max))
 	var top := story + 1 >= int(run.get("floors", 1))
 	if top:
 		levels.append(randi_range(int(info["boss_min"]), int(info["boss_max"])))
 	levels.sort()
-	var num_active := randi_range(1, mini(4, levels.size()))
+	var num_active := mini(4, levels.size()) if crowd else randi_range(1, mini(4, levels.size()))
 	if top and levels.size() > 1:
 		var boss_at := levels.size() - 1
 		var spot := 0 if num_active == 1 else maxi(num_active - 2, 0)
@@ -418,10 +533,12 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 		chances.append(randi_range(1, 100))
 	chances.sort()
 	var kind := room_kind(story, int(run.get("floors", 1)))
+	if bool(run.get("cogdo", false)):
+		kind = "penthouse"
 	var origin := room_origin(int(run.get("block", 0)))
 	var active: Array = []
 	for index in active_levels.size():
-		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index), story)
+		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != "", String(run.get("track", "")) == "p"), story)
 		if not made.is_empty():
 			active.append(made)
 	var heads := _stand_headings(kind, active.size())
@@ -440,11 +557,11 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 
 
 func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -> Dictionary:
-	var cog := _invade(String(run.get("track", "c")), int(run.get("district", 0)), level)
+	var cog := _invade(StreetSuits.row_track(run), int(run.get("district", 0)), level)
 	if cog.is_empty():
 		return {}
 	var row := {
-		"id": 700000 + int(run.get("block", 0)) * 16 + story * 8 + index,
+		"id": 700000 + int(run.get("block", 0)) * 80 + story * 16 + index,
 		"code": String(cog.get("code", "f")),
 		"name": String(cog.get("name", "Cog")),
 		"dept": String(cog.get("dept", "c")),
@@ -453,6 +570,7 @@ func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -
 		"level": int(cog.get("level", level)),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"revives": int(cog.get("revives", 0)),
+		"version": int(cog.get("version", 0)),
 		"laser": bool(cog.get("laser", false)),
 		"waiter": bool(cog.get("waiter", false)),
 		"pos": [spot.x, spot.y, spot.z],
@@ -511,14 +629,14 @@ func _stand_headings(kind: String, count: int) -> Array:
 	var authored: Array = [75.0, 170.0, -91.0, -44.0]
 	if kind == "hall":
 		authored = [170.0, 56.0, -52.0, 10.0]
-	elif kind == "office":
+	elif kind == "office" or kind == "penthouse":
 		authored = [170.0, 120.0, 12.0, 38.0]
 	for index in count:
 		heads.append(float(authored[mini(index, authored.size() - 1)]))
 	return heads
 
 
-func _stand(origin: Vector3, kind: String, index: int) -> Vector3:
+func _stand(origin: Vector3, kind: String, index: int, shared: bool = false, proto: bool = false) -> Vector3:
 	var spots: Array[Vector3] = [
 		Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
 		Vector3(-7.0, 0.0, -24.0), Vector3(-10.0, 0.0, 0.0),
@@ -528,11 +646,27 @@ func _stand(origin: Vector3, kind: String, index: int) -> Vector3:
 			Vector3(0.0, 0.0, -18.0), Vector3(10.0, 0.0, -12.0),
 			Vector3(-9.0, 0.0, -11.0), Vector3(-3.0, 0.0, -13.0),
 		]
+	elif kind == "penthouse":
+		# BossOffice_SuitPositions. The fourth stands clear of the bookcase.
+		spots = [
+			Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
+			Vector3(-10.0, 0.0, -6.0), Vector3(-10.0, 0.0, -30.0),
+		]
 	elif kind == "office":
 		spots = [
 			Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
 			Vector3(-10.0, 0.0, -6.0), Vector3(-17.0, 11.0, -34.0),
 		]
+		if shared:
+			# The gallery's stairs reach further into the room, so the first
+			# three stand between them. The fourth is on the upper deck.
+			spots = [
+				Vector3(0.0, 0.0, -15.0), Vector3(5.5, 0.0, -20.0),
+				Vector3(-5.5, 0.0, -9.0), Vector3(-16.0, 12.0, -30.0),
+			]
+		elif proto:
+			# The launch room is flat, so nobody waits up on a balcony.
+			spots[3] = Vector3(-10.0, 0.0, -28.0)
 	return origin + spots[mini(index, spots.size() - 1)]
 
 
@@ -549,6 +683,8 @@ func _room_depth(kind: String) -> float:
 		return 40.0
 	if kind == "office":
 		return 37.5
+	if kind == "penthouse":
+		return 49.06
 	return 30.0
 
 
@@ -602,6 +738,11 @@ func _drop_missing(run: Dictionary) -> void:
 			changed = true
 	if changed:
 		run["toons"] = kept
+		var aboard: Array = []
+		for peer: int in run.get("aboard", []):
+			if here.has(peer):
+				aboard.append(peer)
+		run["aboard"] = aboard
 		_mark(run)
 
 
@@ -674,6 +815,169 @@ func _traffic() -> Node:
 
 func _key(run: Dictionary) -> String:
 	return "%d:%s" % [int(run.get("district", 0)), String(run.get("slug", ""))]
+
+
+func cogdo_act(district: int, slug: String, run_id: int, peer: int, op: String, suit: int, x: float, y: float, h: float) -> void:
+	if not ToonNet.is_authority():
+		return
+	var run := _run_by_id(district, slug, run_id)
+	if run.is_empty():
+		return
+	var state := String(run.get("state", ""))
+	# The Toon-Up from the maze lands during the ride up.
+	if state != "maze" and not (op == "laff" and (state == "mazeend" or state == "riding" or state == "suite")):
+		return
+	# Laff changes in the maze, and the battle upstairs starts from this list.
+	if op == "laff":
+		_note_laff(run, peer, suit, int(x))
+		return
+	if op == "sad":
+		_note_laff(run, peer, 0, 0)
+		return
+	if op == "hit" and not _take_hit(run, suit):
+		return
+	if op == "memo" and not _take_memo(run, suit):
+		return
+	if op == "door" and not _take_door(run, peer):
+		return
+	if op != "hit" and op != "memo" and op != "door" and op != "gag" and op != "throw" and op != "bump":
+		return
+	var acts: Array = run.get("acts", [])
+	var game_age := maxf(float(run.get("maze_age", 0.0)) - MAZE_INTRO, 0.0)
+	var stamp := float(floor(game_age / 0.05)) * 0.05
+	acts.append([op, peer, suit, stamp, x, y, h])
+	run["acts"] = acts
+	_publish_cogdo(run)
+	if op == "door":
+		_cogdo_end(run)
+
+
+func _note_laff(run: Dictionary, peer: int, hp: int, most: int) -> void:
+	for item in run.get("toons", []):
+		if not (item is Dictionary) or int((item as Dictionary).get("id", 0)) != peer:
+			continue
+		var toon: Dictionary = item
+		if most > 0:
+			toon["max_hp"] = most
+		toon["hp"] = clampi(hp, 0, int(toon.get("max_hp", 1)))
+		if int(toon["hp"]) <= 0 and not toon.has("sad_at"):
+			toon["sad_at"] = float(run.get("maze_age", 0.0))
+		_mark(run)
+
+
+func _drop_sad(run: Dictionary) -> void:
+	var kept: Array = []
+	for item in run.get("toons", []):
+		var toon: Dictionary = item
+		if toon.has("sad_at") and float(run.get("maze_age", 0.0)) - float(toon["sad_at"]) > MAZE_SAD:
+			continue
+		kept.append(toon)
+	if kept.size() != (run["toons"] as Array).size():
+		run["toons"] = kept
+		_mark(run)
+
+
+func _run_by_id(district: int, slug: String, run_id: int) -> Dictionary:
+	for item in _runs:
+		var run: Dictionary = item
+		if int(run.get("district", 0)) == district and String(run.get("slug", "")) == slug and int(run.get("id", -1)) == run_id:
+			return run
+	return {}
+
+
+func _take_hit(run: Dictionary, suit: int) -> bool:
+	if suit < 0:
+		return false
+	var hp_map: Dictionary = run.get("maze_hp", {})
+	var key := str(suit)
+	var have := 1
+	if suit < 4:
+		have = 2
+	have = int(hp_map.get(key, have))
+	if have <= 0:
+		return false
+	have -= 1
+	hp_map[key] = have
+	run["maze_hp"] = hp_map
+	if suit < 4 and float(run.get("maze_open", -1.0)) < 0.0 and _bosses_down(hp_map):
+		run["maze_open"] = float(run.get("maze_age", 0.0))
+	return true
+
+
+func _bosses_down(hp_map: Dictionary) -> bool:
+	for index in 4:
+		if int(hp_map.get(str(index), 2)) > 0:
+			return false
+	return true
+
+
+func _take_memo(run: Dictionary, memo_id: int) -> bool:
+	var taken: Array = run.get("maze_memos", [])
+	if taken.has(memo_id):
+		return false
+	taken.append(memo_id)
+	run["maze_memos"] = taken
+	return true
+
+
+func _take_door(run: Dictionary, peer: int) -> bool:
+	var doors: Array = run.get("maze_doors", [])
+	if doors.has(peer):
+		return false
+	var inside := false
+	for item in run.get("toons", []):
+		if item is Dictionary and int((item as Dictionary).get("id", 0)) == peer:
+			inside = true
+	if not inside:
+		return false
+	doors.append(peer)
+	run["maze_doors"] = doors
+	return true
+
+
+## The game is over when every toon still standing is in the exit, or the time
+## runs out. Running out does not end the visit; it only costs them.
+func _cogdo_end(run: Dictionary) -> void:
+	if String(run.get("state", "")) != "maze":
+		return
+	var age := float(run.get("maze_age", 0.0))
+	var open_at := float(run.get("maze_open", -1.0))
+	var doors: Array = run.get("maze_doors", [])
+	var waiting := 0
+	var standing := 0
+	for item in run.get("toons", []):
+		var toon: Dictionary = item
+		if int(toon.get("hp", 0)) <= 0:
+			continue
+		standing += 1
+		if not doors.has(int(toon.get("id", 0))):
+			waiting += 1
+	if standing == 0:
+		return
+	if waiting == 0:
+		_finish_maze(run)
+	elif open_at >= 0.0 and age >= open_at + MAZE_EXIT:
+		_finish_maze(run)
+	elif open_at < 0.0 and age >= MAZE_INTRO + MAZE_LIMIT:
+		_finish_maze(run)
+
+
+func _publish_cogdos(delta: float) -> void:
+	_cogdo_gap -= delta
+	if _cogdo_gap > 0.0:
+		return
+	_cogdo_gap = 0.05
+	for item in _runs:
+		var run: Dictionary = item
+		if run.get("cogdo", false) == true and String(run.get("state", "")) == "maze":
+			_publish_cogdo(run)
+
+
+func _publish_cogdo(run: Dictionary) -> void:
+	ToonNet.publish("cogdo:%d:%s:%d" % [int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("id", 0))], {
+		"age": float(run.get("maze_age", 0.0)),
+		"acts": run.get("acts", []),
+	})
 
 
 func _mark(run: Dictionary) -> void:

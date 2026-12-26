@@ -14,6 +14,7 @@ const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _MEDAL := {
 	"c": Color(0.863, 0.776, 0.769),
 	"s": Color(0.843, 0.745, 0.745),
@@ -389,6 +390,8 @@ func _dept_icon(dept: String) -> Texture2D:
 		return _MONEY
 	if dept == "s":
 		return _SALES
+	if dept == "p":
+		return _PROTO
 	return _CORP
 
 
@@ -540,6 +543,7 @@ func _place_notice() -> void:
 	_notice_frame.size = frame
 	_notice_text.position = _notice_frame.position + Vector2(frame.x * 0.08, frame.y * 0.12)
 	_notice_text.size = Vector2(frame.x * 0.84, frame.y * 0.46)
+	ToonGui.settle(_notice_text, Vector2(frame.x * 0.84, frame.y * 0.46))
 	ToonGui.style_label(_notice_text, Color(0.08, 0.08, 0.08), maxi(int(_page.y * 0.032), 12), Color(0, 0, 0, 0), 0)
 	var ok := frame.y * 0.22
 	_notice_ok.size = Vector2(ok * 2.2, ok)

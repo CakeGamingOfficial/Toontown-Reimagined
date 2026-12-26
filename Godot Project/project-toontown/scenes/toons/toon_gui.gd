@@ -337,6 +337,15 @@ static func attach_next_arrow(host: Control) -> TextureRect:
 	return arrow
 
 
+## A wrapping label still asks for the height it needed at its last width. A new
+## one was a pixel wide, so its first size comes out thousands of pixels tall and
+## centered words land far below the card. A moment later it knows its real height.
+static func settle(control: Control, box: Vector2) -> void:
+	var label := control as Label
+	if label != null and label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.size.y > box.y + 0.5:
+		label.set_deferred("size", box)
+
+
 static func place(control: Control, view: Vector2, x: float, z: float, width: float, height: float) -> void:
 	var unit := view.y * 0.5
 	var center := Vector2(view.x * 0.5 + x * unit, view.y * 0.5 - z * unit)
@@ -344,3 +353,4 @@ static func place(control: Control, view: Vector2, x: float, z: float, width: fl
 	control.position = center - box * 0.5
 	control.size = box
 	control.pivot_offset = box * 0.5
+	settle(control, box)

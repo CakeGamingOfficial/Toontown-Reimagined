@@ -6,6 +6,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
@@ -34,6 +35,7 @@ var _pages: Dictionary = {}
 var _preview
 var _view: SubViewport
 var _picture: TextureRect
+var _text_k := 0.0
 
 
 func _ready() -> void:
@@ -78,8 +80,7 @@ func _build_preview() -> void:
 	# heading-130 face, so the doodle is centered in the shop window.
 	var look := Vector3(0.14, 1.05, -0.14)
 	camera.fov = 40.0
-	camera.position = look + Vector3(-0.766, 0.12, 0.643) * 3.05
-	camera.look_at(look, Vector3.UP)
+	camera.look_at_from_position(look + Vector3(-0.766, 0.12, 0.643) * 3.05, look, Vector3.UP)
 	camera.current = true
 	world.add_child(camera)
 	_preview = _DOODLE.new()
@@ -133,7 +134,8 @@ func _build_choose() -> void:
 	var desc := _label(page, "", Color(0.2, 0.1, 0.4), 15)
 	desc.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT
 	desc.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_TOP
-	desc.set_meta("box", Vector4(-0.04, -0.30, 0.72, 0.28))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.set_meta("box", Vector4(-0.011, -0.30, 0.76, 0.31))
 	var jar := TextureRect.new()
 	var jar_card := _card("PetShopInterface", "Jar")
 	jar.texture = load(_CARDS + String(jar_card["file"]))
@@ -152,6 +154,7 @@ func _build_choose() -> void:
 	left.pressed.connect(func() -> void: _step(-1))
 	var right := _states(page, "PetShopInterface", "Paw2", _CHOOSE_SCALE, _CHOOSE_Z)
 	_icon(right, "PetShopInterface", "Arrow2")
+	(right.get_child(right.get_child_count() - 1) as TextureRect).flip_h = true
 	right.pressed.connect(func() -> void: _step(1))
 	var adopt := _states(page, "PetShopInterface", "AdoptButton", _CHOOSE_SCALE, _CHOOSE_Z)
 	_caption(adopt, "Adopt")
@@ -176,15 +179,19 @@ func _build_name() -> void:
 	_style_list(letters)
 	letters.item_selected.connect(_pick_letter)
 	page.add_child(letters)
-	letters.set_meta("box", Vector4(-0.22, 0.02, 0.22, 0.62))
+	letters.set_meta("box", Vector4(0.085, -0.168, 0.125, 0.26))
 	var names := ItemList.new()
 	names.name = "Names"
 	_style_list(names)
 	names.item_selected.connect(_pick_name)
 	page.add_child(names)
-	names.set_meta("box", Vector4(0.28, 0.02, 0.42, 0.62))
-	var result := _label(page, "", Color(0.15, 0.15, 0.15), 18)
-	result.set_meta("box", Vector4(-0.2, 0.42, 0.4, 0.1))
+	names.set_meta("box", Vector4(0.375, -0.168, 0.3, 0.26))
+	var result := _label(page, "", Color(0.45, 0.0, 0.61), 18)
+	result.set_meta("box", Vector4(-0.157, 0.234, 0.4, 0.12))
+	_scroll_arrow(page, letters, "ArrowSmUp", -1)
+	_scroll_arrow(page, letters, "ArrowSmDown", 1)
+	_scroll_arrow(page, names, "ArrowUpBig", -1)
+	_scroll_arrow(page, names, "ArrowDownBig", 1)
 	var random_button := _states(page, "PetNamePanel", "Random", _NAME_SCALE, 0.0)
 	_caption(random_button, "Random")
 	random_button.pressed.connect(_random_name)
@@ -196,7 +203,7 @@ func _build_name() -> void:
 	_icon(cancel, "PetShopInterface", "CancelIcon")
 	cancel.pressed.connect(func() -> void: _show_page("choose"))
 	cancel.set_meta("card", {})
-	cancel.set_meta("box", Vector4(-0.04, -0.47, 0.12, 0.12))
+	cancel.set_meta("box", Vector4(-0.233, -0.362, 0.1, 0.1))
 	page.set_meta("letters", letters)
 	page.set_meta("names", names)
 	page.set_meta("result", result)
@@ -207,8 +214,19 @@ func _build_confirm() -> void:
 	var page := _page_root("confirm")
 	var panel := _panel(page, "AdoptPet", "PannelUP", _MENU_SCALE, _MENU_Z)
 	panel.modulate = Color(1.0, 1.0, 0.75, 1.0)
-	var text := _label(page, "", Color(0.4, 0.15, 0.05), 18)
-	text.set_meta("box", Vector4(0.0, 0.28, 0.85, 0.16))
+	var text := _label(page, "", Color(0.3, 0.1, 0.05), 15)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.set_meta("box", Vector4(-0.01, 0.235, 0.82, 0.16))
+	var jar := TextureRect.new()
+	var jar_card := _card("AdoptPet", "Jar")
+	jar.texture = load(_CARDS + String(jar_card["file"]))
+	jar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	jar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	jar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	jar.set_meta("card", jar_card)
+	jar.set_meta("scale", _MENU_SCALE)
+	jar.set_meta("shift", _MENU_Z)
+	page.add_child(jar)
 	var money := _label(page, "", Color(0.95, 0.95, 0.0), 20)
 	_GUI.style_label(money, Color(0.95, 0.95, 0.0), 20, Color.BLACK, 4)
 	money.set_meta("box", Vector4(0.22, 0.03, 0.28, 0.08))
@@ -227,7 +245,9 @@ func _build_return() -> void:
 	var panel := _panel(page, "ReturnPet", "pannelUP", _MENU_SCALE, _MENU_Z)
 	panel.modulate = Color(1.0, 1.0, 0.75, 1.0)
 	var text := _label(page, "", Color(0.4, 0.15, 0.05), 18)
-	text.set_meta("box", Vector4(0.0, 0.22, 0.8, 0.16))
+	_GUI.style_label(text, Color.WHITE, 20, Color(0.35, 0.0, 0.0), 5)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.set_meta("box", Vector4(-0.02, 0.16, 0.66, 0.24))
 	var ok := _states(page, "ReturnPet", "CheckButton", _MENU_SCALE, _MENU_Z)
 	_icon(ok, "ReturnPet", "CheckIcon")
 	ok.pressed.connect(_return_pet)
@@ -237,40 +257,61 @@ func _build_return() -> void:
 	page.set_meta("text", text)
 
 
+## Today's four doodles. The date picks them, so every visit today shows the same
+## ones. The doodle you already took home is not offered twice.
 func _roll_pets() -> void:
 	_pets.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	var mine := str(_plain(_KENNEL.current().get("dna", [])))
+	for index in 4:
+		var offer := {}
+		for attempt in 5:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("%s:%d:%d:%d" % [Time.get_date_string_from_system(), zone, index, attempt])
+			offer = _roll_pet(rng, index)
+			if str(_plain(offer["dna"])) != mine:
+				break
+		_pets.append(offer)
+
+
+func _plain(dna: Array) -> Array:
+	var numbers: Array = []
+	for item in dna:
+		numbers.append(int(item))
+	return numbers
+
+
+func _roll_pet(rng: RandomNumberGenerator, index: int) -> Dictionary:
 	var key := str(zone)
 	var weights: Dictionary = _catalog["body_weights"].get(key, _catalog["body_weights"]["2000"])
 	var costs: Array = _catalog["zone_cost"].get(key, _catalog["zone_cost"]["2000"])
-	for index in 4:
-		var body_name := _weighted(rng, weights)
-		var body := (_catalog["bodies"] as Array).find(body_name)
-		var specific: Array = _catalog["specific_bodies"]
-		var palette: Array = _catalog["specific_colors"] if specific.has(body_name) else _catalog["generic_colors"]
-		var color := int(palette[rng.randi_range(0, palette.size() - 1)])
-		var rolled: Dictionary = _TRAITS.roll(rng, zone)
-		var dna := [
-			rng.randi_range(-1, (_catalog["heads"] as Array).size() - 1),
-			rng.randi_range(-1, (_catalog["ears"] as Array).size() - 1),
-			rng.randi_range(-1, (_catalog["noses"] as Array).size() - 1),
-			rng.randi_range(-1, (_catalog["tails"] as Array).size() - 1),
-			body,
-			color,
-			rng.randi_range(0, (_catalog["scales"] as Array).size() - 1),
-			rng.randi_range(0, (_catalog["eye_colors"] as Array).size() - 1),
-			index % 2,
-		]
-		var adjusted := maxf(float(rolled["overall"]) - 0.3, 0.0)
-		var rarity := float((_catalog["body_rarity"] as Array)[body]) * (1.0 - adjusted)
-		rarity = pow(0.001, rarity) - 0.001
-		var cost := int(rarity * (int(costs[1]) - int(costs[0])) + int(costs[0]))
-		var lines := PackedStringArray()
-		for line in rolled["lines"]:
+	var body_name := _weighted(rng, weights)
+	var body := (_catalog["bodies"] as Array).find(body_name)
+	var specific: Array = _catalog["specific_bodies"]
+	var palette: Array = _catalog["specific_colors"] if specific.has(body_name) else _catalog["generic_colors"]
+	var color := int(palette[rng.randi_range(0, palette.size() - 1)])
+	var rolled: Dictionary = _TRAITS.roll(rng, zone)
+	var dna := [
+		rng.randi_range(-1, (_catalog["heads"] as Array).size() - 1),
+		rng.randi_range(-1, (_catalog["ears"] as Array).size() - 1),
+		rng.randi_range(-1, (_catalog["noses"] as Array).size() - 1),
+		rng.randi_range(-1, (_catalog["tails"] as Array).size() - 1),
+		body,
+		color,
+		rng.randi_range(0, (_catalog["scales"] as Array).size() - 1),
+		rng.randi_range(0, (_catalog["eye_colors"] as Array).size() - 1),
+		index % 2,
+	]
+	var adjusted := maxf(float(rolled["overall"]) - 0.3, 0.0)
+	var rarity := float((_catalog["body_rarity"] as Array)[body]) * (1.0 - adjusted)
+	rarity = pow(0.001, rarity) - 0.001
+	var cost := int(rarity * (int(costs[1]) - int(costs[0])) + int(costs[0]))
+	# The strongest traits come first. Four of them fit the window.
+	var lines := PackedStringArray()
+	for line in rolled["lines"]:
+		if lines.size() < 4:
 			lines.append(String(line))
-		var blurb := "Standard" if lines.is_empty() else "\n\t".join(lines)
-		_pets.append({"dna": dna, "cost": maxi(cost, 1), "gender": index % 2, "traits": rolled["rows"], "blurb": blurb})
+	var blurb := "Standard" if lines.is_empty() else ", ".join(lines)
+	return {"dna": dna, "cost": maxi(cost, 1), "gender": index % 2, "traits": rolled["rows"], "blurb": blurb}
 
 
 func _show_page(page: String) -> void:
@@ -281,8 +322,6 @@ func _show_page(page: String) -> void:
 		(_pages[key] as Control).visible = key == page
 	_picture.visible = page == "choose" or page == "name" or page == "confirm"
 	if _picture.visible:
-		# The name list uses heading 225. The chooser and the confirm use 130.
-		_preview.rotation_degrees.y = 225.0 if page == "name" else 130.0
 		var host: Control = _pages[page]
 		if _picture.get_parent() != host:
 			_picture.reparent(host)
@@ -302,12 +341,16 @@ func _show_page(page: String) -> void:
 	elif page == "confirm":
 		var offer: Dictionary = _pets[_index]
 		var root: Control = _pages["confirm"]
-		(root.get_meta("text") as Label).text = "Adopt %s for %d jellybeans?" % [String(_picked.get("name", "Doodle")), int(offer["cost"])]
+		var ask := "Adopt %s for %d jellybeans?" % [String(_picked.get("name", "Doodle")), int(offer["cost"])]
+		if _KENNEL.has_pet():
+			var old_name := String(_KENNEL.current().get("name", ""))
+			ask += "\nYou'll lose %s for good!" % (old_name if old_name != "" else "your Doodle")
+		(root.get_meta("text") as Label).text = ask
 		(root.get_meta("money") as Label).text = str(_BEANS.pouch() + _BEANS.bank())
 		_preview.show_pet(offer["dna"], "")
 	elif page == "return":
 		var record := _KENNEL.current()
-		(_pages["return"].get_meta("text") as Label).text = "Return %s?" % String(record.get("name", "your Doodle"))
+		(_pages["return"].get_meta("text") as Label).text = "Return %s for good?" % String(record.get("name", "your Doodle"))
 
 
 func _show_offer() -> void:
@@ -315,7 +358,7 @@ func _show_offer() -> void:
 	var root: Control = _pages["choose"]
 	(root.get_meta("pet_name") as Label).text = "Name: ???"
 	var gender := "Boy" if int(offer["gender"]) == 1 else "Girl"
-	(root.get_meta("desc") as Label).text = "Gender:\t%s\nTraits:\t%s\nCost:\t%d jellybeans" % [gender, String(offer.get("blurb", "Standard")), int(offer["cost"])]
+	(root.get_meta("desc") as Label).text = "Gender: %s\nCost: %d jellybeans\nTraits: %s" % [gender, int(offer["cost"]), String(offer.get("blurb", "Standard"))]
 	(root.get_meta("money") as Label).text = str(_BEANS.pouch() + _BEANS.bank())
 	var adopt := root.get_meta("adopt") as TextureButton
 	adopt.disabled = int(offer["cost"]) > _BEANS.pouch() + _BEANS.bank()
@@ -556,6 +599,49 @@ func _style_list(list: ItemList) -> void:
 	list.add_theme_font_override("font", _GUI.font())
 	list.add_theme_font_size_override("font_size", 18)
 	list.add_theme_color_override("font_color", Color(0.15, 0.1, 0.35))
+	list.add_theme_color_override("font_hovered_color", Color(0.45, 0.0, 0.61))
+	list.add_theme_color_override("font_selected_color", Color(0.45, 0.0, 0.61))
+	var picked := StyleBoxFlat.new()
+	picked.bg_color = Color(1.0, 0.93, 0.45)
+	picked.set_corner_radius_all(3)
+	for part in ["selected", "selected_focus", "hovered_selected", "hovered_selected_focus"]:
+		list.add_theme_stylebox_override(part, picked)
+	for part in ["panel", "focus", "hovered", "cursor", "cursor_unfocused"]:
+		list.add_theme_stylebox_override(part, StyleBoxEmpty.new())
+	# The arrows on the card move the list. The mouse wheel works too.
+	list.get_v_scroll_bar().modulate.a = 0.0
+	list.get_v_scroll_bar().mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _scroll_arrow(page: Control, list: ItemList, card_name: String, way: int) -> void:
+	var found := _card("PetNamePanel", card_name + "Button")
+	var button := TextureButton.new()
+	button.ignore_texture_size = true
+	button.stretch_mode = TextureButton.STRETCH_SCALE
+	button.texture_normal = load(_CARDS + String(found["file"]))
+	button.texture_hover = _card_texture("PetNamePanel", card_name + "Rollover")
+	button.set_meta("card", found)
+	button.set_meta("scale", _NAME_SCALE)
+	button.set_meta("shift", 0.0)
+	button.flip_v = way > 0
+	button.pressed.connect(func() -> void:
+		var bar := list.get_v_scroll_bar()
+		bar.value += bar.page * 0.8 * float(way)
+	)
+	page.add_child(button)
+
+
+## The words are sized for a 648-pixel-tall window and grow with a bigger one.
+func _fit_text(k: float) -> void:
+	if absf(k - _text_k) < 0.01:
+		return
+	_text_k = k
+	for kind in ["Label", "ItemList"]:
+		for item in find_children("*", kind, true, false):
+			var control := item as Control
+			if not control.has_meta("px"):
+				control.set_meta("px", control.get_theme_font_size("font_size"))
+			control.add_theme_font_size_override("font_size", maxi(int(round(float(control.get_meta("px")) * k)), 8))
 
 
 func _card(model: String, card_name: String) -> Dictionary:
@@ -584,7 +670,12 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	if view.y < 1.0:
 		return
-	_GUI.place(_timer, view, 1.15, 0.9, 0.2, 0.08)
+	_fit_text(view.y / 648.0)
+	var timer_x := 1.15
+	if _UI.handheld_on():
+		# Clear of the friends button once it grows. The doodle's ears are wider.
+		timer_x = 1.0 if _page == "choose" else 0.8
+	_GUI.place(_timer, view, timer_x, 0.9, 0.2, 0.08)
 	for page in _pages.values():
 		for child in (page as Control).get_children():
 			if child.has_meta("card") and not (child.get_meta("card") as Dictionary).is_empty():
@@ -605,14 +696,17 @@ func _layout() -> void:
 	if _picture.visible and _page == "choose":
 		var board := (_pages["choose"] as Control).get_child(0) as Control
 		# Cream window inside PetShopInterface_MainPannel, measured on the card.
-		var left := 38.0 / 125.0
-		var top := 30.0 / 125.0
-		var wide := (87.0 - 38.0) / 125.0
-		var tall := (66.0 - 30.0) / 125.0
+		var left := 49.0 / 125.0
+		var top := 41.0 / 125.0
+		var wide := (76.0 - 49.0) / 125.0
+		var tall := (68.0 - 41.0) / 125.0
 		_picture.position = board.position + Vector2(board.size.x * left, board.size.y * top)
 		_picture.size = Vector2(board.size.x * wide, board.size.y * tall)
 	elif _picture.visible:
-		var spot := Vector4(-0.21, -0.04, 0.435, 0.435)
+		var spot := Vector4(-0.214, -0.109, 0.34, 0.34)
 		if _page == "confirm":
 			spot = Vector4(-0.13, 0.5, 0.395, 0.395)
 		_GUI.place(_picture, view, spot.x, spot.y, spot.z, spot.w)
+	if _pages.has(_page):
+		var timer := Rect2(_timer.position, _timer.size)
+		_UI.grow_screen(self, view, _UI.used_area((_pages[_page] as Control).get_children()).merge(timer))

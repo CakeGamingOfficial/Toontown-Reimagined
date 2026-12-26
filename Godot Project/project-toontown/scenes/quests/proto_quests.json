@@ -1,0 +1,792 @@
+{
+ "quests": {
+  "13001": {
+   "headline": "WANTED",
+   "caption": "2 Protobots",
+   "where": "In Donald's Dock",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 2,
+   "speech": "I need to defeat some Protobots in Donald's Dock.",
+   "dept": "p",
+   "hood": 1000,
+   "zone": 0,
+   "tier": 5,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Donald's Dock."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13002": {
+   "headline": "WANTED",
+   "caption": "3 Protobots",
+   "where": "In Donald's Dock",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 3,
+   "speech": "I need to defeat some Protobots in Donald's Dock.",
+   "dept": "p",
+   "hood": 1000,
+   "zone": 0,
+   "tier": 5,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Donald's Dock."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13003": {
+   "headline": "WANTED",
+   "caption": "4 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 4,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 5,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13004": {
+   "headline": "WANTED",
+   "caption": "3 Protobots",
+   "where": "In Daisy Gardens",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 3,
+   "speech": "I need to defeat some Protobots in Daisy Gardens.",
+   "dept": "p",
+   "hood": 5000,
+   "zone": 0,
+   "tier": 7,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Daisy Gardens."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13005": {
+   "headline": "WANTED",
+   "caption": "5 Protobots",
+   "where": "In Daisy Gardens",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 5,
+   "speech": "I need to defeat some Protobots in Daisy Gardens.",
+   "dept": "p",
+   "hood": 5000,
+   "zone": 0,
+   "tier": 7,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Daisy Gardens."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13006": {
+   "headline": "WANTED",
+   "caption": "7 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 7,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 7,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13007": {
+   "headline": "WANTED",
+   "caption": "8 Protobots",
+   "where": "In Minnie's Melodyland",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 8,
+   "speech": "I need to defeat some Protobots in Minnie's Melodyland.",
+   "dept": "p",
+   "hood": 4000,
+   "zone": 0,
+   "tier": 9,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Minnie's Melodyland."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13008": {
+   "headline": "WANTED",
+   "caption": "12 Protobots",
+   "where": "In Minnie's Melodyland",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 12,
+   "speech": "I need to defeat some Protobots in Minnie's Melodyland.",
+   "dept": "p",
+   "hood": 4000,
+   "zone": 0,
+   "tier": 9,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Minnie's Melodyland."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13009": {
+   "headline": "WANTED",
+   "caption": "16 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 16,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 9,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13010": {
+   "headline": "WANTED",
+   "caption": "15 Protobots",
+   "where": "In The Brrrgh",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 15,
+   "speech": "I need to defeat some Protobots in The Brrrgh.",
+   "dept": "p",
+   "hood": 3000,
+   "zone": 0,
+   "tier": 12,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in The Brrrgh."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13011": {
+   "headline": "WANTED",
+   "caption": "20 Protobots",
+   "where": "In The Brrrgh",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 20,
+   "speech": "I need to defeat some Protobots in The Brrrgh.",
+   "dept": "p",
+   "hood": 3000,
+   "zone": 0,
+   "tier": 12,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in The Brrrgh."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13012": {
+   "headline": "WANTED",
+   "caption": "25 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 25,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 12,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13013": {
+   "headline": "WANTED",
+   "caption": "25 Protobots",
+   "where": "In Donald's Dreamland",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 25,
+   "speech": "I need to defeat some Protobots in Donald's Dreamland.",
+   "dept": "p",
+   "hood": 9000,
+   "zone": 0,
+   "tier": 14,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Donald's Dreamland."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13014": {
+   "headline": "WANTED",
+   "caption": "30 Protobots",
+   "where": "In Donald's Dreamland",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 30,
+   "speech": "I need to defeat some Protobots in Donald's Dreamland.",
+   "dept": "p",
+   "hood": 9000,
+   "zone": 0,
+   "tier": 14,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots in Donald's Dreamland."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13015": {
+   "headline": "WANTED",
+   "caption": "40 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 40,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 14,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13016": {
+   "headline": "WANTED",
+   "caption": "50 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 50,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 15,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13017": {
+   "headline": "WANTED",
+   "caption": "60 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 60,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 15,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13018": {
+   "headline": "WANTED",
+   "caption": "70 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 70,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 15,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13019": {
+   "headline": "WANTED",
+   "caption": "100 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 100,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 16,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13020": {
+   "headline": "WANTED",
+   "caption": "125 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 125,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 16,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13021": {
+   "headline": "WANTED",
+   "caption": "150 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 150,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 16,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13022": {
+   "headline": "WANTED",
+   "caption": "200 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 200,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 17,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13023": {
+   "headline": "WANTED",
+   "caption": "250 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 250,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 17,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13024": {
+   "headline": "WANTED",
+   "caption": "300 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 300,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 17,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13025": {
+   "headline": "WANTED",
+   "caption": "30 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 30,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 49,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13026": {
+   "headline": "WANTED",
+   "caption": "40 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 40,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 49,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  },
+  "13027": {
+   "headline": "WANTED",
+   "caption": "50 Protobots",
+   "where": "Anywhere",
+   "kind": "cog",
+   "cog": "any",
+   "goal": 50,
+   "speech": "I need to defeat some Protobots.",
+   "dept": "p",
+   "hood": 0,
+   "zone": 0,
+   "tier": 49,
+   "start": true,
+   "from": 0,
+   "same": false,
+   "npc": 1000,
+   "reward": 0,
+   "final": "any",
+   "next": 0,
+   "lines": [
+    "I need to defeat some Protobots."
+   ],
+   "busy": [
+    "Come back when you are finished with your ToonTask."
+   ],
+   "after": [],
+   "show_count": true
+  }
+ },
+ "npcs": {},
+ "by_reward": {
+  "any": [
+   13001,
+   13002,
+   13003,
+   13004,
+   13005,
+   13006,
+   13007,
+   13008,
+   13009,
+   13010,
+   13011,
+   13012,
+   13013,
+   13014,
+   13015,
+   13016,
+   13017,
+   13018,
+   13019,
+   13020,
+   13021,
+   13022,
+   13023,
+   13024,
+   13025,
+   13026,
+   13027
+  ]
+ }
+}

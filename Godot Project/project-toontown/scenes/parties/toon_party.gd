@@ -7,13 +7,16 @@ extends Node3D
 ## A party lasts PARTY_DURATION, 30 minutes. Cannon, trampoline, catch, tug,
 ## and cog pies pay the original jellybean amounts.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _LOADING := preload("res://scenes/gui/loading_screen.gd")
 const _FILE := "user://toon_party.json"
 const _GROUNDS := "res://scenes/playgrounds/party_grounds.tscn"
 const _LENGTH := 1800.0
+const _HOME := "res://scenes/playgrounds/toontown_central.tscn"
 const _BASE := 100
 const _CELL_X := 14.4
 const _CELL_Y := 14.6
@@ -47,13 +50,13 @@ const _LAYOUT := {
 
 const _ACTIVITIES := [
 	{"id": "cannon", "name": "Cannon", "cost": 50},
-	{"id": "trampoline", "name": "Trampoline", "cost": 50},
+	{"id": "trampoline", "name": "Jellybean Trampoline", "cost": 50, "rules": "Bounce as high as you can and collect the jellybeans!"},
 	{"id": "jukebox", "name": "Jukebox", "cost": 50},
 	{"id": "dance", "name": "Dance Floor", "cost": 100},
-	{"id": "tug", "name": "Tug of War", "cost": 200},
-	{"id": "fireworks", "name": "Fireworks", "cost": 200},
-	{"id": "catch", "name": "Catch", "cost": 300},
-	{"id": "cog", "name": "Cog Pie Round", "cost": 300},
+	{"id": "tug", "name": "Tug-of-War", "cost": 200, "rules": "Tap left and right, one after the other. Match the target speed to pull the other Toon into the water!"},
+	{"id": "fireworks", "name": "Fireworks", "cost": 200, "rules": "Start the fireworks show? You can only do this once."},
+	{"id": "catch", "name": "Party Catch", "cost": 300, "rules": "Catch whatever falls out of the trees. Every catch is worth a jellybean. Dodge the anvils!"},
+	{"id": "cog", "name": "Cog-O-War", "cost": 300, "rules": "Throw pies to push the Cogs across the arena before time runs out!"},
 ]
 
 static var _party: Dictionary = {}
@@ -67,6 +70,7 @@ const _TUG := preload("res://scenes/parties/party_tug.gd")
 const _COG := preload("res://scenes/parties/party_cog.gd")
 const _JUKEBOX := preload("res://scenes/parties/party_jukebox.gd")
 const _DANCE := preload("res://scenes/parties/party_dance.gd")
+const _BOARD := preload("res://scenes/parties/party_board.gd")
 
 const _STATION_OF := {
 	0: "jukebox",
@@ -143,8 +147,14 @@ const _DECOR: PackedStringArray = [
 var gate := false
 var _public_pick := ""
 var _layer: CanvasLayer
-var _text: Label
-var _buttons: VBoxContainer
+var _panel: Control
+var _spots: Array[Node3D] = []
+var _skip: Node3D
+var _clocks: Array[Label3D] = []
+var _clock_wait := 0.0
+var _warned := 99999.0
+var _ended := false
+var _board: Node
 var _busy := false
 var _gate := false
 var _play: Node
@@ -266,9 +276,46 @@ static func begin_visit(state: Dictionary) -> void:
 		"until": float(state.get("until", 0.0)),
 		"start": float(state.get("start", 0.0)),
 		"layout": String(state.get("layout", "")),
+		"host": String(state.get("name", "")),
 		"cannon": 0,
 		"catch": 0,
 	}
+
+
+## Two parties use the same grounds. This tells them apart, and the host and
+## every guest work out the same one.
+static func party_key() -> String:
+	_ensure()
+	var row := _visit if visiting() else _party
+	return "%s-%d" % [String(row.get("host", "")).to_lower().replace(" ", ""), int(float(row.get("start", 0.0)))]
+
+
+## A friend is at a party. Going to them means going to that party.
+static func visit_key(key: String) -> bool:
+	for channel in ToonNet.channels("party:"):
+		var row := ToonNet.latest(channel)
+		var found := "%s-%d" % [String(row.get("name", "")).to_lower().replace(" ", ""), int(float(row.get("start", 0.0)))]
+		if found != key or not _welcome(row):
+			continue
+		if int(String(channel).trim_prefix("party:")) == ToonNet.peer_id():
+			clear_visit()
+		else:
+			begin_visit(row)
+		return true
+	return false
+
+
+## Anyone can come to a public party. A private one is for the guest list.
+static func _welcome(row: Dictionary) -> bool:
+	var now := Time.get_unix_time_from_system()
+	if float(row.get("until", 0.0)) <= now or float(row.get("start", 0.0)) > now:
+		return false
+	return not bool(row.get("private", false)) or _invited(row)
+
+
+static func _invited(row: Dictionary) -> bool:
+	var guests: Variant = row.get("guests", [])
+	return guests is Array and (guests as Array).has("av:%d" % ToonRoster.avatar_id())
 
 
 static func clear_visit() -> void:
@@ -324,37 +371,69 @@ static func summary() -> String:
 			names += ", " + String(_card(String(id)).get("name", id))
 	if start > now:
 		var wait := int(start - now)
-		return "Your party starts in %d:%02d.\n%s" % [wait / 60, wait % 60, names]
+		return "Your party starts in %d:%02d.\nCome back to a party gate then!" % [wait / 60, wait % 60]
 	var left := int(float(_party.get("until", 0.0)) - now)
 	return "Party time left: %d:%02d\n%s" % [left / 60, left % 60, names]
 
 
 func _ready() -> void:
 	_gate = gate
-	if not _gate:
-		_stations()
 	_layer = CanvasLayer.new()
 	_layer.layer = 25
 	_layer.visible = false
 	add_child(_layer)
-	var panel := ColorRect.new()
-	panel.color = Color(0.45, 0.2, 0.55, 0.94)
-	panel.position = Vector2(300, 70)
-	panel.size = Vector2(720, 560)
-	_layer.add_child(panel)
-	_text = Label.new()
-	_text.position = Vector2(16, 12)
-	_text.size = Vector2(688, 140)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_GUI.style_label(_text, Color.WHITE, 20, Color.BLACK, 3)
-	panel.add_child(_text)
-	_buttons = VBoxContainer.new()
-	_buttons.position = Vector2(16, 160)
-	_buttons.size = Vector2(688, 380)
-	panel.add_child(_buttons)
+	_panel = _PANEL.new()
+	_layer.add_child(_panel)
+	if not _gate:
+		_stations()
+		_board = _BOARD.board()
+		if _board != null:
+			_board.connect("changed", _board_changed)
+			_board.call("enter", party_key())
+		for marker in _spots:
+			if String(marker.get_meta("act")) == "jukebox" and get_node_or_null("PartyJukebox") == null:
+				var juke := _JUKEBOX.new() as Node
+				juke.name = "PartyJukebox"
+				add_child(juke)
+				juke.connect("closed", _release)
+				juke.call("plug_in", _spot_name(marker), int(marker.get_meta("act_id", 0)))
+		# A server that restarted has forgotten the party.
+		if not visiting():
+			_announce()
 
 
-func _process(_delta: float) -> void:
+func _exit_tree() -> void:
+	if _board != null and is_instance_valid(_board):
+		_board.call("leave")
+
+
+## What the party board calls this activity.
+func _spot_name(marker: Node3D) -> String:
+	return "%s:%s" % [String(marker.get_meta("act")), String(marker.name)]
+
+
+## Other toons' cannons turn, and the fireworks go up, for everyone here.
+func _board_changed(spot: String) -> void:
+	var state: Dictionary = _board.call("seen", spot)
+	if spot.begins_with("cannon:"):
+		var marker := get_node_or_null(spot.get_slice(":", 1)) as Node3D
+		if marker == null or int(state.get("holder", 0)) == ToonNet.peer_id():
+			return
+		var taken := int(state.get("holder", 0)) != 0
+		marker.rotation_degrees.y = float(state.get("yaw", 0.0)) if taken else 0.0
+		for found in marker.find_children("cannon*", "MeshInstance3D", true, false):
+			(found as Node3D).rotation_degrees = Vector3(float(state.get("pitch", 45.0)) if taken else 45.0, 0.0, 0.0)
+	elif spot.begins_with("fireworks:") and state.has("at"):
+		var host := get_parent()
+		if host != null and host.has_method("show_fireworks") and host.get_node_or_null("FireworkShow") == null:
+			host.call("show_fireworks", "summer", int(state["at"]), float(state.get("delay", 5)))
+
+
+func _process(delta: float) -> void:
+	if _gate:
+		_watch_start(delta)
+	else:
+		_watch_clock(delta)
 	if _busy:
 		return
 	var body := _body()
@@ -372,28 +451,116 @@ func _process(_delta: float) -> void:
 		_busy = true
 		_open_planner()
 		return
-	var inside := false
-	for child in get_children():
-		if not (child is Node3D):
-			continue
-		var id := String(child.get_meta("act", ""))
-		if id == "" or _card(id).is_empty():
-			continue
-		var marker := child as Node3D
-		var reach := float(marker.get_meta("reach", 8.0))
-		var flat := Vector2(body.global_position.x, body.global_position.z).distance_to(
-			Vector2(marker.global_position.x, marker.global_position.z)
-		)
-		if flat > reach:
-			continue
-		inside = true
-		if _wait_out:
+	if _toon_busy():
+		return
+	# Whatever was just finished stays quiet until the toon walks away from it.
+	if _skip != null and not _touching(_skip, body.global_position, 2.0):
+		_skip = null
+	for marker in _spots:
+		if marker == _skip or not _touching(marker, body.global_position, 0.0):
 			continue
 		_busy = true
-		_open_activity(id, marker)
+		_skip = marker
+		_open_activity(String(marker.get_meta("act")), marker)
 		return
-	if not inside:
-		_wait_out = false
+
+
+## Each activity starts where its model says to go in.
+func _touching(marker: Node3D, at: Vector3, extra: float) -> bool:
+	var gap := at - marker.global_position
+	if absf(gap.y) > 12.0:
+		return false
+	var flat := Vector2(gap.x, gap.z)
+	match String(marker.get_meta("act")):
+		"cannon":
+			return flat.length() < 4.2 + extra
+		"trampoline":
+			return flat.length() < 7.6 + extra
+		"jukebox":
+			return flat.length() < 4.5 + extra
+		"dance":
+			return flat.length() < 20.0 + extra
+		"tug":
+			return flat.length() < 25.0 + extra
+		"catch":
+			return absf(flat.x) < 23.0 + extra and absf(flat.y) < 23.0 + extra
+		"cog":
+			# The arrows on the ground in front of the two doors.
+			return absf(absf(flat.x) - 20.6) < 4.5 + extra and flat.y > 19.0 - extra and flat.y < 29.0 + extra
+		"fireworks":
+			return flat.length() < 19.0 + extra
+	return false
+
+
+func _toon_busy() -> bool:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	return toon != null and toon.has_method("is_held") and bool(toon.call("is_held"))
+
+
+## The gate tells the host when the party they planned has begun.
+func _watch_start(delta: float) -> void:
+	_clock_wait -= delta
+	if _clock_wait > 0.0:
+		return
+	_clock_wait = 1.0
+	_ensure()
+	if bool(_party.get("told", false)) or not active():
+		return
+	_party["told"] = true
+	_save()
+	_say_alert("Your party has started! Walk to a party gate to go there.")
+
+
+func _watch_clock(delta: float) -> void:
+	_clock_wait -= delta
+	if _clock_wait > 0.0 or _ended:
+		return
+	_clock_wait = 0.25
+	var left := float(_bean_book().get("until", 0.0)) - Time.get_unix_time_from_system()
+	var whole := maxi(int(ceil(left)), 0)
+	for face in _clocks:
+		face.text = "%d:%02d" % [whole / 60, whole % 60]
+	for mark: float in [300.0, 60.0]:
+		if left <= mark and _warned > mark and left > mark - 30.0:
+			_say_alert("The party ends in %s!" % ("5 minutes" if mark > 100.0 else "1 minute"))
+	_warned = minf(_warned, left)
+	if left <= 0.0:
+		_end_party()
+
+
+func _end_party() -> void:
+	_ended = true
+	_busy = true
+	var juke := get_node_or_null("PartyJukebox")
+	if _play != null and is_instance_valid(_play) and _play != juke:
+		_play.queue_free()
+	elif juke != null:
+		juke.call("_leave_gui")
+	_play = null
+	_hold(true)
+	_panel.call("wipe")
+	_panel.call("say", "The party is over!", "Thanks for coming! It's time to go back to the playground.")
+	_layer.visible = true
+	_add("OK", _go_home)
+	get_tree().create_timer(10.0).timeout.connect(_go_home)
+
+
+func _go_home() -> void:
+	if not is_inside_tree() or bool(get_meta("gone_home", false)):
+		return
+	set_meta("gone_home", true)
+	clear_visit()
+	_layer.visible = false
+	_hold(false)
+	load("res://scenes/playgrounds/playground_toon.gd").teleport_in = true
+	_LOADING.change_to(_HOME)
+
+
+func _say_alert(text: String) -> void:
+	for node in get_tree().root.find_children("*", "SpeedChat", true, false):
+		if node.has_method("alert"):
+			node.call("alert", text)
+			return
 
 
 func _open_planner() -> void:
@@ -407,20 +574,24 @@ func _paint_gate() -> void:
 	_clear()
 	_layer.visible = true
 	if active():
-		_text.text = summary()
-		_add("Go to the Party Grounds", _go)
+		_say("Your Party", summary())
+		_add("Go to My Party", _go)
 	elif hosting():
-		_text.text = "You can only host one party at a time, sorry.\n" + summary()
+		_say("Your Party", summary())
 	else:
-		_text.text = "Toontown Party Planner\nHosting your own party is a lot of fun!"
+		_say("Toontown Party Planner", "Hosting your own party is a lot of fun!")
 		_add("Plan a Party", _open_editor)
-	_add("Public Parties", _paint_public)
+	_add("Find a Party", _paint_public)
 	_add("Close", _close)
+
+
+func _say(title: String, text: String) -> void:
+	_panel.call("say", title, text)
 
 
 func _open_editor() -> void:
 	if hosting():
-		_text.text = "You can only host one party at a time, sorry."
+		_say("Toontown Party Planner", "You can only host one party at a time, sorry.")
 		return
 	open_planner()
 
@@ -439,8 +610,10 @@ func _beside_party_person(body: Node3D) -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
-	for node in host.find_children("PartyPerson*", "StaticBody3D", true, false):
+	for node: Node in get_tree().get_nodes_in_group("party_person"):
 		var person := node as Node3D
+		if person == null or not host.is_ancestor_of(person):
+			continue
 		if person.global_position.distance_to(body.global_position) <= 2.4:
 			return true
 	return false
@@ -449,44 +622,39 @@ func _beside_party_person(body: Node3D) -> bool:
 func _paint_public() -> void:
 	_clear()
 	_layer.visible = true
-	_text.text = "Public Parties\nClick on a host, then click on \"Go to Party\""
 	var now := Time.get_unix_time_from_system()
-	var any := false
+	var shown := 0
 	for channel in ToonNet.channels("party:"):
 		var row := ToonNet.latest(channel)
-		var start := float(row.get("start", 0.0))
-		var until := float(row.get("until", 0.0))
-		if until <= now or start > now:
+		if not _welcome(row) or int(String(channel).trim_prefix("party:")) == ToonNet.peer_id():
 			continue
-		any = true
-		var mins := int((until - now) / 60.0)
-		var mark := ">" if channel == _public_pick else " "
-		var host := String(row.get("name", "A Toon"))
-		var activities := String(row.get("activities", ""))
-		_add("%s %s | %s | %d min" % [mark, host, activities, mins], _choose_public.bind(channel))
-	if not any:
-		_text.text = "Public Parties\nNobody is hosting a public party right now."
-	if _public_pick != "":
-		_add("Go to Party", _join_public)
+		shown += 1
+		if shown > 6:
+			break
+		_add("%s (%d min)" % [String(row.get("name", "A Toon")), int((float(row["until"]) - now) / 60.0)], _choose_public.bind(channel))
+	if shown == 0:
+		_say("Find a Party", "Nobody is having a party you can go to right now.")
+	else:
+		_say("Find a Party", "Whose party would you like to go to?")
 	_add("Back", _paint_gate)
 
 
 func _choose_public(channel: String) -> void:
 	_public_pick = channel
-	_paint_public()
+	var row := ToonNet.latest(channel)
+	_clear()
+	var line := String(row.get("activities", ""))
+	_say("%s's Party" % String(row.get("name", "A Toon")), ("You're invited!\n" if bool(row.get("private", false)) else "") + (line if line != "" else "A Party Clock"))
+	_add("Go to Party", _join_public)
+	_add("Back", _paint_public)
 
 
 func _join_public() -> void:
 	var row := ToonNet.latest(_public_pick)
-	var now := Time.get_unix_time_from_system()
-	if float(row.get("until", 0.0)) <= now or float(row.get("start", 0.0)) > now:
-		_text.text = "Sorry. That party is no longer available."
+	if not _welcome(row):
 		_clear()
+		_say("Find a Party", "Sorry. That party is no longer available.")
 		_add("Back", _paint_public)
-		return
-	var host_id := int(_public_pick.trim_prefix("party:"))
-	if host_id == ToonNet.peer_id():
-		_go()
 		return
 	begin_visit(row)
 	_travel()
@@ -537,8 +705,9 @@ func _spot(id: String) -> void:
 	var marker := Node3D.new()
 	marker.name = id
 	marker.position = _grid(layout["at"] as Vector2i, layout["size"] as Vector2i)
-	marker.set_meta("reach", float(layout["reach"]))
 	marker.set_meta("act", id)
+	if not _card(id).is_empty():
+		_spots.append(marker)
 	if id == "jukebox":
 		marker.set_meta("act_id", 0)
 	elif id == "dance":
@@ -548,7 +717,11 @@ func _spot(id: String) -> void:
 	add_child(marker)
 	var packed = load(String(_MODELS.get(id, "")))
 	if packed is PackedScene:
-		marker.add_child((packed as PackedScene).instantiate())
+		var placed := (packed as PackedScene).instantiate()
+		marker.add_child(placed)
+		_make_solid(placed)
+	if id == "clock":
+		_add_clock(marker)
 
 
 func _spot_at(kind: String, id: int, at: Vector2i, size: Vector2i) -> void:
@@ -558,9 +731,9 @@ func _spot_at(kind: String, id: int, at: Vector2i, size: Vector2i) -> void:
 	var marker := Node3D.new()
 	marker.name = "spot_%d_%d_%d" % [id, at.x, at.y]
 	marker.position = _grid(at, size)
-	marker.set_meta("reach", float(maxi(size.x, size.y)) * 4.0 + 6.0)
 	if station != "" and station != "clock":
 		marker.set_meta("act", station)
+		_spots.append(marker)
 	marker.set_meta("act_id", id)
 	add_child(marker)
 	var model_path := ""
@@ -575,6 +748,9 @@ func _spot_at(kind: String, id: int, at: Vector2i, size: Vector2i) -> void:
 		if packed is PackedScene:
 			var placed := (packed as PackedScene).instantiate()
 			marker.add_child(placed)
+			_make_solid(placed)
+			if station == "clock":
+				_add_clock(marker)
 			if kind == "d":
 				preload("res://scenes/parties/party_decor.gd").dress(placed, id)
 			return
@@ -589,6 +765,51 @@ func _spot_at(kind: String, id: int, at: Vector2i, size: Vector2i) -> void:
 	label.modulate = Color(1, 0.9, 0.95)
 	label.position = Vector3(0, 2.2, 0)
 	marker.add_child(label)
+
+
+## The model files have no collision. Everything but the flat cards, leaves,
+## flags, and shadows stops a toon.
+func _make_solid(model: Node) -> void:
+	for found in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := found as MeshInstance3D
+		var words := ""
+		var current: Node = mesh
+		while current != null and current != model:
+			words += String(current.name).to_lower() + " "
+			current = current.get_parent()
+		var soft := false
+		for word: String in ["shadow", "billboard", "leaf", "leaves", "flag", "banner", "fence", "arrow", "water", "ground", "balloon", "flat", "discoball", "wing", "torch"]:
+			if words.contains(word):
+				soft = true
+				break
+		if soft or mesh.mesh == null or mesh.get_aabb().size.length() < 0.5:
+			continue
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var solid := mesh.mesh.create_trimesh_shape()
+		if solid == null:
+			body.free()
+			continue
+		solid.backface_collision = true
+		shape.shape = solid
+		body.add_child(shape)
+		mesh.add_child(body)
+
+
+## The blank sign under the dial counts down.
+func _add_clock(marker: Node3D) -> void:
+	for side in 2:
+		var face := Label3D.new()
+		face.font = _GUI.sign_font()
+		face.font_size = 96
+		face.pixel_size = 0.0125
+		face.modulate = Color(0.75, 0.1, 0.1)
+		face.outline_modulate = Color(1, 1, 1)
+		face.outline_size = 10
+		face.position = Vector3(0.0, 6.2, 1.35 if side == 0 else -1.35)
+		face.rotation_degrees.y = 0.0 if side == 0 else 180.0
+		marker.add_child(face)
+		_clocks.append(face)
 
 
 func _grid(at: Vector2i, size: Vector2i) -> Vector3:
@@ -613,63 +834,66 @@ func aim(camera: Camera3D) -> void:
 
 func _open_activity(id: String, marker: Node3D) -> void:
 	_hold(true)
-	if id == "cannon" or id == "trampoline" or id == "catch" or id == "tug" or id == "cog" or id == "jukebox" or id == "dance" or id == "fireworks":
+	var card := _card(id)
+	var rules := String(card.get("rules", ""))
+	if id == "fireworks" and visiting():
+		_show_note("Only the host can start the fireworks.", String(card["name"]))
+		return
+	if rules == "":
 		_begin(id, marker)
 		return
 	_clear()
-	var card := _card(id)
-	_text.text = String(card.get("name", "Activity"))
+	var here: Dictionary = _board.call("seen", _spot_name(marker)) if _board != null else {}
+	var crowd := (here.get("who", {}) as Dictionary).size()
+	if crowd > 0 and String(here.get("phase", "")) == "wait":
+		rules += "\n%s waiting for you!" % ("1 Toon is" if crowd == 1 else "%d Toons are" % crowd)
+	elif crowd > 0 and String(here.get("phase", "")) == "play" and id == "catch":
+		rules += "\nA round is going. Jump in!"
+	_say(String(card["name"]), rules)
 	_layer.visible = true
-	_add("Close", _close)
+	if id == "tug":
+		_add("Left Side", _begin.bind(id, marker, 0))
+		_add("Right Side", _begin.bind(id, marker, 1))
+	else:
+		# The blue door of the Cog arena is on the +x side.
+		var team := 0
+		var body := _body()
+		if id == "cog" and body != null and body.global_position.x < marker.global_position.x:
+			team = 1
+		_add("Start" if id == "fireworks" else "Play", _begin.bind(id, marker, team))
+	_add("Not Now", _close)
 
 
-func _begin(id: String, marker: Node3D) -> void:
-	var body := _body() as ToonActor
-	if body == null:
+func _begin(id: String, marker: Node3D, team: int = 0) -> void:
+	_layer.visible = false
+	var body := _body() as CharacterBody3D
+	if body == null or marker == null:
 		_close()
 		return
+	var origin := marker.global_position
 	var book := _bean_book()
-	if id == "cannon" and int(book.get("cannon", 0)) >= 200:
-		_show_note("The cannon is out of jellybeans for this party.")
-		return
-	if id == "catch" and int(book.get("catch", 0)) >= 1000:
-		_show_note("You cannot catch any more jellybeans at this party.")
-		return
-	var origin := body.global_position
-	if marker != null:
-		origin = marker.global_position
 	if id == "fireworks":
 		_launch_fireworks(origin, book)
 		return
 	if id == "jukebox":
 		var playing := get_node_or_null("PartyJukebox")
-		if playing != null:
-			playing.call("open_gui")
-			_play = playing
+		if playing == null:
+			_close()
 			return
-	var script: Script = _CANNON
-	if id == "trampoline":
-		script = _TRAMP
-	elif id == "catch":
-		script = _CATCH
-	elif id == "tug":
-		script = _TUG
-	elif id == "cog":
-		script = _COG
-	elif id == "jukebox":
-		script = _JUKEBOX
-	elif id == "dance":
-		script = _DANCE
-	var play := script.new() as Node
-	play.name = "PartyJukebox" if id == "jukebox" else "PartyPlay"
-	if marker != null:
-		play.set_meta("act_id", int(marker.get_meta("act_id", 0)))
+		_play = playing
+		playing.call("open_gui")
+		return
+	var scripts := {"cannon": _CANNON, "trampoline": _TRAMP, "catch": _CATCH, "tug": _TUG, "cog": _COG, "dance": _DANCE}
+	var play := (scripts[id] as GDScript).new() as Node
+	play.name = "PartyPlay"
+	play.set_meta("act_id", int(marker.get_meta("act_id", 0)))
+	play.set_meta("marker", marker)
+	play.set_meta("spot", _spot_name(marker))
+	play.set_meta("team", team)
 	add_child(play)
 	_play = play
 	if play.has_signal("finished"):
 		play.finished.connect(_played)
-	if play.has_signal("closed"):
-		play.closed.connect(_release)
 	play.call("setup", body, origin, book)
 
 
@@ -683,14 +907,14 @@ func _played(base_beans: int, message: String) -> void:
 		return
 	if message.contains("%d"):
 		message = message % paid
-	_show_note(message)
+	_show_note(message, "Party Time!")
 
 
-func _show_note(message: String) -> void:
+func _show_note(message: String, title: String = "Party Time!") -> void:
 	_clear()
-	_text.text = message
+	_say(title, message)
 	_layer.visible = true
-	_add("Close", _close)
+	_add("OK", _close)
 
 
 func _pay(gain: int) -> int:
@@ -714,10 +938,12 @@ func _launch_fireworks(_origin: Vector3, book: Dictionary) -> void:
 	book["fireworks_done"] = true
 	if not visiting():
 		_save()
-	var at := int(Time.get_unix_time_from_system())
-	ToonNet.share_dev("fireworks", {"show": "summer", "at": at, "delay": 5})
-	if host != null and host.has_method("show_fireworks"):
-		host.call("show_fireworks", "summer", at, 5.0)
+	# Only this party sees them. The whole server used to.
+	if _board != null:
+		for marker in _spots:
+			if String(marker.get_meta("act")) == "fireworks":
+				_board.call("tell", _spot_name(marker), "fire")
+				break
 	_release()
 
 
@@ -737,16 +963,11 @@ func _close() -> void:
 
 
 func _add(caption: String, call: Callable) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(660, 36)
-	button.pressed.connect(call)
-	_buttons.add_child(button)
+	_panel.call("choice", caption, call)
 
 
 func _clear() -> void:
-	for child in _buttons.get_children():
-		child.queue_free()
+	_panel.call("wipe")
 
 
 func _body() -> Node3D:
@@ -832,9 +1053,9 @@ func _announce() -> void:
 	if String(_party.get("host", "")) == "" and float(_party.get("until", 0.0)) <= 0.0:
 		return
 	var until := float(_party.get("until", 0.0))
-	if not bool(_party.get("public", false)):
-		until = 0.0
 	ToonNet.share_party({
+		"private": not bool(_party.get("public", false)),
+		"guests": _party.get("guests", []),
 		"name": String(_party.get("host", "")),
 		"start": float(_party.get("start", 0.0)),
 		"until": until,
@@ -860,15 +1081,12 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_FILE):
+	if not _SAFE.has(_FILE):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
 	if parsed is Dictionary:
 		_party = parsed
 
 
 static func _save() -> void:
-	var file := FileAccess.open(_FILE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_party))
+	_SAFE.write(_FILE, JSON.stringify(_party))

@@ -18,9 +18,17 @@ const _LOST := "Your internet connection to the servers has been unexpectedly br
 const _RESET := "The district you were playing on has been reset.  Everyone who was playing on that district has been disconnected.  However, you should be able to connect again and go right back into the game."
 const _AGAIN := "\n\nTry to connect again?"
 const _BOOT_RESET := 153
+const _KICKED := "The owner of this server has removed you from the district."
+const _BOOT_KICKED := 1001
+const _OUTDATED := "Your game is out of date.\n\nClose it and press Play in the launcher to update."
+const _BOOT_OUTDATED := 1002
+const _MISMATCH := "Your game and this server are on different versions.\n\nClose the game and press Play in the launcher to update.  If you already did, the server needs its own update."
+const _BOOT_MISMATCH := 1003
 
 var _root: Control
 var _message: Label
+## Trying again can't help a game that is the wrong version.
+var _hopeless := false
 
 
 func _ready() -> void:
@@ -46,6 +54,9 @@ func _ready() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A wrapping label asks for the height it needed at its old, narrow width. The
+	# first time, that pushed the words thousands of pixels below the box.
+	_message.clip_text = true
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_message)
 	_root.add_child(_choice(_OK_UP, _OK_DOWN, _OK_HOVER, "OK", _retry))
@@ -56,8 +67,16 @@ func _ready() -> void:
 
 
 func show_reason(code: int) -> void:
-	var body := _RESET if code == _BOOT_RESET else _LOST
-	_message.text = body + _AGAIN
+	var body := _LOST
+	if code == _BOOT_RESET:
+		body = _RESET
+	elif code == _BOOT_KICKED:
+		body = _KICKED
+	_hopeless = code == _BOOT_OUTDATED or code == _BOOT_MISMATCH
+	if _hopeless:
+		_message.text = _OUTDATED if code == _BOOT_OUTDATED else _MISMATCH
+	else:
+		_message.text = body + _AGAIN
 	visible = true
 	_layout()
 
@@ -68,6 +87,9 @@ func hide_notice() -> void:
 
 func _retry() -> void:
 	visible = false
+	if _hopeless:
+		leave_game.emit()
+		return
 	retry_connect.emit()
 
 

@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,10 @@ namespace ToontownLauncher
         public string Address;
         public int Port;
         public string Release;
+        public string MainRelease;
+        public string ExperimentalRelease;
+        public string Branch;
+        public string InstalledBranch;
         public string WindowMode;
         public int Width;
         public int Height;
@@ -29,6 +34,10 @@ namespace ToontownLauncher
             Address = "";
             Port = 4343;
             Release = "";
+            MainRelease = "";
+            ExperimentalRelease = "";
+            Branch = "main";
+            InstalledBranch = "";
             WindowMode = "windowed";
             Width = 0;
             Height = 0;
@@ -39,6 +48,8 @@ namespace ToontownLauncher
             var config = new LauncherConfig();
             if (!File.Exists(path))
                 return config;
+            var hadMain = false;
+            var hadExperimental = false;
             try
             {
                 var serializer = new JavaScriptSerializer();
@@ -51,6 +62,20 @@ namespace ToontownLauncher
                     config.Port = Convert.ToInt32(root["port"]);
                 if (root.ContainsKey("release") && root["release"] != null)
                     config.Release = root["release"].ToString();
+                if (root.ContainsKey("mainRelease") && root["mainRelease"] != null)
+                {
+                    hadMain = true;
+                    config.MainRelease = root["mainRelease"].ToString();
+                }
+                if (root.ContainsKey("experimentalRelease") && root["experimentalRelease"] != null)
+                {
+                    hadExperimental = true;
+                    config.ExperimentalRelease = root["experimentalRelease"].ToString();
+                }
+                if (root.ContainsKey("branch") && root["branch"] != null && ReleaseClient.IsBranchName(root["branch"].ToString()))
+                    config.Branch = root["branch"].ToString().Trim();
+                if (root.ContainsKey("installedBranch") && root["installedBranch"] != null && ReleaseClient.IsBranchName(root["installedBranch"].ToString()))
+                    config.InstalledBranch = root["installedBranch"].ToString().Trim();
                 if (root.ContainsKey("window") && root["window"] != null)
                 {
                     var mode = root["window"].ToString();
@@ -67,6 +92,17 @@ namespace ToontownLauncher
             }
             if (config.Port < 1 || config.Port > 65535)
                 config.Port = 4343;
+            if (!hadMain && !hadExperimental && !string.IsNullOrEmpty(config.Release))
+            {
+                if (ReleaseClient.IsExperimental(config.InstalledBranch))
+                    config.ExperimentalRelease = config.Release;
+                else
+                    config.MainRelease = config.Release;
+            }
+            if (!ReleaseClient.IsBranchName(config.Branch))
+                config.Branch = "main";
+            if (config.InstalledBranch != null && config.InstalledBranch.Length > 0 && !ReleaseClient.IsBranchName(config.InstalledBranch))
+                config.InstalledBranch = "";
             if (config.WindowMode != "windowed" && config.WindowMode != "borderless" && config.WindowMode != "fullscreen")
                 config.WindowMode = "windowed";
             if (config.Width < 640 || config.Height < 480)
@@ -82,12 +118,35 @@ namespace ToontownLauncher
             var root = new Dictionary<string, object>();
             root["address"] = Address ?? "";
             root["port"] = Port;
-            root["release"] = Release ?? "";
+            root["release"] = TagFor(Branch);
+            root["mainRelease"] = MainRelease ?? "";
+            root["experimentalRelease"] = ExperimentalRelease ?? "";
+            root["branch"] = Branch ?? "main";
+            root["installedBranch"] = InstalledBranch ?? "";
             root["window"] = WindowMode ?? "windowed";
             root["width"] = Width;
             root["height"] = Height;
             var serializer = new JavaScriptSerializer();
             File.WriteAllText(path, serializer.Serialize(root));
+        }
+
+        public string TagFor(string channel)
+        {
+            if (ReleaseClient.IsExperimental(channel))
+                return ExperimentalRelease ?? "";
+            return MainRelease ?? "";
+        }
+
+        public void SetTag(string channel, string tag)
+        {
+            if (tag == null)
+                tag = "";
+            if (ReleaseClient.IsExperimental(channel))
+                ExperimentalRelease = tag;
+            else
+                MainRelease = tag;
+            Release = tag;
+            InstalledBranch = ReleaseClient.IsExperimental(channel) ? "experimental" : "main";
         }
     }
 
@@ -223,6 +282,8 @@ namespace ToontownLauncher
     {
         public string Name;
         public string Url;
+        public long Size = -1;
+        public string Sha256 = "";
     }
 
     sealed class ReleaseInfo
@@ -232,6 +293,9 @@ namespace ToontownLauncher
         public string Page;
         public string Body;
         public List<ReleasePack> Packs;
+        // Toontown.exe, when the release holds one. A new version of Godot makes
+        // packs that an older Toontown.exe can not open.
+        public ReleasePack Game;
 
         public ReleaseInfo()
         {
@@ -241,9 +305,22 @@ namespace ToontownLauncher
 
     static class ReleaseClient
     {
-        const string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=20";
+        const string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=100";
 
-        public static async Task<ReleaseInfo> GetLatestAsync(CancellationToken cancel)
+        public static bool IsBranchName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+            var text = name.Trim();
+            return string.Equals(text, "main", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "experimental", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsExperimental(string branch)
+        {
+            return string.Equals(branch, "experimental", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static async Task<ReleaseInfo> GetLatestAsync(string branch, CancellationToken cancel)
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             using (var http = new HttpClient())
@@ -259,24 +336,27 @@ namespace ToontownLauncher
                     if (!response.IsSuccessStatusCode)
                         throw new InvalidOperationException("GitHub returned an error (" + (int)response.StatusCode + ").");
                     var json = await response.Content.ReadAsStringAsync();
-                    return ParseList(json);
+                    return ParseList(json, branch);
                 }
             }
         }
 
-        static ReleaseInfo ParseList(string json)
+        static ReleaseInfo ParseList(string json, string branch)
         {
             var serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = int.MaxValue;
             var list = serializer.DeserializeObject(json) as IList;
+            var experimental = IsExperimental(branch);
             if (list == null || list.Count == 0)
-                throw new InvalidOperationException("GitHub has no release yet.");
+                throw new InvalidOperationException(experimental ? "Experimental has no pre-release yet." : "Main has no full release yet.");
             Dictionary<string, object> newest = null;
             var newestAt = DateTime.MinValue;
             foreach (var item in list)
             {
                 var row = item as Dictionary<string, object>;
                 if (row == null || IsTrue(row, "draft"))
+                    continue;
+                if (IsTrue(row, "prerelease") != experimental)
                     continue;
                 var published = PublishedAt(row);
                 if (newest == null || published > newestAt)
@@ -286,7 +366,7 @@ namespace ToontownLauncher
                 }
             }
             if (newest == null)
-                throw new InvalidOperationException("GitHub has no release yet.");
+                throw new InvalidOperationException(experimental ? "Experimental has no pre-release yet." : "Main has no full release yet.");
             return ParseRelease(newest);
         }
 
@@ -332,7 +412,8 @@ namespace ToontownLauncher
                     var asset = item as Dictionary<string, object>;
                     if (asset == null || !asset.ContainsKey("name") || asset["name"] == null)
                         continue;
-                    var name = PackName(asset["name"].ToString());
+                    var isGame = string.Equals(asset["name"].ToString().Trim(), "Toontown.exe", StringComparison.OrdinalIgnoreCase);
+                    var name = isGame ? "Toontown.exe" : PackName(asset["name"].ToString());
                     if (name.Length == 0 || seen.ContainsKey(name))
                         continue;
                     if (!asset.ContainsKey("browser_download_url") || asset["browser_download_url"] == null)
@@ -343,7 +424,12 @@ namespace ToontownLauncher
                     var pack = new ReleasePack();
                     pack.Name = name;
                     pack.Url = url;
-                    info.Packs.Add(pack);
+                    pack.Size = LongOf(asset, "size");
+                    pack.Sha256 = Sha256Of(asset);
+                    if (isGame)
+                        info.Game = pack;
+                    else
+                        info.Packs.Add(pack);
                     seen[name] = true;
                 }
             }
@@ -357,6 +443,28 @@ namespace ToontownLauncher
             if (!hasMain)
                 throw new InvalidOperationException("The latest release (" + info.Tag + ") has no Toontown.pck.");
             return info;
+        }
+
+        static long LongOf(Dictionary<string, object> root, string key)
+        {
+            long value;
+            if (!root.ContainsKey(key) || root[key] == null)
+                return -1;
+            if (!long.TryParse(Convert.ToString(root[key], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+                return -1;
+            return value;
+        }
+
+        // GitHub lists each release file's fingerprint as "sha256:" and 64 letters.
+        static string Sha256Of(Dictionary<string, object> asset)
+        {
+            const string mark = "sha256:";
+            if (!asset.ContainsKey("digest") || asset["digest"] == null)
+                return "";
+            var text = asset["digest"].ToString().Trim();
+            if (!text.StartsWith(mark, StringComparison.OrdinalIgnoreCase) || text.Length != mark.Length + 64)
+                return "";
+            return text.Substring(mark.Length);
         }
 
         static string PackName(string name)
@@ -427,6 +535,58 @@ namespace ToontownLauncher
 
     static class PackFile
     {
+        // True when this computer already has the exact file the release holds, so
+        // it does not need to come down again. The size is checked first because
+        // reading a whole pack takes several seconds.
+        public static Task<bool> MatchesAsync(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
+        {
+            return Task.Run(delegate { return Matches(path, pack, progress, cancel); }, cancel);
+        }
+
+        static bool Matches(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
+        {
+            if (pack.Size <= 0 || pack.Sha256.Length == 0 || !File.Exists(path))
+                return false;
+            try
+            {
+                if (new FileInfo(path).Length != pack.Size)
+                    return false;
+                using (var sha = SHA256.Create())
+                using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan))
+                {
+                    var buffer = new byte[1024 * 1024];
+                    long got = 0;
+                    var last = -1;
+                    while (true)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        var read = input.Read(buffer, 0, buffer.Length);
+                        if (read <= 0)
+                            break;
+                        sha.TransformBlock(buffer, 0, read, null, 0);
+                        got += read;
+                        var pct = (int)(got * 100L / pack.Size);
+                        if (progress != null && pct != last)
+                        {
+                            last = pct;
+                            progress.Report(pct);
+                        }
+                    }
+                    sha.TransformFinalBlock(buffer, 0, 0);
+                    var found = BitConverter.ToString(sha.Hash).Replace("-", "");
+                    return string.Equals(found, pack.Sha256, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         public static void Replace(string partial, string finalPath)
         {
             if (!File.Exists(partial))
@@ -443,7 +603,6 @@ namespace ToontownLauncher
             try
             {
                 File.Move(partial, finalPath);
-                File.Delete(backup);
             }
             catch
             {
@@ -451,6 +610,11 @@ namespace ToontownLauncher
                     File.Move(backup, finalPath);
                 throw;
             }
+            // Windows keeps a program's file while it runs. The new one is already
+            // in place, so the old one can wait for the next update.
+            try { File.Delete(backup); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 

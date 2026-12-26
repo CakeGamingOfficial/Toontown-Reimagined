@@ -7,9 +7,11 @@ extends RefCounted
 ## seat, so a new toon made there must not inherit the last toon's closet.
 ## The toon slot file is left alone, because writing it clears jellybeans and tasks.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://catalog.json"
 const _MAIL := "user://mailbox.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
+const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _EMOTE := [
 	"Wave", "Happy", "Sad", "Angry", "Sleepy", "Shrug", "Dance", "Think", "Bored",
 	"Applause", "Cringe", "Confused", "Belly Flop", "Bow", "Banana Peel",
@@ -49,6 +51,8 @@ static func owns(item: Dictionary) -> bool:
 		return int(row.get("nametag", -1)) == item_id
 	if kind == "pole":
 		return _TANK.rod() >= item_id
+	if kind == "garden":
+		return _GARDEN.special_count(item_id) > 0
 	if _kept(kind):
 		return _list(row, "catalog").has(_token(item))
 	return false
@@ -155,6 +159,8 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 		row["font"] = String(item.get("font", ""))
 	elif kind == "pole":
 		_TANK.set_rod(item_id)
+	elif kind == "garden":
+		_GARDEN.add_special(item_id)
 	elif kind == "rental" and item_id == 1:
 		_start_cannon_rental(int(item.get("minutes", 2880)))
 	elif _kept(kind):
@@ -313,9 +319,10 @@ static func _arrived(item: Dictionary) -> bool:
 
 
 ## getDeliveryTime is in minutes. Clothes and wallpaper take an hour.
-## Furniture and fishing poles take a day. SpeedChat phrases are ready now.
+## Furniture, fishing poles, and fertilizer take a day. SpeedChat phrases are
+## ready now.
 static func _delivery_seconds(kind: String) -> int:
-	if kind == "furniture" or kind == "pole":
+	if kind == "furniture" or kind == "pole" or kind == "garden":
 		return 24 * 60 * 60
 	if kind == "emote" or kind == "phrase" or kind == "nametag":
 		return 0
@@ -358,18 +365,15 @@ static func _ensure_mail() -> void:
 	if _mail_loaded:
 		return
 	_mail_loaded = true
-	if not FileAccess.file_exists(_MAIL):
+	if not _SAFE.has(_MAIL):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_MAIL))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_MAIL))
 	if parsed is Dictionary:
 		_mail = parsed
 
 
 static func _write_mail() -> void:
-	var file := FileAccess.open(_MAIL, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_mail))
+	_SAFE.write(_MAIL, JSON.stringify(_mail))
 
 
 static func catalog_tokens() -> PackedStringArray:
@@ -419,8 +423,8 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if FileAccess.file_exists(_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	if _SAFE.has(_PATH):
+		var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 		if parsed is Dictionary:
 			_book = parsed
 	_ensure_mail()
@@ -457,7 +461,4 @@ static func _rekey_owners() -> void:
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_PATH, JSON.stringify(_book))

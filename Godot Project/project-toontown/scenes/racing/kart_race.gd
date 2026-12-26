@@ -12,6 +12,9 @@ const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _RESULTS := preload("res://scenes/racing/race_results.gd")
+const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
+const _SPLAT := "res://assets/battle/props/splat.glb"
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 const _SOLIDS := "res://assets/racing/tracks/collision.json"
@@ -46,10 +49,17 @@ const _NEEDLE_REST := -75.0
 const _SCENE := "res://scenes/racing/kart_race.tscn"
 const _SPEEDWAY := "res://scenes/playgrounds/goofy_speedway.tscn"
 const _MAX_SPEED := 600.0
-const _ENGINE := 48.0
+const _ENGINE := 50.0
 const _BRAKE := 110.0
 const _REVERSE := 28.0
+## Rolling up or down a hill.
 const _GRAVITY := 32.0
+## The original lifter's gravity, 32.174 * 3, for a kart that has left the road.
+const _FALL := 96.5
+## A kart that is driving but going nowhere for this long is put back on the road.
+const _STUCK_TIME := 3.0
+## hitBanana turns the kart around twice in a second. It keeps its heading.
+const _SPIN_TIME := 1.0
 const _YAW_SLOW := 140.0
 const _YAW_FAST := 100.0
 const _RACE_BUS := "RaceTempo"
@@ -60,18 +70,24 @@ static var lap_total := 3
 static var return_point := Vector3.ZERO
 static var return_heading := 0.0
 static var armed := false
+## Which race of a Grand Prix this is. The deposit is only taken on the first.
+static var leg := 0
 
 var _points: PackedVector3Array = PackedVector3Array()
 var _kart: CharacterBody3D
 var _camera: Camera3D
 var _speed := 0.0
 var _slide := 0.0
+## How fast the road itself has been rising under the kart.
+var _climb := 0.0
 var _steer := 0.0
 var _yaw := 0.0
 var _turbo := 0.0
 var _spin := 0.0
+var _windshield: _WINDSHIELD
 var _started := false
 var _finished := false
+var _results: _RESULTS
 var _clock := 0.0
 var _laps := 0
 var _index := 0
@@ -84,6 +100,11 @@ var _gag_wait := 0.0
 var _pies: Array[Node3D] = []
 var _anvil: Node3D
 var _flat := -1.0
+## The last places the kart drove well, newest last. A lost kart goes back there.
+var _good: Array[Vector3] = []
+var _good_wait := 0.0
+var _stuck := 0.0
+var _stuck_index := 0
 var _hud_root: Control
 var _hud_lap: Label
 var _hud_note: Label
@@ -111,15 +132,19 @@ var _pose_left := 0.0
 var _event_seq := 0
 var _loot_seq := 0
 var _remotes: Dictionary = {}
+var _moving_on := false
+var _gone := false
+var _paid := false
 
 
-static func launch(which: int, kind: int, laps: int, point: Vector3, heading: float) -> void:
+static func launch(which: int, kind: int, laps: int, point: Vector3, heading: float, which_leg: int = 0) -> void:
 	track_id = which
 	race_type = kind
 	lap_total = laps
 	return_point = point
 	return_heading = heading
 	armed = true
+	leg = which_leg
 	ToonLoading.change_to(_SCENE)
 
 
@@ -128,7 +153,7 @@ func _ready() -> void:
 		_leave()
 		return
 	armed = false
-	var fee := _RULES.entry_fee(track_id, race_type)
+	var fee := _RULES.entry_fee(track_id, race_type) if leg == 0 else 0
 	if _GARAGE.tickets() < fee:
 		_leave()
 		return
@@ -142,6 +167,9 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_place_kart()
 	_place_props()
+	await _wait_for_all()
+	if not is_inside_tree():
+		return
 	await _countdown()
 	if not is_inside_tree():
 		return
@@ -168,6 +196,8 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_sync_remotes(delta)
 	_sync_race()
+	if _kart != null:
+		_tick_pies(delta)
 	if not _started or _finished or _kart == null:
 		return
 	_clock += delta
@@ -177,7 +207,6 @@ func _physics_process(delta: float) -> void:
 		if _gag_spin == 0.0:
 			_gag = _gag_roll
 	_turbo = maxf(_turbo - delta, 0.0)
-	_tick_pies(delta)
 	if _clock >= _limit:
 		_end(false, "You took too long to finish the race.  Your tickets have not been refunded.  Keep trying!")
 		return
@@ -194,8 +223,7 @@ func _drive(delta: float) -> void:
 		_spin = maxf(_spin - delta, 0.0)
 		_speed = 0.0
 		_slide = 0.0
-		_yaw += 240.0 * delta
-		_kart.rotation.y = deg_to_rad(_yaw)
+		_turn_model(_kart, _spin)
 		_kart.velocity = Vector3.ZERO
 		_kart.move_and_slide()
 		_aim_camera(delta)
@@ -229,6 +257,7 @@ func _drive(delta: float) -> void:
 		yaw_rate *= 1.4
 	if _speed < -1.0:
 		yaw_rate *= -1.0
+	var was_at := _kart.global_position
 	var travel := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z)
 	_yaw += _steer * yaw_rate * delta
 	_kart.rotation.y = deg_to_rad(_yaw)
@@ -245,7 +274,9 @@ func _drive(delta: float) -> void:
 	var engine := _ENGINE
 	if _turbo > 0.0:
 		engine += _ENGINE * 1.5
-	if _kart.is_on_floor():
+	var grounded := _kart.is_on_floor()
+	# The original engine pushes in the air as well. Only the brakes need the road.
+	if grounded or throttle > 0.0:
 		if throttle > 0.0:
 			_speed += engine * delta
 		elif braking:
@@ -254,8 +285,9 @@ func _drive(delta: float) -> void:
 			_speed = move_toward(_speed, -36.0, _REVERSE * delta)
 		else:
 			_speed = move_toward(_speed, 0.0, 18.0 * delta)
-		var slope := Vector3(0.0, -_GRAVITY, 0.0).slide(_kart.get_floor_normal())
-		_speed += slope.dot(forward) * delta
+		if grounded:
+			var slope := Vector3(0.0, -_GRAVITY, 0.0).slide(_kart.get_floor_normal())
+			_speed += slope.dot(forward) * delta
 		_speed -= _speed * _RULES.drag(track_id) * delta
 	_speed = clampf(_speed, -36.0, _MAX_SPEED)
 	var grip := 12.0
@@ -263,22 +295,52 @@ func _drive(delta: float) -> void:
 		grip = 5.0
 	if braking and absf(_steer) > 0.35:
 		grip = 2.2
+	# __watchControls turns the whole velocity toward the nose, so a corner
+	# bends the speed the kart has. What leaves the slide goes into the drive.
+	var pace_before := Vector2(_speed, _slide).length()
 	_slide = lerpf(_slide, 0.0, 1.0 - exp(-grip * delta))
+	if not braking and _speed > 0.0:
+		_speed = maxf(_speed, sqrt(maxf(pace_before * pace_before - _slide * _slide, 0.0)))
 	var wish := forward * _speed + right * _slide
-	if _kart.is_on_floor():
-		wish = wish.slide(_kart.get_floor_normal())
+	if grounded:
+		# Follow the hill without giving up any speed along the ground. Sliding
+		# the wish on the slope shortened it again on every single step.
+		var up := _kart.get_floor_normal()
+		wish.y = -(up.x * wish.x + up.z * wish.z) / maxf(up.y, 0.3)
 		_kart.velocity = wish
+		_climb = lerpf(_climb, wish.y, 1.0 - exp(-delta / 0.12))
 	else:
 		_kart.velocity.x = wish.x
 		_kart.velocity.z = wish.z
-		_kart.velocity.y -= _GRAVITY * delta
+		_kart.velocity.y -= _FALL * delta
+		_climb = _kart.velocity.y
 	_kart.move_and_slide()
+	# A real ramp throws the kart as fast as it was climbing. A kerb touched for
+	# one step is no ramp, and must not send it into the sky.
+	_kart.velocity.y = minf(_kart.velocity.y, maxf(_climb, 0.0) + 12.0)
+	_hold_walls(was_at)
 	_scrub_walls(forward)
-	var carried := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z)
+	# Bouncing off a wall can turn the kart, never make it faster.
+	var carried := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z).limit_length(minf(Vector2(wish.x, wish.z).length() + 6.0, _MAX_SPEED))
+	_kart.velocity.x = carried.x
+	_kart.velocity.z = carried.z
 	_speed = carried.dot(forward)
 	_slide = carried.dot(right)
 	_rescue()
+	_watch_stuck(delta, throttle)
 	_aim_camera(delta)
+
+
+## spinCar. Only the kart's body goes round. Where it points stays the same.
+func _turn_model(kart: Node3D, left: float) -> void:
+	var turned := TAU * 2.0 * (1.0 - left / _SPIN_TIME) if left > 0.0 else 0.0
+	var body := kart.get_node_or_null("Kart") as Node3D
+	if body != null:
+		body.rotation.y = PI + turned
+	var seat := kart.get_node_or_null("ToonSeat") as Node3D
+	if seat != null:
+		seat.rotation.y = turned
+		seat.position = Vector3(0.0, 0.1555, -0.1238).rotated(Vector3.UP, turned)
 
 
 func _nose() -> Vector3:
@@ -305,6 +367,69 @@ func _scrub_walls(forward: Vector3) -> void:
 		_speed *= 1.0 - 0.35 * into
 
 
+## A fast kart can cover more ground in a step than a barrier is thick. When
+## the way it came has a wall across it, the kart stays on its own side.
+func _hold_walls(was_at: Vector3) -> void:
+	var space := get_world_3d().direct_space_state
+	var lift := Vector3.UP * 3.0
+	var path := _kart.global_position - was_at
+	if space == null or Vector2(path.x, path.z).length_squared() < 0.01:
+		return
+	var query := PhysicsRayQueryParameters3D.create(was_at + lift, _kart.global_position + lift)
+	query.exclude = [_kart.get_rid()]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var normal: Vector3 = hit["normal"]
+	if absf(normal.y) > 0.45:
+		return
+	if normal.dot(path) > 0.0:
+		normal = -normal
+	var flat := Vector3(normal.x, 0.0, normal.z).normalized()
+	_kart.global_position = was_at
+	_kart.velocity = _kart.velocity.slide(flat) + flat * 6.0
+
+
+## Drives, but gets nowhere: wedged behind a barrier or against the scenery.
+func _watch_stuck(delta: float, throttle: float) -> void:
+	_good_wait -= delta
+	if _good_wait <= 0.0 and _kart.is_on_floor() and absf(_speed) > 30.0 and not _wrong:
+		_good_wait = 0.5
+		_good.append(_kart.global_position)
+		if _good.size() > 9:
+			_good.remove_at(1)
+	var moved := posmod(_index - _stuck_index, maxi(_points.size(), 1))
+	if throttle == 0.0 or absf(_speed) > 14.0 or (moved > 2 and moved < _points.size() - 2):
+		_stuck_index = _index
+		_stuck = maxf(_stuck - delta * 2.0, 0.0) if throttle != 0.0 else 0.0
+		return
+	_stuck += delta
+	if _stuck >= _STUCK_TIME:
+		_stuck = 0.0
+		_back_to_road()
+
+
+## Puts the kart where it drove well a moment ago, facing along the track. The
+## racing line is no use for this: on Airborne Acres it runs outside the fence.
+## The first place is the starting grid, and that one is never thrown away.
+func _back_to_road() -> void:
+	if _good.is_empty():
+		return
+	var pick := maxi(_good.size() - 3, 0)
+	var at := _good[pick]
+	_good.resize(maxi(pick, 1))
+	_kart.global_position = at + Vector3.UP * 1.0
+	_kart.velocity = Vector3.ZERO
+	_speed = 0.0
+	_slide = 0.0
+	_index = _nearest(_index, at)
+	_stuck_index = _index
+	var ahead := _points[(_index + 3) % _points.size()] - _points[_index]
+	_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
+	_kart.rotation.y = deg_to_rad(_yaw)
+	_aim_camera(0.0, true)
+
+
 func _watch_lap() -> void:
 	if _points.is_empty():
 		return
@@ -320,7 +445,9 @@ func _watch_lap() -> void:
 	var near_start := _near(_index, start)
 	if near_start and not _on_start and _passed_mid:
 		_laps += 1
-		_split = _clock
+		# The last lap's time stays up at the finish.
+		if _laps < lap_total:
+			_split = _clock
 		_passed_mid = false
 		_set_music_tempo(1.0 + float(_laps) * 0.5)
 		if _laps >= lap_total:
@@ -364,13 +491,14 @@ func _rescue() -> void:
 		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 50.0)
 		if not space.intersect_ray(query).is_empty():
 			return
-	var road := _points[_index]
-	if _kart.global_position.y > road.y - 30.0:
+	# Nothing at all below: over the edge of the world. A jump still has the
+	# road under it, however far down that is.
+	var deep := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 600.0)
+	if space != null and not space.intersect_ray(deep).is_empty():
 		return
-	_kart.global_position = road + Vector3.UP * 2.0
-	_kart.velocity = Vector3.ZERO
-	_speed = 0.0
-	_slide = 0.0
+	if _kart.velocity.y > -60.0:
+		return
+	_back_to_road()
 
 
 func _throw_gag() -> void:
@@ -406,10 +534,11 @@ func _throw_gag() -> void:
 	_sync_race()
 
 
-func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -1) -> void:
+func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -1, seq: int = 0) -> void:
 	var peel := Area3D.new()
 	peel.position = at if placed else _kart.global_position - _nose() * 5.0
 	peel.set_meta("owner", owner)
+	peel.set_meta("seq", seq)
 	peel.set_meta("born", Time.get_ticks_msec())
 	var shape := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
@@ -430,28 +559,50 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -
 		var mine := int(peel.get_meta("owner", -1)) == ToonNet.peer_id()
 		if mine and Time.get_ticks_msec() - int(peel.get_meta("born", 0)) < 600:
 			return
-		_spin = 1.4
+		_spin = _SPIN_TIME
+		if seq > 0:
+			ToonNet.race_act("slip", {"peel": seq})
 		peel.queue_free()
 	)
 
 
-func _shoot_pie() -> void:
+## Piejectile. Every racer sees the pie fly from whoever threw it. With a target
+## it chases that kart for up to eight seconds.
+func _shoot_pie(owner: int = 0, target: int = 0) -> void:
+	var from: Node3D = _kart
+	var pace := _speed
+	if owner != 0 and owner != ToonNet.peer_id():
+		from = _remotes.get(owner) as Node3D
+		if from == null:
+			return
+		pace = float(from.get_meta("speed", 0.0))
+	var aim := -from.global_basis.z
+	aim.y = 0.0
+	aim = aim.normalized()
 	var pie := Node3D.new()
 	pie.name = "Pie"
-	pie.position = _kart.global_position + Vector3.UP * 2.0
+	pie.position = from.global_position + Vector3.UP * 2.0
 	var show := _prop(_PIE, 3.0)
 	if show != null:
 		# FlyingGag tips the pie and copies it at scale 3.
 		show.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
 		pie.add_child(show)
-	var aim := _nose()
 	pie.set_meta("aim", aim)
-	pie.set_meta("vel", aim * (_speed + 50.0) + Vector3.UP * 50.0)
-	pie.set_meta("life", 3.2)
+	pie.set_meta("vel", aim * (pace + 50.0) + Vector3.UP * 50.0)
+	pie.set_meta("target", target)
+	pie.set_meta("life", 8.0 if target != 0 else 3.2)
+	pie.set_meta("age", 0.0)
+	pie.set_meta("gap", 0.0)
 	pie.set_meta("splat", 0.0)
 	pie.set_meta("spin", randf_range(-360.0, 360.0))
 	add_child(pie)
 	_pies.append(pie)
+
+
+func _kart_of(peer: int) -> Node3D:
+	if peer == ToonNet.peer_id():
+		return _kart
+	return _remotes.get(peer) as Node3D
 
 
 func _tick_pies(delta: float) -> void:
@@ -460,31 +611,69 @@ func _tick_pies(delta: float) -> void:
 		if not is_instance_valid(pie):
 			spent.append(pie)
 			continue
+		var target := int(pie.get_meta("target"))
+		var prey := _kart_of(target) if target != 0 else null
 		var resting := float(pie.get_meta("splat"))
 		if resting > 0.0:
 			resting -= delta
 			pie.set_meta("splat", resting)
+			if prey != null:
+				pie.global_position = prey.global_position + Vector3.UP * 3.0
+			if _camera != null and pie.global_position.distance_squared_to(_camera.global_position) > 0.04:
+				pie.look_at(_camera.global_position, Vector3.UP)
 			if resting <= 0.0:
 				pie.queue_free()
 				spent.append(pie)
 			continue
-		var life := float(pie.get_meta("life")) - delta
+		var age := float(pie.get_meta("age")) + delta
+		pie.set_meta("age", age)
+		var ratio := clampf(age / 8.0, 0.0, 1.0)
 		var vel := pie.get_meta("vel") as Vector3
-		var aim := pie.get_meta("aim") as Vector3
-		var drag := 0.2 + 0.8 * clampf(1.0 - life / 3.2, 0.0, 1.0)
-		vel += aim * 100.0 * delta
-		vel.y += 3.0 * delta
-		vel -= vel * drag * delta
-		pie.position += vel * delta
+		var push := pie.get_meta("aim") as Vector3
+		if prey != null:
+			var gap := pie.global_position.distance_to(prey.global_position)
+			var pace := absf(_speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
+			push = pie.global_position.direction_to(prey.global_position)
+			# The engine pushes much harder when the target is getting away.
+			if gap - 10.0 / 60.0 > float(pie.get_meta("gap")):
+				push *= 150.0 + 150.0 * ratio + pace * (1.0 + ratio) + gap * (1.0 + ratio)
+			else:
+				push *= 10.0 + 10.0 * ratio + pace * (0.5 + 0.5 * ratio) + gap * (0.5 + 0.5 * ratio)
+			pie.set_meta("gap", gap)
+		else:
+			push *= 100.0
+		vel += push * delta
+		vel.y -= _FALL * delta
+		vel -= vel * (0.2 + 0.8 * ratio) * delta
+		var was := pie.global_position
+		var now := was + vel * delta
+		var road := _ground(Vector3(now.x, maxf(was.y, now.y) + 10.0, now.z)).y + 2.0
+		if now.y < road:
+			now.y = road
+			vel.y = 0.0
+		pie.global_position = now
 		pie.rotate_object_local(Vector3.RIGHT, deg_to_rad(float(pie.get_meta("spin")) * delta))
 		pie.set_meta("vel", vel)
-		pie.set_meta("life", life)
-		if life <= 0.0:
-			# The flying pie is already scale 3. This lands it at the splat size of 6.
-			pie.scale = Vector3.ONE * 2.0
-			pie.set_meta("splat", 1.0)
+		# A fast pie covers more than its reach in one step, so check the whole step.
+		if prey != null and Geometry3D.get_closest_point_to_segment(prey.global_position, was, now).distance_to(prey.global_position) < 7.0:
+			_splat(pie)
+			if prey == _kart:
+				_windshield.splat()
+		elif age >= float(pie.get_meta("life")):
+			pie.set_meta("target", 0)
+			_splat(pie)
 	for done in spent:
 		_pies.erase(done)
+
+
+## addSplatEffect. The cream-pie splat faces the camera for a second.
+func _splat(pie: Node3D) -> void:
+	for child in pie.get_children():
+		child.queue_free()
+	var show := _prop(_SPLAT, 1.0)
+	if show != null:
+		pie.add_child(show)
+	pie.set_meta("splat", 1.0)
 
 
 func _drop_anvil() -> void:
@@ -570,38 +759,99 @@ func _end(finished: bool, reason: String) -> void:
 		ToonNet.race_act("finish", {"time": _clock})
 		var place := _RACES.my_place()
 		var waits := 0
-		while place <= 0 and waits < 20 and is_inside_tree():
+		while place <= 0 and waits < 60 and is_inside_tree():
 			await get_tree().create_timer(0.05).timeout
 			place = _RACES.my_place()
 			waits += 1
 		if place <= 0:
 			place = _standing()
-		var racers := 1
-		var listed: Variant = _RACES.mine().get("racers", [])
-		if listed is Array and not (listed as Array).is_empty():
-			racers = (listed as Array).size()
+		var racers: int = _RACES.entered(_RACES.mine())
 		var qualified := _clock <= _RULES.qualifying(track_id)
-		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers)
-	_show_results(result, reason)
-	await get_tree().create_timer(4.0).timeout
-	if is_inside_tree():
-		_leave()
-
-
-func _show_results(result: Dictionary, reason: String) -> void:
+		var row := _RACES.my_finish()
+		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers, int(row.get("bonus", 0)))
+		result["place"] = place
+		result["points"] = row.get("points", [])
+		result["total"] = float(row.get("total", _clock))
+	if not is_inside_tree():
+		return
 	if not reason.is_empty():
 		_hud_note.text = reason
+		await get_tree().create_timer(4.0).timeout
+		if is_inside_tree():
+			_leave()
 		return
-	var qualified := bool(result.get("qualified", false))
-	var line := "Qualified!" if qualified else "Did Not Qualify"
-	var total := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
-	_hud_note.text = "%s\n%s\nDeposit: %d\nWinnings: %d\nBonus: %d\nRace Total: %d" % [
-		line, _RULES.clock(float(result.get("time", _clock))), int(result.get("fee", 0)),
-		int(result.get("winnings", 0)), int(result.get("bonus", 0)), total,
-	]
-	var trophies: Variant = result.get("trophies", [])
-	if trophies is PackedStringArray and not (trophies as PackedStringArray).is_empty():
-		_hud_note.text += "\nTrophies: " + ", ".join(trophies)
+	_show_results(result)
+
+
+## RaceGUI.enableResultMode. The driving display goes away, and the cards stay
+## until the exit button is pressed.
+func _show_results(result: Dictionary) -> void:
+	_hud_root.visible = false
+	_map_line.visible = false
+	var racers: int = _RACES.entered(_RACES.mine())
+	_results = _RESULTS.new()
+	_hud_root.get_parent().add_child(_results)
+	_results.setup(track_id, race_type, racers, result)
+	_results.closed.connect(_after_results)
+	var style := ToonRoster.selected_style()
+	var tickets := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
+	_results.place_racer(ToonNet.peer_id(), int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, result.get("points", []), float(result.get("total", _clock)), true)
+	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_1.ogg")
+
+
+## The others come in while the cards are up.
+func _sync_results(race: Dictionary) -> void:
+	if _results == null or not is_instance_valid(_results):
+		return
+	var listed: Variant = race.get("home", [])
+	if not (listed is Array):
+		return
+	var fee := _RULES.entry_fee(track_id, race_type)
+	for item in listed as Array:
+		if not (item is Dictionary):
+			continue
+		var racer: Dictionary = item
+		if int(racer.get("peer", 0)) == ToonNet.peer_id():
+			continue
+		var place := int(racer.get("place", 0))
+		var seconds := float(racer.get("clock", 0.0))
+		var qualified := seconds <= _RULES.qualifying(track_id)
+		var tickets := 0
+		if qualified:
+			if race_type != _RULES.CIRCUIT:
+				tickets = fee + _RULES.winnings_for(place, _RACES.entered(race), fee, race_type, true)
+			tickets += int(racer.get("bonus", 0))
+		var dressed: Variant = racer.get("style", {})
+		var style: ToonStyle = null
+		if dressed is Dictionary and not (dressed as Dictionary).is_empty():
+			style = ToonStyle.from_dict(dressed)
+		_results.place_racer(int(racer.get("peer", 0)), place, String(racer.get("name", "Toon")), style, seconds, tickets, racer.get("points", []), float(racer.get("total", seconds)), false)
+	if race_type != _RULES.CIRCUIT or not bool(race.get("over", false)):
+		return
+	var final_rows: Array = race.get("final", [])
+	if final_rows.is_empty():
+		_results.leg_over(int(race.get("legs_left", 0)))
+	elif not _paid:
+		_paid = true
+		_results.circuit_over(final_rows, _GARAGE.finish_circuit(_RACES.my_final()))
+
+
+func _after_results() -> void:
+	if race_type == _RULES.CIRCUIT and int(_RACES.mine().get("legs_left", 0)) > 0:
+		ToonNet.race_act("next", {})
+		return
+	_leave()
+
+
+## sendToonsToNextCircuitRace. The district has moved everyone to the next track.
+func _next_leg(race: Dictionary) -> bool:
+	if _moving_on:
+		return true
+	if int(race.get("leg", 0)) <= leg:
+		return false
+	_moving_on = true
+	launch(int(race.get("track", 0)), race_type, int(race.get("laps", lap_total)), return_point, return_heading, int(race.get("leg", 0)))
+	return true
 
 
 func _lift_iris() -> void:
@@ -616,6 +866,15 @@ func _lift_iris() -> void:
 	var fade := create_tween()
 	fade.tween_property(shade, "color:a", 0.0, 0.6)
 	fade.tween_callback(layer.queue_free)
+
+
+## waitingForReady. The countdown starts once everyone has loaded the track.
+func _wait_for_all() -> void:
+	ToonNet.race_act("ready", {})
+	var until := Time.get_ticks_msec() + int((_RULES.READY_WAIT + 5.0) * 1000.0)
+	while is_inside_tree() and String(_RACES.mine().get("phase", "")) == "enter" and Time.get_ticks_msec() < until:
+		_hud_note.text = "Waiting for other players..."
+		await get_tree().process_frame
 
 
 func _countdown() -> void:
@@ -692,10 +951,12 @@ func _build_kart() -> void:
 	_kart = CharacterBody3D.new()
 	_kart.name = "Racer"
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.8, 1.2, 3.2)
-	shape.shape = box
-	shape.position.y = 0.7
+	# The original kart is one ball against the walls. A ball also rolls over
+	# the joins in the road that caught the corners of a box.
+	var ball := SphereShape3D.new()
+	ball.radius = 1.5
+	shape.shape = ball
+	shape.position.y = 1.5
 	_kart.add_child(shape)
 	# Kart.__createLODKart turns the body 180. The bam nose points the other
 	# way, so without this the kart drives hood-first the wrong direction.
@@ -704,7 +965,7 @@ func _build_kart() -> void:
 	_kart.add_child(model)
 	# Kart.baseScale. The exported body is the unscaled bam.
 	_kart.scale = Vector3(2.0, 2.0, 2.0)
-	_kart.floor_snap_length = 0.45
+	_kart.floor_snap_length = 1.5
 	_kart.floor_max_angle = deg_to_rad(50.0)
 	add_child(_kart)
 	_seat_driver()
@@ -791,6 +1052,7 @@ func _place_kart() -> void:
 		# rotation.y points the kart's nose, local -Z, along the racing line.
 		_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
 	_kart.rotation.y = deg_to_rad(_yaw)
+	_good = [_kart.global_position]
 	_aim_camera(0.0, true)
 
 
@@ -873,7 +1135,7 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 	# so the same question mark cannot pay two karts.
 	if not _RACES.mine().is_empty() and pad.has_meta("slot"):
 		pad.visible = false
-		pad.monitoring = false
+		pad.set_deferred("monitoring", false)
 		pad.set_meta("pending", Time.get_ticks_msec())
 		ToonNet.race_act("box", {"slot": int(pad.get_meta("slot"))})
 		_sync_race()
@@ -882,11 +1144,11 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 	_gag = 0
 	_gag_spin = 2.0
 	pad.visible = false
-	pad.monitoring = false
+	pad.set_deferred("monitoring", false)
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
 		if is_instance_valid(pad):
 			pad.visible = true
-			pad.monitoring = true
+			pad.set_deferred("monitoring", true)
 	)
 
 
@@ -992,6 +1254,8 @@ func _build_hud() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_hud_root)
+	_windshield = _WINDSHIELD.new()
+	_hud_root.add_child(_windshield)
 	_map_line = Line2D.new()
 	_map_line.width = 2.0
 	_map_line.default_color = Color.WHITE
@@ -1026,6 +1290,7 @@ func _build_hud() -> void:
 	_hud_wrong.text = "Wrong\nWay!"
 	_hud_wrong.modulate.a = 0.0
 	_hud_note = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
+	_hud_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for lap in lap_total:
 		_lap_mins.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
 		_lap_secs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
@@ -1134,10 +1399,10 @@ func _layout_hud() -> void:
 	_GUI.place(_hud_root.get_node("Panel") as Control, view, -1.13, -0.5, 0.25, 0.25)
 	_GUI.place(_gag_icon, view, -1.13, -0.5, 0.14, 0.14)
 	_GUI.place(_marker, view, -0.8, 0.93, 0.1875, 0.0938)
-	_style_at(_hud_place, view, -1.2, -0.97, 0.35, 0.4, 0.5)
-	_style_at(_hud_suffix, view, -1.05, -0.8, 0.1, 0.3, 0.16)
+	_style_at(_hud_place, view, -1.2, -0.81, 0.35, 0.4, 0.5)
+	_style_at(_hud_suffix, view, -0.98, -0.8, 0.1, 0.3, 0.16)
 	_style_at(_hud_lap, view, 1.1, 0.45, 0.1, 0.4, 0.16)
-	_style_at(_hud_speed, view, 1.2, -0.96, 0.18, 0.4, 0.24)
+	_style_at(_hud_speed, view, 1.2, -0.905, 0.18, 0.4, 0.24)
 	_style_at(_hud_wrong, view, 1.1, 0.85, 0.1, 0.5, 0.28)
 	_style_at(_hud_note, view, 0.0, 0.15, 0.055, 1.6, 0.7)
 	var bar := _bar()
@@ -1268,11 +1533,12 @@ func _send_pose(delta: float) -> void:
 
 func _sync_race() -> void:
 	var race := _RACES.mine()
-	if race.is_empty():
+	if race.is_empty() or _next_leg(race):
 		return
 	_apply_events(race)
 	_apply_loot(race)
 	_apply_boxes(race)
+	_sync_results(race)
 
 
 func _apply_events(race: Dictionary) -> void:
@@ -1292,16 +1558,24 @@ func _apply_events(race: Dictionary) -> void:
 		var target := int(event.get("target", 0))
 		var at := Vector3(float(event.get("x", 0.0)), float(event.get("y", 0.0)), float(event.get("z", 0.0)))
 		if gag == _RULES.BANANA:
-			_drop_peel(at, true, owner)
+			_drop_peel(at, true, owner, seq)
+		elif gag == _RULES.SLIP:
+			_clear_peel(target)
+			var slid := _remotes.get(owner) as Node3D
+			if slid != null:
+				slid.set_meta("spin", _SPIN_TIME)
 		elif gag == _RULES.PIE:
-			if owner == ToonNet.peer_id():
-				_shoot_pie()
-			elif target == ToonNet.peer_id():
-				_spin = 1.4
+			_shoot_pie(owner, target)
 		elif gag == _RULES.ANVIL and target == ToonNet.peer_id():
 			_drop_anvil()
 		elif gag == _RULES.ANVIL:
 			_anvil_remote(target)
+
+
+func _clear_peel(seq: int) -> void:
+	for child in get_children():
+		if child is Area3D and int(child.get_meta("seq", 0)) == seq and seq > 0:
+			child.queue_free()
 
 
 func _apply_loot(race: Dictionary) -> void:
@@ -1344,7 +1618,7 @@ func _apply_boxes(race: Dictionary) -> void:
 		if not hidden:
 			pad.set_meta("pending", 0)
 		pad.visible = not hidden
-		pad.monitoring = not hidden
+		pad.set_deferred("monitoring", not hidden)
 
 
 func _sync_remotes(delta: float) -> void:
@@ -1440,6 +1714,12 @@ func _follow_remote(show: Node3D, racer: Dictionary, slot: int, delta: float) ->
 	if driver != null:
 		driver.pose_synced_loop("sit")
 	_tick_remote_flat(show, delta)
+	show.set_meta("speed", float(racer.get("speed", 0.0)))
+	var sliding := float(show.get_meta("spin", 0.0))
+	if sliding > 0.0:
+		sliding = maxf(sliding - delta, 0.0)
+		show.set_meta("spin", sliding)
+		_turn_model(show, sliding)
 	var spot := Vector3(float(racer.get("x", 0.0)), float(racer.get("y", 0.0)), float(racer.get("z", 0.0)))
 	var parked := spot.length_squared() < 4.0 and float(racer.get("along", 0.0)) <= 0.0
 	if parked:
@@ -1447,6 +1727,8 @@ func _follow_remote(show: Node3D, racer: Dictionary, slot: int, delta: float) ->
 			var grid := _grid_start(slot)
 			if grid != Vector3.INF:
 				show.global_position = grid
+			# On the grid everyone faces up the road.
+			show.rotation.y = deg_to_rad(_yaw)
 			show.set_meta("parked", true)
 		return
 	if not bool(show.get_meta("got", false)):
@@ -1480,7 +1762,7 @@ func _tick_remote_flat(show: Node3D, delta: float) -> void:
 		return
 	flat += delta
 	show.set_meta("flat", flat)
-	var weight := show.get_meta("anvil") as Node3D
+	var weight: Node3D = show.get_meta("anvil") as Node3D if show.has_meta("anvil") else null
 	var body := show.get_node_or_null("Kart") as Node3D
 	if weight != null and is_instance_valid(weight):
 		weight.position.y = lerpf(50.0, 0.6, clampf(flat / 1.0, 0.0, 1.0))
@@ -1488,7 +1770,7 @@ func _tick_remote_flat(show: Node3D, delta: float) -> void:
 			weight.scale.y = lerpf(9.0, 4.0, clampf((flat - 1.0) / 0.2, 0.0, 1.0))
 		if flat >= 1.2:
 			weight.queue_free()
-			show.set_meta("anvil", null)
+			show.remove_meta("anvil")
 	if body != null and flat >= 0.92 and flat < 1.7:
 		body.scale = Vector3(1.0, 0.1, 1.0)
 	elif body != null and flat >= 1.7 and flat < 2.0:
@@ -1619,7 +1901,15 @@ func _leave_early() -> void:
 	_leave()
 
 
+## Any other way off the track, such as a teleport, still has to free the
+## racers who are waiting on this one.
+func _exit_tree() -> void:
+	if not _moving_on and not _gone:
+		ToonNet.race_act("exit", {})
+
+
 func _leave() -> void:
+	_gone = true
 	ToonNet.race_act("exit", {})
 	var pads = load("res://scenes/racing/speedway_racing.gd")
 	pads.park_return(return_point, return_heading)

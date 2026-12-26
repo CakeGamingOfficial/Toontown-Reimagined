@@ -9,8 +9,10 @@ extends Control
 signal tab_ready(icon: Texture2D)
 
 const _SLOTS := 16
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _CARD := "res://assets/minigames/playing_card.glb"
+const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
 const _DNA := "res://scenes/shticker/sos_dna.json"
 const _MINNIE := preload("res://assets/gui/picnic/MinnieFont.ttf")
 const _INK := Color(0.3, 0.25, 0.2, 1)
@@ -36,6 +38,10 @@ var _dna: Dictionary = {}
 var _portraits: Dictionary = {}
 var _baking: Dictionary = {}
 var _page := Vector2.ZERO
+## The Prototypes held, under the cards. The battle page has its own.
+var _shelf: Array[Control] = []
+var _shelf_text: Array[Label] = []
+var _shelf_title: Label
 
 
 func _ready() -> void:
@@ -95,6 +101,7 @@ func _ready() -> void:
 		_stars.append(stars)
 	_load_dna()
 	_bake_plates()
+	_make_shelf()
 
 
 func layout(page_size: Vector2) -> void:
@@ -102,37 +109,83 @@ func layout(page_size: Vector2) -> void:
 	if _slots.size() < _SLOTS:
 		return
 	var title_h := page_size.y * 0.1
-	var card_h := (page_size.y - title_h) * 0.22
+	var card_h := (page_size.y - title_h) * 0.188
 	var card_w := card_h * (4.55 / 3.32)
 	var gap_x := card_w * 0.08
 	var gap_y := card_h * 0.06
 	var grid := Vector2(card_w * 4.0 + gap_x * 3.0, card_h * 4.0 + gap_y * 3.0)
-	var origin := Vector2((page_size.x - grid.x) * 0.5, title_h + (page_size.y - title_h - grid.y) * 0.35)
+	var origin := Vector2((page_size.x - grid.x) * 0.5, title_h + (page_size.y - title_h - grid.y) * 0.04)
 	for index in _SLOTS:
 		var card := _slots[index]
 		var col := index % 4
 		var row := int(index / 4)
 		card.position = origin + Vector2(float(col) * (card_w + gap_x), float(row) * (card_h + gap_y))
-		card.size = Vector2(card_w, card_h)
-		_backs[index].position = Vector2.ZERO
-		_backs[index].size = card.size
-		_fronts[index].position = Vector2.ZERO
-		_fronts[index].size = card.size
-		_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
-		_place_label(_names[index], card.size, 0.06, 0.58, 0.88, 0.16, int(card_h * 0.11))
-		_place_label(_counts[index], card.size, 0.06, 0.74, 0.88, 0.12, int(card_h * 0.1))
-		var head_side := card_h * 0.34
-		_heads[index].size = Vector2(head_side, head_side)
-		_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.22)
-		var radius := card_h * 0.045
-		var stars: Array = _stars[index]
-		for star_index in stars.size():
-			var mark := stars[star_index] as Polygon2D
-			mark.polygon = _star_points(radius)
-			# name_star sits at x = 1.1 - i * 0.24, z = -1.2, on a card 4.55 by 3.32.
-			var local_x := (1.1 - float(star_index) * 0.24) / 4.55
-			var local_z := -1.2 / 3.32
-			mark.position = Vector2(card_w * (0.5 + local_x), card_h * (0.5 - local_z))
+		_fit_card(index, card_w, card_h)
+	var under := origin.y + grid.y + gap_y
+	_place_shelf(Rect2(page_size.x * 0.03, under, page_size.x * 0.94, page_size.y - under))
+
+
+func _make_shelf() -> void:
+	_shelf_title = _label("")
+	add_child(_shelf_title)
+	for which: int in _LAB.COUNT:
+		var spot := TextureRect.new()
+		spot.texture = _LAB.icon(which)
+		spot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spot.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(spot)
+		_shelf.append(spot)
+		var text := _label("")
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		add_child(text)
+		_shelf_text.append(text)
+
+
+func _place_shelf(area: Rect2) -> void:
+	var held: PackedInt32Array = _REWARDS.prototypes()
+	_shelf_title.text = "Prototypes  %d of %d" % [_REWARDS.prototype_count(), _LAB.MOST]
+	_shelf_title.position = area.position
+	_shelf_title.size = Vector2(area.size.x, area.size.y * 0.24)
+	_shelf_title.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.19), 8))
+	var share := area.size.x / float(_LAB.COUNT)
+	var tall := area.size.y * 0.72
+	for which: int in _LAB.COUNT:
+		var left := area.position.x + share * float(which)
+		_shelf[which].position = Vector2(left, area.position.y + area.size.y * 0.27)
+		_shelf[which].size = Vector2(tall, tall)
+		_shelf[which].modulate = Color.WHITE if held[which] > 0 else Color(0.35, 0.35, 0.4, 0.45)
+		var text := _shelf_text[which]
+		text.text = "%s x%d\n%s" % [_LAB.NAMES[which], held[which], _LAB.WHAT[which]]
+		text.position = Vector2(left + tall * 1.05, _shelf[which].position.y)
+		text.size = Vector2(share - tall * 1.12, tall)
+		text.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.145), 8))
+
+
+func _fit_card(index: int, card_w: float, card_h: float) -> void:
+	var card := _slots[index]
+	card.size = Vector2(card_w, card_h)
+	_backs[index].position = Vector2.ZERO
+	_backs[index].size = card.size
+	_fronts[index].position = Vector2.ZERO
+	_fronts[index].size = card.size
+	_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
+	# NPCFriendCard. The name sits on z -0.45, the count on z -0.9, and the
+	# stars are a row of their own below both.
+	_place_label(_names[index], card.size, 0.06, 0.53, 0.88, 0.14, int(card_h * 0.11))
+	_place_label(_counts[index], card.size, 0.06, 0.67, 0.88, 0.12, int(card_h * 0.1))
+	var head_side := card_h * 0.34
+	_heads[index].size = Vector2(head_side, head_side)
+	_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.19)
+	var radius := card_h * 0.045
+	var stars: Array = _stars[index]
+	for star_index in stars.size():
+		var mark := stars[star_index] as Polygon2D
+		mark.polygon = _star_points(radius)
+		# name_star sits at x = 1.1 - i * 0.24, z = -1.2, on a card 4.55 by 3.32.
+		var local_x := (1.1 - float(star_index) * 0.24) / 4.55
+		var local_z := -1.2 / 3.32
+		mark.position = Vector2(card_w * (0.5 + local_x), card_h * (0.5 - local_z))
 
 
 func refresh() -> void:
@@ -344,7 +397,7 @@ func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
-	port.size = Vector2i(300, 220)
+	port.size = Vector2i(600, 440)
 	port.gui_disable_input = true
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(port)
@@ -364,13 +417,27 @@ func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
 	key.rotation_degrees = Vector3(-50.0, 20.0, 0.0)
 	stage.add_child(key)
 	var holder := Node3D.new()
-	# Pitch +90 faces card_back at a camera on +Z. Pitch -90 faces card_front.
-	holder.rotation_degrees.x = 90.0 if back else -90.0
+	# The model stands upright, so card_front already faces a camera on +Z and
+	# half a turn shows card_back. A pitch of 90 is edge on and draws nothing.
+	holder.rotation_degrees.y = 180.0 if back else 0.0
 	stage.add_child(holder)
 	var model := packed.instantiate() as Node3D
 	holder.add_child(model)
 	model.scale = Vector3(0.7, 0.7, 0.7)
 	model.rotate_object_local(Vector3.UP, PI)
+	var logo := model.find_child("logo", true, false) as MeshInstance3D
+	if logo != null and logo.mesh != null:
+		var skin := StandardMaterial3D.new()
+		skin.albedo_texture = _LOGO
+		skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		logo.material_override = skin
+		# The quad is wider than it is tall and this logo is square, with an
+		# empty border that may hang past the card.
+		var span := logo.mesh.get_aabb().size
+		if span.x > 0.01 and span.z > 0.01:
+			logo.scale = Vector3(3.7 / span.x, 1.0, 3.7 / span.z)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 2.7
@@ -389,7 +456,11 @@ func _copy_plate(port: SubViewport) -> Texture2D:
 	var image := port.get_texture().get_image()
 	if image == null or image.is_empty():
 		return null
-	return ImageTexture.create_from_image(image)
+	# Trim the empty edge so the card fills its slot.
+	var used := image.get_used_rect()
+	if used.size.x < 2 or used.size.y < 2:
+		return null
+	return ImageTexture.create_from_image(image.get_region(used))
 
 
 func _load_dna() -> void:
@@ -414,6 +485,7 @@ func _label(text: String) -> Label:
 func _place_label(label: Label, card: Vector2, x: float, y: float, width: float, height: float, px: int) -> void:
 	label.position = Vector2(card.x * x, card.y * y)
 	label.size = Vector2(card.x * width, card.y * height)
+	ToonGui.settle(label, Vector2(card.x * width, card.y * height))
 	label.add_theme_font_size_override("font_size", maxi(px, 8))
 	label.add_theme_color_override("font_color", _INK)
 

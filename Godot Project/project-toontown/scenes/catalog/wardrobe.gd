@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
 const _ARROW := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleArrowUp.png")
@@ -35,6 +36,8 @@ var _bottoms: Array[Dictionary] = []
 var _top := 0
 var _bottom := 0
 var _kept := false
+## In a friend's house the clothes can be tried on, not worn home.
+var trying := false
 var _shirt_name: Label
 var _bottom_name: Label
 var _top_left: BaseButton
@@ -163,6 +166,7 @@ func _layout() -> void:
 			var px_scale: float = child.get_meta("px", 0.069)
 			var px := maxi(int(px_scale * view.y * 0.5), 8)
 			ToonGui.style_label(child, ink, px, shadow, maxi(int(px / 10.0), 1))
+	_UI.grow_screen(self, view, _UI.used_area(get_children().filter(func(part: Node) -> bool: return part.has_meta("at"))))
 	_seat_spinners()
 
 
@@ -266,7 +270,7 @@ func _seat_spinners() -> void:
 func _pin(button: Control, center: Vector2, box: float) -> void:
 	button.size = Vector2(box, box)
 	button.pivot_offset = button.size * 0.5
-	button.global_position = center - button.size * 0.5
+	button.global_position = center - button.size * scale * 0.5
 
 
 func _arrow(x: float, z: float, flip: bool, action: Callable) -> BaseButton:
@@ -481,6 +485,9 @@ func _wear(item: Dictionary) -> void:
 
 
 func _done() -> void:
+	if trying:
+		_cancel()
+		return
 	var shirt: Dictionary = _tops[_top] if _top >= 0 and _top < _tops.size() else {}
 	var bottom: Dictionary = _bottoms[_bottom] if _bottom >= 0 and _bottom < _bottoms.size() else {}
 	_CLOSET.wear_outfit(_style, shirt, bottom)

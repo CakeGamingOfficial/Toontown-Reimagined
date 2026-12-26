@@ -398,7 +398,7 @@ func _open_trip(district: int, entrance: int, peers: Array) -> int:
 		"district": district,
 		"entrance": entrance,
 		"peers": riders,
-		"rows": _roll_factory(trip),
+		"rows": _roll_factory(trip, riders.size()),
 		"barrels": [],
 		"crates": {},
 		"goons": [],
@@ -630,6 +630,8 @@ func _find(trip: int, cog_id: int) -> Dictionary:
 
 func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 	var spec: Dictionary = row.get("cog", {})
+	# The line is the battle cell. The face-off still starts where the suit is standing.
+	var stood := _cog_stand(int(row.get("do_id", 0)), origin)
 	return {
 		"id": int(row.get("do_id", 0)),
 		"code": String(spec.get("code", "")),
@@ -640,11 +642,24 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"height": float(spec.get("height", 4.0)),
 		"skeleton": bool(spec.get("skeleton", false)),
 		"boss": bool(spec.get("boss", false)),
-		"pos": [origin.x, origin.y, origin.z],
+		"pos": [stood.x, stood.y, stood.z],
 	}
 
 
-func _roll_factory(trip: int) -> Array:
+func _cog_stand(cog_id: int, fallback: Vector3) -> Vector3:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null:
+		return fallback
+	var suits := tree.current_scene.get_node_or_null("StreetSuits")
+	if suits == null:
+		return fallback
+	for child in suits.get_children():
+		if child is Node3D and int(child.get_meta("do_id", 0)) == cog_id:
+			return (child as Node3D).global_position
+	return fallback
+
+
+func _roll_factory(trip: int, toons: int) -> Array:
 	var catalog := _read_json(_CATALOG)
 	var data := _read_json(_LIST)
 	var by_code := {}
@@ -660,6 +675,7 @@ func _roll_factory(trip: int) -> Array:
 		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1)
 		if suit.is_empty():
 			continue
+		suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
 		suit["parent"] = int(spec.get("parent", 0))
 		suit["pos"] = spec.get("pos", [0.0, 0.0, 0.0])
 		suit["h"] = float(spec.get("h", 0.0))

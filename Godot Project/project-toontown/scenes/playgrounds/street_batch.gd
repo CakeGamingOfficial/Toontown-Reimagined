@@ -1,9 +1,10 @@
 extends RefCounted
 
 ## The original street stashes every visgroup except the blocks listed for the
-## floor under the avatar. Those blocks, including the shops, are drawn as one
-## surface per texture. A takeover pulls that shop back out so it can still
-## squish. Swinging doors, closed door pictures, and signs stay on their block.
+## floor under the avatar. Shops in those blocks are drawn as one surface per
+## texture. A takeover pulls that shop back out so it can still squish.
+## The pavement stays on the visgroup, so stashing the block hides its street.
+## Swinging doors, closed door pictures, and signs stay on their block.
 
 class Bucket extends RefCounted:
 	var material: Material
@@ -25,6 +26,37 @@ static var _batch_serial := 0
 
 static func apply(root: Node) -> void:
 	_walk(root, root)
+
+
+## One visgroup per slice, so opening a street does not build every block
+## on the same frame. pump_zones returns true while work is left.
+static func queue_zones(root: Node) -> int:
+	var zones: Array[Node3D] = []
+	_queue_zones(root, zones)
+	root.set_meta("batch_queue", zones)
+	return zones.size()
+
+
+static func pump_zones(root: Node, budget_usec: int) -> bool:
+	var queued: Variant = root.get_meta("batch_queue", [])
+	if not (queued is Array):
+		return false
+	var zones: Array = queued
+	var started := Time.get_ticks_usec()
+	while not zones.is_empty() and Time.get_ticks_usec() - started < budget_usec:
+		var zone: Variant = zones.pop_back()
+		if is_instance_valid(zone):
+			_batch(zone as Node3D, root)
+	root.set_meta("batch_queue", zones)
+	return not zones.is_empty()
+
+
+static func _queue_zones(node: Node, zones: Array[Node3D]) -> void:
+	if _is_zone(node):
+		zones.append(node as Node3D)
+		return
+	for child in node.get_children():
+		_queue_zones(child, zones)
 
 
 static func apply_flat(root: Node3D) -> void:
@@ -123,7 +155,72 @@ static func apply_visible(host: Node, zone_name: String, zone_nodes: Dictionary,
 			if not previous.has(zone_key) and zone_nodes.has(zone_key):
 				_show_zone(zone_nodes[zone_key] as Node, true)
 	host.set_meta("street_shown", shown)
+	host.set_meta("street_current", zone_name)
 	show_zones(host, zone_name, _shown_nodes(zone_nodes, zones, zone_name))
+
+
+## The zone under the toon is drawn immediately. The others are folded while
+## the toon stands there, closest first, so the next step does not build them.
+static func warm(host: Node, around: Vector2 = Vector2(INF, INF)) -> void:
+	if Engine.is_editor_hint():
+		return
+	var geom := _geometry(host)
+	if geom == null:
+		return
+	var zone_nodes: Dictionary = geom.get_meta("street_zone_nodes", {})
+	var zones: Dictionary = geom.get_meta("street_zones", {})
+	if zone_nodes.is_empty() or zones.is_empty():
+		return
+	var gen := int(geom.get_meta("fold_gen", 0))
+	if int(geom.get_meta("street_warm_gen", -1)) == gen:
+		return
+	var views: Dictionary = geom.get_meta("street_views", {})
+	var gens: Dictionary = geom.get_meta("street_view_gen", {})
+	var best := ""
+	var best_distance := INF
+	for zone_name in zones:
+		var key := String(zone_name)
+		if int(gens.get(key, -1)) == gen and views.has(key):
+			continue
+		var distance := 0.0
+		if not is_inf(around.x):
+			distance = _zone_distance(zones[key], around)
+		if distance < best_distance:
+			best_distance = distance
+			best = key
+	if best.is_empty():
+		geom.set_meta("street_warm_gen", gen)
+		return
+	var nodes := _shown_nodes(zone_nodes, zones, best)
+	if _has_cached_verts(nodes) or _has_folded(nodes):
+		_view_meshes(geom, best, nodes, gen)
+		return
+	views = geom.get_meta("street_views", {})
+	gens = geom.get_meta("street_view_gen", {})
+	views[best] = []
+	gens[best] = gen
+	geom.set_meta("street_views", views)
+	geom.set_meta("street_view_gen", gens)
+
+
+static func _zone_distance(zone: Variant, around: Vector2) -> float:
+	if not (zone is Dictionary):
+		return INF
+	var record: Dictionary = zone
+	var polygons: Array = record.get("polygons", [])
+	var best := INF
+	for polygon in polygons:
+		if not (polygon is PackedVector2Array):
+			continue
+		var ring: PackedVector2Array = polygon
+		if ring.is_empty():
+			continue
+		var center := Vector2.ZERO
+		for vertex in ring:
+			center += vertex
+		center /= float(ring.size())
+		best = minf(best, center.distance_squared_to(around))
+	return best
 
 
 static func show_zones(host: Node, zone_name: String, zones: Array[Node3D]) -> void:
@@ -144,6 +241,23 @@ static func show_zones(host: Node, zone_name: String, zones: Array[Node3D]) -> v
 	_use_meshes(live, meshes)
 	live.set_meta("shown", zone_name)
 	live.set_meta("fold_gen", gen)
+
+
+## Folding finishes after the first visibility pass, and the street floor is
+## added then. Drop the remembered body list so the new floor is included.
+static func resync_solids(root: Node) -> void:
+	_resync_solids(root)
+
+
+static func _resync_solids(node: Node) -> void:
+	if _is_zone(node):
+		var zone := node as Node3D
+		if zone.has_meta("street_bodies"):
+			zone.remove_meta("street_bodies")
+		set_solid(zone, zone.visible)
+		return
+	for child in node.get_children():
+		_resync_solids(child)
 
 
 static func set_solid(zone: Node, shown: bool) -> void:
@@ -218,6 +332,40 @@ static func _walk(node: Node, root: Node) -> void:
 		_walk(child, root)
 
 
+static func _present_if_shown(root: Node, zone: Node3D) -> void:
+	var host := root.get_parent()
+	if host == null or not (root is Node3D):
+		return
+	var current := String(host.get_meta("street_current", ""))
+	if current.is_empty():
+		return
+	var geom := root as Node3D
+	var zone_nodes: Dictionary = geom.get_meta("street_zone_nodes", {})
+	var zones: Dictionary = geom.get_meta("street_zones", {})
+	if zone_nodes.is_empty():
+		return
+	var nodes := _shown_nodes(zone_nodes, zones, current)
+	var included := false
+	for node in nodes:
+		if node == zone:
+			included = true
+			break
+	if not included:
+		return
+	var views: Dictionary = geom.get_meta("street_views", {})
+	var gens: Dictionary = geom.get_meta("street_view_gen", {})
+	if views.has(current):
+		views.erase(current)
+		geom.set_meta("street_views", views)
+	if gens.has(current):
+		gens.erase(current)
+		geom.set_meta("street_view_gen", gens)
+	var live := geom.get_node_or_null("StreetVisible") as Node3D
+	if live != null:
+		live.set_meta("fold_gen", -1)
+	show_zones(host, current, nodes)
+
+
 static func _is_zone(node: Node) -> bool:
 	if not (node is Node3D):
 		return false
@@ -234,7 +382,12 @@ static func _batch(zone: Node3D, root: Node) -> void:
 		shape.set_faces(job.faces)
 		var body := StaticBody3D.new()
 		body.name = "ZoneSolid"
-		body.collision_layer = 0
+		# Match the block's visibility. The vis pass often runs before this
+		# body exists, and it does not come back, so a hidden block must not
+		# start solid and a shown block must not start hollow.
+		body.collision_layer = 1 if zone.visible else 0
+		if zone.has_meta("street_bodies"):
+			zone.remove_meta("street_bodies")
 		var collision := CollisionShape3D.new()
 		collision.shape = shape
 		body.add_child(collision)
@@ -254,6 +407,9 @@ static func _batch(zone: Node3D, root: Node) -> void:
 	_thicken_walls(taken)
 	for mesh in taken:
 		mesh.mesh = null
+	# The vis pass often runs before any block is folded, so this null used to
+	# leave the sidewalk with nothing to draw. Rebuild the block the toon is in.
+	_present_if_shown(root, zone)
 
 
 static func _collect(node: Node, zone: Node3D, into_zone: Transform3D, job: Job, taken: Array[MeshInstance3D]) -> void:
@@ -281,6 +437,10 @@ static func _collect(node: Node, zone: Node3D, into_zone: Transform3D, job: Job,
 		_flatten_landmark(node as Node3D)
 		return
 	if node != zone and _leave_alone(String(node.name)):
+		return
+	# The farm barn tunnel is 1.7 million triangles and has walls of its own.
+	# Folding it held Sleep Street still for eight seconds on the way in.
+	if node != zone and node.has_meta("no_solid"):
 		return
 	if node is MeshInstance3D and node != zone:
 		var mesh := node as MeshInstance3D
@@ -460,8 +620,22 @@ static func _add_landmark_solid(landmark: Node3D, faces: PackedVector3Array) -> 
 	landmark.add_child(body)
 
 
+static func _street_group(lowered: String) -> bool:
+	if not lowered.begins_with("streets"):
+		return false
+	var tail := lowered.substr(7)
+	return tail.is_empty() or tail.is_valid_int()
+
+
 static func _leave_alone(node_name: String) -> bool:
 	var lowered := node_name.to_lower()
+	# Street.doEnterZone stashes the whole visgroup. The pavement has to stay
+	# inside it. Folding the street out left the trees and hydrants on the
+	# sky, because that group's ground was no longer drawn with the block.
+	# The importer numbers duplicate names, so the groups are streets, streets2,
+	# streets3, and so on. Only the first one used to stay with its block.
+	if _street_group(lowered):
+		return true
 	if _landmark(lowered):
 		return true
 	# A prop shadow is a soft card. Folding it into the shop and then laying the
@@ -481,7 +655,12 @@ static func _take(mesh: MeshInstance3D, into_zone: Transform3D, job: Job, all_fa
 	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
 		return false
 	for surface in mesh.mesh.get_surface_count():
-		if mesh.mesh.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+		# Floor cards are QuadMesh. surface_get_primitive_type exists only on ArrayMesh.
+		# A primitive mesh is already triangles.
+		if mesh.mesh is ArrayMesh:
+			if (mesh.mesh as ArrayMesh).surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+				return false
+		elif not mesh.mesh is PrimitiveMesh:
 			return false
 		var arrays: Array = mesh.mesh.surface_get_arrays(surface)
 		var verts: Variant = arrays[Mesh.ARRAY_VERTEX]
@@ -812,7 +991,10 @@ static func _view_meshes(geom: Node3D, zone_name: String, zones: Array[Node3D], 
 	var views: Dictionary = geom.get_meta("street_views", {})
 	var gens: Dictionary = geom.get_meta("street_view_gen", {})
 	if int(gens.get(zone_name, -1)) == gen and views.has(zone_name):
-		return views[zone_name]
+		var cached: Array = views[zone_name]
+		# An early pass can remember an empty draw from before the fold.
+		if not cached.is_empty() or not _has_cached_verts(zones):
+			return cached
 	var meshes := _build_meshes(zones)
 	views[zone_name] = meshes
 	gens[zone_name] = gen

@@ -42,6 +42,8 @@ var _exit: TextureButton
 var _clock: Label3D
 var _held := false
 var _asked := -1
+## The toon came back beside a cart. They have to walk away before it takes them again.
+var _fresh := true
 var _switching := false
 var _phase := ""
 var _age := 0.0
@@ -132,6 +134,10 @@ func _try_join() -> void:
 		if offset.length() < gap:
 			gap = offset.length()
 			best = index
+	if _fresh:
+		_fresh = false
+		_asked = best
+		return
 	if best < 0:
 		_asked = -1
 		return
@@ -157,6 +163,7 @@ func _ride(seat: int, delta: float) -> void:
 		_exit.visible = true
 		_place_hop()
 	_cam_blend = minf(_cam_blend + delta / _BOARD_CAM, 1.0)
+	_show_sign(_kart_node(seat), false)
 	_show_clock(_kart_node(seat), _wait(seat))
 
 
@@ -256,6 +263,14 @@ func _fly_out(delta: float) -> void:
 	_let_go()
 
 
+func _show_sign(kart: Node3D, on: bool) -> void:
+	if kart == null:
+		return
+	var label := kart.get_node_or_null("Course") as Label3D
+	if label != null:
+		label.visible = on
+
+
 func _let_go() -> void:
 	if _exit != null:
 		_exit.visible = false
@@ -264,6 +279,9 @@ func _let_go() -> void:
 	if not _held:
 		return
 	_held = false
+	# The course name is hidden in the boarding shot, where it covered the clock.
+	for kart in _karts:
+		_show_sign(kart, true)
 	_host.set("_locked", false)
 
 
@@ -272,6 +290,15 @@ func _go(game: Dictionary) -> void:
 	var body := _host.get("_body") as Node3D
 	var point := body.global_position if body != null else Vector3.ZERO
 	var heading := float(_host.get("_heading"))
+	# Come back standing beside the cart, not in the seat.
+	var kart := _kart_node(_kart_i)
+	if kart != null:
+		point = _exit_point(kart, _seat_i)
+		# Facing the cart. The camera sits behind the toon, and the other way
+		# round it started inside the cart.
+		var toward := kart.global_position - point
+		toward.y = 0.0
+		heading = _heading_of(toward)
 	queue_drop(point, heading)
 	var arrival := load("res://scenes/playgrounds/playground_toon.gd")
 	arrival.teleport_in = true
@@ -306,10 +333,11 @@ func _wait(published_index: int) -> float:
 
 func _sign(kart: Node3D, title: String) -> void:
 	var label := Label3D.new()
+	label.name = "Course"
 	label.text = title
 	label.font = ToonGui.sign_font()
 	label.font_size = 48
-	label.pixel_size = 0.04
+	label.pixel_size = 0.026
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(0.15, 0.35, 0.15)
 	label.outline_modulate = Color(0.95, 0.95, 0.8)
@@ -382,9 +410,10 @@ func _get_off() -> void:
 	_from = body.global_position if body != null else _to
 	_to = _exit_point(kart, _seat_i)
 	_head_from = float(_host.get("_heading"))
-	var away := _to - _from
-	away.y = 0.0
-	_head_to = _heading_of(away) if away.length_squared() > 0.04 else _head_from
+	# Land facing the cart, so the camera behind the toon is not inside it.
+	var toward := _from - _to
+	toward.y = 0.0
+	_head_to = _heading_of(toward) if toward.length_squared() > 0.04 else _head_from
 	_age = 0.0
 	_phase = "out"
 	if _exit != null:

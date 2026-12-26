@@ -34,7 +34,7 @@ const _CLOSED := preload("res://assets/gui/tutorial/book/BookIcon_CLSD.png")
 const _OPEN_ICON := preload("res://assets/gui/tutorial/book/BookIcon_OPEN.png")
 const _HOVER := preload("res://assets/gui/tutorial/book/BookIcon_RLVR.png")
 const _ARROW := preload("res://assets/gui/tutorial/book/arrow_button.png")
-const _MAP := preload("res://assets/gui/tutorial/book/toontown_map.jpg")
+const _MAP := preload("res://assets/gui/tutorial/book/toontown_map_farm.png")
 const _CLOUD := preload("res://assets/gui/tutorial/book/cloud.png")
 const _JAR := preload("res://assets/gui/tutorial/book/jar.png")
 const _PILL := preload("res://assets/toons/gui/QuitBtn_UP.png")
@@ -49,6 +49,7 @@ const _CANCEL_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _CANCEL_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 ## BookIcon_CLSD is 102 by 72. The original button is a square card, so the icon is stretched taller.
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
@@ -130,17 +131,19 @@ const _EVENTS_PAGE := preload("res://scenes/shticker/events_page.gd")
 const _DEVELOPER_PAGE := preload("res://scenes/shticker/developer_page.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _TRIP := preload("res://scenes/quests/task_trip.gd")
 const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 
 const _HOODS: Array[int] = [
-	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000,
+	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000, 7000,
 ]
 const _HOOD_NAMES: PackedStringArray = [
 	"Donald's Dock", "Toontown Central", "The Brrrgh", "Minnie's Melodyland",
 	"Daisy Gardens", "Chip 'n Dale's Acorn Acres", "Goofy Speedway", "Donald's Dreamland",
-	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ",
+	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ", "Funny Farm",
 ]
 # Fractions of the map picture. MapPage leaves the name blank until the pointer
 # is over that playground.
@@ -157,6 +160,7 @@ const _HOOD_HIT: Array[Rect2] = [
 	Rect2(0.02, 0.68, 0.16, 0.26),
 	Rect2(0.02, 0.04, 0.22, 0.22),
 	Rect2(0.78, 0.04, 0.18, 0.20),
+	Rect2(0.13, 0.245, 0.23, 0.13),
 ]
 
 var _tasks: ToonTasks
@@ -296,6 +300,17 @@ func arm_close() -> void:
 
 func is_open() -> bool:
 	return _open
+
+
+## The corner book stays off during a fight, then comes back if the toon has it.
+func set_corner_button(shown: bool) -> void:
+	if not shown:
+		close()
+		if _button != null:
+			_button.visible = false
+		return
+	if _button != null and _tasks != null and _tasks.book_ready() and not _open:
+		_button.visible = true
 
 
 ## InventoryHotkey is Home, QuestsHotkey is End. The page stays up only while the key is held.
@@ -1169,6 +1184,11 @@ func _refresh_map() -> void:
 		if lines.size() > 1:
 			place = lines[1]
 		_here.text = "You are in: %s\n%s" % [lines[0], place]
+	var visiting: bool = _VISIT.visiting() and _VISIT.is_home(scene_path)
+	if visiting:
+		_here.text = "You are at %s estate" % _VISIT.possessive(_VISIT.owner_name())
+	elif _VISIT.is_home(scene_path):
+		_here.text = "You are at\nyour estate"
 	for index in _HOODS.size():
 		var seen := _HOODS[index] == 2000 or (_tasks != null and _tasks.has_visited(_HOODS[index]))
 		_hood_labels[index].visible = false
@@ -1193,7 +1213,8 @@ func _refresh_map() -> void:
 		back_caption.text = "Back to Cog Headquarters"
 	else:
 		back_caption.text = "Back to Playground"
-	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and not at_home
+	_fit_pill(_go_back)
+	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and (visiting or not at_home)
 
 
 func _fill_tasks() -> void:
@@ -1222,7 +1243,45 @@ func _fill_tasks() -> void:
 			poster.allow_track()
 			poster.track_pressed.connect(_pick_task)
 			poster.show_tracked(int(task.get("id", 0)) == _tracked_id(cards))
+			_offer_trip(poster, task)
 	_layout_tasks(sheet.size)
+
+
+## A task with somebody to see gets a Teleport button, paid in jellybeans.
+func _offer_trip(poster: QuestPoster, task: Dictionary) -> void:
+	var scene := get_tree().current_scene
+	if _guided or scene == null or (_loadout != null and _loadout.hp < 1):
+		return
+	var arrival := scene.get_node_or_null("PlaygroundToon")
+	if arrival == null or not arrival.has_method("teleport_to_task"):
+		return
+	var trip: Dictionary = _TRIP.plan(task, scene.scene_file_path, _tasks)
+	if trip.is_empty():
+		return
+	poster.offer_trip(_pill("Teleport"), int(trip["cost"]), _beans_held() >= int(trip["cost"]))
+	poster.trip_pressed.connect(_ask_trip.bind(trip))
+
+
+## The jar pays first, then the bank and the vault.
+func _beans_held() -> int:
+	return _BEANS.pouch() + _BEANS.bank() + _BEANS.vault()
+
+
+func _ask_trip(trip: Dictionary) -> void:
+	var cost := int(trip["cost"])
+	if _beans_held() < cost:
+		_ask_confirm("You need %d jellybeans to teleport. You have %d." % [cost, _beans_held()], Callable())
+		return
+	_ask_confirm("Teleport to %s for %d jellybeans?" % [String(trip["place"]), cost], _take_trip.bind(trip))
+
+
+func _take_trip(trip: Dictionary) -> void:
+	var scene := get_tree().current_scene
+	var arrival: Node = scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	if arrival == null or not arrival.has_method("teleport_to_task"):
+		return
+	close()
+	arrival.call("teleport_to_task", trip)
 
 
 func _tracked_id(cards: Array[Dictionary]) -> int:
@@ -1294,6 +1353,7 @@ func _ask_confirm(message_text: String, action: Callable) -> void:
 	dialog.add_child(frame)
 	var message := Label.new()
 	message.text = message_text
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.mouse_filter = MOUSE_FILTER_IGNORE
@@ -1461,7 +1521,8 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	_place_button()
 	# The open book is 2 by 1.5 aspect units, 75% of the screen tall, shifted up 0.1.
-	var book_h := view.y * 0.75
+	# Handheld Mode opens it as tall as the screen has room for.
+	var book_h := view.y * (0.9 if _UI.handheld_on() else 0.75)
 	var book_w := book_h * (2.0 / 1.5)
 	if book_w > view.x:
 		book_w = view.x
@@ -1559,6 +1620,7 @@ func _layout_map(page_size: Vector2, body_px: int) -> void:
 	var here_size := _map_span(0.84, 0.15, page_size)
 	_here.position = _map_footer(-0.43, -0.726, page_size) - here_size * 0.5
 	_here.size = here_size
+	ToonGui.settle(_here, here_size)
 	ToonGui.style_label(_here, Color(0, 0, 0, 1), here_px, Color(0, 0, 0, 0), 0)
 	var home_size := _map_span(0.425 * 0.66, 0.108333 * 1.1, page_size)
 	_place_pill(_go_home, _map_footer(0.15, -0.74, page_size) - home_size * 0.5, home_size, maxi(int(page_size.y * 0.042), 12))
@@ -1586,12 +1648,12 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 		var name := _gag_names[track]
 		name.position = Vector2(row_x + row_w * 0.02, row_y)
 		name.size = Vector2(row_w * 0.17, row_h * 0.52)
-		ToonGui.style_label(name, Color.WHITE, name_px, Color(0.08, 0.08, 0.12), 2)
+		ToonGui.style_label(name, Color(0.2, 0.2, 0.2), name_px, Color(0, 0, 0, 0), 0)
 		var meter := _gag_meters[track]
 		meter.position = Vector2(row_x + row_w * 0.02, row_y + row_h * 0.58)
 		meter.size = Vector2(row_w * 0.16, row_h * 0.32)
 		_paint_exp_bar(track)
-		ToonGui.style_label(_gag_exps[track], Color.WHITE, maxi(int(row_h * 0.22), 8), Color(0, 0, 0), 1)
+		ToonGui.style_label(_gag_exps[track], Color(0, 0, 0, 0.8), maxi(int(row_h * 0.22), 8), Color(0, 0, 0, 0), 0)
 		for level in ToonLoadout.LEVEL_COUNT:
 			var index := track * ToonLoadout.LEVEL_COUNT + level
 			var center := Vector2(row_x + _SLOT_CENTER[level] * row_w, row_y + row_h * 0.5)
@@ -1701,6 +1763,20 @@ func _place_pill(button: TextureButton, at: Vector2, box: Vector2, body_px: int)
 	var caption := button.get_child(0) as Label
 	var fit := maxi(int(box.y / 1.45), 8)
 	var px := mini(maxi(body_px - 1, 8), fit)
+	button.set_meta("caption_px", px)
+	_fit_pill(button)
+
+
+## Shrinks a long caption until it fits between the round ends of its button.
+func _fit_pill(button: TextureButton) -> void:
+	var caption := button.get_child(0) as Label
+	var px := int(button.get_meta("caption_px", 0))
+	if caption == null or px <= 0:
+		return
+	var words := ToonGui.font().get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var room := button.size.x * 0.84
+	if words > room:
+		px = maxi(int(float(px) * room / words), 8)
 	ToonGui.style_label(caption, Color(0.12, 0.12, 0.14), px, Color(0, 0, 0, 0), 0)
 
 
@@ -1749,17 +1825,27 @@ func _notification(what: int) -> void:
 		_place_button()
 
 
+## Handheld Mode was switched on this book's own Options page.
+func resize_screen() -> void:
+	_layout()
+	get_viewport().size_changed.emit()
+
+
 func _place_button() -> void:
 	if not is_inside_tree():
 		return
 	var view := get_viewport_rect().size
 	if view.x < 1.0:
 		return
-	_button.position = _button_home()
+	var home := closed_rect(view)
+	_button.custom_minimum_size = home.size
+	_button.size = home.size
+	_button.position = home.position
 
 
 static func closed_rect(view: Vector2) -> Rect2:
-	return Rect2(Vector2(view.x - _BUTTON_SIZE.x - 28.0, view.y - _BUTTON_SIZE.y - 22.0), _BUTTON_SIZE)
+	var box := _BUTTON_SIZE * _UI.size_up()
+	return Rect2(Vector2(view.x - box.x - 28.0, view.y - box.y - 22.0), box)
 
 
 func _button_home() -> Vector2:

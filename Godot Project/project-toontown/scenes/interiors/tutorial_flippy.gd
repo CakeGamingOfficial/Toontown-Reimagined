@@ -161,7 +161,7 @@ func _show(text: String, color: Color) -> void:
 	ToonGui.show_speech(_label, text, 22)
 	_label.add_theme_color_override("font_color", color)
 	_bubble.visible = true
-	ToonSpeech.speak(_flippy, text)
+	ToonSpeech.npc(_flippy, text)
 	_place_bubble()
 
 

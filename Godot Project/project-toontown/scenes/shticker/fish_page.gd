@@ -2,7 +2,7 @@ extends Control
 
 ## FishPage. Bucket, Album, and Trophies, in that order. A new toon has the
 ## twig rod and an empty bucket of 20, so every album name is still "???" and
-## the trophy case is bare. Catching fish is what fills them in.
+## the trophy case holds only shadows. Catching fish is what fills them in.
 
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _ROLL := preload("res://scenes/fishing/fish_roll.gd")
@@ -32,6 +32,8 @@ var _tab_names: Array[Label] = []
 var _bucket: Control
 var _album: Control
 var _trophies: Control
+var _prizes: Array[Control] = []
+var _plates: Array[Label] = []
 var _album_art: TextureRect
 var _species: Array[Label] = []
 var _genus_name: Label
@@ -105,6 +107,7 @@ func refresh() -> void:
 	if rod_label != null:
 		var which := _TANK.rod()
 		rod_label.text = "%s Rod\n%d - %d Pounds" % [_ROLL.rod_name(which), _ROLL.min_pounds(which), _ROLL.max_pounds(which)]
+	_paint_trophies()
 	_show_genus()
 
 
@@ -181,6 +184,18 @@ func _build_trophies() -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.mouse_filter = MOUSE_FILTER_IGNORE
 	_trophies.add_child(art)
+	for index in _TANK.TROPHY_NAME.size():
+		var prize := Control.new()
+		prize.mouse_filter = MOUSE_FILTER_IGNORE
+		prize.draw.connect(_draw_prize.bind(prize, index))
+		_trophies.add_child(prize)
+		_prizes.append(prize)
+		var plate := Label.new()
+		plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		plate.mouse_filter = MOUSE_FILTER_IGNORE
+		_trophies.add_child(plate)
+		_plates.append(plate)
 
 
 func _scroll_button(down: bool) -> TextureButton:
@@ -204,9 +219,12 @@ func _place_bucket(body: Rect2, body_px: int) -> void:
 	info.size = Vector2(body.size.x * 0.42, body.size.y * 0.28)
 	ToonGui.style_label(info, _BROWN, body_px, Color(0, 0, 0, 0), 0)
 	var rod := _bucket.get_node("Rod") as Label
-	rod.position = Vector2(art.position.x + art.size.x * 0.18, art.position.y + art.size.y * 0.86)
-	rod.size = Vector2(art.size.x * 0.64, art.size.y * 0.1)
-	ToonGui.style_label(rod, _BROWN, body_px, Color(0, 0, 0, 0), 0)
+	# The picture is square and centered. These are the sign painted under the bucket.
+	var side := minf(art.size.x, art.size.y)
+	var corner := art.position + (art.size - Vector2(side, side)) * 0.5
+	rod.position = corner + Vector2(0.21, 0.805) * side
+	rod.size = Vector2(0.61, 0.15) * side
+	ToonGui.style_label(rod, _BROWN, mini(body_px, maxi(int(side * 0.043), 9)), Color(0, 0, 0, 0), 0)
 
 
 func _place_album(body: Rect2, body_px: int) -> void:
@@ -241,6 +259,82 @@ func _place_case(body: Rect2) -> void:
 	var side := minf(body.size.x * 0.8, body.size.y * 0.92)
 	art.position = Vector2(body.position.x + (body.size.x - side) * 0.5, body.position.y)
 	art.size = Vector2(side, side)
+	# Four trophies on the top shelf and three below. The numbers are where the
+	# painted boards sit in the picture of the case.
+	var px := maxi(int(side * 0.034), 9)
+	for index in _prizes.size():
+		var top := index < 4
+		var middle := 0.215 + float(index) * 0.19 if top else 0.25 + float(index - 4) * 0.25
+		var shelf := 0.505 if top else 0.79
+		var tall := 0.215 if top else 0.165
+		var room := 0.19 if top else 0.25
+		_prizes[index].position = art.position + Vector2(middle - 0.08, shelf - tall) * side
+		_prizes[index].size = Vector2(0.16, tall) * side
+		_prizes[index].queue_redraw()
+		_plates[index].position = art.position + Vector2(middle - room * 0.5, shelf + 0.012) * side
+		_plates[index].size = Vector2(room, 0.085) * side
+		ToonGui.style_label(_plates[index], Color(1.0, 0.95, 0.75), px, Color(0.2, 0.1, 0.0), maxi(int(px * 0.25), 2))
+	_paint_trophies()
+
+
+func _paint_trophies() -> void:
+	var won: int = _TANK.trophies()
+	for index in _prizes.size():
+		_plates[index].text = _TANK.TROPHY_NAME[index] if index < won else "%d kinds" % ((index + 1) * _TANK.PER_TROPHY)
+		_prizes[index].queue_redraw()
+
+
+## FishingTrophy.setLevel. The first five are a fish on a post that gets taller,
+## and the last two are bowls. One that has not been won is only its shadow.
+func _draw_prize(prize: Control, index: int) -> void:
+	var size := prize.size
+	if size.x < 2.0:
+		return
+	var won := index < int(_TANK.trophies())
+	var bronze := Color(0.80, 0.50, 0.25)
+	var silver := Color(0.78, 0.80, 0.86)
+	var gold := Color(1.0, 0.80, 0.22)
+	var metals: Array[Color] = [bronze, bronze, silver, silver, gold, bronze, silver]
+	var shade := Color(0.25, 0.16, 0.08, 0.28)
+	var metal: Color = metals[index] if won else shade
+	var dark := metal.darkened(0.3) if won else shade
+	var foot := Color(0.93, 0.90, 0.76) if won else shade
+	prize.draw_rect(Rect2(Vector2(0.18, 0.91) * size, Vector2(0.64, 0.09) * size), foot)
+	if index < 5:
+		var post := 0.1 + float(index) * 0.09
+		prize.draw_rect(Rect2(Vector2(0.41, 0.91 - post) * size, Vector2(0.18, post) * size), foot.darkened(0.12) if won else shade)
+		prize.draw_rect(Rect2(Vector2(0.3, 0.87 - post) * size, Vector2(0.4, 0.04) * size), dark)
+		_draw_fish(prize, Vector2(0.5, 0.72 - post) * size, size.x * 0.34, metal, dark, won)
+		return
+	var bowl := PackedVector2Array([Vector2(0.08, 0.2) * size, Vector2(0.92, 0.2) * size])
+	for step in 13:
+		var turn := PI * float(step) / 12.0
+		bowl.append(Vector2(0.5 + 0.4 * cos(turn), 0.32 + 0.42 * sin(turn)) * size)
+	prize.draw_colored_polygon(bowl, metal)
+	prize.draw_rect(Rect2(Vector2(0.4, 0.735) * size, Vector2(0.2, 0.175) * size), dark)
+	if won:
+		prize.draw_rect(Rect2(Vector2(0.08, 0.2) * size, Vector2(0.84, 0.06) * size), metal.lightened(0.45))
+		_draw_fish(prize, Vector2(0.5, 0.45) * size, size.x * 0.22, metal.lightened(0.5), dark, true)
+
+
+func _draw_fish(prize: Control, middle: Vector2, reach: float, body: Color, fin: Color, won: bool) -> void:
+	var tail := PackedVector2Array([
+		middle + Vector2(-0.72, 0.0) * reach, middle + Vector2(-1.25, -0.5) * reach, middle + Vector2(-1.25, 0.5) * reach,
+	])
+	prize.draw_colored_polygon(tail, fin)
+	var shape := PackedVector2Array()
+	for step in 24:
+		var turn := TAU * float(step) / 24.0
+		shape.append(middle + Vector2(cos(turn), sin(turn) * 0.52) * reach)
+	prize.draw_colored_polygon(shape, body)
+	if not won:
+		return
+	var back := PackedVector2Array([
+		middle + Vector2(-0.35, -0.44) * reach, middle + Vector2(0.0, -0.85) * reach, middle + Vector2(0.35, -0.44) * reach,
+	])
+	prize.draw_colored_polygon(back, fin)
+	prize.draw_circle(middle + Vector2(0.55, -0.12) * reach, reach * 0.13, Color.WHITE, true, -1.0, true)
+	prize.draw_circle(middle + Vector2(0.58, -0.12) * reach, reach * 0.07, Color.BLACK, true, -1.0, true)
 
 
 func _set_mode(mode: int) -> void:

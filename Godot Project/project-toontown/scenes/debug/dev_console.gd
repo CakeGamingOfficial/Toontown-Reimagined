@@ -15,6 +15,9 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KEEP_LINES := 200
 const _KEEP_SAMPLES := 180
 const _METER_MARGIN := 9.8
+## The readouts and the Reload button were sized on a window 974 pixels tall.
+## Like the Laff meter under them, they grow and shrink with the window height.
+const _REF_HEIGHT := 974.0
 
 var _panel: PanelContainer
 var _label: Label
@@ -33,6 +36,7 @@ var _reload_point := Vector3.ZERO
 var _reload_heading := 0.0
 var _ui_hidden := false
 var _ui_layers: Array[CanvasLayer] = []
+var _reload: Button
 
 
 func _ready() -> void:
@@ -153,21 +157,51 @@ func _place_panel() -> void:
 	if view.distance_squared_to(_view) < 0.5 and _panel.size.y > 2.0:
 		return
 	_view = view
+	var k := clampf(view.y / _REF_HEIGHT, 0.4, 4.0)
+	_scale_readout(_panel, k)
+	_scale_readout(_pos_panel, k)
+	_scale_reload(k)
 	# The Laff meter is 15% of the screen height, sitting on the bottom left.
 	var meter := view.y * 0.15
-	var floor_y := view.y - meter - _METER_MARGIN - 6.0
-	var width := 260.0
+	var floor_y := view.y - meter - _METER_MARGIN - 6.0 * k
+	var width := 260.0 * k
 	if _pos_panel.visible:
-		var pos_h := 132.0
+		var pos_h := 132.0 * k
 		var pos_top := floor_y - pos_h
-		_pos_panel.position = Vector2(_METER_MARGIN, maxf(pos_top, 8.0))
+		_pos_panel.position = Vector2(_METER_MARGIN, maxf(pos_top, 8.0 * k))
 		_pos_panel.size = Vector2(width, pos_h)
-		floor_y = _pos_panel.position.y - 6.0
+		floor_y = _pos_panel.position.y - 6.0 * k
 	if _panel.visible:
-		var height := 120.0
+		var height := 120.0 * k
 		var top := floor_y - height
-		_panel.position = Vector2(_METER_MARGIN, maxf(top, 8.0))
+		_panel.position = Vector2(_METER_MARGIN, maxf(top, 8.0 * k))
 		_panel.size = Vector2(width, height)
+
+
+func _scale_readout(panel: PanelContainer, k: float) -> void:
+	if panel == null:
+		return
+	var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if style != null:
+		style.content_margin_left = 8.0 * k
+		style.content_margin_right = 8.0 * k
+		style.content_margin_top = 4.0 * k
+		style.content_margin_bottom = 4.0 * k
+		style.set_corner_radius_all(int(round(4.0 * k)))
+	var label := panel.get_child(0) as Label
+	if label != null:
+		label.add_theme_font_size_override("font_size", maxi(int(round(13.0 * k)), 7))
+		label.add_theme_constant_override("outline_size", maxi(int(round(3.0 * k)), 1))
+		label.add_theme_constant_override("line_spacing", int(round(1.0 * k)))
+
+
+func _scale_reload(k: float) -> void:
+	if _reload == null or not is_instance_valid(_reload):
+		return
+	_reload.position = Vector2(10.0, 8.0) * k
+	_reload.custom_minimum_size = Vector2(96.0, 30.0) * k
+	_reload.size = _reload.custom_minimum_size
+	_reload.add_theme_font_size_override("font_size", maxi(int(round(15.0 * k)), 8))
 
 
 func _ping_line() -> String:
@@ -266,6 +300,7 @@ func _build_reload() -> void:
 		return
 	var button := Button.new()
 	button.name = "HotReload"
+	_reload = button
 	button.text = "Reload"
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -283,6 +318,9 @@ func _build_reload() -> void:
 	button.add_theme_stylebox_override("pressed", _reload_style(Color(0.04, 0.09, 0.16, 0.96)))
 	button.pressed.connect(_hot_reload)
 	add_child(button)
+	# The readouts were placed first, so size the button for this window now.
+	_view = Vector2.ZERO
+	_place_panel()
 
 
 func _reload_style(tint: Color) -> StyleBoxFlat:

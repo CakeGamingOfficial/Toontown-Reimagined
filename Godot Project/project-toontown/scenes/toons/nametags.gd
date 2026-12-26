@@ -15,6 +15,10 @@ const _SUIT_CARD_DOWN := Color(0.2, 0.2, 0.2, 0.6)
 const _SUIT_INK := Color(0.0, 0.0, 0.0, 1.0)
 const _SUIT_INK_OVER := Color(0.5, 0.5, 0.5, 1.0)
 const _SUIT_INK_DOWN := Color(1.0, 1.0, 1.0, 1.0)
+## A toon's own name stays this color. putOnSuit is the only time it changes.
+const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
+## The slate on a disguised toon's card in the Sellbot introduction.
+const _DISGUISE_INK := Color(0.25, 0.22, 0.50, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
@@ -44,6 +48,7 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	var text_color := Color(0.25, 0.28, 0.75)
 	var face := ToonGui.font()
 	if kind == "player":
+		text_color = _TOON_INK
 		var bought := _bought_font()
 		if bought != null:
 			face = bought
@@ -114,6 +119,10 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 func cards() -> Array:
 	var rows: Array = []
 	for item in _tags:
+		# A Cog behind a shut door has no name at the edge of the screen either.
+		var hidden: Variant = item.get("actor")
+		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("office_hidden", false)):
+			continue
 		rows.append({
 			"actor": item.get("actor"),
 			"kind": String(item.get("kind", "")),
@@ -128,7 +137,7 @@ func apply_font(path: String) -> void:
 	if face == null:
 		return
 	for item in _tags:
-		if String(item.get("kind", "")) != "player":
+		if String(item.get("kind", "")) != "player" or item.has("toon_plain"):
 			continue
 		var panel := item["label"] as Control
 		if panel == null:
@@ -154,24 +163,59 @@ func _bought_font() -> Font:
 
 
 ## putOnSuit. The toon's card becomes the suit card for the elevator ride.
-func dress_suit(actor: Node3D, text: String, lift: float) -> void:
+func dress_suit(actor: Node3D, text: String, lift: float, head: Node3D = null) -> void:
 	for item in _tags:
 		if item.get("actor") != actor:
 			continue
 		if not item.has("toon_plain"):
 			item["toon_plain"] = String(item.get("plain", ""))
 			item["toon_lift"] = float(item.get("lift", 3.6))
+			var kept := _TOON_INK
+			var current := item["label"] as Control
+			var named := current.get_child(0) as Label if current != null else null
+			if named != null:
+				kept = named.get_theme_color("font_color")
+			item["toon_ink"] = kept
 		item["plain"] = text
 		item["lift"] = lift
+		if head != null:
+			item["suit_head"] = head
 		var panel := item["label"] as Control
 		var written := panel.get_child(0) as Label if panel != null else null
 		if written != null:
 			written.text = text
 			written.add_theme_font_override("font", ToonGui.suit_font())
-			written.add_theme_color_override("font_color", _SUIT_INK)
+			written.add_theme_color_override("font_color", _DISGUISE_INK)
 		if panel != null:
 			panel.add_theme_stylebox_override("panel", _suit_card())
 		return
+
+
+## A disguise is a whole Cog tall, but the Toon's own small head sits on it. The
+## original left the name where the Cog's head would have been, floating well
+## clear of the Toon. This follows the head slowly, so the name does not bob with
+## the walk, and comes down after a jump out of a teleport hole.
+func _sit_on_head(item: Dictionary, actor: Node3D) -> void:
+	var raw: Variant = item["suit_head"]
+	if not is_instance_valid(raw) or not (raw is Node3D):
+		item.erase("suit_head")
+		return
+	if not item.has("suit_shapes"):
+		item["suit_shapes"] = (raw as Node3D).find_children("*", "GeometryInstance3D", true, false)
+	var top := -INF
+	for node: Variant in item["suit_shapes"]:
+		if not is_instance_valid(node):
+			continue
+		var shape := node as GeometryInstance3D
+		if shape != null and shape.is_visible_in_tree():
+			top = maxf(top, (shape.global_transform * shape.get_aabb()).end.y)
+	var grown := actor.global_transform.basis.get_scale().y / maxf(float(item.get("scale", 1.0)), 0.05)
+	if top == -INF or grown < 0.5:
+		return
+	var lift := (top - actor.global_position.y + 0.3) / grown
+	var follow := 1.0 - exp(-3.0 * get_process_delta_time())
+	item["lift"] = lerpf(float(item["lift"]), lift, follow if item.has("suit_met") else 1.0)
+	item["suit_met"] = true
 
 
 func undress_suit(actor: Node3D) -> void:
@@ -183,13 +227,17 @@ func undress_suit(actor: Node3D) -> void:
 		var text := String(item["toon_plain"])
 		item["plain"] = text
 		item["lift"] = float(item["toon_lift"])
+		var restored: Color = item.get("toon_ink", _TOON_INK)
 		item.erase("toon_plain")
+		for key: String in ["suit_head", "suit_shapes", "suit_met"]:
+			item.erase(key)
 		item.erase("toon_lift")
+		item.erase("toon_ink")
 		var panel := item["label"] as Control
 		var written := panel.get_child(0) as Label if panel != null else null
 		if written != null:
 			written.text = text
-			written.add_theme_color_override("font_color", Color(0.25, 0.28, 0.75))
+			written.add_theme_color_override("font_color", restored)
 			var face := _bought_font()
 			written.add_theme_font_override("font", face if face != null else ToonGui.font())
 		if panel != null:
@@ -246,12 +294,29 @@ func place() -> void:
 			continue
 		kept.append(item)
 		_sync_gm(item)
+		if item.has("suit_head"):
+			_sit_on_head(item, actor)
 		var lift := float(item.get("lift", 3.6))
 		var born := float(item.get("scale", 1.0))
 		var now := actor.global_transform.basis.get_scale().y
 		if born > 0.05 and now > 0.001:
 			lift *= now / born
+		if actor.has_method("head_top"):
+			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
 		var point := actor.global_position + Vector3(0.0, lift, 0.0)
+		if actor.has_method("tag_point"):
+			# The C.R.D. leans and drops his head. His name goes with it, and is
+			# gone once he is under the floor.
+			point = actor.call("tag_point")
+			item["lift"] = point.y - actor.global_position.y
+			if point.y < actor.global_position.y:
+				label.visible = false
+				_hide_icon(item)
+				_hide_chat(item)
+				continue
+		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
+			_say_from_top(item, label, actor, point)
+			continue
 		if occlude.is_valid() and bool(occlude.call(actor, point)):
 			label.visible = false
 			_hide_icon(item)
@@ -387,8 +452,8 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 		return
 	var bubble := _chat_panel(item)
 	var words := bubble.get_node_or_null("Words") as Label
+	var px := 18
 	if words != null:
-		var px := 18
 		var face := ToonGui.font()
 		var name_label := label.get_child(0) as Label
 		if name_label != null:
@@ -397,14 +462,24 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 			if named != null:
 				face = named
 		words.add_theme_font_override("font", face)
+		words.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
 		ToonGui.show_speech(words, line, px)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bubble.visible = label.visible
 	bubble.reset_size()
 	var fill := bubble.get_theme_stylebox("panel") as StyleBoxFlat
+	var paper := Color(1, 1, 1, 1)
 	if fill != null:
-		fill.bg_color = _ChatSettings.bubble(String(actor.get_meta("chat_kind", "")))
-	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - 4.0)
+		paper = _ChatSettings.bubble(String(actor.get_meta("chat_kind", "")))
+		fill.bg_color = paper
+		fill.set_corner_radius_all(maxi(int(px * 0.42), 6))
+	_seat_tail(bubble, paper)
+	var tail_drop := 14.0
+	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
 	_keep_on_screen(bubble)
+	# Pushed down from the top of the view, the balloon lands on the name.
+	if String(item.get("kind", "")) == "cog" and bubble.get_rect().intersects(label.get_rect()):
+		label.visible = false
 
 
 func _chat_panel(item: Dictionary) -> PanelContainer:
@@ -415,15 +490,29 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 16
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 1, 0.98)
-	box.border_color = Color(0.05, 0.05, 0.05)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(12)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 4
-	box.content_margin_bottom = 4
+	box.bg_color = Color(1, 1, 1, 1)
+	box.border_color = Color(0, 0, 0, 1)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	bubble.add_theme_stylebox_override("panel", box)
+	var tail := Polygon2D.new()
+	tail.name = "Tail"
+	tail.color = Color.WHITE
+	tail.z_as_relative = false
+	tail.z_index = 17
+	bubble.add_child(tail)
+	var edge := Line2D.new()
+	edge.name = "TailLine"
+	edge.width = 2.0
+	edge.default_color = Color.BLACK
+	edge.joint_mode = Line2D.LINE_JOINT_ROUND
+	edge.z_as_relative = false
+	edge.z_index = 17
+	bubble.add_child(edge)
 	var words := Label.new()
 	words.name = "Words"
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -435,6 +524,21 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 		layer.add_child(bubble)
 	item["chat"] = bubble
 	return bubble
+
+
+func _seat_tail(bubble: Control, paper: Color) -> void:
+	var tail := bubble.get_node_or_null("Tail") as Polygon2D
+	var edge := bubble.get_node_or_null("TailLine") as Line2D
+	if tail == null or edge == null:
+		return
+	# The point sits left of center and aims down at the speaker, like chatbox.
+	var left := bubble.size.x * 0.36
+	var drop := 14.0
+	tail.color = paper
+	tail.position = Vector2(left, bubble.size.y - 2.0)
+	tail.polygon = PackedVector2Array([Vector2(0, 0), Vector2(18, 0), Vector2(-4, drop)])
+	edge.position = tail.position
+	edge.points = PackedVector2Array([Vector2(0, 0), Vector2(-4, drop), Vector2(18, 0)])
 
 
 func _keep_on_screen(control: Control) -> void:
@@ -479,9 +583,35 @@ func _lift(actor: Node3D) -> float:
 	return 3.6
 
 
+## A Cog in the middle of its attack whose head is above the top of the view.
+## The rest of it is still on screen, so its words should be as well.
+func _too_tall(actor: Node3D, point: Vector3) -> bool:
+	# The C.R.D.'s words go to the edge of the screen, clear of his health bar.
+	if bool(actor.get_meta("edge_quiet", false)):
+		return false
+	if String(actor.get_meta("chat_line", "")) == "" or Time.get_ticks_msec() >= int(actor.get_meta("chat_until", 0)):
+		return false
+	if camera.is_position_behind(point) or camera.unproject_position(point).y >= 0.0:
+		return false
+	return _in_view(actor.global_position.lerp(point, 0.5))
+
+
+## The name stays above the view. The balloon is pushed down until all of it shows.
+func _say_from_top(item: Dictionary, label: Control, actor: Node3D, point: Vector3) -> void:
+	_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
+	_place(label, point)
+	_hide_icon(item)
+	_place_chat(item, label, actor)
+	label.visible = false
+
+
+## Nametag3d grows a card with the square root of its distance, up to fifty
+## feet. A name still shrinks as it moves off, but far less than its owner does.
 func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
+	var away := clampf(camera.global_position.distance_to(point), 1.0, 50.0)
+	var tall := 0.055 * sqrt(away) * tag_scale
 	var here := camera.unproject_position(point)
-	var above := camera.unproject_position(point + Vector3(0.0, 0.2 * tag_scale, 0.0))
+	var above := camera.unproject_position(point + camera.global_basis.y * tall)
 	var px := clampi(int(absf(here.y - above.y)), 12, 36)
 	var label := panel.get_child(0) as Label
 	if label:

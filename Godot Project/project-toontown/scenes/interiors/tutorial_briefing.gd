@@ -197,7 +197,7 @@ func _gesture(suffix: String, rate: float, loop: bool) -> void:
 
 func _line(text: String, color: Color, poster: String) -> void:
 	_show_poster(poster)
-	ToonSpeech.speak(_tom(), text)
+	ToonSpeech.npc(_tom(), text)
 	ToonGui.show_speech(_label, text, 26)
 	_label.add_theme_color_override("font_color", color)
 	_bubble_on = true
@@ -666,7 +666,7 @@ func _flat_icon(texture: Texture2D, at: Vector2) -> TextureRect:
 func _present_laff() -> void:
 	var view := _view()
 	var big := view.y * 0.46
-	var small := view.y * 0.15
+	var small := LaffMeter.docked_height(view)
 	var shown := Vector2(view.x * 0.3, view.y * 0.4)
 	var dock := LaffMeter.corner(view, small)
 	_meter.set_hp(15, 15, true)

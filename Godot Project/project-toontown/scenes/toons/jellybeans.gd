@@ -7,6 +7,7 @@ extends RefCounted
 ## the jellybean vault, once Banker Bob has opened one. take_beans is the
 ## purchase path (takeMoney) and spends the vault after the bank.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const START_POUCH := 40
 const POUCH_MAX := 250
 const BANK_MAX := 12000
@@ -296,12 +297,9 @@ static func _ensure() -> void:
 	_limit.fill(START_POUCH)
 	_vault.fill(0)
 	_vault_tier.fill(0)
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var root: Dictionary = parsed
@@ -328,9 +326,6 @@ static func _write() -> void:
 			"vault": _vault[index],
 			"vault_tier": _vault_tier[index],
 		})
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
+	if not _SAFE.write(_PATH, JSON.stringify({"slots": slots})):
 		return
-	file.store_string(JSON.stringify({"slots": slots}))
-	file.close()
 	ToonNet.keep_toon()

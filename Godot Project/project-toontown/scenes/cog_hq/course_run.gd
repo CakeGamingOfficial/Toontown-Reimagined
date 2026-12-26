@@ -16,7 +16,6 @@ static var course := 0
 static var layout := 0
 static var floor := 0
 static var serial := 0
-static var boss_paid := false
 static var _book: Dictionary = {}
 
 
@@ -34,7 +33,6 @@ static func begin_at(which: int, layout_index: int) -> void:
 
 static func _open() -> void:
 	floor = 0
-	boss_paid = false
 	serial += 1
 	trip = "in"
 
@@ -49,14 +47,6 @@ static func title() -> String:
 
 static func laff_min() -> int:
 	return _LAFF[course]
-
-
-static func stock_bonus() -> int:
-	return _STOCK[course]
-
-
-static func credit() -> float:
-	return _CREDIT[course]
 
 
 static func book() -> Dictionary:
@@ -89,18 +79,3 @@ static func has_next() -> bool:
 static func advance() -> void:
 	floor += 1
 	trip = "in"
-
-
-static func notices_for(level: int) -> int:
-	var base := _py_round(float(level) * 0.5)
-	return _py_round(float(base) * credit())
-
-
-static func _py_round(value: float) -> int:
-	var base := floori(value)
-	var frac := value - float(base)
-	if absf(frac - 0.5) < 0.00001:
-		if base % 2 == 0:
-			return base
-		return base + 1
-	return int(round(value))

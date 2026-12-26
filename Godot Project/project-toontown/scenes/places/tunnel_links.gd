@@ -19,12 +19,14 @@ const _CODE: Dictionary = {
 	4000: "mm",
 	5000: "dg",
 	6000: "oz",
+	7000: "ff",
 	8000: "gs",
 	9000: "dl",
 	10000: "bosshq",
 	11000: "sellhq",
 	12000: "cashhq",
 	13000: "lawhq",
+	14000: "protohq",
 	17000: "gz",
 }
 
@@ -50,8 +52,13 @@ const _BRANCH: Dictionary = {
 	5200: "res://scenes/streets/maple_street.tscn",
 	5300: "res://scenes/streets/oak_street.tscn",
 	6000: "res://scenes/playgrounds/acorn_acres.tscn",
+	7000: "res://scenes/playgrounds/funny_farm.tscn",
+	7100: "res://scenes/streets/barnyard_boulevard.tscn",
+	7200: "res://scenes/streets/haywire_highway.tscn",
+	7300: "res://scenes/streets/pitchfork_place.tscn",
 	8000: "res://scenes/playgrounds/goofy_speedway.tscn",
 	9000: "res://scenes/playgrounds/donalds_dreamland.tscn",
+	9300: "res://scenes/streets/sleep_street.tscn",
 	9100: "res://scenes/streets/lullaby_lane.tscn",
 	9200: "res://scenes/streets/pajama_place.tscn",
 	10000: "res://scenes/cog_hq/bossbot_country_club.tscn",
@@ -60,6 +67,7 @@ const _BRANCH: Dictionary = {
 	11200: "res://scenes/cog_hq/sellbot_factory_exterior.tscn",
 	12000: "res://scenes/cog_hq/cashbot_trainyard.tscn",
 	13000: "res://scenes/cog_hq/lawbot_courtyard.tscn",
+	14000: "res://scenes/cog_hq/protobot_yard.tscn",
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
 }
 
@@ -129,6 +137,7 @@ const _HQ_BRANCH: Array[int] = [
 	4000, 4100, 4200, 4300,
 	5000, 5100, 5200, 5300,
 	9000, 9100, 9200,
+	7000, 7100, 7200, 7300,
 ]
 
 ## Where each branch's tunnels come out. Cog HQ shafts that the loader renames
@@ -156,7 +165,12 @@ const _EXITS: Dictionary = {
 	5300: [5000, 11000],
 	6000: [1000, 17000],
 	8000: [2000],
-	9000: [9100, 9200],
+	7000: [7100, 7200, 7300],
+	7100: [9300, 7000],
+	7200: [7000],
+	7300: [7000, 14000],
+	9000: [9100, 9200, 9300],
+	9300: [9000, 7100],
 	9100: [9000, 4300],
 	9200: [9000, 12000],
 	10000: [17000],
@@ -164,6 +178,7 @@ const _EXITS: Dictionary = {
 	11200: [11000],
 	12000: [9200],
 	13000: [3300],
+	14000: [7300],
 	17000: [6000, 10000],
 }
 

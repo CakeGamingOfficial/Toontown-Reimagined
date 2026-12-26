@@ -1,0 +1,204 @@
+"""Draws the street map cards for the streets that never had one.
+
+    python street_maps.py <project folder> <output folder>
+
+Needs Pillow. North on a card is -Z in the scene. SPAN is what each card covers:
+middle x, middle z and width, and _CORNER in scenes/quests/quest_map.gd must match.
+"""
+import json,math,os,random,sys
+from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
+ROOT,OUT=sys.argv[1],sys.argv[2]; HERE=os.path.dirname(os.path.abspath(__file__))
+SIZE,SS=1024,3; N=SIZE*SS
+SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640)}
+LEAN=.42  # how far a roof stands above its walls, for each unit of height
+FARM=ROOT+'/assets/neighborhoods/funny_farm/'
+FONT=ROOT+'/assets/toons/fonts/ImpressBT.ttf'
+def hx(s): return tuple(int(s[i:i+2],16) for i in(0,2,4))
+def sh(c,k): return tuple(max(0,min(255,int(v*k))) for v in c)
+class Card:
+    def __init__(s,zone):
+        s.x,s.z,s.w=SPAN[zone]; s.k=N/s.w; s.im=Image.new('RGBA',(N,N),(0,0,0,0)); s.d=ImageDraw.Draw(s.im); s.later=[]
+    def p(s,x,z,y=0): return ((x-s.x)*s.k+N/2,(z-s.z-y*LEAN)*s.k+N/2)
+    def poly(s,pts,c,y=0,line=None,lw=.5):
+        q=[s.p(a,b,y) for a,b in pts]; s.d.polygon(q,fill=c)
+        if line: s.d.line(q+[q[0]],fill=line,width=max(1,int(lw*s.k)),joint='curve')
+    def rect(s,r,c,grow=0): s.poly([(r[0]-grow,r[2]-grow),(r[1]+grow,r[2]-grow),(r[1]+grow,r[3]+grow),(r[0]-grow,r[3]+grow)],c)
+    def disc(s,x,z,r,c,y=0,line=None,lw=.6):
+        a,b=s.p(x,z,y); q=r*s.k; s.d.ellipse((a-q,b-q,a+q,b+q),fill=c,outline=line,width=max(1,int(lw*s.k)))
+    def line(s,pts,c,w,y=0): s.d.line([s.p(a,b,y) for a,b in pts],fill=c,width=max(1,int(w*s.k)),joint='curve')
+    def block(s,pts,h,roof,wall,ridge=None,y=0):
+        """A house from its footprint: the walls that face south, then the roof."""
+        area=sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(pts,pts[1:]+pts[:1]))
+        if area<0: pts=pts[::-1]
+        for a,b in zip(pts,pts[1:]+pts[:1]):
+            if a[0]-b[0]>.05:   # faces the bottom of the card
+                q=[s.p(*a,y),s.p(*b,y),s.p(*b,y+h),s.p(*a,y+h)]; s.d.polygon(q,fill=sh(wall,.95))
+        s.poly(pts,roof,y+h)
+        if ridge:
+            m=lambda a,b:((a[0]+b[0])/2,(a[1]+b[1])/2); i=0 if ridge=='a' else 1; P=pts[i:]+pts[:i]
+            s.poly([m(P[0],P[1]),P[1],P[2],m(P[2],P[3])],sh(roof,.8),y+h)
+        s.d.line([s.p(*a,y+h) for a in pts+pts[:1]],fill=sh(roof,.62),width=max(1,int(.45*s.k)),joint='curve')
+    def add(s,z,f,*a): s.later.append((z,len(s.later),f,a))
+    def flush(s):
+        for z,i,f,a in sorted(s.later,key=lambda r:r[:2]): f(*a)
+        s.later=[]
+    def tree(s,x,z,c,r=5):
+        s.disc(x+.6,z+1.0,r*.95,(0,0,0,0) if 0 else sh(c,.45)); 
+        for a,b,q,k in((0,0,1,.78),(-.28,-.2,.66,1.0),(.3,-.1,.55,.92),(-.1,.32,.5,.9),(-.3,-.34,.3,1.18)): s.disc(x+a*r,z+b*r,q*r,sh(c,k),1.5)
+    def mask(s): return s.im.getchannel('A')
+def tri(m,s,f): ImageDraw.Draw(m).polygon([s.p(f[i],f[i+1]) for i in(0,2,4)],fill=255)
+def grow(m,px):
+    """Widens a shape by px and rounds its corners."""
+    small=m.resize((N//6,N//6)); k=max(1,int(px/6)); small=small.filter(ImageFilter.GaussianBlur(k*.62)); return small.point(lambda v:255 if v>16 else 0).filter(ImageFilter.GaussianBlur(3)).resize((N,N),Image.BICUBIC).point(lambda v:max(0,min(255,(v-108)*7)))
+def plate(s,rects,discs,col,edge,px,speck):
+    m=Image.new('L',(N,N),0); d=ImageDraw.Draw(m)
+    for r in rects: d.rectangle((*s.p(r[0],r[2]),*s.p(r[1],r[3])),fill=255)
+    for x,z,r in discs: a,b=s.p(x,z); q=r*s.k; d.ellipse((a-q,b-q,a+q,b+q),fill=255)
+    m=grow(m,px*s.k); lip=ImageChops.offset(m,0,int(3.2*s.k)); s.im.paste(Image.new('RGBA',(N,N),edge+(255,)),(0,0),lip)
+    face=Image.new('RGBA',(N,N),col+(255,)); speck(s,ImageDraw.Draw(face)); s.im.paste(face,(0,0),m); return m
+def finish(s,badges,name):
+    a=s.mask(); g=ImageChops.offset(a,0,int(N*.006)).resize((SIZE,SIZE)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(SIZE*.017)).point(lambda v:int(v*.85))
+    o=Image.new('RGBA',(SIZE,SIZE),(0,0,0,0)); o.putalpha(g); body=s.im.resize((SIZE,SIZE),Image.LANCZOS); o=Image.alpha_composite(o,body)
+    for f,x,z in badges:
+        b=f(); px,py=s.p(x,z); px,py=px/SS,py/SS; q=Image.new('RGBA',(SIZE,SIZE),(0,0,0,0)); q.paste(b,(int(max(4,min(SIZE-4-b.width,px-b.width/2))),int(max(4,min(SIZE-4-b.height,py-b.height/2)))))
+        g=Image.new('RGBA',(SIZE,SIZE),(0,0,0,0)); g.putalpha(q.getchannel('A').filter(ImageFilter.GaussianBlur(5)).point(lambda v:int(v*.7))); o=Image.alpha_composite(Image.alpha_composite(o,g),q)
+    o.save(OUT+'/'+name); print(name)
+# signs at the tunnels
+def words(d,x,y,t,size,fill,line,lw): d.text((x,y),t,font=ImageFont.truetype(FONT,size),fill=fill,stroke_width=lw,stroke_fill=line,anchor='mm')
+def farm_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); R=hx('c8342b'); W=hx('fff6e2')
+    B=[(60,500),(60,250),(120,130),(300,30),(480,130),(540,250),(540,500)]; d.polygon(B,fill=R)
+    for x in range(110,540,50): d.line((x,130,x,500),fill=sh(R,.86),width=5)
+    d.line([(40,262),(112,122),(300,18),(488,122),(560,262)],fill=hx('6b4a35'),width=34,joint='curve'); d.line([(60,250),(60,500),(540,500),(540,250)],fill=W,width=16,joint='curve')
+    d.ellipse((255,92,345,182),fill=hx('4a2f22'),outline=W,width=12); d.line((300,92,300,182),fill=W,width=8); d.line((255,137,345,137),fill=W,width=8)
+    d.rounded_rectangle((14,212,586,442),36,fill=hx('f7c948'),outline=hx('7a4a1e'),width=14)
+    words(d,300,275,'FUNNY',118,W,hx('a5271f'),12); words(d,300,378,'FARM',118,W,hx('a5271f'),12); return im.resize((104,90),Image.LANCZOS)
+def dream_sign():
+    im=Image.new('RGBA',(680,460),(0,0,0,0)); d=ImageDraw.Draw(im); C=hx('6d5fc0')
+    for c,g in((hx('3c3280'),14),(C,0)):
+        for x,y,r in((130,250,110),(250,150,120),(410,140,125),(550,240,115),(240,310,120),(400,320,125),(330,230,150)): d.ellipse((x-r-g,y-r-g,x+r+g,y+r+g),fill=c)
+    M=hx('ffe27a'); m=Image.new('L',im.size,0); q=ImageDraw.Draw(m); q.ellipse((265,45,405,185),fill=255); q.ellipse((305,30,435,160),fill=0); im.paste(M,(0,0),m)
+    for x,y,r in((180,150,22),(480,110,26),(545,185,16),(235,85,14)): d.polygon([(x+(r if i%2==0 else r*.42)*math.sin(i*math.pi/5),y-(r if i%2==0 else r*.42)*math.cos(i*math.pi/5)) for i in range(10)],fill=hx('fff3b8'))
+    d.rounded_rectangle((18,212,662,344),50,fill=hx('8f82e0'),outline=hx('ffe27a'),width=12); words(d,340,278,'DREAMLAND',106,hx('fff3b8'),hx('3c3280'),11); return im.resize((118,80),Image.LANCZOS)
+# parts the farm streets share
+def pond(s,x,z,r,ring,walk):
+    s.disc(x,z,r,walk,line=sh(walk,.75)); s.disc(x,z,r*.76,ring); s.disc(x,z,r*.55,hx('8a5a34')); s.disc(x,z,r*.51,hx('49b2e4')); s.disc(x-r*.08,z-r*.08,r*.34,hx('6cc8f0'))
+    for a in range(4): c,q=math.cos(a*math.pi/2),math.sin(a*math.pi/2); s.line([(x+c*r*.72,z+q*r*.72),(x+c*r*.40,z+q*r*.40)],hx('b07a45'),r*.13)
+def turn(x,z,yaw,pts):
+    t=math.radians(yaw); c,q=math.cos(t),math.sin(t); return [(x+a*c+b*q,z-a*q+b*c) for a,b in pts]
+def hq(s,x,z,yaw,w=26,d=16):
+    B=turn(x,z,yaw,[(-w/2,-d),(w/2,-d),(w/2,0),(-w/2,0)]); s.block(B,12,hx('f3d34b'),hx('3f7fc4'),'a'); cx,cz=sum(p[0] for p in B)/4,sum(p[1] for p in B)/4; a,b=s.p(cx,cz,12); words(s.d,a,b,'HQ',int(12*s.k),(255,255,255),hx('b22f2a'),int(1.1*s.k))
+def shop(s,kind,x,z,yaw,w,d,look,big=1.0):
+    roof,wall,shape=look; w=max(w*big,11); d=max(d*big,9)
+    if shape=='o':
+        c=turn(x,z,yaw,[(0,-d/2)])[0]; r=min(w,d)*.5; q=[(c[0]+r*math.cos(i*math.pi/10),c[1]+r*math.sin(i*math.pi/10)) for i in range(20)]; s.block(q,9,roof,wall); s.disc(c[0]-r*.2,c[1]-r*.2,r*.45,sh(roof,1.16),9)
+    elif shape=='t':
+        c=turn(x,z,yaw,[(0,-d/2)])[0]; r=min(w,d)*.55; q=[(c[0]+r*math.cos(i*math.pi/6),c[1]+r*math.sin(i*math.pi/6)) for i in range(12)]; s.block(q,5,roof,wall)
+        for i in range(0,12,2): s.d.polygon([s.p(*q[i],5),s.p(*q[i+1],5),s.p(*c,11)],fill=wall)
+    else: s.block(turn(x,z,yaw,[(-w/2,-d),(w/2,-d),(w/2,0),(-w/2,0)]),9,roof,wall,'a' if shape=='a' else 'b')
+def farm(zone,D,roads,col,walk,road,trees,looks,ground,edge,px,speck,discs,extra,name,badges,gap,hqs,yard=[]):
+    s=Card(zone); R=random.Random(zone); rects=[r for r in D['deck']]
+    m=plate(s,rects+roads,discs,ground,edge,px,speck); inner=Image.new('L',(N,N),0); q=ImageDraw.Draw(inner)
+    for r in rects+roads: q.rectangle((*s.p(r[0]-gap,r[2]-gap),*s.p(r[1]+gap,r[3]+gap)),fill=255)
+    for x,z,r in discs: a,b=s.p(x,z); g=(r+5)*s.k; q.ellipse((a-g,b-g,a+g,b+g),fill=255)
+    for r in rects+roads: s.rect(r,sh(walk,.72),1.0)
+    for r in rects: s.rect(r,walk)
+    for r in roads: s.rect(r,sh(road,.8),.9)
+    for r in roads: s.rect(r,road)
+    extra(s,R)
+    shops=[p for p in D['place'] if p.get('b')]
+    for p in shops:
+        k=p['m'].rsplit('_',1)[0]; k=k if k in looks else p['m']; s.add(p['p'][2],shop,s,k,p['p'][0],p['p'][2],p['yaw'],p.get('w',12),p.get('d',10),looks[k],1.25)
+    s.add(hqs[1],hq,s,*hqs)
+    keep=[(p['p'][0],p['p'][2],13) for p in shops]+[(hqs[0],hqs[1],24)]+yard; done=0
+    for i in range(6000):
+        x,z=s.x+R.uniform(-.5,.5)*s.w,s.z+R.uniform(-.5,.5)*s.w; a,b=map(int,s.p(x,z)); e=int(5*s.k)
+        if not(e<a<N-e and e<b<N-e) or min(m.getpixel((a+u*e,b+v*e)) for u,v in((0,0),(1,0),(-1,0),(0,1),(0,-1)))<200 or inner.getpixel((a,b)) or any((x-u)**2+(z-v)**2<r*r for u,v,r in keep): continue
+        r=R.uniform(3.6,5.2); keep.append((x,z,10.5)); s.add(z,s.tree,x,z,R.choice(trees),r); done+=1
+        if done>95: break
+    s.flush(); finish(s,badges,name)
+def load(f): return json.load(open(f))
+J=lambda r,w,sp='a':(hx(r),hx(w),sp)
+def barnyard():
+    D=load(FARM+'barnyard_new/barnyard_street.json'); looks={'red-barn':J('8d5a3c','c8342b'),'milk-can':J('eef2f4','b9c4cc','o'),'corn-crib':J('c98b3d','e8c65a'),'apple-orchard':J('d8433a','f1dfb8'),'jam-shop':J('a02c5c','f3c9d6','o'),'flour-bakery':J('f2e3c4','c98b55'),'tractor-garage':J('4c8a3f','e9d9a8','b'),'beehive-honey-stand':J('efb63a','c9862a','o'),'chicken-roof':J('f7f3ea','d8504a'),'carrot-root-cellar':J('f08a35','7d5a3a'),'greenhouse':J('bfe8e2','7fc3a9','b'),'pumpkin-pie':J('ee8b2f','a45a24','o'),'farm-tool-shed':J('5f86a8','8fb0c8'),'windmill':J('d9d3c4','a33a30','o'),'farm-parcel':J('c79a62','a87a45','b'),'flower-bulb':J('e87fb2','7bb661','o'),'seed-packet':J('f4e08a','5f9e4c','b'),'produce-market':J('5fae58','f0e2b8'),'pickle-barrel':J('6e9a3c','8a5a34','o'),'wool-shop':J('fbfbf6','b08fc4','o')}
+    roads=[(-72,94,-11,11),(72,94,-11,105),(35,131,107,223),(-144,35,154,176),(-144,-122,154,311),(-144,62,289,311)]
+    def speck(s,d):
+        R=random.Random(4)
+        for i in range(2600): x,y=R.random()*N,R.random()*N; d.line((x,y,x+R.uniform(-3,3),y-9),fill=R.choice([hx('6dbb45'),hx('8bd35f')]),width=3)
+    def extra(s,R):
+        s.rect((-122,-82,212,260),hx('8a5a38')); s.disc(-104,236,13,hx('6f452a')); [s.disc(-82-q,z,3,hx('f0a6b4')) for q,z in((4,220),(5,229),(4,246))]
+        for q in([(-72,0),(83,0),(83,112)],[(35,165),(-133,165),(-133,300),(62,300)]):
+            for k in(-3.6,3.6):
+                o=[]
+                for i,(x,z) in enumerate(q):
+                    a=q[i-1] if i else None; b=q[i+1] if i+1<len(q) else None; f=lambda u,v:((v[0]>u[0])-(v[0]<u[0]),(v[1]>u[1])-(v[1]<u[1])); D1=f(a,(x,z)) if a else (0,0); D2=f((x,z),b) if b else (0,0)
+                    o.append((x-k*(D1[1]+D2[1]),z+k*(D1[0]+D2[0])))
+                s.line(o,hx('b98a55'),1.3)
+        s.disc(83,165,46,hx('b98a55')); s.disc(83,165,44,hx('d3a36c')); pond(s,83,165,37,hx('7ccb4e'),hx('a9a49a'))
+    farm(7100,D,roads,None,hx('b98350'),hx('d3a36c'),[hx('4ea03a'),hx('5fb246'),hx('3f8f3c')],looks,hx('7cc850'),hx('4f8f35'),27,speck,[],extra,'funny_farm_7100_english.png',[(farm_sign,-88,-2),(dream_sign,86,300)],3,(-77.3,136.2+8,0),[(-102,226,24),(-102,246,24)])
+def haywire():
+    D=load(FARM+'haywire/haywire_street.json'); looks={'diner':J('d8dde0','cf3e3a','b'),'tires':J('3d4046','6b7078','o'),'signpost':J('4d9a5b','f0e6c8','b'),'hat':J('b07a45','8a5a34','o'),'pump':J('e04b3c','f3efe4'),'hayhouse':J('edc65a','c99a38'),'boot':J('a55b34','7b4226'),'scarecrow':J('6f8fc4','d9b06a'),'popcorn':J('fff3c9','d8433a','t'),'fiddle':J('c4702f','8f4a22','o'),'toolbox':J('d23b35','a52c28','b'),'wires':J('5aa0a8','e8dcb8'),'cow':J('fbfbfb','4a4a4a'),'clock':J('f5e6b4','5f7fae','o'),'teapot':J('9fc9e8','6f9fc8','o'),'washtub':J('b9c9d2','8fa3ae','o')}
+    roads=[(-74,62,-11,11),(62,150,-44,44),(95,117,44,150),(-32,117,139,161),(-106,-32,114,186),(-263,-106,139,161),(-350,-262,106,194),(-317,-295,194,381),(-317,-187,359,381),(-188,-100,326,414)]
+    def speck(s,d):
+        R=random.Random(4)
+        for i in range(2600): x,y=R.random()*N,R.random()*N; d.line((x,y,x+R.uniform(-3,3),y-10),fill=R.choice([hx('d9ad48'),hx('f7da86')]),width=3)
+    def extra(s,R):
+        Y=hx('f6cf3f')
+        for a,b,wide in((-70,60,1),(50,136,0),(-250,-108,1),(-30,92,1),(198,356,0),(-292,-190,1)):
+            c={(-70,60):0,(50,136):106,(-250,-108):150,(-30,92):150,(198,356):-306,(-292,-190):370}[(a,b)]; n=int((b-a)*2); q=[(a+(b-a)*i/n,c+3.2*math.sin(i*.42)) for i in range(n+1)]; s.line(q if wide else [(v,u) for u,v in q],Y,1.1)
+        for x,z,r in((106,0,24),(-70,150,16),(-306,150,22),(-144,370,22)):
+            for k in(6,11): 
+                if r+k<38: a,b=s.p(x,z); g=(r+k)*s.k; s.d.ellipse((a-g,b-g,a+g,b+g),outline=Y,width=int(.8*s.k))
+            s.disc(x,z,r,hx('a3bf4c'),line=hx('f4ecd8'),lw=1.4)
+        s.disc(106,0,11,hx('d8cfb8')); s.disc(106,0,6,hx('e0702f')); s.block([(-77,143),(-63,143),(-63,157),(-77,157)],6,hx('d9a23a'),hx('a87425'),'a'); s.block(turn(-306,157,12,[(-9,-14),(9,-14),(9,0),(-9,0)]),6,hx('8a5a34'),hx('6b4325'),'b'); s.disc(-306,150,3.5,hx('f0e6d0'),6)
+        for i in range(26): a,g=R.uniform(0,6.28),R.uniform(0,10); s.disc(-144+g*math.cos(a),370+g*math.sin(a),2.6,R.choice([hx('8f5a3a'),hx('c9862a'),hx('b8433a'),hx('6b7078')]),3)
+        s.rect((-62,-46,186,222),hx('d8bd86')); pond(s,-54,246,42,hx('8cc24a'),hx('d8bd86'))
+    farm(7200,D,roads,None,hx('e2d3b0'),hx('7a7f92'),[hx('8cc24a'),hx('ef9a35'),hx('e0643a')],looks,hx('ecc766'),hx('b98a35'),30,speck,[(-54,246,42)],extra,'funny_farm_7200_english.png',[(farm_sign,-92,-2)],3,(-41.9,100,0))
+def pitchfork():
+    D=load(FARM+'pitchfork/pitchfork_street.json'); looks={'pumpkin':J('f08a2c','c8641e','o'),'tent':J('d8362f','fff6e2','t'),'egg':J('7fb0c4','f4efe2'),'corn':J('4c9a45','c8342b'),'fork':J('8f5a35','4f7ba8'),'cider':J('a0682f','7b4a22','o'),'pie':J('f0c27a','b9824a','o'),'apple':J('d83430','a82420','o'),'cart':J('4a8fd0','e8c65a','b'),'jam':J('8a4fb0','f3e2ee','o'),'melon':J('4f9e48','2f7a38','o'),'pig':J('f4a9bd','d98aa0','o'),'honey':J('efb63a','4f7fc0','o')}
+    roads=[(-74,82,-11,11),(82,158,-38,38),(109,131,38,281),(-70,131,259,281),(-150,-70,230,310),(-121,-99,310,511),(-121,120,489,511),(120,200,460,540)]
+    def speck(s,d):
+        R=random.Random(4); step=int(6.5*s.k)
+        for y in range(0,N,step):
+            for x in range(0,N,int(3.6*s.k)): a=x+R.uniform(-4,4); d.ellipse((a-9,y-13,a+9,y+13),fill=R.choice([hx('4a9a3c'),hx('57a845'),hx('66b84e')])); d.ellipse((a-4,y-15,a+4,y-6),fill=hx('e3c35a'))
+    def extra(s,R):
+        r1,w1=hx('d8362f'),hx('fff6e2')
+        for r in roads:
+            for x0,z0,x1,z1 in((r[0],r[2],r[1],r[2]),(r[0],r[3],r[1],r[3]),(r[0],r[2],r[0],r[3]),(r[1],r[2],r[1],r[3])):
+                n=max(1,int((abs(x1-x0)+abs(z1-z0))/7)); 
+                for i in range(n):
+                    a,b=i/n,(i+1)/n; mx,mz=x0+(x1-x0)*(a+b)/2,z0+(z1-z0)*(a+b)/2
+                    if any(q[0]+1<mx<q[1]-1 and q[2]+1<mz<q[3]-1 or (q!=r and q[0]-1<=mx<=q[1]+1 and q[2]-1<=mz<=q[3]+1) for q in roads): continue
+                    s.line([(x0+(x1-x0)*a,z0+(z1-z0)*a),(x0+(x1-x0)*b,z0+(z1-z0)*b)],r1 if i%2 else w1,2.2)
+        for x,z,r in((120,0,20),(-110,270,24),(160,500,22)): s.disc(x,z,r,hx('7cc850'),line=w1,lw=2)
+        s.disc(118,3,9,hx('e8c65a')); s.line([(118,2),(118,-14)],hx('8f5a35'),2.6); s.line([(110,-22),(110,-15),(126,-15),(126,-22)],hx('8d97a3'),2.4); s.line([(118,-15),(118,-24)],hx('8d97a3'),2.4)
+        x,z=-110,266; a,b=s.p(x,z); g=17*s.k; s.line([(x-10,z+15),(x,z),(x+10,z+15)],hx('3f6fb8'),2.6); s.d.ellipse((a-g,b-g,a+g,b+g),outline=r1,width=int(2*s.k))
+        for i in range(10): c,q=math.cos(i*math.pi/5),math.sin(i*math.pi/5); s.line([(x,z),(x+17*c,z+17*q)],w1,.9); s.disc(x+17*c,z+17*q,3.3,[hx('f08a2c'),hx('4f9e48'),hx('d83430'),hx('efb63a'),hx('f4a9bd')][i%5])
+        s.disc(x,z,2.6,hx('efb63a'))
+        c=(160,500); q=[(c[0]+15*math.cos(i*math.pi/8),c[1]+15*math.sin(i*math.pi/8)) for i in range(16)]; s.block(q,7,r1,hx('e8c65a')); [s.d.polygon([s.p(*q[i],7),s.p(*q[(i+1)%16],7),s.p(*c,12)],fill=w1 if i%2 else r1) for i in range(16)]; s.disc(*c,1.8,hx('efb63a'),12)
+        s.rect((-4,24,225,252),hx('dcd2bf')); pond(s,10,199,43,hx('7cc850'),hx('dcd2bf')); [s.disc(10+a,199+b,2.6,k) for a,b,k in((-9,-6,hx('d83430')),(8,-9,hx('8ccf4a')),(10,7,hx('efb63a')),(-6,9,hx('d83430')))]
+    farm(7300,D,roads,None,hx('dcd2bf'),hx('c47a52'),[hx('ef9a35'),hx('d9542f'),hx('8cc24a'),hx('e8b23a')],looks,hx('3f8a35'),hx('2c6428'),30,speck,[(10,199,42)],extra,'funny_farm_7300_english.png',[(farm_sign,-92,-2)],3,(10,296,180))
+def sleep():
+    D=load(HERE+'/sleep_street.json'); s=Card(9300); R=random.Random(9)
+    def m(keys):
+        o=Image.new('L',(N,N),0); [tri(o,s,f) for k in keys for f in D[k]]; return o.filter(ImageFilter.MaxFilter(5))
+    whole=m(['road','walk','garden','water']); lip=ImageChops.offset(whole,0,int(2.6*s.k)); fill=lambda c,k:s.im.paste(Image.new('RGBA',(N,N),c+(255,)),(0,0),k)
+    fill(hx('3a3768'),lip); fill(hx('8f8cc4'),whole); fill(hx('7d86c0'),m(['garden'])); road=m(['road']); fill(hx('45436f'),road.filter(ImageFilter.MaxFilter(9))); fill(hx('5f5c92'),road); fill(hx('4a7fd0'),m(['water']))
+    P=whole; roofs=[hx(c) for c in('7a6fc4','5f8ac8','9a7cc8','56619e','c48fc0','6fa8b8','8a86d8')]
+    def side(a,b):
+        L=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; n=((b[1]-a[1])/L,-(b[0]-a[0])/L); c=((a[0]+b[0])/2,(a[1]+b[1])/2)
+        def on(k):
+            u,v=map(int,s.p(c[0]+n[0]*k,c[1]+n[1]*k)); return 0<=u<N and 0<=v<N and P.getpixel((u,v))>128
+        t=sum(on(-k)-on(k) for k in(3,6,9)); return n if t>=0 else (-n[0],-n[1])
+    for w in D['wall']:
+        a,b=(w[0],w[1]),(w[2],w[3]); c=R.choice(roofs); u,v=map(int,s.p((a[0]+b[0])/2,(a[1]+b[1])/2)); g=int(5*s.k)
+        if not P.crop((u-g,v-g,u+g,v+g)).getbbox(): continue   # it stands off the pavement
+        n=side(a,b); k=8; q=[a,b,(b[0]+n[0]*k,b[1]+n[1]*k),(a[0]+n[0]*k,a[1]+n[1]*k)]; s.add(max(p[1] for p in q),s.block,q,9,c,sh(c,.72))
+    looks={'A1':hx('e0a13c'),'B1':hx('d86a8c'),'C1':hx('c8843c'),'D1':hx('4fb0a8'),'E1':hx('e05f52')}
+    for w in D['shop']:
+        a,b=(w[1],w[2]),(w[3],w[4]); n=side(a,b); c=looks[w[0]]; f=lambda p,k:(p[0]+n[0]*k,p[1]+n[1]*k); q=[f(a,-1),f(b,-1),f(b,14),f(a,14)]; s.add(max(p[1] for p in q)+1,s.block,q,14,c,sh(c,.72),'b')
+    q=[(-144+17*math.cos(i*math.pi/10),-42+17*math.sin(i*math.pi/10)) for i in range(20)]
+    def tower(): s.block(q,12,hx('f3d34b'),hx('6d5fc0')); a,b=s.p(-144,-42,12); words(s.d,a,b,'HQ',int(14*s.k),(255,255,255),hx('b22f2a'),int(1.1*s.k))
+    s.add(-26,tower); s.flush(); finish(s,[(dream_sign,131,-258),(farm_sign,7,312)],'donalds_dreamland_9300_english.png')
+os.makedirs(OUT,exist_ok=True)
+for f in(barnyard,haywire,pitchfork,sleep): f()

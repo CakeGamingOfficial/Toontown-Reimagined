@@ -347,9 +347,25 @@ func _ensure_lod(lod: int) -> bool:
 	return true
 
 
+func wear_disguise() -> void:
+	disguised = true
+	# putOnSuit parents the head on joint_head. Look pitch would stare at the floor.
+	_look_enabled = false
+	_looking = false
+	_pitch = 0.0
+	_show_body(_wanted_lod())
+
+
+func refresh_disguise() -> void:
+	if not disguised:
+		return
+	_show_body(_wanted_lod())
+
+
 func drop_disguise() -> void:
 	disguised = false
 	_shown = -1
+	_look_enabled = true
 	_show_body(_wanted_lod())
 
 
@@ -390,6 +406,12 @@ func species() -> String:
 	if _style == null:
 		return ""
 	return _style.species()
+
+
+func head_color() -> Color:
+	if _style == null:
+		return Color.WHITE
+	return _style.painted_color("head")
 
 
 ## DeliverItemQuest puts the package in the right hand until it is handed over.
@@ -455,6 +477,8 @@ const _WALK_SPEED := 0.5
 ## Toon.setSpeed: forward at RunCutOff plays the run loop. Walking, backing
 ## up, and turning in place play the walk loop.
 const _RUN_CUTOFF := 8.0
+## The normal forward speed, which the run clip was made for.
+const _RUN_SPEED := 20.0
 const _WALK_STEPS := "res://assets/audio/sfx/AV_footstep_walkloop.mp3"
 const _RUN_STEPS := "res://assets/audio/sfx/AV_footstep_runloop.mp3"
 
@@ -559,7 +583,8 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 	# Toon.setSpeed. RunCutOff and above is the run loop. Slower forward
 	# motion, backing up, and turning in place stay on the walk loop.
 	if forward_speed >= _RUN_CUTOFF:
-		if _play_bank("run", 1.0, delta):
+		# With Run on, the feet keep up with the ground.
+		if _play_bank("run", clampf(forward_speed / _RUN_SPEED, 1.0, 1.4), delta):
 			return
 		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, 1.0, delta)
 	elif forward_speed > _WALK_SPEED:
@@ -659,9 +684,10 @@ func play_gesture(suffix: String, rate: float, loop: bool) -> void:
 func _hold_head() -> void:
 	_look_enabled = false
 	_looking = false
-	for look in _looks:
+	var looks: Array = _looks
+	for look in looks:
 		if is_instance_valid(look):
-			look.rotation = Vector3.ZERO
+			(look as Node3D).rotation = Vector3.ZERO
 
 
 func clear_gesture() -> void:
@@ -727,8 +753,8 @@ func play_emote(index: int) -> void:
 		14:
 			_start_emote_clip("slip-backward", 1.0, _EMOTE_AUDIO + "dirt.ogg", 0.7)
 		15:
-			_emote_left = (10.0 / 24.0) * (1.0 / 0.75) * 2.0
-			_start_emote_clip("victory", 0.75, "", 0.0)
+			# The resistance salute. The clip eases up to the raised hand and back down.
+			_start_emote_clip("salute", 1.0, "", 0.0)
 		16, 24:
 			_emote_hold = true
 			_emote_left = 2.0
@@ -843,9 +869,10 @@ func _clear_emote() -> void:
 	_head_clock = 0.0
 	_heading = 0.0
 	_pitch = 0.0
-	for look in _looks:
+	var looks: Array = _looks
+	for look in looks:
 		if is_instance_valid(look):
-			look.basis = Basis.IDENTITY
+			(look as Node3D).basis = Basis.IDENTITY
 	if reopen:
 		_eyes_shut = false
 		_apply_eyes()
@@ -918,7 +945,7 @@ func _head_sample(which: String, clock: float) -> float:
 
 
 func _apply_head_emote() -> void:
-	if _head_emote == "" or _look == null:
+	if _head_emote == "" or not is_instance_valid(_look):
 		return
 	if _head_emote == "sleep":
 		_pitch = deg_to_rad(lerpf(0.0, -25.0, clampf(_head_clock / 0.25, 0.0, 1.0)))
@@ -930,9 +957,10 @@ func _apply_head_emote() -> void:
 		_heading = deg_to_rad(_head_sample("no", _head_clock))
 		_pitch = 0.0
 	var look_basis := Basis(Vector3(0, 0, 1), _heading) * Basis(Vector3(1, 0, 0), _pitch)
-	for look in _looks:
+	var looks: Array = _looks
+	for look in looks:
 		if is_instance_valid(look):
-			look.basis = look_basis
+			(look as Node3D).basis = look_basis
 
 
 ## True from the open clip through the close clip. Walking stays off.
@@ -1238,7 +1266,7 @@ func _ensure_clips() -> void:
 	# Extra clips have to load with the walk, while the joints are still at rest.
 	# A gag clip loaded on first use records the idle pose as the bind, and the
 	# throw, squirt, or lure never matches the original.
-	for suffix in ["run", "jump", "rjump", "land", "rland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]:
+	for suffix in ["run", "jump", "rjump", "land", "rland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "catch-neutral", "catch-run", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]:
 		if not _extra.has(suffix):
 			var clips: Array = []
 			var joints: Array = []
@@ -1323,7 +1351,9 @@ func pose_action(suffix: String, elapsed: float) -> void:
 	var drawn := _pose_target(suffix, clips, bank["joints"])
 	if drawn.is_empty():
 		return
-	_pose_clip(drawn["clips"], drawn["joints"], frame, following, blend)
+	# The body mixes the two baked frames in the shader. A held prop follows
+	# the joint at that same fraction, so the hand does not step ahead of it.
+	_pose_battle(drawn["clips"], drawn["joints"], frame, following, blend)
 
 
 ## The sit loop uses the wall clock, so every rider is on the same frame.
@@ -1835,16 +1865,17 @@ func _kept_node(value: Variant) -> Node3D:
 	return null
 
 
-func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend: float) -> void:
+func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend: float, steps: int = _POSE_STEPS) -> void:
 	# The next baked frame is only a small step away, so the pose can meet it
-	# without folding a leg. The pose is one of five cached fractions. Holding
+	# without folding a leg. The pose is one of the cached fractions. Holding
 	# the whole frame made the cycle pop, and rebuilding a mesh every draw
-	# was the hitch.
+	# was the hitch. Walks stay on five steps. A battle clip blends in the shader.
+	var divisions := maxi(steps, 1)
 	var step := 0
 	if blend > 0.001:
-		step = mini(int(round(blend * float(_POSE_STEPS))), _POSE_STEPS - 1)
-	var amount := float(step) / float(_POSE_STEPS)
-	var cache_key := frame * _POSE_STEPS + step
+		step = mini(int(round(blend * float(divisions))), divisions - 1)
+	var amount := float(step) / float(divisions)
+	var cache_key := divisions * 100000 + frame * divisions + step
 	var posed_head: MeshInstance3D = null
 	var built := false
 	for clip in clips:
@@ -1854,7 +1885,7 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 		var cache: Dictionary = clip.get("posed_meshes", {})
 		var posed: ArrayMesh = cache.get(cache_key) as ArrayMesh
 		if posed == null:
-			posed = _mesh_for_frame(clip, frame, amount)
+			posed = _mesh_for_frame(clip, frame, amount, divisions)
 			if posed == null:
 				continue
 			cache[cache_key] = posed
@@ -1864,6 +1895,8 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 			continue
 		if instance.mesh != posed:
 			instance.mesh = posed
+		# A battle pose may have left the mix up. Walk frames have no next pose.
+		_set_pose_blend(instance, 0.0)
 		if String(instance.name).begins_with("head"):
 			posed_head = instance
 	_sync_shoes(clips)
@@ -1893,7 +1926,125 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 	_seat_hands(joints)
 
 
-func _mesh_for_frame(clip: Dictionary, frame: int, amount: float) -> ArrayMesh:
+## One mesh holds this frame and the next. pose_blend slides between them.
+func _pose_battle(clips: Array, joints: Array, frame: int, following: int, blend: float) -> void:
+	var amount := clampf(blend, 0.0, 1.0)
+	for clip in clips:
+		var instance := _kept_mesh(clip.get("instance"))
+		if instance == null:
+			continue
+		var posed := _battle_mesh(clip, frame, following)
+		if posed != null and instance.mesh != posed:
+			instance.mesh = posed
+		_set_pose_blend(instance, amount)
+	for joint in joints:
+		var node := _kept_node(joint.get("node"))
+		if node == null:
+			continue
+		var frames: Array = joint["frames"]
+		if frames.is_empty():
+			continue
+		var count := frames.size()
+		var shown := frame % count
+		node.transform = _joint_pose(joint, shown, (shown + 1) % count, amount)
+	_seat_hands(joints)
+
+
+func _battle_mesh(clip: Dictionary, frame: int, following: int) -> ArrayMesh:
+	var instance := _kept_mesh(clip.get("instance"))
+	var source: Variant = clip.get("original")
+	if instance == null or not is_instance_valid(source) or not (source is Mesh):
+		return null
+	var original := source as Mesh
+	var cache: Dictionary = clip.get("blend_meshes", {})
+	var key := frame * 10000 + following
+	var cached: ArrayMesh = cache.get(key) as ArrayMesh
+	if cached != null and cached.get_surface_count() > 0:
+		return cached
+	var surfaces: Array = clip["surfaces"]
+	var posed := ArrayMesh.new()
+	var part := String(instance.name)
+	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	for surface_index in surfaces.size():
+		var surface: Dictionary = surfaces[surface_index]
+		var frames: Array = surface["frames"]
+		if frames.is_empty():
+			continue
+		var frame_index := frame % frames.size()
+		var next_index := following % frames.size()
+		var positions: PackedVector3Array = frames[frame_index]
+		var next_positions: PackedVector3Array = frames[next_index]
+		if positions.size() != next_positions.size() or positions.is_empty():
+			continue
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		arrays[Mesh.ARRAY_NORMAL] = _frame_normals(surface, frame_index, part)
+		var uvs: PackedVector2Array = surface["uv"]
+		if uvs.size() == positions.size():
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+		if surface_index < original.get_surface_count():
+			var colors := _corner_colors(original, surface_index, positions.size())
+			if colors.size() == positions.size():
+				arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_CUSTOM0] = _pose_rgba(next_positions)
+		arrays[Mesh.ARRAY_TANGENT] = _pose_tangents(_frame_normals(surface, next_index, part))
+		posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		if surface_index < original.get_surface_count():
+			posed.surface_set_material(surface_index, original.surface_get_material(surface_index))
+	if posed.get_surface_count() == 0:
+		return null
+	cache[key] = posed
+	clip["blend_meshes"] = cache
+	return posed
+
+
+func _set_pose_blend(instance: MeshInstance3D, amount: float) -> void:
+	_write_pose_blend(instance.material_override, amount)
+	var mesh := instance.mesh
+	if mesh == null:
+		return
+	for index in mesh.get_surface_count():
+		_write_pose_blend(instance.get_surface_override_material(index), amount)
+
+
+func _write_pose_blend(material: Material, amount: float) -> void:
+	var shader_mat := material as ShaderMaterial
+	if shader_mat == null or shader_mat.shader == null:
+		return
+	var path := shader_mat.shader.resource_path
+	if not path.ends_with("toon_body.gdshader") and not path.ends_with("toon_body_ghost.gdshader"):
+		return
+	shader_mat.set_shader_parameter("pose_blend", amount)
+
+
+static func _pose_rgba(points: PackedVector3Array) -> PackedFloat32Array:
+	var packed := PackedFloat32Array()
+	packed.resize(points.size() * 4)
+	var at := 0
+	for point in points:
+		packed[at] = point.x
+		packed[at + 1] = point.y
+		packed[at + 2] = point.z
+		packed[at + 3] = 0.0
+		at += 4
+	return packed
+
+
+static func _pose_tangents(normals: PackedVector3Array) -> PackedFloat32Array:
+	var packed := PackedFloat32Array()
+	packed.resize(normals.size() * 4)
+	var at := 0
+	for normal in normals:
+		packed[at] = normal.x
+		packed[at + 1] = normal.y
+		packed[at + 2] = normal.z
+		packed[at + 3] = 1.0
+		at += 4
+	return packed
+
+
+func _mesh_for_frame(clip: Dictionary, frame: int, amount: float, steps: int = _POSE_STEPS) -> ArrayMesh:
 	var instance := _kept_mesh(clip.get("instance"))
 	var source: Variant = clip.get("original")
 	if instance == null or not is_instance_valid(source) or not (source is Mesh):
@@ -1909,7 +2060,7 @@ func _mesh_for_frame(clip: Dictionary, frame: int, amount: float) -> ArrayMesh:
 			continue
 		var frame_index := frame % frames.size()
 		var next_index := (frame_index + 1) % frames.size()
-		var positions := _blend_positions(surface, frame_index, next_index, amount)
+		var positions := _blend_positions(surface, frame_index, next_index, amount, steps)
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = positions
@@ -1960,13 +2111,14 @@ func _frame_normals(surface: Dictionary, frame: int, part: String) -> PackedVect
 	return normals
 
 
-func _blend_positions(surface: Dictionary, frame: int, following: int, amount: float) -> PackedVector3Array:
+func _blend_positions(surface: Dictionary, frame: int, following: int, amount: float, steps: int = _POSE_STEPS) -> PackedVector3Array:
 	var frames: Array = surface["frames"]
 	var current: PackedVector3Array = frames[frame]
 	if amount <= 0.001 or following == frame:
 		return current
 	var stored: Dictionary = surface.get("blend_pos", {})
-	var key := frame * _POSE_STEPS + int(round(amount * float(_POSE_STEPS)))
+	var divisions := maxi(steps, 1)
+	var key := divisions * 100000 + frame * divisions + int(round(amount * float(divisions)))
 	var found: Variant = stored.get(key)
 	if found is PackedVector3Array:
 		return found
@@ -2008,6 +2160,7 @@ func _restore_clip(clips: Array, joints: Array) -> void:
 		var source: Variant = clip.get("original")
 		if instance != null and is_instance_valid(source) and source is Mesh:
 			instance.mesh = source
+			_set_pose_blend(instance, 0.0)
 	for joint in joints:
 		var node := _kept_node(joint.get("node"))
 		if node != null:
@@ -2870,8 +3023,12 @@ func _apply_eyes() -> void:
 	# write the open sheet back onto it. Each change gets a new material.
 	var stamp: String = ("1" if _eyes_shut else "0") + _mood
 	for eye in _eyes:
-		var mesh := eye["mesh"] as MeshInstance3D
-		if not is_instance_valid(mesh):
+		# Cast after the check. A freed lid throws before is_instance_valid can run.
+		var mesh_ref: Variant = eye["mesh"]
+		if not is_instance_valid(mesh_ref):
+			continue
+		var mesh := mesh_ref as MeshInstance3D
+		if mesh == null:
 			continue
 		if String(eye.get("stamp", "")) == stamp:
 			continue
@@ -2893,12 +3050,13 @@ func _apply_eyes() -> void:
 		for surface in surfaces:
 			mesh.set_surface_override_material(surface, material)
 	for pupil in _pupils:
-		var mesh := pupil["mesh"] as MeshInstance3D
-		if is_instance_valid(mesh):
-			mesh.visible = not _eyes_shut
-	for lash in _lashes:
+		var mesh_ref: Variant = pupil["mesh"]
+		if is_instance_valid(mesh_ref):
+			(mesh_ref as MeshInstance3D).visible = not _eyes_shut
+	var lashes: Array = _lashes
+	for lash in lashes:
 		if is_instance_valid(lash):
-			lash.visible = not _eyes_shut and _style.gender == "f"
+			(lash as MeshInstance3D).visible = not _eyes_shut and _style.gender == "f"
 
 
 func _load_closed_eyes() -> Texture2D:
@@ -2915,7 +3073,7 @@ func _load_closed_eyes() -> Texture2D:
 
 
 func _tick_look(delta: float) -> void:
-	if _head_emote != "" or _look == null or not _look_enabled:
+	if disguised or _head_emote != "" or not is_instance_valid(_look) or not _look_enabled:
 		return
 	if not _looking:
 		_look_wait -= delta
@@ -2928,9 +3086,10 @@ func _tick_look(delta: float) -> void:
 	_heading = lerpf(_heading_from, _heading_to, head_blend)
 	_pitch = lerpf(_pitch_from, _pitch_to, head_blend)
 	var look_basis := Basis(Vector3(0, 0, 1), _heading) * Basis(Vector3(1, 0, 0), _pitch)
-	for look in _looks:
+	var looks: Array = _looks
+	for look in looks:
 		if is_instance_valid(look):
-			look.basis = look_basis
+			(look as Node3D).basis = look_basis
 	var weight := 0.0
 	if t < 0.2:
 		weight = _ease_out(t / 0.2)
@@ -2970,6 +3129,20 @@ func _ease_out(t: float) -> float:
 	return 1.0 - (1.0 - clamped) * (1.0 - clamped)
 
 
+## Both eyes on the end of the nose. The gaze moves them back by itself.
+func cross_eyes() -> void:
+	var inward: Array[Vector3] = []
+	for left: bool in [true, false]:
+		var one := _pupil_point(left, 0.95, -0.2)
+		var other := _pupil_point(left, -0.95, -0.2)
+		var home := 0.0
+		for pupil: Dictionary in _pupils:
+			if (String(pupil["side"]) == "left") == left:
+				home = (pupil["rest"] as Vector3).x
+		inward.append(one if absf(home + one.x) < absf(home + other.x) else other)
+	_place_pupils(inward[0], inward[1])
+
+
 func _pupil_point(left: bool, x: float, y: float) -> Vector3:
 	if left:
 		return _pupil_side(_LEFT_A, _LEFT_B, _LEFT_AD, _LEFT_BC, _LEFT_D, _LEFT_C, x, y)
@@ -2998,9 +3171,10 @@ func _pupil_side(up_a: Vector3, up_b: Vector3, flat_ad: Vector3, flat_bc: Vector
 
 func _place_pupils(left_offset: Vector3, right_offset: Vector3) -> void:
 	for pupil in _pupils:
-		var mover := pupil["mover"] as Node3D
-		if not is_instance_valid(mover):
+		var mover_ref: Variant = pupil["mover"]
+		if not is_instance_valid(mover_ref):
 			continue
+		var mover := mover_ref as Node3D
 		var rest: Vector3 = pupil["rest"]
 		var offset := left_offset if String(pupil["side"]) == "left" else right_offset
 		mover.position = rest + Vector3(offset.x, 0.0, offset.z)
@@ -3184,11 +3358,33 @@ func _seat_hands(joints: Array) -> void:
 		wrist.transform = rest
 
 
+# Joint and mesh lookups run many times a frame. Remember what each search
+# found, and search again only if that node is gone or no longer inside.
+var _found_parts: Dictionary = {}
+
+
 func _find(node: Node, wanted: String) -> Node3D:
+	if node == null:
+		return null
+	var key := "%d:%s" % [node.get_instance_id(), wanted]
+	var known: Variant = _found_parts.get(key)
+	if known != null and is_instance_valid(known):
+		var hit := known as Node3D
+		if hit != null and String(hit.name) == wanted and (hit == node or node.is_ancestor_of(hit)):
+			return hit
+	var result := _search_part(node, wanted)
+	if result != null:
+		if _found_parts.size() > 256:
+			_found_parts.clear()
+		_found_parts[key] = result
+	return result
+
+
+func _search_part(node: Node, wanted: String) -> Node3D:
 	if String(node.name) == wanted and node is Node3D:
 		return node as Node3D
 	for child in node.get_children():
-		var found := _find(child, wanted)
+		var found := _search_part(child, wanted)
 		if found:
 			return found
 	return null

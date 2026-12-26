@@ -31,7 +31,22 @@ static func build(row: Array = []) -> Node3D:
 		_attach_pair(model, int(dna[6]), int(dna[2]))
 		_apply_rims(model, int(dna[7]), body)
 		_apply_decal(model, int(dna[8]), body)
+		_tint_named(model, "Decal", _color(int(dna[2])))
 	return root
+
+
+## One hood, trunk, or wheel piece by itself, for the picture in the kart page.
+static func part(accessory: int, color_id: int) -> Node3D:
+	var card := item(accessory)
+	if not card.has("file"):
+		return null
+	var packed := load(String(card.get("file", ""))) as PackedScene
+	if packed == null:
+		return null
+	var piece := packed.instantiate() as Node3D
+	if piece != null:
+		_tint_named(piece, "vertex", _color(color_id))
+	return piece
 
 
 static func item(accessory: int) -> Dictionary:
@@ -104,10 +119,7 @@ static func _attach(model: Node, accessory: int, color_id: int) -> void:
 	var packed := load(String(card.get("file", ""))) as PackedScene
 	if packed == null:
 		return
-	var piece := packed.instantiate()
-	var anchor := _find(model, String(card.get("attach", "")))
-	(anchor if anchor != null else model).add_child(piece)
-	_tint_named(piece, "vertex", _color(color_id))
+	_mount(model, packed, String(card.get("attach", "")), "", color_id)
 
 
 static func _attach_pair(model: Node, accessory: int, color_id: int) -> void:
@@ -122,10 +134,43 @@ static func _attach_pair(model: Node, accessory: int, color_id: int) -> void:
 	if packed == null:
 		return
 	for side in ["left", "right"]:
-		var piece := packed.instantiate()
-		var anchor := _find(model, pattern % side)
-		(anchor if anchor != null else model).add_child(piece)
-		_tint_named(piece, "vertex", _color(color_id))
+		_mount(model, packed, pattern % side, pattern % "left" if side == "right" else "", color_id)
+
+
+## Kart.accGeomScale. The attach nodes sit under a body that is stored about ten
+## times too large and shrunk, so a piece hung on one is scaled back up to the
+## kart's own size. With mirror_of, the piece is the other side's reflection:
+## the karts do not agree on which way round their right hand nodes are stored.
+static func _mount(model: Node, packed: PackedScene, node_name: String, mirror_of: String, color_id: int) -> void:
+	var piece := packed.instantiate() as Node3D
+	if piece == null:
+		return
+	_tint_named(piece, "vertex", _color(color_id))
+	var anchor := _find(model, node_name) as Node3D
+	if anchor == null:
+		model.add_child(piece)
+		return
+	var placed := _basis_in(model, anchor)
+	# Every file turns its model from Z up to Y up. The attach node is already
+	# inside the kart's own turn, so the piece's turn is undone here.
+	var upright := Basis(Vector3.RIGHT, PI * 0.5)
+	var twin := _find(model, mirror_of) as Node3D
+	var wanted := placed.orthonormalized() * upright
+	if twin != null:
+		wanted = Basis.from_scale(Vector3(-1.0, 1.0, 1.0)) * _basis_in(model, twin).orthonormalized() * upright
+	piece.transform = Transform3D(placed.inverse() * wanted, Vector3.ZERO)
+	anchor.add_child(piece)
+
+
+static func _basis_in(model: Node, node: Node3D) -> Basis:
+	var placed := Basis.IDENTITY
+	var step: Node = node
+	while step is Node3D:
+		placed = (step as Node3D).transform.basis * placed
+		if step == model:
+			break
+		step = step.get_parent()
+	return placed
 
 
 static func _apply_rims(model: Node, accessory: int, _body: int) -> void:

@@ -4,6 +4,7 @@ extends Node3D
 ## Background sky for every neighborhood. Call ensure(self) from _ready.
 ## "tt" is the Toontown Central cloud sky. Daisy Gardens, Goofy Speedway,
 ## MiniGolf, and the Toontorial use that same sky, because the original game does.
+## "ff" shares the Toon cloud textures and adds a warm farm horizon.
 ## The other kinds use that hood's own sky painting.
 ## Saving the scene puts the imported sky and the original environment back.
 
@@ -41,6 +42,8 @@ var _material: ShaderMaterial
 var _hidden: Array[Node3D] = []
 var _original_environment: Environment
 var _night := 1.0
+## True when an imported sky card may have joined the tree since the last scan.
+var _rescan := true
 
 
 static func ensure(host: Node, sky_kind: String = "tt") -> Node3D:
@@ -63,6 +66,16 @@ static func restore_imported(host: Node) -> void:
 		sky.call("_show_imported")
 
 
+func _enter_tree() -> void:
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+
+
 func _ready() -> void:
 	_apply_sky()
 	_collect_imported(get_parent())
@@ -77,7 +90,10 @@ func _process(_delta: float) -> void:
 	# them every frame walks every room that is still in the tree.
 	if kind == "cog":
 		return
-	if _hidden.is_empty() or not is_instance_valid(_hidden[0]):
+	# Daisy Gardens and others have no cards at all. Looking again every frame
+	# walked the whole playground, so only look after a card has been added.
+	if _rescan and (_hidden.is_empty() or not is_instance_valid(_hidden[0])):
+		_rescan = false
 		_hidden.clear()
 		_collect_imported(get_parent())
 	_hide_imported()
@@ -117,11 +133,12 @@ func _make_material() -> ShaderMaterial:
 		material.shader = shader
 		material.set_shader_parameter("night", _night)
 		return material
-	if kind == "tt" or not PROFILES.has(kind):
+	if kind == "tt" or kind == "ff" or not PROFILES.has(kind):
 		shader.code = FileAccess.get_file_as_string(SKY_SHADER_PATH)
 		material.shader = shader
 		material.set_shader_parameter("gradient_tex", GRADIENT)
 		material.set_shader_parameter("cloud_tex", CLOUDS)
+		material.set_shader_parameter("farm_horizon", kind == "ff")
 		material.set_shader_parameter("night", _night)
 		return material
 	var profile: Dictionary = PROFILES[kind]
@@ -153,6 +170,24 @@ func _world() -> WorldEnvironment:
 	created.name = "WorldEnvironment"
 	host.add_child(created)
 	return created
+
+
+func _on_node_added(node: Node) -> void:
+	if _rescan or not _is_card(node):
+		return
+	var host := get_parent()
+	if host != null and host.is_ancestor_of(node):
+		_rescan = true
+
+
+## The same names _collect_imported hides.
+func _is_card(node: Node) -> bool:
+	if not (node is Node3D):
+		return false
+	var node_name := str(node.name)
+	if node_name == "cloud1" or node_name == "cloud2" or node_name == "DDSky":
+		return true
+	return node is MeshInstance3D and (node_name == "Sky" or node_name.begins_with("Sky2"))
 
 
 func _collect_imported(node: Node) -> void:

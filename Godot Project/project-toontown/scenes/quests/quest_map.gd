@@ -6,20 +6,29 @@ extends Control
 ## ToonTask that sends you to a building on this street, or a finished task
 ## you turn in at Toon HQ. A department icon marks a cog building that is
 ## standing on this street. The gray card is SuitHoodInfo's four department
-## percentages: Bossbot, Lawbot, Cashbot, Sellbot.
+## percentages, Bossbot, Lawbot, Cashbot, Sellbot, plus the Protobots' share.
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
+const _STREET := preload("res://scenes/streets/street_buildings.gd")
+const _TIP := preload("res://scenes/quests/building_tip.gd")
+const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 
 const _DIR := "res://assets/gui/questmap/"
 const _INK := Color(0.2, 0.2, 0.2, 1.0)
 const _NONE := Vector2(INF, INF)
+## The name takes the top of the old percentage spot and the percentages move
+## down by this much, so the name never covers a road.
+const _NAME_TALL := 0.055
 
 # QuestMapGlobals.CornerPosTable. Top-right X, Y, then bottom-left X, Y, in Panda space.
+# The Funny Farm streets and Sleep Street had no card. tools/street_maps draws theirs,
+# and its SPAN table is where their rows come from.
 const _CORNER := {
 	1100: [596.439575, 146.409653, 28.039612, -421.990356],
 	1200: [34.281967, -47.717041, -464.517944, -546.516968],
@@ -38,6 +47,31 @@ const _CORNER := {
 	5300: [203.715881, 429.168274, -390.284027, -164.83165],
 	9100: [279.354584, 111.658554, -423.445221, -591.141357],
 	9200: [420.817871, 204.719116, -220.182007, -436.280853],
+	7100: [290.0, 118.0, -210.0, -382.0],
+	7200: [216.0, 136.0, -424.0, -504.0],
+	7300: [474.0, 95.0, -216.0, -595.0],
+	9300: [348.0, 290.0, -292.0, -350.0],
+}
+## The street scenes were slid to the middle of the world when they were made,
+## and the tables here still use the original spots. Adding this to a place in
+## the scene gives its spot on the card, Panda X and Y. Silly Street and
+## Punchline Place were never moved.
+const _SLID := {
+	1100: [243.21, -113.17],
+	1200: [-208.25, -282.56],
+	1300: [315.03, -36.86],
+	2200: [12.0, 11.0],
+	3100: [264.44, 28.64],
+	3200: [234.24, 299.32],
+	3300: [242.26, 245.81],
+	4100: [-388.18, 36.37],
+	4200: [-16.29, 345.24],
+	4300: [451.22, 48.18],
+	5100: [287.3, 105.5],
+	5200: [331.83, 24.83],
+	5300: [-50.97, 75.06],
+	9100: [-100.99, -202.12],
+	9200: [150.03, -72.42],
 }
 # QuestMapGlobals.HQPosTable and FishingSpotPosTable, Panda X and Y.
 const _HQ := {
@@ -58,6 +92,10 @@ const _HQ := {
 	5300: [-138.597, 77.1236],
 	9100: [-250.0, -160.0],
 	9200: [322.91, -67.1147],
+	7100: [-77.0, -138.0],
+	7200: [-42.0, -95.0],
+	7300: [10.0, -300.0],
+	9300: [-144.0, 42.0],
 }
 const _FISH := {
 	1100: [368.148, -339.916],
@@ -77,6 +115,10 @@ const _FISH := {
 	5300: [120.848, -55.6079],
 	9100: [106.796, -197.427],
 	9200: [239.646, -330.58],
+	7100: [83.0, -165.0],
+	7200: [-54.0, -246.0],
+	7300: [10.0, -199.0],
+	9300: [224.0, 14.0],
 }
 # QuestMapGlobals.CogInfoPosTable, the card's local X and Z.
 const _COG_AT := {
@@ -97,6 +139,10 @@ const _COG_AT := {
 	5300: [-0.3, -0.3],
 	9100: [0.2, -0.2],
 	9200: [-0.25, -0.2],
+	7100: [0.335, -0.35],
+	7200: [0.335, -0.35],
+	7300: [0.335, -0.35],
+	9300: [0.335, -0.35],
 }
 # SuitPlannerBase.SuitHoodInfo track tuple: Bossbot, Lawbot, Cashbot, Sellbot.
 const _SUIT := {
@@ -117,6 +163,10 @@ const _SUIT := {
 	5300: [5, 5, 5, 85],
 	9100: [25, 25, 25, 25],
 	9200: [5, 5, 85, 5],
+	7100: [25, 25, 25, 25],
+	7200: [25, 25, 25, 25],
+	7300: [25, 25, 25, 25],
+	9300: [25, 25, 25, 25],
 }
 
 var _tasks: ToonTasks
@@ -132,12 +182,17 @@ var _open_button: TextureButton
 var _close_button: TextureButton
 var _panel: Control
 var _cog: ColorRect
+## The street's name, on the same gray plate as the cog percentages.
+var _name_plate: ColorRect
+var _name_label: Label
 var _arrow: TextureRect
 var _icons: Array[TextureRect] = []
 var _percents: Array[Label] = []
 var _markers: Array[Control] = []
 var _cog_marks: Array[Control] = []
 var _cog_sig := ""
+## What the mouse is on: the kind of cog building and how many floors it has.
+var _tip: _TIP
 var _cog_wait := 0.0
 
 
@@ -179,9 +234,20 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	_cog.color = Color(0.5, 0.5, 0.5, 0.5)
 	_cog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_cog)
-	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES]
-	var rates := _ints(_SUIT, zone)
-	for index in 4:
+	_name_plate = ColorRect.new()
+	_name_plate.color = _cog.color
+	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_name_plate)
+	_name_label = Label.new()
+	_name_label.text = String(_TITLES._PLACE.get(zone, ""))
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_plate.add_child(_name_label)
+	_name_plate.visible = _name_label.text != ""
+	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES, _PROTO]
+	var rates := _with_protos(_ints(_SUIT, zone), zone)
+	for index in icons.size():
 		var icon := TextureRect.new()
 		icon.texture = icons[index]
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -198,13 +264,17 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 		percent.text = "%d%%" % rate
 		_cog.add_child(percent)
 		_percents.append(percent)
-	_cog.visible = rates.size() == 4
+	_cog.visible = rates.size() == icons.size()
 	_arrow = TextureRect.new()
 	_arrow.texture = arrow
 	_arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_arrow)
+	_tip = _TIP.new()
+	_tip.name = "BuildingTip"
+	_tip.z_index = 5
+	_panel.add_child(_tip)
 	_open_button = _button(closed, try_open, show_map)
 	_close_button = _button(opened, try_close, hide_map)
 	_close_button.visible = false
@@ -220,6 +290,17 @@ func follow(where: Vector3, heading: float) -> void:
 	_heading = heading
 	if _open:
 		_place_arrow()
+
+
+## The corner map button stays off during a fight.
+func set_corner_button(shown: bool) -> void:
+	if not shown:
+		hide_map()
+		if _open_button != null:
+			_open_button.visible = false
+		return
+	if _open_button != null and _ready and not _open:
+		_open_button.visible = true
 
 
 func toggle() -> void:
@@ -263,6 +344,7 @@ func _process(delta: float) -> void:
 		_cog_wait = 0.4
 		_refresh_cogs()
 	_place_cogs()
+	_point_at_cogs()
 	var index := 0
 	for marker in _markers:
 		var rel: Vector2 = marker.get_meta("rel")
@@ -364,7 +446,7 @@ func _building_rel(interior_zone: int) -> Vector2:
 	var door := _BLDG.find_exterior_door(building)
 	if door != null and door.is_inside_tree():
 		where = door.global_position
-	return _relative(where.x, -where.z)
+	return _scene_rel(where)
 
 
 func _table_rel(table: Dictionary) -> Vector2:
@@ -372,6 +454,14 @@ func _table_rel(table: Dictionary) -> Vector2:
 	if row.size() < 2:
 		return _NONE
 	return _relative(row[0], row[1])
+
+
+## Where something standing in the street scene goes on the card.
+func _scene_rel(where: Vector3) -> Vector2:
+	var slid := _floats(_SLID, _zone)
+	if slid.size() < 2:
+		return _relative(where.x, -where.z)
+	return _relative(where.x + slid[0], -where.z + slid[1])
 
 
 func _relative(panda_x: float, panda_y: float) -> Vector2:
@@ -401,7 +491,8 @@ func _layout() -> void:
 	_close_button.size = Vector2(side, side)
 	var cog_at := _floats(_COG_AT, _zone)
 	if cog_at.size() >= 2:
-		_place_box(_cog, Vector2(cog_at[0], cog_at[1]), 0.3, 0.1)
+		_place_box(_cog, Vector2(cog_at[0], cog_at[1] - _NAME_TALL), 0.3, 0.1)
+	_layout_name()
 	_layout_cogs()
 	_place_arrow()
 	_refresh_cogs()
@@ -416,18 +507,57 @@ func _layout() -> void:
 		index += 1
 
 
+## The four departments share what the Protobots leave, and the card adds up
+## to 100.
+func _with_protos(rates: Array[int], zone: int) -> Array[int]:
+	var share := int(StreetSuits.PROTO_SHARE.get(StreetSuits.ZONE_SLUG.get(zone, ""), 0))
+	var shown: Array[int] = []
+	var left := 100 - share
+	var total := 0
+	for rate in rates:
+		shown.append(int(rate * (100 - share) / 100.0))
+		total += shown[-1]
+	# Hand the rounded-off points to whoever lost the most.
+	while rates.size() > 0 and total < left:
+		var best := 0
+		for index in rates.size():
+			if rates[index] * (100 - share) / 100.0 - shown[index] > rates[best] * (100 - share) / 100.0 - shown[best]:
+				best = index
+		shown[best] += 1
+		total += 1
+	shown.append(share)
+	return shown
+
+
+func _layout_name() -> void:
+	if _name_plate == null:
+		return
+	var tall := _panel.size.y * _NAME_TALL
+	_name_plate.size = Vector2(_cog.size.x, tall)
+	_name_plate.position = _cog.position - Vector2(0.0, tall)
+	_name_label.position = Vector2.ZERO
+	var px := maxi(int(tall * 0.72), 10)
+	var wide := _GUI.font().get_string_size(_name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+	var room := _name_plate.size.x - 6.0
+	if wide > room:
+		px = maxi(int(float(px) * room / wide), 8)
+	_GUI.style_label(_name_label, _INK, px, Color(0, 0, 0, 0), 0)
+	_name_label.size = _name_plate.size
+
+
 func _layout_cogs() -> void:
 	if _percents.is_empty():
 		return
 	var span := _cog.size
 	var icon_px := span.y * 0.4
 	var font_px := maxi(int(span.y * 0.36), 8)
-	# Label spots inside the 6 by 2 card: Bossbot, Lawbot, Cashbot, Sellbot.
+	# Label spots inside the 6 by 2 card: Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
 	var spots: Array[Vector2] = [
-		Vector2(0.133, 0.25),
-		Vector2(0.133, 0.75),
-		Vector2(0.633, 0.25),
-		Vector2(0.633, 0.75),
+		Vector2(0.04, 0.25),
+		Vector2(0.04, 0.75),
+		Vector2(0.365, 0.25),
+		Vector2(0.365, 0.75),
+		Vector2(0.69, 0.5),
 	]
 	for index in _icons.size():
 		var origin := Vector2(spots[index].x * span.x, spots[index].y * span.y)
@@ -443,7 +573,7 @@ func _layout_cogs() -> void:
 func _place_arrow() -> void:
 	if _arrow == null:
 		return
-	_place_frac(_arrow, _relative(_where.x, -_where.z), 0.05)
+	_place_frac(_arrow, _scene_rel(_where), 0.05)
 	# The arrow picture points right. Heading 0 faces Panda +Y, which is up
 	# on the card. Positive heading turns left, so the picture turns counterclockwise.
 	_arrow.rotation = deg_to_rad(-90.0 - _heading)
@@ -488,7 +618,7 @@ func _refresh_cogs() -> void:
 		_gather_cogs(scene, spots)
 	var sig := ""
 	for spot in spots:
-		sig += "%s:%s;" % [String(spot["id"]), String(spot["track"])]
+		sig += "%s:%s:%d;" % [String(spot["id"]), String(spot["track"]), int(spot["floors"])]
 	if sig == _cog_sig:
 		return
 	_cog_sig = sig
@@ -496,15 +626,21 @@ func _refresh_cogs() -> void:
 		if is_instance_valid(marker):
 			marker.queue_free()
 	_cog_marks.clear()
-	var icons := {"c": _CORP, "l": _LEGAL, "m": _MONEY, "s": _SALES}
+	var icons := {"c": _CORP, "l": _LEGAL, "m": _MONEY, "s": _SALES, "p": _PROTO}
 	for spot in spots:
 		var marker := TextureRect.new()
 		var track := String(spot["track"])
-		marker.texture = icons[track] if icons.has(track) else _SALES
+		marker.texture = icons[track] if icons.has(track) else _mixed_icon(track)
 		marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marker.set_meta("rel", spot["rel"])
+		# An emblem holds two or four medallions, so it needs more room to read.
+		if track.begins_with("mix_"):
+			marker.set_meta("frac", 0.085)
+			marker.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		marker.set_meta("letters", track.trim_prefix("mix_"))
+		marker.set_meta("floors", int(spot["floors"]))
 		_panel.add_child(marker)
 		if _arrow != null:
 			_panel.move_child(marker, _arrow.get_index())
@@ -520,7 +656,8 @@ func _gather_cogs(node: Node, spots: Array[Dictionary]) -> void:
 			spots.append({
 				"id": label,
 				"track": String(node.get_meta("dept")),
-				"rel": _relative(where.x, -where.z),
+				"rel": _scene_rel(where),
+				"floors": _floor_count(node),
 			})
 		return
 	for child in node.get_children():
@@ -531,7 +668,48 @@ func _place_cogs() -> void:
 	for marker in _cog_marks:
 		if not is_instance_valid(marker):
 			continue
-		_place_frac(marker, marker.get_meta("rel"), 0.045)
+		_place_frac(marker, marker.get_meta("rel"), float(marker.get_meta("frac", 0.045)))
+
+
+## The elevator knows how many floors its building has.
+func _floor_count(tower: Node) -> int:
+	var elevator: Variant = tower.get_meta("elevator") if tower.has_meta("elevator") else null
+	if is_instance_valid(elevator) and elevator is Node:
+		return int((elevator as Node).get_meta("floor_count", 0))
+	return 0
+
+
+## A building with more than one department shows the emblem from its front.
+func _mixed_icon(track: String) -> Texture2D:
+	var path := String(_STREET._MIXED_EMBLEMS.get(track.trim_prefix("mix_"), ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return _SALES
+	return load(path) as Texture2D
+
+
+func _point_at_cogs() -> void:
+	if _tip == null:
+		return
+	var mouse := _panel.get_local_mouse_position()
+	var found: Control = null
+	var nearest := INF
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		for marker in _cog_marks:
+			if not is_instance_valid(marker):
+				continue
+			var far := mouse.distance_to(marker.position + marker.size * 0.5)
+			# The icons are small, so the mouse only has to come close.
+			if far < nearest and far <= maxf(marker.size.x * 0.75, 12.0):
+				nearest = far
+				found = marker
+	if found == null:
+		_tip.close()
+		return
+	_tip.open(String(found.get_meta("letters", "s")), int(found.get_meta("floors", 0)), maxf(_panel.size.y * 0.03, 14.0))
+	_tip.position = found.position + Vector2((found.size.x - _tip.size.x) * 0.5, -_tip.size.y)
+	# An emblem is wider than tall, so its picture starts lower in its square.
+	if String(found.get_meta("letters", "")).length() == 2:
+		_tip.position.y += found.size.y / 6.0
 
 
 ## A taken building keeps its pin, in grey, until the Toons take it back.
@@ -645,6 +823,8 @@ func _dna(zone: int) -> String:
 			return "minnies_melody_land"
 		5000:
 			return "daisys_garden"
+		7000:
+			return "funny_farm"
 		9000:
 			return "donalds_dreamland"
 		_:

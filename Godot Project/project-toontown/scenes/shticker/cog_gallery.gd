@@ -2,6 +2,7 @@ class_name CogGallery
 extends Control
 
 ## SuitPage. Four departments, eight cogs each, in suitHeadTypes order.
+## Protobots are the fifth row, so every row is a little shorter than the original.
 ## A defeat fills in the head, the name, and "n of quota". The first quota
 ## turns the card olive, and the second turns it gold. The department icon is
 ## the radar button. It wakes once every cog in that department has reached
@@ -12,6 +13,7 @@ extends Control
 ## summons for that cog. The scroll icon is not in the exported book gui,
 ## so the button is the original OK button and its "Summon" hover.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SAVE := "user://cog_gallery.json"
 const _GUI := "res://assets/gui/shticker/gallery/"
 const _FRAME := preload("res://assets/gui/shticker/gallery/frame.png")
@@ -21,7 +23,15 @@ const _ICONS: Array[Texture2D] = [
 	preload("res://assets/gui/shticker/gallery/legal_icon.png"),
 	preload("res://assets/gui/shticker/gallery/money_icon.png"),
 	preload("res://assets/gui/shticker/gallery/sales_icon.png"),
+	preload("res://assets/gui/cogs/ProtoIcon.png"),
 ]
+const _PROTO := 4
+## Five rows on a board stretched down to the foot of the page.
+const _ROW_FIT := 0.89
+const _ROW_TOP := 0.461
+const _ROW_STEP := 0.254
+## The leaked page has a silhouette for each of its own 32 heads.
+const _SHADOWS := 32
 const _PLATE := preload("res://assets/gui/friends/avatar_panel.png")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
@@ -35,11 +45,9 @@ const _CLOSE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
 const _CLOSE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _CLOSE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
-const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
+const _DEPTS: PackedStringArray = ["c", "l", "m", "s", "p"]
 ## SuitPage.RADAR_DELAY. Each cog in the row appears 0.2 seconds after the last.
 const _RADAR_DELAY := 0.2
-## SuitPage.BUILDING_RADAR_POS, the label's z on the department button.
-const _BUILDING_Z: PackedFloat32Array = [0.375, 0.065, -0.225, -0.5]
 
 # SuitPage.makePanels. The board is wide enough for the dept icons on the left
 # and the last card on the right. The frame sits inside that board.
@@ -55,6 +63,7 @@ const _CODES: PackedStringArray = [
 	"bf", "b", "dt", "ac", "bs", "sd", "le", "bw",
 	"sc", "pp", "tw", "bc", "nc", "mb", "ls", "rb",
 	"cc", "tm", "nd", "gh", "ms", "tf", "m", "mh",
+	"rd", "td", "lr", "bt", "te", "ts", "tk", "cl",
 ]
 # \n is the original \x03 break in the suit name.
 const _NAMES: PackedStringArray = [
@@ -66,6 +75,8 @@ const _NAMES: PackedStringArray = [
 	"Number Cruncher", "Money Bags", "Loan Shark", "Robber Baron",
 	"Cold Caller", "Tele\nmarketer", "Name Dropper", "Glad Hander",
 	"Mover & Shaker", "Two-Face", "The Mingler", "Mr. Hollywood",
+	"Rough Draft", "Test Dummy", "Lab Rat", "Beta Tester",
+	"Trial and Error", "Test Subject", "Think Tank", "Classified",
 ]
 const _QUOTA_0: PackedInt32Array = [30, 25, 20, 15, 10, 5, 2, 1]
 const _QUOTA_1: PackedInt32Array = [45, 40, 35, 30, 25, 20, 15, 10]
@@ -74,18 +85,21 @@ const _PANEL: Array[Color] = [
 	Color(0.75, 0.78, 0.8),
 	Color(0.75, 0.82, 0.79),
 	Color(0.825, 0.76, 0.77),
+	Color(0.79, 0.8, 0.82),
 ]
 const _PANEL_1: Array[Color] = [
 	Color(0.7, 0.725, 0.545),
 	Color(0.625, 0.725, 0.65),
 	Color(0.6, 0.75, 0.525),
 	Color(0.675, 0.675, 0.55),
+	Color(0.65, 0.72, 0.6),
 ]
 const _PANEL_2: Array[Color] = [
 	Color(0.9, 0.725, 0.32),
 	Color(0.825, 0.725, 0.45),
 	Color(0.8, 0.75, 0.325),
 	Color(0.875, 0.675, 0.35),
+	Color(0.85, 0.74, 0.4),
 ]
 # Tight bounds of shadow1..shadow32, then SuitPage.SHADOW_SCALE_POS (scale, x, z).
 const _SHADOW_SIZE: PackedFloat32Array = [
@@ -114,6 +128,7 @@ const _ICON_BOX: PackedFloat32Array = [
 	-19.74, -0.19, -15.94, 5.22,
 	-19.74, -6.69, -15.94, -1.28,
 	-19.74, -13.19, -15.94, -7.78,
+	-19.74, 6.31, -15.94, 11.72,
 ]
 
 var _board_pos := Vector2.ZERO
@@ -134,12 +149,12 @@ var _summon_dialog: Control
 var _summon_index := -1
 var _building_plates: Array[TextureRect] = []
 var _building_tags: Array[Label] = []
-var _radar_on: Array[bool] = [false, false, false, false]
-var _scanning: Array[bool] = [false, false, false, false]
-var _cog_ready: Array[bool] = [false, false, false, false]
-var _bldg_ready: Array[bool] = [false, false, false, false]
-var _scan_id: Array[int] = [0, 0, 0, 0]
-var _building_count: Array[int] = [0, 0, 0, 0]
+var _radar_on: Array[bool] = [false, false, false, false, false]
+var _scanning: Array[bool] = [false, false, false, false, false]
+var _cog_ready: Array[bool] = [false, false, false, false, false]
+var _bldg_ready: Array[bool] = [false, false, false, false, false]
+var _scan_id: Array[int] = [0, 0, 0, 0, 0]
+var _building_count: Array[int] = [0, 0, 0, 0, 0]
 var _mounted: Array[bool] = []
 
 
@@ -158,10 +173,7 @@ static func note(cog: String) -> void:
 	counts[code] = int(counts.get(code, 0)) + 1
 	slots[slot] = counts
 	root["slots"] = slots
-	var file := FileAccess.open(_SAVE, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(root))
+	_SAFE.write(_SAVE, JSON.stringify(root))
 
 
 func _init() -> void:
@@ -182,7 +194,11 @@ func _init() -> void:
 		card.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(card)
 		var shadow := TextureRect.new()
-		shadow.texture = load(_GUI + "shadow_%d.png" % (index + 1))
+		if index < _SHADOWS:
+			shadow.texture = load(_GUI + "shadow_%d.png" % (index + 1))
+		else:
+			# _mount_head gives it the head itself, drawn black.
+			shadow.modulate = Color(0, 0, 0, 0.45)
 		shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		shadow.stretch_mode = TextureRect.STRETCH_SCALE
 		shadow.mouse_filter = MOUSE_FILTER_IGNORE
@@ -243,7 +259,8 @@ func _init() -> void:
 		icon.texture_hover = _ICONS[icon_index]
 		icon.texture_pressed = _ICONS[icon_index]
 		icon.ignore_texture_size = true
-		icon.stretch_mode = TextureButton.STRETCH_SCALE
+		# The Protobot badge is round, and the other icons are drawn to be stretched.
+		icon.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED if icon_index == _PROTO else TextureButton.STRETCH_SCALE
 		icon.focus_mode = Control.FOCUS_NONE
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		icon.mouse_entered.connect(_hover_icon.bind(icon_index, true))
@@ -282,7 +299,7 @@ func layout(page_size: Vector2) -> void:
 	_board_size = Vector2(board_w, board_h)
 	_board_pos = Vector2((page_size.x - board_w) * 0.5, (page_size.y - board_h) * 0.5)
 	_frame.position = _point(-0.675, 0.725)
-	_frame.size = _span(1.35, 1.35)
+	_frame.size = _span(1.35, 1.44)
 	# The name plate is the clipboard tab on suitpage_frame, pixels 71..194 by 2..20.
 	_plate.position = _frame.position + Vector2(71.0, 2.0) / 256.0 * _frame.size
 	_plate.size = Vector2(123.0, 18.0) / 256.0 * _frame.size
@@ -331,7 +348,7 @@ func _apply_counts() -> void:
 
 func _layout_building(dept: int) -> void:
 	# The button origin is (-0.2, 0.05). The label sits 0.225 to the right.
-	var origin := _point(0.025, 0.05 + _BUILDING_Z[dept])
+	var origin := _point(0.025, _row_z(dept) - 0.03)
 	var plate := _building_plates[dept]
 	plate.size = _span(0.05, 0.1)
 	plate.pivot_offset = plate.size * 0.5
@@ -724,7 +741,7 @@ func _plain_label(text: String) -> Label:
 ## suitListQuery for this street. An empty list is what the page shows with no planner.
 func _present(dept: int) -> PackedInt32Array:
 	var counts := PackedInt32Array()
-	counts.resize(32)
+	counts.resize(_CODES.size())
 	var scene := get_tree().current_scene
 	var suits := scene.get_node_or_null("StreetSuits") if scene != null else null
 	if suits == null or not suits.has_method("roster"):
@@ -779,11 +796,11 @@ func _layout_card(index: int) -> void:
 	var row := int(index / 8)
 	var col := index % 8
 	var ax := -0.66 + float(col) * 0.199
-	var az := 0.445 - float(row) * 0.284
+	var az := _row_z(row)
 	var card := _cards[index]
-	card.position = _point(ax - _CARD_HALF.x, az + _CARD_HALF.y)
-	card.size = _span(_CARD_SIZE.x, _CARD_SIZE.y)
-	var px := maxi(int(card.size.x * 0.13), 8)
+	card.position = _point(ax - _CARD_HALF.x, az + _CARD_HALF.y * _ROW_FIT)
+	card.size = _span(_CARD_SIZE.x, _CARD_SIZE.y * _ROW_FIT)
+	var px := maxi(int(card.size.x * 0.12), 8)
 	_style_suit(_names[index], px)
 	_style_suit(_quotas[index], px)
 	_style_suit(_mysteries[index], px)
@@ -814,23 +831,30 @@ func _layout_card(index: int) -> void:
 	_radar_labels[index].size = Vector2(card.size.x, radar_h + 2.0)
 	# addSummonButton sits at (0.1, -0.13) on the unscaled panel, then the panel scale of 0.6.
 	var summon_size := _span(0.045, 0.045)
-	var summon_center := _point(ax + 0.06, az - 0.078)
+	var summon_center := _point(ax + 0.06, az - 0.078 * _ROW_FIT)
 	_summon_buttons[index].size = summon_size
 	_summon_buttons[index].position = summon_center - card.position - summon_size * 0.5
 	var hint_px := maxi(int(_span(0.04, 0.04).y), 8)
 	_style_suit(_summon_hints[index], hint_px)
 	_summon_hints[index].size = _span(0.18, 0.045)
-	var hint_center := _point(ax + 0.06 - 0.09, az - 0.078)
+	var hint_center := _point(ax + 0.06 - 0.09, az - 0.078 * _ROW_FIT)
 	_summon_hints[index].position = hint_center - card.position - _summon_hints[index].size * 0.5
-	var fitted := _SHADOW_PLACE[index * 3] * 0.6
-	var ox := _SHADOW_PLACE[index * 3 + 1] * 0.6
-	var oz := _SHADOW_PLACE[index * 3 + 2] * 0.6
+	if index >= _SHADOWS:
+		var side := _span(1.0, 1.0) * (0.2 + float(col) / 100.0) * 0.6 * _ROW_FIT
+		_heads[index].size = side
+		_heads[index].position = Vector2(card.size.x * 0.5, card.size.y * 0.53) - side * 0.5
+		_shadows[index].size = side
+		_shadows[index].position = _heads[index].position + side * Vector2(0.04, 0.03)
+		return
+	var fitted := _SHADOW_PLACE[index * 3] * 0.6 * _ROW_FIT
+	var ox := _SHADOW_PLACE[index * 3 + 1] * 0.6 * _ROW_FIT
+	var oz := _SHADOW_PLACE[index * 3 + 2] * 0.6 * _ROW_FIT
 	var shadow_size := _span(_SHADOW_SIZE[index * 2] * fitted, _SHADOW_SIZE[index * 2 + 1] * fitted)
 	_shadows[index].size = shadow_size
 	_shadows[index].position = _point(ax + ox, az + oz) - card.position - shadow_size * 0.5
 	# The portrait is the centered head, so its middle sits on this cog's shadow.
 	# attachSuitHead still sets the size: (0.2 + column/100), then the panel scale of 0.6.
-	var head_world := (0.2 + float(col) / 100.0) * 0.6
+	var head_world := (0.2 + float(col) / 100.0) * 0.6 * _ROW_FIT
 	var head_px := _span(head_world, head_world)
 	var shadow_center := _shadows[index].position + shadow_size * 0.5
 	_heads[index].size = head_px
@@ -907,6 +931,8 @@ func _mount_head(index: int) -> void:
 	camera.position = Vector3(0.0, 0.02, 2.05)
 	stage.add_child(camera)
 	_heads[index].texture = port.get_texture()
+	if index >= _SHADOWS:
+		_shadows[index].texture = port.get_texture()
 
 
 func _copy_head(actor: Node3D, holder: Node3D) -> void:
@@ -945,6 +971,11 @@ func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	return xform
 
 
+## The middle of a department's row on the board.
+func _row_z(dept: int) -> float:
+	return _ROW_TOP - float(dept) * _ROW_STEP
+
+
 func _icon_rect(index: int) -> Rect2:
 	var x0 := _ICON_BOX[index * 4]
 	var z0 := _ICON_BOX[index * 4 + 1]
@@ -953,8 +984,9 @@ func _icon_rect(index: int) -> Rect2:
 	# DirectButton image_scale matches the frame scale. The button sits on the frame.
 	var ax0 := -0.2 + x0 * 0.03375
 	var ax1 := -0.2 + x1 * 0.03375
-	var az0 := 0.05 + z0 * 0.045
-	var az1 := 0.05 + z1 * 0.045
+	var half := (z1 - z0) * 0.045 * 0.5 * _ROW_FIT
+	var az0 := _row_z(index) + 0.01 - half
+	var az1 := _row_z(index) + 0.01 + half
 	return Rect2(_point(ax0, az1), _span(ax1 - ax0, az1 - az0))
 
 
@@ -997,9 +1029,9 @@ static func _counts() -> Dictionary:
 
 
 static func _read_file() -> Dictionary:
-	if not FileAccess.file_exists(_SAVE):
+	if not _SAFE.has(_SAVE):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_SAVE))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_SAVE))
 	if parsed is Dictionary:
 		return parsed
 	return {}

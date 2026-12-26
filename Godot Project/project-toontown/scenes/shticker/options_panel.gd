@@ -55,6 +55,14 @@ var _ui_caption: Label
 var _ui_toggle: TextureButton
 var _discord_caption: Label
 var _discord_toggle: TextureButton
+var _hand_caption: Label
+var _hand_toggle: TextureButton
+var _gag_caption: Label
+var _gag_toggle: TextureButton
+var _play_caption: Label
+var _play_toggle: TextureButton
+var _cards_caption: Label
+var _cards_toggle: TextureButton
 var _custom_menu: Control
 var _custom_card: Panel
 var _custom_title: Label
@@ -193,11 +201,15 @@ func _ensure() -> void:
 	_gfx_row("Display Mode", _cycle_window)
 	_gfx_row("Resolution", _cycle_resolution)
 	_gfx_row("VSync", _cycle_vsync)
+	_gfx_row("Day and Night", _cycle_day)
 	_ChatSettings.bind(_ChatSettings.current_key())
 	_color_row("SpeedChat Color", "speed")
 	_color_row("SpeedChat++ Color", "plus")
 	_ui_row()
+	_handheld_row()
 	_discord_row()
+	_gag_row()
+	_play_row()
 	_color_row("In Progress Color", "progress", "ui")
 	_color_row("Completed Color", "done", "ui")
 	for row in _ChatSettings.rows():
@@ -263,36 +275,51 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 	if _tab == 1:
 		top += menu_h + page_size.y * 0.012
 	var room := maxf(action_y - top - page_size.y * 0.015, 1.0)
-	var row_h := minf(room / float(maxi(_bind_buttons.size(), 1)), 36.0)
+	if _play_caption != null:
+		var play_h := minf(room * 0.5, 52.0)
+		_play_caption.position = Vector2(0, top)
+		_play_caption.size = Vector2(page_size.x * 0.62, play_h)
+		ToonGui.style_label(_play_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_play_toggle, Vector2(page_size.x * 0.66, top + play_h * 0.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
+		_cards_caption.position = Vector2(0, top + play_h)
+		_cards_caption.size = Vector2(page_size.x * 0.62, play_h)
+		ToonGui.style_label(_cards_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_cards_toggle, Vector2(page_size.x * 0.66, top + play_h * 1.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
+	var bind_rows := ceili(float(_bind_buttons.size()) * 0.5)
+	var row_h := minf(room / float(maxi(bind_rows, 1)), 36.0)
 	for index in _bind_buttons.size():
-		var y := top + float(index) * row_h
+		var x := 0.0 if index < bind_rows else page_size.x * 0.5
+		var y := top + float(index % maxi(bind_rows, 1)) * row_h
 		var caption := _bind_captions[index]
-		caption.position = Vector2(0, y)
-		caption.size = Vector2(page_size.x * 0.46, row_h)
+		caption.position = Vector2(x, y)
+		caption.size = Vector2(page_size.x * 0.25, row_h)
 		ToonGui.style_label(caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		var button := _bind_buttons[index]
-		button.position = Vector2(page_size.x * 0.52, y + row_h * 0.12)
-		button.size = Vector2(page_size.x * 0.28, row_h * 0.76)
+		button.position = Vector2(x + page_size.x * 0.27, y + row_h * 0.12)
+		button.size = Vector2(page_size.x * 0.21, row_h * 0.76)
 		var key_name := button.get_child(0) as Label
 		ToonGui.style_label(key_name, Color(0.1, 0.1, 0.12), _pill_px(row_h * 0.76, body_px), Color(0, 0, 0, 0), 0)
 	var restore_h := minf(36.0, room * 0.1)
 	var pad_room := maxf(room - restore_h - page_size.y * 0.008, 1.0)
-	var pad_h := minf(pad_room / float(maxi(_pad_buttons.size(), 1)), 36.0)
+	# Two columns. A single list no longer fits above the buttons under it.
+	var pad_rows := ceili(float(_pad_buttons.size()) * 0.5)
+	var pad_h := minf(pad_room / float(maxi(pad_rows, 1)), 36.0)
 	for index in _pad_buttons.size():
-		var pad_y := top + float(index) * pad_h
+		var pad_x := 0.0 if index < pad_rows else page_size.x * 0.5
+		var pad_y := top + float(index % maxi(pad_rows, 1)) * pad_h
 		var pad_px := mini(body_px, maxi(int(pad_h * 0.72), 11))
 		var pad_caption := _pad_captions[index]
-		pad_caption.position = Vector2(0, pad_y)
-		pad_caption.size = Vector2(page_size.x * 0.46, pad_h)
+		pad_caption.position = Vector2(pad_x, pad_y)
+		pad_caption.size = Vector2(page_size.x * 0.25, pad_h)
 		ToonGui.style_label(pad_caption, Color(0.1, 0.1, 0.1), pad_px, Color(0, 0, 0, 0), 0)
 		var pad_button := _pad_buttons[index]
-		pad_button.position = Vector2(page_size.x * 0.52, pad_y + pad_h * 0.12)
-		pad_button.size = Vector2(page_size.x * 0.34, pad_h * 0.76)
+		pad_button.position = Vector2(pad_x + page_size.x * 0.27, pad_y + pad_h * 0.12)
+		pad_button.size = Vector2(page_size.x * 0.21, pad_h * 0.76)
 		var pad_name := pad_button.get_child(0) as Label
 		pad_name.clip_text = true
 		ToonGui.style_label(pad_name, Color(0.1, 0.1, 0.12), _pill_px(pad_h * 0.76, pad_px), Color(0, 0, 0, 0), 0)
 	if _pad_restore != null:
-		var restore_y := top + float(_pad_buttons.size()) * pad_h
+		var restore_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
 		var restore_box := Vector2(page_size.x * 0.34, maxf(restore_h * 0.86, 22.0))
 		var restore_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
 		_place_pill(_pad_restore, Vector2(page_size.x * 0.52, restore_y), restore_box, restore_px)
@@ -301,7 +328,7 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		if restore_name != null:
 			restore_name.clip_text = true
 	if _pad_clear != null:
-		var clear_y := top + float(_pad_buttons.size()) * pad_h
+		var clear_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
 		var clear_box := Vector2(page_size.x * 0.28, maxf(restore_h * 0.86, 22.0))
 		var clear_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
 		_place_pill(_pad_clear, Vector2(page_size.x * 0.18, clear_y), clear_box, clear_px)
@@ -388,6 +415,10 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		ui_rows += 1
 	if _discord_caption != null:
 		ui_rows += 1
+	if _gag_caption != null:
+		ui_rows += 1
+	if _hand_caption != null:
+		ui_rows += 1
 	var ui_h := minf(room / float(maxi(ui_rows, 1)), 52.0)
 	var ui_at := 0
 	if _ui_caption != null:
@@ -396,12 +427,26 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		ToonGui.style_label(_ui_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_ui_toggle, Vector2(page_size.x * 0.66, top + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
 		ui_at = 1
+	if _hand_caption != null:
+		var hand_y := top + float(ui_at) * ui_h
+		_hand_caption.position = Vector2(0, hand_y)
+		_hand_caption.size = Vector2(page_size.x * 0.62, ui_h)
+		ToonGui.style_label(_hand_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_hand_toggle, Vector2(page_size.x * 0.66, hand_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
+		ui_at += 1
 	if _discord_caption != null:
 		var discord_y := top + float(ui_at) * ui_h
 		_discord_caption.position = Vector2(0, discord_y)
 		_discord_caption.size = Vector2(page_size.x * 0.62, ui_h)
 		ToonGui.style_label(_discord_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_discord_toggle, Vector2(page_size.x * 0.66, discord_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
+		ui_at += 1
+	if _gag_caption != null:
+		var gag_y := top + float(ui_at) * ui_h
+		_gag_caption.position = Vector2(0, gag_y)
+		_gag_caption.size = Vector2(page_size.x * 0.62, ui_h)
+		ToonGui.style_label(_gag_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_gag_toggle, Vector2(page_size.x * 0.66, gag_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
 		ui_at += 1
 	for index in _color_captions.size():
 		if _color_page[index] != "ui":
@@ -448,6 +493,7 @@ func _show_group() -> void:
 	var pads := _tab == 1 and _control_menu == 1
 	var graphics := _tab == 2
 	var chat := _tab == 3
+	var play := _tab == 4
 	var ui := _tab == 5
 	for caption in _audio_captions:
 		caption.visible = sound
@@ -485,9 +531,20 @@ func _show_group() -> void:
 	if _ui_caption != null:
 		_ui_caption.visible = ui
 		_ui_toggle.visible = ui
+	if _hand_caption != null:
+		_hand_caption.visible = ui
+		_hand_toggle.visible = ui
 	if _discord_caption != null:
 		_discord_caption.visible = ui
 		_discord_toggle.visible = ui
+	if _gag_caption != null:
+		_gag_caption.visible = ui
+		_gag_toggle.visible = ui
+	if _play_caption != null:
+		_play_caption.visible = play
+		_play_toggle.visible = play
+		_cards_caption.visible = play
+		_cards_toggle.visible = play
 	if not ui and _custom_menu != null:
 		_custom_menu.visible = false
 	for index in _color_captions.size():
@@ -612,6 +669,28 @@ func _ui_row() -> void:
 	_page.add_child(_ui_toggle)
 
 
+func _handheld_row() -> void:
+	_hand_caption = Label.new()
+	_hand_caption.text = "Handheld Mode"
+	_hand_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hand_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hand_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_hand_caption)
+	_hand_toggle = _pill("Off")
+	_hand_toggle.pressed.connect(_toggle_handheld)
+	_page.add_child(_hand_toggle)
+
+
+func _toggle_handheld() -> void:
+	_UI.set_handheld_on(not _UI.handheld_on())
+	_paint_ui()
+	var host := get_parent()
+	while host != null and not host.has_method("resize_screen"):
+		host = host.get_parent()
+	if host != null:
+		host.call("resize_screen")
+
+
 func _discord_row() -> void:
 	_discord_caption = Label.new()
 	_discord_caption.text = "Discord Rich Presence"
@@ -634,9 +713,65 @@ func _toggle_discord() -> void:
 	_paint_ui()
 
 
+func _play_row() -> void:
+	_play_caption = Label.new()
+	_play_caption.text = "Gag Lock In"
+	_play_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_play_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_play_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_play_caption)
+	_play_toggle = _pill("On")
+	_play_toggle.pressed.connect(_toggle_gag_lock)
+	_page.add_child(_play_toggle)
+	_cards_caption = Label.new()
+	_cards_caption.text = "Cog Health Numbers"
+	_cards_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cards_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cards_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_cards_caption)
+	_cards_toggle = _pill("On")
+	_cards_toggle.pressed.connect(_toggle_cog_cards)
+	_page.add_child(_cards_toggle)
+
+
+func _toggle_gag_lock() -> void:
+	_UI.set_gag_lock_on(not _UI.gag_lock_on())
+	_paint_ui()
+
+
+func _toggle_cog_cards() -> void:
+	_UI.set_cog_cards_on(not _UI.cog_cards_on())
+	_paint_ui()
+
+
+func _gag_row() -> void:
+	_gag_caption = Label.new()
+	_gag_caption.text = "Battle Gag Menu"
+	_gag_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_gag_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_gag_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_gag_caption)
+	_gag_toggle = _pill("Vertical")
+	_gag_toggle.pressed.connect(_toggle_gag_rows)
+	_page.add_child(_gag_toggle)
+
+
+func _toggle_gag_rows() -> void:
+	_UI.set_gag_rows_across(not _UI.gag_rows_across())
+	_paint_ui()
+
+
 func _paint_ui() -> void:
 	_paint_switch(_ui_toggle, _UI.tracker_on())
 	_paint_switch(_discord_toggle, _UI.discord_on())
+	_paint_switch(_hand_toggle, _UI.handheld_on())
+	_paint_switch(_play_toggle, _UI.gag_lock_on())
+	_paint_switch(_cards_toggle, _UI.cog_cards_on())
+	if _gag_toggle == null:
+		return
+	var gag_label := _gag_toggle.get_child(0) as Label
+	if gag_label != null:
+		gag_label.text = "Horizontal" if _UI.gag_rows_across() else "Vertical"
 
 
 func _paint_switch(button: TextureButton, on: bool) -> void:
@@ -1099,6 +1234,11 @@ func _cycle_vsync() -> void:
 	_paint_graphics()
 
 
+func _cycle_day() -> void:
+	DisplaySettings.set_day_cycle(not DisplaySettings.day_cycle_on())
+	_paint_graphics()
+
+
 func _paint_graphics() -> void:
 	if _gfx_buttons.size() < 3:
 		return
@@ -1111,6 +1251,10 @@ func _paint_graphics() -> void:
 	var vsync := _gfx_buttons[2].get_child(0) as Label
 	if vsync != null:
 		vsync.text = "On" if DisplaySettings.vsync_on() else "Off"
+	if _gfx_buttons.size() > 3:
+		var day := _gfx_buttons[3].get_child(0) as Label
+		if day != null:
+			day.text = "On" if DisplaySettings.day_cycle_on() else "Off"
 
 
 func _toggle_audio(kind: String) -> void:

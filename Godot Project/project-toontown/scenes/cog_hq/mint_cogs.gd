@@ -3,8 +3,11 @@ extends Node
 ## The cogs for the mint floor this toon rode into. They stand where the room
 ## spec put them. Walking into one opens that battle cell.
 
-const _RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
+
+## Long enough for the winners' dance and reward card.
+const _FOLLOW := 25.0
 
 var _timing: Dictionary = {}
 var _suits: GDScript
@@ -14,6 +17,7 @@ var _board: Node
 var district_id := -1
 var street_slug := "cashbot_mint"
 var visuals := false
+var _leaving := false
 
 
 static func place(host: Node) -> void:
@@ -37,20 +41,22 @@ func _ready() -> void:
 	var catalog := _read_json(_CATALOG)
 	_timing = catalog.get("timing", {})
 	_suits = load("res://scenes/cogs/street_cog.gd")
-	ToonNet.request_mint(district_id, _RIDE.mint_id, _RIDE.floor_num, _RIDE.ride)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _board != null:
 		_board.set("camera", get_viewport().get_camera_3d())
 		_board.call("place")
+	if not _TRIPS.follow(self, delta):
+		return
 	_apply_net()
 	_open_blocks()
 	_hide_far()
+	_go_home()
 
 
 func _apply_net() -> void:
-	var snap := ToonNet.latest("suits:%d:%d:cashbot_mint" % [district_id, ToonNet.peer_id()])
+	var snap := ToonNet.latest("suits:%d:%s" % [district_id, street_slug])
 	if not snap.has("rows"):
 		return
 	var listing: Array = snap.get("rows", [])
@@ -87,6 +93,20 @@ func _apply_net() -> void:
 			if actor.has_method("fly_away") and bool(actor.call("fly_away")):
 				continue
 			actor.queue_free()
+
+
+## The supervisor is beaten. The Toons who fought leave with their reward. One
+## who was somewhere else in the mint follows them out.
+func _go_home() -> void:
+	var won := float(_TRIPS.marks().get("won", 0.0))
+	if _leaving or won <= 0.0 or ToonNet.now() - won < _FOLLOW:
+		return
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	var cars := get_parent().get_node_or_null("MintElevators")
+	if toon == null or cars == null or bool(toon.call("battle_busy")):
+		return
+	_leaving = true
+	cars.call("win_leave")
 
 
 func _spawn(row: Dictionary) -> Node3D:

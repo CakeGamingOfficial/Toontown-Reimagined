@@ -36,8 +36,13 @@ const _ZONE: Dictionary = {
 	"res://scenes/streets/maple_street.tscn": 5200,
 	"res://scenes/streets/oak_street.tscn": 5300,
 	"res://scenes/playgrounds/acorn_acres.tscn": 6000,
+	"res://scenes/playgrounds/funny_farm.tscn": 7000,
+	"res://scenes/streets/barnyard_boulevard.tscn": 7100,
+	"res://scenes/streets/haywire_highway.tscn": 7200,
+	"res://scenes/streets/pitchfork_place.tscn": 7300,
 	"res://scenes/playgrounds/goofy_speedway.tscn": 8000,
 	"res://scenes/playgrounds/donalds_dreamland.tscn": 9000,
+	"res://scenes/streets/sleep_street.tscn": 9300,
 	"res://scenes/streets/lullaby_lane.tscn": 9100,
 	"res://scenes/streets/pajama_place.tscn": 9200,
 	"res://scenes/cog_hq/bossbot_country_club.tscn": 10000,
@@ -59,6 +64,12 @@ const _ZONE: Dictionary = {
 	"res://scenes/cog_hq/lawbot_cj.tscn": 13000,
 	"res://scenes/cog_hq/lawbot_da_lobby.tscn": 13200,
 	"res://scenes/cog_hq/lawbot_office.tscn": 13300,
+	"res://scenes/cog_hq/protobot_yard.tscn": 14000,
+	"res://scenes/cog_hq/protobot_lobby.tscn": 14100,
+	"res://scenes/cog_hq/protobot_blueprint.tscn": 14200,
+	"res://scenes/cog_hq/protobot_works.tscn": 14300,
+	"res://scenes/cog_hq/protobot_chamber.tscn": 14400,
+	"res://scenes/cog_hq/protobot_crd.tscn": 14500,
 	"res://scenes/playgrounds/toon_estate.tscn": 16000,
 	"res://scenes/playgrounds/chip_n_dales_minigolf.tscn": 17000,
 	"res://scenes/playgrounds/party_grounds.tscn": 18000,
@@ -71,12 +82,14 @@ const _HOOD: Dictionary = {
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
 	6000: "Chip 'n Dale's Acorn Acres",
+	7000: "Funny Farm",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
 	10000: "Bossbot HQ",
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
+	14000: "Protobot HQ",
 	16000: "your house",
 	17000: "Chip 'n Dale's MiniGolf",
 	18000: "Party Grounds",
@@ -103,9 +116,14 @@ const _PLACE: Dictionary = {
 	5100: "Elm Street",
 	5200: "Maple Street",
 	5300: "Oak Street",
+	7000: "Playground",
+	7100: "Barnyard Boulevard",
+	7200: "Haywire Highway",
+	7300: "Pitchfork Place",
 	9000: "Playground",
 	9100: "Lullaby Lane",
 	9200: "Pajama Place",
+	9300: "Sleep Street",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
 	10500: "The Front Three",
@@ -124,9 +142,16 @@ const _PLACE: Dictionary = {
 	13400: "Lawbot B Office",
 	13500: "Lawbot C Office",
 	13600: "Lawbot D Office",
+	14000: "Testing Grounds",
+	14100: "Protobot HQ Lobby",
+	14200: "Blueprint Hall",
+	14300: "Prototype Works",
+	14400: "Test Chamber",
+	14500: "The Testing Floor",
 }
 
 const _PLACE_BY_SCENE: Dictionary = {
+	"res://scenes/cog_hq/sellbot_vp.tscn": "Senior V.P. Battle",
 	"res://scenes/cog_hq/sellbot_front_factory.tscn": "Front Entrance",
 	"res://scenes/cog_hq/sellbot_side_factory.tscn": "Side Entrance",
 	"res://scenes/interiors/gag_shop.tscn": "Gag Shop",
@@ -199,7 +224,7 @@ static func _tint_for(hood: int) -> Color:
 			return Color(0.8, 0.6, 1.0)
 		9000:
 			return Color(1.0, 0.9, 0.5)
-		10000, 11000, 12000, 13000:
+		10000, 11000, 12000, 13000, 14000:
 			return Color(0.5, 0.5, 0.5)
 		_:
 			return Color(1.0, 0.5, 0.4)

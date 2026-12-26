@@ -4,6 +4,7 @@ extends RefCounted
 ## laff, gag inventory, experience, jellybeans, and the task journal. The id is
 ## the toon's avId. Disconnecting does not delete the row.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://toon_bank.json"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 
@@ -278,19 +279,13 @@ static func _clean(av_id: int, record: Dictionary) -> Dictionary:
 
 
 static func _read() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {"toons": {}}
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return {"toons": {}}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		return parsed
 	return {"toons": {}}
 
 
 static func _write(root: Dictionary) -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(root))
+	_SAFE.write(_PATH, JSON.stringify(root))

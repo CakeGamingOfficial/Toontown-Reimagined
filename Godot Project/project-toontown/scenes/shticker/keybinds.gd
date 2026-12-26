@@ -11,20 +11,20 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "book", "gags", "tasks", "speedchat", "position", "metrics", "interface"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "book", "gags", "tasks", "speedchat", "position", "metrics", "interface", "run", "camera"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Position", "Metrics", "Hide Interface",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_I, KEY_HOME, KEY_END, KEY_T, KEY_F1, KEY_F2, KEY_F3]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_I, KEY_HOME, KEY_END, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB]
 
-const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "use", "book", "gags", "tasks", "speedchat", "aim", "cancel", "position", "metrics", "interface"]
+const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "use", "book", "gags", "tasks", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera"]
 const PAD_LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump", "Use", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump", "Use", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View",
 ]
 const PAD_DEFAULTS: Array[int] = [
 	int(JOY_BUTTON_DPAD_UP), int(JOY_BUTTON_DPAD_DOWN), int(JOY_BUTTON_DPAD_LEFT), int(JOY_BUTTON_DPAD_RIGHT),
 	int(JOY_BUTTON_A), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER),
-	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1,
+	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), int(JOY_BUTTON_BACK),
 ]
 
 const _DEAD := 0.22
@@ -257,6 +257,28 @@ static func _ensure() -> void:
 	for index in PAD_ACTIONS.size():
 		var pad_name := PAD_ACTIONS[index]
 		_pad[pad_name] = int(config.get_value("pad", pad_name, PAD_DEFAULTS[index]))
+	# Run came later. Someone may already use its key or button for something else.
+	if not config.has_section_key("keys", "run"):
+		for free: Key in [KEY_R, KEY_Z, KEY_X, KEY_F4]:
+			_keys["run"] = free
+			if _only("run", _keys, ACTIONS):
+				break
+	if not config.has_section_key("pad", "run") and not _only("run", _pad, PAD_ACTIONS):
+		_pad["run"] = -1
+	if not config.has_section_key("keys", "camera"):
+		for spare: Key in [KEY_TAB, KEY_C, KEY_V, KEY_F5]:
+			_keys["camera"] = spare
+			if _only("camera", _keys, ACTIONS):
+				break
+	if not config.has_section_key("pad", "camera") and not _only("camera", _pad, PAD_ACTIONS):
+		_pad["camera"] = -1
+
+
+static func _only(action: String, binds: Dictionary, actions: PackedStringArray) -> bool:
+	for other in actions:
+		if other != action and int(binds.get(other, -1)) == int(binds.get(action, -1)):
+			return false
+	return true
 
 
 static func _save() -> void:
@@ -278,7 +300,8 @@ static func _pad_code(action: String) -> int:
 
 
 static func _normalize(keycode: Key) -> Key:
-	return keycode
+	# Shift+Tab can arrive as a key of its own.
+	return KEY_TAB if keycode == KEY_BACKTAB else keycode
 
 
 static func _pointer() -> bool:

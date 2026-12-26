@@ -10,7 +10,8 @@ const MAX_RACERS := 4
 const MAX_TICKETS := 99999
 const MAX_ACCESSORIES := 16
 const COUNTDOWN := 30.0
-const ENTER_RACE := 6.0
+## The race waits this long for everyone to load before it starts without them.
+const READY_WAIT := 30.0
 const RACE_COUNTDOWN := 3
 const SIGN_TIME := 15.0
 const LAPS := 3
@@ -18,6 +19,8 @@ const BANANA := 1
 const TURBO := 2
 const ANVIL := 3
 const PIE := 4
+## Not a gag. Somebody slid on a peel, so it is gone for everyone.
+const SLIP := 5
 
 const _WINNINGS: Array[float] = [3.0, 1.0, 0.5, 0.15]
 const PRACTICE_TICKETS := 20
@@ -25,6 +28,13 @@ const PERIOD_BONUS: Array[int] = [10, 100, 1000]
 const QUAL_NEED: Array[int] = [1, 10, 100]
 const WIN_NEED: Array[int] = [1, 10, 100]
 const CIRCUIT_NEED: Array[int] = [1, 5, 25]
+## Grand Prix. Three races, and the points decide who won all of it.
+const CIRCUIT_POINTS: Array[int] = [10, 8, 6, 4]
+## The next race starts by itself after this long on the results.
+const NEXT_WAIT := 30.0
+## DelayEndCircuitRace. The last race's results are read before the final ones.
+const FINAL_WAIT := 10.0
+const _CIRCUITS: Array = [[0, 20, 40], [1, 21, 41], [60, 62, 64], [61, 63, 65]]
 
 const TRACK_IDS: Array[int] = [0, 1, 20, 21, 40, 41, 60, 61, 62, 63, 64, 65]
 
@@ -196,6 +206,19 @@ static func next_track(previous: int, genre_name: String, pad_index: int) -> Dic
 	return {"track": track_id, "type": race_type, "laps": LAPS}
 
 
+## getCircuitLoop. The series starts on the track the tunnel was showing.
+static func circuit_loop(track_id: int) -> Array:
+	for loop: Array in _CIRCUITS:
+		var at := loop.find(track_id)
+		if at >= 0:
+			return loop.slice(at) + loop.slice(0, at)
+	return [track_id]
+
+
+static func circuit_points(place: int) -> int:
+	return CIRCUIT_POINTS[clampi(place - 1, 0, CIRCUIT_POINTS.size() - 1)]
+
+
 static func track_index(track_id: int) -> int:
 	return TRACK_IDS.find(track_id)
 
@@ -251,10 +274,7 @@ static func trophy_text(index: int) -> String:
 
 static func clock(seconds: float) -> String:
 	var whole := maxi(int(seconds), 0)
-	var hundredths := int(round((seconds - float(whole)) * 100.0))
-	if hundredths >= 100:
-		hundredths = 0
-		whole += 1
+	var hundredths := clampi(int(seconds * 100.0) - whole * 100, 0, 99)
 	var mins := whole / 60
 	var secs := whole % 60
 	return "%02d:%02d:%02d" % [mins, secs, hundredths]

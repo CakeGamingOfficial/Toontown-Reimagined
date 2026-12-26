@@ -34,6 +34,8 @@ func _physics_process(_delta: float) -> void:
 		var game: Dictionary = item["game"]
 		if not _matches.has(game):
 			continue
+		if int(_player(game).get("peer", -1)) != int(item["peer"]):
+			continue
 		_swing_player(game, float(item["hold"]), float(item["aim"]))
 
 
@@ -42,9 +44,19 @@ func _process(delta: float) -> void:
 		return
 	_tick(delta)
 	_since += delta
-	if _since >= 0.1:
+	# With nobody golfing, a slow repeat is enough for players who just arrived.
+	if _since >= (0.1 if _anyone() else 2.0):
 		_since = 0.0
 		_publish()
+
+
+func _anyone() -> bool:
+	if not _matches.is_empty():
+		return true
+	for kart in _karts:
+		if not (kart["seats"] as Array).is_empty():
+			return true
+	return false
 
 
 static func act(peer: int, kind: String, a: int, b: float, c: float) -> void:
@@ -143,6 +155,8 @@ func _tick(delta: float) -> void:
 			_queue_swing(game, 0.85, _toward_cup(game))
 		elif phase == "roll":
 			_land(game)
+		elif phase == "sunk":
+			_advance(game)
 		elif phase == "card":
 			finished.append(game)
 	for game in finished:
@@ -189,6 +203,11 @@ func _drop(peer: int) -> void:
 		if next.is_empty():
 			gone.append(game)
 			continue
+		if String(game["phase"]) != "card" and removed == int(game["turn"]):
+			# The toon at the ball left. The next one starts their own turn.
+			game["turn"] = posmod(removed - 1, next.size())
+			_advance(game)
+			continue
 		if int(game["turn"]) >= next.size():
 			game["turn"] = 0
 		elif removed < int(game["turn"]):
@@ -206,7 +225,13 @@ func _tee(peer: int, tee: int) -> void:
 	var player: Dictionary = _player(game)
 	if int(player["peer"]) != peer:
 		return
-	player["tee"] = clampi(tee, 0, 2)
+	var tees: Array = MiniGolfRules.hole(_hole_id(game))["tees"]
+	player["tee"] = clampi(tee, 0, tees.size() - 1)
+	var spot: Vector3 = tees[int(player["tee"])]
+	player["lie_x"] = spot.x
+	player["lie_y"] = spot.y + MiniGolfRules.BALL_RADIUS
+	player["lie_z"] = spot.z
+	game["aim"] = _toward_cup(game)
 
 
 func _confirm(peer: int) -> void:
@@ -326,7 +351,7 @@ func _queue_swing(game: Dictionary, hold: float, aim: float) -> void:
 		player["aim_time"] = float(player.get("aim_time", 0.0)) + maxf(aimed, 0.0)
 	game["phase"] = "roll"
 	game["timer"] = 60.0
-	_queued.append({"game": game, "hold": hold, "aim": aim})
+	_queued.append({"game": game, "peer": int(_player(game).get("peer", -1)), "hold": hold, "aim": aim})
 
 
 func _swing_player(game: Dictionary, hold: float, aim: float) -> void:
@@ -374,7 +399,9 @@ func _land(game: Dictionary) -> void:
 	game["path"] = []
 	var player: Dictionary = _player(game)
 	if bool(player["in"]):
-		_advance(game)
+		# A moment for the toon to cheer, or not, before the next turn.
+		game["phase"] = "sunk"
+		game["timer"] = 2.0
 		return
 	game["phase"] = "aim"
 	game["timer"] = MiniGolfRules.AIM_TIME
@@ -412,6 +439,7 @@ func _advance(game: Dictionary) -> void:
 		game["phase"] = "card"
 		game["timer"] = 12.0
 		game["winner"] = _winner(game)
+		game["ended"] = float(game["clock"])
 		game["path"] = []
 		return
 	game["hole_i"] = int(game["hole_i"]) + 1
@@ -427,6 +455,7 @@ func _skip_hole(peer: int) -> void:
 		game["phase"] = "card"
 		game["timer"] = 12.0
 		game["winner"] = _winner(game)
+		game["ended"] = float(game["clock"])
 		game["path"] = []
 		return
 	game["hole_i"] = int(game["hole_i"]) + 1
@@ -435,6 +464,8 @@ func _skip_hole(peer: int) -> void:
 
 func _skip_finished(game: Dictionary) -> void:
 	var player: Dictionary = _player(game)
+	if String(game["phase"]) in ["roll", "sunk"]:
+		return
 	if player.is_empty() or not bool(player.get("in", false)):
 		return
 	_advance(game)
@@ -546,6 +577,7 @@ func _export() -> Dictionary:
 	var matches: Array = []
 	for game in _matches:
 		var avs: Array = []
+		var peers: Array = []
 		var names: Array = []
 		var scores: Array = []
 		var aims: Array = []
@@ -553,6 +585,7 @@ func _export() -> Dictionary:
 		var lies: Array = []
 		for player in game["players"]:
 			avs.append(int(player["av"]))
+			peers.append(int(player["peer"]))
 			names.append(String(player["name"]))
 			scores.append(player["scores"])
 			aims.append(float(player.get("aim_time", 0.0)))
@@ -578,11 +611,13 @@ func _export() -> Dictionary:
 			"shot_time": float(game["shot_time"]),
 			"path": game["path"],
 			"avs": avs,
+			"peers": peers,
 			"names": names,
 			"scores": scores,
 			"aims": aims,
 			"ins": ins,
 			"lies": lies,
 			"winner": String(game["winner"]),
+			"ended": float(game.get("ended", 0.0)),
 		})
 	return {"karts": karts, "matches": matches}

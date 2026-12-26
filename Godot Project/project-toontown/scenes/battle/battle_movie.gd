@@ -7,6 +7,7 @@ extends Node
 ## the original prop parented to the same hand joint.
 
 const _PROPS := "res://assets/battle/props/"
+const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _SFX := "res://assets/audio/battle/"
 const _SUIT_HEIGHT := 4.88
 const _PIE_LEAVES := 2.7
@@ -41,7 +42,6 @@ var _shot := ""
 var _shot_time := 0.0
 var _shot_open := 3.0
 var _shot_side := 1.0
-var _saved_fov := -1.0
 
 
 func setup(player: ToonActor, flunky: Flunky, camera: Camera3D) -> void:
@@ -96,7 +96,7 @@ func play_cog(attack_name: String, hit: bool, on_contact: Callable) -> void:
 	_end_shot()
 
 
-## MovieUtil.createSuitDeathTrack. The lose suit plays for 6 seconds while
+## MovieUtil.createSuitDeathTrack. The lose suit plays to its last piece while
 ## gears radiate out of the chest, the kapow flash pops, and the toon ducks.
 func play_defeat() -> void:
 	_prepare_death()
@@ -107,7 +107,7 @@ func play_defeat() -> void:
 	var gear_point := _flunky.global_position + Vector3(0.0, _SUIT_HEIGHT - 0.2, 0.0)
 	var duck_len := _player.action_length("duck")
 	var second := 0.0 if duck_len <= 1.8 else duck_len - 1.8
-	var length := maxf(6.4, 1.0 + duck_len + second)
+	var length := maxf(8.25, 1.0 + duck_len + second)
 	var clock := {"wait": 0.0}
 	var boom_on := {"on": false}
 	var gate := {}
@@ -121,8 +121,12 @@ func play_defeat() -> void:
 				clock["wait"] = 0.4
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+		# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
+		# next one is born for what is left of the 5.7 second interval.
 		if elapsed >= 0.7 and _latch(gate, "single"):
-			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 5.7)
+			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 4.2)
+		if elapsed >= 4.9 and _latch(gate, "single2"):
+			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
 		if elapsed >= 5.2 and _latch(gate, "burst_ten"):
 			for _index in 10:
 				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 1.2)
@@ -197,7 +201,7 @@ func _throw(pie_name: String, level: int, hit: bool, on_contact: Callable) -> vo
 			_billboard(pie.get_meta("splat") as Node3D)
 		_once("throw", elapsed, 2.6, _SFX + "AA_pie_throw_only.mp3")
 		if hit:
-			_once("hit", elapsed, _PIE_LEAVES, _SFX + _throw_hit_sound(level))
+			_once("hit", elapsed, 2.95, _SFX + _throw_hit_sound(level))
 		if elapsed >= react_at and _latch(gate, "hit"):
 			on_contact.call()
 	)
@@ -526,7 +530,7 @@ func _prepare_death() -> void:
 			continue
 		if _boom_mats.is_empty():
 			_boom_size = _card_size(found.mesh)
-		var material := _sprite_material(found.get_active_material(0))
+		var material := _sprite_material(found.get_active_material(0), found.mesh)
 		if material != null:
 			_boom_mats.append(material)
 	root.free()
@@ -543,12 +547,12 @@ func _card_material(path: String, remember_size: bool) -> Material:
 		var mesh_node := meshes[0] as MeshInstance3D
 		if mesh_node.mesh != null and remember_size:
 			_gear_size = _card_size(mesh_node.mesh)
-		material = _sprite_material(mesh_node.get_active_material(0))
+		material = _sprite_material(mesh_node.get_active_material(0), mesh_node.mesh)
 	root.free()
 	return material
 
 
-func _sprite_material(source: Material) -> Material:
+func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
 	if source == null:
 		return null
 	var material := source.duplicate() as BaseMaterial3D
@@ -557,7 +561,28 @@ func _sprite_material(source: Material) -> Material:
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if mesh != null:
+		_crop_card(material, mesh)
 	return material
+
+
+func _crop_card(material: BaseMaterial3D, mesh: Mesh) -> void:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var listed: Variant = arrays[Mesh.ARRAY_TEX_UV]
+	if listed == null or not (listed is PackedVector2Array):
+		return
+	var points: PackedVector2Array = listed
+	if points.is_empty():
+		return
+	var low := points[0]
+	var high := points[0]
+	for uv in points:
+		low.x = minf(low.x, uv.x)
+		low.y = minf(low.y, uv.y)
+		high.x = maxf(high.x, uv.x)
+		high.y = maxf(high.y, uv.y)
+	material.uv1_offset = Vector3(low.x, low.y, 0.0)
+	material.uv1_scale = Vector3(high.x - low.x, high.y - low.y, 1.0)
 
 
 func _card_size(mesh: Mesh) -> Vector2:
@@ -587,13 +612,33 @@ func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, 
 		offset = offset.normalized()
 	elif offset.length_squared() < 0.0001:
 		offset = Vector3.UP
-	gear.global_position = origin + Vector3(0.0, -2.0, 0.0) + offset * radius
+	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
+	# sphere around the gear point. ETRADIATE aims it away from the radiate
+	# origin, 2 feet below, so the spray leans upward. The offset force is
+	# added to the launch speed once, not every frame.
+	var spot := origin + offset * radius
+	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
+	if away.length_squared() < 0.0001:
+		away = Vector3.UP
+	gear.global_position = spot
 	_gears.append({
 		"node": gear,
-		"velocity": offset.normalized() * amplitude,
-		"accel": Vector3(0.0, lift, 0.0),
+		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
+		"sink": origin + Vector3(0.0, -79.0, 0.0),
 		"life": life,
 	})
+
+
+## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
+## point, amplitude 95.01, radius 15.97, falling off with distance squared.
+## It is a gentle pull, so the gears arc instead of climbing forever.
+func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
+	var toward := sink - at
+	var distance := toward.length()
+	if distance < 0.01:
+		return Vector3.ZERO
+	var ratio := 15.9701 / distance
+	return toward / distance * (95.01 * ratio * ratio)
 
 
 func _tick_gears(delta: float) -> void:
@@ -604,8 +649,7 @@ func _tick_gears(delta: float) -> void:
 		if not is_instance_valid(node):
 			continue
 		var velocity: Vector3 = record["velocity"]
-		var accel: Vector3 = record["accel"]
-		velocity += accel * delta
+		velocity += _gear_pull(node.global_position, record["sink"]) * delta
 		node.global_position += velocity * delta
 		record["velocity"] = velocity
 		var life := float(record["life"]) - delta
@@ -686,30 +730,31 @@ func hide_reward() -> void:
 	_end_shot()
 
 
-func tick_shot(delta: float) -> void:
+func tick_shot(delta: float) -> bool:
 	if _shot == "" or _camera == null or _player == null or _flunky == null:
-		return
+		return false
 	_shot_time += delta
 	var toon_height := 3.5
 	if _shot == "toon":
 		# avatarCloseUpThrowShot is 3 aside and 8 ahead. The cut to the cog
 		# uses the wider three-quarter, still 8 ahead.
 		if _shot_time < _shot_open:
-			_frame(_player, _flunky, _shot_side * 3.0, 8.0, toon_height * 0.66)
+			_frame(_player, _flunky, _shot_side * 3.0, 8.0, toon_height * 0.66, delta)
 		else:
-			_frame(_flunky, _player, -_shot_side * 5.2, 8.0, _SUIT_HEIGHT * 0.66)
+			_frame(_flunky, _player, -_shot_side * 5.2, 8.0, _SUIT_HEIGHT * 0.66, delta)
 	elif _shot == "cog":
 		if _shot_time < _shot_open:
-			_frame(_flunky, _player, _shot_side * 3.0, 8.0, _SUIT_HEIGHT * 0.66)
+			_frame(_flunky, _player, _shot_side * 3.0, 8.0, _SUIT_HEIGHT * 0.66, delta)
 		else:
-			_frame(_player, _flunky, -_shot_side * 5.2, 8.0, toon_height * 0.66)
+			_frame(_player, _flunky, -_shot_side * 5.2, 8.0, toon_height * 0.66, delta)
 	elif _shot == "death":
 		# BattleCamDefaultFov is 80. Step further back once the pieces leave.
 		var side := _shot_side * (6.0 if _shot_time < _shot_open else 9.0)
 		var ahead := 10.0 if _shot_time < _shot_open else 14.0
-		_frame(_flunky, _player, side, ahead, _SUIT_HEIGHT * 0.66)
+		_frame(_flunky, _player, side, ahead, _SUIT_HEIGHT * 0.66, delta)
 	else:
-		_frame(_player, _flunky, _shot_side * 5.0, -10.0, toon_height * 0.85)
+		_frame(_player, _flunky, _shot_side * 5.0, -10.0, toon_height * 0.85, delta)
+	return true
 
 
 func _begin_shot(mode: String, open_for: float) -> void:
@@ -717,20 +762,14 @@ func _begin_shot(mode: String, open_for: float) -> void:
 	_shot_time = 0.0
 	_shot_open = open_for
 	_shot_side = 1.0 if randi() % 2 == 0 else -1.0
-	if _camera != null and _saved_fov < 0.0:
-		_saved_fov = _camera.fov
-		_camera.fov = 80.0
 	tick_shot(0.0)
 
 
 func _end_shot() -> void:
 	_shot = ""
-	if _saved_fov >= 0.0 and _camera != null:
-		_camera.fov = _saved_fov
-		_saved_fov = -1.0
 
 
-func _frame(actor: Node3D, other: Node3D, side: float, ahead: float, height: float) -> void:
+func _frame(actor: Node3D, other: Node3D, side: float, ahead: float, height: float, delta: float) -> void:
 	var forward := other.global_position - actor.global_position
 	forward.y = 0.0
 	if forward.length_squared() < 0.04:
@@ -742,8 +781,7 @@ func _frame(actor: Node3D, other: Node3D, side: float, ahead: float, height: flo
 	var pos := actor.global_position + right * side + forward * ahead + Vector3(0.0, height, 0.0)
 	if pos.distance_squared_to(look) < 0.36:
 		pos = look - forward * 4.0
-	_camera.global_position = pos
-	_camera.look_at(look, Vector3.UP)
+	_CAMERA.glide(_camera, pos, look, 80.0, delta)
 
 
 ## Movie steps are lambdas. Godot copies a bool into that lambda, so setting
@@ -871,11 +909,12 @@ func _spray(spray: Node3D, from_world: Vector3, to_world: Vector3, width: float)
 		spray.visible = false
 		return
 	var y := dir / distance
-	var up := Vector3(0, 0, 1)
+	var up := Vector3.UP
 	if absf(y.dot(up)) > 0.95:
 		up = Vector3(1, 0, 0)
-	var x := up.cross(y).normalized()
-	var z := y.cross(x).normalized()
+	# Right-handed, so scaling the length does not turn the stream around.
+	var x := y.cross(up).normalized()
+	var z := x.cross(y).normalized()
 	var reach := distance / 1.5
 	spray.reparent(_player, false)
 	spray.transform = Transform3D(Basis(x, y, z).scaled(Vector3(reach * width, reach, reach * width)), origin)

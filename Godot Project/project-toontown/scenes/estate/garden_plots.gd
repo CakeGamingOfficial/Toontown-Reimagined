@@ -2,9 +2,13 @@ extends Node3D
 
 ## The estate's garden plots from GardenGlobals.estatePlots. Flowers, gag
 ## trees, and a statue each use the plot type the original hard point allows.
+## The flowers grow in five wooden beds near the house, with a wheelbarrow
+## beside them that buys what was picked. Standing at a plot offers a button.
 
 const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _GARDEN_DIR := "res://assets/estate/garden/"
 const _GAGS: PackedStringArray = ["Toon-Up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _BEAN_LETTERS := "RGOVBPYCS"
@@ -22,21 +26,54 @@ const _FLOWER_TINT := {
 	"white": Color(1, 1, 1),
 	"green": Color(0.5, 0.8, 0.5),
 }
+## The gag that grows on each tree, by track and level. Pixie dust has no shape
+## of its own, so that tree grows balls of gold.
+const _FRUIT: Array[Array] = [
+	["feather", "megaphone", "lipstick", "cane", "", "cubes", "ladder"],
+	["banana", "rake", "marbles", "quicksand", "trapdoor", "tnt", "train"],
+	["1dollar", "magnet", "5dollar", "magnet", "10dollar", "hypno-goggles", "slideshow"],
+	["bikehorn", "whistle", "bugle", "aoogah", "elephant", "fog_horn", "singing"],
+	["tart", "fruitpie-slice", "creampie-slice", "fruitpie", "creampie", "birthday-cake", "wedding-cake"],
+	["squirting-flower", "glass", "water-gun", "bottle", "firehose", "stormcloud", "geyser"],
+	["flowerpot", "sandbag", "anvil", "weight", "safe", "piano", "ship"],
+]
+const _FRUIT_SIZE := 1.9
 const _FLOWER_MODEL := {
 	49: "daisy.glb", 50: "tulip.glb", 51: "carnation.glb", 52: "lily.glb",
 	53: "narcissi.glb", 54: "pansy.glb", 55: "petunia.glb", 56: "rose.glb",
 }
 
+## Which way each garden faces and where it sits: a clear, level patch near
+## that toon's own house, off the path and away from the trees.
+const _BEDS: Array[Vector3] = [
+	Vector3(-37.0, 57.0, 60.0), Vector3(106.0, 86.0, 75.0), Vector3(-91.0, 135.0, 135.0),
+	Vector3(52.0, 15.0, 0.0), Vector3(58.0, -96.0, 150.0), Vector3(-30.0, -80.0, 15.0),
+]
+## The five beds hold one, one, three, three, and two flowers.
+const _BED_SIZE: Array[int] = [1, 1, 3, 3, 2]
+const _BED_AT: Array[Vector2] = [
+	Vector2(-7.8, 3.5), Vector2(7.8, 3.5), Vector2(-5.6, -3.5), Vector2(5.6, -3.5), Vector2(0.0, 3.5),
+]
+const _BARROW_AT := Vector2(0.0, 8.8)
+const _SPACING := 2.9
+const _BED_TOP := 0.6
+const _REACH := 3.4
+const _BARROW := 100
+
 var estate_index := 0
 var _estate := 0
 var _busy := false
-var _near := false
+var _spot := -1
 var _recipe := ""
 var _layer: CanvasLayer
-var _text: Label
-var _buttons: VBoxContainer
+var _panel: Control
+var _prompt: TextureButton
+var _barrow: Node3D
+var _wood: StandardMaterial3D
+var _soil: StandardMaterial3D
 var _packed: Dictionary = {}
 var _seen: PackedStringArray = []
+var _markers: Array[Node3D] = []
 
 
 static func place(host: Node, estate: int) -> void:
@@ -50,40 +87,183 @@ static func place(host: Node, estate: int) -> void:
 
 func _ready() -> void:
 	_estate = clampi(estate_index, 0, 5)
+	var beds := _build_beds()
 	var layout: Array = _GARDEN.layout(_estate)
 	for index in layout.size():
 		var spot: Dictionary = layout[index]
+		var kind := int(spot.get("kind", 1))
 		var marker := Node3D.new()
 		marker.name = "Plot%d" % index
-		var at := _ground(Vector3(float(spot.get("x", 0.0)), 4.0, -float(spot.get("y", 0.0))))
-		marker.position = at
-		marker.rotation.y = deg_to_rad(-float(spot.get("h", 0.0)))
-		marker.set_meta("kind", int(spot.get("kind", 1)))
-		add_child(marker)
+		marker.set_meta("kind", kind)
+		if kind == 1:
+			# A flower's two numbers are its bed and its place in that bed.
+			# They are not a spot on the ground.
+			var bed := clampi(int(spot.get("x", 0)), 0, _BED_SIZE.size() - 1)
+			var place_in := int(spot.get("y", 0))
+			beds[bed].add_child(marker)
+			marker.position = Vector3((float(place_in) - float(_BED_SIZE[bed] - 1) * 0.5) * _SPACING, _BED_TOP, 0.0)
+		else:
+			add_child(marker)
+			marker.position = _ground(Vector3(float(spot.get("x", 0.0)), 4.0, -float(spot.get("y", 0.0))))
+			marker.rotation.y = deg_to_rad(-float(spot.get("h", 0.0)))
+		_markers.append(marker)
 		_seen.append("")
 	_dress_all()
 	_layer = CanvasLayer.new()
 	_layer.layer = 24
-	_layer.visible = false
 	add_child(_layer)
-	var panel := ColorRect.new()
-	panel.color = Color(0.15, 0.35, 0.15, 0.94)
-	panel.position = Vector2(280, 80)
-	panel.size = Vector2(760, 520)
-	_layer.add_child(panel)
-	_text = Label.new()
-	_text.position = Vector2(16, 12)
-	_text.size = Vector2(728, 120)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_GUI.style_label(_text, Color.WHITE, 20, Color.BLACK, 3)
-	panel.add_child(_text)
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(16, 140)
-	scroll.size = Vector2(728, 360)
-	panel.add_child(scroll)
-	_buttons = VBoxContainer.new()
-	_buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_buttons)
+	_prompt = _PANEL.pill("Garden")
+	_prompt.visible = false
+	_prompt.pressed.connect(_press)
+	_layer.add_child(_prompt)
+	get_viewport().size_changed.connect(_place_prompt)
+	_place_prompt()
+
+
+func _build_beds() -> Array[Node3D]:
+	_wood = _planks()
+	_soil = _flat(Color(0.36, 0.23, 0.13))
+	var site := _BEDS[_estate]
+	var root := Node3D.new()
+	root.name = "FlowerBeds"
+	add_child(root)
+	root.position = Vector3(site.x, 0.0, site.y)
+	root.rotation.y = deg_to_rad(site.z)
+	var beds: Array[Node3D] = []
+	for index in _BED_SIZE.size():
+		var bed := Node3D.new()
+		bed.name = "Bed%d" % index
+		root.add_child(bed)
+		var long := float(_BED_SIZE[index]) * _SPACING + 0.2
+		_settle(bed, root, _BED_AT[index], Vector2(long * 0.5, 1.5))
+		_make_bed(bed, long)
+		beds.append(bed)
+	_barrow = Node3D.new()
+	_barrow.name = "Wheelbarrow"
+	root.add_child(_barrow)
+	_settle(_barrow, root, _BARROW_AT, Vector2(1.2, 1.2))
+	_make_barrow(_barrow)
+	return beds
+
+
+## The yard rolls, so a bed leans with the ground under its four corners.
+func _settle(piece: Node3D, root: Node3D, at: Vector2, half: Vector2) -> void:
+	var west := _ground(root.to_global(Vector3(at.x - half.x, 4.0, at.y)))
+	var east := _ground(root.to_global(Vector3(at.x + half.x, 4.0, at.y)))
+	var north := _ground(root.to_global(Vector3(at.x, 4.0, at.y - half.y)))
+	var south := _ground(root.to_global(Vector3(at.x, 4.0, at.y + half.y)))
+	var along := (east - west).normalized()
+	var up := (south - north).cross(along).normalized()
+	piece.global_transform = Transform3D(Basis(along, up, along.cross(up)), (west + east + north + south) * 0.25)
+
+
+func _make_bed(bed: Node3D, long: float) -> void:
+	var deep := 3.0
+	var rim := 0.32
+	var high := _BED_TOP + 0.12
+	var sunk := 0.8
+	var tall := high + sunk
+	var mid := (high - sunk) * 0.5
+	_slab(bed, Vector3(long, _BED_TOP + sunk, deep), Vector3(0.0, (_BED_TOP - sunk) * 0.5, 0.0), _soil)
+	for side: float in [-1.0, 1.0]:
+		_slab(bed, Vector3(long + rim * 2.0, tall, rim), Vector3(0.0, mid, side * (deep + rim) * 0.5), _wood)
+		_slab(bed, Vector3(rim, tall, deep), Vector3(side * (long + rim) * 0.5, mid, 0.0), _wood)
+		for end: float in [-1.0, 1.0]:
+			_slab(bed, Vector3(0.5, tall + 0.2, 0.5), Vector3(end * (long + rim) * 0.5, mid + 0.1, side * (deep + rim) * 0.5), _wood)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var block := BoxShape3D.new()
+	block.size = Vector3(long + rim * 2.0, 4.0, deep + rim * 2.0)
+	shape.shape = block
+	shape.position.y = 1.2
+	wall.add_child(shape)
+	bed.add_child(wall)
+
+
+func _make_barrow(root: Node3D) -> void:
+	var paint := _flat(Color(0.80, 0.22, 0.18))
+	var dark := _flat(Color(0.60, 0.15, 0.13))
+	var tire := _flat(Color(0.22, 0.20, 0.22))
+	_slab(root, Vector3(1.9, 0.16, 2.3), Vector3(0.0, 1.05, 0.0), dark)
+	for side: float in [-1.0, 1.0]:
+		_slab(root, Vector3(0.14, 0.85, 2.4), Vector3(side * 1.05, 1.45, 0.0), paint, Vector3(0.0, 0.0, -side * 14.0))
+		_slab(root, Vector3(0.16, 0.16, 5.0), Vector3(side * 0.72, 0.98, 0.7), _wood, Vector3(-6.0, 0.0, 0.0))
+		_slab(root, Vector3(0.16, 1.05, 0.16), Vector3(side * 0.72, 0.5, 1.2), _wood)
+	_slab(root, Vector3(2.0, 0.8, 0.14), Vector3(0.0, 1.45, -1.2), paint, Vector3(-16.0, 0.0, 0.0))
+	_slab(root, Vector3(2.0, 0.8, 0.14), Vector3(0.0, 1.45, 1.2), paint, Vector3(16.0, 0.0, 0.0))
+	_slab(root, Vector3(1.9, 0.3, 2.2), Vector3(0.0, 1.45, 0.0), _soil)
+	for layer: Vector3 in [Vector3(0.55, 0.3, 0.0), Vector3(0.2, 0.36, 1.0)]:
+		var wheel := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = layer.x
+		disc.bottom_radius = layer.x
+		disc.height = layer.y
+		wheel.mesh = disc
+		wheel.rotation_degrees.z = 90.0
+		wheel.position = Vector3(0.0, 0.55, -1.75)
+		wheel.material_override = tire if layer.z < 0.5 else paint
+		root.add_child(wheel)
+	var blooms := ["daisy.glb", "rose.glb", "tulip.glb"]
+	for index in blooms.size():
+		var flower := _place(root, blooms[index], 1.3)
+		if flower == null:
+			continue
+		flower.position = Vector3(-0.55 + float(index) * 0.55, 1.55, -0.3 + float(index % 2) * 0.6)
+		_show_bloom(flower, true)
+		_tint_meshes(flower, [Color(1, 1, 1), Color(0.9, 0.25, 0.25), Color(0.99, 0.84, 0.39)][index], true)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var block := BoxShape3D.new()
+	block.size = Vector3(2.4, 4.0, 3.2)
+	shape.shape = block
+	shape.position.y = 1.2
+	wall.add_child(shape)
+	root.add_child(wall)
+
+
+func _slab(parent: Node3D, size: Vector3, at: Vector3, paint: Material, lean := Vector3.ZERO) -> void:
+	var piece := MeshInstance3D.new()
+	var block := BoxMesh.new()
+	block.size = size
+	piece.mesh = block
+	piece.position = at
+	piece.rotation_degrees = lean
+	piece.material_override = paint
+	parent.add_child(piece)
+
+
+func _flat(color: Color) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = color
+	return paint
+
+
+## Planks drawn here: long grain, with a dark seam between boards.
+func _planks() -> StandardMaterial3D:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		var board := int(y / 16.0)
+		var tone := 0.92 + 0.08 * sin(float(board) * 2.4)
+		for x in 64:
+			var grain := 0.05 * sin(float(y) * 1.9 + 1.6 * sin(float(x) * TAU / 64.0 + float(board)))
+			var shade := tone + grain
+			if y % 16 == 0:
+				shade *= 0.6
+			image.set_pixel(x, y, Color(0.70 * shade, 0.46 * shade, 0.25 * shade))
+	image.generate_mipmaps()
+	var paint := _flat(Color.WHITE)
+	paint.albedo_texture = ImageTexture.create_from_image(image)
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3(0.5, 0.5, 0.5)
+	return paint
+
+
+func _place_prompt() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_GUI.place(_prompt, view, 0.0, -0.66, 0.72, 0.13)
+	_GUI.style_label(_prompt.get_node("Caption") as Label, Color.BLACK, maxi(int(0.055 * view.y * 0.5), 12), Color(0, 0, 0, 0), 0)
+	_GUI.pill_fit(_prompt)
 
 
 func _process(_delta: float) -> void:
@@ -91,86 +271,162 @@ func _process(_delta: float) -> void:
 	if _busy:
 		return
 	var body := _body()
-	if body == null:
-		return
-	var plot := _closest(body.global_position)
-	if plot < 0:
-		_near = false
-		return
-	if _near:
-		return
-	_near = true
-	_open(plot)
+	var toon := _toon()
+	var near := -1
+	if body != null and toon != null and not (toon.has_method("is_held") and bool(toon.call("is_held"))):
+		near = _closest(body.global_position)
+		if near >= 0 and _VISIT.visiting() and not _may_look(near):
+			near = -1
+	if near >= 0 and _reading(toon):
+		near = -1
+	if near != _spot:
+		_spot = near
+		if near >= 0:
+			(_prompt.get_node("Caption") as Label).text = _offer(near)
+	_prompt.visible = near >= 0
 
 
-func _open(plot: int) -> void:
+## A guest can look at what is growing and water it. The bare plots and the
+## wheelbarrow are the owner's.
+func _may_look(plot: int) -> bool:
+	return plot != _BARROW and not (_GARDEN.plots(_estate)[plot] as Dictionary).is_empty()
+
+
+func _reading(toon: Node) -> bool:
+	var book: Variant = toon.get("_book")
+	return book is Object and is_instance_valid(book) and (book as Object).has_method("is_open") and bool((book as Object).call("is_open"))
+
+
+## What the button under the toon says for the plot they are standing at.
+func _offer(plot: int) -> String:
+	if plot == _BARROW:
+		return "Sell Flowers"
+	var plant: Dictionary = _GARDEN.plots(_estate)[plot]
+	if plant.is_empty():
+		match int(_markers[plot].get_meta("kind", 1)):
+			0:
+				return "Plant a Gag Tree"
+			2:
+				return "Place a Statue"
+		return "Plant a Flower"
+	return _GARDEN.title(plant)
+
+
+func _press() -> void:
+	if _busy or _spot < 0:
+		return
 	_busy = true
+	_prompt.visible = false
 	_hold(true)
-	_show(plot)
+	# A doodle that was tagging along wanders off while its Toon is gardening.
+	var pet := get_parent().get_node_or_null("Doodle")
+	if pet != null:
+		pet.call("let_be")
+	_panel = _PANEL.new()
+	_layer.add_child(_panel)
+	if _spot == _BARROW:
+		_show_barrow()
+	else:
+		_show(_spot)
+
+
+func _show_barrow() -> void:
+	_panel.wipe()
+	var count: int = _GARDEN.basket_items().size()
+	if count < 1:
+		_panel.say("Wheelbarrow", "Your flower basket is empty. Pick some flowers and bring them here to sell.")
+		_panel.choice("Close", _close)
+		return
+	var worth: int = _GARDEN.basket_worth()
+	_panel.say("Wheelbarrow", "You have %d flower%s in your basket worth %d jellybean%s. Do you want to sell %s?" % [
+		count, "" if count == 1 else "s", worth, "" if worth == 1 else "s", "it" if count == 1 else "them all",
+	])
+	_panel.choice("Sell All", _sell)
+	_panel.choice("Cancel", _close)
+
+
+func _sell() -> void:
+	var paid: int = _GARDEN.sell_basket()
+	var toon := _toon()
+	var book: Variant = toon.get("_book") if toon != null else null
+	if book is Object and is_instance_valid(book) and (book as Object).has_method("refresh_jar"):
+		(book as Object).call("refresh_jar")
+	_result("Wheelbarrow", "You sold your flowers for %d jellybean%s!" % [paid, "" if paid == 1 else "s"])
 
 
 func _show(plot: int) -> void:
-	_clear_buttons()
-	var layout: Array = _GARDEN.layout(_estate)
-	var kind := int((layout[plot] as Dictionary).get("kind", 1))
+	_panel.wipe()
+	var kind := int(_markers[plot].get_meta("kind", 1))
 	var plant: Dictionary = _GARDEN.plots(_estate)[plot]
-	_text.text = "%s\n%s\n%s, skill %d/%d. %s, skill %d/%d." % [
-		_kind_name(kind), _GARDEN.describe(plant),
-		_GARDEN.shovel_name(), _GARDEN.shovel_skill(), _need_shovel(),
-		_GARDEN.can_name(), _GARDEN.can_skill(), _need_can(),
-	]
-	_layer.visible = true
 	if plant.is_empty() and kind == 1:
 		_recipe = ""
-		_text.text = "Choose the jellybeans you want to plant.\n%s, skill %d/%d." % [
-			_GARDEN.shovel_name(), _GARDEN.shovel_skill(), _need_shovel(),
-		]
-		_bean_buttons(plot)
+		_show_recipe(plot, "Choose the jellybeans you want to plant.")
 		return
-	elif plant.is_empty() and kind == 0:
+	if plant.is_empty() and kind == 0:
+		_panel.say("Gag Tree", "Which gag do you want to grow?\n%s, skill %d/%d" % [_GARDEN.shovel_name(), _GARDEN.shovel_skill(), _GARDEN.shovel_goal()])
 		for track in _GAGS.size():
-			if _GARDEN.shovel_power() < 1:
-				break
-			_add("Plant %s level 1" % _GAGS[track], _plant_tree.bind(plot, track, 0))
-			if _GARDEN.shovel_power() >= 3:
-				_add("Plant %s level 3" % _GAGS[track], _plant_tree.bind(plot, track, 2))
+			_panel.choice(_GAGS[track], _pick_level.bind(plot, track))
 	elif plant.is_empty():
-		_add("Place a garden statue (125 jellybeans)", _statue.bind(plot))
+		_panel.say("Garden Statue", "Place a garden statue here for 125 jellybeans?")
+		_panel.choice("Place Statue", _statue.bind(plot))
 	else:
-		if not bool(plant.get("wilted", false)):
-			_add("Water", _water.bind(plot))
-		if int(plant.get("stage", 0)) >= 3 or bool(plant.get("wilted", false)):
-			_add("Pick", _pick.bind(plot))
-		_add("Bean game", _bean_game.bind(plot))
-	_add("Close", _close)
+		_panel.say(_GARDEN.title(plant), "%s\n%s, skill %d/%d" % [
+			_GARDEN.describe(plant), _GARDEN.can_name(), _GARDEN.can_skill(), _GARDEN.can_goal(),
+		])
+		var planted := int(plant.get("kind", kind))
+		var wilted := bool(plant.get("wilted", false))
+		if _VISIT.visiting():
+			if planted != 2 and not wilted:
+				_panel.choice("Water", _water.bind(plot))
+			_panel.choice("Close", _close)
+			return
+		if planted != 2:
+			if not wilted:
+				_panel.choice("Water", _water.bind(plot))
+			if wilted:
+				_panel.choice("Clear", _pick.bind(plot))
+			elif int(plant.get("stage", 0)) >= 3:
+				_panel.choice("Pick", _pick.bind(plot))
+			if not wilted:
+				_panel.choice("Bean Game", _bean_game.bind(plot))
+		if not wilted:
+			_panel.choice("Dig Up", _ask_dig.bind(plot))
+	_panel.choice("Close", _close)
 
 
-func _bean_buttons(plot: int) -> void:
-	_clear_buttons()
+## Any gag up to what the shovel can dig for.
+func _pick_level(plot: int, track: int) -> void:
+	_panel.wipe()
+	_panel.say("%s Tree" % _GAGS[track], "Which level?\nA better shovel can plant higher levels.")
+	for level in clampi(_GARDEN.shovel_power(), 1, 7):
+		_panel.choice("Level %d" % (level + 1), _plant_tree.bind(plot, track, level))
+	_panel.choice("Back", _show.bind(plot))
+
+
+func _show_recipe(plot: int, line: String) -> void:
+	_panel.wipe()
 	var slots := mini(_GARDEN.shovel_power(), 8)
-	var line := Label.new()
-	line.text = "Recipe: %s  (%d boxes)" % [_recipe if not _recipe.is_empty() else "...", slots]
-	line.custom_minimum_size = Vector2(700, 32)
-	_GUI.style_label(line, Color.WHITE, 20, Color.BLACK, 3)
-	_buttons.add_child(line)
+	for index in slots:
+		var letter := _recipe.substr(index, 1)
+		_panel.box(_BEAN_COLORS[_BEAN_LETTERS.find(letter)] if not letter.is_empty() else null)
 	for index in _BEAN_LETTERS.length():
-		_add(_bean_word(index), _append_bean.bind(plot, _BEAN_LETTERS.substr(index, 1)))
-	_add("Plant", _commit_beans.bind(plot))
-	_add("Reset", _reset_beans.bind(plot))
-	_add("Bean game", _bean_game.bind(plot))
-	_add("Close", _close)
+		_panel.bean(_BEAN_COLORS[index], _bean_word(index), _append_bean.bind(plot, _BEAN_LETTERS.substr(index, 1)))
+	_panel.say("Plant a Flower", "%s\n%s, skill %d/%d" % [line, _GARDEN.shovel_name(), _GARDEN.shovel_skill(), _GARDEN.shovel_goal()])
+	_panel.choice("Plant", _commit_beans.bind(plot))
+	_panel.choice("Clear", _reset_beans.bind(plot))
+	_panel.choice("Close", _close)
 
 
 func _append_bean(plot: int, letter: String) -> void:
 	if _recipe.length() >= mini(_GARDEN.shovel_power(), 8):
 		return
 	_recipe += letter
-	_bean_buttons(plot)
+	_show_recipe(plot, "Choose the jellybeans you want to plant.")
 
 
 func _reset_beans(plot: int) -> void:
 	_recipe = ""
-	_bean_buttons(plot)
+	_show_recipe(plot, "Choose the jellybeans you want to plant.")
 
 
 func _commit_beans(plot: int) -> void:
@@ -178,11 +434,9 @@ func _commit_beans(plot: int) -> void:
 	_recipe = ""
 	_dress(plot)
 	if result.begins_with("You planted"):
-		_text.text = result
-		_close_soon()
+		_result("Garden", result + " Give it some water.", plot)
 		return
-	_text.text = result + "\nChoose the jellybeans you want to plant."
-	_bean_buttons(plot)
+	_show_recipe(plot, result)
 
 
 func _bean_game(plot: int) -> void:
@@ -207,74 +461,69 @@ func _bean_word(index: int) -> String:
 	return words[index]
 
 
-func _plant_flower(plot: int, species: int, variety: int, beans: String) -> void:
-	_text.text = _GARDEN.plant_flower(_estate, plot, species, variety, beans)
-	_dress(plot)
-	_close_soon()
-
-
 func _plant_tree(plot: int, track: int, level: int) -> void:
-	_text.text = _GARDEN.plant_tree(_estate, plot, track, level)
+	var line := _GARDEN.plant_tree(_estate, plot, track, level)
 	_dress(plot)
-	_close_soon()
+	_result("Gag Tree", line, plot)
 
 
 func _statue(plot: int) -> void:
-	_text.text = _GARDEN.place_statue(_estate, plot)
+	var line := _GARDEN.place_statue(_estate, plot)
 	_dress(plot)
-	_close_soon()
+	_result("Garden Statue", line)
+
+
+func _ask_dig(plot: int) -> void:
+	var plant: Dictionary = _GARDEN.plots(_estate)[plot]
+	_panel.wipe()
+	_panel.say("Dig Up", "Dig up the %s? It will be gone, and you will not get anything back for it." % _GARDEN.title(plant))
+	_panel.choice("Dig It Up", _dig.bind(plot))
+	_panel.choice("Keep It", _show.bind(plot))
+
+
+func _dig(plot: int) -> void:
+	var line := _GARDEN.dig_up(_estate, plot)
+	_dress(plot)
+	_result("Garden", line)
 
 
 func _water(plot: int) -> void:
-	_text.text = _GARDEN.water(_estate, plot)
+	if _VISIT.visiting():
+		var plant: Dictionary = _GARDEN.plots(_estate)[plot]
+		if plant.is_empty():
+			_close()
+			return
+		var said := _GARDEN.water_for(plant)
+		ToonNet.home_act(_VISIT.owner_peer(), "water", {"plot": plot, "power": _GARDEN.can_power()})
+		_result("Garden", said)
+		return
+	var line := _GARDEN.water(_estate, plot)
 	_dress(plot)
-	_close_soon()
+	_result("Garden", line, plot)
 
 
 func _pick(plot: int) -> void:
-	_text.text = _GARDEN.harvest(_estate, plot)
+	var line := _GARDEN.harvest(_estate, plot)
 	_dress(plot)
-	_close_soon()
+	_result("Garden", line)
 
 
-func _close_soon() -> void:
-	_clear_buttons()
-	_add("Close", _close)
+## Says what happened. A plant that is still standing can be tended again.
+func _result(title: String, line: String, plot := -1) -> void:
+	_panel.wipe()
+	_panel.say(title, line)
+	if plot >= 0:
+		_panel.choice("More", _show.bind(plot))
+	_panel.choice("Close", _close)
 
 
 func _close() -> void:
-	_layer.visible = false
+	if _panel != null and is_instance_valid(_panel):
+		_panel.queue_free()
+	_panel = null
 	_hold(false)
 	_busy = false
-
-
-func _kind_name(kind: int) -> String:
-	if kind == 0:
-		return "Gag tree plot"
-	if kind == 2:
-		return "Statuary plot"
-	return "Flower plot"
-
-
-func _need_shovel() -> int:
-	return [80, 160, 320, 640][mini(_GARDEN.shovel(), 3)]
-
-
-func _need_can() -> int:
-	return [100, 200, 400, 1000][mini(_GARDEN.can(), 3)]
-
-
-func _add(caption: String, call: Callable) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(700, 36)
-	button.pressed.connect(call)
-	_buttons.add_child(button)
-
-
-func _clear_buttons() -> void:
-	for child in _buttons.get_children():
-		child.queue_free()
+	_spot = -1
 
 
 func _refresh() -> void:
@@ -292,9 +541,9 @@ func _dress_all() -> void:
 
 
 func _dress(index: int) -> void:
-	var marker := get_node_or_null("Plot%d" % index) as Node3D
-	if marker == null or index >= _seen.size():
+	if index >= _seen.size() or index >= _markers.size():
 		return
+	var marker := _markers[index]
 	for child in marker.get_children():
 		child.free()
 	var spots: Array = _GARDEN.plots(_estate)
@@ -327,6 +576,10 @@ func _dress(index: int) -> void:
 		_keep_named(tree, which)
 		if wilted and tree != null:
 			_tint_meshes(tree, Color(0.55, 0.4, 0.25), false)
+		if tree != null and stage >= 1:
+			_add_trunk(marker, 0.9 if stage >= 2 else 0.6)
+		if stage >= 3 and not wilted and tree != null:
+			_hang_gags(tree, int(plant.get("track", 0)), int(plant.get("level", 0)))
 		var mound_scale := 3.0
 		if stage == 0:
 			mound_scale = 1.5
@@ -339,7 +592,7 @@ func _dress(index: int) -> void:
 			file_name = String(_FLOWER_MODEL.get(int(plant.get("species", 49)), "daisy.glb"))
 		var flower := _place(marker, file_name, 2.0)
 		if flower != null:
-			flower.rotation.y = PI
+			# The bloom looks toward the wheelbarrow, where toons walk up from.
 			_show_bloom(flower, not wilted)
 			if stage >= 1:
 				var tint: Color = _FLOWER_TINT.get(_GARDEN.flower_color(int(plant.get("species", 49)), int(plant.get("variety", 0))), Color(0.8, 0.2, 0.2))
@@ -375,6 +628,89 @@ func _place(parent: Node3D, file_name: String, model_scale: float) -> Node3D:
 	return body
 
 
+func _add_trunk(marker: Node3D, wide: float) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var post := CylinderShape3D.new()
+	post.radius = wide
+	post.height = 8.0
+	shape.shape = post
+	shape.position.y = 4.0
+	body.add_child(shape)
+	marker.add_child(body)
+
+
+## A ripe tree carries the gag it grew, one at each place the model marks.
+func _hang_gags(tree: Node3D, track: int, level: int) -> void:
+	if track < 0 or track >= _FRUIT.size():
+		return
+	var row: Array = _FRUIT[track]
+	var gag_name := String(row[clampi(level, 0, row.size() - 1)])
+	if gag_name.is_empty():
+		_hang_dust(tree)
+		return
+	var path := "res://assets/battle/props/%s.glb" % gag_name
+	if not _packed.has(path):
+		_packed[path] = load(path)
+	var packed := _packed[path] as PackedScene
+	if packed == null:
+		return
+	for spot in tree.find_children("locator*", "Node3D", true, false):
+		var gag := packed.instantiate() as Node3D
+		if gag == null:
+			return
+		var holder := Node3D.new()
+		add_child(holder)
+		holder.add_child(gag)
+		# Gags come in every size, from a coin to a ship. Each is brought to
+		# the size of a fat fruit and hung by its middle.
+		var box := AABB()
+		var found := false
+		for node in gag.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			var part := (holder.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+			box = box.merge(part) if found else part
+			found = true
+			# Flat gags like the goggles are seen from every side up here.
+			for surface in mesh.get_surface_override_material_count():
+				var worn := mesh.get_active_material(surface) as BaseMaterial3D
+				if worn != null and worn.cull_mode != BaseMaterial3D.CULL_DISABLED:
+					var both := worn.duplicate() as BaseMaterial3D
+					both.cull_mode = BaseMaterial3D.CULL_DISABLED
+					mesh.set_surface_override_material(surface, both)
+		var long := maxf(box.size.x, maxf(box.size.y, box.size.z))
+		if not found or long < 0.001:
+			holder.free()
+			return
+		var fit := _FRUIT_SIZE / long
+		gag.scale *= fit
+		gag.position = (gag.position - box.get_center()) * fit
+		remove_child(holder)
+		tree.get_parent().add_child(holder)
+		holder.global_position = (spot as Node3D).global_position
+		holder.rotation.y = float(tree.get_parent().get_child_count()) * 2.4
+
+
+func _hang_dust(tree: Node3D) -> void:
+	for spot in tree.find_children("locator*", "Node3D", true, false):
+		var holder := Node3D.new()
+		tree.get_parent().add_child(holder)
+		holder.global_position = (spot as Node3D).global_position
+		for grain in 7:
+			var speck := MeshInstance3D.new()
+			var ball := SphereMesh.new()
+			ball.radius = 0.42 if grain == 0 else 0.16
+			ball.height = ball.radius * 2.0
+			ball.radial_segments = 10
+			ball.rings = 5
+			speck.mesh = ball
+			speck.material_override = _flat(Color(1.0, 0.86, 0.3) if grain % 2 == 0 else Color(1.0, 0.97, 0.75))
+			if grain > 0:
+				var turn := TAU * float(grain) / 6.0
+				speck.position = Vector3(cos(turn), sin(turn * 2.0) * 0.7, sin(turn)) * 0.68
+			holder.add_child(speck)
+
+
 func _place_mound(parent: Node3D, water: int, model_scale: float) -> void:
 	var file_name := "sand_mound.glb" if water <= 0 else "dirt_mound.glb"
 	var mound := _place(parent, file_name, model_scale)
@@ -405,7 +741,8 @@ func _find_exact(node: Node, wanted: String, matches: Array[Node]) -> void:
 func _hide_other_trees(node: Node, keep: Array[Node]) -> void:
 	for child in node.get_children():
 		var title := String(child.name)
-		if title.begins_with("gag_tree") and child not in keep:
+		# The model's own name starts the same way as the stages inside it.
+		if (title.begins_with("gag_tree_small") or title.begins_with("gag_tree_med") or title.begins_with("gag_tree_large")) and child not in keep:
 			child.visible = false
 		else:
 			_hide_other_trees(child, keep)
@@ -423,13 +760,13 @@ func _show_bloom(node: Node, bloom: bool) -> void:
 
 func _tint_meshes(node: Node, color: Color, desat_only: bool) -> void:
 	var title := String(node.name)
-	if node is MeshInstance3D and (not desat_only or "desat" in title):
+	if node is MeshInstance3D and (not desat_only or "desat" in title) and not title.begins_with("shadow"):
 		var mesh := node as MeshInstance3D
-		var mat := StandardMaterial3D.new()
-		var active := mesh.get_active_material(0)
-		if active is StandardMaterial3D:
-			mat.albedo_texture = (active as StandardMaterial3D).albedo_texture
+		var active := mesh.get_active_material(0) as StandardMaterial3D
+		var mat := active.duplicate() as StandardMaterial3D if active != null else StandardMaterial3D.new()
 		mat.albedo_color = color
+		# Petals are flat cards. They have to show from behind as well.
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh.material_override = mat
 	for child in node.get_children():
 		_tint_meshes(child, color, desat_only)
@@ -444,17 +781,17 @@ func _hide_named(node: Node, piece: String) -> void:
 
 func _closest(at: Vector3) -> int:
 	var best := -1
-	var best_d := 2.6
-	for child in get_children():
-		if not String(child.name).begins_with("Plot"):
-			continue
-		var marker := child as Node3D
-		if marker == null:
-			continue
-		var flat := Vector2(at.x, at.z).distance_to(Vector2(marker.global_position.x, marker.global_position.z))
-		if flat < best_d:
+	var best_d := _REACH
+	for index in _markers.size():
+		var spot := _markers[index].global_position
+		var flat := Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z))
+		if flat < best_d and absf(at.y - spot.y) < 5.0:
 			best_d = flat
-			best = int(String(marker.name).trim_prefix("Plot"))
+			best = index
+	if _barrow != null:
+		var spot := _barrow.global_position
+		if Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z)) < _REACH + 0.6:
+			return _BARROW
 	return best
 
 
@@ -476,10 +813,12 @@ func _body() -> Node3D:
 	return host.get_node_or_null("Player") as Node3D
 
 
-func _hold(holding: bool) -> void:
+func _toon() -> Node:
 	var host := get_parent()
-	if host == null:
-		return
-	var toon := host.get_node_or_null("PlaygroundToon")
+	return host.get_node_or_null("PlaygroundToon") if host != null else null
+
+
+func _hold(holding: bool) -> void:
+	var toon := _toon()
 	if toon != null and toon.has_method("hold_for_race"):
 		toon.call("hold_for_race", holding)

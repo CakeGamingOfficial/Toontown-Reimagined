@@ -12,8 +12,11 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 ## record. They do not pick DNA themselves.
 
 const DEPTS: PackedStringArray = ["c", "l", "m", "s"]
+## Every street has a planner of its own, so this is the most one street can hold.
 const TOTAL_MAX_SUITS := 50
 const SUIT_BUILDING_NUM_SUITS := 1.5
+## How far the nearest Cog must be before another walks out of a door.
+const EXIT_ROOM := 12.0
 ## SuitHoodInfo min and max for each street zone.
 const HOOD := {
 	1100: Vector2i(1, 5),
@@ -31,12 +34,79 @@ const HOOD := {
 	5100: Vector2i(1, 5),
 	5200: Vector2i(1, 5),
 	5300: Vector2i(1, 5),
+	7100: Vector2i(5, 15),
+	7200: Vector2i(5, 15),
+	7300: Vector2i(5, 15),
 	9100: Vector2i(1, 5),
 	9200: Vector2i(1, 5),
+	9300: Vector2i(1, 5),
 	11000: Vector2i(3, 15),
 	11200: Vector2i(10, 20),
 	12000: Vector2i(10, 20),
 	13000: Vector2i(10, 20),
+	14000: Vector2i(10, 20),
+}
+## Cog HQ zones and the one department that walks there, as its row in the Cog
+## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, and invasions stay
+## on the streets.
+const HQ_DEPT := {
+	10000: 0,
+	11000: 3,
+	11200: 3,
+	12000: 2,
+	13000: 1,
+	13200: 1,
+	14000: 4,
+}
+## How many of every hundred Cogs that fly in are Protobots, and how many of every
+## hundred shops taken over become Protobot buildings. Streets not listed, such as
+## the Cog HQs, get none. Cogs that walk out of a building are its own department.
+const PROTO_SHARE := {
+	"silly_street": 5,
+	"loopy_lane": 5,
+	"punchline_place": 5,
+	"barnacle_boulevard": 10,
+	"seaweed_street": 10,
+	"lighthouse_lane": 10,
+	"oak_street": 10,
+	"elm_street": 10,
+	"maple_street": 10,
+	"baritone_boulevard": 15,
+	"alto_avenue": 15,
+	"tenor_terrace": 15,
+	"sleet_street": 20,
+	"walrus_way": 20,
+	"polar_place": 20,
+	"pajama_place": 25,
+	"lullaby_lane": 25,
+	"sleep_street": 25,
+	"barnyard_boulevard": 40,
+	"haywire_highway": 40,
+	"pitchfork_place": 40,
+}
+## The street each map card belongs to.
+const ZONE_SLUG := {
+	1100: "barnacle_boulevard",
+	1200: "seaweed_street",
+	1300: "lighthouse_lane",
+	2100: "silly_street",
+	2200: "loopy_lane",
+	2300: "punchline_place",
+	3100: "walrus_way",
+	3200: "sleet_street",
+	3300: "polar_place",
+	4100: "alto_avenue",
+	4200: "baritone_boulevard",
+	4300: "tenor_terrace",
+	5100: "elm_street",
+	5200: "maple_street",
+	5300: "oak_street",
+	7100: "barnyard_boulevard",
+	7200: "haywire_highway",
+	7300: "pitchfork_place",
+	9100: "lullaby_lane",
+	9200: "pajama_place",
+	9300: "sleep_street",
 }
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
@@ -54,12 +124,17 @@ const STREETS := {
 	"sleet_street": "res://assets/neighborhoods/the_burrrgh/streets/sleet_street_suits.json",
 	"walrus_way": "res://assets/neighborhoods/the_burrrgh/streets/walrus_way_suits.json",
 	"polar_place": "res://assets/neighborhoods/the_burrrgh/streets/polar_place_suits.json",
+	"barnyard_boulevard": "res://assets/neighborhoods/funny_farm/streets/barnyard_boulevard_suits.json",
+	"haywire_highway": "res://assets/neighborhoods/funny_farm/streets/haywire_highway_suits.json",
+	"pitchfork_place": "res://assets/neighborhoods/funny_farm/streets/pitchfork_place_suits.json",
 	"pajama_place": "res://assets/neighborhoods/donalds_dreamland/streets/pajama_place_suits.json",
 	"lullaby_lane": "res://assets/neighborhoods/donalds_dreamland/streets/lullaby_lane_suits.json",
+	"sleep_street": "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_suits.json",
 	"sellbot_courtyard": "res://assets/cog_hq/sellbot_courtyard_suits.json",
 	"sellbot_factory_exterior": "res://assets/cog_hq/sellbot_factory_exterior_suits.json",
 	"cashbot_trainyard": "res://assets/cog_hq/cashbot_trainyard_suits.json",
 	"lawbot_courtyard": "res://assets/cog_hq/lawbot_courtyard_suits.json",
+	"protobot_yard": "res://assets/cog_hq/protobot/protobot_yard_suits.json",
 }
 
 var json_path := ""
@@ -162,6 +237,20 @@ func _ready() -> void:
 		_adjust_left = randf_range(300.0, 310.0)
 	if not ToonNet.is_authority():
 		ToonNet.request_suits(district_id, street_slug)
+	_warm_now()
+
+
+## Builds one of every cog on this street's list while the loading screen is
+## still up. Building them one per frame after the toon arrived made the first
+## second of walking choppy, because each first build also loads that cog's
+## models and textures. A cog from outside the list, such as an invasion cog
+## from the district, still warms one per frame in _process.
+func _warm_now() -> void:
+	while StreetCog.index_next():
+		pass
+	for item in _catalog:
+		if item is Dictionary and not _code_ready(str((item as Dictionary).get("code", ""))):
+			_warm_code(item)
 
 
 func _process(delta: float) -> void:
@@ -223,11 +312,21 @@ func _nametag_blocked(actor: Node3D, point: Vector3) -> bool:
 		return true
 	var tick := Engine.get_process_frames()
 	var slot := int(actor.get_instance_id()) % 12
-	if tick % 12 != slot:
+	var since := tick - int(actor.get_meta("occ_at", -100))
+	# A name that was off the screen a moment ago is looked at again right away.
+	actor.set_meta("occ_at", tick)
+	if tick % 12 != slot and since <= 1:
 		return bool(actor.get_meta("occ", false))
-	var height := float(actor.get("height"))
-	var head := actor.global_position + Vector3(0.0, height * 0.72, 0.0)
-	var blocked := _sight_blocked(actor.get_world_3d(), cam.global_position, head)
+	# The name only goes when all of it is behind something. A mailbox in front
+	# of the suit's legs, or a tree trunk, does not cover the card.
+	var world := actor.get_world_3d()
+	var eye := cam.global_position
+	var side := cam.global_basis.x * 1.6
+	var blocked := true
+	for spot: Vector3 in [point, point + side, point - side]:
+		if not _sight_blocked(world, eye, spot):
+			blocked = false
+			break
 	actor.set_meta("occ", blocked)
 	return blocked
 
@@ -810,7 +909,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	elif bool(parsed.get("waiter", false)):
 		shown = "Waiter %s" % shown
 	if bool(parsed["revives"]):
-		shown += " v2.0"
+		shown += " v3.0" if bool(parsed.get("third", false)) else " v2.0"
 	# A client does not create the suit. The district AI does, then everyone plays it.
 	if not ToonNet.is_authority():
 		ToonNet.ask_summon(district_id, street_slug, query, int(cog["level"]), near)
@@ -835,6 +934,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 static func parse_summon(query: String) -> Dictionary:
 	var skeleton := false
 	var revives := false
+	var third := false
 	var laser := false
 	var waiter := false
 	var names := PackedStringArray()
@@ -849,6 +949,9 @@ static func parse_summon(query: String) -> Dictionary:
 			waiter = true
 		elif key == "v2" or key == "v2.0" or key == "version2" or key == "revive":
 			revives = true
+		elif key == "v3" or key == "v3.0" or key == "version3":
+			revives = true
+			third = true
 		else:
 			names.append(part)
 	var conflict := ""
@@ -860,6 +963,7 @@ static func parse_summon(query: String) -> Dictionary:
 		"name": " ".join(names),
 		"skeleton": skeleton,
 		"revives": revives,
+		"third": third,
 		"laser": laser,
 		"waiter": waiter,
 		"conflict": conflict,
@@ -895,6 +999,14 @@ static func dress_v2(cog: Dictionary) -> void:
 	cog["laser"] = false
 
 
+## Three lives: the suit, a Skelecog, then a blueprint made of laser light. The
+## name card says v3.0 through all of them.
+static func dress_v3(cog: Dictionary) -> void:
+	dress_v2(cog)
+	cog["revives"] = 2
+	cog["version"] = 3
+
+
 ## Suit.makeWaiter. The white jacket, sleeves, and legs replace the business suit.
 static func dress_waiter(cog: Dictionary) -> void:
 	cog["waiter"] = true
@@ -905,6 +1017,8 @@ static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
 		dress_laser(cog)
 	elif bool(parsed.get("skeleton", false)):
 		dress_skeleton(cog)
+	elif bool(parsed.get("third", false)):
+		dress_v3(cog)
 	elif bool(parsed.get("revives", false)):
 		dress_v2(cog)
 	if bool(parsed.get("waiter", false)):
@@ -922,6 +1036,16 @@ static func dress_plan(cog: Dictionary, plan: Dictionary) -> void:
 		dress_waiter(cog)
 
 
+## A building's department. One shared by several gives each cog its own pick.
+static func row_track(row: Dictionary) -> String:
+	var mix := String(row.get("mix", ""))
+	if mix != "":
+		return mix.substr(randi() % mix.length(), 1)
+	return String(row.get("track", "c"))
+
+
+## ~spawnbuilding sellbot cashbot 3 and ~spawnbuilding all 5 make a building
+## shared by several departments. The street never makes one by itself.
 ## ~spawnbuilding sellbot 1 takes the closest toon building and makes it that
 ## many stories of that department. ~spawnbuilding flunky does the same as a
 ## real takeover by that cog. ~spawnbuilding fieldoffice makes a Sellbot Field
@@ -941,12 +1065,29 @@ func spawn_building(query: String, near: Vector3) -> String:
 		if field_office and key == "office":
 			continue
 		kept.append(part)
-	if field_office:
-		return "Field offices are turned off until they are finished."
 	var args := kept
 	var track := ""
 	var floors := 0
 	var cog: Dictionary = {}
+	var mix := ""
+	if not field_office:
+		var words := " ".join(args).replace("-", " ").replace("/", " ").replace("+", " ").replace("&", " ").split(" ", false)
+		var depts: PackedStringArray = []
+		for word in words:
+			if word.is_valid_int() or word.to_lower() == "and":
+				continue
+			depts.append(word)
+		var named := 0
+		for word in depts:
+			if String(buildings.call("track_named", word)) != "":
+				named += 1
+		if (named == depts.size() and named > 1) or (depts.size() == 1 and depts[0].to_lower() in ["all", "four", "every", "multi"]):
+			mix = String(buildings.call("mixed_key", depts))
+			if mix == "":
+				return "Name two departments, or ~spawnbuilding all 5 for every department."
+			if words.is_empty() or not words[words.size() - 1].is_valid_int():
+				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
+			args = PackedStringArray([mix.substr(0, 1), words[words.size() - 1]])
 	if field_office:
 		track = "s"
 		floors = 2
@@ -994,6 +1135,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 		"floors": floors,
 		"title": String(shop.get("title", "")),
 		"cogdo": field_office,
+		"mix": mix,
 	}
 	if not _apply_building("spawn", plan):
 		if field_office:
@@ -1003,6 +1145,8 @@ func spawn_building(query: String, near: Vector3) -> String:
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	if field_office:
 		return "Successfully spawned a Sellbot Field Office."
+	if mix != "":
+		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("mixed_name", mix))]
 	if cog.is_empty():
 		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("dept_name", track))]
 	return "Successfully spawned building with Cog '%s'!" % String(cog.get("name", query))
@@ -1070,16 +1214,23 @@ func _spawn_state(state: Dictionary) -> Node3D:
 	var cog: Variant = state.get("cog", {})
 	if not (cog is Dictionary) or (cog as Dictionary).is_empty():
 		return null
+	# This one already went in to take over its building. It was saved while it
+	# stood at the door with nobody listening for it.
+	if ToonNet.is_authority() and String(state.get("take_stage", "")) == "inside":
+		return null
 	var suit := _take_suit(cog as Dictionary)
 	var takeover: Variant = state.get("takeover", {})
 	if takeover is Dictionary:
 		suit.set_meta("takeover", takeover)
 	var playback := not ToonNet.is_authority()
-	if playback:
-		suit.set_meta("playback", true)
-	elif not bool(suit.get_meta("hooked", false)):
+	suit.set_meta("playback", playback)
+	# A kept suit may come from another street, which was the one listening for
+	# it to leave. With nobody listening it stood at the door it had taken over,
+	# or stayed here unseen after it was beaten.
+	for link in suit.get_signal_connection_list("departed"):
+		suit.disconnect("departed", link["callable"])
+	if not playback:
 		suit.connect("departed", _on_departed.bind(suit))
-		suit.set_meta("hooked", true)
 	var resume := state
 	if int(state.get("phase", -1)) < 0:
 		resume = {}
@@ -1133,13 +1284,10 @@ func _park() -> void:
 
 
 func _authorize() -> void:
-	var have_buildings := _count_building_suits()
-	var building_target := int(float(established_suit_buildings()) * SUIT_BUILDING_NUM_SUITS)
-	var reserved := maxi(building_target - have_buildings, 0)
-	var room := TOTAL_MAX_SUITS - reserved - _district_used()
-	var deficit := _desired - (_living + _queue.size())
-	var burst := int((deficit + 3) / 4)
-	burst = mini(burst, room)
+	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
+	# buildings apart. A street with buildings is busier, not the same.
+	var target := mini(_desired, TOTAL_MAX_SUITS - _count_building_suits())
+	var burst := int((target - _fly_in_suits() + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district_id) else 0
 	while burst > 0 or county_take > 0:
 		var traffic := get_node_or_null("/root/StreetTraffic")
@@ -1174,7 +1322,7 @@ func _authorize() -> void:
 		_queue.append(job)
 		if burst > 0:
 			burst -= 1
-	if _living + _queue.size() >= _desired:
+	if _fly_in_suits() >= _desired:
 		_refilling = false
 	_queue_building_suits()
 
@@ -1198,10 +1346,8 @@ func _load_doors() -> void:
 
 func _queue_building_suits() -> void:
 	var rows := _established_rows()
-	var target := int(float(rows.size()) * SUIT_BUILDING_NUM_SUITS)
-	var have := _count_building_suits()
-	var burst := int((target - have + 3) / 4)
-	burst = mini(burst, TOTAL_MAX_SUITS - _district_used())
+	var target := mini(int(float(rows.size()) * SUIT_BUILDING_NUM_SUITS), TOTAL_MAX_SUITS - _fly_in_suits())
+	var burst := int((target - _count_building_suits() + 3) / 4)
 	while burst > 0:
 		var row := _pick_established(rows)
 		if row.is_empty():
@@ -1210,11 +1356,15 @@ func _queue_building_suits() -> void:
 		if doors.is_empty():
 			return
 		var door: Dictionary = doors[randi() % doors.size()]
-		var dest := _return_door(String(row.get("track", "c")), door)
-		var cog := _apply_invasion(_pick_track(String(row.get("track", "c"))))
+		var track := row_track(row)
+		var dest := _return_door(track, door)
+		var cog := _apply_invasion(_pick_track(track))
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))
+		if not _exit_clear(exit):
+			burst -= 1
+			continue
 		var span := StreetCog.exit_span(_as_vec(door.get("pos", [])), exit)
 		var net_id := ToonNet.next_id()
 		cog["do_id"] = net_id
@@ -1235,6 +1385,21 @@ func _queue_building_suits() -> void:
 			"yaw": span["yaw"],
 		})
 		burst -= 1
+
+
+## pointCollision. Two suits do not come out of one door on top of each other.
+func _exit_clear(exit: Vector3) -> bool:
+	var spots: Array[Vector3] = []
+	for child in get_children():
+		if child is Node3D and child.has_method("capture"):
+			spots.append((child as Node3D).global_position)
+	for job in _queue:
+		if bool(job.get("building_suit", false)):
+			spots.append(_as_vec(job.get("exit", [])))
+	for at in spots:
+		if Vector2(at.x - exit.x, at.z - exit.z).length() < EXIT_ROOM:
+			return false
+	return true
 
 
 func _return_door(track: String, fallback: Dictionary) -> Dictionary:
@@ -1286,6 +1451,11 @@ func _pick_established(rows: Array) -> Dictionary:
 	return open[randi() % open.size()]
 
 
+## numFlyInSuits. Everything that did not walk out of a cog building.
+func _fly_in_suits() -> int:
+	return maxi(_living + _queue.size() - _count_building_suits(), 0)
+
+
 func _count_building_suits() -> int:
 	var count := 0
 	for child in get_children():
@@ -1297,6 +1467,30 @@ func _count_building_suits() -> int:
 	return count
 
 
+## Trades a freshly picked Cog for the Protobot of the same rank and level, as
+## often as the street's share says.
+static func roll_proto(cog: Dictionary, slug: String, catalog: Array) -> Dictionary:
+	if cog.is_empty() or randi_range(0, 99) >= int(PROTO_SHARE.get(slug, 0)):
+		return cog
+	for item in catalog:
+		if not (item is Dictionary):
+			continue
+		var row: Dictionary = item
+		if String(row.get("dept", "")) == "p" and int(row.get("type", 0)) == int(cog.get("type", 0)):
+			var proto := row.duplicate() as Dictionary
+			proto["level"] = int(cog.get("level", 1))
+			return proto
+	return cog
+
+
+## A department's row in the Cog list, eight Cogs to a row. Protobots come after
+## the four in DEPTS, which stays at four because the street shares are by DEPTS.
+static func dept_row(track: String) -> int:
+	if track == "p":
+		return DEPTS.size()
+	return maxi(DEPTS.find(track), 0)
+
+
 func _pick_track(track: String) -> Dictionary:
 	if _levels.is_empty() or _catalog.is_empty():
 		return {}
@@ -1306,9 +1500,7 @@ func _pick_track(track: String) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := DEPTS.find(track)
-	if dept < 0:
-		dept = 0
+	var dept := dept_row(track)
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
 		return {}
@@ -1344,14 +1536,6 @@ func _nudge() -> void:
 	elif wanted > _street_max:
 		_adjust = _street_max - _base
 	_desired = _base + _adjust
-
-
-func _district_used() -> int:
-	var other := 0
-	var traffic := get_node_or_null("/root/StreetTraffic")
-	if traffic != null and traffic.has_method("suit_total"):
-		other = int(traffic.call("suit_total"))
-	return other + _living + _queue.size()
 
 
 func _take_suit(cog: Dictionary) -> Node3D:
@@ -1506,7 +1690,7 @@ func _cog_in_battle(suit: Node) -> bool:
 
 func _on_departed(suit: Node) -> void:
 	_living = maxi(_living - 1, 0)
-	if _refilling and _living + _queue.size() < _desired:
+	if _refilling and _fly_in_suits() < _desired:
 		_upkeep = 0.0
 	if not is_instance_valid(suit) or bool(suit.get_meta("discard", false)):
 		return
@@ -1515,7 +1699,7 @@ func _on_departed(suit: Node) -> void:
 	suit.set_meta("pooled", true)
 	var code := str(suit.get("cog_code"))
 	var traffic := get_node_or_null("/root/StreetTraffic")
-	if traffic != null and traffic.has_method("keep_actor") and int(traffic.call("suit_total", district_id)) + _pool_size() < TOTAL_MAX_SUITS:
+	if traffic != null and traffic.has_method("keep_actor") and _pool_size() < TOTAL_MAX_SUITS:
 		traffic.call("keep_actor", code, suit)
 		return
 	var waiting: Array = _pool.get(code, [])
@@ -1802,7 +1986,7 @@ func _pick_cog() -> Dictionary:
 	var source: Dictionary = _catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	return _apply_invasion(cog)
+	return _apply_invasion(roll_proto(cog, street_slug, _catalog))
 
 
 func _pick_planned(plan: Dictionary) -> Dictionary:
@@ -1814,9 +1998,7 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := DEPTS.find(String(plan.get("track", "c")))
-	if dept < 0:
-		dept = 0
+	var dept := dept_row(String(plan.get("track", "c")))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
 		return {}
@@ -1829,7 +2011,7 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 ## SuitInvasionManager. New street cogs are the invading cog. Cogs already
 ## walking stay until they leave.
 func _apply_invasion(cog: Dictionary) -> Dictionary:
-	if cog.is_empty():
+	if cog.is_empty() or HQ_DEPT.has(_zone):
 		return cog
 	var plan: Dictionary = _HOLIDAYS.plan_for(district_id)
 	if plan.is_empty():
@@ -1912,6 +2094,8 @@ func _cog_by_code(code: String) -> Dictionary:
 
 
 func _pick_dept() -> int:
+	if HQ_DEPT.has(_zone):
+		return int(HQ_DEPT[_zone])
 	# SuitBattleGlobals.pickFromFreqList rolls 0..99 against weights that sum to 100.
 	var roll := randi_range(0, 99)
 	var count := 0

@@ -39,6 +39,10 @@ const _STREETS: Dictionary = {
 	"oak_street.tscn": 5300,
 	"lullaby_lane.tscn": 9100,
 	"pajama_place.tscn": 9200,
+	"sleep_street.tscn": 9300,
+	"barnyard_boulevard.tscn": 7100,
+	"haywire_highway.tscn": 7200,
+	"pitchfork_place.tscn": 7300,
 }
 
 static var zone := 0
@@ -172,6 +176,11 @@ static func _place_landmark(building: Node3D, zone_id: int, door_code: String, p
 	door.name = door_code
 	building.add_child(door)
 	door.position = pivot
+	# A replaced playground shop keeps the doorway on the new model.
+	if building.has_meta("farm_mouth"):
+		door.set_meta("shop_mouth", building.get_meta("farm_mouth"))
+		door.set_meta("shop_forward", building.get_meta("farm_forward"))
+		door.visible = false
 	_add_panels(door)
 	_tint_tree(door, tint)
 	_buildings.append(building)
@@ -255,7 +264,13 @@ static func outside_trigger(building: Node3D, door: Node3D) -> Vector3:
 
 ## avatarEnterDoorTrack walks to (doorX, 2) on the door, into the building.
 static func enter_frame(building: Node3D, door: Node3D) -> Dictionary:
-	return {"mouth": _doorway(door), "outward": _forward(building, door)}
+	return {
+		"mouth": _doorway(door),
+		"outward": _forward(building, door),
+		# A farm door is narrow, so the toon goes through the middle of it.
+		"side": float(door.get_meta("shop_side", 1.5)),
+		"deep": float(door.get_meta("shop_deep", 2.0)),
+	}
 
 
 static func seal(door: Node3D) -> void:
@@ -317,7 +332,7 @@ static func _shut(host: Node, panel: Node3D, degrees: float) -> void:
 	if panel == null or not panel.has_meta("closed_basis"):
 		return
 	var tween := host.create_tween()
-	tween.tween_method(_set_swing.bind(panel), degrees, 0.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(_set_swing.bind(panel), _swing_to(panel, degrees), 0.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 static func _gather(node: Node) -> void:
@@ -360,7 +375,7 @@ static func street_of(node: Node) -> String:
 static func _add_panels(door: Node3D) -> void:
 	if door == null or _find_exact(door, "leftDoor") != null:
 		return
-	if _find_exact(door, "def_right_door") != null:
+	if _find_exact(door, "def_right_door") != null or _find_exact(door, "def_left_door") != null:
 		return
 	var source := _door_model(_strip_digits(str(door.name)))
 	if source == null:
@@ -441,6 +456,8 @@ static func _approach(building: Node3D, door: Node3D, gap: float) -> Vector3:
 
 
 static func _doorway(door: Node3D) -> Vector3:
+	if door.has_meta("shop_mouth"):
+		return door.get_meta("shop_mouth")
 	var center := door.global_position
 	var flat := _flat(door)
 	if flat is MeshInstance3D and (flat as MeshInstance3D).mesh != null:
@@ -464,6 +481,17 @@ static func _forward(building: Node3D, door: Node3D) -> Vector3:
 	var polygons := _polygons(building)
 	var ahead := _side_reach(polygons, spot, axis)
 	var behind := _side_reach(polygons, spot, -axis)
+	# Every street shop hangs its door slab a few feet out from the door's own
+	# origin, always toward the sidewalk. That settles the front by itself. The
+	# street outline is only a guess, and Donald's Dock has none.
+	var lean := (spot - door.global_position).dot(axis)
+	if absf(lean) > 1.0:
+		if lean < 0.0:
+			axis = -axis
+			ahead = behind
+		door.set_meta("shop_forward", axis)
+		door.set_meta("shop_reach", ahead)
+		return axis
 	if behind > ahead:
 		axis = -axis
 	elif ahead == behind:
@@ -595,14 +623,21 @@ static func _swing(host: Node, panel: Node3D, degrees: float) -> void:
 	if not panel.has_meta("closed_basis"):
 		panel.set_meta("closed_basis", panel.transform.basis)
 	var tween := host.create_tween()
-	tween.tween_method(_set_swing.bind(panel), 0.0, degrees, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(_set_swing.bind(panel), 0.0, _swing_to(panel, degrees), 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## The farm street doors were made to open 85 degrees.
+static func _swing_to(panel: Node3D, degrees: float) -> float:
+	return signf(degrees) * float(panel.get_meta("swing_most", absf(degrees)))
 
 
 static func _set_swing(degrees: float, panel: Node3D) -> void:
 	if not is_instance_valid(panel) or not panel.has_meta("closed_basis"):
 		return
 	var closed: Basis = panel.get_meta("closed_basis")
-	panel.transform.basis = Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(degrees)) * closed
+	# Panda's doors stand on Z. A model made for Godot stands on Y.
+	var axis: Vector3 = panel.get_meta("swing_axis", Vector3(0.0, 0.0, 1.0))
+	panel.transform.basis = Basis(axis, deg_to_rad(degrees)) * closed
 
 
 static func _sound(host: Node, path: String) -> void:

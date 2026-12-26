@@ -335,7 +335,7 @@ func _show_bubble(text: String, color: Color, clickable: bool = false) -> void:
 		_arrow = ToonGui.attach_next_arrow(_bubble)
 	ToonGui.show_speech(_label, text, 22)
 	_label.add_theme_color_override("font_color", color)
-	ToonSpeech.speak(_tom, text)
+	ToonSpeech.npc(_tom, text)
 	if _arrow:
 		_arrow.visible = clickable
 	_place_bubble()

@@ -7,14 +7,18 @@ extends Node
 ## The President's cart returns to the country club.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COURSE := "res://scenes/cog_hq/bossbot_course.tscn"
 const _CLUB := "res://scenes/cog_hq/bossbot_country_club.tscn"
+const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _NAMES: PackedStringArray = ["FrontThree", "MiddleSix", "BackNine"]
 
 const _REACH := 6.0
 const _COUNTDOWN := 15.0
 const _BOARD := 1.0
 const _EXIT := 1.0
+## How long the kart waits for the server to say which trip this is.
+const _ANSWER := 5.0
 
 var _karts: Array[Node3D] = []
 var _kart: Node3D
@@ -23,6 +27,8 @@ var _age := 0.0
 var _left := 0.0
 var _from := Vector3.ZERO
 var _warned := false
+var _danger := false
+var _declined := false
 var _group_told := false
 var _pulled := 0
 var _clock: Label3D
@@ -92,6 +98,8 @@ func _process(delta: float) -> void:
 		_step_board()
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
+		if _kart != null and bool(_kart.get_meta("outside")):
+			_left = _TRIPS.seconds_left("course", int(_kart.get_meta("course", 0)), _left)
 		_stand()
 		_show_clock(true)
 		if _left <= 0.0:
@@ -126,6 +134,8 @@ func _interior(host: Node) -> void:
 
 
 func _offer() -> void:
+	if _danger:
+		return
 	var toon := _toon()
 	if toon == null or bool(toon.call("battle_busy")):
 		return
@@ -144,15 +154,43 @@ func _offer() -> void:
 				_group_told = true
 				return
 			_group_told = false
-			if BoardingParty.leading():
-				BoardingParty.request("board", {"dest": course})
-				return
 		elif not _floor_open():
+			return
+		if _deeper(kart) and _declined:
+			return
+		if _deeper(kart):
+			_confirm_in(kart, "this golf course")
 			return
 		_warned = false
 		_begin(kart)
 		return
 	_group_told = false
+	_declined = false
+
+
+func _deeper(kart: Node3D) -> bool:
+	if bool(kart.get_meta("outside")):
+		return true
+	return not bool(kart.get_meta("exit"))
+
+
+func _confirm_in(kart: Node3D, place: String) -> void:
+	_danger = true
+	var toon := _toon()
+	var ok := true
+	if toon != null and toon.has_method("confirm_danger"):
+		ok = await toon.confirm_danger(place)
+	_danger = false
+	if not ok:
+		_declined = true
+		return
+	if not is_inside_tree() or kart == null or _toon() == null:
+		return
+	if bool(kart.get_meta("outside")) and BoardingParty.leading():
+		BoardingParty.request("board", {"dest": int(kart.get_meta("course", 0))})
+		return
+	_warned = false
+	_begin(kart)
 
 
 func _laff(index: int) -> int:
@@ -183,6 +221,8 @@ func _begin(kart: Node3D) -> void:
 	_age = 0.0
 	_from = BoardingParty.approach(toon, kart.global_position + Vector3(0.0, 1.4, 0.0))
 	toon.call("hold_for_battle", true)
+	if bool(kart.get_meta("outside")):
+		_TRIPS.seat("course", int(kart.get_meta("course", 0)))
 
 
 func _seat() -> Vector3:
@@ -217,15 +257,23 @@ func _depart() -> void:
 		return
 	_show_clock(false)
 	if bool(_kart.get_meta("outside")):
-		var shared := BoardingParty.roll()
-		if shared.is_empty():
-			_RUN.begin(int(_kart.get_meta("course", 0)))
+		var which := int(_kart.get_meta("course", 0))
+		var seat := _TRIPS.seated("course", which)
+		if seat.is_empty() and _age < _COUNTDOWN + _ANSWER:
+			return
+		_phase = "gone"
+		if seat.is_empty():
+			_RUN.begin(which)
 		else:
-			_RUN.begin_at(int(_kart.get_meta("course", 0)), int(shared.get("layout", 0)))
+			_RUN.begin_at(which, int(seat["layout"]))
+		var course_names: PackedStringArray = ["The Front Three", "The Middle Six", "The Back Nine"]
+		_SUMMARY.start(course_names[_RUN.course])
 		ToonLoading.change_to(_COURSE)
 		return
+	_phase = "gone"
 	if bool(_kart.get_meta("exit")):
 		_RUN.trip = "out"
+		await _SUMMARY.present()
 		ToonLoading.change_to(_CLUB)
 		return
 	_RUN.advance()

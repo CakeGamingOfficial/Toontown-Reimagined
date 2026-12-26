@@ -3,10 +3,16 @@ extends RefCounted
 ## One doodle per toon, the way DistributedToon.hasPet is one pet. The record
 ## is the name chosen in the pet shop and the nine PetDNA fields.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://doodle.json"
 
 static var _loaded := false
 static var _slots: Array = []
+static var _facts: Dictionary = {}
+static var _facts_until := 0
+
+## Doodle Training from the Cattlelog. The doodle starts this far along.
+const TRAINED := 0.4
 
 
 static func has_pet() -> bool:
@@ -41,32 +47,71 @@ static func save_pet(pet_name: String, dna: Array, zone: int, traits: Array = []
 	_write()
 
 
-static func battle_trick(trick_id: int) -> int:
-	# attemptBattleTrick, then TrickHeals lerped by aptitude.
-	var record := current()
-	if record.is_empty() or trick_id < 0 or trick_id > 6:
+## Whether the trick works, and how much it heals. The district rolls this from
+## what the owner's game sent, because the doodle itself is saved on their computer.
+static func roll_trick(trick_id: int, skill: Array, happy: bool) -> int:
+	if trick_id < 0 or trick_id > 6:
 		return 0
-	var tricks: Array = record.get("tricks", [])
 	var aptitude := 0.0
-	if trick_id < tricks.size():
-		aptitude = float(tricks[trick_id])
-	var mood: Dictionary = record.get("mood", {})
-	var rows: Array = record.get("traits", [])
-	var happy: bool = preload("res://scenes/pets/doodle_traits.gd").contented(mood, rows)
+	if trick_id < skill.size():
+		aptitude = clampf(float(skill[trick_id]), 0.0, 1.0)
+	# attemptBattleTrick, then TrickHeals lerped by aptitude.
 	var low := 0.5 if happy else 0.1
 	var high := 0.97 if happy else 0.6
 	var accuracy := float([1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4][trick_id])
-	var cutoff := lerpf(low, high, aptitude) * accuracy
-	if randf() >= cutoff:
+	if randf() >= lerpf(low, high, aptitude) * accuracy:
 		return 0
 	var heals := [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
-	var amount := int(round(lerpf(float(pair[0]), float(pair[1]), aptitude)))
-	while tricks.size() <= trick_id:
+	return int(round(lerpf(float(pair[0]), float(pair[1]), aptitude)))
+
+
+static func boost(trick_id: int) -> float:
+	return TRAINED if CatalogCloset.catalog_tokens().has("trick:%d:0" % trick_id) else 0.0
+
+
+## How good the doodle is at each trick, and whether it is in a good mood.
+## Asked for many times a second, so the answer is kept for two seconds.
+static func battle_facts() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if now < _facts_until and int(_facts.get("slot", -1)) == _slot():
+		return _facts
+	var record := current()
+	_facts = {"slot": _slot(), "skill": [], "happy": true}
+	_facts_until = now + 2000
+	if record.is_empty():
+		return _facts
+	var tricks: Array = record.get("tricks", [])
+	var skill: Array = []
+	for index in 7:
+		var known := float(tricks[index]) if index < tricks.size() else 0.0
+		skill.append(snappedf(minf(known + boost(index), 1.0), 0.001))
+	var life := preload("res://scenes/pets/doodle_traits.gd")
+	var rows: Array = record.get("traits", [])
+	var mood: Dictionary = record.get("mood", {})
+	var stamp := float(record.get("mood_at", 0.0))
+	if stamp > 0.0:
+		mood = life.drift(mood, rows, clampf(Time.get_unix_time_from_system() - stamp, 0.0, 48.0 * 3600.0))
+	_facts["skill"] = skill
+	_facts["happy"] = life.contented(mood, rows)
+	return _facts
+
+
+## A trick that worked in battle makes the doodle a little better at it.
+static func learn(trick_id: int) -> void:
+	var record := current()
+	if record.is_empty() or trick_id < 0 or trick_id > 6:
+		return
+	var tricks: Array = record.get("tricks", [])
+	while tricks.size() < 7:
 		tricks.append(0.0)
-	tricks[trick_id] = minf(aptitude + 0.0005, 1.0)
-	update_life(mood, tricks)
-	return amount
+	tricks[trick_id] = minf(float(tricks[trick_id]) + 0.0005, 1.0)
+	record["tricks"] = tricks
+	_write()
+
+
+static func slot() -> int:
+	return _slot()
 
 
 static func update_life(mood: Dictionary, tricks: Array) -> void:
@@ -108,9 +153,9 @@ static func _ensure() -> void:
 	_slots.resize(ToonRoster.SLOT_COUNT)
 	for index in _slots.size():
 		_slots[index] = {}
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed = JSON.parse_string(_SAFE.read(_PATH))
 	if not (parsed is Dictionary):
 		return
 	var saved: Array = (parsed as Dictionary).get("slots", [])
@@ -120,7 +165,5 @@ static func _ensure() -> void:
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({"slots": _slots}))
+	_facts_until = 0
+	_SAFE.write(_PATH, JSON.stringify({"slots": _slots}))

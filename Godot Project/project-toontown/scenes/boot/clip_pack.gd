@@ -1,40 +1,34 @@
 extends Node
 
-## Extra packs sit beside the exe so a GitHub release file can stay under
-## 2 GiB. Godot opens Toontown.pck on its own. This opens every other .pck
-## in that folder before any toon or cog asks for those files. The editor
-## still reads them from the project folder.
+## The game is split into phase files that sit beside the exe, the way the
+## original game was, so an update only has to download the areas that changed.
+## Godot opens Toontown.pck on its own. A list inside it names the phase files
+## that belong with it, and this opens them before any toon or cog asks for
+## something. The editor still reads everything from the project folder.
 
-const _CLIPS := "Toontown-clips.pck"
+const _LIST := "res://phases.txt"
+## The phase files replaced these two. An old copy is about 2.6 GB of nothing.
+const _OLD: Array[String] = ["Toontown-clips.pck", "Toontown-anims.pck"]
 
 
 func _init() -> void:
 	if OS.has_feature("editor"):
 		return
 	var dir := OS.get_executable_path().get_base_dir()
-	_open(dir, _CLIPS, true)
-	var listing := DirAccess.open(dir)
-	if listing == null:
+	if not FileAccess.file_exists(_LIST):
+		push_error("This Toontown.pck was not built with \"Build release.bat\", so its phase files are unknown.")
 		return
-	var names: PackedStringArray = []
-	listing.list_dir_begin()
-	var file_name := listing.get_next()
-	while file_name != "":
-		if not listing.current_is_dir() and file_name.get_extension().to_lower() == "pck":
-			if file_name != "Toontown.pck" and file_name != _CLIPS:
-				names.append(file_name)
-		file_name = listing.get_next()
-	listing.list_dir_end()
-	names.sort()
-	for pack_name in names:
-		_open(dir, pack_name, false)
-
-
-func _open(dir: String, pack_name: String, required: bool) -> void:
-	var path := dir.path_join(pack_name)
-	if not FileAccess.file_exists(path):
-		if required:
-			push_error("Missing %s beside the game." % pack_name)
+	var all_open := true
+	for line in FileAccess.get_file_as_string(_LIST).split("\n", false):
+		var path := dir.path_join(line.strip_edges())
+		if not FileAccess.file_exists(path):
+			push_error("Missing %s beside the game." % path.get_file())
+			all_open = false
+		elif not ProjectSettings.load_resource_pack(path):
+			push_error("Could not open %s." % path.get_file())
+			all_open = false
+	if not all_open:
 		return
-	if not ProjectSettings.load_resource_pack(path):
-		push_error("Could not open %s." % pack_name)
+	for old in _OLD:
+		if FileAccess.file_exists(dir.path_join(old)):
+			DirAccess.remove_absolute(dir.path_join(old))

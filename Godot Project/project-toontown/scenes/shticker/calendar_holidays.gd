@@ -4,6 +4,7 @@ extends RefCounted
 ## weekday list. Yearly rows are the start and end the calendar actually drew:
 ## the first day, then the last day. ~startholiday adds one to today.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _NAMES := {
 	1: "Summer Fireworks",
 	2: "New Year Fireworks",
@@ -111,8 +112,8 @@ const _HOLIDAY_LINES := {
 	200: ["Double Jellybeans have begun!", "Double Jellybeans have ended!"],
 }
 
-const _DEPT_NAME := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot"}
-const _DEPT_PLURAL := {"c": "Bossbots", "l": "Lawbots", "m": "Cashbots", "s": "Sellbots"}
+const _DEPT_NAME := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
+const _DEPT_PLURAL := {"c": "Bossbots", "l": "Lawbots", "m": "Cashbots", "s": "Sellbots", "p": "Protobots"}
 
 ## Godot weekday, Sunday = 0. Monday Grand Prix, Wednesday Fish Bingo,
 ## Thursday Trolley Tracks, Saturday Silly Saturdays.
@@ -341,12 +342,10 @@ static func building_track(district: int) -> String:
 	if plan.is_empty():
 		return ""
 	var dept := String(plan.get("dept", ""))
-	if dept != "":
-		return dept
 	var code := String(plan.get("code", ""))
-	if code == "":
-		return ""
-	return _dept_of(code)
+	if dept == "" and code != "":
+		dept = _dept_of(code)
+	return dept
 
 
 const COUNTY := "Corporate County"
@@ -548,12 +547,14 @@ static func _invasion_pool() -> Array:
 		{"skeleton": false, "laser": false, "revives": false, "waiter": true, "rarity": 2},
 		{"skeleton": false, "laser": false, "revives": true, "waiter": true, "rarity": 1},
 	]
-	for dept in ["s", "m", "l", "c"]:
+	for dept in ["s", "m", "l", "c", "p"]:
 		_add_spawn_rows(dept, "", "", _DEPT_BASE, suits)
 	for item in _cog_rows:
 		if not item is Dictionary:
 			continue
 		var cog: Dictionary = item
+		if bool(cog.get("summon_only", false)):
+			continue
 		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), _COG_BASE, suits)
 	return _spawn_pool
 
@@ -578,7 +579,7 @@ static func _fill_tuned_pool(tuned: Dictionary) -> void:
 			suits.append(suit)
 	if suits.is_empty():
 		return
-	for dept in ["s", "m", "l", "c"]:
+	for dept in ["s", "m", "l", "c", "p"]:
 		_add_spawn_rows(dept, "", "", dept_base, suits)
 	var rows := CogCatalog.cog_rows()
 	if rows.is_empty():
@@ -587,6 +588,8 @@ static func _fill_tuned_pool(tuned: Dictionary) -> void:
 		if not item is Dictionary:
 			continue
 		var cog: Dictionary = item
+		if bool(cog.get("summon_only", false)):
+			continue
 		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), cog_base, suits)
 
 
@@ -682,7 +685,10 @@ static func _random_cog() -> Dictionary:
 	_ensure_cogs()
 	if _cog_rows.is_empty():
 		return {}
-	var item: Variant = _cog_rows[randi() % _cog_rows.size()]
+	var rows: Array = _cog_rows.filter(func(row: Variant) -> bool: return row is Dictionary and not bool((row as Dictionary).get("summon_only", false)))
+	if rows.is_empty():
+		return {}
+	var item: Variant = rows[randi() % rows.size()]
 	if item is Dictionary:
 		return (item as Dictionary).duplicate()
 	return {}
@@ -770,6 +776,10 @@ static func dept_named(query: String) -> String:
 		"sellbot": "s",
 		"sellbots": "s",
 		"sales": "s",
+		"p": "p",
+		"proto": "p",
+		"protobot": "p",
+		"protobots": "p",
 	}
 	return String(aliases.get(key, ""))
 
@@ -786,7 +796,7 @@ static func begin_dept_invasion(dept: String, amount: int, skeleton: bool, reviv
 	if waiter and dept != "c":
 		return "Only Bossbots wear the waiter suit."
 	if not _DEPT_NAME.has(dept):
-		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, and Sellbot."
+		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
 	var district := ToonNet.district_id()
 	if district <= 0:
 		return "There is no invasion on the current AI!"
@@ -1050,11 +1060,11 @@ static func _load_invasion() -> void:
 	if _invasion_loaded:
 		return
 	_invasion_loaded = true
-	if not FileAccess.file_exists(_INVASION_PATH):
+	if not _SAFE.has(_INVASION_PATH):
 		_remember_half_hour()
 		_save_invasion()
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_INVASION_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_INVASION_PATH))
 	if not (parsed is Dictionary):
 		_remember_half_hour()
 		_save_invasion()
@@ -1095,15 +1105,11 @@ static func _save_invasion() -> void:
 	var given := {}
 	for key in _natural_given.keys():
 		given[str(int(key))] = String(_natural_given[key])
-	var file := FileAccess.open(_INVASION_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify({
+	_SAFE.write(_INVASION_PATH, JSON.stringify({
 		"rows": _rows,
 		"queue": _queue,
 		"given": given,
 	}))
-	file.close()
 
 
 ## A start while one is already running waits. The next one begins when that one ends.

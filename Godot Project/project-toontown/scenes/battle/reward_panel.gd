@@ -31,21 +31,30 @@ const _FRAME_Z := 0.827
 const _BAR_AT := Vector2(_FRAME_X + 0.4, 0.0)
 const _BAR_SIZE := Vector2(0.5, 0.075)
 const _ROW := 0.09
-const _MERIT_DROP := 0.40
-const _DEPT_NAMES: PackedStringArray = ["BOSSBOT", "LAWBOT", "CASHBOT", "SELLBOT"]
-const _DEPT_FULL: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot"]
+# RewardPanel.initGagFrame. A finished cog suit shifts the gag column left
+# by 0.47. The suit names, bars, and points stay on the right.
+const _SUIT_SHIFT := 0.47
+const _MERIT_NAME_X := 0.05
+const _MERIT_BAR_X := 0.48
+const _MERIT_BAR_SIZE := Vector2(0.40, 0.075)
+const _MERIT_PLUS_X := 0.80
+const _MERIT_Z0 := 0.702
+const _DEPT_NAMES: PackedStringArray = ["BOSSBOT", "LAWBOT", "CASHBOT", "SELLBOT", "PROTOBOT"]
+const _DEPT_FULL: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 const _DEPT_ICONS: PackedStringArray = [
 	"res://assets/gui/cogs/CorpIcon.png",
 	"res://assets/gui/cogs/LegalIcon.png",
 	"res://assets/gui/cogs/MoneyIcon.png",
 	"res://assets/gui/cogs/SalesIcon.png",
+	"res://assets/gui/cogs/ProtoIcon.png",
 ]
-const _MERIT_WORDS: PackedStringArray = ["Stock Options", "Jury Notices", "Cogbucks", "Merits"]
+const _MERIT_WORDS: PackedStringArray = ["Stock Options", "Jury Notices", "Cogbucks", "Merits", "Schematics"]
 const _DEPT_COLORS: Array[Color] = [
 	Color(0.647, 0.608, 0.596),
 	Color(0.588, 0.635, 0.671),
 	Color(0.596, 0.714, 0.659),
 	Color(0.761, 0.678, 0.69),
+	Color(0.79, 0.79, 0.77),
 ]
 # Skip card is ±0.1333, scaled by 0.39, at (0.815, -0.395) on the panel.
 const _SKIP_AT := Vector2(0.815, _PANEL_Z - 0.395)
@@ -139,10 +148,10 @@ var _merit_fills: Array[ColorRect] = []
 var _merit_amounts: Array[Label] = []
 var _merit_names: Array[Label] = []
 var _merit_plus: Array[Label] = []
-var _merit_open: Array[bool] = [false, false, false, false]
-var _merit_before: Array[int] = [0, 0, 0, 0]
-var _merit_added: Array[int] = [0, 0, 0, 0]
-var _merit_cap: Array[int] = [0, 0, 0, 0]
+var _merit_open: Array[bool] = [false, false, false, false, false]
+var _merit_before: Array[int] = [0, 0, 0, 0, 0]
+var _merit_added: Array[int] = [0, 0, 0, 0, 0]
+var _merit_cap: Array[int] = [0, 0, 0, 0, 0]
 var _promo_icon: TextureRect
 var _promo_line: Label
 
@@ -210,11 +219,19 @@ func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned
 	var found_parts: Variant = suit.get("parts", [])
 	if found_parts is Array:
 		parts = found_parts
-	if not showed and not _skip and not _merit_on and parts.is_empty():
+	# A pink slip pays no gag experience. Owning a finished cog suit must not
+	# skip this hold: the card would open and close before a frame is drawn.
+	var merit_gain := false
+	if _merit_on:
+		for dept in _DEPT_FULL.size():
+			if _merit_open[dept] and _merit_added[dept] > 0:
+				merit_gain = true
+				break
+	if not showed and not _skip and not merit_gain and parts.is_empty():
 		await _wait(2.5)
-	if not _skip and _merit_on:
+	if not _skip and merit_gain:
 		await _tick_merits()
-		for dept in 4:
+		for dept in _DEPT_FULL.size():
 			if _skip:
 				break
 			if not _merit_open[dept] or _merit_added[dept] <= 0 or _merit_cap[dept] <= 0:
@@ -543,7 +560,7 @@ func _quest_sentence(gain: Dictionary, progress: int) -> String:
 
 func _read_suit(suit: Dictionary) -> void:
 	_merit_on = false
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		_merit_open[dept] = false
 		_merit_before[dept] = 0
 		_merit_added[dept] = 0
@@ -556,7 +573,7 @@ func _read_suit(suit: Dictionary) -> void:
 			continue
 		var row: Dictionary = item
 		var dept := int(row.get("dept", -1))
-		if dept < 0 or dept > 3:
+		if dept < 0 or dept >= _DEPT_FULL.size():
 			continue
 		if not gained.has(dept):
 			gained[dept] = row.duplicate()
@@ -565,7 +582,7 @@ func _read_suit(suit: Dictionary) -> void:
 			have["added"] = int(have.get("added", 0)) + int(row.get("added", 0))
 			have["after"] = int(row.get("after", have.get("after", 0)))
 			gained[dept] = have
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var state := DisguisePage.meter(dept)
 		if not bool(state.get("complete", false)):
 			continue
@@ -578,7 +595,7 @@ func _read_suit(suit: Dictionary) -> void:
 
 
 func _show_merit_bars() -> void:
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var open := _merit_on and _merit_open[dept]
 		if dept >= _merit_frames.size():
 			continue
@@ -603,7 +620,7 @@ func _hide_merit_bars() -> void:
 
 func _tick_merits() -> void:
 	var any := false
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		if _merit_open[dept] and _merit_added[dept] > 0:
 			any = true
 	if not any:
@@ -616,12 +633,12 @@ func _tick_merits() -> void:
 			await get_tree().process_frame
 			elapsed += get_process_delta_time()
 		var blend := clampf(elapsed / 0.5, 0.0, 1.0)
-		for dept in 4:
+		for dept in _DEPT_FULL.size():
 			if not _merit_open[dept] or _merit_added[dept] <= 0:
 				continue
 			var shown := int(round(float(_merit_before[dept]) + blend * float(_merit_added[dept])))
 			_paint_merit(dept, shown, true)
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		if _merit_open[dept]:
 			_paint_merit(dept, _merit_before[dept] + _merit_added[dept], false)
 	await _wait(0.4)
@@ -647,7 +664,7 @@ func _paint_merit(dept: int, shown: int, hot: bool) -> void:
 
 func promotion_fanfare(dept: int) -> void:
 	# RewardPanel.promotion. The department icon sits for two seconds.
-	var index := clampi(dept, 0, 3)
+	var index := clampi(dept, 0, _DEPT_FULL.size() - 1)
 	_hide_track_bars()
 	_hide_merit_bars()
 	_hide_new_gag()
@@ -750,7 +767,7 @@ func _build() -> void:
 		_amounts.append(amount)
 		_tracks.append(title)
 		_plus.append(plus)
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var frame := ColorRect.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.visible = false
@@ -758,7 +775,8 @@ func _build() -> void:
 		var fill := ColorRect.new()
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(fill)
-		var amount := _ink_label(HORIZONTAL_ALIGNMENT_LEFT)
+		var amount := _ink_label(HORIZONTAL_ALIGNMENT_CENTER)
+		amount.clip_text = true
 		amount.visible = false
 		var title := _ink_label(HORIZONTAL_ALIGNMENT_RIGHT)
 		title.text = _DEPT_NAMES[dept]
@@ -866,21 +884,21 @@ func _layout() -> void:
 	_style(_promo_line, 0.0, _PANEL_Z + 0.24 - 0.46, 1.6, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
 	_put(_promo_icon, Vector2(0.0, _PANEL_Z + 0.24 - 0.225), Vector2(0.33, 0.33))
 	_place_quest_line()
-	var drop := _MERIT_DROP if _merit_on else 0.0
+	var shift := _SUIT_SHIFT if _merit_on else 0.0
 	for dept in _merit_frames.size():
-		var merit_z := _FRAME_Z - _ROW * float(dept)
-		_put(_merit_frames[dept], Vector2(_BAR_AT.x, merit_z), _BAR_SIZE)
-		_style(_merit_names[dept], _FRAME_X - 0.08, merit_z - 0.02, 0.55, 0.045, HORIZONTAL_ALIGNMENT_RIGHT)
-		_style(_merit_plus[dept], _FRAME_X + 0.86, merit_z - 0.02, 0.3, 0.045, HORIZONTAL_ALIGNMENT_LEFT)
-		_style(_merit_amounts[dept], _BAR_AT.x - _BAR_SIZE.x * 0.42, merit_z, _BAR_SIZE.x * 0.9, 0.04, HORIZONTAL_ALIGNMENT_LEFT)
+		var merit_z := _MERIT_Z0 - _ROW * float(dept)
+		_put(_merit_frames[dept], Vector2(_MERIT_BAR_X, merit_z), _MERIT_BAR_SIZE)
+		_style(_merit_names[dept], _MERIT_NAME_X, merit_z - 0.02, 0.42, 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
+		_style(_merit_plus[dept], _MERIT_PLUS_X, merit_z - 0.02, 0.22, 0.045, HORIZONTAL_ALIGNMENT_LEFT)
+		_style(_merit_amounts[dept], _MERIT_BAR_X, merit_z, _MERIT_BAR_SIZE.x * 0.9, 0.038, HORIZONTAL_ALIGNMENT_CENTER)
 		if _merit_frames[dept].visible:
 			_paint_merit(dept, _merit_before[dept], false)
 	for track in ToonLoadout.TRACK_COUNT:
-		var row_z := _FRAME_Z - drop - _ROW * float(track)
-		_put(_frames[track], Vector2(_BAR_AT.x, row_z), _BAR_SIZE)
-		_style(_tracks[track], _FRAME_X - 0.08, row_z - 0.02, 0.42, 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
-		_style(_plus[track], _FRAME_X + 0.86, row_z - 0.02, 0.35, 0.05, HORIZONTAL_ALIGNMENT_LEFT)
-		_style(_amounts[track], _BAR_AT.x, row_z, _BAR_SIZE.x, 0.045, HORIZONTAL_ALIGNMENT_CENTER)
+		var row_z := _FRAME_Z - _ROW * float(track)
+		_put(_frames[track], Vector2(_BAR_AT.x - shift, row_z), _BAR_SIZE)
+		_style(_tracks[track], _FRAME_X - 0.08 - shift, row_z - 0.02, 0.42, 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
+		_style(_plus[track], _FRAME_X + 0.86 - shift, row_z - 0.02, 0.35, 0.05, HORIZONTAL_ALIGNMENT_LEFT)
+		_style(_amounts[track], _BAR_AT.x - shift, row_z, _BAR_SIZE.x, 0.045, HORIZONTAL_ALIGNMENT_CENTER)
 		if _loadout != null and _frames[track].visible:
 			_paint(track, _shown(track), false)
 	_put(_skip_button, _SKIP_AT, _SKIP_SIZE)

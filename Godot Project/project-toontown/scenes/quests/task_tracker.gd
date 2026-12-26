@@ -14,6 +14,12 @@ const _ARROW_TEX := preload("res://assets/gui/questmap/tt_t_gui_qst_arrow.png")
 
 const _ARROW_SIZE := 40.0
 const _ARROW_GAP := 4.0
+## The sizes here were picked on a window 974 pixels tall. Like the Laff
+## meter, the tracker grows and shrinks with the window height from there.
+const _REF_HEIGHT := 974.0
+const _FONT_PX := 22
+const _OUTLINE_PX := 4
+const _BOTTOM_GAP := 28.0
 const _ARRIVED := 10.0
 # Stay aimed at a toon until you are standing with them. A shop floor is
 # shorter than the distance that counts as arriving at a door.
@@ -26,6 +32,7 @@ var _label: RichTextLabel
 var _arrow: TextureRect
 var _shown := ""
 var _wait := 0.0
+var _battle := false
 var _view := Vector2.ZERO
 var _goal := Vector3.ZERO
 var _have := false
@@ -37,6 +44,7 @@ var _npc_id := -1
 var _npc: Node3D
 var _hq_scene: Node
 var _hq: Node3D
+var _scale := -1.0
 
 
 func setup(tasks: ToonTasks) -> void:
@@ -90,10 +98,22 @@ func _process(delta: float) -> void:
 	_aim()
 
 
+func hold_for_battle(held: bool) -> void:
+	_battle = held
+	if not held:
+		_wait = 0.0
+		return
+	_have = false
+	if _panel != null:
+		_panel.visible = false
+	if _arrow != null:
+		_arrow.visible = false
+
+
 func _refresh() -> void:
 	var book := get_parent().get_node_or_null("ShtickerBook") if get_parent() != null else null
 	var open := book != null and book.has_method("is_open") and bool(book.call("is_open"))
-	if open or _tasks == null or not _UI.tracker_on():
+	if _battle or open or _tasks == null or not _UI.tracker_on():
 		_panel.visible = false
 		_have = false
 		return
@@ -111,7 +131,7 @@ func _refresh() -> void:
 			if not is_inf(point.x):
 				_goal = point
 				_have = true
-	if text == _shown and _view == get_viewport_rect().size:
+	if text == _shown and _view == get_viewport_rect().size and is_equal_approx(_scale, _ui_scale(_view)):
 		return
 	_shown = text
 	_label.text = text
@@ -120,14 +140,40 @@ func _refresh() -> void:
 
 func _place() -> void:
 	_view = get_viewport_rect().size
+	var k := _ui_scale(_view)
+	if not is_equal_approx(k, _scale):
+		_scale = k
+		_apply_scale(k)
+		# The words re-measure at the new size on the next frame.
+		call_deferred("_place")
 	var card := _panel.get_combined_minimum_size()
 	_panel.size = card
 	# Bottom center, clear of the screen edge. The card hugs the words.
-	_panel.position = Vector2((_view.x - card.x) * 0.5, _view.y - card.y - 28.0)
+	_panel.position = Vector2((_view.x - card.x) * 0.5, _view.y - card.y - _BOTTOM_GAP * k)
 	if _arrow == null:
 		return
+	var arrow := _ARROW_SIZE * k
 	var center_x := _panel.position.x + card.x * 0.5
-	_arrow.position = Vector2(center_x - _ARROW_SIZE * 0.5, _panel.position.y - _ARROW_SIZE - _ARROW_GAP)
+	_arrow.position = Vector2(center_x - arrow * 0.5, _panel.position.y - arrow - _ARROW_GAP * k)
+
+
+static func _ui_scale(view: Vector2) -> float:
+	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0) * _UI.size_up()
+
+
+func _apply_scale(k: float) -> void:
+	_label.add_theme_font_size_override("normal_font_size", maxi(int(round(_FONT_PX * k)), 8))
+	_label.add_theme_constant_override("outline_size", maxi(int(round(_OUTLINE_PX * k)), 1))
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if box != null:
+		box.set_corner_radius_all(int(round(4.0 * k)))
+		box.content_margin_left = 8.0 * k
+		box.content_margin_right = 8.0 * k
+		box.content_margin_top = 4.0 * k
+		box.content_margin_bottom = 4.0 * k
+	if _arrow != null:
+		_arrow.size = Vector2(_ARROW_SIZE, _ARROW_SIZE) * k
+		_arrow.pivot_offset = _arrow.size * 0.5
 
 
 func _aim() -> void:

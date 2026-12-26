@@ -6,6 +6,7 @@ extends Control
 
 signal finished
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
@@ -116,8 +117,8 @@ func _show(page: String) -> void:
 		(_pages[key] as Control).visible = String(key) == page
 	# The kart window sits on the panel, and the buttons stay in front of it.
 	var host := _pages[page] as Control
-	host.add_child(_cream)
-	host.add_child(_holder)
+	_cream.reparent(host, false)
+	_holder.reparent(host, false)
 	host.move_child(_cream, 1)
 	host.move_child(_holder, 2)
 	_refresh()
@@ -384,7 +385,7 @@ func _show_kart(row: Array) -> void:
 	_world.add_child(_kart)
 	var body := int(row[0])
 	var dist := 8.5 if body == 2 else 7.0
-	_camera.look_at_from_position(Vector3(0, 2.2, dist), Vector3(0, 0.5, 0), Vector3.UP)
+	_camera.look_at_from_position(Vector3(0, 2.2, dist), Vector3(0, 0.7, 0), Vector3.UP)
 
 
 func _set_spin(direction: int) -> void:
@@ -435,6 +436,9 @@ func _build_view() -> void:
 	_view.add_child(_world)
 	_camera = Camera3D.new()
 	_camera.current = true
+	# KartViewer stretches the kart to 1.5 times its height under a square 40
+	# degree lens. In a 4:3 window that is this lens on a kart left alone.
+	_camera.fov = 28.0
 	_world.add_child(_camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 25, 0)
@@ -488,6 +492,8 @@ func _build_kart() -> void:
 	_kart_left = _button(page, "BuyKartPanel", "ArrowLeftButtonUp", "ArrowLeftButtonDown", "ArrowLeftButtonRollover", "ArrowLeftButtonInactive", 1.0)
 	_press(_kart_left, _step.bind(-1))
 	_kart_right = _button(page, "BuyKartPanel", "ArrowRightButtonUp", "ArrowRightButtonDown", "ArrowRightButtonRollover", "ArrowRightButtonInactive", 1.0)
+	# Both arrow pictures point left.
+	_kart_right.flip_h = true
 	_press(_kart_right, _step.bind(1))
 	_kart_spin_left = _spin_button(page, "BuyKartPanel", "rotate_left", -1)
 	_kart_spin_right = _spin_button(page, "BuyKartPanel", "rotate_right", 1)
@@ -511,7 +517,7 @@ func _build_return() -> void:
 	var ok := _button(page, "ReturnKartPanel", "CheckButtonUp", "CheckButtonDown", "CheckButtonRollover", "CheckButtonUp", 1.0)
 	_press(ok, _return_ok)
 	_icon(ok, "ReturnKartPanel", "CheckIcon")
-	_words(page, "Are you sure you want to return your current Kart?", 0.0, -0.26 + _SHIFT, _SMALL * 0.9, 11.0 * _SMALL * 0.9, 5.0, _BLACK, false, false)
+	_words(page, "Are you sure you want to return your current Kart?", 0.0, -0.275 + _SHIFT, _SMALL * 0.9, 14.0 * _SMALL * 0.9, 3.0, _BLACK, false, false)
 
 
 func _build_confirm_kart() -> void:
@@ -523,7 +529,7 @@ func _build_confirm_kart() -> void:
 	var ok := _button(page, "ConfirmBuyKartPanel", "CheckButtonUp", "CheckButtonDown", "CheckButtonRollover", "CheckButtonUp", 1.0)
 	_press(ok, _confirm_kart_ok)
 	_icon(ok, "ConfirmBuyKartPanel", "CheckIcon")
-	_confirm_kart = _words(page, "", 0.0, -0.26 + _SHIFT, _SMALL, 11.0 * _SMALL, 4.0, _BLACK, false, false)
+	_confirm_kart = _words(page, "", 0.0, -0.275 + _SHIFT, _SMALL * 0.9, 14.0 * _SMALL * 0.9, 3.0, _BLACK, false, false)
 	_tickets(page, 0.43, -0.5 + _SHIFT)
 
 
@@ -533,7 +539,7 @@ func _build_bought_kart() -> void:
 	var ok := _button(page, "BoughtKartPanel", "CheckButtonUp", "CheckButtonDown", "CheckButtonRollover", "CheckButtonUp", 1.0)
 	_press(ok, _show.bind("main"))
 	_icon(ok, "BoughtKartPanel", "CheckIcon")
-	_words(page, "Congratulations!", 0.0, -0.26 + _SHIFT, _SMALL, 1.2, 1.6, _BLACK, false, false)
+	_words(page, "Congratulations!", 0.0, -0.275 + _SHIFT, _SMALL, 1.2, 1.6, _BLACK, false, false)
 	_tickets(page, 0.43, -0.5 + _SHIFT)
 
 
@@ -543,6 +549,7 @@ func _build_accessory() -> void:
 	_acc_left = _button(page, "BuyAccessoryPanel", "ArrowLeftButtonUp", "ArrowLeftButtonDown", "ArrowLeftButtonRollover", "ArrowLeftButtonInactive", 1.0)
 	_press(_acc_left, _step.bind(-1))
 	_acc_right = _button(page, "BuyAccessoryPanel", "ArrowRightButtonUp", "ArrowRightButtonDown", "ArrowRightButtonRollover", "ArrowRightButtonInactive", 1.0)
+	_acc_right.flip_h = true
 	_press(_acc_right, _step.bind(1))
 	_acc_spin_left = _spin_button(page, "BuyAccessoryPanel", "rotate_left", -1)
 	_acc_spin_right = _spin_button(page, "BuyAccessoryPanel", "rotate_right", 1)
@@ -573,7 +580,7 @@ func _build_confirm_accessory() -> void:
 	var ok := _button(page, "ConfirmBuyAccessory", "CheckButtonUp", "CheckButtonDown", "CheckButtonRollover", "CheckButtonUp", 1.0)
 	_press(ok, _confirm_acc_ok)
 	_icon(ok, "ConfirmBuyAccessory", "CheckIcon")
-	_confirm_acc = _words(page, "", 0.0, -0.25 + _SHIFT, _SMALL, 14.0 * _SMALL, 4.0, _BLACK, false, false)
+	_confirm_acc = _words(page, "", 0.0, -0.275 + _SHIFT, _SMALL * 0.9, 14.0 * _SMALL * 0.9, 3.0, _BLACK, false, false)
 	_tickets(page, 0.43, -0.5 + _SHIFT)
 
 
@@ -658,6 +665,8 @@ func _spin_button(page: Control, model: String, side: String, direction: int) ->
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.mouse_filter = MOUSE_FILTER_IGNORE
 	caption.set_anchors_preset(PRESET_FULL_RECT)
+	# Leave room for the turning arrow painted on the right.
+	caption.anchor_right = 0.78
 	caption.set_meta("ts", 0.035)
 	caption.set_meta("sign", true)
 	caption.set_meta("color", Color.WHITE)
@@ -777,6 +786,9 @@ func _layout() -> void:
 		if _view.size != pixels:
 			_view.size = pixels
 	_layout_clock(view)
+	if _pages.has(_page):
+		var clock := Rect2(_clock.position, _clock.size)
+		_UI.grow_screen(self, view, _UI.used_area((_pages[_page] as Control).get_children()).merge(clock))
 
 
 func _fit_label(label: Label, view: Vector2) -> void:

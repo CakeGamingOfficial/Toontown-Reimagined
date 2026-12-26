@@ -4,6 +4,7 @@ extends Control
 ## ToonAvatarPanel plus ToonAvatarDetailPanel. Clicking another toon's nametag
 ## opens the green card. Toon Details asks that toon for the gag page.
 
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ZONES := preload("res://scenes/places/zone_title.gd")
 const _CARD := preload("res://assets/gui/friends/avatar_panel.png")
 const _INFO := preload("res://assets/gui/friends/avatarInfoPanel.png")
@@ -470,6 +471,7 @@ func _build_dialog() -> void:
 	_shade.z_index = 20
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
+	_shade.visibility_changed.connect(func() -> void: _grow(get_viewport().get_visible_rect().size))
 	_dialog = TextureRect.new()
 	_dialog.texture = _DIALOG
 	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -716,38 +718,11 @@ func _go() -> void:
 	if not _can_travel():
 		_notice("You can't go to %s from here." % _called, ["OK"], [_hide_notice])
 		return
-	if int(where.get("district", -1)) != ToonNet.district_id():
-		_notice(
-			"%s is in the %s District." % [_called, String(where.get("district_name", "another"))],
-			["OK"],
-			[_hide_notice]
-		)
+	var why: String = preload("res://scenes/friends/go_to.gd").friend(_av, _called, _scene())
+	if why != "":
+		_notice(why, ["OK"], [_hide_notice])
 		return
-	var place := String(where.get("place", ""))
-	if place == "":
-		_notice("%s went away." % _called, ["OK"], [_hide_notice])
-		return
-	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
-	point += Vector3(3.0, 0.0, 0.0)
-	var heading := float(where.get("heading", 0.0))
-	var here := ""
-	var tree := get_tree()
-	if tree != null and tree.current_scene != null:
-		here = tree.current_scene.scene_file_path
-	if here == place:
-		var host := _scene()
-		if host != null and host.has_method("visit_friend"):
-			host.call("visit_friend", point, heading)
-			close()
-			return
-		_notice("You can't reach %s from here." % _called, ["OK"], [_hide_notice])
-		return
-	ToonSocial.visit_on = true
-	ToonSocial.visit_scene = place
-	ToonSocial.visit_point = point
-	ToonSocial.visit_heading = heading
 	close()
-	ToonLoading.change_to(place)
 
 
 func _whisper() -> void:
@@ -869,10 +844,19 @@ func _clear_notice() -> void:
 	_notice_labels.clear()
 
 
+## The list grows out of its corner in Handheld Mode. A question in the middle
+## of the screen keeps its own place.
+func _grow(view: Vector2) -> void:
+	pivot_offset = Vector2(view.x, 0.0)
+	var big := 1.0 if _shade != null and _shade.visible else _UI_SETTINGS.size_up()
+	scale = Vector2(big, big)
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
+	_grow(view)
 	var unit := view.y * 0.5
 	var edge := view.x / view.y
 	var card_x := maxf(1.1, edge - 0.02 - _CARD_W * 0.5)
@@ -1028,7 +1012,7 @@ func _district_text() -> String:
 func _hood_name(place: String) -> String:
 	if place == "":
 		return ""
-	var found: Dictionary = _ZONES.caption(place)
+	var found: Dictionary = _ZONES.caption(place.get_slice("?", 0))
 	var text := String(found.get("text", ""))
 	if text == "":
 		return ""

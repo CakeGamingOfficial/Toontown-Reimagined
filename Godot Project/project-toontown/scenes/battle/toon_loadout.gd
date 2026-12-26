@@ -5,6 +5,7 @@ extends RefCounted
 ## toon-up, trap, lure, sound, throw, squirt, drop. Level 0 of throw is the
 ## Cupcake and level 0 of squirt is the Squirting Flower.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const TRACK_COUNT := 7
 const LEVEL_COUNT := 7
 const TOON_UP := 0
@@ -79,6 +80,10 @@ const _SKILL: Array = [
 	[0, 20, 100, 500, 2000, 6000, 10000],
 ]
 const _MAX_SKILL := 10500
+
+
+static func max_skill() -> int:
+	return _MAX_SKILL
 const _ACCURACY: Array = [
 	[70, 70, 70, 70, 70, 70, 100],
 	[0, 0, 0, 0, 0, 0, 0],
@@ -169,6 +174,18 @@ func raise_organic(track: int, level: int) -> void:
 
 static func for_selected() -> ToonLoadout:
 	return for_slot(ToonRoster.selected_index())
+
+
+## The copy the Toon on the screen is using, which the laff meter follows.
+## A separate copy would leave the meter behind, and the next save would undo it.
+static func in_play() -> ToonLoadout:
+	var tree := Engine.get_main_loop() as SceneTree
+	var toon := tree.current_scene.get_node_or_null("PlaygroundToon") if tree != null and tree.current_scene != null else null
+	if toon != null and toon.has_method("battle_loadout"):
+		var live := toon.call("battle_loadout") as ToonLoadout
+		if live != null and live._slot == ToonRoster.selected_index():
+			return live
+	return for_selected()
 
 
 static func for_slot(index: int) -> ToonLoadout:
@@ -267,10 +284,15 @@ func goal_for(track: int, exp: int) -> int:
 	return _MAX_SKILL
 
 
-func add_experience(track: int, amount: int) -> void:
-	if track < 0 or track >= _exp.size():
-		return
-	_exp[track] += maxi(amount, 0)
+## Every point is kept, including the ones past a gag this reward just unlocked.
+## The only stop is max skill.
+func add_experience(track: int, amount: int) -> int:
+	if track < 0 or track >= _exp.size() or amount <= 0:
+		return 0
+	var room := _MAX_SKILL - _exp[track]
+	var kept := mini(amount, maxi(room, 0))
+	_exp[track] += kept
+	return kept
 
 
 func set_experience(track: int, amount: int) -> void:
@@ -545,8 +567,8 @@ static func _gag_edit(track: int, level: int) -> Dictionary:
 static func _gag_table() -> Dictionary:
 	if not _gag_edits_ready:
 		_gag_edits_ready = true
-		if FileAccess.file_exists(_GAG_EDITS):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_GAG_EDITS))
+		if _SAFE.has(_GAG_EDITS):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_GAG_EDITS))
 			if typeof(parsed) == TYPE_DICTIONARY:
 				_gag_edits = parsed
 	var snap := ToonNet.latest("dev:gags")
@@ -557,9 +579,7 @@ static func _gag_table() -> Dictionary:
 
 
 static func _write_gag_edits() -> void:
-	var file := FileAccess.open(_GAG_EDITS, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(_gag_edits, "\t"))
+	_SAFE.write(_GAG_EDITS, JSON.stringify(_gag_edits, "\t"))
 	ToonNet.share_dev("gags", {"edits": _gag_edits})
 
 
@@ -720,6 +740,26 @@ func _add_carried(track: int, level: int) -> int:
 	return next
 
 
+## ~gag. Train the track far enough to hold this gag, then add one to the pouch.
+func grant_one(track: int, level: int) -> String:
+	if not _valid(track, level):
+		return "That gag is outside the seven tracks."
+	var names: Array = GAG_NAMES[track]
+	var gag_name := String(names[level])
+	var need := skill_at(track, level)
+	if experience_of(track) < need:
+		set_experience(track, need)
+	if count_of(track, level) >= carry_limit(track, level):
+		save()
+		return "You already carry the maximum %s." % gag_name
+	if level <= LAST_REGULAR and count_of(track, level) == 0 and _regular_count() >= max_carry:
+		save()
+		return "The pouch is full. %s is trained." % gag_name
+	set_gag(track, level, count_of(track, level) + 1, true)
+	save()
+	return "Added one %s." % gag_name
+
+
 ## ~max. Every gag is owned, the tracks are maxed, the pouch is raised to
 ## ToontownGlobals.MaxCarryLimit, then that pouch is filled.
 func unlock_all() -> int:
@@ -765,11 +805,8 @@ func save() -> void:
 		"organic": organic_levels(),
 	}
 	root["slots"] = slots
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
+	if not _SAFE.write(_PATH, JSON.stringify(root)):
 		return
-	file.store_string(JSON.stringify(root))
-	file.close()
 	ToonNet.keep_toon()
 
 
@@ -827,12 +864,9 @@ func _load() -> void:
 
 
 func _read_file() -> Dictionary:
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return {}
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var text := file.get_as_text()
+	var text := _SAFE.read(_PATH)
 	if text.is_empty():
 		return {}
 	var parsed: Variant = JSON.parse_string(text)

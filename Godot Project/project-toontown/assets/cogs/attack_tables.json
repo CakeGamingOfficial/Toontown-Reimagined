@@ -3560,5 +3560,968 @@
     ]
    }
   ]
+ },
+ "lr": {
+  "base": 2,
+  "attacks": [
+   {
+    "name": "Nibble!",
+    "key": "Nibble",
+    "anim": "throw-paper",
+    "group": false,
+    "hp": [
+     3,
+     5,
+     6,
+     8,
+     9
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Cheesed Off!",
+    "key": "CheesedOff",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     4,
+     6,
+     8,
+     9,
+     11
+    ],
+    "acc": [
+     60,
+     65,
+     70,
+     75,
+     80
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Side Effects!",
+    "key": "SideEffects",
+    "anim": "pen-squirt",
+    "group": false,
+    "hp": [
+     4,
+     6,
+     8,
+     11,
+     13
+    ],
+    "acc": [
+     70,
+     75,
+     80,
+     85,
+     90
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   {
+    "name": "Rat Race!",
+    "key": "RatRace",
+    "anim": "magic3",
+    "group": false,
+    "hp": [
+     5,
+     8,
+     10,
+     13,
+     15
+    ],
+    "acc": [
+     60,
+     65,
+     70,
+     75,
+     80
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   }
+  ]
+ },
+ "rd": {
+  "base": 0,
+  "attacks": [
+   {
+    "name": "Scribble!",
+    "key": "Scribble",
+    "anim": "pen-squirt",
+    "group": false,
+    "hp": [
+     1,
+     2,
+     4,
+     5,
+     6
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     40,
+     40,
+     40,
+     40,
+     40
+    ]
+   },
+   {
+    "name": "Paper Cut!",
+    "key": "PaperCut",
+    "anim": "throw-paper",
+    "group": false,
+    "hp": [
+     3,
+     4,
+     6,
+     7,
+     8
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     40,
+     40,
+     40,
+     40,
+     40
+    ]
+   },
+   {
+    "name": "Start Over!",
+    "key": "StartOver",
+    "anim": "shredder",
+    "group": false,
+    "hp": [
+     4,
+     6,
+     7,
+     9,
+     10
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   }
+  ]
+ },
+ "td": {
+  "base": 1,
+  "attacks": [
+   {
+    "name": "Air Bag!",
+    "key": "AirBag",
+    "anim": "effort",
+    "group": false,
+    "hp": [
+     3,
+     5,
+     6,
+     8,
+     9
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     40,
+     40,
+     40,
+     40,
+     40
+    ]
+   },
+   {
+    "name": "Fender Bender!",
+    "key": "FenderBender",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     4,
+     6,
+     8,
+     9,
+     11
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     35,
+     35,
+     35,
+     35,
+     35
+    ]
+   },
+   {
+    "name": "Crash Test!",
+    "key": "CrashTest",
+    "anim": "quick-jump",
+    "group": true,
+    "hp": [
+     4,
+     6,
+     7,
+     9,
+     10
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   }
+  ]
+ },
+ "bt": {
+  "base": 3,
+  "attacks": [
+   {
+    "name": "Bug Report!",
+    "key": "BugReport",
+    "anim": "throw-paper",
+    "group": false,
+    "hp": [
+     4,
+     6,
+     9,
+     11,
+     13
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Lag!",
+    "key": "Lag",
+    "anim": "glower",
+    "group": false,
+    "hp": [
+     4,
+     7,
+     9,
+     12,
+     14
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   {
+    "name": "Patch Notes!",
+    "key": "PatchNotes",
+    "anim": "speak",
+    "group": false,
+    "hp": [
+     5,
+     8,
+     11,
+     13,
+     16
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "System Crash!",
+    "key": "SystemCrash",
+    "anim": "effort",
+    "group": false,
+    "hp": [
+     6,
+     10,
+     13,
+     17,
+     20
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   }
+  ]
+ },
+ "te": {
+  "base": 4,
+  "attacks": [
+   {
+    "name": "Mixed Signals!",
+    "key": "MixedSignals",
+    "anim": "song-and-dance",
+    "group": true,
+    "hp": [
+     5,
+     7,
+     10,
+     12,
+     14
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   {
+    "name": "Error Message!",
+    "key": "ErrorMessage",
+    "anim": "speak",
+    "group": false,
+    "hp": [
+     6,
+     9,
+     12,
+     15,
+     18
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Second Opinion!",
+    "key": "SecondOpinion",
+    "anim": "glower",
+    "group": false,
+    "hp": [
+     8,
+     11,
+     14,
+     16,
+     19
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Back to the Drawing Board!",
+    "key": "BackToTheDrawingBoard",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     10,
+     13,
+     17,
+     20,
+     23
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   }
+  ]
+ },
+ "ts": {
+  "base": 5,
+  "attacks": [
+   {
+    "name": "Jitters!",
+    "key": "Jitters",
+    "anim": "stomp",
+    "group": true,
+    "hp": [
+     6,
+     9,
+     11,
+     14,
+     16
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Bad Reaction!",
+    "key": "BadReaction",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     8,
+     11,
+     13,
+     16,
+     18
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Static Shock!",
+    "key": "StaticShock",
+    "anim": "magic2",
+    "group": false,
+    "hp": [
+     9,
+     12,
+     15,
+     18,
+     21
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Unstable!",
+    "key": "Unstable",
+    "anim": "effort",
+    "group": false,
+    "hp": [
+     11,
+     15,
+     18,
+     22,
+     25
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     15,
+     15,
+     15,
+     15,
+     15
+    ]
+   }
+  ]
+ },
+ "tk": {
+  "base": 6,
+  "attacks": [
+   {
+    "name": "Deep Thought!",
+    "key": "DeepThought",
+    "anim": "speak",
+    "group": false,
+    "hp": [
+     8,
+     11,
+     13,
+     16,
+     18
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Sink Or Swim!",
+    "key": "SinkOrSwim",
+    "anim": "effort",
+    "group": true,
+    "hp": [
+     9,
+     12,
+     14,
+     17,
+     19
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   {
+    "name": "Brain Drain!",
+    "key": "BrainDrain",
+    "anim": "magic1",
+    "group": false,
+    "hp": [
+     10,
+     13,
+     17,
+     20,
+     23
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Tank Shell!",
+    "key": "TankShell",
+    "anim": "glower",
+    "group": false,
+    "hp": [
+     13,
+     17,
+     21,
+     24,
+     28
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   }
+  ]
+ },
+ "cl": {
+  "base": 7,
+  "attacks": [
+   {
+    "name": "Need To Know!",
+    "key": "NeedToKnow",
+    "anim": "finger-wag",
+    "group": false,
+    "hp": [
+     10,
+     13,
+     16,
+     18,
+     21
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Redacted!",
+    "key": "Redacted",
+    "anim": "rubber-stamp",
+    "group": false,
+    "hp": [
+     13,
+     16,
+     19,
+     22,
+     25
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Cover Up!",
+    "key": "CoverUp",
+    "anim": "magic2",
+    "group": true,
+    "hp": [
+     13,
+     16,
+     18,
+     21,
+     23
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   {
+    "name": "Top Secret!",
+    "key": "TopSecret",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     15,
+     18,
+     22,
+     25,
+     28
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   }
+  ]
+ },
+ "mt": {
+  "base": 10,
+  "attacks": [
+   {
+    "name": "Mind Reader!",
+    "key": "MindReader",
+    "anim": "magic1",
+    "group": false,
+    "hp": [
+     16,
+     18,
+     20,
+     23,
+     26
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Thought Experiment!",
+    "key": "ThoughtExperiment",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     18,
+     21,
+     24,
+     27,
+     30
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Bad Idea!",
+    "key": "BadIdea",
+    "anim": "finger-wag",
+    "group": false,
+    "hp": [
+     20,
+     23,
+     26,
+     30,
+     33
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Mind Over Matter!",
+    "key": "MindOverMatter",
+    "anim": "magic3",
+    "group": true,
+    "hp": [
+     13,
+     15,
+     18,
+     21,
+     24
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   }
+  ]
  }
 }

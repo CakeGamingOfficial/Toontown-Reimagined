@@ -20,7 +20,7 @@ static func apply(host: Node) -> void:
 		return
 	_FURNITURE.settle()
 	_load()
-	var tokens := _CLOSET.catalog_tokens()
+	var tokens := _FURNITURE.bought()
 	var paper := _row("wallpaper", _pick(tokens, "wallpaper"))
 	var mould := _row("moulding", _pick(tokens, "moulding"))
 	var floor := _row("flooring", _pick(tokens, "flooring"))
@@ -48,6 +48,9 @@ static func apply(host: Node) -> void:
 			if _kind(String(child.name)) == "":
 				meshes.append(child)
 		for mesh in meshes:
+			if mesh.mesh == null:
+				# A hole with a window in it.
+				continue
 			var stamp := String(row.get("texture", ""))
 			if kind == "border":
 				stamp = String(row.get("border", stamp))
@@ -57,10 +60,7 @@ static func apply(host: Node) -> void:
 			if not shared.has(key):
 				shared[key] = _material(mesh, row, kind)
 			var mat := shared[key] as Material
-			var count := 1
-			if mesh.mesh != null:
-				count = maxi(mesh.mesh.get_surface_count(), 1)
-			for index in count:
+			for index in mesh.mesh.get_surface_count():
 				mesh.set_surface_override_material(index, mat)
 
 

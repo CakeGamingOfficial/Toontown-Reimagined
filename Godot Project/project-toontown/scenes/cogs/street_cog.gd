@@ -13,6 +13,7 @@ const FROM_SKY := 6.5
 ## SuitTimings.fromSuitBuilding and DistributedSuit.STAND_OUTSIDE_DOOR.
 const FROM_BUILDING := 2.0
 const STAND_OUTSIDE := 2.5
+const NEAR_LANE := 10.8
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
 const GROUND_FRAME := 28
 const DEFAULT_FPS := 24.0
@@ -21,6 +22,7 @@ const _DEPT_NAMES := {
 	"l": "Lawbot",
 	"m": "Cashbot",
 	"s": "Sellbot",
+	"p": "Protobot",
 }
 ## Parsed clip files are shared. Each cog only keeps its own mesh instance.
 ## Frames are baked one at a time. Building every pose in setup() was the street hitch.
@@ -52,6 +54,13 @@ const _INDEX_PATHS: PackedStringArray = [
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 ## DistributedFactorySuit.setVirtual. Additive red, no depth write.
 const _LASER := preload("res://scenes/cogs/cog_laser.gdshader")
+const _BLUEPRINT := preload("res://scenes/cogs/cog_blueprint.gdshader")
+const _BLUEPRINT_GLOW := preload("res://scenes/cogs/cog_blueprint_glow.gdshader")
+## The blast is at 5.4 seconds.
+const _FADE_FROM := 5.5
+const _FADE_FOR := 0.7
+## What a v3.0 Cog says when it comes back for the last time.
+const _LASER_LINES: PackedStringArray = ["I've been told I'm very focused.", "You're looking a little light-headed.", "I'm down to the bare beams.", "Third time's the charm. For me."]
 const _WAITER_BLAZER := "res://assets/cogs/suits/waiter_m_blazer.png"
 const _WAITER_SLEEVE := "res://assets/cogs/suits/waiter_m_sleeve.png"
 const _WAITER_LEG := "res://assets/cogs/suits/waiter_m_leg.png"
@@ -59,11 +68,13 @@ const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES_ICON := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO_ICON := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _MEDALLION := {
 	"c": _CORP_ICON,
 	"l": _LEGAL_ICON,
 	"m": _MONEY_ICON,
 	"s": _SALES_ICON,
+	"p": _PROTO_ICON,
 }
 const _TRAFFIC := preload("res://scenes/streets/street_traffic.gd")
 ## Suit.generateSuit handColor. The glove geom is untextured; setSuitClothes only tints it.
@@ -71,6 +82,7 @@ const _CORP_HAND := Color(0.95, 0.75, 0.75)
 const _LEGAL_HAND := Color(0.75, 0.75, 0.95)
 const _MONEY_HAND := Color(0.65, 0.95, 0.85)
 const _SALES_HAND := Color(0.95, 0.75, 0.95)
+const _PROTO_HAND := Color(0.78, 0.8, 0.82)
 const _HAND_COLOR := {
 	"f": _CORP_HAND, "p": _CORP_HAND, "ym": _CORP_HAND, "mm": _CORP_HAND,
 	"ds": _CORP_HAND, "hh": _CORP_HAND,
@@ -83,6 +95,8 @@ const _HAND_COLOR := {
 	"cc": Color(0.55, 0.65, 1.0),
 	"tm": _SALES_HAND, "nd": _SALES_HAND, "gh": _SALES_HAND, "ms": _SALES_HAND,
 	"tf": _SALES_HAND, "m": _SALES_HAND, "mh": _SALES_HAND,
+	"rd": _PROTO_HAND, "td": _PROTO_HAND, "lr": _PROTO_HAND, "bt": _PROTO_HAND,
+	"te": _PROTO_HAND, "ts": _PROTO_HAND, "tk": _PROTO_HAND, "cl": _PROTO_HAND, "mt": _PROTO_HAND,
 }
 
 signal departed
@@ -94,6 +108,10 @@ var cog_level := 1
 var dept := "c"
 var body := "c"
 var height := 4.0
+## From the neck to the top of the head. Only the Protobots set it: their heads
+## are tall enough to reach the name card when a pose lifts them.
+var head_tall := 0.0
+var _head_joint: Node3D
 
 var _points: Array[Vector3] = []
 var _route: PackedInt32Array = PackedInt32Array()
@@ -102,6 +120,9 @@ var _goal := Vector3.ZERO
 var _edges_left := 40
 var _detail := 2
 var _phase := 0
+## SuitTimings.victoryDance.
+const DANCE_SECONDS := 9.08
+var _dance_key := ""
 var _fly := 0.0
 var _till_land := FROM_SKY
 var _impact := 0.0
@@ -159,7 +180,9 @@ var _blink := 0.0
 var _blink_red := true
 static var _health_mesh: ArrayMesh
 # MovieUtil.SUIT_LOSE_DURATION. Suit.getLoseActor plays the lose-mod across it.
-const LOSE_SECONDS := 6.0
+const LOSE_SECONDS := 8.25
+## These two falls were never exported, and a missing clip leaves the suit standing still.
+const _STAND_IN := {"glower": ["magic1"], "slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
 var _lose_on := false
 var _lose_tried := false
 var _lose_age := 0.0
@@ -168,12 +191,23 @@ var _lose_age := 0.0
 var _dismissed := false
 var _revives := 0
 var _laser := false
+## 3 for a v3.0 Cog, which gets back up twice. 0 for every other kind.
+var _version := 0
+var is_skelecog: bool:
+	get:
+		return bool(_source.get("skeleton", false))
 var _waiter := false
 var _lose_bank: Dictionary = {}
 var _fight_time := 0.0
 var _take: Dictionary = {}
 var _take_stage := ""
 var _door_goal := Vector3.ZERO
+## Sellbot courtyard lobby doors. See _behind_lobby.
+const _LOBBY_WALL_Z := -105.6
+var _lobby_hidden := false
+## How far the suit is drawn to the side so it walks the doorway straight.
+var _door_shift := Vector3.ZERO
+var _courtyard_check := -1
 var _building_suit := false
 var _from_building := false
 var _return_door := Vector3.ZERO
@@ -189,10 +223,15 @@ var _exit := Vector3.ZERO
 ## most of all. A skelecog mesh only has the 1.0173 factor, so its own scale
 ## is still applied here.
 func _apply_suit_scale(cog: Dictionary) -> void:
+	scale = Vector3.ONE * full_size(cog)
+
+
+static func full_size(cog: Dictionary) -> float:
+	var small := preload("res://scenes/battle/prototypes.gd").SHRUNK if bool(cog.get("shrunk", false)) else 1.0
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
-		scale = Vector3.ONE * float(cog["scale"])
-	else:
-		scale = Vector3.ONE
+		return float(cog["scale"]) * float(cog.get("size", 1.0)) * small
+	# The Head Drafter is a Rough Draft drawn too big.
+	return float(cog.get("size", 1.0)) * small
 
 
 func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, start: int, timing: Dictionary, propeller: Dictionary, resume: Dictionary = {}) -> void:
@@ -206,8 +245,10 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	dept = str(cog["dept"])
 	body = str(cog["body"])
 	height = float(cog["height"])
+	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
+	_version = int(cog.get("version", 0))
 	_laser = want_laser
 	_waiter = want_waiter
 	name = cog_name
@@ -409,6 +450,10 @@ func _resume(state: Dictionary) -> void:
 		_play_propeller(false)
 		var dur := float(maxi(_landing_frames, 1)) / _landing_fps
 		_pose_elapsed(_landing, dur - _fly, _landing_fps, false)
+		return
+	if _phase == 4:
+		_dance_key = ""
+		_set_alpha(1.0)
 		return
 	if _phase == 3:
 		_set_alpha(1.0)
@@ -694,7 +739,7 @@ func begin_react(key: String, elapsed: float) -> void:
 		_idle(0.0)
 
 
-## Suit.getLoseActor. The live suit hides and suit-lose-mod plays for 6 seconds.
+## Suit.getLoseActor. The live suit hides and suit-lose-mod plays until its last piece is gone.
 ## A Skelecog swaps in cog*_robot-lose-mod instead of the suited body.
 func play_lose(elapsed: float) -> void:
 	_detail = 2
@@ -705,7 +750,9 @@ func play_lose(elapsed: float) -> void:
 	var frames := int(_lose_bank.get("frames", 0))
 	if frames <= 1:
 		return
-	var cursor := clampf(elapsed / LOSE_SECONDS, 0.0, 1.0) * float(frames - 1)
+	# The clip is 199 frames at 24 a second. The original stops it at 6, with the pieces in the air.
+	# Squeezing it into 6 seconds ran the cog ahead of its own sounds.
+	var cursor := clampf(elapsed * 24.0, 0.0, float(frames - 1))
 	var frame := mini(int(cursor), frames - 1)
 	var following := mini(frame + 1, frames - 1)
 	var fraction := cursor - float(frame)
@@ -713,6 +760,35 @@ func play_lose(elapsed: float) -> void:
 		fraction = 0.0
 	_pose_clip(_lose_bank, frame, following, fraction)
 	_keep_lose_face()
+	if _laser and _version >= 3:
+		_fade_pieces(elapsed)
+	if elapsed >= LOSE_SECONDS:
+		_hide_lose()
+
+
+## A Skelecog leaves its scraps lying there. One made of light goes out right after the blast.
+func _fade_pieces(elapsed: float) -> void:
+	var lose := get_node_or_null("LoseActor") as Node3D
+	if lose == null or elapsed < _FADE_FROM:
+		return
+	var left := 1.0 - clampf((elapsed - _FADE_FROM) / _FADE_FOR, 0.0, 1.0)
+	lose.visible = left > 0.0
+	for node: Node in lose.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for index: int in part.get_surface_override_material_count():
+			var paint := part.get_surface_override_material(index) as ShaderMaterial
+			if paint == null or paint.shader != _BLUEPRINT:
+				continue
+			paint.set_shader_parameter("shown", left)
+			(paint.next_pass as ShaderMaterial).set_shader_parameter("shown", left)
+
+
+## MovieUtil removes the lose actor when its clip ends. In a building the cog
+## stays on the roster until the floor is cleared, so its scraps are hidden here.
+func _hide_lose() -> void:
+	var lose := get_node_or_null("LoseActor") as Node3D
+	if lose != null:
+		lose.visible = false
 
 
 func _start_lose() -> void:
@@ -746,23 +822,44 @@ func _start_lose() -> void:
 	_lose_on = true
 
 
+## A toon who walks in late missed the movies, so the Cog catches up to the life it is on.
+func match_life(row: Dictionary) -> void:
+	if bool(row.get("skeleton", false)) and not bool(_source.get("skeleton", false)):
+		finish_revive()
+	if _version >= 3 and bool(row.get("laser", false)) and not _laser:
+		finish_revive()
+	# It may have been hit since, and the fight knows by how much.
+	remove_meta("risen")
+
+
 ## Suit.makeSkeleton after the lose. The v2.0 card comes off with the old suit.
+## A v3.0 keeps its card, and the second time it comes back as light.
 func finish_revive() -> void:
 	if _source.is_empty():
 		return
+	var last := _version >= 3 and bool(_source.get("skeleton", false))
 	# Suit.makeSkeleton uses the same generateSuit scale the suited body wore.
 	# A battle row that never carried it would stand the robot up at size 1.
 	var worn := 1.0
 	var standing := get_node_or_null("Suit")
-	if standing != null:
+	if standing != null and not last:
 		worn = _egg_scale(standing)
 	if absf(worn - 1.0) > 0.001:
 		_source["scale"] = worn
-	StreetSuits.dress_skeleton(_source)
-	_source["revives"] = 0
-	_revives = 0
-	_laser = false
+	# The boss of a building keeps its name.
+	var titled := str(_source.get("name", "")) if _source.has("size") else ""
+	if last:
+		StreetSuits.dress_laser(_source)
+	else:
+		StreetSuits.dress_skeleton(_source)
+	_source["revives"] = 1 if _version >= 3 and not last else 0
+	_revives = int(_source["revives"])
+	_laser = last
 	_waiter = false
+	if titled != "":
+		_source["name"] = titled
+	elif last:
+		_source["name"] = "Laser Skelecog"
 	cog_name = str(_source.get("name", "Skelecog"))
 	name = cog_name
 	_clear_lose()
@@ -786,6 +883,9 @@ func finish_revive() -> void:
 	_paint_hands(actor)
 	_quiet_shadows(actor)
 	_paint_medallion(actor)
+	if last:
+		_dress_look(actor)
+		_draw_in()
 	_release_nametag()
 	_add_nametag()
 	_walk = _read_bank(String(paths["walk"]))
@@ -793,9 +893,42 @@ func finish_revive() -> void:
 	_landing = _read_bank(String(paths["landing"]))
 	if bool(get_meta("in_fight", false)):
 		var maximum := maxi(_max_hp, 1)
+		if last:
+			maximum = ceili(maximum * 0.5)
 		set_battle_hp(maximum, maximum)
+		set_meta("risen", maximum)
 	var frames := maxi(int(_neutral.get("frames", 1)), 1)
 	_pose_clip(_neutral, 0, 1 % frames, 0.0)
+
+
+## The blueprint is drawn from the feet up, and the Cog has something to say about it.
+func _draw_in() -> void:
+	var tween := create_tween()
+	tween.tween_method(_set_drawn, 0.0, maxf(height, 5.0) * 1.5, 1.1)
+	tween.tween_callback(_set_drawn.bind(1000.0))
+	var line := _LASER_LINES[absi(int(get_meta("do_id", 0))) % _LASER_LINES.size()]
+	set_meta("chat_line", line)
+	set_meta("chat_until", Time.get_ticks_msec() + 2600)
+	ToonSpeech.cog(line)
+	get_tree().create_timer(2.6).timeout.connect(func() -> void:
+		if String(get_meta("chat_line", "")) == line:
+			set_meta("chat_line", ""))
+	var stream := ToonAudio.stream("res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+	if stream == null:
+		return
+	var speaker := ToonAudio.effect_3d()
+	speaker.stream = stream
+	add_child(speaker)
+	speaker.play()
+	speaker.finished.connect(speaker.queue_free)
+
+
+func _set_drawn(high: float) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("drawn", high)
+		var glow := material.next_pass as ShaderMaterial
+		if glow != null:
+			glow.set_shader_parameter("drawn", high)
 
 
 func _clear_lose() -> void:
@@ -925,6 +1058,10 @@ func follow_net(state: Dictionary) -> void:
 	set_meta("playback", true)
 	if bool(get_meta("in_fight", false)):
 		return
+	if int(state.get("phase", -1)) == 4:
+		if _phase == 1:
+			dance_then_fly()
+		return
 	if _path_ready or not bool(state.get("pathed", false)):
 		return
 	set_meta("net_edges", int(state.get("edges", 40)))
@@ -974,7 +1111,13 @@ func play_attack(key: String, elapsed: float) -> void:
 		var folder := body
 		if bool(_source.get("skeleton", false)):
 			folder = "robot_%s" % body
-		_attacks[key] = _read_bank("res://assets/cogs/anims/%s/%s.walk" % [folder, key])
+		var path := "res://assets/cogs/anims/%s/%s.walk" % [folder, key]
+		if not FileAccess.file_exists(path):
+			for spare: String in _STAND_IN.get(key, []):
+				path = "res://assets/cogs/anims/%s/%s.walk" % [folder, spare]
+				if FileAccess.file_exists(path):
+					break
+		_attacks[key] = _read_bank(path)
 	var bank: Dictionary = _attacks[key]
 	var frames := int(bank.get("frames", 0))
 	if frames <= 1:
@@ -1025,8 +1168,10 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	dept = str(cog["dept"])
 	body = str(cog["body"])
 	height = float(cog["height"])
+	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
+	_version = int(cog.get("version", 0))
 	_laser = bool(cog.get("laser", false))
 	_waiter = bool(cog.get("waiter", false))
 	name = cog_name
@@ -1078,9 +1223,6 @@ func set_walking(moving: bool) -> void:
 ## must not freeze the one the local toon is wearing.
 func play_step(moving: bool, delta: float) -> void:
 	set_meta("disguise", true)
-	var neck := find_child("joint_head", true, false) as Node3D
-	if neck != null and not has_meta("neck_rest"):
-		set_meta("neck_rest", neck.transform)
 	_detail = 2
 	if bool(get_meta("tray", false)) and _pose_tray(moving, delta):
 		pass
@@ -1088,10 +1230,8 @@ func play_step(moving: bool, delta: float) -> void:
 		_march(delta)
 	else:
 		_idle(delta)
-	# The walk clip swings joint_head. The toon head is parented there, so put
-	# the neck back on the rest pose and let the body mesh do the stepping.
-	if neck != null and has_meta("neck_rest"):
-		neck.transform = get_meta("neck_rest")
+	# putOnSuit parents the toon head on joint_head. The walk clip moves that
+	# joint with the collar, so the head has to stay on the posed neck.
 
 
 func _process(delta: float) -> void:
@@ -1100,6 +1240,8 @@ func _process(delta: float) -> void:
 	# The death actor is posed by the battle movie. Idle would put the suit back.
 	if _lose_on:
 		_lose_age += delta
+		if _lose_age >= LOSE_SECONDS:
+			_hide_lose()
 	if _dismissed and _can_depart():
 		_drop_defeated()
 		return
@@ -1143,13 +1285,27 @@ func _process(delta: float) -> void:
 	if _phase == 3:
 		_enter_building(delta)
 		return
+	if _phase == 4:
+		_dance(delta)
+		return
 	if _phase == 0:
 		if _from_building:
 			_leave_building(delta)
 		else:
 			_fly_in(delta)
 	elif _phase == 1:
+		_unshift_doorway()
 		_roam(delta)
+		_shift_doorway()
+		# Sellbot courtyard keeps the lobby crossing behind the factory doors.
+		# That span is above the yard, so the suit stays on the path but does not draw.
+		# It draws again once it walks back out through a door.
+		if _behind_lobby():
+			visible = false
+			_lobby_hidden = true
+		elif _lobby_hidden:
+			_lobby_hidden = false
+			visible = true
 	else:
 		_fly_out(delta)
 
@@ -1162,9 +1318,13 @@ static func exit_span(door: Vector3, street: Vector3) -> Dictionary:
 		return {"start": door, "end": door, "yaw": 0.0}
 	var flat := delta / length
 	var outside := door + flat * STAND_OUTSIDE
+	outside.y = door.y
+	# A farm outhouse or shed stands close to the lane, so the Cog goes straight
+	# across the sidewalk to it. Stopping short would cut the corner along the walk.
+	if length > STAND_OUTSIDE and length < NEAR_LANE:
+		outside = street
 	var start := outside - flat * (WALK_SPEED * FROM_BUILDING)
 	start.y = door.y
-	outside.y = door.y
 	return {"start": start, "end": outside, "yaw": atan2(-flat.x, -flat.z)}
 
 
@@ -1292,6 +1452,13 @@ func _roam(delta: float) -> void:
 				_begin_door()
 			elif _building_suit and _return_door.length_squared() > 1.0 and _door_still_cog():
 				_begin_enter()
+			elif _in_sellbot_courtyard() and global_position.y > 8.0:
+				# DistributedSuitPlannerAI only ends a path on a STREET_POINT.
+				# The raised platform holds the lobby doors and the lobby
+				# itself, so a suit there walks on until it is back in the yard
+				# and takes off from there.
+				_edges_left = 1
+				_step_lane()
 			else:
 				_begin_fly_out()
 			return
@@ -1316,6 +1483,101 @@ func _roam(delta: float) -> void:
 		_pose_clip(_walk, frame, (frame + 1) % frames, blend)
 	else:
 		_idle(delta)
+
+
+## DNA visgroup 11099 sits behind the Sellbot HQ lobby doors. Those two points
+## are the only stand positions above the yard and past the platform.
+func _behind_lobby() -> bool:
+	if _route.size() < 2:
+		return false
+	if _in_sellbot_courtyard():
+		# The four lobby doors stand in a row on the raised platform, at z -105.1.
+		# The suit draws while it walks up to a door and through the doorway, and
+		# stops drawing once it is past that wall. SellbotHqDoors swings the leaf.
+		return global_position.y > 8.0 and global_position.z < _LOBBY_WALL_Z
+	var origin := _points[_route[_slot]]
+	var goal := _points[_route[(_slot + 1) % _route.size()]]
+	return _lobby_point(origin) or _lobby_point(goal)
+
+
+## DistributedDoor.avatarEnterDoorTrack walks a suit straight through the
+## doorway, 1.5 feet to the side of the door's center line, through the one
+## leaf that opened. Going in, that is the right leaf (+X here). Coming out,
+## the left leaf (-X). The DNA lobby path leaves each door at an angle toward
+## the next door, and runs down the middle of the double door, so the suit
+## is drawn on the open leaf's line instead: it eases over during its last
+## DOOR_EASE feet up the platform, walks the doorway straight, and eases back
+## after it comes out. Its place on the path, and so its timing, does not change.
+const DOOR_SIDE := 1.5
+const DOOR_EASE := 6.0
+
+
+func _shift_doorway() -> void:
+	_door_shift = Vector3.ZERO
+	if _route.size() < 2 or not _in_sellbot_courtyard():
+		return
+	if global_position.y < 8.0 or global_position.z < _LOBBY_WALL_Z:
+		return
+	var from := _points[_route[_slot]]
+	var to := _points[_route[(_slot + 1) % _route.size()]]
+	var here := global_position
+	var side := 0.0
+	var toward := Vector2.ZERO
+	if _lobby_point(to) and _doorway_point(from):
+		# In through the doorway, straight toward the lobby.
+		side = from.x + DOOR_SIDE - here.x
+		toward = Vector2(0.0, -1.0)
+	elif _lobby_point(from) and _doorway_point(to):
+		# Out through the doorway, straight toward the yard.
+		side = to.x - DOOR_SIDE - here.x
+		toward = Vector2(0.0, 1.0)
+	elif _doorway_point(to) and not _lobby_point(from):
+		# Walking up to a door: drift onto the open leaf's line.
+		var left := Vector2(here.x, here.z).distance_to(Vector2(to.x, to.z))
+		var weight := clampf(1.0 - left / DOOR_EASE, 0.0, 1.0)
+		if weight <= 0.0:
+			return
+		side = DOOR_SIDE * weight
+		var aim := Vector2(to.x + DOOR_SIDE - (here.x + side), to.z - here.z)
+		toward = aim.normalized() if aim.length_squared() > 0.0025 else Vector2(0.0, -1.0)
+	elif _doorway_point(from) and not _lobby_point(to):
+		# Just came out of a door: drift back onto the path.
+		var gone := Vector2(here.x, here.z).distance_to(Vector2(from.x, from.z))
+		var weight := clampf(1.0 - gone / DOOR_EASE, 0.0, 1.0)
+		if weight <= 0.0:
+			return
+		side = -DOOR_SIDE * weight
+		var run := Vector2(to.x - from.x, to.z - from.z).normalized()
+		var ahead := Vector2(from.x, from.z) + run * DOOR_EASE
+		var aim := ahead - Vector2(here.x + side, here.z)
+		toward = aim.normalized() if aim.length_squared() > 0.0025 else run
+	else:
+		return
+	_door_shift = Vector3(side, 0.0, 0.0)
+	global_position += _door_shift
+	_face(toward)
+
+
+## The point on the platform just in front of a lobby door.
+func _doorway_point(point: Vector3) -> bool:
+	return point.y > 8.0 and point.z < -100.0 and point.z > -110.0
+
+
+func _unshift_doorway() -> void:
+	if _door_shift != Vector3.ZERO:
+		global_position -= _door_shift
+		_door_shift = Vector3.ZERO
+
+
+func _in_sellbot_courtyard() -> bool:
+	if _courtyard_check == -1:
+		var scene := get_tree().current_scene if is_inside_tree() else null
+		_courtyard_check = 1 if scene != null and scene.scene_file_path.ends_with("sellbot_courtyard.tscn") else 0
+	return _courtyard_check == 1
+
+
+func _lobby_point(point: Vector3) -> bool:
+	return point.y > 8.0 and point.z < -120.0
 
 
 ## Drop the suit back onto the segment it is supposed to be walking.
@@ -1389,6 +1651,44 @@ func _enter_building(delta: float) -> void:
 
 
 ## The suit is leaving the street. Rise on the propeller instead of popping out.
+## DistributedSuit.enterDanceThenFlyAway. The toons fled or went sad.
+func dance_then_fly() -> void:
+	if _lose_on or _dismissed or _phase != 1:
+		return
+	hold_fight(false, global_position, rotation.y)
+	_phase = 4
+	_fly = 0.0
+	_dance_key = ""
+	_ground = global_position
+
+
+func _dance(delta: float) -> void:
+	_fly += delta
+	if _fly >= DANCE_SECONDS:
+		_begin_fly_out()
+		return
+	if _dance_key == "":
+		_dance_key = _dance_clip()
+	if _dance_key == "":
+		_idle(delta)
+		return
+	var frames := int((_attacks.get(_dance_key, {}) as Dictionary).get("frames", 0))
+	var length := float(frames) / _attack_fps(_dance_key) if frames > 1 else DANCE_SECONDS
+	play_attack(_dance_key, fposmod(_fly, length))
+
+
+## The victory clip when this body has one. Where it is missing, the closest
+## clip that is there: a song and dance, then a scolding finger.
+func _dance_clip() -> String:
+	var folder := body
+	if bool(_source.get("skeleton", false)):
+		folder = "robot_%s" % body
+	for key in ["victory", "song-and-dance", "finger-wag"]:
+		if FileAccess.file_exists("res://assets/cogs/anims/%s/%s.walk" % [folder, key]):
+			return key
+	return ""
+
+
 func fly_away() -> bool:
 	if bool(get_meta("in_fight", false)) or _lose_on:
 		_dismissed = true
@@ -1439,6 +1739,7 @@ func _begin_fly_out() -> void:
 	_phase = 2
 	_fly = 0.0
 	_ground = global_position
+	_dance_key = ""
 	_set_alpha(1.0)
 	_attach_propeller()
 	_play_propeller(false)
@@ -1620,19 +1921,33 @@ func _pose_elapsed(bank: Dictionary, elapsed: float, fps: float, looping: bool) 
 	_pose_clip(bank, frame, following, blend)
 
 
+## Where the top of the head is right now, above the feet. 0 leaves the name
+## card at its usual height.
+func head_top() -> float:
+	if head_tall <= 0.0 or bool(_source.get("skeleton", false)):
+		return 0.0
+	if not is_instance_valid(_head_joint) or not _head_joint.is_inside_tree():
+		_head_joint = _find(self, "joint_head") as Node3D
+	if _head_joint == null:
+		return 0.0
+	return _head_joint.global_position.y - global_position.y + head_tall
+
+
 func _release_nametag() -> void:
-	var board := get_parent().get_node_or_null("Nametags") if get_parent() != null else null
+	var board := _name_board()
 	if board != null and board.has_method("release"):
 		board.call("release", self)
 
 
 func _add_nametag() -> void:
-	var board := get_parent().get_node_or_null("Nametags")
+	var board := _name_board()
 	if board == null or not board.has_method("add"):
 		return
 	var dept_name := str(_DEPT_NAMES.get(dept, "Bossbot"))
 	var level_text := "Level %d" % cog_level
-	if _revives > 0:
+	if _version >= 3:
+		level_text += " v3.0"
+	elif _revives > 0:
 		level_text += " v2.0"
 	# SuitBaseNameWithLevel: name, department, level, on the translucent suit card.
 	board.call("add", self, "%s\n%s\n%s" % [cog_name, dept_name, level_text], "cog")
@@ -1795,7 +2110,7 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 		_paint_hand_node(child, tint)
 
 
-## Laser is a skelecog drawn as red light. A waiter keeps the cog and wears
+## Laser is a skelecog drawn as red light, or as a blueprint for a v3.0. A waiter keeps the cog and wears
 ## the white suit from phase_3.5/maps/waiter_m_*.png.
 func _dress_look(actor: Node) -> void:
 	if _laser:
@@ -1816,6 +2131,12 @@ func _paint_laser(node: Node) -> void:
 						material = _shade_material(source as BaseMaterial3D)
 						mesh_node.set_surface_override_material(index, material)
 				if material == null:
+					continue
+				if _version >= 3:
+					material.shader = _BLUEPRINT
+					var glow := ShaderMaterial.new()
+					glow.shader = _BLUEPRINT_GLOW
+					material.next_pass = glow
 					continue
 				var tint: Variant = material.get_shader_parameter("albedo_color")
 				var color := Color(1, 0, 0, 1)
@@ -1993,7 +2314,9 @@ func _pose_clip(bank: Dictionary, frame: int, following: int, blend: float) -> v
 			var nxt := _joint_at(record, following)
 			posed_frame.origin = posed_frame.origin.lerp(nxt.origin, fraction)
 			posed_frame.basis = _blend_basis(posed_frame.basis, nxt.basis, fraction)
-		var stamp := frame * 1000 + int(fraction * 20.0)
+		# The body shader blends every display frame. The joint uses that same
+		# fraction, so a prop on the suit does not step between baked frames.
+		var stamp := frame * 100000 + int(fraction * 10000.0)
 		# The stamp only means this clip already wrote this pose. A hit clip
 		# writes the same joint in between, and skipping here left that pose on.
 		if int(record.get("pose_id", 0)) == 0:
@@ -2081,6 +2404,9 @@ func _set_pose_blend(overrides: Array, amount: float) -> void:
 		var material := item as ShaderMaterial
 		if material != null:
 			material.set_shader_parameter("pose_blend", amount)
+			var glow := material.next_pass as ShaderMaterial
+			if glow != null:
+				glow.set_shader_parameter("pose_blend", amount)
 
 
 static func _custom_rgba(points: PackedVector3Array) -> PackedFloat32Array:
@@ -2125,6 +2451,11 @@ func _camera_detail() -> int:
 
 ## A suit on a stashed block stays on its path, but it does not draw or animate.
 func _block_hidden() -> bool:
+	# A facility hides its own Cogs, and this must not bring them back.
+	# One waiting behind glass cannot be touched, but everyone can see it.
+	if bool(get_meta("office_hidden", false)):
+		visible = bool(get_meta("behind_glass", false))
+		return not visible
 	var suits := get_parent()
 	if suits == null:
 		return false
@@ -2514,3 +2845,13 @@ func _same_mesh(actual: String, wanted: String) -> bool:
 		return false
 	var rest := actual.substr(wanted.length())
 	return rest.is_valid_int()
+
+
+## A boss room keeps its Cogs' names under another name, because the cutscenes
+## look up "Nametags" to find the Toons' own board.
+func _name_board() -> Node:
+	var host := get_parent()
+	if host == null:
+		return null
+	var board := host.get_node_or_null("Nametags")
+	return board if board != null else host.get_node_or_null("CogNames")

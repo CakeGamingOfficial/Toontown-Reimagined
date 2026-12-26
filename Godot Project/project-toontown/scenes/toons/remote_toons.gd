@@ -8,10 +8,16 @@ class_name RemoteToons
 ## broadcast, and this fills in the frames between them.
 
 const _PERIOD := 0.2
+## Render one broadcast behind the newest pose, between the two snapshots
+## that bracket that time. Chasing the latest packet is what rubber-bands.
+const _INTERP_DELAY := 0.2
+const _SNAP_BUFFER := 8
 # Farther than ~run travels in a few broadcasts. A door or ~tp is much farther.
 const _SNAP := 96.0
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
 const _DOOR := preload("res://scenes/interiors/door_motion.gd")
@@ -78,9 +84,11 @@ func bind(world: Node, body: Node3D, actor: ToonActor, tags: Nametags) -> void:
 		add_child(layer)
 		add_child(_tags)
 		_tags.layer = layer
+	add_to_group("remote_toons")
 	var net := ToonNet.live()
 	if net != null and not net.state_changed.is_connected(_on_state):
 		net.state_changed.connect(_on_state)
+	_watch_puppets()
 	for channel in ToonNet.channels("toon:"):
 		_apply(channel)
 
@@ -190,6 +198,9 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = _PERIOD
+		# A Cog HQ trip can get its number a moment after the room opens.
+		if _TRIPS.inside(_VISIT.plain(_place)):
+			_place = _place_of(_world)
 		_send()
 	_move_puppets(delta)
 
@@ -217,7 +228,9 @@ func _send() -> void:
 	var record := _KENNEL.current()
 	var mine = _world.get_node_or_null("Doodle") if _world != null else null
 	var pet_present := false
+	var pet_facts := {}
 	if not record.is_empty():
+		pet_facts = _KENNEL.battle_facts()
 		for number in record.get("dna", []):
 			pet_dna.append(int(number))
 		pet_name = String(record.get("name", ""))
@@ -251,7 +264,7 @@ func _send() -> void:
 		"district": ToonNet.district_id(),
 		"district_name": ToonNet.district_name(),
 		"place": _place,
-		"spot": _place.get_file().get_basename().replace("_", " "),
+		"spot": _VISIT.plain(_place).get_file().get_basename().replace("_", " "),
 		"av": av,
 		"name": style.display_name(),
 		"x": where.x,
@@ -279,12 +292,14 @@ func _send() -> void:
 			DisguisePage.ready_for_promotion(1),
 			DisguisePage.ready_for_promotion(2),
 			DisguisePage.ready_for_promotion(3),
+			DisguisePage.ready_for_promotion(4),
 		],
 		"boss_promos": [
 			DisguisePage.promotions(0),
 			DisguisePage.promotions(1),
 			DisguisePage.promotions(2),
 			DisguisePage.promotions(3),
+			DisguisePage.promotions(4),
 		],
 		"ghost": MagicWords.ghosting(),
 		"asleep": MagicWords.asleep(),
@@ -295,6 +310,8 @@ func _send() -> void:
 		"pet_name": pet_name,
 		"pet_dna": pet_dna,
 		"pet_present": pet_present,
+		"pet_skill": pet_facts.get("skill", []),
+		"pet_happy": bool(pet_facts.get("happy", true)),
 		"pet_x": pet_x,
 		"pet_y": pet_y,
 		"pet_z": pet_z,
@@ -304,7 +321,7 @@ func _send() -> void:
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
 		"suit_ready": DisguisePage.suit_complete(3),
-		"vp_ready": bool(_actor.get_meta("vp_ready", false)) if _actor != null else false,
+		"proto_suit": _protobot_suit(),
 		"exp": _experience(),
 	})
 
@@ -324,6 +341,13 @@ func _sellbot_type() -> int:
 	if not DisguisePage.suit_complete(3):
 		return 0
 	return clampi(int(DisguisePage.suit_progress(3).get("type", 0)), 0, 7)
+
+
+## The rank and level the C.R.D.'s volunteers are dressed as.
+func _protobot_suit() -> Array:
+	var progress := DisguisePage.suit_progress(4)
+	var rank := clampi(int(progress.get("type", 0)), 0, 7) if DisguisePage.suit_complete(4) else 0
+	return [rank, int(progress.get("level", 0)) + 1]
 
 
 func _held() -> bool:
@@ -372,10 +396,25 @@ func _apply(channel: String) -> void:
 		_hide(peer)
 		return
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
+	if actor != null and not is_instance_valid(actor):
+		actor = null
+	if actor == null:
+		actor = _actor_on_puppet(peer)
+		if actor != null:
+			puppet["actor"] = actor
 	var style_key := _style_key(state.get("style", {})) + "|" + _worn_key(state.get("accessories", {}))
 	if actor == null or not is_instance_valid(actor):
+		if _await_spawn(peer, puppet):
+			puppet["pending"] = state
+			if int(puppet.get("pending_at", 0)) == 0:
+				puppet["pending_at"] = Time.get_ticks_msec()
+			_puppets[peer] = puppet
+			return
 		actor = _create(state)
+		var holder := _puppet_node(peer)
+		if holder != null and actor != null:
+			actor.reparent(holder)
 		if actor == null:
 			return
 		var tag: Control = null
@@ -396,8 +435,10 @@ func _apply(channel: String) -> void:
 	var jumped := actor.global_position.distance_squared_to(target) > _SNAP * _SNAP
 	if jumped:
 		actor.global_position = target
+		puppet["snaps"] = []
 	puppet["pos"] = target
 	puppet["heading"] = float(state.get("heading", 0.0))
+	_remember_snap(puppet, target, float(puppet["heading"]))
 	puppet["speed"] = float(state.get("speed", 0.0))
 	puppet["anim"] = String(state.get("anim", "neutral"))
 	puppet["clip_pose"] = float(state.get("clip_pose", -1.0))
@@ -439,6 +480,122 @@ func _apply(channel: String) -> void:
 	_sync_pet(peer, puppet, state)
 
 
+func claim_puppet(node: Node3D) -> void:
+	if node == null:
+		return
+	var peer := int(node.get_meta("peer", 0))
+	if peer == 0 or peer == ToonNet.peer_id() or bool(node.get_meta("self_puppet", false)):
+		return
+	if not node.tree_exiting.is_connected(_puppet_left):
+		node.tree_exiting.connect(_puppet_left.bind(peer))
+	var arrived := ToonNet.latest("toon:%d" % peer)
+	if arrived.is_empty():
+		return
+	_apply("toon:%d" % peer)
+
+
+func _puppet_left(peer: int) -> void:
+	_drop(peer)
+
+
+func _watch_puppets() -> void:
+	var net := ToonNet.live()
+	if net == null:
+		return
+	var root := net.get_node_or_null("RemotePuppets")
+	if root == null:
+		return
+	for child in root.get_children():
+		if child is MultiplayerSpawner:
+			continue
+		if child is Node3D:
+			claim_puppet(child as Node3D)
+
+
+func _puppet_node(peer: int) -> Node3D:
+	var net := ToonNet.live()
+	if net == null:
+		return null
+	var root := net.get_node_or_null("RemotePuppets")
+	if root == null:
+		return null
+	return root.get_node_or_null("ToonPuppet%d" % peer) as Node3D
+
+
+## A freed body can't go into a typed variable, so look before taking it.
+func _actor_in(puppet: Dictionary) -> ToonActor:
+	var found: Variant = puppet.get("actor")
+	return found as ToonActor if is_instance_valid(found) else null
+
+
+func _actor_on_puppet(peer: int) -> ToonActor:
+	var node := _puppet_node(peer)
+	if node == null:
+		return null
+	for child in node.get_children():
+		# The last room frees the body it had as this one opens.
+		if child is ToonActor and not child.is_queued_for_deletion():
+			return child as ToonActor
+	return null
+
+
+func _await_spawn(peer: int, puppet: Dictionary) -> bool:
+	if not ToonNet.networked():
+		return false
+	if _puppet_node(peer) != null:
+		return false
+	var started := int(puppet.get("pending_at", 0))
+	if started == 0:
+		return true
+	return Time.get_ticks_msec() - started < 1000
+
+
+func _remember_snap(puppet: Dictionary, pos: Vector3, heading: float) -> void:
+	var raw: Variant = puppet.get("snaps", [])
+	var snaps: Array = raw if raw is Array else []
+	var snap := {
+		"t": Time.get_ticks_msec() / 1000.0,
+		"pos": pos,
+		"heading": heading,
+	}
+	snaps.append(snap)
+	while snaps.size() > _SNAP_BUFFER:
+		snaps.pop_front()
+	puppet["snaps"] = snaps
+
+
+func _play_snapshot(actor: ToonActor, puppet: Dictionary) -> void:
+	var raw: Variant = puppet.get("snaps", [])
+	var snaps: Array = raw if raw is Array else []
+	if snaps.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0 - _INTERP_DELAY
+	var first: Dictionary = snaps[0] as Dictionary
+	if snaps.size() == 1 or now <= float(first["t"]):
+		actor.global_position = first["pos"]
+		_face(actor, float(first["heading"]))
+		return
+	var last: Dictionary = snaps[snaps.size() - 1] as Dictionary
+	if now >= float(last["t"]):
+		actor.global_position = last["pos"]
+		_face(actor, float(last["heading"]))
+		return
+	var index := 0
+	while index + 1 < snaps.size() and float((snaps[index + 1] as Dictionary)["t"]) < now:
+		index += 1
+	var before: Dictionary = snaps[index] as Dictionary
+	var after: Dictionary = snaps[index + 1] as Dictionary
+	var span := float(after["t"]) - float(before["t"])
+	var weight := 0.0
+	if span > 0.0001:
+		weight = clampf((now - float(before["t"])) / span, 0.0, 1.0)
+	var from: Vector3 = before["pos"]
+	var toward: Vector3 = after["pos"]
+	actor.global_position = from.lerp(toward, weight)
+	var turn := angle_difference(deg_to_rad(float(before["heading"])), deg_to_rad(float(after["heading"])))
+	_face(actor, float(before["heading"]) + rad_to_deg(turn) * weight)
+
+
 func _create(state: Dictionary) -> ToonActor:
 	var raw: Variant = state.get("style", {})
 	if not (raw is Dictionary):
@@ -478,17 +635,27 @@ func unpin_all() -> void:
 
 func actor_for(peer: int) -> ToonActor:
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if actor != null and is_instance_valid(actor):
 		return actor
 	return null
+
+
+## The other Toons who are here to be seen, for a doodle to take an interest in.
+func people() -> Array[ToonActor]:
+	var found: Array[ToonActor] = []
+	for peer in _puppets:
+		var actor := actor_for(int(peer))
+		if actor != null and actor.visible and not bool((_puppets[peer] as Dictionary).get("departing", false)):
+			found.append(actor)
+	return found
 
 
 func _move_puppets(delta: float) -> void:
 	for peer in _puppets.keys():
 		var puppet: Dictionary = _puppets[peer]
 		_move_pet(puppet, delta)
-		var actor: ToonActor = puppet.get("actor")
+		var actor := _actor_in(puppet)
 		if actor == null or not is_instance_valid(actor):
 			continue
 		if bool(puppet.get("departing", false)):
@@ -523,12 +690,7 @@ func _move_puppets(delta: float) -> void:
 				actor.set_locomotion(0.0, false, false, 0.0)
 				actor.remove_meta("net_clip")
 			continue
-		var target: Vector3 = puppet.get("pos", actor.global_position)
-		var blend := clampf(delta / _PERIOD, 0.0, 1.0)
-		actor.global_position = actor.global_position.lerp(target, blend)
-		var heading := float(puppet.get("heading", 0.0))
-		var turn := angle_difference(deg_to_rad(facing(actor)), deg_to_rad(heading))
-		_face(actor, facing(actor) + rad_to_deg(turn) * blend)
+		_play_snapshot(actor, puppet)
 		var anim := String(puppet.get("anim", "neutral"))
 		actor.set_sad(anim == "sad-walk" or anim == "sad-neutral")
 		if bool(puppet.get("fishing", false)):
@@ -882,7 +1044,7 @@ func _drop_pole(puppet: Dictionary) -> void:
 
 func _hide(peer: int) -> void:
 	var puppet: Dictionary = _puppets.get(peer, {})
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if actor != null and is_instance_valid(actor):
 		actor.visible = false
 		actor.set_swimming(false)
@@ -896,7 +1058,7 @@ func _drop(peer: int) -> void:
 	var puppet: Dictionary = _puppets.get(peer, {})
 	if puppet.is_empty():
 		return
-	var actor: ToonActor = puppet.get("actor")
+	var actor := _actor_in(puppet)
 	if _tags != null and actor != null and is_instance_valid(actor):
 		_tags.release(actor)
 	_drop_pole(puppet)
@@ -930,6 +1092,7 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 		else:
 			add_child(pet)
 		pet.show_pet(dna, pet_name)
+		pet.peer = peer
 		puppet["pet"] = pet
 		puppet["pet_key"] = key
 	elif String(puppet.get("pet_key", "")) != key:
@@ -1030,7 +1193,8 @@ func _place_of(world: Node) -> String:
 	if world != null and world.is_inside_tree():
 		var current := world.get_tree().current_scene
 		if current != null and current.scene_file_path != "":
-			return current.scene_file_path
+			# Every party is on the same grounds, and six scenes serve every estate.
+			return _VISIT.place_key(current.scene_file_path)
 	if world == null:
 		return ""
 	if world.scene_file_path != "":

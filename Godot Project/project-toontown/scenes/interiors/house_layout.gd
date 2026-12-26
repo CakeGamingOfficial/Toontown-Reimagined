@@ -3,24 +3,82 @@ extends RefCounted
 ## Where this toon's catalog furniture sits. Anything owned and not placed,
 ## and not in the trash, is in the attic. houseDesign keeps the same three piles.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://house_layout.json"
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _LIFE := 7 * 24 * 60 * 60
 const _EXTRA := 5
 const _SURFACES: Array[String] = ["wallpaper", "flooring", "moulding", "wainscoting"]
 
 static var _loaded := false
 static var _book: Dictionary = {}
+## The friend's house this Toon is a guest in. It is never saved.
+static var _guest: Dictionary = {}
 
 
 static func known() -> bool:
 	_ensure()
-	return _book.has(_key())
+	return _shelf().has(_key())
+
+
+## What guests are shown. The trash is nobody's business.
+static func shared() -> Dictionary:
+	var record := _record()
+	record.erase("trash")
+	return record
+
+
+static func fresh_guest() -> void:
+	_guest.clear()
+
+
+static func _shelf() -> Dictionary:
+	if not _VISIT.visiting():
+		return _book
+	var key := _key()
+	if not _guest.has(key):
+		_guest.clear()
+		var layout: Variant = _VISIT.card().get("layout", {})
+		if layout is Dictionary and (layout as Dictionary).has("starters"):
+			_guest[key] = (layout as Dictionary).duplicate(true)
+	return _guest
 
 
 static func seed(rows: Array) -> void:
 	_ensure()
-	_book[_key()] = {"placed": rows, "trash": []}
+	_shelf()[_key()] = {"placed": rows, "trash": []}
 	_write()
+
+
+## The furniture a house comes with is remembered like anything bought, once,
+## where the house had it.
+static func seed_starters(rows: Array) -> void:
+	_ensure()
+	var record := _record()
+	if bool(record.get("starters", false)):
+		return
+	var placed: Array = record.get("placed", [])
+	placed.append_array(rows)
+	record["placed"] = placed
+	record["starters"] = true
+	_shelf()[_key()] = record
+	_write()
+
+
+## House furniture is not in the catalog's list, so what is thrown out for good
+## is written down here.
+static func discard(token: String) -> void:
+	var record := _record()
+	var gone: Array = record.get("gone", [])
+	if not gone.has(token):
+		gone.append(token)
+	record["gone"] = gone
+	_shelf()[_key()] = record
+	_write()
+
+
+static func is_gone(token: String) -> bool:
+	return (_record().get("gone", []) as Array).has(token)
 
 
 static func spot(token: String) -> Dictionary:
@@ -47,7 +105,7 @@ static func remember(token: String, at: Vector3, heading: float, roll: float = 0
 		kept.append(row_data)
 	record["placed"] = kept
 	record["trash"] = _drop_row(_trash_rows(record), token)
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -60,7 +118,7 @@ static func forget(token: String) -> void:
 			kept.append(row)
 	record["placed"] = kept
 	_release(record, token)
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -71,7 +129,7 @@ static func trash(token: String) -> void:
 	if not _trash_of(record).has(token):
 		rows.append({"token": token, "at": int(Time.get_unix_time_from_system())})
 	record["trash"] = rows
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -79,7 +137,7 @@ static func restore(token: String) -> void:
 	_ensure()
 	var record := _record()
 	record["trash"] = _drop_row(_trash_rows(record), token)
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -104,8 +162,10 @@ static func sweep() -> PackedStringArray:
 		gone.append(oldest)
 		_release(record, oldest)
 		kept.pop_front()
+	if gone.is_empty():
+		return gone
 	record["trash"] = kept
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 	return gone
 
@@ -117,7 +177,7 @@ static func surface(kind: String) -> String:
 static func choose_surface(kind: String, token: String) -> void:
 	var record := _record()
 	record[kind] = token
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -138,7 +198,7 @@ static func set_windows(tokens: PackedStringArray) -> void:
 	for token in tokens:
 		rows.append(token)
 	record["windows"] = rows
-	_book[_key()] = record
+	_shelf()[_key()] = record
 	_write()
 
 
@@ -166,7 +226,7 @@ static func _placed() -> Array:
 
 static func _record() -> Dictionary:
 	_ensure()
-	var row: Variant = _book.get(_key(), {})
+	var row: Variant = _shelf().get(_key(), {})
 	if row is Dictionary:
 		return (row as Dictionary).duplicate(true)
 	return {"placed": [], "trash": []}
@@ -213,22 +273,21 @@ static func _release(record: Dictionary, token: String) -> void:
 
 
 static func _key() -> String:
-	return str(ToonRoster.avatar_id())
+	return str(_VISIT.owner() if _VISIT.visiting() else ToonRoster.avatar_id())
 
 
 static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		_book = parsed
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
+	if _VISIT.visiting():
 		return
-	file.store_string(JSON.stringify(_book))
+	_SAFE.write(_PATH, JSON.stringify(_book))

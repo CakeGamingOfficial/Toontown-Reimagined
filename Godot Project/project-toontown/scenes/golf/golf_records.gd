@@ -4,6 +4,7 @@ extends RefCounted
 ## the same counters DistributedGolfCourseAI writes, then the cups that come
 ## from that history raise max laff by one and fill the meter.
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://golf.json"
 const _ROSTER := preload("res://scenes/toons/toon_roster.gd")
 const _RULES := preload("res://scenes/golf/minigolf_rules.gd")
@@ -104,7 +105,9 @@ static func note() -> String:
 ## One award per match. The client applies it when the score card appears.
 static func award(match_id: int, game: Dictionary) -> bool:
 	var av := _ROSTER.avatar_id()
-	var key := "%s:%d" % [_who(), match_id]
+	# The district counts rounds from one again after a restart, so the holes
+	# and the clock keep a new round from looking like one already counted.
+	var key := "%s:%d:%s:%.1f" % [_who(), match_id, str(game.get("holes", [])), float(game.get("ended", 0.0))]
 	if _seen.has(key):
 		return true
 	var avs: Array = game.get("avs", [])
@@ -280,18 +283,12 @@ static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_PATH):
+	if not _SAFE.has(_PATH):
 		return
-	var file := FileAccess.open(_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
+	var parsed = JSON.parse_string(_SAFE.read(_PATH))
 	if parsed is Dictionary:
 		_rows = parsed
 
 
 static func _write() -> void:
-	var file := FileAccess.open(_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(_rows))
+	_SAFE.write(_PATH, JSON.stringify(_rows))

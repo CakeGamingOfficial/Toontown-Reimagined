@@ -48,10 +48,38 @@ func build_street(flat: bool) -> void:
 	_built = true
 	if flat:
 		_BATCH.apply_flat(self)
-	else:
-		_BATCH.apply(self)
+		_close_street()
+		return
+	var count := _BATCH.queue_zones(self)
+	var host := get_parent()
+	if host != null:
+		host.set_meta("street_ready", count == 0)
+	if count == 0:
+		_close_street()
+
+
+## Called while the loading screen is up, and again from the toon if a street
+## script never pumps. Playgrounds never queue a fold, so this stays quiet there.
+func pump_street() -> void:
+	if not has_meta("batch_queue"):
+		return
+	if _BATCH.pump_zones(self, 6000):
+		return
+	if bool(get_meta("street_closed", false)):
+		return
+	_close_street()
+	var host := get_parent()
+	if host != null:
+		host.set_meta("street_ready", true)
+
+
+func _close_street() -> void:
+	if bool(get_meta("street_closed", false)):
+		return
+	set_meta("street_closed", true)
 	_add_collision(self)
 	_BATCH.sweep_empty(self)
+	_BATCH.resync_solids(self)
 
 
 func _factory_interior() -> bool:
@@ -72,6 +100,8 @@ func _add_collision(node: Node) -> void:
 	if _factory_interior():
 		return
 	if "sky" in node.name.to_lower():
+		return
+	if node.has_meta("no_solid"):
 		return
 	if node is MeshInstance3D:
 		_collide_mesh(node as MeshInstance3D)
@@ -105,9 +135,9 @@ func _collide_mesh(mesh: MeshInstance3D) -> void:
 	# Lawbot floors are translucent so the reflection shows through. They are still the floor.
 	# The estate fence is an alpha card. The original collision_fence is a
 	# solid wall behind it, and that node was not exported.
-	if cutout and not _party_piece(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)):
+	if cutout and not _party_piece(mesh) and not _party_grounds(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)):
 		return
-	var both_sides := _flat_wall(mesh) or _estate_fence(mesh)
+	var both_sides := _flat_wall(mesh) or _estate_fence(mesh) or _party_grounds(mesh)
 	var before := mesh.get_child_count()
 	mesh.create_trimesh_collision()
 	if not both_sides:
@@ -135,6 +165,12 @@ func _lawbot_floor(mesh: MeshInstance3D) -> bool:
 	if lower.contains("shadow") or lower.contains("shad") or lower.contains("refl"):
 		return false
 	return lower.contains("floor") or lower.contains("ground")
+
+
+## The party grounds are painted on see-through cards, but the grass is still the
+## floor and the brick wall around it still keeps everyone in.
+func _party_grounds(mesh: MeshInstance3D) -> bool:
+	return mesh.name == &"partyGrounds_ground" or mesh.name == &"partyGrounds_wall"
 
 
 ## partyGate_TT and the other playground gates. Hats, clocks, and pole balls are

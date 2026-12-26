@@ -17,12 +17,21 @@ const _ALIGN_RIGHT := 2
 const _RINGS := 16
 
 var kind := ""
+## Another rider's card. Left empty, it is the local toon's.
+var who: ToonStyle
+var who_name := ""
+var who_laff := Vector2i(15, 15)
 var _shown := 0
 var _panel_scale := 1.0
 var _origin := Vector2.ZERO
 var _alpha := 1.0
 var _head_h := 3.21496
 var _power := 8.0
+var _all_out := false
+var _tint := Color(0, 1, 0, 0.6)
+var _arrows: Array[TextureRect] = []
+var _arrow_on := false
+var _arrow_hot := -1
 var _target := 8.0
 var _flip_tint := Color(0, 1, 0, 1)
 var _results: Array[int] = []
@@ -105,6 +114,24 @@ func sync(points: int) -> void:
 		_pulse_jar()
 
 
+func move_to(spot: Vector2) -> void:
+	_origin = spot
+	relayout()
+
+
+## Jungle Vines ends with every card twice as big in the middle of the screen.
+func present(spot: Vector2, seconds: float) -> void:
+	var from := _origin
+	var size := _panel_scale
+	var tween := create_tween()
+	tween.tween_method(func(u: float) -> void:
+		var eased := u * u * (3.0 - 2.0 * u)
+		_origin = from.lerp(spot, eased)
+		_panel_scale = lerpf(size, size * 2.0, eased)
+		relayout()
+	, 0.0, 1.0, seconds)
+
+
 func mark_ring(index: int, success: bool) -> void:
 	if index < 0 or index >= _results.size():
 		return
@@ -123,15 +150,24 @@ func perfect() -> void:
 	tween.tween_property(_banner, "modulate:a", 0.0, 0.5)
 
 
-func set_power(power: float, target: float) -> void:
+func set_power(power: float, target: float, all_out: bool = false, tint: Color = Color(0, 1, 0, 0.6)) -> void:
 	_power = clampf(power, 0.0, 17.0)
 	_target = target
-	var slow := _power < _target - 2.0
+	_all_out = all_out
+	_tint = tint
+	var slow := not all_out and _power < _target - 2.0
 	if _slow != null:
 		_slow.visible = slow
 	if _fast != null:
-		_fast.visible = not slow and _power > _target + 2.0
+		_fast.visible = not slow and not all_out and _power > _target + 2.0
 	_paint_gauge()
+
+
+## 0 is the right arrow and 1 is the left. hot is the arrow under the finger.
+func set_arrows(enabled: bool, hot: int) -> void:
+	_arrow_on = enabled
+	_arrow_hot = hot
+	_paint_arrows()
 
 
 func note_flip(flips: int, matches: int) -> void:
@@ -156,15 +192,17 @@ func _build_avatar() -> void:
 	_alpha = 0.75 if kind == "avatar" else 1.0
 	_origin = Vector2(0.75, 0.85) if kind == "avatar" else Vector2(1.12, 0.5)
 	_card = _make_card(_alpha)
-	var style := ToonRoster.selected_style()
+	var style := who if who != null else ToonRoster.selected_style()
 	_head_h = _head_height(style)
-	_name = _make_label(_toon_name(style))
+	_name = _make_label(who_name if who_name != "" else _toon_name(style))
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_number = _make_label("0")
 	_meter = LaffMeter.new()
 	_meter.setup(style)
 	var loadout := ToonLoadout.for_selected()
-	if loadout != null:
+	if who_name != "":
+		_meter.set_hp(who_laff.x, who_laff.y, true)
+	elif loadout != null:
 		_meter.set_hp(loadout.hp, loadout.max_hp, true)
 	add_child(_meter)
 
@@ -215,6 +253,15 @@ func _build_power() -> void:
 	_fill = _make_bar(Color(0, 1, 0, 0.6))
 	_white_tick = _make_bar(Color(1, 1, 1, 1))
 	_red_tick = _make_bar(Color(1, 0, 0, 1))
+	var arrow_tex := load("res://assets/gui/nametag/arrow.png") as Texture2D
+	for index in 2:
+		var arrow := TextureRect.new()
+		arrow.texture = arrow_tex
+		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		arrow.flip_h = index == 1
+		add_child(arrow)
+		_arrows.append(arrow)
 
 
 func _build_slingshot() -> void:
@@ -232,10 +279,10 @@ func _layout_avatar() -> void:
 	_place_card(_card, _origin.x, _origin.y, width, height, 1.0)
 	var name_scale := 0.055 * _panel_scale
 	_style_ui(_name, Color.BLACK, name_scale, Color(1, 1, 1, 1), 1)
-	_put(_name, _origin.x, _origin.y + 0.06 * _panel_scale, name_scale, _ALIGN_CENTER, 7.5 * name_scale)
+	_put_line(_name, _origin.x, _origin.y + 0.06 * _panel_scale, 7.5 * name_scale)
 	var score_scale := 0.1 * _panel_scale
 	_style_ui(_number, Color.BLACK, score_scale, Color(0, 0, 0, 0), 0)
-	_put(_number, _origin.x + 0.1 * _panel_scale, _origin.y - 0.09 * _panel_scale, score_scale, _ALIGN_CENTER, 0.22 * _panel_scale)
+	_put_line(_number, _origin.x + 0.1 * _panel_scale, _origin.y - 0.09 * _panel_scale, 0.22 * _panel_scale)
 	if _meter != null:
 		var spot := _anchor(_origin.x - 0.085 * _panel_scale, _origin.y - 0.035 * _panel_scale)
 		_meter.place(spot, _aspect_px(_head_h * 0.05 * _panel_scale))
@@ -303,6 +350,7 @@ func _layout_power() -> void:
 	_put(_slow, -0.15, 0.45, 0.07, _ALIGN_CENTER, 0.16)
 	_style_ui(_fast, blue, 0.07, Color(0, 0, 0, 0), 0)
 	_put(_fast, 0.15, 0.45, 0.07, _ALIGN_CENTER, 0.16)
+	_place_arrows()
 	_paint_gauge()
 
 
@@ -354,10 +402,34 @@ func _paint_gauge() -> void:
 	var slot := _rect(0.0, 0.4, 0.14, 0.42)
 	var ratio := clampf(_power / 17.0, 0.0, 1.0)
 	var fill_h := slot.size.y * ratio
+	_fill.color = _tint
 	_fill.position = Vector2(slot.position.x, slot.position.y + slot.size.y - fill_h)
 	_fill.size = Vector2(slot.size.x, maxf(fill_h, 1.0))
 	_tick(_white_tick, _target)
 	_tick(_red_tick, _target + 1.0)
+
+
+func _place_arrows() -> void:
+	if _arrows.is_empty():
+		return
+	var size := _aspect_px(0.2)
+	for index in _arrows.size():
+		var arrow := _arrows[index]
+		var spot := _anchor(0.12 - 0.24 * float(index), 0.14)
+		arrow.position = spot - Vector2(size, size) * 0.5
+		arrow.size = Vector2(size, size)
+	_paint_arrows()
+
+
+func _paint_arrows() -> void:
+	for index in _arrows.size():
+		var arrow := _arrows[index]
+		if not _arrow_on:
+			arrow.modulate = Color(1, 0, 0, 0.3)
+		elif index == _arrow_hot:
+			arrow.modulate = Color(1, 0.7, 0, 1)
+		else:
+			arrow.modulate = Color(1, 0, 0, 1)
 
 
 func _tick(node: ColorRect, value: float) -> void:
@@ -393,6 +465,21 @@ func _put(label: Label, ax: float, az: float, font_aspect: float, align: int, wi
 	_apply_anchor(label, _anchor(ax, az), font_aspect, align, _aspect_px(width_aspect))
 
 
+## DirectGui places text by the line it is written on, not by its middle.
+func _put_line(label: Label, ax: float, az: float, width_aspect: float) -> void:
+	var font: Font = label.get_theme_font("font")
+	var size := label.get_theme_font_size("font_size")
+	if label.label_settings != null:
+		size = label.label_settings.font_size
+		if label.label_settings.font != null:
+			font = label.label_settings.font
+	var width := maxf(_aspect_px(width_aspect), 1.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.position = _anchor(ax, az) - Vector2(width * 0.5, font.get_ascent(size))
+	label.size = Vector2(width, font.get_height(size))
+
+
 func _put_local(label: Label, parent_size: Vector2, lx: float, lz: float, node_scale: float, font_aspect: float, align: int, width: float) -> void:
 	var anchor := parent_size * 0.5 + _delta_px(lx * node_scale, lz * node_scale)
 	_apply_anchor(label, anchor, font_aspect, align, width)
@@ -417,6 +504,7 @@ func _apply_anchor(label: Label, anchor: Vector2, font_aspect: float, align: int
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.position = origin
 	label.size = Vector2(maxf(width, 1.0), height)
+	ToonGui.settle(label, Vector2(maxf(width, 1.0), height))
 
 
 func _make_card(alpha: float, parent: Node = null) -> TextureRect:

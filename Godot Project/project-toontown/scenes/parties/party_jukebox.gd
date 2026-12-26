@@ -4,13 +4,16 @@ extends Node
 ## box adds the longer list. A song repeats until it has played at least
 ## 50 seconds, then the queue waits MUSIC_GAP and plays the next one.
 ## The picker closes after 30 seconds. The song keeps playing.
+## The party board keeps the queue, so the whole party hears the same song at
+## the same moment, and a toon who arrives late joins in partway through.
 
 signal closed
 
 const _PARTY := preload("res://scenes/parties/toon_party.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
-const _MIN_LENGTH := 50.0
-const _GAP := 2.5
+const _PANEL := preload("res://scenes/estate/garden_panel.gd")
+const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
+const _INK := Color(0.1, 0.08, 0.2)
 const _TIMEOUT := 30.0
 
 const _SONGS: Array = [
@@ -56,34 +59,90 @@ var _picked := 0
 var _queue: Array = []
 var _queued_pick := -1
 var _current := ""
-var _repeats := 0
-var _gap := 0.0
+var _song := -1
+var _began := 0.0
+var _stop := 0.0
+var _spot := ""
+var _board: Node
+var _note := ""
+var _note_left := 0.0
 var _gui_left := _TIMEOUT
-var _gui := true
+var _gui := false
 var _player: AudioStreamPlayer
 var _hood: AudioStreamPlayer
 var _layer: CanvasLayer
 var _now: Label
 var _song_box: VBoxContainer
 var _queue_box: VBoxContainer
+var _parts: Array = []
+var _px := 18
 
 
-func setup(_player_body: ToonActor, _origin: Vector3, _party: Dictionary) -> void:
-	var act_id := int(get_meta("act_id", 0))
+## The jukebox is switched on for as long as the toon is at the party.
+func plug_in(spot: String, act_id: int) -> void:
+	_spot = spot
 	_wide = act_id == 8 or act_id == 18
 	_host = not _PARTY.visiting()
-	for row in _SONGS:
-		var song: Dictionary = row
+	for index in _SONGS.size():
+		var song: Dictionary = _SONGS[index]
 		if bool(song.get("extra", false)) and not _wide:
 			continue
-		_songs.append(song)
+		var row := song.duplicate()
+		row["index"] = index
+		_songs.append(row)
 	_hood = _find_hood()
-	if _hood != null:
-		_hood.stream_paused = true
 	_player = ToonAudio.music_player()
 	_player.finished.connect(_track_done)
 	add_child(_player)
+	_board = preload("res://scenes/parties/party_board.gd").board()
+	if _board != null:
+		_board.connect("changed", _changed)
+		_board.connect("heard", _heard)
 	_build()
+	_layer.visible = false
+	_changed(_spot)
+
+
+func _changed(spot: String) -> void:
+	if spot != _spot or _board == null:
+		return
+	var state: Dictionary = _board.call("seen", _spot)
+	if state.is_empty():
+		return
+	_queue = state.get("queue", [])
+	_queued_pick = mini(_queued_pick, _queue.size() - 1)
+	var song := int(state.get("song", -1))
+	var began := float(state.get("start", 0.0))
+	if song != _song or not is_equal_approx(began, _began):
+		_song = song
+		_began = began
+		_stop = float(state.get("stop", 0.0))
+		_play_song()
+	_paint()
+
+
+func _heard(spot: String, kind: String, _data: Dictionary) -> void:
+	if spot == _spot and kind == "enough":
+		_note = "You can line up 3 songs at a time."
+		_note_left = 4.0
+
+
+func _play_song() -> void:
+	_player.stop()
+	if _song < 0 or _song >= _SONGS.size():
+		_current = ""
+		_resume_hood()
+		return
+	var song: Dictionary = _SONGS[_song]
+	_current = String(song.get("title", ""))
+	var stream := load(String(song.get("path", ""))) as AudioStream
+	var into := ToonNet.now() - _began
+	if stream == null or ToonNet.now() >= _stop:
+		return
+	if _hood != null and is_instance_valid(_hood):
+		_hood.stream_paused = true
+	_player.stream = stream
+	_player.play(fposmod(into, maxf(stream.get_length(), 1.0)) if into > 1.0 else 0.0)
 
 
 func open_gui() -> void:
@@ -98,100 +157,149 @@ func _build() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 26
 	add_child(_layer)
-	var panel := ColorRect.new()
-	panel.color = Color(0.45, 0.2, 0.55, 0.94)
-	panel.position = Vector2(180, 40)
-	panel.size = Vector2(920, 620)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_layer.add_child(panel)
-	_now = Label.new()
-	_now.position = Vector2(16, 12)
-	_now.size = Vector2(880, 70)
-	_now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_GUI.style_label(_now, Color.WHITE, 20, Color.BLACK, 3)
-	panel.add_child(_now)
-	var songs := ScrollContainer.new()
-	songs.position = Vector2(16, 90)
-	songs.size = Vector2(430, 430)
-	panel.add_child(songs)
-	_song_box = VBoxContainer.new()
-	_song_box.custom_minimum_size = Vector2(400, 0)
-	songs.add_child(_song_box)
-	var queued := ScrollContainer.new()
-	queued.position = Vector2(470, 90)
-	queued.size = Vector2(430, 430)
-	panel.add_child(queued)
-	_queue_box = VBoxContainer.new()
-	_queue_box.custom_minimum_size = Vector2(400, 0)
-	queued.add_child(_queue_box)
-	_button(panel, "Add Song", Vector2(16, 540), _add_song)
+	var shade := Control.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_layer.add_child(shade)
+	var frame := TextureRect.new()
+	frame.texture = _DIALOG
+	frame.modulate = Color(1, 1, 0.75)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_put(frame, 0.0, 0.0, 2.25, 1.9)
+	_now = _words("", 0.0, 0.66, 1.8, 0.2)
+	_words("Pick a Song:", -0.47, 0.5, 0.85, 0.1)
+	_words("Playing Next:", 0.47, 0.5, 0.85, 0.1)
+	_song_box = _list(-0.47)
+	_queue_box = _list(0.47)
+	_pill("Add Song", -0.62, _add_song)
 	if _host:
-		_button(panel, "Move to Top", Vector2(230, 540), _move_top)
-	_button(panel, "Done", Vector2(680, 540), _leave_gui)
+		_pill("Move to Top", 0.0, _move_top)
+	_pill("Done", 0.62, _leave_gui)
+	get_viewport().size_changed.connect(_lay_out)
+	_lay_out()
 	_paint()
 
 
-func _button(parent: Control, caption: String, at: Vector2, call: Callable) -> void:
+func _put(control: Control, x: float, z: float, width: float, height: float) -> void:
+	_layer.add_child(control)
+	_parts.append([control, x, z, width, height])
+
+
+func _words(text: String, x: float, z: float, width: float, height: float) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(label, x, z, width, height)
+	return label
+
+
+func _list(x: float) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(1, 1, 1, 0.55)
+	back.set_corner_radius_all(8)
+	back.set_content_margin_all(6)
+	scroll.add_theme_stylebox_override("panel", back)
+	_put(scroll, x, -0.05, 0.88, 0.98)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	return box
+
+
+func _pill(caption: String, x: float, call: Callable) -> void:
+	var button := _PANEL.pill(caption)
+	button.pressed.connect(call)
+	_put(button, x, -0.67, 0.54, 0.12)
+
+
+func _row(caption: String, picked: bool, call: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.position = at
-	button.custom_minimum_size = Vector2(200, 40)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.focus_mode = Control.FOCUS_NONE
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.clip_text = true
+	var plain := StyleBoxFlat.new()
+	plain.bg_color = Color(1.0, 0.82, 0.25) if picked else Color(0, 0, 0, 0)
+	plain.set_corner_radius_all(6)
+	plain.content_margin_left = 8
+	var lit := plain.duplicate() as StyleBoxFlat
+	if not picked:
+		lit.bg_color = Color(1.0, 0.95, 0.6)
+	button.add_theme_stylebox_override("normal", plain)
+	button.add_theme_stylebox_override("hover", lit)
+	button.add_theme_stylebox_override("pressed", lit)
+	for shade in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(shade, _INK)
+	button.add_theme_font_override("font", _GUI.font())
+	button.add_theme_font_size_override("font_size", _px)
 	button.pressed.connect(call)
-	parent.add_child(button)
+	return button
+
+
+func _lay_out() -> void:
+	if not is_inside_tree():
+		return
+	var view := get_viewport().get_visible_rect().size
+	_px = maxi(int(view.y * 0.026), 11)
+	for part: Array in _parts:
+		var control := part[0] as Control
+		_GUI.place(control, view, float(part[1]), float(part[2]), float(part[3]), float(part[4]))
+		if control is Label:
+			_GUI.style_label(control as Label, _INK, _px, Color(0, 0, 0, 0), 0)
+		elif control is TextureButton:
+			_GUI.style_label(control.get_node("Caption") as Label, _INK, _px, Color(0, 0, 0, 0), 0)
+			_GUI.pill_fit(control)
+	_paint()
 
 
 func _process(delta: float) -> void:
-	if _gui:
-		_gui_left -= delta
-		if _gui_left <= 0.0:
-			_leave_gui()
-	if _gap > 0.0:
-		_gap = maxf(_gap - delta, 0.0)
-		if _gap == 0.0:
-			_play_next()
-	if _gui and _now != null:
-		var playing := _current if _current != "" else "Add a song to the playlist!"
-		_now.text = "Currently Playing\n%s\n%d" % [playing, int(ceil(_gui_left))]
+	if _player.playing and ToonNet.now() >= _stop:
+		_player.stop()
+	_note_left = maxf(_note_left - delta, 0.0)
+	if not _gui:
+		return
+	_gui_left -= delta
+	if _gui_left <= 0.0:
+		_leave_gui()
+		return
+	if _note_left > 0.0:
+		_now.text = _note
+	elif _current != "":
+		_now.text = "Currently Playing:\n%s" % _current
+	else:
+		_now.text = "Add a song to the playlist!"
 
 
 func _paint() -> void:
 	if _now == null:
 		return
-	var playing := _current if _current != "" else "Add a song to the playlist!"
-	_now.text = "Currently Playing\n%s\nPick a Song:          Playing Next:     %d" % [playing, int(ceil(_gui_left)) if _gui else 0]
-	for child in _song_box.get_children():
-		child.queue_free()
+	for box: VBoxContainer in [_song_box, _queue_box]:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
 	for index in _songs.size():
 		var song: Dictionary = _songs[index]
-		var button := Button.new()
-		button.text = String(song.get("title", ""))
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.modulate = Color(1, 1, 0.55) if index == _picked else Color.WHITE
-		button.pressed.connect(_pick_song.bind(index))
-		_song_box.add_child(button)
-	for child in _queue_box.get_children():
-		child.queue_free()
-	if _queue.is_empty():
-		var empty := Label.new()
-		empty.text = "Playing Next:"
-		_GUI.style_label(empty, Color.WHITE, 18, Color.BLACK, 3)
-		_queue_box.add_child(empty)
+		_song_box.add_child(_row(String(song.get("title", "")), index == _picked, _pick_song.bind(index)))
 	for index in _queue.size():
 		var song: Dictionary = _queue[index]
-		var button := Button.new()
-		button.text = String(song.get("title", ""))
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.modulate = Color(1, 1, 0.55) if index == _queued_pick else Color.WHITE
-		button.pressed.connect(_pick_queue.bind(index))
-		_queue_box.add_child(button)
+		var known: Dictionary = _SONGS[clampi(int(song.get("song", 0)), 0, _SONGS.size() - 1)]
+		_queue_box.add_child(_row(String(known.get("title", "")), index == _queued_pick, _pick_queue.bind(index)))
 
 
 func _pick_song(index: int) -> void:
+	_gui_left = _TIMEOUT
 	_picked = index
 	_paint()
 
 
 func _pick_queue(index: int) -> void:
+	_gui_left = _TIMEOUT
 	_queued_pick = index
 	_paint()
 
@@ -199,60 +307,22 @@ func _pick_queue(index: int) -> void:
 func _add_song() -> void:
 	if _picked < 0 or _picked >= _songs.size():
 		return
-	_queue.append((_songs[_picked] as Dictionary).duplicate())
-	_queued_pick = _queue.size() - 1
-	if _current == "" and _gap <= 0.0 and not _player.playing:
-		_play_next()
-	_paint()
+	_gui_left = _TIMEOUT
+	var song: Dictionary = _songs[_picked]
+	_board.call("tell", _spot, "song", {"song": int(song["index"]), "length": float(song.get("length", 60))})
 
 
 func _move_top() -> void:
-	if not _host or _queued_pick < 0 or _queued_pick >= _queue.size():
+	if not _host or _queued_pick <= 0 or _queued_pick >= _queue.size():
 		return
-	var song: Dictionary = _queue[_queued_pick]
-	_queue.remove_at(_queued_pick)
-	_queue.insert(0, song)
+	_gui_left = _TIMEOUT
+	_board.call("tell", _spot, "top", {"at": _queued_pick})
 	_queued_pick = 0
-	_paint()
-
-
-func _play_next() -> void:
-	if _queue.is_empty():
-		_current = ""
-		_resume_hood()
-		_paint()
-		return
-	var song: Dictionary = _queue.pop_front()
-	if _queued_pick == 0:
-		_queued_pick = -1
-	else:
-		_queued_pick = maxi(_queued_pick - 1, -1)
-	_current = String(song.get("title", ""))
-	var length := float(song.get("length", 30))
-	var times := int(round(_MIN_LENGTH / length))
-	if times < 1:
-		times = 1
-	_repeats = times
-	var stream := load(String(song.get("path", ""))) as AudioStream
-	if stream == null:
-		_gap = _GAP
-		_paint()
-		return
-	if _hood != null:
-		_hood.stream_paused = true
-	_player.stream = stream
-	_player.play()
-	_repeats -= 1
-	_paint()
 
 
 func _track_done() -> void:
-	if _repeats > 0:
-		_repeats -= 1
+	if ToonNet.now() < _stop - 1.0:
 		_player.play()
-		return
-	_gap = _GAP
-	_paint()
 
 
 func _leave_gui() -> void:

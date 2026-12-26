@@ -9,6 +9,7 @@ extends Control
 signal menu_opened
 signal phrase_said(text: String)
 
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _UP := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_UP.png")
 const _DOWN := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_DN.png")
 const _HOVER := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_RLVR.png")
@@ -29,6 +30,7 @@ var _EMOTE_TINT := Color(0.2, 0.72, 0.32)
 const _POP_AT := Vector2(-0.3, -0.1)
 const _HOME_SCALE := 1.179
 const _POP_SCALE := 2.0
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _BTN := 0.15
 ## SpeedChat+ (white and blue) sits in the corner. SpeedChat (green) is beside it.
 const _CORNER_PAD := 12.0
@@ -36,6 +38,10 @@ const _BUTTON_GAP := 8.0
 ## The phrase list sits under the whole chat window, not against its bottom edge.
 const _MENU_GAP := 20.0
 const _REOPEN_PAD := 4.0
+## The chat window, the phrase menus, the gear settings, and the alert line
+## were sized on a window 974 pixels tall. Each is scaled as a whole with the
+## window height, the way the SpeedChat buttons already are.
+const _REF_HEIGHT := 974.0
 const _BLUE := Color(0.4, 0.68, 1.0)
 const _SAY_LIMIT := 120
 const _HELP := "Welcome to SpeedChat++. Main shows the channels left on in the gear menu. Each other tab is one channel."
@@ -305,9 +311,14 @@ func _apply_unlock() -> void:
 	_layout_buttons()
 
 
+func _tap() -> void:
+	if _click == null or not is_instance_valid(_click) or _click.stream == null:
+		return
+	_click.play()
+
+
 func _press_speed() -> void:
-	if _click.stream != null:
-		_click.play()
+	_tap()
 	if _plus_ready and (_dock == null or not _dock.visible):
 		_show_dock()
 		return
@@ -344,6 +355,7 @@ func _open_menu() -> void:
 	else:
 		shown.insert(1, unite)
 	_panel = _column(shown)
+	_panel.scale = Vector2.ONE * _ui_k()
 	add_child(_panel)
 	_panel.z_index = 40
 	_place_phrase_menu()
@@ -415,6 +427,7 @@ func _add_holder(rows: VBoxContainer, item: Dictionary) -> void:
 	button.mouse_entered.connect(_hover_holder.bind(button))
 	rows.add_child(button)
 	_subs.append(submenu)
+	submenu.scale = Vector2.ONE * _ui_k()
 	add_child(submenu)
 
 
@@ -495,8 +508,9 @@ func _hover_holder(button: Button) -> void:
 	if submenu == null:
 		return
 	submenu.visible = true
+	submenu.scale = Vector2.ONE * _ui_k()
 	submenu.z_index = 50 + _open_subs.size()
-	submenu.global_position = button.global_position + Vector2(button.size.x - 8.0, 0.0)
+	submenu.global_position = button.global_position + Vector2((button.size.x - 8.0) * _ui_k(), 0.0)
 	if not _open_subs.has(submenu):
 		_open_subs.append(submenu)
 	_fit(submenu)
@@ -600,8 +614,9 @@ func _named(raw: String) -> String:
 func _place_phrase_menu() -> void:
 	if _panel == null or not is_instance_valid(_panel):
 		return
+	_panel.scale = Vector2.ONE * _ui_k()
 	if _dock != null and _dock.visible:
-		var below := _dock.position.y + _dock.size.y + _MENU_GAP
+		var below := _dock.position.y + _dock.size.y * _dock.scale.y + _MENU_GAP * _ui_k()
 		_panel.position = Vector2(_dock.position.x, below)
 		_fit(_panel, below)
 	else:
@@ -614,14 +629,16 @@ func _fit(panel: Control, floor_y: float = -1.0) -> void:
 		return
 	panel.reset_size()
 	var view := get_viewport().get_visible_rect().size
+	# The panel draws at its scale, so keep that drawn size on the screen.
+	var shown := panel.size * panel.scale
 	@warning_ignore("shadowed_global_identifier")
 	var floor := 8.0 if floor_y < 0.0 else floor_y
-	if panel.global_position.y + panel.size.y > view.y - 12.0:
-		panel.global_position.y = maxf(floor, view.y - 12.0 - panel.size.y)
+	if panel.global_position.y + shown.y > view.y - 12.0:
+		panel.global_position.y = maxf(floor, view.y - 12.0 - shown.y)
 	if floor_y >= 0.0 and panel.global_position.y < floor_y:
 		panel.global_position.y = floor_y
-	if panel.global_position.x + panel.size.x > view.x - 8.0:
-		panel.global_position.x = maxf(8.0, view.x - 8.0 - panel.size.x)
+	if panel.global_position.x + shown.x > view.x - 8.0:
+		panel.global_position.x = maxf(8.0, view.x - 8.0 - shown.x)
 
 
 func _layout_buttons() -> void:
@@ -669,8 +686,7 @@ func _reopen_rect() -> Rect2:
 
 
 func _press_reopen() -> void:
-	if _click.stream != null:
-		_click.play()
+	_tap()
 	_show_dock()
 
 
@@ -682,8 +698,15 @@ func _home_rect(speedchat: bool) -> Rect2:
 	return Rect2(x, _CORNER_PAD, box, box)
 
 
+## How much the chat panels are scaled for this window: 1 at 974 pixels tall.
+func _ui_k() -> float:
+	if not is_inside_tree():
+		return 1.0
+	return clampf(get_viewport().get_visible_rect().size.y / _REF_HEIGHT, 0.4, 4.0) * _UI_SETTINGS.size_up()
+
+
 func _button_box() -> float:
-	return _BTN * get_viewport().get_visible_rect().size.y * 0.5
+	return _BTN * get_viewport().get_visible_rect().size.y * 0.5 * _UI_SETTINGS.size_up()
 
 
 func _glide(button: TextureButton, start: Rect2, home: Rect2, weight: float) -> void:
@@ -761,8 +784,7 @@ func _phrase_hotkey(event: InputEvent) -> bool:
 		if _plus_ready:
 			_show_dock()
 		_open_menu()
-	if _click != null and _click.stream != null:
-		_click.play()
+	_tap()
 	return true
 
 
@@ -1010,8 +1032,14 @@ func _layout_dock() -> void:
 		chrome = frame.get_minimum_size().x
 	# Wide enough for every tab, Pin, the gear, and Close, with no scroller.
 	var width := header_w + chrome + 4.0
-	var height := clampf(view.y * 0.32, 200.0, 300.0)
-	_dock.position = Vector2(12, 12)
+	var k := _ui_k()
+	# The height rule is in drawn pixels. The dock's own size is before its scale.
+	var height := clampf(view.y * 0.32 / k, 200.0, 300.0)
+	if _UI_SETTINGS.handheld_on():
+		# The words are bigger, so the box shows fewer lines and leaves the game in view.
+		height = clampf(view.y * 0.25 / k, 140.0, 300.0)
+	_dock.scale = Vector2.ONE * k
+	_dock.position = Vector2(12, 12) * k
 	_dock.size = Vector2(width, height)
 	_dock.custom_minimum_size = _dock.size
 	_place_phrase_menu()
@@ -1057,8 +1085,7 @@ func _send_typed(text: String) -> void:
 	if MagicWords.looks_like(spoken):
 		var scene := get_tree().current_scene
 		_log_magic(MagicWords.invoke(scene, spoken))
-		if _click.stream != null:
-			_click.play()
+		_tap()
 		return
 	if _whisper_name != "":
 		_send_whisper(spoken, false)
@@ -1067,8 +1094,7 @@ func _send_typed(text: String) -> void:
 	phrase_is_speedchat = false
 	phrase_said.emit(spoken)
 	_publish(spoken, false, -1)
-	if _click.stream != null:
-		_click.play()
+	_tap()
 
 
 func _remember(spoken: String) -> void:
@@ -1117,8 +1143,7 @@ func _send_whisper(spoken: String, speedchat: bool) -> void:
 	else:
 		FriendsBook.leave_whisper(_whisper_slot, _speaker_name(), spoken)
 	_log_whisper("To %s:" % _whisper_name, spoken)
-	if _click.stream != null:
-		_click.play()
+	_tap()
 
 
 func _publish(spoken: String, speedchat: bool, emote: int = -1) -> void:
@@ -1223,22 +1248,16 @@ func _stored_record() -> Dictionary:
 
 
 func _read_logs() -> Dictionary:
-	if not FileAccess.file_exists(_LOG_PATH):
+	if not _SAFE.has(_LOG_PATH):
 		return {}
-	var file := FileAccess.open(_LOG_PATH, FileAccess.READ)
-	if file == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_LOG_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
 
 
 func _write_logs(saved: Dictionary) -> void:
-	var file := FileAccess.open(_LOG_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(saved))
+	_SAFE.write(_LOG_PATH, JSON.stringify(saved))
 
 
 func _on_console() -> void:
@@ -1523,7 +1542,9 @@ func _place_alert() -> void:
 	var view := size
 	if view.x < 32.0:
 		view = get_viewport_rect().size
-	_alert_box.position = Vector2(maxf((view.x - _alert_box.size.x) * 0.5, 8.0), 28.0)
+	var k := _ui_k()
+	_alert_box.scale = Vector2.ONE * k
+	_alert_box.position = Vector2(maxf((view.x - _alert_box.size.x * k) * 0.5, 8.0), 28.0 * k)
 
 
 ## Boarding groups, guilds, and system notices can drop a line in later.
@@ -1749,10 +1770,12 @@ func _place_settings() -> void:
 	if _settings == null or _dock == null or not _settings_open:
 		return
 	_settings.reset_size()
+	var k := _ui_k()
+	_settings.scale = Vector2.ONE * k
 	var view := get_viewport().get_visible_rect().size
-	var at := _dock.position + Vector2(_dock.size.x + 8.0, 0.0)
-	if at.x + _settings.size.x > view.x - 8.0:
-		at.x = maxf(8.0, view.x - 8.0 - _settings.size.x)
+	var at := _dock.position + Vector2(_dock.size.x * _dock.scale.x + 8.0 * k, 0.0)
+	if at.x + _settings.size.x * k > view.x - 8.0:
+		at.x = maxf(8.0, view.x - 8.0 - _settings.size.x * k)
 	_settings.position = at
 
 
@@ -2159,7 +2182,7 @@ func _apply_holiday_menus() -> void:
 			"He's sending the Sellbots in to invade Toontown!",
 			"Let's go fight some Sellbots!",
 		])})
-	if on.has(103):
+	if on.has(103) or _inside_field_office():
 		var office: Array = _lines([
 			"There's a new kind of building in Toontown!",
 			"Have you seen the Mover & Shaker Field Offices?",
@@ -2167,18 +2190,20 @@ func _apply_holiday_menus() -> void:
 			"Let's go defeat a Field Office!",
 			"I got an SOS Card for defeating a Field Office!",
 		])
-		office.append({"title": "STRATEGY", "items": _lines([
-			"Clear the map by exploring the maze.",
-			"Destroy the Cogs by hitting them with water balloons!",
-			"Movers & Shakers take two balloons to destroy.",
-			"Look out for falling objects!",
-			"Watch out for the Cogs!",
-			"Collect Jokes to get a Toon-up at the end!",
-			"When the room shakes, a Mover & Shaker is nearby.",
-			"Defeat all four Movers & Shakers to open the exit!",
-			"The exit is open!",
-			"It's the Boss!",
-		])})
+		# STRATEGY is the inside-only page. The holiday shows the five lines outside.
+		if _inside_field_office():
+			office.append({"title": "STRATEGY", "items": _lines([
+				"Clear the map by exploring the maze.",
+				"Destroy the Cogs by hitting them with water balloons!",
+				"Movers & Shakers take two balloons to destroy.",
+				"Look out for falling objects!",
+				"Watch out for the Cogs!",
+				"Collect Jokes to get a Toon-up at the end!",
+				"When the room shakes, a Mover & Shaker is nearby.",
+				"Defeat all four Movers & Shakers to open the exit!",
+				"The exit is open!",
+				"It's the Boss!",
+			])})
 		menus.append({"title": "FIELD OFFICES", "items": office})
 	if on.has(49) or on.has(97) or on.has(98) or on.has(99):
 		menus.append({"title": "JELLYBEAN WEEK", "items": [
@@ -2201,6 +2226,24 @@ func _apply_holiday_menus() -> void:
 	var at := mini(2, _items.size())
 	for index in range(menus.size() - 1, -1, -1):
 		_items.insert(at, menus[index])
+
+
+func _inside_field_office() -> bool:
+	var states := PackedStringArray([
+		"maze", "mazeend", "suite", "rescue", "battle", "resting", "riding",
+		"floorboard", "exit", "liberating", "closing",
+	])
+	var host: Node = self
+	while host != null:
+		var office := host.get_node_or_null("CogBuilding")
+		if office != null and office.has_method("_mine"):
+			var run: Variant = office.call("_mine")
+			if run is Dictionary:
+				var row: Dictionary = run
+				if row.get("cogdo", false) == true and states.has(String(row.get("state", ""))):
+					return true
+		host = host.get_parent()
+	return false
 
 
 ## TTSCSingingMenu links 9000-9007 to emotes 25-32. SpeedChatStaticText never

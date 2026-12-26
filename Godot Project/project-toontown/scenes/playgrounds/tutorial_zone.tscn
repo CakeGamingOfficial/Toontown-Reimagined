@@ -1,9 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://cgxaycedbxkge"]
 
-[ext_resource type="PackedScene" path="res://assets/neighborhoods/tutorial_zone/tutorial_zone.glb" id="1_geom"]
-[ext_resource type="Script" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
-[ext_resource type="Script" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
-[ext_resource type="Script" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+[ext_resource type="PackedScene" uid="uid://bq5cvut11q5qh" path="res://assets/neighborhoods/tutorial_zone/tutorial_zone.glb" id="1_geom"]
+[ext_resource type="Script" uid="uid://r8xqfq6aalwx" path="res://scenes/playgrounds/playground_collision.gd" id="2_collision"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
 
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 1
@@ -11,20 +11,18 @@ background_color = Color(0.05098, 0.286275, 0.72549, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
-[node name="TutorialZone" type="Node3D"]
+[node name="TutorialZone" type="Node3D" unique_id=2048754780]
 script = ExtResource("4_hood")
 music_path = "res://assets/neighborhoods/tutorial_zone/audio/TC_SZ.ogg"
-sky_kind = "tt"
 zones_path = "res://assets/neighborhoods/tutorial_zone/tutorial_zone_zones.json"
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1997078032]
 environment = SubResource("Environment_day")
 
-[node name="Geometry" parent="." instance=ExtResource("1_geom")]
+[node name="Geometry" parent="." unique_id=1342565495 instance=ExtResource("1_geom")]
 script = ExtResource("2_collision")
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="Camera" type="Camera3D" parent="." unique_id=1953761961]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 40)
 current = true
-far = 4000.0
 script = ExtResource("3_fly")

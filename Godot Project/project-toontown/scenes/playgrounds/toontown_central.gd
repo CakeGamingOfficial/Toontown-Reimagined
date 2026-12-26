@@ -48,6 +48,8 @@ func _ready() -> void:
 	preload("res://scenes/playgrounds/ttc_hedges.gd").apply(self)
 	preload("res://scenes/playgrounds/toon_hall_facade.gd").apply(self)
 	preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
+	preload("res://scenes/parties/toon_party.gd").place_gate(self)
+	preload("res://scenes/playgrounds/party_people.gd").place(self)
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, "tt")
 	preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
 
@@ -426,6 +428,7 @@ func _ready_butterflies() -> void:
 				elif String(child.name).begins_with("flutter_"):
 					frames.append(child)
 				_select_wing(child, wing, colors[made % colors.size()])
+				_drop_other_wings(child, _wing_kind(wing))
 			frames.sort_custom(func(a, b): return String(a.name) < String(b.name))
 			var points: Array = areas[area_index]
 			var start: int = (copy * 5) % points.size()
@@ -451,10 +454,24 @@ func _ready_butterflies() -> void:
 
 
 func _process_butterflies(delta: float) -> void:
+	# Look up the camera once per frame, not once per butterfly.
+	var camera := _view_camera()
+	var eye := camera.global_position if camera != null else Vector3.ZERO
 	for actor in _butterflies:
 		var root := actor["root"] as Node3D
+		# Moving a butterfly moves all ~50 of its wing frames with it, so
+		# butterflies far from the camera only update about 15 times a second.
+		var near := camera == null or eye.distance_squared_to(root.global_position) < 80.0 * 80.0
+		var tick := delta
+		if not near:
+			var saved := float(actor.get("skip", 0.0)) + delta
+			if saved < 0.066:
+				actor["skip"] = saved
+				continue
+			actor["skip"] = 0.0
+			tick = saved
 		var state := String(actor["state"])
-		actor["elapsed"] = float(actor["elapsed"]) + delta
+		actor["elapsed"] = float(actor["elapsed"]) + tick
 		var points: Array = actor["points"]
 		var origin: Vector3 = points[actor["index"]]
 		var dest: Vector3 = points[actor["dest"]]
@@ -462,7 +479,7 @@ func _process_butterflies(delta: float) -> void:
 		var origin_high := Vector3(origin.x, high, origin.z)
 		var dest_high := Vector3(dest.x, high, dest.z)
 		if state == "landed":
-			root.global_position = origin
+			# Already placed when it landed; no need to move it every frame.
 			if float(actor["elapsed"]) >= float(actor["wait"]):
 				actor["state"] = "takeoff"
 				actor["elapsed"] = 0.0
@@ -477,12 +494,12 @@ func _process_butterflies(delta: float) -> void:
 			var step := dest_high - root.global_position
 			step.y = 0.0
 			var distance := step.length()
-			if distance <= delta * 2.0:
+			if distance <= tick * 2.0:
 				root.global_position = dest_high
 				actor["state"] = "landing"
 				actor["elapsed"] = 0.0
 			else:
-				root.global_position += step.normalized() * delta * 2.0
+				root.global_position += step.normalized() * tick * 2.0
 		elif state == "landing":
 			var u := clampf(float(actor["elapsed"]) / 1.4, 0.0, 1.0)
 			root.global_position = dest_high.lerp(dest, u)
@@ -497,11 +514,11 @@ func _process_butterflies(delta: float) -> void:
 				actor["wait"] = randf_range(4.0, 12.0)
 				root.global_position = dest
 		var fluttering := String(actor["state"]) != "landed"
-		var play: Node = actor.get("play")
-		if play:
-			play.visible = fluttering
-			if fluttering and _wings_near(root):
+		if fluttering:
+			if near:
 				_blend_flutter(actor)
+		else:
+			_hide_flutter(actor)
 		var landed: Node = actor["landed"]
 		if landed:
 			landed.visible = not fluttering
@@ -549,6 +566,17 @@ func _select_wing_kind(node: Node, wanted: int, tint: Color) -> void:
 		mesh_instance.lod_bias = 128.0
 	for child in node.get_children():
 		_select_wing_kind(child, wanted, tint)
+
+
+## Every pose carries all six wing colors and a butterfly only ever shows one.
+## The rest were about 250 hidden nodes that moved with each butterfly.
+func _drop_other_wings(node: Node, wanted: int) -> void:
+	for child: Node in node.get_children():
+		var kind := _wing_kind(String(child.name))
+		if kind > 0 and kind != wanted:
+			child.free()
+		else:
+			_drop_other_wings(child, wanted)
 
 
 func _wing_kind(node_name: String) -> int:
@@ -673,51 +701,31 @@ func _wings_near(root: Node3D) -> bool:
 
 
 func _blend_flutter(actor: Dictionary) -> void:
-	var caches: Array = actor["caches"]
-	var parts: Array = actor["parts"]
-	if caches.is_empty() or parts.is_empty():
+	# Flutter frames are already built and hidden under the model. Show the
+	# current one. Rebuilding blended meshes in script for every butterfly,
+	# several times a second, was the playground's biggest per-frame cost.
+	var frames: Array = actor.get("frames", [])
+	if frames.is_empty():
 		return
 	var sample := (_time + float(actor["phase"])) * 12.0 * float(actor["rate"])
-	var count := caches.size()
-	var i0 := int(floorf(sample)) % count
-	var along := sample - floorf(sample)
-	# Four poses per source frame. A new mesh every drawn frame is the hitch.
-	var step := int(along * 4.0)
-	if int(actor.get("pose_frame", -1)) == i0 and int(actor.get("pose_step", -1)) == step:
+	var index := int(floorf(sample)) % frames.size()
+	var shown := int(actor.get("shown", -1))
+	if shown == index:
 		return
-	actor["pose_frame"] = i0
-	actor["pose_step"] = step
-	along = float(step) / 4.0
-	var i1 := (i0 + 1) % count
-	var pose_a := _poses_by_name(caches[i0])
-	var pose_b := _poses_by_name(caches[i1])
-	for i in parts.size():
-		var part_name := String(parts[i]["name"])
-		if not pose_a.has(part_name) or not pose_b.has(part_name):
-			continue
-		var from_part: Dictionary = pose_a[part_name]
-		var to_part: Dictionary = pose_b[part_name]
-		var from_verts: PackedVector3Array = from_part["verts"]
-		var to_verts: PackedVector3Array = to_part["verts"]
-		if from_verts.size() != to_verts.size() or from_verts.is_empty():
-			continue
-		var blended := PackedVector3Array()
-		blended.resize(from_verts.size())
-		for v in from_verts.size():
-			blended[v] = from_verts[v].lerp(to_verts[v], along)
-		var mesh: ArrayMesh = parts[i]["mesh"]
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = blended
-		var uvs: PackedVector2Array = parts[i]["uv"]
-		if uvs.size() == blended.size():
-			arrays[Mesh.ARRAY_TEX_UV] = uvs
-		var colors: PackedColorArray = parts[i]["color"]
-		if colors.size() == blended.size():
-			arrays[Mesh.ARRAY_COLOR] = colors
-		mesh.clear_surfaces()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, parts[i]["material"])
+	if shown >= 0 and shown < frames.size():
+		(frames[shown] as Node3D).visible = false
+	(frames[index] as Node3D).visible = true
+	actor["shown"] = index
+
+
+func _hide_flutter(actor: Dictionary) -> void:
+	var shown := int(actor.get("shown", -1))
+	if shown < 0:
+		return
+	var frames: Array = actor.get("frames", [])
+	if shown < frames.size():
+		(frames[shown] as Node3D).visible = false
+	actor["shown"] = -1
 
 
 func _poses_by_name(pose: Array) -> Dictionary:

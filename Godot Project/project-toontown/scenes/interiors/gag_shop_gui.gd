@@ -8,6 +8,8 @@ extends Control
 
 signal finished(reason: String)
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _PANEL := preload("res://assets/gui/purchase/gagShopPanel.png")
 const _SIGN := preload("res://assets/gui/purchase/Goofys_Sign.png")
@@ -26,6 +28,13 @@ const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
 const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
 const _SECONDS := 120.0
 const _LOADOUT_PATH := "user://gag_shop_loadout.json"
+## Each toon keeps this many named gag sets.
+const _SET_COUNT := 4
+const _SET_NAME_LENGTH := 24
+## How long a button waits for the second click that says yes.
+const _ASK_SECONDS := 4.0
+## The filled notch, in gagShopPanel's own pixels.
+const _ANNEX := Rect2(0.0, 194.0, 72.0, 62.0)
 const _GAG_ICON: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
 	preload("res://assets/gui/tutorial/gags/inventory_megaphone.png"),
@@ -88,6 +97,7 @@ var _broke := false
 var _status_left := 0.0
 var _closed := false
 var _panel: TextureRect
+var _annex: NinePatchRect
 var _sign: TextureRect
 var _title: Label
 var _jar: TextureRect
@@ -98,6 +108,13 @@ var _time: Label
 var _done: TextureButton
 var _save: TextureButton
 var _load: TextureButton
+var _set_back: TextureButton
+var _set_next: TextureButton
+var _set_name: LineEdit
+var _sets: Array[Dictionary] = []
+var _set := 0
+var _asking := ""
+var _ask_left := 0.0
 var _trash: TextureButton
 var _pouch: Label
 var _rows: Array[TextureRect] = []
@@ -131,12 +148,21 @@ func _process(delta: float) -> void:
 		_status_left = maxf(_status_left - delta, 0.0)
 		if _status_left == 0.0:
 			_show_beans()
+	if _ask_left > 0.0:
+		_ask_left = maxf(_ask_left - delta, 0.0)
+		if _ask_left == 0.0:
+			_ask("")
 	if _remain <= 0.0:
 		_close("timeout")
 
 
 func _input(event: InputEvent) -> void:
-	if _closed or not (event is InputEventKey):
+	if _closed:
+		return
+	# A click anywhere else keeps the name that was typed.
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and _set_name.has_focus() and not _set_name.get_global_rect().has_point(_set_name.get_global_mouse_position()):
+		_set_name.release_focus()
+	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
@@ -144,12 +170,25 @@ func _input(event: InputEvent) -> void:
 	if key.keycode != KEY_ESCAPE and key.physical_keycode != KEY_ESCAPE:
 		return
 	get_viewport().set_input_as_handled()
+	# Escape while typing a name only stops the typing.
+	if _set_name.has_focus():
+		_set_name.release_focus()
+		return
 	_close("done")
 
 
 func _build() -> void:
 	# Inventory sits at (0.2, -0.04). gagShopPanel is image_pos (-0.21, 0.18) on that frame.
 	_panel = _image(_PANEL)
+	# The panel stops under the jar and leaves a notch beside the trash can.
+	# This fills it with the panel's own bottom left corner, for the gag sets.
+	_annex = NinePatchRect.new()
+	_annex.texture = _PANEL
+	_annex.region_rect = Rect2(40.0, 214.0, 60.0, 42.0)
+	_annex.patch_margin_left = 12
+	_annex.patch_margin_bottom = 22
+	_annex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_annex)
 	for track in ToonLoadout.TRACK_COUNT:
 		var row := _image(_ROW)
 		row.modulate = ToonLoadout.TRACK_COLORS[track]
@@ -239,8 +278,21 @@ func _build() -> void:
 	add_child(_done)
 	_sign = _image(_SIGN)
 	_title = _label()
-	_save = _shop_button("SAVE\nLOADOUT", _save_loadout)
-	_load = _shop_button("LOAD\nLOADOUT", _load_loadout)
+	_set_back = _shop_button("<", _turn_set.bind(-1))
+	_set_next = _shop_button(">", _turn_set.bind(1))
+	_set_name = LineEdit.new()
+	_set_name.max_length = _SET_NAME_LENGTH
+	_set_name.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_set_name.select_all_on_focus = true
+	_set_name.context_menu_enabled = false
+	_set_name.text_submitted.connect(func(_words: String) -> void: _set_name.release_focus())
+	_set_name.text_changed.connect(func(_words: String) -> void: _fit_set_name())
+	_set_name.focus_exited.connect(_rename_set)
+	add_child(_set_name)
+	_save = _shop_button("", _save_loadout)
+	_load = _shop_button("", _load_loadout)
+	_read_sets()
+	_ask("")
 	_title.text = "Goofy's Gag Shop"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -269,10 +321,15 @@ func _label() -> Label:
 
 
 func _layout() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.23, -0.55, 1.33, 1.0))
 	# storePurchaseActivateButtons parks the inventory at (0.2, -0.04).
 	var shop_x := 0.2
 	var shop_z := -0.04
 	_place(_panel, shop_x - 0.21, shop_z + 0.18, 2.425, 1.2)
+	_annex.scale = _panel.size / _PANEL.get_size()
+	_annex.position = _panel.position + _ANNEX.position * _annex.scale
+	_annex.size = _ANNEX.size
 	_place(_sign, 0.0, 0.83, 1.2917 * 1.2, 0.275 * 1.2)
 	_title.position = _sign.position
 	_title.size = _sign.size
@@ -284,26 +341,33 @@ func _layout() -> void:
 	var status_size := _size(1.2, 0.1)
 	_status.position = _point(shop_x - 0.25, shop_z + 0.625) - status_size * 0.5
 	_status.size = status_size
-	ToonGui.style_label(_status, Color(0.05, 0.14, 0.4), _px_of(0.08), Color(0, 0, 0, 0), 0)
+	_fit_status()
 	_place(_done, shop_x + 0.71, shop_z - 0.045, 0.4125 * 1.04, 0.175 * 1.04)
 	var caption := _done.get_child(0) as Label
 	ToonGui.style_label(caption, Color(0.0, 0.1, 0.7), _px_of(0.05 * 1.04), Color(0, 0, 0, 0), 0)
 	_place(_clock, 1.16, 0.83, 0.7417 * 0.45, 0.7292 * 0.45)
 	_time.position = _clock.position
-	# Under the jellybean jar, on the left of the panel.
-	_place(_save, shop_x - 1.15, shop_z - 0.24, 0.5, 0.16)
-	_place(_load, shop_x - 1.15, shop_z - 0.42, 0.5, 0.16)
+	# Under the jellybean jar, on the filled corner of the panel.
+	_place(_set_back, shop_x - 1.295, shop_z - 0.165, 0.09, 0.09)
+	_place(_set_name, shop_x - 0.985, shop_z - 0.165, 0.5, 0.09)
+	_place(_set_next, shop_x - 0.675, shop_z - 0.165, 0.09, 0.09)
+	_style_set_name()
+	_style_shop_caption(_set_back)
+	_style_shop_caption(_set_next)
+	_place(_save, shop_x - 1.165, shop_z - 0.28, 0.35, 0.125)
+	_place(_load, shop_x - 0.805, shop_z - 0.28, 0.35, 0.125)
 	_style_shop_caption(_save)
 	_style_shop_caption(_load)
 	_time.size = _clock.size
 	_paint_timer()
-	# The trash can is (-0.55, -0.91) on the inventory frame, which is scaled by 0.81.
+	# The original can is (-0.55, -0.91) on the inventory frame, which is scaled
+	# by 0.81. It sits farther right here, to leave room for the gag sets.
 	var frame_x := shop_x - 0.23
 	var frame_z := shop_z + 0.505
 	var frame_scale := 0.81
 	_place(
 		_trash,
-		frame_x + -0.55 * frame_scale,
+		frame_x + -0.335 * frame_scale,
 		frame_z + -0.91 * frame_scale,
 		0.3375 * 0.75 * frame_scale,
 		0.4292 * 0.75 * frame_scale
@@ -425,7 +489,13 @@ func _paint_jar() -> void:
 	ToonGui.style_title(_beans, Color(0.95, 0.95, 0.0), _px_of(0.2))
 
 
+## A set's name can make a message long. It shrinks to stay on the panel.
+func _fit_status() -> void:
+	ToonGui.style_label(_status, Color(0.05, 0.14, 0.4), _fit(_status.text, _size(1.16, 0.1).x, _px_of(0.08)), Color(0, 0, 0, 0), 0)
+
+
 func _show_beans() -> void:
+	_fit_status.call_deferred()
 	if _deleting:
 		_status.text = "Click on a gag to DELETE it."
 		return
@@ -438,9 +508,10 @@ func _show_beans() -> void:
 		_status.text = "You have %d jellybeans to spend" % money
 
 
-func _note(text: String) -> void:
+func _note(text: String, seconds: float = 2.0) -> void:
 	_status.text = text
-	_status_left = 2.0
+	_status_left = seconds
+	_fit_status()
 
 
 func _press(track: int, level: int) -> void:
@@ -504,56 +575,155 @@ func _style_shop_caption(button: TextureButton) -> void:
 	var caption := button.get_child(0) as Label
 	if caption == null:
 		return
-	ToonGui.style_label(caption, Color(0.0, 0.1, 0.7), _px_of(0.042), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(caption, Color(0.0, 0.1, 0.7), _px_of(0.036), Color(0, 0, 0, 0), 0)
+
+
+func _style_set_name() -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(1.0, 1.0, 0.92)
+	box.border_color = Color(0.0, 0.1, 0.7)
+	box.set_border_width_all(maxi(_px_of(0.006) / 4, 1))
+	box.set_corner_radius_all(_px_of(0.02))
+	var edited := box.duplicate() as StyleBoxFlat
+	edited.bg_color = Color(1.0, 0.95, 0.6)
+	_set_name.add_theme_stylebox_override("normal", box)
+	_set_name.add_theme_stylebox_override("focus", edited)
+	_set_name.add_theme_font_override("font", ToonGui.font())
+	_fit_set_name()
+	_set_name.add_theme_color_override("font_color", Color(0.0, 0.1, 0.7))
+	_set_name.add_theme_color_override("caret_color", Color(0.0, 0.1, 0.7))
+	_set_name.add_theme_constant_override("minimum_character_width", 0)
+
+
+## A long name shrinks until it fits its box.
+func _fit_set_name() -> void:
+	_set_name.add_theme_font_size_override("font_size", _fit(_set_name.text, _size(0.46, 0.1).x, _px_of(0.05)))
+
+
+func _fit(words: String, width: float, px: int) -> int:
+	var wide := ToonGui.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+	return px if wide <= width else maxi(int(float(px) * width / wide), 8)
+
+
+## Save and Load ask before they throw something away. The button that was
+## pressed asks, and pressing it again soon means yes.
+func _ask(what: String) -> void:
+	_asking = what
+	_ask_left = 0.0 if what.is_empty() else _ASK_SECONDS
+	(_save.get_child(0) as Label).text = "REPLACE\nIT?" if what == "replace" else "SAVE\nGAG SET"
+	(_load.get_child(0) as Label).text = "TOSS\nEXTRAS?" if what == "toss" else "LOAD\nGAG SET"
+
+
+func _turn_set(step: int) -> void:
+	if _closed:
+		return
+	# Typing ends first, so the new name lands on the set it was typed for.
+	_set_name.release_focus()
+	_set = posmod(_set + step, _SET_COUNT)
+	_write_sets()
+	_show_set()
+
+
+func _show_set() -> void:
+	_ask("")
+	_set_name.text = _set_called(_set)
+	_fit_set_name()
+	var total := _total_of(_gags_of(_set))
+	if total == 0:
+		_note("%s is empty. Save your gags to fill it." % _set_called(_set))
+	elif total == 1:
+		_note("%s has 1 gag." % _set_called(_set))
+	else:
+		_note("%s has %d gags." % [_set_called(_set), total])
+
+
+func _set_called(index: int) -> String:
+	var called := str(_sets[index].get("name", "")).strip_edges()
+	return called if not called.is_empty() else "Set %d" % (index + 1)
+
+
+func _rename_set() -> void:
+	if _closed:
+		return
+	var typed := _set_name.text.strip_edges()
+	if typed != _set_called(_set):
+		_sets[_set]["name"] = typed
+		_write_sets()
+		_note("This set is now called %s." % _set_called(_set))
+	_set_name.text = _set_called(_set)
+	_fit_set_name()
+
+
+func _gags_of(index: int) -> Array:
+	var raw: Variant = _sets[index].get("gags", [])
+	return raw if raw is Array else []
+
+
+## How many of one gag a set holds. A short or broken row counts as none.
+func _wanted(rows: Array, track: int, level: int) -> int:
+	if track >= rows.size() or not (rows[track] is Array):
+		return 0
+	var levels: Array = rows[track]
+	return maxi(int(levels[level]), 0) if level < levels.size() else 0
+
+
+func _total_of(rows: Array) -> int:
+	var total := 0
+	for track in ToonLoadout.TRACK_COUNT:
+		for level in ToonLoadout.LAST_REGULAR + 1:
+			total += _wanted(rows, track, level)
+	return total
 
 
 ## The counts this toon is carrying, for the gags the shop can sell.
 func _save_loadout() -> void:
-	if _closed or loadout == null:
-		return
-	var slot := ToonRoster.selected_index()
-	if slot < 0:
+	if _closed or loadout == null or ToonRoster.selected_index() < 0:
 		return
 	var rows: Array = []
-	var carried := 0
 	for track in ToonLoadout.TRACK_COUNT:
 		var levels: Array = []
 		for level in ToonLoadout.LAST_REGULAR + 1:
-			var owned := loadout.count_of(track, level)
-			levels.append(owned)
-			carried += owned
+			levels.append(loadout.count_of(track, level))
 		rows.append(levels)
-	var book := _read_loadouts()
-	book[str(slot)] = rows
-	_write_loadouts(book)
-	if carried == 0:
-		_note("Saved an empty loadout.")
+	var before := _gags_of(_set)
+	var changed := false
+	for track in ToonLoadout.TRACK_COUNT:
+		for level in ToonLoadout.LAST_REGULAR + 1:
+			changed = changed or _wanted(rows, track, level) != _wanted(before, track, level)
+	if _total_of(before) > 0 and changed and _asking != "replace":
+		_ask("replace")
+		_note("Replace %s with the gags you have now?" % _set_called(_set), _ASK_SECONDS)
+		return
+	_ask("")
+	_sets[_set]["gags"] = rows
+	_write_sets()
+	if _total_of(rows) == 0:
+		_note("%s is empty now." % _set_called(_set))
 	else:
-		_note("Saved the gags you are carrying.")
+		_note("Saved your gags as %s." % _set_called(_set))
 
 
-## Buy back up to the saved counts. Extras you picked up since then stay.
+## Buy back up to the saved counts. Extras you picked up since then stay,
+## unless the pouch is too full for the set and the toon says to toss them.
 func _load_loadout() -> void:
 	if _closed or loadout == null or _deleting:
 		return
-	var slot := ToonRoster.selected_index()
-	var book := _read_loadouts()
-	var raw: Variant = book.get(str(slot), [])
-	if slot < 0 or not (raw is Array) or (raw as Array).is_empty():
-		_note("You have no saved loadout yet.")
+	var rows := _gags_of(_set)
+	if _total_of(rows) == 0:
+		_note("%s is empty. Save your gags to fill it." % _set_called(_set))
 		return
+	if _asking == "toss":
+		_toss_extras(rows, _extras_in_the_way(rows))
+	_ask("")
 	var bought := 0
 	var short_beans := false
 	var short_pouch := false
 	var pocket_full := false
 	var untrained := false
 	var needed := false
-	for track in mini((raw as Array).size(), ToonLoadout.TRACK_COUNT):
-		var levels: Variant = (raw as Array)[track]
-		if not (levels is Array):
-			continue
-		for level in mini((levels as Array).size(), ToonLoadout.LAST_REGULAR + 1):
-			var want := int((levels as Array)[level])
+	for track in ToonLoadout.TRACK_COUNT:
+		for level in ToonLoadout.LAST_REGULAR + 1:
+			var want := _wanted(rows, track, level)
 			while loadout.count_of(track, level) < want:
 				needed = true
 				if _BEANS.pouch() <= 0:
@@ -580,14 +750,18 @@ func _load_loadout() -> void:
 				break
 		if short_beans or short_pouch:
 			break
-	if bought > 0 and short_beans:
+	var extras := _extras_in_the_way(rows) if short_pouch else 0
+	if extras > 0:
+		_ask("toss")
+		_note("Toss %d extra %s to fit the rest of %s?" % [extras, "gag" if extras == 1 else "gags", _set_called(_set)], _ASK_SECONDS)
+	elif bought > 0 and short_beans:
 		_note("Bought %d. You are out of jellybeans." % bought)
 	elif bought > 0 and short_pouch:
 		_note("Bought %d. Your pouch is full." % bought)
 	elif bought == 1:
-		_note("Bought 1 gag from your loadout.")
+		_note("Bought 1 gag from %s." % _set_called(_set))
 	elif bought > 1:
-		_note("Bought %d gags from your loadout." % bought)
+		_note("Bought %d gags from %s." % [bought, _set_called(_set)])
 	elif short_beans:
 		_note("Sorry, you are all out of jellybeans!")
 	elif short_pouch:
@@ -597,27 +771,85 @@ func _load_loadout() -> void:
 	elif untrained:
 		_note("You do not have enough skill for that yet")
 	elif not needed:
-		_note("Your gags already match that loadout.")
+		_note("Your gags already match %s." % _set_called(_set))
 	else:
 		_note("You do not have enough skill for that yet")
 	_refresh()
 
 
+## Gags outside the set that have to go before the rest of it fits. Never more
+## than the toon's jellybeans can fill again.
+func _extras_in_the_way(rows: Array) -> int:
+	var missing := 0
+	var extra := 0
+	var carried := 0
+	for track in ToonLoadout.TRACK_COUNT:
+		for level in ToonLoadout.LAST_REGULAR + 1:
+			var owned := loadout.count_of(track, level)
+			var want := _wanted(rows, track, level)
+			carried += owned
+			extra += maxi(owned - want, 0)
+			if loadout.gag_usable(track, level):
+				missing += maxi(mini(want, loadout.carry_limit(track, level)) - owned, 0)
+	var room := maxi(loadout.max_carry - carried, 0)
+	return clampi(mini(missing, _BEANS.pouch()) - room, 0, extra)
+
+
+## The weakest extras go first.
+func _toss_extras(rows: Array, amount: int) -> void:
+	var left := amount
+	for level in ToonLoadout.LAST_REGULAR + 1:
+		for track in ToonLoadout.TRACK_COUNT:
+			while left > 0 and loadout.count_of(track, level) > _wanted(rows, track, level):
+				if not loadout.toss_gag(track, level):
+					break
+				left -= 1
+
+
+## One toon's sets. The first version kept a single unnamed loadout per slot,
+## and that one becomes the first set.
+func _read_sets() -> void:
+	_sets.clear()
+	for _index in _SET_COUNT:
+		_sets.append({"name": "", "gags": []})
+	_set = 0
+	var raw: Variant = _read_loadouts().get(str(ToonRoster.selected_index()), [])
+	if raw is Array:
+		_sets[0]["gags"] = raw
+	elif raw is Dictionary:
+		var kept: Dictionary = raw
+		# A new toon in this slot does not inherit the last one's sets.
+		if int(kept.get("toon", 0)) == ToonRoster.avatar_id():
+			var rows: Variant = kept.get("sets", [])
+			for index in mini((rows as Array).size() if rows is Array else 0, _SET_COUNT):
+				if rows[index] is Dictionary:
+					_sets[index]["name"] = str(rows[index].get("name", "")).left(_SET_NAME_LENGTH)
+					_sets[index]["gags"] = rows[index].get("gags", [])
+			_set = clampi(int(kept.get("last", 0)), 0, _SET_COUNT - 1)
+	_set_name.text = _set_called(_set)
+	_fit_set_name()
+
+
+func _write_sets() -> void:
+	var slot := ToonRoster.selected_index()
+	if slot < 0:
+		return
+	var book := _read_loadouts()
+	book[str(slot)] = {"toon": ToonRoster.avatar_id(), "last": _set, "sets": _sets}
+	_write_loadouts(book)
+
+
 func _read_loadouts() -> Dictionary:
-	if not FileAccess.file_exists(_LOADOUT_PATH):
+	if not _SAFE.has(_LOADOUT_PATH):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_LOADOUT_PATH))
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_LOADOUT_PATH))
 	if parsed is Dictionary:
 		return parsed
 	return {}
 
 
 func _write_loadouts(book: Dictionary) -> void:
-	var file := FileAccess.open(_LOADOUT_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(book))
-	file.close()
+	_SAFE.write(_LOADOUT_PATH, JSON.stringify(book))
 
 
 func _paint_timer() -> void:
@@ -636,6 +868,7 @@ func _paint_timer() -> void:
 func _close(reason: String) -> void:
 	if _closed:
 		return
+	_set_name.release_focus()
 	_closed = true
 	finished.emit(reason)
 	queue_free()

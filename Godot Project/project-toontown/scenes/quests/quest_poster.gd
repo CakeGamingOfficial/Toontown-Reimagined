@@ -31,6 +31,7 @@ const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 ## QuestPoster colors the picture square. Cog tasks are blue, the trolley is light blue.
 const _BLUE := Color(0.45, 0.45, 0.8)
 const _LIGHT_BLUE := Color(0.42, 0.671, 1.0)
@@ -41,6 +42,7 @@ const _CORP_TINT := Color(0.863, 0.776, 0.769)
 const _SALES_TINT := Color(0.843, 0.745, 0.745)
 const _LEGAL_TINT := Color(0.749, 0.776, 0.824)
 const _MONEY_TINT := Color(0.749, 0.769, 0.749)
+const _BEAN := preload("res://assets/gui/quests/jellybean.png")
 const _SHOPS := "res://assets/interiors/shops/shops.json"
 ## A finished task tints the scroll lightGreen and the headline (0, 0.3, 0).
 const _LIGHT_GREEN := Color(0.784, 1.0, 0.863)
@@ -65,7 +67,14 @@ var _reward_text := ""
 var _choosing := false
 ## QuestBookPoster shrinks the body type. The choice card and the briefing keep the full poster.
 var _journal := false
+## The jellybeans this task pays, on the right side of the scroll.
+var _bean: TextureRect
+var _beans: Label
 var _return: Label
+## The Teleport button and its price. Only the journal offers it.
+var _trip: TextureButton
+var _trip_bean: TextureRect
+var _trip_cost: Label
 var _left_name: Label
 var _right_name: Label
 var _aux: Label
@@ -188,6 +197,17 @@ func _init() -> void:
 	_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_reward.visible = false
+	_bean = TextureRect.new()
+	_bean.texture = _BEAN
+	_bean.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bean.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_bean.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_bean.mouse_filter = MOUSE_FILTER_IGNORE
+	_bean.visible = false
+	add_child(_bean)
+	_beans = _label()
+	_beans.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_beans.visible = false
 	_quest_id = _label()
 	_quest_id.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quest_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -204,6 +224,8 @@ func layout(card: Vector2) -> void:
 	_place_tracking(card)
 	_badge.size = card * Vector2(26.0 / 230.0, 26.0 / 180.0)
 	_place_quest_id(card)
+	_place_beans(card)
+	_place_trip(card)
 	_badge_box.set_corner_radius_all(maxi(int(_badge.size.x * 0.5), 1))
 	_count.position = Vector2.ZERO
 	_count.size = _badge.size
@@ -254,6 +276,7 @@ func layout(card: Vector2) -> void:
 
 
 signal track_pressed(quest_id: int)
+signal trip_pressed
 
 
 ## The Shticker Book page uses QuestBookPoster, which is the same card with smaller type.
@@ -272,6 +295,27 @@ func _info_wrap() -> float:
 ## The journal page can be clicked. Choice cards and the briefing cannot.
 func allow_track() -> void:
 	_trackable = true
+
+
+## The book hands over one of its own buttons, so it matches the other pages.
+func offer_trip(button: TextureButton, cost: int, affordable: bool) -> void:
+	_trip = button
+	_trip.pressed.connect(func() -> void: trip_pressed.emit())
+	add_child(_trip)
+	_trip_bean = TextureRect.new()
+	_trip_bean.texture = _BEAN
+	_trip_bean.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_trip_bean.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_trip_bean.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_trip_bean.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_trip_bean)
+	_trip_cost = _label()
+	_trip_cost.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_trip_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_trip_cost.text = "-%d" % cost
+	if not affordable:
+		for part: CanvasItem in [_trip, _trip_bean, _trip_cost]:
+			part.modulate = Color(1, 1, 1, 0.55)
 
 
 func show_tracked(on: bool) -> void:
@@ -299,6 +343,10 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_quest_id.visible = quest_id > 0
 	_reward_text = String(task.get("reward_line", ""))
 	_reward.text = _reward_text
+	var beans := int(task.get("bonus_beans", 0))
+	_beans.text = str(beans)
+	_beans.visible = beans > 0
+	_bean.visible = beans > 0
 	_complete = bool(task.get("ready", false))
 	var goal := int(task.get("goal", 1))
 	var done := mini(maxi(int(task.get("progress", 0)), 0), goal)
@@ -544,6 +592,8 @@ func _dept_icon(dept: String) -> Texture2D:
 		return _LEGAL
 	if dept == "m":
 		return _MONEY
+	if dept == "p":
+		return _PROTO
 	return _COG
 
 
@@ -981,6 +1031,39 @@ func _place_quest_id(card: Vector2) -> void:
 	if _quest_id.visible:
 		badge_x = (origin.x + text_w + card.x * (6.0 / 230.0)) / card.x
 	_badge.position = Vector2(card.x * badge_x, card.y * (28.0 / 180.0))
+
+
+## The jellybean and its number stand in the empty strip to the right of the
+## pictures. The widest card, with two pictures, ends just short of it.
+func _place_beans(card: Vector2) -> void:
+	var middle := card.x * 0.882
+	var icon := Vector2(card.x * 0.115, card.y * 0.125)
+	_bean.position = Vector2(middle - icon.x * 0.5, card.y * 0.215)
+	_bean.size = icon
+	var px := maxi(int(card.y * 0.038 / 0.58), 9)
+	ToonGui.style_label(_beans, _INK, px, Color(0, 0, 0, 0), 0)
+	_beans.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_beans.position = Vector2(middle - card.x * 0.08, card.y * 0.335)
+	_beans.size = Vector2(card.x * 0.16, float(px) * 1.4)
+
+
+## Under the task's own jellybeans, in the empty strip beside the location.
+func _place_trip(card: Vector2) -> void:
+	if _trip == null:
+		return
+	var middle := card.x * 0.855
+	_trip.size = Vector2(card.x * 0.2, card.y * 0.095)
+	_trip.position = Vector2(middle - _trip.size.x * 0.5, card.y * 0.585)
+	ToonGui.pill_fit(_trip)
+	var px := maxi(int(card.y * 0.034 / 0.58), 8)
+	ToonGui.style_label(_trip.get_child(0) as Label, Color(0.12, 0.12, 0.14), px, Color(0, 0, 0, 0), 0)
+	var icon := Vector2(card.x * 0.06, card.y * 0.07)
+	_trip_bean.size = icon
+	_trip_bean.position = Vector2(middle - icon.x - card.x * 0.005, card.y * 0.69)
+	ToonGui.style_label(_trip_cost, _INK, px, Color(0, 0, 0, 0), 0)
+	_trip_cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_trip_cost.position = Vector2(middle + card.x * 0.005, card.y * 0.69)
+	_trip_cost.size = Vector2(card.x * 0.1, icon.y)
 
 
 func _place_tracking(card: Vector2) -> void:

@@ -39,6 +39,10 @@ const _ZONE_BY_SCENE: Dictionary = {
 	"res://scenes/streets/maple_street.tscn": 5728,
 	"res://scenes/streets/oak_street.tscn": 5802,
 	"res://scenes/playgrounds/donalds_dreamland.tscn": 9505,
+	"res://scenes/playgrounds/funny_farm.tscn": 7520,
+	"res://scenes/streets/barnyard_boulevard.tscn": 7180,
+	"res://scenes/streets/haywire_highway.tscn": 7280,
+	"res://scenes/streets/pitchfork_place.tscn": 7380,
 	"res://scenes/streets/lullaby_lane.tscn": 9652,
 	"res://scenes/streets/pajama_place.tscn": 9756,
 }
@@ -66,6 +70,10 @@ const _DOOR_COLOR: Dictionary = {
 	5728: Color(1.0, 1.0, 0.7),
 	5802: Color(0.8, 0.5, 0.3),
 	9505: Color(1.0, 1.0, 0.7),
+	7520: Color(0.86, 0.22, 0.16),
+	7180: Color(0.86, 0.22, 0.16),
+	7280: Color(0.36, 0.56, 0.84),
+	7380: Color(0.36, 0.56, 0.84),
 	9652: Color(0.8, 0.5, 0.3),
 	9756: Color(0.8, 0.5, 0.3),
 }
@@ -170,7 +178,7 @@ static func interior_lineup_point(host: Node, index: int) -> Vector3:
 
 static func outside_drop(building: Node3D, index: int) -> Dictionary:
 	var origin := _find_exact(building, "door_origin_%d" % index)
-	var point := _approach(building, index, 8.0)
+	var point := _approach(building, index, float(building.get_meta("hq_reach", 8.0)))
 	var heading := 0.0
 	if origin != null:
 		heading = _heading(point - origin.global_position)
@@ -319,13 +327,34 @@ static func _find_starting(node: Node, prefix: String) -> Node3D:
 	return null
 
 
+# Door lookups run every frame while you walk around a playground, and each
+# one used to search the whole building. Remember what was found and only
+# search again if that node is gone or has moved out of the building.
+static var _found: Dictionary = {}
+
+
 static func _find_exact(node: Node, wanted: String) -> Node3D:
 	if node == null:
 		return null
+	var key := "%d:%s" % [node.get_instance_id(), wanted]
+	var known: Variant = _found.get(key)
+	if known != null and is_instance_valid(known):
+		var hit := known as Node3D
+		if hit != null and str(hit.name) == wanted and (hit == node or node.is_ancestor_of(hit)):
+			return hit
+	var result := _search_exact(node, wanted)
+	if result != null:
+		if _found.size() > 512:
+			_found.clear()
+		_found[key] = result
+	return result
+
+
+static func _search_exact(node: Node, wanted: String) -> Node3D:
 	if node is Node3D and str(node.name) == wanted:
 		return node as Node3D
 	for child in node.get_children():
-		var found := _find_exact(child, wanted)
+		var found := _search_exact(child, wanted)
 		if found != null:
 			return found
 	return null
