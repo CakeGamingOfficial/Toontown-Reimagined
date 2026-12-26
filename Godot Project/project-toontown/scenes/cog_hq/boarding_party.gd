@@ -82,11 +82,11 @@ const _ZONES := {
 	},
 	"protobot_yard.tscn": {
 		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,
-		"ride": "protobot_blueprint.tscn",
-		"names": ["Blueprint Hall"],
-		"laff": [0],
-		"lets": ["Let's go to Blueprint Hall."],
-		"going": ["We're going to Blueprint Hall."],
+		"ride": ["protobot_blueprint.tscn", "protobot_works.tscn"],
+		"names": ["Blueprint Hall", "Prototype Works"],
+		"laff": [0, 0],
+		"lets": ["Let's go to Blueprint Hall.", "Let's go to Prototype Works."],
+		"going": ["We're going to Blueprint Hall.", "We're going to Prototype Works."],
 	},
 	"bossbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 0,
@@ -190,7 +190,8 @@ static func allow_scene(path: String) -> bool:
 	if not has_active_group():
 		return true
 	var info := zone_info(String(my_group().get("zone", "")))
-	return path.get_file() == String(info.get("ride", ""))
+	var ride: Variant = info.get("ride", "")
+	return (ride as Array).has(path.get_file()) if ride is Array else path.get_file() == String(ride)
 
 
 static func warn_leave() -> void:

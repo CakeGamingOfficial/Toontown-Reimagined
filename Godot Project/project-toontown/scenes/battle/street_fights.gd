@@ -798,7 +798,7 @@ func _credit_mult(fight: Dictionary) -> float:
 	elif String(facility.get("kind", "")) == "course":
 		mult *= 2.0 + float(facility["which"]) * 0.5
 	elif String(facility.get("kind", "")) == "blueprint":
-		mult *= 2.0
+		mult *= 2.0 + float(facility["which"]) * 0.5
 	return mult
 
 

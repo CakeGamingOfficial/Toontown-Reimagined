@@ -14,12 +14,15 @@ const _THUD_SFX := "res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg"
 const _YARD := "res://scenes/cog_hq/protobot_yard.tscn"
 const _LOBBY := "res://scenes/cog_hq/protobot_lobby.tscn"
 const _BLUEPRINT := "res://scenes/cog_hq/protobot_blueprint.tscn"
+const _WORKS := "res://scenes/cog_hq/protobot_works.tscn"
 ## Where a toon stands after each door, and the way they face.
 const _ARRIVE := {
 	"lobby in": [_LOBBY, Vector3(0.0, 0.35, 38.0), 0.0],
 	"lobby out": [_YARD, Vector3(0.0, 0.35, -123.0), 180.0],
 	"hall in": [_BLUEPRINT, Vector3(0.0, 0.35, -12.0), 0.0],
 	"hall out": [_YARD, Vector3(112.0, 0.35, 60.0), 90.0],
+	"works in": [_WORKS, Vector3(0.0, 0.35, -12.0), 0.0],
+	"works out": [_YARD, Vector3(-112.0, 0.35, -70.0), -90.0],
 }
 
 ## The door a toon is on their way through, or empty. PlaygroundToon reads it.

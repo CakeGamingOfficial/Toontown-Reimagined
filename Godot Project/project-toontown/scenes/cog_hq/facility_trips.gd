@@ -1,7 +1,7 @@
 extends Node
 
 ## One trip per group for the Cashbot Mints, the D.A. Offices, the Bossbot golf
-## courses, Blueprint Hall and the four boss fights. The district server keeps who is riding, the Cogs on each floor
+## courses, the Protobot buildings and the four boss fights. The district server keeps who is riding, the Cogs on each floor
 ## and the puzzles that are finished. Two groups never share Cogs. The Sellbot
 ## Factory keeps its own the same way, in factory_board.gd.
 ##
@@ -19,6 +19,8 @@ const KINDS := {
 	"ceo": {"slug": "bossbot_ceo", "lobby": "bossbot_lobby.tscn"},
 }
 const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo"]
+## The buildings in Protobot HQ, in the order the doors count them.
+const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn"]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
@@ -115,8 +117,8 @@ static func _at(file: String) -> Dictionary:
 			"layout": int(run.get("layout")),
 			"floor": int(run.get("floor")),
 		}
-	if file == "protobot_blueprint.tscn":
-		return {"kind": "blueprint", "which": 0, "layout": 0, "floor": 0}
+	if PROTO_HALLS.has(file):
+		return {"kind": "blueprint", "which": PROTO_HALLS.find(file), "layout": 0, "floor": 0}
 	var boss := kind_of(file.get_basename())
 	if BOSSES.has(boss):
 		return {"kind": boss, "which": 0, "layout": 0, "floor": 0}
@@ -552,7 +554,7 @@ func _publish_marks(named: String) -> void:
 func _layouts(kind: String, which: int) -> Array[int]:
 	var found: Array[int] = []
 	if BOSSES.has(kind) or kind == "blueprint":
-		if which == 0:
+		if which == 0 or (kind == "blueprint" and which > 0 and which < PROTO_HALLS.size()):
 			found.append(0)
 	elif kind == "mint":
 		if which in [12500, 12600, 12700]:
@@ -584,7 +586,7 @@ func _roll(trip: Dictionary, floor_num: int) -> Array:
 	if kind == "mint":
 		made = get_node("../MintBoard").call("roll", int(trip["which"]), int(trip["layout"]), toons)
 	elif kind == "blueprint":
-		made = _PROTOBOTS.roll(toons)
+		made = _PROTOBOTS.roll(toons, int(trip["which"]))
 	else:
 		made = get_node("../OfficeBoard" if kind == "office" else "../CourseBoard").call("roll", _plan(kind, int(trip["which"]), int(trip["layout"]), floor_num), toons)
 	for row: Dictionary in made:

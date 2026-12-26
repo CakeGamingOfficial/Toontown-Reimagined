@@ -1,22 +1,14 @@
-extends "res://scenes/cog_hq/protobot_place.gd"
+extends "res://scenes/cog_hq/protobot_rooms.gd"
 
 ## Blueprint Hall, zone 14200: five rooms in a row, from the front desk to the
 ## Head Drafter. A door lifts when the Cogs before it are beaten, or when a toon
 ## walks up if there are none. Half of the place is still only a drawing: in the
 ## drafting room the crossed squares are built and the dashed ones are not.
 
-const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
-const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _PLAN := "res://assets/cog_hq/protobot/proto_hall.json"
-const _TANK := preload("res://assets/cogs/bosses/gag_tank.glb")
 const _BUILT := preload("res://assets/cog_hq/protobot/proto_hall_solid.png")
 const _DRAWN := preload("res://assets/cog_hq/protobot/proto_hall_dash.png")
 const _STAMP_SFX := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
-const _PALE := Color(0.8, 0.92, 1.0)
-const _HIGH := 11.7
-## Where each door stands, and which group of Cogs keeps it shut. -1 is nobody.
-const _GATES: Array[Vector2i] = [Vector2i(-2, -2), Vector2i(62, 0), Vector2i(146, -1), Vector2i(230, -1), Vector2i(304, 1)]
-const _FRONT: Array[Dictionary] = [{"at": Vector3(0, 0, 0), "out": Vector3(0, 1, 0), "wide": 14.0}]
 const _NAMES: PackedStringArray = ["WAY OUT", "DRAFTING ROOM", "PRINT ROOM", "ARCHIVE", "HEAD DRAFTER"]
 const _BACKS: PackedStringArray = ["MIND THE GAPS", "NOW PRINTING", "QUIET PLEASE", "KNOCK FIRST"]
 const _COLS := 7
@@ -33,29 +25,29 @@ const _STAMP_TURN := 3.6
 const _ROLL_TURN := 7.5
 const _ROLL_FAR := 10.5
 const _ROLL_ROOM := 4.1
-const _BARRELS: Array[Dictionary] = [
-	{"kind": "healBarrel", "at": Vector3(24.5, 186.5, 0), "grab": 25, "track": 0, "level": 0},
-	{"kind": "gagBarrel", "at": Vector3(24.5, 193.5, 0), "grab": 5, "track": 4, "level": 3},
-	{"kind": "gagBarrel", "at": Vector3(18.5, 193.5, 0), "grab": 5, "track": 5, "level": 3},
-]
 
-var _bodies: Array[StaticBody3D] = []
 var _squares: Array[Dictionary] = []
 var _stamps: Array[Node3D] = []
 var _rolls: Array[Node3D] = []
 var _drums: Array[AnimatableBody3D] = []
-var _barrels: Array[Node3D] = []
 var _down: Array[bool] = [false, false, false, false, false, false]
 
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
+	_gates = [Vector2i(-2, NOBODY), Vector2i(62, 0), Vector2i(146, NOBODY), Vector2i(230, NOBODY), Vector2i(304, 1)]
+	_stock = [
+		{"kind": "healBarrel", "at": Vector3(24.5, 186.5, 0), "grab": 25, "track": 0, "level": 0},
+		{"kind": "gagBarrel", "at": Vector3(24.5, 193.5, 0), "grab": 5, "track": 4, "level": 3},
+		{"kind": "gagBarrel", "at": Vector3(18.5, 193.5, 0), "grab": 5, "track": 5, "level": 3},
+	]
+	_way_out = "hall out"
 	_use_painted_light()
 	_block(_PLAN)
-	_signs()
-	for index: int in _GATES.size():
-		_bodies.append(_wall(Vector3(14, 12, 2), Vector3(0, 6, -float(_GATES[index].x))))
+	_name_gates(_NAMES, _BACKS)
+	_letter("PLEASE TAKE A NUMBER", Vector3(14.5, 31, 2.0), Vector3(-1, 0, 0), Vector2(18, 1.2))
+	_shut_gates()
 	_draw_floor()
 	for index: int in 6:
 		_stamps.append(_part("Stamp%d" % (index + 1)))
@@ -65,17 +57,6 @@ func _ready() -> void:
 	_place_barrels()
 	if trip == "hall in":
 		_lift("Gate0", _HIGH, false)
-
-
-func _signs() -> void:
-	var south := Vector3(0, -1, 0)
-	var north := Vector3(0, 1, 0)
-	_letter(_NAMES[0], Vector3(0, 1.1, 15.6), north, Vector2(20, 1.9))
-	for index: int in range(1, _GATES.size()):
-		var y := float(_GATES[index].x)
-		_letter(_NAMES[index], Vector3(0, y - 3.1, 15.6), south, Vector2(23, 1.9))
-		_letter(_BACKS[index - 1], Vector3(0, y + 3.1, 15.6), north, Vector2(23, 1.9), _PALE)
-	_letter("PLEASE TAKE A NUMBER", Vector3(14.5, 31, 2.0), Vector3(-1, 0, 0), Vector2(18, 1.2))
 
 
 func _physics_process(_delta: float) -> void:
@@ -98,49 +79,7 @@ func _physics_process(_delta: float) -> void:
 	if here.y < -5.0:
 		_climb_out(toon, body)
 	elif _door_at(_FRONT) == 0:
-		_go_through("Gate0", _HIGH, "hall out")
-
-
-## The Head Drafter is beaten and the cards are closed.
-func win_leave() -> void:
-	if _leaving:
-		return
-	_leaving = true
-	trip = "hall out"
-	ToonLoading.change_to(_YARD)
-
-
-# Doors
-
-
-func _run_gates(north: float) -> void:
-	var cogs := get_parent().get_node_or_null("StreetSuits")
-	for index: int in range(1, _GATES.size()):
-		if _bodies[index] == null:
-			continue
-		var gate := _GATES[index]
-		if gate.y < 0:
-			if absf(north - float(gate.x)) > 16.0:
-				continue
-		elif cogs == null or not bool(cogs.call("group_clear", gate.y)):
-			continue
-		_bodies[index].queue_free()
-		_bodies[index] = null
-		_lift("Gate%d" % index, _HIGH, true)
-
-
-func _wall(size: Vector3, at: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var box := BoxShape3D.new()
-	box.size = size
-	var shape := CollisionShape3D.new()
-	shape.shape = box
-	body.add_child(shape)
-	body.position = at
-	add_child(body)
-	return body
+		_go_through("Gate0", _HIGH, _way_out)
 
 
 # The drafting room
@@ -236,12 +175,6 @@ func _climb_out(toon: Node, body: CharacterBody3D) -> void:
 	toon.call("visit_friend", _LEDGE, 0.0)
 
 
-func _hurt(toon: Node, amount: int) -> void:
-	var laff: Vector2i = toon.call("battle_hp")
-	if laff.x > 1:
-		toon.call("squish", mini(amount, laff.x - 1))
-
-
 # The print room
 
 
@@ -300,11 +233,6 @@ func _drum() -> AnimatableBody3D:
 	return body
 
 
-func _toon_north() -> float:
-	var body := get_parent().get_node_or_null("Player") as Node3D
-	return -body.global_position.z if body != null else -100.0
-
-
 func _check_press(toon: Node, here: Vector3) -> void:
 	var north := -here.z
 	if north < 150.0 or north > 226.0:
@@ -317,35 +245,3 @@ func _check_press(toon: Node, here: Vector3) -> void:
 		if roll != null and here.y < 5.0 and absf(here.x - roll.position.x) < 6.6 and absf(north - roll.position.y) < 4.6:
 			_hurt(toon, _PRESS_HURT)
 			return
-
-
-func _place_barrels() -> void:
-	var floor_node := _part("floor")
-	if floor_node == null:
-		return
-	for spec: Dictionary in _BARRELS:
-		var tank := _TANK.instantiate() as Node3D
-		tank.name = "HallBarrel"
-		floor_node.add_child(tank)
-		tank.position = spec["at"]
-		tank.rotation.z = -PI * 0.5
-		tank.scale = Vector3.ONE * 0.5
-		tank.set_meta("spec", spec)
-		_LABEL.dress(tank, String(spec["kind"]), int(spec["track"]), int(spec["level"]))
-		_barrels.append(tank)
-
-
-## Every toon in the group can empty each barrel once, like in the other places.
-func _check_barrels(toon: Node, here: Vector3) -> void:
-	for tank: Node3D in _barrels:
-		if not tank.visible or tank.global_position.distance_to(here) > 3.0:
-			continue
-		tank.visible = false
-		var spec: Dictionary = tank.get_meta("spec")
-		if String(spec["kind"]) == "healBarrel":
-			toon.call("heal", int(spec["grab"]))
-			continue
-		var loadout: ToonLoadout = toon.call("battle_loadout")
-		for _grab: int in int(spec["grab"]):
-			if loadout == null or int(loadout.purchase(int(spec["track"]), int(spec["level"]))) <= 0:
-				break

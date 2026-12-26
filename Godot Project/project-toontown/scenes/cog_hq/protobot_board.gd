@@ -1,55 +1,72 @@
 extends RefCounted
 
-## The Cogs waiting in Blueprint Hall. facility_trips.gd keeps them. Each group
-## is one fight, all different: the front desk, the archive and the Head Drafter's office.
+## The Cogs waiting in Blueprint Hall and Prototype Works. facility_trips.gd keeps
+## them. Each group is one fight of Cogs as different as can be, and the last has the boss.
 
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
-const _BOSS_SIZE := 2.0
 ## [level, across, north] for each Cog. The first one of the last group is the boss.
 const _GROUPS: Array = [
-	[[8, -5.0, 37.0], [9, 0.0, 39.0], [8, 5.0, 37.0]],
-	[[9, -5.0, 276.0], [10, 0.0, 278.0], [9, 5.0, 276.0]],
-	[[12, 0.0, 349.0], [10, -7.0, 346.0], [10, 7.0, 346.0], [10, 11.0, 342.0]],
+	[
+		[[8, -5.0, 37.0], [9, 0.0, 39.0], [8, 5.0, 37.0]],
+		[[9, -5.0, 276.0], [10, 0.0, 278.0], [9, 5.0, 276.0]],
+		[[12, 0.0, 349.0], [10, -7.0, 346.0], [10, 7.0, 346.0], [10, 11.0, 342.0]],
+	],
+	[
+		[[9, -5.0, 39.0], [10, 0.0, 41.0], [9, 5.0, 39.0]],
+		[[10, -7.5, 270.0], [11, -2.5, 272.0], [11, 2.5, 272.0], [10, 7.5, 270.0]],
+		[[13, 0.0, 491.0], [11, -7.0, 488.0], [11, 7.0, 488.0], [11, 11.0, 484.0]],
+	],
+]
+## Which Cog the boss of each place is, their own name, and how much too big they are.
+const _BOSSES: Array[Dictionary] = [
+	{"code": "rd", "name": "Head Drafter", "size": 2.0, "revives": 0},
+	{"code": "te", "name": "Works Manager", "size": 2.3, "revives": 1},
 ]
 
 
-static func roll(toons: int) -> Array:
+static func roll(toons: int, which: int = 0) -> Array:
+	var groups: Array = _GROUPS[clampi(which, 0, _GROUPS.size() - 1)]
+	var leader: Dictionary = _BOSSES[clampi(which, 0, _BOSSES.size() - 1)]
 	var protobots: Array[Dictionary] = []
 	for row: Dictionary in CogCatalog.cog_rows():
 		if String(row.get("dept", "")) == "p":
 			protobots.append(row)
 	var made: Array = []
-	for cell: int in _GROUPS.size():
+	for cell: int in groups.size():
 		var used: PackedStringArray = []
-		for index: int in (_GROUPS[cell] as Array).size():
-			var plan: Array = _GROUPS[cell][index]
+		for index: int in (groups[cell] as Array).size():
+			var plan: Array = groups[cell][index]
 			var level := int(plan[0])
-			var boss := cell == _GROUPS.size() - 1 and index == 0
+			var boss := cell == groups.size() - 1 and index == 0
 			var able: Array[Dictionary] = []
+			var again: Array[Dictionary] = []
 			for row: Dictionary in protobots:
 				var rank := int(row.get("type", 1))
-				if used.has(String(row["code"])):
-					continue
-				if (boss and rank == 1) or (not boss and level >= rank and level <= rank + 4):
-					able.append(row)
+				if (boss and String(row["code"]) == String(leader["code"])) or (not boss and level >= rank and level <= rank + 4):
+					(again if used.has(String(row["code"])) else able).append(row)
+			# Few Protobots get as high as the last rooms ask, so one may come twice.
+			if able.is_empty():
+				able = again
 			if able.is_empty():
 				continue
 			var pick: Dictionary = able.pick_random()
 			used.append(String(pick["code"]))
-			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": _suit(pick, _SCALE.level(level, toons), plan, cell, boss)})
+			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})})
 	return made
 
 
-static func _suit(row: Dictionary, level: int, plan: Array, cell: int, boss: bool) -> Dictionary:
+static func _suit(row: Dictionary, level: int, plan: Array, cell: int, leader: Dictionary) -> Dictionary:
 	var suit := {
 		"code": String(row["code"]), "name": String(row["name"]), "dept": "p", "body": String(row["body"]),
 		"height": float(row["height"]), "head_tall": float(row.get("head_tall", 0.0)),
 		"level": level, "cell": cell, "pos": [float(plan[1]), 0.0, -float(plan[2])],
 	}
-	if boss:
+	if not leader.is_empty():
+		var size := float(leader["size"])
 		suit["boss"] = 1
-		suit["name"] = "Head Drafter"
-		suit["size"] = _BOSS_SIZE
-		suit["height"] = float(row["height"]) * _BOSS_SIZE
-		suit["head_tall"] = float(row.get("head_tall", 0.0)) * _BOSS_SIZE
+		suit["name"] = String(leader["name"])
+		suit["revives"] = int(leader["revives"])
+		suit["size"] = size
+		suit["height"] = float(row["height"]) * size
+		suit["head_tall"] = float(row.get("head_tall", 0.0)) * size
 	return suit

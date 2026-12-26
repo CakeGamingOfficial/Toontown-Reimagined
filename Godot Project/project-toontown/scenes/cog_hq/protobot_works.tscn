@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/cog_hq/protobot/proto_works.glb" id="1_geom"]
+[ext_resource type="Script" path="res://scenes/cog_hq/protobot_works.gd" id="2_yard"]
+[ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
+[ext_resource type="Script" uid="uid://dlu3viftn06q5" path="res://scenes/playgrounds/neighborhood.gd" id="4_hood"]
+
+[sub_resource type="Environment" id="Environment_day"]
+background_mode = 1
+background_color = Color(0.28, 0.32, 0.38, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+
+[node name="ProtobotWorks" type="Node3D"]
+script = ExtResource("4_hood")
+music_path = "res://assets/cog_hq/audio/CHQ_FACT_bg.ogg"
+sky_kind = "cog"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_day")
+
+[node name="Geometry" parent="." instance=ExtResource("1_geom")]
+script = ExtResource("2_yard")
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 18)
+current = true
+script = ExtResource("3_fly")

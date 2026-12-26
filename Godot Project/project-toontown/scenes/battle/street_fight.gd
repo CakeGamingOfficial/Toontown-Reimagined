@@ -2534,7 +2534,7 @@ func _take_spoils(fight: Dictionary, spoils: Array) -> void:
 		"course":
 			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
 		"blueprint":
-			DisguisePage.recover_merits(spoils, 2.0, [0, 0, 0, 0, 8 if bosses else 0])
+			DisguisePage.recover_merits(spoils, 2.0 + float(which) * 0.5, [0, 0, 0, 0, ([8, 14] as Array[int])[clampi(which, 0, 1)] if bosses else 0])
 
 
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
@@ -2569,7 +2569,8 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != hall_key:
 			_factory_key = hall_key
 			leaving = true
-			DisguisePage.grant_protobot(1)
+			# One suit part in Blueprint Hall, two in Prototype Works.
+			DisguisePage.grant_protobot(1 + int((fight.get("facility", {}) as Dictionary).get("which", 0)))
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
 		if _mint_key != mint_key:
