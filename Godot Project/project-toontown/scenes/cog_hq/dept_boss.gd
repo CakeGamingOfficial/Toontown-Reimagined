@@ -210,7 +210,17 @@ func _ready() -> void:
 	_go("intro")
 
 
+## A boss splits the group into two battles. The end card counts both of them.
+func _keep_score() -> void:
+	for round_number: int in [1, 2, 3]:
+		for side: String in ["a", "b"]:
+			var slug := _group_slug("boss_%s_%d_%s" % [_kind, round_number, side])
+			var rows: Array = ToonNet.latest("fights:%d:%s" % [ToonNet.district_id(), slug]).get("rows", [])
+			_SUMMARY.take(rows)
+
+
 func _process(delta: float) -> void:
+	_keep_score()
 	_join_group(delta)
 	_follow_phase()
 	_keep_toon_camera()
