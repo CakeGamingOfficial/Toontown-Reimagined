@@ -1028,9 +1028,7 @@ func _pick_track(record: Dictionary, track: String) -> Dictionary:
 		return {}
 	var level := int(cog.get("level", 1))
 	var catalog: Array = record.get("catalog", [])
-	var dept := StreetSuits.DEPTS.find(track)
-	if dept < 0:
-		dept = 0
+	var dept := StreetSuits.dept_row(track)
 	var cog_type := int(cog.get("type", level))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
@@ -1374,6 +1372,7 @@ func _pick(record: Dictionary) -> Dictionary:
 	var source: Dictionary = catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
+	cog = StreetSuits.roll_proto(cog, String(record.get("slug", "")), catalog)
 	return StreetSuits.invade(cog, int(record.get("district", 1)), catalog)
 
 
@@ -1388,9 +1387,7 @@ func _pick_planned(record: Dictionary, plan: Dictionary) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := _DEPTS.find(String(plan.get("track", "c")))
-	if dept < 0:
-		dept = 0
+	var dept := StreetSuits.dept_row(String(plan.get("track", "c")))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
 		return {}

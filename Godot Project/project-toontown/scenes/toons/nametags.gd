@@ -264,6 +264,8 @@ func place() -> void:
 		var now := actor.global_transform.basis.get_scale().y
 		if born > 0.05 and now > 0.001:
 			lift *= now / born
+		if actor.has_method("head_top"):
+			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
 		var point := actor.global_position + Vector3(0.0, lift, 0.0)
 		if occlude.is_valid() and bool(occlude.call(actor, point)):
 			label.visible = false

@@ -6,7 +6,7 @@ extends Control
 ## ToonTask that sends you to a building on this street, or a finished task
 ## you turn in at Toon HQ. A department icon marks a cog building that is
 ## standing on this street. The gray card is SuitHoodInfo's four department
-## percentages: Bossbot, Lawbot, Cashbot, Sellbot.
+## percentages, Bossbot, Lawbot, Cashbot, Sellbot, plus the Protobots' share.
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
@@ -17,6 +17,7 @@ const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 
 const _DIR := "res://assets/gui/questmap/"
 const _INK := Color(0.2, 0.2, 0.2, 1.0)
@@ -244,9 +245,9 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_plate.add_child(_name_label)
 	_name_plate.visible = _name_label.text != ""
-	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES]
-	var rates := _ints(_SUIT, zone)
-	for index in 4:
+	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES, _PROTO]
+	var rates := _with_protos(_ints(_SUIT, zone), zone)
+	for index in icons.size():
 		var icon := TextureRect.new()
 		icon.texture = icons[index]
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -263,7 +264,7 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 		percent.text = "%d%%" % rate
 		_cog.add_child(percent)
 		_percents.append(percent)
-	_cog.visible = rates.size() == 4
+	_cog.visible = rates.size() == icons.size()
 	_arrow = TextureRect.new()
 	_arrow.texture = arrow
 	_arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -506,6 +507,28 @@ func _layout() -> void:
 		index += 1
 
 
+## The four departments share what the Protobots leave, and the card adds up
+## to 100.
+func _with_protos(rates: Array[int], zone: int) -> Array[int]:
+	var share := int(StreetSuits.PROTO_SHARE.get(StreetSuits.ZONE_SLUG.get(zone, ""), 0))
+	var shown: Array[int] = []
+	var left := 100 - share
+	var total := 0
+	for rate in rates:
+		shown.append(int(rate * (100 - share) / 100.0))
+		total += shown[-1]
+	# Hand the rounded-off points to whoever lost the most.
+	while rates.size() > 0 and total < left:
+		var best := 0
+		for index in rates.size():
+			if rates[index] * (100 - share) / 100.0 - shown[index] > rates[best] * (100 - share) / 100.0 - shown[best]:
+				best = index
+		shown[best] += 1
+		total += 1
+	shown.append(share)
+	return shown
+
+
 func _layout_name() -> void:
 	if _name_plate == null:
 		return
@@ -528,12 +551,13 @@ func _layout_cogs() -> void:
 	var span := _cog.size
 	var icon_px := span.y * 0.4
 	var font_px := maxi(int(span.y * 0.36), 8)
-	# Label spots inside the 6 by 2 card: Bossbot, Lawbot, Cashbot, Sellbot.
+	# Label spots inside the 6 by 2 card: Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
 	var spots: Array[Vector2] = [
-		Vector2(0.133, 0.25),
-		Vector2(0.133, 0.75),
-		Vector2(0.633, 0.25),
-		Vector2(0.633, 0.75),
+		Vector2(0.04, 0.25),
+		Vector2(0.04, 0.75),
+		Vector2(0.365, 0.25),
+		Vector2(0.365, 0.75),
+		Vector2(0.69, 0.5),
 	]
 	for index in _icons.size():
 		var origin := Vector2(spots[index].x * span.x, spots[index].y * span.y)

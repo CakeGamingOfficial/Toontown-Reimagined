@@ -112,8 +112,8 @@ const _HOLIDAY_LINES := {
 	200: ["Double Jellybeans have begun!", "Double Jellybeans have ended!"],
 }
 
-const _DEPT_NAME := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot"}
-const _DEPT_PLURAL := {"c": "Bossbots", "l": "Lawbots", "m": "Cashbots", "s": "Sellbots"}
+const _DEPT_NAME := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
+const _DEPT_PLURAL := {"c": "Bossbots", "l": "Lawbots", "m": "Cashbots", "s": "Sellbots", "p": "Protobots"}
 
 ## Godot weekday, Sunday = 0. Monday Grand Prix, Wednesday Fish Bingo,
 ## Thursday Trolley Tracks, Saturday Silly Saturdays.
@@ -337,17 +337,16 @@ static func invasion_sig(district: int) -> String:
 
 ## The department a Cog building shows and is taken as during this invasion.
 ## Empty when the invasion does not force one, such as a Skelecog invasion.
+## Protobots have no building of their own, so buildings keep their department.
 static func building_track(district: int) -> String:
 	var plan := plan_for(district)
 	if plan.is_empty():
 		return ""
 	var dept := String(plan.get("dept", ""))
-	if dept != "":
-		return dept
 	var code := String(plan.get("code", ""))
-	if code == "":
-		return ""
-	return _dept_of(code)
+	if dept == "" and code != "":
+		dept = _dept_of(code)
+	return "" if dept == "p" else dept
 
 
 const COUNTY := "Corporate County"
@@ -549,7 +548,7 @@ static func _invasion_pool() -> Array:
 		{"skeleton": false, "laser": false, "revives": false, "waiter": true, "rarity": 2},
 		{"skeleton": false, "laser": false, "revives": true, "waiter": true, "rarity": 1},
 	]
-	for dept in ["s", "m", "l", "c"]:
+	for dept in ["s", "m", "l", "c", "p"]:
 		_add_spawn_rows(dept, "", "", _DEPT_BASE, suits)
 	for item in _cog_rows:
 		if not item is Dictionary:
@@ -581,7 +580,7 @@ static func _fill_tuned_pool(tuned: Dictionary) -> void:
 			suits.append(suit)
 	if suits.is_empty():
 		return
-	for dept in ["s", "m", "l", "c"]:
+	for dept in ["s", "m", "l", "c", "p"]:
 		_add_spawn_rows(dept, "", "", dept_base, suits)
 	var rows := CogCatalog.cog_rows()
 	if rows.is_empty():
@@ -778,6 +777,10 @@ static func dept_named(query: String) -> String:
 		"sellbot": "s",
 		"sellbots": "s",
 		"sales": "s",
+		"p": "p",
+		"proto": "p",
+		"protobot": "p",
+		"protobots": "p",
 	}
 	return String(aliases.get(key, ""))
 
@@ -794,7 +797,7 @@ static func begin_dept_invasion(dept: String, amount: int, skeleton: bool, reviv
 	if waiter and dept != "c":
 		return "Only Bossbots wear the waiter suit."
 	if not _DEPT_NAME.has(dept):
-		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, and Sellbot."
+		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
 	var district := ToonNet.district_id()
 	if district <= 0:
 		return "There is no invasion on the current AI!"

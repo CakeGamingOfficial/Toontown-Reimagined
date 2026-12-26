@@ -14,6 +14,7 @@ const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _MEDAL := {
 	"c": Color(0.863, 0.776, 0.769),
 	"s": Color(0.843, 0.745, 0.745),
@@ -389,6 +390,8 @@ func _dept_icon(dept: String) -> Texture2D:
 		return _MONEY
 	if dept == "s":
 		return _SALES
+	if dept == "p":
+		return _PROTO
 	return _CORP
 
 

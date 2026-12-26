@@ -56,6 +56,56 @@ const HQ_DEPT := {
 	13000: 1,
 	13200: 1,
 }
+## How many of every hundred Cogs that fly in are Protobots. Streets not listed,
+## such as the Cog HQs, get none. Cogs sent to take over a shop, and the ones
+## that walk out of a Cog building, are always from the four older departments.
+const PROTO_SHARE := {
+	"silly_street": 5,
+	"loopy_lane": 5,
+	"punchline_place": 5,
+	"barnacle_boulevard": 10,
+	"seaweed_street": 10,
+	"lighthouse_lane": 10,
+	"oak_street": 10,
+	"elm_street": 10,
+	"maple_street": 10,
+	"baritone_boulevard": 15,
+	"alto_avenue": 15,
+	"tenor_terrace": 15,
+	"sleet_street": 20,
+	"walrus_way": 20,
+	"polar_place": 20,
+	"pajama_place": 25,
+	"lullaby_lane": 25,
+	"sleep_street": 25,
+	"barnyard_boulevard": 40,
+	"haywire_highway": 40,
+	"pitchfork_place": 40,
+}
+## The street each map card belongs to.
+const ZONE_SLUG := {
+	1100: "barnacle_boulevard",
+	1200: "seaweed_street",
+	1300: "lighthouse_lane",
+	2100: "silly_street",
+	2200: "loopy_lane",
+	2300: "punchline_place",
+	3100: "walrus_way",
+	3200: "sleet_street",
+	3300: "polar_place",
+	4100: "alto_avenue",
+	4200: "baritone_boulevard",
+	4300: "tenor_terrace",
+	5100: "elm_street",
+	5200: "maple_street",
+	5300: "oak_street",
+	7100: "barnyard_boulevard",
+	7200: "haywire_highway",
+	7300: "pitchfork_place",
+	9100: "lullaby_lane",
+	9200: "pajama_place",
+	9300: "sleep_street",
+}
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
 	"loopy_lane": "res://assets/neighborhoods/toontown_central/streets/loopy_lane_suits.json",
@@ -1389,6 +1439,30 @@ func _count_building_suits() -> int:
 	return count
 
 
+## Trades a freshly picked Cog for the Protobot of the same rank and level, as
+## often as the street's share says.
+static func roll_proto(cog: Dictionary, slug: String, catalog: Array) -> Dictionary:
+	if cog.is_empty() or randi_range(0, 99) >= int(PROTO_SHARE.get(slug, 0)):
+		return cog
+	for item in catalog:
+		if not (item is Dictionary):
+			continue
+		var row: Dictionary = item
+		if String(row.get("dept", "")) == "p" and int(row.get("type", 0)) == int(cog.get("type", 0)):
+			var proto := row.duplicate() as Dictionary
+			proto["level"] = int(cog.get("level", 1))
+			return proto
+	return cog
+
+
+## A department's row in the Cog list, eight Cogs to a row. Protobots come after
+## the four in DEPTS, which stays at four because the street shares are by DEPTS.
+static func dept_row(track: String) -> int:
+	if track == "p":
+		return DEPTS.size()
+	return maxi(DEPTS.find(track), 0)
+
+
 func _pick_track(track: String) -> Dictionary:
 	if _levels.is_empty() or _catalog.is_empty():
 		return {}
@@ -1398,9 +1472,7 @@ func _pick_track(track: String) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := DEPTS.find(track)
-	if dept < 0:
-		dept = 0
+	var dept := dept_row(track)
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
 		return {}
@@ -1886,7 +1958,7 @@ func _pick_cog() -> Dictionary:
 	var source: Dictionary = _catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	return _apply_invasion(cog)
+	return _apply_invasion(roll_proto(cog, street_slug, _catalog))
 
 
 func _pick_planned(plan: Dictionary) -> Dictionary:
@@ -1898,9 +1970,7 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := DEPTS.find(String(plan.get("track", "c")))
-	if dept < 0:
-		dept = 0
+	var dept := dept_row(String(plan.get("track", "c")))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
 		return {}

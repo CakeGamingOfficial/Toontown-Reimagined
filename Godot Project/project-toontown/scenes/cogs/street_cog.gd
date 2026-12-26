@@ -101,6 +101,10 @@ var cog_level := 1
 var dept := "c"
 var body := "c"
 var height := 4.0
+## From the neck to the top of the head. Only the Protobots set it: their heads
+## are tall enough to reach the name card when a pose lifts them.
+var head_tall := 0.0
+var _head_joint: Node3D
 
 var _points: Array[Vector3] = []
 var _route: PackedInt32Array = PackedInt32Array()
@@ -222,6 +226,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	dept = str(cog["dept"])
 	body = str(cog["body"])
 	height = float(cog["height"])
+	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
 	_laser = want_laser
@@ -1061,6 +1066,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	dept = str(cog["dept"])
 	body = str(cog["body"])
 	height = float(cog["height"])
+	head_tall = float(cog.get("head_tall", 0.0))
 	cog_level = int(cog.get("level", 1))
 	_revives = int(cog.get("revives", 0))
 	_laser = bool(cog.get("laser", false))
@@ -1810,6 +1816,18 @@ func _pose_elapsed(bank: Dictionary, elapsed: float, fps: float, looping: bool) 
 		following = mini(frame + 1, frames - 1)
 	var blend := 0.0 if following == frame else cursor - float(frame)
 	_pose_clip(bank, frame, following, blend)
+
+
+## Where the top of the head is right now, above the feet. 0 leaves the name
+## card at its usual height.
+func head_top() -> float:
+	if head_tall <= 0.0 or bool(_source.get("skeleton", false)):
+		return 0.0
+	if not is_instance_valid(_head_joint) or not _head_joint.is_inside_tree():
+		_head_joint = _find(self, "joint_head") as Node3D
+	if _head_joint == null:
+		return 0.0
+	return _head_joint.global_position.y - global_position.y + head_tall
 
 
 func _release_nametag() -> void:

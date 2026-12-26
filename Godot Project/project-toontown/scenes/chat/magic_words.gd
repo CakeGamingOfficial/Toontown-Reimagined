@@ -1014,7 +1014,8 @@ static func _reward_cog(query: String) -> Dictionary:
 	var needle := query.to_lower().replace(" ", "").replace("&", "")
 	if needle == "":
 		return {}
-	var names: PackedStringArray = DisguisePage._COGS
+	# Protobots have no summons, so only the original 32 can be named.
+	var names: PackedStringArray = DisguisePage._COGS.slice(0, 32)
 	var exact := -1
 	var partial: Array[int] = []
 	for index in names.size():
@@ -2023,7 +2024,7 @@ static func _invasion_word(args: PackedStringArray) -> String:
 
 static func _dept_invasion_word(args: PackedStringArray) -> String:
 	if args.is_empty():
-		return "Use ~deptinvasion sellbot. Departments are Bossbot, Lawbot, Cashbot, and Sellbot."
+		return "Use ~deptinvasion sellbot. Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
 	var amount := 1000
 	var skeleton := false
 	var revives := false
@@ -2057,7 +2058,7 @@ static func _dept_invasion_word(args: PackedStringArray) -> String:
 		return "Can't the invasion amount to %d! Specify a value between 10 and 25,000." % amount
 	var dept := _HOLIDAYS.dept_named(" ".join(names))
 	if dept == "":
-		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, and Sellbot."
+		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
 	return _HOLIDAYS.begin_dept_invasion(dept, amount, skeleton, revives, laser, waiter)
 
 

@@ -39,20 +39,22 @@ const _MERIT_BAR_X := 0.48
 const _MERIT_BAR_SIZE := Vector2(0.40, 0.075)
 const _MERIT_PLUS_X := 0.80
 const _MERIT_Z0 := 0.702
-const _DEPT_NAMES: PackedStringArray = ["BOSSBOT", "LAWBOT", "CASHBOT", "SELLBOT"]
-const _DEPT_FULL: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot"]
+const _DEPT_NAMES: PackedStringArray = ["BOSSBOT", "LAWBOT", "CASHBOT", "SELLBOT", "PROTOBOT"]
+const _DEPT_FULL: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 const _DEPT_ICONS: PackedStringArray = [
 	"res://assets/gui/cogs/CorpIcon.png",
 	"res://assets/gui/cogs/LegalIcon.png",
 	"res://assets/gui/cogs/MoneyIcon.png",
 	"res://assets/gui/cogs/SalesIcon.png",
+	"res://assets/gui/cogs/ProtoIcon.png",
 ]
-const _MERIT_WORDS: PackedStringArray = ["Stock Options", "Jury Notices", "Cogbucks", "Merits"]
+const _MERIT_WORDS: PackedStringArray = ["Stock Options", "Jury Notices", "Cogbucks", "Merits", "Schematics"]
 const _DEPT_COLORS: Array[Color] = [
 	Color(0.647, 0.608, 0.596),
 	Color(0.588, 0.635, 0.671),
 	Color(0.596, 0.714, 0.659),
 	Color(0.761, 0.678, 0.69),
+	Color(0.79, 0.79, 0.77),
 ]
 # Skip card is ±0.1333, scaled by 0.39, at (0.815, -0.395) on the panel.
 const _SKIP_AT := Vector2(0.815, _PANEL_Z - 0.395)
@@ -146,10 +148,10 @@ var _merit_fills: Array[ColorRect] = []
 var _merit_amounts: Array[Label] = []
 var _merit_names: Array[Label] = []
 var _merit_plus: Array[Label] = []
-var _merit_open: Array[bool] = [false, false, false, false]
-var _merit_before: Array[int] = [0, 0, 0, 0]
-var _merit_added: Array[int] = [0, 0, 0, 0]
-var _merit_cap: Array[int] = [0, 0, 0, 0]
+var _merit_open: Array[bool] = [false, false, false, false, false]
+var _merit_before: Array[int] = [0, 0, 0, 0, 0]
+var _merit_added: Array[int] = [0, 0, 0, 0, 0]
+var _merit_cap: Array[int] = [0, 0, 0, 0, 0]
 var _promo_icon: TextureRect
 var _promo_line: Label
 
@@ -221,7 +223,7 @@ func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned
 	# skip this hold: the card would open and close before a frame is drawn.
 	var merit_gain := false
 	if _merit_on:
-		for dept in 4:
+		for dept in _DEPT_FULL.size():
 			if _merit_open[dept] and _merit_added[dept] > 0:
 				merit_gain = true
 				break
@@ -229,7 +231,7 @@ func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned
 		await _wait(2.5)
 	if not _skip and merit_gain:
 		await _tick_merits()
-		for dept in 4:
+		for dept in _DEPT_FULL.size():
 			if _skip:
 				break
 			if not _merit_open[dept] or _merit_added[dept] <= 0 or _merit_cap[dept] <= 0:
@@ -558,7 +560,7 @@ func _quest_sentence(gain: Dictionary, progress: int) -> String:
 
 func _read_suit(suit: Dictionary) -> void:
 	_merit_on = false
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		_merit_open[dept] = false
 		_merit_before[dept] = 0
 		_merit_added[dept] = 0
@@ -571,7 +573,7 @@ func _read_suit(suit: Dictionary) -> void:
 			continue
 		var row: Dictionary = item
 		var dept := int(row.get("dept", -1))
-		if dept < 0 or dept > 3:
+		if dept < 0 or dept >= _DEPT_FULL.size():
 			continue
 		if not gained.has(dept):
 			gained[dept] = row.duplicate()
@@ -580,7 +582,7 @@ func _read_suit(suit: Dictionary) -> void:
 			have["added"] = int(have.get("added", 0)) + int(row.get("added", 0))
 			have["after"] = int(row.get("after", have.get("after", 0)))
 			gained[dept] = have
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var state := DisguisePage.meter(dept)
 		if not bool(state.get("complete", false)):
 			continue
@@ -593,7 +595,7 @@ func _read_suit(suit: Dictionary) -> void:
 
 
 func _show_merit_bars() -> void:
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var open := _merit_on and _merit_open[dept]
 		if dept >= _merit_frames.size():
 			continue
@@ -618,7 +620,7 @@ func _hide_merit_bars() -> void:
 
 func _tick_merits() -> void:
 	var any := false
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		if _merit_open[dept] and _merit_added[dept] > 0:
 			any = true
 	if not any:
@@ -631,12 +633,12 @@ func _tick_merits() -> void:
 			await get_tree().process_frame
 			elapsed += get_process_delta_time()
 		var blend := clampf(elapsed / 0.5, 0.0, 1.0)
-		for dept in 4:
+		for dept in _DEPT_FULL.size():
 			if not _merit_open[dept] or _merit_added[dept] <= 0:
 				continue
 			var shown := int(round(float(_merit_before[dept]) + blend * float(_merit_added[dept])))
 			_paint_merit(dept, shown, true)
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		if _merit_open[dept]:
 			_paint_merit(dept, _merit_before[dept] + _merit_added[dept], false)
 	await _wait(0.4)
@@ -662,7 +664,7 @@ func _paint_merit(dept: int, shown: int, hot: bool) -> void:
 
 func promotion_fanfare(dept: int) -> void:
 	# RewardPanel.promotion. The department icon sits for two seconds.
-	var index := clampi(dept, 0, 3)
+	var index := clampi(dept, 0, _DEPT_FULL.size() - 1)
 	_hide_track_bars()
 	_hide_merit_bars()
 	_hide_new_gag()
@@ -765,7 +767,7 @@ func _build() -> void:
 		_amounts.append(amount)
 		_tracks.append(title)
 		_plus.append(plus)
-	for dept in 4:
+	for dept in _DEPT_FULL.size():
 		var frame := ColorRect.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.visible = false

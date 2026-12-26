@@ -2498,7 +2498,7 @@ func _suit_worth(suit: Dictionary) -> bool:
 		return true
 	if not bool(suit.get("local", false)):
 		return false
-	for dept in 4:
+	for dept in DisguisePage._DEPTS.size():
 		if DisguisePage.suit_complete(dept):
 			return true
 	return false
@@ -3132,6 +3132,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 				cam_h = 11.0
 			var side := float(fight.get("cam_side", 5.0))
 			pos = cog_pos - forward * 16.0 + right * side + Vector3.UP * cam_h
+			# A Protobot's tall head carries its name and its line higher.
+			if lead != null and lead.has_method("head_top"):
+				height = maxf(height, float(lead.call("head_top")))
 			look = cog_pos + Vector3.UP * height
 		else:
 			fov = 80.0

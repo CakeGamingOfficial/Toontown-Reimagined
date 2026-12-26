@@ -360,6 +360,7 @@ const _DOCK_FILE := "res://scenes/quests/dd_quests.json"
 const _GARDEN_FILE := "res://scenes/quests/dg_quests.json"
 const _MELODY_FILE := "res://scenes/quests/mm_quests.json"
 const _REST_FILE := "res://scenes/quests/rest_quests.json"
+const _PROTO_FILE := "res://scenes/quests/proto_quests.json"
 const _DIALOG := preload("res://scenes/quests/quest_dialog.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
@@ -2456,6 +2457,7 @@ static func _load_pool() -> void:
 	_read_quest_file(_GARDEN_FILE)
 	_read_quest_file(_MELODY_FILE)
 	_read_quest_file(_REST_FILE)
+	_read_quest_file(_PROTO_FILE)
 	_read_dev_quests()
 
 

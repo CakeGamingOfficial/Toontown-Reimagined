@@ -869,7 +869,7 @@
       "type": 1,
       "scale": 0.84541,
       "height": 4.63,
-      "summon_only": true,
+      "head_tall": 1.5,
       "attacks": [
         {
           "key": "pen-squirt",
@@ -893,7 +893,7 @@
       "type": 2,
       "scale": 0.82703,
       "height": 6.17,
-      "summon_only": true,
+      "head_tall": 1.4,
       "attacks": [
         {
           "key": "effort",
@@ -917,7 +917,7 @@
       "type": 3,
       "scale": 0.70888,
       "height": 4.8,
-      "summon_only": true,
+      "head_tall": 1.1,
       "attacks": [
         {
           "key": "throw-paper",
@@ -945,7 +945,7 @@
       "type": 4,
       "scale": 1.14734,
       "height": 6.4,
-      "summon_only": true,
+      "head_tall": 2.3,
       "attacks": [
         {
           "key": "throw-paper",
@@ -973,7 +973,7 @@
       "type": 5,
       "scale": 0.74257,
       "height": 6.71,
-      "summon_only": true,
+      "head_tall": 1.6,
       "attacks": [
         {
           "key": "song-and-dance",
@@ -1001,7 +1001,7 @@
       "type": 6,
       "scale": 1.06805,
       "height": 7.9,
-      "summon_only": true,
+      "head_tall": 2.1,
       "attacks": [
         {
           "key": "stomp",
@@ -1029,7 +1029,7 @@
       "type": 7,
       "scale": 1.63043,
       "height": 8.23,
-      "summon_only": true,
+      "head_tall": 2.55,
       "attacks": [
         {
           "key": "speak",
@@ -1057,7 +1057,7 @@
       "type": 8,
       "scale": 1.15512,
       "height": 8.95,
-      "summon_only": true,
+      "head_tall": 1.98,
       "attacks": [
         {
           "key": "finger-wag",

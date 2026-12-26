@@ -159,6 +159,16 @@ const _CASHBOT_SUITS: Array = [
 	{"code": "ls", "name": "Loan Shark", "body": "b", "height": 8.58},
 	{"code": "rb", "name": "Robber Baron", "body": "a", "height": 8.95},
 ]
+const _PROTOBOT_SUITS: Array = [
+	{"code": "rd", "name": "Rough Draft", "body": "c", "height": 4.63},
+	{"code": "td", "name": "Test Dummy", "body": "b", "height": 6.17},
+	{"code": "lr", "name": "Lab Rat", "body": "b", "height": 4.8},
+	{"code": "bt", "name": "Beta Tester", "body": "c", "height": 6.4},
+	{"code": "te", "name": "Trial and Error", "body": "a", "height": 6.71},
+	{"code": "ts", "name": "Test Subject", "body": "b", "height": 7.9},
+	{"code": "tk", "name": "Think Tank", "body": "c", "height": 8.23},
+	{"code": "cl", "name": "Classified", "body": "a", "height": 8.95},
+]
 const _LAWBOT_SUITS: Array = [
 	{"code": "bf", "name": "Bottom Feeder", "body": "c", "height": 4.81},
 	{"code": "b", "name": "Bloodsucker", "body": "b", "height": 6.17},
@@ -4735,6 +4745,25 @@ func _cashbot_suit() -> Dictionary:
 	if DisguisePage.suit_complete(2):
 		cog_type = clampi(int(progress.get("type", 0)), 0, _CASHBOT_SUITS.size() - 1)
 	var spec: Dictionary = (_CASHBOT_SUITS[cog_type] as Dictionary).duplicate()
+	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
+	return spec
+
+
+## Nothing calls this yet. Protobots have no headquarters to wear the suit in.
+func wear_protobot_suit() -> void:
+	if _cog_suit != null:
+		return
+	var spec := _protobot_suit()
+	spec["dept"] = "p"
+	_wear_cog_suit(spec)
+
+
+func _protobot_suit() -> Dictionary:
+	var progress := DisguisePage.suit_progress(4)
+	var cog_type := 0
+	if DisguisePage.suit_complete(4):
+		cog_type = clampi(int(progress.get("type", 0)), 0, _PROTOBOT_SUITS.size() - 1)
+	var spec: Dictionary = (_PROTOBOT_SUITS[cog_type] as Dictionary).duplicate()
 	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
 	return spec
 

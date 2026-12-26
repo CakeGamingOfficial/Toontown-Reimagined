@@ -20,32 +20,35 @@ const _PART_NAMES: PackedStringArray = [
 	"lShoulder", "rShoulder", "chest", "waist", "hip",
 	"lUparm", "lLowarm", "lHand", "rUparm", "rLowarm", "rHand",
 ]
-# suitDepts order: Bossbot, Lawbot, Cashbot, Sellbot.
-const _DEPTS: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot"]
+# suitDepts order: Bossbot, Lawbot, Cashbot, Sellbot, then our own Protobot.
+const _DEPTS: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 const _COGS: PackedStringArray = [
 	"Flunky", "Pencil Pusher", "Yesman", "Micromanager", "Downsizer", "Head Hunter", "Corporate Raider", "The Big Cheese",
 	"Bottom Feeder", "Bloodsucker", "Double Talker", "Ambulance Chaser", "Back Stabber", "Spin Doctor", "Legal Eagle", "Big Wig",
 	"Short Change", "Penny Pincher", "Tightwad", "Bean Counter", "Number Cruncher", "Money Bags", "Loan Shark", "Robber Baron",
 	"Cold Caller", "Telemarketer", "Name Dropper", "Glad Hander", "Mover & Shaker", "Two-Face", "The Mingler", "Mr. Hollywood",
+	"Rough Draft", "Test Dummy", "Lab Rat", "Beta Tester", "Trial and Error", "Test Subject", "Think Tank", "Classified",
 ]
 const _COLORS: Array[Color] = [
 	Color(0.647, 0.608, 0.596),
 	Color(0.588, 0.635, 0.671),
 	Color(0.596, 0.714, 0.659),
 	Color(0.761, 0.678, 0.69),
+	Color(0.79, 0.79, 0.77),
 ]
-const _NEED: PackedInt32Array = [17, 14, 12, 10]
-const _MASKS: PackedInt32Array = [131071, 130175, 56447, 56411]
+const _NEED: PackedInt32Array = [17, 14, 12, 10, 12]
+const _MASKS: PackedInt32Array = [131071, 130175, 56447, 56411, 56447]
 # MeritsPerLevel first tier for each department's lowest suit.
-const _MERIT: PackedInt32Array = [100, 60, 40, 20]
+const _MERIT: PackedInt32Array = [100, 60, 40, 20, 40]
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _CURRENCY: PackedStringArray = [
 	"You got %d Stock Options.",
 	"You earned %d jury notices.",
 	"You got %d Cogbucks.",
 	"You got %d Sellbot merits.",
+	"You got %d schematics.",
 ]
-const _DEPT_LETTER: PackedStringArray = ["c", "l", "m", "s"]
+const _DEPT_LETTER: PackedStringArray = ["c", "l", "m", "s", "p"]
 const _METER := Color(0.87, 0.87, 0.827)
 const _METER_HOT := Color(0.7, 0.3, 0.3)
 const _PROGRESS: PackedStringArray = [
@@ -53,13 +56,14 @@ const _PROGRESS: PackedStringArray = [
 	"text_jury_notice_progress",
 	"text_cashbuck_progress",
 	"text_merit_progress",
+	"text_schematic_progress",
 ]
 
 var _dept := 3
-var _parts: Array[int] = [0, 0, 0, 0]
-var _merits: Array[int] = [0, 0, 0, 0]
-var _types: Array[int] = [0, 0, 0, 0]
-var _levels: Array[int] = [0, 0, 0, 0]
+var _parts: Array[int] = [0, 0, 0, 0, 0]
+var _merits: Array[int] = [0, 0, 0, 0, 0]
+var _types: Array[int] = [0, 0, 0, 0, 0]
+var _levels: Array[int] = [0, 0, 0, 0, 0]
 var _base: ColorRect
 var _pages: Array[TextureRect] = []
 var _tabs: Array[TextureButton] = []
@@ -152,8 +156,8 @@ func _add_card(row: Dictionary, locator: Vector2) -> void:
 	if card_name.begins_with("page"):
 		image.z_index = 1
 		var index := int(card_name.substr(4)) - 1
-		if index >= 0 and index < 4:
-			_pages.resize(4)
+		if index >= 0 and index < _DEPTS.size():
+			_pages.resize(_DEPTS.size())
 			_pages[index] = image
 		add_child(image)
 	elif card_name.begins_with("tab") and card_name.length() == 4:
@@ -174,9 +178,9 @@ func _add_card(row: Dictionary, locator: Vector2) -> void:
 		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		caption.mouse_filter = MOUSE_FILTER_IGNORE
 		button.add_child(caption)
-		if index >= 0 and index < 4:
-			_tabs.resize(4)
-			_tab_names.resize(4)
+		if index >= 0 and index < _DEPTS.size():
+			_tabs.resize(_DEPTS.size())
+			_tab_names.resize(_DEPTS.size())
 			_tabs[index] = button
 			_tab_names[index] = caption
 		image.queue_free()
@@ -197,7 +201,7 @@ func _add_card(row: Dictionary, locator: Vector2) -> void:
 	elif card_name in _PROGRESS:
 		image.z_index = 7
 		image.visible = false
-		_progress.resize(4)
+		_progress.resize(_DEPTS.size())
 		_progress[_PROGRESS.find(card_name)] = image
 		add_child(image)
 	elif card_name == "face" and parent_name == "robot":
@@ -239,7 +243,7 @@ func _add_card(row: Dictionary, locator: Vector2) -> void:
 
 
 func _show_dept() -> void:
-	var dept := clampi(_dept, 0, 3)
+	var dept := clampi(_dept, 0, _DEPTS.size() - 1)
 	if _base != null:
 		_base.color = _COLORS[dept]
 	for index in _pages.size():
@@ -355,7 +359,7 @@ func _style_words(page_size: Vector2) -> void:
 		caption.size = Vector2(tab.size.y, tab.size.x)
 		caption.pivot_offset = caption.size * 0.5
 		caption.rotation = -PI * 0.5
-		var px := maxi(int(_book_span(0.1, page_size).y), 10)
+		var px := maxi(int(_book_span(0.085, page_size).y), 9)
 		caption.add_theme_font_override("font", ToonGui.suit_font())
 		caption.add_theme_font_size_override("font_size", px)
 
@@ -429,8 +433,8 @@ static func grant_notices(amount: int) -> int:
 	if amount <= 0:
 		return 0
 	var record := _read_disk()
-	var parts := _four(record.get("parts", []))
-	var merits := _four(record.get("merits", []))
+	var parts := _dept_row(record.get("parts", []))
+	var merits := _dept_row(record.get("merits", []))
 	if (int(parts[1]) & _MASKS[1]) != _MASKS[1]:
 		return 0
 	var have := int(merits[1])
@@ -442,9 +446,9 @@ static func grant_notices(amount: int) -> int:
 	record["parts"] = parts
 	record["merits"] = merits
 	if not record.has("types"):
-		record["types"] = [0, 0, 0, 0]
+		record["types"] = [0, 0, 0, 0, 0]
 	if not record.has("levels"):
-		record["levels"] = [0, 0, 0, 0]
+		record["levels"] = [0, 0, 0, 0, 0]
 	_write_disk(record)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null:
@@ -460,10 +464,10 @@ func reload_notices() -> void:
 
 
 func _load_save() -> void:
-	_parts = [0, 0, 0, 0]
-	_merits = [0, 0, 0, 0]
-	_types = [0, 0, 0, 0]
-	_levels = [0, 0, 0, 0]
+	_parts = [0, 0, 0, 0, 0]
+	_merits = [0, 0, 0, 0, 0]
+	_types = [0, 0, 0, 0, 0]
+	_levels = [0, 0, 0, 0, 0]
 	var record := _read_disk()
 	_read_row(_parts, record.get("parts", []))
 	_read_row(_merits, record.get("merits", []))
@@ -498,7 +502,7 @@ const _PART_GROUPS: PackedInt32Array = [7, 56, 1984, 14336, 114688]
 
 static func grant_factory(levels: Array) -> String:
 	var record := _read_disk()
-	var parts := _four(record.get("parts", []))
+	var parts := _dept_row(record.get("parts", []))
 	var lines: PackedStringArray = []
 	var bit := _next_part(parts[_SELLBOT])
 	if bit != 0:
@@ -539,18 +543,18 @@ const _BOSSBOT := 0
 
 
 static func grant_part(dept: int, bit: int) -> void:
-	if dept < 0 or dept > 3 or bit == 0:
+	if dept < 0 or dept >= _DEPTS.size() or bit == 0:
 		return
 	var record := _read_disk()
-	var parts := _four(record.get("parts", []))
+	var parts := _dept_row(record.get("parts", []))
 	parts[dept] = int(parts[dept]) | bit
 	record["parts"] = parts
 	if not record.has("merits"):
-		record["merits"] = _four(record.get("merits", []))
+		record["merits"] = _dept_row(record.get("merits", []))
 	if not record.has("types"):
-		record["types"] = [0, 0, 0, 0]
+		record["types"] = [0, 0, 0, 0, 0]
 	if not record.has("levels"):
-		record["levels"] = [0, 0, 0, 0]
+		record["levels"] = [0, 0, 0, 0, 0]
 	_write_disk(record)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null:
@@ -568,7 +572,7 @@ static func grant_course(levels: Array, course_id: int, president: bool) -> Stri
 	elif course_id == 10700:
 		mult = 3.0
 		bonus = 20
-	var extra: Array = [0, 0, 0, 0]
+	var extra: Array = [0, 0, 0, 0, 0]
 	if president:
 		extra[_BOSSBOT] = bonus
 	return recover_merits(_dept_cogs(levels, _BOSSBOT), mult, extra)
@@ -580,9 +584,9 @@ static func grant_course(levels: Array, course_id: int, president: bool) -> Stri
 ## facility bonus in extra is not multiplied.
 static func recover_merits(cogs: Array, multiplier: float = 1.0, extra: Array = []) -> String:
 	var record := _read_disk()
-	var parts := _four(record.get("parts", []))
-	var merits := _four(record.get("merits", []))
-	var gained: Array[int] = [0, 0, 0, 0]
+	var parts := _dept_row(record.get("parts", []))
+	var merits := _dept_row(record.get("merits", []))
+	var gained: Array[int] = [0, 0, 0, 0, 0]
 	var scale := multiplier
 	if _HOLIDAYS.invading():
 		scale *= 2.0
@@ -599,13 +603,13 @@ static func recover_merits(cogs: Array, multiplier: float = 1.0, extra: Array = 
 		if _was_v2(cog):
 			points *= 2
 		gained[dept] += _py_round(float(points) * scale)
-	for dept in mini(extra.size(), 4):
+	for dept in mini(extra.size(), _DEPTS.size()):
 		var bonus := int(extra[dept])
 		if bonus > 0 and _wearing(parts, dept):
 			gained[dept] += bonus
 	var lines: PackedStringArray = []
 	var changed := false
-	for dept in 4:
+	for dept in _DEPTS.size():
 		if gained[dept] <= 0 or not _wearing(parts, dept):
 			continue
 		var before := int(merits[dept])
@@ -637,17 +641,17 @@ static func _dept_cogs(levels: Array, dept: int) -> Array:
 	for level in levels:
 		if level is Dictionary:
 			var row := (level as Dictionary).duplicate()
-			row["dept"] = _DEPT_LETTER[clampi(dept, 0, 3)]
+			row["dept"] = _DEPT_LETTER[clampi(dept, 0, _DEPTS.size() - 1)]
 			cogs.append(row)
 		else:
-			cogs.append({"dept": _DEPT_LETTER[clampi(dept, 0, 3)], "level": int(level)})
+			cogs.append({"dept": _DEPT_LETTER[clampi(dept, 0, _DEPTS.size() - 1)], "level": int(level)})
 	return cogs
 
 
 static func _dept_of(raw: Variant) -> int:
 	if raw is int or raw is float:
 		var index := int(raw)
-		return index if index >= 0 and index <= 3 else -1
+		return index if index >= 0 and index < _DEPTS.size() else -1
 	var text := String(raw)
 	match text:
 		"c", "boss", "bossbot":
@@ -658,6 +662,8 @@ static func _dept_of(raw: Variant) -> int:
 			return 2
 		"s", "sell", "sellbot":
 			return 3
+		"p", "proto", "protobot":
+			return 4
 	return -1
 
 
@@ -674,11 +680,11 @@ static func _was_v2(cog: Dictionary) -> bool:
 
 static func _keep_suit_rows(record: Dictionary) -> void:
 	if not record.has("merits"):
-		record["merits"] = [0, 0, 0, 0]
+		record["merits"] = [0, 0, 0, 0, 0]
 	if not record.has("types"):
-		record["types"] = [0, 0, 0, 0]
+		record["types"] = [0, 0, 0, 0, 0]
 	if not record.has("levels"):
-		record["levels"] = [0, 0, 0, 0]
+		record["levels"] = [0, 0, 0, 0, 0]
 
 
 static func _reload_page() -> void:
@@ -704,11 +710,11 @@ static func _next_part(have: int) -> int:
 ## mask has to be set. The Chief Justice lobby door checks the Lawbot suit.
 ## cogTypes and cogLevels for one department. The elevator uses these when the suit is finished.
 static func suit_progress(dept: int) -> Dictionary:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return {"type": 0, "level": 0}
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
 	return {"type": int(types[dept]), "level": int(levels[dept])}
 
 
@@ -720,10 +726,10 @@ static func take_reward() -> Dictionary:
 
 
 static func meter(dept: int) -> Dictionary:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return {"have": 0, "cap": 0, "complete": false}
 	var record := _read_disk()
-	var merits := _four(record.get("merits", []))
+	var merits := _dept_row(record.get("merits", []))
 	return {
 		"have": int(merits[dept]),
 		"cap": promotion_cap(dept),
@@ -734,7 +740,7 @@ static func meter(dept: int) -> Dictionary:
 static func suit_complete(dept: int) -> bool:
 	if dept < 0 or dept >= _MASKS.size():
 		return false
-	var parts := _four(_read_disk().get("parts", []))
+	var parts := _dept_row(_read_disk().get("parts", []))
 	var have := int(parts[dept])
 	var mask := int(_MASKS[dept])
 	return (have & mask) == mask
@@ -775,11 +781,12 @@ static func _py_round(value: float) -> int:
 	return base + (1 if value > 0.0 else -1)
 
 
-static func _four(raw: Variant) -> Array:
-	var out: Array = [0, 0, 0, 0]
+## One number for each department. A save from before Protobots is short by one.
+static func _dept_row(raw: Variant) -> Array:
+	var out: Array = [0, 0, 0, 0, 0]
 	if raw is Array:
 		var values: Array = raw
-		for index in mini(4, values.size()):
+		for index in mini(out.size(), values.size()):
 			out[index] = int(values[index])
 	return out
 
@@ -824,10 +831,10 @@ static func _claim_legacy() -> void:
 	var key := str(owner)
 	if not _book.has(key):
 		_book[key] = {
-			"parts": _four(_book.get("parts", [])),
-			"merits": _four(_book.get("merits", [])),
-			"types": _four(_book.get("types", [])),
-			"levels": _four(_book.get("levels", [])),
+			"parts": _dept_row(_book.get("parts", [])),
+			"merits": _dept_row(_book.get("merits", [])),
+			"types": _dept_row(_book.get("types", [])),
+			"levels": _dept_row(_book.get("levels", [])),
 		}
 	_book.erase("parts")
 	_book.erase("merits")
@@ -862,10 +869,10 @@ static func max_suits() -> void:
 	for mask in _MASKS:
 		parts.append(int(mask))
 	record["parts"] = parts
-	record["types"] = [7, 7, 7, 7]
-	record["levels"] = [49, 49, 49, 49]
+	record["types"] = [7, 7, 7, 7, 7]
+	record["levels"] = [49, 49, 49, 49, 49]
 	if not record.has("merits"):
-		record["merits"] = [0, 0, 0, 0]
+		record["merits"] = [0, 0, 0, 0, 0]
 	_write_disk(record)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null:
@@ -885,22 +892,22 @@ static var _gained_merits: Array = []
 ## CogDisguiseGlobals.getTotalMerits. The row is the suit you are wearing.
 ## The column is how far that suit has climbed above its lowest level.
 static func promotion_cap(dept: int) -> int:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return 0
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
 	return _need(dept, int(types[dept]), int(levels[dept]))
 
 
 ## The caged Toon's goodbye. Papers when a promotion is waiting, the level-50
 ## line on the last step, a laff point at 15, 20, 30, 40, and 50, or the maxed line.
 static func vp_thanks(dept: int) -> String:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return ""
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
 	var cog_type := int(types[dept])
 	var cog_level := int(levels[dept])
 	var last := cog_type >= 7
@@ -922,32 +929,32 @@ static func vp_thanks(dept: int) -> String:
 
 
 static func ready_for_promotion(dept: int) -> bool:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return false
 	var record := _read_disk()
-	var merits := _four(record.get("merits", []))
+	var merits := _dept_row(record.get("merits", []))
 	# A finished level 50 suit has a 0 cap. 0 merits still counts as ready,
 	# which is what lets that suit board the department boss elevator.
 	return int(merits[dept]) >= promotion_cap(dept)
 
 
 static func promotions(dept: int) -> int:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return 0
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
 	var cog_type := clampi(int(types[dept]), 0, 7)
 	return 5 * cog_type + int(levels[dept]) - cog_type
 
 
 ## The suit b_promote would write, before the file changes. Level 50 stays put.
 static func next_suit(dept: int) -> Dictionary:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return {"type": 0, "level": 0, "laff": false, "changed": false}
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
 	var started_type := int(types[dept])
 	var started_level := int(levels[dept])
 	var last := started_type >= 7
@@ -975,12 +982,12 @@ static func next_suit(dept: int) -> Dictionary:
 ## DistributedToonAI.b_promote. Merits clear, then the suit climbs. The last
 ## cog in the department grants a laff point at levels 14, 19, 29, 39, and 49.
 static func promote(dept: int) -> String:
-	if dept < 0 or dept > 3:
+	if dept < 0 or dept >= _DEPTS.size():
 		return ""
 	var record := _read_disk()
-	var types := _four(record.get("types", []))
-	var levels := _four(record.get("levels", []))
-	var merits := _four(record.get("merits", []))
+	var types := _dept_row(record.get("types", []))
+	var levels := _dept_row(record.get("levels", []))
+	var merits := _dept_row(record.get("merits", []))
 	var started_type := int(types[dept])
 	var started_level := int(levels[dept])
 	if started_level < 49:
@@ -1025,10 +1032,10 @@ static func _need(dept: int, cog_type: int, cog_level: int) -> int:
 	_load_merits()
 	var index := dept * 8 + clampi(cog_type, 0, 7)
 	if index < 0 or index >= _merit_rows.size() or not (_merit_rows[index] is Array):
-		return int(_MERIT[clampi(dept, 0, 3)])
+		return int(_MERIT[clampi(dept, 0, _DEPTS.size() - 1)])
 	var row: Array = _merit_rows[index]
 	if row.is_empty():
-		return int(_MERIT[clampi(dept, 0, 3)])
+		return int(_MERIT[clampi(dept, 0, _DEPTS.size() - 1)])
 	var slot := clampi(cog_level - (index % 8), 0, row.size() - 1)
 	return int(row[slot])
 
