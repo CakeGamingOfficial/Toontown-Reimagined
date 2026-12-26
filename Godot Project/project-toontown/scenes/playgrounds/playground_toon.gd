@@ -32,6 +32,7 @@ const _BOSS := preload("res://scenes/cog_hq/dept_boss.gd")
 const _BOSS_GATE := preload("res://scenes/cog_hq/boss_gate.gd")
 const _LAW_DOORS := preload("res://scenes/cog_hq/lawbot_doors.gd")
 const _SELL_DOORS := preload("res://scenes/cog_hq/sellbot_hq_doors.gd")
+const _PROTO_DOORS := preload("res://scenes/cog_hq/protobot_place.gd")
 const _BANK_GUI := preload("res://scenes/interiors/bank_gui.gd")
 const _CATALOG := preload("res://scenes/catalog/catalog_book.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
@@ -389,7 +390,7 @@ static func expects_avatar() -> bool:
 		return true
 	if String(_SHOP.trip) != "" or String(_PET.trip) != "" or String(_HALL.trip) != "" or String(_LIB.trip) != "" or String(_TELLER.trip) != "":
 		return true
-	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "":
+	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "" or String(_PROTO_DOORS.trip) != "":
 		return true
 	return false
 
@@ -513,10 +514,11 @@ func _ready() -> void:
 	var from_boss := String(_BOSS_GATE.trip)
 	var from_law := String(_LAW_DOORS.trip)
 	var from_sell := String(_SELL_DOORS.trip)
+	var from_proto := String(_PROTO_DOORS.trip)
 	var restoring := reload_resume()
 	_VISIT.check(_scene_path())
 	var visiting := ToonSocial.visit_on
-	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != ""
+	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != "" or from_proto != ""
 	from_toontorial = false
 	teleport_in = false
 	portal_in = false
@@ -1362,6 +1364,9 @@ func _arrival_spot() -> Dictionary:
 	var sell: Dictionary = _SELL_DOORS.arrival(get_parent())
 	if not sell.is_empty():
 		return {"point": _snap_drop(sell["point"]), "heading": float(sell["heading"])}
+	var proto: Dictionary = _PROTO_DOORS.arrival(get_parent())
+	if not proto.is_empty():
+		return {"point": _snap_drop(proto["point"]), "heading": float(proto["heading"])}
 	var scene_path := _scene_path()
 	if _factory_trip != "":
 		var ride: Dictionary = _FACTORY.arrival(get_parent(), _factory_entrance, _factory_trip == "in")
@@ -5687,7 +5692,7 @@ func _keep_camera_inside(target: Vector3) -> void:
 	# A farm street shop is solid from the inside too, and a toon who has
 	# just come out has one at their back.
 	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn", "pitchfork_place.tscn"]
-	if host.name != &"SellbotVp" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
+	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
 	var skip: Array[RID] = [_body.get_rid()]

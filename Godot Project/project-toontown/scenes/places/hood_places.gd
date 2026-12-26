@@ -187,6 +187,7 @@ const _NEAR_HQ: Dictionary = {
 	"cashbot_": 9000,
 	"lawbot_": 3000,
 	"bossbot_": 6000,
+	"protobot_": 7000,
 }
 
 
