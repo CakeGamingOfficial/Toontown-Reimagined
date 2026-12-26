@@ -45,8 +45,8 @@ static func store_cog(cog: Dictionary) -> String:
 	if code.is_empty():
 		return "A cog needs a code."
 	var dept := String(cog.get("dept", ""))
-	if dept != "c" and dept != "l" and dept != "m" and dept != "s":
-		return "Department has to be c, l, m, or s."
+	if dept != "c" and dept != "l" and dept != "m" and dept != "s" and dept != "p":
+		return "Department has to be c, l, m, s, or p."
 	var kept: Array = []
 	for item in _edits.get("cogs", []):
 		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:

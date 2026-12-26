@@ -84,7 +84,7 @@ const _TRAP_REACH: Array[float] = [2.6, 4.5, 3.7, 2.6, 2.6, 5.1, 2.6]
 # MovieUtil.getSuitRakeOffset. Added to the rake's distance, in suit space.
 const _RAKE_OFFSET := {
 	"gh": 1.4, "f": 1.0, "cc": 0.7, "tw": 1.3, "bf": 1.0, "sc": 0.8,
-	"ym": 0.1, "mm": 0.05, "tm": 0.07, "nd": 0.07, "pp": 0.04,
+	"ym": 0.1, "mm": 0.05, "tm": 0.07, "lr": 0.07, "nd": 0.07, "pp": 0.04,
 	"bc": 0.36, "b": 0.41, "dt": 0.31, "ac": 0.39, "ds": 0.41,
 	"hh": 0.8, "cr": 2.1, "tbc": 1.4, "bs": 0.4, "sd": 1.02,
 	"le": 1.3, "bw": 1.4, "nc": 0.6, "mb": 1.85, "ls": 1.4,
@@ -109,6 +109,7 @@ const _ATTACK_HELD := {
 	"Watercooler!": ["watercooler"],
 	"Cigar Smoke!": ["cigar"],
 	"Glower Power!": ["dagger", "dagger"],
+	"Side Effects!": ["test-tube"],
 }
 const _ATTACK_THROWN := {
 	"Clip On Tie!": "clip-on-tie",
@@ -130,6 +131,8 @@ const _ATTACK_THROWN := {
 	"Pecking Order!": "bird",
 	"Throw Book!": "lawbook",
 	"Tee Off!": "golf-ball",
+	"Nibble!": "teeth",
+	"Cheesed Off!": "cheese",
 }
 const _HEAL_TIME: Array[float] = [3.2, 3.6, 3.4, 6.4, 4.6, 7.7, 9.0]
 ## MovieNPCSOS teleportIn (hole plus jump, then the wave) and teleportOut (bow or curtsy, then the 3.4s teleport).
@@ -515,6 +518,12 @@ static func _attack_span(title: String, body: String) -> float:
 			return 5.6 if body == "b" else 7.2
 		"Demotion!":
 			return 7.4
+		"Cheesed Off!":
+			return 5.4
+		"Side Effects!":
+			return 5.8
+		"Rat Race!":
+			return 7.2
 		_:
 			return 0.0
 
@@ -579,7 +588,7 @@ static func _attack_splices(title: String, hit: bool) -> Array:
 					{"clip": "conked", "delay": 0.01, "start": 0.3, "play": 0.71},
 					{"clip": "conked", "delay": 0.01, "start": 0.3, "play": 0.0},
 				]
-			"Spin!":
+			"Spin!", "Rat Race!":
 				return [
 					{"clip": "duck", "delay": 0.01, "start": 0.01, "play": 1.1},
 					{"clip": "think", "delay": 0.0, "start": 2.26, "play": 1.1, "source": 0.66},
@@ -714,7 +723,7 @@ static func _attack_react(title: String, body: String) -> Dictionary:
 			praise = 2.7
 			duck_at = 0.9
 		return _react("conked", praise, "duck", duck_at)
-	if title == "Spin!":
+	if title == "Spin!" or title == "Rat Race!":
 		return _react("duck", 1.7, "sidestep-left", 0.91)
 	if title == "Sacked!":
 		return _react("struggle", 3.88, "sidestep-left", 3.0)
@@ -750,6 +759,9 @@ static func _attack_react(title: String, body: String) -> Dictionary:
 		"Pecking Order!": _react("cringe", 4.2, "sidestep-left", 2.8),
 		"Bite!": _react("cringe", 3.2, "sidestep-left", 2.9),
 		"Chomp!": _react("cringe", 3.2, "sidestep-left", 2.75),
+		"Nibble!": _react("cringe", 3.2, "sidestep-left", 2.75),
+		"Cheesed Off!": _react("conked", 3.5, "sidestep-left", 2.7),
+		"Side Effects!": _react("cringe", 2.2, "sidestep-left", 1.3),
 	}
 	if known.has(title):
 		return known[title]
@@ -773,8 +785,10 @@ func _throw_flight(title: String, body: String, missed: bool) -> Vector2:
 			return Vector2(2.98, 0.9)
 		"Market Crash!":
 			return Vector2(2.42, 1.5)
-		"Bite!", "Chomp!":
+		"Bite!", "Chomp!", "Nibble!":
 			return Vector2(3.03, 0.4)
+		"Cheesed Off!":
+			return Vector2(3.03, 0.5)
 		"Play Hardball!":
 			return Vector2(3.09 if body == "b" else 2.39, 0.5)
 		"Bounce Check!":
@@ -882,6 +896,16 @@ func _attack_cues(title: String, body: String, hit: bool) -> Array:
 			return [[2.5, "SA_mumbo_jumbo.ogg"]]
 		"Guilt Trip!":
 			return [[1.1, "SA_guilt_trip.ogg"]]
+		"Cheesed Off!":
+			if hit:
+				return [[2.9, "SA_powertie_throw.ogg"], [3.5, "SA_canned_impact_only.ogg"]]
+			return [[2.9, "SA_powertie_throw.ogg"]]
+		"Side Effects!":
+			return [[1.5, "SA_watercooler_spray_only.ogg"]]
+		"Rat Race!":
+			if hit:
+				return [[2.1, "SA_paradigm_shift.ogg"]]
+			return []
 		_:
 			return []
 
@@ -3075,6 +3099,9 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 				shown.visible = not missed and elapsed >= 0.6 and elapsed < 1.65
 			elif title == "Tee Off!" and shown.name == "golf-ball":
 				shown.visible = elapsed >= 1.7
+			elif title == "Cheesed Off!":
+				# It bursts into crumbs when it lands.
+				shown.visible = missed or elapsed < 3.6
 			var flying := thrown_name != "" and shown.name == thrown_name and elapsed >= flight.x
 			if not flying:
 				var grow := Vector3.ONE
@@ -3205,6 +3232,20 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 2.2, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 1.3, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 0.5, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
+		"Cheesed Off!":
+			if struck and toon != null:
+				_suit_card(fx, toon, "soft-dot", Color(1.0, 0.78, 0.15, 1.0), Vector3(0, 2.6, 0), 5.0, 0.8, 60, 0.3, 3.5, 0.4, 180.0, Vector3.UP, -6.0)
+		"Side Effects!":
+			var goo := Color(0.35, 0.95, 0.2, 1.0)
+			_suit_card(fx, cog, "soft-dot", goo, Vector3(0, 3.0, -2.2), 11.0, 0.75, 70, 0.16, 1.5, 0.8, 7.0, Vector3(0, 0, -1), -2.0)
+			if struck and toon != null:
+				_suit_card(fx, toon, "soft-dot", goo, Vector3(0, 2.4, 0), 1.6, 0.9, 26, 0.12, 2.3, 2.0, 60.0, Vector3.UP, 0.0)
+		"Rat Race!":
+			var crumb := Color(1.0, 0.78, 0.15, 1.0)
+			_suit_card(fx, cog, "soft-dot", crumb, Vector3(0, 3.2, -3.0), 9.0, 1.2, 36, 0.08, 1.0, 1.5, 16.0, Vector3(0, 0, -1), 0.0)
+			if struck and toon != null:
+				for ring_high: float in [0.5, 1.3, 2.2]:
+					_suit_card(fx, toon, "soft-dot", crumb, Vector3(0.8, ring_high, 0.7), 4.0, 1.3, 24, 0.08, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 		"Head Shrink!":
 			_suit_card(fx, cog, "", gold, Vector3(0, 4.2, -2.9), 12.0, 1.15, 40, 0.16, 0.3, 1.4, 24.0, Vector3(0, 0, -1), -1.0)
 			var ring := Node3D.new()
@@ -3368,12 +3409,39 @@ func _apply_body_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Ca
 		elif title == "Head Shrink!":
 			var factor := _ramp(elapsed, [[2.9, 1.0], [4.0, 0.6], [5.6, 0.6], [6.0, 3.2], [6.4, 0.7], [6.7, 2.5], [7.0, 0.8], [7.2, 1.9], [7.4, 0.85], [7.55, 1.7], [7.7, 0.9], [7.8, 1.3], [7.9, 1.0]], 1.0)
 			_scale_heads(fx, actor, factor)
-		elif title == "Spin!":
+		elif title == "Side Effects!":
+			_green_toon(fx, actor, _ramp(elapsed, [[2.2, 0.0], [2.6, 0.85], [4.2, 0.85], [5.2, 0.0]], 0.0))
+		elif title == "Spin!" or title == "Rat Race!":
 			var yaw := _ramp(elapsed, [[2.6, 0.0], [3.3, -10.0], [3.8, -30.0], [4.0, -60.0], [4.7, -700.0], [5.7, -1310.0], [6.1, 0.0]], 0.0)
 			var base: Basis = _saved_basis(fx, actor)
 			actor.global_basis = base.rotated(Vector3.UP, deg_to_rad(yaw))
 		elif title == "Re-Org!":
 			_reorg_head(fx, actor, elapsed)
+
+
+## Side Effects! The toon's own colors slide to green and back. The body poses
+## in its shader, so a second skin laid over it would not follow along.
+func _green_toon(fx: Dictionary, actor: ToonActor, amount: float) -> void:
+	if not fx.has("greened"):
+		var rows: Array = []
+		for node in actor.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			var worn: Array[Material] = [mesh.material_override]
+			for index in mesh.get_surface_override_material_count():
+				worn.append(mesh.get_surface_override_material(index))
+			for material in worn:
+				var paint := material as ShaderMaterial
+				if paint == null or not (paint.get_shader_parameter("albedo_color") is Color):
+					continue
+				if rows.any(func(row: Dictionary) -> bool: return row["paint"] == paint):
+					continue
+				rows.append({"paint": paint, "color": paint.get_shader_parameter("albedo_color")})
+		fx["greened"] = rows
+	for item in fx["greened"]:
+		var row: Dictionary = item
+		var color: Color = row["color"]
+		var green := Color(0.4, 0.95, 0.3, color.a)
+		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", color.lerp(green, amount))
 
 
 func _keep_actor(fx: Dictionary, actor: ToonActor) -> void:
@@ -3484,6 +3552,9 @@ func _fx_toon(victims: Array, actor_of: Callable, hit_only: bool) -> ToonActor:
 func _end_suit_fx(fx: Dictionary) -> void:
 	if fx.is_empty():
 		return
+	for item in fx.get("greened", []):
+		var row: Dictionary = item
+		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
 	for item in fx.get("actors", []):
 		var row: Dictionary = item
 		var actor := row.get("actor") as Node3D
@@ -5129,7 +5200,11 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 			return [_prop_row("bounced-check", right, Vector3.ZERO, Vector3(95.247, 79.025, 88.849), Vector3(8.5, 8.5, 8.5), true)]
 		"Market Crash!":
 			return [_prop_row("newspaper", right, Vector3(-0.07, 0.17, -0.13), Vector3(161.867, -33.149, -48.086), Vector3(3.0, 3.0, 3.0), true)]
-		"Bite!", "Chomp!":
+		"Cheesed Off!":
+			return [_prop_row("cheese", right, Vector3(0.0, 0.2, -0.45), Vector3(0.0, 90.0, 0.0), Vector3(1.5, 1.5, 1.5), true)]
+		"Side Effects!":
+			return [_prop_row("test-tube", right, Vector3.ZERO, Vector3.ZERO, Vector3(1.5, 1.5, 1.5), false)]
+		"Bite!", "Chomp!", "Nibble!":
 			return [_prop_row("teeth", right, Vector3(-0.05, 0.41, -0.54), Vector3(4.465, -3.563, 51.479), Vector3(3.0, 3.0, 3.0), true)]
 		"Eviction Notice!", "Restraining Order!":
 			return [_prop_row("shredder-paper", right, Vector3(-0.04, 0.15, -1.38), Vector3(10.584, -11.945, 18.316), one, true)]

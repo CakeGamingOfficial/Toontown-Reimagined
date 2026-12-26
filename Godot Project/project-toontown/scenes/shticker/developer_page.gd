@@ -61,8 +61,8 @@ const _KIND_EXTRA := {
 	"track": ["tracks"],
 	"rescue": ["newbie"],
 }
-const _DEPT_CODES: PackedStringArray = ["", "c", "l", "m", "s"]
-const _DEPT_NAMES: PackedStringArray = ["any", "Bossbot", "Lawbot", "Cashbot", "Sellbot"]
+const _DEPT_CODES: PackedStringArray = ["", "c", "l", "m", "s", "p"]
+const _DEPT_NAMES: PackedStringArray = ["any", "Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 ## Poster wording used by the original tasks, and the hood or zone that
 ## makes that place count. apply false keeps a visit's building name from
 ## changing where the task is scored.
@@ -496,7 +496,8 @@ func _build_task_form() -> void:
 	_track_pick = _task_choice("track")
 	_track_pick.add_item("Any building")
 	_track_pick.set_item_metadata(0, "any")
-	for index in range(1, _DEPT_CODES.size()):
+	for index in range(1, 5):
+		# Protobots have no buildings.
 		_track_pick.add_item(_DEPT_NAMES[index])
 		_track_pick.set_item_metadata(_track_pick.item_count - 1, _DEPT_CODES[index])
 	_track_pick.item_selected.connect(_on_track_picked)
@@ -1429,7 +1430,7 @@ func _build_dev_panel() -> void:
 	_panel.add_child(_panel_rows)
 	_panel_line("identity", "code", "code", "Short code, such as f. This is how the game names the cog.", "text")
 	_panel_line("identity", "name", "name", "The name printed on the cog.", "text")
-	_cog_dept = _panel_choice("identity", "dept", "Bossbot, Lawbot, Cashbot, or Sellbot.")
+	_cog_dept = _panel_choice("identity", "dept", "Bossbot, Lawbot, Cashbot, Sellbot, or Protobot.")
 	for index in range(1, _DEPT_CODES.size()):
 		_cog_dept.add_item(_DEPT_NAMES[index])
 		_cog_dept.set_item_metadata(_cog_dept.item_count - 1, _DEPT_CODES[index])

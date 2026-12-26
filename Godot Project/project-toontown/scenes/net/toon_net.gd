@@ -277,6 +277,13 @@ static func next_id() -> int:
 	return net._next_id
 
 
+## Saved Cogs keep their numbers. New ones have to start after the highest.
+static func skip_ids(highest: int) -> void:
+	var net := live()
+	if net != null:
+		net._next_id = maxi(net._next_id, highest)
+
+
 static func peer_id() -> int:
 	var net := live()
 	if net == null or net._role == "offline":

@@ -9,7 +9,8 @@
     "c",
     "l",
     "m",
-    "s"
+    "s",
+    "p"
   ],
   "cogs": [
     {
@@ -857,6 +858,34 @@
         {
           "key": "song-and-dance",
           "file": "song-and-dance"
+        }
+      ]
+    },
+    {
+      "code": "lr",
+      "name": "Lab Rat",
+      "dept": "p",
+      "body": "b",
+      "type": 3,
+      "scale": 0.70888,
+      "height": 4.8,
+      "summon_only": true,
+      "attacks": [
+        {
+          "key": "throw-paper",
+          "file": "throw-paper"
+        },
+        {
+          "key": "throw-object",
+          "file": "throw-object"
+        },
+        {
+          "key": "pen-squirt",
+          "file": "pen-squirt"
+        },
+        {
+          "key": "magic3",
+          "file": "magic3"
         }
       ]
     }

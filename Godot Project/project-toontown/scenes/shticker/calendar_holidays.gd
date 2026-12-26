@@ -555,6 +555,8 @@ static func _invasion_pool() -> Array:
 		if not item is Dictionary:
 			continue
 		var cog: Dictionary = item
+		if bool(cog.get("summon_only", false)):
+			continue
 		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), _COG_BASE, suits)
 	return _spawn_pool
 
@@ -588,6 +590,8 @@ static func _fill_tuned_pool(tuned: Dictionary) -> void:
 		if not item is Dictionary:
 			continue
 		var cog: Dictionary = item
+		if bool(cog.get("summon_only", false)):
+			continue
 		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), cog_base, suits)
 
 
@@ -683,7 +687,10 @@ static func _random_cog() -> Dictionary:
 	_ensure_cogs()
 	if _cog_rows.is_empty():
 		return {}
-	var item: Variant = _cog_rows[randi() % _cog_rows.size()]
+	var rows: Array = _cog_rows.filter(func(row: Variant) -> bool: return row is Dictionary and not bool((row as Dictionary).get("summon_only", false)))
+	if rows.is_empty():
+		return {}
+	var item: Variant = rows[randi() % rows.size()]
 	if item is Dictionary:
 		return (item as Dictionary).duplicate()
 	return {}

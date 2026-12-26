@@ -8,6 +8,7 @@ extends Control
 const _CARD := preload("res://assets/gui/cogs/suit_panel.png")
 const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 
@@ -262,6 +263,8 @@ func _clear_head() -> void:
 func _icon_for(dept: String) -> Texture2D:
 	if dept == "s":
 		return _SALES
+	if dept == "p":
+		return _PROTO
 	if dept == "l":
 		return _LEGAL
 	if dept == "m":

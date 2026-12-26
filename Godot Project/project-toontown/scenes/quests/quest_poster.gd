@@ -31,6 +31,7 @@ const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 ## QuestPoster colors the picture square. Cog tasks are blue, the trolley is light blue.
 const _BLUE := Color(0.45, 0.45, 0.8)
 const _LIGHT_BLUE := Color(0.42, 0.671, 1.0)
@@ -591,6 +592,8 @@ func _dept_icon(dept: String) -> Texture2D:
 		return _LEGAL
 	if dept == "m":
 		return _MONEY
+	if dept == "p":
+		return _PROTO
 	return _COG
 
 

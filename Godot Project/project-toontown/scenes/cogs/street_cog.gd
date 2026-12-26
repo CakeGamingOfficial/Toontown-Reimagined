@@ -22,6 +22,7 @@ const _DEPT_NAMES := {
 	"l": "Lawbot",
 	"m": "Cashbot",
 	"s": "Sellbot",
+	"p": "Protobot",
 }
 ## Parsed clip files are shared. Each cog only keeps its own mesh instance.
 ## Frames are baked one at a time. Building every pose in setup() was the street hitch.
@@ -60,11 +61,13 @@ const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES_ICON := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO_ICON := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _MEDALLION := {
 	"c": _CORP_ICON,
 	"l": _LEGAL_ICON,
 	"m": _MONEY_ICON,
 	"s": _SALES_ICON,
+	"p": _PROTO_ICON,
 }
 const _TRAFFIC := preload("res://scenes/streets/street_traffic.gd")
 ## Suit.generateSuit handColor. The glove geom is untextured; setSuitClothes only tints it.
@@ -84,6 +87,7 @@ const _HAND_COLOR := {
 	"cc": Color(0.55, 0.65, 1.0),
 	"tm": _SALES_HAND, "nd": _SALES_HAND, "gh": _SALES_HAND, "ms": _SALES_HAND,
 	"tf": _SALES_HAND, "m": _SALES_HAND, "mh": _SALES_HAND,
+	"lr": Color(0.78, 0.8, 0.82),
 }
 
 signal departed

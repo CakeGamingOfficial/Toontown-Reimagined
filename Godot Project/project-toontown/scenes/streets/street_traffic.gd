@@ -1655,6 +1655,7 @@ func _load_state() -> void:
 			var raw: Variant = (streets as Dictionary)[key]
 			if raw is Dictionary:
 				_streets[String(key)] = _unpack_street(raw)
+		_number_cogs()
 	var buildings: Variant = root.get("buildings", {})
 	if buildings is Dictionary:
 		for key in (buildings as Dictionary).keys():
@@ -1665,6 +1666,29 @@ func _load_state() -> void:
 			if rows is Array:
 				_blocks[name] = rows
 	_publish_buildings()
+
+
+## The count starts over with the game, but the saved Cogs keep their numbers.
+## A new Cog could get one that was taken, and touching it started a battle
+## with the other. Any two already saved with the same number are split up.
+func _number_cogs() -> void:
+	var rows: Array[Dictionary] = []
+	var highest := 0
+	for key in _streets.keys():
+		for item in (_streets[key] as Dictionary).get("cogs", []):
+			if item is Dictionary:
+				rows.append(item)
+				highest = maxi(highest, int((item as Dictionary).get("do_id", 0)))
+	ToonNet.skip_ids(highest)
+	var taken := {}
+	for row in rows:
+		var number := int(row.get("do_id", 0))
+		if number == 0 or taken.has(number):
+			number = ToonNet.next_id()
+			row["do_id"] = number
+			if row.get("cog") is Dictionary:
+				(row["cog"] as Dictionary)["do_id"] = number
+		taken[number] = true
 
 
 func _write_state() -> void:
