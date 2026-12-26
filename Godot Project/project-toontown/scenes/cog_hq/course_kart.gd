@@ -228,7 +228,11 @@ func _begin(kart: Node3D) -> void:
 func _seat() -> Vector3:
 	if _kart == null:
 		return Vector3.ZERO
-	return _kart.global_position + Vector3(0.0, 1.4, 0.0)
+	# One place each, two in front and two behind.
+	var place := _TRIPS.spot() % 4
+	var nose := _nose(_kart)
+	var side := nose.cross(Vector3.UP) * (-1.1 if place % 2 == 0 else 1.1)
+	return _kart.global_position + side + nose * (0.9 if place < 2 else -1.3) + Vector3(0.0, 1.4, 0.0)
 
 
 func _step_board() -> void:

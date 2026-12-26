@@ -108,6 +108,11 @@ const _ZONES := {
 	},
 }
 
+## A toon that could not board this long after GO is left where it is.
+const _PULL_LASTS := 6.0
+## Everyone is walking into the car by now, so a leader who is free has hopped off.
+const _PULL_SETTLES := 4.0
+
 var _groups: Array = []
 var _notes: Array = []
 var _next_note := 1
@@ -280,13 +285,18 @@ static func take_pull(seen: int) -> Dictionary:
 	var token := int(order.get("token", 0))
 	if token == 0 or token == seen:
 		return {}
-	if ToonNet.now() < float(order.get("at", 0.0)):
+	var late := ToonNet.now() - float(order.get("at", 0.0))
+	if late < 0.0 or late > _PULL_LASTS:
 		return {}
 	if not _members(group).has(ToonNet.peer_id()):
 		return {}
 	# A sad toon is not pulled into a Cog fight with the group.
-	var loadout := ToonLoadout.for_selected()
+	# The laff meter's own copy, because the saved one can be behind it.
+	var loadout := ToonLoadout.in_play()
 	if loadout != null and loadout.hp < 1:
+		return {}
+	var toon := (Engine.get_main_loop() as SceneTree).current_scene.get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("held_for_battle") and bool(toon.call("held_for_battle")):
 		return {}
 	return order
 
@@ -300,6 +310,7 @@ func _process(delta: float) -> void:
 		return
 	_wait = 0.4
 	_drop_leavers()
+	_free_go()
 
 
 func act_from(sender: int, action: String, payload: Dictionary) -> void:
@@ -404,7 +415,9 @@ func _invite(sender: int, invitee: int, zone: String) -> void:
 
 func _cancel(sender: int, invitee: int) -> void:
 	var group := _group_of(sender)
-	if group.is_empty() or invitee < 0:
+	if group.is_empty() or not _ids(group, "invites").has(invitee):
+		return
+	if _inviter(group, invitee) != sender and int(group.get("leader", -1)) != sender:
 		return
 	_remove(group, invitee, false)
 	_tell(invitee, "")
@@ -419,9 +432,10 @@ func _accept(sender: int, leader: int) -> void:
 		return
 	var info := zone_info(String(group.get("zone", "")))
 	if _members(group).size() >= int(info.get("max", 4)):
+		var host := _inviter(group, sender)
 		_remove(group, sender, false)
 		_tell(sender, "You cannot accept this invitation because the group is already full.")
-		_tell(int(group.get("leader", leader)), "%s tried to accept your invitation but your group was full." % _name(sender))
+		_tell(host, "%s tried to accept your invitation but your group was full." % _name(sender))
 		return
 	var invites := _ids(group, "invites")
 	invites.erase(sender)
@@ -436,10 +450,16 @@ func _accept(sender: int, leader: int) -> void:
 
 func _reject(sender: int, leader: int) -> void:
 	var group := _find_leader(leader)
-	if group.is_empty():
+	if group.is_empty() or not _ids(group, "invites").has(sender):
 		return
+	var host := _inviter(group, sender)
 	_remove(group, sender, false)
-	_tell(leader, "%s has rejected to join your Boarding Group." % _name(sender))
+	_tell(host, "%s has rejected to join your Boarding Group." % _name(sender))
+
+
+## Any member can ask a toon along, not only the leader.
+func _inviter(group: Dictionary, invitee: int) -> int:
+	return int((group.get("asked", {}) as Dictionary).get(str(invitee), group.get("leader", -1)))
 
 
 func _kick(sender: int, who: int) -> void:
@@ -459,6 +479,10 @@ func _kick(sender: int, who: int) -> void:
 func _leave(sender: int) -> void:
 	var group := _group_of(sender)
 	if group.is_empty():
+		return
+	# Nobody drops out between GO and the ride.
+	var order: Dictionary = group.get("pull", {})
+	if not order.is_empty() and not bool(order.get("done", false)):
 		return
 	_remove(group, sender, false)
 
@@ -508,6 +532,13 @@ func _board(sender: int, dest: int) -> void:
 
 func _start_pull(group: Dictionary, dest: int, delay: float) -> void:
 	preload("res://scenes/cog_hq/party_scale.gd").note_group(_members(group))
+	# A leader who hopped off goes back to the car the others are still in.
+	var joining := false
+	for id in _members(group):
+		joining = joining or _in_car(group, int(id), dest)
+	if not joining:
+		group["ride"] = _next_pull
+		group["ride_dest"] = dest
 	group["pull"] = {
 		"token": _next_pull,
 		"dest": dest,
@@ -539,6 +570,21 @@ func _dispatch_pulls() -> void:
 		_publish(int(group.get("district", ToonNet.district_id())))
 
 
+## The leader can press GO again after hopping off the car.
+func _free_go() -> void:
+	for item in _groups:
+		if not (item is Dictionary):
+			continue
+		var group: Dictionary = item
+		var order: Dictionary = group.get("pull", {})
+		if not bool(order.get("done", false)) or ToonNet.now() < float(order.get("at", 0.0)) + _PULL_SETTLES:
+			continue
+		if bool(_card(int(group.get("leader", -1))).get("held", false)):
+			continue
+		group["pull"] = {}
+		_publish(int(group.get("district", ToonNet.district_id())))
+
+
 func _seat_factory(group: Dictionary, dest: int) -> void:
 	var board := get_node_or_null("../FactoryBoard")
 	if board == null or not board.has_method("act"):
@@ -562,9 +608,12 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 	var failed: Array[int] = []
 	var kind := ""
 	var need := need_laff(String(group.get("zone", "")), dest)
+	var aboard := 0
 	for id in _members(group):
 		var card := _card(int(id))
-		if bool(card.get("held", false)):
+		if _in_car(group, int(id), dest):
+			aboard += 1
+		elif bool(card.get("held", false)):
 			if kind == "" or kind == "battle":
 				kind = "battle"
 				failed.append(int(id))
@@ -591,9 +640,22 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 		var state := String(snap.get("state", "open"))
 		if state != "open" and state != "boarding" and state != "":
 			return "Something went wrong; try again later."
-		if riding.size() + _members(group).size() > int(info.get("seats", 4)):
+		if riding.size() + _members(group).size() - aboard > int(info.get("seats", 4)):
 			return "Your group cannot board because there is not enough space."
 	return ""
+
+
+## A member who is already in the car the group is going to is not busy.
+func _in_car(group: Dictionary, peer: int, dest: int) -> bool:
+	var info := zone_info(String(group.get("zone", "")))
+	if String(info.get("kind", "")) == "factory":
+		var car := ToonNet.latest("factory-car:%d:%d" % [int(group.get("district", 1)), dest])
+		for rider in car.get("toons", []):
+			if rider is Dictionary and int((rider as Dictionary).get("id", 0)) == peer:
+				return true
+		return false
+	var trips := get_node_or_null("../FacilityTrips")
+	return trips != null and int(group.get("ride_dest", -1)) == dest and bool(trips.call("waiting", peer, int(group.get("ride", 0))))
 
 
 func _who_failed(group: Dictionary, failed: Array[int], leader_bit: String, one: String, many: String) -> String:

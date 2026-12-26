@@ -28,7 +28,11 @@ const _EXIT := 1.0
 const _SLIDE := 3.5
 const _HOP_W := 0.1804 * 20.0 * 0.15
 const _HOP_H := 0.1137 * 11.0 * 0.15
-const _SEAT := Vector3(-1.5, 5.0, 0.1)
+## ElevatorPoints. Four toons share the car.
+const _PLACES: Array[Vector3] = [
+	Vector3(-1.5, 5.0, 0.1), Vector3(1.5, 5.0, 0.1),
+	Vector3(-2.5, 3.0, 0.1), Vector3(2.5, 3.0, 0.1),
+]
 const _JUMP := Vector3(-1.5, -5.0, 0.1)
 const _NAMES: PackedStringArray = ["LAWBOT A OFFICE", "LAWBOT B OFFICE", "LAWBOT C OFFICE", "LAWBOT D OFFICE"]
 
@@ -428,7 +432,7 @@ func _step_hop() -> void:
 
 
 func _seat() -> Vector3:
-	return _SEAT
+	return _PLACES[_TRIPS.spot() % _PLACES.size()]
 
 
 func _stand() -> void:

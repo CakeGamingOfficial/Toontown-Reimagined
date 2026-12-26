@@ -236,6 +236,7 @@ var _deliver_hold := false
 var _mail_ready := true
 var _mail_box = null
 var _battle_hold := false
+var _group_hold := false
 var _filming := false
 var _portaling := false
 var _tunnel_ready := false
@@ -875,7 +876,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _battle_hold:
 		return
-	if _book != null and _tasks != null and _tasks.book_ready() and _book_hotkey(event):
+	if _book != null and not _group_hold and _tasks != null and _tasks.book_ready() and _book_hotkey(event):
 		_book.toggle_hotkey()
 		get_viewport().set_input_as_handled()
 		return
@@ -1181,6 +1182,14 @@ func hold_for_battle(held: bool) -> void:
 	# Everyone else would keep seeing the last steps the toon took.
 	if _remotes != null and _remotes.published_anim() in ["walk", "run", "reverse", "turn", "jump", "sad-walk"]:
 		_remotes.note(_heading, 0.0, false, false, false)
+
+
+## A Boarding Group waits in place while GO counts down. This is not a battle, so
+## the district does not call the toon busy.
+func hold_for_group(held: bool) -> void:
+	_group_hold = held
+	if held and _book != null and _book.is_open():
+		_book.toggle_hotkey()
 
 
 func held_for_battle() -> bool:
@@ -5400,7 +5409,7 @@ func _walk(delta: float) -> void:
 		left_held = false
 		right_held = false
 	# Right-click turns the side keys into a full run across the camera.
-	if MagicWords.detached_camera():
+	if MagicWords.detached_camera() or _group_hold:
 		forward_held = false
 		back_held = false
 		left_held = false
@@ -5450,7 +5459,7 @@ func _walk(delta: float) -> void:
 	if on_floor:
 		if _jump_lock > 0.0:
 			_jump_lock = maxf(_jump_lock - delta, 0.0)
-		if _cog_suit == null and not _is_sad() and not _player.holding_book() and _KEYS.held("jump") and _jump_lock <= 0.0:
+		if _cog_suit == null and not _is_sad() and not _player.holding_book() and not _group_hold and _KEYS.held("jump") and _jump_lock <= 0.0:
 			_body.velocity.y = JUMP_FORCE
 			jumped = true
 			_jumping = true

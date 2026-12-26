@@ -32,7 +32,10 @@ const _SLIDE := 5.875
 const _HOP_W := 0.1804 * 20.0 * 0.15
 const _HOP_H := 0.1137 * 11.0 * 0.15
 ## The wrapper's +Z is outside the doors. -Z is the car.
-const _SEAT := Vector3(0.0, 0.15, -3.5)
+const _SEATS: Array[Vector3] = [
+	Vector3(-1.5, 0.15, -3.5), Vector3(1.5, 0.15, -3.5),
+	Vector3(-2.5, 0.15, -1.5), Vector3(2.5, 0.15, -1.5),
+]
 const _JUMP := Vector3(0.0, 0.15, 4.5)
 
 static var trip := ""
@@ -225,6 +228,11 @@ func _in_door(car: Node3D, here: Vector3) -> bool:
 	return Vector2(local.x, local.z - 1.42).length() < _REACH
 
 
+## One place each, so a group does not stand inside each other.
+func _seat() -> Vector3:
+	return _SEATS[_TRIPS.spot() % _SEATS.size()]
+
+
 func _begin_board(car: Node3D) -> void:
 	var toon := _toon()
 	if toon == null:
@@ -233,7 +241,7 @@ func _begin_board(car: Node3D) -> void:
 	_phase = "board"
 	_age = 0.0
 	_cue = ""
-	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
+	_from = BoardingParty.approach(toon, car.global_transform * _SEATS[0])
 	toon.call("hold_for_battle", true)
 	_TRIPS.seat("mint", int(car.get_meta("mint")))
 	_remember_cam()
@@ -245,7 +253,7 @@ func _step_board() -> void:
 	if toon == null or _car == null:
 		_release()
 		return
-	var seat: Vector3 = _car.global_transform * _SEAT
+	var seat: Vector3 = _car.global_transform * _seat()
 	var toward := _heading(seat - _from)
 	var face := toward
 	if _age >= _BOARD * _BOARD_RUN:
@@ -335,7 +343,7 @@ func _stand() -> void:
 	if toon == null:
 		return
 	var face := _heading(_car.global_transform.basis.z)
-	toon.call("visit_friend", _car.global_transform * _SEAT, face)
+	toon.call("visit_friend", _car.global_transform * _seat(), face)
 	_animate(0.0)
 	_aim()
 

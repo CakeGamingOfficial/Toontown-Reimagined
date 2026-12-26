@@ -18,7 +18,16 @@ const _EXIT := 1.0
 const _WIDTH := 11.5
 ## CollisionSphere(0, 5, 0, collRadius) and BigElevatorPoints[0] / JumpOutOffsets[0].
 const _SPHERE := Vector3(0.0, 5.0, 0.0)
-const _SEAT := Vector3(-2.5, 9.0, 0.1)
+## BigElevatorPoints.
+const _PLACES: Array[Vector3] = [
+	Vector3(-2.5, 9.0, 0.1), Vector3(2.5, 9.0, 0.1), Vector3(-8.0, 9.0, 0.1), Vector3(8.0, 9.0, 0.1),
+	Vector3(-2.5, 4.0, 0.1), Vector3(2.5, 4.0, 0.1), Vector3(-8.0, 4.0, 0.1), Vector3(8.0, 4.0, 0.1),
+]
+## In front of a doorway with no car: how far across, and how far out.
+const _DOOR_PLACES: Array[Vector2] = [
+	Vector2(-1.5, 4.0), Vector2(1.5, 4.0), Vector2(-4.5, 4.0), Vector2(4.5, 4.0),
+	Vector2(-1.5, 7.0), Vector2(1.5, 7.0), Vector2(-4.5, 7.0), Vector2(4.5, 7.0),
+]
 const _JUMP := Vector3(-1.5, -5.0, 0.0)
 const _HOP_W := 0.1804 * 20.0 * 0.15
 const _HOP_H := 0.1137 * 11.0 * 0.15
@@ -185,6 +194,8 @@ func _process(delta: float) -> void:
 		return
 	if _door == null:
 		return
+	if _line_up(delta):
+		return
 	var body := _body()
 	var close := body != null and body.global_position.distance_to(_door.global_position) <= _REACH
 	if not close:
@@ -299,7 +310,7 @@ func _start_board() -> void:
 	_left = _COUNTDOWN
 	_cue = ""
 	_TRIPS.seat(_kind(), 0)
-	_from = BoardingParty.approach(toon, _car.global_transform * _SEAT)
+	_from = BoardingParty.approach(toon, _car.global_transform * _seat())
 	toon.call("hold_for_battle", true)
 	_remember_cam()
 
@@ -314,12 +325,17 @@ func _in_sphere(here: Vector3) -> bool:
 	return absf(local.x) < 8.0 and local.y < 1.0 and local.y > -_REACH and absf(local.z) < 6.0
 
 
+## One place each, so a group does not stand inside each other.
+func _seat() -> Vector3:
+	return _PLACES[_TRIPS.spot() % _PLACES.size()]
+
+
 func _step_board() -> void:
 	var toon := _toon()
 	if toon == null or _car == null:
 		_release()
 		return
-	var seat: Vector3 = _car.global_transform * _SEAT
+	var seat: Vector3 = _car.global_transform * _seat()
 	var toward := _heading(seat - _from)
 	var face := toward
 	if _age >= _BOARD * _BOARD_RUN:
@@ -338,7 +354,7 @@ func _stand() -> void:
 	var toon := _toon()
 	if toon == null or _car == null:
 		return
-	toon.call("visit_friend", _car.global_transform * _SEAT, _out_heading())
+	toon.call("visit_friend", _car.global_transform * _seat(), _out_heading())
 	_animate(0.0)
 	_aim()
 
@@ -419,13 +435,19 @@ func _animate(speed: float) -> void:
 
 
 func _aim() -> void:
-	if _car == null:
-		return
 	var camera := get_viewport().get_camera_3d()
-	if camera == null:
+	if camera == null or (_car == null and _door == null):
 		return
-	var dest: Vector3 = _car.global_transform * Vector3(0.0, -16.0, 5.5)
-	var look: Vector3 = _car.global_transform * Vector3(0.0, 0.0, 5.5)
+	var dest := Vector3.ZERO
+	var look := Vector3.ZERO
+	if _car != null:
+		dest = _car.global_transform * Vector3(0.0, -16.0, 5.5)
+		look = _car.global_transform * Vector3(0.0, 0.0, 5.5)
+	else:
+		var out: Vector3 = (drop()["point"] as Vector3) - _door.global_position
+		out.y = 0.0
+		look = _door.global_position + Vector3(0.0, 4.0, 0.0)
+		dest = look + out.normalized() * 22.0 + Vector3(0.0, 2.0, 0.0)
 	_cam_blend = minf(_cam_blend + get_process_delta_time() / _BOARD_CAM, 1.0)
 	camera.global_position = _cam_from.lerp(dest, clampf(_cam_blend, 0.0, 1.0))
 	var focus: Vector3 = _look_from.lerp(look, clampf(_cam_blend, 0.0, 1.0))
@@ -506,8 +528,76 @@ func _toon() -> Node:
 	return host.get_node_or_null("PlaygroundToon")
 
 
+## The three lobbies with a doorway and no car. GO lines the group up in front of
+## it, everyone on their own spot, and they leave together.
+func _line_up(delta: float) -> bool:
+	var toon := _toon()
+	if toon == null:
+		return false
+	if _phase == "":
+		var due := BoardingParty.take_pull(_pulled)
+		if due.is_empty():
+			return false
+		_pulled = int(due.get("token", 0))
+		_phase = "door"
+		_age = 0.0
+		_left = _COUNTDOWN
+		_boarding = true
+		_TRIPS.seat(_kind(), 0)
+		_from = BoardingParty.approach(toon, _door_place())
+		toon.call("hold_for_battle", true)
+		_remember_cam()
+		(_hop.get_child(0) as Label).text = "Hop off"
+	_age += delta
+	var place := _door_place()
+	var blend := clampf(_age / _BOARD, 0.0, 1.0)
+	toon.call("visit_friend", _from.lerp(place, blend), _heading(place - _from) if blend < 1.0 else float(drop()["heading"]))
+	_animate(16.0 if blend < 1.0 else 0.0)
+	_aim()
+	_left = _TRIPS.seconds_left(_kind(), 0, _left - delta)
+	_note.visible = true
+	_note.text = "The elevator leaves in %d..." % ceili(maxf(_left, 0.0))
+	_hop.visible = true
+	_place_hop()
+	if _left <= 0.0:
+		_depart()
+	return true
+
+
+func _door_place() -> Vector3:
+	var spot := _DOOR_PLACES[_TRIPS.spot() % _DOOR_PLACES.size()]
+	var out: Vector3 = (drop()["point"] as Vector3) - _door.global_position
+	out.y = 0.0
+	out = out.normalized()
+	var at := _door.global_position + out * spot.y + out.cross(Vector3.UP) * spot.x
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0.0, 4.0, 0.0), at - Vector3(0.0, 8.0, 0.0))
+	var body := _body() as CollisionObject3D
+	if body != null:
+		ray.exclude = [body.get_rid()]
+	var hit := _door.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"] if not hit.is_empty() else at
+
+
+func _leave_line() -> void:
+	_phase = ""
+	_boarding = false
+	_TRIPS.unseat()
+	(_hop.get_child(0) as Label).text = "Board"
+	var toon := _toon()
+	if toon != null:
+		toon.call("hold_for_battle", false)
+
+
 func _board() -> void:
+	if _phase == "door":
+		_leave_line()
+		return
 	if _danger:
+		return
+	if BoardingParty.waiting_on_leader():
+		var toon := _toon()
+		if toon != null and toon.has_method("show_popup"):
+			toon.call("show_popup", BoardingParty.leader_line())
 		return
 	if not DisguisePage.ready_for_promotion(_dept):
 		_note.text = _REJECT
@@ -524,6 +614,9 @@ func _confirm_hop() -> void:
 		ok = await toon.confirm_danger("this boss battle")
 	_danger = false
 	if not ok or not is_inside_tree():
+		return
+	if BoardingParty.leading() and BoardingParty.has_active_group():
+		BoardingParty.request("board", {"dest": 0})
 		return
 	_boarding = true
 	_left = _COUNTDOWN
@@ -556,6 +649,9 @@ func _place_hop() -> void:
 		return
 	_hop.size = Vector2(72, 36)
 	_hop.position = view.get_visible_rect().size * 0.5 + Vector2(-36, 40)
+	if _phase == "door":
+		_hop.size = Vector2(110, 40)
+		_hop.position = Vector2(view.get_visible_rect().size.x * 0.5 - 55.0, _note.position.y + _note.size.y + 6.0)
 
 
 func _body() -> Node3D:

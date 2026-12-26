@@ -354,7 +354,8 @@ func _held() -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
-	var toon := host.get_node_or_null("PlaygroundToon")
+	# This node sits inside the toon. The hall and lobby scenes put it beside one.
+	var toon := host if "_battle_hold" in host else host.get_node_or_null("PlaygroundToon")
 	if toon == null or not ("_battle_hold" in toon):
 		return false
 	return bool(toon.get("_battle_hold"))

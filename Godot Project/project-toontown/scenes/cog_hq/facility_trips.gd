@@ -80,6 +80,11 @@ static func mine() -> Dictionary:
 	return ToonNet.latest("facility-self:%d" % ToonNet.peer_id())
 
 
+## Which standing place in the car is this player's. The first one until the server answers.
+static func spot() -> int:
+	return clampi(int(mine().get("spot", 0)), 0, 7)
+
+
 ## The trip this seat belongs to, or {} until the server has answered.
 static func seated(kind: String, which: int) -> Dictionary:
 	var info := mine()
@@ -356,6 +361,7 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 		var picks := _layouts(kind, which)
 		var id := _open(district, kind, which, picks[randi() % picks.size()])
 		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if kind == "crd" else _BOARD)
+		_trips[id]["group"] = _group_token(peer, kind)
 		_cars[key] = {"trip": id}
 		car = _cars[key]
 	_join(peer, int(car["trip"]))
@@ -369,7 +375,15 @@ func _group_token(peer: int, kind: String) -> int:
 	var group: Dictionary = party.call("_group_of", peer)
 	if String(group.get("zone", "")) != String(KINDS[kind]["lobby"]) or not (group.get("members", []) as Array).has(peer):
 		return 0
-	return int((group.get("pull", {}) as Dictionary).get("token", 0))
+	return int(group.get("ride", 0))
+
+
+## True while this toon sits in the car its group called, with time left to join it.
+func waiting(peer: int, token: int) -> bool:
+	var trip: Dictionary = _trips.get(int(_peer.get(peer, 0)), {})
+	if token <= 0 or trip.is_empty() or int(trip.get("group", 0)) != token:
+		return false
+	return int(trip["peers"][peer]["floor"]) < 0 and float(trip["ends"]) - ToonNet.now() >= _LATE
 
 
 func _claim(peer: int, district: int, at: Dictionary) -> void:
@@ -407,9 +421,21 @@ func _open(district: int, kind: String, which: int, layout: int) -> int:
 func _join(peer: int, id: int) -> void:
 	var trip: Dictionary = _trips[id]
 	_peer[peer] = id
-	trip["peers"][peer] = {"floor": -1, "since": ToonNet.now(), "seen": false, "seq": _next_seq}
+	trip["peers"][peer] = {"floor": -1, "since": ToonNet.now(), "seen": false, "seq": _next_seq, "spot": _free_spot(trip, peer)}
 	_next_seq += 1
 	_tell_riders(trip, id)
+
+
+## The first place nobody else in the car is standing in.
+func _free_spot(trip: Dictionary, peer: int) -> int:
+	var taken: Array[int] = []
+	for other: int in (trip["peers"] as Dictionary).keys():
+		if other != peer:
+			taken.append(int(trip["peers"][other].get("spot", 0)))
+	for place in 8:
+		if not taken.has(place):
+			return place
+	return 0
 
 
 ## Everyone in the car hears who else is, and the number a boss's prize is drawn from.
@@ -423,7 +449,7 @@ func _tell_riders(trip: Dictionary, id: int) -> void:
 func _tell(trip: Dictionary, id: int, peer: int, riders: Array) -> void:
 	ToonNet.publish("facility-self:%d" % peer, {
 		"trip": id, "kind": trip["kind"], "which": trip["which"], "layout": trip["layout"],
-		"ends": trip["ends"], "seq": trip["peers"][peer]["seq"], "riders": riders, "gift": trip["gift"],
+		"ends": trip["ends"], "seq": trip["peers"][peer]["seq"], "spot": int(trip["peers"][peer].get("spot", 0)), "riders": riders, "gift": trip["gift"],
 	})
 
 

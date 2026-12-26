@@ -36,6 +36,7 @@ var _reload_point := Vector3.ZERO
 var _reload_heading := 0.0
 var _ui_hidden := false
 var _ui_layers: Array[CanvasLayer] = []
+var _aside := 0.0
 var _reload: Button
 
 
@@ -150,6 +151,14 @@ func _metrics_text() -> String:
 	return "FPS %d    low %d\nframe %.1f ms   phys %.1f\ndraw %d   obj %d\nprim %s   vram %.0f\nnodes %s   pairs %d\n%s" % [int(fps), int(low), frame_ms, phys_ms, draws, objects, _grouped(prims), vram, _grouped(nodes), pairs, _ping_line()]
 
 
+## The Boarding Group list uses the same corner, so the readout moves over for it.
+func step_aside(pixels: float) -> void:
+	if is_equal_approx(pixels, _aside):
+		return
+	_aside = pixels
+	_view = Vector2.ZERO
+
+
 func _place_panel() -> void:
 	if _panel == null or _pos_panel == null:
 		return
@@ -168,13 +177,13 @@ func _place_panel() -> void:
 	if _pos_panel.visible:
 		var pos_h := 132.0 * k
 		var pos_top := floor_y - pos_h
-		_pos_panel.position = Vector2(_METER_MARGIN, maxf(pos_top, 8.0 * k))
+		_pos_panel.position = Vector2(_METER_MARGIN + _aside, maxf(pos_top, 8.0 * k))
 		_pos_panel.size = Vector2(width, pos_h)
 		floor_y = _pos_panel.position.y - 6.0 * k
 	if _panel.visible:
 		var height := 120.0 * k
 		var top := floor_y - height
-		_panel.position = Vector2(_METER_MARGIN, maxf(top, 8.0 * k))
+		_panel.position = Vector2(_METER_MARGIN + _aside, maxf(top, 8.0 * k))
 		_panel.size = Vector2(width, height)
 
 
