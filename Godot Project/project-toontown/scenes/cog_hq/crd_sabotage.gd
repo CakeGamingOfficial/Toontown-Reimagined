@@ -80,6 +80,8 @@ func start(boss: Node) -> void:
 
 ## Ends it early, when the Toon goes sad or a skip is used.
 func shutdown() -> void:
+	# It is only freed at the end of the frame, and must not paint its clock again.
+	set_process(false)
 	if _crd != null and is_instance_valid(_crd) and _crd.is_connected("beat", _on_beat):
 		_crd.disconnect("beat", _on_beat)
 		_crd.position = Vector3(0, _crd.position.y, 0)
@@ -123,7 +125,7 @@ func _process(delta: float) -> void:
 		_ending += delta
 		if _ending >= _OUTRO:
 			_ending = -1.0
-			_boss.call("sabotage_finished", broken())
+			_boss.call("sabotage_finished")
 
 
 # What the rules say
@@ -259,21 +261,21 @@ func _check_sweep(body: CharacterBody3D) -> void:
 		_strike(body)
 
 
-func _strike(body: CharacterBody3D) -> void:
+func _strike(body: CharacterBody3D, amount: int = _HURT, from: Vector3 = Vector3.INF) -> void:
 	_safe_for = 4.5
 	_sound(_BATTLE + "Toon_bodyfall_synergy.ogg")
 	var toon := _toon()
 	# The Toon's own laff, so the meter on the screen moves too.
 	var loadout := toon.call("battle_loadout") as ToonLoadout if toon != null else null
 	if loadout != null:
-		loadout.take_damage(_HURT)
+		loadout.take_damage(amount)
 		loadout.save()
 		if loadout.hp <= 0:
 			_boss.call("_defeat")
 			return
 	_fling = 0.0
 	_fling_from = body.global_position
-	var back := _fling_from - _crd.global_position
+	var back := _fling_from - (from if from.is_finite() else _crd.global_position)
 	back.y = 0.0
 	back = back.normalized() if back.length_squared() > 0.01 else Vector3.BACK
 	_fling_to = _fling_from + back * 5.0
@@ -423,18 +425,23 @@ func _draw_row() -> void:
 		var lit := _lit[_near] == lamp
 		_row.draw_style_box(_plate(lit, unit), Rect2(at - Vector2.ONE * unit * 3.3, Vector2.ONE * unit * 6.6))
 		var ink := _INKS[lamp] if lit else _INKS[lamp].darkened(0.62)
-		match lamp:
-			0:
-				_row.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -2.2) * unit, at + Vector2(2.3, 1.8) * unit, at + Vector2(-2.3, 1.8) * unit]), ink)
-			1:
-				_row.draw_circle(at, unit * 2.1, ink, true, -1.0, true)
-			2:
-				_row.draw_rect(Rect2(at - Vector2.ONE * unit * 1.9, Vector2.ONE * unit * 3.8), ink)
+		_draw_shape(lamp, at, unit, ink)
 	var pulls: int = (row["order"] as Array).size()
 	for index: int in pulls:
 		var dot := Vector2(middle + (float(index) - float(pulls - 1) * 0.5) * unit * 2.2, unit * 8.6)
 		_row.draw_circle(dot, unit * 0.85, Color(0, 0, 0, 0.8), true, -1.0, true)
 		_row.draw_circle(dot, unit * 0.6, Color(0.45, 1.0, 0.4) if index < int(row["at"]) else Color(0.35, 0.37, 0.42), true, -1.0, true)
+
+
+## Red's triangle, yellow's circle and blue's square.
+func _draw_shape(kind: int, at: Vector2, unit: float, ink: Color) -> void:
+	match kind:
+		0:
+			_row.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -2.2) * unit, at + Vector2(2.3, 1.8) * unit, at + Vector2(-2.3, 1.8) * unit]), ink)
+		1:
+			_row.draw_circle(at, unit * 2.1, ink, true, -1.0, true)
+		2:
+			_row.draw_rect(Rect2(at - Vector2.ONE * unit * 1.9, Vector2.ONE * unit * 3.8), ink)
 
 
 func _plate(lit: bool, unit: float) -> StyleBoxFlat:

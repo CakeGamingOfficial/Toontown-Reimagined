@@ -857,14 +857,19 @@ func _begin_faceoff(fight: Dictionary) -> void:
 			if item is Dictionary:
 				(item as Dictionary)["from"] = (item as Dictionary).get("slot", [])
 	var walk := _face_walk(fight)
-	if slug.begins_with("boss_vp"):
+	if slug.begins_with("boss_vp") or slug.begins_with("boss_crd"):
 		var last_delay := 0.0
 		for item in fight.get("cogs", []):
 			if item is Dictionary:
 				last_delay = maxf(last_delay, float((item as Dictionary).get("spawn_delay", 0.0)))
 		# showSuitsJoining: one second between each suit, then scaleInterval(1.5).
-		walk += last_delay + 1.5
+		walk += last_delay + (1.5 if slug.begins_with("boss_vp") else 0.0)
 	var lead: Dictionary = (fight["cogs"] as Array)[0]
+	if slug.begins_with("boss_crd"):
+		# The first to set off stands in front, where the camera can see it.
+		for cog: Dictionary in fight["cogs"]:
+			if is_zero_approx(float(cog.get("spawn_delay", 0.0))):
+				lead = cog
 	fight["state"] = "faceoff"
 	var taunt_for := FACEOFF_TAUNT_T
 	if slug.begins_with("boss_ceo"):
@@ -2064,8 +2069,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	for cog in joining:
 		_add_cog(fight, cog)
 		ids.append(int((cog as Dictionary).get("id", 0)))
-	_place(fight)
 	fight["joining"] = ids
+	_place(fight)
 	fight["state"] = "reserves"
 	# SuitTimings.fromSky, then one second between each suit. Waiter and diner
 	# reserves fly in. A building floor opens the far elevator, holds them
@@ -2090,7 +2095,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			var row: Dictionary = item
 			var place := ids.find(int(row.get("id", 0)))
 			if place >= 0:
-				span = maxf(span, float(place) + 1.0 + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
+				span = maxf(span, float(row.get("spawn_delay", float(place) + 1.0)) + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 	elif slug.begins_with("boss_ceo"):
 		span = 6.5 + float(maxi(ids.size() - 1, 0))
 	elif slug.begins_with("boss_vp"):
@@ -2526,6 +2531,27 @@ func _stamp_vp_spawns(fight: Dictionary) -> void:
 		cog["from_h"] = face_h
 		if slug.begins_with("boss_vp"):
 			cog["spawn_delay"] = float(index)
+	if slug.begins_with("boss_crd"):
+		_line_up_crd(fight, spawn, look)
+
+
+## The C.R.D.'s Cogs wait two by two in front of the tube. The one with the
+## farthest to go leaves first, so nobody walks through anybody.
+func _line_up_crd(fight: Dictionary, spawn: Vector3, look: Vector3) -> void:
+	var joining: Array = fight.get("joining", [])
+	var coming: Array = (fight["cogs"] as Array).filter(func(cog: Dictionary) -> bool:
+		return joining.is_empty() or joining.has(int(cog.get("id", 0))))
+	coming.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _flat(spawn, _point(a["slot"])) > _flat(spawn, _point(b["slot"])))
+	var ahead := look.normalized()
+	var across := ahead.cross(Vector3.UP)
+	if across.z > 0.0:
+		across = -across
+	for rank: int in coming.size():
+		var side := 2.0 if rank % 2 == 0 else -2.0
+		var spot := spawn + across * side - ahead * 4.5 * float(rank / 2)
+		coming[rank]["from"] = [spot.x, spot.y, spot.z]
+		coming[rank]["spawn_delay"] = 0.5 * float(rank)
 
 
 func _vp_spawn_point(fight: Dictionary) -> Vector3:

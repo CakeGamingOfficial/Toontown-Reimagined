@@ -276,6 +276,14 @@ func act(peer: int, district: int, action: String, payload: Dictionary) -> void:
 			var room: RefCounted = room_of(peer)
 			if room != null:
 				room.crd_pull(int(payload.get("machine", -1)), int(payload.get("lever", -1)))
+		"splash":
+			var room: RefCounted = room_of(peer)
+			if room != null:
+				room.crd_splash(peer, int(payload.get("color", 0)))
+		"flask":
+			var room: RefCounted = room_of(peer)
+			if room != null:
+				room.crd_flask(peer, int(payload.get("color", 0)), int(payload.get("toss", 0)))
 		"mark":
 			_mark(peer, String(payload.get("key", "")), payload.get("value", true))
 		"cell":

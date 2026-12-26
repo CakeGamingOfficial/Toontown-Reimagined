@@ -15,6 +15,8 @@ const _SPATIAL: PackedStringArray = [
 	"res://scenes/cogs/cog_laser.gdshader",
 	"res://scenes/cogs/cog_blueprint.gdshader",
 	"res://scenes/cogs/cog_blueprint_glow.gdshader",
+	"res://scenes/cog_hq/crd_shield.gdshader",
+	"res://scenes/cog_hq/crd_symbol.gdshader",
 	"res://scenes/sky/cog_backdrop.gdshader",
 	"res://scenes/playgrounds/hedge_card.gdshader",
 	"res://scenes/playgrounds/hall_shadow.gdshader",

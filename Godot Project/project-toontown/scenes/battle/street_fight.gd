@@ -2353,13 +2353,13 @@ func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vect
 	# moves at suitSpeed, and the longest one is what ends the face-off.
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 	var walk := travel / SUIT_SPEED
-	var delay := float(suit.get("spawn_delay", 0.0)) if vp else 0.0
+	var delay := float(suit.get("spawn_delay", 0.0))
 	var along := 0.0
 	if _face_elapsed > taunt_for + delay:
 		along = 1.0 if walk < 0.05 else clampf((_face_elapsed - taunt_for - delay) / walk, 0.0, 1.0)
-	var spot := start.lerp(slot, _ease(along))
+	var spot := _walk_spot(fight, start, slot, _ease(along))
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, toon_center)
-	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	var facing := _turn_heading(from_h, _walk_yaw(fight, start, slot, _ease(along)), _line_heading(suit, slot, toon_center), along)
 	if vp and cog is Node3D:
 		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
 		# Full size a second and a half after setting off, or on arriving.
@@ -3199,7 +3199,14 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			elif high == 2:
 				cam_h = 11.0
 			var side := float(fight.get("cam_side", 5.0))
-			pos = cog_pos - forward * 16.0 + right * side + Vector3.UP * cam_h
+			var back := -forward
+			if String(fight.get("slug", "")).begins_with("boss_crd"):
+				# A lever post stands in front of the tube. Shoot from the battle's
+				# side, through the gap between the posts.
+				back = Vector3(origin.x - cog_pos.x, 0.0, origin.z - cog_pos.z).normalized()
+				if back == Vector3.ZERO:
+					back = -forward
+			pos = cog_pos + back * 16.0 + back.cross(Vector3.UP) * -side + Vector3.UP * cam_h
 			# A Protobot's tall head carries its name and its line higher.
 			if lead != null and lead.has_method("head_top"):
 				height = maxf(height, float(lead.call("head_top")))
@@ -3260,6 +3267,21 @@ func _boss_card_waits(slug: String) -> bool:
 	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo") or slug.begins_with("boss_crd")
 
 
+## The C.R.D.'s Cogs curve in behind the line, so they do not walk through it.
+func _walk_spot(fight: Dictionary, start: Vector3, slot: Vector3, along: float) -> Vector3:
+	if not String(fight.get("slug", "")).begins_with("boss_crd"):
+		return start.lerp(slot, along)
+	var behind: Vector3 = slot + (_battle_basis(fight)["forward"] as Vector3) * 12.0
+	return start.lerp(behind, along).lerp(behind.lerp(slot, along), along)
+
+
+func _walk_yaw(fight: Dictionary, start: Vector3, slot: Vector3, along: float) -> float:
+	if not String(fight.get("slug", "")).begins_with("boss_crd"):
+		return _yaw(start, slot)
+	var at := clampf(along, 0.0, 0.98)
+	return _yaw(_walk_spot(fight, start, slot, at), _walk_spot(fight, start, slot, at + 0.02))
+
+
 func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
 	var span := float(fight.get("reserve_span", fight.get("left", 3.0)))
 	var elapsed := span - float(fight.get("left", 0.0))
@@ -3268,12 +3290,14 @@ func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_c
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 	var walk := maxf(travel / SUIT_SPEED, 0.1)
 	var index := maxf(float(_join_index(fight, int(suit.get("id", 0)))), 0.0)
+	if String(fight.get("slug", "")).begins_with("boss_crd"):
+		index = float(suit.get("spawn_delay", index))
 	var along := 0.0
 	if elapsed > index:
 		along = 1.0 if walk < 0.05 else clampf((elapsed - index) / walk, 0.0, 1.0)
-	var spot := start.lerp(slot, _ease(along))
+	var spot := _walk_spot(fight, start, slot, _ease(along))
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, toon_center)
-	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	var facing := _turn_heading(from_h, _walk_yaw(fight, start, slot, _ease(along)), _line_heading(suit, slot, toon_center), along)
 	if cog is Node3D and not bool(fight.get("wave", false)):
 		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
 		# Full size a second and a half after setting off, or on arriving.

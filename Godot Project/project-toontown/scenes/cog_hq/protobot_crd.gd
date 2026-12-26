@@ -19,6 +19,10 @@ var _vat: Node3D
 var _machines: Array = []
 var _heads: Array[Node3D] = []
 var _signs: Array[Label3D] = []
+var _taps: Array = []
+var _tap_signs: Array[Label3D] = []
+## The tap the boss has rubbed out, or -1.
+var _gone := -1
 var _orders: Array[Label3D] = []
 var _smoke: Array[CPUParticles3D] = []
 ## Which light each machine shows in the Sabotage round. Empty means the usual blinking.
@@ -34,7 +38,8 @@ func _ready() -> void:
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_PLAN))
 	_block_turned(plan.get("turned", []))
 	_machines = plan.get("machines", [])
-	_letters(plan.get("taps", []))
+	_taps = plan.get("taps", [])
+	_letters(_taps)
 	_fill_tubes()
 	for index: int in 12:
 		var pad := _part("Pad%d" % (index + 1))
@@ -51,9 +56,10 @@ func _process(delta: float) -> void:
 	for index: int in 3:
 		var drip := _part("Drip%d" % (index + 1))
 		if drip != null:
-			drip.visible = fposmod(_age * 0.7 + float(index) * 0.37, 1.0) < 0.16
+			drip.visible = index != _gone and fposmod(_age * 0.7 + float(index) * 0.37, 1.0) < 0.16
 		var paint := _part("Paint%d" % (index + 1))
 		if paint != null:
+			paint.visible = index != _gone
 			paint.scale.z = 1.0 + sin(_age * 0.9 + float(index) * 2.0) * 0.02
 
 
@@ -88,7 +94,7 @@ func _letters(taps: Array) -> void:
 		var out := -at.normalized()
 		var high := 24.35 if index < 3 else 3.0
 		var back := 2.1 if index < 3 else 5.5
-		_letter(_TAPS[index], at - out * back + Vector3(0, 0, high), out, Vector2(8.0, 1.2), Color.WHITE if index < 3 else _INK)
+		_tap_signs.append(_letter(_TAPS[index], at - out * back + Vector3(0, 0, high), out, Vector2(8.0, 1.2), Color.WHITE if index < 3 else _INK))
 
 
 ## The next Cogs, waiting under the presses.
@@ -224,6 +230,26 @@ func break_machine(index: int) -> void:
 	var small := _part("Cog%dB" % (index + 1))
 	if small != null:
 		tween.tween_property(small, "position", small.position - Vector3(0, 0, 3.0), 0.7).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+# The last round. crd_review.gd says when.
+
+
+## Red, yellow and blue, then the drain, in Godot's axes.
+func tap_spots() -> Array:
+	return _taps.map(func(at: Array) -> Vector3: return Vector3(at[0], 0, -float(at[1])))
+
+
+func erase_tap(index: int) -> void:
+	_gone = index
+	for each: int in 3:
+		_tap_signs[each].text = "ERASED" if each == index else _TAPS[each]
+
+
+func show_pad(index: int, lit: bool) -> void:
+	var pad := _part("Pad%d" % (index + 1))
+	if pad != null:
+		pad.visible = lit
 
 
 func _place_boss() -> void:

@@ -20,6 +20,7 @@ const _METAL := {
 	"Chief Justice": Color(0.23, 0.33, 0.56),
 	"C.F.O.": Color(0.2, 0.47, 0.29),
 	"C.E.O.": Color(0.5, 0.31, 0.18),
+	"C.R.D.": Color(0.62, 0.38, 0.14),
 }
 const _STEEL := Color(0.48, 0.5, 0.56)
 ## At this share he is nearly beaten: the bar glows and the gears smoke.

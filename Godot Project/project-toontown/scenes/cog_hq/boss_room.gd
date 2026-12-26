@@ -14,13 +14,17 @@ const _SIMS := {
 	"ceo": "res://scenes/cog_hq/ceo_district.gd",
 	"crd": "res://scenes/cog_hq/crd_district.gd",
 }
+const _LAST_ROUNDS := {
+	"sabotage": "res://scenes/cog_hq/crd_district.gd",
+	"review": "res://scenes/cog_hq/crd_review_district.gd",
+}
 ## Rounds that begin with a Cog battle.
 const BATTLES: PackedStringArray = ["cogs", "skele", "cogs2"]
 ## The longest a group waits for its slowest Toon.
 const _WAIT := 60.0
 ## How long the opener has to send the Cogs before someone else is asked.
 const _OPEN := 6.0
-const _SENDS: PackedStringArray = ["cfo-crane", "cj-shots", "ceo-seat"]
+const _SENDS: PackedStringArray = ["cfo-crane", "cj-shots", "ceo-seat", "crd-flask"]
 
 var kind := ""
 var named := ""
@@ -178,7 +182,9 @@ func _release(phase: String) -> void:
 	_line = []
 	_asked.clear()
 	_opener = 0
-	if phase == "sabotage":
+	if kind == "crd" and _LAST_ROUNDS.has(phase):
+		# The boss's two rounds have a script each.
+		sim = (load(String(_LAST_ROUNDS[phase])) as GDScript).new()
 		sim.call("begin", _team.size())
 	if BATTLES.has(phase):
 		_ask()
@@ -340,6 +346,20 @@ func crd_pull(machine: int, lever: int) -> void:
 	sim.call("pull", machine, lever)
 	if bool(sim.call("take_dirty")):
 		send("crd-boss", sim.call("snapshot"))
+
+
+func crd_splash(peer: int, color: int) -> void:
+	if kind != "crd" or _phase != "review":
+		return
+	sim.call("splash", peer, color)
+	if bool(sim.call("take_dirty")):
+		send("crd-boss", sim.call("snapshot"))
+
+
+## What a Toon holds, and each throw, for the others to see.
+func crd_flask(peer: int, color: int, toss: int) -> void:
+	if kind == "crd":
+		ToonNet.publish("crd-flask:%d" % peer, {"color": clampi(color, 0, 7), "toss": toss})
 
 
 func ceo_serve(index: int) -> void:
