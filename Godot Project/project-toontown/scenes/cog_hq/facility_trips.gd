@@ -20,7 +20,7 @@ const KINDS := {
 }
 const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo"]
 ## The buildings in Protobot HQ, in the order the doors count them.
-const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn"]
+const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn"]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
@@ -443,20 +443,35 @@ func _fight(peer: int, payload: Dictionary) -> void:
 			lead = row
 	if lead.is_empty() or bool(lead["cog"].get("hidden", false)):
 		return
+	var waiting: Array = []
+	var others_left := false
+	for row: Dictionary in floor["rows"]:
+		if int(row["cog"].get("cell", -1)) == int(lead["cog"].get("cell", -1)) and not row["cog"].has("tube"):
+			others_left = true
+	if others_left and lead["cog"].has("tube"):
+		return
 	var origin: Vector3 = payload.get("at", Vector3.ZERO)
 	var spec: Dictionary = lead["cog"]
 	var group: Array = [_battle_cog(lead, origin)]
 	for row: Dictionary in floor["rows"]:
 		var other: Dictionary = row["cog"]
-		if group.size() >= 4:
-			break
+		if group.size() >= 4 and not other.has("tube"):
+			continue
 		if int(row["do_id"]) == cog_id or bool(other.get("hidden", false)):
 			continue
 		if int(other.get("piece", -1)) != int(spec.get("piece", -1)) or int(other.get("cell", -1)) != int(spec.get("cell", -1)):
 			continue
 		if bool(fights.call("cog_paused", int(row["do_id"]))):
 			continue
-		group.append(_battle_cog(row, origin))
+		if other.has("tube") and others_left:
+			var later := _battle_cog(row, origin)
+			later["join"] = 0
+			waiting.append(later)
+		else:
+			group.append(_battle_cog(row, origin))
+	if not others_left:
+		# Only the ones from the tubes are left, so beating them wins the place.
+		group[0]["boss"] = true
 	var trip: Dictionary = _trips[int(_peer[peer])]
 	var kind := String(trip["kind"])
 	var which := int(trip["which"])
@@ -464,7 +479,7 @@ func _fight(peer: int, payload: Dictionary) -> void:
 	fights.call("open_group", int(trip["district"]), named, group, peer, String(payload.get("name", "Toon")),
 		int(payload.get("hp", 1)), int(payload.get("max", 1)), origin, float(payload.get("yaw", 0.0)),
 		which if kind == "mint" else 0,
-		{"kind": kind, "which": which, "floor": floor_num})
+		{"kind": kind, "which": which, "floor": floor_num}, waiting)
 
 
 func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:

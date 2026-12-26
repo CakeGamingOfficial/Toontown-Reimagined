@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 		_go_through("Gate0", _HIGH, _way_out)
 
 
-func _puzzle_done() -> bool:
+func _puzzle_done(_gate: int = 0) -> bool:
 	return _stage >= _WEAR.size()
 
 
@@ -168,8 +168,7 @@ func _set_up_paint() -> void:
 	_letter("PULL TO MIX    STAND HERE TO PAINT", Vector3(27.2, 193, 18.4), west, Vector2(26, 1.3), _PALE)
 	for index: int in 3:
 		_letter(["RED", "YELLOW", "BLUE"][index], Vector3(-15.9, _LEVERS[index].y, 1.3), Vector3(1, 0, 0), Vector2(2.2, 0.9))
-	_letter("MATCH THE TROUSERS", Vector3(27.2, 193, 14.6), west, Vector2(26, 2.6))
-	_order = get_child(get_child_count() - 1) as Label3D
+	_order = _letter("MATCH THE TROUSERS", Vector3(27.2, 193, 14.6), west, Vector2(26, 2.6))
 	_spray = CPUParticles3D.new()
 	_spray.one_shot = true
 	_spray.emitting = false
@@ -193,20 +192,6 @@ func _set_up_paint() -> void:
 	puff.material = paint
 	_spray.mesh = puff
 	add_child(_spray)
-
-
-func _own_paint(piece: MeshInstance3D) -> StandardMaterial3D:
-	if piece == null or piece.mesh == null:
-		return null
-	var paint := piece.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-	piece.set_surface_override_material(0, paint)
-	return paint
-
-
-func _tint(wanted: String, color: Color) -> void:
-	var paint := _own_paint(_part(wanted) as MeshInstance3D)
-	if paint != null:
-		paint.albedo_color = color
 
 
 func _mix() -> int:
@@ -310,17 +295,3 @@ func _check_jaws(toon: Node, body: CharacterBody3D) -> void:
 		body.velocity = Vector3.ZERO
 		body.global_position = Vector3(clampf(here.x, -9.0, 9.0), 0.1, -(_JAWS[index] - 6.9))
 		return
-
-
-func _block_body(size: Vector3) -> AnimatableBody3D:
-	var body := AnimatableBody3D.new()
-	body.sync_to_physics = false
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var box := BoxShape3D.new()
-	box.size = size
-	var shape := CollisionShape3D.new()
-	shape.shape = box
-	body.add_child(shape)
-	add_child(body)
-	return body

@@ -15,6 +15,7 @@ const _YARD := "res://scenes/cog_hq/protobot_yard.tscn"
 const _LOBBY := "res://scenes/cog_hq/protobot_lobby.tscn"
 const _BLUEPRINT := "res://scenes/cog_hq/protobot_blueprint.tscn"
 const _WORKS := "res://scenes/cog_hq/protobot_works.tscn"
+const _CHAMBER := "res://scenes/cog_hq/protobot_chamber.tscn"
 ## Where a toon stands after each door, and the way they face.
 const _ARRIVE := {
 	"lobby in": [_LOBBY, Vector3(0.0, 0.35, 38.0), 0.0],
@@ -23,6 +24,8 @@ const _ARRIVE := {
 	"hall out": [_YARD, Vector3(112.0, 0.35, 60.0), 90.0],
 	"works in": [_WORKS, Vector3(0.0, 0.35, -12.0), 0.0],
 	"works out": [_YARD, Vector3(-112.0, 0.35, -70.0), -90.0],
+	"chamber in": [_CHAMBER, Vector3(0.0, 0.35, -12.0), 0.0],
+	"chamber out": [_YARD, Vector3(112.0, 0.35, -70.0), 90.0],
 }
 
 ## The door a toon is on their way through, or empty. PlaygroundToon reads it.
@@ -139,7 +142,7 @@ func _block(plan_path: String) -> void:
 
 
 ## Flat letters as large as the board allows, in Panda axes.
-func _letter(text: String, at: Vector3, out: Vector3, room: Vector2, ink: Color = _INK) -> void:
+func _letter(text: String, at: Vector3, out: Vector3, room: Vector2, ink: Color = _INK) -> Label3D:
 	var label := Label3D.new()
 	label.name = "ProtoSign"
 	label.text = text
@@ -156,6 +159,7 @@ func _letter(text: String, at: Vector3, out: Vector3, room: Vector2, ink: Color 
 	label.position = Vector3(at.x, at.z, -at.y)
 	label.rotation.y = atan2(out.x, -out.y)
 	add_child(label)
+	return label
 
 
 ## Lifts both leaves of a door up behind the board over it, or lets them down.

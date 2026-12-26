@@ -10,7 +10,7 @@ const _NEUTRAL := "res://assets/cogs/flunky.neutral"
 const _LOSE_MODEL := "res://assets/cogs/flunky_lose.glb"
 const _LOSE := "res://assets/cogs/flunky.lose"
 # MovieUtil.SUIT_LOSE_DURATION. The lose clip is played across these seconds.
-const LOSE_SECONDS := 6.0
+const LOSE_SECONDS := 8.25
 
 ## What the battle menu and the stream HUD call this cog, the same as StreetCog.
 var cog_name := "Flunky"

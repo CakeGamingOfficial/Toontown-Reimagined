@@ -2,8 +2,8 @@ extends "res://scenes/cog_hq/protobot_place.gd"
 
 ## Protobot HQ, zone 14000: the yard past the end of Pitchfork Place. This sits on
 ## the yard model. It puts up the tunnel, the names, plain solids, everything that
-## moves, and the four sets of doors. One stays shut until there is something behind
-## it, and protobot_ride.gd takes toons into the two buildings that open. The model carries its own light in its vertex colors.
+## moves, and the four sets of doors. protobot_ride.gd takes toons into the three
+## buildings, and the tower asks for a Protobot disguise. The model carries its own light in its vertex colors.
 ## Its axes are Panda's: X across, Y north, Z up. The tunnel is at the south end.
 
 const _PLAN := "res://assets/cog_hq/protobot/proto_yard.json"
@@ -20,12 +20,11 @@ const _DOORS: Array[Dictionary] = [
 	{"at": Vector3(134, 70, 0), "out": Vector3(-1, 0, 0), "wide": 18.0, "name": "TEST CHAMBER", "high": 20.2, "room": Vector2(23, 4.4)},
 	{"at": Vector3(134, -60, 0), "out": Vector3(-1, 0, 0), "wide": 18.0, "name": "BLUEPRINT HALL", "high": 20.6, "room": Vector2(23, 4.6)},
 ]
-const _SHUT := "This part of Protobot HQ is still being built.\n\nThe Protobots say it will be ready soon. They also said that about everything else."
-const _NO_SUIT := "You'll get caught going in there as a Toon! You need to complete your Protobot Disguise first!\n\nYou can win suit parts in Blueprint Hall and Prototype Works."
+const _NO_SUIT := "You'll get caught going in there as a Toon! You need to complete your Protobot Disguise first!\n\nYou can win suit parts in Blueprint Hall, Prototype Works and the Test Chamber."
 const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _PROTOBOT := 4
 const _BOSS_HIGH := 15.5
-const _HALL_DOORS: Array[int] = [1, 3]
+const _HALL_DOORS: Array[int] = [1, 2, 3]
 
 var _age := 0.0
 var _buggy: Node3D
@@ -49,12 +48,18 @@ func _ready() -> void:
 	_darken(Vector3(0.0, 8.5, -133.94), Vector2(20.0, 17.0), 0.0)
 	_darken(Vector3(133.94, 7.0, 60.0), Vector2(18.0, 14.0), -PI * 0.5)
 	_darken(Vector3(-133.94, 7.0, -70.0), Vector2(18.0, 14.0), PI * 0.5)
-	if trip == "lobby out":
+	_darken(Vector3(133.94, 7.0, -70.0), Vector2(18.0, 14.0), -PI * 0.5)
+	# A toon who won comes back through a hole, and the door stays shut.
+	if preload("res://scenes/playgrounds/playground_toon.gd").portal_in:
+		pass
+	elif trip == "lobby out":
 		_lift("BossDoor", _BOSS_HIGH, false)
 	elif trip == "hall out":
 		_lift("Site3", 12.6, false)
 	elif trip == "works out":
 		_lift("Site1", 12.6, false)
+	elif trip == "chamber out":
+		_lift("Site2", 12.6, false)
 	_buggy = _part("Buggy")
 	_head = _part("BigHead")
 	_crane = _part("Crane")
@@ -97,8 +102,6 @@ func _physics_process(_delta: float) -> void:
 		_told = -1
 	elif _leaving or _told == near or _HALL_DOORS.has(near):
 		return
-	elif near > 0:
-		_tell(near, _SHUT)
 	elif _DISGUISE.suit_complete(_PROTOBOT):
 		_go_through("BossDoor", _BOSS_HIGH, "lobby in")
 	else:

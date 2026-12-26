@@ -14,7 +14,7 @@ const _COG_LEVEL := {
 	"bf": 1, "b": 2, "dt": 3, "ac": 4, "bs": 5, "sd": 6, "le": 7, "bw": 8,
 	"sc": 1, "pp": 2, "tw": 3, "bc": 4, "nc": 5, "mb": 6, "ls": 7, "rb": 8,
 	"cc": 1, "tm": 2, "nd": 3, "gh": 4, "ms": 5, "tf": 6, "m": 7, "mh": 8,
-	"rd": 1, "td": 2, "lr": 3, "bt": 4, "te": 5, "ts": 6, "tk": 7, "cl": 8,
+	"rd": 1, "td": 2, "lr": 3, "bt": 4, "te": 5, "ts": 6, "tk": 7, "cl": 8, "mt": 8,
 }
 const _DEPTS: Array[String] = ["s", "m", "l", "c", "p"]
 ## About how strong the cogs are in each place. A task that says Anywhere can

@@ -102,6 +102,9 @@ var _face_posted := 0.0
 var _face_age := 0.0
 var _face_elapsed := 0.0
 var _reserve_key := ""
+var _march_key := ""
+var _march_age := 0.0
+var _march_frame := -1
 var _reserve_left := 0.0
 var _reserve_posted := 0.0
 var _reserve_age := 0.0
@@ -157,7 +160,7 @@ func _ready() -> void:
 	_gags = load("res://scenes/battle/gag_movie.gd").new()
 	_gags.name = "GagMovie"
 	add_child(_gags)
-	_gags.call("set_lineup", Callable(self, "_battle_actors"))
+	_gags.call("set_lineup", Callable(self, "_battle_actors"), Callable(self, "_battle_cogs"))
 	var view := get_viewport()
 	if view != null and not view.size_changed.is_connected(_layout):
 		view.size_changed.connect(_layout)
@@ -1704,10 +1707,10 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			continue
 		if faceoff:
 			_walk_cog(fight, suit, cog, toon_center)
-		elif state == "reserves" and int(fight.get("building", 0)) != 0:
+		elif int(fight.get("building", 0)) != 0 and (state == "reserves" or _marching(fight, delta)):
 			_walk_building_reserve(fight, suit, cog, toon_center, delta)
 		elif state == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
-			if String(fight.get("slug", "")).begins_with("boss_vp"):
+			if String(fight.get("slug", "")).begins_with("boss_vp") or bool(fight.get("wave", false)):
 				_walk_cog_vp_reserve(fight, suit, cog, toon_center)
 			elif String(fight.get("slug", "")).begins_with("boss_ceo") and cog.has_method("fly_into_battle"):
 				cog.call("fly_into_battle", stand, deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
@@ -1724,6 +1727,9 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				planted = cog.get_meta("lure_spot")
 			elif cog.has_meta("lure_spot"):
 				cog.remove_meta("lure_spot")
+				# The line may have moved up since. The next lure starts from here.
+				for old: StringName in [&"lure_home", &"lure_ahead", &"lure_new"]:
+					cog.remove_meta(old)
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2272,7 +2278,7 @@ func _join_index(fight: Dictionary, cog_id: int) -> int:
 ## The new suits stand in the open car, then every suit walks to the new line.
 func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3, delta: float) -> void:
 	var hold := float(fight.get("reserve_hold", 3.0))
-	var elapsed := _reserve_elapsed(fight, delta)
+	var elapsed := _reserve_elapsed(fight, delta) if String(fight.get("state", "")) == "reserves" else hold + _march_age
 	var start := _vec(suit.get("from", suit.get("slot", [])))
 	var slot := _vec(suit.get("slot", []))
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
@@ -2286,6 +2292,25 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	if cog.has_method("march"):
 		cog.call("march", along > 0.001 and along < 1.0)
+
+
+## True while the Cogs from the elevator are still on their way to the line. The
+## gag menu is already open, and this clock runs between the server's posts.
+func _marching(fight: Dictionary, delta: float) -> bool:
+	if String(fight.get("state", "")) != "input" or float(fight.get("march_span", 0.0)) <= 0.0:
+		return false
+	var span := float(fight["march_span"])
+	var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	var frame := Engine.get_process_frames()
+	if key != _march_key:
+		if float(fight.get("march_left", 0.0)) <= 0.0:
+			return false
+		_march_key = key
+		_march_age = span - float(fight["march_left"])
+	elif frame != _march_frame:
+		_march_age += delta
+	_march_frame = frame
+	return _march_age < span
 
 
 func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
@@ -2534,7 +2559,7 @@ func _take_spoils(fight: Dictionary, spoils: Array) -> void:
 		"course":
 			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
 		"blueprint":
-			DisguisePage.recover_merits(spoils, 2.0 + float(which) * 0.5, [0, 0, 0, 0, ([8, 14] as Array[int])[clampi(which, 0, 1)] if bosses else 0])
+			DisguisePage.recover_merits(spoils, 2.0 + float(which) * 0.5, [0, 0, 0, 0, ([8, 14, 20] as Array[int])[clampi(which, 0, 2)] if bosses else 0])
 
 
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
@@ -2569,7 +2594,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != hall_key:
 			_factory_key = hall_key
 			leaving = true
-			# One suit part in Blueprint Hall, two in Prototype Works.
+			# One suit part in Blueprint Hall, two in Prototype Works, three in the Test Chamber.
 			DisguisePage.grant_protobot(1 + int((fight.get("facility", {}) as Dictionary).get("which", 0)))
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
@@ -2948,6 +2973,15 @@ func _nearest_cog(reach: float) -> Node:
 	return best
 
 
+func _battle_cogs() -> Array:
+	var found: Array = []
+	for item: Variant in _fight.get("cogs", []):
+		var cog := _cog_node(int((item as Dictionary).get("id", 0)))
+		if cog != null:
+			found.append(cog)
+	return found
+
+
 func _cog_node(cog_id: int) -> Node:
 	if cog_id == 0:
 		return null
@@ -3084,9 +3118,10 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		var elapsed := _reserve_elapsed(fight, delta)
 		# The elevator shot lasts through the open and the hold. The walk
 		# back to the line uses the battle camera.
-		if int(fight.get("building", 0)) == 0 or elapsed < hold:
+		if not bool(fight.get("wave", false)) and (int(fight.get("building", 0)) == 0 or elapsed < hold):
 			var out := _vec(fight.get("out", []))
-			_place_camera(camera, out + Vector3(0.0, 2.0, 8.0), out + Vector3(0.0, 2.0, 0.0), 52.0, delta)
+			# Far enough back to see all four Cogs in the car, heads and all.
+			_place_camera(camera, out + Vector3(0.0, 4.2, 17.0), out + Vector3(0.0, 4.0, 0.0), 58.0, delta)
 			return
 		# Then the low shot from the first face-off, on the Cogs walking up.
 		var coming := Vector3.ZERO
@@ -3230,7 +3265,7 @@ func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_c
 	var spot := start.lerp(slot, _ease(along))
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, toon_center)
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
-	if cog is Node3D:
+	if cog is Node3D and not bool(fight.get("wave", false)):
 		var emerge := 3.8 / maxf(float(suit.get("height", 4.0)), 0.5)
 		var grow := minf(along / 1.5, 1.0) if along > 0.0 else 0.0
 		(cog as Node3D).scale = Vector3.ONE * lerpf(emerge, 1.0, _ease(grow))

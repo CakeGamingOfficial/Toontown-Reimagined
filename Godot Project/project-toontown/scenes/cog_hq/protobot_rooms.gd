@@ -1,6 +1,6 @@
 extends "res://scenes/cog_hq/protobot_place.gd"
 
-## What Blueprint Hall and Prototype Works share: a row of rooms with a door
+## What the three Protobot buildings share: a row of rooms with a door
 ## between each two, barrels to empty, and traps that cost some laff.
 
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -36,7 +36,7 @@ func _shut_gates() -> void:
 		_bodies.append(_wall(Vector3(14, 12, 2), Vector3(0, 6, -float(_gates[index].x))))
 
 
-func _puzzle_done() -> bool:
+func _puzzle_done(_gate: int = 0) -> bool:
 	return false
 
 
@@ -50,6 +50,11 @@ func win_leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null:
+		await toon.call("leave_by_hole")
+		if not is_inside_tree():
+			return
 	trip = _way_out
 	ToonLoading.change_to(_YARD)
 
@@ -64,7 +69,7 @@ func _run_gates(north: float) -> void:
 			continue
 		var gate := _gates[index]
 		if gate.y == PUZZLE:
-			if not _puzzle_done():
+			if not _puzzle_done(index):
 				continue
 		elif gate.y == NOBODY:
 			if absf(north - float(gate.x)) > 16.0:
@@ -131,3 +136,31 @@ func _check_barrels(toon: Node, here: Vector3) -> void:
 		for _grab: int in int(spec["grab"]):
 			if loadout == null or int(loadout.purchase(int(spec["track"]), int(spec["level"]))) <= 0:
 				break
+
+
+func _own_paint(piece: MeshInstance3D) -> StandardMaterial3D:
+	if piece == null or piece.mesh == null:
+		return null
+	var paint := piece.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	piece.set_surface_override_material(0, paint)
+	return paint
+
+
+func _tint(wanted: String, color: Color) -> void:
+	var paint := _own_paint(_part(wanted) as MeshInstance3D)
+	if paint != null:
+		paint.albedo_color = color
+
+
+func _block_body(size: Vector3) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+	return body

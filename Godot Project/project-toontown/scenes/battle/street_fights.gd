@@ -71,6 +71,7 @@ const _SUIT_DEF := {
 	"ts": [25, 30, 35, 40, 45],
 	"tk": [30, 35, 40, 45, 50],
 	"cl": [35, 40, 45, 50, 55],
+	"mt": [35, 40, 45, 50, 55],
 }
 # BattleBase.suitPoints / toonPoints. X is across the line, Y is toward the cogs.
 const _SUIT_POINTS: Array = [
@@ -272,7 +273,7 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 
 
 ## A factory battle cell. The cogs are already chosen; they are not street suits.
-func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: String, hp: int, max_hp: int, origin: Vector3, yaw: float, mint_id: int = 0, facility: Dictionary = {}) -> void:
+func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: String, hp: int, max_hp: int, origin: Vector3, yaw: float, mint_id: int = 0, facility: Dictionary = {}, waiting: Array = []) -> void:
 	if not ToonNet.is_authority() or cogs.is_empty() or peer < 0 or hp <= 0:
 		return
 	var lead := 0
@@ -306,6 +307,10 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 		fight["mint"] = mint_id
 	if not facility.is_empty():
 		fight["facility"] = facility
+	if not waiting.is_empty():
+		# The Mastermind's second set of helpers.
+		fight["reserves"] = waiting
+		fight["wave"] = true
 	_next += 1
 	_fights.append(fight)
 	for cog in cogs:
@@ -641,6 +646,12 @@ func _tick(fight: Dictionary, delta: float) -> void:
 		if float(fight["pulse"]) >= 0.5:
 			fight["pulse"] = 0.0
 			_mark(fight)
+	# Out of the elevator, the Cogs walk up while the toons choose their gags.
+	if float(fight.get("march_left", 0.0)) > 0.0:
+		fight["march_left"] = maxf(float(fight["march_left"]) - delta, 0.0)
+		if float(fight["march_left"]) <= 0.0:
+			fight["joining"] = []
+			_mark(fight)
 	if state == "faceoff":
 		_drop_missing(fight)
 		if float(fight["left"]) <= 0.0:
@@ -658,11 +669,19 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			return
 		if float(fight.get("adjust", 0.0)) > 0.0 or _any_running(fight):
 			return
+		if float(fight.get("march_left", 0.0)) > 0.0:
+			return
 		if float(fight["left"]) <= 0.0 or _all_chosen(fight):
 			_resolve(fight)
 		return
 	if state == "movie" and float(fight["left"]) <= 0.0:
 		_finish_movie(fight)
+		return
+	var held := float(fight.get("reserve_hold", 0.0))
+	if state == "reserves" and held > 0.0 and float(fight["left"]) > 0.0 and float(fight["left"]) <= float(fight.get("reserve_span", 0.0)) - held:
+		fight["march_left"] = float(fight["left"])
+		fight["march_span"] = float(fight["left"])
+		_begin_input(fight)
 		return
 	if state == "reserves" and float(fight["left"]) <= 0.0:
 		fight["joining"] = []
@@ -1863,7 +1882,7 @@ func _finish_movie(fight: Dictionary) -> void:
 		fight["factory_won"] = true
 	if mint and boss_down and kept.is_empty() and not toons.is_empty():
 		fight["mint_won"] = true
-	if boss_down and kept.is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "blueprint":
+	if boss_down and kept.is_empty() and (fight.get("reserves", []) as Array).is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "blueprint":
 		fight["hall_won"] = true
 	_place(fight)
 	var building := int(fight.get("building", 0))
@@ -2000,6 +2019,9 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var reserves: Array = fight.get("reserves", [])
 	if reserves.is_empty() or kept.size() >= 4:
 		return false
+	var wave := bool(fight.get("wave", false))
+	if wave and kept.size() > 1:
+		return false
 	var hurt := float(fight.get("hurt", 0.0))
 	var joining: Array = []
 	var stay: Array = []
@@ -2049,6 +2071,13 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			var row: Dictionary = item
 			walk = maxf(walk, _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 		span = hold + maxf(walk, 4.0)
+	elif wave:
+		# They walk out of the tubes one second apart.
+		for item in fight.get("cogs", []):
+			var row: Dictionary = item
+			var place := ids.find(int(row.get("id", 0)))
+			if place >= 0:
+				span = maxf(span, float(place) + 1.0 + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 	elif slug.begins_with("boss_ceo"):
 		span = 6.5 + float(maxi(ids.size() - 1, 0))
 	elif slug.begins_with("boss_vp"):
@@ -2091,7 +2120,7 @@ func _time_beats(beats: Array) -> float:
 			if killed:
 				dur += GagMovie.LOSE_SECONDS
 		else:
-			dur = _beat_dur(lead)
+			dur = _beat_dur(lead, slice)
 			# The lead survived and another cog in the group did not. One death
 			# track covers the group, so the extra time is added once.
 			if killed and not _gag_killed(lead):
@@ -2139,7 +2168,7 @@ func _vanished_trap(slice: Array) -> bool:
 	return false
 
 
-func _beat_dur(beat: Dictionary) -> float:
+func _beat_dur(beat: Dictionary, slice: Array) -> float:
 	# Toon.getDiedInterval starts at the hit. The movie stays up through the shrink.
 	# A defeated cog then plays Suit.getLoseActor for SUIT_LOSE_DURATION.
 	if String(beat.get("kind", "")) == "sos":
@@ -2147,6 +2176,8 @@ func _beat_dur(beat: Dictionary) -> float:
 	if String(beat.get("kind", "")) == "pet":
 		return GagMovie.pet_seconds(int(beat.get("level", 0)), bool(beat.get("hit", false)))
 	var length := GagMovie.seconds(String(beat.get("kind", "")), int(beat.get("track", -1)), int(beat.get("level", 0)), bool(beat.get("died", false)), String(beat.get("attack", "")))
+	if String(beat.get("kind", "")) == "gag":
+		length = GagMovie.party_seconds(slice)
 	if _gag_killed(beat):
 		length += GagMovie.LOSE_SECONDS
 	if int(beat.get("npc", 0)) != 0:

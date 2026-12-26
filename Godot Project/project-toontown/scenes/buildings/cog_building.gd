@@ -503,6 +503,13 @@ func _show(run: Dictionary, delta: float) -> void:
 		else:
 			out_closed = clampf((elapsed - hold - 2.0) / 2.0, 0.0, 1.0)
 			_once("reserves-close", _CLOSE_SFX)
+	elif fight_state == "input" and float(fight.get("march_span", 0.0)) > 0.0:
+		var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+		_march_age = _march_age + delta if key == _march_key else float(fight["march_span"]) - float(fight.get("march_left", 0.0))
+		_march_key = key
+		out_closed = clampf((_march_age - 2.0) / 2.0, 0.0, 1.0)
+		if out_closed > 0.0 and out_closed < 1.0:
+			_once("reserves-close", _CLOSE_SFX)
 	_slide(_car, closed)
 	_slide(_out, out_closed)
 	_out_shut = out_closed
@@ -725,6 +732,10 @@ func _victor_laff(run: Dictionary) -> Array:
 			continue
 		found.append(int(toon.get("max_hp", 0)))
 	return found
+
+
+var _march_key := ""
+var _march_age := 0.0
 
 
 func _reserve_elapsed(fight: Dictionary, delta: float) -> float:

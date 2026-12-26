@@ -615,7 +615,7 @@ func _ready() -> void:
 		_minigolf = null
 	# setFactoryInteriorZone. The exterior doors close, then enterTeleportIn
 	# plays on the factory floor. The toon does not ride the interior car.
-	if from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()):
+	if from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()) or (from_proto != "" and from_portal):
 		await _portal_in()
 		if sad_arrival:
 			await _death_ack()
@@ -5000,6 +5000,20 @@ func teleport_to_scene(path: String, point: Vector3, heading: float, hood: int) 
 
 ## The Teleport button on a ToonTask. The jellybeans are paid as the hole is
 ## thrown, and given back if the Toon could not leave.
+## The last Cog of a building is beaten. The toon jumps into the hole here and out of
+## it at the other end. The caller changes the place.
+func leave_by_hole() -> void:
+	for _frame: int in 180:
+		if not battle_busy():
+			break
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if await _play_teleport_out():
+		_player.visible = false
+		portal_in = true
+
+
 func teleport_to_task(trip: Dictionary) -> void:
 	if _is_sad() or _portaling:
 		return
@@ -5676,9 +5690,23 @@ func _place_camera() -> void:
 	var pitch := clampf(deg_to_rad(_cam_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
+	_rise_over_maze(target, forward)
 	_keep_camera_inside(target)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
+
+
+## The Test Chamber's maze is seen from above, or the walls would fill the picture.
+func _rise_over_maze(target: Vector3, forward: Vector3) -> void:
+	var host := get_parent()
+	if host == null or host.name != &"ProtobotChamber":
+		return
+	var up := float(host.get_node("Geometry").call("maze_view", -target.z))
+	if up > 0.0:
+		var seat := target - forward * 13.0 + Vector3(0.0, 17.0, 0.0)
+		# The walls over the two doorways are 4 units thick, and only as far as this.
+		seat.z = clampf(seat.z, -260.5, -173.5)
+		_camera.global_position = _camera.global_position.lerp(seat, up)
 
 
 ## The VP's cage hangs right by a wall. A toon throwing pies from there has it
@@ -5692,7 +5720,7 @@ func _keep_camera_inside(target: Vector3) -> void:
 	# A farm street shop is solid from the inside too, and a toon who has
 	# just come out has one at their back.
 	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn", "pitchfork_place.tscn"]
-	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and host.name != &"ProtobotBlueprint" and host.name != &"ProtobotWorks" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
+	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and host.name != &"ProtobotBlueprint" and host.name != &"ProtobotWorks" and host.name != &"ProtobotChamber" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
 	var skip: Array[RID] = [_body.get_rid()]
@@ -5701,6 +5729,10 @@ func _keep_camera_inside(target: Vector3) -> void:
 		var street := host.get_node_or_null("Geometry/StreetSolid") as CollisionObject3D
 		if street != null:
 			skip.append(street.get_rid())
+	if host.name == &"ProtobotChamber":
+		var maze := host.get_node("Geometry").call("camera_skips") as CollisionObject3D
+		if maze != null:
+			skip.append(maze.get_rid())
 	query.exclude = skip
 	query.collision_mask = 1
 	query.collide_with_areas = false

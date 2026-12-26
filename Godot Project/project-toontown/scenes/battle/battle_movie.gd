@@ -96,7 +96,7 @@ func play_cog(attack_name: String, hit: bool, on_contact: Callable) -> void:
 	_end_shot()
 
 
-## MovieUtil.createSuitDeathTrack. The lose suit plays for 6 seconds while
+## MovieUtil.createSuitDeathTrack. The lose suit plays to its last piece while
 ## gears radiate out of the chest, the kapow flash pops, and the toon ducks.
 func play_defeat() -> void:
 	_prepare_death()
@@ -107,7 +107,7 @@ func play_defeat() -> void:
 	var gear_point := _flunky.global_position + Vector3(0.0, _SUIT_HEIGHT - 0.2, 0.0)
 	var duck_len := _player.action_length("duck")
 	var second := 0.0 if duck_len <= 1.8 else duck_len - 1.8
-	var length := maxf(6.4, 1.0 + duck_len + second)
+	var length := maxf(8.25, 1.0 + duck_len + second)
 	var clock := {"wait": 0.0}
 	var boom_on := {"on": false}
 	var gate := {}

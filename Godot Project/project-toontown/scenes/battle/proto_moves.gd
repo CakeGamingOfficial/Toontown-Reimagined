@@ -306,6 +306,52 @@ const MOVES := {
 		"flight": [3.03, 0.5], "tumble": 1.2,
 		"cards": [{"on": "toon", "file": "ink-bar", "tint": _W, "at": Vector3(0, 2.8, 0), "speed": 4.0, "life": 0.8, "count": 12, "size": 0.9, "start": 3.5, "dur": 0.4, "spread": 180.0, "gravity": -5.0}],
 	},
+	# The Mastermind, who is only met at the end of the Test Chamber
+	"Mind Reader!": {
+		"span": 5.6, "hit": ["cringe", 1.4], "dodge": ["duck", 0.4],
+		"splices": [
+			{"clip": "cringe", "delay": 0.01, "start": 0.3, "play": 0.9},
+			{"clip": "cringe", "delay": 0.01, "start": 0.3, "play": 0.0},
+		],
+		"cues": [[1.2, "SA_mumbo_jumbo.ogg"]],
+		"cards": [
+			{"on": "toon", "file": "thought-cloud", "tint": _W, "at": Vector3(0, 3.4, 0), "speed": 7.0, "life": 1.2, "count": 7, "size": 1.3, "start": 1.4, "dur": 2.0, "spread": 5.0, "toward": true},
+			{"on": "toon", "file": "soft-dot", "tint": Color(0.8, 0.5, 1.0, 1.0), "at": Vector3(0, 3.0, 0), "speed": 9.0, "life": 1.0, "count": 26, "size": 0.3, "start": 1.4, "dur": 2.0, "spread": 8.0, "toward": true},
+		],
+		"tint": ["gray", [[1.4, 0.0], [2.6, 0.9], [4.2, 0.9], [5.2, 0.0]]],
+	},
+	"Thought Experiment!": {
+		"span": 6.4, "hit": ["conked", 3.5], "dodge": ["sidestep-left", 2.7],
+		"cues": [[2.9, "SA_powertie_throw.ogg"], [3.5, "SA_canned_impact_only.ogg", true]],
+		"props": [["test-tube", _R, Vector3(0.0, 0.3, -0.5), Vector3(0, 90, 0), Vector3(2.2, 2.2, 2.2), true]],
+		"flight": [3.03, 0.5], "tumble": 1.8,
+		"cards": [
+			{"on": "toon", "file": "soft-dot", "tint": Color(0.45, 1.0, 0.5, 1.0), "at": Vector3(0, 2.8, 0), "speed": 6.0, "life": 0.8, "count": 44, "size": 0.35, "start": 3.5, "dur": 0.4, "spread": 180.0, "gravity": -9.0},
+			{"on": "toon", "file": "bubble", "tint": _W, "at": Vector3(0, 1.2, 0), "speed": 2.5, "life": 1.3, "count": 14, "size": 0.45, "start": 3.7, "dur": 1.4, "spread": 40.0},
+		],
+		"tint": [Color(0.45, 0.95, 0.4), [[3.5, 0.0], [3.7, 0.8], [5.0, 0.8], [6.0, 0.0]]],
+	},
+	"Bad Idea!": {
+		"span": 6.2, "hit": ["slip-backward", 3.2], "dodge": ["sidestep-left", 2.3],
+		"cues": [[1.3, "SA_finger_wag.ogg"], [3.15, "TL_dynamite.ogg"]],
+		"shake": [3.2, 3.9, 0.35],
+		"stage": [{"prop": "tnt", "on": "toon", "at": Vector3(0, 0.0, 1.8), "from": 1.7, "until": 3.2, "size": 1.0, "grow": [[1.7, 0.02], [2.0, 1.3], [2.15, 1.0], [2.9, 1.0], [3.2, 1.35]]}],
+		"cards": [
+			{"on": "toon", "file": "soft-dot", "tint": Color(0.35, 0.33, 0.35, 0.85), "at": Vector3(0, 1.5, 0), "speed": 6.0, "life": 1.1, "count": 44, "size": 0.9, "start": 3.2, "dur": 0.5, "spread": 180.0},
+			{"on": "toon", "file": "", "tint": Color(1.0, 0.75, 0.25, 1.0), "at": Vector3(0, 1.8, 0), "speed": 8.0, "life": 0.5, "count": 40, "size": 0.5, "start": 3.2, "dur": 0.3, "spread": 180.0, "gravity": -6.0},
+		],
+		"tint": [Color(0.22, 0.2, 0.22), [[3.2, 0.0], [3.3, 0.75], [4.8, 0.75], [5.8, 0.0]]],
+	},
+	"Mind Over Matter!": {
+		"span": 6.4, "hit": ["conked", 3.2], "dodge": ["duck", 2.4],
+		"cues": [[1.0, "SA_glower_power.ogg"], [3.2, "SA_canned_impact_only.ogg", true]],
+		"shake": [3.2, 3.8, 0.3],
+		"stage": [{"prop": "safe", "on": "shot", "at": Vector3(0, 3.0, 2.0), "from": 1.9, "until": 3.2, "size": 0.75, "tumble": 0.7}],
+		"cards": [
+			{"on": "cog", "file": "soft-dot", "tint": Color(0.75, 0.45, 1.0, 0.9), "at": Vector3(0, 0.95, 0), "speed": 4.0, "life": 0.7, "count": 50, "size": 0.45, "start": 0.9, "dur": 1.8, "spread": 180.0},
+			{"on": "toon", "file": "soft-dot", "tint": Color(0.75, 0.45, 1.0, 0.9), "at": Vector3(0, 2.8, 0), "speed": 5.0, "life": 0.7, "count": 30, "size": 0.35, "start": 3.2, "dur": 0.5, "spread": 180.0},
+		],
+	},
 }
 
 

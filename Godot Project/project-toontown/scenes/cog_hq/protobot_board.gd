@@ -1,7 +1,6 @@
 extends RefCounted
 
-## The Cogs waiting in Blueprint Hall and Prototype Works. facility_trips.gd keeps
-## them. Each group is one fight of Cogs as different as can be, and the last has the boss.
+## The Cogs waiting in the three Protobot buildings. facility_trips.gd keeps them. Each group is one fight of Cogs as different as can be, and the last has the boss.
 
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 ## [level, across, north] for each Cog. The first one of the last group is the boss.
@@ -16,11 +15,27 @@ const _GROUPS: Array = [
 		[[10, -7.5, 270.0], [11, -2.5, 272.0], [11, 2.5, 272.0], [10, 7.5, 270.0]],
 		[[13, 0.0, 491.0], [11, -7.0, 488.0], [11, 7.0, 488.0], [11, 11.0, 484.0]],
 	],
+	[
+		[[10, -5.0, 39.0], [11, 0.0, 41.0], [10, 5.0, 39.0]],
+		[[11, -7.5, 310.0], [12, -2.5, 312.0], [12, 2.5, 312.0], [11, 7.5, 310.0]],
+		[[12, -7.5, 594.0], [12, -2.5, 596.0], [12, 2.5, 596.0], [12, 7.5, 594.0]],
+		[[15, 0.0, 686.0], [12, -7.0, 683.0], [12, 7.0, 683.0], [12, 12.0, 679.0]],
+	],
 ]
+## The second set of helpers waits in the glass tubes behind the Mastermind, one for
+## each toon. They come out when one Cog or none is left standing.
+const _TUBES: Array = [[12, -18.0, 698.0], [12, 18.0, 698.0], [12, 0.0, 702.0]]
+const _TUBE_PLACE := 2
+## How far above its own levels a Protobot may be. The Test Chamber has pushed them.
+const _PUSHED: Array[int] = [4, 4, 8]
+## Only met at the end of the Test Chamber, so it is not in the Cog list: nothing
+## that picks from the list can put it on a street or in an invasion.
+const _MASTERMIND := {"code": "mt", "name": "The Mastermind", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
 ## Which Cog the boss of each place is, their own name, and how much too big they are.
 const _BOSSES: Array[Dictionary] = [
 	{"code": "rd", "name": "Head Drafter", "size": 2.0, "revives": 0},
 	{"code": "te", "name": "Works Manager", "size": 2.3, "revives": 1},
+	{"code": "mt", "name": "The Mastermind", "size": 1.75, "revives": 0},
 ]
 
 
@@ -31,6 +46,7 @@ static func roll(toons: int, which: int = 0) -> Array:
 	for row: Dictionary in CogCatalog.cog_rows():
 		if String(row.get("dept", "")) == "p":
 			protobots.append(row)
+	protobots.append(_MASTERMIND)
 	var made: Array = []
 	for cell: int in groups.size():
 		var used: PackedStringArray = []
@@ -42,7 +58,7 @@ static func roll(toons: int, which: int = 0) -> Array:
 			var again: Array[Dictionary] = []
 			for row: Dictionary in protobots:
 				var rank := int(row.get("type", 1))
-				if (boss and String(row["code"]) == String(leader["code"])) or (not boss and level >= rank and level <= rank + 4):
+				if (boss and String(row["code"]) == String(leader["code"])) or (not boss and row != _MASTERMIND and level >= rank and level <= rank + _PUSHED[clampi(which, 0, _PUSHED.size() - 1)]):
 					(again if used.has(String(row["code"])) else able).append(row)
 			# Few Protobots get as high as the last rooms ask, so one may come twice.
 			if able.is_empty():
@@ -52,6 +68,13 @@ static func roll(toons: int, which: int = 0) -> Array:
 			var pick: Dictionary = able.pick_random()
 			used.append(String(pick["code"]))
 			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})})
+	if which == _TUBE_PLACE:
+		var spares: Array[Dictionary] = protobots.filter(func(row: Dictionary) -> bool: return int(row.get("type", 1)) >= 4 and row != _MASTERMIND)
+		spares.shuffle()
+		for tube: int in mini(toons, _TUBES.size()):
+			var spare := _suit(spares[tube], _SCALE.level(int(_TUBES[tube][0]), toons), _TUBES[tube], groups.size() - 1, {})
+			spare["tube"] = tube if tube == 0 else 3 - tube
+			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": spare})
 	return made
 
 

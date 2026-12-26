@@ -17,7 +17,7 @@ const _Z_UP := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 const _SPRAY_LEN := 1.5
 const _SPRAY_SCALE: Array[float] = [0.2, 0.3, 0.1, 0.6, 0.8, 1.0, 2.0]
 # MovieUtil.SUIT_LOSE_DURATION. The lose-mod plays after the hit react.
-const LOSE_SECONDS := 6.0
+const LOSE_SECONDS := 8.25
 ## MovieTrap.createCartoonExplosionTrack. dust-chan is 40 frames at 24 fps.
 const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
@@ -89,7 +89,7 @@ const _RAKE_OFFSET := {
 	"hh": 0.8, "cr": 2.1, "tbc": 1.4, "bs": 0.4, "sd": 1.02,
 	"le": 1.3, "bw": 1.4, "nc": 0.6, "mb": 1.85, "ls": 1.4,
 	"rb": 1.6, "ms": 0.7, "tf": 0.75, "m": 0.9, "mh": 1.3,
-	"rd": 0.7, "td": 0.41, "bt": 1.4, "te": 0.4, "ts": 1.02, "tk": 2.1, "cl": 1.6,
+	"rd": 0.7, "td": 0.41, "bt": 1.4, "te": 0.4, "ts": 1.02, "tk": 2.1, "cl": 1.6, "mt": 1.6,
 }
 const _ATTACK_HELD := {
 	"Pound Key!": ["phone", "receiver"],
@@ -187,6 +187,8 @@ var _aim_flip := 1.0
 var _aim_actor: ToonActor
 var _aim_cog: Node3D
 var _lineup: Callable
+var _line: Callable
+var _dodges: Dictionary = {}
 var _gear_mat: Material
 var _death_player: AudioStreamPlayer
 ## Sounds already read from the disk, so the next one starts on time.
@@ -198,8 +200,9 @@ var _boom_size := Vector2.ONE
 var _booms: Array[MeshInstance3D] = []
 
 
-func set_lineup(toons: Callable) -> void:
+func set_lineup(toons: Callable, cogs := Callable()) -> void:
 	_lineup = toons
+	_line = cogs
 
 
 func _ready() -> void:
@@ -213,7 +216,7 @@ func _ready() -> void:
 
 ## The server holds the movie for this long. Playback uses the same numbers,
 ## so a client cannot finish after the round has already moved on.
-static func seconds(kind: String, track: int, level: int, died: bool, attack := "") -> float:
+static func seconds(kind: String, track: int, level: int, died: bool, attack := "", hit := true) -> float:
 	if kind == "run":
 		# BattleBase.TOON_RUN_T. The hole closes, then the toon is gone.
 		return 3.3
@@ -228,6 +231,69 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return length + (5.6 if died else 0.0)
 	if kind != "gag":
 		return 2.2
+	return maxf(_gag_length(track, level, attack), _reaction_end(track, level, attack, hit))
+
+
+## The suit clips run at 24 frames a second.
+const _REACT_FOR := {
+	"pie-small": 54.0 / 24.0, "squirt-small": 95.0 / 24.0, "soak": 164.0 / 24.0, "drop-react": 71.0 / 24.0,
+	"flatten": 144.0 / 24.0, "rake-react": 74.0 / 24.0, "slip-backward": 105.0 / 24.0, "sidestep-left": 122.0 / 24.0,
+}
+
+
+## When the last frame of the suit's reaction plays. The original movies wait for the
+## whole clip, so the next gag or the lose track never cuts a reaction short.
+static func _reaction_end(track: int, level: int, attack: String, hit: bool) -> float:
+	var step: float = _REACT_FOR["sidestep-left"]
+	if attack == "spring":
+		if level == 0 or level == 2:
+			return float(_REACT_FOR["slip-backward"])
+		if level == 1:
+			return float(_REACT_FOR["rake-react"])
+		return 0.9 + float(_REACT_FOR["flatten"]) if level >= 6 else 0.0
+	match track:
+		2:
+			return 0.0 if hit else (2.3 if level >= 5 else 3.7) + step
+		3:
+			return _sound_react(level) + float(_REACT_FOR["squirt-small"]) if hit else 0.0
+		4:
+			return 3.0 + float(_REACT_FOR["pie-small"]) if hit else 2.45 + step
+		5:
+			if level >= 6:
+				return 0.48 + (2.9 + 1.75 + float(_REACT_FOR["slip-backward"]) - 15.0 / 24.0 if hit else 1.8 + step)
+			if level == 5:
+				return 2.9 + float(_REACT_FOR["soak"]) if hit else 1.8 + step
+			if level <= 0:
+				return 2.7 + float(_REACT_FOR["squirt-small"]) if hit else 2.5 + step
+			var when := _squirt_when(level)
+			return float(when["spray"]) + 0.1 + float(_REACT_FOR["squirt-small"]) if hit else float(when["dodge"]) + step
+		6:
+			return 4.3 + (float(_REACT_FOR["flatten" if level >= 3 else "drop-react"]) if hit else step)
+	return 0.0
+
+
+static func _sound_react(level: int) -> float:
+	return 5.8 if level >= 6 else 2.8
+
+
+## One toon's gag lasts as long as its slowest cog. A group gag can hit one and miss another.
+static func party_seconds(party: Array) -> float:
+	var span := 0.0
+	for item: Variant in party:
+		if item is Dictionary:
+			var row: Dictionary = item
+			span = maxf(span, seconds("gag", int(row.get("track", 0)), int(row.get("level", 0)), false, String(row.get("attack", "")), bool(row.get("hit", false))))
+	return span
+
+
+func _span(track: int, level: int, marks: Array, attack := "") -> float:
+	var span := 0.0
+	for mark: Variant in marks:
+		span = maxf(span, seconds("gag", track, level, false, attack, bool((mark as Dictionary).get("hit", false))))
+	return span if not marks.is_empty() else seconds("gag", track, level, false, attack)
+
+
+static func _gag_length(track: int, level: int, attack: String) -> float:
 	if track == 4:
 		return 4.8
 	if track == 5:
@@ -367,8 +433,7 @@ static func chorus_seconds(beats: Array) -> float:
 		var party: Array = parties[index]
 		if party.is_empty():
 			continue
-		var row: Dictionary = party[0]
-		span = maxf(span, float(delays[index]) + seconds("gag", int(row.get("track", 0)), int(row.get("level", 0)), false))
+		span = maxf(span, float(delays[index]) + party_seconds(party))
 	return span
 
 
@@ -471,8 +536,7 @@ static func _aimed_delays(parties: Array, track: int) -> PackedFloat32Array:
 		var inner := 0.0
 		for party_index in members:
 			delays[party_index] = suit_at + inner
-			var beat: Dictionary = (parties[party_index] as Array)[0]
-			var length := seconds("gag", track, int(beat.get("level", 0)), false)
+			var length := party_seconds(parties[party_index])
 			singles_end = maxf(singles_end, delays[party_index] + length)
 			inner += per
 		suit_at += gap
@@ -1916,7 +1980,7 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 	var aim := _first_cog(marks)
 	var hit := _any_hit(marks)
 	var gate := {}
-	await _run(seconds("gag", 4, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(4, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("throw", elapsed)
 		# tPieLeavesHand 2.7, tPieHitsSuit 3.0, tSuitDodges 2.45.
@@ -1997,7 +2061,7 @@ func _flower(actor: ToonActor, marks: Array, still: Callable, contact: Callable)
 	var hit := _any_hit(marks)
 	var gate := {}
 	# Flower grows at 1.0s over 0.5s. Spray starts at 2.5 and lasts 0.3s.
-	await _run(seconds("gag", 5, 0, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, 0, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		if elapsed >= 1.0:
@@ -2054,7 +2118,7 @@ func _squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, stil
 		prop.position = Vector3.ZERO
 		prop.basis = Basis.IDENTITY
 	var gate := {}
-	await _run(seconds("gag", 5, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action(clip, elapsed)
 		if prop_name == "glass" or prop_name == "firehose":
@@ -2098,7 +2162,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 		_cloud_rain(prop)
 	else:
 		spouts = _geyser_rows(marks)
-	await _run(seconds("gag", 5, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		if cloud:
@@ -2206,7 +2270,7 @@ func _step_geysers(rows: Array, elapsed: float) -> void:
 				_cycle_splash(water, elapsed)
 		if not struck:
 			if elapsed >= 1.8 + delay:
-				_react_one(cog, "sidestep-left", elapsed - (1.8 + delay))
+				_dodge(cog, rows.size() > 1, elapsed - (1.8 + delay))
 			continue
 		var rise := elapsed - delay - 2.9
 		var lift := 0.0
@@ -2342,7 +2406,7 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		shadows.append(_shadow())
 	var gate := {}
 	var react := "flatten" if level >= 3 else "drop-react"
-	await _run(seconds("gag", 6, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(6, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("pushbutton", elapsed)
 		# The button lands at 2.44. The shadow grows until the object appears at 4.3.
@@ -2613,7 +2677,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		lure_at = 2.6
 	elif level == 6:
 		lure_at = 2.4
-	await _run(seconds("gag", 2, level, false), still, func(elapsed: float) -> void:
+	await _run(_span(2, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action(clip, elapsed)
 		if prop_name == "fishing-pole" or prop_name == "hypno-goggles":
@@ -2708,7 +2772,7 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 			continue
 		if not bool(row.get("hit", false)):
 			if elapsed >= miss_at:
-				_react_one(cog, "sidestep-left", elapsed - miss_at)
+				_dodge(cog, marks.size() > 1, elapsed - miss_at)
 			continue
 		if elapsed < react_at:
 			continue
@@ -2895,8 +2959,11 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 	var seat: Dictionary = _instrument_seat(level)
 	_seat(prop, actor, "def_joint_right_hold", seat["pos"], seat["hpr"], Vector3.ONE)
 	var gate := {}
-	var react_at := 2.8 + (3.0 if level >= 6 else 0.0)
-	await _run(seconds("gag", 3, level, false), still, func(elapsed: float) -> void:
+	var react_at := _sound_react(level)
+	var struck: Array = marks.filter(func(mark: Dictionary) -> bool: return bool(mark.get("hit", false)))
+	var rings: Array[MeshInstance3D] = []
+	var stay := 9.1 if level >= 6 else 4.2
+	await _run(_span(3, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
 		actor.pose_action("sound", elapsed)
 		# Megaphone shows, the instrument grows after 1s, and the note hits at 2.45.
@@ -2916,8 +2983,8 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 			size = lerpf(grown, grown * 1.7, (elapsed - 2.45) / 0.2)
 		elif elapsed >= 2.65 and elapsed < 2.85:
 			size = lerpf(grown * 1.7, grown, (elapsed - 2.65) / 0.2)
-		elif elapsed >= 4.2:
-			size = lerpf(grown, 0.01, clampf((elapsed - 4.2) / 0.1, 0.0, 1.0))
+		elif elapsed >= stay:
+			size = lerpf(grown, 0.01, clampf((elapsed - stay) / 0.1, 0.0, 1.0))
 		prop.scale = Vector3(size, size * (1.4 if elapsed >= 2.45 and elapsed < 2.65 else 1.0), size)
 		if level >= 6 and elapsed >= 2.2:
 			# The singer leaves the hand and stands in front of the toon.
@@ -2932,7 +2999,9 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 			ahead.y = 0.0
 			if ahead.length_squared() > 0.01:
 				prop.global_position = stage + ahead.normalized() * 1.6 * walked
-		_react_marks(marks, elapsed, react_at, "squirt-small")
+		if level >= 6:
+			_opera_rings(rings, prop, actor, elapsed)
+		_react_marks(struck, elapsed, react_at, "squirt-small")
 		_wake_lured(marks, elapsed, react_at)
 		var note_at := 2.45
 		var appear_at := 1.15
@@ -2952,7 +3021,61 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 		if elapsed >= react_at and _latch(gate, "hit"):
 			contact.call()
 	)
+	for ring: MeshInstance3D in rings:
+		if is_instance_valid(ring):
+			ring.queue_free()
 	actor.end_action("sound")
+
+
+## soundWave.ptf. One ring is born every 0.4 seconds from 2.8 on, for as long as the
+## singer holds the note. Each grows out of her mouth for 4 seconds and fades.
+const _RING_AT := 2.8
+const _RING_EVERY := 0.4
+const _RING_LIFE := 4.0
+const _RING_WIDE := 21.0
+const _RINGS := 7
+
+
+func _opera_rings(rings: Array[MeshInstance3D], singer: Node3D, actor: Node3D, elapsed: float) -> void:
+	while rings.size() < _RINGS and elapsed >= _RING_AT + _RING_EVERY * float(rings.size()):
+		var ring := MeshInstance3D.new()
+		var card := QuadMesh.new()
+		card.size = Vector2.ONE
+		card.material = _ring_paint()
+		ring.mesh = card
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ring)
+		var ahead := -actor.global_basis.z
+		ring.global_position = singer.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * 1.2 + Vector3.UP * 1.6
+		rings.append(ring)
+	for index: int in rings.size():
+		var age := (elapsed - _RING_AT - _RING_EVERY * float(index)) / _RING_LIFE
+		rings[index].visible = age > 0.0 and age < 1.0
+		rings[index].scale = Vector3.ONE * maxf(age * _RING_WIDE, 0.01)
+		((rings[index].mesh as QuadMesh).material as StandardMaterial3D).albedo_color.a = clampf(1.0 - age, 0.0, 1.0)
+
+
+func _ring_paint() -> StandardMaterial3D:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.78, 0.88, 0.93, 0.99])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var picture := GradientTexture2D.new()
+	picture.gradient = fade
+	picture.fill = GradientTexture2D.FILL_RADIAL
+	picture.fill_from = Vector2(0.5, 0.5)
+	picture.fill_to = Vector2(1.0, 0.5)
+	picture.width = 256
+	picture.height = 256
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paint.billboard_keep_scale = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.no_depth_test = true
+	paint.albedo_texture = picture
+	return paint
 
 
 func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_of: Callable, still: Callable, contact: Callable) -> void:
@@ -4011,11 +4134,45 @@ func _react_marks(marks: Array, elapsed: float, at: float, hit_key: String, miss
 		var when := at if bool(row.get("hit", false)) else dodge
 		if elapsed < when:
 			continue
-		var key := hit_key
 		if not bool(row.get("hit", false)):
-			key = "sidestep-left"
+			_dodge(row.get("cog"), marks.size() > 1, elapsed - when)
+			continue
 		# A killing hit still plays the react. The lose-mod follows the gag.
-		_react_one(row.get("cog"), key, elapsed - when)
+		_react_one(row.get("cog"), hit_key, elapsed - when)
+
+
+## MovieUtil.createSuitDodgeMultitrack. The suits on one side step along with the one
+## that dodges, or it would land on the suit beside it. The side with fewer suits goes.
+func _dodge(cog: Variant, everyone: bool, elapsed: float) -> void:
+	var body := _node3d(cog)
+	if body == null:
+		return
+	var id := body.get_instance_id()
+	if not _dodges.has(id):
+		_dodges[id] = _dodge_plan(body, everyone)
+	var plan: Dictionary = _dodges[id]
+	_react_one(body, String(plan["key"]), elapsed)
+	for near: Variant in plan["with"]:
+		if _live(near) and String((near as Node).get("_fight_key")) in ["", String(plan["key"])]:
+			_react_one(near, String(plan["key"]), elapsed)
+
+
+func _dodge_plan(body: Node3D, everyone: bool) -> Dictionary:
+	if everyone or not _line.is_valid():
+		return {"key": "sidestep-left", "with": []}
+	var right := _rail_axes(body)["right"] as Vector3
+	var ups: Array = []
+	var downs: Array = []
+	for item: Variant in _line.call():
+		var other := _node3d(item)
+		if other == null or other == body or other.has_meta("lure_spot"):
+			continue
+		if (other.global_position - body.global_position).dot(right) < 0.0:
+			ups.append(other)
+		else:
+			downs.append(other)
+	# These axes face the toons, so a step to the left goes down them.
+	return {"key": "sidestep-left", "with": ups} if ups.size() <= downs.size() else {"key": "sidestep-right", "with": downs}
 
 
 func _cog_death(marks: Array, still: Callable) -> void:
@@ -4330,6 +4487,11 @@ func _rest(actor: ToonActor, marks: Array) -> void:
 		var cog: Variant = row.get("cog")
 		if _live(cog) and cog is Node and (cog as Node).has_method("begin_react") and int(row.get("hp", 1)) > 0:
 			(cog as Node).call("begin_react", "", 0.0)
+	for plan: Dictionary in _dodges.values():
+		for near: Variant in plan["with"]:
+			if _live(near):
+				_react_one(near, "", 0.0)
+	_dodges.clear()
 	if actor != null:
 		actor.set_locomotion(0.0, false, false, 0.0)
 
@@ -4954,7 +5116,7 @@ func _train_trap() -> bool:
 	return false
 
 
-func _squirt_when(level: int) -> Dictionary:
+static func _squirt_when(level: int) -> Dictionary:
 	# MovieSquirt starts the spray on a frame of the toon clip. Clips are 24fps.
 	if level == 1:
 		return {"clip": "spit", "spray": 82.0 / 24.0, "hold": 0.2, "dodge": 82.0 / 24.0 - 0.5, "sound": 1.7}

@@ -14,6 +14,7 @@ const _MENU := preload("res://assets/gui/battle/BATTLE_Menu.png")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MATH := preload("res://scenes/battle/street_fights.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
+const _SOS_PAGE := preload("res://scenes/battle/battle_sos.gd")
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
 const _DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
@@ -116,7 +117,7 @@ var _detail_credit: Label
 var _run: TextureButton
 var _sos: TextureButton
 var _fire: TextureButton
-var _sos_list: VBoxContainer
+var _sos_page: _SOS_PAGE
 var _pass: TextureButton
 var _dock: ColorRect
 var _track_picks: Array[TextureButton] = []
@@ -128,7 +129,6 @@ var _credit_level := -1
 var _no_credit := false
 ## A group can hold a gag, look at the other toons, and lock it in.
 var hold_choices := false
-var _sos_frame := 1.0
 var _draft := Vector2i(-99, -1)
 var _lock: TextureButton
 var _lock_ready := false
@@ -346,10 +346,11 @@ func _build() -> void:
 	_lock = _command("LOCK", _COMMAND)
 	_lock.visible = false
 	_lock.pressed.connect(_commit_draft)
-	_sos_list = VBoxContainer.new()
-	_sos_list.visible = false
-	_sos_list.z_index = 5
-	add_child(_sos_list)
+	_sos_page = _SOS_PAGE.new()
+	_sos_page.z_index = 5
+	_sos_page.called.connect(_use_sos)
+	_sos_page.trick_picked.connect(_use_doodle)
+	add_child(_sos_page)
 
 
 ## Handheld Mode draws the whole menu larger, so it is laid out in a smaller view.
@@ -1020,63 +1021,17 @@ func _accept_run() -> void:
 
 
 func _open_sos() -> void:
-	if not _waiting or _sos_list == null:
+	if not _waiting or _sos_page == null:
 		return
-	_sos_list.visible = not _sos_list.visible
-	for child in _sos_list.get_children():
-		_sos_list.remove_child(child)
-		child.free()
-	if not _sos_list.visible:
+	if _sos_page.visible:
+		_hide_sos()
 		return
-	# TownBattleSOSPanel puts the doodle first in the friends list.
-	var kennel := preload("res://scenes/pets/doodle_kennel.gd")
-	if kennel.has_pet():
-		var pet_name := String(kennel.current().get("name", ""))
-		if pet_name.is_empty():
-			pet_name = "Doodle"
-		var pet := Button.new()
-		pet.text = pet_name
-		pet.pressed.connect(_show_tricks)
-		_sos_list.add_child(pet)
-	for card in _REWARDS.sos_cards():
-		if not (card is Dictionary):
-			continue
-		var body: Dictionary = card
-		var button := Button.new()
-		button.text = "%s (%d)" % [String(body.get("name", "SOS")), int(body.get("calls", 1))]
-		button.pressed.connect(_use_sos.bind(int(body.get("id", 0))))
-		_sos_list.add_child(button)
-	_place_sos_list()
+	_sos_page.move_to_front()
+	_sos_page.open(_view())
 
 
 func _use_sos(npc_id: int) -> void:
 	_hold_gag(-4, npc_id)
-
-
-func _show_tricks() -> void:
-	if not _waiting or _sos_list == null:
-		return
-	_sos_list.visible = true
-	for child in _sos_list.get_children():
-		_sos_list.remove_child(child)
-		child.queue_free()
-	var back := Button.new()
-	back.text = "BACK"
-	back.pressed.connect(_reopen_sos)
-	_sos_list.add_child(back)
-	var names: PackedStringArray = ["Jump", "Beg", "Play Dead", "Rollover", "Backflip", "Dance", "Speak"]
-	for trick in names.size():
-		var button := Button.new()
-		button.text = names[trick]
-		button.pressed.connect(_use_doodle.bind(trick))
-		_sos_list.add_child(button)
-	_place_sos_list()
-
-
-func _reopen_sos() -> void:
-	if _sos_list != null:
-		_sos_list.visible = false
-	_open_sos()
 
 
 func _use_doodle(trick: int) -> void:
@@ -1090,21 +1045,11 @@ func _use_fire() -> void:
 
 
 func _hide_sos() -> void:
-	if _sos_list != null:
-		_sos_list.visible = false
+	if _sos_page != null:
+		_sos_page.visible = false
 
 
-## A long list, such as the doodle's seven tricks, moves up to stay on the screen.
-func _place_sos_list() -> void:
-	if _sos_list == null or _sos == null:
-		return
-	var tall := maxf(_sos_list.get_combined_minimum_size().y, 180.0)
-	var top := minf(_sos.position.y - 24.0 * _sos_frame, _view().y - tall - 12.0)
-	_sos_list.position = Vector2(_sos.position.x - 196.0, maxf(top, 8.0))
-	_sos_list.size = Vector2(188, tall)
-
-
-func _paint_rewards(frame: float) -> void:
+func _paint_rewards(_frame: float) -> void:
 	var slips := _REWARDS.pink_slips()
 	_fire.disabled = slips <= 0
 	_fire.modulate = _COMMAND if slips > 0 else _COMMAND_OFF
@@ -1116,10 +1061,8 @@ func _paint_rewards(frame: float) -> void:
 	var can_call := cards > 0 or has_pet
 	_sos.disabled = not can_call
 	_sos.modulate = _COMMAND if can_call else _COMMAND_OFF
-	if _sos_list == null:
-		return
-	_sos_frame = frame
-	_place_sos_list()
+	if _sos_page != null and _sos_page.visible:
+		_sos_page.layout(_view())
 
 
 func _image(texture: Texture2D) -> TextureRect:

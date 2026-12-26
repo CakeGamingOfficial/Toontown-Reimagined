@@ -114,28 +114,33 @@ func layout(page_size: Vector2) -> void:
 		var col := index % 4
 		var row := int(index / 4)
 		card.position = origin + Vector2(float(col) * (card_w + gap_x), float(row) * (card_h + gap_y))
-		card.size = Vector2(card_w, card_h)
-		_backs[index].position = Vector2.ZERO
-		_backs[index].size = card.size
-		_fronts[index].position = Vector2.ZERO
-		_fronts[index].size = card.size
-		_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
-		# NPCFriendCard. The name sits on z -0.45, the count on z -0.9, and the
-		# stars are a row of their own below both.
-		_place_label(_names[index], card.size, 0.06, 0.53, 0.88, 0.14, int(card_h * 0.11))
-		_place_label(_counts[index], card.size, 0.06, 0.67, 0.88, 0.12, int(card_h * 0.1))
-		var head_side := card_h * 0.34
-		_heads[index].size = Vector2(head_side, head_side)
-		_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.19)
-		var radius := card_h * 0.045
-		var stars: Array = _stars[index]
-		for star_index in stars.size():
-			var mark := stars[star_index] as Polygon2D
-			mark.polygon = _star_points(radius)
-			# name_star sits at x = 1.1 - i * 0.24, z = -1.2, on a card 4.55 by 3.32.
-			var local_x := (1.1 - float(star_index) * 0.24) / 4.55
-			var local_z := -1.2 / 3.32
-			mark.position = Vector2(card_w * (0.5 + local_x), card_h * (0.5 - local_z))
+		_fit_card(index, card_w, card_h)
+
+
+func _fit_card(index: int, card_w: float, card_h: float) -> void:
+	var card := _slots[index]
+	card.size = Vector2(card_w, card_h)
+	_backs[index].position = Vector2.ZERO
+	_backs[index].size = card.size
+	_fronts[index].position = Vector2.ZERO
+	_fronts[index].size = card.size
+	_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
+	# NPCFriendCard. The name sits on z -0.45, the count on z -0.9, and the
+	# stars are a row of their own below both.
+	_place_label(_names[index], card.size, 0.06, 0.53, 0.88, 0.14, int(card_h * 0.11))
+	_place_label(_counts[index], card.size, 0.06, 0.67, 0.88, 0.12, int(card_h * 0.1))
+	var head_side := card_h * 0.34
+	_heads[index].size = Vector2(head_side, head_side)
+	_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.19)
+	var radius := card_h * 0.045
+	var stars: Array = _stars[index]
+	for star_index in stars.size():
+		var mark := stars[star_index] as Polygon2D
+		mark.polygon = _star_points(radius)
+		# name_star sits at x = 1.1 - i * 0.24, z = -1.2, on a card 4.55 by 3.32.
+		var local_x := (1.1 - float(star_index) * 0.24) / 4.55
+		var local_z := -1.2 / 3.32
+		mark.position = Vector2(card_w * (0.5 + local_x), card_h * (0.5 - local_z))
 
 
 func refresh() -> void:

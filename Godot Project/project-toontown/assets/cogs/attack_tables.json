@@ -4410,5 +4410,118 @@
     ]
    }
   ]
+ },
+ "mt": {
+  "base": 10,
+  "attacks": [
+   {
+    "name": "Mind Reader!",
+    "key": "MindReader",
+    "anim": "magic1",
+    "group": false,
+    "hp": [
+     16,
+     18,
+     20,
+     23,
+     26
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Thought Experiment!",
+    "key": "ThoughtExperiment",
+    "anim": "throw-object",
+    "group": false,
+    "hp": [
+     18,
+     21,
+     24,
+     27,
+     30
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     30,
+     30,
+     30,
+     30,
+     30
+    ]
+   },
+   {
+    "name": "Bad Idea!",
+    "key": "BadIdea",
+    "anim": "finger-wag",
+    "group": false,
+    "hp": [
+     20,
+     23,
+     26,
+     30,
+     33
+    ],
+    "acc": [
+     65,
+     70,
+     75,
+     80,
+     85
+    ],
+    "freq": [
+     25,
+     25,
+     25,
+     25,
+     25
+    ]
+   },
+   {
+    "name": "Mind Over Matter!",
+    "key": "MindOverMatter",
+    "anim": "magic3",
+    "group": true,
+    "hp": [
+     13,
+     15,
+     18,
+     21,
+     24
+    ],
+    "acc": [
+     50,
+     55,
+     60,
+     65,
+     70
+    ],
+    "freq": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ]
+   }
+  ]
  }
 }

@@ -89,7 +89,7 @@ const _HAND_COLOR := {
 	"tm": _SALES_HAND, "nd": _SALES_HAND, "gh": _SALES_HAND, "ms": _SALES_HAND,
 	"tf": _SALES_HAND, "m": _SALES_HAND, "mh": _SALES_HAND,
 	"rd": _PROTO_HAND, "td": _PROTO_HAND, "lr": _PROTO_HAND, "bt": _PROTO_HAND,
-	"te": _PROTO_HAND, "ts": _PROTO_HAND, "tk": _PROTO_HAND, "cl": _PROTO_HAND,
+	"te": _PROTO_HAND, "ts": _PROTO_HAND, "tk": _PROTO_HAND, "cl": _PROTO_HAND, "mt": _PROTO_HAND,
 }
 
 signal departed
@@ -173,7 +173,9 @@ var _blink := 0.0
 var _blink_red := true
 static var _health_mesh: ArrayMesh
 # MovieUtil.SUIT_LOSE_DURATION. Suit.getLoseActor plays the lose-mod across it.
-const LOSE_SECONDS := 6.0
+const LOSE_SECONDS := 8.25
+## These two falls were never exported, and a missing clip leaves the suit standing still.
+const _STAND_IN := {"slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
 var _lose_on := false
 var _lose_tried := false
 var _lose_age := 0.0
@@ -720,7 +722,7 @@ func begin_react(key: String, elapsed: float) -> void:
 		_idle(0.0)
 
 
-## Suit.getLoseActor. The live suit hides and suit-lose-mod plays for 6 seconds.
+## Suit.getLoseActor. The live suit hides and suit-lose-mod plays until its last piece is gone.
 ## A Skelecog swaps in cog*_robot-lose-mod instead of the suited body.
 func play_lose(elapsed: float) -> void:
 	_detail = 2
@@ -731,8 +733,8 @@ func play_lose(elapsed: float) -> void:
 	var frames := int(_lose_bank.get("frames", 0))
 	if frames <= 1:
 		return
-	# The clip is 199 frames at 24 a second and the movie stops it at 6 seconds.
-	# Squeezing all of it into those 6 ran the cog ahead of its own sounds.
+	# The clip is 199 frames at 24 a second. The original stops it at 6, with the pieces in the air.
+	# Squeezing it into 6 seconds ran the cog ahead of its own sounds.
 	var cursor := clampf(elapsed * 24.0, 0.0, float(frames - 1))
 	var frame := mini(int(cursor), frames - 1)
 	var following := mini(frame + 1, frames - 1)
@@ -1016,7 +1018,13 @@ func play_attack(key: String, elapsed: float) -> void:
 		var folder := body
 		if bool(_source.get("skeleton", false)):
 			folder = "robot_%s" % body
-		_attacks[key] = _read_bank("res://assets/cogs/anims/%s/%s.walk" % [folder, key])
+		var path := "res://assets/cogs/anims/%s/%s.walk" % [folder, key]
+		if not FileAccess.file_exists(path):
+			for spare: String in _STAND_IN.get(key, []):
+				path = "res://assets/cogs/anims/%s/%s.walk" % [folder, spare]
+				if FileAccess.file_exists(path):
+					break
+		_attacks[key] = _read_bank(path)
 	var bank: Dictionary = _attacks[key]
 	var frames := int(bank.get("frames", 0))
 	if frames <= 1:
@@ -2339,9 +2347,10 @@ func _camera_detail() -> int:
 ## A suit on a stashed block stays on its path, but it does not draw or animate.
 func _block_hidden() -> bool:
 	# A facility hides its own Cogs, and this must not bring them back.
+	# One waiting behind glass cannot be touched, but everyone can see it.
 	if bool(get_meta("office_hidden", false)):
-		visible = false
-		return true
+		visible = bool(get_meta("behind_glass", false))
+		return not visible
 	var suits := get_parent()
 	if suits == null:
 		return false
