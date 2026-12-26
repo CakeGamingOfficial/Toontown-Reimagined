@@ -13,10 +13,13 @@ const _LIFT_SFX := "res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg"
 const _THUD_SFX := "res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg"
 const _YARD := "res://scenes/cog_hq/protobot_yard.tscn"
 const _LOBBY := "res://scenes/cog_hq/protobot_lobby.tscn"
+const _BLUEPRINT := "res://scenes/cog_hq/protobot_blueprint.tscn"
 ## Where a toon stands after each door, and the way they face.
 const _ARRIVE := {
 	"lobby in": [_LOBBY, Vector3(0.0, 0.35, 38.0), 0.0],
 	"lobby out": [_YARD, Vector3(0.0, 0.35, -123.0), 180.0],
+	"hall in": [_BLUEPRINT, Vector3(0.0, 0.35, -12.0), 0.0],
+	"hall out": [_YARD, Vector3(112.0, 0.35, 60.0), 90.0],
 }
 
 ## The door a toon is on their way through, or empty. PlaygroundToon reads it.
@@ -24,6 +27,7 @@ static var trip := ""
 
 var _told := -1
 var _leaving := false
+var _warned := false
 
 
 static func arrival(host: Node) -> Dictionary:
@@ -46,6 +50,7 @@ func _door_at(doors: Array[Dictionary]) -> int:
 		var gap := Vector3(here.x, -here.z, 0.0) - (doors[index]["at"] as Vector3)
 		if gap.dot(out) < 6.5 and absf(gap.cross(out).z) < float(doors[index]["wide"]) * 0.5:
 			return index
+	_warned = false
 	return -1
 
 
@@ -62,6 +67,12 @@ func _tell(index: int, text: String) -> void:
 func _go_through(door: String, high: float, way: String) -> void:
 	var toon := get_parent().get_node_or_null("PlaygroundToon")
 	if _leaving or toon == null or bool(toon.call("battle_busy")):
+		return
+	# A Boarding Group stays together. The doors stay down for its members.
+	if not BoardingParty.allow_scene(String((_ARRIVE[way] as Array)[0])):
+		if not _warned:
+			BoardingParty.warn_leave()
+		_warned = true
 		return
 	_leaving = true
 	toon.set("_locked", true)

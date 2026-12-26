@@ -14,6 +14,8 @@ static var _on := false
 static var _kind := ""
 static var _started := 0
 static var _rows: Dictionary = {}
+# The score of every battle seen this run, by battle id.
+static var _fights: Dictionary = {}
 
 
 static func start(kind: String) -> void:
@@ -21,18 +23,51 @@ static func start(kind: String) -> void:
 	_kind = kind
 	_started = Time.get_ticks_msec()
 	_rows.clear()
+	_fights.clear()
 
 
-static func note(peer: int, who: String, damage: int, healed: int, gags: int) -> void:
-	if not _on or peer <= 0 or not _inside():
+## The server keeps the score on the battle, and the battle goes out to everyone
+## in the room. The card is drawn on each player's own screen, so it reads that.
+static func note(fight: Dictionary, peer: int, who: String, damage: int, healed: int, gags: int) -> void:
+	if peer <= 0:
 		return
-	var row: Dictionary = _rows.get(peer, {"name": who, "damage": 0, "toonup": 0, "gags": 0})
-	if who != "":
-		row["name"] = who
+	var score: Array = fight.get("score", [])
+	fight["score"] = score
+	var row: Dictionary = {}
+	for item: Dictionary in score:
+		if int(item.get("id", 0)) == peer:
+			row = item
+	if row.is_empty():
+		# A trap laid by a called-in friend still scores for the toon who called.
+		for toon: Dictionary in fight.get("toons", []):
+			if int(toon.get("id", 0)) == peer:
+				who = String(toon.get("name", who))
+		row = {"id": peer, "name": who, "damage": 0, "toonup": 0, "gags": 0}
+		score.append(row)
 	row["damage"] = int(row["damage"]) + maxi(damage, 0)
 	row["toonup"] = int(row["toonup"]) + maxi(healed, 0)
 	row["gags"] = int(row["gags"]) + maxi(gags, 0)
-	_rows[peer] = row
+
+
+## Each battle carries its whole score, so reading the same one twice is safe.
+static func take(fights: Array) -> void:
+	if not _on or not _inside():
+		return
+	for item: Variant in fights:
+		if item is Dictionary and (item as Dictionary).has("score"):
+			var fight: Dictionary = item
+			_fights[int(fight.get("id", 0))] = (fight["score"] as Array).duplicate(true)
+
+
+static func _add_up() -> void:
+	_rows.clear()
+	for score: Array in _fights.values():
+		for item: Dictionary in score:
+			var peer := int(item.get("id", 0))
+			var row: Dictionary = _rows.get(peer, {"name": String(item.get("name", "")), "damage": 0, "toonup": 0, "gags": 0})
+			for field: String in ["damage", "toonup", "gags"]:
+				row[field] = int(row[field]) + int(item.get(field, 0))
+			_rows[peer] = row
 
 
 static func present() -> void:
@@ -97,7 +132,7 @@ static func present() -> void:
 
 static func _inside() -> bool:
 	var path := _scene_path()
-	return path.contains("sellbot_factory") or path.contains("cashbot_mint") or path.contains("lawbot_office") or path.contains("bossbot_course") or path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn")
+	return path.contains("sellbot_factory") or path.contains("cashbot_mint") or path.contains("lawbot_office") or path.contains("bossbot_course") or path.contains("protobot_blueprint") or path.ends_with("sellbot_vp.tscn") or path.ends_with("cashbot_cfo.tscn") or path.ends_with("lawbot_cj.tscn") or path.ends_with("bossbot_ceo.tscn")
 
 
 static func _scene_path() -> String:
@@ -108,6 +143,7 @@ static func _scene_path() -> String:
 
 
 static func _body() -> String:
+	_add_up()
 	var elapsed := maxi(Time.get_ticks_msec() - _started, 0) / 1000
 	var clock := "%d:%02d" % [elapsed / 60, elapsed % 60]
 	var gags := 0

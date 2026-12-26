@@ -80,6 +80,14 @@ const _ZONES := {
 		"lets": ["Let's go to the Front Three.", "Let's go to the Middle Six.", "Let's go to the Back Nine."],
 		"going": ["We're going to the Front Three.", "We're going to the Middle Six.", "We're going to the Back Nine."],
 	},
+	"protobot_yard.tscn": {
+		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,
+		"ride": "protobot_blueprint.tscn",
+		"names": ["Blueprint Hall"],
+		"laff": [0],
+		"lets": ["Let's go to Blueprint Hall."],
+		"going": ["We're going to Blueprint Hall."],
+	},
 	"bossbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 0,
 		"ride": "bossbot_ceo.tscn",

@@ -212,7 +212,8 @@ func _apply_suit_scale(cog: Dictionary) -> void:
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
 		scale = Vector3.ONE * float(cog["scale"])
 	else:
-		scale = Vector3.ONE
+		# The Head Drafter is a Rough Draft drawn too big.
+		scale = Vector3.ONE * float(cog.get("size", 1.0))
 
 
 func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, start: int, timing: Dictionary, propeller: Dictionary, resume: Dictionary = {}) -> void:
@@ -2337,6 +2338,10 @@ func _camera_detail() -> int:
 
 ## A suit on a stashed block stays on its path, but it does not draw or animate.
 func _block_hidden() -> bool:
+	# A facility hides its own Cogs, and this must not bring them back.
+	if bool(get_meta("office_hidden", false)):
+		visible = false
+		return true
 	var suits := get_parent()
 	if suits == null:
 		return false

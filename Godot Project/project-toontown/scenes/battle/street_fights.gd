@@ -797,6 +797,8 @@ func _credit_mult(fight: Dictionary) -> float:
 		mult *= 1.0 + float(facility["floor"]) * 0.5
 	elif String(facility.get("kind", "")) == "course":
 		mult *= 2.0 + float(facility["which"]) * 0.5
+	elif String(facility.get("kind", "")) == "blueprint":
+		mult *= 2.0
 	return mult
 
 
@@ -1304,7 +1306,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		beats.append(beat)
 		_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), damage, beats.size() - 1)
 		landed = true
-	_SUMMARY.note(int(toon.get("id", 0)), who, harm, 0, 1)
+	_SUMMARY.note(fight, int(toon.get("id", 0)), who, harm, 0, 1)
 	if landed and track != 1:
 		_grant(fight, int(toon.get("id", 0)), track, level)
 
@@ -1369,7 +1371,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	var revived := _revive_suit(suit)
 	if revived:
 		removed = 0
-	_SUMMARY.note(int(laid.get("owner", 0)), String(laid.get("by", "")), removed, 0, 0)
+	_SUMMARY.note(fight, int(laid.get("owner", 0)), String(laid.get("by", "")), removed, 0, 0)
 	var line := "The %s hit the %s for %d damage." % [String(laid.get("gag", "trap")), cog_name, damage]
 	if not revived and int(suit.get("hp", 0)) <= 0:
 		line += " The %s is defeated." % cog_name
@@ -1425,7 +1427,7 @@ func _heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, gag: String,
 		_tag_surge(fight, healed, track)
 		beats.append(healed)
 		landed = true
-	_SUMMARY.note(int(toon.get("id", 0)), who, 0, healed_sum, 1)
+	_SUMMARY.note(fight, int(toon.get("id", 0)), who, 0, healed_sum, 1)
 	if landed:
 		_grant(fight, int(toon.get("id", 0)), track, level)
 
@@ -1861,6 +1863,8 @@ func _finish_movie(fight: Dictionary) -> void:
 		fight["factory_won"] = true
 	if mint and boss_down and kept.is_empty() and not toons.is_empty():
 		fight["mint_won"] = true
+	if boss_down and kept.is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "blueprint":
+		fight["hall_won"] = true
 	_place(fight)
 	var building := int(fight.get("building", 0))
 	if toons.is_empty():

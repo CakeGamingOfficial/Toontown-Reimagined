@@ -518,6 +518,27 @@ static func grant_factory(levels: Array) -> String:
 	return "\n".join(lines)
 
 
+## A win in one of the Protobot buildings hands over this many suit parts. The
+## harder ones give more. A finished suit is paid in schematics instead.
+const _PROTOBOT := 4
+
+
+static func grant_protobot(count: int) -> void:
+	var record := _read_disk()
+	var parts := _dept_row(record.get("parts", []))
+	for _index: int in count:
+		var bit := _next_part(int(parts[_PROTOBOT]), _PROTOBOT)
+		if bit == 0:
+			break
+		parts[_PROTOBOT] = int(parts[_PROTOBOT]) | bit
+		_gained_parts.append("Protobot %s" % _part_label(bit))
+	if _gained_parts.is_empty():
+		return
+	record["parts"] = parts
+	_keep_suit_rows(record)
+	_write_disk(record)
+
+
 ## PromotionManagerAI.recoverMerits for a Cashbot mint. No suit part. Cogbucks
 ## are paid only when the Cashbot suit is already complete. DistributedMintBattleAI
 ## adds MintCogBuckRewards on every battle the toons win.
@@ -696,8 +717,8 @@ static func _reload_page() -> void:
 		page.call("reload_notices")
 
 
-static func _next_part(have: int) -> int:
-	var mask := int(_MASKS[_SELLBOT])
+static func _next_part(have: int, dept: int = _SELLBOT) -> int:
+	var mask := int(_MASKS[dept])
 	for group in _PART_GROUPS:
 		var missing := (mask & int(group)) & ~have
 		if missing == 0:

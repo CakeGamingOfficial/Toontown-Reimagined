@@ -174,6 +174,7 @@ func _process(delta: float) -> void:
 	if _running_home:
 		return
 	var rows := _rows()
+	_SUMMARY.take(rows)
 	_notice_runs(rows)
 	if _running_home:
 		return
@@ -427,7 +428,13 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 		return
 	if _TRIPS.is_slug(_street_slug()) and cog is Node3D:
 		var at := (cog as Node3D).global_position
-		_TRIPS.send("fight", {"cog": cog_id, "at": at, "yaw": _yaw(_point(), at), "name": toon_name, "hp": hp.x, "max": hp.y})
+		var turn := _yaw(_point(), at)
+		var room := get_parent().get_node_or_null("StreetSuits")
+		if room != null and room.has_method("cell_battle"):
+			var clear: Dictionary = room.call("cell_battle", int(cog.get_meta("cell", -1)))
+			at = clear.get("origin", at)
+			turn = float(clear.get("yaw", turn))
+		_TRIPS.send("fight", {"cog": cog_id, "at": at, "yaw": turn, "name": toon_name, "hp": hp.x, "max": hp.y})
 		return
 	ToonNet.ask_fight(_street_district(), _street_slug(), cog_id, toon_name, hp.x, hp.y)
 
@@ -1353,6 +1360,12 @@ func _ride_factory() -> void:
 	var ride := scene.get_node_or_null("FactoryElevators")
 	if ride != null and ride.has_method("win_leave"):
 		ride.call("win_leave")
+
+
+func _ride_hall() -> void:
+	var hall := get_tree().current_scene.get_node_or_null("Geometry") if get_tree().current_scene != null else null
+	if hall != null and hall.has_method("win_leave"):
+		hall.call("win_leave")
 
 
 func _ride_mint() -> void:
@@ -2520,6 +2533,8 @@ func _take_spoils(fight: Dictionary, spoils: Array) -> void:
 			DisguisePage.recover_merits(spoils, 1.0 + float(facility.get("floor", 0)) * 0.5, [0, notices, 0, 0])
 		"course":
 			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
+		"blueprint":
+			DisguisePage.recover_merits(spoils, 2.0, [0, 0, 0, 0, 8 if bosses else 0])
 
 
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
@@ -2549,6 +2564,12 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 				tasks.note_foreman(11500, helpers)
 				if part_line.contains("recovered"):
 					tasks.note_part(11500, helpers)
+	if bool(fight.get("hall_won", false)):
+		var hall_key := "hall:%s" % fight.get("id", 0)
+		if _factory_key != hall_key:
+			_factory_key = hall_key
+			leaving = true
+			DisguisePage.grant_protobot(1)
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
 		if _mint_key != mint_key:
@@ -2597,10 +2618,12 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		ToonNet.finish_reward(int(fight.get("id", 0)))
 	else:
 		DisguisePage.take_reward()
-	if leaving and (bool(fight.get("mint_won", false)) or bool(fight.get("factory_won", false))):
+	if leaving:
 		await _SUMMARY.present()
 	if leaving and bool(fight.get("mint_won", false)):
 		_ride_mint()
+	elif leaving and bool(fight.get("hall_won", false)):
+		_ride_hall()
 	elif leaving:
 		_ride_factory()
 

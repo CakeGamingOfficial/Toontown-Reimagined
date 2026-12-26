@@ -1,7 +1,7 @@
 extends Node
 
 ## One trip per group for the Cashbot Mints, the D.A. Offices, the Bossbot golf
-## courses and the four boss fights. The district server keeps who is riding, the Cogs on each floor
+## courses, Blueprint Hall and the four boss fights. The district server keeps who is riding, the Cogs on each floor
 ## and the puzzles that are finished. Two groups never share Cogs. The Sellbot
 ## Factory keeps its own the same way, in factory_board.gd.
 ##
@@ -12,12 +12,14 @@ const KINDS := {
 	"mint": {"slug": "cashbot_mint", "lobby": "cashbot_trainyard.tscn"},
 	"office": {"slug": "lawbot_office", "lobby": "lawbot_da_lobby.tscn"},
 	"course": {"slug": "bossbot_course", "lobby": "bossbot_country_club.tscn"},
+	"blueprint": {"slug": "protobot_blueprint", "lobby": "protobot_yard.tscn"},
 	"vp": {"slug": "sellbot_vp", "lobby": "sellbot_lobby.tscn"},
 	"cfo": {"slug": "cashbot_cfo", "lobby": "cashbot_lobby.tscn"},
 	"cj": {"slug": "lawbot_cj", "lobby": "lawbot_lobby.tscn"},
 	"ceo": {"slug": "bossbot_ceo", "lobby": "bossbot_lobby.tscn"},
 }
 const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo"]
+const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
 const _LATE := 1.5
@@ -113,6 +115,8 @@ static func _at(file: String) -> Dictionary:
 			"layout": int(run.get("layout")),
 			"floor": int(run.get("floor")),
 		}
+	if file == "protobot_blueprint.tscn":
+		return {"kind": "blueprint", "which": 0, "layout": 0, "floor": 0}
 	var boss := kind_of(file.get_basename())
 	if BOSSES.has(boss):
 		return {"kind": boss, "which": 0, "layout": 0, "floor": 0}
@@ -547,8 +551,9 @@ func _publish_marks(named: String) -> void:
 
 func _layouts(kind: String, which: int) -> Array[int]:
 	var found: Array[int] = []
-	if BOSSES.has(kind):
-		found.append(0)
+	if BOSSES.has(kind) or kind == "blueprint":
+		if which == 0:
+			found.append(0)
 	elif kind == "mint":
 		if which in [12500, 12600, 12700]:
 			for index in 20:
@@ -567,7 +572,7 @@ func _plan(kind: String, which: int, layout: int, floor_num: int) -> Dictionary:
 
 
 func _has_floor(kind: String, which: int, layout: int, floor_num: int) -> bool:
-	return floor_num == 0 if kind == "mint" or BOSSES.has(kind) else not _plan(kind, which, layout, floor_num).is_empty()
+	return floor_num == 0 if kind == "mint" or kind == "blueprint" or BOSSES.has(kind) else not _plan(kind, which, layout, floor_num).is_empty()
 
 
 func _roll(trip: Dictionary, floor_num: int) -> Array:
@@ -578,6 +583,8 @@ func _roll(trip: Dictionary, floor_num: int) -> Array:
 		return made
 	if kind == "mint":
 		made = get_node("../MintBoard").call("roll", int(trip["which"]), int(trip["layout"]), toons)
+	elif kind == "blueprint":
+		made = _PROTOBOTS.roll(toons)
 	else:
 		made = get_node("../OfficeBoard" if kind == "office" else "../CourseBoard").call("roll", _plan(kind, int(trip["which"]), int(trip["layout"]), floor_num), toons)
 	for row: Dictionary in made:

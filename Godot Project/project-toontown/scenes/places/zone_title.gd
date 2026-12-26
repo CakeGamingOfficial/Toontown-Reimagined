@@ -66,6 +66,7 @@ const _ZONE: Dictionary = {
 	"res://scenes/cog_hq/lawbot_office.tscn": 13300,
 	"res://scenes/cog_hq/protobot_yard.tscn": 14000,
 	"res://scenes/cog_hq/protobot_lobby.tscn": 14100,
+	"res://scenes/cog_hq/protobot_blueprint.tscn": 14200,
 	"res://scenes/playgrounds/toon_estate.tscn": 16000,
 	"res://scenes/playgrounds/chip_n_dales_minigolf.tscn": 17000,
 	"res://scenes/playgrounds/party_grounds.tscn": 18000,
@@ -140,6 +141,7 @@ const _PLACE: Dictionary = {
 	13600: "Lawbot D Office",
 	14000: "Testing Grounds",
 	14100: "Protobot HQ Lobby",
+	14200: "Blueprint Hall",
 }
 
 const _PLACE_BY_SCENE: Dictionary = {

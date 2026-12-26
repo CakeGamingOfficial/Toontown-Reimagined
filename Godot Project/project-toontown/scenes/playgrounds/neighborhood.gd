@@ -163,6 +163,8 @@ func _attach_returning_toon() -> void:
 	preload("res://scenes/cog_hq/course_kart.gd").place(self)
 	preload("res://scenes/cog_hq/course_cogs.gd").place(self)
 	preload("res://scenes/cog_hq/course_puzzles.gd").place(self)
+	preload("res://scenes/cog_hq/protobot_ride.gd").place(self)
+	preload("res://scenes/cog_hq/protobot_hall_cogs.gd").place(self)
 	preload("res://scenes/cog_hq/boss_gate.gd").place(self)
 	preload("res://scenes/cog_hq/dept_boss.gd").place(self)
 	# Opening a boss room on its own is the elevator arrival. Otherwise the

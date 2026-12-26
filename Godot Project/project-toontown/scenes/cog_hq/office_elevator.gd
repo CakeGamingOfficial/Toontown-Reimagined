@@ -49,6 +49,10 @@ var _danger := false
 var _declined := false
 var _group_told := false
 var _pulled := 0
+## The Protobot HQ doors take these over. They are a trip of another kind.
+var _kind := "office"
+var _lobby_file := "lawbot_da_lobby.tscn"
+var _called := "this office"
 
 
 static func place(host: Node) -> void:
@@ -109,7 +113,7 @@ func _process(delta: float) -> void:
 	elif _phase == "wait":
 		_left = maxf(_left - delta, 0.0)
 		if _car != null and bool(_car.get_meta("outside")):
-			_left = _TRIPS.seconds_left("office", int(_car.get_meta("office", 0)), _left)
+			_left = _TRIPS.seconds_left(_kind, int(_car.get_meta("office", 0)), _left)
 		_show_clock(true)
 		_stand()
 		if _left <= 0.0:
@@ -240,7 +244,7 @@ func _offer() -> void:
 			continue
 		if bool(car.get_meta("outside")):
 			var office := int(car.get_meta("office", 0))
-			var gate := BoardingParty.gate(toon, "lawbot_da_lobby.tscn", office, _group_told)
+			var gate := BoardingParty.gate(toon, _lobby_file, office, _group_told)
 			if gate < 1:
 				_group_told = true
 				return
@@ -250,7 +254,7 @@ func _offer() -> void:
 		if _deeper(car) and _declined:
 			return
 		if _deeper(car):
-			_confirm_in(car, "this office")
+			_confirm_in(car, _called)
 			return
 		_warned = false
 		_begin_board(car)
@@ -322,10 +326,10 @@ func _begin_board(car: Node3D) -> void:
 	_car = car
 	_phase = "board"
 	_age = 0.0
-	_from = BoardingParty.approach(toon, car.global_transform * _SEAT)
+	_from = BoardingParty.approach(toon, car.global_transform * _seat())
 	toon.call("hold_for_battle", true)
 	if bool(car.get_meta("outside")):
-		_TRIPS.seat("office", int(car.get_meta("office", 0)))
+		_TRIPS.seat(_kind, int(car.get_meta("office", 0)))
 	_remember_cam()
 	_slide(0.0)
 
@@ -335,7 +339,7 @@ func _step_board() -> void:
 	if toon == null or _car == null:
 		_release()
 		return
-	var seat: Vector3 = _car.global_transform * _SEAT
+	var seat: Vector3 = _car.global_transform * _seat()
 	var toward := _heading(seat - _from)
 	var face := toward
 	if _age >= _BOARD * _BOARD_RUN:
@@ -422,6 +426,10 @@ func _step_hop() -> void:
 		_release()
 
 
+func _seat() -> Vector3:
+	return _SEAT
+
+
 func _stand() -> void:
 	if _car == null:
 		return
@@ -429,7 +437,7 @@ func _stand() -> void:
 	if toon == null:
 		return
 	var face := _heading(-_car.global_transform.basis.y)
-	toon.call("visit_friend", _car.global_transform * _SEAT, face)
+	toon.call("visit_friend", _car.global_transform * _seat(), face)
 	_animate(0.0)
 	_aim()
 
