@@ -106,6 +106,7 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 		return
 	_scale = clampf(view.size.y / _REF_HEIGHT, 0.4, 4.0)
 	var wish: Array[Dictionary] = []
+	_cache_playground(host)
 	for item in people:
 		if item is Dictionary:
 			_offer_card(item, camera, view, wish)
@@ -177,9 +178,21 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	var spoken := String(actor.get_meta("chat_line", ""))
 	if spoken != "" and Time.get_ticks_msec() < int(actor.get_meta("chat_until", 0)):
 		chat = spoken
+	# A boss is so tall that the spot over his head is nearly always off the
+	# screen, and a Cog in a battle is only a camera cut away. Their names do not
+	# wait at the edge. They only come there with something to say.
+	# While the C.R.D.'s opening plays, nobody's does.
+	var opening := _playground_host != null and is_instance_valid(_playground_host) and bool(_playground_host.get_meta("edge_quiet", false))
+	var bare := opening or (kind == "cog" and bool(actor.get_meta("edge_quiet", false)))
+	if bare or (kind == "cog" and bool(actor.get_meta("in_fight", false))):
+		if chat == "":
+			return
+		if bool(actor.get_meta("in_fight", false)) and camera.is_position_in_frustum(actor.global_position.lerp(point, 0.5)):
+			return
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
 		"text": plain,
+		"bare": bare,
 		"chat": chat,
 		"chat_kind": String(actor.get_meta("chat_kind", "")),
 		"ink": ink,
@@ -408,6 +421,9 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	root.position = center - Vector2(panel_size.x * 0.5, panel_size.y * 0.5)
 	arrow.position = Vector2(panel_size.x * 0.5, panel_size.y) - arrow.size * 0.5
 	_place_margin_chat(widget, item, panel_size)
+	# Only the words, without a name hanging under them.
+	panel.visible = not bool(item.get("bare", false))
+	arrow.visible = panel.visible
 	var aim: Vector2 = item["screen"] - (root.position + arrow.position + arrow.size * 0.5)
 	if aim.length_squared() > 1.0:
 		arrow.rotation = atan2(aim.y, aim.x)

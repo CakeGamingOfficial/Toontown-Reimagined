@@ -163,7 +163,7 @@ func _bought_font() -> Font:
 
 
 ## putOnSuit. The toon's card becomes the suit card for the elevator ride.
-func dress_suit(actor: Node3D, text: String, lift: float) -> void:
+func dress_suit(actor: Node3D, text: String, lift: float, head: Node3D = null) -> void:
 	for item in _tags:
 		if item.get("actor") != actor:
 			continue
@@ -178,6 +178,8 @@ func dress_suit(actor: Node3D, text: String, lift: float) -> void:
 			item["toon_ink"] = kept
 		item["plain"] = text
 		item["lift"] = lift
+		if head != null:
+			item["suit_head"] = head
 		var panel := item["label"] as Control
 		var written := panel.get_child(0) as Label if panel != null else null
 		if written != null:
@@ -187,6 +189,33 @@ func dress_suit(actor: Node3D, text: String, lift: float) -> void:
 		if panel != null:
 			panel.add_theme_stylebox_override("panel", _suit_card())
 		return
+
+
+## A disguise is a whole Cog tall, but the Toon's own small head sits on it. The
+## original left the name where the Cog's head would have been, floating well
+## clear of the Toon. This follows the head slowly, so the name does not bob with
+## the walk, and comes down after a jump out of a teleport hole.
+func _sit_on_head(item: Dictionary, actor: Node3D) -> void:
+	var raw: Variant = item["suit_head"]
+	if not is_instance_valid(raw) or not (raw is Node3D):
+		item.erase("suit_head")
+		return
+	if not item.has("suit_shapes"):
+		item["suit_shapes"] = (raw as Node3D).find_children("*", "GeometryInstance3D", true, false)
+	var top := -INF
+	for node: Variant in item["suit_shapes"]:
+		if not is_instance_valid(node):
+			continue
+		var shape := node as GeometryInstance3D
+		if shape != null and shape.is_visible_in_tree():
+			top = maxf(top, (shape.global_transform * shape.get_aabb()).end.y)
+	var grown := actor.global_transform.basis.get_scale().y / maxf(float(item.get("scale", 1.0)), 0.05)
+	if top == -INF or grown < 0.5:
+		return
+	var lift := (top - actor.global_position.y + 0.3) / grown
+	var follow := 1.0 - exp(-3.0 * get_process_delta_time())
+	item["lift"] = lerpf(float(item["lift"]), lift, follow if item.has("suit_met") else 1.0)
+	item["suit_met"] = true
 
 
 func undress_suit(actor: Node3D) -> void:
@@ -200,6 +229,8 @@ func undress_suit(actor: Node3D) -> void:
 		item["lift"] = float(item["toon_lift"])
 		var restored: Color = item.get("toon_ink", _TOON_INK)
 		item.erase("toon_plain")
+		for key: String in ["suit_head", "suit_shapes", "suit_met"]:
+			item.erase(key)
 		item.erase("toon_lift")
 		item.erase("toon_ink")
 		var panel := item["label"] as Control
@@ -263,6 +294,8 @@ func place() -> void:
 			continue
 		kept.append(item)
 		_sync_gm(item)
+		if item.has("suit_head"):
+			_sit_on_head(item, actor)
 		var lift := float(item.get("lift", 3.6))
 		var born := float(item.get("scale", 1.0))
 		var now := actor.global_transform.basis.get_scale().y
@@ -271,6 +304,19 @@ func place() -> void:
 		if actor.has_method("head_top"):
 			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
 		var point := actor.global_position + Vector3(0.0, lift, 0.0)
+		if actor.has_method("tag_point"):
+			# The C.R.D. leans and drops his head. His name goes with it, and is
+			# gone once he is under the floor.
+			point = actor.call("tag_point")
+			item["lift"] = point.y - actor.global_position.y
+			if point.y < actor.global_position.y:
+				label.visible = false
+				_hide_icon(item)
+				_hide_chat(item)
+				continue
+		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
+			_say_from_top(item, label, actor, point)
+			continue
 		if occlude.is_valid() and bool(occlude.call(actor, point)):
 			label.visible = false
 			_hide_icon(item)
@@ -431,6 +477,9 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 	var tail_drop := 14.0
 	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
 	_keep_on_screen(bubble)
+	# Pushed down from the top of the view, the balloon lands on the name.
+	if String(item.get("kind", "")) == "cog" and bubble.get_rect().intersects(label.get_rect()):
+		label.visible = false
 
 
 func _chat_panel(item: Dictionary) -> PanelContainer:
@@ -534,9 +583,35 @@ func _lift(actor: Node3D) -> float:
 	return 3.6
 
 
+## A Cog in the middle of its attack whose head is above the top of the view.
+## The rest of it is still on screen, so its words should be as well.
+func _too_tall(actor: Node3D, point: Vector3) -> bool:
+	# The C.R.D.'s words go to the edge of the screen, clear of his health bar.
+	if bool(actor.get_meta("edge_quiet", false)):
+		return false
+	if String(actor.get_meta("chat_line", "")) == "" or Time.get_ticks_msec() >= int(actor.get_meta("chat_until", 0)):
+		return false
+	if camera.is_position_behind(point) or camera.unproject_position(point).y >= 0.0:
+		return false
+	return _in_view(actor.global_position.lerp(point, 0.5))
+
+
+## The name stays above the view. The balloon is pushed down until all of it shows.
+func _say_from_top(item: Dictionary, label: Control, actor: Node3D, point: Vector3) -> void:
+	_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
+	_place(label, point)
+	_hide_icon(item)
+	_place_chat(item, label, actor)
+	label.visible = false
+
+
+## Nametag3d grows a card with the square root of its distance, up to fifty
+## feet. A name still shrinks as it moves off, but far less than its owner does.
 func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
+	var away := clampf(camera.global_position.distance_to(point), 1.0, 50.0)
+	var tall := 0.055 * sqrt(away) * tag_scale
 	var here := camera.unproject_position(point)
-	var above := camera.unproject_position(point + Vector3(0.0, 0.2 * tag_scale, 0.0))
+	var above := camera.unproject_position(point + camera.global_basis.y * tall)
 	var px := clampi(int(absf(here.y - above.y)), 12, 36)
 	var label := panel.get_child(0) as Label
 	if label:

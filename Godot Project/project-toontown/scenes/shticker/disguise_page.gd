@@ -1040,7 +1040,7 @@ static func promote(dept: int) -> String:
 	if int(types[dept]) == started_type and int(levels[dept]) == started_level:
 		return "You can't upgrade your Cog suit anymore, but you can keep fighting this boss."
 	if laff:
-		var loadout := ToonLoadout.for_selected()
+		var loadout := ToonLoadout.in_play()
 		if loadout != null and loadout.max_hp < 137:
 			var maximum := mini(loadout.max_hp + 1, 137)
 			loadout.set_hp(maximum, maximum)

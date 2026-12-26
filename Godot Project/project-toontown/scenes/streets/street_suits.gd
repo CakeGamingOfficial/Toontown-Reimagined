@@ -312,11 +312,21 @@ func _nametag_blocked(actor: Node3D, point: Vector3) -> bool:
 		return true
 	var tick := Engine.get_process_frames()
 	var slot := int(actor.get_instance_id()) % 12
-	if tick % 12 != slot:
+	var since := tick - int(actor.get_meta("occ_at", -100))
+	# A name that was off the screen a moment ago is looked at again right away.
+	actor.set_meta("occ_at", tick)
+	if tick % 12 != slot and since <= 1:
 		return bool(actor.get_meta("occ", false))
-	var height := float(actor.get("height"))
-	var head := actor.global_position + Vector3(0.0, height * 0.72, 0.0)
-	var blocked := _sight_blocked(actor.get_world_3d(), cam.global_position, head)
+	# The name only goes when all of it is behind something. A mailbox in front
+	# of the suit's legs, or a tree trunk, does not cover the card.
+	var world := actor.get_world_3d()
+	var eye := cam.global_position
+	var side := cam.global_basis.x * 1.6
+	var blocked := true
+	for spot: Vector3 in [point, point + side, point - side]:
+		if not _sight_blocked(world, eye, spot):
+			blocked = false
+			break
 	actor.set_meta("occ", blocked)
 	return blocked
 

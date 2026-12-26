@@ -227,10 +227,11 @@ func _apply_suit_scale(cog: Dictionary) -> void:
 
 
 static func full_size(cog: Dictionary) -> float:
+	var small := preload("res://scenes/battle/prototypes.gd").SHRUNK if bool(cog.get("shrunk", false)) else 1.0
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
-		return float(cog["scale"]) * float(cog.get("size", 1.0))
+		return float(cog["scale"]) * float(cog.get("size", 1.0)) * small
 	# The Head Drafter is a Rough Draft drawn too big.
-	return float(cog.get("size", 1.0))
+	return float(cog.get("size", 1.0)) * small
 
 
 func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, start: int, timing: Dictionary, propeller: Dictionary, resume: Dictionary = {}) -> void:
@@ -1933,13 +1934,13 @@ func head_top() -> float:
 
 
 func _release_nametag() -> void:
-	var board := get_parent().get_node_or_null("Nametags") if get_parent() != null else null
+	var board := _name_board()
 	if board != null and board.has_method("release"):
 		board.call("release", self)
 
 
 func _add_nametag() -> void:
-	var board := get_parent().get_node_or_null("Nametags")
+	var board := _name_board()
 	if board == null or not board.has_method("add"):
 		return
 	var dept_name := str(_DEPT_NAMES.get(dept, "Bossbot"))
@@ -2844,3 +2845,13 @@ func _same_mesh(actual: String, wanted: String) -> bool:
 		return false
 	var rest := actual.substr(wanted.length())
 	return rest.is_valid_int()
+
+
+## A boss room keeps its Cogs' names under another name, because the cutscenes
+## look up "Nametags" to find the Toons' own board.
+func _name_board() -> Node:
+	var host := get_parent()
+	if host == null:
+		return null
+	var board := host.get_node_or_null("Nametags")
+	return board if board != null else host.get_node_or_null("CogNames")

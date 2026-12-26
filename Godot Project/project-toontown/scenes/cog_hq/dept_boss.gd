@@ -115,6 +115,7 @@ var _fight_seen := false
 var _battle_slug := ""
 var _battle_round := 1
 var _suits: Node3D
+var _cog_tags: Nametags
 var _plates: Array[int] = []
 var _stuffed: Array[bool] = []
 var _diner_level := 11
@@ -161,6 +162,9 @@ var _cj_exp_before: Dictionary = {}
 var _cj_chat_bonus := -2
 var _cj_hold := false
 var _epi_at := 0
+var _dancing := false
+var _dance_heading := 0.0
+var _crd_done := false
 var _epi_danced := false
 var _epi_fired := false
 var _round_line := ""
@@ -203,6 +207,7 @@ func _ready() -> void:
 	_suits = Node3D.new()
 	_suits.name = "BossSuits"
 	host.add_child(_suits)
+	_prepare_cog_tags()
 	if host.get_node_or_null("StreetFight") == null:
 		var battle: Node = load("res://scenes/battle/street_fight.gd").new()
 		battle.name = "StreetFight"
@@ -235,11 +240,15 @@ func _keep_score() -> void:
 
 
 func _process(delta: float) -> void:
+	if _cog_tags != null:
+		_cog_tags.camera = get_viewport().get_camera_3d()
+		_cog_tags.place()
 	_keep_score()
 	_join_group(delta)
 	_follow_phase()
 	_keep_toon_camera()
 	if _over:
+		_after_crd()
 		return
 	if _waiting_for != "":
 		_wait_for_group(delta)
@@ -282,11 +291,6 @@ func _process(delta: float) -> void:
 		_watch_fight()
 		return
 	if _phase == "sabotage" or _phase == "review":
-		return
-	if _phase == "unbuilt":
-		var body := get_parent().get_node_or_null("Player") as Node3D
-		if body != null and body.global_position.z > 65.0:
-			_leave()
 		return
 	_clock += delta
 	_cool = maxf(_cool - delta, 0.0)
@@ -443,8 +447,6 @@ func _enter(phase: String) -> void:
 		_start_sabotage()
 	elif phase == "review":
 		_start_review()
-	elif phase == "unbuilt":
-		_stop_for_now()
 	elif phase == "cogs" or phase == "cogs2" or phase == "skele":
 		if phase == "cogs":
 			_vp_teams.clear()
@@ -601,16 +603,7 @@ func _start_review() -> void:
 
 
 func review_finished() -> void:
-	_go("unbuilt")
-
-
-## The rewards come next. Until they are built the group can look round and ride
-## back down.
-func _stop_for_now() -> void:
-	var toon := get_parent().get_node_or_null("PlaygroundToon")
-	if toon != null:
-		toon.call("show_popup", "You beat the Chief Research Director!\n\nThe rewards for this fight are still being put together, so there is no prize yet. Take the elevator back down when you're ready.")
-	_button("Return to the lobby", _leave)
+	_go("reward")
 
 
 func set_line(text: String) -> void:
@@ -689,6 +682,8 @@ func _start_cogs(hard: bool, skeleton: bool = false) -> void:
 		_title.text = "Battle Two" if hard else "Battle One"
 		_body.text = "The C.R.D.'s second batch." if hard else "The C.R.D.'s Protobots."
 		_cj_hold = false
+		if not hard:
+			_remember_ceo_exp()
 		if _show != null:
 			_show.call("music", "battle")
 		if not ToonNet.networked():
@@ -1260,6 +1255,9 @@ func _start_reward() -> void:
 		_rounds.call("hold_epilogue")
 	_over = true
 	_title.text = "Victory"
+	if _kind == "crd":
+		_start_crd_reward()
+		return
 	var lines: PackedStringArray = []
 	var journal := _journal()
 	if _kind == "vp":
@@ -1312,6 +1310,100 @@ func _start_reward() -> void:
 		_show_ceo_reward()
 		return
 	_button("Return to the lobby", _leave)
+
+
+## The Toon dances, sees what its gags earned and the end card, and then what the
+## C.R.D. left behind. After that it can look round and ride back down.
+func _start_crd_reward() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	var body := get_parent().get_node_or_null("Player") as Node3D
+	var actor: ToonActor = toon.call("battle_actor") if toon != null else null
+	var camera := Camera3D.new()
+	camera.name = "CrdVictoryCam"
+	get_parent().add_child(camera)
+	if body != null and actor != null:
+		toon.call("hold_for_race", true)
+		var way := Vector3(-body.global_position.x, 0, -body.global_position.z)
+		way = way.normalized() if way.length() > 3.0 else Vector3(0, 0, 1)
+		_dance_heading = rad_to_deg(atan2(-way.x, -way.z))
+		toon.call("visit_friend", body.global_position, _dance_heading)
+		camera.look_at_from_position(body.global_position + way * 7.5 + Vector3(0, 3.4, 0), body.global_position + Vector3(0, 2.9, 0))
+		camera.current = true
+		actor.play_gesture("victory", 1.0, true)
+		_dancing = true
+	if _show != null:
+		_show.call("music", "between")
+	_sound_once("res://assets/audio/sfx/ENC_Win.mp3")
+	# These are saved before any card is up, so closing the game keeps them.
+	var prize: int = _REWARDS.grant_prototype()
+	var lines := _dept_promotion_lines()
+	var spoken := _apply_suit_promotion()
+	await get_tree().create_timer(2.5).timeout
+	if not is_inside_tree():
+		return
+	var loadout := _loadout()
+	if loadout != null and not _ceo_exp_before.is_empty():
+		var earned := {}
+		var most := 0
+		for track in ToonLoadout.TRACK_COUNT:
+			earned[track] = maxi(loadout.experience_of(track) - int(_ceo_exp_before.get(track, 0)), 0)
+			most = maxi(most, int(earned[track]))
+		if most > 0:
+			await play_gag_reward(loadout, _ceo_exp_before, earned, "", false)
+	if not is_inside_tree():
+		return
+	await _SUMMARY.present()
+	if not is_inside_tree():
+		return
+	var cards: CanvasLayer = load("res://scenes/cog_hq/crd_prize.gd").new()
+	add_child(cards)
+	var lab := preload("res://scenes/battle/prototypes.gd")
+	if prize >= 0:
+		await cards.call("show_card", "You got a Prototype!", "%s: %s\n\nIt works once. Use it from the SOS page in a Cog battle." % [lab.NAMES[prize], lab.WHAT[prize]], prize)
+	else:
+		await cards.call("show_card", "No room for a Prototype!", "The C.R.D. left one behind, but you already hold %d. Use one in a Cog battle to make room." % lab.MOST)
+	if spoken.begins_with("You have been promoted"):
+		cards.visible = false
+		await _play_promotion()
+		cards.visible = true
+		lines.insert(0, spoken)
+	for line in lines:
+		await cards.call("show_card", "Protobot suit", line)
+	cards.queue_free()
+	_dancing = false
+	if _show != null:
+		_show.call("music", "epilogue")
+	if toon != null:
+		if actor != null:
+			actor.clear_gesture()
+			actor.release_held_pose()
+		toon.call("hold_for_race", false)
+	var view: Camera3D = toon.get("_camera") if toon != null else null
+	if view != null:
+		view.current = true
+	camera.queue_free()
+	_crd_done = true
+	_button("Return to the lobby", _leave)
+
+
+func _sound_once(path: String) -> void:
+	var player := ToonAudio.effect_player()
+	player.stream = load(path) as AudioStream
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+## Other players see the dance too. Later, walking into the elevator leaves.
+func _after_crd() -> void:
+	if _dancing:
+		get_parent().get_node("PlaygroundToon").call("party_pose", _dance_heading, 0.0, false, "victory")
+	if not _crd_done:
+		return
+	var body := get_parent().get_node_or_null("Player") as Node3D
+	if body != null and body.global_position.z > 65.0:
+		_crd_done = false
+		_leave()
 
 
 func cfo_intro_line(text: String, cog: bool) -> void:
@@ -2752,9 +2844,17 @@ func _run_magic(command: String) -> String:
 			_go("review")
 			return "Skipped the second Cog battle."
 		if command == "skip" and _phase == "review":
-			_go("unbuilt")
+			_go("reward")
 			return "Skipped Peer Review."
-		return "The rest of this fight is not built yet."
+		if command in ["final", "pie", "crane"] and _phase != "reward":
+			_skip_show()
+			_go("review")
+			return "Skipped to the final round."
+		if command in ["kill", "victory", "finish"] and _phase != "reward":
+			_skip_show()
+			_go("reward")
+			return "Killed the boss."
+		return "Cannot skip the %s state." % _phase
 	var final_phase := {"vp": "pies", "cfo": "cranes", "cj": "evidence", "ceo": "seltzer"}
 	if command == "start":
 		_go("intro")
@@ -2898,7 +2998,7 @@ func _watch_fight() -> void:
 ## on and the screen looked frozen. During the playable rounds, give the
 ## camera back to the toon whenever that fixed camera is the one showing.
 func _keep_toon_camera() -> void:
-	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer", "sabotage", "review", "unbuilt"]):
+	if not (_phase in ["cranes", "pies", "cannons", "evidence", "banquet", "seltzer", "sabotage", "review", "reward"]):
 		return
 	if _fight_id != 0:
 		return
@@ -2927,6 +3027,10 @@ func _close_battle() -> void:
 	if _suits == null:
 		return
 	for child in _suits.get_children():
+		if child == _cog_tags:
+			continue
+		if child is Node3D and _cog_tags != null:
+			_cog_tags.release(child as Node3D)
 		child.queue_free()
 
 
@@ -3302,6 +3406,9 @@ func _cog_spawn(round_number: int, side := 0) -> Variant:
 		return _CRD_TUBES[side]
 	if _kind == "cfo":
 		return _panda_world(Vector3(120.0, -230.0, 0.0))
+	if _kind == "cj":
+		# Out from under him, each battle's Cogs on their own side.
+		return _panda_world(Vector3(-2.798, -52.0 if side == 1 else -68.0, 0.0))
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	if _kind == "vp" and fights != null:
 		return fights.call("_vp_spawn_point", {"boss_round": round_number})
@@ -3351,7 +3458,7 @@ func _open_boss_side(plan: Dictionary, peers: Array, side: int, skeleton: bool, 
 		false,
 		0,
 		round_number,
-		_cog_spawn(round_number, side) if _kind == "crd" else null
+		_cog_spawn(round_number, side) if _kind in ["crd", "cj"] else null
 	))
 	if fight_id == 0:
 		return false
@@ -3464,6 +3571,19 @@ func _open_battle(active: Variant, reserves: Variant, round_number: int) -> bool
 	return true
 
 
+## A Cog looks beside itself for the board that draws its name and the balloon
+## that says its attack. The street has one, and a boss room needs its own.
+func _prepare_cog_tags() -> void:
+	_cog_tags = Nametags.new()
+	_cog_tags.name = "CogNames"
+	_suits.add_child(_cog_tags)
+	var layer := CanvasLayer.new()
+	layer.name = "CogNametags"
+	layer.layer = 6
+	add_child(layer)
+	_cog_tags.layer = layer
+
+
 func _sync_suits(fight: Dictionary) -> void:
 	if _suits == null:
 		return
@@ -3473,6 +3593,8 @@ func _sync_suits(fight: Dictionary) -> void:
 			wanted[int((item as Dictionary).get("id", 0))] = item
 	var have := {}
 	for child in _suits.get_children():
+		if child == _cog_tags:
+			continue
 		have[int(child.get_meta("do_id", 0))] = child
 	for id in have.keys():
 		if wanted.has(int(id)):

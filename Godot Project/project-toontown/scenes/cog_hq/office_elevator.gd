@@ -475,13 +475,13 @@ func _remember_doors(car: Node) -> void:
 			door.set_meta("open_x", door.position.x)
 
 
+## The other players are told too. Without that they keep seeing the last thing
+## the toon did, which is running in.
 func _animate(speed: float) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
-	var actor: Variant = toon.call("battle_actor")
-	if actor != null and actor.has_method("set_locomotion"):
-		actor.call("set_locomotion", speed, false, false, get_process_delta_time())
+	toon.call("walk_held", speed, get_process_delta_time())
 
 
 func _aim() -> void:

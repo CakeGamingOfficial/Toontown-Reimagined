@@ -9,6 +9,7 @@ extends Control
 signal tab_ready(icon: Texture2D)
 
 const _SLOTS := 16
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _CARD := "res://assets/minigames/playing_card.glb"
 const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
@@ -37,6 +38,10 @@ var _dna: Dictionary = {}
 var _portraits: Dictionary = {}
 var _baking: Dictionary = {}
 var _page := Vector2.ZERO
+## The Prototypes held, under the cards. The battle page has its own.
+var _shelf: Array[Control] = []
+var _shelf_text: Array[Label] = []
+var _shelf_title: Label
 
 
 func _ready() -> void:
@@ -96,6 +101,7 @@ func _ready() -> void:
 		_stars.append(stars)
 	_load_dna()
 	_bake_plates()
+	_make_shelf()
 
 
 func layout(page_size: Vector2) -> void:
@@ -103,18 +109,57 @@ func layout(page_size: Vector2) -> void:
 	if _slots.size() < _SLOTS:
 		return
 	var title_h := page_size.y * 0.1
-	var card_h := (page_size.y - title_h) * 0.22
+	var card_h := (page_size.y - title_h) * 0.188
 	var card_w := card_h * (4.55 / 3.32)
 	var gap_x := card_w * 0.08
 	var gap_y := card_h * 0.06
 	var grid := Vector2(card_w * 4.0 + gap_x * 3.0, card_h * 4.0 + gap_y * 3.0)
-	var origin := Vector2((page_size.x - grid.x) * 0.5, title_h + (page_size.y - title_h - grid.y) * 0.35)
+	var origin := Vector2((page_size.x - grid.x) * 0.5, title_h + (page_size.y - title_h - grid.y) * 0.04)
 	for index in _SLOTS:
 		var card := _slots[index]
 		var col := index % 4
 		var row := int(index / 4)
 		card.position = origin + Vector2(float(col) * (card_w + gap_x), float(row) * (card_h + gap_y))
 		_fit_card(index, card_w, card_h)
+	var under := origin.y + grid.y + gap_y
+	_place_shelf(Rect2(page_size.x * 0.03, under, page_size.x * 0.94, page_size.y - under))
+
+
+func _make_shelf() -> void:
+	_shelf_title = _label("")
+	add_child(_shelf_title)
+	for which: int in _LAB.COUNT:
+		var spot := TextureRect.new()
+		spot.texture = _LAB.icon(which)
+		spot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spot.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(spot)
+		_shelf.append(spot)
+		var text := _label("")
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		add_child(text)
+		_shelf_text.append(text)
+
+
+func _place_shelf(area: Rect2) -> void:
+	var held: PackedInt32Array = _REWARDS.prototypes()
+	_shelf_title.text = "Prototypes  %d of %d" % [_REWARDS.prototype_count(), _LAB.MOST]
+	_shelf_title.position = area.position
+	_shelf_title.size = Vector2(area.size.x, area.size.y * 0.24)
+	_shelf_title.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.19), 8))
+	var share := area.size.x / float(_LAB.COUNT)
+	var tall := area.size.y * 0.72
+	for which: int in _LAB.COUNT:
+		var left := area.position.x + share * float(which)
+		_shelf[which].position = Vector2(left, area.position.y + area.size.y * 0.27)
+		_shelf[which].size = Vector2(tall, tall)
+		_shelf[which].modulate = Color.WHITE if held[which] > 0 else Color(0.35, 0.35, 0.4, 0.45)
+		var text := _shelf_text[which]
+		text.text = "%s x%d\n%s" % [_LAB.NAMES[which], held[which], _LAB.WHAT[which]]
+		text.position = Vector2(left + tall * 1.05, _shelf[which].position.y)
+		text.size = Vector2(share - tall * 1.12, tall)
+		text.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.145), 8))
 
 
 func _fit_card(index: int, card_w: float, card_h: float) -> void:

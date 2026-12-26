@@ -14,6 +14,7 @@ const _MENU := preload("res://assets/gui/battle/BATTLE_Menu.png")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MATH := preload("res://scenes/battle/street_fights.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _SOS_PAGE := preload("res://scenes/battle/battle_sos.gd")
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
@@ -350,6 +351,7 @@ func _build() -> void:
 	_sos_page.z_index = 5
 	_sos_page.called.connect(_use_sos)
 	_sos_page.trick_picked.connect(_use_doodle)
+	_sos_page.prototype_picked.connect(_use_prototype)
 	add_child(_sos_page)
 
 
@@ -899,7 +901,7 @@ func arm_lock(on: bool) -> void:
 
 
 func _commit_draft() -> void:
-	if not _waiting or not _lock_ready or _draft.x < -6:
+	if not _waiting or not _lock_ready or _draft.x < _LAB.TRACK:
 		return
 	_waiting = false
 	_lock_ready = false
@@ -1027,6 +1029,7 @@ func _open_sos() -> void:
 		_hide_sos()
 		return
 	_sos_page.move_to_front()
+	_sos_page.cogs = _preview_cogs
 	_sos_page.open(_view())
 
 
@@ -1036,6 +1039,11 @@ func _use_sos(npc_id: int) -> void:
 
 func _use_doodle(trick: int) -> void:
 	_hold_gag(-6, trick)
+
+
+func _use_prototype(which: int) -> void:
+	if _REWARDS.prototypes()[which] > 0:
+		_hold_gag(_LAB.TRACK, which)
 
 
 func _use_fire() -> void:
@@ -1058,7 +1066,7 @@ func _paint_rewards(_frame: float) -> void:
 		fire_label.text = "FIRE" if slips <= 0 else "FIRE %d" % slips
 	var cards := _REWARDS.sos_count()
 	var has_pet := preload("res://scenes/pets/doodle_kennel.gd").has_pet()
-	var can_call := cards > 0 or has_pet
+	var can_call := cards > 0 or has_pet or _REWARDS.prototype_count() > 0
 	_sos.disabled = not can_call
 	_sos.modulate = _COMMAND if can_call else _COMMAND_OFF
 	if _sos_page != null and _sos_page.visible:

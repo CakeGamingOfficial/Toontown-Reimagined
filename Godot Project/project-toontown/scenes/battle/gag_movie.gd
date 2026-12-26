@@ -23,6 +23,7 @@ const LASER_SECONDS := 2.8
 ## MovieTrap.createCartoonExplosionTrack. dust-chan is 40 frames at 24 fps.
 const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -165,6 +166,8 @@ const _SHOTS: Dictionary = {
 	"group_low": {"rel": false, "x": 15.0, "y": 0.0, "z": 3.0},
 	"suit_behind": {"rel": false, "x": 12.37, "y": 11.5, "z": 8.16, "flip": true},
 	"toon_group": {"rel": false, "x": 10.0, "y": 0.0, "z": 10.0},
+	"gadget_hit": {"rel": false, "x": 14.5, "y": 1.0, "z": 5.0, "look": 4.0, "along": 1.0},
+	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
 }
 
 var _spawned: Array[Node] = []
@@ -224,6 +227,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return 3.3
 	if kind == "fire":
 		return FIRE_SECONDS
+	if kind == "prototype":
+		return _LAB.SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1024,7 +1029,7 @@ func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 		side *= _aim_flip
 	var ahead := float(shot.get("y", 0.0))
 	var pos := anchor + right * side + forward * ahead + Vector3.UP * rise
-	var look := origin + Vector3.UP * 2.0
+	var look := origin + Vector3.UP * float(shot.get("look", 2.0)) + forward * float(shot.get("along", 0.0))
 	if bool(shot.get("rel", false)):
 		look = anchor + Vector3.UP * (height * 0.66)
 	if pos.distance_squared_to(look) < 0.36:
@@ -1434,6 +1439,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _heal(actor, _prop_name(track, level), level, beats, actor_of, still, contact)
 	elif kind == "fire":
 		await _fire(actor, marks, still, contact)
+	elif kind == "prototype":
+		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
 	elif kind == "pet":
 		await _play_pet(lead, actor, still, contact)
 	elif kind == "run":
@@ -1444,6 +1451,90 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _wait(1.2, still)
 		if still.call():
 			contact.call()
+
+
+## A ray is aimed like the water gun. The Overclock is a box with a button on it.
+func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var which := clampi(int(lead.get("level", 0)), 0, _LAB.COUNT - 1)
+	var works := bool(lead.get("hit", true))
+	var ray := which != _LAB.OVERCLOCK
+	var ink: Color = _LAB.INKS[which]
+	var prop: Node3D = _LAB.prop(which)
+	add_child(prop)
+	var beam: MeshInstance3D = _LAB.beam(ink)
+	add_child(beam)
+	beam.visible = false
+	var face := actor.global_basis if actor != null else Basis()
+	if ray and actor != null and cog != null:
+		var look := cog.global_position
+		look.y = actor.global_position.y
+		if actor.global_position.distance_squared_to(look) > 0.25:
+			actor.look_at(look, Vector3.UP)
+	var home := cog.scale if cog != null else Vector3.ONE
+	var tall := 6.0
+	if cog != null and cog.get("height") is float:
+		tall = clampf(float(cog.get("height")), 4.0, 10.0)
+	var clip := "water-gun" if ray else "pushbutton"
+	var gate := {}
+	await _run(_LAB.SECONDS, still, func(elapsed: float) -> void:
+		var hand: Node3D = null
+		if actor != null and is_instance_valid(actor):
+			actor.pose_action(clip, elapsed)
+			hand = _joint(actor, "def_joint_right_hold" if ray else "def_joint_left_hold")
+		if is_instance_valid(prop):
+			prop.visible = hand != null and elapsed < _LAB.SECONDS - 0.5
+			if hand != null:
+				prop.global_position = hand.global_position + (Vector3(0, 0.15, 0) if ray else Vector3(0, 0.3, 0))
+				var way := Vector3.FORWARD
+				var lens := get_viewport().get_camera_3d()
+				if not ray and lens != null:
+					# The dial and the red button face whoever is watching.
+					way = (prop.global_position - lens.global_position) * Vector3(1, 0, 1)
+					way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+				if ray and cog != null and is_instance_valid(cog):
+					way = (cog.global_position + Vector3(0, tall * 0.5, 0) - prop.global_position).normalized()
+				prop.global_basis = Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * 0.72 * maxf(clampf(elapsed / 0.4, 0.0, 1.0), 0.01))
+		var on := ray and works and elapsed >= 2.0 and elapsed < 3.2 and cog != null and is_instance_valid(cog)
+		beam.visible = on
+		if on:
+			_LAB.stretch(beam, _LAB.tip(prop), cog.global_position + Vector3(0, tall * 0.45, 0), 0.32 + 0.1 * sin(elapsed * 40.0))
+		if ray:
+			_once("lab-ray", elapsed, 1.9, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+			if works and which == _LAB.SHRINK:
+				_once("lab-shrink", elapsed, 2.3, "SA_head_shrink_only.ogg")
+				if cog != null and is_instance_valid(cog) and elapsed >= 2.2:
+					cog.scale = home * lerpf(1.0, _LAB.SHRUNK, smoothstep(2.2, 3.1, elapsed))
+			elif works and which == _LAB.FREEZE and elapsed >= 2.8 and _latch(gate, "ice"):
+				_sfx("AA_sound_Opera_Singer_Cog_Glass.ogg")
+				if cog != null and is_instance_valid(cog):
+					_LAB.ice(cog, true, tall)
+					_prototype_sparks(cog.global_position + Vector3(0, tall * 0.5, 0), ink)
+		else:
+			_once("lab-click", elapsed, 2.1, "AA_drop_trigger_box.ogg")
+			if elapsed >= 2.3 and _latch(gate, "boost"):
+				_sfx("AA_heal_happydance.ogg")
+				for peer: Variant in lead.get("roster", []):
+					var friend: ToonActor = actor_of.call(int(peer))
+					if friend != null:
+						_prototype_sparks(friend.global_position + Vector3(0, 1.0, 0), ink)
+		if elapsed >= 2.8 and _latch(gate, "hit"):
+			contact.call()
+	)
+	for made: Node3D in [prop, beam]:
+		if is_instance_valid(made):
+			made.queue_free()
+	if actor != null and is_instance_valid(actor):
+		actor.end_action(clip)
+		actor.global_basis = face
+		actor.set_locomotion(0.0, false, false, 0.0)
+
+
+func _prototype_sparks(at: Vector3, ink: Color) -> void:
+	var puff: CPUParticles3D = _LAB.sparks(ink, 48, 9.0)
+	add_child(puff)
+	puff.global_position = at
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
 
 
 ## MoviePetSOS.__healJuggle. The doodle pops in, does the trick, and pops out.
@@ -3490,7 +3581,10 @@ func _step_suit_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Cal
 		return
 	for item in fx["sprays"]:
 		var row: Dictionary = item
-		var node := row.get("node") as GPUParticles3D
+		var spray: Variant = row.get("node")
+		if not is_instance_valid(spray):
+			continue
+		var node := spray as GPUParticles3D
 		if node == null:
 			continue
 		var start := float(row.get("start", 0.0))
@@ -4051,7 +4145,7 @@ func _end_suit_fx(fx: Dictionary) -> void:
 				if mesh != null and is_instance_valid(mesh):
 					mesh.scale = part.get("scale", mesh.scale)
 	for node in fx.get("free", []):
-		if node is Node and is_instance_valid(node):
+		if is_instance_valid(node) and node is Node:
 			(node as Node).queue_free()
 
 
@@ -5119,6 +5213,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_aim_open = _PET_IN
 		_aim_open_name = "toon_group"
 		_aim_close_name = "toon_group"
+		return
+	if kind == "prototype":
+		_aim_open = 1.6
+		_assign_shot(true, "gadget_self", "toon")
+		_assign_shot(false, "toon_group" if level == _LAB.OVERCLOCK else "gadget_hit", "toon")
 		return
 	if kind == "cog":
 		_aim_open = 2.8

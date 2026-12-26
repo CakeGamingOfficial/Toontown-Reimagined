@@ -1,10 +1,12 @@
 extends "res://scenes/shticker/sos_page.gd"
 
 ## The SOS page in battle. It is the page of cards from the Shticker Book, and here
-## a card can be called. A doodle and its tricks have a row of their own.
+## a card can be called. Prototypes, and a doodle and its tricks, have rows of
+## their own.
 
 signal called(npc_id: int)
 signal trick_picked(trick: int)
+signal prototype_picked(which: int)
 
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _TRICKS: PackedStringArray = ["Jump", "Beg", "Play Dead", "Rollover", "Backflip", "Dance", "Speak"]
@@ -21,6 +23,10 @@ var _pet: Label
 var _hits: Array[Button] = []
 var _tricks: Array[Button] = []
 var _held := 0
+var _gadgets: Array[Button] = []
+var _lab_line: Label
+## The Cogs in this battle, to tell which Prototypes would do anything.
+var cogs: Array = []
 
 
 func _ready() -> void:
@@ -37,8 +43,10 @@ func _ready() -> void:
 	add_child(_hint)
 	_pet = _label("")
 	add_child(_pet)
+	_lab_line = _label("")
+	add_child(_lab_line)
 	# One line each. A wrapped label with no width yet grows far down the screen.
-	for line: Label in [_hint, _pet]:
+	for line: Label in [_hint, _pet, _lab_line]:
 		line.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for index: int in _slots.size():
 		var hit := Button.new()
@@ -56,6 +64,16 @@ func _ready() -> void:
 		var pill := _pill(_TRICKS[trick])
 		pill.pressed.connect(func() -> void: trick_picked.emit(trick))
 		_tricks.append(pill)
+	for which: int in _LAB.COUNT:
+		var pill := _pill("")
+		pill.icon = _LAB.icon(which)
+		pill.expand_icon = true
+		pill.add_theme_stylebox_override("disabled", _box(Color(0.62, 0.66, 0.7), _EDGE, 2, 14))
+		pill.add_theme_color_override("font_disabled_color", Color(0.92, 0.92, 0.92))
+		pill.pressed.connect(func() -> void: prototype_picked.emit(which))
+		pill.mouse_entered.connect(_tell_gadget.bind(which))
+		pill.mouse_exited.connect(_tell_gadget.bind(-1))
+		_gadgets.append(pill)
 	_back = _pill("Back")
 	_back.pressed.connect(func() -> void: visible = false)
 
@@ -71,10 +89,19 @@ func open(view: Vector2) -> void:
 		var pet_name := String(_KENNEL.current().get("name", ""))
 		_pet.text = "%s can do a trick:" % (pet_name if pet_name != "" else "Your Doodle")
 	_hint.text = "Pick a Toon to call for help." if _held > 0 else "You have no SOS cards right now."
+	var stock: PackedInt32Array = _REWARDS.prototypes()
+	_lab_line.visible = _REWARDS.prototype_count() > 0
+	for which: int in _LAB.COUNT:
+		_gadgets[which].visible = _lab_line.visible
+		_gadgets[which].text = "%s x%d" % [_LAB.NAMES[which], stock[which]]
+		_gadgets[which].disabled = stock[which] <= 0 or not _LAB.can_use(which, cogs)
+	_tell_gadget(-1)
 	for index: int in _slots.size():
 		_slots[index].modulate = Color.WHITE
 	visible = true
 	layout(view)
+	# The first time, the lines still have the height they had before one-line mode.
+	layout.call_deferred(view)
 
 
 ## One to four cards to a row. The cards are as large as the screen has room for.
@@ -87,12 +114,13 @@ func layout(view: Vector2) -> void:
 	var pad := view.y * 0.025
 	var line := view.y * 0.055
 	var foot := line * 2.6 if _pet.visible else 0.0
-	var fixed := pad * 4.0 + line * 2.9 + foot
+	var lab := line * 2.9 if _lab_line.visible else 0.0
+	var fixed := pad * 4.0 + line * 2.9 + foot + lab
 	var card_h := minf(view.y * 0.24, (view.y * 0.94 - fixed) / float(down) - pad * 0.5) if _held > 0 else 0.0
 	card_h = minf(card_h, (view.x * 0.8 - pad * 5.0) / 4.0 / (4.55 / 3.32))
 	var card_w := card_h * (4.55 / 3.32)
 	var grid := Vector2(float(across) * (card_w + pad * 0.5) - pad * 0.5, float(down) * (card_h + pad * 0.5)) if _held > 0 else Vector2.ZERO
-	var wide := maxf(grid.x + pad * 3.0, view.y * (0.92 if _pet.visible else 0.62))
+	var wide := maxf(grid.x + pad * 3.0, view.y * (0.92 if _pet.visible or _lab_line.visible else 0.62))
 	var box := Vector2(wide, fixed + grid.y)
 	var at := (view - box) * 0.5
 	_panel.position = at
@@ -108,6 +136,13 @@ func layout(view: Vector2) -> void:
 		_slots[index].position = Vector2(left + float(index % 4) * (card_w + pad * 0.5), top + float(row) * (card_h + pad * 0.5))
 		_fit_card(index, card_w, card_h)
 	top += grid.y + pad * 0.5
+	if _lab_line.visible:
+		_seat(_lab_line, Rect2(at.x, top, box.x, line * 0.8), int(line * 0.5))
+		var share := (box.x - pad * 2.0) / float(_gadgets.size())
+		for which: int in _gadgets.size():
+			_seat(_gadgets[which], Rect2(at.x + pad + share * float(which) + 4.0, top + line * 0.9, share - 8.0, line * 1.5), int(line * 0.42))
+			_gadgets[which].add_theme_constant_override("icon_max_width", int(line * 1.3))
+		top += lab
 	if _pet.visible:
 		_seat(_pet, Rect2(at.x, top, box.x, line * 0.8), int(line * 0.5))
 		var each := (box.x - pad * 2.0) / float(_tricks.size())
@@ -120,6 +155,15 @@ func _call_slot(index: int) -> void:
 	var npc := int(_slots[index].get_meta("npc", -1))
 	if npc > 0:
 		called.emit(npc)
+
+
+func _tell_gadget(which: int) -> void:
+	_lab_line.text = "Prototypes work once each:"
+	if which < 0:
+		return
+	_lab_line.text = _LAB.WHAT[which]
+	if _gadgets[which].disabled and _REWARDS.prototypes()[which] > 0:
+		_lab_line.text = "None of these Cogs can be %s." % ("shrunk" if which == _LAB.SHRINK else "frozen")
 
 
 func _light(index: int, on: bool) -> void:

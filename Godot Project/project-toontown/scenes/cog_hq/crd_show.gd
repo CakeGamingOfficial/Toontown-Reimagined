@@ -58,6 +58,7 @@ func play(which: String) -> void:
 	_movie = which
 	_t = 0.0
 	_finished = false
+	_edge_names(false)
 	if which == "ride":
 		if _crd != null:
 			_crd.rotation.y = PI
@@ -120,6 +121,7 @@ func _complete() -> void:
 		return
 	_finished = true
 	_movie = ""
+	_edge_names(true)
 	_line("")
 	if _crd != null:
 		_crd.call("rest")
@@ -255,6 +257,14 @@ func _aim_shot(at: float, count: int) -> void:
 	_cam.look_at_from_position(from, look)
 
 
+## The camera cuts back and forth, and every cut left somebody's name hanging at
+## the edge of the screen.
+func _edge_names(shown: bool) -> void:
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		tree.current_scene.set_meta("edge_quiet", not shown)
+
+
 # The boss
 
 
@@ -284,6 +294,7 @@ func _line(text: String) -> void:
 	if not _tagged and tags != null and tags.has_method("add"):
 		_tagged = true
 		_crd.set_meta("nametag_lift", 23.0)
+		_crd.set_meta("edge_quiet", true)
 		tags.call("add", _crd, "Chief Research Director\nProtobot", "cog")
 	_crd.set_meta("chat_kind", "cog")
 	_crd.set_meta("chat_line", text)
@@ -291,6 +302,7 @@ func _line(text: String) -> void:
 	if text != "":
 		_voice(text)
 		ToonSpeech.cog(text)
+		ToonSpeech.note_npc(_crd, text)
 
 
 # The scanner

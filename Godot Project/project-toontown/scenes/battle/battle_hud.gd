@@ -9,6 +9,7 @@ extends Control
 signal chose(slot: int)
 signal backed
 
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _STATUS := preload("res://assets/gui/battle/ToonBtl_Status_BG.png")
 const _BUTTON := preload("res://assets/gui/rules/InventoryButtonUp.png")
@@ -317,7 +318,8 @@ func _fill_card(index: int, toon: Dictionary, position: int) -> void:
 	var level := int(toon.get("level", -1))
 	# A missing choice is not a pass. Pass is track -1 only after this toon picked it.
 	var chosen_pass := toon.has("track") and track == -1
-	var undecided := not toon.has("track") or track < -1
+	var gadget := track == _LAB.TRACK
+	var undecided := not toon.has("track") or (track < -1 and not gadget)
 	var icon := height * 0.46
 	var icon_at := Vector2(width - icon - 10.0, (height - icon) * 0.28)
 	_marks[index].visible = not chosen_pass and (undecided or track == -2)
@@ -329,11 +331,11 @@ func _fill_card(index: int, toon: Dictionary, position: int) -> void:
 	_passes[index].z_index = 3
 	_passes[index].position = icon_at
 	_passes[index].size = Vector2(icon, icon)
-	var chosen := track >= 0
+	var chosen := track >= 0 or gadget
 	_plates[index].visible = chosen
 	_gags[index].visible = chosen
 	if chosen:
-		_gags[index].texture = BattleMenu.icon_for(track, level)
+		_gags[index].texture = _LAB.icon(level) if gadget else BattleMenu.icon_for(track, level)
 		var held := not bool(toon.get("locked", true))
 		_gags[index].modulate = Color(1, 1, 1, 0.55) if held else Color.WHITE
 		_plates[index].modulate = Color(1, 1, 1, 0.55) if held else Color.WHITE

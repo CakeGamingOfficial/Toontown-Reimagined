@@ -1178,6 +1178,9 @@ func hold_for_battle(held: bool) -> void:
 	if not held or _player == null:
 		return
 	_player.set_locomotion(0.0, false, false, 0.0)
+	# Everyone else would keep seeing the last steps the toon took.
+	if _remotes != null and _remotes.published_anim() in ["walk", "run", "reverse", "turn", "jump", "sad-walk"]:
+		_remotes.note(_heading, 0.0, false, false, false)
 
 
 func held_for_battle() -> bool:
@@ -4886,7 +4889,7 @@ func _wear_cog_suit(spec: Dictionary) -> void:
 	_cache_eye_height()
 	if _nametags != null:
 		var card := "%s\n%s\nLevel %d" % [_player.name, String(spec["name"]), int(spec["level"])]
-		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3)
+		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3, head)
 	_follow_disguise(0.0)
 
 

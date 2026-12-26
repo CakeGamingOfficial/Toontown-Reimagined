@@ -3046,7 +3046,7 @@ func _wear_one(anchor: Node3D, spec: Dictionary) -> void:
 	if board != null and board.has_method("dress_suit"):
 		var toon_name := String(actor.name) if actor.name != "Toon" else "Toon"
 		var card := "%s\n%s\nLevel %d" % [toon_name, String(spec["name"]), int(spec["level"])]
-		board.call("dress_suit", actor, card, float(spec["height"]) + 1.3)
+		board.call("dress_suit", actor, card, float(spec["height"]) + 1.3, head)
 
 
 func _remove_suits() -> void:

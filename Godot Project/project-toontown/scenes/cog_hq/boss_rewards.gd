@@ -2,11 +2,13 @@ extends RefCounted
 
 ## What a department boss leaves behind. The V.P. files an SOS card
 ## (attemptAddNPCFriend, two calls, 16 cards). The C.F.O. leaves a Resistance
-## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. SOS and
+## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. The C.R.D.
+## leaves a Prototype, which is used from the SOS page in battle. SOS and
 ## Fire are the battle inventory buttons. A unite is said from SpeedChat
 ## UNITE! and also from the disguise page. A summons is spent from that cog's
 ## button on the Cog Gallery, and the disguise page can still spend the first card.
 
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://boss_rewards.json"
 const _SOS_FILE := "res://scenes/shticker/sos_toons.json"
@@ -272,7 +274,8 @@ static func max_stock() -> String:
 	record["summons"] = summons
 	record["pink"] = 255
 	_write(record)
-	return "Filled %d SOS cards, %d unites, %d summons, and 255 pink slips." % [cards.size(), unites.size(), summons.size()]
+	fill_prototypes()
+	return "Filled %d SOS cards, %d unites, %d summons, 255 pink slips, and 10 Prototypes." % [cards.size(), unites.size(), summons.size()]
 
 
 static func give_every_unite() -> String:
@@ -337,6 +340,52 @@ static func grant_pink(count: int) -> String:
 	if added == 1:
 		return "The C.E.O. dropped a pink slip."
 	return "The C.E.O. dropped %d pink slips." % added
+
+
+## How many of each Prototype this Toon holds.
+static func prototypes() -> PackedInt32Array:
+	var saved: Array = _read().get("prototypes", [])
+	var held := PackedInt32Array()
+	for which: int in _LAB.COUNT:
+		held.append(maxi(int(saved[which]), 0) if which < saved.size() else 0)
+	return held
+
+
+static func prototype_count() -> int:
+	var total := 0
+	for held: int in prototypes():
+		total += held
+	return total
+
+
+## One more, any of the three when which is -1. Returns the one it was, or -1
+## when the Toon is already holding all they can.
+static func grant_prototype(which: int = -1) -> int:
+	if prototype_count() >= _LAB.MOST:
+		return -1
+	var picked := which if which >= 0 and which < _LAB.COUNT else randi() % _LAB.COUNT
+	_change_prototype(picked, 1)
+	return picked
+
+
+static func consume_prototype(which: int) -> void:
+	if which >= 0 and which < _LAB.COUNT and prototypes()[which] > 0:
+		_change_prototype(which, -1)
+
+
+static func fill_prototypes() -> void:
+	var which := 0
+	while prototype_count() < _LAB.MOST:
+		grant_prototype(which % _LAB.COUNT)
+		which += 1
+
+
+static func _change_prototype(which: int, by: int) -> void:
+	var record := _read()
+	var held := prototypes()
+	held[which] += by
+	record["prototypes"] = Array(held)
+	_write(record)
 
 
 static func sos_count() -> int:

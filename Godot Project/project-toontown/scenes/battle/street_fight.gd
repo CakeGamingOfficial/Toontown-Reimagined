@@ -11,6 +11,7 @@ const JOIN_REACH := 20.0
 ## added only when the local toon is pending or active.
 const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
+const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const BATTLE_VOLUME := 0.9
@@ -541,6 +542,14 @@ func _ask(fight: Dictionary, seq: int, loadout: ToonLoadout) -> void:
 		_need_target = true
 		_show_targets(_fight)
 		return
+	if pick.x == _LAB.TRACK:
+		if not _LAB.needs_cog(pick.y):
+			_send(pick.x, pick.y, -1, 0)
+			return
+		_pending = pick
+		_need_target = true
+		_show_targets(_fight)
+		return
 	if pick.x == -2:
 		_send(-2, -1, -1, 0)
 		return
@@ -614,6 +623,8 @@ func _blocked_cog(cog: Dictionary, track: int) -> bool:
 	var lured := bool(cog.get("lured", false))
 	var trapped := cog.get("trap", {}) is Dictionary and not (cog.get("trap", {}) as Dictionary).is_empty()
 	# A second lure extends the timer. A trap cannot be laid on a lured or trapped cog.
+	if track == _LAB.TRACK:
+		return not _LAB.works_on(_pending.y, cog)
 	if track == 1 and (lured or trapped):
 		return true
 	return false
@@ -798,6 +809,8 @@ func _on_draft(track: int, level: int) -> void:
 func _needs_target(track: int, level: int) -> bool:
 	if track == -5:
 		return true
+	if track == _LAB.TRACK:
+		return _LAB.needs_cog(level)
 	if track == -4:
 		var card := _REWARDS.sos_by_id(level)
 		var gag_track := int(card.get("track", 7))
@@ -915,6 +928,9 @@ func _spend(fight: Dictionary) -> void:
 		return
 	if track == -5:
 		_REWARDS.consume_pink()
+		return
+	if track == _LAB.TRACK:
+		_REWARDS.consume_prototype(level)
 		return
 	if track < 0:
 		return
@@ -1122,6 +1138,10 @@ func _apply_one(beat: Dictionary) -> void:
 		if _shown.has(cog_key) and not bool(beat.get("revived", false)):
 			next_hp = mini(int(_shown[cog_key]), next_hp)
 		_shown[cog_key] = next_hp
+		if next_hp <= 0 and not bool(beat.get("revived", false)):
+			var down := _cog_node(cog_id) as Node3D
+			if down != null:
+				_LAB.ice(down, false)
 	var toon_id := int(beat.get("toon", 0))
 	if beat.has("toon_hp"):
 		_shown["t:%d" % int(beat.get("toon_id", toon_id))] = int(beat.get("toon_hp", 0))
@@ -1730,16 +1750,37 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				# The line may have moved up since. The next lure starts from here.
 				for old: StringName in [&"lure_home", &"lure_ahead", &"lure_new"]:
 					cog.remove_meta(old)
+			# Cogs still standing walk over when the line opens up or closes in.
+			var shuffling := false
+			if (state == "reserves" or state == "input") and planted == stand and cog is Node3D:
+				var now := (cog as Node3D).global_position
+				var gap := Vector2(stand.x - now.x, stand.z - now.z).length()
+				if gap > 0.05 and gap < 16.0:
+					planted = now.move_toward(stand, SUIT_SPEED * delta)
+					shuffling = true
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
-					cog.call("march", false)
+					cog.call("march", shuffling)
 				if cog.has_method("begin_react"):
 					cog.call("begin_react", "", 0.0)
 				if cog.has_method("match_life"):
 					cog.call("match_life", suit)
 			_clear_taunt(cog, fight)
+			if state != "movie" and not _movie_playing():
+				_show_prototypes(suit, cog)
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
+
+
+## A shrunk Cog stays small and a frozen one stays in its block. In the movie the
+## ray does this itself, when it lands.
+func _show_prototypes(suit: Dictionary, cog: Node) -> void:
+	var body := cog as Node3D
+	if body == null:
+		return
+	if bool(suit.get("shrunk", false)):
+		body.scale = Vector3.ONE * StreetCog.full_size(suit)
+	_LAB.ice(body, int(suit.get("frozen", 0)) > 0 and int(suit.get("hp", 0)) > 0, clampf(float(suit.get("height", 6.0)), 4.0, 10.0))
 
 
 ## A cog building hands the same ids to the cogs on a floor every time. Until
@@ -3283,8 +3324,8 @@ func _walk_yaw(fight: Dictionary, start: Vector3, slot: Vector3, along: float) -
 
 
 func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
-	var span := float(fight.get("reserve_span", fight.get("left", 3.0)))
-	var elapsed := span - float(fight.get("left", 0.0))
+	# "left" only changes twice a second. This is the time in between as well.
+	var elapsed := _reserve_elapsed(fight, get_process_delta_time())
 	var start := _vec(suit.get("from", suit.get("slot", [])))
 	var slot := _vec(suit.get("slot", []))
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()

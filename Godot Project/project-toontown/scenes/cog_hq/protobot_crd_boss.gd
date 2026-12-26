@@ -128,6 +128,8 @@ var _yaw_for := 1.0
 var _roll := 0.0
 var _last_base := Vector3.ZERO
 var _spun := 0.0
+var _tag_at := Vector3.INF
+var _head_box := AABB()
 var _body: AnimatableBody3D
 var _toy: Node3D
 var _halo: Node3D
@@ -212,6 +214,28 @@ func grab_point() -> Vector3:
 
 
 ## Where the gadget leaves the hand.
+## Just above his head, wherever he is holding it. It trails a little, so
+## talking does not shake his name.
+func tag_point() -> Vector3:
+	return _tag_at if _tag_at != Vector3.INF else _over_head()
+
+
+func _over_head() -> Vector3:
+	var head := _parts.get("Head") as Node3D
+	if head == null:
+		return global_position + Vector3.UP * 23.0
+	if _head_box.size == Vector3.ZERO:
+		var back := head.global_transform.affine_inverse()
+		for node: Node in [head] + head.find_children("*", "MeshInstance3D", true, false):
+			var shape := node as MeshInstance3D
+			if shape == null:
+				continue
+			var box := (back * shape.global_transform) * shape.get_aabb()
+			_head_box = box if _head_box.size == Vector3.ZERO else _head_box.merge(box)
+	var held := head.global_transform * _head_box
+	return Vector3(held.get_center().x, held.end.y + 0.1, held.get_center().z)
+
+
 func hand_point() -> Vector3:
 	return (_parts["HandR"] as Node3D).global_transform * Vector3(0, -1.0, 0)
 
@@ -228,6 +252,8 @@ func _process(delta: float) -> void:
 		_tell()
 	_blend = minf(1.0, _blend + delta / _enter_time())
 	_pose()
+	var over := _over_head()
+	_tag_at = over if _tag_at.distance_to(over) > 12.0 else _tag_at.lerp(over, 1.0 - exp(-7.0 * delta))
 	_spin(delta)
 	_dress(delta)
 	if _move == "":

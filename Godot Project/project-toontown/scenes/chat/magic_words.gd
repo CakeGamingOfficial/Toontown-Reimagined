@@ -139,6 +139,8 @@ const _WORDS: Dictionary = {
 	"setpinkslips": "pinkslips",
 	"unite": "unite",
 	"unites": "unite",
+	"prototype": "prototype",
+	"prototypes": "prototype",
 	"sos": "sos",
 	"soscard": "sos",
 	"soscards": "sos",
@@ -239,6 +241,7 @@ const _USAGE := {
 	"inventory": "~gags, ~gags empty",
 	"pinkslips": "~pinkslips 255",
 	"unite": "~unite, ~unite all, ~unite toonup 80, ~unite gagup all, or ~unite beans 200",
+	"prototype": "~prototype, or ~prototype all",
 	"sos": "~sos, ~sos all, or ~sos Lil Oldman",
 	"summon": "~summon, ~summon invasion, or ~summon building flunky",
 	"abortminigame": "~exitgame",
@@ -621,6 +624,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _pink_slips(args)
 		"unite":
 			return _unite_word(scene, args)
+		"prototype":
+			return _prototype_word(args)
 		"sos":
 			return _sos_word(scene, args)
 		"summon":
@@ -966,6 +971,16 @@ static func _bean_item(args: PackedStringArray) -> int:
 		return -1
 	var amounts: PackedInt32Array = [100, 200, 350, 600]
 	return amounts.find(int(args[1]))
+
+
+static func _prototype_word(args: PackedStringArray) -> String:
+	if not args.is_empty() and args[0].to_lower() == "all":
+		_REWARDS.fill_prototypes()
+		return "You have ten Prototypes."
+	var which: int = _REWARDS.grant_prototype()
+	if which < 0:
+		return "You can't hold more than ten Prototypes."
+	return "You got a Prototype: %s." % preload("res://scenes/battle/prototypes.gd").NAMES[which]
 
 
 static func _sos_word(scene: Node, args: PackedStringArray) -> String:
