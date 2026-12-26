@@ -2014,6 +2014,7 @@ func _show_cog_face(card: Control, code: String) -> void:
 	world.environment = env
 	stage.add_child(world)
 	var actor := packed.instantiate() as Node3D
+	CogCloth.sharpen(actor)
 	if actor == null:
 		face.visible = false
 		return

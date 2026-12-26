@@ -49,6 +49,7 @@ func _ready() -> void:
 	if packed == null:
 		return
 	var model := packed.instantiate()
+	CogCloth.sharpen(model)
 	add_child(model)
 	_paint_hands(model)
 	_load_walk()
@@ -486,6 +487,7 @@ func begin_lose() -> void:
 		if packed == null:
 			return
 		_lose_root = packed.instantiate()
+		CogCloth.sharpen(_lose_root)
 		_lose_root.name = "LoseActor"
 		add_child(_lose_root)
 		# The eyes, moustache, and frames are a one-sided card. The standing

@@ -1271,6 +1271,7 @@ func _spawn_vp(at: Vector3) -> Node3D:
 	_door_closed.clear()
 	var packed := load("res://assets/cogs/bosses/sellbot_vp.glb") as PackedScene
 	var actor := packed.instantiate() as Node3D
+	CogCloth.sharpen(actor)
 	actor.name = "VP"
 	_root.add_child(actor)
 	actor.position = at
@@ -5819,6 +5820,7 @@ func _model_or_box(path: String, at: Vector3, node_name: String, color: Color, s
 		var packed = load(path)
 		if packed is PackedScene:
 			var model := (packed as PackedScene).instantiate() as Node3D
+			CogCloth.sharpen(model)
 			model.name = node_name
 			_root.add_child(model)
 			model.position = at

@@ -418,7 +418,10 @@ func _prop(path: String) -> Node3D:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return null
-	return packed.instantiate() as Node3D
+	var made := packed.instantiate() as Node3D
+	if path.begins_with("res://assets/cogs/"):
+		CogCloth.sharpen(made)
+	return made
 
 
 func _show(path: String) -> Node3D:

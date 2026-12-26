@@ -1248,6 +1248,7 @@ func _ensure_cast() -> void:
 		var packed := load("res://assets/cogs/bosses/sellbot_vp.glb") as PackedScene
 		if packed != null:
 			_vp = packed.instantiate() as Node3D
+			CogCloth.sharpen(_vp)
 			_vp.name = "VP"
 			# Heading (Z) first, then the ramp tilt (X) about his own sideways
 			# axis. The default order tilted about the room's X axis, so on a
@@ -2733,7 +2734,15 @@ func _shade_bank(bank: Dictionary) -> void:
 		for index in overrides.size():
 			var source: Variant = overrides[index]
 			if source is BaseMaterial3D:
+				# His light bulb and coil are see-through. The pose shader would box them
+				# in. The pupils stay on it, cut to shape, or they sink into the eyes.
+				var see_through: bool = (source as BaseMaterial3D).transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]
+				var pupil: bool = instance.get_parent() != null and String(instance.get_parent().name).begins_with("eye_")
+				if see_through and not pupil:
+					continue
 				var shaded: Material = _poser._shade_material(source)
+				if see_through:
+					(shaded as ShaderMaterial).set_shader_parameter("cutout", 0.5)
 				overrides[index] = shaded
 				instance.set_surface_override_material(index, shaded)
 		record["overrides"] = overrides

@@ -295,6 +295,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 			_give_up()
 			return
 		var actor := packed.instantiate()
+		CogCloth.sharpen(actor)
 		actor.name = "Suit"
 		add_child(actor)
 		if not bool(cog.get("skeleton", false)):
@@ -379,6 +380,7 @@ func preload_suit(cog: Dictionary, timing: Dictionary, propeller: Dictionary) ->
 	if packed == null:
 		return
 	var actor := packed.instantiate()
+	CogCloth.sharpen(actor)
 	actor.name = "Suit"
 	add_child(actor)
 	_hide_sleeve_pop(actor)
@@ -803,6 +805,7 @@ func _start_lose() -> void:
 		return
 	var suit := get_node_or_null("Suit")
 	var lose := packed.instantiate()
+	CogCloth.sharpen(lose)
 	lose.name = "LoseActor"
 	add_child(lose)
 	_match_lose_scale(lose, suit)
@@ -876,6 +879,7 @@ func finish_revive() -> void:
 	if packed == null:
 		return
 	var actor := packed.instantiate()
+	CogCloth.sharpen(actor)
 	actor.name = "Suit"
 	add_child(actor)
 	_materials.clear()
@@ -1194,6 +1198,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	if packed == null:
 		return
 	var actor := packed.instantiate()
+	CogCloth.sharpen(actor)
 	actor.name = "Suit"
 	add_child(actor)
 	_apply_suit_scale(cog)

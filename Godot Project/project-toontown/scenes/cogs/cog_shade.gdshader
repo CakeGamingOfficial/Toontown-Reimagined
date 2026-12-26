@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, specular_disabled, ambient_light_disabled;
 
-uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform float use_albedo_texture = 0.0;
 uniform float use_vertex_color = 0.0;
@@ -27,7 +27,7 @@ void vertex() {
 void fragment() {
 	vec4 sampled = vec4(1.0);
 	if (use_albedo_texture > 0.5) {
-		sampled = texture(albedo_texture, UV);
+		sampled = texture(albedo_texture, UV, -0.6);
 	}
 	if (cutout > 0.0 && sampled.a < cutout) {
 		discard;

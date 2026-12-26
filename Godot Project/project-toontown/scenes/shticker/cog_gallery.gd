@@ -919,6 +919,7 @@ func _mount_head(index: int) -> void:
 	key.rotation_degrees = Vector3(-25.0, 180.0, 0.0)
 	stage.add_child(key)
 	var actor := packed.instantiate() as Node3D
+	CogCloth.sharpen(actor)
 	stage.add_child(actor)
 	var holder := Node3D.new()
 	stage.add_child(holder)
