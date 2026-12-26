@@ -626,7 +626,7 @@ func _refresh_cogs() -> void:
 		if is_instance_valid(marker):
 			marker.queue_free()
 	_cog_marks.clear()
-	var icons := {"c": _CORP, "l": _LEGAL, "m": _MONEY, "s": _SALES}
+	var icons := {"c": _CORP, "l": _LEGAL, "m": _MONEY, "s": _SALES, "p": _PROTO}
 	for spot in spots:
 		var marker := TextureRect.new()
 		var track := String(spot["track"])

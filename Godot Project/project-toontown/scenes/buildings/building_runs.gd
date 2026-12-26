@@ -538,7 +538,7 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	var origin := room_origin(int(run.get("block", 0)))
 	var active: Array = []
 	for index in active_levels.size():
-		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != ""), story)
+		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != "", String(run.get("track", "")) == "p"), story)
 		if not made.is_empty():
 			active.append(made)
 	var heads := _stand_headings(kind, active.size())
@@ -635,7 +635,7 @@ func _stand_headings(kind: String, count: int) -> Array:
 	return heads
 
 
-func _stand(origin: Vector3, kind: String, index: int, shared: bool = false) -> Vector3:
+func _stand(origin: Vector3, kind: String, index: int, shared: bool = false, proto: bool = false) -> Vector3:
 	var spots: Array[Vector3] = [
 		Vector3(0.0, 0.0, -15.0), Vector3(10.0, 0.0, -20.0),
 		Vector3(-7.0, 0.0, -24.0), Vector3(-10.0, 0.0, 0.0),
@@ -663,6 +663,9 @@ func _stand(origin: Vector3, kind: String, index: int, shared: bool = false) -> 
 				Vector3(0.0, 0.0, -15.0), Vector3(5.5, 0.0, -20.0),
 				Vector3(-5.5, 0.0, -9.0), Vector3(-16.0, 12.0, -30.0),
 			]
+		elif proto:
+			# The launch room is flat, so nobody waits up on a balcony.
+			spots[3] = Vector3(-10.0, 0.0, -28.0)
 	return origin + spots[mini(index, spots.size() - 1)]
 
 

@@ -15,6 +15,14 @@ const _MIXED_ROOMS := {
 	"hall": "res://assets/buildings/multi/interior/multi-department-cubicle-room-v3.glb",
 	"office": "res://assets/buildings/multi/interior/executive-gallery.glb",
 }
+## The Protobots have their own three rooms, the same way. proto_floor.gd runs
+## the parts that move.
+const _PROTO_ROOMS := {
+	"lobby": "res://assets/buildings/proto/proto_lab.glb",
+	"hall": "res://assets/buildings/proto/proto_line.glb",
+	"office": "res://assets/buildings/proto/proto_launch.glb",
+}
+const _PROTO_FLOOR := preload("res://scenes/buildings/proto_floor.gd")
 ## Each room has one Accent_ node per department: its light, glow and emblem.
 const _ACCENTS := {
 	"c": "Accent_Bossbot",
@@ -1126,8 +1134,9 @@ func _ensure_room(run: Dictionary) -> void:
 		packed = _HALL
 	elif kind == "office":
 		packed = _OFFICE
-	if mix != "":
-		var path := String(_MIXED_ROOMS.get(kind, _MIXED_ROOMS["lobby"]))
+	var rooms := _own_rooms(run)
+	if not rooms.is_empty():
+		var path := String(rooms.get(kind, rooms["lobby"]))
 		var shared := _next_scene if path == _next_path else null
 		if shared == null:
 			shared = load(path) as PackedScene
@@ -1157,6 +1166,8 @@ func _ensure_room(run: Dictionary) -> void:
 			_gild_statues(_room)
 		elif kind == "lobby":
 			_back_floor(_room)
+	elif rooms == _PROTO_ROOMS:
+		_PROTO_FLOOR.new().dress(_room, kind)
 	# The gallery brings its own simple collision, with ramps over the stairs.
 	if _room.find_children("*", "StaticBody3D", true, false).is_empty():
 		_solid_room(_room)
@@ -1195,13 +1206,23 @@ func _fit_field_room(run: Dictionary, kind: String) -> void:
 	_rig_penthouse(int(run.get("block", 0)))
 
 
+## The rooms of a building that does not use the original three. Empty when it does.
+func _own_rooms(run: Dictionary) -> Dictionary:
+	if bool(run.get("cogdo", false)):
+		return {}
+	if String(run.get("mix", "")) != "":
+		return _MIXED_ROOMS
+	return _PROTO_ROOMS if String(run.get("track", "")) == "p" else {}
+
+
 ## The big textured rooms take most of a second to load, which froze the elevator
 ## ride. The battle on the floor below is plenty of time to do it quietly.
 func _load_ahead(run: Dictionary) -> void:
-	if String(run.get("mix", "")) == "" or String(run.get("state", "")) != "battle":
+	var rooms := _own_rooms(run)
+	if rooms.is_empty() or String(run.get("state", "")) != "battle":
 		return
 	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
-	var path := String(_MIXED_ROOMS.get(kind, ""))
+	var path := String(rooms.get(kind, ""))
 	if path == "":
 		return
 	if path != _next_path:

@@ -358,6 +358,8 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 		picked["track"] = forced
 	elif not _HOLIDAYS.is_county(district):
 		_maybe_field_office(district, slug, picked)
+	if forced == "":
+		_maybe_protobots(slug, picked)
 	pending.append(int(picked.get("block", 0)))
 	_pending[key] = pending
 	return picked
@@ -418,6 +420,8 @@ func _fill_cog_district(district: int, slug: String) -> void:
 		var forced := _HOLIDAYS.building_track(district)
 		if forced != "":
 			picked["track"] = forced
+		else:
+			_maybe_protobots(slug, picked)
 		used[int(picked.get("block", 0))] = true
 		rows.append(_cog_building_row(picked, "suit"))
 		added = true
@@ -443,6 +447,8 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 		picked["track"] = forced
 	elif not _HOLIDAYS.is_county(district):
 		_maybe_field_office(district, slug, picked)
+	if forced == "":
+		_maybe_protobots(slug, picked)
 	var rows: Array = building_rows(district, slug).duplicate()
 	var row := _cog_building_row(picked, "becoming")
 	row["since"] = int(Time.get_unix_time_from_system() * 1000.0)
@@ -496,6 +502,15 @@ func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> voi
 	picked["cogdo"] = true
 	picked["track"] = "s"
 	picked["floors"] = 2
+
+
+## A shop goes to the Protobots as often as the street's share says. Field offices
+## stay with the Sellbots.
+func _maybe_protobots(slug: String, picked: Dictionary) -> void:
+	if bool(picked.get("cogdo", false)):
+		return
+	if randi_range(0, 99) < int(StreetSuits.PROTO_SHARE.get(slug, 0)):
+		picked["track"] = "p"
 
 
 func _cog_building_row(plan: Dictionary, state: String) -> Dictionary:

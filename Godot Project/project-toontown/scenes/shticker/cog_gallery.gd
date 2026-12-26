@@ -398,8 +398,7 @@ func _finish_scan(dept: int, token: int) -> void:
 	if token != _scan_id[dept] or not _radar_on[dept]:
 		return
 	_scanning[dept] = false
-	# Protobots have no buildings to count yet.
-	if _bldg_ready[dept] and dept != _PROTO:
+	if _bldg_ready[dept]:
 		var count := _building_count[dept]
 		if count == 1:
 			_building_tags[dept].text = "%d building" % count

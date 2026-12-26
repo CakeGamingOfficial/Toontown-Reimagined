@@ -56,9 +56,9 @@ const HQ_DEPT := {
 	13000: 1,
 	13200: 1,
 }
-## How many of every hundred Cogs that fly in are Protobots. Streets not listed,
-## such as the Cog HQs, get none. Cogs sent to take over a shop, and the ones
-## that walk out of a Cog building, are always from the four older departments.
+## How many of every hundred Cogs that fly in are Protobots, and how many of every
+## hundred shops taken over become Protobot buildings. Streets not listed, such as
+## the Cog HQs, get none. Cogs that walk out of a building are its own department.
 const PROTO_SHARE := {
 	"silly_street": 5,
 	"loopy_lane": 5,

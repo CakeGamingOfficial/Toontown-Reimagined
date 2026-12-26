@@ -337,7 +337,6 @@ static func invasion_sig(district: int) -> String:
 
 ## The department a Cog building shows and is taken as during this invasion.
 ## Empty when the invasion does not force one, such as a Skelecog invasion.
-## Protobots have no building of their own, so buildings keep their department.
 static func building_track(district: int) -> String:
 	var plan := plan_for(district)
 	if plan.is_empty():
@@ -346,7 +345,7 @@ static func building_track(district: int) -> String:
 	var code := String(plan.get("code", ""))
 	if dept == "" and code != "":
 		dept = _dept_of(code)
-	return "" if dept == "p" else dept
+	return dept
 
 
 const COUNTY := "Corporate County"

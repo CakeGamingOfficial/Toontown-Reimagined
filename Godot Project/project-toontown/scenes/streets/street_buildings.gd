@@ -11,6 +11,7 @@ const _CORP := preload("res://assets/buildings/cog/corp.glb")
 const _LEGAL := preload("res://assets/buildings/cog/legal.glb")
 const _MONEY := preload("res://assets/buildings/cog/money.glb")
 const _SALES := preload("res://assets/buildings/cog/sales.glb")
+const _PROTO := preload("res://assets/buildings/cog/proto.glb")
 const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 const _SIGN := preload("res://assets/buildings/cog/suit_sign.glb")
 const _WALLS := preload("res://assets/buildings/cog/suit_walls.glb")
@@ -71,6 +72,7 @@ const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES_ICON := preload("res://assets/gui/cogs/SalesIcon.png")
+const _PROTO_ICON := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _SUITS := preload("res://scenes/streets/street_suits.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
@@ -82,7 +84,7 @@ const _FLOORS: Array[Vector2i] = [
 	Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4),
 	Vector2i(3, 4), Vector2i(3, 5), Vector2i(4, 5), Vector2i(5, 5),
 ]
-const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot"}
+const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
 const _MEDAL := {
 	"c": Color(0.863, 0.776, 0.769),
 	"s": Color(0.843, 0.745, 0.745),
@@ -354,6 +356,8 @@ static func track_named(raw: String) -> String:
 			return "m"
 		"s", "sell", "sellbot", "sales":
 			return "s"
+		"p", "proto", "protobot", "prototype":
+			return "p"
 		_:
 			return ""
 
@@ -1728,6 +1732,8 @@ func _model(track: String) -> PackedScene:
 			return _MONEY
 		"s":
 			return _SALES
+		"p":
+			return _PROTO
 		_:
 			return _CORP
 
@@ -2108,6 +2114,8 @@ func _icon(track: String) -> Texture2D:
 			return _MONEY_ICON
 		"s":
 			return _SALES_ICON
+		"p":
+			return _PROTO_ICON
 		_:
 			return _CORP_ICON
 

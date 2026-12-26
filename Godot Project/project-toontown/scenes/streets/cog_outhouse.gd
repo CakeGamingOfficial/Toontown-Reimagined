@@ -26,12 +26,14 @@ const _ICONS := {
 	"l": preload("res://assets/gui/cogs/LegalIcon.png"),
 	"m": preload("res://assets/gui/cogs/MoneyIcon.png"),
 	"s": preload("res://assets/gui/cogs/SalesIcon.png"),
+	"p": preload("res://assets/gui/cogs/ProtoIcon.png"),
 }
 const _TRIM := {
 	"c": Color(0.47, 0.33, 0.24),
 	"l": Color(0.27, 0.36, 0.54),
 	"m": Color(0.27, 0.46, 0.34),
 	"s": Color(0.52, 0.24, 0.29),
+	"p": Color(0.72, 0.42, 0.18),
 }
 const _STEEL := Color(0.84, 0.87, 0.95)
 const _DARK := Color(0.36, 0.37, 0.42)
