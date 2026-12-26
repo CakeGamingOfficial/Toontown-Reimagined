@@ -13,6 +13,7 @@ const _SHED_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/shed_
 const _HQ_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/hq_door.glb")
 const _HQ_LEAF := preload("res://assets/neighborhoods/funny_farm/haywire/hq_door_leaf.glb")
 const _SHOPS := "res://assets/neighborhoods/funny_farm/pitchfork/shops/%s.glb"
+const _HQ_FRONT := preload("res://scenes/streets/protobot_gate.gd")
 const _HQ_HALL := Vector2(19.0, 15.0)
 const _DOCK_TOP := 0.95
 ## The hills and fields are always drawn. Everything else waits until it is this near.
@@ -61,7 +62,11 @@ func _cog_house_door() -> PackedScene:
 
 func _gates(zone: Node3D) -> void:
 	_gate(zone, "linktunnel_ff_7000_DNARoot", "FUNNY FARMS", "PLAYGROUND", Vector3(-71.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
-	_gate(zone, "linktunnel_protohq_14000_DNARoot", "PROTOBOT", "HQ", Vector3(211.0, 0.0, 500.0), Vector3(-1.0, 0.0, 0.0))
+	var front: _HQ_FRONT = _HQ_FRONT.new()
+	front.name = "linktunnel_protohq_14000_DNARoot"
+	zone.add_child(front)
+	front.build()
+	_LINK._seat_mouth(front, Vector3(211.0, 0.0, 500.0), Vector3(-1.0, 0.0, 0.0))
 
 
 ## The four docks. The bank is in the plan with the other round islands.
