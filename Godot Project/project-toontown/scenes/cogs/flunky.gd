@@ -12,6 +12,9 @@ const _LOSE := "res://assets/cogs/flunky.lose"
 # MovieUtil.SUIT_LOSE_DURATION. The lose clip is played across these seconds.
 const LOSE_SECONDS := 6.0
 
+## What the battle menu and the stream HUD call this cog, the same as StreetCog.
+var cog_name := "Flunky"
+var cog_code := "f"
 var _clips: Array[Dictionary] = []
 var _joints: Array[Dictionary] = []
 var _actions: Dictionary = {}
