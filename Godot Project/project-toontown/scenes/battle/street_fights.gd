@@ -64,6 +64,13 @@ const _SUIT_DEF := {
 	"tm": [5, 10, 15, 20, 25],
 	"tw": [10, 15, 20, 25, 30],
 	"ym": [10, 15, 20, 25, 30],
+	"rd": [2, 5, 10, 12, 15],
+	"td": [5, 10, 15, 20, 25],
+	"bt": [15, 20, 25, 30, 35],
+	"te": [20, 25, 30, 35, 40],
+	"ts": [25, 30, 35, 40, 45],
+	"tk": [30, 35, 40, 45, 50],
+	"cl": [35, 40, 45, 50, 55],
 }
 # BattleBase.suitPoints / toonPoints. X is across the line, Y is toward the cogs.
 const _SUIT_POINTS: Array = [

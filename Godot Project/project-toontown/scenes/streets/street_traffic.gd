@@ -1743,6 +1743,10 @@ func _unpack_street(raw: Dictionary) -> Dictionary:
 		for item in cogs as Array:
 			if item is Dictionary:
 				_unpack_cog(item)
+	# The save can be older than the game. Cogs added since then must be callable.
+	var known: Variant = CogCatalog.data().get("cogs", [])
+	if known is Array and not (known as Array).is_empty():
+		record["catalog"] = known
 	return record
 
 

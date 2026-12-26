@@ -75,6 +75,7 @@ const _CORP_HAND := Color(0.95, 0.75, 0.75)
 const _LEGAL_HAND := Color(0.75, 0.75, 0.95)
 const _MONEY_HAND := Color(0.65, 0.95, 0.85)
 const _SALES_HAND := Color(0.95, 0.75, 0.95)
+const _PROTO_HAND := Color(0.78, 0.8, 0.82)
 const _HAND_COLOR := {
 	"f": _CORP_HAND, "p": _CORP_HAND, "ym": _CORP_HAND, "mm": _CORP_HAND,
 	"ds": _CORP_HAND, "hh": _CORP_HAND,
@@ -87,7 +88,8 @@ const _HAND_COLOR := {
 	"cc": Color(0.55, 0.65, 1.0),
 	"tm": _SALES_HAND, "nd": _SALES_HAND, "gh": _SALES_HAND, "ms": _SALES_HAND,
 	"tf": _SALES_HAND, "m": _SALES_HAND, "mh": _SALES_HAND,
-	"lr": Color(0.78, 0.8, 0.82),
+	"rd": _PROTO_HAND, "td": _PROTO_HAND, "lr": _PROTO_HAND, "bt": _PROTO_HAND,
+	"te": _PROTO_HAND, "ts": _PROTO_HAND, "tk": _PROTO_HAND, "cl": _PROTO_HAND,
 }
 
 signal departed

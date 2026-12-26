@@ -89,6 +89,7 @@ const _RAKE_OFFSET := {
 	"hh": 0.8, "cr": 2.1, "tbc": 1.4, "bs": 0.4, "sd": 1.02,
 	"le": 1.3, "bw": 1.4, "nc": 0.6, "mb": 1.85, "ls": 1.4,
 	"rb": 1.6, "ms": 0.7, "tf": 0.75, "m": 0.9, "mh": 1.3,
+	"rd": 0.7, "td": 0.41, "bt": 1.4, "te": 0.4, "ts": 1.02, "tk": 2.1, "cl": 1.6,
 }
 const _ATTACK_HELD := {
 	"Pound Key!": ["phone", "receiver"],
@@ -525,7 +526,7 @@ static func _attack_span(title: String, body: String) -> float:
 		"Rat Race!":
 			return 7.2
 		_:
-			return 0.0
+			return float(ProtoMoves.row(title).get("span", 0.0))
 
 
 static func _clip_len(clip: String) -> float:
@@ -613,7 +614,7 @@ static func _attack_splices(title: String, hit: bool) -> Array:
 			"Buzz Word!":
 				return [{"clip": "cringe", "delay": 0.0, "start": 0.0, "play": 0.0}]
 			_:
-				return []
+				return ProtoMoves.row(title).get("splices", [])
 	match title:
 		"Schmooze!":
 			return [
@@ -665,6 +666,9 @@ static func _react(hit: String, hit_t: float, dodge: String, dodge_t: float) -> 
 
 static func _attack_react(title: String, body: String) -> Dictionary:
 	var heavy := body == "a" or body == "b"
+	if ProtoMoves.has(title):
+		var move := ProtoMoves.row(title)
+		return _react(String(move["hit"][0]), float(move["hit"][1]), String(move["dodge"][0]), float(move["dodge"][1]))
 	if title == "Clip On Tie!" or title == "Power Tie!":
 		return _react("conked", (3.3 if heavy else 2.61), "sidestep-left", (3.1 if heavy else 2.34))
 	if title == "Finger Wag!":
@@ -798,6 +802,9 @@ func _throw_flight(title: String, body: String, missed: bool) -> Vector2:
 		"Tee Off!":
 			return Vector2(4.35, 0.5)
 		_:
+			var toss: Array = ProtoMoves.row(title).get("flight", [])
+			if toss.size() == 2:
+				return Vector2(float(toss[0]), float(toss[1]))
 			return Vector2(1.4, 0.75 if missed else 0.5)
 
 
@@ -907,7 +914,8 @@ func _attack_cues(title: String, body: String, hit: bool) -> Array:
 				return [[2.1, "SA_paradigm_shift.ogg"]]
 			return []
 		_:
-			return []
+			var heard: Array = ProtoMoves.row(title).get("cues", [])
+			return heard.filter(func(cue: Array) -> bool: return hit or cue.size() < 3)
 
 
 func has_aim() -> bool:
@@ -3102,6 +3110,8 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 			elif title == "Cheesed Off!":
 				# It bursts into crumbs when it lands.
 				shown.visible = missed or elapsed < 3.6
+			elif thrown_name != "" and shown.name == thrown_name and ProtoMoves.has(title):
+				shown.visible = missed or elapsed < flight.x + flight.y
 			var flying := thrown_name != "" and shown.name == thrown_name and elapsed >= flight.x
 			if not flying:
 				var grow := Vector3.ONE
@@ -3113,6 +3123,10 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 				var victim := _first_victim(victims, actor_of)
 				if victim != null:
 					_arc(shown, victim.global_position + Vector3(0.0, 2.4, 0.0), elapsed, flight.x, flight.y, missed)
+					var tumble := float(ProtoMoves.row(title).get("tumble", 0.0))
+					if tumble != 0.0:
+						var toward := victim.global_position - cog.global_position
+						_face_along(shown, toward, (elapsed - flight.x) * tumble * TAU)
 		for item in victims:
 			if not (item is Dictionary):
 				continue
@@ -3234,18 +3248,18 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 				_suit_card(fx, toon, "snow-particle", red, Vector3(0.8, 0.5, 0.7), 4.0, 1.3, 24, 0.06, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 		"Cheesed Off!":
 			if struck and toon != null:
-				_suit_card(fx, toon, "soft-dot", Color(1.0, 0.78, 0.15, 1.0), Vector3(0, 2.6, 0), 5.0, 0.8, 60, 0.3, 3.5, 0.4, 180.0, Vector3.UP, -6.0)
+				_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", Color(1.0, 0.78, 0.15, 1.0), Vector3(0, 2.6, 0), 5.0, 0.8, 60, 0.3, 3.5, 0.4, 180.0, Vector3.UP, -6.0)
 		"Side Effects!":
 			var goo := Color(0.35, 0.95, 0.2, 1.0)
 			_suit_card(fx, cog, "soft-dot", goo, Vector3(0, 3.0, -2.2), 11.0, 0.75, 70, 0.16, 1.5, 0.8, 7.0, Vector3(0, 0, -1), -2.0)
 			if struck and toon != null:
-				_suit_card(fx, toon, "soft-dot", goo, Vector3(0, 2.4, 0), 1.6, 0.9, 26, 0.12, 2.3, 2.0, 60.0, Vector3.UP, 0.0)
+				_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", goo, Vector3(0, 2.4, 0), 1.6, 0.9, 26, 0.12, 2.3, 2.0, 60.0, Vector3.UP, 0.0)
 		"Rat Race!":
 			var crumb := Color(1.0, 0.78, 0.15, 1.0)
 			_suit_card(fx, cog, "soft-dot", crumb, Vector3(0, 3.2, -3.0), 9.0, 1.2, 36, 0.08, 1.0, 1.5, 16.0, Vector3(0, 0, -1), 0.0)
 			if struck and toon != null:
 				for ring_high: float in [0.5, 1.3, 2.2]:
-					_suit_card(fx, toon, "soft-dot", crumb, Vector3(0.8, ring_high, 0.7), 4.0, 1.3, 24, 0.08, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
+					_suit_card(fx, _toon_anchor(fx, toon), "soft-dot", crumb, Vector3(0.0, ring_high, 0.0), 4.0, 1.3, 24, 0.08, 2.1, 3.9, 70.0, Vector3.UP, 0.0)
 		"Head Shrink!":
 			_suit_card(fx, cog, "", gold, Vector3(0, 4.2, -2.9), 12.0, 1.15, 40, 0.16, 0.3, 1.4, 24.0, Vector3(0, 0, -1), -1.0)
 			var ring := Node3D.new()
@@ -3258,6 +3272,9 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 			(fx["sprays"] as Array).append({"node": dust, "start": 1.42, "dur": 3.5})
 			if toon != null:
 				_suit_card(fx, toon, "", gold, Vector3(0, 7.5, 0), 2.3, 1.2, 24, 0.14, 1.5, 2.5, 20.0, Vector3.DOWN, -4.0)
+		_:
+			if ProtoMoves.has(title):
+				_begin_proto_fx(fx, title, cog, tall, victims, actor_of)
 	return fx
 
 
@@ -3351,6 +3368,8 @@ func _step_suit_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Cal
 			ring.visible = true
 		else:
 			ring.visible = false
+	if fx.has("proto"):
+		_step_proto_fx(fx, elapsed, victims, actor_of)
 	if bool(fx.get("hit", false)):
 		_apply_body_fx(fx, elapsed, victims, actor_of)
 
@@ -3410,7 +3429,10 @@ func _apply_body_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Ca
 			var factor := _ramp(elapsed, [[2.9, 1.0], [4.0, 0.6], [5.6, 0.6], [6.0, 3.2], [6.4, 0.7], [6.7, 2.5], [7.0, 0.8], [7.2, 1.9], [7.4, 0.85], [7.55, 1.7], [7.7, 0.9], [7.8, 1.3], [7.9, 1.0]], 1.0)
 			_scale_heads(fx, actor, factor)
 		elif title == "Side Effects!":
-			_green_toon(fx, actor, _ramp(elapsed, [[2.2, 0.0], [2.6, 0.85], [4.2, 0.85], [5.2, 0.0]], 0.0))
+			_tint_toon(fx, actor, _ramp(elapsed, [[2.2, 0.0], [2.6, 0.85], [4.2, 0.85], [5.2, 0.0]], 0.0), Color(0.4, 0.95, 0.3))
+		elif ProtoMoves.row(title).has("tint"):
+			var dye: Array = ProtoMoves.row(title)["tint"]
+			_tint_toon(fx, actor, _ramp(elapsed, dye[1], 0.0), dye[0])
 		elif title == "Spin!" or title == "Rat Race!":
 			var yaw := _ramp(elapsed, [[2.6, 0.0], [3.3, -10.0], [3.8, -30.0], [4.0, -60.0], [4.7, -700.0], [5.7, -1310.0], [6.1, 0.0]], 0.0)
 			var base: Basis = _saved_basis(fx, actor)
@@ -3419,10 +3441,12 @@ func _apply_body_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Ca
 			_reorg_head(fx, actor, elapsed)
 
 
-## Side Effects! The toon's own colors slide to green and back. The body poses
-## in its shader, so a second skin laid over it would not follow along.
-func _green_toon(fx: Dictionary, actor: ToonActor, amount: float) -> void:
-	if not fx.has("greened"):
+## The toon's own colors slide to another color and back. The body poses in its
+## shader, so a second skin laid over it would not follow along. A word in place
+## of the color drains the toon to gray.
+func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -> void:
+	var tinted: Dictionary = fx.get_or_add("tinted", {})
+	if not tinted.has(actor):
 		var rows: Array = []
 		for node in actor.find_children("*", "MeshInstance3D", true, false):
 			var mesh := node as MeshInstance3D
@@ -3436,12 +3460,269 @@ func _green_toon(fx: Dictionary, actor: ToonActor, amount: float) -> void:
 				if rows.any(func(row: Dictionary) -> bool: return row["paint"] == paint):
 					continue
 				rows.append({"paint": paint, "color": paint.get_shader_parameter("albedo_color")})
-		fx["greened"] = rows
-	for item in fx["greened"]:
+		tinted[actor] = rows
+	for item in tinted[actor]:
 		var row: Dictionary = item
 		var color: Color = row["color"]
-		var green := Color(0.4, 0.95, 0.3, color.a)
-		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", color.lerp(green, amount))
+		var goal := Color(color.get_luminance(), color.get_luminance(), color.get_luminance())
+		if dye is Color:
+			goal = dye
+		goal.a = color.a
+		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", color.lerp(goal, amount))
+
+
+## The Protobot attacks in proto_moves.gd. Card heights on the cog are a share of
+## how tall it is, so one row fits every size.
+func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
+	var move := ProtoMoves.row(title)
+	fx["proto"] = move
+	fx["cog"] = cog
+	fx["tall"] = tall
+	var everyone: Array[ToonActor] = []
+	var struck: Array[ToonActor] = []
+	for item in victims:
+		var victim: Dictionary = item
+		var actor: ToonActor = actor_of.call(int(victim.get("id", 0)))
+		if actor == null or bool(victim.get("died", false)):
+			continue
+		everyone.append(actor)
+		if bool(victim.get("hit", false)):
+			struck.append(actor)
+	fx["everyone"] = everyone
+	fx["struck"] = struck
+	for item in move.get("cards", []):
+		var card: Dictionary = item
+		var hosts: Array = struck if card["on"] == "toon" else [cog]
+		for host: Node3D in hosts:
+			var at: Vector3 = card["at"]
+			var speed := float(card["speed"])
+			var way: Vector3 = card.get("dir", Vector3(0, 0, -1) if host == cog else Vector3.UP)
+			var from := host
+			if host == cog:
+				at.y *= tall
+				var spread := float(card["spread"])
+				if spread < 30.0 and not card.has("dir") and not everyone.is_empty():
+					# Aim at the toon's chest, and get there within the picture's life.
+					var goal := cog.to_local(_toon_middle(everyone) + Vector3.UP * 2.3)
+					var leg: Array = card.get("leg", [0.0, 1.0])
+					var path := goal - at
+					at += path * float(leg[0])
+					way = path.normalized()
+					speed = path.length() * (float(leg[1]) - float(leg[0])) / float(card["life"]) * 1.1
+			else:
+				from = _toon_anchor(fx, host)
+				if bool(card.get("toward", false)):
+					way = (cog.global_position + Vector3.UP * tall * 0.7 - host.global_position - at).normalized()
+			_suit_card(fx, from, card["file"], card["tint"], at, speed, card["life"], card["count"], card["size"], card["start"], card["dur"], card["spread"], way, card.get("gravity", 0.0))
+	if move.has("storm"):
+		var storm: Array = move["storm"]
+		_storm_cloud(fx, cog, tall, storm[0], storm[1])
+		for item in storm[2]:
+			var bolt: Array = item
+			_cloud_card(fx, bolt[0], bolt[1], bolt[2], bolt[3], bolt[4], bolt[5])
+	var stage: Array = []
+	for item in move.get("stage", []):
+		var spot: Dictionary = item
+		var hosts: Array = [null]
+		if spot["on"] != "path":
+			hosts = struck if bool(spot.get("hit", false)) else everyone
+		for host: ToonActor in hosts:
+			var node := _stage_card(String(spot["card"])) if spot.has("card") else _make(String(spot["prop"]))
+			node.visible = false
+			if spot.has("color"):
+				_paint_clear(node, spot["color"])
+			stage.append({"node": node, "spot": spot, "toon": host})
+	fx["stage"] = stage
+	if move.has("dark"):
+		fx["dark"] = _dark_room(fx, everyone)
+
+
+## A toon's own axes are Panda's, with Z up. Cards fall and rise along Y, so they
+## hang from a plain node standing where the toon is.
+func _toon_anchor(fx: Dictionary, toon: Node3D) -> Node3D:
+	var anchor := Node3D.new()
+	add_child(anchor)
+	anchor.global_position = toon.global_position
+	(fx["free"] as Array).append(anchor)
+	return anchor
+
+
+func _toon_middle(toons: Array) -> Vector3:
+	var middle := Vector3.ZERO
+	for actor: ToonActor in toons:
+		middle += actor.global_position / float(toons.size())
+	return middle
+
+
+## One flat picture that always faces the camera.
+func _stage_card(file_name: String) -> Node3D:
+	var wrap := Node3D.new()
+	var card := Sprite3D.new()
+	card.texture = load(_PARTICLE_CARDS + file_name + ".png") as Texture2D
+	card.pixel_size = 1.0 / 256.0
+	wrap.add_child(card)
+	add_child(wrap)
+	wrap.set_meta("gag_owner", _make_owner)
+	_spawned.append(wrap)
+	return wrap
+
+
+func _paint_clear(node: Node3D, color: Color) -> void:
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_color = color
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		(child as MeshInstance3D).material_override = paint
+
+
+## Cover Up! A black dome behind the toons and a black floor under them.
+func _dark_room(fx: Dictionary, everyone: Array[ToonActor]) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Only the far side is drawn, so a camera outside the dome still sees in.
+	paint.cull_mode = BaseMaterial3D.CULL_FRONT
+	paint.albedo_color = Color(0.01, 0.01, 0.03, 0.0)
+	var room := Node3D.new()
+	add_child(room)
+	(fx["free"] as Array).append(room)
+	var middle := (fx["cog"] as Node3D).global_position
+	if not everyone.is_empty():
+		middle = middle.lerp(_toon_middle(everyone), 0.5)
+	room.global_position = middle
+	room.global_basis = Basis(Vector3.UP.cross(_forward(fx["cog"])), Vector3.UP, _forward(fx["cog"]))
+	room.scale = Vector3(0.65, 1.0, 1.0)
+	var dome := MeshInstance3D.new()
+	var shell := SphereMesh.new()
+	shell.radius = 14.0
+	shell.height = 28.0
+	dome.mesh = shell
+	dome.material_override = paint
+	room.add_child(dome)
+	var floor_disc := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 14.0
+	disc.bottom_radius = 14.0
+	disc.height = 0.02
+	floor_disc.mesh = disc
+	var ground := paint.duplicate() as StandardMaterial3D
+	ground.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Drawn first, or it covers the damage number.
+	ground.render_priority = -1
+	fx["dark_floor"] = ground
+	floor_disc.material_override = ground
+	floor_disc.position.y = 0.06
+	room.add_child(floor_disc)
+	return paint
+
+
+## Stand a prop up with its front along a direction, tipped over by an angle.
+func _face_along(node: Node3D, toward: Vector3, tip: float) -> void:
+	var ahead := Vector3(toward.x, 0.0, toward.z)
+	if ahead.length_squared() < 0.001:
+		return
+	ahead = ahead.normalized()
+	var size := node.scale
+	node.global_basis = Basis(Vector3.UP.cross(ahead), Vector3.UP, ahead) * Basis(Vector3.RIGHT, tip)
+	node.scale = size
+
+
+func _head_spot(actor: ToonActor) -> Vector3:
+	var head := _joint(actor, "def_head")
+	if head == null:
+		head = _joint(actor, "joint_head")
+	if head == null:
+		return actor.global_position + Vector3.UP * 3.0
+	return head.global_position
+
+
+func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: Callable) -> void:
+	var move: Dictionary = fx["proto"]
+	var cog: Node3D = fx["cog"]
+	if not is_instance_valid(cog):
+		return
+	var tall := float(fx["tall"])
+	var struck: Array = fx["struck"]
+	if fx.has("dark"):
+		(fx["dark"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0)
+		(fx["dark_floor"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0) * 0.8
+	if move.has("shake"):
+		var shake: Array = move["shake"]
+		var camera := get_viewport().get_camera_3d()
+		if camera != null:
+			fx["camera"] = camera
+			var force := 0.0
+			if elapsed >= float(shake[0]) and elapsed < float(shake[1]):
+				force = float(shake[2]) * (1.0 - (elapsed - float(shake[0])) / (float(shake[1]) - float(shake[0])))
+			camera.v_offset = sin(elapsed * 61.0) * force
+			camera.h_offset = sin(elapsed * 47.0) * force * 0.5
+	for item in fx["stage"]:
+		var row: Dictionary = item
+		var spot: Dictionary = row["spot"]
+		var node: Node3D = row["node"]
+		var toon: ToonActor = row["toon"]
+		if not is_instance_valid(node) or (toon != null and not is_instance_valid(toon)):
+			continue
+		var grow: Array = spot.get("grow", [])
+		var begin := float(spot.get("from", grow[0][0] if not grow.is_empty() else 0.0))
+		var until := float(spot["until"])
+		var missed := toon != null and not struck.has(toon)
+		if missed and spot["on"] == "shot":
+			until += (until - begin) * 0.6
+		node.visible = elapsed >= begin and elapsed < until
+		if not node.visible:
+			continue
+		var size := maxf(float(spot["size"]) * _ramp(elapsed, grow, float(grow[0][1]) if not grow.is_empty() else 1.0), 0.01)
+		node.scale = Vector3.ONE * size
+		var at: Vector3 = spot.get("at", Vector3.ZERO)
+		var ahead := _forward(cog)
+		var side := Vector3.UP.cross(ahead)
+		var muzzle := cog.global_position + Vector3.UP * tall
+		var head := _joint(cog, "joint_head")
+		if head != null:
+			muzzle = head.global_position
+		muzzle += side * at.x + Vector3.UP * at.y + ahead * at.z
+		if spot["on"] == "shot":
+			muzzle = row.get_or_add("muzzle", muzzle)
+		match String(spot["on"]):
+			"toon", "head":
+				var back := cog.global_position - toon.global_position
+				back.y = 0.0
+				back = back.normalized()
+				var from := toon.global_position if spot["on"] == "toon" else _head_spot(toon)
+				var hop := absf(sin((elapsed - begin) * 7.0)) * float(spot.get("hop", 0.0))
+				node.global_position = from + Vector3.UP.cross(back) * at.x + Vector3.UP * (at.y + hop) + back * at.z
+				if spot.has("card"):
+					var camera := get_viewport().get_camera_3d()
+					if camera != null:
+						node.look_at(camera.global_position, Vector3.UP, true)
+						node.scale = Vector3.ONE * size
+					node.rotate_object_local(Vector3.BACK, -floorf((elapsed - begin) * 8.0) * TAU / 8.0 * float(spot.get("roll", 0.0)))
+				else:
+					_face_along(node, back, 0.0)
+			"beam":
+				var goal := toon.global_position + Vector3.UP * 2.5
+				node.global_position = muzzle
+				node.look_at(goal, Vector3.UP, true)
+				node.scale = Vector3(size, size, muzzle.distance_to(goal))
+				if bool(spot.get("flicker", false)):
+					node.rotate_object_local(Vector3.BACK, floorf(elapsed * 18.0) * 2.1)
+					node.visible = fmod(elapsed, 0.14) < 0.1
+			"shot":
+				var goal := toon.global_position + Vector3.UP * 2.5
+				var flown := (elapsed - begin) / (float(spot["until"]) - begin)
+				node.global_position = muzzle + (goal - muzzle) * flown
+				_face_along(node, ahead, flown * float(spot.get("tumble", 0.0)) * TAU)
+			"path":
+				var middle := cog.global_position + ahead * 10.0
+				var everyone: Array = fx["everyone"]
+				if not everyone.is_empty():
+					middle = _toon_middle(everyone)
+				node.global_position = cog.global_position.lerp(middle, _ramp(elapsed, spot["along"], float(spot["along"][0][1]))) + Vector3.UP * float(spot["rise"])
+				_face_along(node, ahead, 0.0)
+				node.scale = Vector3(float(spot.get("wide", size)), size, size)
 
 
 func _keep_actor(fx: Dictionary, actor: ToonActor) -> void:
@@ -3552,9 +3833,15 @@ func _fx_toon(victims: Array, actor_of: Callable, hit_only: bool) -> ToonActor:
 func _end_suit_fx(fx: Dictionary) -> void:
 	if fx.is_empty():
 		return
-	for item in fx.get("greened", []):
-		var row: Dictionary = item
-		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
+	var tinted: Dictionary = fx.get("tinted", {})
+	for rows: Array in tinted.values():
+		for item in rows:
+			var row: Dictionary = item
+			(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
+	var shaken: Variant = fx.get("camera")
+	if shaken is Camera3D and is_instance_valid(shaken):
+		(shaken as Camera3D).v_offset = 0.0
+		(shaken as Camera3D).h_offset = 0.0
 	for item in fx.get("actors", []):
 		var row: Dictionary = item
 		var actor := row.get("actor") as Node3D
@@ -5215,7 +5502,11 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 		"Throw Book!":
 			return [_prop_row("lawbook", right, Vector3.ZERO, Vector3.ZERO, one, true)]
 		_:
-			return []
+			var held: Array = []
+			for item in ProtoMoves.row(title).get("props", []):
+				var row: Array = item
+				held.append(_prop_row(row[0], row[1], row[2], row[3], row[4], row[5]))
+			return held
 
 
 func _prop_row(prop_name: String, joint_name: String, pos: Vector3, hpr: Vector3, grow: Vector3, thrown: bool) -> Dictionary:
