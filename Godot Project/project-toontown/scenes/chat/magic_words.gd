@@ -17,7 +17,7 @@ const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 ## HoodsForTeleportAll. Funny Farm stays off the list.
 const _TELEPORT_ALL: Array[int] = [
 	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000,
-	10000, 11000, 12000, 13000, 17000,
+	10000, 11000, 12000, 13000, 14000, 17000,
 ]
 const _RUN_SCALE := 4.0
 const _FLY_SPEED := 36.0
@@ -357,6 +357,8 @@ const _ZONES: Dictionary = {
 	"cashbot": 12000,
 	"lbhq": 13000,
 	"lawbot": 13000,
+	"pbhq": 14000,
+	"protobot": 14000,
 	"estate": 16000,
 	"golf": 17000,
 	"gz": 17000,
@@ -379,6 +381,7 @@ const _ZONE_NAMES: Dictionary = {
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
+	14000: "Protobot HQ",
 	16000: "your estate",
 	17000: "Chip 'n Dale's Minigolf",
 	18000: "the Party Grounds",

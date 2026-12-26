@@ -3,8 +3,8 @@ from collections import deque
 p=json.load(open('out/pitchfork_street.json')); B=[(s[0],s[2],s[3]/2+.8,s[5]/2+.8) for s in p['solid']]
 for r in p['place']:
     t=math.radians(r['yaw']); f=(math.sin(t),math.cos(t)); q=abs(f[0])>.5; w,d=r['w']/2,r['d']/2; B.append((r['p'][0]-f[0]*d,r['p'][2]-f[1]*d,(d if q else w)+.8,(w if q else d)+.8))
-ROAD=[(-74,82,-11,11),(82,158,-38,38),(109,131,38,281),(-70,131,259,281),(-150,-70,230,310),(-121,-99,310,511),(-121,120,489,511),(120,200,460,540)]
-legal=lambda x,z:any(a-13<x<b+13 and c-13<z<d+13 for a,b,c,d in ROAD) or math.hypot(x-10,z-199)<44 or (abs(x-10)<19 and 240<z<250) or (abs(x-10)<20.5 and 290<z<301) or(-95<x<-70 and abs(z)<10)
+ROAD=[(-74,82,-11,11),(82,158,-38,38),(109,131,38,281),(-70,131,259,281),(-150,-70,230,310),(-121,-99,310,511),(-121,120,489,511),(120,200,460,540),(200,214,489,511)]
+legal=lambda x,z:any(a-13<x<b+13 and c-13<z<d+13 for a,b,c,d in ROAD) or math.hypot(x-10,z-199)<44 or (abs(x-10)<19 and 240<z<250) or (abs(x-10)<20.5 and 290<z<301) or(-95<x<-70 and abs(z)<10) or(208<x<235 and abs(z-500)<10)
 S=1.0; seen={(0,0)}; Q=deque(seen); bad=[]
 while Q:
     a=Q.popleft()

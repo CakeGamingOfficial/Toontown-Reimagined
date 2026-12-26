@@ -280,7 +280,8 @@ func _prepare_cog_sky() -> void:
 		return
 	# SellbotHQ.load scales the backdrop by 2. At 1, the hill ring sits inside
 	# the courtyard and travels with the camera.
-	if scene_file_path.get_file().begins_with("sellbot"):
+	var place := scene_file_path.get_file()
+	if place.begins_with("sellbot") or place.begins_with("protobot"):
 		cog_sky.scale = Vector3.ONE * 2.0
 	_push_backdrop(cog_sky)
 

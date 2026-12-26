@@ -26,6 +26,7 @@ const _CODE: Dictionary = {
 	11000: "sellhq",
 	12000: "cashhq",
 	13000: "lawhq",
+	14000: "protohq",
 	17000: "gz",
 }
 
@@ -66,6 +67,7 @@ const _BRANCH: Dictionary = {
 	11200: "res://scenes/cog_hq/sellbot_factory_exterior.tscn",
 	12000: "res://scenes/cog_hq/cashbot_trainyard.tscn",
 	13000: "res://scenes/cog_hq/lawbot_courtyard.tscn",
+	14000: "res://scenes/cog_hq/protobot_yard.tscn",
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
 }
 
@@ -166,7 +168,7 @@ const _EXITS: Dictionary = {
 	7000: [7100, 7200, 7300],
 	7100: [9300, 7000],
 	7200: [7000],
-	7300: [7000],
+	7300: [7000, 14000],
 	9000: [9100, 9200, 9300],
 	9300: [9000, 7100],
 	9100: [9000, 4300],
@@ -176,6 +178,7 @@ const _EXITS: Dictionary = {
 	11200: [11000],
 	12000: [9200],
 	13000: [3300],
+	14000: [7300],
 	17000: [6000, 10000],
 }
 

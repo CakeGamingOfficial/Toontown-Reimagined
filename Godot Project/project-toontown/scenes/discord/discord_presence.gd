@@ -24,6 +24,7 @@ const _HOOD := {
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
+	14000: "Protobot HQ",
 	17000: "Chip 'n Dale's MiniGolf",
 }
 

@@ -61,6 +61,7 @@ func _cog_house_door() -> PackedScene:
 
 func _gates(zone: Node3D) -> void:
 	_gate(zone, "linktunnel_ff_7000_DNARoot", "FUNNY FARMS", "PLAYGROUND", Vector3(-71.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
+	_gate(zone, "linktunnel_protohq_14000_DNARoot", "PROTOBOT", "HQ", Vector3(211.0, 0.0, 500.0), Vector3(-1.0, 0.0, 0.0))
 
 
 ## The four docks. The bank is in the plan with the other round islands.

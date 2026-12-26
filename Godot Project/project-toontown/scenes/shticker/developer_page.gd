@@ -105,6 +105,7 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In the Lawbot B Office", "hood": 0, "zone": 13400},
 	{"where": "In the Lawbot C Office", "hood": 0, "zone": 13500},
 	{"where": "In the Lawbot D Office", "hood": 0, "zone": 13600},
+	{"where": "In Protobot HQ", "hood": 14000, "zone": 0},
 	{"where": "In Bossbot HQ", "hood": 10000, "zone": 0},
 	{"where": "In the Front Three", "hood": 0, "zone": 10500},
 	{"where": "In the Middle Six", "hood": 0, "zone": 10600},

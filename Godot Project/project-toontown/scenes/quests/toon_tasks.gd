@@ -353,6 +353,7 @@ const _ZONE_NAME: Dictionary = {
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
+	14000: "Protobot HQ",
 }
 const _BONUS := preload("res://scenes/quests/task_bonus.gd")
 const _QUEST_FILE := "res://scenes/quests/ttc_quests.json"

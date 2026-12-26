@@ -7,6 +7,7 @@ TEX['bricks']={'file':'bricks.png','tile':14.0}; TEX['stones']['tile']=9.0
 TEX['grass']={'file':'grass.png','tile':16.0}; TEX['corn']={'file':'corn.png','tile':13.0,'mask':True,'two':True}
 OUT=sys.argv[1]; HAY=sys.argv[2]; R=random.Random(73); BLK=68.0
 ROAD=[(-74,82,-11,11),(82,158,-38,38),(109,131,38,281),(-70,131,259,281),(-150,-70,230,310),(-121,-99,310,511),(-121,120,489,511),(120,200,460,540)]
+SPUR=(200,214,489,511); GATE=(211,500)   # the way to Protobot HQ
 CLINE=[(-60,0),(120,0),(120,270),(-110,270),(-110,500),(160,500)]
 ISLE=[(120,0,20,'fork'),(-110,270,24,'wheel'),(160,500,22,'ride')]
 POND=(10,199); HQ=(10,291)
@@ -46,8 +47,10 @@ def grid(f,xs,zs):
                     else: cur=['z',zs[j],xs[i],xs[i+1],s]; E.append(cur)
     return E,xs,zs,I
 X=[v for r in ROAD for v in r[:2]]; Zs=[v for r in ROAD for v in r[2:]]
-kerbs,_,_,_=grid(lambda x,z:inroad(x,z),X,Zs)
-walk=lambda x,z:not inroad(x,z) and inroad(x,z,10) and (x>-74 or z>100)
+spur=lambda x,z:SPUR[0]<x<SPUR[1] and SPUR[2]<z<SPUR[3]
+kerbs,_,_,_=grid(lambda x,z:inroad(x,z) or spur(x,z),X+[200,214],Zs+[489,511])
+kerbs=[e for e in kerbs if not(e[0]=='x' and e[1]==214)]
+walk=lambda x,z:not spur(x,z) and not inroad(x,z) and inroad(x,z,10) and (x>-74 or z>100)
 outer,wx,wz,WI=grid(lambda x,z:inroad(x,z,10) and (x>-74 or z>100),[v+s for v in X for s in(-10,0,10)],[v+s for v in Zs for s in(-10,0,10)])
 # --- ground -----------------------------------------------------------------
 def patch(a,b,c,d,y,mat,col,step,var):
@@ -58,7 +61,7 @@ def patch(a,b,c,d,y,mat,col,step,var):
         for j in range(nz):
             x0,x1=a+(b-a)*i/nx,a+(b-a)*(i+1)/nx; z0,z1=c+(d-c)*j/nz,c+(d-c)*(j+1)/nz
             P=[(x0,y,z1),(x1,y,z1),(x1,y,z0),(x0,y,z0)]; ck((x0+x1)/2,(z0+z1)/2).poly(P,[shade(p[0],p[2]) for p in P],mat,flat=True)
-xs,zs=sorted(set(X)),sorted(set(Zs))
+xs,zs=sorted(set(X)),sorted(set(Zs)); patch(*SPUR,0,'bricks',(246,240,232),11,.09)
 for i in range(len(xs)-1):
     for j in range(len(zs)-1):
         if inroad((xs[i]+xs[i+1])/2,(zs[j]+zs[j+1])/2): patch(xs[i],xs[i+1],zs[j],zs[j+1],0,'bricks',(246,240,232),11,.09)
@@ -82,6 +85,7 @@ while ch:
 plan['deck']=decks
 for a,b,c,d in decks: patch(a,b,c,d,.45,'stones',(236,226,206),10,.07)
 def corner(ax,c,s,e,w):
+    if ax=='z' and e==214: return False
     p=(c+s,e+w) if ax=='x' else (e+w,c+s); return inroad(*p)
 for ax,c,lo,hi,s in kerbs:
     if ax=='x' and c==-74: continue
@@ -287,6 +291,8 @@ def along(p): # distance along the street
         d0+=L
     return best[1]
 S36=sorted(S36,key=lambda q:along(q[4])); S36=S36[:36]; row=[]
+i=next(i for i,q in enumerate(S36) if q[4]==(210,500.0)); S36[i]=S36[i][:4]+((210,533.0),S36[i][5])   # moves over for the gate
+i=next(i for i,e in enumerate(runs) if e[0]=='x' and e[1]==210); e=runs[i]; runs[i:i+1]=[[e[0],e[1],e[2],482.0,e[4]],[e[0],e[1],518.0,e[3],e[4]]]
 for b,(q,key) in enumerate(zip(S36,order),1):
     (px,pz),yaw=q[4],q[5]; f=info[key]; plan['place'].append(dict(b=b,d=f['d'],m=key,p=[round(px,3),.42,round(pz,3)],s=1,sign=f['sign'],w=f['w'],yaw=yaw)); row.append((px,pz,yaw,f['w'],key))
 # --- clutter by the doors, which leaves with the shop -------------------------
@@ -347,8 +353,10 @@ for g in shed_try:
     sheds.append((p[0],p[1],g[3],g))
 BOARDS=[("GOURD VIBES ONLY",ORANGE),("PIG RACES AT NOON",hexc('c9506e')),("CORN MAZE: GOOD LUCK",GREEN),("LETTUCE ENTERTAIN YOU",hexc('3f7f3a')),("HOLD YOUR HORSES",BROWN),("COGS MUST BE THIS TALL TO LEAVE",BLUE),("PLEASE DO NOT TICKLE THE PIGS",hexc('c9506e')),("FAIR TODAY, FAIR TOMORROW",PURPLE),("THIS WAY, THAT WAY",TEAL),("HAYSTACK FOR RENT, NEEDLE INCLUDED",RED)]
 nb=0; feats=['patch','board','stall','sun','pen','bales','silo','orch','stall','mill','hives','patch','board','stall']
-fi=0; mill=0
+fi=0; mill=0; prev_=None
 for g in gaps:
+    if g[0]=='z' and prev_ and prev_[1]==210: fi,nb,mill=68,4,5   # so the gate changes nothing farther along
+    prev_=g
     ax,c,s,yaw,a,b=g; L=b-a; mid=(a+b)/2; p=on(ax,c,mid); shed=next((u for u in sheds if u[3] is g),None)
     slots=[(a,b)] if L<34 else ([(a,mid),(mid,b)] if L<64 else [(a,a+L/3),(a+L/3,b-L/3),(b-L/3,b)])
     if shed:
@@ -403,6 +411,8 @@ for g in gaps:
                 bee(m,T(0,4.6,-2),.6)
 # corn all the way round behind everything
 def cornwall(ax,c,lo,hi,s,depth,h=12.5):
+    if c==210 and hi<500+14: hi=min(hi,483)
+    if c==210 and lo>500-14: lo=max(lo,517)
     k=c+s*depth; n=max(1,round((hi-lo)/13)); 
     for i in range(n):
         a,b=lo+(hi-lo)*i/n,lo+(hi-lo)*(i+1)/n; j=R.uniform(-.8,.8); hh=h*R.uniform(.92,1.08)
@@ -449,6 +459,7 @@ for b,(px,pz,yaw,w,key) in enumerate(row,1):
 lamps=[]
 for ax,c,lo,hi,s in kerbs:
     if ax=='x' and c==-74: continue
+    if lo>=200: continue
     L=hi-lo; n=int((L-16)/46)+1
     for i in range(n):
         t=lo+8+(L-16)*(i/(n-1) if n>1 else .5); p=on(ax,c+s*1.9,t); yaw=run_yaw(ax,s)
@@ -535,6 +546,23 @@ for w in([-75,8,15.3,2,16,13.4],[-75,8,-15.3,2,16,13.4],[-83,8,9.4,18,16,2],[-83
 for k in(-1,1):
     for x_ in(-73.6,-77): ck(-73,k*20).poly([(x_,.0,k*24 if k>0 else k*9.6),(x_,.0,k*9.6 if k>0 else k*24),(x_,13,k*9.6 if k>0 else k*24),(x_,13,k*24 if k>0 else k*9.6)],[(205,212,190)]*2+[(255,255,246)]*2,'corn',uv=[(0,1),(1.1,1),(1.1,.02),(0,.02)],flat=True)
     with put(-71.5,k*14.6,90,.45): balepile(ck(-71.5,k*14.6),[(0,0,0),(.0,1,0)],k+3,3.0)
+# --- the way to Protobot HQ: the fair stops and the building site starts ---------------
+gx,gz=GATE; STEEL=hexc('8d97a6'); HZ=hexc('e6b628')
+for w in([gx+1,8,gz+15.3,2,16,13.4],[gx+1,8,gz-15.3,2,16,13.4],[gx+12,8,gz+9.4,18,16,2],[gx+12,8,gz-9.4,18,16,2],[gx+21,8,gz,2,16,60]): plan['solid'].append(w)
+def stripes(m,w,h,y,z,n):
+    for i in range(n): m.box((-w/2+w*(i+.5)/n,y,z),(w/n,h,.3),[HZ,DARK][i%2])
+for k in(-1,1):
+    p=(gx-5.6,gz+k*14.6)
+    with put(p[0],p[1],-90,.45):                     # striped barriers with a lamp on each end
+        m=ck(*p); stripes(m,6.4,1.0,3.0,0,8); stripes(m,6.4,1.0,1.5,0,8)
+        for a in(-1,1): m.box((a*2.8,1.9,-.25),(.35,3.8,.35),STEEL); m.box((a*2.8,.12,0),(.5,.25,2.6),STEEL); m.ball((a*2.8,4.1,-.2),(.5,.6,.5),ORANGE,9,6)
+    solid(p[0],p[1],2,6.8,6)
+    for i in range(2):
+        q_=(gx-9.0-i*2.2,gz+k*(12.4+i*.6))
+        with put(q_[0],q_[1],0,.45): m=ck(*q_); m.box((0,.1,0),(1.7,.2,1.7),ORANGE); m.lathe([(.68,.2),(.5,1.0),(.36,1.6),(.12,2.5),(0,2.5)],lambda i_,j_:WHITE if i_==1 else ORANGE,12)
+p=(gx-1.5,gz-24.5)
+with put(p[0],p[1],-90,.42): m=ck(*p); board_post(m,11.5,4.6,7.4,HZ,STEEL)
+l=off(p[0],p[1],-90,0,.26); labelw(l[0],.42+7.4,l[1],-90,"HARD HATS OR HARD HEADS ONLY",10.4,3.7,hexc('7a3c12'))
 # --- the country round about -------------------------------------------------------------
 land=Mesh(); cx,cz=25,255
 def ground(x,z): return .0

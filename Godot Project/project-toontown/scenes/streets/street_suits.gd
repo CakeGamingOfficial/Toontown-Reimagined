@@ -44,9 +44,10 @@ const HOOD := {
 	11200: Vector2i(10, 20),
 	12000: Vector2i(10, 20),
 	13000: Vector2i(10, 20),
+	14000: Vector2i(10, 20),
 }
-## Cog HQ zones and the one department that walks there, as an index into
-## DEPTS. HQ suit planners only plan their own department, and invasions stay
+## Cog HQ zones and the one department that walks there, as its row in the Cog
+## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, and invasions stay
 ## on the streets.
 const HQ_DEPT := {
 	10000: 0,
@@ -55,6 +56,7 @@ const HQ_DEPT := {
 	12000: 2,
 	13000: 1,
 	13200: 1,
+	14000: 4,
 }
 ## How many of every hundred Cogs that fly in are Protobots, and how many of every
 ## hundred shops taken over become Protobot buildings. Streets not listed, such as
@@ -132,6 +134,7 @@ const STREETS := {
 	"sellbot_factory_exterior": "res://assets/cog_hq/sellbot_factory_exterior_suits.json",
 	"cashbot_trainyard": "res://assets/cog_hq/cashbot_trainyard_suits.json",
 	"lawbot_courtyard": "res://assets/cog_hq/lawbot_courtyard_suits.json",
+	"protobot_yard": "res://assets/cog_hq/protobot/protobot_yard_suits.json",
 }
 
 var json_path := ""

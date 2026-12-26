@@ -64,6 +64,7 @@ const _ZONE: Dictionary = {
 	"res://scenes/cog_hq/lawbot_cj.tscn": 13000,
 	"res://scenes/cog_hq/lawbot_da_lobby.tscn": 13200,
 	"res://scenes/cog_hq/lawbot_office.tscn": 13300,
+	"res://scenes/cog_hq/protobot_yard.tscn": 14000,
 	"res://scenes/playgrounds/toon_estate.tscn": 16000,
 	"res://scenes/playgrounds/chip_n_dales_minigolf.tscn": 17000,
 	"res://scenes/playgrounds/party_grounds.tscn": 18000,
@@ -83,6 +84,7 @@ const _HOOD: Dictionary = {
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
+	14000: "Protobot HQ",
 	16000: "your house",
 	17000: "Chip 'n Dale's MiniGolf",
 	18000: "Party Grounds",
@@ -135,6 +137,7 @@ const _PLACE: Dictionary = {
 	13400: "Lawbot B Office",
 	13500: "Lawbot C Office",
 	13600: "Lawbot D Office",
+	14000: "Testing Grounds",
 }
 
 const _PLACE_BY_SCENE: Dictionary = {
@@ -211,7 +214,7 @@ static func _tint_for(hood: int) -> Color:
 			return Color(0.8, 0.6, 1.0)
 		9000:
 			return Color(1.0, 0.9, 0.5)
-		10000, 11000, 12000, 13000:
+		10000, 11000, 12000, 13000, 14000:
 			return Color(0.5, 0.5, 0.5)
 		_:
 			return Color(1.0, 0.5, 0.4)
