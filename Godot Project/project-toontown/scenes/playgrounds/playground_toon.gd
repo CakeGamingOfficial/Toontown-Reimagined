@@ -41,6 +41,7 @@ const _HOUSE_EDIT := preload("res://scenes/interiors/house_editor.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _GUEST := preload("res://scenes/estate/estate_guest.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
+const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _QUEST_DIALOG := preload("res://scenes/quests/quest_dialog.gd")
@@ -575,6 +576,7 @@ func _ready() -> void:
 			editor.open_house(self)
 	_TELLER.prepare(get_parent())
 	_HQ.prepare(get_parent())
+	_STREET_CLERK.place(get_parent())
 	_paint_interior()
 	var window := get_tree().root
 	if _BLDG.street_zone(_scene_path()) != 0:
@@ -2314,10 +2316,9 @@ func _glide_fish_camera(weight: float, from: Vector3, at: Vector3, look: Vector3
 
 
 func _try_clerk() -> void:
-	if _body == null or not _PLACES.is_gag_shop(_scene_path()):
-		_clerk_ready = true
+	if _body == null:
 		return
-	var clerk := _nearest_clerk()
+	var clerk := _nearest_clerk() if _PLACES.is_gag_shop(_scene_path()) else _street_clerk()
 	if clerk == null:
 		_clerk_ready = true
 		return
@@ -3090,6 +3091,18 @@ func _nearest_officer() -> Node3D:
 			best_gap = gap
 			best = body
 	return best
+
+
+## The gag seller beside a street's Toon HQ, when the toon is in front of them.
+func _street_clerk() -> Node3D:
+	var clerk := get_tree().get_first_node_in_group(_STREET_CLERK.GROUP) as Node3D
+	if clerk == null or not get_parent().is_ancestor_of(clerk):
+		return null
+	var center := clerk.global_position + _clerk_forward(clerk) * _CLERK_FORWARD
+	var offset := center - _body.global_position
+	if absf(offset.y) > 4.0 or Vector2(offset.x, offset.z).length() > _STREET_CLERK.REACH:
+		return null
+	return clerk
 
 
 func _nearest_clerk() -> Node3D:
