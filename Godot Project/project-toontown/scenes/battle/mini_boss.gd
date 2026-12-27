@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The special move of each facility's boss. The server runs the rules on the
 ## fight's own Cog rows, so everyone sees the same numbers. The Mint Supervisor, the
-## Factory Foreman, the Office Clerk and the Club President have one so far.
+## Factory Foreman, the Office Clerk, the Club President and The Mastermind have one so far.
 ##
 ## Savings: he puts up a shield of coins, and hits use up the coins before his
 ## health. After two rounds he spends what is left to heal every Cog in his row, one
@@ -22,6 +22,12 @@ extends RefCounted
 ## beaten for good, at half health. It gets up before the round is over, so it is still
 ## only paid for once. A Cog that was fired stays gone. If he was lured or frozen that
 ## round he can't swing, and he keeps the ball for the next one.
+##
+## Upgrade: The Mastermind picks a regular Cog and draws up plans for it. If it is still
+## standing at the end of the next round, it becomes a v2.0 with the health it has left.
+## Beating, luring or freezing that Cog stops the upgrade, and then he takes a round off.
+## While he is lured or frozen himself, the upgrade does not move on. It takes a Warden's
+## lab coat to know how, so any Protobot boss who is given one can do it.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 ## The coins, as a share of his full health, for one to four Toons.
@@ -45,6 +51,14 @@ const SWING_SECONDS := 5.4
 const SWING_FROM := 1.2
 const SWUNG_AT := 2.9
 const LANDED_AT := 3.75
+## The rounds of Gags the Toons get before a Cog is upgraded.
+const UPGRADE_ROUNDS := 2
+const UPGRADE_SECONDS := 4.4
+const UPGRADED_AT := 2.2
+const PLANS := Color(0.16, 0.5, 0.86)
+const _PLANS := preload("res://scenes/battle/upgrade_plans.gdshader")
+const _BLUEPRINTS: PackedStringArray = ["You'd look better as a version two!", "I've drawn up some improvements for you.", "Hold still. This will only take two rounds.", "Time to install your next update!"]
+const _FINISHED: PackedStringArray = ["Version two is ready to launch!", "Upgrade complete. I am a genius!", "Now with a spare life included!"]
 const GRASS := Color(0.2, 0.62, 0.28)
 const RED := Color(0.86, 0.1, 0.1)
 ## fight["denied"] is a track, or one of these.
@@ -89,6 +103,79 @@ static func _president(fight: Dictionary) -> Dictionary:
 		if is_president(cog) and int(cog.get("hp", 0)) > 0:
 			return cog
 	return {}
+
+
+static func is_warden(cog: Dictionary) -> bool:
+	return bool(cog.get("boss", false)) and String(cog.get("outfit", "")) == _OUTFITS.WARDEN
+
+
+static func _warden(fight: Dictionary) -> Dictionary:
+	for cog: Dictionary in fight.get("cogs", []):
+		if is_warden(cog) and int(cog.get("hp", 0)) > 0:
+			return cog
+	return {}
+
+
+## The Cog he is working on, if that is still going.
+static func _on_the_bench(fight: Dictionary) -> Dictionary:
+	for cog: Dictionary in fight.get("cogs", []):
+		if int(cog.get("upgrade", 0)) > 0 and int(cog.get("hp", 0)) > 0:
+			return cog
+	return {}
+
+
+static func _draw_plans(fight: Dictionary) -> void:
+	fight.erase("plans")
+	var warden := _warden(fight)
+	if warden.is_empty():
+		for cog: Dictionary in fight.get("cogs", []):
+			cog.erase("upgrade")
+		return
+	if not _on_the_bench(fight).is_empty():
+		return
+	if int(warden.get("building", 0)) != 0:
+		# The Toons got to it first.
+		warden["building"] = 0
+		fight["plans"] = "stopped"
+		return
+	if bool(warden.get("lured", false)) or int(warden.get("frozen", 0)) > 0:
+		return
+	var ready: Array[Dictionary] = []
+	for cog: Dictionary in fight.get("cogs", []):
+		if bool(cog.get("boss", false)) or bool(cog.get("skeleton", false)) or int(cog.get("version", 0)) >= 3 or int(cog.get("revives", 0)) > 0:
+			continue
+		if int(cog.get("hp", 0)) > 0 and not bool(cog.get("lured", false)) and int(cog.get("frozen", 0)) <= 0:
+			ready.append(cog)
+	if ready.is_empty():
+		return
+	var picked := ready[randi() % ready.size()]
+	picked["upgrade"] = UPGRADE_ROUNDS
+	warden["building"] = int(picked.get("id", 0))
+	fight["plans"] = "drawn"
+
+
+static func _build_plans(fight: Dictionary, beats: Array) -> void:
+	var warden := _warden(fight)
+	var cog := _on_the_bench(fight)
+	if warden.is_empty() or cog.is_empty() or bool(warden.get("lured", false)) or bool(warden.get("distracted", false)):
+		return
+	cog["upgrade"] = int(cog["upgrade"]) - 1
+	if int(cog["upgrade"]) > 0:
+		return
+	cog.erase("upgrade")
+	cog["revives"] = 1
+	warden["building"] = 0
+	beats.append({
+		"text": "%s upgraded the %s to v2.0." % [String(warden.get("name", "The Lab Warden")), String(cog.get("name", "Cog"))],
+		"banner": "Upgraded to v2.0! It has a second life!",
+		"kind": "upgraded",
+		"cog": int(warden.get("id", 0)),
+		"toon": 0,
+		"hit": true,
+		"damage": 0,
+		"made": int(cog.get("id", 0)),
+		"said": _FINISHED[randi() % _FINISHED.size()],
+	})
 
 
 ## The first Cog beaten this round, in the order everyone sees it happen.
@@ -231,7 +318,8 @@ static func _give_order(fight: Dictionary) -> void:
 ## The Cog was lured or frozen, so the order is wasted even if it wakes up in time.
 static func waste_order(cog: Dictionary) -> void:
 	cog.erase("overtime")
-	if is_clerk(cog) or is_president(cog):
+	cog.erase("upgrade")
+	if is_clerk(cog) or is_president(cog) or is_warden(cog):
 		cog["distracted"] = true
 
 
@@ -242,7 +330,8 @@ static func on_overtime(fight: Dictionary, cog: Dictionary) -> bool:
 ## Before the Toons pick their gags, so they always see it first.
 static func begin_round(fight: Dictionary) -> void:
 	_give_order(fight)
-	for boss: Dictionary in [_clerk(fight), _president(fight)]:
+	_draw_plans(fight)
+	for boss: Dictionary in [_clerk(fight), _president(fight), _warden(fight)]:
 		if not boss.is_empty():
 			boss["distracted"] = bool(boss.get("lured", false)) or int(boss.get("frozen", 0)) > 0
 			if is_president(boss) and not boss.has("mulligan"):
@@ -273,6 +362,7 @@ static func soak(cog: Dictionary, damage: int) -> int:
 static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_stamp(fight, beats, bags)
 	_swing(fight, beats)
+	_build_plans(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -330,6 +420,16 @@ static func notice(fight: Dictionary) -> String:
 				return "Lured! He can't use his Mulligan!"
 			return "He'll save the first Cog you beat!"
 		return ""
+	var warden := _warden(fight)
+	if not warden.is_empty():
+		var bench := _on_the_bench(fight)
+		if bench.is_empty():
+			return "You stopped the upgrade!" if String(fight.get("plans", "")) == "stopped" else ""
+		if bool(warden.get("lured", false)):
+			return "Lured! His upgrade has to wait!"
+		if int(bench["upgrade"]) >= UPGRADE_ROUNDS:
+			return "Stop the upgrade in 2 rounds!"
+		return "Last chance to stop the upgrade!"
 	for cog: Dictionary in fight.get("cogs", []):
 		if int(cog.get("coins", 0)) <= 0 or int(cog.get("hp", 0)) <= 0:
 			continue
@@ -355,6 +455,13 @@ static func order_line(fight: Dictionary) -> String:
 		if bool(cog.get("overtime", false)):
 			return _ORDERS[(int(fight.get("id", 0)) + int(fight.get("round", 1))) % _ORDERS.size()]
 	return ""
+
+
+## What The Mastermind says when he starts on a Cog.
+static func plans_line(fight: Dictionary) -> String:
+	if String(fight.get("plans", "")) != "drawn":
+		return ""
+	return _BLUEPRINTS[(int(fight.get("id", 0)) + int(fight.get("round", 1))) % _BLUEPRINTS.size()]
 
 
 static func spend_line() -> String:
@@ -489,6 +596,63 @@ static func show_clock(cog: Node3D, on: bool, top: Callable) -> void:
 	for step: int in 6:
 		rattle.tween_property(clock, "rotation:z", 0.2 if step % 2 == 0 else -0.2, 0.05)
 	rattle.tween_property(clock, "rotation:z", 0.0, 0.05)
+
+
+## Blueprint lines climb up the Cog he is upgrading, half way in the first round and all
+## the way in the second. "left" is how many rounds the Toons still have.
+static func show_plans(cog: Node3D, left: int, top: Callable) -> void:
+	var plans := cog.get_node_or_null("UpgradePlans") as MeshInstance3D
+	if left <= 0:
+		if plans != null:
+			plans.name = "UpgradePlansGone"
+			var out := plans.create_tween()
+			out.tween_method(_climb.bind(plans), float(plans.get_meta("reach", 1.0)), 0.0, 0.35)
+			out.tween_callback(plans.queue_free)
+		return
+	if plans == null:
+		plans = MeshInstance3D.new()
+		plans.name = "UpgradePlans"
+		var stands: float = top.call(cog) / maxf(cog.scale.y, 0.05) + 0.3
+		var tube := CylinderMesh.new()
+		tube.top_radius = stands * 0.25
+		tube.bottom_radius = stands * 0.25
+		tube.height = stands
+		tube.radial_segments = 40
+		tube.rings = 1
+		tube.cap_top = false
+		tube.cap_bottom = false
+		var paint := ShaderMaterial.new()
+		paint.shader = _PLANS
+		paint.set_shader_parameter("tall", stands)
+		tube.material = paint
+		plans.mesh = tube
+		plans.position.y = stands * 0.5
+		plans.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cog.add_child(plans)
+	if int(plans.get_meta("left", 0)) == left:
+		return
+	plans.set_meta("left", left)
+	var climb := plans.create_tween()
+	climb.tween_method(_climb.bind(plans), float(plans.get_meta("reach", 0.0)), 0.5 if left >= UPGRADE_ROUNDS else 1.0, 1.4).set_trans(Tween.TRANS_SINE)
+
+
+static func _climb(reach: float, plans: MeshInstance3D) -> void:
+	plans.set_meta("reach", reach)
+	((plans.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("reach", reach)
+
+
+## The finished plans light up and sink into the Cog.
+static func finish_plans(cog: Node3D) -> void:
+	var plans := cog.get_node_or_null("UpgradePlans") as MeshInstance3D
+	if plans == null:
+		return
+	plans.name = "UpgradePlansGone"
+	var paint := (plans.mesh as CylinderMesh).material as ShaderMaterial
+	paint.set_shader_parameter("reach", 1.0)
+	var out := plans.create_tween()
+	out.tween_method(func(bright: float) -> void: paint.set_shader_parameter("flash", bright), 0.0, 1.0, 0.12)
+	out.tween_property(plans, "scale", Vector3(0.05, 1.0, 0.05), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	out.tween_callback(plans.queue_free)
 
 
 ## The golf ball that floats beside him for as long as he has his Mulligan.

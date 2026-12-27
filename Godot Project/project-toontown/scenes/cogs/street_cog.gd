@@ -834,8 +834,18 @@ func match_life(row: Dictionary) -> void:
 		finish_revive()
 	if _version >= 3 and bool(row.get("laser", false)) and not _laser:
 		finish_revive()
+	if int(row.get("revives", 0)) > 0 and _revives == 0 and int(row.get("version", 0)) < 3 and not bool(row.get("skeleton", false)):
+		gain_life()
 	# It may have been hit since, and the fight knows by how much.
 	remove_meta("risen")
+
+
+## The Mastermind made this one a v2.0, so its card says so and it will get back up.
+func gain_life() -> void:
+	_revives = 1
+	_source["revives"] = 1
+	_release_nametag()
+	_add_nametag()
 
 
 ## The Club President used his Mulligan on this one. It gets up as it was before it fell.

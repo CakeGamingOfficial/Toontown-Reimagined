@@ -1123,6 +1123,17 @@ func _apply_beat(beat: Dictionary) -> void:
 		if risen != null and risen.has_method("stand_again"):
 			risen.call("stand_again", int(beat.get("back_hp", 1)), int(beat.get("back_max", 1)))
 		return
+	if String(beat.get("kind", "")) == "upgraded":
+		var made := int(beat.get("made", 0))
+		_shown["u:%d" % made] = 0
+		var better := _cog_node(made) as Node3D
+		if better != null:
+			_MINI.finish_plans(better)
+			better.call("gain_life")
+			_spark(better.global_position + Vector3.UP * _body_height(better) * 0.6)
+		return
+	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
+		_shown["u:%d" % int(beat.get("cog", 0))] = 0
 	if beat.has("overtime") and not bool(beat["overtime"]):
 		_shown["o:%d" % int(beat.get("cog", 0))] = 0
 	var victims: Array = beat.get("victims", [])
@@ -1667,11 +1678,13 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown[cog_key] = int(suit.get("was", suit.get("hp", 0)))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
+			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade_was", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
 		else:
 			_shown[cog_key] = int(suit.get("hp", 0))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
+			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
 
 
@@ -1832,6 +1845,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
 		_show_savings(fight, suit, cog as Node3D)
 		_show_overtime(fight, suit, cog as Node3D)
+		_show_upgrade(fight, suit, cog as Node3D)
 		if _MINI.is_president(suit) and cog is Node3D:
 			_MINI.show_ball(cog as Node3D, _has_mulligan(int(suit.get("id", 0))) and not (cog as Node3D).has_meta("swinging"))
 
@@ -1884,6 +1898,47 @@ func _show_overtime(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 	var pointing := float(Time.get_ticks_msec() - _ordered_at) / 1000.0
 	if pointing < _MINI.POINTING and cog.has_method("begin_react"):
 		cog.call("begin_react", "finger-wag", pointing)
+
+
+## The blueprint on the Cog he is upgrading, and The Mastermind choosing it.
+func _show_upgrade(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
+	if cog == null:
+		return
+	_MINI.show_plans(cog, _upgrading(fight, int(suit.get("id", 0))), _body_height)
+	if not _MINI.is_warden(suit) or String(fight.get("state", "")) != "input" or _movie_playing():
+		return
+	var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if _saver_spoke != token:
+		_saver_spoke = token
+		var said := _MINI.plans_line(fight) if int(suit.get("hp", 0)) > 0 else ""
+		if said != "":
+			_ordered_at = Time.get_ticks_msec()
+			cog.set_meta("chat_line", said)
+			cog.set_meta("chat_until", _ordered_at + 5000)
+			if _mine(fight):
+				ToonSpeech.cog(said)
+	var pointing := float(Time.get_ticks_msec() - _ordered_at) / 1000.0
+	if pointing < _MINI.POINTING and cog.has_method("begin_react"):
+		cog.call("begin_react", "finger-wag", pointing)
+
+
+## How many rounds are left to stop the upgrade on this Cog, or 0 when there is none.
+## The Mastermind has three lives, so his plans only go when the last one does.
+func _upgrading(fight: Dictionary, cog_id: int) -> int:
+	if int(_shown.get("c:%d" % cog_id, 0)) <= 0:
+		return 0
+	for other: Dictionary in fight.get("cogs", []):
+		if _MINI.is_warden(other) and (int(other.get("hp", 0)) > 0 or int(_shown.get("c:%d" % int(other.get("id", 0)), 0)) > 0):
+			return int(_shown.get("u:%d" % cog_id, 0))
+	return 0
+
+
+func _spark(at: Vector3) -> void:
+	var puff: CPUParticles3D = _LAB.sparks(Color(0.4, 0.85, 1.0), 48, 9.0)
+	add_child(puff)
+	puff.global_position = at
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
 
 
 func _has_mulligan(cog_id: int) -> bool:
@@ -1971,6 +2026,7 @@ func _place_cog_cards(rows: Array) -> void:
 			var coins := int(_shown.get("s:%d" % cog_id, 0))
 			(card.get_node("Coins") as Label).text = "+%d Coins" % coins if coins > 0 else ""
 			(card.get_node("Mulligan") as Control).visible = _has_mulligan(cog_id)
+			(card.get_node("Upgrading") as Control).visible = _upgrading(fight, cog_id) > 0
 			(card.get_node("Overtime") as Control).visible = _on_overtime(fight, cog_id)
 			(card.get_node("Hp") as Label).visible = numbers
 			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
@@ -2084,6 +2140,11 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	mulligan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(mulligan, _MINI.GRASS, 18, Color(1.0, 1.0, 1.0), 5)
 	card.add_child(mulligan)
+	var upgrading := mulligan.duplicate() as Label
+	upgrading.name = "Upgrading"
+	upgrading.text = "Upgrading!"
+	ToonGui.style_label(upgrading, _MINI.PLANS, 18, Color(1.0, 1.0, 1.0), 5)
+	card.add_child(upgrading)
 	var overtime := Control.new()
 	overtime.name = "Overtime"
 	overtime.mouse_filter = Control.MOUSE_FILTER_IGNORE

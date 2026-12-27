@@ -8,6 +8,7 @@ const SUPERVISOR := "supervisor"
 const FOREMAN := "foreman"
 const CLERK := "clerk"
 const PRESIDENT := "president"
+const WARDEN := "warden"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -27,6 +28,11 @@ const _CLOTH: Dictionary = {
 	PRESIDENT: {
 		"torso": "res://assets/cogs/cloth/president_blazer.png",
 		"arms": "res://assets/cogs/cloth/president_sleeve.png",
+	},
+	WARDEN: {
+		"torso": "res://assets/cogs/cloth/warden_coat.png",
+		"arms": "res://assets/cogs/cloth/warden_sleeve.png",
+		"legs": "res://assets/cogs/cloth/warden_leg.png",
 	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
@@ -70,6 +76,12 @@ const _GOLF_CAP: Dictionary = {
 	"tbc": [1.42, 6.0, 1.7, 0.72, 0.36],
 }
 const _PLAID := "res://assets/cogs/cloth/president_plaid.png"
+## Where the goggles sit: how far out and how high each eye is on the head joint, how far
+## forward the glass is, how big it is, and where the strap ends beside the ear.
+const _GOGGLES: Dictionary = {
+	"mt": [0.325, 0.965, 1.0, 0.27, Vector3(0.84, 0.36, 0.965)],
+}
+const RUBBER := Color(0.3, 0.82, 0.78)
 const HAT_YELLOW := Color(1.0, 0.8, 0.08)
 
 
@@ -89,6 +101,10 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 	if outfit == PRESIDENT:
 		_add_golf_cap(actor, code)
 		_add_glove(actor)
+	if outfit == WARDEN:
+		_add_goggles(actor, code)
+		_add_keys(actor)
+		_add_rubber_gloves(actor)
 	if outfit != SUPERVISOR:
 		return
 	var head := actor.find_child("joint_head", true, false) as Node3D
@@ -164,6 +180,146 @@ static func _add_glove(actor: Node3D) -> void:
 	var glove := hands.get_surface_override_material(0) as ShaderMaterial
 	if glove != null and glove != hands.get_surface_override_material(1):
 		glove.set_shader_parameter("albedo_color", Color(1.0, 1.0, 1.0))
+
+
+static func _add_rubber_gloves(actor: Node3D) -> void:
+	var hands := actor.find_child("hands", true, false) as MeshInstance3D
+	if hands == null or hands.mesh == null:
+		return
+	for index: int in hands.mesh.get_surface_count():
+		var glove := hands.get_surface_override_material(index) as ShaderMaterial
+		if glove != null:
+			glove.set_shader_parameter("albedo_color", RUBBER)
+
+
+## On a head joint +Y is forward and +Z is up.
+static func _add_goggles(actor: Node3D, code: String) -> void:
+	var head := actor.find_child("joint_head", true, false) as Node3D
+	if head == null or not _GOGGLES.has(code) or head.has_node("OutfitGoggles"):
+		return
+	var at: Array = _GOGGLES[code]
+	var size := float(at[3])
+	var ear: Vector3 = at[4]
+	var goggles := Node3D.new()
+	goggles.name = "OutfitGoggles"
+	head.add_child(goggles)
+	var frame := _paint(Color(0.93, 0.66, 0.2))
+	var rubber := _paint(Color(0.13, 0.13, 0.16))
+	var glass := StandardMaterial3D.new()
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.45, 1.0, 0.75, 0.16)
+	var shine := StandardMaterial3D.new()
+	shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shine.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shine.albedo_color = Color(1.0, 1.0, 1.0, 0.7)
+	for side: float in [-1.0, 1.0]:
+		var eye := Node3D.new()
+		eye.position = Vector3(float(at[0]) * side, float(at[2]), float(at[1]))
+		goggles.add_child(eye)
+		_ring_part(eye, size, size + 0.07, 0.0, frame)
+		# A soft cup runs from the frame back to the face.
+		var cup := CylinderMesh.new()
+		cup.top_radius = size + 0.035
+		cup.bottom_radius = size + 0.05
+		cup.height = 0.3
+		cup.radial_segments = 28
+		cup.rings = 0
+		cup.cap_top = false
+		cup.cap_bottom = false
+		_solid(eye, cup, -0.16, rubber)
+		var pane := CylinderMesh.new()
+		pane.top_radius = size
+		pane.bottom_radius = size
+		pane.height = 0.01
+		pane.radial_segments = 28
+		pane.rings = 0
+		_solid(eye, pane, 0.0, glass)
+		for streak: int in 2:
+			var card := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(size * (0.14 if streak == 0 else 0.07), 0.004, size * 0.62)
+			box.material = shine
+			card.mesh = box
+			card.position = Vector3(size * (0.42 - 0.24 * float(streak)), 0.012, size * 0.34)
+			card.rotation.y = 0.7
+			eye.add_child(card)
+		# The strap goes from the frame to the ear.
+		var from := Vector3(side * (float(at[0]) + size * 0.95), float(at[2]) - 0.14, float(at[1]))
+		var to := Vector3(ear.x * side, ear.y, ear.z)
+		var strap := SurfaceTool.new()
+		strap.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var half := Vector3(0.0, 0.0, 0.085)
+		_four(strap, from - half, to - half, to + half, from + half)
+		_part(goggles, strap, rubber)
+	var bridge := MeshInstance3D.new()
+	var bar := BoxMesh.new()
+	bar.size = Vector3(maxf(float(at[0]) * 2.0 - size * 2.0, 0.05), 0.09, 0.1)
+	bar.material = frame
+	bridge.mesh = bar
+	bridge.position = Vector3(0.0, float(at[2]) + 0.03, float(at[1]) + size * 0.3)
+	goggles.add_child(bridge)
+
+
+static func _ring_part(host: Node3D, inner: float, outer: float, high: float, paint: Material) -> void:
+	var shape := TorusMesh.new()
+	shape.inner_radius = inner
+	shape.outer_radius = outer
+	shape.rings = 28
+	shape.ring_segments = 10
+	_solid(host, shape, high, paint)
+
+
+## A big ring of keys, hooked on the front of his coat. A standing Cog faces along -Z.
+static func _add_keys(actor: Node3D) -> void:
+	var badge := actor.find_child("joint_attachMeter", true, false) as Node3D
+	var torso := actor.find_child("torso", true, false) as Node3D
+	if badge == null or torso == null or badge.has_node("OutfitKeys"):
+		return
+	var front := _triangles(torso, actor)
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for corner: Vector3 in front:
+		low = low.min(corner)
+		high = high.max(corner)
+	var tall := high.y - low.y
+	var from := Vector3((low.x + high.x) * 0.5 + tall * 0.115, low.y + tall * 0.44, low.z - 2.0)
+	var best := INF
+	for step: int in range(0, front.size(), 3):
+		var met: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.BACK, front[step], front[step + 1], front[step + 2])
+		if met is Vector3:
+			best = minf(best, (met as Vector3).z)
+	if best == INF:
+		return
+	var keys := Node3D.new()
+	keys.name = "OutfitKeys"
+	badge.add_child(keys)
+	keys.transform = _within(badge, actor).affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * tall * 0.32), Vector3(from.x, from.y, best - tall * 0.03))
+	var steel := _paint(Color(0.72, 0.75, 0.8))
+	var ring := Node3D.new()
+	ring.rotation.x = PI * 0.5
+	ring.position.y = -0.24
+	keys.add_child(ring)
+	_ring_part(ring, 0.21, 0.27, 0.0, steel)
+	var metals: Array[Color] = [GOLD, Color(0.8, 0.83, 0.88), Color(0.78, 0.44, 0.24), GOLD]
+	for index: int in metals.size():
+		var key := Node3D.new()
+		var turn := -0.62 + 0.41 * float(index)
+		key.position = Vector3(sin(turn) * 0.24, -0.24 - cos(turn) * 0.24, -0.03 * float(index % 2))
+		key.rotation.z = turn * 0.75
+		keys.add_child(key)
+		var metal := _paint(metals[index])
+		var bow := Node3D.new()
+		bow.rotation.x = PI * 0.5
+		bow.position.y = -0.06
+		key.add_child(bow)
+		_ring_part(bow, 0.055, 0.125, 0.0, metal)
+		_block_part(key, Vector3(0.055, 0.5, 0.05), -0.4, metal)
+		for tooth: int in 2:
+			var bit := Node3D.new()
+			bit.position.x = 0.065
+			key.add_child(bit)
+			_block_part(bit, Vector3(0.1, 0.055, 0.05), -0.49 - 0.11 * float(tooth), metal)
 
 
 static func _add_golf_cap(actor: Node3D, code: String) -> void:

@@ -955,6 +955,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["was"] = int(body.get("hp", 0))
 		body["coins_was"] = int(body.get("coins", 0))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
+		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
 		body.erase("killed_track")
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
@@ -1061,6 +1062,7 @@ func _apply_prototype(fight: Dictionary, choice: Dictionary, beats: Array) -> vo
 		suit["frozen"] = _LAB.FROZEN_TURNS
 		_MINI.waste_order(suit)
 		beat["overtime"] = false
+		beat["upgrade"] = 0
 		beat["banner"] = "Freeze Ray! It misses two turns!"
 	else:
 		fight["overclock"] = true
@@ -2327,6 +2329,8 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
 	if bool(cog.get("overtime_was", false)):
 		beat["overtime"] = bool(cog.get("overtime", false))
+	if int(cog.get("upgrade_was", 0)) > 0:
+		beat["upgrade"] = int(cog.get("upgrade", 0))
 	return beat
 
 

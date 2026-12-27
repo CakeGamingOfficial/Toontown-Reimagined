@@ -78,6 +78,8 @@ static func roll(toons: int, which: int = 0) -> Array:
 			var suit := _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})
 			if boss or [cell, index] in _THIRD[clampi(which, 0, _THIRD.size() - 1)]:
 				StreetSuits.dress_v3(suit)
+			if boss and which == _TUBE_PLACE:
+				suit["outfit"] = preload("res://scenes/cogs/cog_outfits.gd").WARDEN
 			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": suit})
 	if which == _TUBE_PLACE:
 		var spares: Array[Dictionary] = protobots.filter(func(row: Dictionary) -> bool: return int(row.get("type", 1)) >= 4 and row != _MASTERMIND)

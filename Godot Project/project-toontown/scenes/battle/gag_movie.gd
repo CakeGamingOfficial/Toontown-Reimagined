@@ -172,6 +172,8 @@ const _SHOTS: Dictionary = {
 	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
 	# Far enough back for the Club President, his ball and the Cog it lands on.
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
+	# The Mastermind is twice as tall as the Cogs he upgrades.
+	"bench": {"rel": false, "x": -3.0, "y": -21.0, "z": 10.5, "look": 7.8, "along": 5.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -242,6 +244,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _MINI.DENY_SECONDS
 	if kind == "mulligan":
 		return _MINI.SWING_SECONDS
+	if kind == "upgraded":
+		return _MINI.UPGRADE_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1456,6 +1460,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
 	elif kind == "mulligan":
 		await _mulligan(lead, _first_cog(marks), still, contact)
+	elif kind == "upgraded":
+		await _upgraded(lead, _first_cog(marks), still, contact)
 	elif kind == "denied":
 		await _denied(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
@@ -1639,6 +1645,24 @@ func _mulligan(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable
 	)
 	if is_instance_valid(cog):
 		cog.remove_meta("swinging")
+
+
+## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
+func _upgraded(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var gate := {}
+	if _live(cog):
+		var said := String(lead.get("said", ""))
+		cog.set_meta("chat_line", said)
+		cog.set_meta("chat_until", Time.get_ticks_msec() + int(_MINI.UPGRADE_SECONDS * 1000.0))
+		ToonSpeech.cog(said)
+	await _run(_MINI.UPGRADE_SECONDS, still, func(elapsed: float) -> void:
+		if _live(cog):
+			_react_one(cog, "magic1", elapsed)
+		_once("upgrade-hum", elapsed, 0.6, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+		_once("upgrade-done", elapsed, _MINI.UPGRADED_AT, "res://assets/cog_hq/audio/CHQ_FACT_door_unlock.ogg")
+		if elapsed >= _MINI.UPGRADED_AT and _latch(gate, "made"):
+			contact.call()
+	)
 
 
 func _prototype_sparks(at: Vector3, ink: Color) -> void:
@@ -5340,6 +5364,10 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	if kind == "mulligan":
 		_assign_shot(true, "tee", "battle")
 		_assign_shot(false, "tee", "battle")
+		return
+	if kind == "upgraded":
+		_assign_shot(true, "bench", "battle")
+		_assign_shot(false, "bench", "battle")
 		return
 	if kind == "savings":
 		_assign_shot(true, "cog_row", "battle")
