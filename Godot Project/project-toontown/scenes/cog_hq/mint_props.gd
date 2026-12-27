@@ -6,20 +6,15 @@ extends Node
 const _FLOORS := preload("res://scenes/cog_hq/mint_floor.gd")
 const _MOTION := "res://assets/cog_hq/facility_motion.json"
 const _GOON := "res://assets/cog_hq/goon.glb"
-const _WALK := "res://assets/cog_hq/goon_walk.json"
-## GoonGlobals.ANIM_WALK_RATE. The clip plays at velocity / (rate * scale).
-const _WALK_RATE := 2.8
 const _SMALL := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
 const _MED := "res://assets/cog_hq/audio/CHQ_FACT_stomper_med.ogg"
 const _LARGE := "res://assets/cog_hq/audio/CHQ_FACT_stomper_large.ogg"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
+const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
-
-static var _walk: Dictionary = {}
-static var _walk_joints: Dictionary = {}
 
 var _time := 0.0
 var _leaving := false
@@ -34,6 +29,7 @@ var _belts: Array[Dictionary] = []
 var _platforms: Array[Dictionary] = []
 var _mixers: Array[Dictionary] = []
 var _goons: Array[Dictionary] = []
+var _look := _LOOK.new()
 var _motion: Dictionary = {}
 
 
@@ -246,13 +242,10 @@ func _goons_from(host: Node) -> void:
 		var yaw := deg_to_rad(float(spec.get("yaw", 0.0)))
 		root.rotation.y = yaw
 		var mesh := packed.instantiate() as Node3D
-		var bones: Array = []
 		if mesh != null:
 			mesh.name = "Goon"
 			root.add_child(mesh)
-			mesh.scale = Vector3.ONE * float(spec.get("scale", 1.0))
-			_load_walk()
-			_bind_walk(mesh, bones)
+			_LOOK.stand(mesh, false, float(spec.get("scale", 1.0)))
 		var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
 		var goon_id := int(spec.get("id", 0))
 		var points := _route(root.global_position, yaw, goon_id)
@@ -261,6 +254,7 @@ func _goons_from(host: Node) -> void:
 		_goons.append({
 			"id": goon_id,
 			"root": root,
+			"mesh": mesh,
 			"basis": root.global_transform.basis,
 			"forward": forward,
 			"home": forward,
@@ -275,8 +269,6 @@ func _goons_from(host: Node) -> void:
 			"index": 0,
 			"wait": 0.0,
 			"stun": 0.0,
-			"bones": bones,
-			"cycle": 0.0,
 		})
 
 
@@ -636,7 +628,7 @@ func _mixers_from(host: Node) -> void:
 			if not (item is Dictionary):
 				continue
 			var spec: Dictionary = item
-			var model := _find_named(child, "mixer-%s" % spec.get("id", 0))
+			var model := _find_named(child, "mixer-%d" % int(spec.get("id", 0)))
 			if model == null:
 				continue
 			var offset: Array = spec.get("offset", [])
@@ -832,79 +824,9 @@ func _shown_goon(point: Vector3) -> bool:
 	return bool(floor.call("shows_at", point))
 
 
-func _load_walk() -> void:
-	if not _walk_joints.is_empty() or not FileAccess.file_exists(_WALK):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_WALK))
-	if not (parsed is Dictionary):
-		return
-	_walk = parsed
-	var joints: Dictionary = (parsed as Dictionary).get("joints", {})
-	for name in joints.keys():
-		var frames: Array = joints[name]
-		var poses: Array = []
-		for frame in frames:
-			if frame is Array:
-				poses.append(_joint_pose(frame))
-		_walk_joints[String(name)] = poses
-
-
-func _bind_walk(node: Node, bones: Array) -> void:
-	if node is Node3D:
-		var poses: Array = _walk_joints.get(String(node.name), [])
-		if not poses.is_empty():
-			bones.append({
-				"node": node,
-				"rest": (node as Node3D).transform,
-				"poses": poses,
-			})
-	for child in node.get_children():
-		_bind_walk(child, bones)
-
-
 func _pose_goon(item: Dictionary, moving: bool, delta: float) -> void:
-	var bones: Array = item.get("bones", [])
-	if bones.is_empty():
-		return
-	var frame := 0
 	if moving:
-		var scale := maxf(float(item.get("scale", 1.0)), 0.01)
-		var fps := float(_walk.get("fps", 48.0))
-		item["cycle"] = float(item.get("cycle", 0.0)) + delta * fps * float(item.get("speed", 0.0)) / (_WALK_RATE * scale)
-		var count := 1
-		var sample: Array = (bones[0] as Dictionary).get("poses", [])
-		count = maxi(sample.size(), 1)
-		frame = posmod(int(floor(float(item["cycle"]))), count)
-	for bone in bones:
-		if not (bone is Dictionary):
-			continue
-		var record: Dictionary = bone
-		var joint: Node3D = record.get("node")
-		if joint == null or not is_instance_valid(joint):
-			continue
-		if not moving:
-			joint.transform = record.get("rest", Transform3D.IDENTITY)
-			continue
-		var poses: Array = record.get("poses", [])
-		if frame >= 0 and frame < poses.size() and poses[frame] is Transform3D:
-			joint.transform = poses[frame]
-
-
-static func _joint_pose(cells: Array) -> Transform3D:
-	if cells.size() < 16:
-		return Transform3D.IDENTITY
-	var x := Vector3(float(cells[0]), float(cells[1]), float(cells[2]))
-	var y := Vector3(float(cells[4]), float(cells[5]), float(cells[6]))
-	var z := Vector3(float(cells[8]), float(cells[9]), float(cells[10]))
-	var origin := Vector3(float(cells[12]), float(cells[13]), float(cells[14]))
-	var sx := x.length()
-	var sy := y.length()
-	var sz := z.length()
-	if sx < 0.05 or sy < 0.05 or sz < 0.05:
-		return Transform3D(Basis(x, y, z), origin)
-	var basis := Basis(x / sx, y / sy, z / sz)
-	basis = basis.orthonormalized().scaled(Vector3(sx, sy, sz))
-	return Transform3D(basis, origin)
+		_look.walk(item.get("mesh"), float(item["speed"]), float(item["scale"]), delta)
 
 
 func _shout() -> void:

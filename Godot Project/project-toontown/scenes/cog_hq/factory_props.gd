@@ -16,6 +16,7 @@ const _LARGE := "res://assets/cog_hq/audio/CHQ_FACT_stomper_large.ogg"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
+const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
@@ -43,6 +44,7 @@ var _mixers: Array[Dictionary] = []
 var _views: Array[Dictionary] = []
 var _grid: Node3D
 var _goon_scene: PackedScene
+var _look := _LOOK.new()
 var _motion: Dictionary = {}
 var _remote: Dictionary = {}
 var _pushing: Dictionary = {}
@@ -85,6 +87,8 @@ static func place(host: Node) -> void:
 func _ready() -> void:
 	process_priority = 20
 	_levels.clear()
+	# Everyone in the group sees the lifts and stompers in the same place.
+	_time = fposmod(ToonNet.now(), 3600.0)
 	var host := get_parent()
 	if host == null:
 		return
@@ -107,7 +111,7 @@ func _physics_process(delta: float) -> void:
 	_move_stompers(body, busy)
 	_move_mixers(body, delta, busy)
 	_spin_gears(delta, body, busy)
-	_move_lifts()
+	_move_lifts(body)
 	if body != null and not busy:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
@@ -144,7 +148,7 @@ func _read(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "stomper-%s" % spec.get("id", 0))
+		var root := _node(found, "stomper-%d" % int(spec.get("id", 0)))
 		var head := _model(root)
 		if head == null:
 			continue
@@ -166,13 +170,15 @@ func _read(found: Dictionary) -> void:
 			"from": head.position.y,
 			"age": 0.0,
 			"last": 0.0,
+			"foot": _foot(head),
+			"solid": _make_solid(root),
 			"voice": _stomp_voice(head, float(spec.get("range", 0.0))),
 		})
 	for item in data.get("gears", []):
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "gear-%s" % spec.get("id", 0))
+		var root := _node(found, "gear-%d" % int(spec.get("id", 0)))
 		var mesh := _gear_disc(root)
 		if mesh == null:
 			continue
@@ -187,12 +193,13 @@ func _read(found: Dictionary) -> void:
 			continue
 		var spec: Dictionary = item
 		var kind := String(spec.get("kind", ""))
-		var root := _node(found, "%s-%s" % [kind, spec.get("id", 0)])
+		var root := _node(found, "%s-%d" % [kind, int(spec.get("id", 0))])
 		if root == null:
 			continue
 		var track := _LABEL.track_for(int(spec.get("id", 0)), spec.get("track", 0))
 		var level := int(spec.get("level", 0))
 		_LABEL.dress(root, kind, track, level)
+		_make_solid(root)
 		_barrels.append({
 			"id": int(spec.get("id", 0)),
 			"root": root,
@@ -205,12 +212,14 @@ func _read(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "lift-%s" % spec.get("id", 0))
+		var root := _node(found, "lift-%d" % int(spec.get("id", 0)))
 		var mesh := _model(root)
 		if mesh == null:
 			continue
 		var finish: Array = spec.get("end", [0.0, 0.0, 0.0])
+		_make_solid(root)
 		_lifts.append({
+			"foot": _foot(mesh),
 			"mesh": mesh,
 			"rest": mesh.position,
 			"rise": float(finish[2]) if finish.size() > 2 else 0.0,
@@ -221,7 +230,7 @@ func _read(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "conveyorBelt-%s" % spec.get("id", 0))
+		var root := _node(found, "conveyorBelt-%d" % int(spec.get("id", 0)))
 		if root == null:
 			continue
 		_belts.append({
@@ -233,10 +242,13 @@ func _read(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "crate-%s" % spec.get("id", 0))
+		var root := _node(found, "crate-%d" % int(spec.get("id", 0)))
 		if root == null:
 			continue
+		var solid := _make_solid(root)
 		_crates.append({
+			"half": _foot(root).size * 0.5,
+			"solid": solid,
 			"id": int(spec.get("id", 0)),
 			"root": root,
 			"home": root.global_position,
@@ -247,7 +259,7 @@ func _read(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var root := _node(found, "goon-%s" % spec.get("id", 0))
+		var root := _node(found, "goon-%d" % int(spec.get("id", 0)))
 		if root == null or _goon_scene == null:
 			continue
 		var mesh := _goon_scene.instantiate() as Node3D
@@ -255,7 +267,8 @@ func _read(found: Dictionary) -> void:
 			continue
 		mesh.name = "Goon"
 		root.add_child(mesh)
-		mesh.scale = Vector3.ONE * float(spec.get("scale", 1.0))
+		# The map already gives the holder the Goon's scale.
+		_LOOK.stand(mesh, true, 1.0)
 		var forward := root.global_transform.basis.y
 		forward.y = 0.0
 		if forward.length_squared() < 0.0001:
@@ -272,6 +285,7 @@ func _read(found: Dictionary) -> void:
 		_goons.append({
 			"id": goon_id,
 			"root": root,
+			"mesh": mesh,
 			"basis": root.global_transform.basis,
 			"forward": forward,
 			"home": forward,
@@ -292,6 +306,65 @@ func _read(found: Dictionary) -> void:
 	_lay_floors(found)
 	_take_views(found)
 	_arm_clips()
+
+
+## A thing that moves gets a solid of its own, which moves along with it.
+func _make_solid(root: Node) -> Array[CollisionShape3D]:
+	var shapes: Array[CollisionShape3D] = []
+	for child in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
+			continue
+		var paint := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+		if paint != null and paint.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var shape := mesh.mesh.create_trimesh_shape()
+		if shape == null:
+			continue
+		shape.backface_collision = true
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		var body := StaticBody3D.new()
+		body.name = "Solid"
+		body.add_child(collision)
+		mesh.add_child(body)
+		shapes.append(collision)
+	return shapes
+
+
+## The space a thing fills, measured from the thing itself but along the world's axes.
+func _foot(thing: Node3D) -> AABB:
+	var space := AABB()
+	var first := true
+	for child in [thing] + thing.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		var box := (mesh.global_transform * mesh.get_aabb()).abs()
+		box.position -= thing.global_position
+		space = box if first else space.merge(box)
+		first = false
+	return space
+
+
+## True when a toon stands on it.
+func _stood_on(thing: Node3D, foot: AABB, body: Node3D) -> bool:
+	var from := body.global_position - thing.global_position - foot.position
+	return from.x > 0.0 and from.x < foot.size.x and from.z > 0.0 and from.z < foot.size.z and from.y > foot.size.y - 1.0 and from.y < foot.size.y + 3.0
+
+
+## True when a stomper is over the toon, up to a toon's width past its edge.
+func _is_under(head: Node3D, foot: AABB, body: Node3D, edge: float) -> bool:
+	var from := body.global_position - head.global_position - foot.position
+	return from.x > -edge and from.x < foot.size.x + edge and from.z > -edge and from.z < foot.size.z + edge and from.y > -6.0 and from.y < foot.size.y
+
+
+func _take_away(root: Node3D) -> void:
+	root.visible = false
+	for child in root.find_children("Solid*", "StaticBody3D", true, false):
+		child.set_meta("gone", true)
+		for shape in child.get_children():
+			(shape as CollisionShape3D).set_deferred("disabled", true)
 
 
 ## DistributedStomperAI.reactToSwitch. MotionSwitched stays raised until its button.
@@ -336,6 +409,7 @@ func _move_stompers(body: Node3D, busy: bool) -> void:
 			along = 1.0 - (t - _TURN) / (1.0 - _TURN)
 		var rest: Vector3 = item["rest"]
 		head.position = Vector3(rest.x, rest.y + span * (1.0 - along), rest.z)
+		_let_out(item, head, body)
 		var last := float(item["last"])
 		item["last"] = t
 		var slammed := last < _TURN and t >= _TURN
@@ -347,7 +421,7 @@ func _move_stompers(body: Node3D, busy: bool) -> void:
 		_crush_goons(head.global_position)
 		if busy or body == null:
 			continue
-		if body.global_position.distance_to(head.global_position) <= 3.0:
+		if _is_under(head, item["foot"], body, 0.5):
 			_hurt(int(item["damage"]), "stomp-%s" % item["id"])
 
 
@@ -375,11 +449,24 @@ func _move_switch(item: Dictionary, head: Node3D, body: Node3D, busy: bool) -> v
 	elif pose == "down":
 		y = down
 	head.position = Vector3(rest.x, y, rest.z)
+	_let_out(item, head, body)
 	if not arrived:
 		return
 	_crush_cell(item, head)
-	if not busy and body != null and body.global_position.distance_to(head.global_position) <= 3.0:
+	if not busy and body != null and _is_under(head, item["foot"], body, 0.5):
 		_hurt(int(item["damage"]), "stomp-%s" % item["id"])
+
+
+## A stomper that comes down on a toon lets it walk out instead of trapping it.
+func _let_out(item: Dictionary, head: Node3D, body: Node3D) -> void:
+	if body == null:
+		return
+	var free := _is_under(head, item["foot"], body, 0.9)
+	if free == bool(item.get("free", false)):
+		return
+	item["free"] = free
+	for shape: CollisionShape3D in item["solid"]:
+		shape.disabled = free
 
 
 func _crush_under(head: Node3D) -> void:
@@ -567,7 +654,7 @@ func _spin_gears(delta: float, body: Node3D, busy: bool) -> void:
 			_hurt(3, "gear-%s" % item["id"])
 
 
-func _move_lifts() -> void:
+func _move_lifts(body: Node3D) -> void:
 	for item in _lifts:
 		var mesh: Node3D = item["mesh"]
 		if mesh == null:
@@ -586,7 +673,11 @@ func _move_lifts() -> void:
 		else:
 			along = 1.0 - (t - span - wait) / duration
 		var rest: Vector3 = item["rest"]
+		var before := mesh.global_position
+		var stood := body != null and _stood_on(mesh, item["foot"], body)
 		mesh.position = rest + Vector3(0.0, 0.0, float(item["rise"]) * along)
+		if stood:
+			body.global_position += mesh.global_position - before
 
 
 func _ride_belts(body: CharacterBody3D, delta: float) -> void:
@@ -616,11 +707,19 @@ func _push_crates(body: CharacterBody3D, delta: float) -> void:
 			continue
 		var ent := int(item.get("id", 0))
 		var home: Vector3 = item["home"]
+		# Walking into one side pushes it straight away from the toon.
 		var away := body.global_position - root.global_position
-		away.y = 0.0
-		if away.length() > 1.6 or away.length() < 0.05:
+		var half: Vector3 = item["half"]
+		if not body.is_on_wall() or away.y > half.y * 1.5 or away.y < -2.0:
 			continue
-		var step := -away.normalized() * 2.5 * delta
+		var side := Vector3.ZERO
+		if absf(away.x) < half.x + 1.5 and absf(away.z) < half.z:
+			side = Vector3(signf(away.x), 0.0, 0.0)
+		elif absf(away.z) < half.z + 1.5 and absf(away.x) < half.x:
+			side = Vector3(0.0, 0.0, signf(away.z))
+		if side == Vector3.ZERO or body.get_wall_normal().dot(side) < 0.7 or _blocked(item, -side):
+			continue
+		var step := -side * 2.5 * delta
 		var next := root.global_position + step
 		next.y = root.global_position.y
 		var moved := next - home
@@ -641,6 +740,16 @@ func _push_crates(body: CharacterBody3D, delta: float) -> void:
 		})
 
 
+func _blocked(item: Dictionary, way: Vector3) -> bool:
+	var root: Node3D = item["root"]
+	var half: Vector3 = item["half"]
+	var from := root.global_position + Vector3.UP * half.y
+	var query := PhysicsRayQueryParameters3D.create(from, from + way * (absf(way.dot(half)) + 0.3), 1)
+	for shape: CollisionShape3D in item["solid"]:
+		query.exclude += [(shape.get_parent() as CollisionObject3D).get_rid()]
+	return not _body().get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
 func _grab_barrels(body: CharacterBody3D) -> void:
 	for item in _barrels:
 		var root: Node3D = item["root"]
@@ -649,7 +758,8 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 		var key := int(item["id"])
 		if bool(_taken.get(key, false)):
 			continue
-		if body.global_position.distance_to(root.global_position) > 2.2:
+		var near := body.global_position - root.global_position
+		if Vector2(near.x, near.z).length() > 4.0 or absf(near.y) > 4.0:
 			continue
 		var kind := String(item["kind"])
 		var grab := int(item["grab"])
@@ -678,13 +788,13 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 		else:
 			continue
 		_taken[key] = true
-		root.visible = false
+		_take_away(root)
 		ToonNet.factory_act("barrel", {"id": key, "district": ToonNet.district_id()})
 
 
 func _move_goons(body: Node3D, delta: float) -> void:
 	if not _driving():
-		_show_remote_goons(body)
+		_show_remote_goons(body, delta)
 		return
 	for item in _goons:
 		var root: Node3D = item["root"]
@@ -734,6 +844,8 @@ func _move_goons(body: Node3D, delta: float) -> void:
 		var base: Vector3 = item["forward"]
 		var angle := base.signed_angle_to(face, Vector3.UP)
 		root.global_transform = Transform3D(Basis(Vector3.UP, angle) * origin, root.global_position)
+		if speed > 0.0:
+			_step(item, delta)
 	_report_goons(delta)
 
 
@@ -743,7 +855,7 @@ func _crush_goons(where: Vector3) -> void:
 	var kept: Array[Dictionary] = []
 	for item in _goons:
 		var root: Node3D = item["root"]
-		if root != null and root.global_position.distance_to(where) <= 3.5:
+		if root != null and is_instance_valid(root) and root.global_position.distance_to(where) <= 3.5:
 			ToonNet.factory_act("goon", {"id": int(item.get("id", 0)), "district": ToonNet.district_id()})
 			root.queue_free()
 			continue
@@ -762,8 +874,8 @@ func _shared() -> void:
 		if not bool(_taken.get(int(item.get("id", 0)), false)):
 			continue
 		var barrel: Node3D = item.get("root")
-		if barrel != null:
-			barrel.visible = false
+		if barrel != null and barrel.visible:
+			_take_away(barrel)
 	_apply_crates(snap)
 	var dead := {}
 	for id in snap.get("dead", []):
@@ -799,7 +911,7 @@ func _apply_crates(snap: Dictionary) -> void:
 		root.global_position = Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
 
 
-func _show_remote_goons(body: Node3D) -> void:
+func _show_remote_goons(body: Node3D, delta: float) -> void:
 	for item in _goons:
 		var root: Node3D = item.get("root")
 		if root == null or not is_instance_valid(root):
@@ -808,6 +920,7 @@ func _show_remote_goons(body: Node3D) -> void:
 		if not row.is_empty():
 			root.global_position = Vector3(float(row.get("x", 0.0)), float(row.get("y", 0.0)), float(row.get("z", 0.0)))
 			root.rotation = Vector3(float(row.get("rx", 0.0)), float(row.get("ry", 0.0)), float(row.get("rz", 0.0)))
+			_step(item, delta)
 		_zap(item, root, body)
 
 
@@ -917,7 +1030,10 @@ func _arm_radar(item: Dictionary, planes: Array) -> void:
 	var shown := MeshInstance3D.new()
 	shown.name = "Radar"
 	shown.mesh = mesh
-	shown.position = Vector3(0.0, reach * 0.5, 0.6)
+	# The holder is scaled, and the beam is as long as the Goon can see.
+	var grown := maxf(root.scale.x, 0.01)
+	shown.scale = Vector3.ONE / grown
+	shown.position = Vector3(0.0, reach * 0.5 / grown, 0.6)
 	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = _beam_shader()
@@ -1019,15 +1135,21 @@ func _walk_path(item: Dictionary, root: Node3D, body: Node3D, delta: float, poin
 		elif dist > 0.001:
 			root.position += step * (speed * delta / dist)
 			_face_local(root, step)
+	# enterWalk keeps loop('walk') while the path pauses at a point.
+	_step(item, delta)
 	_zap(item, root, body)
+
+
+func _step(item: Dictionary, delta: float) -> void:
+	_look.walk(item.get("mesh"), float(item["speed"]), float(item["scale"]), delta)
 
 
 func _stunned(item: Dictionary, root: Node3D, body: Node3D, delta: float) -> bool:
 	item["stun"] = maxf(float(item.get("stun", 0.0)) - delta, 0.0)
 	if body != null and _head_hit(root, body, float(item.get("scale", 1.0))):
 		item["stun"] = 4.0
-	var radar := item.get("radar") as Node3D
-	if radar != null:
+	var radar: Variant = item.get("radar")
+	if is_instance_valid(radar):
 		radar.visible = float(item["stun"]) <= 0.0
 	return float(item["stun"]) > 0.0
 
@@ -1040,7 +1162,7 @@ func _head_hit(root: Node3D, body: Node3D, scale: float) -> bool:
 func _face_local(root: Node3D, step: Vector3) -> void:
 	if Vector2(step.x, step.y).length_squared() < 0.001:
 		return
-	root.rotation = Vector3(0.0, 0.0, atan2(step.x, step.y))
+	root.rotation = Vector3(0.0, 0.0, atan2(-step.x, step.y))
 
 
 func _zap(item: Dictionary, root: Node3D, body: Node3D) -> void:
@@ -1070,7 +1192,7 @@ func _take_mixers(found: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var holder := _node(found, "paintMixer-%s" % spec.get("id", 0))
+		var holder := _node(found, "paintMixer-%d" % int(spec.get("id", 0)))
 		if holder == null:
 			continue
 		var model := _model(holder)
@@ -1080,6 +1202,7 @@ func _take_mixers(found: Dictionary) -> void:
 		var shift := Vector3.ZERO
 		if offset.size() >= 3:
 			shift = Vector3(float(offset[0]), float(offset[1]), float(offset[2]))
+		_make_solid(holder)
 		_mixers.append({
 			"model": model,
 			"rest": model.position,

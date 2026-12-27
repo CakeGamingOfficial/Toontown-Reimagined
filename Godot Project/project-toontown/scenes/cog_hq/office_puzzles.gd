@@ -7,6 +7,7 @@ extends Node
 ## tiles, or lasting three Avoid cycles, finishes those two so the room can
 ## be completed when its button is out of reach.
 
+const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COGS := preload("res://scenes/cog_hq/office_cogs.gd")
@@ -28,6 +29,7 @@ var _cameras: Array[Dictionary] = []
 var _platforms: Array[Dictionary] = []
 var _movers: Array[Dictionary] = []
 var _goons: Array[Dictionary] = []
+var _look := _LOOK.new()
 var _barrels: Array[Dictionary] = []
 var _blockers: Array[Dictionary] = []
 var _told := false
@@ -611,7 +613,8 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 			var flat := Vector3(step.x, step.y, 0.0)
 			if flat.length_squared() > 0.001:
 				# Path points live in the path node's panda axes: Z is up.
-				node.rotation = Vector3(0.0, 0.0, atan2(step.x, step.y))
+				node.rotation = Vector3(0.0, 0.0, atan2(-step.x, step.y))
+			_look.walk(goon.get("mesh"), speed, float(goon["scale"]), delta)
 		if node.global_position.distance_to(here) > float(goon["radius"]):
 			continue
 		var forward := node.global_transform.basis.y
@@ -791,7 +794,7 @@ func _make_mover(piece: Node3D, spec: Dictionary) -> Dictionary:
 
 
 func _make_goon(piece: Node3D, node: Node3D, spec: Dictionary) -> Dictionary:
-	_hide_hat(node, str(spec.get("goonType", "sg")))
+	var mesh := _dress_goon(node, str(spec.get("goonType", "sg")))
 	var points := _goon_points(piece, node)
 	var scale := 1.0
 	var raw: Variant = spec.get("scale", 1.0)
@@ -799,6 +802,7 @@ func _make_goon(piece: Node3D, node: Node3D, spec: Dictionary) -> Dictionary:
 		scale = float(raw)
 	return {
 		"node": node,
+		"mesh": mesh,
 		"points": points,
 		"index": 0,
 		"speed": float(spec.get("velocity", 4.0)),
@@ -849,6 +853,23 @@ func _entity(piece: Node3D, ent_id: int) -> Dictionary:
 		if ent is Dictionary and int((ent as Dictionary).get("id", 0)) == ent_id:
 			return ent
 	return {}
+
+
+## The room file numbers its Goons' joints, so the walk cannot find them. The
+## Goon the other facilities use goes in its place.
+func _dress_goon(node: Node3D, goon_type: String) -> Node3D:
+	var packed := load("res://assets/cog_hq/goon.glb") as PackedScene
+	var mesh: Node3D = null if packed == null else packed.instantiate() as Node3D
+	if mesh == null:
+		_hide_hat(node, goon_type)
+		return null
+	for child in node.get_children():
+		if String(child.name).begins_with("Cog_Goonie") and child is Node3D:
+			(child as Node3D).visible = false
+	mesh.name = "Goon"
+	node.add_child(mesh)
+	_LOOK.stand(mesh, true, 1.0, goon_type)
+	return mesh
 
 
 func _hide_hat(node: Node, goon_type: String) -> void:

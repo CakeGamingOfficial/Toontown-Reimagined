@@ -29,6 +29,10 @@ const _CELLS := {
 	8: [20058, 0.0, 0.0, 0.0],
 	9: [10047, 0.0, 0.0, 0.0],
 	10: [10068, -20.0, -10.0, 0.0],
+	# The rows only a made Factory has.
+	11: [90011, 0.0, 0.0, 0.0],
+	12: [90012, 0.0, 0.0, 0.0],
+	13: [90013, 0.0, 0.0, 0.0],
 }
 ## SellbotLegFactorySpec battleBlocker cell and radius. The sphere is intangible.
 const _BLOCKERS := {
@@ -452,6 +456,7 @@ func _wait_trip(delta: float) -> void:
 	_claim_wait = 1.0
 	var payload := {
 		"entrance": int(_ELEVATOR.entrance),
+		"layout": int(_ELEVATOR.layout),
 		"district": district_id,
 	}
 	var toon := _toon()

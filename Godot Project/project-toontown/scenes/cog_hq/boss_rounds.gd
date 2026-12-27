@@ -6,6 +6,7 @@ extends Node
 ## the room. Ctrl throws, grabs, or fires. Jump is Ctrl in the keybinds,
 ## so a round that has locked the toon uses that key for the round.
 
+const _GOON_LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _BOSS_BAR := preload("res://scenes/cog_hq/boss_bar.gd")
@@ -325,10 +326,6 @@ var _elev_right: Node3D
 var _elev_left_x := 0.0
 var _elev_right_x := 0.0
 var _intro_cones: Array[Node3D] = []
-## goon.glb has its origin about 1.6 above its feet. Placed at a floor point,
-## a goon sank halfway into the floor. The drawn model is lifted by this times
-## its scale; its gameplay spot stays on the floor.
-const _GOON_LIFT := 1.6
 var _cfo_belt_l: StandardMaterial3D
 var _cfo_belt_r: StandardMaterial3D
 var _cfo_belt_lu := 0.0
@@ -380,8 +377,7 @@ var _chest_blink := 0.0
 var _chest_red := true
 var _puffs: Array[Dictionary] = []
 var _music_key := ""
-var _goon_banks: Dictionary = {}
-var _goon_rates: Dictionary = {}
+var _goon_look := _GOON_LOOK.new()
 var _goon_clip := ""
 var _goon_time := 0.0
 var _cfo_doors: Dictionary = {}
@@ -470,7 +466,7 @@ func shutdown() -> void:
 	_reset_doors()
 	_clear_train()
 	_anim_banks.clear()
-	_goon_banks.clear()
+	_goon_look = _GOON_LOOK.new()
 	_goon_clip = ""
 	_anim_clip = ""
 	_anim_time = 0.0
@@ -538,7 +534,7 @@ func start_cfo_intro(boss: Node) -> void:
 	_summon_mata()
 	var starts := [Vector3(111.0, -287.0, 0.0), Vector3(119.0, -315.0, 0.0), Vector3(102.0, -320.0, 0.0)]
 	for index in starts.size():
-		var intro := _model_or_box("res://assets/cog_hq/goon.glb", starts[index], "IntroGoon%d" % index, Color(0.35, 0.35, 0.4), Vector3(1.2, 1.8, 1.2))
+		var intro := _goon_model(starts[index], "IntroGoon%d" % index)
 		_add_goon_shadow(intro)
 	_lock_toon()
 	_grab_camera()
@@ -558,7 +554,7 @@ func start_cfo_lesson(boss: Node) -> void:
 	_summon_mata()
 	if _mata != null:
 		_mata.global_position = _panda_world(Vector3(93.935, -341.065, 0.0))
-	_model_or_box("res://assets/cog_hq/goon.glb", Vector3(104.0, -316.0, 0.0), "LessonGoon", Color(0.35, 0.35, 0.4), Vector3(1.2, 1.8, 1.2))
+	_goon_model(Vector3(104.0, -316.0, 0.0), "LessonGoon")
 	if cfo != null:
 		_face_cfo(cfo, 90.0)
 	_lock_toon()
@@ -5828,6 +5824,16 @@ func _model_or_box(path: String, at: Vector3, node_name: String, color: Color, s
 	return _panda_box(at.x, at.y, at.z, color, size, node_name)
 
 
+func _goon_model(at: Vector3, node_name: String) -> Node3D:
+	var model := _model_or_box("res://assets/cog_hq/goon.glb", at, node_name, Color(0.35, 0.35, 0.4), Vector3(1.2, 1.8, 1.2))
+	var body := model.get_node_or_null("Goon") as Node3D
+	if body != null:
+		# The arena keeps Panda's axes, so the turn the file adds would lay him down.
+		body.transform = Transform3D.IDENTITY
+	_GOON_LOOK.one_hat(model)
+	return model
+
+
 func _replace_marker(node_name: String, at: Vector3, color: Color, size: Vector3) -> void:
 	var old := _root.get_node_or_null(node_name)
 	if old != null:
@@ -6143,7 +6149,7 @@ func _apply_field() -> void:
 
 func _add_field_goon() -> void:
 	var index := _goons.size()
-	var node := _model_or_box("res://assets/cog_hq/goon.glb", Vector3.ZERO, "Goon%d" % index, Color(0.35, 0.35, 0.4), Vector3(1.2, 1.8, 1.2))
+	var node := _goon_model(Vector3.ZERO, "Goon%d" % index)
 	_add_goon_shadow(node)
 	_goons.append({
 		"at": Vector3.ZERO,
@@ -6188,13 +6194,12 @@ func _show_field_goon(index: int) -> void:
 	if carrying:
 		var hang := _hang_of(_crane if mine else int(rider.get("crane", 0)))
 		node.global_basis = Basis(Quaternion(Vector3.UP, -hang)) * node.global_basis
-		node.global_position = at - hang * _GOON_LIFT * scale
+		node.global_position = at
 	else:
-		var spot := at + Vector3.UP * _GOON_LIFT * scale
-		if _driving or bool(goon.get("own", false)) or node.global_position.distance_to(spot) > 15.0:
-			node.global_position = spot
+		if _driving or bool(goon.get("own", false)) or node.global_position.distance_to(at) > 15.0:
+			node.global_position = at
 		else:
-			node.global_position = node.global_position.lerp(spot, clampf(get_process_delta_time() * 10.0, 0.0, 1.0))
+			node.global_position = node.global_position.lerp(at, clampf(get_process_delta_time() * 10.0, 0.0, 1.0))
 	_pose_battle_goon(node, goon)
 	var shadow := node.get_node_or_null("drop_shadow") as MeshInstance3D
 	if shadow != null:
@@ -7243,14 +7248,7 @@ func _step_intro_goon(node: Node3D, delta: float, collapse: bool) -> void:
 	if not collapse:
 		time = float(node.get_meta("step", 0.0)) + delta
 		node.set_meta("step", time)
-	var bank := _battle_goon_bank(node, clip)
-	var frames := int(bank.get("frames", 0))
-	if frames <= 1 or _poser == null:
-		return
-	if _goon_rates.is_empty():
-		_load_goon_rates()
-	var fps := float(_goon_rates.get(clip, 24.0))
-	_poser.call("_pose_elapsed", bank, time, fps, not collapse)
+	_goon_look.pose(node, clip, time, not collapse)
 
 
 func _aim_intro_cone(index: int, at: Vector3, heading: float, showing: bool) -> void:
@@ -7947,9 +7945,12 @@ func _tick_cfo_lesson(delta: float) -> void:
 	if goon != null:
 		if t < run_at:
 			goon.position = Vector3(104.0, -316.0, 0.0)
+			# He fell facing 165 at the end of the opening.
+			goon.rotation = Vector3(0.0, 0.0, deg_to_rad(165.0) + PI)
 			_pose_lesson_goon(goon, "collapse" if t < recover else "recovery", delta)
 		else:
 			goon.position = Vector3(104.8, -309.5, 0.0).lerp(Vector3(125.2, -243.5, 0.0), clampf((t - run_at) / 3.0, 0.0, 1.0))
+			goon.rotation = Vector3(0.0, 0.0, atan2(-20.4, 66.0) + PI)
 			_pose_lesson_goon(goon, "walk", delta)
 	if t >= settled:
 		_aim_track([
@@ -12058,6 +12059,7 @@ func _aim_goon_cone(goon: Dictionary, at: Vector3, showing: bool) -> void:
 	face = face.normalized()
 	var reach := float(goon.get("reach", 12.0))
 	var half := float(goon.get("fov", 75.0)) * 0.5
+	var tall := float(goon.get("scale", 1.0))
 	var mesh := cone.get_child(0) as Node3D
 	if mesh is MeshInstance3D and (mesh as MeshInstance3D).mesh is CylinderMesh:
 		var radius := tan(deg_to_rad(half)) * reach
@@ -12073,10 +12075,11 @@ func _aim_goon_cone(goon: Dictionary, at: Vector3, showing: bool) -> void:
 		var y := -6.0 * kl
 		var z := -1.8 * kw
 		var z2 := y * sin(pitch) + z * cos(pitch)
-		var sz := -3.5 / z2 if absf(z2) > 0.01 else 1.0
+		var sz := -3.5 * tall / z2 if absf(z2) > 0.01 else 1.0
 		mesh.scale = Vector3(kw, kl, kw * sz)
 		mesh.rotation = Vector3(pitch + PI * 0.5, 0.0, 0.0)
-	cone.global_position = at + Vector3.UP * 1.2
+	# The light leaves the eye.
+	cone.global_position = at + Vector3.UP * 3.25 * tall
 	var focus := cone.global_position + face
 	if cone.global_position.distance_squared_to(focus) > 0.04:
 		cone.look_at(focus, Vector3.UP)
@@ -12484,42 +12487,7 @@ func _pose_battle_goon(node: Node3D, goon: Dictionary) -> void:
 		time = 0.0
 	elif phase == "walk" or phase == "emerge" or phase == "fly":
 		goon["clip_t"] = time + get_process_delta_time() * rate
-	var bank := _battle_goon_bank(node, clip)
-	var frames := int(bank.get("frames", 0))
-	if frames <= 1 or _poser == null:
-		return
-	if _goon_rates.is_empty():
-		_load_goon_rates()
-	var fps := float(_goon_rates.get(clip, 24.0))
-	_poser.call("_pose_elapsed", bank, time, fps, looping)
-
-
-func _battle_goon_bank(node: Node3D, clip: String) -> Dictionary:
-	var key := "%d:%s" % [node.get_instance_id(), clip]
-	if _goon_banks.has(key):
-		return _goon_banks[key]
-	var path := "res://assets/cog_hq/goon_anims/%s.walk" % clip
-	if not FileAccess.file_exists(path):
-		return {}
-	if _poser == null:
-		_poser = StreetCog.new()
-	var loaded: Variant = _poser.call("_read_bank", path, node)
-	if loaded is Dictionary:
-		_goon_banks[key] = loaded
-		return loaded
-	return {}
-
-
-func _load_goon_rates() -> void:
-	var rates_path := "res://assets/cog_hq/goon_anims/clips.json"
-	if not FileAccess.file_exists(rates_path):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(rates_path))
-	if parsed is Dictionary:
-		for key in parsed:
-			var row: Variant = parsed[key]
-			if row is Dictionary:
-				_goon_rates[str(key)] = float(row.get("fps", 24.0))
+	_goon_look.pose(node, clip, time, looping)
 
 
 ## makeTreasure picks its look from the goon's strength.
@@ -12542,35 +12510,12 @@ func _hit_noise(impact: float, minimum: float) -> void:
 
 
 func _pose_lesson_goon(goon: Node3D, clip: String, delta: float) -> void:
-	var path := "res://assets/cog_hq/goon_anims/%s.walk" % clip
-	if not FileAccess.file_exists(path):
-		return
-	if _goon_rates.is_empty():
-		var rates_path := "res://assets/cog_hq/goon_anims/clips.json"
-		if FileAccess.file_exists(rates_path):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(rates_path))
-			if parsed is Dictionary:
-				for key in parsed:
-					var row: Variant = parsed[key]
-					if row is Dictionary:
-						_goon_rates[str(key)] = float(row.get("fps", 24.0))
 	if clip != _goon_clip:
 		_goon_clip = clip
 		_goon_time = 1.0 if clip == "collapse" else 0.0
-	if not _goon_banks.has(clip):
-		if _poser == null:
-			_poser = StreetCog.new()
-		var loaded: Variant = _poser.call("_read_bank", path, goon)
-		if loaded is Dictionary:
-			_goon_banks[clip] = loaded
-	var bank := _goon_banks.get(clip, {}) as Dictionary
-	var frames := int(bank.get("frames", 0))
-	if frames <= 1 or _poser == null:
-		return
-	var fps := float(_goon_rates.get(clip, 12.0))
+	_goon_look.pose(goon, clip, _goon_time, clip == "walk")
 	if clip != "collapse":
 		_goon_time += delta
-	_poser.call("_pose_elapsed", bank, _goon_time, fps, clip == "walk")
 
 
 func _lesson_line(at: float, text: String, cog: bool) -> void:

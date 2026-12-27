@@ -249,7 +249,7 @@ const _USAGE := {
 	"abortminigame": "~exitgame",
 	"skipgolf": "~skipgolfhole",
 	"abortgolf": "~abortgolf",
-	"factory": "~factory, or ~factory 1 for the side entrance",
+	"factory": "~factory, ~factory 1 for the side entrance, or ~factory 0 25 for made-up Factory 25 (0 0 is the original map)",
 	"boss": "~boss vp, ~boss skip, ~boss final, ~boss kill",
 	"globaltp": "~globaltp",
 	"sleep": "~sleep",
@@ -1208,6 +1208,10 @@ static func _factory(args: PackedStringArray) -> String:
 	if not args.is_empty() and args[0].is_valid_int():
 		side = int(args[0])
 	_ARRIVAL.teleport_in = true
+	# The same number always makes the same Factory. 0 is the original map.
+	var ride := preload("res://scenes/cog_hq/factory_elevator.gd")
+	ride.trip_id = 0
+	ride.layout = int(args[1]) if args.size() > 1 and args[1].is_valid_int() else -1
 	ToonLoading.change_to("res://scenes/cog_hq/sellbot_factory.tscn")
 	if side > 0:
 		return "Entering the Sellbot Factory from the side."

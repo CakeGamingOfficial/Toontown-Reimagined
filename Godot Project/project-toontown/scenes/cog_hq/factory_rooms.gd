@@ -22,6 +22,12 @@ var _bodies: Dictionary = {}
 var _shown: Dictionary = {}
 var _zone := -1
 var _stood := -1
+## The rooms of a made Factory in walking order, and the doors between them.
+var _pieces: Array = []
+var _joins: Array = []
+var _piece_of: Dictionary[int, int] = {}
+var _piece := 0
+var _door_node: Node
 
 
 static func place(host: Node) -> void:
@@ -46,13 +52,22 @@ func _ready() -> void:
 		_PROPS.place(host)
 		_collect(host)
 		_drop_empty(host)
+	var made: Dictionary = {}
+	if host != null:
+		made = host.get_meta("made_factory", {})
 	_arm_sensors()
+	if not made.is_empty():
+		_begin_made(host, made)
+		return
 	var start := 16 if int(_ELEVATOR.entrance) == 1 else 3
 	_apply(start, start)
 
 
 func _physics_process(_delta: float) -> void:
 	var feet := _feet()
+	if not _pieces.is_empty():
+		_follow_made(feet)
+		return
 	var camera := get_viewport().get_camera_3d()
 	var under := -1
 	if feet != null:
@@ -67,6 +82,77 @@ func _physics_process(_delta: float) -> void:
 		return
 	var stood := under if under >= 0 else zone
 	_apply(zone, stood)
+
+
+func _begin_made(host: Node, made: Dictionary) -> void:
+	_pieces = made["pieces"]
+	_joins = made["doors"]
+	_door_node = host.get_node_or_null("FactoryDoors")
+	var maker := load("res://scenes/cog_hq/factory_maker.gd") as GDScript
+	var map := host.get_node_or_null("Geometry") as Node3D
+	for index in _pieces.size():
+		_pieces[index]["box"] = map.transform * (maker.call("box_of", _pieces[index]) as AABB)
+		for number: int in _pieces[index]["zones"] + _pieces[index]["views"]:
+			_piece_of[number] = index
+	_show_made(-1)
+
+
+## A made Factory shows the room the toon is in. The next one shows once the door
+## between them starts to open, the way the original's visibility extenders work.
+func _follow_made(feet: Node3D) -> void:
+	if feet == null:
+		return
+	var at := feet.global_position
+	var zone := _sense(at + Vector3(0.0, 3.0, 0.0), at + Vector3(0.0, -20.0, 0.0))
+	if _piece_of.has(zone):
+		_piece = _piece_of[zone]
+	elif zone < 0 and not (_pieces[_piece]["box"] as AABB).grow(2.0).has_point(at):
+		_piece = _nearest_piece(at)
+	var beside := -1
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var over := _sense(camera.global_position, camera.global_position + Vector3(0.0, -80.0, 0.0))
+		if _piece_of.has(over) and absi(_piece_of[over] - _piece) == 1:
+			beside = _piece_of[over]
+	_stood = zone if zone >= 0 else _stood
+	_show_made(beside)
+
+
+func _nearest_piece(at: Vector3) -> int:
+	var best := _piece
+	var near := INF
+	for index in _pieces.size():
+		var box: AABB = _pieces[index]["box"]
+		var away := at.distance_to(at.clamp(box.position, box.end))
+		if away < near or (away == near and box.get_volume() < (_pieces[best]["box"] as AABB).get_volume()):
+			near = away
+			best = index
+	return best
+
+
+func _show_made(beside: int) -> void:
+	var shown := {}
+	_add_piece(shown, _piece)
+	if beside >= 0:
+		_add_piece(shown, beside)
+	for index: int in [_piece - 1, _piece]:
+		if index < 0 or index >= _joins.size():
+			continue
+		shown[int(_joins[index]["zone"])] = true
+		if _door_node != null and bool(_door_node.call("is_open", int(_joins[index]["id"]))):
+			_add_piece(shown, index if index != _piece else index + 1)
+	if _same(shown, _shown):
+		return
+	for id in _nodes:
+		var number := int(id)
+		if _shown.has(number) != shown.has(number):
+			_show(number, shown.has(number))
+	_shown = shown
+
+
+func _add_piece(shown: Dictionary, index: int) -> void:
+	for number: int in _pieces[index]["zones"] + _pieces[index]["views"]:
+		shown[number] = true
 
 
 ## street_cog asks the neighborhood which rooms are drawn. A suit over a
@@ -136,10 +222,13 @@ func _show(zone: int, shown: bool) -> void:
 	if shown:
 		layer = _WALK | _SENSE
 	for item in _bodies.get(zone, []):
+		if not is_instance_valid(item):
+			continue
 		var body := item as CollisionObject3D
 		if body == null:
 			continue
-		_use_shapes(body, shown)
+		# A barrel that was taken stays gone when the toon walks back in.
+		_use_shapes(body, shown and not body.has_meta("gone"))
 		if body.collision_layer != layer:
 			body.collision_layer = layer
 

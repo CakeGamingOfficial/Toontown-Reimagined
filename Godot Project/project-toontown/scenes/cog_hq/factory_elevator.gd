@@ -47,6 +47,9 @@ const _SIDE_H := 269.0
 static var trip := ""
 static var entrance := 0
 static var trip_id := 0
+## The number the Factory is made from. -1 picks one on the way in, and 0 is the
+## original map.
+static var layout := -1
 static var seat := 0
 
 var _cars: Array[Node3D] = []
@@ -92,6 +95,8 @@ static func place(host: Node) -> void:
 static func arrival(host: Node, which: int, into_factory: bool) -> Dictionary:
 	if into_factory:
 		var car := _find(host, "FactoryExitFront" if which == 0 else "FactoryExitSide")
+		if car == null:
+			car = _find(host, "FactoryExitSide" if which == 0 else "FactoryExitFront")
 		if car == null:
 			return {}
 		var out := -car.global_transform.basis.y
@@ -171,6 +176,9 @@ func _exterior(host: Node) -> void:
 
 
 func _interior(host: Node) -> void:
+	if host.has_meta("made_factory"):
+		_made_car(host)
+		return
 	var front := _car_on(_find(host, "ZONE03"), "FactoryExitFront", Vector3.ZERO, _panda_basis(180.0), false)
 	var side := _car_on(_find(host, "ZONE16"), "FactoryExitSide", Vector3.ZERO, _panda_basis(180.0), false)
 	if front != null:
@@ -179,6 +187,16 @@ func _interior(host: Node) -> void:
 	if side != null:
 		side.set_meta("entrance", 1)
 		_cars.append(side)
+
+
+## A made Factory has one way in, whichever door of the building it was.
+func _made_car(host: Node) -> void:
+	var made: Dictionary = host.get_meta("made_factory")
+	var side := String((made["pieces"] as Array)[0]["id"]) == "side_entrance"
+	var car := _car_on(_find(host, "ZONE16" if side else "ZONE03"), "FactoryExitSide" if side else "FactoryExitFront", Vector3.ZERO, _panda_basis(180.0), false)
+	if car != null:
+		car.set_meta("entrance", entrance)
+		_cars.append(car)
 
 
 func _car_on(parent: Node3D, car_name: String, pos: Vector3, basis: Basis, outside: bool) -> Node3D:
@@ -354,9 +372,11 @@ func _depart() -> void:
 	entrance = int(_car.get_meta("entrance"))
 	if outside:
 		trip_id = int(snap.get("trip", 0))
+		layout = int(snap.get("layout", 0))
 		_SUMMARY.start("Sellbot Factory")
 	else:
 		trip_id = 0
+		layout = -1
 	if not mine.is_empty():
 		seat = int(mine.get("seat", 0))
 	_phase = "left"
