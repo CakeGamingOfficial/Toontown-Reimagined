@@ -40,6 +40,13 @@ const _WIDE_GLOWS := {
 	"s": "res://assets/buildings/multi/interior/wall-glow-sellbot-wide.png",
 	"c": "res://assets/buildings/multi/interior/wall-glow-bossbot-wide.png",
 }
+## The shared rooms were built before the Protobots. Their sign takes the place of
+## a department that is not in the building, the first of these.
+const _PROTO_STAND_INS: Array[String] = ["c", "s"]
+const _PROTO_SIGN := "res://assets/buildings/multi/interior/protobot-sign.png"
+const _PROTO_GLOW := "res://assets/buildings/multi/interior/wall-glow-protobot-wide.png"
+const _PROTO_STEEL := Color(0.16, 0.46, 0.60)
+const _PROTO_WASH := Color(0.42, 0.86, 1.0)
 ## Steel dressing outside the walkable space. The toon never reaches it.
 const _DRESSING: Array[String] = ["MultiDepartmentFinish", "MultiDepartmentBattleLighting"]
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
@@ -1312,10 +1319,13 @@ func _back_gallery(room: Node3D) -> void:
 
 ## Only the departments that share this building keep their light and emblem.
 func _show_departments(room: Node3D, mix: String) -> void:
+	var stand_in := _proto_stand_in(mix)
 	for dept: String in _ACCENTS:
 		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
 		if accent != null:
-			accent.visible = mix.contains(dept)
+			accent.visible = mix.contains(dept) or dept == stand_in
+			if dept == stand_in:
+				_paint_protobot(accent)
 			# The logo sits 0.01 in front of its metal disc and flickers from
 			# across the room. A little more space stops that.
 			var logo := _exact_name(room, "shadow_%s__Emblem" % String(_ACCENTS[dept])) as Node3D
@@ -1325,22 +1335,64 @@ func _show_departments(room: Node3D, mix: String) -> void:
 		_flank_elevator(room, mix)
 
 
+## Which department's sign the Protobots borrow. Empty when they are not here.
+func _proto_stand_in(mix: String) -> String:
+	if mix.contains("p"):
+		for dept: String in _PROTO_STAND_INS:
+			if not mix.contains(dept):
+				return dept
+	return ""
+
+
+## Turns another department's wall sign and painted steel into the Protobots'.
+func _paint_protobot(accent: Node3D) -> void:
+	var parts: Array[Node] = accent.find_children("*", "", true, false)
+	parts.append(accent)
+	for part: Node in parts:
+		if part is Light3D:
+			(part as Light3D).light_color = _PROTO_WASH
+		var mesh := part as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		var part_name := String(mesh.name)
+		var emblem := part_name.ends_with("__Emblem")
+		if not emblem and mesh != accent:
+			continue
+		for surface: int in mesh.mesh.get_surface_count():
+			var source := mesh.get_active_material(surface) as BaseMaterial3D
+			if source == null:
+				continue
+			var paint := source.duplicate() as BaseMaterial3D
+			if emblem:
+				paint.albedo_texture = load(_PROTO_SIGN) as Texture2D
+			else:
+				paint.albedo_color = _PROTO_STEEL
+			mesh.set_surface_override_material(surface, paint)
+
+
 ## Slides the two lit emblems into the wide panels. _BAY_X runs left to right in
 ## the same order as the elevator emblem, so both read the same way.
 func _flank_elevator(room: Node3D, mix: String) -> void:
 	var slot := 0
+	var shown: Array[String] = []
 	for dept: String in _BAY_X:
-		if not mix.contains(dept) or slot >= _WIDE_BAYS.size():
-			continue
+		if mix.contains(dept):
+			shown.append(dept)
+	# The Protobots are on the right of the elevator emblem.
+	var stand_in := _proto_stand_in(mix)
+	if stand_in != "":
+		shown.append(stand_in)
+	for dept: String in shown:
+		if slot >= _WIDE_BAYS.size():
+			break
 		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
 		if accent != null:
 			accent.position.x += _WIDE_BAYS[slot] - float(_BAY_X[dept])
-			_widen_glow(accent, dept)
+			_widen_glow(accent, dept, _PROTO_GLOW if dept == stand_in else String(_WIDE_GLOWS.get(dept, "")))
 		slot += 1
 
 
-func _widen_glow(accent: Node3D, dept: String) -> void:
-	var path := String(_WIDE_GLOWS.get(dept, ""))
+func _widen_glow(accent: Node3D, dept: String, path: String) -> void:
 	var glow := _exact_name(accent, "shadow_%s__Glow" % String(_ACCENTS[dept])) as MeshInstance3D
 	if path == "" or glow == null or glow.mesh == null or not ResourceLoader.exists(path):
 		return

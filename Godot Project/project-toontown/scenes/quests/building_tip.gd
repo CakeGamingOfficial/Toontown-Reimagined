@@ -5,12 +5,13 @@ extends Control
 ## lit for every floor.
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
-const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot"}
+const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
 const _TINTS := {
 	"c": Color(0.80, 0.50, 0.24),
 	"l": Color(0.30, 0.48, 0.80),
 	"m": Color(0.24, 0.62, 0.42),
 	"s": Color(0.78, 0.28, 0.42),
+	"p": Color(0.20, 0.58, 0.72),
 }
 const _PAPER := Color(1.0, 0.96, 0.80)
 const _EDGE := Color(0.36, 0.22, 0.12)

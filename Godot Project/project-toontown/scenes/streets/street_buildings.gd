@@ -21,7 +21,9 @@ const _FIELD_SIGN := preload("res://assets/buildings/field_office/sign.glb")
 const _FIELD_ELEVATOR := preload("res://assets/buildings/field_office/elevator.glb")
 const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
 ## Buildings shared by several departments. These never take a street on their
-## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order.
+## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order,
+## with the Protobots first. Their four are the modular tower: one shared middle
+## with a wing for each department joined to its sides.
 const _MIXED := {
 	"cl": "res://assets/buildings/multi/lawbot-bossbot-v4.glb",
 	"cm": "res://assets/buildings/multi/cashbot-bossbot-v4.glb",
@@ -30,6 +32,10 @@ const _MIXED := {
 	"ls": "res://assets/buildings/multi/sellbot-lawbot-v4.glb",
 	"ms": "res://assets/buildings/multi/sellbot-cashbot-v4.glb",
 	"clms": "res://assets/buildings/multi/high-population-four-department-v4.glb",
+	"pc": "res://assets/buildings/multi/modular-bossbot-protobot.glb",
+	"pl": "res://assets/buildings/multi/modular-lawbot-protobot.glb",
+	"pm": "res://assets/buildings/multi/modular-cashbot-protobot.glb",
+	"ps": "res://assets/buildings/multi/modular-sellbot-protobot.glb",
 }
 ## The flats beside a shared building. Same five heights and names as suit_walls.
 const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
@@ -67,7 +73,7 @@ const _EYE_LOWER: Array[Quaternion] = [
 const _EYE_LIFT := 0.04
 ## How far each building's wings sit behind its elevator, in street units. The
 ## flats beside the lot are only 1 to 3 behind it, so they cut through the wings.
-const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0}
+const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0, "pc": 2.3, "pl": 2.3, "pm": 2.3, "ps": 2.3}
 const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
@@ -105,6 +111,10 @@ const _MIXED_PANELS := {
 	"ls": [Vector3(-0.02, 5.4, 1.9), Vector2(3.2, 0.68)],
 	"ms": [Vector3(0.77, 4.19, 3.415), Vector2(2.2, 0.42)],
 	"clms": [Vector3(0.37, 4.95, 3.13), Vector2(2.8, 0.8)],
+	"pc": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
+	"pl": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
+	"pm": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
+	"ps": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
 }
 ## The emblem on the back wall of a shared building's elevators.
 const _MIXED_EMBLEMS := {
@@ -115,10 +125,21 @@ const _MIXED_EMBLEMS := {
 	"ls": "res://assets/buildings/multi/emblems/sellbot-lawbot-emblem.png",
 	"ms": "res://assets/buildings/multi/emblems/sellbot-cashbot-emblem.png",
 	"clms": "res://assets/buildings/multi/emblems/four-department-emblem.png",
+	"pc": "res://assets/buildings/multi/emblems/bossbot-protobot-emblem.png",
+	"pl": "res://assets/buildings/multi/emblems/lawbot-protobot-emblem.png",
+	"pm": "res://assets/buildings/multi/emblems/cashbot-protobot-emblem.png",
+	"ps": "res://assets/buildings/multi/emblems/sellbot-protobot-emblem.png",
 }
 ## Sellbot and Lawbot has no blank panel, so the usual plaque hangs on the
-## columns: its center and size. The name goes on the lower part of it.
-const _MIXED_PLAQUES := {"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)]}
+## columns: its center and size. The name goes on the lower part of it. The
+## modular tower hangs one over its lowest row of windows.
+const _MIXED_PLAQUES := {
+	"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)],
+	"pc": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
+	"pl": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
+	"pm": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
+	"ps": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
+}
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
@@ -372,7 +393,7 @@ static func mixed_key(words: PackedStringArray) -> String:
 		var track := track_named(word)
 		if track != "":
 			found[track] = true
-	var key := ""
+	var key := "p" if found.has("p") else ""
 	for track in _DEPTS:
 		if found.has(track):
 			key += track

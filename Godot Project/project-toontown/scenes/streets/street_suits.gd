@@ -1087,7 +1087,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 				return "Name two departments, or ~spawnbuilding all 5 for every department."
 			if words.is_empty() or not words[words.size() - 1].is_valid_int():
 				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
-			args = PackedStringArray([mix.substr(0, 1), words[words.size() - 1]])
+			args = PackedStringArray([mix.trim_prefix("p").substr(0, 1), words[words.size() - 1]])
 	if field_office:
 		track = "s"
 		floors = 2
