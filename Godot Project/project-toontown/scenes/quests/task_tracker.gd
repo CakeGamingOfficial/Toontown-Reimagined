@@ -1,10 +1,12 @@
 extends Control
 
-## Held ToonTasks as one line along the bottom of the screen. The line and the
-## arrow follow the task picked on the ToonTasks page. Until one is picked,
-## that is the first task in the book.
+## The picked ToonTask on a bright card at the bottom of the screen: what to do, how much
+## of it is done, where, and a compass that points the way. It follows the task picked on
+## the ToonTasks page. Until one is picked, that is the first task in the book.
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
@@ -12,14 +14,15 @@ const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
 const _DOOR := preload("res://scenes/interiors/shop_door.gd")
 const _ARROW_TEX := preload("res://assets/gui/questmap/tt_t_gui_qst_arrow.png")
 
-const _ARROW_SIZE := 40.0
-const _ARROW_GAP := 4.0
+
 ## The sizes here were picked on a window 974 pixels tall. Like the Laff
 ## meter, the tracker grows and shrinks with the window height from there.
 const _REF_HEIGHT := 974.0
-const _FONT_PX := 22
-const _OUTLINE_PX := 4
-const _BOTTOM_GAP := 28.0
+const _CARD := Vector2(440.0, 104.0)
+const _BOTTOM_GAP := 14.0
+const _GEAR := preload("res://assets/gui/shticker/gallery/tab_gear.png")
+const _BLUE := Color(0.24, 0.5, 0.95)
+const _GREEN := Color(0.25, 0.7, 0.3)
 const _ARRIVED := 10.0
 # Stay aimed at a toon until you are standing with them. A shop floor is
 # shorter than the distance that counts as arriving at a door.
@@ -27,10 +30,13 @@ const _BESIDE := 4.0
 const _MISS := Vector3(INF, INF, INF)
 
 var _tasks: ToonTasks
-var _panel: PanelContainer
-var _label: RichTextLabel
-var _arrow: TextureRect
-var _shown := ""
+var _panel: Control
+var _shown: Array = []
+var _facts: Dictionary = {}
+var _spin := 0.0
+var _pointing := false
+var _hop := 0.0
+var _fight_shown: Node
 var _wait := 0.0
 var _battle := false
 var _view := Vector2.ZERO
@@ -51,40 +57,15 @@ func setup(tasks: ToonTasks) -> void:
 	_tasks = tasks
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	_panel = PanelContainer.new()
+	_panel = Control.new()
 	_panel.mouse_filter = MOUSE_FILTER_IGNORE
 	_panel.visible = false
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1.0, 1.0, 1.0, 0.55)
-	box.set_corner_radius_all(4)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 4
-	box.content_margin_bottom = 4
-	_panel.add_theme_stylebox_override("panel", box)
-	_label = RichTextLabel.new()
-	_label.mouse_filter = MOUSE_FILTER_IGNORE
-	_label.bbcode_enabled = true
-	_label.fit_content = true
-	_label.scroll_active = false
-	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.add_theme_font_override("normal_font", ToonGui.font())
-	_label.add_theme_font_size_override("normal_font_size", 22)
-	_label.add_theme_color_override("default_color", Color(1, 1, 1))
-	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_label.add_theme_constant_override("outline_size", 4)
-	_panel.add_child(_label)
+	_panel.draw.connect(_draw_card)
 	add_child(_panel)
-	_arrow = TextureRect.new()
-	_arrow.texture = _ARROW_TEX
-	_arrow.mouse_filter = MOUSE_FILTER_IGNORE
-	_arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_arrow.size = Vector2(_ARROW_SIZE, _ARROW_SIZE)
-	_arrow.pivot_offset = _arrow.size * 0.5
-	_arrow.visible = false
-	add_child(_arrow)
+
+
+func screen_rect() -> Rect2:
+	return Rect2(_panel.position, _CARD * _panel.scale) if _panel.is_visible_in_tree() else Rect2()
 
 
 func _process(delta: float) -> void:
@@ -96,6 +77,19 @@ func _process(delta: float) -> void:
 		_wait = 0.25
 		_refresh()
 	_aim()
+	if _hop > 0.0:
+		_hop = maxf(_hop - delta * 2.5, 0.0)
+		_panel.scale = Vector2.ONE * _scale * (0.78 if _fight_shown != null else 1.0) * (1.0 + 0.08 * sin(_hop * PI))
+
+
+## The battle this toon is in, when it is inside a Cog HQ facility. The card stays up there
+## to show the Cogs that are about to count.
+func _facility_fight() -> Node:
+	var scene := get_tree().current_scene
+	if scene == null or not _TRIPS.inside(scene.scene_file_path):
+		return null
+	var fight := scene.get_node_or_null("StreetFight")
+	return fight if fight != null and bool(fight.call("in_my_fight")) else null
 
 
 func hold_for_battle(held: bool) -> void:
@@ -106,23 +100,25 @@ func hold_for_battle(held: bool) -> void:
 	_have = false
 	if _panel != null:
 		_panel.visible = false
-	if _arrow != null:
-		_arrow.visible = false
 
 
 func _refresh() -> void:
 	var book := get_parent().get_node_or_null("ShtickerBook") if get_parent() != null else null
 	var open := book != null and book.has_method("is_open") and bool(book.call("is_open"))
-	if _battle or open or _tasks == null or not _UI.tracker_on():
+	var fight := _facility_fight() if _battle else null
+	if fight != _fight_shown:
+		_fight_shown = fight
+		_place()
+	if (_battle and fight == null) or open or _tasks == null or not _UI.tracker_on():
 		_panel.visible = false
 		_have = false
 		return
-	var text := _lines()
-	_panel.visible = not text.is_empty()
+	_facts = _task_facts()
+	_panel.visible = not _facts.is_empty()
 	_have = false
-	if text.is_empty():
+	if _facts.is_empty():
 		return
-	var scene := get_tree().current_scene
+	var scene := get_tree().current_scene if fight == null else null
 	if scene != null:
 		var here := _TITLES.zone_of(scene.scene_file_path)
 		var card := _tasks.tracked_card()
@@ -131,80 +127,123 @@ func _refresh() -> void:
 			if not is_inf(point.x):
 				_goal = point
 				_have = true
-	if text == _shown and _view == get_viewport_rect().size and is_equal_approx(_scale, _ui_scale(_view)):
+	var now := _facts.values()
+	if now == _shown:
 		return
-	_shown = text
-	_label.text = text
+	# A step of the same task makes the card hop.
+	if _shown.size() == now.size() and _shown[0] == now[0]:
+		_hop = 1.0
+	_shown = now
 	_place()
 
 
 func _place() -> void:
 	_view = get_viewport_rect().size
-	var k := _ui_scale(_view)
-	if not is_equal_approx(k, _scale):
-		_scale = k
-		_apply_scale(k)
-		# The words re-measure at the new size on the next frame.
-		call_deferred("_place")
-	var card := _panel.get_combined_minimum_size()
-	_panel.size = card
-	# Bottom center, clear of the screen edge. The card hugs the words.
-	_panel.position = Vector2((_view.x - card.x) * 0.5, _view.y - card.y - _BOTTOM_GAP * k)
-	if _arrow == null:
-		return
-	var arrow := _ARROW_SIZE * k
-	var center_x := _panel.position.x + card.x * 0.5
-	_arrow.position = Vector2(center_x - arrow * 0.5, _panel.position.y - arrow - _ARROW_GAP * k)
+	_scale = _ui_scale(_view)
+	var box := _CARD * _scale
+	_panel.size = _CARD
+	_panel.pivot_offset = Vector2.ZERO
+	_panel.scale = Vector2.ONE * _scale
+	var home := Vector2((_view.x - box.x) * 0.5, _view.y - box.y - _BOTTOM_GAP * _scale)
+	if _fight_shown != null:
+		# The gags need the bottom of the screen, so it sits smaller under the promotion card.
+		_panel.scale *= 0.78
+		box *= 0.78
+		_panel.position = Vector2(_view.x - box.x - 4.0 * _scale, _view.y * 0.2 + _view.y * 0.17)
+	else:
+		_panel.position = _UI.moved("tasks", home, box, _view)
+	_panel.queue_redraw()
 
 
 static func _ui_scale(view: Vector2) -> float:
 	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0) * _UI.size_up()
 
 
-func _apply_scale(k: float) -> void:
-	_label.add_theme_font_size_override("normal_font_size", maxi(int(round(_FONT_PX * k)), 8))
-	_label.add_theme_constant_override("outline_size", maxi(int(round(_OUTLINE_PX * k)), 1))
-	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
-	if box != null:
-		box.set_corner_radius_all(int(round(4.0 * k)))
-		box.content_margin_left = 8.0 * k
-		box.content_margin_right = 8.0 * k
-		box.content_margin_top = 4.0 * k
-		box.content_margin_bottom = 4.0 * k
-	if _arrow != null:
-		_arrow.size = Vector2(_ARROW_SIZE, _ARROW_SIZE) * k
-		_arrow.pivot_offset = _arrow.size * 0.5
-
-
 func _aim() -> void:
-	if _arrow == null:
-		return
-	if not _have or not _panel.visible:
-		_arrow.visible = false
-		return
+	var was := [_pointing, snappedf(_spin, 0.02)]
+	_pointing = false
+	if _have and _panel.visible:
+		_find_way()
+	if was != [_pointing, snappedf(_spin, 0.02)]:
+		_panel.queue_redraw()
+
+
+func _find_way() -> void:
 	var scene := get_tree().current_scene
 	var body: Node3D = null
 	if scene != null:
 		body = scene.get_node_or_null("Player") as Node3D
 	var cam := get_viewport().get_camera_3d()
 	if body == null or cam == null:
-		_arrow.visible = false
 		return
 	var flat := Vector2(_goal.x - body.global_position.x, _goal.z - body.global_position.z)
 	var arrived: float = _BESIDE if _at_npc else _ARRIVED
 	if flat.length() < arrived:
-		_arrow.visible = false
 		return
 	var forward := -cam.global_basis.z
 	var right := cam.global_basis.x
 	var ahead := flat.dot(Vector2(forward.x, forward.z))
 	var side := flat.dot(Vector2(right.x, right.z))
 	if absf(ahead) + absf(side) < 0.001:
-		_arrow.visible = false
 		return
 	# The picture points right. Zero rotation is ahead, which is up the screen.
-	_arrow.rotation = atan2(side, ahead) - PI * 0.5
-	_arrow.visible = true
+	_spin = atan2(side, ahead) - PI * 0.5
+	_pointing = true
+
+
+func _coming_words(coming: int) -> String:
+	if int(_facts["goal"]) > 0:
+		return "+%d in this battle!" % coming
+	return "Win this battle to finish it!"
+
+
+func _draw_card() -> void:
+	if _facts.is_empty():
+		return
+	var ready := bool(_facts["ready"])
+	var tint := _GREEN if ready else _BLUE
+	_ART.card(_panel, Rect2(Vector2(30.0, 6.0), _CARD - Vector2(36.0, 14.0)), 24.0, tint, 5.0)
+	var middle := 262.0
+	var room := 306.0
+	# The words keep the color picked on the options page, edged so that any color reads.
+	var ink := _UI.done_color() if ready else _UI.progress_color()
+	var ribbon := Rect2(96.0, 15.0, 328.0, 30.0)
+	if ready:
+		_ART.blob(_panel, ribbon, 14.0, Color(1.0, 0.96, 0.6), Color(1.0, 0.85, 0.3))
+	else:
+		_ART.blob(_panel, ribbon, 14.0, tint.lightened(0.12), tint.darkened(0.15))
+	_ART.write(_panel, String(_facts["title"]), ribbon.get_center(), 21, room, ink, Color.WHITE if ink.get_luminance() < 0.6 else tint.darkened(0.65), 6)
+	var goal := int(_facts["goal"])
+	var place: PackedStringArray = _facts["place"]
+	var coming := int(_facts["coming"])
+	if goal > 0 and not ready:
+		var tube := Rect2(104.0, 51.0, 240.0, 14.0)
+		_ART.bar(_panel, tube, float(_facts["done"]) / goal, float(coming) / goal, Color(1.0, 0.62, 0.12))
+		_ART.write(_panel, "%d / %d" % [_facts["done"], goal], Vector2(386.0, 58.0), 19, 72.0, _ART.INK, Color.WHITE, 4)
+		var under := " - ".join(place)
+		if coming > 0:
+			under = _coming_words(coming)
+		_ART.write(_panel, under, Vector2(middle, 78.0), 16, room, Color(0.85, 0.35, 0.0) if coming > 0 else _ART.INK)
+	elif coming > 0:
+		_ART.write(_panel, _coming_words(coming), Vector2(middle, 66.0), 20, room, Color(0.85, 0.35, 0.0))
+	elif place.size() == 1:
+		_ART.write(_panel, place[0], Vector2(middle, 66.0), 20, room, _ART.INK)
+	else:
+		for line: int in mini(place.size(), 2):
+			_ART.write(_panel, place[line], Vector2(middle, 58.0 + line * 19.0), 18 if line == 0 else 15, room, _ART.INK)
+	var hub := Vector2(50.0, _CARD.y * 0.5 - 1.0)
+	if not _pointing:
+		_ART.medal(_panel, hub, 44.0, tint, _GEAR if bool(_facts["cogs"]) else null)
+		if not bool(_facts["cogs"]):
+			_ART.write(_panel, "!", hub, 50, 60.0, _ART.GOLD.lightened(0.2), _ART.INK, 10)
+		return
+	_ART.medal(_panel, hub, 44.0, tint)
+	for mark: int in 8:
+		var way := Vector2.RIGHT.rotated(mark * PI / 4.0)
+		_panel.draw_line(hub + way * 27.0, hub + way * 31.5, Color(1.0, 1.0, 1.0, 0.6), 2.5, true)
+	_panel.draw_set_transform(hub, _spin)
+	_panel.draw_texture_rect(_ARROW_TEX, Rect2(-24.0, -24.0, 48.0, 48.0), false)
+	_panel.draw_set_transform(Vector2.ZERO)
 
 
 ## Where the tracked task wants the toon to walk. A task that can be done
@@ -458,39 +497,52 @@ func _flat_gap(point: Vector3, player: Vector2) -> float:
 	return Vector2(point.x, point.z).distance_squared_to(player)
 
 
-func _lines() -> String:
+func _task_facts() -> Dictionary:
 	var card := _tasks.tracked_card()
-	if card.is_empty():
-		return ""
 	var caption := String(card.get("caption", ""))
 	if caption.is_empty():
-		return ""
-	var parts: PackedStringArray = [caption]
+		return {}
+	var parts: PackedStringArray = []
 	var building := String(card.get("building", ""))
 	var location := String(card.get("location", ""))
-	if bool(card.get("ready", false)):
+	var ready := bool(card.get("ready", false))
+	var goal := int(card.get("goal", 1))
+	var counts := goal > 1 or bool(card.get("show_count", false))
+	if ready:
 		var who := String(card.get("return_name", ""))
 		if who.is_empty():
 			who = "an HQ Officer"
 		parts.append("Return to " + who)
 	else:
-		var goal := int(card.get("goal", 1))
-		if goal > 1 or bool(card.get("show_count", false)):
-			parts.append("%d of %d" % [int(card.get("progress", 0)), goal])
 		var kind := String(card.get("kind", ""))
 		var where := String(card.get("where", ""))
 		if kind != "visit" and kind != "track" and not where.is_empty() and where != building:
 			parts.append(where)
-	var street := _street_name(location)
-	if not street.is_empty():
-		parts.append(street)
-	var playground := _playground_name(location)
-	if not building.is_empty() and not playground.is_empty():
-		parts.append(building + "/" + playground)
-	elif not building.is_empty():
-		parts.append(building)
-	var ink := _UI.done_color() if bool(card.get("ready", false)) else _UI.progress_color()
-	return "[color=#%s]%s[/color]" % [ink.to_html(false), " · ".join(parts)]
+	# Where to hand it in only matters once the work is done, or when that is the task.
+	if parts.is_empty() or ready:
+		if not building.is_empty():
+			parts.append(building)
+		var area: PackedStringArray = []
+		var street := _street_name(location)
+		if not street.is_empty():
+			area.append(street)
+		var playground := _playground_name(location)
+		if not playground.is_empty() and playground != "Any Neighborhood":
+			area.append(playground)
+		if ready and parts.size() > 1:
+			area.insert(0, parts[1])
+			parts.resize(1)
+		if not area.is_empty():
+			parts.append(", ".join(area))
+	return {
+		"title": caption,
+		"place": parts,
+		"coming": int(_fight_shown.call("task_due", card)) if _fight_shown != null else 0,
+		"cogs": String(card.get("kind", "")) in [ToonTasks.COG, ToonTasks.SKELE, ToonTasks.REVIVE],
+		"done": int(card.get("progress", 0)),
+		"goal": goal if counts else 0,
+		"ready": ready,
+	}
 
 
 ## Loopy Lane counts. "Playground" and "Any Street" do not.

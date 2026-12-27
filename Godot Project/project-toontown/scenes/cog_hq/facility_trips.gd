@@ -32,6 +32,8 @@ const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _MINTS := preload("res://scenes/cog_hq/mint_maker.gd")
 const _OFFICES := preload("res://scenes/cog_hq/office_maker.gd")
 const _OFFICE_RUN := preload("res://scenes/cog_hq/office_run.gd")
+const _COURSES := preload("res://scenes/cog_hq/course_maker.gd")
+const _COURSE_RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
 ## ElevatorConstants gives every boss elevator thirty seconds.
@@ -373,6 +375,8 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 			layout = _MINTS.pick()
 		elif kind == "office":
 			layout = _OFFICES.pick(which)
+		elif kind == "course":
+			layout = _COURSES.pick(which)
 		var id := _open(district, kind, which, layout)
 		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if BOSSES.has(kind) else _BOARD)
 		_trips[id]["group"] = _group_token(peer, kind)
@@ -655,20 +659,20 @@ func _layouts(kind: String, which: int) -> Array[int]:
 	return found
 
 
-## A mint floor or an office run is made from its number, so any number will do.
+## A mint floor, an office run or a course is made from its number, so any number will do.
 func _has_layout(kind: String, which: int, layout: int) -> bool:
 	var known := _layouts(kind, which)
 	if kind == "office":
 		return not known.is_empty() and _OFFICES.is_layout(which, layout)
+	if kind == "course":
+		return not known.is_empty() and _COURSES.is_layout(which, layout)
 	return not known.is_empty() and _MINTS.is_floor(layout) if kind == "mint" else known.has(layout)
 
 
 func _plan(kind: String, which: int, layout: int, floor_num: int) -> Dictionary:
 	if kind == "office":
 		return _OFFICE_RUN.plan(which, layout, floor_num)
-	var run := load("res://scenes/cog_hq/course_run.gd") as GDScript
-	var book: Dictionary = run.call("book")
-	return (book.get("floors", {}) as Dictionary).get("%d:%d:%d" % [10500 + which * 100, layout, floor_num], {})
+	return _COURSE_RUN.plan(which, layout, floor_num)
 
 
 func _has_floor(kind: String, which: int, layout: int, floor_num: int) -> bool:

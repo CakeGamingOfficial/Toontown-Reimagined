@@ -29,7 +29,9 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			continue
 		var spec: Variant = rooms.get(str(int(piece.get("room", 0))), {})
 		var cogs: Array = []
-		if spec is Dictionary:
+		if piece.has("cogs"):
+			cogs = preload("res://scenes/cog_hq/party_scale.gd").fit_rows(piece["cogs"], toons)
+		elif spec is Dictionary:
 			cogs = (spec as Dictionary).get("cogs", [])
 		for cog_item in cogs:
 			if not (cog_item is Dictionary):

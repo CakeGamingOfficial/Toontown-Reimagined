@@ -49,6 +49,14 @@ const _CANCEL_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _CANCEL_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 ## BookIcon_CLSD is 102 by 72. The original button is a square card, so the icon is stretched taller.
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _BOX := preload("res://scenes/chat/toon_box.gd")
+## One color for each page. Its tab and its title ribbon share it.
+const _TAB_TINTS: Array[Color] = [
+	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
+	Color(0.65, 0.42, 0.9), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
+	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.4, 0.5, 0.6),
+]
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
@@ -179,6 +187,7 @@ var _districts_page: DistrictPage
 var _loadout: ToonLoadout
 var _button: TextureButton
 var _dim: ColorRect
+var _ribbon: Control
 var _cover: TextureRect
 var _pages: Array[Control] = []
 var _tabs: Array[Button] = []
@@ -205,9 +214,9 @@ var _trash_caption: Label
 var _deleting := false
 const _QUEST_SLOT: Array[Vector2] = [
 	Vector2(-0.45, 0.25),
-	Vector2(-0.45, -0.35),
+	Vector2(-0.45, -0.34),
 	Vector2(0.45, 0.25),
-	Vector2(0.45, -0.35),
+	Vector2(0.45, -0.34),
 ]
 var _here: Label
 var _go_home: TextureButton
@@ -437,6 +446,7 @@ func _build_book() -> void:
 	_dim.mouse_filter = MOUSE_FILTER_STOP
 	_dim.visible = false
 	_dim.set_anchors_preset(PRESET_FULL_RECT)
+	_dim.draw.connect(_draw_backdrop)
 	add_child(_dim)
 	_cover = TextureRect.new()
 	_cover.texture = _BOOK
@@ -446,6 +456,11 @@ func _build_book() -> void:
 	_cover.mouse_filter = MOUSE_FILTER_STOP
 	_cover.visible = false
 	add_child(_cover)
+	_ribbon = Control.new()
+	_ribbon.name = "Ribbon"
+	_ribbon.mouse_filter = MOUSE_FILTER_IGNORE
+	_ribbon.draw.connect(_draw_ribbon)
+	_cover.add_child(_ribbon)
 	_pages.append(_build_options())
 	_districts_page = DistrictPage.new()
 	_cover.add_child(_districts_page)
@@ -498,9 +513,9 @@ func _build_book() -> void:
 			tab.icon = icons[icon_index]
 		tab.expand_icon = true
 		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tab.add_theme_stylebox_override("normal", _tab_style(false))
-		tab.add_theme_stylebox_override("hover", _tab_style(false))
-		tab.add_theme_stylebox_override("pressed", _tab_style(true))
+		tab.add_theme_stylebox_override("normal", _tab_style(index, false))
+		tab.add_theme_stylebox_override("hover", _tab_style(index, false))
+		tab.add_theme_stylebox_override("pressed", _tab_style(index, true))
 		# The training tab is the filmstrip tinted grey, the same as the book icon.
 		if index == PAGE_TRACKS or index == PAGE_DISGUISE:
 			tab.modulate = Color(0.7, 0.7, 0.7, 1.0)
@@ -767,14 +782,7 @@ func _cream_label() -> Label:
 func _dialog_plate() -> Panel:
 	var panel := Panel.new()
 	panel.mouse_filter = MOUSE_FILTER_IGNORE
-	var box := StyleBoxTexture.new()
-	box.texture = _DIALOG
-	box.modulate_color = Color(1.0, 1.0, 0.75, 1.0)
-	box.texture_margin_left = 16
-	box.texture_margin_top = 16
-	box.texture_margin_right = 16
-	box.texture_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", box)
+	panel.add_theme_stylebox_override("panel", _BOX.make(Color.WHITE, _ART.PAPER, Color(0.2, 0.55, 0.95), 4.0, 14.0, Vector2(12.0, 10.0)))
 	return panel
 
 
@@ -791,17 +799,51 @@ func _arrow(flip: bool) -> TextureButton:
 	return button
 
 
-func _tab_style(sunken: bool) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.72, 0.68, 0.58) if sunken else Color(0.94, 0.91, 0.82)
-	box.border_color = Color(0.42, 0.36, 0.24)
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(2)
-	box.content_margin_left = 2
-	box.content_margin_right = 2
-	box.content_margin_top = 2
-	box.content_margin_bottom = 2
+func _tab_style(index: int, chosen: bool) -> StyleBox:
+	var tint := _TAB_TINTS[index % _TAB_TINTS.size()]
+	var rim := _ART.GOLD if chosen else _ART.INK
+	var box := _BOX.make(tint.lightened(0.75 if chosen else 0.5), tint.lightened(0.3) if chosen else tint, rim, 3.0 if chosen else 2.0, 9.0, Vector2(5.0, 4.0), true, true)
 	return box
+
+
+## Slow sunbeams on blue behind the book.
+func _draw_backdrop() -> void:
+	var hub := _dim.size * Vector2(0.5, 0.45)
+	var far := _dim.size.length()
+	for ray: int in 14:
+		var at := ray * TAU / 14.0
+		_dim.draw_colored_polygon(PackedVector2Array([hub, hub + Vector2.from_angle(at) * far, hub + Vector2.from_angle(at + PI / 14.0) * far]), Color(0.3, 0.6, 1.0, 0.16))
+
+
+## The page's name on a ribbon in its color. The label keeps the words and the place.
+func _draw_ribbon() -> void:
+	if _page < 0 or _page >= _pages.size():
+		return
+	var sheet := _pages[_page]
+	# The gallery and the disguise page have signs of their own.
+	var title := sheet.get_node_or_null("Title") as Label
+	if title == null and _page != PAGE_COGS and _page != PAGE_DISGUISE:
+		title = sheet.find_child("Title", true, false) as Label
+	if title == null or not title.visible or title.text == "":
+		return
+	if not title.draw.is_connected(_ribbon.queue_redraw):
+		title.draw.connect(_ribbon.queue_redraw)
+	title.self_modulate = Color.TRANSPARENT
+	var px := mini(title.get_theme_font_size("font_size"), int(sheet.size.y * 0.066))
+	var wide := ToonGui.font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var middle := title.get_global_rect().get_center() - _cover.global_position
+	middle.y = minf(middle.y, sheet.position.y + px * 0.78)
+	var band := Rect2(middle.x - wide * 0.5 - px * 0.9, middle.y - px * 0.6, wide + px * 1.8, px * 1.22)
+	var tint := _TAB_TINTS[_page % _TAB_TINTS.size()]
+	for side: float in [-1.0, 1.0]:
+		var near := band.get_center().x + side * (band.size.x * 0.5 - px * 0.3)
+		var tip := near + side * px * 1.15
+		var top := band.position.y + px * 0.2
+		var foot := band.end.y + px * 0.1
+		_ribbon.draw_colored_polygon(PackedVector2Array([Vector2(near, top), Vector2(tip, top), Vector2(tip - side * px * 0.4, (top + foot) * 0.5), Vector2(tip, foot), Vector2(near, foot)]), tint.darkened(0.35))
+	_ART.blob(_ribbon, band.grow(px * 0.06), px * 0.36, _ART.INK, _ART.INK)
+	_ART.blob(_ribbon, band, px * 0.32, tint.lightened(0.35), tint.darkened(0.08))
+	_ART.write(_ribbon, title.text, band.get_center(), int(px * 0.9), band.size.x * 0.94, Color.WHITE, _ART.INK, int(px * 0.26))
 
 
 func _on_button() -> void:
@@ -981,8 +1023,9 @@ func _show_page(index: int) -> void:
 		_pages[page_index].visible = page_index == index
 	for tab_index in _tabs.size():
 		var sunken := tab_index == index
-		_tabs[tab_index].add_theme_stylebox_override("normal", _tab_style(sunken))
+		_tabs[tab_index].add_theme_stylebox_override("normal", _tab_style(tab_index, sunken))
 		_tabs[tab_index].mouse_filter = MOUSE_FILTER_IGNORE if _guided else MOUSE_FILTER_STOP
+	_ribbon.queue_redraw()
 	_apply_arrows()
 
 
@@ -1575,10 +1618,10 @@ func _layout() -> void:
 	if _developer != null:
 		_developer.call("layout", page_size)
 	# pageTabFrame scale 1.25, each tab scale 0.06, frame ±0.575, step 0.07.
-	var tab_size := Vector2(_cover.size.x * 0.043125, _cover.size.y * 0.0575)
+	var tab_size := Vector2(_cover.size.x * 0.058, _cover.size.y * 0.0565)
 	for tab_index in _tabs.size():
 		var tab := _tabs[tab_index]
-		var center := Vector2(_cover.size.x * 0.965, _cover.size.y * (0.1167 + float(tab_index) * 0.05833))
+		var center := Vector2(_cover.size.x * 0.974, _cover.size.y * (0.1167 + float(tab_index) * 0.05833))
 		tab.position = center - tab_size * 0.5
 		tab.size = tab_size
 	# arrow_button is a 1x1 card at scale 0.1, centered on (±0.838, -0.661).
@@ -1593,6 +1636,7 @@ func _layout() -> void:
 	var next_center := Vector2(_cover.size.x * 0.919, prev_center.y)
 	_prev.position = prev_center - arrow * 0.5
 	_next.position = next_center - arrow * 0.5
+	_ribbon.queue_redraw()
 	_apply_peek()
 
 
@@ -1715,7 +1759,7 @@ func _layout_tasks(page_size: Vector2) -> void:
 		title.size = Vector2(page_size.x, title_h)
 		ToonGui.style_label(title, Color(0.08, 0.08, 0.08), title_px, Color(0, 0, 0, 0), 0)
 	# QuestPage places each poster at scale 1.06. The card itself is 0.8 by 0.58.
-	var card := _map_span(0.8 * 1.06, 0.58 * 1.06, page_size)
+	var card := _map_span(0.8 * 1.03, 0.58, page_size)
 	var index := 0
 	for child in sheet.get_children():
 		var poster := child as QuestPoster
@@ -1850,7 +1894,12 @@ func _place_button() -> void:
 
 static func closed_rect(view: Vector2) -> Rect2:
 	var box := _BUTTON_SIZE * _UI.size_up()
-	return Rect2(Vector2(view.x - box.x - 28.0, view.y - box.y - 22.0), box)
+	var home := Vector2(view.x - box.x - 28.0, view.y - box.y - 22.0)
+	return Rect2(_UI.moved("book", home, box, view), box)
+
+
+func screen_rect() -> Rect2:
+	return button_rect() if _button.is_visible_in_tree() else Rect2()
 
 
 func _button_home() -> Vector2:

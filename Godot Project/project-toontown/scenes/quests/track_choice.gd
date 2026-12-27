@@ -5,18 +5,16 @@ extends Control
 
 signal chosen(track: int)
 
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _UP := preload("res://assets/toons/gui/QuitBtn_UP.png")
-const _DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
-const _HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _BOX := preload("res://scenes/chat/toon_box.gd")
+const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 const _TIMEOUT := 20.0
 
-var _dialog: TextureRect
-var _toonup: TextureButton
-var _sound: TextureButton
+var _dialog: Control
+var _clock: TextureRect
+var _toonup: Button
+var _sound: Button
 var _cancel: TextureButton
-var _toonup_caption: Label
-var _sound_caption: Label
 var _cancel_caption: Label
 var _timer: Label
 var _left := _TIMEOUT
@@ -28,20 +26,17 @@ const _TRACK_NAME: PackedStringArray = ["Toon-up", "Trap", "Lure", "Sound", "Thr
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	z_index = 30
-	_dialog = TextureRect.new()
-	_dialog.texture = _DIALOG
-	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_dialog.stretch_mode = TextureRect.STRETCH_SCALE
+	_dialog = Control.new()
 	_dialog.mouse_filter = MOUSE_FILTER_IGNORE
-	_dialog.rotation_degrees = -90.0
-	_dialog.modulate = Color(0.8, 0.6, 0.4, 1.0)
+	_dialog.draw.connect(_draw_dialog)
 	add_child(_dialog)
-	_toonup = _pill()
-	_toonup.pressed.connect(_pick_side.bind(0))
-	_toonup_caption = _ink("Toon-up")
-	_sound = _pill()
-	_sound.pressed.connect(_pick_side.bind(1))
-	_sound_caption = _ink("Sound")
+	_toonup = _track_button(0)
+	_sound = _track_button(1)
+	_clock = TextureRect.new()
+	_clock.texture = _CLOCK
+	_clock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_clock.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_clock)
 	_cancel = _pill()
 	_cancel.pressed.connect(_pick.bind(-1))
 	_cancel_caption = _ink("Cancel")
@@ -84,24 +79,53 @@ func _layout() -> void:
 		return
 	position = Vector2.ZERO
 	size = view
-	ToonGui.place(_dialog, view, -0.85, 0.05, 1.15, 0.9)
-	ToonGui.place(_toonup, view, -0.85, 0.28, 0.425 * 0.85, 0.1083)
-	_place_ink(_toonup_caption, view, -0.85, 0.26, 0.055)
-	ToonGui.place(_sound, view, -0.85, 0.08, 0.425 * 0.85, 0.1083)
-	_place_ink(_sound_caption, view, -0.85, 0.06, 0.055)
-	ToonGui.place(_cancel, view, -0.85, -0.28, 0.425 * 0.7, 0.1083)
-	_place_ink(_cancel_caption, view, -0.85, -0.30, 0.06)
-	_place_ink(_timer, view, -1.05, -0.22, 0.12)
+	ToonGui.place(_dialog, view, -0.85, 0.05, 0.9, 1.06)
+	_dialog.queue_redraw()
+	var px := int(view.y * 0.042)
+	for index: int in 2:
+		var button: Button = [_toonup, _sound][index]
+		ToonGui.place(button, view, -0.85, 0.265 - index * 0.27, 0.74, 0.24)
+		_BOX.dress(button, ToonLoadout.TRACK_COLORS[_side[index]], Color.WHITE, px, Vector2(view.y * 0.03, view.y * 0.008), view.y * 0.028)
+		button.add_theme_color_override("font_outline_color", _ART.INK)
+		button.add_theme_constant_override("outline_size", int(px * 0.3))
+		button.add_theme_constant_override("icon_max_width", int(view.y * 0.085))
+		button.add_theme_constant_override("h_separation", int(view.y * 0.025))
+	ToonGui.place(_cancel, view, -0.7, -0.33, 0.32, 0.105)
+	ToonGui.pill_fit(_cancel)
+	_place_ink(_cancel_caption, view, -0.7, -0.33, 0.06)
+	ToonGui.place(_clock, view, -1.05, -0.33, 0.193, 0.19)
+	_place_ink(_timer, view, -1.056, -0.342, 0.07)
 	_timer.text = str(int(ceil(_left)))
+
+
+func _track_button(index: int) -> Button:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.expand_icon = true
+	button.pressed.connect(_pick_side.bind(index))
+	add_child(button)
+	_name_side(button, _side[index])
+	return button
+
+
+func _name_side(button: Button, track: int) -> void:
+	button.text = _TRACK_NAME[track]
+	button.icon = BattleMenu.icon_for(track, 0)
+
+
+func _draw_dialog() -> void:
+	var unit := _dialog.size.x
+	_ART.card(_dialog, Rect2(Vector2.ZERO, _dialog.size), unit * 0.08, Color(0.2, 0.55, 0.95), unit * 0.022)
+	var band := Rect2(unit * 0.09, unit * 0.045, unit * 0.82, unit * 0.115)
+	_ART.blob(_dialog, band.grow(unit * 0.006), unit * 0.05, _ART.INK, _ART.INK)
+	_ART.blob(_dialog, band, unit * 0.045, _ART.GOLD.lightened(0.3), Color(1.0, 0.6, 0.12))
+	_ART.write(_dialog, "Choose a Gag Track!", band.get_center(), int(unit * 0.072), band.size.x * 0.92, Color.WHITE, _ART.INK, int(unit * 0.022), 0.5, ToonGui.sign_font())
 
 
 func _pill() -> TextureButton:
 	var button := TextureButton.new()
-	button.texture_normal = _UP
-	button.texture_pressed = _DOWN
-	button.texture_hover = _HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
+	ToonGui.pill_art(button)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	add_child(button)
@@ -127,10 +151,12 @@ func _place_ink(label: Label, view: Vector2, x: float, z: float, text_scale: flo
 func set_tracks(left: int, right: int) -> void:
 	if left >= 0 and left < _TRACK_NAME.size():
 		_side[0] = left
-		_toonup_caption.text = _TRACK_NAME[left]
+		_name_side(_toonup, left)
 	if right >= 0 and right < _TRACK_NAME.size():
 		_side[1] = right
-		_sound_caption.text = _TRACK_NAME[right]
+		_name_side(_sound, right)
+	if is_inside_tree():
+		_layout()
 
 
 func _pick_side(index: int) -> void:

@@ -1,55 +1,28 @@
 extends Node
 
-## Country club challenges. A tee-off room is the mole field. A green is
-## DistributedGolfGreenGame: the original boards, a match of three, and a stack
-## that drops every ten seconds. Clearing the white balls wins a board. The
-## door opens either way, matching the server. A battle blocker waits on its cell.
+## The locks of a Golf Course and what opens them. A tee-off room has mole_field.gd and a
+## green has putting_green.gd, both played in the room. Their door opens either way, matching
+## the server. A battle blocker is the lock a row of Cogs keeps shut. It never stops a toon.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _DOOR := preload("res://scenes/cog_hq/cog_door.gd")
-const _WILD := 8
-const _BOMB := 7
-const _WHITE := 3
-const _WIDTH := 9
-const _HEIGHT := 15
-
-const _COLORS: Array[Color] = [
-	Color(0.86, 0.16, 0.16), Color(0.16, 0.38, 0.9), Color(0.16, 0.7, 0.28),
-	Color(0.95, 0.95, 0.95), Color(0.12, 0.12, 0.12), Color(0.55, 0.82, 0.95),
-	Color(0.95, 0.84, 0.16), Color(0.95, 0.48, 0.08), Color(0.72, 0.28, 0.86),
-	Color(0.55, 0.55, 0.55), Color(0.55, 0.08, 0.08), Color(0.08, 0.16, 0.5),
-]
-const _CODE := "rbgwklyoasRB"
-## Rows of plain lists. Typed as PackedStringArray, reading one back crashes the game.
-const _BOARDS: Array[Array] = [
-	["rbygl", "r_______b", "byyywgggr", "r_______b", "bggyyyggr", "r_______b", "byylllyyr", "r_______b", "Blllllllr"],
-	["rgby", "rrrgggbbb", "rwrgggbwb", "rrryyybbb", "bByyyyyRr"],
-	["bygr", "b_y_b_y__", "b_y_b_yw_", "_b_y_b_y_", "_b_y_b_g_", "__b_g_r__", "__b_g_r__", "___b_g_r_", "___b_g_R_"],
-	["rgb", "_b__g____", "_r__g____", "_r__r____", "_w__R____"],
-	["lbryg", "___bbb___", "___bwb___", "__lgggr__", "rrgggggll", "_ybbbbby_", "__ryyyr__", "_________", "_________"],
-	["lbryg", "l_rr__b__", "l__w__b__", "b__b__b__", "b__b__r__", "l__g__r__", "l__g__b__", "y__y__B__", "_________"],
-	["byr", "R_______y", "ygggwgggR", "B_______B", "Rgggggggy", "y_______R", "BgggggggB", "R_______y", "BgggggggR"],
-	["bygr", "____bb___", "___bwb___", "_y__y____", "_y__y____", "_yggg_bbb", "____y____", "____y____", "__b_y__b_", "__b_y__b_", "__rrRrrr_"],
-	["bryg", "b_yr_by_r", "by_rb_yr_", "r_gbwrg_y", "rg_br_gy_", "b_yg_yr_b", "by_gy_Rb_", "_________", "_________"],
-	["lyg", "__lyyyyl_", "__lywyl__", "___lyyl__", "___lyl___", "____ll___", "__ygyg___", "lyl___lyl", "_________"],
-	["rgbyl", "l_______r", "brbrbw__r", "r_______r", "r__ylblbl", "r_______b", "lglgly__b", "________b", "___yrgrgr"],
-	["rgbyl", "b_______r", "bbbw_wrrr", "___b__r__", "__b__r___", "___b__r__", "__g__y___", "___y__g__", "rrrr_bbbb", "lbyy_ggrl"],
-	["yrbg", "ry_____yb", "_yrwwby__", "___yyy___", "_rl__gb__", "lr_____bg", "ylyg_gyly", "_________", "_________"],
-	["bylr", "rrr_r_r_r", "_w__r_r_r", "____r_r_r", "ggggR_r_r", "______r_r", "ggggggR_r", "________r", "ggggggggR", "_________"],
-	["rgbl", "__y_bb_y_", "_y__w_y__", "yyy____yy", "y_gyyyr_y", "y_______y", "byyyyyyl_", "_________", "_________", "_________", "_________"],
-	["o", "b_bb_bb_b", "wb_bb_bw_", "b_bbbbb_b", "bb_bb_bb_", "b_bb_bb_b", "bb_bb_bb_", "_________", "_________"],
-	["oa", "s________", "sw_______", "s________", "s________", "s________", "s________", "ssssss___", "_________"],
-]
+const _GAME := preload("res://scenes/cog_hq/course_game.gd")
+const _MOLES := preload("res://scenes/cog_hq/mole_field.gd")
+const _GREEN := preload("res://scenes/cog_hq/putting_green.gd")
+## The lock a row of Cogs keeps shut on a mole field or a green.
+const _GUARD := -1
 
 var _doors: Array[Dictionary] = []
 var _blockers: Array[Dictionary] = []
-var _moles: Array[Dictionary] = []
-var _greens: Array[Dictionary] = []
+## One for each mole field and green: the room it is in, and the game itself.
+var _games: Array[Dictionary] = []
 var _mazes: Array[Dictionary] = []
 var _layer: CanvasLayer
-var _clock: Label
-var _active: Dictionary = {}
+var _clock: TextureRect
+var _clock_number: Label
+## What a bomb mole, a lost green or a late maze takes off.
+var _hazard := 20
 
 
 static func place(host: Node) -> void:
@@ -66,11 +39,8 @@ static func place(host: Node) -> void:
 
 
 func piece_busy(piece: int) -> bool:
-	for item in _moles:
-		if int(item.get("piece", -1)) == piece and not bool(item.get("done", false)):
-			return true
-	for item in _greens:
-		if int(item.get("piece", -1)) == piece and not bool(item.get("done", false)):
+	for item: Dictionary in _games:
+		if int(item["piece"]) == piece and not bool(item["done"]):
 			return true
 	return false
 
@@ -80,6 +50,8 @@ func _ready() -> void:
 	var host := get_parent()
 	if host == null:
 		return
+	var plan := _RUN.floor_plan()
+	_hazard = int(plan.get("hazard", _hazard))
 	for child in host.get_children():
 		if not str(child.name).begins_with("Piece"):
 			continue
@@ -93,21 +65,28 @@ func _ready() -> void:
 		for item in (spec as Dictionary).get("entities", []):
 			if item is Dictionary:
 				_add(piece, piece_index, item)
-	# Everyone on the course gets the same hedges.
-	seed(_TRIPS.floor_seed("bossbot_course.tscn"))
+		if bool(plan["pieces"][piece_index].get("guarded", false)):
+			_guard(piece_index)
+	# Everyone on the course gets the same hedges. A course is made from its number.
+	seed(hash([_RUN.course, _RUN.layout, _RUN.floor]))
 	_prepare_mazes(host)
 	randomize()
 	_layer = CanvasLayer.new()
 	_layer.name = "CourseGames"
 	_layer.layer = 28
 	add_child(_layer)
-	_clock = Label.new()
+	_clock = TextureRect.new()
 	_clock.name = "MazeClock"
-	_clock.position = Vector2(0, 24)
-	_clock.size = Vector2(1280, 40)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock.texture = preload("res://assets/gui/purchase/alarm_clock.png")
+	_clock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clock.visible = false
 	_layer.add_child(_clock)
+	_clock_number = Label.new()
+	_clock_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_clock.add_child(_clock_number)
 
 
 func _physics_process(delta: float) -> void:
@@ -121,10 +100,8 @@ func _physics_process(delta: float) -> void:
 	_poll_doors(here)
 	_poll_blockers()
 	_poll_mazes(toon, here, delta)
-	if not _active.is_empty():
-		_run_active(delta)
-		return
-	_poll_starts(toon, here)
+	for item: Dictionary in _games:
+		(item["game"] as _GAME).toon = toon
 
 
 func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
@@ -137,15 +114,41 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 				_doors.append(_make_door(node, piece_index, spec))
 		"battleBlocker":
 			if node != null:
-				_blockers.append(_make_blocker(node, piece_index, spec))
-		"moleField":
-			_moles.append({
-				"id": ent_id, "piece": piece_index, "node": node, "spec": spec, "done": false,
-			})
-		"golfGreenGame":
-			_greens.append({
-				"id": ent_id, "piece": piece_index, "node": node, "spec": spec, "done": false,
-			})
+				_blockers.append({"id": ent_id, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false})
+		"moleField", "golfGreenGame":
+			if node != null:
+				_add_game(_MOLES.new() if kind == "moleField" else _GREEN.new(), node, piece_index, spec)
+
+
+func _add_game(game: _GAME, node: Node3D, piece_index: int, spec: Dictionary) -> void:
+	game.name = "Game%d" % piece_index
+	game.spec = spec
+	add_child(game)
+	game.setup(node, piece_index, spec, _hazard)
+	var item := {"id": int(spec.get("id", 0)), "piece": piece_index, "node": node, "spec": spec, "game": game, "done": false}
+	_games.append(item)
+	game.beaten.connect(_beaten.bind(item))
+
+
+func _beaten(won: bool, item: Dictionary) -> void:
+	if bool(item["done"]):
+		return
+	item["done"] = true
+	if won and not _TRIPS.marks().has(_game_key(item)):
+		_TRIPS.mark(_game_key(item), true)
+	_fire(int(item["piece"]), int(item["id"]))
+
+
+func holds_camera() -> bool:
+	return _games.any(func(item: Dictionary) -> bool: return (item["game"] as _GAME).holds_camera())
+
+
+func aim(camera: Camera3D) -> void:
+	for item: Dictionary in _games:
+		var game: _GAME = item["game"]
+		if game.holds_camera():
+			game.aim(camera)
+			return
 
 
 ## A challenge one Toon beats is beaten for the group. Anyone still playing it
@@ -154,444 +157,13 @@ func _poll_shared() -> void:
 	var marks := _TRIPS.marks()
 	if marks.is_empty():
 		return
-	for kind: String in ["mole", "green"]:
-		for item in (_moles if kind == "mole" else _greens):
-			if bool(item["done"]) or not marks.has(_game_key(item)):
-				continue
-			if not _active.is_empty() and is_same(_active.get(kind), item):
-				if kind == "mole":
-					_finish_mole(true)
-				else:
-					_finish_green(true)
-				continue
-			item["done"] = true
-			_fire(int(item["piece"]), int(item["id"]))
+	for item: Dictionary in _games:
+		if not bool(item["done"]) and marks.has(_game_key(item)):
+			(item["game"] as _GAME).win_shared()
 
 
 func _game_key(item: Dictionary) -> String:
 	return "game:%d:%d" % [int(item["piece"]), int(item["id"])]
-
-
-func _poll_starts(toon: Node, here: Vector3) -> void:
-	for mole in _moles:
-		if bool(mole.get("done", false)):
-			continue
-		var node: Node3D = mole.get("node")
-		if node != null and node.global_position.distance_to(here) < 22.0:
-			_begin_mole(toon, mole)
-			return
-	for green in _greens:
-		if bool(green.get("done", false)):
-			continue
-		var node: Node3D = green.get("node")
-		if node != null and node.global_position.distance_to(here) < 16.0:
-			_begin_green(toon, green)
-			return
-
-
-func _begin_mole(toon: Node, mole: Dictionary) -> void:
-	var spec: Dictionary = mole.get("spec", {})
-	var columns := maxi(int(spec.get("numSquaresX", 6)), 1)
-	var rows := maxi(int(spec.get("numSquaresY", 6)), 1)
-	toon.call("hold_for_battle", true)
-	var root := _panel()
-	var grid := GridContainer.new()
-	grid.columns = columns
-	root.add_child(grid)
-	var hills: Array[Button] = []
-	for _index in columns * rows:
-		var hill := Button.new()
-		hill.custom_minimum_size = Vector2(54, 54)
-		hill.text = ""
-		hill.disabled = true
-		grid.add_child(hill)
-		hill.pressed.connect(_whack.bind(hills.size()))
-		hills.append(hill)
-	var caption := _caption(root, "Whack %d moles" % (int(spec.get("molesBase", 4)) + int(spec.get("molesPerPlayer", 1))))
-	_active = {
-		"kind": "mole",
-		"mole": mole,
-		"hills": hills,
-		"up": -1,
-		"popup": 0,
-		"bomb": false,
-		"score": 0,
-		"target": int(spec.get("molesBase", 4)) + int(spec.get("molesPerPlayer", 1)),
-		"left": float(spec.get("timeToPlay", 60)),
-		"wait": 1.2,
-		"rounds": 0,
-		"caption": caption,
-		"toon": toon,
-	}
-
-
-func _begin_green(toon: Node, green: Dictionary) -> void:
-	var spec: Dictionary = green.get("spec", {})
-	var count := int(spec.get("puzzleBase", 4)) + int(spec.get("puzzlePerPlayer", 1))
-	var order: Array[int] = []
-	for index in _BOARDS.size():
-		order.append(index)
-	order.shuffle()
-	var chosen: Array[int] = []
-	for index in mini(count, order.size()):
-		chosen.append(order[index])
-	toon.call("hold_for_battle", true)
-	var root := _panel()
-	var grid := GridContainer.new()
-	grid.columns = _WIDTH
-	root.add_child(grid)
-	var cells: Array[ColorRect] = []
-	cells.resize(_WIDTH * _HEIGHT)
-	for z in range(_HEIGHT - 1, -1, -1):
-		for x in _WIDTH:
-			var cell := ColorRect.new()
-			cell.custom_minimum_size = Vector2(28, 22)
-			cell.color = Color(0.05, 0.25, 0.08, 1)
-			grid.add_child(cell)
-			cells[x + z * _WIDTH] = cell
-	var caption := _caption(root, "Clear the white balls")
-	_active = {
-		"kind": "green",
-		"green": green,
-		"boards": chosen,
-		"board_index": 0,
-		"cells": cells,
-		"grid": PackedInt32Array(),
-		"aim": 4,
-		"next": 0,
-		"pattern": PackedInt32Array(),
-		"rise": 10.0,
-		"left": float(spec.get("timeToPlay", 120)),
-		"caption": caption,
-		"toon": toon,
-		"shot": false,
-	}
-	_load_board()
-
-
-func _run_active(delta: float) -> void:
-	if str(_active.get("kind", "")) == "mole":
-		_run_mole(delta)
-	else:
-		_run_green(delta)
-
-
-func _run_mole(delta: float) -> void:
-	_active["left"] = float(_active["left"]) - delta
-	_active["wait"] = float(_active["wait"]) - delta
-	var caption: Label = _active["caption"]
-	caption.text = "Moles %d/%d    %d" % [int(_active["score"]), int(_active["target"]), ceili(float(_active["left"]))]
-	if float(_active["wait"]) <= 0.0:
-		_pop_mole()
-	if float(_active["left"]) > 0.0:
-		return
-	if int(_active["score"]) >= int(_active["target"]):
-		_finish_mole(true)
-		return
-	_active["rounds"] = int(_active["rounds"]) + 1
-	if int(_active["rounds"]) >= 4:
-		_finish_mole(false)
-		return
-	_active["left"] = 60.0
-	_active["score"] = 0
-	_active["up"] = -1
-	_hide_hills()
-
-
-func _pop_mole() -> void:
-	_hide_hills()
-	var hills: Array = _active["hills"]
-	var index := randi() % hills.size()
-	var hill: Button = hills[index]
-	var bomb := randi() % 4 == 0
-	hill.disabled = false
-	hill.text = "!" if bomb else "M"
-	hill.modulate = Color(0.9, 0.3, 0.2) if bomb else Color(0.45, 0.3, 0.15)
-	_active["up"] = index
-	_active["popup"] = int(_active["popup"]) + 1
-	_active["bomb"] = bomb
-	_active["wait"] = 2.4
-
-
-func _whack(index: int) -> void:
-	if _active.is_empty() or int(_active.get("up", -2)) != index:
-		return
-	if bool(_active.get("bomb", false)):
-		_hurt(20)
-	else:
-		_active["score"] = int(_active["score"]) + 1
-	_active["up"] = -1
-	_active["wait"] = 0.6
-	_hide_hills()
-	if int(_active["score"]) >= int(_active["target"]):
-		_finish_mole(true)
-
-
-func _finish_mole(won: bool) -> void:
-	var mole: Dictionary = _active["mole"]
-	mole["done"] = true
-	if won:
-		_TRIPS.mark(_game_key(mole), true)
-	var toon: Node = _active["toon"]
-	_close_panel()
-	if toon != null:
-		toon.call("hold_for_battle", false)
-		if won:
-			toon.call("show_notice", "Mole stomp!")
-	_fire(int(mole.get("piece", -1)), int(mole.get("id", 0)))
-
-
-func _load_board() -> void:
-	var chosen: Array = _active["boards"]
-	var index := int(_active["board_index"])
-	if index >= chosen.size():
-		_finish_green(true)
-		return
-	var board: Array = _BOARDS[int(chosen[index])]
-	var grid := PackedInt32Array()
-	grid.resize(_WIDTH * _HEIGHT)
-	grid.fill(-1)
-	for row in range(1, board.size()):
-		var text: String = board[row]
-		for column in text.length():
-			var mark := text.substr(column, 1)
-			var color := _CODE.find(mark)
-			if color < 0:
-				continue
-			var x := text.length() - column - 1
-			var z := _HEIGHT - 1 - (row - 1)
-			if x >= 0 and x < _WIDTH and z >= 0 and z < _HEIGHT:
-				grid[x + z * _WIDTH] = color
-	var pattern := PackedInt32Array()
-	var balls: String = board[0]
-	for column in balls.length():
-		var color := _CODE.find(balls.substr(column, 1))
-		if color < 0:
-			continue
-		pattern.insert(randi() % (pattern.size() + 1), color)
-		pattern.insert(randi() % (pattern.size() + 1), color)
-	if pattern.is_empty():
-		pattern.append(0)
-	_active["grid"] = grid
-	_active["pattern"] = pattern
-	_active["next"] = 0
-	_active["aim"] = 4
-	_active["rise"] = 10.0
-	_paint()
-
-
-func _run_green(delta: float) -> void:
-	_active["left"] = float(_active["left"]) - delta
-	_active["rise"] = float(_active["rise"]) - delta
-	var caption: Label = _active["caption"]
-	var pattern: PackedInt32Array = _active["pattern"]
-	var nxt := pattern[int(_active["next"]) % pattern.size()]
-	caption.text = "Board %d/%d    %d    aim %d" % [int(_active["board_index"]) + 1, (_active["boards"] as Array).size(), ceili(float(_active["left"])), int(_active["aim"]) + 1]
-	caption.modulate = _COLORS[nxt]
-	if float(_active["left"]) <= 0.0:
-		_hurt(20)
-		_finish_green(false)
-		return
-	if float(_active["rise"]) <= 0.0:
-		_active["rise"] = 10.0
-		if not _drop_stack():
-			_hurt(20)
-			_finish_green(false)
-			return
-		_paint()
-	if bool(_active.get("shot", false)):
-		_active["shot"] = false
-		_shoot(nxt)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _active.is_empty() or str(_active.get("kind", "")) != "green":
-		return
-	if event.is_action_pressed("ui_left"):
-		_active["aim"] = maxi(int(_active["aim"]) - 1, 0)
-	elif event.is_action_pressed("ui_right"):
-		_active["aim"] = mini(int(_active["aim"]) + 1, _WIDTH - 1)
-	elif event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed):
-		_active["shot"] = true
-
-
-func _shoot(color: int) -> void:
-	var grid: PackedInt32Array = _active["grid"]
-	var column := int(_active["aim"])
-	var place := -1
-	for z in range(_HEIGHT - 1, -1, -1):
-		if grid[column + z * _WIDTH] == -1:
-			place = z
-			break
-	if place < 0:
-		_hurt(20)
-		_finish_green(false)
-		return
-	grid[column + place * _WIDTH] = color
-	_active["grid"] = grid
-	_active["next"] = int(_active["next"]) + 1
-	if color == _BOMB:
-		_clear_bomb(column, place)
-	else:
-		var matched := _gather(column, place, color)
-		if matched.size() >= 3:
-			for spot in matched:
-				grid[spot] = -1
-	_drop_floaters(grid)
-	_active["grid"] = grid
-	_paint()
-	if _whites(grid) == 0:
-		_active["board_index"] = int(_active["board_index"]) + 1
-		_load_board()
-
-
-func _drop_stack() -> bool:
-	var grid: PackedInt32Array = _active["grid"]
-	for x in _WIDTH:
-		if grid[x] != -1:
-			return false
-	var next := PackedInt32Array()
-	next.resize(grid.size())
-	next.fill(-1)
-	for z in range(_HEIGHT - 1):
-		for x in _WIDTH:
-			next[x + z * _WIDTH] = grid[x + (z + 1) * _WIDTH]
-	_active["grid"] = next
-	return true
-
-
-func _gather(x: int, z: int, color: int) -> Array[int]:
-	var seen := {}
-	var stack: Array[Vector2i] = [Vector2i(x, z)]
-	var found: Array[int] = []
-	while not stack.is_empty():
-		var spot: Vector2i = stack.pop_back()
-		var key := spot.x + spot.y * _WIDTH
-		if seen.has(key):
-			continue
-		var there := _at(spot.x, spot.y)
-		if there < 0:
-			continue
-		if there != color and there != _WILD and color != _WILD:
-			continue
-		seen[key] = true
-		found.append(key)
-		for neighbor in _neighbors(spot.x, spot.y):
-			stack.append(neighbor)
-	return found
-
-
-func _clear_bomb(x: int, z: int) -> void:
-	var grid: PackedInt32Array = _active["grid"]
-	grid[x + z * _WIDTH] = -1
-	for neighbor in _neighbors(x, z):
-		var key := neighbor.x + neighbor.y * _WIDTH
-		if key >= 0 and key < grid.size():
-			grid[key] = -1
-	_active["grid"] = grid
-
-
-func _drop_floaters(grid: PackedInt32Array) -> void:
-	var grounded := {}
-	var pending: Array[Vector2i] = []
-	for x in _WIDTH:
-		if grid[x + (_HEIGHT - 1) * _WIDTH] != -1:
-			pending.append(Vector2i(x, _HEIGHT - 1))
-	while not pending.is_empty():
-		var spot: Vector2i = pending.pop_back()
-		var key := spot.x + spot.y * _WIDTH
-		if grounded.has(key) or _at_grid(grid, spot.x, spot.y) < 0:
-			continue
-		grounded[key] = true
-		for neighbor in _neighbors(spot.x, spot.y):
-			pending.append(neighbor)
-	for index in grid.size():
-		if grid[index] != -1 and not grounded.has(index):
-			grid[index] = -1
-
-
-func _whites(grid: PackedInt32Array) -> int:
-	var count := 0
-	for color in grid:
-		if color == _WHITE:
-			count += 1
-	return count
-
-
-func _finish_green(won: bool) -> void:
-	var green: Dictionary = _active["green"]
-	green["done"] = true
-	if won:
-		_TRIPS.mark(_game_key(green), true)
-	var toon: Node = _active["toon"]
-	var left := maxi(int(floor(float(_active.get("left", 0.0)))), 0)
-	_close_panel()
-	if toon != null:
-		toon.call("hold_for_battle", false)
-		if won:
-			_reward_gag(toon)
-			if left > 0 and toon.has_method("heal"):
-				toon.call("heal", left)
-			toon.call("show_notice", "Fore!")
-	_fire(int(green.get("piece", -1)), int(green.get("id", 0)))
-
-
-func _reward_gag(toon: Node) -> void:
-	if not toon.has_method("battle_loadout"):
-		return
-	var loadout: Object = toon.call("battle_loadout")
-	if loadout == null:
-		return
-	var tracks: Array[int] = []
-	for track in 7:
-		if loadout.has_method("gag_usable") and bool(loadout.call("gag_usable", track, 0)):
-			tracks.append(track)
-	if tracks.is_empty():
-		return
-	var track := tracks[randi() % tracks.size()]
-	for level in range(6, -1, -1):
-		if int(loadout.call("purchase", track, level)) > 0:
-			return
-
-
-func _paint() -> void:
-	var grid: PackedInt32Array = _active["grid"]
-	var cells: Array = _active["cells"]
-	var aim := int(_active["aim"])
-	for index in cells.size():
-		var box: ColorRect = cells[index]
-		var color := int(grid[index]) if index < grid.size() else -1
-		if color >= 0 and color < _COLORS.size():
-			box.color = _COLORS[color]
-		elif index % _WIDTH == aim:
-			box.color = Color(0.15, 0.45, 0.18, 1)
-		else:
-			box.color = Color(0.05, 0.22, 0.08, 1)
-
-
-func _at(x: int, z: int) -> int:
-	return _at_grid(_active["grid"], x, z)
-
-
-func _at_grid(grid: PackedInt32Array, x: int, z: int) -> int:
-	if x < 0 or z < 0 or x >= _WIDTH or z >= _HEIGHT:
-		return -1
-	return int(grid[x + z * _WIDTH])
-
-
-func _neighbors(x: int, z: int) -> Array[Vector2i]:
-	var spots: Array[Vector2i] = [Vector2i(x - 1, z), Vector2i(x + 1, z)]
-	if z % 2 == 0:
-		spots.append(Vector2i(x, z + 1))
-		spots.append(Vector2i(x + 1, z + 1))
-		spots.append(Vector2i(x, z - 1))
-		spots.append(Vector2i(x + 1, z - 1))
-	else:
-		spots.append(Vector2i(x, z + 1))
-		spots.append(Vector2i(x - 1, z + 1))
-		spots.append(Vector2i(x, z - 1))
-		spots.append(Vector2i(x - 1, z - 1))
-	return spots
 
 
 func _poll_doors(here: Vector3) -> void:
@@ -621,9 +193,6 @@ func _poll_blockers() -> void:
 		if not bool(cogs.call("cell_clear", int(blocker["piece"]), int(blocker["cell"]))):
 			continue
 		blocker["open"] = true
-		var body: Node = blocker["body"]
-		if body != null:
-			body.queue_free()
 		_fire(int(blocker["piece"]), int(blocker["id"]))
 
 
@@ -632,8 +201,9 @@ func _fire(piece: int, ent_id: int) -> void:
 		if int(door["piece"]) != piece:
 			continue
 		for lock in door["locks"]:
-			if int((lock as Dictionary)["event"]) == ent_id:
+			if int((lock as Dictionary)["event"]) == ent_id and not bool((lock as Dictionary)["open"]):
 				(lock as Dictionary)["open"] = true
+				_DOOR.unlock(door["node"], (door["locks"] as Array).find(lock))
 
 
 func _prepare_mazes(host: Node) -> void:
@@ -648,8 +218,15 @@ func _prepare_mazes(host: Node) -> void:
 		if sections.is_empty():
 			continue
 		sections.sort_custom(func(a: Node3D, b: Node3D) -> bool: return str(a.name) < str(b.name))
+		# The whole group walks the same maze, so the dice come from the floor.
+		var dice := RandomNumberGenerator.new()
+		dice.seed = hash([_RUN.course, _RUN.layout, _RUN.floor, str(piece.name)])
 		var roll: Array = [0, 0, 90, 90, 180, 180, 270, 270]
-		roll.shuffle()
+		for index: int in range(roll.size() - 1, 0, -1):
+			var other := dice.randi_range(0, index)
+			var held: int = roll[index]
+			roll[index] = roll[other]
+			roll[other] = held
 		for index in sections.size():
 			sections[index].rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(float(roll[index % roll.size()])))
 		var names: Array = []
@@ -661,7 +238,7 @@ func _prepare_mazes(host: Node) -> void:
 				["HedgeBlock_0_2", "HedgeBlock_2_3", "HedgeBlock_1_3"],
 				["HedgeBlock_0_1", "HedgeBlock_0_2", "HedgeBlock_1_3", "HedgeBlock_2_3"],
 			]
-			names = choices[randi() % choices.size()]
+			names = choices[dice.randi_range(0, choices.size() - 1)]
 		for block_name in names:
 			var blocks: Array[Node3D] = []
 			_collect(piece, str(block_name), true, blocks)
@@ -682,6 +259,12 @@ func _prepare_mazes(host: Node) -> void:
 
 
 func _poll_mazes(toon: Node, here: Vector3, delta: float) -> void:
+	# The race waits while a Cog has this Toon in a battle, and its clock leaves the screen.
+	var fight := get_parent().get_node_or_null("StreetFight")
+	if fight != null and bool(fight.call("in_my_fight")):
+		if _clock != null:
+			_clock.visible = false
+		return
 	var showing := false
 	var left := 0.0
 	for maze in _mazes:
@@ -713,7 +296,7 @@ func _poll_mazes(toon: Node, here: Vector3, delta: float) -> void:
 			maze["done"] = true
 			showing = false
 			if toon.has_method("squish"):
-				toon.call("squish", 20)
+				toon.call("squish", _hazard)
 			if toon.has_method("plant"):
 				toon.call("plant", finish.global_position, 0.0)
 			if toon.has_method("show_notice"):
@@ -722,7 +305,24 @@ func _poll_mazes(toon: Node, here: Vector3, delta: float) -> void:
 		return
 	_clock.visible = showing
 	if showing:
-		_clock.text = "Maze Race! %d" % int(ceil(maxf(left, 0.0)))
+		_wind_clock(maxi(ceili(left), 0))
+
+
+## The race's alarm clock, beside the friends button. Its last ten seconds are red and it shakes.
+func _wind_clock(seconds: int) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var tall := view.y * preload("res://scenes/shticker/ui_settings.gd").size_up()
+	var side := tall * 0.16
+	var hurry := seconds <= 10
+	_clock.size = Vector2(side, side)
+	_clock.position = Vector2(view.x - tall * 0.185 - side, tall * 0.012)
+	_clock.pivot_offset = _clock.size * 0.5
+	_clock.rotation = sin(Time.get_ticks_msec() * 0.03) * 0.06 if hurry else 0.0
+	ToonGui.style_label(_clock_number, Color(0.85, 0.05, 0.05) if hurry else Color(0.1, 0.12, 0.3), int(side * (0.3 if seconds > 99 else 0.38)), Color.TRANSPARENT, 0)
+	_clock_number.text = str(seconds)
+	# The white face sits a little left of and below the middle of the picture.
+	_clock_number.size = Vector2(side * 0.8, side * 0.5)
+	_clock_number.position = Vector2(side * (28.5 / 61.0), side * (33.5 / 61.0)) - _clock_number.size * 0.5
 
 
 func _collect(node: Node, piece: String, exact: bool, found: Array[Node3D]) -> void:
@@ -743,84 +343,18 @@ func _make_door(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
 		locks.append({"event": event_id, "open": opened})
 		if not opened:
 			shut.append(index)
+	if bool(_RUN.floor_plan()["pieces"][piece_index].get("guarded", false)):
+		shut.append(0)
 	_DOOR.dress(node, shut)
 	return {"piece": piece_index, "node": node, "locks": locks, "opened": false}
 
 
-func _make_blocker(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
-	var body := StaticBody3D.new()
-	body.name = "BattleBlocker"
-	node.add_child(body)
-	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = float(spec.get("radius", 10.0))
-	shape.shape = sphere
-	body.add_child(shape)
-	return {"id": int(spec.get("id", 0)), "body": body, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false}
-
-
-func _panel() -> Control:
-	_close_panel()
-	var root := PanelContainer.new()
-	root.name = "Game"
-	root.set_anchors_preset(Control.PRESET_CENTER)
-	root.position = Vector2(-260, -280)
-	root.custom_minimum_size = Vector2(520, 560)
-	_layer.add_child(root)
-	var box := VBoxContainer.new()
-	root.add_child(box)
-	return box
-
-
-func _caption(root: Control, text: String) -> Label:
-	var caption := Label.new()
-	caption.text = text
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(caption)
-	return caption
-
-
-func _close_panel() -> void:
-	if _layer == null:
-		_active = {}
-		return
-	var old := _layer.get_node_or_null("Game")
-	if old != null:
-		old.queue_free()
-	_active = {}
-
-
-func _hide_hills() -> void:
-	var hills: Array = _active.get("hills", [])
-	for hill in hills:
-		var button := hill as Button
-		if button == null:
-			continue
-		button.disabled = true
-		button.text = ""
-		button.modulate = Color(0.25, 0.45, 0.2)
-
-
-func _hurt(amount: int) -> void:
-	var toon: Node = _active.get("toon")
-	if toon == null or not toon.has_method("battle_loadout"):
-		return
-	var loadout: Object = toon.call("battle_loadout")
-	if loadout != null and loadout.has_method("take_damage"):
-		loadout.call("take_damage", amount)
-		if loadout.has_method("save"):
-			loadout.call("save")
-
-
-func _once(path: String) -> void:
-	var stream := ToonAudio.stream(path)
-	if stream == null:
-		return
-	var player := AudioStreamPlayer.new()
-	player.stream = stream
-	add_child(player)
-	player.finished.connect(player.queue_free)
-	player.play()
+## A row of Cogs in front of a door is one more lock on it.
+func _guard(piece_index: int) -> void:
+	for door: Dictionary in _doors:
+		if int(door["piece"]) == piece_index:
+			door["locks"][0] = {"event": _GUARD, "open": false}
+	_blockers.append({"id": _GUARD, "piece": piece_index, "cell": 0, "open": false})
 
 
 func _toon() -> Node:
@@ -828,19 +362,6 @@ func _toon() -> Node:
 	if host == null:
 		return null
 	return host.get_node_or_null("PlaygroundToon")
-
-
-func _find_loose(node: Node, piece: String) -> Node3D:
-	if node == null:
-		return null
-	if str(node.name) == piece or str(node.name).begins_with(piece):
-		if node is Node3D:
-			return node as Node3D
-	for child in node.get_children():
-		var found := _find_loose(child, piece)
-		if found != null:
-			return found
-	return null
 
 
 func _find(node: Node, node_name: String) -> Node3D:

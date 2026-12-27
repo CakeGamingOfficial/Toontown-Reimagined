@@ -11,6 +11,7 @@ const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COURSE := "res://scenes/cog_hq/bossbot_course.tscn"
 const _CLUB := "res://scenes/cog_hq/bossbot_country_club.tscn"
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
+## The parked karts keep their original node names.
 const _NAMES: PackedStringArray = ["FrontThree", "MiddleSix", "BackNine"]
 
 const _REACH := 6.0
@@ -270,8 +271,7 @@ func _depart() -> void:
 			_RUN.begin(which)
 		else:
 			_RUN.begin_at(which, int(seat["layout"]))
-		var course_names: PackedStringArray = ["The Front Three", "The Middle Six", "The Back Nine"]
-		_SUMMARY.start(course_names[_RUN.course])
+		_SUMMARY.start(_RUN.title())
 		ToonLoading.change_to(_COURSE)
 		return
 	_phase = "gone"

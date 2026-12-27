@@ -15,6 +15,7 @@ const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MATH := preload("res://scenes/battle/street_fights.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _TRAY := preload("res://scenes/battle/gag_tray.gd")
 const _SOS_PAGE := preload("res://scenes/battle/battle_sos.gd")
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
@@ -86,6 +87,11 @@ const _COMMAND := Color(1.0, 0.96, 0.78, 1.0)
 const _COMMAND_OFF := Color(0.72, 0.74, 0.78, 1.0)
 const _COMMAND_INK := Color(0.04, 0.1, 0.28, 1.0)
 
+## Which of the three battle screens is built right now. See ui_settings.gd.
+var _look := -1
+var _tray: _TRAY
+## Classic steps out of the way while its arrows ask for a target.
+var chooser: BattleHud
 var _loadout: ToonLoadout
 var _waiting := false
 var _built := false
@@ -108,6 +114,7 @@ var _rows: Array[TextureRect] = []
 var _names: Array[Label] = []
 var _bars: Array[ColorRect] = []
 var _fills: Array[ColorRect] = []
+var coming: Array[Vector2i] = []
 var _skills: Array[Label] = []
 var _xp_hits: Array[Control] = []
 var _slots: Array[TextureButton] = []
@@ -156,8 +163,11 @@ func setup(loadout: ToonLoadout, tutorial := false, building := false, credit :=
 	_runnable = runnable and not tutorial
 	# Each street round calls this again. Building twice stacks a new menu
 	# card over the gag buttons, so the inventory looks empty.
+	if _built and _look != _UI.battle_look():
+		_clear()
 	if not _built:
 		_built = true
+		_look = _UI.battle_look()
 		mouse_filter = MOUSE_FILTER_IGNORE
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_build()
@@ -167,8 +177,23 @@ func setup(loadout: ToonLoadout, tutorial := false, building := false, credit :=
 	_layout()
 
 
+## The battle screen was changed in the book, so its pieces are made again.
+func _clear() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	for list: Array in [_rows, _names, _bars, _fills, _skills, _xp_hits, _slots, _icons, _counts, _track_picks, _track_icons, _track_faces, _popped, _denied_marks]:
+		list.clear()
+	_run_dialog = null
+	_tray = null
+	_built = false
+
+
 func _process(_delta: float) -> void:
-	if not visible or _bonus_track < 0:
+	if _look == _UI.LOOK_CLASSIC or _look == _UI.LOOK_NEW_CLASSIC:
+		var aside := chooser != null and chooser.choosing() and not _lock_ready
+		position.x = -4.0 * get_viewport().get_visible_rect().size.x if aside else 0.0
+	if not visible or _bonus_track < 0 or _tray != null:
 		return
 	# InventoryNew flashes the prop-bonus buttons between dim and full.
 	var wave := 0.15 + 0.85 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005))
@@ -352,6 +377,19 @@ func _build() -> void:
 	_lock = _command("LOCK", _COMMAND)
 	_lock.visible = false
 	_lock.pressed.connect(_commit_draft)
+	if _UI.painted_look():
+		for button: TextureButton in _slots + [_fire, _pass, _run, _sos, _lock]:
+			button.texture_normal = null
+			button.texture_hover = null
+			button.texture_pressed = null
+			button.texture_disabled = null
+		_tray = _TRAY.new()
+		_tray.name = "GagTray"
+		_tray.menu = self
+		_tray.page = _look == _UI.LOOK_NEW_CLASSIC
+		_tray.mouse_filter = MOUSE_FILTER_IGNORE
+		_tray.z_index = 2
+		add_child(_tray)
 	_sos_page = _SOS_PAGE.new()
 	_sos_page.z_index = 5
 	_sos_page.called.connect(_use_sos)
@@ -366,6 +404,9 @@ func _view() -> Vector2:
 
 
 func _layout() -> void:
+	if _look == _UI.LOOK_CLASSIC:
+		_layout_classic()
+		return
 	var big := _UI.size_up()
 	scale = Vector2(big, big)
 	var view := _view()
@@ -382,6 +423,10 @@ func _layout() -> void:
 		_counts[index].visible = false
 	for mark: TextureRect in _denied_marks:
 		mark.visible = false
+	_run.visible = _runnable and not _building
+	if _tray != null:
+		_layout_new()
+		return
 	var margin := 12.0
 	var well := clampf(view.y * big * 0.068, 46.0, 68.0)
 	var gap := 6.0
@@ -556,6 +601,138 @@ func _layout() -> void:
 		ToonGui.style_label(_prompt_text, Color(1, 0.95, 0.7), 16, Color(0.08, 0.1, 0.16), 4)
 
 
+func _layout_classic() -> void:
+	# The inventory sits at z 0.1. The battle frame is scaled by 0.9, and the
+	# menu card itself is image_scale 0.8.
+	const FRAME := 0.9
+	const CARD := 0.8
+	_place(_menu, 0.0, 0.1, 2.925 * CARD * FRAME, 1.3958 * CARD * FRAME)
+	var origin_x := -0.26 * FRAME
+	var origin_z := 0.1 + 0.35 * FRAME
+	var row_w := 1.6667 * FRAME
+	var row_h := 0.1137 * 1.1 * FRAME
+	for track in ToonLoadout.TRACK_COUNT:
+		# InventoryNew always draws the colored row and the track name.
+		# hideTrack only takes the experience bar and the gag buttons away.
+		var open := _loadout != null and _loadout.track_open(track)
+		var row_z := origin_z + float(track) * -0.12 * FRAME
+		_rows[track].visible = true
+		_names[track].visible = true
+		_bars[track].visible = open
+		_fills[track].visible = open
+		_skills[track].visible = open
+		_place(_rows[track], origin_x, row_z, row_w, row_h)
+		var name := _names[track]
+		var name_size := _size(0.55, row_h)
+		name.position = _point(origin_x + -0.785 * FRAME, row_z + 0.01 * 1.1 * FRAME) - Vector2(0.0, name_size.y * 0.5)
+		name.size = name_size
+		ToonGui.style_label(name, Color(0.2, 0.2, 0.2), _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
+		if open:
+			var bar_size := _size(0.3 * FRAME, 0.05 * 1.1 * FRAME)
+			var bar_at := _point(origin_x + -0.645 * FRAME, row_z + -0.025 * 1.1 * FRAME)
+			_bars[track].position = bar_at - bar_size * 0.5
+			_bars[track].size = bar_size
+			_skills[track].position = _bars[track].position
+			_skills[track].size = bar_size
+			ToonGui.style_label(_skills[track], Color(0, 0, 0, 0.8), _px_of(0.04 * FRAME), Color(0, 0, 0, 0), 0)
+			_paint_bar(track)
+			ToonGui.fit_width(_skills[track], _px_of(0.04 * FRAME), bar_size.x * 0.96)
+		for level in ToonLoadout.LEVEL_COUNT:
+			var index := track * ToonLoadout.LEVEL_COUNT + level
+			var shown := open and _loadout != null and _loadout.gag_usable(track, level)
+			_slots[index].visible = shown
+			_icons[index].visible = shown
+			_counts[index].visible = shown
+			if not shown:
+				continue
+			var local_x := -0.375 + float(level) * 0.18
+			var center := _point(origin_x + local_x * FRAME, row_z)
+			var well := _size(0.1804 * FRAME, 0.1137 * 1.1 * FRAME)
+			_slots[index].position = center - well * 0.5
+			_slots[index].size = well
+			var icon := well * 0.7
+			_icons[index].position = center + Vector2(-0.01 * FRAME, 0.0) - icon * 0.5
+			_icons[index].size = icon
+			_counts[index].position = _slots[index].position
+			_counts[index].size = well
+			ToonGui.style_label(_counts[index], Color.WHITE, _px_of(0.04 * FRAME), Color(0.05, 0.12, 0.28), 2)
+			_paint_slot(track, level)
+			if track == denied:
+				_put_mark(level, _slots[index].position, well, -0.3)
+	_seat_classic()
+	_paint_total()
+	var button := _size(0.1804 * 1.05 * FRAME, 0.1137 * 1.05 * FRAME)
+	scale = Vector2.ONE
+	_menu.visible = true
+	_dock.visible = false
+	for track in ToonLoadout.TRACK_COUNT:
+		_track_picks[track].visible = false
+		_xp_hits[track].visible = false
+	for mark: TextureRect in _denied_marks:
+		mark.visible = false
+	_run.visible = _runnable and not _building
+	_layout_run()
+	_place(_run, 0.73 * FRAME, 0.1 + -0.398 * FRAME, button.x / _unit(), button.y / _unit())
+	_place(_sos, 0.96 * FRAME, 0.1 + -0.398 * FRAME, button.x / _unit(), button.y / _unit())
+	_place(_fire, 0.73 * FRAME, 0.1 + -0.242 * FRAME, button.x / _unit(), button.y / _unit())
+	_place(_pass, 0.96 * FRAME, 0.1 + -0.242 * FRAME, button.x / _unit(), button.y / _unit())
+	_lock.visible = _lock_ready and hold_choices
+	_place(_lock, 0.845 * FRAME, -0.55 * FRAME, button.x * 2.2 / _unit(), button.y * 1.5 / _unit())
+	for command: TextureButton in [_run, _sos, _fire, _pass, _lock]:
+		var caption := command.get_child(0) as Label
+		ToonGui.style_label(caption, _COMMAND_INK, _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
+	_paint_rewards(FRAME)
+	# The toontorial line sits over the rows. Street battles leave it off.
+	_prompt.visible = _tutorial
+	_prompt_text.visible = _tutorial
+	if _tutorial:
+		_place(_prompt, 0.045, -0.08, 0.66, 0.42)
+		_prompt_text.position = _prompt.position
+		_prompt_text.size = _prompt.size
+		ToonGui.style_title(_prompt_text, Color(0.05, 0.05, 0.08), _px_of(0.055))
+
+
+func _seat_classic() -> void:
+	const frame := 0.9
+	var card := _menu
+	var yellow := _card_rect(card, 0.7734, 0.2070, 0.1875, 0.4258)
+	var plate := _card_rect(card, 0.7930, 0.2852, 0.1484, 0.1328)
+	var pad := yellow.size.x * 0.08
+	var inner_x := yellow.position.x + pad
+	var inner_w := yellow.size.x - pad * 2.0
+	var name_rect := Rect2(inner_x, yellow.position.y, inner_w, plate.position.y - yellow.position.y)
+	_fit_line(_detail_name, name_rect, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.045 * frame)
+	var side := plate.size.y * 0.82
+	_detail_icon.position = plate.position + (plate.size - Vector2(side, side)) * 0.5
+	_detail_icon.size = Vector2(side, side)
+	var line_h := plate.size.y * 0.48
+	var amount := Rect2(inner_x, plate.position.y + plate.size.y, inner_w, line_h)
+	_fit_line(_detail_amount, amount, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER, 0.04 * frame)
+	var credit := Rect2(inner_x, yellow.position.y + yellow.size.y - line_h - pad * 0.25, inner_w, line_h)
+	var data_top := amount.position.y + amount.size.y
+	_fit_line(_detail_data, Rect2(inner_x, data_top, inner_w, credit.position.y - data_top), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, 0.04 * frame)
+	_fit_line(_detail_credit, credit, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.04 * frame)
+	_fit_line(_total, plate, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.05 * frame)
+	for label: Label in [_detail_name, _detail_amount, _detail_data, _detail_credit, _total]:
+		var ink := Color(0.5, 0.0, 0.0) if label == _detail_credit and _no_credit else _COMMAND_INK
+		label.add_theme_color_override("font_color", ink)
+		label.add_theme_constant_override("outline_size", 0)
+
+
+## The bright screens paint their own words, so the usual ones are put away.
+func _layout_new() -> void:
+	_dock.visible = false
+	_prompt.visible = false
+	_prompt_text.visible = false
+	for track: int in ToonLoadout.TRACK_COUNT:
+		for piece: Control in [_names[track], _bars[track], _fills[track], _skills[track]]:
+			piece.visible = false
+	_paint_total()
+	_paint_rewards(1.0)
+	_tray.layout(_view())
+	_layout_run()
+
+
 func _unlocked_levels(track: int) -> Array[int]:
 	var levels: Array[int] = []
 	if _loadout == null or not _loadout.track_open(track):
@@ -622,16 +799,40 @@ func _place_command(button: TextureButton, x: float, y: float, side: float, show
 	ToonGui.style_label(caption, _COMMAND_INK, maxi(int(side * 0.28), 13), Color(1, 1, 1, 0.9), 2)
 
 
+## Points earned in this battle, and earlier in this facility or building. x is what
+## the bar already counts and y is what it does not.
+func points_coming(track: int) -> Vector2i:
+	return coming[track] if track < coming.size() else Vector2i.ZERO
+
+
 func _paint_bar(track: int) -> void:
 	if _loadout == null:
 		return
 	var current := _loadout.experience_of(track)
 	var nxt := maxi(_loadout.next_skill(track), 1)
 	var ratio := clampf(float(current) / float(nxt), 0.0, 1.0)
+	var more := points_coming(track)
 	_skills[track].text = "%d / %d" % [current, nxt]
+	if more.x + more.y > 0:
+		_skills[track].text += "  +%d" % (more.x + more.y)
 	var back := _bars[track]
 	_fills[track].position = back.position
 	_fills[track].size = Vector2(back.size.x * ratio, back.size.y)
+	_stripe(track, back, clampf(float(current - more.x) / nxt, 0.0, 1.0), clampf(float(current + more.y) / nxt, 0.0, 1.0))
+
+
+## The points on the way are the gold end of the bar.
+func _stripe(track: int, back: Control, from: float, to: float) -> void:
+	var gold := _fills[track].get_node_or_null("Coming") as ColorRect
+	if gold == null:
+		gold = ColorRect.new()
+		gold.name = "Coming"
+		gold.color = Color(1.0, 0.8, 0.15)
+		gold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fills[track].add_child(gold)
+	gold.visible = to > from
+	gold.position = Vector2(back.size.x * from, 0.0)
+	gold.size = Vector2(back.size.x * (to - from), back.size.y)
 
 
 func _show_xp(track: int) -> void:
@@ -722,6 +923,9 @@ func _show_total() -> void:
 func _show_detail(track: int, level: int) -> void:
 	if _loadout == null:
 		return
+	if not _loadout.gag_usable(track, level):
+		_show_xp(track)
+		return
 	_hover = Vector2i(track, level)
 	_total.visible = false
 	_detail_icon.visible = true
@@ -737,6 +941,8 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_name.text = _loadout.gag_name(track, level)
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
 	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, exp, buffed, base)
+	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
+		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)
@@ -912,6 +1118,8 @@ func _select_track(track: int) -> void:
 		return
 	if track < 0 or track >= _popped.size():
 		return
+	if _tray != null:
+		_tray.pick_track(track)
 	_popped[track] = not _popped[track]
 	_show_total()
 	_layout()
@@ -1171,6 +1379,12 @@ func _info_px(part: float, least: int) -> int:
 ## The block rests on the bottom of its strip, just over the gags, and grows
 ## upward as more cogs add lines. The gags themselves stay where they are.
 func _seat_info() -> void:
+	if _look == _UI.LOOK_CLASSIC:
+		_seat_classic()
+		return
+	if _tray != null:
+		_tray.seat_info()
+		return
 	if _detail_data == null or _info_rect.size.x < 2.0:
 		return
 	var name_px := _info_px(0.029, 20)

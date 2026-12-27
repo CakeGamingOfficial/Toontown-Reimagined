@@ -8,8 +8,9 @@ const MAKE_SCENE := "res://scenes/toons/make_a_toon.tscn"
 const PLAY_SCENE := "res://scenes/interiors/toontorial.tscn"
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
-## The six squares are painted into the background. These cover them.
-# Centers of the six squares painted into the background.
+## Where the six cards sit, tilted the way they always were.
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _TINTS: Array[Color] = [Color(0.98, 0.32, 0.32), Color(0.6, 0.85, 0.28), Color(0.58, 0.35, 0.92), Color(0.27, 0.65, 1.0), Color(0.93, 0.38, 0.72), Color(1.0, 0.8, 0.2)]
 const _AREAS: Array[Rect2] = [
 	Rect2(0.050, 0.154, 0.260, 0.330),
 	Rect2(0.373, 0.189, 0.260, 0.320),
@@ -18,12 +19,11 @@ const _AREAS: Array[Rect2] = [
 	Rect2(0.375, 0.608, 0.258, 0.303),
 	Rect2(0.701, 0.556, 0.256, 0.324),
 ]
-const _TILT: Array[float] = [7.0, -11.0, 1.0, -5.0, 3.5, -5.0]
-# tt_m_gui_pat_mainGui draws the square background on a card that is exactly 4:3.
-const _CARD_ASPECT := 4.0 / 3.0
+const _TILT: Array[float] = [3.0, -4.0, 1.5, -2.5, 2.0, -3.0]
+## The cards spread out on a wide screen, but only this far.
+const _CARD_ASPECT := 1.62
 # QuitBtn in pick_a_toon_gui: a 0.425 by 0.1083 card, scaled 1.05.
 const _QUIT_SIZE := Vector2(0.425 * 1.05, 0.108333 * 1.05)
-const _TEAL := Color(0.0, 1.0, 0.8, 1.0)
 const _YELLOW := Color(1.0, 0.9, 0.1, 1.0)
 # ToontownStart and enterChooseAvatar loop tt_theme at 0.9 on this screen.
 const THEME_PATH := "res://assets/toons/audio/tt_theme.mp3"
@@ -183,19 +183,11 @@ func _play_theme() -> void:
 
 
 func _build() -> void:
-	var crop := ColorRect.new()
-	crop.color = Color(0, 0, 0)
-	crop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	crop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(crop)
-
-	var background := TextureRect.new()
+	var background := Control.new()
 	background.name = "Background"
-	background.texture = preload("res://assets/toons/gui/tt_t_gui_pat_background.png")
-	background.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_SCALE
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.draw.connect(_draw_background.bind(background))
 	add_child(background)
 
 	var title := Label.new()
@@ -212,12 +204,8 @@ func _build() -> void:
 
 	var quit := TextureButton.new()
 	quit.name = "Quit"
-	quit.texture_normal = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
-	quit.texture_pressed = preload("res://assets/toons/gui/QuitBtn_DN.png")
-	quit.texture_hover = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
 	quit.ignore_texture_size = true
-	quit.stretch_mode = TextureButton.STRETCH_SCALE
-	quit.clip_contents = true
+	ToonGui.pill_art(quit)
 	quit.pressed.connect(func() -> void:
 		get_tree().quit()
 	)
@@ -235,12 +223,8 @@ func _build() -> void:
 	quit.add_child(quit_label)
 	var options := TextureButton.new()
 	options.name = "Options"
-	options.texture_normal = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
-	options.texture_pressed = preload("res://assets/toons/gui/QuitBtn_DN.png")
-	options.texture_hover = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
 	options.ignore_texture_size = true
-	options.stretch_mode = TextureButton.STRETCH_SCALE
-	options.clip_contents = true
+	ToonGui.pill_art(options)
 	options.pressed.connect(_toggle_options)
 	options.z_index = 35
 	options.button_down.connect(_swallow_click)
@@ -286,15 +270,12 @@ func _layout() -> void:
 	if size.y < 2.0:
 		return
 	var card := _card_rect()
-	var background := get_node_or_null("Background") as TextureRect
-	if background:
-		background.position = card.position
-		background.size = card.size
+	get_node("Background").queue_redraw()
 	var title := get_node_or_null("Title") as Label
 	if title:
 		title.offset_top = card.position.y + card.size.y * 0.02
 		title.offset_bottom = card.position.y + card.size.y * 0.14
-		ToonGui.style_title(title, _YELLOW, int(card.size.y * 0.078))
+		ToonGui.style_title(title, _YELLOW, int(card.size.y * 0.07))
 	var quit := get_node_or_null("Quit") as TextureButton
 	if quit:
 		# The visible screen is the 4:3 card. The button sits in that corner,
@@ -316,7 +297,7 @@ func _layout() -> void:
 			quit_label.offset_bottom = drop
 			quit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			quit_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			ToonGui.style_sign(quit_label, _YELLOW, int(quit_size.y * 0.76), Color(0, 0, 0), maxi(int(quit_size.y * 0.03), 1))
+			ToonGui.style_sign(quit_label, _ART.INK, int(quit_size.y * 0.62), Color(0, 0, 0, 0), 0)
 		var options := get_node_or_null("Options") as TextureButton
 		if options:
 			var options_size := quit_size
@@ -333,7 +314,7 @@ func _layout() -> void:
 				options_label.offset_bottom = drop
 				options_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				options_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				ToonGui.style_sign(options_label, _YELLOW, int(options_size.y * 0.42), Color(0, 0, 0), maxi(int(options_size.y * 0.03), 1))
+				ToonGui.style_sign(options_label, _ART.INK, int(options_size.y * 0.42), Color(0, 0, 0, 0), 0)
 	for index in ToonRoster.SLOT_COUNT:
 		var panel := get_node_or_null("Slot%d" % index) as Control
 		if panel == null:
@@ -341,6 +322,8 @@ func _layout() -> void:
 		var area := _AREAS[index]
 		panel.position = card.position + Vector2(area.position.x * card.size.x, area.position.y * card.size.y)
 		panel.size = Vector2(area.size.x * card.size.x, area.size.y * card.size.y)
+		panel.pivot_offset = panel.size * 0.5
+		panel.rotation_degrees = _TILT[index]
 		_layout_slot(panel, index)
 
 
@@ -352,6 +335,14 @@ func _slot(index: int) -> Control:
 	button.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ToonGui.button_sounds(button)
 	panel.add_child(button)
+	var plate := Control.new()
+	plate.name = "Plate"
+	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.draw.connect(_draw_plate.bind(plate, button, index))
+	button.add_child(plate)
+	button.mouse_entered.connect(_hover_slot.bind(panel, plate, true))
+	button.mouse_exited.connect(_hover_slot.bind(panel, plate, false))
 
 	var toon := ToonRoster.get_slot(index)
 	if toon == null:
@@ -362,19 +353,18 @@ func _slot(index: int) -> Control:
 		make.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		make.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		make.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		make.rotation_degrees = _TILT[index]
 		make.pivot_offset = Vector2.ZERO
 		button.add_child(make)
 		button.mouse_entered.connect(func() -> void:
 			make.modulate = Color(1, 1, 1, 1)
 			# text2_scale 0.12 against the resting text0_scale 0.1.
-			make.scale = Vector2(1.2, 1.2)
+			make.scale = Vector2(1.08, 1.08)
 		)
 		button.mouse_exited.connect(func() -> void:
-			make.modulate = Color(1, 1, 1, 0.55)
+			make.modulate = Color(1, 1, 1, 0.85)
 			make.scale = Vector2.ONE
 		)
-		make.modulate = Color(1, 1, 1, 0.55)
+		make.modulate = Color(1, 1, 1, 0.85)
 		button.pressed.connect(_make_toon.bind(index))
 		return panel
 
@@ -387,22 +377,20 @@ func _slot(index: int) -> Control:
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name.rotation_degrees = _TILT[index]
 	button.add_child(name)
 
 	var status := Label.new()
 	status.name = "Status"
-	status.text = "Name\nApproved"
+	status.text = "" if toon.name_seen else "Name Approved!"
 	status.set_anchors_preset(Control.PRESET_FULL_RECT)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status.rotation_degrees = _TILT[index]
 	button.add_child(status)
 
 	var play := Label.new()
 	play.name = "Play"
-	play.text = "PLAY\nTHIS TOON"
+	play.text = "PLAY THIS TOON"
 	play.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	play.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -435,32 +423,152 @@ func _slot(index: int) -> Control:
 func _layout_slot(panel: Control, index: int) -> void:
 	var prompt := panel.find_child("Prompt", true, false) as Label
 	if prompt:
-		ToonGui.style_sign(prompt, _TEAL, int(panel.size.y * 0.12), Color(0.0, 0.2, 0.28), int(panel.size.y * 0.012))
+		prompt.offset_top = panel.size.y * 0.36
+		ToonGui.style_sign(prompt, Color.WHITE, int(panel.size.y * 0.115), _ART.INK, int(panel.size.y * 0.05))
 		prompt.pivot_offset = prompt.size * 0.5
 	var name := panel.find_child("ToonName", true, false) as Label
 	if name:
 		name.offset_left = panel.size.x * 0.08
 		name.offset_right = -panel.size.x * 0.08
-		name.offset_top = panel.size.y * 0.04
-		name.offset_bottom = panel.size.y * 0.28
+		name.offset_top = panel.size.y * 0.05
+		name.offset_bottom = panel.size.y * 0.2
 		name.pivot_offset = name.size * 0.5
-		ToonGui.style_label(name, Color.WHITE, int(panel.size.y * 0.11), Color(0, 0, 0), int(panel.size.y * 0.014))
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		# A long name gets smaller letters, so it stays on its ribbon.
+		var name_px := int(panel.size.y * 0.105)
+		while name_px > 9 and ToonGui.font().get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x > panel.size.x * 0.8:
+			name_px -= 1
+		ToonGui.style_label(name, _ART.INK, name_px, Color.TRANSPARENT, 0)
 	var status := panel.find_child("Status", true, false) as Label
 	if status:
-		status.offset_top = panel.size.y * 0.46
-		status.offset_bottom = panel.size.y * 0.72
-		status.pivot_offset = status.size * 0.5
-		ToonGui.style_label(status, Color.WHITE, int(panel.size.y * 0.09), Color(0, 0, 0), int(panel.size.y * 0.012))
+		# AvatarChoice.statusText sits level, under the chin at the foot of the square.
+		status.offset_top = panel.size.y * 0.72
+		status.offset_bottom = -panel.size.y * 0.06
+		status.offset_right = -panel.size.x * 0.08
+		ToonGui.style_label(status, Color.WHITE, int(panel.size.y * 0.08), _ART.INK, int(panel.size.y * 0.035))
 	var play := panel.find_child("Play", true, false) as Label
 	if play:
-		play.offset_top = -panel.size.y * 0.28
-		play.offset_bottom = -panel.size.y * 0.04
-		ToonGui.style_sign(play, _YELLOW, int(panel.size.y * 0.075), Color(0, 0, 0), int(panel.size.y * 0.008))
+		play.offset_top = -panel.size.y * 0.22
+		play.offset_bottom = -panel.size.y * 0.06
+		ToonGui.style_sign(play, _YELLOW, int(panel.size.y * 0.085), _ART.INK, int(panel.size.y * 0.04))
 	var trash := panel.find_child("Trash", true, false) as TextureButton
 	if trash:
 		var trash_size := panel.size.y * 0.24
-		trash.position = Vector2(panel.size.x * 0.68, panel.size.y * 0.70)
+		trash.position = Vector2(panel.size.x * 0.77, panel.size.y * 0.71)
 		trash.size = Vector2(trash_size, trash_size)
+
+
+func _hover_slot(panel: Control, plate: Control, over: bool) -> void:
+	plate.queue_redraw()
+	var tween := panel.create_tween()
+	tween.tween_property(panel, "scale", Vector2.ONE * (1.05 if over else 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Sunbeams, splashes of paint, and the banner behind the title.
+func _draw_background(on: Control) -> void:
+	var all := Rect2(Vector2.ZERO, size)
+	_ART.blob(on, all, 1.0, Color(0.3, 0.72, 1.0), Color(0.08, 0.3, 0.78))
+	var hub := size * Vector2(0.5, 0.52)
+	for ray: int in 16:
+		var at := ray * TAU / 16.0 + 0.1
+		on.draw_colored_polygon(PackedVector2Array([hub, hub + Vector2.from_angle(at) * size.length(), hub + Vector2.from_angle(at + PI / 16.0) * size.length()]), Color(1.0, 1.0, 1.0, 0.09))
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 1964
+	for spot: Vector3 in [Vector3(0.05, 0.14, 0), Vector3(0.95, 0.12, 4), Vector3(0.36, 0.52, 1), Vector3(0.67, 0.5, 5), Vector3(0.03, 0.92, 2), Vector3(0.62, 0.97, 3)]:
+		_splash(on, Vector2(spot.x, spot.y) * size, size.y * luck.randf_range(0.1, 0.14), _TINTS[int(spot.z)], luck)
+	var card := _card_rect()
+	var band := Rect2(card.get_center().x - card.size.y * 0.52, card.position.y + card.size.y * 0.022, card.size.y * 1.04, card.size.y * 0.105)
+	_ART.card(on, band, band.size.y * 0.45, Color(0.98, 0.45, 0.2), band.size.y * 0.09)
+
+
+## A thrown blob of wet paint: an uneven puddle with fat fingers, drops that flew off,
+## a few runs down the wall, and a shine. Painted three times: thick edge, paint, lighter top.
+func _splash(on: Control, at: Vector2, wide: float, color: Color, luck: RandomNumberGenerator) -> void:
+	# Each finger is an angle, a length past the puddle, and a width in radians.
+	var fingers: Array[Vector3] = []
+	var turn := luck.randf_range(0.0, TAU)
+	while turn < TAU * 2.0 and fingers.size() < 12:
+		fingers.append(Vector3(turn, luck.randf_range(0.12, 0.45) if luck.randf() < 0.6 else luck.randf_range(0.55, 0.95), luck.randf_range(0.1, 0.17)))
+		turn += luck.randf_range(0.38, 0.8)
+		if turn - fingers[0].x > TAU - 0.3:
+			break
+	var rim := PackedVector2Array()
+	for step: int in 220:
+		var angle := step * TAU / 220.0
+		var reach := 0.74 + 0.07 * sin(angle * 2.0 + turn) + 0.05 * sin(angle * 5.0 - turn)
+		for finger: Vector3 in fingers:
+			var off := absf(angle_difference(angle, finger.x)) / finger.z
+			reach += finger.y * exp(-off * off)
+		rim.append(Vector2.from_angle(angle) * reach * wide)
+	# Round drops at the finger tips, then loose ones farther out.
+	var drops: Array[Vector3] = []
+	for finger: Vector3 in fingers:
+		var way := Vector2.from_angle(finger.x)
+		var tip := way * (0.72 + finger.y) * wide
+		drops.append(Vector3(tip.x, tip.y, wide * finger.z * (0.6 + finger.y * 0.5)))
+		if finger.y > 0.5:
+			var loose := way.rotated(luck.randf_range(-0.1, 0.1)) * wide * (1.05 + finger.y * luck.randf_range(0.75, 1.0))
+			drops.append(Vector3(loose.x, loose.y, wide * luck.randf_range(0.045, 0.1)))
+	var runs: Array[Vector3] = []
+	for lane: float in [-0.42, 0.08, 0.45]:
+		runs.append(Vector3((lane + luck.randf_range(-0.08, 0.08)) * wide, luck.randf_range(1.0, 1.6) * wide, luck.randf_range(0.055, 0.1) * wide))
+	var lip := color.darkened(0.32)
+	_pour(on, at + Vector2(wide * 0.02, wide * 0.07), rim, drops, runs, lip)
+	_pour(on, at, rim, drops, runs, color)
+	on.draw_set_transform(at - Vector2(wide * 0.03, wide * 0.06), 0.0, Vector2.ONE * 0.8)
+	on.draw_colored_polygon(rim, color.lightened(0.16))
+	on.draw_set_transform(Vector2.ZERO)
+	var shine := Color(1.0, 1.0, 1.0, 0.75)
+	on.draw_arc(at, wide * 0.55, PI * 1.08, PI * 1.42, 18, shine, wide * 0.085, true)
+	for end: float in [PI * 1.08, PI * 1.42]:
+		on.draw_circle(at + Vector2.from_angle(end) * wide * 0.55, wide * 0.0425, shine, true, -1.0, true)
+	on.draw_circle(at + Vector2.from_angle(PI * 1.53) * wide * 0.55, wide * 0.05, shine, true, -1.0, true)
+	for drop: Vector3 in drops:
+		if drop.z > wide * 0.07:
+			on.draw_circle(at + Vector2(drop.x - drop.z * 0.3, drop.y - drop.z * 0.35), drop.z * 0.26, shine, true, -1.0, true)
+
+
+func _pour(on: Control, at: Vector2, rim: PackedVector2Array, drops: Array[Vector3], runs: Array[Vector3], color: Color) -> void:
+	on.draw_set_transform(at)
+	on.draw_colored_polygon(rim, color)
+	var edge := rim.duplicate()
+	edge.append(rim[0])
+	on.draw_polyline(edge, color, 1.5, true)
+	for drop: Vector3 in drops:
+		on.draw_circle(Vector2(drop.x, drop.y), drop.z, color, true, -1.0, true)
+	for run: Vector3 in runs:
+		on.draw_line(Vector2(run.x, 0.0), Vector2(run.x, run.y), color, run.z * 1.5, true)
+		on.draw_circle(Vector2(run.x, run.y), run.z, color, true, -1.0, true)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_plate(plate: Control, button: Button, index: int) -> void:
+	var area := Rect2(Vector2.ZERO, plate.size)
+	var unit := area.size.y
+	var tint := _TINTS[index]
+	var over := button.is_hovered()
+	var taken := ToonRoster.get_slot(index) != null
+	var shade := Color(0.0, 0.0, 0.1, 0.3)
+	_ART.blob(plate, Rect2(area.position + Vector2(unit * 0.015, unit * 0.04), area.size), unit * 0.14, shade, shade)
+	_ART.blob(plate, area.grow(unit * 0.012), unit * 0.15, _ART.INK, _ART.INK)
+	var rim := _ART.GOLD if over else Color.WHITE
+	_ART.blob(plate, area, unit * 0.14, rim, rim.darkened(0.1))
+	var face := area.grow(-unit * 0.035)
+	_ART.blob(plate, face, unit * 0.11, tint.lightened(0.35), tint.darkened(0.1))
+	var hub := face.get_center() + Vector2(0.0, unit * 0.02 if taken else -unit * 0.12)
+	if not taken:
+		# A plus sign in a circle, over the words.
+		plate.draw_circle(hub, unit * 0.15, _ART.INK, true, -1.0, true)
+		plate.draw_circle(hub, unit * 0.135, Color.WHITE, true, -1.0, true)
+		var arm := unit * 0.07
+		for way: Vector2 in [Vector2(arm, 0.0), Vector2(0.0, arm)]:
+			plate.draw_line(hub - way, hub + way, tint.darkened(0.15), unit * 0.045, true)
+		return
+	plate.draw_circle(hub, unit * 0.33, Color(1.0, 1.0, 1.0, 0.3), true, -1.0, true)
+	plate.draw_circle(hub, unit * 0.28, Color(1.0, 1.0, 1.0, 0.3), true, -1.0, true)
+	var band := Rect2(area.size.x * 0.06, unit * 0.055, area.size.x * 0.88, unit * 0.145)
+	_ART.blob(plate, band.grow(unit * 0.01), unit * 0.07, _ART.INK, _ART.INK)
+	_ART.blob(plate, band, unit * 0.065, Color.WHITE, _ART.PAPER)
 
 
 func _add_head(parent: Control, style: ToonStyle) -> void:
@@ -593,6 +701,10 @@ func _play(index: int) -> void:
 	_leaving = true
 	SpeedChat.begin_session()
 	ToonRoster.select_slot(index)
+	var toon := ToonRoster.get_slot(index)
+	if toon != null and not toon.name_seen:
+		toon.name_seen = true
+		ToonRoster.update_slot(index, toon)
 	var tasks := ToonTasks.for_selected()
 	if not tasks.in_playground:
 		ToonLoading.change_to(PLAY_SCENE)

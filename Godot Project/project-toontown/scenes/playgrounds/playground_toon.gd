@@ -42,9 +42,11 @@ const _HOUSE_EDIT := preload("res://scenes/interiors/house_editor.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _GUEST := preload("res://scenes/estate/estate_guest.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
+const _PROMOTION := preload("res://scenes/cog_hq/promotion_hud.gd")
 const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
+const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
 const _QUEST_DIALOG := preload("res://scenes/quests/quest_dialog.gd")
 const _TASK_TRACKER := preload("res://scenes/quests/task_tracker.gd")
 const _TRACK_CHOICE := preload("res://scenes/quests/track_choice.gd")
@@ -608,6 +610,7 @@ func _ready() -> void:
 	_TELLER.prepare(get_parent())
 	_HQ.prepare(get_parent())
 	_STREET_CLERK.place(get_parent())
+	_PROMOTION.place(self)
 	_paint_interior()
 	var window := get_tree().root
 	if _BLDG.street_zone(_scene_path()) != 0:
@@ -810,6 +813,8 @@ func _process(delta: float) -> void:
 		pass
 	elif _party_camera():
 		pass
+	elif _course_camera():
+		pass
 	elif _closet_open:
 		_hold_closet_camera.call_deferred()
 	elif _door_cam:
@@ -992,9 +997,9 @@ func _map_hotkey(event: InputEvent) -> bool:
 	return key.keycode == KEY_ALT or key.physical_keycode == KEY_ALT
 
 
+## The game says this, not the Toon, so it is not a speech bubble.
 func show_notice(message: String) -> void:
-	_line_kind = ""
-	say_line(message)
+	preload("res://scenes/chat/game_notice.gd").tell(_hud(), message)
 
 
 ## TTDialog.Acknowledge. A door rejection stops the toon until OK.
@@ -1101,11 +1106,11 @@ func say_line(text: String, seconds: float = -1.0) -> void:
 		_line_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ToonGui.style_label(_line_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
 		_line.add_child(_line_label)
-		_hud().add_child(_line)
-	var fill := _line.get_theme_stylebox("panel") as StyleBoxFlat
-	if fill != null:
-		fill.bg_color = _ChatSettings.bubble(_line_kind)
+		Nametags.under(_hud()).add_child(_line)
 	ToonGui.show_speech(_line_label, text, 22)
+	var box := _line.get_theme_stylebox("panel") as _SPEECH_BOX
+	if box != null:
+		box.tune(_ChatSettings.bubble(_line_kind), _SPEECH_BOX.TOON_RIM, 22.0)
 	_line_text = text
 	if seconds < 0.0:
 		_line_left = maxf(2.8, float(text.length()) * 0.045)
@@ -1156,6 +1161,15 @@ func _boss_camera() -> bool:
 	if not bool(rounds.call("holds_camera")):
 		return false
 	rounds.call("aim", _camera)
+	return true
+
+
+## The moles and the putting green of a Golf Course have their own view.
+func _course_camera() -> bool:
+	var games := get_parent().get_node_or_null("CoursePuzzles")
+	if games == null or not bool(games.call("holds_camera")):
+		return false
+	games.call("aim", _camera)
 	return true
 
 
@@ -3243,7 +3257,7 @@ func _say_clerk(actor: Node3D, text: String, seconds: float) -> void:
 		_clerk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ToonGui.style_label(_clerk_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
 		_clerk_line.add_child(_clerk_label)
-		_hud().add_child(_clerk_line)
+		Nametags.under(_hud()).add_child(_clerk_line)
 	ToonGui.show_speech(_clerk_label, text, 22)
 	_clerk_line.visible = true
 	ToonSpeech.npc(actor, text)
@@ -3267,7 +3281,7 @@ func _place_clerk_line(delta: float) -> void:
 	_clerk_line.visible = true
 	_clerk_line.reset_size()
 	var screen := _camera.unproject_position(point)
-	_clerk_line.position = screen - Vector2(_clerk_line.size.x * 0.5, _clerk_line.size.y + 8.0)
+	_clerk_line.position = screen - Vector2(_clerk_line.size.x * 0.5, _clerk_line.size.y + 20.0)
 
 
 func _attach_jar() -> Node3D:
@@ -5960,11 +5974,11 @@ func _add_world_tags(style: ToonStyle) -> void:
 	_nametags.name = "Nametags"
 	add_child(_nametags)
 	_nametags.camera = _camera
-	_nametags.layer = _hud()
+	_nametags.layer = Nametags.under(_hud())
 	_margins = _MARGINS.new()
 	_margins.name = "MarginTags"
 	add_child(_margins)
-	_margins.call("setup", _hud())
+	_margins.call("setup", Nametags.under(_hud()))
 	var spoken := "Toon" if style == null else style.display_name()
 	_nametags.add(_player, spoken, "player")
 	var host := get_parent()
@@ -5997,7 +6011,11 @@ func _place_line(delta: float) -> void:
 	_line.visible = true
 	_line.reset_size()
 	var screen := shown.unproject_position(point)
-	_line.position = screen - Vector2(_line.size.x * 0.5, _line.size.y + 8.0)
+	_line.position = screen - Vector2(_line.size.x * 0.5, _line.size.y + 20.0)
+	# The words sit over this Toon's own name, not on it.
+	var tag: Control = _nametags.own_tag() if _nametags != null else null
+	if tag != null and tag.position.y < screen.y + 40.0 and absf(tag.get_rect().get_center().x - screen.x) < 200.0:
+		_line.position.y = minf(_line.position.y, tag.position.y - _line.size.y - 20.0)
 	var view := _camera.get_viewport().get_visible_rect()
 	var margin := 8.0
 	_line.position.x = clampf(_line.position.x, view.position.x + margin, maxf(view.position.x + margin, view.end.x - _line.size.x - margin))

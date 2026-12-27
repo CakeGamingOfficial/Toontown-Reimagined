@@ -1,24 +1,15 @@
 class_name Nametags
 extends Node
 
-## One board can follow every toon and cog in an area. Cog names sit on
-## phase_3/models/props/panel, tinted with the CCSuit nametag colors.
+## One board can follow every toon and cog in an area. The cards themselves are
+## drawn by tag_card.gd: steel plates for Cogs, bright bubbles for Toons.
 
 const _TAG_BODY := ["legs", "hands", "torso", "arms", "node", "drop_shadow", "CorpIcon"]
-## phase_3/models/props/panel, the card NametagGlobals.setNametagCard installs.
-const _NAME_PANEL := preload("res://assets/gui/nametag/name_panel.png")
+const _TagCard := preload("res://scenes/toons/tag_card.gd")
+const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
-# NametagGlobals CCSuit card and name colors. Ready, rollover, depressed.
-const _SUIT_CARD := Color(0.8, 0.8, 0.8, 0.5)
-const _SUIT_CARD_OVER := Color(1.0, 1.0, 1.0, 1.0)
-const _SUIT_CARD_DOWN := Color(0.2, 0.2, 0.2, 0.6)
-const _SUIT_INK := Color(0.0, 0.0, 0.0, 1.0)
-const _SUIT_INK_OVER := Color(0.5, 0.5, 0.5, 1.0)
-const _SUIT_INK_DOWN := Color(1.0, 1.0, 1.0, 1.0)
 ## A toon's own name stays this color. putOnSuit is the only time it changes.
 const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
-## The slate on a disguised toon's card in the Sellbot introduction.
-const _DISGUISE_INK := Color(0.25, 0.22, 0.50, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
@@ -58,19 +49,12 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	if kind == "npc":
 		text_color = text_tint if text_tint.a > 0.0 else Color(0.93, 0.45, 0.14)
 	elif kind == "cog":
-		text_color = _SUIT_INK
+		text_color = _TagCard.COG_WORDS
 		face = ToonGui.suit_font()
 	if kind == "cog":
-		panel.add_theme_stylebox_override("panel", _suit_card())
+		panel.add_theme_stylebox_override("panel", _suit_card(text))
 	else:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(1.0, 1.0, 1.0, 0.55)
-		box.set_corner_radius_all(4)
-		box.content_margin_left = 4
-		box.content_margin_right = 4
-		box.content_margin_top = 1
-		box.content_margin_bottom = 1
-		panel.add_theme_stylebox_override("panel", box)
+		panel.add_theme_stylebox_override("panel", _toon_card(actor, text_color))
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -118,6 +102,62 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	return panel
 
 
+## Names and speech belong to the world, so they are drawn under the screen UI:
+## the chat box, the Laff meter, the task tracker and the battle buttons.
+const WORLD_LAYER := 0
+
+
+## The layer for names and speech that goes with a screen UI layer, and hides with it.
+static func under(hud: CanvasLayer) -> CanvasLayer:
+	var found := hud.get_node_or_null("WorldTags") as CanvasLayer
+	if found == null:
+		found = CanvasLayer.new()
+		found.name = "WorldTags"
+		found.layer = WORLD_LAYER
+		hud.add_child(found)
+		hud.visibility_changed.connect(func() -> void: found.visible = hud.visible)
+		found.visible = hud.visible
+	return found
+
+
+## True when a wall hides all of a name. A lamp in front of part of it does not.
+## Each name is looked at every few frames, because the ray walks the room's mesh.
+static func behind_wall(actor: Node3D, point: Vector3, camera: Camera3D) -> bool:
+	var tick := Engine.get_process_frames()
+	var since := tick - int(actor.get_meta("occ_at", -100))
+	actor.set_meta("occ_at", tick)
+	if tick % 8 != int(actor.get_instance_id()) % 8 and since <= 1:
+		return bool(actor.get_meta("occ", false))
+	var side := camera.global_basis.x * 1.6
+	var blocked := true
+	for spot: Vector3 in [point, point + side, point - side]:
+		if not wall_between(actor.get_world_3d(), camera.global_position, spot):
+			blocked = false
+			break
+	actor.set_meta("occ", blocked)
+	return blocked
+
+
+## Toons and Cogs do not count as walls.
+static func wall_between(world: World3D, from: Vector3, to: Vector3) -> bool:
+	if world == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+	query.collide_with_areas = false
+	query.hit_back_faces = true
+	var skip: Array[RID] = []
+	for _look in 5:
+		query.exclude = skip
+		var hit := world.direct_space_state.intersect_ray(query)
+		if hit.is_empty() or (hit["position"] as Vector3).distance_to(to) < 0.45:
+			return false
+		var body := hit["collider"] as Node
+		if not (body is CharacterBody3D) and not body.has_meta("do_id") and not (body.get_parent() != null and body.get_parent().has_meta("do_id")):
+			return true
+		skip.append(hit["rid"])
+	return false
+
+
 ## The margin board reads these. The 3D card stays up while the head is on screen.
 func cards() -> Array:
 	var rows: Array = []
@@ -133,6 +173,15 @@ func cards() -> Array:
 			"lift": float(item.get("lift", 3.2)),
 		})
 	return rows
+
+
+## The name over this player's own Toon, when it shows.
+func own_tag() -> Control:
+	for item: Dictionary in _tags:
+		var tag: Variant = item.get("label")
+		if String(item.get("kind", "")) == "player" and is_instance_valid(tag) and (tag as Control).is_visible_in_tree():
+			return tag
+	return null
 
 
 func apply_font(path: String) -> void:
@@ -188,9 +237,9 @@ func dress_suit(actor: Node3D, text: String, lift: float, head: Node3D = null) -
 		if written != null:
 			written.text = text
 			written.add_theme_font_override("font", ToonGui.suit_font())
-			written.add_theme_color_override("font_color", _DISGUISE_INK)
+			written.add_theme_color_override("font_color", _TagCard.COG_WORDS)
 		if panel != null:
-			panel.add_theme_stylebox_override("panel", _suit_card())
+			panel.add_theme_stylebox_override("panel", _suit_card(text))
 		return
 
 
@@ -244,14 +293,7 @@ func undress_suit(actor: Node3D) -> void:
 			var face := _bought_font()
 			written.add_theme_font_override("font", face if face != null else ToonGui.font())
 		if panel != null:
-			var box := StyleBoxFlat.new()
-			box.bg_color = Color(1.0, 1.0, 1.0, 0.55)
-			box.set_corner_radius_all(4)
-			box.content_margin_left = 4
-			box.content_margin_right = 4
-			box.content_margin_top = 1
-			box.content_margin_bottom = 1
-			panel.add_theme_stylebox_override("panel", box)
+			panel.add_theme_stylebox_override("panel", _toon_card(actor, restored))
 		return
 
 
@@ -353,7 +395,7 @@ func _on_cog_tag(event: InputEvent, tag: Control, actor: Node3D) -> void:
 	if mouse.pressed:
 		tag.set_meta("suit_down", true)
 		if label != null:
-			_suit_colors(tag, label, _SUIT_CARD_DOWN, _SUIT_INK_DOWN)
+			_suit_colors(tag, label, _TagCard.Look.DOWN)
 	else:
 		tag.set_meta("suit_down", false)
 		if label != null:
@@ -469,15 +511,15 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 		ToonGui.show_speech(words, line, px)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bubble.visible = label.visible
+	var box := bubble.get_theme_stylebox("panel") as _SpeechBox
+	if box != null:
+		var card := label.get_theme_stylebox("panel") as _TagCard
+		var edge := card.trim if card != null else _SpeechBox.TOON_RIM
+		if String(item.get("kind", "")) == "npc":
+			edge = _SpeechBox.NPC_RIM
+		box.tune(_ChatSettings.bubble(String(actor.get_meta("chat_kind", ""))), edge, float(px))
 	bubble.reset_size()
-	var fill := bubble.get_theme_stylebox("panel") as StyleBoxFlat
-	var paper := Color(1, 1, 1, 1)
-	if fill != null:
-		paper = _ChatSettings.bubble(String(actor.get_meta("chat_kind", "")))
-		fill.bg_color = paper
-		fill.set_corner_radius_all(maxi(int(px * 0.42), 6))
-	_seat_tail(bubble, paper)
-	var tail_drop := 14.0
+	var tail_drop := px * 0.85
 	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
 	_keep_on_screen(bubble)
 	if String(item.get("kind", "")) == "cog" and camera != null:
@@ -494,30 +536,7 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 	var bubble := PanelContainer.new()
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 16
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 1, 1)
-	box.border_color = Color(0, 0, 0, 1)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 10
-	box.content_margin_right = 10
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	bubble.add_theme_stylebox_override("panel", box)
-	var tail := Polygon2D.new()
-	tail.name = "Tail"
-	tail.color = Color.WHITE
-	tail.z_as_relative = false
-	tail.z_index = 17
-	bubble.add_child(tail)
-	var edge := Line2D.new()
-	edge.name = "TailLine"
-	edge.width = 2.0
-	edge.default_color = Color.BLACK
-	edge.joint_mode = Line2D.LINE_JOINT_ROUND
-	edge.z_as_relative = false
-	edge.z_index = 17
-	bubble.add_child(edge)
+	bubble.add_theme_stylebox_override("panel", _SpeechBox.make(_SpeechBox.TOON_RIM, 18.0, Vector2(12.0, 8.0), String(item.get("kind", "")) == "cog"))
 	var words := Label.new()
 	words.name = "Words"
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -529,21 +548,6 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 		layer.add_child(bubble)
 	item["chat"] = bubble
 	return bubble
-
-
-func _seat_tail(bubble: Control, paper: Color) -> void:
-	var tail := bubble.get_node_or_null("Tail") as Polygon2D
-	var edge := bubble.get_node_or_null("TailLine") as Line2D
-	if tail == null or edge == null:
-		return
-	# The point sits left of center and aims down at the speaker, like chatbox.
-	var left := bubble.size.x * 0.36
-	var drop := 14.0
-	tail.color = paper
-	tail.position = Vector2(left, bubble.size.y - 2.0)
-	tail.polygon = PackedVector2Array([Vector2(0, 0), Vector2(18, 0), Vector2(-4, drop)])
-	edge.position = tail.position
-	edge.points = PackedVector2Array([Vector2(0, 0), Vector2(-4, drop), Vector2(18, 0)])
 
 
 func _keep_on_screen(control: Control) -> void:
@@ -622,35 +626,29 @@ func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
 	if label:
 		label.add_theme_font_size_override("font_size", px)
 		label.add_theme_constant_override("line_spacing", -maxi(int(px * 0.12), 1))
-	var side := maxi(int(px * 0.24), 3)
-	var vert := maxi(int(px * 0.048), 1)
-	var flat := panel.get_theme_stylebox("panel") as StyleBoxFlat
-	if flat != null:
-		flat.set_corner_radius_all(maxi(int(px * 0.22), 3))
-		flat.content_margin_left = side
-		flat.content_margin_right = side
-		flat.content_margin_top = vert
-		flat.content_margin_bottom = vert
-		return
-	var card := panel.get_theme_stylebox("panel") as StyleBoxTexture
-	if card == null:
-		return
-	card.content_margin_left = side
-	card.content_margin_right = side
-	card.content_margin_top = vert
-	card.content_margin_bottom = vert
+	var card := panel.get_theme_stylebox("panel") as _TagCard
+	if card != null and card.px != px:
+		card.fit(px)
 
 
-## panel.bam is a rounded quad. CCSuit tints it gray until the pointer is over it.
-func _suit_card() -> StyleBoxTexture:
-	var card := StyleBoxTexture.new()
-	card.texture = _NAME_PANEL
-	var corner := 8
-	card.texture_margin_left = corner
-	card.texture_margin_right = corner
-	card.texture_margin_top = corner
-	card.texture_margin_bottom = corner
-	card.modulate_color = _SUIT_CARD
+func _suit_card(text: String) -> _TagCard:
+	var card := _TagCard.new()
+	card.cog = true
+	card.dept = _TagCard.dept_in(text)
+	card.lines = text.count("\n") + 1
+	card.fit(16)
+	return card
+
+
+## A Toon's edge is the color of its head, kept strong enough to show on white.
+func _toon_card(actor: Node3D, ink: Color) -> _TagCard:
+	var card := _TagCard.new()
+	card.trim = ink.lightened(0.15)
+	var style := actor.get("_style") as ToonStyle
+	if style != null:
+		var fur := style.painted_color("head")
+		card.trim = Color.from_hsv(fur.h, clampf(fur.s * 1.2, 0.0, 1.0), clampf(fur.v, 0.3, 0.85))
+	card.fit(16)
 	return card
 
 
@@ -659,14 +657,14 @@ func _suit_look(panel: Control, label: Label, over: bool) -> void:
 		return
 	if not over:
 		panel.set_meta("suit_down", false)
-	_suit_colors(panel, label, _SUIT_CARD_OVER if over else _SUIT_CARD, _SUIT_INK_OVER if over else _SUIT_INK)
+	_suit_colors(panel, label, _TagCard.Look.OVER if over else _TagCard.Look.READY)
 
 
-func _suit_colors(panel: Control, label: Label, card: Color, ink: Color) -> void:
-	var box := panel.get_theme_stylebox("panel") as StyleBoxTexture
-	if box != null:
-		box.modulate_color = card
-	label.add_theme_color_override("font_color", ink)
+func _suit_colors(panel: Control, label: Label, look: _TagCard.Look) -> void:
+	var card := panel.get_theme_stylebox("panel") as _TagCard
+	if card != null:
+		card.set_look(look)
+	label.add_theme_color_override("font_color", _TagCard.COG_WORDS_OVER if look == _TagCard.Look.OVER else _TagCard.COG_WORDS)
 
 
 func _in_view(point: Vector3) -> bool:

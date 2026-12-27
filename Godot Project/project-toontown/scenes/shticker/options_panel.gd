@@ -57,7 +57,13 @@ var _discord_caption: Label
 var _discord_toggle: TextureButton
 var _hand_caption: Label
 var _hand_toggle: TextureButton
+var _move_caption: Label
+var _move_button: TextureButton
 var _gag_caption: Label
+var _look_caption: Label
+var _look_toggle: TextureButton
+var _tips_caption: Label
+var _tips_toggle: TextureButton
 var _gag_toggle: TextureButton
 var _play_caption: Label
 var _play_toggle: TextureButton
@@ -276,7 +282,7 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		top += menu_h + page_size.y * 0.012
 	var room := maxf(action_y - top - page_size.y * 0.015, 1.0)
 	if _play_caption != null:
-		var play_h := minf(room * 0.5, 52.0)
+		var play_h := minf(room / 3.0, 52.0)
 		_play_caption.position = Vector2(0, top)
 		_play_caption.size = Vector2(page_size.x * 0.62, play_h)
 		ToonGui.style_label(_play_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
@@ -285,6 +291,10 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		_cards_caption.size = Vector2(page_size.x * 0.62, play_h)
 		ToonGui.style_label(_cards_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_cards_toggle, Vector2(page_size.x * 0.66, top + play_h * 1.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
+		_tips_caption.position = Vector2(0, top + play_h * 2.0)
+		_tips_caption.size = Vector2(page_size.x * 0.62, play_h)
+		ToonGui.style_label(_tips_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_tips_toggle, Vector2(page_size.x * 0.66, top + play_h * 2.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
 	var bind_rows := ceili(float(_bind_buttons.size()) * 0.5)
 	var row_h := minf(room / float(maxi(bind_rows, 1)), 36.0)
 	for index in _bind_buttons.size():
@@ -416,9 +426,9 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 	if _discord_caption != null:
 		ui_rows += 1
 	if _gag_caption != null:
-		ui_rows += 1
+		ui_rows += 2
 	if _hand_caption != null:
-		ui_rows += 1
+		ui_rows += 2 if _on_switch.is_valid() else 1
 	var ui_h := minf(room / float(maxi(ui_rows, 1)), 52.0)
 	var ui_at := 0
 	if _ui_caption != null:
@@ -434,12 +444,26 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		ToonGui.style_label(_hand_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_hand_toggle, Vector2(page_size.x * 0.66, hand_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
 		ui_at += 1
+		if _on_switch.is_valid():
+			var move_y := top + float(ui_at) * ui_h
+			_move_caption.position = Vector2(0, move_y)
+			_move_caption.size = Vector2(page_size.x * 0.62, ui_h)
+			ToonGui.style_label(_move_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+			_place_pill(_move_button, Vector2(page_size.x * 0.66, move_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
+			ui_at += 1
 	if _discord_caption != null:
 		var discord_y := top + float(ui_at) * ui_h
 		_discord_caption.position = Vector2(0, discord_y)
 		_discord_caption.size = Vector2(page_size.x * 0.62, ui_h)
 		ToonGui.style_label(_discord_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_discord_toggle, Vector2(page_size.x * 0.66, discord_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
+		ui_at += 1
+	if _look_caption != null:
+		var look_y := top + float(ui_at) * ui_h
+		_look_caption.position = Vector2(0, look_y)
+		_look_caption.size = Vector2(page_size.x * 0.62, ui_h)
+		ToonGui.style_label(_look_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_look_toggle, Vector2(page_size.x * 0.66, look_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
 		ui_at += 1
 	if _gag_caption != null:
 		var gag_y := top + float(ui_at) * ui_h
@@ -534,10 +558,15 @@ func _show_group() -> void:
 	if _hand_caption != null:
 		_hand_caption.visible = ui
 		_hand_toggle.visible = ui
+		# Only the book has the screen behind it. The title screen has nothing to move.
+		_move_caption.visible = ui and _on_switch.is_valid()
+		_move_button.visible = _move_caption.visible
 	if _discord_caption != null:
 		_discord_caption.visible = ui
 		_discord_toggle.visible = ui
 	if _gag_caption != null:
+		_look_caption.visible = ui
+		_look_toggle.visible = ui
 		_gag_caption.visible = ui
 		_gag_toggle.visible = ui
 	if _play_caption != null:
@@ -545,6 +574,8 @@ func _show_group() -> void:
 		_play_toggle.visible = play
 		_cards_caption.visible = play
 		_cards_toggle.visible = play
+		_tips_caption.visible = play
+		_tips_toggle.visible = play
 	if not ui and _custom_menu != null:
 		_custom_menu.visible = false
 	for index in _color_captions.size():
@@ -679,6 +710,30 @@ func _handheld_row() -> void:
 	_hand_toggle = _pill("Off")
 	_hand_toggle.pressed.connect(_toggle_handheld)
 	_page.add_child(_hand_toggle)
+	_move_caption = Label.new()
+	_move_caption.text = "Screen Items"
+	_move_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_move_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_move_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_move_caption)
+	_move_button = _pill("Move Them")
+	_move_button.pressed.connect(_move_items)
+	_page.add_child(_move_button)
+
+
+## Closes the book and lets the toon drag the laff meter, the chat box and the rest.
+func _move_items() -> void:
+	var book := get_parent()
+	while book != null and not book is ShtickerBook:
+		book = book.get_parent()
+	if book == null or not book.get_parent() is CanvasLayer:
+		return
+	var hud := book.get_parent() as CanvasLayer
+	var toon: Node = hud
+	while toon != null and not toon.has_method("show_street_buttons"):
+		toon = toon.get_parent()
+	(book as ShtickerBook).close()
+	(load("res://scenes/shticker/screen_mover.gd") as GDScript).call("open", toon if toon != null else hud.get_parent(), hud)
 
 
 func _toggle_handheld() -> void:
@@ -732,6 +787,20 @@ func _play_row() -> void:
 	_cards_toggle = _pill("On")
 	_cards_toggle.pressed.connect(_toggle_cog_cards)
 	_page.add_child(_cards_toggle)
+	_tips_caption = Label.new()
+	_tips_caption.text = "Gag Order Tips"
+	_tips_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tips_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tips_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_tips_caption)
+	_tips_toggle = _pill("On")
+	_tips_toggle.pressed.connect(_toggle_tips)
+	_page.add_child(_tips_toggle)
+
+
+func _toggle_tips() -> void:
+	_UI.set_gag_tips_on(not _UI.gag_tips_on())
+	_paint_ui()
 
 
 func _toggle_gag_lock() -> void:
@@ -745,8 +814,17 @@ func _toggle_cog_cards() -> void:
 
 
 func _gag_row() -> void:
+	_look_caption = Label.new()
+	_look_caption.text = "Battle Screen"
+	_look_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_look_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_look_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_look_caption)
+	_look_toggle = _pill("New Minimal")
+	_look_toggle.pressed.connect(_next_look)
+	_page.add_child(_look_toggle)
 	_gag_caption = Label.new()
-	_gag_caption.text = "Battle Gag Menu"
+	_gag_caption.text = "Minimal Gag Menu"
 	_gag_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gag_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_gag_caption.mouse_filter = MOUSE_FILTER_IGNORE
@@ -754,6 +832,11 @@ func _gag_row() -> void:
 	_gag_toggle = _pill("Vertical")
 	_gag_toggle.pressed.connect(_toggle_gag_rows)
 	_page.add_child(_gag_toggle)
+
+
+func _next_look() -> void:
+	_UI.set_battle_look(_UI.battle_look() - 1)
+	_paint_ui()
 
 
 func _toggle_gag_rows() -> void:
@@ -767,8 +850,15 @@ func _paint_ui() -> void:
 	_paint_switch(_hand_toggle, _UI.handheld_on())
 	_paint_switch(_play_toggle, _UI.gag_lock_on())
 	_paint_switch(_cards_toggle, _UI.cog_cards_on())
+	_paint_switch(_tips_toggle, _UI.gag_tips_on())
 	if _gag_toggle == null:
 		return
+	(_look_toggle.get_child(0) as Label).text = _UI.LOOK_NAMES[_UI.battle_look()]
+	# Only the Minimal screen has gag columns to lay on their side.
+	var stacked := _UI.battle_look() == _UI.LOOK_MINIMAL
+	_gag_toggle.disabled = not stacked
+	_gag_toggle.modulate.a = 1.0 if stacked else 0.45
+	_gag_caption.modulate.a = _gag_toggle.modulate.a
 	var gag_label := _gag_toggle.get_child(0) as Label
 	if gag_label != null:
 		gag_label.text = "Horizontal" if _UI.gag_rows_across() else "Vertical"

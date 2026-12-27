@@ -1,0 +1,137 @@
+extends "res://scenes/battle/cog_effects.gd"
+
+## The card that tells the Toons what a mini-boss is up to: the picture from his status icon,
+## the name of his move, what to do about it, a clock with the rounds that are left, and the
+## coins still in his shield. The gag page fills the middle of the two Classic screens, so
+## there it is one line under the page.
+
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
+const _TITLES := {
+	"savings": ["Coin Shield", Color(1.0, 0.72, 0.1)],
+	"denied": ["Denied!", Color(0.9, 0.2, 0.22)],
+	"mulligan": ["Mulligan", Color(0.25, 0.7, 0.32)],
+	"upgrading": ["v2.0 Upgrade", Color(0.2, 0.55, 0.92)],
+	"overtime": ["Overtime!", Color(1.0, 0.42, 0.2)],
+}
+const _POP := 0.22
+
+var text := "":
+	set(words):
+		if text == words:
+			return
+		if text == "":
+			_age = 0.0
+		text = words
+		if words == "":
+			_look = {}
+		queue_redraw()
+
+var _look := {}
+var _low := false
+var _age := 0.0
+
+
+func _init() -> void:
+	name = "BattleNotice"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+
+
+func _input(_event: InputEvent) -> void:
+	pass
+
+
+func _process(delta: float) -> void:
+	size = get_viewport_rect().size
+	if text != "" and _age < _POP:
+		_age += delta
+		queue_redraw()
+
+
+## While the gags play it stands low, out of the way of the Cogs' names and words.
+## `look` holds "kind", and "rounds", "coins", "coins_max", "title" or "art" when there are any.
+func tell(words: String, look: Dictionary, playing := false) -> void:
+	_low = playing
+	text = words
+	if words != "" and look != _look:
+		_look = look.duplicate()
+		queue_redraw()
+
+
+func _draw() -> void:
+	if text == "":
+		return
+	var view := size
+	var page := not _low and _UI.battle_look() in [_UI.LOOK_CLASSIC, _UI.LOOK_NEW_CLASSIC]
+	var big := _UI.size_up()
+	# A grown gag page leaves only a thin gap above the Toons' cards.
+	var u := view.y / 720.0 * (1.0 if page else big)
+	var kind := String(_look.get("kind", ""))
+	var known: Array = _TITLES.get(kind, ["", Color(0.2, 0.55, 0.95)])
+	var title := String(_look.get("title", known[0]))
+	var tint: Color = known[1]
+	var rounds := int(_look.get("rounds", 0))
+	var most := int(_look.get("coins_max", 0))
+	var font := ToonGui.font()
+	var line := text if not page or title == "" else "%s %s" % [title if title.ends_with("!") else title + ":", text]
+	var left := 0.0 if kind == "" and not _look.has("art") else (26.0 if page else 46.0) * u
+	var right := (34.0 if page else 58.0) * u if rounds > 0 else 0.0
+	var px := int((19.0 if page else 21.0) * u)
+	var words := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if not page:
+		words = maxf(words, font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(25.0 * u)).x)
+		if most > 0:
+			words = maxf(words, 230.0 * u)
+	var tall := (36.0 if page else (44.0 if title == "" else (92.0 if most > 0 else 68.0))) * u
+	var wide := minf(words + left + right + 40.0 * u, view.x * 0.9)
+	var hub := Vector2(view.x * 0.5, view.y * (0.8 if big > 1.0 else 0.825))
+	if not page:
+		hub.y = view.y * 0.96 - tall * 0.5 if _low else view.y * (0.24 if big <= 1.0 else 0.3) + tall * 0.5
+	var grow := 1.0 - 0.25 * pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
+	draw_set_transform(hub * (1.0 - grow), 0.0, Vector2.ONE * grow)
+	var card := Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall))
+	_ART.card(self, card, minf(tall * 0.42, 24.0 * u), tint, 4.0 * u)
+	var from := card.position.x + left + 20.0 * u
+	var room := wide - left - right - 36.0 * u
+	var middle := from + room * 0.5
+	if page or title == "":
+		_ART.write(self, line, Vector2(middle, hub.y), px, room, _ART.INK)
+	else:
+		_ART.write(self, title, Vector2(middle, card.position.y + 21.0 * u), int(25.0 * u), room, tint.lightened(0.12), _ART.INK, int(6.0 * u))
+		_ART.write(self, text, Vector2(middle, card.position.y + 47.0 * u), px, room, _ART.INK)
+	if most > 0 and not page:
+		var coins := int(_look.get("coins", 0))
+		var tube := Rect2(from + 6.0 * u, card.position.y + 65.0 * u, room - 12.0 * u, 15.0 * u)
+		_ART.bar(self, tube, float(coins) / most, 0.0, _ART.GOLD)
+		_ART.write(self, "%d of %d coins" % [coins, most], tube.get_center(), int(14.0 * u), tube.size.x, Color.WHITE, _ART.INK, int(4.0 * u))
+	if rounds > 0:
+		var side := (44.0 if page else 66.0) * u
+		var corner := Vector2(card.end.x - side * 0.78, hub.y - side * 0.52)
+		draw_texture_rect(_CLOCK, Rect2(corner, Vector2.ONE * side), false)
+		_ART.write(self, str(rounds), corner + Vector2(28.5, 33.5) / 61.0 * side, int(side * 0.4), side, Color(0.85, 0.05, 0.05) if rounds == 1 else _ART.INK)
+
+	if left > 0.0:
+		_badge(kind, Vector2(card.position.x + (18.0 if page else 28.0) * u, hub.y), (22.0 if page else 34.0) * u, tint, hub, grow)
+
+func _badge(kind: String, at: Vector2, radius: float, tint: Color, hub: Vector2, grow: float) -> void:
+	var art: Texture2D = _look.get("art", _CLOCK if kind == "overtime" else null)
+	_ART.medal(self, at, radius, tint, art)
+	if art != null:
+		return
+	# _picture sets its own place, so the pop is worked in here.
+	_picture(kind, hub + (at - hub) * grow, radius / 18.0 * grow)
+
+
+func _picture(kind: String, at: Vector2, grow: float) -> void:
+	if kind != "denied":
+		super(kind, at, grow)
+		return
+	# A rubber stamp's mark.
+	draw_set_transform(at, 0.0, Vector2.ONE * grow)
+	for thick: float in [6.5, 3.6]:
+		var ink := _INK if thick > 4.0 else Color(1.0, 0.95, 0.9)
+		draw_arc(Vector2.ZERO, 8.6, 0.0, TAU, 32, ink, thick, true)
+		draw_line(Vector2(-6.0, -6.0), Vector2(6.0, 6.0), ink, thick, true)
+	draw_set_transform(Vector2.ZERO)

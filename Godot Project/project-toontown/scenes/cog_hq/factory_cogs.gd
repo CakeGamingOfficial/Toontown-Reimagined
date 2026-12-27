@@ -411,7 +411,7 @@ func _prepare_nametags() -> void:
 	add_child(board)
 	var layer := CanvasLayer.new()
 	layer.name = "CogNametags"
-	layer.layer = 6
+	layer.layer = 0  # Under the screen UI.
 	add_child(layer)
 	board.set("layer", layer)
 	board.set("occlude", _blocked)
@@ -424,17 +424,7 @@ func _blocked(actor: Node3D, point: Vector3) -> bool:
 		return false
 	if cam.is_position_behind(point) or not cam.is_position_in_frustum(point):
 		return true
-	var tick := Engine.get_process_frames()
-	if tick % 8 != int(actor.get_instance_id()) % 8:
-		return bool(actor.get_meta("occ", false))
-	var world := actor.get_world_3d()
-	if world == null:
-		return false
-	var query := PhysicsRayQueryParameters3D.create(cam.global_position, point)
-	query.collide_with_areas = false
-	var blocked := not world.direct_space_state.intersect_ray(query).is_empty()
-	actor.set_meta("occ", blocked)
-	return blocked
+	return preload("res://scenes/toons/nametags.gd").behind_wall(actor, point, cam)
 
 
 func _bind_trip() -> void:

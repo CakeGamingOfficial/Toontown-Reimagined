@@ -5,6 +5,10 @@ extends Control
 ## Anything less opens the mouth and drops teeth from the right. Empty Laff
 ## turns the head green and sad.
 ##
+## The meter in the corner of the screen is a gold medal around that face. A gauge runs
+## around the rim and the Laff is written on a ribbon, so the eyes are free to look about.
+## Every other meter, such as the ones in a battle, stays plain.
+##
 ## The cards keep the vertex rectangles from laff_o_meter.egg. Each number is
 ## centered on its eye, and the meter sits 19.6 pixels in from the corner.
 
@@ -55,6 +59,12 @@ const _TEXT_SCALE := 0.48
 const _INK_ABOVE := 0.34
 ## Half of the previous 19.6-pixel corner gap.
 const _SCREEN_MARGIN := 9.8
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _MEDAL_SIZE := 1.22
+## The gauge starts at the lower left and ends at the lower right. The ribbon sits between.
+const _FROM := PI * 0.74
+const _SWEEP := PI * 1.52
+const _LOW := 0.25
 
 var _head: TextureRect
 var _face: TextureRect
@@ -70,12 +80,24 @@ var _max_hp := 15
 var _followed: ToonLoadout
 var _boing: Tween
 var _boing_ready := false
+var _medal := false
+var _back: Control
+var _front: Control
+## Where the face is drawn. On the medal it is smaller than the meter.
+var _face_area := Rect2()
+var _trail := 0.0
+var _clock := 0.0
 
 
 func setup(style: ToonStyle) -> void:
 	for child in get_children():
 		child.free()
 	_teeth.clear()
+	_back = null
+	_front = null
+	# The medal went with the children. It is put back on at the end.
+	var worn := _medal
+	_medal = false
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var species := "d"
 	_fur = Color(0.996, 0.695, 0.512)
@@ -97,6 +119,8 @@ func setup(style: ToonStyle) -> void:
 	for texture in _TEETH:
 		var tooth := _card(texture)
 		_teeth.append(tooth)
+	if worn:
+		_make_medal()
 	_apply_size(108)
 	set_hp(_hp, _max_hp)
 
@@ -128,6 +152,8 @@ func set_hp(current: int, maximum: int, quietly := false) -> void:
 	var full := _hp >= _max_hp
 	_head.modulate = _SAD if sad else _fur
 	_eyes.visible = not sad
+	_trail = maxf(_trail, float(before) / _max_hp)
+	_repaint()
 	if sad:
 		_face.texture = _FROWN
 	elif full:
@@ -166,7 +192,126 @@ func dock(view: Vector2) -> void:
 	if view.y < 2.0:
 		return
 	var pixels := docked_height(view)
+	if not _medal:
+		_make_medal()
+	pixels *= _MEDAL_SIZE
 	place(corner(view, pixels), pixels)
+	position = preload("res://scenes/shticker/ui_settings.gd").moved("laff", position, size * scale, view)
+
+
+## The gold medal look, for meters outside the corner.
+func wear_medal() -> void:
+	if not _medal:
+		_make_medal()
+
+
+func _make_medal() -> void:
+	_medal = true
+	_back = Control.new()
+	_back.name = "Medal"
+	_back.mouse_filter = MOUSE_FILTER_IGNORE
+	_back.draw.connect(_draw_back)
+	add_child(_back)
+	move_child(_back, 0)
+	_front = Control.new()
+	_front.name = "Ribbon"
+	_front.mouse_filter = MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_front)
+	add_child(_front)
+	_hp_label.visible = false
+	_max_label.visible = false
+
+
+func _repaint() -> void:
+	if _back != null:
+		_back.queue_redraw()
+		_front.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not _medal or not is_visible_in_tree():
+		return
+	_clock += delta
+	var ratio := float(_hp) / _max_hp
+	if _trail > ratio:
+		_trail = maxf(_trail - delta * 0.35, ratio)
+	else:
+		_trail = ratio
+	_repaint()
+
+
+func _gauge_color(ratio: float) -> Color:
+	if ratio > 0.5:
+		return Color(1.0, 0.85, 0.1).lerp(Color(0.25, 0.9, 0.25), (ratio - 0.5) * 2.0)
+	return Color(0.95, 0.15, 0.12).lerp(Color(1.0, 0.85, 0.1), ratio * 2.0)
+
+
+func _draw_back() -> void:
+	var hub := Vector2(size.x * 0.5, size.y * 0.47)
+	var rim := size.y * 0.46
+	var ratio := float(_hp) / _max_hp
+	var worry := 0.5 + 0.5 * sin(_clock * 7.0) if ratio <= _LOW else 0.0
+	_back.draw_circle(hub + Vector2(rim * 0.04, rim * 0.08), rim * 1.02, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
+	_back.draw_circle(hub, rim, _ART.GOLD.darkened(0.25), true, -1.0, true)
+	_back.draw_circle(hub - Vector2(0.0, rim * 0.03), rim * 0.96, _ART.GOLD.lightened(0.3), true, -1.0, true)
+	_back.draw_circle(hub, rim * 0.92, _ART.INK, true, -1.0, true)
+	# The gauge, with what was just lost still showing for a moment.
+	var way := rim * 0.82
+	var thick := rim * 0.15
+	_back.draw_arc(hub, way, _FROM, _FROM + _SWEEP, 56, Color(0.4, 0.38, 0.5), thick, true)
+	if _trail > ratio:
+		_back.draw_arc(hub, way, _FROM, _FROM + _SWEEP * _trail, 56, Color(1.0, 0.95, 0.8), thick, true)
+	if ratio > 0.0:
+		var color := _gauge_color(ratio).lerp(Color.WHITE, worry * 0.45)
+		_back.draw_arc(hub, way, _FROM, _FROM + _SWEEP * ratio, 56, color, thick, true)
+		_back.draw_arc(hub, way + thick * 0.22, _FROM, _FROM + _SWEEP * ratio, 56, Color(1.0, 1.0, 1.0, 0.4), thick * 0.22, true)
+	for mark: int in range(1, 6):
+		var at := Vector2.from_angle(_FROM + _SWEEP * mark / 6.0)
+		_back.draw_line(hub + at * (way - thick * 0.5), hub + at * (way + thick * 0.5), Color(_ART.INK, 0.6), rim * 0.025, true)
+	# A lighter pool of the toon's own color behind the head.
+	var pool := _fur.lerp(Color(0.55, 0.8, 1.0), 0.6).lerp(Color(1.0, 0.35, 0.3), worry * 0.6)
+	_back.draw_circle(hub, rim * 0.71, pool.darkened(0.25), true, -1.0, true)
+	_back.draw_circle(hub - Vector2(0.0, rim * 0.05), rim * 0.64, pool.lightened(0.25), true, -1.0, true)
+	for ray: int in 10:
+		var turn := ray * TAU / 10.0 + _clock * 0.12
+		_back.draw_colored_polygon(PackedVector2Array([hub, hub + Vector2.from_angle(turn) * rim * 0.59, hub + Vector2.from_angle(turn + 0.3) * rim * 0.59]), Color(1.0, 1.0, 1.0, 0.16))
+
+
+func _draw_front() -> void:
+	if _hp > 0:
+		_draw_eyes()
+	var tall := size.y * 0.2
+	var band := Rect2(size.x * 0.08, size.y - tall * 1.02, size.x * 0.84, tall)
+	var tint := _gauge_color(float(_hp) / _max_hp).darkened(0.1)
+	_ART.blob(_front, band.grow(size.y * 0.018), tall * 0.6, _ART.INK, _ART.INK)
+	_ART.blob(_front, band, tall * 0.5, Color.WHITE, _ART.PAPER.lerp(tint, 0.35))
+	_ART.write(_front, "%d/%d" % [_hp, _max_hp], band.get_center(), int(tall * 0.86), band.size.x * 0.88, _ART.INK, Color.WHITE, maxi(int(tall * 0.14), 1))
+
+
+## The pupils drift about, and the eyes shut for a blink now and then.
+func _draw_eyes() -> void:
+	var unit := _face_area.size.y / (_head_card.w - _head_card.y)
+	var blink := fmod(_clock, 4.3) > 4.16
+	var drift := Vector2(sin(_clock * 0.7) + 0.4 * sin(_clock * 1.9), 0.5 * sin(_clock * 1.1)) * unit * 0.07
+	for eye: Vector2 in [_HP_EYE, _MAX_EYE]:
+		var at := _map_point(eye.x, eye.y)
+		if blink:
+			_front.draw_circle(at, unit * 0.4, _fur, true, -1.0, true)
+			_front.draw_line(at - Vector2(unit * 0.3, 0.0), at + Vector2(unit * 0.3, 0.0), Color.BLACK, unit * 0.09, true)
+			continue
+		# The whites are close together, so the pupils sit in toward the nose.
+		var pupil := at + drift + Vector2(-signf(eye.x) * unit * 0.06, unit * 0.04)
+		_front.draw_circle(pupil, unit * 0.2, Color.BLACK, true, -1.0, true)
+		_front.draw_circle(pupil + Vector2(-0.06, -0.08) * unit, unit * 0.07, Color.WHITE, true, -1.0, true)
+
+
+func screen_rect() -> Rect2:
+	return Rect2(position, size * scale) if visible else Rect2()
+
+
+## How much of the bottom of the view the docked meter takes, with its margin.
+static func docked_reach(view: Vector2) -> float:
+	return docked_height(view) * _MEDAL_SIZE + _SCREEN_MARGIN
 
 
 static func docked_height(view: Vector2) -> float:
@@ -184,6 +329,14 @@ func _apply_size(pixels: float) -> void:
 	var head_h := _head_card.w - _head_card.y
 	custom_minimum_size = Vector2.ZERO
 	size = Vector2(pixels * head_w / head_h, pixels)
+	_face_area = Rect2(Vector2.ZERO, size)
+	if _medal:
+		size = Vector2(pixels, pixels)
+		var head := Vector2(head_w / head_h, 1.0) * pixels * 0.56
+		_face_area = Rect2(Vector2(pixels * 0.5, pixels * 0.455) - head * 0.5, head)
+		_back.size = size
+		_front.size = size
+		_repaint()
 	custom_minimum_size = size
 	pivot_offset = size * 0.5
 	_place_card(_head, _head_card)
@@ -210,7 +363,7 @@ func _place_card(card: TextureRect, bounds: Vector4) -> void:
 
 func _place_number(label: Label, model: Vector2) -> void:
 	var font := ToonGui.font()
-	var line_px := _TEXT_SCALE / (_head_card.w - _head_card.y) * size.y
+	var line_px := _TEXT_SCALE / (_head_card.w - _head_card.y) * _face_area.size.y
 	var probe := 64
 	var font_px := maxi(int(round(line_px / (font.get_height(probe) / float(probe)))), 1)
 	# Plain black, the DirectLabel default. An outline shoves the digits off the eyes.
@@ -230,9 +383,9 @@ func _map_rect(bounds: Vector4) -> Rect2:
 
 
 func _map_point(x: float, z: float) -> Vector2:
-	var px := (x - _head_card.x) / (_head_card.z - _head_card.x) * size.x
-	var py := (_head_card.w - z) / (_head_card.w - _head_card.y) * size.y
-	return Vector2(px, py)
+	var px := (x - _head_card.x) / (_head_card.z - _head_card.x) * _face_area.size.x
+	var py := (_head_card.w - z) / (_head_card.w - _head_card.y) * _face_area.size.y
+	return _face_area.position + Vector2(px, py)
 
 
 func _card(texture: Texture2D) -> TextureRect:

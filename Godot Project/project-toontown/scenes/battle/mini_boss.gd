@@ -166,7 +166,7 @@ static func _build_plans(fight: Dictionary, beats: Array) -> void:
 	warden["building"] = 0
 	beats.append({
 		"text": ("The %s upgraded the %s to v2.0." % [String(warden.get("name", "Lab Warden")), String(cog.get("name", "Cog"))]).replace("The The ", "The "),
-		"banner": "Upgraded to v2.0! It has a second life!",
+		"banner": "That Cog has a second life now!",
 		"kind": "upgraded",
 		"cog": int(warden.get("id", 0)),
 		"toon": 0,
@@ -212,7 +212,7 @@ static func _swing(fight: Dictionary, beats: Array) -> void:
 		saved.erase(old)
 	beats.append({
 		"text": "The %s used his Mulligan to bring back the %s." % [String(president.get("name", "Club President")), String(saved.get("name", "Cog"))],
-		"banner": "Mulligan! A Cog gets another try!",
+		"banner": "A Cog gets another try!",
 		"kind": "mulligan",
 		"cog": int(president.get("id", 0)),
 		"toon": 0,
@@ -275,7 +275,7 @@ static func _stamp(fight: Dictionary, beats: Array, bags: Array) -> void:
 	fight["denied"] = track
 	beats.append({
 		"text": "The %s denied %s." % [String(clerk.get("name", "Office Clerk")), ToonLoadout.TRACK_NAMES[track]],
-		"banner": "%s is denied next round!" % ToonLoadout.TRACK_NAMES[track],
+		"banner": "No %s next round!" % ToonLoadout.TRACK_NAMES[track],
 		"kind": "denied",
 		"cog": int(clerk.get("id", 0)),
 		"toon": 0,
@@ -385,7 +385,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 		cog["resting"] = REST
 		beats.append({
 			"text": "The %s spent %d coins to heal the Cogs." % [String(cog.get("name", "Mint Supervisor")), coins],
-			"banner": "%d coins spent on healing!" % coins,
+			"banner": "He spent %d coins on healing!" % coins,
 			"kind": "savings",
 			"cog": int(cog.get("id", 0)),
 			"toon": 0,
@@ -399,21 +399,21 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 ## What the Toons are told while they pick a gag.
 static func notice(fight: Dictionary) -> String:
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
-		return "Overtime! Stop the Cog with the clock!"
+		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
 		return "Lured! He can't give an order!"
 	var clerk := _clerk(fight)
 	if not clerk.is_empty():
 		var track := denied(fight)
 		if track >= 0:
-			return "Denied! You can't use %s!" % ToonLoadout.TRACK_NAMES[track]
+			return "You can't use %s this round!" % ToonLoadout.TRACK_NAMES[track]
 		if bool(clerk.get("lured", false)):
 			return "Lured! He can't use his stamp!"
 		return "He missed his stamp! Use any Gag!" if track == MISSED else "Lure him to stop his stamp!"
 	var president := _president(fight)
 	if not president.is_empty():
 		if String(fight.get("swing", "")) == "used":
-			return "Mulligan used! Beat that Cog again!"
+			return "He used it! Beat that Cog again!"
 		if bool(president.get("mulligan", false)):
 			if bool(president.get("lured", false)):
 				return "Lured! He can't use his Mulligan!"
@@ -427,17 +427,50 @@ static func notice(fight: Dictionary) -> String:
 		if bool(warden.get("lured", false)):
 			return "Lured! His upgrade has to wait!"
 		if int(bench["upgrade"]) >= UPGRADE_ROUNDS:
-			return "Stop the upgrade in 2 rounds!"
-		return "Last chance to stop the upgrade!"
+			return "Lure, freeze or beat that Cog!"
+		return "Last chance to stop that Cog!"
 	for cog: Dictionary in fight.get("cogs", []):
 		if int(cog.get("coins", 0)) <= 0 or int(cog.get("hp", 0)) <= 0:
 			continue
 		if bool(cog.get("lured", false)):
 			return "Lured! He can't spend his coins!"
 		if int(cog.get("saving", 0)) >= ROUNDS:
-			return "Break his coin shield in 2 rounds!"
-		return "Last chance! Coins left to heal: %d" % int(cog["coins"])
+			return "Break it before he heals his Cogs!"
+		return "Last chance to break it!"
 	return ""
+
+
+## How battle_notice.gd draws that: whose move it is, the rounds left and his coins.
+static func notice_look(fight: Dictionary) -> Dictionary:
+	if not _foreman(fight).is_empty():
+		return {"kind": "overtime"}
+	if not _clerk(fight).is_empty():
+		return {"kind": "denied"}
+	if not _president(fight).is_empty():
+		return {"kind": "mulligan"}
+	if not _warden(fight).is_empty():
+		var bench := _on_the_bench(fight)
+		return {"kind": "upgrading", "rounds": int(bench.get("upgrade", 0))}
+	for cog: Dictionary in fight.get("cogs", []):
+		if int(cog.get("coins", 0)) > 0 and int(cog.get("hp", 0)) > 0:
+			return {"kind": "savings", "rounds": int(cog.get("saving", 0)), "coins": int(cog["coins"]), "coins_max": int(cog.get("coins_max", cog["coins"]))}
+	return {}
+
+
+## How the message of one beat in the movie is drawn.
+static func beat_look(beat: Dictionary) -> Dictionary:
+	match String(beat.get("kind", "")):
+		"savings", "denied", "mulligan":
+			return {"kind": String(beat["kind"])}
+		"upgraded":
+			return {"kind": "upgrading"}
+		"cog":
+			return {"kind": "overtime"}
+		"prototype":
+			var lab := preload("res://scenes/battle/prototypes.gd")
+			var which := int(beat.get("level", 0))
+			return {"title": lab.NAMES[which], "art": lab.icon(which)}
+	return {}
 
 
 ## What he says out loud as the round starts. "" when he has nothing new to say.

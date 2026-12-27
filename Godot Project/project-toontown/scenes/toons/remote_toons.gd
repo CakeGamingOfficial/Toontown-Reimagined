@@ -80,7 +80,7 @@ func bind(world: Node, body: Node3D, actor: ToonActor, tags: Nametags) -> void:
 		_tags = Nametags.new()
 		_tags.name = "RemoteNametags"
 		var layer := CanvasLayer.new()
-		layer.layer = 6
+		layer.layer = 0  # Under the screen UI.
 		add_child(layer)
 		add_child(_tags)
 		_tags.layer = layer

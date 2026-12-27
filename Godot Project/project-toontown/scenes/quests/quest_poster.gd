@@ -1,10 +1,10 @@
 class_name QuestPoster
 extends Control
 
-## One scroll from the Shticker Book task page, using the original quest card.
+## One poster from the Shticker Book task page: a bright card with a colored band for its
+## headline. The words and pictures keep the places they had on the original scroll.
 
-const _CARD := preload("res://assets/gui/tutorial/book/questCard.png")
-const _FRAME := preload("res://assets/gui/tutorial/book/questPictureFrame.png")
+const _ART := preload("res://scenes/shticker/card_art.gd")
 const _TROLLEY := preload("res://assets/gui/tutorial/book/trolley.png")
 const _COG := preload("res://assets/gui/tutorial/book/cog_icon.png")
 ## RecoverItemQuest uses the stickerbook package, scaled to 0.12 inside the 0.15 frame.
@@ -44,21 +44,16 @@ const _LEGAL_TINT := Color(0.749, 0.776, 0.824)
 const _MONEY_TINT := Color(0.749, 0.769, 0.749)
 const _BEAN := preload("res://assets/gui/quests/jellybean.png")
 const _SHOPS := "res://assets/interiors/shops/shops.json"
-## A finished task tints the scroll lightGreen and the headline (0, 0.3, 0).
-const _LIGHT_GREEN := Color(0.784, 1.0, 0.863)
-const _DONE := Color(0.0, 0.3, 0.0)
-const _INK := Color(0.3, 0.25, 0.2)
-## QuestPoster.colors rewardRed.
-const _REWARD := Color(0.8, 0.3, 0.3)
+const _DONE := Color(0.25, 0.75, 0.35)
+const _INK := Color(0.16, 0.12, 0.3)
+const _REWARD := Color(0.72, 0.16, 0.2)
 
-var _card: TextureRect
+var _card: Control
 var _headline: Label
 var _caption: Label
 var _where: Label
 var _bar: Panel
-var _bar_fill: ColorRect
-var _bar_box: StyleBoxFlat
-var _progress: Label
+var _progress := ""
 var _bar_on := false
 var _bar_value := 0.0
 var _reward: Label
@@ -101,8 +96,6 @@ var _tracked := false
 var _task_id := 0
 var _tracking: Label
 var _hover_tween: Tween
-var _rest_pos := Vector2.ZERO
-var _rest_size := Vector2.ZERO
 
 
 func _init() -> void:
@@ -110,11 +103,9 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	mouse_entered.connect(_hover_in)
 	mouse_exited.connect(_hover_out)
-	var card := TextureRect.new()
+	var card := Control.new()
 	_card = card
-	card.texture = _CARD
-	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card.stretch_mode = TextureRect.STRETCH_SCALE
+	card.draw.connect(_draw_card)
 	card.mouse_filter = MOUSE_FILTER_IGNORE
 	card.set_anchors_preset(PRESET_FULL_RECT)
 	card.offset_left = 0
@@ -123,7 +114,7 @@ func _init() -> void:
 	card.offset_bottom = 0
 	add_child(card)
 	_frame = TextureRect.new()
-	_frame.texture = _FRAME
+	_frame.self_modulate = Color.TRANSPARENT
 	_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_frame.stretch_mode = TextureRect.STRETCH_SCALE
 	_frame.mouse_filter = MOUSE_FILTER_IGNORE
@@ -136,7 +127,7 @@ func _init() -> void:
 	_icon.visible = false
 	add_child(_icon)
 	_right_frame = TextureRect.new()
-	_right_frame.texture = _FRAME
+	_right_frame.self_modulate = Color.TRANSPARENT
 	_right_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_right_frame.stretch_mode = TextureRect.STRETCH_SCALE
 	_right_frame.mouse_filter = MOUSE_FILTER_IGNORE
@@ -159,7 +150,10 @@ func _init() -> void:
 	_badge = Panel.new()
 	_badge.mouse_filter = MOUSE_FILTER_IGNORE
 	_badge_box = StyleBoxFlat.new()
-	_badge_box.bg_color = Color(0.82, 0.16, 0.16)
+	_badge_box.bg_color = Color(0.92, 0.25, 0.22)
+	_badge_box.border_color = _INK
+	_badge_box.set_border_width_all(2)
+	_badge_box.anti_aliasing_size = 0.6
 	_badge.add_theme_stylebox_override("panel", _badge_box)
 	add_child(_badge)
 	_count = Label.new()
@@ -177,22 +171,9 @@ func _init() -> void:
 	_bar = Panel.new()
 	_bar.mouse_filter = MOUSE_FILTER_IGNORE
 	_bar.visible = false
-	_bar_box = StyleBoxFlat.new()
-	_bar_box.bg_color = Color(0.945, 0.875, 0.706)
-	_bar_box.border_color = Color(0.55, 0.4, 0.22)
-	_bar_box.set_border_width_all(1)
-	_bar.add_theme_stylebox_override("panel", _bar_box)
+	_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_bar.draw.connect(_draw_bar)
 	add_child(_bar)
-	_bar_fill = ColorRect.new()
-	_bar_fill.color = Color(0.5, 0.7, 0.5)
-	_bar_fill.mouse_filter = MOUSE_FILTER_IGNORE
-	_bar.add_child(_bar_fill)
-	_progress = Label.new()
-	_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_progress.clip_text = true
-	_progress.mouse_filter = MOUSE_FILTER_IGNORE
-	_bar.add_child(_progress)
 	_reward = _label()
 	_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -209,6 +190,7 @@ func _init() -> void:
 	_beans.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_beans.visible = false
 	_quest_id = _label()
+	_quest_id.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_quest_id.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quest_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_quest_id.visible = false
@@ -220,9 +202,9 @@ func layout(card: Vector2) -> void:
 	custom_minimum_size = card
 	size = card
 	_card.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_badge_box.bg_color = Color(0.78, 0.58, 0.12) if _tracked else Color(0.82, 0.16, 0.16)
+	_badge_box.bg_color = Color(0.9, 0.62, 0.05) if _tracked else Color(0.92, 0.25, 0.22)
 	_place_tracking(card)
-	_badge.size = card * Vector2(26.0 / 230.0, 26.0 / 180.0)
+	_badge.size = Vector2.ONE * card.y * 0.14
 	_place_quest_id(card)
 	_place_beans(card)
 	_place_trip(card)
@@ -236,7 +218,7 @@ func layout(card: Vector2) -> void:
 		_place_line(_return, 0.0, 0.12, 0.04, card, 11.0)
 		_place_line(_left_name, -0.18, 0.02, 0.0325, card, 11.0)
 		_place_line(_right_name, 0.18, 0.02, 0.0325, card, 11.0)
-		_place_line(_where, 0.0, -0.075, _info_scale(), card, _info_wrap())
+		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 	elif _split:
 		# RecoverItemQuest puts the package at x -0.18, "from:" in the middle,
 		# and the holder at x 0.18. Each caption sits under its picture.
@@ -244,18 +226,20 @@ func layout(card: Vector2) -> void:
 		_place_line(_caption, -0.18, 0.02, 0.0325, card, 11.0)
 		_place_line(_right_name, 0.18, 0.02, 0.0325, card, 11.0)
 		_place_line(_aux, 0.0, 0.12, 0.04, card, 8.0)
-		_place_line(_where, 0.0, _where_z(), _info_scale(), card, _info_wrap())
+		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 	else:
 		# An open poster keeps the picture centered. The headline sits at z 0.23,
 		# the caption under the frame, and the location under that.
 		_place_sign(_headline, 0.23, 0.05, card)
-		_place_line(_caption, 0.0, 0.02, _info_scale(), card, 11.0)
-		_place_line(_where, 0.0, _where_z(), _info_scale(), card, _info_wrap())
+		_place_line(_caption, 0.0, 0.015, _info_scale(), card, 13.0)
+		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 	# The reward stays on the scroll, at the choice-card height, so the journal
 	# does not have to grow the card before the line can be read.
-	_place_reward(-0.205, card)
+	_place_reward(card)
 	_reward.visible = not _reward_text.is_empty()
 	_place_bar(card)
+	_headline.self_modulate = Color.TRANSPARENT
+	_tracking.self_modulate = Color.TRANSPARENT
 	# The picture square is image_scale 0.15. Open tasks center it at z 0.13.
 	# A finished task, and an open recover task, shift it to x -0.18.
 	var frame := card * Vector2(0.15 / 0.8, 0.15 / 0.58)
@@ -273,6 +257,59 @@ func layout(card: Vector2) -> void:
 	var officer := frame * _right_fit
 	_right_icon.position = _right_frame.position + (frame - officer) * 0.5
 	_right_icon.size = officer
+	_card.queue_redraw()
+
+
+## The band's color says what sort of task it is, the same way the picture's ring does.
+func _tint() -> Color:
+	if _complete:
+		return _DONE
+	if not _frame.visible:
+		return Color(0.55, 0.6, 0.72)
+	match _frame.modulate:
+		_BLUE:
+			return Color(0.36, 0.42, 0.92)
+		_LIGHT_BLUE:
+			return Color(0.15, 0.62, 0.98)
+		_GREEN:
+			return Color(0.95, 0.5, 0.15)
+	return Color(0.7, 0.42, 0.85)
+
+
+func _draw_card() -> void:
+	var tall := size.y
+	if tall < 20.0:
+		return
+	var tint := _tint()
+	var edge := tall * 0.024
+	var area := Rect2(Vector2.ONE * edge, size - Vector2.ONE * edge * 2.0)
+	if _tracked:
+		_ART.blob(_card, area.grow(edge * 0.8), tall * 0.1, _ART.GOLD.lightened(0.3), Color(1.0, 0.65, 0.1))
+	_ART.card(_card, area, tall * 0.085, tint, edge)
+	if _headline.text == "" and not _frame.visible:
+		_ART.write(_card, "No ToonTasks yet!", size * Vector2(0.5, 0.42), int(tall * 0.12), size.x * 0.8, _INK)
+		_ART.write(_card, "A Toon HQ will have one for you.", size * Vector2(0.5, 0.58), int(tall * 0.075), size.x * 0.84, _INK)
+		return
+	var band := Rect2(area.position + Vector2.ONE * edge, Vector2(area.size.x - edge * 2.0, tall * 0.115))
+	_ART.blob(_card, band, tall * 0.055, tint.lightened(0.3), tint.darkened(0.12))
+	# Room is left at the right end for the Choose button or the Tracking tag.
+	var room := size.x * (0.4 if _choosing or _tracked else 0.8)
+	_ART.write(_card, _headline.text, Vector2(size.x * 0.5, band.get_center().y), int(tall * 0.092), room, Color.WHITE, _INK, maxi(int(tall * 0.028), 3), 0.5, ToonGui.sign_font())
+	if _tracked:
+		var tag := Rect2(size.x * 0.73, band.position.y + band.size.y * 0.1, size.x * 0.23, band.size.y * 0.8)
+		_ART.blob(_card, tag, tag.size.y * 0.5, _ART.GOLD.lightened(0.45), _ART.GOLD)
+		_ART.write(_card, "Tracking", tag.get_center(), int(tall * 0.066), tag.size.x * 0.86, _INK)
+	for frame: TextureRect in [_frame, _right_frame]:
+		if frame.visible:
+			_ART.medal(_card, frame.position + frame.size * 0.5, tall * 0.135, frame.modulate.lightened(0.45))
+	if _bean.visible:
+		var cup := Rect2(size.x * 0.84, tall * 0.195, size.x * 0.12, tall * 0.23)
+		_ART.blob(_card, cup.grow(1.5), tall * 0.05, tint, tint.darkened(0.2))
+		_ART.blob(_card, cup, tall * 0.045, Color.WHITE, _ART.PAPER)
+	if _reward.visible:
+		var rows := float(_reward_rows())
+		var strip := Rect2(size.x * 0.045, _reward.position.y - tall * 0.012, size.x * 0.91, _reward.size.y / 2.4 * rows + tall * 0.02)
+		_ART.blob(_card, strip, tall * 0.035, _ART.GOLD.lightened(0.7), _ART.GOLD.lightened(0.45))
 
 
 signal track_pressed(quest_id: int)
@@ -322,9 +359,10 @@ func show_tracked(on: bool) -> void:
 	_tracked = on
 	if _tracking != null:
 		_tracking.visible = on
-	_badge_box.bg_color = Color(0.78, 0.58, 0.12) if on else Color(0.82, 0.16, 0.16)
+	_badge_box.bg_color = Color(0.9, 0.62, 0.05) if on else Color(0.92, 0.25, 0.22)
 	if size.y > 1.0:
 		_place_tracking(size)
+	_card.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -355,9 +393,9 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_bar_value = 0.0
 	if _bar_on and goal > 0:
 		_bar_value = clampf(float(done) / float(goal), 0.0, 1.0)
-		_progress.text = "%d of %d %s" % [done, goal, _progress_word(String(task.get("kind", "")))]
+		_progress = "%d of %d %s" % [done, goal, _progress_word(String(task.get("kind", "")))]
 	else:
-		_progress.text = ""
+		_progress = ""
 	var task_number := int(task.get("task_number", 0))
 	if task_number > 0:
 		_badge.visible = true
@@ -366,7 +404,6 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		var show_count := bool(task.get("show_count", false))
 		_badge.visible = show_count
 		_count.text = str(goal)
-	_card.modulate = _LIGHT_GREEN if _complete else Color.WHITE
 	_return.visible = _complete
 	_left_name.visible = _complete
 	_right_name.visible = _complete
@@ -381,7 +418,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		_right_name.text = "HQ Officer"
 		_where.text = "Toon HQ\nAny Street\nAny Neighborhood"
 		_bar_on = false
-		_progress.text = ""
+		_progress = ""
 	else:
 		_headline.text = String(task.get("headline", ""))
 		_caption.text = String(task.get("caption", ""))
@@ -879,40 +916,20 @@ func _find(node: Node, wanted: String) -> Node3D:
 	return null
 
 
-## mouseEnterPoster grows the card's height by 0.07 and lifts the pictures
-## by 0.03. The resting card is 0.58 tall, so both are fractions of it.
+## The poster under the pointer grows a little and comes to the front.
 func _hover_in() -> void:
 	if _hovered or size.y < 2.0:
 		return
 	_hovered = true
-	_rest_pos = position
-	_rest_size = size
 	z_index = 6
 	move_to_front()
-	var extra := size.y * (0.07 / 0.58)
-	var lift := size.y * (0.03 / 0.58)
-	var settle := extra * 0.5 - lift
-	if _hover_tween != null and _hover_tween.is_valid():
-		_hover_tween.kill()
-	_hover_tween = create_tween()
-	_hover_tween.set_parallel(true)
-	_hover_tween.tween_property(self, "position", position + Vector2(0.0, -extra * 0.5), 0.08)
-	_hover_tween.tween_property(self, "size", size + Vector2(0.0, extra), 0.08)
-	_reward.visible = not _reward_text.is_empty()
-	for child in get_children():
-		if child == _card or child is SubViewport:
-			continue
-		var control := child as Control
-		if control == null:
-			continue
-		_hover_tween.tween_property(control, "position:y", control.position.y + settle, 0.08)
+	_grow(1.05)
 
 
 func _hover_out() -> void:
 	if not _hovered:
 		return
-	# Growing the card moves its rectangle, which can fire a leave while the
-	# pointer is still on it. Recheck once the move has settled.
+	# The Teleport button on the poster takes the pointer too. Look again before settling.
 	call_deferred("_finish_hover")
 
 
@@ -923,11 +940,15 @@ func _finish_hover() -> void:
 		return
 	_hovered = false
 	z_index = 0
+	_grow(1.0)
+
+
+func _grow(to: float) -> void:
+	pivot_offset = size * 0.5
 	if _hover_tween != null and _hover_tween.is_valid():
 		_hover_tween.kill()
-	position = _rest_pos
-	if _rest_size.x > 1.0:
-		layout(_rest_size)
+	_hover_tween = create_tween()
+	_hover_tween.tween_property(self, "scale", Vector2.ONE * to, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _label() -> Label:
@@ -939,10 +960,30 @@ func _label() -> Label:
 	return label
 
 
-## A finished task, a one-step task, and a choice card drop the location.
-## A counted task keeps it just above the progress bar.
+## The location starts under the caption, or lower when the caption takes two lines.
 func _where_z() -> float:
-	return -0.0625 if _bar_on else -0.075
+	return -0.08 if _caption_wraps() else -0.045
+
+
+func _where_scale() -> float:
+	if _journal:
+		return 0.0315
+	return 0.033 if _caption_wraps() else 0.038
+
+
+func _caption_wraps() -> bool:
+	var px := _caption.get_theme_font_size("font_size")
+	return _caption.visible and _caption.text != "" and ToonGui.font().get_string_size(_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _caption.size.x
+
+
+## A reward that needs two lines starts higher.
+func _reward_z() -> float:
+	return -0.202 if _reward_rows() > 1 else -0.236
+
+
+func _reward_rows() -> int:
+	var px := maxi(int(size.y * 0.0425 / 0.58), 8)
+	return 2 if ToonGui.font().get_string_size(_reward.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x * 0.87 else 1
 
 
 ## QuestPoster.questProgress sits at z -0.195. The journal keeps the reward on
@@ -951,27 +992,22 @@ func _place_bar(card: Vector2) -> void:
 	_bar.visible = _bar_on
 	if not _bar_on or card.y < 2.0:
 		return
-	var bar_size := Vector2(card.x * (0.38 / 0.8), card.y * (0.044 / 0.58))
+	var bar_size := Vector2(card.x * 0.6, card.y * 0.085)
 	var center_y := card.y * ((0.29 + 0.195) / 0.58)
 	if _reward.visible:
 		var reward_px := maxi(int(card.y * 0.0425 / 0.58), 8)
-		var reward_top := card.y * ((0.29 + 0.205) / 0.58) - float(reward_px)
+		var reward_top := card.y * ((0.29 - _reward_z()) / 0.58) - float(reward_px)
 		center_y = reward_top - card.y * 0.012 - bar_size.y * 0.5
 	var center := Vector2(card.x * 0.5, center_y)
 	_bar.position = center - bar_size * 0.5
 	_bar.size = bar_size
-	var rim := maxi(int(bar_size.y * (0.005 / 0.044)), 1)
-	_bar_box.set_border_width_all(rim)
-	var inner := bar_size - Vector2(float(rim), float(rim)) * 2.0
-	_bar_fill.position = Vector2(float(rim), float(rim))
-	_bar_fill.size = Vector2(maxf(inner.x * _bar_value, 0.0), maxf(inner.y, 0.0))
-	_progress.position = Vector2.ZERO
-	_progress.size = bar_size
-	var px := mini(maxi(int(card.y * 0.032 / 0.58), 8), maxi(int(bar_size.y * 0.72), 8))
-	ToonGui.style_label(_progress, Color(0.05, 0.14, 0.4), px, Color(0, 0, 0, 0), 0)
-	_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress.clip_text = true
+	_bar.queue_redraw()
+
+
+func _draw_bar() -> void:
+	var tube := Rect2(Vector2.ZERO, _bar.size)
+	_ART.bar(_bar, tube, _bar_value, 0.0, _DONE)
+	_ART.write(_bar, _progress, tube.get_center(), maxi(int(tube.size.y * 0.72), 8), tube.size.x * 0.94, Color.WHITE, _INK, maxi(int(tube.size.y * 0.3), 3))
 
 
 ## QuestsCogQuestProgress and the other counted-task lines.
@@ -1017,27 +1053,24 @@ func _font_metrics(face: Font, px: int) -> Vector2:
 	return Vector2(face.get_ascent(px), maxf(face.get_height(px), float(px)))
 
 
-## The quest number sits in the top-left of the scroll. A counted task's red
-## circle moves to the right of it.
+## The round badge and the quest number sit at the top left.
 func _place_quest_id(card: Vector2) -> void:
 	var id_px := maxi(int(card.y * 0.04 / 0.58), 9)
 	ToonGui.style_label(_quest_id, _INK, id_px, Color(0, 0, 0, 0), 0)
 	var text_w := 0.0
 	if _quest_id.visible:
 		text_w = ToonGui.font().get_string_size(_quest_id.text, HORIZONTAL_ALIGNMENT_LEFT, -1, id_px).x
-	var origin := card * Vector2(14.0 / 230.0, 24.0 / 180.0)
+	# The number stands under the round badge, or in its place.
+	var origin := card * Vector2(0.05, 0.3 if _badge.visible else 0.165)
 	_quest_id.position = origin
-	_quest_id.size = Vector2(maxf(text_w, 1.0), card.y * (26.0 / 180.0))
-	var badge_x := 18.0 / 230.0
-	if _quest_id.visible:
-		badge_x = (origin.x + text_w + card.x * (6.0 / 230.0)) / card.x
-	_badge.position = Vector2(card.x * badge_x, card.y * (28.0 / 180.0))
+	_quest_id.size = Vector2(maxf(text_w, 1.0), card.y * 0.09)
+	_badge.position = Vector2(card.x * 0.05, card.y * 0.17)
 
 
 ## The jellybean and its number stand in the empty strip to the right of the
 ## pictures. The widest card, with two pictures, ends just short of it.
 func _place_beans(card: Vector2) -> void:
-	var middle := card.x * 0.882
+	var middle := card.x * 0.9
 	var icon := Vector2(card.x * 0.115, card.y * 0.125)
 	_bean.position = Vector2(middle - icon.x * 0.5, card.y * 0.215)
 	_bean.size = icon
@@ -1053,7 +1086,7 @@ func _place_trip(card: Vector2) -> void:
 	if _trip == null:
 		return
 	var middle := card.x * 0.855
-	_trip.size = Vector2(card.x * 0.2, card.y * 0.095)
+	_trip.size = Vector2(card.x * 0.215, card.y * 0.1)
 	_trip.position = Vector2(middle - _trip.size.x * 0.5, card.y * 0.585)
 	ToonGui.pill_fit(_trip)
 	var px := maxi(int(card.y * 0.034 / 0.58), 8)
@@ -1083,12 +1116,13 @@ func _place_tracking(card: Vector2) -> void:
 
 ## rewardText is left aligned at x -0.36. z is the first line's baseline, so the
 ## words sit above it and a wrapped second line continues down the scroll.
-func _place_reward(z: float, card: Vector2) -> void:
+func _place_reward(card: Vector2) -> void:
+	var z := _reward_z()
 	var px := maxi(int(card.y * 0.0425 / 0.58), 8)
 	ToonGui.style_label(_reward, _REWARD, px, Color(0, 0, 0, 0), 0)
 	var metrics := _font_metrics(_reward.get_theme_font("font"), px)
-	var width := card.x * 0.9
-	var left := card.x * ((-0.36 + 0.4) / 0.8)
+	var width := card.x * 0.87
+	var left := card.x * 0.07
 	var baseline := card.y * ((0.29 - z) / 0.58)
 	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_reward.position = Vector2(left, baseline - metrics.x)

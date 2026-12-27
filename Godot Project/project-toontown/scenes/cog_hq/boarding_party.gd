@@ -75,10 +75,10 @@ const _ZONES := {
 	"bossbot_country_club.tscn": {
 		"max": 4, "seats": 4, "kind": "course", "promo": -1,
 		"ride": "bossbot_course.tscn",
-		"names": ["Front Three", "Middle Six", "Back Nine"],
+		"names": ["Front Two", "Middle Four", "Back Eight"],
 		"laff": [0, 101, 106],
-		"lets": ["Let's go to the Front Three.", "Let's go to the Middle Six.", "Let's go to the Back Nine."],
-		"going": ["We're going to the Front Three.", "We're going to the Middle Six.", "We're going to the Back Nine."],
+		"lets": ["Let's go to the Front Two.", "Let's go to the Middle Four.", "Let's go to the Back Eight."],
+		"going": ["We're going to the Front Two.", "We're going to the Middle Four.", "We're going to the Back Eight."],
 	},
 	"protobot_yard.tscn": {
 		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,

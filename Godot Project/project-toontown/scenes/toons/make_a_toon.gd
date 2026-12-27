@@ -2005,15 +2005,10 @@ func _submit_typed_name() -> void:
 		return
 	_on_typed_name(_name_edit.text)
 	var typed := _name_edit.text.strip_edges()
-	if typed.is_empty():
-		return
-	# Submit leaves Type a Name and keeps this name. The lists take over again
-	# only after the player shuffles or scrolls one. The rebuild waits until
-	# this click is over: Submit sits where Shuffle appears, and the same
-	# click would replace the typed name.
+	# NameShop.__typedAName takes the name and moves on, the same as Done. Backing
+	# out later finds this name still in place of the lists.
 	_submitted_name = typed
-	_typing = false
-	_show_shop_after_click()
+	_on_next()
 
 
 func _show_shop_after_click() -> void:

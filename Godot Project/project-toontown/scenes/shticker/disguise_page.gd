@@ -512,7 +512,8 @@ static func grant_factory(levels: Array) -> String:
 		record["parts"] = parts
 		_keep_suit_rows(record)
 		_write_disk(record)
-	var paid := recover_merits(_dept_cogs(levels, _SELLBOT), 4.0)
+	var terms := factory_terms(levels)
+	var paid := recover_merits(terms[0], terms[1], terms[2])
 	if paid != "":
 		lines.append(paid)
 	return "\n".join(lines)
@@ -546,6 +547,12 @@ const _CASHBOT := 2
 
 
 static func grant_mint(levels: Array, mint_id: int) -> String:
+	var terms := mint_terms(levels, mint_id)
+	return recover_merits(terms[0], terms[1], terms[2])
+
+
+## The Cogs that count, what each is multiplied by, and the bonus on top.
+static func mint_terms(levels: Array, mint_id: int) -> Array:
 	var mult := 2.0
 	var bonus := 8
 	if mint_id == 12600:
@@ -554,7 +561,7 @@ static func grant_mint(levels: Array, mint_id: int) -> String:
 	elif mint_id == 12700:
 		mult = 3.0
 		bonus = 20
-	return recover_merits(_dept_cogs(levels, _CASHBOT), mult, [0, 0, bonus, 0])
+	return [_dept_cogs(levels, _CASHBOT), mult, [0, 0, bonus, 0]]
 
 
 ## PromotionManagerAI.recoverMerits for a Bossbot country club. Stock options
@@ -584,7 +591,7 @@ static func grant_part(dept: int, bit: int) -> void:
 			page.call("reload_notices")
 
 
-static func grant_course(levels: Array, course_id: int, president: bool) -> String:
+static func course_terms(levels: Array, course_id: int, president: bool) -> Array:
 	var mult := 2.0
 	var bonus := 8
 	if course_id == 10600:
@@ -596,7 +603,11 @@ static func grant_course(levels: Array, course_id: int, president: bool) -> Stri
 	var extra: Array = [0, 0, 0, 0, 0]
 	if president:
 		extra[_BOSSBOT] = bonus
-	return recover_merits(_dept_cogs(levels, _BOSSBOT), mult, extra)
+	return [_dept_cogs(levels, _BOSSBOT), mult, extra]
+
+
+static func factory_terms(levels: Array) -> Array:
+	return [_dept_cogs(levels, _SELLBOT), 4.0, []]
 
 
 ## PromotionManagerAI.recoverMerits. Street battles use a multiplier of 1.
@@ -607,6 +618,54 @@ static func recover_merits(cogs: Array, multiplier: float = 1.0, extra: Array = 
 	var record := _read_disk()
 	var parts := _dept_row(record.get("parts", []))
 	var merits := _dept_row(record.get("merits", []))
+	var gained := count_merits(cogs, multiplier, extra, parts)
+	var lines: PackedStringArray = []
+	var changed := false
+	for dept in _DEPTS.size():
+		if gained[dept] <= 0 or not _wearing(parts, dept):
+			continue
+		var before := int(merits[dept])
+		merits[dept] = mini(before + gained[dept], promotion_cap(dept))
+		var added := int(merits[dept]) - before
+		if added <= 0:
+			continue
+		changed = true
+		trip_pay[dept] += added
+		_gained_merits.append({
+			"dept": dept,
+			"before": before,
+			"added": added,
+			"after": int(merits[dept]),
+			"cap": promotion_cap(dept),
+		})
+		lines.append(_CURRENCY[dept] % added)
+	if not changed:
+		return ""
+	record["merits"] = merits
+	record["parts"] = parts
+	_keep_suit_rows(record)
+	_write_disk(record)
+	_reload_page()
+	return "\n".join(lines)
+
+
+## What each department has paid since this trip into a facility began.
+static var trip_pay: Array[int] = [0, 0, 0, 0, 0]
+
+
+## How many parts of a suit are found, and how many it takes.
+static func part_count(dept: int) -> Vector2i:
+	var parts := _dept_row(_read_disk().get("parts", []))
+	var have := int(parts[dept]) & int(_MASKS[dept])
+	var found := 0
+	while have != 0:
+		found += have & 1
+		have = have >> 1
+	return Vector2i(found, _NEED[dept])
+
+
+## The sum behind recover_merits. Nothing is saved here.
+static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Array) -> Array[int]:
 	var gained: Array[int] = [0, 0, 0, 0, 0]
 	var scale := multiplier
 	if _HOLIDAYS.invading():
@@ -628,33 +687,7 @@ static func recover_merits(cogs: Array, multiplier: float = 1.0, extra: Array = 
 		var bonus := int(extra[dept])
 		if bonus > 0 and _wearing(parts, dept):
 			gained[dept] += bonus
-	var lines: PackedStringArray = []
-	var changed := false
-	for dept in _DEPTS.size():
-		if gained[dept] <= 0 or not _wearing(parts, dept):
-			continue
-		var before := int(merits[dept])
-		merits[dept] = mini(before + gained[dept], promotion_cap(dept))
-		var added := int(merits[dept]) - before
-		if added <= 0:
-			continue
-		changed = true
-		_gained_merits.append({
-			"dept": dept,
-			"before": before,
-			"added": added,
-			"after": int(merits[dept]),
-			"cap": promotion_cap(dept),
-		})
-		lines.append(_CURRENCY[dept] % added)
-	if not changed:
-		return ""
-	record["merits"] = merits
-	record["parts"] = parts
-	_keep_suit_rows(record)
-	_write_disk(record)
-	_reload_page()
-	return "\n".join(lines)
+	return gained
 
 
 static func _dept_cogs(levels: Array, dept: int) -> Array:

@@ -283,7 +283,7 @@ func _say(text: String, seconds: float) -> void:
 		return
 	if _layer == null:
 		_layer = CanvasLayer.new()
-		_layer.layer = 24
+		_layer.layer = 0  # Under the screen UI.
 		add_child(_layer)
 	if _line == null:
 		_line = PanelContainer.new()

@@ -6,6 +6,9 @@ extends Node
 ## attack resolves, then the cog attacks. It repeats until one of them
 ## runs out of health.
 
+const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
+const _FIGHT := preload("res://scenes/battle/street_fight.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const APPROACH := 7.0
 # TownLoader.battleMusic. BattlePlace.enterBattle plays it at 0.9 and
 # stops the street track. exitBattle brings the street track back at 0.8.
@@ -64,14 +67,12 @@ var _meter: LaffMeter
 var _book: ShtickerBook
 var _hud: CanvasLayer
 var _menu: BattleMenu
-var _card: Panel
-var _hp_fill: ColorRect
+var _card: _COG_CARD
 var _marker: MeshInstance3D
 var _active := false
 var _cool := 0.0
 var _cog_hp := 1
 var _cog_max_hp := 1
-var _level_label: Label
 var _gained: Dictionary = {}
 var _spent: Array[Vector2i] = []
 var _battle_music: AudioStreamPlayer
@@ -177,11 +178,14 @@ func _process(delta: float) -> void:
 		_card.visible = false
 		return
 	var screen := _camera.unproject_position(point)
-	_card.position = screen - Vector2(_card.size.x * 0.5, _card.size.y + 8.0)
+	var big := _UI.size_up()
+	_card.scale = Vector2.ONE * big
+	# The card grows around its middle, so its extra size sticks out on every side.
+	var extra := _card.size * (big - 1.0) * 0.5
 	var bounds := _hud.get_viewport().get_visible_rect().size
-	var margin := 8.0
-	_card.position.x = clampf(_card.position.x, margin, maxf(bounds.x - _card.size.x - margin, margin))
-	_card.position.y = clampf(_card.position.y, margin, maxf(bounds.y - _card.size.y - margin, margin))
+	var low := extra + Vector2(8.0, 8.0)
+	var spot := screen - Vector2(_card.size.x * 0.5, _card.size.y + extra.y + 8.0)
+	_card.position = spot.clamp(low, (bounds - _card.size - low).max(low))
 
 
 func _run() -> void:
@@ -762,52 +766,23 @@ func _show_meter() -> void:
 
 
 func _build_card() -> void:
-	_card = Panel.new()
+	_card = _COG_CARD.new()
+	_card.name = "CogHealth"
 	_card.visible = false
-	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.size = Vector2(168, 72)
-	_card.add_theme_stylebox_override("panel", _flat(Color(0.78, 0.8, 0.84), Color(0.25, 0.25, 0.28), 3, 8))
-	_level_label = Label.new()
-	_level_label.text = "Level %d" % _flunky.cog_level
-	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level_label.position = Vector2(8, 6)
-	_level_label.size = Vector2(152, 28)
-	_level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(_level_label, Color(0.1, 0.1, 0.12), 18, Color(1, 1, 1, 0.4), 1)
-	_card.add_child(_level_label)
-	var track := ColorRect.new()
-	track.color = Color(0.15, 0.15, 0.16)
-	track.position = Vector2(14, 42)
-	track.size = Vector2(140, 16)
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(track)
-	_hp_fill = ColorRect.new()
-	_hp_fill.color = Color(0.2, 0.78, 0.22)
-	_hp_fill.position = Vector2(14, 42)
-	_hp_fill.size = Vector2(140, 16)
-	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(_hp_fill)
 	_hud.add_child(_card)
 
 
 func _apply_cog_vitals() -> void:
 	_cog_max_hp = maxi(_flunky.max_hp(), 1)
 	_cog_hp = _cog_max_hp
-	if _level_label != null:
-		_level_label.text = "Level %d" % _flunky.cog_level
 
 
 func _set_cog_bar() -> void:
-	if _hp_fill == null:
+	if _card == null:
 		return
-	var ratio := clampf(float(_cog_hp) / float(_cog_max_hp), 0.0, 1.0)
-	_hp_fill.size = Vector2(140.0 * ratio, 16.0)
-	if ratio > 0.5:
-		_hp_fill.color = Color(0.2, 0.78, 0.22)
-	elif ratio > 0.25:
-		_hp_fill.color = Color(0.9, 0.78, 0.15)
-	else:
-		_hp_fill.color = Color(0.85, 0.16, 0.12)
+	var light: Color = _FIGHT._cog_light_color(float(_cog_hp) / float(_cog_max_hp))
+	_card.show_cog("c", "Level %d" % _flunky.cog_level, _cog_hp, _cog_max_hp, light, _UI.cog_cards_on(), false, [])
+	_FIGHT._show_cog_face(_card, _flunky.cog_code)
 
 
 func _prop(color: Color, box_size: Vector3) -> MeshInstance3D:

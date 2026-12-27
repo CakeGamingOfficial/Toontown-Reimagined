@@ -1,31 +1,20 @@
 extends Control
 
-## ClerkPurchase over InventoryNew's store purchase frame. The panel, sign,
-## jar, and Done button come from phase_4 gag_shop_purchase_gui. The clock,
-## trash can, and inventory rows are the same cards the original hangs on it.
-## One pouch bean buys one gag. A track the toon has not earned stays hidden
-## in its own slot, and a gag shows only after its skill point.
+## Goofy's Gag Shop. ClerkPurchase's rules: two minutes, and one pouch bean buys one gag.
+## The panel is drawn here in the same bright style as the battle screen. A track the toon
+## has not earned is grey, and a gag shows only after its skill point.
 
 signal finished(reason: String)
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _PANEL := preload("res://assets/gui/purchase/gagShopPanel.png")
-const _SIGN := preload("res://assets/gui/purchase/Goofys_Sign.png")
 const _JAR := preload("res://assets/gui/purchase/Jar.png")
-const _UP := preload("res://assets/gui/purchase/PurchScrn_BTN_UP.png")
-const _DN := preload("res://assets/gui/purchase/PurchScrn_BTN_DN.png")
-const _OVER := preload("res://assets/gui/purchase/PurchScrn_BTN_RLVR.png")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
-const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
-const _SLOT_UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
-const _SLOT_DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
-const _SLOT_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
-const _SLOT_FLAT := preload("res://assets/gui/tutorial/InventoryButtonFlat.png")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
-const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
 const _SECONDS := 120.0
 const _LOADOUT_PATH := "user://gag_shop_loadout.json"
 ## Each toon keeps this many named gag sets.
@@ -33,8 +22,6 @@ const _SET_COUNT := 4
 const _SET_NAME_LENGTH := 24
 ## How long a button waits for the second click that says yes.
 const _ASK_SECONDS := 4.0
-## The filled notch, in gagShopPanel's own pixels.
-const _ANNEX := Rect2(0.0, 194.0, 72.0, 62.0)
 const _GAG_ICON: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
 	preload("res://assets/gui/tutorial/gags/inventory_megaphone.png"),
@@ -86,9 +73,10 @@ const _GAG_ICON: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_piano.png"),
 	preload("res://assets/gui/tutorial/gags/inventory_ship.png"),
 ]
-const _PRESSABLE := Color(0, 0.6, 1, 1)
-const _DELETE_TINT := Color(0.7, 0.1, 0.1, 1)
-const _UNPRESSABLE := Color(0.3, 0.3, 0.3, 0.8)
+const _BLUE := Color(0.2, 0.55, 0.95)
+const _GREEN := Color(0.25, 0.72, 0.3)
+const _RED := Color(0.88, 0.25, 0.25)
+const _GREY := Color(0.55, 0.58, 0.66)
 
 var loadout: ToonLoadout
 var _remain := _SECONDS
@@ -96,33 +84,28 @@ var _deleting := false
 var _broke := false
 var _status_left := 0.0
 var _closed := false
-var _panel: TextureRect
-var _annex: NinePatchRect
-var _sign: TextureRect
-var _title: Label
+var _board: Control
+var _home := Vector2.ZERO
+var _k := 1.0
+var _eyed := Vector2i(-1, -1)
 var _jar: TextureRect
 var _beans: Label
 var _status: Label
 var _clock: TextureRect
 var _time: Label
-var _done: TextureButton
-var _save: TextureButton
-var _load: TextureButton
-var _set_back: TextureButton
-var _set_next: TextureButton
+var _done: Button
+var _save: Button
+var _load: Button
+var _set_back: Button
+var _set_next: Button
 var _set_name: LineEdit
 var _sets: Array[Dictionary] = []
 var _set := 0
 var _asking := ""
 var _ask_left := 0.0
-var _trash: TextureButton
-var _pouch: Label
-var _rows: Array[TextureRect] = []
-var _names: Array[Label] = []
-var _bars: Array[ColorRect] = []
-var _fills: Array[ColorRect] = []
-var _skills: Array[Label] = []
-var _slots: Array[TextureButton] = []
+var _trash: Button
+var _can: TextureRect
+var _slots: Array[Button] = []
 var _icons: Array[TextureRect] = []
 var _counts: Array[Label] = []
 
@@ -178,51 +161,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _build() -> void:
-	# Inventory sits at (0.2, -0.04). gagShopPanel is image_pos (-0.21, 0.18) on that frame.
-	_panel = _image(_PANEL)
-	# The panel stops under the jar and leaves a notch beside the trash can.
-	# This fills it with the panel's own bottom left corner, for the gag sets.
-	_annex = NinePatchRect.new()
-	_annex.texture = _PANEL
-	_annex.region_rect = Rect2(40.0, 214.0, 60.0, 42.0)
-	_annex.patch_margin_left = 12
-	_annex.patch_margin_bottom = 22
-	_annex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_annex)
+	_board = Control.new()
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_board.draw.connect(_draw_board)
+	add_child(_board)
 	for track in ToonLoadout.TRACK_COUNT:
-		var row := _image(_ROW)
-		row.modulate = ToonLoadout.TRACK_COLORS[track]
-		_rows.append(row)
-		var name := _label()
-		name.text = ToonLoadout.TRACK_NAMES[track].to_upper()
-		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		add_child(name)
-		_names.append(name)
-		var bar := ColorRect.new()
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.color = ToonLoadout.TRACK_COLORS[track] * Color(0.6, 0.6, 0.6, 1)
-		add_child(bar)
-		_bars.append(bar)
-		var fill := ColorRect.new()
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.color = ToonLoadout.TRACK_COLORS[track] * Color(0.9, 0.9, 0.9, 1)
-		add_child(fill)
-		_fills.append(fill)
-		var skill := _label()
-		skill.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		skill.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		add_child(skill)
-		_skills.append(skill)
 		for level in ToonLoadout.LEVEL_COUNT:
-			var slot := TextureButton.new()
-			slot.texture_normal = _SLOT_UP
-			slot.texture_hover = _SLOT_OVER
-			slot.texture_pressed = _SLOT_DN
-			slot.texture_disabled = _SLOT_FLAT
-			slot.ignore_texture_size = true
-			slot.stretch_mode = TextureButton.STRETCH_SCALE
+			var slot := Button.new()
 			slot.focus_mode = Control.FOCUS_NONE
 			slot.pressed.connect(_press.bind(track, level))
+			slot.mouse_entered.connect(_point_at.bind(track, level))
+			slot.mouse_exited.connect(_point_at.bind(-1, -1))
 			ToonGui.button_sounds(slot)
 			add_child(slot)
 			_slots.append(slot)
@@ -231,53 +181,26 @@ func _build() -> void:
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			add_child(icon)
+			slot.add_child(icon)
 			_icons.append(icon)
 			var count := _label()
 			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-			add_child(count)
+			slot.add_child(count)
 			_counts.append(count)
 	_jar = _image(_JAR)
 	_beans = _label()
 	_beans.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_beans.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_beans)
-	_pouch = _label()
-	_pouch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_pouch.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_pouch)
 	_status = _label()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_status)
-	_trash = TextureButton.new()
-	_trash.texture_normal = _TRASH_CLOSED
-	_trash.texture_hover = _TRASH_HOVER
-	_trash.texture_pressed = _TRASH_OPEN
-	_trash.ignore_texture_size = true
-	_trash.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	_trash.focus_mode = Control.FOCUS_NONE
-	_trash.pressed.connect(_toggle_delete)
-	ToonGui.button_sounds(_trash)
-	add_child(_trash)
-	_done = TextureButton.new()
-	_done.texture_normal = _UP
-	_done.texture_pressed = _DN
-	_done.texture_hover = _OVER
-	_done.ignore_texture_size = true
-	_done.stretch_mode = TextureButton.STRETCH_SCALE
-	_done.focus_mode = Control.FOCUS_NONE
-	_done.pressed.connect(_close.bind("done"))
-	ToonGui.button_sounds(_done)
-	var caption := _label()
-	caption.text = "DONE\nSHOPPING"
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_done.add_child(caption)
-	add_child(_done)
-	_sign = _image(_SIGN)
-	_title = _label()
+	_trash = _shop_button("", _toggle_delete)
+	_can = _image(_TRASH_CLOSED)
+	_can.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_done = _shop_button("Done Shopping", _close.bind("done"))
 	_set_back = _shop_button("<", _turn_set.bind(-1))
 	_set_next = _shop_button(">", _turn_set.bind(1))
 	_set_name = LineEdit.new()
@@ -293,10 +216,6 @@ func _build() -> void:
 	_load = _shop_button("", _load_loadout)
 	_read_sets()
 	_ask("")
-	_title.text = "Goofy's Gag Shop"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_title)
 	_clock = _image(_CLOCK)
 	_time = _label()
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -320,145 +239,157 @@ func _label() -> Label:
 	return label
 
 
+## Everything stands on one 900 by 540 panel, measured for a screen 720 high.
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
-	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.23, -0.55, 1.33, 1.0))
-	# storePurchaseActivateButtons parks the inventory at (0.2, -0.04).
-	var shop_x := 0.2
-	var shop_z := -0.04
-	_place(_panel, shop_x - 0.21, shop_z + 0.18, 2.425, 1.2)
-	_annex.scale = _panel.size / _PANEL.get_size()
-	_annex.position = _panel.position + _ANNEX.position * _annex.scale
-	_annex.size = _ANNEX.size
-	_place(_sign, 0.0, 0.83, 1.2917 * 1.2, 0.275 * 1.2)
-	_title.position = _sign.position
-	_title.size = _sign.size
-	ToonGui.style_title(_title, Color(0.6, 0.2, 0.0), _px_of(0.09 * 1.2))
-	_place(_jar, shop_x - 1.15, shop_z + 0.16, 0.4333, 0.5292)
-	_beans.position = _point(shop_x - 1.15, shop_z + 0.16 - 0.1) - _jar.size * 0.5
-	_beans.size = _jar.size
-	_paint_jar()
-	var status_size := _size(1.2, 0.1)
-	_status.position = _point(shop_x - 0.25, shop_z + 0.625) - status_size * 0.5
-	_status.size = status_size
-	_fit_status()
-	_place(_done, shop_x + 0.71, shop_z - 0.045, 0.4125 * 1.04, 0.175 * 1.04)
-	var caption := _done.get_child(0) as Label
-	ToonGui.style_label(caption, Color(0.0, 0.1, 0.7), _px_of(0.05 * 1.04), Color(0, 0, 0, 0), 0)
-	_place(_clock, 1.16, 0.83, 0.7417 * 0.45, 0.7292 * 0.45)
-	_time.position = _clock.position
-	# Under the jellybean jar, on the filled corner of the panel.
-	_place(_set_back, shop_x - 1.295, shop_z - 0.165, 0.09, 0.09)
-	_place(_set_name, shop_x - 0.985, shop_z - 0.165, 0.5, 0.09)
-	_place(_set_next, shop_x - 0.675, shop_z - 0.165, 0.09, 0.09)
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.29, -0.70, 1.29, 1.0))
+	_k = view.y / 720.0
+	_board.position = Vector2.ZERO
+	_board.size = view
+	_home = Vector2((view.x - 900.0 * _k) * 0.5, 62.0 * _k)
+	_put(_jar, Rect2(76.0, 34.0, 118.0, 144.0))
+	_put(_beans, Rect2(76.0, 62.0, 118.0, 144.0))
+	_put(_set_back, Rect2(34.0, 230.0, 30.0, 34.0))
+	_put(_set_name, Rect2(68.0, 230.0, 134.0, 34.0))
+	_put(_set_next, Rect2(206.0, 230.0, 30.0, 34.0))
+	_put(_save, Rect2(34.0, 274.0, 98.0, 50.0))
+	_put(_load, Rect2(138.0, 274.0, 98.0, 50.0))
+	_put(_trash, Rect2(24.0, 354.0, 222.0, 66.0))
+	_put(_can, Rect2(30.0, 340.0, 66.0, 80.0))
+	_put(_status, Rect2(276.0, 40.0, 500.0, 34.0))
+	_put(_done, Rect2(664.0, 462.0, 212.0, 56.0))
+	_put(_clock, Rect2(786.0, -34.0, 118.0, 118.0))
+	# The face sits a little left of and below the middle of the picture.
+	_put(_time, Rect2(786.0 + 118.0 * (28.5 / 61.0) - 50.0, -34.0 + 118.0 * (33.5 / 61.0) - 32.0, 100.0, 64.0))
+	_BOX.dress(_set_back, _BLUE, Color.WHITE, _px(20.0), Vector2.ZERO, 9.0 * _k)
+	_BOX.dress(_set_next, _BLUE, Color.WHITE, _px(20.0), Vector2.ZERO, 9.0 * _k)
+	_BOX.dress(_save, _GREEN, Color.WHITE, _px(15.0), Vector2.ZERO, 12.0 * _k)
+	_BOX.dress(_load, _BLUE, Color.WHITE, _px(15.0), Vector2.ZERO, 12.0 * _k)
+	_BOX.dress(_done, _GREEN, Color.WHITE, _px(24.0), Vector2.ZERO, 18.0 * _k)
+	for button: Button in [_set_back, _set_next, _save, _load, _done]:
+		button.add_theme_color_override("font_outline_color", Color(0.05, 0.2, 0.2))
+		button.add_theme_constant_override("outline_size", _px(4.0))
+	_style_trash()
 	_style_set_name()
-	_style_shop_caption(_set_back)
-	_style_shop_caption(_set_next)
-	_place(_save, shop_x - 1.165, shop_z - 0.28, 0.35, 0.125)
-	_place(_load, shop_x - 0.805, shop_z - 0.28, 0.35, 0.125)
-	_style_shop_caption(_save)
-	_style_shop_caption(_load)
-	_time.size = _clock.size
+	_fit_status()
+	_paint_jar()
 	_paint_timer()
-	# The original can is (-0.55, -0.91) on the inventory frame, which is scaled
-	# by 0.81. It sits farther right here, to leave room for the gag sets.
-	var frame_x := shop_x - 0.23
-	var frame_z := shop_z + 0.505
-	var frame_scale := 0.81
-	_place(
-		_trash,
-		frame_x + -0.335 * frame_scale,
-		frame_z + -0.91 * frame_scale,
-		0.3375 * 0.75 * frame_scale,
-		0.4292 * 0.75 * frame_scale
-	)
-	# totalLabel sits in the blue square on the right of the panel.
-	var pouch_size := _size(0.34, 0.14)
-	_pouch.position = _point(frame_x + 1.175 * frame_scale, frame_z + -0.095 * 1.25 * frame_scale) - pouch_size * 0.5
-	_pouch.size = pouch_size
-	ToonGui.style_label(_pouch, Color(0.05, 0.14, 0.4), _px_of(0.05 * 1.25 * frame_scale), Color(0, 0, 0, 0), 0)
-	_paint_pouch()
-	var row_w := 1.6667 * frame_scale
-	var row_h := 0.1137 * 1.1 * frame_scale
 	for track in ToonLoadout.TRACK_COUNT:
 		var open := loadout != null and loadout.track_open(track)
-		var row_z := frame_z + float(track) * -0.12 * frame_scale
-		var row := _rows[track]
-		row.visible = open
-		_names[track].visible = open
-		_bars[track].visible = open
-		_fills[track].visible = open
-		_skills[track].visible = open
-		if open:
-			_place(row, frame_x, row_z, row_w, row_h)
-			var name := _names[track]
-			var name_size := _size(0.55, row_h)
-			name.position = _point(frame_x + -0.785 * frame_scale, row_z + 0.01 * 1.1 * frame_scale) - Vector2(0.0, name_size.y * 0.5)
-			name.size = name_size
-			ToonGui.style_label(name, Color(0.2, 0.2, 0.2), _px_of(0.05 * frame_scale), Color(0, 0, 0, 0), 0)
-			var bar_size := _size(0.3 * frame_scale, 0.05 * 1.1 * frame_scale)
-			var bar_center := _point(frame_x + -0.645 * frame_scale, row_z + -0.025 * 1.1 * frame_scale)
-			_bars[track].position = bar_center - bar_size * 0.5
-			_bars[track].size = bar_size
-			_skills[track].position = _bars[track].position
-			_skills[track].size = bar_size
-			ToonGui.style_label(_skills[track], Color(0, 0, 0, 0.8), _px_of(0.04 * frame_scale), Color(0, 0, 0, 0), 0)
-			_paint_bar(track)
 		for level in ToonLoadout.LEVEL_COUNT:
 			var index := track * ToonLoadout.LEVEL_COUNT + level
-			var shown := open and loadout != null and loadout.gag_usable(track, level)
-			_slots[index].visible = shown
-			_icons[index].visible = shown
-			_counts[index].visible = shown
-			if not shown:
-				continue
-			var local_x := -0.375 + float(level) * 0.18
-			var center := _point(frame_x + local_x * frame_scale, row_z)
-			var well := _size(0.1804 * frame_scale, 0.1137 * 1.1 * frame_scale)
-			_slots[index].position = center - well * 0.5
-			_slots[index].size = well
-			var icon := well * 0.7
-			_icons[index].position = center + Vector2(-0.01 * frame_scale, 0.0) - icon * 0.5
-			_icons[index].size = icon
-			_counts[index].position = _slots[index].position
-			_counts[index].size = well
-			ToonGui.style_label(_counts[index], Color.WHITE, _px_of(0.04 * frame_scale), Color(0.05, 0.12, 0.28), 2)
+			var slot := _slots[index]
+			slot.visible = open and loadout.gag_usable(track, level)
+			_put(slot, _well(track, level))
+			var icon := slot.size.y * 0.86
+			_icons[index].position = Vector2((slot.size.x - icon) * 0.5 - 4.0 * _k, (slot.size.y - icon) * 0.5)
+			_icons[index].size = Vector2(icon, icon)
+			_counts[index].position = Vector2.ZERO
+			_counts[index].size = slot.size - Vector2(4.0, 0.0) * _k
+			ToonGui.style_label(_counts[index], Color.WHITE, _px(16.0), Color(0.05, 0.12, 0.28), _px(4.0))
 			_paint_slot(track, level)
+	_board.queue_redraw()
+
+
+func _put(control: Control, area: Rect2) -> void:
+	control.position = _home + area.position * _k
+	control.size = area.size * _k
+
+
+func _px(tall: float) -> int:
+	return maxi(roundi(tall * _k), 4)
+
+
+func _row(track: int) -> Rect2:
+	return Rect2(262.0, 84.0 + track * 52.0, 616.0, 48.0)
+
+
+func _well(track: int, level: int) -> Rect2:
+	var row := _row(track)
+	return Rect2(row.position + Vector2(150.0 + level * 66.0, 5.0), Vector2(61.0, 38.0))
+
+
+## The panel, its cards, the track rows and the pouch. The buttons stand on top.
+func _draw_board() -> void:
+	_board.draw_set_transform(_home, 0.0, Vector2.ONE * _k)
+	_ART.card(_board, Rect2(0.0, 0.0, 900.0, 540.0), 34.0, Color(0.95, 0.35, 0.3) if _deleting else _BLUE, 8.0)
+	_draw_sign()
+	_ART.card(_board, Rect2(24.0, 198.0, 222.0, 138.0), 18.0, _ART.GOLD, 4.0)
+	_ART.write(_board, "Gag Sets", Vector2(135.0, 216.0), 19, 190.0, _ART.INK)
+	_ART.blob(_board, Rect2(276.0, 40.0, 500.0, 34.0), 17.0, Color(0.82, 0.92, 1.0), Color(0.93, 0.97, 1.0))
+	for track in ToonLoadout.TRACK_COUNT:
+		_draw_row(track)
+	var carried := loadout.gag_count() if loadout != null else 0
+	var limit := loadout.max_carry if loadout != null else ToonLoadout.CARRY
+	_ART.card(_board, Rect2(24.0, 460.0, 622.0, 60.0), 20.0, Color(0.3, 0.7, 1.0), 4.0)
+	_ART.write(_board, "Total gags", Vector2(44.0, 489.0), 22, 150.0, _ART.INK, Color.TRANSPARENT, 0, 0.0)
+	var full := carried >= limit
+	_ART.bar(_board, Rect2(180.0, 476.0, 330.0, 26.0), float(carried) / maxi(limit, 1), 0.0, Color(0.95, 0.45, 0.2) if full else Color(0.3, 0.78, 0.35))
+	_ART.write(_board, "%d / %d" % [carried, limit], Vector2(578.0, 489.0), 24, 110.0, Color(0.85, 0.25, 0.1) if full else _ART.INK)
+
+
+func _draw_sign() -> void:
+	var red := Color(0.92, 0.22, 0.28)
+	for side: float in [-1.0, 1.0]:
+		var x := 450.0
+		_board.draw_colored_polygon(PackedVector2Array([Vector2(x + side * 190.0, -16.0), Vector2(x + side * 262.0, -16.0), Vector2(x + side * 244.0, 6.0), Vector2(x + side * 262.0, 28.0), Vector2(x + side * 190.0, 28.0)]), red.darkened(0.35))
+	var band := Rect2(230.0, -32.0, 440.0, 54.0)
+	var shade := Color(0.0, 0.0, 0.0, 0.25)
+	_ART.blob(_board, Rect2(band.position + Vector2(0.0, 5.0), band.size), 14.0, shade, shade)
+	_ART.blob(_board, band, 14.0, red.lightened(0.25), red.darkened(0.08))
+	_ART.blob(_board, Rect2(band.position + Vector2(10.0, 5.0), Vector2(420.0, 12.0)), 6.0, Color(1.0, 1.0, 1.0, 0.35), Color(1.0, 1.0, 1.0, 0.05))
+	_ART.write(_board, "Goofy's Gag Shop", band.get_center(), 34, 400.0, Color(1.0, 0.93, 0.35), red.darkened(0.65), 9)
+
+
+func _draw_row(track: int) -> void:
+	var row := _row(track)
+	var open := loadout != null and loadout.track_open(track)
+	var tint: Color = ToonLoadout.TRACK_COLORS[track] if open else Color(0.72, 0.74, 0.8)
+	_ART.blob(_board, Rect2(row.position + Vector2(0.0, 3.0), row.size), 14.0, Color(0.0, 0.0, 0.0, 0.18), Color(0.0, 0.0, 0.0, 0.18))
+	_ART.blob(_board, row, 14.0, tint.darkened(0.15), tint.darkened(0.35))
+	_ART.blob(_board, row.grow(-2.5), 12.0, tint.lightened(0.35), tint)
+	var name: String = ToonLoadout.TRACK_NAMES[track]
+	if not open:
+		_ART.write(_board, name, row.position + Vector2(76.0, 24.0), 19, 128.0, Color(0.4, 0.42, 0.5))
+		_ART.write(_board, "You have not learned this track yet", row.position + Vector2(380.0, 24.0), 17, 440.0, Color(0.4, 0.42, 0.5))
+		return
+	_ART.write(_board, name, row.position + Vector2(76.0, 15.0), 19, 128.0, Color.WHITE, tint.darkened(0.6), 5)
+	var have := loadout.experience_of(track)
+	var need := maxi(loadout.next_skill(track), 1)
+	var tube := Rect2(row.position + Vector2(14.0, 28.0), Vector2(124.0, 13.0))
+	_ART.bar(_board, tube, float(have) / need, 0.0, _ART.GOLD)
+	_ART.write(_board, "%d / %d" % [have, need], tube.get_center(), 12, 116.0, Color.WHITE, _ART.INK, 4)
+	for level in ToonLoadout.LEVEL_COUNT:
+		if not loadout.gag_usable(track, level):
+			_ART.blob(_board, _well(track, level), 10.0, Color(0.0, 0.0, 0.0, 0.16), Color(0.0, 0.0, 0.0, 0.08))
+
+
+## The status line tells what the gag under the mouse is.
+func _point_at(track: int, level: int) -> void:
+	_eyed = Vector2i(track, level)
+	if _status_left <= 0.0:
+		_show_beans()
 
 
 func _refresh() -> void:
 	if loadout == null:
 		return
 	_paint_jar()
-	_paint_pouch()
 	_broke = _BEANS.pouch() <= 0
 	for track in ToonLoadout.TRACK_COUNT:
-		if _bars[track].visible:
-			_paint_bar(track)
 		for level in ToonLoadout.LEVEL_COUNT:
 			_paint_slot(track, level)
+	_style_trash()
+	_board.queue_redraw()
 	if _status_left <= 0.0:
 		_show_beans()
-
-
-func _paint_bar(track: int) -> void:
-	if loadout == null:
-		return
-	var current := loadout.experience_of(track)
-	var nxt := loadout.next_skill(track)
-	var span := maxi(nxt, 1)
-	var ratio := clampf(float(current) / float(span), 0.0, 1.0)
-	_skills[track].text = "%d / %d" % [current, nxt]
-	var back := _bars[track]
-	_fills[track].position = back.position
-	_fills[track].size = Vector2(back.size.x * ratio, back.size.y)
 
 
 func _paint_slot(track: int, level: int) -> void:
 	if loadout == null:
 		return
 	var index := track * ToonLoadout.LEVEL_COUNT + level
-	if index >= _counts.size() or not _counts[index].visible:
+	if index >= _counts.size() or not _slots[index].visible:
 		return
 	var owned := loadout.count_of(track, level)
 	_counts[index].text = str(owned)
@@ -466,38 +397,32 @@ func _paint_slot(track: int, level: int) -> void:
 	var blocked := (not _deleting and (_broke or full or level > ToonLoadout.LAST_REGULAR)) or (_deleting and owned <= 0)
 	var slot := _slots[index]
 	slot.disabled = blocked
-	if _deleting and not blocked:
-		slot.modulate = _DELETE_TINT
-	elif blocked:
-		slot.modulate = _UNPRESSABLE
-	else:
-		slot.modulate = _PRESSABLE
-	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
-
-
-func _paint_pouch() -> void:
-	var carried := 0
-	var limit := ToonLoadout.CARRY
-	if loadout != null:
-		carried = loadout.gag_count()
-		limit = loadout.max_carry
-	_pouch.text = "Total gags\n%d / %d" % [carried, limit]
+	var tint := _GREY if blocked else (_RED if _deleting else _BLUE)
+	_BOX.dress(slot, tint, Color.WHITE, _px(12.0), Vector2.ZERO, 10.0 * _k)
+	slot.add_theme_stylebox_override("disabled", _BOX.button(_GREY, Vector2.ZERO, 10.0 * _k))
+	_icons[index].modulate = Color(0.62, 0.62, 0.66) if blocked else Color.WHITE
+	_counts[index].modulate = Color(0.85, 0.85, 0.88) if blocked else Color.WHITE
 
 
 func _paint_jar() -> void:
 	_beans.text = str(_BEANS.pouch())
-	ToonGui.style_title(_beans, Color(0.95, 0.95, 0.0), _px_of(0.2))
+	ToonGui.style_title(_beans, Color(1.0, 0.93, 0.2), _px(58.0 if _beans.text.length() < 4 else 44.0))
 
 
 ## A set's name can make a message long. It shrinks to stay on the panel.
 func _fit_status() -> void:
-	ToonGui.style_label(_status, Color(0.05, 0.14, 0.4), _fit(_status.text, _size(1.16, 0.1).x, _px_of(0.08)), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_status, Color(0.05, 0.14, 0.4), _fit(_status.text, 476.0 * _k, _px(21.0)), Color(0, 0, 0, 0), 0)
 
 
 func _show_beans() -> void:
 	_fit_status.call_deferred()
 	if _deleting:
-		_status.text = "Click on a gag to DELETE it."
+		_status.text = "Click on a gag to throw it away."
+		return
+	if _eyed.x >= 0 and loadout != null:
+		var held := loadout.count_of(_eyed.x, _eyed.y)
+		var most := loadout.carry_limit(_eyed.x, _eyed.y)
+		_status.text = "%s: you have %d of %d" % [loadout.gag_name(_eyed.x, _eyed.y), held, most]
 		return
 	var money := _BEANS.pouch()
 	if money <= 0:
@@ -544,60 +469,49 @@ func _press(track: int, level: int) -> void:
 
 func _toggle_delete() -> void:
 	_deleting = not _deleting
-	# The open can is the resting picture, so a second click can leave delete mode.
-	_trash.texture_normal = _TRASH_OPEN if _deleting else _TRASH_CLOSED
-	_trash.texture_pressed = _TRASH_CLOSED if _deleting else _TRASH_OPEN
+	_can.texture = _TRASH_OPEN if _deleting else _TRASH_CLOSED
 	_status_left = 0.0
 	_refresh()
 
 
-func _shop_button(words: String, pressed: Callable) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _UP
-	button.texture_pressed = _DN
-	button.texture_hover = _OVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
+func _shop_button(words: String, pressed: Callable) -> Button:
+	var button := Button.new()
+	button.text = words
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(pressed)
 	ToonGui.button_sounds(button)
-	var caption := _label()
-	caption.text = words
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.set_anchors_preset(Control.PRESET_FULL_RECT)
-	button.add_child(caption)
 	add_child(button)
 	return button
 
 
-func _style_shop_caption(button: TextureButton) -> void:
-	var caption := button.get_child(0) as Label
-	if caption == null:
-		return
-	ToonGui.style_label(caption, Color(0.0, 0.1, 0.7), _px_of(0.036), Color(0, 0, 0, 0), 0)
+## The words sit beside the can, which stands on the button's left end.
+func _style_trash() -> void:
+	_trash.text = "Stop throwing" if _deleting else "Throw away gags"
+	_BOX.dress(_trash, _RED if _deleting else Color(1.0, 0.72, 0.25), Color.WHITE if _deleting else _ART.INK, _px(16.0), Vector2.ZERO, 18.0 * _k)
+	for state: String in ["normal", "hover", "pressed"]:
+		_trash.get_theme_stylebox(state).content_margin_left = 72.0 * _k
 
 
 func _style_set_name() -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(1.0, 1.0, 0.92)
-	box.border_color = Color(0.0, 0.1, 0.7)
-	box.set_border_width_all(maxi(_px_of(0.006) / 4, 1))
-	box.set_corner_radius_all(_px_of(0.02))
+	box.border_color = _BLUE
+	box.set_border_width_all(maxi(roundi(2.5 * _k), 1))
+	box.set_corner_radius_all(_px(9.0))
 	var edited := box.duplicate() as StyleBoxFlat
 	edited.bg_color = Color(1.0, 0.95, 0.6)
 	_set_name.add_theme_stylebox_override("normal", box)
 	_set_name.add_theme_stylebox_override("focus", edited)
 	_set_name.add_theme_font_override("font", ToonGui.font())
 	_fit_set_name()
-	_set_name.add_theme_color_override("font_color", Color(0.0, 0.1, 0.7))
-	_set_name.add_theme_color_override("caret_color", Color(0.0, 0.1, 0.7))
+	_set_name.add_theme_color_override("font_color", _ART.INK)
+	_set_name.add_theme_color_override("caret_color", _ART.INK)
 	_set_name.add_theme_constant_override("minimum_character_width", 0)
 
 
 ## A long name shrinks until it fits its box.
 func _fit_set_name() -> void:
-	_set_name.add_theme_font_size_override("font_size", _fit(_set_name.text, _size(0.46, 0.1).x, _px_of(0.05)))
+	_set_name.add_theme_font_size_override("font_size", _fit(_set_name.text, 118.0 * _k, _px(18.0)))
 
 
 func _fit(words: String, width: float, px: int) -> int:
@@ -610,8 +524,8 @@ func _fit(words: String, width: float, px: int) -> int:
 func _ask(what: String) -> void:
 	_asking = what
 	_ask_left = 0.0 if what.is_empty() else _ASK_SECONDS
-	(_save.get_child(0) as Label).text = "REPLACE\nIT?" if what == "replace" else "SAVE\nGAG SET"
-	(_load.get_child(0) as Label).text = "TOSS\nEXTRAS?" if what == "toss" else "LOAD\nGAG SET"
+	_save.text = "Replace\nit?" if what == "replace" else "Save\ngag set"
+	_load.text = "Toss\nextras?" if what == "toss" else "Load\ngag set"
 
 
 func _turn_set(step: int) -> void:
@@ -855,14 +769,8 @@ func _write_loadouts(book: Dictionary) -> void:
 func _paint_timer() -> void:
 	var whole := int(ceil(_remain))
 	_time.text = str(whole)
-	var digits := _time.text.length()
-	var scale := 0.2
-	if digits == 1:
-		scale = 0.34
-	elif digits == 2:
-		scale = 0.27
 	var late := whole <= 5
-	ToonGui.style_label(_time, Color(1, 0, 0) if late else Color(0, 0, 0), _px_of(scale * 0.45), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_time, Color(0.85, 0.05, 0.05) if late else _ART.INK, _px(32.0 if whole > 99 else 40.0), Color.TRANSPARENT, 0)
 
 
 func _close(reason: String) -> void:
@@ -872,27 +780,6 @@ func _close(reason: String) -> void:
 	_closed = true
 	finished.emit(reason)
 	queue_free()
-
-
-func _point(ax: float, az: float) -> Vector2:
-	var view := get_viewport().get_visible_rect().size
-	var aspect := view.x / maxf(view.y, 1.0)
-	return Vector2((ax / aspect + 1.0) * 0.5 * view.x, (1.0 - az) * 0.5 * view.y)
-
-
-func _size(aw: float, ah: float) -> Vector2:
-	var unit := get_viewport().get_visible_rect().size.y * 0.5
-	return Vector2(aw * unit, ah * unit)
-
-
-func _place(control: Control, ax: float, az: float, aw: float, ah: float) -> void:
-	var rect := _size(aw, ah)
-	control.position = _point(ax, az) - rect * 0.5
-	control.size = rect
-
-
-func _px_of(aspect_height: float) -> int:
-	return maxi(int(round(aspect_height * get_viewport().get_visible_rect().size.y * 0.5)), 8)
 
 
 func _plural(name: String) -> String:

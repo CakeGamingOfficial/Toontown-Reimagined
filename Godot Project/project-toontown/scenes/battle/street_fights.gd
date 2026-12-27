@@ -1065,19 +1065,19 @@ func _apply_prototype(fight: Dictionary, choice: Dictionary, beats: Array) -> vo
 	# Its health has not changed, and an earlier hit may still be on its way.
 	beat["cog_hp"] = -1
 	if not works:
-		beat["banner"] = "The %s had nothing left to work on!" % _LAB.NAMES[which]
+		beat["banner"] = "It had nothing left to work on!"
 	elif which == _LAB.SHRINK:
 		suit["shrunk"] = true
-		beat["banner"] = "Shrink Ray! Half damage from now on!"
+		beat["banner"] = "Half damage from now on!"
 	elif which == _LAB.FREEZE:
 		suit["frozen"] = _LAB.FROZEN_TURNS
 		_MINI.waste_order(suit)
 		beat["overtime"] = false
 		beat["upgrade"] = 0
-		beat["banner"] = "Freeze Ray! It misses two turns!"
+		beat["banner"] = "It misses two turns!"
 	else:
 		fight["overclock"] = true
-		beat["banner"] = "Overclock! Gags do 25% more!"
+		beat["banner"] = "Gags do 25% more damage!"
 		beat["roster"] = _living_ids(fight.get("toons", []), -1)
 	beats.append(beat)
 
@@ -1921,7 +1921,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		# The clock goes when the attack lands.
 		beat["overtime"] = false
 		beat["alarm"] = true
-		beat["banner"] = "Overtime! 50% more damage!"
+		beat["banner"] = "50% more damage!"
 	beats.append(beat)
 
 

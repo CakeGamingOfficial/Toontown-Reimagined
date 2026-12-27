@@ -106,8 +106,16 @@ void fragment() {
 	if (marked > 0.5) {
 		rim = vec3(0.38, 0.22, 0.0);
 	}
-	float band = smoothstep(-2.4, -0.9, dist);
-	vec3 col = mix(fill, rim, band);
+	float edge = clamp(size.y * 0.075, 1.6, 4.0);
+	// A shine along the top half, a darker lip at the foot, then the ink line.
+	float inside = -dist - edge;
+	float shine = (1.0 - smoothstep(0.12, 0.46, t)) * smoothstep(0.0, 2.0, inside - size.y * 0.05);
+	fill = mix(fill, vec3(1.0), shine * 0.6);
+	fill = mix(fill, rim, smoothstep(0.74, 1.0, t) * 0.4);
+	vec3 col = mix(fill, vec3(0.16, 0.12, 0.3), smoothstep(-edge - 0.6, -edge + 0.6, dist));
+	if (marked > 0.5) {
+		col = mix(col, vec3(1.0), smoothstep(-edge * 2.0, -edge * 1.7, dist) * (1.0 - smoothstep(-edge - 0.6, -edge + 0.6, dist)));
+	}
 	COLOR = vec4(col, alpha) * COLOR;
 }
 "
@@ -216,11 +224,46 @@ static func wrap_speech(font: Font, text: String, px: int) -> String:
 ## Pre-wrap, then turn autowrap off. A Label that wraps inside a balloon
 ## sized to its own minimum collapses to a few pixels and stacks one word
 ## under the next.
+## Shrinks the letters until the longest line fits the width.
+static func fit_width(label: Label, px: int, width: float) -> void:
+	var face := label.get_theme_font("font")
+	var widest := 0.0
+	for line: String in label.text.split("\n"):
+		widest = maxf(widest, face.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	var fitted := px if widest <= width else maxi(floori(px * width / widest), 6)
+	if label.get_theme_font_size("font_size") != fitted:
+		label.add_theme_font_size_override("font_size", fitted)
+
+
 static func show_speech(label: Label, text: String, px: int) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.custom_minimum_size = Vector2.ZERO
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.text = wrap_speech(label.get_theme_font("font"), text, px)
+	if label.get_parent() != null:
+		_speech_card(label, px)
+	elif not label.tree_entered.is_connected(_speech_card):
+		label.tree_entered.connect(_speech_card.bind(label, px), CONNECT_ONE_SHOT)
+
+
+## Swaps the plain white card around somebody's words for a speech box. It keeps the room
+## the card had around the words. Words in the Cogs' lettering get the Cogs' box.
+static func _speech_card(label: Label, px: int) -> void:
+	var host := label.get_parent()
+	if not (host is PanelContainer) and host != null:
+		host = host.get_parent()
+	var panel := host as PanelContainer
+	if panel == null:
+		return
+	var plain := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if plain == null:
+		return
+	var script := load("res://scenes/chat/speech_box.gd") as GDScript
+	var is_cog := label.get_theme_font("font") == suit_font()
+	var box := script.call("make", script.get("NPC_RIM"), float(px), Vector2(12.0, 8.0), is_cog) as StyleBox
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_content_margin(side, maxf(plain.get_margin(side), box.get_content_margin(side) if is_cog else px * 0.4))
+	panel.add_theme_stylebox_override("panel", box)
 
 
 const CLICK_SFX := "res://assets/toons/audio/GUI_create_toon_fwd.mp3"

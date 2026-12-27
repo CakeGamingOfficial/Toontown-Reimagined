@@ -1,7 +1,7 @@
 extends Node
 
 ## DistributedCogKart. BossbotHQDataAI parks three Coggolf_cart3 karts on the
-## country club. The Front Three, the Middle Six, and the Back Nine.
+## country club. The Front Two, the Middle Four, and the Back Eight.
 
 const _MODEL := preload("res://assets/cog_hq/cog_golf_cart.glb")
 
@@ -38,9 +38,9 @@ func _ready() -> void:
 		return
 	for row in _KARTS:
 		_park(geom, row)
-	_letter(geom, "Gate_4", "The Front Three")
-	_letter(geom, "Gate_3", "The Middle Six")
-	_letter(geom, "Gate_2", "The Back Nine")
+	_letter(geom, "Gate_4", "The Front Two")
+	_letter(geom, "Gate_3", "The Middle Four")
+	_letter(geom, "Gate_2", "The Back Eight")
 	_letter(geom, "GateHouse", "The Clubhouse")
 	_letter(geom, "TunnelEntrance", "Playground")
 

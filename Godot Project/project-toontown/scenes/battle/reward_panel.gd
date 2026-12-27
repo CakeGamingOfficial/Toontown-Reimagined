@@ -1,10 +1,11 @@
 class_name RewardPanel
 extends Control
 
-## RewardPanel. The cream card is dialog_box_gui tinted GlobalDialogColor.
-## Track bars sit on gagExpFrame, and the skip control is the battle_gui
-## skip-section card. One aspect unit is half the viewport height.
+## RewardPanel. What a battle earned: gag points, promotion money, ToonTasks and new
+## gags, one page after another. The labels and frames hold what each page says, and
+## _draw_board draws it all in the bright card look the rest of the screen uses.
 
+const _ART := preload("res://scenes/shticker/card_art.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
 const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
@@ -14,31 +15,19 @@ const _SKIP_DOWN := preload("res://assets/gui/battle/tt_t_gui_gen_skipSectionDow
 const _SKIP_OVER := preload("res://assets/gui/battle/tt_t_gui_gen_skipSectionRollOver.png")
 const _SKIP_OFF := preload("res://assets/gui/battle/tt_t_gui_gen_skipSectionDisabled.png")
 
-# dialog_box_gui tight bounds, then RewardPanel geom_scale (1.75, 1, 0.825)
-# and geom_pos (0, 0, -0.05) under the panel at z 0.587.
 const _CARD_W := 1.1122
 const _CARD_H := 1.1861
-const _CARD_CX := -0.02113
-const _CARD_CZ := -0.03873
-const _GEOM_X := 1.75
-const _GEOM_Z := 0.825
-const _PANEL_Z := 0.587
-const _DIALOG_AT := Vector2(_CARD_CX * _GEOM_X, _PANEL_Z - 0.05 + _CARD_CZ * _GEOM_Z)
-const _DIALOG_SIZE := Vector2(_CARD_W * _GEOM_X, _CARD_H * _GEOM_Z)
-# gagExpFrame is (-0.32, 0.24) on the panel. Bars are scale 0.25 of a 2 x 0.3 frame.
-const _FRAME_X := -0.32
-const _FRAME_Z := 0.827
-const _BAR_AT := Vector2(_FRAME_X + 0.4, 0.0)
-const _BAR_SIZE := Vector2(0.5, 0.075)
-const _ROW := 0.09
-# RewardPanel.initGagFrame. A finished cog suit shifts the gag column left
-# by 0.47. The suit names, bars, and points stay on the right.
-const _SUIT_SHIFT := 0.47
-const _MERIT_NAME_X := 0.05
-const _MERIT_BAR_X := 0.48
-const _MERIT_BAR_SIZE := Vector2(0.40, 0.075)
-const _MERIT_PLUS_X := 0.80
-const _MERIT_Z0 := 0.702
+# The card, in units of 1/720 of the window's height. It is wider when the Cog suits
+# stand beside the gags.
+const _WIDE := 640.0
+const _SUIT_WIDE := 850.0
+const _TALL := 344.0
+const _TOP := 14.0
+const _FIRST_ROW := 74.0
+const _ROWS_TALL := 246.0
+const _TITLE_INK := Color(1.0, 0.94, 0.3)
+const _BLUE := Color(0.2, 0.5, 0.95)
+const _GREEN := Color(0.25, 0.75, 0.25)
 const _DEPT_NAMES: PackedStringArray = ["BOSSBOT", "LAWBOT", "CASHBOT", "SELLBOT", "PROTOBOT"]
 const _DEPT_FULL: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 const _DEPT_ICONS: PackedStringArray = [
@@ -56,12 +45,8 @@ const _DEPT_COLORS: Array[Color] = [
 	Color(0.761, 0.678, 0.69),
 	Color(0.79, 0.79, 0.77),
 ]
-# Skip card is ±0.1333, scaled by 0.39, at (0.815, -0.395) on the panel.
-const _SKIP_AT := Vector2(0.815, _PANEL_Z - 0.395)
-const _SKIP_SIZE := Vector2(0.2666 * 0.39, 0.2666 * 0.39)
 const _CREAM := Color(1.0, 1.0, 0.75, 1.0)
 const _INK := Color(0.0, 0.0, 0.0, 1.0)
-const _DONE := Color(0.0, 0.3, 0.0, 1.0)
 const _CHEERS: PackedStringArray = ["Yeah!", "Congratulations!", "Wow!", "Cool!", "Awesome!", "Toon-tastic!"]
 # Inventory button art, track by track, the same order as the gag book.
 const _GAG_ICONS: PackedStringArray = [
@@ -121,10 +106,15 @@ var _before: Dictionary = {}
 var _earned: Dictionary = {}
 var _skip := false
 var _ack_done := false
-var _dialog: TextureRect
+var _board: Control
+var _age := 0.0
+## How full each bar is, gags first and then the suits, and whether it is filling now.
+var _full: Array[float] = []
+var _hot: Array[bool] = []
+## The ToonTask page: [title, count, goal, done]. A goal of nought has no bar.
+var _tasks: Array[Array] = []
 var _name: Label
 var _quest_title: Label
-var _quest_line: RichTextLabel
 var _frames: Array[ColorRect] = []
 var _fills: Array[ColorRect] = []
 var _amounts: Array[Label] = []
@@ -319,6 +309,14 @@ func _give_gag(track: int, level: int) -> void:
 	_loadout.save()
 
 
+## The new gags of a battle that shows no card.
+func grant_only(loadout: ToonLoadout, before: Dictionary, earned: Dictionary) -> void:
+	_loadout = loadout
+	_before = before
+	_earned = earned
+	_grant_remaining()
+
+
 func _grant_remaining() -> void:
 	if _loadout == null:
 		return
@@ -386,7 +384,6 @@ func _hide_new_gag() -> void:
 
 func _hide_track_bars() -> void:
 	_quest_title.visible = false
-	_quest_line.visible = false
 	_hide_merit_bars()
 	for track in ToonLoadout.TRACK_COUNT:
 		_frames[track].visible = false
@@ -449,8 +446,6 @@ func _wait(seconds: float) -> void:
 func _show_bars() -> void:
 	_hide_new_gag()
 	_quest_title.visible = false
-	_quest_line.visible = false
-	_quest_line.bbcode_enabled = false
 	_show_merit_bars()
 	for track in ToonLoadout.TRACK_COUNT:
 		var open := _loadout != null and _loadout.track_open(track)
@@ -490,10 +485,9 @@ func _show_quest(line: String) -> void:
 				names.append(text)
 		body = "\n".join(names)
 	_quest_title.text = title
-	_quest_line.bbcode_enabled = false
-	_quest_line.add_theme_color_override("default_color", _DONE)
-	_quest_line.text = body
-	_quest_line.visible = true
+	_tasks.clear()
+	for row: String in body.split("\n"):
+		_tasks.append([row, 0, 0, not missed])
 	_layout()
 
 
@@ -507,10 +501,6 @@ func _tick_quests(quests: Array) -> void:
 		_plus[track].visible = false
 	_quest_title.text = "ToonTasks"
 	_quest_title.visible = true
-	_quest_line.bbcode_enabled = true
-	_quest_line.add_theme_color_override("default_color", _INK)
-	_quest_line.visible = true
-	_quest_line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var shown: Array = []
 	for item in quests:
 		shown.append(int((item as Dictionary).get("before", 0)))
@@ -536,26 +526,12 @@ func _tick_quests(quests: Array) -> void:
 
 
 func _paint_quests(quests: Array, shown: Array) -> void:
-	var lines: PackedStringArray = PackedStringArray()
+	_tasks.clear()
 	for index in quests.size():
 		var gain: Dictionary = quests[index]
 		var progress := int(shown[index]) if index < shown.size() else int(gain.get("after", 0))
-		lines.append(_quest_sentence(gain, progress))
-	_quest_line.text = "\n".join(lines)
-
-
-func _quest_sentence(gain: Dictionary, progress: int) -> String:
-	var title := String(gain.get("title", ""))
-	var goal := int(gain.get("goal", 1))
-	var done := progress >= goal
-	var tail := ""
-	if done:
-		tail = "Complete"
-	elif goal > 1:
-		tail = "%d of %d %s" % [progress, goal, String(gain.get("word", "defeated"))]
-	var text := title if tail.is_empty() else "%s : %s" % [title, tail]
-	var color := "004c00" if done else "000000"
-	return "[color=#%s]%s[/color]" % [color, text]
+		var goal := int(gain.get("goal", 1))
+		_tasks.append([String(gain.get("title", "")), progress, goal, progress >= goal])
 
 
 func _read_suit(suit: Dictionary) -> void:
@@ -645,21 +621,16 @@ func _tick_merits() -> void:
 
 
 func _paint_merit(dept: int, shown: int, hot: bool) -> void:
-	var color := _DEPT_COLORS[dept]
-	_merit_frames[dept].color = Color(color.r * 0.7, color.g * 0.7, color.b * 0.7)
-	_merit_fills[dept].color = color if hot else Color(color.r * 0.8, color.g * 0.8, color.b * 0.8)
 	var cap := maxi(_merit_cap[dept], 1)
 	var ratio := 1.0 if _merit_cap[dept] <= 0 else clampf(float(shown) / float(cap), 0.0, 1.0)
-	var frame := _merit_frames[dept]
-	var pad := Vector2(frame.size.x * 0.02, frame.size.y * 0.133)
-	_merit_fills[dept].position = pad
-	_merit_fills[dept].size = Vector2(maxf(frame.size.x - pad.x * 2.0, 0.0) * ratio, maxf(frame.size.y - pad.y * 2.0, 0.0))
+	_full[ToonLoadout.TRACK_COUNT + dept] = ratio
+	_hot[ToonLoadout.TRACK_COUNT + dept] = hot
 	if _merit_cap[dept] <= 0:
 		_merit_amounts[dept].text = "Maxed"
 	elif shown >= _merit_cap[dept]:
 		_merit_amounts[dept].text = "Ready for promotion!"
 	else:
-		_merit_amounts[dept].text = "%d/%d %s" % [shown, _merit_cap[dept], _MERIT_WORDS[dept]]
+		_merit_amounts[dept].text = "%d / %d" % [shown, _merit_cap[dept]]
 
 
 func promotion_fanfare(dept: int) -> void:
@@ -670,14 +641,12 @@ func promotion_fanfare(dept: int) -> void:
 	_hide_new_gag()
 	_name.visible = false
 	_quest_title.visible = false
-	_quest_line.visible = false
 	_skip_button.visible = false
 	_skip_caption.visible = false
-	_promo_line.text = "Ready for promotion in %s  track!" % _DEPT_FULL[index]
+	_promo_line.text = "Ready for promotion in the %s track!" % _DEPT_FULL[index]
 	_promo_line.visible = true
 	_promo_icon.texture = load(_DEPT_ICONS[index])
 	_promo_icon.visible = true
-	_dialog.visible = true
 	visible = true
 	_layout()
 	await _wait(2.0)
@@ -693,38 +662,31 @@ func _show_parts(parts: Array) -> void:
 	_hide_track_bars()
 	_quest_title.text = "You gained a Cog disguise part!"
 	_quest_title.visible = true
-	_quest_line.bbcode_enabled = false
-	_quest_line.add_theme_color_override("default_color", _INK)
-	_quest_line.visible = true
 	_layout()
 	for item in parts:
 		if _skip:
 			break
-		_quest_line.text = String(item)
+		_tasks.assign([[String(item), 0, 0, true]])
 		await _wait(1.0)
 	_quest_title.visible = false
-	_quest_line.visible = false
 
 
 func _paint(track: int, shown: int, hot: bool) -> void:
 	var goal := 1
 	if _loadout != null:
 		goal = maxi(_loadout.goal_for(track, shown), 1)
-	var color: Color = ToonLoadout.TRACK_COLORS[track]
-	_frames[track].color = Color(color.r * 0.7, color.g * 0.7, color.b * 0.7)
-	var ink := color if hot else Color(color.r * 0.8, color.g * 0.8, color.b * 0.8)
-	_fills[track].color = ink
-	var ratio := clampf(float(shown) / float(goal), 0.0, 1.0)
-	var frame := _frames[track]
-	var pad := Vector2(frame.size.x * 0.02, frame.size.y * 0.133)
-	_fills[track].position = pad
-	_fills[track].size = Vector2(maxf(frame.size.x - pad.x * 2.0, 0.0) * ratio, maxf(frame.size.y - pad.y * 2.0, 0.0))
-	_amounts[track].text = "%d/%d" % [shown, goal]
+	_full[track] = clampf(float(shown) / float(goal), 0.0, 1.0)
+	_hot[track] = hot
+	_amounts[track].text = "%d / %d" % [shown, goal]
 
 
 func _build() -> void:
-	_dialog = _picture(_DIALOG)
-	_dialog.modulate = _CREAM
+	_full.resize(ToonLoadout.TRACK_COUNT + _DEPT_FULL.size())
+	_hot.resize(_full.size())
+	_board = Control.new()
+	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.draw.connect(_draw_board)
 	_name = _ink_label(HORIZONTAL_ALIGNMENT_CENTER)
 	_quest_title = _ink_label(HORIZONTAL_ALIGNMENT_CENTER)
 	_quest_title.text = "ToonTasks"
@@ -737,18 +699,6 @@ func _build() -> void:
 	_promo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_promo_icon.visible = false
 	add_child(_promo_icon)
-	_quest_line = RichTextLabel.new()
-	_quest_line.bbcode_enabled = false
-	_quest_line.scroll_active = false
-	_quest_line.fit_content = false
-	_quest_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_quest_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_quest_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_line.add_theme_font_override("normal_font", ToonGui.font())
-	_quest_line.add_theme_color_override("default_color", _DONE)
-	_quest_line.visible = false
-	add_child(_quest_line)
 	for track in ToonLoadout.TRACK_COUNT:
 		var frame := ColorRect.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -849,6 +799,12 @@ func _build() -> void:
 	_new_left.visible = false
 	_new_right = _ink_label(HORIZONTAL_ALIGNMENT_CENTER)
 	_new_right.visible = false
+	# These only hold what the board draws.
+	for held: Node in get_children():
+		if held is CanvasItem and held not in [_skip_button, _skip_caption, _ack, _ack_text, _ok, _ok_caption]:
+			(held as CanvasItem).modulate.a = 0.0
+	add_child(_board)
+	move_child(_board, 0)
 
 
 func _picture(texture: Texture2D) -> TextureRect:
@@ -866,6 +822,8 @@ func _ink_label(align: HorizontalAlignment) -> Label:
 	label.horizontal_alignment = align
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A clipped label keeps the width it is given. fit_width makes the words fit it.
+	label.clip_text = true
 	ToonGui.style_label(label, _INK, 16, Color(0, 0, 0, 0), 0)
 	add_child(label)
 	return label
@@ -877,32 +835,13 @@ func _layout() -> void:
 		return
 	position = Vector2.ZERO
 	size = view
-	_put(_dialog, _DIALOG_AT, _DIALOG_SIZE)
-	_style(_name, 0.0, _PANEL_Z + 0.3, 1.5, 0.08, HORIZONTAL_ALIGNMENT_CENTER)
-	_style(_quest_title, 0.0, _PANEL_Z + 0.2, 1.2, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
-	# promotionFrame text sits at local z -0.46, and the icon at z -0.225, scale 0.33.
-	_style(_promo_line, 0.0, _PANEL_Z + 0.24 - 0.46, 1.6, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
-	_put(_promo_icon, Vector2(0.0, _PANEL_Z + 0.24 - 0.225), Vector2(0.33, 0.33))
-	_place_quest_line()
-	var shift := _SUIT_SHIFT if _merit_on else 0.0
-	for dept in _merit_frames.size():
-		var merit_z := _MERIT_Z0 - _ROW * float(dept)
-		_put(_merit_frames[dept], Vector2(_MERIT_BAR_X, merit_z), _MERIT_BAR_SIZE)
-		_style(_merit_names[dept], _MERIT_NAME_X, merit_z - 0.02, 0.42, 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
-		_style(_merit_plus[dept], _MERIT_PLUS_X, merit_z - 0.02, 0.22, 0.045, HORIZONTAL_ALIGNMENT_LEFT)
-		_style(_merit_amounts[dept], _MERIT_BAR_X, merit_z, _MERIT_BAR_SIZE.x * 0.9, 0.038, HORIZONTAL_ALIGNMENT_CENTER)
-		if _merit_frames[dept].visible:
-			_paint_merit(dept, _merit_before[dept], false)
-	for track in ToonLoadout.TRACK_COUNT:
-		var row_z := _FRAME_Z - _ROW * float(track)
-		_put(_frames[track], Vector2(_BAR_AT.x - shift, row_z), _BAR_SIZE)
-		_style(_tracks[track], _FRAME_X - 0.08 - shift, row_z - 0.02, 0.42, 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
-		_style(_plus[track], _FRAME_X + 0.86 - shift, row_z - 0.02, 0.35, 0.05, HORIZONTAL_ALIGNMENT_LEFT)
-		_style(_amounts[track], _BAR_AT.x - shift, row_z, _BAR_SIZE.x, 0.045, HORIZONTAL_ALIGNMENT_CENTER)
-		if _loadout != null and _frames[track].visible:
-			_paint(track, _shown(track), false)
-	_put(_skip_button, _SKIP_AT, _SKIP_SIZE)
-	_style(_skip_caption, _SKIP_AT.x, _SKIP_AT.y - 0.109, 0.4, 0.078, HORIZONTAL_ALIGNMENT_CENTER)
+	var u := view.y / 720.0
+	var side := 44.0 * u
+	_skip_button.size = Vector2(side, side)
+	_skip_button.position = Vector2(view.x * 0.5 + (_wide() * 0.5 - 20.0) * u - side, (_TOP + _TALL - 18.0) * u - side)
+	_skip_caption.size = Vector2(side * 2.0, side * 0.5)
+	_skip_caption.position = _skip_button.position + Vector2(-side * 0.5, side)
+	ToonGui.style_label(_skip_caption, Color.WHITE, maxi(roundi(20.0 * u), 1), _INK, maxi(roundi(4.0 * u), 1))
 	# Movie.playTutorialReward places the acknowledge dialog at (0.65, 0.5), scale 0.8.
 	var ack_at := Vector2(0.65, 0.42)
 	var ack_size := Vector2(_CARD_W * 0.8, _CARD_H * 0.62)
@@ -915,41 +854,182 @@ func _layout() -> void:
 	_ack_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_put(_ok, ack_at + Vector2(0.0, -0.16), Vector2(0.1, 0.1))
 	_style(_ok_caption, ack_at.x, ack_at.y - 0.24, 0.3, 0.05, HORIZONTAL_ALIGNMENT_CENTER)
-	# newGagFrame sits on the panel. The caption is under the icon, and the
-	# two cheers land on either side of it.
-	if _new_title != null:
-		_style(_new_title, 0.0, 0.34, 1.4, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
-		_new_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_put(_new_icon, Vector2(0.0, 0.58), Vector2(0.36, 0.36))
-		_style(_new_left, -0.42, 0.66, 0.55, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
-		_style(_new_right, 0.42, 0.66, 0.55, 0.06, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _shown(track: int) -> int:
-	if _plus[track].visible:
-		return int(_before.get(track, 0)) + int(_earned.get(track, 0))
-	return int(_before.get(track, _loadout.experience_of(track)))
+func _wide() -> float:
+	return _SUIT_WIDE if _merit_on else _WIDE
 
 
-func _place_quest_line() -> void:
-	# RewardPanel quest labels are text_scale 0.05, left aligned at x -0.85,
-	# and each following task sits 0.1 lower. Four is the carry limit.
-	var text_scale := 0.05
-	var px := maxi(int(round(text_scale * size.y * 0.5)), 1)
-	var font := ToonGui.font()
-	_quest_line.add_theme_font_override("normal_font", font)
-	_quest_line.add_theme_font_size_override("normal_font_size", px)
-	_quest_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_quest_line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var unit := size.y * 0.5
-	var step := int(round(0.1 * unit))
-	var gap := maxi(step - font.get_height(px), 0)
-	_quest_line.add_theme_constant_override("line_separation", gap)
-	_quest_line.add_theme_constant_override("paragraph_separation", gap)
-	var lines := 4
-	var height := text_scale * 1.45 + 0.1 * float(lines - 1)
-	var center := _PANEL_Z + text_scale * 1.075 - height * 0.5
-	ToonGui.place(_quest_line, size, -0.1, center, 1.5, height)
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		_age = 0.0
+		return
+	_age += delta
+	_board.queue_redraw()
+
+
+# The board. Everything under here is in 1/720 of the window's height, from the
+# middle of the top edge of the screen.
+
+
+func _draw_board() -> void:
+	var u := size.y / 720.0
+	# It pops up with a little bounce.
+	var grown := 1.0
+	if _age < 0.3:
+		var t := _age / 0.3
+		grown = 1.0 + 2.2 * pow(t - 1.0, 3.0) + 1.2 * pow(t - 1.0, 2.0)
+	var hub := Vector2(size.x * 0.5, (_TOP + _TALL * 0.5) * u)
+	_board.draw_set_transform(hub * (1.0 - grown) + Vector2(size.x * 0.5, 0.0) * grown, 0.0, Vector2.ONE * u * grown)
+	var wide := _wide()
+	var card := Rect2(-wide * 0.5, _TOP, wide, _TALL)
+	_ART.card(_board, card, 34.0, _BLUE, 9.0)
+	var page := card.grow(-15.0)
+	_ART.blob(_board, page, 22.0, Color(1.0, 1.0, 0.94), Color(1.0, 0.95, 0.72))
+	if _promo_line.visible:
+		_draw_prize(_promo_icon.texture, _promo_line.text, 188.0)
+	elif _new_title.visible:
+		_draw_prize(_new_icon.texture, _new_title.text, 188.0)
+		_cheer(_new_left.text, -1.0)
+		_cheer(_new_right.text, 1.0)
+	elif _quest_title.visible:
+		_draw_tasks(page)
+	else:
+		_draw_bars(page)
+	_draw_ribbon(wide)
+	_draw_confetti(wide)
+	_board.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_ribbon(wide: float) -> void:
+	var words := _name.text if _name.visible else "Hooray!"
+	if _quest_title.visible and not _promo_line.visible:
+		words = _quest_title.text
+	var half := minf(wide * 0.5 - 60.0, 240.0)
+	var red := Color(0.92, 0.22, 0.28)
+	for side: float in [-1.0, 1.0]:
+		var tail := PackedVector2Array([Vector2(side * (half - 20.0), 28.0), Vector2(side * (half + 34.0), 28.0), Vector2(side * (half + 20.0), 46.0), Vector2(side * (half + 34.0), 64.0), Vector2(side * (half - 20.0), 64.0)])
+		_board.draw_colored_polygon(tail, red.darkened(0.35))
+	var band := Rect2(-half, 16.0, half * 2.0, 42.0)
+	_ART.blob(_board, Rect2(band.position + Vector2(0.0, 4.0), band.size), 10.0, Color(0.0, 0.0, 0.0, 0.25), Color(0.0, 0.0, 0.0, 0.25))
+	_ART.blob(_board, band, 10.0, red.lightened(0.25), red.darkened(0.08))
+	_ART.blob(_board, Rect2(band.position + Vector2(8.0, 4.0), Vector2(band.size.x - 16.0, 9.0)), 4.5, Color(1.0, 1.0, 1.0, 0.35), Color(1.0, 1.0, 1.0, 0.05))
+	_ART.write(_board, words, band.get_center(), 27, band.size.x - 30.0, _TITLE_INK, red.darkened(0.65), 7)
+
+
+func _draw_bars(page: Rect2) -> void:
+	var gags: Array[int] = []
+	for track in ToonLoadout.TRACK_COUNT:
+		if _frames[track].visible:
+			gags.append(track)
+	var suits: Array[int] = []
+	for dept in _DEPT_FULL.size():
+		if _merit_frames[dept].visible:
+			suits.append(dept)
+	var right := page.end.x - 14.0
+	if not suits.is_empty():
+		right = page.position.x + page.size.x * 0.5 - 8.0
+		var line := page.position.x + page.size.x * 0.5
+		for step in 12:
+			_board.draw_circle(Vector2(line, 84.0 + step * 19.5), 2.2, Color(_BLUE, 0.45), true, -1.0, true)
+	for index in gags.size():
+		var track := gags[index]
+		var color: Color = ToonLoadout.TRACK_COLORS[track]
+		_draw_bar(page.position.x + 14.0, right, index, gags.size(), color, _gag_texture(track, 0), ToonLoadout.TRACK_NAMES[track], _amounts[track].text, _full[track], _hot[track], _plus[track].text if _plus[track].visible else "")
+	for index in suits.size():
+		var dept := suits[index]
+		var which := ToonLoadout.TRACK_COUNT + dept
+		_draw_bar(page.position.x + page.size.x * 0.5 + 10.0, page.end.x - 10.0, index, suits.size(), _DEPT_COLORS[dept], load(_DEPT_ICONS[dept]), _MERIT_WORDS[dept], _merit_amounts[dept].text, _full[which], _hot[which], _merit_plus[dept].text if _merit_plus[dept].visible else "")
+
+
+func _draw_bar(left: float, right: float, index: int, count: int, color: Color, picture: Texture2D, title: String, amount: String, full: float, hot: bool, plus: String) -> void:
+	var step := minf(_ROWS_TALL / count, 44.0)
+	var y := _FIRST_ROW + (_ROWS_TALL - step * count) * 0.5 + step * (index + 0.5)
+	if index % 2 == 0:
+		_ART.blob(_board, Rect2(left - 4.0, y - step * 0.48, right - left + 8.0, step * 0.96), 10.0, Color(_BLUE, 0.08), Color(_BLUE, 0.08))
+	_ART.medal(_board, Vector2(left + 17.0, y), minf(step * 0.47, 18.0), color, picture)
+	var ink := color.darkened(0.55)
+	ink.s = minf(ink.s * 1.3, 1.0)
+	var named := 92.0
+	_ART.write(_board, title, Vector2(left + 40.0, y), 19, named - 6.0, ink, Color.WHITE, 4, 0.0)
+	var tube := Rect2(left + 40.0 + named, y - 9.0, right - left - 40.0 - named - 72.0, 18.0)
+	_ART.bar(_board, tube, full, 0.0, color.lightened(0.25) if hot else color)
+	_ART.write(_board, amount, tube.get_center(), 16, tube.size.x - 10.0, Color.WHITE, _ART.INK, 5)
+	if plus != "":
+		var badge := Rect2(right - 64.0, y - 12.0, 64.0, 24.0)
+		if hot:
+			badge = badge.grow(2.0)
+		_ART.blob(_board, badge, 12.0, _GREEN.darkened(0.35), _GREEN.darkened(0.45))
+		_ART.blob(_board, badge.grow(-2.0), 10.0, _GREEN.lightened(0.35), _GREEN)
+		_ART.write(_board, plus.replace(" ", ""), badge.get_center(), 18, badge.size.x - 10.0, Color.WHITE, _GREEN.darkened(0.65), 5)
+
+
+func _draw_tasks(page: Rect2) -> void:
+	var count := maxi(_tasks.size(), 1)
+	var step := minf(_ROWS_TALL / count, 62.0)
+	for index in _tasks.size():
+		var row := _tasks[index]
+		var done := bool(row[3])
+		var goal := int(row[2])
+		var tint := _GREEN if done else _BLUE
+		var top := _FIRST_ROW + (_ROWS_TALL - step * count) * 0.5 + step * index
+		var box := Rect2(page.position.x + 14.0, top + 3.0, page.size.x - 76.0, step - 6.0)
+		_ART.blob(_board, box, 12.0, tint.lightened(0.15), tint.darkened(0.15))
+		_ART.blob(_board, box.grow(-2.5), 10.0, Color.WHITE, Color.WHITE.lerp(tint, 0.14))
+		var y := box.get_center().y
+		var hub := Vector2(box.position.x + 24.0, y)
+		_ART.medal(_board, hub, minf(step * 0.36, 17.0), tint)
+		if done:
+			_board.draw_polyline(PackedVector2Array([hub + Vector2(-7.0, 0.0), hub + Vector2(-2.0, 6.0), hub + Vector2(8.0, -7.0)]), Color.WHITE, 4.5, true)
+		else:
+			_ART.write(_board, str(index + 1), hub, 18, 24.0, Color.WHITE, tint.darkened(0.6), 5)
+		var left := box.position.x + 48.0
+		var room := box.end.x - left - 14.0
+		var ink := _GREEN.darkened(0.6) if done else _ART.INK
+		if goal < 1 or step < 34.0:
+			_ART.write(_board, String(row[0]) + ("  -  Complete!" if done and goal > 0 else ""), Vector2(left, y), 18, room, ink, Color.WHITE, 0, 0.0)
+			continue
+		_ART.write(_board, String(row[0]), Vector2(left, y - step * 0.17), 18, room, ink, Color.WHITE, 0, 0.0)
+		var tube := Rect2(left + 4.0, y + step * 0.17 - 6.5, room - 118.0, 13.0)
+		_ART.bar(_board, tube, float(row[1]) / goal, 0.0, tint)
+		_ART.write(_board, "Complete!" if done else "%d of %d" % [row[1], goal], Vector2(box.end.x - 62.0, tube.get_center().y), 16, 100.0, ink, Color.WHITE, 0)
+
+
+## Something new, on a spinning sunburst.
+func _draw_prize(picture: Texture2D, words: String, y: float) -> void:
+	var hub := Vector2(0.0, y - 8.0)
+	for ray in 12:
+		var turn := _age * 0.35 + ray * TAU / 12.0
+		_board.draw_colored_polygon(PackedVector2Array([hub, hub + Vector2.from_angle(turn - 0.13) * 112.0, hub + Vector2.from_angle(turn + 0.13) * 112.0]), Color(1.0, 0.78, 0.2, 0.5))
+	var beat := 1.0 + sin(_age * 5.0) * 0.03
+	_ART.medal(_board, hub, 66.0 * beat, Color(0.5, 0.78, 1.0), picture)
+	_ART.write(_board, words, Vector2(0.0, _TOP + _TALL - 46.0), 25, _wide() - 150.0, _ART.INK, Color.WHITE, 5)
+
+
+func _cheer(words: String, side: float) -> void:
+	if words == "":
+		return
+	var u := size.y / 720.0
+	_board.draw_set_transform(Vector2(size.x * 0.5 + side * _wide() * 0.31 * u, 176.0 * u), side * 0.12, Vector2.ONE * u)
+	_ART.write(_board, words, Vector2.ZERO, 32, _wide() * 0.5 - 150.0, _TITLE_INK, Color(0.75, 0.2, 0.1), 9, 0.5, ToonGui.sign_font())
+	_board.draw_set_transform(Vector2(size.x * 0.5, 0.0), 0.0, Vector2.ONE * u)
+
+
+## Paper bits off the ribbon while the card is new.
+func _draw_confetti(wide: float) -> void:
+	if _age > 2.4:
+		return
+	var colors: Array[Color] = [_BLUE, _GREEN, Color(1.0, 0.8, 0.15), Color(0.95, 0.3, 0.35), Color(0.75, 0.4, 0.95)]
+	for bit in 34:
+		var seed_x := fposmod(bit * 0.618, 1.0)
+		var fall := _age * (95.0 + fposmod(bit * 37.0, 70.0))
+		var at := Vector2((seed_x - 0.5) * wide * 0.94 + sin(_age * 4.0 + bit) * 9.0, 30.0 + fall)
+		if at.y > _TOP + _TALL - 16.0:
+			continue
+		var arm := Vector2.from_angle(_age * 5.0 + bit) * 5.0
+		var color := colors[bit % colors.size()]
+		color.a = clampf(2.4 - _age, 0.0, 1.0)
+		_board.draw_line(at - arm, at + arm, color, 5.0, true)
 
 
 func _style(label: Label, x: float, baseline: float, width: float, text_scale: float, align: HorizontalAlignment) -> void:

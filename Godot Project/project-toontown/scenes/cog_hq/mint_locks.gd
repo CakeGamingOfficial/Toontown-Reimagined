@@ -145,6 +145,7 @@ func _door(room: Node3D, hall: Node3D, cells: Array[int]) -> RoomLock:
 			part.get_parent().remove_child(part)
 			part.free()
 	_HANDSHAKE.dress(lock.model, [1] as Array[int])
+	_HANDSHAKE.hide_past_frame(lock.model)
 	lock.body = _solid(Vector3(15.0, 15.0, 1.6), Vector3(0.0, 7.5, 0.0))
 	lock.root.add_child(lock.body)
 	_lamps(lock)
@@ -199,7 +200,8 @@ func _show_left(lock: RoomLock, quiet: bool) -> void:
 	if quiet:
 		for puff: CPUParticles3D in lock.steam:
 			puff.visible = puff.emitting
-	if done > 0 and not quiet:
+	# The last row lets the bar go, and that has the same sound.
+	if done > 0 and lock.left > 0 and not quiet:
 		_sound(lock.root, _UNLOCK)
 	if lock.left == 0:
 		_open(lock, quiet)

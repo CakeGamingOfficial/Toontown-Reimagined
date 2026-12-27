@@ -259,7 +259,7 @@ func _prepare_floor_tags() -> void:
 	_suits.add_child(_floor_tags)
 	var layer := CanvasLayer.new()
 	layer.name = "CogNametags"
-	layer.layer = 6
+	layer.layer = 0  # Under the screen UI.
 	add_child(layer)
 	_floor_tags.layer = layer
 	_floor_tags.occlude = _floor_tag_hidden

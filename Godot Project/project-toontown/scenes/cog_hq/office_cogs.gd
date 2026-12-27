@@ -169,7 +169,11 @@ func _show(actor: Node3D, row: Dictionary) -> void:
 ## A room out of sight takes its Cogs with it, names and all.
 func _hide_far() -> void:
 	for actor: Node3D in _spawned.values():
-		if not is_instance_valid(actor) or bool(actor.get_meta("in_fight", false)):
+		if not is_instance_valid(actor):
+			continue
+		# A Cog in a battle is not put away. One that was already away when a friend
+		# started the battle still has to come back when you walk in.
+		if bool(actor.get_meta("in_fight", false)) and not bool(actor.get_meta("office_hidden", false)):
 			continue
 		var piece := get_parent().get_node_or_null("Piece%d" % int(actor.get_meta("piece", 0))) as Node3D
 		var away := bool(actor.get_meta("waiting", false)) or (piece != null and not piece.visible)
@@ -200,7 +204,7 @@ func _prepare_nametags() -> void:
 	add_child(board)
 	var layer := CanvasLayer.new()
 	layer.name = "CogNametags"
-	layer.layer = 6
+	layer.layer = 0  # Under the screen UI.
 	add_child(layer)
 	board.set("layer", layer)
 	board.set("occlude", _blocked)
@@ -215,7 +219,7 @@ func _blocked(actor: Node3D, point: Vector3) -> bool:
 		return false
 	if cam.is_position_behind(point) or not cam.is_position_in_frustum(point):
 		return true
-	return false
+	return preload("res://scenes/toons/nametags.gd").behind_wall(actor, point, cam)
 
 
 func _find(node: Node, node_name: String) -> Node3D:

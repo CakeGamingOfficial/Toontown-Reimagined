@@ -4,7 +4,7 @@ extends RefCounted
 ## for four toons. Each missing toon lowers every cog by one level. Four or
 ## more stay on the original numbers. Hit points are Cog.hp_for_level.
 
-## Cogs in a row for one, two, three and four toons. The mints and offices use this so far.
+## Cogs in a row for one, two, three and four toons. The mints, offices and courses use this.
 const ROW_SIZES: Array[int] = [2, 3, 4, 4]
 
 static var _by_peer: Dictionary = {}
@@ -52,7 +52,8 @@ static func fit_rows(cogs: Array, toons: int) -> Array:
 
 
 ## The boss always stays. The others go from whichever kind there is most of, so
-## the mix of levels and Skelecogs holds. Whoever is left closes up to the middle.
+## the mix of levels and Skelecogs holds. A row that ranks its Cogs loses the highest
+## rank first. Whoever is left closes up to the middle.
 static func _fit_row(row: Array, size: int) -> Array:
 	if row.size() <= size:
 		return row
@@ -65,7 +66,7 @@ static func _fit_row(row: Array, size: int) -> Array:
 		for index: int in staying.size():
 			if int(staying[index].get("boss", 0)) == 1:
 				continue
-			if going < 0 or int(counts[_kind(staying[index])]) >= int(counts[_kind(staying[going])]):
+			if going < 0 or _spare(staying[index], counts) >= _spare(staying[going], counts):
 				going = index
 		if going < 0:
 			break
@@ -80,6 +81,10 @@ static func _fit_row(row: Array, size: int) -> Array:
 		spec["pos"] = [at.x, at.y, at.z]
 		made.append(spec)
 	return made
+
+
+static func _spare(spec: Dictionary, counts: Dictionary) -> int:
+	return int(spec.get("rank", counts[_kind(spec)]))
 
 
 static func _kind(spec: Dictionary) -> String:

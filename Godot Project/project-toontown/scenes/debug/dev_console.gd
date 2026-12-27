@@ -31,6 +31,7 @@ var _dirty := false
 var _sample_wait := 0.0
 var _fps_wait := 0.0
 var _view := Vector2.ZERO
+var _reach := 0.0
 var _reload_armed := false
 var _reload_point := Vector3.ZERO
 var _reload_heading := 0.0
@@ -163,27 +164,38 @@ func _place_panel() -> void:
 	if _panel == null or _pos_panel == null:
 		return
 	var view := get_viewport().get_visible_rect().size
-	if view.distance_squared_to(_view) < 0.5 and _panel.size.y > 2.0:
+	# The meter also grows with the Handheld size.
+	var reach := LaffMeter.docked_reach(view)
+	# In a battle the Toons' cards stand in this corner instead.
+	var cards := BattleHud.card_area()
+	if cards.has_area():
+		reach = maxf(reach, view.y - cards.position.y)
+	if view.distance_squared_to(_view) < 0.5 and _panel.size.y > 2.0 and is_equal_approx(reach, _reach):
 		return
 	_view = view
+	_reach = reach
 	var k := clampf(view.y / _REF_HEIGHT, 0.4, 4.0)
 	_scale_readout(_panel, k)
 	_scale_readout(_pos_panel, k)
 	_scale_reload(k)
-	# The Laff meter is 15% of the screen height, sitting on the bottom left.
-	var meter := view.y * 0.15
-	var floor_y := view.y - meter - _METER_MARGIN - 6.0 * k
+	# The Laff meter sits under them on the bottom left.
+	var floor_y := view.y - reach - 12.0 * k
+	var left := _METER_MARGIN + _aside
+	if cards.has_area() and floor_y - 258.0 * k < view.y * 0.33:
+		# Four cards leave no room under the chat box.
+		floor_y = view.y - 12.0 * k
+		left = cards.end.x + 8.0 * k
 	var width := 260.0 * k
 	if _pos_panel.visible:
 		var pos_h := 132.0 * k
 		var pos_top := floor_y - pos_h
-		_pos_panel.position = Vector2(_METER_MARGIN + _aside, maxf(pos_top, 8.0 * k))
+		_pos_panel.position = Vector2(left, maxf(pos_top, 8.0 * k))
 		_pos_panel.size = Vector2(width, pos_h)
 		floor_y = _pos_panel.position.y - 6.0 * k
 	if _panel.visible:
 		var height := 120.0 * k
 		var top := floor_y - height
-		_panel.position = Vector2(_METER_MARGIN + _aside, maxf(top, 8.0 * k))
+		_panel.position = Vector2(left, maxf(top, 8.0 * k))
 		_panel.size = Vector2(width, height)
 
 

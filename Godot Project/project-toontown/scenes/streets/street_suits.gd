@@ -294,7 +294,7 @@ func _prepare_nametags() -> void:
 	add_child(board)
 	var layer := CanvasLayer.new()
 	layer.name = "CogNametags"
-	layer.layer = 6
+	layer.layer = 0  # Under the screen UI.
 	add_child(layer)
 	board.set("layer", layer)
 	board.set("occlude", _nametag_blocked)

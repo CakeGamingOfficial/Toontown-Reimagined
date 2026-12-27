@@ -577,11 +577,42 @@ static func _aimed_delays(parties: Array, track: int) -> PackedFloat32Array:
 
 ## MovieSuitAttacks.getToonTrack. The extra 1.4s is the reaction after the hit.
 static func _cog_length(title: String, body: String) -> float:
-	var span := _attack_span(title, body)
-	if span > 0.0:
-		return span
+	# The original waits for the Cog to finish its move and the Toon to get back up.
 	var react := _attack_react(title, body)
-	return maxf(3.8, maxf(float(react["hit_t"]), float(react["dodge_t"])) + 1.4)
+	var hit := float(react["hit_t"]) + _react_len(title, true, String(react["hit"]))
+	var dodge := float(react["dodge_t"]) + _react_len(title, false, String(react["dodge"]))
+	return maxf(maxf(3.8, _attack_span(title, body)), maxf(CogMoves.clip_seconds(_anim_of(title)), maxf(hit, dodge)))
+
+
+static func _react_len(title: String, hit: bool, clip: String) -> float:
+	var rows := _attack_splices(title, hit)
+	if rows.is_empty():
+		return _clip_len(clip)
+	var total := 0.0
+	for row: Dictionary in rows:
+		var play := float(row.get("play", 0.0))
+		total += float(row.get("delay", 0.0)) + (play if play > 0.0 else maxf(_clip_len(String(row["clip"])) - float(row.get("start", 0.0)), 0.05))
+	return total
+
+
+static var _anims: Dictionary = {}
+
+
+## The clip the Cog plays for an attack. Every Cog that knows it uses the same one.
+static func _anim_of(title: String) -> String:
+	if _anims.is_empty():
+		var tables: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cogs/attack_tables.json"))
+		tables = tables.get("attacks", tables)
+		for table: Variant in tables.values() + [ProtoMoves.LASER]:
+			if table is Dictionary:
+				for attack: Dictionary in (table as Dictionary).get("attacks", []):
+					_anims[String(attack["name"])] = String(attack.get("anim", ""))
+	return String(_anims.get(title, ""))
+
+
+## The rows of an attack, from the Protobots' table or the other Cogs'.
+static func _move_row(title: String, body := "c") -> Dictionary:
+	return ProtoMoves.row(title) if ProtoMoves.has(title) else CogMoves.row(title, body)
 
 
 ## How long the spliced react, the cloud, and the scale bounce need.
@@ -614,7 +645,7 @@ static func _attack_span(title: String, body: String) -> float:
 		"Rat Race!":
 			return 7.2
 		_:
-			return float(ProtoMoves.row(title).get("span", 0.0))
+			return float(_move_row(title, body).get("span", 0.0))
 
 
 static func _clip_len(clip: String) -> float:
@@ -637,6 +668,10 @@ static func _clip_len(clip: String) -> float:
 			return 4.38
 		"sidestep-left":
 			return 3.58
+		"slip-backward":
+			return 2.75
+		"slip-forward":
+			return 2.25
 		_:
 			return 1.0
 
@@ -702,7 +737,7 @@ static func _attack_splices(title: String, hit: bool) -> Array:
 			"Buzz Word!":
 				return [{"clip": "cringe", "delay": 0.0, "start": 0.0, "play": 0.0}]
 			_:
-				return ProtoMoves.row(title).get("splices", [])
+				return _move_row(title).get("splices", [])
 	match title:
 		"Schmooze!":
 			return [
@@ -754,8 +789,8 @@ static func _react(hit: String, hit_t: float, dodge: String, dodge_t: float) -> 
 
 static func _attack_react(title: String, body: String) -> Dictionary:
 	var heavy := body == "a" or body == "b"
-	if ProtoMoves.has(title):
-		var move := ProtoMoves.row(title)
+	if _move_row(title).has("hit"):
+		var move := _move_row(title)
 		return _react(String(move["hit"][0]), float(move["hit"][1]), String(move["dodge"][0]), float(move["dodge"][1]))
 	if title == "Clip On Tie!" or title == "Power Tie!":
 		return _react("conked", (3.3 if heavy else 2.61), "sidestep-left", (3.1 if heavy else 2.34))
@@ -890,10 +925,120 @@ func _throw_flight(title: String, body: String, missed: bool) -> Vector2:
 		"Tee Off!":
 			return Vector2(4.35, 0.5)
 		_:
-			var toss: Array = ProtoMoves.row(title).get("flight", [])
+			var toss: Array = _move_row(title).get("flight", [])
 			if toss.size() == 2:
 				return Vector2(float(toss[0]), float(toss[1]))
 			return Vector2(1.4, 0.75 if missed else 0.5)
+
+
+## When a prop shows up in an attack, how long it takes to grow, and when it starts to
+## shrink away. A negative last number means it stays. These are the appearDelay,
+## scaleUpTime and remainDelay of each attack in MovieSuitAttacks.
+func _prop_clock(title: String, index: int, prop_name: String, leaves: float) -> Vector3:
+	match title:
+		"Pound Key!", "Hang Up!":
+			return Vector3(0.3, 0.5, 5.3)
+		"Shred!", "Start Over!":
+			return Vector3(2.4, 0.2, 4.1) if prop_name == "shredder-paper" else Vector3(1.0, 0.5, 4.5)
+		"Fountain Pen!", "Scribble!":
+			return Vector3(0.01, 0.5, 2.16)
+		"Fill With Lead!":
+			return Vector3(0.7, 0.2, 4.1) if prop_name == "pencil" else Vector3(1.3, 0.5, 4.1)
+		"Rub Out!":
+			return Vector3(0.5, 0.5, 3.57)
+		"Write Off!":
+			return Vector3(0.5, 0.5, 3.57 if prop_name == "pad" else 3.8)
+		"Rubber Stamp!", "Redacted!":
+			return Vector3(0.0, 0.5, 3.7 if prop_name == "pad" else 3.9)
+		"Razzle Dazzle!", "Clip On Tie!", "Half Windsor!", "Power Tie!":
+			return Vector3(0.5, 0.5, -1.0)
+		"Tee Off!":
+			return Vector3(1.7, 0.5, -1.0) if prop_name == "golf-ball" else Vector3(0.5, 0.5, 6.2)
+		"Rolodex!":
+			return Vector3(0.0, 0.5, 5.2)
+		"Audit!", "Calculate!", "Tabulate!", "Crunch!":
+			return Vector3(0.0, 0.5, 5.77)
+		"Watercooler!":
+			return Vector3(1.01, 0.5, 3.72)
+		"Evil Eye!":
+			return Vector3(1.06, 0.63, -1.0)
+		"Glower Power!":
+			return Vector3(_dart_flight(title, index).x - 0.1, 0.1, -1.0)
+		"Sacked!":
+			return Vector3(0.85, 0.2, -1.0)
+		"Pick Pocket!":
+			return Vector3(0.6, 0.5, 1.65)
+		"Market Crash!":
+			return Vector3(0.6, 0.5, -1.0)
+		"Bounce Check!":
+			return Vector3(0.0, 0.0, -1.0)
+		"Pecking Order!":
+			return Vector3(3.2, 0.15, -1.0)
+	return Vector3(0.8 if leaves > 1.5 else 0.5, 0.5, -1.0)
+
+
+## What a thrown prop does once it has hit, from the same attacks in MovieSuitAttacks. All
+## the others are taken away as they land. A step is how long it takes, how far it moves
+## back toward the Cog, and how far up. "grow" is how much bigger it gets on the way there.
+const _AFTER_HIT := {
+	"Canned!": {"grow": Vector3(5.6, 5.6, 4.6), "over": 0.35, "tip": 180.0, "hold": 1.2, "shrink": 0.2},
+	"Sacked!": {"grow": Vector3(2.3, 1.0, 0.9), "over": -0.35, "tip": 0.0, "hold": 0.9, "shrink": 0.2},
+	"Play Hardball!": {"path": [[0.5, 3.0, -2.0], [0.4, 5.0, -0.2], [0.3, 6.0, -2.2], [0.1, 7.0, -1.4], [0.1, 8.0, -2.2], [0.1, 8.5, -1.8], [0.1, 9.0, -2.2]], "hold": 0.4, "shrink": 0.3},
+	"Pink Slip!": {"path": [[0.2, -4.0, 1.4], [0.8, -5.0, -2.3]], "hold": 0.1, "shrink": 0.3},
+	"Market Crash!": {"grow": Vector3(2.0, 2.0, 2.0), "path": [[0.6, 0.0, 0.0], [0.4, -1.8, -1.0]], "hold": 0.0, "shrink": 0.3},
+	"Bite!": {"grow": Vector3(2.67, 2.67, 2.67), "path": [[0.4, 3.2, -0.4], [0.3, 4.7, -1.0], [0.2, 4.7, -1.0], [0.1, -0.2, 0.3]], "swell": [0.9, 1.75], "hold": 0.4, "shrink": 0.3},
+	"Nibble!": {"grow": Vector3(2.0, 2.0, 2.0), "path": [[0.4, 3.2, -0.4], [0.3, 4.7, -1.0], [0.2, 4.7, -1.0], [0.1, -0.2, 0.3]], "swell": [0.9, 1.4], "hold": 0.4, "shrink": 0.3},
+	"Chomp!": {"grow": Vector3(2.0, 2.0, 2.0), "path": [[0.4, 3.2, -0.4], [0.3, 4.7, -1.0], [0.2, 4.7, -1.0], [0.1, 0.0, 3.0], [0.1, -1.2, -0.4], [0.1, -0.7, -1.2]], "swell": [0.9, 1.67], "hold": 0.4, "shrink": 0.3},
+}
+
+
+func _after_hit(prop: Node3D, title: String, since: float, spot: Vector3, toward: Vector3) -> void:
+	var rule: Dictionary = _AFTER_HIT.get(title, {})
+	if rule.is_empty():
+		prop.visible = false
+		return
+	var at := spot
+	var left := since
+	for step: Array in rule.get("path", []):
+		var goal := spot + toward * float(step[1]) + Vector3.UP * float(step[2])
+		if left < float(step[0]):
+			at = at.lerp(goal, left / float(step[0]))
+			left = -1.0
+			break
+		left -= float(step[0])
+		at = goal
+	prop.global_position = at
+	var size: Vector3 = (prop.get_meta("grown") as Vector3) * (rule.get("grow", Vector3.ONE) as Vector3)
+	if rule.has("swell"):
+		var swell: Array = rule["swell"]
+		size *= lerpf(1.0, float(swell[1]), clampf((since - float(swell[0])) / 0.2, 0.0, 1.0))
+	var fading := left - float(rule["hold"])
+	if fading > 0.0:
+		var fade := float(rule["shrink"])
+		prop.visible = fading < fade
+		size *= maxf(1.0 - fading / maxf(fade, 0.01), 0.01)
+	prop.scale = size
+
+
+## The eye and the knives fly straight at the Toon instead of being thrown: when each
+## one leaves, and how long it takes.
+func _dart_flight(title: String, index: int) -> Vector2:
+	match title:
+		"Evil Eye!":
+			return Vector2(2.81, 1.1)
+		"Glower Power!":
+			return Vector2(1.2 + floorf(index * 0.5) * 0.11, 0.3)
+	return Vector2.ZERO
+
+
+func _dart(prop: Node3D, target: Vector3, flown: float, miss: bool) -> void:
+	if not prop.has_meta("from"):
+		prop.set_meta("from", prop.global_position)
+		prop.scale = prop.get_meta("grow")
+		prop.reparent(self)
+	var start: Vector3 = prop.get_meta("from")
+	var finish := start + (target - start) * 1.5 if miss else target
+	prop.global_position = start.lerp(finish, clampf(flown, 0.0, 1.0))
 
 
 ## One row is [delay, file]. Hit-only cues are left out of a miss.
@@ -1002,7 +1147,7 @@ func _attack_cues(title: String, body: String, hit: bool) -> Array:
 				return [[2.1, "SA_paradigm_shift.ogg"]]
 			return []
 		_:
-			var heard: Array = ProtoMoves.row(title).get("cues", [])
+			var heard: Array = _move_row(title).get("cues", [])
 			return heard.filter(func(cue: Array) -> bool: return hit or cue.size() < 3)
 
 
@@ -3440,6 +3585,9 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 			var row: Dictionary = item
 			var shown := _make(String(row["prop"]))
 			_seat(shown, cog, String(row["joint"]), row["pos"], row["hpr"], row["grow"])
+			shown.set_meta("prop", String(row["prop"]))
+			# Nothing is in his hands until its time comes.
+			shown.visible = false
 			if bool(row.get("thrown", false)):
 				thrown_name = shown.name
 			props.append(shown)
@@ -3451,6 +3599,18 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		cog.set_meta("chat_line", line)
 		cog.set_meta("chat_until", Time.get_ticks_msec() + int(length * 1000.0))
 		ToonSpeech.cog(line)
+	# He turns to whoever he is after, as Suit.headsUp does, and back again at the end.
+	var facing := cog.global_basis if _live(cog) else Basis.IDENTITY
+	var swivel := 0.0
+	if _live(cog) and victims.size() == 1:
+		var mark := _first_victim(victims, actor_of)
+		if mark != null:
+			var toward := mark.global_position - cog.global_position
+			toward.y = 0.0
+			var ahead := _forward(cog)
+			ahead.y = 0.0
+			if toward.length() > 0.5:
+				swivel = clampf(ahead.signed_angle_to(toward, Vector3.UP), -1.2, 1.2)
 	if _live(cog):
 		# His hands are full with whatever the attack uses.
 		cog.set_meta("stamp_away", true)
@@ -3459,6 +3619,9 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		if bool(lead.get("alarm", false)):
 			_once("overtime-alarm", elapsed, 0.0, "res://assets/audio/sfx/SZ_trolley_bell.ogg")
 		if _live(cog):
+			if swivel != 0.0:
+				var turned := smoothstep(0.0, 0.3, elapsed) * (1.0 - smoothstep(length - 0.35, length, elapsed))
+				cog.global_basis = facing.rotated(Vector3.UP, swivel * turned)
 			_react_one(cog, key, elapsed)
 		if (title == "Pound Key!" or title == "Hang Up!") and elapsed >= 1.54:
 			for shown in props:
@@ -3470,33 +3633,71 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 						turn = Vector3(-99.49, -35.27, 1.84)
 					_seat(shown, cog, "joint_Rhold", ear, turn, Vector3.ONE)
 					shown.set_meta("ear", true)
+				elif shown.name == "receiver" and elapsed >= (4.68 if title == "Pound Key!" else 4.61) and not shown.has_meta("hung"):
+					# He puts it back on the phone.
+					_seat(shown, cog, "joint_Lhold", Vector3(0.23, 0.17, -0.11), Vector3(5.939, 2.763, -177.591), Vector3.ONE)
+					shown.set_meta("hung", true)
 		var missed := true
 		for item in victims:
 			if item is Dictionary and bool((item as Dictionary).get("hit", false)):
 				missed = false
 		var flight := _throw_flight(title, body, missed)
-		for shown in props:
+		for index: int in props.size():
+			var shown := props[index]
+			var clock := _prop_clock(title, index, String(shown.get_meta("prop")), flight.x)
+			var seen := elapsed >= clock.x and (clock.z < 0.0 or elapsed < clock.z + 0.5)
 			if title == "Pick Pocket!":
-				shown.visible = not missed and elapsed >= 0.6 and elapsed < 1.65
-			elif title == "Tee Off!" and shown.name == "golf-ball":
-				shown.visible = elapsed >= 1.7
+				seen = seen and not missed
+			elif title == "Shred!" and index == 1:
+				seen = seen and elapsed < clock.z
 			elif title == "Cheesed Off!":
 				# It bursts into crumbs when it lands.
-				shown.visible = missed or elapsed < 3.6
-			elif thrown_name != "" and shown.name == thrown_name and ProtoMoves.has(title):
-				shown.visible = missed or elapsed < flight.x + flight.y
+				seen = seen and (missed or elapsed < 3.6)
+			elif thrown_name != "" and shown.name == thrown_name and missed:
+				seen = seen and elapsed < flight.x + flight.y
+			shown.visible = seen
+			var full: Vector3 = shown.get_meta("grow") if shown.has_meta("grow") else Vector3.ONE
+			var size := 1.0 if clock.y <= 0.0 else clampf((elapsed - clock.x) / clock.y, 0.01, 1.0)
+			if clock.z >= 0.0:
+				size *= clampf(1.0 - (elapsed - clock.z) / 0.5, 0.01, 1.0)
+			var dart := _dart_flight(title, index)
+			if dart.y > 0.0:
+				var mark := _first_victim(victims, actor_of)
+				if elapsed < dart.x or mark == null:
+					shown.scale = full * size
+				else:
+					_dart(shown, mark.global_position + Vector3(0.0, 2.4, 0.0), (elapsed - dart.x) / dart.y, missed)
+				shown.visible = seen and elapsed < dart.x + dart.y
+				continue
 			var flying := thrown_name != "" and shown.name == thrown_name and elapsed >= flight.x
 			if not flying:
-				var grow := Vector3.ONE
-				if shown.has_meta("grow"):
-					grow = shown.get_meta("grow")
-				var amount := 1.0 if elapsed >= 0.4 else lerpf(0.01, 1.0, elapsed / 0.4)
-				shown.scale = grow * amount
+				shown.scale = full * size
 			if flying:
 				var victim := _first_victim(victims, actor_of)
 				if victim != null:
-					_arc(shown, victim.global_position + Vector3(0.0, 2.4, 0.0), elapsed, flight.x, flight.y, missed)
-					var tumble := float(ProtoMoves.row(title).get("tumble", 0.0))
+					if title == "Pecking Order!":
+						# The birds are let go before they are any size at all.
+						shown.scale = full * size
+					var mark := victim.global_position + Vector3(0.0, 2.4, 0.0)
+					var after: Dictionary = _AFTER_HIT.get(title, {})
+					if after.has("over") and not missed:
+						mark = _head_spot(victim) + Vector3.UP * float(after["over"])
+					_arc(shown, mark, elapsed, flight.x, flight.y, missed)
+					if not missed and after.has("grow"):
+						var bigger := clampf((elapsed - flight.x) / flight.y, 0.0, 1.0)
+						if after.has("tip"):
+							# The can comes down over the Toon open end first, the sack flat side down.
+							if not shown.has_meta("held"):
+								shown.set_meta("held", shown.basis.get_rotation_quaternion())
+							var upright := Quaternion(Vector3.RIGHT, deg_to_rad(float(after["tip"]) - 90.0))
+							shown.basis = Basis((shown.get_meta("held") as Quaternion).slerp(upright, bigger))
+						shown.scale = (shown.get_meta("grown") as Vector3) * Vector3.ONE.lerp(after["grow"], bigger)
+					if not missed and elapsed >= flight.x + flight.y:
+						var back := cog.global_position - victim.global_position
+						back.y = 0.0
+						_after_hit(shown, title, elapsed - flight.x - flight.y, mark, back.normalized())
+						continue
+					var tumble := float(_move_row(title).get("tumble", 0.0))
 					if tumble != 0.0:
 						var toward := victim.global_position - cog.global_position
 						_face_along(shown, toward, (elapsed - flight.x) * tumble * TAU)
@@ -3545,6 +3746,8 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 	_end_suit_fx(fx)
 	if is_instance_valid(cog):
 		cog.remove_meta("stamp_away")
+		if swivel != 0.0:
+			cog.global_basis = facing
 	if _live(cog):
 		cog.set_meta("chat_line", "")
 		cog.set_meta("chat_until", 0)
@@ -3557,7 +3760,7 @@ const _SPARKLE := "res://assets/effects/fireworks/tt_t_efx_ext_particleSparkle.p
 ## MovieSuitAttacks particle intervals, the storm cloud, and the scale bounces.
 func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, victims: Array, actor_of: Callable) -> Dictionary:
 	var fx := {"sprays": [], "free": [], "actors": [], "hit": false, "title": title}
-	if cog == null or _attack_span(title, body) <= 0.0:
+	if cog == null:
 		return fx
 	var struck := false
 	for item in victims:
@@ -3575,24 +3778,12 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 	match title:
 		"Brain Storm!":
 			_storm_cloud(fx, cog, tall, 1.2, 2.2)
-			_cloud_card(fx, "brainstorm-box", Color(0.65, 0.79, 0.93, 0.85), 0.0, 2.2, 0.6, 18)
-			_cloud_card(fx, "brainstorm-env", Color(0.65, 0.79, 0.93, 0.85), 0.5, 1.7, 0.5, 18)
-			_cloud_card(fx, "brainstorm-track", Color(0.65, 0.79, 0.93, 0.85), 1.0, 1.2, 0.45, 18)
+			_cloud_card(fx, "brainstorm-box", snow, 0.0, 2.2, 1.3, 7)
+			_cloud_card(fx, "brainstorm-env", yellow, 0.5, 1.7, 1.3, 7)
+			_cloud_card(fx, "brainstorm-track", Color(0.65, 0.85, 1.0, 1.0), 1.0, 1.2, 1.2, 7)
 		"Freeze Assets!":
 			_storm_cloud(fx, cog, tall, 0.2, 2.1)
 			_cloud_card(fx, "snow-particle", snow, 0.0, 2.1, 0.08, 40)
-		"Buzz Word!":
-			var delay := 1.3 if body == "b" else 4.0
-			var span := 2.0 if body == "b" else 2.2
-			var mouth := Vector3(0.0, 3.0, -2.0)
-			if code == "m":
-				mouth = Vector3(0.0, tall - 2.5, -2.8)
-			elif code == "mm":
-				mouth = Vector3(0.0, tall - 0.8, -2.1)
-			var words: PackedStringArray = ["buzzwords-crash", "buzzwords-inc", "buzzwords-main", "buzzwords-over", "buzzwords-syn"]
-			for word in words:
-				var ink := Color(1, 0.94, 0.02, 1) if randf() > 0.5 else Color(0, 0, 0, 1)
-				_suit_card(fx, cog, word, ink, mouth, 8.0, 1.0, 7, 0.3, delay, span, 18.0, Vector3(0, 0, -1), 0.0)
 		"Demotion!":
 			_suit_card(fx, cog, "snow-particle", snow, Vector3(0, 3, -4), 6.0, 0.8, 40, 0.08, 0.7, 1.1, 25.0, Vector3(0, 0, -1), -2.0)
 			if struck and toon != null:
@@ -3602,19 +3793,8 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 			_suit_card(fx, cog, "snow-particle", yellow, Vector3(0, 3.4, -2.9), 7.0, 1.3, 50, 0.08, 1.0, 1.28, 22.0, Vector3(0, 0, -1), -2.0)
 			if struck and toon != null:
 				_suit_card(fx, toon, "snow-particle", yellow, Vector3(0, 1.6, 0), 1.0, 0.3, 40, 0.06, 2.1, 1.9, 180.0, Vector3.UP, 0.0)
-		"Legalese!":
-			var pages: PackedStringArray = ["legalese-hc", "legalese-qpq", "legalese-vd"]
-			for index in pages.size():
-				_suit_card(fx, cog, pages[index], Color(0.4, 0, 0, 1), Vector3(0, 3, -2), 7.0, 1.15, 8, 0.8, 1.3 + float(index) * 0.8, 1.15, 16.0, Vector3(0, 0, -1), -1.0)
 		"Re-Org!":
 			_suit_card(fx, cog, "snow-particle", red, Vector3(0, 2.7, -5.7), 6.0, 0.8, 40, 0.05, 1.0, 1.9, 30.0, Vector3(0, 0, -1), 0.0)
-		"Schmooze!":
-			var lines: PackedStringArray = ["schmooze-genius", "schmooze-instant", "schmooze-master", "schmooze-viz"]
-			for index in lines.size():
-				var blue := Color(0, 0, 1, 1)
-				var at := 1.3 + float(index) * 0.65
-				_suit_card(fx, cog, lines[index], blue, Vector3(0, 4, -3), 5.0, 0.8, 6, 0.7, at, 0.8, 12.0, Vector3(0, 0, -1), 0.0)
-				_suit_card(fx, cog, lines[index], blue, Vector3(0, 3.3, -6.6), 5.0, 1.0, 6, 0.7, at + 0.7, 1.0, 12.0, Vector3(0, 0, -1), 0.0)
 		"Spin!":
 			_suit_card(fx, cog, "snow-particle", red, Vector3(0, 3.2, -6.5), 6.0, 1.2, 36, 0.05, 1.0, 1.9, 28.0, Vector3(0, 0, -1), 0.0)
 			if struck and toon != null:
@@ -3648,8 +3828,8 @@ func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, vict
 			if toon != null:
 				_suit_card(fx, toon, "", gold, Vector3(0, 7.5, 0), 2.3, 1.2, 24, 0.14, 1.5, 2.5, 20.0, Vector3.DOWN, -4.0)
 		_:
-			if ProtoMoves.has(title):
-				_begin_proto_fx(fx, title, cog, tall, victims, actor_of)
+			if not _move_row(title).is_empty():
+				_begin_proto_fx(fx, _move_row(title, body), cog, tall, victims, actor_of)
 	return fx
 
 
@@ -3808,15 +3988,53 @@ func _apply_body_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Ca
 			_scale_heads(fx, actor, factor)
 		elif title == "Side Effects!":
 			_tint_toon(fx, actor, _ramp(elapsed, [[2.2, 0.0], [2.6, 0.85], [4.2, 0.85], [5.2, 0.0]], 0.0), Color(0.4, 0.95, 0.3))
-		elif ProtoMoves.row(title).has("tint"):
-			var dye: Array = ProtoMoves.row(title)["tint"]
+		var move: Dictionary = fx.get("proto", {})
+		if move.has("tint"):
+			var dye: Array = move["tint"]
 			_tint_toon(fx, actor, _ramp(elapsed, dye[1], 0.0), dye[0])
+		if move.has("squash"):
+			var flat := _ramp(elapsed, move["squash"], 1.0)
+			var wide := 1.0 + (1.0 - flat) * 0.9
+			# A Toon's own axes are Panda's, with Z up.
+			actor.scale = _saved_scale(fx, actor) * Vector3(wide, wide, flat)
+		if move.has("erase"):
+			_erase_toon(fx, actor, elapsed, move["erase"])
+		if move.has("lift"):
+			_lift_toon(fx, actor, elapsed, move)
 		elif title == "Spin!" or title == "Rat Race!":
 			var yaw := _ramp(elapsed, [[2.6, 0.0], [3.3, -10.0], [3.8, -30.0], [4.0, -60.0], [4.7, -700.0], [5.7, -1310.0], [6.1, 0.0]], 0.0)
 			var base: Basis = _saved_basis(fx, actor)
 			actor.global_basis = base.rotated(Vector3.UP, deg_to_rad(yaw))
 		elif title == "Re-Org!":
 			_reorg_head(fx, actor, elapsed)
+
+
+## Paradigm Shift! The toon floats up, shakes, and is dropped.
+func _lift_toon(fx: Dictionary, actor: ToonActor, elapsed: float, move: Dictionary) -> void:
+	var lifted: Dictionary = fx.get_or_add("lifted", {})
+	var ground: Vector3 = lifted.get_or_add(actor, actor.global_position)
+	var spot := ground + Vector3.UP * _ramp(elapsed, move["lift"], 0.0)
+	var wobble: Array = move["wobble"]
+	if elapsed >= float(wobble[0]) and elapsed < float(wobble[1]):
+		spot += _forward(fx["cog"]) * sin(elapsed * TAU * 16.0) * float(wobble[2])
+	actor.global_position = spot
+
+
+## Rub Out! The head goes first, then the body, then the legs, and then all of it is back.
+func _erase_toon(fx: Dictionary, actor: ToonActor, elapsed: float, times: Array) -> void:
+	var erased: Dictionary = fx.get_or_add("erased", {})
+	if not erased.has(actor):
+		var parts: Array = []
+		for node: Node in actor.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			if not mesh.visible or mesh.name == &"drop_shadow":
+				continue
+			var home := String(actor.get_path_to(mesh)).to_lower()
+			parts.append([mesh, 0 if home.contains("def_head") else (1 if home.contains("joint_hips") else 2)])
+		erased[actor] = parts
+	for part: Array in erased[actor]:
+		if is_instance_valid(part[0]):
+			(part[0] as MeshInstance3D).visible = elapsed < float(times[part[1]]) or elapsed >= float(times[3])
 
 
 ## The toon's own colors slide to another color and back. The body poses in its
@@ -3851,8 +4069,7 @@ func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -
 
 ## The Protobot attacks in proto_moves.gd. Card heights on the cog are a share of
 ## how tall it is, so one row fits every size.
-func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
-	var move := ProtoMoves.row(title)
+func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
 	fx["proto"] = move
 	if bool(cog.get("is_skelecog")):
 		# The robot is not as tall as the suit it came out of.
@@ -3907,10 +4124,16 @@ func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, vi
 	for item in move.get("stage", []):
 		var spot: Dictionary = item
 		var hosts: Array = [null]
-		if spot["on"] != "path":
+		if spot["on"] != "path" and spot["on"] != "hand":
 			hosts = struck if bool(spot.get("hit", false)) else everyone
 		for host: ToonActor in hosts:
-			var node := _stage_card(String(spot["card"])) if spot.has("card") else _make(String(spot["prop"]))
+			var node: Node3D
+			if spot.has("card"):
+				node = _stage_card(String(spot["card"]))
+			elif spot.has("mesh"):
+				node = _tape_band()
+			else:
+				node = _make(String(spot["prop"]))
 			node.visible = false
 			if spot.has("color"):
 				_paint_clear(node, spot["color"])
@@ -3920,6 +4143,30 @@ func _begin_proto_fx(fx: Dictionary, title: String, cog: Node3D, tall: float, vi
 	fx["stage"] = stage
 	if move.has("dark"):
 		fx["dark"] = _dark_room(fx, everyone)
+
+
+## One loop of red tape, a little loose, with an end sticking out.
+func _tape_band() -> Node3D:
+	var wrap := Node3D.new()
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_color = Color(0.86, 0.08, 0.1)
+	var band := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.04
+	tube.height = 0.42
+	tube.cap_top = false
+	tube.cap_bottom = false
+	band.mesh = tube
+	band.material_override = paint
+	band.rotation_degrees = Vector3(6.0, randf_range(0.0, 360.0), 0.0)
+	wrap.add_child(band)
+	add_child(wrap)
+	wrap.set_meta("gag_owner", _make_owner)
+	_spawned.append(wrap)
+	return wrap
 
 
 ## A toon's own axes are Panda's, with Z up. Cards fall and rise along Y, so they
@@ -4072,6 +4319,10 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 		var head := _joint(cog, "joint_head")
 		if head != null:
 			muzzle = head.global_position
+		if spot.has("hand"):
+			var palm := _joint(cog, String(spot["hand"]))
+			if palm != null:
+				muzzle = palm.global_position
 		muzzle += side * at.x + Vector3.UP * at.y + ahead * at.z
 		if spot["on"] == "shot":
 			muzzle = row.get_or_add("muzzle", muzzle)
@@ -4113,10 +4364,17 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 					node.rotate_object_local(Vector3.BACK, floorf(elapsed * 18.0) * 2.1)
 					node.visible = fmod(elapsed, 0.14) < 0.1
 			"shot":
-				var goal := toon.global_position + Vector3.UP * 2.5
+				var aim_at: Vector3 = spot.get("aim", Vector3(0.0, 2.5, 0.0))
+				var goal := toon.global_position + side * aim_at.x + Vector3.UP * aim_at.y - ahead * aim_at.z
 				var flown := (elapsed - begin) / (float(spot["until"]) - begin)
 				node.global_position = muzzle + (goal - muzzle) * flown
-				_face_along(node, ahead, flown * float(spot.get("tumble", 0.0)) * TAU)
+				if spot.has("card"):
+					_face_viewer(node, size)
+				else:
+					_face_along(node, ahead, flown * float(spot.get("tumble", 0.0)) * TAU)
+			"hand":
+				node.global_position = muzzle
+				_face_viewer(node, size)
 			"print":
 				# Feet toward the toon. It swings up on them.
 				var flat := -ahead
@@ -4141,6 +4399,13 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 				node.global_position = cog.global_position.lerp(middle, _ramp(elapsed, spot["along"], float(spot["along"][0][1]))) + Vector3.UP * float(spot["rise"])
 				_face_along(node, ahead, 0.0)
 				node.scale = Vector3(float(spot.get("wide", size)), size, size)
+
+
+func _face_viewer(node: Node3D, size: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		node.look_at(camera.global_position, Vector3.UP, true)
+	node.scale = Vector3.ONE * size
 
 
 ## Laser Printer draws just in front of the toon, a little off the floor.
@@ -4264,6 +4529,14 @@ func _end_suit_fx(fx: Dictionary) -> void:
 		for item in rows:
 			var row: Dictionary = item
 			(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
+	for parts: Array in (fx.get("erased", {}) as Dictionary).values():
+		for part: Array in parts:
+			if is_instance_valid(part[0]):
+				(part[0] as MeshInstance3D).visible = true
+	var lifted: Dictionary = fx.get("lifted", {})
+	for actor: Variant in lifted:
+		if is_instance_valid(actor):
+			(actor as Node3D).global_position = lifted[actor]
 	var shaken: Variant = fx.get("camera")
 	if shaken is Camera3D and is_instance_valid(shaken):
 		(shaken as Camera3D).v_offset = 0.0
@@ -5862,7 +6135,28 @@ func _make(prop_name: String) -> Node3D:
 		return wrap
 	var model := packed.instantiate()
 	wrap.add_child(model)
+	if prop_name == "rake-react":
+		_paint_like(model, "rake")
 	return wrap
+
+
+## The rake left by the Cog came without its pictures. It is the same rake that was
+## thrown, so it borrows that one's paint.
+func _paint_like(model: Node, prop_name: String) -> void:
+	var packed := load(_PROPS + prop_name + ".glb") as PackedScene
+	if packed == null:
+		return
+	var other := packed.instantiate()
+	var paints: Array[Material] = []
+	for node: Node in other.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for surface: int in mesh.get_surface_count():
+			paints.append(mesh.surface_get_material(surface))
+	other.free()
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var bare := node as MeshInstance3D
+		for surface: int in mini(bare.mesh.get_surface_count(), paints.size()):
+			bare.set_surface_override_material(surface, paints[surface])
 
 
 func _instrument_seat(level: int) -> Dictionary:
@@ -5940,15 +6234,26 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 				return [_prop_row("rollodex", left, Vector3(0.12, 0.24, 0.01), Vector3(99.032, 5.973, -179.839), Vector3(0.91, 0.91, 0.91), false)]
 			return [_prop_row("rollodex", left, Vector3(-0.51, -0.03, -0.1), Vector3(89.673, 2.166, 177.786), Vector3(1.2, 1.2, 1.2), false)]
 		"Evil Eye!":
-			return [_prop_row("evil-eye", "Suit", Vector3(-0.4, 3.65, 5.01), Vector3(-155.0, -20.0, 0.0), Vector3(11.0, 11.0, 11.0), false)]
+			var gaze := Vector3(-0.4, 3.65, 5.01)
+			if code == "cr":
+				gaze = Vector3(-0.46, 4.85, 5.28)
+			elif code == "le":
+				gaze = Vector3(-0.64, 4.45, 5.91)
+			return [_prop_row("evil-eye", "Suit", gaze, Vector3(-155.0, -20.0, 0.0), Vector3(11.0, 11.0, 11.0), false)]
 		"Watercooler!":
 			return [_prop_row("watercooler", left, Vector3(0.48, 0.11, -0.92), Vector3(20.403, 33.158, 69.511), Vector3(1.15, 1.15, 1.15), false)]
 		"Glower Power!":
-			return [
-				_prop_row("dagger", "Suit", Vector3(0.4, 3.8, 3.7), Vector3.ZERO, Vector3(0.4, 0.4, 0.4), false),
-				_prop_row("dagger", "Suit", Vector3(-0.4, 3.8, 3.7), Vector3.ZERO, Vector3(0.4, 0.4, 0.4), false),
-			]
-		"Audit!", "Calculate!", "Tabulate!", "Crunch!":
+			var eyes := Vector3(0.4, 3.8, 3.7)
+			if code == "hh":
+				eyes = Vector3(0.3, 4.3, 5.3)
+			elif code == "tbc":
+				eyes = Vector3(0.6, 4.5, 6.0)
+			var knives: Array = []
+			for _pair: int in 3:
+				for side: float in [1.0, -1.0]:
+					knives.append(_prop_row("dagger", "Suit", Vector3(eyes.x * side, eyes.y, eyes.z), Vector3.ZERO, Vector3(0.4, 0.4, 0.4), false))
+			return knives
+		"Audit!", "Calculate!", "Tabulate!":
 			return [_prop_row("calculator", left, Vector3(0.35, 0.52, 0.03), Vector3(1.352, -6.518, -6.045), Vector3(1.0, 1.37, 1.31), false)]
 		"Clip On Tie!":
 			return [_prop_row("clip-on-tie", right, Vector3(0.66, 0.51, 0.28), Vector3(-69.652, -17.199, 67.96), one, true)]
@@ -5981,8 +6286,6 @@ func _attack_rows(title: String, body: String, code: String) -> Array:
 			return [_prop_row("teeth", right, Vector3(-0.05, 0.41, -0.54), Vector3(4.465, -3.563, 51.479), Vector3(3.0, 3.0, 3.0), true)]
 		"Eviction Notice!", "Restraining Order!":
 			return [_prop_row("shredder-paper", right, Vector3(-0.04, 0.15, -1.38), Vector3(10.584, -11.945, 18.316), one, true)]
-		"Pecking Order!":
-			return [_prop_row("bird", right, Vector3.ZERO, Vector3.ZERO, Vector3(9.0, 9.0, 9.0), true)]
 		"Cigar Smoke!":
 			return [_prop_row("cigar", right, Vector3.ZERO, Vector3.ZERO, one, false)]
 		"Throw Book!":
@@ -6022,6 +6325,13 @@ func _seat(prop: Node3D, host: Node, joint_name: String, pos: Vector3, hpr: Vect
 	prop.reparent(joint, false)
 	prop.position = pos
 	prop.basis = _panda_hpr(hpr.x, hpr.y, hpr.z)
+	if joint_name == "Suit" and prop.is_inside_tree():
+		# These are placed from where the Cog stands: to his right, ahead of him and up.
+		var body := host as Node3D
+		var ahead := _forward(body).normalized()
+		var side := ahead.cross(Vector3.UP)
+		prop.global_position = body.global_position + (side * pos.x + ahead * pos.y + Vector3.UP * pos.z) * body.global_basis.get_scale().y
+		prop.global_basis = Basis(side, ahead, Vector3.UP) * _panda_hpr(hpr.x, hpr.y, hpr.z)
 	prop.scale = Vector3(0.01, 0.01, 0.01)
 	prop.set_meta("grow", grow)
 

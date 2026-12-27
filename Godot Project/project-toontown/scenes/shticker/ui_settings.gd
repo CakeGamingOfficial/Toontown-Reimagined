@@ -10,6 +10,15 @@ const _TASK_GREEN := Color(0.275, 0.65, 0.31)
 static var _tracker := true
 static var _discord := true
 static var _gag_across := false
+## The battle screens: the original full gag page, that page redrawn, the bar along the
+## bottom, and the bright tray that followed it.
+const LOOK_CLASSIC := 0
+const LOOK_NEW_CLASSIC := 1
+const LOOK_MINIMAL := 2
+const LOOK_NEW := 3
+const LOOK_NAMES: PackedStringArray = ["Classic", "New Classic", "Minimal", "New Minimal"]
+static var _look := LOOK_NEW
+static var _tips := true
 static var _gag_lock := true
 static var _run := false
 static var _cog_cards := true
@@ -19,6 +28,35 @@ static var _done := 1
 static var _progress_hex := ""
 static var _done_hex := ""
 static var _loaded := false
+## How far each piece of the screen was dragged from its usual place, in window sizes.
+static var _spots: Dictionary = {}
+## True while the pieces are being moved, so all of them stay in view.
+static var moving := false
+
+
+## Where a piece goes: its usual place plus how far it was dragged, kept inside the window.
+static func moved(id: String, home: Vector2, size: Vector2, view: Vector2) -> Vector2:
+	_ensure()
+	if not _spots.has(id):
+		return home
+	var at := home + (_spots[id] as Vector2) * view
+	return at.clamp(Vector2.ZERO, (view - size).max(Vector2.ZERO))
+
+
+static func push_spot(id: String, by: Vector2) -> void:
+	_ensure()
+	_spots[id] = (_spots.get(id, Vector2.ZERO) as Vector2) + by
+
+
+static func save_spots() -> void:
+	_ensure()
+	_write()
+
+
+static func clear_spots() -> void:
+	_ensure()
+	_spots.clear()
+	_write()
 
 
 static func tracker_on() -> bool:
@@ -58,6 +96,34 @@ static func set_gag_rows_across(across: bool) -> void:
 	if _gag_across == across:
 		return
 	_gag_across = across
+	_write()
+
+
+## The strip on the bright battle screens that lines up this round's gags.
+static func gag_tips_on() -> bool:
+	_ensure()
+	return _tips
+
+
+static func set_gag_tips_on(on: bool) -> void:
+	_ensure()
+	_tips = on
+	_write()
+
+
+static func battle_look() -> int:
+	_ensure()
+	return _look
+
+
+## The two bright screens paint their own cards.
+static func painted_look() -> bool:
+	return battle_look() == LOOK_NEW or battle_look() == LOOK_NEW_CLASSIC
+
+
+static func set_battle_look(look: int) -> void:
+	_ensure()
+	_look = posmod(look, LOOK_NAMES.size())
 	_write()
 
 
@@ -261,6 +327,8 @@ static func _read() -> void:
 	_tracker = true
 	_discord = true
 	_gag_across = false
+	_look = LOOK_NEW
+	_tips = true
 	_gag_lock = true
 	_run = false
 	_cog_cards = true
@@ -269,6 +337,7 @@ static func _read() -> void:
 	_done = 1
 	_progress_hex = ""
 	_done_hex = ""
+	_spots.clear()
 	if not _SAFE.has(_PATH):
 		return
 	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
@@ -278,6 +347,8 @@ static func _read() -> void:
 	_tracker = bool(page.get("tracker", true))
 	_discord = bool(page.get("discord", true))
 	_gag_across = bool(page.get("gag_across", false))
+	_look = clampi(int(page.get("battle_look", LOOK_NEW)), 0, LOOK_NAMES.size() - 1)
+	_tips = bool(page.get("gag_tips", true))
 	_gag_lock = bool(page.get("gag_lock", true))
 	_run = bool(page.get("run", false))
 	_cog_cards = bool(page.get("cog_cards", true))
@@ -286,6 +357,12 @@ static func _read() -> void:
 	_done = clampi(int(page.get("done", 1)), 0, count() - 1)
 	_progress_hex = _clean_hex(String(page.get("progress_hex", "")))
 	_done_hex = _clean_hex(String(page.get("done_hex", "")))
+	var spots: Variant = page.get("spots", {})
+	if typeof(spots) == TYPE_DICTIONARY:
+		for id: String in spots:
+			var pair: Variant = spots[id]
+			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
+				_spots[id] = Vector2(float(pair[0]), float(pair[1])).clampf(-1.0, 1.0)
 
 
 static func _hex_of(which: String) -> String:
@@ -307,10 +384,16 @@ static func _clean_hex(text: String) -> String:
 
 
 static func _write() -> void:
+	var spots := {}
+	for id: String in _spots:
+		var spot: Vector2 = _spots[id]
+		spots[id] = [spot.x, spot.y]
 	var page := {
 		"tracker": _tracker,
 		"discord": _discord,
 		"gag_across": _gag_across,
+		"battle_look": _look,
+		"gag_tips": _tips,
 		"gag_lock": _gag_lock,
 		"run": _run,
 		"cog_cards": _cog_cards,
@@ -319,5 +402,6 @@ static func _write() -> void:
 		"done": _done,
 		"progress_hex": _progress_hex,
 		"done_hex": _done_hex,
+		"spots": spots,
 	}
 	_SAFE.write(_PATH, JSON.stringify(page))

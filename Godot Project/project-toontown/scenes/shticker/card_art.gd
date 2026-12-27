@@ -1,0 +1,73 @@
+extends RefCounted
+
+## The shared drawing for the bright cards on the screen and in the book: rounded glossy
+## boxes, gold medals, tube bars, and words that shrink to fit. Call these from a _draw.
+
+const PAPER := Color(1.0, 0.98, 0.88)
+const INK := Color(0.16, 0.12, 0.3)
+const GOLD := Color(1.0, 0.8, 0.15)
+
+
+static func blob(on: CanvasItem, area: Rect2, bend: float, top: Color, bottom: Color) -> void:
+	var by := clampf(bend, 0.5, minf(area.size.x, area.size.y) * 0.49)
+	var hubs: Array[Vector2] = [area.position + Vector2(by, by), Vector2(area.end.x - by, area.position.y + by), area.end - Vector2(by, by), Vector2(area.position.x + by, area.end.y - by)]
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	for corner: int in 4:
+		for step: int in 9:
+			var point := hubs[corner] + Vector2.LEFT.rotated((corner + step / 8.0) * PI * 0.5) * by
+			points.append(point)
+			colors.append(top.lerp(bottom, (point.y - area.position.y) / maxf(area.size.y, 0.01)))
+	on.draw_polygon(points, colors)
+
+
+## A card with a drop shadow, a thick edge in its color, and a paper middle.
+static func card(on: CanvasItem, area: Rect2, bend: float, tint: Color, edge: float) -> void:
+	var shade := Color(0.0, 0.0, 0.0, 0.3)
+	blob(on, Rect2(area.position + Vector2(edge * 0.6, edge * 1.2), area.size), bend, shade, shade)
+	blob(on, area, bend, tint.lightened(0.3), tint.darkened(0.25))
+	blob(on, area.grow(-edge), bend - edge, Color.WHITE, PAPER.lerp(tint, 0.18))
+
+
+static func medal(on: CanvasItem, hub: Vector2, radius: float, tint: Color, picture: Texture2D = null) -> void:
+	on.draw_circle(hub + Vector2(radius * 0.04, radius * 0.1), radius * 1.04, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
+	on.draw_circle(hub, radius, GOLD.darkened(0.15), true, -1.0, true)
+	on.draw_circle(hub - Vector2(0.0, radius * 0.06), radius * 0.9, GOLD.lightened(0.35), true, -1.0, true)
+	on.draw_circle(hub, radius * 0.77, tint.darkened(0.3), true, -1.0, true)
+	if picture != null:
+		var side := radius * 1.24
+		on.draw_texture_rect(picture, Rect2(hub - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)
+
+
+## Solid for what is done, and candy stripes for what is on the way.
+static func bar(on: CanvasItem, tube: Rect2, full: float, more: float, tint: Color) -> void:
+	var bend := tube.size.y * 0.5
+	blob(on, tube.grow(bend * 0.3), bend * 1.3, INK, INK)
+	blob(on, tube, bend, Color(0.72, 0.72, 0.78), Color(0.9, 0.9, 0.94))
+	var solid := clampf(full, 0.0, 1.0)
+	var end := clampf(full + more, 0.0, 1.0)
+	if end > solid:
+		var stripes := Rect2(tube.position, Vector2(maxf(tube.size.x * end, tube.size.y), tube.size.y))
+		blob(on, stripes, bend, GOLD.lightened(0.3), GOLD)
+		var x := tube.position.x + tube.size.x * solid + bend * 0.7
+		while x < stripes.end.x - bend:
+			on.draw_line(Vector2(x + bend * 0.45, tube.position.y + bend * 0.3), Vector2(x - bend * 0.25, tube.end.y - bend * 0.3), Color(1.0, 0.5, 0.1), bend * 0.4, true)
+			x += bend * 1.05
+	if solid > 0.0:
+		var part := Rect2(tube.position, Vector2(maxf(tube.size.x * solid, tube.size.y), tube.size.y))
+		blob(on, part, bend, tint.lightened(0.4), tint)
+		var shine := Color(1.0, 1.0, 1.0, 0.6)
+		blob(on, Rect2(part.position + Vector2(bend * 0.7, bend * 0.3), Vector2(maxf(part.size.x - bend * 1.4, bend * 0.6), bend * 0.45)), bend * 0.22, shine, shine)
+
+
+## `side` is 0 to start the words at the point, 0.5 to center them on it.
+static func write(on: CanvasItem, words: String, at: Vector2, px: int, room: float, ink: Color, edge := Color.TRANSPARENT, edge_px := 0, side := 0.5, face: Font = null) -> void:
+	var font := ToonGui.font() if face == null else face
+	var size := px
+	while size > 7 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var spot := Vector2(at.x - wide * side, at.y + (font.get_ascent(size) - font.get_descent(size)) * 0.5)
+	if edge_px > 0:
+		on.draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge_px, edge)
+	on.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)

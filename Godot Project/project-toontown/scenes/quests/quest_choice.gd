@@ -1,24 +1,21 @@
 class_name QuestChoice
 extends Control
 
-## QuestChoiceGui. A tall dialog on the left holds one, two, or three quest
+## A tall card on the left holds one, two, or three quest
 ## posters. Each poster has Choose. Cancel, or the 20 second timer, picks none.
 
 signal chosen(quest_id: int)
 
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _UP := preload("res://assets/toons/gui/QuitBtn_UP.png")
-const _DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
-const _HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
+const _ART := preload("res://scenes/shticker/card_art.gd")
 ## ToontownTimer.getImage is phase_3.5 clock_gui alarm_clock. QuestChoiceGui scales it to 0.3.
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
-const _CLOCK_SCALE := 0.3
+const _CLOCK_SCALE := 0.26
 const _CLOCK_W := 0.7417 * _CLOCK_SCALE
 const _CLOCK_H := 0.7292 * _CLOCK_SCALE
 const _TIMEOUT := 20.0
 
 var _tasks: Array[Dictionary] = []
-var _dialog: TextureRect
+var _dialog: Control
 var _posters: Array[QuestPoster] = []
 var _chooses: Array[TextureButton] = []
 var _captions: Array[Label] = []
@@ -35,14 +32,9 @@ var _sent := false
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	z_index = 30
-	_dialog = TextureRect.new()
-	_dialog.texture = _DIALOG
-	_dialog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_dialog.stretch_mode = TextureRect.STRETCH_SCALE
+	_dialog = Control.new()
 	_dialog.mouse_filter = MOUSE_FILTER_IGNORE
-	# QuestChoiceGui rolls the dialog onto its side and tints it brown.
-	_dialog.rotation_degrees = -90.0
-	_dialog.modulate = Color(0.8, 0.6, 0.4, 1.0)
+	_dialog.draw.connect(_draw_dialog)
 	add_child(_dialog)
 	_cancel = _pill()
 	_cancel.pressed.connect(_pick.bind(0))
@@ -122,36 +114,28 @@ func _layout() -> void:
 	position = Vector2.ZERO
 	size = view
 	var count := _posters.size()
-	var tall := 1.0
-	var poster_scale := 1.0
-	var spots := [0.1]
-	var cancel_z := -0.375
-	var timer_z := -0.35
-	if count == 2:
-		tall = 1.5
-		spots = [-0.2, 0.4]
-		cancel_z = -0.625
-		timer_z = -0.6
-	elif count >= 3:
-		tall = 1.85
-		poster_scale = 0.95
-		spots = [-0.4, 0.125, 0.65]
-		cancel_z = -0.8
-		timer_z = -0.775
-	# The rotated dialog's visible size is 0.9 wide and `tall` high, at x -0.85.
-	ToonGui.place(_dialog, view, -0.85, 0.0, tall, 0.9)
+	# From the top down: the title, the posters, then the clock and Cancel.
+	var poster_scale := 0.86 if count >= 3 else 1.0
 	var card_w := 0.8 * poster_scale
 	var card_h := 0.58 * poster_scale
+	var tall := 0.2 + count * (card_h + 0.025) + 0.2
+	var top := tall * 0.5
+	ToonGui.place(_dialog, view, -0.85, 0.0, 0.9, tall)
+	_dialog.queue_redraw()
 	for index in count:
-		ToonGui.place(_posters[index], view, -0.85, spots[index], card_w, card_h)
+		var z := top - 0.18 - card_h * 0.5 - index * (card_h + 0.025)
+		ToonGui.place(_posters[index], view, -0.85, z, card_w, card_h)
 		_posters[index].layout(_posters[index].size)
-		# Choose sits on the poster's upper right. The button itself is scaled 0.65.
-		var button_w := 0.425 * 0.7 * 0.65 * poster_scale
-		var button_h := 0.1083 * 0.65 * poster_scale
-		ToonGui.place(_chooses[index], view, -0.85 + 0.285 * poster_scale, spots[index] + 0.245 * poster_scale, button_w, button_h)
-		_place_ink(_captions[index], view, -0.85 + 0.285 * poster_scale, spots[index] + 0.245 * poster_scale - 0.02, 0.06 * 0.65)
-	ToonGui.place(_cancel, view, -0.7, cancel_z, 0.425 * 0.7, 0.1083)
-	_place_ink(_cancel_caption, view, -0.7, cancel_z - 0.02, 0.06)
+		# Choose sits at the right end of the poster's band.
+		var spot := Vector2(-0.85 + 0.27 * poster_scale, z + 0.221 * poster_scale)
+		ToonGui.place(_chooses[index], view, spot.x, spot.y, 0.21 * poster_scale, 0.078 * poster_scale)
+		ToonGui.pill_fit(_chooses[index])
+		_place_ink(_captions[index], view, spot.x, spot.y, 0.048 * poster_scale)
+	var foot := -top + 0.125
+	ToonGui.place(_cancel, view, -0.7, foot, 0.32, 0.105)
+	ToonGui.pill_fit(_cancel)
+	_place_ink(_cancel_caption, view, -0.7, foot, 0.06)
+	var timer_z := foot
 	# The clock is parented to the choice frame, so its screen spot is (-0.85, 0) plus the timer pos.
 	_timer_z = timer_z
 	ToonGui.place(_clock, view, -1.05, timer_z, _CLOCK_W, _CLOCK_H)
@@ -161,11 +145,7 @@ func _layout() -> void:
 
 func _pill() -> TextureButton:
 	var button := TextureButton.new()
-	button.texture_normal = _UP
-	button.texture_pressed = _DOWN
-	button.texture_hover = _HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
+	ToonGui.pill_art(button)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	add_child(button)
@@ -186,6 +166,16 @@ func _place_ink(label: Label, view: Vector2, x: float, z: float, text_scale: flo
 	var px := maxi(int(round(text_scale * view.y * 0.5)), 10)
 	ToonGui.style_label(label, Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
 	ToonGui.place(label, view, x, z, text_scale * 8.0, text_scale * 1.6)
+
+
+func _draw_dialog() -> void:
+	var unit := _dialog.size.x
+	var area := Rect2(Vector2.ZERO, _dialog.size)
+	_ART.card(_dialog, area, unit * 0.08, Color(0.2, 0.55, 0.95), unit * 0.022)
+	var band := Rect2(unit * 0.09, unit * 0.045, unit * 0.82, unit * 0.115)
+	_ART.blob(_dialog, band.grow(unit * 0.006), unit * 0.05, _ART.INK, _ART.INK)
+	_ART.blob(_dialog, band, unit * 0.045, _ART.GOLD.lightened(0.3), Color(1.0, 0.6, 0.12))
+	_ART.write(_dialog, "Choose a ToonTask!", band.get_center(), int(unit * 0.072), band.size.x * 0.92, Color.WHITE, _ART.INK, int(unit * 0.022), 0.5, ToonGui.sign_font())
 
 
 func _paint_timer(whole: int) -> void:

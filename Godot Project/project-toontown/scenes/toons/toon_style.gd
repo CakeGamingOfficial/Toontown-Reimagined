@@ -155,6 +155,8 @@ var sleeve_map := ""
 var bottom_map := ""
 ## Stable id for this toon, the stand-in for a distributed doId.
 var av_id := 0
+## Pick a Toon says the name was approved until the toon is played.
+var name_seen := false
 
 
 func display_name() -> String:
@@ -379,6 +381,7 @@ func to_dict() -> Dictionary:
 		"sleeve_map": sleeve_map,
 		"bottom_map": bottom_map,
 		"av_id": av_id,
+		"name_seen": name_seen,
 	}
 
 
@@ -405,6 +408,7 @@ static func from_dict(data: Dictionary) -> ToonStyle:
 	style.sleeve_map = String(data.get("sleeve_map", ""))
 	style.bottom_map = String(data.get("bottom_map", ""))
 	style.av_id = int(data.get("av_id", 0))
+	style.name_seen = bool(data.get("name_seen", false))
 	return style
 
 

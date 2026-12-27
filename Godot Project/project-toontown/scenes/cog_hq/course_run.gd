@@ -1,27 +1,25 @@
 extends Node
 
-## One country club trip. CountryClubManagerAI picks a layout index and keeps
-## it for every floor. The shipped CountryClubLayout replaces the layout list
-## with testLayout, so each course has one room sequence.
+## One country club trip. The layout is chosen when the kart leaves, and the same
+## layout is kept for every floor, matching CountryClubManagerAI. Most are made up by
+## course_maker.gd, and the originals are still there to compare with.
 
-const _BOOK := "res://assets/cog_hq/courses/courses.json"
-const _NAMES: PackedStringArray = ["The Front Three", "The Middle Six", "The Back Nine"]
+const _MAKER := preload("res://scenes/cog_hq/course_maker.gd")
+const _NAMES: PackedStringArray = ["The Front Two", "The Middle Four", "The Back Eight"]
 const _LAFF: PackedInt32Array = [0, 101, 106]
 const _STOCK: PackedInt32Array = [8, 14, 20]
 const _CREDIT: PackedFloat32Array = [2.0, 2.5, 3.0]
-const _FLOORS: PackedInt32Array = [3, 6, 9]
 
 static var trip := ""
 static var course := 0
 static var layout := 0
 static var floor := 0
 static var serial := 0
-static var _book: Dictionary = {}
 
 
 static func begin(which: int) -> void:
 	course = clampi(which, 0, 2)
-	layout = course * 3 + randi() % 3
+	layout = _MAKER.pick(course)
 	_open()
 
 
@@ -50,30 +48,21 @@ static func laff_min() -> int:
 
 
 static func book() -> Dictionary:
-	if not _book.is_empty():
-		return _book
-	if not FileAccess.file_exists(_BOOK):
-		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_BOOK))
-	if parsed is Dictionary:
-		_book = parsed
-	return _book
+	return _MAKER.book()
 
 
-static func floor_key() -> String:
-	return "%d:%d:%d" % [zone(), layout, floor]
+## One floor of any run. The server asks for runs this player is not on.
+static func plan(which: int, layout_index: int, floor_num: int) -> Dictionary:
+	var floors := _MAKER.floors(which, layout_index)
+	return floors[floor_num] if floor_num >= 0 and floor_num < floors.size() else {}
 
 
 static func floor_plan() -> Dictionary:
-	var floors: Dictionary = book().get("floors", {})
-	var found: Variant = floors.get(floor_key(), {})
-	if found is Dictionary:
-		return found
-	return {}
+	return plan(course, layout, floor)
 
 
 static func has_next() -> bool:
-	return floor + 1 < _FLOORS[course]
+	return not plan(course, layout, floor + 1).is_empty()
 
 
 static func advance() -> void:

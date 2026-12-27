@@ -107,9 +107,9 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In the Lawbot D Office", "hood": 0, "zone": 13600},
 	{"where": "In Protobot HQ", "hood": 14000, "zone": 0},
 	{"where": "In Bossbot HQ", "hood": 10000, "zone": 0},
-	{"where": "In the Front Three", "hood": 0, "zone": 10500},
-	{"where": "In the Middle Six", "hood": 0, "zone": 10600},
-	{"where": "In the Back Nine", "hood": 0, "zone": 10700},
+	{"where": "In the Front Two", "hood": 0, "zone": 10500},
+	{"where": "In the Middle Four", "hood": 0, "zone": 10600},
+	{"where": "In the Back Eight", "hood": 0, "zone": 10700},
 ]
 const _TIPS := {
 	"kind": "What the toon has to do. This is the objective, such as defeating cogs, visiting an NPC, or clearing a factory.",

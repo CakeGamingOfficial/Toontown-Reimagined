@@ -485,6 +485,8 @@ func _layout() -> void:
 	var book := ShtickerBook.closed_rect(view)
 	var side := book.size.x * 0.205 / 0.305
 	var at := Vector2(book.end.x - side, book.position.y - side - 6.0)
+	if at.y < 0.0:
+		at.y = book.end.y + 6.0
 	_open_button.position = at
 	_open_button.size = Vector2(side, side)
 	_close_button.position = at

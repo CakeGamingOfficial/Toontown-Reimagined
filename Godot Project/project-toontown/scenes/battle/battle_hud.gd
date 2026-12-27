@@ -11,6 +11,9 @@ signal backed
 
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _TRAY := preload("res://scenes/battle/gag_tray.gd")
+const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _STATUS := preload("res://assets/gui/battle/ToonBtl_Status_BG.png")
 const _BUTTON := preload("res://assets/gui/rules/InventoryButtonUp.png")
 const _PASS := preload("res://assets/gui/battle/tt_t_gui_bat_pass.png")
@@ -27,8 +30,8 @@ const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 
 const _EVEN: Array[float] = [0.75, 0.25, -0.25, -0.75]
 const _ODD: Array[float] = [0.5, 0.0, -0.5]
-## Above the bottom gag bar, so the toon cards do not cover the picker or the fight.
-const _PANEL_Z := 0.72
+## Under the Classic gag page.
+const _CLASSIC_Z := -0.9
 const _PANEL_SCALE := 0.8
 const _STATUS_SIZE := Vector2(0.4292, 0.2708)
 const _INK := Color(0.05, 0.14, 0.4)
@@ -64,6 +67,15 @@ var _choose_toon := false
 var _choose_count := 0
 var _invalid: PackedInt32Array = PackedInt32Array()
 var _skip_slot := -1
+var _look := -1
+var _stack := Rect2()
+static var _live: BattleHud
+var _shells: Array[Panel] = []
+var _plain_shell: StyleBox
+## The words of the New Minimal screen, over the gag row.
+var _banner: Control
+var _banner_text := ""
+var _clock_time := 0.0
 
 
 func bind_host(host: Node) -> void:
@@ -106,6 +118,7 @@ func _ready() -> void:
 	_back.ignore_texture_size = true
 	_back.stretch_mode = TextureButton.STRETCH_SCALE
 	_back.focus_mode = Control.FOCUS_NONE
+	_back.z_index = 3
 	_back.pressed.connect(func() -> void: backed.emit())
 	ToonGui.button_sounds(_back)
 	add_child(_back)
@@ -116,7 +129,19 @@ func _ready() -> void:
 	var view := get_viewport()
 	if view != null and not view.size_changed.is_connected(_layout):
 		view.size_changed.connect(_layout)
+	_banner = Control.new()
+	_banner.name = "Banner"
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.draw.connect(_draw_banner)
+	add_child(_banner)
+	move_child(_banner, _back.get_index())
 	hide_all()
+
+
+func _process(delta: float) -> void:
+	if visible and _UI.painted_look():
+		_clock_time += delta
+		_banner.queue_redraw()
 
 
 ## TownBattle.__enterPanels plus the clock. Choices already made stay on the cards.
@@ -162,6 +187,10 @@ func show_choose(toon_targets: bool, count: int, invalid: PackedInt32Array, skip
 	_layout()
 
 
+func choosing() -> bool:
+	return _choosing and _state == "input"
+
+
 func choosing_cogs() -> bool:
 	return _choosing and _state == "input" and not _choose_toon
 
@@ -188,6 +217,8 @@ func _build_card(index: int) -> void:
 	frame_style.set_border_width_all(2)
 	frame_style.set_corner_radius_all(4)
 	shell.add_theme_stylebox_override("panel", frame_style)
+	_plain_shell = frame_style
+	_shells.append(shell)
 	card.add_child(shell)
 	var toon_name := _label(HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 	toon_name.reparent(card)
@@ -234,7 +265,25 @@ func _build_card(index: int) -> void:
 	_which.append(which)
 
 
+## Where the Toons' cards stand on the screen, for what else sits in that corner.
+static func card_area() -> Rect2:
+	return _live._stack if is_instance_valid(_live) and _live.is_visible_in_tree() else Rect2()
+
+
+## Where the round's clock is, so the Cogs' cards can keep off it.
+static func clock_area() -> Rect2:
+	if not is_instance_valid(_live) or _live._clock == null or not _live._clock.is_visible_in_tree():
+		return Rect2()
+	return _live._clock.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _live._clock.size)
+
+
 func _layout() -> void:
+	_live = self
+	_stack = Rect2()
+	_take_look()
+	if _look == _UI.LOOK_CLASSIC:
+		_layout_classic()
+		return
 	# Drawn larger as a whole in Handheld Mode, the same way as the gag menu.
 	var big := _UI.size_up()
 	scale = Vector2(big, big)
@@ -256,14 +305,22 @@ func _layout() -> void:
 	var gap := 6.0
 	var card_h := clampf(view.y * big * 0.09, 72.0, 96.0)
 	var card_w := card_h * 2.55
+	if _UI.painted_look():
+		var face := _TRAY.toon_card(_TRAY.unit(view.y * big))
+		card_h = face.y
+		card_w = face.x
 	var shown := order.size()
 	var stack_h := float(shown) * card_h + float(maxi(shown - 1, 0)) * gap
 	# The gag bar is only the track names, so the cards sit in the bottom-left corner.
 	var bottom := view.y - 10.0
 	if shown > 0 and bottom - stack_h < 8.0:
 		card_h = maxf((bottom - 8.0 - float(maxi(shown - 1, 0)) * gap) / float(shown), 60.0)
-		card_w = card_h * 2.55
+		card_w = card_h * (2.76 if _UI.painted_look() else 2.55)
 		stack_h = float(shown) * card_h + float(maxi(shown - 1, 0)) * gap
+	# It stays through the movie too, so that nothing beside it jumps every round.
+	_stack = Rect2()
+	if shown > 0 and _state in ["faceoff", "input", "movie"] and _look != _UI.LOOK_NEW_CLASSIC:
+		_stack = Rect2(Vector2(10.0, bottom - stack_h) * big, Vector2(card_w, stack_h) * big)
 	for index in 4:
 		var card := _cards[index]
 		var slot := order.find(index)
@@ -273,11 +330,236 @@ func _layout() -> void:
 			continue
 		var from_bottom := float(shown - 1 - slot)
 		card.position = Vector2(10.0, bottom - card_h - from_bottom * (card_h + gap))
+		if _look == _UI.LOOK_NEW_CLASSIC:
+			# Side by side under the gag page, and the first Toon is the rightmost.
+			var step := minf(card_w + gap, (view.x - 12.0) / shown)
+			card_w = step - gap
+			card.position = Vector2(view.x * 0.5 + (float(shown) * 0.5 - 1.0 - index) * step + gap * 0.5, bottom - card_h)
 		card.size = Vector2(card_w, card_h)
 		_fill_card(index, _toons[index], _battle_position(index, count))
 	_place_clock(view)
 	_place_wait(view, count)
 	_place_choose(view)
+
+
+## Dresses the cards for the battle screen picked in the book.
+func _take_look() -> void:
+	if _look == _UI.battle_look():
+		return
+	_look = _UI.battle_look()
+	_banner_text = ""
+	for index: int in 4:
+		var fresh := LaffMeter.new()
+		fresh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var card := _cards[index] as TextureRect
+		card.add_child(fresh)
+		card.move_child(fresh, _meters[index].get_index())
+		_meters[index].queue_free()
+		_meters[index] = fresh
+		_meter_kind[index] = ""
+		card.texture = _STATUS if _look == _UI.LOOK_CLASSIC else null
+		card.self_modulate = Color(0.5, 0.9, 0.5, 0.7) if _look == _UI.LOOK_CLASSIC else Color.WHITE
+		_shells[index].visible = _look != _UI.LOOK_CLASSIC
+		_shells[index].add_theme_stylebox_override("panel", _plain_shell)
+		_toon_names[index].visible = true
+		_positions[index].visible = true
+		_health[index].visible = true
+		_plates[index].texture = _BUTTON
+	for arrow: TextureButton in _arrows:
+		_dress_arrow(arrow, not _UI.painted_look())
+
+
+func _dress_arrow(arrow: TextureButton, shown: bool) -> void:
+	arrow.texture_normal = _ARROW_UP if shown else null
+	arrow.texture_pressed = _ARROW_DOWN if shown else null
+	arrow.texture_hover = _ARROW_OVER if shown else null
+	arrow.scale = Vector2.ONE
+
+
+func _layout_classic() -> void:
+	scale = Vector2.ONE
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 2.0:
+		return
+	# TownBattle shows the status cards only while toons are choosing a gag.
+	var showing := _state == "input"
+	var count := mini(_toons.size(), 4)
+	var spots := _ODD if count % 2 == 1 else _EVEN
+	var start := 0 if count >= 3 else 1
+	for index in 4:
+		var card := _cards[index]
+		var on := showing and index < count
+		card.visible = on
+		if not on:
+			continue
+		var spot := spots[start + index]
+		ToonGui.place(card, view, spot, _CLASSIC_Z, _STATUS_SIZE.x * _PANEL_SCALE, _STATUS_SIZE.y * _PANEL_SCALE)
+		_fill_classic(index, _toons[index], view)
+	_place_clock(view)
+	_place_wait(view, count)
+	_place_choose(view)
+
+
+func _fill_classic(index: int, toon: Dictionary, view: Vector2) -> void:
+	var card := _cards[index]
+	var unit := view.y * 0.5
+	var hp := int(toon.get("hp", 0))
+	var maximum := maxi(int(toon.get("max_hp", hp)), 1)
+	_health[index].text = "%d/%d" % [hp, maximum]
+	_health[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place_on(card, _health[index], -0.048, -0.06, 0.16, 0.05, unit)
+	ToonGui.style_label(_health[index], _INK, _px(unit, 0.044), Color(0, 0, 0, 0), 0)
+	_toon_names[index].visible = false
+	_positions[index].visible = false
+	_dress_meter(index, int(toon.get("id", 0)), hp, maximum, card.size * 0.5 - Vector2(0.048, 0.04) * unit, unit * 0.12)
+	var track := int(toon.get("track", -1))
+	var level := int(toon.get("level", -1))
+	# A missing choice is not a pass. Pass is track -1 only after this toon picked it.
+	var chosen_pass := toon.has("track") and track == -1
+	var gadget := track == _LAB.TRACK
+	var undecided := not toon.has("track") or (track < -1 and not gadget)
+	_marks[index].visible = not chosen_pass and (undecided or track == -2)
+	_marks[index].text = "Run" if track == -2 else "?"
+	_place_on(card, _marks[index], 0.08, 0.012, 0.14, 0.08, unit)
+	ToonGui.style_label(_marks[index], _INK, _px(unit, 0.08), Color(0, 0, 0, 0), 0)
+	_passes[index].visible = chosen_pass
+	_passes[index].z_index = 3
+	_place_on(card, _passes[index], 0.1, 0.05, 0.1, 0.1, unit)
+	var chosen := track >= 0 or gadget
+	_plates[index].visible = chosen
+	_gags[index].visible = chosen
+	if chosen:
+		_gags[index].texture = _LAB.icon(level) if gadget else BattleMenu.icon_for(track, level)
+		var held := not bool(toon.get("locked", true))
+		_gags[index].modulate = Color(1, 1, 1, 0.55) if held else Color.WHITE
+		_plates[index].modulate = _gags[index].modulate
+	# TownBattleToonPanel.gagNode is (0.1, 0, 0.03), and the button sits at local z 0.02.
+	_place_on(card, _plates[index], 0.1, 0.05, 0.16, 0.16, unit)
+	_place_on(card, _gags[index], 0.1, 0.05, 0.11, 0.11, unit)
+	var marks := String(toon.get("which", ""))
+	_which[index].visible = marks != ""
+	_which[index].text = marks
+	_place_on(card, _which[index], 0.08, -0.064, 0.16, 0.05, unit)
+	ToonGui.style_label(_which[index], _INK, _px(unit, 0.04), Color(0, 0, 0, 0), 0)
+
+
+## The New Minimal card: the medal meter, the name, and a bubble with the chosen gag.
+func _fill_new(index: int, toon: Dictionary, position: int) -> void:
+	var card := _cards[index]
+	var tall := card.size.y
+	var tint := Color(0.2, 0.55, 0.95)
+	var style := _style(int(toon.get("id", 0)))
+	if style != null:
+		tint = style.painted_color("head")
+	var target := _choosing and _choose_toon and index < _choose_count and not _invalid.has(index) and index != _skip_slot
+	var rim := _ART.GOLD if target else tint.darkened(0.15)
+	var held := toon.has("track") and not bool(toon.get("locked", true))
+	var done := toon.has("track") and not held
+	_shells[index].add_theme_stylebox_override("panel", _BOX.make(Color.WHITE, _ART.PAPER.lerp(rim, 0.3), rim, tall * (0.07 if target else 0.045), tall * 0.26, Vector2.ZERO))
+	var hp := int(toon.get("hp", 0))
+	_meters[index].z_index = 1
+	_dress_meter(index, int(toon.get("id", 0)), hp, maxi(int(toon.get("max_hp", hp)), 1), Vector2(tall * 0.52, tall * 0.5), tall * 0.94, true)
+	_health[index].visible = false
+	var left := tall * 1.04
+	var bubble := tall * 0.6
+	var wide := card.size.x - left - bubble - tall * 0.18
+	_toon_names[index].text = String(toon.get("name", "Toon"))
+	_toon_names[index].position = Vector2(left, tall * 0.1)
+	_toon_names[index].size = Vector2(wide, tall * 0.48)
+	_toon_names[index].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toon_names[index].clip_text = true
+	ToonGui.style_label(_toon_names[index], _ART.INK, int(tall * 0.18), Color.TRANSPARENT, 0)
+	_positions[index].text = "Spot %d" % position if position > 0 else ""
+	_positions[index].position = Vector2(left, tall * 0.62)
+	_positions[index].size = Vector2(wide, tall * 0.26)
+	_positions[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ToonGui.style_label(_positions[index], Color(_ART.INK, 0.65), int(tall * 0.16), Color.TRANSPARENT, 0)
+	var at := Vector2(card.size.x - bubble - tall * 0.1, tall * 0.1)
+	var track := int(toon.get("track", -1))
+	var gadget := track == _LAB.TRACK
+	var gag := toon.has("track") and (track >= 0 or gadget)
+	_plates[index].visible = true
+	_plates[index].texture = null
+	_plates[index].position = at
+	_plates[index].size = Vector2(bubble, bubble)
+	if not _plates[index].draw.is_connected(_draw_bubble):
+		_plates[index].draw.connect(_draw_bubble.bind(index))
+	_plates[index].set_meta("done", done)
+	_plates[index].modulate = Color.WHITE
+	_plates[index].queue_redraw()
+	_gags[index].visible = gag
+	if gag:
+		_gags[index].texture = _LAB.icon(int(toon.get("level", 0))) if gadget else BattleMenu.icon_for(track, int(toon.get("level", 0)))
+	_gags[index].position = at + Vector2.ONE * bubble * 0.14
+	_gags[index].size = Vector2.ONE * bubble * 0.72
+	_gags[index].modulate = Color(1.0, 1.0, 1.0, 0.6) if held else Color.WHITE
+	_passes[index].visible = toon.has("track") and track == -1
+	_passes[index].z_index = 3
+	_passes[index].position = _gags[index].position
+	_passes[index].size = _gags[index].size
+	_marks[index].visible = not gag and not _passes[index].visible
+	_marks[index].z_index = 3
+	_marks[index].text = {-2: "Run", -4: "SOS", -5: "Fire", -6: "Pet"}.get(track, "?") if toon.has("track") else "?"
+	_marks[index].position = at
+	_marks[index].size = Vector2(bubble, bubble)
+	ToonGui.style_label(_marks[index], _ART.INK, int(bubble * (0.6 if _marks[index].text == "?" else 0.32)), Color.TRANSPARENT, 0)
+	_which[index].text = String(toon.get("which", ""))
+	_which[index].visible = _which[index].text != ""
+	_which[index].position = at + Vector2(-bubble * 0.1, bubble * 1.02)
+	_which[index].size = Vector2(bubble * 1.2, tall * 0.26)
+	ToonGui.style_label(_which[index], _ART.INK, int(tall * 0.19), Color.TRANSPARENT, 0)
+
+
+## Gray while the Toon is thinking, green once the gag is locked in.
+func _draw_bubble(index: int) -> void:
+	var plate := _plates[index]
+	if not _UI.painted_look():
+		return
+	var hub := plate.size * 0.5
+	var rim := Color(0.2, 0.75, 0.25) if bool(plate.get_meta("done", false)) else Color(0.6, 0.62, 0.7)
+	plate.draw_circle(hub, hub.x, _ART.INK, true, -1.0, true)
+	plate.draw_circle(hub, hub.x * 0.93, rim, true, -1.0, true)
+	plate.draw_circle(hub, hub.x * 0.76, Color(0.93, 0.97, 1.0), true, -1.0, true)
+
+
+## Toons are picked by clicking their cards, and Cogs by clicking the Cogs.
+func _choose_new(view: Vector2) -> void:
+	for piece: Control in [_pick, _pick_status, _tab, _tab_text, _back_text]:
+		piece.visible = false
+	_banner_text = "Which Toon? Click a card!" if _choose_toon else "Which Cog? Click one!"
+	for slot: int in 4:
+		var arrow := _arrows[slot]
+		arrow.visible = _choose_toon and slot < _choose_count and not _invalid.has(slot) and slot != _skip_slot
+		arrow.position = _cards[slot].position
+		arrow.size = _cards[slot].size
+		_dress_arrow(arrow, not _choose_toon)
+	var u := _TRAY.unit(view.y * scale.y)
+	if _look == _UI.LOOK_NEW_CLASSIC and not _choose_toon:
+		# The original arrows, under the Cogs. Clicking a Cog works too.
+		_banner_text = "Which Cog?"
+		var spots := _arrow_spots(_choose_count)
+		for slot: int in 4:
+			var arrow := _arrows[slot]
+			arrow.visible = slot < _choose_count and not _invalid.has(slot)
+			arrow.size = Vector2(88.0, 44.0) * u
+			arrow.position = Vector2(view.x * 0.5 + spots[slot] * view.y * 0.5, _banner_top(view, u) - 50.0 * u) - Vector2(arrow.size.x * 0.5, 0.0)
+	_back.size = Vector2(46.0, 46.0) * u
+	_back.position = Vector2(view.x * 0.5 - 208.0 * u, _banner_top(view, u))
+
+
+func _banner_top(view: Vector2, u: float) -> float:
+	return view.y * 0.5 if _look == _UI.LOOK_NEW_CLASSIC else _TRAY.row_top(view, u) - 126.0 * u
+
+
+func _draw_banner() -> void:
+	if not _UI.painted_look() or _banner_text == "" or _state != "input":
+		return
+	var view := get_viewport().get_visible_rect().size / scale.y
+	var u := _TRAY.unit(view.y * scale.y)
+	var bob := sin(_clock_time * 4.0) * 2.0 * u
+	var area := Rect2(view.x * 0.5 - 150.0 * u, _banner_top(view, u) + bob, 300.0 * u, 46.0 * u)
+	_ART.card(_banner, area, 20.0 * u, Color(1.0, 0.6, 0.12), 4.0 * u)
+	_ART.write(_banner, _banner_text, area.get_center(), int(23.0 * u), area.size.x * 0.88, Color.WHITE, _ART.INK, int(7.0 * u))
 
 
 ## The first battle point is the rightmost toon. That spot is position 1.
@@ -294,6 +576,9 @@ func _battle_position(index: int, count: int) -> int:
 
 
 func _fill_card(index: int, toon: Dictionary, position: int) -> void:
+	if _UI.painted_look():
+		_fill_new(index, toon, position)
+		return
 	var card := _cards[index]
 	var width := card.size.x
 	var height := card.size.y
@@ -304,6 +589,7 @@ func _fill_card(index: int, toon: Dictionary, position: int) -> void:
 	_health[index].text = "%d/%d" % [hp, maximum]
 	_health[index].position = Vector2(meter_px + 12.0, height * 0.12)
 	_health[index].size = Vector2(width * 0.34, height * 0.28)
+	_health[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ToonGui.style_label(_health[index], _INK, maxi(int(height * 0.2), 11), Color(0, 0, 0, 0), 0)
 	_toon_names[index].text = String(toon.get("name", "Toon"))
 	_toon_names[index].position = Vector2(8.0, height * 0.62)
@@ -351,12 +637,14 @@ func _fill_card(index: int, toon: Dictionary, position: int) -> void:
 	ToonGui.style_label(_which[index], _INK, maxi(int(height * 0.16), 10), Color(0, 0, 0, 0), 0)
 
 
-func _dress_meter(index: int, peer: int, hp: int, maximum: int, center: Vector2, pixels: float) -> void:
+func _dress_meter(index: int, peer: int, hp: int, maximum: int, center: Vector2, pixels: float, medal := false) -> void:
 	var meter := _meters[index]
 	var kind := _species(peer)
 	if _meter_kind[index] != kind or meter.get_child_count() == 0:
 		_meter_kind[index] = kind
 		meter.setup(_style(peer))
+		if medal:
+			meter.wear_medal()
 	meter.place(center, pixels)
 	meter.set_hp(hp, maximum, true)
 
@@ -384,11 +672,17 @@ func _place_clock(view: Vector2) -> void:
 
 
 func _place_wait(view: Vector2, count: int) -> void:
+	_banner_text = ""
 	var mine := _local_choice()
 	var waiting := _state == "input" and not mine.is_empty() and not _everyone_chose() and not _choosing
 	_wait.visible = waiting
 	_wait_text.visible = waiting
 	if not waiting:
+		return
+	if _UI.painted_look():
+		_wait.visible = false
+		_wait_text.visible = false
+		_banner_text = "Waiting for other Toons..." if count > 1 else "Please wait..."
 		return
 	ToonGui.place(_wait, view, 0.0, 0.0, 1.75 * 0.65, 0.5834 * 0.65)
 	_wait_text.position = _wait.position
@@ -422,6 +716,9 @@ func _place_choose(view: Vector2) -> void:
 		for arrow in _arrows:
 			arrow.visible = false
 		return
+	if _UI.painted_look():
+		_choose_new(view)
+		return
 	ToonGui.place(_pick, view, 0.0, 0.0, 1.75, 0.55)
 	ToonGui.place(_pick_status, view, 0.611, 0.0, _STATUS_SIZE.x, _STATUS_SIZE.y)
 	ToonGui.place(_tab, view, -0.013, 0.013, 0.8874, 0.1542)
@@ -432,7 +729,7 @@ func _place_choose(view: Vector2) -> void:
 	_back_text.position = _back.position
 	_back_text.size = _back.size
 	ToonGui.style_label(_back_text, Color(0, 0, 0.8), _px(view.y * 0.5, 0.05 * 1.05), Color(0, 0, 0, 0), 0)
-	if not _choose_toon:
+	if not _choose_toon and _look != _UI.LOOK_CLASSIC:
 		_pick.visible = false
 		_pick_status.visible = false
 		for arrow in _arrows:

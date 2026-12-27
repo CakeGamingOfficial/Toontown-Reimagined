@@ -525,6 +525,10 @@ func _grow(view: Vector2) -> void:
 	scale = Vector2(big, big)
 
 
+func screen_rect() -> Rect2:
+	return _button.get_global_rect() if _button.is_visible_in_tree() else Rect2()
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
@@ -537,6 +541,7 @@ func _layout() -> void:
 	_card_at = Vector2(panel_x, 0.525)
 	ToonGui.place(_button, view, button_x, 0.875, _BUTTON_W, _BUTTON_H)
 	var unit := view.y * 0.5
+	_button.position = _UI_SETTINGS.moved("friends", _button.position, _button.size, view)
 	_caption.position = _button.position + Vector2(0, _button.size.y * 0.72)
 	_caption.size = Vector2(_button.size.x, unit * 0.08)
 	ToonGui.style_label(_caption, Color.WHITE, int(unit * 0.07), Color.BLACK, maxi(int(unit * 0.012), 1))

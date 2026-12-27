@@ -671,7 +671,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 		if gain <= 0:
 			continue
 		if kind == REVIVE:
-			if revives <= 0:
+			if not _cog_fits(info, code, dept, level, skeleton, revives):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -680,14 +680,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			_remember_gain(quest_id, before_v2, int(entry["progress"]), info)
 			changed = true
 		elif kind == COG:
-			var wanted := String(info.get("cog", "any"))
-			var want_dept := String(info.get("dept", ""))
-			if want_dept != "" and want_dept != dept:
-				continue
-			if wanted != code and wanted != "any" and wanted != "":
-				continue
-			var min_level := int(info.get("level", 0))
-			if min_level > 0 and level < min_level:
+			if not _cog_fits(info, code, dept, level, skeleton, revives):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -696,14 +689,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			_remember_gain(quest_id, before, int(entry["progress"]), info)
 			changed = true
 		elif kind == SKELE:
-			if not skeleton:
-				continue
-			# SkelecogTrackQuest. Current Skelecog tasks name no department.
-			var bone_dept := String(info.get("dept", ""))
-			if bone_dept != "" and bone_dept != dept:
-				continue
-			var skele_level := int(info.get("level", 0))
-			if skele_level > 0 and level < skele_level:
+			if not _cog_fits(info, code, dept, level, skeleton, revives):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -730,6 +716,87 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			changed = true
 	if changed:
 		save()
+
+
+## Whether a task for Cogs, Skelecogs or v2.0s counts this one.
+static func _cog_fits(info: Dictionary, code: String, dept: String, level: int, skeleton: bool, revives: int) -> bool:
+	var kind := String(info.get("kind", ""))
+	if kind == REVIVE:
+		return revives > 0
+	if kind != COG and kind != SKELE:
+		return false
+	# SkelecogTrackQuest. Current Skelecog tasks name no department.
+	if kind == SKELE and not skeleton:
+		return false
+	var want_dept := String(info.get("dept", ""))
+	if want_dept != "" and want_dept != dept:
+		return false
+	if kind == COG:
+		var wanted := String(info.get("cog", "any"))
+		if wanted != code and wanted != "any" and wanted != "":
+			return false
+	var min_level := int(info.get("level", 0))
+	return min_level <= 0 or level >= min_level
+
+
+## The facilities each boss task can be done in.
+const _BOSS_PLACES: Dictionary = {
+	FACTORY: [11500, 11500], FOREMAN: [11500, 11500], PART: [11500, 11500],
+	MINT: [12500, 12700], SUPERVISOR: [12500, 12700],
+	OFFICE: [13300, 13600], COURSE: [10500, 10700],
+}
+
+
+## How a Cog that is still standing helps a task: 0 for not at all, 1 for a sure step, and
+## 2 when it only might, such as an item it may not be holding. A v2.0 falls for good as a
+## Skelecog. The boss of a facility also counts for the facility.
+func _cog_helps(info: Dictionary, cog: Dictionary, place: int) -> int:
+	if not _place_ok(info, place):
+		return 0
+	var kind := String(info.get("kind", ""))
+	var code := String(cog.get("code", "")).to_lower()
+	if _BOSS_PLACES.has(kind):
+		var ends: Array = _BOSS_PLACES[kind]
+		if not bool(cog.get("boss", false)) or place < int(ends[0]) or place > int(ends[1]):
+			return 0
+		return 2 if kind == PART else 1
+	if code == "vp" or code == "cfo" or code == "cj" or code == "ceo":
+		return 0
+	var dept := String(cog.get("dept", ""))
+	var level := int(cog.get("level", -1))
+	if kind == RECOVER:
+		return 2 if String(info.get("holder", "any")) != "fish" and _holder_ok(info, code, dept, level) else 0
+	var lives := maxi(int(cog.get("revives", 0)), 1 if bool(cog.get("had_revives", false)) else 0)
+	var bones := bool(cog.get("skeleton", false)) or int(cog.get("revives", 0)) > 0
+	return 1 if _cog_fits(info, code, dept, level, bones, lives) else 0
+
+
+## How many steps of the picked task these Cogs are worth when they fall.
+func cogs_ahead(card: Dictionary, cogs: Array, place: int, helpers: Array) -> int:
+	if bool(card.get("ready", false)):
+		return 0
+	var found := 0
+	for cog: Dictionary in cogs:
+		if _cog_helps(card, cog, place) == 1:
+			found += _gain(card, helpers)
+	return clampi(found, 0, int(card.get("goal", 1)) - int(card.get("progress", 0)))
+
+
+## Every task in the book that this Cog helps, as its words and whether it only might.
+func tasks_for_cog(cog: Dictionary, place: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for card: Dictionary in entries():
+		if bool(card.get("ready", false)):
+			continue
+		var helps := _cog_helps(card, cog, place)
+		if helps == 0:
+			continue
+		var title := String(card.get("caption", "ToonTask"))
+		var goal := int(card.get("goal", 1))
+		if goal > 1:
+			title += " (%d of %d)" % [int(card.get("progress", 0)), goal]
+		found.append({"title": title, "maybe": helps == 2})
+	return found
 
 
 ## FactoryQuest. Defeating the Factory Foreman counts. Walking out does not.

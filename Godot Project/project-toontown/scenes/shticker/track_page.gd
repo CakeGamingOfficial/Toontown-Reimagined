@@ -28,6 +28,7 @@ func _ready() -> void:
 	visible = false
 	name = "GagTraining"
 	_title = _line("Gag Track Training")
+	_title.name = "Title"
 	_subtitle = _line("Complete ToonTasks to learn how to use new gags!")
 	_status = _line("")
 	add_child(_title)

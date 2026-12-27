@@ -7,6 +7,7 @@ extends Control
 
 signal finished
 
+const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -826,18 +827,8 @@ class _Balloon extends Control:
 	func _draw() -> void:
 		if body.size.x < 1.0:
 			return
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(1, 1, 1, 1)
-		box.border_color = Color(0.05, 0.05, 0.05)
-		box.set_border_width_all(3)
-		box.set_corner_radius_all(maxi(int(body.size.y * 0.18), 8))
-		box.corner_detail = 8
+		var box := _SPEECH_BOX.make(_SPEECH_BOX.NPC_RIM, 20.0, Vector2.ZERO) as _SPEECH_BOX
+		box.tip = tip - position
+		box.tail_at = 0.1
 		var local_body := Rect2(body.position - position, body.size)
-		var local_tip := tip - position
-		var foot := local_body.position + Vector2(local_body.size.x * 0.08, local_body.size.y)
-		draw_colored_polygon(PackedVector2Array([
-			foot,
-			foot + Vector2(mini(28.0, local_body.size.x * 0.22), 0.0),
-			local_tip,
-		]), Color(1, 1, 1, 1))
 		draw_style_box(box, local_body)

@@ -13,8 +13,18 @@ const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
+const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
+## How long the Toons dance when no card follows.
+const _DANCE_ONLY := 2.4
+const _NOTICE := preload("res://scenes/battle/battle_notice.gd")
+## The battle log's ink for each kind of line.
+const _LOG_HEAD := Color(0.75, 0.4, 0.0)
+const _LOG_TOON := Color(0.1, 0.42, 0.75)
+const _LOG_COG := Color(0.72, 0.12, 0.12)
+const _LOG_MISS := Color(0.45, 0.42, 0.42)
 const BATTLE_VOLUME := 0.9
 const PLACE_VOLUME := 0.8
 const _LOSE := "res://assets/audio/battle/ENC_Lose.ogg"
@@ -43,7 +53,7 @@ const _PUFF_GAP := 0.1
 const _PUFF_LIFE := 0.5
 
 var _layer: CanvasLayer
-var _banner: Label
+var _banner: _NOTICE
 ## PlayByPlayText. The name of the attack a Cog is using.
 var _attack_note: Label
 var _saver_spoke := ""
@@ -94,6 +104,7 @@ var _ask_wait := 0.0
 var _saved_fov := -1.0
 var _reward_key := ""
 var _reward_token := 0
+var _unsaid: Array = []
 var _paid_key := ""
 var _factory_key := ""
 var _spoils_key := ""
@@ -124,6 +135,7 @@ var _puff_look: StandardMaterial3D
 var _face_spoke := ""
 var _vp_door_token := ""
 var _cog_cards: Dictionary = {}
+var _helped: Dictionary = {}
 static var sad_fight := -1
 
 
@@ -138,6 +150,8 @@ static func attach(host: Node) -> void:
 
 
 func _ready() -> void:
+	# Whatever a trip that was left early still held is already saved.
+	_SUMMARY.drop_held(false)
 	# Aim after the toon orbit. Same priority lets the orbit cover the fight.
 	process_priority = -8
 	_layer = CanvasLayer.new()
@@ -148,8 +162,13 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(root)
-	_banner = _caption(root)
-	_attack_note = _caption(root)
+	_banner = _NOTICE.new()
+	root.add_child(_banner)
+	# The attack's name is part of the scene, so the screen UI is drawn over it.
+	var under := CanvasLayer.new()
+	under.layer = Nametags.WORLD_LAYER
+	add_child(under)
+	_attack_note = _caption(under)
 	_attack_note.visible = false
 	_attack_note.add_theme_font_override("font", ToonGui.sign_font())
 	_attack_note.add_theme_color_override("font_color", Color(1, 0, 0))
@@ -233,8 +252,6 @@ func _process(delta: float) -> void:
 	if battle_state == "faceoff" or battle_state == "reserves":
 		_hide_gag_gui()
 		_banner.text = ""
-		if battle_state == "reserves" and int(fight.get("building", 0)) == 0 and not String(fight.get("slug", "")).begins_with("boss_ceo"):
-			_banner.text = "More Cogs are coming!"
 		return
 	# TownBattle and the which-toon / which-cog panel exist only while a gag
 	# is being chosen. The movie, the reward, and a joined round leave them down.
@@ -513,6 +530,10 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	var building := int(fight.get("building", 0)) != 0
 	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
 	_menu.denied = _MINI.denied(fight)
+	_menu.chooser = _hud
+	_menu.coming.clear()
+	for track: int in ToonLoadout.TRACK_COUNT:
+		_menu.coming.append(Vector2i(_SUMMARY.held_points(ToonNet.peer_id(), track), _pending_exp(track)))
 	_menu.setup(loadout, false, building, credit, ToonLoadout.credit_level(fight.get("cogs", [])), int(fight.get("bonus", -1)), _fight_can_run(fight))
 	_menu.hold_choices = preload("res://scenes/shticker/ui_settings.gd").gag_lock_on()
 	if not _menu.drafted.is_connected(_on_draft):
@@ -988,6 +1009,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 		if movie != null:
 			movie.end_aim()
 		if _movie_seq != -1:
+			_log_rest()
 			_show_gen += 1
 			_movie_seq = -1
 		if state != "reward":
@@ -995,7 +1017,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_pose_local("", 0.0)
 		if state == "input":
 			_remember(fight, false)
-			_banner.text = _MINI.notice(fight) if _mine(fight) else ""
+			_banner.tell(_MINI.notice(fight) if _mine(fight) else "", _MINI.notice_look(fight))
 	if state == "reward":
 		_banner.text = ""
 		# Each floor starts its seq over. The top floor's card is a different battle.
@@ -1003,6 +1025,8 @@ func _play(fight: Dictionary, _delta: float) -> void:
 		if _reward_key != reward_key:
 			_reward_key = reward_key
 			_dance = 0.0
+			if _mine(fight):
+				_log_line("The battle is won!", _LOG_HEAD)
 			_pay_promotion(fight)
 			if _mine(fight) and not bool(fight.get("floor_clear", false)):
 				if _boss_card_waits(String(fight.get("slug", ""))):
@@ -1031,10 +1055,39 @@ func _name_attack(attack: String, token: int) -> void:
 	if token != _show_gen or not is_inside_tree() or String(_fight.get("state", "")) != "movie":
 		return
 	_attack_note.text = attack
+	_place_attack_name()
 	_attack_note.visible = true
 	await get_tree().create_timer(3.5 * 0.7).timeout
 	if is_inside_tree() and token == _show_gen:
 		_attack_note.visible = false
+
+
+## In the middle of the top of the screen, in the space the screen UI leaves free.
+func _place_attack_name() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var high := view.y * 0.05
+	var tall := view.y * 0.12
+	var left := view.x * 0.01
+	var right := view.x * 0.99
+	var toon := _toon()
+	if toon != null:
+		var areas: Dictionary = preload("res://scenes/shticker/screen_mover.gd").rects(toon.call("_hud"), get_parent())
+		for id: String in areas:
+			var area: Rect2 = areas[id]
+			if area.position.y > high + tall or area.end.y < high:
+				continue
+			if area.get_center().x < view.x * 0.5:
+				left = maxf(left, area.end.x + view.x * 0.01)
+			else:
+				right = minf(right, area.position.x - view.x * 0.01)
+	if right - left < view.x * 0.25:
+		left = view.x * 0.01
+		right = view.x * 0.99
+	var px := maxi(roundi(view.y * 0.1), 1)
+	ToonGui.fit_width(_attack_note, px, right - left)
+	var wide := _attack_note.get_theme_font("font").get_string_size(_attack_note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _attack_note.get_theme_font_size("font_size")).x
+	_attack_note.size = Vector2(wide, tall)
+	_attack_note.position = Vector2(clampf((view.x - wide) * 0.5, left, maxf(right - wide, left)), high)
 
 
 func _drop_attack_name() -> void:
@@ -1046,6 +1099,10 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 	_drop_attack_name()
 	_banner.text = ""
 	var beats: Array = fight.get("beats", [])
+	_log_rest()
+	if _mine(fight):
+		_unsaid = beats.duplicate()
+		_log_line("Round %d" % int(fight.get("round", 1)), _LOG_HEAD)
 	var index := 0
 	while index < beats.size():
 		if token != _show_gen or not is_inside_tree():
@@ -1081,7 +1138,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var applied := {}
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
-			_banner.text = banner
+			_banner.tell(banner, _MINI.beat_look(lead), true)
 		if String(lead.get("kind", "")) == "cog" and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
@@ -1113,9 +1170,37 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 			applied[missed_key] = true
 			_apply_beat(missed_row)
 			_credit(fight, missed_row)
+		for told: Dictionary in group:
+			_unsaid.erase(told)
+			_log_beat(told)
 		if String(lead.get("kind", "")) == "pet" and bool(lead.get("hit", false)) and int(lead.get("toon", -1)) == ToonNet.peer_id():
 			preload("res://scenes/pets/doodle_kennel.gd").learn(int(lead.get("level", 0)))
 		index = cursor
+
+
+## Anything the movie was cut off before showing still goes in the battle log.
+func _log_rest() -> void:
+	for beat: Dictionary in _unsaid:
+		_log_beat(beat)
+	_unsaid.clear()
+
+
+## Every beat comes with its own sentence. The colors say whose turn it was.
+func _log_beat(beat: Dictionary) -> void:
+	var words := String(beat.get("text", ""))
+	if words == "" or not _mine(_fight):
+		return
+	var ink := _LOG_COG if String(beat.get("kind", "")) in ["cog", "mulligan", "upgraded", "savings", "denied"] else _LOG_TOON
+	if beat.has("hit") and not bool(beat["hit"]):
+		ink = _LOG_MISS
+	_log_line(words, ink)
+
+
+func _log_line(words: String, ink: Color) -> void:
+	var toon := _toon()
+	var chat: Node = toon.call("_hud").get_node_or_null("SpeedChat") if toon != null and toon.has_method("_hud") else null
+	if chat != null:
+		chat.call("log_battle_line", words, ink)
 
 
 func _same_gag(lead: Dictionary, nxt: Dictionary) -> bool:
@@ -2014,6 +2099,8 @@ func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool) -> void:
 ## It is up only while this toon is picking a gag. The movie and the reward leave it down.
 func _place_cog_cards(rows: Array) -> void:
 	var seen: Dictionary = {}
+	var hot: Dictionary = {}
+	var hot_icon := Rect2()
 	var picking := _menu != null and _menu.visible
 	var aimed := _aimed_cog()
 	var numbers := preload("res://scenes/shticker/ui_settings.gd").cog_cards_on()
@@ -2059,24 +2146,31 @@ func _place_cog_cards(rows: Array) -> void:
 				title += " v3.0"
 			elif int(suit.get("revives", 0)) > 0:
 				title += " v2.0"
-			(card.get_node("Level") as Label).text = title
-			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
+			var words: Array[Array] = []
+			if cog_id == aimed:
+				words.append(["TARGET", Color(1.0, 0.8, 0.16)])
+			if _on_overtime(fight, cog_id):
+				words.append(["OVERTIME!", _MINI.ALARM])
+			if _upgrading(fight, cog_id) > 0:
+				words.append(["UPGRADING!", _MINI.PLANS])
 			var coins := int(_shown.get("s:%d" % cog_id, 0))
-			(card.get_node("Coins") as Label).text = "+%d Coins" % coins if coins > 0 else ""
-			(card.get_node("Mulligan") as Control).visible = _has_mulligan(cog_id)
-			(card.get_node("Upgrading") as Control).visible = _upgrading(fight, cog_id) > 0
-			(card.get_node("Overtime") as Control).visible = _on_overtime(fight, cog_id)
-			(card.get_node("Hp") as Label).visible = numbers
-			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
-			var ratio := clampf(float(hp) / float(maximum), 0.0, 1.0)
-			var light := card.get_node("Light") as Panel
-			var light_box: Variant = light.get_meta("bulb", null)
-			if light_box is StyleBoxFlat:
-				(light_box as StyleBoxFlat).bg_color = _cog_light_color(ratio)
+			if coins > 0:
+				words.append(["+%d COINS" % coins, _MINI.GOLD])
+			if _has_mulligan(cog_id):
+				words.append(["MULLIGAN", _MINI.GRASS])
+			var dept := String(suit.get("dept", "c"))
+			card.show_cog(dept, title, hp, maximum, _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words)
+			var effects := card.get_node("Effects") as _EFFECTS
+			var icons := _EFFECTS.of(suit)
+			var helped := _tasks_helped(cog_id, suit)
+			if not helped.is_empty():
+				icons.push_front(_EFFECTS.task_badge(helped))
+			effects.show_effects(icons, card.size)
 			_show_cog_face(card, String(suit.get("code", "")))
-			_mark_card(card, cog_id == aimed)
 			card.visible = true
 			var screen := camera.unproject_position(point)
+			if effects.visible:
+				screen.y -= (effects.size.y + 3.0) * card.scale.y * big
 			# The card grows around its middle, so its extra size sticks out on every side.
 			card.scale *= big
 			var extra := card.size * (big - 1.0) * 0.5
@@ -2087,6 +2181,17 @@ func _place_cog_cards(rows: Array) -> void:
 			card.position.x = clampf(card.position.x, low.x, maxf(bounds.x - card.size.x - low.x, low.x))
 			card.position.y = clampf(card.position.y, low.y, maxf(bounds.y - card.size.y - low.y, low.y))
 			seen[cog_id] = true
+			var over := effects.hovered()
+			if not over.is_empty():
+				hot = over
+				hot_icon = effects.spot()
+	_part_cards()
+	if root != null:
+		var note := root.get_node_or_null("EffectNote") as PanelContainer
+		if note == null:
+			note = _EFFECTS.make_note()
+			root.add_child(note)
+		_EFFECTS.show_note(note, hot, hot_icon, big)
 	for cog_id in _cog_cards.keys():
 		if seen.has(cog_id):
 			continue
@@ -2095,143 +2200,56 @@ func _place_cog_cards(rows: Array) -> void:
 			leftover.visible = false
 
 
-func _cog_card(root: Control, cog_id: int) -> Control:
-	if _cog_cards.has(cog_id):
-		var existing: Control = _cog_cards[cog_id]
-		if is_instance_valid(existing) and existing.get_node_or_null("Light") != null:
-			return existing
-		if is_instance_valid(existing):
-			existing.queue_free()
-	var card := Panel.new()
+## The tasks this Cog helps. The book is asked twice a second, not on every frame.
+func _tasks_helped(cog_id: int, suit: Dictionary) -> Array[Dictionary]:
+	var now := Time.get_ticks_msec()
+	var kept: Dictionary = _helped.get(cog_id, {})
+	if kept.is_empty() or now - int(kept["at"]) > 500:
+		var tasks := ToonTasks.live()
+		var found: Array[Dictionary] = []
+		if tasks != null:
+			found = tasks.tasks_for_cog(suit, _battle_hood())
+		kept = {"at": now, "tasks": found}
+		_helped[cog_id] = kept
+	return kept["tasks"]
+
+
+## Side by side, and left of the clock when it is up there with them.
+func _part_cards() -> void:
+	var cards: Array[Control] = []
+	for card: Control in _cog_cards.values():
+		if is_instance_valid(card) and card.visible:
+			cards.append(card)
+	var clock := BattleHud.clock_area()
+	cards.sort_custom(func(one: Control, two: Control) -> bool: return one.position.x > two.position.x)
+	var limit := INF
+	var last := Rect2(INF, 0.0, 0.0, 0.0)
+	for card: Control in cards:
+		var area := Rect2(card.position - card.size * (card.scale - Vector2.ONE) * 0.5, card.size * card.scale)
+		if clock.size.x > 0.0 and area.position.y < clock.end.y and area.end.y > clock.position.y and area.end.x > clock.position.x and area.position.x < clock.end.x:
+			limit = minf(limit, clock.position.x - 4.0)
+		if last.position.x < INF and area.position.y < last.end.y and area.end.y > last.position.y:
+			limit = minf(limit, last.position.x - 4.0)
+		var over := area.end.x - limit
+		if over > 0.0 and area.position.x - over > 0.0:
+			card.position.x -= over
+			area.position.x -= over
+		last = area
+
+
+func _cog_card(root: Control, cog_id: int) -> _COG_CARD:
+	var card := _cog_cards.get(cog_id) as _COG_CARD
+	if is_instance_valid(card):
+		return card
+	card = _COG_CARD.new()
 	card.name = "CogHealth%d" % cog_id
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.size = Vector2(156, 108)
 	card.visible = false
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.55, 0.55, 0.58, 0.78)
-	box.set_corner_radius_all(18)
-	box.border_color = Color(1.0, 0.82, 0.1)
-	card.add_theme_stylebox_override("panel", box)
-	card.set_meta("box", box)
-	card.pivot_offset = card.size * 0.5
-	var light := Panel.new()
-	light.name = "Light"
-	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	light.position = Vector2(10, 34)
-	light.size = Vector2(36, 36)
-	var bulb := StyleBoxFlat.new()
-	bulb.bg_color = Color(0.15, 1.0, 0.2)
-	bulb.set_corner_radius_all(18)
-	light.add_theme_stylebox_override("panel", bulb)
-	light.set_meta("bulb", bulb)
-	card.add_child(light)
-	var plate := Panel.new()
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.position = Vector2(108, 8)
-	plate.size = Vector2(40, 40)
-	var plate_box := StyleBoxFlat.new()
-	plate_box.bg_color = Color(0.93, 0.93, 0.95, 0.95)
-	plate_box.set_corner_radius_all(6)
-	plate.add_theme_stylebox_override("panel", plate_box)
-	card.add_child(plate)
-	var face := TextureRect.new()
-	face.name = "Face"
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.position = Vector2(110, 10)
-	face.size = Vector2(36, 36)
-	card.add_child(face)
-	var level := Label.new()
-	level.name = "Level"
-	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	level.position = Vector2(40, 28)
-	level.size = Vector2(76, 26)
-	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(level, Color(0.08, 0.08, 0.1), 18, Color(1, 1, 1, 0.35), 1)
-	card.add_child(level)
-	var hp_label := Label.new()
-	hp_label.name = "Hp"
-	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hp_label.position = Vector2(40, 54)
-	hp_label.size = Vector2(76, 36)
-	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(hp_label, Color(0.08, 0.08, 0.1), 28, Color(1, 1, 1, 0.35), 1)
-	card.add_child(hp_label)
-	var coin_label := Label.new()
-	coin_label.name = "Coins"
-	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coin_label.position = Vector2(8, 82)
-	coin_label.size = Vector2(140, 24)
-	coin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(coin_label, _MINI.GOLD, 18, Color(0.24, 0.14, 0.0), 5)
-	card.add_child(coin_label)
-	var mulligan := Label.new()
-	mulligan.name = "Mulligan"
-	mulligan.text = "Mulligan"
-	mulligan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mulligan.position = coin_label.position
-	mulligan.size = coin_label.size
-	mulligan.visible = false
-	mulligan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(mulligan, _MINI.GRASS, 18, Color(1.0, 1.0, 1.0), 5)
-	card.add_child(mulligan)
-	var upgrading := mulligan.duplicate() as Label
-	upgrading.name = "Upgrading"
-	upgrading.text = "Upgrading!"
-	ToonGui.style_label(upgrading, _MINI.PLANS, 18, Color(1.0, 1.0, 1.0), 5)
-	card.add_child(upgrading)
-	var overtime := Control.new()
-	overtime.name = "Overtime"
-	overtime.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overtime.visible = false
-	card.add_child(overtime)
-	var clock := TextureRect.new()
-	clock.texture = _MINI.CLOCK
-	clock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	clock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	clock.position = Vector2(-20, 58)
-	clock.size = Vector2(58, 58)
-	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overtime.add_child(clock)
-	var overtime_label := Label.new()
-	overtime_label.text = "Overtime!"
-	overtime_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	overtime_label.position = Vector2(24, 82)
-	overtime_label.size = Vector2(124, 24)
-	overtime_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(overtime_label, _MINI.ALARM, 18, Color(1.0, 1.0, 1.0), 5)
-	overtime.add_child(overtime_label)
-	var tag := Label.new()
-	tag.name = "Target"
-	tag.text = "TARGET"
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.position = Vector2(12, 6)
-	tag.size = Vector2(94, 22)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.visible = false
-	ToonGui.style_label(tag, Color(1.0, 0.86, 0.15), 18, Color(0.1, 0.08, 0.0), 5)
-	card.add_child(tag)
 	root.add_child(card)
 	_cog_cards[cog_id] = card
 	return card
 
 
-## The card of the cog being aimed at gets a gold edge, a tag, and a little more size.
-func _mark_card(card: Control, on: bool) -> void:
-	var box: Variant = card.get_meta("box", null)
-	if box is StyleBoxFlat:
-		(box as StyleBoxFlat).set_border_width_all(6 if on else 0)
-		(box as StyleBoxFlat).bg_color = Color(0.72, 0.7, 0.6, 0.92) if on else Color(0.55, 0.55, 0.58, 0.78)
-	(card.get_node("Target") as Label).visible = on
-	card.scale = Vector2(1.12, 1.12) if on else Vector2.ONE
-	card.z_index = 1 if on else 0
-
-
-func _cog_light_color(ratio: float) -> Color:
+static func _cog_light_color(ratio: float) -> Color:
 	if ratio > 0.5:
 		return Color(0.15, 1.0, 0.22)
 	if ratio > 0.25:
@@ -2239,7 +2257,7 @@ func _cog_light_color(ratio: float) -> Color:
 	return Color(0.92, 0.16, 0.12)
 
 
-func _show_cog_face(card: Control, code: String) -> void:
+static func _show_cog_face(card: Control, code: String) -> void:
 	var face := card.get_node_or_null("Face") as TextureRect
 	if face == null or code.is_empty():
 		return
@@ -2292,7 +2310,7 @@ func _show_cog_face(card: Control, code: String) -> void:
 	face.visible = true
 
 
-func _copy_cog_head(actor: Node3D, holder: Node3D) -> void:
+static func _copy_cog_head(actor: Node3D, holder: Node3D) -> void:
 	var merged := AABB()
 	var found := false
 	for node in actor.find_children("*", "MeshInstance3D", true, false):
@@ -2316,7 +2334,7 @@ func _copy_cog_head(actor: Node3D, holder: Node3D) -> void:
 	holder.scale = Vector3.ONE / maxf(biggest, 0.001)
 
 
-func _cog_head_pose(mesh: Node3D, actor: Node3D) -> Transform3D:
+static func _cog_head_pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	var xform := Transform3D.IDENTITY
 	var node: Node = mesh
 	while node is Node3D:
@@ -2859,18 +2877,67 @@ func _take_spoils(fight: Dictionary, spoils: Array) -> void:
 		for cog: Dictionary in spoils:
 			_FACTORY.remember(int(cog.get("level", 1)), bool(cog.get("v2", false)))
 		return
+	var terms := _spoils_terms(fight, spoils)
+	if not terms.is_empty():
+		DisguisePage.recover_merits(terms[0], terms[1], terms[2])
+
+
+## The Cogs that count, what each is multiplied by, and the bonus for the boss.
+func _spoils_terms(fight: Dictionary, spoils: Array) -> Array:
 	var facility: Dictionary = fight.get("facility", {})
 	var which := int(facility.get("which", 0))
 	var bosses := bool(fight.get("boss_down", false))
 	match String(facility.get("kind", "")):
 		"office":
 			var notices := int(_OFFICE_NOTICES[clampi(which, 0, 3)]) if bosses else 0
-			DisguisePage.recover_merits(spoils, 1.0 + float(facility.get("floor", 0)) * 0.5, [0, notices, 0, 0])
+			return [spoils, 1.0 + float(facility.get("floor", 0)) * 0.5, [0, notices, 0, 0]]
 		"course":
-			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
+			return DisguisePage.course_terms(spoils, 10500 + which * 100, bosses)
 		"blueprint":
 			var hall := clampi(which, 0, _TRIPS.PROTO_CREDIT.size() - 1)
-			DisguisePage.recover_merits(spoils, _TRIPS.PROTO_CREDIT[hall], [0, 0, 0, 0, _TRIPS.PROTO_SCHEMATICS[hall] if bosses else 0])
+			return [spoils, _TRIPS.PROTO_CREDIT[hall], [0, 0, 0, 0, _TRIPS.PROTO_SCHEMATICS[hall] if bosses else 0]]
+	return []
+
+
+## For task_tracker.gd: whether this toon is in a battle.
+func in_my_fight() -> bool:
+	return not _fight.is_empty() and _mine(_fight)
+
+
+## For task_tracker.gd: how many of the Cogs still standing here the picked task will count.
+func task_due(card: Dictionary) -> int:
+	var tasks := ToonTasks.live()
+	if tasks == null or not in_my_fight():
+		return 0
+	var done: Dictionary = _credited if _credited_fight == int(_fight.get("id", 0)) else {}
+	var standing: Array = (_fight.get("cogs", []) as Array).filter(func(cog: Variant) -> bool:
+		return cog is Dictionary and not done.has(int((cog as Dictionary).get("id", 0)))
+	)
+	return tasks.cogs_ahead(card, standing, _battle_hood(), _other_laff(_fight))
+
+
+## For promotion_hud.gd: what the Cogs beaten so far will pay each department. In the
+## factory that is all of them until the foreman falls, and elsewhere this battle's.
+func promotion_due() -> Array[int]:
+	var parts := DisguisePage._dept_row(DisguisePage._read_disk().get("parts", []))
+	var spoils: Array = _fight.get("spoils", []) if _mine(_fight) else []
+	var paid := _spoils_key == str(_fight.get("id", 0))
+	var terms: Array = []
+	if _factory_street():
+		var levels := _FACTORY.remembered()
+		if not paid:
+			for cog: Dictionary in spoils:
+				levels.append({"level": int(cog.get("level", 1)), "v2": bool(cog.get("v2", false))})
+		terms = DisguisePage.factory_terms(levels)
+	elif not spoils.is_empty() and _TRIPS.kind_of(String(_fight.get("slug", ""))) == "mint":
+		var which := int(_fight.get("mint", 0))
+		if _mint_key != "mint:%s" % _fight.get("id", 0):
+			terms = DisguisePage.mint_terms(spoils, which if which != 0 else _MINT_RIDE.mint_id)
+	elif not spoils.is_empty() and not paid:
+		terms = _spoils_terms(_fight, spoils)
+	if terms.is_empty():
+		return [0, 0, 0, 0, 0]
+	return DisguisePage.count_merits(terms[0], terms[1], terms[2], parts)
 
 
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
@@ -2928,6 +2995,21 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 				var helpers := _other_laff(fight)
 				tasks.note_mint(which, helpers)
 				tasks.note_supervisor(which, helpers)
+	# In a facility the card waits for the last battle and adds up the whole trip. The
+	# suit and ToonTask gains stay in their own piles until somebody takes them.
+	var holds := _facility_battle(fight)
+	if holds and card and not _last_battle(fight):
+		_SUMMARY.hold(rows)
+		var pockets := _loadout()
+		for item: Variant in rows:
+			if pockets != null and item is Dictionary and int((item as Dictionary).get("id", 0)) == ToonNet.peer_id():
+				_reward.grant_only(pockets, _exp_dict((item as Dictionary).get("before", [])), _exp_dict((item as Dictionary).get("earned", [])))
+		await get_tree().create_timer(_DANCE_ONLY).timeout
+		if is_inside_tree() and token == _reward_token:
+			ToonNet.finish_reward(int(fight.get("id", 0)))
+		return
+	if holds and card:
+		rows = _SUMMARY.with_held(rows)
 	if tasks != null:
 		var notes := tasks.take_battle_notes()
 		if notes != "":
@@ -2971,6 +3053,18 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		_ride_office()
 	elif leaving:
 		_ride_factory()
+
+
+func _facility_battle(fight: Dictionary) -> bool:
+	return _factory_street() or _TRIPS.kind_of(String(fight.get("slug", ""))) in ["mint", "office", "course", "blueprint"]
+
+
+## The battle that ends the trip: the foreman, the supervisor, the clerk or the president.
+func _last_battle(fight: Dictionary) -> bool:
+	for won: String in ["factory_won", "mint_won", "office_won", "hall_won"]:
+		if bool(fight.get(won, false)):
+			return true
+	return _TRIPS.kind_of(String(fight.get("slug", ""))) == "course" and bool(fight.get("boss_down", false))
 
 
 func _apply_my_reward(fight: Dictionary) -> void:
@@ -3156,9 +3250,7 @@ func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 1.0:
 		return
-	ToonGui.place(_banner, view, 0.0, 0.42, 1.6, 0.12)
-	ToonGui.place(_attack_note, view, 0.0, 0.78, 2.6, 0.24)
-	_attack_note.add_theme_font_size_override("font_size", maxi(roundi(view.y * 0.1), 1))
+	_place_attack_name()
 
 func _caption(parent: Node) -> Label:
 	var label := Label.new()

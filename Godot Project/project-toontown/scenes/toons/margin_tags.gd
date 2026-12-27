@@ -9,8 +9,9 @@ extends Node
 const _DOORS := preload("res://scenes/interiors/shop_door.gd")
 ## phase_3/models/props/arrow, the quad NametagGlobals.setArrowModel installs.
 const _ARROW_TEX := preload("res://assets/gui/nametag/arrow.png")
-## phase_3/models/props/panel, the card NametagGlobals.setNametagCard installs.
-const _NAME_PANEL := preload("res://assets/gui/nametag/name_panel.png")
+const _MOVER := preload("res://scenes/shticker/screen_mover.gd")
+const _TagCard := preload("res://scenes/toons/tag_card.gd")
+const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## Hood id from the playground scene file. Kept here so this board does not
 ## pull the place table back into the toon that owns it.
@@ -25,8 +26,11 @@ const _HOODS: Dictionary = {
 ## NametagGroup wordwrap. Buildings are wider than a toon or a suit.
 const _TOON_WRAP := 7.5
 const _BUILDING_WRAP := 8.5
+const _COG_WRAP := 11.0
 ## considerVisible keeps a building nametag only while distance squared is under this.
 const _BUILDING_REACH := 1600.0
+## Forty units, the same as a building.
+const _COG_REACH := 1600.0
 const _TEXT_PX := 18
 ## _TEXT_PX and the other pixel sizes were picked on a window 974 pixels tall.
 ## The cells already sit in aspect units, so the cards, arrows, and margin
@@ -37,15 +41,10 @@ const _TOON_INK := Color(0.0, 0.6, 0.2, 1.0)
 const _TOON_ARROW := Color(0.3, 0.7, 0.3, 1.0)
 const _NPC_INK := Color(0.8, 0.4, 0.0, 1.0)
 const _NPC_ARROW := Color(1.0, 0.4, 0.2, 1.0)
-const _SUIT_INK := Color(0.0, 0.0, 0.0, 1.0)
+const _SUIT_INK := Color(1.0, 1.0, 1.0, 1.0)
 const _SUIT_ARROW := Color(1.0, 0.4, 0.2, 1.0)
-const _TOON_BUILDING := Color(0.3, 0.6, 1.0, 1.0)
-const _SUIT_BUILDING := Color(0.55, 0.55, 0.55, 1.0)
-## getNameBg. Ready is white for a toon or NPC and gray for a cog.
-## Buildings are inactive (setActive(0)), and that card is the same gray.
-## Nametag2d clamps the card alpha to getMax2dAlpha, which is 0.6.
-const _CARD_WHITE := Color(1.0, 1.0, 1.0, 0.5)
-const _CARD_GRAY := Color(0.8, 0.8, 0.8, 0.5)
+const _TOON_BUILDING := Color(0.1, 0.4, 0.85, 1.0)
+const _SUIT_BUILDING := Color(0.85, 0.87, 0.92, 1.0)
 ## addGridCell columns and rows. Left 0/1-3, bottom 0.5-4.5/0, right 5/2 and 5/1.
 const _CELLS: Array[Vector2] = [
 	Vector2(0.0, 1.0), Vector2(0.0, 2.0), Vector2(0.0, 3.0),
@@ -117,7 +116,7 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 	if wish.size() > _CELLS.size():
 		wish.resize(_CELLS.size())
 	var centers := _cell_centers(view.size)
-	var used := {}
+	var used := _covered(centers, host, view.size.y)
 	var shown := {}
 	for item in wish:
 		var key := String(item["key"])
@@ -162,7 +161,6 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		return
 	var ink := _TOON_INK
 	var arrow := _TOON_ARROW
-	var card := _CARD_WHITE
 	var face := ToonGui.font()
 	var wrap := _TOON_WRAP
 	if kind == "npc":
@@ -171,8 +169,8 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	elif kind == "cog":
 		ink = _SUIT_INK
 		arrow = _SUIT_ARROW
-		card = _CARD_GRAY
 		face = ToonGui.suit_font()
+		wrap = _COG_WRAP
 	var dist2 := camera.global_position.distance_squared_to(point)
 	var chat := ""
 	var spoken := String(actor.get_meta("chat_line", ""))
@@ -189,6 +187,9 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 			return
 		if bool(actor.get_meta("in_fight", false)) and camera.is_position_in_frustum(actor.global_position.lerp(point, 0.5)):
 			return
+	# Only a Cog who is close by, with no wall between, has a name at the edge.
+	if kind == "cog" and chat == "" and (dist2 > _COG_REACH or _walled(actor, point)):
+		return
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
 		"text": plain,
@@ -197,12 +198,25 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		"chat_kind": String(actor.get_meta("chat_kind", "")),
 		"ink": ink,
 		"arrow": arrow,
-		"card": card,
+		"cog": kind == "cog",
 		"font": face,
 		"wrap": wrap,
 		"screen": _aim_point(camera, point, view),
 		"score": 1000.0 - dist2,
 	})
+
+
+## Looked at a few times a second.
+func _walled(actor: Node3D, point: Vector3) -> bool:
+	var body := _playground_host.get_node_or_null("Player") as Node3D if is_instance_valid(_playground_host) else null
+	if body == null:
+		return false
+	var now := Time.get_ticks_msec()
+	if now >= int(actor.get_meta("edge_next", 0)):
+		actor.set_meta("edge_next", now + 250)
+		var eye := body.global_position + Vector3.UP * 3.0
+		actor.set_meta("edge_walled", Nametags.wall_between(actor.get_world_3d(), eye, Vector3(point.x, minf(point.y, actor.global_position.y + 5.0), point.z)))
+	return bool(actor.get_meta("edge_walled", false))
 
 
 func _gather_buildings(host: Node, camera: Camera3D, view: Rect2, wish: Array[Dictionary]) -> void:
@@ -281,7 +295,7 @@ func _offer_building(wish: Array[Dictionary], camera: Camera3D, view: Rect2, key
 		"text": title,
 		"ink": ink,
 		"arrow": ink,
-		"card": _CARD_GRAY,
+		"cog": suit,
 		"font": ToonGui.sign_font(),
 		"wrap": _BUILDING_WRAP,
 		"screen": _aim_point(camera, point, view),
@@ -362,6 +376,20 @@ func _cell_centers(view: Vector2) -> Array[Vector2]:
 	return centers
 
 
+## The cells with a card, a button or the chat box over them. A name goes somewhere else.
+func _covered(centers: Array[Vector2], host: Node, tall: float) -> Dictionary:
+	var used := {}
+	var areas: Dictionary = _MOVER.rects(_layer.get_parent(), host)
+	var reach := Vector2(tall * 0.09, tall * 0.035)
+	for index: int in centers.size():
+		var tag := Rect2(centers[index] - reach, reach * 2.0)
+		for id: String in areas:
+			if tag.intersects(areas[id]):
+				used[index] = true
+				break
+	return used
+
+
 func _claim_cell(key: String, screen: Vector2, centers: Array[Vector2], used: Dictionary) -> int:
 	var now := Time.get_ticks_msec()
 	var held := int(_sticky.get(key, -1))
@@ -390,12 +418,16 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	var panel := widget["panel"] as PanelContainer
 	var label := widget["label"] as Label
 	var arrow := widget["arrow"] as TextureRect
-	var card := widget["card"] as StyleBoxTexture
+	var card := widget["card"] as _TagCard
 	var text := String(item["text"])
 	var font: Font = item["font"]
 	var wrap := float(item["wrap"])
 	var ink: Color = item["ink"]
 	var px := _px()
+	if card.cog != bool(item["cog"]):
+		card.cog = bool(item["cog"])
+		widget["px"] = 0
+	card.trim = item["arrow"]
 	if String(widget.get("text", "")) != text or widget.get("font") != font or int(widget.get("px", 0)) != px:
 		var wrapped := _wrap(font, text, px, px * wrap)
 		ToonGui.style_label(label, ink, px, Color(0, 0, 0, 0), 0)
@@ -407,13 +439,11 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		# rotateArrow scales the 1-unit arrow quad by 0.5, which is about one em.
 		arrow.size = Vector2(px, px)
 		arrow.pivot_offset = arrow.size * 0.5
-		var pad := float(px) * 0.1
-		card.content_margin_left = pad
-		card.content_margin_right = pad
-		card.content_margin_bottom = pad
+		card.dept = _TagCard.dept_in(text) if card.cog else ""
+		card.lines = text.count("\n") + 1
+		card.fit(px)
 	else:
 		label.add_theme_color_override("font_color", ink)
-	card.modulate_color = item["card"]
 	arrow.modulate = item["arrow"]
 	panel.reset_size()
 	var panel_size := panel.size
@@ -456,16 +486,7 @@ func _place_margin_chat(widget: Dictionary, item: Dictionary, panel_size: Vector
 		bubble = PanelContainer.new()
 		bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble.z_index = 2
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(1, 1, 1, 0.98)
-		box.border_color = Color(0.05, 0.05, 0.05)
-		box.set_border_width_all(3)
-		box.set_corner_radius_all(12)
-		box.content_margin_left = 8
-		box.content_margin_right = 8
-		box.content_margin_top = 4
-		box.content_margin_bottom = 4
-		bubble.add_theme_stylebox_override("panel", box)
+		bubble.add_theme_stylebox_override("panel", _SpeechBox.make(_SpeechBox.NPC_RIM, 18.0, Vector2(10.0, 6.0)))
 		var words := Label.new()
 		words.name = "Words"
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -482,17 +503,14 @@ func _place_margin_chat(widget: Dictionary, item: Dictionary, panel_size: Vector
 			written.add_theme_font_override("font", raw_font)
 		ToonGui.show_speech(written, chat, _px())
 	bubble.visible = true
-	var fill := bubble.get_theme_stylebox("panel") as StyleBoxFlat
-	if fill != null:
-		fill.bg_color = _ChatSettings.bubble(String(item.get("chat_kind", "")))
-		fill.set_border_width_all(maxi(int(round(3.0 * _scale)), 1))
-		fill.set_corner_radius_all(int(round(12.0 * _scale)))
-		fill.content_margin_left = 8.0 * _scale
-		fill.content_margin_right = 8.0 * _scale
-		fill.content_margin_top = 4.0 * _scale
-		fill.content_margin_bottom = 4.0 * _scale
+	var box := bubble.get_theme_stylebox("panel") as _SpeechBox
+	if box != null:
+		box.cog = bool(item["cog"])
+		box.tail = not bool(item.get("bare", false))
+		box.tune(_ChatSettings.bubble(String(item.get("chat_kind", ""))), item["arrow"], float(_px()))
+		box.pad(Vector2(10.0, 6.0) * _scale)
 	bubble.reset_size()
-	bubble.position = Vector2((panel_size.x - bubble.size.x) * 0.5, -bubble.size.y - 4.0 * _scale)
+	bubble.position = Vector2((panel_size.x - bubble.size.x) * 0.5, -bubble.size.y - 15.0 * _scale)
 
 
 func _hide_all() -> void:
@@ -529,19 +547,7 @@ func _make_widget() -> Dictionary:
 	return {"root": root, "panel": panel, "label": label, "arrow": arrow, "card": card, "text": "", "font": null}
 
 
-## panel.bam framed by NametagGlobals.getNametagCardFrame, padded by getCardPad.
-func _make_card() -> StyleBoxTexture:
-	var card := StyleBoxTexture.new()
-	card.texture = _NAME_PANEL
-	var corner := 8
-	card.texture_margin_left = corner
-	card.texture_margin_right = corner
-	card.texture_margin_top = corner
-	card.texture_margin_bottom = corner
-	var pad := float(_TEXT_PX) * 0.1
-	card.content_margin_left = pad
-	card.content_margin_right = pad
-	card.content_margin_bottom = pad
-	card.content_margin_top = 0.0
-	card.modulate_color = _CARD_WHITE
+func _make_card() -> _TagCard:
+	var card := _TagCard.new()
+	card.fit(_TEXT_PX)
 	return card

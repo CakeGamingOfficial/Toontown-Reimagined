@@ -19,6 +19,8 @@ const _TELEPORT_ALL: Array[int] = [
 	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000,
 	10000, 11000, 12000, 13000, 14000, 17000,
 ]
+## ~max opens it all the same.
+const _FUNNY_FARM := 7000
 const _RUN_SCALE := 4.0
 const _FLY_SPEED := 36.0
 const _FLY_FAST := 90.0
@@ -856,7 +858,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 		filled = loadout.unlock_all()
 		_BEANS.max_beans()
 		var tasks := ToonTasks.live()
-		for hood in _TELEPORT_ALL:
+		for hood: int in _TELEPORT_ALL + [_FUNNY_FARM]:
 			tasks.grant_teleport(hood)
 			tasks._remember(hood)
 		tasks.save()
@@ -872,7 +874,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 137, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground and Cog HQ, and maxed every Cog suit. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, rewards]
+		return "Maxed laff to 137, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, rewards]
 	return "Restocked %d gags." % filled
 
 

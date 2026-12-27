@@ -105,6 +105,12 @@ func _process(_delta: float) -> void:
 		if dist < best_dist:
 			best_dist = dist
 			best = plan
+	# The outdoor rooms have hills far past their edges, so their boxes overlap.
+	# The ground underfoot says which one this really is.
+	var ground := _underfoot(toon)
+	if ground >= 0:
+		inside = true
+		best = ground
 	if not inside:
 		best = 0
 		best_dist = INF
@@ -117,6 +123,21 @@ func _process(_delta: float) -> void:
 				best = plan
 	if best != _shown:
 		_show(best)
+
+
+func _underfoot(toon: Node3D) -> int:
+	var from := toon.global_position + Vector3.UP * 2.0
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, 1)
+	var body := toon as CollisionObject3D
+	if body != null:
+		query.exclude = [body.get_rid()]
+	var hit := toon.get_world_3d().direct_space_state.intersect_ray(query)
+	var node: Node = hit.get("collider")
+	while node != null and node != self:
+		if node.get_parent() == self or node in _pieces:
+			return int(node.get_meta("piece", -1))
+		node = node.get_parent()
+	return -1
 
 
 func _show(room_num: int) -> void:

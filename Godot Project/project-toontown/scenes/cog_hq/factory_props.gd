@@ -56,6 +56,11 @@ static func remember(level: int, v2: bool = false) -> void:
 	_levels.append({"level": level, "v2": v2})
 
 
+## The Cogs beaten so far. The factory pays for them when the foreman falls.
+static func remembered() -> Array:
+	return _levels.duplicate()
+
+
 static func collect() -> Array:
 	var copy: Array = []
 	for level in _levels:

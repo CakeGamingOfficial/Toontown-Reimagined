@@ -924,7 +924,7 @@ func say_line(text: String) -> void:
 		_line_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ToonGui.style_label(_line_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
 		_line.add_child(_line_label)
-		_hud().add_child(_line)
+		Nametags.under(_hud()).add_child(_line)
 	ToonGui.show_speech(_line_label, text, 22)
 	_line_left = maxf(2.8, float(text.length()) * 0.045)
 	_line.visible = _book == null or not _book.is_open()
@@ -1715,7 +1715,7 @@ func _build_bubble() -> void:
 	ToonGui.show_speech(label, WELCOME, 22)
 	panel.add_child(label)
 	panel.visible = false
-	_hud().add_child(panel)
+	Nametags.under(_hud()).add_child(panel)
 	_bubble = panel
 
 
@@ -1731,7 +1731,7 @@ func _nametag_board() -> Nametags:
 		_nametags.occlude = _hide_nametag
 		_nametags.cog_clicked.connect(_on_cog_tag)
 	_nametags.camera = _camera
-	_nametags.layer = _hud()
+	_nametags.layer = Nametags.under(_hud())
 	return _nametags
 
 

@@ -3581,7 +3581,7 @@ func _prepare_cog_tags() -> void:
 	_suits.add_child(_cog_tags)
 	var layer := CanvasLayer.new()
 	layer.name = "CogNametags"
-	layer.layer = 6
+	layer.layer = 0  # Under the screen UI.
 	add_child(layer)
 	_cog_tags.layer = layer
 

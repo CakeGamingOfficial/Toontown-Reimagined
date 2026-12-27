@@ -9,6 +9,7 @@ extends Control
 signal menu_opened
 signal phrase_said(text: String)
 
+const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _UP := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_UP.png")
 const _DOWN := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_DN.png")
@@ -52,8 +53,13 @@ const _TAB_NPC := 3
 const _TAB_GROUPS := 4
 const _TAB_GUILD := 5
 const _TAB_CONSOLE := 6
-const _TAB_NAMES: PackedStringArray = ["Main", "System", "Whispers", "NPC", "Groups", "Guild", "Console"]
+const _TAB_BATTLE := 7
+const _TAB_NAMES: PackedStringArray = ["Main", "System", "Whispers", "NPC", "Groups", "Guild", "Console", "Battle"]
+## A long fight does not push the talk out of the log.
+const _BATTLE_LINES := 90
 const _CREAM := Color(1.0, 0.97, 0.86, 0.98)
+const _SKY := Color(1.0, 0.9, 0.5)
+const _SKY_LOW := Color(1.0, 0.74, 0.3)
 const _ORANGE := Color(0.9, 0.48, 0.1, 1.0)
 const _INK := Color(0.22, 0.12, 0.06, 1.0)
 const _RED := Color(0.86, 0.18, 0.14, 1.0)
@@ -378,13 +384,7 @@ func _close_menu() -> void:
 func _column(items: Array) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := StyleBoxFlat.new()
-	box.bg_color = _FRAME
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(4)
-	box.set_border_width_all(2)
-	box.border_color = Color(0.45, 0.28, 0.62, 0.85)
-	panel.add_theme_stylebox_override("panel", box)
+	panel.add_theme_stylebox_override("panel", _menu_box())
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 0)
 	panel.add_child(rows)
@@ -400,6 +400,17 @@ func _column(items: Array) -> PanelContainer:
 		elif item.has("text"):
 			_add_phrase(rows, item)
 	return panel
+
+
+## The phrase lists, in the SpeedChat color picked on the options page.
+func _menu_box() -> StyleBox:
+	var face := Color(_FRAME, 1.0)
+	return _BOX.make(face.lightened(0.7), face, _ARROW_TINT, 4.0, 15.0, Vector2(9.0, 9.0))
+
+
+func _row_box() -> StyleBox:
+	var face := Color(_HOVER_ROW, 1.0)
+	return _BOX.make(face.lightened(0.45), face, _ARROW_TINT.darkened(0.1), 2.0, 13.0, Vector2(12.0, 3.0), false, true)
 
 
 func _add_task_rows(rows: VBoxContainer) -> void:
@@ -458,20 +469,19 @@ func _row(text: String, holder: bool, emote: int) -> Button:
 	button.add_theme_color_override("font_focus_color", Color(0, 0, 0))
 	var plain := StyleBoxFlat.new()
 	plain.bg_color = Color(0, 0, 0, 0)
-	plain.content_margin_left = 8
+	plain.content_margin_left = 12
 	plain.content_margin_right = 22
-	plain.content_margin_top = 2
-	plain.content_margin_bottom = 2
-	var hot := plain.duplicate() as StyleBoxFlat
-	hot.bg_color = _HOVER_ROW
+	plain.content_margin_top = 3
+	plain.content_margin_bottom = 3
+	var hot := _row_box()
 	button.add_theme_stylebox_override("normal", plain)
 	button.add_theme_stylebox_override("hover", hot)
 	button.add_theme_stylebox_override("pressed", hot)
 	button.add_theme_stylebox_override("focus", plain)
 	var width := 80.0
 	if font != null:
-		width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0
-	button.custom_minimum_size = Vector2(maxf(width, 120.0), 26.0)
+		width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 36.0
+	button.custom_minimum_size = Vector2(maxf(width, 130.0), 27.0)
 	if holder:
 		var arrow := TextureRect.new()
 		arrow.texture = _ARROW
@@ -480,8 +490,8 @@ func _row(text: String, holder: bool, emote: int) -> Button:
 		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		arrow.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-		arrow.offset_left = -18
-		arrow.offset_right = -4
+		arrow.offset_left = -21
+		arrow.offset_right = -6
 		arrow.offset_top = -8
 		arrow.offset_bottom = 8
 		button.add_child(arrow)
@@ -617,6 +627,11 @@ func _place_phrase_menu() -> void:
 	_panel.scale = Vector2.ONE * _ui_k()
 	if _dock != null and _dock.visible:
 		var below := _dock.position.y + _dock.size.y * _dock.scale.y + _MENU_GAP * _ui_k()
+		_panel.reset_size()
+		var tall := _panel.size.y * _panel.scale.y
+		if below + tall > get_viewport().get_visible_rect().size.y - 12.0 and _dock.position.y > tall:
+			# The box was moved low, so the phrases open above it.
+			below = _dock.position.y - tall - _MENU_GAP * _ui_k()
 		_panel.position = Vector2(_dock.position.x, below)
 		_fit(_panel, below)
 	else:
@@ -682,7 +697,8 @@ func _fly_chat(t: float) -> void:
 
 func _reopen_rect() -> Rect2:
 	var box := _button_box()
-	return Rect2(_REOPEN_PAD, _REOPEN_PAD, box, box)
+	var view := get_viewport().get_visible_rect().size
+	return Rect2(_UI_SETTINGS.moved("chat", Vector2(_REOPEN_PAD, _REOPEN_PAD), Vector2(box, box), view), Vector2(box, box))
 
 
 func _press_reopen() -> void:
@@ -695,7 +711,22 @@ func _home_rect(speedchat: bool) -> Rect2:
 	var x := _CORNER_PAD
 	if speedchat:
 		x += box + _BUTTON_GAP
-	return Rect2(x, _CORNER_PAD, box, box)
+	var view := get_viewport().get_visible_rect().size
+	var both := Vector2(box * 2.0 + _BUTTON_GAP, box)
+	var corner := _UI_SETTINGS.moved("chat", Vector2(_CORNER_PAD, _CORNER_PAD), both, view)
+	return Rect2(corner + Vector2(x - _CORNER_PAD, 0.0), Vector2(box, box))
+
+
+func screen_rect() -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	if _dock != null and _dock.visible:
+		return Rect2(_dock.global_position, _dock.size * _dock.scale)
+	if _reopen_btn != null and _reopen_btn.visible:
+		return _reopen_btn.get_global_rect()
+	if _chat_btn != null and _chat_btn.visible:
+		return _chat_btn.get_global_rect()
+	return Rect2()
 
 
 ## How much the chat panels are scaled for this window: 1 at 974 pixels tall.
@@ -853,13 +884,7 @@ func _build_dock() -> void:
 	_dock.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dock.z_index = 20
 	_dock.tooltip_text = "SpeedChat++"
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = _CREAM
-	frame.border_color = _ORANGE
-	frame.set_border_width_all(4)
-	frame.set_corner_radius_all(14)
-	frame.set_content_margin_all(8)
-	_dock.add_theme_stylebox_override("panel", frame)
+	_dock.add_theme_stylebox_override("panel", _BOX.make(_SKY, _SKY_LOW, _ORANGE, 5.0, 20.0, Vector2(11.0, 11.0)))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -879,6 +904,7 @@ func _build_dock() -> void:
 	_log.add_theme_font_override("normal_font", ToonGui.font())
 	_log.add_theme_font_size_override("normal_font_size", 16)
 	_log.add_theme_color_override("default_color", _INK)
+	_log.add_theme_stylebox_override("normal", _BOX.make(Color(1.0, 1.0, 0.98), _CREAM, _ORANGE.darkened(0.1), 2.5, 12.0, Vector2(11.0, 6.0), false))
 	column.add_child(_log)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -1039,8 +1065,8 @@ func _layout_dock() -> void:
 		# The words are bigger, so the box shows fewer lines and leaves the game in view.
 		height = clampf(view.y * 0.25 / k, 140.0, 300.0)
 	_dock.scale = Vector2.ONE * k
-	_dock.position = Vector2(12, 12) * k
 	_dock.size = Vector2(width, height)
+	_dock.position = _UI_SETTINGS.moved("chat", Vector2(12, 12) * k, _dock.size * k, view)
 	_dock.custom_minimum_size = _dock.size
 	_place_phrase_menu()
 	_place_settings()
@@ -1375,88 +1401,35 @@ func _style_entry(entry: LineEdit) -> void:
 
 
 func _style_send(button: Button) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = _RED
-	box.set_corner_radius_all(8)
-	button.add_theme_stylebox_override("normal", box)
-	button.add_theme_stylebox_override("hover", box)
-	button.add_theme_stylebox_override("pressed", box)
-	button.add_theme_stylebox_override("focus", box)
-	button.add_theme_font_override("font", ToonGui.font())
-	button.add_theme_font_size_override("font_size", 18)
-	button.add_theme_color_override("font_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	_BOX.dress(button, Color(0.25, 0.75, 0.25), Color.WHITE, 20, Vector2(8.0, 1.0), 15.0)
 
 
 func _style_pin() -> void:
 	if _pin == null:
 		return
-	var box := _header_button(_pinned)
-	_pin.add_theme_stylebox_override("normal", box)
-	_pin.add_theme_stylebox_override("hover", box)
-	_pin.add_theme_stylebox_override("pressed", box)
-	_pin.add_theme_stylebox_override("focus", box)
-	_pin.add_theme_font_override("font", ToonGui.font())
-	_pin.add_theme_font_size_override("font_size", 13)
-	var ink := Color.WHITE if _pinned else _INK
-	_pin.add_theme_color_override("font_color", ink)
-	_pin.add_theme_color_override("font_hover_color", ink)
-	_pin.add_theme_color_override("font_pressed_color", ink)
+	_BOX.dress(_pin, Color(0.25, 0.75, 0.25) if _pinned else Color(1.0, 0.86, 0.3), Color.WHITE if _pinned else _INK, 13, Vector2(7.0, 2.0), 11.0)
 
 
 func _style_close(button: Button) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = _RED
-	box.set_corner_radius_all(11)
-	button.add_theme_stylebox_override("normal", box)
-	button.add_theme_stylebox_override("hover", box)
-	button.add_theme_stylebox_override("pressed", box)
-	button.add_theme_stylebox_override("focus", box)
-	button.add_theme_font_override("font", ToonGui.font())
-	button.add_theme_font_size_override("font_size", 14)
-	button.add_theme_color_override("font_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	_BOX.dress(button, _RED, Color.WHITE, 14, Vector2(3.0, 1.0), 11.0)
 
 
 func _style_tab(button: Button, selected: bool) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = _ORANGE if selected else _CREAM
-	box.border_color = _ORANGE
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(6)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 2
-	box.content_margin_bottom = 2
-	button.add_theme_stylebox_override("normal", box)
-	button.add_theme_stylebox_override("hover", box)
-	button.add_theme_stylebox_override("pressed", box)
-	button.add_theme_stylebox_override("focus", box)
-	button.add_theme_font_override("font", ToonGui.font())
-	button.add_theme_font_size_override("font_size", 14)
-	var ink := Color.WHITE if selected else _INK
-	button.add_theme_color_override("font_color", ink)
-	button.add_theme_color_override("font_hover_color", ink)
-	button.add_theme_color_override("font_pressed_color", ink)
+	_BOX.dress(button, _ORANGE if selected else Color(1.0, 0.95, 0.78), Color.WHITE if selected else _INK, 14, Vector2(5.5, 2.0), 11.0)
 
 
-func _cream_box(radius: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 0.94, 1)
-	box.border_color = _ORANGE
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(radius)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	return box
+func _cream_box(radius: int) -> StyleBox:
+	return _BOX.make(Color(0.95, 0.95, 0.9), Color.WHITE, _ORANGE.darkened(0.1), 2.5, radius + 5.0, Vector2(12.0, 2.0), false)
 
 
 func _append(channel: String, text: String, tab: int) -> void:
 	_entries.append({"channel": channel, "text": text})
 	while _entries.size() > 200:
 		_entries.pop_front()
+	if channel == "battle":
+		var fought := _entries.filter(func(row: Dictionary) -> bool: return String(row.get("channel", "")) == "battle")
+		if fought.size() > _BATTLE_LINES:
+			_entries.erase(fought[0])
 	if tab >= 0 and _tab != tab:
 		_select_tab(tab)
 		return
@@ -1567,6 +1540,11 @@ func log_player_line(text: String) -> void:
 	_append("player", line, -1)
 
 
+## What game_notice.gd puts on the screen. The log stays on the tab that is open.
+func log_game_line(text: String) -> void:
+	_append("system", "[color=#7a5a3a]%s[/color] %s" % [_clock(), _bb(text.replace("\n", " "))], -1)
+
+
 ## NPC speech, including joke doors. Channel "npc" is the NPCs filter and the NPC tab.
 func log_npc_line(speaker: String, text: String, ink: Color = Color(0.25, 0.28, 0.75)) -> void:
 	var clean := text.replace("\n", " ").strip_edges()
@@ -1574,6 +1552,11 @@ func log_npc_line(speaker: String, text: String, ink: Color = Color(0.25, 0.28, 
 		return
 	var line := "[color=#7a5a3a]%s[/color] [color=#%s]%s[/color]: %s" % [_clock(), ink.to_html(false), _bb(speaker), _bb(clean)]
 	_append("npc", line, -1)
+
+
+## street_fight.gd tells the round as it plays.
+func log_battle_line(text: String, ink: Color) -> void:
+	_append("battle", "[color=#7a5a3a]%s[/color] [color=#%s]%s[/color]" % [_clock(), ink.to_html(false), _bb(text)], -1)
 
 
 func _tab_index(channel: String) -> int:
@@ -1588,6 +1571,8 @@ func _tab_index(channel: String) -> int:
 			return _TAB_GROUPS
 		"guild":
 			return _TAB_GUILD
+		"battle":
+			return _TAB_BATTLE
 		"player", "cog", "magic":
 			return _TAB_MAIN
 		_:
@@ -1606,6 +1591,8 @@ func _tab_channel(tab: int) -> String:
 			return "group"
 		_TAB_GUILD:
 			return "guild"
+		_TAB_BATTLE:
+			return "battle"
 		_:
 			return ""
 
@@ -1622,6 +1609,8 @@ func _empty_line(tab: int) -> String:
 			return "No group chat yet."
 		_TAB_GUILD:
 			return "No guild chat yet."
+		_TAB_BATTLE:
+			return "No battles yet. Each round is written down here."
 		_:
 			return "No chat yet."
 
@@ -1665,13 +1654,7 @@ func _build_settings() -> void:
 	_settings.visible = false
 	_settings.mouse_filter = Control.MOUSE_FILTER_STOP
 	_settings.z_index = 21
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = _CREAM
-	frame.border_color = _ORANGE
-	frame.set_border_width_all(4)
-	frame.set_corner_radius_all(14)
-	frame.set_content_margin_all(10)
-	_settings.add_theme_stylebox_override("panel", frame)
+	_settings.add_theme_stylebox_override("panel", _BOX.make(Color.WHITE, _CREAM, _ORANGE, 5.0, 20.0, Vector2(15.0, 12.0)))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	_settings.add_child(column)
@@ -1723,12 +1706,7 @@ func _apply_menu_colors() -> void:
 func _tint_menu(panel: Control) -> void:
 	if panel == null or not is_instance_valid(panel):
 		return
-	var box := panel.get_theme_stylebox("panel")
-	if box is StyleBoxFlat:
-		var next := (box as StyleBoxFlat).duplicate() as StyleBoxFlat
-		next.bg_color = _FRAME
-		next.border_color = Color(_ARROW_TINT.r, _ARROW_TINT.g, _ARROW_TINT.b, 0.85)
-		panel.add_theme_stylebox_override("panel", next)
+	panel.add_theme_stylebox_override("panel", _menu_box())
 	if panel.get_child_count() == 0:
 		return
 	var rows := panel.get_child(0)
@@ -1736,12 +1714,8 @@ func _tint_menu(panel: Control) -> void:
 		if not (node is Button):
 			continue
 		var button := node as Button
-		var hot := button.get_theme_stylebox("hover")
-		if hot is StyleBoxFlat:
-			var copy := (hot as StyleBoxFlat).duplicate() as StyleBoxFlat
-			copy.bg_color = _HOVER_ROW
-			button.add_theme_stylebox_override("hover", copy)
-			button.add_theme_stylebox_override("pressed", copy)
+		button.add_theme_stylebox_override("hover", _row_box())
+		button.add_theme_stylebox_override("pressed", _row_box())
 		for child in button.get_children():
 			if not (child is TextureRect):
 				continue
@@ -1776,6 +1750,7 @@ func _place_settings() -> void:
 	var at := _dock.position + Vector2(_dock.size.x * _dock.scale.x + 8.0 * k, 0.0)
 	if at.x + _settings.size.x * k > view.x - 8.0:
 		at.x = maxf(8.0, view.x - 8.0 - _settings.size.x * k)
+	at.y = clampf(at.y, 0.0, maxf(view.y - _settings.size.y * k, 0.0))
 	_settings.position = at
 
 
@@ -1809,25 +1784,8 @@ func _style_gear() -> void:
 	_gear.add_theme_color_override("icon_pressed_color", Color.WHITE if _settings_open else _INK)
 
 
-func _header_button(pressed: bool) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.border_color = _ORANGE
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 2
-	box.content_margin_right = 2
-	if pressed:
-		box.bg_color = _ORANGE.darkened(0.12)
-		box.content_margin_top = 3
-		box.content_margin_bottom = 0
-	else:
-		box.bg_color = _CREAM
-		box.shadow_color = Color(0, 0, 0, 0.28)
-		box.shadow_size = 2
-		box.shadow_offset = Vector2(0, 1)
-		box.content_margin_top = 1
-		box.content_margin_bottom = 2
-	return box
+func _header_button(pressed: bool) -> StyleBox:
+	return _BOX.button(_ORANGE if pressed else Color(1.0, 0.86, 0.3), Vector2(3.0, 2.0), 11.0)
 
 
 func _load_menu() -> void:

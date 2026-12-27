@@ -15,6 +15,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "npc", "label": "NPCs", "on": true},
 	{"id": "group", "label": "Group", "on": true},
 	{"id": "guild", "label": "Guild", "on": true},
+	{"id": "battle", "label": "Battle Log", "on": false},
 	{"id": "console", "label": "Console (for developers)", "on": false},
 	{"id": "magic", "label": "Magic Words (for staff)", "on": true},
 ]
