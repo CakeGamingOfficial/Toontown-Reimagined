@@ -254,7 +254,7 @@ func _collect_props(node: Node, take: Array[Node]) -> void:
 			continue
 		# A hidden MeshInstance is still walked. Doors and buttons leave with
 		# the combined surfaces, and come back with the room.
-		if node_name.begins_with("ZoneBatch") or node_name.begins_with("door-") or node_name.begins_with("button-"):
+		if node_name.begins_with("ZoneBatch") or node_name.begins_with("door-") or node_name.begins_with("button-") or node_name == "HelperArrow":
 			take.append(child)
 			continue
 		_collect_props(child, take)
@@ -365,7 +365,7 @@ func _collect_bodies(node: Node, bodies: Array[CollisionObject3D]) -> void:
 
 func _drop_empty(node: Node) -> void:
 	var node_name := String(node.name)
-	if node_name.begins_with("Factory") or node_name.begins_with("door-") or node_name.begins_with("button-"):
+	if node_name.begins_with("Factory") or node_name.begins_with("door-") or node_name.begins_with("button-") or node_name == "HelperArrow":
 		return
 	for child in node.get_children():
 		_drop_empty(child)

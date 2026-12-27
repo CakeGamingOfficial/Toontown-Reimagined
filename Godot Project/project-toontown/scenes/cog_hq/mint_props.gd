@@ -15,6 +15,37 @@ const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
+const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
+const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
+
+## What the group reads when a room's helper button is pressed.
+const _HELPED: Dictionary[String, String] = {
+	"1": "%s shut off the stomper and the gear!",
+	"3": "%s shut off the stompers!",
+	"5": "%s shut off the Goons!",
+	"7": "%s shut off the stomper!",
+	"8": "%s stopped the gears!",
+	"10": "%s cooled the lava!",
+	"11": "%s shut off the stompers!",
+	"13": "%s hardened the paint!",
+	"14": "%s shut off the Goons!",
+	"16": "%s shut off the stompers and Goons!",
+}
+## The hot or wet floor of a room, by the name of its sheet, and what it turns into.
+const _FLOOR_INKS: Dictionary[String, Color] = {
+	"moltenlava": Color(0.2, 0.17, 0.17),
+	"paint": Color(0.5, 0.55, 0.52),
+}
+## The paint rises this fast. It can be walked on level with the doorway, and is drawn a little lower.
+const _FILL := 2.5
+const _LIP := 0.04
+## The Paint Mixer's wall runs on under its doors, higher than a Toon can step.
+const _SILL_ROOM := "Mintroom13"
+const _SILL_HIGH := 0.5
+const _SILL_TOP := 0.75
+const _SILL_LONG := 2.2
+const _SILL_HALF := 6.8
 
 var _time := 0.0
 var _leaving := false
@@ -30,6 +61,9 @@ var _platforms: Array[Dictionary] = []
 var _mixers: Array[Dictionary] = []
 var _goons: Array[Dictionary] = []
 var _look := _LOOK.new()
+## The rooms a helper button has made safe.
+var _safe: Dictionary[String, bool] = {}
+var _filling: Array[Dictionary] = []
 var _motion: Dictionary = {}
 
 
@@ -52,12 +86,12 @@ func _ready() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var found: Dictionary = {}
-	_index(host, found)
-	_read(found)
+	_read(host)
 	_motion = _load_motion()
 	_mixers_from(host)
 	_goons_from(host)
+	_lay_sills(host)
+	_help_buttons(host)
 
 
 func _physics_process(delta: float) -> void:
@@ -67,10 +101,11 @@ func _physics_process(delta: float) -> void:
 	var body := _body()
 	var busy := _busy()
 	_lava(body)
-	_move_stompers(body, busy)
+	_move_stompers(body, delta, busy)
 	_spin_gears(delta, body, busy)
 	_move_platforms(body, delta, busy)
-	_move_mixers(body, busy)
+	_move_mixers(body, delta, busy)
+	_fill(body, delta)
 	if body != null and not busy:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
@@ -78,6 +113,160 @@ func _physics_process(delta: float) -> void:
 		_move_goons(body, delta)
 	else:
 		_move_goons(null, delta)
+
+
+## Ramps nobody sees, over the wall under the two doors. The one on the pit's side has
+## to wait for the paint to set.
+func _lay_sills(host: Node) -> void:
+	var floor := host.get_node_or_null("MintFloor")
+	var room := floor.get_node_or_null(_SILL_ROOM) as Node3D if floor != null else null
+	if room == null:
+		return
+	if room.has_node("DoorFrame"):
+		_sill(room, _HELP.way_out(room, room), true)
+	var hall := _hall_after(floor, room)
+	if hall != null:
+		_sill(hall, _HELP.way_out(room, hall), false)
+
+
+func _hall_after(floor: Node, room: Node3D) -> Node3D:
+	var pieces: Array[Node3D] = floor.get("_pieces")
+	var next := int(room.get_meta("piece")) + 1
+	return pieces[next] if next < pieces.size() and pieces[next].has_node("DoorFrame") else null
+
+
+func _sill(onto: Node3D, door: Transform3D, inside: bool) -> void:
+	var points := PackedVector3Array()
+	for x: float in [-_SILL_HALF, _SILL_HALF]:
+		points.append(Vector3(x, 0.0, _SILL_LONG))
+		points.append(Vector3(x, _SILL_HIGH, _SILL_TOP))
+		points.append(Vector3(x, _SILL_HIGH, -_SILL_TOP if inside else 0.0))
+		points.append(Vector3(x, 0.0, -_SILL_LONG if inside else 0.0))
+	var wedge := ConvexPolygonShape3D.new()
+	wedge.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = wedge
+	var body := StaticBody3D.new()
+	body.name = "DoorRamp"
+	body.collision_mask = 0
+	body.add_child(shape)
+	onto.add_child(body)
+	body.global_transform = door
+
+
+## Only a made floor has helper buttons.
+func _help_buttons(host: Node) -> void:
+	var floor := host.get_node_or_null("MintFloor")
+	if floor == null or int(_FLOORS.ride_floor()) < _MAKER.FIRST_MADE:
+		return
+	var help := _HELP.new()
+	help.name = "HelpButtons"
+	help.hazards = self
+	add_child(help)
+	var pieces: Array[Node3D] = floor.get("_pieces")
+	for index: int in pieces.size() - 1:
+		var room := pieces[index]
+		var id := String(room.name).trim_prefix("Mintroom")
+		if _HELPED.has(id) and pieces[index + 1].has_node("DoorFrame"):
+			help.add(id, _HELPED[id], room, pieces[index + 1])
+
+
+## A helper button: nothing in that room can hurt a Toon again on this trip. Quiet is
+## for a Toon who comes in after it was pressed.
+func shut_room(id: String, quiet: bool) -> void:
+	if _safe.has(id):
+		return
+	_safe[id] = true
+	for list: Array[Dictionary] in [_stompers, _gears, _belts, _platforms, _goons]:
+		for item: Dictionary in list:
+			if String(item.get("room", "")) != id:
+				continue
+			item["off"] = true
+			item["quiet"] = quiet
+			if list == _goons:
+				_slump(item)
+	_settle_floor(id, quiet)
+
+
+func _slump(item: Dictionary) -> void:
+	var quiet := bool(item["quiet"])
+	item["fallen"] = 60.0 if quiet else 0.0
+	var root: Variant = item["root"]
+	if quiet or not is_instance_valid(root):
+		return
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = _SLUMP
+	voice.max_distance = 60.0
+	voice.unit_size = 8.0
+	(root as Node3D).add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
+## Lava cools where it is. Paint fills the pit up to the doors and sets, and that
+## brings up anyone who fell in.
+func _settle_floor(id: String, quiet: bool) -> void:
+	var floor := get_parent().get_node_or_null("MintFloor")
+	var room := floor.get_node_or_null("Mintroom%s" % id) as Node3D if floor != null else null
+	if room == null:
+		return
+	for label: String in _FLOOR_INKS:
+		var sheet := _named(room, label) as MeshInstance3D
+		if sheet == null:
+			continue
+		for surface: int in sheet.mesh.get_surface_count():
+			var from := sheet.get_active_material(surface) as BaseMaterial3D
+			if from == null:
+				continue
+			var paint := from.duplicate() as BaseMaterial3D
+			sheet.set_surface_override_material(surface, paint)
+			if quiet:
+				paint.albedo_color = _FLOOR_INKS[label]
+			else:
+				create_tween().tween_property(paint, "albedo_color", _FLOOR_INKS[label], 1.6)
+		var solid: StaticBody3D
+		for body: Node in floor.get_children():
+			if body is StaticBody3D and bool(body.get_meta("ouch", false)) and int(body.get_meta("piece", -1)) == int(room.get_meta("piece")):
+				solid = body as StaticBody3D
+		if solid == null:
+			continue
+		solid.set_meta("ouch", false)
+		if label != "paint":
+			continue
+		var hall := _hall_after(floor, room)
+		if hall == null:
+			continue
+		var door := hall.get_node("DoorFrame") as Node3D
+		_sill(hall, _HELP.way_out(room, hall), true)
+		var bounds := sheet.global_transform * sheet.get_aabb()
+		var left := door.global_position.y - bounds.end.y
+		sheet.global_position.y -= _LIP
+		_filling.append({"sheet": sheet, "solid": solid, "bounds": bounds, "left": left, "quick": quiet})
+		# The platforms come to rest level with it.
+		for item: Dictionary in _mixers:
+			if String(item["room"]) == id:
+				var model: Node3D = item["model"]
+				item["quiet"] = quiet
+				item["park"] = door.global_position.y + 0.02 - (_bounds(model).end.y - model.global_position.y)
+
+
+func _fill(body: Node3D, delta: float) -> void:
+	for item: Dictionary in _filling:
+		var left := float(item["left"])
+		if left <= 0.0:
+			continue
+		var step := left if bool(item["quick"]) else minf(left, _FILL * delta)
+		var bounds: AABB = item["bounds"]
+		if body != null:
+			var feet := body.global_position
+			var over := feet.x > bounds.position.x and feet.x < bounds.end.x and feet.z > bounds.position.z and feet.z < bounds.end.z
+			if over and feet.y < bounds.end.y + step + 0.1 and feet.y > bounds.position.y - 3.0:
+				body.global_position.y = bounds.end.y + step + 0.02
+		(item["sheet"] as Node3D).global_position.y += step
+		(item["solid"] as Node3D).global_position.y += step
+		bounds.position.y += step
+		item["bounds"] = bounds
+		item["left"] = left - step
 
 
 func _index(node: Node, found: Dictionary) -> void:
@@ -88,7 +277,7 @@ func _index(node: Node, found: Dictionary) -> void:
 		_index(child, found)
 
 
-func _read(found: Dictionary) -> void:
+func _read(host: Node) -> void:
 	var book := _FLOORS.data()
 	var rooms: Dictionary = book.get("rooms", {})
 	var floor := _FLOORS.layout()
@@ -106,13 +295,24 @@ func _read(found: Dictionary) -> void:
 		var info: Variant = rooms.get(room_id, {})
 		if not (info is Dictionary):
 			continue
+		# The same names come up in more than one room.
+		var room := host.get_node_or_null("MintFloor/Mintroom%s" % room_id)
+		if room == null:
+			continue
+		var found: Dictionary = {}
+		_index(room, found)
 		var hazards: Dictionary = (info as Dictionary).get("hazards", {})
+		var lists: Array = [_stompers, _gears, _barrels, _crates, _belts, _platforms]
+		var before := lists.map(func(list: Array) -> int: return list.size())
 		_take_stompers(found, hazards.get("stompers", []))
 		_take_gears(found, hazards.get("gears", []))
 		_take_named(found, hazards.get("barrels", []), _barrels, false)
 		_take_named(found, hazards.get("crates", []), _crates, true)
 		_take_named(found, hazards.get("belts", []), _belts, false)
 		_take_platforms(found, hazards.get("platforms", []))
+		for which: int in lists.size():
+			for row: Dictionary in (lists[which] as Array).slice(before[which]):
+				row["room"] = room_id
 	_take_cages()
 
 
@@ -256,6 +456,7 @@ func _goons_from(host: Node) -> void:
 			"root": root,
 			"mesh": mesh,
 			"basis": root.global_transform.basis,
+			"room": str(_room_at(root.global_position)),
 			"forward": forward,
 			"home": forward,
 			"speed": float(spec.get("speed", 4.0)),
@@ -272,10 +473,14 @@ func _goons_from(host: Node) -> void:
 		})
 
 
-func _move_stompers(body: Node3D, busy: bool) -> void:
+func _move_stompers(body: Node3D, delta: float, busy: bool) -> void:
 	for item in _stompers:
 		var head: Node3D = item["head"]
 		if head == null:
+			continue
+		if bool(item.get("off", false)):
+			var high := -float(item["range"])
+			head.position.y = high if bool(item["quiet"]) else move_toward(head.position.y, high, 20.0 * delta)
 			continue
 		var period := float(item["period"])
 		var t := fposmod(_time / period + float(item["phase"]), 1.0)
@@ -343,7 +548,7 @@ func _slammed(motion: int, last: float, t: float) -> bool:
 func _spin_gears(delta: float, body: Node3D, busy: bool) -> void:
 	for item in _gears:
 		var mesh: Node3D = item["mesh"]
-		if mesh == null:
+		if mesh == null or bool(item.get("off", false)):
 			continue
 		mesh.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(item["speed"])) * delta)
 		if busy or body == null or not bool(item["wheel"]):
@@ -361,6 +566,14 @@ func _move_platforms(body: Node3D, delta: float, busy: bool) -> void:
 		if body != null and not busy:
 			var local := root.to_local(body.global_position)
 			stood = absf(local.x) < 4.0 and absf(local.y) < 4.0 and local.z > -1.0 and local.z < 5.0
+		if bool(item.get("off", false)):
+			item["mode"] = "up"
+			var was := root.global_position
+			item["along"] = 0.0 if bool(item["quiet"]) else move_toward(float(item["along"]), 0.0, delta / float(item["rise"]))
+			root.position.z = float(item["z"]) - float(item["drop"]) * float(item["along"])
+			if stood:
+				body.global_position += root.global_position - was
+			continue
 		var mode := String(item["mode"])
 		var age := float(item["age"]) + delta
 		item["age"] = age
@@ -393,7 +606,7 @@ func _move_platforms(body: Node3D, delta: float, busy: bool) -> void:
 func _ride_belts(body: CharacterBody3D, delta: float) -> void:
 	for item in _belts:
 		var root: Node3D = item["root"]
-		if root == null:
+		if root == null or bool(item.get("off", false)):
 			continue
 		var local := root.to_local(body.global_position)
 		var half := float(item.get("length", 10.0)) * 0.5
@@ -435,7 +648,7 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 		var root: Node3D = item["root"]
 		if root == null or not root.visible:
 			continue
-		var key := int(item.get("id", 0))
+		var key := "%s:%d" % [item.get("room", ""), int(item.get("id", 0))]
 		if bool(_taken.get(key, false)):
 			continue
 		if item.has("cell") and not bool(_locks.call("is_clear", int(item["cell"]))):
@@ -511,6 +724,10 @@ func _move_goons(body: Node3D, delta: float) -> void:
 		if root == null or not is_instance_valid(root):
 			continue
 		root.visible = _shown_goon(root.global_position)
+		if bool(item.get("off", false)):
+			item["fallen"] = float(item["fallen"]) + delta
+			_look.pose(item.get("mesh"), "collapse", float(item["fallen"]), false)
+			continue
 		var route: PackedVector3Array = item.get("points", PackedVector3Array())
 		if route.size() >= 2:
 			_walk_route(item, root, body, delta, route)
@@ -637,6 +854,7 @@ func _mixers_from(host: Node) -> void:
 				shift = Vector3(float(offset[0]), float(offset[1]), float(offset[2]))
 			_mixers.append({
 				"model": model,
+				"room": room_id,
 				"rest": model.position,
 				"offset": shift,
 				"period": maxf(float(spec.get("period", 8.0)), 0.1),
@@ -645,7 +863,7 @@ func _mixers_from(host: Node) -> void:
 			})
 
 
-func _move_mixers(body: Node3D, busy: bool) -> void:
+func _move_mixers(body: Node3D, delta: float, busy: bool) -> void:
 	for item in _mixers:
 		var model: Node3D = item["model"]
 		if model == null:
@@ -655,8 +873,12 @@ func _move_mixers(body: Node3D, busy: bool) -> void:
 		if body != null and not busy:
 			var local := model.to_local(body.global_position)
 			stood = absf(local.x) < 8.0 and absf(local.y) < 8.0 and local.z > -1.0 and local.z < 8.0
-		var along := _platform_along(float(item["period"]), float(item["phase"]), float(item["wait"]))
-		model.position = (item["rest"] as Vector3) + (item["offset"] as Vector3) * along
+		if item.has("park"):
+			var park := Vector3(before.x, float(item["park"]), before.z)
+			model.global_position = park if bool(item["quiet"]) else before.move_toward(park, 9.0 * delta)
+		else:
+			var along := _platform_along(float(item["period"]), float(item["phase"]), float(item["wait"]))
+			model.position = (item["rest"] as Vector3) + (item["offset"] as Vector3) * along
 		if stood:
 			body.global_position += model.global_position - before
 

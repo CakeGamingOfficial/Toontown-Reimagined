@@ -35,6 +35,8 @@ const _OFFICE_RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _COURSES := preload("res://scenes/cog_hq/course_maker.gd")
 const _COURSE_RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
+## The mark a helper button leaves, before its room.
+const HELPED := "help:"
 const _BOARD := 16.0
 ## ElevatorConstants gives every boss elevator thirty seconds.
 const _LONG_BOARD := 31.0
@@ -589,6 +591,11 @@ func _mark(peer: int, key: String, value: Variant) -> void:
 	var floor := _floor(named)
 	if floor.is_empty() or key == "" or key == "won":
 		return
+	if key.begins_with(HELPED):
+		# It stays down for the whole trip, and remembers who pressed it first.
+		if (floor["marks"] as Dictionary).has(key):
+			return
+		value = peer
 	(floor["marks"] as Dictionary)[key] = value
 	_publish_marks(named)
 

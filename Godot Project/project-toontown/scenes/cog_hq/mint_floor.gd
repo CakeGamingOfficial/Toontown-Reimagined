@@ -31,6 +31,10 @@ static func data() -> Dictionary:
 	return _book
 
 
+static func ride_floor() -> int:
+	return _RIDE.floor_num
+
+
 static func layout() -> Dictionary:
 	return floor_plan(_RIDE.mint_id, _RIDE.floor_num)
 

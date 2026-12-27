@@ -278,7 +278,7 @@ static func _skip_room_piece(node: Node) -> bool:
 	# so they can still move. A combined room cannot slide a door.
 	if node_name.begins_with("Factory"):
 		return true
-	if node_name.begins_with("door-") or node_name.begins_with("button-"):
+	if node_name.begins_with("door-") or node_name.begins_with("button-") or node_name == "HelperArrow":
 		return true
 	if node_name == "ZoneSolid" or node_name.begins_with("ZoneBatch"):
 		return true

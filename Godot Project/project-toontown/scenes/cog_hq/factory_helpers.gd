@@ -11,11 +11,11 @@ const BLUE := Color(0.16, 0.5, 1.0)
 ## By button number after FIRST. The spot is measured from the way out: how far back
 ## into the room, and how far to the side.
 const ROOMS: Array[Dictionary] = [
-	{"id": "stompers", "back": 14.0, "side": 3.0, "done": "%s shut off the stompers!"},
-	{"id": "lava", "back": 9.0, "side": -4.0, "done": "%s put a bridge over the lava!"},
-	{"id": "paint", "back": 9.0, "side": -4.0, "done": "%s put a bridge over the paint!"},
-	{"id": "east_catwalk", "back": 12.0, "side": 3.5, "done": "%s shut off the Goons!"},
-	{"id": "west_catwalk", "back": 12.0, "side": 3.5, "done": "%s shut off the Goons!"},
+	{"id": "stompers", "back": 14.0, "side": 0.0, "done": "%s shut off the stompers!"},
+	{"id": "lava", "back": 9.0, "side": 0.0, "done": "%s put a bridge over the lava!"},
+	{"id": "paint", "back": 9.0, "side": 0.0, "done": "%s put a bridge over the paint!"},
+	{"id": "east_catwalk", "back": 12.0, "side": 0.0, "done": "%s shut off the Goons!"},
+	{"id": "west_catwalk", "back": 12.0, "side": 0.0, "done": "%s shut off the Goons!"},
 	{"id": "warehouse", "back": 40.0, "side": -4.0, "done": "%s shut off the Goons and stompers!"},
 ]
 ## The walkway that comes up in a room with a pit, by the ledges it joins, in the
@@ -28,7 +28,7 @@ const BRIDGES := {
 const PLATFORM_DROP := 0.7
 
 const _TEMPLATE := "button-30076"
-const _SIZE := 3.0
+const _SIZE := 3.8
 const _SIGN := "Help your friends!"
 const _SAFE := "All safe!"
 const _DEEP := 12.0
@@ -73,37 +73,78 @@ static func stand(zone: Node3D, room_id: String, way_out: Transform3D, copy: Nod
 		# The map's buttons have Z up.
 		button.transform = spot * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * _SIZE), Vector3.ZERO)
 		pieces.call("put", zone, button)
-		var board := _sign()
-		# It faces the Toons who are coming, a little past the button.
-		board.transform = spot * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 2.6))
+		var board := sign_board()
+		# It faces the Toons who are coming.
+		board.transform = spot * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		pieces.call("put", zone, board)
 		return
 
 
-static func _sign() -> Node3D:
+## An arch to walk under, with the words high enough to read from across the room and
+## an arrow that points at the button. The button goes in the middle of it.
+static func sign_board() -> Node3D:
 	var board := Node3D.new()
 	board.name = "HelperSign"
-	_box(board, Vector3(0.28, 3.4, 0.28), Vector3(0.0, 1.7, 0.0), Color(0.42, 0.44, 0.5))
-	_box(board, Vector3(5.6, 1.7, 0.2), Vector3(0.0, 4.0, 0.1), Color(0.95, 0.97, 1.0))
-	_box(board, Vector3(5.2, 1.3, 0.1), Vector3(0.0, 4.0, 0.2), BLUE)
+	for side: float in [-1.0, 1.0]:
+		_box(board, Vector3(0.45, 9.6, 0.45), Vector3(side * 4.2, 4.8, 0.0), Color(0.42, 0.44, 0.5))
+		_box(board, Vector3(1.1, 0.35, 1.1), Vector3(side * 4.2, 0.17, 0.0), Color(0.93, 0.73, 0.1))
+	_box(board, Vector3(9.6, 2.5, 0.3), Vector3(0.0, 9.0, 0.0), Color(1.0, 0.82, 0.2))
+	_box(board, Vector3(9.1, 2.0, 0.2), Vector3(0.0, 9.0, 0.12), BLUE)
 	var label := Label3D.new()
 	label.name = "HelperWords"
 	label.text = _SIGN
-	label.font = ToonGui.suit_font()
+	label.font = ToonGui.font()
 	label.font_size = 96
-	label.pixel_size = minf(4.7 / label.font.get_string_size(_SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x, 0.012)
-	label.outline_size = 0
+	label.pixel_size = 8.2 / label.font.get_string_size(_SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+	label.outline_size = 18
+	label.outline_modulate = Color(0.04, 0.14, 0.4)
+	label.shaded = false
 	label.double_sided = false
 	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-	label.position = Vector3(0.0, 4.0, 0.27)
+	label.position = Vector3(0.0, 9.0, 0.26)
 	board.add_child(label)
+	board.add_child(_arrow())
 	return board
+
+
+static func _arrow() -> Node3D:
+	var arrow := Node3D.new()
+	arrow.name = "HelperArrow"
+	arrow.position.y = 4.6
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.85, 0.15)
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var tip := CylinderMesh.new()
+	tip.top_radius = 1.0
+	tip.bottom_radius = 0.0
+	tip.height = 1.3
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.42
+	shaft.bottom_radius = 0.42
+	shaft.height = 1.2
+	for part: Array in [[tip, 0.0], [shaft, 1.25]]:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = part[0]
+		mesh.material_override = gold
+		mesh.position.y = part[1]
+		arrow.add_child(mesh)
+	arrow.tree_entered.connect(_bob.bind(arrow), CONNECT_ONE_SHOT)
+	return arrow
+
+
+static func _bob(arrow: Node3D) -> void:
+	var tween := arrow.create_tween().set_loops()
+	tween.tween_property(arrow, "position:y", 3.5, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(arrow, "position:y", 4.6, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 static func mark_safe(zone: Node) -> void:
 	var label := zone.find_child("HelperWords", true, false) as Label3D
 	if label != null:
 		label.text = _SAFE
+	var arrow := zone.find_child("HelperArrow", true, false) as Node3D
+	if arrow != null:
+		arrow.visible = false
 
 
 ## The spots along the walkway where this many platforms stand, in the map's coordinates.
