@@ -9,7 +9,11 @@ signal finished(reason: String)
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
+const _GAGS := preload("res://scenes/battle/gag_board.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
+const _FILL := preload("res://scenes/interiors/auto_fill.gd")
+const _FILL_CARD := preload("res://scenes/interiors/auto_fill_card.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _JAR := preload("res://assets/gui/purchase/Jar.png")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
@@ -104,6 +108,8 @@ var _set := 0
 var _asking := ""
 var _ask_left := 0.0
 var _trash: Button
+var _fill := _FORM.Push.new("Auto-Fill", _FORM.GREEN)
+var _fill_how := _FORM.Push.new("Set Up", _FORM.YELLOW)
 var _can: TextureRect
 var _slots: Array[Button] = []
 var _icons: Array[TextureRect] = []
@@ -200,6 +206,10 @@ func _build() -> void:
 	_trash = _shop_button("", _toggle_delete)
 	_can = _image(_TRASH_CLOSED)
 	_can.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_fill.pressed.connect(_auto_fill)
+	_fill_how.pressed.connect(_set_up_fill)
+	add_child(_fill)
+	add_child(_fill_how)
 	_done = _shop_button("Done Shopping", _close.bind("done"))
 	_set_back = _shop_button("<", _turn_set.bind(-1))
 	_set_next = _shop_button(">", _turn_set.bind(1))
@@ -258,6 +268,8 @@ func _layout() -> void:
 	_put(_can, Rect2(30.0, 340.0, 66.0, 80.0))
 	_put(_status, Rect2(276.0, 40.0, 500.0, 34.0))
 	_put(_done, Rect2(664.0, 462.0, 212.0, 56.0))
+	_fill.put(Rect2(_home + Vector2(402.0, 464.0) * _k, Vector2(142.0, 52.0) * _k), _px(22.0))
+	_fill_how.put(Rect2(_home + Vector2(552.0, 470.0) * _k, Vector2(98.0, 42.0) * _k), _px(17.0))
 	_put(_clock, Rect2(786.0, -34.0, 118.0, 118.0))
 	# The face sits a little left of and below the middle of the picture.
 	_put(_time, Rect2(786.0 + 118.0 * (28.5 / 61.0) - 50.0, -34.0 + 118.0 * (33.5 / 61.0) - 32.0, 100.0, 64.0))
@@ -305,8 +317,7 @@ func _row(track: int) -> Rect2:
 
 
 func _well(track: int, level: int) -> Rect2:
-	var row := _row(track)
-	return Rect2(row.position + Vector2(150.0 + level * 66.0, 5.0), Vector2(61.0, 38.0))
+	return _GAGS.well(_row(track), level)
 
 
 ## The panel, its cards, the track rows and the pouch. The buttons stand on top.
@@ -321,11 +332,11 @@ func _draw_board() -> void:
 		_draw_row(track)
 	var carried := loadout.gag_count() if loadout != null else 0
 	var limit := loadout.max_carry if loadout != null else ToonLoadout.CARRY
-	_ART.card(_board, Rect2(24.0, 460.0, 622.0, 60.0), 20.0, Color(0.3, 0.7, 1.0), 4.0)
-	_ART.write(_board, "Total gags", Vector2(44.0, 489.0), 22, 150.0, _ART.INK, Color.TRANSPARENT, 0, 0.0)
+	_ART.card(_board, Rect2(24.0, 460.0, 366.0, 60.0), 20.0, Color(0.3, 0.7, 1.0), 4.0)
+	_ART.write(_board, "Total gags", Vector2(42.0, 489.0), 20, 110.0, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 	var full := carried >= limit
-	_ART.bar(_board, Rect2(180.0, 476.0, 330.0, 26.0), float(carried) / maxi(limit, 1), 0.0, Color(0.95, 0.45, 0.2) if full else Color(0.3, 0.78, 0.35))
-	_ART.write(_board, "%d / %d" % [carried, limit], Vector2(578.0, 489.0), 24, 110.0, Color(0.85, 0.25, 0.1) if full else _ART.INK)
+	_ART.bar(_board, Rect2(154.0, 477.0, 138.0, 25.0), float(carried) / maxi(limit, 1), 0.0, Color(0.95, 0.45, 0.2) if full else Color(0.3, 0.78, 0.35))
+	_ART.write(_board, "%d / %d" % [carried, limit], Vector2(338.0, 489.0), 21, 80.0, Color(0.85, 0.25, 0.1) if full else _ART.INK)
 
 
 func _draw_sign() -> void:
@@ -342,26 +353,8 @@ func _draw_sign() -> void:
 
 
 func _draw_row(track: int) -> void:
-	var row := _row(track)
-	var open := loadout != null and loadout.track_open(track)
-	var tint: Color = ToonLoadout.TRACK_COLORS[track] if open else Color(0.72, 0.74, 0.8)
-	_ART.blob(_board, Rect2(row.position + Vector2(0.0, 3.0), row.size), 14.0, Color(0.0, 0.0, 0.0, 0.18), Color(0.0, 0.0, 0.0, 0.18))
-	_ART.blob(_board, row, 14.0, tint.darkened(0.15), tint.darkened(0.35))
-	_ART.blob(_board, row.grow(-2.5), 12.0, tint.lightened(0.35), tint)
-	var name: String = ToonLoadout.TRACK_NAMES[track]
-	if not open:
-		_ART.write(_board, name, row.position + Vector2(76.0, 24.0), 19, 128.0, Color(0.4, 0.42, 0.5))
-		_ART.write(_board, "You have not learned this track yet", row.position + Vector2(380.0, 24.0), 17, 440.0, Color(0.4, 0.42, 0.5))
-		return
-	_ART.write(_board, name, row.position + Vector2(76.0, 15.0), 19, 128.0, Color.WHITE, tint.darkened(0.6), 5)
-	var have := loadout.experience_of(track)
-	var need := maxi(loadout.next_skill(track), 1)
-	var tube := Rect2(row.position + Vector2(14.0, 28.0), Vector2(124.0, 13.0))
-	_ART.bar(_board, tube, float(have) / need, 0.0, _ART.GOLD)
-	_ART.write(_board, "%d / %d" % [have, need], tube.get_center(), 12, 116.0, Color.WHITE, _ART.INK, 4)
-	for level in ToonLoadout.LEVEL_COUNT:
-		if not loadout.gag_usable(track, level):
-			_ART.blob(_board, _well(track, level), 10.0, Color(0.0, 0.0, 0.0, 0.16), Color(0.0, 0.0, 0.0, 0.08))
+	_GAGS.draw_row(_board, _row(track), track, loadout)
+	_GAGS.draw_row_words(_board, _row(track), track, loadout)
 
 
 ## The status line tells what the gag under the mouse is.
@@ -465,6 +458,26 @@ func _press(track: int, level: int) -> void:
 	else:
 		_note("You do not have enough skill for that yet")
 	_refresh()
+
+
+## Buys a balanced pouch. The toon picks how in the Set Up card.
+func _auto_fill() -> void:
+	if _closed or loadout == null:
+		return
+	if _deleting:
+		_toggle_delete()
+	_note(_FILL.fill(loadout), 3.0)
+	_refresh()
+
+
+func _set_up_fill() -> void:
+	if _closed or loadout == null:
+		return
+	var card := _FILL_CARD.new(loadout)
+	card.fill_pressed.connect(func() -> void:
+		_auto_fill()
+		card.refresh())
+	add_child(card)
 
 
 func _toggle_delete() -> void:

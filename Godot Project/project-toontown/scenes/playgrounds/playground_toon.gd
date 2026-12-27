@@ -5989,9 +5989,10 @@ func _steer_camera(event: InputEvent) -> void:
 		var right := (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
 		if not left and not right:
 			return
-		var yaw := -motion.relative.x * 0.18
+		var drag := _KEYS.drag(motion.relative)
+		var yaw := -drag.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
-		_tilt_camera(motion.relative.y * 0.1)
+		_tilt_camera(drag.y * 0.1)
 		var steering := _KEYS.held("forward") or _KEYS.held("back")
 		if right and steering:
 			# Forward and back keep the camera behind the toon and follow the drag.

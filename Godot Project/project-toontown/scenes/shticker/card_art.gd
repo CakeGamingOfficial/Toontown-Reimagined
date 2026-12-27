@@ -62,6 +62,9 @@ static func bar(on: CanvasItem, tube: Rect2, full: float, more: float, tint: Col
 
 ## `side` is 0 to start the words at the point, 0.5 to center them on it.
 static func write(on: CanvasItem, words: String, at: Vector2, px: int, room: float, ink: Color, edge := Color.TRANSPARENT, edge_px := 0, side := 0.5, face: Font = null) -> void:
+	# Nothing has a size until its page is laid out.
+	if px < 1:
+		return
 	var font := ToonGui.font() if face == null else face
 	var size := px
 	while size > 7 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
@@ -71,3 +74,35 @@ static func write(on: CanvasItem, words: String, at: Vector2, px: int, room: flo
 	if edge_px > 0:
 		on.draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge_px, edge)
 	on.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+
+
+## Words that end in dots when they do not fit even after shrinking a little.
+static func fit(on: CanvasItem, words: String, at: Vector2, px: int, room: float, ink: Color, side := 0.5, edge := Color.TRANSPARENT, edge_px := 0) -> void:
+	if px < 1 or room < 1.0:
+		return
+	var font := ToonGui.font()
+	var least := maxi(int(px * 0.72), 9)
+	var shown := words
+	if font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, least).x > room:
+		while shown.length() > 1 and font.get_string_size(shown + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, least).x > room:
+			shown = shown.left(-1)
+		shown = shown.strip_edges() + "..."
+	write(on, shown, at, px, room, ink, edge, edge_px, side)
+
+
+## A rounded shape with a smooth outline around it.
+static func shape(on: CanvasItem, area: Rect2, bend: float, top: Color, bottom: Color, rim := Color.TRANSPARENT, rim_px := 0.0) -> void:
+	if area.size.x < 2.0 or area.size.y < 2.0:
+		return
+	blob(on, area, bend, top, bottom)
+	if rim_px <= 0.0:
+		return
+	var by := clampf(bend, 0.5, minf(area.size.x, area.size.y) * 0.49)
+	var hubs: Array[Vector2] = [area.position + Vector2(by, by), Vector2(area.end.x - by, area.position.y + by), area.end - Vector2(by, by), Vector2(area.position.x + by, area.end.y - by)]
+	var line := PackedVector2Array()
+	for corner: int in 4:
+		for step: int in 9:
+			line.append(hubs[corner] + Vector2.LEFT.rotated((corner + step / 8.0) * PI * 0.5) * by)
+	line.append(line[0])
+	line.append(line[1])
+	on.draw_polyline(line, rim, rim_px, true)

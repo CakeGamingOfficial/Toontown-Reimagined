@@ -14,6 +14,9 @@ static var _music_volume := 1.0
 static var _sfx_volume := 1.0
 static var _master_volume := 1.0
 static var _device := ""
+## Quiet while another window is in front.
+static var _hush := false
+static var _away := false
 
 
 func _ready() -> void:
@@ -23,6 +26,34 @@ func _ready() -> void:
 	_apply()
 	# The window mode has to be in place before the first scene, and this bus is already running then.
 	DisplaySettings.apply()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		if _hush:
+			_apply_bus("Master", not _away, _master_volume)
+
+
+static func hush_on() -> bool:
+	return _hush
+
+
+static func set_hush_on(on: bool) -> void:
+	_hush = on
+	_apply()
+	_save()
+
+
+static func restore() -> void:
+	_music_on = true
+	_sfx_on = true
+	_master_volume = 1.0
+	_music_volume = 1.0
+	_sfx_volume = 1.0
+	_hush = false
+	set_device("")
+	_apply()
 
 
 static func music_player() -> AudioStreamPlayer:
@@ -152,7 +183,7 @@ static func _ensure_bus(bus_name: String) -> void:
 
 
 static func _apply() -> void:
-	_apply_bus("Master", true, _master_volume)
+	_apply_bus("Master", not (_hush and _away), _master_volume)
 	_apply_bus(_MUSIC, _music_on, _music_volume)
 	_apply_bus(_SFX, _sfx_on, _sfx_volume)
 	_apply_device()
@@ -184,6 +215,7 @@ static func _load() -> void:
 	_sfx_volume = clampf(float(config.get_value("audio", "sfx_volume", 1.0)), 0.0, 1.0)
 	_master_volume = clampf(float(config.get_value("audio", "master_volume", 1.0)), 0.0, 1.0)
 	_device = String(config.get_value("audio", "device", ""))
+	_hush = bool(config.get_value("audio", "hush", false))
 
 
 static func _save() -> void:
@@ -194,4 +226,5 @@ static func _save() -> void:
 	config.set_value("audio", "sfx_volume", _sfx_volume)
 	config.set_value("audio", "master_volume", _master_volume)
 	config.set_value("audio", "device", _device)
+	config.set_value("audio", "hush", _hush)
 	config.save(_PATH)

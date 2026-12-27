@@ -51,6 +51,7 @@ const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 ## BookIcon_CLSD is 102 by 72. The original button is a square card, so the icon is stretched taller.
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 ## One color for each page. Its tab and its title ribbon share it.
 const _TAB_TINTS: Array[Color] = [
 	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
@@ -59,64 +60,10 @@ const _TAB_TINTS: Array[Color] = [
 ]
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
-const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
+const _GAGS := preload("res://scenes/battle/gag_board.gd")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
 const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
-# InventoryNew places one icon from AvPropsNew on each well of InventoryRow.
-const _GAG_ICON: Array[Texture2D] = [
-	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_megaphone.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_lipstick.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bamboo_cane.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_pixiedust.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_juggling_cubes.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_ladder.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_rake.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_marbles.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_quicksand_icon.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_trapdoor.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_tnt.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_traintracks.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_1dollarbill.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_small_magnet.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_5dollarbill.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_big_magnet.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_10dollarbill.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_hypno_goggles.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_screen.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bikehorn.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_whistle.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bugle.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_aoogah.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_elephant.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_fog_horn.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_opera_singer.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_tart.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_fruit_pie_slice.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_cream_pie_slice.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_fruitpie.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_creampie.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_cake.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_wedding.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_squirt_flower.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_glass_of_water.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_water_gun.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_seltzer_bottle.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_firehose.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_storm_cloud.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_geyser.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_flower_pot.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_sandbag.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_anvil.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_weight.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_safe_box.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_piano.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_ship.png"),
-]
-# Centers of the seven wells on InventoryRow, measured from the original card.
-const _SLOT_CENTER: PackedFloat32Array = [0.2679, 0.3770, 0.4861, 0.5933, 0.7044, 0.8115, 0.9226]
 const _TAB_OPTIONS := preload("res://assets/gui/tutorial/book/tab_options.png")
 const _TAB_DISTRICT := preload("res://assets/gui/shticker/tab_district.png")
 const _TAB_MAP := preload("res://assets/gui/tutorial/book/tab_map.png")
@@ -194,14 +141,8 @@ var _tabs: Array[Button] = []
 var _tab_name: Label
 var _next: TextureButton
 var _prev: TextureButton
-var _gag_rows: Array[TextureRect] = []
-var _gag_names: Array[Label] = []
-var _gag_slots: Array[Control] = []
-var _gag_icons: Array[TextureRect] = []
-var _gag_counts: Array[Label] = []
-var _gag_meters: Array[ColorRect] = []
-var _gag_fills: Array[ColorRect] = []
-var _gag_exps: Array[Label] = []
+var _gag_board := _GAGS.new()
+var _gag_back := Control.new()
 var _detail: Label
 var _totals: Label
 var _beans: Label
@@ -501,7 +442,7 @@ func _build_book() -> void:
 	_developer.name = "DeveloperPage"
 	_cover.add_child(_developer)
 	_pages.append(_developer)
-	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _TAB_OPTIONS]
+	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("tools")]
 	for index in _PAGE_NAMES.size():
 		var tab := Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
@@ -615,65 +556,14 @@ func _build_gags() -> Control:
 	_cover.add_child(sheet)
 	_gag_title = _title("Gags")
 	sheet.add_child(_gag_title)
-	for track in ToonLoadout.TRACK_COUNT:
-		var row := TextureRect.new()
-		row.texture = _ROW
-		row.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		row.stretch_mode = TextureRect.STRETCH_SCALE
-		row.mouse_filter = MOUSE_FILTER_IGNORE
-		row.modulate = ToonLoadout.TRACK_COLORS[track]
-		sheet.add_child(row)
-		_gag_rows.append(row)
-		var name := Label.new()
-		name.text = ToonLoadout.TRACK_NAMES[track].to_upper()
-		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name.mouse_filter = MOUSE_FILTER_IGNORE
-		name.clip_text = true
-		sheet.add_child(name)
-		_gag_names.append(name)
-		var meter := ColorRect.new()
-		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		meter.color = Color(0, 0, 0, 0.45)
-		meter.visible = false
-		sheet.add_child(meter)
-		var fill := ColorRect.new()
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.color = ToonLoadout.TRACK_COLORS[track]
-		fill.visible = false
-		sheet.add_child(fill)
-		var exp_label := Label.new()
-		exp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		exp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		exp_label.visible = false
-		sheet.add_child(exp_label)
-		_gag_meters.append(meter)
-		_gag_fills.append(fill)
-		_gag_exps.append(exp_label)
-		for level in ToonLoadout.LEVEL_COUNT:
-			var slot := Control.new()
-			slot.mouse_filter = MOUSE_FILTER_STOP
-			slot.mouse_entered.connect(_on_gag.bind(track, level))
-			slot.mouse_exited.connect(_clear_gag)
-			slot.gui_input.connect(_click_gag.bind(track, level))
-			sheet.add_child(slot)
-			var icon := TextureRect.new()
-			icon.texture = _GAG_ICON[track * ToonLoadout.LEVEL_COUNT + level]
-			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.mouse_filter = MOUSE_FILTER_IGNORE
-			icon.visible = false
-			sheet.add_child(icon)
-			var count := Label.new()
-			count.mouse_filter = MOUSE_FILTER_IGNORE
-			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-			count.clip_text = true
-			count.visible = false
-			sheet.add_child(count)
-			_gag_slots.append(slot)
-			_gag_icons.append(icon)
-			_gag_counts.append(count)
+	# Only the Home view needs a card. In the book, the page is behind the gags.
+	_gag_back.mouse_filter = MOUSE_FILTER_IGNORE
+	_gag_back.visible = false
+	_gag_back.draw.connect(_draw_gag_back)
+	sheet.add_child(_gag_back)
+	_gag_board.pointed.connect(_on_gag)
+	_gag_board.pressed.connect(_click_gag)
+	sheet.add_child(_gag_board)
 	_detail = _cream_label()
 	_detail.name = "Detail"
 	_detail.visible = false
@@ -830,20 +720,9 @@ func _draw_ribbon() -> void:
 		title.draw.connect(_ribbon.queue_redraw)
 	title.self_modulate = Color.TRANSPARENT
 	var px := mini(title.get_theme_font_size("font_size"), int(sheet.size.y * 0.066))
-	var wide := ToonGui.font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var middle := title.get_global_rect().get_center() - _cover.global_position
 	middle.y = minf(middle.y, sheet.position.y + px * 0.78)
-	var band := Rect2(middle.x - wide * 0.5 - px * 0.9, middle.y - px * 0.6, wide + px * 1.8, px * 1.22)
-	var tint := _TAB_TINTS[_page % _TAB_TINTS.size()]
-	for side: float in [-1.0, 1.0]:
-		var near := band.get_center().x + side * (band.size.x * 0.5 - px * 0.3)
-		var tip := near + side * px * 1.15
-		var top := band.position.y + px * 0.2
-		var foot := band.end.y + px * 0.1
-		_ribbon.draw_colored_polygon(PackedVector2Array([Vector2(near, top), Vector2(tip, top), Vector2(tip - side * px * 0.4, (top + foot) * 0.5), Vector2(tip, foot), Vector2(near, foot)]), tint.darkened(0.35))
-	_ART.blob(_ribbon, band.grow(px * 0.06), px * 0.36, _ART.INK, _ART.INK)
-	_ART.blob(_ribbon, band, px * 0.32, tint.lightened(0.35), tint.darkened(0.08))
-	_ART.write(_ribbon, title.text, band.get_center(), int(px * 0.9), band.size.x * 0.94, Color.WHITE, _ART.INK, int(px * 0.26))
+	_FORM.ribbon(_ribbon, title.text, middle, px, _TAB_TINTS[_page % _TAB_TINTS.size()])
 
 
 func _on_button() -> void:
@@ -1049,7 +928,7 @@ func _saved_beans() -> String:
 
 
 func refresh_gags() -> void:
-	if _gag_icons.is_empty():
+	if _gag_board.get_parent() == null:
 		return
 	_refresh_gags()
 
@@ -1064,68 +943,21 @@ func _refresh_gags() -> void:
 		limit = _loadout.max_carry
 	if _gag_hover.x < 0:
 		_show_carry(carried, limit)
-	if _loadout == null:
-		return
-	for track in ToonLoadout.TRACK_COUNT:
-		for level in ToonLoadout.LEVEL_COUNT:
-			var slot_index := track * ToonLoadout.LEVEL_COUNT + level
-			var owned := _loadout.unlocked(track, level)
-			var icon := _gag_icons[slot_index]
-			var count := _gag_counts[slot_index]
-			icon.visible = owned
-			count.visible = owned
-			if owned:
-				var held := _loadout.count_of(track, level)
-				count.text = str(held)
-				var outline := Color.WHITE if _loadout.is_organic(track, level) else Color(0.05, 0.12, 0.28)
-				count.add_theme_color_override("font_outline_color", outline)
-				if _deleting and held > 0:
-					icon.modulate = Color(1.0, 0.35, 0.35)
-				elif _deleting:
-					icon.modulate = Color(1, 1, 1, 0.35)
-				else:
-					icon.modulate = Color.WHITE
-	for track in ToonLoadout.TRACK_COUNT:
-		_paint_exp_bar(track)
-
-
-func _paint_exp_bar(track: int) -> void:
-	if track < 0 or track >= _gag_meters.size():
-		return
-	var owned := false
-	if _loadout != null:
-		for level in ToonLoadout.LEVEL_COUNT:
-			if _loadout.unlocked(track, level):
-				owned = true
-				break
-	_gag_meters[track].visible = owned
-	_gag_fills[track].visible = owned
-	_gag_exps[track].visible = owned
-	if not owned or _loadout == null:
-		return
-	var exp := _loadout.experience_of(track)
-	var next := maxi(_loadout.next_skill(track), 1)
-	var meter := _gag_meters[track]
-	var ratio := clampf(float(exp) / float(next), 0.0, 1.0)
-	var fill := _gag_fills[track]
-	fill.position = meter.position
-	fill.size = Vector2(meter.size.x * ratio, meter.size.y)
-	var label := _gag_exps[track]
-	label.position = meter.position
-	label.size = meter.size
-	label.text = "%d/%d" % [exp, next]
+	_gag_board.loadout = _loadout
+	_gag_board.deleting = _deleting
+	_gag_board.refresh()
 
 
 func _on_gag(track: int, level: int) -> void:
-	if _loadout == null or not _loadout.unlocked(track, level):
+	if _loadout == null or track < 0 or not _loadout.unlocked(track, level):
 		_clear_gag()
 		return
 	_gag_hover = Vector2i(track, level)
 	if _deleting:
 		if _loadout.count_of(track, level) <= 0:
-			_show_on_totals("Click on a gag to DELETE it.", true)
+			_show_on_totals("Click on a gag to DELETE it.")
 		else:
-			_show_on_totals("%s\n\nClick to delete." % _loadout.gag_name(track, level), true)
+			_show_on_totals("%s\nClick to delete." % _loadout.gag_name(track, level))
 		return
 	var grown := _loadout.is_organic(track, level)
 	var damage := ToonLoadout.gag_damage(track, level, _loadout.experience_of(track))
@@ -1133,14 +965,14 @@ func _on_gag(track: int, level: int) -> void:
 	var bonus := " (+%d)" % extra if extra > 0 else ""
 	var accuracy := ToonLoadout.accuracy_label(track, level, grown)
 	var credit := _HOLIDAYS.gag_credit(ToonNet.district_id(), false, 0)
-	_show_on_totals("%s\n\nDamage: %d%s\nAccuracy: %s\n%s\n%s" % [
+	_show_on_totals("%s\nDamage: %d%s   Accuracy: %s\n%s   %s" % [
 		_loadout.gag_name(track, level),
 		damage,
 		bonus,
 		accuracy,
 		ToonLoadout.affects_label(track),
 		ToonLoadout.experience_line(level, credit),
-	], true)
+	])
 
 
 func _clear_gag() -> void:
@@ -1156,24 +988,30 @@ func _clear_gag() -> void:
 
 
 func _show_carry(carried: int, limit: int) -> void:
-	_show_on_totals("Total gags\n%d / %d\n\nDamage Rate: 100%%" % [carried, limit], false)
+	_show_on_totals("Total gags: %d / %d\nDamage Rate: 100%%" % [carried, limit])
 
 
 ## InventoryNew.showDetail hides the carry line and uses that same card.
 ## The words stay inside the dialog plate.
-func _show_on_totals(text: String, detail: bool) -> void:
+func _show_on_totals(text: String) -> void:
 	if _totals == null:
 		return
 	_totals.text = text
 	_totals.clip_text = true
 	_totals.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_totals.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_totals.vertical_alignment = VERTICAL_ALIGNMENT_TOP if detail else VERTICAL_ALIGNMENT_CENTER
+	_totals.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var px := _totals_px
-	if detail and _totals.size.y > 8.0:
-		var lines := maxi(text.split("\n").size(), 1)
-		var fit := int(_totals.size.y / float(lines) * 0.78)
-		px = clampi(fit, 10, _totals_px)
+	# Smaller letters until every line fits, both across and down.
+	var font := ToonGui.font()
+	var lines := text.split("\n")
+	while px > 9 and _totals.size.y > 8.0:
+		var wide := 0.0
+		for line in lines:
+			wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		if wide <= _totals.size.x and font.get_height(px) * 1.2 * lines.size() <= _totals.size.y:
+			break
+		px -= 1
 	ToonGui.style_label(_totals, Color(0.05, 0.14, 0.4), px, Color(0, 0, 0, 0), 0)
 
 
@@ -1196,20 +1034,16 @@ func _set_deleting(on: bool) -> void:
 		_trash.texture_pressed = _TRASH_CLOSED if on else _TRASH_OPEN
 	if _trash_caption != null:
 		_trash_caption.text = "DONE" if on else "DELETE"
-	if _gag_icons.is_empty():
+	if _gag_board.get_parent() == null:
 		return
 	_refresh_gags()
 
 
-func _click_gag(event: InputEvent, track: int, level: int) -> void:
-	if not _deleting or not (event is InputEventMouseButton):
-		return
-	var click := event as InputEventMouseButton
-	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+func _click_gag(track: int, level: int) -> void:
+	if not _deleting:
 		return
 	if _loadout == null or not _loadout.toss_gag(track, level):
 		return
-	get_viewport().set_input_as_handled()
 	_refresh_gags()
 	_on_gag(track, level)
 
@@ -1680,48 +1514,15 @@ func _layout_map(page_size: Vector2, body_px: int) -> void:
 func _layout_gags(page_size: Vector2, body_px: int) -> void:
 	var sheet := _pages[PAGE_GAGS]
 	_gag_title.visible = false
-	# InventoryNew book mode. Rows are 1.6667 by 0.1252, pitched 0.12, from z 0.52.
-	# The page rect is the map, 1.746 by 1.3095, whose top is book z 0.73225.
-	var row_w := page_size.x * (1.6667 / 1.746)
-	var row_h := row_w * (0.1252 / 1.6667)
-	var pitch := page_size.y * (0.12 / 1.3095)
-	var row_x := (page_size.x - row_w) * 0.5
-	var first_center := page_size.y * ((0.73225 - 0.52) / 1.3095)
-	var name_px := mini(body_px, maxi(int(row_h * 0.38), 8))
-	var count_px := maxi(int(row_h * 0.28), 8)
-	for track in ToonLoadout.TRACK_COUNT:
-		var row_y := first_center + float(track) * pitch - row_h * 0.5
-		var row := _gag_rows[track]
-		row.position = Vector2(row_x, row_y)
-		row.size = Vector2(row_w, row_h)
-		var name := _gag_names[track]
-		name.position = Vector2(row_x + row_w * 0.02, row_y)
-		name.size = Vector2(row_w * 0.17, row_h * 0.52)
-		ToonGui.style_label(name, Color(0.2, 0.2, 0.2), name_px, Color(0, 0, 0, 0), 0)
-		var meter := _gag_meters[track]
-		meter.position = Vector2(row_x + row_w * 0.02, row_y + row_h * 0.58)
-		meter.size = Vector2(row_w * 0.16, row_h * 0.32)
-		_paint_exp_bar(track)
-		ToonGui.style_label(_gag_exps[track], Color(0, 0, 0, 0.8), maxi(int(row_h * 0.22), 8), Color(0, 0, 0, 0), 0)
-		for level in ToonLoadout.LEVEL_COUNT:
-			var index := track * ToonLoadout.LEVEL_COUNT + level
-			var center := Vector2(row_x + _SLOT_CENTER[level] * row_w, row_y + row_h * 0.5)
-			var well := row_w * 0.10
-			var slot := _gag_slots[index]
-			slot.position = center - Vector2(well, row_h * 0.84) * 0.5
-			slot.size = Vector2(well, row_h * 0.84)
-			var icon_size := well * 0.78
-			var icon := _gag_icons[index]
-			icon.position = center - Vector2(icon_size, icon_size) * 0.5
-			icon.size = Vector2(icon_size, icon_size)
-			var count := _gag_counts[index]
-			count.position = center - Vector2(well, row_h * 0.84) * 0.5
-			count.size = Vector2(well, row_h * 0.84) - Vector2(well * 0.06, row_h * 0.04)
-			ToonGui.style_label(count, Color.WHITE, count_px, Color(0.05, 0.12, 0.28), 2)
-	var footer_y := first_center + float(ToonLoadout.TRACK_COUNT - 1) * pitch + row_h * 0.5 + 4.0
-	var box := Vector2(page_size.x * 0.24, maxf(page_size.y - footer_y - 4.0, row_h))
+	var row_w := page_size.x * 0.95
+	_gag_board.fit(Rect2((page_size.x - row_w) * 0.5, page_size.y * 0.075, row_w, page_size.y * 0.655))
+	_gag_back.size = page_size
+	_gag_back.queue_redraw()
+	var row_h := page_size.y * 0.09
+	var footer_y := page_size.y * 0.745
+	var box := Vector2(page_size.x * 0.48, maxf(page_size.y * 0.215, row_h))
 	_totals_px = maxi(body_px - 1, 12)
-	_place_cream(sheet, _totals, "TotalsPlate", Vector2(page_size.x * 0.27, footer_y), box, _totals_px)
+	_place_cream(sheet, _totals, "TotalsPlate", Vector2(page_size.x * 0.03, footer_y), box, _totals_px)
 	if _gag_hover.x >= 0:
 		_on_gag(_gag_hover.x, _gag_hover.y)
 	else:
@@ -1741,11 +1542,16 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 	var note_h := page_size.y * 0.075
 	var note_x := jar.position.x - page_size.x * 0.06
 	var note_w := page_size.x * 0.93 - note_x
-	_saved.position = Vector2(note_x, page_size.y + 2.0)
+	_saved.position = Vector2(note_x, page_size.y * 0.965)
 	_saved.size = Vector2(note_w, note_h)
 	_saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_saved.clip_text = true
 	ToonGui.style_label(_saved, Color(0.05, 0.14, 0.4), maxi(int(note_h * 0.42), 18), Color(0, 0, 0, 0), 0)
+
+
+func _draw_gag_back() -> void:
+	var page := _gag_back.size
+	_ART.card(_gag_back, Rect2(page.x * -0.02, page.y * 0.02, page.x * 1.04, page.y * 1.07), page.y * 0.06, Color(0.2, 0.55, 0.95), page.y * 0.014)
 
 
 func _layout_tasks(page_size: Vector2) -> void:
@@ -1840,6 +1646,7 @@ func _restore_peek() -> void:
 		sheet.position = origin
 		if not _open:
 			sheet.visible = false
+	_gag_back.visible = false
 	var title := _pages[PAGE_TASKS].get_node_or_null("Title") as Label
 	if title != null:
 		title.visible = true
@@ -1855,6 +1662,7 @@ func _apply_peek() -> void:
 	sheet.position = _cover.position + _cover.size * Vector2(0.0635, 0.0118)
 	sheet.visible = true
 	if _peek == "gags":
+		_gag_back.visible = true
 		_refresh_gags()
 	else:
 		_fill_tasks()

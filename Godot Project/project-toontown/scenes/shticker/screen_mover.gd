@@ -12,7 +12,10 @@ const _PIECES: Dictionary = {
 	"book": ["ShtickerBook", "Shticker Book", "_place_button"],
 	"tasks": ["TaskTracker", "Task Tracker", "_place"],
 	"promotion": ["PromotionHud", "Promotion Card", ""],
+	"metrics": ["PerformanceMetrics", "Speed Readout", ""],
+	"position": ["PlayerPosition", "Position Readout", ""],
 }
+const _READOUTS: PackedStringArray = ["metrics", "position"]
 
 var toon: Node
 var hud: CanvasLayer
@@ -29,6 +32,9 @@ static func rects(screen: Node, owner_toon: Node) -> Dictionary:
 	var found := {}
 	for id: String in _PIECES:
 		var holder: Node = owner_toon if id == "promotion" else screen
+		if id in _READOUTS:
+			# These belong to the whole game and place themselves.
+			holder = screen.get_node_or_null("/root/DevConsole") if screen != null and screen.is_inside_tree() else null
 		var piece := holder.get_node_or_null(String(_PIECES[id][0])) if holder != null else null
 		if piece == null or not piece.has_method("screen_rect"):
 			continue
@@ -118,7 +124,7 @@ func _settle(id: String) -> void:
 	var piece := hud.get_node_or_null(String(_PIECES[id][0]))
 	if id == "laff" and piece != null:
 		piece.call("dock", _board.get_viewport_rect().size)
-	elif id != "promotion" and piece != null:
+	elif String(_PIECES[id][2]) != "" and piece != null:
 		piece.call(String(_PIECES[id][2]))
 
 

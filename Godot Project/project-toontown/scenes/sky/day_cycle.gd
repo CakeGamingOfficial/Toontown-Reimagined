@@ -101,7 +101,7 @@ func _paint_sun(day: float) -> void:
 	else:
 		_sun.light_color = Color(1.0, 0.96, 0.86).lerp(Color(1.0, 0.72, 0.45), 1.0 - day)
 		_sun.light_energy = lerpf(0.05, 0.22, day)
-	_sun.shadow_enabled = day > 0.2
+	_sun.shadow_enabled = day > 0.2 and _DISPLAY.shadows_on()
 
 
 func _hours() -> float:

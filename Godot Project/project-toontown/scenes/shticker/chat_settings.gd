@@ -66,6 +66,24 @@ static func set_enabled(id: String, on: bool) -> void:
 	_notify()
 
 
+static func restore() -> void:
+	_ensure()
+	for row in ROWS:
+		_on[String(row["id"])] = bool(row["on"])
+	_speed_color = 0
+	_plus_color = 0
+	_write()
+	_notify()
+
+
+static func set_all(on: bool) -> void:
+	_ensure()
+	for row in ROWS:
+		_on[String(row["id"])] = on
+	_write()
+	_notify()
+
+
 static func channels() -> Dictionary:
 	_ensure()
 	return _on.duplicate()

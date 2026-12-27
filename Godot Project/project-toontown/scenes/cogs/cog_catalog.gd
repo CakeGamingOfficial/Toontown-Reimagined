@@ -60,6 +60,45 @@ static func store_cog(cog: Dictionary) -> String:
 	return ""
 
 
+## Cogs taken out on the Developer page that the game came with.
+static func deleted_cogs() -> Array[Dictionary]:
+	_ensure()
+	var found: Array[Dictionary] = []
+	for item: Variant in _book.get("cogs", []):
+		if item is Dictionary and _removed.has(String((item as Dictionary).get("code", ""))):
+			found.append((item as Dictionary).duplicate(true))
+	return found
+
+
+static func cog_edited(code: String) -> bool:
+	_ensure()
+	for item: Variant in _edits.get("cogs", []):
+		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
+			return true
+	return false
+
+
+## Puts back the Cog the game came with. False when it never came with one.
+static func restore_cog(code: String) -> bool:
+	_ensure()
+	_take_shared()
+	var known := false
+	for item: Variant in _book.get("cogs", []):
+		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
+			known = true
+	if not known:
+		return false
+	var kept: Array = []
+	for item: Variant in _edits.get("cogs", []):
+		if not (item is Dictionary and String((item as Dictionary).get("code", "")) == code):
+			kept.append(item)
+	_edits["cogs"] = kept
+	_removed.erase(code)
+	_generation += 1
+	_write()
+	return true
+
+
 static func remove_cog(code: String) -> void:
 	_ensure()
 	_take_shared()

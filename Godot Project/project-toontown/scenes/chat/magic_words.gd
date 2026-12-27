@@ -267,6 +267,69 @@ const _USAGE := {
 	"gag": "~gag squirt 4, or ~gag seltzer",
 }
 
+## What each word does, for the Developer page.
+const _ABOUT := {
+	"help": "Lists examples of the magic words.",
+	"tp": "Teleports you to a playground, street, Cog HQ or your estate.",
+	"hp": "Sets your laff. With no number, it tells you what your laff is.",
+	"maxhp": "Sets your laff limit, from 15 to 137, and fills your laff up to it.",
+	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
+	"oobe": "Frees the camera from your toon so you can fly it around. Say it again to go back.",
+	"getpos": "Tells you your toon's exact X, Y and Z position, and which district you are in.",
+	"setpos": "Moves your toon to an exact X, Y and Z position in the place you are in.",
+	"showpaths": "Shows or hides the paths Cogs walk along. Only works on a street.",
+	"immortal": "Stops Cogs from taking any of your laff. Say it again to turn it off.",
+	"ghost": "Makes you look see-through and hides you from other players. Say it again to turn it off.",
+	"collisions": "Turns collisions on or off. With them off you pass through walls, Jump rises and C sinks.",
+	"noclip": "Lets you pass through walls and float. Jump rises and C sinks. Say it again to turn it off.",
+	"restock": "Empties your gag pouch and fills it again with the best mix of gags you have unlocked.",
+	"max": "Gives your toon everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits and boss rewards.",
+	"beans": "Adds jellybeans to your jar, then your bank and vault. With no number, it tells you how many you have.",
+	"minigame": "Picks the next trolley game you will play. Random puts it back to normal.",
+	"suit": "Brings a Cog to the street near you. You can choose its level and version. Only works on a street.",
+	"spawnbuilding": "Turns a building near you into a Cog building or Field Office. Only works on a street.",
+	"freebldg": "Gives a Cog building near you back to the toons. Only works on a street.",
+	"gm": "Puts a staff icon over your name. Use 1 to 4 to choose one, or 0 to remove it.",
+	"districts": "Lists the districts, and tells you which one you are in.",
+	"district": "Hosts, joins, opens or closes a district for playing with other people.",
+	"accessory": "Puts on a hat, glasses, backpack or shoes. Naming the type by itself takes that item off.",
+	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
+	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
+	"autotask": "Makes any progress at all finish the whole ToonTask. Say it again to turn it off.",
+	"taskdrops": "Makes ToonTask items drop every time instead of by chance. Say it again to turn it off.",
+	"startholiday": "Starts a holiday or event, by number or name.",
+	"endholiday": "Ends a holiday or event that is running, by number or name.",
+	"holiday": "Starts a holiday or event, or ends it if it is already running.",
+	"invasion": "Starts an invasion of one Cog or a whole department, or stops the one that is going.",
+	"deptinvasion": "Starts an invasion of every Cog in one department.",
+	"invasionstatus": "Tells you about the invasion that is going on, if there is one.",
+	"inventory": "Refills your gag pouch, the same as ~restock. Adding empty throws all your gags away.",
+	"pinkslips": "Sets how many pink slips you have for firing Cogs. With no number, it gives you 255.",
+	"unite": "Gives you a random Unite phrase, or the one you ask for: Toon-Up, Gag-Up or jellybeans.",
+	"prototype": "Gives you a random Prototype. All gives you ten, which is the most you can hold.",
+	"sos": "Gives you a random SOS card, or the one you name. All gives you every card.",
+	"summon": "Gives you a random Cog summon, or one for a single Cog, a building or an invasion.",
+	"abortminigame": "Leaves the trolley game you are in and takes you back to the playground.",
+	"skipgolf": "Skips the MiniGolf hole you are playing.",
+	"abortgolf": "Leaves the MiniGolf course and takes you back to Chip 'n Dale's MiniGolf.",
+	"factory": "Takes you straight into the Sellbot Factory.",
+	"boss": "Starts a boss battle: vp, cfo, cj, ceo or crd. Inside one, it can also skip ahead, jump to the final round or defeat the boss.",
+	"globaltp": "Lets you teleport to every playground and Cog HQ. Funny Farm is not included.",
+	"sleep": "Marks your toon as asleep. This one is not finished, so nothing happens on screen yet.",
+	"pouch": "Sets how many gags your pouch can hold, from 0 to 255.",
+	"instantkill": "Makes any gag that hits defeat the Cog. Say it again to turn it off.",
+	"fireworks": "Starts a fireworks show where you are. Adding all plays it in every playground.",
+	"where": "Tells you all about where you are standing: the place, its Cog levels, the street block, the floor and your position.",
+	"reload": "Starts the place you are in over again.",
+	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
+	"timescale": "Slows the whole game down or speeds it up, from 0.05 to 8. 1 is normal.",
+	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the real time.",
+	"win": "Wins the battle you are in right away.",
+	"mark": "Remembers the spot where you are standing, so ~back can return you to it.",
+	"back": "Returns you to the spot you saved with ~mark, even from another place.",
+	"gag": "Gives you one gag, by its name or by its track and level. It trains the track first if you need it.",
+}
+
 ## Trolley games. Names match ToontownGlobals.MinigameNames.
 const _TROLLEY: Dictionary = {
 	"race": 1,
@@ -431,7 +494,20 @@ static func looks_like(text: String) -> bool:
 	return text.begins_with("~")
 
 
-## Every magic word that can be typed, with the other names that run it.
+## What a typed word does, after its other names and a shortened word are worked out.
+static func action_of(text: String) -> String:
+	var word := text.strip_edges().trim_prefix("~").get_slice(" ", 0).to_lower()
+	if not _WORDS.has(word):
+		word = _unique_prefix(word)
+	return String(_WORDS.get(word, ""))
+
+
+## Every place ~tp can reach, by zone.
+static func places() -> Dictionary:
+	return _ZONE_NAMES
+
+
+## Every magic word that can be typed, what it does, and the other names that run it.
 static func directory() -> Array:
 	var grouped: Dictionary = {}
 	for key in _WORDS.keys():
@@ -446,6 +522,7 @@ static func directory() -> Array:
 		rows.append({
 			"word": String(action),
 			"aliases": names,
+			"about": String(_ABOUT.get(action, "")),
 			"usage": String(_USAGE.get(action, "~" + String(action))),
 		})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

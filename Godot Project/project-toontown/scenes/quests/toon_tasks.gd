@@ -2162,6 +2162,33 @@ static func store_quest(quest_id: int, record: Dictionary) -> String:
 	return ""
 
 
+## Tasks taken out on the Developer page that the game came with.
+static func deleted_quests() -> Array[int]:
+	_load_pool()
+	var found: Array[int] = []
+	for quest_id: int in _dev_deleted:
+		if CATALOG.has(quest_id) or _pool.has(quest_id):
+			found.append(quest_id)
+	found.sort()
+	return found
+
+
+static func quest_edited(quest_id: int) -> bool:
+	_load_pool()
+	return _dev_quests.has(quest_id)
+
+
+## Puts back the task the game came with. False when it never came with one.
+static func restore_quest(quest_id: int) -> bool:
+	_load_pool()
+	if not CATALOG.has(quest_id) and not _pool.has(quest_id):
+		return false
+	_dev_quests.erase(quest_id)
+	_dev_deleted.erase(quest_id)
+	_write_dev_quests()
+	return true
+
+
 static func remove_quest(quest_id: int) -> void:
 	_load_pool()
 	_dev_quests.erase(quest_id)

@@ -1,7 +1,7 @@
 class_name DisplaySettings
 extends RefCounted
 
-## Window mode, resolution, and VSync from the Shticker Book Video tab.
+## Window mode, resolution, and picture quality from the Shticker Book Video tab.
 
 const _PATH := "user://display.cfg"
 const _MODES: PackedStringArray = ["fullscreen", "windowed", "borderless"]
@@ -29,6 +29,18 @@ static var _day_cycle := false
 static var _width := 0
 static var _height := 0
 static var _ready := false
+## Frames a second. 0 has no limit.
+const FRAME_LIMITS: Array[int] = [0, 30, 60, 120, 144, 165, 240]
+## How large the 3D picture is drawn before it fills the window.
+const SHARPNESS: Array[float] = [0.5, 0.6, 0.75, 0.85, 1.0]
+const SMOOTH_NAMES: PackedStringArray = ["Off", "Some", "Lots"]
+const QUALITY_NAMES: PackedStringArray = ["Fast", "Balanced", "Fancy"]
+## Sharpness, smooth edges and sun shadows for each of those.
+const _QUALITY: Array[Array] = [[0.75, 0, false], [1.0, 0, true], [1.0, 2, true]]
+static var _frame_limit := 0
+static var _sharpness := 1.0
+static var _smooth := 0
+static var _shadows := true
 
 
 static func mode() -> String:
@@ -46,12 +58,12 @@ static func mode_label() -> String:
 			return "Windowed"
 
 
-static func cycle_mode() -> void:
+static func cycle_mode(by := 1) -> void:
 	_ensure()
 	var index := _MODES.find(_mode)
 	if index < 0:
 		index = 0
-	_mode = _MODES[(index + 1) % _MODES.size()]
+	_mode = _MODES[posmod(index + by, _MODES.size())]
 	_apply()
 	_save()
 
@@ -88,13 +100,13 @@ static func resolutions() -> Array[Vector2i]:
 	return list
 
 
-static func cycle_resolution() -> void:
+static func cycle_resolution(by := 1) -> void:
 	var list := resolutions()
 	var current := resolution()
 	var index := list.find(current)
 	if index < 0:
 		index = 0
-	var next: Vector2i = list[(index + 1) % list.size()]
+	var next: Vector2i = list[posmod(index + by, list.size())]
 	_width = next.x
 	_height = next.y
 	_apply()
@@ -130,6 +142,80 @@ static func set_day_cycle(enabled: bool) -> void:
 	_save()
 
 
+static func frame_limit() -> int:
+	_ensure()
+	return _frame_limit
+
+
+static func set_frame_limit(frames: int) -> void:
+	_ensure()
+	_frame_limit = maxi(frames, 0)
+	_apply_picture()
+	_save()
+
+
+static func sharpness() -> float:
+	_ensure()
+	return _sharpness
+
+
+static func set_sharpness(part: float) -> void:
+	_ensure()
+	_sharpness = clampf(part, 0.5, 1.0)
+	_apply_picture()
+	_save()
+
+
+static func smooth_edges() -> int:
+	_ensure()
+	return _smooth
+
+
+static func set_smooth_edges(level: int) -> void:
+	_ensure()
+	_smooth = clampi(level, 0, SMOOTH_NAMES.size() - 1)
+	_apply_picture()
+	_save()
+
+
+## The shadows the Day and Night sun throws.
+static func shadows_on() -> bool:
+	_ensure()
+	return _shadows
+
+
+static func set_shadows(on: bool) -> void:
+	_ensure()
+	_shadows = on
+	_apply_picture()
+	_save()
+
+
+## Which of QUALITY_NAMES the picture settings add up to, or -1 for a mix.
+static func quality() -> int:
+	_ensure()
+	return _QUALITY.find([_sharpness, _smooth, _shadows])
+
+
+static func set_quality(level: int) -> void:
+	_ensure()
+	var mix: Array = _QUALITY[clampi(level, 0, _QUALITY.size() - 1)]
+	_sharpness = float(mix[0])
+	_smooth = int(mix[1])
+	_shadows = bool(mix[2])
+	_apply_picture()
+	_save()
+
+
+## Everything on the Video tab but the window's own shape.
+static func restore_picture() -> void:
+	_ensure()
+	_frame_limit = 0
+	_day_cycle = false
+	set_quality(1)
+	set_vsync(true)
+
+
 static func set_vsync(enabled: bool) -> void:
 	_ensure()
 	_vsync = enabled
@@ -161,6 +247,25 @@ static func _ensure() -> void:
 	_day_cycle = bool(config.get_value("display", "day_cycle", false))
 	_width = int(config.get_value("display", "width", 0))
 	_height = int(config.get_value("display", "height", 0))
+	_frame_limit = maxi(int(config.get_value("display", "frame_limit", 0)), 0)
+	_sharpness = clampf(float(config.get_value("display", "sharpness", 1.0)), 0.5, 1.0)
+	_smooth = clampi(int(config.get_value("display", "smooth", 0)), 0, SMOOTH_NAMES.size() - 1)
+	_shadows = bool(config.get_value("display", "shadows", true))
+
+
+static func _apply_picture() -> void:
+	# A district server draws nothing.
+	if DisplayServer.get_name() == "headless":
+		return
+	Engine.max_fps = _frame_limit
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	tree.root.scaling_3d_scale = _sharpness
+	tree.root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][_smooth]
+	var cycle := tree.current_scene.get_node_or_null("DayCycle") if tree.current_scene != null else null
+	if cycle != null and cycle.has_method("wake"):
+		cycle.call("wake")
 
 
 static func _apply() -> void:
@@ -179,6 +284,7 @@ static func _apply() -> void:
 		_center(size)
 	var vsync := DisplayServer.VSYNC_ENABLED if _vsync else DisplayServer.VSYNC_DISABLED
 	DisplayServer.window_set_vsync_mode(vsync)
+	_apply_picture()
 
 
 static func _center(size: Vector2i) -> void:
@@ -204,4 +310,8 @@ static func _save() -> void:
 	config.set_value("display", "day_cycle", _day_cycle)
 	config.set_value("display", "width", _width)
 	config.set_value("display", "height", _height)
+	config.set_value("display", "frame_limit", _frame_limit)
+	config.set_value("display", "sharpness", _sharpness)
+	config.set_value("display", "smooth", _smooth)
+	config.set_value("display", "shadows", _shadows)
 	config.save(_PATH)

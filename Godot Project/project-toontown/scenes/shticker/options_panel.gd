@@ -1,99 +1,96 @@
 class_name OptionsPanel
 extends Control
 
-## Sound, keybinds, and graphics. The Shticker Book embeds this page, and
-## Pick a Toon and Make a Toon open the same panel before the game starts.
+## Every setting in the game, on six picture tabs. The Shticker Book embeds this
+## page, and Pick a Toon and Make a Toon open the same panel before the game starts.
+## A tab builds its lines the first time it is opened.
 
-const _PILL := preload("res://assets/toons/gui/QuitBtn_UP.png")
-const _PILL_DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
-const _PILL_HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
-const _ARROW_UP := preload("res://assets/gui/friends/Horiz_Arrow_UP.png")
-const _ARROW_DOWN := preload("res://assets/gui/friends/Horiz_Arrow_DN.png")
-const _ARROW_HOVER := preload("res://assets/gui/friends/Horiz_Arrow_Rllvr.png")
+const _TEST_SOUND := "res://assets/toons/audio/GUI_create_toon_fwd.mp3"
+const _TEXT := Color(0.16, 0.12, 0.3)
+
+const _TAB_NAMES: PackedStringArray = ["Audio", "Controls", "Video", "Chat", "Gameplay", "UI"]
+const _TAB_ICONS: PackedStringArray = ["audio", "controls", "video", "chat", "play", "ui"]
+const _TINTS: Array[Color] = [
+	Color(1.0, 0.56, 0.18), Color(0.25, 0.62, 0.98), Color(0.32, 0.76, 0.36),
+	Color(0.98, 0.45, 0.72), Color(0.94, 0.34, 0.3), Color(0.62, 0.42, 0.92),
+]
+const _TAB_HINTS: PackedStringArray = [
+	"Point at a setting to see what it does.",
+	"Press a yellow key, then the new key you want. Esc leaves it alone.",
+	"Pick Fast if the game runs slowly, or Fancy for the smoothest picture.",
+	"Choose who shows up in your chat box.",
+	"How battles and walking work for you.",
+	"What you see on the screen while you play.",
+]
 
 var _page: Control
 var _title: Label
+var _card: Control
+var _tip: Control
+var _tip_text := ""
+var _tip_told := false
 var _popup := false
 var _locked := false
 var _tab := 0
 var _control_menu := 0
 var _listen := ""
 var _pad_armed := false
-var _tabs: Array[TextureButton] = []
-var _control_tabs: Array[TextureButton] = []
-var _bind_buttons: Array[TextureButton] = []
-var _bind_captions: Array[Label] = []
-var _pad_buttons: Array[TextureButton] = []
-var _pad_captions: Array[Label] = []
-var _pad_restore: TextureButton
-var _pad_clear: TextureButton
-var _audio_captions: Array[Label] = []
-var _audio_toggles: Array[TextureButton] = []
-var _toggle_kinds: Array[String] = []
-var _audio_sliders: Array[HSlider] = []
-var _audio_fields: Array[LineEdit] = []
-var _audio_kinds: Array[String] = []
-var _device_caption: Label
-var _device_button: TextureButton
-var _gfx_captions: Array[Label] = []
-var _gfx_buttons: Array[TextureButton] = []
-var _chat_captions: Array[Label] = []
-var _chat_toggles: Array[TextureButton] = []
-var _chat_ids: Array[String] = []
-var _color_captions: Array[Label] = []
-var _color_left: Array[TextureButton] = []
-var _color_right: Array[TextureButton] = []
-var _color_chips: Array[PanelContainer] = []
-var _color_names: Array[Label] = []
-var _color_which: Array[String] = []
-var _color_page: Array[String] = []
-var _ui_caption: Label
-var _ui_toggle: TextureButton
-var _discord_caption: Label
-var _discord_toggle: TextureButton
-var _hand_caption: Label
-var _hand_toggle: TextureButton
-var _move_caption: Label
-var _move_button: TextureButton
-var _gag_caption: Label
-var _look_caption: Label
-var _look_toggle: TextureButton
-var _tips_caption: Label
-var _tips_toggle: TextureButton
-var _gag_toggle: TextureButton
-var _play_caption: Label
-var _play_toggle: TextureButton
-var _cards_caption: Label
-var _cards_toggle: TextureButton
-var _slant_caption: Label
-var _slant_toggle: TextureButton
+var _tabs: Array[Control] = []
+var _sheets: Dictionary = {}
+var _key_faces: Dictionary = {}
+var _pad_faces: Dictionary = {}
+var _pad_clear: Control
+var _audio_sliders: Dictionary = {}
+var _audio_fields: Dictionary = {}
+var _reset_button: Control
+var _reset_armed := false
 var _custom_menu: Control
 var _custom_card: Panel
 var _custom_title: Label
 var _custom_picker: ColorPicker
-var _custom_confirm: TextureButton
-var _custom_close: TextureButton
+var _custom_confirm: Control
+var _custom_close: Control
 var _custom_which := ""
 var _ui_fill := false
-var _switch_button: TextureButton
-var _quit_button: TextureButton
-var _close_button: TextureButton
+var _switch_button: Control
+var _quit_button: Control
+var _close_button: Control
 var _on_switch: Callable = Callable()
 var _on_quit: Callable = Callable()
 var _built := false
 var _closing := false
 var _close_left := 0
+var _body_px := 16
+## The screen size the popup is laid out for.
+var _laid_out := Vector2.ZERO
 
 
-static func open_popup(host: Node) -> OptionsPanel:
+static func open_popup(host: Node, ready_made: OptionsPanel = null) -> OptionsPanel:
+	var panel := ready_made if ready_made != null else _new_popup()
+	host.add_child(panel)
+	return panel
+
+
+## Builds the popup before anyone asks for it, so the click only has to show it.
+## The caller owns it until open_popup.
+static func prepare_popup(view: Vector2) -> OptionsPanel:
+	var panel := _new_popup()
+	panel._ensure()
+	panel._lay_out_for(view)
+	return panel
+
+
+static func _new_popup() -> OptionsPanel:
 	var panel := OptionsPanel.new()
 	panel._popup = true
 	panel.z_index = 40
-	host.add_child(panel)
 	return panel
 
 
@@ -105,6 +102,7 @@ func enable_game_actions(on_switch: Callable, on_quit: Callable) -> void:
 func cancel_listen() -> void:
 	_listen = ""
 	_pad_armed = false
+	_disarm_reset()
 	_refresh_binds()
 
 
@@ -127,8 +125,8 @@ func _ready() -> void:
 		dim.mouse_filter = MOUSE_FILTER_STOP
 		add_child(dim)
 		move_child(dim, 0)
-		resized.connect(_layout_popup)
-		_layout_popup()
+		resized.connect(_fit_popup)
+		_fit_popup()
 	else:
 		mouse_filter = MOUSE_FILTER_IGNORE
 
@@ -137,470 +135,206 @@ func _ensure() -> void:
 	if _built:
 		return
 	_built = true
+	_ChatSettings.bind(_ChatSettings.current_key())
 	_page = Control.new()
 	_page.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.draw.connect(_draw_page)
 	add_child(_page)
-	if _popup:
-		var card := Panel.new()
-		card.name = "Card"
-		card.mouse_filter = MOUSE_FILTER_IGNORE
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.93, 0.9, 0.78)
-		box.border_color = Color(0.45, 0.32, 0.12)
-		box.set_border_width_all(4)
-		box.set_corner_radius_all(10)
-		card.add_theme_stylebox_override("panel", box)
-		_page.add_child(card)
+	# The book reads this and paints it on its ribbon. The popup paints its own.
 	_title = Label.new()
 	_title.name = "Title"
 	_title.text = "Options"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.mouse_filter = MOUSE_FILTER_IGNORE
+	_title.visible = not _popup
 	_page.add_child(_title)
-	var tab_names: PackedStringArray = ["Audio", "Controls", "Video", "Chat", "Gameplay", "UI"]
-	for index in tab_names.size():
-		var tab := _pill(tab_names[index])
+	for index in _TAB_NAMES.size():
+		var tab := _FORM.Tab.new(_TAB_NAMES[index], _TINTS[index])
+		tab.picture = _FORM.icon(_TAB_ICONS[index])
 		tab.pressed.connect(_set_tab.bind(index))
 		_page.add_child(tab)
 		_tabs.append(tab)
-	for index in _KEYS.ACTIONS.size():
-		var caption := Label.new()
-		caption.text = _KEYS.LABELS[index]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.mouse_filter = MOUSE_FILTER_IGNORE
-		_page.add_child(caption)
-		var button := _pill(_KEYS.label(_KEYS.ACTIONS[index]))
-		button.clip_contents = true
-		button.pressed.connect(_on_bind.bind(_KEYS.ACTIONS[index]))
-		_page.add_child(button)
-		_bind_captions.append(caption)
-		_bind_buttons.append(button)
-	var control_names: PackedStringArray = ["Keyboard", "Controller"]
-	for index in control_names.size():
-		var menu := _pill(control_names[index])
-		menu.pressed.connect(_set_control_menu.bind(index))
-		_page.add_child(menu)
-		_control_tabs.append(menu)
-	for index in _KEYS.PAD_ACTIONS.size():
-		var pad_caption := Label.new()
-		pad_caption.text = _KEYS.PAD_LABELS[index]
-		pad_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		pad_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pad_caption.mouse_filter = MOUSE_FILTER_IGNORE
-		_page.add_child(pad_caption)
-		var pad_button := _pill(_KEYS.pad_label(_KEYS.PAD_ACTIONS[index]))
-		pad_button.clip_contents = true
-		pad_button.pressed.connect(_on_pad.bind(_KEYS.PAD_ACTIONS[index]))
-		_page.add_child(pad_button)
-		_pad_captions.append(pad_caption)
-		_pad_buttons.append(pad_button)
-	_pad_restore = _pill("Restore Defaults")
-	_pad_restore.clip_contents = true
-	_pad_restore.pressed.connect(_restore_pad)
-	_page.add_child(_pad_restore)
-	_pad_clear = _pill("Unbind")
-	_pad_clear.pressed.connect(_unbind_pad)
-	_page.add_child(_pad_clear)
-	_device_row()
-	_volume_row("Master Volume", "master", false)
-	_volume_row("Music", "music", true)
-	_volume_row("Sound Effects", "sfx", true)
-	_gfx_row("Display Mode", _cycle_window)
-	_gfx_row("Resolution", _cycle_resolution)
-	_gfx_row("VSync", _cycle_vsync)
-	_gfx_row("Day and Night", _cycle_day)
-	_ChatSettings.bind(_ChatSettings.current_key())
-	_color_row("SpeedChat Color", "speed")
-	_color_row("SpeedChat++ Color", "plus")
-	_ui_row()
-	_handheld_row()
-	_discord_row()
-	_gag_row()
-	_play_row()
-	_color_row("In Progress Color", "progress", "ui")
-	_color_row("Completed Color", "done", "ui")
-	for row in _ChatSettings.rows():
-		_chat_row(String(row.get("label", "")), String(row.get("id", "")))
-	_ChatSettings.watch(_paint_chat)
+	_card = Control.new()
+	_card.mouse_filter = MOUSE_FILTER_IGNORE
+	_card.draw.connect(_draw_card)
+	_page.add_child(_card)
+	_tip = Control.new()
+	_tip.mouse_filter = MOUSE_FILTER_IGNORE
+	_tip.draw.connect(_draw_tip)
+	_page.add_child(_tip)
+	_reset_button = _button("Reset Tab", _FORM.GREY, _press_reset)
 	if _on_switch.is_valid():
-		_switch_button = _pill("Switch Toon")
-		_switch_button.pressed.connect(_on_switch)
-		_page.add_child(_switch_button)
-		_quit_button = _pill("Quit Game")
-		_quit_button.pressed.connect(_on_quit)
-		_page.add_child(_quit_button)
+		_switch_button = _button("Switch Toon", _FORM.YELLOW, _on_switch)
+		_quit_button = _button("Quit Game", _FORM.RED, _on_quit)
 	if _popup:
-		_close_button = _pill("Close")
-		_close_button.button_down.connect(_guard_host)
-		_close_button.pressed.connect(_request_close)
-		_page.add_child(_close_button)
+		_close_button = _button("Close", _FORM.YELLOW, _request_close)
+		(_close_button as BaseButton).button_down.connect(_guard_host)
+	_ChatSettings.watch(_paint)
+
+
+func _button(text: String, tint: Color, call: Callable) -> Control:
+	var button := _FORM.Push.new(text, tint)
+	button.pressed.connect(call)
+	_page.add_child(button)
+	return button
+
+
+## Entering the tree reports a new size too, and the page already fits that one.
+func _fit_popup() -> void:
+	if get_viewport_rect().size != _laid_out:
+		_layout_popup()
 
 
 func _layout_popup() -> void:
-	var view := get_viewport_rect().size
+	_lay_out_for(get_viewport_rect().size)
+
+
+func _lay_out_for(view: Vector2) -> void:
 	if view.y < 2.0:
 		return
-	var card_h := view.y * 0.78
-	var card_w := minf(card_h * 1.2, view.x * 0.86)
-	_page.position = (view - Vector2(card_w, card_h)) * 0.5
+	_laid_out = view
+	var card_h := view.y * 0.84
+	var card_w := minf(card_h * 1.25, view.x * 0.9)
+	_page.position = (view - Vector2(card_w, card_h)) * 0.5 + Vector2(0.0, view.y * 0.015)
 	_page.size = Vector2(card_w, card_h)
-	_layout_page(_page.size, maxi(int(card_h * 0.038), 13))
+	_layout_page(_page.size, maxi(int(card_h * 0.034), 12))
 
 
 func _layout_page(page_size: Vector2, body_px: int) -> void:
+	_body_px = body_px
 	var title_px := maxi(int(page_size.y * 0.07), 18)
-	_title.position = Vector2(0, 0)
 	_title.size = Vector2(page_size.x, float(title_px) + 8.0)
-	ToonGui.style_label(_title, Color(0.08, 0.08, 0.08), title_px, Color(0, 0, 0, 0), 0)
-	var card := _page.get_node_or_null("Card") as Panel
-	if card != null:
-		card.position = Vector2.ZERO
-		card.size = page_size
-	var tab_y := page_size.y * 0.14
-	var tab_h := minf(page_size.y * 0.08, 40.0)
-	var tab_gap := page_size.x * 0.012
-	var tab_w := (page_size.x - tab_gap * (float(_tabs.size()) + 1.0)) / float(maxi(_tabs.size(), 1))
+	ToonGui.style_label(_title, _TEXT, title_px, Color(0, 0, 0, 0), 0)
+	var edge := page_size.x * (0.035 if _popup else 0.018)
+	var wide := page_size.x - edge * 2.0
+	var tab_y := page_size.y * 0.105
+	var tab_h := page_size.y * 0.118
+	var gap := wide * 0.01
+	var tab_w := (wide - gap * float(_tabs.size() + 1)) / float(_tabs.size())
 	for index in _tabs.size():
-		var tab_at := Vector2(tab_gap + float(index) * (tab_w + tab_gap), tab_y)
-		_place_pill(_tabs[index], tab_at, Vector2(tab_w, tab_h), maxi(int(tab_h * 0.38), 11))
-		_tabs[index].modulate = Color.WHITE
-		ToonGui.pill_mark(_tabs[index], index == _tab)
-		_tabs[index].mouse_filter = MOUSE_FILTER_IGNORE if _locked else MOUSE_FILTER_STOP
-	var action_h := page_size.y * 0.09
-	var action_pad := maxf(page_size.y * 0.012, 6.0)
-	var action_y := page_size.y - action_pad - action_h
-	var top := tab_y + tab_h + page_size.y * 0.02
-	var menu_h := minf(page_size.y * 0.065, 32.0)
-	var menu_w := page_size.x * 0.28
-	var menu_gap := page_size.x * 0.02
-	var menu_x := (page_size.x - menu_w * 2.0 - menu_gap) * 0.5
-	for index in _control_tabs.size():
-		_place_pill(_control_tabs[index], Vector2(menu_x + float(index) * (menu_w + menu_gap), top), Vector2(menu_w, menu_h), maxi(int(menu_h * 0.42), 11))
-		_control_tabs[index].modulate = Color.WHITE
-		ToonGui.pill_mark(_control_tabs[index], index == _control_menu)
-		_control_tabs[index].mouse_filter = MOUSE_FILTER_IGNORE if _locked or _tab != 1 else MOUSE_FILTER_STOP
-	if _tab == 1:
-		top += menu_h + page_size.y * 0.012
-	var room := maxf(action_y - top - page_size.y * 0.015, 1.0)
-	if _play_caption != null:
-		var play_h := minf(room / 4.0, 52.0)
-		_play_caption.position = Vector2(0, top)
-		_play_caption.size = Vector2(page_size.x * 0.62, play_h)
-		ToonGui.style_label(_play_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_play_toggle, Vector2(page_size.x * 0.66, top + play_h * 0.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
-		_cards_caption.position = Vector2(0, top + play_h)
-		_cards_caption.size = Vector2(page_size.x * 0.62, play_h)
-		ToonGui.style_label(_cards_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_cards_toggle, Vector2(page_size.x * 0.66, top + play_h * 1.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
-		_tips_caption.position = Vector2(0, top + play_h * 2.0)
-		_tips_caption.size = Vector2(page_size.x * 0.62, play_h)
-		ToonGui.style_label(_tips_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_tips_toggle, Vector2(page_size.x * 0.66, top + play_h * 2.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
-		_slant_caption.position = Vector2(0, top + play_h * 3.0)
-		_slant_caption.size = Vector2(page_size.x * 0.62, play_h)
-		ToonGui.style_label(_slant_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_slant_toggle, Vector2(page_size.x * 0.66, top + play_h * 3.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
-	var bind_rows := ceili(float(_bind_buttons.size()) * 0.5)
-	var row_h := minf(room / float(maxi(bind_rows, 1)), 36.0)
-	for index in _bind_buttons.size():
-		var x := 0.0 if index < bind_rows else page_size.x * 0.5
-		var y := top + float(index % maxi(bind_rows, 1)) * row_h
-		var caption := _bind_captions[index]
-		caption.position = Vector2(x, y)
-		caption.size = Vector2(page_size.x * 0.25, row_h)
-		ToonGui.style_label(caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		var button := _bind_buttons[index]
-		button.position = Vector2(x + page_size.x * 0.27, y + row_h * 0.12)
-		button.size = Vector2(page_size.x * 0.21, row_h * 0.76)
-		var key_name := button.get_child(0) as Label
-		ToonGui.style_label(key_name, Color(0.1, 0.1, 0.12), _pill_px(row_h * 0.76, body_px), Color(0, 0, 0, 0), 0)
-	var restore_h := minf(36.0, room * 0.1)
-	var pad_room := maxf(room - restore_h - page_size.y * 0.008, 1.0)
-	# Two columns. A single list no longer fits above the buttons under it.
-	var pad_rows := ceili(float(_pad_buttons.size()) * 0.5)
-	var pad_h := minf(pad_room / float(maxi(pad_rows, 1)), 36.0)
-	for index in _pad_buttons.size():
-		var pad_x := 0.0 if index < pad_rows else page_size.x * 0.5
-		var pad_y := top + float(index % maxi(pad_rows, 1)) * pad_h
-		var pad_px := mini(body_px, maxi(int(pad_h * 0.72), 11))
-		var pad_caption := _pad_captions[index]
-		pad_caption.position = Vector2(pad_x, pad_y)
-		pad_caption.size = Vector2(page_size.x * 0.25, pad_h)
-		ToonGui.style_label(pad_caption, Color(0.1, 0.1, 0.1), pad_px, Color(0, 0, 0, 0), 0)
-		var pad_button := _pad_buttons[index]
-		pad_button.position = Vector2(pad_x + page_size.x * 0.27, pad_y + pad_h * 0.12)
-		pad_button.size = Vector2(page_size.x * 0.21, pad_h * 0.76)
-		var pad_name := pad_button.get_child(0) as Label
-		pad_name.clip_text = true
-		ToonGui.style_label(pad_name, Color(0.1, 0.1, 0.12), _pill_px(pad_h * 0.76, pad_px), Color(0, 0, 0, 0), 0)
-	if _pad_restore != null:
-		var restore_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
-		var restore_box := Vector2(page_size.x * 0.34, maxf(restore_h * 0.86, 22.0))
-		var restore_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
-		_place_pill(_pad_restore, Vector2(page_size.x * 0.52, restore_y), restore_box, restore_px)
-		_pad_restore.mouse_filter = MOUSE_FILTER_IGNORE if _locked else MOUSE_FILTER_STOP
-		var restore_name := _pad_restore.get_child(0) as Label
-		if restore_name != null:
-			restore_name.clip_text = true
-	if _pad_clear != null:
-		var clear_y := top + float(pad_rows) * pad_h + page_size.y * 0.004
-		var clear_box := Vector2(page_size.x * 0.28, maxf(restore_h * 0.86, 22.0))
-		var clear_px := mini(body_px, maxi(int(restore_h * 0.42), 11))
-		_place_pill(_pad_clear, Vector2(page_size.x * 0.18, clear_y), clear_box, clear_px)
-		_pad_clear.mouse_filter = MOUSE_FILTER_IGNORE if _locked else MOUSE_FILTER_STOP
-	var audio_rows := _audio_sliders.size() + (1 if _device_button != null else 0)
-	var audio_h := minf(room / float(maxi(audio_rows, 1)), 52.0)
-	var audio_at := 0
-	if _device_button != null:
-		var device_y := top
-		_device_caption.position = Vector2(0, device_y)
-		_device_caption.size = Vector2(page_size.x * 0.38, audio_h)
-		ToonGui.style_label(_device_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_device_button, Vector2(page_size.x * 0.42, device_y + audio_h * 0.12), Vector2(page_size.x * 0.54, audio_h * 0.76), body_px)
-		audio_at = 1
-	for index in _audio_sliders.size():
-		var y := top + float(index + audio_at) * audio_h
-		var caption := _audio_captions[index]
-		caption.position = Vector2(0, y)
-		caption.size = Vector2(page_size.x * 0.30, audio_h)
-		ToonGui.style_label(caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		var slider_x := page_size.x * 0.32
-		var toggle := _toggle_for(_audio_kinds[index])
-		if toggle != null:
-			_place_pill(toggle, Vector2(page_size.x * 0.32, y + audio_h * 0.12), Vector2(page_size.x * 0.13, audio_h * 0.76), body_px)
-			slider_x = page_size.x * 0.47
-		var field_w := page_size.x * 0.12
-		var field := _audio_fields[index]
-		field.position = Vector2(page_size.x * 0.84, y + audio_h * 0.12)
-		field.size = Vector2(field_w, audio_h * 0.76)
-		field.add_theme_font_size_override("font_size", _pill_px(audio_h * 0.76, body_px))
-		var slider := _audio_sliders[index]
-		slider.position = Vector2(slider_x, y + audio_h * 0.32)
-		slider.size = Vector2(page_size.x * 0.82 - slider_x, audio_h * 0.36)
-	var gfx_h := minf(room / float(maxi(_gfx_buttons.size(), 1)), 52.0)
-	for index in _gfx_buttons.size():
-		var y := top + float(index) * gfx_h
-		var caption := _gfx_captions[index]
-		caption.position = Vector2(0, y)
-		caption.size = Vector2(page_size.x * 0.38, gfx_h)
-		ToonGui.style_label(caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_gfx_buttons[index], Vector2(page_size.x * 0.42, y + gfx_h * 0.12), Vector2(page_size.x * 0.54, gfx_h * 0.76), body_px)
-	var chat_colors := 0
-	for page in _color_page:
-		if page == "chat":
-			chat_colors += 1
-	var chat_rows := chat_colors + _chat_toggles.size()
-	var chat_h := minf(room / float(maxi(chat_rows, 1)), 36.0)
-	var chat_at := 0
-	for index in _color_captions.size():
-		if _color_page[index] != "chat":
-			continue
-		var color_y := top + float(chat_at) * chat_h
-		chat_at += 1
-		var color_caption := _color_captions[index]
-		color_caption.position = Vector2(0, color_y)
-		color_caption.size = Vector2(page_size.x * 0.40, chat_h)
-		ToonGui.style_label(color_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		var arrow_w := page_size.x * 0.07
-		var arrow_h := chat_h * 0.7
-		var arrow_y := color_y + (chat_h - arrow_h) * 0.5
-		_place_arrow(_color_left[index], Vector2(page_size.x * 0.42, arrow_y), Vector2(arrow_w, arrow_h), true)
-		var chip := _color_chips[index]
-		chip.position = Vector2(page_size.x * 0.51, color_y + chat_h * 0.12)
-		chip.size = Vector2(page_size.x * 0.32, chat_h * 0.76)
-		var chip_name := _color_names[index]
-		chip_name.position = Vector2.ZERO
-		chip_name.size = chip.size
-		ToonGui.style_label(chip_name, Color(0.05, 0.05, 0.08), maxi(body_px - 1, 12), Color(0, 0, 0, 0), 0)
-		_place_arrow(_color_right[index], Vector2(page_size.x * 0.85, arrow_y), Vector2(arrow_w, arrow_h), false)
-	for index in _chat_toggles.size():
-		var chat_y := top + float(chat_at) * chat_h
-		chat_at += 1
-		var chat_caption := _chat_captions[index]
-		chat_caption.position = Vector2(0, chat_y)
-		chat_caption.size = Vector2(page_size.x * 0.62, chat_h)
-		ToonGui.style_label(chat_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_chat_toggles[index], Vector2(page_size.x * 0.66, chat_y + chat_h * 0.12), Vector2(page_size.x * 0.28, chat_h * 0.76), _pill_px(chat_h * 0.76, body_px))
-	var ui_colors := 0
-	for page in _color_page:
-		if page == "ui":
-			ui_colors += 1
-	var ui_rows := ui_colors
-	if _ui_caption != null:
-		ui_rows += 1
-	if _discord_caption != null:
-		ui_rows += 1
-	if _gag_caption != null:
-		ui_rows += 2
-	if _hand_caption != null:
-		ui_rows += 2 if _on_switch.is_valid() else 1
-	var ui_h := minf(room / float(maxi(ui_rows, 1)), 52.0)
-	var ui_at := 0
-	if _ui_caption != null:
-		_ui_caption.position = Vector2(0, top)
-		_ui_caption.size = Vector2(page_size.x * 0.62, ui_h)
-		ToonGui.style_label(_ui_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_ui_toggle, Vector2(page_size.x * 0.66, top + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
-		ui_at = 1
-	if _hand_caption != null:
-		var hand_y := top + float(ui_at) * ui_h
-		_hand_caption.position = Vector2(0, hand_y)
-		_hand_caption.size = Vector2(page_size.x * 0.62, ui_h)
-		ToonGui.style_label(_hand_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_hand_toggle, Vector2(page_size.x * 0.66, hand_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
-		ui_at += 1
-		if _on_switch.is_valid():
-			var move_y := top + float(ui_at) * ui_h
-			_move_caption.position = Vector2(0, move_y)
-			_move_caption.size = Vector2(page_size.x * 0.62, ui_h)
-			ToonGui.style_label(_move_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-			_place_pill(_move_button, Vector2(page_size.x * 0.66, move_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
-			ui_at += 1
-	if _discord_caption != null:
-		var discord_y := top + float(ui_at) * ui_h
-		_discord_caption.position = Vector2(0, discord_y)
-		_discord_caption.size = Vector2(page_size.x * 0.62, ui_h)
-		ToonGui.style_label(_discord_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_discord_toggle, Vector2(page_size.x * 0.66, discord_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), body_px)
-		ui_at += 1
-	if _look_caption != null:
-		var look_y := top + float(ui_at) * ui_h
-		_look_caption.position = Vector2(0, look_y)
-		_look_caption.size = Vector2(page_size.x * 0.62, ui_h)
-		ToonGui.style_label(_look_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_look_toggle, Vector2(page_size.x * 0.66, look_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
-		ui_at += 1
-	if _gag_caption != null:
-		var gag_y := top + float(ui_at) * ui_h
-		_gag_caption.position = Vector2(0, gag_y)
-		_gag_caption.size = Vector2(page_size.x * 0.62, ui_h)
-		ToonGui.style_label(_gag_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		_place_pill(_gag_toggle, Vector2(page_size.x * 0.66, gag_y + ui_h * 0.12), Vector2(page_size.x * 0.28, ui_h * 0.76), _pill_px(ui_h * 0.76, body_px))
-		ui_at += 1
-	for index in _color_captions.size():
-		if _color_page[index] != "ui":
-			continue
-		var color_y := top + float(ui_at) * ui_h
-		ui_at += 1
-		var color_caption := _color_captions[index]
-		color_caption.position = Vector2(0, color_y)
-		color_caption.size = Vector2(page_size.x * 0.40, ui_h)
-		ToonGui.style_label(color_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
-		var arrow_w := page_size.x * 0.07
-		var arrow_h := ui_h * 0.7
-		var arrow_y := color_y + (ui_h - arrow_h) * 0.5
-		_place_arrow(_color_left[index], Vector2(page_size.x * 0.42, arrow_y), Vector2(arrow_w, arrow_h), true)
-		var chip := _color_chips[index]
-		chip.position = Vector2(page_size.x * 0.51, color_y + ui_h * 0.12)
-		chip.size = Vector2(page_size.x * 0.32, ui_h * 0.76)
-		var chip_name := _color_names[index]
-		chip_name.position = Vector2.ZERO
-		chip_name.size = chip.size
-		ToonGui.style_label(chip_name, Color(0.05, 0.05, 0.08), maxi(body_px - 1, 12), Color(0, 0, 0, 0), 0)
-		_place_arrow(_color_right[index], Vector2(page_size.x * 0.85, arrow_y), Vector2(arrow_w, arrow_h), false)
-	_refresh_binds()
-	_paint_audio()
-	_paint_graphics()
-	_paint_chat()
-	_paint_ui()
-	_show_group()
-	if _custom_menu != null and _custom_menu.visible:
-		_place_custom_menu()
+		var tab := _tabs[index] as _FORM.Tab
+		tab.put(Rect2(edge + gap + float(index) * (tab_w + gap), tab_y, tab_w, tab_h), body_px)
+		tab.choose(index == _tab)
+		tab.mouse_filter = MOUSE_FILTER_IGNORE if _locked else MOUSE_FILTER_STOP
+	var foot_h := page_size.y * 0.078
+	var foot_y := page_size.y * (0.965 if _popup else 0.985) - foot_h
+	var tip_h := page_size.y * 0.058
+	var card_y := tab_y + tab_h - 3.0
+	_card.position = Vector2(edge, card_y)
+	_card.size = Vector2(wide, foot_y - page_size.y * 0.014 - card_y)
+	_tip.position = Vector2(edge + 8.0, _card.position.y + _card.size.y - tip_h - 8.0)
+	_tip.size = Vector2(wide - 16.0, tip_h)
+	_fit_sheet()
+	var third := wide * 0.31
+	var spare := (wide - third * 3.0) * 0.5
+	(_reset_button as _FORM.Push).put(Rect2(edge, foot_y, third, foot_h), body_px)
+	_reset_button.visible = not _locked
 	if _switch_button != null:
 		_switch_button.visible = not _locked
 		_quit_button.visible = not _locked
-		_place_pill(_switch_button, Vector2(page_size.x * 0.04, action_y), Vector2(page_size.x * 0.44, action_h), body_px)
-		_place_pill(_quit_button, Vector2(page_size.x * 0.52, action_y), Vector2(page_size.x * 0.44, action_h), body_px)
+		(_switch_button as _FORM.Push).put(Rect2(edge + third + spare, foot_y, third, foot_h), body_px)
+		(_quit_button as _FORM.Push).put(Rect2(edge + (third + spare) * 2.0, foot_y, third, foot_h), body_px)
 	if _close_button != null:
-		var close_size := Vector2(page_size.x * 0.34, action_h)
-		_place_pill(_close_button, Vector2((page_size.x - close_size.x) * 0.5, action_y), close_size, body_px)
+		(_close_button as _FORM.Push).put(Rect2(edge + third + spare, foot_y, wide - third - spare, foot_h), body_px)
+	if _custom_menu != null and _custom_menu.visible:
+		_place_custom_menu()
+	_page.queue_redraw()
+	_card.queue_redraw()
+	_tip.queue_redraw()
 
 
-func _show_group() -> void:
-	var sound := _tab == 0
-	var keys := _tab == 1 and _control_menu == 0
-	var pads := _tab == 1 and _control_menu == 1
-	var graphics := _tab == 2
-	var chat := _tab == 3
-	var play := _tab == 4
-	var ui := _tab == 5
-	for caption in _audio_captions:
-		caption.visible = sound
-	for toggle in _audio_toggles:
-		toggle.visible = sound
-	for slider in _audio_sliders:
-		slider.visible = sound
-	for field in _audio_fields:
-		field.visible = sound
-	if _device_caption != null:
-		_device_caption.visible = sound
-		_device_button.visible = sound
-	for caption in _bind_captions:
-		caption.visible = keys
-	for button in _bind_buttons:
-		button.visible = keys
-	for menu in _control_tabs:
-		menu.visible = _tab == 1
-	for caption in _pad_captions:
-		caption.visible = pads
-	for button in _pad_buttons:
-		button.visible = pads
-	if _pad_restore != null:
-		_pad_restore.visible = pads
-	if _pad_clear != null:
-		_pad_clear.visible = pads
-	for caption in _gfx_captions:
-		caption.visible = graphics
-	for button in _gfx_buttons:
-		button.visible = graphics
-	for caption in _chat_captions:
-		caption.visible = chat
-	for toggle in _chat_toggles:
-		toggle.visible = chat
-	if _ui_caption != null:
-		_ui_caption.visible = ui
-		_ui_toggle.visible = ui
-	if _hand_caption != null:
-		_hand_caption.visible = ui
-		_hand_toggle.visible = ui
-		# Only the book has the screen behind it. The title screen has nothing to move.
-		_move_caption.visible = ui and _on_switch.is_valid()
-		_move_button.visible = _move_caption.visible
-	if _discord_caption != null:
-		_discord_caption.visible = ui
-		_discord_toggle.visible = ui
-	if _gag_caption != null:
-		_look_caption.visible = ui
-		_look_toggle.visible = ui
-		_gag_caption.visible = ui
-		_gag_toggle.visible = ui
-	if _play_caption != null:
-		_play_caption.visible = play
-		_play_toggle.visible = play
-		_cards_caption.visible = play
-		_cards_toggle.visible = play
-		_tips_caption.visible = play
-		_tips_toggle.visible = play
-		_slant_caption.visible = play
-		_slant_toggle.visible = play
-	if not ui and _custom_menu != null:
-		_custom_menu.visible = false
-	for index in _color_captions.size():
-		var show_color := (_color_page[index] == "chat" and chat) or (_color_page[index] == "ui" and ui)
-		_color_captions[index].visible = show_color
-		_color_left[index].visible = show_color
-		_color_right[index].visible = show_color
-		_color_chips[index].visible = show_color
+func _sheet_key() -> int:
+	return _tab * 10 + (_control_menu if _tab == 1 else 0)
+
+
+func _fit_sheet() -> void:
+	var key := _sheet_key()
+	if not _sheets.has(key):
+		_sheets[key] = _build_sheet()
+	for other: int in _sheets:
+		(_sheets[other] as Control).visible = other == key
+	var sheet := _sheets[key] as _FORM.Sheet
+	sheet.theme = _FORM.dress(_TINTS[_tab], _body_px)
+	sheet.paint()
+	var room := Rect2(_card.position + Vector2(12.0, 12.0), Vector2(_card.size.x - 20.0, _tip.position.y - _card.position.y - 18.0))
+	sheet.put(room, _body_px, maxf(_page.size.y * 0.077, 26.0))
+
+
+func _build_sheet() -> Control:
+	var sheet := _FORM.Sheet.new(_TINTS[_tab])
+	sheet.pointed.connect(_on_pointed)
+	_page.add_child(sheet)
+	match _tab:
+		0:
+			_fill_audio(sheet)
+		1:
+			_fill_controls(sheet)
+		2:
+			_fill_video(sheet)
+		3:
+			_fill_chat(sheet)
+		4:
+			_fill_play(sheet)
+		5:
+			_fill_ui(sheet)
+	return sheet
+
+
+func _draw_page() -> void:
+	if not _popup:
+		return
+	var tint := Color(0.55, 0.6, 0.72)
+	_ART.card(_page, Rect2(Vector2(0.0, _page.size.y * 0.02), _page.size - Vector2(0.0, _page.size.y * 0.02)), 22.0, tint, 6.0)
+	_FORM.ribbon(_page, "Options", Vector2(_page.size.x * 0.5, _page.size.y * 0.047), maxi(int(_page.size.y * 0.062), 16), tint)
+
+
+func _draw_card() -> void:
+	var tint := _TINTS[_tab]
+	var area := Rect2(Vector2.ZERO, _card.size)
+	_ART.shape(_card, area.grow(-1.5), 14.0, tint.lightened(0.3), tint.darkened(0.05), _TEXT, 2.4)
+	_ART.shape(_card, area.grow(-6.0), 10.0, Color.WHITE, _ART.PAPER.lerp(tint, 0.1))
+
+
+## A strip along the bottom of the page that says what the setting under the pointer does.
+func _draw_tip() -> void:
+	var tint := _TINTS[_tab]
+	var area := Rect2(Vector2.ZERO, _tip.size)
+	_ART.shape(_tip, area, area.size.y * 0.4, tint.lightened(0.7), tint.lightened(0.55), Color(tint.darkened(0.2), 0.8), 1.6)
+	var by := area.size.y * 0.34
+	var hub := Vector2(area.size.y * 0.6, area.size.y * 0.5)
+	_tip.draw_circle(hub, by, tint.darkened(0.15), true, -1.0, true)
+	_ART.write(_tip, "?", hub, int(by * 1.6), by * 2.0, Color.WHITE)
+	var words := _tip_text if _tip_text != "" else _TAB_HINTS[_tab]
+	_ART.fit(_tip, words, Vector2(area.size.y * 1.15, area.size.y * 0.5), int(_body_px * 0.9), area.size.x - area.size.y * 1.6, _TEXT, 0.0)
+
+
+func _on_pointed(at: Control, over: bool) -> void:
+	var hint := String(at.get("hint"))
+	if over and hint != "":
+		_tip_text = hint
+		_tip_told = false
+	elif not over and _tip_text == hint:
+		_tip_text = ""
+	_tip.queue_redraw()
+
+
+## Something that just happened, said on the same strip.
+func _tell(words: String) -> void:
+	_tip_text = words
+	_tip_told = true
+	_tip.queue_redraw()
 
 
 func _set_tab(index: int) -> void:
 	if _locked:
 		return
 	_tab = index
+	_tip_text = ""
 	_listen = ""
 	_pad_armed = false
+	_disarm_reset()
 	_relayout()
+	_refresh_binds()
 
 
 func _set_control_menu(index: int) -> void:
@@ -610,123 +344,403 @@ func _set_control_menu(index: int) -> void:
 	_listen = ""
 	_pad_armed = false
 	_relayout()
+	_refresh_binds()
 
 
 func _relayout() -> void:
-	if _popup:
-		_layout_popup()
-	elif size.y > 1.0:
-		layout(size, maxi(int(size.y * 0.038), 13), _locked)
+	if _page.size.y > 1.0:
+		_layout_page(_page.size, _body_px)
 
 
-func _device_row() -> void:
-	_device_caption = Label.new()
-	_device_caption.text = "Audio Device"
-	_device_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_device_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_device_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_device_caption)
-	_device_button = _pill("Default")
-	_device_button.clip_contents = true
-	var device_label := _device_button.get_child(0) as Label
-	device_label.clip_text = true
-	device_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_device_button.pressed.connect(_cycle_device)
-	_page.add_child(_device_button)
+## Shows every setting on the open tab as it is now.
+func _paint() -> void:
+	var key := _sheet_key()
+	if _sheets.has(key):
+		(_sheets[key] as _FORM.Sheet).paint()
 
 
-func _volume_row(title: String, kind: String, with_toggle: bool) -> void:
-	var caption := Label.new()
-	caption.text = title
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(caption)
-	if with_toggle:
-		var toggle := _pill("On")
+# ---- Audio ----
+
+func _fill_audio(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	page.head("Volume")
+	_volume_line(sheet, "Master Volume", "How loud the whole game is.", "master")
+	_volume_line(sheet, "Music", "The tunes in every playground, street and battle.", "music")
+	_volume_line(sheet, "Sound Effects", "Footsteps, gags, buttons and everything else.", "sfx")
+	page.head("Speakers")
+	page.pick_line("Audio Device", "Which speakers or headphones the game plays through.", ToonAudio.device_name, func(by: int) -> void:
+		var names := ToonAudio.devices()
+		ToonAudio.set_device(names[posmod(maxi(names.find(ToonAudio.device_name()), 0) + by, names.size())])
+	)
+	page.switch_line("Mute in Background", "Goes quiet while you are using another window.", ToonAudio.hush_on, ToonAudio.set_hush_on)
+	page.press_line("Test Sound", "Plays a sound so you can check how loud it is.", ["Play It"], [_test_sound])
+
+
+func _test_sound() -> void:
+	ToonGui.play_sfx(self, _TEST_SOUND)
+	if not ToonAudio.sfx_on() or ToonAudio.sfx_volume() <= 0.0 or ToonAudio.master_volume() <= 0.0:
+		_tell("Sound effects are turned off or all the way down.")
+
+
+func _volume_line(sheet: Control, words: String, tip: String, kind: String) -> void:
+	var row := _FORM.Row.new(words, tip)
+	row.split = 0.32
+	var toggle: _FORM.Switch = null
+	if kind != "master":
+		toggle = _FORM.Switch.new()
 		toggle.pressed.connect(_toggle_audio.bind(kind))
-		_page.add_child(toggle)
-		_audio_toggles.append(toggle)
-		_toggle_kinds.append(kind)
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 100.0
-	slider.step = 1.0
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.set_value_no_signal(_volume_of(kind) * 100.0)
-	slider.value_changed.connect(_on_audio_volume.bind(kind))
-	_style_slider(slider)
-	_page.add_child(slider)
-	var field := _volume_field(kind)
+		row.add_child(toggle)
+	var tube := _FORM.Tube.new()
+	tube.tint = _TINTS[_tab]
+	tube.set_value_no_signal(_volume_of(kind) * 100.0)
+	tube.value_changed.connect(_on_audio_volume.bind(kind))
+	row.add_child(tube)
+	var field := LineEdit.new()
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.max_length = 3
+	field.add_theme_constant_override("minimum_character_width", 0)
+	field.context_menu_enabled = false
+	field.virtual_keyboard_enabled = false
+	field.mouse_filter = MOUSE_FILTER_PASS
+	field.text_submitted.connect(_commit_volume.bind(kind))
+	field.focus_exited.connect(func() -> void: _commit_volume(field.text, kind))
+	row.add_child(field)
+	_audio_sliders[kind] = tube
+	_audio_fields[kind] = field
+	row.paint = func() -> void:
+		if toggle != null:
+			toggle.turn(ToonAudio.music_on() if kind == "music" else ToonAudio.sfx_on())
+		tube.set_value_no_signal(_volume_of(kind) * 100.0)
+		tube.queue_redraw()
+		_show_volume(field, int(round(tube.value)))
+	row.seat = func(box: Rect2) -> void:
+		var side := box.size.y * 2.5
+		if toggle != null:
+			toggle.put(Rect2(box.position, Vector2(side, box.size.y)), row.px)
+		tube.position = box.position + Vector2(side + 10.0, 0.0)
+		tube.size = Vector2(box.size.x - side - 10.0 - box.size.y * 2.0 - 8.0, box.size.y)
+		field.position = Vector2(box.end.x - box.size.y * 2.0, box.position.y)
+		field.add_theme_font_size_override("font_size", mini(row.px, int(box.size.y * 0.6)))
+		field.size = Vector2(box.size.y * 2.0, box.size.y)
+	(sheet as _FORM.Sheet).add(row)
+
+
+func _toggle_audio(kind: String) -> void:
+	if kind == "music":
+		ToonAudio.set_music_on(not ToonAudio.music_on())
+	else:
+		ToonAudio.set_sfx_on(not ToonAudio.sfx_on())
+	_paint()
+
+
+func _on_audio_volume(value: float, kind: String) -> void:
+	var linear := value / 100.0
+	if kind == "master":
+		ToonAudio.set_master_volume(linear)
+	elif kind == "music":
+		ToonAudio.set_music_volume(linear)
+	else:
+		ToonAudio.set_sfx_volume(linear)
+	_show_volume(_audio_fields[kind] as LineEdit, int(round(value)))
+
+
+func _commit_volume(text: String, kind: String) -> void:
+	var field := _audio_fields[kind] as LineEdit
+	var slider := _audio_sliders[kind] as HSlider
+	if text.is_valid_int():
+		slider.value = float(clampi(int(text), 0, 100))
 	field.text = str(int(round(slider.value)))
-	_page.add_child(field)
-	_audio_captions.append(caption)
-	_audio_sliders.append(slider)
-	_audio_fields.append(field)
-	_audio_kinds.append(kind)
 
 
-func _volume_field(kind: String) -> LineEdit:
-	var edit := LineEdit.new()
-	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	edit.max_length = 3
-	edit.context_menu_enabled = false
-	edit.virtual_keyboard_enabled = false
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 0.98, 0.9, 1)
-	box.border_color = Color(0.45, 0.32, 0.12)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(6)
-	var focus := box.duplicate() as StyleBoxFlat
-	focus.border_color = Color(0.95, 0.55, 0.16, 1)
-	edit.add_theme_stylebox_override("normal", box)
-	edit.add_theme_stylebox_override("focus", focus)
-	edit.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
-	var face := ToonGui.font()
-	if face != null:
-		edit.add_theme_font_override("font", face)
-	edit.text_submitted.connect(_commit_volume.bind(kind))
-	edit.focus_exited.connect(_commit_volume_field.bind(kind))
-	return edit
+func _show_volume(field: LineEdit, number: int) -> void:
+	if not field.has_focus():
+		field.text = str(number)
 
 
-func _commit_volume_field(kind: String) -> void:
-	var index := _audio_kinds.find(kind)
-	if index < 0:
+func _volume_of(kind: String) -> float:
+	if kind == "master":
+		return ToonAudio.master_volume()
+	if kind == "music":
+		return ToonAudio.music_volume()
+	return ToonAudio.sfx_volume()
+
+
+# ---- Controls ----
+
+func _fill_controls(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	var pad := _control_menu == 1
+	var choose := page.press_line("", "Keyboard and controller each have their own list.", ["Keyboard", "Controller"], [_set_control_menu.bind(0), _set_control_menu.bind(1)])
+	choose.split = 0.0
+	(choose.get_child(_control_menu) as _FORM.Push).mark(true)
+	(choose.get_child(1 - _control_menu) as _FORM.Push).tint = _FORM.GREY.lightened(0.35)
+	page.head("Controller Buttons" if pad else "Keys")
+	var actions := _KEYS.PAD_ACTIONS if pad else _KEYS.ACTIONS
+	var names := _KEYS.PAD_LABELS if pad else _KEYS.LABELS
+	# Down the left side first, then down the right.
+	var deep := ceili(float(actions.size()) * 0.5)
+	for line in deep:
+		for index: int in [line, line + deep]:
+			if index < actions.size():
+				_bind_line(page, names[index], actions[index], pad)
+	if pad:
+		var both := page.press_line("Change Them All", "Unbind, then a button, leaves that action with nothing on it.", ["Unbind", "Restore Defaults"], [_unbind_pad, _restore_pad])
+		_pad_clear = both.get_child(0) as Control
+	else:
+		page.press_line("Change Them All", "Puts every key back to how the game came.", ["Restore Defaults"], [_restore_keys])
+	page.head("Camera")
+	var percent := func(to: float) -> String: return "%d%%" % int(round(to))
+	if pad:
+		page.slide_line("Stick Look Speed", "How fast the right stick turns the camera.", 20.0, 300.0, 5.0, func() -> float: return _KEYS.stick_speed() * 100.0, func(to: float) -> void: _KEYS.set_look(_KEYS.mouse_speed(), to / 100.0, _KEYS.flip_look()), percent)
+	else:
+		page.slide_line("Mouse Look Speed", "How fast dragging the mouse turns the camera.", 20.0, 300.0, 5.0, func() -> float: return _KEYS.mouse_speed() * 100.0, func(to: float) -> void: _KEYS.set_look(to / 100.0, _KEYS.stick_speed(), _KEYS.flip_look()), percent)
+	page.switch_line("Flip Up and Down", "Turns looking up and looking down the other way around.", _KEYS.flip_look, func(on: bool) -> void: _KEYS.set_look(_KEYS.mouse_speed(), _KEYS.stick_speed(), on))
+
+
+func _bind_line(sheet: Control, words: String, action: String, pad: bool) -> void:
+	var row := _FORM.Row.new(words, "Press the button, then the new %s for %s." % ["controller button" if pad else "key", words])
+	row.half = true
+	row.split = 0.52
+	var face := _FORM.Face.new()
+	face.fill = _FORM.YELLOW.lightened(0.45)
+	face.tint = _FORM.YELLOW.darkened(0.1)
+	face.pressed.connect((_on_pad if pad else _on_bind).bind(action))
+	row.add_child(face)
+	if pad:
+		_pad_faces[action] = face
+	else:
+		_key_faces[action] = face
+	row.seat = func(box: Rect2) -> void: face.put(box, row.px)
+	(sheet as _FORM.Sheet).add(row)
+	face.say(_KEYS.pad_label(action) if pad else _KEYS.label(action))
+
+
+func _on_bind(action: String) -> void:
+	if _locked:
 		return
-	_commit_volume(_audio_fields[index].text, kind)
-
-func _ui_row() -> void:
-	_ui_caption = Label.new()
-	_ui_caption.text = "Task Tracker"
-	_ui_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ui_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_ui_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_ui_caption)
-	_ui_toggle = _pill("On")
-	_ui_toggle.pressed.connect(_toggle_tracker)
-	_page.add_child(_ui_toggle)
+	_listen = "" if _listen == action else action
+	_pad_armed = false
+	_refresh_binds()
+	if _listen != "":
+		_tell("Press the new key, or Esc to leave it alone.")
 
 
-func _handheld_row() -> void:
-	_hand_caption = Label.new()
-	_hand_caption.text = "Handheld Mode"
-	_hand_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hand_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hand_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_hand_caption)
-	_hand_toggle = _pill("Off")
-	_hand_toggle.pressed.connect(_toggle_handheld)
-	_page.add_child(_hand_toggle)
-	_move_caption = Label.new()
-	_move_caption.text = "Screen Items"
-	_move_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_move_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_move_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_move_caption)
-	_move_button = _pill("Move Them")
-	_move_button.pressed.connect(_move_items)
-	_page.add_child(_move_button)
+func _restore_keys() -> void:
+	if _locked:
+		return
+	_listen = ""
+	_KEYS.restore_keys()
+	_refresh_binds()
+	_tell("Every key is back to how the game came.")
+
+
+func _restore_pad() -> void:
+	if _locked:
+		return
+	_listen = ""
+	_pad_armed = false
+	_KEYS.restore_pad()
+	_refresh_binds()
+	_tell("Every controller button is back to how the game came.")
+
+
+func _unbind_pad() -> void:
+	if _locked:
+		return
+	if _listen.begins_with("pad:"):
+		_KEYS.clear_pad(_listen.substr(4))
+		_listen = ""
+	elif _listen == "clear-pad":
+		_listen = ""
+	else:
+		_listen = "clear-pad"
+		_tell("Now press the button you want to empty.")
+	_pad_armed = false
+	_refresh_binds()
+
+
+func _on_pad(action: String) -> void:
+	if _locked:
+		return
+	if _listen == "clear-pad":
+		_KEYS.clear_pad(action)
+		_listen = ""
+		_pad_armed = false
+		_refresh_binds()
+		return
+	_listen = "pad:" + action
+	_pad_armed = not _pad_busy()
+	_refresh_binds()
+	_tell("Press the new controller button, or Esc to leave it alone.")
+
+
+func _refresh_binds() -> void:
+	for action: String in _key_faces:
+		var face := _key_faces[action] as _FORM.Face
+		face.listen(action == _listen)
+		face.say("?" if action == _listen else _KEYS.label(action))
+	for action: String in _pad_faces:
+		var face := _pad_faces[action] as _FORM.Face
+		face.listen("pad:" + action == _listen)
+		face.say("?" if "pad:" + action == _listen else _KEYS.pad_label(action))
+	if _pad_clear != null:
+		(_pad_clear as _FORM.Push).recolor(_FORM.BLUE if _listen == "clear-pad" else _FORM.YELLOW)
+
+
+# ---- Video ----
+
+func _fill_video(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	page.head("Picture")
+	page.pick_line("Picture Quality", "Sets Sharpness, Smooth Edges and Sun Shadows for you.", func() -> String:
+		var level := DisplaySettings.quality()
+		return "Your Own Mix" if level < 0 else DisplaySettings.QUALITY_NAMES[level]
+	, func(by: int) -> void:
+		var level := DisplaySettings.quality()
+		DisplaySettings.set_quality(1 if level < 0 else posmod(level + by, DisplaySettings.QUALITY_NAMES.size()))
+	)
+	page.pick_line("Sharpness", "Lower is blurrier and runs faster. Words stay sharp.", func() -> String: return "%d%%" % int(round(DisplaySettings.sharpness() * 100.0)), func(by: int) -> void:
+		var steps := DisplaySettings.SHARPNESS
+		DisplaySettings.set_sharpness(steps[posmod(_nearest(steps, DisplaySettings.sharpness()) + by, steps.size())])
+	)
+	page.pick_line("Smooth Edges", "Softens the jagged edges on toons and buildings.", func() -> String: return DisplaySettings.SMOOTH_NAMES[DisplaySettings.smooth_edges()], func(by: int) -> void:
+		DisplaySettings.set_smooth_edges(posmod(DisplaySettings.smooth_edges() + by, DisplaySettings.SMOOTH_NAMES.size()))
+	)
+	page.head("Window")
+	page.pick_line("Display Mode", "In a window, the whole screen, or a window with no frame.", DisplaySettings.mode_label, DisplaySettings.cycle_mode)
+	page.pick_line("Resolution", "How big the game's window is.", DisplaySettings.resolution_label, DisplaySettings.cycle_resolution)
+	page.pick_line("Frame Limit", "The most pictures drawn each second. A limit keeps the computer cooler.", func() -> String:
+		return "No Limit" if DisplaySettings.frame_limit() <= 0 else "%d FPS" % DisplaySettings.frame_limit()
+	, func(by: int) -> void:
+		var limits := DisplaySettings.FRAME_LIMITS
+		DisplaySettings.set_frame_limit(limits[posmod(maxi(limits.find(DisplaySettings.frame_limit()), 0) + by, limits.size())])
+	)
+	page.switch_line("VSync", "Matches your monitor so the picture never tears.", DisplaySettings.vsync_on, DisplaySettings.set_vsync)
+	page.head("Outdoors")
+	page.switch_line("Day and Night", "The sun rises and sets with your clock. Shows in the next place you go.", DisplaySettings.day_cycle_on, DisplaySettings.set_day_cycle)
+	var shade := page.switch_line("Sun Shadows", "Shadows from the Day and Night sun.", DisplaySettings.shadows_on, DisplaySettings.set_shadows)
+	var plain := shade.paint
+	shade.paint = func() -> void:
+		plain.call()
+		shade.dim(not DisplaySettings.day_cycle_on())
+
+
+func _nearest(steps: Array[float], to: float) -> int:
+	var best := 0
+	for index in steps.size():
+		if absf(steps[index] - to) < absf(steps[best] - to):
+			best = index
+	return best
+
+
+# ---- Chat ----
+
+func _fill_chat(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	page.head("Colors")
+	_color_line(sheet, "SpeedChat Color", "The color of your SpeedChat bubbles.", "speed")
+	_color_line(sheet, "SpeedChat++ Color", "The color of the bubbles you type.", "plus")
+	page.head("Show in the Chat Box")
+	page.press_line("All of Them", "Turns every kind of chat on or off at once.", ["Show All", "Hide All"], [_ChatSettings.set_all.bind(true), _ChatSettings.set_all.bind(false)])
+	for item in _ChatSettings.rows():
+		var id := String(item["id"])
+		var words := String(item["label"])
+		var short := words.get_slice(" (", 0).get_slice("/", 0)
+		page.switch_line(short, "Shows %s in the chat box." % words, _ChatSettings.enabled.bind(id), func(on: bool) -> void: _ChatSettings.set_enabled(id, on), true)
+
+
+func _color_line(sheet: Control, words: String, tip: String, which: String) -> void:
+	var row := _FORM.Row.new(words, tip)
+	var picker := _FORM.Picker.new(_TINTS[_tab])
+	row.add_child(picker)
+	var own := which == "progress" or which == "done"
+	picker.back.pressed.connect(_nudge_color.bind(which, -1))
+	picker.next.pressed.connect(_nudge_color.bind(which, 1))
+	picker.face.pressed.connect(_open_custom_color.bind(which) if own else _nudge_color.bind(which, 1))
+	row.paint = _paint_color.bind(picker, which)
+	row.seat = func(box: Rect2) -> void: picker.put(box, row.px)
+	(sheet as _FORM.Sheet).add(row)
+
+
+func _nudge_color(which: String, step: int) -> void:
+	if which == "progress" or which == "done":
+		_UI.set_color_index(which, _UI.color_index(which) + step)
+		_paint()
+	elif which == "speed":
+		_ChatSettings.set_speed_color(_ChatSettings.speed_color() + step)
+	else:
+		_ChatSettings.set_plus_color(_ChatSettings.plus_color() + step)
+
+
+func _paint_color(picker: Control, which: String) -> void:
+	var shown := picker as _FORM.Picker
+	if which == "progress" or which == "done":
+		var chosen := _UI.color_index(which)
+		var mixed := _UI.has_custom(which)
+		shown.say("#" + _UI.custom_hex(which).to_upper() if mixed else _UI.color_name(chosen))
+		shown.face.color(_UI.active_color(which))
+		shown.ends(not mixed and chosen <= 0, not mixed and chosen >= _UI.count() - 1)
+		return
+	var at := _ChatSettings.speed_color() if which == "speed" else _ChatSettings.plus_color()
+	shown.say(_Style.style_name(at))
+	shown.face.color(_Style.frame(at))
+	shown.ends(at <= 0, at >= _Style.count() - 1)
+
+
+# ---- Gameplay ----
+
+func _fill_play(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	page.head("Battles")
+	page.switch_line("Gag Lock In", "Lets you change your mind until you press Lock In.", _UI.gag_lock_on, _UI.set_gag_lock_on)
+	page.switch_line("Cog Health Numbers", "Shows a Cog's health as numbers over its head.", _UI.cog_cards_on, _UI.set_cog_cards_on)
+	page.switch_line("Gag Order Tips", "Lines up this round's gags in the order they happen.", _UI.gag_tips_on, _UI.set_gag_tips_on)
+	page.pick_line("Battle Screen", "Which look the gag menu has in battle.", func() -> String: return _UI.LOOK_NAMES[_UI.battle_look()], func(by: int) -> void: _UI.set_battle_look(_UI.battle_look() - by))
+	var rows := page.pick_line("Minimal Gag Menu", "Which way the gags run on the Minimal battle screen.", func() -> String: return "Horizontal" if _UI.gag_rows_across() else "Vertical", func(_by: int) -> void: _UI.set_gag_rows_across(not _UI.gag_rows_across()))
+	var plain := rows.paint
+	rows.paint = func() -> void:
+		plain.call()
+		# Only the Minimal screen has gag columns to lay on their side.
+		rows.dim(_UI.battle_look() != _UI.LOOK_MINIMAL)
+	page.head("Walking")
+	page.switch_line("Diagonal Movement", "Forward and a side key walk on a slant instead of turning.", _UI.diagonal_on, _UI.set_diagonal_on)
+	page.switch_line("Always Run", "The same as pressing the Run key. It stays on until you change it.", _UI.run_on, _UI.set_run_on)
+
+
+# ---- UI ----
+
+func _fill_ui(sheet: Control) -> void:
+	var page := sheet as _FORM.Sheet
+	page.head("Screen")
+	page.switch_line("Handheld Mode", "Makes gags, buttons and words bigger for a small screen.", _UI.handheld_on, func(_on: bool) -> void: _toggle_handheld())
+	# Only the book has the screen behind it. The title screen has nothing to move.
+	if _on_switch.is_valid():
+		page.press_line("Screen Items", "Drag the laff meter, chat box and the rest where you want them.", ["Move Them"], [_move_items])
+	page.head("Readouts")
+	page.switch_line("Speed Readout", "Frames per second, a graph of every frame, and your ping. %s does this too." % _KEYS.label("metrics"), _UI.readout_on.bind("metrics"), _show_readout.bind("metrics"))
+	page.switch_line("Position Readout", "Where your toon is, with a compass. %s does this too." % _KEYS.label("position"), _UI.readout_on.bind("position"), _show_readout.bind("position"))
+	page.pick_line("Readout Size", "Small keeps just the main numbers.", func() -> String: return "Large" if _UI.readout_full() else "Small", func(_by: int) -> void: _size_readouts(not _UI.readout_full()))
+	page.head("Task Tracker")
+	page.switch_line("Task Tracker", "Keeps your ToonTasks in view while you play.", _UI.tracker_on, _UI.set_tracker_on)
+	_color_line(sheet, "In Progress Color", "Press the color to mix one of your own.", "progress")
+	_color_line(sheet, "Completed Color", "Press the color to mix one of your own.", "done")
+	page.head("Friends")
+	page.switch_line("Discord Rich Presence", "Lets Discord friends see where you are playing.", _UI.discord_on, _UI.set_discord_on)
+
+
+func _size_readouts(full: bool) -> void:
+	_UI.set_readout_full(full)
+	var console := get_node_or_null("/root/DevConsole")
+	if console != null:
+		console.call("resize_readouts")
+
+
+func _show_readout(on: bool, which: String) -> void:
+	var console := get_node_or_null("/root/DevConsole")
+	if console != null:
+		console.call("show_readout", which, on)
+	else:
+		_UI.set_readout_on(which, on)
 
 
 ## Closes the book and lets the toon drag the laff meter, the chat box and the rest.
@@ -746,7 +760,11 @@ func _move_items() -> void:
 
 func _toggle_handheld() -> void:
 	_UI.set_handheld_on(not _UI.handheld_on())
-	_paint_ui()
+	_paint()
+	_resize_screen()
+
+
+func _resize_screen() -> void:
 	var host := get_parent()
 	while host != null and not host.has_method("resize_screen"):
 		host = host.get_parent()
@@ -754,146 +772,56 @@ func _toggle_handheld() -> void:
 		host.call("resize_screen")
 
 
-func _discord_row() -> void:
-	_discord_caption = Label.new()
-	_discord_caption.text = "Discord Rich Presence"
-	_discord_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_discord_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_discord_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_discord_caption)
-	_discord_toggle = _pill("On")
-	_discord_toggle.pressed.connect(_toggle_discord)
-	_page.add_child(_discord_toggle)
+# ---- Reset ----
 
-
-func _toggle_tracker() -> void:
-	_UI.set_tracker_on(not _UI.tracker_on())
-	_paint_ui()
-
-
-func _toggle_discord() -> void:
-	_UI.set_discord_on(not _UI.discord_on())
-	_paint_ui()
-
-
-func _play_row() -> void:
-	_play_caption = Label.new()
-	_play_caption.text = "Gag Lock In"
-	_play_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_play_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_play_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_play_caption)
-	_play_toggle = _pill("On")
-	_play_toggle.pressed.connect(_toggle_gag_lock)
-	_page.add_child(_play_toggle)
-	_cards_caption = Label.new()
-	_cards_caption.text = "Cog Health Numbers"
-	_cards_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_cards_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cards_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_cards_caption)
-	_cards_toggle = _pill("On")
-	_cards_toggle.pressed.connect(_toggle_cog_cards)
-	_page.add_child(_cards_toggle)
-	_tips_caption = Label.new()
-	_tips_caption.text = "Gag Order Tips"
-	_tips_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_tips_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tips_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_tips_caption)
-	_tips_toggle = _pill("On")
-	_tips_toggle.pressed.connect(_toggle_tips)
-	_page.add_child(_tips_toggle)
-	_slant_caption = Label.new()
-	_slant_caption.text = "Diagonal Movement"
-	_slant_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_slant_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_slant_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_slant_caption)
-	_slant_toggle = _pill("On")
-	_slant_toggle.pressed.connect(_toggle_diagonal)
-	_page.add_child(_slant_toggle)
-
-
-func _toggle_tips() -> void:
-	_UI.set_gag_tips_on(not _UI.gag_tips_on())
-	_paint_ui()
-
-
-func _toggle_gag_lock() -> void:
-	_UI.set_gag_lock_on(not _UI.gag_lock_on())
-	_paint_ui()
-
-
-func _toggle_cog_cards() -> void:
-	_UI.set_cog_cards_on(not _UI.cog_cards_on())
-	_paint_ui()
-
-
-func _toggle_diagonal() -> void:
-	_UI.set_diagonal_on(not _UI.diagonal_on())
-	_paint_ui()
-
-
-func _gag_row() -> void:
-	_look_caption = Label.new()
-	_look_caption.text = "Battle Screen"
-	_look_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_look_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_look_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_look_caption)
-	_look_toggle = _pill("New Minimal")
-	_look_toggle.pressed.connect(_next_look)
-	_page.add_child(_look_toggle)
-	_gag_caption = Label.new()
-	_gag_caption.text = "Minimal Gag Menu"
-	_gag_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_gag_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_gag_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(_gag_caption)
-	_gag_toggle = _pill("Vertical")
-	_gag_toggle.pressed.connect(_toggle_gag_rows)
-	_page.add_child(_gag_toggle)
-
-
-func _next_look() -> void:
-	_UI.set_battle_look(_UI.battle_look() - 1)
-	_paint_ui()
-
-
-func _toggle_gag_rows() -> void:
-	_UI.set_gag_rows_across(not _UI.gag_rows_across())
-	_paint_ui()
-
-
-func _paint_ui() -> void:
-	_paint_switch(_ui_toggle, _UI.tracker_on())
-	_paint_switch(_discord_toggle, _UI.discord_on())
-	_paint_switch(_hand_toggle, _UI.handheld_on())
-	_paint_switch(_play_toggle, _UI.gag_lock_on())
-	_paint_switch(_cards_toggle, _UI.cog_cards_on())
-	_paint_switch(_tips_toggle, _UI.gag_tips_on())
-	_paint_switch(_slant_toggle, _UI.diagonal_on())
-	if _gag_toggle == null:
+## The first press asks and the second one does it.
+func _press_reset() -> void:
+	if _locked:
 		return
-	(_look_toggle.get_child(0) as Label).text = _UI.LOOK_NAMES[_UI.battle_look()]
-	# Only the Minimal screen has gag columns to lay on their side.
-	var stacked := _UI.battle_look() == _UI.LOOK_MINIMAL
-	_gag_toggle.disabled = not stacked
-	_gag_toggle.modulate.a = 1.0 if stacked else 0.45
-	_gag_caption.modulate.a = _gag_toggle.modulate.a
-	var gag_label := _gag_toggle.get_child(0) as Label
-	if gag_label != null:
-		gag_label.text = "Horizontal" if _UI.gag_rows_across() else "Vertical"
-
-
-func _paint_switch(button: TextureButton, on: bool) -> void:
-	if button == null:
+	var button := _reset_button as _FORM.Push
+	if not _reset_armed:
+		_reset_armed = true
+		button.say("Press Again")
+		button.recolor(_FORM.RED)
+		_tell("This puts the whole %s tab back to how the game came." % _TAB_NAMES[_tab])
 		return
-	var caption := button.get_child(0) as Label
-	if caption != null:
-		caption.text = "On" if on else "Off"
+	_disarm_reset()
+	match _tab:
+		0:
+			ToonAudio.restore()
+		1:
+			_listen = ""
+			_KEYS.restore_keys()
+			_KEYS.restore_pad()
+			_KEYS.set_look(1.0, 1.0, false)
+			_refresh_binds()
+		2:
+			DisplaySettings.restore_picture()
+		3:
+			_ChatSettings.restore()
+		4:
+			_UI.restore_play()
+		5:
+			var big := _UI.handheld_on()
+			_UI.restore_screen()
+			_show_readout(true, "metrics")
+			_show_readout(true, "position")
+			_size_readouts(true)
+			if big:
+				_resize_screen()
+	_paint()
+	_tell("The %s tab is back to how the game came." % _TAB_NAMES[_tab])
 
+
+func _disarm_reset() -> void:
+	if not _reset_armed:
+		return
+	_reset_armed = false
+	(_reset_button as _FORM.Push).say("Reset Tab")
+	(_reset_button as _FORM.Push).recolor(_FORM.GREY)
+
+
+# ---- Mixing a color ----
 
 func _open_custom_color(which: String) -> void:
 	_ensure_custom_menu()
@@ -924,12 +852,7 @@ func _ensure_custom_menu() -> void:
 	_custom_menu.add_child(dim)
 	_custom_card = Panel.new()
 	_custom_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.93, 0.9, 0.78)
-	box.border_color = Color(0.45, 0.32, 0.12)
-	box.set_border_width_all(4)
-	box.set_corner_radius_all(10)
-	_custom_card.add_theme_stylebox_override("panel", box)
+	_custom_card.add_theme_stylebox_override("panel", _BOX.make(Color.WHITE, _ART.PAPER, _TINTS[5], 5.0, 16.0, Vector2(12.0, 10.0)))
 	_custom_menu.add_child(_custom_card)
 	_custom_title = Label.new()
 	_custom_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -941,15 +864,15 @@ func _ensure_custom_menu() -> void:
 	_custom_picker.sampler_visible = false
 	_custom_picker.presets_visible = false
 	_custom_picker.color_mode = ColorPicker.MODE_RGB
-	_custom_picker.theme = _toon_picker_theme()
+	_custom_picker.theme = _FORM.dress(_TINTS[5], 16)
 	_custom_picker.color_changed.connect(_on_custom_color)
 	_custom_card.add_child(_custom_picker)
 	_swap_copy_button(_custom_picker)
-	_custom_confirm = _pill("Confirm")
-	_custom_confirm.pressed.connect(_confirm_custom)
+	_custom_confirm = _FORM.Push.new("Confirm", _FORM.GREEN)
+	(_custom_confirm as BaseButton).pressed.connect(_confirm_custom)
 	_custom_card.add_child(_custom_confirm)
-	_custom_close = _pill("Close")
-	_custom_close.pressed.connect(_close_custom)
+	_custom_close = _FORM.Push.new("Close", _FORM.YELLOW)
+	(_custom_close as BaseButton).pressed.connect(_close_custom)
 	_custom_card.add_child(_custom_close)
 
 
@@ -1017,7 +940,7 @@ func _confirm_custom() -> void:
 	if _custom_which == "" or _custom_picker == null:
 		return
 	_UI.set_custom(_custom_which, _custom_picker.color)
-	_paint_chat()
+	_paint()
 
 
 func _color_from_clipboard() -> Variant:
@@ -1039,72 +962,6 @@ func _color_from_clipboard() -> Variant:
 	return Color8(numbers[0], numbers[1], numbers[2])
 
 
-func _toon_picker_theme() -> Theme:
-	var theme := Theme.new()
-	var face := ToonGui.font()
-	theme.default_font = face
-	theme.default_font_size = 16
-	var ink := Color(0.1, 0.1, 0.1)
-	theme.set_color("font_color", "Label", ink)
-	theme.set_font("font", "Label", face)
-	theme.set_font_size("font_size", "Label", 16)
-	var field := StyleBoxFlat.new()
-	field.bg_color = Color(1, 0.98, 0.9)
-	field.border_color = Color(0, 0, 0)
-	field.set_border_width_all(2)
-	field.set_corner_radius_all(6)
-	field.set_content_margin_all(4)
-	var focus := field.duplicate() as StyleBoxFlat
-	focus.border_color = Color(0.95, 0.55, 0.16)
-	theme.set_stylebox("normal", "LineEdit", field)
-	theme.set_stylebox("focus", "LineEdit", focus)
-	theme.set_color("font_color", "LineEdit", ink)
-	theme.set_font("font", "LineEdit", face)
-	theme.set_font_size("font_size", "LineEdit", 16)
-	var button := StyleBoxFlat.new()
-	button.bg_color = Color(0.98, 0.9, 0.55)
-	button.border_color = Color(0.45, 0.32, 0.12)
-	button.set_border_width_all(2)
-	button.set_corner_radius_all(8)
-	button.set_content_margin_all(4)
-	var hover := button.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(1, 0.96, 0.7)
-	var pressed := button.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.9, 0.72, 0.28)
-	theme.set_stylebox("normal", "Button", button)
-	theme.set_stylebox("hover", "Button", hover)
-	theme.set_stylebox("pressed", "Button", pressed)
-	theme.set_color("font_color", "Button", Color(0.12, 0.12, 0.14))
-	theme.set_font("font", "Button", face)
-	theme.set_font_size("font_size", "Button", 16)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.72, 0.58, 0.38)
-	track.set_corner_radius_all(5)
-	track.content_margin_top = 6
-	track.content_margin_bottom = 6
-	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = Color(0.95, 0.55, 0.16)
-	var knob := _knob_texture()
-	theme.set_stylebox("slider", "HSlider", track)
-	theme.set_stylebox("grabber_area", "HSlider", fill)
-	theme.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	theme.set_icon("grabber", "HSlider", knob)
-	theme.set_icon("grabber_highlight", "HSlider", knob)
-	var popup := StyleBoxFlat.new()
-	popup.bg_color = Color(0.98, 0.96, 0.88)
-	popup.border_color = Color(0.45, 0.32, 0.12)
-	popup.set_border_width_all(2)
-	popup.set_corner_radius_all(6)
-	theme.set_stylebox("panel", "PopupMenu", popup)
-	theme.set_font("font", "PopupMenu", face)
-	theme.set_font_size("font_size", "PopupMenu", 16)
-	theme.set_color("font_color", "PopupMenu", ink)
-	var marked := StyleBoxFlat.new()
-	marked.bg_color = Color(1, 0.86, 0.35, 0.85)
-	theme.set_stylebox("hover", "PopupMenu", marked)
-	return theme
-
-
 func _place_custom_menu() -> void:
 	if _custom_menu == null:
 		return
@@ -1116,25 +973,25 @@ func _place_custom_menu() -> void:
 	var card_w := minf(maxf(area.x * 0.72, 320.0), 440.0)
 	var inner_w := card_w - 24.0
 	_custom_picker.custom_minimum_size = Vector2(inner_w, 0)
-	var picker_h := _custom_picker.get_combined_minimum_size().y
-	if picker_h < 1.0:
-		picker_h = 460.0
+	var picker_h := maxf(_custom_picker.get_combined_minimum_size().y, 200.0)
 	var title_h := 40.0
-	var close_h := 36.0
-	var gap := 8.0
-	var card_h := title_h + picker_h + gap + close_h + 14.0
-	_custom_card.position = Vector2((area.x - card_w) * 0.5, maxf((area.y - card_h) * 0.5, 8.0))
+	var close_h := 38.0
+	var card_h := title_h + picker_h + close_h + 24.0
+	# The picker has a height of its own. A small book shrinks the whole card to fit.
+	var shrink := minf(1.0, (area.y - 8.0) / card_h)
+	_custom_card.scale = Vector2.ONE * shrink
+	_custom_card.position = (area - Vector2(card_w, card_h) * shrink) * 0.5
 	_custom_card.size = Vector2(card_w, card_h)
 	_custom_title.position = Vector2(12, 6)
 	_custom_title.size = Vector2(inner_w, title_h - 8.0)
-	ToonGui.style_label(_custom_title, Color(0.08, 0.08, 0.08), 20, Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_custom_title, _TEXT, 20, Color(0, 0, 0, 0), 0)
 	_custom_picker.position = Vector2(12, title_h)
 	_custom_picker.size = Vector2(inner_w, picker_h)
-	var button_w := minf(card_w * 0.36, 140.0)
-	var row_y := title_h + picker_h + gap
-	var pair_x := (card_w - button_w * 2.0 - gap) * 0.5
-	_place_pill(_custom_confirm, Vector2(pair_x, row_y), Vector2(button_w, close_h), 16)
-	_place_pill(_custom_close, Vector2(pair_x + button_w + gap, row_y), Vector2(button_w, close_h), 16)
+	var button_w := minf(card_w * 0.4, 160.0)
+	var row_y := title_h + picker_h + 8.0
+	var pair_x := (card_w - button_w * 2.0 - 8.0) * 0.5
+	(_custom_confirm as _FORM.Push).put(Rect2(pair_x, row_y, button_w, close_h), 16)
+	(_custom_close as _FORM.Push).put(Rect2(pair_x + button_w + 8.0, row_y, button_w, close_h), 16)
 
 
 func _close_custom() -> void:
@@ -1148,299 +1005,19 @@ func _on_custom_dim(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if Rect2(_custom_card.position, _custom_card.size).has_point(click.position):
+	if _custom_card.get_rect().has_point(click.position):
 		return
 	_close_custom()
-
-
-func _on_chip_click(event: InputEvent, which: String) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_open_custom_color(which)
 
 
 func _on_custom_color(color: Color) -> void:
 	if _ui_fill or _custom_which == "":
 		return
 	_UI.set_custom(_custom_which, color)
-	_paint_chat()
+	_paint()
 
 
-func _color_row(title: String, which: String, page: String = "chat") -> void:
-	var caption := Label.new()
-	caption.text = title
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_page.add_child(caption)
-	var left := _arrow_button()
-	left.pressed.connect(_nudge_color.bind(which, -1))
-	_page.add_child(left)
-	var chip := PanelContainer.new()
-	chip.mouse_filter = Control.MOUSE_FILTER_STOP if page == "ui" else Control.MOUSE_FILTER_IGNORE
-	if page == "ui":
-		chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		chip.gui_input.connect(_on_chip_click.bind(which))
-		chip.mouse_entered.connect(func() -> void:
-			chip.modulate = Color(0.15, 0.82, 1.0)
-		)
-		chip.mouse_exited.connect(func() -> void:
-			chip.modulate = Color.WHITE
-		)
-	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(2)
-	box.border_color = Color(0, 0, 0)
-	box.set_border_width_all(2)
-	chip.add_theme_stylebox_override("panel", box)
-	var name := Label.new()
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(name)
-	_page.add_child(chip)
-	var right := _arrow_button()
-	right.pressed.connect(_nudge_color.bind(which, 1))
-	_page.add_child(right)
-	_color_captions.append(caption)
-	_color_left.append(left)
-	_color_right.append(right)
-	_color_chips.append(chip)
-	_color_names.append(name)
-	_color_which.append(which)
-	_color_page.append(page)
-
-
-func _arrow_button() -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _ARROW_UP
-	button.texture_pressed = _ARROW_DOWN
-	button.texture_hover = _ARROW_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return button
-
-
-func _place_arrow(button: TextureButton, at: Vector2, box: Vector2, flip: bool) -> void:
-	button.position = at
-	button.size = box
-	button.pivot_offset = box * 0.5
-	button.scale = Vector2(-1, 1) if flip else Vector2.ONE
-
-
-func _nudge_color(which: String, step: int) -> void:
-	if which == "progress" or which == "done":
-		_UI.set_color_index(which, _UI.color_index(which) + step)
-		_paint_chat()
-		return
-	var current := _ChatSettings.speed_color() if which == "speed" else _ChatSettings.plus_color()
-	if which == "speed":
-		_ChatSettings.set_speed_color(current + step)
-	else:
-		_ChatSettings.set_plus_color(current + step)
-
-
-func _paint_color(index: int) -> void:
-	var which := _color_which[index]
-	var chosen := 0
-	var swatch := Color.WHITE
-	var label := ""
-	var last := 0
-	if which == "progress" or which == "done":
-		chosen = _UI.color_index(which)
-		swatch = _UI.active_color(which)
-		label = "#" + _UI.custom_hex(which).to_upper() if _UI.has_custom(which) else _UI.color_name(chosen)
-		last = _UI.count() - 1
-	else:
-		chosen = _ChatSettings.speed_color() if which == "speed" else _ChatSettings.plus_color()
-		swatch = _Style.frame(chosen)
-		label = _Style.style_name(chosen)
-		last = _Style.count() - 1
-	var chip := _color_chips[index]
-	var box := chip.get_theme_stylebox("panel")
-	if box is StyleBoxFlat:
-		var next := (box as StyleBoxFlat).duplicate() as StyleBoxFlat
-		next.bg_color = swatch
-		chip.add_theme_stylebox_override("panel", next)
-	_color_names[index].text = label
-	var bright := swatch.r * 0.3 + swatch.g * 0.59 + swatch.b * 0.11
-	_color_names[index].add_theme_color_override("font_color", Color(1, 1, 1) if bright < 0.55 else Color(0.05, 0.05, 0.08))
-	var named := which != "progress" and which != "done" or not _UI.has_custom(which)
-	var at_start := named and chosen <= 0
-	var at_end := named and chosen >= last
-	_color_left[index].modulate = Color(1, 1, 1, 0.35) if at_start else Color.WHITE
-	_color_left[index].mouse_filter = Control.MOUSE_FILTER_IGNORE if at_start else Control.MOUSE_FILTER_STOP
-	_color_right[index].modulate = Color(1, 1, 1, 0.35) if at_end else Color.WHITE
-	_color_right[index].mouse_filter = Control.MOUSE_FILTER_IGNORE if at_end else Control.MOUSE_FILTER_STOP
-
-func _chat_row(title: String, id: String) -> void:
-	var caption := Label.new()
-	caption.text = title
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_page.add_child(caption)
-	var toggle := _pill("On")
-	toggle.pressed.connect(_toggle_chat.bind(id))
-	_page.add_child(toggle)
-	_chat_captions.append(caption)
-	_chat_toggles.append(toggle)
-	_chat_ids.append(id)
-
-
-func _toggle_chat(id: String) -> void:
-	_ChatSettings.set_enabled(id, not _ChatSettings.enabled(id))
-
-
-func _paint_chat() -> void:
-	for index in _chat_toggles.size():
-		var caption := _chat_toggles[index].get_child(0) as Label
-		if caption == null:
-			continue
-		caption.text = "On" if _ChatSettings.enabled(_chat_ids[index]) else "Off"
-	for index in _color_chips.size():
-		_paint_color(index)
-
-
-func _gfx_row(title: String, action: Callable) -> void:
-	var caption := Label.new()
-	caption.text = title
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	_page.add_child(caption)
-	var button := _pill("Windowed")
-	button.clip_contents = true
-	var button_label := button.get_child(0) as Label
-	button_label.clip_text = true
-	button_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.pressed.connect(action)
-	_page.add_child(button)
-	_gfx_captions.append(caption)
-	_gfx_buttons.append(button)
-
-
-func _cycle_window() -> void:
-	DisplaySettings.cycle_mode()
-	_paint_graphics()
-
-
-func _cycle_resolution() -> void:
-	DisplaySettings.cycle_resolution()
-	_paint_graphics()
-
-
-func _cycle_device() -> void:
-	var names := ToonAudio.devices()
-	var index := names.find(ToonAudio.device_name())
-	if index < 0:
-		index = 0
-	ToonAudio.set_device(names[(index + 1) % names.size()])
-	_paint_audio()
-
-
-func _cycle_vsync() -> void:
-	DisplaySettings.set_vsync(not DisplaySettings.vsync_on())
-	_paint_graphics()
-
-
-func _cycle_day() -> void:
-	DisplaySettings.set_day_cycle(not DisplaySettings.day_cycle_on())
-	_paint_graphics()
-
-
-func _paint_graphics() -> void:
-	if _gfx_buttons.size() < 3:
-		return
-	var window := _gfx_buttons[0].get_child(0) as Label
-	if window != null:
-		window.text = DisplaySettings.mode_label()
-	var size := _gfx_buttons[1].get_child(0) as Label
-	if size != null:
-		size.text = DisplaySettings.resolution_label()
-	var vsync := _gfx_buttons[2].get_child(0) as Label
-	if vsync != null:
-		vsync.text = "On" if DisplaySettings.vsync_on() else "Off"
-	if _gfx_buttons.size() > 3:
-		var day := _gfx_buttons[3].get_child(0) as Label
-		if day != null:
-			day.text = "On" if DisplaySettings.day_cycle_on() else "Off"
-
-
-func _toggle_audio(kind: String) -> void:
-	if kind == "music":
-		ToonAudio.set_music_on(not ToonAudio.music_on())
-	elif kind == "sfx":
-		ToonAudio.set_sfx_on(not ToonAudio.sfx_on())
-	_paint_audio()
-
-
-func _on_audio_volume(value: float, kind: String) -> void:
-	var linear := value / 100.0
-	if kind == "master":
-		ToonAudio.set_master_volume(linear)
-	elif kind == "music":
-		ToonAudio.set_music_volume(linear)
-	elif kind == "sfx":
-		ToonAudio.set_sfx_volume(linear)
-	var index := _audio_kinds.find(kind)
-	if index >= 0:
-		_show_volume(_audio_fields[index], int(round(value)))
-
-
-func _commit_volume(text: String, kind: String) -> void:
-	var index := _audio_kinds.find(kind)
-	if index < 0:
-		return
-	var field := _audio_fields[index]
-	var slider := _audio_sliders[index]
-	if not text.is_valid_int():
-		field.text = str(int(round(slider.value)))
-		return
-	var number := clampi(int(text), 0, 100)
-	field.text = str(number)
-	if int(round(slider.value)) != number:
-		slider.set_value(float(number))
-
-
-func _show_volume(field: LineEdit, number: int) -> void:
-	if field.has_focus():
-		return
-	field.text = str(number)
-
-
-func _volume_of(kind: String) -> float:
-	if kind == "master":
-		return ToonAudio.master_volume()
-	if kind == "music":
-		return ToonAudio.music_volume()
-	return ToonAudio.sfx_volume()
-
-
-func _toggle_for(kind: String) -> TextureButton:
-	var index := _toggle_kinds.find(kind)
-	if index < 0:
-		return null
-	return _audio_toggles[index]
-
-
-func _paint_audio() -> void:
-	if _device_button != null:
-		var device := _device_button.get_child(0) as Label
-		if device != null:
-			device.text = ToonAudio.device_name()
-	for index in _audio_toggles.size():
-		var kind := _toggle_kinds[index]
-		var enabled := ToonAudio.music_on() if kind == "music" else ToonAudio.sfx_on()
-		var caption := _audio_toggles[index].get_child(0) as Label
-		if caption:
-			caption.text = "On" if enabled else "Off"
-	for index in _audio_fields.size():
-		_show_volume(_audio_fields[index], int(round(_audio_sliders[index].value)))
-
+# ---- Closing and keys ----
 
 func _guard_host() -> void:
 	var host := get_parent()
@@ -1469,80 +1046,6 @@ func _process(_delta: float) -> void:
 	if _close_left > 0:
 		return
 	queue_free()
-
-
-func _on_bind(action: String) -> void:
-	if _locked:
-		return
-	_listen = action
-	_pad_armed = false
-	_refresh_binds()
-
-
-func _restore_pad() -> void:
-	if _locked:
-		return
-	_listen = ""
-	_pad_armed = false
-	_KEYS.restore_pad()
-	_refresh_binds()
-
-
-func _unbind_pad() -> void:
-	if _locked:
-		return
-	if _listen.begins_with("pad:"):
-		_KEYS.clear_pad(_listen.substr(4))
-		_listen = ""
-		_pad_armed = false
-		_refresh_binds()
-		return
-	if _listen == "clear-pad":
-		_listen = ""
-		_pad_armed = false
-		_refresh_binds()
-		return
-	_listen = "clear-pad"
-	_pad_armed = false
-	_refresh_binds()
-
-
-func _on_pad(action: String) -> void:
-	if _locked:
-		return
-	if _listen == "clear-pad":
-		_KEYS.clear_pad(action)
-		_listen = ""
-		_pad_armed = false
-		_refresh_binds()
-		return
-	_listen = "pad:" + action
-	_pad_armed = not _pad_busy()
-	_refresh_binds()
-
-
-func _refresh_binds() -> void:
-	var listening := Color(0.45, 0.9, 1.0)
-	for index in _bind_buttons.size():
-		var action := _KEYS.ACTIONS[index]
-		var caption := _bind_buttons[index].get_child(0) as Label
-		if action == _listen:
-			caption.text = "?"
-			_bind_buttons[index].modulate = listening
-		else:
-			caption.text = _KEYS.label(action)
-			_bind_buttons[index].modulate = Color.WHITE
-	for index in _pad_buttons.size():
-		var action := _KEYS.PAD_ACTIONS[index]
-		var caption := _pad_buttons[index].get_child(0) as Label
-		if "pad:" + action == _listen:
-			caption.text = "?"
-			_pad_buttons[index].modulate = listening
-		else:
-			caption.text = _KEYS.pad_label(action)
-			_pad_buttons[index].modulate = Color.WHITE
-	if _pad_clear != null:
-		_pad_clear.modulate = listening if _listen == "clear-pad" else Color.WHITE
 
 
 func _input(event: InputEvent) -> void:
@@ -1584,7 +1087,10 @@ func _input(event: InputEvent) -> void:
 		if code == KEY_NONE:
 			code = key.keycode
 		get_viewport().set_input_as_handled()
+		var took := _KEYS.key_owner(code, _listen)
 		_KEYS.assign(_listen, code)
+		if took != "":
+			_tell("%s had that key, so the two swapped." % _KEYS.LABELS[_KEYS.ACTIONS.find(took)])
 		_listen = ""
 		_refresh_binds()
 		return
@@ -1634,64 +1140,5 @@ func _pad_busy() -> bool:
 
 
 func _typing() -> bool:
-	var owner := get_viewport().gui_get_focus_owner()
-	return owner is LineEdit or owner is TextEdit
-
-
-func _pill(text: String) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _PILL
-	button.texture_hover = _PILL_HOVER
-	button.texture_pressed = _PILL_DOWN
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	ToonGui.pill_art(button)
-	var caption := Label.new()
-	caption.text = text
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.set_anchors_preset(PRESET_FULL_RECT)
-	button.add_child(caption)
-	return button
-
-
-func _place_pill(button: TextureButton, at: Vector2, box: Vector2, body_px: int) -> void:
-	button.position = at
-	button.size = box
-	ToonGui.pill_fit(button)
-	var caption := button.get_child(0) as Label
-	ToonGui.style_label(caption, Color(0.12, 0.12, 0.14), _pill_px(box.y, body_px), Color(0, 0, 0, 0), 0)
-
-
-## ImpressBT's line is about 1.24 times the font size. Keep that line inside the yellow pill.
-func _pill_px(box_h: float, requested: int) -> int:
-	var fit := maxi(int(box_h / 1.45), 8)
-	return mini(maxi(requested, 8), fit)
-
-
-func _style_slider(slider: HSlider) -> void:
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.72, 0.58, 0.38, 1)
-	track.set_corner_radius_all(5)
-	track.content_margin_top = 6
-	track.content_margin_bottom = 6
-	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = Color(0.95, 0.55, 0.16, 1)
-	var knob := _knob_texture()
-	slider.add_theme_stylebox_override("slider", track)
-	slider.add_theme_stylebox_override("grabber_area", fill)
-	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	slider.add_theme_icon_override("grabber", knob)
-	slider.add_theme_icon_override("grabber_highlight", knob)
-
-
-func _knob_texture() -> Texture2D:
-	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in 16:
-		for x in 16:
-			var edge := x < 2 or y < 2 or x > 13 or y > 13
-			image.set_pixel(x, y, Color(0.42, 0.24, 0.05, 1) if edge else Color(0.98, 0.84, 0.32, 1))
-	return ImageTexture.create_from_image(image)
+	var focused := get_viewport().gui_get_focus_owner()
+	return focused is LineEdit or focused is TextEdit

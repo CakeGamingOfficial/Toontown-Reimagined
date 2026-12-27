@@ -24,6 +24,10 @@ static var _run := false
 static var _diagonal := true
 static var _cog_cards := true
 static var _handheld := false
+## The two small readouts over the laff meter.
+static var _metrics := true
+static var _position := true
+static var _readout_full := true
 static var _progress := 0
 static var _done := 1
 static var _progress_hex := ""
@@ -33,6 +37,8 @@ static var _loaded := false
 static var _spots: Dictionary = {}
 ## True while the pieces are being moved, so all of them stay in view.
 static var moving := false
+## Goes up each time a piece is dragged or put back.
+static var spots_changed := 0
 
 
 ## Where a piece goes: its usual place plus how far it was dragged, kept inside the window.
@@ -44,8 +50,14 @@ static func moved(id: String, home: Vector2, size: Vector2, view: Vector2) -> Ve
 	return at.clamp(Vector2.ZERO, (view - size).max(Vector2.ZERO))
 
 
+static func was_moved(id: String) -> bool:
+	_ensure()
+	return _spots.has(id)
+
+
 static func push_spot(id: String, by: Vector2) -> void:
 	_ensure()
+	spots_changed += 1
 	_spots[id] = (_spots.get(id, Vector2.ZERO) as Vector2) + by
 
 
@@ -56,6 +68,7 @@ static func save_spots() -> void:
 
 static func clear_spots() -> void:
 	_ensure()
+	spots_changed += 1
 	_spots.clear()
 	_write()
 
@@ -70,6 +83,69 @@ static func set_tracker_on(on: bool) -> void:
 	if _tracker == on:
 		return
 	_tracker = on
+	_write()
+
+
+static func readout_on(which: String) -> bool:
+	_ensure()
+	return _metrics if which == "metrics" else _position
+
+
+static func set_readout_on(which: String, on: bool) -> void:
+	_ensure()
+	if readout_on(which) == on:
+		return
+	if which == "metrics":
+		_metrics = on
+	else:
+		_position = on
+	_write()
+
+
+## Large readouts have the graph and the compass. Small ones are a line or two.
+static func readout_full() -> bool:
+	_ensure()
+	return _readout_full
+
+
+static func set_readout_full(on: bool) -> void:
+	_ensure()
+	if _readout_full == on:
+		return
+	_readout_full = on
+	_write()
+
+
+static func moved_any() -> bool:
+	_ensure()
+	return not _spots.is_empty()
+
+
+static func restore_play() -> void:
+	_ensure()
+	_gag_lock = true
+	_cog_cards = true
+	_tips = true
+	_look = LOOK_NEW
+	_gag_across = false
+	_diagonal = true
+	_run = false
+	_write()
+
+
+## Dragged pieces have a button of their own, so they stay where they are.
+static func restore_screen() -> void:
+	_ensure()
+	_tracker = true
+	_discord = true
+	_handheld = false
+	_metrics = true
+	_position = true
+	_readout_full = true
+	_progress = 0
+	_done = 1
+	_progress_hex = ""
+	_done_hex = ""
 	_write()
 
 
@@ -350,6 +426,9 @@ static func _read() -> void:
 	_diagonal = true
 	_cog_cards = true
 	_handheld = false
+	_metrics = true
+	_position = true
+	_readout_full = true
 	_progress = 0
 	_done = 1
 	_progress_hex = ""
@@ -371,6 +450,9 @@ static func _read() -> void:
 	_diagonal = bool(page.get("diagonal", true))
 	_cog_cards = bool(page.get("cog_cards", true))
 	_handheld = bool(page.get("handheld", false))
+	_metrics = bool(page.get("metrics", true))
+	_position = bool(page.get("position", true))
+	_readout_full = bool(page.get("readout_full", true))
 	_progress = clampi(int(page.get("progress", 0)), 0, count() - 1)
 	_done = clampi(int(page.get("done", 1)), 0, count() - 1)
 	_progress_hex = _clean_hex(String(page.get("progress_hex", "")))
@@ -417,6 +499,9 @@ static func _write() -> void:
 		"diagonal": _diagonal,
 		"cog_cards": _cog_cards,
 		"handheld": _handheld,
+		"metrics": _metrics,
+		"position": _position,
+		"readout_full": _readout_full,
 		"progress": _progress,
 		"done": _done,
 		"progress_hex": _progress_hex,

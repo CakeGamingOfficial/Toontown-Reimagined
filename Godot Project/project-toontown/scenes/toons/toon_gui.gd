@@ -70,11 +70,28 @@ static func style_sign(label: Label, color: Color, px: int, outline: Color, outl
 
 
 static func style_label(label: Label, color: Color, px: int, outline: Color, outline_px: int) -> void:
+	# Each override makes the label work its text out again, even when nothing
+	# changed, and a page of settings has a hundred of them.
+	if _styled(label, color, maxi(px, 1), outline, maxi(outline_px, 0)):
+		return
 	label.add_theme_font_override("font", font())
 	label.add_theme_font_size_override("font_size", maxi(px, 1))
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", outline)
 	label.add_theme_constant_override("outline_size", maxi(outline_px, 0))
+
+
+static func _styled(label: Label, color: Color, px: int, outline: Color, outline_px: int) -> bool:
+	for color_name: String in ["font_color", "font_outline_color"]:
+		if not label.has_theme_color_override(color_name):
+			return false
+	if not label.has_theme_font_override("font") or not label.has_theme_font_size_override("font_size") or not label.has_theme_constant_override("outline_size"):
+		return false
+	if label.get_theme_font("font") != font() or label.get_theme_font_size("font_size") != px:
+		return false
+	if label.get_theme_color("font_color") != color or label.get_theme_color("font_outline_color") != outline:
+		return false
+	return label.get_theme_constant("outline_size") == outline_px
 
 
 ## Drawn in the button's own pixels. The 2003 quit-button picture is not used.

@@ -33,6 +33,10 @@ static var _keys: Dictionary = {}
 static var _pad: Dictionary = {}
 static var _axis_high: Dictionary = {}
 static var _ready := false
+## How fast the mouse and the right stick turn the camera. 1 is the usual speed.
+static var _mouse_speed := 1.0
+static var _stick_speed := 1.0
+static var _flip_look := false
 static var _pad_ids := PackedInt32Array()
 static var _pad_frame := -1
 static var _left := Vector2.ZERO
@@ -83,7 +87,39 @@ static func look() -> Vector2:
 static func look_eased() -> Vector2:
 	var raw := look()
 	var tilt := Vector2(_past_dead(raw.x), _past_dead(raw.y))
-	return tilt * Vector2(sqrt(absf(tilt.x)), sqrt(absf(tilt.y)))
+	return tilt * Vector2(sqrt(absf(tilt.x)), sqrt(absf(tilt.y))) * _look_scale(stick_speed())
+
+
+## A mouse drag for turning the camera, at the speed and the way up chosen in Options.
+static func drag(moved: Vector2) -> Vector2:
+	return moved * _look_scale(mouse_speed())
+
+
+static func _look_scale(speed: float) -> Vector2:
+	return Vector2(speed, -speed if _flip_look else speed)
+
+
+static func mouse_speed() -> float:
+	_ensure()
+	return _mouse_speed
+
+
+static func stick_speed() -> float:
+	_ensure()
+	return _stick_speed
+
+
+static func flip_look() -> bool:
+	_ensure()
+	return _flip_look
+
+
+static func set_look(mouse: float, stick: float, flip: bool) -> void:
+	_ensure()
+	_mouse_speed = clampf(mouse, 0.2, 3.0)
+	_stick_speed = clampf(stick, 0.2, 3.0)
+	_flip_look = flip
+	_save()
 
 
 ## How far a direction is pushed, from 0 to 1. A key or a button is all the way.
@@ -242,6 +278,22 @@ static func clear_pad(action: String) -> void:
 	_save()
 
 
+static func restore_keys() -> void:
+	_ensure()
+	for index in ACTIONS.size():
+		_keys[ACTIONS[index]] = DEFAULTS[index]
+	_save()
+
+
+## The other action a key would be taken from, or nothing.
+static func key_owner(keycode: Key, but: String) -> String:
+	_ensure()
+	for other in ACTIONS:
+		if other != but and _code(other) == _normalize(keycode):
+			return other
+	return ""
+
+
 static func restore_pad() -> void:
 	_ensure()
 	for index in PAD_ACTIONS.size():
@@ -287,6 +339,9 @@ static func _ensure() -> void:
 	_ready = true
 	var config := ConfigFile.new()
 	config.load(_PATH)
+	_mouse_speed = clampf(float(config.get_value("look", "mouse", 1.0)), 0.2, 3.0)
+	_stick_speed = clampf(float(config.get_value("look", "stick", 1.0)), 0.2, 3.0)
+	_flip_look = bool(config.get_value("look", "flip", false))
 	# Position took F1. A saved Metrics bind that is still F1 moves to F2.
 	var had_position := config.has_section_key("keys", "position")
 	var metrics_saved := int(config.get_value("keys", "metrics", KEY_F1))
@@ -330,6 +385,9 @@ static func _save() -> void:
 		config.set_value("keys", name, _code(name))
 	for name in PAD_ACTIONS:
 		config.set_value("pad", name, _pad_code(name))
+	config.set_value("look", "mouse", _mouse_speed)
+	config.set_value("look", "stick", _stick_speed)
+	config.set_value("look", "flip", _flip_look)
 	config.save(_PATH)
 
 

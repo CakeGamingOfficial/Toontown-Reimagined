@@ -18,6 +18,9 @@ const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
 const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
+const _FILL := preload("res://scenes/interiors/auto_fill.gd")
+const _FILL_CARD := preload("res://scenes/interiors/auto_fill_card.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _TASKS := preload("res://scenes/quests/toon_tasks.gd")
 const _SECONDS := 120.0
@@ -119,6 +122,8 @@ var _time: Label
 var _again: TextureButton
 var _exit: TextureButton
 var _trash: TextureButton
+var _fill := _FORM.Push.new("Auto-Fill", _FORM.GREEN)
+var _fill_how := _FORM.Push.new("Set Up", _FORM.BLUE)
 var _rows: Array[TextureRect] = []
 var _names: Array[Label] = []
 var _buttons: Array[Button] = []
@@ -433,6 +438,11 @@ func _build_gui() -> void:
 	_trash.pressed.connect(_toggle_delete)
 	ToonGui.button_sounds(_trash)
 	_gui.add_child(_trash)
+	_fill.pressed.connect(_auto_fill)
+	_fill_how.pressed.connect(_set_up_fill)
+	for button: Control in [_fill, _fill_how]:
+		button.visible = false
+		_gui.add_child(button)
 	_sign = _image(_SIGN)
 	_title = Label.new()
 	_title.text = "Goofy's Gag Shop"
@@ -508,6 +518,11 @@ func _layout() -> void:
 		# detailFrame (1.17, -0.02) on the purchase invFrame, totalLabel one line below its origin.
 		_place(_pouch, 0.853, 0.355, 0.34, 0.14)
 		ToonGui.style_label(_pouch, Color(0.05, 0.14, 0.4, 1), _px_of(0.05), Color(0, 0, 0, 0), 0)
+		# The empty part of the yellow square, under the total.
+		_place(_fill, 0.853, 0.208, 0.36, 0.112)
+		_place(_fill_how, 0.853, 0.102, 0.26, 0.082)
+		_fill.put(_fill.get_rect(), _px_of(0.062))
+		_fill_how.put(_fill_how.get_rect(), _px_of(0.048))
 		_paint_pouch()
 		_caption(_again, _px_of(0.05))
 		_caption(_exit, _px_of(0.045))
@@ -717,6 +732,8 @@ func _open_shop(cheer: bool) -> void:
 	_again.visible = true
 	_exit.visible = true
 	_trash.visible = true
+	_fill.visible = true
+	_fill_how.visible = true
 	_clock.visible = true
 	_time.visible = true
 	_pouch.visible = true
@@ -766,6 +783,26 @@ func _press(track: int, level: int) -> void:
 	else:
 		_note("You do not have enough skill for that yet")
 	_refresh()
+
+
+## Buys a balanced pouch. The toon picks how in the Set Up card.
+func _auto_fill() -> void:
+	if _closed or loadout == null or not _shopping:
+		return
+	if _deleting:
+		_toggle_delete()
+	_note(_FILL.fill(loadout))
+	_refresh()
+
+
+func _set_up_fill() -> void:
+	if _closed or loadout == null or not _shopping:
+		return
+	var card := _FILL_CARD.new(loadout)
+	card.fill_pressed.connect(func() -> void:
+		_auto_fill()
+		card.refresh())
+	_gui.add_child(card)
 
 
 func _toggle_delete() -> void:

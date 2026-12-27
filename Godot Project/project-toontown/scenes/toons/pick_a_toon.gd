@@ -37,6 +37,8 @@ var _shield: Control
 ## The shield stays above the slots until that mouse button has been up.
 var _guard_left := 0
 static var arrive_from_black := false
+## The next Options popup, built ahead of the click.
+var _next_options: OptionsPanel
 
 
 func _ready() -> void:
@@ -59,6 +61,23 @@ func _ready() -> void:
 	if arrive_from_black:
 		arrive_from_black = false
 		_fade_in()
+	_prepare_options()
+
+
+func _exit_tree() -> void:
+	if _next_options != null:
+		_next_options.free()
+		_next_options = null
+
+
+func _prepare_options_soon() -> void:
+	if is_inside_tree():
+		get_tree().create_timer(0.3).timeout.connect(_prepare_options)
+
+
+func _prepare_options() -> void:
+	if _next_options == null and is_inside_tree() and not _leaving:
+		_next_options = OptionsPanel.prepare_popup(get_viewport_rect().size)
 
 
 func _show_dedicated() -> void:
@@ -254,8 +273,11 @@ func _toggle_options() -> void:
 	if open != null:
 		open.call("_request_close")
 		return
-	var panel := OptionsPanel.open_popup(self)
+	var panel := OptionsPanel.open_popup(self, _next_options)
+	_next_options = null
 	panel.name = "OptionsPanel"
+	# Settings may change while it is open, so the next one is built after it closes.
+	panel.tree_exited.connect(_prepare_options_soon, CONNECT_DEFERRED)
 
 
 func _card_rect() -> Rect2:

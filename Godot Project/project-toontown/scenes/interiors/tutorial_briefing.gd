@@ -24,7 +24,6 @@ var _host: Node3D
 var _panel: GagPanel
 var _inventory_view: SubViewport
 var _inventory_card: MeshInstance3D
-var _inventory_text: Control
 var _meter: LaffMeter
 var _loadout: ToonLoadout
 var _poster: MeshInstance3D
@@ -114,7 +113,6 @@ func _run() -> void:
 
 
 func _process(_delta: float) -> void:
-	_sync_inventory_text()
 	if Input.is_action_just_pressed("ui_accept"):
 		_advance = true
 	if not _bubble_on or _host == null or _bubble == null:
@@ -217,7 +215,6 @@ func _hand_over_gags() -> void:
 	var tiny := _panel.opening_scale()
 	_panel.scale = Vector2(tiny, tiny)
 	_panel.visible = true
-	_sync_inventory_text()
 	var opened := create_tween()
 	opened.tween_property(_panel, "scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await opened.finished
@@ -280,48 +277,9 @@ func _seat_inventory(view: Vector2) -> void:
 	card.material_override = material
 	camera.add_child(card)
 	_inventory_card = card
-	# The compatibility renderer leaves Label glyphs out of a transparent
-	# SubViewport. The words stay on the HUD, matched to the card's scale.
-	_lift_inventory_text(view)
-
-
-func _lift_inventory_text(view: Vector2) -> void:
-	var sheet := Control.new()
-	sheet.name = "InventoryText"
-	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sheet.z_index = 15
-	sheet.position = Vector2.ZERO
-	sheet.size = view
-	sheet.pivot_offset = _panel.pivot_offset
-	var labels: Array[Node] = []
-	for child in _panel.get_children():
-		if child is Label:
-			labels.append(child)
-	for child in labels:
-		_panel.remove_child(child)
-		sheet.add_child(child)
-	_hud().add_child(sheet)
-	_inventory_text = sheet
-
-
-func _sync_inventory_text() -> void:
-	if _inventory_text == null or not is_instance_valid(_inventory_text) or not is_instance_valid(_panel):
-		return
-	_inventory_text.scale = _panel.scale
-	_inventory_text.pivot_offset = _panel.pivot_offset
-	_inventory_text.visible = _panel.visible
 
 
 func _clear_inventory() -> void:
-	if _inventory_text != null and is_instance_valid(_inventory_text) and is_instance_valid(_panel):
-		var labels: Array[Node] = []
-		for child in _inventory_text.get_children():
-			labels.append(child)
-		for child in labels:
-			_inventory_text.remove_child(child)
-			_panel.add_child(child)
-		_inventory_text.queue_free()
-	_inventory_text = null
 	if _inventory_card != null and is_instance_valid(_inventory_card):
 		_inventory_card.queue_free()
 	_inventory_card = null
