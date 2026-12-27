@@ -9,7 +9,7 @@ extends Node
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _FIGHT := preload("res://scenes/battle/street_fight.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
-const APPROACH := 7.0
+const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 # TownLoader.battleMusic. BattlePlace.enterBattle plays it at 0.9 and
 # stops the street track. exitBattle brings the street track back at 0.8.
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
@@ -71,6 +71,7 @@ var _card: _COG_CARD
 var _marker: MeshInstance3D
 var _active := false
 var _cool := 0.0
+var _stood := Vector3.INF
 var _cog_hp := 1
 var _cog_max_hp := 1
 var _gained: Dictionary = {}
@@ -135,13 +136,15 @@ func hides_flunky_tag() -> bool:
 
 
 func consider(where: Vector3) -> void:
+	var from := _stood if _stood.is_finite() else where
+	_stood = where
 	# This flunky belongs to the scene the toon is standing in. A dedicated
 	# server has no toon there, so the player resolves the fight locally.
 	if _active or _cool > 0.0 or _flunky == null or not _flunky.on_street():
 		return
 	if where.x > -16.5:
 		return
-	if where.distance_to(_flunky.global_position) > APPROACH:
+	if not _TOUCH.touches(_flunky, from, where):
 		return
 	_active = true
 	_run()

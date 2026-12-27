@@ -203,15 +203,10 @@ func _read_bank(path: String) -> Dictionary:
 			var has_uv := file.get_8()
 			var uvs := PackedVector2Array()
 			if has_uv != 0:
-				uvs.resize(vertex_count)
-				for index in vertex_count:
-					uvs[index] = Vector2(file.get_float(), file.get_float())
+				uvs = file.get_buffer(vertex_count * 8).to_vector2_array()
 			var frames: Array = []
 			for _frame_index in frame_count:
-				var positions := PackedVector3Array()
-				positions.resize(vertex_count)
-				for index in vertex_count:
-					positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
+				var positions := file.get_buffer(vertex_count * 12).to_vector3_array()
 				frames.append(positions)
 			surfaces.append({"uv": uvs, "frames": frames})
 		var instance := _find(self, node_name) as MeshInstance3D
@@ -231,10 +226,7 @@ func _read_bank(path: String) -> Dictionary:
 			bind_cells[cell] = file.get_float()
 		var frames: Array = []
 		for _frame_index in frame_count:
-			var cells := PackedFloat32Array()
-			cells.resize(16)
-			for cell in 16:
-				cells[cell] = file.get_float()
+			var cells := file.get_buffer(64).to_float32_array()
 			frames.append(_transform_from_panda(cells))
 		var joint := _find(self, joint_name) as Node3D
 		if joint != null and not frames.is_empty():

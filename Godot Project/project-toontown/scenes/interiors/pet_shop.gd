@@ -7,6 +7,7 @@ extends Node3D
 
 const _DOOR := preload("res://scenes/interiors/pet_shop_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
+const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _FISH := "res://assets/interiors/pet_shop/fish_swim.json"
 const MUSIC_VOLUME := 0.7
@@ -108,6 +109,8 @@ func _build_room() -> void:
 		return
 	var geom := packed.instantiate()
 	geom.name = "Geometry"
+	# Before the collision is made, so the new counters are what is solid.
+	_THEME.dress_pet_shop(geom, _DOOR.hood)
 	geom.set_script(_COLLISION)
 	add_child(geom)
 	_DOOR.seal(_DOOR.find_interior_door(self))

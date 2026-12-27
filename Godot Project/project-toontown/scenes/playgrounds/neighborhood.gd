@@ -22,10 +22,7 @@ const MUSIC_VOLUME := 0.8
 # Pick a Toon slot that owns this estate. -1 keeps every house lot.
 @export var estate_slot := -1
 
-var _zones: Dictionary = {}
-var _zone_nodes: Dictionary = {}
-var _current_zone := ""
-var _zone_sample := Vector2(INF, INF)
+var _view := preload("res://scenes/streets/street_view.gd").new()
 var _billboards: Array[Dictionary] = []
 var _day: Node
 var _snow: Node
@@ -33,7 +30,9 @@ var _snow: Node
 
 func _ready() -> void:
 	TOONTOWN_SKY.ensure(self, sky_kind)
-	_ready_zones()
+	_view.open(self, zones_path)
+	_view.show_all()
+	_view.follow(_view_camera())
 	_prepare_cog_sky()
 	if Engine.is_editor_hint():
 		return
@@ -79,7 +78,6 @@ func _ready() -> void:
 		preload("res://scenes/estate/estate_cannon.gd").place(self)
 	if scene_file_path.ends_with("party_grounds.tscn"):
 		preload("res://scenes/parties/toon_party.gd").place_grounds(self)
-	preload("res://scenes/playgrounds/street_batch.gd").prepare(self, _zone_nodes, _zones)
 	preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
 	preload("res://scenes/playgrounds/picnic_tables.gd").place(self)
 	if scene_file_path.ends_with("goofy_speedway.tscn"):
@@ -92,12 +90,7 @@ func _ready() -> void:
 	preload("res://scenes/streets/street_buildings.gd").attach(self)
 	preload("res://scenes/streets/street_suits.gd").attach(self)
 	preload("res://scenes/battle/street_fight.gd").attach(self)
-	_current_zone = ""
-	_zone_sample = Vector2(INF, INF)
-	# A street's floor is folded over the next frames. Choosing the block now
-	# would remember an empty solid list, and the floor would stay non-solid.
-	if bool(get_meta("street_ready", true)):
-		_process_zones(_view_camera())
+	_view.refresh()
 
 
 func _keep_estate_house(slot: int) -> void:
@@ -190,42 +183,13 @@ func _attach_returning_toon() -> void:
 
 
 func _process(_delta: float) -> void:
-	var plant := false
-	if not bool(get_meta("street_ready", true)):
-		var geom := get_node_or_null("Geometry")
-		if geom != null and geom.has_method("pump_street"):
-			geom.call("pump_street")
-		else:
-			set_meta("street_ready", true)
-		if bool(get_meta("street_ready", true)):
-			_current_zone = ""
-			_zone_sample = Vector2(INF, INF)
-			if has_meta("street_shown"):
-				remove_meta("street_shown")
-			for zone_name in _zone_nodes:
-				var zone_node := _zone_nodes[zone_name] as Node
-				if zone_node != null and zone_node.has_meta("street_bodies"):
-					zone_node.remove_meta("street_bodies")
-			plant = true
 	TOONTOWN_SKY.ensure(self, sky_kind)
 	var camera := _view_camera()
 	_follow_cog_sky(camera)
-	_process_zones(camera)
-	if plant:
-		var feet := _toon_feet()
-		if feet != null:
-			var at := Vector2(feet.global_position.x, feet.global_position.z)
-			var under := _zone_at(at)
-			if under.is_empty():
-				under = _nearest_zone(at)
-			var block := _zone_nodes.get(under) as Node3D
-			if block != null:
-				block.visible = true
-				preload("res://scenes/playgrounds/street_batch.gd").set_solid(block, true)
+	if _view.follow(camera):
 		var toon := get_node_or_null("PlaygroundToon")
 		if toon != null and toon.has_method("plant_feet"):
 			toon.call("plant_feet")
-	preload("res://scenes/playgrounds/street_batch.gd").warm(self, _zone_sample)
 	if Engine.is_editor_hint():
 		return
 	_process_billboards(camera)
@@ -267,7 +231,7 @@ func _watch_holiday_show() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EDITOR_PRE_SAVE:
 		TOONTOWN_SKY.restore_imported(self)
-		_show_every_zone()
+		_view.show_all()
 		var cog_sky := get_node_or_null("CogSky") as Node3D
 		if cog_sky:
 			cog_sky.position = Vector3.ZERO
@@ -351,44 +315,11 @@ func _ready_music() -> void:
 	player.play()
 
 
-func _focus_sample(camera: Camera3D) -> Vector2:
-	var player := _toon_feet()
-	if player != null:
-		return Vector2(player.global_position.x, player.global_position.z)
-	if camera == null:
-		return Vector2(INF, INF)
-	return Vector2(camera.global_position.x, camera.global_position.z)
-
-
-func _toon_feet() -> Node3D:
-	var host := get_node_or_null("PlaygroundToon")
-	if host != null:
-		var body := host.get_node_or_null("Player") as Node3D
-		if body != null:
-			return body
-	return get_node_or_null("Player") as Node3D
-
-
 func zone_visible_at(at: Vector3) -> bool:
 	var rooms := get_node_or_null("FactoryRooms")
 	if rooms != null:
 		return bool(rooms.call("visible_at", at))
-	var shown: Variant = get_meta("street_shown", {})
-	if _zones.is_empty() or not (shown is Dictionary) or (shown as Dictionary).is_empty():
-		return true
-	var live: Dictionary = shown
-	var point := Vector2(at.x, at.z)
-	var inside := false
-	for zone_name in _zones:
-		var zone: Dictionary = _zones[zone_name]
-		var polygons: Array = zone["polygons"]
-		for polygon in polygons:
-			if not _contains(point, polygon):
-				continue
-			inside = true
-			if live.has(String(zone_name)):
-				return true
-	return not inside
+	return _view.visible_at(at)
 
 
 func _view_camera() -> Camera3D:
@@ -404,127 +335,6 @@ func _view_camera() -> Camera3D:
 	if game_view == null:
 		return null
 	return game_view.get_camera_3d()
-
-
-func _ready_zones() -> void:
-	if zones_path.is_empty() or not _zones.is_empty():
-		return
-	if not FileAccess.file_exists(zones_path):
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(zones_path))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	for zone_name in parsed:
-		var record: Dictionary = parsed[zone_name]
-		var polygons: Array[PackedVector2Array] = []
-		var areas: Array[float] = []
-		for source in record.get("polygons", []):
-			var polygon := PackedVector2Array()
-			for point in source:
-				polygon.append(Vector2(float(point[0]), float(point[1])))
-			if polygon.size() >= 3:
-				polygons.append(polygon)
-				areas.append(_polygon_area(polygon))
-		_zones[str(zone_name)] = {
-			"vis": record.get("vis", []),
-			"polygons": polygons,
-			"areas": areas,
-		}
-	_collect_zone_nodes(self)
-	_show_every_zone()
-	_process_zones(_view_camera())
-
-
-func _collect_zone_nodes(node: Node) -> void:
-	var node_name := str(node.name)
-	if _zones.has(node_name) and node is Node3D:
-		_zone_nodes[node_name] = node
-	for child in node.get_children():
-		_collect_zone_nodes(child)
-
-
-func _process_zones(camera: Camera3D) -> void:
-	if _zones.is_empty():
-		return
-	var sample := _focus_sample(camera)
-	if is_inf(sample.x):
-		return
-	if sample.distance_squared_to(_zone_sample) < 0.25:
-		return
-	_zone_sample = sample
-	var zone := _zone_at(sample)
-	if zone.is_empty():
-		zone = _nearest_zone(sample)
-	if zone.is_empty() or zone == _current_zone:
-		return
-	_current_zone = zone
-	preload("res://scenes/playgrounds/street_batch.gd").apply_visible(self, zone, _zone_nodes, _zones)
-
-
-func _show_every_zone() -> void:
-	_current_zone = ""
-	_zone_sample = Vector2(INF, INF)
-	if has_meta("street_shown"):
-		remove_meta("street_shown")
-	for zone_name in _zone_nodes:
-		var zone_node := _zone_nodes[zone_name] as Node3D
-		zone_node.visible = true
-		preload("res://scenes/playgrounds/street_batch.gd").set_solid(zone_node, true)
-
-
-func _zone_at(point: Vector2) -> String:
-	var best := ""
-	var best_area := INF
-	for zone_name in _zones:
-		var zone: Dictionary = _zones[zone_name]
-		var polygons: Array = zone["polygons"]
-		var areas: Array = zone["areas"]
-		for index in polygons.size():
-			var area := float(areas[index])
-			if area < best_area and _contains(point, polygons[index] as PackedVector2Array):
-				best = zone_name
-				best_area = area
-	return best
-
-
-func _nearest_zone(point: Vector2) -> String:
-	var best := ""
-	var best_distance := INF
-	for zone_name in _zones:
-		for polygon in _zones[zone_name]["polygons"]:
-			var center := Vector2.ZERO
-			for vertex in polygon:
-				center += vertex
-			center /= float(polygon.size())
-			var distance := center.distance_squared_to(point)
-			if distance < best_distance:
-				best_distance = distance
-				best = zone_name
-	return best
-
-
-func _contains(point: Vector2, polygon: PackedVector2Array) -> bool:
-	var inside := false
-	var previous := polygon.size() - 1
-	for index in polygon.size():
-		var current := polygon[index]
-		var earlier := polygon[previous]
-		var crosses := (current.y > point.y) != (earlier.y > point.y)
-		if crosses and point.x < (earlier.x - current.x) * (point.y - current.y) / (earlier.y - current.y) + current.x:
-			inside = not inside
-		previous = index
-	return inside
-
-
-func _polygon_area(polygon: PackedVector2Array) -> float:
-	var area := 0.0
-	var previous := polygon.size() - 1
-	for index in polygon.size():
-		var current := polygon[index]
-		var earlier := polygon[previous]
-		area += earlier.x * current.y - current.x * earlier.y
-		previous = index
-	return absf(area) * 0.5
 
 
 func _ready_billboards() -> void:

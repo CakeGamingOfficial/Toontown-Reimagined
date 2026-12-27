@@ -56,9 +56,6 @@ static func _sleep(host: Node3D) -> void:
 	var geom := host.get_node_or_null("Geometry") as Node3D
 	if geom == null:
 		return
-	var dream := geom.find_child("linktunnel_dl_9000_DNARoot", true, false) as Node3D
-	if dream != null:
-		_lettering(dream, dream.name)
 	_farm_signs(geom)
 	preload("res://scenes/places/sleep_names.gd").place(geom)
 	if geom.find_child("linktunnel_ff_7100_DNARoot", true, false) != null:
@@ -139,11 +136,12 @@ static func _pillow(host: Node3D) -> void:
 	# back of the shaft meets the wall. It opens east, toward the playground.
 	var mouth := Vector3(-86.0, 1.6, -0.4)
 	_shaft(pillow, "linktunnel_dl_9300_DNARoot", mouth, Vector3(1.0, 0.0, 0.0))
-	var placed := pillow.find_child("linktunnel_dl_9300_DNARoot", true, false)
+	var placed := pillow.find_child("linktunnel_dl_9300_DNARoot", true, false) as Node3D
 	if placed != null:
+		preload("res://scenes/places/tunnel_gates.gd").dress(placed, "dl")
 		_solidify(placed)
-	# Melodyland posts flank a mouth about 16 to each side, a step in front.
-	_post_signs(pillow, mouth, Vector3(1.0, 0.0, 0.0))
+	# Melodyland posts flank a mouth about 16 to each side, clear of its columns.
+	_post_signs(pillow, mouth + Vector3(3.2, 0.0, 0.0), Vector3(1.0, 0.0, 0.0))
 
 
 ## Two Funny Farms posts, standing like the Melodyland signs at Lullaby Lane.

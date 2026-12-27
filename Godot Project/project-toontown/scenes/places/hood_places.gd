@@ -210,6 +210,11 @@ static func is_playground(hood: int) -> bool:
 			return false
 
 
+## acorn_acres.tscn sets its playground this far from the origin, and the drop
+## points are measured from the playground.
+const _ACORN_SHIFT := Vector3(60.0, 20.0, 0.0)
+
+
 ## HoodMgr.getDropPoint. Each row is panda (x, y, z, heading).
 static func random_drop(hood: int) -> Dictionary:
 	if _HQ_DROPS.has(hood_of(hood)):
@@ -224,8 +229,9 @@ static func random_drop(hood: int) -> Dictionary:
 	if rows.is_empty():
 		return {"point": drop_for(hood), "heading": heading_for(hood)}
 	var row: Array = rows[randi() % rows.size()]
+	var shift := _ACORN_SHIFT if hood_of(hood) == 6000 else Vector3.ZERO
 	return {
-		"point": Vector3(float(row[0]), float(row[2]) + 0.35, -float(row[1])),
+		"point": Vector3(float(row[0]), float(row[2]) + 0.35, -float(row[1])) + shift,
 		"heading": float(row[3]),
 	}
 
@@ -270,7 +276,7 @@ static func drop_for(hood: int) -> Vector3:
 		5000:
 			return Vector3(0.0, 0.35, 0.0)
 		6000:
-			return Vector3(-165.8, 0.375, -108.0)
+			return Vector3(-165.8, 0.375, -108.0) + _ACORN_SHIFT
 		7000:
 			# On the south path, just inside the Barnyard Boulevard mouth.
 			return Vector3(0.0, 0.35, 112.0)

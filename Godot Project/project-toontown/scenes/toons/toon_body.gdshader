@@ -24,6 +24,10 @@ uniform float hole_floor = 0.0;
 // 0 shows this frame. In a battle, CUSTOM0 is the next position and TANGENT
 // is the next normal, so the pose moves at the display rate.
 uniform float pose_blend = 0.0;
+// Changing clips. fade_from holds where each corner was drawn in the old clip,
+// 64 to a row, and fade_blend falls from 1 to 0 as the new clip takes over.
+uniform sampler2D fade_from : filter_nearest, repeat_disable;
+uniform float fade_blend = 0.0;
 varying vec3 hole_world;
 // Mesh space is still Panda's: +Y is the face, +X is the toon's right.
 varying vec3 model_normal;
@@ -35,6 +39,9 @@ void vertex() {
 	if (pose_blend > 0.001) {
 		pos = mix(VERTEX, CUSTOM0.xyz, pose_blend);
 		nrm = normalize(mix(NORMAL, TANGENT.xyz, pose_blend));
+	}
+	if (fade_blend > 0.001) {
+		pos = mix(pos, texelFetch(fade_from, ivec2(VERTEX_ID % 64, VERTEX_ID / 64), 0).xyz, fade_blend);
 	}
 	model_normal = nrm;
 	model_x = pos.x;

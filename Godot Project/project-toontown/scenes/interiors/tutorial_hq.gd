@@ -6,6 +6,7 @@ extends Node
 ## npc_origin_0.
 
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const INTERIOR_PATH := "res://assets/interiors/hq/hq_interior.glb"
 const COLLISION_PATH := "res://assets/interiors/hq/collision.json"
 const _MOTION := preload("res://scenes/interiors/door_motion.gd")
@@ -415,6 +416,8 @@ func _build_room() -> void:
 	_room.visible = false
 	_host.add_child(_room)
 	_build_collision()
+	# The same look as every other Toon HQ in Toontown Central.
+	_THEME.dress_hq(_room, 2000)
 	_place_interior_doors()
 	_spawn_harry()
 

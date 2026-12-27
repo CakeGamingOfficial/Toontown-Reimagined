@@ -5,6 +5,7 @@ extends Node3D
 ## owner published. DNA shows the same pieces Pet.setDNA shows: one head,
 ## ears, nose, and tail, plus the body texture and color.
 
+const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
 const _PARTS_PATH := "res://assets/pets/doodle_parts.json"
 const _CLIPS_PATH := "res://assets/pets/doodle_clips.bin"
 const _CATALOG_PATH := "res://assets/pets/catalog.json"
@@ -87,6 +88,8 @@ var _clock := 0.0
 var posing := false
 var _reverse := false
 var _start_frame := 0
+## Each part's next frame, already read. It is this frame a moment later.
+var _ahead := {}
 var _blink := 0.0
 var _ground := 0.0
 var _nodes: Dictionary = {}
@@ -592,49 +595,43 @@ func _pose() -> void:
 		var count := int(frames.get(clip, 1))
 		if count < 1:
 			continue
-		var frame := int(_clock * rate)
+		var cursor := _clock * rate
 		if posing:
-			if _reverse:
-				frame = maxi(count - 1 - mini(frame, count - 1), 0)
-			else:
-				frame = mini(maxi(frame + _start_frame, 0), count - 1)
+			cursor = float(count - 1) - cursor if _reverse else cursor + float(_start_frame)
+			cursor = clampf(cursor, 0.0, float(count - 1))
 		else:
-			frame = frame % count
-		var stamp := "%s:%d" % [clip, frame]
+			cursor = fposmod(cursor, float(count))
+		var frame := mini(int(cursor), count - 1)
+		var following := mini(frame + 1, count - 1) if posing else (frame + 1) % count
+		var blend := cursor - float(frame)
+		var stamp := "%s:%d:%d" % [clip, frame, following]
 		if String(_shown.get(part, "")) == stamp:
+			_POSE_MESH.slide(mesh_node, blend)
 			continue
 		_shown[part] = stamp
 		var uv: Array = info["uv"]
 		var verts := uv.size() >> 1
-		var start := int((info["offset"] as Dictionary)[clip]) + frame * verts * 3
-		var positions := PackedVector3Array()
-		var normals := PackedVector3Array()
+		var start := int((info["offset"] as Dictionary)[clip])
 		var texcoords := PackedVector2Array()
-		positions.resize(verts)
-		normals.resize(verts)
 		texcoords.resize(verts)
 		for index in verts:
-			var cursor := (start + index * 3) * 4
-			positions[index] = Vector3(
-				_clips.decode_float(cursor),
-				_clips.decode_float(cursor + 4) - _ground,
-				_clips.decode_float(cursor + 8)
-			)
 			texcoords[index] = Vector2(float(uv[index * 2]), float(uv[index * 2 + 1]))
-		for index in range(0, verts - 2, 3):
-			var edge := (positions[index + 1] - positions[index]).cross(positions[index + 2] - positions[index])
-			var normal := Vector3.UP if edge.length_squared() < 0.0000001 else edge.normalized()
-			normals[index] = normal
-			normals[index + 1] = normal
-			normals[index + 2] = normal
+		# Playing forward, this frame was the last mesh's next one.
+		var pose_key := "%s:%d" % [clip, frame]
+		var kept: Dictionary = _ahead.get(part, {})
+		var positions: PackedVector3Array = kept["points"] if String(kept.get("key", "")) == pose_key else _frame_points(start, frame, verts)
+		var nxt := _frame_points(start, following, verts)
+		_ahead[part] = {"key": "%s:%d" % [clip, following], "points": nxt}
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = positions
-		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_NORMAL] = _flat_normals(positions)
 		arrays[Mesh.ARRAY_TEX_UV] = texcoords
 		var mesh := mesh_node.mesh as ArrayMesh
 		mesh.clear_surfaces()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_POSE_MESH.prepare(mesh)
+		_POSE_MESH.add(mesh, arrays, nxt, _flat_normals(nxt))
+		_POSE_MESH.slide(mesh_node, blend)
 	if _blink > 3.4 and _eyes_shut != "":
 		_paint("eyeWhites", Color.WHITE, _eyes_shut if _blink < 3.55 else _eyes_open)
 		for part in _LIDDED:
@@ -642,6 +639,32 @@ func _pose() -> void:
 				(_nodes[part] as MeshInstance3D).visible = _blink >= 3.55
 		if _blink >= 3.55:
 			_blink = 0.0
+
+
+func _frame_points(start: int, frame: int, verts: int) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	points.resize(verts)
+	var at := (start + frame * verts * 3) * 4
+	for index in verts:
+		points[index] = Vector3(
+			_clips.decode_float(at),
+			_clips.decode_float(at + 4) - _ground,
+			_clips.decode_float(at + 8)
+		)
+		at += 12
+	return points
+
+
+func _flat_normals(points: PackedVector3Array) -> PackedVector3Array:
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	for index in range(0, points.size() - 2, 3):
+		var edge := (points[index + 1] - points[index]).cross(points[index + 2] - points[index])
+		var normal := Vector3.UP if edge.length_squared() < 0.0000001 else edge.normalized()
+		normals[index] = normal
+		normals[index + 1] = normal
+		normals[index + 2] = normal
+	return normals
 
 
 func _lowest_foot() -> float:

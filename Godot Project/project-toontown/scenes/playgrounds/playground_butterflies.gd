@@ -3,6 +3,8 @@ extends Node
 ## HoodDataAI.createButterflies for Daisy Gardens. One area, 36 butterflies.
 ## They fly 3.2 above the higher landing and take 1.8 seconds to leave and to land.
 
+## In-between wing poses for each of the 12 baked frames a second.
+const _WING_STEPS := 12.0
 const SCENE := "res://assets/neighborhoods/toontown_central/props/butterfly.glb"
 const COUNT := 36
 const FLY_HEIGHT := 3.2
@@ -357,12 +359,12 @@ func _blend_flutter(actor: Dictionary) -> void:
 	var count := caches.size()
 	var i0 := int(floorf(sample)) % count
 	var along := sample - floorf(sample)
-	var step := int(along * 4.0)
+	var step := int(along * _WING_STEPS)
 	if int(actor.get("pose_frame", -1)) == i0 and int(actor.get("pose_step", -1)) == step:
 		return
 	actor["pose_frame"] = i0
 	actor["pose_step"] = step
-	along = float(step) / 4.0
+	along = float(step) / _WING_STEPS
 	var i1 := (i0 + 1) % count
 	var pose_a := _poses_by_name(caches[i0])
 	var pose_b := _poses_by_name(caches[i1])

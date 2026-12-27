@@ -1,11 +1,13 @@
 extends Node3D
 
-## DistributedHQInterior. Every playground and street Toon HQ uses this room.
+## DistributedHQInterior. Every playground and street Toon HQ uses this
+## floor plan, and each playground has its own look (themed_room.gd).
 ## Cream and the crashed piano stay hidden. The four HQ Officers for the
 ## exterior's zone stand on npc_origin in npc-id order. Both round doors
 ## lead back out to the matching exterior door.
 
 const _DOOR := preload("res://scenes/interiors/toon_hq_door.gd")
+const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _ROOM := "res://assets/interiors/hq/hq_interior.glb"
 const _FLOORS := "res://assets/interiors/hq/collision.json"
@@ -205,6 +207,7 @@ func _build_room() -> void:
 	geom.name = "Geometry"
 	add_child(geom)
 	_build_collision(geom)
+	_THEME.dress_hq(geom, _DOOR.zone_id)
 	for index in 2:
 		_DOOR.seal(_DOOR.find_interior_door(self, index))
 	_DOOR.tint_interior(self)

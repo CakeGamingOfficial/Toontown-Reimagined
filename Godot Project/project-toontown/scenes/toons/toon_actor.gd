@@ -49,6 +49,9 @@ var gait_speed := 0.0
 var gait_turning := false
 ## LocalToon.soundWalk and soundRun. Only the toon you are playing hears them.
 var footsteps := false
+## The feet keep pace with forward_speed. Only a toon whose speed is its real
+## ground speed sets this. Movies pass a round number just to pick the clip.
+var paced := false
 var _step_mode := ""
 var _walk_steps: AudioStreamPlayer
 var _run_steps: AudioStreamPlayer
@@ -60,6 +63,24 @@ var load_extra_clips := true
 ## A 60Hz tick moves the 24fps clip by 0.4 of a frame. Five cached poses land
 ## on those ticks, so the cycle does not pop and the mesh is not rebuilt to draw.
 const _POSE_STEPS := 5
+## Every clip change eases over this long. The clips are baked corner by corner,
+## so without it the body jumps straight from one pose to the next.
+const _FADE_SECONDS := 0.14
+## toon_body.gdshader reads the old pose this many corners to a row.
+const _FADE_ROW := 64
+## An ordinary jump plays the whole landing, down and back up, this much faster
+## than a hard one.
+const _SOFT_LAND_RATE := 1.2
+## Where the standing landing has its feet on the floor. A running jump that
+## stops dead comes in here, past the part where the arms are still in the air.
+const _LAND_TOUCHDOWN := 5.0
+## runland is ours, from tools/export_run_landing.py. Its last frame is this
+## frame of the run loop, so the run carries on from there.
+const _RUN_LAND_EXIT := 8.0
+## Letting go this early in it still crouches. Later the toon is back upright.
+const _RUN_LAND_STOP := 8.0
+## Running out of a landing is allowed once it has shown this long.
+const _LAND_SHOWN := 0.12
 var _ground := Grounded.new()
 
 var _style: ToonStyle
@@ -75,11 +96,22 @@ var _posing := false
 var _pose_lock := false
 var _locked_clip := ""
 var _shown_pose := 0.0
+# The clip on screen, where its corners are, and what is still fading out of it.
+var _rests := {}
+var _drawn_clip := ""
+var _drawn_frame := -1
+var _drawn := {}
+var _fade_left := 0.0
+var _fade_parts: Array = []
+var _fade_joints: Array = []
+var _head_settling := false
 var _sad := false
 var _clip := ""
 var _jump_kind := ""
 var _land_kind := ""
 var _land_left := 0.0
+var _land_shown := 0.0
+var _land_rate := 1.0
 var _cycle_time := {"walk": 0.0, "run": 0.0, "jump": 0.0, "rjump": 0.0, "land": 0.0, "rland": 0.0}
 var _extra := {}
 var _accessory_ids := {}
@@ -187,6 +219,13 @@ func show_style(style: ToonStyle) -> void:
 	_pose_lock = false
 	_locked_clip = ""
 	_clip = ""
+	_rests.clear()
+	_drawn_clip = ""
+	_drawn = {}
+	_fade_left = 0.0
+	_fade_parts.clear()
+	_fade_joints.clear()
+	_head_settling = false
 	_jump_kind = ""
 	_land_kind = ""
 	_land_left = 0.0
@@ -332,7 +371,7 @@ func _ensure_lod(lod: int) -> bool:
 	_collect_face(body)
 	_add_shadow(body)
 	_dress_body(body)
-	for suffix in ["walk", "idle", "run", "sad-neutral", "sad-walk", "jump", "rjump", "land", "rland"]:
+	for suffix in ["walk", "idle", "run", "sad-neutral", "sad-walk", "jump", "rjump", "land", "rland", "runland"]:
 		var clips: Array = []
 		var joints: Array = []
 		var frames := _load_clip(suffix, clips, joints, body, lod)
@@ -479,6 +518,7 @@ const _WALK_SPEED := 0.5
 const _RUN_CUTOFF := 8.0
 ## The normal forward speed, which the run clip was made for.
 const _RUN_SPEED := 20.0
+const _WALK_PACE := 10.0
 const _WALK_STEPS := "res://assets/audio/sfx/AV_footstep_walkloop.mp3"
 const _RUN_STEPS := "res://assets/audio/sfx/AV_footstep_runloop.mp3"
 
@@ -564,6 +604,8 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 		_footsteps(0.0, false)
 		return
 	_footsteps(forward_speed, turning)
+	if not jumping and _run_out_of_landing(forward_speed, delta):
+		return
 	if jumping:
 		_land_left = 0.0
 		if _jump_kind == "":
@@ -573,8 +615,14 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 		if _play_bank(_jump_kind, 1.0, delta):
 			return
 	elif _land_left > 0.0:
+		if _land_kind == "rland" and absf(forward_speed) <= _WALK_SPEED:
+			_land_on_the_spot()
 		_land_left = maxf(_land_left - delta, 0.0)
-		if _land_left > 0.0 and _play_bank(_land_kind, 1.0, delta, false):
+		_land_shown += delta
+		# Feet that are already running do not skate along in the landing crouch.
+		if _land_shown >= _LAND_SHOWN and (absf(forward_speed) > _WALK_SPEED or turning):
+			_land_left = 0.0
+		if _land_left > 0.0 and _play_bank(_land_kind, _land_rate, delta, false):
 			return
 		_land_left = 0.0
 		_land_kind = ""
@@ -584,17 +632,55 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 	# motion, backing up, and turning in place stay on the walk loop.
 	if forward_speed >= _RUN_CUTOFF:
 		# With Run on, the feet keep up with the ground.
-		if _play_bank("run", clampf(forward_speed / _RUN_SPEED, 1.0, 1.4), delta):
+		if _play_bank("run", _run_pace(forward_speed), delta):
 			return
 		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, 1.0, delta)
 	elif forward_speed > _WALK_SPEED:
-		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, 1.0, delta)
+		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, _walk_pace(forward_speed), delta)
 	elif forward_speed < -_WALK_SPEED:
-		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, -1.0, delta)
+		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, -_walk_pace(forward_speed), delta)
 	elif turning:
 		_play_cycle("walk", _walk_clips, _walk_joints, _frame_count, 1.0, delta)
 	else:
 		_play_idle(delta)
+
+
+func _run_pace(speed: float) -> float:
+	return clampf(speed / _RUN_SPEED, 0.6 if paced else 1.0, 1.4)
+
+
+## Coming down from a jump at a run. The knees and the back take the landing
+## without breaking stride. True while that clip is the one to show.
+func _run_out_of_landing(forward_speed: float, delta: float) -> bool:
+	var frames := int((_extra.get("runland", {}) as Dictionary).get("frames", 0))
+	var running := forward_speed >= _RUN_CUTOFF
+	if _land_kind != "runland":
+		if frames <= 1 or not running or (_land_left <= 0.0 and _jump_kind == ""):
+			return false
+		_land_kind = "runland"
+		_land_left = 1.0
+		_jump_kind = ""
+		_clip = ""
+	var at := float(_cycle_time.get("runland", 0.0)) if _clip == "runland" else 0.0
+	if running and at < float(frames - 1):
+		# Never quicker than the standing landing, even with Run turned on.
+		return _play_bank("runland", minf(_run_pace(forward_speed), 1.0), delta, false)
+	_land_kind = ""
+	_land_left = 0.0
+	if running:
+		# The same pose under another name, so there is nothing to ease.
+		_clip = "run"
+		_drawn_clip = "run"
+		_cycle_time["run"] = _RUN_LAND_EXIT
+	elif absf(forward_speed) <= _WALK_SPEED and at < _RUN_LAND_STOP:
+		_land_rate = _SOFT_LAND_RATE
+		_land_on_the_spot()
+	return false
+
+
+## Backing up at full speed is the pace the walk loop was made for.
+func _walk_pace(speed: float) -> float:
+	return clampf(absf(speed) / _WALK_PACE, 0.6, 1.3) if paced else 1.0
 
 
 ## LocalToon.trackAnimToSpeed starts the walk loop or the run loop when the
@@ -683,11 +769,31 @@ func play_gesture(suffix: String, rate: float, loop: bool) -> void:
 
 func _hold_head() -> void:
 	_look_enabled = false
-	_looking = false
+	if _looking:
+		_looking = false
+		_place_pupils(Vector3.ZERO, Vector3.ZERO)
+	# The head turns back to the front over a few frames. See _settle_head.
+	_head_settling = true
+
+
+func _settle_head(delta: float) -> void:
+	if not _head_settling:
+		return
+	if _looking or _head_emote != "":
+		_head_settling = false
+		return
+	var keep := exp(-14.0 * delta)
+	_heading *= keep
+	_pitch *= keep
+	if absf(_heading) + absf(_pitch) < 0.005:
+		_heading = 0.0
+		_pitch = 0.0
+		_head_settling = false
+	var look_basis := Basis(Vector3(0, 0, 1), _heading) * Basis(Vector3(1, 0, 0), _pitch)
 	var looks: Array = _looks
 	for look in looks:
 		if is_instance_valid(look):
-			(look as Node3D).rotation = Vector3.ZERO
+			(look as Node3D).basis = look_basis
 
 
 func clear_gesture() -> void:
@@ -1043,7 +1149,7 @@ func _pose_book_frame(time: float) -> void:
 	_clip = "book"
 	var drawn := _pose_target("book", clips, bank["joints"])
 	if not drawn.is_empty():
-		_pose_clip(drawn["clips"], drawn["joints"], frame, following, blend)
+		_draw_pose("book", drawn, frame, following, blend)
 	_pose_book_prop(posed_time)
 
 
@@ -1120,21 +1226,24 @@ func is_swimming() -> bool:
 	return _swimming
 
 
-## Feet are under a water surface in this place. Donald's Dock, the estate
-## lake, and the street ponds are those planes. A waterfall or a hydrant is not.
-## The returned height is that surface. INF means the toon is not under it.
+## The feet are deep enough to swim. The original checks for this in three
+## places only, and there the toon wades until the water is over its head. Every
+## other pond is for wading, whatever its depth.
+## The returned height is the surface. INF means the toon is not swimming.
 func swim_surface() -> float:
 	if not is_inside_tree():
 		return INF
 	var feet := global_position
 	var found := INF
-	for box in _water_planes(self):
+	var planes := _water_planes(self)
+	for index: int in planes.size():
+		var box := planes[index]
 		if feet.x < box.position.x or feet.x > box.end.x:
 			continue
 		if feet.z < box.position.z or feet.z > box.end.z:
 			continue
 		var surface := box.end.y
-		if feet.y < surface - 0.35 and surface < found:
+		if feet.y < surface - _plane_depths[index] and surface < found:
 			found = surface
 	return found
 
@@ -1184,7 +1293,11 @@ func _untilt_swim() -> void:
 		shadow.visible = true
 
 
+## How far under each surface the feet have to be. DDPlayground swims below
+## -2.33, and OZPlayground and Estate below -4, measured from their own water.
+const _SWIM_DEPTHS: Dictionary[String, float] = {"top_surface": 4.24, "water1": 3.4, "lake": 3.7}
 static var _planes: Array[AABB] = []
+static var _plane_depths: Array[float] = []
 static var _plane_place := 0
 
 
@@ -1197,6 +1310,7 @@ static func _water_planes(actor: Node) -> Array[AABB]:
 		return _planes
 	_plane_place = id
 	_planes = []
+	_plane_depths = []
 	_collect_water(place)
 	return _planes
 
@@ -1206,10 +1320,12 @@ static func _collect_water(node: Node) -> void:
 		var mesh := node as MeshInstance3D
 		if mesh.mesh != null:
 			_planes.append(mesh.global_transform * mesh.mesh.get_aabb())
+			_plane_depths.append(float(_SWIM_DEPTHS.get(String(node.name).to_lower(), INF)))
 	for child in node.get_children():
 		_collect_water(child)
 
 
+## Every pond, for a doodle to paddle in.
 static func _water_surface(node_name: String) -> bool:
 	var low := node_name.to_lower()
 	if low.contains("waterfall") or low.contains("tower") or low.begins_with("dx_") or low.contains("ice"):
@@ -1266,7 +1382,7 @@ func _ensure_clips() -> void:
 	# Extra clips have to load with the walk, while the joints are still at rest.
 	# A gag clip loaded on first use records the idle pose as the bind, and the
 	# throw, squirt, or lure never matches the original.
-	for suffix in ["run", "jump", "rjump", "land", "rland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "catch-neutral", "catch-run", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]:
+	for suffix in ["run", "jump", "rjump", "land", "rland", "runland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "catch-neutral", "catch-run", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]:
 		if not _extra.has(suffix):
 			var clips: Array = []
 			var joints: Array = []
@@ -1300,8 +1416,30 @@ func hard_land() -> void:
 	_land_kind = "rland" if _jump_kind == "rjump" else "land"
 	_jump_kind = ""
 	_land_left = 1.0
+	_land_rate = 1.0
+	_land_shown = 0.0
 	_clip = ""
 	_cycle_time[_land_kind] = 0.0
+
+
+## running-jump-land is a whole running stride. A toon that has stopped would
+## take it without going anywhere, so it bends its knees and stands up instead.
+func _land_on_the_spot() -> void:
+	_land_kind = "land"
+	_clip = "land"
+	_posing = true
+	_cycle_time["land"] = _LAND_TOUCHDOWN
+	_land_left = maxf(action_length("land") - _LAND_TOUCHDOWN / 24.0, 0.0) / _land_rate
+
+
+## Any other jump. It plays through to standing, unless the toon walks off first.
+func soft_land() -> void:
+	if _style == null or _sad or _land_left > 0.0:
+		return
+	hard_land()
+	_land_rate = _SOFT_LAND_RATE
+	_land_left = action_length(_land_kind) / _SOFT_LAND_RATE
+	_land_shown = _LAND_SHOWN
 
 
 func _play_bank(suffix: String, direction: float, delta: float, loop: bool = true) -> bool:
@@ -1353,7 +1491,7 @@ func pose_action(suffix: String, elapsed: float) -> void:
 		return
 	# The body mixes the two baked frames in the shader. A held prop follows
 	# the joint at that same fraction, so the hand does not step ahead of it.
-	_pose_battle(drawn["clips"], drawn["joints"], frame, following, blend)
+	_draw_pose(suffix, drawn, frame, following, blend, true)
 
 
 ## The sit loop uses the wall clock, so every rider is on the same frame.
@@ -1444,6 +1582,7 @@ func _clip_material(material: Material, enabled: float, floor_y: float) -> void:
 
 
 func end_action(suffix: String) -> void:
+	var on_screen := _drawn_clip == suffix
 	var bank: Dictionary = _extra.get(suffix, {})
 	var clips: Array = bank.get("clips", [])
 	var joints: Array = bank.get("joints", [])
@@ -1460,6 +1599,10 @@ func end_action(suffix: String) -> void:
 		_pose_lock = false
 		_locked_clip = ""
 		_posing = false
+	# Ease out of it from here. Waiting for the next tick can show the bare
+	# standing pose for one frame in between.
+	if on_screen and _idle_loaded and load_extra_clips and not disguised and not _swimming and not _pose_lock and _book_phase == "":
+		_play_idle(0.0)
 
 
 ## The battle is over. Drop whatever clip is holding the body, even if a
@@ -1493,7 +1636,38 @@ func _play_idle(delta: float) -> void:
 	var drawn := _pose_target("idle", _idle_clips, _idle_joints)
 	if drawn.is_empty():
 		return
-	_pose_clip(drawn["clips"], drawn["joints"], frame, following, _idle_time - float(frame))
+	_draw_pose("idle", drawn, frame, following, _idle_time - float(frame))
+
+
+## The frame of a run or walk whose legs are nearest to the ones on screen.
+## Always starting on the first one swapped the legs over after a running jump.
+func _matching_step(clips: Array, frame_count: int) -> int:
+	var shown := {}
+	for clip in _drawn.get("clips", []) as Array:
+		shown[clip.get("instance")] = clip
+	for clip in clips:
+		var instance := _kept_mesh(clip.get("instance"))
+		if instance == null or String(instance.name) != "legs" or not shown.has(instance):
+			continue
+		var old_frames: Array = ((shown[instance]["surfaces"] as Array)[0] as Dictionary)["frames"]
+		var new_frames: Array = ((clip["surfaces"] as Array)[0] as Dictionary)["frames"]
+		if old_frames.is_empty() or new_frames.is_empty():
+			continue
+		var now: PackedVector3Array = old_frames[int(_drawn["frame"]) % old_frames.size()]
+		var best := 0
+		var least := INF
+		for frame in mini(frame_count, new_frames.size()):
+			var points: PackedVector3Array = new_frames[frame]
+			if points.size() != now.size():
+				return 0
+			var apart := 0.0
+			for index in range(0, points.size(), 5):
+				apart += points[index].distance_squared_to(now[index])
+			if apart < least:
+				least = apart
+				best = frame
+		return best
+	return 0
 
 
 func _play_cycle(clip_name: String, clips: Array, joints: Array, frame_count: int, direction: float, delta: float, loop: bool = true) -> void:
@@ -1506,6 +1680,8 @@ func _play_cycle(clip_name: String, clips: Array, joints: Array, frame_count: in
 		# parked the clock there; don't snap it back to the first frame.
 		if not _cycle_time.has(clip_name) or direction >= 0.0:
 			_cycle_time[clip_name] = 0.0
+		if loop and (clip_name == "run" or clip_name == "walk"):
+			_cycle_time[clip_name] = float(_matching_step(clips, frame_count))
 		_posing = true
 		_clip = clip_name
 	var time := float(_cycle_time.get(clip_name, 0.0))
@@ -1526,7 +1702,7 @@ func _play_cycle(clip_name: String, clips: Array, joints: Array, frame_count: in
 	var drawn := _pose_target(clip_name, clips, joints)
 	if drawn.is_empty():
 		return
-	_pose_clip(drawn["clips"], drawn["joints"], frame, following, blend)
+	_draw_pose(clip_name, drawn, frame, following, blend)
 
 
 func _load_walk() -> void:
@@ -1537,6 +1713,20 @@ func _load_walk() -> void:
 func _load_idle() -> void:
 	_idle_frames = _load_clip("idle", _idle_clips, _idle_joints)
 	_idle_loaded = _idle_frames > 0 and not _idle_clips.is_empty()
+
+
+## How a joint or a mesh stood before any clip touched it. A clip that is first
+## needed halfway through a movie would otherwise record that movie's pose.
+func _rest_of(joint: Node3D) -> Transform3D:
+	if not _rests.has(joint):
+		_rests[joint] = joint.transform
+	return _rests[joint]
+
+
+func _rest_mesh(instance: MeshInstance3D) -> Mesh:
+	if not _rests.has(instance):
+		_rests[instance] = instance.mesh
+	return _rests[instance]
 
 
 func _load_clip(suffix: String, clips: Array, joints: Array, host: Node = null, lod: int = 1000) -> int:
@@ -1574,7 +1764,7 @@ func _load_clip(suffix: String, clips: Array, joints: Array, host: Node = null, 
 			frame_count = maxi(frame_count, frames.size())
 			joints.append({
 				"node": joint,
-				"rest": joint.transform,
+				"rest": _rest_of(joint),
 				"bind": record["bind"],
 				"frames": frames,
 			})
@@ -1611,15 +1801,10 @@ func _read_walk(path: String) -> Dictionary:
 			var has_uv := file.get_8()
 			var uvs := PackedVector2Array()
 			if has_uv != 0:
-				uvs.resize(vertex_count)
-				for index in vertex_count:
-					uvs[index] = Vector2(file.get_float(), file.get_float())
+				uvs = file.get_buffer(vertex_count * 8).to_vector2_array()
 			var frames: Array = []
 			for _frame_index in frame_count:
-				var positions := PackedVector3Array()
-				positions.resize(vertex_count)
-				for index in vertex_count:
-					positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
+				var positions := file.get_buffer(vertex_count * 12).to_vector3_array()
 				frames.append(positions)
 			surfaces.append({"uv": uvs, "frames": frames})
 		surfaces_by_name[node_name] = surfaces
@@ -1634,10 +1819,7 @@ func _read_walk(path: String) -> Dictionary:
 		for cell in 16:
 			bind_cells[cell] = file.get_float()
 		for _frame_index in frame_count:
-			var cells := PackedFloat32Array()
-			cells.resize(16)
-			for cell in 16:
-				cells[cell] = file.get_float()
+			var cells := file.get_buffer(64).to_float32_array()
 			frames.append(_transform_from_panda(cells))
 		joints[joint_name] = {"bind": _transform_from_panda(bind_cells), "frames": frames}
 	file.close()
@@ -1865,11 +2047,157 @@ func _kept_node(value: Variant) -> Node3D:
 	return null
 
 
-func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend: float, steps: int = _POSE_STEPS) -> void:
+## Every body clip is drawn here, so every change of clip eases into the next.
+func _draw_pose(clip_name: String, drawn: Dictionary, frame: int, following: int, blend: float, smooth := false) -> void:
+	var now := Engine.get_process_frames()
+	if clip_name != _drawn_clip:
+		# A pose nobody has seen yet is not worth easing out of. A portrait that
+		# is posed and photographed in one frame has to show the last pose.
+		if _drawn_clip != "" and _drawn_frame != now:
+			_begin_fade()
+		_drawn_clip = clip_name
+		_drawn_frame = now
+	if smooth:
+		_pose_battle(drawn["clips"], drawn["joints"], frame, following, blend)
+	else:
+		_pose_clip(drawn["clips"], drawn["joints"], frame, following, blend)
+	_drawn = {"clips": drawn["clips"], "joints": drawn["joints"], "frame": frame, "following": following, "blend": blend}
+	if _fade_left <= 0.0:
+		return
+	var posed := {}
+	for joint in drawn["joints"] as Array:
+		posed[joint.get("node")] = true
+	for held in _fade_joints:
+		var node := _kept_node(held["node"])
+		if node != null and posed.has(node):
+			held["to"] = node.transform
+	_show_fade()
+
+
+## Remember where everything is right now, on its way out of the old clip.
+func _begin_fade() -> void:
+	var clips: Array = _drawn.get("clips", [])
+	var weight := _fade_weight()
+	var fading := {}
+	for part in _fade_parts:
+		fading[part["instance"]] = part["points"]
+	var parts: Array = []
+	for clip in clips:
+		var instance := _kept_mesh(clip.get("instance"))
+		var surfaces: Array = clip["surfaces"]
+		if instance == null or surfaces.size() != 1:
+			continue
+		var surface: Dictionary = surfaces[0]
+		var count := (surface["frames"] as Array).size()
+		if count == 0:
+			continue
+		var amount := float(_drawn["blend"])
+		if not _blends_in_shader(instance):
+			amount = roundf(amount * float(_POSE_STEPS)) / float(_POSE_STEPS)
+		var points: PackedVector3Array = surface["frames"][int(_drawn["frame"]) % count]
+		var ahead: PackedVector3Array = surface["frames"][int(_drawn["following"]) % count]
+		if amount > 0.001 and ahead.size() == points.size():
+			# Not the cached steps. This is the exact pose on screen, used once.
+			var between := PackedVector3Array()
+			between.resize(points.size())
+			for index in points.size():
+				between[index] = points[index].lerp(ahead[index], amount)
+			points = between
+		# Interrupted halfway, as in a hop on the first step of a run.
+		var older: Variant = fading.get(instance)
+		if weight > 0.001 and older is PackedVector3Array and (older as PackedVector3Array).size() == points.size():
+			var from: PackedVector3Array = older
+			var mixed := PackedVector3Array()
+			mixed.resize(points.size())
+			for index in points.size():
+				mixed[index] = points[index].lerp(from[index], weight)
+			points = mixed
+		parts.append({"instance": instance, "points": points, "texture": _fade_texture(points)})
+	var turning := {}
+	for held in _fade_joints:
+		turning[held["node"]] = held["from"]
+	# Worked out from the clip. A movie that just ended has already stood the
+	# joints back up, so the nodes themselves may not show the old pose.
+	var joints: Array = []
+	for joint in _drawn.get("joints", []) as Array:
+		var node := _kept_node(joint.get("node"))
+		var count := (joint["frames"] as Array).size()
+		if node == null or count == 0:
+			continue
+		var from := _joint_pose(joint, int(_drawn["frame"]) % count, int(_drawn["following"]) % count, float(_drawn["blend"]))
+		if weight > 0.001 and turning.has(node):
+			from = from.interpolate_with(turning[node], weight)
+		joints.append({"node": node, "from": from, "to": node.transform})
+	_end_fade()
+	_fade_parts = parts
+	_fade_joints = joints
+	_fade_left = _FADE_SECONDS
+
+
+static func _fade_texture(points: PackedVector3Array) -> ImageTexture:
+	var rows := ceili(float(points.size()) / float(_FADE_ROW))
+	var bytes := points.to_byte_array()
+	bytes.resize(_FADE_ROW * rows * 12)
+	return ImageTexture.create_from_image(Image.create_from_data(_FADE_ROW, rows, false, Image.FORMAT_RGBF, bytes))
+
+
+func _fade_weight() -> float:
+	return smoothstep(0.0, 1.0, clampf(_fade_left / _FADE_SECONDS, 0.0, 1.0))
+
+
+func _tick_fade(delta: float) -> void:
+	if _fade_left <= 0.0:
+		return
+	_fade_left -= delta
+	if _fade_left <= 0.0:
+		_end_fade()
+		return
+	_show_fade()
+
+
+func _show_fade() -> void:
+	var weight := _fade_weight()
+	for part in _fade_parts:
+		_write_fade(_kept_mesh(part["instance"]), part["texture"], weight)
+	for held in _fade_joints:
+		var node := _kept_node(held["node"])
+		if node != null:
+			node.transform = (held["to"] as Transform3D).interpolate_with(held["from"], weight)
+
+
+func _end_fade() -> void:
+	_fade_left = 0.0
+	for part in _fade_parts:
+		_write_fade(_kept_mesh(part["instance"]), null, 0.0)
+	for held in _fade_joints:
+		var node := _kept_node(held["node"])
+		if node != null:
+			node.transform = held["to"]
+	_fade_parts = []
+	_fade_joints = []
+
+
+func _write_fade(instance: MeshInstance3D, texture: Texture2D, weight: float) -> void:
+	if instance == null:
+		return
+	var materials: Array[Material] = [instance.material_override]
+	for index in instance.get_surface_override_material_count():
+		materials.append(instance.get_surface_override_material(index))
+	for material in materials:
+		var shader_mat := material as ShaderMaterial
+		if shader_mat == null or (shader_mat.shader != _BODY_SHADER and shader_mat.shader != _BODY_GHOST):
+			continue
+		# Both every time. A shirt recolored mid-fade has a new material.
+		shader_mat.set_shader_parameter("fade_from", texture)
+		shader_mat.set_shader_parameter("fade_blend", weight)
+
+
+func _pose_clip(clips: Array, joints: Array, frame: int, following: int, blend: float, steps: int = _POSE_STEPS) -> void:
 	# The next baked frame is only a small step away, so the pose can meet it
 	# without folding a leg. The pose is one of the cached fractions. Holding
 	# the whole frame made the cycle pop, and rebuilding a mesh every draw
-	# was the hitch. Walks stay on five steps. A battle clip blends in the shader.
+	# was the hitch. The body shader blends on every drawn frame, so only a part
+	# without that shader uses the cached steps.
 	var divisions := maxi(steps, 1)
 	var step := 0
 	if blend > 0.001:
@@ -1882,6 +2210,13 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 		var instance := _kept_mesh(clip.get("instance"))
 		if instance == null:
 			continue
+		if _blends_in_shader(instance):
+			var mixed := _battle_mesh(clip, frame, following)
+			if mixed != null:
+				if instance.mesh != mixed:
+					instance.mesh = mixed
+				_set_pose_blend(instance, clampf(blend, 0.0, 1.0))
+				continue
 		var cache: Dictionary = clip.get("posed_meshes", {})
 		var posed: ArrayMesh = cache.get(cache_key) as ArrayMesh
 		if posed == null:
@@ -1909,6 +2244,8 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 			var instance := _kept_mesh(clip.get("instance"))
 			if instance == null or not is_instance_valid(instance.mesh) or not (instance.mesh is ArrayMesh):
 				continue
+			if _blends_in_shader(instance):
+				continue
 			var cache: Dictionary = clip.get("posed_meshes", {})
 			cache[cache_key] = instance.mesh
 			clip["posed_meshes"] = cache
@@ -1922,8 +2259,27 @@ func _pose_clip(clips: Array, joints: Array, frame: int, _following: int, blend:
 		var count := frames.size()
 		var shown := frame % count
 		var nxt := (shown + 1) % count
-		node.transform = _joint_pose(joint, shown, nxt, amount)
+		node.transform = _joint_pose(joint, shown, nxt, clampf(blend, 0.0, 1.0))
 	_seat_hands(joints)
+
+
+## True when every material on this part can slide between two poses itself.
+## A head is left out, because its forehead is matched up on the finished mesh.
+func _blends_in_shader(instance: MeshInstance3D) -> bool:
+	if String(instance.name).begins_with("head"):
+		return false
+	if instance.material_override != null:
+		return _is_body_shader(instance.material_override)
+	var count := instance.get_surface_override_material_count()
+	for index in count:
+		if not _is_body_shader(instance.get_surface_override_material(index)):
+			return false
+	return count > 0
+
+
+func _is_body_shader(material: Material) -> bool:
+	var shader_mat := material as ShaderMaterial
+	return shader_mat != null and (shader_mat.shader == _BODY_SHADER or shader_mat.shader == _BODY_GHOST)
 
 
 ## One mesh holds this frame and the next. pose_blend slides between them.
@@ -2155,6 +2511,8 @@ func _restore_posed_meshes() -> void:
 
 
 func _restore_clip(clips: Array, joints: Array) -> void:
+	# The standing mesh orders its corners differently. No fade may reach it.
+	_end_fade()
 	for clip in clips:
 		var instance := _kept_mesh(clip.get("instance"))
 		var source: Variant = clip.get("original")
@@ -2885,6 +3243,8 @@ func _write_ghost_alpha(material: Material, amount: float) -> void:
 func _process(delta: float) -> void:
 	if _style == null:
 		return
+	_tick_fade(delta)
+	_settle_head(delta)
 	_tick_stun_flash(delta)
 	if disguised:
 		_tick_blink(delta)
@@ -3242,7 +3602,7 @@ func _bind_part(scope: Node, node_name: String, surfaces: Array, clips: Array) -
 			var one: Array = [surfaces[index]]
 			clips.append({
 				"instance": mesh,
-				"original": mesh.mesh,
+				"original": _rest_mesh(mesh),
 				"surfaces": one,
 			})
 		return frames.size()
@@ -3251,7 +3611,7 @@ func _bind_part(scope: Node, node_name: String, surfaces: Array, clips: Array) -
 		return 0
 	clips.append({
 		"instance": mesh,
-		"original": mesh.mesh,
+		"original": _rest_mesh(mesh),
 		"surfaces": surfaces,
 	})
 	return frames.size()
@@ -3290,7 +3650,7 @@ func _ingest(clip: Dictionary, clips: Array, joints: Array, host: Node = null) -
 		frame_count = maxi(frame_count, frames.size())
 		joints.append({
 			"node": joint,
-			"rest": joint.transform,
+			"rest": _rest_of(joint),
 			"bind": record["bind"],
 			"frames": frames,
 		})

@@ -1,10 +1,11 @@
 extends RefCounted
 
-## The original street stashes every visgroup except the blocks listed for the
-## floor under the avatar. Shops in those blocks are drawn as one surface per
-## texture. A takeover pulls that shop back out so it can still squish.
-## The pavement stays on the visgroup, so stashing the block hides its street.
-## Swinging doors, closed door pictures, and signs stay on their block.
+## Folds a street block into one mesh and one solid. The mesh has a surface per
+## texture and belongs to the block, so street_view.gd hides the block to hide
+## it, and the camera skips it when it is out of view.
+## A takeover pulls one shop back out so it can still squish, and only that
+## shop's block is folded again.
+## Swinging doors, closed door pictures, and signs keep their own nodes.
 
 class Bucket extends RefCounted:
 	var material: Material
@@ -14,6 +15,7 @@ class Bucket extends RefCounted:
 	var colors := PackedColorArray()
 	var has_uv := false
 	var has_color := false
+	var picks := PackedVector2Array()
 
 
 class Job extends RefCounted:
@@ -21,18 +23,22 @@ class Job extends RefCounted:
 	var buckets: Dictionary = {}
 
 
+const _PAINT := preload("res://scenes/streets/street_paint.gd")
+
 static var _batch_serial := 0
-
-
-static func apply(root: Node) -> void:
-	_walk(root, root)
+static var _stale: Array[Node3D] = []
 
 
 ## One visgroup per slice, so opening a street does not build every block
 ## on the same frame. pump_zones returns true while work is left.
-static func queue_zones(root: Node) -> int:
+static func zones_of(root: Node) -> Array[Node3D]:
 	var zones: Array[Node3D] = []
 	_queue_zones(root, zones)
+	return zones
+
+
+static func queue_zones(root: Node) -> int:
+	var zones := zones_of(root)
 	root.set_meta("batch_queue", zones)
 	return zones.size()
 
@@ -46,7 +52,7 @@ static func pump_zones(root: Node, budget_usec: int) -> bool:
 	while not zones.is_empty() and Time.get_ticks_usec() - started < budget_usec:
 		var zone: Variant = zones.pop_back()
 		if is_instance_valid(zone):
-			_batch(zone as Node3D, root)
+			_batch(zone as Node3D)
 	root.set_meta("batch_queue", zones)
 	return not zones.is_empty()
 
@@ -60,23 +66,7 @@ static func _queue_zones(node: Node, zones: Array[Node3D]) -> void:
 
 
 static func apply_flat(root: Node3D) -> void:
-	_batch(root, root)
-
-
-static var _pending: Node3D
-
-
-static func prepare(host: Node, zone_nodes: Dictionary, zones: Dictionary) -> void:
-	var geom := _geometry(host)
-	if geom == null or zone_nodes.is_empty():
-		return
-	# The view is built when the camera enters a cell, from these caches plus
-	# the folded shops. Building every cell here included shops a takeover had
-	# not hidden yet.
-	geom.set_meta("street_zone_nodes", zone_nodes)
-	geom.set_meta("street_zones", zones)
-	if host.has_meta("street_shown"):
-		host.remove_meta("street_shown")
+	_batch(root)
 
 
 ## A takeover is about to scale this shop, so its triangles have to leave the
@@ -97,167 +87,6 @@ static func fold(node: Node3D) -> void:
 	node.remove_meta("street_unfolded")
 	_show_folded(node, false)
 	touch(node)
-
-
-static func touch(from: Node) -> void:
-	var geom := _geom_from(from)
-	if geom != null:
-		_pending = geom
-
-
-static func flush() -> void:
-	if _pending == null or not is_instance_valid(_pending):
-		_pending = null
-		return
-	var geom := _pending
-	_pending = null
-	geom.set_meta("fold_gen", int(geom.get_meta("fold_gen", 0)) + 1)
-	if geom.has_meta("street_views"):
-		geom.remove_meta("street_views")
-	if geom.has_meta("street_view_gen"):
-		geom.remove_meta("street_view_gen")
-	var live := geom.get_node_or_null("StreetVisible") as Node3D
-	if live == null:
-		return
-	var zone_name := String(live.get_meta("shown", ""))
-	var zone_nodes: Dictionary = geom.get_meta("street_zone_nodes", {})
-	var zones: Dictionary = geom.get_meta("street_zones", {})
-	if zone_name.is_empty() or zone_nodes.is_empty():
-		return
-	var gen := int(geom.get_meta("fold_gen"))
-	var meshes := _view_meshes(geom, zone_name, _shown_nodes(zone_nodes, zones, zone_name), gen)
-	_use_meshes(live, meshes)
-	live.set_meta("fold_gen", gen)
-
-
-static func apply_visible(host: Node, zone_name: String, zone_nodes: Dictionary, zones: Dictionary) -> void:
-	# Street.doEnterZone only stashes the blocks that left the vis list and
-	# unstashes the ones that entered. Blocks that stayed do not get touched.
-	if zone_name.is_empty() or not zones.has(zone_name):
-		return
-	var shown := {}
-	var record: Dictionary = zones[zone_name]
-	var vis: Array = record.get("vis", [])
-	for entry in vis:
-		shown[String(entry)] = true
-	shown[zone_name] = true
-	if not host.has_meta("street_shown"):
-		for key in zone_nodes:
-			_show_zone(zone_nodes[key] as Node, shown.has(String(key)))
-	else:
-		var previous: Dictionary = host.get_meta("street_shown")
-		for key in previous:
-			var zone_key := String(key)
-			if not shown.has(zone_key) and zone_nodes.has(zone_key):
-				_show_zone(zone_nodes[zone_key] as Node, false)
-		for key in shown:
-			var zone_key := String(key)
-			if not previous.has(zone_key) and zone_nodes.has(zone_key):
-				_show_zone(zone_nodes[zone_key] as Node, true)
-	host.set_meta("street_shown", shown)
-	host.set_meta("street_current", zone_name)
-	show_zones(host, zone_name, _shown_nodes(zone_nodes, zones, zone_name))
-
-
-## The zone under the toon is drawn immediately. The others are folded while
-## the toon stands there, closest first, so the next step does not build them.
-static func warm(host: Node, around: Vector2 = Vector2(INF, INF)) -> void:
-	if Engine.is_editor_hint():
-		return
-	var geom := _geometry(host)
-	if geom == null:
-		return
-	var zone_nodes: Dictionary = geom.get_meta("street_zone_nodes", {})
-	var zones: Dictionary = geom.get_meta("street_zones", {})
-	if zone_nodes.is_empty() or zones.is_empty():
-		return
-	var gen := int(geom.get_meta("fold_gen", 0))
-	if int(geom.get_meta("street_warm_gen", -1)) == gen:
-		return
-	var views: Dictionary = geom.get_meta("street_views", {})
-	var gens: Dictionary = geom.get_meta("street_view_gen", {})
-	var best := ""
-	var best_distance := INF
-	for zone_name in zones:
-		var key := String(zone_name)
-		if int(gens.get(key, -1)) == gen and views.has(key):
-			continue
-		var distance := 0.0
-		if not is_inf(around.x):
-			distance = _zone_distance(zones[key], around)
-		if distance < best_distance:
-			best_distance = distance
-			best = key
-	if best.is_empty():
-		geom.set_meta("street_warm_gen", gen)
-		return
-	var nodes := _shown_nodes(zone_nodes, zones, best)
-	if _has_cached_verts(nodes) or _has_folded(nodes):
-		_view_meshes(geom, best, nodes, gen)
-		return
-	views = geom.get_meta("street_views", {})
-	gens = geom.get_meta("street_view_gen", {})
-	views[best] = []
-	gens[best] = gen
-	geom.set_meta("street_views", views)
-	geom.set_meta("street_view_gen", gens)
-
-
-static func _zone_distance(zone: Variant, around: Vector2) -> float:
-	if not (zone is Dictionary):
-		return INF
-	var record: Dictionary = zone
-	var polygons: Array = record.get("polygons", [])
-	var best := INF
-	for polygon in polygons:
-		if not (polygon is PackedVector2Array):
-			continue
-		var ring: PackedVector2Array = polygon
-		if ring.is_empty():
-			continue
-		var center := Vector2.ZERO
-		for vertex in ring:
-			center += vertex
-		center /= float(ring.size())
-		best = minf(best, center.distance_squared_to(around))
-	return best
-
-
-static func show_zones(host: Node, zone_name: String, zones: Array[Node3D]) -> void:
-	var geom := _geometry(host)
-	if geom == null or zone_name.is_empty():
-		return
-	if not _has_cached_verts(zones) and not _has_folded(zones):
-		return
-	var gen := int(geom.get_meta("fold_gen", 0))
-	var live := geom.get_node_or_null("StreetVisible") as Node3D
-	if live != null and String(live.get_meta("shown", "")) == zone_name and int(live.get_meta("fold_gen", -1)) == gen:
-		return
-	if live == null:
-		live = Node3D.new()
-		live.name = "StreetVisible"
-		geom.add_child(live)
-	var meshes := _view_meshes(geom, zone_name, zones, gen)
-	_use_meshes(live, meshes)
-	live.set_meta("shown", zone_name)
-	live.set_meta("fold_gen", gen)
-
-
-## Folding finishes after the first visibility pass, and the street floor is
-## added then. Drop the remembered body list so the new floor is included.
-static func resync_solids(root: Node) -> void:
-	_resync_solids(root)
-
-
-static func _resync_solids(node: Node) -> void:
-	if _is_zone(node):
-		var zone := node as Node3D
-		if zone.has_meta("street_bodies"):
-			zone.remove_meta("street_bodies")
-		set_solid(zone, zone.visible)
-		return
-	for child in node.get_children():
-		_resync_solids(child)
 
 
 static func set_solid(zone: Node, shown: bool) -> void:
@@ -288,82 +117,11 @@ static func set_solid(zone: Node, shown: bool) -> void:
 			object.collision_layer = use
 
 
-static func _show_zone(zone: Node, shown: bool) -> void:
-	if zone == null:
-		return
-	if zone is Node3D and (zone as Node3D).visible != shown:
-		(zone as Node3D).visible = shown
-	set_solid(zone, shown)
-
-
 static func _collect_bodies(node: Node, bodies: Array) -> void:
 	if node is CollisionObject3D:
 		bodies.append(node)
 	for child in node.get_children():
 		_collect_bodies(child, bodies)
-
-
-static func _use_meshes(live: Node3D, meshes: Array) -> void:
-	var count := meshes.size()
-	while live.get_child_count() > count:
-		var extra := live.get_child(live.get_child_count() - 1)
-		live.remove_child(extra)
-		extra.free()
-	for index in count:
-		var mesh := meshes[index] as ArrayMesh
-		if mesh == null:
-			continue
-		var instance: MeshInstance3D
-		if index < live.get_child_count():
-			instance = live.get_child(index) as MeshInstance3D
-		else:
-			instance = MeshInstance3D.new()
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			live.add_child(instance)
-		if instance != null and instance.mesh != mesh:
-			instance.mesh = mesh
-
-
-static func _walk(node: Node, root: Node) -> void:
-	if _is_zone(node):
-		_batch(node as Node3D, root)
-		return
-	for child in node.get_children():
-		_walk(child, root)
-
-
-static func _present_if_shown(root: Node, zone: Node3D) -> void:
-	var host := root.get_parent()
-	if host == null or not (root is Node3D):
-		return
-	var current := String(host.get_meta("street_current", ""))
-	if current.is_empty():
-		return
-	var geom := root as Node3D
-	var zone_nodes: Dictionary = geom.get_meta("street_zone_nodes", {})
-	var zones: Dictionary = geom.get_meta("street_zones", {})
-	if zone_nodes.is_empty():
-		return
-	var nodes := _shown_nodes(zone_nodes, zones, current)
-	var included := false
-	for node in nodes:
-		if node == zone:
-			included = true
-			break
-	if not included:
-		return
-	var views: Dictionary = geom.get_meta("street_views", {})
-	var gens: Dictionary = geom.get_meta("street_view_gen", {})
-	if views.has(current):
-		views.erase(current)
-		geom.set_meta("street_views", views)
-	if gens.has(current):
-		gens.erase(current)
-		geom.set_meta("street_view_gen", gens)
-	var live := geom.get_node_or_null("StreetVisible") as Node3D
-	if live != null:
-		live.set_meta("fold_gen", -1)
-	show_zones(host, current, nodes)
 
 
 static func _is_zone(node: Node) -> bool:
@@ -373,7 +131,7 @@ static func _is_zone(node: Node) -> bool:
 	return node_name.length() >= 4 and node_name.is_valid_int()
 
 
-static func _batch(zone: Node3D, root: Node) -> void:
+static func _batch(zone: Node3D) -> void:
 	var job := Job.new()
 	var taken: Array[MeshInstance3D] = []
 	_collect(zone, zone, zone.global_transform.affine_inverse(), job, taken)
@@ -392,24 +150,17 @@ static func _batch(zone: Node3D, root: Node) -> void:
 		collision.shape = shape
 		body.add_child(collision)
 		zone.add_child(body)
-	var shown := not _is_zone(zone)
-	var placed := Transform3D.IDENTITY
-	if not shown and root is Node3D:
-		placed = (root as Node3D).global_transform.affine_inverse() * zone.global_transform
 	for key in job.buckets:
 		var bucket := job.buckets[key] as Bucket
-		if shown:
-			_emit(zone, bucket, true)
+		if _is_zone(zone):
+			_store(zone, bucket)
 		else:
-			_store(zone, bucket, placed)
+			_emit(zone, bucket, true)
 	# A wall card's triangle is thin enough to walk through. The box stays on
 	# the wall node, so hiding the flat for a takeover does not drop it.
 	_thicken_walls(taken)
 	for mesh in taken:
 		mesh.mesh = null
-	# The vis pass often runs before any block is folded, so this null used to
-	# leave the sidewalk with nothing to draw. Rebuild the block the toon is in.
-	_present_if_shown(root, zone)
 
 
 static func _collect(node: Node, zone: Node3D, into_zone: Transform3D, job: Job, taken: Array[MeshInstance3D]) -> void:
@@ -851,6 +602,9 @@ static func _normal(source: PackedVector3Array, basis: Basis, index: int, a: Vec
 
 static func _bucket_shared(job: Job, material: Material, has_uv: bool, has_color: bool) -> Bucket:
 	var key := "%s|%s|%s" % [_key(material), 1 if has_uv else 0, 1 if has_color else 0]
+	if material is BaseMaterial3D:
+		var paint := material as BaseMaterial3D
+		key += "|%s|%d" % [paint.vertex_color_is_srgb, paint.render_priority]
 	if job.buckets.has(key):
 		return job.buckets[key] as Bucket
 	var bucket := Bucket.new()
@@ -916,119 +670,6 @@ static func _vec(value: Vector3) -> String:
 	return "%.3f,%.3f,%.3f" % [value.x, value.y, value.z]
 
 
-static func _geometry(host: Node) -> Node3D:
-	var named := host.get_node_or_null("Geometry")
-	if named is Node3D:
-		return named as Node3D
-	if host is Node3D and host.has_method("build_street"):
-		return host as Node3D
-	return null
-
-
-static func _store(zone: Node3D, bucket: Bucket, placed: Transform3D) -> void:
-	var count := bucket.verts.size()
-	if count == 0:
-		return
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	verts.resize(count)
-	norms.resize(count)
-	var normal_basis := placed.basis.inverse().transposed()
-	for index in count:
-		verts[index] = placed * bucket.verts[index]
-		var turned := normal_basis * bucket.norms[index]
-		if turned.length_squared() > 0.000001:
-			norms[index] = turned.normalized()
-		else:
-			norms[index] = Vector3.UP
-	var node := Node3D.new()
-	_batch_serial += 1
-	node.name = "ZoneBatch%d" % _batch_serial
-	node.set_meta("street_batched", true)
-	node.set_meta("verts", verts)
-	node.set_meta("norms", norms)
-	node.set_meta("material", bucket.material)
-	node.set_meta("has_uv", bucket.has_uv)
-	node.set_meta("has_color", bucket.has_color)
-	if bucket.has_uv:
-		node.set_meta("uvs", bucket.uvs)
-	if bucket.has_color:
-		node.set_meta("colors", bucket.colors)
-	zone.add_child(node)
-
-
-static func _shown_nodes(zone_nodes: Dictionary, zones: Dictionary, zone_name: String) -> Array[Node3D]:
-	var shown: Array[Node3D] = []
-	if not zones.has(zone_name):
-		return shown
-	var record: Dictionary = zones[zone_name]
-	var vis: Array = record.get("vis", [])
-	var seen := {}
-	for entry in vis:
-		var key := String(entry)
-		if seen.has(key) or not zone_nodes.has(key) or not (zone_nodes[key] is Node3D):
-			continue
-		seen[key] = true
-		shown.append(zone_nodes[key] as Node3D)
-	if zone_nodes.has(zone_name) and zone_nodes[zone_name] is Node3D:
-		var own := zone_nodes[zone_name] as Node3D
-		if not shown.has(own):
-			shown.append(own)
-	return shown
-
-
-static func _has_cached_verts(zones: Array[Node3D]) -> bool:
-	for zone in zones:
-		if zone == null:
-			continue
-		for child in zone.get_children():
-			if child.has_meta("verts"):
-				return true
-	return false
-
-
-static func _view_meshes(geom: Node3D, zone_name: String, zones: Array[Node3D], gen: int) -> Array:
-	var views: Dictionary = geom.get_meta("street_views", {})
-	var gens: Dictionary = geom.get_meta("street_view_gen", {})
-	if int(gens.get(zone_name, -1)) == gen and views.has(zone_name):
-		var cached: Array = views[zone_name]
-		# An early pass can remember an empty draw from before the fold.
-		if not cached.is_empty() or not _has_cached_verts(zones):
-			return cached
-	var meshes := _build_meshes(zones)
-	views[zone_name] = meshes
-	gens[zone_name] = gen
-	geom.set_meta("street_views", views)
-	geom.set_meta("street_view_gen", gens)
-	return meshes
-
-
-static func _build_meshes(zones: Array[Node3D]) -> Array[ArrayMesh]:
-	var built: Array[ArrayMesh] = []
-	var job := Job.new()
-	var geom: Node3D = null
-	for zone in zones:
-		if zone != null:
-			geom = _geom_from(zone)
-			break
-	var to_geom := Transform3D.IDENTITY
-	if geom != null:
-		to_geom = geom.global_transform.affine_inverse()
-	for zone in zones:
-		if zone == null:
-			continue
-		for child in zone.get_children():
-			if child.has_meta("verts"):
-				_absorb_cached(job, child)
-			else:
-				_absorb_folded(child, zone, to_geom, job)
-	for key in job.buckets:
-		var mesh := _mesh_from(job.buckets[key] as Bucket)
-		if mesh != null:
-			built.append(mesh)
-	return built
-
-
 static func _under_zone(node: Node) -> bool:
 	var current := node.get_parent()
 	while current != null:
@@ -1036,15 +677,6 @@ static func _under_zone(node: Node) -> bool:
 			return true
 		current = current.get_parent()
 	return false
-
-
-static func _geom_from(node: Node) -> Node3D:
-	var current := node
-	while current != null:
-		if current is Node3D and (String(current.name) == "Geometry" or current.has_meta("street_zone_nodes")):
-			return current as Node3D
-		current = current.get_parent()
-	return null
 
 
 static func _fold_draws(node: Node) -> void:
@@ -1066,38 +698,6 @@ static func _show_folded(node: Node, show: bool) -> bool:
 		if _show_folded(child, show):
 			changed = true
 	return changed
-
-
-static func _has_folded(zones: Array[Node3D]) -> bool:
-	for zone in zones:
-		if zone != null and _find_folded(zone):
-			return true
-	return false
-
-
-static func _find_folded(node: Node) -> bool:
-	if node.has_meta("folded_part"):
-		return true
-	for child in node.get_children():
-		if _find_folded(child):
-			return true
-	return false
-
-
-static func _absorb_folded(node: Node, zone: Node, to_geom: Transform3D, job: Job) -> void:
-	# The folded draw is hidden so it does not draw twice. Its parent shop is
-	# what decides whether those triangles belong in the block.
-	if node is MeshInstance3D and node.has_meta("folded_part"):
-		var mesh := node as MeshInstance3D
-		if mesh.mesh != null:
-			_absorb_mesh(mesh, to_geom, job)
-		return
-	if node != zone and node is Node3D and not (node as Node3D).visible:
-		return
-	if node != zone and node.has_meta("street_unfolded"):
-		return
-	for child in node.get_children():
-		_absorb_folded(child, zone, to_geom, job)
 
 
 static func _absorb_mesh(mesh: MeshInstance3D, to_geom: Transform3D, job: Job) -> void:
@@ -1146,29 +746,7 @@ static func _instance(holder: Node3D, mesh: ArrayMesh) -> void:
 	holder.add_child(instance)
 
 
-static func _absorb_cached(job: Job, node: Node) -> void:
-	var source: Variant = node.get_meta("verts")
-	if not (source is PackedVector3Array) or (source as PackedVector3Array).is_empty():
-		return
-	var material := node.get_meta("material") as Material
-	var has_uv := bool(node.get_meta("has_uv"))
-	var has_color := bool(node.get_meta("has_color"))
-	var bucket := _bucket_shared(job, material, has_uv, has_color)
-	bucket.verts.append_array(source as PackedVector3Array)
-	var norms: Variant = node.get_meta("norms")
-	if norms is PackedVector3Array:
-		bucket.norms.append_array(norms as PackedVector3Array)
-	if bucket.has_uv:
-		var uvs: Variant = node.get_meta("uvs")
-		if uvs is PackedVector2Array:
-			bucket.uvs.append_array(uvs as PackedVector2Array)
-	if bucket.has_color:
-		var colors: Variant = node.get_meta("colors")
-		if colors is PackedColorArray:
-			bucket.colors.append_array(colors as PackedColorArray)
-
-
-static func _mesh_from(bucket: Bucket) -> ArrayMesh:
+static func _mesh_from(bucket: Bucket, into: ArrayMesh = null) -> ArrayMesh:
 	if bucket.verts.is_empty():
 		return null
 	var arrays: Array = []
@@ -1179,10 +757,12 @@ static func _mesh_from(bucket: Bucket) -> ArrayMesh:
 		arrays[Mesh.ARRAY_TEX_UV] = bucket.uvs
 	if bucket.has_color and bucket.colors.size() == bucket.verts.size():
 		arrays[Mesh.ARRAY_COLOR] = bucket.colors
-	var combined := ArrayMesh.new()
+	if bucket.picks.size() == bucket.verts.size():
+		arrays[Mesh.ARRAY_TEX_UV2] = bucket.picks
+	var combined := into if into != null else ArrayMesh.new()
 	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if bucket.material != null:
-		combined.surface_set_material(0, bucket.material)
+		combined.surface_set_material(combined.get_surface_count() - 1, bucket.material)
 	return combined
 
 
@@ -1192,3 +772,298 @@ static func _emit(zone: Node3D, bucket: Bucket, shown: bool) -> void:
 		return
 	_instance(zone, mesh)
 	zone.get_child(zone.get_child_count() - 1).visible = shown
+
+
+static func touch(from: Node) -> void:
+	var current := from
+	while current != null:
+		if _is_zone(current):
+			if not _stale.has(current as Node3D):
+				_stale.append(current as Node3D)
+			return
+		current = current.get_parent()
+
+
+## Folds the blocks again that lost or gained a shop.
+static func flush() -> void:
+	if _stale.is_empty():
+		return
+	var zones := _stale
+	_stale = []
+	for zone: Variant in zones:
+		# A block without a mesh is still loading, and draws what it finds then.
+		if is_instance_valid(zone) and (zone as Node3D).has_node("ZoneDraw"):
+			draw_zone(zone as Node3D)
+
+
+static func show_zone(zone: Node3D, shown: bool) -> void:
+	if zone == null:
+		return
+	if zone.visible != shown:
+		zone.visible = shown
+	set_solid(zone, shown)
+
+
+## Makes the renderer draw every block, even the ones behind the camera.
+static func draw_everything(zones: Array[Node3D], on: bool) -> void:
+	for zone: Node3D in zones:
+		if not is_instance_valid(zone):
+			continue
+		if on:
+			zone.set_meta("warm_shown", zone.visible)
+			zone.visible = true
+		else:
+			zone.visible = bool(zone.get_meta("warm_shown", true))
+		for found: Node in zone.find_children("*", "GeometryInstance3D", true, false):
+			(found as GeometryInstance3D).extra_cull_margin = 16384.0 if on else 0.0
+
+
+## Solids are made while the street loads. Forget the lists from before that.
+static func forget_solids(zones: Array[Node3D]) -> void:
+	for zone: Node3D in zones:
+		if is_instance_valid(zone) and zone.has_meta("street_bodies"):
+			zone.remove_meta("street_bodies")
+
+
+## The painted wall shadows and the pavement are hundreds of small cards. They
+## already have their solids by now, so only their drawing is folded.
+static func fold_soft(zone: Node3D) -> void:
+	var jobs: Dictionary[Node3D, Job] = {}
+	var taken: Array[MeshInstance3D] = []
+	_collect_soft(zone, zone, false, jobs, taken)
+	for owner: Node3D in jobs:
+		for key: String in jobs[owner].buckets:
+			var bucket := jobs[owner].buckets[key] as Bucket
+			if owner == zone:
+				_store(zone, bucket)
+				continue
+			# A takeover squishes the shop's shadows along with the shop. The
+			# name keeps the takeover's dark tint off them.
+			var mesh := _mesh_from(bucket)
+			if mesh != null:
+				_instance(owner, mesh)
+				var card := owner.get_child(owner.get_child_count() - 1) as MeshInstance3D
+				card.name = "%s_shadow" % card.name
+				card.set_meta("folded_part", true)
+				card.visible = owner.has_meta("street_unfolded")
+	for mesh: MeshInstance3D in taken:
+		mesh.mesh = null
+
+
+static func _collect_soft(node: Node, owner: Node3D, pavement: bool, jobs: Dictionary[Node3D, Job], taken: Array[MeshInstance3D]) -> void:
+	for child: Node in node.get_children():
+		var low := String(child.name).to_lower()
+		if "door" in low or "__billboard" in low or "sky" in low or low.begins_with("interactive_prop_") or _animated_facade(low):
+			continue
+		if child.has_meta("no_solid") or child.has_meta("folded_part") or child.has_meta("street_batched"):
+			continue
+		var under := owner
+		if child is Node3D and (_toon_shop(low) or _flat_root(child)):
+			under = child as Node3D
+		var road := pavement or _street_group(low)
+		var mesh := child as MeshInstance3D
+		if mesh != null and mesh.visible and mesh.mesh != null and (road or "shadow" in low):
+			if not jobs.has(under):
+				jobs[under] = Job.new()
+			if _take_card(mesh, under.global_transform.affine_inverse() * mesh.global_transform, jobs[under]):
+				taken.append(mesh)
+		_collect_soft(child, under, road, jobs, taken)
+
+
+## The card's tint goes into its vertex colors, so cards of different tints
+## can share one surface and still look the same.
+static func _take_card(mesh: MeshInstance3D, into: Transform3D, job: Job) -> bool:
+	var source := mesh.mesh as ArrayMesh
+	if source == null or absf(into.basis.determinant()) < 0.0000001:
+		return false
+	for surface: int in source.get_surface_count():
+		var paint := mesh.get_active_material(surface) as StandardMaterial3D
+		if paint == null or paint.next_pass != null or source.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+			return false
+	for surface: int in source.get_surface_count():
+		var paint := mesh.get_active_material(surface) as StandardMaterial3D
+		if _hidden_card(paint):
+			continue
+		var arrays: Array = source.surface_get_arrays(surface)
+		var verts: PackedVector3Array = into * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		var norms := PackedVector3Array()
+		if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+			norms = Transform3D(into.basis.inverse().transposed(), Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var uvs := PackedVector2Array()
+		if arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array:
+			uvs = arrays[Mesh.ARRAY_TEX_UV]
+		var colors := PackedColorArray()
+		if arrays[Mesh.ARRAY_COLOR] is PackedColorArray and paint.vertex_color_use_as_albedo:
+			colors = arrays[Mesh.ARRAY_COLOR]
+		var decoded := colors.is_empty() or paint.vertex_color_is_srgb
+		if colors.is_empty():
+			colors.resize(verts.size())
+			colors.fill(paint.albedo_color)
+		elif not paint.albedo_color.is_equal_approx(Color.WHITE):
+			for index: int in colors.size():
+				colors[index] *= paint.albedo_color
+		var bucket := _card_bucket(job, paint, not uvs.is_empty(), decoded)
+		var ids := PackedInt32Array()
+		if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			ids = arrays[Mesh.ARRAY_INDEX]
+		if ids.is_empty():
+			ids = PackedInt32Array(range(verts.size()))
+		for id: int in ids:
+			bucket.verts.append(verts[id])
+			bucket.norms.append(norms[id].normalized() if id < norms.size() else Vector3.UP)
+			bucket.colors.append(colors[id])
+			if bucket.has_uv:
+				bucket.uvs.append(uvs[id])
+	return true
+
+
+static func _card_bucket(job: Job, paint: StandardMaterial3D, has_uv: bool, decoded: bool) -> Bucket:
+	var key := "%s|%s|%s|%d|%d" % [_key(paint), has_uv, decoded, paint.render_priority, paint.shading_mode]
+	if job.buckets.has(key):
+		return job.buckets[key] as Bucket
+	var copy := paint.duplicate() as StandardMaterial3D
+	copy.albedo_color = Color.WHITE
+	copy.vertex_color_use_as_albedo = true
+	copy.vertex_color_is_srgb = decoded
+	_relax_filter(copy)
+	var bucket := Bucket.new()
+	bucket.has_uv = has_uv
+	bucket.has_color = true
+	bucket.material = copy
+	job.buckets[key] = bucket
+	return bucket
+
+
+## One mesh for the block. Anything see-through gets a mesh of its own, because
+## the renderer sorts those by object.
+static func draw_zone(zone: Node3D) -> void:
+	var holder := zone.get_node_or_null("ZoneDraw") as Node3D
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "ZoneDraw"
+		zone.add_child(holder)
+	for old: Node in holder.get_children():
+		holder.remove_child(old)
+		old.free()
+	var job := Job.new()
+	var to_zone := zone.global_transform.affine_inverse()
+	for child: Node in zone.get_children():
+		if child.has_meta("bucket"):
+			_absorb_stored(job, child.get_meta("bucket") as Bucket)
+		elif child != holder:
+			_absorb_folded(child, to_zone, job)
+	var solid := ArrayMesh.new()
+	var paint: _PAINT = _paint_of(zone)
+	var sheets := _sheets(job.buckets, paint) if paint != null else job.buckets
+	for key: String in sheets:
+		var bucket := sheets[key] as Bucket
+		if key.ends_with("|see-through") or bucket.material is BaseMaterial3D and (bucket.material as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			_instance(holder, _mesh_from(bucket))
+		else:
+			_mesh_from(bucket, solid)
+	if solid.get_surface_count() > 0:
+		_instance(holder, solid)
+
+
+## Puts everything that can share the street's layered texture on one sheet.
+static func _sheets(buckets: Dictionary, paint: _PAINT) -> Dictionary:
+	var sheets := {}
+	for key: String in buckets:
+		var bucket := buckets[key] as Bucket
+		if not paint.has(bucket.material):
+			sheets[key] = bucket
+			continue
+		var own := bucket.material as StandardMaterial3D
+		var name := paint.sheet(own)
+		if own.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			name += "|see-through"
+		if not sheets.has(name):
+			var fresh := Bucket.new()
+			fresh.material = paint.material_for(own)
+			fresh.has_uv = true
+			fresh.has_color = true
+			sheets[name] = fresh
+		_lay(sheets[name] as Bucket, bucket, own, paint.pick(own))
+	return sheets
+
+
+static func _lay(sheet: Bucket, source: Bucket, own: StandardMaterial3D, pick: Vector2) -> void:
+	var count := source.verts.size()
+	sheet.verts.append_array(source.verts)
+	sheet.norms.append_array(source.norms)
+	var uvs := source.uvs
+	if uvs.size() != count:
+		uvs = PackedVector2Array()
+		uvs.resize(count)
+	sheet.uvs.append_array(uvs)
+	var picks := PackedVector2Array()
+	picks.resize(count)
+	picks.fill(pick)
+	sheet.picks.append_array(picks)
+	var tint := own.albedo_color
+	var colors := PackedColorArray()
+	colors.resize(count)
+	colors.fill(tint)
+	if source.colors.size() == count and own.vertex_color_use_as_albedo:
+		# Without the copy, a block that is drawn again would be tinted twice.
+		colors = source.colors.duplicate()
+		if not tint.is_equal_approx(Color.WHITE):
+			for index: int in count:
+				colors[index] *= tint
+	sheet.colors.append_array(colors)
+
+
+static func _paint_of(node: Node) -> _PAINT:
+	var current := node
+	while current != null:
+		if current.has_meta("street_paint"):
+			return current.get_meta("street_paint") as _PAINT
+		current = current.get_parent()
+	return null
+
+
+## Asks for the picture on everything that can end up in the block's mesh.
+static func gather_paint(node: Node, paint: _PAINT) -> void:
+	for child: Node in node.get_children():
+		if child.has_meta("bucket"):
+			paint.ask((child.get_meta("bucket") as Bucket).material)
+		elif child is MeshInstance3D and child.has_meta("folded_part"):
+			var mesh := child as MeshInstance3D
+			for surface: int in mesh.mesh.get_surface_count():
+				paint.ask(mesh.get_active_material(surface))
+		gather_paint(child, paint)
+
+
+static func _store(zone: Node3D, bucket: Bucket) -> void:
+	if bucket.verts.is_empty():
+		return
+	var node := Node3D.new()
+	_batch_serial += 1
+	node.name = "ZoneBatch%d" % _batch_serial
+	node.set_meta("street_batched", true)
+	node.set_meta("bucket", bucket)
+	zone.add_child(node)
+
+
+static func _absorb_stored(job: Job, source: Bucket) -> void:
+	var bucket := _bucket_shared(job, source.material, source.has_uv, source.has_color)
+	bucket.verts.append_array(source.verts)
+	bucket.norms.append_array(source.norms)
+	bucket.uvs.append_array(source.uvs)
+	bucket.colors.append_array(source.colors)
+
+
+## The folded draw is hidden so it does not draw twice. Its shop decides
+## whether those triangles belong in the block.
+static func _absorb_folded(node: Node, to_zone: Transform3D, job: Job) -> void:
+	if node is MeshInstance3D and node.has_meta("folded_part"):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh != null:
+			_absorb_mesh(mesh, to_zone, job)
+		return
+	if node is Node3D and not (node as Node3D).visible:
+		return
+	if node.has_meta("street_unfolded"):
+		return
+	for child: Node in node.get_children():
+		_absorb_folded(child, to_zone, job)

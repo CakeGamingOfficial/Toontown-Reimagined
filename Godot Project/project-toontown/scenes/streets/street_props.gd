@@ -639,10 +639,7 @@ static func _read_clip(path: String) -> Dictionary:
 		var surface_frames: Array = []
 		surface_frames.resize(frame_count)
 		for frame_index in frame_count:
-			var positions := PackedVector3Array()
-			positions.resize(count)
-			for index in count:
-				positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
+			var positions := file.get_buffer(count * 12).to_vector3_array()
 			surface_frames[frame_index] = positions
 		packed[surface] = surface_frames
 	var frames: Array = []

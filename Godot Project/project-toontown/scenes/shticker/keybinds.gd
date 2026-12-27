@@ -63,11 +63,53 @@ static func pad_held(action: String) -> bool:
 	return _direction_down(action)
 
 
+## The bound key or button only. The left stick leans gradually, so it is left out.
+static func pressed(action: String) -> bool:
+	_ensure()
+	if not held(action):
+		return false
+	return Input.is_physical_key_pressed(_code(action)) or _pad_pressed(action)
+
+
 ## Right stick, after the deadzone. X is right, Y is down.
 static func look() -> Vector2:
 	if typing():
 		return Vector2.ZERO
 	return Vector2(_axis(JOY_AXIS_RIGHT_X), _axis(JOY_AXIS_RIGHT_Y))
+
+
+## The right stick for turning the camera. The first bit of tilt past the
+## deadzone moves it slowly, and a full tilt is as fast as ever.
+static func look_eased() -> Vector2:
+	var raw := look()
+	var tilt := Vector2(_past_dead(raw.x), _past_dead(raw.y))
+	return tilt * Vector2(sqrt(absf(tilt.x)), sqrt(absf(tilt.y)))
+
+
+## How far a direction is pushed, from 0 to 1. A key or a button is all the way.
+## The left stick counts from the edge of its deadzone.
+static func amount(action: String) -> float:
+	if not held(action):
+		return 0.0
+	if Input.is_physical_key_pressed(_code(action)) or _pad_pressed(action):
+		return 1.0
+	var along := _axis(JOY_AXIS_LEFT_X) if action == "left" or action == "right" else _axis(JOY_AXIS_LEFT_Y)
+	return absf(_past_dead(along))
+
+
+## How hard the toon is being pushed along, from 0 to 1. The whole tilt of the
+## stick counts, so curving to one side does not slow a run down.
+static func stride() -> float:
+	for action: String in ["forward", "back", "left", "right"]:
+		if held(action) and (Input.is_physical_key_pressed(_code(action)) or _pad_pressed(action)):
+			return 1.0
+	var tilt := Vector2(_axis(JOY_AXIS_LEFT_X), _axis(JOY_AXIS_LEFT_Y)).length()
+	return clampf(_past_dead(tilt), 0.0, 1.0)
+
+
+## Worn sticks rarely reach a full 1.0, so the last few percent count as full.
+static func _past_dead(value: float) -> float:
+	return signf(value) * clampf((absf(value) - _DEAD) / (0.95 - _DEAD), 0.0, 1.0)
 
 
 ## Right mouse button, or the bound Aim control. Held, side steps run across the camera.

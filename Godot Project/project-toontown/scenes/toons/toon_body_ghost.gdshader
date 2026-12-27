@@ -18,6 +18,10 @@ uniform float hole_floor = 0.0;
 uniform float ghost_alpha = 0.4;
 // Same display-rate blend as toon_body.gdshader.
 uniform float pose_blend = 0.0;
+// Changing clips. fade_from holds where each corner was drawn in the old clip,
+// 64 to a row, and fade_blend falls from 1 to 0 as the new clip takes over.
+uniform sampler2D fade_from : filter_nearest, repeat_disable;
+uniform float fade_blend = 0.0;
 varying vec3 hole_world;
 varying vec3 model_normal;
 varying float model_x;
@@ -28,6 +32,9 @@ void vertex() {
 	if (pose_blend > 0.001) {
 		pos = mix(VERTEX, CUSTOM0.xyz, pose_blend);
 		nrm = normalize(mix(NORMAL, TANGENT.xyz, pose_blend));
+	}
+	if (fade_blend > 0.001) {
+		pos = mix(pos, texelFetch(fade_from, ivec2(VERTEX_ID % 64, VERTEX_ID / 64), 0).xyz, fade_blend);
 	}
 	model_normal = nrm;
 	model_x = pos.x;

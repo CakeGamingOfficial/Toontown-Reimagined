@@ -15,10 +15,12 @@ extends Node3D
 const _DOOR := preload("res://scenes/interiors/bank_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
 const _ROOM := "res://assets/interiors/bank/bank.glb"
 const _MUSIC := "res://assets/neighborhoods/toontown_central/audio/TC_SZ_activity.mp3"
 const MUSIC_VOLUME := 0.7
 const _COUNTER_TOP := 2.03
+const _TELLER_TOP := 2.68
 const _FLOOR_Y := -0.025
 # Width and depth, from the original shop. Local X is the width and local Y is
 # the depth. Local Z is up, and it stays so the floor does not drop.
@@ -91,12 +93,15 @@ func _build_room() -> void:
 		return
 	var geom := packed.instantiate()
 	geom.name = "Geometry"
-	_lengthen(geom)
-	_paint_walls(geom)
-	_close_windows(geom)
-	_clear_lobby(geom)
-	_seat_rug(geom)
-	_dress(geom)
+	if _LANDMARK.dress(geom as Node3D, "bank"):
+		_furnish(geom as Node3D)
+	else:
+		_lengthen(geom)
+		_paint_walls(geom)
+		_close_windows(geom)
+		_clear_lobby(geom)
+		_seat_rug(geom)
+		_dress(geom)
 	geom.set_script(_COLLISION)
 	add_child(geom)
 	_DOOR.seal(_DOOR.find_interior_door(self))
@@ -280,6 +285,22 @@ func _dress(room: Node3D) -> void:
 	for spot in [Vector3(-(wall - 2.6), _FLOOR_Y, -12.0), Vector3(-(wall - 2.8), _FLOOR_Y, -6.6), Vector3(wall - 2.6, _FLOOR_Y, -12.0), Vector3(wall - 2.8, _FLOOR_Y, -6.6)]:
 		_prop(room, "res://assets/interiors/bank/props/money_bag.glb", spot, spot.x * 0.03, 0.42)
 		_box(room, spot + Vector3(0.0, 1.1, 0.0), Vector3(2.43, 2.21, 1.82))
+
+
+## The same props as before, set around the teller hall and its vault.
+func _furnish(room: Node3D) -> void:
+	for side: float in [-1.0, 1.0]:
+		_prop(room, "res://assets/interiors/bank/props/teller.glb", Vector3(side * 19.2, 0.0, -7.2), side * PI * 0.5, 1.0)
+		_box(room, Vector3(side * 19.4, 4.23, -7.2), Vector3(4.87, 8.44, 4.45))
+		for spot: Vector3 in [Vector3(side * 5.6, _FLOOR_Y, -31.4), Vector3(side * 5.4, _FLOOR_Y, -41.0)]:
+			_prop(room, "res://assets/interiors/bank/props/money_bag.glb", spot, side * 0.4, 0.5)
+			_box(room, spot + Vector3(0.0, 1.31, 0.05), Vector3(2.89, 2.63, 2.17))
+		_prop(room, "res://assets/interiors/bank/props/cash_register.glb", Vector3(side * 3.9, _TELLER_TOP + 0.003, -19.31), PI, 0.13)
+		_prop(room, "res://assets/interiors/bank/props/money_stack.glb", Vector3(side * 2.0, _TELLER_TOP + 0.004, -19.31), PI + side * 0.2, 0.42)
+		_tipped(room, "res://assets/props/jellybean_jar.glb", Vector3(side * 5.2, _TELLER_TOP + 0.189, -19.31), 0.32)
+	_bill(room, "res://assets/battle/props/1dollar.glb", Vector3(-0.75, _TELLER_TOP + 0.02, -19.15), 0.4)
+	_bill(room, "res://assets/battle/props/5dollar.glb", Vector3(0.15, _TELLER_TOP + 0.02, -19.45), -0.5)
+	_bill(room, "res://assets/battle/props/10dollar.glb", Vector3(0.9, _TELLER_TOP + 0.02, -19.2), 0.15)
 
 
 func _prop(room: Node3D, path: String, pos: Vector3, yaw: float, amount: float) -> void:

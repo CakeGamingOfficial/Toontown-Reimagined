@@ -8,6 +8,7 @@ extends Node3D
 const _DOOR := preload("res://scenes/interiors/toon_hall_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
 const _ROOM := "res://assets/interiors/toon_hall/toon_hall.glb"
 const _MUSIC := "res://assets/neighborhoods/toontown_central/audio/TC_SZ_activity.mp3"
 const MUSIC_VOLUME := 0.8
@@ -33,6 +34,7 @@ func _build_room() -> void:
 	var geom := packed.instantiate()
 	geom.name = "Geometry"
 	geom.set_script(_COLLISION)
+	_LANDMARK.dress_hall(geom as Node3D)
 	add_child(geom)
 	_DOOR.seal(_DOOR.find_interior_door(self))
 

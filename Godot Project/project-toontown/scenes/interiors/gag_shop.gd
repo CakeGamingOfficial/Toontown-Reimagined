@@ -1,12 +1,13 @@
 extends Node3D
 
 ## One Goofy's Gag Shop room for every playground that has one. The geometry
-## is the original gagShop_interior, colored from that playground's zone.
+## is the original gagShop_interior with that playground's own look over it.
 ## Clerks stand on npc_origin the way NPCToons.createNpcsInZone places them.
 
 const _DOOR := preload("res://scenes/interiors/gag_shop_door.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
+const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const MUSIC_VOLUME := 0.8
 
@@ -75,6 +76,8 @@ func _build_room() -> void:
 		return
 	var geom := packed.instantiate()
 	geom.name = "Geometry"
+	# Before the collision is made, so the new furniture is what is solid.
+	_THEME.dress_gag_shop(geom, _DOOR.hood)
 	geom.set_script(_COLLISION)
 	add_child(geom)
 	_DOOR.seal(_DOOR.find_interior_door(self))

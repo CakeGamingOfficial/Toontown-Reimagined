@@ -13,6 +13,11 @@ const _WALL_SPAN := 30.0
 const _PIER_FLOOR := 0.2
 
 var _built := false
+var _loose: Array[Node3D] = []
+var _undrawn: Array[Node3D] = []
+var _zones: Array[Node3D] = []
+var _warmed := 0
+var _paint := preload("res://scenes/streets/street_paint.gd").new()
 var _lawbot := false
 var _pet_record: Dictionary = {}
 var _clothes_record: Dictionary = {}
@@ -26,6 +31,10 @@ static func finish(host: Node, flat: bool) -> void:
 
 
 func _ready() -> void:
+	if not Engine.is_editor_hint():
+		# Streets are baked later, so their tunnels have to be in place by now.
+		preload("res://scenes/places/tunnel_gates.gd").install(self, get_parent())
+	preload("res://scenes/places/tunnel_paint.gd").match_shafts(self)
 	if _on_street() and not Engine.is_editor_hint():
 		return
 	# Closed HQ doors are a painted flat. Hide the leaves before they become solid.
@@ -58,18 +67,47 @@ func build_street(flat: bool) -> void:
 		_close_street()
 
 
-## Called while the loading screen is up, and again from the toon if a street
-## script never pumps. Playgrounds never queue a fold, so this stays quiet there.
-func pump_street() -> void:
-	if not has_meta("batch_queue"):
-		return
-	if _BATCH.pump_zones(self, 6000):
-		return
-	if bool(get_meta("street_closed", false)):
-		return
-	_close_street()
+## Called every frame until the street is ready. Each block is folded and made
+## solid, then its small cards, then the street's pictures become one texture,
+## and then every block is drawn once. Playgrounds never queue a fold, so this
+## stays quiet there.
+func pump_street(budget_usec: int = 6000) -> void:
 	var host := get_parent()
-	if host != null:
+	if not has_meta("batch_queue") or host == null or bool(host.get_meta("street_ready", false)):
+		return
+	if _BATCH.pump_zones(self, budget_usec):
+		return
+	if not bool(get_meta("street_closed", false)):
+		_close_street()
+		return
+	var started := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - started < budget_usec:
+		if not _loose.is_empty():
+			var loose: Node3D = _loose.pop_back()
+			if is_instance_valid(loose):
+				_BATCH.fold_soft(loose)
+				_BATCH.gather_paint(loose, _paint)
+		elif _paint.load_next():
+			continue
+		elif not _undrawn.is_empty():
+			if not has_meta("street_paint"):
+				set_meta("street_paint", _paint)
+			var zone: Node3D = _undrawn.pop_back()
+			if is_instance_valid(zone):
+				_BATCH.draw_zone(zone)
+		else:
+			break
+	if not _undrawn.is_empty() or not _loose.is_empty():
+		return
+	if _warmed == 0:
+		_BATCH.sweep_empty(self)
+		_zones = _BATCH.zones_of(self)
+		_BATCH.draw_everything(_zones, true)
+	_warmed += 1
+	# The first look at a block compiles and uploads it. Two frames of that
+	# behind the loading screen is a hitch the toon never runs into.
+	if _warmed > 3:
+		_BATCH.draw_everything(_zones, false)
 		host.set_meta("street_ready", true)
 
 
@@ -78,8 +116,9 @@ func _close_street() -> void:
 		return
 	set_meta("street_closed", true)
 	_add_collision(self)
-	_BATCH.sweep_empty(self)
-	_BATCH.resync_solids(self)
+	_undrawn = _BATCH.zones_of(self)
+	_loose = _undrawn.duplicate()
+	_BATCH.forget_solids(_undrawn)
 
 
 func _factory_interior() -> bool:

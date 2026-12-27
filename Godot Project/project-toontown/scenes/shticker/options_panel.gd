@@ -69,6 +69,8 @@ var _play_caption: Label
 var _play_toggle: TextureButton
 var _cards_caption: Label
 var _cards_toggle: TextureButton
+var _slant_caption: Label
+var _slant_toggle: TextureButton
 var _custom_menu: Control
 var _custom_card: Panel
 var _custom_title: Label
@@ -282,7 +284,7 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		top += menu_h + page_size.y * 0.012
 	var room := maxf(action_y - top - page_size.y * 0.015, 1.0)
 	if _play_caption != null:
-		var play_h := minf(room / 3.0, 52.0)
+		var play_h := minf(room / 4.0, 52.0)
 		_play_caption.position = Vector2(0, top)
 		_play_caption.size = Vector2(page_size.x * 0.62, play_h)
 		ToonGui.style_label(_play_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
@@ -295,6 +297,10 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 		_tips_caption.size = Vector2(page_size.x * 0.62, play_h)
 		ToonGui.style_label(_tips_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
 		_place_pill(_tips_toggle, Vector2(page_size.x * 0.66, top + play_h * 2.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
+		_slant_caption.position = Vector2(0, top + play_h * 3.0)
+		_slant_caption.size = Vector2(page_size.x * 0.62, play_h)
+		ToonGui.style_label(_slant_caption, Color(0.1, 0.1, 0.1), body_px, Color(0, 0, 0, 0), 0)
+		_place_pill(_slant_toggle, Vector2(page_size.x * 0.66, top + play_h * 3.12), Vector2(page_size.x * 0.28, play_h * 0.76), body_px)
 	var bind_rows := ceili(float(_bind_buttons.size()) * 0.5)
 	var row_h := minf(room / float(maxi(bind_rows, 1)), 36.0)
 	for index in _bind_buttons.size():
@@ -576,6 +582,8 @@ func _show_group() -> void:
 		_cards_toggle.visible = play
 		_tips_caption.visible = play
 		_tips_toggle.visible = play
+		_slant_caption.visible = play
+		_slant_toggle.visible = play
 	if not ui and _custom_menu != null:
 		_custom_menu.visible = false
 	for index in _color_captions.size():
@@ -796,6 +804,15 @@ func _play_row() -> void:
 	_tips_toggle = _pill("On")
 	_tips_toggle.pressed.connect(_toggle_tips)
 	_page.add_child(_tips_toggle)
+	_slant_caption = Label.new()
+	_slant_caption.text = "Diagonal Movement"
+	_slant_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_slant_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_slant_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(_slant_caption)
+	_slant_toggle = _pill("On")
+	_slant_toggle.pressed.connect(_toggle_diagonal)
+	_page.add_child(_slant_toggle)
 
 
 func _toggle_tips() -> void:
@@ -810,6 +827,11 @@ func _toggle_gag_lock() -> void:
 
 func _toggle_cog_cards() -> void:
 	_UI.set_cog_cards_on(not _UI.cog_cards_on())
+	_paint_ui()
+
+
+func _toggle_diagonal() -> void:
+	_UI.set_diagonal_on(not _UI.diagonal_on())
 	_paint_ui()
 
 
@@ -851,6 +873,7 @@ func _paint_ui() -> void:
 	_paint_switch(_play_toggle, _UI.gag_lock_on())
 	_paint_switch(_cards_toggle, _UI.cog_cards_on())
 	_paint_switch(_tips_toggle, _UI.gag_tips_on())
+	_paint_switch(_slant_toggle, _UI.diagonal_on())
 	if _gag_toggle == null:
 		return
 	(_look_toggle.get_child(0) as Label).text = _UI.LOOK_NAMES[_UI.battle_look()]

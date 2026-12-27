@@ -21,6 +21,7 @@ static var _look := LOOK_NEW
 static var _tips := true
 static var _gag_lock := true
 static var _run := false
+static var _diagonal := true
 static var _cog_cards := true
 static var _handheld := false
 static var _progress := 0
@@ -241,6 +242,21 @@ static func set_run_on(on: bool) -> void:
 	_write()
 
 
+## Forward or back with a side key. True walks on the slant. False steers the
+## toon around while it runs, the way the original game does.
+static func diagonal_on() -> bool:
+	_ensure()
+	return _diagonal
+
+
+static func set_diagonal_on(on: bool) -> void:
+	_ensure()
+	if _diagonal == on:
+		return
+	_diagonal = on
+	_write()
+
+
 static func color_index(which: String) -> int:
 	_ensure()
 	return _done if which == "done" else _progress
@@ -331,6 +347,7 @@ static func _read() -> void:
 	_tips = true
 	_gag_lock = true
 	_run = false
+	_diagonal = true
 	_cog_cards = true
 	_handheld = false
 	_progress = 0
@@ -351,6 +368,7 @@ static func _read() -> void:
 	_tips = bool(page.get("gag_tips", true))
 	_gag_lock = bool(page.get("gag_lock", true))
 	_run = bool(page.get("run", false))
+	_diagonal = bool(page.get("diagonal", true))
 	_cog_cards = bool(page.get("cog_cards", true))
 	_handheld = bool(page.get("handheld", false))
 	_progress = clampi(int(page.get("progress", 0)), 0, count() - 1)
@@ -396,6 +414,7 @@ static func _write() -> void:
 		"gag_tips": _tips,
 		"gag_lock": _gag_lock,
 		"run": _run,
+		"diagonal": _diagonal,
 		"cog_cards": _cog_cards,
 		"handheld": _handheld,
 		"progress": _progress,

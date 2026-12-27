@@ -3,7 +3,7 @@ extends Node
 ## The street copy of a battle. The server decides the round. This shows the
 ## face-off, the gag each toon picked, and then plays the movie.
 
-const REACH := 6.0
+const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
 const SUIT_SPEED := 4.8
 const JOIN_REACH := 20.0
@@ -101,6 +101,9 @@ var _line_left := 0.0
 var _line_posted := 0.0
 var _line_age := 0.0
 var _ask_wait := 0.0
+## Where the toon was last frame, and whether that is known.
+var _stood := Vector3.ZERO
+var _stood_known := false
 var _saved_fov := -1.0
 var _reward_key := ""
 var _reward_token := 0
@@ -344,14 +347,18 @@ func _watch(rows: Array, delta: float) -> void:
 		if String(watching.get("state", "")) != "movie":
 			_banner.text = ""
 		_play(watching, delta)
-	_scan += delta
-	if _scan < 0.35:
-		return
-	_scan = 0.0
+	# A running toon crosses a whole Cog between two scans, so bumping into one
+	# is looked for on every frame.
 	var opening := _joinable(rows)
 	if opening.is_empty():
 		_try_start()
 	else:
+		_stood_known = false
+	_scan += delta
+	if _scan < 0.35:
+		return
+	_scan = 0.0
+	if not opening.is_empty():
 		_try_join(opening, false)
 
 
@@ -423,9 +430,13 @@ func _too_sad() -> bool:
 
 
 func _try_start() -> void:
+	var here := _point()
+	var from := _stood if _stood_known else here
+	_stood = here
+	_stood_known = true
 	if _cool > 0.0 or _ask_wait > 0.0 or _busy() or _too_sad():
 		return
-	var cog := _nearest_cog(REACH)
+	var cog := _touched_cog(from, here)
 	if cog == null:
 		return
 	var toon := _toon()
@@ -3368,13 +3379,19 @@ func _cell_cog(cell: int) -> Node:
 	return null
 
 
-func _nearest_cog(reach: float) -> Node:
+## DistributedSuit.enterWalk listens for the toon on the suit's own collision.
+func _touched_cog(from: Vector3, here: Vector3) -> Node:
 	var suits := get_parent().get_node_or_null("StreetSuits")
 	if suits == null:
 		return null
-	var here := _point()
+	var toon := _toon()
+	if toon == null:
+		return null
+	# A jump does not leave the road. Only a toon standing on the curb is safe.
+	var ground := Vector3(here.x, float(toon.call("battle_ground")), here.z)
+	var tall := float(toon.call("battle_tall"))
 	var best: Node = null
-	var best_dist := reach
+	var best_dist := INF
 	for child in suits.get_children():
 		if not child.has_method("on_lane") or not bool(child.call("on_lane")):
 			continue
@@ -3391,10 +3408,10 @@ func _nearest_cog(reach: float) -> Node:
 		# must not start a fight with a suit on the sidewalk below.
 		if absf(cog.global_position.y - here.y) > 8.0:
 			continue
-		if _on_sidewalk(here, cog.global_position.y):
+		if _on_sidewalk(ground, cog.global_position.y):
 			continue
 		var dist := Vector2(cog.global_position.x - here.x, cog.global_position.z - here.z).length()
-		if dist <= best_dist:
+		if dist < best_dist and _TOUCH.touches(cog, from, here, tall):
 			best = child
 			best_dist = dist
 	return best

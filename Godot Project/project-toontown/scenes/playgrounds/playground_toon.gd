@@ -11,6 +11,7 @@ const _FIREWORKS := preload("res://scenes/effects/firework_show.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _WALK_FEEL := preload("res://scenes/playgrounds/walk_feel.gd")
 const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
@@ -115,6 +116,8 @@ const REVERSE_SPEED := 10.0
 const RUN_BOOST := 1.25
 const _RUN_NOTE_SECONDS := 1.2
 const TURN_SPEED := 100.0
+## The slowest a barely tilted stick walks, as a share of the full speed.
+const STICK_CREEP := 0.35
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const GRAVITY := 64.348
 ## Estate.startAprilFoolsControls. The walker is 32.174 * 2. April Toons and
@@ -205,9 +208,14 @@ const _CAM_DIST_MIN := 0.38
 const _CAM_DIST_MAX := 2.1
 
 var _body: CharacterBody3D
+var _ground_y := 0.0
 var _player: ToonActor
 var _cog_suit: StreetCog
 var _shown_heading := 0.0
+var _gliding := false
+var _gait_speed := 0.0
+var _gait_turning := false
+var _gait_jumping := false
 var _camera: Camera3D
 var _nametags: Nametags
 var _margins: Node
@@ -351,7 +359,6 @@ var _cam_yaw := 0.0
 # lifts the view smoothly instead of popping it up a few inches at a time.
 var _cam_feet_y := NAN
 var _cam_tick := 0
-var _cam_frame := 0
 # Remembered results of searches through the whole place for docks and
 # fishermen. Searching every physics step cost about 10 ms a step.
 var _scan_cache := {}
@@ -365,6 +372,7 @@ var _self_hidden := false
 var _self_tick := 0
 var _door_cam := false
 var _cam_steering := false
+var _feel := _WALK_FEEL.new()
 var _right_yaw := 0.0
 var _running := false
 var _reversing := false
@@ -750,6 +758,7 @@ func _keep_quests() -> void:
 
 func _process(delta: float) -> void:
 	_show_self()
+	_glide(delta)
 	_follow_disguise(delta)
 	if not _active or _player == null:
 		return
@@ -859,7 +868,15 @@ func _physics_process(delta: float) -> void:
 	if not _active or _locked:
 		_leave_water()
 		return
+	# Doors and tunnels measure from where the toon really is.
+	if _player != null:
+		_player.position = Vector3.ZERO
+	var stood := _body.position if _body != null else Vector3.ZERO
+	var faced := _shown_heading
+	_ride_flower()
 	_walk(delta)
+	if _body != null:
+		_feel.stepped(_body.position - stood, _shown_heading - faced)
 	if _is_sad():
 		return
 	_try_tunnel()
@@ -1263,6 +1280,21 @@ func battle_point() -> Vector3:
 	if _body == null:
 		return Vector3.ZERO
 	return _body.global_position
+
+
+## The height of the floor the toon stands on, or last stood on while it is in
+## the air.
+func battle_ground() -> float:
+	if _body != null and _body.is_on_floor():
+		return _body.global_position.y
+	return _ground_y
+
+
+## How tall the toon is to a Cog walking into it.
+func battle_tall() -> float:
+	var solid := _body.get_node_or_null("BodyCapsule") as CollisionShape3D if _body != null else null
+	var shape := solid.shape as CapsuleShape3D if solid != null else null
+	return shape.height if shape != null else 3.0
 
 
 func battle_name() -> String:
@@ -4742,6 +4774,7 @@ func _spawn(underground: bool) -> void:
 	_player.set_locomotion(0.0, false, false, 0.0)
 	_player.set_meta("av", ToonRoster.avatar_id())
 	_player.footsteps = true
+	_player.paced = true
 	_face(_player, _heading)
 	_add_capsule()
 	_camera = Camera3D.new()
@@ -4955,6 +4988,25 @@ func _suit_chain_scale(joint: Node3D, suit: Node) -> float:
 	return scale
 
 
+## The walk runs 60 times a second. Draw the toon and play its legs on every
+## frame, on the way from the last step to this one.
+func _glide(delta: float) -> void:
+	if _player == null:
+		return
+	if not _feel.walking() or not _active or _locked or _battle_hold or _portaling or _filming or _squish_left > 0.0:
+		if _gliding:
+			_gliding = false
+			_feel.settle()
+			_player.position = Vector3.ZERO
+		return
+	_gliding = true
+	_player.position = _feel.moved_behind()
+	var facing := _shown_heading
+	_face(_player, facing + _feel.faced_behind())
+	_shown_heading = facing
+	_player.set_locomotion(_gait_speed, _gait_turning, _gait_jumping, delta)
+
+
 func _follow_disguise(delta: float) -> void:
 	if _cog_suit == null or not is_instance_valid(_cog_suit) or _body == null or _player == null:
 		return
@@ -4964,8 +5016,8 @@ func _follow_disguise(delta: float) -> void:
 		if show != null and show.has_method("holds_camera") and bool(show.call("holds_camera")):
 			return
 	# The suit rides the body. look_at was flipping it against the walk cycle.
-	_cog_suit.position = Vector3.ZERO
-	_cog_suit.rotation = Vector3(0.0, deg_to_rad(_shown_heading), 0.0)
+	_cog_suit.position = _player.position
+	_cog_suit.rotation = Vector3(0.0, deg_to_rad(_shown_heading + _feel.faced_behind()), 0.0)
 	var stepping := absf(_player.gait_speed) > 0.5 or _player.gait_turning
 	_cog_suit.play_step(stepping, delta)
 
@@ -5427,9 +5479,24 @@ func _fall_gravity() -> float:
 	return GRAVITY
 
 
+## The big flower in the Daisy Gardens maze takes a toon standing on it along.
+## Only the place changes. Turning the view as well makes people dizzy.
+func _ride_flower() -> void:
+	if _body == null or not _body.is_on_floor():
+		return
+	var flower := get_parent().get_node_or_null("DaisyFlower")
+	if flower == null:
+		return
+	for index: int in _body.get_slide_collision_count():
+		if bool(flower.call("is_petals", _body.get_slide_collision(index).get_collider())):
+			_body.global_position += flower.call("carried", _body.global_position) as Vector3
+			return
+
+
 func _walk(delta: float) -> void:
 	if _player == null or _body == null:
 		return
+	_feel.begin()
 	var forward_held := _KEYS.held("forward")
 	var back_held := _KEYS.held("back")
 	var left_held := _KEYS.held("left")
@@ -5456,10 +5523,17 @@ func _walk(delta: float) -> void:
 	var turn := 0.0
 	if strafe == 0.0:
 		if left_held:
-			turn += 1.0
+			turn += _KEYS.amount("left")
 		if right_held:
-			turn -= 1.0
-	_heading += turn * TURN_SPEED * delta
+			turn -= _KEYS.amount("right")
+	# A side key with forward or back walks on the slant and leaves the camera
+	# where it is. Letting go of forward or back goes back to turning.
+	var slant := 0.0
+	if strafe == 0.0 and forward_held != back_held and left_held != right_held and _UI_SETTINGS.diagonal_on():
+		if _KEYS.pressed("left" if left_held else "right"):
+			slant = _feel.slant(1.0 if left_held else -1.0, forward_held)
+			turn = 0.0
+	_heading += _feel.turn(turn * TURN_SPEED, delta)
 	var speed := 0.0
 	var turning := turn != 0.0
 	var running := forward_held and not back_held
@@ -5471,34 +5545,40 @@ func _walk(delta: float) -> void:
 	_running = running
 	_reversing = reversing
 	var move_heading := _heading
-	var face_heading := _heading
+	var side_step := 0.0
 	if strafe != 0.0:
-		move_heading = _heading + _cam_yaw + 90.0 * strafe
-		face_heading = move_heading
+		side_step = _cam_yaw + 90.0 * strafe
+		move_heading = _heading + side_step
 		speed = FORWARD_SPEED
 	elif running:
 		speed = FORWARD_SPEED
 	elif reversing:
 		speed = -REVERSE_SPEED
+	if slant != 0.0:
+		side_step = slant
+		move_heading = _heading + slant
+	speed *= lerpf(STICK_CREEP, 1.0, _KEYS.stride())
 	if speed > 0.0 and _UI_SETTINGS.run_on() and not _is_sad():
 		speed *= RUN_BOOST
 	speed *= MagicWords.run_scale()
 	var forward := _forward(move_heading)
-	_body.velocity.x = forward.x * speed
-	_body.velocity.z = forward.z * speed
 	var on_floor := _body.is_on_floor()
+	var ground := _feel.move(Vector2(forward.x, forward.z) * speed, on_floor, delta)
+	_body.velocity.x = ground.x
+	_body.velocity.z = ground.y
 	var jumped := false
 	var impact := _body.velocity.y
 	if on_floor:
 		if _jump_lock > 0.0:
 			_jump_lock = maxf(_jump_lock - delta, 0.0)
-		if _cog_suit == null and not _is_sad() and not _player.holding_book() and not _group_hold and _KEYS.held("jump") and _jump_lock <= 0.0:
-			_body.velocity.y = JUMP_FORCE
-			jumped = true
-			_jumping = true
-		else:
-			_body.velocity.y = -2.0
-			_jumping = false
+	var may_jump := _cog_suit == null and not _is_sad() and not _player.holding_book() and not _group_hold
+	if _feel.wants_jump(_KEYS.held("jump"), may_jump, on_floor, _jump_lock > 0.0, _jumping, delta):
+		_body.velocity.y = JUMP_FORCE
+		jumped = true
+		_jumping = true
+	elif on_floor:
+		_body.velocity.y = -2.0
+		_jumping = false
 	else:
 		_body.velocity.y -= _fall_gravity() * delta
 		impact = _body.velocity.y
@@ -5507,6 +5587,8 @@ func _walk(delta: float) -> void:
 	_body.floor_snap_length = 0.0 if _body.velocity.y > 0.0 else 0.6
 	_body.move_and_slide()
 	_catch_dock()
+	if _body.is_on_floor():
+		_ground_y = _body.global_position.y
 	# The pond bed sits lower than a high spawn. Standing there, or jumping
 	# in the water, is not a fall out of the world. Only a real drop with no
 	# floor sends the toon home.
@@ -5520,6 +5602,7 @@ func _walk(delta: float) -> void:
 		_body.velocity = Vector3.ZERO
 		_body.position = _home
 		_heading = _home_heading
+		_feel.stop()
 		_jumping = false
 	elif not on_floor and _body.is_on_floor() and not jumped:
 		_jumping = false
@@ -5528,12 +5611,15 @@ func _walk(delta: float) -> void:
 			_jump_lock = HARD_LOCK
 		elif impact < -5.0:
 			_jump_lock = JUMP_LOCK
-	_face(_player, face_heading)
+			_player.soft_land()
+	_face(_player, _heading + _feel.face(side_step, delta))
 	_player.set_sad(_is_sad())
 	_player.set_swimming(_player.under_water())
-	_player.set_locomotion(speed, turning, _jumping or jumped, delta)
+	_gait_speed = speed
+	_gait_turning = turning
+	_gait_jumping = _jumping or jumped
 	if _remotes != null:
-		_remotes.note(face_heading, speed, turning, _jumping or jumped, not _player.visible)
+		_remotes.note(_heading + side_step, speed, turning, _jumping or jumped, not _player.visible)
 
 
 func _place_mailbox() -> void:
@@ -5693,21 +5779,16 @@ func _place_camera() -> void:
 	var now := Time.get_ticks_usec()
 	var step := clampf(float(now - _cam_tick) / 1000000.0, 0.0, 0.1)
 	_cam_tick = now
-	# A walking toon only moves on a physics tick. Easing on every drawn frame
-	# slid the camera up a slope between those moves, so the toon and the name
-	# card shook. Ease once per tick and all three move together.
-	var frame := Engine.get_physics_frames()
-	var ticks := clampi(frame - _cam_frame, 0, 6)
-	_cam_frame = frame
-	if _active and not _locked and not _portaling and not _filming:
-		step = float(ticks) / float(Engine.physics_ticks_per_second)
+	# The toon glides between physics steps, so the camera can ease on every
+	# drawn frame and the toon, the camera and the name card move together.
 	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
 		# A teleport, a new place or a long fall: no easing.
 		_cam_feet_y = feet.y
 	else:
 		_cam_feet_y = lerpf(_cam_feet_y, feet.y, 1.0 - exp(-12.0 * step))
 	feet.y = _cam_feet_y
-	var orbit := _heading + _cam_yaw
+	var zoom := _feel.zoom(_cam_distance)
+	var orbit := _heading + _feel.turned_behind() + _cam_yaw + _feel.glide_yaw
 	var forward := _forward(orbit)
 	var target := feet + Vector3(0.0, _eye_height, 0.0)
 	_cam_follow_frame = Engine.get_process_frames()
@@ -5720,8 +5801,8 @@ func _place_camera() -> void:
 	var flat := Vector2(spot.x, spot.y).length()
 	# A seat off to one side or in front swings the same orbit around.
 	forward = _forward(orbit + rad_to_deg(atan2(spot.x, -spot.y)))
-	var distance := spot.length() * _cam_distance
-	var pitch := clampf(deg_to_rad(_cam_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
+	var distance := spot.length() * zoom
+	var pitch := clampf(deg_to_rad(_cam_pitch + _feel.glide_pitch) + atan2(spot.z, flat), deg_to_rad(_CAM_PITCH_MIN), deg_to_rad(80.0))
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
 	_rise_over_maze(target, forward)
@@ -5793,7 +5874,7 @@ func _part_of_house(node: Node) -> bool:
 
 
 func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
-	var tilt := deg_to_rad(_cam_pitch)
+	var tilt := deg_to_rad(_cam_pitch + _feel.glide_pitch)
 	_camera.global_position = eyes + forward * _CAM_VIEWS[_CAM_EYES].y
 	_camera.look_at(_camera.global_position + forward * cos(tilt) - Vector3(0.0, sin(tilt), 0.0), Vector3.UP)
 	_camera.cull_mask &= ~_SELF_LAYER
@@ -5833,6 +5914,7 @@ func _move_self(node: Node, hidden: bool) -> void:
 
 func _set_cam_view(index: int) -> void:
 	_cam_view = posmod(index, _CAM_VIEWS.size())
+	_feel.snap_camera()
 	_cam_yaw = 0.0
 	_right_yaw = 0.0
 	_cam_pitch = _CAM_PITCH_HOME
@@ -5847,7 +5929,7 @@ func _tilt_camera(amount: float) -> void:
 
 
 func _stick_look(delta: float) -> void:
-	var look := _KEYS.look()
+	var look := _KEYS.look_eased()
 	if look.length_squared() < 0.0001:
 		return
 	var yaw := -look.x * 110.0 * delta
@@ -5856,6 +5938,7 @@ func _stick_look(delta: float) -> void:
 	if _KEYS.aim_held() and steering:
 		if not _cam_steering:
 			_heading += _cam_yaw
+			_feel.heading_jumped(_cam_yaw)
 			_cam_yaw = 0.0
 			_cam_steering = true
 		_heading += yaw
@@ -5874,6 +5957,7 @@ func _steer_camera(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		var pad := event as InputEventJoypadButton
 		if pad.pressed and pad.button_index == JOY_BUTTON_RIGHT_STICK:
+			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
 			_cam_pitch = _CAM_PITCH_HOME
@@ -5893,6 +5977,7 @@ func _steer_camera(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cam_distance = minf(_CAM_DIST_MAX, _cam_distance + 0.14)
 		elif button.button_index == MOUSE_BUTTON_MIDDLE:
+			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
 			_cam_pitch = _CAM_PITCH_HOME
@@ -5912,6 +5997,7 @@ func _steer_camera(event: InputEvent) -> void:
 			# Forward and back keep the camera behind the toon and follow the drag.
 			if not _cam_steering:
 				_heading += _cam_yaw
+				_feel.heading_jumped(_cam_yaw)
 				_cam_yaw = 0.0
 				_cam_steering = true
 			_heading += yaw
@@ -5927,6 +6013,7 @@ func _adopt_right_aim() -> void:
 	if absf(_right_yaw) < 0.01:
 		return
 	_heading += _right_yaw
+	_feel.heading_jumped(_right_yaw)
 	_cam_yaw -= _right_yaw
 	_right_yaw = 0.0
 

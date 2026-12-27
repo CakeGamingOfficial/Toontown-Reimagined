@@ -12,6 +12,8 @@ const _MOTION := preload("res://scenes/interiors/door_motion.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _WALK_FEEL := preload("res://scenes/playgrounds/walk_feel.gd")
+const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/tutorial_zone/audio/TC_SZ.ogg"
 const MUSIC_VOLUME := 0.8
@@ -27,6 +29,8 @@ const WELCOME := "Hey, you must be the new Toon in town! Use the MOVEMENT KEYS t
 const FORWARD_SPEED := 20.0
 const REVERSE_SPEED := 10.0
 const TURN_SPEED := 100.0
+## The slowest a barely tilted stick walks, as a share of the full speed.
+const STICK_CREEP := 0.35
 # GravityWalker default gravity, and OTPGlobals.ToonJumpForce. Control jumps.
 const GRAVITY := 64.348
 const JUMP_FORCE := 24.0
@@ -87,6 +91,12 @@ var _exit_cam := false
 var _exit_shot_pos := Vector3.ZERO
 var _exit_shot_look := Vector3.ZERO
 var _cam_steering := false
+var _feel := _WALK_FEEL.new()
+var _shown_heading := 0.0
+var _gliding := false
+var _gait_speed := 0.0
+var _gait_turning := false
+var _gait_jumping := false
 var _right_yaw := 0.0
 var _running := false
 var _reversing := false
@@ -145,6 +155,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	TOONTOWN_SKY.ensure(self, "tt")
+	_glide(delta)
 	if _cutscene or _locked or _fading or (_book != null and _book.is_open()):
 		_release_camera_mouse(true)
 	_show_shop_shell()
@@ -213,6 +224,7 @@ func _spawn_toons() -> void:
 		_body.position = START_POSITION + Vector3(0.0, 0.2, 0.0)
 		_player = _spawn(style, Vector3.ZERO, START_HEADING, _body)
 		_player.footsteps = true
+		_player.paced = true
 		_add_capsule()
 		_add_tag(_player, style.display_name(), "player")
 		_player.set_meta("av", ToonRoster.avatar_id())
@@ -433,6 +445,11 @@ func _add_floor_slab(faces: PackedVector3Array) -> void:
 func _walk(delta: float) -> void:
 	if _player == null or _body == null:
 		return
+	# Doors measure from where the toon really is.
+	_player.position = Vector3.ZERO
+	var stood := _body.position
+	var faced := _shown_heading
+	_feel.begin()
 	var forward_held := _KEYS.held("forward")
 	var back_held := _KEYS.held("back")
 	var left_held := _KEYS.held("left")
@@ -459,10 +476,17 @@ func _walk(delta: float) -> void:
 	var turn := 0.0
 	if strafe == 0.0:
 		if left_held:
-			turn += 1.0
+			turn += _KEYS.amount("left")
 		if right_held:
-			turn -= 1.0
-	_heading += turn * TURN_SPEED * delta
+			turn -= _KEYS.amount("right")
+	# A side key with forward or back walks on the slant and leaves the camera
+	# where it is. Letting go of forward or back goes back to turning.
+	var slant := 0.0
+	if strafe == 0.0 and forward_held != back_held and left_held != right_held and _UI_SETTINGS.diagonal_on():
+		if _KEYS.pressed("left" if left_held else "right"):
+			slant = _feel.slant(1.0 if left_held else -1.0, forward_held)
+			turn = 0.0
+	_heading += _feel.turn(turn * TURN_SPEED, delta)
 	var speed := 0.0
 	var turning := turn != 0.0
 	var running := forward_held and not back_held
@@ -474,32 +498,38 @@ func _walk(delta: float) -> void:
 	_running = running
 	_reversing = reversing
 	var move_heading := _heading
-	var face_heading := _heading
+	var side_step := 0.0
 	if strafe != 0.0:
-		move_heading = _heading + _cam_yaw + 90.0 * strafe
-		face_heading = move_heading
+		side_step = _cam_yaw + 90.0 * strafe
+		move_heading = _heading + side_step
 		speed = FORWARD_SPEED
 	elif running:
 		speed = FORWARD_SPEED
 	elif reversing:
 		speed = -REVERSE_SPEED
+	if slant != 0.0:
+		side_step = slant
+		move_heading = _heading + slant
+	speed *= lerpf(STICK_CREEP, 1.0, _KEYS.stride())
 	var forward := _forward(move_heading)
 	speed *= MagicWords.run_scale()
-	_body.velocity.x = forward.x * speed
-	_body.velocity.z = forward.z * speed
 	var on_floor := _body.is_on_floor()
+	var ground := _feel.move(Vector2(forward.x, forward.z) * speed, on_floor, delta)
+	_body.velocity.x = ground.x
+	_body.velocity.z = ground.y
 	var jumped := false
 	var impact := _body.velocity.y
 	if on_floor:
 		if _jump_lock > 0.0:
 			_jump_lock = maxf(_jump_lock - delta, 0.0)
-		if not _player.holding_book() and _KEYS.held("jump") and _jump_lock <= 0.0:
-			_body.velocity.y = JUMP_FORCE
-			jumped = true
-			_jumping = true
-		else:
-			_body.velocity.y = -2.0
-			_jumping = false
+	var may_jump := not _player.holding_book()
+	if _feel.wants_jump(_KEYS.held("jump"), may_jump, on_floor, _jump_lock > 0.0, _jumping, delta):
+		_body.velocity.y = JUMP_FORCE
+		jumped = true
+		_jumping = true
+	elif on_floor:
+		_body.velocity.y = -2.0
+		_jumping = false
 	else:
 		_body.velocity.y -= GRAVITY * delta
 		impact = _body.velocity.y
@@ -514,6 +544,7 @@ func _walk(delta: float) -> void:
 		_body.velocity = Vector3.ZERO
 		_body.position = _return_spot
 		_heading = _return_heading
+		_feel.stop()
 		_jumping = false
 	elif not on_floor and _body.is_on_floor() and not jumped:
 		_jumping = false
@@ -522,10 +553,33 @@ func _walk(delta: float) -> void:
 			_jump_lock = HARD_LOCK
 		elif impact < -5.0:
 			_jump_lock = JUMP_LOCK
-	_face(_player, face_heading)
-	_player.set_locomotion(speed, turning, _jumping or jumped, delta)
+			_player.soft_land()
+	_face(_player, _heading + _feel.face(side_step, delta))
+	_gait_speed = speed
+	_gait_turning = turning
+	_gait_jumping = _jumping or jumped
+	_feel.stepped(_body.position - stood, _shown_heading - faced)
 	if _remotes != null:
-		_remotes.note(face_heading, speed, turning, _jumping or jumped, not _player.visible)
+		_remotes.note(_heading + side_step, speed, turning, _jumping or jumped, not _player.visible)
+
+
+## The walk runs 60 times a second. Draw the toon and play its legs on every
+## frame, on the way from the last step to this one.
+func _glide(delta: float) -> void:
+	if _player == null:
+		return
+	if not _feel.walking() or _locked or _door_stopped:
+		if _gliding:
+			_gliding = false
+			_feel.settle()
+			_player.position = Vector3.ZERO
+		return
+	_gliding = true
+	_player.position = _feel.moved_behind()
+	var facing := _shown_heading
+	_face(_player, facing + _feel.faced_behind())
+	_shown_heading = facing
+	_player.set_locomotion(_gait_speed, _gait_turning, _gait_jumping, delta)
 
 
 func _place_camera() -> void:
@@ -535,16 +589,17 @@ func _place_camera() -> void:
 	var heading := START_HEADING
 	if _player:
 		feet = _player.global_position
-		heading = _heading
+		heading = _heading + _feel.turned_behind()
 	# Taken once from the toon's legs, torso, and head. A live head joint
 	# follows the idle and the jump, and that bob is what makes the camera sick.
 	# The resting camera sits at that height, the original distance behind.
 	var height := _eye_height
-	var orbit := heading + _cam_yaw
+	var zoom := _feel.zoom(_cam_distance)
+	var orbit := heading + _cam_yaw + _feel.glide_yaw
 	var forward := _forward(orbit)
 	var target := feet + Vector3(0.0, height, 0.0)
-	var distance := 9.0 * (height / 3.0) * _cam_distance
-	var pitch := deg_to_rad(_cam_pitch)
+	var distance := 9.0 * (height / 3.0) * zoom
+	var pitch := deg_to_rad(_cam_pitch + _feel.glide_pitch)
 	var horizontal := distance * cos(pitch)
 	var cam := target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
 	# Behind the toon here is the shop wall. Shorten that line until the camera
@@ -574,6 +629,8 @@ func _cache_eye_height() -> void:
 func _face(actor: Node3D, heading: float) -> void:
 	# show_style stands the Z-up parts up and adds a turn for Make a Toon.
 	# Replace that with the Panda heading. Positive H is a left turn.
+	if actor == _player:
+		_shown_heading = heading
 	var body_scale := actor.transform.basis.get_scale().x
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	upright = upright.rotated(Vector3.UP, deg_to_rad(heading))
@@ -583,7 +640,7 @@ func _face(actor: Node3D, heading: float) -> void:
 func _stick_look(delta: float) -> void:
 	if _cutscene or _locked or _fading or (_book != null and _book.is_open()):
 		return
-	var look := _KEYS.look()
+	var look := _KEYS.look_eased()
 	if look.length_squared() < 0.0001:
 		return
 	var yaw := -look.x * 110.0 * delta
@@ -592,6 +649,7 @@ func _stick_look(delta: float) -> void:
 	if _KEYS.aim_held() and steering:
 		if not _cam_steering:
 			_heading += _cam_yaw
+			_feel.heading_jumped(_cam_yaw)
 			_cam_yaw = 0.0
 			_cam_steering = true
 		_heading += yaw
@@ -610,6 +668,7 @@ func _steer_camera(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		var pad := event as InputEventJoypadButton
 		if pad.pressed and pad.button_index == JOY_BUTTON_RIGHT_STICK:
+			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
 			_cam_pitch = _CAM_PITCH_HOME
@@ -629,6 +688,7 @@ func _steer_camera(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cam_distance = minf(_CAM_DIST_MAX, _cam_distance + 0.14)
 		elif button.button_index == MOUSE_BUTTON_MIDDLE:
+			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
 			_cam_pitch = _CAM_PITCH_HOME
@@ -648,6 +708,7 @@ func _steer_camera(event: InputEvent) -> void:
 			# Forward and back keep the camera behind the toon and follow the drag.
 			if not _cam_steering:
 				_heading += _cam_yaw
+				_feel.heading_jumped(_cam_yaw)
 				_cam_yaw = 0.0
 				_cam_steering = true
 			_heading += yaw
@@ -663,6 +724,7 @@ func _adopt_right_aim() -> void:
 	if absf(_right_yaw) < 0.01:
 		return
 	_heading += _right_yaw
+	_feel.heading_jumped(_right_yaw)
 	_cam_yaw -= _right_yaw
 	_right_yaw = 0.0
 

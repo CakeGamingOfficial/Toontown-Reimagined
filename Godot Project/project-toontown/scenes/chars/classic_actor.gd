@@ -20,6 +20,7 @@ var _open_eyes: Array[MeshInstance3D] = []
 var _shut := false
 var _blink_at := 0
 
+const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
 const _LID_PARTS: Array[String] = ["eyesclose", "blink"]
 const _OPEN_PARTS: Array[String] = ["eyes", "eyesopen", "eyespupil", "pupil_left", "pupil_right"]
 
@@ -163,11 +164,11 @@ func _seat_pupils() -> void:
 		card.sorting_offset = 0.02
 
 
-## A whole body is too much to rebuild on every drawn frame, so each half step
-## of the 24 fps clip is built once and kept. The joints use the same half step.
+## A whole body is too much to rebuild on every drawn frame, so each frame of
+## the 24 fps clip is built once with the one after it, and kept. The mesh and
+## the joints slide between the two together.
 func _apply_pose(clips: Array, joints: Array, frame: int, following: int, fraction: float) -> void:
-	var half := 1 if fraction >= 0.5 else 0
-	var blend := 0.5 * float(half)
+	var blend := clampf(fraction, 0.0, 1.0)
 	for clip in clips:
 		var record: Dictionary = clip
 		var instance := record["instance"] as MeshInstance3D
@@ -175,12 +176,14 @@ func _apply_pose(clips: Array, joints: Array, frame: int, following: int, fracti
 			continue
 		var built: Dictionary = record["built"]
 		var still: bool = record["still"]
-		var key := 0 if still else frame * 2 + half
+		var key := 0 if still else frame * 10000 + following
 		if not built.has(key):
-			built[key] = _build_pose(record, 0 if still else frame, following, 0.0 if still else blend)
+			built[key] = _build_pose(record, 0 if still else frame, 0 if still else following)
 		var posed: ArrayMesh = built[key]
 		if posed != null and instance.mesh != posed:
 			instance.mesh = posed
+		if not still:
+			_POSE_MESH.slide(instance, blend)
 	for joint in joints:
 		var record: Dictionary = joint
 		var node := record["node"] as Node3D
@@ -199,23 +202,18 @@ func _apply_pose(clips: Array, joints: Array, frame: int, following: int, fracti
 		node.transform = posed_frame
 
 
-func _build_pose(record: Dictionary, frame: int, following: int, blend: float) -> ArrayMesh:
+func _build_pose(record: Dictionary, frame: int, following: int) -> ArrayMesh:
 	var original := record["original"] as Mesh
 	var surfaces: Array = record["surfaces"]
 	var posed := ArrayMesh.new()
+	if following != frame:
+		_POSE_MESH.prepare(posed)
 	for surface_index in surfaces.size():
 		var surface: Dictionary = surfaces[surface_index]
 		var frames: Array = surface["frames"]
 		if frames.is_empty():
 			continue
 		var positions: PackedVector3Array = frames[frame % frames.size()]
-		if blend > 0.001:
-			var nxt: PackedVector3Array = frames[following % frames.size()]
-			var mixed := PackedVector3Array()
-			mixed.resize(positions.size())
-			for index in positions.size():
-				mixed[index] = positions[index].lerp(nxt[index], blend)
-			positions = mixed
 		var uvs: PackedVector2Array = surface["uv"]
 		if positions.is_empty():
 			continue
@@ -225,7 +223,11 @@ func _build_pose(record: Dictionary, frame: int, following: int, blend: float) -
 		if uvs.size() == positions.size():
 			arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_NORMAL] = _face_normals(positions)
-		posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if following != frame:
+			var nxt: PackedVector3Array = frames[following % frames.size()]
+			_POSE_MESH.add(posed, arrays, nxt, _face_normals(nxt))
+		else:
+			posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if surface_index < original.get_surface_count():
 			posed.surface_set_material(posed.get_surface_count() - 1, original.surface_get_material(surface_index))
 	return posed if posed.get_surface_count() > 0 else null
@@ -275,15 +277,10 @@ func _read_bank(path: String) -> Dictionary:
 			var has_uv := file.get_8()
 			var uvs := PackedVector2Array()
 			if has_uv != 0:
-				uvs.resize(vertex_count)
-				for index in vertex_count:
-					uvs[index] = Vector2(file.get_float(), file.get_float())
+				uvs = file.get_buffer(vertex_count * 8).to_vector2_array()
 			var frames: Array = []
 			for _frame_index in frame_count:
-				var positions := PackedVector3Array()
-				positions.resize(vertex_count)
-				for index in vertex_count:
-					positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
+				var positions := file.get_buffer(vertex_count * 12).to_vector3_array()
 				frames.append(positions)
 			surfaces.append({"uv": uvs, "frames": frames})
 		if surfaces.is_empty():
@@ -310,10 +307,7 @@ func _read_bank(path: String) -> Dictionary:
 			bind_cells[cell] = file.get_float()
 		var frames: Array = []
 		for _frame_index in frame_count:
-			var cells := PackedFloat32Array()
-			cells.resize(16)
-			for cell in 16:
-				cells[cell] = file.get_float()
+			var cells := file.get_buffer(64).to_float32_array()
 			frames.append(_transform_from_panda(cells))
 		var joint := _find(self, joint_name) as Node3D
 		if joint != null and not frames.is_empty():

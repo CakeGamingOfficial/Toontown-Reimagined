@@ -8,6 +8,8 @@ const _DOOR := preload("res://scenes/interiors/shop_door.gd")
 const _PANELS := preload("res://scenes/interiors/house_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _THEME := preload("res://scenes/interiors/themed_room.gd")
+const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
 const _FARM := preload("res://scenes/interiors/farm_room.gd")
 const _ROOM := "res://assets/interiors/shops/shop_%d.glb"
 # ToonInterior.enter plays TownLoader.activityMusic. Daisy Gardens uses its
@@ -73,7 +75,10 @@ func _process(_delta: float) -> void:
 func _build_room() -> void:
 	# A Barnyard Boulevard shop borrows the door and markers of the room its row
 	# names, and farm_room.gd lays its own themed room around them.
-	var path := _ROOM % int(_DOOR.record(_DOOR.zone).get("room", _DOOR.zone))
+	# So does themed_room.gd for the playgrounds' Clothing Stores.
+	var clothing := _THEME.has_clothing(_DOOR.zone)
+	var plan := _THEME.CLOTHING_PLAN if clothing else int(_DOOR.record(_DOOR.zone).get("room", _DOOR.zone))
+	var path := _ROOM % plan
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Shop room missing for zone %d" % _DOOR.zone)
@@ -84,6 +89,11 @@ func _build_room() -> void:
 	var farm := _FARM.has_room(_DOOR.zone)
 	if farm:
 		_FARM.strip(geom)
+	elif clothing:
+		_FARM.strip(geom)
+		_THEME.dress_clothing(geom, _DOOR.zone)
+	elif _DOOR.zone == _LANDMARK.SCHOOL_HOUSE:
+		_LANDMARK.dress(geom as Node3D, "school")
 	add_child(geom)
 	if farm:
 		_FARM.build(self, _DOOR.zone, String(_DOOR.record(_DOOR.zone).get("title", "")))
