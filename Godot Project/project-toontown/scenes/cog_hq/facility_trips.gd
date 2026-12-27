@@ -548,6 +548,7 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"height": float(spec.get("height", 4.0)),
 		"skeleton": bool(spec.get("skeleton", false)),
 		"boss": int(spec.get("boss", 0)) == 1,
+		"outfit": String(spec.get("outfit", "")),
 		"revives": int(spec.get("revives", 0)),
 		"version": int(spec.get("version", 0)),
 		"titled": spec.has("size"),

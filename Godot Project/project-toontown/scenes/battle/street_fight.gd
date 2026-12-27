@@ -12,6 +12,7 @@ const JOIN_REACH := 20.0
 const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const BATTLE_VOLUME := 0.9
@@ -43,6 +44,7 @@ const _PUFF_LIFE := 0.5
 
 var _layer: CanvasLayer
 var _banner: Label
+var _saver_spoke := ""
 var _hud: BattleHud
 var _reward: RewardPanel
 var _menu: BattleMenu
@@ -984,6 +986,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_pose_local("", 0.0)
 		if state == "input":
 			_remember(fight, false)
+			_banner.text = _MINI.notice(fight) if _mine(fight) else ""
 	if state == "reward":
 		_banner.text = ""
 		# Each floor starts its seq over. The top floor's card is a different battle.
@@ -1105,6 +1108,9 @@ func _actor_for(peer: int) -> ToonActor:
 
 
 func _apply_beat(beat: Dictionary) -> void:
+	if String(beat.get("kind", "")) == "savings":
+		_apply_savings(beat)
+		return
 	var victims: Array = beat.get("victims", [])
 	if victims.is_empty():
 		_apply_one(beat)
@@ -1128,8 +1134,38 @@ func _apply_beat(beat: Dictionary) -> void:
 		_apply_one(row)
 
 
+## The coins fly from the Mint Supervisor to every Cog he heals.
+func _apply_savings(beat: Dictionary) -> void:
+	var boss := _cog_node(int(beat.get("cog", 0))) as Node3D
+	_shown["s:%d" % int(beat.get("cog", 0))] = 0
+	if boss == null:
+		return
+	_MINI.show_shield(boss, 0, 1)
+	var token := _show_gen
+	var from := boss.global_position + Vector3(0.0, _body_height(boss) * 0.6, 0.0)
+	var travel := _MINI.HEALED_AT - _MINI.SPENT_AT
+	for item: Dictionary in beat.get("healed", []):
+		var cog := _cog_node(int(item.get("cog", 0))) as Node3D
+		if cog == null:
+			continue
+		if cog != boss:
+			_MINI.throw_coins(self, from, cog.global_position + Vector3(0.0, _body_height(cog) * 0.6, 0.0), travel)
+		var land := create_tween()
+		land.tween_interval(travel)
+		land.tween_callback(func() -> void:
+			if token != _show_gen or not is_instance_valid(cog):
+				return
+			_shown["c:%d" % int(item.get("cog", 0))] = int(item.get("hp", 1))
+			if int(item.get("heal", 0)) > 0:
+				_float_hp(cog, "+%d" % int(item["heal"]), Color(0.0, 0.9, 0.0, 1.0))
+		)
+
+
 func _apply_one(beat: Dictionary) -> void:
 	var cog_id := int(beat.get("cog", 0))
+	if beat.has("coins") and bool(beat.get("hit", false)):
+		var coin_key := "s:%d" % cog_id
+		_shown[coin_key] = mini(int(_shown.get(coin_key, 0)), int(beat["coins"]))
 	if beat.has("cog_hp") and int(beat.get("cog_hp", -1)) >= 0 and cog_id != 0:
 		var next_hp := int(beat.get("cog_hp", 0))
 		var cog_key := "c:%d" % cog_id
@@ -1186,6 +1222,10 @@ func _show_number(beat: Dictionary) -> void:
 		color = Color(0.0, 0.9, 0.0, 1.0)
 	elif damage > 0:
 		text = "-%d" % damage
+		if int(beat.get("soaked", 0)) >= damage:
+			# The coins took all of it.
+			text += "\nCoins"
+			color = _MINI.GOLD
 	else:
 		return
 	var surge := String(beat.get("surge", ""))
@@ -1611,8 +1651,10 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 		var cog_key := "c:%d" % int(suit.get("id", 0))
 		if opening:
 			_shown[cog_key] = int(suit.get("was", suit.get("hp", 0)))
+			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
 		else:
 			_shown[cog_key] = int(suit.get("hp", 0))
+			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
 
 
 func _push_laff(toon_id: int) -> void:
@@ -1770,6 +1812,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if state != "movie" and not _movie_playing():
 				_show_prototypes(suit, cog)
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
+		_show_savings(fight, suit, cog as Node3D)
 
 
 ## A shrunk Cog stays small and a frozen one stays in its block. In the movie the
@@ -1781,6 +1824,23 @@ func _show_prototypes(suit: Dictionary, cog: Node) -> void:
 	if bool(suit.get("shrunk", false)):
 		body.scale = Vector3.ONE * StreetCog.full_size(suit)
 	_LAB.ice(body, int(suit.get("frozen", 0)) > 0 and int(suit.get("hp", 0)) > 0, clampf(float(suit.get("height", 6.0)), 4.0, 10.0))
+
+
+## His coins, and what he says about them when a round starts.
+func _show_savings(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
+	if cog == null or not suit.has("coins_max"):
+		return
+	_MINI.show_shield(cog, int(_shown.get("s:%d" % int(suit.get("id", 0)), 0)), int(suit["coins_max"]))
+	var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if String(fight.get("state", "")) != "input" or _saver_spoke == token:
+		return
+	_saver_spoke = token
+	var said := _MINI.line(suit, int(fight.get("round", 1)))
+	if said != "":
+		cog.set_meta("chat_line", said)
+		cog.set_meta("chat_until", Time.get_ticks_msec() + 5000)
+		if _mine(fight):
+			ToonSpeech.cog(said)
 
 
 ## A cog building hands the same ids to the cogs on a floor every time. Until
@@ -1851,6 +1911,8 @@ func _place_cog_cards(rows: Array) -> void:
 				title += " v2.0"
 			(card.get_node("Level") as Label).text = title
 			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
+			var coins := int(_shown.get("s:%d" % cog_id, 0))
+			(card.get_node("Coins") as Label).text = "+%d Coins" % coins if coins > 0 else ""
 			(card.get_node("Hp") as Label).visible = numbers
 			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
 			var ratio := clampf(float(hp) / float(maximum), 0.0, 1.0)
@@ -1945,6 +2007,14 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(hp_label, Color(0.08, 0.08, 0.1), 28, Color(1, 1, 1, 0.35), 1)
 	card.add_child(hp_label)
+	var coin_label := Label.new()
+	coin_label.name = "Coins"
+	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_label.position = Vector2(8, 82)
+	coin_label.size = Vector2(140, 24)
+	coin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ToonGui.style_label(coin_label, _MINI.GOLD, 18, Color(0.24, 0.14, 0.0), 5)
+	card.add_child(coin_label)
 	var tag := Label.new()
 	tag.name = "Target"
 	tag.text = "TARGET"

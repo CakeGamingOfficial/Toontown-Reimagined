@@ -8,6 +8,7 @@ extends Node
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -924,6 +925,7 @@ func _begin_input(fight: Dictionary) -> void:
 	fight["choices"] = []
 	fight["redo"] = []
 	fight["beats"] = []
+	_MINI.begin_round(fight)
 	fight["seq"] = int(fight.get("seq", 0)) + 1
 	_mark(fight)
 
@@ -947,6 +949,7 @@ func _resolve(fight: Dictionary) -> void:
 	for body_index in suits.size():
 		var body: Dictionary = suits[body_index]
 		body["was"] = int(body.get("hp", 0))
+		body["coins_was"] = int(body.get("coins", 0))
 		body.erase("killed_track")
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
 	# in this round still counts toward the cap.
@@ -1012,6 +1015,7 @@ func _resolve(fight: Dictionary) -> void:
 			fighter["frozen"] = int(fighter["frozen"]) - 1
 			continue
 		_suit_attack(fight, fighter, beats)
+	_MINI.end_round(fight, beats)
 	_age_lures(fight)
 	fight.erase("hits")
 	fight["beats"] = beats
@@ -1364,7 +1368,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		dealt += knockback_bonus(track, damage, woke)
 		var before_hp := int(suit.get("hp", 0))
 		_hurt_cog(suit, dealt, track)
-		var removed := maxi(before_hp - int(suit.get("hp", 0)), 0)
+		var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
 		if woke:
 			_clear_lure(suit)
 		var revived := _revive_suit(suit)
@@ -1446,7 +1450,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	suit["trap"] = {}
 	var before_hp := int(suit.get("hp", 0))
 	_hurt_cog(suit, damage, 1)
-	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0)
+	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
 	var revived := _revive_suit(suit)
 	if revived:
 		removed = 0
@@ -2287,7 +2291,7 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 	var clip := react
 	if clip == "auto":
 		clip = _react_for(track, hit)
-	return {
+	var beat := {
 		"text": _one_the(text),
 		"kind": "gag",
 		"track": track,
@@ -2299,6 +2303,10 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 		"cog_hp": int(cog.get("hp", -1)),
 		"react": clip,
 	}
+	if cog.has("coins"):
+		beat["coins"] = int(cog["coins"])
+		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
+	return beat
 
 
 func _react_for(track: int, hit: bool) -> String:
@@ -2386,6 +2394,8 @@ func _apply_combos(fight: Dictionary, beats: Array) -> void:
 		_hurt_cog(suit, bonus, int(beat.get("track", -1)))
 		var revived := _revive_suit(suit)
 		beat["combo"] = bonus
+		if suit.has("coins"):
+			beat["coins"] = int(suit["coins"])
 		if revived:
 			beat["cog_hp"] = 0
 			beat["revived"] = true
@@ -2404,7 +2414,7 @@ func _cog_named(fight: Dictionary, cog_id: int) -> Dictionary:
 
 func _hurt_cog(suit: Dictionary, damage: int, track := -1) -> void:
 	var before := int(suit.get("hp", 0))
-	suit["hp"] = maxi(before - maxi(damage, 0), 0)
+	suit["hp"] = maxi(before - maxi(_MINI.soak(suit, damage), 0), 0)
 	if before > 0 and int(suit.get("hp", 0)) <= 0 and track >= 0:
 		suit["killed_track"] = track
 
@@ -2509,6 +2519,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"dept": String(cog.get("dept", "c")),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"boss": bool(cog.get("boss", false)),
+		"outfit": String(cog.get("outfit", "")),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),
 		"titled": bool(cog.get("titled", cog.has("size"))),

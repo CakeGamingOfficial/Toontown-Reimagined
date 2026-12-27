@@ -61,6 +61,7 @@ const _FADE_FROM := 5.5
 const _FADE_FOR := 0.7
 ## What a v3.0 Cog says when it comes back for the last time.
 const _LASER_LINES: PackedStringArray = ["I've been told I'm very focused.", "You're looking a little light-headed.", "I'm down to the bare beams.", "Third time's the charm. For me."]
+const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _WAITER_BLAZER := "res://assets/cogs/cloth/waiter_blazer.png"
 const _WAITER_SLEEVE := "res://assets/cogs/cloth/waiter_sleeve.png"
 const _WAITER_LEG := "res://assets/cogs/cloth/waiter_leg.png"
@@ -197,6 +198,8 @@ var is_skelecog: bool:
 	get:
 		return bool(_source.get("skeleton", false))
 var _waiter := false
+## What the boss of a facility wears. See cog_outfits.gd.
+var _outfit := ""
 var _lose_bank: Dictionary = {}
 var _fight_time := 0.0
 var _take: Dictionary = {}
@@ -859,6 +862,7 @@ func finish_revive() -> void:
 	_revives = int(_source["revives"])
 	_laser = last
 	_waiter = false
+	_outfit = ""
 	if titled != "":
 		_source["name"] = titled
 	elif last:
@@ -1178,6 +1182,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	_version = int(cog.get("version", 0))
 	_laser = bool(cog.get("laser", false))
 	_waiter = bool(cog.get("waiter", false))
+	_outfit = String(cog.get("outfit", ""))
 	name = cog_name
 	_source = cog
 	set_meta("factory", true)
@@ -2123,8 +2128,9 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 func _dress_look(actor: Node) -> void:
 	if _laser:
 		_paint_laser(actor)
-	elif _waiter:
+	elif _waiter or _outfit != "":
 		_paint_waiter(actor)
+		_OUTFITS.add_pieces(actor as Node3D, _outfit, cog_code)
 
 
 func _paint_laser(node: Node) -> void:
@@ -2180,6 +2186,8 @@ func _paint_waiter(node: Node) -> void:
 
 
 func _waiter_texture(part: String) -> Texture2D:
+	if _outfit != "":
+		return _OUTFITS.cloth(_outfit, part)
 	var path := ""
 	match part:
 		"torso":

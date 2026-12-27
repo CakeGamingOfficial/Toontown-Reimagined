@@ -24,6 +24,7 @@ const LASER_SECONDS := 2.8
 const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
 const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -167,6 +168,8 @@ const _SHOTS: Dictionary = {
 	"suit_behind": {"rel": false, "x": 12.37, "y": 11.5, "z": 8.16, "flip": true},
 	"toon_group": {"rel": false, "x": 10.0, "y": 0.0, "z": 10.0},
 	"gadget_hit": {"rel": false, "x": 14.5, "y": 1.0, "z": 5.0, "look": 4.0, "along": 1.0},
+	# From the Toons' side, facing the whole row of Cogs.
+	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
 }
 
@@ -229,6 +232,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return FIRE_SECONDS
 	if kind == "prototype":
 		return _LAB.SECONDS
+	if kind == "savings":
+		return _MINI.SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1441,6 +1446,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _fire(actor, marks, still, contact)
 	elif kind == "prototype":
 		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
+	elif kind == "savings":
+		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
 		await _play_pet(lead, actor, still, contact)
 	elif kind == "run":
@@ -1527,6 +1534,23 @@ func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Calla
 		actor.end_action(clip)
 		actor.global_basis = face
 		actor.set_locomotion(0.0, false, false, 0.0)
+
+
+## The Mint Supervisor spends his coins. The battle throws them when this makes contact.
+func _savings(cog: Node3D, still: Callable, contact: Callable) -> void:
+	var gate := {}
+	if _live(cog):
+		cog.set_meta("chat_line", _MINI.spend_line())
+		cog.set_meta("chat_until", Time.get_ticks_msec() + int(_MINI.SECONDS * 1000.0))
+		ToonSpeech.cog(_MINI.spend_line())
+	await _run(_MINI.SECONDS, still, func(elapsed: float) -> void:
+		if _live(cog):
+			_react_one(cog, "magic1", elapsed)
+		_once("savings-count", elapsed, 0.3, "res://assets/audio/sfx/tick_counter.ogg")
+		_once("savings-heal", elapsed, _MINI.HEALED_AT, "AA_heal_happydance.ogg")
+		if elapsed >= _MINI.SPENT_AT and _latch(gate, "spent"):
+			contact.call()
+	)
 
 
 func _prototype_sparks(at: Vector3, ink: Color) -> void:
@@ -5213,6 +5237,10 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_aim_open = _PET_IN
 		_aim_open_name = "toon_group"
 		_aim_close_name = "toon_group"
+		return
+	if kind == "savings":
+		_assign_shot(true, "cog_row", "battle")
+		_assign_shot(false, "cog_row", "battle")
 		return
 	if kind == "prototype":
 		_aim_open = 1.6
