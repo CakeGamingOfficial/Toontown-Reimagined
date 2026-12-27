@@ -3346,12 +3346,13 @@ func _row_spots(cog: Node) -> Array:
 
 ## BattleBlocker.__handleToonEnter. Walking into the cell sphere starts that
 ## cell's battle. The sphere does not stop the toon.
-func touch_cell(cell: int) -> void:
-	if _TRIPS.kind_of(_street_slug()) != "mint":
+## An Office counts its rows from nought in every room, so it says which room.
+func touch_cell(cell: int, piece: int = -1) -> void:
+	if not _TRIPS.kind_of(_street_slug()) in ["mint", "office"]:
 		return
-	if _cool > 0.0 or _ask_wait > 0.0 or _busy():
+	if _cool > 0.0 or _ask_wait > 0.0 or _busy() or _too_sad():
 		return
-	var cog := _cell_cog(cell)
+	var cog := _cell_cog(cell, piece)
 	if cog == null:
 		return
 	var toon := _toon()
@@ -3362,12 +3363,14 @@ func touch_cell(cell: int) -> void:
 	_touch_cog(cog, hp)
 
 
-func _cell_cog(cell: int) -> Node:
+func _cell_cog(cell: int, piece: int = -1) -> Node:
 	var suits := get_parent().get_node_or_null("StreetSuits")
 	if suits == null:
 		return null
 	for child in suits.get_children():
 		if int(child.get_meta("cell", -1)) != cell:
+			continue
+		if piece >= 0 and int(child.get_meta("piece", -1)) != piece:
 			continue
 		if not child.has_method("on_lane") or not bool(child.call("on_lane")):
 			continue

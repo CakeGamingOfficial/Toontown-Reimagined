@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	_poll_movers(delta)
 	_poll_goons(toon, here, delta)
 	_poll_barrels(toon, here)
-	_poll_blockers()
+	_poll_blockers(here)
 
 
 ## The barrels that a row of Cogs is guarding.
@@ -150,7 +150,7 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 			_barrels.append({"node": node, "kind": kind, "spec": spec, "used": false, "track": track})
 		"battleBlocker":
 			if not _made_room:
-				_blockers.append(_make_blocker(node, piece_index, spec))
+				_blockers.append({"node": node, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "radius": float(spec.get("radius", 10.0)), "open": false})
 		"collisionSolid":
 			if node != null:
 				_solid(node, spec)
@@ -684,19 +684,21 @@ func _poll_barrels(toon: Node, here: Vector3) -> void:
 				break
 
 
-func _poll_blockers() -> void:
+## BattleBlocker's sphere is not a wall. Walking into it starts that row's battle.
+func _poll_blockers(here: Vector3) -> void:
 	var cogs := get_parent().get_node_or_null("StreetSuits")
+	var fight := get_parent().get_node_or_null("StreetFight")
 	if cogs == null or not cogs.has_method("cell_clear"):
 		return
 	for blocker in _blockers:
 		if bool(blocker["open"]):
 			continue
 		if not bool(cogs.call("cell_clear", int(blocker["piece"]), int(blocker["cell"]))):
+			var node := blocker["node"] as Node3D
+			if fight != null and node != null and node.is_visible_in_tree() and node.to_local(here).length() <= float(blocker["radius"]):
+				fight.call("touch_cell", int(blocker["cell"]), int(blocker["piece"]))
 			continue
 		blocker["open"] = true
-		var body: Node = blocker["body"]
-		if body != null:
-			body.queue_free()
 
 
 func _make_door(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
@@ -861,18 +863,6 @@ func _hide_named(node: Node, piece: String) -> void:
 			(node as Node3D).visible = false
 	for child in node.get_children():
 		_hide_named(child, piece)
-
-
-func _make_blocker(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
-	var body := StaticBody3D.new()
-	body.name = "BattleBlocker"
-	node.add_child(body)
-	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = float(spec.get("radius", 10.0))
-	shape.shape = sphere
-	body.add_child(shape)
-	return {"body": body, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false}
 
 
 func _solid(node: Node3D, spec: Dictionary) -> void:
