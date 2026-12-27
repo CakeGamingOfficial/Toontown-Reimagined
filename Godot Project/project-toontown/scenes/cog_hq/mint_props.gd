@@ -28,6 +28,7 @@ var _taken: Dictionary = {}
 var _stompers: Array[Dictionary] = []
 var _gears: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
+var _locks: Node
 var _crates: Array[Dictionary] = []
 var _belts: Array[Dictionary] = []
 var _platforms: Array[Dictionary] = []
@@ -116,6 +117,19 @@ func _read(found: Dictionary) -> void:
 		_take_named(found, hazards.get("crates", []), _crates, true)
 		_take_named(found, hazards.get("belts", []), _belts, false)
 		_take_platforms(found, hazards.get("platforms", []))
+	_take_cages()
+
+
+## The barrels that a row of Cogs is guarding.
+func _take_cages() -> void:
+	_locks = get_parent().get_node_or_null("MintFloor/MintLocks")
+	if _locks == null:
+		return
+	for row: Dictionary in _locks.get("barrels"):
+		var track := _LABEL.track_for(int(row["id"]), row["track"])
+		row["track"] = track
+		_LABEL.dress(row["root"], String(row["kind"]), track, int(row["level"]))
+		_barrels.append(row)
 
 
 func _take_stompers(found: Dictionary, rows: Variant) -> void:
@@ -431,6 +445,8 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 			continue
 		var key := int(item.get("id", 0))
 		if bool(_taken.get(key, false)):
+			continue
+		if item.has("cell") and not bool(_locks.call("is_clear", int(item["cell"]))):
 			continue
 		if body.global_position.distance_to(root.global_position) > 2.2:
 			continue

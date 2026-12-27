@@ -11368,13 +11368,12 @@
   },
   "6307": {
    "headline": "WANTED",
-   "caption": "12 Level 10+ Cogs",
+   "caption": "12 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 12,
-   "speech": "I need to defeat 12 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 12 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 14,
@@ -11386,7 +11385,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 12 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 12 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -11533,13 +11532,12 @@
   },
   "6321": {
    "headline": "WANTED",
-   "caption": "10 Level 10+ Cogs",
+   "caption": "10 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 10,
-   "speech": "I need to defeat 10 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 10 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 14,
@@ -11551,7 +11549,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 10 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 10 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -11561,13 +11559,12 @@
   },
   "6322": {
    "headline": "WANTED",
-   "caption": "8 Level 10+ Cogs",
+   "caption": "8 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 8,
-   "speech": "I need to defeat 8 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 8 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 14,
@@ -11579,7 +11576,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 8 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 8 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -14795,13 +14792,12 @@
   },
   "7256": {
    "headline": "WANTED",
-   "caption": "30 Level 10+ Cogs",
+   "caption": "30 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 30,
-   "speech": "I need to defeat 30 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 30 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 15,
@@ -14813,7 +14809,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 30 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 30 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -14823,13 +14819,12 @@
   },
   "7257": {
    "headline": "WANTED",
-   "caption": "25 Level 11+ Cogs",
+   "caption": "25 Cogs",
    "where": "In the Dollar Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 25,
-   "speech": "I need to defeat 25 Level 11+ Cogs in the Dollar Mint.",
-   "level": 11,
+   "speech": "I need to defeat 25 Cogs in the Dollar Mint.",
    "hood": 12600,
    "zone": 0,
    "tier": 15,
@@ -14841,7 +14836,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 25 Level 11+ Cogs in the Dollar Mint."
+    "I need to defeat 25 Cogs in the Dollar Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -15042,13 +15037,12 @@
   },
   "7268": {
    "headline": "WANTED",
-   "caption": "20 Level 11+ Cogs",
+   "caption": "20 Cogs",
    "where": "In the Dollar Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 20,
-   "speech": "I need to defeat 20 Level 11+ Cogs in the Dollar Mint.",
-   "level": 11,
+   "speech": "I need to defeat 20 Cogs in the Dollar Mint.",
    "hood": 12600,
    "zone": 0,
    "tier": 15,
@@ -15060,7 +15054,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 20 Level 11+ Cogs in the Dollar Mint."
+    "I need to defeat 20 Cogs in the Dollar Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -17189,13 +17183,12 @@
   },
   "8207": {
    "headline": "WANTED",
-   "caption": "60 Level 10+ Cogs",
+   "caption": "60 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 60,
-   "speech": "I need to defeat 60 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 60 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 16,
@@ -17207,7 +17200,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 60 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 60 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -17217,13 +17210,12 @@
   },
   "8208": {
    "headline": "WANTED",
-   "caption": "50 Level 11+ Cogs",
+   "caption": "50 Cogs",
    "where": "In the Dollar Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 50,
-   "speech": "I need to defeat 50 Level 11+ Cogs in the Dollar Mint.",
-   "level": 11,
+   "speech": "I need to defeat 50 Cogs in the Dollar Mint.",
    "hood": 12600,
    "zone": 0,
    "tier": 16,
@@ -17235,7 +17227,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 50 Level 11+ Cogs in the Dollar Mint."
+    "I need to defeat 50 Cogs in the Dollar Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -17245,13 +17237,12 @@
   },
   "8209": {
    "headline": "WANTED",
-   "caption": "40 Level 11+ Cogs",
+   "caption": "40 Cogs",
    "where": "In the Bullion Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 40,
-   "speech": "I need to defeat 40 Level 11+ Cogs in the Bullion Mint.",
-   "level": 11,
+   "speech": "I need to defeat 40 Cogs in the Bullion Mint.",
    "hood": 12700,
    "zone": 0,
    "tier": 16,
@@ -17263,7 +17254,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 40 Level 11+ Cogs in the Bullion Mint."
+    "I need to defeat 40 Cogs in the Bullion Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -19556,13 +19547,12 @@
   },
   "9207": {
    "headline": "WANTED",
-   "caption": "200 Level 10+ Cogs",
+   "caption": "200 Cogs",
    "where": "In the Coin Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 200,
-   "speech": "I need to defeat 200 Level 10+ Cogs in the Coin Mint.",
-   "level": 10,
+   "speech": "I need to defeat 200 Cogs in the Coin Mint.",
    "hood": 12500,
    "zone": 0,
    "tier": 17,
@@ -19574,7 +19564,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 200 Level 10+ Cogs in the Coin Mint."
+    "I need to defeat 200 Cogs in the Coin Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -19584,13 +19574,12 @@
   },
   "9208": {
    "headline": "WANTED",
-   "caption": "150 Level 10+ Cogs",
+   "caption": "150 Cogs",
    "where": "In the Dollar Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 150,
-   "speech": "I need to defeat 150 Level 10+ Cogs in the Dollar Mint.",
-   "level": 10,
+   "speech": "I need to defeat 150 Cogs in the Dollar Mint.",
    "hood": 12600,
    "zone": 0,
    "tier": 17,
@@ -19602,7 +19591,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 150 Level 10+ Cogs in the Dollar Mint."
+    "I need to defeat 150 Cogs in the Dollar Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."
@@ -19612,13 +19601,12 @@
   },
   "9209": {
    "headline": "WANTED",
-   "caption": "100 Level 11+ Cogs",
+   "caption": "100 Cogs",
    "where": "In the Bullion Mint",
    "kind": "cog",
    "cog": "any",
    "goal": 100,
-   "speech": "I need to defeat 100 Level 11+ Cogs in the Bullion Mint.",
-   "level": 11,
+   "speech": "I need to defeat 100 Cogs in the Bullion Mint.",
    "hood": 12700,
    "zone": 0,
    "tier": 17,
@@ -19630,7 +19618,7 @@
    "final": "any",
    "next": 0,
    "lines": [
-    "I need to defeat 100 Level 11+ Cogs in the Bullion Mint."
+    "I need to defeat 100 Cogs in the Bullion Mint."
    ],
    "busy": [
     "Come back when you are finished with your ToonTask."

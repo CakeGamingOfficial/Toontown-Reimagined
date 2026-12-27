@@ -6,6 +6,7 @@ extends Node
 
 const _DATA := "res://assets/cog_hq/mint_data.json"
 const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
+const _LOCKS := preload("res://scenes/cog_hq/mint_locks.gd")
 const _RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
 
 static var _book: Dictionary = {}
@@ -128,6 +129,10 @@ func _ready() -> void:
 	set_meta("spawn", _vec(spawn) + Vector3(0.0, 0.2, 0.0))
 	set_meta("spawn_h", float(floor.get("spawn_h", 0.0)))
 	_collide(self)
+	var locks := _LOCKS.new()
+	locks.name = "MintLocks"
+	add_child(locks)
+	locks.build(floor, _pieces)
 	# DistributedMint.camEnterRoom starts on the entrance. Even room numbers
 	# show one piece either side, so the first hallway is already up.
 	_show(0)

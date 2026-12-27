@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## mint_parts.json comes from Claude outputs/facility-overhaul/tools/mint_parts.py.txt.
 
+const _REDESIGN := preload("res://scenes/cog_hq/mint_redesign.gd")
 const _PARTS := "res://assets/cog_hq/mint_parts.json"
 
 ## Floors 0 to 19 are the originals. Every number from here up is a made one.
@@ -69,7 +70,9 @@ static func make(mint: int, floor_num: int) -> Dictionary:
 			continue
 		var pieces := _join(dice, rooms)
 		if not pieces.is_empty():
-			return _furnish(pieces)
+			var made := _furnish(pieces)
+			_REDESIGN.set_levels(mint, floor_num, made["cogs"])
+			return made
 	return {}
 
 
@@ -201,8 +204,9 @@ static func _space(id: String, at: Transform3D) -> Array[AABB]:
 	return found
 
 
-static func _furnish(placed: Array[Dictionary]) -> Dictionary:
-	var floor := {"spawn": [0.0, 0.0, 9.0], "spawn_h": 0.0, "pieces": [], "cogs": [], "blockers": [], "props": [], "goons": []}
+## Put together the way it was, a floor has the original rooms and nothing is locked.
+static func _furnish(placed: Array[Dictionary], redesigned: bool = true) -> Dictionary:
+	var floor := {"spawn": [0.0, 0.0, 9.0], "spawn_h": 0.0, "pieces": [], "cogs": [], "blockers": [], "props": [], "goons": [], "locks": []}
 	var book: Dictionary = parts()["rooms"]
 	for index: int in placed.size():
 		var id := String(placed[index]["id"])
@@ -212,7 +216,9 @@ static func _furnish(placed: Array[Dictionary]) -> Dictionary:
 		if index > 0:
 			piece["frame"] = placed[index]["frame"]
 		(floor["pieces"] as Array).append(piece)
-		var room: Dictionary = book[id]
+		var room: Dictionary = _REDESIGN.room(id, book[id]) if redesigned else book[id]
+		if room.has("locks"):
+			(floor["locks"] as Array).append({"piece": index, "id": int(id), "rows": room["locks"]})
 		var turned := rad_to_deg(at.basis.get_euler().y)
 		for prop: Dictionary in room["props"]:
 			var thing := {"kind": prop["kind"]}
