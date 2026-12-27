@@ -76,10 +76,19 @@ const _GOLF_CAP: Dictionary = {
 	"tbc": [1.42, 6.0, 1.7, 0.72, 0.36],
 }
 const _PLAID := "res://assets/cogs/cloth/president_plaid.png"
-## Where the goggles sit: how far out and how high each eye is on the head joint, how far
-## forward the glass is, how big it is, and where the strap ends beside the ear.
+## Where each pair of goggles sits on the head joint: the middle of the face from side to
+## side, how high, how many degrees the face is turned, how far each eye is from the
+## middle, how big the glass is and how far forward. The last two are how far across the
+## strap may look for the head. Trial and Error has a pair for each head.
 const _GOGGLES: Dictionary = {
-	"mt": [0.325, 0.965, 1.0, 0.27, Vector3(0.84, 0.36, 0.965)],
+	"mt": [[0.0, 0.965, 0.0, 0.325, 0.27, 1.0, -9.0, 9.0]],
+	"rd": [[0.0, 0.514, 0.0, 0.275, 0.19, 0.78, -9.0, 9.0]],
+	"te": [[0.72, 0.6, 40.0, 0.255, 0.2, 0.62, 0.18, 9.0], [-0.53, 0.51, -30.0, 0.25, 0.2, 0.75, -9.0, 0.25]],
+	"tk": [[0.0, 0.84, 0.0, 0.285, 0.215, 0.87, -9.0, 9.0]],
+}
+## The Mastermind's strap stops at the plates on his ears.
+const _STRAP_ENDS: Dictionary = {
+	"mt": Vector3(0.84, 0.36, 0.965),
 }
 const RUBBER := Color(0.3, 0.82, 0.78)
 const HAT_YELLOW := Color(1.0, 0.8, 0.08)
@@ -197,12 +206,21 @@ static func _add_goggles(actor: Node3D, code: String) -> void:
 	var head := actor.find_child("joint_head", true, false) as Node3D
 	if head == null or not _GOGGLES.has(code) or head.has_node("OutfitGoggles"):
 		return
-	var at: Array = _GOGGLES[code]
-	var size := float(at[3])
-	var ear: Vector3 = at[4]
+	var shape := _triangles(head, head)
 	var goggles := Node3D.new()
 	goggles.name = "OutfitGoggles"
 	head.add_child(goggles)
+	for pair: Array in _GOGGLES[code]:
+		_goggle_pair(goggles, shape, pair, _STRAP_ENDS.get(code, Vector3.ZERO))
+
+
+static func _goggle_pair(goggles: Node3D, shape: PackedVector3Array, at: Array, ear: Vector3) -> void:
+	var size := float(at[4])
+	var gap := float(at[3])
+	var face := Node3D.new()
+	face.position = Vector3(float(at[0]), 0.0, float(at[1]))
+	face.rotation.z = -deg_to_rad(float(at[2]))
+	goggles.add_child(face)
 	var frame := _paint(Color(0.93, 0.66, 0.2))
 	var rubber := _paint(Color(0.13, 0.13, 0.16))
 	var glass := StandardMaterial3D.new()
@@ -215,8 +233,8 @@ static func _add_goggles(actor: Node3D, code: String) -> void:
 	shine.albedo_color = Color(1.0, 1.0, 1.0, 0.7)
 	for side: float in [-1.0, 1.0]:
 		var eye := Node3D.new()
-		eye.position = Vector3(float(at[0]) * side, float(at[2]), float(at[1]))
-		goggles.add_child(eye)
+		eye.position = Vector3(gap * side, float(at[5]), 0.0)
+		face.add_child(eye)
 		_ring_part(eye, size, size + 0.07, 0.0, frame)
 		# A soft cup runs from the frame back to the face.
 		var cup := CylinderMesh.new()
@@ -244,8 +262,10 @@ static func _add_goggles(actor: Node3D, code: String) -> void:
 			card.position = Vector3(size * (0.42 - 0.24 * float(streak)), 0.012, size * 0.34)
 			card.rotation.y = 0.7
 			eye.add_child(card)
+		if ear == Vector3.ZERO:
+			continue
 		# The strap goes from the frame to the ear.
-		var from := Vector3(side * (float(at[0]) + size * 0.95), float(at[2]) - 0.14, float(at[1]))
+		var from := Vector3(side * (gap + size * 0.95), float(at[5]) - 0.14, float(at[1]))
 		var to := Vector3(ear.x * side, ear.y, ear.z)
 		var strap := SurfaceTool.new()
 		strap.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -254,11 +274,47 @@ static func _add_goggles(actor: Node3D, code: String) -> void:
 		_part(goggles, strap, rubber)
 	var bridge := MeshInstance3D.new()
 	var bar := BoxMesh.new()
-	bar.size = Vector3(maxf(float(at[0]) * 2.0 - size * 2.0, 0.05), 0.09, 0.1)
+	bar.size = Vector3(maxf(gap * 2.0 - size * 2.0, 0.05), 0.09, 0.1)
 	bar.material = frame
 	bridge.mesh = bar
-	bridge.position = Vector3(0.0, float(at[2]) + 0.03, float(at[1]) + size * 0.3)
-	goggles.add_child(bridge)
+	bridge.position = Vector3(0.0, float(at[5]) + 0.03, size * 0.3)
+	face.add_child(bridge)
+	if ear == Vector3.ZERO:
+		_strap_round(goggles, face, shape, at, rubber)
+
+
+## The strap goes round the back of the head, from one side of the frame to the other.
+static func _strap_round(goggles: Node3D, face: Node3D, shape: PackedVector3Array, at: Array, paint: Material) -> void:
+	var high := float(at[1])
+	var flat := PackedVector2Array()
+	for index: int in range(0, shape.size(), 3):
+		for edge: int in 3:
+			var from := shape[index + edge]
+			var to := shape[index + (edge + 1) % 3]
+			if (from.z - high) * (to.z - high) < 0.0:
+				var met := from.lerp(to, (high - from.z) / (to.z - from.z))
+				if met.x > float(at[6]) and met.x < float(at[7]):
+					flat.append(Vector2(met.x, met.y))
+	if flat.size() < 3:
+		return
+	var wide := float(at[3]) + float(at[4])
+	for side: float in [-1.0, 1.0]:
+		var join := face.transform * Vector3(wide * side, float(at[5]) - 0.2, 0.0)
+		flat.append(Vector2(join.x, join.y))
+	var ring := _round_off(Geometry2D.convex_hull(flat))
+	var into := face.transform.affine_inverse()
+	var strap := SurfaceTool.new()
+	strap.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := Vector3(0.0, 0.0, 0.07)
+	for index: int in ring.size():
+		var a := Vector3(ring[index].x, ring[index].y, high)
+		var b := Vector3(ring[(index + 1) % ring.size()].x, ring[(index + 1) % ring.size()].y, high)
+		var middle := into * ((a + b) * 0.5)
+		# Nothing crosses the glass.
+		if middle.y > 0.0 and absf(middle.x) < wide * 0.94:
+			continue
+		_four(strap, a - half, b - half, b + half, a + half)
+	_part(goggles, strap, paint)
 
 
 static func _ring_part(host: Node3D, inner: float, outer: float, high: float, paint: Material) -> void:

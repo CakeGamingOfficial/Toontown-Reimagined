@@ -38,12 +38,12 @@ const _PUSHED: Array[int] = [4, 4, 8, 4]
 ## Only met at the end of the Test Chamber, so it is not in the Cog list: nothing
 ## that picks from the list can put it on a street or in an invasion.
 const _MASTERMIND := {"code": "mt", "name": "The Mastermind", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
-## Which Cog the boss of each place is, their own name, and how much too big they are.
+## Which Cog the boss of each place is, the title they go by, and how much too big they are.
 const _BOSSES: Array[Dictionary] = [
-	{"code": "rd", "name": "Head Drafter", "size": 2.0},
-	{"code": "te", "name": "Works Manager", "size": 2.3},
+	{"code": "rd", "name": "Lab Warden", "size": 2.0},
+	{"code": "te", "name": "Lab Warden", "size": 2.3},
 	{"code": "mt", "name": "The Mastermind", "size": 1.75},
-	{"code": "tk", "name": "Head of Ideas", "size": 1.8},
+	{"code": "tk", "name": "Lab Warden", "size": 1.8},
 ]
 
 
@@ -78,7 +78,7 @@ static func roll(toons: int, which: int = 0) -> Array:
 			var suit := _suit(pick, _SCALE.level(level, toons), plan, cell, leader if boss else {})
 			if boss or [cell, index] in _THIRD[clampi(which, 0, _THIRD.size() - 1)]:
 				StreetSuits.dress_v3(suit)
-			if boss and which == _TUBE_PLACE:
+			if boss:
 				suit["outfit"] = preload("res://scenes/cogs/cog_outfits.gd").WARDEN
 			made.append({"do_id": 0, "phase": 1, "position": [0.0, 0.0, 0.0], "yaw": 0.0, "cog": suit})
 	if which == _TUBE_PLACE:

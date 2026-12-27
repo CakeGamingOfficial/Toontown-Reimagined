@@ -173,7 +173,7 @@ const _SHOTS: Dictionary = {
 	# Far enough back for the Club President, his ball and the Cog it lands on.
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
 	# The Mastermind is twice as tall as the Cogs he upgrades.
-	"bench": {"rel": false, "x": -3.0, "y": -21.0, "z": 10.5, "look": 7.8, "along": 5.0},
+	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},

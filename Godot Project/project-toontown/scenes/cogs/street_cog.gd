@@ -233,7 +233,7 @@ static func full_size(cog: Dictionary) -> float:
 	var small := preload("res://scenes/battle/prototypes.gd").SHRUNK if bool(cog.get("shrunk", false)) else 1.0
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
 		return float(cog["scale"]) * float(cog.get("size", 1.0)) * small
-	# The Head Drafter is a Rough Draft drawn too big.
+	# The Blueprint Hall's Lab Warden is a Rough Draft drawn too big.
 	return float(cog.get("size", 1.0)) * small
 
 

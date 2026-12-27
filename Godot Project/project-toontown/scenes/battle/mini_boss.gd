@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The special move of each facility's boss. The server runs the rules on the
 ## fight's own Cog rows, so everyone sees the same numbers. The Mint Supervisor, the
-## Factory Foreman, the Office Clerk, the Club President and The Mastermind have one so far.
+## Factory Foreman, the Office Clerk, the Club President, The Mastermind and the Lab Wardens have one.
 ##
 ## Savings: he puts up a shield of coins, and hits use up the coins before his
 ## health. After two rounds he spends what is left to heal every Cog in his row, one
@@ -23,11 +23,10 @@ extends RefCounted
 ## only paid for once. A Cog that was fired stays gone. If he was lured or frozen that
 ## round he can't swing, and he keeps the ball for the next one.
 ##
-## Upgrade: The Mastermind picks a regular Cog and draws up plans for it. If it is still
+## Upgrade: The Mastermind or a Lab Warden picks a regular Cog and draws up plans for it. If it is still
 ## standing at the end of the next round, it becomes a v2.0 with the health it has left.
 ## Beating, luring or freezing that Cog stops the upgrade, and then he takes a round off.
-## While he is lured or frozen himself, the upgrade does not move on. It takes a Warden's
-## lab coat to know how, so any Protobot boss who is given one can do it.
+## While he is lured or frozen himself, the upgrade does not move on.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 ## The coins, as a share of his full health, for one to four Toons.
@@ -166,7 +165,7 @@ static func _build_plans(fight: Dictionary, beats: Array) -> void:
 	cog["revives"] = 1
 	warden["building"] = 0
 	beats.append({
-		"text": "%s upgraded the %s to v2.0." % [String(warden.get("name", "The Lab Warden")), String(cog.get("name", "Cog"))],
+		"text": ("The %s upgraded the %s to v2.0." % [String(warden.get("name", "Lab Warden")), String(cog.get("name", "Cog"))]).replace("The The ", "The "),
 		"banner": "Upgraded to v2.0! It has a second life!",
 		"kind": "upgraded",
 		"cog": int(warden.get("id", 0)),

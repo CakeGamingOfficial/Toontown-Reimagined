@@ -1,7 +1,7 @@
 extends "res://scenes/cog_hq/protobot_rooms.gd"
 
 ## Blueprint Hall, zone 14200: five rooms in a row, from the front desk to the
-## Head Drafter. A door lifts when the Cogs before it are beaten, or when a toon
+## Lab Warden. A door lifts when the Cogs before it are beaten, or when a toon
 ## walks up if there are none. Half of the place is still only a drawing: in the
 ## drafting room the crossed squares are built and the dashed ones are not.
 
@@ -9,7 +9,7 @@ const _PLAN := "res://assets/cog_hq/protobot/proto_hall.json"
 const _BUILT := preload("res://assets/cog_hq/protobot/proto_hall_solid.png")
 const _DRAWN := preload("res://assets/cog_hq/protobot/proto_hall_dash.png")
 const _STAMP_SFX := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
-const _NAMES: PackedStringArray = ["WAY OUT", "DRAFTING ROOM", "PRINT ROOM", "ARCHIVE", "HEAD DRAFTER"]
+const _NAMES: PackedStringArray = ["WAY OUT", "DRAFTING ROOM", "PRINT ROOM", "ARCHIVE", "LAB WARDEN"]
 const _BACKS: PackedStringArray = ["MIND THE GAPS", "NOW PRINTING", "QUIET PLEASE", "KNOCK FIRST"]
 const _COLS := 7
 const _ROWS := 7

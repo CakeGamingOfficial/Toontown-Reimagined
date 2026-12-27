@@ -2,7 +2,7 @@ extends "res://scenes/cog_hq/protobot_rooms.gd"
 
 ## The Concept Lab, zone 14600: five rooms where the Protobots are thought up, and
 ## most of the thoughts are terrible. Real storm clouds drift around the meeting
-## room, five bulbs have to be lit at once, and the Head of Ideas waits at the end.
+## room, five bulbs have to be lit at once, and the Lab Warden waits at the end.
 
 const _PLAN := "res://assets/cog_hq/protobot/proto_concept.json"
 const _DOT := preload("res://assets/battle/particles/soft-dot.png")
