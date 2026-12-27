@@ -7,6 +7,7 @@ extends RefCounted
 const SUPERVISOR := "supervisor"
 const FOREMAN := "foreman"
 const CLERK := "clerk"
+const PRESIDENT := "president"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -22,6 +23,10 @@ const _CLOTH: Dictionary = {
 	CLERK: {
 		"torso": "res://assets/cogs/cloth/clerk_shirt.png",
 		"arms": "res://assets/cogs/cloth/clerk_sleeve.png",
+	},
+	PRESIDENT: {
+		"torso": "res://assets/cogs/cloth/president_blazer.png",
+		"arms": "res://assets/cogs/cloth/president_sleeve.png",
 	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
@@ -56,6 +61,15 @@ const _HARD_HAT: Dictionary = {
 	"m": [1.56, 8.0, 0.42],
 	"mh": [1.37, 8.0, 0.46],
 }
+## Where the golf cap sits: how high its band is on the head joint, how many degrees it
+## leans back, how far the crown puffs out past the band, how tall it is and how long the
+## peak is. Only the tall body can swing a golf club, so only those heads have one.
+const _GOLF_CAP: Dictionary = {
+	"ym": [1.2, 8.0, 1.12, 0.62, 0.4],
+	"hh": [0.7, 6.0, 1.2, 0.42, 0.36],
+	"tbc": [1.42, 6.0, 1.7, 0.72, 0.36],
+}
+const _PLAID := "res://assets/cogs/cloth/president_plaid.png"
 const HAT_YELLOW := Color(1.0, 0.8, 0.08)
 
 
@@ -72,6 +86,9 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 		_add_hard_hat(actor, code)
 	if outfit == CLERK:
 		_add_stamp(actor)
+	if outfit == PRESIDENT:
+		_add_golf_cap(actor, code)
+		_add_glove(actor)
 	if outfit != SUPERVISOR:
 		return
 	var head := actor.find_child("joint_head", true, false) as Node3D
@@ -136,6 +153,93 @@ static func _solid(host: Node3D, shape: PrimitiveMesh, high: float, paint: Mater
 	piece.position.y = high
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(piece)
+
+
+## One white glove, on the hand that holds the club still. The two hands are separate
+## surfaces on the tall body, and the first is his left.
+static func _add_glove(actor: Node3D) -> void:
+	var hands := actor.find_child("hands", true, false) as MeshInstance3D
+	if hands == null or hands.mesh == null or hands.mesh.get_surface_count() < 2:
+		return
+	var glove := hands.get_surface_override_material(0) as ShaderMaterial
+	if glove != null and glove != hands.get_surface_override_material(1):
+		glove.set_shader_parameter("albedo_color", Color(1.0, 1.0, 1.0))
+
+
+static func _add_golf_cap(actor: Node3D, code: String) -> void:
+	var head := actor.find_child("joint_head", true, false) as Node3D
+	if head == null or not _GOLF_CAP.has(code) or head.has_node("OutfitCap"):
+		return
+	var at: Array = _GOLF_CAP[code]
+	head.add_child(_golf_cap(_triangles(head, head), float(at[0]), float(at[1]), float(at[2]), float(at[3]), float(at[4])))
+
+
+static func _golf_cap(head: PackedVector3Array, high: float, lean: float, puff: float, tall: float, peak: float) -> Node3D:
+	var up := Vector3(0.0, -sin(deg_to_rad(lean)), cos(deg_to_rad(lean)))
+	var ahead := Vector3(0.0, cos(deg_to_rad(lean)), sin(deg_to_rad(lean)))
+	var low := Vector2.INF
+	var top := -Vector2.INF
+	for index: int in range(0, head.size(), 3):
+		for edge: int in 3:
+			var from := head[index + edge] - Vector3(0.0, 0.0, high)
+			var to := head[index + (edge + 1) % 3] - Vector3(0.0, 0.0, high)
+			var one := from.dot(up)
+			var two := to.dot(up)
+			if one * two < 0.0:
+				var met := from.lerp(to, one / (one - two))
+				var flat := Vector2(met.x, met.dot(ahead))
+				low = low.min(flat)
+				top = top.max(flat)
+	var middle := (low + top) * 0.5
+	var half := (top - low) * 0.5 * 1.1 + Vector2.ONE * 0.03
+	var place := func(turn: float, out: float, lift: float) -> Vector3:
+		# The crown sags a little toward the peak.
+		var spot := middle + Vector2(sin(turn) * half.x, cos(turn) * half.y) * out + Vector2(0.0, lift * 0.18)
+		return Vector3(spot.x, 0.0, high) + ahead * spot.y + up * lift
+	var crown := SurfaceTool.new()
+	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var band := SurfaceTool.new()
+	band.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side: Array[Vector2] = [Vector2(1.0, 0.16), Vector2(puff, 0.3), Vector2(puff * 1.03, 0.46), Vector2(puff * 0.94, 0.66), Vector2(puff * 0.7, 0.86), Vector2(puff * 0.36, 0.97), Vector2(0.001, 1.0)]
+	var wide := maxf(half.x, half.y) * puff
+	var turns := 32
+	for index: int in turns:
+		var a := TAU * float(index) / float(turns)
+		var b := TAU * float(index + 1) / float(turns)
+		_four(band, place.call(a, 1.02, -0.02), place.call(b, 1.02, -0.02), place.call(b, 1.02, tall * 0.18), place.call(a, 1.02, tall * 0.18))
+		for step: int in side.size() - 1:
+			var spots: Array[Vector3] = [place.call(a, side[step].x, side[step].y * tall), place.call(b, side[step].x, side[step].y * tall), place.call(b, side[step + 1].x, side[step + 1].y * tall), place.call(a, side[step + 1].x, side[step + 1].y * tall)]
+			var facing := (spots[1] - spots[0]).cross(spots[3] - spots[0]).normalized()
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				var spot := spots[corner]
+				crown.set_normal(facing)
+				crown.set_uv(Vector2(0.5 + spot.x / wide * 0.46, clampf(0.5 - (spot.dot(ahead) - middle.y) / wide * 0.3 - (spot - Vector3(0.0, 0.0, high)).dot(up) * 0.25, 0.02, 0.98)))
+				crown.add_vertex(spot)
+		var reach_a := peak * maxf(cos(a), 0.0)
+		var reach_b := peak * maxf(cos(b), 0.0)
+		if reach_a > 0.0 or reach_b > 0.0:
+			var ends: Array[Vector3] = []
+			for pair: Array in [[a, reach_a], [b, reach_b]]:
+				var edge: Vector3 = place.call(float(pair[0]), 1.02, 0.03)
+				ends.append(edge)
+				ends.append(edge + ahead * float(pair[1]) * 1.25 + Vector3(sin(float(pair[0])) * float(pair[1]) * 0.35, 0.0, 0.0) - up * float(pair[1]) * 0.3)
+			_four(band, ends[0], ends[2], ends[3], ends[1])
+			_four(band, ends[1] - up * 0.05, ends[3] - up * 0.05, ends[3], ends[1])
+	var cap := Node3D.new()
+	cap.name = "OutfitCap"
+	_part(cap, crown, _paint(Color.WHITE, load(_PLAID) as Texture2D))
+	_part(cap, band, _paint(Color(0.15, 0.36, 0.25)))
+	var knob := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = tall * 0.17
+	ball.height = ball.radius * 2.0
+	ball.radial_segments = 14
+	ball.rings = 7
+	ball.material = _paint(Color(0.72, 0.15, 0.14))
+	knob.mesh = ball
+	knob.position = place.call(0.0, 0.0, tall * 1.08)
+	cap.add_child(knob)
+	return cap
 
 
 static func _add_hard_hat(actor: Node3D, code: String) -> void:

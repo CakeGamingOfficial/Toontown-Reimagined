@@ -954,6 +954,7 @@ func _resolve(fight: Dictionary) -> void:
 		var body: Dictionary = suits[body_index]
 		body["was"] = int(body.get("hp", 0))
 		body["coins_was"] = int(body.get("coins", 0))
+		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["overtime_was"] = bool(body.get("overtime", false))
 		body.erase("killed_track")
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
@@ -1136,6 +1137,7 @@ func _apply_reward(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 				continue
 			var removed := int(suit.get("hp", 0))
 			suit["hp"] = 0
+			suit["fired"] = true
 			var fired := _beat("%s fired a pink slip. The %s is defeated." % [who, String(suit.get("name", "cog"))], -5, -1, toon, suit, true, removed)
 			fired["kind"] = "fire"
 			beats.append(fired)
@@ -2456,7 +2458,7 @@ func _revive_suit(suit: Dictionary) -> bool:
 	suit.erase("killed_track")
 	suit["skeleton"] = true
 	# The boss of a building is still the boss.
-	if not bool(suit.get("titled", false)):
+	if not bool(suit.get("titled", false)) and not _MINI.is_president(suit):
 		suit["name"] = "Laser Skelecog" if again else "Skelecog"
 	return true
 

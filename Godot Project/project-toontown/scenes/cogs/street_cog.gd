@@ -838,6 +838,17 @@ func match_life(row: Dictionary) -> void:
 	remove_meta("risen")
 
 
+## The Club President used his Mulligan on this one. It gets up as it was before it fell.
+func stand_again(current: int, maximum: int) -> void:
+	_release_nametag()
+	_clear_lose()
+	_fight_key = ""
+	_add_nametag()
+	set_battle_hp(current, maximum)
+	var frames := maxi(int(_neutral.get("frames", 1)), 1)
+	_pose_clip(_neutral, 0, 1 % frames, 0.0)
+
+
 ## Suit.makeSkeleton after the lose. The v2.0 card comes off with the old suit.
 ## A v3.0 keeps its card, and the second time it comes back as light.
 func finish_revive() -> void:
@@ -852,8 +863,8 @@ func finish_revive() -> void:
 		worn = _egg_scale(standing)
 	if absf(worn - 1.0) > 0.001:
 		_source["scale"] = worn
-	# The boss of a building keeps its name.
-	var titled := str(_source.get("name", "")) if _source.has("size") else ""
+	# The boss of a building keeps its name, and so does the Club President.
+	var titled := str(_source.get("name", "")) if _source.has("size") or _outfit != "" else ""
 	if last:
 		StreetSuits.dress_laser(_source)
 	else:

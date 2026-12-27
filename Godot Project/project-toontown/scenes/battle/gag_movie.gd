@@ -170,6 +170,8 @@ const _SHOTS: Dictionary = {
 	"gadget_hit": {"rel": false, "x": 14.5, "y": 1.0, "z": 5.0, "look": 4.0, "along": 1.0},
 	# From the Toons' side, facing the whole row of Cogs.
 	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
+	# Far enough back for the Club President, his ball and the Cog it lands on.
+	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -238,6 +240,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _MINI.SECONDS
 	if kind == "denied":
 		return _MINI.DENY_SECONDS
+	if kind == "mulligan":
+		return _MINI.SWING_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1450,6 +1454,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _fire(actor, marks, still, contact)
 	elif kind == "prototype":
 		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
+	elif kind == "mulligan":
+		await _mulligan(lead, _first_cog(marks), still, contact)
 	elif kind == "denied":
 		await _denied(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
@@ -1585,6 +1591,54 @@ func _denied(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) 
 	)
 	if is_instance_valid(form):
 		form.queue_free()
+
+
+## The Club President tees off, and the Cog the ball lands on gets back up.
+func _mulligan(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var gate := {}
+	var club: Node3D = null
+	var ball: Node3D = null
+	var clip := "magic1"
+	var spot: Array = lead.get("spot", [])
+	var land := Vector3(float(spot[0]), float(spot[1]), float(spot[2])) if spot.size() >= 3 else Vector3.ZERO
+	if _live(cog):
+		var said := String(lead.get("said", ""))
+		cog.set_meta("chat_line", said)
+		cog.set_meta("chat_until", Time.get_ticks_msec() + int(_MINI.SWING_SECONDS * 1000.0))
+		ToonSpeech.cog(said)
+		cog.set_meta("swinging", true)
+		_MINI.show_ball(cog, false)
+		if "body" in cog and String(cog.get("body")) == "a":
+			clip = "golf-club-swing"
+			for row: Dictionary in _attack_rows("Tee Off!", "a", String(cog.get("cog_code"))):
+				var shown := _make(String(row["prop"]))
+				_seat(shown, cog, String(row["joint"]), row["pos"], row["hpr"], row["grow"])
+				if String(row["prop"]) == "golf-ball":
+					ball = shown
+				else:
+					club = shown
+	var from := [Vector3.ZERO]
+	await _run(_MINI.SWING_SECONDS, still, func(elapsed: float) -> void:
+		if _live(cog):
+			_react_one(cog, clip, elapsed + _MINI.SWING_FROM)
+		if is_instance_valid(club):
+			club.scale = (club.get_meta("grow") as Vector3) * clampf(elapsed / 0.4, 0.01, 1.0)
+		if is_instance_valid(ball):
+			ball.visible = elapsed >= 0.3 and elapsed < _MINI.LANDED_AT
+			ball.scale = (ball.get_meta("grow") as Vector3) * clampf((elapsed - 0.3) / 0.3, 0.01, 1.0)
+			if elapsed >= _MINI.SWUNG_AT:
+				if _latch(gate, "swung"):
+					from[0] = ball.global_position
+				var along := clampf((elapsed - _MINI.SWUNG_AT) / (_MINI.LANDED_AT - _MINI.SWUNG_AT), 0.0, 1.0)
+				ball.global_position = (from[0] as Vector3).lerp(land, along) + Vector3.UP * sin(along * PI) * 6.5
+		_once("mulligan-swing", elapsed, _MINI.SWUNG_AT, "SA_tee_off.ogg")
+		_once("mulligan-land", elapsed, _MINI.LANDED_AT, "res://assets/minigolf/audio/Golf_Ball_Goes_In_Start.ogg")
+		if elapsed >= _MINI.LANDED_AT and _latch(gate, "landed"):
+			_prototype_sparks(land + Vector3.UP * 3.0, Color(0.55, 1.0, 0.6))
+			contact.call()
+	)
+	if is_instance_valid(cog):
+		cog.remove_meta("swinging")
 
 
 func _prototype_sparks(at: Vector3, ink: Color) -> void:
@@ -5282,6 +5336,10 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	if kind == "denied":
 		_assign_shot(true, "clerk_form", "cog")
 		_assign_shot(false, "clerk_form", "cog")
+		return
+	if kind == "mulligan":
+		_assign_shot(true, "tee", "battle")
+		_assign_shot(false, "tee", "battle")
 		return
 	if kind == "savings":
 		_assign_shot(true, "cog_row", "battle")

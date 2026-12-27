@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The special move of each facility's boss. The server runs the rules on the
 ## fight's own Cog rows, so everyone sees the same numbers. The Mint Supervisor, the
-## Factory Foreman and the Office Clerk have one so far.
+## Factory Foreman, the Office Clerk and the Club President have one so far.
 ##
 ## Savings: he puts up a shield of coins, and hits use up the coins before his
 ## health. After two rounds he spends what is left to heal every Cog in his row, one
@@ -17,6 +17,11 @@ extends RefCounted
 ## next round. He only stamps a track someone has Gags for, never Toon-Up, never the same
 ## one twice in a row, and never the last attacking track a Toon has. Luring or freezing
 ## him during a round makes him miss that stamp.
+##
+## Mulligan: once in a battle the President brings back the first of his Cogs that is
+## beaten for good, at half health. It gets up before the round is over, so it is still
+## only paid for once. A Cog that was fired stays gone. If he was lured or frozen that
+## round he can't swing, and he keeps the ball for the next one.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 ## The coins, as a share of his full health, for one to four Toons.
@@ -35,6 +40,12 @@ const POINTING := 2.4
 const _ORDERS: PackedStringArray = ["You're working overtime!", "Nobody clocks out until these Toons are gone!", "I need this done by five o'clock!", "Skip your break and get to work!"]
 const DENY_SECONDS := 4.2
 const STAMPED_AT := 2.0
+const SWING_SECONDS := 5.4
+## Where in the golf swing he starts, and when the ball is hit and lands.
+const SWING_FROM := 1.2
+const SWUNG_AT := 2.9
+const LANDED_AT := 3.75
+const GRASS := Color(0.2, 0.62, 0.28)
 const RED := Color(0.86, 0.1, 0.1)
 ## fight["denied"] is a track, or one of these.
 const NO_STAMP := -1
@@ -42,6 +53,7 @@ const MISSED := -2
 ## Sound, Throw, Squirt and Drop. Lure does no damage, and Trap does nothing on its own.
 const _ATTACKING: Array[int] = [3, 4, 5, 6]
 const _DENIALS: PackedStringArray = ["Your request has been denied!", "Denied! You forgot to sign page 47.", "Rejected! Please file that again next week.", "I'm afraid that isn't office policy."]
+const _SWINGS: PackedStringArray = ["Fore! That one didn't count.", "I'll take a mulligan!", "Let's call that a practice swing.", "Nobody saw that. Do it over!"]
 const _RING := 9
 const _RINGS := 2
 const _START_LINES: PackedStringArray = ["A penny saved is a penny earned.", "I'm putting this away for a rainy day.", "My savings will cover this."]
@@ -66,6 +78,66 @@ static func _clerk(fight: Dictionary) -> Dictionary:
 		if is_clerk(cog) and int(cog.get("hp", 0)) > 0:
 			return cog
 	return {}
+
+
+static func is_president(cog: Dictionary) -> bool:
+	return bool(cog.get("boss", false)) and String(cog.get("outfit", "")) == _OUTFITS.PRESIDENT
+
+
+static func _president(fight: Dictionary) -> Dictionary:
+	for cog: Dictionary in fight.get("cogs", []):
+		if is_president(cog) and int(cog.get("hp", 0)) > 0:
+			return cog
+	return {}
+
+
+## The first Cog beaten this round, in the order everyone sees it happen.
+static func _first_down(fight: Dictionary, beats: Array) -> Dictionary:
+	var down: Array[Dictionary] = []
+	for cog: Dictionary in fight.get("cogs", []):
+		if int(cog.get("hp", 0)) <= 0 and not bool(cog.get("boss", false)) and not bool(cog.get("fired", false)):
+			down.append(cog)
+	for beat: Dictionary in beats:
+		if int(beat.get("cog_hp", 1)) > 0 or bool(beat.get("revived", false)):
+			continue
+		for cog: Dictionary in down:
+			if int(cog.get("id", 0)) == int(beat.get("cog", 0)):
+				return cog
+	return {} if down.is_empty() else down[0]
+
+
+static func _swing(fight: Dictionary, beats: Array) -> void:
+	fight.erase("swing")
+	var president := _president(fight)
+	if president.is_empty() or not bool(president.get("mulligan", false)):
+		return
+	var saved := _first_down(fight, beats)
+	if saved.is_empty():
+		return
+	if bool(president.get("lured", false)) or bool(president.get("distracted", false)):
+		fight["swing"] = "missed"
+		return
+	fight["swing"] = "used"
+	president["mulligan"] = false
+	saved["hp"] = ceili(float(saved.get("max_hp", 1)) * 0.5)
+	saved["lured"] = false
+	saved["trap"] = {}
+	for old: String in ["killed_track", "frozen", "overtime", "lure_round", "lure_max", "lure_wake"]:
+		saved.erase(old)
+	beats.append({
+		"text": "The %s used his Mulligan to bring back the %s." % [String(president.get("name", "Club President")), String(saved.get("name", "Cog"))],
+		"banner": "Mulligan! A Cog gets another try!",
+		"kind": "mulligan",
+		"cog": int(president.get("id", 0)),
+		"toon": 0,
+		"hit": true,
+		"damage": 0,
+		"back": int(saved.get("id", 0)),
+		"back_hp": int(saved["hp"]),
+		"back_max": int(saved.get("max_hp", 1)),
+		"spot": saved.get("slot", []),
+		"said": _SWINGS[randi() % _SWINGS.size()],
+	})
 
 
 ## The track nobody can use this round, or a negative number.
@@ -159,7 +231,7 @@ static func _give_order(fight: Dictionary) -> void:
 ## The Cog was lured or frozen, so the order is wasted even if it wakes up in time.
 static func waste_order(cog: Dictionary) -> void:
 	cog.erase("overtime")
-	if is_clerk(cog):
+	if is_clerk(cog) or is_president(cog):
 		cog["distracted"] = true
 
 
@@ -170,9 +242,11 @@ static func on_overtime(fight: Dictionary, cog: Dictionary) -> bool:
 ## Before the Toons pick their gags, so they always see it first.
 static func begin_round(fight: Dictionary) -> void:
 	_give_order(fight)
-	var clerk := _clerk(fight)
-	if not clerk.is_empty():
-		clerk["distracted"] = bool(clerk.get("lured", false)) or int(clerk.get("frozen", 0)) > 0
+	for boss: Dictionary in [_clerk(fight), _president(fight)]:
+		if not boss.is_empty():
+			boss["distracted"] = bool(boss.get("lured", false)) or int(boss.get("frozen", 0)) > 0
+			if is_president(boss) and not boss.has("mulligan"):
+				boss["mulligan"] = true
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or bool(cog.get("lured", false)) or int(cog.get("coins", 0)) > 0:
 			continue
@@ -198,6 +272,7 @@ static func soak(cog: Dictionary, damage: int) -> int:
 ## After the Cogs have attacked, and before anyone wakes up from a lure.
 static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_stamp(fight, beats, bags)
+	_swing(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -246,6 +321,15 @@ static func notice(fight: Dictionary) -> String:
 		if bool(clerk.get("lured", false)):
 			return "Lured! He can't use his stamp!"
 		return "He missed his stamp! Use any Gag!" if track == MISSED else "Lure him to stop his stamp!"
+	var president := _president(fight)
+	if not president.is_empty():
+		if String(fight.get("swing", "")) == "used":
+			return "Mulligan used! Beat that Cog again!"
+		if bool(president.get("mulligan", false)):
+			if bool(president.get("lured", false)):
+				return "Lured! He can't use his Mulligan!"
+			return "He'll save the first Cog you beat!"
+		return ""
 	for cog: Dictionary in fight.get("cogs", []):
 		if int(cog.get("coins", 0)) <= 0 or int(cog.get("hp", 0)) <= 0:
 			continue
@@ -405,6 +489,46 @@ static func show_clock(cog: Node3D, on: bool, top: Callable) -> void:
 	for step: int in 6:
 		rattle.tween_property(clock, "rotation:z", 0.2 if step % 2 == 0 else -0.2, 0.05)
 	rattle.tween_property(clock, "rotation:z", 0.0, 0.05)
+
+
+## The golf ball that floats beside him for as long as he has his Mulligan.
+static func show_ball(cog: Node3D, on: bool) -> void:
+	var ball := cog.get_node_or_null("MulliganBall") as Node3D
+	if on == (ball != null):
+		return
+	if not on:
+		ball.name = "MulliganBallGone"
+		var out := ball.create_tween()
+		out.tween_property(ball, "scale", Vector3.ONE * 0.01, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		out.tween_callback(ball.queue_free)
+		return
+	ball = Node3D.new()
+	ball.name = "MulliganBall"
+	cog.add_child(ball)
+	var tall := clampf(float(cog.get("height")) if cog.get("height") is float else 7.0, 4.5, 9.0)
+	var home := Vector3(tall * 0.27, tall * 0.84, -tall * 0.06)
+	ball.position = home
+	var turning := Node3D.new()
+	ball.add_child(turning)
+	var model := (load("res://assets/battle/props/golf-ball.glb") as PackedScene).instantiate() as Node3D
+	turning.add_child(model)
+	var box := AABB()
+	for item: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var piece := item as MeshInstance3D
+		if piece.mesh != null:
+			var held := model.global_transform.affine_inverse() * piece.global_transform * piece.get_aabb()
+			box = held if box.size == Vector3.ZERO else box.merge(held)
+	var size := tall * 0.12 / maxf(box.get_longest_axis_size(), 0.001)
+	model.scale *= size
+	model.position = -box.get_center() * size
+	ball.scale = Vector3.ONE * 0.01
+	var pop := ball.create_tween()
+	pop.tween_property(ball, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var turn := turning.create_tween().set_loops()
+	turn.tween_property(turning, "rotation:y", TAU, 3.0).from(0.0)
+	var bob := ball.create_tween().set_loops()
+	bob.tween_property(ball, "position:y", home.y + tall * 0.035, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(ball, "position:y", home.y - tall * 0.035, 0.9).set_trans(Tween.TRANS_SINE)
 
 
 ## A form with a Gag from that track on it. The red stamp lands on it at STAMPED_AT.

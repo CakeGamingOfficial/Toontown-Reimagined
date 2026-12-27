@@ -1115,6 +1115,14 @@ func _apply_beat(beat: Dictionary) -> void:
 		return
 	if String(beat.get("kind", "")) == "denied":
 		return
+	if String(beat.get("kind", "")) == "mulligan":
+		var back := int(beat.get("back", 0))
+		_shown["m:%d" % int(beat.get("cog", 0))] = 0
+		_shown["c:%d" % back] = int(beat.get("back_hp", 1))
+		var risen := _cog_node(back)
+		if risen != null and risen.has_method("stand_again"):
+			risen.call("stand_again", int(beat.get("back_hp", 1)), int(beat.get("back_max", 1)))
+		return
 	if beat.has("overtime") and not bool(beat["overtime"]):
 		_shown["o:%d" % int(beat.get("cog", 0))] = 0
 	var victims: Array = beat.get("victims", [])
@@ -1659,10 +1667,12 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown[cog_key] = int(suit.get("was", suit.get("hp", 0)))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
+			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
 		else:
 			_shown[cog_key] = int(suit.get("hp", 0))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
+			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
 
 
 func _push_laff(toon_id: int) -> void:
@@ -1822,6 +1832,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
 		_show_savings(fight, suit, cog as Node3D)
 		_show_overtime(fight, suit, cog as Node3D)
+		if _MINI.is_president(suit) and cog is Node3D:
+			_MINI.show_ball(cog as Node3D, _has_mulligan(int(suit.get("id", 0))) and not (cog as Node3D).has_meta("swinging"))
 
 
 ## A shrunk Cog stays small and a frozen one stays in its block. In the movie the
@@ -1872,6 +1884,10 @@ func _show_overtime(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 	var pointing := float(Time.get_ticks_msec() - _ordered_at) / 1000.0
 	if pointing < _MINI.POINTING and cog.has_method("begin_react"):
 		cog.call("begin_react", "finger-wag", pointing)
+
+
+func _has_mulligan(cog_id: int) -> bool:
+	return int(_shown.get("m:%d" % cog_id, 0)) > 0 and int(_shown.get("c:%d" % cog_id, 0)) > 0
 
 
 ## The order ends when the Foreman or that Cog goes down.
@@ -1954,6 +1970,7 @@ func _place_cog_cards(rows: Array) -> void:
 			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
 			var coins := int(_shown.get("s:%d" % cog_id, 0))
 			(card.get_node("Coins") as Label).text = "+%d Coins" % coins if coins > 0 else ""
+			(card.get_node("Mulligan") as Control).visible = _has_mulligan(cog_id)
 			(card.get_node("Overtime") as Control).visible = _on_overtime(fight, cog_id)
 			(card.get_node("Hp") as Label).visible = numbers
 			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
@@ -2057,6 +2074,16 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	coin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(coin_label, _MINI.GOLD, 18, Color(0.24, 0.14, 0.0), 5)
 	card.add_child(coin_label)
+	var mulligan := Label.new()
+	mulligan.name = "Mulligan"
+	mulligan.text = "Mulligan"
+	mulligan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mulligan.position = coin_label.position
+	mulligan.size = coin_label.size
+	mulligan.visible = false
+	mulligan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ToonGui.style_label(mulligan, _MINI.GRASS, 18, Color(1.0, 1.0, 1.0), 5)
+	card.add_child(mulligan)
 	var overtime := Control.new()
 	overtime.name = "Overtime"
 	overtime.mouse_filter = Control.MOUSE_FILTER_IGNORE
