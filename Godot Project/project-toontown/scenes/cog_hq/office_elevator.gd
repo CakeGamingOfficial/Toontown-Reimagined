@@ -401,6 +401,14 @@ func _depart() -> void:
 	ToonLoading.change_to(_LOBBY)
 
 
+func win_leave() -> void:
+	if _phase == "gone":
+		return
+	_phase = "gone"
+	_RUN.trip = "out"
+	ToonLoading.change_to(_LOBBY)
+
+
 func _hop_off() -> void:
 	if _phase != "wait":
 		return

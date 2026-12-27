@@ -2,6 +2,7 @@ extends Node
 
 ## Picks the Cogs for one floor. facility_trips.gd keeps them.
 
+const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _LAWBOTS: PackedStringArray = ["bf", "b", "dt", "ac", "bs", "sd", "le", "bw"]
@@ -27,8 +28,8 @@ func roll(plan: Dictionary, toons: int) -> Array:
 		var spec: Variant = rooms.get(str(int(piece.get("room", 0))), {})
 		var cogs: Array = []
 		if spec is Dictionary:
-			cogs = (spec as Dictionary).get("cogs", [])
-		for cog_item in cogs:
+			cogs = piece.get("cogs", (spec as Dictionary).get("cogs", []))
+		for cog_item in _SCALE.fit_rows(cogs, toons):
 			if not (cog_item is Dictionary):
 				continue
 			var cog: Dictionary = cog_item
@@ -37,10 +38,13 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1 and not boss)
 			if suit.is_empty():
 				continue
-			suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
+			suit["level"] = _SCALE.level(int(suit.get("level", 1)), toons)
 			suit["parent"] = int(cog.get("parent", 0))
 			suit["pos"] = cog.get("pos", [0.0, 0.0, 0.0])
 			suit["h"] = float(cog.get("h", 0.0))
+			if cog.has("yaw"):
+				suit["yaw"] = float(cog["yaw"])
+			suit["revives"] = int(cog.get("revives", 0))
 			suit["cell"] = int(cog.get("cell", 0))
 			suit["piece"] = piece_index
 			suit["boss"] = int(cog.get("boss", 0))

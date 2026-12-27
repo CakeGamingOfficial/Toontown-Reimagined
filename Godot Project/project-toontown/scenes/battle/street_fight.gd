@@ -44,6 +44,8 @@ const _PUFF_LIFE := 0.5
 
 var _layer: CanvasLayer
 var _banner: Label
+## PlayByPlayText. The name of the attack a Cog is using.
+var _attack_note: Label
 var _saver_spoke := ""
 var _ordered_at := -100000
 var _hud: BattleHud
@@ -147,6 +149,11 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(root)
 	_banner = _caption(root)
+	_attack_note = _caption(root)
+	_attack_note.visible = false
+	_attack_note.add_theme_font_override("font", ToonGui.sign_font())
+	_attack_note.add_theme_color_override("font_color", Color(1, 0, 0))
+	_attack_note.add_theme_constant_override("outline_size", 0)
 	_menu = BattleMenu.new()
 	_menu.visible = false
 	_menu.z_index = 2
@@ -441,7 +448,7 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 			var clear: Dictionary = room.call("cell_battle", int(cog.get_meta("cell", -1)))
 			at = clear.get("origin", at)
 			turn = float(clear.get("yaw", turn))
-		_TRIPS.send("fight", {"cog": cog_id, "at": at, "yaw": turn, "name": toon_name, "hp": hp.x, "max": hp.y})
+		_TRIPS.send("fight", {"cog": cog_id, "at": at, "yaw": turn, "name": toon_name, "hp": hp.x, "max": hp.y, "spots": _row_spots(cog)})
 		return
 	ToonNet.ask_fight(_street_district(), _street_slug(), cog_id, toon_name, hp.x, hp.y)
 
@@ -1018,7 +1025,25 @@ func _play(fight: Dictionary, _delta: float) -> void:
 	_show_movie(fight, _show_gen)
 
 
+## getShowInterval(displayName, 3.5): a third of the way in, then up until the end.
+func _name_attack(attack: String, token: int) -> void:
+	await get_tree().create_timer(3.5 * 0.3).timeout
+	if token != _show_gen or not is_inside_tree() or String(_fight.get("state", "")) != "movie":
+		return
+	_attack_note.text = attack
+	_attack_note.visible = true
+	await get_tree().create_timer(3.5 * 0.7).timeout
+	if is_inside_tree() and token == _show_gen:
+		_attack_note.visible = false
+
+
+func _drop_attack_name() -> void:
+	_attack_note.visible = false
+	Nametags.kept_clear = 0.0
+
+
 func _show_movie(fight: Dictionary, token: int) -> void:
+	_drop_attack_name()
 	_banner.text = ""
 	var beats: Array = fight.get("beats", [])
 	var index := 0
@@ -1057,6 +1082,9 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.text = banner
+		if String(lead.get("kind", "")) == "cog" and String(lead.get("attack", "")) != "":
+			Nametags.kept_clear = 0.19
+			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
 			return token == _show_gen and is_inside_tree()
 		, func() -> void:
@@ -1069,6 +1097,8 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 				_apply_beat(row)
 				_credit(fight, row)
 		)
+		if token == _show_gen:
+			_drop_attack_name()
 		if banner != "":
 			_banner.text = ""
 		if String(lead.get("kind", "")) == "run" and int(lead.get("toon", -1)) == ToonNet.peer_id():
@@ -1454,6 +1484,14 @@ func _ride_hall() -> void:
 	var hall := get_tree().current_scene.get_node_or_null("Geometry") if get_tree().current_scene != null else null
 	if hall != null and hall.has_method("win_leave"):
 		hall.call("win_leave")
+
+
+## The Clerk's room has no elevator. Beating him ends the trip.
+func _ride_office() -> void:
+	var scene := get_tree().current_scene
+	var ride := scene.get_node_or_null("OfficeElevators") if scene != null else null
+	if ride != null and ride.has_method("win_leave"):
+		ride.call("win_leave")
 
 
 func _ride_mint() -> void:
@@ -2862,6 +2900,11 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 				tasks.note_foreman(11500, helpers)
 				if part_line.contains("recovered"):
 					tasks.note_part(11500, helpers)
+	if bool(fight.get("office_won", false)):
+		var office_key := "office:%s" % fight.get("id", 0)
+		if _factory_key != office_key:
+			_factory_key = office_key
+			leaving = true
 	if bool(fight.get("hall_won", false)):
 		var hall_key := "hall:%s" % fight.get("id", 0)
 		if _factory_key != hall_key:
@@ -2924,6 +2967,8 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		_ride_mint()
 	elif leaving and bool(fight.get("hall_won", false)):
 		_ride_hall()
+	elif leaving and bool(fight.get("office_won", false)):
+		_ride_office()
 	elif leaving:
 		_ride_factory()
 
@@ -3098,6 +3143,8 @@ func _release_remotes() -> void:
 
 
 func _clear_movie() -> void:
+	if _attack_note != null:
+		_drop_attack_name()
 	_movie_seq = -1
 	_fight = {}
 	var movie := _gags as GagMovie
@@ -3110,6 +3157,8 @@ func _layout() -> void:
 	if view.y < 1.0:
 		return
 	ToonGui.place(_banner, view, 0.0, 0.42, 1.6, 0.12)
+	ToonGui.place(_attack_note, view, 0.0, 0.78, 2.6, 0.24)
+	_attack_note.add_theme_font_size_override("font_size", maxi(roundi(view.y * 0.1), 1))
 
 func _caption(parent: Node) -> Label:
 	var label := Label.new()
@@ -3178,6 +3227,18 @@ func _place_track(node: Node) -> AudioStreamPlayer:
 				return player
 		current = current.get_parent()
 	return null
+
+
+## Where each Cog of this row is standing. Office and golf rooms are only built
+## here, so the server cannot tell, and the Cogs would all set off from one spot.
+func _row_spots(cog: Node) -> Array:
+	var spots: Array = []
+	if not cog.has_meta("piece"):
+		return spots
+	for other: Node in cog.get_parent().get_children():
+		if other is Node3D and other.has_meta("do_id") and other.get_meta("piece", -1) == cog.get_meta("piece") and other.get_meta("cell", -1) == cog.get_meta("cell", -1):
+			spots.append([int(other.get_meta("do_id")), (other as Node3D).global_position])
+	return spots
 
 
 ## BattleBlocker.__handleToonEnter. Walking into the cell sphere starts that
@@ -3626,7 +3687,8 @@ func _vec(value: Variant) -> Vector3:
 ## Street curbs rise 0.5. Suit points sit on the road. Feet on the sidewalk
 ## are that step higher, and a fight does not start from there.
 func _on_sidewalk(here: Vector3, street_y: float) -> bool:
-	if _factory_street() or _TRIPS.kind_of(_street_slug()) == "mint":
+	# Facilities have ramps, decks and crates, and no curb.
+	if _factory_street() or _TRIPS.is_slug(_street_slug()):
 		return false
 	return here.y > street_y + 0.35
 

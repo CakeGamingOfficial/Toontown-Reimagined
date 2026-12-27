@@ -67,6 +67,7 @@ func _process(delta: float) -> void:
 		_board.call("place")
 	if _TRIPS.follow(self, delta):
 		_apply_net()
+	_hide_far()
 	for cog_id in _spawned.keys():
 		var actor: Node3D = _spawned[cog_id]
 		if actor == null or not is_instance_valid(actor):
@@ -143,7 +144,11 @@ func _spawn(row: Dictionary) -> Node3D:
 	var spot: Array = suit.get("pos", [0.0, 0.0, 0.0])
 	var stand: Vector3 = parent.global_transform * Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
 	actor.set_meta("stand", stand)
-	actor.set_meta("stand_yaw", _heading(parent, float(suit.get("h", 0.0))))
+	# A row added to an obstacle room stands by the room itself, not by a mark in it.
+	var turned := _heading(parent, float(suit.get("h", 0.0)))
+	if suit.has("yaw"):
+		turned = piece.global_rotation.y + deg_to_rad(float(suit["yaw"]))
+	actor.set_meta("stand_yaw", turned)
 	actor.global_position = stand
 	actor.rotation.y = float(actor.get_meta("stand_yaw"))
 	_show(actor, row)
@@ -155,9 +160,22 @@ func _show(actor: Node3D, row: Dictionary) -> void:
 		return
 	var suit: Dictionary = row.get("cog", {})
 	var hidden := bool(suit.get("hidden", false))
+	actor.set_meta("waiting", hidden)
 	actor.set_meta("office_hidden", hidden)
 	actor.visible = not hidden
 	_solids(actor, not hidden)
+
+
+## A room out of sight takes its Cogs with it, names and all.
+func _hide_far() -> void:
+	for actor: Node3D in _spawned.values():
+		if not is_instance_valid(actor) or bool(actor.get_meta("in_fight", false)):
+			continue
+		var piece := get_parent().get_node_or_null("Piece%d" % int(actor.get_meta("piece", 0))) as Node3D
+		var away := bool(actor.get_meta("waiting", false)) or (piece != null and not piece.visible)
+		if bool(actor.get_meta("office_hidden", false)) != away:
+			actor.set_meta("office_hidden", away)
+			actor.visible = not away
 
 
 func _solids(node: Node, enabled: bool) -> void:

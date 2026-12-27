@@ -109,6 +109,7 @@ var _next := 1
 var _dirty: Dictionary = {}
 var _publish_wait := 0.0
 var _taunts: Dictionary = {}
+var _attack_lines: Dictionary = {}
 var _attack_tables: Dictionary = {}
 
 
@@ -125,6 +126,9 @@ func _load_taunts() -> void:
 	var parsed: Variant = JSON.parse_string(text)
 	if parsed is Dictionary:
 		_taunts = parsed
+	parsed = JSON.parse_string(FileAccess.get_file_as_string("res://assets/battle/attack_lines.json"))
+	if parsed is Dictionary:
+		_attack_lines = parsed
 
 
 func _process(delta: float) -> void:
@@ -909,6 +913,13 @@ func _face_walk(fight: Dictionary) -> float:
 		longest = maxf(longest, 30.0 / TOON_SPEED)
 	# A Cog already on its mark left no time for the toons to reach theirs.
 	return maxf(longest, 1.2)
+
+
+## getAttackTaunt. What the Cog says while it attacks. The name of the attack is
+## shown in red at the top instead.
+func _attack_line(title: String) -> String:
+	var lines: Array = _attack_lines.get(title, [])
+	return title if lines.is_empty() else String(lines.pick_random())
 
 
 func _taunt_line(cog: Dictionary) -> String:
@@ -1902,6 +1913,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		"toon": int(first.get("id", 0)),
 		"anim": anim,
 		"attack": title,
+		"said": _attack_line(title),
 		"died": any_died,
 		"victims": victims,
 	}
@@ -1979,6 +1991,8 @@ func _finish_movie(fight: Dictionary) -> void:
 		fight["mint_won"] = true
 	if boss_down and kept.is_empty() and (fight.get("reserves", []) as Array).is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "blueprint":
 		fight["hall_won"] = true
+	if boss_down and kept.is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "office":
+		fight["office_won"] = true
 	_place(fight)
 	var building := int(fight.get("building", 0))
 	if toons.is_empty():

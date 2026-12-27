@@ -4,7 +4,7 @@ extends RefCounted
 ## for four toons. Each missing toon lowers every cog by one level. Four or
 ## more stay on the original numbers. Hit points are Cog.hp_for_level.
 
-## Cogs in a row for one, two, three and four toons. Only the mints use this so far.
+## Cogs in a row for one, two, three and four toons. The mints and offices use this so far.
 const ROW_SIZES: Array[int] = [2, 3, 4, 4]
 
 static var _by_peer: Dictionary = {}

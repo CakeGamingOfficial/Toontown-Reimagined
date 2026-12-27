@@ -11,13 +11,14 @@ const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COGS := preload("res://scenes/cog_hq/office_cogs.gd")
 const _PRESS := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
-const _SLIDE := "res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg"
+const _DOOR := preload("res://scenes/cog_hq/cog_door.gd")
 const _LASER_ON := "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"
 const _LASER_OFF := "res://assets/cog_hq/audio/LB_laser_beam_off_2.ogg"
 const _SHUTTER := "res://assets/cog_hq/audio/LB_camera_shutter_2.ogg"
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _TOON_WIDE := 0.8
 
 var _lasers: Array[Dictionary] = []
 var _buttons: Array[Dictionary] = []
@@ -30,6 +31,11 @@ var _goons: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
 var _blockers: Array[Dictionary] = []
 var _told := false
+## What every hazard takes off on a made floor. Nought leaves the original numbers.
+var _hazard := 0
+## This room has a door that waits for its rows, so nothing has to stop a toon mid-room.
+var _made_room := false
+var _locks: Node
 
 
 static func place(host: Node) -> void:
@@ -49,6 +55,11 @@ func _ready() -> void:
 	# Everyone on the floor gets the same laser fields.
 	seed(_TRIPS.floor_seed("lawbot_office.tscn"))
 	var rooms: Dictionary = _RUN.book().get("rooms", {})
+	var floor := _RUN.floor_plan()
+	_hazard = int(floor.get("hazard", 0))
+	var locked: Dictionary = {}
+	for lock: Dictionary in floor.get("locks", []):
+		locked[int(lock["piece"])] = true
 	var host := get_parent()
 	if host == null:
 		return
@@ -63,11 +74,13 @@ func _ready() -> void:
 		if not (spec is Dictionary):
 			continue
 		var piece_index := int(piece.get_meta("piece", 0))
+		_made_room = locked.has(piece_index)
 		for item in (spec as Dictionary).get("entities", []):
 			if item is Dictionary:
 				_add(piece, piece_index, item)
 		_lights_barrel(piece, room_id)
 	randomize()
+	_take_cages(host)
 
 
 func _physics_process(delta: float) -> void:
@@ -79,7 +92,7 @@ func _physics_process(delta: float) -> void:
 	_poll_shared()
 	_poll_buttons(here)
 	_poll_lasers(toon, here, delta)
-	_poll_doors(here, delta)
+	_poll_doors(here)
 	_poll_stompers(toon, here, delta)
 	_poll_cameras(toon, here, delta)
 	_poll_platforms(delta)
@@ -87,6 +100,24 @@ func _physics_process(delta: float) -> void:
 	_poll_goons(toon, here, delta)
 	_poll_barrels(toon, here)
 	_poll_blockers()
+
+
+## The barrels that a row of Cogs is guarding.
+func _take_cages(host: Node) -> void:
+	_locks = host.get_node_or_null("OfficeFloor/OfficeLocks")
+	if _locks == null:
+		return
+	for row: Dictionary in _locks.get("barrels"):
+		var track := _LABEL.track_for(int(row["id"]), row["track"])
+		_LABEL.dress(row["root"], String(row["kind"]), track, int(row["level"]))
+		_barrels.append({
+			"node": row["root"], "kind": row["kind"], "used": false, "track": track, "cell": row["cell"],
+			"spec": {"rewardPerGrab": row["grab"], "gagLevel": row["level"]},
+		})
+
+
+func _harm(original: int) -> int:
+	return _hazard if _hazard > 0 else original
 
 
 func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
@@ -105,7 +136,7 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 		"stomper":
 			_stompers.append(_make_stomper(node, spec))
 		"securityCamera":
-			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": int(spec.get("damPow", 8)), "left": 0.0, "beam": _beam(node)})
+			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": _harm(int(spec.get("damPow", 8))), "left": 0.0, "beam": _beam(node)})
 		"platform":
 			_platforms.append(_make_platform(node, spec))
 		"mover":
@@ -118,7 +149,8 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 				_LABEL.dress(node, kind, track, int(spec.get("gagLevel", 0)))
 			_barrels.append({"node": node, "kind": kind, "spec": spec, "used": false, "track": track})
 		"battleBlocker":
-			_blockers.append(_make_blocker(node, piece_index, spec))
+			if not _made_room:
+				_blockers.append(_make_blocker(node, piece_index, spec))
 		"collisionSolid":
 			if node != null:
 				_solid(node, spec)
@@ -390,7 +422,7 @@ func _fire(piece: int, ent_id: int) -> void:
 				lock["open"] = true
 
 
-func _poll_doors(here: Vector3, delta: float) -> void:
+func _poll_doors(here: Vector3) -> void:
 	for door in _doors:
 		if bool(door["opened"]):
 			continue
@@ -404,21 +436,7 @@ func _poll_doors(here: Vector3, delta: float) -> void:
 		if node.global_position.distance_to(here) > 12.0:
 			continue
 		door["opened"] = true
-		door["age"] = 0.0
-		_once(_SLIDE)
-	for door in _doors:
-		if not bool(door["opened"]) or bool(door["slid"]):
-			continue
-		door["age"] = float(door["age"]) + delta
-		var blend := clampf(float(door["age"]) / 0.8, 0.0, 1.0)
-		var left: Node3D = door["left"]
-		var right: Node3D = door["right"]
-		if left != null:
-			left.position.x = float(door["left_x"]) - 7.5 * blend
-		if right != null:
-			right.position.x = float(door["right_x"]) + 7.5 * blend
-		if blend >= 1.0:
-			door["slid"] = true
+		_DOOR.open(node, false)
 
 
 func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
@@ -459,12 +477,39 @@ func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
 			else:
 				along = -span * (1.0 - (t - 0.75) / 0.25)
 		model.position.y = float(stomper["rest"]) + along
-		if along > -span * 0.85:
-			continue
-		if model.global_position.distance_to(here) > 3.5:
-			continue
-		if toon.has_method("squish"):
+		var landed := t < float(stomper["last"])
+		stomper["last"] = t
+		var under := _under_stomper(stomper, here)
+		_stomper_solid(stomper, not under)
+		if landed and under and toon.has_method("squish"):
 			toon.call("squish", int(stomper["damage"]))
+
+
+## True from the moment a Toon steps under a raised head until they step out.
+func _under_stomper(stomper: Dictionary, here: Vector3) -> bool:
+	var model: Node3D = stomper["model"]
+	var head: AABB = stomper["head"]
+	var spot := model.global_transform.affine_inverse() * here
+	var close := (
+		spot.x > head.position.x - _TOON_WIDE and spot.x < head.end.x + _TOON_WIDE
+		and spot.z > head.position.z - _TOON_WIDE and spot.z < head.end.z + _TOON_WIDE
+	)
+	# The model is stored upside down, so heights are read in the world.
+	var bottom := model.global_position.y
+	if not close or here.y > bottom + head.size.y - 0.5:
+		stomper["under"] = false
+	elif here.y < bottom - 0.5:
+		stomper["under"] = true
+	return bool(stomper["under"])
+
+
+## A solid head pushes a Toon through the crates below, so it lets go of them.
+func _stomper_solid(stomper: Dictionary, solid: bool) -> void:
+	if bool(stomper["solid"]) == solid:
+		return
+	stomper["solid"] = solid
+	for body in (stomper["model"] as Node3D).find_children("*", "StaticBody3D", true, false):
+		(body as StaticBody3D).collision_layer = 1 if solid else 0
 
 
 func _poll_cameras(toon: Node, here: Vector3, delta: float) -> void:
@@ -616,6 +661,8 @@ func _poll_barrels(toon: Node, here: Vector3) -> void:
 		var node: Node3D = barrel["node"]
 		if node.global_position.distance_to(here) > 2.4:
 			continue
+		if barrel.has("cell") and not bool(_locks.call("is_clear", int(barrel["cell"]))):
+			continue
 		barrel["used"] = true
 		node.visible = false
 		var spec: Dictionary = barrel["spec"]
@@ -654,34 +701,50 @@ func _poll_blockers() -> void:
 
 func _make_door(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
 	var locks: Array[Dictionary] = []
-	for index in 4:
+	var shut: Array[int] = []
+	for index: int in 4:
 		var event_id := int(spec.get("unlock%dEvent" % index, 0))
 		var opened := int(spec.get("isLock%dUnlocked" % index, 0)) == 1 or event_id == 0
 		locks.append({"event": event_id, "open": opened})
-	return {
-		"piece": piece_index,
-		"node": node,
-		"locks": locks,
-		"opened": false,
-		"slid": false,
-		"age": 0.0,
-		"left": _find_loose(node, "doorLeft"),
-		"right": _find_loose(node, "doorRight"),
-		"left_x": _local_x(_find_loose(node, "doorLeft")),
-		"right_x": _local_x(_find_loose(node, "doorRight")),
-	}
+		if not opened:
+			shut.append(index)
+	_DOOR.dress(node, shut)
+	return {"piece": piece_index, "node": node, "locks": locks, "opened": false}
+
+
+func _head_box(model: Node3D) -> AABB:
+	var found := AABB()
+	if model == null:
+		return found
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh.mesh == null or not String(mesh.name).to_lower().begins_with("head"):
+			continue
+		var space := mesh.transform
+		var up := mesh.get_parent()
+		while up != model:
+			if up is Node3D:
+				space = (up as Node3D).transform * space
+			up = up.get_parent()
+		var box := space * mesh.get_aabb()
+		found = box if found.size == Vector3.ZERO else found.merge(box)
+	return found
 
 
 func _make_stomper(node: Node3D, spec: Dictionary) -> Dictionary:
 	var model := _find_loose(node, "stomp-model")
 	return {
 		"model": model,
+		"head": _head_box(model),
+		"under": false,
+		"solid": true,
+		"last": 0.0,
 		"rest": model.position.y if model != null else 0.0,
 		"period": float(spec.get("period", 4.0)),
 		"phase": float(spec.get("phaseShift", 0.0)),
 		"range": float(spec.get("range", 8.0)),
 		"motion": int(spec.get("motion", 3)),
-		"damage": int(spec.get("damage", 10)),
+		"damage": _harm(int(spec.get("damage", 10))),
 		"age": fposmod(ToonNet.now(), 3600.0),
 	}
 
@@ -739,7 +802,7 @@ func _make_goon(piece: Node3D, node: Node3D, spec: Dictionary) -> Dictionary:
 		"speed": float(spec.get("velocity", 4.0)),
 		"radius": float(spec.get("attackRadius", 15.0)),
 		"fov": float(spec.get("hFov", 70.0)),
-		"strength": int(spec.get("strength", 15)),
+		"strength": _harm(int(spec.get("strength", 15))),
 		"scale": scale,
 		"stun": 0.0,
 	}
@@ -1030,12 +1093,6 @@ func _press(node: Node3D, down: bool) -> void:
 	if not button.has_meta("up_y"):
 		button.set_meta("up_y", button.position.y)
 	button.position.y = float(button.get_meta("up_y")) - (0.15 if down else 0.0)
-
-
-func _local_x(node: Node3D) -> float:
-	if node == null:
-		return 0.0
-	return node.position.x
 
 
 func _find_loose(node: Node, piece: String) -> Node3D:

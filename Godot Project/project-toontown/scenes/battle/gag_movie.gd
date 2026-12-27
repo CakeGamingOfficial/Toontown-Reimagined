@@ -3447,9 +3447,10 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 	var gate := {}
 	var fx := _begin_suit_fx(title, body, code, cog, victims, actor_of)
 	if _live(cog) and title != "":
-		cog.set_meta("chat_line", title)
+		var line := String(lead.get("said", title))
+		cog.set_meta("chat_line", line)
 		cog.set_meta("chat_until", Time.get_ticks_msec() + int(length * 1000.0))
-		ToonSpeech.cog(title)
+		ToonSpeech.cog(line)
 	if _live(cog):
 		# His hands are full with whatever the attack uses.
 		cog.set_meta("stamp_away", true)

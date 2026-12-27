@@ -2,8 +2,10 @@ extends Node3D
 
 ## The doors that keep a battle room shut until its rows are beaten, and what the rows
 ## guard: a barrel in a cage, or a valve on the Boiler Room's steam. The server's list
-## of Cogs says which rows are left, so everyone sees the same thing.
+## of Cogs says which rows are left, so everyone sees the same thing. The D.A. Offices
+## use it too.
 
+const _HANDSHAKE := preload("res://scenes/cog_hq/cog_door.gd")
 const _REDESIGN := preload("res://scenes/cog_hq/mint_redesign.gd")
 const _DOOR := preload("res://assets/cog_hq/cog_door_handshake.glb")
 ## Any room with both kinds of barrel. The tanks are copied out of it.
@@ -13,7 +15,6 @@ const _DOT := preload("res://assets/battle/particles/soft-dot.png")
 const _UNLOCK := preload("res://assets/cog_hq/audio/CHQ_FACT_door_unlock.ogg")
 const _ARMS := preload("res://assets/cog_hq/audio/CHQ_FACT_arms_retracting.ogg")
 const _SLIDE := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg")
-const _FINAL := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg")
 
 const _FIRST_BARREL := 990000
 const _GRAB: Dictionary = {"gagBarrel": 5, "healBarrel": 7}
@@ -26,21 +27,13 @@ const _BRASS := Color(0.75, 0.55, 0.2)
 const _CAGE_HALF := 3.4
 const _CAGE_TALL := 8.4
 const _SIGN_HIGH := 10.6
-## How much of a door part is left when it is all the way in the frame.
-const _THIN := 0.04
 const _STEAM_SPOTS: Array[float] = [-6.0, -2.0, 2.0, 6.0]
 
 
 class RoomLock:
 	var cells: Array[int] = []
 	var left := -1
-	var arms: Node3D
-	var arm_left: Node3D
-	var arm_right: Node3D
-	var top: Node3D
-	var bottom: Node3D
-	var side_left: Node3D
-	var side_right: Node3D
+	var model: Node3D
 	var body: StaticBody3D
 	var root: Node3D
 	var lamps: Array[MeshInstance3D] = []
@@ -66,7 +59,7 @@ var _alive: Dictionary = {}
 var _known := false
 
 
-## The pieces are the rooms and hallways MintFloor has built, in walking order.
+## The pieces are the rooms and hallways the floor has built, in walking order.
 func build(floor: Dictionary, pieces: Array[Node3D]) -> void:
 	for spec: Dictionary in floor.get("locks", []):
 		var place := int(spec["piece"])
@@ -106,7 +99,9 @@ func _read() -> void:
 		return
 	_alive.clear()
 	for row: Dictionary in snap["rows"]:
-		_alive[int((row["cog"] as Dictionary).get("cell", -1))] = true
+		var cog: Dictionary = row["cog"]
+		# An office counts its rows from nought in every room.
+		_alive[int(cog.get("cell", -1)) + (int(cog["piece"]) / 2 * 100 if cog.has("piece") else 0)] = true
 	# A toon who has only just come in finds the doors the way they were left.
 	var quiet := not _known
 	_known = true
@@ -140,24 +135,16 @@ func _door(room: Node3D, hall: Node3D, cells: Array[int]) -> RoomLock:
 	var inside: AABB = room.get_meta("box", AABB())
 	if lock.root.to_local(inside.get_center()).z < 0.0:
 		lock.root.rotate_object_local(Vector3.UP, PI)
-	var model := _DOOR.instantiate() as Node3D
-	model.name = "Door"
-	model.rotation.x = -PI / 2.0
-	lock.root.add_child(model)
-	for spare: String in ["DoorFrame_all", "pocket", "Slide_One_Closed", "Slide_One_Left_Open", "Slide_One_Right_Open", "Slide_Three_Closed", "Slide_Three_Left_Open", "Slide_Three_Right_Open"]:
-		var part := _named(model, spare)
+	lock.model = _DOOR.instantiate() as Node3D
+	lock.model.name = "Door"
+	lock.model.rotation.x = -PI / 2.0
+	lock.root.add_child(lock.model)
+	for spare: String in ["DoorFrame_all", "pocket"]:
+		var part := _named(lock.model, spare)
 		if part != null:
 			part.get_parent().remove_child(part)
 			part.free()
-	lock.arms = _named(model, "Slide_Two_Closed")
-	lock.arm_left = _named(model, "Slide_Two_Left_Open")
-	lock.arm_right = _named(model, "Slide_Two_Right_Open")
-	lock.top = _named(model, "doortop")
-	lock.bottom = _named(model, "doorbottom")
-	lock.side_left = _named(model, "doorLeft")
-	lock.side_right = _named(model, "doorRight")
-	lock.arm_left.visible = false
-	lock.arm_right.visible = false
+	_HANDSHAKE.dress(lock.model, [1] as Array[int])
 	lock.body = _solid(Vector3(15.0, 15.0, 1.6), Vector3(0.0, 7.5, 0.0))
 	lock.root.add_child(lock.body)
 	_lamps(lock)
@@ -219,34 +206,7 @@ func _show_left(lock: RoomLock, quiet: bool) -> void:
 
 
 func _open(lock: RoomLock, quiet: bool) -> void:
-	if quiet:
-		lock.body.queue_free()
-		for part: Node3D in [lock.arms, lock.arm_left, lock.arm_right, lock.top, lock.bottom, lock.side_left, lock.side_right]:
-			part.visible = false
-		return
-	var steps := create_tween()
-	steps.tween_interval(0.6)
-	steps.tween_callback(_sound.bind(lock.root, _ARMS))
-	steps.tween_callback(lock.arms.set_visible.bind(false))
-	steps.tween_callback(lock.arm_left.set_visible.bind(true))
-	steps.tween_callback(lock.arm_right.set_visible.bind(true))
-	_pair(steps, lock.arm_left, Vector3(-7.1, 0, 0), lock.arm_right, Vector3(7.3, 0, 0), 1.1)
-	steps.tween_callback(_sound.bind(lock.root, _SLIDE))
-	_pair(steps, lock.top, Vector3(0, 0, 14.1), lock.bottom, Vector3.ZERO, 1.2, Vector3(1, 1, _THIN))
-	steps.tween_callback(_sound.bind(lock.root, _SLIDE))
-	_pair(steps, lock.side_left, Vector3(-6.6, 0, 0), lock.side_right, Vector3(6.8, 0, 0), 1.2)
-	steps.tween_callback(_sound.bind(lock.root, _FINAL))
-	steps.tween_callback(lock.body.queue_free)
-
-
-## Draws two parts of the door back into the frame. The mint walls are single sheets, so
-## a part has to close up toward its outer edge. It cannot slide away behind the wall.
-func _pair(steps: Tween, one: Node3D, one_edge: Vector3, two: Node3D, two_edge: Vector3, seconds: float, thin: Vector3 = Vector3(_THIN, 1, 1)) -> void:
-	for part: Array in [[one, one_edge], [two, two_edge]]:
-		for change: Array in [["scale", thin], ["position", part[1] * (1.0 - _THIN)]]:
-			steps.parallel().tween_property(part[0], String(change[0]), change[1], seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	steps.tween_callback(one.set_visible.bind(false))
-	steps.tween_callback(two.set_visible.bind(false))
+	_HANDSHAKE.open(lock.model, quiet, lock.body.queue_free)
 
 
 # What the rows guard

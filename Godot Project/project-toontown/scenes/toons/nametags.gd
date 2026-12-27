@@ -34,6 +34,9 @@ signal friend_clicked(actor: Node3D)
 signal toon_clicked(actor: Node3D)
 
 static var picking_friends := false
+## Part of the view, from the top, that a Cog's balloon keeps out of. The name
+## of its attack is written there.
+static var kept_clear := 0.0
 
 var _tags: Array[Dictionary] = []
 
@@ -477,6 +480,8 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 	var tail_drop := 14.0
 	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
 	_keep_on_screen(bubble)
+	if String(item.get("kind", "")) == "cog" and camera != null:
+		bubble.position.y = maxf(bubble.position.y, camera.get_viewport().get_visible_rect().size.y * kept_clear)
 	# Pushed down from the top of the view, the balloon lands on the name.
 	if String(item.get("kind", "")) == "cog" and bubble.get_rect().intersects(label.get_rect()):
 		label.visible = false

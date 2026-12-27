@@ -30,6 +30,8 @@ const PROTO_SCHEMATICS: Array[int] = [8, 14, 20, 5]
 const PROTO_CREDIT: Array[float] = [2.0, 2.5, 3.0, 1.5]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _MINTS := preload("res://scenes/cog_hq/mint_maker.gd")
+const _OFFICES := preload("res://scenes/cog_hq/office_maker.gd")
+const _OFFICE_RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
 ## ElevatorConstants gives every boss elevator thirty seconds.
@@ -366,7 +368,12 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 	var trip: Dictionary = _trips.get(int(car.get("trip", 0)), {})
 	if trip.is_empty() or float(trip["ends"]) - ToonNet.now() < _LATE or (trip["peers"] as Dictionary).size() >= (_BOSS_MAX if BOSSES.has(kind) else _MAX):
 		var picks := _layouts(kind, which)
-		var id := _open(district, kind, which, _MINTS.pick() if kind == "mint" else picks[randi() % picks.size()])
+		var layout := picks[randi() % picks.size()]
+		if kind == "mint":
+			layout = _MINTS.pick()
+		elif kind == "office":
+			layout = _OFFICES.pick(which)
+		var id := _open(district, kind, which, layout)
 		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if BOSSES.has(kind) else _BOARD)
 		_trips[id]["group"] = _group_token(peer, kind)
 		_cars[key] = {"trip": id}
@@ -500,7 +507,8 @@ func _fight(peer: int, payload: Dictionary) -> void:
 		return
 	var origin: Vector3 = payload.get("at", Vector3.ZERO)
 	var spec: Dictionary = lead["cog"]
-	var group: Array = [_battle_cog(lead, origin)]
+	var spots := _spots(payload.get("spots", []), origin)
+	var group: Array = [_battle_cog(lead, spots.get(cog_id, origin))]
 	for row: Dictionary in floor["rows"]:
 		var other: Dictionary = row["cog"]
 		if group.size() >= 4 and not other.has("tube"):
@@ -512,11 +520,11 @@ func _fight(peer: int, payload: Dictionary) -> void:
 		if bool(fights.call("cog_paused", int(row["do_id"]))):
 			continue
 		if other.has("tube") and others_left:
-			var later := _battle_cog(row, origin)
+			var later := _battle_cog(row, spots.get(int(row["do_id"]), origin))
 			later["join"] = 0
 			waiting.append(later)
 		else:
-			group.append(_battle_cog(row, origin))
+			group.append(_battle_cog(row, spots.get(int(row["do_id"]), origin)))
 	if not others_left:
 		# Only the ones from the tubes are left, so beating them wins the place.
 		group[0]["boss"] = true
@@ -530,12 +538,26 @@ func _fight(peer: int, payload: Dictionary) -> void:
 		{"kind": kind, "which": which, "floor": floor_num}, waiting)
 
 
+## Cog id to where it stands, leaving out anything that is not near the fight.
+func _spots(sent: Variant, origin: Vector3) -> Dictionary:
+	var found: Dictionary = {}
+	if not sent is Array:
+		return found
+	for item: Variant in (sent as Array).slice(0, 8):
+		if not item is Array or (item as Array).size() != 2 or not item[0] is int or not item[1] is Vector3:
+			continue
+		var spot: Vector3 = item[1]
+		if spot.is_finite() and spot.distance_to(origin) < 40.0:
+			found[item[0]] = spot
+	return found
+
+
 func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 	var spec: Dictionary = row["cog"]
 	var spot: Array = [origin.x, origin.y, origin.z]
 	# DistributedLevelBattle face-off walks each mint suit from its own getPos.
 	# Office and course suits are placed by their room, which the server has not
-	# built.
+	# built. The player who starts the fight says where they stand.
 	if not spec.has("piece") and spec.get("pos", []) is Array and (spec["pos"] as Array).size() >= 3:
 		spot = spec["pos"]
 	return {
@@ -633,17 +655,20 @@ func _layouts(kind: String, which: int) -> Array[int]:
 	return found
 
 
-## A mint floor is made from its number, so any number will do.
+## A mint floor or an office run is made from its number, so any number will do.
 func _has_layout(kind: String, which: int, layout: int) -> bool:
 	var known := _layouts(kind, which)
+	if kind == "office":
+		return not known.is_empty() and _OFFICES.is_layout(which, layout)
 	return not known.is_empty() and _MINTS.is_floor(layout) if kind == "mint" else known.has(layout)
 
 
 func _plan(kind: String, which: int, layout: int, floor_num: int) -> Dictionary:
-	var office := kind == "office"
-	var run := load("res://scenes/cog_hq/office_run.gd" if office else "res://scenes/cog_hq/course_run.gd") as GDScript
+	if kind == "office":
+		return _OFFICE_RUN.plan(which, layout, floor_num)
+	var run := load("res://scenes/cog_hq/course_run.gd") as GDScript
 	var book: Dictionary = run.call("book")
-	return (book.get("floors", {}) as Dictionary).get("%d:%d:%d" % [(13300 if office else 10500) + which * 100, layout, floor_num], {})
+	return (book.get("floors", {}) as Dictionary).get("%d:%d:%d" % [10500 + which * 100, layout, floor_num], {})
 
 
 func _has_floor(kind: String, which: int, layout: int, floor_num: int) -> bool:

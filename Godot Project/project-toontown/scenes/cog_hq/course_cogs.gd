@@ -79,6 +79,7 @@ func _process(delta: float) -> void:
 		_board.call("place")
 	if _TRIPS.follow(self, delta):
 		_apply_net()
+	_hide_far()
 	for cog_id in _spawned.keys():
 		var actor: Node3D = _spawned[cog_id]
 		if actor == null or not is_instance_valid(actor):
@@ -167,9 +168,22 @@ func _show(actor: Node3D, row: Dictionary) -> void:
 		return
 	var suit: Dictionary = row.get("cog", {})
 	var hidden := bool(suit.get("hidden", false))
+	actor.set_meta("waiting", hidden)
 	actor.set_meta("office_hidden", hidden)
 	actor.visible = not hidden
 	_solids(actor, not hidden)
+
+
+## A room out of sight takes its Cogs with it, names and all.
+func _hide_far() -> void:
+	for actor: Node3D in _spawned.values():
+		if not is_instance_valid(actor) or bool(actor.get_meta("in_fight", false)):
+			continue
+		var piece := get_parent().get_node_or_null("Piece%d" % int(actor.get_meta("piece", 0))) as Node3D
+		var away := bool(actor.get_meta("waiting", false)) or (piece != null and not piece.visible)
+		if bool(actor.get_meta("office_hidden", false)) != away:
+			actor.set_meta("office_hidden", away)
+			actor.visible = not away
 
 
 func _solids(node: Node, enabled: bool) -> void:

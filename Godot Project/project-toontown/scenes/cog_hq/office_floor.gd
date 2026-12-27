@@ -4,6 +4,7 @@ extends Node
 ## baked by tools/export_law_office.py. camEnterRoom stashes everything outside
 ## the current room's neighbors.
 
+const _LOCKS := preload("res://scenes/cog_hq/mint_locks.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 
 var _pieces: Array[Node3D] = []
@@ -67,6 +68,12 @@ func _ready() -> void:
 		pivot.add_child(model)
 		pivot.set_meta("box", _mesh_box(pivot))
 		_pieces.append(pivot)
+		if piece.has("door"):
+			var frame := Node3D.new()
+			frame.name = "DoorFrame"
+			var spot: Array = piece["door"]
+			frame.position = Vector3(spot[0], spot[1], spot[2])
+			pivot.add_child(frame)
 		if spawn_id != 0 and host.get_node_or_null("OfficeSpawn") == null:
 			var entrance := _find(pivot, "ent-%d" % spawn_id)
 			if entrance != null:
@@ -75,6 +82,15 @@ func _ready() -> void:
 				host.add_child(mark)
 				mark.global_transform = entrance.global_transform
 		index += 1
+	if plan.has("locks"):
+		# These rooms and doorways turn solid first, so nothing the locks add does.
+		for lock: Dictionary in plan["locks"]:
+			_collide(_pieces[int(lock["piece"])])
+			_collide(_pieces[int(lock["piece"]) + 1])
+		var locks := _LOCKS.new()
+		locks.name = "OfficeLocks"
+		add_child(locks)
+		locks.build(plan, _pieces)
 	_show(0)
 	_collide(_pieces[0] if not _pieces.is_empty() else null)
 

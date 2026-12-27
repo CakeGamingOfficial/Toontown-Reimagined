@@ -7,7 +7,7 @@ extends Node
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
-const _SLIDE := "res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.ogg"
+const _DOOR := preload("res://scenes/cog_hq/cog_door.gd")
 const _WILD := 8
 const _BOMB := 7
 const _WHITE := 3
@@ -21,7 +21,8 @@ const _COLORS: Array[Color] = [
 	Color(0.55, 0.55, 0.55), Color(0.55, 0.08, 0.08), Color(0.08, 0.16, 0.5),
 ]
 const _CODE := "rbgwklyoasRB"
-const _BOARDS: Array[PackedStringArray] = [
+## Rows of plain lists. Typed as PackedStringArray, reading one back crashes the game.
+const _BOARDS: Array[Array] = [
 	["rbygl", "r_______b", "byyywgggr", "r_______b", "bggyyyggr", "r_______b", "byylllyyr", "r_______b", "Blllllllr"],
 	["rgby", "rrrgggbbb", "rwrgggbwb", "rrryyybbb", "bByyyyyRr"],
 	["bygr", "b_y_b_y__", "b_y_b_yw_", "_b_y_b_y_", "_b_y_b_g_", "__b_g_r__", "__b_g_r__", "___b_g_r_", "___b_g_R_"],
@@ -117,7 +118,7 @@ func _physics_process(delta: float) -> void:
 	if toon.has_method("battle_point"):
 		here = toon.call("battle_point")
 	_poll_shared()
-	_poll_doors(here, delta)
+	_poll_doors(here)
 	_poll_blockers()
 	_poll_mazes(toon, here, delta)
 	if not _active.is_empty():
@@ -346,12 +347,12 @@ func _load_board() -> void:
 	if index >= chosen.size():
 		_finish_green(true)
 		return
-	var board := _BOARDS[int(chosen[index])]
+	var board: Array = _BOARDS[int(chosen[index])]
 	var grid := PackedInt32Array()
 	grid.resize(_WIDTH * _HEIGHT)
 	grid.fill(-1)
 	for row in range(1, board.size()):
-		var text := board[row]
+		var text: String = board[row]
 		for column in text.length():
 			var mark := text.substr(column, 1)
 			var color := _CODE.find(mark)
@@ -362,8 +363,9 @@ func _load_board() -> void:
 			if x >= 0 and x < _WIDTH and z >= 0 and z < _HEIGHT:
 				grid[x + z * _WIDTH] = color
 	var pattern := PackedInt32Array()
-	for column in board[0].length():
-		var color := _CODE.find(board[0].substr(column, 1))
+	var balls: String = board[0]
+	for column in balls.length():
+		var color := _CODE.find(balls.substr(column, 1))
 		if color < 0:
 			continue
 		pattern.insert(randi() % (pattern.size() + 1), color)
@@ -592,7 +594,7 @@ func _neighbors(x: int, z: int) -> Array[Vector2i]:
 	return spots
 
 
-func _poll_doors(here: Vector3, delta: float) -> void:
+func _poll_doors(here: Vector3) -> void:
 	for door in _doors:
 		if bool(door["opened"]):
 			continue
@@ -606,21 +608,7 @@ func _poll_doors(here: Vector3, delta: float) -> void:
 		if node.global_position.distance_to(here) > 18.0:
 			continue
 		door["opened"] = true
-		door["age"] = 0.0
-		_once(_SLIDE)
-	for door in _doors:
-		if not bool(door["opened"]) or bool(door["slid"]):
-			continue
-		door["age"] = float(door["age"]) + delta
-		var blend := clampf(float(door["age"]) / 0.8, 0.0, 1.0)
-		var left: Node3D = door["left"]
-		var right: Node3D = door["right"]
-		if left != null:
-			left.position.x = float(door["left_x"]) - 7.5 * blend
-		if right != null:
-			right.position.x = float(door["right_x"]) + 7.5 * blend
-		if blend >= 1.0:
-			door["slid"] = true
+		_DOOR.open(node, false)
 
 
 func _poll_blockers() -> void:
@@ -636,6 +624,7 @@ func _poll_blockers() -> void:
 		var body: Node = blocker["body"]
 		if body != null:
 			body.queue_free()
+		_fire(int(blocker["piece"]), int(blocker["id"]))
 
 
 func _fire(piece: int, ent_id: int) -> void:
@@ -747,24 +736,15 @@ func _collect(node: Node, piece: String, exact: bool, found: Array[Node3D]) -> v
 
 func _make_door(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
 	var locks: Array[Dictionary] = []
-	for index in 4:
+	var shut: Array[int] = []
+	for index: int in 4:
 		var event_id := int(spec.get("unlock%dEvent" % index, 0))
 		var opened := int(spec.get("isLock%dUnlocked" % index, 0)) == 1 or event_id == 0
 		locks.append({"event": event_id, "open": opened})
-	var left := _find_loose(node, "doorLeft")
-	var right := _find_loose(node, "doorRight")
-	return {
-		"piece": piece_index,
-		"node": node,
-		"locks": locks,
-		"opened": false,
-		"slid": false,
-		"age": 0.0,
-		"left": left,
-		"right": right,
-		"left_x": left.position.x if left != null else 0.0,
-		"right_x": right.position.x if right != null else 0.0,
-	}
+		if not opened:
+			shut.append(index)
+	_DOOR.dress(node, shut)
+	return {"piece": piece_index, "node": node, "locks": locks, "opened": false}
 
 
 func _make_blocker(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary:
@@ -776,7 +756,7 @@ func _make_blocker(node: Node3D, piece_index: int, spec: Dictionary) -> Dictiona
 	sphere.radius = float(spec.get("radius", 10.0))
 	shape.shape = sphere
 	body.add_child(shape)
-	return {"body": body, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false}
+	return {"id": int(spec.get("id", 0)), "body": body, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false}
 
 
 func _panel() -> Control:

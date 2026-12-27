@@ -456,18 +456,36 @@ func heal(amount: int) -> void:
 
 
 var _squish_left := 0.0
+## Seconds before a hazard can hurt again. Outlasts the freeze, so a Toon has time to walk clear.
+var _squish_safe := 0.0
 
 
 ## Train.__handleCollisionSphereEnter. Ten laff and a two-second stun.
 func squish(damage: int) -> void:
-	if _loadout == null or _squish_left > 0.0 or damage <= 0:
+	if _loadout == null or _squish_safe > 0.0 or _battle_hold or _is_sad() or damage <= 0:
 		return
 	_loadout.take_damage(damage)
 	_loadout.save()
 	_squish_left = 2.0
+	_squish_safe = 4.0
 	if _player != null:
 		_player.set_sad(_is_sad())
 		ToonSpeech.speak(_player, "!")
+	if _is_sad():
+		_go_home_sad()
+
+
+## A hazard took the last of the laff.
+func _go_home_sad() -> void:
+	var hood := _PLACES.sad_home(_scene_path(), 0)
+	if hood == 0 and _tasks != null:
+		hood = _tasks.playground_hood()
+	if hood == 0:
+		hood = _PLACES.TTC
+	went_sad = true
+	teleport_in = true
+	portal_in = true
+	ToonLoading.change_to(_PLACES.scene_for(hood))
 
 
 func _paint_interior() -> void:
@@ -821,6 +839,7 @@ func _physics_process(delta: float) -> void:
 			if _body != null:
 				_body.velocity = Vector3.ZERO
 			return
+	_squish_safe = maxf(_squish_safe - delta, 0.0)
 	if _squish_left > 0.0:
 		_squish_left = maxf(_squish_left - delta, 0.0)
 		if _body != null:

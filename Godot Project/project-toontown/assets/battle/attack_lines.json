@@ -1,0 +1,487 @@
+{
+ "Air Bag!": [
+  "Safety first. Mine, not yours.",
+  "This one always inflates on impact.",
+  "Hold still while I deploy it."
+ ],
+ "Audit!": [
+  "Show me every receipt you own.",
+  "Your laughs don't add up.",
+  "I found a hole in your numbers."
+ ],
+ "Back to the Drawing Board!": [
+  "Your whole design is wrong.",
+  "Let's rub you out and try again.",
+  "Version two of you will be sadder."
+ ],
+ "Bad Idea!": [
+  "I just had a terrible thought.",
+  "Nobody approved this, so here goes.",
+  "What could possibly go wrong for me?"
+ ],
+ "Bad Reaction!": [
+  "The label did say not to mix these.",
+  "This might fizz a little.",
+  "Stand closer and take notes."
+ ],
+ "Bite!": [
+  "I skipped lunch for this.",
+  "You look like a light snack.",
+  "My teeth have been filed for approval."
+ ],
+ "Bounce Check!": [
+  "I'm afraid your payment came back.",
+  "Here's a check you can't cash.",
+  "Watch this one spring right at you."
+ ],
+ "Brain Drain!": [
+  "You weren't using those ideas, were you?",
+  "I'll empty that head in no time.",
+  "Down the drain go your best jokes."
+ ],
+ "Brain Storm!": [
+  "I feel an idea clouding over.",
+  "Better pack an umbrella.",
+  "Expect heavy thinking all day."
+ ],
+ "Bug Report!": [
+  "I've logged you as a defect.",
+  "There's a bug in here, and it's yours.",
+  "Steps to reproduce: stand right there."
+ ],
+ "Buzz Word!": [
+  "Let's leverage some stinging language.",
+  "I have a word for you.",
+  "Do you hear something buzzing?"
+ ],
+ "Calculate!": [
+  "You're about to be a remainder.",
+  "I've worked out your chances. Zero.",
+  "Let me carry the one. Into you."
+ ],
+ "Canned!": [
+  "I'm putting a lid on this.",
+  "You're past your sell-by date.",
+  "Your job is on the shelf now."
+ ],
+ "Cheesed Off!": [
+  "You've put me in a smelly mood.",
+  "I was saving this cheese for work.",
+  "That is no way to treat a lab rat."
+ ],
+ "Chomp!": [
+  "I only take big bites of business.",
+  "Open wide. No, wait, that's me.",
+  "I eat small companies like you."
+ ],
+ "Cigar Smoke!": [
+  "Let me clear the air. With smoke.",
+  "Business is about to get cloudy.",
+  "You look like you need a fog."
+ ],
+ "Clip On Tie!": [
+  "You're not dressed for this meeting.",
+  "Try this on for size.",
+  "One quick clip and you're corporate."
+ ],
+ "Cover Up!": [
+  "None of this ever happened.",
+  "I'll need to black this part out.",
+  "You saw nothing. Let me help."
+ ],
+ "Crash Test!": [
+  "Buckle up. Or don't.",
+  "You'll make a fine wall.",
+  "I do this forty times a day."
+ ],
+ "Crunch!": [
+  "It's the end of the quarter.",
+  "I love a good number crunch.",
+  "Something here is about to give."
+ ],
+ "Deep Thought!": [
+  "Give me a moment to fill the tank.",
+  "I'm thinking of something heavy.",
+  "This idea goes all the way down."
+ ],
+ "Demotion!": [
+  "You're heading down the ladder.",
+  "Clean out your desk and move lower.",
+  "I've found you a smaller title."
+ ],
+ "Double Talk!": [
+  "I agree completely, and I don't.",
+  "Let me say it twice, two ways.",
+  "Both of my answers are no."
+ ],
+ "Downsize!": [
+  "We need a smaller Toon in this role.",
+  "Let's trim you to fit the budget.",
+  "Cutbacks start with your height."
+ ],
+ "Error Message!": [
+  "Something went wrong, and it's you.",
+  "Toon not found. Try again never.",
+  "Press any key to lose."
+ ],
+ "Eviction Notice!": [
+  "You have no lease on laughter here.",
+  "Pack your things and move along.",
+  "Your time on this spot is up."
+ ],
+ "Evil Eye!": [
+  "I have my eye on you.",
+  "Look closely. Closer than that.",
+  "I can see right through your act."
+ ],
+ "Fender Bender!": [
+  "I never did learn to brake.",
+  "Exchange insurance with me later.",
+  "Oops. That'll leave a dent."
+ ],
+ "Filibuster!": [
+  "I can talk about this all day.",
+  "Get comfortable. I have notes.",
+  "I will not be yielding the floor."
+ ],
+ "Fill With Lead!": [
+  "I've sharpened my argument.",
+  "Let me pencil you in.",
+  "You're due for some heavy writing."
+ ],
+ "Finger Wag!": [
+  "I expected better from you.",
+  "No, no, and also no.",
+  "You should be ashamed of that joke."
+ ],
+ "Fired!": [
+  "Things are heating up in the office.",
+  "Your work was only lukewarm.",
+  "I'm letting you go up in smoke."
+ ],
+ "Flood The Market!": [
+  "There's plenty of this to go around.",
+  "I hope you can swim in stock.",
+  "Prices are sinking, and so are you."
+ ],
+ "Fountain Pen!": [
+  "Sign here. I'll bring the ink.",
+  "This will leave a lasting mark.",
+  "My pen has a leak in your direction."
+ ],
+ "Freeze Assets!": [
+  "All of your funny business is on ice.",
+  "I'm giving you the cold shoulder.",
+  "Let's put a chill on your account."
+ ],
+ "Glower Power!": [
+  "This look closes deals.",
+  "I have daggers for you.",
+  "Don't make me stare. Too late."
+ ],
+ "Guilt Trip!": [
+  "After all I've done for you?",
+  "I'm not angry, only disappointed.",
+  "Pack a bag. You're going on a trip."
+ ],
+ "Half Windsor!": [
+  "I only had time to tie half of it.",
+  "You're not worth the full knot.",
+  "Let me straighten you out."
+ ],
+ "Hang Up!": [
+  "This conversation is over.",
+  "You've reached the wrong number.",
+  "Please hold. Forever."
+ ],
+ "Head Shrink!": [
+  "That head is far too big for you.",
+  "Let's get inside your mind.",
+  "I can make your thinking smaller."
+ ],
+ "Hot Air!": [
+  "I've been saving this speech.",
+  "Allow me to warm things up.",
+  "I'm full of it, and here it comes."
+ ],
+ "Jargon!": [
+  "Let's circle back and synergize that.",
+  "Per my last memo, you lose.",
+  "I'll use words you can't spell."
+ ],
+ "Jitters!": [
+  "I may have had nine coffees.",
+  "Is it me, or is the floor shaking?",
+  "Let me share my nerves with you."
+ ],
+ "Lag!": [
+  "You're a few seconds behind.",
+  "Please wait while I load this.",
+  "Your connection to fun is slow."
+ ],
+ "Legalese!": [
+  "Whereas you are, hereby, in trouble.",
+  "Did you read the small print?",
+  "Let me put that in terms you can't follow."
+ ],
+ "Liquidate!": [
+  "Everything must go, including you.",
+  "I'd like to see you all washed up.",
+  "Your assets look a little runny."
+ ],
+ "Market Crash!": [
+  "Look out below!",
+  "What goes up lands on you.",
+  "I see a sharp drop in your future."
+ ],
+ "Mind Over Matter!": [
+  "I think, therefore you duck.",
+  "I won't even lift a finger.",
+  "My mind's made up, and it's heavy."
+ ],
+ "Mind Reader!": [
+  "I know what you'll do next. Lose.",
+  "You're thinking of a pie. How dull.",
+  "Your thoughts are an open book."
+ ],
+ "Mixed Signals!": [
+  "Come closer. Go away.",
+  "Yes means no, and no means ouch.",
+  "I'm sending you several messages."
+ ],
+ "Mumbo Jumbo!": [
+  "Abra-ca-paperwork!",
+  "It only sounds like nonsense.",
+  "Let me explain it very badly."
+ ],
+ "Need To Know!": [
+  "You're not cleared for this one.",
+  "That's on a need to know basis.",
+  "Ask me nothing, and I'll tell you less."
+ ],
+ "Nibble!": [
+  "Just a small sample, for science.",
+  "I've been told I nibble when nervous.",
+  "You smell a bit like cheddar."
+ ],
+ "Paper Cut!": [
+  "This will only sting on every page.",
+  "I like to keep my edges sharp.",
+  "Careful, that draft is still fresh."
+ ],
+ "Paradigm Shift!": [
+  "Everything you know just moved.",
+  "Try looking at it from the floor.",
+  "I'm changing how you see things."
+ ],
+ "Patch Notes!": [
+  "Fixed: a Toon that was too happy.",
+  "Here's a long list of changes.",
+  "This update can't be skipped."
+ ],
+ "Pecking Order!": [
+  "You're at the bottom of the flock.",
+  "My birds have a bone to pick.",
+  "Know your place on the perch."
+ ],
+ "Pick Pocket!": [
+  "What have you got in there?",
+  "I'll take my fee in advance.",
+  "You won't miss it until later."
+ ],
+ "Pink Slip!": [
+  "I have some news in your color.",
+  "Watch your step on the way out.",
+  "Please slip out quietly."
+ ],
+ "Play Hardball!": [
+  "I'm done playing nicely.",
+  "Batter up, Toon.",
+  "I pitch ideas, and I pitch them fast."
+ ],
+ "Pound Key!": [
+  "Press pound to be flattened.",
+  "Your call is important. To me.",
+  "Let me dial this up."
+ ],
+ "Power Tie!": [
+  "Look sharp. My tie does.",
+  "I dressed to win today.",
+  "This tie has more pull than you."
+ ],
+ "Power Trip!": [
+  "I'm in charge, and I like it.",
+  "Kneel. That's an order.",
+  "Being the boss goes to my head."
+ ],
+ "Quake!": [
+  "I feel a shake-up coming.",
+  "This is going to move you.",
+  "Let's rattle those knees."
+ ],
+ "Rat Race!": [
+  "Try to keep up with me.",
+  "Round and round we go.",
+  "There's no finish line, you know."
+ ],
+ "Razzle Dazzle!": [
+  "You can't resist this smile.",
+  "Look at the shiny teeth.",
+  "Let me charm you off your feet."
+ ],
+ "Red Tape!": [
+  "You'll need a form for that.",
+  "Let me get you all wrapped up.",
+  "Nobody gets through this quickly."
+ ],
+ "Redacted!": [
+  "I'd tell you, but it's crossed out.",
+  "There goes your middle name.",
+  "This part of you is blacked out."
+ ],
+ "Restraining Order!": [
+  "Keep back. Further than that.",
+  "This paper says you can't move.",
+  "I've put your fun on hold."
+ ],
+ "Rolodex!": [
+  "You're in here somewhere.",
+  "I have a card for every victim.",
+  "Let me flip to the letter T."
+ ],
+ "Rub Out!": [
+  "You look like a typing mistake.",
+  "I'll have you gone in a few strokes.",
+  "Some errors should not be saved."
+ ],
+ "Rubber Stamp!": [
+  "Approved for a beating.",
+  "You need my mark to go on.",
+  "I'm putting my stamp on you."
+ ],
+ "Sacked!": [
+  "We're letting you go, bag and all.",
+  "I have your future in this sack.",
+  "It's in the bag, and so are you."
+ ],
+ "Schmooze!": [
+  "Have I said how well you look?",
+  "We should do lunch. You're lunch.",
+  "You and I go way back."
+ ],
+ "Scribble!": [
+  "I'm only sketching. Hold still.",
+  "I never could stay inside the lines.",
+  "Let me draw you a rough time."
+ ],
+ "Second Opinion!": [
+  "I asked myself, and I agree.",
+  "Both of us think you should lose.",
+  "My other head has a few notes."
+ ],
+ "Shake!": [
+  "Let's shake on it.",
+  "You seem a little unsteady.",
+  "I like to stir up the competition."
+ ],
+ "Shred!": [
+  "I need to dispose of some evidence.",
+  "Your contract is in tiny pieces.",
+  "You won't be needing those records."
+ ],
+ "Side Effects!": [
+  "You may turn a funny shade of green.",
+  "Ask your doctor about me.",
+  "It works fine. On nobody."
+ ],
+ "Sink Or Swim!": [
+  "I hope you brought a towel.",
+  "Let's see how well you float.",
+  "Welcome to the deep end."
+ ],
+ "Song And Dance!": [
+  "I've been practicing this number.",
+  "Let me give you the big finish.",
+  "You'll never top my routine."
+ ],
+ "Spin!": [
+  "I can put a spin on anything.",
+  "You'll be dizzy with the news.",
+  "Let's turn this story around."
+ ],
+ "Start Over!": [
+  "That was only a first attempt.",
+  "Crumple it up and go again.",
+  "You're not my best work."
+ ],
+ "Static Shock!": [
+  "I just walked across a big carpet.",
+  "You could use a spark.",
+  "Go on, touch the metal part."
+ ],
+ "Synergy!": [
+  "Together we lose more. You, I mean.",
+  "I'm bringing everyone in on this.",
+  "Teamwork makes your team hurt."
+ ],
+ "System Crash!": [
+  "I feel a blue screen coming on.",
+  "Did you remember to save?",
+  "Have you tried turning off your smile?"
+ ],
+ "Tabulate!": [
+  "Everything about you fits in a column.",
+  "I'm adding up your mistakes.",
+  "The total isn't in your favor."
+ ],
+ "Tank Shell!": [
+  "Loading one very big idea.",
+  "Fire in the fish tank!",
+  "I've got you in my sights."
+ ],
+ "Tee Off!": [
+  "You're standing on my fairway.",
+  "Fore! Or was it five?",
+  "I'm going to drive this home."
+ ],
+ "Thought Experiment!": [
+  "Imagine you're losing. Now open your eyes.",
+  "Suppose a Toon falls in a lab.",
+  "It works perfectly in my head."
+ ],
+ "Throw Book!": [
+  "This is quite a heavy read.",
+  "The law is on my side, in hardcover.",
+  "Look it up on page ouch."
+ ],
+ "Top Secret!": [
+  "This file was never here.",
+  "Forget you saw this.",
+  "For my eyes only. And your face."
+ ],
+ "Tremor!": [
+  "Did you feel something?",
+  "I'm shaking up this branch.",
+  "That ground doesn't look steady."
+ ],
+ "Unstable!": [
+  "I should not be out of my jar.",
+  "Keep me away from sudden moves.",
+  "I'm feeling a little volatile."
+ ],
+ "Watercooler!": [
+  "Heard any good gossip?",
+  "You look like you could use a drink.",
+  "Let me fill you in."
+ ],
+ "Withdrawal!": [
+  "I'm taking out your last laugh.",
+  "Your balance is about to drop.",
+  "There's a fee for being cheerful."
+ ],
+ "Write Off!": [
+  "I'm marking you down as a loss.",
+  "You no longer have any value.",
+  "Consider yourself crossed out."
+ ]
+}
