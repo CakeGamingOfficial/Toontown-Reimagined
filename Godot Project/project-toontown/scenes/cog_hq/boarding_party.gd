@@ -82,11 +82,11 @@ const _ZONES := {
 	},
 	"protobot_yard.tscn": {
 		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,
-		"ride": ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn"],
-		"names": ["Blueprint Hall", "Prototype Works", "Test Chamber"],
-		"laff": [0, 0, 0],
-		"lets": ["Let's go to Blueprint Hall.", "Let's go to Prototype Works.", "Let's go to the Test Chamber."],
-		"going": ["We're going to Blueprint Hall.", "We're going to Prototype Works.", "We're going to the Test Chamber."],
+		"ride": ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn", "protobot_concept.tscn"],
+		"names": ["Blueprint Hall", "Prototype Works", "Test Chamber", "Concept Lab"],
+		"laff": [0, 0, 0, 0],
+		"lets": ["Let's go to Blueprint Hall.", "Let's go to Prototype Works.", "Let's go to the Test Chamber.", "Let's go to the Concept Lab."],
+		"going": ["We're going to Blueprint Hall.", "We're going to Prototype Works.", "We're going to the Test Chamber.", "We're going to the Concept Lab."],
 	},
 	"bossbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 0,

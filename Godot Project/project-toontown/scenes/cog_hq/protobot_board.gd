@@ -1,25 +1,29 @@
 extends RefCounted
 
-## The Cogs waiting in the three Protobot buildings. facility_trips.gd keeps them. Each group is one fight of Cogs as different as can be, and the last has the boss.
+## The Cogs waiting in the four Protobot buildings. facility_trips.gd keeps them. Each group is one fight of Cogs as different as can be, and the last has the boss.
 
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 ## [level, across, north] for each Cog. The first one of the last group is the boss.
 const _GROUPS: Array = [
 	[
-		[[8, -5.0, 37.0], [9, 0.0, 39.0], [8, 5.0, 37.0]],
+		[[9, -5.0, 37.0], [9, 0.0, 39.0], [9, 5.0, 37.0]],
 		[[9, -5.0, 276.0], [10, 0.0, 278.0], [9, 5.0, 276.0]],
 		[[12, 0.0, 349.0], [10, -7.0, 346.0], [10, 7.0, 346.0], [10, 11.0, 342.0]],
 	],
 	[
-		[[9, -5.0, 39.0], [10, 0.0, 41.0], [9, 5.0, 39.0]],
+		[[10, -5.0, 39.0], [10, 0.0, 41.0], [10, 5.0, 39.0]],
 		[[10, -7.5, 270.0], [11, -2.5, 272.0], [11, 2.5, 272.0], [10, 7.5, 270.0]],
-		[[13, 0.0, 491.0], [11, -7.0, 488.0], [11, 7.0, 488.0], [11, 11.0, 484.0]],
+		[[14, 0.0, 491.0], [11, -7.0, 488.0], [11, 7.0, 488.0], [11, 11.0, 484.0]],
 	],
 	[
-		[[10, -5.0, 39.0], [11, 0.0, 41.0], [10, 5.0, 39.0]],
+		[[11, -5.0, 39.0], [11, 0.0, 41.0], [11, 5.0, 39.0]],
 		[[11, -7.5, 310.0], [12, -2.5, 312.0], [12, 2.5, 312.0], [11, 7.5, 310.0]],
 		[[12, -7.5, 594.0], [12, -2.5, 596.0], [12, 2.5, 596.0], [12, 7.5, 594.0]],
-		[[15, 0.0, 686.0], [12, -7.0, 683.0], [12, 7.0, 683.0], [12, 12.0, 679.0]],
+		[[16, 0.0, 686.0], [12, -7.0, 683.0], [12, 7.0, 683.0], [12, 12.0, 679.0]],
+	],
+	[
+		[[6, -5.0, 37.0], [7, 0.0, 39.0], [6, 5.0, 37.0]],
+		[[10, 0.0, 323.0], [7, -7.0, 320.0], [8, 7.0, 320.0]],
 	],
 ]
 ## The second set of helpers waits in the glass tubes behind the Mastermind, one for
@@ -27,10 +31,10 @@ const _GROUPS: Array = [
 const _TUBES: Array = [[12, -18.0, 698.0], [12, 18.0, 698.0], [12, 0.0, 702.0]]
 const _TUBE_PLACE := 2
 ## Which Cogs besides the boss are v3.0, as [group, place in it], for each building.
-## Blueprint Hall only has its boss. The boss of every building is one.
-const _THIRD: Array = [[], [[1, 1]], [[1, 1], [2, 1], [2, 2]]]
+## Blueprint Hall and the Concept Lab only have their boss. The boss of every building is one.
+const _THIRD: Array = [[], [[1, 1]], [[1, 1], [2, 1], [2, 2]], []]
 ## How far above its own levels a Protobot may be. The Test Chamber has pushed them.
-const _PUSHED: Array[int] = [4, 4, 8]
+const _PUSHED: Array[int] = [4, 4, 8, 4]
 ## Only met at the end of the Test Chamber, so it is not in the Cog list: nothing
 ## that picks from the list can put it on a street or in an invasion.
 const _MASTERMIND := {"code": "mt", "name": "The Mastermind", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
@@ -39,6 +43,7 @@ const _BOSSES: Array[Dictionary] = [
 	{"code": "rd", "name": "Head Drafter", "size": 2.0},
 	{"code": "te", "name": "Works Manager", "size": 2.3},
 	{"code": "mt", "name": "The Mastermind", "size": 1.75},
+	{"code": "tk", "name": "Head of Ideas", "size": 1.8},
 ]
 
 

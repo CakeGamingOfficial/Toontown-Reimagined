@@ -16,6 +16,8 @@ const _HALLS: Array[Dictionary] = [
 		"step": Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), Vector3(-122.0, 0.0, -70.0))},
 	{"name": "Test Chamber", "file": "res://scenes/cog_hq/protobot_chamber.tscn", "door": "Site2", "way": "chamber in",
 		"step": Transform3D(Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), Vector3(122.0, 0.0, -70.0))},
+	{"name": "Concept Lab", "file": "res://scenes/cog_hq/protobot_concept.tscn", "door": "Site4", "way": "concept in",
+		"step": Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(-95.0, 0.0, -122.0))},
 ]
 const _SPOTS: Array[float] = [-1.5, 1.5, -4.5, 4.5]
 

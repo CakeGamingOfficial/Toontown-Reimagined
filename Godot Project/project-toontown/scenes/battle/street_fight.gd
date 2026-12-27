@@ -2610,7 +2610,8 @@ func _take_spoils(fight: Dictionary, spoils: Array) -> void:
 		"course":
 			DisguisePage.grant_course(spoils, 10500 + which * 100, bosses)
 		"blueprint":
-			DisguisePage.recover_merits(spoils, 2.0 + float(which) * 0.5, [0, 0, 0, 0, ([8, 14, 20] as Array[int])[clampi(which, 0, 2)] if bosses else 0])
+			var hall := clampi(which, 0, _TRIPS.PROTO_CREDIT.size() - 1)
+			DisguisePage.recover_merits(spoils, _TRIPS.PROTO_CREDIT[hall], [0, 0, 0, 0, _TRIPS.PROTO_SCHEMATICS[hall] if bosses else 0])
 
 
 func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
@@ -2645,8 +2646,9 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != hall_key:
 			_factory_key = hall_key
 			leaving = true
-			# One suit part in Blueprint Hall, two in Prototype Works, three in the Test Chamber.
-			DisguisePage.grant_protobot(1 + int((fight.get("facility", {}) as Dictionary).get("which", 0)))
+			# One suit part in the Concept Lab, and one more in each harder place.
+			var hall := int((fight.get("facility", {}) as Dictionary).get("which", 0))
+			DisguisePage.grant_protobot(_TRIPS.PROTO_PARTS[clampi(hall, 0, _TRIPS.PROTO_PARTS.size() - 1)])
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
 		if _mint_key != mint_key:

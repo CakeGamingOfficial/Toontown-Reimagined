@@ -138,12 +138,12 @@ const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 
 const _HOODS: Array[int] = [
-	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000, 7000,
+	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000, 7000, 14000,
 ]
 const _HOOD_NAMES: PackedStringArray = [
 	"Donald's Dock", "Toontown Central", "The Brrrgh", "Minnie's Melodyland",
 	"Daisy Gardens", "Chip 'n Dale's Acorn Acres", "Goofy Speedway", "Donald's Dreamland",
-	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ", "Funny Farm",
+	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ", "Funny Farm", "Protobot HQ",
 ]
 # Fractions of the map picture. MapPage leaves the name blank until the pointer
 # is over that playground.
@@ -161,6 +161,7 @@ const _HOOD_HIT: Array[Rect2] = [
 	Rect2(0.02, 0.04, 0.22, 0.22),
 	Rect2(0.78, 0.04, 0.18, 0.20),
 	Rect2(0.13, 0.245, 0.23, 0.13),
+	Rect2(0.03, 0.23, 0.135, 0.165),
 ]
 
 var _tasks: ToonTasks
@@ -1611,8 +1612,12 @@ func _layout_map(page_size: Vector2, body_px: int) -> void:
 		hit.position = rect.position
 		hit.size = rect.size
 		var label := _hood_labels[index]
-		label.position = rect.position
-		label.size = rect.size
+		# A short, slim spot has no third line, so its name gets more room across.
+		var wide := rect.size.x
+		if spot.size.x < 0.2 and spot.size.y < 0.18:
+			wide = map_size.x * 0.26
+		label.position = Vector2(clampf(rect.get_center().x - wide * 0.5, 0.0, map_size.x - wide), rect.position.y)
+		label.size = Vector2(wide, rect.size.y)
 		ToonGui.style_label(label, Color(0, 0, 0, 1), name_px, Color(0, 0, 0, 0), 0)
 	# MapPage parents these to the map, below the picture: the label at
 	# (-0.43, 0, -0.726), Go Home at (0.15, 0, -0.74), Back at (0.55, 0, -0.74).

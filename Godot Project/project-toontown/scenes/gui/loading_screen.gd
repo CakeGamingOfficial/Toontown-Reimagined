@@ -2,20 +2,56 @@ class_name ToonLoading
 extends CanvasLayer
 
 ## ToontownLoadingScreen, shown by ToontownLoader.beginBulkLoad whenever a
-## hood, street, or playground is loaded. progress-background supplies the
-## sky, the logo, and the bar shadow. The scroll is toon_council's diploma
-## at scale 0.4, with a Toon Tip on it. The heading and the wait bar sit
-## underneath, the way PlayGame and Hood label the trip.
+## hood, street, or playground is loaded. Ours paints a cartoon sky in the
+## colors of the area, a round picture of it cut from the Shticker Book's map,
+## a Toon Tip on toon_council's diploma, and a striped bar with a pie rolling
+## along it.
 
-const _BG := preload("res://assets/gui/loading/background.png")
 const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
 const _SCROLL := preload("res://assets/gui/loading/scroll.png")
-const _SHADOW := preload("res://assets/gui/loading/bar_shadow.png")
+const _PIE := preload("res://assets/gui/loading/pie.png")
+const _MAP := preload("res://assets/gui/tutorial/book/toontown_map_farm.png")
+const _SKY_PAINT := preload("res://scenes/gui/loading_sky.gdshader")
+const _PHOTO_PAINT := preload("res://scenes/gui/loading_photo.gdshader")
+const _BAR_PAINT := preload("res://scenes/gui/loading_bar.gdshader")
 
 const _TIP := Color(0.4, 0.3, 0.2, 1.0)
-const _HEADING := Color(0.0, 0.0, 0.5, 1.0)
-const _FRAME := Color(0.8, 0.8, 0.8, 1.0)
-const _FILL := Color(1.0, 0.0, 0.0, 1.0)
+const _TIP_TITLE := Color(0.82, 0.16, 0.12, 1.0)
+const _HEADING := Color(1.0, 0.93, 0.2, 1.0)
+const _HEADING_INK := Color(0.1, 0.1, 0.32, 1.0)
+## Half the bar's length over half its height.
+const _BAR_SHAPE := 17.0
+## Top of the sky, bottom of the sky, far hills, near hills.
+const _COLORS: Dictionary = {
+	1000: [Color(0.13, 0.52, 0.86), Color(0.72, 0.93, 1.0), Color(0.2, 0.62, 0.86), Color(0.95, 0.83, 0.55)],
+	2000: [Color(0.16, 0.5, 0.95), Color(0.7, 0.91, 1.0), Color(0.5, 0.82, 0.36), Color(0.31, 0.69, 0.26)],
+	3000: [Color(0.2, 0.56, 0.92), Color(0.82, 0.95, 1.0), Color(0.68, 0.86, 0.98), Color(0.95, 0.98, 1.0)],
+	4000: [Color(0.55, 0.3, 0.82), Color(1.0, 0.76, 0.9), Color(0.96, 0.55, 0.76), Color(0.7, 0.38, 0.76)],
+	5000: [Color(0.25, 0.66, 0.92), Color(0.98, 0.97, 0.72), Color(0.66, 0.86, 0.32), Color(0.93, 0.5, 0.68)],
+	6000: [Color(0.2, 0.6, 0.8), Color(0.86, 0.96, 0.74), Color(0.34, 0.64, 0.34), Color(0.55, 0.4, 0.24)],
+	7000: [Color(0.26, 0.6, 0.93), Color(1.0, 0.9, 0.62), Color(0.95, 0.78, 0.28), Color(0.45, 0.7, 0.24)],
+	8000: [Color(0.95, 0.45, 0.16), Color(1.0, 0.9, 0.5), Color(0.35, 0.72, 0.42), Color(0.42, 0.44, 0.52)],
+	9000: [Color(0.13, 0.08, 0.36), Color(0.56, 0.4, 0.78), Color(0.4, 0.28, 0.66), Color(0.26, 0.18, 0.5)],
+	10000: [Color(0.2, 0.17, 0.16), Color(0.72, 0.56, 0.42), Color(0.44, 0.33, 0.26), Color(0.27, 0.2, 0.17)],
+	11000: [Color(0.2, 0.14, 0.2), Color(0.78, 0.48, 0.54), Color(0.5, 0.27, 0.36), Color(0.3, 0.17, 0.24)],
+	12000: [Color(0.12, 0.2, 0.18), Color(0.5, 0.74, 0.58), Color(0.27, 0.45, 0.37), Color(0.16, 0.28, 0.24)],
+	13000: [Color(0.12, 0.16, 0.28), Color(0.54, 0.66, 0.86), Color(0.3, 0.39, 0.56), Color(0.18, 0.23, 0.36)],
+	14000: [Color(0.13, 0.25, 0.44), Color(0.98, 0.7, 0.42), Color(0.3, 0.44, 0.62), Color(0.2, 0.27, 0.36)],
+	16000: [Color(0.2, 0.56, 0.95), Color(0.8, 0.95, 0.98), Color(0.55, 0.84, 0.42), Color(0.36, 0.72, 0.32)],
+	17000: [Color(0.2, 0.6, 0.8), Color(0.86, 0.96, 0.74), Color(0.34, 0.64, 0.34), Color(0.48, 0.8, 0.34)],
+	18000: [Color(0.42, 0.24, 0.82), Color(1.0, 0.72, 0.86), Color(0.98, 0.72, 0.26), Color(0.26, 0.7, 0.76)],
+}
+## Where each place is on the map: its middle, and how much of it to show.
+const _SPOTS: Dictionary = {
+	1000: Vector3(0.87, 0.545, 0.12), 2000: Vector3(0.51, 0.58, 0.15),
+	3000: Vector3(0.785, 0.3, 0.14), 4000: Vector3(0.54, 0.37, 0.115),
+	5000: Vector3(0.33, 0.845, 0.11), 6000: Vector3(0.615, 0.825, 0.14),
+	7000: Vector3(0.24, 0.32, 0.11), 8000: Vector3(0.175, 0.485, 0.125),
+	9000: Vector3(0.455, 0.155, 0.115), 10000: Vector3(0.835, 0.825, 0.12),
+	11000: Vector3(0.125, 0.81, 0.14), 12000: Vector3(0.145, 0.165, 0.115),
+	13000: Vector3(0.865, 0.16, 0.115), 14000: Vector3(0.105, 0.308, 0.09),
+	17000: Vector3(0.615, 0.825, 0.14),
+}
 const _HOLD := 0.6
 
 const _GENERAL: PackedStringArray = [
@@ -74,7 +110,7 @@ const _GENERAL: PackedStringArray = [
 	"Goofy Speedway has six different race tracks.",
 ]
 const _STREET: PackedStringArray = [
-	"There are four types of Cogs: Lawbots, Cashbots, Sellbots, and Bossbots.",
+	"There are five types of Cogs: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.",
 	"Each Gag Track has different amounts of accuracy and damage.",
 	"Sound gags will affect all Cogs but will wake up any lured Cogs.",
 	"Defeating Cogs in strategic order can greatly increase your chances of winning battles.",
@@ -212,16 +248,18 @@ const _GOLF: PackedStringArray = [
 	"Swinging the club is just like throwing a pie.",
 ]
 
-var _background: TextureRect
+var _sky: ColorRect
+var _photo: ColorRect
 var _logo: TextureRect
 var _scroll: TextureRect
-var _shadow_left: TextureRect
-var _shadow_mid: TextureRect
-var _shadow_right: TextureRect
+var _tip_title: Label
 var _tip: Label
 var _heading: Label
-var _track: ColorRect
-var _fill: ColorRect
+var _heading_ink: Array[Label] = []
+var _bar: ColorRect
+var _pie: TextureRect
+var _age := 0.0
+var _shown := 0.0
 var _ratio := 0.0
 var _switching := false
 
@@ -230,26 +268,40 @@ func _ready() -> void:
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	_background = _picture(_BG)
-	_background.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sky = _painted(_SKY_PAINT)
+	_sky.mouse_filter = Control.MOUSE_FILTER_STOP
 	_logo = _picture(_LOGO)
 	_scroll = _picture(_SCROLL)
-	_shadow_left = _picture(_slice(_SHADOW, Rect2(0, 0, 32, 64)))
-	_shadow_mid = _picture(_slice(_SHADOW, Rect2(16, 0, 32, 64)))
-	_shadow_right = _picture(_slice(_SHADOW, Rect2(32, 0, 32, 64)))
+	_photo = _painted(_PHOTO_PAINT)
+	(_photo.material as ShaderMaterial).set_shader_parameter("map", _MAP)
+	_tip_title = _words()
+	_tip_title.text = "TOON TIP"
+	_tip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip = _words()
-	_heading = _words()
-	_track = ColorRect.new()
-	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_track.color = _FRAME
-	add_child(_track)
-	_fill = ColorRect.new()
-	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill.color = _FILL
-	_track.add_child(_fill)
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# The sign font is a picture of its letters, so it has no outline of its own.
+	for _side in 9:
+		_heading = _words()
+		_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_heading_ink.append(_heading)
+	_heading_ink.pop_back()
+	_bar = _painted(_BAR_PAINT)
+	(_bar.material as ShaderMaterial).set_shader_parameter("shape", _BAR_SHAPE)
+	_pie = _picture(_PIE)
 	var view := get_viewport()
 	if view != null and not view.size_changed.is_connected(_layout):
 		view.size_changed.connect(_layout)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	# A long stall would make the clouds jump.
+	_age += minf(delta, 0.05)
+	_shown = _ratio if _ratio >= 1.0 else maxf(_shown, lerpf(_shown, _ratio, minf(delta * 9.0, 1.0)))
+	_move()
 
 
 static func change_to(path: String) -> void:
@@ -278,7 +330,8 @@ func _change(path: String) -> void:
 	var started := Time.get_ticks_msec()
 	var packed := await _load(path, started)
 	_ratio = 1.0
-	_layout()
+	_shown = 1.0
+	_move()
 	await get_tree().process_frame
 	var leaving := get_tree().current_scene
 	if packed != null:
@@ -319,8 +372,10 @@ func _change(path: String) -> void:
 
 func _present(path: String) -> void:
 	_ratio = 0.0
+	_shown = 0.0
 	_heading.text = _heading_for(path)
-	_tip.text = "TOON TIP:\n" + _tip_for(path)
+	_tip.text = _tip_for(path)
+	_dress(_hood_for(path))
 	visible = true
 	_layout()
 
@@ -346,7 +401,6 @@ func _load(path: String, started: int) -> PackedScene:
 		if elapsed < _HOLD:
 			loaded = minf(loaded, elapsed / _HOLD)
 		_ratio = clampf(loaded, 0.0, 1.0)
-		_layout()
 		if ready and elapsed >= _HOLD:
 			break
 		await get_tree().process_frame
@@ -389,6 +443,39 @@ func _heading_for(path: String) -> String:
 	return "Heading to %s..." % place
 
 
+## Which neighborhood's colors and picture to use.
+func _hood_for(path: String) -> int:
+	if path.contains("trolley"):
+		return 0
+	if path.contains("minigolf"):
+		return 17000
+	if path.ends_with("shop_interior.tscn"):
+		return int(load("res://scenes/interiors/shop_door.gd").hood_id())
+	var places = _places()
+	if places.is_estate(path) or places.is_house(path):
+		return 16000
+	var zone := int(_titles().zone_of(path))
+	return zone - posmod(zone, 1000)
+
+
+func _dress(hood: int) -> void:
+	var colors: Array = _COLORS.get(hood, _COLORS[2000])
+	var sky := _sky.material as ShaderMaterial
+	sky.set_shader_parameter("high", colors[0])
+	sky.set_shader_parameter("low", colors[1])
+	sky.set_shader_parameter("far_hill", colors[2])
+	sky.set_shader_parameter("near_hill", colors[3])
+	sky.set_shader_parameter("city", 1.0 if hood >= 10000 and hood < 15000 else 0.0)
+	sky.set_shader_parameter("stars", 1.0 if hood == 9000 else 0.0)
+	_photo.visible = _SPOTS.has(hood)
+	if _photo.visible:
+		var spot: Vector3 = _SPOTS[hood]
+		var photo := _photo.material as ShaderMaterial
+		photo.set_shader_parameter("middle", Vector2(spot.x, spot.y))
+		photo.set_shader_parameter("reach", spot.z)
+		photo.set_shader_parameter("haze", colors[1])
+
+
 func _teleporting() -> bool:
 	var arrival = load("res://scenes/playgrounds/playground_toon.gd")
 	return arrival != null and bool(arrival.teleport_in)
@@ -424,36 +511,66 @@ func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
-	_background.position = Vector2.ZERO
-	_background.size = view
-	# The Reimagined mark is square. The old wordmark was a wide 1.708 by 0.6.
-	_place(_logo, view, 0.0, 0.66, 0.72, 0.72)
-	_place(_scroll, view, 0.0, -0.16, 1.1506, 0.7986)
-	_place(_shadow_left, view, -1.05, -0.85, 0.1, 0.1)
-	_place(_shadow_mid, view, 0.0, -0.85, 2.0, 0.1)
-	_place(_shadow_right, view, 1.05, -0.85, 0.1, 0.1)
-	_place(_track, view, 0.0, -0.85, 2.12, 0.06)
-	_fill.position = Vector2.ZERO
-	_fill.size = Vector2(_track.size.x * _ratio, _track.size.y)
-	var tip_px := _px(view, 0.072)
-	ToonGui.style_label(_tip, _TIP, tip_px, Color(0, 0, 0, 0), 0)
-	var tip_at := _point(view, -0.48, 0.04)
-	var ascent := ToonGui.font().get_ascent(tip_px)
-	var wrap := _px(view, 0.936)
-	_tip.position = Vector2(tip_at.x, tip_at.y - ascent)
-	_tip.size = Vector2(wrap, _px(view, 0.62))
-	var head_px := _px(view, 0.08)
-	ToonGui.style_label(_heading, _HEADING, head_px, Color(0, 0, 0, 0), 0)
-	var head_at := _point(view, -1.06, -0.77)
-	_heading.position = Vector2(head_at.x, head_at.y - ToonGui.font().get_ascent(head_px))
-	_heading.size = Vector2(_px(view, 2.4), head_px + 4)
+	_sky.position = Vector2.ZERO
+	_sky.size = view
+	(_sky.material as ShaderMaterial).set_shader_parameter("aspect", view.x / view.y)
+	# The picture and the scroll share the middle. A place that is not on the
+	# map has only the scroll.
+	var scroll_x := 0.36 if _photo.visible else 0.0
+	_place(_scroll, view, scroll_x, -0.19, 1.2, 0.76)
+	_place(_photo, view, -0.62, -0.19, 0.72, 0.72)
+	var title_px := _px(view, 0.085)
+	ToonGui.style_label(_tip_title, _TIP_TITLE, title_px, Color(0, 0, 0, 0), 0)
+	_place(_tip_title, view, scroll_x, 0.03, 1.0, 0.12)
+	ToonGui.style_label(_tip, _TIP, _px(view, 0.068), Color(0, 0, 0, 0), 0)
+	_place(_tip, view, scroll_x, -0.245, 1.02, 0.44)
+	_place(_bar, view, 0.0, -0.86, 0.12 * _BAR_SHAPE, 0.12)
+	_pie.size = Vector2.ONE * float(_px(view, 0.21))
+	_pie.pivot_offset = _pie.size * 0.5
+	var heading_px := _px(view, 0.12)
+	var room := view.x * 0.94
+	var wide := ToonGui.sign_font().get_string_size(_heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1, heading_px).x
+	if wide > room:
+		heading_px = int(float(heading_px) * room / wide)
+	ToonGui.style_sign(_heading, _HEADING, heading_px, _HEADING_INK, 0)
+	_heading.size = Vector2(view.x, float(_px(view, 0.17)))
+	_heading.position = Vector2(0.0, _point(view, 0.0, -0.675).y - _heading.size.y * 0.5)
+	var thick := maxf(float(heading_px) * 0.075, 1.5)
+	for index: int in _heading_ink.size():
+		var ink := _heading_ink[index]
+		ink.text = _heading.text
+		ToonGui.style_sign(ink, _HEADING_INK, heading_px, _HEADING_INK, 0)
+		ink.size = _heading.size
+		# A little lower than it is wide, so the words stand off the hills.
+		ink.position = _heading.position + Vector2.from_angle(TAU * float(index) / 8.0) * thick + Vector2(0.0, thick * 0.5)
+	_move()
 
 
-func _slice(texture: Texture2D, region: Rect2) -> AtlasTexture:
-	var atlas := AtlasTexture.new()
-	atlas.atlas = texture
-	atlas.region = region
-	return atlas
+## The parts that change every frame.
+func _move() -> void:
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 2.0:
+		return
+	(_sky.material as ShaderMaterial).set_shader_parameter("age", _age)
+	_place(_logo, view, 0.0, 0.565 + sin(_age * 1.6) * 0.008, 1.02, 1.02)
+	var bar := _bar.material as ShaderMaterial
+	bar.set_shader_parameter("age", _age)
+	bar.set_shader_parameter("ratio", _shown)
+	# The pie rolls without slipping: once round for each trip of its own rim.
+	var reach := _bar.size.x * 0.5 * (1.0 - 0.24 / _BAR_SHAPE)
+	var along := lerpf(-reach, reach, _shown)
+	_pie.position = _bar.position + _bar.size * 0.5 + Vector2(along, 0.0) - _pie.size * 0.5
+	_pie.rotation = along / maxf(_pie.size.x * 0.5, 1.0)
+
+
+func _painted(paint: Shader) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = paint
+	rect.material = material
+	add_child(rect)
+	return rect
 
 
 func _picture(texture: Texture2D) -> TextureRect:

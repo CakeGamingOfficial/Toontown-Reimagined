@@ -21,11 +21,17 @@ const KINDS := {
 }
 const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo", "crd"]
 ## The buildings in Protobot HQ, in the order the doors count them.
-const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn"]
+const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn", "protobot_concept.tscn"]
+## What each of those pays, in the same order. The Concept Lab was built last and is
+## the easiest: suit parts for a win, schematics for its boss once the suit is
+## finished, and how much more its gags and Cogs count.
+const PROTO_PARTS: Array[int] = [2, 3, 4, 1]
+const PROTO_SCHEMATICS: Array[int] = [8, 14, 20, 5]
+const PROTO_CREDIT: Array[float] = [2.0, 2.5, 3.0, 1.5]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
-## The Chief Research Director's elevator waits thirty seconds.
+## ElevatorConstants gives every boss elevator thirty seconds.
 const _LONG_BOARD := 31.0
 const _LATE := 1.5
 const _MAX := 4
@@ -101,7 +107,7 @@ static func seconds_left(kind: String, which: int, fallback: float) -> float:
 	var info := seated(kind, which)
 	if info.is_empty():
 		return fallback
-	return clampf(float(info.get("ends", 0.0)) - ToonNet.now(), 0.0, 30.0 if kind == "crd" else 15.0)
+	return clampf(float(info.get("ends", 0.0)) - ToonNet.now(), 0.0, 30.0 if BOSSES.has(kind) else 15.0)
 
 
 ## The floor this player stands on, as {kind, which, layout, floor}.
@@ -360,7 +366,7 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 	if trip.is_empty() or float(trip["ends"]) - ToonNet.now() < _LATE or (trip["peers"] as Dictionary).size() >= (_BOSS_MAX if BOSSES.has(kind) else _MAX):
 		var picks := _layouts(kind, which)
 		var id := _open(district, kind, which, picks[randi() % picks.size()])
-		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if kind == "crd" else _BOARD)
+		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if BOSSES.has(kind) else _BOARD)
 		_trips[id]["group"] = _group_token(peer, kind)
 		_cars[key] = {"trip": id}
 		car = _cars[key]

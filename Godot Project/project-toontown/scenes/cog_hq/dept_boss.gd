@@ -1608,6 +1608,8 @@ func _dept_promotion_lines() -> PackedStringArray:
 	var new_level := int(nxt.get("level", cog_level))
 	if new_type >= 7 and new_level == 49:
 		lines.append("Wow, you've reached level 50 on your %s!\nCogs don't get promoted higher than that.\nYou can't upgrade your %s anymore, but you can certainly keep working for the Resistance!" % [suit_word, suit_word])
+		if _kind == "crd":
+			lines.append("You now have teleport access to Protobot HQ!\nClick it on the map in your Shticker Book to go there.")
 	if bool(nxt.get("laff", false)):
 		lines.append("You've done a lot of work for the Resistance.\nThe Toon Council has decided to give you another Laff point. Congratulations!")
 	return lines

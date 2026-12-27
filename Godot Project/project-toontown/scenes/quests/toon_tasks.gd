@@ -176,7 +176,7 @@ const CATALOG := {
 		"goal": 4,
 		"show_count": true,
 		"speech": "I need to defeat 4 Bossbots.",
-		"lines": ["Nice work defeating those Cogs.", "The Cogs come in four types: Lawbots, Cashbots, Sellbots, and Bossbots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Bossbots."],
+		"lines": ["Nice work defeating those Cogs.", "The Cogs come in five types: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Bossbots."],
 		"busy": ["Come back after you defeat 4 Bossbots."],
 		"next": [170, 171, 172],
 		"turn_in": "2513",
@@ -193,7 +193,7 @@ const CATALOG := {
 		"goal": 4,
 		"show_count": true,
 		"speech": "I need to defeat 4 Lawbots.",
-		"lines": ["Nice work defeating those Cogs.", "The Cogs come in four types: Lawbots, Cashbots, Sellbots, and Bossbots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Lawbots."],
+		"lines": ["Nice work defeating those Cogs.", "The Cogs come in five types: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Lawbots."],
 		"busy": ["Come back after you defeat 4 Lawbots."],
 		"next": [170, 171, 172],
 		"turn_in": "2513",
@@ -210,7 +210,7 @@ const CATALOG := {
 		"goal": 4,
 		"show_count": true,
 		"speech": "I need to defeat 4 Sellbots.",
-		"lines": ["Nice work defeating those Cogs.", "The Cogs come in four types: Lawbots, Cashbots, Sellbots, and Bossbots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Sellbots."],
+		"lines": ["Nice work defeating those Cogs.", "The Cogs come in five types: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Sellbots."],
 		"busy": ["Come back after you defeat 4 Sellbots."],
 		"next": [170, 171, 172],
 		"turn_in": "2513",
@@ -227,7 +227,7 @@ const CATALOG := {
 		"goal": 4,
 		"show_count": true,
 		"speech": "I need to defeat 4 Cashbots.",
-		"lines": ["Nice work defeating those Cogs.", "The Cogs come in four types: Lawbots, Cashbots, Sellbots, and Bossbots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Cashbots."],
+		"lines": ["Nice work defeating those Cogs.", "The Cogs come in five types: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.", "You can tell them apart by their coloring and their name labels.", "For practice go defeat 4 Cashbots."],
 		"busy": ["Come back after you defeat 4 Cashbots."],
 		"next": [170, 171, 172],
 		"turn_in": "2513",
@@ -241,7 +241,7 @@ const CATALOG := {
 		"goal": 1,
 		"show_count": false,
 		"speech": "I need to visit Librarian Larry.",
-		"lines": ["Nice work. Now you know the difference between the 4 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Librarian Larry. He can give you some expert advice.", "He is in the Toontown Library, on the playground."],
+		"lines": ["Nice work. Now you know the difference between the 5 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Librarian Larry. He can give you some expert advice.", "He is in the Toontown Library, on the playground."],
 		"next": 400,
 		"turn_in": "2518",
 	},
@@ -254,7 +254,7 @@ const CATALOG := {
 		"goal": 1,
 		"show_count": false,
 		"speech": "I need to visit Franz Neckvein.",
-		"lines": ["Nice work. Now you know the difference between the 4 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Franz Neckvein. He can give you some expert advice.", "He is at The Punch Line Gym, on Punchline Place."],
+		"lines": ["Nice work. Now you know the difference between the 5 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Franz Neckvein. He can give you some expert advice.", "He is at The Punch Line Gym, on Punchline Place."],
 		"next": 400,
 		"turn_in": "2809",
 	},
@@ -267,7 +267,7 @@ const CATALOG := {
 		"goal": 1,
 		"show_count": false,
 		"speech": "I need to visit Honey Haha.",
-		"lines": ["Nice work. Now you know the difference between the 4 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Honey Haha. She can give you some expert advice.", "She is at The Laughin' Place, on Silly Street."],
+		"lines": ["Nice work. Now you know the difference between the 5 types of Cogs.", "I think you are ready to start training for your third gag track.", "Go talk to Honey Haha. She can give you some expert advice.", "She is at The Laughin' Place, on Silly Street."],
 		"next": 400,
 		"turn_in": "2629",
 	},
@@ -342,6 +342,10 @@ const _TELEPORT_ZONE: Dictionary = {
 ## No ToonTask pays teleport access to Funny Farm or Goofy Speedway. Going
 ## there once is enough, and Toons who already have been there keep it.
 const _VISIT_ACCESS: Array[int] = [7000, 8000]
+## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
+## suit that was already there counts.
+const _PROTOBOT_HQ := 14000
+const _PROTOBOT_SUIT := 4
 const _ZONE_NAME: Dictionary = {
 	1000: "Donald's Dock",
 	2000: "Toontown Central",
@@ -1828,6 +1832,8 @@ func has_visited(hood: int) -> bool:
 ## MapPage.__buttonCallback. The name is a trip only after this hood is on the list.
 func has_teleport(zone_id: int) -> bool:
 	var hood := zone_id - posmod(zone_id, 1000)
+	if hood == _PROTOBOT_HQ and DisguisePage.suit_maxed(_PROTOBOT_SUIT):
+		return true
 	return teleport.has(hood) or (_VISIT_ACCESS.has(hood) and visited.has(hood))
 
 

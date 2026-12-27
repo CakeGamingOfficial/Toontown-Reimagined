@@ -825,7 +825,7 @@ func _credit_mult(fight: Dictionary) -> float:
 	elif String(facility.get("kind", "")) == "course":
 		mult *= 2.0 + float(facility["which"]) * 0.5
 	elif String(facility.get("kind", "")) == "blueprint":
-		mult *= 2.0 + float(facility["which"]) * 0.5
+		mult *= _TRIPS.PROTO_CREDIT[clampi(int(facility["which"]), 0, _TRIPS.PROTO_CREDIT.size() - 1)]
 	return mult
 
 
@@ -1875,7 +1875,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	elif victims.size() == 1:
 		line = "%s dodged the %s." % [String(first.get("name", "A toon")), cog_name]
 	beats.append({
-		"text": line,
+		"text": _one_the(line),
 		"kind": "cog",
 		"hit": any_hit,
 		"damage": damage,
@@ -2278,12 +2278,17 @@ func _sos_extra(slice: Array) -> float:
 	return float(count) * (GagMovie.SOS_IN + GagMovie.SOS_OUT)
 
 
+## The Mastermind has a "The" of its own.
+func _one_the(line: String) -> String:
+	return line.replace("The The ", "The ").replace("the The ", "The ")
+
+
 func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictionary, hit: bool, damage: int, react: String = "auto") -> Dictionary:
 	var clip := react
 	if clip == "auto":
 		clip = _react_for(track, hit)
 	return {
-		"text": text,
+		"text": _one_the(text),
 		"kind": "gag",
 		"track": track,
 		"level": level,

@@ -1,6 +1,6 @@
 extends "res://scenes/cog_hq/office_cogs.gd"
 
-## The Cogs in the three Protobot buildings. They stand where the server put them until a toon
+## The Cogs in the four Protobot buildings. They stand where the server put them until a toon
 ## walks up, and each group fights on a clear part of its own room.
 
 ## Where each group fights, and the door it stands behind.
@@ -8,11 +8,13 @@ const _FIGHTS := {
 	"protobot_blueprint.tscn": [Vector3(0, 0, -31), Vector3(0, 0, -270), Vector3(0, 0, -340)],
 	"protobot_works.tscn": [Vector3(0, 0, -33), Vector3(0, 0, -264), Vector3(0, 0, -482)],
 	"protobot_chamber.tscn": [Vector3(0, 0, -33), Vector3(0, 0, -304), Vector3(0, 0, -588), Vector3(0, 0, -668)],
+	"protobot_concept.tscn": [Vector3(0, 0, -31), Vector3(0, 0, -314)],
 }
 const _BEHIND := {
 	"protobot_blueprint.tscn": [0, 3, 4],
 	"protobot_works.tscn": [0, 3, 6],
 	"protobot_chamber.tscn": [0, 3, 7, 8],
+	"protobot_concept.tscn": [0, 4],
 }
 
 

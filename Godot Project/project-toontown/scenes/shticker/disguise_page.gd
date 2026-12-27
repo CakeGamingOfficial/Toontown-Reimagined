@@ -767,6 +767,12 @@ static func suit_complete(dept: int) -> bool:
 	return (have & mask) == mask
 
 
+## Every part, and the last Cog in the department at level 50.
+static func suit_maxed(dept: int) -> bool:
+	var suit := suit_progress(dept)
+	return suit_complete(dept) and int(suit["type"]) >= 7 and int(suit["level"]) >= 49
+
+
 static func _suit_complete(have: int) -> bool:
 	var mask := int(_MASKS[_SELLBOT])
 	return (have & mask) == mask

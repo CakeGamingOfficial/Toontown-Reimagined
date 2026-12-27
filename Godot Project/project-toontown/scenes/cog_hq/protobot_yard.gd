@@ -2,11 +2,14 @@ extends "res://scenes/cog_hq/protobot_place.gd"
 
 ## Protobot HQ, zone 14000: the yard past the end of Pitchfork Place. This sits on
 ## the yard model. It puts up the tunnel, the names, plain solids, everything that
-## moves, and the four sets of doors. protobot_ride.gd takes toons into the three
+## moves, and the five sets of doors. protobot_ride.gd takes toons into the four
 ## buildings, and the tower asks for a Protobot disguise. The model carries its own light in its vertex colors.
 ## Its axes are Panda's: X across, Y north, Z up. The tunnel is at the south end.
 
 const _PLAN := "res://assets/cog_hq/protobot/proto_yard.json"
+## The Concept Lab came later, so its front is a model of its own.
+const _LAB := preload("res://assets/cog_hq/protobot/proto_concept_front.glb")
+const _LAB_PLAN := "res://assets/cog_hq/protobot/proto_concept_front.json"
 const _LINK := "linktunnel_ff_7300_DNARoot"
 const _MOUTH := Vector3(0.0, -175.0, 0.0)
 const _CRASH_FROM := -140.0
@@ -19,16 +22,18 @@ const _DOORS: Array[Dictionary] = [
 	{"at": Vector3(-134, 70, 0), "out": Vector3(1, 0, 0), "wide": 18.0, "name": "PROTOTYPE WORKS", "high": 21.2, "room": Vector2(23, 5)},
 	{"at": Vector3(134, 70, 0), "out": Vector3(-1, 0, 0), "wide": 18.0, "name": "TEST CHAMBER", "high": 20.2, "room": Vector2(23, 4.4)},
 	{"at": Vector3(134, -60, 0), "out": Vector3(-1, 0, 0), "wide": 18.0, "name": "BLUEPRINT HALL", "high": 20.6, "room": Vector2(23, 4.6)},
+	{"at": Vector3(-95, 134, 0), "out": Vector3(0, -1, 0), "wide": 18.0, "name": "CONCEPT LAB", "high": 20.2, "room": Vector2(23, 4.4)},
 ]
-const _NO_SUIT := "You'll get caught going in there as a Toon! You need to complete your Protobot Disguise first!\n\nYou can win suit parts in Blueprint Hall, Prototype Works and the Test Chamber."
+const _NO_SUIT := "You'll get caught going in there as a Toon! You need to complete your Protobot Disguise first!\n\nYou can win suit parts in the Concept Lab, Blueprint Hall, Prototype Works and the Test Chamber."
 const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _PROTOBOT := 4
 const _BOSS_HIGH := 15.5
-const _HALL_DOORS: Array[int] = [1, 2, 3]
+const _HALL_DOORS: Array[int] = [1, 2, 3, 4]
 
 var _age := 0.0
 var _buggy: Node3D
 var _head: Node3D
+var _idea: Array[Node3D] = []
 var _crane: Node3D
 var _floaters: Array[Node3D] = []
 var _gears: Array[Node3D] = []
@@ -38,8 +43,10 @@ var _lamps: Array[Node3D] = []
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
+	add_child(_LAB.instantiate())
 	_use_painted_light()
 	_block(_PLAN)
+	_block(_LAB_PLAN)
 	_tunnel()
 	for door: Dictionary in _DOORS:
 		_letter(String(door["name"]), door["at"] as Vector3 + (door["out"] as Vector3) * 2.0 + Vector3(0, 0, float(door["high"])), door["out"], door["room"])
@@ -49,6 +56,7 @@ func _ready() -> void:
 	_darken(Vector3(133.94, 7.0, 60.0), Vector2(18.0, 14.0), -PI * 0.5)
 	_darken(Vector3(-133.94, 7.0, -70.0), Vector2(18.0, 14.0), PI * 0.5)
 	_darken(Vector3(133.94, 7.0, -70.0), Vector2(18.0, 14.0), -PI * 0.5)
+	_darken(Vector3(-95.0, 7.0, -133.94), Vector2(18.0, 14.0), 0.0)
 	# A toon who won comes back through a hole, and the door stays shut.
 	if preload("res://scenes/playgrounds/playground_toon.gd").portal_in:
 		pass
@@ -60,6 +68,9 @@ func _ready() -> void:
 		_lift("Site1", 12.6, false)
 	elif trip == "chamber out":
 		_lift("Site2", 12.6, false)
+	elif trip == "concept out":
+		_lift("Site4", 12.6, false)
+	_idea = [_part("IdeaLit"), _part("IdeaOff")]
 	_buggy = _part("Buggy")
 	_head = _part("BigHead")
 	_crane = _part("Crane")
@@ -85,6 +96,11 @@ func _process(delta: float) -> void:
 		_gears[index].rotation = Vector3(0.0, _age * (0.4 if index == 0 else -0.48), 0.0)
 	for index: int in _lamps.size():
 		_lamps[index].visible = fposmod(_age + float(index) * 0.6, 1.6) < 1.0
+	if _idea.size() == 2 and _idea[0] != null and _idea[1] != null:
+		# The bulb on the Concept Lab has an idea now and then, and loses it again.
+		var spark := fposmod(_age, 6.0)
+		_idea[0].visible = spark > 2.4 or (spark > 1.6 and fposmod(spark * 7.0, 1.0) < 0.5)
+		_idea[1].visible = not _idea[0].visible
 	if _crane != null:
 		_crane.rotation = Vector3(0.0, 0.0, 0.5 + sin(_age * 0.11) * 0.75)
 	if _head != null:

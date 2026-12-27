@@ -1,6 +1,6 @@
 extends "res://scenes/cog_hq/protobot_place.gd"
 
-## What the three Protobot buildings share: a row of rooms with a door
+## What the four Protobot buildings share: a row of rooms with a door
 ## between each two, barrels to empty, and traps that cost some laff.
 
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
