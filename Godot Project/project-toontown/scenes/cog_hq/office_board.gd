@@ -32,7 +32,9 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			if not (cog_item is Dictionary):
 				continue
 			var cog: Dictionary = cog_item
-			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1)
+			var boss := int(cog.get("boss", 0)) == 1
+			# He was always a Skelecog, and his outfit needs a suit to go on.
+			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1 and not boss)
 			if suit.is_empty():
 				continue
 			suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
@@ -42,6 +44,9 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			suit["cell"] = int(cog.get("cell", 0))
 			suit["piece"] = piece_index
 			suit["boss"] = int(cog.get("boss", 0))
+			if boss:
+				suit["name"] = "Office Clerk"
+				suit["outfit"] = preload("res://scenes/cogs/cog_outfits.gd").CLERK
 			suit["hidden"] = bool(cog.get("hidden", false))
 			suit["virtual"] = false
 			roster.append({

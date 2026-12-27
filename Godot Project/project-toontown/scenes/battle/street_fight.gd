@@ -45,6 +45,7 @@ const _PUFF_LIFE := 0.5
 var _layer: CanvasLayer
 var _banner: Label
 var _saver_spoke := ""
+var _ordered_at := -100000
 var _hud: BattleHud
 var _reward: RewardPanel
 var _menu: BattleMenu
@@ -504,6 +505,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_ask_seq = seq
 	var building := int(fight.get("building", 0)) != 0
 	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
+	_menu.denied = _MINI.denied(fight)
 	_menu.setup(loadout, false, building, credit, ToonLoadout.credit_level(fight.get("cogs", [])), int(fight.get("bonus", -1)), _fight_can_run(fight))
 	_menu.hold_choices = preload("res://scenes/shticker/ui_settings.gd").gag_lock_on()
 	if not _menu.drafted.is_connected(_on_draft):
@@ -1111,6 +1113,10 @@ func _apply_beat(beat: Dictionary) -> void:
 	if String(beat.get("kind", "")) == "savings":
 		_apply_savings(beat)
 		return
+	if String(beat.get("kind", "")) == "denied":
+		return
+	if beat.has("overtime") and not bool(beat["overtime"]):
+		_shown["o:%d" % int(beat.get("cog", 0))] = 0
 	var victims: Array = beat.get("victims", [])
 	if victims.is_empty():
 		_apply_one(beat)
@@ -1652,9 +1658,11 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 		if opening:
 			_shown[cog_key] = int(suit.get("was", suit.get("hp", 0)))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
+			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
 		else:
 			_shown[cog_key] = int(suit.get("hp", 0))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
+			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
 
 
 func _push_laff(toon_id: int) -> void:
@@ -1813,6 +1821,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				_show_prototypes(suit, cog)
 		_show_cog_health(suit, cog, faceoff or state == "reserves")
 		_show_savings(fight, suit, cog as Node3D)
+		_show_overtime(fight, suit, cog as Node3D)
 
 
 ## A shrunk Cog stays small and a frozen one stays in its block. In the movie the
@@ -1841,6 +1850,38 @@ func _show_savings(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 		cog.set_meta("chat_until", Time.get_ticks_msec() + 5000)
 		if _mine(fight):
 			ToonSpeech.cog(said)
+
+
+## The clock on the Cog he picked, and the Foreman pointing as he gives the order.
+func _show_overtime(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
+	if cog == null:
+		return
+	_MINI.show_clock(cog, _on_overtime(fight, int(suit.get("id", 0))), _body_height)
+	if not _MINI.is_foreman(suit) or String(fight.get("state", "")) != "input" or _movie_playing():
+		return
+	var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if _saver_spoke != token:
+		_saver_spoke = token
+		var said := _MINI.order_line(fight) if int(suit.get("hp", 0)) > 0 else ""
+		if said != "":
+			_ordered_at = Time.get_ticks_msec()
+			cog.set_meta("chat_line", said)
+			cog.set_meta("chat_until", _ordered_at + 5000)
+			if _mine(fight):
+				ToonSpeech.cog(said)
+	var pointing := float(Time.get_ticks_msec() - _ordered_at) / 1000.0
+	if pointing < _MINI.POINTING and cog.has_method("begin_react"):
+		cog.call("begin_react", "finger-wag", pointing)
+
+
+## The order ends when the Foreman or that Cog goes down.
+func _on_overtime(fight: Dictionary, cog_id: int) -> bool:
+	if int(_shown.get("o:%d" % cog_id, 0)) == 0 or int(_shown.get("c:%d" % cog_id, 0)) <= 0:
+		return false
+	for other: Dictionary in fight.get("cogs", []):
+		if _MINI.is_foreman(other):
+			return int(_shown.get("c:%d" % int(other.get("id", 0)), 0)) > 0
+	return false
 
 
 ## A cog building hands the same ids to the cogs on a floor every time. Until
@@ -1913,6 +1954,7 @@ func _place_cog_cards(rows: Array) -> void:
 			(card.get_node("Hp") as Label).text = "%d/%d" % [hp, maximum]
 			var coins := int(_shown.get("s:%d" % cog_id, 0))
 			(card.get_node("Coins") as Label).text = "+%d Coins" % coins if coins > 0 else ""
+			(card.get_node("Overtime") as Control).visible = _on_overtime(fight, cog_id)
 			(card.get_node("Hp") as Label).visible = numbers
 			(card.get_node("Level") as Label).position.y = 28.0 if numbers else 39.0
 			var ratio := clampf(float(hp) / float(maximum), 0.0, 1.0)
@@ -2015,6 +2057,27 @@ func _cog_card(root: Control, cog_id: int) -> Control:
 	coin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(coin_label, _MINI.GOLD, 18, Color(0.24, 0.14, 0.0), 5)
 	card.add_child(coin_label)
+	var overtime := Control.new()
+	overtime.name = "Overtime"
+	overtime.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overtime.visible = false
+	card.add_child(overtime)
+	var clock := TextureRect.new()
+	clock.texture = _MINI.CLOCK
+	clock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	clock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	clock.position = Vector2(-20, 58)
+	clock.size = Vector2(58, 58)
+	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overtime.add_child(clock)
+	var overtime_label := Label.new()
+	overtime_label.text = "Overtime!"
+	overtime_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overtime_label.position = Vector2(24, 82)
+	overtime_label.size = Vector2(124, 24)
+	overtime_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ToonGui.style_label(overtime_label, _MINI.ALARM, 18, Color(1.0, 1.0, 1.0), 5)
+	overtime.add_child(overtime_label)
 	var tag := Label.new()
 	tag.name = "Target"
 	tag.text = "TARGET"

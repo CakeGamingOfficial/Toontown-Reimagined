@@ -5,13 +5,27 @@ extends RefCounted
 ## head in a department, and only its height and tilt are set by hand.
 
 const SUPERVISOR := "supervisor"
+const FOREMAN := "foreman"
+const CLERK := "clerk"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
 		"torso": "res://assets/cogs/cloth/supervisor_blazer.png",
 		"arms": "res://assets/cogs/cloth/supervisor_sleeve.png",
 	},
+	# The stripes go straight round, so each body shape has its own vest.
+	FOREMAN: {
+		"torso_a": "res://assets/cogs/cloth/foreman_vest_a.png",
+		"torso_b": "res://assets/cogs/cloth/foreman_vest_b.png",
+		"torso_c": "res://assets/cogs/cloth/foreman_vest_c.png",
+	},
+	CLERK: {
+		"torso": "res://assets/cogs/cloth/clerk_shirt.png",
+		"arms": "res://assets/cogs/cloth/clerk_sleeve.png",
+	},
 }
+const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
+const DENIED := "res://assets/cogs/props/denied_stamp.png"
 const COIN := "res://assets/cogs/props/mint_coin.png"
 const GOLD := Color(0.93, 0.68, 0.16)
 
@@ -30,15 +44,34 @@ const _VISOR: Dictionary = {
 }
 const _COINS := 15
 
+## Where the hard hat sits: how high its rim is on the head joint, how many degrees it
+## leans back and how long the peak is.
+const _HARD_HAT: Dictionary = {
+	"cc": [1.1, 4.0, 0.42],
+	"tm": [1.64, 8.0, 0.4],
+	"nd": [1.62, 14.0, 0.42],
+	"gh": [1.17, 8.0, 0.5],
+	"ms": [1.72, 6.0, 0.3],
+	"tf": [1.56, 8.0, 0.42],
+	"m": [1.56, 8.0, 0.42],
+	"mh": [1.37, 8.0, 0.46],
+}
+const HAT_YELLOW := Color(1.0, 0.8, 0.08)
 
-static func cloth(outfit: String, part: String) -> Texture2D:
-	var path := String((_CLOTH.get(outfit, {}) as Dictionary).get(part, ""))
+
+static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
+	var rack: Dictionary = _CLOTH.get(outfit, {})
+	var path := String(rack.get(part, rack.get("%s_%s" % [part, body], "")))
 	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 
 
 ## The pieces that are not painted on. The suit has to be standing in its first
 ## pose, before any animation has moved it.
 static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
+	if outfit == FOREMAN:
+		_add_hard_hat(actor, code)
+	if outfit == CLERK:
+		_add_stamp(actor)
 	if outfit != SUPERVISOR:
 		return
 	var head := actor.find_child("joint_head", true, false) as Node3D
@@ -52,6 +85,67 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 	var torso := actor.find_child("torso", true, false) as Node3D
 	if badge != null and torso != null:
 		badge.add_child(_chain(actor, badge, torso))
+
+
+## The Clerk's giant rubber stamp hangs from his right fist. _GRIP is how that joint is
+## turned while he stands, so the stamp hangs upright and swings with his arm.
+static func _add_stamp(actor: Node3D) -> void:
+	var hand := actor.find_child("joint_Rhold", true, false) as Node3D
+	# The defeat clip never moves that joint, so the stamp would hang in the air.
+	if hand == null or hand.has_node("OutfitStamp") or actor.name == &"LoseActor":
+		return
+	var stamp := Node3D.new()
+	stamp.name = "OutfitStamp"
+	var wood := _paint(Color(0.62, 0.36, 0.16))
+	var dark := _paint(Color(0.42, 0.22, 0.09))
+	_round_part(stamp, 0.2, 0.2, 0.34, 0.36, wood)
+	_round_part(stamp, 0.11, 0.13, 0.62, -0.02, wood)
+	_round_part(stamp, 0.24, 0.3, 0.12, -0.36, dark)
+	_block_part(stamp, Vector3(1.15, 0.26, 0.62), -0.54, wood)
+	_block_part(stamp, Vector3(1.05, 0.1, 0.54), -0.71, _paint(Color(0.2, 0.2, 0.22)))
+	_block_part(stamp, Vector3(0.98, 0.05, 0.48), -0.78, _paint(Color(0.86, 0.1, 0.1)))
+	hand.add_child(stamp)
+	stamp.basis = _GRIP.orthonormalized().transposed().scaled(Vector3.ONE * 1.3)
+
+
+## Some clips never move that joint. It then sits out beside him with nothing holding it.
+static func gripped(hand: Node3D) -> bool:
+	return hand.basis.x.normalized().x < 0.995
+
+
+static func _round_part(host: Node3D, top: float, low: float, tall: float, high: float, paint: Material) -> void:
+	var shape := CylinderMesh.new()
+	shape.top_radius = top
+	shape.bottom_radius = low
+	shape.height = tall
+	shape.radial_segments = 20
+	shape.rings = 0
+	_solid(host, shape, high, paint)
+
+
+static func _block_part(host: Node3D, size: Vector3, high: float, paint: Material) -> void:
+	var shape := BoxMesh.new()
+	shape.size = size
+	_solid(host, shape, high, paint)
+
+
+static func _solid(host: Node3D, shape: PrimitiveMesh, high: float, paint: Material) -> void:
+	var piece := MeshInstance3D.new()
+	shape.material = paint
+	piece.mesh = shape
+	piece.position.y = high
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(piece)
+
+
+static func _add_hard_hat(actor: Node3D, code: String) -> void:
+	var head := actor.find_child("joint_head", true, false) as Node3D
+	if head == null or not _HARD_HAT.has(code) or head.has_node("OutfitHat"):
+		return
+	var at: Array = _HARD_HAT[code]
+	var hat := _hard_hat(_triangles(head, head), float(at[0]), float(at[1]), float(at[2]))
+	if hat != null:
+		head.add_child(hat)
 
 
 ## A gold coin that faces along its own +Z.
@@ -182,6 +276,125 @@ static func _visor(head: PackedVector3Array, at: Vector3, lean: float, brim: flo
 	_part(hat, shade, glass)
 	_part(hat, edge_trim, _paint(Color(0.05, 0.42, 0.16)))
 	return hat
+
+
+## The rim goes round everything above it, and the crown is as tall as the head needs.
+static func _hard_hat(head: PackedVector3Array, high: float, lean: float, peak: float) -> Node3D:
+	var up := Vector3(0.0, -sin(deg_to_rad(lean)), cos(deg_to_rad(lean)))
+	var ahead := Vector3(0.0, cos(deg_to_rad(lean)), sin(deg_to_rad(lean)))
+	var at := Vector3(0.0, 0.0, high)
+	var flat := PackedVector2Array()
+	var above: Array[Vector3] = []
+	for index: int in range(0, head.size(), 3):
+		for edge: int in 3:
+			var from := head[index + edge] - at
+			var to := head[index + (edge + 1) % 3] - at
+			var one := from.dot(up)
+			var two := to.dot(up)
+			if one > 0.0:
+				above.append(Vector3(from.x, from.dot(ahead), one))
+				flat.append(Vector2(from.x, from.dot(ahead)))
+			if one * two < 0.0:
+				var met := from.lerp(to, one / (one - two))
+				flat.append(Vector2(met.x, met.dot(ahead)))
+	if flat.size() < 3:
+		return null
+	var ring := _round_off(Geometry2D.convex_hull(flat))
+	var middle := Vector2.ZERO
+	for spot: Vector2 in ring:
+		middle += spot / float(ring.size())
+	var wide := 0.0
+	for index: int in ring.size():
+		ring[index] = middle + (ring[index] - middle) * 1.06
+		wide = maxf(wide, absf(ring[index].x - middle.x))
+	var tall := wide * 0.75
+	for spot: Vector3 in above:
+		var way := Vector2(spot.x, spot.y) - middle
+		var room := 0.001
+		for corner: Vector2 in ring:
+			if way.length() > 0.001 and absf(corner.angle_to_point(middle) - (middle + way).angle_to_point(middle)) < 0.09:
+				room = maxf(room, (corner - middle).length())
+		var part := clampf(way.length() / room, 0.0, 0.95) if room > 0.01 else 0.0
+		tall = maxf(tall, spot.z / pow(1.0 - pow(part, 3.0), 1.0 / 3.0) + 0.04)
+	var place := func(spot: Vector2, lift: float) -> Vector3:
+		return at + Vector3(spot.x, 0.0, 0.0) + ahead * spot.y + up * lift
+	var shell := SurfaceTool.new()
+	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var under := SurfaceTool.new()
+	under.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 8
+	for index: int in ring.size():
+		var a := ring[index] - middle
+		var b := ring[(index + 1) % ring.size()] - middle
+		for step: int in steps:
+			var low := _dome(float(step) / float(steps))
+			var top := _dome(float(step + 1) / float(steps))
+			_four(shell, place.call(middle + a * low.x, tall * low.y), place.call(middle + b * low.x, tall * low.y), place.call(middle + b * top.x, tall * top.y), place.call(middle + a * top.x, tall * top.y))
+		var lip := wide * 0.13
+		var out_a := middle + a + _out_flat(a) * (lip + _reach(a, peak))
+		var out_b := middle + b + _out_flat(b) * (lip + _reach(b, peak))
+		var drop_a := -_reach(a, peak) * 0.28 - 0.02
+		var drop_b := -_reach(b, peak) * 0.28 - 0.02
+		_four(shell, place.call(out_a, drop_a), place.call(out_b, drop_b), place.call(middle + b * 0.98, 0.05), place.call(middle + a * 0.98, 0.05))
+		_four(shell, place.call(out_a, drop_a - 0.05), place.call(out_b, drop_b - 0.05), place.call(out_b, drop_b), place.call(out_a, drop_a))
+		_four(under, place.call(middle + a * 0.98, -0.02), place.call(middle + b * 0.98, -0.02), place.call(out_b, drop_b - 0.05), place.call(out_a, drop_a - 0.05))
+	# Three ribs run over the top from front to back.
+	for side: int in [-1, 0, 1]:
+		var across := wide * 0.3 * float(side)
+		var thick := wide * (0.075 if side == 0 else 0.05)
+		var line: Array[Vector3] = []
+		for step: int in 17:
+			var way := float(step) / 16.0 * 2.0 - 1.0
+			var long := _far(ring, middle, Vector2(0.0, 1.0 if way >= 0.0 else -1.0))
+			var spot := Vector2(across, long * 0.9 * way)
+			var full := _far(ring, middle, spot) if spot.length() > 0.001 else 1.0
+			var part := clampf(spot.length() / full, 0.0, 0.99)
+			line.append(Vector3(spot.x, spot.y, tall * pow(1.0 - pow(part, 3.0), 1.0 / 3.0)))
+		for step: int in line.size() - 1:
+			var p := line[step]
+			var q := line[step + 1]
+			var rise := wide * 0.07
+			var spots: Array[Vector3] = []
+			for end: Vector3 in [p, q]:
+				for shift: Vector2 in [Vector2(-thick, -0.02), Vector2(-thick * 0.7, rise), Vector2(thick * 0.7, rise), Vector2(thick, -0.02)]:
+					spots.append(place.call(middle + Vector2(end.x + shift.x, end.y), end.z + shift.y))
+			for edge: int in 3:
+				_four(shell, spots[edge], spots[edge + 4], spots[edge + 5], spots[edge + 1])
+	var hat := Node3D.new()
+	hat.name = "OutfitHat"
+	var yellow := StandardMaterial3D.new()
+	yellow.albedo_color = HAT_YELLOW
+	yellow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	yellow.roughness = 0.45
+	yellow.emission_enabled = true
+	yellow.emission = HAT_YELLOW * 0.38
+	_part(hat, shell, yellow)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.5, 0.36, 0.03)
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_part(hat, under, dark)
+	return hat
+
+
+## How far out and how high the crown is, from its rim to its top.
+static func _dome(along: float) -> Vector2:
+	var turn := along * PI * 0.5
+	return Vector2(pow(cos(turn), 2.0 / 3.0), pow(sin(turn), 2.0 / 3.0))
+
+
+static func _out_flat(way: Vector2) -> Vector2:
+	return way.normalized() if way.y < 0.0 else _out(way)
+
+
+static func _far(ring: PackedVector2Array, middle: Vector2, way: Vector2) -> float:
+	var best := 0.001
+	var close := INF
+	for corner: Vector2 in ring:
+		var off := absf((corner - middle).angle_to(way))
+		if off < close:
+			close = off
+			best = (corner - middle).length()
+	return best
 
 
 ## A little bigger than the head, with the corners taken off.

@@ -2196,6 +2196,12 @@ static func stored_exp(peer: int, track: int) -> int:
 	return int(experience[track])
 
 
+## How many of each gag that Toon has left, by track and then level.
+static func stored_counts(av_id: int) -> Array:
+	var kept: Variant = _BANK.recall(av_id).get("counts", [])
+	return kept as Array if kept is Array else []
+
+
 static func persist_zero_gags(av_id: int) -> void:
 	var net := live()
 	if net == null or not net.is_authority():

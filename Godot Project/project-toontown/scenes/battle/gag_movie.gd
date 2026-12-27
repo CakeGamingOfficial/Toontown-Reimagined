@@ -170,6 +170,8 @@ const _SHOTS: Dictionary = {
 	"gadget_hit": {"rel": false, "x": 14.5, "y": 1.0, "z": 5.0, "look": 4.0, "along": 1.0},
 	# From the Toons' side, facing the whole row of Cogs.
 	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
+	# The Office Clerk with his form beside him.
+	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
 }
 
@@ -234,6 +236,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _LAB.SECONDS
 	if kind == "savings":
 		return _MINI.SECONDS
+	if kind == "denied":
+		return _MINI.DENY_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1446,6 +1450,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _fire(actor, marks, still, contact)
 	elif kind == "prototype":
 		await _prototype(lead, actor, _first_cog(marks), actor_of, still, contact)
+	elif kind == "denied":
+		await _denied(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -1551,6 +1557,34 @@ func _savings(cog: Node3D, still: Callable, contact: Callable) -> void:
 		if elapsed >= _MINI.SPENT_AT and _latch(gate, "spent"):
 			contact.call()
 	)
+
+
+## The Office Clerk stamps a Gag track. The menu leaves that track out next round.
+func _denied(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var gate := {}
+	var form: Node3D = null
+	var clip := "rubber-stamp"
+	if _live(cog):
+		cog.remove_meta("stamp_away")
+		var said := String(lead.get("said", ""))
+		cog.set_meta("chat_line", said)
+		cog.set_meta("chat_until", Time.get_ticks_msec() + int(_MINI.DENY_SECONDS * 1000.0))
+		ToonSpeech.cog(said)
+		if "body" in cog and String(cog.get("body")) == "b":
+			clip = "magic2"
+		form = _MINI.show_form(cog, BattleMenu.icon_for(int(lead.get("denied", 0)), 4))
+		_spawned.append(form)
+	await _run(_MINI.DENY_SECONDS, still, func(elapsed: float) -> void:
+		if _live(cog):
+			_react_one(cog, clip, elapsed)
+		_once("denied-stamp", elapsed, _MINI.STAMPED_AT, "SA_rubber_stamp.ogg")
+		if elapsed >= _MINI.STAMPED_AT and _latch(gate, "stamped"):
+			if is_instance_valid(form):
+				_MINI.stamp_form(form)
+			contact.call()
+	)
+	if is_instance_valid(form):
+		form.queue_free()
 
 
 func _prototype_sparks(at: Vector3, ink: Color) -> void:
@@ -3338,8 +3372,13 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		cog.set_meta("chat_line", title)
 		cog.set_meta("chat_until", Time.get_ticks_msec() + int(length * 1000.0))
 		ToonSpeech.cog(title)
+	if _live(cog):
+		# His hands are full with whatever the attack uses.
+		cog.set_meta("stamp_away", true)
 	# A fatal hit keeps the round open for the shrink. This clip is only the attack.
 	await _run(length, still, func(elapsed: float) -> void:
+		if bool(lead.get("alarm", false)):
+			_once("overtime-alarm", elapsed, 0.0, "res://assets/audio/sfx/SZ_trolley_bell.ogg")
 		if _live(cog):
 			_react_one(cog, key, elapsed)
 		if (title == "Pound Key!" or title == "Hang Up!") and elapsed >= 1.54:
@@ -3425,6 +3464,8 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		actor.end_action(played)
 		actor.remove_meta("battle_clip")
 	_end_suit_fx(fx)
+	if is_instance_valid(cog):
+		cog.remove_meta("stamp_away")
 	if _live(cog):
 		cog.set_meta("chat_line", "")
 		cog.set_meta("chat_until", 0)
@@ -5237,6 +5278,10 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_aim_open = _PET_IN
 		_aim_open_name = "toon_group"
 		_aim_close_name = "toon_group"
+		return
+	if kind == "denied":
+		_assign_shot(true, "clerk_form", "cog")
+		_assign_shot(false, "clerk_form", "cog")
 		return
 	if kind == "savings":
 		_assign_shot(true, "cog_row", "battle")

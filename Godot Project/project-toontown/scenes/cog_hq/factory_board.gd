@@ -7,6 +7,7 @@ extends Node
 const SLUG := "sellbot_factory"
 const _LIST := "res://assets/cog_hq/sellbot_factory_cogs.json"
 const _CATALOG := "res://assets/cogs/catalog.json"
+const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SELLBOTS: PackedStringArray = ["cc", "tm", "nd", "gh", "ms", "tf", "m", "mh"]
 const _BOARD := 15.0
 const _CLOSE := 2.0
@@ -642,6 +643,7 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"height": float(spec.get("height", 4.0)),
 		"skeleton": bool(spec.get("skeleton", false)),
 		"boss": bool(spec.get("boss", false)),
+		"outfit": String(spec.get("outfit", "")),
 		"pos": [stood.x, stood.y, stood.z],
 	}
 
@@ -672,7 +674,9 @@ func _roll_factory(trip: int, toons: int) -> Array:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
-		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1)
+		var boss := int(spec.get("boss", 0)) == 1
+		# He was always a Skelecog, and his outfit needs a suit to go on.
+		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1 and not boss)
 		if suit.is_empty():
 			continue
 		suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
@@ -682,7 +686,10 @@ func _roll_factory(trip: int, toons: int) -> Array:
 		suit["behavior"] = str(spec.get("behavior", "walk"))
 		suit["path"] = int(spec.get("path", 0))
 		suit["cell"] = int(spec.get("cell", 0))
-		suit["boss"] = int(spec.get("boss", 0)) == 1
+		suit["boss"] = boss
+		if boss:
+			suit["name"] = "Factory Foreman"
+			suit["outfit"] = _OUTFITS.FOREMAN
 		roster.append({
 			"do_id": next_id,
 			"phase": 1,

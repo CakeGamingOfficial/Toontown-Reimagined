@@ -96,6 +96,11 @@ var _run_dialog: Control
 ## The street prop's track. InventoryNew paints those buttons orange and flashes them.
 var _bonus_track := -1
 const _PROP_BONUS := Color(1.0, 0.6, 0.0, 1.0)
+## The track the Office Clerk stamped. Nobody can use it this round.
+var denied := -1
+var _denied_marks: Array[TextureRect] = []
+const _DENIED := preload("res://assets/cogs/props/denied_stamp.png")
+const _DENIED_TINT := Color(0.5, 0.42, 0.42, 1.0)
 var _menu: TextureRect
 var _prompt: TextureRect
 var _prompt_text: Label
@@ -375,6 +380,8 @@ func _layout() -> void:
 		_slots[index].visible = false
 		_icons[index].visible = false
 		_counts[index].visible = false
+	for mark: TextureRect in _denied_marks:
+		mark.visible = false
 	var margin := 12.0
 	var well := clampf(view.y * big * 0.068, 46.0, 68.0)
 	var gap := 6.0
@@ -483,7 +490,12 @@ func _layout() -> void:
 		title.z_index = 5
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.clip_text = true
-		var ink := Color(0.08, 0.08, 0.1, 1.0) if opened else Color.WHITE
+		if track == denied:
+			face.color = Color(0.36, 0.06, 0.06, 1.0)
+			if not opened:
+				# Over the track, so its name can still be read.
+				_put_mark(ToonLoadout.LEVEL_COUNT, pick.position - Vector2(0.0, pick.size.y + 4.0), pick.size, -0.08)
+		var ink := Color(0.08, 0.08, 0.1, 1.0) if opened and track != denied else Color.WHITE
 		ToonGui.style_label(title, ink, maxi(int(name_h * 0.42), 11), Color(0, 0, 0, 0), 0)
 		var back := _bars[track]
 		back.position = Vector2(cursor, strip_y + name_h)
@@ -571,6 +583,32 @@ func _seat_gag(track: int, level: int, at: Vector2, well: float) -> void:
 	_counts[index].z_index = 5
 	ToonGui.style_label(_counts[index], Color.WHITE, maxi(int(well * 0.22), 11), Color(0.05, 0.12, 0.28), 2)
 	_paint_slot(track, level)
+	if track == denied:
+		_put_mark(level, at, Vector2(well, well), -0.3)
+
+
+## One mark for each level of the stamped track, and the last one for its name.
+func _put_mark(which: int, at: Vector2, area: Vector2, turn: float) -> void:
+	while _denied_marks.size() <= which:
+		var made := _image(_DENIED)
+		made.mouse_filter = MOUSE_FILTER_IGNORE
+		made.z_index = 7
+		if _denied_marks.size() == ToonLoadout.LEVEL_COUNT:
+			var paper := ColorRect.new()
+			paper.color = Color(1.0, 0.98, 0.9)
+			paper.show_behind_parent = true
+			paper.mouse_filter = MOUSE_FILTER_IGNORE
+			paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			made.add_child(paper)
+		_denied_marks.append(made)
+		made.visible = false
+	var mark := _denied_marks[which]
+	var wide := minf(area.x * 1.04, area.y * 2.67)
+	mark.visible = true
+	mark.size = Vector2(wide, wide * 0.375)
+	mark.position = at + (area - mark.size) * 0.5
+	mark.pivot_offset = mark.size * 0.5
+	mark.rotation = turn
 
 
 func _place_command(button: TextureButton, x: float, y: float, side: float, shown: bool) -> void:
@@ -639,7 +677,7 @@ func _paint_slot(track: int, level: int) -> void:
 	var buffed := _loadout.is_organic(track, level) or track == _bonus_track
 	var outline := Color.WHITE if buffed else Color(0.05, 0.12, 0.28)
 	_counts[index].add_theme_color_override("font_outline_color", outline)
-	var blocked := owned <= 0
+	var blocked := owned <= 0 or track == denied
 	var slot := _slots[index]
 	slot.disabled = blocked
 	if blocked:
@@ -648,6 +686,8 @@ func _paint_slot(track: int, level: int) -> void:
 		slot.modulate = _PROP_BONUS
 	else:
 		slot.modulate = _PRESSABLE
+	if track == denied:
+		slot.modulate = _DENIED_TINT
 	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
 
 
@@ -696,7 +736,7 @@ func _show_detail(track: int, level: int) -> void:
 	var base := ToonLoadout.gag_damage(track, level, exp, buffed)
 	_detail_name.text = _loadout.gag_name(track, level)
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
-	_detail_data.text = _hover_math(track, level, exp, buffed, base)
+	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, exp, buffed, base)
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)
@@ -880,7 +920,7 @@ func _select_track(track: int) -> void:
 func _hold_gag(track: int, level: int) -> void:
 	if not _waiting:
 		return
-	if track >= 0 and (_loadout == null or _loadout.count_of(track, level) <= 0):
+	if track >= 0 and (track == denied or _loadout == null or _loadout.count_of(track, level) <= 0):
 		return
 	_draft = Vector2i(track, level)
 	_hide_sos()

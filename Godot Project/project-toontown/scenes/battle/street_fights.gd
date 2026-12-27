@@ -436,6 +436,10 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, exp: 
 		if bool(prior.get("locked", false)):
 			return
 		(fight["choices"] as Array).remove_at(existing)
+	if track >= 0 and track == _MINI.denied(fight):
+		_mark_redo(fight, peer)
+		_mark(fight)
+		return
 	var marked := _toon(fight, target)
 	if target >= 0 and not marked.is_empty() and bool(marked.get("running", false)):
 		_mark_redo(fight, peer)
@@ -950,6 +954,7 @@ func _resolve(fight: Dictionary) -> void:
 		var body: Dictionary = suits[body_index]
 		body["was"] = int(body.get("hp", 0))
 		body["coins_was"] = int(body.get("coins", 0))
+		body["overtime_was"] = bool(body.get("overtime", false))
 		body.erase("killed_track")
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
 	# in this round still counts toward the cap.
@@ -1015,7 +1020,7 @@ func _resolve(fight: Dictionary) -> void:
 			fighter["frozen"] = int(fighter["frozen"]) - 1
 			continue
 		_suit_attack(fight, fighter, beats)
-	_MINI.end_round(fight, beats)
+	_MINI.end_round(fight, beats, _bags(fight))
 	_age_lures(fight)
 	fight.erase("hits")
 	fight["beats"] = beats
@@ -1053,6 +1058,8 @@ func _apply_prototype(fight: Dictionary, choice: Dictionary, beats: Array) -> vo
 		beat["banner"] = "Shrink Ray! Half damage from now on!"
 	elif which == _LAB.FREEZE:
 		suit["frozen"] = _LAB.FROZEN_TURNS
+		_MINI.waste_order(suit)
+		beat["overtime"] = false
 		beat["banner"] = "Freeze Ray! It misses two turns!"
 	else:
 		fight["overclock"] = true
@@ -1736,6 +1743,7 @@ func _apply_lure_time(suit: Dictionary, level: int, acc: int) -> void:
 		suit["lure_max"] = int(suit.get("lure_max", rounds)) + rounds
 		suit["lure_wake"] = mini(int(suit.get("lure_wake", wake)), wake)
 		return
+	_MINI.waste_order(suit)
 	suit["lured"] = true
 	suit["lure_round"] = -1
 	suit["lure_max"] = rounds
@@ -1836,6 +1844,9 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		accuracy = 75
 	if bool(suit.get("shrunk", false)):
 		damage = ceili(float(damage) * 0.5)
+	var overtime := _MINI.on_overtime(fight, suit)
+	if overtime:
+		damage = ceili(float(damage) * _MINI.OVERTIME)
 	var cog_name := String(suit.get("name", "cog"))
 	var title := String(attack.get("name", "Glower Power!"))
 	var anim := String(attack.get("anim", "glower"))
@@ -1878,7 +1889,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 			line += " %s is sad." % String(first.get("name", "A toon"))
 	elif victims.size() == 1:
 		line = "%s dodged the %s." % [String(first.get("name", "A toon")), cog_name]
-	beats.append({
+	var beat := {
 		"text": _one_the(line),
 		"kind": "cog",
 		"hit": any_hit,
@@ -1889,7 +1900,13 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		"attack": title,
 		"died": any_died,
 		"victims": victims,
-	})
+	}
+	if overtime:
+		# The clock goes when the attack lands.
+		beat["overtime"] = false
+		beat["alarm"] = true
+		beat["banner"] = "Overtime! 50% more damage!"
+	beats.append(beat)
 
 
 func _finish_movie(fight: Dictionary) -> void:
@@ -2306,6 +2323,8 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 	if cog.has("coins"):
 		beat["coins"] = int(cog["coins"])
 		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
+	if bool(cog.get("overtime_was", false)):
+		beat["overtime"] = bool(cog.get("overtime", false))
 	return beat
 
 
@@ -2467,6 +2486,22 @@ func _add_toon(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp:
 	})
 	_place(fight)
 	_mark(fight)
+
+
+## What each standing Toon still has, less what it used this round.
+func _bags(fight: Dictionary) -> Array:
+	var bags: Array = []
+	for toon: Dictionary in fight.get("toons", []):
+		if int(toon.get("hp", 0)) <= 0:
+			continue
+		var bag := ToonNet.stored_counts(_avatar(toon))
+		for choice: Dictionary in fight.get("choices", []):
+			var track := int(choice.get("track", -1))
+			var level := int(choice.get("level", -1))
+			if int(choice.get("id", 0)) == int(toon.get("id", 0)) and track >= 0 and track < bag.size() and level >= 0 and level < (bag[track] as Array).size():
+				bag[track][level] = int(bag[track][level]) - 1
+		bags.append(bag)
+	return bags
 
 
 func _persist_gags(fight: Dictionary) -> void:

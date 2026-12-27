@@ -1262,6 +1262,9 @@ func _process(delta: float) -> void:
 		# beginSupaFlyMove is posing this suit. Idle would plant it on the mark.
 		if bool(get_meta("fly_battle", false)):
 			return
+		# The fight may have started while you were still in another room.
+		if bool(get_meta("zone_hide", false)):
+			_block_hidden()
 		if _fight_key == "walk":
 			if is_visible_in_tree():
 				_detail = 2
@@ -2187,7 +2190,7 @@ func _paint_waiter(node: Node) -> void:
 
 func _waiter_texture(part: String) -> Texture2D:
 	if _outfit != "":
-		return _OUTFITS.cloth(_outfit, part)
+		return _OUTFITS.cloth(_outfit, part, body)
 	var path := ""
 	match part:
 		"torso":
@@ -2346,6 +2349,8 @@ func _pose_clip(bank: Dictionary, frame: int, following: int, blend: float) -> v
 		# The clip stores the joint in the same space as the posed body.
 		# The head stays on the neck when that matrix is used as the pose.
 		joint.transform = posed_frame
+		if _outfit == _OUTFITS.CLERK and joint.has_node("OutfitStamp"):
+			(joint.get_node("OutfitStamp") as Node3D).visible = _OUTFITS.gripped(joint) and not has_meta("stamp_away")
 
 
 func _frame_mesh(record: Dictionary, frame: int) -> ArrayMesh:
