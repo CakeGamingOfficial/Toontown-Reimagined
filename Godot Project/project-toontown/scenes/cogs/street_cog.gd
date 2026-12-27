@@ -61,9 +61,9 @@ const _FADE_FROM := 5.5
 const _FADE_FOR := 0.7
 ## What a v3.0 Cog says when it comes back for the last time.
 const _LASER_LINES: PackedStringArray = ["I've been told I'm very focused.", "You're looking a little light-headed.", "I'm down to the bare beams.", "Third time's the charm. For me."]
-const _WAITER_BLAZER := "res://assets/cogs/suits/waiter_m_blazer.png"
-const _WAITER_SLEEVE := "res://assets/cogs/suits/waiter_m_sleeve.png"
-const _WAITER_LEG := "res://assets/cogs/suits/waiter_m_leg.png"
+const _WAITER_BLAZER := "res://assets/cogs/cloth/waiter_blazer.png"
+const _WAITER_SLEEVE := "res://assets/cogs/cloth/waiter_sleeve.png"
+const _WAITER_LEG := "res://assets/cogs/cloth/waiter_leg.png"
 const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
@@ -2084,6 +2084,9 @@ func _shade_material(source: BaseMaterial3D) -> ShaderMaterial:
 	var cut := 0.0
 	if source.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or source.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:
 		cut = source.alpha_scissor_threshold if source.alpha_scissor_threshold > 0.01 else 0.5
+	elif textured and source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and source.albedo_texture.resource_path.contains("/skeleton/"):
+		# A Skelecog's gears, bulbs and springs are cut to shape, or they sit in black boxes.
+		cut = 0.5
 	material.set_shader_parameter("cutout", cut)
 	material.set_shader_parameter("use_vertex_color", 1.0 if source.vertex_color_use_as_albedo else 0.0)
 	return material
