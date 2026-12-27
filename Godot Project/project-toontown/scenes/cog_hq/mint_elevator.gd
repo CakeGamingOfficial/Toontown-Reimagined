@@ -298,7 +298,7 @@ func _depart() -> void:
 	_phase = "gone"
 	trip = "in"
 	mint_id = which
-	floor_num = int(seat["layout"]) if not seat.is_empty() else randi() % 20
+	floor_num = int(seat["layout"]) if not seat.is_empty() else preload("res://scenes/cog_hq/mint_maker.gd").pick()
 	var mint_name := "Coin Mint"
 	if mint_id == 12600:
 		mint_name = "Dollar Mint"

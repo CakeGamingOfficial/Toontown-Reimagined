@@ -5,6 +5,7 @@ extends Node
 ## that share a room and a battle cell.
 
 const _FLOORS := preload("res://scenes/cog_hq/mint_floor.gd")
+const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _CASHBOTS: PackedStringArray = ["sc", "pp", "tw", "bc", "nc", "mb", "ls", "rb"]
 
@@ -15,17 +16,14 @@ func roll(mint: int, floor_num: int, toons: int) -> Array:
 	for item in catalog.get("cogs", []):
 		if item is Dictionary:
 			by_code[str((item as Dictionary)["code"])] = item
-	var floor := _floor(mint, floor_num)
+	var floor := _FLOORS.floor_plan(mint, floor_num)
 	var roster: Array = []
-	for item in floor.get("cogs", []):
-		if not (item is Dictionary):
-			continue
-		var spec: Dictionary = item
+	for spec: Dictionary in _SCALE.fit_rows(floor.get("cogs", []), toons):
 		var level := int(spec.get("level", 10))
 		var suit := _suit(by_code, level, int(spec.get("skeleton", 0)) == 1)
 		if suit.is_empty():
 			continue
-		suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
+		suit["level"] = _SCALE.level(int(suit.get("level", 1)), toons)
 		suit["pos"] = spec.get("pos", [0.0, 0.0, 0.0])
 		suit["yaw"] = float(spec.get("yaw", 0.0))
 		suit["cell"] = int(spec.get("room", 0)) * 100 + int(spec.get("cell", 0))
@@ -39,20 +37,6 @@ func roll(mint: int, floor_num: int, toons: int) -> Array:
 			"cog": suit,
 		})
 	return roster
-
-
-func _floor(mint: int, floor_num: int) -> Dictionary:
-	var book := _FLOORS.data()
-	var layouts: Variant = book.get("layouts", {})
-	if not (layouts is Dictionary):
-		return {}
-	var mint_floors: Variant = (layouts as Dictionary).get(str(mint), {})
-	if not (mint_floors is Dictionary):
-		return {}
-	var floor: Variant = (mint_floors as Dictionary).get(str(floor_num), {})
-	if floor is Dictionary:
-		return floor
-	return {}
 
 
 func _suit(by_code: Dictionary, level: int, skeleton: bool) -> Dictionary:

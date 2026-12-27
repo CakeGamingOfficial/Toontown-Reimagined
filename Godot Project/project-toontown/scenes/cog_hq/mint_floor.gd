@@ -1,13 +1,17 @@
 extends Node
 
-## MintLayout.gotAllRooms. One baked floor: the entrance, the hallways, and the
+## MintLayout.gotAllRooms. One floor, original or made by mint_maker.gd: the entrance, the hallways, and the
 ## final room. Each glb already has the Z-up conversion, so the stored axes are
 ## the wrapper transform. Products are the mint you rode in on.
 
 const _DATA := "res://assets/cog_hq/mint_data.json"
+const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
 const _RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
 
 static var _book: Dictionary = {}
+## The last floor that was made. Building one again would only give the same.
+static var _made: Dictionary = {}
+static var _made_key := ""
 
 var _pieces: Array[Node3D] = []
 var _shown := -1
@@ -27,14 +31,32 @@ static func data() -> Dictionary:
 
 
 static func layout() -> Dictionary:
+	return floor_plan(_RIDE.mint_id, _RIDE.floor_num)
+
+
+## The server rolls its Cogs from this and every player builds from it.
+static func floor_plan(mint_id: int, floor_num: int) -> Dictionary:
+	if floor_num < _MAKER.FIRST_MADE:
+		return _original(mint_id, floor_num)
+	var key := "%d:%d" % [mint_id, floor_num]
+	if key != _made_key:
+		_made = _MAKER.make(mint_id, floor_num)
+		_made_key = key
+		if _made.is_empty():
+			push_warning("Mint %s could not be made. Using an original floor." % key)
+			_made = _original(mint_id, floor_num % _MAKER.FIRST_MADE)
+	return _made
+
+
+static func _original(mint_id: int, floor_num: int) -> Dictionary:
 	var book := data()
 	var floors: Variant = book.get("layouts", {})
 	if not (floors is Dictionary):
 		return {}
-	var mint: Variant = (floors as Dictionary).get(str(_RIDE.mint_id), {})
+	var mint: Variant = (floors as Dictionary).get(str(mint_id), {})
 	if not (mint is Dictionary):
 		return {}
-	var floor: Variant = (mint as Dictionary).get(str(_RIDE.floor_num), {})
+	var floor: Variant = (mint as Dictionary).get(str(floor_num), {})
 	if floor is Dictionary:
 		return floor
 	return {}

@@ -29,6 +29,7 @@ const PROTO_PARTS: Array[int] = [2, 3, 4, 1]
 const PROTO_SCHEMATICS: Array[int] = [8, 14, 20, 5]
 const PROTO_CREDIT: Array[float] = [2.0, 2.5, 3.0, 1.5]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")
+const _MINTS := preload("res://scenes/cog_hq/mint_maker.gd")
 const _ROOM := preload("res://scenes/cog_hq/boss_room.gd")
 const _BOARD := 16.0
 ## ElevatorConstants gives every boss elevator thirty seconds.
@@ -365,7 +366,7 @@ func _seat(peer: int, district: int, kind: String, which: int) -> void:
 	var trip: Dictionary = _trips.get(int(car.get("trip", 0)), {})
 	if trip.is_empty() or float(trip["ends"]) - ToonNet.now() < _LATE or (trip["peers"] as Dictionary).size() >= (_BOSS_MAX if BOSSES.has(kind) else _MAX):
 		var picks := _layouts(kind, which)
-		var id := _open(district, kind, which, picks[randi() % picks.size()])
+		var id := _open(district, kind, which, _MINTS.pick() if kind == "mint" else picks[randi() % picks.size()])
 		_trips[id]["ends"] = ToonNet.now() + (_LONG_BOARD if BOSSES.has(kind) else _BOARD)
 		_trips[id]["group"] = _group_token(peer, kind)
 		_cars[key] = {"trip": id}
@@ -397,7 +398,7 @@ func _claim(peer: int, district: int, at: Dictionary) -> void:
 	var which := int(at.get("which", 0))
 	var layout := int(at.get("layout", 0))
 	var floor_num := int(at.get("floor", 0))
-	if not KINDS.has(kind) or not _layouts(kind, which).has(layout) or not _has_floor(kind, which, layout, floor_num):
+	if not KINDS.has(kind) or not _has_layout(kind, which, layout) or not _has_floor(kind, which, layout, floor_num):
 		return
 	var trip: Dictionary = _trips.get(int(_peer.get(peer, 0)), {})
 	if trip.is_empty() or String(trip["kind"]) != kind or int(trip["which"]) != which or int(trip["layout"]) != layout:
@@ -629,6 +630,12 @@ func _layouts(kind: String, which: int) -> Array[int]:
 		for index in 3:
 			found.append(which * 3 + index)
 	return found
+
+
+## A mint floor is made from its number, so any number will do.
+func _has_layout(kind: String, which: int, layout: int) -> bool:
+	var known := _layouts(kind, which)
+	return not known.is_empty() and _MINTS.is_floor(layout) if kind == "mint" else known.has(layout)
 
 
 func _plan(kind: String, which: int, layout: int, floor_num: int) -> Dictionary:
