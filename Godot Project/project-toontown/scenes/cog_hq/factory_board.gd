@@ -10,6 +10,7 @@ const _CATALOG := "res://assets/cogs/catalog.json"
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SELLBOTS: PackedStringArray = ["cc", "tm", "nd", "gh", "ms", "tf", "m", "mh"]
 const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _BOARD := 15.0
 const _CLOSE := 2.0
@@ -320,6 +321,9 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 	var info := _owned(peer)
 	if info.is_empty() or ent_id <= 0:
 		return
+	if kind == 0 and _HELPERS.is_helper(ent_id):
+		_help(peer, info, ent_id, on)
+		return
 	var rows: Array = info.get("switches", [])
 	var next: Array = []
 	var wrote := false
@@ -333,6 +337,17 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 		next.append({"kind": kind, "id": ent_id, "on": on})
 	info["switches"] = next
 	_publish_world(trip)
+
+
+## A helper button stays down for the whole trip, and remembers who pressed it first.
+func _help(peer: int, info: Dictionary, ent_id: int, on: bool) -> void:
+	var rows: Array = info.get("switches", [])
+	if not on or rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == ent_id):
+		return
+	rows = rows.duplicate()
+	rows.append({"kind": 0, "id": ent_id, "on": true, "by": peer})
+	info["switches"] = rows
+	_publish_world(int(_peer.get(peer, 0)))
 
 
 func _tick(car: Dictionary, delta: float, into: bool) -> void:

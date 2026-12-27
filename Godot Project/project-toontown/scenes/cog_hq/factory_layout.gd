@@ -7,6 +7,7 @@ extends RefCounted
 const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
 const _PIECES := preload("res://scenes/cog_hq/factory_pieces.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 
 const META := "made_factory"
 ## A copied zone keeps its number in the last three digits.
@@ -52,6 +53,7 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 	var back := tilt.affine_inverse()
 	var pieces: Array = made["pieces"]
 	var last := pieces.size() - 1
+	var helper := _HELPERS.template(map)
 	# Copies come off the map before any room is cut or moved.
 	var used: Dictionary[int, bool] = {}
 	for index in pieces.size():
@@ -84,6 +86,8 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 		for place_in in (room["zones"] as Array).size():
 			stand[int(room["zones"][place_in])] = zones[int(piece["zones"][place_in])]
 		_PIECES.prepare(stand, String(piece["id"]))
+		if room.has("out"):
+			_HELPERS.stand(zones[int(piece["zones"][0])], String(piece["id"]), _PIECES.doorway(room["out"]), helper, _PIECES)
 		if bool(room.get("yard", false)):
 			piece["views"].append(_shut_yard(zones, holder, index, room))
 		if index == last:
@@ -95,6 +99,8 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 			used[number] = true
 	for number: int in stay:
 		used[number] = true
+	if helper != null:
+		helper.free()
 	_swap_other_silo(zones, silo)
 	for row: int in _MAKER.NEW_ROWS:
 		_stand_row(zones, _MAKER.NEW_ROWS[row])

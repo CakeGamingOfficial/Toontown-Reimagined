@@ -14,6 +14,7 @@ const _SLIDE := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.og
 const _FINAL := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg")
 const _GREEN := Color(0.0, 1.0, 0.0, 1.0)
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 const _ROMAN: PackedStringArray = ["One", "Two", "Three"]
 ## Locks that start closed. The others are already unlocked.
 const _SILO_DOORS: Dictionary[int, int] = {60095: 60105, 10002: 60104}
@@ -31,6 +32,8 @@ var _buttons: Dictionary = {}
 var _doors: Dictionary = {}
 var _down: Dictionary = {}
 var _switch_sig := ""
+var _switch_seen := false
+var _told: Dictionary[int, bool] = {}
 ## What holds each lock of a made Factory shut. Empty on the original map.
 var _made_locks: Dictionary[int, Dictionary] = {}
 var _rows_left: Dictionary = {}
@@ -52,16 +55,51 @@ func _pull_switches() -> void:
 	var trip := int(_ELEVATOR.trip_id)
 	if trip <= 0:
 		return
-	var rows: Array = ToonNet.latest("factory:%d" % trip).get("switches", [])
+	var snap := ToonNet.latest("factory:%d" % trip)
+	if snap.is_empty():
+		return
+	var rows: Array = snap.get("switches", [])
 	var sig := JSON.stringify(rows)
 	if sig == _switch_sig:
 		return
 	_switch_sig = sig
+	# What was pressed before this toon came in is already done.
+	var late := not _switch_seen
+	_switch_seen = true
 	for item in rows:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
-		apply_switch(int(row.get("kind", 0)), int(row.get("id", 0)), bool(row.get("on", false)))
+		var ent_id := int(row.get("id", 0))
+		var helped := int(row.get("kind", 0)) == 0 and _HELPERS.is_helper(ent_id)
+		if helped and late:
+			_shut_room(ent_id, true)
+		apply_switch(int(row.get("kind", 0)), ent_id, bool(row.get("on", false)))
+		if helped and not _told.has(ent_id):
+			_told[ent_id] = true
+			if not late:
+				_tell_helped(ent_id, int(row.get("by", 0)))
+
+
+func _shut_room(ent_id: int, quiet: bool) -> void:
+	var props := get_parent().get_node_or_null("FactoryProps") if get_parent() != null else null
+	if props != null:
+		props.call("shut_room", ent_id, quiet)
+
+
+## Everyone in the group reads who made the room safe.
+func _tell_helped(ent_id: int, peer: int) -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon") if get_parent() != null else null
+	if toon == null:
+		return
+	var who := "A friend"
+	if peer == ToonNet.peer_id():
+		who = String(toon.call("battle_name"))
+	else:
+		var remotes: Variant = toon.get("_remotes")
+		if is_instance_valid(remotes):
+			who = (remotes as RemoteToons).name_for(peer, who)
+	toon.call("show_notice", _HELPERS.words(ent_id, who))
 
 
 func apply_switch(kind: int, ent_id: int, on: bool) -> void:
@@ -146,7 +184,7 @@ func _gather(node: Node) -> void:
 func _setup_button(root: Node3D, ent_id: int) -> void:
 	if root == null:
 		return
-	var cap := _named(root, "button") as MeshInstance3D
+	var cap := _part(root, "button") as MeshInstance3D
 	var button := CogButton.new()
 	button.id = ent_id
 	button.root = root
@@ -157,7 +195,7 @@ func _setup_button(root: Node3D, ent_id: int) -> void:
 		button.rest = cap.position
 		_paint(cap, button.color)
 		_solid(cap)
-	var base := _named(root, "buttonBase")
+	var base := _part(root, "buttonBase")
 	if base != null:
 		_solid(base)
 	_buttons[ent_id] = button
@@ -254,6 +292,11 @@ func _set_button(ent_id: int, on: bool, tell: bool) -> void:
 	var props := get_parent().get_node_or_null("FactoryProps") if get_parent() != null else null
 	if props != null and props.has_method("note_switch"):
 		props.call("note_switch", ent_id, on)
+	if on and _HELPERS.is_helper(ent_id):
+		_shut_room(ent_id, false)
+		# The server tells a group who it was. A Toon playing offline has only itself.
+		if tell and not ToonNet.networked():
+			_tell_helped(ent_id, ToonNet.peer_id())
 	_pose_button(button, on)
 	var stream: AudioStream = _POPUP
 	if on:
@@ -648,6 +691,14 @@ func _set_shown(node: Node3D, shown: bool) -> void:
 		node.visible = shown
 
 
+## A part of a button. The map numbers the parts of every button after the first.
+func _part(root: Node, called: String) -> Node3D:
+	for child in root.find_children(called + "*", "MeshInstance3D", true, false):
+		if String(child.name).rstrip("0123456789") == called:
+			return child as Node3D
+	return null
+
+
 func _named(root: Node, node_name: String) -> Node3D:
 	if root == null:
 		return null
@@ -668,6 +719,8 @@ static func _ent_id(node_name: String) -> int:
 
 
 static func _button_color(ent_id: int) -> Color:
+	if _HELPERS.is_helper(ent_id):
+		return _HELPERS.BLUE
 	if ent_id >= 20033 and ent_id <= 20036:
 		return Color(0.862745, 0.517647, 0.0941177, 1.0)
 	return Color(1.0, 0.0, 0.0, 1.0)

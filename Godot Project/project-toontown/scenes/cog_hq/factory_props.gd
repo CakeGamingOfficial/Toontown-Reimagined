@@ -20,12 +20,15 @@ const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
+const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
 const _WEAR := "res://assets/cog_hq/floor_wear.png"
 const _STICK := 0.2
 const _TURN := 0.95
 const _WEAR_SPAN := 6.25
 const _WEAR_TEX := 6.0
 const _CELL := 3.0
+const _TEETH := 8.0
 
 static var _levels: Array[Dictionary] = []
 
@@ -52,6 +55,8 @@ var _crate_sent: Dictionary = {}
 var _planes: Dictionary = {}
 var _goon_wait := 0.0
 var _beam: Shader
+## The rooms a helper button has made safe.
+var _safe: Dictionary[String, bool] = {}
 
 
 static func remember(level: int, v2: bool = false) -> void:
@@ -108,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	_shared()
 	var body := _body()
 	var busy := _busy()
-	_move_stompers(body, busy)
+	_move_stompers(body, delta, busy)
 	_move_mixers(body, delta, busy)
 	_spin_gears(delta, body, busy)
 	_move_lifts(body)
@@ -367,10 +372,96 @@ func _take_away(root: Node3D) -> void:
 			(shape as CollisionShape3D).set_deferred("disabled", true)
 
 
+## A helper button: nothing in that room can hurt a Toon again on this trip. Quiet is
+## for a Toon who comes in after it was pressed.
+func shut_room(ent_id: int, quiet: bool) -> void:
+	var room := _HELPERS.room_of(ent_id)
+	var host := get_parent()
+	if room == "" or _safe.has(room) or host == null:
+		return
+	var made: Dictionary = host.get_meta("made_factory", {})
+	var piece: Dictionary = {}
+	for each: Dictionary in made.get("pieces", []):
+		if String(each["id"]) == room:
+			piece = each
+	if piece.is_empty():
+		return
+	_safe[room] = true
+	var own: Array = piece["zones"]
+	for item in _stompers:
+		_stop_item(item, item["head"], own, quiet)
+	for item in _gears:
+		_stop_item(item, item["mesh"], own, quiet)
+	for item in _belts:
+		_stop_item(item, item["root"], own, quiet)
+	for item in _goons:
+		if _stop_item(item, item["root"], own, quiet):
+			_slump(item)
+	var map := host.get_node_or_null("Geometry") as Node3D
+	var place := map.global_transform * (piece["at"] as Transform3D)
+	var still: Array[Dictionary] = []
+	for item in _mixers:
+		if _stop_item(item, item["model"], own, quiet):
+			still.append(item)
+	_line_up(still, room, place)
+	var first: Node3D
+	for zone in map.find_children("ZONE*", "Node3D", true, false):
+		var number := _zone_of(zone)
+		if own.has(number) and zone.name.begins_with("ZONE"):
+			_HELPERS.mark_safe(zone)
+			if _HELPERS.BRIDGES.has(room) and number == int(_HELPERS.BRIDGES[room]["zone"]):
+				first = zone as Node3D
+	if first != null:
+		_HELPERS.raise_bridge(first, room, place, quiet)
+
+
+func _stop_item(item: Dictionary, node: Variant, own: Array, quiet: bool) -> bool:
+	if not is_instance_valid(node) or not own.has(_zone_of(node as Node)):
+		return false
+	item["off"] = true
+	item["quiet"] = quiet
+	return true
+
+
+## The platforms go into a row under the walkway, in the order they stand now.
+func _line_up(still: Array[Dictionary], room: String, place: Transform3D) -> void:
+	if still.is_empty():
+		return
+	var spots := _HELPERS.pillars(room, still.size())
+	var from := place.affine_inverse()
+	still.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (from * (a["model"] as Node3D).global_position).x < (from * (b["model"] as Node3D).global_position).x)
+	for index in still.size():
+		still[index]["park"] = place * spots[index]
+
+
+func _slump(item: Dictionary) -> void:
+	item["fallen"] = 60.0 if bool(item["quiet"]) else 0.0
+	var radar: Variant = item.get("radar")
+	if is_instance_valid(radar):
+		radar.visible = false
+	var root: Node3D = item["root"]
+	if bool(item["quiet"]):
+		return
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = _SLUMP
+	voice.max_distance = 60.0
+	voice.unit_size = 8.0
+	root.add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
+## A Goon that has been shut off falls over and stays down.
+func _lie_down(item: Dictionary, delta: float) -> void:
+	item["fallen"] = float(item["fallen"]) + delta
+	_look.pose(item.get("mesh"), "collapse", float(item["fallen"]), false)
+
+
 ## DistributedStomperAI.reactToSwitch. MotionSwitched stays raised until its button.
 func note_switch(ent_id: int, on: bool) -> void:
 	for item in _stompers:
-		if int(item.get("switch", 0)) != ent_id:
+		if int(item.get("switch", 0)) != ent_id or bool(item.get("off", false)):
 			continue
 		var head: Node3D = item["head"]
 		if head == null:
@@ -389,10 +480,15 @@ func note_switch(ent_id: int, on: bool) -> void:
 			item["pose"] = "rise"
 
 
-func _move_stompers(body: Node3D, busy: bool) -> void:
+func _move_stompers(body: Node3D, delta: float, busy: bool) -> void:
 	for item in _stompers:
 		var head: Node3D = item["head"]
 		if head == null:
+			continue
+		if bool(item.get("off", false)):
+			var high := (item["rest"] as Vector3).y + (0.0 if int(item.get("motion", 3)) == 5 else float(item["range"]))
+			head.position.y = high if bool(item["quiet"]) else move_toward(head.position.y, high, 20.0 * delta)
+			_let_out(item, head, body)
 			continue
 		if int(item.get("motion", 3)) == 5:
 			_move_switch(item, head, body, busy)
@@ -646,12 +742,24 @@ func _spin_gears(delta: float, body: Node3D, busy: bool) -> void:
 		var mesh: Node3D = item["mesh"]
 		if mesh == null:
 			continue
+		if bool(item.get("off", false)):
+			_park_gear(item, mesh, delta)
+			continue
 		# GearEntity spins the disc's heading. On these nodes that axis is local Z.
 		mesh.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(float(item["deg"])) * delta)
 		if busy or body == null or not bool(item["vertical"]):
 			continue
 		if body.global_position.distance_to(mesh.global_position) <= 1.8:
 			_hurt(3, "gear-%s" % item["id"])
+
+
+## A gear that is shut off turns on until a gap between two teeth is at the bottom.
+func _park_gear(item: Dictionary, mesh: Node3D, delta: float) -> void:
+	var down := mesh.global_transform.basis.inverse() * Vector3.DOWN
+	var tooth := TAU / _TEETH
+	var left := wrapf(atan2(down.y, down.x) - tooth * 0.5, -tooth * 0.5, tooth * 0.5)
+	var most := absf(left) if bool(item["quiet"]) else deg_to_rad(30.0) * delta
+	mesh.rotate_object_local(Vector3(0.0, 0.0, 1.0), clampf(left, -most, most))
 
 
 func _move_lifts(body: Node3D) -> void:
@@ -683,7 +791,7 @@ func _move_lifts(body: Node3D) -> void:
 func _ride_belts(body: CharacterBody3D, delta: float) -> void:
 	for item in _belts:
 		var root: Node3D = item["root"]
-		if root == null:
+		if root == null or bool(item.get("off", false)):
 			continue
 		var local := root.to_local(body.global_position)
 		var half := float(item["length"]) * 0.5
@@ -800,6 +908,9 @@ func _move_goons(body: Node3D, delta: float) -> void:
 		var root: Node3D = item["root"]
 		if root == null or not is_instance_valid(root):
 			continue
+		if bool(item.get("off", false)):
+			_lie_down(item, delta)
+			continue
 		var route: PackedVector3Array = item.get("points", PackedVector3Array())
 		if route.size() >= 2:
 			_walk_path(item, root, body, delta, route)
@@ -915,6 +1026,9 @@ func _show_remote_goons(body: Node3D, delta: float) -> void:
 	for item in _goons:
 		var root: Node3D = item.get("root")
 		if root == null or not is_instance_valid(root):
+			continue
+		if bool(item.get("off", false)):
+			_lie_down(item, delta)
 			continue
 		var row: Dictionary = _remote.get(int(item.get("id", 0)), {})
 		if not row.is_empty():
@@ -1213,7 +1327,7 @@ func _take_mixers(found: Dictionary) -> void:
 		})
 
 
-func _move_mixers(body: Node3D, _delta: float, busy: bool) -> void:
+func _move_mixers(body: Node3D, delta: float, busy: bool) -> void:
 	for item in _mixers:
 		var model: Node3D = item["model"]
 		if model == null:
@@ -1226,7 +1340,11 @@ func _move_mixers(body: Node3D, _delta: float, busy: bool) -> void:
 		var along := _platform_along(float(item["period"]), float(item["phase"]), float(item["wait"]))
 		var rest: Vector3 = item["rest"]
 		var offset: Vector3 = item["offset"]
-		model.position = rest + offset * along
+		if bool(item.get("off", false)):
+			var park: Vector3 = item["park"]
+			model.global_position = park if bool(item["quiet"]) else before.move_toward(park, 9.0 * delta)
+		else:
+			model.position = rest + offset * along
 		if stood:
 			body.global_position += model.global_position - before
 
@@ -1272,22 +1390,13 @@ func _load_motion() -> Dictionary:
 func _gear_disc(root: Node) -> Node3D:
 	if root == null:
 		return null
-	var parent := _named(root, "gearParent")
-	if parent == null:
+	# The map numbers every one after the first.
+	var parents := root.find_children("gearParent*", "Node3D", true, false)
+	if parents.is_empty():
 		return null
-	for child in parent.get_children():
+	for child in parents[0].get_children():
 		if child is Node3D:
 			return child
-	return null
-
-
-func _named(node: Node, node_name: String) -> Node:
-	if String(node.name) == node_name:
-		return node
-	for child in node.get_children():
-		var found := _named(child, node_name)
-		if found != null:
-			return found
 	return null
 
 
