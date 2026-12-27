@@ -42,9 +42,10 @@ const _WIDE_GLOWS := {
 }
 ## The shared rooms were built before the Protobots. Their sign takes the place of
 ## a department that is not in the building, the first of these.
-const _PROTO_STAND_INS: Array[String] = ["c", "s"]
+const _PROTO_STAND_INS: Array[String] = ["c", "s", "l", "m"]
 const _PROTO_SIGN := "res://assets/buildings/multi/interior/protobot-sign.png"
 const _PROTO_GLOW := "res://assets/buildings/multi/interior/wall-glow-protobot-wide.png"
+const _PROTO_GLOW_NARROW := "res://assets/buildings/multi/interior/wall-glow-protobot.png"
 const _PROTO_STEEL := Color(0.16, 0.46, 0.60)
 const _PROTO_WASH := Color(0.42, 0.86, 1.0)
 ## Steel dressing outside the walkable space. The toon never reaches it.
@@ -1318,14 +1319,15 @@ func _back_gallery(room: Node3D) -> void:
 
 
 ## Only the departments that share this building keep their light and emblem.
-func _show_departments(room: Node3D, mix: String) -> void:
+func _show_departments(room: Node3D, all_depts: String) -> void:
+	var mix: String = preload("res://scenes/streets/street_buildings.gd").shown_departments(all_depts)
 	var stand_in := _proto_stand_in(mix)
 	for dept: String in _ACCENTS:
 		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
 		if accent != null:
 			accent.visible = mix.contains(dept) or dept == stand_in
 			if dept == stand_in:
-				_paint_protobot(accent)
+				_paint_protobot(accent, _PROTO_GLOW_NARROW if _WIDE_GLOWS.has(dept) else _PROTO_GLOW)
 			# The logo sits 0.01 in front of its metal disc and flickers from
 			# across the room. A little more space stops that.
 			var logo := _exact_name(room, "shadow_%s__Emblem" % String(_ACCENTS[dept])) as Node3D
@@ -1345,7 +1347,7 @@ func _proto_stand_in(mix: String) -> String:
 
 
 ## Turns another department's wall sign and painted steel into the Protobots'.
-func _paint_protobot(accent: Node3D) -> void:
+func _paint_protobot(accent: Node3D, glow_path: String) -> void:
 	var parts: Array[Node] = accent.find_children("*", "", true, false)
 	parts.append(accent)
 	for part: Node in parts:
@@ -1356,7 +1358,8 @@ func _paint_protobot(accent: Node3D) -> void:
 			continue
 		var part_name := String(mesh.name)
 		var emblem := part_name.ends_with("__Emblem")
-		if not emblem and mesh != accent:
+		var glow := part_name.ends_with("__Glow")
+		if not emblem and not glow and mesh != accent:
 			continue
 		for surface: int in mesh.mesh.get_surface_count():
 			var source := mesh.get_active_material(surface) as BaseMaterial3D
@@ -1365,6 +1368,8 @@ func _paint_protobot(accent: Node3D) -> void:
 			var paint := source.duplicate() as BaseMaterial3D
 			if emblem:
 				paint.albedo_texture = load(_PROTO_SIGN) as Texture2D
+			elif glow:
+				paint.albedo_texture = load(glow_path) as Texture2D
 			else:
 				paint.albedo_color = _PROTO_STEEL
 			mesh.set_surface_override_material(surface, paint)
@@ -1404,6 +1409,7 @@ func _widen_glow(accent: Node3D, dept: String, path: String) -> void:
 	var pane := QuadMesh.new()
 	pane.size = Vector2(13.62, 6.06)
 	pane.material = lit
+	glow.set_surface_override_material(0, null)
 	glow.mesh = pane
 	glow.position = Vector3(float(_BAY_X[dept]), 7.52, -29.49)
 

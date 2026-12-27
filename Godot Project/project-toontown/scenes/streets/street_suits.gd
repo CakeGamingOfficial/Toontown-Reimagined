@@ -1045,7 +1045,7 @@ static func row_track(row: Dictionary) -> String:
 
 
 ## ~spawnbuilding sellbot cashbot 3 and ~spawnbuilding all 5 make a building
-## shared by several departments. The street never makes one by itself.
+## shared by several departments. Naming any four, or all five, makes the tall one. The street never makes one by itself.
 ## ~spawnbuilding sellbot 1 takes the closest toon building and makes it that
 ## many stories of that department. ~spawnbuilding flunky does the same as a
 ## real takeover by that cog. ~spawnbuilding fieldoffice makes a Sellbot Field
@@ -1084,7 +1084,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 		if (named == depts.size() and named > 1) or (depts.size() == 1 and depts[0].to_lower() in ["all", "four", "every", "multi"]):
 			mix = String(buildings.call("mixed_key", depts))
 			if mix == "":
-				return "Name two departments, or ~spawnbuilding all 5 for every department."
+				return "Name two, four or five departments, or ~spawnbuilding all 5 for the crowded building."
 			if words.is_empty() or not words[words.size() - 1].is_valid_int():
 				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
 			args = PackedStringArray([mix.trim_prefix("p").substr(0, 1), words[words.size() - 1]])

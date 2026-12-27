@@ -22,8 +22,10 @@ const _FIELD_ELEVATOR := preload("res://assets/buildings/field_office/elevator.g
 const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
 ## Buildings shared by several departments. These never take a street on their
 ## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order,
-## with the Protobots first. Their four are the modular tower: one shared middle
-## with a wing for each department joined to its sides.
+## with the Protobots first. Theirs are the modular towers: one shared middle with
+## a wing for each department joined to its sides. The tall one has room for four.
+## "smlc" is the tall one with the original four, since "clms" is the crowded
+## building. "pclms" has all five inside and shows four of them.
 const _MIXED := {
 	"cl": "res://assets/buildings/multi/lawbot-bossbot-v4.glb",
 	"cm": "res://assets/buildings/multi/cashbot-bossbot-v4.glb",
@@ -36,6 +38,12 @@ const _MIXED := {
 	"pl": "res://assets/buildings/multi/modular-lawbot-protobot.glb",
 	"pm": "res://assets/buildings/multi/modular-cashbot-protobot.glb",
 	"ps": "res://assets/buildings/multi/modular-sellbot-protobot.glb",
+	"smlc": "res://assets/buildings/multi/modular-sellbot-cashbot-lawbot-bossbot.glb",
+	"plms": "res://assets/buildings/multi/modular-sellbot-cashbot-lawbot-protobot.glb",
+	"pcms": "res://assets/buildings/multi/modular-sellbot-cashbot-bossbot-protobot.glb",
+	"pcls": "res://assets/buildings/multi/modular-sellbot-lawbot-bossbot-protobot.glb",
+	"pclm": "res://assets/buildings/multi/modular-cashbot-lawbot-bossbot-protobot.glb",
+	"pclms": "res://assets/buildings/multi/modular-sellbot-cashbot-lawbot-protobot.glb",
 }
 ## The flats beside a shared building. Same five heights and names as suit_walls.
 const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
@@ -73,7 +81,9 @@ const _EYE_LOWER: Array[Quaternion] = [
 const _EYE_LIFT := 0.04
 ## How far each building's wings sit behind its elevator, in street units. The
 ## flats beside the lot are only 1 to 3 behind it, so they cut through the wings.
-const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0, "pc": 2.3, "pl": 2.3, "pm": 2.3, "ps": 2.3}
+const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0}
+## The modular towers all share one front, so their wings sit the same way.
+const _MODULAR_WINGS := 2.3
 const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
@@ -111,11 +121,8 @@ const _MIXED_PANELS := {
 	"ls": [Vector3(-0.02, 5.4, 1.9), Vector2(3.2, 0.68)],
 	"ms": [Vector3(0.77, 4.19, 3.415), Vector2(2.2, 0.42)],
 	"clms": [Vector3(0.37, 4.95, 3.13), Vector2(2.8, 0.8)],
-	"pc": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
-	"pl": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
-	"pm": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
-	"ps": [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)],
 }
+const _MODULAR_PANEL := [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)]
 ## The emblem on the back wall of a shared building's elevators.
 const _MIXED_EMBLEMS := {
 	"cl": "res://assets/buildings/multi/emblems/lawbot-bossbot-emblem.png",
@@ -129,17 +136,18 @@ const _MIXED_EMBLEMS := {
 	"pl": "res://assets/buildings/multi/emblems/lawbot-protobot-emblem.png",
 	"pm": "res://assets/buildings/multi/emblems/cashbot-protobot-emblem.png",
 	"ps": "res://assets/buildings/multi/emblems/sellbot-protobot-emblem.png",
+	"smlc": "res://assets/buildings/multi/emblems/four-department-emblem.png",
+	"plms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-protobot-emblem.png",
+	"pcms": "res://assets/buildings/multi/emblems/sellbot-cashbot-bossbot-protobot-emblem.png",
+	"pcls": "res://assets/buildings/multi/emblems/sellbot-lawbot-bossbot-protobot-emblem.png",
+	"pclm": "res://assets/buildings/multi/emblems/cashbot-lawbot-bossbot-protobot-emblem.png",
+	"pclms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-protobot-emblem.png",
 }
 ## Sellbot and Lawbot has no blank panel, so the usual plaque hangs on the
-## columns: its center and size. The name goes on the lower part of it. The
-## modular tower hangs one over its lowest row of windows.
-const _MIXED_PLAQUES := {
-	"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)],
-	"pc": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
-	"pl": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
-	"pm": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
-	"ps": [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)],
-}
+## columns: its center and size. The name goes on the lower part of it.
+const _MIXED_PLAQUES := {"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)]}
+## The modular towers hang one over their lowest row of windows.
+const _MODULAR_PLAQUE := [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)]
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
@@ -383,8 +391,8 @@ static func track_named(raw: String) -> String:
 			return ""
 
 
-## "sellbot cashbot", "sellbot-cashbot" or "all". Empty when the words do not
-## name a building that exists.
+## "sellbot cashbot", "sellbot-cashbot", any four, all five, or "all" for the
+## crowded one. Empty when the words do not name a building that exists.
 static func mixed_key(words: PackedStringArray) -> String:
 	var found := {}
 	for word in words:
@@ -397,6 +405,8 @@ static func mixed_key(words: PackedStringArray) -> String:
 	for track in _DEPTS:
 		if found.has(track):
 			key += track
+	if key == "clms":
+		key = "smlc"
 	return key if _MIXED.has(key) else ""
 
 
@@ -405,9 +415,16 @@ static func mixed_name(mix: String) -> String:
 		return "four-department"
 	var names: PackedStringArray = []
 	# Sellbot first, the way the models are named.
-	for index in range(mix.length() - 1, -1, -1):
-		names.append(dept_name(mix.substr(index, 1)))
+	for track: String in ["s", "m", "l", "c", "p"]:
+		if mix.contains(track):
+			names.append(dept_name(track))
 	return "/".join(names)
+
+
+## The departments shown on the building and its walls. There is room for four, so
+## the one with all five leaves the Bossbots off.
+static func shown_departments(mix: String) -> String:
+	return "plms" if mix == "pclms" else mix
 
 
 static func dept_name(track: String) -> String:
@@ -748,7 +765,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	# Keep the 8 x 9 opening identical on every lot. Align the full threshold, including lateral offset.
 	var upright := Basis(Vector3.UP.cross(out), Vector3.UP, out)
 	var fit_basis := upright.scaled(Vector3.ONE * _MIXED_TALL)
-	var forward := _mixed_forward(landmark, lot_door.origin, out, float(_MIXED_WINGS.get(mix, 0.0)))
+	var forward := _mixed_forward(landmark, lot_door.origin, out, float(_MIXED_WINGS.get(mix, _MODULAR_WINGS)))
 	tower.global_transform = Transform3D(fit_basis, lot_door.origin + out * forward + Vector3.UP * 0.06 - fit_basis * threshold.position)
 	_mixed_slim(landmark, tower, model, threshold.position.x, mix)
 	var half_opening := 4.0 / _MIXED_TALL
@@ -826,7 +843,7 @@ static func mixed_emblem(mix: String) -> Sprite3D:
 	var icon := Sprite3D.new()
 	icon.name = "DeptEmblem"
 	icon.texture = art
-	icon.pixel_size = (4.6 if mix == "clms" else 5.4) / float(art.get_width())
+	icon.pixel_size = (4.6 if mix.length() > 2 else 5.4) / float(art.get_width())
 	icon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	icon.double_sided = false
 	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -836,10 +853,9 @@ static func mixed_emblem(mix: String) -> Sprite3D:
 ## Puts the shop name on a shared building. The words are broken wherever the
 ## letters come out largest inside the panel.
 func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
-	if not _MIXED_PANELS.has(mix):
-		return
-	if _MIXED_PLAQUES.has(mix):
-		var hang: Array = _MIXED_PLAQUES[mix]
+	var modular := not _MIXED_PANELS.has(mix)
+	if modular or _MIXED_PLAQUES.has(mix):
+		var hang: Array = _MODULAR_PLAQUE if modular else _MIXED_PLAQUES[mix]
 		var size: Vector2 = hang[1]
 		var plaque := _SIGN.instantiate() as Node3D
 		if plaque != null:
@@ -850,7 +866,7 @@ func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
 			plaque.scale = Vector3(size.x / 2.096, size.y / 0.646, 1.0)
 			_sign_material(plaque)
 			_quiet(plaque)
-	var panel: Array = _MIXED_PANELS[mix]
+	var panel: Array = _MODULAR_PANEL if modular else _MIXED_PANELS[mix]
 	var room: Vector2 = panel[1]
 	var words := (title.strip_edges() + ", Inc." if title.strip_edges() != "" else "Cogs, Inc.").split(" ", false)
 	var font := ToonGui.suit_font()
@@ -901,7 +917,7 @@ func _mixed_eyes(model: Node3D) -> void:
 	var clip := Animation.new()
 	clip.length = _EYE_LENGTH
 	clip.loop_mode = Animation.LOOP_LINEAR
-	for eye_name: String in ["Eye_L", "Eye_R", "EyeLower_L", "EyeLower_R"]:
+	for eye_name: String in ["Eye_L", "Eye_R", "EyeLower_L", "EyeLower_R", "EyeUpper_L", "EyeUpper_R"]:
 		var eye := _find_exact(model, eye_name)
 		if eye == null:
 			continue

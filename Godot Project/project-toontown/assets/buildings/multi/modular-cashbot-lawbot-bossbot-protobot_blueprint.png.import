@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfnx5s68s5him"
-path="res://.godot/imported/modular-bossbot-protobot_bossbot_emblem.png-dd330f73d9c8db829a6e61057dde7949.ctex"
+uid="uid://q7epvifmf1ej"
+path="res://.godot/imported/modular-cashbot-lawbot-bossbot-protobot_blueprint.png-b6b9a767ee497299774288978363af3b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "149b9695669f560504c530f96dd3deeb"
+"md5": "d81667045eaca34abbdabdf7ed328802"
 }
 
 [deps]
 
-source_file="res://assets/buildings/multi/modular-bossbot-protobot_bossbot_emblem.png"
-dest_files=["res://.godot/imported/modular-bossbot-protobot_bossbot_emblem.png-dd330f73d9c8db829a6e61057dde7949.ctex"]
+source_file="res://assets/buildings/multi/modular-cashbot-lawbot-bossbot-protobot_blueprint.png"
+dest_files=["res://.godot/imported/modular-cashbot-lawbot-bossbot-protobot_blueprint.png-b6b9a767ee497299774288978363af3b.ctex"]
 
 [params]
 

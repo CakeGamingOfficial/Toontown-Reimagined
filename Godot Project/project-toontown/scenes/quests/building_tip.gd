@@ -55,6 +55,8 @@ func close() -> void:
 
 
 func _title() -> String:
+	if _letters.length() == 4 and _letters != "smlc":
+		return "Four Cog Departments"
 	if _letters.length() > 2:
 		return "All Cog Departments"
 	var names: PackedStringArray = []
