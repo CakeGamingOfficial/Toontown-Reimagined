@@ -8,6 +8,8 @@ extends Node
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
+const _GAG_PAINT := preload("res://scenes/battle/gag_paint.gd")
+const _TOON_MOVES := preload("res://scenes/battle/toon_moves.gd")
 const _SFX := "res://assets/audio/battle/"
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
 const _HEIGHT := 4.88
@@ -187,6 +189,7 @@ var _fired: Dictionary = {}
 var _attach: Dictionary = {}
 var _party: Array = []
 var _make_owner := 0
+var _toon_moves: _TOON_MOVES
 var _chording := false
 var _sos_busy := false
 var _sos_dna: Dictionary = {}
@@ -2361,6 +2364,15 @@ func _marks(beats: Array, cog_of: Callable) -> Array:
 	return marks
 
 
+## The Toon's own part of a gag: the wind-up, the follow-through and the sparks.
+func _begin_show(actor: ToonActor, track: int, level: int, marks: Array) -> Dictionary:
+	if _toon_moves == null:
+		_toon_moves = _TOON_MOVES.new()
+		add_child(_toon_moves)
+		_toon_moves.setup(self)
+	return _toon_moves.begin(actor, track, level, _any_hit(marks))
+
+
 func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still: Callable, contact: Callable) -> void:
 	var stamp := actor.get_instance_id()
 	_make_owner = stamp
@@ -2369,9 +2381,10 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 	var aim := _first_cog(marks)
 	var hit := _any_hit(marks)
 	var gate := {}
+	var show := _begin_show(actor, 4, level, marks)
 	await _run(_span(4, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action("throw", elapsed)
+		actor.pose_action("throw", _TOON_MOVES.clip_time(show, elapsed))
 		# tPieLeavesHand 2.7, tPieHitsSuit 3.0, tSuitDodges 2.45.
 		if pie_name == "birthday-cake":
 			_pose_prop(pie, pie_name, elapsed)
@@ -2413,6 +2426,9 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 					card.visible = age <= float(maxi(frames - 1, 1)) / 24.0
 					if card.visible:
 						_face_camera(card)
+		if elapsed >= 2.7 and pie.visible and not pie.has_meta("cake_flight"):
+			_spin_pie(pie, aim, elapsed - 2.7)
+		_toon_moves.step(show, elapsed, pie, marks)
 		_react_marks(marks, elapsed, 3.0, "pie-small", 2.45)
 		_wake_lured(marks, elapsed, 3.0)
 		if level == 6:
@@ -2429,6 +2445,7 @@ func _throw(actor: ToonActor, pie_name: String, level: int, marks: Array, still:
 		if elapsed >= 3.0 and _latch(gate, "hit"):
 			contact.call()
 	)
+	_toon_moves.finish(show)
 	actor.end_action("throw")
 
 
@@ -2449,10 +2466,11 @@ func _flower(actor: ToonActor, marks: Array, still: Callable, contact: Callable)
 	var aim := _first_cog(marks)
 	var hit := _any_hit(marks)
 	var gate := {}
+	var show := _begin_show(actor, 5, 0, marks)
 	# Flower grows at 1.0s over 0.5s. Spray starts at 2.5 and lasts 0.3s.
 	await _run(_span(5, 0, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action("pushbutton", elapsed)
+		actor.pose_action("pushbutton", _TOON_MOVES.clip_time(show, elapsed))
 		if elapsed >= 1.0:
 			flower.visible = true
 			var grown := clampf((elapsed - 1.0) / 0.5, 0.0, 1.0)
@@ -2467,12 +2485,14 @@ func _flower(actor: ToonActor, marks: Array, still: Callable, contact: Callable)
 			_spray(spray, flower.global_position, aim.global_position + Vector3(0.0, _HEIGHT * 0.66, 0.0), 0)
 		else:
 			spray.visible = false
+		_toon_moves.step(show, elapsed, flower, marks)
 		_react_marks(marks, elapsed, 2.7, "squirt-small", 2.5)
 		_wake_lured(marks, elapsed, 2.7)
 		_once("squirt", elapsed, 2.1, "AA_squirt_flowersquirt.ogg" if hit else "AA_squirt_flowersquirt_miss.ogg", stamp)
 		if elapsed >= 2.7 and _latch(gate, "hit"):
 			contact.call()
 	)
+	_toon_moves.finish(show)
 	actor.end_action("pushbutton")
 
 
@@ -2507,9 +2527,10 @@ func _squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, stil
 		prop.position = Vector3.ZERO
 		prop.basis = Basis.IDENTITY
 	var gate := {}
+	var show := _begin_show(actor, 5, level, marks)
 	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action(clip, elapsed)
+		actor.pose_action(clip, _TOON_MOVES.clip_time(show, elapsed))
 		if prop_name == "glass" or prop_name == "firehose":
 			var started := 0.7 if level == 4 else 0.0
 			_pose_prop(prop, prop_name, maxf(elapsed - started, 0.0))
@@ -2520,12 +2541,15 @@ func _squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, stil
 			_spray(spray, _squirt_from(actor, prop, level), aim.global_position + Vector3(0.0, _HEIGHT * 0.66, 0.0), level)
 		else:
 			spray.visible = false
+		show["from"] = _squirt_from(actor, prop, level)
+		_toon_moves.step(show, elapsed, prop, marks)
 		_react_marks(marks, elapsed, contact_at, "squirt-small", dodge_at)
 		_wake_lured(marks, elapsed, contact_at)
 		_once("squirt", elapsed, float(when.get("sound", spray_at)), _SQUIRT_HIT[level] if hit else _SQUIRT_MISS[level], stamp)
 		if elapsed >= contact_at and _latch(gate, "hit"):
 			contact.call()
 	)
+	_toon_moves.finish(show)
 	actor.end_action(clip)
 
 
@@ -2535,6 +2559,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 	var aim := _first_cog(marks)
 	var hit := _any_hit(marks)
 	var gate := {}
+	var show := _begin_show(actor, 5, level, marks)
 	var cloud := level == 5
 	var prop: Node3D = null
 	var spouts: Array = []
@@ -2553,7 +2578,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 		spouts = _geyser_rows(marks)
 	await _run(_span(5, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action("pushbutton", elapsed)
+		actor.pose_action("pushbutton", _TOON_MOVES.clip_time(show, elapsed))
 		if cloud:
 			# pose(0) through the grow, then the bolt clip starts one second in.
 			_pose_prop(prop, "stormcloud", 0.0 if elapsed < 2.5 else 1.0 + (elapsed - 2.5))
@@ -2576,6 +2601,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 			_wake_lured(marks, elapsed, 2.9)
 		else:
 			_step_geysers(spouts, elapsed)
+		_toon_moves.step(show, elapsed, prop, marks)
 		_once("sky", elapsed, 2.3 if cloud else 1.8, _SQUIRT_HIT[level] if hit else _SQUIRT_MISS[level], stamp)
 		if cloud:
 			_once("sky2", elapsed, 4.6, _SQUIRT_HIT[level] if hit else _SQUIRT_MISS[level], stamp)
@@ -2583,6 +2609,7 @@ func _sky_squirt(actor: ToonActor, prop_name: String, level: int, marks: Array, 
 			contact.call()
 	)
 	_plant_geysers(spouts)
+	_toon_moves.finish(show)
 	actor.end_action("pushbutton")
 
 
@@ -2794,10 +2821,11 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 	for _mark in marks:
 		shadows.append(_shadow())
 	var gate := {}
+	var show := _begin_show(actor, 6, level, marks)
 	var react := "flatten" if level >= 3 else "drop-react"
 	await _run(_span(6, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action("pushbutton", elapsed)
+		actor.pose_action("pushbutton", _TOON_MOVES.clip_time(show, elapsed))
 		# The button lands at 2.44. The shadow grows until the object appears at 4.3.
 		if elapsed >= 2.44 and _latch(gate, "box"):
 			_sfx("AA_drop_trigger_box.ogg")
@@ -2869,6 +2897,7 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 			else:
 				var faded := clampf((elapsed - shrink_at) / shrink_for, 0.0, 1.0)
 				falling.scale = Vector3.ONE * base * maxf(1.0 - faded, 0.01)
+		_toon_moves.step(show, elapsed, null, marks)
 		_react_marks(marks, elapsed, 4.3, react, 4.3)
 		if elapsed >= 4.3 + fall and _latch(gate, "land"):
 			if is_instance_valid(gate.get("whistling")):
@@ -2880,6 +2909,7 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		if elapsed >= 4.3 and _latch(gate, "hit"):
 			contact.call()
 	)
+	_toon_moves.finish(show)
 	actor.end_action("pushbutton")
 
 
@@ -2903,9 +2933,10 @@ func _trap(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		button = _make("button")
 		_hand(button, actor, "def_joint_left_hold")
 	var gate := {}
+	var show := _begin_show(actor, 1, level, marks)
 	await _run(seconds("gag", 1, level, false), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action(clip, elapsed)
+		actor.pose_action(clip, _TOON_MOVES.clip_time(show, elapsed))
 		if railroad:
 			var lead := _first_cog(marks)
 			if lead != null and not props.is_empty():
@@ -2922,6 +2953,7 @@ func _trap(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 					_pose_prop(prop, prop_name, elapsed)
 		if button != null:
 			button.scale = Vector3.ONE
+		_toon_moves.step(show, elapsed, props[0] if not props.is_empty() else null, marks)
 		var sound_at := 0.2
 		if level == 0:
 			sound_at = 0.25
@@ -2965,6 +2997,7 @@ func _trap(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		await _poof_traps(poof, still)
 	if button != null:
 		button.visible = false
+	_toon_moves.finish(show)
 	actor.end_action(clip)
 
 
@@ -3038,6 +3071,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 	if level == 6:
 		screen_button = _make("button")
 		_hand(screen_button, actor, "def_joint_left_hold")
+		screen_button.scale = Vector3.ONE
 		prop.visible = false
 	if level == 1:
 		_seat(prop, actor, "def_joint_left_hold", Vector3(-0.27, 0.19, 0.29), Vector3(-90.0, 84.17, -180.0), Vector3(0.85, 0.85, 0.85))
@@ -3059,6 +3093,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		else:
 			_hand(bill, actor, "def_joint_right_hold")
 	var gate := {}
+	var show := _begin_show(actor, 2, level, marks)
 	var lure_at := 3.5
 	if level == 1 or level == 3:
 		lure_at = 3.7
@@ -3068,7 +3103,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		lure_at = 2.4
 	await _run(_span(2, level, marks), still, func(elapsed: float) -> void:
 		_make_owner = stamp
-		actor.pose_action(clip, elapsed)
+		actor.pose_action(clip, _TOON_MOVES.clip_time(show, elapsed))
 		if prop_name == "fishing-pole" or prop_name == "hypno-goggles":
 			_pose_prop(prop, prop_name, elapsed)
 		if bill != null:
@@ -3093,6 +3128,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 		else:
 			prop.scale = Vector3.ONE * lerpf(0.01, 1.0, clampf(elapsed / 0.6, 0.0, 1.0))
 		_step_lure(marks, level, elapsed)
+		_toon_moves.step(show, elapsed, prop, marks)
 		var lure_sound := "TL_fishing_pole.ogg"
 		var lure_delay := 0.5
 		if level == 1:
@@ -3118,6 +3154,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 			var parked := _node3d((mark as Dictionary).get("cog"))
 			if parked != null:
 				parked.remove_meta("lure_new")
+	_toon_moves.finish(show)
 	actor.end_action(clip)
 
 
@@ -3348,6 +3385,7 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 	var seat: Dictionary = _instrument_seat(level)
 	_seat(prop, actor, "def_joint_right_hold", seat["pos"], seat["hpr"], Vector3.ONE)
 	var gate := {}
+	var show := _begin_show(actor, 3, level, marks)
 	var react_at := _sound_react(level)
 	var struck: Array = marks.filter(func(mark: Dictionary) -> bool: return bool(mark.get("hit", false)))
 	var rings: Array[MeshInstance3D] = []
@@ -3368,28 +3406,32 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 		var size := 0.01
 		if elapsed >= 1.0:
 			size = lerpf(0.01, grown, clampf((elapsed - 1.0) / grow_for, 0.0, 1.0))
-		if elapsed >= 2.45 and elapsed < 2.65:
+		if level < 6 and elapsed >= 2.45 and elapsed < 2.65:
 			size = lerpf(grown, grown * 1.7, (elapsed - 2.45) / 0.2)
-		elif elapsed >= 2.65 and elapsed < 2.85:
+		elif level < 6 and elapsed >= 2.65 and elapsed < 2.85:
 			size = lerpf(grown * 1.7, grown, (elapsed - 2.65) / 0.2)
 		elif elapsed >= stay:
 			size = lerpf(grown, 0.01, clampf((elapsed - stay) / 0.1, 0.0, 1.0))
-		prop.scale = Vector3(size, size * (1.4 if elapsed >= 2.45 and elapsed < 2.65 else 1.0), size)
+		prop.scale = Vector3(size, size * (1.4 if level < 6 and elapsed >= 2.45 and elapsed < 2.65 else 1.0), size)
 		if level >= 6 and elapsed >= 2.2:
-			# The singer leaves the hand and stands in front of the toon.
+			# The singer floats out of the megaphone, turns to the Cogs and holds her note.
 			if prop.get_parent() != self:
 				var at := prop.global_position
+				var turned := prop.global_basis.get_rotation_quaternion()
 				prop.reparent(self)
-				prop.global_position = at
 				prop.set_meta("stage", at)
+				prop.set_meta("turned", turned)
 			var stage: Vector3 = prop.get_meta("stage")
-			var walked := clampf((elapsed - 2.2) / 1.0, 0.0, 1.0)
-			var ahead := -actor.global_transform.basis.z
-			ahead.y = 0.0
-			if ahead.length_squared() > 0.01:
-				prop.global_position = stage + ahead.normalized() * 1.6 * walked
+			var walked := smoothstep(0.0, 1.0, clampf((elapsed - 2.2) / 0.8, 0.0, 1.0))
+			var ahead := _toon_moves.ahead_of(actor, marks)
+			var facing := Basis(ahead.cross(Vector3.UP), ahead, Vector3.UP).get_rotation_quaternion()
+			var bob := Vector3.UP * sin(elapsed * 5.0) * 0.12 * walked
+			var kept := prop.scale
+			prop.global_basis = Basis((prop.get_meta("turned") as Quaternion).slerp(facing, walked)).scaled(kept)
+			prop.global_position = stage.lerp(actor.global_position + ahead * 2.0 + Vector3.UP * 3.5, walked) + bob
 		if level >= 6:
-			_opera_rings(rings, prop, actor, elapsed)
+			_opera_rings(rings, prop, elapsed)
+		_toon_moves.step(show, elapsed, prop, marks)
 		_react_marks(struck, elapsed, react_at, "squirt-small")
 		_wake_lured(marks, elapsed, react_at)
 		var note_at := 2.45
@@ -3413,6 +3455,7 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 	for ring: MeshInstance3D in rings:
 		if is_instance_valid(ring):
 			ring.queue_free()
+	_toon_moves.finish(show)
 	actor.end_action("sound")
 
 
@@ -3425,7 +3468,7 @@ const _RING_WIDE := 21.0
 const _RINGS := 7
 
 
-func _opera_rings(rings: Array[MeshInstance3D], singer: Node3D, actor: Node3D, elapsed: float) -> void:
+func _opera_rings(rings: Array[MeshInstance3D], singer: Node3D, elapsed: float) -> void:
 	while rings.size() < _RINGS and elapsed >= _RING_AT + _RING_EVERY * float(rings.size()):
 		var ring := MeshInstance3D.new()
 		var card := QuadMesh.new()
@@ -3434,8 +3477,7 @@ func _opera_rings(rings: Array[MeshInstance3D], singer: Node3D, actor: Node3D, e
 		ring.mesh = card
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ring)
-		var ahead := -actor.global_basis.z
-		ring.global_position = singer.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * 1.2 + Vector3.UP * 1.6
+		ring.global_position = singer.to_global(_TOON_MOVES.SINGER_MOUTH)
 		rings.append(ring)
 	for index: int in rings.size():
 		var age := (elapsed - _RING_AT - _RING_EVERY * float(index)) / _RING_LIFE
@@ -3502,6 +3544,13 @@ func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_
 		ladder.scale = Vector3(0.01, 0.01, 0.01)
 		glass.scale = Vector3.ONE * 4.0
 	var gate := {}
+	var show := _begin_show(actor, 0, level, [])
+	var patients: Array = []
+	for item in beats:
+		if item is Dictionary and bool((item as Dictionary).get("hit", false)):
+			var patient: ToonActor = actor_of.call(int((item as Dictionary).get("toon_id", (item as Dictionary).get("toon", 0))))
+			if patient != null and not patients.has(patient):
+				patients.append(patient)
 	await _run(dur, still, func(elapsed: float) -> void:
 		actor.pose_action(clip, elapsed)
 		if prop != null and (prop_name == "feather" or prop_name == "cubes"):
@@ -3512,8 +3561,6 @@ func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_
 			hat.scale = Vector3.ONE * lerpf(0.01, 1.0, clampf(elapsed / 0.4, 0.0, 1.0))
 		if level == 5 and prop != null:
 			prop.scale = Vector3.ONE * lerpf(0.01, 1.0, clampf(elapsed / 0.4, 0.0, 1.0))
-		if level == 4:
-			_pixie(actor, beats, actor_of, elapsed)
 		if ladder != null:
 			var grown := clampf(elapsed / 1.5, 0.0, 1.0)
 			if elapsed > dur - 1.5:
@@ -3530,31 +3577,25 @@ func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_
 				actor.global_position = climb_to + Vector3(0.0, risen * 3.2, 0.0)
 			else:
 				actor.global_position = climb_to.lerp(home, clampf((elapsed - (dur - 1.5)) / 1.5, 0.0, 1.0))
-		if level < 4 and elapsed >= 1.4 and _latch(gate, "spark"):
-			for item in beats:
-				if not (item is Dictionary) or not bool((item as Dictionary).get("hit", false)):
+		_toon_moves.step(show, elapsed, prop, [], patients)
+		if level == 2 and elapsed >= 1.4 and _latch(gate, "spark"):
+			for patient: ToonActor in patients:
+				if not is_instance_valid(patient):
 					continue
-				var patient: ToonActor = actor_of.call(int((item as Dictionary).get("toon_id", (item as Dictionary).get("toon", 0))))
-				if patient == null:
-					continue
-				var spark := _make("splat")
-				_tint(spark, Color(0.55, 1.0, 0.45, 0.9))
-				spark.scale = Vector3.ONE * 0.35
-				spark.global_position = patient.global_position + Vector3(0.0, 3.2, 0.0)
-				if level == 2:
-					var lips := _make("lips")
-					var head := _joint(patient, "def_head")
-					if head == null:
-						head = _joint(patient, "joint_head")
-					if head != null:
-						_seat(lips, head, "", Vector3(0.0, 0.0, -3.04), Vector3.ZERO, Vector3.ONE)
-					else:
-						lips.global_position = patient.global_position + Vector3(0.0, 3.5, 0.35)
-					lips.scale = Vector3.ONE
+				var lips := _make("lips")
+				var head := _joint(patient, "def_head")
+				if head == null:
+					head = _joint(patient, "joint_head")
+				if head != null:
+					_seat(lips, head, "", Vector3(0.0, 0.0, -3.04), Vector3.ZERO, Vector3.ONE)
+				else:
+					lips.global_position = patient.global_position + Vector3(0.0, 3.5, 0.35)
+				lips.scale = Vector3.ONE
 		_once("heal", elapsed, _HEAL_DELAY[level] if level < _HEAL_DELAY.size() else 0.4, _HEAL_SFX[level] if level < _HEAL_SFX.size() else "AA_heal_tickle.ogg")
 		if elapsed >= 1.4 and _latch(gate, "hit"):
 			contact.call()
 	)
+	_toon_moves.finish(show)
 	actor.end_action(clip)
 	if actor.has_meta("battle_home"):
 		actor.global_position = actor.get_meta("battle_home")
@@ -5179,7 +5220,7 @@ func _throw_trap(prop: Node3D, actor: ToonActor, cog: Node3D, level: int, elapse
 			_arc(prop, past, elapsed, 2.3, 0.2, false)
 		else:
 			if not prop.has_meta("marble_from"):
-				prop.set_meta("marble_from", prop.global_position)
+				prop.set_meta("marble_from", past)
 			var rolled: Vector3 = prop.get_meta("marble_from")
 			var roll := clampf((elapsed - 2.5) / 1.0, 0.0, 1.0)
 			prop.global_position = rolled.lerp(spot, roll)
@@ -5296,28 +5337,6 @@ func _arc(prop: Node3D, target: Vector3, elapsed: float, leave: float, duration:
 	if miss and flown > 0.7:
 		var grown: Vector3 = prop.get_meta("grown") if prop.has_meta("grown") else Vector3.ONE
 		prop.scale = grown * maxf(1.0 - (flown - 0.7) / 0.3, 0.01)
-
-
-func _pixie(actor: ToonActor, beats: Array, actor_of: Callable, elapsed: float) -> void:
-	if elapsed < 1.5:
-		return
-	var dust: Node3D = actor.get_meta("pixie") if actor.has_meta("pixie") else null
-	if dust == null:
-		dust = _make("splat")
-		_tint(dust, Color(0.65, 1.0, 0.75, 0.85))
-		actor.set_meta("pixie", dust)
-	var patient: Node3D = actor
-	for item in beats:
-		if item is Dictionary and bool((item as Dictionary).get("hit", false)):
-			var found: ToonActor = actor_of.call(int((item as Dictionary).get("toon_id", (item as Dictionary).get("toon", 0))))
-			if found != null:
-				patient = found
-				break
-	var flown := clampf((elapsed - 1.5) / 1.9, 0.0, 1.0)
-	var end := patient.global_position + Vector3(0.0, 2.2, 0.0)
-	dust.global_position = actor.global_position.lerp(end, flown) + Vector3(0.0, sin(flown * PI) * 1.2, 0.0)
-	dust.scale = Vector3.ONE * lerpf(0.12, 0.5, flown)
-	_face_camera(dust)
 
 
 func _drop_hop(age: float) -> float:
@@ -5781,6 +5800,8 @@ func _pose_prop(prop: Node3D, clip_name: String, elapsed: float) -> void:
 	if frames <= 1:
 		return
 	var time := clampf(elapsed * 24.0, 0.0, float(frames - 1))
+	if prop.has_meta("repainted"):
+		_GAG_PAINT.pose(prop, time)
 	var frame := mini(int(time), frames - 1)
 	var following := mini(frame + 1, frames - 1)
 	var blend := 0.0 if following == frame else time - float(frame)
@@ -5816,7 +5837,8 @@ func _bind_prop(prop: Node3D, clip_name: String) -> Dictionary:
 		if node == null:
 			continue
 		bank["joints"].append({"node": node, "frames": record["frames"]})
-	for item in source.get("meshes", []):
+	# A repainted gag bends its own skin.
+	for item in ([] if prop.has_meta("repainted") else source.get("meshes", [])):
 		var record: Dictionary = item
 		var mesh := _mesh_under(prop, String(record.get("parent", "")))
 		if mesh == null:
@@ -6127,6 +6149,11 @@ func _make(prop_name: String) -> Node3D:
 	wrap.set_meta("gag_owner", _make_owner)
 	add_child(wrap)
 	_spawned.append(wrap)
+	var repainted := _GAG_PAINT.make(prop_name)
+	if repainted != null:
+		wrap.add_child(repainted)
+		wrap.set_meta("repainted", true)
+		return wrap
 	var path := _PROPS + prop_name + ".glb"
 	if not ResourceLoader.exists(path):
 		return wrap
@@ -6434,6 +6461,9 @@ func _face_camera(node: Node3D) -> void:
 
 
 func _tint(node: Node, color: Color, textured := false) -> void:
+	if node.has_meta("repainted"):
+		_GAG_PAINT.tint(node, color)
+		return
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := child as MeshInstance3D
 		if mesh_node.mesh == null:
@@ -6473,6 +6503,15 @@ func _first_cog(marks: Array) -> Node3D:
 	return null
 
 
+## A pie in the air turns about the line it flies along.
+func _spin_pie(pie: Node3D, aim: Node3D, age: float) -> void:
+	if aim == null or not pie.has_meta("from"):
+		return
+	var way := aim.global_position + Vector3(0.0, _HEIGHT, 0.0) - (pie.get_meta("from") as Vector3)
+	if way.length_squared() > 0.01:
+		pie.global_basis = Basis(way.normalized(), age * 15.0) * pie.global_basis
+
+
 func _any_hit(marks: Array) -> bool:
 	for mark in marks:
 		if bool((mark as Dictionary).get("hit", false)):
@@ -6493,11 +6532,7 @@ func _aside_from(origin: Vector3, cog: Node3D) -> Vector3:
 
 
 func _splat_color(pie_name: String) -> Color:
-	if pie_name.begins_with("cream"):
-		return Color(250.0 / 255.0, 241.0 / 255.0, 24.0 / 255.0)
-	if pie_name == "birthday-cake" or pie_name == "wedding-cake":
-		return Color(253.0 / 255.0, 119.0 / 255.0, 220.0 / 255.0)
-	return Color(55.0 / 255.0, 40.0 / 255.0, 148.0 / 255.0)
+	return _TOON_MOVES.pie_color(maxi((_GAGS[4] as Array).find(pie_name), 0))
 
 
 func _splat_scale(pie_name: String) -> float:
