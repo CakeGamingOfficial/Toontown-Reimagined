@@ -1,0 +1,112 @@
+extends RefCounted
+
+## What the Toon Resistance says when a toon walks up. The leaders say hello and
+## explain their outpost. One Ranger at each tells stories about the Resistance,
+## and the other talks about that Cog HQ. Every talk is a list of pages, and each
+## visit gives the next talk, then starts over so nobody misses one.
+##
+## Nothing here gives away who the Cogs answer to. That is for the HQ tasklines.
+
+const TALKS: Dictionary = {
+	"Lord Lowden Clear": [
+		["AHEM! Is this thing on?", "Lord Lowden Clear, of the Toon Resistance! I am never quiet, and I am always clear.", "We have an outpost at every Cog Headquarters now. Look for the pie on the gold star."],
+		["Five outposts, five leaders, ten Rangers, and one very large megaphone.", "The megaphone is mine.", "If a Cog HQ ever gets too much for you, find our outpost and catch your breath."],
+		["People ask me, \"Lord Lowden, must you shout?\"", "I tell them, \"PARDON?\"", "Say hello to Noah, Loosie, Justin, Birdie and Tess for me. They can probably hear me from here."],
+	],
+	"Noah Sale": [
+		["Noah Sale, Toon Resistance. I used to sell doormats door to door.", "I got walked all over.", "Now nobody can sell me anything. Go on, try it. No sale!"],
+		["See that factory? Sellbot suit parts come out of there, and you can win them.", "Put on enough of them and the Sellbots will think you are one of the team.", "Just don't let them put you on commission."],
+		["This van and I crashed into this pit together.", "A Name Dropper offered me a tow truck. Two easy payments!", "No sale. We live here now."],
+	],
+	"Rusty Hinges": [
+		["I'm Rusty Hinges. I creak a bit in the mornings.", "Want to know how the Resistance started? With one pie.", "A Cold Caller knocked on a Toon's door at dinner time. Dessert was already in their hand."],
+		["The first Rangers met in a broom closet. There were nine of us in there.", "It was a sweeping success."],
+		["Our badge is a cream pie on a gold star.", "The star is for courage. The pie is in case courage doesn't work."],
+		["The uniform is green so we can hide in the grass.", "Then we got posted to a junkyard. Nobody has brought it up with Lord Lowden."],
+	],
+	"Sue Pervise": [
+		["Sue Pervise. I keep an eye on things. Both eyes, actually.", "The big doors behind you lead to the Sellbot boss. You need a full Sellbot suit to get in there."],
+		["The Sellbots walk the same loop around this pit all day long.", "They never look down. Nobody ever made a sale by looking down."],
+		["I have been counting Sellbots since breakfast.", "Two hundred and twelve. Or it might be the same one walking past two hundred and twelve times."],
+		["Bring friends into the Factory. The Foreman never counts how many Toons clock in.", "He does count how many clock out, and he hates that part."],
+	],
+	"Loosie Change": [
+		["Shh! I'm Loosie Change, and I'm hiding.", "*jingle*", "I'm not very good at it."],
+		["I find coins all over this yard, and I give away every one.", "It drives the Cashbots up the wall. They think money is for keeping!"],
+		["The trains here go to the Mints. That's where you can win Cashbot suit parts.", "Take a friend, take plenty of gags, and please don't lick the bullion. It isn't chocolate. I checked."],
+	],
+	"Penny Wise": [
+		["Penny Wise. I look after the Resistance's piggy bank. It's the one on the roof.", "We put it up there so the Cashbots would have to ask for a ladder.", "They are too cheap to buy one."],
+		["This boxcar was lost for years. The Cashbots wrote it off their books.", "So as far as they know, we are standing in nothing at all."],
+		["Lord Lowden once sent us a secret message. He shouted it.", "The whole yard heard it. Luckily it was only a birthday song."],
+		["Rangers have three rules. Never leave a friend behind, never waste a pie...", "...and I am always forgetting the third one. I think it was about writing things down."],
+	],
+	"Bill Fold": [
+		["Bill Fold. I keep things flat and tidy.", "Every train in this yard is full of money, and not one Cashbot has ever bought a snack with it."],
+		["Watch your toes on the tracks. The trains don't stop for anybody.", "I asked one to. It went right through my lunch."],
+		["The Cashbots have a boss in the big vault. You need a full Cashbot suit before the door opens for you.", "I hear he keeps a safe on hand. Several, in fact. He throws them."],
+		["I once saw a Short Change drop a nickel.", "It took four Cogs and a crane to pick it up. They sent him a bill for the crane."],
+	],
+	"Justin Case": [
+		["Justin Case. I packed for everything.", "Umbrella. Second umbrella. Umbrella for the umbrellas.", "You never know!"],
+		["You want Lawbot suit parts? They keep those in the District Attorney's Offices.", "Bring a spare gag. Then bring a spare for the spare."],
+		["What if it rains? What if it snows? What if it rains snow?", "I have a suitcase for that. It's somewhere in the middle of the pile.", "Please don't touch the pile."],
+	],
+	"Paige Turner": [
+		["Paige Turner! I'm writing the history of the Toon Resistance.", "Chapter one is about a pie. So are chapters two to eleven."],
+		["The Rangers once held a secret meeting in the Toontown library.", "It was the quietest meeting we ever had. Lord Lowden waited outside. We still heard him."],
+		["Did you know that every outpost was built from something the Cogs threw away?", "They throw away the best things. They have no imagination at all."],
+		["I asked Justin for one pencil for my book.", "He gave me a suitcase of pencils, and a suitcase of erasers. Just in case."],
+	],
+	"Al E. Bye": [
+		["Al E. Bye. I wasn't here, I didn't see you, and I was at home all evening.", "Sorry. That's a habit you pick up around Lawbots."],
+		["The Lawbots go by the book. They wrote the book, too. It's very dull.", "There's no pie in it anywhere."],
+		["Do you see that courthouse? A full Lawbot suit gets you in to see the Chief Justice.", "He has never once let anybody off. Not even off early for lunch."],
+		["This is a good spot, back here behind the steps.", "The Lawbots never come looking. There isn't a form for it."],
+	],
+	"Birdie Fore": [
+		["Birdie Fore, undercover caddy. Nice to meet you. FORE!", "Oh, sorry. That's just my name. You can get up now."],
+		["I have been playing on this course for weeks to keep my cover.", "My best score is a hundred and six. That was on the first hole."],
+		["Bossbot suit parts are out on the golf courses. Take one of the karts.", "Watch out for the greens. And the sand. And the golf balls. FORE! Sorry."],
+	],
+	"Chip Shott": [
+		["Chip Shott. When Birdie yells, you duck.", "She's a duck, so that's easy for her. It took me a while."],
+		["The golf ball on top is our lookout. We painted it so well that a Bossbot tried to hit it.", "He is still looking for his club."],
+		["Every Ranger gets one nickname. Mine was \"Hey You\" for the first month.", "Then I got a name tag. It says \"Hey You\"."],
+		["The best Ranger I ever knew stopped nine Cogs with one banana peel.", "It was a very big peel, and they were walking in a line."],
+	],
+	"Sandy Trapp": [
+		["Sandy Trapp. I dug this bunker myself. It took me all winter.", "I'm still finding sand in my ears."],
+		["The Bossbots think they are in charge of everybody.", "Ask one who does all the work. He will have to get back to you."],
+		["The big clubhouse is where the C.E.O. has his dinner. You need a full Bossbot suit to be let in.", "Don't expect to be fed. You'll be the waiter."],
+		["The sign says to keep off the sand. Bossbots follow every sign they see.", "It's the best lock we have."],
+	],
+	"Tess Tube": [
+		["Oh, hello! Tess Tube, inventor. Everything I make works!", "It just never does the thing I made it for.", "That toaster makes excellent weather."],
+		["This crate was marked \"Defective\", so nobody ever opened it.", "I put a workshop inside. Then I put too much workshop inside."],
+		["The labs here are full of Protobot suit parts. They test everything twice.", "I only test once. I run away faster that way."],
+	],
+	"Mal Function": [
+		["Mal Function. I hold things while Tess turns them on.", "This used to be a different color, and so did I."],
+		["Protobots are what you get when Cogs try to have new ideas.", "They made a whole department for it. They still had to copy somebody."],
+		["The boxing glove on the roof was meant to be a doorbell.", "It does tell us when somebody is at the door."],
+		["Don't stand near the labs when the lights flicker. That's a test.", "If the lights go off, that's a failed test. If they turn green, start running."],
+	],
+	"Polly Graff": [
+		["Polly Graff. I can always tell when somebody is fibbing.", "Go on, tell me your name. Hm. That one was true."],
+		["I tested every Ranger who ever joined. I ask them one question.", "\"Do you like pie?\" Nobody has ever failed it."],
+		["Lord Lowden told me he can whisper.", "The needle went right off the page."],
+		["The outposts send each other letters by pie. You bake the note inside.", "It's slow, and it's messy, and it's the best mail I have ever had."],
+	],
+}
+## Which talk each of them gives next. It lasts until the game is closed.
+static var _next: Dictionary = {}
+
+
+static func next_talk(who: String) -> PackedStringArray:
+	var talks: Array = TALKS.get(who, [])
+	if talks.is_empty():
+		return PackedStringArray()
+	var at := int(_next.get(who, 0)) % talks.size()
+	_next[who] = at + 1
+	return PackedStringArray(talks[at] as Array)
