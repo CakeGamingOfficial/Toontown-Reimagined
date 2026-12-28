@@ -20,6 +20,41 @@ const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _TOON_WIDE := 0.8
+const _MAKER := preload("res://scenes/cog_hq/office_maker.gd")
+const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
+const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
+
+## What the group reads when a room's helper button is pressed.
+const _HELPED: Dictionary[int, String] = {
+	3: "%s shut off the stompers and cameras!",
+	5: "%s shut off the Goons!",
+	6: "%s shut off the stompers!",
+	7: "%s shut off the cameras!",
+	9: "%s shut off the Goon!",
+	11: "%s shut off the stompers and the camera!",
+	12: "%s shut off the cameras!",
+	100: "%s shut off the Goons!",
+	101: "%s shut off the stompers and cameras!",
+	102: "%s shut off the Goons!",
+	103: "%s shut off the stompers, cameras and moving walls!",
+}
+## The last camera of this room shines on one side of the doorway, so its button is on
+## the other.
+const _HELP_CLEAR: Dictionary[int, Vector3] = {7: Vector3(-2.4, 0.0, 2.6)}
+## A room with a row of Cogs at the way out has its button in front of them, far enough
+## off that stepping on it does not start the battle.
+const _HELP_SPOTS: Dictionary[int, Vector3] = {
+	3: Vector3(0.0, 0.0, -27.0),
+	5: Vector3(-14.0, 0.0, -14.5),
+	11: Vector3(-14.0, 0.0, -14.5),
+	12: Vector3(0.0, 0.0, -28.0),
+	100: Vector3(0.0, 0.0, -27.0),
+	102: Vector3(0.0, 0.0, -30.0),
+}
+## The bookcases that leave the way open at the far end of their move. The others leave
+## it open where they start.
+const _OPEN_FAR: Array[int] = [10031, 10034]
+const _LIGHT_RED := Color(1.0, 0.16, 0.12)
 
 var _lasers: Array[Dictionary] = []
 var _buttons: Array[Dictionary] = []
@@ -83,6 +118,7 @@ func _ready() -> void:
 		_lights_barrel(piece, room_id)
 	randomize()
 	_take_cages(host)
+	_help_buttons(host)
 
 
 func _physics_process(delta: float) -> void:
@@ -102,6 +138,57 @@ func _physics_process(delta: float) -> void:
 	_poll_goons(toon, here, delta)
 	_poll_barrels(toon, here)
 	_poll_blockers(here)
+
+
+## One helper button for each room with hazards. Only the made floors have them.
+func _help_buttons(host: Node) -> void:
+	var floor := host.get_node_or_null("OfficeFloor")
+	if floor == null or _RUN.layout < _MAKER.FIRST_MADE:
+		return
+	var rows: Array[int] = []
+	for lock: Dictionary in _RUN.floor_plan().get("locks", []):
+		rows.append(int(lock["piece"]))
+	var help := _HELP.new()
+	help.name = "HelpButtons"
+	help.hazards = self
+	add_child(help)
+	var pieces: Array[Node3D] = floor.get("_pieces")
+	for index: int in pieces.size() - 1:
+		var id := int(pieces[index].get_meta("room", 0))
+		if not _HELPED.has(id) or not pieces[index + 1].has_node("DoorFrame"):
+			continue
+		var spot: Vector3 = _HELP_SPOTS.get(id, _HELP.SPOT) if rows.has(index) else _HELP_CLEAR.get(id, _HELP.SPOT)
+		help.add(str(id), _HELPED[id], pieces[index], pieces[index + 1], spot)
+
+
+## A helper button: nothing in that room can hurt a Toon again on this floor. Quiet is
+## for a Toon who comes in after it was pressed. The lifts and moving platforms never
+## hurt anyone and carry Toons to barrels, so they keep going.
+func shut_room(id: String, quiet: bool) -> void:
+	for list: Array[Dictionary] in [_stompers, _cameras, _goons, _movers]:
+		for item: Dictionary in list:
+			if int(item["room"]) != int(id) or item.has("off"):
+				continue
+			item["off"] = true
+			item["quiet"] = quiet
+	for goon: Dictionary in _goons:
+		if int(goon["room"]) == int(id):
+			_slump(goon)
+
+
+func _slump(goon: Dictionary) -> void:
+	var quiet := bool(goon["quiet"])
+	goon["fallen"] = 60.0 if quiet else 0.0
+	var node := goon["node"] as Node3D
+	if quiet or node == null:
+		return
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = _SLUMP
+	voice.max_distance = 60.0
+	voice.unit_size = 8.0
+	node.add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
 
 
 ## The barrels that a row of Cogs is guarding.
@@ -137,14 +224,23 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 			_doors.append(_make_door(node, piece_index, spec))
 		"stomper":
 			_stompers.append(_make_stomper(node, spec))
+			_stompers[-1]["room"] = int(piece.get_meta("room", 0))
 		"securityCamera":
-			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": _harm(int(spec.get("damPow", 8))), "left": 0.0, "beam": _beam(node)})
+			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": _harm(int(spec.get("damPow", 8))), "left": 0.0, "beam": _beam(node), "light": _floor_light(node, float(spec.get("radius", 15.0)))})
+			_cameras[-1]["room"] = int(piece.get_meta("room", 0))
+			# Some cameras look at the very same spot. One light is enough there.
+			for other: Dictionary in _cameras.slice(0, -1):
+				if (other["node"] as Node3D).global_position.distance_to(node.global_position) < 1.0:
+					(_cameras[-1]["light"] as Node3D).visible = false
 		"platform":
 			_platforms.append(_make_platform(node, spec))
 		"mover":
 			_movers.append(_make_mover(piece, spec))
+			_movers[-1]["room"] = int(piece.get_meta("room", 0))
+			_movers[-1]["far"] = _OPEN_FAR.has(int(spec.get("entity2Move", 0)))
 		"goon":
 			_goons.append(_make_goon(piece, node, spec))
+			_goons[-1]["room"] = int(piece.get_meta("room", 0))
 		"gagBarrel", "healBarrel":
 			var track := _LABEL.track_for(ent_id, spec.get("gagTrack", "random"))
 			if node != null:
@@ -446,6 +542,9 @@ func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
 		var model: Node3D = stomper["model"]
 		if model == null:
 			continue
+		if stomper.has("off"):
+			_raise_stomper(stomper, here, delta)
+			continue
 		var period := maxf(float(stomper["period"]), 0.2)
 		var age := float(stomper["age"]) + delta
 		stomper["age"] = age
@@ -487,6 +586,17 @@ func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
 			toon.call("squish", int(stomper["damage"]))
 
 
+## Up to the top of its move, where it stays.
+func _raise_stomper(stomper: Dictionary, here: Vector3, delta: float) -> void:
+	var model: Node3D = stomper["model"]
+	var rest := float(stomper["rest"])
+	var other := rest - float(stomper["range"])
+	var up := (model.get_parent() as Node3D).global_basis.y.y
+	var top := maxf(rest, other) if up > 0.0 else minf(rest, other)
+	model.position.y = top if bool(stomper["quiet"]) else move_toward(model.position.y, top, 20.0 * delta)
+	_stomper_solid(stomper, not _under_stomper(stomper, here))
+
+
 ## True from the moment a Toon steps under a raised head until they step out.
 func _under_stomper(stomper: Dictionary, here: Vector3) -> bool:
 	var model: Node3D = stomper["model"]
@@ -518,6 +628,10 @@ func _poll_cameras(toon: Node, here: Vector3, delta: float) -> void:
 	for camera in _cameras:
 		var node: Node3D = camera["node"]
 		var beam: MeshInstance3D = camera["beam"]
+		if camera.has("off"):
+			beam.visible = false
+			_dim(camera, delta)
+			continue
 		camera["left"] = float(camera["left"]) - delta
 		var radius := float(camera["radius"])
 		var offset := here - node.global_position
@@ -534,6 +648,16 @@ func _poll_cameras(toon: Node, here: Vector3, delta: float) -> void:
 		_once(_SHUTTER)
 		if toon.has_method("squish"):
 			toon.call("squish", int(camera["damage"]))
+
+
+## A light that was shut off fades out.
+func _dim(camera: Dictionary, delta: float) -> void:
+	var light: MeshInstance3D = camera["light"]
+	if not light.visible:
+		return
+	var paint := light.material_override as StandardMaterial3D
+	paint.albedo_color.a = 0.0 if bool(camera["quiet"]) else move_toward(paint.albedo_color.a, 0.0, delta * 1.5)
+	light.visible = paint.albedo_color.a > 0.0
 
 
 func _poll_platforms(delta: float) -> void:
@@ -568,6 +692,10 @@ func _poll_movers(delta: float) -> void:
 		var rest: Vector3 = mover["rest"]
 		if node == null:
 			continue
+		if mover.has("off"):
+			var open := target if bool(mover["far"]) else rest
+			node.position = open if bool(mover["quiet"]) else node.position.move_toward(open, 9.0 * delta)
+			continue
 		var go := float(mover["go"])
 		var back := float(mover["back"])
 		var wait_a := float(mover["wait_a"])
@@ -590,7 +718,13 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 	for goon in _goons:
 		var node: Node3D = goon["node"]
 		var points: PackedVector3Array = goon["points"]
-		if node == null or points.size() < 2:
+		if node == null:
+			continue
+		if goon.has("off"):
+			goon["fallen"] = float(goon["fallen"]) + delta
+			_look.pose(goon.get("mesh"), "collapse", float(goon["fallen"]), false)
+			continue
+		if points.size() < 2:
 			continue
 		goon["stun"] = maxf(float(goon.get("stun", 0.0)) - delta, 0.0)
 		var crown := node.global_position + Vector3.UP * (1.8 * maxf(float(goon.get("scale", 1.0)), 0.5))
@@ -919,6 +1053,39 @@ func _beam(node: Node3D) -> MeshInstance3D:
 	mesh.visible = false
 	node.add_child(mesh)
 	return mesh
+
+
+## The red light a camera throws on the floor. It is as wide as the camera can see, so
+## a Toon can keep out of it.
+func _floor_light(node: Node3D, radius: float) -> MeshInstance3D:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.8, 0.9, 0.96, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.45), Color(1, 1, 1, 0.55), Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
+	var spot := GradientTexture2D.new()
+	spot.gradient = fade
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(1.0, 0.5)
+	spot.width = 256
+	spot.height = 256
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_texture = spot
+	paint.albedo_color = Color(_LIGHT_RED, 0.75)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * radius * 2.0
+	var light := MeshInstance3D.new()
+	light.name = "CameraLight"
+	light.mesh = sheet
+	light.material_override = paint
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light.set_meta("not_solid", true)
+	# The room has Z up, which is the way the sheet faces.
+	light.position = Vector3(0.0, 0.0, 0.12)
+	node.add_child(light)
+	return light
 
 
 func _draw_grid(laser: Dictionary) -> void:

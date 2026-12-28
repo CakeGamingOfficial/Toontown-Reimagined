@@ -32,6 +32,13 @@ const _HELPED: Dictionary[String, String] = {
 	"14": "%s shut off the Goons!",
 	"16": "%s shut off the stompers and Goons!",
 }
+## Crates would hide the button in these rooms, so it goes on top of them, past the
+## last stomper or gear.
+const _HELP_SPOTS: Dictionary[String, Vector3] = {
+	"7": Vector3(0.0, 9.85, -11.6),
+	"8": Vector3(0.0, 9.85, -5.6),
+	"11": Vector3(1.5, 4.43, -6.0),
+}
 ## The hot or wet floor of a room, by the name of its sheet, and what it turns into.
 const _FLOOR_INKS: Dictionary[String, Color] = {
 	"moltenlava": Color(0.2, 0.17, 0.17),
@@ -168,7 +175,7 @@ func _help_buttons(host: Node) -> void:
 		var room := pieces[index]
 		var id := String(room.name).trim_prefix("Mintroom")
 		if _HELPED.has(id) and pieces[index + 1].has_node("DoorFrame"):
-			help.add(id, _HELPED[id], room, pieces[index + 1])
+			help.add(id, _HELPED[id], room, pieces[index + 1], _HELP_SPOTS.get(id, _HELP.SPOT))
 
 
 ## A helper button: nothing in that room can hurt a Toon again on this trip. Quiet is

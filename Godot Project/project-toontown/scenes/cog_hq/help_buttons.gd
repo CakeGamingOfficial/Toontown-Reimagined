@@ -1,6 +1,6 @@
 extends Node3D
 
-## The helper buttons of a made Mint. One stands just past the way out of each room
+## The helper buttons of a made Mint or D.A. Office. One stands just past the way out of each room
 ## that has hazards. A Toon who got across steps on it, and that room is safe for the
 ## whole group for the rest of the trip. The Factory keeps its own in factory_helpers.gd.
 
@@ -15,14 +15,8 @@ const _SIZE := 3.8
 const _REACH := 0.75
 const _SINK := 0.2
 ## Where the button stands past the middle of the door, and how big it all is. It is on
-## the way, so nobody walks by it. The crates in these rooms would hide it, so there it
-## goes on top of them, past the last stomper or gear.
-const _SPOT := Vector3(0.0, 0.0, 2.1)
-const _SPOTS: Dictionary[String, Vector3] = {
-	"7": Vector3(0.0, 9.85, -11.6),
-	"8": Vector3(0.0, 9.85, -5.6),
-	"11": Vector3(1.5, 4.43, -6.0),
-}
+## the way, so nobody walks by it. A room where that is hard to see gives its own place.
+const SPOT := Vector3(0.0, 0.0, 2.1)
 ## A press is sent again this often until the server has it.
 const _AGAIN := 1.0
 
@@ -47,14 +41,16 @@ var _known := false
 
 ## Stands a button on the landing past a room's way out. `done` is what the group
 ## reads, with a place for the name.
-func add(key: String, done: String, room: Node3D, hall: Node3D) -> void:
+func add(key: String, done: String, room: Node3D, hall: Node3D, spot := SPOT) -> void:
 	var button := HelpButton.new()
 	button.key = key
 	button.done = done
 	button.root = Node3D.new()
 	button.root.name = "HelpButton"
+	# An Office floor turns what it shows solid. A Toon walks over this.
+	button.root.set_meta("not_solid", true)
 	hall.add_child(button.root)
-	button.root.global_transform = way_out(room, hall) * Transform3D(Basis.IDENTITY, _SPOTS.get(key, _SPOT))
+	button.root.global_transform = way_out(room, hall) * Transform3D(Basis.IDENTITY, spot)
 	var model := _model()
 	if model != null:
 		button.root.add_child(model)

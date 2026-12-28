@@ -150,6 +150,8 @@ func _collide(piece: Node3D) -> void:
 
 
 func _add_mesh(node: Node) -> void:
+	if node.has_meta("not_solid"):
+		return
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
 		var lower := str(mesh.name).to_lower()
