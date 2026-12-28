@@ -42,10 +42,22 @@ const _CREW := {
 	"haywire_highway.tscn": ["Fisherman Tangle", "dll", "ss", "l", "m", 16, 0, 16, 16, 1, 2, 0, 15],
 	"pitchfork_place.tscn": ["Fisherman Bob Appleby", "csl", "ls", "m", "m", 8, 0, 8, 8, 1, 4, 1, 12],
 	"hickory_hollow.tscn": ["Fisherman Cider", "hls", "ls", "m", "f", 13, 0, 13, 13, 1, 8, 11, 27],
+	"smore_street.tscn": ["Fisherman Marsh", "bss", "ls", "l", "m", 9, 0, 9, 9, 1, 3, 1, 14],
+	"pancake_pass.tscn": ["Fisherman Maple", "cll", "md", "m", "f", 5, 0, 5, 5, 1, 9, 12, 27],
 	"pajama_place.tscn": ["Fisherman Jung", "dls", "ss", "l", "m", 14, 0, 14, 14, 0, 7, 0, 10],
 }
 
+## How far from the Cogs' sidewalk a pond's alley starts.
+const _MOUTH := 3.0
+## The most it reaches from him or a dock. Some ponds are a long way back, and the end
+## of another road can be nearer than that.
+const _DEEP := 70.0
+
 var _actor: ToonActor
+var _host: Node
+## On a street: the fisherman and the docks, and how far round each one is alley.
+var _alley: Array[Vector4] = []
+var _look_in := 0.0
 
 
 static func place(host: Node) -> void:
@@ -76,17 +88,64 @@ static func place(host: Node) -> void:
 	collision.shape = shape
 	collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
 	body.add_child(collision)
-	body.call("watch", actor)
+	body.call("watch", actor, host)
 
 
-func watch(actor: ToonActor) -> void:
+func watch(actor: ToonActor, host: Node) -> void:
 	_actor = actor
+	_host = host
+	_find_alley.call_deferred()
+
+
+## A street's fisherman keeps his name to himself until a Toon is in the alley with the
+## pond. The alley is all that is nearer to him or to a dock than the sidewalk is.
+func _find_alley() -> void:
+	var streets: Dictionary = preload("res://scenes/streets/street_suits.gd").STREETS
+	var street := _host.scene_file_path.get_file().get_basename()
+	if not streets.has(street):
+		return
+	var spots: Array[Vector3] = [global_position]
+	for node: Node in _host.find_children("FishingShore?", "Node3D", true, false):
+		if node.has_meta("heading"):
+			spots.append((node as Node3D).global_position)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(streets[street])))
+	if not parsed is Dictionary:
+		return
+	var points: Array[Vector2] = []
+	for row: Array in (parsed as Dictionary).get("points", []):
+		points.append(Vector2(float(row[0]), float(row[2])))
+	var edges: Array = (parsed as Dictionary).get("edges", [])
+	for spot: Vector3 in spots:
+		var at := Vector2(spot.x, spot.z)
+		var near := INF
+		for edge: Array in edges:
+			var beside := Geometry2D.get_closest_point_to_segment(at, points[int(edge[0])], points[int(edge[1])])
+			near = minf(near, at.distance_to(beside))
+		if near < INF and near > _MOUTH:
+			_alley.append(Vector4(spot.x, spot.y, spot.z, minf(near - _MOUTH, _DEEP)))
+	_hide_name()
+
+
+func _hide_name() -> void:
+	var toon := _host.get_node_or_null("Player") as Node3D
+	var inside := _alley.is_empty()
+	if toon != null:
+		for part: Vector4 in _alley:
+			var gap := toon.global_position - Vector3(part.x, part.y, part.z)
+			if absf(gap.y) < 20.0 and Vector2(gap.x, gap.z).length() < part.w:
+				inside = true
+				break
+	_actor.set_meta("name_away", not inside)
 
 
 func _process(delta: float) -> void:
 	if _actor == null:
 		return
 	_actor.set_locomotion(0.0, false, false, delta * _RATE)
+	_look_in -= delta
+	if _look_in <= 0.0 and not _alley.is_empty():
+		_look_in = 0.2
+		_hide_name()
 
 
 static func _style(row: Array) -> ToonStyle:

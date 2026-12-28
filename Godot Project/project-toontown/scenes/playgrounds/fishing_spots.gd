@@ -49,6 +49,8 @@ const _PONDS := {
 	"driftwood_drive.tscn": {"center": Vector3(-131, -1.56, 28), "radius": 6.0, "centers": [Vector3(-131.0, -1.56, 28), Vector3(-80.0, -1.56, 24), Vector3(97.0, -1.56, 25), Vector3(142.0, -1.56, 20)]},
 	"acorn_oaks.tscn": {"center": Vector3(80, -1.56, 62), "radius": 8.0},
 	"hickory_hollow.tscn": {"center": Vector3(-58, -1.56, 49), "radius": 8.0},
+	"smore_street.tscn": {"center": Vector3(-164.5, -1.56, -27.6), "radius": 6.0, "centers": [Vector3(-164.5, -1.56, -27.6), Vector3(-160.3, -1.56, -10.1), Vector3(-160.3, -1.56, 10.1), Vector3(-164.5, -1.56, 27.6)]},
+	"pancake_pass.tscn": {"center": Vector3(0, 16.44, 8.5), "radius": 5.0},
 	"funny_farm.tscn": {"center": Vector3(-66, -1.56, 66), "radius": 9.0},
 	"barnyard_boulevard.tscn": {"center": Vector3(83, 0.27, 165), "radius": 14.0},
 	"haywire_highway.tscn": {"center": Vector3(-54, 0.29, 246), "radius": 12.0},

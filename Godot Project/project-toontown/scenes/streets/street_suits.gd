@@ -39,6 +39,8 @@ const HOOD := {
 	7200: Vector2i(5, 15),
 	7300: Vector2i(5, 15),
 	19100: Vector2i(5, 15),
+	19200: Vector2i(5, 15),
+	19300: Vector2i(5, 15),
 	9100: Vector2i(1, 5),
 	9200: Vector2i(1, 5),
 	9300: Vector2i(1, 5),
@@ -87,6 +89,8 @@ const PROTO_SHARE := {
 	"haywire_highway": 40,
 	"pitchfork_place": 40,
 	"hickory_hollow": 10,
+	"smore_street": 10,
+	"pancake_pass": 10,
 }
 ## The street each map card belongs to.
 const ZONE_SLUG := {
@@ -113,6 +117,8 @@ const ZONE_SLUG := {
 	9200: "pajama_place",
 	9300: "sleep_street",
 	19100: "hickory_hollow",
+	19200: "smore_street",
+	19300: "pancake_pass",
 }
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
@@ -135,6 +141,8 @@ const STREETS := {
 	"haywire_highway": "res://assets/neighborhoods/funny_farm/streets/haywire_highway_suits.json",
 	"pitchfork_place": "res://assets/neighborhoods/funny_farm/streets/pitchfork_place_suits.json",
 	"hickory_hollow": "res://assets/neighborhoods/acorn_playground/streets/hickory_hollow_suits.json",
+	"smore_street": "res://assets/neighborhoods/acorn_playground/streets/smore_street_suits.json",
+	"pancake_pass": "res://assets/neighborhoods/acorn_playground/streets/pancake_pass_suits.json",
 	"pajama_place": "res://assets/neighborhoods/donalds_dreamland/streets/pajama_place_suits.json",
 	"lullaby_lane": "res://assets/neighborhoods/donalds_dreamland/streets/lullaby_lane_suits.json",
 	"sleep_street": "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_suits.json",

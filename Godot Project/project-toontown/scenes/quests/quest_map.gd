@@ -53,6 +53,8 @@ const _CORNER := {
 	7300: [474.0, 95.0, -216.0, -595.0],
 	9300: [348.0, 290.0, -292.0, -350.0],
 	19100: [190.0, 190.0, -190.0, -190.0],
+	19200: [180.0, 200.0, -220.0, -200.0],
+	19300: [210.0, 187.0, -170.0, -193.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -100,6 +102,8 @@ const _HQ := {
 	7300: [10.0, -300.0],
 	9300: [-144.0, 42.0],
 	19100: [0.0, 32.0],
+	19200: [0.0, 71.0],
+	19300: [5.0, -94.0],
 }
 const _FISH := {
 	1100: [368.148, -339.916],
@@ -125,6 +129,8 @@ const _FISH := {
 	7300: [10.0, -199.0],
 	9300: [224.0, 14.0],
 	19100: [-58.0, -46.0],
+	19200: [-150.0, 0.0],
+	19300: [0.0, -12.0],
 }
 # QuestMapGlobals.CogInfoPosTable, the card's local X and Z.
 const _COG_AT := {
@@ -151,6 +157,8 @@ const _COG_AT := {
 	7300: [0.335, -0.35],
 	9300: [0.335, -0.35],
 	19100: [0.335, -0.35],
+	19200: [0.335, -0.35],
+	19300: [0.335, -0.35],
 }
 # SuitPlannerBase.SuitHoodInfo track tuple: Bossbot, Lawbot, Cashbot, Sellbot.
 const _SUIT := {
@@ -177,6 +185,8 @@ const _SUIT := {
 	7300: [25, 25, 25, 25],
 	9300: [25, 25, 25, 25],
 	19100: [40, 20, 20, 20],
+	19200: [20, 20, 20, 40],
+	19300: [50, 20, 15, 15],
 }
 
 var _tasks: ToonTasks

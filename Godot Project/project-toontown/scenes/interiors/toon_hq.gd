@@ -178,6 +178,18 @@ const _OFFICERS: Dictionary = {
 		["HQ Officer", "dsl", "ss", "l", "m", 14, 0, 14, 14, 1, 5, 0, 13],
 		["HQ Officer", "mls", "md", "l", "f", 7, 0, 7, 7, 1, 9, 11, 27],
 	],
+	19280: [
+		["HQ Officer", "bls", "ms", "l", "m", 6, 0, 6, 6, 1, 6, 1, 9],
+		["HQ Officer", "csl", "md", "l", "f", 13, 0, 13, 13, 1, 9, 12, 27],
+		["HQ Officer", "rss", "ls", "l", "m", 17, 0, 17, 17, 1, 5, 0, 4],
+		["HQ Officer", "dll", "ms", "l", "f", 3, 0, 3, 3, 1, 7, 11, 27],
+	],
+	19380: [
+		["HQ Officer", "hsl", "ms", "l", "m", 9, 0, 9, 9, 1, 6, 1, 13],
+		["HQ Officer", "pll", "ls", "l", "f", 22, 0, 22, 22, 1, 8, 11, 27],
+		["HQ Officer", "fls", "ss", "l", "m", 8, 0, 8, 8, 1, 5, 0, 16],
+		["HQ Officer", "css", "md", "l", "f", 16, 0, 16, 16, 1, 9, 12, 27],
+	],
 	7520: [
 		["HQ Officer", "hsl", "ls", "l", "m", 8, 0, 8, 8, 1, 6, 1, 1],
 		["HQ Officer", "cll", "md", "l", "f", 12, 0, 12, 12, 1, 8, 11, 27],

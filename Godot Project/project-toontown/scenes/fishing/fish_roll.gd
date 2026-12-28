@@ -34,7 +34,7 @@ const _FARM_CREEKS: Array[int] = [2000, 5000]
 ## Chip 'n Dale's Park and Acorn Acres are woodland, so they have bears, trout, cats and dogs, the picnic's
 ## leftovers and a hole or two from the golf course, and nothing out of the sea.
 ## genus, species and how rare it is. The weights are the fish's own.
-const _ACORN_PONDS: Array[int] = [6000, 19000, 19100]
+const _ACORN_PONDS: Array[int] = [6000, 19000, 19100, 19200, 19300]
 const _ACORN_FISH: Array = [
 	[2, 0, 1], [12, 0, 1], [28, 0, 1], [0, 0, 1],
 	[26, 0, 2], [32, 0, 2], [12, 4, 2],

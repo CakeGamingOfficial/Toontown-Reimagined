@@ -46,9 +46,9 @@ static func build(zone: Node3D) -> void:
 		_FARM._picnic(zone, _FARM._at(row), deg_to_rad(float(row[3])))
 	for row: Dictionary in plan["label"]:
 		_FARM._label(zone, row)
-	gate(zone, "acorn_street_south", Vector3(0.0, 0.0, 128.0), Vector3(0.0, 0.0, -1.0), "COMING SOON", true)
+	gate(zone, "linktunnel_aa_19200_DNARoot", Vector3(0.0, 0.0, 128.0), Vector3(0.0, 0.0, -1.0), "S'MORE STREET", false)
 	gate(zone, "linktunnel_aa_19100_DNARoot", Vector3(-120.0, 0.0, 8.0), Vector3(1.0, 0.0, 0.0), "HICKORY HOLLOW", false)
-	gate(zone, "acorn_street_east", Vector3(120.0, 0.0, 8.0), Vector3(-1.0, 0.0, 0.0), "COMING SOON", true)
+	gate(zone, "linktunnel_aa_19300_DNARoot", Vector3(120.0, 0.0, 8.0), Vector3(-1.0, 0.0, 0.0), "PANCAKE PASS", false)
 	_SLIDE.place(zone.get_parent() as Node3D, plan["slide"], _FARM._at(plan["pile"]))
 
 

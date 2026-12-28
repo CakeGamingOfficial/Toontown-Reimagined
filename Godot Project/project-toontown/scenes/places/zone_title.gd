@@ -77,6 +77,8 @@ const _ZONE: Dictionary = {
 	"res://scenes/playgrounds/party_grounds.tscn": 18000,
 	"res://scenes/playgrounds/acorn_oaks.tscn": 19000,
 	"res://scenes/streets/hickory_hollow.tscn": 19100,
+	"res://scenes/streets/smore_street.tscn": 19200,
+	"res://scenes/streets/pancake_pass.tscn": 19300,
 }
 
 const _HOOD: Dictionary = {
@@ -132,6 +134,8 @@ const _PLACE: Dictionary = {
 	9300: "Sleep Street",
 	19000: "Playground",
 	19100: "Hickory Hollow",
+	19200: "S'more Street",
+	19300: "Pancake Pass",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
 	10500: "The Front Two",

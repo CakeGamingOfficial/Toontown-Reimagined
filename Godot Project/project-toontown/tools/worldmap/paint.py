@@ -38,10 +38,10 @@ def hill(x,y,w,h,c):
     n=40; T=[(x+w*(i/n-.5),y-h*math.sin(math.pi*i/n)**.8+math.sin(i*1.9)*h*.03) for i in range(n+1)]; m=Image.new('L',sheet.size,0); ImageDraw.Draw(m).polygon(T,fill=255)
     box=(int(x-w/2-4),int(y-h*1.15),int(x+w/2+4),int(y+4)); m=m.crop(box); g=Image.new('L',(1,m.height)); [g.putpixel((0,i),int(235*max(0,1-i/m.height)**1.1)) for i in range(m.height)]
     sheet.paste(c,box[:2],ImageChops.multiply(m,g.resize(m.size))); stroke(ImageDraw.Draw(sheet),T[3:-3],3*K,LINE)
-for x,y,w,h,c in((560,520,170,46,(134,208,84)),(660,560,120,34,(150,220,92)),(905,560,130,40,(128,200,84)),(985,560,110,30,(160,206,104)),(330,745,130,34,(196,206,92)),(420,730,120,38,(160,208,86)),(935,1060,150,38,(110,190,74)),(1240,1085,150,38,(116,196,76)),(600,905,110,32,(130,204,80)),(320,960,110,28,(130,170,110)),(1500,1000,130,36,(128,190,80)),(280,1120,150,36,(134,204,84)),(1420,840,1,1,(0,0,0))):
+for x,y,w,h,c in((560,470,150,40,(134,208,84)),(965,480,130,36,(128,200,84)),(395,800,110,30,(160,208,86)),(615,905,110,32,(130,204,80)),(1255,880,130,34,(116,196,76)),(270,1125,140,34,(134,204,84))):
     if w>1: hill(x*K,y*K,w*K,h*K,c)
 # little ink ticks in the grass
-for _ in range(900):
+for _ in range(500):
     x,y=q.uniform(60,1540),q.uniform(200,1150)
     if wet(x,y,14) or any(near(x,y,b,1.02) for b in note['areas']) or any(math.hypot(x*K-a,y*K-b)<30*K for a,b in along): continue
     if q.random()<.16: c=mix(sheet.getpixel((int(x*K),int(y*K)))[:3],LINE,.42); [d.line([(x*K+o*K,y*K),(x*K+(o*1.7)*K,(y-q.uniform(5,8))*K)],fill=c,width=int(1.6*K)) for o in(-3,0,3)]
@@ -57,7 +57,7 @@ for r,P in zip(note['roads'],paths):
     for Q,k in parts:
         Q=[p for j,p in enumerate(Q) if not j or math.hypot(p[0]-Q[j-1][0],p[1]-Q[j-1][1])>2]
         if len(Q)<2: continue
-        c=tone(r,k); E=ribbon(Q,34*K); E=shaky(E+E[:1],14*K,.9*K); d.polygon(E,fill=c); I=ribbon(Q,17*K); d.polygon(I,fill=mix(c,(255,255,255),.26)); d.line(E+E[:1],fill=LINE,width=int(3.4*K),joint='curve')
+        c=tone(r,k); E=ribbon(Q,28*K); E=shaky(E+E[:1],14*K,.9*K); d.polygon(E,fill=c); I=ribbon(Q,14*K); d.polygon(I,fill=mix(c,(255,255,255),.26)); d.line(E+E[:1],fill=LINE,width=int(3.4*K),joint='curve')
         for x,y in E: d.ellipse((x-1.7*K,y-1.7*K,x+1.7*K,y+1.7*K),fill=LINE)
 # scenery, back to front
 spots=[]
@@ -66,13 +66,13 @@ for a in note['areas']:
     n=0
     for _ in range(700):
         t=q.uniform(0,6.283); f=q.uniform(.56,.8)*a['size']; x,y=a['at'][0]+f*math.cos(t),a['at'][1]+f*math.sin(t)*.8
-        if n>=5: break
+        if n>=2: break
         if not(60<x<1540 and 175<y<1140) or wet(x,y,20) or any(math.hypot(x*K-u,y*K-v)<40*K for u,v in along) or any(math.hypot(x-u,y-v)<50 for u,v,s in spots) or any(near(x,y,b,1.) for b in note['areas']): continue
         spots.append((x,y,a['scenery'])); n+=1
-for x,y,s in sorted(spots,key=lambda v:v[1]): shade(sheet,(x*K,(y+3)*K),22*K,8*K,80); put(sheet,sticker(s,104*K),(x*K,y*K))
+for x,y,s in sorted(spots,key=lambda v:v[1]): shade(sheet,(x*K,(y+3)*K),22*K,8*K,80); put(sheet,sticker(s,94*K),(x*K,y*K))
 for r in note['roads']:
-    x,y=r['gate'][0]*K,r['gate'][1]*K; shade(sheet,(x,y+14*K),34*K,12*K,110); put(sheet,sticker('tunnel' if r['to'] else 'roadworks',(108 if r['to'] else 112)*K),(x,y+(16 if r['to'] else 8)*K))
-for x,y,s in((1345,548,86),(1520,505,72),(520,600,66)): put(sheet,sticker('sailboat',s*K),(x*K,y*K))
+    x,y=r['gate'][0]*K,r['gate'][1]*K; shade(sheet,(x,y+14*K),34*K,12*K,110); put(sheet,sticker('tunnel' if r['to'] else 'roadworks',(92 if r['to'] else 84)*K),(x,y+(16 if r['to'] else 8)*K))
+for x,y,s in((1350,462,72),(1535,448,64),(505,590,54)): put(sheet,sticker('sailboat',s*K),(x*K,y*K))
 def words(im,xy,text,px,fill,edge=INK,line=5):
     f=ImageFont.truetype(FONT,int(px*K)); d=ImageDraw.Draw(im); b=f.getbbox(text); w,h=b[2],b[3]; x,y=xy[0]*K-w/2,xy[1]*K-h/2; r=line*K
     m=Image.new('L',(w+4*r,h+4*r),0); ImageDraw.Draw(m).text((2*r,2*r),text,font=f,fill=255); fat=m

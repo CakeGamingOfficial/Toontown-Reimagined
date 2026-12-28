@@ -474,7 +474,7 @@ const _AREAS: Dictionary = {
 	12000: [12100],
 	13000: [13100, 13200],
 	14000: [14100],
-	19000: [19100],
+	19000: [19100, 19200, 19300],
 }
 
 ## The most ~taskcredit takes. The longest task asks for far less than this.

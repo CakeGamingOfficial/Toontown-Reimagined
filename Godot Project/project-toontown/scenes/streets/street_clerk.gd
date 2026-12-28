@@ -40,6 +40,8 @@ const _CREW: Dictionary = {
 	"haywire_highway.tscn": [1, -1, "Clerk Sparky", "sls", "ms", "m", "m", 3, 0, 3, 3, 0, 11, 0, 0],
 	"pitchfork_place.tscn": [1, 1, "Clerk Clover", "rss", "sd", "m", "f", 10, 0, 10, 10, 0, 25, 8, 5],
 	"hickory_hollow.tscn": [1, 1, "Clerk Chestnut", "sls", "ls", "m", "m", 5, 0, 5, 5, 0, 7, 0, 16],
+	"smore_street.tscn": [1, 1, "Clerk Graham", "hss", "ls", "l", "m", 6, 0, 6, 6, 0, 9, 0, 12],
+	"pancake_pass.tscn": [1, -1, "Clerk Butterworth", "dls", "sd", "l", "f", 12, 0, 12, 12, 0, 23, 0, 5],
 }
 ## How far along the wall and how far out, where the usual spot is taken. The
 ## docks' HQ is a boat in the water, so those sellers stand on the planks in front
@@ -52,6 +54,8 @@ const _SPOT: Dictionary = {
 	"haywire_highway.tscn": Vector2(5.5, 1.5),
 	"pitchfork_place.tscn": Vector2(6.0, 4.5),
 	"hickory_hollow.tscn": Vector2(8.0, 2.6),
+	"smore_street.tscn": Vector2(12.6, 2.4),
+	"pancake_pass.tscn": Vector2(12.4, 2.0),
 }
 
 var _actor: ToonActor
