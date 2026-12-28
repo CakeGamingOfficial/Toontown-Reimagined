@@ -279,7 +279,7 @@ func _confirm_in(car: Node3D, place: String) -> void:
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place)
+		ok = await toon.confirm_danger(place, int(car.get_meta("office", 0)) if bool(car.get_meta("outside")) else -1)
 	_danger = false
 	if not ok:
 		_declined = true

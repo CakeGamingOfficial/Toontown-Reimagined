@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## course_parts.json comes from Claude outputs/facility-overhaul/tools/course_parts.py.txt.
 
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _BOOK := "res://assets/cog_hq/courses/courses.json"
 const _PARTS := "res://assets/cog_hq/courses/course_parts.json"
 
@@ -18,9 +19,12 @@ const USE_MADE_FLOORS := true
 
 ## Battles in a run before the Club President. Each kart room is one of them.
 const FIGHTS := 6
-## Kart stops in a run, and the rooms before each stop's last one.
-const FLOORS: Array[int] = [2, 4, 4]
-const ROOMS: Array[int] = [3, 1, 2]
+## Kart stops in a run, and the rooms before each stop's last one. Side Six came last, so
+## it is the last one in every list here, but it is easier than the Back Eight.
+const FLOORS: Array[int] = [2, 4, 4, 3]
+const ROOMS: Array[int] = [3, 1, 2, 2]
+## How hard the mole fields and greens of each course get.
+const _HARD: Array[int] = [0, 1, 2, 1]
 
 const _ENTRANCE := 0
 const _KART := 17
@@ -40,9 +44,14 @@ const _WIDE: Array[int] = [6, 7]
 
 ## For four toons: the lowest and highest Cog in a row and how many of the row come back
 ## as Skelecogs. Then the Club President, the three beside him, and how many of those do.
-const _LEVELS: Array[Array] = [[10, 11, 1, 11, 11, 1], [10, 12, 1, 12, 11, 1], [10, 11, 2, 12, 11, 2]]
+const _LEVELS: Array[Array] = [[10, 11, 1, 11, 11, 1], [10, 12, 1, 12, 11, 1], [10, 11, 2, 12, 11, 2], [11, 12, 1, 12, 12, 1]]
 ## What a bomb mole, a lost green or a late maze takes off.
-const HAZARDS: Array[int] = [12, 14, 16]
+const HAZARDS: Array[int] = [12, 14, 16, 15]
+
+## Where a Toon comes into and out of each old hallway, and which way they walk.
+const _HALL_IN: Array[Vector3] = [Vector3(-27.0875, 0.0, -49.5216), Vector3(-27.0875, 0.0, 61.8695)]
+const _HALL_OUT: Array[Vector3] = [Vector3(-4.4854, 0.0, 70.0043), Vector3(-4.4854, 0.0, -57.6564)]
+const _HALL_WAY: Array[Basis] = [Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Basis.IDENTITY]
 
 const _TRIES := 2000
 const _KEEP := 8
@@ -53,11 +62,11 @@ static var _made: Dictionary = {}
 
 
 static func pick(course: int) -> int:
-	return randi_range(FIRST_MADE, _LAST_MADE) if USE_MADE_FLOORS else course * 3 + randi_range(0, 2)
+	return randi_range(FIRST_MADE, _LAST_MADE) if USE_MADE_FLOORS or course > 2 else course * 3 + randi_range(0, 2)
 
 
 static func is_layout(course: int, layout: int) -> bool:
-	return (layout >= FIRST_MADE and layout <= _LAST_MADE) or (layout >= course * 3 and layout < course * 3 + 3)
+	return (layout >= FIRST_MADE and layout <= _LAST_MADE) or (course <= 2 and layout >= course * 3 and layout < course * 3 + 3)
 
 
 ## Every floor of a run, first to last.
@@ -80,7 +89,15 @@ static func book() -> Dictionary:
 	return _book
 
 
+## The new room every run of a course has.
+static func own_room(course: int) -> int:
+	return _NEW.SIGNATURE.get(10500 + course * 100, 0)
+
+
 static func _original(course: int, layout: int) -> Array[Dictionary]:
+	# There was no Side Six in the original game.
+	if course > 2:
+		return _original(2, 6 + layout % 3)
 	var run: Array[Dictionary] = []
 	var every: Dictionary = book().get("floors", {})
 	while every.has("%d:%d:%d" % [10500 + course * 100, layout, run.size()]):
@@ -91,6 +108,9 @@ static func _original(course: int, layout: int) -> Array[Dictionary]:
 static func _make(course: int, layout: int) -> Array[Dictionary]:
 	if _parts.is_empty():
 		_parts = _read(_PARTS)
+		for which: int in FLOORS.size():
+			if own_room(which) != 0:
+				_take_in(own_room(which))
 	var dice := RandomNumberGenerator.new()
 	dice.seed = layout * 7 + course
 	for attempt: int in _TRIES:
@@ -114,22 +134,23 @@ static func _make(course: int, layout: int) -> Array[Dictionary]:
 ## The rooms between the entrances and the karts, in playing order, and which of the
 ## challenges have a row of Cogs at the door. [] if this roll breaks a rule.
 static func _choose(dice: RandomNumberGenerator, course: int, guarded: Array[int]) -> Array[int]:
-	var total := FLOORS[course] * ROOMS[course]
+	var own := own_room(course)
+	var total := FLOORS[course] * ROOMS[course] - int(own != 0)
 	# The karts bring the rest of the battles.
-	var fights := FIGHTS - (FLOORS[course] - 1)
+	var fights := FIGHTS - (FLOORS[course] - 1) - _NEW.rows(own)
 	var challenges: Array[int] = []
 	if course == 0:
 		challenges = [_MOLES[0], _GREENS[0]]
 	else:
-		challenges.append_array(_MOLES.slice(0, course + 1))
-		challenges.append_array(_GREENS.slice(0, course + 1))
+		challenges.append_array(_MOLES.slice(0, _HARD[course] + 1))
+		challenges.append_array(_GREENS.slice(0, _HARD[course] + 1))
 	challenges = _shuffled(dice, challenges)
 	var battles := dice.randi_range(maxi(total - challenges.size(), 1), mini(_BATTLES.size(), fights))
 	# Every course has at least one challenge, and no more rows than challenges.
 	if battles >= total or fights - battles > total - battles:
 		return []
 	challenges = challenges.slice(0, total - battles)
-	if not challenges.has(_MOLES[course]) and not challenges.has(_GREENS[course]):
+	if not challenges.has(_MOLES[_HARD[course]]) and not challenges.has(_GREENS[_HARD[course]]):
 		return []
 	var moles := 0
 	for room: int in challenges:
@@ -139,6 +160,8 @@ static func _choose(dice: RandomNumberGenerator, course: int, guarded: Array[int
 	guarded.append_array(challenges.slice(0, fights - battles))
 	var middle := _shuffled(dice, _BATTLES).slice(0, battles)
 	middle.append_array(challenges)
+	if own != 0:
+		middle.append(own)
 	return _shuffled(dice, middle)
 
 
@@ -154,6 +177,8 @@ static func _flows(line: Array[int]) -> bool:
 
 
 static func _kind(room: int) -> String:
+	if _NEW.is_new(room):
+		return "battle" if _NEW.rows(room) > 0 else "new"
 	if _MOLES.has(room):
 		return "mole"
 	if _GREENS.has(room):
@@ -178,21 +203,29 @@ static func _lay(dice: RandomNumberGenerator, course: int, line: Array[int], gua
 	var at := Transform3D.IDENTITY
 	for index: int in range(1, line.size()):
 		var hall := dice.randi_range(0, 1)
-		if _WIDE.has(line[index - 1]) and _GREENS.has(line[index]):
+		if _WIDE.has(line[index - 1]) and (_GREENS.has(line[index]) or _NEW.is_new(line[index])):
 			hall = 1
 		at = at * _frame("%d>h%d" % [line[index - 1], hall])
 		pieces.append({"kind": "hall", "hall": hall, "mat": _numbers(at)})
 		at = at * _frame("h%d>%d" % [hall, line[index]])
 		var room := line[index]
-		var cogs := _cogs(dice, course, room, pieces.size(), guarded.has(room))
+		var version := dice.randi_range(0, 1) if _NEW.is_new(room) else 0
+		var cogs := _cogs(dice, course, room, pieces.size(), guarded.has(room), version)
 		pieces.append({"kind": "room", "room": room, "mat": _numbers(at), "cogs": cogs, "guarded": guarded.has(room)})
+		if _NEW.is_new(room):
+			pieces[-1]["version"] = version
 	return {"pieces": pieces, "hazard": HAZARDS[course]}
 
 
-static func _cogs(dice: RandomNumberGenerator, course: int, room: int, piece: int, with_row: bool) -> Array[Dictionary]:
+static func _cogs(dice: RandomNumberGenerator, course: int, room: int, piece: int, with_row: bool, version: int) -> Array[Dictionary]:
 	var cogs: Array[Dictionary] = []
-	for spec: Dictionary in book()["rooms"][str(room)]["cogs"]:
-		cogs.append(spec.duplicate())
+	if _NEW.is_new(room):
+		if _NEW.rows(room) == 0:
+			return cogs
+		cogs = (load(_NEW.path(room)) as GDScript).call("cogs", version, dice.randi_range(0, 2))
+	else:
+		for spec: Dictionary in book()["rooms"][str(room)]["cogs"]:
+			cogs.append(spec.duplicate())
 	if with_row:
 		var door := _MOLE_DOOR if _MOLES.has(room) else _GREEN_DOOR
 		for index: int in 4:
@@ -223,6 +256,17 @@ static func _cogs(dice: RandomNumberGenerator, course: int, room: int, piece: in
 			cog["level"] = levels[3]
 			cog["revives"] = 1
 	return cogs
+
+
+## Joins a new room to both hallways, the way course_parts.json joins the old ones.
+static func _take_in(id: int) -> void:
+	var facts := _NEW.facts(id)
+	var way_in: Transform3D = facts["WAY_IN"]
+	var way_out: Transform3D = facts["WAY_OUT"]
+	for hall: int in 2:
+		var into := Transform3D(_HALL_WAY[hall], _HALL_IN[hall])
+		_parts["%d>h%d" % [id, hall]] = _numbers(way_out * into.affine_inverse())
+		_parts["h%d>%d" % [hall, id]] = _numbers(Transform3D(_HALL_WAY[hall], _HALL_OUT[hall]) * way_in.affine_inverse())
 
 
 static func _numbers(at: Transform3D) -> Array[float]:

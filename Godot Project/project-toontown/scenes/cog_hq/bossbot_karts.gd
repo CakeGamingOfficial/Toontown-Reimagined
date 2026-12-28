@@ -15,6 +15,9 @@ const _KARTS: Array[Dictionary] = [
 ## Tight bounds of Coggolf_cart3 sit 0.142 below the origin. Parked at z = 0
 ## that buries the wheels, so the whole cart is lifted onto the ground.
 const _GROUND := 0.142
+## Where the Side Six sign hangs, and how far its gate is turned from the Back Eight's.
+const _SIDE_AT := Vector3(-121.0, 12.3042, 192.0)
+const _SIDE_TURN := 33.0
 const _BOX_CENTER := Vector3(0.0, 0.0, 2.842)
 const _BOX_SIZE := Vector3(10.168, 11.686, 5.969)
 
@@ -38,11 +41,33 @@ func _ready() -> void:
 		return
 	for row in _KARTS:
 		_park(geom, row)
+	_side_six(geom)
 	_letter(geom, "Gate_4", "The Front Two")
 	_letter(geom, "Gate_3", "The Middle Four")
 	_letter(geom, "Gate_2", "The Back Eight")
 	_letter(geom, "GateHouse", "The Clubhouse")
 	_letter(geom, "TunnelEntrance", "Playground")
+
+
+## The club was built with three gates. Side Six gets a copy of the third one, farther
+## along the edge, with its own kart.
+func _side_six(geom: Node3D) -> void:
+	var gate := _find(geom, "Gate_2") as Node3D
+	var kart := geom.get_node_or_null("BackNine") as Node3D
+	var sign := _find_prefix(gate, "sign_origin") as Node3D
+	if gate == null or kart == null or sign == null:
+		return
+	var turn := Basis(Vector3.UP, deg_to_rad(_SIDE_TURN))
+	var move := Transform3D(turn, _SIDE_AT - turn * sign.global_position)
+	var copy := gate.duplicate() as Node3D
+	copy.name = "Gate_Side"
+	gate.get_parent().add_child(copy)
+	copy.global_transform = move * gate.global_transform
+	_letter(geom, "Gate_Side", "Side Six")
+	var twin := kart.duplicate() as Node3D
+	twin.name = "SideSix"
+	geom.add_child(twin)
+	twin.global_transform = move * kart.global_transform
 
 
 func _park(geom: Node3D, row: Dictionary) -> void:

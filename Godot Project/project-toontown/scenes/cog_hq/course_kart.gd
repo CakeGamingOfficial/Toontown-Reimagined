@@ -12,7 +12,7 @@ const _COURSE := "res://scenes/cog_hq/bossbot_course.tscn"
 const _CLUB := "res://scenes/cog_hq/bossbot_country_club.tscn"
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 ## The parked karts keep their original node names.
-const _NAMES: PackedStringArray = ["FrontThree", "MiddleSix", "BackNine"]
+const _NAMES: PackedStringArray = ["FrontThree", "MiddleSix", "BackNine", "SideSix"]
 
 const _REACH := 6.0
 const _COUNTDOWN := 15.0
@@ -180,7 +180,7 @@ func _confirm_in(kart: Node3D, place: String) -> void:
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place)
+		ok = await toon.confirm_danger(place, int(kart.get_meta("course", 0)) if bool(kart.get_meta("outside")) else -1)
 	_danger = false
 	if not ok:
 		_declined = true
@@ -192,11 +192,6 @@ func _confirm_in(kart: Node3D, place: String) -> void:
 		return
 	_warned = false
 	_begin(kart)
-
-
-func _laff(index: int) -> int:
-	var mins: PackedInt32Array = [0, 101, 106]
-	return mins[clampi(index, 0, 2)]
 
 
 func _floor_open() -> bool:

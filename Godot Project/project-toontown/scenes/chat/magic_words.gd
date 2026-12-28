@@ -249,7 +249,7 @@ const _USAGE := {
 	"abortminigame": "~exitgame",
 	"skipgolf": "~skipgolfhole",
 	"abortgolf": "~abortgolf",
-	"factory": "~factory, ~factory 1 for the side entrance, or ~factory 0 25 for made-up Factory 25 (0 0 is the original map)",
+	"factory": "~factory for the Oil Factory, ~factory 1, 2 or 3 for Gear, Wire or Body, or ~factory 0 25 for made-up Oil Factory 25 (0 0 is the original map)",
 	"boss": "~boss vp, ~boss skip, ~boss final, ~boss kill",
 	"globaltp": "~globaltp",
 	"sleep": "~sleep",
@@ -312,7 +312,7 @@ const _ABOUT := {
 	"abortminigame": "Leaves the trolley game you are in and takes you back to the playground.",
 	"skipgolf": "Skips the MiniGolf hole you are playing.",
 	"abortgolf": "Leaves the MiniGolf course and takes you back to Chip 'n Dale's MiniGolf.",
-	"factory": "Takes you straight into the Sellbot Factory.",
+	"factory": "Takes you straight into one of the Sellbot Factories.",
 	"boss": "Starts a boss battle: vp, cfo, cj, ceo or crd. Inside one, it can also skip ahead, jump to the final round or defeat the boss.",
 	"globaltp": "Lets you teleport to every playground and Cog HQ. Funny Farm is not included.",
 	"sleep": "Marks your toon as asleep. This one is not finished, so nothing happens on screen yet.",
@@ -1204,18 +1204,20 @@ static func _golf_act(kind: String) -> void:
 
 
 static func _factory(args: PackedStringArray) -> String:
-	var side := 0
+	var which := 0
 	if not args.is_empty() and args[0].is_valid_int():
-		side = int(args[0])
+		which = clampi(int(args[0]), 0, 3)
 	_ARRIVAL.teleport_in = true
 	# The same number always makes the same Factory. 0 is the original map.
 	var ride := preload("res://scenes/cog_hq/factory_elevator.gd")
 	ride.trip_id = 0
-	ride.layout = int(args[1]) if args.size() > 1 and args[1].is_valid_int() else -1
+	ride.entrance = which
+	ride.layout = -1
+	if args.size() > 1 and args[1].is_valid_int():
+		var asked := int(args[1])
+		ride.layout = asked if asked <= 0 else ride.MAKER.number_for(which, asked)
 	ToonLoading.change_to("res://scenes/cog_hq/sellbot_factory.tscn")
-	if side > 0:
-		return "Entering the Sellbot Factory from the side."
-	return "Entering the Sellbot Factory."
+	return "Entering the %s." % ride.MAKER.TITLES[which]
 
 
 static func _boss(scene: Node, word: String, args: PackedStringArray) -> String:

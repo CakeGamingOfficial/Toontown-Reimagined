@@ -171,6 +171,8 @@ func _yard(host: Node) -> void:
 		_remember_doors(car)
 		_solid(car)
 		_sign(geom, car)
+		if int(car.get_meta("origin")) < 0:
+			_tower(geom, car)
 		_cars.append(car)
 
 
@@ -205,7 +207,7 @@ func _confirm_in(car: Node3D, place: String) -> void:
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place)
+		ok = await toon.confirm_danger(place, _cars.find(car))
 	_danger = false
 	if not ok:
 		_declined = true
@@ -304,6 +306,8 @@ func _depart() -> void:
 		mint_name = "Dollar Mint"
 	elif mint_id == 12700:
 		mint_name = "Bullion Mint"
+	elif mint_id == 12800:
+		mint_name = "Gemstone Mint"
 	_SUMMARY.start(mint_name)
 	ToonLoading.change_to(_MINT)
 
@@ -391,10 +395,37 @@ func _solid(node: Node) -> void:
 		_solid(child)
 
 
+## The train yard was built for three Mints. The fourth one copies the car at place 0.
+func _twin() -> Node3D:
+	for car: Node3D in _cars:
+		if int(car.get_meta("origin")) == 0:
+			return car
+	return null
+
+
+## The stone front around the doors.
+func _tower(geom: Node3D, car: Node3D) -> void:
+	var twin := _twin()
+	if twin == null:
+		return
+	var move := car.global_transform * twin.global_transform.affine_inverse()
+	for part: String in ["Base", "Front", "Top", "Floor", "Logo", "Shadow"]:
+		var stone := _find(geom, "ElevatorFrame%s_0" % part)
+		if stone == null:
+			continue
+		var copy := stone.duplicate() as Node3D
+		copy.name = "ElevatorFrame%s_Gem" % part
+		stone.get_parent().add_child(copy)
+		copy.global_transform = move * stone.global_transform
+
+
 func _sign(geom: Node3D, car: Node3D) -> void:
-	var origin := _find(geom, "elevator_signorigin_%d" % int(car.get_meta("origin")))
+	var place := maxi(int(car.get_meta("origin")), 0)
+	var twin := _twin() if int(car.get_meta("origin")) < 0 else car
+	var origin := _find(geom, "elevator_signorigin_%d" % place)
 	if origin == null:
 		return
+	var spot := car.global_transform * (twin.global_transform.affine_inverse() * origin.global_position)
 	var face := car.global_transform.basis.z
 	face.y = 0.0
 	if face.length_squared() < 0.0001:
@@ -413,7 +444,7 @@ func _sign(geom: Node3D, car: Node3D) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	geom.add_child(label)
-	label.global_transform = Transform3D(Basis(right, Vector3.UP, face), origin.global_position + face * 0.2)
+	label.global_transform = Transform3D(Basis(right, Vector3.UP, face), spot + face * 0.2)
 
 
 ## The other players are told too. Without that they keep seeing the last thing

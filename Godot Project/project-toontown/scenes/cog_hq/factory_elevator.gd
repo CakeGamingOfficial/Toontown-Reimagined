@@ -8,6 +8,10 @@ extends Node
 const _MODEL := preload("res://assets/buildings/cog/elevator.glb")
 const _INTERIOR := "res://scenes/cog_hq/sellbot_factory.tscn"
 const _EXTERIOR := "res://scenes/cog_hq/sellbot_factory_exterior.tscn"
+const MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
+const _YARD := preload("res://scenes/cog_hq/factory_yard.gd")
+## The cars in the yard, in the order of the four Factories.
+const _DOORS: Array[String] = ["FactoryFront", "FactorySide", "FactoryWire", "FactoryBody"]
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _MUSIC := "res://assets/buildings/cog/audio/tt_elevator.ogg"
 const _OPEN_SFX := "res://assets/buildings/cog/audio/elevator_door_open.ogg"
@@ -72,6 +76,15 @@ var _look_from := Vector3.FORWARD
 var _cam_blend := -1.0
 
 
+## Which of the four Factories this is: Oil, Gear, Wire or Body.
+static func kind() -> int:
+	return MAKER.kind_of(layout)
+
+
+static func zone() -> int:
+	return 11500 + 100 * kind()
+
+
 static func riding() -> bool:
 	return trip != ""
 
@@ -105,7 +118,7 @@ static func arrival(host: Node, which: int, into_factory: bool) -> Dictionary:
 			"point": car.global_transform * _spot(seat),
 			"heading": _heading(out),
 		}
-	var car := _find(host, "FactoryFront" if which == 0 else "FactorySide")
+	var car := _find(host, _DOORS[clampi(which, 0, _DOORS.size() - 1)])
 	if car == null:
 		return {}
 	var out := -car.global_transform.basis.y
@@ -171,8 +184,13 @@ func _exterior(host: Node) -> void:
 		return
 	_cars.append(_car_on(geom, "FactoryFront", _to_godot(_FRONT), _world_basis(_FRONT_H), true))
 	_cars.append(_car_on(geom, "FactorySide", _to_godot(_SIDE), _world_basis(_SIDE_H), true))
-	_cars[0].set_meta("entrance", 0)
-	_cars[1].set_meta("entrance", 1)
+	for index: int in [2, 3]:
+		var car := _car_on(geom, _DOORS[index], _to_godot(_FRONT), _world_basis(_FRONT_H), true)
+		_YARD.add_entrance(geom, _cars[0], car, -1.0 if index == 2 else 1.0)
+		_cars.append(car)
+	for index: int in _cars.size():
+		_cars[index].set_meta("entrance", index)
+		_YARD.add_sign(geom, _cars[index], geom.find_child("FactoryDoor%d" % index, true, false) as Node3D, MAKER.TITLES[index])
 
 
 func _interior(host: Node) -> void:
@@ -242,7 +260,7 @@ func _offer() -> void:
 				_group_told = true
 				return
 			_group_told = false
-			_confirm_in(car, "this factory")
+			_confirm_in(car, "the %s" % MAKER.TITLES[int(car.get_meta("entrance"))])
 			return
 		_request_board(car)
 		return
@@ -255,7 +273,7 @@ func _confirm_in(car: Node3D, place: String) -> void:
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place)
+		ok = await toon.confirm_danger(place, int(car.get_meta("entrance")))
 	_danger = false
 	if not ok:
 		_declined = true
@@ -373,7 +391,7 @@ func _depart() -> void:
 	if outside:
 		trip_id = int(snap.get("trip", 0))
 		layout = int(snap.get("layout", 0))
-		_SUMMARY.start("Sellbot Factory")
+		_SUMMARY.start(MAKER.TITLES[MAKER.kind_of(layout)])
 	else:
 		trip_id = 0
 		layout = -1

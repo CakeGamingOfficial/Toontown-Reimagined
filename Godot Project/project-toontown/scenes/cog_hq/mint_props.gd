@@ -3,6 +3,8 @@ extends Node
 ## Stompers, gears, barrels, crates, belts, sinking platforms, and goons from
 ## the mint room specs.
 
+## Seconds a Goon stands at each point of its route.
+const _GOON_REST := 3.0
 const _FLOORS := preload("res://scenes/cog_hq/mint_floor.gd")
 const _MOTION := "res://assets/cog_hq/facility_motion.json"
 const _GOON := "res://assets/cog_hq/goon.glb"
@@ -18,6 +20,7 @@ const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
 const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
 const _VERSIONS := preload("res://scenes/cog_hq/mint_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
 
@@ -208,6 +211,8 @@ func _help_buttons(host: Node) -> void:
 		var id := String(room.name).trim_prefix("Mintroom")
 		if _HELPED.has(id) and pieces[index + 1].has_node("DoorFrame"):
 			help.add(id, _HELPED[id], room, pieces[index + 1], _HELP_SPOTS.get(id, _HELP.SPOT))
+		elif _NEW.is_new(id.to_int()) and bool(_NEW.facts(id.to_int()).get("HAZARD", false)):
+			help.add(id, _NEW.facts(id.to_int())["HELP"], room, pieces[index + 1])
 
 
 ## A helper button: nothing in that room can hurt a Toon again on this trip. Quiet is
@@ -216,6 +221,9 @@ func shut_room(id: String, quiet: bool) -> void:
 	if _safe.has(id):
 		return
 	_safe[id] = true
+	if _NEW.is_new(id.to_int()):
+		get_parent().get_node("MintFloor/Mintroom" + id).call("shut", quiet)
+		return
 	for list: Array[Dictionary] in [_stompers, _gears, _belts, _platforms, _goons]:
 		for item: Dictionary in list:
 			if String(item.get("room", "")) != id:
@@ -605,8 +613,7 @@ func _goons_from(host: Node) -> void:
 			"walked": 0.0,
 			"alert": false,
 			"points": points,
-			"index": 0,
-			"wait": 0.0,
+			"late": 0.0,
 			"stun": 0.0,
 		})
 
@@ -1001,27 +1008,13 @@ func _move_goons(body: Node3D, delta: float) -> void:
 
 func _walk_route(item: Dictionary, root: Node3D, body: Node3D, delta: float, points: PackedVector3Array) -> void:
 	if _stunned(item, root, body, delta):
+		item["late"] = float(item["late"]) + delta
 		_pose_goon(item, false, delta)
 		return
-	var index := int(item.get("index", 0))
-	var wait := float(item.get("wait", 0.0))
-	if wait > 0.0:
-		item["wait"] = wait - delta
-	else:
-		var nxt := (index + 1) % points.size()
-		var goal := points[nxt]
-		var step := goal - root.global_position
-		var dist := step.length()
-		var speed := float(item["speed"])
-		if dist <= speed * delta + 0.05:
-			root.global_position = goal
-			item["index"] = nxt
-			item["wait"] = 3.0
-			var after := points[(nxt + 1) % points.size()]
-			_face_world(root, after - goal)
-		elif dist > 0.001:
-			root.global_position += step * (speed * delta / dist)
-			_face_world(root, step)
+	# Everyone on the floor sees a Goon in the same place. One that was stunned
+	# hurries until it is back in step.
+	item["late"] = maxf(float(item["late"]) - delta * 0.5, 0.0)
+	_place_on_route(root, points, float(item["speed"]), _time - float(item["late"]))
 	# enterWalk keeps loop('walk') while the path pauses at a point.
 	_pose_goon(item, true, delta)
 	if body == null or not root.visible:
@@ -1035,6 +1028,25 @@ func _walk_route(item: Dictionary, root: Node3D, body: Node3D, delta: float, poi
 	if forward.dot(toward.normalized()) < cos(deg_to_rad(float(item["fov"]) * 0.5)):
 		return
 	_hurt(int(item["strength"]), "goon-%s" % item["id"])
+
+
+## Where a Goon is at a moment of the shared clock. It waits 3 seconds at every point,
+## already facing the next one.
+func _place_on_route(root: Node3D, points: PackedVector3Array, speed: float, at: float) -> void:
+	var pace := maxf(speed, 0.1)
+	var lap := 0.0
+	for i in points.size():
+		lap += points[i].distance_to(points[(i + 1) % points.size()]) / pace + _GOON_REST
+	var left := fposmod(at, lap)
+	for i in points.size():
+		var from := points[i]
+		var to := points[(i + 1) % points.size()]
+		var walk := from.distance_to(to) / pace
+		if left < walk + _GOON_REST:
+			root.global_position = from if walk <= 0.0 else from.lerp(to, clampf((left - _GOON_REST) / walk, 0.0, 1.0))
+			_face_world(root, to - from)
+			return
+		left -= walk + _GOON_REST
 
 
 func _stunned(item: Dictionary, root: Node3D, body: Node3D, delta: float) -> bool:

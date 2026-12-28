@@ -1,19 +1,15 @@
 extends "res://scenes/cog_hq/protobot_rooms.gd"
 
-## The Concept Lab, zone 14600: five rooms where the Protobots are thought up, and
+## The rooms of the Concept Lab, zone 14600, where the Protobots are thought up, and
 ## most of the thoughts are terrible. Real storm clouds drift around the meeting
-## room, five bulbs have to be lit at once, and the Lab Warden waits at the end.
+## room, and five bulbs have to be lit at once.
 
-const _PLAN := "res://assets/cog_hq/protobot/proto_concept.json"
 const _DOT := preload("res://assets/battle/particles/soft-dot.png")
 const _ZAP_SFX := "res://assets/audio/battle/SA_brainstorm.ogg"
 const _CLICK_SFX := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
 const _GOOD_SFX := "res://assets/cog_hq/audio/CHQ_FACT_door_unlock.ogg"
-const _NAMES: PackedStringArray = ["WAY OUT", "THE BRAINSTORM", "BRIGHT IDEAS", "REJECT PILE", "THE BIG IDEA"]
-const _BACKS: PackedStringArray = ["BRING AN UMBRELLA", "LIGHTS OUT", "DO NOT TOUCH", "THINK AGAIN"]
 const _REJECTS: Array = [["GLASS HAMMER", -17.0, 244.0], ["SQUARE WHEELS", 17.0, 244.0], ["CHOCOLATE TEAPOT", -17.0, 266.0], ["BLOW-UP ANCHOR", 17.0, 266.0]]
 
-const _ZAP_HURT := 4
 ## The clouds hang in rows, two to a row. Each keeps to its own half of the room.
 const _ROWS: Array[float] = [82.0, 96.0, 111.0, 127.0, 143.0]
 ## Seconds from one bolt to the next, and when the shadow starts and the bolt lands.
@@ -28,7 +24,6 @@ const _TABLES: Array[Vector2] = [Vector2(-13, 90), Vector2(12, 104), Vector2(-11
 const _DRY := 6.4
 
 const _BULBS := 5
-const _BULB_GATE := 3
 const _PLATE_NORTH := 186.0
 
 var _clouds: Array[Node3D] = []
@@ -43,52 +38,52 @@ var _on_plate := -1
 var _order: Label3D
 
 
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		return
-	_gates = [Vector2i(-2, NOBODY), Vector2i(66, 0), Vector2i(162, NOBODY), Vector2i(230, PUZZLE), Vector2i(278, NOBODY)]
+func _init() -> void:
+	building = MAKER.CONCEPT
 	_stock = [
 		{"kind": "healBarrel", "at": Vector3(-24.5, 236.5, 0), "grab": 20, "track": 0, "level": 0},
 		{"kind": "gagBarrel", "at": Vector3(24.5, 236.5, 0), "grab": 5, "track": 4, "level": 3},
 		{"kind": "gagBarrel", "at": Vector3(24.5, 256.0, 0), "grab": 5, "track": 5, "level": 3},
 	]
-	_way_out = "concept out"
-	_use_painted_light()
-	_block(_PLAN)
-	_name_gates(_NAMES, _BACKS)
-	_shut_gates()
-	_letter("SUGGESTIONS", Vector3(12.8, 21, 6.4), Vector3(-1, 0, 0), Vector2(8.6, 1.6), Color(0.2, 0.13, 0.08))
-	for row: Array in _REJECTS:
-		_letter(String(row[0]), Vector3(float(row[1]), float(row[2]) - 3.75, 1.0), Vector3(0, -1, 0), Vector2(6.4, 0.9))
-	_set_up_storm()
-	_set_up_bulbs()
-	_place_barrels()
-	if trip == "concept in":
-		_lift("Gate0", _HIGH, false)
 
 
-func _physics_process(_delta: float) -> void:
-	if Engine.is_editor_hint() or get_parent() == null:
-		return
-	_follow_bulbs()
-	var body := get_parent().get_node_or_null("Player") as CharacterBody3D
-	var toon := get_parent().get_node_or_null("PlaygroundToon")
-	if body == null or toon == null:
-		return
-	var here := body.global_position
-	_run_gates(-here.z)
-	var free := not _leaving and not bool(toon.call("battle_busy"))
-	_run_storm(ToonNet.now(), toon, here, free)
-	if not free:
-		return
-	_check_plates(here)
-	_check_barrels(toon, here)
-	if _door_at(_FRONT) == 0:
-		_go_through("Gate0", _HIGH, _way_out)
+## The cloud and the bolt are modeled in the middle of nowhere, to be copied.
+func _roams(wanted: String) -> int:
+	return 1 if wanted == "Cloud" or wanted == "Bolt" else -1
 
 
-func _puzzle_done(_gate: int = 0) -> bool:
+func _set_up() -> void:
+	match part:
+		0:
+			_letter("SUGGESTIONS", Vector3(12.8, 21, 6.4), Vector3(-1, 0, 0), Vector2(8.6, 1.6), Color(0.2, 0.13, 0.08))
+		1:
+			_set_up_storm()
+		2:
+			_set_up_bulbs()
+		3:
+			for row: Array in _REJECTS:
+				_letter(String(row[0]), Vector3(float(row[1]), float(row[2]) - 3.75, 1.0), Vector3(0, -1, 0), Vector2(6.4, 0.9))
+
+
+func _run_room(_delta: float, toon: Node, _body: CharacterBody3D, here: Vector3, free: bool) -> void:
+	if part == 1:
+		_run_storm(ToonNet.now(), toon, here, free)
+	elif part == 2:
+		_follow_bulbs()
+		if free:
+			_check_plates(here)
+
+
+func room_done() -> bool:
 	return _bright
+
+
+func shut(quiet: bool) -> void:
+	super(quiet)
+	for index: int in _clouds.size():
+		_clouds[index].visible = false
+		_bolts[index].visible = false
+		_shadows[index].visible = false
 
 
 # The brainstorm
@@ -133,7 +128,7 @@ func _shadow() -> MeshInstance3D:
 func _strike_at(index: int, turn: int) -> Vector2:
 	var side := -1.0 if index % 2 == 0 else 1.0
 	for attempt: int in 8:
-		var dice := absi(hash(Vector3i(index, turn, attempt)))
+		var dice := absi(hash(Vector3i(index + version * 50, turn, attempt)))
 		var across := side * (2.0 + float(dice % 1000) / 1000.0 * 21.0)
 		var north := _ROWS[index / 2] + (float((dice / 1000) % 1000) / 1000.0 - 0.5) * 10.0
 		var spot := Vector2(across, north)
@@ -147,10 +142,12 @@ func _strike_at(index: int, turn: int) -> Vector2:
 
 
 func _run_storm(now: float, toon: Node, here: Vector3, free: bool) -> void:
-	var inside := -here.z > 60.0 and -here.z < 168.0
+	if safe:
+		return
+	var inside := _inside(here)
 	for index: int in _clouds.size():
 		# They take turns, so there is always a dry way through somewhere.
-		var time := now + float((index * 3) % 10) * _STORM_TURN / 10.0
+		var time := now + float((index * (3 if version == 0 else 7)) % 10) * _STORM_TURN / 10.0
 		var turn := floori(time / _STORM_TURN)
 		var clock := fposmod(time, _STORM_TURN)
 		var from := _strike_at(index, turn - 1)
@@ -176,7 +173,7 @@ func _run_storm(now: float, toon: Node, here: Vector3, free: bool) -> void:
 		if Vector2(here.x, -here.z).distance_to(to) < 34.0:
 			_sound(_ZAP_SFX)
 		if free and Vector2(here.x, -here.z).distance_to(to) < _BOLT_WIDE and not _is_dry(here):
-			_hurt(toon, _ZAP_HURT)
+			_hurt(toon, harm)
 
 
 func _is_dry(here: Vector3) -> bool:
@@ -193,7 +190,7 @@ func _is_dry(here: Vector3) -> bool:
 ## switches are pressed, so pressing those again always solves it.
 func _set_up_bulbs() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = _TRIPS.floor_seed("protobot_concept.tscn") + 7
+	dice.seed = dice_seed
 	# Pressing 0, 1, 3 and 4 together changes nothing, so those are left out.
 	var hard: Array = [[0, 2], [1, 3], [2, 4], [0, 3], [1, 4], [0, 1, 2], [2, 3, 4], [0, 2, 4]]
 	for index: int in _BULBS:

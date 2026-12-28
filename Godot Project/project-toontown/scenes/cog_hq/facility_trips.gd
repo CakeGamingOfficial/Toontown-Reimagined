@@ -254,6 +254,11 @@ static func floor_seed(file: String) -> int:
 	return hash(found) if found != "" else randi()
 
 
+## The number a Protobot run is made from, or 0 until the server has said.
+static func run_number(file: String) -> int:
+	return int(mine().get("gift", 0)) if _slug_at(_at(file)) != "" else 0
+
+
 # What the server keeps.
 
 
@@ -459,6 +464,7 @@ func _free_spot(trip: Dictionary, peer: int) -> int:
 
 
 ## Everyone in the car hears who else is, and the number a boss's prize is drawn from.
+## A Protobot run is made from that number too.
 func _tell_riders(trip: Dictionary, id: int) -> void:
 	var riders: Array = (trip["peers"] as Dictionary).keys()
 	riders.sort()
@@ -531,6 +537,9 @@ func _fight(peer: int, payload: Dictionary) -> void:
 			waiting.append(later)
 		else:
 			group.append(_battle_cog(row, spots.get(int(row["do_id"]), origin)))
+	for each: Dictionary in group:
+		# The Lineup: the group picked this one out.
+		each["stunned"] = bool((floor["marks"] as Dictionary).get("stun:%d" % int(each["id"]), false))
 	if not others_left:
 		# Only the ones from the tubes are left, so beating them wins the place.
 		group[0]["boss"] = true
@@ -657,10 +666,10 @@ func _layouts(kind: String, which: int) -> Array[int]:
 		if which == 0 or (kind == "blueprint" and which > 0 and which < PROTO_HALLS.size()):
 			found.append(0)
 	elif kind == "mint":
-		if which in [12500, 12600, 12700]:
+		if which in [12500, 12600, 12700, 12800]:
 			for index in 20:
 				found.append(index)
-	elif which >= 0 and which < (4 if kind == "office" else 3):
+	elif which >= 0 and which < 4:
 		for index in 3:
 			found.append(which * 3 + index)
 	return found
@@ -695,7 +704,7 @@ func _roll(trip: Dictionary, floor_num: int) -> Array:
 	if kind == "mint":
 		made = get_node("../MintBoard").call("roll", int(trip["which"]), int(trip["layout"]), toons)
 	elif kind == "blueprint":
-		made = _PROTOBOTS.roll(toons, int(trip["which"]))
+		made = _PROTOBOTS.roll(toons, int(trip["which"]), int(trip["gift"]))
 	else:
 		made = get_node("../OfficeBoard" if kind == "office" else "../CourseBoard").call("roll", _plan(kind, int(trip["which"]), int(trip["layout"]), floor_num), toons)
 	for row: Dictionary in made:

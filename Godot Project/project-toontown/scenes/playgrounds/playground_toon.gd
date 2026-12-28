@@ -1312,13 +1312,14 @@ func battle_hp() -> Vector2i:
 
 ## A Cog building, facility, or boss door. Shops never ask. Empty means it is safe
 ## to walk in.
-## Laff at a fifth of the meter, or no sound, throw, squirt, or drop.
+## Laff at a fifth of the meter, or no sound, throw, squirt, or drop. `dest` counts the
+## places in boarding_party.gd, for a place made for more laff than this toon has.
 ## A sad toon is turned away from anything that leads to a Cog fight.
-func confirm_danger(place: String) -> bool:
+func confirm_danger(place: String, dest := -1) -> bool:
 	if _is_sad():
 		await tell_too_sad()
 		return false
-	var lines := _danger_lines(place)
+	var lines := _danger_lines(place, dest)
 	if lines.is_empty():
 		return true
 	var was_locked := _locked
@@ -1337,14 +1338,14 @@ func tell_too_sad() -> void:
 		_locked = was_locked
 
 
-func _danger_lines(place: String) -> PackedStringArray:
+func _danger_lines(place: String, dest: int) -> PackedStringArray:
 	if _loadout == null or _loadout.max_hp <= 0:
 		return PackedStringArray()
 	var low := _loadout.hp > 0 and _loadout.hp * 5 <= _loadout.max_hp
 	var bare := _no_damage_gags()
-	if not low and not bare:
+	var lines := BoardingParty.warnings(dest, _loadout.max_hp) if dest >= 0 else PackedStringArray()
+	if not low and not bare and lines.is_empty():
 		return PackedStringArray()
-	var lines := PackedStringArray()
 	if low:
 		lines.append("Your laff is very low.")
 	if bare:
@@ -5820,7 +5821,8 @@ func _rise_over_maze(target: Vector3, forward: Vector3) -> void:
 	if up > 0.0:
 		var seat := target - forward * 13.0 + Vector3(0.0, 17.0, 0.0)
 		# The walls over the two doorways are 4 units thick, and only as far as this.
-		seat.z = clampf(seat.z, -260.5, -173.5)
+		var ends: Vector2 = host.get_node("Geometry").call("maze_ends")
+		seat.z = clampf(seat.z, ends.x, ends.y)
 		_camera.global_position = _camera.global_position.lerp(seat, up)
 
 

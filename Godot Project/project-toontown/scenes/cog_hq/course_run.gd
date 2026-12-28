@@ -5,10 +5,10 @@ extends Node
 ## course_maker.gd, and the originals are still there to compare with.
 
 const _MAKER := preload("res://scenes/cog_hq/course_maker.gd")
-const _NAMES: PackedStringArray = ["The Front Two", "The Middle Four", "The Back Eight"]
-const _LAFF: PackedInt32Array = [0, 101, 106]
-const _STOCK: PackedInt32Array = [8, 14, 20]
-const _CREDIT: PackedFloat32Array = [2.0, 2.5, 3.0]
+const _NAMES: PackedStringArray = ["The Front Two", "The Middle Four", "The Back Eight", "Side Six"]
+const _LAFF: PackedInt32Array = [0, 101, 106, 103]
+const _STOCK: PackedInt32Array = [8, 14, 20, 17]
+const _CREDIT: PackedFloat32Array = [2.0, 2.5, 3.0, 2.75]
 
 static var trip := ""
 static var course := 0
@@ -18,13 +18,13 @@ static var serial := 0
 
 
 static func begin(which: int) -> void:
-	course = clampi(which, 0, 2)
+	course = clampi(which, 0, 3)
 	layout = _MAKER.pick(course)
 	_open()
 
 
 static func begin_at(which: int, layout_index: int) -> void:
-	course = clampi(which, 0, 2)
+	course = clampi(which, 0, 3)
 	layout = layout_index
 	_open()
 

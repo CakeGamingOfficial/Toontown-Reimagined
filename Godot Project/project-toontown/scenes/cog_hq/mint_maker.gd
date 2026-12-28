@@ -9,6 +9,7 @@ extends RefCounted
 
 const _REDESIGN := preload("res://scenes/cog_hq/mint_redesign.gd")
 const _VERSIONS := preload("res://scenes/cog_hq/mint_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _PARTS := "res://assets/cog_hq/mint_parts.json"
 
 ## Floors 0 to 19 are the originals. Every number from here up is a made one.
@@ -46,7 +47,26 @@ static func parts() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PARTS))
 		if parsed is Dictionary:
 			_book = parsed
+			for mint: String in _book["ends"]:
+				if _NEW.SIGNATURE.has(int(mint)):
+					_take_in(_NEW.SIGNATURE[int(mint)])
 	return _book
+
+
+## Joins a new room to both hallways. Any old room shows where a hallway's two ends are.
+static func _take_in(id: int) -> void:
+	var facts := _NEW.facts(id)
+	var way_in: Transform3D = facts["WAY_IN"]
+	var way_out: Transform3D = facts["WAY_OUT"]
+	var joins: Dictionary = _book["joins"]
+	for hall: String in _HALLS:
+		var from: Dictionary = joins["%s>%s" % [hall, _THREE_FIGHTS]]
+		var into := (_frame(from) * _frame(from["frame"]) * way_in.affine_inverse())
+		joins["%s>%d" % [hall, id]] = _row(into).merged({"frame": _row(way_in)})
+		var onto: Dictionary = joins["%s>%s" % [_ENTRANCE, hall]]
+		var out := way_out * _frame(onto["frame"]).affine_inverse()
+		joins["%d>%s" % [id, hall]] = _row(out).merged({"frame": onto["frame"]})
+	(_book["rooms"] as Dictionary)[str(id)] = {"props": [], "goons": [], "cogs": [], "blockers": [], "space": facts["SPACE"], "shape": str(id), "fights": 0, "boss": 0, "laff": 0, "gags": 0}
 
 
 ## The number for a new trip.
@@ -66,12 +86,12 @@ static func make(mint: int, floor_num: int) -> Dictionary:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = floor_num * 7 + mint
 	for attempt: int in _TRIES:
-		var rooms := _line_up(dice, ends)
+		var rooms := _line_up(dice, ends, _NEW.SIGNATURE.get(mint, 0))
 		if rooms.is_empty():
 			continue
 		var pieces := _join(dice, rooms)
 		if not pieces.is_empty():
-			var made := _furnish(pieces)
+			var made := _furnish(pieces, true, _VERSIONS.of_battles(mint, floor_num))
 			_REDESIGN.set_levels(mint, floor_num, made["cogs"])
 			_VERSIONS.choose(mint, floor_num, made)
 			return made
@@ -79,14 +99,16 @@ static func make(mint: int, floor_num: int) -> Dictionary:
 
 
 ## The rooms in walking order, from the entrance to the supervisor. [] if this
-## roll breaks a rule.
-static func _line_up(dice: RandomNumberGenerator, ends: Array) -> PackedStringArray:
+## roll breaks a rule. `own` is the new room only this Mint has.
+static func _line_up(dice: RandomNumberGenerator, ends: Array, own: int) -> PackedStringArray:
 	var singles := _shuffled(dice, _ONE_FIGHT)
 	var battles := _shuffled(dice, PackedStringArray([_FOUR_FIGHTS[dice.randi_range(0, 1)], _THREE_FIGHTS, singles[0], singles[1]]))
 	var count := dice.randi_range(ROOMS_MIN, ROOMS_MAX) - battles.size() - 1
 	var quiet := _shuffled(dice, _OBSTACLES).slice(0, count)
 	if not battles.has("2") and not quiet.has("1") and not quiet.has("11"):
 		quiet[dice.randi_range(0, count - 1)] = _GAG_ROOMS[dice.randi_range(0, 1)]
+	if own > 0:
+		_put_in(dice, quiet, own)
 	var last := str(int(ends[dice.randi_range(0, ends.size() - 1)]))
 	# True is a battle room. The last fight is one too.
 	var turns: Array[bool] = []
@@ -121,6 +143,17 @@ static func _line_up(dice: RandomNumberGenerator, ends: Array) -> PackedStringAr
 		if index > 0 and String(book[line[index]]["shape"]) == String(book[line[index - 1]]["shape"]):
 			return PackedStringArray()
 	return line if laff > 0 else PackedStringArray()
+
+
+## Trades one obstacle room for the Mint's own. The last one with gags stays.
+static func _put_in(dice: RandomNumberGenerator, quiet: PackedStringArray, own: int) -> void:
+	var open: Array[int] = []
+	for index: int in quiet.size():
+		if not _GAG_ROOMS.has(quiet[index]):
+			open.append(index)
+	if open.is_empty():
+		open.append(0)
+	quiet[open[dice.randi_range(0, open.size() - 1)]] = str(own)
 
 
 static func _shuffled(dice: RandomNumberGenerator, from: PackedStringArray) -> PackedStringArray:
@@ -207,7 +240,8 @@ static func _space(id: String, at: Transform3D) -> Array[AABB]:
 
 
 ## Put together the way it was, a floor has the original rooms and nothing is locked.
-static func _furnish(placed: Array[Dictionary], redesigned: bool = true) -> Dictionary:
+## "versions" is the version of each battle room, by its number.
+static func _furnish(placed: Array[Dictionary], redesigned: bool = true, versions: Dictionary[String, int] = {}) -> Dictionary:
 	var floor := {"spawn": [0.0, 0.0, 9.0], "spawn_h": 0.0, "pieces": [], "cogs": [], "blockers": [], "props": [], "goons": [], "locks": []}
 	var book: Dictionary = parts()["rooms"]
 	for index: int in placed.size():
@@ -217,10 +251,13 @@ static func _furnish(placed: Array[Dictionary], redesigned: bool = true) -> Dict
 		piece.merge(_row(at))
 		if index > 0:
 			piece["frame"] = placed[index]["frame"]
+		var version := int(versions.get(id, 0))
+		if versions.has(id):
+			piece["version"] = version
 		(floor["pieces"] as Array).append(piece)
-		var room: Dictionary = _REDESIGN.room(id, book[id]) if redesigned else book[id]
+		var room: Dictionary = _REDESIGN.room(id, book[id], version) if redesigned else book[id]
 		if room.has("locks"):
-			(floor["locks"] as Array).append({"piece": index, "id": int(id), "rows": room["locks"]})
+			(floor["locks"] as Array).append({"piece": index, "id": int(id), "rows": room["locks"], "version": version})
 		var turned := rad_to_deg(at.basis.get_euler().y)
 		for prop: Dictionary in room["props"]:
 			var thing := {"kind": prop["kind"]}

@@ -424,6 +424,9 @@ func shut_room(ent_id: int, quiet: bool) -> void:
 		var number := _zone_of(zone)
 		if own.has(number) and zone.name.begins_with("ZONE"):
 			_HELPERS.mark_safe(zone)
+			for own_room in zone.get_children():
+				if own_room.has_method("shut"):
+					own_room.call("shut", quiet)
 			if _HELPERS.BRIDGES.has(room) and number == int(_HELPERS.BRIDGES[room]["zone"]):
 				first = zone as Node3D
 	if first != null:
@@ -1283,6 +1286,8 @@ func _clipped(item: Dictionary, point: Vector3) -> bool:
 func _hurt(amount: int, key: String, wait: float = 1.0, shout: bool = false) -> void:
 	if amount <= 0 or _leaving:
 		return
+	# The harder Factories hurt more.
+	amount = maxi(amount, _ELEVATOR.MAKER.HARM[_ELEVATOR.kind()])
 	if _hurt_until.has(key) and float(_hurt_until[key]) > _time:
 		return
 	_hurt_until[key] = _time + wait

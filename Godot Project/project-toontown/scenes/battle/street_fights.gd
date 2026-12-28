@@ -817,13 +817,16 @@ func _credit_mult(fight: Dictionary) -> float:
 	var mult := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
 	# ToontownBattleGlobals.getFactoryCreditMultiplier. Factory gag credit is doubled.
 	if _factory_slug(String(fight.get("slug", ""))):
-		mult *= 2.0
+		var board := get_node_or_null("../FactoryBoard")
+		mult *= 2.0 + 0.5 * (int(board.call("kind_at", String(fight["slug"]))) if board != null else 0)
 	# ToontownBattleGlobals.getMintCreditMultiplier.
 	var minted := int(fight.get("mint", 0))
 	if minted == 12600:
 		mult *= 2.5
 	elif minted == 12700:
 		mult *= 3.0
+	elif minted == 12800:
+		mult *= 3.5
 	elif minted == 12500:
 		mult *= 2.0
 	# getStageCreditMultiplier goes by the floor. getCountryClubCreditMultiplier
@@ -832,7 +835,7 @@ func _credit_mult(fight: Dictionary) -> float:
 	if String(facility.get("kind", "")) == "office":
 		mult *= 1.0 + float(facility["floor"]) * 0.5
 	elif String(facility.get("kind", "")) == "course":
-		mult *= 2.0 + float(facility["which"]) * 0.5
+		mult *= ([2.0, 2.5, 3.0, 2.75] as Array[float])[clampi(int(facility["which"]), 0, 3)]
 	elif String(facility.get("kind", "")) == "blueprint":
 		mult *= _TRIPS.PROTO_CREDIT[clampi(int(facility["which"]), 0, _TRIPS.PROTO_CREDIT.size() - 1)]
 	return mult
@@ -2588,6 +2591,12 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	}
 	if cog.has("from_h"):
 		row["from_h"] = float(cog["from_h"])
+	if bool(cog.get("stunned", false)):
+		# It misses the first round, and is itself again for the second.
+		row["lured"] = true
+		row["lure_round"] = 0
+		row["lure_max"] = 1
+		row["lure_wake"] = 0
 	(fight["cogs"] as Array).append(row)
 
 

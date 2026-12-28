@@ -1,23 +1,16 @@
 extends "res://scenes/cog_hq/protobot_rooms.gd"
 
-## Blueprint Hall, zone 14200: five rooms in a row, from the front desk to the
-## Lab Warden. A door lifts when the Cogs before it are beaten, or when a toon
-## walks up if there are none. Half of the place is still only a drawing: in the
+## The rooms of Blueprint Hall, zone 14200. Half of the place is still only a drawing: in the
 ## drafting room the crossed squares are built and the dashed ones are not.
 
-const _PLAN := "res://assets/cog_hq/protobot/proto_hall.json"
 const _BUILT := preload("res://assets/cog_hq/protobot/proto_hall_solid.png")
 const _DRAWN := preload("res://assets/cog_hq/protobot/proto_hall_dash.png")
 const _STAMP_SFX := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
-const _NAMES: PackedStringArray = ["WAY OUT", "DRAFTING ROOM", "PRINT ROOM", "ARCHIVE", "LAB WARDEN"]
-const _BACKS: PackedStringArray = ["MIND THE GAPS", "NOW PRINTING", "QUIET PLEASE", "KNOCK FIRST"]
 const _COLS := 7
 const _ROWS := 7
 const _SIDE := 8.0
 const _PIT_FROM := 76.0
 const _LEDGE := Vector3(0.0, 0.35, -70.0)
-const _FALL_HURT := 4
-const _PRESS_HURT := 6
 ## Seconds a square that comes and goes is there, out of the whole turn.
 const _STAY := 3.4
 const _TURN := 5.6
@@ -26,60 +19,57 @@ const _ROLL_TURN := 7.5
 const _ROLL_FAR := 10.5
 const _ROLL_ROOM := 4.1
 
+var _top: StandardMaterial3D
+var _edge: StandardMaterial3D
 var _squares: Array[Dictionary] = []
 var _stamps: Array[Node3D] = []
 var _rolls: Array[Node3D] = []
 var _drums: Array[AnimatableBody3D] = []
+## The dashed squares that are never built, until the helper button is pressed.
+var _gaps: Array[Dictionary] = []
 var _down: Array[bool] = [false, false, false, false, false, false]
 
 
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		return
-	_gates = [Vector2i(-2, NOBODY), Vector2i(62, 0), Vector2i(146, NOBODY), Vector2i(230, NOBODY), Vector2i(304, 1)]
+func _init() -> void:
+	building = MAKER.HALL
 	_stock = [
 		{"kind": "healBarrel", "at": Vector3(24.5, 186.5, 0), "grab": 25, "track": 0, "level": 0},
 		{"kind": "gagBarrel", "at": Vector3(24.5, 193.5, 0), "grab": 5, "track": 4, "level": 3},
 		{"kind": "gagBarrel", "at": Vector3(18.5, 193.5, 0), "grab": 5, "track": 5, "level": 3},
 	]
-	_way_out = "hall out"
-	_use_painted_light()
-	_block(_PLAN)
-	_name_gates(_NAMES, _BACKS)
-	_letter("PLEASE TAKE A NUMBER", Vector3(14.5, 31, 2.0), Vector3(-1, 0, 0), Vector2(18, 1.2))
-	_shut_gates()
-	_draw_floor()
-	for index: int in 6:
-		_stamps.append(_part("Stamp%d" % (index + 1)))
-	for index: int in 2:
-		_rolls.append(_part("Roll%d" % (index + 1)))
-		_drums.append(_drum())
-	_place_barrels()
-	if trip == "hall in":
-		_lift("Gate0", _HIGH, false)
 
 
-func _physics_process(_delta: float) -> void:
-	if Engine.is_editor_hint() or get_parent() == null:
-		return
+func _set_up() -> void:
+	match part:
+		0:
+			_letter("PLEASE TAKE A NUMBER", Vector3(14.5, 31, 2.0), Vector3(-1, 0, 0), Vector2(18, 1.2))
+		1:
+			_draw_floor()
+		2:
+			for index: int in 6:
+				_stamps.append(_part("Stamp%d" % (index + 1)))
+			for index: int in 2:
+				_rolls.append(_part("Roll%d" % (index + 1)))
+				_drums.append(_drum())
+
+
+func _run_room(_delta: float, toon: Node, body: CharacterBody3D, here: Vector3, free: bool) -> void:
 	var now := ToonNet.now()
-	_run_squares(now)
-	_run_press(now)
-	var body := get_parent().get_node_or_null("Player") as CharacterBody3D
-	var toon := get_parent().get_node_or_null("PlaygroundToon")
-	if body == null or toon == null:
-		return
-	var here := body.global_position
-	_run_gates(-here.z)
-	if _leaving or bool(toon.call("battle_busy")):
-		return
-	_shove(body)
-	_check_press(toon, here)
-	_check_barrels(toon, here)
-	if here.y < -5.0:
-		_climb_out(toon, body)
-	elif _door_at(_FRONT) == 0:
-		_go_through("Gate0", _HIGH, _way_out)
+	if part == 1:
+		_run_squares(now)
+		if free and here.y < -5.0:
+			_climb_out(toon, body)
+	elif part == 2:
+		_run_press(now)
+		if free:
+			_shove(body, here)
+			_check_press(toon, here)
+
+
+func shut(quiet: bool) -> void:
+	super(quiet)
+	for gap: Dictionary in _gaps:
+		_build(gap["drawn"], gap["at"])
 
 
 # The drafting room
@@ -89,7 +79,7 @@ func _physics_process(_delta: float) -> void:
 ## the same drawing. Now and then a step of the way comes and goes.
 func _draw_floor() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = _TRIPS.floor_seed("protobot_blueprint.tscn")
+	dice.seed = dice_seed
 	var kinds := PackedInt32Array()
 	kinds.resize(_COLS * _ROWS)
 	for walk: int in 2:
@@ -108,27 +98,34 @@ func _draw_floor() -> void:
 	for index: int in kinds.size():
 		if kinds[index] == 0 and dice.randf() < 0.22:
 			kinds[index] = 2
-	var top := _paint(_BUILT, false)
 	var drawing := _paint(_DRAWN, true)
-	var edge := StandardMaterial3D.new()
-	edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	edge.albedo_color = Color(0.13, 0.25, 0.4)
 	for index: int in kinds.size():
 		var at := Vector3((float(index % _COLS) - 3.0) * _SIDE, 0.0, -(_PIT_FROM + (float(index / _COLS) + 0.5) * _SIDE))
 		var dashes := _card(drawing, at + Vector3(0, -0.05, 0))
 		if kinds[index] == 0:
+			_gaps.append({"drawn": dashes, "at": at})
 			continue
-		var body := _wall(Vector3(_SIDE, 0.8, _SIDE), at + Vector3(0, -0.4, 0))
-		var slab := BoxMesh.new()
-		slab.size = Vector3(_SIDE - 0.1, 0.78, _SIDE - 0.1)
-		slab.material = edge
-		var block := MeshInstance3D.new()
-		block.mesh = slab
-		body.add_child(block)
-		var card := _card(top, Vector3(0, 0.41, 0), body)
-		dashes.visible = false
+		var body := _build(dashes, at)
 		if kinds[index] == 2:
-			_squares.append({"body": body, "drawn": dashes, "card": card, "late": dice.randf() * _TURN, "there": true})
+			_squares.append({"body": body, "drawn": dashes, "late": dice.randf() * _TURN, "there": true})
+
+
+func _build(dashes: Node3D, at: Vector3) -> StaticBody3D:
+	if _top == null:
+		_top = _paint(_BUILT, false)
+		_edge = StandardMaterial3D.new()
+		_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_edge.albedo_color = Color(0.13, 0.25, 0.4)
+	var body := _wall(Vector3(_SIDE, 0.8, _SIDE), at + Vector3(0, -0.4, 0))
+	var slab := BoxMesh.new()
+	slab.size = Vector3(_SIDE - 0.1, 0.78, _SIDE - 0.1)
+	slab.material = _edge
+	var block := MeshInstance3D.new()
+	block.mesh = slab
+	body.add_child(block)
+	_card(_top, Vector3(0, 0.41, 0), body)
+	dashes.visible = false
+	return body
 
 
 func _paint(texture: Texture2D, clear: bool) -> StandardMaterial3D:
@@ -156,10 +153,12 @@ func _card(paint: StandardMaterial3D, at: Vector3, on: Node3D = self) -> MeshIns
 ## A square shivers for a moment before it goes back to being a drawing.
 func _run_squares(now: float) -> void:
 	for square: Dictionary in _squares:
-		var clock := fposmod(now + float(square["late"]), _TURN)
-		var there := clock < _STAY
+		# In the second version they stay a shorter time and come back sooner.
+		var stay := _STAY if version == 0 else _STAY * 0.8
+		var clock := fposmod(now + float(square["late"]), _TURN if version == 0 else _TURN * 0.8) if not safe else 0.0
+		var there := clock < stay
 		var body: StaticBody3D = square["body"]
-		var warn := there and clock > _STAY - 1.0
+		var warn := there and clock > stay - 1.0
 		body.visible = there and (not warn or fposmod(clock * 6.0, 1.0) < 0.65)
 		(square["drawn"] as Node3D).visible = not body.visible
 		if there != bool(square["there"]):
@@ -169,10 +168,10 @@ func _run_squares(now: float) -> void:
 
 ## The floor of the pit is foam. It costs a little laff, never the last of it.
 func _climb_out(toon: Node, body: CharacterBody3D) -> void:
-	_hurt(toon, _FALL_HURT)
+	_hurt(toon, harm)
 	_sound(_THUD_SFX)
 	body.velocity = Vector3.ZERO
-	toon.call("visit_friend", _LEDGE, 0.0)
+	toon.call("visit_friend", to_global(_LEDGE), 0.0)
 
 
 # The print room
@@ -180,7 +179,9 @@ func _climb_out(toon: Node, body: CharacterBody3D) -> void:
 
 func _run_press(now: float) -> void:
 	for index: int in _stamps.size():
-		var clock := fposmod(now / _STAMP_TURN + float(index % 3) / 3.0 + float(index / 3) * 0.5, 1.0)
+		# The second version stamps a whole row at a time.
+		var late := float(index % 3) / 3.0 + float(index / 3) * 0.5 if version == 0 else float(index / 3) * 0.5
+		var clock := fposmod(now / _STAMP_TURN + late, 1.0) if not safe else 0.0
 		var high := 1.0
 		if clock > 0.5 and clock <= 0.58:
 			high = 1.0 - pow((clock - 0.5) / 0.08, 2.0)
@@ -191,21 +192,22 @@ func _run_press(now: float) -> void:
 		if _stamps[index] != null:
 			_stamps[index].position.z = high * 11.0
 		var landed := clock > 0.58 and clock <= 0.72
-		if landed and not _down[index] and _toon_north() > 150.0 and _toon_north() < 226.0:
+		if landed and not _down[index]:
 			_sound(_STAMP_SFX)
 		_down[index] = landed
 	for index: int in _rolls.size():
 		if _rolls[index] == null:
 			continue
-		var along := sin(now * TAU / _ROLL_TURN) * _ROLL_FAR * (1.0 if index == 0 else -1.0)
+		var along := sin(now * TAU / (_ROLL_TURN if version == 0 else _ROLL_TURN * 0.85)) * _ROLL_FAR * (1.0 if index == 0 or version == 1 else -1.0)
+		if safe:
+			along = _ROLL_FAR * 0.8
 		_rolls[index].position.y = 209.0 + along
 		_drums[index].position = Vector3(_rolls[index].position.x, 3.1, -_rolls[index].position.y)
 		_rolls[index].rotation = Vector3(-along / 3.0, 0.0, 0.0)
 
 
 ## A toon standing in the way of a roller is pushed along in front of it.
-func _shove(body: CharacterBody3D) -> void:
-	var at := body.global_position
+func _shove(body: CharacterBody3D, at: Vector3) -> void:
 	if at.y > 5.0:
 		return
 	for roll: Node3D in _rolls:
@@ -213,7 +215,7 @@ func _shove(body: CharacterBody3D) -> void:
 			continue
 		var gap := -at.z - roll.position.y
 		if absf(gap) < _ROLL_ROOM:
-			body.global_position.z = -(roll.position.y + (_ROLL_ROOM if gap >= 0.0 else -_ROLL_ROOM))
+			body.global_position.z += -(roll.position.y + (_ROLL_ROOM if gap >= 0.0 else -_ROLL_ROOM)) - at.z
 
 
 ## A roller is solid, so nobody walks through it and the camera stays out of it.
@@ -235,13 +237,13 @@ func _drum() -> AnimatableBody3D:
 
 func _check_press(toon: Node, here: Vector3) -> void:
 	var north := -here.z
-	if north < 150.0 or north > 226.0:
+	if safe:
 		return
 	for stamp: Node3D in _stamps:
 		if stamp != null and stamp.position.z < 4.5 and absf(here.x - stamp.position.x) < 4.0 and absf(north - stamp.position.y) < 4.0:
-			_hurt(toon, _PRESS_HURT)
+			_hurt(toon, harm)
 			return
 	for roll: Node3D in _rolls:
 		if roll != null and here.y < 5.0 and absf(here.x - roll.position.x) < 6.6 and absf(north - roll.position.y) < 4.6:
-			_hurt(toon, _PRESS_HURT)
+			_hurt(toon, harm)
 			return

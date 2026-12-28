@@ -84,7 +84,7 @@ const _TASK_KINDS: PackedStringArray = [
 const _KIND_NAMES: PackedStringArray = [
 	"Defeat cogs", "Ride the trolley", "Recover an item", "Visit someone",
 	"Choose a gag track", "Make a friend", "Use the phone",
-	"Defeat a cog building", "Go through the Sellbot Factory",
+	"Defeat a cog building", "Go through a Sellbot Factory",
 	"Defeat the Factory Foreman", "Go through a Cashbot Mint",
 	"Defeat a Mint Supervisor", "Defeat Skelecogs", "Deliver gags",
 	"Defeat the Vice President", "Defeat the Chief Financial Officer",
@@ -152,11 +152,15 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In Chip 'n Dale's Acorn Acres", "hood": 6000, "zone": 0},
 	{"where": "In Goofy Speedway", "hood": 8000, "zone": 0},
 	{"where": "In Sellbot HQ", "hood": 11000, "zone": 0},
-	{"where": "In the Sellbot Factory", "hood": 0, "zone": 11500},
+	{"where": "In the Oil Factory", "hood": 0, "zone": 11500},
+	{"where": "In the Gear Factory", "hood": 0, "zone": 11600},
+	{"where": "In the Wire Factory", "hood": 0, "zone": 11700},
+	{"where": "In the Body Factory", "hood": 0, "zone": 11800},
 	{"where": "In Cashbot HQ", "hood": 12000, "zone": 0},
 	{"where": "In the Coin Mint", "hood": 12500, "zone": 0},
 	{"where": "In the Dollar Mint", "hood": 12600, "zone": 0},
 	{"where": "In the Bullion Mint", "hood": 12700, "zone": 0},
+	{"where": "In the Gemstone Mint", "hood": 12800, "zone": 0},
 	{"where": "In Lawbot HQ", "hood": 13000, "zone": 0},
 	{"where": "In the Lawbot A Office", "hood": 0, "zone": 13300},
 	{"where": "In the Lawbot B Office", "hood": 0, "zone": 13400},
@@ -167,6 +171,7 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In the Front Two", "hood": 0, "zone": 10500},
 	{"where": "In the Middle Four", "hood": 0, "zone": 10600},
 	{"where": "In the Back Eight", "hood": 0, "zone": 10700},
+	{"where": "In Side Six", "hood": 0, "zone": 10800},
 ]
 const _TIPS := {
 	"kind": "What the toon has to do. This is the objective, such as defeating cogs, visiting an NPC, or clearing a factory.",

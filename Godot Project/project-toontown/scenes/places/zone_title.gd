@@ -130,10 +130,14 @@ const _PLACE: Dictionary = {
 	10500: "The Front Two",
 	10600: "The Middle Four",
 	10700: "The Back Eight",
+	10800: "Side Six",
 	11000: "Sellbot HQ Courtyard",
 	11100: "Sellbot HQ Lobby",
-	11200: "Sellbot Factory",
-	11500: "Sellbot Factory",
+	11200: "Sellbot Factories",
+	11500: "Oil Factory",
+	11600: "Gear Factory",
+	11700: "Wire Factory",
+	11800: "Body Factory",
 	12000: "Cashbot Train Yard",
 	12100: "Cashbot HQ Lobby",
 	13000: "Lawbot HQ Courtyard",
@@ -206,6 +210,8 @@ static func _zone(scene_path: String) -> int:
 		return preload("res://scenes/cog_hq/office_run.gd").zone()
 	if scene_path.ends_with("bossbot_course.tscn"):
 		return preload("res://scenes/cog_hq/course_run.gd").zone()
+	if scene_path.ends_with("sellbot_factory.tscn"):
+		return preload("res://scenes/cog_hq/factory_elevator.gd").zone()
 	if _ZONE.has(scene_path):
 		return int(_ZONE[scene_path])
 	var linked := _LINKS.zone_for_scene(scene_path)

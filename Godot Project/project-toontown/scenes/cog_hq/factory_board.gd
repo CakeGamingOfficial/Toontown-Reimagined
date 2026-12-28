@@ -125,6 +125,8 @@ func act(peer: int, action: String, payload: Dictionary) -> void:
 		_goons(peer, payload)
 	elif action == "goon":
 		_goon_dead(peer, int(payload.get("id", 0)))
+	elif action == "mark":
+		_mark(peer, String(payload.get("key", "")), payload.get("value", true))
 	elif action == "switch":
 		_switch(peer, int(payload.get("kind", 0)), int(payload.get("id", 0)), bool(payload.get("on", false)))
 
@@ -339,6 +341,17 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 	_publish_world(trip)
 
 
+## What the group has done in a room that is not from the original.
+func _mark(peer: int, key: String, value: Variant) -> void:
+	var info := _owned(peer)
+	if info.is_empty() or not key.begins_with("room:"):
+		return
+	var marks: Dictionary = info.get("marks", {})
+	marks[key] = value
+	info["marks"] = marks
+	_publish_world(int(_peer.get(peer, 0)))
+
+
 ## A helper button stays down for the whole trip, and remembers who pressed it first.
 func _help(peer: int, info: Dictionary, ent_id: int, on: bool) -> void:
 	var rows: Array = info.get("switches", [])
@@ -404,7 +417,7 @@ func _tick(car: Dictionary, delta: float, into: bool) -> void:
 
 
 func _open_trip(district: int, entrance: int, peers: Array, asked: int = -1) -> int:
-	var layout := asked if _MAKER.is_layout(asked) else _MAKER.pick()
+	var layout := asked if _MAKER.is_layout(asked) else _MAKER.pick(entrance)
 	var trip := _next
 	_next += 1
 	var riders: Array = []
@@ -616,6 +629,7 @@ func _publish_world(trip: int) -> void:
 		"goons": info.get("goons", []),
 		"dead": info.get("dead", []),
 		"switches": info.get("switches", []),
+		"marks": info.get("marks", {}),
 		"entrance": int(info.get("entrance", 0)),
 	})
 
@@ -631,6 +645,11 @@ func _publish_self(peer: int, trip: int) -> void:
 
 func _car_key(district: int, entrance: int) -> String:
 	return "factory-car:%d:%d" % [district, entrance]
+
+
+## Which of the four Factories a group is in.
+func kind_at(slug: String) -> int:
+	return _MAKER.kind_of(int((_trips.get(_number(slug), {}) as Dictionary).get("layout", 0)))
 
 
 func _slug(trip: int) -> String:
@@ -743,7 +762,7 @@ func _made_rows(specs: Array, layout: int, toons: int) -> Array:
 				"parent": int(_MAKER.NEW_ROWS[row]["node"]), "pos": [(index - 1) * 6.0, 0.0, 0.0], "h": 0.0,
 				"behavior": "stand", "path": 0, "level": int(levels[index]), "skeleton": 0, "cell": row, "boss": 0,
 			})
-	return _SCALE.fit_rows(kept, toons)
+	return _SCALE.fit_rows(_MAKER.toughen(kept, layout), toons)
 
 
 func _suit(by_code: Dictionary, level: int, skeleton: bool) -> Dictionary:

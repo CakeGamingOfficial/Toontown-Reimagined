@@ -5,6 +5,8 @@ extends Node
 ## the server. A battle blocker is the lock a row of Cogs keeps shut. It never stops a toon.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
+const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _DOOR := preload("res://scenes/cog_hq/cog_door.gd")
 const _GAME := preload("res://scenes/cog_hq/course_game.gd")
@@ -67,6 +69,7 @@ func _ready() -> void:
 				_add(piece, piece_index, item)
 		if bool(plan["pieces"][piece_index].get("guarded", false)):
 			_guard(piece_index)
+	_help_buttons(host)
 	# Everyone on the course gets the same hedges. A course is made from its number.
 	seed(hash([_RUN.course, _RUN.layout, _RUN.floor]))
 	_prepare_mazes(host)
@@ -87,6 +90,25 @@ func _ready() -> void:
 	_clock_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_clock.add_child(_clock_number)
+
+
+## A helper button past each new room that has hazards.
+func _help_buttons(host: Node) -> void:
+	var help := _HELP.new()
+	help.name = "HelpButtons"
+	help.hazards = self
+	add_child(help)
+	var pieces: Array[Node3D] = host.get_node("CourseFloor").get("_pieces")
+	for index: int in pieces.size() - 1:
+		var id := int(pieces[index].get_meta("room", 0))
+		if _NEW.is_new(id) and bool(_NEW.facts(id).get("HAZARD", false)):
+			help.add(str(id), _NEW.facts(id)["HELP"], pieces[index], pieces[index + 1])
+
+
+## A helper button: nothing in that room can hurt a Toon again on this floor.
+func shut_room(id: String, quiet: bool) -> void:
+	for own: Node in get_parent().find_children("Room" + id, "", true, false):
+		own.call("shut", quiet)
 
 
 func _physics_process(delta: float) -> void:

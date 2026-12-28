@@ -17,6 +17,9 @@ const ROOMS: Array[Dictionary] = [
 	{"id": "east_catwalk", "back": 12.0, "side": 0.0, "done": "%s shut off the Goons!"},
 	{"id": "west_catwalk", "back": 12.0, "side": 0.0, "done": "%s shut off the Goons!"},
 	{"id": "warehouse", "back": 40.0, "side": -4.0, "done": "%s shut off the Goons and stompers!"},
+	{"id": "pump", "back": 10.0, "side": 0.0, "done": "%s shut off the steam!"},
+	{"id": "climb", "back": 9.0, "side": 0.0, "done": "%s put a ramp up to the door!"},
+	{"id": "live", "back": 6.0, "side": 0.0, "done": "%s shut off the power!"},
 ]
 ## The walkway that comes up in a room with a pit, by the ledges it joins, in the
 ## map's coordinates.

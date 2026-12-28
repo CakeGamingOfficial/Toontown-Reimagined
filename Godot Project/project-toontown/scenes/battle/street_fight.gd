@@ -35,6 +35,7 @@ const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _FACTORY := preload("res://scenes/cog_hq/factory_props.gd")
+const _FACTORY_RIDE := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 ## The bonus for the last Cog in each D.A. office, A to D.
 const _OFFICE_NOTICES: PackedInt32Array = [75, 150, 225, 300]
@@ -1496,7 +1497,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		# Mint supervisor is the Mint. Their own defeat still counts as a Cog.
 		if facility and place >= 13300 and place <= 13600 and place % 100 == 0:
 			tasks.note_office(place, helpers)
-		elif facility and place >= 10500 and place <= 10700 and place % 100 == 0:
+		elif facility and place >= 10500 and place <= 10800 and place % 100 == 0:
 			tasks.note_course(place, helpers)
 
 
@@ -2939,7 +2940,7 @@ func promotion_due() -> Array[int]:
 		if not paid:
 			for cog: Dictionary in spoils:
 				levels.append({"level": int(cog.get("level", 1)), "v2": bool(cog.get("v2", false))})
-		terms = DisguisePage.factory_terms(levels)
+		terms = DisguisePage.factory_terms(levels, _FACTORY_RIDE.kind())
 	elif not spoils.is_empty() and _TRIPS.kind_of(String(_fight.get("slug", ""))) == "mint":
 		var which := int(_fight.get("mint", 0))
 		if _mint_key != "mint:%s" % _fight.get("id", 0):
@@ -2968,16 +2969,16 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != win_key:
 			_factory_key = win_key
 			leaving = true
-			var part_line := DisguisePage.grant_factory(_FACTORY.collect())
+			var part_line := DisguisePage.grant_factory(_FACTORY.collect(), _FACTORY_RIDE.kind())
 			if tasks != null:
 				var helpers := _other_laff(fight)
 				# SellbotFactoryInt. A Sellbot HQ task still matches, because
-				# 11500 belongs to hood 11000. An interior task does not match
+				# 11500 to 11800 belong to hood 11000. An interior task does not match
 				# the courtyard.
-				tasks.note_factory(11500, helpers)
-				tasks.note_foreman(11500, helpers)
+				tasks.note_factory(_FACTORY_RIDE.zone(), helpers)
+				tasks.note_foreman(_FACTORY_RIDE.zone(), helpers)
 				if part_line.contains("recovered"):
-					tasks.note_part(11500, helpers)
+					tasks.note_part(_FACTORY_RIDE.zone(), helpers)
 	if bool(fight.get("office_won", false)):
 		var office_key := "office:%s" % fight.get("id", 0)
 		if _factory_key != office_key:

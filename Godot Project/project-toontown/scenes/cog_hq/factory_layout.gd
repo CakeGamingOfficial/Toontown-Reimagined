@@ -8,6 +8,7 @@ const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
 const _PIECES := preload("res://scenes/cog_hq/factory_pieces.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 
 const META := "made_factory"
@@ -32,12 +33,37 @@ static func place(map: Node3D) -> void:
 	if Engine.is_editor_hint() or host == null or host.scene_file_path.get_file() != "sellbot_factory.tscn":
 		return
 	if int(_ELEVATOR.layout) < 0:
-		_ELEVATOR.layout = _MAKER.pick()
+		_ELEVATOR.layout = _MAKER.pick(int(_ELEVATOR.entrance))
 	var made := _MAKER.make(int(_ELEVATOR.layout))
 	if made.is_empty():
 		return
 	_build(map, made)
+	_tint(map, _MAKER.TINTS[_MAKER.kind_of(int(made["number"]))])
 	host.set_meta(META, made)
+
+
+## Each Factory has its own color of light. The new rooms bring their own.
+static func _tint(node: Node, tint: Color, done: Dictionary = {}) -> void:
+	if tint == Color.WHITE:
+		return
+	for child: Node in node.get_children():
+		if String(child.name).begins_with("NewRoom") or String(child.name).begins_with("HelperSign"):
+			continue
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+			var mesh := child as MeshInstance3D
+			for index: int in mesh.mesh.get_surface_count():
+				var paint := mesh.get_active_material(index) as BaseMaterial3D
+				if paint == null:
+					continue
+				if not done.has(paint):
+					var fresh := paint.duplicate() as BaseMaterial3D
+					fresh.albedo_color = Color(paint.albedo_color.r * tint.r, paint.albedo_color.g * tint.g, paint.albedo_color.b * tint.b, paint.albedo_color.a)
+					done[paint] = fresh
+				if mesh.material_override != null:
+					mesh.material_override = done[paint]
+				else:
+					mesh.set_surface_override_material(index, done[paint])
+		_tint(child, tint, done)
 
 
 static func made_in(host: Node) -> Dictionary:
@@ -55,6 +81,7 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 	var pieces: Array = made["pieces"]
 	var last := pieces.size() - 1
 	var helper := _HELPERS.template(map)
+	_add_new_rooms(zones, holder, pieces)
 	# Copies come off the map before any room is cut or moved.
 	var used: Dictionary[int, bool] = {}
 	for index in pieces.size():
@@ -105,7 +132,11 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 		helper.free()
 	_swap_other_silo(zones, silo)
 	for row: int in _MAKER.NEW_ROWS:
-		_stand_row(zones, _MAKER.NEW_ROWS[row])
+		var spec: Dictionary = _MAKER.NEW_ROWS[row]
+		if zones.has(int(spec["zone"])):
+			_stand_row(zones[int(spec["zone"])], int(spec["node"]), spec["at"], String(spec["way"]))
+	for piece: Dictionary in pieces:
+		_move_rows(zones, piece)
 	_drop_buttons(map)
 	for number in zones:
 		if number < COPY and not used.has(number):
@@ -115,6 +146,22 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 		doors[index]["zone"] = _DOOR_ZONE + index
 		doors[index]["id"] = FIRST_DOOR + index
 		_stand_door(holder, doors[index])
+
+
+## A room that was never in the map gets a zone of its own to stand in.
+static func _add_new_rooms(zones: Dictionary[int, Node3D], holder: Node3D, pieces: Array) -> void:
+	for piece: Dictionary in pieces:
+		var room: Dictionary = _PIECES.ROOMS[piece["id"]]
+		if not room.has("new"):
+			continue
+		var zone := Node3D.new()
+		zone.name = "ZONE%d" % int(room["zones"][0])
+		zone.transform = _PIECES.in_map(holder).affine_inverse()
+		holder.add_child(zone)
+		zones[int(room["zones"][0])] = zone
+		var made := _NEW.make(int(room["new"]), int(piece.get("version", 0)))
+		made.name = "NewRoom%d" % int(room["new"])
+		zone.add_child(made)
 
 
 static func _copy(zones: Dictionary[int, Node3D], holder: Node3D, number: int, named: int) -> void:
@@ -178,14 +225,23 @@ static func _swap_other_silo(zones: Dictionary[int, Node3D], silo: Dictionary) -
 		zone.add_child(_PIECES.shuttered(where))
 
 
-static func _stand_row(zones: Dictionary[int, Node3D], row: Dictionary) -> void:
-	var zone: Node3D = zones.get(int(row["zone"]))
-	if zone == null:
-		return
+## The rows of a second version have other places.
+static func _move_rows(zones: Dictionary[int, Node3D], piece: Dictionary) -> void:
+	var posts := _VERSIONS.posts(piece)
+	for node: int in posts:
+		for number: int in piece["zones"]:
+			var old := zones[number].find_child("nodepath-%d" % node, true, false)
+			if old == null:
+				continue
+			old.name = "moved-%d" % node
+			_stand_row(zones[number], node, posts[node][0], String(posts[node][1]))
+			break
+
+
+static func _stand_row(zone: Node3D, node: int, at: Vector3, way: String) -> void:
 	var marker := Node3D.new()
-	marker.name = "nodepath-%d" % int(row["node"])
-	var at: Vector3 = row["at"]
-	var where := _PIECES.doorway([at.x, at.y, at.z, String(row["way"])])
+	marker.name = "nodepath-%d" % node
+	var where := _PIECES.doorway([at.x, at.y, at.z, way])
 	# The map's markers have Z up, and look along Y.
 	where.basis = where.basis * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -PI * 0.5)
 	marker.transform = _original(zone).affine_inverse() * where

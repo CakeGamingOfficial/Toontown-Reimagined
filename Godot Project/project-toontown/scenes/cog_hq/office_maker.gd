@@ -7,6 +7,8 @@ extends RefCounted
 ##
 ## office_parts.json comes from Claude outputs/facility-overhaul/tools/office_parts.py.txt.
 
+const _VERSIONS := preload("res://scenes/cog_hq/office_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _BOOK := "res://assets/cog_hq/offices/offices.json"
 const _PARTS := "res://assets/cog_hq/offices/office_parts.json"
 
@@ -33,6 +35,8 @@ const _OWN: Array[Array] = [[5, 6, 100], [3, 7, 12], [11, 103], [9, 101, 102]]
 const _LASERS: Array[int] = [8, 10]
 const _OWN_MIN := 2
 const _HALLS: Array[String] = ["h0", "h1"]
+## Where each hallway lets a Toon out. The parts file has the other end.
+const _HALL_OUT: Dictionary[String, Vector3] = {"h0": Vector3(-14.8607, 0.0, -37.5), "h1": Vector3(14.7392, 0.0, -37.5)}
 
 ## Where a row stands when an obstacle room needs one: the middle of it, the step from
 ## one Cog to the next, and the way it is turned. Always across the way out.
@@ -88,6 +92,8 @@ static func floors(office: int, layout: int) -> Array[Dictionary]:
 static func book() -> Dictionary:
 	if _book.is_empty():
 		_book = _read(_BOOK)
+		for id: int in _own_rooms():
+			_book["rooms"][str(id)] = {"file": "", "spawn": 0, "cogs": [], "entities": []}
 	return _book
 
 
@@ -102,6 +108,8 @@ static func _original(office: int, layout: int) -> Array[Dictionary]:
 static func _make(office: int, layout: int) -> Array[Dictionary]:
 	if _parts.is_empty():
 		_parts = _read(_PARTS)
+		for id: int in _own_rooms():
+			_take_in(id)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = layout * 7 + office
 	for attempt: int in _TRIES:
@@ -116,15 +124,49 @@ static func _make(office: int, layout: int) -> Array[Dictionary]:
 				break
 			run.append(_furnish(dice, office, placed, with_rows))
 		if run.size() == lines.size():
+			_VERSIONS.choose(office, layout, run)
 			return run
 	return []
+
+
+## The new rooms, one for each office.
+static func _own_rooms() -> Array[int]:
+	var found: Array[int] = []
+	for office: int in FLOORS.size():
+		found.append(_own_room(office))
+	return found
+
+
+static func _own_room(office: int) -> int:
+	return _NEW.SIGNATURE[13300 + office * 100]
+
+
+## Joins a new room to both hallways, the way the parts file has the old ones.
+static func _take_in(id: int) -> void:
+	var facts := _NEW.facts(id)
+	var way_in: Transform3D = facts["WAY_IN"]
+	var way_out: Transform3D = facts["WAY_OUT"]
+	for hall: String in _HALLS:
+		var door: Array = _parts["doors"][hall]
+		_parts["joins"]["%s>%d" % [hall, id]] = _row(Transform3D(Basis.IDENTITY, _HALL_OUT[hall]) * way_in.affine_inverse())
+		_parts["joins"]["%d>%s" % [id, hall]] = _row(way_out * Transform3D(Basis.IDENTITY, -Vector3(door[0], door[1], door[2])))
+	_parts["rooms"][str(id)] = {"shape": str(id), "space": facts["SPACE"]}
+
+
+static func _fights_in(room: int, with_rows: Array[int]) -> bool:
+	return _BATTLES.has(room) or with_rows.has(room) or _NEW.rows(room) > 0
 
 
 ## The rooms of each floor in walking order. [] if this roll breaks a rule.
 static func _line_up(dice: RandomNumberGenerator, office: int, with_rows: Array[int]) -> Array[Array]:
 	var stops := FLOORS[office]
 	# Each elevator room is a battle too. The Clerk is not one of the nine.
-	var extra := FIGHTS - 4 - 2 - (stops - 1)
+	var own_room := _own_room(office)
+	var battles := _BATTLES.duplicate()
+	var extra := FIGHTS - 4 - 2 - (stops - 1) - _NEW.rows(own_room)
+	while extra < 0:
+		battles.remove_at(dice.randi_range(1, battles.size() - 1))
+		extra += 1
 	var total := dice.randi_range(ROOMS_MIN, ROOMS_MAX) - stops
 	var pool: Array[int] = []
 	for own: Array in _OWN:
@@ -135,12 +177,13 @@ static func _line_up(dice: RandomNumberGenerator, office: int, with_rows: Array[
 		if with_rows.size() < extra and _ROWS.has(room):
 			with_rows.append(room)
 	var middle: Array[int] = []
-	middle.append_array(_BATTLES)
+	middle.append_array(battles)
+	middle.append(own_room)
 	middle.append_array(with_rows)
 	for room: int in pool:
 		if middle.size() < total and not middle.has(room):
 			middle.append(room)
-	var own_rooms := 0
+	var own_rooms := 1
 	for room: int in middle:
 		own_rooms += int((_OWN[office] as Array).has(room))
 	if middle.size() != total or own_rooms < _OWN_MIN or total < stops * 2:
@@ -168,7 +211,7 @@ static func _flows(line: Array[int], with_rows: Array[int]) -> bool:
 		var room := line[index]
 		if _shape(room) == _shape(line[index - 1]):
 			return false
-		fights.append(_BATTLES.has(room) or with_rows.has(room) or room == _ELEVATOR or room == _CLERK)
+		fights.append(_fights_in(room, with_rows) or room == _ELEVATOR or room == _CLERK)
 		var last := fights.size() - 1
 		if last >= 2 and fights[last] == fights[last - 1] and fights[last] == fights[last - 2]:
 			return false
@@ -279,9 +322,9 @@ static func _furnish(dice: RandomNumberGenerator, office: int, placed: Array[Dic
 		var room := int(id)
 		var cogs := _cogs(dice, office, room, index, with_rows.has(room))
 		pieces.append({"kind": "room", "room": room, "mat": mat, "cogs": cogs})
-		if _BATTLES.has(room) or with_rows.has(room):
+		if _fights_in(room, with_rows):
 			# The Boiler Room is the Mint's, down to the crates, so it gets the same changes.
-			locks.append({"piece": index, "id": 2 if room == _BOILER else -1, "rows": 4 if room == _BOILER else 1})
+			locks.append({"piece": index, "id": 2 if room == _BOILER else -1, "rows": 4 if room == _BOILER else maxi(_NEW.rows(room), 1)})
 	return {"pieces": pieces, "locks": locks, "hazard": HAZARDS[office]}
 
 
@@ -289,6 +332,9 @@ static func _cogs(dice: RandomNumberGenerator, office: int, room: int, piece: in
 	var cogs: Array[Dictionary] = []
 	for spec: Dictionary in book()["rooms"][str(room)]["cogs"]:
 		cogs.append(spec.duplicate())
+	if _NEW.rows(room) > 0:
+		# The second version moves these later.
+		cogs.append_array((load(_NEW.path(room)) as GDScript).call("cogs", 0))
 	if with_row:
 		var row: Array = _ROWS[room]
 		for index: int in 4:
@@ -303,6 +349,13 @@ static func _cogs(dice: RandomNumberGenerator, office: int, room: int, piece: in
 		else:
 			cog["level"] = levels[3] if room == _CLERK else dice.randi_range(levels[0], levels[1])
 	return cogs
+
+
+static func _row(at: Transform3D) -> Array:
+	var x := at.basis.x
+	var y := at.basis.y
+	var z := at.basis.z
+	return [x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z, at.origin.x, at.origin.y, at.origin.z]
 
 
 static func _frame(row: Array) -> Transform3D:

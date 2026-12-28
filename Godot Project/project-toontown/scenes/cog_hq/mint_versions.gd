@@ -5,6 +5,9 @@ extends RefCounted
 ## barrel stands where are not. The floor's number picks the versions, so everyone in
 ## the group gets the same ones. The original floors never have one.
 
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
+const _BATTLES: PackedStringArray = ["2", "4", "6", "9", "12", "15"]
+
 ## Goons walk these points in their room, across and along.
 const _ROOMS: Dictionary[String, Dictionary] = {
 	# The stomper hangs at the top and then drops, and the gear turns the other way.
@@ -105,9 +108,22 @@ const _ROOMS: Dictionary[String, Dictionary] = {
 
 ## Marks each hazard room with its version, 0 or 1, and sends the Goons of a second
 ## version on their other rounds.
+## The version of each battle room. mint_redesign.gd has what is different in them.
+static func of_battles(mint: int, number: int) -> Dictionary[String, int]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = number * 4099 + mint + 50
+	var found: Dictionary[String, int] = {}
+	for id: String in _BATTLES:
+		found[id] = dice.randi_range(0, 1)
+	return found
+
+
 static func choose(mint: int, number: int, floor: Dictionary) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number * 4099 + mint
+	for piece: Dictionary in floor["pieces"]:
+		if String(piece["kind"]) == "room" and _NEW.is_new(int(piece["id"])):
+			piece["version"] = dice.randi_range(0, 1)
 	for id: String in _ROOMS:
 		var version := dice.randi_range(0, 1)
 		for piece: Dictionary in floor["pieces"]:
@@ -138,14 +154,14 @@ static func _at(piece: Dictionary) -> Transform3D:
 
 ## What is different about each hazard of this room, by its name.
 static func changes(piece: Dictionary) -> Dictionary:
-	if int(piece.get("version", 0)) != 1:
+	if int(piece.get("version", 0)) != 1 or not _ROOMS.has(str(int(piece["id"]))):
 		return {}
 	return (_ROOMS[str(int(piece["id"]))] as Dictionary).get("things", {})
 
 
 ## Trades the places of a second version's barrels.
 static func swap_barrels(piece: Dictionary, found: Dictionary) -> void:
-	if int(piece.get("version", 0)) != 1:
+	if int(piece.get("version", 0)) != 1 or not _ROOMS.has(str(int(piece["id"]))):
 		return
 	for pair: Array in (_ROOMS[str(int(piece["id"]))] as Dictionary).get("swap", []):
 		var one := found.get(pair[0]) as Node3D

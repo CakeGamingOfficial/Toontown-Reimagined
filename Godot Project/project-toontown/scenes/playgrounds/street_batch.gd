@@ -270,6 +270,9 @@ const _MOVING: PackedStringArray = ["stomper-", "lift-", "crate-", "goon-", "gag
 
 
 static func _skip_room_piece(node: Node) -> bool:
+	# A new facility room is already folded, and brings its own solids.
+	if node.has_meta("own_solid"):
+		return true
 	var node_name := String(node.name)
 	for start in _MOVING:
 		if node_name.begins_with(start):

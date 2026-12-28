@@ -11,6 +11,7 @@ extends RefCounted
 
 const _PIECES := preload("res://scenes/cog_hq/factory_pieces.gd")
 const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _PARTS := "res://assets/cog_hq/sellbot_factory_parts.json"
 
 ## Number 0 is the original map.
@@ -18,6 +19,22 @@ const ORIGINAL := 0
 const _LAST_MADE := 1000000000
 ## Off puts every new trip back on the original map, to compare the two.
 const USE_MADE_FLOORS := true
+
+## The four Factories, easiest first. Which one a number makes is part of the number, so
+## whoever has the number knows it. A Factory's door in the yard has the same place in
+## the list.
+const TITLES: Array[String] = ["Oil Factory", "Gear Factory", "Wire Factory", "Body Factory"]
+const _KIND := 2 * _LAST_MADE
+## The rooms each Factory always has, and the levels of its Cogs. The rows of the Oil
+## Factory keep the levels they have on the map.
+const _OWN_BATTLES: Array[Array] = [["oil", "boiler", "pipe"], ["gear"], ["duct"], ["warehouse", "racks"]]
+const _OWN_OBSTACLES: Array[String] = ["pump", "climb", "live", "paint"]
+const _LEVELS: Array[Array] = [[], [5, 6], [6, 7], [7, 8]]
+const _FOREMAN: Array[Array] = [[9, 6], [10, 6], [10, 7], [10, 8]]
+## The least Laff a hazard takes in each one.
+const HARM: Array[int] = [0, 5, 6, 8]
+## What the walls and floors are tinted.
+const TINTS: Array[Color] = [Color.WHITE, Color(1.16, 0.93, 0.78), Color(0.74, 0.84, 1.08), Color(0.98, 1.06, 0.94)]
 
 const FIGHTS := 9
 const BATTLES := 6
@@ -32,7 +49,7 @@ const _SUPPLIED: Array[String] = ["stompers", "lava"]
 ## The Cog rows in each room. The big rooms can hold a second one.
 const _ROWS := {
 	"lobby": [0], "boiler": [1], "pipe": [2, 3], "oil": [4], "gear": [5], "duct": [6],
-	"warehouse": [8], "west_silo": [9], "east_silo": [10], "lookout": [11],
+	"warehouse": [8], "west_silo": [9], "east_silo": [10], "lookout": [11], "racks": [14],
 }
 const _SECOND_ROW := {"lobby": 12, "warehouse": 13}
 const FOREMAN_ROW := 7
@@ -41,7 +58,8 @@ const FOREMAN_ROW := 7
 const NEW_ROWS := {
 	11: {"node": 90011, "zone": 23, "at": Vector3(2.0, 58.7, -391.0), "way": "e", "levels": [5, 4, 5]},
 	12: {"node": 90012, "zone": 4, "at": Vector3(-14.0, 3.738, -131.0), "way": "e", "levels": [4, 5, 4]},
-	13: {"node": 90013, "zone": 24, "at": Vector3(46.0, 43.738, -538.0), "way": "w", "levels": [5, 6, 5]},
+	14: {"node": 90014, "zone": 603, "at": Vector3(0.0, 0.0, -84.0), "way": "s", "levels": [7, 8, 7]},
+	13: {"node": 90013, "zone": 24, "at": Vector3(61.0, 43.738, -536.5), "way": "w", "levels": [5, 6, 5]},
 }
 
 ## The hallways, and whether each can be walked the other way round.
@@ -60,22 +78,74 @@ const _TOUCH := 1.0
 static var _boxes: Dictionary = {}
 
 
-static func pick() -> int:
-	return randi_range(1, _LAST_MADE) if USE_MADE_FLOORS else ORIGINAL
+## A number for one of the four Factories.
+static func pick(kind: int = 0) -> int:
+	if not USE_MADE_FLOORS and kind <= 0:
+		return ORIGINAL
+	return number_for(kind, randi_range(1, _LAST_MADE))
+
+
+static func number_for(kind: int, small: int) -> int:
+	return clampi(kind, 0, TITLES.size() - 1) * _KIND + small
+
+
+static func kind_of(number: int) -> int:
+	return clampi(number / _KIND, 0, TITLES.size() - 1) if number > 0 else 0
 
 
 static func is_layout(number: int) -> bool:
-	return number >= ORIGINAL and number <= _LAST_MADE
+	if number == ORIGINAL:
+		return true
+	return number > 0 and number < TITLES.size() * _KIND and number % _KIND >= 1 and number % _KIND <= _LAST_MADE
+
+
+## Puts the levels of a harder Factory on its Cogs, and fills each row up to four.
+static func toughen(specs: Array, number: int) -> Array:
+	var kind := kind_of(number)
+	if kind == 0:
+		return specs
+	var made: Array = []
+	var rows_of: Dictionary[int, int] = {}
+	for item: Dictionary in specs:
+		var spec := item.duplicate()
+		var cell := int(spec.get("cell", 0))
+		if cell == FOREMAN_ROW:
+			spec["level"] = _FOREMAN[kind][0 if int(spec.get("boss", 0)) == 1 else 1]
+		else:
+			spec["level"] = randi_range(_LEVELS[kind][0], _LEVELS[kind][1])
+		rows_of[cell] = rows_of.get(cell, 0) + 1
+		made.append(spec)
+	for cell: int in rows_of:
+		var last: Dictionary = made.filter(func(spec: Dictionary) -> bool: return int(spec.get("cell", 0)) == cell)[-1]
+		if rows_of[cell] >= 4:
+			continue
+		var extra := last.duplicate()
+		extra["path"] = 0
+		extra["behavior"] = "stand"
+		var line := made.filter(func(spec: Dictionary) -> bool: return int(spec.get("cell", 0)) == cell and int(spec.get("path", 0)) == 0)
+		# The fourth one guards the middle of the room. The others walk around it.
+		extra["pos"] = [6.0 * line.size(), 0.0, 0.0]
+		if line.size() == 3:
+			# A row that stands in line makes room for it.
+			for index: int in 3:
+				line[index]["pos"] = [(index - 1.5) * 6.0, 0.0, 0.0]
+			extra["pos"] = [9.0, 0.0, 0.0]
+		extra["level"] = randi_range(_LEVELS[kind][0], _LEVELS[kind][1])
+		made.append(extra)
+	return made
 
 
 ## The rooms in walking order with the Cog rows in each, from the entrance to the
 ## silo. This part needs no map, so the server can run it.
 static func line_up(number: int, attempt: int = 0) -> Array[Dictionary]:
 	var dice := _dice(number, attempt)
+	var kind := kind_of(number)
 	var singles := _shuffled(dice, _BATTLE_ROOMS)
+	var own: Array[String] = []
+	own.assign(_OWN_BATTLES[kind])
 	var battles: Array[String] = []
 	var doubled: Array[String] = []
-	if dice.randf() < 0.6:
+	if dice.randf() < 0.6 or own.has("pipe"):
 		# Two rows in the Pipe Room, one of the big rooms with two, and four more.
 		var big := "lobby" if dice.randf() < 0.5 else "warehouse"
 		singles.erase(big)
@@ -86,14 +156,21 @@ static func line_up(number: int, attempt: int = 0) -> Array[Dictionary]:
 			singles.erase(big)
 			battles.append(big)
 			doubled.append(big)
+	# Its own rooms first. Any of the others fill it up.
+	for id: String in own:
+		singles.erase(id)
+		if not battles.has(id):
+			battles.append(id)
 	battles.append_array(singles.slice(0, BATTLES - battles.size()))
 	battles = _shuffled(dice, battles)
 	var quiet: Array[String] = []
 	var supplied := _SUPPLIED[dice.randi_range(0, _SUPPLIED.size() - 1)]
 	var others := _shuffled(dice, _OBSTACLE_ROOMS)
 	others.erase(supplied)
+	others.erase(_OWN_OBSTACLES[kind])
 	quiet.append(supplied)
-	quiet.append_array(others.slice(0, OBSTACLES - 1))
+	quiet.append(_OWN_OBSTACLES[kind])
+	quiet.append_array(others.slice(0, OBSTACLES - 2))
 	quiet = _shuffled(dice, quiet)
 	var turns := _turns(dice)
 	var line: Array[Dictionary] = [{"id": _STARTS[dice.randi_range(0, 1)], "rows": []}]
@@ -278,10 +355,24 @@ static func _space(id: String, at: Transform3D) -> Array[AABB]:
 					own[0] = box if own.size() == 1 else own[0].merge(box)
 					own.append(box)
 				_boxes[key] = own
+		for key: String in _PIECES.ROOMS:
+			if (_PIECES.ROOMS[key] as Dictionary).has("new"):
+				_boxes[key] = _new_space(int(_PIECES.ROOMS[key]["new"]))
 	var found: Array[AABB] = []
 	for box: AABB in _boxes[id]:
 		found.append(at * box)
 	return found
+
+
+## The same for a room that says its own size.
+static func _new_space(id: int) -> Array[AABB]:
+	var own: Array[AABB] = [AABB()]
+	for row: Array in _NEW.facts(id)["SPACE"]:
+		var low := Vector3(row[0], row[1], row[2])
+		var box := AABB(low, Vector3(row[3], row[4], row[5]) - low).grow(-_TOUCH)
+		own[0] = box if own.size() == 1 else own[0].merge(box)
+		own.append(box)
+	return own
 
 
 ## The box around a placed room, for telling who is standing in it.
