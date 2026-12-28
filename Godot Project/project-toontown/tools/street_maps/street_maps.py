@@ -1,6 +1,6 @@
 """Draws the street map cards for the streets that never had one.
 
-    python street_maps.py <project folder> <output folder>
+    python street_maps.py <project folder> <output folder> [barnyard haywire pitchfork sleep hickory driftwood smore pancake]
 
 Needs Pillow. North on a card is -Z in the scene. SPAN is what each card covers:
 middle x, middle z and width, and _CORNER in scenes/quests/quest_map.gd must match.
@@ -9,7 +9,7 @@ import json,math,os,random,sys
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 ROOT,OUT=sys.argv[1],sys.argv[2]; HERE=os.path.dirname(os.path.abspath(__file__))
 SIZE,SS=1024,3; N=SIZE*SS
-SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640)}
+SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380)}
 LEAN=.42  # how far a roof stands above its walls, for each unit of height
 FARM=ROOT+'/assets/neighborhoods/funny_farm/'
 FONT=ROOT+'/assets/toons/fonts/ImpressBT.ttf'
@@ -200,5 +200,201 @@ def sleep():
     q=[(-144+17*math.cos(i*math.pi/10),-42+17*math.sin(i*math.pi/10)) for i in range(20)]
     def tower(): s.block(q,12,hx('f3d34b'),hx('6d5fc0')); a,b=s.p(-144,-42,12); words(s.d,a,b,'HQ',int(14*s.k),(255,255,255),hx('b22f2a'),int(1.1*s.k))
     s.add(-26,tower); s.flush(); finish(s,[(dream_sign,131,-258),(farm_sign,7,312)],'donalds_dreamland_9300_english.png')
+def acorn_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); B,E=hx('8a5530'),hx('4a2a16')
+    d.ellipse((130,150,470,505),fill=hx('d99a4e'),outline=E,width=14); d.polygon([(92,232),(110,120),(210,62),(390,62),(490,120),(508,232)],fill=B); d.line([(92,232),(110,120),(210,62),(390,62),(490,120),(508,232),(92,232)],fill=E,width=14,joint='curve'); d.line((300,66,322,14),fill=E,width=30)
+    d.rounded_rectangle((14,222,586,448),36,fill=hx('f7c948'),outline=hx('7a4a1e'),width=14); words(d,300,284,'ACORN',112,hx('fff6e2'),hx('a5471f'),12); words(d,300,386,'ACRES',112,hx('fff6e2'),hx('a5471f'),12); return im.resize((104,90),Image.LANCZOS)
+def hickory():
+    D=load(ROOT+'/assets/neighborhoods/acorn_playground/hickory/hickory_street.json'); s=Card(19100); R=random.Random(19)
+    T=[hx('e8862c'),hx('d9502c'),hx('f0b53a'),hx('b9a63a'),hx('c96f2a')]; arc=lambda x,z,a,b:[(x+52*math.sin(math.radians(t)),z-52*math.cos(math.radians(t))) for t in range(a,b+1,5)]
+    way=[(156,-104)]+[(-100-52*math.sin(math.radians(t)),-52-52*math.cos(math.radians(t))) for t in range(0,181,5)]+arc(100,52,0,180)+[(-156,104)]
+    def shape(half,plaza,px,py,grow_=0):
+        m=Image.new('L',(N,N),0); d=ImageDraw.Draw(m); q=[s.p(*a) for a in way]; w=int(half*2*s.k); d.line(q,fill=255,width=w,joint='curve')
+        for a in q[1:-1]: d.ellipse((a[0]-w/2,a[1]-w/2,a[0]+w/2,a[1]+w/2),fill=255)
+        for x,z,rx,rz in((-20,104,plaza,plaza),(-58,46,px,py)): a,b=s.p(x,z); d.ellipse((a-rx*s.k,b-rz*s.k,a+rx*s.k,b+rz*s.k),fill=255)
+        return m
+    land=grow(shape(47,52,50,40),10*s.k); lip=ImageChops.offset(land,0,int(3.2*s.k)); fill=lambda c,m:s.im.paste(Image.new('RGBA',(N,N),c+(255,)),(0,0),m)
+    fill(hx('8a5a2c'),lip); face=Image.new('RGBA',(N,N),hx('d9b24c')+(255,)); d=ImageDraw.Draw(face)
+    for i in range(2600): x,y=R.random()*N,R.random()*N; d.line((x,y,x+R.uniform(-3,3),y-9),fill=R.choice([hx('c99c3a'),hx('ecc968')]),width=3)
+    s.im.paste(face,(0,0),land); fill(hx('b9c862'),shape(22,27,37,25)); fill(hx('9a6a3c'),shape(12.6,26.6,0,0)); fill(hx('d9ab70'),shape(11,25,0,0)); s.rect((-63,-53,9,28),hx('d9ab70'))
+    a,b=s.p(-58,46); 
+    for c,k in((hx('8a5a34'),1.06),(hx('49b2e4'),1),(hx('7ccdf2'),.72)): s.d.ellipse((a-29*k*s.k,b-17*k*s.k,a+29*k*s.k,b+17*k*s.k),fill=c)
+    for q in D['dock']: t=math.radians(q[3]); s.line([(q[0]-3*math.sin(t),q[2]-3*math.cos(t)),(q[0]+10*math.sin(t),q[2]+10*math.cos(t))],hx('b07a45'),5)
+    s.add(74,s.block,[(-54,63),(-38,63),(-38,74),(-54,74)],10,hx('8a5530'),hx('c9473a'),'a')
+    def wheel(): s.disc(-55.6,61,6.5,hx('6b4325')); s.disc(-55.6,61,4.6,hx('c99a62')); s.disc(-55.6,61,1.6,hx('6b4325'))
+    s.add(75,wheel)
+    sys.path.insert(0,HERE+'/../hickory_hollow'); from hollow_names import SHOPS
+    C=dict(shroom=['d8362f','4f9fd8','9a62c0','ef8a2f'],tree=['e8862c','b9a63a','d9502c','f0b53a'],cabin=['5f9a45','a8456e','d9822f','4a7fb5'],acorn=['8a5530','b2453a','6f8a3a','4f6fa8'],stump=['f0b53a','c96f2a','e8862c','d9502c'],bird=['3f7fc4','d8432f','8a5aa8','3f8f9a'])
+    W=dict(shroom='f7ead0',tree='8a5a34',cabin='a8703f',acorn='dca05a',stump='8a5a34',bird='f1c84f'); G=dict(shroom='o',tree='o',cabin='a',acorn='o',stump='t',bird='b')
+    for p,k in zip(D['place'],SHOPS): s.add(p['p'][2],shop,s,k[1],p['p'][0],p['p'][2],p['yaw'],p['w'],p['d'],(hx(C[k[1]][k[2]]),hx(W[k[1]]),G[k[1]]),1.12)
+    s.add(-21,hq,s,0,-21,0,22,17)
+    def log():
+        s.block([(133,34),(169,34),(169,70),(133,70)],12,hx('8a5a34'),hx('5e3a20'),'b'); a,b=s.p(151,70,4); s.d.ellipse((a-13*s.k,b-6*s.k,a+13*s.k,b+6*s.k),fill=hx('3a2418'))
+        for x,z,r in((140,44,3),(158,60,3.4),(150,38,2.4),(162,42,2.2)): s.disc(x,z,r,R.choice([hx('d8362f'),hx('f0b53a')]),14)
+    s.add(70,log)
+    def nut(): s.disc(-20,104,10,hx('c9955a'),2,line=hx('7a4a1e'),lw=1); s.block([(-24,100),(-16,100),(-16,107),(-24,107)],15,hx('3558a8'),hx('d23c34')); s.disc(-20,102,3.4,hx('fbd3a4'),17); s.disc(-20,100,3.6,hx('3558a8'),21)
+    s.add(107,nut)
+    keep=[(p['p'][0],p['p'][2]+(-5 if p['yaw']==0 else 5),12) for p in D['place']]+[(0,-29,17),(151,52,24),(-46,68,14)]; inner=shape(19,28,37,25); done=0
+    for i in range(9000):
+        x,z=R.uniform(-186,186),R.uniform(-186,186); a,b=map(int,s.p(x,z)); e=int(5*s.k)
+        if not(e<a<N-e and e<b<N-e) or min(land.getpixel((a+u*e,b+v*e)) for u,v in((0,0),(1,0),(-1,0),(0,1),(0,-1)))<200 or inner.getpixel((a,b)) or any((x-u)**2+(z-v)**2<r*r for u,v,r in keep): continue
+        keep.append((x,z,7.6)); s.add(z,s.tree,x,z,R.choice(T),R.uniform(4.2,5.8)); done+=1
+        if done>190: break
+    s.flush(); finish(s,[(acorn_sign,168,-104)],'acorn_acres_19100_english.png')
+def dock_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); E=hx('6b4325'); W=hx('fff6e2')
+    d.ellipse((92,20,508,436),fill=hx('d8432f'),outline=hx('7e1f18'),width=14)
+    for a in range(45,406,90): d.pieslice((99,27,501,429),a-17,a+17,fill=W)
+    d.ellipse((196,124,404,332),fill=hx('49b2e4'),outline=hx('7e1f18'),width=12)
+    d.rounded_rectangle((14,222,586,448),36,fill=hx('f7c948'),outline=E,width=14); words(d,300,284,"DONALD'S",100,W,hx('2f5fa8'),12); words(d,300,386,'DOCK',116,W,hx('2f5fa8'),12); return im.resize((104,90),Image.LANCZOS)
+def driftwood():
+    D=load(ROOT+'/assets/neighborhoods/donalds_dock/driftwood/driftwood_street.json'); s=Card(1400); R=random.Random(14); A,C=-86,98
+    sys.path.insert(0,HERE+'/../driftwood_drive'); from drift_names import SHOPS
+    isle=[(136,A-2,100,60,'f0d595'),(-125,A-1,90,58,'7fc25a'),(-103,C+4,108,54,'7fc25a'),(138,C+2,97,54,'d9b24c')]
+    def blob(cx,cz,rx,rz,g=0,seed=0): return [(cx+(rx+g)*(1+.05*math.sin(3*t+seed)+.03*math.sin(5*t+seed*2))*math.copysign(abs(math.cos(t))**.72,math.cos(t)),cz+(rz+g)*(1+.05*math.sin(2*t+seed)+.03*math.sin(5*t+seed))*math.copysign(abs(math.sin(t))**.72,math.sin(t))) for t in [i*math.pi/60 for i in range(120)]]
+    # the sea is a round-cornered sheet the islands sit in
+    a,b=s.p(-216,-148); u,v=s.p(236,160); s.d.rounded_rectangle((a,b+3*s.k,u,v+3.4*s.k),30*s.k,fill=hx('1f7fae')); s.d.rounded_rectangle((a,b,u,v),30*s.k,fill=hx('3fb0de')); sea=s.mask().copy()
+    for i in range(170):
+        x,z=R.uniform(-206,226),R.uniform(-140,152); s.d.arc((*s.p(x-4,z-2),*s.p(x+4,z+2)),190,350,fill=hx('8ed8f2'),width=int(.7*s.k))
+    for i,(cx,cz,rx,rz,c) in enumerate(isle): s.poly(blob(cx,cz,rx,rz,7,i),hx('8fe0ee'))
+    for i,(cx,cz,rx,rz,c) in enumerate(isle):
+        s.poly([(x,z+3.4) for x,z in blob(cx,cz,rx,rz,0,i)],hx('b98f52')); s.poly(blob(cx,cz,rx,rz,0,i),hx('f0d595')); s.poly(blob(cx,cz,rx-7,rz-7,0,i),hx(c))
+    im=Image.new('L',(N,N),0); im.paste(sea); over=ImageChops.subtract(s.mask(),im); clear=Image.new('RGBA',(N,N),(0,0,0,0)); s.im.paste(clear,(0,0),over.point(lambda q:255 if q else 0)); s.d=ImageDraw.Draw(s.im)
+    way=[[(188,A),(-150,A)],[(-150,C),(188,C)]]
+    for w,c in((24,'8a6238'),(21.5,'c99a62')):
+        for q in way: s.line(q,hx(c),w)
+        s.line([(-140,A),(-156,A+.5),(-176,A+11),(-188,A+27),(-192,-44)],hx(c),w); s.line([(-192,58),(-188,C-26),(-176,C-11),(-156,C-.5),(-140,C)],hx(c),w)
+    for x in range(-150,188,7):
+        for z in(A,C): s.line([(x,z-10.5),(x,z+10.5)],hx('b1814c'),.7)
+    s.rect((-204,-180,-48,62),hx('6b4a2e')); 
+    for i,z in enumerate(range(-47,61,6)): t=R.uniform(-1.2,1.2); s.poly([(-204,z+t),(-180,z-t),(-180,z+4.6-t),(-204,z+4.6+t)],hx(['c48f58','b07a45','d3a46c'][i%3]))
+    s.rect((9,41,81,115),hx('6b4a2e')); 
+    for i,x in enumerate(range(9,41,4)): s.rect((x,x+3.2,81.5,114.5),hx(['c48f58','b07a45'][i%2]))
+    for q in D['dock']: s.line([(q[0],q[2]+12),(q[0],q[2]-4)],hx('8a5a34'),8); s.line([(q[0],q[2]+12),(q[0],q[2]-4)],hx('c48f58'),6.4)
+    def tower(x):
+        for z in(C-15,C+15): s.block([(x-5,z-5),(x+5,z-5),(x+5,z+5),(x-5,z+5)],17,hx('d8432f'),hx('f3ead2'),'a')
+    for z in(C-9,): s.add(z-5,tower,6); s.add(z-5,tower,44)
+    def wreck():
+        H=hx('8a5530'); s.poly([(-50,A-16),(36,A-17),(60,A),(36,A+17),(-50,A+16)],sh(H,.6),4); s.poly([(-50,A-13),(34,A-14),(54,A),(34,A+14),(-50,A+13)],hx('b07a45'),9)
+        for x in range(-44,36,8): s.line([(x,A-13),(x,A+13)],hx('8f6038'),.8,9)
+        s.line([(-50,A-15),(35,A-16),(58,A),(35,A+16),(-50,A+15),(-50,A-15)],sh(H,1.05),3,10); s.poly([(-50,A-15),(-34,A-15),(-34,A+15),(-50,A+15)],hx('c9773f'),17)
+        for x,h,w in((-12,48,17),(20,38,13)): s.line([(x,A),(x,A)],H,3,9); s.d.line([s.p(x,A,9),s.p(x,A,h)],fill=sh(H,.7),width=int(2.6*s.k)); q=[s.p(x-w,A,h-4),s.p(x+w,A,h-7),s.p(x+w-3,A,h-24),s.p(x+3,A,h-20),s.p(x-w+2,A,h-25)]; s.d.polygon(q,fill=hx('f7ecd2')); s.d.line(q+q[:1],fill=hx('b79f76'),width=int(.8*s.k))
+    s.add(A+16,wreck)
+    def inky():
+        K,L=hx('f07fb0'),hx('c4508a'); x0,z0=3,14
+        for a in(-155,-115,-65,-25,25,155):
+            t=math.radians(a); P=[(x0+math.cos(t)*r+math.sin(r*.22+a)*3,z0+6+math.sin(t)*r*.55) for r in range(10,42,3)]
+            for i,(x,z) in enumerate(P): s.disc(x,z,5.2-i*.36,L); 
+            for i,(x,z) in enumerate(P): s.disc(x,z-.6,4.4-i*.34,K)
+        s.disc(x0,z0,18,L); s.disc(x0,z0-.8,17,K); s.disc(x0-5,z0-7,6,hx('f9a9cb'))
+        for x in(-6.4,6.4): s.disc(x0+x,z0+2,5,(255,255,255)); s.disc(x0+x*.9,z0+3.2,2.7,hx('2a1a3c')); s.disc(x0+x*.9-1,z0+2.2,.9,(255,255,255))
+        s.d.arc((*s.p(x0-6,z0+3),*s.p(x0+6,z0+12)),20,160,fill=hx('7a2350'),width=int(1.3*s.k))
+        q=s.p(x0,z0-15); k=s.k; s.d.ellipse((q[0]-13*k,q[1]-9*k,q[0]+13*k,q[1]+4*k),fill=(255,255,255),outline=hx('b9c7d8'),width=int(.8*k)); s.d.rounded_rectangle((q[0]-10*k,q[1]-1*k,q[0]+10*k,q[1]+5*k),int(2*k),fill=hx('2f5fa8'))
+    s.add(20,inky)
+    C_=dict(helmet=['d9a441','c77f3a','4fa3a0','b8bfc9'],chest=['b2453a','8a5530','3f7fc4','6f8a3a'],fish=['ef8a2f','4f9fd8','e2559f','6fb84a'],tower=['5f9a45','c9473a','4a7fb5','d9822f'],bottle=['8fd3c8','9fd0ea','a7dba0','c9b8ea'],stern=['c9473a','3558a8','d9a441','6a4a9a'])
+    F=dict(helmet='o',chest='a',fish='o',tower='b',bottle='a',stern='b'); W=dict(helmet='b98a3a',chest='a8703f',fish='f7ead0',tower='a08263',bottle='5b8f88',stern='8a5530')
+    for p,k in zip(D['place'],SHOPS):
+        if k[1] not in C_: raise SystemExit('shape '+k[1])
+        s.add(p['p'][2],shop,s,k[1],p['p'][0],p['p'][2],p['yaw'],p['w'],p['d'],(hx(C_[k[1]][k[2]%4]),hx(W[k[1]]),F[k[1]]),1.1)
+    def tug():
+        x,z=-44,78; s.block([(x-19,z-14),(x+15,z-14),(x+21,z-7),(x+15,z),(x-19,z)],7,hx('d3a46c'),hx('c9372c')); s.block([(x-11,z-12),(x+11,z-12),(x+11,z-1),(x-11,z-1)],15,hx('f3d34b'),hx('3f7fc4'),'a'); a,b=s.p(x-14,z-7,8); k=s.k; s.d.rectangle((a-3*k,b-10*k,a+3*k,b),fill=hx('e8a02c')); s.d.rectangle((a-3*k,b-10*k,a+3*k,b-7*k),fill=hx('2a2f3c')); a,b=s.p(x,z-6,15); words(s.d,a,b,'HQ',int(12*s.k),(255,255,255),hx('b22f2a'),int(1.1*s.k))
+    s.add(78,tug)
+    def cart(): s.block([(-20,75),(-10,75),(-10,81),(-20,81)],6,hx('d8432f'),hx('f7ead0'),'a')
+    s.add(81,cart)
+    def palm(x,z):
+        s.d.line([s.p(x,z),s.p(x+1.5,z,9)],fill=hx('8a5a34'),width=int(1.8*s.k)); q=s.p(x+1.5,z,9)
+        for a in range(0,360,60):
+            t=math.radians(a+20); e=(q[0]+7*s.k*math.cos(t),q[1]+(4.6*math.sin(t)+1)*s.k); s.d.line([q,((q[0]+e[0])/2,(q[1]+e[1])/2-2*s.k),e],fill=hx('3f8f3a') if a%120 else hx('62b548'),width=int(2.4*s.k),joint='curve')
+    keep=[(p['p'][0],p['p'][2]+(-6 if p['yaw']==0 else 6),12.5) for p in D['place']]+[(-44,68,24),(-15,78,10)]+[(q[0],q[2]+4,10) for q in D['dock']]; done=0; T=[hx('e8862c'),hx('d9502c'),hx('f0b53a'),hx('c96f2a')]
+    for i in range(6000):
+        k=R.randrange(4); cx,cz,rx,rz,_=isle[k]; t=R.random()*6.283; r=math.sqrt(R.random())*.86; x,z=cx+rx*r*math.cos(t),cz+rz*r*math.sin(t)
+        if min(abs(z-A),abs(z-C))<17 or abs(x+192)<17 or -52<x<64 and z<0 or any((x-u)**2+(z-v)**2<q*q for u,v,q in keep): continue
+        keep.append((x,z,12)); s.add(z,*((s.tree,x,z,R.choice(T),R.uniform(4,5.4)) if k==3 else (palm,x,z))); done+=1
+    s.flush(); finish(s,[(dock_sign,196,A-4),(acorn_sign,196,C+4)],'donalds_dock_1400_english.png')
+def painter(s):
+    def shape(lines,half,discs=()):
+        m=Image.new('L',(N,N),0); d=ImageDraw.Draw(m); w=int(half*2*s.k)
+        for L in lines:
+            q=[s.p(*a) for a in L]; d.line(q,fill=255,width=w,joint='curve')
+            for a in q: d.ellipse((a[0]-w/2,a[1]-w/2,a[0]+w/2,a[1]+w/2),fill=255)
+        for x,z,rx,rz in discs: a,b=s.p(x,z); d.ellipse((a-rx*s.k,b-rz*s.k,a+rx*s.k,b+rz*s.k),fill=255)
+        return m
+    return shape,lambda c,m:s.im.paste(Image.new('RGBA',(N,N),c+(255,)),(0,0),m)
+def meadow(s,R,land,edge,base,flecks):
+    lip=ImageChops.offset(land,0,int(3.2*s.k)); s.im.paste(Image.new('RGBA',(N,N),edge+(255,)),(0,0),lip); face=Image.new('RGBA',(N,N),base+(255,)); d=ImageDraw.Draw(face)
+    for i in range(2600): x,y=R.random()*N,R.random()*N; d.line((x,y,x+R.uniform(-3,3),y-9),fill=R.choice(flecks),width=3)
+    s.im.paste(face,(0,0),land)
+def fir(s,x,z,c,r=5):
+    for i in range(3): w=r*(1-.26*i); y=2.2*i*r*.55; s.d.polygon([s.p(x-w,z+.6*r,y),s.p(x+w,z+.6*r,y),s.p(x,z+.6*r,y+r*2.6)],fill=sh(c,.72+.16*i))
+def sprinkle(s,R,land,inner,keep,made,most):
+    done=0; e=int(5*s.k)
+    for i in range(9000):
+        x,z=R.uniform(s.x-s.w/2,s.x+s.w/2),R.uniform(s.z-s.w/2,s.z+s.w/2); a,b=map(int,s.p(x,z))
+        if not(e<a<N-e and e<b<N-e) or min(land.getpixel((a+u*e,b+v*e)) for u,v in((0,0),(1,0),(-1,0),(0,1),(0,-1)))<200 or inner.getpixel((a,b)) or any((x-u)**2+(z-v)**2<r*r for u,v,r in keep): continue
+        keep.append((x,z,8.4)); s.add(z,made,x,z); done+=1
+        if done>most: break
+back=lambda p,k:turn(p['p'][0],p['p'][2],p['yaw'],[(0,-k)])[0]
+def smore():
+    D=load(ROOT+'/assets/neighborhoods/acorn_playground/smore/smore_street.json'); s=Card(19200); R=random.Random(20); shape,fill=painter(s)
+    ring=[(100*math.cos(math.radians(a)),100*math.sin(math.radians(a))) for a in range(0,361,4)]; stems=[[(0,-184),(0,-100)],[(0,100),(0,184)]]; paths=[[(14*math.cos(math.radians(a)),14*math.sin(math.radians(a))),(92*math.cos(math.radians(a)),92*math.sin(math.radians(a)))] for a in(81,180)]+[[(-138,0),(-110,0)]]
+    land=grow(shape([ring]+stems,47,[(0,0,70,70),(-168,0,46,74)]),10*s.k); meadow(s,R,land,hx('6b5a2c'),hx('86b84a'),[hx('6fa23c'),hx('a2cc62')])
+    fill(hx('b4d06c'),shape([ring]+stems,22,[(0,0,42,42),(-150,0,40,48)])); fill(hx('9a6a3c'),shape([ring]+stems,12.6)); fill(hx('d9ab70'),shape([ring]+stems,11)); fill(hx('9a6a3c'),shape(paths,5.4,[(0,0,16.4,16.4)])); fill(hx('d9ab70'),shape(paths,4.2,[(0,0,15,15)]+[]))
+    a,b=s.p(-172,0)
+    for c,k in((hx('8a5a34'),1.06),(hx('49b2e4'),1),(hx('7ccdf2'),.72)): s.d.ellipse((a-34*k*s.k,b-60*k*s.k,a+34*k*s.k,b+60*k*s.k),fill=c)
+    for q in D['dock']: t=math.radians(q[3]); s.line([(q[0]-3*math.sin(t),q[2]-3*math.cos(t)),(q[0]+10*math.sin(t),q[2]+10*math.cos(t))],hx('b07a45'),5)
+    for x,z,c in((-176,-34,'d8432f'),(-184,20,'f0b53a')): s.poly([(x-3,z-9),(x,z-12),(x+3,z-9),(x+3,z+9),(x,z+12),(x-3,z+9)],hx(c)); s.poly([(x-1.6,z-8),(x+1.6,z-8),(x+1.6,z+8),(x-1.6,z+8)],hx('d9a566'))
+    s.disc(-172,-6,4.4,hx('9a6440')); s.disc(-172,-.4,2.8,hx('b07a50')); s.disc(-172,-12,2.8,hx('6b4630'))
+    sys.path.insert(0,HERE+'/../smore_street'); from smore_names import SHOPS
+    C=dict(tent=['e2574a','8f6fc8','f2b63a','3f86c8'],van=['3f8fd8','e2574a','4fae96','9a6fce'],canoe=['ee8a3c','3f7fd0','4fae96','e2574a'],pack=['f0b43a','7fae48','3f7fc8','d8504a'],lantern=['3f9f97','d8453a','eab23a','6f9f3a'],mug=['dc4f48','4a86d0','f0924a','9a6fce']); W=dict(tent='fff0cf',van='fff3dc',canoe='a8693c',pack='9c6238',lantern='ffe08a',mug='f2e2cc'); G=dict(tent='b',van='a',canoe='b',pack='a',lantern='o',mug='o')
+    for p,k in zip(D['place'],SHOPS): s.add(p['p'][2],shop,s,k[1],p['p'][0],p['p'][2],p['yaw'],p['w'],p['d'],(hx(C[k[1]][k[2]]),hx(W[k[1]]),G[k[1]]),1.12)
+    s.add(-64,hq,s,0,-79,180,20,16)
+    def tent():
+        for i in range(8): z0,z1=-17+34*i/8,-17+34*(i+1)/8; c=[hx('f28a3a'),hx('fff0cf')][i%2]; s.d.polygon([s.p(76,z0),s.p(76,z1),s.p(99,z1,20),s.p(99,z0,20)],fill=c); s.d.polygon([s.p(122,z0),s.p(122,z1),s.p(99,z1,20),s.p(99,z0,20)],fill=sh(c,.82))
+        s.d.polygon([s.p(76,17),s.p(122,17),s.p(99,17,20)],fill=hx('fff0cf')); s.d.polygon([s.p(88,17),s.p(110,17),s.p(99,17,14)],fill=hx('5a3a34'))
+    s.add(18,tent)
+    def fire():
+        for a in range(0,360,36): s.disc(9*math.cos(math.radians(a)),9*math.sin(math.radians(a)),2.4,hx('a9a4ad'))
+        for w,h_,c in((7,16,'ee5a2c'),(5,11,'fb9a2e'),(3,7,'ffdc5e')): s.d.polygon([s.p(-w,3),s.p(w,3),s.p(w*.6,3,h_*.6),s.p(0,3,h_*1.4),s.p(-w*.6,3,h_*.6)],fill=hx(c))
+        for y,h_,c in((26,3,'dba463'),(30,3,'6b3f28'),(34,9,'fff8ea'),(45,3,'dba463')): a,b=s.p(-9,0,y+h_),s.p(9,0,y); s.d.rectangle((*a,*b),fill=hx(c))
+        for x in(-3,3): s.disc(x,0,1.1,hx('35211c'),39)
+    s.add(6,fire)
+    keep=[(*back(p,6),12) for p in D['place']]+[(0,-70,17),(99,0,28),(-172,0,40),(-172,34,38),(-172,-34,38)]; F=[hx('4f9a52'),hx('3f8a57'),hx('68a84a')]; T=[hx('e8862c'),hx('f0b53a'),hx('d9502c')]
+    sprinkle(s,R,land,shape([ring]+stems+paths,19,[(0,0,44,44),(-160,0,38,46)]),keep,lambda x,z:(fir(s,x,z,F[int(x)%3],5.2) if int(x*3+z)%4 else s.tree(x,z,T[int(z)%3],4.6)),170)
+    s.flush(); finish(s,[(acorn_sign,0,-190)],'acorn_acres_19200_english.png')
+def pancake():
+    D=load(ROOT+'/assets/neighborhoods/acorn_playground/pancake/pancake_street.json'); s=Card(19300); R=random.Random(21); shape,fill=painter(s); ss=lambda t:t*t*(3-2*t)
+    P=lambda a,r:(r*math.cos(math.radians(a)),r*math.sin(math.radians(a)))
+    low=[(-134,130),(-60,130),(-24,127.8)]+[P(a,124) for a in range(86,-161,-4)]+[P(a,124-55*ss((200-a)/90)) for a in range(200,109,-3)]; up=[P(a,44+25*max(0,min(1,(a-40)/70))) for a in range(200,39,-4) if a<=112]+[P(a,44) for a in range(0,361,4)]
+    land=grow(shape([low],47,[(0,0,110,110),(168,0,30,34)]),10*s.k); meadow(s,R,land,hx('8a5a2c'),hx('d9b24c'),[hx('c99c3a'),hx('ecc968')])
+    fill(hx('b9c862'),shape([low],22)); fill(hx('9a6a3c'),shape([low],12.6)); fill(hx('d9ab70'),shape([low],11))
+    wall=lambda m,h_:([fill(hx(['c07a3a','eab061'][i%2]),ImageChops.offset(m,0,int((h_-i*h_/6)*s.k))) for i in range(6)])
+    top=shape([up[:1]+up[1:]],24,[(0,0,82,82)]); wall(top,8); fill(hx('c07a3a'),top); fill(hx('b9c862'),shape([up],22.4,[(0,0,80,80)])); ramp=[P(a,124-55*ss((200-a)/90)) for a in range(200,109,-3)]; fill(hx('c07a3a'),shape([ramp],13.6)); fill(hx('d9ab70'),shape([ramp],11)); fill(hx('9a6a3c'),shape([up],12.6)); fill(hx('d9ab70'),shape([up,ramp],11))
+    cliff=Image.new('L',(N,N),0); ImageDraw.Draw(cliff).rectangle((*s.p(140,-26),*s.p(206,26)),fill=255); wall(cliff,8); fill(hx('b9c862'),cliff); s.rect((44,82,-5.5,5.5),hx('d9ab70')); s.rect((140,206,-6,6),hx('d9ab70'))
+    s.rect((80,142,-7.6,11),hx('8a5530')); 
+    for i in range(16): s.rect((80+62*i/16,80+62*(i+1)/16,-7.6,7.6),[hx('ffcf8c'),hx('e0a050')][i%2])
+    a,b=s.p(0,11.5)
+    for c,k in((hx('ffdf9e'),1.08),(hx('b85f1c'),1),(hx('d98a3c'),.72)): s.d.ellipse((a-27*k*s.k,b-15*k*s.k,a+27*k*s.k,b+15*k*s.k),fill=c)
+    for q in D['dock']: t=math.radians(q[3]); s.line([(q[0]-3*math.sin(t),q[2]-3*math.cos(t)),(q[0]+9*math.sin(t),q[2]+9*math.cos(t))],hx('b07a45'),4.4)
+    sys.path.insert(0,HERE+'/../pancake_pass'); from pancake_names import SHOPS
+    C=dict(stack=['f0b868']*4,syrup=['f2c14a','4f9fd8','5f9a45','d8432f'],toaster=['f07f52','f2c23f','4fae9f','8f7fd8'],waffle=['fff6e6','fff6e6','ffd6e2','8a5636'],egg=['fff2dc']*4,bowl=['3fa6a0','f2b93f','e8703f','4a86d0']); W=dict(stack='c98a44',syrup='c4681e',toaster='c3ccd3',waffle='e0a050',egg='7fae48',bowl='fff0d0'); G=dict(stack='o',syrup='o',toaster='a',waffle='b',egg='o',bowl='o')
+    def topping(k,p):
+        x,z=back(p,p['d']*.5)
+        if k[1]=='stack': s.disc(x,z,5,hx('b85f1c'),9.5); s.poly([(x-2,z-2),(x+2,z-2),(x+2,z+2),(x-2,z+2)],hx('ffe27a'),11)
+        if k[1]=='egg': s.disc(x,z,4,hx('ffb92e'),10)
+        if k[1]=='bowl': [s.disc(x+3.4*math.cos(i*1.05),z+3.4*math.sin(i*1.05),1.7,hx(['d8432f','fbae35','5f9a45','9a6fce','4f9fd8','e2559f'][i]),9.5) for i in range(6)]
+        if k[1]=='waffle': [s.disc(x+a,z+c,1.5,hx('d8432f'),11) for a,c in((-3,0),(3,0),(0,-3),(0,3))]
+    for p,k in zip(D['place'],SHOPS): s.add(p['p'][2],shop,s,k[1],p['p'][0],p['p'][2],p['yaw'],p['w'],p['d'],(hx(C[k[1]][k[2]]),hx(W[k[1]]),G[k[1]]),1.12); s.add(p['p'][2]+.1,topping,k,p)
+    def pot():
+        q=[(5+9*math.cos(i*math.pi/10),93+9*math.sin(i*math.pi/10)) for i in range(20)]; s.line([(13,93),(20,90),(20,98),(13,99)],hx('f6c944'),2.6,8); s.block(q,14,hx('f6c944'),hx('3f7fd0')); a,b=s.p(5,93,14); words(s.d,a,b,'HQ',int(11*s.k),(255,255,255),hx('b22f2a'),int(1.1*s.k))
+    s.add(103,pot)
+    def stack():
+        for i in range(8): s.disc(.7*math.sin(i*2),-14,15.6-.3*i,hx('c98a44'),i*4,line=hx('9a5f28')); s.disc(.7*math.sin(i*2),-14,15-.3*i,hx('f0b868') if i<7 else hx('b85f1c'),i*4+1.6)
+        s.d.polygon([s.p(-3,-2,28),s.p(4,-2,28),s.p(5,6,0),s.p(-3,6,0)],fill=hx('b85f1c')); s.poly([(-8,-20),(-3,-20),(-3,-15),(-8,-15)],hx('ffe27a'),33)
+        s.d.polygon([s.p(4,-13,38),s.p(8,-13,46),s.p(20,-13,47),s.p(21,-13,33),s.p(8,-13,33)],fill=hx('cf7326')); [s.disc(x,-13,1.5,(255,255,255),42) for x in(12,16)]; [s.disc(x,-13,.7,hx('35211c'),42) for x in(12,16)]
+    s.add(2,stack)
+    keep=[(*back(p,6),12) for p in D['place']]+[(5,92,17),(110,0,20),(0,0,84)]; T=[hx('e8862c'),hx('d9502c'),hx('f0b53a'),hx('b9a63a'),hx('c96f2a')]
+    sprinkle(s,R,land,shape([low],19,[(170,0,34,28)]),keep,lambda x,z:s.tree(x,z,T[int(x+z)%5],4.9),150)
+    s.flush(); finish(s,[(acorn_sign,-140,128)],'acorn_acres_19300_english.png')
 os.makedirs(OUT,exist_ok=True)
-for f in(barnyard,haywire,pitchfork,sleep): f()
+ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake)
+for f in sys.argv[3:] or ALL: ALL[f]()

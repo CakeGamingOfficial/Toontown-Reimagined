@@ -1,9 +1,9 @@
 class_name DisguisePage
-extends Control
+extends "res://scenes/shticker/book_sheet.gd"
 
-## DisguisePage. The cog suit, one department at a time. Sellbot opens first.
-## A part you do not have yet is the dashed hole. The dial is the promotion
-## meter for the suit you are wearing in that department.
+## DisguisePage. The cog suit, one department to a tab. Sellbot opens first. A part you
+## do not have yet is an empty outline. Beside the suit is the Cog it makes you, the pay
+## toward the next promotion, and what is still missing. The boss rewards are at the end.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _DIR := "res://assets/gui/shticker/disguise/"
@@ -13,8 +13,8 @@ const _SAVE := "user://cog_disguise.json"
 static var _book: Dictionary = {}
 static var _book_loaded := false
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
-const _SCALE := 0.47
-const _ORIGIN_X := 0.02
+const _BADGE := preload("res://scenes/shticker/book_sheet.gd")
+const _PICKER := preload("res://scenes/shticker/reward_picker.gd")
 const _PART_NAMES: PackedStringArray = [
 	"lUpleg", "lLowleg", "lShoe", "rUpleg", "rLowleg", "rShoe",
 	"lShoulder", "rShoulder", "chest", "waist", "hip",
@@ -22,6 +22,9 @@ const _PART_NAMES: PackedStringArray = [
 ]
 # suitDepts order: Bossbot, Lawbot, Cashbot, Sellbot, then our own Protobot.
 const _DEPTS: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
+## The tabs follow the Taskline: Sellbot, Cashbot, Lawbot, Bossbot, Protobot. Saves use
+## the order of `_DEPTS`, so only the places of the tabs change.
+const _TASKLINE: PackedInt32Array = [3, 2, 1, 0, 4]
 const _COGS: PackedStringArray = [
 	"Flunky", "Pencil Pusher", "Yesman", "Micromanager", "Downsizer", "Head Hunter", "Corporate Raider", "The Big Cheese",
 	"Bottom Feeder", "Bloodsucker", "Double Talker", "Ambulance Chaser", "Back Stabber", "Spin Doctor", "Legal Eagle", "Big Wig",
@@ -29,17 +32,13 @@ const _COGS: PackedStringArray = [
 	"Cold Caller", "Telemarketer", "Name Dropper", "Glad Hander", "Mover & Shaker", "Two-Face", "The Mingler", "Mr. Hollywood",
 	"Rough Draft", "Test Dummy", "Lab Rat", "Beta Tester", "Trial and Error", "Test Subject", "Think Tank", "Classified",
 ]
-const _COLORS: Array[Color] = [
-	Color(0.647, 0.608, 0.596),
-	Color(0.588, 0.635, 0.671),
-	Color(0.596, 0.714, 0.659),
-	Color(0.761, 0.678, 0.69),
-	Color(0.79, 0.79, 0.77),
-]
 const _NEED: PackedInt32Array = [17, 14, 12, 10, 12]
 const _MASKS: PackedInt32Array = [131071, 130175, 56447, 56411, 56447]
 # MeritsPerLevel first tier for each department's lowest suit.
 const _MERIT: PackedInt32Array = [100, 60, 40, 20, 40]
+## Loaded when the page is made. Battles read this script for the suits, and that one
+## reads the battle scripts, so neither can wait for the other.
+const _DEV_PARTS := "res://scenes/shticker/dev_parts.gd"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _CURRENCY: PackedStringArray = [
 	"You got %d Stock Options.",
@@ -49,382 +48,296 @@ const _CURRENCY: PackedStringArray = [
 	"You got %d schematics.",
 ]
 const _DEPT_LETTER: PackedStringArray = ["c", "l", "m", "s", "p"]
-const _METER := Color(0.87, 0.87, 0.827)
-const _METER_HOT := Color(0.7, 0.3, 0.3)
-const _PROGRESS: PackedStringArray = [
-	"text_stock_option_progress",
-	"text_jury_notice_progress",
-	"text_cashbuck_progress",
-	"text_merit_progress",
-	"text_schematic_progress",
+const _MONEY_NAMES: PackedStringArray = ["Stock Options", "Jury Notices", "Cogbucks", "Merits", "Schematics"]
+## Where the pay for a finished suit comes from.
+const _PAY_FROM: PackedStringArray = ["Bossbot Cog Golf Courses", "Lawbot D.A. Offices", "Cashbot Mints", "Sellbot Factories", "Protobot buildings"]
+const _HEADS: PackedStringArray = [
+	"f", "p", "ym", "mm", "ds", "hh", "cr", "tbc",
+	"bf", "b", "dt", "ac", "bs", "sd", "le", "bw",
+	"sc", "pp", "tw", "bc", "nc", "mb", "ls", "rb",
+	"cc", "tm", "nd", "gh", "ms", "tf", "m", "mh",
+	"rd", "td", "lr", "bt", "te", "ts", "tk", "cl",
 ]
+## Where the suit is drawn in the original art, so every piece lands on the body.
+const _SUIT := Rect2(-1.25, -0.84, 0.69, 1.46)
 
-var _dept := 3
 var _parts: Array[int] = [0, 0, 0, 0, 0]
 var _merits: Array[int] = [0, 0, 0, 0, 0]
 var _types: Array[int] = [0, 0, 0, 0, 0]
 var _levels: Array[int] = [0, 0, 0, 0, 0]
-var _base: ColorRect
-var _pages: Array[TextureRect] = []
-var _tabs: Array[TextureButton] = []
-var _tab_names: Array[Label] = []
-var _pieces: Dictionary = {}
-var _holes: Dictionary = {}
-var _face: TextureRect
-var _progress: Array[TextureRect] = []
-var _promotion: TextureRect
-var _meter: TextureRect
-var _meter_hot: TextureRect
-var _meter_cover: TextureRect
-var _dept_label: Label
-var _cog_name: Label
-var _cog_level: Label
-var _part_ratio: Label
-var _merit_ratio: Label
-var _page_size := Vector2.ZERO
+## One row for each piece of the suit: its name, its place, and its two pictures.
+var _pieces: Array[Dictionary] = []
+var _suit: Sketch
+var _facts: Sketch
+var _shot: Node
+var _unite: Reward
+var _summon: Reward
+var _picker: _PICKER
+var _slips: Sketch
 
 
-func _ready() -> void:
-	mouse_filter = MOUSE_FILTER_IGNORE
-	visible = false
-	name = "CogDisguise"
+func _init() -> void:
+	var parts: GDScript = load(_DEV_PARTS)
+	_shot = parts.HeadShot.new()
+	var rows: Array = []
+	for dept: int in _DEPTS.size():
+		var letter := _DEPT_LETTER[dept]
+		rows.append([_DEPTS[dept], parts.DEPT_ICONS[letter], parts.DEPT_TINTS[letter], "%s Disguise" % _DEPTS[dept]])
+	tab_order = _TASKLINE
+	build("CogDisguise", rows)
+	_load_art()
+	_suit = Sketch.new(_draw_suit)
+	add_child(_suit)
+	_facts = Sketch.new(_draw_facts)
+	add_child(_facts)
+	add_child(_shot)
+	_unite = _reward("Unite", "shout", FORM.GREEN, "Help every Toon near you", "Beat the C.F.O. to win one", false)
+	_summon = _reward("Summon", "summons", Color(0.98, 0.6, 0.16), "Call Cogs to your street", "Beat the Chief Justice to win one", true)
+	_slips = Sketch.new(_draw_slips)
+	add_child(_slips)
+	open_tab(_SELLBOT)
+
+
+func _reward(words: String, picture: String, color: Color, does: String, none: String, summons: bool) -> Reward:
+	var made := Reward.new(words, color)
+	made.picture = FORM.icon(picture)
+	made.does = does
+	made.none = none
+	made.pressed.connect(_open_picker.bind(summons))
+	add_child(made)
+	return made
+
+
+## The window covers the whole book, so it goes on the book and not on this page.
+func _open_picker(summons: bool) -> void:
+	_close_picker()
+	_picker = _PICKER.new(summons, _COGS, _HEADS, tab)
+	_picker.spent.connect(fill)
+	var book: Node = self
+	while book.get_parent() is Control and not (book is ShtickerBook):
+		book = book.get_parent()
+	book.add_child(_picker)
+
+
+func _close_picker() -> void:
+	if is_instance_valid(_picker):
+		_picker.queue_free()
+	_picker = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_close_picker()
+
+
+func seat() -> void:
+	var left := room.size.x * 0.4
+	var foot := px * 4.5
+	var note := px * 2.8
+	_suit.put(Rect2(room.position, Vector2(left, room.size.y)))
+	var x := room.position.x + left + 6.0
+	var wide := room.size.x - left - 6.0
+	_facts.put(Rect2(x, room.position.y, wide, room.size.y - foot - note - 2.0))
+	_slips.put(Rect2(x, room.end.y - foot - note, wide, note - 5.0))
+	var half := wide * 0.5 - 3.0
+	_unite.put(Rect2(x, room.end.y - foot, half, foot), px)
+	_summon.put(Rect2(x + half + 6.0, room.end.y - foot, half, foot), px)
+
+
+func fill() -> void:
 	_load_save()
-	_build()
-	_REWARDS.attach(self)
+	_unite.hold(_REWARDS.unite_count())
+	_summon.hold(_REWARDS.summon_count())
+	for sketch: Sketch in [_suit, _facts, _slips]:
+		sketch.queue_redraw()
 
 
-func layout(page_size: Vector2) -> void:
-	_page_size = page_size
-	for child in get_children():
-		if not child.has_meta("spot"):
-			continue
-		var spot: Variant = child.get_meta("spot")
-		if spot is Dictionary:
-			_place(child, spot)
-	_style_words(page_size)
-	_show_dept()
-	_REWARDS.place(self, page_size)
-
-
-func refresh() -> void:
-	_load_save()
-	_show_dept()
-
-
-func _build() -> void:
+## Every piece keeps the spot it has in the original picture of the suit.
+func _load_art() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_DIR + "layout.json"))
-	if typeof(parsed) != TYPE_ARRAY:
+	if not (parsed is Array):
 		return
-	var locator := Vector2.ZERO
-	for row in parsed:
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		if String(row.get("name", "")) == "locator1":
-			var at: Array = row.get("pos", [])
-			if at.size() >= 3:
-				locator = Vector2(float(at[0]), float(at[2]))
-	for row in parsed:
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		_add_card(row, locator)
+	var spots := {}
+	for row: Variant in parsed:
+		if row is Dictionary and String((row as Dictionary).get("parent", "")) == "robot":
+			var low: Array = row["low"]
+			var high: Array = row["high"]
+			spots[String(row["name"])] = Rect2(float(low[0]), -float(high[2]), float(high[0]) - float(low[0]), float(high[2]) - float(low[2]))
+	for part: String in ["face"] + Array(_PART_NAMES):
+		if spots.has(part):
+			_pieces.append({
+				"name": part, "at": spots[part],
+				"on": load(_DIR + "robot_%s.png" % part), "off": load(_DIR + "robot_hole_%s.png" % part),
+			})
 
 
-func _add_card(row: Dictionary, locator: Vector2) -> void:
-	var card_name := String(row.get("name", ""))
-	var parent_name := String(row.get("parent", ""))
-	if card_name in ["cog_disguises_english.egg", "", "locator1", "robot", "robot_hole", "group"]:
-		return
-	if parent_name.begins_with("cog_disguises"):
-		return
-	var low := _point(row, "low")
-	var high := _point(row, "high")
-	if parent_name == "locator1":
-		low.x += locator.x
-		low.z += locator.y
-		high.x += locator.x
-		high.z += locator.y
-	var spot := {"low": low, "high": high}
-	if card_name == "base":
-		_base = ColorRect.new()
-		_base.mouse_filter = MOUSE_FILTER_IGNORE
-		_base.z_index = 0
-		_base.set_meta("spot", spot)
-		add_child(_base)
-		return
-	var image := _image(String(row.get("file", "")))
-	image.set_meta("spot", spot)
-	if card_name.begins_with("page"):
-		image.z_index = 1
-		var index := int(card_name.substr(4)) - 1
-		if index >= 0 and index < _DEPTS.size():
-			_pages.resize(_DEPTS.size())
-			_pages[index] = image
-		add_child(image)
-	elif card_name.begins_with("tab") and card_name.length() == 4:
-		var index := int(card_name.substr(3)) - 1
-		var button := TextureButton.new()
-		button.texture_normal = image.texture
-		button.ignore_texture_size = true
-		button.stretch_mode = TextureButton.STRETCH_SCALE
-		button.focus_mode = Control.FOCUS_NONE
-		button.z_index = 4
-		button.mouse_filter = MOUSE_FILTER_STOP
-		button.set_meta("spot", spot)
-		button.pressed.connect(_on_tab.bind(index))
-		add_child(button)
-		var caption := Label.new()
-		caption.text = _DEPTS[index] if index >= 0 and index < _DEPTS.size() else ""
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.mouse_filter = MOUSE_FILTER_IGNORE
-		button.add_child(caption)
-		if index >= 0 and index < _DEPTS.size():
-			_tabs.resize(_DEPTS.size())
-			_tab_names.resize(_DEPTS.size())
-			_tabs[index] = button
-			_tab_names[index] = caption
-		image.queue_free()
-	elif card_name == "pipe_frame":
-		image.z_index = 5
-		add_child(image)
-	elif card_name == "tube":
-		image.z_index = 6
-		add_child(image)
-	elif card_name == "text_cog_disguises":
-		image.z_index = 7
-		add_child(image)
-	elif card_name == "text_ready4promotion":
-		image.z_index = 7
-		image.visible = false
-		_promotion = image
-		add_child(image)
-	elif card_name in _PROGRESS:
-		image.z_index = 7
-		image.visible = false
-		_progress.resize(_DEPTS.size())
-		_progress[_PROGRESS.find(card_name)] = image
-		add_child(image)
-	elif card_name == "face" and parent_name == "robot":
-		image.z_index = 8
-		_face = image
-		add_child(image)
-	elif parent_name == "robot":
-		image.z_index = 10
-		image.visible = false
-		_pieces[card_name] = image
-		add_child(image)
-	elif parent_name == "robot_hole":
-		if card_name == "face":
-			image.queue_free()
-			return
-		image.z_index = 9
-		_holes[card_name] = image
-		add_child(image)
-	elif card_name == "meter_face_whole":
-		image.z_index = 11
-		image.modulate = _METER
-		_meter = image
-		add_child(image)
-	elif card_name == "meter_face_half":
-		image.z_index = 12
-		image.visible = false
-		image.modulate = _METER_HOT
-		_meter_hot = image
-		add_child(image)
-		var cover := _image(String(row.get("file", "")))
-		cover.set_meta("spot", spot)
-		cover.z_index = 13
-		cover.visible = false
-		cover.modulate = _METER
-		_meter_cover = cover
-		add_child(cover)
-	else:
-		image.queue_free()
+func _draw_suit(on: Sketch) -> void:
+	_panel(on)
+	var y := px * 1.6
+	line(on, "Cog Suit", y, int(px * 1.25))
+	var view := Rect2(10.0, px * 2.6, on.size.x - 23.0, on.size.y - px * 5.8)
+	ART.shape(on, view, 10.0, Color(0.36, 0.4, 0.5), Color(0.2, 0.22, 0.3), FORM.INK, 2.4)
+	var by := minf((view.size.x - 14.0) / _SUIT.size.x, (view.size.y - 14.0) / _SUIT.size.y)
+	var from := view.get_center() - _SUIT.get_center() * by
+	var owned := _parts[tab]
+	for piece: Dictionary in _pieces:
+		var spot: Rect2 = piece["at"]
+		var area := Rect2(from + spot.position * by, spot.size * by)
+		var bit := _PART_NAMES.find(String(piece["name"]))
+		if bit < 0 or _shows(owned, bit):
+			on.draw_texture_rect(piece["on"] as Texture2D, area, false, tint().lightened(0.5) * 1.4)
+		else:
+			on.draw_texture_rect(piece["off"] as Texture2D, area, false, Color(0.75, 0.8, 0.95, 0.5))
+	var have := part_count(tab)
+	y = on.size.y - px * 2.35
+	ART.fit(on, "All parts found!" if have.x >= have.y else "%d of %d parts" % [have.x, have.y], Vector2(on.size.x * 0.5, y), int(px * 1.05), on.size.x - 24.0, FORM.INK)
+	ART.bar(on, Rect2(14.0, y + px * 0.8, on.size.x - 31.0, px * 0.6), float(have.x) / float(maxi(have.y, 1)), 0.0, FORM.GREEN if have.x >= have.y else tint())
 
 
-func _show_dept() -> void:
-	var dept := clampi(_dept, 0, _DEPTS.size() - 1)
-	if _base != null:
-		_base.color = _COLORS[dept]
-	for index in _pages.size():
-		var page := _pages[index]
-		if page == null:
-			continue
-		page.visible = index == dept
-		page.modulate = _COLORS[index]
-	for index in _tabs.size():
-		var tab := _tabs[index]
-		if tab == null:
-			continue
-		tab.modulate = _COLORS[index]
-		tab.z_index = 4 if index == dept else 3
-		var caption := _tab_names[index]
-		if caption != null:
-			caption.add_theme_color_override("font_color", Color(1, 0, 0) if index == dept else Color(0, 0, 0))
-	for index in _progress.size():
-		var title := _progress[index]
-		if title != null:
-			title.visible = index == dept
-	_fill_suit(dept)
-	_fill_meter(dept)
-	_fill_words(dept)
-
-
-func _fill_suit(dept: int) -> void:
-	var owned := _parts[dept]
-	var mask := _MASKS[dept]
-	var bit := 1
+## Some suits have fewer, bigger parts. One of those brings the pieces after it along.
+func _shows(owned: int, wanted: int) -> bool:
+	var mask := _MASKS[tab]
 	var carry := false
-	for part_name in _PART_NAMES:
-		var in_suit := (mask & bit) != 0
-		var have := (owned & bit) != 0 and in_suit
-		var show_piece := have or (not in_suit and carry)
-		var piece: TextureRect = _pieces.get(part_name)
-		var hole: TextureRect = _holes.get(part_name)
-		if piece != null:
-			piece.visible = show_piece
-		if hole != null:
-			hole.visible = not show_piece
-		if in_suit:
-			carry = have
-		elif not carry:
-			carry = false
-		bit = bit << 1
+	for bit: int in wanted + 1:
+		if (mask & (1 << bit)) != 0:
+			carry = (owned & (1 << bit)) != 0
+	return carry
 
 
-func _fill_meter(dept: int) -> void:
-	# getTotalMerits. The amount is the row for this cog, one step per level.
-	# A 0 at the end of the last cog means the suit cannot climb any further.
-	var total := _need(dept, _types[dept], _levels[dept])
-	var have := _merits[dept]
-	var finished := total <= 0
-	var progress := 1.0 if finished else clampf(float(have) / float(total), 0.0, 1.0)
-	var ready := finished or have >= total
-	if _promotion != null:
-		_promotion.visible = ready
-	for index in _progress.size():
-		var title := _progress[index]
-		if title != null and index == dept:
-			title.visible = not ready
-	if _merit_ratio != null:
-		_merit_ratio.text = "Full" if ready else "%d/%d" % [have, total]
-	if _meter == null:
-		return
-	if progress <= 0.0 or progress >= 1.0:
-		if _meter_hot != null:
-			_meter_hot.visible = false
-		if _meter_cover != null:
-			_meter_cover.visible = false
-		_meter.modulate = _METER_HOT if progress >= 1.0 else _METER
-		return
-	_meter.modulate = _METER
-	if _meter_hot != null:
-		_meter_hot.visible = true
-	if _meter_cover == null:
-		return
-	_meter_cover.visible = true
-	var turn := progress
-	if turn < 0.5:
-		_meter_cover.modulate = _METER
+func _panel(on: Sketch) -> void:
+	panel(on, tint())
+
+
+func _draw_facts(on: Sketch) -> void:
+	_panel(on)
+	var cog := tab * 8 + clampi(_types[tab], 0, 7)
+	var side := minf(on.size.y * 0.31, on.size.x * 0.3)
+	var frame := Rect2(12.0, 12.0, side, side)
+	ART.shape(on, frame, 8.0, tint().lightened(0.7), tint().lightened(0.25), FORM.INK, 2.2)
+	var face: Texture2D = _shot.call("of", _HEADS[cog])
+	if face != null:
+		on.draw_texture_rect(face, frame.grow(-4.0), false)
 	else:
-		_meter_cover.modulate = _METER_HOT
-		turn -= 0.5
-	_meter_cover.rotation = -deg_to_rad(180.0 * (turn / 0.5))
+		mystery(on, frame.get_center(), side * 0.6, tint())
+	var x := side + 24.0
+	var wide := on.size.x - x - 18.0
+	ART.fit(on, _COGS[cog], Vector2(x, 12.0 + side * 0.17), int(px * 1.4), wide, FORM.INK, 0.0)
+	ART.fit(on, "Level %d" % (_levels[tab] + 1), Vector2(x, 12.0 + side * 0.45), int(px * 1.1), wide, tint().darkened(0.45), 0.0)
+	# The eight Cogs of the department. The suit has been each of the filled ones.
+	var step := wide / 8.0
+	for index: int in 8:
+		var hub := Vector2(x + step * (float(index) + 0.5), 12.0 + side * 0.79)
+		var by := minf(step * 0.36, px * 0.62)
+		on.draw_circle(hub, by, FORM.INK, true, -1.0, true)
+		on.draw_circle(hub, by - 1.8, tint() if index <= _types[tab] else Color(0.86, 0.87, 0.92), true, -1.0, true)
+		if index == _types[tab]:
+			on.draw_circle(hub, by * 0.36, FORM.YELLOW, true, -1.0, true)
+	var y := side + 12.0 + px * 1.3
+	rule(on, y - px * 0.5, tint())
+	y += px * 0.6
+	y = _draw_pay(on, y)
+	_draw_plan(on, Rect2(14.0, y, on.size.x - 31.0, on.size.y - y - 10.0))
 
 
-func _fill_words(dept: int) -> void:
-	if _dept_label != null:
-		_dept_label.text = _DEPTS[dept]
-	var cog := dept * 8 + clampi(_types[dept], 0, 7)
-	if _cog_name != null and cog < _COGS.size():
-		_cog_name.text = _COGS[cog]
-	if _cog_level != null:
-		_cog_level.text = "Level %d" % (_levels[dept] + 1)
-	if _part_ratio != null:
-		_part_ratio.text = "%d/%d" % [_bit_count(_parts[dept]), _NEED[dept]]
+func _draw_pay(on: Sketch, top: float) -> float:
+	var need := _need(tab, _types[tab], _levels[tab])
+	var have := _merits[tab]
+	var complete := suit_complete(tab)
+	var ready := need <= 0 or have >= need
+	var y := pair(on, _MONEY_NAMES[tab], "Full" if ready else "%d of %d" % [have, need], top, int(px * 1.05))
+	ART.bar(on, Rect2(14.0, y - px * 0.45, on.size.x - 31.0, px * 0.8), 1.0 if ready else float(have) / float(need), 0.0, FORM.GREEN if ready else FORM.YELLOW)
+	y += px * 1.35
+	if not complete:
+		return line(on, "Finish the suit to earn %s." % _MONEY_NAMES[tab], y, px, Color(FORM.INK, 0.75))
+	if suit_maxed(tab):
+		return line(on, "No promotions left. You made it!", y, int(px * 1.15), FORM.GREEN.darkened(0.4))
+	if ready:
+		return line(on, "Ready for Promotion!", y, int(px * 1.25), FORM.GREEN.darkened(0.4))
+	return line(on, "%d more until your promotion" % (need - have), y, px)
 
 
-func _style_words(page_size: Vector2) -> void:
-	_dept_label = _word(_dept_label, Vector2(-0.1, 0.8), 0.17, page_size)
-	_cog_name = _word(_cog_name, Vector2(-0.948, -1.15), 0.093, page_size)
-	_cog_level = _word(_cog_level, Vector2(-0.91, -1.02), 0.09, page_size)
-	_part_ratio = _word(_part_ratio, Vector2(-0.91, -0.82), 0.08, page_size)
-	_merit_ratio = _word(_merit_ratio, Vector2(0.45, -0.36), 0.08, page_size)
-	for index in _tabs.size():
-		var tab := _tabs[index]
-		var caption := _tab_names[index]
-		if tab == null or caption == null:
-			continue
-		caption.position = (tab.size - Vector2(tab.size.y, tab.size.x)) * 0.5
-		caption.size = Vector2(tab.size.y, tab.size.x)
-		caption.pivot_offset = caption.size * 0.5
-		caption.rotation = -PI * 0.5
-		var px := maxi(int(_book_span(0.085, page_size).y), 9)
-		caption.add_theme_font_override("font", ToonGui.suit_font())
-		caption.add_theme_font_size_override("font_size", px)
+## What to do next: the parts still missing, or the suit that comes after this one.
+func _draw_plan(on: Sketch, area: Rect2) -> void:
+	var words := ""
+	if not suit_complete(tab):
+		var missing := PackedStringArray()
+		for bit: int in _PART_NAMES.size():
+			var flag := 1 << bit
+			if (_MASKS[tab] & flag) != 0 and (_parts[tab] & flag) == 0:
+				missing.append(_part_label(flag))
+		var more := missing.size() - 6
+		words = "Still missing: %s%s." % [", ".join(missing.slice(0, 6)), " and %d more" % more if more > 0 else ""]
+	elif suit_maxed(tab):
+		words = "This is the best %s suit there is!" % _DEPTS[tab]
+	else:
+		var next := next_suit(tab)
+		words = "Next suit: %s, Level %d.\nEarn %s in %s." % [_COGS[tab * 8 + int(next["type"])], int(next["level"]) + 1, _MONEY_NAMES[tab], _PAY_FROM[tab]]
+	prose(on, words, area, px)
 
 
-func _word(label: Label, at: Vector2, scale: float, page_size: Vector2) -> Label:
-	if label == null:
-		label = Label.new()
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.mouse_filter = MOUSE_FILTER_IGNORE
-		label.z_index = 14
-		add_child(label)
-	var height := _book_span(scale, page_size).y
-	var center := _book_point(_ORIGIN_X + at.x * _SCALE, at.y * _SCALE, page_size)
-	label.position = center - Vector2(page_size.x * 0.22, height * 0.5)
-	label.size = Vector2(page_size.x * 0.44, height)
-	var px := maxi(int(height * 0.8), 10)
-	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), px, Color(0, 0, 0, 0), 0)
-	label.add_theme_font_override("font", ToonGui.suit_font())
-	return label
+## Pink Slips are used from the battle menu, so this is a card and not a button.
+func _draw_slips(on: Sketch) -> void:
+	var slips := _REWARDS.pink_slips()
+	var some := slips > 0
+	var area := Rect2(1.5, 1.5, on.size.x - 3.0, on.size.y - 3.0)
+	var pink := Color(1.0, 0.55, 0.75) if some else Color(0.8, 0.78, 0.84)
+	ART.shape(on, area, 10.0, pink.lightened(0.75), pink.lightened(0.3), pink.darkened(0.45), 2.0)
+	var middle := area.get_center().y
+	var side := area.size.y * 0.86
+	on.draw_texture_rect(FORM.icon("slip"), Rect2(area.position.x + 7.0, middle - side * 0.5, side, side), false, Color(1.0, 1.0, 1.0, 1.0 if some else 0.5))
+	var ink := Color(FORM.INK, 1.0 if some else 0.65)
+	var x := area.position.x + side + 14.0
+	var name_wide := px * 6.2
+	ART.fit(on, "Pink Slip" if slips == 1 else "Pink Slips", Vector2(x, middle), int(px * 1.15), name_wide, ink, 0.0)
+	x += name_wide + px * 0.4
+	var end := area.end.x - (px * 2.9 if some else 10.0)
+	ART.fit(on, "Fire a Cog in battle" if some else "Beat the C.E.O. to win some", Vector2(x, middle), int(px * 0.95), end - x, Color(ink, ink.a * 0.85), 0.0)
+	if some:
+		_BADGE.count_badge(on, Vector2(area.end.x - px * 1.5, middle), px, slips)
 
 
-func _on_tab(index: int) -> void:
-	_dept = index
-	_show_dept()
+## A big button for a boss reward: its picture, what it does, and how many there are.
+class Reward extends FORM.Press:
+	var picture: Texture2D
+	var does := ""
+	var none := ""
+	var count := 0
 
+	func hold(have: int) -> void:
+		count = have
+		disabled = have <= 0
+		mouse_default_cursor_shape = Control.CURSOR_ARROW if disabled else Control.CURSOR_POINTING_HAND
+		queue_redraw()
 
-func _place(node: Control, spot: Dictionary) -> void:
-	var low: Vector3 = spot["low"]
-	var high: Vector3 = spot["high"]
-	var x0 := _ORIGIN_X + low.x * _SCALE
-	var x1 := _ORIGIN_X + high.x * _SCALE
-	var z0 := low.z * _SCALE
-	var z1 := high.z * _SCALE
-	var top := _book_point(minf(x0, x1), maxf(z0, z1), _page_size)
-	var bottom := _book_point(maxf(x0, x1), minf(z0, z1), _page_size)
-	node.position = top
-	node.size = bottom - top
-	if node == _meter_cover or node == _meter_hot:
-		node.pivot_offset = node.size * 0.5
-
-
-func _image(file_name: String) -> TextureRect:
-	var image := TextureRect.new()
-	image.texture = load(_DIR + file_name)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	image.mouse_filter = MOUSE_FILTER_IGNORE
-	return image
-
-
-func _point(row: Dictionary, key: String) -> Vector3:
-	var values: Array = row.get(key, [])
-	if values.size() < 3:
-		return Vector3.ZERO
-	return Vector3(float(values[0]), float(values[1]), float(values[2]))
-
-
-func _bit_count(value: int) -> int:
-	var sum := 0
-	var bits := value
-	while bits != 0:
-		sum += bits & 1
-		bits = bits >> 1
-	return sum
+	func _draw() -> void:
+		if size.y < 8.0:
+			return
+		var face := tint.lerp(FORM.GREY, 0.75).lightened(0.35) if disabled else (tint.lightened(0.2) if lit() else tint)
+		var drop := size.y * 0.06
+		var area := Rect2(1.5, 1.5, size.x - 3.0, size.y - 3.0 - drop)
+		if sunk():
+			area.position.y += drop * 0.8
+		else:
+			ART.shape(self, Rect2(area.position + Vector2(0.0, drop), area.size), 12.0, face.darkened(0.4), face.darkened(0.4), FORM.INK, 1.5)
+		ART.shape(self, area, 12.0, face.lightened(0.55), face, FORM.INK, 2.4)
+		var side := minf(area.size.y * 0.74, area.size.x * 0.3)
+		var hub := Vector2(area.position.x + side * 0.68, area.get_center().y)
+		draw_circle(hub, side * 0.54, FORM.INK, true, -1.0, true)
+		draw_circle(hub, side * 0.54 - 2.0, Color(0.93, 0.93, 0.95) if disabled else Color.WHITE, true, -1.0, true)
+		draw_texture_rect(picture, Rect2(hub - Vector2(side, side) * 0.38, Vector2(side, side) * 0.76), false, Color(1.0, 1.0, 1.0, 0.45 if disabled else 1.0))
+		var x := hub.x + side * 0.66
+		var ink := Color(FORM.INK, 0.65 if disabled else 1.0)
+		var badge := 0.0 if disabled else px * 2.3
+		ART.fit(self, caption, Vector2(x, area.position.y + area.size.y * 0.26), int(px * 1.3), area.end.x - x - badge - 4.0, ink, 0.0)
+		# The second line is long, so it is cut in two near its middle.
+		var words := none if disabled else does
+		var split := words.find(" ", int(words.length() * 0.45))
+		var y := area.position.y + area.size.y * 0.57
+		for part: String in [words.left(split), words.substr(split + 1)]:
+			ART.fit(self, part, Vector2(x, y), int(px * 0.88), area.end.x - x - 8.0, ink, 0.0)
+			y += px * 1.05
+		if count > 0:
+			_BADGE.count_badge(self, Vector2(area.end.x - px * 1.4, area.position.y + px * 1.4), px, count)
 
 
 static func grant_notices(amount: int) -> int:
@@ -459,8 +372,7 @@ static func grant_notices(amount: int) -> int:
 
 
 func reload_notices() -> void:
-	_load_save()
-	_show_dept()
+	fill()
 
 
 func _load_save() -> void:
@@ -481,16 +393,6 @@ func _read_row(into: Array[int], raw: Variant) -> void:
 	var values: Array = raw
 	for index in mini(into.size(), values.size()):
 		into[index] = int(values[index])
-
-
-func _book_point(book_x: float, book_z: float, page_size: Vector2) -> Vector2:
-	var fx := (book_x + 1.0) / 2.0
-	var fy := (0.75 - book_z) / 1.5
-	return Vector2((fx - 0.0635) / 0.873 * page_size.x, (fy - 0.0118) / 0.873 * page_size.y)
-
-
-func _book_span(scale: float, page_size: Vector2) -> Vector2:
-	return _book_point(0.0, 0.0, page_size) - _book_point(0.0, scale * _SCALE, page_size)
 
 
 ## CogSuitManagerAI.recoverPart for a full Sellbot suit, then merits.

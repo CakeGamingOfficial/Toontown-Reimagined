@@ -1,14 +1,17 @@
 extends Control
 
-## The gag page of another Toon: where they are, and what they carry on each track.
+## The Details of another Toon: where they are, and tabs for their gags, ToonTasks, Cog
+## suits and boss rewards.
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _BUTTON := preload("res://scenes/friends/friend_button.gd")
-const _MENU := preload("res://scenes/battle/battle_menu.gd")
-const _WIDE := 500.0
+const _PAGES := preload("res://scenes/friends/friend_pages.gd")
+const _LOOK_BAR := preload("res://scenes/shticker/toon_form.gd")
+const _WIDE := 506.0
 const _FACTS := 78.0
-const _ROW := 38.0
-const _LABEL := 92.0
+## The tabs, and the sheet under them that scrolls.
+const _TABS := 34.0
+const _SHEET := 326.0
 
 signal closed
 
@@ -20,12 +23,29 @@ var _laff := Vector2i.ZERO
 var _card: Dictionary = {}
 var _close: Button
 var _laid := Vector4.ZERO
+var _tab := 0
+var _tabs: Array[Button] = []
+var _scroll := ScrollContainer.new()
+var _pages := _PAGES.new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_close = _BUTTON.make(self, "no", "", _LOOK.RED, func() -> void: closed.emit(), "Close")
+	var looks: Array[Array] = [["Gags", _LOOK.ORANGE], ["Tasks", _LOOK.GREEN], ["Cog Suits", _LOOK.BLUE], ["Rewards", _LOOK.PINK]]
+	for at: int in looks.size():
+		_tabs.append(_BUTTON.make(self, "", looks[at][0], looks[at][1], _open_tab.bind(at)))
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(_pages)
+	add_child(_scroll)
+
+
+func _open_tab(at: int) -> void:
+	_tab = at
+	_scroll.scroll_vertical = 0
+	_pages.show_card(_card, _tab)
+	_layout()
 
 
 func _process(_delta: float) -> void:
@@ -42,6 +62,7 @@ func show_page(called: String, district: String, place: String, laff: Vector2i, 
 	_card = card
 	_laff = laff if laff.y > 0 else Vector2i(int(card.get("hp", 0)), int(card.get("max", 0)))
 	visible = true
+	_pages.show_card(_card, _tab)
 	_layout()
 
 
@@ -51,7 +72,7 @@ func _measure() -> Vector4:
 
 
 func _tall() -> float:
-	return _FACTS + (54.0 if _card.is_empty() else _ROW * ToonLoadout.TRACK_NAMES.size() + 12.0)
+	return _FACTS + (54.0 if _card.is_empty() else _TABS + _SHEET + 22.0)
 
 
 ## It sits to the left of the Toon card.
@@ -62,6 +83,18 @@ func _layout() -> void:
 	size = Vector2(_WIDE, _tall()) * k
 	position = Vector2(_laid.x - (_WIDE + 296.0) * k, 26.0 * k)
 	_close.call("seat", _WIDE - 27.0, -16.0, 34.0, 34.0, k)
+	var known := not _card.is_empty()
+	for at: int in _tabs.size():
+		_tabs[at].visible = known
+		_tabs[at].set("faded", at != _tab)
+		_tabs[at].call("seat", 14.0 + at * 119.0, _FACTS, 115.0, _TABS - 2.0, k)
+	_scroll.visible = known
+	_scroll.theme = _LOOK_BAR.dress(_LOOK.ORANGE, maxi(int(13.0 * k), 9))
+	_scroll.position = Vector2(14.0, _FACTS + _TABS + 6.0) * k
+	_scroll.size = Vector2(_WIDE - 22.0, _SHEET) * k
+	_pages.k = k
+	_pages.custom_minimum_size = Vector2(_PAGES.WIDE - 6.0, _pages.tall()) * k
+	_pages.queue_redraw()
 	_laid = _measure()
 	queue_redraw()
 
@@ -71,7 +104,7 @@ func _draw() -> void:
 	_LOOK.ART.card(self, Rect2(Vector2.ZERO, size), 22.0 * k, _LOOK.ORANGE, 5.0 * k)
 	_LOOK.banner(self, _called, Rect2(80.0 * k, -16.0 * k, size.x - 160.0 * k, 38.0 * k), _LOOK.BLUE, k)
 	var facts: Array[PackedStringArray] = [["District", _district], ["Place", _place], ["Laff", "%d/%d" % [_laff.x, _laff.y] if _laff.y > 0 else "?"]]
-	var wide: Array[float] = [120.0, 230.0, 100.0]
+	var wide: Array[float] = [122.0, 234.0, 100.0]
 	var x := 15.0
 	for index: int in facts.size():
 		var area := Rect2(x * k, 30.0 * k, wide[index] * k, 40.0 * k)
@@ -81,34 +114,3 @@ func _draw() -> void:
 		x += wide[index] + 10.0
 	if _card.is_empty():
 		_LOOK.ART.write(self, _note, Vector2(size.x * 0.5, (_FACTS + 22.0) * k), int(17.0 * k), size.x - 40.0 * k, _LOOK.INK)
-		return
-	for track: int in ToonLoadout.TRACK_NAMES.size():
-		_draw_track(track, k)
-
-
-func _draw_track(track: int, k: float) -> void:
-	var open := _number("open", track) != 0
-	var tint: Color = ToonLoadout.TRACK_COLORS[track] if open else Color(0.75, 0.75, 0.78)
-	var y := (_FACTS + track * _ROW) * k
-	var band := Rect2(12.0 * k, y, size.x - 24.0 * k, (_ROW - 4.0) * k)
-	_LOOK.ART.shape(self, band, 10.0 * k, tint.lightened(0.3), tint, tint.darkened(0.35), 1.5 * k)
-	_LOOK.ART.write(self, ToonLoadout.TRACK_NAMES[track], Vector2(band.position.x + _LABEL * 0.5 * k, band.get_center().y), int(15.0 * k), (_LABEL - 14.0) * k, Color.WHITE, _LOOK.ART.INK, int(4.0 * k))
-	if not open:
-		_LOOK.ART.write(self, "Not learned yet", Vector2(band.position.x + (band.size.x + _LABEL * k) * 0.5, band.get_center().y), int(14.0 * k), 200.0 * k, Color(_LOOK.INK, 0.7))
-		return
-	var each := (band.size.x / k - _LABEL - 6.0) / 7.0
-	for level: int in 7:
-		var cell := Rect2(band.position + Vector2(_LABEL + level * each, 3.0) * k, Vector2(each - 4.0, _ROW - 10.0) * k)
-		if _number("exp", track) < ToonLoadout.skill_at(track, level):
-			_LOOK.ART.blob(self, cell, 7.0 * k, Color(0.0, 0.0, 0.0, 0.12), Color(0.0, 0.0, 0.0, 0.12))
-			continue
-		var many := _number("counts", track * 7 + level)
-		_LOOK.ART.shape(self, cell, 7.0 * k, Color.WHITE if many > 0 else Color(0.85, 0.85, 0.88), Color(1.0, 0.98, 0.86) if many > 0 else Color(0.74, 0.74, 0.78), tint.darkened(0.45), 1.0 * k)
-		var side := cell.size.y * 0.96
-		draw_texture_rect(_MENU.icon_for(track, level), Rect2(cell.position + Vector2(3.0 * k, (cell.size.y - side) * 0.5), Vector2.ONE * side), false, Color.WHITE if many > 0 else Color(0.5, 0.5, 0.5, 0.5))
-		_LOOK.ART.write(self, str(many), Vector2(cell.end.x - 11.0 * k, cell.end.y - 10.0 * k), int(14.0 * k), 20.0 * k, _LOOK.INK if many > 0 else Color(_LOOK.INK, 0.45), Color(1.0, 1.0, 1.0, 0.8), int(3.0 * k))
-
-
-func _number(what: String, at: int) -> int:
-	var row: Variant = _card.get(what, [])
-	return int((row as Array)[at]) if row is Array and at < (row as Array).size() else 0

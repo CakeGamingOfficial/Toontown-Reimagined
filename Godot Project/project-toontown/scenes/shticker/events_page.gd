@@ -1,616 +1,446 @@
-extends Control
+extends "res://scenes/shticker/book_sheet.gd"
 
-## EventsPage. Calendar is the page that opens. Hosting and Invitations sit
-## beside it. The news tab stays hidden, matching want-news-tab 0.
-## phase_4/models/parties is not in the asset set, so the fishing-book tab
-## the original page already uses is the tab art, and the grid is drawn
-## from CalendarGuiMonth's locator spacing.
+## EventsPage. The calendar shows a month of holidays, and everything on the day that is
+## chosen. Hosting tells how the player's own party is doing. Invitations lists every
+## party the player can go to right now.
 
-const _TAB := preload("res://assets/gui/shticker/fishing/page_tab.png")
-const _MONTH_CARD := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_month.png")
-const _ARROW_UP := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_month_arrowR_up.png")
-const _ARROW_DOWN := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_month_arrowR_down.png")
-const _ARROW_HOVER := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_month_arrowR_hover.png")
-const _FILTER_CARD := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_filter.png")
-const _BOX_BLANK := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_boxBlank.png")
-const _BOX_TODAY := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_boxToday.png")
-const _BOX_HOVER := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_boxHover.png")
-const _SCROLL_UP := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_downScroll_up.png")
-const _SCROLL_DOWN := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_downScroll_down.png")
-const _SCROLL_HOVER := preload("res://assets/gui/shticker/events/tt_m_gui_sbk_calendar_box_downScroll_hover.png")
-const _PILL := preload("res://assets/toons/gui/QuitBtn_UP.png")
-const _PILL_DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
-const _PILL_HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
+## The book sends the toon there.
+signal go_to(hood: int)
+
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
-
-const _HOST := 0
-const _INVITED := 1
-const _CALENDAR := 2
-const _NORMAL := Color(1, 1, 1, 1)
-const _CLICK := Color(0.8, 0.8, 0, 1)
-const _ROLLOVER := Color(0.15, 0.82, 1, 1)
-const _SELECTED := Color(1.0, 0.98, 0.15, 1)
-const _INK := Color(0.2, 0.1, 0, 1)
-const _MONTH_INK := Color(40.0 / 255.0, 140.0 / 255.0, 246.0 / 255.0)
-const _YEAR_INK := Color(140.0 / 255.0, 140.0 / 255.0, 246.0 / 255.0)
-const _WEEK_INK := Color(1.0, 146.0 / 255.0, 113.0 / 255.0)
-const _DAY_INK := Color(110.0 / 255.0, 126.0 / 255.0, 1.0)
+const _PARTY := preload("res://scenes/parties/toon_party.gd")
+const _CORAL := Color(0.95, 0.55, 0.35)
+const _VIOLET := Color(0.68, 0.5, 0.95)
+const _TEAL := Color(0.25, 0.7, 0.62)
+const _PARTY_ZONE := 18000
 const _MONTHS: PackedStringArray = [
-	"", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-	"JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+	"", "January", "February", "March", "April", "May", "June",
+	"July", "August", "September", "October", "November", "December",
 ]
-const _WEEKDAYS: PackedStringArray = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
-const _FILTERS: PackedStringArray = ["Show All", "Show Only Holidays", "Show Only Parties"]
+const _WEEKDAYS: PackedStringArray = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const _WHOLE_DAYS: PackedStringArray = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const _FILTERS: PackedStringArray = ["Show All", "Only Holidays", "Only Parties"]
 const _DAYS_IN: PackedInt32Array = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+const _ONLY_HOLIDAYS := 1
+const _ONLY_PARTIES := 2
+const _MOST := 24
 
-var _mode := _CALENDAR
-var _mode_tabs: Array[TextureButton] = []
-var _mode_names: Array[Label] = []
-var _calendar: Control
-var _host: Control
-var _invites: Control
-var _month_label: Label
-var _year_label: Label
-var _day_buttons: Array[TextureButton] = []
-var _month_card: TextureRect
-var _filter_card: TextureRect
-var _left_arrow: TextureButton
-var _clock_hour: Label
-var _clock_colon: Label
-var _clock_minute: Label
-var _clock_ampm: Label
-var _filter_label: Label
+var _left := FORM.Arrow.new()
+var _right := FORM.Arrow.new()
+var _heading: Sketch
+var _days: Array[Tile] = []
+## The date on each tile.
+var _dates: Array[Vector3i] = []
+var _week: Sketch
+var _day_facts: Sketch
+var _clock: Sketch
+var _filter_button := FORM.Push.new("", _CORAL)
+var _today_button := FORM.Push.new("Today", FORM.BLUE)
 var _filter := 0
-var _shown_year := 0
-var _shown_month := 0
-var _today_year := 0
-var _today_month := 0
-var _today_day := 0
-var _picked := 0
-var _blink := 0.0
-var _colon_on := true
-var _page := Vector2.ZERO
+var _shown := Vector2i.ZERO
+var _today := Vector3i.ZERO
+var _picked := Vector3i.ZERO
+var _tick := 0.0
+var _colon := true
+var _host_card: Sketch
+var _visit_own := FORM.Push.new("Go to My Party", FORM.GREEN)
+var _acts: Array[Tile] = []
+var _guests := Shelf.new()
+var _invited: Array[Dictionary] = []
+var _chosen := 0
+var _party_facts: Sketch
+var _go := FORM.Push.new("Go to Party", FORM.GREEN)
+var _none: Sketch
 
 
 static func tab_icon() -> Texture2D:
 	return load("res://assets/gui/shticker/tab_events.png")
 
 
-func _ready() -> void:
-	name = "Events"
-	mouse_filter = MOUSE_FILTER_IGNORE
-	visible = false
-	_build_tabs()
-	_calendar = _sheet()
-	_host = _sheet()
-	_invites = _sheet()
+func _init() -> void:
+	build("Events", [
+		["Calendar", FORM.icon("calendar"), _CORAL, "Calendar"],
+		["Hosting", FORM.icon("party"), _VIOLET, "My Party"],
+		["Invitations", FORM.icon("letter"), _TEAL, "Party Invitations"],
+	])
+	_read_today()
+	_picked = _today
+	_shown = Vector2i(_today.x, _today.y)
 	_build_calendar()
-	_build_host()
-	_build_invites()
-	_read_today()
-	_shown_year = _today_year
-	_shown_month = _today_month
-	_show_mode()
-
-
-func _process(delta: float) -> void:
-	if not visible or _mode != _CALENDAR:
-		return
-	_blink += delta
-	if _blink < 0.75 and _colon_on:
-		return
-	if _blink < 1.0 and not _colon_on:
-		return
-	if _blink >= 1.0:
-		_blink = 0.0
-		_colon_on = true
-		_paint_clock()
-	elif _blink >= 0.75:
-		_colon_on = false
-		_clock_colon.visible = false
-
-
-func layout(page_size: Vector2) -> void:
-	_page = page_size
-	# EventsPage tabs: Calendar, Hosting, Invitations, without the news tab.
-	var tab_at := PackedFloat32Array([-0.55, -0.13, 0.28])
-	var tab_order := PackedInt32Array([_CALENDAR, _HOST, _INVITED])
-	var tab_box := _units(0.40, 0.085)
-	for index in tab_order.size():
-		var which := tab_order[index]
-		var origin := _spot(tab_at[index], 0.775) - tab_box * 0.5
-		_mode_tabs[which].position = origin
-		_mode_tabs[which].size = tab_box
-		_mode_names[which].position = origin
-		_mode_names[which].size = tab_box
-		ToonGui.style_label(_mode_names[which], _INK, maxi(int(tab_box.y * 0.38), 12), Color(0, 0, 0, 0), 0)
-	var body := Rect2(Vector2(page_size.x * 0.08, page_size.y * 0.2), Vector2(page_size.x * 0.84, page_size.y * 0.7))
-	_place_calendar(body)
-	_place_host(body)
-	_place_invites(body)
-
-
-func refresh() -> void:
-	_read_today()
-	if _shown_year == 0:
-		_shown_year = _today_year
-		_shown_month = _today_month
-	_fill_month()
-	_paint_clock()
-	_paint_tabs()
-
-
-func _build_tabs() -> void:
-	var names: PackedStringArray = ["Hosting", "Invitations", "Calendar"]
-	for index in names.size():
-		var tab := TextureButton.new()
-		tab.texture_normal = _TAB
-		tab.ignore_texture_size = true
-		tab.stretch_mode = TextureButton.STRETCH_SCALE
-		tab.focus_mode = FOCUS_NONE
-		tab.pressed.connect(_set_mode.bind(index))
-		tab.mouse_entered.connect(_tint_tab.bind(index, true))
-		tab.mouse_exited.connect(_tint_tab.bind(index, false))
-		tab.button_down.connect(_press_tab.bind(index))
-		add_child(tab)
-		_mode_tabs.append(tab)
-		var caption := Label.new()
-		caption.text = names[index]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(caption)
-		_mode_names.append(caption)
-
-
-func _sheet() -> Control:
-	var panel := Control.new()
-	panel.mouse_filter = MOUSE_FILTER_IGNORE
-	panel.set_anchors_preset(PRESET_FULL_RECT)
-	add_child(panel)
-	return panel
+	_build_parties()
 
 
 func _build_calendar() -> void:
-	_month_card = _picture(_calendar, _MONTH_CARD)
-	_month_label = _line(_calendar, _MONTH_INK)
-	_year_label = _line(_calendar, _YEAR_INK)
-	_left_arrow = _picture_button(_calendar, _ARROW_UP, _ARROW_DOWN, _ARROW_HOVER, _month_step.bind(-1))
-	_left_arrow.name = "MonthLeft"
-	var right := _picture_button(_calendar, _ARROW_UP, _ARROW_DOWN, _ARROW_HOVER, _month_step.bind(1))
-	right.name = "MonthRight"
-	for index in 7:
-		var day_name := _line(_calendar, _WEEK_INK)
-		day_name.text = _WEEKDAYS[index]
-		day_name.name = "Week%d" % index
-	for index in 42:
-		var button := _picture_button(_calendar, _BOX_BLANK, _BOX_HOVER, _BOX_HOVER, _pick_day.bind(index))
-		_day_buttons.append(button)
-		var number := _line(_calendar, _DAY_INK)
-		number.mouse_filter = MOUSE_FILTER_IGNORE
-		button.set_meta("number", number)
-		var events := Label.new()
-		events.name = "Events"
-		events.mouse_filter = MOUSE_FILTER_IGNORE
-		events.clip_text = true
-		events.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		events.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		events.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_child(events)
-	_filter_card = _picture(_calendar, _FILTER_CARD)
-	_filter_label = _line(_calendar, _INK)
-	_filter_label.text = _FILTERS[0]
-	var up := _picture_button(_calendar, _SCROLL_UP, _SCROLL_DOWN, _SCROLL_HOVER, _cycle_filter.bind(-1))
-	up.name = "FilterUp"
-	var down := _picture_button(_calendar, _SCROLL_UP, _SCROLL_DOWN, _SCROLL_HOVER, _cycle_filter.bind(1))
-	down.name = "FilterDown"
-	var time_name := _line(_calendar, _WEEK_INK)
-	time_name.text = "TOONTOWN TIME IS"
-	time_name.name = "TimeName"
-	time_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_clock_hour = _line(_calendar, Color(0.08, 0.08, 0.08))
-	_clock_colon = _line(_calendar, Color(0.08, 0.08, 0.08))
-	_clock_colon.text = ":"
-	_clock_minute = _line(_calendar, Color(0.08, 0.08, 0.08))
-	_clock_ampm = _line(_calendar, Color(0.08, 0.08, 0.08))
+	_heading = _add(0, _draw_heading)
+	_left.left = true
+	for arrow: FORM.Arrow in [_left, _right]:
+		arrow.tint = _CORAL
+		sheets[0].add_child(arrow)
+	_left.tooltip_text = "The month before"
+	_right.tooltip_text = "The next month"
+	_left.pressed.connect(_step_month.bind(-1))
+	_right.pressed.connect(_step_month.bind(1))
+	_week = _add(0, _draw_week)
+	for at: int in 42:
+		var tile := Tile.new(_CORAL, _draw_day, at)
+		tile.pressed.connect(_pick.bind(at))
+		sheets[0].add_child(tile)
+		_days.append(tile)
+		_dates.append(Vector3i.ZERO)
+	_day_facts = _add(0, _draw_day_facts)
+	_clock = _add(0, _draw_clock)
+	_filter_button.tooltip_text = "Choose what the calendar shows"
+	_filter_button.pressed.connect(func() -> void:
+		_filter = (_filter + 1) % _FILTERS.size()
+		fill()
+	)
+	sheets[0].add_child(_filter_button)
+	_today_button.pressed.connect(func() -> void:
+		_picked = _today
+		_shown = Vector2i(_today.x, _today.y)
+		fill()
+	)
+	sheets[0].add_child(_today_button)
 
 
-func _build_host() -> void:
-	var title := _line(_host, _INK)
-	title.text = "No Parties"
-	title.name = "HostTitle"
-	var note := _line(_host, _INK)
-	note.text = "Go to a playground\nParty Gate to plan\nyour own party!"
-	note.name = "HostNote"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_disabled_pill(_host, "Cancel Party", "Cancel")
-	_disabled_pill(_host, "Start\nParty!", "Start")
-	for list_name in ["Guests", "Activities", "Decorations"]:
-		var heading := _line(_host, _INK)
-		heading.text = list_name
-		heading.name = list_name
+func _build_parties() -> void:
+	_host_card = _add(1, _draw_host)
+	for at: int in _PARTY._ACTIVITIES.size():
+		var tile := Tile.new(_VIOLET, _draw_activity, at)
+		tile.mouse_filter = MOUSE_FILTER_IGNORE
+		sheets[1].add_child(tile)
+		_acts.append(tile)
+	_visit_own.pressed.connect(func() -> void:
+		_PARTY.clear_visit()
+		go_to.emit(_PARTY_ZONE)
+	)
+	sheets[1].add_child(_visit_own)
+	sheets[2].add_child(_guests)
+	for at: int in _MOST:
+		var tile := Tile.new(_TEAL, _draw_invite, at)
+		tile.pressed.connect(func() -> void:
+			_chosen = at
+			fill()
+		)
+		_guests.add(tile)
+	_party_facts = _add(2, _draw_party)
+	_none = _add(2, _draw_none)
+	_go.pressed.connect(_go_to_party)
+	sheets[2].add_child(_go)
 
 
-func _build_invites() -> void:
-	var title := _line(_invites, _INK)
-	title.text = "Party Invitations"
-	title.name = "InviteTitle"
-	var hosts := _line(_invites, _INK)
-	hosts.text = "Hosts"
-	hosts.name = "Hosts"
-	var activities := _line(_invites, _INK)
-	activities.text = "Activities"
-	activities.name = "Activities"
-	_disabled_pill(_invites, "Go to\nParty!", "Go")
+func _add(sheet: int, how: Callable) -> Sketch:
+	var made := Sketch.new(how)
+	sheets[sheet].add_child(made)
+	return made
 
 
-func _place_calendar(_body: Rect2) -> void:
-	# Locators from tt_m_gui_sbk_calendar.bam. The month is parented at z -0.1.
-	_center(_month_card, 0.0, 0.7304, 0.5904, 0.1552)
-	# Text in the original stands on its locator, so each label is lifted by
-	# about half of its height.
-	_center(_month_label, 0.0, 0.7243, 0.5, 0.07)
-	_center(_year_label, 0.0, 0.6833, 0.36, 0.04)
-	ToonGui.style_label(_month_label, _MONTH_INK, maxi(int(_units(0.0, 0.07).y * 0.7), 14), Color(0, 0, 0, 0), 0)
-	ToonGui.style_label(_year_label, _YEAR_INK, maxi(int(_units(0.0, 0.04).y * 0.7), 11), Color(0, 0, 0, 0), 0)
-	_center(_left_arrow, -0.3363, 0.7304, 0.0953, 0.1556)
-	_left_arrow.scale = Vector2(-1, 1)
-	var right := _calendar.get_node("MonthRight") as TextureButton
-	_center(right, 0.3657, 0.7304, 0.0953, 0.1556)
-	right.scale = Vector2.ONE
-	var week_x: Array[float] = [-0.7371, -0.4904, -0.2441, 0.0041, 0.2512, 0.4997, 0.7459]
-	for index in 7:
-		var weekday := _calendar.get_node("Week%d" % index) as Label
-		_center(weekday, week_x[index], 0.6291, 0.2, 0.075)
-		ToonGui.style_label(weekday, _WEEK_INK, maxi(int(_units(0.0, 0.045).y * 0.75), 11), Color(0, 0, 0, 0), 0)
-	var number_px := maxi(int(_units(0.0, 0.045).y * 0.85), 12)
-	for index in _day_buttons.size():
-		var column := index % 7
-		var row := int(index / 7.0)
-		var x := -0.8705 + float(column) * 0.2486
-		var z := 0.6036 - float(row) * 0.1861
-		var button := _day_buttons[index]
-		var box := _units(0.2486, 0.1860)
-		button.position = _spot(x, z, 0.1)
-		button.size = box
-		button.pivot_offset = box * 0.5
-		var number := button.get_meta("number") as Label
-		var number_box := _units(0.16, 0.05)
-		number.position = _spot(x + 0.1259, z - 0.0190, 0.1) - number_box * 0.5
-		number.size = number_box
-		ToonGui.style_label(number, _DAY_INK, number_px, Color(0, 0, 0, 0), 0)
-		var events := button.get_node_or_null("Events") as Label
-		if events != null:
-			events.position = Vector2(_units(0.0071, 0.0).x, _units(0.0, 0.0480).y)
-			events.size = Vector2(_units(0.23, 0.0).x, _units(0.0, 0.132).y)
-			ToonGui.style_label(events, Color(0.08, 0.08, 0.12), maxi(int(_units(0.0, 0.03).y), 8), Color(0, 0, 0, 0), 0)
-			events.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			events.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_center(_filter_card, 0.6206, 0.74325, 0.4118, 0.0733)
-	_center(_filter_label, 0.6206, 0.74325, 0.32, 0.055)
-	ToonGui.style_label(_filter_label, _INK, maxi(int(_filter_label.size.y * 0.55), 11), Color(0, 0, 0, 0), 0)
-	var filter_up := _calendar.get_node("FilterUp") as TextureButton
-	var filter_down := _calendar.get_node("FilterDown") as TextureButton
-	_center(filter_up, 0.6206, 0.7924, 0.0727, 0.0318)
-	filter_up.scale = Vector2(1, -1)
-	_center(filter_down, 0.6206, 0.6919, 0.0727, 0.0318)
-	filter_down.scale = Vector2.ONE
-	# "TOONTOWN TIME IS" is text_scale 0.065. The clock is text_scale 0.075.
-	var time_name := _calendar.get_node("TimeName") as Label
-	var title_px := maxi(int(_units(0.0, 0.065).y), 12)
-	var time_box := _units(0.9, 0.065)
-	var time_right := _spot(-0.1540, -0.5524, 0.1)
-	time_name.position = Vector2(time_right.x - time_box.x, time_right.y - time_box.y * 0.5)
-	time_name.size = time_box
-	ToonGui.style_label(time_name, _WEEK_INK, title_px, Color(0, 0, 0, 0), 0)
-	var clock_px := maxi(int(_units(0.0, 0.075).y), 14)
-	var hour_box := _units(0.16, 0.075)
-	var hour_right := _spot(0.2696, -0.5524, 0.1)
-	_clock_hour.position = hour_right - Vector2(hour_box.x, hour_box.y * 0.5)
-	_clock_hour.size = hour_box
-	_clock_hour.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var colon_box := _units(0.045, 0.075)
-	_clock_colon.position = Vector2(hour_right.x, hour_right.y - colon_box.y * 0.5)
-	_clock_colon.size = colon_box
-	var minute_box := _units(0.12, 0.075)
-	_clock_minute.position = Vector2(hour_right.x + colon_box.x, hour_right.y - minute_box.y * 0.5)
-	_clock_minute.size = minute_box
-	_clock_minute.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var am_box := _units(0.2, 0.075)
-	var am_at := _spot(0.4406, -0.5524, 0.1)
-	_clock_ampm.position = am_at - Vector2(0, am_box.y * 0.5)
-	_clock_ampm.size = am_box
-	_clock_ampm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for label in [_clock_hour, _clock_colon, _clock_minute, _clock_ampm]:
-		ToonGui.style_label(label, Color(0.08, 0.08, 0.08), clock_px, Color(0, 0, 0, 0), 0)
-	for index in 7:
-		(_calendar.get_node("Week%d" % index) as CanvasItem).move_to_front()
-	for button in _day_buttons:
-		(button.get_meta("number") as CanvasItem).move_to_front()
-	for node in [_month_label, _year_label, _left_arrow, right, _filter_label, filter_up, filter_down, time_name, _clock_hour, _clock_colon, _clock_minute, _clock_ampm]:
-		(node as CanvasItem).move_to_front()
+func seat() -> void:
+	var left := room.size.x * 0.68
+	var head := px * 2.4
+	var week := px * 1.4
+	_left.put(Rect2(room.position.x + 4.0, room.position.y, head, head), px)
+	_right.put(Rect2(room.position.x + left - head - 8.0, room.position.y, head, head), px)
+	_heading.put(Rect2(room.position.x + head + 8.0, room.position.y, left - head * 2.0 - 20.0, head))
+	_week.put(Rect2(room.position.x, room.position.y + head, left, week))
+	var cell := Vector2(left / 7.0, (room.size.y - head - week) / 6.0)
+	for tile: Tile in _days:
+		tile.put(Rect2(room.position + Vector2(float(tile.at % 7) * cell.x, head + week + floorf(float(tile.at) / 7.0) * cell.y), cell - Vector2(3.0, 3.0)), px)
+	var x := room.position.x + left + 4.0
+	var wide := room.size.x - left - 4.0
+	var button := px * 2.3
+	var clock_h := px * 4.6
+	_clock.put(Rect2(x, room.position.y, wide, clock_h))
+	_day_facts.put(Rect2(x, room.position.y + clock_h + 4.0, wide, room.size.y - clock_h - button * 2.0 - 14.0))
+	_today_button.put(Rect2(x, room.end.y - button * 2.0 - 5.0, wide, button), px)
+	_filter_button.put(Rect2(x, room.end.y - button, wide, button), px)
+	_seat_parties()
+
+
+func _seat_parties() -> void:
+	var top := room.size.y * 0.48
+	var button := px * 2.6
+	_host_card.put(Rect2(room.position, Vector2(room.size.x, top)))
+	_visit_own.put(Rect2(room.position.x + room.size.x * 0.33, room.position.y + top - button - 12.0, room.size.x * 0.34, button), int(px * 1.1))
+	var cell := Vector2(room.size.x / 4.0, (room.size.y - top - 6.0) / 2.0)
+	for tile: Tile in _acts:
+		tile.put(Rect2(room.position + Vector2(float(tile.at % 4) * cell.x, top + 6.0 + floorf(float(tile.at) / 4.0) * cell.y), cell - Vector2(5.0, 5.0)), px)
+	var half := room.size.x * 0.46
+	_guests.put(Rect2(room.position, Vector2(half, room.size.y)), 1, px * 3.8, px)
+	_party_facts.put(Rect2(room.position.x + half + 6.0, room.position.y, room.size.x - half - 6.0, room.size.y))
+	_go.put(Rect2(room.position.x + half + 6.0 + (room.size.x - half) * 0.22, room.end.y - button - 14.0, (room.size.x - half) * 0.54, button), int(px * 1.1))
+	_none.put(room)
+
+
+func fill() -> void:
+	_read_today()
+	if Vector2i(_picked.x, _picked.y) != _shown:
+		_picked = Vector3i(_shown.x, _shown.y, 1) if _shown != Vector2i(_today.x, _today.y) else _today
 	_fill_month()
-	_paint_clock()
+	_filter_button.say(_FILTERS[_filter])
+	_today_button.disabled = _picked == _today
+	_read_parties()
+	var live := _PARTY.active()
+	_visit_own.visible = live
+	for tile: Tile in _acts:
+		tile.show_as(not _planned(tile.at), false)
+	for tile: Tile in _guests.tiles:
+		tile.visible = tile.at < _invited.size()
+		tile.show_as(false, tile.at == _chosen)
+	_guests.visible = not _invited.is_empty()
+	_party_facts.visible = _guests.visible
+	_go.visible = _guests.visible
+	_none.visible = _invited.is_empty()
+	for sketch: Sketch in [_heading, _week, _day_facts, _clock, _host_card, _party_facts]:
+		sketch.queue_redraw()
 
 
-func _place_host(body: Rect2) -> void:
-	var title := _host.get_node("HostTitle") as Label
-	title.position = Vector2(body.position.x, body.position.y)
-	title.size = Vector2(body.size.x, body.size.y * 0.1)
-	ToonGui.style_label(title, _INK, maxi(int(body.size.y * 0.05), 16), Color(0, 0, 0, 0), 0)
-	var note := _host.get_node("HostNote") as Label
-	note.position = Vector2(body.position.x + body.size.x * 0.15, body.position.y + body.size.y * 0.18)
-	note.size = Vector2(body.size.x * 0.7, body.size.y * 0.28)
-	ToonGui.style_label(note, _INK, maxi(int(body.size.y * 0.045), 14), Color(0, 0, 0, 0), 0)
-	var lists: PackedStringArray = ["Guests", "Activities", "Decorations"]
-	for index in lists.size():
-		var heading := _host.get_node(lists[index]) as Label
-		heading.position = Vector2(body.position.x + body.size.x * float(index) / 3.0, body.position.y + body.size.y * 0.5)
-		heading.size = Vector2(body.size.x / 3.0, body.size.y * 0.08)
-		ToonGui.style_label(heading, _INK, maxi(int(body.size.y * 0.035), 12), Color(0, 0, 0, 0), 0)
-	_place_pill(_host.get_node("Cancel") as TextureButton, Vector2(body.position.x + body.size.x * 0.08, body.position.y + body.size.y * 0.78), Vector2(body.size.x * 0.34, body.size.y * 0.12))
-	_place_pill(_host.get_node("Start") as TextureButton, Vector2(body.position.x + body.size.x * 0.58, body.position.y + body.size.y * 0.78), Vector2(body.size.x * 0.34, body.size.y * 0.12))
-
-
-func _place_invites(body: Rect2) -> void:
-	var title := _invites.get_node("InviteTitle") as Label
-	title.position = Vector2(body.position.x, body.position.y)
-	title.size = Vector2(body.size.x, body.size.y * 0.1)
-	ToonGui.style_label(title, _INK, maxi(int(body.size.y * 0.05), 16), Color(0, 0, 0, 0), 0)
-	var hosts := _invites.get_node("Hosts") as Label
-	hosts.position = Vector2(body.position.x, body.position.y + body.size.y * 0.16)
-	hosts.size = Vector2(body.size.x * 0.45, body.size.y * 0.08)
-	var activities := _invites.get_node("Activities") as Label
-	activities.position = Vector2(body.position.x + body.size.x * 0.5, body.position.y + body.size.y * 0.16)
-	activities.size = Vector2(body.size.x * 0.45, body.size.y * 0.08)
-	for label in [hosts, activities]:
-		ToonGui.style_label(label, _INK, maxi(int(body.size.y * 0.035), 12), Color(0, 0, 0, 0), 0)
-	_place_pill(_invites.get_node("Go") as TextureButton, Vector2(body.position.x + body.size.x * 0.33, body.position.y + body.size.y * 0.78), Vector2(body.size.x * 0.34, body.size.y * 0.12))
-
-
-func _set_mode(mode: int) -> void:
-	if _mode == mode:
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
 		return
-	_mode = mode
-	_show_mode()
-
-
-func _show_mode() -> void:
-	_calendar.visible = _mode == _CALENDAR
-	_host.visible = _mode == _HOST
-	_invites.visible = _mode == _INVITED
-	_paint_tabs()
-	if _mode == _CALENDAR:
-		_fill_month()
-		_paint_clock()
-
-
-func _paint_tabs() -> void:
-	for index in _mode_tabs.size():
-		var chosen := index == _mode
-		_mode_tabs[index].modulate = _SELECTED if chosen else _NORMAL
-		_mode_tabs[index].mouse_filter = MOUSE_FILTER_IGNORE if chosen else MOUSE_FILTER_STOP
-		_mode_tabs[index].button_pressed = false
-
-
-func _tint_tab(index: int, over: bool) -> void:
-	if index == _mode:
+	_tick += delta
+	# The colon of the clock is lit for three quarters of each second.
+	var lit := fmod(_tick, 1.0) < 0.75
+	if lit == _colon:
 		return
-	_mode_tabs[index].modulate = _ROLLOVER if over else _NORMAL
-
-
-func _press_tab(index: int) -> void:
-	if index == _mode:
+	_colon = lit
+	_clock.queue_redraw()
+	if not lit:
 		return
-	_mode_tabs[index].modulate = _CLICK
-
-
-func _month_step(step: int) -> void:
-	if step < 0 and _shown_year == _today_year and _shown_month == _today_month:
-		return
-	_shown_month += step
-	if _shown_month > 12:
-		_shown_month = 1
-		_shown_year += 1
-	elif _shown_month < 1:
-		_shown_month = 12
-		_shown_year -= 1
-	if _shown_year < _today_year or (_shown_year == _today_year and _shown_month < _today_month):
-		_shown_year = _today_year
-		_shown_month = _today_month
-	_picked = 0
-	_fill_month()
-
-
-func _cycle_filter(step: int) -> void:
-	_filter = posmod(_filter + step, _FILTERS.size())
-	_filter_label.text = _FILTERS[_filter]
-	_fill_month()
-
-
-func _pick_day(index: int) -> void:
-	var number := int(_day_buttons[index].get_meta("day", 0))
-	if number <= 0:
-		return
-	_picked = number
-	_fill_month()
-
-
-func _fill_month() -> void:
-	if _month_label == null:
-		return
-	_month_label.text = _MONTHS[_shown_month]
-	_year_label.text = str(_shown_year)
-	var on_now := _shown_year == _today_year and _shown_month == _today_month
-	_left_arrow.visible = not on_now
-	_left_arrow.mouse_filter = MOUSE_FILTER_IGNORE if on_now else MOUSE_FILTER_STOP
-	var first := _weekday_of(_shown_year, _shown_month, 1)
-	var count := _days_in(_shown_month, _shown_year)
-	var previous_month := _shown_month - 1
-	var previous_year := _shown_year
-	if previous_month < 1:
-		previous_month = 12
-		previous_year -= 1
-	var previous_count := _days_in(previous_month, previous_year)
-	for index in _day_buttons.size():
-		var button := _day_buttons[index]
-		var number := button.get_meta("number") as Label
-		var day_number := index - first + 1
-		var in_month := day_number >= 1 and day_number <= count
-		var shown := day_number
-		if day_number < 1:
-			shown = previous_count + day_number
-		elif day_number > count:
-			shown = day_number - count
-		number.text = str(shown)
-		button.set_meta("day", day_number if in_month else 0)
-		var today := in_month and on_now and day_number == _today_day
-		var picked := in_month and day_number == _picked
-		var face: Texture2D = _BOX_BLANK
-		if picked:
-			face = _BOX_HOVER
-		elif today:
-			face = _BOX_TODAY
-		var hover: Texture2D = face
-		if in_month:
-			hover = _BOX_HOVER
-		button.texture_normal = face
-		button.texture_hover = hover
-		button.texture_pressed = hover
-		button.modulate = Color.WHITE if in_month else Color(0.75, 0.75, 0.75, 1)
-		button.mouse_filter = MOUSE_FILTER_STOP if in_month else MOUSE_FILTER_IGNORE
-		var when := _cell_date(day_number, count, previous_year, previous_month, previous_count)
-		var events := button.get_node_or_null("Events") as Label
-		if events != null:
-			var holiday_lines: PackedStringArray = _HOLIDAYS.lines(when.x, when.y, when.z, _filter != 2)
-			events.text = "\n".join(holiday_lines)
-			# A long name is cut short in the box. Pointing at the day shows all of it.
-			button.tooltip_text = events.text
-
-
-func _cell_date(day_number: int, count: int, previous_year: int, previous_month: int, previous_count: int) -> Vector3i:
-	if day_number >= 1 and day_number <= count:
-		return Vector3i(_shown_year, _shown_month, day_number)
-	if day_number < 1:
-		return Vector3i(previous_year, previous_month, previous_count + day_number)
-	var next_month := _shown_month + 1
-	var next_year := _shown_year
-	if next_month > 12:
-		next_month = 1
-		next_year += 1
-	return Vector3i(next_year, next_month, day_number - count)
-
-
-func _paint_clock() -> void:
-	var now := ToonNet.clock()
-	var hour := int(now.get("hour", 0))
-	var minute := int(now.get("minute", 0))
-	var suffix := "AM"
-	if hour >= 12:
-		suffix = "PM"
-	var shown := hour % 12
-	if shown == 0:
-		shown = 12
-	_clock_hour.text = str(shown)
-	_clock_minute.text = "%02d" % minute
-	_clock_ampm.text = suffix
-	_clock_colon.visible = _colon_on
+	if tab == 1:
+		_host_card.queue_redraw()
+	elif tab == 2 and int(_tick) % 3 == 0:
+		fill()
 
 
 func _read_today() -> void:
 	var now := ToonNet.clock()
-	_today_year = int(now.get("year", 2026))
-	_today_month = int(now.get("month", 1))
-	_today_day = int(now.get("day", 1))
+	_today = Vector3i(int(now.get("year", 2026)), int(now.get("month", 1)), int(now.get("day", 1)))
 
 
-func _weekday_of(year: int, month: int, day: int) -> int:
-	var stamp := Time.get_unix_time_from_datetime_dict({"year": year, "month": month, "day": day})
-	var info := Time.get_datetime_dict_from_unix_time(stamp)
-	return int(info.get("weekday", 0))
+func _step_month(step: int) -> void:
+	var month := _shown.x * 12 + _shown.y - 1 + step
+	# There is nothing to see in the months that are over.
+	if month < _today.x * 12 + _today.y - 1:
+		return
+	_shown = Vector2i(floori(float(month) / 12.0), month % 12 + 1)
+	fill()
 
 
-func _days_in(month: int, year: int) -> int:
-	if month == 2 and (year % 400 == 0 or (year % 4 == 0 and year % 100 != 0)):
+func _pick(at: int) -> void:
+	_picked = _dates[at]
+	fill()
+
+
+func _fill_month() -> void:
+	var first := _weekday(Vector3i(_shown.x, _shown.y, 1))
+	var count := _days_in(_shown)
+	var before := _shown.x * 12 + _shown.y - 2
+	var last := Vector2i(floori(float(before) / 12.0), before % 12 + 1)
+	var after := before + 2
+	var next := Vector2i(floori(float(after) / 12.0), after % 12 + 1)
+	for tile: Tile in _days:
+		var day := tile.at - first + 1
+		var inside := day >= 1 and day <= count
+		if inside:
+			_dates[tile.at] = Vector3i(_shown.x, _shown.y, day)
+		elif day < 1:
+			_dates[tile.at] = Vector3i(last.x, last.y, _days_in(last) + day)
+		else:
+			_dates[tile.at] = Vector3i(next.x, next.y, day - count)
+		tile.mouse_filter = MOUSE_FILTER_PASS if inside else MOUSE_FILTER_IGNORE
+		tile.show_as(not inside, _dates[tile.at] == _picked)
+		tile.tooltip_text = "\n".join(_events(_dates[tile.at])) if inside else ""
+	_left.visible = _shown != Vector2i(_today.x, _today.y)
+
+
+func _days_in(month: Vector2i) -> int:
+	if month.y == 2 and (month.x % 400 == 0 or (month.x % 4 == 0 and month.x % 100 != 0)):
 		return 29
-	return _DAYS_IN[month]
+	return _DAYS_IN[month.y]
 
 
-func _line(parent: Control, _color: Color) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	parent.add_child(label)
-	return label
+func _weekday(date: Vector3i) -> int:
+	var stamp := Time.get_unix_time_from_datetime_dict({"year": date.x, "month": date.y, "day": date.z, "hour": 12})
+	return int(Time.get_datetime_dict_from_unix_time(stamp).get("weekday", 0))
 
 
-func _spot(x: float, z: float, drop: float = 0.0) -> Vector2:
-	return Vector2((x + 1.0) * 0.5 * _page.x, (0.75 - (z - drop)) / 1.5 * _page.y)
+func _events(date: Vector3i) -> PackedStringArray:
+	var rows := _HOLIDAYS.lines(date.x, date.y, date.z, _filter != _ONLY_PARTIES)
+	if _filter != _ONLY_HOLIDAYS and _PARTY.hosting() and _party_day() == date:
+		rows.append("Your party!")
+	return rows
 
 
-func _units(w: float, h: float) -> Vector2:
-	return Vector2(w * 0.5 * _page.x, h / 1.5 * _page.y)
+## The party's start is in the player's own time.
+func _party_day() -> Vector3i:
+	var zone := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var when := Time.get_datetime_dict_from_unix_time(int(float(_PARTY._party.get("start", 0.0))) + zone)
+	return Vector3i(int(when["year"]), int(when["month"]), int(when["day"]))
 
 
-func _center(node: Control, x: float, z: float, w: float, h: float) -> void:
-	var box := _units(w, h)
-	node.position = _spot(x, z, 0.1) - box * 0.5
-	node.size = box
-	node.pivot_offset = box * 0.5
+func _draw_heading(on: Sketch) -> void:
+	ART.fit(on, "%s %d" % [_MONTHS[_shown.y], _shown.x], on.size * 0.5, int(px * 1.6), on.size.x, _CORAL.darkened(0.45))
 
 
-func _picture(parent: Control, texture: Texture2D) -> TextureRect:
-	var image := TextureRect.new()
-	image.texture = texture
-	image.mouse_filter = MOUSE_FILTER_IGNORE
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	parent.add_child(image)
-	return image
+func _draw_week(on: Sketch) -> void:
+	for day: int in 7:
+		ART.fit(on, _WEEKDAYS[day], Vector2(on.size.x / 7.0 * (float(day) + 0.5) - 1.5, on.size.y * 0.5), px, on.size.x / 7.0, FORM.INK)
 
 
-func _picture_button(parent: Control, up: Texture2D, down: Texture2D, hover: Texture2D, action: Callable) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = up
-	button.texture_pressed = down
-	button.texture_hover = hover
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = FOCUS_NONE
-	button.pressed.connect(action)
-	parent.add_child(button)
-	ToonGui.button_sounds(button)
-	return button
+func _draw_day(tile: Tile) -> void:
+	var box := tile.inside()
+	var date := _dates[tile.at]
+	var letters := mini(px, int(box.size.y * 0.32))
+	var hub := box.position + Vector2(letters * 0.95, letters * 0.9)
+	if date == _today:
+		tile.draw_circle(hub, letters * 0.82, FORM.INK, true, -1.0, true)
+		tile.draw_circle(hub, letters * 0.82 - 1.6, FORM.YELLOW, true, -1.0, true)
+	ART.write(tile, str(date.z), hub, letters, letters * 2.0, FORM.INK if not tile.dull else Color(FORM.INK, 0.4))
+	if tile.dull:
+		return
+	var rows := _events(date)
+	if rows.is_empty():
+		return
+	# There is no room for names here, so each event is a colored dot with its first words.
+	var small := maxi(int(letters * 0.66), 8)
+	var y := box.position.y + letters * 1.95
+	for row: int in mini(rows.size(), 2):
+		if y + small * 0.6 > box.end.y:
+			break
+		var color := _VIOLET if rows[row] == "Your party!" else _CORAL.darkened(0.1)
+		tile.draw_circle(Vector2(box.position.x + small * 0.7, y), small * 0.3, color, true, -1.0, true)
+		tile.draw_string(ToonGui.font(), Vector2(box.position.x + small * 1.2, y + small * 0.36), rows[row], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - small * 1.5, small, FORM.INK, TextServer.JUSTIFICATION_NONE)
+		y += small * 1.2
+	if rows.size() > 2:
+		ART.write(tile, "+%d" % (rows.size() - 2), Vector2(box.end.x - letters * 0.8, hub.y), small, letters * 2.0, _CORAL.darkened(0.4))
 
 
-func _disabled_pill(parent: Control, text: String, node_name: String) -> void:
-	var button := TextureButton.new()
-	button.name = node_name
-	button.texture_normal = _PILL
-	button.texture_pressed = _PILL_DOWN
-	button.texture_hover = _PILL_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = FOCUS_NONE
-	ToonGui.pill_art(button)
-	button.disabled = true
-	button.modulate = Color(1, 1, 1, 0.45)
-	button.mouse_filter = MOUSE_FILTER_IGNORE
-	parent.add_child(button)
-	var caption := Label.new()
-	caption.text = text
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	caption.set_anchors_preset(PRESET_FULL_RECT)
-	button.add_child(caption)
+func _draw_day_facts(on: Sketch) -> void:
+	panel(on, _CORAL)
+	var y := px * 1.6
+	y = line(on, _WHOLE_DAYS[_weekday(_picked)], y, int(px * 1.2))
+	y = line(on, "%s %d" % [_MONTHS[_picked.y], _picked.z], y, px, _CORAL.darkened(0.45)) - px * 0.3
+	rule(on, y, _CORAL)
+	y += 6.0
+	var rows := _events(_picked)
+	if rows.is_empty():
+		prose(on, "Nothing special is planned. A good day to go fishing!", Rect2(12.0, y, on.size.x - 27.0, minf(on.size.y - y - 10.0, px * 7.0)), px, Color(FORM.INK, 0.75))
+		return
+	var step := minf((on.size.y - y - 10.0) / float(rows.size()), px * 4.4)
+	for row: String in rows:
+		var color := _VIOLET if row == "Your party!" else _CORAL
+		ART.shape(on, Rect2(10.0, y + 2.0, on.size.x - 23.0, step - 5.0), 7.0, color.lightened(0.75), color.lightened(0.5), color.darkened(0.35), 1.6)
+		prose(on, row, Rect2(16.0, y + 3.0, on.size.x - 35.0, step - 8.0), px)
+		y += step
 
 
-func _place_pill(button: TextureButton, at: Vector2, box: Vector2) -> void:
-	button.position = at
-	button.size = box
-	ToonGui.pill_fit(button)
-	var caption := button.get_child(0) as Label
-	var fit := maxi(int(box.y / 1.45), 8)
-	ToonGui.style_label(caption, Color(0.12, 0.12, 0.14), fit, Color(0, 0, 0, 0), 0)
+func _draw_clock(on: Sketch) -> void:
+	panel(on, FORM.BLUE)
+	var now := ToonNet.clock()
+	var hour := int(now.get("hour", 0))
+	var shown := 12 if hour % 12 == 0 else hour % 12
+	var middle := on.size.x * 0.5
+	ART.fit(on, "Toontown Time", Vector2(middle, on.size.y * 0.29), px, on.size.x - 20.0, FORM.BLUE.darkened(0.4))
+	var y := on.size.y * 0.64
+	var letters := int(px * 1.6)
+	# The hour and the minute keep their places while the colon blinks.
+	ART.write(on, str(shown), Vector2(middle - letters * 0.65, y), letters, on.size.x, FORM.INK, Color.TRANSPARENT, 0, 1.0)
+	if _colon:
+		ART.write(on, ":", Vector2(middle - letters * 0.42, y), letters, on.size.x, FORM.INK)
+	ART.write(on, "%02d %s" % [int(now.get("minute", 0)), "PM" if hour >= 12 else "AM"], Vector2(middle - letters * 0.18, y), letters, on.size.x, FORM.INK, Color.TRANSPARENT, 0, 0.0)
+
+
+func _planned(at: int) -> bool:
+	return _PARTY.hosting() and _names_in(_PARTY._party.get("activities", [])).has(String(_PARTY._ACTIVITIES[at]["id"]))
+
+
+func _names_in(rows: Variant) -> PackedStringArray:
+	var ids := PackedStringArray()
+	if rows is Array:
+		for row: Variant in rows:
+			ids.append(String(row))
+	return ids
+
+
+func _draw_host(on: Sketch) -> void:
+	panel(on, _VIOLET)
+	var side := on.size.y * 0.42
+	on.draw_texture_rect(FORM.icon("party"), Rect2(on.size.x * 0.05, on.size.y * 0.1, side, side), false)
+	on.draw_texture_rect(FORM.icon("party"), Rect2(on.size.x * 0.95 - side, on.size.y * 0.1, side, side), false)
+	var hosting := _PARTY.hosting()
+	var words := "You have no party planned"
+	if hosting:
+		words = "Your party is on!" if _PARTY.active() else "Your party is planned!"
+	ART.fit(on, words, Vector2(on.size.x * 0.5, on.size.y * 0.15), int(px * 1.5), on.size.x - side * 2.0 - 60.0, FORM.INK)
+	var body := _PARTY.summary() if hosting else "Go to a playground Party Gate to plan your own party! A party costs %s, and more for each activity." % beans(_PARTY._BASE)
+	prose(on, body, Rect2(on.size.x * 0.08 + side, on.size.y * 0.25, on.size.x * 0.84 - side * 2.0, on.size.y * 0.42), px)
+	if not hosting:
+		ART.fit(on, "Here is what you can have at your party:", Vector2(on.size.x * 0.5, on.size.y * 0.86), px, on.size.x - 30.0, _VIOLET.darkened(0.45))
+
+
+func _draw_activity(tile: Tile) -> void:
+	var box := tile.inside()
+	var row: Dictionary = _PARTY._ACTIVITIES[tile.at]
+	var middle := box.get_center().x
+	ART.fit(tile, String(row["name"]), Vector2(middle, box.size.y * 0.36), int(px * 1.05), box.size.x - 10.0, FORM.INK)
+	if tile.dull:
+		ART.fit(tile, beans(int(row["cost"])), Vector2(middle, box.size.y * 0.68), px, box.size.x - 10.0, Color(FORM.INK, 0.75))
+	else:
+		check(tile, Vector2(middle, box.size.y * 0.7), px * 0.7)
+
+
+## Every party this toon may walk into now, and not the toon's own.
+func _read_parties() -> void:
+	_invited.clear()
+	for channel: String in ToonNet.channels("party:"):
+		var row := ToonNet.latest(channel)
+		if _invited.size() < _MOST and _PARTY._welcome(row) and int(channel.trim_prefix("party:")) != ToonNet.peer_id():
+			_invited.append(row)
+	_chosen = clampi(_chosen, 0, maxi(_invited.size() - 1, 0))
+
+
+func _minutes(row: Dictionary) -> int:
+	return maxi(int((float(row.get("until", 0.0)) - Time.get_unix_time_from_system()) / 60.0), 0)
+
+
+func _draw_invite(tile: Tile) -> void:
+	if tile.at >= _invited.size():
+		return
+	var row := _invited[tile.at]
+	var box := tile.inside()
+	var side := box.size.y * 0.8
+	tile.draw_texture_rect(FORM.icon("letter" if bool(row.get("private", false)) else "party"), Rect2(box.position + Vector2(6.0, box.size.y * 0.1), Vector2(side, side)), false)
+	var x := side + 16.0
+	ART.fit(tile, "%s's Party" % String(row.get("name", "A Toon")), Vector2(x, box.size.y * 0.34), px, box.size.x - x - 8.0, FORM.INK, 0.0)
+	ART.fit(tile, "%d minutes left" % _minutes(row), Vector2(x, box.size.y * 0.7), int(px * 0.9), box.size.x - x - 8.0, Color(FORM.INK, 0.75), 0.0)
+
+
+func _draw_party(on: Sketch) -> void:
+	panel(on, _TEAL)
+	if _invited.is_empty():
+		return
+	var row := _invited[_chosen]
+	var side := on.size.y * 0.3
+	on.draw_texture_rect(FORM.icon("party"), Rect2((on.size.x - side) * 0.5, on.size.y * 0.04, side, side), false)
+	var y := on.size.y * 0.4
+	y = line(on, "%s's Party" % String(row.get("name", "A Toon")), y, int(px * 1.35))
+	y = line(on, "You are invited!" if bool(row.get("private", false)) else "Everyone can come!", y, px, _TEAL.darkened(0.45))
+	var acts := String(row.get("activities", ""))
+	prose(on, acts if acts != "" else "A Party Clock", Rect2(18.0, y, on.size.x - 40.0, on.size.y - y - px * 4.6), px)
+
+
+func _draw_none(on: Sketch) -> void:
+	var side := on.size.y * 0.42
+	on.draw_texture_rect(FORM.icon("letter"), Rect2((on.size.x - side) * 0.5, on.size.y * 0.08, side, side), false, Color(1.0, 1.0, 1.0, 0.7))
+	ART.fit(on, "No invitations right now", Vector2(on.size.x * 0.5, on.size.y * 0.6), int(px * 1.5), on.size.x - 40.0, FORM.INK)
+	prose(on, "When a Toon starts a party you can go to, it is listed here. You can also ask at a playground Party Gate.", Rect2(on.size.x * 0.18, on.size.y * 0.67, on.size.x * 0.64, on.size.y * 0.2), px)
+
+
+func _go_to_party() -> void:
+	_read_parties()
+	if _invited.is_empty():
+		fill()
+		return
+	_PARTY.begin_visit(_invited[_chosen])
+	go_to.emit(_PARTY_ZONE)

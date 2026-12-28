@@ -7,11 +7,12 @@ extends RefCounted
 
 const _MODELS := "res://assets/interiors/themed/%s.glb"
 const _CODES: Dictionary = {
-	1000: "dd", 2000: "tt", 3000: "br", 4000: "mm", 5000: "dg", 7000: "ff", 9000: "dl",
+	1000: "dd", 2000: "tt", 3000: "br", 4000: "mm", 5000: "dg", 7000: "ff", 9000: "dl", 19000: "aa",
 }
 const _SCOPE: Dictionary = {
 	"tt": Color(0.62, 0.86, 0.84), "dd": Color(0.96, 0.78, 0.42), "dg": Color(0.66, 0.90, 0.56), "mm": Color(1.0, 0.84, 0.42),
 	"br": Color(0.70, 0.90, 1.0), "dl": Color(0.86, 0.80, 1.0), "ff": Color(0.92, 0.90, 0.84),
+	"aa": Color(1.0, 0.82, 0.52),
 }
 const _HQ_OLD: Array[String] = ["ceiling", "floor", "hand_railing", "LowerWalls", "center_counter"]
 ## The aquarium, its fish, the bowls and the pictures of pets all stay.
@@ -21,7 +22,7 @@ const _PET_OLD: Array[String] = [
 ]
 ## The playgrounds' own Clothing Stores. They came in two shapes, and the
 ## bigger one is what the themed store is built around.
-const CLOTHING: Array[int] = [1508, 2521, 3509, 4506, 5503, 9506]
+const CLOTHING: Array[int] = [1508, 2521, 3509, 4506, 5503, 9506, 19521]
 const CLOTHING_PLAN := 3509
 const _SHOP_OLD: Array[String] = [
 	"ceiling", "floor", "external", "crates", "crates_1", "crates_2",

@@ -467,10 +467,18 @@ func _party_playing() -> bool:
 	return party != null and party.has_method("holds_camera") and bool(party.call("holds_camera"))
 
 
-## The Acorn Acres geyser holds the toon and the camera while someone rides it.
+## The park geyser holds the toon and the camera while someone rides it.
 func _on_geyser() -> bool:
-	var geyser := get_parent().get_node_or_null("AcornGeyser")
-	return geyser != null and bool(geyser.call("holds_camera"))
+	return _ride() != null
+
+
+## The geyser in Chip 'n Dale's Park or the slide in Acorn Acres, while the toon is on it.
+func _ride() -> Node:
+	for title: String in ["AcornGeyser", "AcornSlide"]:
+		var ride := get_parent().get_node_or_null(title)
+		if ride != null and bool(ride.call("holds_camera")):
+			return ride
+	return null
 
 
 ## Free to be swept up: not busy, talking, fishing or already held by something.
@@ -849,7 +857,7 @@ func _process(delta: float) -> void:
 	elif _party_camera():
 		pass
 	elif _on_geyser():
-		get_parent().get_node("AcornGeyser").call("aim", _camera)
+		_ride().call("aim", _camera)
 	elif _course_camera():
 		pass
 	elif _closet_open:
@@ -1546,6 +1554,11 @@ func _arrival_spot() -> Dictionary:
 		return _estate_door_drop()
 	if _hood == _PLACES.ESTATE:
 		return _estate_drop()
+	# A street has no hood of its own, so the lines below would use the last playground's spots.
+	var street := get_parent().get_node_or_null("Geometry")
+	if street != null and street.has_meta("street_drop"):
+		var stand: Vector4 = street.get_meta("street_drop")
+		return {"point": _snap_drop(Vector3(stand.x, stand.y, stand.z)), "heading": stand.w}
 	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
 		# which picks one of that hood's drop points at random. Sellbot HQ

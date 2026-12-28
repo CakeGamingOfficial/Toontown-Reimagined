@@ -18,7 +18,7 @@ const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 ## HoodsForTeleportAll. Funny Farm stays off the list.
 const _TELEPORT_ALL: Array[int] = [
 	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000,
-	10000, 11000, 12000, 13000, 14000, 17000,
+	10000, 11000, 12000, 13000, 14000, 17000, 19000,
 ]
 ## ~max opens it all the same.
 const _FUNNY_FARM := 7000
@@ -411,10 +411,12 @@ const _ZONES: Dictionary = {
 	"dg": 5000,
 	"gardens": 5000,
 	"daisygardens": 5000,
-	"aa": 6000,
+	"aa": 19000,
 	"oz": 6000,
-	"acorn": 6000,
-	"acornacres": 6000,
+	"park": 6000,
+	"chipndale": 6000,
+	"acorn": 19000,
+	"acornacres": 19000,
 	"ff": 7000,
 	"funnyfarm": 7000,
 	"gs": 8000,
@@ -447,7 +449,7 @@ const _ZONE_NAMES: Dictionary = {
 	3000: "The Brrrgh",
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
-	6000: "Acorn Acres",
+	6000: "Chip 'n Dale's Park",
 	7000: "Funny Farm",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
@@ -459,12 +461,13 @@ const _ZONE_NAMES: Dictionary = {
 	16000: "your estate",
 	17000: "Chip 'n Dale's Minigolf",
 	18000: "the Party Grounds",
+	19000: "Acorn Acres",
 }
 
 ## The streets and Cog HQ lobbies past each playground or courtyard, by zone. The
 ## Factories, Mints, offices, courses and boss rooms are left out on purpose.
 const _AREAS: Dictionary = {
-	1000: [1100, 1200, 1300],
+	1000: [1100, 1200, 1300, 1400],
 	2000: [2100, 2200, 2300],
 	3000: [3100, 3200, 3300],
 	4000: [4100, 4200, 4300],
@@ -476,6 +479,7 @@ const _AREAS: Dictionary = {
 	12000: [12100],
 	13000: [13100, 13200],
 	14000: [14100],
+	19000: [19100, 19200, 19300],
 }
 
 ## The most ~taskcredit takes. The longest task asks for far less than this.
@@ -534,7 +538,7 @@ static func places() -> Dictionary:
 static func areas(hood: int) -> Array:
 	var front := area_name(hood)
 	if front == "":
-		front = "Playground" if hood < 10000 else "Entrance"
+		front = "Playground" if hood < 10000 or hood == 19000 else "Entrance"
 	var rows: Array = [[front, "~tp %d" % hood]]
 	for zone: int in _AREAS.get(hood, []):
 		rows.append([area_name(zone), "~tp %d" % zone])
@@ -1261,7 +1265,7 @@ static func _refresh_rewards(scene: Node) -> void:
 	var page := _find_disguise(scene)
 	if page == null:
 		return
-	_REWARDS.place(page, page.size)
+	page.refresh()
 
 
 static func _find_disguise(node: Node) -> DisguisePage:

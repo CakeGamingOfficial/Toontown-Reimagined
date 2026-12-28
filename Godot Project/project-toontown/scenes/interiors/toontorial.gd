@@ -785,6 +785,7 @@ func set_cutscene(active: bool, hide_player: bool = true) -> void:
 	# Quest close-ups look through the spot the player walks to, so those
 	# shots hide the actor. The arrival and the battle keep them in frame.
 	if not active:
+		_settle_player()
 		_player.visible = true
 	elif hide_player:
 		_player.visible = false
@@ -792,6 +793,22 @@ func set_cutscene(active: bool, hide_player: bool = true) -> void:
 	# instead of the last walk, and instead of a missing toon.
 	if active and hide_player and _remotes != null:
 		_remotes.note(_heading, 0.0, false, false, false)
+
+
+## Scenes place the toon a little above the ground. Left there, the toon would
+## fall that gap and play a landing the moment the player got control.
+func _settle_player() -> void:
+	if _body == null or not _body.is_inside_tree():
+		return
+	_body.velocity = Vector3.ZERO
+	_jumping = false
+	var drop := Vector3.DOWN * 1.2
+	if not _body.test_move(_body.global_transform, drop):
+		return
+	_body.move_and_collide(drop)
+	# Tells the body it is standing, so the first step does not count as a landing.
+	_body.floor_snap_length = 0.6
+	_body.apply_floor_snap()
 
 
 func in_cutscene() -> bool:

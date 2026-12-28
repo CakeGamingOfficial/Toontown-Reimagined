@@ -128,6 +128,8 @@ func _ready_playground_treasures() -> void:
 		playground = "dl"
 	elif file == "funny_farm.tscn":
 		playground = "ff"
+	elif file == "acorn_oaks.tscn":
+		playground = "aa"
 	if playground == "":
 		return
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)
@@ -217,7 +219,7 @@ func _watch_fireworks() -> void:
 
 func _watch_holiday_show() -> void:
 	var file := scene_file_path.get_file()
-	if file != "toontown_central.tscn" and file != "donalds_dock.tscn" and file != "daisy_gardens.tscn" and file != "minnies_melodyland.tscn" and file != "the_burrrgh.tscn" and file != "donalds_dreamland.tscn" and file != "goofy_speedway.tscn" and file != "acorn_acres.tscn":
+	if file != "toontown_central.tscn" and file != "donalds_dock.tscn" and file != "daisy_gardens.tscn" and file != "minnies_melodyland.tscn" and file != "the_burrrgh.tscn" and file != "donalds_dreamland.tscn" and file != "goofy_speedway.tscn" and file != "acorn_acres.tscn" and file != "acorn_oaks.tscn":
 		return
 	var show := ""
 	if _HOLIDAYS.running(2):

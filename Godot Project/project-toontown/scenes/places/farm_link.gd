@@ -32,6 +32,10 @@ static func place(host: Node3D) -> void:
 		_pillow(host)
 	elif file == "funny_farm.tscn":
 		_farm(host)
+	elif file == "acorn_oaks.tscn":
+		var acorn := host.get_node_or_null("19000_safe_zone") as Node3D
+		if acorn != null:
+			preload("res://scenes/places/acorn_playground.gd").build(acorn)
 	elif file == "sleep_street.tscn":
 		_sleep(host)
 	elif file == "barnyard_boulevard.tscn":

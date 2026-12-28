@@ -2,12 +2,13 @@ class_name ToonAvatarPanel
 extends Control
 
 ## ToonAvatarPanel plus ToonAvatarDetailPanel. Clicking another toon's nametag opens
-## their card. Details asks that toon for the gag page.
+## their card. Details asks that toon for their gags, tasks, suits and rewards.
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _CARD := preload("res://scenes/friends/friend_card.gd")
 const _ASK := preload("res://scenes/friends/friend_ask.gd")
 const _GAGS := preload("res://scenes/friends/friend_gags.gd")
+const _FACTS := preload("res://scenes/friends/friend_facts.gd")
 
 var _av := 0
 var _called := ""
@@ -188,7 +189,7 @@ func _on_card(card: Dictionary) -> void:
 		_show_failed()
 		return
 	_detail_state = "data"
-	_show_page("", card)
+	_show_page("", _FACTS.clean(card))
 
 
 func _show_failed() -> void:

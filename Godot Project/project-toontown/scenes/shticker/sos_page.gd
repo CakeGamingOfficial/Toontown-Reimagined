@@ -1,47 +1,42 @@
 extends Control
 
-## NPCFriendPage. The title is SOS Toons. Sixteen cards, four across.
-## A card you hold shows its front. An empty slot shows the playing-card back.
-## The book page does not offer Call. That button is only in battle.
-## phase_3.5 name_star is not in the exported gui, so each star is drawn
-## in the original brown at the original place on the card.
+## The deck of SOS cards. Sixteen cards at most, and a card is only shown for a Toon the
+## player holds. The Shticker Book asks this for each Toon's face and draws the cards on
+## its own page, and the battle panel is built on top of it and shows the cards to call.
 
 signal tab_ready(icon: Texture2D)
+## A Toon's face has been drawn, so a card that shows it can use it.
+signal face_ready
 
+const ART := preload("res://scenes/shticker/card_art.gd")
+const FORM := preload("res://scenes/shticker/toon_form.gd")
 const _SLOTS := 16
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _CARD := "res://assets/minigames/playing_card.glb"
 const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
 const _DNA := "res://scenes/shticker/sos_dna.json"
-const _MINNIE := preload("res://assets/gui/picnic/MinnieFont.ttf")
 const _INK := Color(0.3, 0.25, 0.2, 1)
-const _STAR := Color(0.502, 0.251, 0.251, 1)
+const _GOLD := Color(1.0, 0.8, 0.2)
 const _TRACKS: PackedStringArray = [
-	"toon-up", "trap", "lure", "sound", "throw", "squirt", "drop",
-	"restock", "toons hit", "cogs miss",
+	"Toon-Up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop",
+	"Restock", "Toons Hit", "Cogs Miss",
 ]
+const _GAG_UP := 7
+## Read when a card is drawn. That script leads back to the battle panel built on this one.
+const _POCKETS := "res://scenes/battle/toon_loadout.gd"
+const _TOONS_HIT := 8
 
 var _slots: Array[Control] = []
-var _fronts: Array[TextureRect] = []
-var _backs: Array[TextureRect] = []
-var _kinds: Array[Label] = []
-var _names: Array[Label] = []
-var _counts: Array[Label] = []
-var _heads: Array[TextureRect] = []
-var _stars: Array = []
-var _front_tex: Texture2D
-var _back_tex: Texture2D
-static var _shared_front: Texture2D
+## The card in each slot, or an empty one.
+var _held_cards: Array[Dictionary] = []
 static var _shared_back: Texture2D
 var _dna: Dictionary = {}
 var _portraits: Dictionary = {}
-var _baking: Dictionary = {}
+## Faces still to draw. They are drawn one at a time, so the game does not stop.
+var _waiting: Array[int] = []
+var _busy := false
 var _page := Vector2.ZERO
-## The Prototypes held, under the cards. The battle page has its own.
-var _shelf: Array[Control] = []
-var _shelf_text: Array[Label] = []
-var _shelf_title: Label
 
 
 func _ready() -> void:
@@ -59,206 +54,151 @@ func _ready() -> void:
 		var card := Control.new()
 		card.mouse_filter = MOUSE_FILTER_IGNORE
 		card.set_meta("npc", -1)
+		card.draw.connect(_draw_slot.bind(index))
 		add_child(card)
-		var back := TextureRect.new()
-		back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		back.mouse_filter = MOUSE_FILTER_IGNORE
-		card.add_child(back)
-		var front := TextureRect.new()
-		front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		front.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		front.mouse_filter = MOUSE_FILTER_IGNORE
-		front.visible = false
-		card.add_child(front)
-		var kind := _label("")
-		kind.add_theme_font_override("font", _MINNIE)
-		card.add_child(kind)
-		var head := TextureRect.new()
-		head.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		head.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		head.mouse_filter = MOUSE_FILTER_IGNORE
-		head.visible = false
-		card.add_child(head)
-		var cog_name := _label("")
-		card.add_child(cog_name)
-		var count := _label("")
-		card.add_child(count)
-		var stars: Array[Polygon2D] = []
-		for _star in 5:
-			var mark := Polygon2D.new()
-			mark.color = _STAR
-			mark.visible = false
-			card.add_child(mark)
-			stars.append(mark)
 		_slots.append(card)
-		_backs.append(back)
-		_fronts.append(front)
-		_kinds.append(kind)
-		_heads.append(head)
-		_names.append(cog_name)
-		_counts.append(count)
-		_stars.append(stars)
+		_held_cards.append({})
 	_load_dna()
-	_bake_plates()
-	_make_shelf()
+	_bake_back()
 
 
 func layout(page_size: Vector2) -> void:
 	_page = page_size
-	if _slots.size() < _SLOTS:
-		return
-	var title_h := page_size.y * 0.1
-	var card_h := (page_size.y - title_h) * 0.188
-	var card_w := card_h * (4.55 / 3.32)
-	var gap_x := card_w * 0.08
-	var gap_y := card_h * 0.06
-	var grid := Vector2(card_w * 4.0 + gap_x * 3.0, card_h * 4.0 + gap_y * 3.0)
-	var origin := Vector2((page_size.x - grid.x) * 0.5, title_h + (page_size.y - title_h - grid.y) * 0.04)
-	for index in _SLOTS:
-		var card := _slots[index]
-		var col := index % 4
-		var row := int(index / 4)
-		card.position = origin + Vector2(float(col) * (card_w + gap_x), float(row) * (card_h + gap_y))
-		_fit_card(index, card_w, card_h)
-	var under := origin.y + grid.y + gap_y
-	_place_shelf(Rect2(page_size.x * 0.03, under, page_size.x * 0.94, page_size.y - under))
-
-
-func _make_shelf() -> void:
-	_shelf_title = _label("")
-	add_child(_shelf_title)
-	for which: int in _LAB.COUNT:
-		var spot := TextureRect.new()
-		spot.texture = _LAB.icon(which)
-		spot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		spot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		spot.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(spot)
-		_shelf.append(spot)
-		var text := _label("")
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		add_child(text)
-		_shelf_text.append(text)
-
-
-func _place_shelf(area: Rect2) -> void:
-	var held: PackedInt32Array = _REWARDS.prototypes()
-	_shelf_title.text = "Prototypes  %d of %d" % [_REWARDS.prototype_count(), _LAB.MOST]
-	_shelf_title.position = area.position
-	_shelf_title.size = Vector2(area.size.x, area.size.y * 0.24)
-	_shelf_title.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.19), 8))
-	var share := area.size.x / float(_LAB.COUNT)
-	var tall := area.size.y * 0.72
-	for which: int in _LAB.COUNT:
-		var left := area.position.x + share * float(which)
-		_shelf[which].position = Vector2(left, area.position.y + area.size.y * 0.27)
-		_shelf[which].size = Vector2(tall, tall)
-		_shelf[which].modulate = Color.WHITE if held[which] > 0 else Color(0.35, 0.35, 0.4, 0.45)
-		var text := _shelf_text[which]
-		text.text = "%s x%d\n%s" % [_LAB.NAMES[which], held[which], _LAB.WHAT[which]]
-		text.position = Vector2(left + tall * 1.05, _shelf[which].position.y)
-		text.size = Vector2(share - tall * 1.12, tall)
-		text.add_theme_font_size_override("font_size", maxi(int(area.size.y * 0.145), 8))
 
 
 func _fit_card(index: int, card_w: float, card_h: float) -> void:
-	var card := _slots[index]
-	card.size = Vector2(card_w, card_h)
-	_backs[index].position = Vector2.ZERO
-	_backs[index].size = card.size
-	_fronts[index].position = Vector2.ZERO
-	_fronts[index].size = card.size
-	_place_label(_kinds[index], card.size, 0.02, 0.04, 0.96, 0.16, int(card_h * 0.13))
-	# NPCFriendCard. The name sits on z -0.45, the count on z -0.9, and the
-	# stars are a row of their own below both.
-	_place_label(_names[index], card.size, 0.06, 0.53, 0.88, 0.14, int(card_h * 0.11))
-	_place_label(_counts[index], card.size, 0.06, 0.67, 0.88, 0.12, int(card_h * 0.1))
-	var head_side := card_h * 0.34
-	_heads[index].size = Vector2(head_side, head_side)
-	_heads[index].position = Vector2((card_w - head_side) * 0.5, card_h * 0.19)
-	var radius := card_h * 0.045
-	var stars: Array = _stars[index]
-	for star_index in stars.size():
-		var mark := stars[star_index] as Polygon2D
-		mark.polygon = _star_points(radius)
-		# name_star sits at x = 1.1 - i * 0.24, z = -1.2, on a card 4.55 by 3.32.
-		var local_x := (1.1 - float(star_index) * 0.24) / 4.55
-		var local_z := -1.2 / 3.32
-		mark.position = Vector2(card_w * (0.5 + local_x), card_h * (0.5 - local_z))
+	_slots[index].size = Vector2(card_w, card_h)
+	_slots[index].queue_redraw()
 
 
 func refresh() -> void:
-	if _slots.size() < _SLOTS:
-		return
 	var held: Array = _REWARDS.sos_cards()
-	for index in _SLOTS:
+	for index in _slots.size():
 		var card: Dictionary = {}
 		if index < held.size() and held[index] is Dictionary:
 			card = held[index]
-		_show_slot(index, card)
+		_held_cards[index] = card
+		var npc_id := int(card.get("id", 0)) if not card.is_empty() else -1
+		_slots[index].set_meta("npc", npc_id)
+		if npc_id > 0:
+			face_of(npc_id)
+		_slots[index].queue_redraw()
 	if _page != Vector2.ZERO:
 		layout(_page)
 
 
-func _show_slot(index: int, card: Dictionary) -> void:
-	var filled := not card.is_empty()
-	_fronts[index].visible = filled
-	_backs[index].visible = not filled
-	_kinds[index].visible = filled
-	_names[index].visible = filled
-	_counts[index].visible = filled
-	_heads[index].visible = false
-	var stars: Array = _stars[index]
-	for mark in stars:
-		(mark as CanvasItem).visible = false
-	_slots[index].set_meta("npc", -1)
-	if not filled:
+func _draw_slot(index: int) -> void:
+	var card := _held_cards[index]
+	if not card.is_empty():
+		draw_card(_slots[index], Rect2(Vector2.ZERO, _slots[index].size), card, face_of(int(card.get("id", 0))))
+
+
+## This Toon's face, or null until it has been drawn.
+func face_of(npc_id: int) -> Texture2D:
+	if _portraits.has(npc_id):
+		return _portraits[npc_id] as Texture2D
+	if not _waiting.has(npc_id):
+		_waiting.append(npc_id)
+		_draw_faces()
+	return null
+
+
+func _draw_faces() -> void:
+	if _busy or not is_inside_tree():
 		return
-	var npc_id := int(card.get("id", 0))
+	_busy = true
+	while not _waiting.is_empty():
+		var style := _style_for(_waiting[0])
+		if style != null:
+			await _bake_head(_waiting[0], style)
+		_waiting.pop_front()
+	_busy = false
+
+
+## The gag track color, or gold, green, and red for the three kinds that are not gags.
+static func card_color(card: Dictionary) -> Color:
+	var track := int(card.get("track", 0))
+	if track < _GAG_UP:
+		return load(_POCKETS).TRACK_COLORS[maxi(track, 0)]
+	if track == _GAG_UP:
+		return Color(0.98, 0.72, 0.2)
+	return Color(0.38, 0.78, 0.36) if track == _TOONS_HIT else Color(0.93, 0.4, 0.36)
+
+
+static func card_kind(card: Dictionary) -> String:
 	var track := clampi(int(card.get("track", 0)), 0, _TRACKS.size() - 1)
 	var level := int(card.get("level", 0))
-	var kind := _TRACKS[track]
-	if track == 7:
-		if level == -1:
-			kind += " All"
-		elif level >= 0 and level < 7:
-			kind += " " + _TRACKS[level]
-	_kinds[index].text = kind.to_upper()
-	_names[index].text = String(card.get("name", ""))
+	if track != _GAG_UP:
+		return _TRACKS[track]
+	return "Restock All" if level < 0 else "Restock " + _TRACKS[clampi(level, 0, 6)]
+
+
+## What calling this Toon does, in plain words.
+static func card_help(card: Dictionary) -> String:
+	var track := int(card.get("track", 0))
+	var level := int(card.get("level", 0))
+	var power := int(card.get("hp", 0))
+	if track == _GAG_UP:
+		return "Refills every gag you own." if level < 0 else "Refills all of your %s gags." % _TRACKS[clampi(level, 0, 6)]
+	if track == _TOONS_HIT:
+		return "Every gag the Toons use will hit."
+	if track > _TOONS_HIT:
+		return "Every attack the Cogs use will miss."
+	var gag := String(load(_POCKETS).GAG_NAMES[track][clampi(level, 0, 6)])
+	if track == 0:
+		return "Uses %s to heal the Toons by %d Laff." % [gag, power]
+	if power > 0:
+		return "Uses %s for %d damage." % [gag, power]
+	return "Uses %s to lure the Cogs." % gag
+
+
+## One card: its kind across the top, the face, the name, the stars, and the calls left.
+static func draw_card(on: CanvasItem, area: Rect2, card: Dictionary, face: Texture2D) -> void:
+	if area.size.x < 12.0 or area.size.y < 12.0:
+		return
+	var color := card_color(card)
+	var tall := area.size.y
+	var middle := area.get_center().x
+	var bend := tall * 0.09
+	ART.blob(on, Rect2(area.position + Vector2(0.0, 2.5), area.size - Vector2(0.0, 2.5)), bend, FORM.INK, FORM.INK)
+	var body := Rect2(area.position + Vector2(1.0, 1.0), area.size - Vector2(2.0, 4.5))
+	ART.shape(on, body, bend, Color(1.0, 0.99, 0.94), color.lightened(0.6), color.darkened(0.5), 2.0)
+	var band := Rect2(body.position + Vector2(3.0, 3.0), Vector2(body.size.x - 6.0, tall * 0.19))
+	ART.shape(on, band, bend * 0.7, color.lightened(0.2), color.darkened(0.1), color.darkened(0.5), 1.4)
+	var letters := maxi(int(tall * 0.125), 8)
+	ART.fit(on, card_kind(card), Vector2(middle, band.get_center().y), letters, band.size.x - 8.0, Color.WHITE, 0.5, FORM.INK, maxi(int(letters * 0.3), 3))
+	var hub := Vector2(middle, area.position.y + tall * 0.435)
+	var by := tall * 0.195
+	on.draw_circle(hub, by, color.darkened(0.5), true, -1.0, true)
+	on.draw_circle(hub, by - 2.0, color.lightened(0.45), true, -1.0, true)
+	if face != null:
+		var side := by * 2.05
+		on.draw_texture_rect(face, Rect2(hub - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+	ART.fit(on, String(card.get("name", "")), Vector2(middle, area.position.y + tall * 0.7), letters, area.size.x - 12.0, FORM.INK)
+	var stars := clampi(int(card.get("rarity", 0)), 0, 5)
+	var low := area.position.y + tall * 0.855
+	for star: int in stars:
+		_draw_star(on, Vector2(area.position.x + tall * (0.12 + 0.125 * float(star)), low), tall * 0.058)
 	var calls := int(card.get("calls", 0))
-	_counts[index].text = "%d Remaining" % calls
-	var rarity := clampi(int(card.get("rarity", 0)), 0, stars.size())
-	for star_index in stars.size():
-		(stars[star_index] as CanvasItem).visible = star_index < rarity
-	_slots[index].set_meta("npc", npc_id)
-	_mount_head(index, npc_id)
+	ART.fit(on, "%d left" % calls, Vector2(area.end.x - tall * 0.08, low), letters, area.size.x * 0.36, color.darkened(0.55), 1.0)
 
 
-func _mount_head(index: int, npc_id: int) -> void:
-	if _portraits.has(npc_id):
-		var ready: Variant = _portraits[npc_id]
-		if ready is Texture2D:
-			_heads[index].texture = ready
-			_heads[index].visible = true
-		return
-	var style := _style_for(npc_id)
-	if style == null:
-		return
-	_bake_head(npc_id, style)
+static func _draw_star(on: CanvasItem, hub: Vector2, by: float) -> void:
+	var points := PackedVector2Array()
+	for point: int in 10:
+		points.append(hub + Vector2.UP.rotated(float(point) * PI / 5.0) * (by if point % 2 == 0 else by * 0.48))
+	on.draw_colored_polygon(points, _GOLD)
+	points.append(points[0])
+	on.draw_polyline(points, FORM.INK, maxf(by * 0.2, 1.0), true)
 
 
 func _bake_head(npc_id: int, style: ToonStyle) -> void:
-	if bool(_baking.get(npc_id, false)):
-		return
-	_baking[npc_id] = true
 	var shot := _head_shot(style)
 	var port := shot["port"] as SubViewport
 	var actor := shot["actor"] as ToonActor
 	var camera := shot["camera"] as Camera3D
 	await get_tree().process_frame
 	if not is_instance_valid(port) or not is_instance_valid(actor) or not is_instance_valid(camera):
-		_baking.erase(npc_id)
 		return
 	var focus := actor.global_position + Vector3(0.0, 3.2, 0.0)
 	var neck := actor.find_child("def_head", true, false) as Node3D
@@ -274,16 +214,13 @@ func _bake_head(npc_id: int, style: ToonStyle) -> void:
 		image = port.get_texture().get_image()
 	if is_instance_valid(port):
 		port.queue_free()
-	_baking.erase(npc_id)
 	if image == null or image.is_empty():
 		return
 	var portrait := ImageTexture.create_from_image(image)
 	_portraits[npc_id] = portrait
-	for index in _slots.size():
-		if int(_slots[index].get_meta("npc", -1)) != npc_id:
-			continue
-		_heads[index].texture = portrait
-		_heads[index].visible = true
+	for card in _slots:
+		card.queue_redraw()
+	face_ready.emit()
 
 
 func _head_shot(style: ToonStyle) -> Dictionary:
@@ -360,40 +297,25 @@ func _style_for(npc_id: int) -> ToonStyle:
 	return style
 
 
-func _bake_plates() -> void:
-	if _shared_front != null and _shared_back != null:
-		_apply_plates(_shared_front, _shared_back)
+## The back of a playing card is the picture on the book's tab.
+func _bake_back() -> void:
+	if _shared_back != null:
+		tab_ready.emit.call_deferred(_shared_back)
 		return
 	var packed := load(_CARD) as PackedScene
 	if packed == null:
 		return
-	var front_view := _plate_view(packed, false)
-	var back_view := _plate_view(packed, true)
+	var view := _plate_view(packed)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_front_tex = _copy_plate(front_view)
-	_back_tex = _copy_plate(back_view)
-	if is_instance_valid(front_view):
-		front_view.queue_free()
-	if is_instance_valid(back_view):
-		back_view.queue_free()
-	if _front_tex != null and _back_tex != null:
-		_shared_front = _front_tex
-		_shared_back = _back_tex
-	_apply_plates(_front_tex, _back_tex)
+	_shared_back = _copy_plate(view)
+	if is_instance_valid(view):
+		view.queue_free()
+	if _shared_back != null:
+		tab_ready.emit(_shared_back)
 
 
-func _apply_plates(front: Texture2D, back: Texture2D) -> void:
-	_front_tex = front
-	_back_tex = back
-	for index in _fronts.size():
-		_fronts[index].texture = _front_tex
-		_backs[index].texture = _back_tex
-	if _back_tex != null:
-		tab_ready.emit(_back_tex)
-
-
-func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
+func _plate_view(packed: PackedScene) -> SubViewport:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -419,7 +341,7 @@ func _plate_view(packed: PackedScene, back: bool) -> SubViewport:
 	var holder := Node3D.new()
 	# The model stands upright, so card_front already faces a camera on +Z and
 	# half a turn shows card_back. A pitch of 90 is edge on and draws nothing.
-	holder.rotation_degrees.y = 180.0 if back else 0.0
+	holder.rotation_degrees.y = 180.0
 	stage.add_child(holder)
 	var model := packed.instantiate() as Node3D
 	holder.add_child(model)
@@ -480,20 +402,3 @@ func _label(text: String) -> Label:
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	ToonGui.style_label(label, _INK, 14, Color(0, 0, 0, 0), 0)
 	return label
-
-
-func _place_label(label: Label, card: Vector2, x: float, y: float, width: float, height: float, px: int) -> void:
-	label.position = Vector2(card.x * x, card.y * y)
-	label.size = Vector2(card.x * width, card.y * height)
-	ToonGui.settle(label, Vector2(card.x * width, card.y * height))
-	label.add_theme_font_size_override("font_size", maxi(px, 8))
-	label.add_theme_color_override("font_color", _INK)
-
-
-func _star_points(radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for point in 10:
-		var angle := -PI * 0.5 + float(point) * PI / 5.0
-		var reach := radius if point % 2 == 0 else radius * 0.42
-		points.append(Vector2(cos(angle), sin(angle)) * reach)
-	return points

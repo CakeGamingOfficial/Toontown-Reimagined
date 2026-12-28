@@ -151,6 +151,12 @@ func _configure() -> void:
 			# the treasures were all under the grass.
 			for index: int in _points.size():
 				_points[index] += Vector3(60.0, 20.0, 0.0)
+		"aa":
+			_scene = "res://assets/neighborhoods/acorn_acres/props/acorn_treasure_solid.glb"
+			_heal = 3
+			_interval = 20.0
+			_max = 5
+			_points = _convert([[20, -48, 0.65], [-22, -70, 0.16], [52, -18, 0.44], [34, -72, 0.63], [40, -16, 0.21], [-50, 4, 0.05], [-108, -34, 0.99], [-42, -40, 0.18], [74, 46, 0.16], [52, 44, 0.11], [-46, 40, 0.09], [-24, 88, 0.49], [24, 88, 0.28], [-80, 44, 0.78], [98, -24, 0.94], [20, -96, 0.13], [-74, -72, 0.84], [-20, -112, 1.28], [-78, -30, 1.09], [60, -92, 0.32]])
 		"ff":
 			_scene = "res://assets/neighborhoods/funny_farm/playground_new/corn_treasure.glb"
 			_heal = 3

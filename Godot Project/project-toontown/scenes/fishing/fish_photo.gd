@@ -19,6 +19,14 @@ var _swim := 0
 var _fps := 24.0
 var _time := 0.0
 var _playing := false
+var _world: World3D
+## The King Crab's clip walks its body out from under its own crown and past the camera.
+## The body is held in its first place here, and the whole crab moved back into view.
+const _CRAB := 18
+const _CRAB_AT := Vector3(-0.42, -0.42, -1.7)
+var _still_on_spot := false
+## Stills already taken, by genus. They are kept until the game closes.
+static var _stills := {}
 
 
 func _ready() -> void:
@@ -40,6 +48,7 @@ func _ready() -> void:
 	env.ambient_light_color = Color.WHITE
 	env.ambient_light_energy = 1.0
 	world.environment = env
+	_world = world
 	_view.world_3d = world
 	add_child(_view)
 	var camera := Camera3D.new()
@@ -68,11 +77,75 @@ func show_genus(genus: int) -> void:
 		clear()
 		return
 	_unshade()
+	_still_on_spot = genus == _CRAB
+	_root.position = _CRAB_AT if _still_on_spot else Vector3.ZERO
 	_time = 0.0
 	_playing = true
 	visible = true
 	_apply(0)
 	set_process(true)
+
+
+## A picture of one fish with nothing behind it, for a page that shows many. The first
+## picture of each kind takes a frame. Keep one of these nodes just for stills.
+func still(genus: int) -> Texture2D:
+	if _stills.has(genus):
+		return _stills[genus]
+	stretch = false
+	_view.size = Vector2i(420, 420)
+	_view.transparent_bg = true
+	_world.environment.background_color = Color(0, 0, 0, 0)
+	show_genus(genus)
+	set_process(false)
+	visible = false
+	if _frames.is_empty():
+		return null
+	_apply(_whole_frame())
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var image := _view.get_texture().get_image()
+	clear()
+	if image == null or image.is_empty():
+		return null
+	# Every kind swims at its own distance. The picture is cut to the fish, and square.
+	var used := image.get_used_rect()
+	if used.size.x < 2 or used.size.y < 2:
+		return null
+	var side := maxi(used.size.x, used.size.y)
+	var square := Image.create_empty(side, side, false, image.get_format())
+	square.blit_rect(image, used, (Vector2i(side, side) - used.size) / 2)
+	square.resize(160, 160, Image.INTERPOLATE_LANCZOS)
+	image = square
+	image.generate_mipmaps()
+	_stills[genus] = ImageTexture.create_from_image(image)
+	return _stills[genus]
+
+
+## Some fish swim right past the camera. This is the swimming frame that is most inside
+## the picture.
+func _whole_frame() -> int:
+	var best := 0
+	var least := INF
+	# The camera looks along -Z with a 40 degree view.
+	var slope := tan(deg_to_rad(20.0))
+	for index: int in range(mini(_intro, _frames.size() - 1), _frames.size(), 3):
+		var out := 0.0
+		var frame: Array = _frames[index]
+		for geom: int in frame.size():
+			var at := _meshes[geom].global_transform
+			for spots: PackedVector3Array in frame[geom]:
+				for spot: int in range(0, spots.size(), 24):
+					var here := at * spots[spot]
+					if here.z > -0.2:
+						out = maxf(out, 100.0)
+					else:
+						out = maxf(out, maxf(absf(here.x), absf(here.y)) / (-here.z * slope))
+		if out < least - 0.02:
+			least = out
+			best = index
+		if least < 0.85:
+			break
+	return best
 
 
 func clear() -> void:
@@ -154,14 +227,10 @@ func _read_clip(path: String) -> bool:
 			var flags := file.get_8()
 			var uv := PackedVector2Array()
 			if flags & 1:
-				uv.resize(verts)
-				for index in verts:
-					uv[index] = Vector2(file.get_float(), file.get_float())
+				uv = file.get_buffer(verts * 8).to_vector2_array()
 			var color := PackedColorArray()
 			if flags & 2:
-				color.resize(verts)
-				for index in verts:
-					color[index] = Color(file.get_float(), file.get_float(), file.get_float(), file.get_float())
+				color = file.get_buffer(verts * 16).to_color_array()
 			geom_uvs.append(uv)
 			geom_colors.append(color)
 			geom_counts.append(verts)
@@ -176,11 +245,7 @@ func _read_clip(path: String) -> bool:
 			var geom_counts: Array = _counts[geom]
 			for surface in geom_counts.size():
 				var verts := int(geom_counts[surface])
-				var positions := PackedVector3Array()
-				positions.resize(verts)
-				for index in verts:
-					positions[index] = Vector3(file.get_float(), file.get_float(), file.get_float())
-				surfaces.append(positions)
+				surfaces.append(file.get_buffer(verts * 12).to_vector3_array())
 			frame.append(surfaces)
 		_frames.append(frame)
 	return not _frames.is_empty() and _meshes.size() == geom_count
@@ -225,3 +290,16 @@ func _apply(frame_index: int) -> void:
 			if surface < materials.size() and materials[surface] is Material:
 				built.surface_set_material(surface, materials[surface])
 		mesh_node.mesh = built
+		if _still_on_spot and geom == 0:
+			var first: Array = (_frames[0] as Array)[0]
+			mesh_node.position = mesh_node.transform.basis * (_middle(first) - _middle(surfaces))
+
+
+func _middle(surfaces: Array) -> Vector3:
+	var sum := Vector3.ZERO
+	var count := 0
+	for spots: PackedVector3Array in surfaces:
+		for spot: int in range(0, spots.size(), 6):
+			sum += spots[spot]
+			count += 1
+	return sum / float(maxi(count, 1))

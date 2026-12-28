@@ -16,21 +16,22 @@ const MIDDLE := Vector2(0.5, 0.644)
 ## size: how wide it stands. ground: the color of the land around it.
 ## scenery: what grows nearby.
 const AREAS: Array[Dictionary] = [
-	{"zone": 2000, "name": "Toontown Central", "picture": "toontown_central", "at": Vector2(772, 632), "size": 322.0, "ground": Color("8ed957"), "road": Color("f2b84b"), "scenery": "grove"},
-	{"zone": 1000, "name": "Donald's Dock", "picture": "donalds_dock", "at": Vector2(1150, 610), "size": 290.0, "ground": Color("f3dc92"), "road": Color("b87f48"), "scenery": "palms"},
-	{"zone": 3000, "name": "The Brrrgh", "picture": "the_brrrgh", "at": Vector2(1145, 285), "size": 290.0, "ground": Color("eef7ff"), "road": Color("8ed4f5"), "scenery": "pines"},
-	{"zone": 4000, "name": "Minnie's Melodyland", "picture": "minnies_melodyland", "at": Vector2(782, 312), "size": 284.0, "ground": Color("f7b4dc"), "road": Color("e2559f"), "scenery": "candy"},
-	{"zone": 5000, "name": "Daisy Gardens", "picture": "daisy_gardens", "at": Vector2(735, 985), "size": 286.0, "ground": Color("a6e45c"), "road": Color("e98b3a"), "scenery": "grove"},
-	{"zone": 9000, "name": "Donald's Dreamland", "picture": "donalds_dreamland", "at": Vector2(440, 275), "size": 286.0, "ground": Color("a493ee"), "road": Color("6e52cf"), "scenery": "dream"},
-	{"zone": 7000, "name": "Funny Farm", "picture": "funny_farm", "at": Vector2(278, 590), "size": 284.0, "ground": Color("d8dc62"), "road": Color("c07a3c"), "scenery": "hay"},
-	{"zone": 8000, "name": "Goofy Speedway", "picture": "goofy_speedway", "at": Vector2(525, 775), "size": 232.0, "ground": Color("9ddc5e"), "road": Color("77758c"), "scenery": "grove"},
-	{"zone": 6000, "name": "Chip 'n Dale's Acorn Acres", "picture": "acorn_acres", "at": Vector2(1085, 955), "size": 262.0, "ground": Color("6fc34a"), "road": Color("a5703c"), "scenery": "firs"},
-	{"zone": 17000, "name": "Chip 'n Dale's MiniGolf", "picture": "minigolf", "at": Vector2(1375, 960), "size": 226.0, "ground": Color("93e066"), "road": Color("d9b56a"), "scenery": "grove"},
-	{"zone": 11000, "name": "Sellbot HQ", "picture": "sellbot_hq", "at": Vector2(415, 1015), "size": 220.0, "ground": Color("93809c"), "road": Color("5d5168"), "scenery": "rubble"},
-	{"zone": 12000, "name": "Cashbot HQ", "picture": "cashbot_hq", "at": Vector2(152, 318), "size": 215.0, "ground": Color("79937f"), "road": Color("4c6155"), "scenery": "rubble"},
-	{"zone": 13000, "name": "Lawbot HQ", "picture": "lawbot_hq", "at": Vector2(1448, 335), "size": 215.0, "ground": Color("8390ba"), "road": Color("525d85"), "scenery": "rubble"},
-	{"zone": 10000, "name": "Bossbot HQ", "picture": "bossbot_hq", "at": Vector2(1442, 705), "size": 215.0, "ground": Color("9c8464"), "road": Color("66503c"), "scenery": "rubble"},
-	{"zone": 14000, "name": "Protobot HQ", "picture": "protobot_hq", "at": Vector2(175, 862), "size": 218.0, "ground": Color("8fa3c4"), "road": Color("4c5f8c"), "scenery": "rubble"},
+	{"zone": 2000, "name": "Toontown Central", "picture": "toontown_central", "at": Vector2(750, 600), "size": 270.0, "ground": Color("8ed957"), "road": Color("f2b84b"), "scenery": "grove"},
+	{"zone": 1000, "name": "Donald's Dock", "picture": "donalds_dock", "at": Vector2(1130, 600), "size": 240.0, "ground": Color("f3dc92"), "road": Color("b87f48"), "scenery": "palms"},
+	{"zone": 3000, "name": "The Brrrgh", "picture": "the_brrrgh", "at": Vector2(1140, 280), "size": 240.0, "ground": Color("eef7ff"), "road": Color("8ed4f5"), "scenery": "pines"},
+	{"zone": 4000, "name": "Minnie's Melodyland", "picture": "minnies_melodyland", "at": Vector2(790, 285), "size": 236.0, "ground": Color("f7b4dc"), "road": Color("e2559f"), "scenery": "candy"},
+	{"zone": 5000, "name": "Daisy Gardens", "picture": "daisy_gardens", "at": Vector2(745, 1000), "size": 238.0, "ground": Color("a6e45c"), "road": Color("e98b3a"), "scenery": "grove"},
+	{"zone": 9000, "name": "Donald's Dreamland", "picture": "donalds_dreamland", "at": Vector2(440, 275), "size": 238.0, "ground": Color("a493ee"), "road": Color("6e52cf"), "scenery": "dream"},
+	{"zone": 7000, "name": "Funny Farm", "picture": "funny_farm", "at": Vector2(235, 620), "size": 236.0, "ground": Color("d8dc62"), "road": Color("c07a3c"), "scenery": "hay"},
+	{"zone": 8000, "name": "Goofy Speedway", "picture": "goofy_speedway", "at": Vector2(495, 800), "size": 190.0, "ground": Color("9ddc5e"), "road": Color("77758c"), "scenery": "grove"},
+	{"zone": 6000, "name": "Chip 'n Dale's Park", "picture": "acorn_acres", "at": Vector2(1070, 945), "size": 214.0, "ground": Color("6fc34a"), "road": Color("a5703c"), "scenery": "firs"},
+	{"zone": 19000, "name": "Acorn Acres", "picture": "acorn_oaks", "at": Vector2(1440, 610), "size": 190.0, "ground": Color("e3b44e"), "road": Color("c98f4a"), "scenery": "autumn"},
+	{"zone": 17000, "name": "Chip 'n Dale's MiniGolf", "picture": "minigolf", "at": Vector2(1345, 1050), "size": 186.0, "ground": Color("93e066"), "road": Color("d9b56a"), "scenery": "grove"},
+	{"zone": 11000, "name": "Sellbot HQ", "picture": "sellbot_hq", "at": Vector2(425, 1045), "size": 182.0, "ground": Color("93809c"), "road": Color("5d5168"), "scenery": "rubble"},
+	{"zone": 12000, "name": "Cashbot HQ", "picture": "cashbot_hq", "at": Vector2(140, 315), "size": 178.0, "ground": Color("79937f"), "road": Color("4c6155"), "scenery": "rubble"},
+	{"zone": 13000, "name": "Lawbot HQ", "picture": "lawbot_hq", "at": Vector2(1462, 315), "size": 178.0, "ground": Color("8390ba"), "road": Color("525d85"), "scenery": "rubble"},
+	{"zone": 10000, "name": "Bossbot HQ", "picture": "bossbot_hq", "at": Vector2(1475, 890), "size": 180.0, "ground": Color("9c8464"), "road": Color("66503c"), "scenery": "rubble"},
+	{"zone": 14000, "name": "Protobot HQ", "picture": "protobot_hq", "at": Vector2(165, 915), "size": 180.0, "ground": Color("8fa3c4"), "road": Color("4c5f8c"), "scenery": "rubble"},
 ]
 
 ## from and to: the two ends. A road that is not finished goes to 0.
@@ -38,35 +39,35 @@ const AREAS: Array[Dictionary] = [
 ## zones: the same streets by number, so the map can mark the one the Toon is on.
 ## path: the corners of the zigzag, from inside one place to inside the other.
 const ROADS: Array[Dictionary] = [
-	{"from": 2000, "to": 4000, "streets": ["Loopy Lane", "Alto Avenue"], "zones": [2200, 4100], "path": [Vector2(700, 575), Vector2(625, 530), Vector2(725, 490), Vector2(640, 440), Vector2(740, 385)]},
-	{"from": 2000, "to": 1000, "streets": ["Punchline Place", "Barnacle Boulevard"], "zones": [2300, 1100], "path": [Vector2(885, 670), Vector2(945, 710), Vector2(960, 632), Vector2(1005, 705), Vector2(1055, 650)]},
-	{"from": 2000, "to": 5000, "streets": ["Silly Street", "Elm Street"], "zones": [2100, 5100], "path": [Vector2(800, 720), Vector2(860, 760), Vector2(745, 795), Vector2(855, 840), Vector2(785, 905)]},
-	{"from": 1000, "to": 5000, "streets": ["Seaweed Street", "Maple Street"], "zones": [1200, 5200], "path": [Vector2(1085, 690), Vector2(1000, 735), Vector2(1035, 795), Vector2(925, 825), Vector2(960, 890), Vector2(840, 945)]},
-	{"from": 1000, "to": 3000, "streets": ["Lighthouse Lane", "Walrus Way"], "zones": [1300, 3100], "path": [Vector2(1190, 365), Vector2(1255, 395), Vector2(1165, 430), Vector2(1262, 470), Vector2(1205, 540)]},
-	{"from": 3000, "to": 4000, "streets": ["Sleet Street", "Baritone Boulevard"], "zones": [3200, 4200], "path": [Vector2(1040, 315), Vector2(990, 362), Vector2(965, 275), Vector2(925, 350), Vector2(880, 322)]},
-	{"from": 4000, "to": 9000, "streets": ["Tenor Terrace", "Lullaby Lane"], "zones": [4300, 9100], "path": [Vector2(675, 335), Vector2(632, 375), Vector2(618, 298), Vector2(578, 362), Vector2(545, 312)]},
-	{"from": 9000, "to": 7000, "streets": ["Sleepy Street", "Barnyard Boulevard"], "zones": [9300, 7100], "path": [Vector2(425, 350), Vector2(478, 400), Vector2(372, 425), Vector2(465, 475), Vector2(360, 540)]},
-	{"from": 9000, "to": 12000, "streets": ["Pajama Place"], "zones": [9200], "path": [Vector2(325, 310), Vector2(288, 352), Vector2(275, 292), Vector2(235, 335)]},
-	{"from": 3000, "to": 13000, "streets": ["Polar Place"], "zones": [3300], "path": [Vector2(1250, 305), Vector2(1298, 352), Vector2(1312, 292), Vector2(1362, 340)]},
-	{"from": 5000, "to": 11000, "streets": ["Oak Street"], "zones": [5300], "path": [Vector2(620, 1010), Vector2(572, 1055), Vector2(560, 985), Vector2(505, 1035)]},
-	{"from": 7000, "to": 14000, "streets": ["Pitchfork Place"], "zones": [7300], "path": [Vector2(262, 670), Vector2(318, 712), Vector2(205, 742), Vector2(275, 785), Vector2(222, 845)]},
-	{"from": 7000, "to": 0, "streets": ["Haywire Highway"], "zones": [7200], "path": [Vector2(165, 600), Vector2(122, 640), Vector2(110, 578), Vector2(66, 612)]},
-	{"from": 2000, "to": 8000, "streets": [], "zones": [], "path": [Vector2(660, 690), Vector2(622, 728), Vector2(662, 755), Vector2(600, 782)]},
-	{"from": 1000, "to": 6000, "streets": [], "zones": [], "path": [Vector2(1150, 695), Vector2(1212, 738), Vector2(1105, 775), Vector2(1175, 820), Vector2(1120, 890)]},
-	{"from": 6000, "to": 17000, "streets": [], "zones": [], "path": [Vector2(1190, 965), Vector2(1228, 1002), Vector2(1248, 938), Vector2(1295, 980)]},
-	{"from": 17000, "to": 10000, "streets": [], "zones": [], "path": [Vector2(1420, 900), Vector2(1478, 862), Vector2(1398, 825), Vector2(1445, 775)]},
+	{"from": 2000, "to": 4000, "streets": ["Loopy Lane", "Alto Avenue"], "zones": [2200, 4100], "path": [Vector2(715, 520), Vector2(690, 470), Vector2(790, 430), Vector2(760, 360)]},
+	{"from": 2000, "to": 1000, "streets": ["Punchline Place", "Barnacle Boulevard"], "zones": [2300, 1100], "path": [Vector2(870, 610), Vector2(925, 650), Vector2(960, 585), Vector2(1020, 610)]},
+	{"from": 2000, "to": 5000, "streets": ["Silly Street", "Elm Street"], "zones": [2100, 5100], "path": [Vector2(770, 680), Vector2(840, 745), Vector2(735, 815), Vector2(765, 920)]},
+	{"from": 1000, "to": 5000, "streets": ["Seaweed Street", "Maple Street"], "zones": [1200, 5200], "path": [Vector2(1065, 670), Vector2(950, 760), Vector2(990, 830), Vector2(830, 950)]},
+	{"from": 1000, "to": 3000, "streets": ["Lighthouse Lane", "Walrus Way"], "zones": [1300, 3100], "path": [Vector2(1130, 520), Vector2(1190, 470), Vector2(1095, 425), Vector2(1140, 350)]},
+	{"from": 3000, "to": 4000, "streets": ["Sleet Street", "Baritone Boulevard"], "zones": [3200, 4200], "path": [Vector2(1030, 300), Vector2(980, 330), Vector2(950, 280), Vector2(895, 310)]},
+	{"from": 4000, "to": 9000, "streets": ["Tenor Terrace", "Lullaby Lane"], "zones": [4300, 9100], "path": [Vector2(680, 300), Vector2(640, 330), Vector2(600, 280), Vector2(550, 300)]},
+	{"from": 9000, "to": 7000, "streets": ["Sleepy Street", "Barnyard Boulevard"], "zones": [9300, 7100], "path": [Vector2(420, 350), Vector2(450, 425), Vector2(330, 470), Vector2(300, 560)]},
+	{"from": 9000, "to": 12000, "streets": ["Pajama Place"], "zones": [9200], "path": [Vector2(330, 300), Vector2(295, 330), Vector2(265, 285), Vector2(215, 315)]},
+	{"from": 3000, "to": 13000, "streets": ["Polar Place"], "zones": [3300], "path": [Vector2(1250, 300), Vector2(1295, 335), Vector2(1325, 285), Vector2(1385, 320)]},
+	{"from": 5000, "to": 11000, "streets": ["Oak Street"], "zones": [5300], "path": [Vector2(640, 1015), Vector2(595, 1050), Vector2(560, 1000), Vector2(505, 1035)]},
+	{"from": 7000, "to": 14000, "streets": ["Pitchfork Place"], "zones": [7300], "path": [Vector2(230, 690), Vector2(290, 735), Vector2(185, 775), Vector2(180, 860)]},
+	{"from": 7000, "to": 0, "streets": ["Haywire Highway"], "zones": [7200], "path": [Vector2(140, 655), Vector2(80, 680), Vector2(75, 730)]},
+	{"from": 2000, "to": 8000, "streets": [], "zones": [], "path": [Vector2(660, 660), Vector2(605, 680), Vector2(630, 735), Vector2(565, 765)]},
+	{"from": 1000, "to": 6000, "streets": [], "zones": [], "path": [Vector2(1160, 680), Vector2(1200, 750), Vector2(1105, 800), Vector2(1085, 880)]},
+	{"from": 1000, "to": 19000, "streets": ["Driftwood Drive", "Hickory Hollow"], "zones": [1400, 19100], "path": [Vector2(1235, 625), Vector2(1285, 655), Vector2(1305, 600), Vector2(1360, 625)]},
+	{"from": 19000, "to": 0, "streets": ["S'more Street"], "zones": [19200], "path": [Vector2(1410, 660), Vector2(1350, 700), Vector2(1380, 755)]},
+	{"from": 19000, "to": 0, "streets": ["Pancake Pass"], "zones": [19300], "path": [Vector2(1500, 650), Vector2(1548, 690), Vector2(1500, 735)]},
+	{"from": 6000, "to": 17000, "streets": [], "zones": [], "path": [Vector2(1165, 965), Vector2(1200, 1015), Vector2(1235, 985), Vector2(1265, 1030)]},
+	{"from": 17000, "to": 10000, "streets": [], "zones": [], "path": [Vector2(1425, 1055), Vector2(1520, 1030), Vector2(1485, 985), Vector2(1500, 930)]},
 ]
 
 
 ## The sea, the river and the ponds: from x, y to x, y, and how wide.
 const WATERS: Array[Array] = [
-	[1260.0, 560.0, 1660.0, 520.0, 62.0],
-	[1270.0, 640.0, 1270.0, 560.0, 44.0],
-	[1268.0, 660.0, 1300.0, 770.0, 15.0],
-	[1300.0, 770.0, 1235.0, 850.0, 12.0],
-	[1235.0, 850.0, 1262.0, 900.0, 12.0],
-	[478.0, 610.0, 560.0, 585.0, 40.0],
-	[960.0, 1110.0, 1060.0, 1120.0, 24.0],
+	[1270.0, 455.0, 1660.0, 445.0, 50.0],
+	[1236.0, 600.0, 1272.0, 470.0, 32.0],
+	[465.0, 590.0, 545.0, 575.0, 34.0],
+	[930.0, 1112.0, 1010.0, 1120.0, 22.0],
 ]
 
 

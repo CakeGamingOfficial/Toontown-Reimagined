@@ -37,6 +37,14 @@ static func close_in(host: Node, door: Node3D, play_sound: bool = true) -> bool:
 static func _swing_named(host: Node, door: Node3D, panel_name: String, hole_name: String, degrees: float, delay: float) -> bool:
 	if door == null:
 		return false
+	var leaf := _own_leaf(door, panel_name)
+	if leaf != null:
+		_sound(host, OPEN_SFX)
+		var opening := leaf.create_tween()
+		if delay > 0.0:
+			opening.tween_interval(delay)
+		opening.tween_method(_turn_leaf.bind(leaf), 0.0, degrees, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return true
 	var panel := find_part(door, panel_name)
 	if panel == null:
 		return false
@@ -55,6 +63,15 @@ static func _swing_named(host: Node, door: Node3D, panel_name: String, hole_name
 static func _close_named(host: Node, door: Node3D, panel_name: String, hole_name: String, degrees: float, play_sound: bool) -> bool:
 	if door == null:
 		return false
+	var leaf := _own_leaf(door, panel_name)
+	if leaf != null:
+		if absf(leaf.rotation_degrees.y) < 1.0:
+			return true
+		var closing := leaf.create_tween()
+		closing.tween_method(_turn_leaf.bind(leaf), degrees, 0.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if play_sound:
+			closing.tween_callback(_sound.bind(host, CLOSE_SFX))
+		return true
 	var panel := find_part(door, panel_name)
 	if panel == null or not panel.has_meta("closed_basis"):
 		return false
@@ -65,6 +82,22 @@ static func _close_named(host: Node, door: Node3D, panel_name: String, hole_name
 	if play_sound:
 		tween.tween_callback(_sound.bind(host, CLOSE_SFX))
 	return true
+
+
+## A building modeled with its own two leaves hides the original door, so those swing instead.
+## Its model is in the door's "own_leaves". They stand on Y, with the hinge at the origin.
+static func _own_leaf(door: Node3D, panel_name: String) -> Node3D:
+	if not door.has_meta("own_leaves"):
+		return null
+	var model := door.get_meta("own_leaves") as Node3D
+	if model == null:
+		return null
+	return model.find_child("leaf_right" if panel_name == "rightDoor" else "leaf_left", true, false) as Node3D
+
+
+static func _turn_leaf(degrees: float, leaf: Node3D) -> void:
+	if is_instance_valid(leaf):
+		leaf.rotation_degrees.y = degrees
 
 
 static func _show_panel(door: Node3D, panel: Node3D, hole: Node3D) -> void:
