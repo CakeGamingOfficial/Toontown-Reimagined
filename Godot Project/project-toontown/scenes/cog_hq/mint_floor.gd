@@ -481,7 +481,9 @@ func _instance(packed: Dictionary, path: String) -> Node3D:
 		if scene == null:
 			return null
 		packed[path] = scene
-	return scene.instantiate() as Node3D
+	var made := scene.instantiate() as Node3D
+	preload("res://scenes/liquids/liquids.gd").dress(made)
+	return made
 
 
 func _apply(node: Node3D, row: Dictionary) -> void:

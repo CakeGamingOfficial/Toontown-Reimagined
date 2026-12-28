@@ -4,6 +4,7 @@ extends Node
 ## street unloads the block, and this holds the population until you come back.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const WALK_SPEED := 4.8
 const FROM_SKY := 6.5
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
@@ -271,6 +272,7 @@ func keep_buildings(district: int, slug: String, rows: Array) -> void:
 	var kept := rows
 	_blocks[key] = kept
 	ToonNet.publish("buildings:" + key, {"rows": kept})
+	_PLATOON.lose(district, slug, kept)
 	if district != 0:
 		_touch()
 
@@ -654,6 +656,8 @@ func _process(delta: float) -> void:
 	if not ToonNet.is_authority():
 		return
 	remember_state()
+	if ToonNet.latest(_PLATOON.CHANNEL).is_empty():
+		_PLATOON.share()
 	_tick_buildings(delta)
 	if not _streets.is_empty():
 		for key in _streets.keys():

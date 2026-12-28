@@ -17,13 +17,15 @@ const _BLACK := Color(0.08, 0.08, 0.1)
 const _TEAL := Color(0.0, 0.58, 0.64)
 const _PINK := Color(0.84, 0.27, 0.45)
 
+const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _GIFT := preload("res://scenes/interiors/tutorial_gift.gd")
+const _POCKETS := preload("res://scenes/interiors/tutorial_pockets.gd")
+const _POP := "res://assets/audio/sfx/GUI_balloon_popup.ogg"
+
 var started := false
 var finished := false
 
 var _host: Node3D
-var _panel: GagPanel
-var _inventory_view: SubViewport
-var _inventory_card: MeshInstance3D
 var _meter: LaffMeter
 var _loadout: ToonLoadout
 var _poster: MeshInstance3D
@@ -31,25 +33,19 @@ var _bubble: PanelContainer
 var _label: Label
 var _quest: QuestPoster
 var _advance := false
+var _poster_now := ""
+var _poster_drop: Tween
+var _shot := Transform3D.IDENTITY
+var _watching := false
 var _bubble_on := false
 # Height above Tom's feet, taken once from the resting head. The talk cycle
 # moves def_head, and following that makes the bubble bob.
 var _speech_offset := Vector3(0.15, 4.7, 0.0)
 var _speech_cached := false
-# The raised-hand clips move def_joint_right_hold. The quest props are
-# parented to that joint with the original POSHPRSCALE.
-var _held: Node3D
-var _hold_hands: MeshInstance3D
-var _hold_ids := PackedInt32Array()
-var _hold_bind := PackedVector3Array()
-var _hold_joint := Transform3D.IDENTITY
-var _hold_local := Transform3D.IDENTITY
-static var _palm_rest := PackedVector3Array()
 
 
-func setup(host: Node3D, panel: GagPanel, meter: LaffMeter, loadout: ToonLoadout) -> void:
+func setup(host: Node3D, meter: LaffMeter, loadout: ToonLoadout) -> void:
 	_host = host
-	_panel = panel
 	_meter = meter
 	_loadout = loadout
 	_build_poster()
@@ -68,8 +64,12 @@ func start() -> void:
 func _run() -> void:
 	_host.call("set_cutscene", true)
 	_host.call("dismiss_welcome")
+	_STAGE.hush(_tom(), true)
 	_expression("angry")
 	await _pan_to_tom()
+	_shot = _camera().global_transform
+	# The picture closes in a little while he explains.
+	_STAGE.glide(self, _camera(), _shot.origin - _shot.basis.z * 0.9, _shot.origin - _shot.basis.z * 10.0, 14.0)
 	await _line("These are Cogs. They're the business bots trying to take over Toontown.", _BLACK, "suits")
 	await _line("There are all sorts of Cogs.", _TEAL, "suits")
 	await _line("They turn happy Toon buildings...", _TEAL, "toon_buildings")
@@ -79,14 +79,22 @@ func _run() -> void:
 	await _line("The Cogs are tough, but they can't take a joke!", _TEAL, "squirt1")
 	await _line("A good gag will put a stop to them.", _TEAL, "squirt2")
 	_show_poster("")
+	# The inventory and the gags are seated from the first framing, so go back to it.
+	await _STAGE.glide(self, _camera(), _shot.origin, _shot.origin - _shot.basis.z * 10.0, 0.6).finished
+	_camera().global_transform = _shot
 	await _line("There are lots of gags, but Clara will tell you about them later. Take these two to start...", _BLACK, "")
+	_bubble_on = false
+	_bubble.visible = false
 	await _hand_over_gags()
 	await _present_laff()
 	_host.call("face_tom", 130.0)
 	_expression("surprised")
 	await _gesture("pstart", 1.5, false)
 	_gesture("rpoint", 1.0, true)
+	_look_outside()
 	await _line("OH NO! There's a Cog outside my shop!", _TEAL, "")
+	_watching = false
+	_STAGE.cut(_camera(), _shot.origin, _shot.origin - _shot.basis.z * 10.0)
 	await _line("HELP ME, PLEASE! Defeat that Cog!", _TEAL, "")
 	await _gesture("pstart", -1.0, false)
 	_host.call("face_tom", 180.0)
@@ -97,9 +105,15 @@ func _run() -> void:
 		tasks.assign(101)
 	_show_first_task()
 	_quest.visible = true
+	_STAGE.pop(_quest)
+	ToonGui.play_sfx(self, _POP)
 	await _line("Here is your first ToonTask!", _TEAL, "")
 	_quest.visible = false
+	# He points at the door.
+	_host.call("face_tom", 112.0)
+	_gesture("rpoint", 1.0, true)
 	await _line("Hurry up! Go defeat that Flunky!", _TEAL, "")
+	_host.call("face_tom", 180.0)
 	_bubble_on = false
 	_bubble.visible = false
 	_show_poster("")
@@ -108,11 +122,23 @@ func _run() -> void:
 	_host.call("place_player", Vector3(0.776, 0.2, -14.6), 58.0)
 	_expression("normal")
 	_clear_gesture()
+	_STAGE.hush(_tom(), false)
+	_STAGE.halt(_camera())
 	_host.call("set_cutscene", false)
 	finished = true
 
 
-func _process(_delta: float) -> void:
+func _camera() -> Camera3D:
+	return _host.get_node_or_null("Camera") as Camera3D
+
+
+## Through the shop window, following the Flunky as he paces.
+func _look_outside() -> void:
+	_STAGE.cut(_camera(), Vector3(-10.6, 4.5, -13.9), Vector3(-20.0, 3.2, -14.0), 56.0)
+	_watching = true
+
+
+func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept"):
 		_advance = true
 	if not _bubble_on or _host == null or _bubble == null:
@@ -122,6 +148,10 @@ func _process(_delta: float) -> void:
 	if camera == null or tom == null or not tom.visible:
 		_bubble.visible = false
 		return
+	var flunky := _host.get_node_or_null("Flunky") as Node3D
+	if _watching and flunky != null:
+		var ahead := camera.global_position.direction_to(flunky.global_position + Vector3(0.0, 3.0, 0.0))
+		camera.look_at(camera.global_position + (-camera.global_basis.z).lerp(ahead, minf(delta * 3.0, 1.0)), Vector3.UP)
 	_bubble.visible = true
 	_bubble.reset_size()
 	var view := _view()
@@ -131,6 +161,8 @@ func _process(_delta: float) -> void:
 	var point := tom.global_position + _speech_offset
 	if not camera.is_position_behind(point):
 		screen = camera.unproject_position(point) + Vector2(36, -_bubble.size.y - 8)
+	if _watching:
+		screen = Vector2((view.x - _bubble.size.x) * 0.5, view.y * 0.86 - _bubble.size.y * 0.5)
 	var pos := screen
 	pos.x = clampf(pos.x, 20.0, maxf(20.0, view.x - _bubble.size.x - 20.0))
 	pos.y = clampf(pos.y, 20.0, maxf(20.0, view.y - _bubble.size.y - 20.0))
@@ -206,164 +238,61 @@ func _line(text: String, color: Color, poster: String) -> void:
 
 
 func _hand_over_gags() -> void:
-	# LERP_SCALE inventory 3 .01 3 over one second, from the 0.01 it starts at.
-	var view := _view()
-	_panel.layout_quest(view)
-	# The inventory is a camera child at y 7.42, farther away than Tom, so he
-	# draws in front of the rows that cross his body.
-	_seat_inventory(view)
-	var tiny := _panel.opening_scale()
-	_panel.scale = Vector2(tiny, tiny)
-	_panel.visible = true
-	var opened := create_tween()
-	opened.tween_property(_panel, "scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await opened.finished
-	# quest_assign_101 seats each prop on def_joint_right_hold, plays the
-	# hand out, holds it, then flies the model into the inventory icon.
-	await _offer("squirting-flower", Vector3(0.10, -0.14, 0.20), Vector3(180.0, 287.10, 168.69), 0.70, Vector3(-1.75, 4.77, 0.0), Vector3(30.0, 180.0, 16.39), 0.75, Vector3(-1.76, 7.42, -0.63), Vector3(179.96, -89.9, -153.43), 0.12, _FLOWER, ToonLoadout.SQUIRT, 0)
-	await get_tree().create_timer(0.25).timeout
+	var gift := _GIFT.new()
+	gift.name = "Gift"
+	_host.add_child(gift)
+	gift.setup(_host, _tom(), _camera())
+	var pockets := _POCKETS.new()
+	_hud().add_child(pockets)
+	pockets.setup(_loadout)
+	await gift.walk_up()
+	# quest_assign_101 seats each gag on def_joint_right_hold. These are its places.
+	var flower := _make_prop("squirting-flower")
+	_seat_in_hand(flower, Vector3(0.10, -0.14, 0.20), Vector3(180.0, 287.10, 168.69), 0.70)
+	await gift.present(flower, 0.70, 1.25)
+	await _line("This is a Squirting Flower. It soaks Cogs from a safe distance!", _BLACK, "")
+	hide_speech()
+	await gift.squirt()
+	await gift.give("applause", _pocket_gag.bind(pockets, _FLOWER, ToonLoadout.SQUIRT))
 	# The raised glove is about 0.77 across. The cupcake base is 1.15 at
-	# scale 1, so 0.67 makes the bottom fill the palm. The quest's 0.34
-	# leaves it about half that wide.
-	await _offer("tart", Vector3(0.19, 0.02, 0.0), Vector3(0.0, 0.0, 349.38), 0.67, Vector3(-1.37, 4.56, 0.0), Vector3(329.53, 39.81, 346.76), 0.6, Vector3(-1.66, 7.42, -0.36), Vector3(0.0, 30.0, 30.0), 0.12, _CUPCAKE, ToonLoadout.THROW, 0)
-	await get_tree().create_timer(1.1).timeout
-	_panel.visible = false
-	_panel.scale = Vector2.ONE
-	_clear_inventory()
+	# scale 1, so 0.67 makes the bottom fill the palm.
+	var cupcake := _make_prop("tart")
+	_seat_in_hand(cupcake, Vector3(0.19, 0.02, 0.0), Vector3(0.0, 0.0, 349.38), 0.67)
+	await gift.present(cupcake, 0.67, 1.15)
+	await _line("And this is a Cupcake. Throw it right at a Cog's face!", _BLACK, "")
+	hide_speech()
+	await gift.toss()
+	await gift.give("bow", _pocket_gag.bind(pockets, _CUPCAKE, ToonLoadout.THROW))
+	await _line("Now they're in your inventory, ready for a Cog!", _TEAL, "")
+	hide_speech()
+	await pockets.slide(false)
+	pockets.queue_free()
+	gift.queue_free()
+	_host.call("set_cutscene", true)
+	_STAGE.cut(_camera(), _shot.origin, _shot.origin - _shot.basis.z * 10.0)
 
 
-## Parent the inventory picture to the camera the way quest_assign_101 does.
-## A HUD control always paints over Tom. This card sits at the inventory's
-## depth, so the depth buffer lets Tom cover the rows behind him.
-func _seat_inventory(view: Vector2) -> void:
-	var camera := _host.get_node_or_null("Camera") as Camera3D
-	if camera == null:
-		return
-	var port := SubViewport.new()
-	port.name = "InventoryView"
-	port.transparent_bg = true
-	port.gui_disable_input = true
-	port.handle_input_locally = false
-	port.size = Vector2i(maxi(int(view.x), 2), maxi(int(view.y), 2))
-	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(port)
-	var holder := _panel.get_parent()
-	if holder != null:
-		holder.remove_child(_panel)
-	port.add_child(_panel)
-	_inventory_view = port
-	# The shot steps the camera back, so Tom is farther than the quest's 7.42.
-	# Sit the card just behind him. The picture already fills the view, so the
-	# rows stay the same size and his body covers the ones he stands over.
-	var dist := 7.42
-	var tom := _tom()
-	if tom != null:
-		dist = camera.global_position.distance_to(tom.global_position) + 0.35
-	var half := dist * tan(deg_to_rad(camera.fov * 0.5))
-	var aspect := view.x / maxf(view.y, 1.0)
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(half * 2.0, (half * 2.0) / aspect)
-	var card := MeshInstance3D.new()
-	card.name = "InventoryCard"
-	card.mesh = mesh
-	card.position = Vector3(0.0, 0.0, -dist)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.albedo_texture = port.get_texture()
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	card.material_override = material
-	camera.add_child(card)
-	_inventory_card = card
-
-
-func _clear_inventory() -> void:
-	if _inventory_card != null and is_instance_valid(_inventory_card):
-		_inventory_card.queue_free()
-	_inventory_card = null
-	var hud := _hud()
-	if _panel != null and _panel.get_parent() != hud:
-		var holder := _panel.get_parent()
-		if holder != null:
-			holder.remove_child(_panel)
-		hud.add_child(_panel)
-	if _inventory_view != null and is_instance_valid(_inventory_view):
-		_inventory_view.queue_free()
-	_inventory_view = null
-
-
-func _offer(prop_name: String, pos: Vector3, hpr: Vector3, amount: float, show_pos: Vector3, show_hpr: Vector3, show_scale: float, slot_pos: Vector3, slot_hpr: Vector3, slot_scale: float, texture: Texture2D, track: int, level: int) -> void:
-	var prop := _make_prop(prop_name)
-	_begin_hold(prop, pos, hpr, amount)
-	await _gesture("rstart", 1.8, false)
-	_gesture("rhand", 1.1, true)
-	await get_tree().create_timer(0.8).timeout
-	await _fly(prop, texture, track, level, show_pos, show_hpr, show_scale, slot_pos, slot_hpr, slot_scale)
-	await _gesture("rstart", -1.5, false)
-	_clear_gesture()
-
-
-func _fly(prop: Node3D, texture: Texture2D, track: int, level: int, show_pos: Vector3, show_hpr: Vector3, show_scale: float, slot_pos: Vector3, slot_hpr: Vector3, slot_scale: float) -> void:
-	_held = null
-	var camera := _host.get_node_or_null("Camera") as Camera3D
-	var held := prop.global_transform
-	prop.reparent(_host)
-	prop.global_transform = held
-	var shown := _camera_prop(camera, show_pos, show_hpr, show_scale)
-	var slotted := _camera_prop(camera, slot_pos, slot_hpr, slot_scale)
-	var carry := create_tween()
-	carry.tween_method(_blend_prop.bind(prop, held, shown), 0.0, 1.0, 0.589)
-	await carry.finished
-	await get_tree().create_timer(1.094).timeout
-	var drop := create_tween()
-	drop.tween_method(_blend_prop.bind(prop, shown, slotted), 0.0, 1.0, 1.0)
-	await drop.finished
-	var slot := _panel.slot_center(track, level)
-	var from := slot
-	if camera and is_instance_valid(prop) and not camera.is_position_behind(prop.global_position):
-		from = camera.unproject_position(prop.global_position)
-	if is_instance_valid(prop):
-		prop.visible = false
+## The gag hops out of the toon's hands and into its place on the card.
+func _pocket_gag(at: Vector3, pockets: _POCKETS, texture: Texture2D, track: int) -> void:
+	await pockets.slide(true)
+	var from := _camera().unproject_position(at)
 	var icon := _flat_icon(texture, from)
 	var settle := create_tween()
-	settle.tween_method(_settle_icon.bind(icon, from, slot), 0.0, 1.0, 0.32)
+	settle.tween_method(_settle_icon.bind(icon, from, pockets.slot_center(track, 0)), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await settle.finished
-	if is_instance_valid(prop):
-		prop.queue_free()
-	if is_instance_valid(icon):
-		icon.queue_free()
+	icon.queue_free()
 	# QuestParser.parseAddInventory plays tick_counter as the gag lands.
 	ToonGui.play_sfx(self, "res://assets/audio/sfx/tick_counter.ogg")
-	_loadout.set_gag(track, level, 1, true)
-	_panel.refresh()
-
-
-func _blend_prop(weight: float, prop: Node3D, start: Transform3D, finish: Transform3D) -> void:
-	if not is_instance_valid(prop):
-		return
-	var basis := start.basis.orthonormalized().slerp(finish.basis.orthonormalized(), weight)
-	var amount := lerpf(start.basis.get_scale().x, finish.basis.get_scale().x, weight)
-	prop.global_transform = Transform3D(basis.scaled(Vector3.ONE * amount), start.origin.lerp(finish.origin, weight))
-
-
-## Quest POSHPRSCALE is in the Panda camera: +X right, +Y forward, +Z up.
-## The mesh is still Z-up, so only the finished camera point is turned upright.
-func _camera_prop(camera: Camera3D, pos: Vector3, hpr: Vector3, amount: float) -> Transform3D:
-	var panda := Transform3D(_panda_hpr(hpr.x, hpr.y, hpr.z).scaled(Vector3.ONE * amount), pos)
-	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	if camera == null:
-		return Transform3D(upright, Vector3.ZERO) * panda
-	return camera.global_transform * Transform3D(upright, Vector3.ZERO) * panda
+	_loadout.set_gag(track, 0, 1, true)
+	pockets.land(track, 0)
 
 
 func _settle_icon(weight: float, icon: TextureRect, from: Vector2, slot: Vector2) -> void:
 	if not is_instance_valid(icon):
 		return
-	var side := lerpf(70.0, 34.0, weight)
+	var side := _view().y * lerpf(0.2, 0.05, weight)
 	icon.size = Vector2(side, side)
-	icon.global_position = from.lerp(slot, weight) - icon.size * 0.5
+	icon.global_position = from.lerp(slot, weight) + Vector2.UP * _view().y * 0.3 * weight * (1.0 - weight) - icon.size * 0.5
 
 
 func _make_prop(prop_name: String) -> Node3D:
@@ -398,182 +327,6 @@ func _unlock_surfaces(mesh: MeshInstance3D) -> void:
 			var copy := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
 			copy.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mesh.set_surface_override_material(surface, copy)
-
-
-func _begin_hold(prop: Node3D, pos: Vector3, hpr: Vector3, amount: float) -> void:
-	# quest_assign_101 parents the prop to def_joint_right_hold, then plays
-	# right-hand-start. The joint track in that clip carries it into the palm.
-	_held = prop
-	_hold_ids = PackedInt32Array()
-	_seat_in_hand(prop, pos, hpr, amount)
-
-
-func _follow_hold() -> void:
-	if _held == null or not is_instance_valid(_held) or _hold_hands == null or _hold_ids.is_empty():
-		return
-	if _hold_hands.mesh == null:
-		return
-	var verts := _mesh_vertices(_hold_hands)
-	if verts.size() <= _hold_ids[_hold_ids.size() - 1]:
-		return
-	var posed := PackedVector3Array()
-	posed.resize(_hold_ids.size())
-	for index in _hold_ids.size():
-		var vertex := _hold_ids[index]
-		if vertex >= verts.size():
-			return
-		posed[index] = verts[vertex]
-	var carried := _rigid_map(_hold_bind, posed) * _hold_joint * _hold_local
-	_held.global_transform = _hold_hands.global_transform * carried
-
-
-func _palm_rest_vertices() -> PackedVector3Array:
-	if not _palm_rest.is_empty():
-		return _palm_rest
-	# Tutorial Tom's medium shorts torso. Frame 0 of its hand clips matches
-	# these vertices, so the palm indices stay valid after the mesh is posed.
-	var packed := load("res://assets/toons/parts/torso_ms.glb") as PackedScene
-	if packed == null:
-		return _palm_rest
-	var torso := packed.instantiate()
-	var hands := torso.find_child("hands", true, false) as MeshInstance3D
-	if hands:
-		_palm_rest = _mesh_vertices(hands)
-	torso.free()
-	return _palm_rest
-
-
-func _mesh_vertices(mesh_node: MeshInstance3D) -> PackedVector3Array:
-	if mesh_node == null or mesh_node.mesh == null or mesh_node.mesh.get_surface_count() == 0:
-		return PackedVector3Array()
-	var arrays := mesh_node.mesh.surface_get_arrays(0)
-	return arrays[Mesh.ARRAY_VERTEX]
-
-
-## Rigid map of the bind-pose palm onto the posed palm. The hold joint, and the
-## gag seated on it, ride along with that motion.
-func _rigid_map(src: PackedVector3Array, dst: PackedVector3Array) -> Transform3D:
-	var count := mini(src.size(), dst.size())
-	if count < 3:
-		return Transform3D.IDENTITY
-	var src_center := Vector3.ZERO
-	var dst_center := Vector3.ZERO
-	for index in count:
-		src_center += src[index]
-		dst_center += dst[index]
-	src_center /= float(count)
-	dst_center /= float(count)
-	var covariance := PackedFloat32Array()
-	covariance.resize(9)
-	for index in count:
-		var from := src[index] - src_center
-		var to := dst[index] - dst_center
-		# Rows are the posed point, columns the bind point, so the fit turns the
-		# resting palm into the raised one instead of the other way around.
-		covariance[0] += to.x * from.x
-		covariance[1] += to.x * from.y
-		covariance[2] += to.x * from.z
-		covariance[3] += to.y * from.x
-		covariance[4] += to.y * from.y
-		covariance[5] += to.y * from.z
-		covariance[6] += to.z * from.x
-		covariance[7] += to.z * from.y
-		covariance[8] += to.z * from.z
-	var rotation := _kabsch_basis(covariance)
-	return Transform3D(rotation, dst_center - rotation * src_center)
-
-
-func _kabsch_basis(covariance: PackedFloat32Array) -> Basis:
-	var gram := PackedFloat32Array()
-	gram.resize(9)
-	for row in 3:
-		for col in 3:
-			var sum := 0.0
-			for k in 3:
-				sum += covariance[k * 3 + row] * covariance[k * 3 + col]
-			gram[row * 3 + col] = sum
-	var values := PackedFloat32Array()
-	values.resize(3)
-	var vectors := _jacobi(gram, values)
-	var order := [0, 1, 2]
-	order.sort_custom(func(a: int, b: int) -> bool: return absf(values[a]) > absf(values[b]))
-	var v_cols: Array[Vector3] = []
-	var singular: Array[float] = []
-	for slot in 3:
-		var axis := int(order[slot])
-		v_cols.append(Vector3(vectors[0][axis], vectors[1][axis], vectors[2][axis]))
-		singular.append(sqrt(maxf(values[axis], 0.0)))
-	var u_cols: Array[Vector3] = []
-	for slot in 3:
-		var mixed := Vector3(
-			covariance[0] * v_cols[slot].x + covariance[1] * v_cols[slot].y + covariance[2] * v_cols[slot].z,
-			covariance[3] * v_cols[slot].x + covariance[4] * v_cols[slot].y + covariance[5] * v_cols[slot].z,
-			covariance[6] * v_cols[slot].x + covariance[7] * v_cols[slot].y + covariance[8] * v_cols[slot].z
-		)
-		if singular[slot] > 0.0000001:
-			u_cols.append(mixed / singular[slot])
-		else:
-			u_cols.append(Vector3.ZERO)
-	if singular[2] <= 0.0000001:
-		var filled := u_cols[0].cross(u_cols[1])
-		u_cols[2] = filled.normalized() if filled.length_squared() > 0.0000001 else Vector3.UP
-	var right := Basis(v_cols[0], v_cols[1], v_cols[2])
-	var rotation := Basis(u_cols[0], u_cols[1], u_cols[2]) * right.transposed()
-	if rotation.determinant() < 0.0:
-		u_cols[2] = -u_cols[2]
-		rotation = Basis(u_cols[0], u_cols[1], u_cols[2]) * right.transposed()
-	return rotation.orthonormalized()
-
-
-func _jacobi(matrix: PackedFloat32Array, values: PackedFloat32Array) -> Array:
-	var entries := matrix.duplicate()
-	var vectors := [
-		[1.0, 0.0, 0.0],
-		[0.0, 1.0, 0.0],
-		[0.0, 0.0, 1.0],
-	]
-	for _step in 24:
-		var row := 0
-		var col := 1
-		if absf(entries[2]) > absf(entries[row * 3 + col]):
-			row = 0
-			col = 2
-		if absf(entries[5]) > absf(entries[row * 3 + col]):
-			row = 1
-			col = 2
-		var off: float = entries[row * 3 + col]
-		if absf(off) < 0.000000000001:
-			break
-		var diag_row: float = entries[row * 3 + row]
-		var diag_col: float = entries[col * 3 + col]
-		var tau := (diag_col - diag_row) / (2.0 * off)
-		var tangent := signf(tau) / (absf(tau) + sqrt(1.0 + tau * tau))
-		var cosine := 1.0 / sqrt(1.0 + tangent * tangent)
-		var sine := tangent * cosine
-		for index in 3:
-			if index == row or index == col:
-				continue
-			var left: float = entries[index * 3 + row]
-			var right: float = entries[index * 3 + col]
-			var turned_left := cosine * left - sine * right
-			var turned_right := sine * left + cosine * right
-			entries[index * 3 + row] = turned_left
-			entries[row * 3 + index] = turned_left
-			entries[index * 3 + col] = turned_right
-			entries[col * 3 + index] = turned_right
-		entries[row * 3 + row] = cosine * cosine * diag_row - 2.0 * sine * cosine * off + sine * sine * diag_col
-		entries[col * 3 + col] = sine * sine * diag_row + 2.0 * sine * cosine * off + cosine * cosine * diag_col
-		entries[row * 3 + col] = 0.0
-		entries[col * 3 + row] = 0.0
-		for index in 3:
-			var left_vec: float = vectors[index][row]
-			var right_vec: float = vectors[index][col]
-			vectors[index][row] = cosine * left_vec - sine * right_vec
-			vectors[index][col] = sine * left_vec + cosine * right_vec
-	values[0] = entries[0]
-	values[1] = entries[4]
-	values[2] = entries[8]
-	return vectors
 
 
 func _seat_in_hand(prop: Node3D, pos: Vector3, hpr: Vector3, amount: float) -> void:
@@ -624,10 +377,12 @@ func _flat_icon(texture: Texture2D, at: Vector2) -> TextureRect:
 func _present_laff() -> void:
 	var view := _view()
 	var big := view.y * 0.46
-	var small := LaffMeter.docked_height(view)
 	var shown := Vector2(view.x * 0.3, view.y * 0.4)
-	var dock := LaffMeter.corner(view, small)
 	_meter.set_hp(15, 15, true)
+	# Docking puts the gold medal on and finds the spot the player gave the meter.
+	_meter.dock(view)
+	var dock := _meter.position + _meter.size * 0.5
+	var small := _meter.size.y
 	_meter.visible = true
 	_meter.place(shown, big)
 	_meter.pulse(true)
@@ -648,6 +403,7 @@ func _present_laff() -> void:
 	var tween := create_tween()
 	tween.tween_method(_slide_meter.bind(shown, dock, big, small), 0.0, 1.0, 0.55)
 	await tween.finished
+	_meter.dock(_view())
 
 
 func _slide_meter(weight: float, shown: Vector2, dock: Vector2, big: float, small: float) -> void:
@@ -815,6 +571,11 @@ func _quest_camera_hpr(heading: float, pitch: float, roll: float) -> Basis:
 
 
 func _show_poster(which: String) -> void:
+	if which == _poster_now:
+		return
+	_poster_now = which
+	if _poster_drop != null:
+		_poster_drop.kill()
 	if which == "" or not _POSTERS.has(which):
 		_poster.visible = false
 		return
@@ -829,6 +590,11 @@ func _show_poster(which: String) -> void:
 	var material := _poster.material_override as StandardMaterial3D
 	material.albedo_texture = _POSTERS[which]
 	_poster.visible = true
+	# Each one drops in from above, like a chart pulled down off its roller.
+	_poster.position.y = 5.0
+	_poster_drop = create_tween()
+	_poster_drop.tween_property(_poster, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ToonGui.play_sfx(self, _POP)
 
 
 func _build_poster() -> void:
@@ -892,8 +658,8 @@ func _build_quest() -> void:
 func _show_first_task() -> void:
 	var view := _view()
 	var unit := view.y * 0.5
-	var card := Vector2(0.8 * 1.06, 0.58 * 1.06) * unit
-	var center := Vector2(view.x * 0.5 - 0.45 * unit, view.y * 0.5 - 0.05 * unit)
+	var card := Vector2(0.8, 0.58) * 1.5 * unit
+	var center := Vector2(maxf(view.x * 0.5 - 0.72 * unit, card.x * 0.55), view.y * 0.5)
 	_quest.position = center - card * 0.5
 	var task: Dictionary = (ToonTasks.CATALOG[101] as Dictionary).duplicate()
 	task["progress"] = 0

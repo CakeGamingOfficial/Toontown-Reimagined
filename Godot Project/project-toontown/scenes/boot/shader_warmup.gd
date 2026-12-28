@@ -67,6 +67,13 @@ func _ready() -> void:
 		mesh.position = Vector3(float(slot % 4) * 0.02, float(slot) / 4.0 * 0.02, 0.0)
 		_viewport.add_child(mesh)
 		slot += 1
+	for material: ShaderMaterial in preload("res://scenes/liquids/liquids.gd").samples():
+		var liquid := MeshInstance3D.new()
+		liquid.mesh = quad
+		liquid.material_override = material
+		liquid.position = Vector3(float(slot % 4) * 0.02, float(slot) / 4.0 * 0.02, 0.0)
+		_viewport.add_child(liquid)
+		slot += 1
 	_warm_canvas(quad)
 	_sky = WorldEnvironment.new()
 	_sky.environment = Environment.new()

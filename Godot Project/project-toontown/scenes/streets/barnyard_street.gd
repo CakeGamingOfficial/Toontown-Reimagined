@@ -7,6 +7,9 @@ extends "res://scenes/streets/farm_street.gd"
 ## side doors here. barnyard_boulevard_buildings.json says which one.
 
 const _PLAN := "res://assets/neighborhoods/funny_farm/barnyard_new/barnyard_street.json"
+const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
+## How far the painted pond reaches, once around from east.
+const _POND_RIM: PackedFloat32Array = [27.1, 26.4, 25.7, 25.2, 25.3, 26.1, 27.3, 28.5, 29.1, 28.9, 28.1, 27.1, 26.3, 25.9, 26.0, 26.3, 26.5, 26.6, 26.5, 26.6, 26.9, 27.6, 28.3, 28.8, 28.7, 27.9, 26.7, 25.5, 24.9, 25.1, 25.9, 26.9, 27.7, 28.1, 28.0, 27.7, 27.5, 27.4, 27.5, 27.4]
 ## Preloaded, so the tunnel trip loads them in the background.
 const _GROUND := preload("res://assets/neighborhoods/funny_farm/barnyard_new/barnyard_street.glb")
 const _OUTHOUSE := preload("res://assets/neighborhoods/funny_farm/barnyard_new/outhouse.glb")
@@ -119,6 +122,7 @@ func _gates(zone: Node3D) -> void:
 ## The boardwalk's edge, a fisherman on the bank by the west dock, and the door on
 ## the painted HQ.
 func _dress(_ground_model: Node, plan: Dictionary) -> void:
+	_LIQUIDS.lay_pond(self, Vector3(83.0, 0.19, 165.0), _POND_RIM, "funny_farm")
 	var edge := _EDGE.instantiate()
 	add_child(edge)
 	_limit(edge, _EDGE_FAR)

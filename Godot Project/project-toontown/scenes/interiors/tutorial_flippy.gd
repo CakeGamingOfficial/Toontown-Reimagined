@@ -1,19 +1,21 @@
 class_name TutorialFlippy
 extends Node
 
-## tutorial_blocker. Flippy stops the toon in the tunnel and teaches SpeedChat.
-## The lines are the ones in the tunnel recording.
+## tutorial_blocker. Flippy meets the toon in front of the tunnel, teaches SpeedChat,
+## and sends them through to Toontown Central. The lines are the ones in the recording.
 
 const SHIFT_X := -86.09453
 const SHIFT_Y := -19.84808
 const FEET_Y := 0.05
-const FLIPPY_PANDA := Vector3(207.4, 18.81, -0.475)
+# He used to wait inside the tunnel, against its wall. Out here both faces can be seen.
+const FLIPPY_PANDA := Vector3(184.1, 18.81, -0.475)
 const FLIPPY_HEADING := 90.0
-const PLAYER_PANDA := Vector3(203.8, 18.64, -0.475)
+const PLAYER_PANDA := Vector3(180.3, 18.64, -0.475)
 const PLAYER_HEADING := -90.0
 ## phase_3/models/props/arrow. Roll 0 points right. BlinkingArrows scales it by 0.2.
 const _ARROW := preload("res://assets/gui/nametag/arrow.png")
-const _ARROW_SCALE := 0.2
+const _ARROW_SCALE := 0.3
+const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
 const _BLACK := Color(0.08, 0.08, 0.1)
 const _TEAL := Color(0.0, 0.58, 0.64)
 
@@ -55,16 +57,16 @@ func play(host: Node, flippy: ToonActor) -> void:
 	if host.has_method("hold_camera"):
 		host.call("hold_camera", true)
 	_duck_music()
-	_aim_close()
-	var toon := _toon()
-	if toon:
-		toon.visible = false
-	_talking = true
-	await _line("Why, hello there!", _BLACK)
-	await get_tree().create_timer(0.6).timeout
-	await _line("Hello?", _TEAL)
-	await get_tree().create_timer(0.6).timeout
+	_STAGE.hush(flippy, true)
 	_place_player()
+	_aim_close()
+	_talking = true
+	_flippy.play_gesture("wave", 1.0, true)
+	await _line("Why, hello there!", _BLACK)
+	_flippy.clear_gesture()
+	await get_tree().create_timer(0.4).timeout
+	await _line("Hello?", _TEAL)
+	await get_tree().create_timer(0.4).timeout
 	_aim_wide()
 	await _line("Oh! You don't know how to use SpeedChat!", _BLACK)
 	var chat := _speed()
@@ -80,13 +82,20 @@ func play(host: Node, flippy: ToonActor) -> void:
 		await chat.phrase_said
 	_talking = true
 	await get_tree().create_timer(0.45).timeout
+	_flippy.play_gesture("applause", 1.0, true)
 	await _line("Very good!", _BLACK)
+	_flippy.clear_gesture()
 	await _line("Where you're going, there will be plenty of Toons to talk to.", _TEAL)
 	_aim_entry()
 	await _line("If you want to chat with other Toons using the keyboard, type in the box and press Enter.", _TEAL)
 	await _line("This is SpeedChat++. Phrases and typed lines both show up here.", _TEAL)
 	_arrows_off()
 	await _line("Hope that helps! I have a feeling I'll be seeing you later.", _TEAL)
+	_aim_tunnel()
+	_face(300.0)
+	_flippy.play_gesture("rpoint", 1.0, true)
+	await _line("Now head through this tunnel to Toontown Central. Your journey begins there!", _BLACK)
+	_flippy.clear_gesture()
 	_hide_bubble()
 	if host.has_method("tasks"):
 		var tasks := host.call("tasks") as ToonTasks
@@ -178,7 +187,9 @@ func _place_bubble() -> void:
 	_bubble.visible = true
 	_bubble.reset_size()
 	var screen := _camera.unproject_position(point)
-	_bubble.position = screen + Vector2(16.0, -_bubble.size.y - 10.0)
+	var view := _camera.get_viewport().get_visible_rect().size
+	var spot := screen + Vector2(-_bubble.size.x * 0.36, -_bubble.size.y - 14.0)
+	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
 
 
 func _hide_bubble() -> void:
@@ -197,27 +208,24 @@ func _place_player() -> void:
 
 
 func _aim_close() -> void:
-	if _camera == null or not is_instance_valid(_flippy):
-		return
-	# tutorial_blocker: camera on Flippy at (0, 6, 4), HPR (180, 0, 0).
-	var forward := _basis(FLIPPY_HEADING) * Vector3(0, 1, 0)
-	var cam := _flippy.global_position + forward * 6.0 + Vector3(0.0, 4.0, 0.0)
-	_camera.global_position = cam
-	_camera.look_at(cam - forward, Vector3.UP)
+	# Over the new toon's shoulder, with the tunnel behind Flippy.
+	var at := _street(FLIPPY_PANDA)
+	_STAGE.cut(_camera, at + Vector3(-9.4, 4.5, 5.2), at + Vector3(0.0, 3.0, 0.0))
+	_STAGE.glide(self, _camera, at + Vector3(-8.2, 4.1, 4.6), at + Vector3(0.0, 3.0, 0.0), 3.5)
 
 
 func _aim_wide() -> void:
-	if _camera == null or not is_instance_valid(_flippy):
-		return
-	# Same movie, still on Flippy: (-5, -9, 6), HPR (-25, -10, 0).
-	var right := _basis(FLIPPY_HEADING) * Vector3(1, 0, 0)
-	var forward := _basis(FLIPPY_HEADING) * Vector3(0, 1, 0)
-	var cam := _flippy.global_position + right * -5.0 + forward * -9.0 + Vector3(0.0, 6.0, 0.0)
-	var face := _basis(FLIPPY_HEADING - 25.0) * Vector3(0, 1, 0)
-	var pitch := deg_to_rad(10.0)
-	var look := face * cos(pitch) - Vector3.UP * sin(pitch)
-	_camera.global_position = cam
-	_camera.look_at(cam + look, Vector3.UP)
+	# From the side of the road, so both of them can be seen talking.
+	var middle := _street(FLIPPY_PANDA).lerp(_street(PLAYER_PANDA), 0.5)
+	# They stand to the right of the middle, clear of the SpeedChat window.
+	_STAGE.cut(_camera, middle + Vector3(-1.9, 4.3, 14.0), middle + Vector3(-1.5, 3.3, 0.0))
+	_STAGE.glide(self, _camera, middle + Vector3(-1.6, 4.0, 13.0), middle + Vector3(-1.5, 3.3, 0.0), 4.0)
+
+
+func _aim_tunnel() -> void:
+	var at := _street(FLIPPY_PANDA)
+	_STAGE.cut(_camera, at + Vector3(-15.5, 6.4, 6.0), at + Vector3(10.0, 3.9, -0.6))
+	_STAGE.glide(self, _camera, at + Vector3(-13.5, 6.4, 5.2), at + Vector3(10.0, 4.1, -0.6), 4.0)
 
 
 func _run_off() -> void:
@@ -225,7 +233,7 @@ func _run_off() -> void:
 		return
 	_face(270.0)
 	await get_tree().create_timer(0.5).timeout
-	await _slide(_street(Vector3(217.4, 18.81, -0.475)), 240.0, 0.75)
+	await _slide(_street(Vector3(217.4, 18.81, -0.475)), 270.0, 1.7)
 	await _slide(_street(Vector3(222.4, 15.0, -0.475)), 180.0, 0.35)
 	await _slide(_street(Vector3(222.4, 5.0, -0.475)), 180.0, 0.75)
 	_flippy.visible = false
@@ -302,7 +310,8 @@ func _make_arrow() -> TextureRect:
 	return arrow
 
 
-## offsets are aspect2d (x, z) from the original 0.15 button. card is that size.
+## One arrow points at the button from its right and one from below. card is the
+## size of the original button, in aspect2d.
 func _place_arrows(rect: Rect2, card: float) -> void:
 	if _host == null or card <= 0.0:
 		return
@@ -314,10 +323,11 @@ func _place_arrows(rect: Rect2, card: float) -> void:
 		return
 	var unit := _host.get_viewport().get_visible_rect().size.y * 0.5
 	var fit := side / (card * unit)
-	var pixels := _ARROW_SCALE * unit * fit
+	var pixels := maxf(_ARROW_SCALE * unit * fit, unit * 0.15)
+	var out := (side + pixels) * 0.5 + (sin(_blink * 7.0) + 1.0) * unit * 0.012
 	var at := rect.get_center()
 	var alpha := _blink_alpha()
-	var offsets: Array[Vector2] = [Vector2(0.209, -0.018), Vector2(0.009, -0.188)]
+	var offsets: Array[Vector2] = [Vector2(out, 0.0), Vector2(0.0, out)]
 	var rolls: Array[float] = [180.0, -90.0]
 	for index in 2:
 		var arrow := _arrows[index]
@@ -326,8 +336,9 @@ func _place_arrows(rect: Rect2, card: float) -> void:
 		arrow.size = Vector2(pixels, pixels)
 		arrow.pivot_offset = arrow.size * 0.5
 		arrow.rotation_degrees = rolls[index]
-		arrow.global_position = at + Vector2(shift.x, -shift.y) * unit * fit - arrow.pivot_offset
-		arrow.modulate = Color(1, 1, 1, alpha)
+		# A turned control moves when its global position is set, so place it directly.
+		arrow.position = at + shift - arrow.pivot_offset
+		arrow.modulate = Color(1.0, 0.82, 0.2, maxf(alpha, 0.6))
 
 
 func _blink_alpha() -> float:
@@ -355,6 +366,7 @@ func _finish() -> void:
 		_flippy.follows_ground = false
 		_flippy.queue_free()
 	_restore_music()
+	_STAGE.halt(_camera)
 	if _camera:
 		_camera.keep_aspect = Camera3D.KEEP_WIDTH
 	if _host != null and _host.has_method("hold_camera"):
@@ -430,6 +442,7 @@ static func _style() -> ToonStyle:
 	style.top_color = 3
 	style.bot_tex = 7
 	style.bot_color = 2
+	style.dress_as_flippy()
 	return style
 
 

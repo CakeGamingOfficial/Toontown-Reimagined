@@ -81,6 +81,8 @@ func _ready() -> void:
 	if scene_file_path.ends_with("party_grounds.tscn"):
 		preload("res://scenes/parties/toon_party.gd").place_grounds(self)
 	preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
+	if scene_file_path.get_file().begins_with("toon_estate"):
+		preload("res://scenes/estate/fish_bucket.gd").place(self)
 	preload("res://scenes/playgrounds/picnic_tables.gd").place(self)
 	if scene_file_path.ends_with("goofy_speedway.tscn"):
 		preload("res://scenes/racing/speedway_racing.gd").place(self)

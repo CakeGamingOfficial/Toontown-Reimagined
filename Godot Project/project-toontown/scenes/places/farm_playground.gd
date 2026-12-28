@@ -56,6 +56,7 @@ static func _ground(zone: Node3D, plan: Dictionary) -> void:
 	model.name = "FarmGround"
 	model.set_meta("no_solid", true)
 	zone.add_child(model)
+	preload("res://scenes/liquids/liquids.gd").dress(model)
 	for part in model.get_children():
 		if String(part.name).begins_with("ground_"):
 			_YARD._mesh_solid(part)

@@ -31,6 +31,23 @@ const _HOOD := {
 const _FARM_PONDS: Array[int] = [7000, 7100, 7200, 7300]
 const _FARM_CREEKS: Array[int] = [2000, 5000]
 
+## Acorn Acres is a woodland creek, so it has bears, trout, cats and dogs, the picnic's
+## leftovers and a hole or two from the golf course, and nothing out of the sea.
+## genus, species and how rare it is. The weights are the fish's own.
+const _ACORN_POND := 6000
+const _ACORN_FISH: Array = [
+	[2, 0, 1], [12, 0, 1], [28, 0, 1], [0, 0, 1],
+	[26, 0, 2], [32, 0, 2], [12, 4, 2],
+	[26, 1, 3], [2, 3, 3], [14, 0, 3],
+	[26, 3, 4], [2, 2, 4], [12, 3, 4], [32, 3, 4],
+	[24, 0, 5], [2, 4, 5], [14, 1, 5], [12, 2, 5],
+	[28, 1, 6], [12, 1, 6], [32, 1, 6],
+	[26, 6, 7], [28, 2, 7],
+	[10, 0, 8], [32, 2, 8],
+	[2, 1, 9], [24, 1, 9],
+	[26, 7, 10], [32, 4, 10],
+]
+
 static var _built := false
 static var _ponds: Dictionary = {}
 
@@ -165,6 +182,17 @@ static func _ensure() -> void:
 				for fish_index in fish.size():
 					var item: Array = fish[fish_index]
 					_add(_ponds, zone, rod, rarity, int(item[0]), int(item[1]), int(item[2]), int(item[3]))
+	_stock_acorn_pond()
+
+
+static func _stock_acorn_pond() -> void:
+	for row: Array in _ACORN_FISH:
+		for entry: Array in _SPECIES.FISH:
+			if int(entry[0]) != int(row[0]) or int(entry[1]) != int(row[1]):
+				continue
+			for rod: int in 5:
+				if _fits(int(entry[2]), int(entry[3]), rod):
+					_add(_ponds, _ACORN_POND, rod, int(row[2]), int(row[0]), int(row[1]), int(entry[2]), int(entry[3]))
 
 
 static func _add_hood(zone: int, rod: int, rarity: int, genus: int, species: int, min_fish: int, max_fish: int) -> void:

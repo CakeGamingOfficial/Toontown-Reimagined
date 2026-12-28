@@ -30,6 +30,8 @@ const _IN_OPEN := 0.3
 const _IN_HOLD := 0.6
 const _JUMP_FROM := 0.45
 
+const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+
 var _host: Node
 var _body: CharacterBody3D
 var _player: ToonActor
@@ -38,6 +40,7 @@ var _tom: ToonActor
 var _pivot: Node3D
 var _bubble: PanelContainer
 var _portaling := false
+var _talking := false
 var _arrow: TextureRect
 var _label: Label
 var _advance := false
@@ -46,7 +49,10 @@ var _advance := false
 func _process(delta: float) -> void:
 	# A teleport pose owns the body. Idle would replace it on the same frame.
 	if is_instance_valid(_tom) and not _portaling:
-		_tom.set_locomotion(0.0, false, false, delta)
+		if _talking:
+			_tom.set_dialogue(delta)
+		else:
+			_tom.set_locomotion(0.0, false, false, delta)
 	# The street keeps the player locked for the movie, so the body never gets
 	# an idle tick. The head still blinks on its own.
 	if is_instance_valid(_player):
@@ -70,9 +76,20 @@ func play(host: Node, body: CharacterBody3D, player: ToonActor, camera: Camera3D
 	await back.finished
 	fade.queue_free()
 	await _teleport_in()
+	_talking = true
+	_tom.play_gesture("applause", 1.0, true)
 	await _line("Good job! You completed your first ToonTask!", _BLACK, true)
+	# He turns and points down the street while the camera lifts to show Toon HQ.
+	_tom.play_gesture("rpoint", 1.0, true)
+	_host.call("face_actor", _tom, 292.0)
+	_host.call("face_actor", _player, FACING_HQ)
+	_STAGE.glide(self, _camera, _street(Vector3(30.5, 19.88, 0.0)) + Vector3.UP * 5.4, _street(HQ_PANDA) + Vector3.UP * 5.2, 2.2)
 	await _line("Go to Toon Headquarters for your reward!", _TEAL, false)
+	_tom.clear_gesture()
+	_talking = false
+	_host.call("face_actor", _tom, 120.0)
 	await _send_off()
+	_STAGE.halt(_camera)
 	if _camera:
 		_camera.keep_aspect = Camera3D.KEEP_WIDTH
 	if _host.has_method("settle_camera"):
@@ -110,9 +127,9 @@ func _show_plaza() -> void:
 	if _host.has_method("open_plaza"):
 		_host.call("open_plaza")
 	if _host.has_method("lay_ground"):
-		_host.call("lay_ground", "res://assets/neighborhoods/tutorial_zone/street_floor.json", 0.0, "PlazaFloor")
+		_host.call("lay_ground", "res://assets/interiors/toontorial/town_plaza_floor.json", 0.0, "PlazaFloor")
 	if _host.has_method("add_solid"):
-		_host.call("add_solid", "res://assets/neighborhoods/tutorial_zone/street_walls.json", "PlazaWalls")
+		_host.call("add_solid", "res://assets/interiors/toontorial/town_plaza.json", "PlazaWalls")
 	var feet := _street(PLAYER_PANDA)
 	if _host.has_method("note_plaza"):
 		_host.call("note_plaza", feet, FACING_HQ)
@@ -354,7 +371,9 @@ func _place_bubble() -> void:
 	_bubble.visible = true
 	_bubble.reset_size()
 	var screen := _camera.unproject_position(point)
-	_bubble.position = screen + Vector2(18.0, -_bubble.size.y - 8.0)
+	var view := _camera.get_viewport().get_visible_rect().size
+	var spot := screen + Vector2(-_bubble.size.x * 0.36, -_bubble.size.y - 14.0)
+	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
 
 
 func _street(panda: Vector3) -> Vector3:

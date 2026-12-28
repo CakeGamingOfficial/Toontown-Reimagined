@@ -758,7 +758,10 @@ func _npc_style(npc_id: int) -> ToonStyle:
 	var dna: Variant = _npc_dna.get(npc_id, [])
 	if typeof(dna) != TYPE_ARRAY or (dna as Array).size() < 14:
 		return null
-	return _style_from_dna(dna)
+	var style := _style_from_dna(dna)
+	if npc_id == 2001 and style != null:
+		style.dress_as_flippy()
+	return style
 
 
 func _load_npcs() -> void:

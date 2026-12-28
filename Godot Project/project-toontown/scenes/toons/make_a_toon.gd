@@ -5,6 +5,11 @@ extends Control
 
 const PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 const _CHOOSER := preload("res://scenes/toons/pick_a_toon.gd")
+const _PARTS := preload("res://scenes/toons/make_a_toon_parts.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
+const _REVIEW := preload("res://scenes/toons/name_review.gd")
+const _STEPS: PackedStringArray = ["Start", "Type", "Color", "Clothes", "Name"]
+const _COLOR_PARTS: PackedStringArray = ["all", "head", "arm", "leg"]
 const _TITLES: PackedStringArray = [
 	"CHOOSE  BOY  OR  GIRL",
 	"CHOOSE  YOUR  TYPE",
@@ -37,7 +42,6 @@ const _SFX_CRASH: Array[String] = [
 	"res://assets/toons/audio/tt_s_ara_mat_crash_woodBoing.mp3",
 	"res://assets/toons/audio/tt_s_ara_mat_crash_woodGlass.mp3",
 ]
-const _OUTLINE := Color(0.02, 0.08, 0.16)
 ## roomAnim_roomDrop, roomSquish, and propSquish, 24 fps. The egg channel k
 ## scales Panda Z only. The room root turns that into Godot's up axis, so on
 ## these pieces it is local Z. The drop hits the floor on frame 5.
@@ -65,11 +69,10 @@ const _SPECIES_HEADS: Array[Texture2D] = [
 var _shop := 0
 var _style: ToonStyle
 var _color_menu: Control
-var _color_card: Panel
-var _color_title: Label
+var _color_card: _PARTS.Board
 var _color_picker: ColorPicker
-var _color_confirm: TextureButton
-var _color_close: TextureButton
+var _color_confirm: _FORM.Push
+var _color_close: _FORM.Push
 var _color_part := ""
 var _actor: ToonActor
 var _room: Node3D
@@ -120,12 +123,39 @@ var _name_panel: Control
 var _scan_left := 1.0
 var _toon_left_cached := NAN
 var _gap_view := Vector2.ZERO
+var _trail: _PARTS.Trail
+var _name_sign: _PARTS.Sign
+## Brings the open page's marks and colors up to date with the toon.
+var _paint_page := Callable()
+var _color_tab := 0
+## Set by Pick a Toon to rename the toon in pending_slot instead of making one.
+static var renaming := false
+var _rename := false
+var _color_was := {}
+var _history: Array[Dictionary] = []
+var _ask: Control
+var _finishing := false
+## How far the toon is turned from facing the camera.
+var _turn := 0.0
+var _grabbed := false
+var _grab_moved := 0.0
+## The clip the toon is acting out, if any.
+var _act := ""
+var _last_act := ""
+var _act_time := 0.0
+var _act_span := 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rename = renaming and ToonRoster.get_slot(ToonRoster.pending_slot) != null
+	renaming = false
 	_build_view()
 	_build_chrome()
+	if _rename:
+		_style = ToonStyle.from_dict(ToonRoster.get_slot(ToonRoster.pending_slot).to_dict())
+		_shop = _TITLES.size() - 1
+		_load_name_lists()
 	_show_shop()
 	resized.connect(_layout)
 	_layout()
@@ -139,10 +169,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _actor and _style:
-		# The original Make a Toon toon stands in neutral the whole time.
-		_actor.set_locomotion(0.0, false, false, delta)
-	if _spin != 0.0 and _actor:
-		_actor.global_rotate(Vector3.UP, _spin * delta)
+		if _act != "":
+			_act_time += delta
+			if _act_time < _act_span:
+				_actor.pose_action(_act, _act_time)
+			else:
+				_stop_act()
+		if _act == "":
+			_actor.set_locomotion(0.0, false, false, delta)
+	if _spin != 0.0 and _style != null:
+		_turn_toon(_spin * delta)
 	_aim_spotlight()
 	_blink_name_caret()
 
@@ -190,6 +226,13 @@ func _build_view() -> void:
 
 
 func _build_chrome() -> void:
+	# Behind everything else: drag to turn the toon, or click it to say hello.
+	var grab := Control.new()
+	grab.name = "Grab"
+	grab.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grab.gui_input.connect(_on_grab)
+	add_child(grab)
+
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -206,61 +249,50 @@ func _build_chrome() -> void:
 	_shop_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slide.add_child(_shop_box)
 
-	# Bottom bar is at (0.01, -0.86). Cancel is a 0.16 card. Next and Back use
-	# the wider arrow card at scale 0.3, which lands on the same 0.16 size.
+	_dock = 0
+	_trail = _PARTS.Trail.new(_STEPS)
+	_trail.name = "Trail"
+	_trail.pressed.connect(_transition_to)
+	add_child(_trail)
+	_track(_trail, 0.0, -0.872, 1.32, 0.185)
+
 	var cancel := _image_button(
 		preload("res://assets/toons/gui/tt_t_gui_mat_closeUp.png"),
 		preload("res://assets/toons/gui/tt_t_gui_mat_closeDown.png")
 	)
 	cancel.name = "Cancel"
-	cancel.pressed.connect(_cancel_to_chooser)
+	cancel.pressed.connect(_ask_to_leave)
 	add_child(cancel)
 	_dock = -1
-	_track(cancel, -1.169, -0.871, 0.16, 0.16)
+	_track(cancel, -1.2, -0.85, 0.17, 0.17)
 	_hover_grow(cancel, 0.7 / 0.6)
-	_cancel_caption = _hover_caption(cancel, "Cancel", -1.169, -0.756)
+	_cancel_caption = _button_caption("Cancel", -1.2, -0.958)
 
 	_back = _flipped_arrow()
 	add_child(_back)
 	_dock = 1
-	_track(_back, 0.835, -0.878, 0.16, 0.16)
+	_track(_back, 0.79, -0.85, 0.17, 0.17)
 	var back_hit := _back.get_child(1) as BaseButton
 	back_hit.mouse_entered.connect(func() -> void: _back.scale = Vector2(0.35 / 0.3, 0.35 / 0.3))
 	back_hit.mouse_exited.connect(func() -> void: _back.scale = Vector2.ONE)
-	_back_caption = _hover_caption(back_hit, "Back", 0.835, -0.763)
+	_back_caption = _button_caption("Back", 0.79, -0.958)
 
 	_next = _image_button(
 		preload("res://assets/toons/gui/tt_t_gui_mat_nextUp.png"),
 		preload("res://assets/toons/gui/tt_t_gui_mat_nextDown.png")
 	)
+	_next.name = "Next"
 	_next.pressed.connect(_on_next)
 	add_child(_next)
-	_track(_next, 1.175, -0.878, 0.16, 0.16)
+	_track(_next, 1.16, -0.835, 0.22, 0.22)
 	_hover_grow(_next, 0.35 / 0.3)
-	_next_caption = _hover_caption(_next, "Next", 1.175, -0.763)
+	_next_caption = _button_caption("Next", 1.16, -0.958)
 
-	var options := TextureButton.new()
+	var options := _FORM.Push.new("Options", _FORM.YELLOW)
 	options.name = "Options"
-	options.texture_normal = preload("res://assets/toons/gui/QuitBtn_UP.png")
-	options.texture_pressed = preload("res://assets/toons/gui/QuitBtn_DN.png")
-	options.texture_hover = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
-	options.ignore_texture_size = true
-	options.stretch_mode = TextureButton.STRETCH_SCALE
-	options.clip_contents = true
-	options.focus_mode = Control.FOCUS_NONE
 	options.pressed.connect(_toggle_options)
-	ToonGui.button_sounds(options)
 	add_child(options)
-	var options_label := Label.new()
-	options_label.name = "Caption"
-	options_label.text = "OPTIONS"
-	options_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	options_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	options_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	options_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	options.add_child(options_label)
-	_dock = 1
-	_track(options, 1.12, 0.9, 0.5, 0.12)
+	_track(options, 1.12, 0.905, 0.36, 0.115)
 
 	_dock = 0
 	_rotate_left = _rotate_button(true)
@@ -271,6 +303,7 @@ func _build_chrome() -> void:
 
 func _show_shop() -> void:
 	_close_color_card()
+	_paint_page = Callable()
 	for child in _shop_box.get_children():
 		if child == _rotate_left or child == _rotate_right:
 			continue
@@ -278,10 +311,10 @@ func _show_shop() -> void:
 		child.queue_free()
 	var kept: Array = []
 	for item in _placed:
-		var control: Control = item[0]
-		if not is_instance_valid(control) or control.is_queued_for_deletion():
+		if not is_instance_valid(item[0]):
 			continue
-		if control.get_parent() == _shop_box and control != _rotate_left and control != _rotate_right:
+		var control: Control = item[0]
+		if control.is_queued_for_deletion() or control.get_parent() == null:
 			continue
 		kept.append(item)
 	_placed = kept
@@ -290,17 +323,11 @@ func _show_shop() -> void:
 	_next.texture_normal = preload("res://assets/toons/gui/tt_t_gui_mat_okUp.png") if done else preload("res://assets/toons/gui/tt_t_gui_mat_nextUp.png")
 	_next.texture_pressed = preload("res://assets/toons/gui/tt_t_gui_mat_okDown.png") if done else preload("res://assets/toons/gui/tt_t_gui_mat_nextDown.png")
 	_next.texture_disabled = preload("res://assets/toons/gui/tt_t_gui_mat_nextDisabled.png") if not done else preload("res://assets/toons/gui/tt_t_gui_mat_okUp.png")
-	_next.disabled = _style == null
-	if _next_caption:
-		_next_caption.text = "Done" if done else "Next"
-	_back.visible = _shop > 0
-	if _back_caption:
-		_back_caption.visible = _back.visible
-		if not _back.visible:
-			_back_caption.modulate.a = 0.0
-	var spinning := _shop > 0 and _shop < 4
-	_rotate_left.visible = spinning
-	_rotate_right.visible = spinning
+	_next_caption.text = "Done!" if done else "Next"
+	_back.visible = _shop > 0 and not _rename
+	_trail.visible = not _rename
+	_back_caption.visible = _back.visible
+	_ready_steps()
 	if not _dropping:
 		_settle_pieces()
 	_show_room(_shop)
@@ -318,6 +345,629 @@ func _show_shop() -> void:
 			_build_name()
 	_place_spotlight()
 	_layout()
+	if _paint_page.is_valid():
+		_paint_page.call()
+
+
+## The arrows and the step trail wake up once there is a toon.
+func _ready_steps() -> void:
+	_next.disabled = _style == null
+	_next_caption.modulate.a = 0.5 if _style == null else 1.0
+	_trail.go(_shop, _style != null)
+	var spinning := _style != null
+	_rotate_left.visible = spinning
+	_rotate_right.visible = spinning
+
+
+func _button_caption(text: String, x: float, z: float) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 1
+	add_child(label)
+	_track(label, x, z, 0.4, 0.07)
+	return label
+
+
+func _on_grab(event: InputEvent) -> void:
+	if _style == null or _finishing:
+		return
+	var click := event as InputEventMouseButton
+	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+		if click.pressed:
+			_grabbed = true
+			_grab_moved = 0.0
+		elif _grabbed:
+			_grabbed = false
+			if _grab_moved < 6.0 and _on_toon(click.position):
+				_greet()
+	var move := event as InputEventMouseMotion
+	if move != null and _grabbed:
+		_grab_moved += absf(move.relative.x)
+		_turn_toon(move.relative.x * 5.0 / maxf(size.y, 1.0))
+
+
+## How far right of the middle of the screen the toon stands, in pixels.
+func _toon_middle() -> float:
+	var camera := _viewport.get_node("MatCamera") as Camera3D
+	return (camera.unproject_position(_actor.position).x / maxf(float(_viewport.size.x), 1.0) - 0.5) * size.x
+
+
+func _on_toon(at: Vector2) -> bool:
+	var unit := size.y * 0.5
+	var middle := size.x * 0.5 + _toon_middle()
+	return absf(at.x - middle) < unit * 0.42 and at.y > unit * 0.25
+
+
+func _turn_toon(by: float) -> void:
+	_turn = wrapf(_turn + by, -PI, PI)
+	_actor.global_rotate(Vector3.UP, by)
+
+
+## A wave, a cheer or a bow, never the same one twice in a row.
+func _greet() -> void:
+	var known: PackedStringArray = ["wave", "happy", "shrug", "curtsy" if _style.wears_skirt() else "bow", "applause"]
+	var index := randi() % known.size()
+	if known[index] == _last_act:
+		index = (index + 1) % known.size()
+	_act_out(known[index])
+
+
+func _act_out(what: String) -> void:
+	_stop_act()
+	var span := _actor.action_length(what)
+	if span <= 0.0:
+		return
+	_act = what
+	_last_act = what
+	_act_time = 0.0
+	_act_span = span
+
+
+func _stop_act() -> void:
+	if _act != "":
+		_actor.end_action(_act)
+	_act = ""
+
+
+## Remembers the toon as it is now, so Undo can bring it back.
+func _remember() -> void:
+	if _style == null:
+		return
+	_history.append(_style.to_dict())
+	if _history.size() > 60:
+		_history.pop_front()
+
+
+func _undo() -> void:
+	if _history.is_empty() or _style == null:
+		return
+	var first := _style.first_name
+	var last := _style.last_name
+	_style = ToonStyle.from_dict(_history.pop_back())
+	_style.first_name = first
+	_style.last_name = last
+	_refresh()
+
+
+func _refresh() -> void:
+	_pose_toon()
+	if _paint_page.is_valid():
+		_paint_page.call()
+
+
+## One change to the toon that Undo can take back.
+func _change(how: Callable) -> void:
+	if _style == null or _finishing:
+		return
+	_remember()
+	how.call()
+	_refresh()
+
+
+func _board(caption: String, tint: Color, x: float, z: float, wide: float, tall: float) -> _PARTS.Board:
+	var board := _PARTS.Board.new(caption, tint)
+	_shop_box.add_child(board)
+	_track(board, x, z, wide, tall)
+	return board
+
+
+func _press(host: Control, words: String, tint: Color, action: Callable) -> _FORM.Push:
+	var button := _FORM.Push.new(words, tint)
+	button.pressed.connect(action)
+	host.add_child(button)
+	return button
+
+
+## Lays controls out in rows of equal boxes.
+func _grid(parts: Array, area: Rect2, columns: int, gap: float, px: int) -> void:
+	var rows := ceili(float(parts.size()) / float(columns))
+	var box := Vector2((area.size.x - gap * float(columns - 1)) / float(columns), (area.size.y - gap * float(rows - 1)) / float(rows))
+	# One size of lettering for the whole row, set by its longest word.
+	var letters := mini(px, int(box.y / 1.6))
+	for part: _FORM.Press in parts:
+		var wide := ToonGui.font().get_string_size(part.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+		var room := box.x - box.y * 0.52
+		if part is _FORM.Push and wide > room:
+			letters = int(letters * room / wide)
+	for index in parts.size():
+		var at := Vector2(float(index % columns), float(index / columns)) * (box + Vector2(gap, gap))
+		(parts[index] as _FORM.Press).put(Rect2(area.position + at, box), letters)
+
+
+func _build_gender() -> void:
+	_dock = 0
+	var cards: Array[_PARTS.Pick] = []
+	for gender: String in ["m", "f"]:
+		var boy := gender == "m"
+		var card := _PARTS.Pick.new("Boy" if boy else "Girl", Color(0.2, 0.45, 0.95) if boy else Color(0.95, 0.4, 0.7))
+		card.picture = preload("res://assets/toons/gui/tt_t_gui_mat_boyUp.png") if boy else preload("res://assets/toons/gui/tt_t_gui_mat_girlUp.png")
+		card.name = card.caption
+		card.pressed.connect(_start_gender.bind(gender))
+		_shop_box.add_child(card)
+		_track(card, -0.78 if boy else 0.78, -0.02, 0.52, 0.66)
+		cards.append(card)
+	var surprise := _FORM.Push.new("Surprise Me!", _FORM.YELLOW)
+	surprise.name = "Surprise"
+	surprise.pressed.connect(_surprise)
+	_shop_box.add_child(surprise)
+	_track(surprise, 0.78, -0.5, 0.52, 0.13)
+	_paint_page = func() -> void:
+		cards[0].choose(_style != null and _style.gender == "m")
+		cards[1].choose(_style != null and _style.gender == "f")
+		_ready_steps()
+
+
+## The first press makes a toon. After that the toon is kept, and only the
+## clothes change to ones the other choice can wear.
+func _start_gender(gender: String) -> void:
+	if _finishing:
+		return
+	if _style == null:
+		_style = ToonStyle.random_body(gender)
+	elif _style.gender != gender:
+		_remember()
+		_style.gender = gender
+		var best: Array = ToonStyle.bottoms_for(gender)[0]
+		for bottom: Array in ToonStyle.bottoms_for(gender):
+			if int(bottom[1]) == _style.bot_color:
+				best = bottom
+				break
+		_wear_bottom(best)
+		_submitted_name = ""
+	_refresh()
+	_layout()
+	_act_out("wave")
+
+
+func _surprise() -> void:
+	if _finishing:
+		return
+	_remember()
+	_style = ToonStyle.random_body("m" if randf() < 0.5 else "f")
+	_submitted_name = ""
+	_refresh()
+	_layout()
+	# Shrugs on the spot. A jump moved the new toon too much to get a good look at it.
+	_act_out("shrug")
+
+
+## A row of buttons where one is marked.
+func _choices(host: Control, words: Array[String], tint: Color, chosen: Callable) -> Array[_FORM.Push]:
+	var made: Array[_FORM.Push] = []
+	for index in words.size():
+		made.append(_press(host, words[index], tint, chosen.bind(index)))
+	return made
+
+
+func _mark(buttons: Array[_FORM.Push], chosen: int, tint: Color) -> void:
+	for index in buttons.size():
+		buttons[index].mark(index == chosen)
+		buttons[index].recolor(tint if index == chosen else tint.lerp(Color.WHITE, 0.55))
+
+
+func _tools(board: _PARTS.Board, shuffle: Callable) -> Array[_FORM.Push]:
+	var made: Array[_FORM.Push] = [_press(board, "Shuffle", _FORM.YELLOW, shuffle), _press(board, "Undo", _FORM.RED, _undo)]
+	made[0].name = "Shuffle"
+	made[1].name = "Undo"
+	return made
+
+
+func _seat_tools(tools: Array[_FORM.Push], box: Vector2, unit: float) -> void:
+	var edge := unit * 0.05
+	_grid(tools, Rect2(edge, box.y - unit * 0.165, box.x - edge * 2.0, unit * 0.12), 2, unit * 0.03, int(unit * 0.062))
+
+
+func _build_body() -> void:
+	_dock = -1
+	var purple := Color(0.62, 0.42, 0.9)
+	var animals := _board("Animal", purple, -0.91, 0.02, 0.78, 1.16)
+	var tiles: Array[_PARTS.Tile] = []
+	for index in ToonStyle.SPECIES.size():
+		var code := String(ToonStyle.SPECIES[index])
+		var tile := _PARTS.Tile.new(String(ToonStyle.SPECIES_NAME[code]), purple)
+		tile.name = tile.caption
+		tile.picture = _SPECIES_HEADS[index]
+		tile.pressed.connect(func() -> void: _change(_pick_species.bind(code)))
+		animals.add_child(tile)
+		tiles.append(tile)
+	animals.seat = func(box: Vector2, unit: float) -> void:
+		_grid(tiles, Rect2(unit * 0.045, unit * 0.085, box.x - unit * 0.09, box.y - unit * 0.13), 3, unit * 0.018, int(unit * 0.05))
+	_dock = 1
+	var teal := Color(0.1, 0.72, 0.62)
+	var shape := _board("Shape", teal, 0.91, 0.02, 0.78, 1.16)
+	var titles: Array[_PARTS.Heading] = []
+	var rows: Array = []
+	for line: Array in [["Head", ["Short", "Tall"]], ["Muzzle", ["Short", "Long"]], ["Body", ["Small", "Medium", "Large"]], ["Legs", ["Short", "Medium", "Long"]]]:
+		var heading := _PARTS.Heading.new(line[0], teal)
+		shape.add_child(heading)
+		titles.append(heading)
+		var words: Array[String] = []
+		words.assign(line[1])
+		rows.append(_choices(shape, words, teal, _pick_size.bind(String(line[0]))))
+	var tools := _tools(shape, _change.bind(_shuffle_body))
+	shape.seat = func(box: Vector2, unit: float) -> void:
+		var edge := unit * 0.05
+		var pitch := (box.y - unit * 0.27) / 4.0
+		for index in rows.size():
+			var top := unit * 0.075 + pitch * float(index)
+			titles[index].put(Rect2(edge, top, box.x - edge * 2.0, pitch * 0.38))
+			_grid(rows[index], Rect2(edge, top + pitch * 0.39, box.x - edge * 2.0, pitch * 0.53), (rows[index] as Array).size(), unit * 0.015, int(unit * 0.055))
+		_seat_tools(tools, box, unit)
+	_paint_page = func() -> void:
+		for index in tiles.size():
+			tiles[index].paint(_style.painted_color("head"), _style.species() == String(ToonStyle.SPECIES[index]))
+		_mark(rows[0], 1 if _style.head[1] == "l" else 0, teal)
+		_mark(rows[1], 1 if _style.head[2] == "l" else 0, teal)
+		_mark(rows[2], _style.torso_size(), teal)
+		_mark(rows[3], _style.leg_size(), teal)
+		# A mouse only comes with a short muzzle.
+		var long_nose := rows[1][1] as _FORM.Push
+		long_nose.disabled = ToonStyle.heads_for(_style.species()).size() < 4
+		long_nose.queue_redraw()
+		titles[1].words = "Bill" if _style.species() == "f" else "Muzzle"
+		titles[1].queue_redraw()
+		tools[1].disabled = _history.is_empty()
+		tools[1].queue_redraw()
+
+
+func _pick_size(index: int, part: String) -> void:
+	_change(func() -> void:
+		match part:
+			"Head":
+				_style.head = _style.head[0] + ("l" if index == 1 else "s") + _style.head[2]
+			"Muzzle":
+				_style.head = _style.head.substr(0, 2) + ("l" if index == 1 else "s")
+			"Body":
+				_style.torso = ToonStyle.SIZES[index] + ("d" if _style.wears_skirt() else "s")
+			"Legs":
+				_style.legs = ToonStyle.SIZES[index]
+	)
+
+
+func _dots(host: Control, colors: Array[Color], chosen: Callable) -> Array[_PARTS.Dot]:
+	var made: Array[_PARTS.Dot] = []
+	for index in colors.size():
+		var dot := _PARTS.Dot.new()
+		dot.color = colors[index]
+		dot.pressed.connect(chosen.bind(index))
+		host.add_child(dot)
+		made.append(dot)
+	return made
+
+
+func _build_color() -> void:
+	_dock = 1
+	var tint := Color(0.95, 0.45, 0.25)
+	var board := _board("Color", tint, 0.91, 0.02, 0.78, 1.16)
+	var parts := _choices(board, ["All", "Head", "Body", "Legs"], tint, func(index: int) -> void:
+		_color_tab = index
+		_paint_page.call()
+	)
+	var colors: Array[Color] = []
+	for index in range(1, 25):
+		colors.append(ToonStyle.fur_color(index))
+	var dots := _dots(board, colors, func(index: int) -> void:
+		_change(_paint_fur.bind(_COLOR_PARTS[_color_tab], index + 1))
+	)
+	var any := _press(board, "More Colors...", _FORM.BLUE, func() -> void: _open_color_card(_COLOR_PARTS[_color_tab]))
+	any.name = "MoreColors"
+	var tools := _tools(board, _change.bind(_shuffle_color))
+	board.seat = func(box: Vector2, unit: float) -> void:
+		var edge := unit * 0.045
+		var wide := box.x - edge * 2.0
+		_grid(parts, Rect2(edge, unit * 0.095, wide, unit * 0.115), 4, unit * 0.012, int(unit * 0.052))
+		_grid(dots, Rect2(edge, unit * 0.235, wide, box.y - unit * 0.58), 5, 0.0, 10)
+		any.put(Rect2(edge, box.y - unit * 0.315, wide, unit * 0.12), int(unit * 0.062))
+		_seat_tools(tools, box, unit)
+	_paint_page = func() -> void:
+		_mark(parts, _color_tab, tint)
+		var part: String = _COLOR_PARTS[_color_tab]
+		var alike := part != "all" or (_style.painted_color("head") == _style.painted_color("arm") and _style.painted_color("arm") == _style.painted_color("leg"))
+		var worn := _style.painted_color("head" if part == "all" else part)
+		for dot in dots:
+			dot.choose(alike and dot.color.to_html(false) == worn.to_html(false))
+		tools[1].disabled = _history.is_empty()
+		tools[1].queue_redraw()
+
+
+func _paint_fur(part: String, index: int) -> void:
+	if part == "all" or part == "head":
+		_style.head_color = index
+	if part == "all" or part == "arm":
+		_style.arm_color = index
+	if part == "all" or part == "leg":
+		_style.leg_color = index
+	_style.clear_painted(part)
+
+
+## The colors one cut of shirt, shorts or skirt comes in.
+func _cloth_colors(choices: Array, cut: int) -> Array[int]:
+	var found: Array[int] = []
+	for item: Array in choices:
+		if int(item[0]) == cut:
+			found.append(int(item[1]))
+	return found
+
+
+func _build_clothes() -> void:
+	_dock = 1
+	var girl := _style.gender == "f"
+	var green := Color(0.35, 0.72, 0.3)
+	var blue := Color(0.25, 0.55, 0.95)
+	var board := _board("Clothes", green, 0.91, 0.06, 0.78, 1.18)
+	var tops := ToonStyle.tops_for(_style.gender)
+	var bottoms := ToonStyle.bottoms_for(_style.gender)
+	var low_cuts: Array[int] = [0, 1]
+	if girl:
+		low_cuts = [0, 5]
+	var shirt_title := _PARTS.Heading.new("Shirt", green)
+	var low_title := _PARTS.Heading.new("Skirt or Shorts" if girl else "Shorts", blue)
+	board.add_child(shirt_title)
+	board.add_child(low_title)
+	var shirt_cuts := _choices(board, ["Plain", "Two-Tone"], green, func(cut: int) -> void:
+		_change(func() -> void: _wear_top(cut, _style.top_color))
+	)
+	var low_names: Array[String] = ["Pockets", "Belt"]
+	if girl:
+		low_names = ["Skirt", "Shorts"]
+	var bottom_cuts := _choices(board, low_names, blue, func(cut: int) -> void:
+		_change(func() -> void: _wear_cut(low_cuts[cut], _style.bot_color))
+	)
+	var all_tops := _cloth_colors(tops, 0)
+	var all_lows := _cloth_colors(bottoms, 0)
+	var shirt_dots := _dots(board, _cloth_paint(all_tops), func(index: int) -> void:
+		_change(func() -> void: _wear_top(_style.top_tex, all_tops[index]))
+	)
+	var low_dots := _dots(board, _cloth_paint(all_lows), func(index: int) -> void:
+		_change(func() -> void: _wear_cut(_style.bot_tex, all_lows[index]))
+	)
+	var tools := _tools(board, _change.bind(_shuffle_clothes))
+	board.seat = func(box: Vector2, unit: float) -> void:
+		var edge := unit * 0.045
+		var wide := box.x - edge * 2.0
+		var dot := wide / 7.0
+		var y := unit * 0.075
+		for group: Array in [[shirt_title, shirt_cuts, shirt_dots], [low_title, bottom_cuts, low_dots]]:
+			(group[0] as _PARTS.Heading).put(Rect2(edge, y, wide, unit * 0.068))
+			_grid(group[1], Rect2(edge, y + unit * 0.072, wide, unit * 0.105), 2, unit * 0.015, int(unit * 0.055))
+			var lines := ceili(float((group[2] as Array).size()) / 7.0)
+			var deep := dot * 0.93
+			_grid(group[2], Rect2(edge, y + unit * 0.187, wide, deep * float(lines)), 7, 0.0, 10)
+			y += unit * 0.205 + deep * float(lines)
+		_seat_tools(tools, box, unit)
+	_paint_page = func() -> void:
+		_mark(shirt_cuts, _style.top_tex, green)
+		_mark(bottom_cuts, low_cuts.find(_style.bot_tex), blue)
+		var top_colors := _cloth_colors(tops, _style.top_tex)
+		var low_colors := _cloth_colors(bottoms, _style.bot_tex)
+		for index in shirt_dots.size():
+			shirt_dots[index].choose(all_tops[index] == _style.top_color)
+			shirt_dots[index].visible = top_colors.has(all_tops[index])
+		for index in low_dots.size():
+			low_dots[index].choose(all_lows[index] == _style.bot_color)
+			low_dots[index].visible = low_colors.has(all_lows[index])
+		tools[1].disabled = _history.is_empty()
+		tools[1].queue_redraw()
+
+
+func _cloth_paint(indices: Array[int]) -> Array[Color]:
+	var colors: Array[Color] = []
+	for index in indices:
+		colors.append(ToonStyle.clothes_color(index))
+	return colors
+
+
+func _wear_top(cut: int, color: int) -> void:
+	var colors := _cloth_colors(ToonStyle.tops_for(_style.gender), cut)
+	_style.top_tex = cut
+	_style.top_color = color if colors.has(color) else colors[0]
+
+
+func _wear_cut(cut: int, color: int) -> void:
+	var best: Array = []
+	for bottom: Array in ToonStyle.bottoms_for(_style.gender):
+		if int(bottom[0]) == cut and (best.is_empty() or int(bottom[1]) == color):
+			best = bottom
+	_wear_bottom(best)
+
+
+func _wear_bottom(bottom: Array) -> void:
+	_style.bot_tex = int(bottom[0])
+	_style.bot_color = int(bottom[1])
+	_style.torso = ToonStyle.SIZES[_style.torso_size()] + ("d" if bool(bottom[2]) else "s")
+
+
+func _build_name() -> void:
+	_dock = -1
+	if _typing:
+		_build_type_name()
+	else:
+		_build_pick_name()
+
+
+func _build_type_name() -> void:
+	var board := _board("Type Your Name", _FORM.BLUE, -0.42, 0.02, 1.4, 1.16)
+	_name_panel = board
+	var sign := _PARTS.Sign.new()
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin(board, sign, 0.5, 0.28, 0.72, 0.29)
+	_name_edit = LineEdit.new()
+	# A name typed earlier is still there after a look at the lists.
+	_name_edit.text = _submitted_name
+	_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# DirectEntry numLines is 2 and width is NSmaxNameWidth. The field stops
+	# accepting letters once that second line is full, which is longer than 24.
+	_name_edit.max_length = 0
+	_name_edit.custom_minimum_size = Vector2.ZERO
+	_name_edit.focus_mode = Control.FOCUS_ALL
+	# Enter would otherwise stop the typing while the box still looks ready.
+	_name_edit.keep_editing_on_text_submit = true
+	# The field keeps the keystrokes. The label draws them, wrapped the way
+	# PGEntry wraps: spaces first, then the middle of a word, two lines max.
+	_name_edit.modulate = Color(1, 1, 1, 0)
+	var blank := StyleBoxEmpty.new()
+	_name_edit.add_theme_stylebox_override("normal", blank)
+	_name_edit.add_theme_stylebox_override("focus", blank)
+	_name_edit.add_theme_stylebox_override("read_only", blank)
+	_name_edit.text_changed.connect(_on_typed_name)
+	_name_edit.text_submitted.connect(func(_text: String) -> void:
+		_submit_typed_name()
+	)
+	_pin(board, _name_edit, 0.5, 0.28, 0.56, 0.24)
+	_name_view = Label.new()
+	_name_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_view.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_view.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_name_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	_name_view.add_theme_constant_override("line_spacing", 0)
+	_name_view.gui_input.connect(_on_name_click)
+	_pin(board, _name_view, 0.5, 0.28, 0.56, 0.24)
+	_name_caret = ColorRect.new()
+	_name_caret.color = Color(0.08, 0.08, 0.1)
+	_name_caret.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_caret.visible = false
+	board.add_child(_name_caret)
+	_name_view.resized.connect(_refresh_typed_name)
+	_panel_text(board, "All new names must be approved\nby the Toon Council.", 0.5, 0.52, 0.9, 0.13, _FORM.INK, 0.052)
+	_panel_text(board, "Be creative and remember:\nno Disney-related names, please.", 0.5, 0.67, 0.9, 0.13, Color(0.75, 0.3, 0.1), 0.046)
+	var use := _press(board, "Use This Name", _FORM.GREEN, _submit_typed_name)
+	use.name = "UseName"
+	var lists := _press(board, "Pick a Name", _FORM.YELLOW, func() -> void:
+		_typing = false
+		_load_name_lists()
+		_show_shop_after_click()
+	)
+	board.seat = func(box: Vector2, unit: float) -> void:
+		var pair: Array[_FORM.Push] = [lists, use]
+		_grid(pair, Rect2(unit * 0.1, box.y - unit * 0.235, box.x - unit * 0.2, unit * 0.15), 2, unit * 0.05, int(unit * 0.075))
+	_name_edit.grab_focus.call_deferred()
+	_name_edit.set_deferred("caret_column", _name_edit.text.length())
+
+
+func _build_pick_name() -> void:
+	_load_name_lists()
+	var board := _board("Pick Your Name", _FORM.BLUE, -0.42, 0.02, 1.5, 1.3)
+	_name_panel = board
+	_name_sign = _PARTS.Sign.new()
+	_name_sign.name = "PickedName"
+	_name_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(_name_sign)
+	var titles: Array[_PARTS.Heading] = []
+	var switches: Array[_FORM.Switch] = []
+	for words: String in ["Title", "First", "Last"]:
+		var heading := _PARTS.Heading.new(words)
+		board.add_child(heading)
+		titles.append(heading)
+		var toggle := _FORM.Switch.new()
+		toggle.name = words + "Switch"
+		toggle.pressed.connect(_toggle_name.bind(words))
+		board.add_child(toggle)
+		switches.append(toggle)
+	var wheels: Array[_PARTS.Wheel] = []
+	for index in 4:
+		var wheel := _PARTS.Wheel.new([Color(1.0, 0.8, 0.8), Color(0.78, 0.97, 0.78), Color(0.8, 0.84, 1.0), Color(0.8, 0.84, 1.0)][index])
+		wheel.name = ["TitleWheel", "FirstWheel", "PrefixWheel", "SuffixWheel"][index]
+		wheel.turned.connect(_turn_name.bind(index))
+		board.add_child(wheel)
+		wheels.append(wheel)
+	var shuffle := _press(board, "Shuffle", _FORM.YELLOW, _shuffle_name)
+	shuffle.name = "Shuffle"
+	var type := _press(board, "Type a Name", _FORM.GREEN, func() -> void:
+		_typing = true
+		_show_shop_after_click()
+	)
+	board.seat = func(box: Vector2, unit: float) -> void:
+		var edge := unit * 0.06
+		var wide := box.x - edge * 2.0
+		_name_sign.position = Vector2(box.x * 0.17, unit * 0.09)
+		_name_sign.size = Vector2(box.x * 0.66, unit * 0.23)
+		var gap := unit * 0.025
+		var column := (wide - gap * 3.0) / 4.0
+		for index in 3:
+			var room := column if index < 2 else column * 2.0 + gap
+			var left := edge + (column + gap) * float(index)
+			titles[index].put(Rect2(left, unit * 0.345, room * 0.5, unit * 0.085))
+			var slip := unit * 0.165
+			switches[index].put(Rect2(left + room * 0.5 + (0.0 if index == 2 else unit * 0.005), unit * 0.35, slip, unit * 0.075), 10)
+		for index in 4:
+			wheels[index].position = Vector2(edge + (column + gap) * float(index), unit * 0.45)
+			wheels[index].size = Vector2(column, box.y - unit * 0.67)
+		var pair: Array[_FORM.Push] = [shuffle, type]
+		_grid(pair, Rect2(unit * 0.16, box.y - unit * 0.195, box.x - unit * 0.32, unit * 0.14), 2, unit * 0.05, int(unit * 0.072))
+	_paint_page = func() -> void:
+		var live: Array[bool] = [_title_on, _first_on, _last_on]
+		for index in 3:
+			switches[index].turn(live[index])
+		wheels[0].fill(_titles, _title_i, _title_on)
+		wheels[1].fill(_firsts, _first_i, _first_on)
+		wheels[2].fill(_prefixes, _prefix_i, _last_on)
+		wheels[3].fill(_suffixes, _suffix_i, _last_on)
+		_name_sign.say(_picked_name())
+	if _submitted_name.is_empty():
+		_apply_picked()
+
+
+func _turn_name(to: int, part: int) -> void:
+	match part:
+		0:
+			_title_i = to
+		1:
+			_first_i = to
+		2:
+			_prefix_i = to
+		3:
+			_suffix_i = to
+	_apply_picked()
+	_name_sign.say(_picked_name())
+
+
+func _toggle_name(part: String) -> void:
+	match part:
+		"Title":
+			_title_on = not _title_on
+		"First":
+			_first_on = not _first_on
+			_last_on = _last_on or not _first_on
+		"Last":
+			_last_on = not _last_on
+			_first_on = _first_on or not _last_on
+	_apply_picked()
+	_paint_page.call()
+
+
+func _shuffle_name() -> void:
+	_title_on = randf() < 0.35
+	_first_on = true
+	_last_on = true
+	_title_i = randi() % maxi(_titles.size(), 1)
+	_first_i = randi() % maxi(_firsts.size(), 1)
+	_prefix_i = randi() % maxi(_prefixes.size(), 1)
+	_suffix_i = randi() % maxi(_suffixes.size(), 1)
+	_apply_picked()
+	_paint_page.call()
 
 
 func _show_room(shop: int) -> void:
@@ -365,6 +1015,7 @@ func _pose_toon() -> void:
 	]
 	var key := mesh + "|" + paint
 	if mesh != _mesh_key:
+		_stop_act()
 		_mesh_key = mesh
 		_body_key = key
 		_actor.swap_style(_style)
@@ -379,225 +1030,8 @@ func _stand_toon() -> void:
 		return
 	var extra := deg_to_rad(-55.0) if _shop == 4 else 0.0
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	upright = upright.rotated(Vector3.UP, PI + extra)
+	upright = upright.rotated(Vector3.UP, PI + extra + _turn)
 	_actor.transform.basis = upright.scaled(Vector3.ONE * _style.body_scale())
-
-
-func _build_gender() -> void:
-	_dock = 0
-	var boy := _image_button(
-		preload("res://assets/toons/gui/tt_t_gui_mat_boyUp.png"),
-		preload("res://assets/toons/gui/tt_t_gui_mat_boyDown.png")
-	)
-	boy.pressed.connect(_start_gender.bind("m"))
-	_shop_box.add_child(boy)
-	_track(boy, -0.4, -0.8, 0.32, 0.32)
-	_hover_grow(boy, 0.7 / 0.6)
-	_hover_caption(boy, "Boy", -0.4, -0.61)
-	var girl := _image_button(
-		preload("res://assets/toons/gui/tt_t_gui_mat_girlUp.png"),
-		preload("res://assets/toons/gui/tt_t_gui_mat_girlDown.png")
-	)
-	girl.pressed.connect(_start_gender.bind("f"))
-	_shop_box.add_child(girl)
-	_track(girl, 0.4, -0.8, 0.32, 0.32)
-	_hover_grow(girl, 0.7 / 0.6)
-	_hover_caption(girl, "Girl", 0.4, -0.61)
-
-
-func _start_gender(gender: String) -> void:
-	_style = ToonStyle.random_body(gender)
-	_pose_toon()
-	_next.disabled = false
-
-
-func _build_body() -> void:
-	_dock = -1
-	_species_heads()
-	_dock = 1
-	# BodyShop frames hang off (0.98, 0.416). Head, body, and legs stay on
-	# their original cards. Species is the head grid, so that row is not repeated.
-	_choice_row(0.98, 0.116, 0.9, 2.0, "Head", _cycle_head.bind(-1), _cycle_head.bind(1))
-	_choice_row(0.98, -0.084, 0.9, -2.0, "Body", _cycle_torso.bind(-1), _cycle_torso.bind(1))
-	_choice_row(0.98, -0.284, 0.9, 3.0, "Legs", _cycle_legs.bind(-1), _cycle_legs.bind(1))
-	_shuffle_button(0.98, -0.584, _shuffle_body)
-
-
-func _species_heads() -> void:
-	var columns := 3
-	for index in ToonStyle.SPECIES.size():
-		var code := String(ToonStyle.SPECIES[index])
-		var column := index % columns
-		var row := index / columns
-		var button := TextureButton.new()
-		button.texture_normal = _SPECIES_HEADS[index]
-		button.ignore_texture_size = true
-		button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		button.focus_mode = Control.FOCUS_NONE
-		var chosen := _style != null and _style.species() == code
-		var fur := _style.painted_color("head") if _style else Color.WHITE
-		button.modulate = fur if chosen else fur.darkened(0.45)
-		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		button.z_index = 2
-		# Picking a head rebuilds this page inside the pressed handler, so the
-		# click has to start on the menu itself before that button is removed.
-		button.mouse_entered.connect(func() -> void:
-			ToonGui.play_sfx(self, ToonGui.ROLLOVER_SFX)
-		)
-		button.button_down.connect(func() -> void:
-			ToonGui.play_sfx(self, ToonGui.CLICK_SFX)
-		)
-		button.pressed.connect(_pick_species.bind(code))
-		_shop_box.add_child(button)
-		_track(button, -1.16 + float(column) * 0.24, 0.58 - float(row) * 0.26, 0.2, 0.2)
-		if chosen:
-			button.scale = Vector2(1.12, 1.12)
-
-
-func _build_color() -> void:
-	_dock = 1
-	_choice_row(0.98, 0.343, 1.3, 0.0, "Toon Color", _cycle_all_color.bind(-1), _cycle_all_color.bind(1), _open_color_card.bind("all"))
-	_choice_row(0.98, 0.116, 0.9, 2.0, "Head", _cycle_part_color.bind("head", -1), _cycle_part_color.bind("head", 1), _open_color_card.bind("head"))
-	_choice_row(0.98, -0.084, 0.9, -2.0, "Body", _cycle_part_color.bind("arm", -1), _cycle_part_color.bind("arm", 1), _open_color_card.bind("arm"))
-	_choice_row(0.98, -0.284, 0.9, 3.0, "Legs", _cycle_part_color.bind("leg", -1), _cycle_part_color.bind("leg", 1), _open_color_card.bind("leg"))
-	_shuffle_button(0.98, -0.584, _shuffle_color)
-
-
-func _build_clothes() -> void:
-	_dock = 1
-	var bottom := "Skirts" if _style != null and _style.gender == "f" else "Shorts"
-	_choice_row(0.98, 0.016, 1.2, 3.0, "Shirts", _style.cycle_top.bind(-1), _style.cycle_top.bind(1))
-	_choice_row(0.98, -0.234, 1.2, -2.0, bottom, _style.cycle_bottom.bind(-1), _style.cycle_bottom.bind(1))
-	_shuffle_button(0.98, -0.584, _shuffle_clothes)
-
-
-func _build_name() -> void:
-	_dock = -1
-	if _typing:
-		_build_type_name()
-	else:
-		_build_pick_name()
-
-
-func _build_type_name() -> void:
-	var panel := _begin_panel(-0.42, -0.065, 1.40, 1.307)
-	_name_panel = panel
-	_place_art(panel, preload("res://assets/toons/gui/tt_t_gui_mat_typeNamePanel.png"))
-	var ink := Color(1, 0.92, 0.15)
-	# Fractions are measured on the panel card, so the words sit on the art
-	# instead of floating in screen space.
-	_panel_text(panel, "Please type your name:", 0.51, 0.15, 0.72, 0.07, ink, 0.055)
-	_name_edit = LineEdit.new()
-	_name_edit.text = ""
-	_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# DirectEntry numLines is 2 and width is NSmaxNameWidth. The field stops
-	# accepting letters once that second line is full, which is longer than 24.
-	_name_edit.max_length = 0
-	_name_edit.custom_minimum_size = Vector2.ZERO
-	_name_edit.focus_mode = Control.FOCUS_ALL
-	# The field keeps the keystrokes. The label draws them, wrapped the way
-	# PGEntry wraps: spaces first, then the middle of a word, two lines max.
-	_name_edit.modulate = Color(1, 1, 1, 0)
-	var blank := StyleBoxEmpty.new()
-	_name_edit.add_theme_stylebox_override("normal", blank)
-	_name_edit.add_theme_stylebox_override("focus", blank)
-	_name_edit.add_theme_stylebox_override("read_only", blank)
-	_name_edit.text_changed.connect(_on_typed_name)
-	_name_edit.text_submitted.connect(func(_text: String) -> void:
-		_submit_typed_name()
-	)
-	_pin(panel, _name_edit, 0.51, 0.283, 0.42, 0.125)
-	_name_view = Label.new()
-	_name_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_view.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_name_view.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_name_view.mouse_filter = Control.MOUSE_FILTER_STOP
-	_name_view.add_theme_constant_override("line_spacing", 0)
-	_name_view.gui_input.connect(_on_name_click)
-	_pin(panel, _name_view, 0.51, 0.283, 0.42, 0.125)
-	_name_caret = ColorRect.new()
-	_name_caret.color = Color(0.08, 0.08, 0.1)
-	_name_caret.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name_caret.visible = false
-	panel.add_child(_name_caret)
-	_name_view.resized.connect(_refresh_typed_name)
-	_panel_text(panel, "All new names must be\napproved by the Toon Council.", 0.51, 0.45, 0.72, 0.12, ink, 0.042)
-	_panel_text(panel, "Be creative and remember:\nno Disney-related names, please.", 0.51, 0.58, 0.72, 0.11, Color(1, 0.95, 0.35), 0.034)
-	_panel_socket(panel, "Submit", 0.508, 0.758, 0.336, 0.066, _submit_typed_name)
-	_panel_socket(panel, "Pick-A-Name", 0.508, 0.859, 0.332, 0.066, func() -> void:
-		_typing = false
-		_load_name_lists()
-		_show_shop_after_click()
-	)
-	_name_edit.grab_focus.call_deferred()
-
-
-func _build_pick_name() -> void:
-	_load_name_lists()
-	var panel := _begin_panel(-0.42, -0.0301, 1.70, 1.587)
-	_name_panel = panel
-	_place_art(panel, preload("res://assets/toons/gui/tt_t_gui_mat_namePanel.png"))
-	# NameShop nameResult: text_wordwrap is NSmaxNameWidth, centered, two lines
-	# when the name is wider than 8 font sizes.
-	var result := _panel_name_preview(panel, _picked_name(), 0.514, 0.217, 0.34, 0.10, Color(0.08, 0.08, 0.1))
-	result.name = "PickedName"
-	var blue := Color(0.0, 0.25, 0.5)
-	_panel_check(panel, 0.094, 0.336, _title_on, func() -> void: _set_title("toggle", not _title_on))
-	_panel_text(panel, "Title", 0.20, 0.336, 0.16, 0.055, blue, 0.042, HORIZONTAL_ALIGNMENT_LEFT)
-	_panel_check(panel, 0.332, 0.336, _first_on, func() -> void: _set_first("toggle", not _first_on))
-	_panel_text(panel, "First", 0.44, 0.336, 0.16, 0.055, blue, 0.042, HORIZONTAL_ALIGNMENT_LEFT)
-	_panel_check(panel, 0.688, 0.336, _last_on, func() -> void: _set_last("toggle", not _last_on))
-	_panel_text(panel, "Last", 0.79, 0.336, 0.14, 0.055, blue, 0.042, HORIZONTAL_ALIGNMENT_LEFT)
-	# Five rows at the original forceHeight, so the first and last names sit
-	# near the arrows with the same gap the original list leaves.
-	_panel_column(panel, 0.162, 0.513, 0.15, 0.189, Color(1.0, 0.8, 0.8), _titles, _title_i, _title_on, _set_title, HORIZONTAL_ALIGNMENT_CENTER)
-	_panel_column(panel, 0.397, 0.513, 0.15, 0.189, Color(0.8, 1.0, 0.8), _firsts, _first_i, _first_on, _set_first, HORIZONTAL_ALIGNMENT_CENTER)
-	_panel_column(panel, 0.633, 0.513, 0.15, 0.189, Color(0.8, 0.8, 1.0), _prefixes, _prefix_i, _last_on, _set_prefix, HORIZONTAL_ALIGNMENT_RIGHT)
-	_panel_column(panel, 0.838, 0.513, 0.15, 0.189, Color(0.8, 0.8, 1.0), _suffixes, _suffix_i, _last_on, _set_suffix, HORIZONTAL_ALIGNMENT_LEFT)
-	_panel_socket(panel, "Shuffle", 0.506, 0.730, 0.281, 0.059, _shuffle_name)
-	_panel_socket(panel, "Type-A-Name", 0.506, 0.816, 0.281, 0.059, func() -> void:
-		_typing = true
-		_show_shop()
-	)
-	if _submitted_name.is_empty():
-		_apply_picked()
-
-
-func _begin_panel(x: float, z: float, width: float, height: float) -> Control:
-	var panel := Control.new()
-	_shop_box.add_child(panel)
-	_track(panel, x, z, width, height)
-	return panel
-
-
-func _place_art(panel: Control, texture: Texture2D) -> void:
-	var image := TextureRect.new()
-	image.texture = texture
-	image.set_anchors_preset(Control.PRESET_FULL_RECT)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(image)
-
-
-func _panel_label(panel: Control, text: String, left: float, top: float, right: float, bottom: float, color: Color, scale: float, outline: Color = Color(0.05, 0.15, 0.35)) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.anchor_left = left
-	label.anchor_top = top
-	label.anchor_right = right
-	label.anchor_bottom = bottom
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(label)
-	panel.resized.connect(func() -> void:
-		var px := int(panel.size.y * scale)
-		var outline_px := 0 if outline.a <= 0.0 else maxi(px / 10, 1)
-		ToonGui.style_label(label, color, px, outline, outline_px)
-	)
-	return label
 
 
 func _pin(host: Control, node: Control, cx: float, cy: float, w: float, h: float) -> void:
@@ -624,294 +1058,6 @@ func _panel_text(host: Control, text: String, cx: float, cy: float, w: float, h:
 		ToonGui.style_label(label, color, maxi(int(host.size.y * font_ratio), 1), Color(0, 0, 0, 0), 0)
 	)
 	return label
-
-
-## Pick-A-Name result. TextNode wordwrap is 8 font sizes, centered, and a word
-## that is wider than that breaks in the middle the way TextNode does.
-func _panel_name_preview(host: Control, text: String, cx: float, cy: float, w: float, h: float, color: Color) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.clip_text = true
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_constant_override("line_spacing", 0)
-	label.set_meta("name_text", text)
-	_pin(host, label, cx, cy, w, h)
-	label.resized.connect(_restyle_name_preview.bind(label, color))
-	return label
-
-
-func _restyle_name_preview(label: Label, color: Color) -> void:
-	if label == null or not is_instance_valid(label):
-		return
-	var px := _field_font_px(label.size.x)
-	if px <= 0:
-		return
-	ToonGui.style_label(label, color, px, Color(0, 0, 0, 0), 0)
-	label.text = _wrap_name(String(label.get_meta("name_text")), px)
-
-
-func _panel_socket(host: Control, caption: String, cx: float, cy: float, w: float, h: float, action: Callable) -> void:
-	# cx/cy/w/h are the socket. The yellow art has a clear margin, so the
-	# button is grown until that yellow lands on the socket.
-	var button := TextureButton.new()
-	button.texture_normal = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelSquareUp.png")
-	button.texture_pressed = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelSquareDown.png")
-	button.texture_hover = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelSquareHover.png")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2.ZERO
-	button.z_index = 2
-	button.pressed.connect(action)
-	ToonGui.button_sounds(button)
-	var art_w := 63.0
-	var art_h := 31.0
-	var yellow_w := 58.0 / art_w
-	var yellow_h := 25.0 / art_h
-	var box_w := w / yellow_w
-	var box_h := h / yellow_h
-	var box_cx := cx + (0.5 - 30.5 / art_w) * box_w
-	var box_cy := cy + (0.5 - 15.0 / art_h) * box_h
-	_pin(host, button, box_cx, box_cy, box_w, box_h)
-	var label := Label.new()
-	label.text = caption
-	label.anchor_left = 2.0 / art_w
-	label.anchor_top = 3.0 / art_h
-	label.anchor_right = 60.0 / art_w
-	label.anchor_bottom = 28.0 / art_h
-	label.offset_left = 0.0
-	label.offset_top = 0.0
-	label.offset_right = 0.0
-	label.offset_bottom = 0.0
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(label)
-	button.resized.connect(func() -> void:
-		ToonGui.style_label(label, Color(0.05, 0.16, 0.42), maxi(int(button.size.y * 0.42), 1), Color(1, 1, 1, 0), 0)
-	)
-
-
-func _panel_check(host: Control, cx: float, cy: float, on: bool, toggled: Callable) -> void:
-	var mark := TextureButton.new()
-	mark.texture_normal = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelCircle.png")
-	mark.ignore_texture_size = true
-	mark.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	mark.focus_mode = Control.FOCUS_NONE
-	mark.custom_minimum_size = Vector2.ZERO
-	# The card already paints the empty dot. The green disk only covers it when the part is on.
-	mark.modulate = Color(1, 1, 1, 1) if on else Color(1, 1, 1, 0)
-	mark.pressed.connect(toggled)
-	ToonGui.button_sounds(mark)
-	_pin(host, mark, cx, cy, 0.048, 0.048)
-
-
-func _panel_column(host: Control, cx: float, cy: float, w: float, h: float, tint: Color, values: PackedStringArray, index: int, enabled: bool, changed: Callable, align: HorizontalAlignment) -> void:
-	# The window is 46 by 57 texels. One texel of overlap covers the filtered
-	# edge without reaching the arrow grooves or closing the gap between the
-	# two last-name columns.
-	var back_w := 48.0 / 256.0
-	var back_h := 59.0 / 256.0
-	_column_back(host, cx, 132.5 / 256.0, back_w, back_h, tint)
-	# The sockets are the dark grooves just outside the window, y 93–101 and 162–170.
-	_column_cap(host, cx, 0.379, false, -1, enabled, changed)
-	_column_cap(host, cx, 0.648, true, 1, enabled, changed)
-	var row_h := h / 5.0
-	var top := cy - h * 0.5
-	for row in 5:
-		var offset := row - 2
-		var item_index := 0 if values.is_empty() else posmod(index + offset, values.size())
-		var row_cy := top + row_h * (float(row) + 0.5)
-		if offset == 0 and enabled:
-			var mark := ColorRect.new()
-			mark.color = Color(1.0, 0.0, 1.0, 0.45)
-			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_pin(host, mark, cx, row_cy, back_w, row_h * 1.05)
-		var button := Button.new()
-		button.flat = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.text = _at(values, item_index) if enabled else ""
-		button.alignment = align
-		button.disabled = not enabled or values.is_empty()
-		var empty := StyleBoxEmpty.new()
-		button.add_theme_stylebox_override("normal", empty)
-		button.add_theme_stylebox_override("hover", empty)
-		button.add_theme_stylebox_override("pressed", empty)
-		button.add_theme_stylebox_override("disabled", empty)
-		button.add_theme_stylebox_override("focus", empty)
-		button.add_theme_color_override("font_hover_color", Color(1, 1, 0))
-		button.add_theme_color_override("font_pressed_color", Color(0.5, 0.9, 1))
-		button.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
-		button.add_theme_color_override("font_disabled_color", Color(0.4, 0.8, 0.4, 0.0))
-		button.pressed.connect(changed.bind("set", item_index))
-		ToonGui.button_sounds(button)
-		_pin(host, button, cx, row_cy, w, row_h)
-		var row_button := button
-		row_button.resized.connect(func() -> void:
-			row_button.add_theme_font_override("font", ToonGui.font())
-			row_button.add_theme_font_size_override("font_size", maxi(int(host.size.y * 0.034), 1))
-			row_button.add_theme_constant_override("outline_size", 0)
-		)
-	if enabled:
-		_column_wheel(host, cx, cy, 0.18, 0.24, changed)
-
-
-func _column_back(host: Control, cx: float, cy: float, w: float, h: float, tint: Color) -> void:
-	var panel := Panel.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = tint
-	style.set_content_margin_all(0)
-	panel.add_theme_stylebox_override("panel", style)
-	_pin(host, panel, cx, cy, w, h)
-	panel.resized.connect(func() -> void:
-		var radius := maxi(int(host.size.y * (4.0 / 256.0)), 2)
-		style.set_corner_radius_all(radius)
-	)
-
-
-func _column_cap(host: Control, cx: float, cy: float, flip: bool, step: int, enabled: bool, changed: Callable) -> void:
-	var cap := TextureButton.new()
-	cap.texture_normal = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelArrowUp.png")
-	cap.texture_pressed = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelArrowDown.png")
-	cap.texture_hover = preload("res://assets/toons/gui/tt_t_gui_mat_namePanelArrowHover.png")
-	cap.flip_v = flip
-	cap.ignore_texture_size = true
-	cap.stretch_mode = TextureButton.STRETCH_SCALE
-	cap.focus_mode = Control.FOCUS_NONE
-	cap.custom_minimum_size = Vector2.ZERO
-	cap.disabled = not enabled
-	if enabled:
-		cap.pressed.connect(func() -> void: changed.call("step", step))
-		ToonGui.button_sounds(cap)
-	# The green dome is 77 by 18 inside a 95 by 31 card. The socket is about 36 by 9 texels.
-	var box_w := 0.141 / (77.0 / 95.0)
-	var box_h := 0.035 / (18.0 / 31.0)
-	var box_cx := cx + (0.5 - 47.0 / 95.0) * box_w
-	_pin(host, cap, box_cx, cy, box_w, box_h)
-
-
-func _column_wheel(host: Control, cx: float, cy: float, w: float, h: float, changed: Callable) -> void:
-	var strip := Control.new()
-	strip.mouse_filter = Control.MOUSE_FILTER_PASS
-	_pin(host, strip, cx, cy, w, h)
-	strip.gui_input.connect(func(event: InputEvent) -> void:
-		if not (event is InputEventMouseButton) or not (event as InputEventMouseButton).pressed:
-			return
-		var button := event as InputEventMouseButton
-		var step := 0
-		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
-			step = -1
-		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			step = 1
-		if step == 0:
-			return
-		changed.call("step", step)
-		strip.accept_event()
-	)
-
-
-func _choice_row(x: float, z: float, frame_scale: float, rot: float, caption: String, previous: Callable, next: Callable, clicked: Callable = Callable()) -> void:
-	# shuffleFrame is 0.875 by 0.3667, drawn at halfButtonScale 0.6, then the frame scale.
-	var width := 0.875 * 0.6 * frame_scale
-	var height := 0.3667 * 0.6 * frame_scale
-	var frame := Control.new()
-	_shop_box.add_child(frame)
-	_track(frame, x, z, width, height, rot)
-	var image := TextureRect.new()
-	image.texture = preload("res://assets/toons/gui/tt_t_gui_mat_shuffleFrame.png")
-	image.set_anchors_preset(Control.PRESET_FULL_RECT)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(image)
-	var label := Label.new()
-	label.text = caption
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(label)
-	frame.resized.connect(func() -> void:
-		var px := int(0.0625 * frame_scale * size.y * 0.5)
-		ToonGui.style_label(label, Color.WHITE, maxi(px, 1), _OUTLINE, maxi(px / 8, 1))
-	)
-	if clicked.is_valid():
-		frame.mouse_filter = Control.MOUSE_FILTER_STOP
-		frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		# Fish page tabs in the Shticker Book use this rollover tint.
-		frame.mouse_entered.connect(func() -> void:
-			image.modulate = Color(0.15, 0.82, 1.0)
-		)
-		frame.mouse_exited.connect(func() -> void:
-			image.modulate = Color.WHITE
-		)
-		frame.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				clicked.call()
-		)
-	var arrow_w := 0.1 * 0.6 * frame_scale
-	var arrow_h := 0.1833 * 0.6 * frame_scale
-	var arrow_x := 0.2 * frame_scale
-	_arrow_button(x - arrow_x, z, arrow_w, arrow_h, false, previous, rot)
-	_arrow_button(x + arrow_x, z, arrow_w, arrow_h, true, next, rot)
-
-
-func _shuffle_button(x: float, z: float, action: Callable) -> void:
-	var button := TextureButton.new()
-	button.texture_normal = preload("res://assets/toons/gui/tt_t_gui_mat_shuffleUp.png")
-	button.texture_pressed = preload("res://assets/toons/gui/tt_t_gui_mat_shuffleDown.png")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	ToonGui.button_sounds(button)
-	_shop_box.add_child(button)
-	_track(button, x, z, 0.30, 0.1275)
-	_hover_grow(button, 1.05)
-	var label := Label.new()
-	label.text = "Shuffle"
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(label)
-	button.resized.connect(func() -> void:
-		var px := int(0.08 * size.y * 0.5)
-		ToonGui.style_label(label, Color.WHITE, maxi(px, 1), _OUTLINE, maxi(px / 8, 1))
-	)
-
-
-func _arrow_button(x: float, z: float, width: float, height: float, flip: bool, action: Callable, rot: float) -> void:
-	var box := Control.new()
-	_shop_box.add_child(box)
-	_track(box, x, z, width, height, rot)
-	var image := TextureRect.new()
-	image.texture = preload("res://assets/toons/gui/tt_t_gui_mat_shuffleArrowUp.png")
-	image.flip_h = flip
-	image.set_anchors_preset(Control.PRESET_FULL_RECT)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(image)
-	var button := Button.new()
-	button.flat = true
-	button.set_anchors_preset(Control.PRESET_FULL_RECT)
-	button.pressed.connect(func() -> void:
-		if _style == null:
-			return
-		action.call()
-		_pose_toon()
-		if _shop == 3:
-			_show_shop()
-	)
-	ToonGui.button_sounds(button)
-	# halfButtonScale is 0.6 and the hover scale is 0.7.
-	button.mouse_entered.connect(func() -> void: box.scale = Vector2(0.7 / 0.6, 0.7 / 0.6))
-	button.mouse_exited.connect(func() -> void: box.scale = Vector2.ONE)
-	box.add_child(button)
 
 
 func _rotate_button(left: bool) -> Control:
@@ -998,11 +1144,14 @@ func _layout() -> void:
 	# columns out so they keep that same gap from the screen edge.
 	var extra := maxf(size.x / size.y - 4.0 / 3.0, 0.0)
 	for item in _placed:
-		var control: Control = item[0]
-		if not is_instance_valid(control):
+		if not is_instance_valid(item[0]):
 			continue
+		var control: Control = item[0]
 		var dock := int(item[6]) if item.size() > 6 else 0
 		var x := float(item[1]) + float(dock) * extra
+		if control == _rotate_left or control == _rotate_right:
+			# One on each side of the toon, wherever it stands.
+			x += _toon_middle() / (size.y * 0.5)
 		if control == _name_panel:
 			x = _name_gap_x(float(item[3]))
 		ToonGui.place(control, size, x, item[2], item[3], item[4])
@@ -1012,16 +1161,24 @@ func _layout() -> void:
 		_slide.size = size
 	if _color_menu != null and _color_menu.visible:
 		_place_color_card()
+	var unit := size.y * 0.5
 	if _title:
 		_title.position = Vector2(0, size.y * 0.012)
 		_title.size = Vector2(size.x, size.y * 0.12)
-		var px := int(_TITLE_SCALES[_shop] * size.y * 0.5)
-		ToonGui.style_title(_title, _TITLE_COLORS[_shop], px)
-	var options := get_node_or_null("Options") as TextureButton
-	if options:
-		var caption := options.get_node_or_null("Caption") as Label
-		if caption:
-			ToonGui.style_sign(caption, Color(1, 0.9, 0.1), int(options.size.y * 0.42), Color(0, 0, 0), maxi(int(options.size.y * 0.04), 1))
+		# Shrinks on a narrow window so it stays clear of the Options button.
+		var px := int(_TITLE_SCALES[_shop] * unit)
+		var wide := ToonGui.sign_font().get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var room := size.x - unit * 0.98
+		ToonGui.style_title(_title, _TITLE_COLORS[_shop], px if wide <= room else int(px * room / wide))
+	for caption: Label in [_next_caption, _back_caption, _cancel_caption]:
+		if caption != null:
+			ToonGui.style_label(caption, Color.WHITE, int(unit * 0.062), _FORM.INK, int(unit * 0.02))
+	var options := get_node_or_null("Options") as _FORM.Push
+	if options != null:
+		options.px = int(unit * 0.062)
+	var surprise := _shop_box.get_node_or_null("Surprise") as _FORM.Push
+	if surprise != null:
+		surprise.px = int(unit * 0.07)
 	_refresh_typed_name()
 
 
@@ -1041,16 +1198,6 @@ func _track(control: Control, x: float, z: float, width: float, height: float, r
 	_placed.append([control, x, z, width, height, rot, _dock])
 
 
-func _cycle_head(step: int) -> void:
-	var heads := ToonStyle.heads_for(_style.species())
-	var index := 0
-	for item in heads.size():
-		if String(heads[item]) == _style.head:
-			index = item
-	_style.head = String(heads[posmod(index + step, heads.size())])
-	_refresh()
-
-
 func _pick_species(code: String) -> void:
 	if _style == null:
 		return
@@ -1062,45 +1209,6 @@ func _pick_species(code: String) -> void:
 			chosen = String(head)
 			break
 	_style.head = chosen
-	_refresh()
-	_show_shop()
-
-
-func _cycle_torso(step: int) -> void:
-	var bottom := "d" if _style.wears_skirt() else "s"
-	_style.torso = ToonStyle.SIZES[posmod(_style.torso_size() + step, 3)] + bottom
-	_refresh()
-
-
-func _cycle_legs(step: int) -> void:
-	_style.legs = ToonStyle.SIZES[posmod(_style.leg_size() + step, 3)]
-	_refresh()
-
-
-func _cycle_all_color(step: int) -> void:
-	var color := _step_color(_style.head_color, step)
-	_style.head_color = color
-	_style.arm_color = color
-	_style.leg_color = color
-	_style.clear_painted("all")
-	_refresh()
-
-
-func _cycle_part_color(part: String, step: int) -> void:
-	match part:
-		"head":
-			_style.head_color = _step_color(_style.head_color, step)
-		"arm":
-			_style.arm_color = _step_color(_style.arm_color, step)
-		"leg":
-			_style.leg_color = _step_color(_style.leg_color, step)
-	_style.clear_painted(part)
-	_refresh()
-
-
-func _step_color(current: int, step: int) -> int:
-	var index := clampi(current, 1, 24) - 1
-	return posmod(index + step, 24) + 1
 
 
 func _shuffle_body() -> void:
@@ -1112,7 +1220,6 @@ func _shuffle_body() -> void:
 	var bottom := "d" if _style.wears_skirt() else "s"
 	_style.torso = ToonStyle.SIZES[randi() % 3] + bottom
 	_style.legs = ToonStyle.SIZES[randi() % 3]
-	_refresh()
 
 
 func _shuffle_color() -> void:
@@ -1122,7 +1229,6 @@ func _shuffle_color() -> void:
 	_style.arm_color = 1 + randi() % 24
 	_style.leg_color = 1 + randi() % 24
 	_style.clear_painted("all")
-	_refresh()
 
 
 func _open_color_card(part: String) -> void:
@@ -1131,8 +1237,10 @@ func _open_color_card(part: String) -> void:
 	_ensure_color_card()
 	_swap_color_copy(_color_picker)
 	_color_part = part
-	_color_title.text = _color_caption(part)
+	_color_card.caption = _color_caption(part)
+	_color_card.queue_redraw()
 	_color_picker.color = _style.painted_color("head" if part == "all" else part)
+	_color_was = _style.to_dict()
 	_color_menu.visible = true
 	_place_color_card()
 
@@ -1140,7 +1248,7 @@ func _open_color_card(part: String) -> void:
 func _color_caption(part: String) -> String:
 	match part:
 		"all":
-			return "Toon Color"
+			return "Whole Toon"
 		"head":
 			return "Head"
 		"arm":
@@ -1159,33 +1267,24 @@ func _ensure_color_card() -> void:
 	_color_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_color_menu.gui_input.connect(_on_color_dim)
 	add_child(_color_menu)
-	_color_card = Panel.new()
-	_color_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.93, 0.9, 0.78)
-	box.border_color = Color(0.45, 0.32, 0.12)
-	box.set_border_width_all(4)
-	box.set_corner_radius_all(10)
-	_color_card.add_theme_stylebox_override("panel", box)
+	_color_card = _PARTS.Board.new("", _FORM.BLUE)
 	_color_menu.add_child(_color_card)
-	_color_title = Label.new()
-	_color_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_color_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_color_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_color_card.add_child(_color_title)
 	_color_picker = ColorPicker.new()
 	_color_picker.edit_alpha = false
 	_color_picker.sampler_visible = false
 	_color_picker.presets_visible = false
+	_color_picker.color_modes_visible = false
+	_color_picker.edit_intensity = false
+	_color_picker.color_changed.connect(_try_color)
 	_color_picker.color_mode = ColorPicker.MODE_RGB
-	_color_picker.theme = _color_theme()
+	_color_picker.theme = _FORM.dress(_FORM.BLUE, 16)
 	_color_card.add_child(_color_picker)
 	_swap_color_copy(_color_picker)
-	_color_confirm = _color_pill("Confirm")
+	_color_confirm = _FORM.Push.new("Use It", _FORM.GREEN)
 	_color_confirm.pressed.connect(_confirm_color_card)
 	_color_card.add_child(_color_confirm)
-	_color_close = _color_pill("Close")
-	_color_close.pressed.connect(_close_color_card)
+	_color_close = _FORM.Push.new("Cancel", _FORM.RED)
+	_color_close.pressed.connect(_cancel_color_card)
 	_color_card.add_child(_color_close)
 
 
@@ -1207,16 +1306,13 @@ func _place_color_card() -> void:
 	var card_h := title_h + picker_h + gap + close_h + 14.0
 	_color_card.position = Vector2(maxf(area.x - card_w - 16.0, 8.0), maxf((area.y - card_h) * 0.5, 8.0))
 	_color_card.size = Vector2(card_w, card_h)
-	_color_title.position = Vector2(12, 6)
-	_color_title.size = Vector2(inner_w, title_h - 8.0)
-	ToonGui.style_label(_color_title, Color(0.08, 0.08, 0.08), 20, Color(0, 0, 0, 0), 0)
 	_color_picker.position = Vector2(12, title_h)
 	_color_picker.size = Vector2(inner_w, picker_h)
 	var button_w := minf(card_w * 0.36, 140.0)
 	var row_y := title_h + picker_h + gap
 	var pair_x := (card_w - button_w * 2.0 - gap) * 0.5
-	_place_color_pill(_color_confirm, Vector2(pair_x, row_y), Vector2(button_w, close_h))
-	_place_color_pill(_color_close, Vector2(pair_x + button_w + gap, row_y), Vector2(button_w, close_h))
+	_color_confirm.put(Rect2(pair_x + button_w + gap, row_y, button_w, close_h), 18)
+	_color_close.put(Rect2(pair_x, row_y, button_w, close_h), 18)
 
 
 func _close_color_card() -> void:
@@ -1232,13 +1328,28 @@ func _on_color_dim(event: InputEvent) -> void:
 		return
 	if Rect2(_color_card.position, _color_card.size).has_point(click.position):
 		return
-	_close_color_card()
+	_cancel_color_card()
 
 
 func _confirm_color_card() -> void:
-	if _style == null or _color_part == "" or _color_picker == null:
+	if _style != null and _color_menu.visible:
+		_history.append(_color_was)
+		_try_color(_color_picker.color)
+	_close_color_card()
+
+
+## The toon wears a color while it is being chosen.
+func _try_color(color: Color) -> void:
+	if _style == null or _color_part == "" or not _color_menu.visible:
 		return
-	_style.set_painted(_color_part, _color_picker.color)
+	_style.set_painted(_color_part, color)
+	_refresh()
+
+
+func _cancel_color_card() -> void:
+	if _style != null and _color_menu.visible:
+		_style = ToonStyle.from_dict(_color_was)
+	_close_color_card()
 	_refresh()
 
 
@@ -1298,6 +1409,7 @@ func _paste_color_card() -> void:
 	if color == null or _color_picker == null:
 		return
 	_color_picker.color = color
+	_try_color(color)
 
 
 func _color_from_clipboard() -> Variant:
@@ -1319,95 +1431,6 @@ func _color_from_clipboard() -> Variant:
 	return Color8(numbers[0], numbers[1], numbers[2])
 
 
-func _color_pill(text: String) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = preload("res://assets/toons/gui/QuitBtn_UP.png")
-	button.texture_hover = preload("res://assets/toons/gui/QuitBtn_RLVR.png")
-	button.texture_pressed = preload("res://assets/toons/gui/QuitBtn_DN.png")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	var caption := Label.new()
-	caption.text = text
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.set_anchors_preset(Control.PRESET_FULL_RECT)
-	button.add_child(caption)
-	return button
-
-
-func _place_color_pill(button: TextureButton, at: Vector2, box: Vector2) -> void:
-	button.position = at
-	button.size = box
-	var caption := button.get_child(0) as Label
-	ToonGui.style_label(caption, Color(0.12, 0.12, 0.14), 15, Color(0, 0, 0, 0), 0)
-
-
-func _color_theme() -> Theme:
-	var theme := Theme.new()
-	var face := ToonGui.font()
-	theme.default_font = face
-	theme.default_font_size = 16
-	var ink := Color(0.1, 0.1, 0.1)
-	theme.set_color("font_color", "Label", ink)
-	theme.set_font("font", "Label", face)
-	theme.set_font_size("font_size", "Label", 16)
-	var field := StyleBoxFlat.new()
-	field.bg_color = Color(1, 0.98, 0.9)
-	field.border_color = Color(0, 0, 0)
-	field.set_border_width_all(2)
-	field.set_corner_radius_all(6)
-	field.set_content_margin_all(4)
-	var focus := field.duplicate() as StyleBoxFlat
-	focus.border_color = Color(0.95, 0.55, 0.16)
-	theme.set_stylebox("normal", "LineEdit", field)
-	theme.set_stylebox("focus", "LineEdit", focus)
-	theme.set_color("font_color", "LineEdit", ink)
-	theme.set_font("font", "LineEdit", face)
-	theme.set_font_size("font_size", "LineEdit", 16)
-	var button := StyleBoxFlat.new()
-	button.bg_color = Color(0.98, 0.9, 0.55)
-	button.border_color = Color(0.45, 0.32, 0.12)
-	button.set_border_width_all(2)
-	button.set_corner_radius_all(8)
-	button.set_content_margin_all(4)
-	var hover := button.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(1, 0.96, 0.7)
-	var pressed := button.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.9, 0.72, 0.28)
-	theme.set_stylebox("normal", "Button", button)
-	theme.set_stylebox("hover", "Button", hover)
-	theme.set_stylebox("pressed", "Button", pressed)
-	theme.set_color("font_color", "Button", Color(0.12, 0.12, 0.14))
-	theme.set_font("font", "Button", face)
-	theme.set_font_size("font_size", "Button", 16)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.72, 0.58, 0.38)
-	track.set_corner_radius_all(5)
-	track.content_margin_top = 6
-	track.content_margin_bottom = 6
-	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = Color(0.95, 0.55, 0.16)
-	var knob := _color_knob()
-	theme.set_stylebox("slider", "HSlider", track)
-	theme.set_stylebox("grabber_area", "HSlider", fill)
-	theme.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	theme.set_icon("grabber", "HSlider", knob)
-	theme.set_icon("grabber_highlight", "HSlider", knob)
-	return theme
-
-
-func _color_knob() -> Texture2D:
-	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in 16:
-		for x in 16:
-			var edge := x < 2 or y < 2 or x > 13 or y > 13
-			image.set_pixel(x, y, Color(0.42, 0.24, 0.05, 1) if edge else Color(0.98, 0.84, 0.32, 1))
-	return ImageTexture.create_from_image(image)
-
-
 func _shuffle_clothes() -> void:
 	if _style == null:
 		return
@@ -1420,11 +1443,6 @@ func _shuffle_clothes() -> void:
 	_style.bot_tex = int(bottom[0])
 	_style.bot_color = int(bottom[1])
 	_style.torso = ToonStyle.SIZES[_style.torso_size()] + ("d" if bool(bottom[2]) else "s")
-	_show_shop()
-
-
-func _refresh() -> void:
-	_pose_toon()
 
 
 func _claim_spotlight() -> void:
@@ -1500,7 +1518,7 @@ func _on_back() -> void:
 
 
 func _transition_to(target: int) -> void:
-	if target == _shop or target < 0 or target >= _TITLES.size():
+	if target == _shop or target < 0 or target >= _TITLES.size() or _finishing or _style == null:
 		return
 	_dropping = true
 	var forward := target > _shop
@@ -1519,7 +1537,11 @@ func _transition_to(target: int) -> void:
 	_pose_piece(arriving_walls, 15.0, 1.0)
 	_pose_piece(arriving_props, 15.0, 1.0)
 	_shop = target
+	_turn = 0.0
 	_show_shop()
+	_title.pivot_offset = _title.size * 0.5
+	_title.scale = Vector2(1.0, 0.2)
+	create_tween().tween_property(_title, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _room_tween != null and _room_tween.is_valid():
 		_room_tween.kill()
 	_room_tween = create_tween()
@@ -1709,7 +1731,7 @@ func _play_sfx(path: String) -> void:
 
 
 func _on_next() -> void:
-	if _style == null:
+	if _style == null or _finishing:
 		return
 	if _shop < _TITLES.size() - 1:
 		_transition_to(_shop + 1)
@@ -1721,11 +1743,161 @@ func _on_next() -> void:
 	_style.first_name = _style.first_name.strip_edges()
 	_style.last_name = _style.last_name.strip_edges()
 	if _style.first_name.is_empty() and _style.last_name.is_empty():
-		_title.text = "TYPE  A  NAME"
+		_title.text = _TITLES[_shop]
+		_layout()
 		return
-	ToonRoster.set_slot(ToonRoster.pending_slot, _style)
+	if _REVIEW.on() and (_typing or not _submitted_name.is_empty()):
+		var typed := _style.display_name()
+		if not _REVIEW.from_lists(typed, _style.gender):
+			_ask_council(typed)
+			return
+	_finish_naming()
+
+
+func _finish_naming() -> void:
+	if not _style.wish_state.is_empty() and _style.wish_state != _REVIEW.PENDING:
+		_style.wish_name = ""
+		_style.wish_state = ""
+	_celebrate()
+
+
+## NameShop's Approval state. A name that breaks a rule goes back to the box,
+## and any other may be sent to the Toon Council.
+func _ask_council(typed: String) -> void:
+	if _ask != null:
+		return
+	var wrong := _REVIEW.problem(typed, ToonRoster.pending_slot)
+	if wrong != "":
+		_question("Oops!", _FORM.RED, wrong, ["OK"], [_FORM.GREEN], [_stay])
+		return
+	_question("Toon Council", _FORM.BLUE, _REVIEW.COUNCIL % _REVIEW.temp_name(_style), ["Choose Another", "Submit Name"], [_FORM.YELLOW, _FORM.GREEN], [_choose_another, _send_to_council.bind(typed)])
+
+
+func _choose_another() -> void:
+	_stay()
+	_typing = false
+	_submitted_name = ""
+	_load_name_lists()
+	_show_shop_after_click()
+
+
+func _send_to_council(typed: String) -> void:
+	_stay()
+	_REVIEW.submit(_style, typed)
+	_finish_naming()
+
+
+## The finished toon takes a bow before the Toontorial opens. A click skips it.
+func _celebrate() -> void:
+	_finishing = true
+	if _rename:
+		ToonRoster.update_slot(ToonRoster.pending_slot, _style)
+	else:
+		ToonRoster.set_slot(ToonRoster.pending_slot, _style)
 	ToonRoster.select_slot(ToonRoster.pending_slot)
+	for control: Control in [_shop_box, _trail, _back, _back_caption, _next, _next_caption, _cancel_caption, get_node("Cancel"), get_node("Options")]:
+		control.visible = false
+	_title.text = "NAME  YOUR  TOON" if _rename else "WELCOME  TO  TOONTOWN"
+	_turn = 0.0
+	_stand_toon()
+	_act_out("victory")
+	add_child(_PARTS.Confetti.new())
+	var sign := _PARTS.Sign.new()
+	sign.name = "Welcome"
+	sign.say(_style.display_name())
+	add_child(sign)
+	_dock = 0
+	_track(sign, -0.35, 0.05, 1.1, 0.34)
+	_layout()
+	sign.scale = Vector2.ZERO
+	var pop := create_tween()
+	pop.tween_property(sign, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ToonGui.play_sfx(self, "res://assets/audio/emotes/applause.ogg")
+	var skip := Button.new()
+	skip.flat = true
+	skip.focus_mode = Control.FOCUS_NONE
+	skip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	skip.pressed.connect(_enter_toontown)
+	add_child(skip)
+	get_tree().create_timer(2.6).timeout.connect(_enter_toontown)
+
+
+func _enter_toontown() -> void:
+	if _leaving or not is_inside_tree():
+		return
+	if _rename:
+		_cancel_to_chooser()
+		return
+	_leaving = true
 	ToonLoading.change_to("res://scenes/interiors/toontorial.tscn")
+
+
+## A toon that has been started is not thrown away by one stray click.
+func _ask_to_leave() -> void:
+	if _style == null or _rename:
+		_cancel_to_chooser()
+		return
+	_question("Leave?", _FORM.RED, "Your new Toon has not been saved.\nDo you want to leave without it?", ["Leave", "Keep Making"], [_FORM.RED, _FORM.GREEN], [_cancel_to_chooser, _stay])
+
+
+## A card in the middle of the screen with one or two answers.
+func _question(heading: String, tint: Color, words: String, captions: PackedStringArray, tints: Array[Color], calls: Array[Callable]) -> void:
+	if _ask != null:
+		return
+	var dim := ColorRect.new()
+	_ask = dim
+	dim.color = Color(0.0, 0.0, 0.0, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.z_index = 30
+	add_child(dim)
+	var board := _PARTS.Board.new(heading, tint)
+	dim.add_child(board)
+	_dock = 0
+	# Long messages get a taller card and keep the same size of lettering.
+	var lines := 0
+	for line in words.split("\n"):
+		lines += ceili(maxf(float(line.length()), 1.0) / 38.0)
+	var tall := 0.42 + 0.1 * float(lines)
+	_track(board, 0.0, 0.05, 1.2, tall)
+	_panel_text(board, words, 0.5, (0.09 + (tall - 0.32) * 0.5) / tall, 0.9, (tall - 0.32) / tall, _FORM.INK, 0.0713 / tall)
+	var buttons: Array[_FORM.Push] = []
+	for index in captions.size():
+		var button := _press(board, captions[index], tints[index], calls[index])
+		button.name = captions[index].validate_node_name().replace(" ", "")
+		buttons.append(button)
+	board.seat = func(box: Vector2, unit: float) -> void:
+		var wide := box.x - unit * 0.16 if buttons.size() > 1 else unit * 0.5
+		_grid(buttons, Rect2((box.x - wide) * 0.5, box.y - unit * 0.21, wide, unit * 0.145), buttons.size(), unit * 0.05, int(unit * 0.075))
+	_layout()
+
+
+func _stay() -> void:
+	if _ask != null:
+		_ask.queue_free()
+	_ask = null
+	# Back to the letters, so a name can be fixed without another click.
+	if _typing and _name_edit != null and is_instance_valid(_name_edit):
+		_name_edit.edit.call_deferred()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or _leaving or get_node_or_null("OptionsPanel") != null:
+		return
+	if key.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		if _ask != null:
+			_stay()
+		elif _color_menu != null and _color_menu.visible:
+			_cancel_color_card()
+		elif not _finishing:
+			_ask_to_leave()
+	elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+		if _ask == null and not _dropping and (_color_menu == null or not _color_menu.visible):
+			get_viewport().set_input_as_handled()
+			_on_next()
 
 
 func _cancel_to_chooser() -> void:
@@ -1802,28 +1974,6 @@ func _wrap_entry(text: String, budget: float, px: int, max_lines: int) -> Packed
 	if lines.size() < max_lines:
 		lines.append(line)
 	return lines
-
-
-func _wrap_name(text: String, px: int) -> String:
-	var budget := float(px) * _NAME_WRAP
-	var wrapped := ToonGui.wrap_words(ToonGui.font(), text, px, budget)
-	var font := ToonGui.font()
-	var lines: PackedStringArray = []
-	for source in wrapped.split("\n", false):
-		if font.get_string_size(source, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= budget:
-			lines.append(source)
-			continue
-		var chunk := ""
-		for index in source.length():
-			var trial := chunk + source[index]
-			if not chunk.is_empty() and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > budget:
-				lines.append(chunk)
-				chunk = source[index]
-			else:
-				chunk = trial
-		if not chunk.is_empty():
-			lines.append(chunk)
-	return "\n".join(lines)
 
 
 func _entry_fits(text: String, budget: float, px: int) -> bool:
@@ -2044,82 +2194,6 @@ func _apply_picked() -> void:
 	_style.last_name = ToonNames.last_name(_at(_prefixes, _prefix_i), _at(_suffixes, _suffix_i)) if _last_on else ""
 
 
-func _set_title(kind: String, value: Variant) -> void:
-	if kind == "toggle":
-		_title_on = bool(value)
-	elif kind == "set":
-		_title_i = posmod(int(value), maxi(_titles.size(), 1))
-	else:
-		_title_i = posmod(_title_i + int(value), maxi(_titles.size(), 1))
-	_apply_picked()
-	_show_shop()
-
-
-func _set_first(kind: String, value: Variant) -> void:
-	if kind == "toggle":
-		_first_on = bool(value)
-		if not _first_on and not _last_on:
-			_last_on = true
-	elif kind == "set":
-		_first_i = posmod(int(value), maxi(_firsts.size(), 1))
-	else:
-		_first_i = posmod(_first_i + int(value), maxi(_firsts.size(), 1))
-	_apply_picked()
-	_show_shop()
-
-
-func _set_prefix(kind: String, value: Variant) -> void:
-	if kind == "set":
-		_prefix_i = posmod(int(value), maxi(_prefixes.size(), 1))
-	else:
-		_prefix_i = posmod(_prefix_i + int(value), maxi(_prefixes.size(), 1))
-	_apply_picked()
-	_show_shop()
-
-
-func _set_suffix(kind: String, value: Variant) -> void:
-	if kind == "set":
-		_suffix_i = posmod(int(value), maxi(_suffixes.size(), 1))
-	else:
-		_suffix_i = posmod(_suffix_i + int(value), maxi(_suffixes.size(), 1))
-	_apply_picked()
-	_show_shop()
-
-
-func _set_last(kind: String, value: Variant) -> void:
-	if kind == "toggle":
-		_last_on = bool(value)
-		if not _first_on and not _last_on:
-			_first_on = true
-	else:
-		var count := maxi(_prefixes.size() * maxi(_suffixes.size(), 1), 1)
-		var index := posmod(_last_choice_index() + int(value), count)
-		_prefix_i = index / maxi(_suffixes.size(), 1)
-		_suffix_i = index % maxi(_suffixes.size(), 1)
-	_apply_picked()
-	_show_shop()
-
-
-func _shuffle_name() -> void:
-	_title_on = randf() < 0.35
-	_first_on = true
-	_last_on = true
-	_title_i = randi() % maxi(_titles.size(), 1)
-	_first_i = randi() % maxi(_firsts.size(), 1)
-	_prefix_i = randi() % maxi(_prefixes.size(), 1)
-	_suffix_i = randi() % maxi(_suffixes.size(), 1)
-	_apply_picked()
-	_show_shop()
-
-
-func _last_choices() -> PackedStringArray:
-	return PackedStringArray([ToonNames.last_name(_at(_prefixes, _prefix_i), _at(_suffixes, _suffix_i))])
-
-
-func _last_choice_index() -> int:
-	return _prefix_i * maxi(_suffixes.size(), 1) + _suffix_i
-
-
 func _at(values: PackedStringArray, index: int) -> String:
 	if values.is_empty():
 		return ""
@@ -2143,38 +2217,6 @@ func _flipped_arrow() -> Control:
 	ToonGui.button_sounds(button)
 	box.add_child(button)
 	return box
-
-
-func _hover_caption(button: BaseButton, text: String, x: float, z: float) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.modulate = Color(1, 1, 1, 0)
-	label.z_index = 8
-	# Place against the full screen. A caption parented to the Back card is
-	# positioned with screen coordinates and lands outside that small card.
-	var host: Node = button
-	while host != null and host != self and host != _shop_box:
-		host = host.get_parent()
-	if host == null:
-		host = self
-	host.add_child(label)
-	_track(label, x, z, 0.5, 0.1)
-	button.mouse_entered.connect(func() -> void:
-		if button.disabled:
-			return
-		label.modulate.a = 1.0
-	)
-	button.mouse_exited.connect(func() -> void:
-		label.modulate.a = 0.0
-	)
-	label.resized.connect(func() -> void:
-		var px := int(0.08 * size.y * 0.5)
-		ToonGui.style_label(label, Color.WHITE, maxi(px, 1), Color(0, 0, 0), maxi(px / 8, 1))
-	)
-	return label
 
 
 func _hover_grow(button: Control, amount: float) -> void:

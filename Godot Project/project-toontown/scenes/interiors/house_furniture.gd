@@ -574,6 +574,8 @@ static func _spawn(file_name: String) -> Node3D:
 		return null
 	var node := packed.instantiate()
 	if node is Node3D:
+		if file_name.contains("UWfountain"):
+			preload("res://scenes/liquids/liquids.gd").dress(node)
 		return node
 	node.free()
 	return null

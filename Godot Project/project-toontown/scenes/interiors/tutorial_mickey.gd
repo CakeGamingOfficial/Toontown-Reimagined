@@ -1,16 +1,14 @@
 extends Node
 
-## Quest script tutorial_mickey. Mickey runs in with the new toon, asks if
-## they have gags, and leaves Tutorial Tom to explain the Cogs. The camera
-## is the script camera at panda (11, 7, 3) heading 52 until the toon is
-## freed on the rug.
+## Quest script tutorial_mickey. Mickey runs in with the new toon, asks if they have
+## gags, and leaves Tutorial Tom to explain the Cogs. The lines and the places they
+## stand are the script's. The camera sweeps in, then cuts to whoever is talking.
 
+const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _PARTS := preload("res://scenes/toons/make_a_toon_parts.gd")
 const _HOME := Vector3(0.0, 0.2, 0.0)
 const _TOON_END := Vector3(-1.8, 0.2, -14.4)
 const _MICKEY_END := Vector3(0.0, 0.2, -17.0)
-const _CAM_POS := Vector3(11.0, 3.0, -7.0)
-# Panda heading 52 looks along (-sin 52, cos 52). That is Godot (-sin 52, 0, -cos 52).
-const _CAM_LOOK := Vector3(-0.7880, 0.0, -0.6157)
 const _ASK := "Toontown has a new citizen! Do you have some extra gags?"
 const _SURE := "Sure, Mickey!"
 const _COGS := "Tutorial Tom will tell you all about the Cogs."
@@ -24,13 +22,21 @@ var _mickey: Mickey
 var _camera: Camera3D
 var _tom: Node3D
 var _bubble: PanelContainer
+var _label: Label
+var _arrow: Control
 var _speaker: Node3D
 var _steps: AudioStreamPlayer
-var _step := 0
-var _time := 0.0
-var _anim_time := 0.0
-var _waiting := false
 var _active := false
+var _waiting := false
+var _toon_runs := false
+var _toon_at := _HOME
+var _toon_turn := 0.0
+var _mickey_at := _HOME
+var _mickey_turn := 0.0
+var _clip := "wait"
+var _clip_time := 0.0
+var _clip_rate := 1.0
+var _clip_loops := true
 
 
 func play(host: Node) -> void:
@@ -59,167 +65,143 @@ func play(host: Node) -> void:
 	# the player; this run-in does not.
 	host.call("set_cutscene", true, false)
 	host.call("hold_camera", true)
-	_toon.visible = true
-	host.call("place_player", _HOME, 0.0)
-	_stand_mickey(_HOME, 0.0)
-	_aim_camera()
 	_build_bubble()
 	_active = true
+	_run()
+
+
+func _run() -> void:
+	# The shop first, with Tom at his desk, while the two of them run in past the camera.
+	_STAGE.cut(_camera, Vector3(-13.6, 8.8, -2.0), Vector3(1.6, 2.4, -19.0), 62.0)
+	_STAGE.glide(self, _camera, Vector3(-12.2, 5.6, -4.4), Vector3(0.4, 2.6, -13.4), 3.6, 60.0)
+	_welcome()
+	await _wait(0.9)
+	_act("run")
+	_toon_runs = true
+	var run := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	run.tween_property(self, "_toon_at", _TOON_END, 2.0)
+	run.tween_property(self, "_mickey_at", _MICKEY_END, 2.0)
+	await run.finished
+	await _turn(-70.0, -120.0)
+	_toon_runs = false
+	_act("left-start", 1.0, false)
+	await _wait(0.75)
+	# The script's own shot of the three of them, moving in slowly while Mickey asks.
+	_STAGE.cut(_camera, Vector3(11.0, 3.4, -6.4), Vector3(-1.6, 2.9, -16.6), 48.0)
+	_STAGE.glide(self, _camera, Vector3(8.6, 3.3, -8.6), Vector3(-0.6, 2.9, -17.2), 5.0, 48.0)
+	await _wait(0.5)
+	_act("left")
+	await _line(_ASK, _mickey)
+	_act("left-start", -1.5, false)
+	# Tom answers from behind the counter.
+	_STAGE.cut(_camera, Vector3(4.4, 4.1, -15.4), Vector3(0.9, 3.5, -22.5), 46.0)
+	_STAGE.glide(self, _camera, Vector3(3.6, 4.0, -16.4), Vector3(0.9, 3.5, -22.5), 4.0, 44.0)
+	if _tom is ToonActor:
+		(_tom as ToonActor).play_gesture("wave", 1.0, true)
+	await _line(_SURE, _tom if _tom != null else _mickey as Node3D)
+	if _tom is ToonActor:
+		(_tom as ToonActor).clear_gesture()
+	# Then Mickey turns to the new toon.
+	_act("right-start", 1.0, false)
+	_STAGE.cut(_camera, Vector3(8.8, 4.2, -9.4), Vector3(-0.5, 3.2, -16.6), 50.0)
+	_STAGE.glide(self, _camera, Vector3(7.8, 3.9, -10.0), Vector3(-0.5, 3.2, -16.6), 6.0, 50.0)
+	await _wait(0.8)
+	_act("right")
+	await _line(_COGS, _mickey)
+	await _line(_GO, _mickey)
+	_toon.play_gesture("wave", 1.0, true)
+	_act("run")
+	await _turn(_toon_turn, -180.0, 0.4)
+	var back := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	back.tween_property(self, "_mickey_at", _HOME, 1.7)
+	back.tween_property(self, "_toon_turn", -172.0, 0.6)
+	_STAGE.glide(self, _camera, Vector3(9.4, 5.2, -18.0), Vector3(-1.0, 2.6, -10.8), 1.6, 58.0)
+	await back.finished
+	_mickey.visible = false
+	await _wait(0.5)
+	_finish()
+
+
+## The name of the place, over the first shot.
+func _welcome() -> void:
+	var sign := _PARTS.Sign.new()
+	sign.name = "Welcome"
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(_host.call("hud") as CanvasLayer).add_child(sign)
+	var view := _camera.get_viewport().get_visible_rect().size
+	sign.size = Vector2(view.y * 0.92, view.y * 0.17)
+	sign.position = Vector2((view.x - sign.size.x) * 0.5, view.y * 0.07)
+	sign.say("Welcome to Toontown!")
+	_STAGE.pop(sign)
+	var leave := sign.create_tween()
+	leave.tween_interval(2.6)
+	leave.tween_property(sign, "modulate:a", 0.0, 0.4)
+	leave.tween_callback(sign.queue_free)
 
 
 func _process(delta: float) -> void:
 	if not _active:
 		return
-	_aim_camera()
-	_anim_time += delta
-	if not _waiting:
-		var limit := _limit()
-		_time += delta
-		if limit > 0.0 and _time >= limit:
-			_time = 0.0
-			_step += 1
-			_enter_step()
-	if not _active:
-		return
+	_clip_time += delta
 	# Signs face the camera first. Mickey's pose has to be the last write
 	# this frame, or a billboard yaw lands on the ears after the clip.
 	_host.call("face_billboards")
-	_move()
-	_animate(delta)
+	_toon.visible = true
+	_host.call("place_player", _toon_at, _toon_turn)
+	if _toon_runs:
+		_toon.play_run(delta)
+	else:
+		_toon.set_locomotion(0.0, false, false, delta)
+	if _toon_runs or (_clip == "run" and _mickey.visible):
+		_start_steps()
+	else:
+		_stop_steps()
+	_mickey.position = _mickey_at
+	_mickey.rotation.y = deg_to_rad(_mickey_turn)
+	_mickey.pose(_clip, _clip_time, _clip_rate, _clip_loops)
 	_place_bubble()
 
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not _waiting:
 		return
-	var click := false
-	if event is InputEventMouseButton:
-		var button := event as InputEventMouseButton
-		click = button.pressed and button.button_index == MOUSE_BUTTON_LEFT
-	if not click and not event.is_action_pressed("ui_accept"):
-		return
-	_waiting = false
-	_time = 0.0
-	_step += 1
-	_enter_step()
-	get_viewport().set_input_as_handled()
+	var click := event as InputEventMouseButton
+	if (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed("ui_accept"):
+		_waiting = false
+		get_viewport().set_input_as_handled()
 
 
-func _enter_step() -> void:
-	if _step == 4:
-		_show_line(_ASK, _mickey)
-	elif _step == 6:
-		var speaker: Node3D = _tom if _tom != null else _mickey
-		_show_line(_SURE, speaker)
-	elif _step == 8:
-		_show_line(_COGS, _mickey)
-	elif _step == 9:
-		_show_line(_GO, _mickey)
-	elif _step >= 12:
-		_finish()
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
 
 
-func _limit() -> float:
-	if _step == 0:
-		return 2.0
-	if _step == 1 or _step == 11:
-		return 2.0
-	if _step == 2 or _step == 10:
-		return 0.5
-	if _step == 3:
-		return 1.63
-	if _step == 5 or _step == 7:
-		return 1.0867
-	return 0.0
+func _act(clip: String, rate := 1.0, loops := true) -> void:
+	_clip = clip
+	_clip_time = 0.0
+	_clip_rate = rate
+	_clip_loops = loops
 
 
-func _running() -> bool:
-	return _step == 1 or _step == 2 or _step == 10 or _step == 11
-
-
-func _move() -> void:
-	var toon_pos := _TOON_END
-	var mickey_pos := _MICKEY_END
-	var toon_h := -70.0
-	var mickey_h := -120.0
-	if _step == 0:
-		toon_pos = _HOME
-		mickey_pos = _HOME
-		toon_h = 0.0
-		mickey_h = 0.0
-	elif _step == 1:
-		var weight := _ease(_time / 2.0)
-		toon_pos = _HOME.lerp(_TOON_END, weight)
-		mickey_pos = _HOME.lerp(_MICKEY_END, weight)
-		toon_h = 0.0
-		mickey_h = 0.0
-	elif _step == 2:
-		var weight := _ease(_time / 0.5)
-		toon_h = lerpf(0.0, -70.0, weight)
-		mickey_h = lerpf(0.0, -120.0, weight)
-	elif _step == 10:
-		mickey_h = lerpf(-120.0, -180.0, _ease(_time / 0.5))
-	elif _step == 11:
-		mickey_pos = _MICKEY_END.lerp(_HOME, _ease(_time / 2.0))
-		mickey_h = -180.0
-	_toon.visible = true
-	_host.call("place_player", toon_pos, toon_h)
-	_stand_mickey(mickey_pos, mickey_h)
-
-
-func _animate(delta: float) -> void:
-	if _running():
-		_toon.play_run(delta)
-		_start_steps()
-	else:
-		_toon.set_locomotion(0.0, false, false, delta)
-		_stop_steps()
-	if _step == 0 or _step == 6:
-		_mickey.pose("wait", _anim_time, 1.0, true)
-	elif _step == 1 or _step == 2 or _step == 10 or _step == 11:
-		_mickey.pose("run", _anim_time, 1.0, true)
-	elif _step == 3:
-		_mickey.pose("left-start", _time, 1.0, false)
-	elif _step == 4:
-		_mickey.pose("left", _anim_time, 1.0, true)
-	elif _step == 5:
-		_mickey.pose("left-start", _time, -1.5, false)
-	elif _step == 7:
-		_mickey.pose("right-start", _time, 1.0, false)
-	elif _step == 8 or _step == 9:
-		_mickey.pose("right", _anim_time, 1.0, true)
-
-
-func _stand_mickey(where: Vector3, heading: float) -> void:
-	_mickey.position = where
-	_mickey.rotation.y = deg_to_rad(heading)
-
-
-func _ease(amount: float) -> float:
-	var clamped := clampf(amount, 0.0, 1.0)
-	return clamped * clamped * (3.0 - 2.0 * clamped)
-
-
-func _aim_camera() -> void:
-	if _camera == null:
-		return
-	_camera.global_position = _CAM_POS
-	_camera.look_at(_CAM_POS + _CAM_LOOK, Vector3.UP)
+func _turn(toon: float, mickey: float, seconds := 0.5) -> void:
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(self, "_toon_turn", toon, seconds)
+	tween.tween_property(self, "_mickey_turn", mickey, seconds)
+	await tween.finished
 
 
 func _start_steps() -> void:
 	if _steps != null and _steps.playing:
 		return
-	var stream := load(_STEPS) as AudioStreamMP3
-	if stream == null:
-		return
-	stream = stream.duplicate() as AudioStreamMP3
-	stream.loop = true
 	if _steps == null:
+		var stream := load(_STEPS) as AudioStreamMP3
+		if stream == null:
+			return
+		stream = stream.duplicate() as AudioStreamMP3
+		stream.loop = true
 		_steps = ToonAudio.effect_player()
 		_steps.name = "RunSteps"
+		_steps.stream = stream
 		add_child(_steps)
-	_steps.stream = stream
 	_steps.play()
 
 
@@ -229,71 +211,67 @@ func _stop_steps() -> void:
 
 
 func _build_bubble() -> void:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.visible = false
-	panel.z_index = 16
+	_bubble = PanelContainer.new()
+	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble.visible = false
+	_bubble.z_index = 16
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 1, 0.96)
-	box.border_color = Color(0, 0, 0)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(16)
 	box.content_margin_left = 16
-	box.content_margin_right = 16
+	box.content_margin_right = 28
 	box.content_margin_top = 10
-	box.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", box)
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(column)
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), 22, Color(0, 0, 0, 0), 0)
-	column.add_child(label)
-	var hint := Label.new()
-	hint.text = "Click to continue"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ToonGui.style_label(hint, Color(0.35, 0.35, 0.35), 16, Color(0, 0, 0, 0), 0)
-	column.add_child(hint)
-	var layer := _host.call("hud") as CanvasLayer
-	layer.add_child(panel)
-	_bubble = panel
+	box.content_margin_bottom = 14
+	_bubble.add_theme_stylebox_override("panel", box)
+	_label = Label.new()
+	ToonGui.style_label(_label, Color(0.05, 0.05, 0.05), 24, Color(0, 0, 0, 0), 0)
+	_bubble.add_child(_label)
+	(_host.call("hud") as CanvasLayer).add_child(_bubble)
+	_arrow = ToonGui.attach_next_arrow(_bubble)
 
 
-func _show_line(text: String, speaker: Node3D) -> void:
+func _line(text: String, speaker: Node3D) -> void:
 	_speaker = speaker
-	var label := _bubble.get_child(0).get_child(0) as Label
-	ToonGui.show_speech(label, text, 22)
+	_STAGE.hush(speaker, true)
+	ToonGui.show_speech(_label, text, 24)
 	_bubble.visible = true
-	_waiting = true
-	ToonSpeech.npc(speaker, text)
 	_place_bubble()
+	_STAGE.pop(_bubble)
+	ToonSpeech.npc(speaker, text)
+	_waiting = true
+	while _waiting:
+		await get_tree().process_frame
+	_bubble.visible = false
+	_STAGE.hush(speaker, false)
 
 
 func _place_bubble() -> void:
 	if _bubble == null or not _bubble.visible or _speaker == null or _camera == null:
 		return
-	var point := _speaker.global_position + Vector3(0.0, 4.6, 0.0)
+	var point := _speaker.global_position + Vector3(0.0, 4.7, 0.0)
 	if _camera.is_position_behind(point):
 		return
 	_bubble.reset_size()
 	var screen := _camera.unproject_position(point)
-	_bubble.position = screen - _bubble.size * Vector2(0.5, 1.0) + Vector2(0.0, -16.0)
+	var view := _camera.get_viewport().get_visible_rect().size
+	var spot := screen - _bubble.size * Vector2(0.36, 1.0) + Vector2(0.0, -14.0)
+	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
 
 
 func _finish() -> void:
 	_active = false
-	_waiting = false
 	_stop_steps()
-	if _bubble:
-		_bubble.queue_free()
-		_bubble = null
-	if _mickey:
-		_mickey.queue_free()
-		_mickey = null
+	if is_instance_valid(_arrow):
+		_arrow.queue_free()
+	_bubble.queue_free()
+	_bubble = null
+	_mickey.queue_free()
+	_mickey = null
+	_toon.clear_gesture()
 	_toon.set_locomotion(0.0, false, false, 0.0)
-	# FREE_LOCALTOON puts the toon on the rug. Panda (1.6, 9.8, 0) heading 14.
-	_host.call("place_player", Vector3(1.6, 0.2, -9.8), 14.0)
+	_STAGE.halt(_camera)
+	_camera.fov = 52.0
+	# FREE_LOCALTOON puts the toon on the rug, here a step left of the armchair
+	# so it does not stand in front of the camera.
+	_host.call("place_player", Vector3(-1.4, 0.2, -10.6), -8.0)
 	_host.call("hold_camera", false)
 	_host.call("set_cutscene", false)
 	_host.call("settle_camera")

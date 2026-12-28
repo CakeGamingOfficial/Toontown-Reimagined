@@ -25,6 +25,10 @@ func _ready() -> void:
 	_open_backdrops(self)
 	_ready_waterfall()
 	if not Engine.is_editor_hint():
+		_solid_fences()
+		preload("res://scenes/places/acorn_pond.gd").place(self)
+		preload("res://scenes/places/acorn_geyser.gd").place(self)
+		preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
 		preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, "oz")
 		preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
 
@@ -45,6 +49,31 @@ func _process(delta: float) -> void:
 	if _waterfall:
 		# The waterfall actor loops its tide card. Scroll the same texture.
 		_waterfall.uv1_offset.y += delta * 0.35
+
+
+## The fences are flat see-through pictures, which never become solid, and the ground
+## stops a little way behind them. The wall is taller than a toon can jump.
+func _solid_fences() -> void:
+	for title: String in ["woodfence1", "woodfence2", "woodfence3"]:
+		var fence := _find_exact(self, title) as MeshInstance3D
+		if fence == null or fence.mesh == null or fence.has_node("FenceWall"):
+			continue
+		var faces := fence.mesh.get_faces()
+		var box := fence.global_transform * fence.get_aabb()
+		var middle := box.get_center().y
+		for index: int in faces.size():
+			var point := fence.global_transform * faces[index]
+			point.y = box.end.y + 9.0 if point.y > middle else box.position.y - 3.0
+			faces[index] = fence.global_transform.affine_inverse() * point
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(faces)
+		var held := CollisionShape3D.new()
+		held.shape = shape
+		var wall := StaticBody3D.new()
+		wall.name = "FenceWall"
+		wall.add_child(held)
+		fence.add_child(wall)
 
 
 func _ready_music() -> void:

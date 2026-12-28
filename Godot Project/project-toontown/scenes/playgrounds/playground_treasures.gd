@@ -138,6 +138,10 @@ func _configure() -> void:
 			_interval = 20.0
 			_max = 5
 			_points = _convert([[-156.9, -118.9, 0.025], [-35.6, 86.0, 1.25], [116.8, 10.8, 0.104], [-35.0, 145.7, 0.025], [-198.8, -45.1, 0.025], [-47.1, -25.5, 0.809], [59.15, 34.8, 1.767], [-81.02, -72.2, 0.026], [-167.9, 124.5, 0.025], [-226.7, -27.6, 0.025], [-16.0, -108.9, 0.025], [18.0, 58.5, 5.919], [91.4, 127.8, 0.025], [-86.5, -75.9, 0.025], [-48.751, -32.3, 1.143]])
+			# acorn_acres.tscn sets its playground this far from the origin. Without it
+			# the treasures were all under the grass.
+			for index: int in _points.size():
+				_points[index] += Vector3(60.0, 20.0, 0.0)
 		"ff":
 			_scene = "res://assets/neighborhoods/funny_farm/playground_new/corn_treasure.glb"
 			_heal = 3

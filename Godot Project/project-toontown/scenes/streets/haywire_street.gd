@@ -9,6 +9,9 @@ extends "res://scenes/streets/farm_street.gd"
 ## ends, for now, at the World's Largest Ball of Wire.
 
 const _GROUND := preload("res://assets/neighborhoods/funny_farm/haywire/haywire_street.glb")
+const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
+## How far the painted pond reaches, once around from east.
+const _POND_RIM: PackedFloat32Array = [24.1, 23.7, 23.1, 22.7, 22.5, 22.7, 23.3, 24.1, 24.9, 25.6, 25.8, 25.5, 24.9, 24.2, 23.5, 23.1, 23.1, 23.2, 23.5, 23.7, 23.7, 23.7, 23.6, 23.6, 23.9, 24.3, 24.9, 25.3, 25.5, 25.3, 24.7, 23.9, 23.1, 22.4, 22.2, 22.5, 23.1, 23.8, 24.5, 24.9, 24.9, 24.8, 24.5, 24.3, 24.3, 24.3, 24.4, 24.4]
 const _SHED := preload("res://assets/neighborhoods/funny_farm/haywire/shed.glb")
 const _SHED_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/shed_door.glb")
 const _HQ_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/hq_door.glb")
@@ -122,6 +125,7 @@ func _more_solid(body: StaticBody3D, plan: Dictionary) -> void:
 
 
 func _dress(ground: Node, plan: Dictionary) -> void:
+	_LIQUIDS.lay_pond(self, Vector3(-54.0, 0.19, 246.0), _POND_RIM, "funny_farm")
 	for part in ground.get_children():
 		if part is GeometryInstance3D and String(part.name) != "land":
 			(part as GeometryInstance3D).visibility_range_end = _BLOCK_FAR

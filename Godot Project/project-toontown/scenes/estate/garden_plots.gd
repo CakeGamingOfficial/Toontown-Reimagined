@@ -711,6 +711,8 @@ func _place(parent: Node3D, file_name: String, model_scale: float) -> Node3D:
 	body.scale = Vector3.ONE * model_scale
 	parent.add_child(body)
 	_hide_named(body, "collision")
+	if file_name.contains("mickey_shovel"):
+		preload("res://scenes/liquids/liquids.gd").dress(body)
 	return body
 
 

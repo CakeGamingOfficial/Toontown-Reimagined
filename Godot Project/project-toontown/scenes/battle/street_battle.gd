@@ -131,6 +131,11 @@ func active() -> bool:
 	return _active
 
 
+## True while the player is picking a gag.
+func choosing() -> bool:
+	return _active and _menu != null and _menu.visible
+
+
 func hides_flunky_tag() -> bool:
 	return _active or (_flunky != null and not _flunky.visible)
 
@@ -331,6 +336,11 @@ func _reward_movie() -> void:
 	var movie = load("res://scenes/interiors/tutorial_reward.gd").new()
 	movie.name = "TutorialReward"
 	add_child(movie)
+	# Tom's scene aims the camera itself. The battle's last shot used to pull it back.
+	_cam_aimed = false
+	_CAMERA.release()
+	if _camera != null:
+		_camera.fov = _place_fov
 	await movie.play(_host, _body, _player, _camera)
 	movie.queue_free()
 
@@ -358,7 +368,7 @@ func _face_off() -> void:
 	_host.call("face_actor", _player, _heading_toward(toon_pos, suit_pos))
 	_flunky.face_heading(_heading_toward(suit_pos, toon_pos))
 	_aim_taunt(suit_pos)
-	await _say(_flunky.global_position + Vector3(0, 4.6, 0), "You're not going to like the way I work.", _FACEOFF_TAUNT, false, true)
+	await _say(_flunky.global_position + Vector3(0, _SUIT_HEIGHT + 1.1, 0), "You're not going to like the way I work.", _FACEOFF_TAUNT, false, true)
 	var suit_dest := Vector3(cell.x + toward.x * _SUIT_REACH, suit_pos.y, cell.z + toward.z * _SUIT_REACH)
 	var toon_dest := Vector3(cell.x - toward.x * _TOON_REACH, toon_pos.y, cell.z - toward.z * _TOON_REACH)
 	if toon_pos.distance_squared_to(toon_dest) > 0.04:
@@ -417,12 +427,11 @@ func _aim_taunt(suit_pos: Vector3) -> void:
 	var axes := _heading_basis(heading)
 	var forward := axes * Vector3(0.0, 1.0, 0.0)
 	var right := axes * Vector3(1.0, 0.0, 0.0)
-	var side: float = 5.0 if randi() % 2 == 0 else -5.0
+	# Over the toon's shoulder, on the side away from the shops, so his face fills the picture.
+	var side := -5.0 if right.x > 0.0 else 5.0
 	var chest := maxf(_SUIT_HEIGHT * 0.66, _SUIT_HEIGHT - 1.8)
-	var heights: Array[float] = [chest, 1.0, 11.0]
-	var height: float = heights[randi() % heights.size()]
-	var cam := suit_pos + right * side + forward * 16.0 + Vector3(0.0, height, 0.0)
-	_look_from(cam, suit_pos + Vector3(0.0, _SUIT_HEIGHT, 0.0), _FACEOFF_FOV)
+	var cam := suit_pos + right * side + forward * 13.0 + Vector3(0.0, chest, 0.0)
+	_look_from(cam, suit_pos + Vector3(0.0, _SUIT_HEIGHT * 0.9, 0.0), _FACEOFF_FOV + 14.0)
 
 
 func _aim_walk(cell: Vector3, toward: Vector3, _suit_pos: Vector3) -> void:
@@ -698,6 +707,9 @@ func _say(at: Vector3, text: String, seconds: float, aim: bool = true, tick_idle
 			elapsed += delta
 			if _player != null:
 				_player.set_locomotion(0.0, false, false, delta)
+			# The camera is still easing into its place, so the words follow him.
+			if _camera != null and not _camera.is_position_behind(at):
+				panel.position = _camera.unproject_position(at) - Vector2(panel.size.x * 0.5, panel.size.y + 8.0)
 	else:
 		await get_tree().create_timer(seconds).timeout
 	panel.queue_free()

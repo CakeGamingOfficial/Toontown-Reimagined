@@ -3,7 +3,8 @@ extends StaticBody3D
 ## DistributedNPCFisherman.initToonState stands on npc_fisherman_origin_0 and
 ## loops neutral at 1.05. createNpcsInZone gives that origin to the fisherman
 ## because he is the first NPC in his pond zone. DNA and names are NPCToons
-## and NPCToonNames. The estate pond has no origin and no fisherman NPC.
+## and NPCToonNames. The estate pond has no origin and no fisherman NPC. The ones in
+## Acorn Acres and Funny Farm are this game's own.
 
 const _RATE := 1.05
 
@@ -33,6 +34,7 @@ const _CREW := {
 	"donalds_dreamland.tscn": ["Fisherman Freud", "csl", "ss", "l", "m", 7, 0, 7, 7, 0, 8, 0, 4],
 	"lullaby_lane.tscn": ["Fisherman Taylor", "rll", "ss", "l", "m", 17, 0, 17, 17, 1, 0, 1, 6],
 	"sleep_street.tscn": ["Fisherman Taylor", "rll", "ss", "l", "m", 17, 0, 17, 17, 1, 0, 1, 6],
+	"acorn_acres.tscn": ["Fisherman Hickory", "bss", "ms", "m", "m", 5, 0, 5, 5, 1, 9, 1, 4],
 	"funny_farm.tscn": ["Fisherman Clover", "cls", "ms", "m", "f", 12, 0, 12, 12, 1, 10, 11, 27],
 	"barnyard_boulevard.tscn": ["Fisherman Barley", "hsl", "ls", "m", "m", 6, 0, 6, 6, 1, 3, 1, 9],
 	"haywire_highway.tscn": ["Fisherman Tangle", "dll", "ss", "l", "m", 16, 0, 16, 16, 1, 2, 0, 15],

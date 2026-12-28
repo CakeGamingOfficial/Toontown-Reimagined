@@ -347,10 +347,12 @@ static func dismiss_after_click(control: Node) -> void:
 	if tree == null:
 		control.queue_free()
 		return
-	var pending := control
+	# By number, because the screen behind it may already have thrown it away.
+	var pending := control.get_instance_id()
 	tree.process_frame.connect(func() -> void:
-		if is_instance_valid(pending):
-			pending.queue_free()
+		var found := instance_from_id(pending) as Node
+		if found != null:
+			found.queue_free()
 	, CONNECT_ONE_SHOT)
 
 

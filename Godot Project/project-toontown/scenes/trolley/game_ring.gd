@@ -114,6 +114,7 @@ func _lay_sea() -> void:
 			var block := _SEA.instantiate() as Node3D
 			_sea.add_child(block)
 			block.position = _panda(column, row, 0.0)
+	preload("res://scenes/liquids/liquids.gd").dress(_sea)
 	_lane = Node3D.new()
 	_lane.name = "Rings"
 	add_child(_lane)

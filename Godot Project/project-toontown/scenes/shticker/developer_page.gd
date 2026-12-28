@@ -20,14 +20,17 @@ const GAGS := 3
 const WORDS := 4
 const TOOLS := 5
 const CONSOLE := 6
-const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console"]
-const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console"]
+const NAMES := 7
+const _REVIEW := preload("res://scenes/toons/name_review.gd")
+const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console", "Names"]
+const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console", "names"]
 const _TINTS: Array[Color] = [
 	Color(0.95, 0.68, 0.14), Color(0.52, 0.6, 0.74), Color(0.32, 0.76, 0.36), Color(0.94, 0.34, 0.3),
 	Color(0.62, 0.42, 0.92), Color(1.0, 0.56, 0.18), Color(0.25, 0.62, 0.98),
+	Color(0.95, 0.42, 0.68),
 ]
 ## Left to right along the top.
-const _TAB_ORDER: Array[int] = [TOOLS, TASKS, COGS, TOONS, GAGS, WORDS, CONSOLE]
+const _TAB_ORDER: Array[int] = [TOOLS, TASKS, COGS, TOONS, GAGS, WORDS, NAMES, CONSOLE]
 const _INTRO: PackedStringArray = [
 	"Pick a task to change it. Point at any line to see what it means.",
 	"Pick a Cog to change it. Point at any line to see what it means.",
@@ -36,8 +39,9 @@ const _INTRO: PackedStringArray = [
 	"Pick a word, or type one, then press Run.",
 	"These work on your toon and this place right away.",
 	"Everything the game has printed, with the newest at the bottom.",
+	"The Toon Council. Typed names wait here until you answer them.",
 ]
-const _FIND: PackedStringArray = ["Find a task", "Find a Cog", "Find a toon", "Find a gag", "Find a word", "", "Find in the console"]
+const _FIND: PackedStringArray = ["Find a task", "Find a Cog", "Find a toon", "Find a gag", "Find a word", "", "Find in the console", ""]
 ## Words that move the toon or show something the book would hide.
 const _LEAVES: PackedStringArray = [
 	"tp", "back", "reload", "oobe", "showzones", "showpaths", "win", "fireworks", "minigame", "factory",
@@ -317,6 +321,7 @@ var _copy_button: Control
 var _json_open := false
 var _word: LineEdit
 var _tools: Control
+var _names: Control
 var _log: RichTextLabel
 var _errors_only := false
 var _cog_choices: Array[Dictionary] = []
@@ -481,6 +486,10 @@ func _place() -> void:
 			return
 		(_tools as _FORM.Sheet).put(room, _px, maxf(_page.y * 0.073, 25.0))
 		return
+	if _section == NAMES:
+		if _names != null:
+			(_names as _FORM.Sheet).put(room, _px, maxf(_page.y * 0.085, 28.0))
+		return
 	_find.position = room.position
 	_find.size = Vector2(side_w, line_h)
 	_list.position = room.position + Vector2(0.0, line_h + 6.0)
@@ -583,6 +592,9 @@ func refresh() -> void:
 		(_tools as _FORM.Sheet).paint()
 	elif _section == CONSOLE:
 		_fill_console()
+	elif _section == NAMES:
+		_build_names()
+		_place()
 
 
 # ---- The list and its search box ----
@@ -840,6 +852,63 @@ func _paint_stats(row: Control, which: String) -> void:
 	if line.caption != words:
 		line.caption = words
 		line.queue_redraw()
+
+
+# ---- Names ----
+
+## Built again after every answer, because the list of names changes.
+func _build_names() -> void:
+	if _names != null:
+		_names.queue_free()
+	var sheet := _FORM.Sheet.new(_TINTS[NAMES])
+	_names = sheet
+	add_child(sheet)
+	sheet.pointed.connect(func(at: Control, over: bool) -> void:
+		var hint := String(at.get("hint"))
+		if over and hint != "":
+			_say(hint)
+	)
+	sheet.head("Type-A-Name")
+	sheet.switch_line("Review Typed Names", "On makes typed names wait here first. Off uses them right away.", _REVIEW.on, func(wanted: bool) -> void:
+		_REVIEW.turn(wanted)
+		_say("Typed names now wait for your answer." if wanted else "Typed names are used right away.")
+	)
+	sheet.head("Waiting for an Answer")
+	var slots := _REVIEW.waiting()
+	if slots.is_empty():
+		sheet.add(_FORM.Row.new("No names are waiting.", "Names typed in Create-A-Toon show up here while the review is on."))
+	for slot in slots:
+		var toon := ToonRoster.get_slot(slot)
+		sheet.press_line(toon.wish_name, "Playing as %s for now. The Toon hears your answer the next time it is picked on Pick a Toon." % toon.display_name(), ["Approve", "Reject"], [_answer_name.bind(slot, true), _answer_name.bind(slot, false)])
+	var told := false
+	for slot in ToonRoster.SLOT_COUNT:
+		var toon := ToonRoster.get_slot(slot)
+		if toon == null or toon.wish_state not in [_REVIEW.APPROVED, _REVIEW.REJECTED]:
+			continue
+		if not told:
+			told = true
+			sheet.head("Answered")
+		var line := "%s: %s" % [toon.wish_name, "approved" if toon.wish_state == _REVIEW.APPROVED else "rejected"]
+		sheet.press_line(line, "Undo puts this name back on the waiting list.", ["Undo"], [_unanswer_name.bind(slot)])
+
+
+func _answer_name(slot: int, approved: bool) -> void:
+	var wish := ToonRoster.get_slot(slot).wish_name
+	_REVIEW.answer(slot, approved)
+	_show_names_again()
+	_say("%s was %s." % [wish, "approved" if approved else "rejected"])
+
+
+func _unanswer_name(slot: int) -> void:
+	_REVIEW.reopen(slot)
+	_show_names_again()
+	_say("%s is waiting again." % ToonRoster.get_slot(slot).wish_name)
+
+
+func _show_names_again() -> void:
+	# The button that was pressed is still finishing its click.
+	_build_names.call_deferred()
+	_place.call_deferred()
 
 
 func _on_tick() -> void:
@@ -1185,6 +1254,8 @@ func _show_section() -> void:
 	_task_write = false
 	if _section == TOOLS and _tools == null:
 		_build_tools()
+	if _section == NAMES:
+		_build_names()
 	_find.placeholder_text = _FIND[_section]
 	if _section == COGS and _cog_mode > 0:
 		_find.placeholder_text = "Find a place" if _cog_mode == 1 else "Find a kind"
@@ -1216,6 +1287,8 @@ func _show_section() -> void:
 			_fill_words()
 		TOOLS:
 			(_tools as _FORM.Sheet).paint()
+		NAMES:
+			(_names as _FORM.Sheet).paint()
 		CONSOLE:
 			_fill_console()
 	_say(_INTRO[_section])
@@ -1236,7 +1309,9 @@ func _show_parts() -> void:
 		button.visible = _section == COGS
 	_key.visible = _section == TASKS
 	_word.visible = _section == WORDS
-	_find.visible = _section != TOOLS
+	_find.visible = _section != TOOLS and _section != NAMES
+	if _names != null:
+		_names.visible = _section == NAMES
 	_list.visible = _section <= WORDS
 	_log.visible = _section == CONSOLE
 	if _tools != null:

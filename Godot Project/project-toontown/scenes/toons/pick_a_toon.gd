@@ -6,6 +6,9 @@ extends Control
 
 const MAKE_SCENE := "res://scenes/toons/make_a_toon.tscn"
 const PLAY_SCENE := "res://scenes/interiors/toontorial.tscn"
+const _REVIEW := preload("res://scenes/toons/name_review.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
+const _MAKER := preload("res://scenes/toons/make_a_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 ## Where the six cards sit, tilted the way they always were.
@@ -393,7 +396,8 @@ func _slot(index: int) -> Control:
 	_add_head(button, toon)
 	var name := Label.new()
 	name.name = "ToonName"
-	name.text = toon.display_name()
+	# An approved name shows here first, the way AvatarChoice does it.
+	name.text = toon.wish_name if toon.wish_state == _REVIEW.APPROVED else toon.display_name()
 	name.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -404,6 +408,15 @@ func _slot(index: int) -> Control:
 	var status := Label.new()
 	status.name = "Status"
 	status.text = "" if toon.name_seen else "Name Approved!"
+	match toon.wish_state:
+		_REVIEW.PENDING:
+			status.text = "Under Review"
+		_REVIEW.APPROVED:
+			status.text = "Name Approved!"
+		_REVIEW.REJECTED:
+			status.text = "Name Rejected"
+		_REVIEW.OPEN:
+			status.text = ""
 	status.set_anchors_preset(Control.PRESET_FULL_RECT)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -428,6 +441,12 @@ func _slot(index: int) -> Control:
 		status.modulate = Color(1, 1, 1, 1)
 	)
 	button.pressed.connect(_play.bind(index))
+
+	if toon.wish_state == _REVIEW.OPEN:
+		var rename := _FORM.Push.new("Name Your Toon!", _FORM.YELLOW)
+		rename.name = "Rename"
+		rename.pressed.connect(_name_toon.bind(index))
+		panel.add_child(rename)
 
 	var trash := TextureButton.new()
 	trash.name = "Trash"
@@ -473,6 +492,9 @@ func _layout_slot(panel: Control, index: int) -> void:
 		play.offset_top = -panel.size.y * 0.22
 		play.offset_bottom = -panel.size.y * 0.06
 		ToonGui.style_sign(play, _YELLOW, int(panel.size.y * 0.085), _ART.INK, int(panel.size.y * 0.04))
+	var rename := panel.get_node_or_null("Rename") as _FORM.Push
+	if rename:
+		rename.put(Rect2(panel.size.x * 0.04, panel.size.y * 0.2, panel.size.x * 0.44, panel.size.y * 0.13), int(panel.size.y * 0.075))
 	var trash := panel.find_child("Trash", true, false) as TextureButton
 	if trash:
 		var trash_size := panel.size.y * 0.24
@@ -717,8 +739,20 @@ func _make_toon(index: int) -> void:
 	)
 
 
+## Back to the name shop for a toon whose name was turned down.
+func _name_toon(index: int) -> void:
+	_MAKER.renaming = true
+	_make_toon(index)
+
+
 func _play(index: int) -> void:
 	if _leaving or _click_swallowed():
+		return
+	var chosen := ToonRoster.get_slot(index)
+	if chosen != null and chosen.wish_state in [_REVIEW.APPROVED, _REVIEW.REJECTED]:
+		var news := _REVIEW.ACCEPTED if chosen.wish_state == _REVIEW.APPROVED else _REVIEW.TURNED_DOWN
+		_REVIEW.acknowledge(index)
+		_tell(news)
 		return
 	_leaving = true
 	SpeedChat.begin_session()
@@ -776,6 +810,46 @@ func _ask_delete(index: int) -> void:
 	card.add_child(message)
 	card.add_child(_dialog_choice(preload("res://assets/toons/gui/ChtBx_OKBtn_UP.png"), preload("res://assets/toons/gui/ChtBx_OKBtn_DN.png"), "OK", 0.28, _confirm_delete))
 	card.add_child(_dialog_choice(preload("res://assets/toons/gui/CloseBtn_UP.png"), preload("res://assets/toons/gui/CloseBtn_DN.png"), "Cancel", 0.58, _close_confirm))
+
+
+## A message with an OK button. The slots are drawn again once it is read.
+func _tell(words: String) -> void:
+	_close_confirm()
+	var dim := ColorRect.new()
+	dim.name = "Message"
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	_confirm = dim
+	_refresh_shield()
+	var card := TextureRect.new()
+	card.texture = preload("res://assets/toons/gui/g1.png")
+	card.modulate = Color(1, 1, 0.75)
+	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card.stretch_mode = TextureRect.STRETCH_SCALE
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -190
+	card.offset_top = -170
+	card.offset_right = 190
+	card.offset_bottom = 170
+	dim.add_child(card)
+	var message := Label.new()
+	message.text = words
+	message.anchor_left = 0.08
+	message.anchor_right = 0.92
+	message.anchor_top = 0.08
+	message.anchor_bottom = 0.58
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ToonGui.style_label(message, Color(0.08, 0.08, 0.1), 28, Color(0, 0, 0, 0), 0)
+	card.add_child(message)
+	card.add_child(_dialog_choice(preload("res://assets/toons/gui/ChtBx_OKBtn_UP.png"), preload("res://assets/toons/gui/ChtBx_OKBtn_DN.png"), "OK", 0.42, _heard))
+
+
+func _heard() -> void:
+	_close_confirm()
+	call_deferred("_rebuild")
 
 
 func _dialog_choice(up: Texture2D, down: Texture2D, caption: String, left: float, action: Callable) -> Control:

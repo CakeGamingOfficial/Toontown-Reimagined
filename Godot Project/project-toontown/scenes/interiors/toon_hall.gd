@@ -51,7 +51,9 @@ func _place_flippy() -> void:
 	var actor := ToonActor.new()
 	actor.name = "Flippy"
 	body.add_child(actor)
-	actor.show_style(_style(_FLIPPY))
+	var clothes := _style(_FLIPPY)
+	clothes.dress_as_flippy()
+	actor.show_style(clothes)
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6

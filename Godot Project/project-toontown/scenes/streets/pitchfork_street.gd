@@ -8,6 +8,9 @@ extends "res://scenes/streets/farm_street.gd"
 ## with Toon HQ across from it, the big wheel, and ends at the merry-go-round.
 
 const _GROUND := preload("res://assets/neighborhoods/funny_farm/pitchfork/pitchfork_street.glb")
+const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
+## How far the painted pond reaches, once around from east.
+const _POND_RIM: PackedFloat32Array = [22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 22.0]
 const _SHED := preload("res://assets/neighborhoods/funny_farm/haywire/shed.glb")
 const _SHED_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/shed_door.glb")
 const _HQ_DOOR := preload("res://assets/neighborhoods/funny_farm/haywire/hq_door.glb")
@@ -81,6 +84,7 @@ func _more_solid(body: StaticBody3D, plan: Dictionary) -> void:
 
 
 func _dress(ground: Node, plan: Dictionary) -> void:
+	_LIQUIDS.lay_pond(self, Vector3(10.0, 0.19, 199.0), _POND_RIM, "funny_farm")
 	for part in ground.get_children():
 		if part is GeometryInstance3D and String(part.name) != "land":
 			var tall := String(part.name) == "spin_wheel" or String(part.name).begins_with("seat_")

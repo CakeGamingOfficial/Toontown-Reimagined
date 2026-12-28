@@ -14,13 +14,17 @@ const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _WALK_FEEL := preload("res://scenes/playgrounds/walk_feel.gd")
 const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
+const _GUIDE := preload("res://scenes/interiors/tutorial_guide.gd")
+const _DRESS := preload("res://scenes/interiors/tutorial_dress.gd")
+const _RECORD := preload("res://scenes/interiors/tutorial_record.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/tutorial_zone/audio/TC_SZ.ogg"
 const MUSIC_VOLUME := 0.8
 
-# Quest script tutorial_mickey, after FREE_LOCALTOON. Panda (1.6, 9.8, 0) H 14.
-const START_POSITION := Vector3(1.6, 0.0, -9.8)
-const START_HEADING := 14.0
+# Quest script tutorial_mickey, after FREE_LOCALTOON. The script's spot, Panda
+# (1.6, 9.8, 0) H 14, put the armchair in front of the camera.
+const START_POSITION := Vector3(-1.4, 0.0, -10.6)
+const START_HEADING := -8.0
 # npc_origin_0 from the tutorial interior. Tom's DNA is NPC 20000.
 const TOM_POSITION := Vector3(1.0, 0.0, -22.5)
 const TOM_HEADING := 180.0
@@ -38,11 +42,11 @@ const JUMP_LOCK := 0.2
 # GravityWalker: impact faster than 30 plays the land animation and waits 0.3s.
 const HARD_LAND := -30.0
 const HARD_LOCK := 0.3
-const COLLISION_PATH := "res://assets/interiors/toontorial/collision.json"
-const STREET_FLOOR_PATH := "res://assets/interiors/toontorial/street_floor.json"
-const PROP_COLLISION_PATH := "res://assets/interiors/toontorial/prop_collision.json"
-const STREET_WALL_PATH := "res://assets/interiors/toontorial/street_walls.json"
-const SHOP_SHELL_PATH := "res://assets/interiors/toontorial/shop_shell.json"
+const COLLISION_PATH := "res://assets/interiors/toontorial/tom_shop.json"
+const STREET_FLOOR_PATH := "res://assets/interiors/toontorial/town_shop_floor.json"
+const STREET_WALL_PATH := "res://assets/interiors/toontorial/town_shop.json"
+const PLAZA_FLOOR_PATH := "res://assets/interiors/toontorial/town_plaza_floor.json"
+const PLAZA_WALL_PATH := "res://assets/interiors/toontorial/town_plaza.json"
 
 var _camera: Camera3D
 var _player: ToonActor
@@ -72,7 +76,12 @@ var _line_label: Label
 var _line_left := 0.0
 var _flunky: Flunky
 var _battle: StreetBattle
-var _return_spot := Vector3(-22.0, -0.4, -24.5)
+var _guide: Node
+var _outside_dress: Node3D
+var _may_skip := false
+var _skipping := false
+# Far enough out that the camera has room behind the toon.
+var _return_spot := Vector3(-29.0, -0.4, -24.5)
 var _return_heading := 180.0
 var _gate: StaticBody3D
 var _shaft: Node3D
@@ -130,9 +139,7 @@ func _ready() -> void:
 	_ready_loadout()
 	_spawn_flunky()
 	_add_outside_floor()
-	add_solid(PROP_COLLISION_PATH, "ShopProps")
 	add_solid(STREET_WALL_PATH, "StreetWalls")
-	add_solid(SHOP_SHELL_PATH, "ShopShell")
 	_build_exit_gate()
 	_start_battle()
 	_place_shop_shell()
@@ -140,6 +147,13 @@ func _ready() -> void:
 	var geometry := get_node_or_null("Geometry")
 	if geometry:
 		close_landmark_doors(geometry)
+		_DRESS.shop(_find(geometry, "Interior"))
+	_outside_dress = _DRESS.outside(self, _find(geometry, "Street"), _shop)
+	_may_skip = _RECORD.finished_before()
+	_guide = _GUIDE.new()
+	_guide.name = "Guide"
+	add_child(_guide)
+	_guide.call("setup", self, _camera, _may_skip)
 	if _tasks != null and _tasks.book_ready():
 		_open_plaza()
 	else:
@@ -341,10 +355,6 @@ func _build_collision() -> void:
 		var a := Vector3(float(triangle[0]), float(triangle[1]), float(triangle[2]))
 		var b := Vector3(float(triangle[3]), float(triangle[4]), float(triangle[5]))
 		var c := Vector3(float(triangle[6]), float(triangle[7]), float(triangle[8]))
-		# Prop polygons in this file run from the floor to the ceiling.
-		# The room shell stays. Props are the meshes themselves.
-		if not _keep_room_shell(a, b, c):
-			continue
 		faces.append(a)
 		faces.append(b)
 		faces.append(c)
@@ -360,28 +370,6 @@ func _build_collision() -> void:
 	solid.add_child(collision)
 	add_child(solid)
 	_add_floor_slab(faces)
-
-
-func _keep_room_shell(a: Vector3, b: Vector3, c: Vector3) -> bool:
-	var high_y := maxf(a.y, maxf(b.y, c.y))
-	var low_y := minf(a.y, minf(b.y, c.y))
-	if high_y < 0.35 and absf(a.y - b.y) < 0.05 and absf(a.y - c.y) < 0.05:
-		return true
-	if low_y > 11.0:
-		return true
-	if _on_axis(a, b, c, 0, -16.0) or _on_axis(a, b, c, 0, -15.0) or _on_axis(a, b, c, 0, 12.0):
-		return true
-	if _on_axis(a, b, c, 2, 0.0) or _on_axis(a, b, c, 2, -20.0) or _on_axis(a, b, c, 2, -29.0):
-		return true
-	return false
-
-
-func _on_axis(a: Vector3, b: Vector3, c: Vector3, axis: int, value: float) -> bool:
-	return absf(_component(a, axis) - value) <= 0.45 and absf(_component(b, axis) - value) <= 0.45 and absf(_component(c, axis) - value) <= 0.45
-
-
-func _component(point: Vector3, axis: int) -> float:
-	return point.x if axis == 0 else point.z
 
 
 func add_solid(path: String, node_name: String) -> void:
@@ -914,7 +902,7 @@ func _ready_loadout() -> void:
 	_briefing = TutorialBriefing.new()
 	_briefing.name = "Briefing"
 	add_child(_briefing)
-	_briefing.setup(self, _panel, _meter, _loadout)
+	_briefing.setup(self, _meter, _loadout)
 	_tasks = ToonTasks.for_selected()
 	ToonNet.claim_toon()
 	# The claim puts the bank row back, including experience and Laff from a
@@ -1026,7 +1014,7 @@ func _paint_room() -> void:
 
 
 func _in_toms_shop() -> bool:
-	return _body != null and not _plaza and _body.position.x > -16.2 and _body.position.z > -30.2 and _body.position.z < 1.2
+	return _body != null and not _plaza and _body.position.x > -16.2 and _body.position.z > -30.2 and _body.position.z < 10.2
 
 
 func _show_shop_shell() -> void:
@@ -1039,9 +1027,6 @@ func _show_shop_shell() -> void:
 		tom.visible = inside
 	if _shop:
 		_shop.visible = not inside and not _plaza
-	var shell := get_node_or_null("ShopShell") as CollisionObject3D
-	if shell:
-		shell.collision_layer = 0 if inside or _plaza else 1
 
 
 func paint_flat(node: Node) -> void:
@@ -1052,9 +1037,14 @@ func open_plaza() -> void:
 	# The reward street replaces the shop block. Leave the shop collision on and
 	# it becomes a wall in the middle of that street, because the mesh is hidden.
 	_plaza = true
+	var street := get_node_or_null("TutorialStreet") as Node3D
+	if street != null:
+		_DRESS.plaza(street, TutorialFlippy.SHIFT_X, -TutorialFlippy.SHIFT_Y)
+	if is_instance_valid(_outside_dress):
+		_outside_dress.queue_free()
 	if _shop:
 		_shop.visible = false
-	for node_name in ["InteriorCollision", "Floor", "OutsideFloor", "ExitGate", "ShopProps", "StreetWalls", "ShopShell"]:
+	for node_name in ["InteriorCollision", "Floor", "OutsideFloor", "ExitGate", "StreetWalls"]:
 		var body := get_node_or_null(node_name) as CollisionObject3D
 		if body:
 			body.collision_layer = 0
@@ -1099,10 +1089,8 @@ func _build_exit_gate() -> void:
 
 
 func _add_outside_floor() -> void:
-	# One box used to cover only the shop side of the street. Past it, both
-	# sides of HQ and the tunnel, the toon fell and the void check sent them
-	# back to Tom's door. Each box is a street, sidewalk, or grass tile.
-	# Tops share the sidewalk height so a curb is not a wall.
+	# One slab reaches under the whole town and past the end of the tunnel,
+	# so a toon can never step off the edge of it and fall.
 	lay_ground(STREET_FLOOR_PATH, -0.5, "OutsideFloor")
 
 
@@ -1161,8 +1149,8 @@ func _open_plaza() -> void:
 			_flunky.visible = true
 		return
 	open_plaza()
-	lay_ground("res://assets/neighborhoods/tutorial_zone/street_floor.json", 0.0, "PlazaFloor")
-	add_solid("res://assets/neighborhoods/tutorial_zone/street_walls.json", "PlazaWalls")
+	lay_ground(PLAZA_FLOOR_PATH, 0.0, "PlazaFloor")
+	add_solid(PLAZA_WALL_PATH, "PlazaWalls")
 	if _body:
 		_body.velocity = Vector3.ZERO
 	settle_camera()
@@ -1428,7 +1416,7 @@ func _step_out_of_shop() -> void:
 	cover.color.a = 1.0
 	var fade := create_tween()
 	fade.tween_property(cover, "color:a", 0.0, 0.2)
-	await _shop_stride(goal, 0.2, _heading)
+	await _shop_stride(goal, 0.9, _heading)
 	if ext != null:
 		_MOTION._close_named(self, ext, "leftDoor", "doorFrameHoleLeft", -100.0, true)
 	cover.queue_free()
@@ -1446,9 +1434,8 @@ func _exterior_shop_door() -> Node3D:
 ## avatarExitTrack. The camera sits five units back through the doorway at eye
 ## height, heading out, so the toon walks away from it onto the sidewalk.
 func _hold_shop_exit(stand: Vector3) -> void:
-	var outward := Vector3(-1.0, 0.0, 0.0)
 	_exit_shot_look = stand + Vector3(0.0, _eye_height, 0.0)
-	_exit_shot_pos = _exit_shot_look - outward * 5.0
+	_exit_shot_pos = Vector3(-17.0, _exit_shot_look.y + 0.4, stand.z)
 	_exit_cam = true
 	_frame_shop_exit()
 
@@ -1715,8 +1702,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_panel.visible = not _panel.visible
 		_panel.scale = Vector2.ONE
 		if _panel.visible:
-			var view := get_viewport().get_visible_rect().size
-			_panel.position = (view - _panel.size) * 0.5
+			_panel.layout_quest(get_viewport().get_visible_rect().size)
+			_panel.refresh()
 		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
@@ -1892,7 +1879,82 @@ func _begin_arrival() -> void:
 	var movie := (load("res://scenes/interiors/tutorial_mickey.gd") as GDScript).new() as Node
 	movie.name = "MickeyMovie"
 	add_child(movie)
+	if _may_skip:
+		# Someone here has already been through this once.
+		set_cutscene(true, false)
+		var skip: bool = await _GUIDE.ask(_hud(), "Welcome back!", "You have finished the Toontorial before. Would you like to play it again, or go straight to Toontown Central?", "Play It", "Skip It")
+		if not is_inside_tree():
+			return
+		if skip:
+			skip_toontorial()
+			return
+		set_cutscene(false)
 	movie.call("play", self)
+
+
+func may_skip_now() -> bool:
+	return _may_skip and _free_to_walk() and (_battle == null or not _battle.active())
+
+
+func _free_to_walk() -> bool:
+	return not (_cutscene or _locked or _fading or _door_stopped or _skipping or get_node_or_null("TunnelExit") != null or (_book != null and _book.is_open()))
+
+
+## Straight to Toontown Central, with everything the lesson would have handed out.
+func skip_toontorial() -> void:
+	if _skipping or _tasks == null or _loadout == null:
+		return
+	_skipping = true
+	_locked = true
+	_RECORD.grant(_tasks, _loadout)
+	_RECORD.note_finished()
+	_LINKS.request_scene(_PLACES.scene_for(_PLACES.TTC))
+	await _cover_shop()
+	if not is_inside_tree():
+		return
+	_ARRIVAL.from_toontorial = true
+	ToonLoading.change_to(_PLACES.scene_for(_PLACES.TTC))
+
+
+## What the player should do now. Empty while a scene is playing.
+func guide_goal() -> Dictionary:
+	if _tasks == null or _briefing == null or _body == null or _skipping:
+		return {}
+	if _battle != null and _battle.active():
+		if _battle.choosing():
+			return {"id": "gag", "words": "Pick a gag to use on the Flunky!", "step": 2, "low": true}
+		return {}
+	if not _free_to_walk():
+		return {}
+	if not _briefing.finished:
+		if _briefing.started:
+			return {}
+		return {"id": "tom", "words": "Walk over to Tutorial Tom", "step": 1, "side": 0.18, "keys": ["move", "look"], "spot": Vector3(1.0, 1.6, -16.4), "ground": Vector3(1.0, 0.0, -16.4)}
+	var inside: bool = _hq != null and bool(_hq.inside())
+	if not _plaza:
+		if _in_toms_shop():
+			return {"id": "door", "words": "Go outside and stop that Cog!", "step": 2, "keys": ["move", "jump"], "spot": Vector3(-13.6, 6.4, -24.5), "ground": Vector3(-12.6, 0.0, -24.5)}
+		return {"id": "flunky", "words": "Walk into the Flunky to start a battle", "step": 2, "spot": _flunky.global_position + Vector3(0.0, 7.4, 0.0), "ground": _flunky.global_position}
+	if not _tasks.book_ready():
+		if inside:
+			var harry: Vector3 = _hq.harry_spot()
+			return {"id": "harry", "words": "Talk to HQ Harry", "step": 4, "spot": harry + Vector3(0.0, 6.2, 0.0), "ground": harry}
+		var front: Vector3 = _hq.front_step() if _hq != null else Vector3.INF
+		return {"id": "hq", "words": "Go inside Toon HQ for your reward", "step": 3, "keys": ["move", "jump"], "spot": front + Vector3(0.0, 8.0, 0.0), "ground": front}
+	if inside:
+		var out: Vector3 = _hq.exit_spot()
+		return {"id": "leave", "words": "Go out the other door to meet Flippy", "step": 5, "spot": out + Vector3(0.0, 6.4, 0.0), "ground": out}
+	if not _tasks.met_flippy:
+		var flippy := get_node_or_null("TutorialStreet/Flippy") as Node3D
+		if flippy == null:
+			return {}
+		return {"id": "flippy", "words": "Say hello to Flippy", "step": 5, "keys": ["move"], "spot": flippy.global_position + Vector3(0.0, 6.0, 0.0), "ground": flippy.global_position}
+	var origin := _shaft_origin()
+	if origin == null:
+		return {}
+	# The arrow hangs out front. The ring lies where the trip really starts.
+	var mouth := _LINKS.world_on(origin, Vector3(0.0, 16.0, 0.0))
+	return {"id": "tunnel", "words": "Go through the tunnel to Toontown Central!", "step": 6, "side": 0.7, "keys": ["walk"], "spot": mouth + Vector3(0.0, 6.0, 0.0), "ground": _LINKS.world_on(origin, Vector3(0.0, -2.0, 0.0))}
 
 
 func close_landmark_doors(root: Node) -> void:
@@ -1950,7 +2012,7 @@ func _close_one_landmark_door(door: Node3D, _other: Node3D) -> void:
 
 
 func _patch_hq_ground(street: Node) -> void:
-	# The street tiles stop just inside the shop-side door, so the HQ sits over
+	# The first street stopped just inside the shop-side door, so the HQ sat over
 	# a void. The gap is fixed in the door's own space: door_0's local Y runs
 	# out through that doorway, and local X runs along the front of the building.
 	var door: Node3D = null
@@ -1962,18 +2024,10 @@ func _patch_hq_ground(street: Node) -> void:
 		return
 	var body := StaticBody3D.new()
 	body.name = "HQGroundPatch"
-	var visual := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(10.6, 11.0, 0.04)
-	visual.mesh = box
-	var material := _sidewalk_material(street)
-	if material:
-		visual.material_override = material
-	body.add_child(visual)
 	var shape := CollisionShape3D.new()
 	var solid := BoxShape3D.new()
 	# Local Z is up. Keep a full slab under the patch so the capsule can stand on it.
-	solid.size = Vector3(box.size.x, box.size.y, 1.0)
+	solid.size = Vector3(10.6, 11.0, 1.0)
 	shape.shape = solid
 	shape.position = Vector3(0.0, 0.0, -0.48)
 	body.add_child(shape)
@@ -1985,28 +2039,6 @@ func _hq_doors(street: Node) -> Array[Node3D]:
 	var doors: Array[Node3D] = []
 	_gather_hq_doors(street, doors)
 	return doors
-
-
-func _sidewalk_material(root: Node) -> Material:
-	var mesh_instance := _find_sidewalk(root)
-	if mesh_instance == null or mesh_instance.mesh == null:
-		return null
-	var material := mesh_instance.mesh.surface_get_material(0)
-	if material == null:
-		material = mesh_instance.get_active_material(0)
-	if material == null:
-		return null
-	return material.duplicate() as Material
-
-
-func _find_sidewalk(node: Node) -> MeshInstance3D:
-	if node is MeshInstance3D and String(node.name).contains("sidewalk"):
-		return node as MeshInstance3D
-	for child in node.get_children():
-		var found := _find_sidewalk(child)
-		if found:
-			return found
-	return null
 
 
 func _find_door_part(door: Node, prefix: String) -> Node3D:

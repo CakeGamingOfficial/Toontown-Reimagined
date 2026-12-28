@@ -4,6 +4,7 @@ extends RefCounted
 ## and door_origin_1. The playground landmark already has both closed slabs
 ## and their swinging panels. door_index is which of those two you used.
 
+const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 const _MOTION := preload("res://scenes/interiors/door_motion.gd")
 const OPEN_SFX := "res://assets/interiors/hq/Door_Open_1.ogg"
 const CLOSE_SFX := "res://assets/interiors/hq/Door_Close_1.ogg"
@@ -84,7 +85,14 @@ static func prepare(host: Node) -> void:
 	if building == null:
 		return
 	for index in 2:
-		seal(find_exterior_door(building, index))
+		var door := find_exterior_door(building, index)
+		seal(door)
+		var flat := _flat(door) if door != null else null
+		if flat != null:
+			var way: Vector3 = enter_frame(building, index)["outward"]
+			for piece: Node in flat.find_children("*", "MeshInstance3D", true, false):
+				# The host holds it. Everything solid inside a street block is switched with the block.
+				_CAMERA_WALL.cover(piece as MeshInstance3D, host, way)
 
 
 static func zone_for(scene: String) -> int:

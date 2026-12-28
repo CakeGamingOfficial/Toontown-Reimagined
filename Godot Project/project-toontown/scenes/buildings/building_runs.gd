@@ -7,6 +7,7 @@ extends Node
 
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
 ## getRideElevatorInterval is 4 seconds, then the doors take openTime.
 const RIDE_TIME := 6.0
@@ -370,6 +371,7 @@ func _after_floor(run: Dictionary) -> void:
 		## The reward card has finished. The toons run out, then the shop returns.
 		## In a Field Office they free the shopkeeper first.
 		var office := bool(run.get("cogdo", false))
+		run["saviors"] = _saviors(run)
 		run["state"] = "rescue" if office else "exit"
 		run["left"] = RESCUE_TIME if office else EXIT_TIME
 		run["cogs"] = []
@@ -383,11 +385,23 @@ func _after_floor(run: Dictionary) -> void:
 	_mark(run)
 
 
+## savedBy. The toons still standing when the last Cog fell get the credit for the
+## building, even if one leaves before the shop is back.
+func _saviors(run: Dictionary) -> Array:
+	var found: Array = []
+	for item: Variant in run.get("toons", []):
+		if item is Dictionary and int((item as Dictionary).get("hp", 0)) > 0:
+			var toon: Dictionary = item
+			found.append([ToonNet.avatar_of(int(toon.get("id", 0))), String(toon.get("name", "Toon"))])
+	return found
+
+
 ## animToToon. The suit tower gives the block back over TO_TOON_BLDG_TIME.
 func _begin_liberate(run: Dictionary) -> void:
 	var traffic := _traffic()
 	if traffic != null and traffic.has_method("begin_liberate"):
 		traffic.call("begin_liberate", int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("block", 0)))
+	_PLATOON.note(int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("block", 0)), int(run.get("floors", 1)), run.get("saviors", []))
 	run["state"] = "liberating"
 	run["left"] = LIBERATE_TIME
 	_mark(run)
