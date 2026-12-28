@@ -9,6 +9,8 @@ const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
 const _GAG_PAINT := preload("res://scenes/battle/gag_paint.gd")
+const _RAY := preload("res://scenes/battle/gag_ray.gdshader")
+const _WAVE := preload("res://scenes/battle/gag_wave.gdshader")
 const _TOON_MOVES := preload("res://scenes/battle/toon_moves.gd")
 const _SFX := "res://assets/audio/battle/"
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
@@ -4177,7 +4179,7 @@ func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float,
 				node = _make(String(spot["prop"]))
 			node.visible = false
 			if spot.has("color"):
-				_paint_clear(node, spot["color"])
+				_paint_clear(node, spot["color"], String(spot.get("on", "")) == "beam")
 			if spot.has("tint"):
 				(node.get_child(0) as Sprite3D).modulate = spot["tint"]
 			stage.append({"node": node, "spot": spot, "toon": host})
@@ -4186,27 +4188,11 @@ func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float,
 		fx["dark"] = _dark_room(fx, everyone)
 
 
-## One loop of red tape, a little loose, with an end sticking out.
+## One loop of red tape, a little loose, with its end showing.
 func _tape_band() -> Node3D:
-	var wrap := Node3D.new()
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paint.albedo_color = Color(0.86, 0.08, 0.1)
-	var band := MeshInstance3D.new()
-	var tube := CylinderMesh.new()
-	tube.top_radius = 1.0
-	tube.bottom_radius = 1.04
-	tube.height = 0.42
-	tube.cap_top = false
-	tube.cap_bottom = false
-	band.mesh = tube
-	band.material_override = paint
-	band.rotation_degrees = Vector3(6.0, randf_range(0.0, 360.0), 0.0)
-	wrap.add_child(band)
-	add_child(wrap)
-	wrap.set_meta("gag_owner", _make_owner)
-	_spawned.append(wrap)
+	var wrap := _make("tape-band")
+	for band: Node in wrap.get_children():
+		(band as Node3D).rotation_degrees = Vector3(6.0, randf_range(0.0, 360.0), 0.0)
 	return wrap
 
 
@@ -4240,12 +4226,10 @@ func _stage_card(file_name: String) -> Node3D:
 	return wrap
 
 
-func _paint_clear(node: Node3D, color: Color) -> void:
-	var paint := StandardMaterial3D.new()
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paint.albedo_color = color
+func _paint_clear(node: Node3D, color: Color, beam: bool) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = _RAY if beam else _WAVE
+	paint.set_shader_parameter("tint", color)
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		(child as MeshInstance3D).material_override = paint
 

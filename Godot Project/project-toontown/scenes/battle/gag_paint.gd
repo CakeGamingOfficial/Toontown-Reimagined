@@ -62,6 +62,10 @@ static func paint(kind: String) -> ShaderMaterial:
 			made.shader = _PAINT
 			made.set_shader_parameter("use_picture", 1.0)
 			made.set_shader_parameter("picture", load(_GAGS + "pictures.png"))
+		"print":
+			made.shader = _PAINT
+			made.set_shader_parameter("use_picture", 1.0)
+			made.set_shader_parameter("picture", load(_GAGS + "cog_pictures.png"))
 		_:
 			made.shader = _PAINT
 	_paints[kind] = made

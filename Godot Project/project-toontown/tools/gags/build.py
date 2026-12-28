@@ -1,18 +1,20 @@
-"""Makes every gag model.
+"""Makes every gag model, and the props the Cogs attack with.
 
     python tools/gags/build.py [names]
 
-Writes assets/battle/gags: a .glb for each gag, a .dat for the parts that bend and pictures.png.
+Writes assets/battle/gags: a .glb for each gag, a .dat for the parts that bend, pictures.png and cog_pictures.png.
 The old models in assets/battle/props give the joints, so the old motion still drives the new gags.
 Open the Godot editor afterwards so it imports the models again."""
 import zlib
-import old,pictures,gags
+import old,pictures,gags,cog_pictures,cog_props
 from shape import *
 OUT=os.path.join(old.PROPS,'..','gags')
 BEND={'feather':['feather'],'1dollar':['1dollar'],'5dollar':['1dollar'],'10dollar':['1dollar'],'fishing-pole':['fishing-pole'],'firehose':['firehose']}
 def tree(name):
     """the old model's nodes: name, matrix, kids"""
-    b=open(os.path.join(old.PROPS,name+'.glb'),'rb').read(); n,=struct.unpack_from('<I',b,12); j=json.loads(b[20:20+n]); N=j['nodes']; rows=[]
+    path=os.path.join(old.PROPS,name+'.glb')
+    if not os.path.exists(path): return [[name,None,[]]]     # new, with no old model to match
+    b=open(path,'rb').read(); n,=struct.unpack_from('<I',b,12); j=json.loads(b[20:20+n]); N=j['nodes']; rows=[]
     def walk(i):
         x=N[i]; k=len(rows); rows.append(None); kids=[walk(c) for c in x.get('children',[]) if N[c].get('name')!='node' or 'mesh' not in N[c]]; m=x.get('matrix')
         if m is None and any(q in x for q in('translation','rotation','scale')):
@@ -101,7 +103,8 @@ def build(name):
         return parts.setdefault(n,G())
     if name=='banana': write(os.path.join(OUT,name+'.glb'),[(n,None,m,k) for n,m,k in rows]); print('banana bends %d corners, %d bytes'%banana()); return
     f=gags.GAG[name]
-    if 'dollar' in name: f(N,name)
+    cog_props.TREE.clear(); cog_props.TREE.update({n:m for n,m,_ in rows if m})
+    if f.__code__.co_argcount>1: f(N,name)
     else: f(N)
     msg=''
     for n in BEND.get(name,[]): msg=' bends %d corners, %d bytes'%bend(name,parts.pop(n),walk)
@@ -109,5 +112,5 @@ def build(name):
     for n,m,k in rows: g=parts.get(n) if n not in done else None; done.add(n); out.append((n,g,m,k))
     print('%-16s %6d triangles%s'%(name,write(os.path.join(OUT,name+'.glb'),out),msg)); sys.stdout.flush()
 if __name__=='__main__':
-    os.makedirs(OUT,exist_ok=True); gags.SPOT.update(pictures.make(os.path.join(OUT,'pictures.png')))
+    os.makedirs(OUT,exist_ok=True); gags.SPOT.update(pictures.make(os.path.join(OUT,'pictures.png'))); cog_props.PRINT.update(cog_pictures.make(os.path.join(OUT,'cog_pictures.png')))
     for n in sys.argv[1:] or sorted(gags.GAG)+['banana']: build(n)

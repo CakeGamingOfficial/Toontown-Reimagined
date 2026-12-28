@@ -185,7 +185,7 @@ def write(path,nodes):
                 if m not in mats: mats.append(m)
                 V,I=weld(tris,smooth(tris)); total+=len(tris)
                 at={'POSITION':acc(b''.join(struct.pack('<3f',*v[0]) for v in V),34962,5126,len(V),'VEC3',min=[min(v[0][a] for v in V) for a in range(3)],max=[max(v[0][a] for v in V) for a in range(3)]),'NORMAL':acc(b''.join(struct.pack('<3f',*unit(v[1])) for v in V),34962,5126,len(V),'VEC3'),'COLOR_0':acc(b''.join(bytes(v[2]) for v in V),34962,5121,len(V),'VEC4',normalized=True)}
-                if m=='picture': at['TEXCOORD_0']=acc(b''.join(struct.pack('<2f',*v[3]) for v in V),34962,5126,len(V),'VEC2')
+                if m in('picture','print'): at['TEXCOORD_0']=acc(b''.join(struct.pack('<2f',*v[3]) for v in V),34962,5126,len(V),'VEC2')
                 pr.append({'attributes':at,'indices':acc(struct.pack('<%dI'%len(I),*I),34963,5125,len(I),'SCALAR'),'material':mats.index(m)})
             meshes.append({'name':name,'primitives':pr}); o['mesh']=len(meshes)-1
         out.append(o)
