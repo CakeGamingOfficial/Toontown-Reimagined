@@ -17,6 +17,8 @@ const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
 const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/mint_versions.gd")
+const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
 
 ## What the group reads when a room's helper button is pressed.
@@ -54,6 +56,29 @@ const _SILL_TOP := 0.75
 const _SILL_LONG := 2.2
 const _SILL_HALF := 6.8
 
+## How far past a stomper's edge it still catches a Toon, and how high it reaches.
+const _STOMP_EDGE := 0.5
+const _STOMP_TALL := 6.0
+## A sideways stomper keeps this much room between itself and a Toon.
+const _SHOVE := 0.8
+## The stompers beside the belt hang from it. The map left them on the ground under it.
+const _BELT_ROOM := "16"
+const _BELT_SIDE := Vector3(-1.63, 13.0, -13.98)
+## One plate of the belt.
+const _TREAD := 10.0
+## Feet this close to the top of a platform are standing on it.
+const _STAND := 0.4
+## A Toon has until the platform is this far down to hop off it.
+const _DIP := 1.5
+## The crate starts under the stomper. It can be pushed up to the ledge, and never into
+## a corner that nobody could push it out of.
+const _CRATE_START := Vector3(-3.73, 0.0, -3.0)
+const _CRATE_LOW := Vector3(-6.0, 0.0, -9.0)
+const _CRATE_HIGH := Vector3(7.8, 0.0, 9.0)
+const _CRATE_SPEED := 3.0
+## The mark that tells the group where the crate is, before its room.
+const _CRATE_MARK := "crate:"
+
 var _time := 0.0
 var _leaving := false
 var _hurt_until: Dictionary = {}
@@ -72,6 +97,8 @@ var _look := _LOOK.new()
 var _safe: Dictionary[String, bool] = {}
 var _filling: Array[Dictionary] = []
 var _motion: Dictionary = {}
+## What a second version changes, by room and then by hazard.
+var _changed: Dictionary[String, Dictionary] = {}
 
 
 static func place(host: Node) -> void:
@@ -104,7 +131,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _leaving:
 		return
-	_time += delta
+	# A slow moment while loading puts this clock behind. It catches up with the
+	# server's, and never runs backward.
+	var behind := wrapf(fposmod(ToonNet.now(), 3600.0) - fposmod(_time, 3600.0), -1800.0, 1800.0)
+	_time += maxf(delta + behind * (1.0 if behind > 0.5 else 0.1), 0.0)
 	var body := _body()
 	var busy := _busy()
 	_lava(body)
@@ -113,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	_move_platforms(body, delta, busy)
 	_move_mixers(body, delta, busy)
 	_fill(body, delta)
+	_roll_belts(delta)
+	_follow_crates(delta)
 	if body != null and not busy:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
@@ -309,18 +341,43 @@ func _read(host: Node) -> void:
 		var found: Dictionary = {}
 		_index(room, found)
 		var hazards: Dictionary = (info as Dictionary).get("hazards", {})
+		_changed[room_id] = _VERSIONS.changes(piece)
+		_VERSIONS.swap_barrels(piece, found)
+		if room_id == _BELT_ROOM:
+			_raise_stompers(room as Node3D, found, hazards.get("stompers", []))
 		var lists: Array = [_stompers, _gears, _barrels, _crates, _belts, _platforms]
 		var before := lists.map(func(list: Array) -> int: return list.size())
-		_take_stompers(found, hazards.get("stompers", []))
-		_take_gears(found, hazards.get("gears", []))
-		_take_named(found, hazards.get("barrels", []), _barrels, false)
-		_take_named(found, hazards.get("crates", []), _crates, true)
-		_take_named(found, hazards.get("belts", []), _belts, false)
-		_take_platforms(found, hazards.get("platforms", []))
+		_take_stompers(found, _fitted(hazards.get("stompers", []), room_id))
+		_take_gears(found, _fitted(hazards.get("gears", []), room_id))
+		_take_named(found, hazards.get("barrels", []), _barrels)
+		_take_crates(found, hazards.get("crates", []), room as Node3D)
+		_take_belts(found, _fitted(hazards.get("belts", []), room_id))
+		_take_platforms(found, _fitted(hazards.get("platforms", []), room_id))
 		for which: int in lists.size():
 			for row: Dictionary in (lists[which] as Array).slice(before[which]):
 				row["room"] = room_id
 	_take_cages()
+
+
+func _raise_stompers(room: Node3D, found: Dictionary, rows: Array) -> void:
+	for spec: Dictionary in rows:
+		var head := found.get(String(spec["name"])) as Node3D
+		var pivot := head.get_parent_node_3d().get_parent_node_3d() if head != null else null
+		if pivot == null:
+			continue
+		var place := room.global_transform.affine_inverse() * pivot.global_transform
+		if place.origin.y < 1.0:
+			pivot.global_transform = room.global_transform * Transform3D(Basis(Vector3.UP, PI), _BELT_SIDE) * place
+
+
+## A room's hazards, the way this version of the room has them.
+func _fitted(rows: Variant, room_id: String) -> Array[Dictionary]:
+	var fitted: Array[Dictionary] = []
+	if rows is Array:
+		for item: Variant in rows:
+			if item is Dictionary:
+				fitted.append((item as Dictionary).merged(_changed[room_id].get(String(item.get("name", "")), {}), true))
+	return fitted
 
 
 ## The barrels that a row of Cogs is guarding.
@@ -346,7 +403,12 @@ func _take_stompers(found: Dictionary, rows: Variant) -> void:
 		if head == null:
 			continue
 		var span := float(spec.get("range", 0.0))
+		var foot := _bounds(head)
+		foot.position -= head.global_position
 		_stompers.append({
+			"foot": foot,
+			# The ones that come out of a wall shove. The others fall.
+			"flat": absf(head.global_basis.y.normalized().y) < 0.5,
 			"id": String(spec.get("name", "")),
 			"head": head,
 			"x": head.position.x,
@@ -358,7 +420,6 @@ func _take_stompers(found: Dictionary, rows: Variant) -> void:
 			"damage": int(spec.get("damage", 3)),
 			"last": 0.0,
 			"voice": _stomp_voice(head, span),
-			"aim": _named(head, "head"),
 		})
 
 
@@ -385,10 +446,11 @@ func _take_gears(found: Dictionary, rows: Variant) -> void:
 			"mesh": mesh,
 			"speed": speed,
 			"wheel": not upright,
+			"space": _bounds(mesh),
 		})
 
 
-func _take_named(found: Dictionary, rows: Variant, into: Array[Dictionary], crates: bool) -> void:
+func _take_named(found: Dictionary, rows: Variant, into: Array[Dictionary]) -> void:
 	if not (rows is Array):
 		return
 	for item in rows:
@@ -400,13 +462,77 @@ func _take_named(found: Dictionary, rows: Variant, into: Array[Dictionary], crat
 			continue
 		var row := spec.duplicate()
 		row["root"] = root
-		if crates:
-			row["home"] = root.global_position
-		elif String(spec.get("name", "")).begins_with("barrel-"):
+		if String(spec.get("name", "")).begins_with("barrel-"):
 			var track := _LABEL.track_for(int(spec.get("id", 0)), spec.get("track", "random"))
 			row["track"] = track
 			_LABEL.dress(root, String(spec.get("kind", "")), track, int(spec.get("level", 0)))
 		into.append(row)
+
+
+func _take_crates(found: Dictionary, rows: Variant, room: Node3D) -> void:
+	_take_named(found, rows, _crates)
+	for item: Dictionary in _crates:
+		if item.has("within"):
+			continue
+		var root: Node3D = item["root"]
+		item["within"] = room
+		root.global_position = room.global_transform * _CRATE_START
+		# Its shadow is wider than it is.
+		var space := AABB()
+		for child: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh := child as MeshInstance3D
+			var paint := mesh.get_active_material(0) as BaseMaterial3D
+			if paint == null or paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				var box := (root.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()).abs()
+				space = box if space.size == Vector3.ZERO else space.merge(box)
+		item["solid"] = _box(root, space)
+		item["half"] = (root.global_transform * space).abs().size * 0.5
+		item["pushed"] = -10.0
+		item["sent"] = root.position
+		item["mine"] = false
+
+
+func _take_belts(found: Dictionary, rows: Variant) -> void:
+	_take_named(found, rows, _belts)
+	for item: Dictionary in _belts:
+		if not item.has("treads"):
+			item["treads"] = _lay_belt(item["root"], float(item.get("length", 10.0)))
+			item["moved"] = 0.0
+
+
+## The map has one plate. The belt is as many as it takes, one after the other.
+func _lay_belt(root: Node3D, length: float) -> Array[Node3D]:
+	var treads: Array[Node3D] = []
+	for child: Node in root.get_children():
+		if child is Node3D:
+			treads.append(child as Node3D)
+			break
+	if treads.is_empty() or length <= 0.0:
+		return []
+	var top := (root.global_transform.affine_inverse() * _bounds(treads[0])).abs().end.z
+	var count := maxi(roundi(length / _TREAD), 1)
+	for index: int in count - 1:
+		var copy := treads[0].duplicate() as Node3D
+		root.add_child(copy)
+		treads.append(copy)
+	for index: int in count:
+		treads[index].position.y = length * index / count
+	_box(root, AABB(Vector3(_TREAD * -0.5, _TREAD * -0.5, top - 1.0), Vector3(_TREAD, length + _TREAD, 1.0)))
+	return treads
+
+
+func _box(root: Node3D, space: AABB) -> StaticBody3D:
+	var box := BoxShape3D.new()
+	box.size = space.size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	var solid := StaticBody3D.new()
+	solid.name = "Solid"
+	solid.collision_mask = 0
+	solid.position = space.get_center()
+	solid.add_child(shape)
+	root.add_child(solid)
+	return solid
 
 
 func _take_platforms(found: Dictionary, rows: Variant) -> void:
@@ -419,8 +545,11 @@ func _take_platforms(found: Dictionary, rows: Variant) -> void:
 		var root := found.get(String(spec.get("name", ""))) as Node3D
 		if root == null:
 			continue
+		var space := (root.global_transform.affine_inverse() * _bounds(root)).abs()
+		_box(root, AABB(space.position + Vector3(0.0, 0.0, space.size.z - 1.0), Vector3(space.size.x, space.size.y, 1.0)))
 		_platforms.append({
 			"root": root,
+			"space": space,
 			"z": root.position.z,
 			"drop": float(spec.get("drop", 1.0)),
 			"sink": maxf(float(spec.get("sink", 1.0)), 0.1),
@@ -456,6 +585,8 @@ func _goons_from(host: Node) -> void:
 		var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
 		var goon_id := int(spec.get("id", 0))
 		var points := _route(root.global_position, yaw, goon_id)
+		if spec.has("route"):
+			points = PackedVector3Array(spec["route"] as Array)
 		if not points.is_empty():
 			root.global_position = points[0]
 		_goons.append({
@@ -463,7 +594,7 @@ func _goons_from(host: Node) -> void:
 			"root": root,
 			"mesh": mesh,
 			"basis": root.global_transform.basis,
-			"room": str(_room_at(root.global_position)),
+			"room": str(int(spec["in"])) if spec.has("in") else str(_room_at(root.global_position)),
 			"forward": forward,
 			"home": forward,
 			"speed": float(spec.get("speed", 4.0)),
@@ -496,18 +627,42 @@ func _move_stompers(body: Node3D, delta: float, busy: bool) -> void:
 		head.position = Vector3(float(item["x"]), y, float(item["z"]))
 		var last := float(item["last"])
 		item["last"] = t
+		if bool(item["flat"]):
+			if body != null and not busy:
+				_shove(item, head, body)
 		if not _slammed(int(item["motion"]), last, t):
 			continue
 		var voice: AudioStreamPlayer3D = item["voice"]
 		if voice != null:
 			voice.play()
-		var aim: Node3D = item["aim"]
-		var where := head.global_position if aim == null else aim.global_position
-		_crush_goons(where)
+		if bool(item["flat"]):
+			continue
+		var foot: AABB = item["foot"]
+		var low := head.global_position + foot.position
+		_crush_goons(low + Vector3(foot.size.x, 0.0, foot.size.z) * 0.5)
 		if busy or body == null:
 			continue
-		if body.global_position.distance_to(where) <= 3.0:
+		var from := body.global_position - low
+		if from.x > -_STOMP_EDGE and from.x < foot.size.x + _STOMP_EDGE and from.z > -_STOMP_EDGE and from.z < foot.size.z + _STOMP_EDGE and from.y > -1.2 and from.y < _STOMP_TALL:
 			_hurt(int(item["damage"]), String(item["id"]))
+
+
+## A stomper that comes out of the wall pushes a Toon along in front of it.
+func _shove(item: Dictionary, head: Node3D, body: Node3D) -> void:
+	var foot: AABB = item["foot"]
+	var space := AABB(head.global_position + foot.position, foot.size)
+	var way := head.global_basis.y.normalized().round()
+	if body.global_position.y < space.position.y - 1.0 or body.global_position.y > space.end.y:
+		return
+	var side := Vector3(way.z, 0.0, -way.x).abs()
+	var across := (body.global_position - space.get_center()).dot(side)
+	if absf(across) > space.size.dot(side) * 0.5 + _STOMP_EDGE:
+		return
+	var front := space.get_center().dot(way) + absf(space.size.dot(way)) * 0.5
+	var gap := body.global_position.dot(way) - front
+	# Behind its face there is nothing to push.
+	if gap < _SHOVE and gap > -2.0:
+		body.global_position += way * (_SHOVE - gap)
 
 
 func _stomp_y(motion: int, t: float, span: float) -> float:
@@ -539,29 +694,35 @@ func _stomp_y(motion: int, t: float, span: float) -> float:
 	return sin(t * PI) * -span
 
 
+## Every one of them is all the way down when its round starts over. That is when
+## DistributedStomper sends sendStompToon.
 func _slammed(motion: int, last: float, t: float) -> bool:
-	var mark := 0.5
-	if motion == 3:
-		mark = 0.95
-	elif motion == 4:
-		mark = 0.85
-	elif motion == 5:
-		return false
-	if last < mark and t >= mark:
-		return true
-	return t < last and (last < mark or t >= mark)
+	return motion != 5 and t < last
 
 
-func _spin_gears(delta: float, body: Node3D, busy: bool) -> void:
+func _spin_gears(delta: float, body: CharacterBody3D, busy: bool) -> void:
 	for item in _gears:
 		var mesh: Node3D = item["mesh"]
 		if mesh == null or bool(item.get("off", false)):
 			continue
 		mesh.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(item["speed"])) * delta)
-		if busy or body == null or not bool(item["wheel"]):
+		if busy or body == null:
+			continue
+		if not bool(item["wheel"]):
+			_turn_with(item, mesh, body, delta)
 			continue
 		if body.global_position.distance_to(mesh.global_position) <= 1.8:
 			_hurt(3, String(item["id"]))
+
+
+## A gear lying flat takes a Toon standing on it round with it.
+func _turn_with(item: Dictionary, mesh: Node3D, body: CharacterBody3D, delta: float) -> void:
+	var space: AABB = item["space"]
+	var from := body.global_position - mesh.global_position
+	if not body.is_on_floor() or absf(body.global_position.y - space.end.y) > _STAND or Vector2(from.x, from.z).length() > space.size.x * 0.5:
+		return
+	var turn := deg_to_rad(float(item["speed"])) * delta * signf(mesh.global_basis.z.y)
+	body.global_position = mesh.global_position + from.rotated(Vector3.UP, turn)
 
 
 func _move_platforms(body: Node3D, delta: float, busy: bool) -> void:
@@ -571,15 +732,14 @@ func _move_platforms(body: Node3D, delta: float, busy: bool) -> void:
 			continue
 		var stood := false
 		if body != null and not busy:
-			var local := root.to_local(body.global_position)
-			stood = absf(local.x) < 4.0 and absf(local.y) < 4.0 and local.z > -1.0 and local.z < 5.0
+			stood = _stands_on(item, body.global_position)
 		if bool(item.get("off", false)):
 			item["mode"] = "up"
 			var was := root.global_position
 			item["along"] = 0.0 if bool(item["quiet"]) else move_toward(float(item["along"]), 0.0, delta / float(item["rise"]))
 			root.position.z = float(item["z"]) - float(item["drop"]) * float(item["along"])
 			if stood:
-				body.global_position += root.global_position - was
+				_carry(body, root.global_position - was)
 			continue
 		var mode := String(item["mode"])
 		var age := float(item["age"]) + delta
@@ -607,7 +767,45 @@ func _move_platforms(body: Node3D, delta: float, busy: bool) -> void:
 		item["along"] = along
 		root.position.z = float(item["z"]) - float(item["drop"]) * along
 		if stood:
-			body.global_position += root.global_position - before
+			_carry(body, root.global_position - before)
+
+
+func _is_over(platform: Dictionary, feet: Vector3) -> bool:
+	var space: AABB = platform["space"]
+	var local := (platform["root"] as Node3D).to_local(feet)
+	return local.x > space.position.x and local.x < space.end.x and local.y > space.position.y and local.y < space.end.y
+
+
+func _stands_on(platform: Dictionary, feet: Vector3) -> bool:
+	var local := (platform["root"] as Node3D).to_local(feet)
+	return _is_over(platform, feet) and absf(local.z - (platform["space"] as AABB).end.z) < _STAND
+
+
+## A sinking platform leaves a Toon on the lava. It does not pull them under.
+func _carry(body: Node3D, step: Vector3) -> void:
+	if step.y < 0.0:
+		var hit := body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP, body.global_position + step, 1, _platform_solids()))
+		if not hit.is_empty():
+			return
+	body.global_position += step
+
+
+func _platform_solids() -> Array[RID]:
+	var solids: Array[RID] = []
+	for item: Dictionary in _platforms:
+		solids.append(((item["root"] as Node3D).get_node("Solid") as StaticBody3D).get_rid())
+	return solids
+
+
+func _roll_belts(delta: float) -> void:
+	for item: Dictionary in _belts:
+		var treads: Array[Node3D] = item["treads"]
+		if treads.is_empty() or bool(item.get("off", false)):
+			continue
+		var length := float(item["length"])
+		item["moved"] = fposmod(float(item["moved"]) + float(item["speed"]) * delta, length)
+		for index: int in treads.size():
+			treads[index].position.y = fposmod(float(item["moved"]) + length * index / treads.size(), length)
 
 
 func _ride_belts(body: CharacterBody3D, delta: float) -> void:
@@ -616,14 +814,9 @@ func _ride_belts(body: CharacterBody3D, delta: float) -> void:
 		if root == null or bool(item.get("off", false)):
 			continue
 		var local := root.to_local(body.global_position)
-		var half := float(item.get("length", 10.0)) * 0.5
-		var dir := Vector3.ZERO
-		if absf(local.y) < half and absf(local.x) < 4.0 and absf(local.z) < 5.0:
-			dir = root.global_transform.basis.y
-		elif absf(local.x) < half and absf(local.y) < 4.0 and absf(local.z) < 5.0:
-			dir = root.global_transform.basis.x
-		if dir == Vector3.ZERO:
+		if not body.is_on_floor() or absf(local.x) > _TREAD * 0.5 or local.y < 0.0 or local.y > float(item["length"]) or absf(local.z) > 1.5:
 			continue
+		var dir := root.global_transform.basis.y
 		dir.y = 0.0
 		if dir.length_squared() < 0.0001:
 			continue
@@ -635,19 +828,45 @@ func _push_crates(body: CharacterBody3D, delta: float) -> void:
 		var root: Node3D = item["root"]
 		if root == null:
 			continue
-		var home: Vector3 = item["home"]
+		# Walking into one side pushes it straight away from the Toon.
 		var away := body.global_position - root.global_position
-		away.y = 0.0
-		if away.length() > 1.6 or away.length() < 0.05:
+		var half: Vector3 = item["half"]
+		if not body.is_on_wall() or away.y > half.y * 1.5 or away.y < -1.0:
 			continue
-		var step := -away.normalized() * 2.5 * delta
-		var next := root.global_position + step
-		next.y = root.global_position.y
-		var moved := next - home
-		moved.y = 0.0
-		if moved.length() > 8.0:
+		var side := Vector3.ZERO
+		if absf(away.x) < half.x + 1.5 and absf(away.z) < half.z:
+			side = Vector3(signf(away.x), 0.0, 0.0)
+		elif absf(away.z) < half.z + 1.5 and absf(away.x) < half.x:
+			side = Vector3(0.0, 0.0, signf(away.z))
+		if side == Vector3.ZERO or body.get_wall_normal().dot(side) < 0.7:
 			continue
-		root.global_position = next
+		var room: Node3D = item["within"]
+		var next := room.to_local(root.global_position - side * _CRATE_SPEED * delta).clamp(_CRATE_LOW, _CRATE_HIGH)
+		root.global_position = room.to_global(next)
+		item["pushed"] = _time
+		item["mine"] = true
+
+
+## Everyone in the group sees the crate where it was last pushed to.
+func _follow_crates(delta: float) -> void:
+	for item: Dictionary in _crates:
+		var root: Node3D = item["root"]
+		var room: Node3D = item["within"]
+		var key := _CRATE_MARK + String(item["room"])
+		var spot := room.to_local(root.global_position)
+		var since := _time - float(item["pushed"])
+		if bool(item["mine"]):
+			if _time - float(item.get("told", -10.0)) >= 0.2:
+				item["told"] = _time
+				_TRIPS.mark(key, [spot.x, spot.z])
+				item["mine"] = since < 0.2
+			continue
+		if since < 1.0:
+			continue
+		var told: Variant = _TRIPS.marks().get(key)
+		if told is Array and (told as Array).size() == 2:
+			var goal := Vector3(float(told[0]), 0.0, float(told[1])).clamp(_CRATE_LOW, _CRATE_HIGH)
+			root.global_position = room.to_global(spot.move_toward(goal, _CRATE_SPEED * 2.0 * delta))
 
 
 func _grab_barrels(body: CharacterBody3D) -> void:
@@ -851,8 +1070,9 @@ func _mixers_from(host: Node) -> void:
 		for item in rows:
 			if not (item is Dictionary):
 				continue
-			var spec: Dictionary = item
-			var model := _find_named(child, "mixer-%d" % int(spec.get("id", 0)))
+			var called := "mixer-%d" % int((item as Dictionary).get("id", 0))
+			var spec: Dictionary = (item as Dictionary).merged((_changed.get(room_id, {}) as Dictionary).get(called, {}), true)
+			var model := _find_named(child, called)
 			if model == null:
 				continue
 			var offset: Array = spec.get("offset", [])
@@ -1000,8 +1220,12 @@ func _crush_goons(where: Vector3) -> void:
 
 
 func _lava(body: CharacterBody3D) -> void:
-	if body == null or not _on_ouch(body.global_position):
+	# Jumping over it does not burn. Landing in it does.
+	if body == null or not body.is_on_floor() or not _on_ouch(body.global_position):
 		return
+	for item: Dictionary in _platforms:
+		if _is_over(item, body.global_position) and (String(item["mode"]) == "up" or (String(item["mode"]) == "sink" and float(item["drop"]) * float(item["along"]) < _DIP)):
+			return
 	# startOuch repeats every 2 seconds. b_setOuch does nothing while stunToon
 	# is playing, and that track runs 3.5 seconds, so the next hit lands at 4.
 	_hurt(8, "ouch", 4.0, true)

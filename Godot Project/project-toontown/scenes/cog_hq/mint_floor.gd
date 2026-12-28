@@ -207,25 +207,23 @@ func _collide(node: Node) -> void:
 		_collide(child)
 
 
-## MintGear2 is the toothed body. MintGearFloor is the paper skin on its top.
+## MintGear2 is the toothed body, and it is open at the top. MintGearFloor is the
+## paper skin that closes it, so both of them have to be solid.
 func _gear_solid(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
 		if mesh.visible and mesh.mesh != null and not _cutout(mesh):
-			var size := mesh.get_aabb().size
-			var thin := minf(size.x, minf(size.y, size.z))
-			if thin > 0.02:
-				var shape := mesh.mesh.create_trimesh_shape()
-				if shape is ConcavePolygonShape3D:
-					(shape as ConcavePolygonShape3D).backface_collision = true
-					var body := StaticBody3D.new()
-					body.name = String(mesh.name) + "Solid"
-					body.collision_layer = 1
-					body.collision_mask = 0
-					var col := CollisionShape3D.new()
-					col.shape = shape
-					body.add_child(col)
-					mesh.add_child(body)
+			var shape := mesh.mesh.create_trimesh_shape()
+			if shape is ConcavePolygonShape3D:
+				(shape as ConcavePolygonShape3D).backface_collision = true
+				var body := StaticBody3D.new()
+				body.name = String(mesh.name) + "Solid"
+				body.collision_layer = 1
+				body.collision_mask = 0
+				var col := CollisionShape3D.new()
+				col.shape = shape
+				body.add_child(col)
+				mesh.add_child(body)
 	for child in node.get_children():
 		_gear_solid(child)
 

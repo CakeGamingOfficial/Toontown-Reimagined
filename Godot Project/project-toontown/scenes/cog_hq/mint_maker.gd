@@ -8,6 +8,7 @@ extends RefCounted
 ## mint_parts.json comes from Claude outputs/facility-overhaul/tools/mint_parts.py.txt.
 
 const _REDESIGN := preload("res://scenes/cog_hq/mint_redesign.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/mint_versions.gd")
 const _PARTS := "res://assets/cog_hq/mint_parts.json"
 
 ## Floors 0 to 19 are the originals. Every number from here up is a made one.
@@ -72,6 +73,7 @@ static func make(mint: int, floor_num: int) -> Dictionary:
 		if not pieces.is_empty():
 			var made := _furnish(pieces)
 			_REDESIGN.set_levels(mint, floor_num, made["cogs"])
+			_VERSIONS.choose(mint, floor_num, made)
 			return made
 	return {}
 
@@ -233,6 +235,8 @@ static func _furnish(placed: Array[Dictionary], redesigned: bool = true) -> Dict
 				thing["yaw"] = wrapf(float(spec["yaw"]) + turned, -180.0, 180.0)
 				if what != "goons":
 					thing["room"] = index / 2
+				else:
+					thing["in"] = int(id)
 				(floor[what] as Array).append(thing)
 	return floor
 

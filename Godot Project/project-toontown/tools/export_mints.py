@@ -190,7 +190,7 @@ def xform_of(mat: Mat4) -> dict:
 
 def make_holders(model: NodePath, entities: dict) -> dict[int, NodePath]:
     holders = {0: model}
-    pending = [int(key) for key, spec in entities.items() if spec.get("type") == "nodepath"]
+    pending = [int(key) for key, spec in entities.items() if spec.get("type") in ("nodepath", "path", "conveyorBelt")]
     guard = 0
     while pending and guard < 20:
         guard += 1
