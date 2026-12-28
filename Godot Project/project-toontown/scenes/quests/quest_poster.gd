@@ -5,19 +5,7 @@ extends Control
 ## headline. The words and pictures keep the places they had on the original scroll.
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
-const _TROLLEY := preload("res://assets/gui/tutorial/book/trolley.png")
-const _COG := preload("res://assets/gui/tutorial/book/cog_icon.png")
-## RecoverItemQuest uses the stickerbook package, scaled to 0.12 inside the 0.15 frame.
-const _PACKAGE := preload("res://assets/gui/tutorial/book/package.png")
-const _FRIENDS := preload("res://assets/gui/friends/FriendsBox_Closed.png")
-const _CLARA := preload("res://assets/gui/quests/clarabelleCow.png")
-const _BUILDING := preload("res://assets/gui/quests/COG_building.png")
-const _FACTORY := preload("res://assets/gui/quests/factoryIcon2.png")
-const _MINT := preload("res://assets/gui/quests/CashBotMint.png")
-const _ARM := preload("res://assets/gui/quests/CogArmIcon2.png")
-const _SKELE := preload("res://assets/gui/quests/skelecog5.png")
-const _VP := preload("res://assets/gui/quests/BossHead3Icon.png")
-const _CFO := preload("res://assets/gui/quests/CashBotBossHeadIcon.png")
+const _ICONS := preload("res://scenes/quests/task_icons.gd")
 const _TRACK_ICON: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
 	preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png"),
@@ -27,26 +15,16 @@ const _TRACK_ICON: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_squirt_flower.png"),
 	preload("res://assets/gui/tutorial/gags/inventory_flower_pot.png"),
 ]
-const _CORP := preload("res://assets/gui/cogs/CorpIcon.png")
-const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
-const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
-const _SALES := preload("res://assets/gui/cogs/SalesIcon.png")
-const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 ## QuestPoster colors the picture square. Cog tasks are blue, the trolley is light blue.
-const _BLUE := Color(0.45, 0.45, 0.8)
-const _LIGHT_BLUE := Color(0.42, 0.671, 1.0)
-const _GREEN := Color(0.45, 0.8, 0.45)
-const _BROWN := Color(0.52, 0.42, 0.22)
-## Suit.medallionColors. A department picture is the cog icon tinted with these.
-const _CORP_TINT := Color(0.863, 0.776, 0.769)
-const _SALES_TINT := Color(0.843, 0.745, 0.745)
-const _LEGAL_TINT := Color(0.749, 0.776, 0.824)
-const _MONEY_TINT := Color(0.749, 0.769, 0.749)
-const _BEAN := preload("res://assets/gui/quests/jellybean.png")
+const _BLUE := Color(0.34, 0.45, 0.98)
+const _LIGHT_BLUE := Color(0.25, 0.68, 1.0)
+const _GREEN := Color(0.35, 0.8, 0.4)
+const _BROWN := Color(0.86, 0.56, 0.26)
+const _BEAN := preload("res://assets/gui/quests/icons/bean.png")
 const _SHOPS := "res://assets/interiors/shops/shops.json"
 const _DONE := Color(0.25, 0.75, 0.35)
 const _INK := Color(0.16, 0.12, 0.3)
-const _REWARD := Color(0.72, 0.16, 0.2)
+const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 
 var _card: Control
 var _headline: Label
@@ -56,7 +34,6 @@ var _bar: Panel
 var _progress := ""
 var _bar_on := false
 var _bar_value := 0.0
-var _reward: Label
 var _quest_id: Label
 var _reward_text := ""
 var _choosing := false
@@ -138,6 +115,8 @@ func _init() -> void:
 	_right_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_right_icon.mouse_filter = MOUSE_FILTER_IGNORE
 	_right_icon.visible = false
+	for picture: TextureRect in [_icon, _right_icon]:
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_right_icon)
 	_return = _label()
 	_left_name = _label()
@@ -174,10 +153,6 @@ func _init() -> void:
 	_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_bar.draw.connect(_draw_bar)
 	add_child(_bar)
-	_reward = _label()
-	_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_reward.visible = false
 	_bean = TextureRect.new()
 	_bean.texture = _BEAN
 	_bean.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -233,10 +208,6 @@ func layout(card: Vector2) -> void:
 		_place_sign(_headline, 0.23, 0.05, card)
 		_place_line(_caption, 0.0, 0.015, _info_scale(), card, 13.0)
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
-	# The reward stays on the scroll, at the choice-card height, so the journal
-	# does not have to grow the card before the line can be read.
-	_place_reward(card)
-	_reward.visible = not _reward_text.is_empty()
 	_place_bar(card)
 	_headline.self_modulate = Color.TRANSPARENT
 	_tracking.self_modulate = Color.TRANSPARENT
@@ -276,6 +247,11 @@ func _tint() -> Color:
 	return Color(0.7, 0.42, 0.85)
 
 
+## The picture and the color, for the small card this poster pops up from.
+func small_look() -> Dictionary:
+	return {"picture": _icon.texture if _icon.visible else null, "fit": _icon_fit, "ink": _icon.modulate, "ring": _frame.modulate, "tint": _tint()}
+
+
 func _draw_card() -> void:
 	var tall := size.y
 	if tall < 20.0:
@@ -301,15 +277,13 @@ func _draw_card() -> void:
 		_ART.write(_card, "Tracking", tag.get_center(), int(tall * 0.066), tag.size.x * 0.86, _INK)
 	for frame: TextureRect in [_frame, _right_frame]:
 		if frame.visible:
-			_ART.medal(_card, frame.position + frame.size * 0.5, tall * 0.135, frame.modulate.lightened(0.45))
+			_ART.medal(_card, frame.position + frame.size * 0.5, tall * 0.135, frame.modulate.lightened(0.4), null, 0.0)
 	if _bean.visible:
 		var cup := Rect2(size.x * 0.84, tall * 0.195, size.x * 0.12, tall * 0.23)
 		_ART.blob(_card, cup.grow(1.5), tall * 0.05, tint, tint.darkened(0.2))
 		_ART.blob(_card, cup, tall * 0.045, Color.WHITE, _ART.PAPER)
-	if _reward.visible:
-		var rows := float(_reward_rows())
-		var strip := Rect2(size.x * 0.045, _reward.position.y - tall * 0.012, size.x * 0.91, _reward.size.y / 2.4 * rows + tall * 0.02)
-		_ART.blob(_card, strip, tall * 0.035, _ART.GOLD.lightened(0.7), _ART.GOLD.lightened(0.45))
+	if not _reward_text.is_empty():
+		_RIBBON.draw(_card, Rect2(size.x * 0.13, tall * 0.825, size.x * 0.75, tall * 0.115), _reward_text, _reward_text.trim_prefix("Reward: "))
 
 
 signal track_pressed(quest_id: int)
@@ -380,7 +354,6 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_quest_id.text = str(quest_id) if quest_id > 0 else ""
 	_quest_id.visible = quest_id > 0
 	_reward_text = String(task.get("reward_line", ""))
-	_reward.text = _reward_text
 	var beans := int(task.get("bonus_beans", 0))
 	_beans.text = str(beans)
 	_beans.visible = beans > 0
@@ -452,13 +425,13 @@ func _show_activity(task: Dictionary) -> void:
 	elif kind == "trolley":
 		_frame.modulate = _LIGHT_BLUE
 		_icon_fit = 0.13 / 0.15
-		_icon.texture = _TROLLEY
+		_icon.texture = _ICONS.of(task)
 	elif kind == "recover":
 		# RecoverItemQuest puts the package on the left. The holder is the
 		# cog, the department, or nothing when the holder is a fish.
 		_frame.modulate = _GREEN
 		_icon_fit = 0.12 / 0.15
-		_icon.texture = _PACKAGE
+		_icon.texture = _ICONS.PACKAGE
 		_icon.visible = true
 		if not _complete:
 			_show_recover_holder(task)
@@ -468,12 +441,12 @@ func _show_activity(task: Dictionary) -> void:
 		_show_visit(int(task.get("npc", 0)))
 	elif kind == "friend":
 		_frame.modulate = _BROWN
-		_icon_fit = 0.7
-		_icon.texture = _FRIENDS
+		_icon_fit = 0.13 / 0.15
+		_icon.texture = _ICONS.of(task)
 	elif kind == "phone":
 		_frame.modulate = _LIGHT_BLUE
 		_icon_fit = 0.12 / 0.15
-		_icon.texture = _CLARA
+		_icon.texture = _ICONS.of(task)
 	elif kind == "track":
 		# TrackChoiceQuest shows the two offered gag icons with "or" between them.
 		_frame.modulate = _GREEN
@@ -501,12 +474,12 @@ func _show_activity(task: Dictionary) -> void:
 	elif kind == "building":
 		_frame.modulate = _BLUE
 		_icon_fit = 0.13 / 0.15
-		_icon.texture = _BUILDING
+		_icon.texture = _ICONS.of(task)
 	elif kind == "rescue":
 		_frame.modulate = _BLUE
 		_icon_fit = 0.13 / 0.15
 		_show_portrait(_npc_style(2001))
-	elif not _show_later(kind):
+	elif not _show_later(task):
 		_frame.visible = false
 		_icon.visible = false
 	if size.x > 1.0:
@@ -532,8 +505,8 @@ func _show_cog_icon(code: String, dept: String, on_right: bool) -> void:
 		_show_head(code, on_right)
 		return
 	if dept != "":
-		icon.texture = _dept_icon(dept)
-		icon.modulate = _dept_tint(dept)
+		icon.texture = _ICONS.dept(dept)
+		icon.modulate = Color.WHITE
 		icon.visible = true
 		frame.visible = true
 		if on_right:
@@ -541,7 +514,7 @@ func _show_cog_icon(code: String, dept: String, on_right: bool) -> void:
 		else:
 			_icon_fit = 0.13 / 0.15
 		return
-	icon.texture = _COG
+	icon.texture = _ICONS.COG
 	icon.modulate = Color.WHITE
 	icon.visible = true
 	frame.visible = true
@@ -590,60 +563,21 @@ func _show_visit(npc_id: int) -> void:
 	_show_portrait(style)
 
 
-func _show_later(kind: String) -> bool:
-	var picture: Texture2D = null
-	var tint := _BLUE
-	var fit := 0.13 / 0.15
-	if kind == "factory":
-		picture = _FACTORY
-	elif kind == "mint":
-		picture = _MINT
-	elif kind == "cogpart":
-		picture = _ARM
-		tint = _GREEN
-	elif kind == "skelecog" or kind == "foreman" or kind == "supervisor":
-		picture = _SKELE
-	elif kind == "vp":
-		picture = _VP
-	elif kind == "cfo":
-		picture = _CFO
-	elif kind == "mailbox" or kind == "deliver":
-		picture = _PACKAGE
-		tint = _LIGHT_BLUE
-		fit = 0.12 / 0.15
-	else:
+func _show_later(task: Dictionary) -> bool:
+	var picture: Texture2D = _ICONS.of(task)
+	if picture == null:
 		return false
-	_frame.modulate = tint
-	_icon_fit = fit
+	match String(task.get("kind", "")):
+		"cogpart":
+			_frame.modulate = _GREEN
+		"mailbox", "deliver":
+			_frame.modulate = _LIGHT_BLUE
+		_:
+			_frame.modulate = _BLUE
+	_icon_fit = 0.13 / 0.15
 	_icon.texture = picture
 	_icon.visible = true
 	return true
-
-
-func _dept_icon(dept: String) -> Texture2D:
-	if dept == "c":
-		return _CORP
-	if dept == "s":
-		return _SALES
-	if dept == "l":
-		return _LEGAL
-	if dept == "m":
-		return _MONEY
-	if dept == "p":
-		return _PROTO
-	return _COG
-
-
-func _dept_tint(dept: String) -> Color:
-	if dept == "c":
-		return _CORP_TINT
-	if dept == "s":
-		return _SALES_TINT
-	if dept == "l":
-		return _LEGAL_TINT
-	if dept == "m":
-		return _MONEY_TINT
-	return Color.WHITE
 
 
 func _show_head(code: String, on_right := false) -> void:
@@ -979,16 +913,6 @@ func _caption_wraps() -> bool:
 	return _caption.visible and _caption.text != "" and ToonGui.font().get_string_size(_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _caption.size.x
 
 
-## A reward that needs two lines starts higher.
-func _reward_z() -> float:
-	return -0.202 if _reward_rows() > 1 else -0.236
-
-
-func _reward_rows() -> int:
-	var px := maxi(int(size.y * 0.0425 / 0.58), 8)
-	return 2 if ToonGui.font().get_string_size(_reward.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x * 0.87 else 1
-
-
 ## QuestPoster.questProgress sits at z -0.195. The journal keeps the reward on
 ## the scroll, so a counted task lifts the bar just above that line.
 func _place_bar(card: Vector2) -> void:
@@ -997,10 +921,8 @@ func _place_bar(card: Vector2) -> void:
 		return
 	var bar_size := Vector2(card.x * 0.6, card.y * 0.085)
 	var center_y := card.y * ((0.29 + 0.195) / 0.58)
-	if _reward.visible:
-		var reward_px := maxi(int(card.y * 0.0425 / 0.58), 8)
-		var reward_top := card.y * ((0.29 - _reward_z()) / 0.58) - float(reward_px)
-		center_y = reward_top - card.y * 0.012 - bar_size.y * 0.5
+	if not _reward_text.is_empty():
+		center_y = card.y * 0.805 - bar_size.y * 0.5
 	var center := Vector2(card.x * 0.5, center_y)
 	_bar.position = center - bar_size * 0.5
 	_bar.size = bar_size
@@ -1115,21 +1037,6 @@ func _place_tracking(card: Vector2) -> void:
 	var height := float(px) * 1.3
 	_tracking.position = Vector2(card.x - width - card.x * (14.0 / 230.0), card.y * (20.0 / 180.0))
 	_tracking.size = Vector2(width, height)
-
-
-## rewardText is left aligned at x -0.36. z is the first line's baseline, so the
-## words sit above it and a wrapped second line continues down the scroll.
-func _place_reward(card: Vector2) -> void:
-	var z := _reward_z()
-	var px := maxi(int(card.y * 0.0425 / 0.58), 8)
-	ToonGui.style_label(_reward, _REWARD, px, Color(0, 0, 0, 0), 0)
-	var metrics := _font_metrics(_reward.get_theme_font("font"), px)
-	var width := card.x * 0.87
-	var left := card.x * 0.07
-	var baseline := card.y * ((0.29 - z) / 0.58)
-	_reward.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_reward.position = Vector2(left, baseline - metrics.x)
-	_reward.size = Vector2(width, metrics.y * 2.4)
 
 
 func _place_sign(label: Label, z: float, text_scale: float, card: Vector2) -> void:

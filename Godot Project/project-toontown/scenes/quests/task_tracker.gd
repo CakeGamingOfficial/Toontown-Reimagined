@@ -20,7 +20,7 @@ const _ARROW_TEX := preload("res://assets/gui/questmap/tt_t_gui_qst_arrow.png")
 const _REF_HEIGHT := 974.0
 const _CARD := Vector2(440.0, 104.0)
 const _BOTTOM_GAP := 14.0
-const _GEAR := preload("res://assets/gui/shticker/gallery/tab_gear.png")
+const _ICONS := preload("res://scenes/quests/task_icons.gd")
 const _BLUE := Color(0.24, 0.5, 0.95)
 const _GREEN := Color(0.25, 0.7, 0.3)
 const _ARRIVED := 10.0
@@ -60,6 +60,7 @@ func setup(tasks: ToonTasks) -> void:
 	_panel = Control.new()
 	_panel.mouse_filter = MOUSE_FILTER_IGNORE
 	_panel.visible = false
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_panel.draw.connect(_draw_card)
 	add_child(_panel)
 
@@ -233,8 +234,9 @@ func _draw_card() -> void:
 			_ART.write(_panel, place[line], Vector2(middle, 58.0 + line * 19.0), 18 if line == 0 else 15, room, _ART.INK)
 	var hub := Vector2(50.0, _CARD.y * 0.5 - 1.0)
 	if not _pointing:
-		_ART.medal(_panel, hub, 44.0, tint, _GEAR if bool(_facts["cogs"]) else null)
-		if not bool(_facts["cogs"]):
+		var picture := _facts["picture"] as Texture2D
+		_ART.medal(_panel, hub, 44.0, tint.lightened(0.4), picture, 0.0 if picture != null else 0.3)
+		if picture == null:
 			_ART.write(_panel, "!", hub, 50, 60.0, _ART.GOLD.lightened(0.2), _ART.INK, 10)
 		return
 	_ART.medal(_panel, hub, 44.0, tint)
@@ -252,9 +254,11 @@ func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 	_at_npc = false
 	var kind := String(card.get("kind", ""))
 	var ready := bool(card.get("ready", false))
+	if ready and card.has("special"):
+		return _MISS
 	if ready or kind == "visit" or kind == "deliver" or kind == "track":
 		return _turn_in_point(card, scene, here)
-	if kind == "friend" or kind == "phone":
+	if kind in ["friend", "phone", "catch", "race", "golf"]:
 		return _MISS
 	if kind == "trolley":
 		var car := scene.find_child("trolley_car", true, false) as Node3D
@@ -508,7 +512,9 @@ func _task_facts() -> Dictionary:
 	var ready := bool(card.get("ready", false))
 	var goal := int(card.get("goal", 1))
 	var counts := goal > 1 or bool(card.get("show_count", false))
-	if ready:
+	if ready and card.has("special"):
+		parts.append("Collect it in your Shticker Book!")
+	elif ready:
 		var who := String(card.get("return_name", ""))
 		if who.is_empty():
 			who = "an HQ Officer"
@@ -538,7 +544,7 @@ func _task_facts() -> Dictionary:
 		"title": caption,
 		"place": parts,
 		"coming": int(_fight_shown.call("task_due", card)) if _fight_shown != null else 0,
-		"cogs": String(card.get("kind", "")) in [ToonTasks.COG, ToonTasks.SKELE, ToonTasks.REVIVE],
+		"picture": _ICONS.of(card),
 		"done": int(card.get("progress", 0)),
 		"goal": goal if counts else 0,
 		"ready": ready,

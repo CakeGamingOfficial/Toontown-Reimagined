@@ -29,11 +29,11 @@ static func card(on: CanvasItem, area: Rect2, bend: float, tint: Color, edge: fl
 	blob(on, area.grow(-edge), bend - edge, Color.WHITE, PAPER.lerp(tint, 0.18))
 
 
-static func medal(on: CanvasItem, hub: Vector2, radius: float, tint: Color, picture: Texture2D = null) -> void:
+static func medal(on: CanvasItem, hub: Vector2, radius: float, tint: Color, picture: Texture2D = null, shade := 0.3) -> void:
 	on.draw_circle(hub + Vector2(radius * 0.04, radius * 0.1), radius * 1.04, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
 	on.draw_circle(hub, radius, GOLD.darkened(0.15), true, -1.0, true)
 	on.draw_circle(hub - Vector2(0.0, radius * 0.06), radius * 0.9, GOLD.lightened(0.35), true, -1.0, true)
-	on.draw_circle(hub, radius * 0.77, tint.darkened(0.3), true, -1.0, true)
+	on.draw_circle(hub, radius * 0.77, tint.darkened(shade), true, -1.0, true)
 	if picture != null:
 		var side := radius * 1.24
 		on.draw_texture_rect(picture, Rect2(hub - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)

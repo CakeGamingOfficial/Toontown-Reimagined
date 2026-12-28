@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -23,6 +24,7 @@ namespace ToontownLauncher
         public string Release;
         public string MainRelease;
         public string ExperimentalRelease;
+        public string OverhaulRelease;
         public string Branch;
         public string InstalledBranch;
         public string WindowMode;
@@ -36,6 +38,7 @@ namespace ToontownLauncher
             Release = "";
             MainRelease = "";
             ExperimentalRelease = "";
+            OverhaulRelease = "";
             Branch = "main";
             InstalledBranch = "";
             WindowMode = "windowed";
@@ -72,6 +75,8 @@ namespace ToontownLauncher
                     hadExperimental = true;
                     config.ExperimentalRelease = root["experimentalRelease"].ToString();
                 }
+                if (root.ContainsKey("overhaulRelease") && root["overhaulRelease"] != null)
+                    config.OverhaulRelease = root["overhaulRelease"].ToString();
                 if (root.ContainsKey("branch") && root["branch"] != null && ReleaseClient.IsBranchName(root["branch"].ToString()))
                     config.Branch = root["branch"].ToString().Trim();
                 if (root.ContainsKey("installedBranch") && root["installedBranch"] != null && ReleaseClient.IsBranchName(root["installedBranch"].ToString()))
@@ -121,6 +126,7 @@ namespace ToontownLauncher
             root["release"] = TagFor(Branch);
             root["mainRelease"] = MainRelease ?? "";
             root["experimentalRelease"] = ExperimentalRelease ?? "";
+            root["overhaulRelease"] = OverhaulRelease ?? "";
             root["branch"] = Branch ?? "main";
             root["installedBranch"] = InstalledBranch ?? "";
             root["window"] = WindowMode ?? "windowed";
@@ -134,6 +140,8 @@ namespace ToontownLauncher
         {
             if (ReleaseClient.IsExperimental(channel))
                 return ExperimentalRelease ?? "";
+            if (ReleaseClient.IsOverhaul(channel))
+                return OverhaulRelease ?? "";
             return MainRelease ?? "";
         }
 
@@ -143,10 +151,12 @@ namespace ToontownLauncher
                 tag = "";
             if (ReleaseClient.IsExperimental(channel))
                 ExperimentalRelease = tag;
+            else if (ReleaseClient.IsOverhaul(channel))
+                OverhaulRelease = tag;
             else
                 MainRelease = tag;
             Release = tag;
-            InstalledBranch = ReleaseClient.IsExperimental(channel) ? "experimental" : "main";
+            InstalledBranch = ReleaseClient.Channel(channel);
         }
     }
 
@@ -307,17 +317,52 @@ namespace ToontownLauncher
     {
         const string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=100";
 
+        // Temporary: facility-overhaul only takes pre-releases with -FO in the tag or
+        // the name, and the other channels leave those out.
+        public const string Overhaul = "facility-overhaul";
+        static readonly Regex OverhaulMark = new Regex("-FO(?![A-Za-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         public static bool IsBranchName(string name)
         {
             if (string.IsNullOrEmpty(name))
                 return false;
             var text = name.Trim();
-            return string.Equals(text, "main", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "experimental", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(text, "main", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "experimental", StringComparison.OrdinalIgnoreCase) || IsOverhaul(text);
         }
 
         public static bool IsExperimental(string branch)
         {
             return string.Equals(branch, "experimental", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsOverhaul(string branch)
+        {
+            return string.Equals(branch, Overhaul, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // One of the three channels. Anything else is main.
+        public static string Channel(string branch)
+        {
+            if (IsExperimental(branch))
+                return "experimental";
+            return IsOverhaul(branch) ? Overhaul : "main";
+        }
+
+        static string NoneYet(string branch)
+        {
+            if (IsOverhaul(branch))
+                return "Facility Overhaul has no pre-release yet.";
+            return IsExperimental(branch) ? "Experimental has no pre-release yet." : "Main has no full release yet.";
+        }
+
+        static bool HasOverhaulMark(Dictionary<string, object> row)
+        {
+            foreach (var key in new[] { "tag_name", "name" })
+            {
+                if (row.ContainsKey(key) && row[key] != null && OverhaulMark.IsMatch(row[key].ToString()))
+                    return true;
+            }
+            return false;
         }
 
         public static async Task<ReleaseInfo> GetLatestAsync(string branch, CancellationToken cancel)
@@ -346,9 +391,10 @@ namespace ToontownLauncher
             var serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = int.MaxValue;
             var list = serializer.DeserializeObject(json) as IList;
-            var experimental = IsExperimental(branch);
+            var overhaul = IsOverhaul(branch);
+            var early = overhaul || IsExperimental(branch);
             if (list == null || list.Count == 0)
-                throw new InvalidOperationException(experimental ? "Experimental has no pre-release yet." : "Main has no full release yet.");
+                throw new InvalidOperationException(NoneYet(branch));
             Dictionary<string, object> newest = null;
             var newestAt = DateTime.MinValue;
             foreach (var item in list)
@@ -356,7 +402,9 @@ namespace ToontownLauncher
                 var row = item as Dictionary<string, object>;
                 if (row == null || IsTrue(row, "draft"))
                     continue;
-                if (IsTrue(row, "prerelease") != experimental)
+                if (IsTrue(row, "prerelease") != early)
+                    continue;
+                if (HasOverhaulMark(row) != overhaul)
                     continue;
                 var published = PublishedAt(row);
                 if (newest == null || published > newestAt)
@@ -366,7 +414,7 @@ namespace ToontownLauncher
                 }
             }
             if (newest == null)
-                throw new InvalidOperationException(experimental ? "Experimental has no pre-release yet." : "Main has no full release yet.");
+                throw new InvalidOperationException(NoneYet(branch));
             return ParseRelease(newest);
         }
 
