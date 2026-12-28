@@ -18,7 +18,7 @@ import export_toontown_central as exporter
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "estate" / "garden"
-RESOURCES = Path(r"C:\Users\fukuy\Downloads\resources-master\TTO Resource files")
+SOURCE = ROOT.parents[1] / "Original Toontown Assets" / "Game Assets"
 
 MODELS = [
     "dirt_mound.bam",
@@ -35,6 +35,9 @@ MODELS = [
     "rose.bam",
     "gag_tree_stages.bam",
     "garden_mickey_shovel.bam",
+    # Clarabelle sells these two in winter. Each holds three stages of melting.
+    "tt_m_prp_ext_snowman.bam",
+    "tt_m_prp_ext_snowDoodle.bam",
 ]
 
 
@@ -43,7 +46,7 @@ def load_prop(name: str):
     model = idle.load_model(relative)
     if model is not None:
         return model
-    path = RESOURCES / "phase_5.5" / "models" / "estate" / name
+    path = SOURCE / "phase_5.5" / "models" / "estate" / name
     node = idle.Loader.getGlobalPtr().loadSync(idle.Filename.from_os_specific(str(path)))
     if node is None:
         print("missing", path)
@@ -77,11 +80,10 @@ def export_one(name: str) -> None:
 def main() -> int:
     loadPrcFileData("", "window-type none")
     loadPrcFileData("", "audio-library-name null")
-    source = Path(r"G:\Toontown-Reimagined\Original Toontown Assets\Game Assets")
-    idle.ASSETS = Filename.from_os_specific(str(source))
+    idle.ASSETS = Filename.from_os_specific(str(SOURCE))
     getModelPath().prependDirectory(idle.ASSETS)
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in MODELS:
+    for name in sys.argv[1:] or MODELS:
         export_one(name)
     return 0
 

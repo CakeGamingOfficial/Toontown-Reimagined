@@ -1361,7 +1361,7 @@ func _start_crd_reward() -> void:
 	if prize >= 0:
 		await cards.call("show_card", "You got a Prototype!", "%s: %s\n\nIt works once. Use it from the SOS page in a Cog battle." % [lab.NAMES[prize], lab.WHAT[prize]], prize)
 	else:
-		await cards.call("show_card", "No room for a Prototype!", "The C.R.D. left one behind, but you already hold %d. Use one in a Cog battle to make room." % lab.MOST)
+		await cards.call("show_card", "No room for a Prototype!", "The C.R.D. left one behind, but you already hold %d of each. Use one in a Cog battle to make room." % _REWARDS.CAP)
 	if spoken.begins_with("You have been promoted"):
 		cards.visible = false
 		await _play_promotion()

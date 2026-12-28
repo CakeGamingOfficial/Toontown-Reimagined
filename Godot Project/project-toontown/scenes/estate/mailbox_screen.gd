@@ -107,6 +107,8 @@ func _draw_row(row: Control, item: Dictionary) -> void:
 	LOOK.ART.write(row, _MODEL.title(item), Vector2(90.0, 28.0) * k, int(20.0 * k), room, LOOK.INK, Color.TRANSPARENT, 0, 0.0)
 	var kind := String(item.get("kind", ""))
 	var about := String(_USE.get(kind, "")) if here else _MODEL.kind_name(kind)
+	if here and kind == "garden" and _MODEL.has_model(item):
+		about = "Goes on your garden's statue spot."
 	LOOK.ART.write(row, about, Vector2(90.0, 54.0) * k, int(14.0 * k), room, SHEET.RIM, Color.TRANSPARENT, 0, 0.0)
 	var at := Vector2(row.size.x - 68.0 * k, row.size.y * 0.5)
 	var words := "Here!" if here else _wait(int(item.get("due", 0)) - int(Time.get_unix_time_from_system()))

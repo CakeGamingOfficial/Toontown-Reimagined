@@ -21,18 +21,28 @@ const WORDS := 4
 const TOOLS := 5
 const CONSOLE := 6
 const NAMES := 7
+const OUTFITS := 8
+const CATALOG := 9
+const _SHOP := preload("res://scenes/shticker/dev_catalog.gd")
+const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
+const _TRAITS := preload("res://scenes/pets/doodle_traits.gd")
+const _DOODLE := preload("res://scenes/pets/doodle.gd")
+const _PORTRAIT := preload("res://scenes/pets/doodle_portrait.gd")
+const _TRICKS := preload("res://scenes/pets/doodle_trainer.gd")
+const _WARDROBE := preload("res://scenes/shticker/dev_outfits.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _POSTER := preload("res://scenes/quests/quest_poster.gd")
 const _REVIEW := preload("res://scenes/toons/name_review.gd")
-const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console", "Names"]
-const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console", "names"]
+const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console", "Names", "Outfits", "Catalog"]
+const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console", "names", "outfits", "catalog"]
 const _TINTS: Array[Color] = [
 	Color(0.95, 0.68, 0.14), Color(0.52, 0.6, 0.74), Color(0.32, 0.76, 0.36), Color(0.94, 0.34, 0.3),
 	Color(0.62, 0.42, 0.92), Color(1.0, 0.56, 0.18), Color(0.25, 0.62, 0.98),
-	Color(0.95, 0.42, 0.68),
+	Color(0.95, 0.42, 0.68), Color(0.16, 0.74, 0.76),
+	Color(0.88, 0.5, 0.28),
 ]
 ## Left to right along the top.
-const _TAB_ORDER: Array[int] = [TOOLS, TASKS, COGS, TOONS, GAGS, WORDS, NAMES, CONSOLE]
+const _TAB_ORDER: Array[int] = [TOOLS, TASKS, COGS, TOONS, OUTFITS, CATALOG, GAGS, WORDS, NAMES, CONSOLE]
 const _INTRO: PackedStringArray = [
 	"Pick a task to change it, or press Take It to do it yourself.",
 	"Pick a Cog, a street or the invasions to change them.",
@@ -42,8 +52,10 @@ const _INTRO: PackedStringArray = [
 	"These work on your toon and this place right away.",
 	"Everything the game has printed, with the newest at the bottom.",
 	"The Toon Council. Typed names wait here until you answer them.",
+	"Every shirt, bottom and accessory there is. Click one to put it on your toon.",
+	"Everything Clarabelle sells, and what she could sell. Pick one to change it.",
 ]
-const _FIND: PackedStringArray = ["Find a task", "Find a Cog", "Find a toon", "Find a gag", "Find a word", "", "Find in the console", ""]
+const _FIND: PackedStringArray = ["Find a task", "Find a Cog", "Find a toon", "Find a gag", "Find a word", "", "Find in the console", "", "", ""]
 ## Words that move the toon or show something the book would hide.
 const _LEAVES: PackedStringArray = [
 	"tp", "back", "reload", "oobe", "showzones", "showpaths", "win", "fireworks", "minigame", "factory",
@@ -292,7 +304,7 @@ const _COG := {
 const _PIECES := {
 	TASKS: ["Goal", "Poster", "Reward", "Speech"],
 	COGS: ["Cog", "Attacks", "Streets", "Invasions"],
-	TOONS: ["Look", "Colors", "Clothes", "Stats", "Gags", "Tasks"],
+	TOONS: ["Look", "Colors", "Clothes", "Stats", "Gags", "Tasks", "Doodle"],
 }
 ## Which piece of the Tasks tab a line is on. The rest are on Goal.
 const _TASK_PIECE := {
@@ -366,6 +378,11 @@ var _json_open := false
 var _word: LineEdit
 var _tools: Control
 var _names: Control
+var _outfits: _WARDROBE
+var _shop: _SHOP
+var _portrait: _PORTRAIT
+## The open toon's doodle as it is being changed, or empty without one.
+var _pet: Dictionary = {}
 var _log: RichTextLabel
 var _errors_only := false
 var _cog_choices: Array[Dictionary] = []
@@ -444,6 +461,8 @@ func _ready() -> void:
 	add_child(_head_shot)
 	_mirror = _PARTS.Mirror.new()
 	add_child(_mirror)
+	_portrait = _PORTRAIT.new()
+	add_child(_portrait)
 	_poster = _POSTER.new()
 	_poster.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_poster)
@@ -564,6 +583,14 @@ func _place() -> void:
 		if _names != null:
 			(_names as _FORM.Sheet).put(room, _px, maxf(_page.y * 0.085, 28.0))
 		return
+	if _section == OUTFITS:
+		if _outfits != null:
+			_outfits.put(room, _px, line_h)
+		return
+	if _section == CATALOG:
+		if _shop != null:
+			_shop.put(room, _px, line_h)
+		return
 	var head_h := 0.0 if _section == TOONS else line_h + 6.0
 	_find.position = room.position
 	_find.size = Vector2(side_w * 0.5 - 2.0 if _filter.visible else side_w, line_h)
@@ -607,6 +634,11 @@ func _place_editor(room: Rect2, line_h: float) -> void:
 		var wide := minf(whole.size.x * 0.46, whole.size.y * 230.0 / 180.0)
 		_poster.position = Vector2(whole.end.x - wide, whole.position.y)
 		_poster.call("layout", Vector2(wide, wide * 180.0 / 230.0))
+		whole.size.x -= wide + 6.0
+	elif _portrait.visible:
+		var wide := whole.size.x * 0.27
+		_portrait.position = Vector2(whole.end.x - wide, whole.position.y)
+		_portrait.size = Vector2(wide, minf(whole.size.y, wide * 1.25))
 		whole.size.x -= wide + 6.0
 	elif _mirror.visible:
 		var wide := whole.size.x * 0.27
@@ -689,7 +721,7 @@ func _say(words: String) -> void:
 	elif words.begins_with("Press "):
 		tint = _FORM.RED
 	else:
-		for done: String in ["Saved", "Made", "Restored", "Removed", "Cleared", "Copied", "New ", "Put back"]:
+		for done: String in ["Saved", "Made", "Restored", "Removed", "Cleared", "Copied", "New ", "Put back", "Put on"]:
 			if words.begins_with(done):
 				tint = _FORM.GREEN
 	_status.add_theme_stylebox_override("normal", _BOX.make(tint.lightened(0.72), tint.lightened(0.55), tint.darkened(0.1), 2.0, 10.0, Vector2(12.0, 2.0), false))
@@ -706,6 +738,10 @@ func refresh() -> void:
 	elif _section == NAMES:
 		_build_names()
 		_place()
+	elif _section == OUTFITS:
+		_outfits.paint()
+	elif _section == CATALOG:
+		_shop.paint()
 
 
 # ---- The list and its search box ----
@@ -954,7 +990,7 @@ func _build_tools() -> void:
 	_word_switch("Walk Through Walls", "Nothing blocks your toon.", "~noclip", MagicWords.noclip)
 	_word_switch("Ghost", "You look see-through, and other players can't see you.", "~ghost", MagicWords.ghosting)
 	_word_switch("Free Camera", "Flies the camera with WASD, and Q and E for down and up. Closes the book.", "~oobe", MagicWords.detached_camera)
-	sheet.press_line("Fill Up", "Heals you, or fills the gags you own. Max also gives you everything there is.", ["Heal", "Gags", "Max"], [_heal, _run_word.bind("~restock"), _ask_max])
+	sheet.press_line("Fill Up", "Heals you, or fills the gags you own. Max also gives this toon everything there is. ~maxtoon all does it for the whole account, wardrobe too.", ["Heal", "Gags", "Max"], [_heal, _run_word.bind("~restock"), _ask_max])
 	var beans: Array[Callable] = []
 	var amounts: PackedStringArray = []
 	for amount in _BEAN_STEPS:
@@ -1081,6 +1117,7 @@ func _signature() -> String:
 			parts.append((edits[field] as LineEdit).text)
 	for row: Dictionary in _attack_rows:
 		parts.append(_attack_words(row))
+	parts.append(JSON.stringify(_pet))
 	parts.append(str(_has_book != null and _has_book.button_pressed))
 	return "|".join(parts)
 
@@ -1091,6 +1128,8 @@ func _keep_clean() -> void:
 
 
 func _dirty() -> bool:
+	if _section == CATALOG:
+		return _shop != null and _shop.dirty()
 	return _section < WORDS and _signature() != _clean
 
 
@@ -1102,6 +1141,8 @@ func _touch() -> void:
 		part.queue_redraw()
 	if _section == TOONS and _mirror.visible:
 		_mirror.show_toon(_draft_style())
+	if _section == TOONS and _portrait.visible and not _pet.is_empty():
+		_portrait.show_pet(_pet["dna"])
 	if _section == TASKS and _poster.visible:
 		_show_poster()
 	_show_badge()
@@ -1580,6 +1621,14 @@ func _show_section() -> void:
 		_build_tools()
 	if _section == NAMES:
 		_build_names()
+	if _section == OUTFITS and _outfits == null:
+		_outfits = _WARDROBE.new(_TINTS[OUTFITS])
+		_outfits.said.connect(_say)
+		add_child(_outfits)
+	if _section == CATALOG and _shop == null:
+		_shop = _SHOP.new(_TINTS[CATALOG])
+		_shop.said.connect(_say)
+		add_child(_shop)
 	_find.placeholder_text = _FIND[_section]
 	if _section == COGS and _cog_mode > 0:
 		_find.placeholder_text = "Find a place" if _cog_mode == 1 else "Find a kind"
@@ -1624,6 +1673,10 @@ func _show_section() -> void:
 		_list.select(0)
 		_pick_row(0)
 	_say(_INTRO[_section])
+	if _section == OUTFITS:
+		_outfits.open()
+	elif _section == CATALOG:
+		_shop.open()
 	_keep_clean()
 
 
@@ -1641,6 +1694,7 @@ func _show_parts() -> void:
 	_filter.visible = record or _section == GAGS
 	_poster.visible = _section == TASKS and piece == 1 and not json
 	_mirror.visible = _section == TOONS and piece < 4
+	_portrait.visible = _section == TOONS and piece == 6 and not _pet.is_empty()
 	_task_scroll.visible = _section == TASKS and not json
 	_panel.visible = (_section == COGS and not json) or _section == TOONS or _section == GAGS
 	var pieces: Array = _PIECES.get(_section, [])
@@ -1651,9 +1705,13 @@ func _show_parts() -> void:
 	_task_scroll.scroll_vertical = 0
 	_panel.scroll_vertical = 0
 	_word.visible = _section == WORDS
-	_find.visible = _section != TOOLS and _section != NAMES and _section != TOONS
+	_find.visible = _section != TOOLS and _section != NAMES and _section != TOONS and _section < OUTFITS
 	if _names != null:
 		_names.visible = _section == NAMES
+	if _outfits != null:
+		_outfits.visible = _section == OUTFITS
+	if _shop != null:
+		_shop.visible = _section == CATALOG
 	_list.visible = _section <= WORDS
 	_log.visible = _section == CONSOLE
 	if _tools != null:
@@ -1793,6 +1851,8 @@ func _pick_row(index: int) -> void:
 
 func _show_toon(index: int) -> void:
 	_toon_slot = index
+	_pet = _KENNEL.of_slot(index)
+	_show_parts()
 	var style := ToonRoster.get_slot(index)
 	if style == null:
 		for field in _TOON_FIELDS:
@@ -1819,6 +1879,7 @@ func _show_toon(index: int) -> void:
 	(_fields["max_hp"] as LineEdit).text = str(loadout.max_hp)
 	(_fields["carry"] as LineEdit).text = str(loadout.max_carry)
 	_fill_account(index)
+	_fill_pet()
 	_keep_clean()
 
 
@@ -2409,7 +2470,7 @@ func _task_blurb(record: Dictionary) -> String:
 
 
 func _build_dev_panel() -> void:
-	for index in 6:
+	for index in 7:
 		_modes.append(_push("", _FORM.YELLOW, _pick_piece.bind(index)))
 	_panel = ScrollContainer.new()
 	_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2419,6 +2480,7 @@ func _build_dev_panel() -> void:
 	_panel_rows.add_theme_constant_override("separation", 4)
 	_panel.add_child(_panel_rows)
 	_build_toon_panel()
+	_build_pet_panel()
 	_build_gag_panel()
 	_build_cog_panel()
 
@@ -2510,6 +2572,168 @@ func _build_toon_panel() -> void:
 	book_row.add_child(_has_book)
 	_panel_rows.add_child(book_row)
 	_keep("journal", book_row)
+
+
+# ---- Doodles ----
+
+func _build_pet_panel() -> void:
+	_panel_note("no doodle", "This toon has no doodle yet.")
+	_push_row("no doodle", [["Give a Doodle", _FORM.GREEN, _new_pet]])
+	var called := _panel_line("doodle", "pet name", "Name", "What the doodle is called.", "text")
+	called.max_length = 24
+	called.text_changed.connect(func(words: String) -> void:
+		if not _pet.is_empty():
+			_pet["name"] = words
+			_touch()
+	)
+	_choices("doodle", "Gender", "Changes the eyes.", ["Boy", "Girl"], [1, 0], _gene.bind(8), _set_gene.bind(8))
+	var looks := _DOODLE.catalog()
+	_choices("doodle", "Body", "The pattern on the body.", ["Dots", "Stripes", "Tiger", "Tummy", "Turtle", "Giraffe", "Leopard"], range(7), _gene.bind(4), _set_gene.bind(4), 3)
+	_choices("doodle", "Head", "", ["None", "Feathers"], [-1, 0], _gene.bind(0), _set_gene.bind(0))
+	_choices("doodle", "Ears", "", ["None", "Horns", "Antennae", "Dog", "Cat", "Rabbit"], range(-1, 5), _gene.bind(1), _set_gene.bind(1), 3)
+	_choices("doodle", "Nose", "", ["None", "Clown", "Dog", "Oval", "Pig"], range(-1, 4), _gene.bind(2), _set_gene.bind(2), 3)
+	_choices("doodle", "Tail", "", ["None", "Cat", "Long", "Bird", "Bunny"], range(-1, 4), _gene.bind(3), _set_gene.bind(3), 3)
+	_dots("doodle", "Color", _paints(looks["colors"]), _gene.bind(5), _set_gene.bind(5))
+	_dots("doodle", "Eyes", _paints(looks["eye_colors"]), _gene.bind(7), _set_gene.bind(7))
+	_choices("doodle", "Shade", "How light the ears, nose and tail are next to the body.", ["1", "2", "3", "4", "5", "6", "7", "8", "9"], range(9), _gene.bind(6), _set_gene.bind(6))
+	_choices("doodle", "Mood", "How it feels when you save. Moods wear off by themselves.", ["Keep", "Neutral", "Excited", "Playful", "Hungry", "Lonely", "Bored", "Sad", "Tired"],
+		["", "neutral", "excitement", "playfulness", "hunger", "loneliness", "boredom", "sadness", "fatigue"],
+		func() -> String: return String(_pet.get("feel", "")),
+		func(feel: String) -> void:
+			_pet["feel"] = feel
+			_touch(), 3)
+	_panel_head("doodle", "Tricks, out of 100")
+	for trick in _TRICKS.NAMES.size():
+		var edit := _panel_line("doodle", "pet trick %d" % trick, _TRICKS.NAMES[trick], "How well the doodle knows this trick, from 0 to 100.", "text")
+		edit.text_changed.connect(func(words: String) -> void:
+			if not _pet.is_empty():
+				(_pet["tricks"] as Array)[trick] = clampf(words.to_float() / 100.0, 0.0, 1.0)
+				_touch()
+		)
+		_add_knobs(edit, 10, 0, 100)
+	_push_row("doodle", [["Learn Every Trick", _FORM.GREEN, _train_pet.bind(1.0)], ["Forget Tricks", _FORM.YELLOW, _train_pet.bind(0.0)]])
+	_panel_head("doodle", "Personality")
+	for trait_name in _TRAITS.trait_names():
+		var short := trait_name.trim_suffix("Threshold").capitalize()
+		_choices("doodle", short, "", _TRAITS.words_of(trait_name), range(5),
+			func() -> int: return _TRAITS.step_of(_pet.get("traits", []), trait_name),
+			_set_trait.bind(trait_name), 3)
+	_push_row("doodle", [["Surprise Me", _FORM.BLUE, _roll_pet], ["Take Doodle Away", _FORM.RED, _drop_pet]])
+
+
+func _paints(rows: Array) -> Array[Color]:
+	var made: Array[Color] = []
+	for row: Array in rows:
+		made.append(Color(float(row[0]), float(row[1]), float(row[2])))
+	return made
+
+
+func _gene(at: int) -> int:
+	return int((_pet["dna"] as Array)[at]) if not _pet.is_empty() else -9
+
+
+func _set_gene(value: int, at: int) -> void:
+	(_pet["dna"] as Array)[at] = value
+	_touch()
+
+
+func _set_trait(step: int, trait_name: String) -> void:
+	var rows: Array = _pet["traits"]
+	var row := _TRAITS.row_at(trait_name, step)
+	for index in rows.size():
+		if String((rows[index] as Dictionary).get("name", "")) == trait_name:
+			rows[index] = row
+			_touch()
+			return
+	rows.append(row)
+	_touch()
+
+
+func _train_pet(known: float) -> void:
+	for trick in _TRICKS.NAMES.size():
+		(_pet["tricks"] as Array)[trick] = known
+	_fill_pet()
+	_touch()
+
+
+func _new_pet() -> void:
+	if ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first, or press New.")
+		return
+	_pet = {"name": "Doodle", "dna": [], "zone": 2000, "traits": [], "mood": {}, "tricks": [], "mood_at": Time.get_unix_time_from_system()}
+	_roll_pet()
+	_fill_pet()
+	_show_parts()
+	_say("Here is a doodle. Change what you like, then press Save.")
+
+
+## Any look and personality a pet shop could have.
+func _roll_pet() -> void:
+	var looks := _DOODLE.catalog()
+	var colors: Array = looks["generic_colors"]
+	var dice := RandomNumberGenerator.new()
+	dice.randomize()
+	_pet["dna"] = [dice.randi_range(-1, 0), dice.randi_range(-1, 4), dice.randi_range(-1, 3), dice.randi_range(-1, 3), dice.randi_range(0, 6),
+		int(colors[dice.randi() % colors.size()]), dice.randi_range(0, 8), dice.randi_range(0, 5), dice.randi_range(0, 1)]
+	_pet["traits"] = _TRAITS.roll(dice, [2000, 1000, 5000, 4000, 3000, 9000][dice.randi() % 6])["rows"]
+	_touch()
+
+
+func _drop_pet() -> void:
+	if _confirm != "pet":
+		_confirm = "pet"
+		_say("Press Take Doodle Away again, then Save, to take this doodle away.")
+		return
+	_confirm = ""
+	_pet = {}
+	_show_parts()
+	_say("No doodle now. Save keeps it that way, and Undo brings it back.")
+
+
+## Fills in what an older doodle does not have, and shows its lines.
+func _fill_pet() -> void:
+	if _pet.is_empty():
+		return
+	var tricks: Array = _pet.get("tricks", [])
+	while tricks.size() < _TRICKS.NAMES.size():
+		tricks.append(0.0)
+	_pet["tricks"] = tricks
+	if (_pet.get("traits", []) as Array).is_empty():
+		# The same roll the doodle gives itself. See doodle.gd.
+		var dice := RandomNumberGenerator.new()
+		dice.seed = hash(String(_pet.get("name", "Doodle")))
+		_pet["traits"] = _TRAITS.roll(dice, int(_pet.get("zone", 2000)))["rows"]
+	_set_line("pet name", String(_pet.get("name", "")))
+	for trick in _TRICKS.NAMES.size():
+		_set_line("pet trick %d" % trick, str(roundi(float(tricks[trick]) * 100.0)))
+
+
+func _save_pet() -> void:
+	var before := _KENNEL.of_slot(_toon_slot)
+	var record := _pet.duplicate(true)
+	if record.is_empty() and before.is_empty():
+		return
+	if not record.is_empty():
+		if String(record["name"]).strip_edges() == "":
+			record["name"] = String(before.get("name", "Doodle"))
+		var feel := String(record.get("feel", ""))
+		record.erase("feel")
+		if feel != "":
+			var mood := _TRAITS.blank_mood()
+			if feel != "neutral":
+				mood[feel] = 1.0
+			record["mood"] = mood
+		elif not before.is_empty():
+			record["mood"] = before.get("mood", {})
+		record["mood_at"] = Time.get_unix_time_from_system() if feel != "" else before.get("mood_at", Time.get_unix_time_from_system())
+	_KENNEL.put_slot(_toon_slot, record)
+	_pet = _KENNEL.of_slot(_toon_slot)
+	_fill_pet()
+	if _toon_slot != ToonRoster.selected_index() or get_tree().current_scene == null:
+		return
+	var toon := get_tree().current_scene.get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("refresh_doodle"):
+		toon.call("refresh_doodle")
 
 
 func _build_gag_panel() -> void:
@@ -3034,7 +3258,7 @@ func _apply_dev_groups() -> void:
 	elif _section == COGS:
 		open = [["identity", "combat", "spawn", "invasion"][int(_piece[COGS])]]
 	elif _section == TOONS:
-		open = [["look", "paint", "clothes", "stats", "pouch", "journal"][int(_piece[TOONS])]]
+		open = [["look", "paint", "clothes", "stats", "pouch", "journal", "doodle" if not _pet.is_empty() else "no doodle"][int(_piece[TOONS])]]
 	for group: String in _panel_groups:
 		for node: CanvasItem in _panel_groups[group]:
 			node.visible = open.has(group)
@@ -3446,11 +3670,12 @@ func _save_toon() -> void:
 	loadout.max_carry = clampi(int((_fields["carry"] as LineEdit).text), 1, ToonLoadout.MAX_CARRY)
 	_save_account(loadout)
 	loadout.save()
+	_save_pet()
 	_write_live_laff(loadout)
 	_fill_toons()
 	_keep_clean()
 	if _toon_slot == ToonRoster.selected_index():
-		_say("Saved %s. Laff, gags, jellybeans, and the journal are in use now. A new look shows the next time this slot is played." % style.display_name())
+		_say("Saved %s. Laff, gags, jellybeans, tasks and the doodle are in use now. A new look shows the next time this slot is played." % style.display_name())
 	else:
 		_say("Saved %s. It applies the next time that slot is played." % style.display_name())
 

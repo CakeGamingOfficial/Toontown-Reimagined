@@ -1,6 +1,7 @@
 extends Node3D
 
-## The estate's garden plots from GardenGlobals.estatePlots. Flowers, gag
+## One Toon's garden plots from GardenGlobals.estatePlots. Each house on the
+## estate has its own, and only the Toon who lives there can plant or pick. Flowers, gag
 ## trees, and a statue each use the plot type the original hard point allows.
 ## The flowers grow in five wooden beds near the house, with a wheelbarrow
 ## beside them that buys what was picked. Standing at a plot offers a button.
@@ -71,10 +72,13 @@ const _SPACING := 2.9
 const _BED_TOP := 0.6
 const _REACH := 3.4
 const _BARROW := 100
+const _STATUE := preload("res://scenes/estate/garden_statue.gd")
+const _MELT: PackedStringArray = ["It is fresh and frosty. It never needs any water.", "It is starting to melt!", "It has almost melted away."]
 
 var estate_index := 0
 var _estate := 0
 var _busy := false
+var _look := 0.0
 var _spot := -1
 var _recipe := ""
 var _layer: CanvasLayer
@@ -89,10 +93,10 @@ var _markers: Array[Node3D] = []
 
 
 static func place(host: Node, estate: int) -> void:
-	if host.get_node_or_null("GardenPlots") != null:
+	if host.get_node_or_null("GardenPlots%d" % estate) != null:
 		return
 	var yard: Node = load("res://scenes/estate/garden_plots.gd").new()
-	yard.name = "GardenPlots"
+	yard.name = "GardenPlots%d" % estate
 	yard.set("estate_index", estate)
 	host.add_child(yard)
 
@@ -276,8 +280,11 @@ func _place_prompt() -> void:
 	_prompt.call("seat", view.x * 0.5 / k - 125.0, view.y * 0.83 / k - 24.0, 250.0, 48.0, k)
 
 
-func _process(_delta: float) -> void:
-	_refresh()
+func _process(delta: float) -> void:
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.25
+		_refresh()
 	if _busy:
 		return
 	var body := _body()
@@ -285,7 +292,7 @@ func _process(_delta: float) -> void:
 	var near := -1
 	if body != null and toon != null and not (toon.has_method("is_held") and bool(toon.call("is_held"))):
 		near = _closest(body.global_position)
-		if near >= 0 and _VISIT.visiting() and not _may_look(near):
+		if near >= 0 and not _VISIT.mine(_estate) and not _may_look(near):
 			near = -1
 	if near >= 0 and _reading(toon):
 		near = -1
@@ -296,7 +303,7 @@ func _process(_delta: float) -> void:
 	_prompt.visible = near >= 0
 
 
-## A guest can look at what is growing and water it. The bare plots and the
+## Anybody else can look at what is growing and water it. The bare plots and the
 ## wheelbarrow are the owner's.
 func _may_look(plot: int) -> bool:
 	return plot != _BARROW and not (_GARDEN.plots(_estate)[plot] as Dictionary).is_empty()
@@ -378,14 +385,17 @@ func _show(plot: int) -> void:
 		for track in _GAGS.size():
 			_panel.tile(_GAGS[track], _gag(track, 0), ToonLoadout.TRACK_COLORS[track], _pick_level.bind(plot, track))
 	elif plant.is_empty():
-		_panel.say("Garden Statue", "Place a garden statue here for 125 jellybeans?")
+		var waiting := _GARDEN.statues()
+		_panel.say("Garden Statue", "Place a garden statue here for 125 jellybeans?" if waiting.is_empty() else "Which statue do you want here?\nA garden statue costs 125 jellybeans. The others came from Clarabelle.")
 		_panel.picture(_draw_statue)
 		_panel.choice("Place Statue", _statue.bind(plot))
+		for id in waiting:
+			_panel.choice(String(_GARDEN.SPECIALS[id]["name"]), _sent_statue.bind(plot, id))
 	else:
 		var planted := int(plant.get("kind", kind))
 		var wilted := bool(plant.get("wilted", false))
 		_tell(plant, planted, wilted)
-		if _VISIT.visiting():
+		if not _VISIT.mine(_estate):
 			if planted != 2 and not wilted:
 				_panel.choice("Water", _water.bind(plot))
 			_panel.choice("Close", _close)
@@ -407,6 +417,9 @@ func _show(plot: int) -> void:
 ## How a plant is doing: its picture, how thirsty it is, and how long until it can be picked.
 func _tell(plant: Dictionary, planted: int, wilted: bool) -> void:
 	if planted == 2:
+		if plant.has("special"):
+			_panel.say(_GARDEN.title(plant), "It waves at everyone who comes by." if int(plant["special"]) == 135 else _MELT[_GARDEN.melted(plant)])
+			return
 		_panel.say(_GARDEN.title(plant), "It never needs any water.")
 		_panel.picture(_draw_statue)
 		return
@@ -559,6 +572,12 @@ func _statue(plot: int) -> void:
 	_result("Garden Statue", line)
 
 
+func _sent_statue(plot: int, id: int) -> void:
+	var line := _GARDEN.place_special(_estate, plot, id)
+	_dress(plot)
+	_result(String(_GARDEN.SPECIALS[id]["name"]), line)
+
+
 func _ask_dig(plot: int) -> void:
 	var plant: Dictionary = _GARDEN.plots(_estate)[plot]
 	_panel.wipe()
@@ -580,7 +599,7 @@ func _water(plot: int) -> void:
 			_close()
 			return
 		var said := _GARDEN.water_for(plant)
-		ToonNet.home_act(_VISIT.owner_peer(), "water", {"plot": plot, "power": _GARDEN.can_power()})
+		ToonNet.home_act(_VISIT.owner_peer(), "water", {"seat": _estate, "plot": plot, "power": _GARDEN.can_power()})
 		_result("Garden", said)
 		return
 	var line := _GARDEN.water(_estate, plot)
@@ -670,8 +689,13 @@ func _dress(index: int) -> void:
 		if stage == 0:
 			mound_scale = 1.5
 		_place_mound(marker, water, mound_scale)
+	elif planted_kind == 2 and _STATUE.known(int(plant.get("special", 0))):
+		var statue := _STATUE.make(int(plant["special"]), _GARDEN.melted(plant))
+		if statue != null:
+			marker.add_child(statue)
+			_mark_statue(statue, 500)
 	elif planted_kind == 2:
-		_place(marker, "garden_mickey_shovel.glb", 0.05)
+		_mark_statue(_place(marker, "garden_mickey_shovel.glb", 0.05), 250)
 	else:
 		var file_name := "seedling.glb"
 		if stage >= 1:
@@ -687,12 +711,20 @@ func _dress(index: int) -> void:
 	_seen[index] = _signature(plant)
 
 
+## What a Toon shot out of a cannon scores for bouncing off it.
+func _mark_statue(statue: Node3D, score: int) -> void:
+	if statue != null:
+		statue.set_meta("score", score)
+		statue.add_to_group("garden_statues")
+
+
 func _signature(plant: Dictionary) -> String:
 	if plant.is_empty():
 		return "empty"
-	return "%s|%s|%s|%s|%s|%s" % [
+	return "%s|%s|%s|%s|%s|%s|%s|%s" % [
 		plant.get("kind", 0), plant.get("species", 0), plant.get("stage", 0),
 		plant.get("wilted", false), plant.get("water", 0), plant.get("variety", 0),
+		plant.get("special", 0), _GARDEN.melted(plant),
 	]
 
 

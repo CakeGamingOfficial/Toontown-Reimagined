@@ -14,12 +14,17 @@ const _CLARA_COLS := 11
 const _CLARA_CELL: int = 128
 const _CLARA_FRAMES := 242
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
+const _WEEK := 604800.0
 const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _PICTURE := preload("res://scenes/catalog/item_picture.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
+const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _EDITS := preload("res://scenes/catalog/catalog_edits.gd")
+const RODS: PackedStringArray = ["Twig Rod", "Bamboo Rod", "Hardwood Rod", "Steel Rod", "Gold Rod"]
+const _ROD_PRICES: Array[int] = [0, 400, 800, 1200, 2000]
 const _ON_PAGE := 8
 ## Each tab, its color, and the kinds of things under it. The first one has everything
 ## that changes from week to week.
@@ -335,40 +340,63 @@ func _issue(style: ToonStyle) -> Array[Dictionary]:
 		return []
 	var data: Dictionary = parsed
 	var weeks: Array = data.get("weeks", [])
-	var index := int(Time.get_unix_time_from_system() / (7.0 * 24.0 * 60.0 * 60.0)) % maxi(weeks.size(), 1)
+	var index := int(Time.get_unix_time_from_system() / _WEEK) % maxi(weeks.size(), 1)
 	var rows: Array[Dictionary] = []
 	var seen := {}
 	_take(rows, seen, _month(data.get("months", [])), style)
+	_take(rows, seen, _holiday_phrases(data.get("months", [])), style)
 	if index >= 0 and index < weeks.size() and weeks[index] is Array:
 		_take(rows, seen, weeks[index], style)
-	# CatalogGenerator's year-round list. 2880 minutes is 48 hours, at 1000 beans.
-	_take(rows, seen, [{
-		"kind": "rental",
-		"id": 1,
-		"name": "48 Hours Of Cannons!",
-		"price": 1000,
-		"gender": "",
-		"minutes": 2880,
-	}], style)
-	# One bag at a time, the way getPurchaseLimit has it.
-	var bag: Dictionary = _GARDEN.SPECIALS[_GARDEN.FERTILIZER]
-	_take(rows, seen, [{
-		"kind": "garden",
-		"id": _GARDEN.FERTILIZER,
-		"name": String(bag["name"]),
-		"price": int(bag["price"]),
-		"gender": "",
-	}], style)
-	for house: Dictionary in _HOUSE.SHOP:
-		rows.append({"kind": "house", "id": house["id"], "name": house["name"], "price": house["price"], "gender": ""})
+	_take(rows, seen, standing(), style)
+	_take(rows, seen, _EDITS.extra(_lists_now(data.get("months", []))), style, true)
 	return rows
 
 
+## CatalogGenerator's year-round list, and the houses.
+static func standing() -> Array[Dictionary]:
+	var bag: Dictionary = _GARDEN.SPECIALS[_GARDEN.FERTILIZER]
+	# 2880 minutes is 48 hours. The fertilizer is one bag at a time, the way
+	# getPurchaseLimit has it.
+	var found: Array[Dictionary] = [
+		{"kind": "rental", "id": 1, "name": "48 Hours Of Cannons!", "price": 1000, "gender": "", "minutes": 2880},
+		{"kind": "garden", "id": _GARDEN.FERTILIZER, "name": String(bag["name"]), "price": int(bag["price"]), "gender": ""},
+	]
+	for house: Dictionary in _HOUSE.SHOP:
+		found.append({"kind": "house", "id": house["id"], "name": house["name"], "price": house["price"], "gender": ""})
+	return found
+
+
+static func rod_item(rod: int) -> Dictionary:
+	return {"kind": "pole", "id": rod, "name": RODS[rod], "price": _ROD_PRICES[rod], "gender": ""}
+
+
+## The lists for today's date, and those of any holiday that is running.
 func _month(months: Array) -> Array:
-	var now := Time.get_datetime_dict_from_system()
+	var found: Array = []
+	for entry in _lists_now(months):
+		found.append_array(entry.get("items", []))
+	return found
+
+
+## CatalogGenerator draws a few phrases for each holiday out of a long list, new ones
+## every week, and never one this Toon already has.
+func _holiday_phrases(months: Array) -> Array:
+	var found: Array = []
+	var dice := RandomNumberGenerator.new()
+	for entry in _lists_now(months):
+		for draw: Dictionary in entry.get("draws", []):
+			var pool := (draw["items"] as Array).filter(func(item: Dictionary) -> bool: return not _CLOSET.owns(item) and not found.has(item))
+			dice.seed = hash([int(Time.get_unix_time_from_system() / _WEEK), entry.get("start", []), draw["count"]])
+			for _pick in mini(int(draw["count"]), pool.size()):
+				found.append(pool.pop_at(dice.randi() % pool.size()))
+	return found
+
+
+func _lists_now(months: Array) -> Array[Dictionary]:
+	var now := ToonNet.clock()
 	var month := int(now.get("month", 1))
 	var day := int(now.get("day", 1))
-	var found: Array = []
+	var found: Array[Dictionary] = []
 	for entry in months:
 		if entry is not Dictionary:
 			continue
@@ -376,9 +404,10 @@ func _month(months: Array) -> Array:
 		var ending: Array = entry.get("end", [])
 		if start.size() < 2 or ending.size() < 2:
 			continue
-		if _in_season(month, day, int(start[0]), int(start[1]), int(ending[0]), int(ending[1])):
-			var items: Array = entry.get("items", [])
-			found.append_array(items)
+		var holidays: Array = entry.get("holidays", [])
+		var on := holidays.any(func(id: Variant) -> bool: return _HOLIDAYS.running(int(id)))
+		if on or _in_season(month, day, int(start[0]), int(start[1]), int(ending[0]), int(ending[1])):
+			found.append(entry)
 	return found
 
 
@@ -395,22 +424,22 @@ func _offer(item: Dictionary) -> Dictionary:
 	if String(item.get("kind", "")) != "pole" or int(item.get("id", -1)) >= 0:
 		return item
 	var rod := _TANK.rod() + 1
-	if rod > 4:
-		return {}
-	var names: PackedStringArray = ["Twig Rod", "Bamboo Rod", "Hardwood Rod", "Steel Rod", "Gold Rod"]
-	var prices := [0, 400, 800, 1200, 2000]
-	return {"kind": "pole", "id": rod, "name": names[rod], "price": prices[rod], "gender": ""}
+	return rod_item(rod) if rod < RODS.size() else {}
 
 
-func _take(rows: Array[Dictionary], seen: Dictionary, source: Array, style: ToonStyle) -> void:
+func _take(rows: Array[Dictionary], seen: Dictionary, source: Array, style: ToonStyle, edited := false) -> void:
 	for item in source:
 		if item is not Dictionary:
 			continue
 		var offered := _offer(item)
-		if offered.is_empty():
+		# The Developer page can take things out of the catalog or sell them at other times.
+		if offered.is_empty() or (not edited and _EDITS.taken_over(offered)):
 			continue
-		if String(offered.get("kind", "")) == "furniture" and not _FURNITURE.known(str(int(offered.get("id", -1)))):
-			continue
+		offered = _EDITS.applied(offered)
+		if String(offered.get("kind", "")) == "furniture":
+			var piece := str(int(offered.get("id", -1)))
+			if not _FURNITURE.known(piece) or _FURNITURE.is_trunk(piece):
+				continue
 		var gender := String(offered.get("gender", ""))
 		if gender != "" and style != null and gender != style.gender:
 			continue

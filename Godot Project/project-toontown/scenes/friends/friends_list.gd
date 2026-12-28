@@ -600,7 +600,7 @@ func _offer_toon(actor: Node3D) -> void:
 		return
 	_picking = false
 	Nametags.picking_friends = false
-	var friend_name := actor.name
+	var friend_name := ToonActor.name_of(actor)
 	var av := int(actor.get_meta("av", 0))
 	if av <= 0:
 		_show_notice("%s is busy right now; try again later." % friend_name, ["OK"], [_hide_dialog])

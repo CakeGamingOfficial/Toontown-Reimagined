@@ -38,6 +38,9 @@ static func mine() -> Dictionary:
 	card["summons"] = _REWARDS.summon_rows().map(func(row: Dictionary) -> Array: return [row["dept"], row["type"], KINDS.find(String(row["kind"])), row["charges"]])
 	card["pink"] = _REWARDS.pink_slips()
 	card["prototypes"] = Array(_REWARDS.prototypes())
+	var doodle: Dictionary = load("res://scenes/pets/doodle_kennel.gd").detail_card()
+	if not doodle.is_empty():
+		card["doodle"] = doodle
 	return card
 
 
@@ -98,11 +101,24 @@ static func clean(raw: Dictionary) -> Dictionary:
 			suits[what] = _ints((raw["suits"] as Dictionary).get(what), 5, most)
 		card["suits"] = suits
 	if raw.get("sos") is Array:
-		card["sos"] = _rows(raw["sos"], [999999, _MOST], 16)
+		card["sos"] = _rows(raw["sos"], [999999, _MOST], _REWARDS.MAX_SOS)
 		card["unites"] = _rows(raw.get("unites"), [2, 7, _MOST], 20)
 		card["summons"] = _rows(raw.get("summons"), [3, 7, 2, _MOST], 96)
 		card["pink"] = _int(raw.get("pink"), 0, _MOST)
-		card["prototypes"] = _ints(raw.get("prototypes"), _LAB.COUNT, _LAB.MOST)
+		card["prototypes"] = _ints(raw.get("prototypes"), _LAB.COUNT, _REWARDS.CAP)
+	var doodle: Variant = raw.get("doodle")
+	if doodle is Dictionary and (doodle as Dictionary).get("dna") is Array and ((doodle as Dictionary)["dna"] as Array).size() >= 9:
+		var traits: Array[String] = []
+		if (doodle as Dictionary).get("traits") is Array:
+			for line: Variant in ((doodle as Dictionary)["traits"] as Array).slice(0, 4):
+				traits.append(_words(line, 30))
+		card["doodle"] = {
+			"name": _words((doodle as Dictionary).get("name"), 30),
+			"dna": _ints((doodle as Dictionary)["dna"], 9, 60, -1),
+			"tricks": _ints((doodle as Dictionary).get("tricks"), 7, 100),
+			"mood": _words((doodle as Dictionary).get("mood"), 16),
+			"traits": traits,
+		}
 	return card
 
 

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## What a department boss leaves behind. The V.P. files an SOS card
-## (attemptAddNPCFriend, two calls, 16 cards). The C.F.O. leaves a Resistance
+## (attemptAddNPCFriend, two calls, 48 cards). The C.F.O. leaves a Resistance
 ## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. The C.R.D.
 ## leaves a Prototype, which is used from the SOS page in battle. SOS and
 ## Fire are the battle inventory buttons. A unite is said from SpeedChat
@@ -12,7 +12,11 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://boss_rewards.json"
 const _SOS_FILE := "res://scenes/shticker/sos_toons.json"
-const _MAX_SOS := 16
+## Three pages of sixteen on the SOS page.
+const MAX_SOS := 48
+## The most a toon can hold of any one boss reward: calls on an SOS card, one unite, one
+## summons, pink slips, and one Prototype.
+const CAP := 100
 const _CALLS := 2
 const _POCKETS := "res://scenes/battle/toon_loadout.gd"
 const _BEANS := "res://scenes/toons/jellybeans.gd"
@@ -29,8 +33,13 @@ const _DEPT_LETTER: PackedStringArray = ["c", "l", "m", "s"]
 const _TRACKS: PackedStringArray = ["Toon-up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop", "Gag-up", "Toons Hit", "Cogs Miss"]
 const _TOONUP: PackedInt32Array = [10, 20, 40, 80, -1]
 const _MONEY: PackedInt32Array = [100, 200, 350, 600]
+## How many Toon-up, jellybean and gag unites there are.
+const _UNITE_ITEMS: PackedInt32Array = [5, 4, 8]
+const _KINDS: PackedStringArray = ["single", "building", "invasion"]
 
 static var _catalog: Array = []
+static var _kept: Dictionary = {}
+static var _kept_at := 0
 
 
 static var _held: Dictionary = {}
@@ -74,7 +83,7 @@ static func grant_field_sos(difficulty: int) -> String:
 	if card.is_empty():
 		return ""
 	var stored := _store_sos(card, 1)
-	if not stored.contains("joined your SOS"):
+	if not stored.contains("joined your SOS") and not stored.begins_with("You can now"):
 		return stored
 	var friend := String(card.get("name", "a friend"))
 	return "Thanks for the rescue!\nIf you need help in a fight, use this SOS card to call my friend %s." % friend
@@ -132,21 +141,88 @@ static func give_sos_pages() -> String:
 	return "Filed %d SOS cards." % added
 
 
+## A Toon who is already on the page brings more calls instead of a second card.
 static func _store_sos(card: Dictionary, calls: int) -> String:
 	if card.is_empty():
 		return "The caged Toon got away before you could take their card."
+	var friend := String(card.get("name", "An SOS Toon"))
 	var record := _read()
 	var cards: Array = record.get("sos", [])
-	if cards.size() >= _MAX_SOS:
-		return "Your SOS pages are full, so %s's card did not fit." % String(card.get("name", "The Toon"))
-	for item in cards:
-		if item is Dictionary and int((item as Dictionary).get("id", 0)) == int(card.get("id", 0)):
-			return "You already carry %s's SOS card." % String(card.get("name", "that Toon"))
-	card["calls"] = calls
+	for item: Variant in cards:
+		if not (item is Dictionary) or int((item as Dictionary).get("id", 0)) != int(card.get("id", 0)):
+			continue
+		var held := int((item as Dictionary).get("calls", 0))
+		if held >= CAP:
+			return "You already have %d calls for %s, the most you can hold." % [CAP, friend]
+		(item as Dictionary)["calls"] = mini(held + calls, CAP)
+		_write(record)
+		return "You can now call %s %d times." % [friend, int((item as Dictionary)["calls"])]
+	if cards.size() >= MAX_SOS:
+		return "Your SOS pages are full, so %s's card did not fit." % friend
+	card["calls"] = mini(calls, CAP)
 	cards.append(card)
 	record["sos"] = cards
 	_write(record)
-	return "%s joined your SOS cards (%d calls)." % [String(card.get("name", "An SOS Toon")), calls]
+	return "%s joined your SOS cards (%s)." % [friend, "1 call" if calls == 1 else "%d calls" % calls]
+
+
+## True when a saved entry is for the same unite or summons as `card`.
+static func _same(entry: Variant, card: Dictionary) -> bool:
+	if not (entry is Dictionary):
+		return false
+	for part: String in card:
+		var mine: Variant = (entry as Dictionary).get(part)
+		if card[part] is String:
+			if str(mine) != String(card[part]):
+				return false
+		elif mine == null or int(mine) != int(card[part]):
+			return false
+	return true
+
+
+## An entry with no count, from an older save, stands for one.
+static func _count_of(list: Array, card: Dictionary) -> int:
+	var total := 0
+	for entry: Variant in list:
+		if _same(entry, card):
+			total += int((entry as Dictionary).get("count", 1))
+	return mini(total, CAP)
+
+
+## Adds to a unite or a summons, up to the cap, and puts it last. Gives back how many fit.
+static func _add(pile: String, card: Dictionary, by: int) -> int:
+	var record := _read()
+	var list: Array = record.get(pile, [])
+	var held := _count_of(list, card)
+	var added := clampi(by, 0, CAP - held)
+	if added <= 0:
+		return 0
+	_put(list, card, held + added)
+	record[pile] = list
+	_write(record)
+	return added
+
+
+static func _put(list: Array, card: Dictionary, count: int) -> void:
+	for index: int in range(list.size() - 1, -1, -1):
+		if _same(list[index], card):
+			list.remove_at(index)
+	if count > 0:
+		var entry := card.duplicate()
+		entry["count"] = count
+		list.append(entry)
+
+
+static func _take(pile: String, card: Dictionary) -> bool:
+	var record := _read()
+	var list: Array = record.get(pile, [])
+	var held := _count_of(list, card)
+	if held <= 0:
+		return false
+	_put(list, card, held - 1)
+	record[pile] = list
+	_write(record)
+	return true
 
 
 static func _dice(gift: int) -> RandomNumberGenerator:
@@ -160,13 +236,9 @@ static func _dice(gift: int) -> RandomNumberGenerator:
 static func grant_unite(gift: int = 0) -> String:
 	var dice := _dice(gift)
 	var menu := dice.randi() % 3
-	var count := 5 if menu == 0 else (4 if menu == 1 else 8)
-	var item := dice.randi() % count
-	var record := _read()
-	var unites: Array = record.get("unites", [])
-	unites.append({"menu": menu, "item": item})
-	record["unites"] = unites
-	_write(record)
+	var item := dice.randi() % _UNITE_ITEMS[menu]
+	if _add("unites", {"menu": menu, "item": item}, 1) == 0:
+		return "You already have %d of this unite, the most you can hold: %s." % [CAP, _unite_label(menu, item)]
 	return "The Resistance gave you a unite: %s." % _unite_label(menu, item)
 
 
@@ -215,105 +287,70 @@ static func rehearse_unite() -> String:
 
 
 static func give_unite(menu: int, item: int, count: int = 1) -> String:
-	var copies := clampi(count, 1, 50)
-	var record := _read()
-	var unites: Array = record.get("unites", [])
-	for _copy in copies:
-		unites.append({"menu": menu, "item": item})
-	record["unites"] = unites
-	_write(record)
+	var copies := _add("unites", {"menu": menu, "item": item}, maxi(count, 1))
 	var label := _unite_label(menu, item)
+	if copies == 0:
+		return "You already have %d of this unite, the most you can hold: %s." % [CAP, label]
 	if copies == 1:
 		return "The Resistance gave you a unite: %s." % label
 	return "The Resistance gave you %d unites: %s." % [copies, label]
 
 
-## ~max. Fill the SOS page, keep one of every unite and one summon for every
-## cog in each kind, and set pink slips to 255. Cards already held stay put.
-static func max_stock() -> String:
+## ~max. A card for every SOS Toon, and the most of every boss reward,
+## for one Toon. Without an avatar id it is the Toon being played.
+static func max_stock(av_id: int = 0) -> String:
 	_load_catalog()
-	var record := _read()
+	var record := _read(av_id)
 	var cards: Array = record.get("sos", [])
-	for item in _catalog:
-		if cards.size() >= _MAX_SOS:
+	var held := {}
+	for card: Variant in cards:
+		if card is Dictionary:
+			(card as Dictionary)["calls"] = CAP
+			held[int((card as Dictionary).get("id", 0))] = true
+	for item: Variant in _catalog:
+		if cards.size() >= MAX_SOS:
 			break
-		if not (item is Dictionary):
-			continue
-		var card := (item as Dictionary).duplicate(true)
-		var npc := int(card.get("id", 0))
-		var held_sos := false
-		for existing in cards:
-			if existing is Dictionary and int((existing as Dictionary).get("id", 0)) == npc:
-				held_sos = true
-				break
-		if held_sos:
-			continue
-		card["calls"] = _CALLS
-		cards.append(card)
+		if item is Dictionary and not held.has(int((item as Dictionary).get("id", 0))):
+			var card := (item as Dictionary).duplicate(true)
+			card["calls"] = CAP
+			cards.append(card)
 	record["sos"] = cards
-	var unites: Array = record.get("unites", [])
-	var held_unites: Dictionary = {}
-	for existing in unites:
-		if existing is Dictionary:
-			var unite := existing as Dictionary
-			held_unites["%d:%d" % [int(unite.get("menu", 0)), int(unite.get("item", 0))]] = true
-	for menu in 3:
-		var count := 5 if menu == 0 else (4 if menu == 1 else 8)
-		for item in count:
-			var unite_key := "%d:%d" % [menu, item]
-			if held_unites.has(unite_key):
-				continue
-			unites.append({"menu": menu, "item": item})
-			held_unites[unite_key] = true
+	var unites: Array = []
+	for menu: int in 3:
+		for item: int in _UNITE_ITEMS[menu]:
+			unites.append({"menu": menu, "item": item, "count": CAP})
 	record["unites"] = unites
-	var summons: Array = record.get("summons", [])
-	var held_summons: Dictionary = {}
-	for existing in summons:
-		if existing is Dictionary:
-			var summon := existing as Dictionary
-			held_summons["%d:%d:%s" % [int(summon.get("dept", 0)), int(summon.get("type", 0)), String(summon.get("kind", ""))]] = true
-	var kinds: PackedStringArray = ["single", "building", "invasion"]
-	for dept in 4:
-		for cog_type in 8:
-			for kind in kinds:
-				var summon_key := "%d:%d:%s" % [dept, cog_type, kind]
-				if held_summons.has(summon_key):
-					continue
-				summons.append({"dept": dept, "type": cog_type, "kind": kind})
-				held_summons[summon_key] = true
+	var summons: Array = []
+	for dept: int in 4:
+		for cog_type: int in 8:
+			for kind: String in _KINDS:
+				summons.append({"dept": dept, "type": cog_type, "kind": kind, "count": CAP})
 	record["summons"] = summons
-	record["pink"] = 255
-	_write(record)
-	fill_prototypes()
-	return "Filled %d SOS cards, %d unites, %d summons, 255 pink slips, and 10 Prototypes." % [cards.size(), unites.size(), summons.size()]
+	record["pink"] = CAP
+	record["prototypes"] = _full_prototypes()
+	_write(record, av_id)
+	return "Filled %d SOS cards, %d unites, %d summons, %d Prototypes and the Pink Slips, with %d of each." % [cards.size(), unites.size(), summons.size(), _LAB.COUNT, CAP]
 
 
 static func give_every_unite() -> String:
-	var record := _read()
-	var unites: Array = record.get("unites", [])
 	var added := 0
-	for menu in 3:
-		var count := 5 if menu == 0 else (4 if menu == 1 else 8)
-		for item in count:
-			unites.append({"menu": menu, "item": item})
-			added += 1
-	record["unites"] = unites
-	_write(record)
+	for menu: int in 3:
+		for item: int in _UNITE_ITEMS[menu]:
+			added += _add("unites", {"menu": menu, "item": item}, 1)
+	if added == 0:
+		return "You already have %d of every unite, the most you can hold." % CAP
 	return "The Resistance gave you one of every unite (%d)." % added
 
 
 static func grant_summon(average: float) -> String:
 	# giveCogSummonReward. The cog tier is the party's average suit, and a
-	# summon the toon already carries is skipped for a different one.
+	# summon the toon already carries is skipped for a different one. A toon
+	# with all of them gets more of one, up to the cap.
 	var cog_type := mini(int(average / 77.0 * 8.0), 7)
 	var picked := _choose_summon(randi() % 4, cog_type, _roll_kind())
 	if picked.is_empty():
 		return "The Chief Justice had no new summon to sign."
-	var record := _read()
-	var summons: Array = record.get("summons", [])
-	summons.append(picked)
-	record["summons"] = summons
-	_write(record)
+	_add("summons", picked, 1)
 	var kind := String(picked.get("kind", "single"))
 	var label := "a single cog"
 	if kind == "building":
@@ -329,11 +366,8 @@ static func give_summon(dept: int, cog_type: int, kind: String, cog_name: String
 	var safe_kind := kind
 	if safe_kind != "building" and safe_kind != "invasion":
 		safe_kind = "single"
-	var record := _read()
-	var summons: Array = record.get("summons", [])
-	summons.append({"dept": safe_dept, "type": safe_type, "kind": safe_kind})
-	record["summons"] = summons
-	_write(record)
+	if _add("summons", {"dept": safe_dept, "type": safe_type, "kind": safe_kind}, 1) == 0:
+		return "You already have %d of that summons, the most you can hold." % CAP
 	var who := cog_name if cog_name != "" else "cog"
 	if safe_kind == "building":
 		return "The Chief Justice signed a summon for a %s building." % who
@@ -343,9 +377,12 @@ static func give_summon(dept: int, cog_type: int, kind: String, cog_name: String
 
 
 static func grant_pink(count: int) -> String:
-	var added := maxi(count, 1)
+	var held := pink_slips()
+	var added := mini(maxi(count, 1), CAP - held)
+	if added <= 0:
+		return "You already have %d pink slips, the most you can hold." % CAP
 	var record := _read()
-	record["pink"] = int(record.get("pink", 0)) + added
+	record["pink"] = held + added
 	_write(record)
 	if added == 1:
 		return "The C.E.O. dropped a pink slip."
@@ -357,7 +394,7 @@ static func prototypes() -> PackedInt32Array:
 	var saved: Array = _read().get("prototypes", [])
 	var held := PackedInt32Array()
 	for which: int in _LAB.COUNT:
-		held.append(maxi(int(saved[which]), 0) if which < saved.size() else 0)
+		held.append(clampi(int(saved[which]), 0, CAP) if which < saved.size() else 0)
 	return held
 
 
@@ -371,9 +408,14 @@ static func prototype_count() -> int:
 ## One more, any of the three when which is -1. Returns the one it was, or -1
 ## when the Toon is already holding all they can.
 static func grant_prototype(which: int = -1) -> int:
-	if prototype_count() >= _LAB.MOST:
+	var held := prototypes()
+	var open: Array[int] = []
+	for each: int in _LAB.COUNT:
+		if held[each] < CAP and (which < 0 or which == each):
+			open.append(each)
+	if open.is_empty():
 		return -1
-	var picked := which if which >= 0 and which < _LAB.COUNT else randi() % _LAB.COUNT
+	var picked: int = open.pick_random()
 	_change_prototype(picked, 1)
 	return picked
 
@@ -384,10 +426,16 @@ static func consume_prototype(which: int) -> void:
 
 
 static func fill_prototypes() -> void:
-	var which := 0
-	while prototype_count() < _LAB.MOST:
-		grant_prototype(which % _LAB.COUNT)
-		which += 1
+	var record := _read()
+	record["prototypes"] = _full_prototypes()
+	_write(record)
+
+
+static func _full_prototypes() -> Array:
+	var full: Array = []
+	full.resize(_LAB.COUNT)
+	full.fill(CAP)
+	return full
 
 
 static func _change_prototype(which: int, by: int) -> void:
@@ -403,19 +451,24 @@ static func sos_count() -> int:
 
 
 static func pink_slips() -> int:
-	return int(_read().get("pink", 0))
+	return clampi(int(_read().get("pink", 0)), 0, CAP)
 
 
 static func set_pink(count: int) -> String:
 	var record := _read()
-	record["pink"] = maxi(count, 0)
+	record["pink"] = clampi(count, 0, CAP)
 	_write(record)
 	return "Pink slips set to %d." % int(record["pink"])
 
 
 static func sos_cards() -> Array:
-	var cards: Array = _read().get("sos", [])
-	return cards.duplicate(true)
+	var cards: Array = (_read().get("sos", []) as Array).duplicate(true)
+	# A card filed long ago has the name the Toon had then.
+	for card: Variant in cards:
+		if card is Dictionary:
+			(card as Dictionary)["calls"] = mini(int((card as Dictionary).get("calls", 1)), CAP)
+			(card as Dictionary)["name"] = String(sos_by_id(int((card as Dictionary).get("id", 0))).get("name", (card as Dictionary).get("name", "")))
+	return cards
 
 
 static func sos_by_id(npc_id: int) -> Dictionary:
@@ -470,7 +523,7 @@ static func consume_encoded(encoded: int) -> void:
 
 static func consume_pink() -> void:
 	var record := _read()
-	record["pink"] = maxi(int(record.get("pink", 0)) - 1, 0)
+	record["pink"] = maxi(pink_slips() - 1, 0)
 	_write(record)
 
 
@@ -504,19 +557,7 @@ static func speak_unite(menu: int, item: int) -> String:
 
 
 static func take_unite(menu: int, item: int) -> bool:
-	var record := _read()
-	var unites: Array = record.get("unites", [])
-	for index in unites.size():
-		if not (unites[index] is Dictionary):
-			continue
-		var card: Dictionary = unites[index]
-		if int(card.get("menu", -1)) != menu or int(card.get("item", -1)) != item:
-			continue
-		unites.remove_at(index)
-		record["unites"] = unites
-		_write(record)
-		return true
-	return false
+	return _take("unites", {"menu": menu, "item": item})
 
 
 ## Charges for the SpeedChat UNITE! list. Order is Toon-up, Gag-up, jellybeans.
@@ -528,14 +569,14 @@ static func unite_groups() -> Array:
 		var menu := int((card as Dictionary).get("menu", -1))
 		var item := int((card as Dictionary).get("item", -1))
 		var key := "%d:%d" % [menu, item]
-		counts[key] = int(counts.get(key, 0)) + 1
+		counts[key] = int(counts.get(key, 0)) + int((card as Dictionary).get("count", 1))
 	var rows: Array = []
 	var order: Array = [[0, 5], [2, 8], [1, 4]]
 	for pair in order:
 		var menu := int((pair as Array)[0])
 		var count := int((pair as Array)[1])
 		for item in count:
-			var charges := int(counts.get("%d:%d" % [menu, item], 0))
+			var charges := mini(int(counts.get("%d:%d" % [menu, item], 0)), CAP)
 			if charges <= 0:
 				continue
 			rows.append({
@@ -561,11 +602,17 @@ static func receive_unite(menu: int, item: int) -> void:
 
 
 static func unite_count() -> int:
-	return (_read().get("unites", []) as Array).size()
+	var total := 0
+	for group: Dictionary in unite_groups():
+		total += int(group["charges"])
+	return total
 
 
 static func summon_count() -> int:
-	return (_read().get("summons", []) as Array).size()
+	var total := 0
+	for row: Dictionary in summon_rows():
+		total += int(row["charges"])
+	return total
 
 
 ## Every summons the toon holds, in the order of the Taskline, with how many of each.
@@ -575,12 +622,12 @@ static func summon_rows() -> Array:
 		if card is Dictionary:
 			var held: Dictionary = card
 			var key := "%d:%d:%s" % [int(held.get("dept", -1)), int(held.get("type", -1)), String(held.get("kind", ""))]
-			counts[key] = int(counts.get(key, 0)) + 1
+			counts[key] = int(counts.get(key, 0)) + int(held.get("count", 1))
 	var rows: Array = []
 	for dept: int in [3, 2, 1, 0]:
 		for type: int in 8:
 			for kind: String in ["single", "building", "invasion"]:
-				var charges := int(counts.get("%d:%d:%s" % [dept, type, kind], 0))
+				var charges := mini(int(counts.get("%d:%d:%s" % [dept, type, kind], 0)), CAP)
 				if charges > 0:
 					rows.append({"dept": dept, "type": type, "kind": kind, "charges": charges})
 	return rows
@@ -601,25 +648,10 @@ static func spend_summon(dept: int, cog_type: int, kind: String) -> String:
 		return "fail"
 	if kind == "invasion" and bool(load(_HOLIDAYS).invading()):
 		return "busy"
-	var record := _read()
-	var summons: Array = record.get("summons", [])
-	var found := -1
-	for index in summons.size():
-		var item: Variant = summons[index]
-		if not (item is Dictionary):
-			continue
-		var card: Dictionary = item
-		if int(card.get("dept", -1)) == safe_dept and int(card.get("type", -1)) == safe_type and String(card.get("kind", "")) == kind:
-			found = index
-			break
-	if found < 0:
-		return "fail"
-	var chosen: Dictionary = summons[found]
-	if _refused(_apply_summon(chosen)):
+	var card := {"dept": safe_dept, "type": safe_type, "kind": kind}
+	if _refused(_apply_summon(card)):
 		return "badlocation"
-	summons.remove_at(found)
-	record["summons"] = summons
-	_write(record)
+	_take("summons", card)
 	return "success"
 
 
@@ -971,13 +1003,7 @@ static func _roll_kind() -> String:
 
 
 static func _has_summon(dept: int, cog_type: int, kind: String) -> bool:
-	for item in _read().get("summons", []):
-		if not (item is Dictionary):
-			continue
-		var card: Dictionary = item
-		if int(card.get("dept", -1)) == dept and int(card.get("type", -1)) == cog_type and String(card.get("kind", "")) == kind:
-			return true
-	return false
+	return _count_of(_read().get("summons", []), {"dept": dept, "type": cog_type, "kind": kind}) > 0
 
 
 static func _choose_summon(pref_dept: int, cog_type: int, pref_kind: String) -> Dictionary:
@@ -1004,7 +1030,16 @@ static func _choose_summon(pref_dept: int, cog_type: int, pref_kind: String) -> 
 			for dept in 4:
 				if not _has_summon(dept, level, kind):
 					return {"dept": dept, "type": level, "kind": kind}
-	return {}
+	# The toon has one of each, so any with room gets another.
+	var room: Array[Dictionary] = [{"dept": pref_dept, "type": cog_type, "kind": pref_kind}]
+	var held: Array = _read().get("summons", [])
+	if _count_of(held, room[0]) < CAP:
+		return room[0]
+	room.clear()
+	for row: Dictionary in summon_rows():
+		if int(row["charges"]) < CAP:
+			room.append({"dept": row["dept"], "type": row["type"], "kind": row["kind"]})
+	return {} if room.is_empty() else room.pick_random() as Dictionary
 
 
 static func _roll_band(low: int, high: int, gift: int = 0) -> Dictionary:
@@ -1034,14 +1069,60 @@ static func _load_catalog() -> void:
 		_catalog = parsed
 
 
-static func _read() -> Dictionary:
-	if not _SAFE.has(_PATH):
-		return {"sos": [], "unites": [], "summons": [], "pink": 0}
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
-	if parsed is Dictionary:
-		return parsed
+## What this Toon holds. Without an avatar id it is the Toon being played.
+static func _read(av_id: int = 0) -> Dictionary:
+	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
+	if owner <= 0:
+		return _nothing()
+	var toons := _all_toons()
+	var key := str(owner)
+	if not (toons.get(key) is Dictionary):
+		toons[key] = _nothing()
+	return toons[key]
+
+
+static func _write(record: Dictionary, av_id: int = 0) -> void:
+	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
+	if owner <= 0:
+		return
+	_all_toons()[str(owner)] = record
+	_store_all()
+
+
+static func _nothing() -> Dictionary:
 	return {"sos": [], "unites": [], "summons": [], "pink": 0}
 
 
-static func _write(record: Dictionary) -> void:
-	_SAFE.write(_PATH, JSON.stringify(record))
+## Every Toon's rewards by avatar id. The battle menu asks for these every frame, so
+## what was read is kept for a second.
+static func _all_toons() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if _kept.is_empty() or now - _kept_at >= 1000:
+		_kept_at = now
+		_kept = {"toons": {}}
+		if _SAFE.has(_PATH):
+			var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
+			if parsed is Dictionary:
+				_kept = parsed
+	# The old file was one set for every Toon. It goes to whoever is playing.
+	if not (_kept.get("toons") is Dictionary):
+		var owner := ToonRoster.avatar_id()
+		if owner <= 0:
+			return {}
+		_kept = {"toons": {str(owner): _kept}}
+		_store_all()
+	return _kept["toons"]
+
+
+static func _store_all() -> void:
+	_kept_at = Time.get_ticks_msec()
+	_SAFE.write(_PATH, JSON.stringify(_kept))
+
+
+## A deleted or replaced Toon takes their rewards with them.
+static func reset_slot(index: int) -> void:
+	var style := ToonRoster.get_slot(index)
+	if style == null or style.av_id <= 0:
+		return
+	if _all_toons().erase(str(style.av_id)):
+		_store_all()

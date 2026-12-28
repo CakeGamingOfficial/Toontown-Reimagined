@@ -1,7 +1,7 @@
 extends "res://scenes/shticker/book_sheet.gd"
 
-## The SOS page of the Shticker Book. The first tab has the cards the toon holds, and
-## tells what the chosen one does. The second has the Prototypes. Neither can be used
+## The SOS page of the Shticker Book. The first tab has the cards the toon holds, on
+## three pages, and tells what the chosen one does. The second has the Prototypes. Neither can be used
 ## from the book, only in battle.
 
 signal tab_ready(icon: Texture2D)
@@ -11,12 +11,16 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _PINK := Color(0.95, 0.45, 0.7)
 const _LILAC := Color(0.6, 0.5, 0.95)
-const _MOST := 16
+const _SLOTS := 16
+const _MOST := _REWARDS.MAX_SOS
 
 var _deck := _DECK.new()
 var _cards: Array[Tile] = []
 var _held: Array = []
 var _picked := 0
+## The page of cards that is open, from 0.
+var _leaf := 0
+var _pages: Array[FORM.Push] = []
 var _facts: Sketch
 var _gadgets: Array[Tile] = []
 var _line: Sketch
@@ -28,11 +32,16 @@ func _init() -> void:
 		["SOS Cards", FORM.icon("cards"), _PINK, "SOS Toons"],
 		["Prototypes", FORM.icon("ray"), _LILAC, "Prototypes"],
 	])
-	for at: int in _MOST:
+	for at: int in _SLOTS:
 		var tile := Tile.new(_PINK, _draw_slot, at)
 		tile.pressed.connect(_pick.bind(at))
 		sheets[0].add_child(tile)
 		_cards.append(tile)
+	for at: int in ceili(float(_MOST) / float(_SLOTS)):
+		var press := FORM.Push.new("Page %d" % (at + 1), _PINK)
+		press.pressed.connect(_open_page.bind(at))
+		sheets[0].add_child(press)
+		_pages.append(press)
 	_facts = Sketch.new(_draw_facts)
 	sheets[0].add_child(_facts)
 	for at: int in _LAB.COUNT:
@@ -50,7 +59,11 @@ func _init() -> void:
 
 func seat() -> void:
 	var left := room.size.x * 0.68
-	var cell := Vector2(left / 4.0, room.size.y / 4.0)
+	var row := px * 2.5
+	var cell := Vector2(left / 4.0, (room.size.y - row) / 4.0)
+	var wide := left / float(_pages.size())
+	for at: int in _pages.size():
+		_pages[at].put(Rect2(room.position.x + wide * float(at) + 8.0, room.end.y - row + 3.0, wide - 21.0, row - 5.0), px)
 	for tile: Tile in _cards:
 		tile.put(Rect2(room.position + Vector2(float(tile.at % 4), floorf(float(tile.at) / 4.0)) * cell, cell - Vector2(5.0, 5.0)), px)
 	_facts.put(Rect2(room.position.x + left + 2.0, room.position.y, room.size.x - left - 2.0, room.size.y))
@@ -64,10 +77,13 @@ func seat() -> void:
 func fill() -> void:
 	_held = _REWARDS.sos_cards()
 	_picked = clampi(_picked, 0, maxi(_held.size() - 1, 0))
+	for at: int in _pages.size():
+		_pages[at].mark(at == _leaf)
+		_pages[at].recolor(_PINK if at == _leaf else _PINK.lerp(FORM.GREY, 0.55))
 	for tile: Tile in _cards:
-		var has := tile.at < _held.size()
+		var has := _card_at(tile) < _held.size()
 		tile.mouse_filter = MOUSE_FILTER_PASS if has else MOUSE_FILTER_IGNORE
-		tile.show_as(not has, has and tile.at == _picked)
+		tile.show_as(not has, has and _card_at(tile) == _picked)
 	var stock := _REWARDS.prototypes()
 	for tile: Tile in _gadgets:
 		tile.show_as(stock[tile.at] <= 0, false)
@@ -81,16 +97,28 @@ func _redraw() -> void:
 	_facts.queue_redraw()
 
 
+## Which of the held cards a tile stands for on the open page.
+func _card_at(tile: Tile) -> int:
+	return _leaf * _SLOTS + tile.at
+
+
+func _open_page(at: int) -> void:
+	_leaf = at
+	if at * _SLOTS < _held.size():
+		_picked = at * _SLOTS
+	fill()
+
+
 func _pick(at: int) -> void:
-	_picked = at
+	_picked = _leaf * _SLOTS + at
 	fill()
 
 
 func _draw_slot(tile: Tile) -> void:
-	if tile.at >= _held.size():
+	if _card_at(tile) >= _held.size():
 		mystery(tile, tile.inside().get_center(), tile.size.y * 0.42, FORM.GREY)
 		return
-	var card: Dictionary = _held[tile.at]
+	var card: Dictionary = _held[_card_at(tile)]
 	_DECK.draw_card(tile, Rect2(Vector2.ZERO, tile.size), card, _deck.face_of(int(card.get("id", 0))))
 	if tile.chosen or tile.lit():
 		ART.shape(tile, tile.inside(), tile.size.y * 0.09, Color.TRANSPARENT, Color.TRANSPARENT, FORM.YELLOW, 4.0)
@@ -136,5 +164,5 @@ func _draw_gadget(tile: Tile) -> void:
 
 func _draw_line(on: Sketch) -> void:
 	var middle := on.size.x * 0.5
-	ART.fit(on, "%d of %d Prototypes. Each one works once, in battle." % [_REWARDS.prototype_count(), _LAB.MOST], Vector2(middle, on.size.y * 0.3), int(px * 1.05), on.size.x - 14.0, FORM.INK)
+	ART.fit(on, "Each Prototype works once, in battle. You can hold %d of each." % _REWARDS.CAP, Vector2(middle, on.size.y * 0.3), int(px * 1.05), on.size.x - 14.0, FORM.INK)
 	ART.fit(on, "Beat the C.R.D. at Protobot HQ to win more.", Vector2(middle, on.size.y * 0.74), px, on.size.x - 14.0, _LILAC.darkened(0.45))

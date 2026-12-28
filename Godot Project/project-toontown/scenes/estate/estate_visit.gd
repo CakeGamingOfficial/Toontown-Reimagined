@@ -1,9 +1,14 @@
 extends RefCounted
 
-## Whose estate this Toon is on. Every estate is one of six scenes, picked by
-## the owner's Pick a Toon seat, so the scene alone doesn't say whose it is.
+## Whose estate this Toon is on, and who lives in each of its houses. All six
+## Toons in a player's Pick a Toon seats share one estate, with a house each.
+## The scenes are the same yard. Which one is loaded only says whose Toon the
+## player is, so the scene alone doesn't say whose estate it is.
 ## The owner's game shares what their place looks like on "home:<peer>", and a
 ## guest's game dresses the same scene from that card instead of its own saves.
+
+const SEATS := 6
+const _CLOSET := "res://scenes/catalog/catalog_closet.gd"
 
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 
@@ -12,6 +17,9 @@ static var _owner := 0
 static var _keep := false
 static var _card: Dictionary = {}
 static var _channel := ""
+## The house this Toon is in, or came out of last.
+static var _seat := -1
+static var _inside := false
 
 
 static func visiting() -> bool:
@@ -38,6 +46,9 @@ static func stay() -> void:
 ## Every neighborhood calls this first. Any other way onto an estate, such as
 ## Go Home, is a trip to your own.
 static func arrive(path: String) -> void:
+	_inside = _PLACES.is_house(path)
+	if _inside:
+		_seat = clampi(int(path.get_basename().right(1)), 0, SEATS - 1)
 	var again := false
 	if is_home(path) and not _keep:
 		var toon := load("res://scenes/playgrounds/playground_toon.gd") as GDScript
@@ -52,6 +63,7 @@ static func arrive(path: String) -> void:
 ## Toontown Central and the streets have their own scripts, so the Toon says so
 ## too. Standing anywhere else means the visit is over.
 static func check(path: String) -> void:
+	_inside = _PLACES.is_house(path)
 	if not is_home(path):
 		_owner = 0
 		_card = {}
@@ -64,6 +76,72 @@ static func leaving_for_visit() -> bool:
 
 static func is_home(path: String) -> bool:
 	return _PLACES.is_estate(path) or _PLACES.is_house(path)
+
+
+## The seat of the Toon whose estate this is. The house door leads back to it.
+static func yard_seat() -> int:
+	return clampi(int(card().get("slot", 0)) if visiting() else ToonRoster.selected_index(), 0, SEATS - 1)
+
+
+## The house this Toon is in, or the one they just left.
+static func house_seat() -> int:
+	return _seat if _seat >= 0 else yard_seat()
+
+
+## Whether a house or garden is this Toon's own. Their other Toons live in the rest.
+static func mine(seat: int) -> bool:
+	return not visiting() and seat == clampi(ToonRoster.selected_index(), 0, SEATS - 1)
+
+
+## Whether this Toon may decorate, and whether the bank and closet are theirs.
+static func own_room() -> bool:
+	return not visiting() and (not _inside or mine(_seat))
+
+
+## The Toon whose house this is. Out of doors it is whoever's estate it is.
+static func resident_id() -> int:
+	if _inside:
+		return av_in(_seat)
+	return _owner if visiting() else ToonRoster.avatar_id()
+
+
+static func lived_in(seat: int) -> bool:
+	return av_in(seat) > 0
+
+
+static func av_in(seat: int) -> int:
+	if visiting():
+		return int(resident(seat).get("av", 0))
+	var style := ToonRoster.get_slot(seat)
+	return style.av_id if style != null else 0
+
+
+static func name_in(seat: int) -> String:
+	if visiting():
+		return String(resident(seat).get("name", ""))
+	var style := ToonRoster.get_slot(seat)
+	return style.display_name() if style != null else ""
+
+
+static func house_in(seat: int) -> int:
+	if visiting():
+		return int(resident(seat).get("house", 0))
+	return int((load(_CLOSET) as GDScript).call("house_of", av_in(seat)))
+
+
+static func mail_in(seat: int) -> bool:
+	if visiting():
+		return bool(resident(seat).get("mail", false))
+	return bool((load(_CLOSET) as GDScript).call("mail_for", av_in(seat)))
+
+
+## What a guest has been told about the Toon in one of the houses. The card
+## itself is about the Toon who is home, and "family" has all six.
+static func resident(seat: int) -> Dictionary:
+	var family: Array = card().get("family", [])
+	if seat >= 0 and seat < family.size() and family[seat] is Dictionary and not (family[seat] as Dictionary).is_empty():
+		return family[seat]
+	return card() if seat == int(card().get("slot", -1)) else {}
 
 
 ## The owner is home while their card is up. It comes down when they leave.
@@ -97,9 +175,12 @@ static func owner_name() -> String:
 	return String(card().get("name", "a Toon"))
 
 
+## What the Toon in this house has bought.
 static func tokens() -> PackedStringArray:
+	if not visiting():
+		return (load(_CLOSET) as GDScript).call("tokens_of", resident_id())
 	var out := PackedStringArray()
-	for item in card().get("tokens", []):
+	for item in resident(house_seat()).get("tokens", []):
 		out.append(String(item))
 	return out
 

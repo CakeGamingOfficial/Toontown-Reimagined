@@ -225,6 +225,7 @@ func _send() -> void:
 	var pet_z := where.z
 	var pet_yaw := 0.0
 	var pet_anim := "neutral"
+	var pet_trick: Array = [0, -1, 0]
 	var record := _KENNEL.current()
 	var mine = _world.get_node_or_null("Doodle") if _world != null else null
 	var pet_present := false
@@ -242,6 +243,7 @@ func _send() -> void:
 			pet_z = body.global_position.z
 			pet_yaw = body.rotation.y
 			pet_anim = String(body.call("clip_name"))
+			pet_trick = (body.get("trick_told") as Array).duplicate()
 	var worn := _CLOSET.accessory_ids()
 	# A quest close-up hides the local mesh because the camera sits on that
 	# spot. Other toons still see you standing where the movie left you.
@@ -317,6 +319,7 @@ func _send() -> void:
 		"pet_z": pet_z,
 		"pet_yaw": pet_yaw,
 		"pet_anim": pet_anim,
+		"pet_trick": pet_trick,
 		"parcel": _actor.carrying_parcel(),
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
@@ -420,7 +423,7 @@ func _apply(channel: String) -> void:
 			return
 		var tag: Control = null
 		if _tags != null:
-			tag = _tags.add(actor, String(state.get("name", actor.name)), "toon")
+			tag = _tags.add(actor, String(state.get("name", ToonActor.name_of(actor))), "toon")
 		var kept_pet = puppet.get("pet")
 		var kept_key := String(puppet.get("pet_key", ""))
 		puppet = {"actor": actor, "tag": tag, "style": style_key, "pet": kept_pet, "pet_key": kept_key}
@@ -1123,37 +1126,30 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	node.visible = true
 	var point := Vector3(float(state.get("pet_x", 0.0)), float(state.get("pet_y", 0.0)), float(state.get("pet_z", 0.0)))
 	var anim := String(state.get("pet_anim", "neutral"))
-	var previous := String(puppet.get("shown_trick", ""))
 	puppet["pet_pos"] = point
 	puppet["pet_yaw"] = float(state.get("pet_yaw", 0.0))
 	puppet["pet_anim"] = anim
-	if anim != previous:
-		puppet["shown_trick"] = anim
-		_heal_from_trick(node, anim)
+	_hear_trick(puppet, node, state.get("pet_trick"))
 	if node.global_position.distance_squared_to(point) > 144.0:
 		node.global_position = point
 		node.rotation.y = float(puppet["pet_yaw"])
 
 
-func _heal_from_trick(node: Node3D, anim: String) -> void:
-	var amount := 0
-	if anim == "jump":
-		amount = 5
-	elif anim == "toBeg":
-		amount = 6
-	elif anim == "playDead":
-		amount = 7
-	elif anim == "rollover":
-		amount = 8
-	elif anim == "backflip":
-		amount = 9
-	elif anim == "dance":
-		amount = 10
-	elif anim == "speak":
-		amount = 11
-	if amount <= 0 or _body == null or not is_instance_valid(_body):
+## A trick by somebody else's doodle. The start of it has a sound, and the end heals.
+func _hear_trick(puppet: Dictionary, node: Node3D, told: Variant) -> void:
+	if not (told is Array) or (told as Array).size() < 3:
 		return
-	if node.global_position.distance_to(_body.global_position) > 15.0:
+	var count := int(told[0])
+	var last := int(puppet.get("trick_count", -1))
+	puppet["trick_count"] = count
+	# The first look at a doodle only finds out where the count is.
+	if last < 0 or count == last:
+		return
+	var amount := clampi(int(told[2]), 0, 22)
+	if amount <= 0:
+		node.call("trick_sound", int(told[1]))
+		return
+	if _body == null or not is_instance_valid(_body) or node.global_position.distance_to(_body.global_position) > 15.0:
 		return
 	var host := get_parent()
 	if host != null and host.has_method("heal"):
@@ -1180,6 +1176,7 @@ func _free_pet(puppet: Dictionary) -> void:
 		pet.queue_free()
 	puppet.erase("pet")
 	puppet.erase("pet_key")
+	puppet.erase("trick_count")
 
 
 func _pet_key(dna: Array, pet_name: String) -> String:

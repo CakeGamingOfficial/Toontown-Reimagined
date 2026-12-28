@@ -98,6 +98,7 @@ const _GENERAL: PackedStringArray = [
 	"Enter Goofy Speedway through the tire-shaped tunnel in Toontown Central Playground.",
 	"Earn Laff points at Goofy Speedway.",
 	"Goofy Speedway has six different race tracks.",
+	"Clothing and accessories in your Wardrobe are account-bound. All of your Toons can wear them, not just the one who got them.",
 ]
 const _STREET: PackedStringArray = [
 	"There are five types of Cogs: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.",
@@ -182,17 +183,17 @@ const _COGHQ: PackedStringArray = [
 ]
 const _ESTATE: PackedStringArray = [
 	"Doodles can understand some SpeedChat phrases. Try them!",
-	"Use the \"Pet\" SpeedChat menu to ask your Doodle to do tricks.",
-	"You can teach Doodles tricks with training lessons from Clarabelle's Cattlelog.",
+	"Use the \"Pets\" SpeedChat menu to ask your Doodle to do tricks.",
+	"Training lessons from Clarabelle's Cattlelog give your Doodle a head start on a trick.",
 	"Reward your Doodle for doing tricks.",
 	"If you visit a friend's estate, your Doodle will come too.",
 	"Feed your Doodle a jellybean when it is hungry.",
-	"Click on a Doodle to get a menu where you can Feed, Scratch, and Call him.",
+	"Click on your Doodle to Feed, Scratch or Call him, or to train his Tricks.",
 	"Doodles love company. Invite your friends over to play!",
 	"All Doodles have unique personalities.",
 	"You can return your Doodle and adopt a new one at the Pet Shops.",
 	"When a Doodle performs a trick, the Toons around it heal.",
-	"Doodles become better at tricks with practice. Keep at it!",
+	"Train your Doodle by tossing treats at just the right moment!",
 	"More advanced Doodle tricks heal Toons faster.",
 	"Experienced Doodles can perform more tricks before getting tired.",
 	"You can see a list of nearby Doodles in your Friends List.",
@@ -218,6 +219,7 @@ const _ESTATE: PackedStringArray = [
 	"Some fish, like the Holey Mackerel, are more commonly found in Toon Estates.",
 	"You can invite your friends to your Estate using SpeedChat.",
 	"Did you know the color of your house matches the color of your Pick-A-Toon panel?",
+	"Clothing and accessories in your Wardrobe are account-bound. All of your Toons can wear them, not just the one who got them.",
 ]
 const _KARTING: PackedStringArray = [
 	"Buy a Roadster, TUV, or Cruiser kart in Goofy's Auto Shop.",

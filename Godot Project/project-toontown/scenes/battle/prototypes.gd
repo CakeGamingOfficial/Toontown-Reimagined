@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The Chief Research Director's Prototypes: one-use battle items. A Toon can hold
-## ten. In a battle a choice with track TRACK is one of these, and its level says
+## 100 of each. In a battle a choice with track TRACK is one of these, and its level says
 ## which. The two rays do nothing to a boss or a supervisor.
 
 const TRACK := -7
@@ -9,7 +9,6 @@ const SHRINK := 0
 const FREEZE := 1
 const OVERCLOCK := 2
 const COUNT := 3
-const MOST := 10
 const SHRUNK := 0.6
 const FROZEN_TURNS := 2
 const BOOST := 1.25

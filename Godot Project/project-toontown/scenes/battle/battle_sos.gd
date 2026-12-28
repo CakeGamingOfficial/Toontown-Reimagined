@@ -22,7 +22,11 @@ var _hint: Label
 var _pet: Label
 var _hits: Array[Button] = []
 var _tricks: Array[Button] = []
+## The cards on this page, and on all the pages.
 var _held := 0
+var _total := 0
+var _before: Button
+var _after: Button
 var _gadgets: Array[Button] = []
 var _lab_line: Label
 ## The Cogs in this battle, to tell which Prototypes would do anything.
@@ -74,13 +78,17 @@ func _ready() -> void:
 		pill.mouse_entered.connect(_tell_gadget.bind(which))
 		pill.mouse_exited.connect(_tell_gadget.bind(-1))
 		_gadgets.append(pill)
+	_before = _pill("Previous")
+	_before.pressed.connect(_turn.bind(-1))
+	_after = _pill("Next")
+	_after.pressed.connect(_turn.bind(1))
 	_back = _pill("Back")
 	_back.pressed.connect(func() -> void: visible = false)
 
 
 func open(view: Vector2) -> void:
-	refresh()
-	_held = mini(_REWARDS.sos_cards().size(), _slots.size())
+	_total = _REWARDS.sos_cards().size()
+	_show_page()
 	var has_pet: bool = _KENNEL.has_pet()
 	_pet.visible = has_pet
 	for pill: Button in _tricks:
@@ -88,7 +96,6 @@ func open(view: Vector2) -> void:
 	if has_pet:
 		var pet_name := String(_KENNEL.current().get("name", ""))
 		_pet.text = "%s can do a trick:" % (pet_name if pet_name != "" else "Your Doodle")
-	_hint.text = "Pick a Toon to call for help." if _held > 0 else "You have no SOS cards right now."
 	var stock: PackedInt32Array = _REWARDS.prototypes()
 	_lab_line.visible = _REWARDS.prototype_count() > 0
 	for which: int in _LAB.COUNT:
@@ -96,28 +103,52 @@ func open(view: Vector2) -> void:
 		_gadgets[which].text = "%s x%d" % [_LAB.NAMES[which], stock[which]]
 		_gadgets[which].disabled = stock[which] <= 0 or not _LAB.can_use(which, cogs)
 	_tell_gadget(-1)
-	for index: int in _slots.size():
-		_slots[index].modulate = Color.WHITE
 	visible = true
 	layout(view)
 	# The first time, the lines still have the height they had before one-line mode.
 	layout.call_deferred(view)
 
 
-## One to four cards to a row. The cards are as large as the screen has room for.
+func _pages() -> int:
+	return maxi(ceili(float(_total) / float(_slots.size())), 1)
+
+
+func _turn(by: int) -> void:
+	leaf = posmod(leaf + by, _pages())
+	_show_page()
+	layout(_page)
+
+
+func _show_page() -> void:
+	leaf = clampi(leaf, 0, _pages() - 1)
+	refresh()
+	_held = clampi(_total - leaf * _slots.size(), 0, _slots.size())
+	_before.visible = _pages() > 1
+	_after.visible = _pages() > 1
+	_hint.text = "Pick a Toon to call for help." if _held > 0 else "You have no SOS cards right now."
+	if _pages() > 1:
+		_hint.text += "  Page %d of %d" % [leaf + 1, _pages()]
+	for index: int in _slots.size():
+		_slots[index].modulate = Color.WHITE
+
+
+## One to four cards to a row, or eight when there are more than two rows. The cards are as large as the screen has room for.
 func layout(view: Vector2) -> void:
 	_page = view
 	if _panel == null:
 		return
-	var across := clampi(_held, 1, 4)
-	var down := maxi(ceili(float(_held) / 4.0), 1)
+	# Every page is as large as a full one, so the buttons do not move.
+	var most := mini(_total, _slots.size())
+	var columns := 4 if most <= 8 else 8
+	var across := clampi(most, 1, columns)
+	var down := maxi(ceili(float(most) / float(columns)), 1)
 	var pad := view.y * 0.025
 	var line := view.y * 0.055
 	var foot := line * 2.6 if _pet.visible else 0.0
 	var lab := line * 2.9 if _lab_line.visible else 0.0
 	var fixed := pad * 4.0 + line * 2.9 + foot + lab
 	var card_h := minf(view.y * 0.24, (view.y * 0.94 - fixed) / float(down) - pad * 0.5) if _held > 0 else 0.0
-	card_h = minf(card_h, (view.x * 0.8 - pad * 5.0) / 4.0 / (4.55 / 3.32))
+	card_h = minf(card_h, (view.x * 0.8 - pad * (float(columns) * 0.5 + 3.0)) / float(columns) / (4.55 / 3.32))
 	var card_w := card_h * (4.55 / 3.32)
 	var grid := Vector2(float(across) * (card_w + pad * 0.5) - pad * 0.5, float(down) * (card_h + pad * 0.5)) if _held > 0 else Vector2.ZERO
 	var wide := maxf(grid.x + pad * 3.0, view.y * (0.92 if _pet.visible or _lab_line.visible else 0.62))
@@ -130,10 +161,10 @@ func layout(view: Vector2) -> void:
 	var top := at.y + pad * 1.4 + line * 1.75
 	for index: int in _slots.size():
 		_slots[index].visible = index < _held
-		var row := int(index / 4.0)
-		var in_row := mini(_held - row * 4, 4)
+		var row := int(index / float(columns))
+		var in_row := mini(_held - row * columns, columns)
 		var left := at.x + (box.x - float(in_row) * (card_w + pad * 0.5) + pad * 0.5) * 0.5
-		_slots[index].position = Vector2(left + float(index % 4) * (card_w + pad * 0.5), top + float(row) * (card_h + pad * 0.5))
+		_slots[index].position = Vector2(left + float(index % columns) * (card_w + pad * 0.5), top + float(row) * (card_h + pad * 0.5))
 		_fit_card(index, card_w, card_h)
 	top += grid.y + pad * 0.5
 	if _lab_line.visible:
@@ -148,6 +179,8 @@ func layout(view: Vector2) -> void:
 		var each := (box.x - pad * 2.0) / float(_tricks.size())
 		for trick: int in _tricks.size():
 			_seat(_tricks[trick], Rect2(at.x + pad + each * float(trick) + 3.0, top + line * 0.9, each - 6.0, line), int(line * 0.4))
+	_seat(_before, Rect2(at.x + pad, at.y + box.y - pad - line, line * 3.4, line), int(line * 0.5))
+	_seat(_after, Rect2(at.x + box.x - pad - line * 3.4, at.y + box.y - pad - line, line * 3.4, line), int(line * 0.5))
 	_seat(_back, Rect2(at.x + box.x * 0.5 - line * 1.7, at.y + box.y - pad - line, line * 3.4, line), int(line * 0.5))
 
 

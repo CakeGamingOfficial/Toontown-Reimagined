@@ -22,6 +22,11 @@ const _PUPIL := "pets_palette_2tmla_1.png"
 const _EYE_ORDER := {"eyeWhites": 1, "leftPupil": 2, "rightPupil": 2, "leftHighlight": 3, "rightHighlight": 3, "leftBrow": 4, "rightBrow": 4}
 const _LIDDED := ["leftPupil", "rightPupil", "leftHighlight", "rightHighlight"]
 const _STAND := 2.2
+const _TRICK_SOUNDS: Array[String] = ["jump", "beg", "play_dead", "rollover", "backflip", "heal_dance", "speak_v1"]
+## These play through once and hold. Everything else goes round and round.
+const _ONCE: Array[String] = ["jump", "toBeg", "fromBeg", "playDead", "fromPlayDead", "backflip", "swallow", "speak"]
+## What one treat in training teaches, by how well it was timed: missed, good, perfect.
+const LESSON: Array[float] = [0.01, 0.03, 0.05]
 const _NEAR := 1.5
 ## PetConstants and PetGoalMgr. Every second and a half the doodle weighs
 ## wandering against going to see each Toon it has noticed. What it is already
@@ -66,6 +71,12 @@ var _save_left := 5.0
 var _acts: Array = []
 var _act_left := 0.0
 var _act_heal := 0
+var _act_trick := -1
+var _act_hop := false
+var _act_floor := 0.0
+var _want_trick := -1
+## A count, the trick, and what it healed. Other players' games watch the count.
+var trick_told: Array = [0, -1, 0]
 var _called := 0.0
 var _want := ""
 var _caller: Node3D
@@ -188,7 +199,11 @@ func clip_name() -> String:
 func use_remote(clip: String) -> void:
 	remote = true
 	_owner_body = null
-	_clip = clip if clip != "" else "neutral"
+	var next := clip if clip != "" else "neutral"
+	if next == _clip:
+		return
+	_clip = next
+	_clock = 0.0
 
 
 func follow(body: Node3D) -> void:
@@ -250,6 +265,8 @@ func _process(delta: float) -> void:
 		_act_left -= delta
 		if _act_left <= 0.0:
 			_advance_act()
+		elif _act_hop:
+			global_position.y = _act_floor + hop_height(_clock + delta)
 	else:
 		_live(delta)
 		_follow(delta)
@@ -293,6 +310,8 @@ func _answer(delta: float) -> void:
 			feed()
 		elif want == "eat":
 			_eat()
+		elif want == "trick":
+			_try_trick(_want_trick)
 		if _act_left <= 0.0:
 			_idle()
 		return
@@ -596,13 +615,14 @@ func _pose() -> void:
 		if count < 1:
 			continue
 		var cursor := _clock * rate
-		if posing:
+		var once := posing or _act_left > 0.0 or (remote and _ONCE.has(_clip))
+		if once:
 			cursor = float(count - 1) - cursor if _reverse else cursor + float(_start_frame)
 			cursor = clampf(cursor, 0.0, float(count - 1))
 		else:
 			cursor = fposmod(cursor, float(count))
 		var frame := mini(int(cursor), count - 1)
-		var following := mini(frame + 1, count - 1) if posing else (frame + 1) % count
+		var following := mini(frame + 1, count - 1) if once else (frame + 1) % count
 		var blend := cursor - float(frame)
 		var stamp := "%s:%d:%d" % [clip, frame, following]
 		if String(_shown.get(part, "")) == stamp:
@@ -870,23 +890,67 @@ func _clear_mood_chat() -> void:
 func ask_trick(trick_id: int) -> void:
 	if remote or gui or _act_left > 0.0 or trick_id < 0 or trick_id > 6:
 		return
+	_try_trick(trick_id)
+
+
+## The owner wants to see a trick. It comes close first, so the healing reaches them.
+func show_off(trick_id: int) -> void:
+	if remote or gui or _act_left > 0.0:
+		return
+	_caller = _owner_body
+	if _owner_body != null and _away() > 6.0:
+		_fetch("trick")
+		_want_trick = trick_id
+		return
+	ask_trick(trick_id)
+
+
+## How well it knows a trick, with what a lesson from the Cattlelog adds.
+func knows(trick_id: int) -> float:
+	return minf(float(_tricks[trick_id]) + _KENNEL.boost(trick_id), 1.0) if trick_id >= 0 and trick_id < _tricks.size() else 0.0
+
+
+## A round of training. Each mark is how well one treat was timed. Gives back what it
+## learned. Everybody learns something, even when every treat was late.
+func practice(trick_id: int, marks: Array[int]) -> float:
+	if remote or gui or trick_id < 0 or trick_id >= _tricks.size():
+		return 0.0
+	var before := knows(trick_id)
+	var learned := 0.0
+	for mark: int in marks:
+		learned += LESSON[clampi(mark, 0, LESSON.size() - 1)]
+	_tricks[trick_id] = minf(float(_tricks[trick_id]) + learned, 1.0)
+	_mood = _LIFE.nudge(_mood, {
+		"boredom": -0.5, "restlessness": -0.2, "playfulness": 0.2, "loneliness": -0.4,
+		"sadness": -0.1, "excitement": 0.2, "affection": 0.1, "hunger": -0.05,
+	})
+	_remember()
+	return knows(trick_id) - before
+
+
+func _try_trick(trick_id: int) -> void:
 	var accuracy := float([1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4][trick_id])
 	var happy := _LIFE.contented(_mood, _rows)
 	var low := 0.5 if happy else 0.1
 	var high := 0.97 if happy else 0.6
-	var aptitude := minf(float(_tricks[trick_id]) + _KENNEL.boost(trick_id), 1.0)
+	var aptitude := knows(trick_id)
 	var cutoff := lerpf(low, high, aptitude) * accuracy
 	if _LIFE.active(_mood, _rows, "fatigue"):
 		cutoff *= 0.5
 	if randf() >= cutoff:
-		_begin([{"clip": "neutral", "seconds": 1.0}], 0)
+		# It did not feel like it, or did not follow. A battle shows the same sad face.
+		_begin([{"clip": "sad", "seconds": 1.6}], 0)
+		_said = "balk"
+		_show_mood_chat("Too tired..." if _LIFE.active(_mood, _rows, "fatigue") else "Huh?")
 		return
-	_tricks[trick_id] = minf(float(_tricks[trick_id]) + 0.0005, 1.0)
 	_mood = _LIFE.nudge(_mood, {"fatigue": lerpf(0.65, 0.1, aptitude)})
 	var heals: Array = [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
 	var amount := int(round(lerpf(float(pair[0]), float(pair[1]), aptitude)))
-	_begin(_steps(trick_id), amount)
+	_act_trick = trick_id
+	_tell_trick(trick_id, 0)
+	trick_sound(trick_id)
+	_begin(trick_steps(trick_id), amount)
 	_remember()
 
 
@@ -909,10 +973,10 @@ func _eat() -> void:
 		"restlessness": -0.05, "sadness": -0.2,
 	})
 	_begin([
-		{"clip": "toBeg", "seconds": 1.2},
+		{"clip": "toBeg", "seconds": 26.0 / 24.0},
 		{"clip": "beg", "seconds": 1.6},
 		{"clip": "eat", "seconds": 1.6},
-		{"clip": "swallow", "seconds": 1.0},
+		{"clip": "swallow", "seconds": 32.0 / 24.0},
 	], 0)
 	_remember()
 	_hide_panel()
@@ -961,7 +1025,8 @@ func _come_to(body: Node3D) -> void:
 	_like(body)
 	_set_mode("chase", body)
 	_want = ""
-	_called = 6.0
+	# Long enough to get here from the far side of the yard, or a guest's treat is lost.
+	_called = maxf(6.0, _away() / 15.0 + 2.0)
 	_acts.clear()
 	_act_left = 0.0
 	_hide_panel()
@@ -1041,54 +1106,85 @@ func _begin(steps: Array, heal: int) -> void:
 
 
 func _advance_act() -> void:
+	_clock = 0.0
+	if _act_hop:
+		global_position.y = _act_floor
+	_act_hop = false
+	_reverse = false
+	_start_frame = 0
 	if _acts.is_empty():
 		if _act_heal > 0:
 			_heal_near(_act_heal)
+			_tell_trick(_act_trick, _act_heal)
 		_act_heal = 0
+		_act_trick = -1
 		_clip = "neutral"
 		return
 	var step: Dictionary = _acts.pop_front()
 	_clip = String(step.get("clip", "neutral"))
 	_act_left = float(step.get("seconds", 1.0))
+	_reverse = bool(step.get("reverse", false))
+	_start_frame = int(step.get("start", 0))
+	_act_hop = bool(step.get("hop", false))
+	_act_floor = global_position.y
 	_shown.clear()
 
 
-func _steps(trick_id: int) -> Array:
-	if trick_id == 0:
-		return [{"clip": "jump", "seconds": 2.0}]
-	if trick_id == 1:
-		return [{"clip": "toBeg", "seconds": 1.2}, {"clip": "beg", "seconds": 2.4}, {"clip": "fromBeg", "seconds": 1.5}]
-	if trick_id == 2:
-		return [{"clip": "playDead", "seconds": 12.0}, {"clip": "fromPlayDead", "seconds": 3.2}]
-	if trick_id == 3:
-		return [{"clip": "rollover", "seconds": 8.0}]
-	if trick_id == 4:
-		return [{"clip": "backflip", "seconds": 4.88}]
-	if trick_id == 5:
-		return [{"clip": "dance", "seconds": 7.42}]
-	return [{"clip": "speak", "seconds": 1.16}]
+## The clips of a trick, each as long as its own frames last. A battle uses the same ones.
+static func trick_steps(trick_id: int) -> Array:
+	match trick_id:
+		0:
+			return [{"clip": "jump", "seconds": 2.0, "hop": true}]
+		1:
+			return [
+				{"clip": "toBeg", "seconds": 26.0 / 24.0},
+				{"clip": "beg", "seconds": 28.0 / 12.0},
+				{"clip": "fromBeg", "seconds": 42.0 / 24.0},
+			]
+		2:
+			return [{"clip": "playDead", "seconds": 168.0 / 12.0}, {"clip": "fromPlayDead", "seconds": 30.0 / 24.0}]
+		3:
+			return [{"clip": "rollover", "seconds": 48.0 / 12.0}, {"clip": "rollover", "seconds": 48.0 / 12.0, "reverse": true}]
+		4:
+			return [{"clip": "backflip", "seconds": 59.0 / 12.0}]
+		5:
+			return [{"clip": "dance", "seconds": 89.0 / 12.0}]
+	return [{"clip": "speak", "seconds": 18.0 / 24.0, "start": 10}]
 
 
+## How far off the ground a jump is.
+static func hop_height(elapsed: float) -> float:
+	return sin((elapsed - 0.36) * PI) * 2.0 if elapsed >= 0.36 and elapsed <= 1.36 else 0.0
+
+
+func trick_sound(trick_id: int) -> void:
+	if trick_id < 0 or trick_id >= _TRICK_SOUNDS.size() or not is_inside_tree():
+		return
+	var stream := ToonAudio.stream("res://assets/pets/sfx/%s.ogg" % _TRICK_SOUNDS[trick_id])
+	if stream == null:
+		return
+	var player := ToonAudio.effect_3d()
+	player.stream = stream
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+## Tells the other Toons here that a trick began, or how much it healed at the end.
+func _tell_trick(trick_id: int, heal: int) -> void:
+	trick_told = [int(trick_told[0]) + 1, trick_id, heal]
+
+
+## Heals its own Toon. Other players' games heal theirs when they are told of the trick.
 func _heal_near(amount: int) -> void:
 	var host := get_parent()
-	if host == null or amount <= 0:
+	if host == null or amount <= 0 or not is_instance_valid(_owner_body):
 		return
-	for child in host.get_children():
-		if not child.has_method("heal"):
-			continue
-		var body := _toon_body(child)
-		if body != null and global_position.distance_to(body.global_position) <= 15.0:
-			child.heal(amount)
-
-
-func _toon_body(node: Node) -> Node3D:
-	if node is CharacterBody3D:
-		return node
-	for child in node.get_children():
-		var found := _toon_body(child)
-		if found != null:
-			return found
-	return null
+	if global_position.distance_to(_owner_body.global_position) > 15.0:
+		return
+	var toon := host.get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("heal"):
+		toon.call("heal", amount)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1136,7 +1232,7 @@ func _toggle_panel() -> void:
 	_panel.add_child(box)
 	var view := get_viewport().get_visible_rect().size
 	box.position = Vector2(view.x - 180.0, view.y * 0.35)
-	var broke: bool = _BEANS.pouch() + _BEANS.bank() <= 0
+	var broke: bool = _BEANS.pouch() + _BEANS.bank() + _BEANS.vault() <= 0
 	if remote:
 		_life_button(column, "Feed", _ask_owner.bind("feed"), broke)
 		_life_button(column, "Scratch", _ask_owner.bind("scratch"))
@@ -1145,6 +1241,16 @@ func _toggle_panel() -> void:
 	_life_button(column, "Feed", feed, broke)
 	_life_button(column, "Scratch", scratch)
 	_life_button(column, "Call", call_over)
+	_life_button(column, "Tricks", _open_tricks)
+
+
+## Training, and asking for a trick. The Toon stands still and holds the screen.
+func _open_tricks() -> void:
+	_hide_panel()
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("train_doodle"):
+		call_over()
+		toon.call("train_doodle", self)
 
 
 ## Somebody else's doodle lives in their game, so that is where it is asked.

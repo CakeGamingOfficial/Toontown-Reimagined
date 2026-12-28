@@ -41,6 +41,25 @@ const SPECIALS := {
 		"price": 7500,
 		"about": "Your whole garden grows a day older at once. Make sure all your plants are watered first.",
 	},
+	# Sold in season only. These stand on the statue spot.
+	130: {
+		"name": "Melting Snowman",
+		"price": 25,
+		"about": "Stand it on the statue spot in your garden. It melts a little more each day.",
+		"statue": true,
+	},
+	131: {
+		"name": "Melting SnowDoodle",
+		"price": 50,
+		"about": "Stand it on the statue spot in your garden. It melts a little more each day.",
+		"statue": true,
+	},
+	135: {
+		"name": "Flappy Cog",
+		"price": 50,
+		"about": "Stand it on the statue spot in your garden, and it will wave at everyone.",
+		"statue": true,
+	},
 }
 
 static var _book: Dictionary = {}
@@ -114,15 +133,38 @@ static func _specials() -> Dictionary:
 	return owned as Dictionary if owned is Dictionary else {}
 
 
+static func is_statue(id: int) -> bool:
+	return bool((SPECIALS.get(id, {}) as Dictionary).get("statue", false))
+
+
+## The statues this Toon has been sent and has not put up yet.
+static func statues() -> Array[int]:
+	var owned: Array[int] = []
+	for id: int in SPECIALS:
+		if is_statue(id) and special_count(id) > 0:
+			owned.append(id)
+	return owned
+
+
+## How far a snow statue has melted. GardenGlobals changes it after one day and after two.
+static func melted(plant: Dictionary) -> int:
+	if not int(plant.get("special", 0)) in [130, 131]:
+		return 0
+	var now := Time.get_unix_time_from_system()
+	return clampi(int((now - float(plant.get("at", now))) / _DRAIN), 0, 2)
+
+
 ## DistributedToonAI.tryToUseSpecial. The whole garden gets a day older at once,
 ## so a dry plant gets thirstier while a watered one grows.
 static func use_special(id: int) -> String:
+	if is_statue(id) and special_count(id) > 0:
+		return "Walk up to the statue spot in your garden to place it."
 	if id != FERTILIZER or special_count(id) < 1:
 		return "You do not have any of that."
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null or tree.current_scene == null or tree.current_scene.get_node_or_null("GardenPlots") == null:
+	if tree == null or tree.current_scene == null or _VISIT.visiting() or tree.current_scene.get_node_or_null("GardenPlots%d" % _seat()) == null:
 		return "You can only use that in your garden."
-	_tick()
+	_tick(_seat())
 	var growing := 0
 	for spot: Variant in _record().get("plots", []):
 		if spot is Dictionary and _grows(spot):
@@ -180,14 +222,15 @@ static func organic_level(track: int) -> int:
 	return int(row[track])
 
 
+## Each house on the estate has a garden, by its Toon's seat.
 static func plots(estate: int) -> Array:
-	if _VISIT.visiting():
-		var theirs: Array = _VISIT.card().get("plots", [])
+	if _VISIT.visiting() or not _VISIT.lived_in(estate):
+		var theirs: Array = _VISIT.resident(estate).get("plots", []) if _VISIT.visiting() else []
 		while theirs.size() < _layout(estate).size():
 			theirs.append({})
 		return theirs
-	_tick()
-	var record := _record()
+	_tick(estate)
+	var record := _record_of(estate)
 	var saved: Array = record.get("plots", [])
 	var layout: Array = _layout(estate)
 	while saved.size() < layout.size():
@@ -309,6 +352,23 @@ static func place_statue(estate: int, plot: int) -> String:
 	return "You placed a garden statue."
 
 
+## Puts up a statue that came from Clarabelle.
+static func place_special(estate: int, plot: int, id: int) -> String:
+	var spots := plots(estate)
+	if plot < 0 or plot >= spots.size():
+		return "That plot is not in this garden."
+	if spots[plot] is Dictionary and not (spots[plot] as Dictionary).is_empty():
+		return "Something is already planted here."
+	if not is_statue(id) or special_count(id) < 1:
+		return "You do not have any of that."
+	var called := String(SPECIALS[id]["name"])
+	spots[plot] = {"kind": 2, "name": called, "special": id, "stage": 3, "water": 1, "growth": 0, "at": Time.get_unix_time_from_system()}
+	add_special(id, -1)
+	_gain_shovel(2)
+	_save()
+	return "You placed the %s." % called
+
+
 static func water(estate: int, plot: int) -> String:
 	var spots := plots(estate)
 	if plot < 0 or plot >= spots.size():
@@ -326,7 +386,7 @@ static func water(estate: int, plot: int) -> String:
 	return "You watered the %s." % title(plant)
 
 
-## Watering a friend's plant. It is practice for the guest, and their game asks
+## Watering another Toon's plant. It is practice for the guest, and their game asks
 ## the owner's to do the watering.
 static func water_for(plant: Dictionary) -> String:
 	if int(plant.get("water", 0)) >= WATER_MAX:
@@ -500,8 +560,8 @@ static func variety_total() -> int:
 	return count
 
 
-static func _tick() -> void:
-	var record := _record()
+static func _tick(seat: int) -> void:
+	var record := _record_of(seat)
 	var spots: Array = record.get("plots", [])
 	var now := Time.get_unix_time_from_system()
 	var changed := false
@@ -663,11 +723,16 @@ static func _layout(estate: int) -> Array:
 	return []
 
 
+static func _seat() -> int:
+	return maxi(ToonRoster.selected_index(), 0)
+
+
 static func _record() -> Dictionary:
+	return _record_of(_seat())
+
+
+static func _record_of(slot: int) -> Dictionary:
 	_ensure()
-	var slot := ToonRoster.selected_index()
-	if slot < 0:
-		slot = 0
 	while _rows.size() <= slot:
 		_rows.append({})
 	_fresh_owner(slot)
@@ -683,7 +748,8 @@ static func _record() -> Dictionary:
 static func _fresh_owner(slot: int) -> void:
 	# The garden belongs to the toon, not to the seat. A new toon in an old
 	# seat starts with bare ground.
-	var owner := ToonRoster.avatar_id()
+	var style := ToonRoster.get_slot(slot)
+	var owner := style.av_id if style != null else 0
 	if owner <= 0 or not (_rows[slot] is Dictionary):
 		return
 	var row: Dictionary = _rows[slot]
