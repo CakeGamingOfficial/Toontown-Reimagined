@@ -19,6 +19,7 @@ const _ZONE: Dictionary = {
 	"res://scenes/streets/barnacle_boulevard.tscn": 1100,
 	"res://scenes/streets/seaweed_street.tscn": 1200,
 	"res://scenes/streets/lighthouse_lane.tscn": 1300,
+	"res://scenes/streets/driftwood_drive.tscn": 1400,
 	"res://scenes/playgrounds/toontown_central.tscn": 2000,
 	"res://scenes/streets/silly_street.tscn": 2100,
 	"res://scenes/streets/loopy_lane.tscn": 2200,
@@ -74,6 +75,8 @@ const _ZONE: Dictionary = {
 	"res://scenes/playgrounds/toon_estate.tscn": 16000,
 	"res://scenes/playgrounds/chip_n_dales_minigolf.tscn": 17000,
 	"res://scenes/playgrounds/party_grounds.tscn": 18000,
+	"res://scenes/playgrounds/acorn_oaks.tscn": 19000,
+	"res://scenes/streets/hickory_hollow.tscn": 19100,
 }
 
 const _HOOD: Dictionary = {
@@ -82,7 +85,7 @@ const _HOOD: Dictionary = {
 	3000: "The Brrrgh",
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
-	6000: "Chip 'n Dale's Acorn Acres",
+	6000: "Chip 'n Dale's Park",
 	7000: "Funny Farm",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
@@ -94,6 +97,7 @@ const _HOOD: Dictionary = {
 	16000: "your house",
 	17000: "Chip 'n Dale's MiniGolf",
 	18000: "Party Grounds",
+	19000: "Acorn Acres",
 }
 
 const _PLACE: Dictionary = {
@@ -101,6 +105,7 @@ const _PLACE: Dictionary = {
 	1100: "Barnacle Boulevard",
 	1200: "Seaweed Street",
 	1300: "Lighthouse Lane",
+	1400: "Driftwood Drive",
 	2000: "Playground",
 	2100: "Silly Street",
 	2200: "Loopy Lane",
@@ -125,6 +130,8 @@ const _PLACE: Dictionary = {
 	9100: "Lullaby Lane",
 	9200: "Pajama Place",
 	9300: "Sleep Street",
+	19000: "Playground",
+	19100: "Hickory Hollow",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
 	10500: "The Front Two",
@@ -232,6 +239,8 @@ static func _tint_for(hood: int) -> Color:
 			return Color(0.8, 0.6, 1.0)
 		9000:
 			return Color(1.0, 0.9, 0.5)
+		19000:
+			return Color(1.0, 0.68, 0.3)
 		10000, 11000, 12000, 13000, 14000:
 			return Color(0.5, 0.5, 0.5)
 		_:

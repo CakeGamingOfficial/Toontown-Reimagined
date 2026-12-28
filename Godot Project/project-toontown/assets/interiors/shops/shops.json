@@ -12735,6 +12735,34 @@
    }
   ]
  },
+ "19521": {
+  "street": 19000,
+  "block": 21,
+  "title": "Clothing Shop",
+  "npcs": [
+   {
+    "id": 19004,
+    "name": "Hazel Stitchwell",
+    "gender": "f",
+    "dna": [
+     "css",
+     "md",
+     "m",
+     "f",
+     5,
+     0,
+     5,
+     5,
+     3,
+     5,
+     3,
+     5,
+     0,
+     3
+    ]
+   }
+  ]
+ },
  "2521": {
   "street": 2000,
   "block": 21,
@@ -16694,6 +16722,1398 @@
      10,
      0,
      0
+    ]
+   }
+  ]
+ },
+ "19601": {
+  "street": 19100,
+  "block": 1,
+  "title": "Nuts to You",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19101,
+    "name": "Hazel Butterworth",
+    "gender": "f",
+    "dna": [
+     "dls",
+     "ld",
+     "l",
+     "f",
+     13,
+     0,
+     13,
+     13,
+     0,
+     24,
+     0,
+     24,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "19602": {
+  "street": 19100,
+  "block": 2,
+  "title": "Leaf It to Us",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19102,
+    "name": "Russell Upp",
+    "gender": "m",
+    "dna": [
+     "dsl",
+     "ss",
+     "s",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     1,
+     12,
+     1,
+     12,
+     0,
+     11
+    ]
+   }
+  ]
+ },
+ "19603": {
+  "street": 19100,
+  "block": 3,
+  "title": "Pine and Dandy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19103,
+    "name": "Conifer Connie",
+    "gender": "f",
+    "dna": [
+     "cls",
+     "ms",
+     "s",
+     "f",
+     1,
+     0,
+     1,
+     1,
+     1,
+     12,
+     1,
+     12,
+     5,
+     22
+    ]
+   }
+  ]
+ },
+ "19604": {
+  "street": 19100,
+  "block": 4,
+  "title": "Oak-ay Dokay",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19104,
+    "name": "Oakley Dokeley",
+    "gender": "m",
+    "dna": [
+     "hss",
+     "ls",
+     "s",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     1,
+     11,
+     1,
+     11,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "19605": {
+  "street": 19100,
+  "block": 5,
+  "title": "Wood You Believe It",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19105,
+    "name": "Woody Grain",
+    "gender": "m",
+    "dna": [
+     "rsl",
+     "ls",
+     "m",
+     "m",
+     5,
+     0,
+     5,
+     5,
+     10,
+     27,
+     0,
+     27,
+     7,
+     11
+    ]
+   }
+  ]
+ },
+ "19606": {
+  "street": 19100,
+  "block": 6,
+  "title": "In a Nutshell",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19106,
+    "name": "Shelly Walnut",
+    "gender": "f",
+    "dna": [
+     "hll",
+     "ss",
+     "m",
+     "f",
+     3,
+     0,
+     3,
+     3,
+     1,
+     6,
+     1,
+     6,
+     5,
+     24
+    ]
+   }
+  ]
+ },
+ "19607": {
+  "street": 19100,
+  "block": 7,
+  "title": "Sap Happy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19107,
+    "name": "Maple Drizzle",
+    "gender": "f",
+    "dna": [
+     "cls",
+     "sd",
+     "l",
+     "f",
+     4,
+     0,
+     4,
+     4,
+     0,
+     21,
+     0,
+     21,
+     14,
+     27
+    ]
+   }
+  ]
+ },
+ "19608": {
+  "street": 19100,
+  "block": 8,
+  "title": "Rake Expectations",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19108,
+    "name": "Pip Leafwick",
+    "gender": "m",
+    "dna": [
+     "hss",
+     "ls",
+     "l",
+     "m",
+     7,
+     0,
+     7,
+     7,
+     11,
+     4,
+     0,
+     4,
+     0,
+     4
+    ]
+   }
+  ]
+ },
+ "19609": {
+  "street": 19100,
+  "block": 9,
+  "title": "Hoot Couture",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19109,
+    "name": "Miss Featherly",
+    "gender": "f",
+    "dna": [
+     "cls",
+     "ld",
+     "s",
+     "f",
+     7,
+     0,
+     7,
+     7,
+     1,
+     2,
+     1,
+     2,
+     26,
+     27
+    ]
+   }
+  ]
+ },
+ "19610": {
+  "street": 19100,
+  "block": 10,
+  "title": "Knot Again",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19110,
+    "name": "Tye Tangler",
+    "gender": "m",
+    "dna": [
+     "dss",
+     "ls",
+     "l",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     1,
+     6,
+     1,
+     6,
+     1,
+     14
+    ]
+   }
+  ]
+ },
+ "19611": {
+  "street": 19100,
+  "block": 11,
+  "title": "Bark-ery",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19111,
+    "name": "Rye Loafer",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ls",
+     "s",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     0,
+     12,
+     0,
+     12,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "19612": {
+  "street": 19100,
+  "block": 12,
+  "title": "Twig and Famous",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19112,
+    "name": "Starla Sprig",
+    "gender": "f",
+    "dna": [
+     "cll",
+     "ss",
+     "l",
+     "f",
+     16,
+     0,
+     16,
+     16,
+     0,
+     6,
+     0,
+     6,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "19613": {
+  "street": 19100,
+  "block": 13,
+  "title": "Stump the Expert",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19113,
+    "name": "Professor Stumpwell",
+    "gender": "m",
+    "dna": [
+     "dls",
+     "ms",
+     "l",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     1,
+     10,
+     1,
+     10,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "19614": {
+  "street": 19100,
+  "block": 14,
+  "title": "Branch Office",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19114,
+    "name": "Manny Limbs",
+    "gender": "m",
+    "dna": [
+     "dls",
+     "ms",
+     "s",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     0,
+     12,
+     0,
+     12,
+     0,
+     6
+    ]
+   }
+  ]
+ },
+ "19615": {
+  "street": 19100,
+  "block": 15,
+  "title": "Owl Be Back",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19115,
+    "name": "Hootie McHoot",
+    "gender": "m",
+    "dna": [
+     "fls",
+     "ls",
+     "s",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     1,
+     9,
+     1,
+     9,
+     0,
+     18
+    ]
+   }
+  ]
+ },
+ "19616": {
+  "street": 19100,
+  "block": 16,
+  "title": "Squirrel It Away",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19116,
+    "name": "Penny Pockets",
+    "gender": "f",
+    "dna": [
+     "fss",
+     "sd",
+     "m",
+     "f",
+     19,
+     0,
+     19,
+     19,
+     0,
+     21,
+     0,
+     21,
+     14,
+     27
+    ]
+   }
+  ]
+ },
+ "19617": {
+  "street": 19100,
+  "block": 17,
+  "title": "Tree-mendous Toys",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19117,
+    "name": "Twiggy Tumbles",
+    "gender": "f",
+    "dna": [
+     "mss",
+     "ms",
+     "s",
+     "f",
+     14,
+     0,
+     14,
+     14,
+     1,
+     12,
+     1,
+     12,
+     5,
+     22
+    ]
+   }
+  ]
+ },
+ "19618": {
+  "street": 19100,
+  "block": 18,
+  "title": "Shell We Dance",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19118,
+    "name": "Waltz Nutley",
+    "gender": "m",
+    "dna": [
+     "hss",
+     "ls",
+     "s",
+     "m",
+     7,
+     0,
+     7,
+     7,
+     0,
+     12,
+     0,
+     12,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "19619": {
+  "street": 19100,
+  "block": 19,
+  "title": "Root Canal Dentist",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19119,
+    "name": "Dr. Molar Roots",
+    "gender": "m",
+    "dna": [
+     "fls",
+     "ms",
+     "l",
+     "m",
+     20,
+     0,
+     20,
+     20,
+     1,
+     10,
+     1,
+     10,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "19620": {
+  "street": 19100,
+  "block": 20,
+  "title": "Acorn-y Jokes",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19120,
+    "name": "Chuckles Oakhurst",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ms",
+     "m",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     0,
+     4,
+     0,
+     4,
+     1,
+     15
+    ]
+   }
+  ]
+ },
+ "19621": {
+  "street": 19100,
+  "block": 21,
+  "title": "The Daily Rustle",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19121,
+    "name": "Paige Turner-Leaf",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "ss",
+     "l",
+     "f",
+     1,
+     0,
+     1,
+     1,
+     0,
+     6,
+     0,
+     6,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "19622": {
+  "street": 19100,
+  "block": 22,
+  "title": "Log In Here",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19122,
+    "name": "Mega Bite",
+    "gender": "f",
+    "dna": [
+     "rss",
+     "ss",
+     "l",
+     "f",
+     11,
+     0,
+     11,
+     11,
+     0,
+     6,
+     0,
+     6,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "19623": {
+  "street": 19100,
+  "block": 23,
+  "title": "Fall Over Laughing",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19123,
+    "name": "Autumn Giggles",
+    "gender": "f",
+    "dna": [
+     "dss",
+     "ss",
+     "l",
+     "f",
+     1,
+     0,
+     1,
+     1,
+     0,
+     6,
+     0,
+     6,
+     11,
+     27
+    ]
+   }
+  ]
+ },
+ "19624": {
+  "street": 19100,
+  "block": 24,
+  "title": "Bough Wow",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 19124,
+    "name": "Barkley Woofington",
+    "gender": "m",
+    "dna": [
+     "cls",
+     "ms",
+     "l",
+     "m",
+     13,
+     0,
+     13,
+     13,
+     1,
+     10,
+     1,
+     10,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "1901": {
+  "street": 1400,
+  "block": 1,
+  "title": "Dive Right In",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1401,
+    "name": "Finn Flippers",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ss",
+     "m",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     1,
+     6,
+     1,
+     6,
+     1,
+     14
+    ]
+   }
+  ]
+ },
+ "1902": {
+  "street": 1400,
+  "block": 2,
+  "title": "Message Received",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1402,
+    "name": "Penny Postcard",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "md",
+     "m",
+     "f",
+     12,
+     0,
+     12,
+     12,
+     1,
+     1,
+     1,
+     1,
+     0,
+     6
+    ]
+   }
+  ]
+ },
+ "1903": {
+  "street": 1400,
+  "block": 3,
+  "title": "X Marks the Shop",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1403,
+    "name": "Mappy Maddox",
+    "gender": "m",
+    "dna": [
+     "rll",
+     "ms",
+     "m",
+     "m",
+     19,
+     0,
+     19,
+     19,
+     0,
+     4,
+     0,
+     4,
+     1,
+     0
+    ]
+   }
+  ]
+ },
+ "1904": {
+  "street": 1400,
+  "block": 4,
+  "title": "High Tide Heights",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1404,
+    "name": "Sandy Castell",
+    "gender": "f",
+    "dna": [
+     "fll",
+     "sd",
+     "l",
+     "f",
+     23,
+     0,
+     23,
+     23,
+     1,
+     12,
+     1,
+     12,
+     25,
+     27
+    ]
+   }
+  ]
+ },
+ "1905": {
+  "street": 1400,
+  "block": 5,
+  "title": "Fin and Dandy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1405,
+    "name": "Dapper Dan Gill",
+    "gender": "m",
+    "dna": [
+     "hsl",
+     "ms",
+     "l",
+     "m",
+     2,
+     0,
+     2,
+     2,
+     0,
+     11,
+     0,
+     11,
+     0,
+     14
+    ]
+   }
+  ]
+ },
+ "1906": {
+  "street": 1400,
+  "block": 6,
+  "title": "Sea You Later",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1406,
+    "name": "Iris Spyglass",
+    "gender": "f",
+    "dna": [
+     "dll",
+     "ms",
+     "m",
+     "f",
+     13,
+     0,
+     13,
+     13,
+     0,
+     7,
+     0,
+     7,
+     25,
+     27
+    ]
+   }
+  ]
+ },
+ "1907": {
+  "street": 1400,
+  "block": 7,
+  "title": "Plank You Very Much",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1407,
+    "name": "Chip Sanders",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ss",
+     "l",
+     "m",
+     14,
+     0,
+     14,
+     14,
+     0,
+     9,
+     0,
+     9,
+     1,
+     13
+    ]
+   }
+  ]
+ },
+ "1908": {
+  "street": 1400,
+  "block": 8,
+  "title": "Chest in Time",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1408,
+    "name": "Minnie Hand",
+    "gender": "f",
+    "dna": [
+     "dll",
+     "sd",
+     "l",
+     "f",
+     13,
+     0,
+     13,
+     13,
+     0,
+     21,
+     0,
+     21,
+     7,
+     9
+    ]
+   }
+  ]
+ },
+ "1909": {
+  "street": 1400,
+  "block": 9,
+  "title": "Stern Warnings",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1409,
+    "name": "Captain Frown",
+    "gender": "m",
+    "dna": [
+     "rsl",
+     "ss",
+     "l",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     0,
+     9,
+     0,
+     9,
+     1,
+     12
+    ]
+   }
+  ]
+ },
+ "1910": {
+  "street": 1400,
+  "block": 10,
+  "title": "In Too Deep",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1410,
+    "name": "Professor Bubbles",
+    "gender": "m",
+    "dna": [
+     "cls",
+     "ls",
+     "l",
+     "m",
+     4,
+     0,
+     4,
+     4,
+     1,
+     10,
+     1,
+     10,
+     0,
+     16
+    ]
+   }
+  ]
+ },
+ "1911": {
+  "street": 1400,
+  "block": 11,
+  "title": "Off the Hook",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1411,
+    "name": "Ringo Dialer",
+    "gender": "m",
+    "dna": [
+     "csl",
+     "ms",
+     "m",
+     "m",
+     18,
+     0,
+     18,
+     18,
+     1,
+     3,
+     1,
+     3,
+     1,
+     2
+    ]
+   }
+  ]
+ },
+ "1912": {
+  "street": 1400,
+  "block": 12,
+  "title": "Cork Screwy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1412,
+    "name": "Fizzy Popper",
+    "gender": "f",
+    "dna": [
+     "csl",
+     "ld",
+     "l",
+     "f",
+     12,
+     0,
+     12,
+     12,
+     1,
+     25,
+     1,
+     25,
+     26,
+     27
+    ]
+   }
+  ]
+ },
+ "1913": {
+  "street": 1400,
+  "block": 13,
+  "title": "All Hands on Decks",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1413,
+    "name": "Jack Diamonds",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ms",
+     "l",
+     "m",
+     2,
+     0,
+     2,
+     2,
+     0,
+     12,
+     0,
+     12,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "1914": {
+  "street": 1400,
+  "block": 14,
+  "title": "Knots Landing",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1414,
+    "name": "Loopy Lines",
+    "gender": "f",
+    "dna": [
+     "rss",
+     "sd",
+     "l",
+     "f",
+     19,
+     0,
+     19,
+     19,
+     1,
+     24,
+     1,
+     24,
+     25,
+     27
+    ]
+   }
+  ]
+ },
+ "1915": {
+  "street": 1400,
+  "block": 15,
+  "title": "Something Fishy",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1415,
+    "name": "Inspector Haddock",
+    "gender": "m",
+    "dna": [
+     "rsl",
+     "ms",
+     "l",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     1,
+     7,
+     1,
+     7,
+     1,
+     10
+    ]
+   }
+  ]
+ },
+ "1916": {
+  "street": 1400,
+  "block": 16,
+  "title": "Bottle Necks",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1416,
+    "name": "Tilda Tiewell",
+    "gender": "f",
+    "dna": [
+     "mss",
+     "ss",
+     "m",
+     "f",
+     4,
+     0,
+     4,
+     4,
+     1,
+     6,
+     1,
+     6,
+     5,
+     24
+    ]
+   }
+  ]
+ },
+ "1917": {
+  "street": 1400,
+  "block": 17,
+  "title": "The Deep End",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1417,
+    "name": "Splash Gordy",
+    "gender": "m",
+    "dna": [
+     "mss",
+     "ms",
+     "m",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     0,
+     4,
+     0,
+     4,
+     1,
+     0
+    ]
+   }
+  ]
+ },
+ "1918": {
+  "street": 1400,
+  "block": 18,
+  "title": "Loot Suits",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1418,
+    "name": "Goldie Buttons",
+    "gender": "f",
+    "dna": [
+     "dll",
+     "ms",
+     "m",
+     "f",
+     13,
+     0,
+     13,
+     13,
+     1,
+     2,
+     1,
+     2,
+     5,
+     9
+    ]
+   }
+  ]
+ },
+ "1919": {
+  "street": 1400,
+  "block": 19,
+  "title": "Leaf Overboard",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1419,
+    "name": "Rusty Raker",
+    "gender": "m",
+    "dna": [
+     "rsl",
+     "ms",
+     "l",
+     "m",
+     21,
+     0,
+     21,
+     21,
+     0,
+     12,
+     0,
+     12,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "1920": {
+  "street": 1400,
+  "block": 20,
+  "title": "Fish Out of Autumn",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1420,
+    "name": "Gill Russet",
+    "gender": "f",
+    "dna": [
+     "mls",
+     "ls",
+     "m",
+     "f",
+     4,
+     0,
+     4,
+     4,
+     0,
+     0,
+     0,
+     0,
+     26,
+     27
+    ]
+   }
+  ]
+ },
+ "1921": {
+  "street": 1400,
+  "block": 21,
+  "title": "Under the Leather",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1421,
+    "name": "Boots Buckley",
+    "gender": "m",
+    "dna": [
+     "rss",
+     "ls",
+     "m",
+     "m",
+     16,
+     0,
+     16,
+     16,
+     0,
+     3,
+     0,
+     3,
+     1,
+     16
+    ]
+   }
+  ]
+ },
+ "1922": {
+  "street": 1400,
+  "block": 22,
+  "title": "Bark and Sail",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1422,
+    "name": "Skipper Woofs",
+    "gender": "m",
+    "dna": [
+     "fll",
+     "ls",
+     "l",
+     "m",
+     6,
+     0,
+     6,
+     6,
+     1,
+     10,
+     1,
+     10,
+     0,
+     16
+    ]
+   }
+  ]
+ },
+ "1923": {
+  "street": 1400,
+  "block": 23,
+  "title": "Golden Fleas",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1423,
+    "name": "Jason Bargain",
+    "gender": "m",
+    "dna": [
+     "hll",
+     "ls",
+     "m",
+     "m",
+     12,
+     0,
+     12,
+     12,
+     0,
+     3,
+     0,
+     3,
+     1,
+     16
+    ]
+   }
+  ]
+ },
+ "1924": {
+  "street": 1400,
+  "block": 24,
+  "title": "Ship in a Bottle",
+  "room": 5601,
+  "npcs": [
+   {
+    "id": 1424,
+    "name": "Tiny Mast",
+    "gender": "f",
+    "dna": [
+     "css",
+     "ms",
+     "m",
+     "f",
+     12,
+     0,
+     12,
+     12,
+     1,
+     3,
+     1,
+     3,
+     25,
+     27
     ]
    }
   ]

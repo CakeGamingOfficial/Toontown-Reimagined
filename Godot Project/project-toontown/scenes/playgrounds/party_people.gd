@@ -32,6 +32,10 @@ const _CREW := {
 		"right": ["Party Planner Pumpkin", "sls", "ls", "m", "m", 10, 0, 9, 9, 0, 3, 0, 18],
 		"left": ["Party Planner Polly", "sss", "ld", "m", "f", 10, 0, 9, 9, 0, 23, 0, 5],
 	},
+	"acorn_oaks.tscn": {
+		"right": ["Party Planner Pecan", "css", "ms", "m", "m", 5, 0, 5, 5, 0, 3, 0, 18],
+		"left": ["Party Planner Peony", "rls", "md", "m", "f", 7, 0, 7, 7, 0, 23, 0, 5],
+	},
 	"donalds_dock.tscn": {
 		"right": ["Party Planner Pickles", "fls", "ms", "l", "m", 14, 0, 3, 3, 0, 1, 0, 13],
 		"left": ["Party Planner Patty", "fss", "ms", "m", "f", 2, 0, 3, 3, 1, 6, 5, 6],

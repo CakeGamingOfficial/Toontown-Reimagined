@@ -24,12 +24,13 @@ const AREAS: Array[Dictionary] = [
 	{"zone": 9000, "name": "Donald's Dreamland", "picture": "donalds_dreamland", "at": Vector2(440, 275), "size": 286.0, "ground": Color("a493ee"), "road": Color("6e52cf"), "scenery": "dream"},
 	{"zone": 7000, "name": "Funny Farm", "picture": "funny_farm", "at": Vector2(278, 590), "size": 284.0, "ground": Color("d8dc62"), "road": Color("c07a3c"), "scenery": "hay"},
 	{"zone": 8000, "name": "Goofy Speedway", "picture": "goofy_speedway", "at": Vector2(525, 775), "size": 232.0, "ground": Color("9ddc5e"), "road": Color("77758c"), "scenery": "grove"},
-	{"zone": 6000, "name": "Chip 'n Dale's Acorn Acres", "picture": "acorn_acres", "at": Vector2(1085, 955), "size": 262.0, "ground": Color("6fc34a"), "road": Color("a5703c"), "scenery": "firs"},
-	{"zone": 17000, "name": "Chip 'n Dale's MiniGolf", "picture": "minigolf", "at": Vector2(1375, 960), "size": 226.0, "ground": Color("93e066"), "road": Color("d9b56a"), "scenery": "grove"},
+	{"zone": 6000, "name": "Chip 'n Dale's Park", "picture": "acorn_acres", "at": Vector2(1085, 955), "size": 262.0, "ground": Color("6fc34a"), "road": Color("a5703c"), "scenery": "firs"},
+	{"zone": 19000, "name": "Acorn Acres", "picture": "acorn_oaks", "at": Vector2(1290, 826), "size": 226.0, "ground": Color("e3b44e"), "road": Color("c98f4a"), "scenery": "autumn"},
+	{"zone": 17000, "name": "Chip 'n Dale's MiniGolf", "picture": "minigolf", "at": Vector2(1398, 1022), "size": 226.0, "ground": Color("93e066"), "road": Color("d9b56a"), "scenery": "grove"},
 	{"zone": 11000, "name": "Sellbot HQ", "picture": "sellbot_hq", "at": Vector2(415, 1015), "size": 220.0, "ground": Color("93809c"), "road": Color("5d5168"), "scenery": "rubble"},
 	{"zone": 12000, "name": "Cashbot HQ", "picture": "cashbot_hq", "at": Vector2(152, 318), "size": 215.0, "ground": Color("79937f"), "road": Color("4c6155"), "scenery": "rubble"},
 	{"zone": 13000, "name": "Lawbot HQ", "picture": "lawbot_hq", "at": Vector2(1448, 335), "size": 215.0, "ground": Color("8390ba"), "road": Color("525d85"), "scenery": "rubble"},
-	{"zone": 10000, "name": "Bossbot HQ", "picture": "bossbot_hq", "at": Vector2(1442, 705), "size": 215.0, "ground": Color("9c8464"), "road": Color("66503c"), "scenery": "rubble"},
+	{"zone": 10000, "name": "Bossbot HQ", "picture": "bossbot_hq", "at": Vector2(1474, 690), "size": 215.0, "ground": Color("9c8464"), "road": Color("66503c"), "scenery": "rubble"},
 	{"zone": 14000, "name": "Protobot HQ", "picture": "protobot_hq", "at": Vector2(175, 862), "size": 218.0, "ground": Color("8fa3c4"), "road": Color("4c5f8c"), "scenery": "rubble"},
 ]
 
@@ -52,9 +53,10 @@ const ROADS: Array[Dictionary] = [
 	{"from": 7000, "to": 14000, "streets": ["Pitchfork Place"], "zones": [7300], "path": [Vector2(262, 670), Vector2(318, 712), Vector2(205, 742), Vector2(275, 785), Vector2(222, 845)]},
 	{"from": 7000, "to": 0, "streets": ["Haywire Highway"], "zones": [7200], "path": [Vector2(165, 600), Vector2(122, 640), Vector2(110, 578), Vector2(66, 612)]},
 	{"from": 2000, "to": 8000, "streets": [], "zones": [], "path": [Vector2(660, 690), Vector2(622, 728), Vector2(662, 755), Vector2(600, 782)]},
-	{"from": 1000, "to": 6000, "streets": [], "zones": [], "path": [Vector2(1150, 695), Vector2(1212, 738), Vector2(1105, 775), Vector2(1175, 820), Vector2(1120, 890)]},
-	{"from": 6000, "to": 17000, "streets": [], "zones": [], "path": [Vector2(1190, 965), Vector2(1228, 1002), Vector2(1248, 938), Vector2(1295, 980)]},
-	{"from": 17000, "to": 10000, "streets": [], "zones": [], "path": [Vector2(1420, 900), Vector2(1478, 862), Vector2(1398, 825), Vector2(1445, 775)]},
+	{"from": 1000, "to": 6000, "streets": [], "zones": [], "path": [Vector2(1110, 690), Vector2(1152, 735), Vector2(1072, 775), Vector2(1130, 820), Vector2(1090, 890)]},
+	{"from": 1000, "to": 19000, "streets": ["Driftwood Drive", "Hickory Hollow"], "zones": [1400, 19100], "path": [Vector2(1215, 675), Vector2(1285, 698), Vector2(1208, 732), Vector2(1275, 775)]},
+	{"from": 6000, "to": 17000, "streets": [], "zones": [], "path": [Vector2(1185, 975), Vector2(1222, 1022), Vector2(1255, 962), Vector2(1315, 1015)]},
+	{"from": 17000, "to": 10000, "streets": [], "zones": [], "path": [Vector2(1445, 965), Vector2(1512, 915), Vector2(1430, 875), Vector2(1505, 830), Vector2(1455, 795), Vector2(1475, 740)]},
 ]
 
 
@@ -62,9 +64,6 @@ const ROADS: Array[Dictionary] = [
 const WATERS: Array[Array] = [
 	[1260.0, 560.0, 1660.0, 520.0, 62.0],
 	[1270.0, 640.0, 1270.0, 560.0, 44.0],
-	[1268.0, 660.0, 1300.0, 770.0, 15.0],
-	[1300.0, 770.0, 1235.0, 850.0, 12.0],
-	[1235.0, 850.0, 1262.0, 900.0, 12.0],
 	[478.0, 610.0, 560.0, 585.0, 40.0],
 	[960.0, 1110.0, 1060.0, 1120.0, 24.0],
 ]

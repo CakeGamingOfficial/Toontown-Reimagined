@@ -339,9 +339,9 @@ const _TELEPORT_ZONE: Dictionary = {
 	308: 13000,
 	309: 10000,
 }
-## No ToonTask pays teleport access to Funny Farm or Goofy Speedway. Going
+## No ToonTask pays teleport access to Funny Farm, Goofy Speedway or Acorn Acres. Going
 ## there once is enough, and Toons who already have been there keep it.
-const _VISIT_ACCESS: Array[int] = [7000, 8000]
+const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
 ## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
 ## suit that was already there counts.
 const _PROTOBOT_HQ := 14000
@@ -2022,7 +2022,7 @@ func playground_hood() -> int:
 
 
 func _playground(hood: int) -> bool:
-	return hood >= 1000 and hood < 10000
+	return (hood >= 1000 and hood < 10000) or hood == 19000
 
 
 func _returnable(hood: int) -> bool:

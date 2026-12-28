@@ -22,6 +22,7 @@ const _MUSIC: Dictionary = {
 	7000: "res://assets/audio/bgm/FF_safezone.ogg",
 	5000: "res://assets/neighborhoods/daisy_gardens/audio/DG_nbrhood.ogg",
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_nbrhood.ogg",
+	19000: "res://assets/neighborhoods/acorn_acres/audio/OZ_SZ.ogg",
 }
 
 # NPCToons HQ groups, keyed by interior zone. head, torso, legs, gender,
@@ -158,6 +159,24 @@ const _OFFICERS: Dictionary = {
 		["HQ Officer", "dls", "ss", "l", "m", 17, 0, 17, 17, 1, 12, 0, 17],
 		["HQ Officer", "fsl", "ls", "l", "m", 10, 0, 10, 10, 1, 0, 0, 14],
 		["HQ Officer", "fls", "ms", "l", "m", 3, 0, 3, 3, 1, 0, 0, 11],
+	],
+	19520: [
+		["HQ Officer", "rss", "ls", "l", "m", 5, 0, 5, 5, 1, 6, 1, 4],
+		["HQ Officer", "bss", "md", "l", "f", 8, 0, 8, 8, 1, 8, 11, 27],
+		["HQ Officer", "csl", "ms", "l", "m", 4, 0, 4, 4, 1, 5, 0, 16],
+		["HQ Officer", "hss", "ld", "l", "f", 6, 0, 6, 6, 1, 7, 12, 27],
+	],
+	1480: [
+		["HQ Officer", "dss", "ls", "l", "m", 11, 0, 11, 11, 1, 6, 1, 13],
+		["HQ Officer", "cls", "md", "l", "f", 18, 0, 18, 18, 1, 8, 12, 27],
+		["HQ Officer", "pls", "ss", "l", "m", 16, 0, 16, 16, 1, 5, 0, 16],
+		["HQ Officer", "rll", "ms", "l", "f", 5, 0, 5, 5, 1, 7, 11, 27],
+	],
+	19180: [
+		["HQ Officer", "cll", "ms", "l", "m", 5, 0, 5, 5, 1, 6, 1, 20],
+		["HQ Officer", "fss", "ls", "l", "f", 9, 0, 9, 9, 1, 8, 12, 27],
+		["HQ Officer", "dsl", "ss", "l", "m", 14, 0, 14, 14, 1, 5, 0, 13],
+		["HQ Officer", "mls", "md", "l", "f", 7, 0, 7, 7, 1, 9, 11, 27],
 	],
 	7520: [
 		["HQ Officer", "hsl", "ls", "l", "m", 8, 0, 8, 8, 1, 6, 1, 1],

@@ -45,6 +45,10 @@ const _PONDS := {
 	"acorn_acres.tscn": {"center": Vector3(-66, 19.45, -3), "radius": 14.0},
 	"toon_estate.tscn": {"center": Vector3(30, -0.3, 126), "radius": 16.0},
 	# The farm water is not see-through, so its spots ride just above it.
+	# Four docks in a row need a spot each.
+	"driftwood_drive.tscn": {"center": Vector3(-131, -1.56, 28), "radius": 6.0, "centers": [Vector3(-131.0, -1.56, 28), Vector3(-80.0, -1.56, 24), Vector3(97.0, -1.56, 25), Vector3(142.0, -1.56, 20)]},
+	"acorn_oaks.tscn": {"center": Vector3(80, -1.56, 62), "radius": 8.0},
+	"hickory_hollow.tscn": {"center": Vector3(-58, -1.56, 49), "radius": 8.0},
 	"funny_farm.tscn": {"center": Vector3(-66, -1.56, 66), "radius": 9.0},
 	"barnyard_boulevard.tscn": {"center": Vector3(83, 0.27, 165), "radius": 14.0},
 	"haywire_highway.tscn": {"center": Vector3(-54, 0.29, 246), "radius": 12.0},
@@ -82,11 +86,12 @@ static func place(host: Node) -> void:
 	pond.add_child(holder)
 	var center: Vector3 = info["center"]
 	var radius := float(info["radius"])
-	for _index: int in _COUNT:
+	var centers: Array = info.get("centers", [])
+	for index: int in maxi(_COUNT, centers.size()):
 		var spot := FishSpot.new()
 		spot.name = "FishSpot"
 		holder.add_child(spot)
-		spot.open(center, radius, _shadow_mesh, _shadow_material, _bubble_mesh, _bubble_material, _scale_curve)
+		spot.open(centers[index] if index < centers.size() else center, radius, _shadow_mesh, _shadow_material, _bubble_mesh, _bubble_material, _scale_curve)
 
 
 static func _prepare() -> void:

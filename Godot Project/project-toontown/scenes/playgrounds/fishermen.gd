@@ -19,6 +19,7 @@ const _CREW := {
 	"barnacle_boulevard.tscn": ["Fisherman Barney", "cls", "ms", "l", "m", 4, 0, 4, 4, 1, 11, 0, 19],
 	"seaweed_street.tscn": ["Fisherman Reed", "cll", "ms", "l", "m", 8, 0, 8, 8, 1, 9, 1, 0],
 	"lighthouse_lane.tscn": ["Fisherman Shane", "cll", "ms", "m", "m", 5, 0, 5, 5, 0, 4, 1, 13],
+	"driftwood_drive.tscn": ["Fisherman Barnaby", "fll", "ms", "l", "m", 6, 0, 6, 6, 1, 2, 1, 13],
 	"the_burrrgh.tscn": ["Fisherman Frizzy", "rss", "ls", "l", "f", 19, 0, 19, 19, 0, 26, 4, 23],
 	"walrus_way.tscn": ["Fisherman Lucille", "rll", "ms", "l", "f", 11, 0, 11, 11, 0, 3, 12, 27],
 	"sleet_street.tscn": ["Fisherman Albert", "rls", "ss", "m", "m", 3, 0, 3, 3, 0, 10, 1, 9],
@@ -35,10 +36,12 @@ const _CREW := {
 	"lullaby_lane.tscn": ["Fisherman Taylor", "rll", "ss", "l", "m", 17, 0, 17, 17, 1, 0, 1, 6],
 	"sleep_street.tscn": ["Fisherman Taylor", "rll", "ss", "l", "m", 17, 0, 17, 17, 1, 0, 1, 6],
 	"acorn_acres.tscn": ["Fisherman Hickory", "bss", "ms", "m", "m", 5, 0, 5, 5, 1, 9, 1, 4],
+	"acorn_oaks.tscn": ["Fisherman Chestnut", "rll", "ms", "l", "m", 5, 0, 5, 5, 1, 9, 1, 4],
 	"funny_farm.tscn": ["Fisherman Clover", "cls", "ms", "m", "f", 12, 0, 12, 12, 1, 10, 11, 27],
 	"barnyard_boulevard.tscn": ["Fisherman Barley", "hsl", "ls", "m", "m", 6, 0, 6, 6, 1, 3, 1, 9],
 	"haywire_highway.tscn": ["Fisherman Tangle", "dll", "ss", "l", "m", 16, 0, 16, 16, 1, 2, 0, 15],
 	"pitchfork_place.tscn": ["Fisherman Bob Appleby", "csl", "ls", "m", "m", 8, 0, 8, 8, 1, 4, 1, 12],
+	"hickory_hollow.tscn": ["Fisherman Cider", "hls", "ls", "m", "f", 13, 0, 13, 13, 1, 8, 11, 27],
 	"pajama_place.tscn": ["Fisherman Jung", "dls", "ss", "l", "m", 14, 0, 14, 14, 0, 7, 0, 10],
 }
 

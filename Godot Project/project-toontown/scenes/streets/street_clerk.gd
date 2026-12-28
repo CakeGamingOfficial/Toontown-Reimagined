@@ -23,6 +23,7 @@ const _CREW: Dictionary = {
 	"barnacle_boulevard.tscn": [0, 1, "Clerk Sandy", "fls", "ld", "m", "f", 9, 0, 9, 9, 0, 24, 5, 6],
 	"seaweed_street.tscn": [0, 1, "Clerk Kelp", "hls", "ms", "l", "m", 15, 0, 15, 15, 0, 1, 0, 13],
 	"lighthouse_lane.tscn": [0, -1, "Clerk Beacon", "dsl", "ls", "m", "m", 8, 0, 8, 8, 1, 10, 0, 18],
+	"driftwood_drive.tscn": [1, -1, "Clerk Skipper", "pll", "ms", "m", "m", 12, 0, 12, 12, 0, 1, 0, 6],
 	"elm_street.tscn": [0, 1, "Clerk Fern", "rls", "sd", "l", "f", 13, 0, 13, 13, 0, 21, 2, 3],
 	"maple_street.tscn": [1, 1, "Clerk Sprout", "mls", "ss", "m", "m", 14, 0, 14, 14, 0, 9, 0, 1],
 	"oak_street.tscn": [1, 1, "Clerk Acorn", "cll", "ms", "s", "m", 5, 0, 5, 5, 1, 7, 1, 9],
@@ -38,6 +39,7 @@ const _CREW: Dictionary = {
 	"barnyard_boulevard.tscn": [1, 1, "Clerk Hayseed", "hss", "ms", "l", "m", 12, 0, 12, 12, 1, 10, 0, 4],
 	"haywire_highway.tscn": [1, -1, "Clerk Sparky", "sls", "ms", "m", "m", 3, 0, 3, 3, 0, 11, 0, 0],
 	"pitchfork_place.tscn": [1, 1, "Clerk Clover", "rss", "sd", "m", "f", 10, 0, 10, 10, 0, 25, 8, 5],
+	"hickory_hollow.tscn": [1, 1, "Clerk Chestnut", "sls", "ls", "m", "m", 5, 0, 5, 5, 0, 7, 0, 16],
 }
 ## How far along the wall and how far out, where the usual spot is taken. The
 ## docks' HQ is a boat in the water, so those sellers stand on the planks in front
@@ -46,8 +48,10 @@ const _SPOT: Dictionary = {
 	"barnacle_boulevard.tscn": Vector2(5.5, 10.0),
 	"seaweed_street.tscn": Vector2(5.5, 10.0),
 	"lighthouse_lane.tscn": Vector2(5.5, 10.0),
+	"driftwood_drive.tscn": Vector2(23.4, 1.8),
 	"haywire_highway.tscn": Vector2(5.5, 1.5),
 	"pitchfork_place.tscn": Vector2(6.0, 4.5),
+	"hickory_hollow.tscn": Vector2(8.0, 2.6),
 }
 
 var _actor: ToonActor

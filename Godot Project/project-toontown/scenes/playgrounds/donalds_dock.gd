@@ -53,6 +53,7 @@ func _ready() -> void:
 	_ready_boat()
 	_close_hq_doors(self)
 	if not Engine.is_editor_hint():
+		preload("res://scenes/places/acorn_playground.gd").open_dock(self)
 		preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
 		preload("res://scenes/parties/toon_party.gd").place_gate(self)
 		preload("res://scenes/playgrounds/party_people.gd").place(self)

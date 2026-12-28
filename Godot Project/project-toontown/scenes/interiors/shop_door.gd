@@ -25,6 +25,7 @@ const _STREETS: Dictionary = {
 	"barnacle_boulevard.tscn": 1100,
 	"seaweed_street.tscn": 1200,
 	"lighthouse_lane.tscn": 1300,
+	"driftwood_drive.tscn": 1400,
 	"silly_street.tscn": 2100,
 	"loopy_lane.tscn": 2200,
 	"punchline_place.tscn": 2300,
@@ -43,6 +44,7 @@ const _STREETS: Dictionary = {
 	"barnyard_boulevard.tscn": 7100,
 	"haywire_highway.tscn": 7200,
 	"pitchfork_place.tscn": 7300,
+	"hickory_hollow.tscn": 19100,
 }
 
 static var zone := 0
@@ -152,6 +154,9 @@ static func prepare_landmarks(host: Node) -> void:
 	elif "_DL_" in name:
 		zone_id = 9506
 		tint = Color(0.415686, 0.27451, 0.168627, 1.0)
+	# A playground of our own wears the Toontown Central name on a building it borrowed.
+	if clothes.has_meta("own_zone"):
+		zone_id = int(clothes.get_meta("own_zone"))
 	_place_landmark(clothes, zone_id, "door_double_clothesshop_ur", pivot, tint)
 
 
@@ -181,6 +186,8 @@ static func _place_landmark(building: Node3D, zone_id: int, door_code: String, p
 		door.set_meta("shop_mouth", building.get_meta("farm_mouth"))
 		door.set_meta("shop_forward", building.get_meta("farm_forward"))
 		door.visible = false
+	if building.has_meta("own_leaves"):
+		door.set_meta("own_leaves", building.get_meta("own_leaves"))
 	_add_panels(door)
 	_tint_tree(door, tint)
 	_buildings.append(building)

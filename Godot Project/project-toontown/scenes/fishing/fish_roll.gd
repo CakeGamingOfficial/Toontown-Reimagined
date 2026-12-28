@@ -19,7 +19,7 @@ const _EXP: Array[float] = [
 ]
 const _HOOD := {
 	2000: [2100, 2200, 2300],
-	1000: [1100, 1200, 1300],
+	1000: [1100, 1200, 1300, 1400],
 	3000: [3100, 3200, 3300],
 	4000: [4100, 4200, 4300],
 	5000: [5100, 5200, 5300],
@@ -31,10 +31,10 @@ const _HOOD := {
 const _FARM_PONDS: Array[int] = [7000, 7100, 7200, 7300]
 const _FARM_CREEKS: Array[int] = [2000, 5000]
 
-## Acorn Acres is a woodland creek, so it has bears, trout, cats and dogs, the picnic's
+## Chip 'n Dale's Park and Acorn Acres are woodland, so they have bears, trout, cats and dogs, the picnic's
 ## leftovers and a hole or two from the golf course, and nothing out of the sea.
 ## genus, species and how rare it is. The weights are the fish's own.
-const _ACORN_POND := 6000
+const _ACORN_PONDS: Array[int] = [6000, 19000, 19100]
 const _ACORN_FISH: Array = [
 	[2, 0, 1], [12, 0, 1], [28, 0, 1], [0, 0, 1],
 	[26, 0, 2], [32, 0, 2], [12, 4, 2],
@@ -192,7 +192,8 @@ static func _stock_acorn_pond() -> void:
 				continue
 			for rod: int in 5:
 				if _fits(int(entry[2]), int(entry[3]), rod):
-					_add(_ponds, _ACORN_POND, rod, int(row[2]), int(row[0]), int(row[1]), int(entry[2]), int(entry[3]))
+					for pond: int in _ACORN_PONDS:
+						_add(_ponds, pond, rod, int(row[2]), int(row[0]), int(row[1]), int(entry[2]), int(entry[3]))
 
 
 static func _add_hood(zone: int, rod: int, rarity: int, genus: int, species: int, min_fish: int, max_fish: int) -> void:

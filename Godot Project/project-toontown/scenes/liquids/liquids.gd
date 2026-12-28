@@ -22,6 +22,7 @@ const _HUES: Dictionary[String, Array] = {
 	"acorn_acres": ["7fdcd4", "1f8c9c", "f1fffa"],
 	"toon_estate": ["7fe3d4", "1c9c9c", "f3fffb"],
 	"funny_farm": ["7fd8d8", "2b8f9e", "f3fffb"],
+	"acorn_playground": ["6fcfe4", "1f7fae", "fff6df"],
 	"minigames": ["52bcf2", "0d58cc", "effaff"],
 	"treehouse": ["6fe0c8", "16907f", "effff6"],
 	"racing": ["7fd2dc", "2a7c94", "f3ffff"],
@@ -39,6 +40,7 @@ const _THEMES: Dictionary[String, Array] = {
 	"the_burrrgh": [3, 10.0, 0.26, 0.0, 3],
 	"donalds_dreamland": [4, 9.0, 0.38, 0.0, 4],
 	"acorn_acres": [5, 9.0, 0.3, 0.0, 0],
+	"acorn_playground": [5, 9.0, 0.3, 0.0, 0],
 	"funny_farm": [6, 9.0, 0.28, 0.0, 0],
 	"donalds_dock": [7, 16.0, 0.24, 0.0, 1],
 }

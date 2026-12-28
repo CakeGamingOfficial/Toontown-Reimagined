@@ -17,7 +17,7 @@ const _HOOD := {
 	3000: "The Brrrgh",
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
-	6000: "Chip 'n Dale's Acorn Acres",
+	6000: "Chip 'n Dale's Park",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
 	10000: "Bossbot HQ",
@@ -26,6 +26,7 @@ const _HOOD := {
 	13000: "Lawbot HQ",
 	14000: "Protobot HQ",
 	17000: "Chip 'n Dale's MiniGolf",
+	19000: "Acorn Acres",
 }
 
 var _rpc: DiscordRichPresence
