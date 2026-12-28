@@ -90,6 +90,7 @@ const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
 const _SALES_ICON := preload("res://assets/gui/cogs/SalesIcon.png")
 const _PROTO_ICON := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _SUITS := preload("res://scenes/streets/street_suits.gd")
+const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
@@ -715,6 +716,10 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	# One surface per texture. The elevator alone was a dozen separate draws,
 	# and every taken block on the street paid that cost.
 	preload("res://scenes/playgrounds/street_batch.gd").flatten_prop(building)
+	# A Field Office is wound inward, and the camera used to go through its front.
+	# Toons still have to, because that is the way into the elevator.
+	for found: Node in building.find_children("LandmarkSolid", "StaticBody3D", true, false):
+		_CAMERA_WALL.copy(found as StaticBody3D)
 	# The toon flats hide either way. A cog tower hangs suit walls on them.
 	# A field office hangs the cogdo cards, or that side of the block is sky.
 	_suit_flats(landmark, building, office)
@@ -1801,6 +1806,7 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 				_set_doors(elevator, story >= 0)
 				_medallion(elevator, track)
 			frame_solid(elevator)
+			_CAMERA_WALL.cover(_find_named(elevator, "frame") as MeshInstance3D, elevator, elevator.global_basis.z)
 	var origin := _find(building, "sign_origin")
 	if origin == null:
 		return

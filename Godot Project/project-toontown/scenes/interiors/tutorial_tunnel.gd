@@ -40,6 +40,7 @@ func play(host: Node) -> void:
 	await _tunnel_out(origin)
 	if not is_inside_tree():
 		return
+	preload("res://scenes/interiors/tutorial_record.gd").note_finished()
 	_ARRIVAL.from_toontorial = true
 	ToonLoading.change_to(_PLAYGROUND)
 

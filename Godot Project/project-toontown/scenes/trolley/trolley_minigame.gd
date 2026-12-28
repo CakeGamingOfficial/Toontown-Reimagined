@@ -429,6 +429,7 @@ func _show(path: String) -> Node3D:
 	var node := _prop(path)
 	if node != null:
 		add_child(node)
+		preload("res://scenes/liquids/liquids.gd").dress(node)
 	return node
 
 

@@ -157,6 +157,20 @@ var bottom_map := ""
 var av_id := 0
 ## Pick a Toon says the name was approved until the toon is played.
 var name_seen := false
+## A typed name the Toon Council is looking at, and how that is going. See name_review.
+var wish_name := ""
+var wish_state := ""
+
+
+## Flippy's own clothes, the double-striped shirt and denim shorts. They are past the
+## few pieces Make a Toon offers, so the numbers alone would leave him in a plain set.
+func dress_as_flippy() -> void:
+	const CLOSET := "res://assets/toons/clothes/catalog/"
+	top_map = CLOSET + "desat_shirt_4.png"
+	sleeve_map = CLOSET + "desat_sleeve_4.png"
+	bottom_map = CLOSET + "desat_shorts_10.png"
+	top_color = 3
+	bot_color = 2
 
 
 func display_name() -> String:
@@ -382,6 +396,8 @@ func to_dict() -> Dictionary:
 		"bottom_map": bottom_map,
 		"av_id": av_id,
 		"name_seen": name_seen,
+		"wish_name": wish_name,
+		"wish_state": wish_state,
 	}
 
 
@@ -409,6 +425,8 @@ static func from_dict(data: Dictionary) -> ToonStyle:
 	style.bottom_map = String(data.get("bottom_map", ""))
 	style.av_id = int(data.get("av_id", 0))
 	style.name_seen = bool(data.get("name_seen", false))
+	style.wish_name = String(data.get("wish_name", ""))
+	style.wish_state = String(data.get("wish_state", ""))
 	return style
 
 

@@ -26,6 +26,7 @@ const _ICONS := {
 	"toons": "<circle cx='15' cy='15' r='10' fill='#3a3a4a'/><circle cx='49' cy='15' r='10' fill='#3a3a4a'/><circle cx='32' cy='36' r='22' fill='#ffd9a8'/><ellipse cx='25' cy='31' rx='4' ry='6' fill='#fff' stroke-width='2.500'/><ellipse cx='39' cy='31' rx='4' ry='6' fill='#fff' stroke-width='2.500'/><path d='M20 43q12 12 24 0' fill='none' stroke-linecap='round'/><circle cx='32' cy='40' r='3' fill='#3a3a4a'/>",
 	"gags": "<path d='M6 36h52l-7 17H13z' fill='#e0a04a'/><path d='M4 36q2-9 11-8 3-10 13-9 9-10 18 0 10-1 10 9 6 2 5 8z' fill='#fff'/><circle cx='34' cy='14' r='6' fill='#ff4a4a'/>",
 	"words": "<path d='M10 58L6 54 36 24l4 4z' fill='#8a5a2a'/><path d='M43 5l4 10 11 1-8 7 3 11-10-6-9 6 2-11-8-7 11-1z' fill='#ffe04a'/>",
+	"names": "<rect x='5' y='15' width='54' height='36' rx='7' fill='#ff5a78'/><rect x='10' y='27' width='44' height='18' rx='3' fill='#fff' stroke-width='2.500'/><path d='M16 37q4-9 7 0t7 0 7 0 10-1' fill='none' stroke-linecap='round'/><circle cx='32' cy='12' r='4' fill='#ffc525'/>",
 	"console": "<rect x='5' y='9' width='54' height='46' rx='6' fill='#2b2b4a'/><path d='M14 22l9 9-9 9M29 42h17' stroke='#8dff8d' fill='none' stroke-linecap='round'/>",
 }
 

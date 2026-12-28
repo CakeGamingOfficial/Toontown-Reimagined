@@ -362,6 +362,12 @@ func place() -> void:
 		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
 			_say_from_top(item, label, actor, point)
 			continue
+		if bool(actor.get_meta("hush", false)):
+			# The Toontorial's speech bubble stands where this card would be.
+			label.visible = false
+			_hide_icon(item)
+			_hide_chat(item)
+			continue
 		if occlude.is_valid() and bool(occlude.call(actor, point)):
 			label.visible = false
 			_hide_icon(item)

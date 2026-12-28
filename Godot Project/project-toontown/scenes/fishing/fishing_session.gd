@@ -33,6 +33,9 @@ const _CLOSE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _CLOSE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 ## ToontownTimer.getImage is phase_3.5 clock_gui alarm_clock, scaled to 0.45.
 const _CLOCK_ART := preload("res://assets/gui/purchase/alarm_clock.png")
+const _CARD := preload("res://scenes/fishing/fishing_card.gd")
+## How long a player has for each cast before they have to leave the pier.
+const _CAST_TIME := 45.0
 const _CLOCK_X := 1.16
 const _CLOCK_Z := 0.83
 const _CLOCK_W := 0.7417 * 0.45
@@ -47,6 +50,8 @@ const _FISH_SX := 0.65
 const _FISH_SZ := 0.85
 const _FISH_Z := 0.5
 const _HIT := 2.5
+## Fish this close to where the bob lands swim over to it.
+const _SEEN := 6.0
 const _POLES: PackedStringArray = [
 	"res://assets/props/fishing_pole.glb",
 	"res://assets/props/fishing_pole_bamboo.glb",
@@ -54,8 +59,6 @@ const _POLES: PackedStringArray = [
 	"res://assets/props/fishing_pole_steel.glb",
 	"res://assets/props/fishing_pole_gold.glb",
 ]
-const _HOW_FIRST := "Click and drag down from the Cast button. The farther down you drag, the stronger your cast will be. Adjust your angle to hit the fish targets.\n\nTry it now!"
-const _HOW_FAILED := "Click and drag down from the Cast button. The farther down you drag, the stronger your cast will be. Adjust your angle to hit the fish targets.\n\nTry it again now!"
 const _BROKE := "You do not have any more jellybeans for bait! Ride the trolley or sell fish to the Pet Shop Clerks to earn more jellybeans."
 const _FULL := "Your fish bucket is full. Go sell your fish to the Pet Shop Clerk and come back."
 const _MISSED := "You didn't catch anything!"
@@ -95,7 +98,7 @@ var _flight := 0.0
 var _bite := 0.0
 var _check := 1.0
 var _bob_at := Vector3.ZERO
-var _timer_left := 45.0
+var _timer_left := _CAST_TIME
 var _gui_up := false
 var _modal_leave := false
 var _posing := false
@@ -104,6 +107,10 @@ var _cast_from := 0.0
 var _cast_clock := 0.0
 var _queue: PackedStringArray = PackedStringArray()
 var _queue_at := 0
+const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
+const _LOW_ENOUGH := 6.0
+const _VIEWS: Array[Vector3] = [Vector3(18.0, 24.0, 43.0), Vector3(15.0, 21.0, 43.0), Vector3(12.0, 18.0, 43.0), Vector3(12.0, 15.0, 38.0)]
+
 var _cam_from := Vector3.ZERO
 var _cam_at := Vector3.ZERO
 var _cam_look := Vector3.ZERO
@@ -119,6 +126,8 @@ var _cast_button: TextureButton
 var _cast_caption: Label
 var _exit_button: TextureButton
 var _exit_caption: Label
+var _help_button: _CARD.Help
+var _help_caption: Label
 var _jar: Label
 var _bucket: Label
 var _clock_face: TextureRect
@@ -127,9 +136,7 @@ var _clock_shown := -1
 var _arrow: Control
 var _arrow_tip: TextureRect
 var _arrow_tail: TextureRect
-var _modal: Control
-var _modal_label: Label
-var _modal_button: Button
+var _modal: _CARD
 var _reward: Control
 var _reward_label: Label
 var _fish_photo: Control
@@ -175,8 +182,9 @@ func _begin() -> void:
 	if _camera != null:
 		_cam_from = _camera.global_position
 		var forward := _forward(_base_heading)
-		_cam_at = _stand - forward * 12.0 + Vector3(0.0, 15.0, 0.0)
-		_cam_look = _cam_at + forward * 10.0 + Vector3(0.0, -7.81, 0.0)
+		var place := camera_place(_camera, _stand, forward, _surface)
+		_cam_at = _stand - forward * place.x + Vector3(0.0, place.y, 0.0)
+		_cam_look = _cam_at + forward * 10.0 + Vector3(0.0, -10.0 * tan(deg_to_rad(place.z)), 0.0)
 	_play("run", true)
 
 
@@ -187,6 +195,9 @@ func _process(delta: float) -> void:
 	if _gui_up:
 		_timer_left = maxf(_timer_left - delta, 0.0)
 		_paint_clock(false)
+		# A cast that is already in the air gets to land first.
+		if _timer_left <= 0.0 and _state != "cast" and _state != "flight":
+			_begin_leave()
 	_tick_ripples(delta)
 	if _state == "approach":
 		_approach(delta)
@@ -297,6 +308,7 @@ func _fly(delta: float) -> void:
 		_state = "bite"
 		_splash(_bob_at)
 		_play_ripples(_bob_at)
+		_lure_fish()
 		_play("fish-neutral", true)
 
 
@@ -361,13 +373,14 @@ func _press_cast() -> void:
 	if _modal.visible or _reward.visible:
 		_hide_fish()
 		_reward.visible = false
+	_modal.visible = false
 	# A second press pulls the line in and starts the aim over.
 	_hide_bob()
 	if _TANK.count() >= _TANK.max_count():
-		_show_modal(_FULL, true)
+		_show_modal(_FULL)
 		return
 	if _BEANS.pouch() < _ROLL.cast_cost(_rod):
-		_show_modal(_BROKE, true)
+		_show_modal(_BROKE)
 		return
 	_state = "aim"
 	_power = 0.0
@@ -387,17 +400,17 @@ func _release_cast() -> void:
 	_arrow.visible = false
 	if _power <= 0.0 and _TANK.collected() == 0:
 		_state = "wait"
-		_show_modal(_HOW_FAILED, false)
+		_show_lesson(true)
 		_play("pole-neutral", true)
 		return
 	if not _BEANS.take_beans(_ROLL.cast_cost(_rod), false):
 		_state = "wait"
-		_show_modal(_BROKE, true)
+		_show_modal(_BROKE)
 		_play("pole-neutral", true)
 		return
 	_jar.text = str(_BEANS.pouch())
 	_refresh_jar()
-	_timer_left = 45.0
+	_timer_left = _CAST_TIME
 	_cast_from = 0.7 + (1.0 - _power) * 0.3
 	_cast_clock = 0.0
 	_aim_heading = _base_heading - _angle
@@ -407,6 +420,9 @@ func _release_cast() -> void:
 
 func _catch() -> void:
 	_hide_fish()
+	_modal.visible = false
+	# A fish caught at the very end still gets looked at.
+	_timer_left = maxf(_timer_left, 5.0)
 	var caught: Dictionary = _ROLL.roll(_zone, _rod)
 	var code := int(caught["code"])
 	var text := _MISSED
@@ -464,28 +480,49 @@ func _catch() -> void:
 
 func _show_gui() -> void:
 	_gui_up = true
-	_timer_left = 45.0
+	_timer_left = _CAST_TIME
 	_layer.visible = true
 	_jar.text = str(_BEANS.pouch())
 	_bucket.text = "%d/%d" % [_TANK.count(), _TANK.max_count()]
 	_layout()
 	if _TANK.collected() == 0 and _TANK.count() == 0:
-		_show_modal(_HOW_FIRST, false)
+		_show_lesson(false)
 
 
-func _show_modal(message: String, leave: bool) -> void:
-	_modal_leave = leave
-	_modal_label.text = message
-	_modal_button.text = "Exit" if leave else "OK"
-	_modal.visible = true
+## The only messages that end the turn: nowhere to put a fish, or nothing to bait with.
+func _show_modal(message: String) -> void:
+	_modal_leave = true
+	_modal.tell("Bucket Full!" if message == _FULL else "Out of Jellybeans!", message, message == _FULL)
 	_state = "modal"
+
+
+func _show_lesson(again: bool) -> void:
+	_modal_leave = false
+	_modal.teach(_rod, again)
+	_state = "modal"
+
+
+## The lesson again, at any time. A line in the water stays there, and the clock keeps going.
+func _help_pressed() -> void:
+	if _state == "modal" or _state == "leave" or _state == "aim":
+		return
+	if _modal.visible:
+		_modal.visible = false
+		return
+	_close_reward()
+	_modal_leave = false
+	_modal.teach(_rod, false)
 
 
 func _close_modal() -> void:
 	_modal.visible = false
+	if _state != "modal":
+		return
 	if _modal_leave:
 		_begin_leave()
 		return
+	# Reading the lesson does not use up the time to cast.
+	_timer_left = _CAST_TIME
 	_state = "wait"
 	_play("pole-neutral", true)
 
@@ -506,6 +543,8 @@ func _close_reward() -> void:
 
 
 func _begin_leave() -> void:
+	if _state == "leave":
+		return
 	_hide_fish()
 	_reward.visible = false
 	_modal.visible = false
@@ -715,6 +754,28 @@ func _splash(at: Vector3) -> void:
 	player.play()
 
 
+## Only the nearest fish come, so one throw does not empty the rest of the pond.
+func _lure_fish() -> void:
+	if _LIQUIDS.pool_at(Vector3(_bob_at.x, _surface - 0.5, _bob_at.z)).is_empty():
+		return
+	var spots: Node = null
+	var here: Node = _spot
+	while here != null and spots == null:
+		spots = here.find_child("FishingSpots", true, false)
+		here = here.get_parent()
+	if spots == null:
+		return
+	var nearest: Node3D = null
+	var gap := _SEEN
+	for child: Node in spots.get_children():
+		var target := child as Node3D
+		if target != null and target.global_position.distance_to(_bob_at) < gap:
+			gap = target.global_position.distance_to(_bob_at)
+			nearest = target
+	if nearest != null and nearest.has_method("lure"):
+		nearest.call("lure", _bob_at)
+
+
 func _over_target() -> bool:
 	var here: Node = _spot
 	while here != null:
@@ -796,6 +857,70 @@ func _refresh_jar() -> void:
 	var host := get_parent()
 	if host != null and host.has_method("refresh_fishing_jar"):
 		host.call("refresh_fishing_jar")
+
+
+## How far behind the toon the camera goes, how high, and how far down it looks. The
+## original's 12, 15 and 38 showed little but the water at the end of the dock, so that
+## is only used where a roof or a tree hides more of the pond from all the others.
+static func camera_place(camera: Camera3D, stand: Vector3, forward: Vector3, surface: float) -> Vector3:
+	var things := _drawn_things(camera, stand, forward, surface)
+	var best: Vector3 = _VIEWS[0]
+	var fewest := 1000
+	for place: Vector3 in _VIEWS:
+		var hidden := _hidden_from(things, stand - forward * place.x + Vector3(0.0, place.y, 0.0), stand, forward, surface)
+		if hidden < fewest:
+			fewest = hidden
+			best = place
+		if hidden == 0:
+			break
+	return best
+
+
+## What is drawn between the highest view and the water, as [mesh, into it, out of it].
+## The solids are no help here: treetops have none, and some docks have unseen fences.
+static func _drawn_things(camera: Camera3D, stand: Vector3, forward: Vector3, surface: float) -> Array:
+	var found: Array = []
+	var far: Vector3 = _VIEWS[0]
+	var room := AABB(stand - forward * far.x + Vector3(0.0, far.y, 0.0), Vector3.ZERO)
+	room = room.expand(stand + forward * 12.0).grow(8.0)
+	var low := maxf(surface, stand.y) + _LOW_ENOUGH
+	var scene := camera.get_tree().current_scene
+	if scene == null:
+		return found
+	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		if piece.mesh == null or piece.skin != null or not piece.is_visible_in_tree():
+			continue
+		var box := piece.global_transform * piece.get_aabb()
+		if box.end.y < low or not box.intersects(room):
+			continue
+		var faces := piece.mesh.generate_triangle_mesh()
+		if faces != null:
+			found.append([faces, piece.global_transform.affine_inverse(), piece.global_transform])
+	return found
+
+
+## How much of the water a cast can reach is hidden from `eye`. The toon counts for a lot.
+static func _hidden_from(things: Array, eye: Vector3, stand: Vector3, forward: Vector3, surface: float) -> int:
+	var hidden := 0
+	if _is_behind(things, eye, stand + Vector3(0.0, 3.0, 0.0), maxf(surface, stand.y) + _LOW_ENOUGH):
+		hidden += 20
+	for turn: int in range(-40, 41, 10):
+		for reach: float in [10.0, 16.0, 22.0, 28.0]:
+			var spot := stand + forward.rotated(Vector3.UP, deg_to_rad(float(turn))) * reach
+			if _is_behind(things, eye, Vector3(spot.x, surface + 0.5, spot.z), maxf(surface, stand.y) + _LOW_ENOUGH):
+				hidden += 1
+	return hidden
+
+
+## Docks and banks are low enough to look over, so only what is above `low` counts.
+static func _is_behind(things: Array, eye: Vector3, point: Vector3, low: float) -> bool:
+	for thing: Array in things:
+		var into: Transform3D = thing[1]
+		var met: Dictionary = (thing[0] as TriangleMesh).intersect_segment(into * eye, into * point)
+		if not met.is_empty() and ((thing[2] as Transform3D) * (met["position"] as Vector3)).y > low:
+			return true
+	return false
 
 
 func _glide_camera(weight: float) -> void:
@@ -889,6 +1014,17 @@ func _build() -> void:
 	_exit_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ToonGui.style_label(_exit_caption, Color(1, 1, 1), 22, Color(0, 0, 0), 4)
 	root.add_child(_exit_caption)
+	_help_button = _CARD.Help.new()
+	_help_button.name = "Help"
+	_help_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_help_button.pressed.connect(_help_pressed)
+	_help_button.mouse_entered.connect(func() -> void: _help_caption.visible = true)
+	_help_button.mouse_exited.connect(func() -> void: _help_caption.visible = false)
+	root.add_child(_help_button)
+	_help_caption = _exit_caption.duplicate() as Label
+	_help_caption.name = "HelpText"
+	_help_caption.text = "Help"
+	root.add_child(_help_caption)
 	_clock_face = TextureRect.new()
 	_clock_face.name = "Clock"
 	_clock_face.texture = _CLOCK_ART
@@ -910,18 +1046,11 @@ func _build() -> void:
 	root.add_child(_arrow)
 	_arrow_tip = _card(_arrow, "Tip", _TIP_ART)
 	_arrow_tail = _card(_arrow, "Tail", _TAIL_ART)
-	_modal = _panel(root, "HowTo")
-	_modal_label = _modal.get_node("Text") as Label
-	_modal_button = Button.new()
-	_modal_button.name = "OK"
-	_modal_button.text = "OK"
-	_modal_button.focus_mode = Control.FOCUS_NONE
-	_modal_button.add_theme_stylebox_override("normal", _fill(Color(0.2, 0.55, 0.95)))
-	_modal_button.add_theme_stylebox_override("hover", _fill(Color(1, 1, 0)))
-	_modal_button.add_theme_stylebox_override("pressed", _fill(Color(0.1, 0.35, 0.7)))
-	_style_button(_modal_button, 22)
-	_modal_button.pressed.connect(_close_modal)
-	_modal.add_child(_modal_button)
+	_modal = _CARD.new()
+	_modal.name = "HowTo"
+	_modal.visible = false
+	_modal.closed.connect(_close_modal)
+	root.add_child(_modal)
 	_reward = _panel(root, "Catch")
 	_reward_label = _reward.get_node("Text") as Label
 	_fish_photo = _FISH_PHOTO.new()
@@ -983,25 +1112,6 @@ func _image_button(parent: Control, button_name: String, up: Texture2D, down: Te
 	return button
 
 
-func _fill(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(10)
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	return box
-
-
-func _style_button(button: Button, size: int) -> void:
-	button.add_theme_font_override("font", ToonGui.font())
-	button.add_theme_font_size_override("font_size", size)
-	button.add_theme_color_override("font_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	button.add_theme_constant_override("outline_size", 4)
-
-
 func _layout() -> void:
 	if _cast_button == null:
 		return
@@ -1020,8 +1130,12 @@ func _layout() -> void:
 	# gui scale of 0.67. "Cast" sits under the circle, text_pos (0, -4).
 	_place_big(_cast_button, view, dock, _CAST_FOOT, 0.0, -0.4688, 0.0965, 0.0965)
 	_place_big(_cast_caption, view, dock, _CAST_FOOT, 0.0, -0.558, 0.22, 0.1)
-	_place_big(_exit_button, view, dock, -1.0, 1.1725, -0.8911, 0.1662, 0.1508)
-	_place_big(_exit_caption, view, dock, -1.0, 1.1725, -0.9515, 0.24, 0.09)
+	# In a squarer window the book covers this corner of the boards, so both sit above it.
+	var lift := 0.42 if view.x / view.y < 1.55 else 0.0
+	_place_big(_exit_button, view, dock, -1.0, 1.1725, -0.8911 + lift, 0.1662, 0.1508)
+	_place_big(_exit_caption, view, dock, -1.0, 1.1725, -0.9515 + lift, 0.24, 0.09)
+	_place_big(_help_button, view, dock, -1.0, 1.1725, -0.7 + lift, 0.1662, 0.1662)
+	_place_big(_help_caption, view, dock, -1.0, 1.1725, -0.765 + lift, 0.24, 0.09)
 	var clock := _clock_box(view)
 	ToonGui.place(_clock_face, view, clock.position.x, clock.position.y, clock.size.x, clock.size.y)
 	_paint_clock(true)
@@ -1029,10 +1143,10 @@ func _layout() -> void:
 	_jar.add_theme_font_size_override("font_size", maxi(int(round(0.1072 * unit)), 1))
 	_bucket.add_theme_font_size_override("font_size", maxi(int(round(0.0603 * unit)), 1))
 	_cast_caption.add_theme_font_size_override("font_size", maxi(int(round(0.0724 * unit)), 1))
+	_help_caption.add_theme_font_size_override("font_size", maxi(int(round(0.067 * unit)), 1))
 	_exit_caption.add_theme_font_size_override("font_size", maxi(int(round(0.067 * unit)), 1))
 	_raise_cards()
-	_layout_panel(_modal, view, 1.7, 1.15)
-	_grow_card(_modal, view, -0.98)
+	_modal.arrange(view)
 	_layout_panel(_reward, view, 1.35, 0.85)
 	_grow_reward(view)
 	_seat_fish()
@@ -1049,11 +1163,11 @@ func _place_big(control: Control, view: Vector2, big: float, foot: float, x: flo
 	ToonGui.place(control, view, x * big, foot + (z - foot) * big, w * big, h * big)
 
 
-## Handheld Mode moves the clock in from the corner, clear of the friends button.
+## A narrow window or Handheld Mode moves the clock in from the corner, clear of the friends button.
 func _clock_box(view: Vector2) -> Rect2:
 	var big := _UI.size_up()
 	if big <= 1.0:
-		return Rect2(_CLOCK_X, _CLOCK_Z, _CLOCK_W, _CLOCK_H)
+		return Rect2(minf(_CLOCK_X, view.x / view.y - 0.38 - _CLOCK_W * 0.5), _CLOCK_Z, _CLOCK_W, _CLOCK_H)
 	var box := Vector2(_CLOCK_W, _CLOCK_H) * big
 	return Rect2(Vector2(minf(_CLOCK_X, view.x / view.y - 0.38 - box.x * 0.5), 0.99 - box.y * 0.5), box)
 

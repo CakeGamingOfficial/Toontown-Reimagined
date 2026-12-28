@@ -12,6 +12,8 @@ const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _WALK_FEEL := preload("res://scenes/playgrounds/walk_feel.gd")
+const _SWIM_FEEL := preload("res://scenes/playgrounds/swim_feel.gd")
+const _LIQUID_PLAY := preload("res://scenes/liquids/liquid_play.gd")
 const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
@@ -22,6 +24,7 @@ const _HALL := preload("res://scenes/interiors/toon_hall_door.gd")
 const _LIB := preload("res://scenes/interiors/library_door.gd")
 const _TELLER := preload("res://scenes/interiors/bank_door.gd")
 const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
+const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _FACTORY := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _MINT := preload("res://scenes/cog_hq/mint_elevator.gd")
@@ -358,6 +361,8 @@ var _cam_yaw := 0.0
 # The height the camera follows. It eases toward the feet so each stair step
 # lifts the view smoothly instead of popping it up a few inches at a time.
 var _cam_feet_y := NAN
+## How much of the way back to its seat the camera may go before something solid.
+var _cam_room := 1.0
 var _cam_tick := 0
 # Remembered results of searches through the whole place for docks and
 # fishermen. Searching every physics step cost about 10 ms a step.
@@ -373,6 +378,7 @@ var _self_tick := 0
 var _door_cam := false
 var _cam_steering := false
 var _feel := _WALK_FEEL.new()
+var _swim := _SWIM_FEEL.new()
 var _right_yaw := 0.0
 var _running := false
 var _reversing := false
@@ -452,6 +458,17 @@ func party_pose(heading: float, speed: float, jumping: bool, clip: String) -> vo
 func _party_playing() -> bool:
 	var party := get_parent().get_node_or_null("PartyGrounds")
 	return party != null and party.has_method("holds_camera") and bool(party.call("holds_camera"))
+
+
+## The Acorn Acres geyser holds the toon and the camera while someone rides it.
+func _on_geyser() -> bool:
+	var geyser := get_parent().get_node_or_null("AcornGeyser")
+	return geyser != null and bool(geyser.call("holds_camera"))
+
+
+## Free to be swept up: not busy, talking, fishing or already held by something.
+func may_be_carried() -> bool:
+	return not battle_busy() and not _fish_open and not _casting and not MagicWords.noclip() and not MagicWords.detached_camera()
 
 
 func heal(amount: int) -> void:
@@ -793,7 +810,7 @@ func _process(delta: float) -> void:
 		return
 	# Physics stops while a movie holds the toon. Publish a stand so the last
 	# walk does not keep playing on everyone else's screen.
-	if _locked and _remotes != null and not _through_door and not _party_playing():
+	if _locked and _remotes != null and not _through_door and not _party_playing() and not _on_geyser():
 		var stuck_anim := _remotes.published_anim()
 		var racing := get_parent().get_node_or_null("SpeedwayRacing")
 		var boarding := racing != null and racing.has_method("holds_camera") and bool(racing.call("holds_camera"))
@@ -822,6 +839,8 @@ func _process(delta: float) -> void:
 		pass
 	elif _party_camera():
 		pass
+	elif _on_geyser():
+		get_parent().get_node("AcornGeyser").call("aim", _camera)
 	elif _course_camera():
 		pass
 	elif _closet_open:
@@ -2189,6 +2208,14 @@ const _NO_FISH := "Come back here to sell fish to the Pet Shop for jellybeans."
 const _THANKS_FISH := "Thanks! The Pet Shop will love these. Bye!"
 const _TROPHY_FISH := "Wow! You collected %d of %d fish. That deserves a trophy and a Laff boost!"
 const _FISH_SLOW := "Need more time to think?"
+const _BUCKET := preload("res://scenes/estate/fish_bucket.gd")
+## The Estate's bucket is a bit wider than a fisherman, and it cannot talk.
+const _BUCKET_REACH := 3.1
+const _BUCKET_LINES := {
+	_NO_FISH: "Catch some fish, then come back to this bucket to sell them for jellybeans.",
+	_THANKS_FISH: "Sold! The Pet Shop will love these fish.",
+	_FISH_SLOW: "Your fish are still yours. Come back to the bucket when you want to sell them.",
+}
 
 
 ## DistributedFishingSpot sphere is 1.5. LocalAvatar's into-sphere is another
@@ -2329,7 +2356,23 @@ func _nearest_fisherman() -> Node3D:
 		if gap <= best_gap:
 			best_gap = gap
 			best = body
+	if best == null and _PLACES.is_estate(_scene_path()):
+		for node: Node in _find_cached(host, _BUCKET.NAME, "StaticBody3D"):
+			if not is_instance_valid(node):
+				continue
+			var bucket := node as Node3D
+			var apart := bucket.global_position - _body.global_position
+			if Vector2(apart.x, apart.z).length() <= _BUCKET_REACH and absf(apart.y) < 4.0:
+				return bucket
 	return best
+
+
+## A fisherman says it. The bucket's words come up on the screen.
+func _fish_word(actor: Node3D, line: String, hold: float) -> void:
+	if actor.name == _BUCKET.NAME:
+		show_notice(String(_BUCKET_LINES.get(line, line)))
+	else:
+		_say_clerk(actor, line, hold)
 
 
 func _talk_fisherman(fisher: Node3D) -> void:
@@ -2340,7 +2383,7 @@ func _talk_fisherman(fisher: Node3D) -> void:
 		_heading = _heading_toward(toward)
 		_face(_player, _heading)
 	if _FISH.value() <= 0:
-		_say_clerk(actor, _NO_FISH, 4.5)
+		_fish_word(actor, _NO_FISH, 4.5)
 		return
 	_pin_for_panel()
 	_fish_open = true
@@ -2376,7 +2419,7 @@ func _talk_fisherman(fisher: Node3D) -> void:
 		hold = 2.4
 	_fish_open = false
 	_locked = false
-	_say_clerk(actor, line, hold)
+	_fish_word(actor, line, hold)
 
 
 func _frame_fisherman(actor: Node3D) -> void:
@@ -2384,6 +2427,8 @@ func _frame_fisherman(actor: Node3D) -> void:
 		await get_tree().create_timer(1.0).timeout
 		return
 	var forward := _clerk_forward(actor)
+	if actor.name == _BUCKET.NAME:
+		forward = actor.global_basis.z
 	var right := Vector3.UP.cross(forward)
 	if right.length_squared() < 0.0001:
 		right = Vector3.RIGHT
@@ -4366,6 +4411,7 @@ func _shop_floor(point: Vector3) -> Vector3:
 	if world == null:
 		return point
 	var query := PhysicsRayQueryParameters3D.create(point + Vector3(0.0, 2.0, 0.0), point + Vector3(0.0, -6.0, 0.0))
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
 	query.collide_with_areas = false
 	var hit := world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
@@ -4727,6 +4773,7 @@ func _snap_drop(drop: Vector3) -> Vector3:
 	while steps < 6:
 		steps += 1
 		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask &= ~_CAMERA_WALL.LAYER
 		query.collide_with_areas = false
 		var hit := world.direct_space_state.intersect_ray(query)
 		if hit.is_empty():
@@ -4790,6 +4837,10 @@ func _spawn(underground: bool) -> void:
 	_remotes.name = "RemoteToons"
 	add_child(_remotes)
 	_remotes.bind(get_parent(), _body, _player, _nametags)
+	var play := _LIQUID_PLAY.new()
+	play.name = "LiquidPlay"
+	add_child(play)
+	play.bind(_player, _remotes.shown_toons)
 	if underground:
 		_player.visible = false
 
@@ -5563,7 +5614,14 @@ func _walk(delta: float) -> void:
 	speed *= MagicWords.run_scale()
 	var forward := _forward(move_heading)
 	var on_floor := _body.is_on_floor()
-	var ground := _feel.move(Vector2(forward.x, forward.z) * speed, on_floor, delta)
+	var swim_top := _player.swim_top() if _cog_suit == null and not MagicWords.noclip() else INF
+	var swimming := swim_top < INF
+	if not swimming:
+		_swim.out()
+		# Wading is a little slower the deeper it gets.
+		speed *= 1.0 - 0.2 * clampf(_LIQUID_PLAY.depth_at(_body.global_position) / 3.5, 0.0, 1.0)
+	var wanted := Vector2(forward.x, forward.z) * speed
+	var ground := _swim.glide(wanted, Vector2(_body.velocity.x, _body.velocity.z), delta) if swimming else _feel.move(wanted, on_floor, delta)
 	_body.velocity.x = ground.x
 	_body.velocity.z = ground.y
 	var jumped := false
@@ -5572,7 +5630,13 @@ func _walk(delta: float) -> void:
 		if _jump_lock > 0.0:
 			_jump_lock = maxf(_jump_lock - delta, 0.0)
 	var may_jump := _cog_suit == null and not _is_sad() and not _player.holding_book() and not _group_hold
-	if _feel.wants_jump(_KEYS.held("jump"), may_jump, on_floor, _jump_lock > 0.0, _jumping, delta):
+	var hop := _feel.wants_jump(_KEYS.held("jump"), may_jump, on_floor, _jump_lock > 0.0, _jumping, delta)
+	if swimming:
+		var free := not _player.holding_book() and not _group_hold
+		_body.velocity.y = _swim.rise(_body.global_position.y, swim_top, _body.velocity.y, free and _KEYS.held("jump"), free and _KEYS.held("dive"), on_floor, delta)
+		jumped = _body.velocity.y > 0.0
+		_jumping = false
+	elif hop:
 		_body.velocity.y = JUMP_FORCE
 		jumped = true
 		_jumping = true
@@ -5592,7 +5656,7 @@ func _walk(delta: float) -> void:
 	# The pond bed sits lower than a high spawn. Standing there, or jumping
 	# in the water, is not a fall out of the world. Only a real drop with no
 	# floor sends the toon home.
-	var fallen := _body.position.y < _home.y - 8.0 and not _body.is_on_floor() and not MagicWords.noclip()
+	var fallen := (not swimming or swim_top - _body.position.y > 24.0) and _body.position.y < _home.y - 8.0 and not _body.is_on_floor() and not MagicWords.noclip()
 	if fallen:
 		_void_time += delta
 	else:
@@ -5784,9 +5848,10 @@ func _place_camera() -> void:
 	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
 		# A teleport, a new place or a long fall: no easing.
 		_cam_feet_y = feet.y
+		_cam_room = 1.0
 	else:
 		_cam_feet_y = lerpf(_cam_feet_y, feet.y, 1.0 - exp(-12.0 * step))
-	feet.y = _cam_feet_y
+	feet.y = _cam_feet_y + _swim.camera_lift(step)
 	var zoom := _feel.zoom(_cam_distance)
 	var orbit := _heading + _feel.turned_behind() + _cam_yaw + _feel.glide_yaw
 	var forward := _forward(orbit)
@@ -5806,7 +5871,7 @@ func _place_camera() -> void:
 	var horizontal := distance * cos(pitch)
 	_camera.global_position = target - forward * horizontal + Vector3(0.0, distance * sin(pitch), 0.0)
 	_rise_over_maze(target, forward)
-	_keep_camera_inside(target)
+	_keep_camera_inside(target, step)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
 
@@ -5827,23 +5892,16 @@ func _rise_over_maze(target: Vector3, forward: Vector3) -> void:
 ## The VP's cage hangs right by a wall. A toon throwing pies from there has it
 ## at their back, and the camera ended up inside it, looking at nothing. A toon
 ## who has just come in has the front door at their back in the same way.
-func _keep_camera_inside(target: Vector3) -> void:
+func _keep_camera_inside(target: Vector3, step: float) -> void:
 	var host := get_parent()
 	if host == null or _body == null:
 		return
 	var in_yard: bool = _PLACES.is_estate(host.scene_file_path)
-	# A farm street shop is solid from the inside too, and a toon who has
-	# just come out has one at their back.
-	var on_farm := host.scene_file_path.get_file() in ["barnyard_boulevard.tscn", "haywire_highway.tscn", "pitchfork_place.tscn"]
-	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and host.name != &"ProtobotBlueprint" and host.name != &"ProtobotWorks" and host.name != &"ProtobotChamber" and host.name != &"ProtobotConcept" and not in_yard and not on_farm and not _PLACES.is_house(host.scene_file_path):
+	if host.name != &"SellbotVp" and host.name != &"ProtobotLobby" and host.name != &"ProtobotBlueprint" and host.name != &"ProtobotWorks" and host.name != &"ProtobotChamber" and host.name != &"ProtobotConcept" and not in_yard and not _PLACES.is_house(host.scene_file_path):
+		_step_off_walls(target, step)
 		return
 	var query := PhysicsRayQueryParameters3D.create(target, _camera.global_position)
 	var skip: Array[RID] = [_body.get_rid()]
-	if on_farm:
-		# Lamps, trees and fences are one body. Passing one should not tug the camera.
-		var street := host.get_node_or_null("Geometry/StreetSolid") as CollisionObject3D
-		if street != null:
-			skip.append(street.get_rid())
 	if host.name == &"ProtobotChamber":
 		var maze := host.get_node("Geometry").call("camera_skips") as CollisionObject3D
 		if maze != null:
@@ -5854,8 +5912,6 @@ func _keep_camera_inside(target: Vector3) -> void:
 	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
-	if on_farm and not (hit["collider"] is StaticBody3D):
-		return
 	# Out in the yard only the house counts. A tree or a flower bed passing
 	# behind the toon should not tug the camera.
 	if in_yard and not _part_of_house(hit["collider"] as Node):
@@ -5863,6 +5919,38 @@ func _keep_camera_inside(target: Vector3) -> void:
 	var out := _camera.global_position - target
 	var room := maxf(target.distance_to(hit["position"] as Vector3) - 0.6, 1.0)
 	_camera.global_position = target + out.normalized() * minf(room, out.length())
+
+
+## A toon can arrive, or back up, with a fence or a building right behind them. The
+## camera used to end up on the other side of it. It comes closer at once, and
+## eases back out when there is room again.
+func _step_off_walls(target: Vector3, step: float) -> void:
+	var out := _camera.global_position - target
+	var far := out.length()
+	if far < 1.5:
+		return
+	var aside := out.cross(Vector3.UP).normalized() * 1.2
+	var open := _open_way(target, out)
+	# A lamp or a post only gets in the way of the middle. Passing one should not tug the camera.
+	if open < far and _open_way(target, out + aside) >= far and _open_way(target, out - aside) >= far:
+		open = far
+	var room := 1.0 if open >= far else clampf((open - 0.7) / far, 1.6 / far, 1.0)
+	_cam_room = room if room < _cam_room else lerpf(_cam_room, room, 1.0 - exp(-5.0 * step))
+	if _cam_room < 0.999:
+		# Up close it looks over the toon's head instead of into the back of it.
+		var over := clampf(1.0 - far * _cam_room / 6.0, 0.0, 1.0) * 1.6
+		_camera.global_position = target + out * _cam_room + Vector3.UP * over
+
+
+## How far it is to the first solid thing that way. Toons, Cogs and areas don't count.
+func _open_way(from: Vector3, way: Vector3) -> float:
+	var query := PhysicsRayQueryParameters3D.create(from, from + way, 1, [_body.get_rid()])
+	var space := _body.get_world_3d().direct_space_state
+	var door := _CAMERA_WALL.reach(space, from, way)
+	var hit := space.intersect_ray(query)
+	if hit.is_empty() or not hit["collider"] is StaticBody3D:
+		return door
+	return minf(from.distance_to(hit["position"] as Vector3), door)
 
 
 func _part_of_house(node: Node) -> bool:
@@ -6135,6 +6223,7 @@ func _catch_dock() -> void:
 		return
 	var feet := _body.global_position
 	var query := PhysicsRayQueryParameters3D.create(feet + Vector3(0.0, 0.3, 0.0), feet + Vector3(0.0, -2.4, 0.0))
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
 	query.exclude = [_body.get_rid()]
 	query.collide_with_areas = false
 	var hit := world.direct_space_state.intersect_ray(query)
@@ -6195,6 +6284,7 @@ func _ledge_ahead(space: PhysicsDirectSpaceState3D, feet: Vector3, dir: Vector3,
 	for height in PackedFloat32Array([0.12, 0.28, 0.46]):
 		var from := feet + Vector3(0.0, height, 0.0)
 		var query := PhysicsRayQueryParameters3D.create(from, from + dir * (BODY_RADIUS + 0.55))
+		query.collision_mask &= ~_CAMERA_WALL.LAYER
 		query.exclude = exclude
 		query.collide_with_areas = false
 		var hit := space.intersect_ray(query)
@@ -6212,6 +6302,7 @@ func _tread_ahead(space: PhysicsDirectSpaceState3D, feet: Vector3, dir: Vector3,
 	for reach in PackedFloat32Array([BODY_RADIUS + 0.08, BODY_RADIUS + 0.35, BODY_RADIUS + 0.7]):
 		var origin := feet + Vector3(0.0, STEP_HEIGHT + 0.05, 0.0) + dir * reach
 		var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3(0.0, -(STEP_HEIGHT + 0.25), 0.0))
+		query.collision_mask &= ~_CAMERA_WALL.LAYER
 		query.exclude = exclude
 		query.collide_with_areas = false
 		var tread := space.intersect_ray(query)
@@ -6554,6 +6645,7 @@ func plant_feet() -> void:
 	var z := _body.global_position.z
 	var top := _home.y + 40.0
 	var query := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, _home.y - 40.0, z))
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
 	query.exclude = [_body.get_rid()]
 	query.collide_with_areas = false
 	var hit := space.intersect_ray(query)
@@ -6569,6 +6661,7 @@ func _snap_feet() -> void:
 	var space := _body.get_world_3d().direct_space_state
 	var from := _body.global_position + Vector3(0.0, 2.0, 0.0)
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(0.0, -8.0, 0.0))
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
 	query.exclude = [_body.get_rid()]
 	query.collide_with_areas = false
 	var hit := space.intersect_ray(query)

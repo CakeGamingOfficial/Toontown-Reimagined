@@ -7,6 +7,7 @@ extends Node
 
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _THEME := preload("res://scenes/interiors/themed_room.gd")
+const _BOARD := preload("res://scenes/interiors/platoon_board.gd")
 const INTERIOR_PATH := "res://assets/interiors/hq/hq_interior.glb"
 const COLLISION_PATH := "res://assets/interiors/hq/collision.json"
 const _MOTION := preload("res://scenes/interiors/door_motion.gd")
@@ -36,6 +37,10 @@ var _inside := false
 var _busy := false
 var _exit_armed := true
 var _talking := false
+
+# How far from the back door the toon stands, so the camera behind it clears the building.
+const _STEP_OUT := 24.0
+
 
 
 func inside() -> bool:
@@ -68,6 +73,22 @@ func setup(host: Node) -> void:
 	_ext_origins = [origin, second_origin]
 	_seal_front_door()
 	_build_room()
+
+
+## Places the guide points at.
+func front_step() -> Vector3:
+	return Vector3(_door_point.x - 4.0, 0.0, _door_point.z)
+
+
+func harry_spot() -> Vector3:
+	return _harry.global_position if _harry != null else ROOM_SHIFT + HARRY_SPOT
+
+
+func exit_spot() -> Vector3:
+	if _inside_origins.size() < 2 or _inside_origins[1] == null:
+		return Vector3.INF
+	var spot := _inside_spot(1)
+	return Vector3(spot.x, (_inside_origins[1] as Node3D).global_position.y, spot.y)
 
 
 func consider(body: CharacterBody3D) -> void:
@@ -171,7 +192,7 @@ func stand_at_tunnel() -> bool:
 	if away.length() < 0.001:
 		return false
 	away = away.normalized()
-	var feet := origin.global_position + away * 6.0
+	var feet := origin.global_position + away * _STEP_OUT
 	feet.y = 0.2
 	var heading := rad_to_deg(atan2(-away.x, -away.z))
 	if _host.has_method("place_player"):
@@ -236,7 +257,7 @@ func _show_street() -> void:
 	away.y = 0.0
 	away = away.normalized()
 	# Door 1 faces the tunnel. Stand on the sidewalk, looking toward it.
-	var feet := origin.global_position + away * 6.0
+	var feet := origin.global_position + away * _STEP_OUT
 	feet.y = 0.2
 	var heading := rad_to_deg(atan2(-away.x, -away.z))
 	if _host.has_method("place_player"):
@@ -418,6 +439,7 @@ func _build_room() -> void:
 	_build_collision()
 	# The same look as every other Toon HQ in Toontown Central.
 	_THEME.dress_hq(_room, 2000)
+	_BOARD.hang(_room)
 	_place_interior_doors()
 	_spawn_harry()
 

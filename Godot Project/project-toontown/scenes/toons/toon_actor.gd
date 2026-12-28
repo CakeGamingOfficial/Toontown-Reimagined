@@ -162,6 +162,10 @@ var _book_prop: Node3D
 var _book_joints: Array = []
 var _parcel: MeshInstance3D
 var _swimming := false
+var _swim_nose := 0.0
+var _swim_height := 0.0
+var _swim_tick := 0
+var _swim_depth := 0.0
 var _mood := "normal"
 var _mood_open: Texture2D
 var _mood_closed: Texture2D
@@ -579,7 +583,8 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 		_look_enabled = false
 		if _gesture != "swim":
 			play_gesture("swim", 1.0, true)
-		_play_bank("swim", 1.0, delta, true)
+		# Treading water is a lazy kick. Swimming off is a quick one.
+		_play_bank("swim", lerpf(0.65, 1.35, clampf(absf(forward_speed) / 20.0, 0.0, 1.0)), delta, true)
 		_footsteps(0.0, false)
 		return
 	if _head_emote == "yes" or _head_emote == "no":
@@ -1212,11 +1217,14 @@ func set_swimming(on: bool) -> void:
 			play_gesture("swim", 1.0, true)
 		# SwimWalker keeps the toon on the floor. The geom bob is what keeps
 		# the pitched body out of that floor.
+		_aim_nose()
 		_tilt_swim(false, true)
 		return
 	if not _swimming:
 		return
 	_swimming = false
+	_swim_nose = 0.0
+	_swim_tick = 0
 	_untilt_swim()
 	if _gesture == "swim":
 		clear_gesture()
@@ -1245,11 +1253,30 @@ func swim_surface() -> float:
 		var surface := box.end.y
 		if feet.y < surface - _plane_depths[index] and surface < found:
 			found = surface
+			_swim_depth = _plane_depths[index]
 	return found
 
 
 func under_water() -> bool:
 	return swim_surface() < INF
+
+
+## Swimming up lifts the nose and swimming down drops it. It goes by where the toon
+## really went, so everyone else's toons do it too.
+func _aim_nose() -> void:
+	var now := Time.get_ticks_msec()
+	var gap := float(now - _swim_tick) * 0.001
+	if _swim_tick > 0 and gap > 0.005:
+		var rate := (global_position.y - _swim_height) / gap if gap < 0.3 else 0.0
+		_swim_nose = lerpf(_swim_nose, clampf(rate * 3.2, -48.0, 48.0), 1.0 - exp(-6.0 * minf(gap, 0.3)))
+	if gap > 0.005:
+		_swim_tick = now
+		_swim_height = global_position.y
+
+
+## Where the feet are when the toon floats at the top, or INF out of the water.
+func swim_top() -> float:
+	return swim_surface() - _swim_depth - 0.1
 
 
 func _tilt_swim(sunk: bool, bob := false) -> void:
@@ -1270,8 +1297,9 @@ func _tilt_swim(sunk: bool, bob := false) -> void:
 		var body := hips
 		while body.get_parent() != root and body.get_parent() is Node3D:
 			body = body.get_parent() as Node3D
-		body.rotation_degrees.x = -89.0
-		body.position = lifted
+		body.rotation_degrees.x = -89.0 + _swim_nose
+		# The body turns around its feet. This keeps its middle where it was.
+		body.position = lifted - Vector3(0.0, 0.0, sin(deg_to_rad(_swim_nose)) * 1.6)
 	for shadow in find_children("drop_shadow", "MeshInstance3D", true, false):
 		shadow.visible = false
 
@@ -2442,8 +2470,8 @@ func _joint_pose(joint: Dictionary, frame: int, following: int, blend: float) ->
 	var posed: Transform3D = frames[frame]
 	if blend > 0.001:
 		var nxt: Transform3D = frames[following]
-		posed.origin = posed.origin.lerp(nxt.origin, blend)
-		posed.basis = posed.basis.slerp(nxt.basis, blend)
+		# Copes with a joint whose axes drifted a hair off unit length.
+		posed = posed.interpolate_with(nxt, blend)
 	# The standing joint came from the glTF importer. Apply only the change from
 	# that pose to the walk frame, so the hips and head are not twisted into the clothes.
 	var bind: Transform3D = joint["bind"]

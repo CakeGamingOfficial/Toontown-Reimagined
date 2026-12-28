@@ -9,6 +9,7 @@ const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RACE := preload("res://scenes/racing/kart_race.gd")
 const _RACES := preload("res://scenes/racing/race_matches.gd")
+const _BOARD := preload("res://scenes/racing/speedway_board.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _LAYOUT := "res://assets/racing/speedway.json"
 const _SIGN := preload("res://scenes/racing/tunnel_sign.gd")
@@ -887,38 +888,38 @@ func _read_layout() -> void:
 				kind = "city"
 			elif name.ends_with("country"):
 				kind = "country"
-			var label := Label3D.new()
-			label.font = _GUI.sign_font()
-			label.font_size = 32
-			label.pixel_size = 0.012
-			label.modulate = Color(0.15, 0.45, 0.4)
-			label.outline_size = 8
-			label.outline_modulate = Color.WHITE
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			add_child(label)
-			label.global_position = pos + Vector3.UP * 4.5
-			label.rotation.y = deg_to_rad(-heading)
-			_boards.append({"label": label, "kind": kind})
+			_hang_board(name, kind)
 	_paint_boards()
+
+
+func _hang_board(title: String, kind: String) -> void:
+	var stand := get_parent().find_child(title, true, false)
+	var sign := stand.find_child("SignFront*", true, false) as MeshInstance3D if stand != null else null
+	if sign == null or sign.mesh == null:
+		return
+	# The three boards stand in a ring and face away from its middle.
+	var middle := Vector3.ZERO
+	var signs := stand.get_parent().find_children("SignFront*", "MeshInstance3D", true, false)
+	for found: Node in signs:
+		var other := found as MeshInstance3D
+		middle += other.global_transform * other.get_aabb().get_center() / signs.size()
+	var face := _BOARD.new()
+	face.name = "Times_" + kind
+	add_child(face)
+	face.hang(sign, middle)
+	_boards.append({"face": face, "kind": kind})
 
 
 func _paint_boards() -> void:
 	for board in _boards:
-		var label := board.get("label") as Label3D
+		var face: _BOARD = board["face"]
 		var tracks: Array = _LISTS.get(String(board.get("kind", "stadium")), [])
-		if label == null or tracks.is_empty():
+		if tracks.is_empty():
 			continue
 		var slot := posmod(_board_step, tracks.size() * 3)
 		var track_id := int(tracks[slot / 3])
 		var period := slot % 3
-		var lines := "%s\n%s" % [_RULES.track_name(track_id), _RULES.PERIOD_NAMES[period]]
-		var place := 1
-		for row in _RACES.board(track_id, period):
-			if row is Array and (row as Array).size() >= 4:
-				var record: Array = row
-				lines += "\n%d. %s  %s" % [place, String(record[3]), _RULES.clock(float(record[0]))]
-				place += 1
-		label.text = lines
+		face.show_times(_RULES.track_name(track_id), _RULES.PERIOD_NAMES[period], _RACES.board(track_id, period))
 
 
 func _closest(at: Vector3) -> Dictionary:

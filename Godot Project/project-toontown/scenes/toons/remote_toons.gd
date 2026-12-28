@@ -305,7 +305,7 @@ func _send() -> void:
 		"asleep": MagicWords.asleep(),
 		"instant_kill": MagicWords.instant_kill(),
 		"hidden": concealed,
-		"style": style.to_dict(),
+		"style": _public_look(style),
 		"accessories": worn,
 		"pet_name": pet_name,
 		"pet_dna": pet_dna,
@@ -521,6 +521,16 @@ func _puppet_node(peer: int) -> Node3D:
 	if root == null:
 		return null
 	return root.get_node_or_null("ToonPuppet%d" % peer) as Node3D
+
+
+## Everyone else's toons that are standing in this place.
+func shown_toons() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for puppet: Dictionary in _puppets.values():
+		var actor := _actor_in(puppet)
+		if actor != null and actor.is_inside_tree() and actor.is_visible_in_tree():
+			out.append(actor)
+	return out
 
 
 ## A freed body can't go into a typed variable, so look before taking it.
@@ -1254,3 +1264,12 @@ func _face(actor: Node3D, heading: float) -> void:
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	upright = upright.rotated(Vector3.UP, deg_to_rad(heading))
 	actor.transform.basis = upright.scaled(Vector3.ONE * body_scale)
+
+
+## What other players are told about a toon. A name that is still being
+## reviewed stays on this machine.
+func _public_look(style: ToonStyle) -> Dictionary:
+	var look := style.to_dict()
+	look.erase("wish_name")
+	look.erase("wish_state")
+	return look

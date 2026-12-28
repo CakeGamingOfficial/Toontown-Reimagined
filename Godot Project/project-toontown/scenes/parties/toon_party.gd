@@ -720,6 +720,7 @@ func _spot(id: String) -> void:
 		var placed := (packed as PackedScene).instantiate()
 		marker.add_child(placed)
 		_make_solid(placed)
+		preload("res://scenes/liquids/liquids.gd").dress(placed)
 	if id == "clock":
 		_add_clock(marker)
 

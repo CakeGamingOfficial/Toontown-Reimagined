@@ -844,11 +844,11 @@ func _layout() -> void:
 	ToonGui.style_label(_skip_caption, Color.WHITE, maxi(roundi(20.0 * u), 1), _INK, maxi(roundi(4.0 * u), 1))
 	# Movie.playTutorialReward places the acknowledge dialog at (0.65, 0.5), scale 0.8.
 	var ack_at := Vector2(0.65, 0.42)
-	var ack_size := Vector2(_CARD_W * 0.8, _CARD_H * 0.62)
+	var ack_size := Vector2(_CARD_W * 0.8, _CARD_H * 0.8)
 	_put(_ack, ack_at, ack_size)
 	_style(_ack_text, ack_at.x, ack_at.y + 0.08, ack_size.x * 0.72, 0.056, HORIZONTAL_ALIGNMENT_CENTER)
-	# Three wrapped lines. _style sizes a single line, so open the box back up.
-	var text_box := Vector2(ack_size.x * 0.72, 0.22)
+	# Up to five wrapped lines. _style sizes a single line, so open the box back up.
+	var text_box := Vector2(ack_size.x * 0.76, 0.36)
 	ToonGui.place(_ack_text, size, ack_at.x, ack_at.y + 0.06, text_box.x, text_box.y)
 	_ack_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ack_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

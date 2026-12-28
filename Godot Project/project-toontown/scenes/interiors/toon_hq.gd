@@ -9,6 +9,7 @@ extends Node3D
 const _DOOR := preload("res://scenes/interiors/toon_hq_door.gd")
 const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _BOARD := preload("res://scenes/interiors/platoon_board.gd")
 const _ROOM := "res://assets/interiors/hq/hq_interior.glb"
 const _FLOORS := "res://assets/interiors/hq/collision.json"
 const _WALLS := "res://assets/interiors/hq/solid_collision.json"
@@ -239,40 +240,7 @@ func _place_officers() -> void:
 
 
 func _place_board() -> void:
-	# buildLeaderBoard hangs "Toon Platoon" and ten empty rows on empty_board.
-	var board := find_child("empty_board", true, false) as Node3D
-	if board == null:
-		return
-	var mount: Node3D = board
-	if board.get_child_count() > 0 and board.get_child(0) is Node3D:
-		mount = board.get_child(0) as Node3D
-	var holder := Node3D.new()
-	holder.name = "LeaderBoard"
-	holder.position = Vector3(0.1, 0.0, 4.5)
-	holder.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	holder.scale = Vector3(0.9, 0.9, 0.9)
-	mount.add_child(holder)
-	_board_line(holder, "Toon Platoon", Vector3(0.0, 0.0, 0.0), Color(0.5, 0.75, 0.7), true)
-	for index in 10:
-		var row := Node3D.new()
-		row.position = Vector3(0.0, 0.0, -1.0 - float(index))
-		holder.add_child(row)
-		_board_line(row, "-", Vector3(-4.0, 0.0, 0.0), Color(1.0, 1.0, 1.0, 0.7), false)
-		_board_line(row, "-", Vector3(1.6, 0.0, 0.0), Color(1.0, 1.0, 0.1, 0.7), false)
-
-
-func _board_line(parent: Node3D, text: String, at: Vector3, color: Color, title: bool) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.position = at
-	label.modulate = color
-	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	label.font = ToonGui.sign_font() if title else ToonGui.font()
-	label.font_size = 48
-	label.pixel_size = 0.02
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if title else HORIZONTAL_ALIGNMENT_LEFT
-	label.no_depth_test = false
-	parent.add_child(label)
+	_BOARD.hang(self)
 
 
 func _style(row: Array) -> ToonStyle:

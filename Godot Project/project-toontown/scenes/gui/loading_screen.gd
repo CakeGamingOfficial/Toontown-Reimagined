@@ -86,7 +86,7 @@ const _GENERAL: PackedStringArray = [
 	"See if you can collect all the fish in Toontown!",
 	"Different ponds hold different fish. Try them all!",
 	"When your fishing bucket is full sell your fish to the Fishermen in the Playgrounds.",
-	"You can sell your fish to the Fishermen or inside Pet Shops.",
+	"You can sell your fish to the Fishermen, inside Pet Shops or at the bucket by your Estate's pond.",
 	"Stronger fishing rods catch heavier fish but cost more jellybeans to use.",
 	"You can purchase stronger fishing rods in the Cattlelog.",
 	"Heavier fish are worth more jellybeans to the Pet Shop.",

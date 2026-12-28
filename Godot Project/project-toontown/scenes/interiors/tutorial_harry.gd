@@ -25,9 +25,12 @@ const _HEAD_SIZE := Vector2(0.28, 0.34)
 const _NAME_AT := Vector2(-0.27, 0.16)
 const _SPEECH_AT := Vector2(-0.16, -0.09)
 
+const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+
 var _host: Node
 var _harry: ToonActor
 var _running := false
+var _at_door := false
 var _waiting := false
 var _advance := false
 var _ducked := false
@@ -49,6 +52,7 @@ var _arrows: Array[TextureRect] = []
 
 
 func play(host: Node, harry: ToonActor) -> void:
+	_STAGE.hush(harry, true)
 	_host = host
 	_harry = harry
 	_running = true
@@ -108,6 +112,14 @@ func play(host: Node, harry: ToonActor) -> void:
 		await book.book_closed
 	_arrows_off()
 	_hide_book()
+	_at_door = true
+	_frame_door()
+	_harry.play_gesture("rpoint", 1.0, true)
+	await _world_line("Flippy is waiting outside to meet you. He'll show you how to talk to other Toons!", _TEAL)
+	_harry.clear_gesture()
+	_at_door = false
+	_frame()
+	_harry.play_gesture("wave", 1.0, true)
 	await _world_line("Return to Toon HQ when you are done. Bye!", _BLACK)
 	_finish()
 
@@ -156,10 +168,12 @@ func _finish() -> void:
 		arrow.queue_free()
 	_arrows.clear()
 	if _harry != null:
+		_STAGE.hush(_harry, false)
 		_harry.clear_gesture()
 		_harry.set_locomotion(0.0, false, false, 0.05)
 	_restore_music()
 	if _host != null:
+		_STAGE.halt(_camera())
 		_host.call("hold_camera", false)
 		_host.call("set_cutscene", false)
 
@@ -226,9 +240,28 @@ func _frame() -> void:
 	var head := _find(_harry, "def_head")
 	if head:
 		height = maxf(head.global_position.y - _harry.global_position.y, 3.0)
-	var eyes := _harry.global_position + Vector3(0.0, height - 0.5, 0.0)
-	camera.global_position = _harry.global_position + right * -5.0 + forward * 9.0 + Vector3(0.0, height - 0.5, 0.0)
-	camera.look_at(eyes, Vector3.UP)
+	# A little above his eyes, which leaves room for his words.
+	var eyes := _harry.global_position + Vector3(0.0, height + 0.2, 0.0)
+	var near := _harry.global_position + right * -5.0 + forward * 9.0 + Vector3(0.0, height - 0.5, 0.0)
+	_STAGE.cut(camera, eyes + (near - eyes) * 1.25 + Vector3.UP * 0.6, eyes)
+	_STAGE.glide(self, camera, near, eyes, 3.0)
+
+
+## The door to the playground, up the steps behind him.
+func _frame_door() -> void:
+	var camera := _camera()
+	var hq := _host.get_node_or_null("TutorialHQ")
+	if camera == null or hq == null or _harry == null:
+		return
+	var door: Vector3 = hq.call("exit_spot")
+	if not door.is_finite():
+		return
+	var here := _harry.global_position
+	var away := Vector3(here.x - door.x, 0.0, here.z - door.z).normalized()
+	var side := away.cross(Vector3.UP)
+	var look := Vector3(door.x, door.y + 3.4, door.z)
+	_STAGE.cut(camera, here + away * 3.0 + side * 6.5 + Vector3.UP * 7.4, look)
+	_STAGE.glide(self, camera, here + away * 0.5 + side * 5.5 + Vector3.UP * 7.6, look, 4.0)
 
 
 func _face_player() -> void:
@@ -335,13 +368,13 @@ func _place_world_bubble() -> void:
 		_world.visible = false
 		return
 	var point := _harry.global_position + Vector3(0.35, 4.8, 0.0)
-	if camera.is_position_behind(point):
-		_world.visible = false
-		return
-	_world.visible = true
 	_world.reset_size()
-	var screen := camera.unproject_position(point)
-	_world.position = screen + Vector2(28.0, -_world.size.y - 16.0)
+	var view := camera.get_viewport().get_visible_rect().size
+	# While the camera looks at the door he talks from below the picture.
+	var spot := Vector2((view.x - _world.size.x) * 0.5, view.y)
+	if not camera.is_position_behind(point) and not _at_door:
+		spot = camera.unproject_position(point) + Vector2(28.0, -_world.size.y - 16.0)
+	_world.position = spot.clamp(Vector2(16.0, 16.0), (view - _world.size - Vector2(16.0, 34.0)).max(Vector2(16.0, 16.0)))
 
 
 func _build_book_chat() -> void:
@@ -625,7 +658,7 @@ func _place_arrows(rect: Rect2, card: float, offsets: Array, rolls: Array) -> vo
 		arrow.size = Vector2(pixels, pixels)
 		arrow.pivot_offset = arrow.size * 0.5
 		arrow.rotation_degrees = float(rolls[index])
-		arrow.global_position = at + Vector2(shift.x, -shift.y) * unit * fit - arrow.pivot_offset
+		arrow.position = at + Vector2(shift.x, -shift.y) * unit * fit - arrow.pivot_offset
 		arrow.modulate = Color(1, 1, 1, alpha)
 
 

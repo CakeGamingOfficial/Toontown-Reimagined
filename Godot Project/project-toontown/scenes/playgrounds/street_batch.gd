@@ -105,7 +105,8 @@ static func set_solid(zone: Node, shown: bool) -> void:
 			zone.set_meta("street_bodies", bodies)
 	for item in bodies:
 		var object := item as CollisionObject3D
-		if object == null:
+		# The camera's own walls are not for toons.
+		if object == null or object.name == "CameraWall":
 			continue
 		var use := layer
 		# A taken shop is hidden in place. Turning the block back on must not
@@ -362,7 +363,9 @@ static func _add_landmark_solid(landmark: Node3D, faces: PackedVector3Array) -> 
 	shape.set_faces(baked)
 	var body := StaticBody3D.new()
 	body.name = "LandmarkSolid"
-	body.collision_layer = 1
+	# A Cog building may have taken this shop before its walls were made. Solid
+	# walls in a hidden shop would keep toons out of the elevator.
+	body.collision_layer = 1 if landmark.visible else 0
 	body.collision_mask = 0
 	body.scale = Vector3(1.0 / scale.x, 1.0 / scale.y, 1.0 / scale.z)
 	var collision := CollisionShape3D.new()
@@ -463,6 +466,8 @@ static func _take_surface(mesh: MeshInstance3D, surface: int, to_local: Transfor
 	var limit := ids.size() if ids.size() >= 3 else source_verts.size()
 	var copied := 0
 	var opaque := not (material is BaseMaterial3D) or (material as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+	if material != null and material.has_meta("see_through"):
+		opaque = false
 	# Fence pictures are masked, but the wall behind the picture is solid.
 	var wall := boundary_wall(mesh)
 	while cursor + 2 < limit:

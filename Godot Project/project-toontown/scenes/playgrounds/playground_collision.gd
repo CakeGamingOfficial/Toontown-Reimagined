@@ -7,6 +7,7 @@ extends Node3D
 ## closed doors and hidden the baked shadow cards.
 
 const _BATCH := preload("res://scenes/playgrounds/street_batch.gd")
+const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
 const _SOLIDS := "res://assets/neighborhoods/toontown_central/playground_solids.json"
 const _WALL_THICK := 1.0
 const _WALL_SPAN := 30.0
@@ -34,8 +35,11 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		# Streets are baked later, so their tunnels have to be in place by now.
 		preload("res://scenes/places/tunnel_gates.gd").install(self, get_parent())
+		preload("res://scenes/playgrounds/fishing_shores.gd").dress(get_parent())
 	preload("res://scenes/places/tunnel_paint.gd").match_shafts(self)
 	if _on_street() and not Engine.is_editor_hint():
+		# Folding a street bakes its materials in, so its water is done first.
+		_LIQUIDS.dress(self)
 		return
 	# Closed HQ doors are a painted flat. Hide the leaves before they become solid.
 	var host := get_parent()
@@ -46,6 +50,7 @@ func _ready() -> void:
 		# The VP car has to be in the lobby before these meshes become solid.
 		preload("res://scenes/cog_hq/boss_gate.gd").place_car(host)
 	_add_collision(self)
+	_LIQUIDS.dress(self)
 	_place_recorded_solids()
 	_place_shells()
 	_place_detail_solids()
@@ -257,7 +262,7 @@ func _place_recorded_solids() -> void:
 func _add_recorded_solid(landmark: Node3D, record: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.name = "LandmarkSolid"
-	body.collision_layer = 1
+	body.collision_layer = 1 if landmark.visible else 0
 	body.collision_mask = 0
 	var raw: Array = record.get("faces", [])
 	var faces := PackedVector3Array()
@@ -586,7 +591,7 @@ func _walk_shells(node: Node) -> void:
 func _add_shell(landmark: Node3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "LandmarkSolid"
-	body.collision_layer = 1
+	body.collision_layer = 1 if landmark.visible else 0
 	body.collision_mask = 0
 	var into := landmark.global_transform.affine_inverse()
 	var bag := {"faces": PackedVector3Array()}
