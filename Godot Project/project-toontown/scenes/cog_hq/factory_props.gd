@@ -20,11 +20,19 @@ const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
 const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
 const _WEAR := "res://assets/cog_hq/floor_wear.png"
 const _STICK := 0.2
 const _TURN := 0.95
+## The sheets a Toon can fall in, by zone, and the room each is in.
+const _PITS := {10: ["paint", "paint"], 19: ["moltenlava", "lava"]}
+## Feet this far over the paint are still down in it. A jump reaches 4.5, and the
+## ledges and platforms start at 5.
+const _WADE := 4.9
+## How long one piece of the conveyor belt is.
+const _TREAD := 10.0
 const _WEAR_SPAN := 6.25
 const _WEAR_TEX := 6.0
 const _CELL := 3.0
@@ -41,6 +49,7 @@ var _gears: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
 var _lifts: Array[Dictionary] = []
 var _belts: Array[Dictionary] = []
+var _pits: Array[Dictionary] = []
 var _crates: Array[Dictionary] = []
 var _goons: Array[Dictionary] = []
 var _mixers: Array[Dictionary] = []
@@ -116,10 +125,12 @@ func _physics_process(delta: float) -> void:
 	_move_stompers(body, delta, busy)
 	_move_mixers(body, delta, busy)
 	_spin_gears(delta, body, busy)
+	_roll_belts(delta)
 	_move_lifts(body)
 	if body != null and not busy:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
+		_burn(body)
 		_grab_barrels(body)
 		_move_goons(body, delta)
 	else:
@@ -148,11 +159,12 @@ func _read(found: Dictionary) -> void:
 		return
 	var data: Dictionary = parsed
 	_motion = _load_motion()
+	var changes := _VERSIONS.changes(get_parent().get_meta("made_factory", {}))
 	var switches: Dictionary = (_motion.get("factory", {}) as Dictionary).get("switches", {})
 	for item in data.get("stompers", []):
 		if not (item is Dictionary):
 			continue
-		var spec: Dictionary = item
+		var spec: Dictionary = (item as Dictionary).merged(changes.get(int(item.get("id", 0)), {}), true)
 		var root := _node(found, "stomper-%d" % int(spec.get("id", 0)))
 		var head := _model(root)
 		if head == null:
@@ -182,7 +194,7 @@ func _read(found: Dictionary) -> void:
 	for item in data.get("gears", []):
 		if not (item is Dictionary):
 			continue
-		var spec: Dictionary = item
+		var spec: Dictionary = (item as Dictionary).merged(changes.get(int(item.get("id", 0)), {}), true)
 		var root := _node(found, "gear-%d" % int(spec.get("id", 0)))
 		var mesh := _gear_disc(root)
 		if mesh == null:
@@ -234,7 +246,7 @@ func _read(found: Dictionary) -> void:
 	for item in data.get("belts", []):
 		if not (item is Dictionary):
 			continue
-		var spec: Dictionary = item
+		var spec: Dictionary = (item as Dictionary).merged(changes.get(int(item.get("id", 0)), {}), true)
 		var root := _node(found, "conveyorBelt-%d" % int(spec.get("id", 0)))
 		if root == null:
 			continue
@@ -242,6 +254,8 @@ func _read(found: Dictionary) -> void:
 			"root": root,
 			"speed": float(spec.get("speed", 0.0)),
 			"length": float(spec.get("length", 0.0)),
+			"treads": _lay_belt(root, float(spec.get("length", 0.0))),
+			"moved": 0.0,
 		})
 	for item in data.get("crates", []):
 		if not (item is Dictionary):
@@ -283,7 +297,7 @@ func _read(found: Dictionary) -> void:
 			forward = Vector3.FORWARD
 		forward = forward.normalized()
 		var goon_id := int(spec.get("id", 0))
-		var route: Dictionary = routes.get(str(goon_id), {})
+		var route: Dictionary = (routes.get(str(goon_id), {}) as Dictionary).merged(changes.get(goon_id, {}), true)
 		var points := _points(route)
 		if points.size() >= 2:
 			root.position = points[0]
@@ -307,7 +321,8 @@ func _read(found: Dictionary) -> void:
 			"stun": 0.0,
 			"cell": int(route.get("cell", 0)),
 		})
-	_take_mixers(found)
+	_take_mixers(found, changes)
+	_find_pits()
 	_lay_floors(found)
 	_take_views(found)
 	_arm_clips()
@@ -486,7 +501,8 @@ func _move_stompers(body: Node3D, delta: float, busy: bool) -> void:
 		if head == null:
 			continue
 		if bool(item.get("off", false)):
-			var high := (item["rest"] as Vector3).y + (0.0 if int(item.get("motion", 3)) == 5 else float(item["range"]))
+			# The models hang upside down. Each one rests at the top of its move.
+			var high := (item["rest"] as Vector3).y
 			head.position.y = high if bool(item["quiet"]) else move_toward(head.position.y, high, 20.0 * delta)
 			_let_out(item, head, body)
 			continue
@@ -788,20 +804,105 @@ func _move_lifts(body: Node3D) -> void:
 			body.global_position += mesh.global_position - before
 
 
+## The paint is see-through, so the map gave it no floor. A Toon who missed a jump fell
+## out of the Factory. Now the stairs at the way in lead back out, as in a Mint.
+func _find_pits() -> void:
+	var map := get_parent().get_node_or_null("Geometry")
+	if map == null:
+		return
+	for child in map.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		var zone := _zone_of(mesh)
+		if not _PITS.has(zone) or String(mesh.name) != String(_PITS[zone][0]) or mesh.mesh == null:
+			continue
+		var space := (mesh.global_transform * mesh.get_aabb()).abs()
+		_pits.append({"room": String(_PITS[zone][1]), "space": space})
+		if String(mesh.name) != "paint":
+			continue
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(space.size.x, 2.0, space.size.z)
+		var solid := CollisionShape3D.new()
+		solid.shape = shape
+		var floor_body := StaticBody3D.new()
+		floor_body.name = "PaintFloor"
+		floor_body.add_child(solid)
+		add_child(floor_body)
+		floor_body.global_position = Vector3(space.get_center().x, space.end.y - 1.0, space.get_center().z)
+
+
+## Lava and paint cost the same as in a Mint, and as often. Once the room's button is
+## down they cost nothing.
+func _burn(body: CharacterBody3D) -> void:
+	var feet := body.global_position
+	for pit in _pits:
+		var space: AABB = pit["space"]
+		if _safe.has(pit["room"]) or feet.y < space.end.y - 0.4 or feet.y > space.end.y + 1.25:
+			continue
+		if feet.x < space.position.x or feet.x > space.end.x or feet.z < space.position.z or feet.z > space.end.z:
+			continue
+		_hurt(8, "ouch", 4.0, true)
+
+
+func _shout() -> void:
+	for child in _body().get_children():
+		if child is ToonActor:
+			ToonSpeech.speak(child, "!")
+			return
+
+
+## The map holds one tread, at the start of the belt. The rest of the belt is copies
+## of it in a row, over one long floor.
+func _lay_belt(root: Node3D, length: float) -> Array[Node3D]:
+	var treads: Array[Node3D] = []
+	var tread := _model(root)
+	if tread == null or length <= 0.0:
+		return treads
+	treads.append(tread)
+	var count := maxi(roundi(length / _TREAD), 1)
+	for index in count - 1:
+		var copy := tread.duplicate() as Node3D
+		root.add_child(copy)
+		treads.append(copy)
+	for index in count:
+		treads[index].position.y = length * index / count
+	var top := 0.0
+	for child in tread.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		top = maxf(top, (root.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()).abs().end.z)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(_TREAD, length + _TREAD, 1.0)
+	var solid := CollisionShape3D.new()
+	solid.shape = shape
+	var body := StaticBody3D.new()
+	body.name = "BeltSolid"
+	body.position = Vector3(0.0, length * 0.5, top - 0.5)
+	body.add_child(solid)
+	root.add_child(body)
+	return treads
+
+
+## Each tread goes back to the start under the crates at the ends.
+func _roll_belts(delta: float) -> void:
+	for item in _belts:
+		var treads: Array[Node3D] = item["treads"]
+		if treads.is_empty() or bool(item.get("off", false)):
+			continue
+		var length := float(item["length"])
+		item["moved"] = fposmod(float(item["moved"]) + float(item["speed"]) * delta, length)
+		for index in treads.size():
+			if is_instance_valid(treads[index]):
+				treads[index].position.y = fposmod(float(item["moved"]) + length * index / treads.size(), length)
+
+
 func _ride_belts(body: CharacterBody3D, delta: float) -> void:
 	for item in _belts:
 		var root: Node3D = item["root"]
 		if root == null or bool(item.get("off", false)):
 			continue
 		var local := root.to_local(body.global_position)
-		var half := float(item["length"]) * 0.5
-		var dir := Vector3.ZERO
-		if absf(local.y) < half and absf(local.x) < 4.0 and absf(local.z) < 5.0:
-			dir = root.global_transform.basis.y
-		elif absf(local.x) < half and absf(local.y) < 4.0 and absf(local.z) < 5.0:
-			dir = root.global_transform.basis.x
-		if dir == Vector3.ZERO:
+		if not body.is_on_floor() or absf(local.x) > _TREAD * 0.5 or local.y < 0.0 or local.y > float(item["length"]) or absf(local.z) > 1.5:
 			continue
+		var dir := root.global_transform.basis.y
 		dir.y = 0.0
 		if dir.length_squared() < 0.0001:
 			continue
@@ -1179,12 +1280,12 @@ func _clipped(item: Dictionary, point: Vector3) -> bool:
 	return false
 
 
-func _hurt(amount: int, key: String) -> void:
+func _hurt(amount: int, key: String, wait: float = 1.0, shout: bool = false) -> void:
 	if amount <= 0 or _leaving:
 		return
 	if _hurt_until.has(key) and float(_hurt_until[key]) > _time:
 		return
-	_hurt_until[key] = _time + 1.0
+	_hurt_until[key] = _time + wait
 	var toon := _toon()
 	if toon == null or not toon.has_method("battle_loadout"):
 		return
@@ -1194,6 +1295,8 @@ func _hurt(amount: int, key: String) -> void:
 	var left := maxi(loadout.hp - amount, 0)
 	loadout.set_hp(left, loadout.max_hp)
 	loadout.save()
+	if shout:
+		_shout()
 	if left > 0:
 		return
 	_leaving = true
@@ -1298,14 +1401,14 @@ func _zap(item: Dictionary, root: Node3D, body: Node3D) -> void:
 	_hurt(int(item["strength"]), "goon-%s" % item["id"])
 
 
-func _take_mixers(found: Dictionary) -> void:
+func _take_mixers(found: Dictionary, changes: Dictionary[int, Dictionary]) -> void:
 	var rows: Variant = (_motion.get("factory", {}) as Dictionary).get("mixers", [])
 	if not (rows is Array):
 		return
 	for item in rows:
 		if not (item is Dictionary):
 			continue
-		var spec: Dictionary = item
+		var spec: Dictionary = (item as Dictionary).merged(changes.get(int(item.get("id", 0)), {}), true)
 		var holder := _node(found, "paintMixer-%d" % int(spec.get("id", 0)))
 		if holder == null:
 			continue
@@ -1316,9 +1419,10 @@ func _take_mixers(found: Dictionary) -> void:
 		var shift := Vector3.ZERO
 		if offset.size() >= 3:
 			shift = Vector3(float(offset[0]), float(offset[1]), float(offset[2]))
-		_make_solid(holder)
 		_mixers.append({
 			"model": model,
+			"foot": _foot(model),
+			"solid": _make_solid(holder),
 			"rest": model.position,
 			"offset": shift,
 			"period": maxf(float(spec.get("period", 8.0)), 0.1),
@@ -1347,6 +1451,20 @@ func _move_mixers(body: Node3D, delta: float, busy: bool) -> void:
 			model.position = rest + offset * along
 		if stood:
 			body.global_position += model.global_position - before
+		_wade_out(item, model, body)
+
+
+## A platform goes past a Toon who is down in the paint. A solid one would shut them in.
+func _wade_out(item: Dictionary, model: Node3D, body: Node3D) -> void:
+	if body == null:
+		return
+	var free := _is_under(model, item["foot"], body, 0.9) and _pits.any(func(pit: Dictionary) -> bool:
+		return pit["room"] == "paint" and body.global_position.y < (pit["space"] as AABB).end.y + _WADE)
+	if free == bool(item.get("free", false)):
+		return
+	item["free"] = free
+	for shape: CollisionShape3D in item["solid"]:
+		shape.disabled = free
 
 
 func _platform_along(period: float, phase: float, wait: float) -> float:

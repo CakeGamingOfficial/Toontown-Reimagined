@@ -10,6 +10,7 @@ extends RefCounted
 ## The parts file comes from Claude outputs/facility-overhaul/tools/factory_parts.py.txt.
 
 const _PIECES := preload("res://scenes/cog_hq/factory_pieces.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
 const _PARTS := "res://assets/cog_hq/sellbot_factory_parts.json"
 
 ## Number 0 is the original map.
@@ -139,6 +140,7 @@ static func make(number: int) -> Dictionary:
 		if placed.is_empty():
 			continue
 		placed.reverse()
+		_VERSIONS.choose(number, placed)
 		return {"number": number, "pieces": placed, "doors": _doors(placed), "silo": placed[-1]["id"]}
 	# About one number in a thousand has rooms that never fit. It borrows the next one's.
 	return make(number + 1)

@@ -266,7 +266,7 @@ static func _collect_room(node: Node, zone: Node3D, into_zone: Transform3D, job:
 
 
 ## The factory things that move or go away. factory_props.gd makes them solid itself.
-const _MOVING: PackedStringArray = ["stomper-", "lift-", "crate-", "goon-", "gagBarrel-", "healBarrel-", "beanBarrel-", "paintMixer-", "gear-"]
+const _MOVING: PackedStringArray = ["stomper-", "lift-", "crate-", "goon-", "gagBarrel-", "healBarrel-", "beanBarrel-", "paintMixer-", "gear-", "conveyorBelt-"]
 
 
 static func _skip_room_piece(node: Node) -> bool:

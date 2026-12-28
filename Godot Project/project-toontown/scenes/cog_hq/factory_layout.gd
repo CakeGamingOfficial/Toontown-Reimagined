@@ -7,6 +7,7 @@ extends RefCounted
 const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
 const _PIECES := preload("res://scenes/cog_hq/factory_pieces.gd")
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
 const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 
 const META := "made_factory"
@@ -86,6 +87,7 @@ static func _build(map: Node3D, made: Dictionary) -> void:
 		for place_in in (room["zones"] as Array).size():
 			stand[int(room["zones"][place_in])] = zones[int(piece["zones"][place_in])]
 		_PIECES.prepare(stand, String(piece["id"]))
+		_VERSIONS.swap_barrels(piece, stand, _PIECES)
 		if room.has("out"):
 			_HELPERS.stand(zones[int(piece["zones"][0])], String(piece["id"]), _PIECES.doorway(room["out"]), helper, _PIECES)
 		if bool(room.get("yard", false)):
