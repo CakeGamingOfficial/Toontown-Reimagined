@@ -11,7 +11,7 @@ const _HOTSPOT := Vector2(1, 2)
 const _PANELS: PackedStringArray = [
 	"BankGui", "Catalog", "Wardrobe", "FishSell", "TicketShop", "PetShop",
 	"TrackChoice", "QuestChoice", "VaultChoice", "TunnelCard", "GagShop",
-	"JellybeanJar", "Doodle",
+	"JellybeanJar", "Doodle", "MailboxScreen", "Decorating",
 ]
 const _SPEED := 920.0
 
@@ -110,6 +110,8 @@ func _panel_open(node: Node) -> bool:
 	if node is BattleMenu and (node as CanvasItem).visible:
 		return true
 	if node is RewardPanel and (node as CanvasItem).visible:
+		return true
+	if node is CanvasLayer and (node as CanvasLayer).visible and _PANELS.has(String(node.name)):
 		return true
 	if node is CanvasItem and (node as CanvasItem).visible and _PANELS.has(String(node.name)):
 		return true

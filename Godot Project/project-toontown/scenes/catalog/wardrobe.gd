@@ -1,33 +1,18 @@
-extends Control
+extends "res://scenes/gui/bright_screen.gd"
 
-## ClosetGUI. Shirts and bottoms from every catalog issue, for this toon's gender.
-## The arrows stop at the ends, the way the closet scroll buttons do.
+## ClosetGUI. Shirts and bottoms from every catalog issue, for this toon's gender, with a
+## picture of each. The Toon turns to face the player and wears whatever is clicked.
 
-signal closed
+signal shut
 
-const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
-const _ARROW := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleArrowUp.png")
-const _ARROW_DOWN := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleArrowDown.png")
-const _ARROW_OFF := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleArrowDisabled.png")
-const _FRAME := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleFrame.png")
-const _SHUFFLE_UP := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleUp.png")
-const _SHUFFLE_DOWN := preload("res://assets/toons/gui/tt_t_gui_mat_shuffleDown.png")
-const _DONE_UP := preload("res://assets/toons/gui/CrtAtoon_Btn1_UP.png")
-const _DONE_DOWN := preload("res://assets/toons/gui/CrtAtoon_Btn1_DN.png")
-const _DONE_HOVER := preload("res://assets/toons/gui/CrtAtoon_Btn1_Rllvr.png")
-const _CANCEL_UP := preload("res://assets/toons/gui/CrtAtoon_Btn2_UP.png")
-const _CANCEL_DOWN := preload("res://assets/toons/gui/CrtAtoon_Btn2_DN.png")
-const _CANCEL_HOVER := preload("res://assets/toons/gui/CrtAtoon_Btn2_Rllvr.png")
-const _TRASH_UP := preload("res://assets/toons/gui/TrashCan_CLSD.png")
-const _TRASH_DOWN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
-const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _ROTATE_UP := preload("res://assets/toons/gui/tt_t_gui_mat_arrowRotateUp.png")
-const _ROTATE_DOWN := preload("res://assets/toons/gui/tt_t_gui_mat_arrowRotateDown.png")
 ## MakeAToon.hprDelta is one degree a frame. The Make a Toon screen turns at 1.6 rad/s.
 const _SPIN := 1.6
+const _CELL := Vector2(98.0, 98.0)
+const _ACROSS := 3
 
 var _style: ToonStyle
 var _actor: ToonActor
@@ -36,26 +21,33 @@ var _bottoms: Array[Dictionary] = []
 var _top := 0
 var _bottom := 0
 var _kept := false
-## In a friend's house the clothes can be tried on, not worn home.
+## A guest at somebody's estate may look, but nothing is kept.
 var trying := false
-var _shirt_name: Label
-var _bottom_name: Label
-var _top_left: BaseButton
-var _top_right: BaseButton
-var _bottom_left: BaseButton
-var _bottom_right: BaseButton
-var _shirt_trash: BaseButton
-var _bottom_trash: BaseButton
-var _bottom_trash_label: Label
-var _spin_left: BaseButton
-var _spin_right: BaseButton
+var _shirts := true
+var _tabs: Array[Button] = []
+var _scroll: ScrollContainer
+var _grid: GridContainer
+var _cells: Array[Button] = []
+var _booth: SubViewport
+var _shuffle_button: Button
+var _done_button: Button
+var _cancel_button: Button
+var _spinners: Array[Button] = []
 var _snap := {}
 var _spin := 0.0
 var _heading := 0.0
+var _first_heading := 0.0
 var _hold_cam := false
 var _frozen_cam: Camera3D
 var _frozen_xform := Transform3D.IDENTITY
 var _frozen_top := false
+
+
+func _init() -> void:
+	super()
+	wide = 344.0
+	tall = 692.0
+	dim = 0.0
 
 
 func open(actor: ToonActor, style: ToonStyle) -> bool:
@@ -67,37 +59,132 @@ func open(actor: ToonActor, style: ToonStyle) -> bool:
 	_bottoms = clothes["bottoms"]
 	_top = _place_current(_tops, _snap, "shirt")
 	_bottom = _place_current(_bottoms, _snap, "bottom")
-	if _bottom_name != null and style != null:
-		_bottom_name.text = "Shorts" if style.gender == "m" else "Bottoms"
-	_show_choice()
 	_remember_camera()
 	_hold_cam = true
-	_seat_spinners()
-	await closed
+	_first_heading = _read_heading()
+	if _frozen_cam != null:
+		var host := _turn_host()
+		if host != null:
+			_apply_heading(float(host.call("_heading_toward", _frozen_xform.origin - _actor.global_position)))
+	_turn_page(true)
+	await shut
 	return _kept
 
 
-func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Nametags sit at 36. The plates and turn arrows have to paint over them.
+func _build() -> void:
 	# A late process puts the camera back after the follow camera runs.
-	z_index = 38
 	process_priority = 100
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	# ClothesGUI shirt frame is parent (0.98, 0.416) plus local z -0.4, rolled 3 degrees.
-	# The shorts frame is the same parent plus local z -0.65, rolled -2 degrees.
-	# The words stay "Shirts" and "Shorts" or "Bottoms". They are not the item name.
-	_shirt_name = _row(0.98, 0.016, 3.0, "Shirts", true)
-	_bottom_name = _row(0.98, -0.234, -2.0, "Shorts", false)
-	_shuffle_button()
-	_trash_panel()
-	_closet_button(_DONE_UP, _DONE_DOWN, _DONE_HOVER, Vector2(-0.15, -0.85), "Done", _done)
-	_closet_button(_CANCEL_UP, _CANCEL_DOWN, _CANCEL_HOVER, Vector2(0.15, -0.85), "Cancel", _cancel)
-	_spin_left = _rotate_button(true)
-	_spin_right = _rotate_button(false)
-	if not get_viewport().size_changed.is_connected(_layout):
-		get_viewport().size_changed.connect(_layout)
-	_layout()
+	_booth = _BOOTH.new()
+	add_child(_booth)
+	_tabs.append(BUTTON.make(card, "", "Shirts", LOOK.BLUE, _turn_page.bind(true)))
+	_tabs.append(BUTTON.make(card, "", "Bottoms", LOOK.ORANGE, _turn_page.bind(false)))
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.columns = _ACROSS
+	_scroll.add_child(_grid)
+	_shuffle_button = BUTTON.make(card, "", "Surprise Me!", LOOK.PURPLE, _shuffle)
+	_done_button = BUTTON.make(card, "yes", "Done", LOOK.GREEN, _done)
+	_cancel_button = BUTTON.make(card, "no", "Cancel", LOOK.RED, _cancel)
+	for left: bool in [true, false]:
+		var button := BUTTON.make(self, "", "<  Turn" if left else "Turn  >", LOOK.TEAL, func() -> void: _spin = 0.0)
+		button.button_down.connect(func() -> void: _spin = _SPIN if left else -_SPIN)
+		button.button_up.connect(func() -> void: _spin = 0.0)
+		_spinners.append(button)
+
+
+func _home(view: Vector2) -> Vector2:
+	return Vector2(14.0 * k, (view.y - card.size.y) * 0.5)
+
+
+func _seat() -> void:
+	_tabs[0].call("seat", 22.0, 64.0, 146.0, 38.0, k)
+	_tabs[1].call("seat", 176.0, 64.0, 146.0, 38.0, k)
+	_scroll.position = Vector2(18.0, 110.0) * k
+	_scroll.size = Vector2(wide - 28.0, tall - 220.0) * k
+	_grid.add_theme_constant_override("h_separation", int(4.0 * k))
+	_grid.add_theme_constant_override("v_separation", int(4.0 * k))
+	for cell in _cells:
+		cell.custom_minimum_size = _CELL * k
+	_shuffle_button.call("seat", wide * 0.5 - 90.0, tall - 102.0, 180.0, 38.0, k)
+	_done_button.call("seat", 26.0, tall - 56.0, 142.0, 42.0, k)
+	_cancel_button.call("seat", 176.0, tall - 56.0, 142.0, 42.0, k)
+	# Under the Toon's feet, in what is left of the window.
+	var view := get_viewport().get_visible_rect().size / k
+	var middle := view.x * 0.5
+	if _actor != null and is_instance_valid(_actor) and _frozen_cam != null:
+		middle = _frozen_cam.unproject_position(_actor.global_position).x / k
+	middle = clampf(middle, wide + 14.0 + 130.0, view.x - 130.0)
+	_spinners[0].call("seat", middle - 122.0, view.y - 74.0, 116.0, 44.0, k)
+	_spinners[1].call("seat", middle + 6.0, view.y - 74.0, 116.0, 44.0, k)
+
+
+func _paint() -> void:
+	SHEET.frame(card, Rect2(Vector2.ZERO, card.size), "Try On" if trying else "Wardrobe", LOOK.PINK, k)
+
+
+func _turn_page(shirts: bool) -> void:
+	_shirts = shirts
+	_tabs[0].set("faded", not shirts)
+	_tabs[1].set("faded", shirts)
+	for tab in _tabs:
+		tab.queue_redraw()
+	if _style != null:
+		_tabs[1].call("change", "", "Shorts" if _style.gender == "m" else "Bottoms", LOOK.ORANGE, false)
+	for old in _cells:
+		_grid.remove_child(old)
+		old.queue_free()
+	_cells.clear()
+	var rows := _tops if shirts else _bottoms
+	for index in rows.size():
+		_cells.append(_make_cell(rows[index], index))
+	fit()
+	_show_worn.call_deferred()
+
+
+func _make_cell(item: Dictionary, index: int) -> Button:
+	var cell := Button.new()
+	cell.focus_mode = Control.FOCUS_NONE
+	cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.tooltip_text = String(item.get("name", ""))
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	ToonGui.button_sounds(cell)
+	cell.set_meta("item", item)
+	cell.pressed.connect(_pick.bind(index))
+	cell.draw.connect(_draw_cell.bind(cell, index))
+	_grid.add_child(cell)
+	return cell
+
+
+func _draw_cell(cell: Button, index: int) -> void:
+	var on := index == (_top if _shirts else _bottom)
+	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), LOOK.GREEN if on else (LOOK.ORANGE if cell.is_hovered() else Color(0.82, 0.68, 0.45)), k)
+	var shot := cell.get_meta("shot") as Texture2D if cell.has_meta("shot") else null
+	if shot != null:
+		cell.draw_texture_rect(shot, Rect2(Vector2.ZERO, cell.size).grow(-9.0 * k), false)
+	if on:
+		var hub := Vector2(cell.size.x - 16.0 * k, 16.0 * k)
+		cell.draw_circle(hub, 11.0 * k, LOOK.GREEN.darkened(0.3), true, -1.0, true)
+		LOOK.icon(cell, "yes", hub, 8.0 * k)
+
+
+## Scrolls to what the Toon has on.
+func _show_worn() -> void:
+	await get_tree().process_frame
+	var index := _top if _shirts else _bottom
+	if index >= 0 and index < _cells.size():
+		_scroll.scroll_vertical = int(_cells[index].position.y - _scroll.size.y * 0.5 + _cells[index].size.y * 0.5)
+
+
+func _pick(index: int) -> void:
+	if _shirts:
+		_top = index
+	else:
+		_bottom = index
+	_show_choice()
 
 
 func _process(delta: float) -> void:
@@ -108,6 +195,15 @@ func _process(delta: float) -> void:
 	# camera turns to stay behind the toon and the front never comes around.
 	if _hold_cam:
 		_pin_camera.call_deferred()
+	# Only the clothes in view need a picture.
+	var window := _scroll.get_global_rect()
+	for cell in _cells:
+		if not cell.has_meta("shot") and window.intersects(cell.get_global_rect()):
+			var item := cell.get_meta("item") as Dictionary
+			var shot := _booth.call("shot", _MODEL.key(item), _MODEL.make.bind(item), _MODEL.angle(item)) as Texture2D
+			if shot != null:
+				cell.set_meta("shot", shot)
+				cell.queue_redraw()
 
 
 func _remember_camera() -> void:
@@ -145,291 +241,13 @@ func _release_camera() -> void:
 	_frozen_cam = null
 
 
-func _layout() -> void:
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	position = Vector2.ZERO
-	size = view
-	for child in get_children():
-		if not child.has_meta("at"):
-			continue
-		var at: Vector2 = child.get_meta("at")
-		var box: Vector2 = child.get_meta("box")
-		ToonGui.place(child, view, at.x, at.y, box.x, box.y)
-		child.pivot_offset = child.size * 0.5
-		if child.has_meta("rot"):
-			child.rotation_degrees = float(child.get_meta("rot"))
-		if child is Label:
-			var ink: Color = child.get_meta("ink", Color.WHITE)
-			var shadow: Color = child.get_meta("shadow", Color(0, 0, 0, 1))
-			var px_scale: float = child.get_meta("px", 0.069)
-			var px := maxi(int(px_scale * view.y * 0.5), 8)
-			ToonGui.style_label(child, ink, px, shadow, maxi(int(px / 10.0), 1))
-	_UI.grow_screen(self, view, _UI.used_area(get_children().filter(func(part: Node) -> bool: return part.has_meta("at"))))
-	_seat_spinners()
-
-
-func _row(x: float, z: float, rot: float, caption: String, shirt: bool) -> Label:
-	# shuffleFrame is 0.875 by 0.3667, drawn at halfButtonScale 0.6, then frame scale 1.2.
-	var frame_scale := 1.2
-	var frame := TextureRect.new()
-	frame.texture = _FRAME
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.set_meta("at", Vector2(x, z))
-	frame.set_meta("box", Vector2(0.875 * 0.6 * frame_scale, 0.3667 * 0.6 * frame_scale))
-	frame.set_meta("rot", rot)
-	add_child(frame)
-	var arrow_x := 0.2 * frame_scale
-	var left := _arrow(x - arrow_x, z, false, _step.bind(shirt, -1))
-	var right := _arrow(x + arrow_x, z, true, _step.bind(shirt, 1))
-	left.set_meta("box", Vector2(0.1 * 0.6 * frame_scale, 0.1833 * 0.6 * frame_scale))
-	right.set_meta("box", Vector2(0.1 * 0.6 * frame_scale, 0.1833 * 0.6 * frame_scale))
-	left.set_meta("rot", rot)
-	right.set_meta("rot", rot)
-	if shirt:
-		_top_left = left
-		_top_right = right
-	else:
-		_bottom_left = left
-		_bottom_right = right
-	var label := Label.new()
-	label.text = caption
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_meta("at", Vector2(x, z - 0.018))
-	label.set_meta("box", Vector2(0.34, 0.1))
-	label.set_meta("rot", rot)
-	label.set_meta("px", 0.069)
-	add_child(label)
-	return label
-
-
-func _rotate_button(left: bool) -> BaseButton:
-	var button := TextureButton.new()
-	button.texture_normal = _ROTATE_UP
-	button.texture_pressed = _ROTATE_DOWN
-	button.texture_hover = _ROTATE_UP
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.flip_h = left
-	button.focus_mode = Control.FOCUS_NONE
-	var direction := _SPIN if left else -_SPIN
-	button.button_down.connect(func() -> void:
-		_heading = _read_heading()
-		_spin = direction
-		ToonGui.play_sfx(button, ToonGui.CLICK_SFX)
-	)
-	button.button_up.connect(func() -> void:
-		if is_equal_approx(_spin, direction):
-			_spin = 0.0
-	)
-	button.mouse_entered.connect(func() -> void:
-		button.scale = Vector2(1.25, 1.25)
-		ToonGui.play_sfx(button, ToonGui.ROLLOVER_SFX)
-	)
-	button.mouse_exited.connect(func() -> void: button.scale = Vector2.ONE)
-	add_child(button)
-	return button
-
-
-func _seat_spinners() -> void:
-	if _spin_left == null or _spin_right == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	var box := view.y * 0.09
-	var left_at := Vector2(view.x * 0.22, view.y * 0.5)
-	var right_at := Vector2(view.x * 0.78, view.y * 0.5)
-	var camera := get_viewport().get_camera_3d()
-	if camera != null and _actor != null and is_instance_valid(_actor):
-		var height := _actor.clamped_height()
-		var feet_world := _actor.global_position
-		var head_world := feet_world + Vector3.UP * height
-		if not camera.is_position_behind(feet_world) and not camera.is_position_behind(head_world):
-			var feet := camera.unproject_position(feet_world)
-			var head := camera.unproject_position(head_world)
-			var mid := (feet + head) * 0.5
-			var reach := maxf(absf(head.y - feet.y) * 0.62, box)
-			left_at = mid + Vector2(-reach, 0.0)
-			right_at = mid + Vector2(reach, 0.0)
-	var margin := box * 0.6
-	left_at.x = clampf(left_at.x, margin, view.x * 0.5 - margin)
-	right_at.x = clampf(right_at.x, view.x * 0.5 + margin, view.x - margin)
-	left_at.y = clampf(left_at.y, margin, view.y - margin)
-	right_at.y = clampf(right_at.y, margin, view.y - margin)
-	_pin(_spin_left, left_at, box)
-	_pin(_spin_right, right_at, box)
-
-
-func _pin(button: Control, center: Vector2, box: float) -> void:
-	button.size = Vector2(box, box)
-	button.pivot_offset = button.size * 0.5
-	button.global_position = center - button.size * scale * 0.5
-
-
-func _arrow(x: float, z: float, flip: bool, action: Callable) -> BaseButton:
-	var button := TextureButton.new()
-	button.texture_normal = _ARROW
-	button.texture_pressed = _ARROW_DOWN
-	button.texture_hover = _ARROW
-	button.texture_disabled = _ARROW_OFF
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.flip_h = flip
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	ToonGui.button_sounds(button)
-	button.mouse_entered.connect(func() -> void:
-		if not button.disabled:
-			button.scale = Vector2(0.7 / 0.6, 0.7 / 0.6)
-	)
-	button.mouse_exited.connect(func() -> void: button.scale = Vector2.ONE)
-	button.set_meta("at", Vector2(x, z))
-	button.set_meta("box", Vector2(0.08, 0.14))
-	add_child(button)
-	return button
-
-
-func _closet_button(up: Texture2D, down: Texture2D, hover: Texture2D, at: Vector2, caption: String, action: Callable) -> void:
-	var button := TextureButton.new()
-	button.texture_normal = up
-	button.texture_pressed = down
-	button.texture_hover = hover
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	ToonGui.button_sounds(button)
-	# CrtAtoon_Btn1 and Btn2 are 0.2667 by 0.2458. The word shows on rollover.
-	button.set_meta("at", at)
-	button.set_meta("box", Vector2(0.2667, 0.2458))
-	add_child(button)
-	var label := Label.new()
-	label.text = caption
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.modulate = Color(1, 1, 1, 0)
-	button.add_child(label)
-	button.mouse_entered.connect(func() -> void: label.modulate = Color(1, 1, 1, 1))
-	button.mouse_exited.connect(func() -> void: label.modulate = Color(1, 1, 1, 0))
-	button.resized.connect(func() -> void:
-		ToonGui.style_label(label, Color.WHITE, maxi(int(0.08 * get_viewport().get_visible_rect().size.y * 0.5), 10), Color(0, 0, 0), 2)
-	)
-
-
-func _shuffle_button() -> void:
-	# ShuffleButton sits on the clothes frame at local z -1, so aspect z is -0.584.
-	var button := TextureButton.new()
-	button.texture_normal = _SHUFFLE_UP
-	button.texture_pressed = _SHUFFLE_DOWN
-	button.texture_hover = _SHUFFLE_UP
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(_shuffle)
-	ToonGui.button_sounds(button)
-	button.mouse_entered.connect(func() -> void: button.scale = Vector2(1.05, 1.05))
-	button.mouse_exited.connect(func() -> void: button.scale = Vector2.ONE)
-	button.set_meta("at", Vector2(0.98, -0.584))
-	button.set_meta("box", Vector2(0.30, 0.1275))
-	add_child(button)
-	var label := Label.new()
-	label.text = "Shuffle"
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(label)
-	button.resized.connect(func() -> void:
-		ToonGui.style_label(label, Color.WHITE, maxi(int(0.08 * get_viewport().get_visible_rect().size.y * 0.5), 10), Color(0, 0, 0), 2)
-	)
-
-
-func _trash_panel() -> void:
-	# dialog_box_gui tight card, then ClosetGUI image_scale (0.36, 0.75) and tint.
-	var panel := TextureRect.new()
-	panel.texture = _DIALOG
-	panel.modulate = Color(1, 1, 0.75, 0.8)
-	panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	panel.stretch_mode = TextureRect.STRETCH_SCALE
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.set_meta("at", Vector2(-0.86, -0.05))
-	panel.set_meta("box", Vector2(1.1122 * 0.36, 1.1861 * 0.75))
-	add_child(panel)
-	_shirt_trash = _trash_can(-0.95, 0.15, "Delete\nshirt", true)
-	_bottom_trash = _trash_can(-0.95, -0.25, "Delete\nshorts", false)
-
-
-func _trash_can(x: float, z: float, caption: String, shirt: bool) -> BaseButton:
-	var button := TextureButton.new()
-	button.texture_normal = _TRASH_UP
-	button.texture_pressed = _TRASH_DOWN
-	button.texture_hover = _TRASH_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(_remove.bind(shirt))
-	ToonGui.button_sounds(button)
-	button.set_meta("at", Vector2(x, z))
-	button.set_meta("box", Vector2(0.1688, 0.2146))
-	add_child(button)
-	var label := Label.new()
-	label.text = caption
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_meta("at", Vector2(x + 0.15, z))
-	label.set_meta("box", Vector2(0.28, 0.16))
-	label.set_meta("ink", Color(0.8, 0.2, 0.2))
-	label.set_meta("px", 0.06)
-	add_child(label)
-	button.set_meta("caption", label)
-	if not shirt:
-		_bottom_trash_label = label
-	return button
-
-
 func _shuffle() -> void:
 	if _tops.size() > 0:
 		_top = randi() % _tops.size()
 	if _bottoms.size() > 0:
 		_bottom = randi() % _bottoms.size()
 	_show_choice()
-
-
-func _remove(shirt: bool) -> void:
-	var rows: Array[Dictionary] = _tops if shirt else _bottoms
-	if rows.size() < 2:
-		return
-	var index := _top if shirt else _bottom
-	if index < 0 or index >= rows.size():
-		return
-	rows.remove_at(index)
-	if shirt:
-		_tops = rows
-		if _top >= _tops.size():
-			_top = 0
-	else:
-		_bottoms = rows
-		if _bottom >= _bottoms.size():
-			_bottom = 0
-	_show_choice()
-
-
-func _step(shirt: bool, direction: int) -> void:
-	if shirt:
-		_top = clampi(_top + direction, 0, _tops.size() - 1)
-	else:
-		_bottom = clampi(_bottom + direction, 0, _bottoms.size() - 1)
-	_show_choice()
+	_show_worn()
 
 
 func _show_choice() -> void:
@@ -439,25 +257,8 @@ func _show_choice() -> void:
 		_wear(_tops[_top])
 	if _bottom >= 0 and _bottom < _bottoms.size():
 		_wear(_bottoms[_bottom])
-		if _bottom_trash_label != null:
-			var bottom: Dictionary = _bottoms[_bottom]
-			_bottom_trash_label.text = "Delete\nskirt" if bool(bottom.get("skirt", false)) else "Delete\nshorts"
-	_set_enabled(_top_left, _top > 0)
-	_set_enabled(_top_right, _top < _tops.size() - 1)
-	_set_enabled(_bottom_left, _bottom > 0)
-	_set_enabled(_bottom_right, _bottom < _bottoms.size() - 1)
-	_set_enabled(_shirt_trash, _tops.size() >= 2)
-	_set_enabled(_bottom_trash, _bottoms.size() >= 2)
-
-
-func _set_enabled(button: BaseButton, enabled: bool) -> void:
-	if button == null:
-		return
-	button.disabled = not enabled
-	var tint := Color.WHITE if enabled else Color(0.55, 0.55, 0.55, 0.45)
-	button.modulate = tint
-	if button.has_meta("caption") and button.get_meta("caption") is CanvasItem:
-		(button.get_meta("caption") as CanvasItem).modulate = tint
+	for cell in _cells:
+		cell.queue_redraw()
 
 
 func _wear(item: Dictionary) -> void:
@@ -501,10 +302,15 @@ func _cancel() -> void:
 	_close()
 
 
+func _escape() -> void:
+	_cancel()
+
+
 func _close() -> void:
 	_spin = 0.0
+	_apply_heading(_first_heading)
 	_release_camera()
-	closed.emit()
+	shut.emit()
 	queue_free()
 
 
@@ -581,6 +387,7 @@ func _place_current(rows: Array[Dictionary], snap: Dictionary, piece: String) ->
 		return found
 	var shirt := piece == "shirt"
 	rows.insert(0, {
+		"kind": "clothing",
 		"id": -1,
 		"name": "Current",
 		"piece": piece,

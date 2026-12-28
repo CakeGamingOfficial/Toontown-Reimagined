@@ -608,6 +608,7 @@ func _ready() -> void:
 	elif _VISIT.is_home(_scene_path()):
 		preload("res://scenes/estate/estate_host.gd").open(get_tree())
 	if _PLACES.is_house(_scene_path()):
+		preload("res://scenes/interiors/house_rooms.gd").place(get_parent())
 		_SURFACES.apply(get_parent())
 		preload("res://scenes/interiors/house_furniture.gd").place(get_parent())
 		if _own_home():
@@ -1774,13 +1775,14 @@ func _use_closet(closet: Node3D) -> void:
 	_player.set_locomotion(0.0, false, false, 0.0)
 	if _camera != null:
 		_closet_cam = _camera.global_transform
-	var book := _WARDROBE.new() as Control
+	var book := _WARDROBE.new()
 	book.name = "Wardrobe"
 	_hud().add_child(book)
 	if _VISIT.visiting():
 		book.set("trying", true)
 		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
+	_hud().visible = false
 	var style := ToonRoster.selected_style()
 	var camera_yaw := _cam_yaw
 	var kept: bool = await book.open(_player, style)
@@ -1789,6 +1791,7 @@ func _use_closet(closet: Node3D) -> void:
 	if _camera != null:
 		_camera.top_level = false
 	_closet_open = false
+	_hud().visible = true
 	if kept and style != null:
 		_CLOSET.dress(style)
 	_locked = false
@@ -1954,8 +1957,9 @@ func _finish_phone() -> void:
 
 
 func _open_catalog() -> void:
-	var book := _CATALOG.new() as Control
+	var book := _CATALOG.new()
 	book.name = "Catalog"
+	book.tasks = _tasks
 	var style := ToonRoster.selected_style()
 	_CLOSET.dress(style)
 	book.call("open", style, _player)
@@ -5577,12 +5581,19 @@ func _walk(delta: float) -> void:
 		_body.velocity.y = JUMP_FORCE
 		jumped = true
 		_jumping = true
+	elif on_floor and _body.has_meta("spring") and may_jump:
+		# The trampoline on an estate.
+		_body.velocity.y = float(_body.get_meta("spring"))
+		jumped = true
+		_jumping = true
 	elif on_floor:
 		_body.velocity.y = -2.0
 		_jumping = false
 	else:
 		_body.velocity.y -= _fall_gravity() * delta
 		impact = _body.velocity.y
+	if on_floor and _body.has_meta("spring"):
+		_body.remove_meta("spring")
 	if not jumped and (on_floor or (_body.is_on_wall() and _body.velocity.y <= 1.0)):
 		_raise_onto_step()
 	_body.floor_snap_length = 0.0 if _body.velocity.y > 0.0 else 0.6

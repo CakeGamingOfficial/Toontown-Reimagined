@@ -6,16 +6,14 @@ extends Node3D
 
 signal done
 
-const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _SCREEN := preload("res://scenes/estate/mailbox_screen.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
-const _PAPER := Color(0.98, 0.93, 0.72, 1.0)
-const _INK := Color(0.15, 0.12, 0.2, 1.0)
 const _BLUE := Color(0.18, 0.38, 0.82, 1.0)
 const _RED := Color(0.86, 0.16, 0.14, 1.0)
 
 var _flag: Node3D
-var _screen: Control
+var _screen: CanvasLayer
 
 
 func build() -> void:
@@ -64,70 +62,11 @@ func _process(_delta: float) -> void:
 func open_screen(parent: Node) -> void:
 	if _screen != null and is_instance_valid(_screen):
 		return
-	var panel := Control.new()
-	panel.name = "MailboxScreen"
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	parent.add_child(panel)
-	_screen = panel
-	var card := ColorRect.new()
-	card.color = _PAPER
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.add_child(card)
-	var view := panel.get_viewport().get_visible_rect().size
-	_GUI.place(card, view, -0.35, 0.15, 0.7, 0.7)
-	var title := Label.new()
-	title.text = "Mailbox"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_GUI.style_label(title, _INK, 28, Color(0, 0, 0, 0), 0)
-	card.add_child(title)
-	title.position = Vector2(16.0, 12.0)
-	title.size = Vector2(card.size.x - 32.0, 40.0)
-	var body := Label.new()
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_GUI.style_label(body, _INK, 20, Color(0, 0, 0, 0), 0)
-	card.add_child(body)
-	body.position = Vector2(20.0, 64.0)
-	body.size = Vector2(card.size.x - 40.0, card.size.y - 140.0)
-	var rows := _CLOSET.mail_rows()
-	if rows.is_empty():
-		if _CLOSET.mail_waiting() > 0:
-			body.text = "Your order is on the way."
-		else:
-			body.text = "You have no mail."
-	else:
-		var lines := PackedStringArray()
-		for item in rows:
-			if item is Dictionary:
-				lines.append(String((item as Dictionary).get("name", "Delivery")))
-		body.text = "\n".join(lines)
-	var rental := _has_rental(rows)
-	if rental:
-		body.text += "\n\nBegin rental? Cancel to save the rental for later"
-	var button := Button.new()
-	button.text = "OK" if rows.is_empty() or rental else "Accept"
-	button.position = Vector2(card.size.x * 0.5 - (150.0 if rental else 70.0), card.size.y - 64.0)
-	button.size = Vector2(140.0, 40.0)
-	card.add_child(button)
-	if rows.is_empty():
-		button.pressed.connect(_close)
-	else:
-		button.pressed.connect(_accept.bind(true))
-	if rental:
-		var cancel := Button.new()
-		cancel.text = "Cancel"
-		cancel.position = Vector2(card.size.x * 0.5 + 10.0, card.size.y - 64.0)
-		cancel.size = Vector2(140.0, 40.0)
-		card.add_child(cancel)
-		cancel.pressed.connect(_accept.bind(false))
-
-
-func _has_rental(rows: Array) -> bool:
-	for item in rows:
-		if item is Dictionary and String((item as Dictionary).get("kind", "")) == "rental":
-			return true
-	return false
+	_screen = _SCREEN.new()
+	_screen.name = "MailboxScreen"
+	_screen.connect("taken", _accept)
+	_screen.connect("closed", _close)
+	parent.add_child(_screen)
 
 
 func _accept(include_rentals: bool) -> void:
@@ -136,7 +75,6 @@ func _accept(include_rentals: bool) -> void:
 		_CLOSET.take_mail(style, include_rentals)
 	if include_rentals:
 		_show_cannons()
-	_close()
 
 
 func _show_cannons() -> void:
@@ -149,8 +87,6 @@ func _show_cannons() -> void:
 
 
 func _close() -> void:
-	if _screen != null and is_instance_valid(_screen):
-		_screen.queue_free()
 	_screen = null
 	done.emit()
 

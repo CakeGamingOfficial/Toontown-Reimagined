@@ -426,8 +426,8 @@ def surface_tables(localizer: str) -> dict[str, dict]:
     return {
         "furniture": furniture,
         "wallpaper": typed_items(catalog / "CatalogWallpaperItem.py", "WallpaperTypes", 3, "wallpaper", name_map(localizer, "WallpaperNames")),
-        "flooring": typed_items(catalog / "CatalogFlooringItem.py", "FlooringTypes", 3, "flooring", name_map(localizer, "FlooringNames")),
-        "moulding": typed_items(catalog / "CatalogMouldingItem.py", "MouldingTypes", 3, "moulding", name_map(localizer, "MouldingNames")),
+        "flooring": typed_items(catalog / "CatalogFlooringItem.py", "FlooringTypes", 2, "flooring", name_map(localizer, "FlooringNames")),
+        "moulding": typed_items(catalog / "CatalogMouldingItem.py", "MouldingTypes", 2, "moulding", name_map(localizer, "MouldingNames")),
         "wainscoting": typed_items(catalog / "CatalogWainscotingItem.py", "WainscotingTypes", 2, "wainscoting", name_map(localizer, "WainscotingNames")),
         "window": typed_items(catalog / "CatalogWindowItem.py", "WindowViewTypes", 1, "window", name_map(localizer, "WindowViewNames")),
         "trick": {

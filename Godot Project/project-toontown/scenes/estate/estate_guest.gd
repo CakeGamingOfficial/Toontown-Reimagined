@@ -7,11 +7,8 @@ const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
+const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
-const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
-const _OK_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
 ## HouseGlobals.BOOT_GRACE_PERIOD.
 const _GRACE := 5.0
 const _LOOK := 0.25
@@ -103,36 +100,12 @@ func _send_out() -> void:
 ## One line and an OK button, over everything but the loading screen.
 static func notice(parent: Node, text: String) -> CanvasLayer:
 	var layer := CanvasLayer.new()
-	layer.layer = 80
+	layer.layer = 104
 	parent.add_child(layer)
-	var frame := TextureRect.new()
-	frame.texture = _DIALOG
-	frame.modulate = Color(1, 1, 0.75, 1)
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = Control.MOUSE_FILTER_STOP
-	layer.add_child(frame)
-	var message := Label.new()
-	message.text = text
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(message)
-	var button := TextureButton.new()
-	button.name = "Ok"
-	button.texture_normal = _OK_UP
-	button.texture_pressed = _OK_DOWN
-	button.texture_hover = _OK_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	ToonGui.button_sounds(button)
-	button.pressed.connect(layer.queue_free)
-	layer.add_child(button)
-	var view := parent.get_viewport().get_visible_rect().size
-	ToonGui.place(frame, view, 0.0, 0.05, 1.5, 0.95)
-	ToonGui.style_label(message, Color(0.08, 0.08, 0.08), maxi(int(round(0.06 * view.y * 0.5)), 1), Color(0, 0, 0, 0), 0)
-	ToonGui.place(message, view, 0.0, 0.14, 1.2, 0.5)
-	ToonGui.place(button, view, 0.0, -0.25, 0.13, 0.13)
+	var card := _PANEL.new()
+	layer.add_child(card)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Only the card itself is in the way.
+	card.get_node("Card").mouse_filter = Control.MOUSE_FILTER_STOP
+	card.say("Visiting", text)
+	card.choice("OK", layer.queue_free)
 	return layer

@@ -10,6 +10,7 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
 const _FILE := "res://assets/estate/furniture/house_catalog.json"
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
+const _ROOMS := preload("res://scenes/interiors/house_rooms.gd")
 const _DIR := "res://assets/estate/furniture/"
 const _SLOTS: PackedStringArray = [
 	"windowcut_a", "windowcut_b", "windowcut_c", "windowcut_d", "windowcut_e", "windowcut_f",
@@ -38,9 +39,9 @@ const _HOUSE_PIECES := {
 	"s_bank": {"node": "bank", "name": "Jellybean Bank", "flags": 1},
 	"s_phone": {"node": "phone", "name": "Phone", "flags": 64},
 	"s_fireplace": {"node": "fireplace", "name": "Fireplace", "flags": 0},
-	"s_chair1": {"node": "chair", "name": "Green Chair", "flags": 0},
-	"s_chair2": {"node": "chair2", "name": "Green Chair", "flags": 0},
-	"s_chair3": {"node": "chair3", "name": "Green Chair", "flags": 0},
+	"s_chair1": {"node": "chair", "name": "Armchair", "flags": 0},
+	"s_chair2": {"node": "chair2", "name": "Armchair", "flags": 0},
+	"s_chair3": {"node": "chair3", "name": "Armchair", "flags": 0},
 	"s_rug1": {"node": "rug", "name": "Large Rug", "flags": 4},
 	"s_rug2": {"node": "rug2", "name": "Oval Rug", "flags": 4},
 	"s_rug3": {"node": "rug3", "name": "Round Rug", "flags": 4},
@@ -99,6 +100,29 @@ static func refill(host: Node) -> void:
 		fill_window(host, index, slots[index] if index < slots.size() else "")
 
 
+## The owner moved to another house without leaving the room. They are holding the
+## phone, so pieces are dressed where they stand and none is taken away.
+static func redress(host: Node) -> void:
+	for id: String in _molds:
+		var holder := _molds[id] as Node3D
+		if is_instance_valid(holder) and holder.get_child_count() > 0:
+			_ROOMS.dress(id, holder.get_child(0) as Node3D, holder)
+	var root := host.get_node_or_null("OrderedFurniture") as Node3D
+	if root == null:
+		return
+	for piece in root.get_children():
+		var id := item_id(String(piece.get_meta("token", "")))
+		if not _ROOMS.dresses(id):
+			continue
+		var solid := piece.get_node_or_null("Solid")
+		if solid != null:
+			piece.remove_child(solid)
+			solid.free()
+		_ROOMS.dress(id, piece.get_child(0) as Node3D, piece as Node3D)
+		make_solid(piece as Node3D)
+	refresh_billboards(host)
+
+
 static func _stock(host: Node, root: Node3D) -> void:
 	var tokens := owned_furniture()
 	for token in tokens:
@@ -140,6 +164,7 @@ static func _lift_house_pieces(host: Node) -> Array:
 		source.get_parent().remove_child(source)
 		holder.add_child(source)
 		source.transform = at.affine_inverse() * stood
+		_ROOMS.dress(id, source, holder)
 		_molds[id] = holder
 		rows.append({
 			"token": "furniture:%s:0" % id, "x": stood.origin.x, "y": stood.origin.y, "z": stood.origin.z,
@@ -159,7 +184,7 @@ static func starter_name(id: String) -> String:
 ## A bought piece has no walls of its own, and toons walked through it.
 static func make_solid(model: Node3D) -> void:
 	var id := item_id(String(model.get_meta("token", "")))
-	if is_starter(id) or is_rug(id) or is_painting(id) or on_table(id):
+	if (is_starter(id) and not model.has_meta("dressed")) or is_rug(id) or is_painting(id) or on_table(id):
 		return
 	var inverse := model.global_transform.affine_inverse()
 	var box := AABB()
@@ -298,6 +323,26 @@ static func _card(id: String) -> Dictionary:
 	if card is Dictionary:
 		return card
 	return {}
+
+
+## Which house the pieces that came with it are dressed for.
+static func look_name() -> String:
+	return _ROOMS.look_name()
+
+
+## A piece or a window view on its own, for its picture.
+static func sample(token: String) -> Node3D:
+	if not token.begins_with("window:"):
+		return make(item_id(token))
+	_load()
+	var row: Variant = _book.get("windows", {}).get(item_id(token), {})
+	return _spawn(String((row as Dictionary).get("model", ""))) if row is Dictionary else null
+
+
+## Some catalog furniture has no model, so it could never be put in a room.
+static func known(id: String) -> bool:
+	_load()
+	return (_book.get("furniture", {}) as Dictionary).has(id)
 
 
 static func make(id: String) -> Node3D:

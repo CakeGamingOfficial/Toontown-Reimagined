@@ -1,14 +1,15 @@
 class_name HouseEditor
 extends Node
 
-## houseDesign. Move Furniture opens the attic, the room list, and the trash.
+## houseDesign. Decorate opens one panel with the attic, the room, the walls and
+## the trash. Everything else on the screen is put away until the Toon is done.
 ## Drag a piece across the floor. Paintings stick to the wall and roll by 22.5
 ## degrees. Floor pieces turn by the same step. A table item sits on a table.
-## DELETE sends an attic or room item to the trash instead of placing it.
+## Throw Away sends an attic item to the trash instead of placing it.
 ## A window fills the first open hole in the room on view.
 ## Walking keys slide the view, and so does dragging a piece to the edge of the
 ## screen. Other Room jumps to the bedroom and back.
-## The camera walks camPosList, starting at the 40-unit shot, and turns in
+## The camera walks camPosList, starting at the 50-unit shot, and turns in
 ## 90 degree steps. Dragging the view turns that same heading, and the wheel
 ## steps the four heights. Grid rounds the floor the way ROUND_TO does, and it
 ## starts at 1. The door blocker is the original sphere on the interior door.
@@ -25,8 +26,9 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
-const _CREAM := Color(0.945, 0.875, 0.706, 1)
-const _INK := Color(0.16, 0.1, 0.05, 1)
+const _LOOK := preload("res://scenes/friends/friend_art.gd")
+const _BUTTON := preload("res://scenes/friends/friend_button.gd")
+const _PANEL := preload("res://scenes/interiors/house_panel.gd")
 const _TURN := 22.5
 ## makeDoorBlocker. Panda (-12, -33, 0) lands on the interior door after the
 ## Z-up export. The radius is the original CollisionSphere.
@@ -43,14 +45,7 @@ const _HOLES: Array[Array] = [[0, 5, 4], [2, 1, 3]]
 const _PAN := 18.0
 const _PAPER: Array[String] = ["wallpaper", "flooring", "moulding", "wainscoting"]
 ## LocalToon.loadFurnitureGui. The attic card sits at (-1.19, 0.33) with scale 0.04.
-const _ATTIC := preload("res://assets/gui/house/attic.png")
-const _ROOF := preload("res://assets/gui/house/rooftile.png")
-const _ATTIC_UP := preload("res://assets/gui/house/attic_up.png")
-const _ATTIC_DOWN := preload("res://assets/gui/house/attic_down.png")
-const _ATTIC_HOVER := preload("res://assets/gui/house/attic_rollover.png")
-const _STOP_UP := preload("res://assets/gui/house/attic_x_up.png")
-const _STOP_DOWN := preload("res://assets/gui/house/attic_x_down.png")
-const _STOP_HOVER := preload("res://assets/gui/house/attic_x_rollover.png")
+const _KINDS: Array[String] = ["Walls", "Floor", "Top Trim", "Panelling"]
 
 var _host: Node
 var _editing := false
@@ -60,31 +55,24 @@ var _held := ""
 var _dragging := false
 var _looking := false
 var _focus := Vector3.ZERO
-var _cam_index := 2
+var _cam_index := 3
 var _cam_heading := 0.0
 var _bounds := AABB()
 var _names: Dictionary = {}
 var _ask_ok := Callable()
-var _move: TextureButton
-var _attic_art: TextureRect
-var _roof_art: TextureRect
-var _move_label: Label
-var _attic: PanelContainer
-var _room: PanelContainer
-var _trash: PanelContainer
-var _attic_list: VBoxContainer
-var _room_list: VBoxContainer
-var _trash_list: VBoxContainer
-var _tools: HBoxContainer
-var _cams: HBoxContainer
+var _move: Button
+var _layer: CanvasLayer
+var _panel: Control
+var _done: Button
+var _held_bar: Control
+var _view_bar: Control
 var _grid_button: Button
-var _delete_button: Button
-var _deleting := false
+var _turns: Array[Button] = []
 var _grid := _GRID
-var _ask: PanelContainer
-var _ask_text: Label
-var _ask_cancel: Button
-var _buttons: Array[Button] = []
+var _ask: Control
+var _ask_words := ""
+var _ask_buttons: Array[Button] = []
+var _k := 1.0
 var _rids: Array[RID] = []
 var _pointer := Vector2.ZERO
 
@@ -112,156 +100,78 @@ func aim(camera: Camera3D) -> void:
 	var offset := Vector3(sin(yaw), 0.0, cos(yaw)) * _BACK[_cam_index]
 	camera.global_position = _focus + Vector3(0.0, _UP[_cam_index], 0.0) + offset
 	camera.look_at(_focus, Vector3.UP)
+	# The panel covers the left of the window, so the room sits in what is left.
+	var view := get_viewport().get_visible_rect().size
+	var tall := camera.global_position.distance_to(_focus) * tan(deg_to_rad(camera.fov * 0.5))
+	if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		tall *= view.y / view.x
+	camera.global_position -= camera.global_basis.x * tall * (_panel.position.x + _panel.size.x) / view.y
 
 
 func _build() -> void:
-	var hud := _hud()
-	_build_attic_button()
-	_attic = _pile("In the attic")
-	_room = _pile("In the room")
-	_trash = _pile("In the trash")
-	_attic_list = _attic.find_child("List", true, false) as VBoxContainer
-	_room_list = _room.find_child("List", true, false) as VBoxContainer
-	_trash_list = _trash.find_child("List", true, false) as VBoxContainer
-	_tools = HBoxContainer.new()
-	_tools.position = Vector2(18, 0)
-	_tools.add_theme_constant_override("separation", 8)
-	_tools.visible = false
-	_tools.mouse_filter = Control.MOUSE_FILTER_STOP
-	_tools.z_index = 12
-	_tools.custom_minimum_size = Vector2(456, 40)
-	_tools.add_child(_tool("Rotate Left", _turn_piece.bind(-1.0)))
-	_tools.add_child(_tool("Rotate Right", _turn_piece.bind(1.0)))
-	_tools.add_child(_tool("Send\nto attic", _send_attic))
-	_tools.add_child(_tool("Delete", _send_trash))
-	hud.add_child(_tools)
-	_cams = HBoxContainer.new()
-	_cams.add_theme_constant_override("separation", 8)
-	_cams.visible = false
-	_cams.mouse_filter = Control.MOUSE_FILTER_STOP
-	_cams.z_index = 12
-	# Seven 108-wide buttons plus the gaps. The combined minimum is 0 until a
-	# layout pass, which left this bar with no clickable rect.
-	_cams.custom_minimum_size = Vector2(804, 40)
-	_cams.add_child(_tool("Zoom\nIn", _zoom.bind(-1)))
-	_cams.add_child(_tool("Zoom\nOut", _zoom.bind(1)))
-	_cams.add_child(_tool("Camera\nLeft", _orbit.bind(-1.0)))
-	_cams.add_child(_tool("Camera\nRight", _orbit.bind(1.0)))
-	_cams.add_child(_tool("Other\nRoom", _other_room))
-	_grid_button = _tool("Grid\nOn", _toggle_grid)
-	_cams.add_child(_grid_button)
-	_delete_button = _tool("DELETE", _toggle_delete)
-	_cams.add_child(_delete_button)
-	hud.add_child(_cams)
-	_ask = PanelContainer.new()
+	_move = _BUTTON.make(_hud(), "", "Decorate", _LOOK.ORANGE, _toggle, "Move furniture and change the walls")
+	_layer = CanvasLayer.new()
+	_layer.name = "Decorating"
+	_layer.layer = 101  # Over the frame rate panel.
+	_layer.visible = false
+	add_child(_layer)
+	_panel = _PANEL.new() as Control
+	_panel.set("picked", _picked)
+	_panel.set("turned", _refresh)
+	_layer.add_child(_panel)
+	_done = _BUTTON.make(_layer, "yes", "Done", _LOOK.GREEN, _toggle)
+	_held_bar = _bar()
+	_turns = [
+		_BUTTON.make(_held_bar, "", "Turn Left", _LOOK.BLUE, _turn_piece.bind(-1.0)) as Button,
+		_BUTTON.make(_held_bar, "", "Turn Right", _LOOK.BLUE, _turn_piece.bind(1.0)) as Button,
+	]
+	_BUTTON.make(_held_bar, "", "To Attic", _LOOK.ORANGE, _send_attic)
+	_BUTTON.make(_held_bar, "", "Throw Away", _LOOK.RED, _send_trash)
+	_held_bar.draw.connect(_draw_held)
+	_view_bar = _bar()
+	_BUTTON.make(_view_bar, "", "Closer", _LOOK.TEAL, _zoom.bind(-1))
+	_BUTTON.make(_view_bar, "", "Farther", _LOOK.TEAL, _zoom.bind(1))
+	_BUTTON.make(_view_bar, "", "Spin Left", _LOOK.TEAL, _orbit.bind(-1.0))
+	_BUTTON.make(_view_bar, "", "Spin Right", _LOOK.TEAL, _orbit.bind(1.0))
+	_BUTTON.make(_view_bar, "", "Other Room", _LOOK.PURPLE, _other_room)
+	_grid_button = _BUTTON.make(_view_bar, "", "Grid On", _LOOK.PURPLE, _toggle_grid, "Line furniture up in steps of one")
+	_view_bar.draw.connect(_draw_view)
+	_ask = _bar()
+	_ask.draw.connect(_draw_ask)
 	_ask.visible = false
-	_ask.mouse_filter = Control.MOUSE_FILTER_STOP
-	_ask.custom_minimum_size = Vector2(360, 120)
-	var ask_box := StyleBoxFlat.new()
-	ask_box.bg_color = _CREAM
-	ask_box.set_corner_radius_all(10)
-	ask_box.set_content_margin_all(12)
-	_ask.add_theme_stylebox_override("panel", ask_box)
-	var ask_column := VBoxContainer.new()
-	ask_column.add_theme_constant_override("separation", 8)
-	_ask.add_child(ask_column)
-	_ask_text = Label.new()
-	_ask_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ask_text.custom_minimum_size = Vector2(336, 48)
-	ToonGui.style_label(_ask_text, _INK, 16, Color(0, 0, 0, 0), 0)
-	ask_column.add_child(_ask_text)
-	var ask_row := HBoxContainer.new()
-	ask_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	ask_row.add_theme_constant_override("separation", 8)
-	var yes := _tool("OK", _ask_yes)
-	_ask_cancel = _tool("Cancel", _ask_no)
-	ask_row.add_child(yes)
-	ask_row.add_child(_ask_cancel)
-	ask_column.add_child(ask_row)
-	hud.add_child(_ask)
+	_ask_buttons = [
+		_BUTTON.make(_ask, "yes", "OK", _LOOK.GREEN, _ask_yes) as Button,
+		_BUTTON.make(_ask, "no", "Cancel", _LOOK.RED, _ask_no) as Button,
+	]
 	get_viewport().size_changed.connect(_dock)
 	_dock()
 
 
-func _pile(title: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.visible = false
-	panel.custom_minimum_size = Vector2(210, 280)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(_CREAM.r, _CREAM.g, _CREAM.b, 0.96)
-	box.border_color = Color(0.45, 0.28, 0.12)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(10)
-	box.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", box)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	panel.add_child(column)
-	var label := Label.new()
-	label.name = "Title"
-	label.text = title
-	ToonGui.style_label(label, _INK, 16, Color(0, 0, 0, 0), 0)
-	column.add_child(label)
-	var scroll := ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.custom_minimum_size = Vector2(190, 230)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.name = "List"
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	_hud().add_child(panel)
-	return panel
+func _bar() -> Control:
+	var bar := Control.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_layer.add_child(bar)
+	return bar
 
 
-func _build_attic_button() -> void:
-	var hud := _hud()
-	_attic_art = TextureRect.new()
-	_attic_art.texture = _ATTIC
-	_attic_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_attic_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_attic_art.stretch_mode = TextureRect.STRETCH_SCALE
-	hud.add_child(_attic_art)
-	_roof_art = TextureRect.new()
-	_roof_art.texture = _ROOF
-	_roof_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_roof_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_roof_art.stretch_mode = TextureRect.STRETCH_SCALE
-	hud.add_child(_roof_art)
-	_move = TextureButton.new()
-	_move.focus_mode = Control.FOCUS_NONE
-	_move.ignore_texture_size = true
-	_move.stretch_mode = TextureButton.STRETCH_SCALE
-	_move.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_move.pressed.connect(_toggle)
-	_move.mouse_entered.connect(_show_move_text.bind(true))
-	_move.mouse_exited.connect(_show_move_text.bind(false))
-	ToonGui.button_sounds(_move)
-	hud.add_child(_move)
-	_move_label = Label.new()
-	_move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_move_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_move_label.visible = false
-	hud.add_child(_move_label)
-	_pose_attic_button()
+func _draw_view() -> void:
+	_LOOK.ART.blob(_view_bar, Rect2(Vector2.ZERO, _view_bar.size), 16.0 * _k, Color(0.1, 0.07, 0.03, 0.55), Color(0.1, 0.07, 0.03, 0.55))
 
 
-func _pose_attic_button() -> void:
-	if _move == null:
-		return
-	_move.texture_normal = _STOP_UP if _editing else _ATTIC_UP
-	_move.texture_pressed = _STOP_DOWN if _editing else _ATTIC_DOWN
-	_move.texture_hover = _STOP_HOVER if _editing else _ATTIC_HOVER
-	if _move_label != null:
-		_move_label.text = "Done\nMoving" if _editing else "Move\nFurniture"
+func _draw_held() -> void:
+	var area := Rect2(Vector2.ZERO, _held_bar.size)
+	_LOOK.ART.blob(_held_bar, area, 16.0 * _k, Color(0.55, 0.32, 0.12), Color(0.55, 0.32, 0.12))
+	_LOOK.ART.blob(_held_bar, area.grow(-3.0 * _k), 13.0 * _k, Color(1.0, 0.98, 0.91), Color(0.98, 0.9, 0.72))
+	_LOOK.ART.write(_held_bar, _label(_current()), Vector2(area.size.x * 0.5, 19.0 * _k), int(19.0 * _k), area.size.x - 30.0 * _k, _LOOK.INK, Color(1, 1, 1, 0), 0)
 
 
-func _show_move_text(show: bool) -> void:
-	if _move_label != null:
-		_move_label.visible = show
+func _draw_ask() -> void:
+	var area := Rect2(Vector2.ZERO, _ask.size)
+	_LOOK.ART.blob(_ask, area, 18.0 * _k, Color(0.55, 0.32, 0.12), Color(0.55, 0.32, 0.12))
+	_LOOK.ART.blob(_ask, area.grow(-4.0 * _k), 14.0 * _k, Color(1.0, 0.98, 0.91), Color(0.98, 0.9, 0.72))
+	var lines := _ask_words.split("\n")
+	for index in lines.size():
+		_LOOK.ART.write(_ask, lines[index], Vector2(area.size.x * 0.5, (34.0 + 26.0 * index) * _k), int(19.0 * _k), area.size.x - 30.0 * _k, _LOOK.INK, Color(1, 1, 1, 0), 0)
 
 
 func _toggle() -> void:
@@ -275,11 +185,9 @@ func _begin() -> void:
 	if _host == null or _root == null:
 		return
 	_editing = true
-	_pose_attic_button()
-	_attic.visible = true
-	_room.visible = true
-	_trash.visible = true
-	_cams.visible = true
+	_layer.visible = true
+	(_hud() as CanvasLayer).visible = false
+	_lift_roof(true)
 	if _host.has_method("furniture_lock"):
 		_host.call("furniture_lock", true)
 	var body := _toon_body()
@@ -292,19 +200,22 @@ func _begin() -> void:
 	_show_camera()
 
 
+func _lift_roof(off: bool) -> void:
+	var room := _host.get_parent().get_node_or_null("HouseRoom")
+	if room != null:
+		room.call("lift_roof", off)
+
+
 func _finish() -> void:
 	_dragging = false
 	_looking = false
 	_select(null)
 	_editing = false
-	_set_delete(false)
-	_pose_attic_button()
-	_attic.visible = false
-	_room.visible = false
-	_trash.visible = false
-	_tools.visible = false
-	_cams.visible = false
+	_panel.set("tossing", false)
 	_ask.visible = false
+	_layer.visible = false
+	(_hud() as CanvasLayer).visible = true
+	_lift_roof(false)
 	_step_clear()
 	if _host.has_method("furniture_lock"):
 		_host.call("furniture_lock", false)
@@ -351,6 +262,8 @@ func _flat(piece: Node3D) -> bool:
 
 
 func _process(delta: float) -> void:
+	# The bank, the wardrobe, the phone and the book each fill the screen.
+	_move.visible = not _editing and not bool(_host.get("_locked")) and not _LOOK.reading(_move)
 	if not _editing or _ask.visible:
 		return
 	var push := Vector2.ZERO
@@ -361,7 +274,7 @@ func _process(delta: float) -> void:
 			return
 		var view := get_viewport().get_visible_rect().size
 		var rim := view * 0.05
-		if _pointer.x < rim.x:
+		if _pointer.x < _panel.position.x + _panel.size.x + rim.x * 0.5:
 			push.x -= 1.0
 		elif _pointer.x > view.x - rim.x:
 			push.x += 1.0
@@ -396,36 +309,78 @@ func _refresh() -> void:
 	if _root != null:
 		for node in _root.find_children("*", "CollisionObject3D", true, false):
 			_rids.append((node as CollisionObject3D).get_rid())
-	_fill(_attic_list, _attic_tokens(owned), _use)
-	_fill(_room_list, _room_tokens(), _pick_token)
-	_fill(_trash_list, _LAYOUT.in_trash(owned), _restore)
-	_tools.visible = _editing and (_selected != null or _held != "")
+	var attic := PackedStringArray()
+	var papers := PackedStringArray()
+	for token in _attic_tokens(owned):
+		if token.get_slice(":", 0) in _PAPER:
+			papers.append(token)
+		else:
+			attic.append(token)
+	var room := _room_tokens()
+	var trash := _LAYOUT.in_trash(owned)
+	var groups: Array[Dictionary] = []
+	match int(_panel.get("tab")):
+		0:
+			groups.append(_pile("", attic))
+		1:
+			groups.append(_pile("", room))
+		2:
+			for index in _PAPER.size():
+				var kind := _PAPER[index]
+				var tokens := PackedStringArray()
+				if not bool(_panel.get("tossing")):
+					tokens.append(kind + ":own")
+				for token in papers:
+					if token.begins_with(kind + ":"):
+						tokens.append(token)
+				if not tokens.is_empty():
+					groups.append(_pile(_KINDS[index], tokens))
+		3:
+			groups.append(_pile("", trash))
+	groups = groups.filter(func(group: Dictionary) -> bool: return not (group["rows"] as Array).is_empty())
+	var counts: Array[int] = [attic.size(), room.size(), papers.size(), trash.size()]
+	_panel.call("fill", groups, counts)
+	_show_held()
 
 
-func _fill(list: VBoxContainer, tokens: PackedStringArray, pressed: Callable) -> void:
-	if list == null:
-		return
-	for child in list.get_children():
-		child.queue_free()
-	if tokens.is_empty():
-		var empty := Label.new()
-		empty.text = "Nothing here."
-		ToonGui.style_label(empty, _INK, _px(), Color(0, 0, 0, 0), 0)
-		list.add_child(empty)
-		return
+func _pile(title: String, tokens: PackedStringArray) -> Dictionary:
+	var rows: Array[Dictionary] = []
 	for token in tokens:
-		var button := Button.new()
-		button.text = _label(token)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.focus_mode = Control.FOCUS_NONE
-		_style_button(button)
-		button.add_theme_font_size_override("font_size", _px())
-		button.pressed.connect(pressed.bind(token))
-		list.add_child(button)
+		var kind := token.get_slice(":", 0)
+		var row := {"token": token, "name": _label(token)}
+		if kind in _PAPER:
+			row["paper"] = _SURFACES.swatch(token)
+			row["on"] = _SURFACES.in_use(kind) == token
+			row["note"] = "Up now" if bool(row["on"]) else ""
+		elif token == _current():
+			row["on"] = true
+			row["note"] = "Picked up"
+		rows.append(row)
+	return {"title": title, "rows": rows}
+
+
+## Something in the panel was clicked.
+func _picked(token: String) -> void:
+	match int(_panel.get("tab")):
+		1:
+			_pick_token(token)
+			_refresh()
+		3:
+			_restore(token)
+		_:
+			_use(token)
+
+
+func _show_held() -> void:
+	var token := _current()
+	_held_bar.visible = _editing and token != ""
+	for button in _turns:
+		button.call("change", "", button.get("words"), _LOOK.BLUE, token.begins_with("window:"))
+	_held_bar.queue_redraw()
 
 
 func _use(token: String) -> void:
-	if _deleting:
+	if bool(_panel.get("tossing")):
 		_ask_trash(token)
 		return
 	var kind := token.split(":")[0]
@@ -478,6 +433,7 @@ func _seat_window(token: String) -> void:
 	_FURNITURE.fill_window(_host.get_parent(), index, token)
 	for hole in vacated:
 		_FURNITURE.fill_window(_host.get_parent(), hole, "")
+	_SURFACES.apply(_host.get_parent())
 	_refresh()
 
 
@@ -561,13 +517,9 @@ func _hang(piece: Node3D) -> void:
 
 
 func _pick_token(token: String) -> void:
-	if _deleting:
-		_ask_trash(token)
-		return
 	if token.begins_with("window:"):
 		_select(null)
 		_held = token
-		_tools.visible = true
 		_look_at_spot(_ROOMS[0 if _window_index(token) in _HOLES[0] else 1])
 		return
 	var piece := _piece(token)
@@ -577,13 +529,13 @@ func _pick_token(token: String) -> void:
 
 
 func _restore(token: String) -> void:
-	_confirm("Return this item to the attic from the trash?", _commit_restore.bind(token))
+	_confirm("Take this back out of the trash?\nIt goes up to the attic.", _commit_restore.bind(token))
 
 
 func _send_attic() -> void:
 	if _current().is_empty():
 		return
-	_confirm("Return this item to the attic?", _commit_drop.bind(false))
+	_confirm("Put this away in the attic?", _commit_drop.bind(false))
 
 
 func _send_trash() -> void:
@@ -601,23 +553,7 @@ func _ask_trash(token: String) -> void:
 		if line != "":
 			_confirm(line, Callable())
 			return
-	_confirm("Click OK to send this item to the trash, or Cancel to keep it.", _commit_token.bind(token))
-
-
-func _toggle_delete() -> void:
-	_set_delete(not _deleting)
-
-
-func _set_delete(on: bool) -> void:
-	_deleting = on
-	var attic_title := _attic.find_child("Title", true, false) as Label
-	var room_title := _room.find_child("Title", true, false) as Label
-	if attic_title != null:
-		attic_title.text = "Delete?" if on else "In the attic"
-	if room_title != null:
-		room_title.text = "Delete?" if on else "In the room"
-	if _delete_button != null:
-		_delete_button.text = "DONE" if on else "DELETE"
+	_confirm("Throw this away?\nIt stays in the trash for a week.", _commit_token.bind(token))
 
 
 func _commit_restore(token: String) -> void:
@@ -640,13 +576,17 @@ func _commit_token(token: String) -> void:
 	if _selected == piece:
 		_select(null)
 	_LAYOUT.trash(token)
+	var kind := token.get_slice(":", 0)
+	if kind in _PAPER and _LAYOUT.surface(kind) == token:
+		_LAYOUT.choose_surface(kind, kind + ":own")
 	_FURNITURE.settle()
 	if piece != null and is_instance_valid(piece):
 		piece.free()
 		_FURNITURE.refresh_billboards(_host.get_parent())
 	if hole >= 0:
 		_FURNITURE.fill_window(_host.get_parent(), hole, "")
-	if token.split(":")[0] in _PAPER:
+	# The house's own walls also have to cover a hole a window left behind.
+	if hole >= 0 or token.split(":")[0] in _PAPER:
 		_SURFACES.apply(_host.get_parent())
 	_refresh()
 
@@ -664,7 +604,8 @@ func _return_token(token: String) -> void:
 		_FURNITURE.refresh_billboards(_host.get_parent())
 	if hole >= 0:
 		_FURNITURE.fill_window(_host.get_parent(), hole, "")
-	if token.split(":")[0] in _PAPER:
+	# The house's own walls also have to cover a hole a window left behind.
+	if hole >= 0 or token.split(":")[0] in _PAPER:
 		_SURFACES.apply(_host.get_parent())
 	_refresh()
 
@@ -719,11 +660,12 @@ func _show_camera() -> void:
 
 
 func _confirm(text: String, ok: Callable) -> void:
-	_ask_text.text = text
+	_ask_words = text
 	_ask_ok = ok
-	_ask_cancel.visible = ok.is_valid()
+	_ask_buttons[1].visible = ok.is_valid()
 	_ask.visible = true
 	_dock()
+	_ask.queue_redraw()
 
 
 func _ask_yes() -> void:
@@ -858,8 +800,7 @@ func _drag(screen: Vector2) -> void:
 
 func _toggle_grid() -> void:
 	_grid = 0.0 if _grid > 0.0 else _GRID
-	if _grid_button != null:
-		_grid_button.text = "Grid\nOn" if _grid > 0.0 else "Grid\nOff"
+	_grid_button.call("change", "", "Grid On" if _grid > 0.0 else "Grid Off", _LOOK.PURPLE if _grid > 0.0 else _LOOK.GREY, false)
 
 
 func _snap(at: Vector3) -> Vector3:
@@ -1387,9 +1328,7 @@ func _select(piece: Node3D) -> void:
 	_held = ""
 	if _selected != null:
 		_mark(_selected, true)
-	_tools.visible = _editing and _selected != null
-	if _roof_art != null:
-		_roof_art.visible = _selected == null
+	_show_held()
 
 
 func _mark(piece: Node3D, on: bool) -> void:
@@ -1441,19 +1380,19 @@ func _wall_yaw(normal: Vector3) -> float:
 
 func _over_gui() -> bool:
 	var hovered := get_viewport().gui_get_hovered_control()
-	return hovered != null and (_attic.is_ancestor_of(hovered) or _room.is_ancestor_of(hovered) or _trash.is_ancestor_of(hovered) or _tools.is_ancestor_of(hovered) or _cams.is_ancestor_of(hovered) or _ask.is_ancestor_of(hovered) or hovered == _move)
+	return hovered != null and _layer.is_ancestor_of(hovered)
 
 
 func _label(token: String) -> String:
 	var bits := token.split(":")
+	if bits.size() >= 2 and bits[1] == "own":
+		return "House's Own"
 	var key := bits[0] + ":" + _FURNITURE.item_id(token) if bits.size() >= 2 else token
 	var named := _FURNITURE.starter_name(_FURNITURE.item_id(token))
 	if named == "":
 		named = String(_names.get(key, ""))
 	if named == "":
 		named = bits[0].capitalize() if bits.size() >= 2 else "Furniture"
-	if bits.size() >= 2 and bits[0] in _PAPER and _LAYOUT.surface(bits[0]) == token:
-		named += " (in use)"
 	return named
 
 
@@ -1512,63 +1451,35 @@ func _dock() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
-	# The frame is at x=-1.19, which is 0.143 in from the left of a 4:3 window.
-	# A wider window keeps that same margin from its own left edge.
-	var shift := -view.x / view.y + 4.0 / 3.0
-	if _attic_art != null:
-		ToonGui.place(_attic_art, view, -1.17743 + shift, 0.7213, 0.26514, 0.25502)
-	if _roof_art != null:
-		ToonGui.place(_roof_art, view, -1.17572 + shift, 0.79036, 0.26173, 0.16465)
-	ToonGui.place(_move, view, -1.202 + shift, 0.706, 0.14295, 0.13666)
-	if _move_label != null:
-		var unit := view.y * 0.5
-		ToonGui.style_label(_move_label, Color.WHITE, maxi(int(round(0.04 * unit)), 8), Color.BLACK, maxi(int(round(0.008 * unit)), 1))
-		ToonGui.place(_move_label, view, -1.202 + shift, 0.706, 0.4, 0.1)
-	if _attic == null:
-		return
-	# The lists keep clear of the attic button, the friends button, the laff
-	# meter, and the book.
-	var fit := _scale()
-	for button in _buttons:
-		button.custom_minimum_size = Vector2(108, 36) * fit
-		button.add_theme_font_size_override("font_size", _px())
-	var wide := 0.25 * view.y
-	var rim := 18.0 * fit
-	_seat(_attic, Vector2(rim, 0.215 * view.y), Vector2(wide, 0.34 * view.y))
-	_seat(_room, Vector2(view.x - wide - rim, 0.135 * view.y), Vector2(wide, 0.36 * view.y))
-	_seat(_trash, Vector2(view.x - wide - rim, 0.505 * view.y), Vector2(wide, 0.32 * view.y))
-	_cams.custom_minimum_size = Vector2(804, 40) * fit
-	_cams.size = _bar_size(_cams)
-	_cams.position = Vector2((view.x - _cams.size.x) * 0.5, 0.93 * view.y - _cams.size.y)
-	_tools.custom_minimum_size = Vector2(456, 40) * fit
-	_tools.size = _bar_size(_tools)
-	_tools.position = Vector2((view.x - _tools.size.x) * 0.5, _cams.position.y - _tools.size.y - 8.0 * fit)
-	_ask.position = Vector2(maxf(18.0, view.x * 0.5 - 180.0), maxf(18.0, view.y * 0.5 - 70.0))
-	_ask.size = _ask.get_combined_minimum_size()
+	# A squarer window still has to fit the panel and the row of buttons beside it.
+	_k = minf(_LOOK.step(view, 720.0), view.x / 1030.0)
+	var wide := view.x / _k
+	var tall := view.y / _k
+	# Under the friends button, clear of the chat, the laff meter and the book.
+	_move.call("seat", wide - 124.0, 92.0, 112.0, 38.0, _k)
+	_panel.call("fit", _k)
+	_done.call("seat", wide - 134.0, 14.0, 120.0, 46.0, _k)
+	_done.set("letters", 22.0)
+	var middle := (_PANEL.WIDE + 14.0 + wide) * 0.5
+	_lay(_view_bar, middle, tall - 14.0, 102.0, 0.0)
+	_lay(_held_bar, middle, tall - 74.0, 116.0, 26.0)
+	_ask.position = Vector2(middle - 190.0, tall * 0.5 - 80.0) * _k
+	_ask.size = Vector2(380.0, 144.0) * _k
+	var pair := _ask_buttons[1].visible
+	_ask_buttons[0].call("seat", 52.0 if pair else 125.0, 88.0, 130.0, 40.0, _k)
+	_ask_buttons[1].call("seat", 198.0, 88.0, 130.0, 40.0, _k)
+	for bar: Control in [_view_bar, _held_bar, _ask]:
+		bar.queue_redraw()
 
 
-func _scale() -> float:
-	return maxf(get_viewport().get_visible_rect().size.y / 974.0, 0.6)
-
-
-func _px() -> int:
-	return maxi(int(round(17.0 * _scale())), 11)
-
-
-func _seat(panel: PanelContainer, at: Vector2, size: Vector2) -> void:
-	var scroll := panel.find_child("Scroll", true, false) as ScrollContainer
-	if scroll != null:
-		scroll.custom_minimum_size = Vector2(size.x - 24.0, 40.0)
-	var title := panel.find_child("Title", true, false) as Label
-	if title != null:
-		title.add_theme_font_size_override("font_size", _px() + 3)
-	panel.custom_minimum_size = size
-	panel.position = at
-	panel.size = size
-
-
-func _bar_size(bar: HBoxContainer) -> Vector2:
-	return bar.get_combined_minimum_size().max(bar.custom_minimum_size)
+## Sets a row of buttons in the middle of what the panel leaves free.
+func _lay(bar: Control, middle: float, foot: float, each: float, head: float) -> void:
+	var count := bar.get_child_count()
+	var wide := count * (each + 6.0) + 10.0
+	bar.size = Vector2(wide, 50.0 + head) * _k
+	bar.position = Vector2(middle - wide * 0.5, foot - 50.0 - head) * _k
+	for index in count:
+		bar.get_child(index).call("seat", 8.0 + index * (each + 6.0), 6.0 + head, each, 37.0, _k)
 
 
 func _notification(what: int) -> void:
@@ -1582,31 +1493,3 @@ func _hud() -> Node:
 	return self
 
 
-func _tool(text: String, pressed: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(108, 36)
-	_style_button(button)
-	button.pressed.connect(pressed)
-	_buttons.append(button)
-	return button
-
-
-func _style_button(button: Button) -> void:
-	var flat := StyleBoxFlat.new()
-	flat.bg_color = _CREAM
-	flat.border_color = Color(0.45, 0.28, 0.12)
-	flat.set_border_width_all(2)
-	flat.set_corner_radius_all(8)
-	flat.content_margin_left = 8
-	flat.content_margin_right = 8
-	button.add_theme_stylebox_override("normal", flat)
-	var lit := flat.duplicate() as StyleBoxFlat
-	lit.bg_color = Color(1.0, 0.97, 0.78)
-	button.add_theme_stylebox_override("hover", lit)
-	button.add_theme_stylebox_override("pressed", lit)
-	button.add_theme_color_override("font_hover_color", _INK)
-	button.add_theme_color_override("font_pressed_color", _INK)
-	button.add_theme_color_override("font_color", _INK)
-	button.add_theme_font_override("font", ToonGui.font())

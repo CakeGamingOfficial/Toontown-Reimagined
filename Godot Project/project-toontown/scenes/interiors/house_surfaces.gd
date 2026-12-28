@@ -8,6 +8,7 @@ extends RefCounted
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
+const _ROOMS := preload("res://scenes/interiors/house_rooms.gd")
 const _FILE := "res://assets/catalog/surfaces.json"
 
 static var _loaded := false
@@ -25,6 +26,15 @@ static func apply(host: Node) -> void:
 	var mould := _row("moulding", _pick(tokens, "moulding"))
 	var floor := _row("flooring", _pick(tokens, "flooring"))
 	var wain := _row("wainscoting", _pick(tokens, "wainscoting"))
+	# Anything the owner has not chosen is the house's own.
+	if paper.is_empty():
+		paper = _ROOMS.surface("wallpaper")
+	if mould.is_empty():
+		mould = _ROOMS.surface("moulding")
+	if floor.is_empty():
+		floor = _ROOMS.surface("flooring")
+	if wain.is_empty():
+		wain = _ROOMS.surface("wainscoting")
 	if paper.is_empty() and mould.is_empty() and floor.is_empty() and wain.is_empty():
 		return
 	var shared: Dictionary = {}
@@ -95,12 +105,16 @@ static func _material(mesh: MeshInstance3D, row: Dictionary, kind: String) -> St
 		path = String(row.get("border", path))
 		color = _color(row.get("border_color", row.get("color", [])))
 	if kind == "ceiling":
-		color = Color(color.r * 0.66, color.g * 0.66, color.b * 0.66, color.a)
+		color = _color(row["ceiling"]) if row.has("ceiling") else Color(color.r * 0.66, color.g * 0.66, color.b * 0.66, color.a)
 		mat.albedo_color = color
 		return mat
 	var tex := _texture(path)
 	if tex != null:
 		mat.albedo_texture = tex
+	if bool(row.get("own", false)):
+		var size := 0.5 if kind == "wallpaper" else 1.0
+		mat.uv1_scale = Vector3(size, size, 1.0)
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.albedo_color = color
 	return mat
 
@@ -142,8 +156,28 @@ static func _pick(tokens: PackedStringArray, kind: String) -> int:
 	var chosen := _LAYOUT.surface(kind)
 	var bits := chosen.split(":")
 	if bits.size() >= 2 and bits[0] == kind:
-		return int(bits[1])
+		return -1 if bits[1] == "own" else int(bits[1])
 	return _last(tokens, kind)
+
+
+## The one that is up: what the owner chose, or else the newest they own.
+static func in_use(kind: String) -> String:
+	var tokens := _FURNITURE.bought()
+	var found := _pick(tokens, kind)
+	if found >= 0 and not _row(kind, found).is_empty():
+		for token in tokens:
+			if token.begins_with("%s:%d:" % [kind, found]) or token == "%s:%d" % [kind, found]:
+				return token
+	return kind + ":own"
+
+
+## The picture and color for its button.
+static func swatch(token: String) -> Dictionary:
+	_load()
+	var kind := token.get_slice(":", 0)
+	var own := token.get_slice(":", 1) == "own"
+	var row := _ROOMS.surface(kind) if own else _row(kind, int(token.get_slice(":", 1)))
+	return {"texture": _texture(String(row.get("texture", ""))), "color": _color(row.get("color", []))}
 
 
 static func _last(tokens: PackedStringArray, kind: String) -> int:
