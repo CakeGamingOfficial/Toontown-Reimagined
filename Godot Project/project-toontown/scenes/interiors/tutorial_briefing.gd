@@ -367,6 +367,7 @@ func _flat_icon(texture: Texture2D, at: Vector2) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.size = Vector2(70, 70)
 	icon.global_position = at - icon.size * 0.5
 	icon.z_index = 40

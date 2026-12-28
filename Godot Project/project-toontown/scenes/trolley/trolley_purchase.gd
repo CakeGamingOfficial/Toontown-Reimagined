@@ -382,6 +382,7 @@ func _build_gui() -> void:
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			icon.visible = false
 			var picture := load(_ICONS[track * ToonLoadout.LEVEL_COUNT + level]) as Texture2D
 			if picture != null:

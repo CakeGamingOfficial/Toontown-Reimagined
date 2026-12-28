@@ -1333,6 +1333,7 @@ func _card(art: Texture2D, node_name: String) -> TextureRect:
 	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	card.stretch_mode = TextureRect.STRETCH_SCALE
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_hud_root.add_child(card)
 	return card
 

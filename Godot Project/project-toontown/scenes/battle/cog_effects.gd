@@ -73,6 +73,7 @@ static func _count(amount: int, word: String) -> String:
 func _init() -> void:
 	name = "Effects"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _input(event: InputEvent) -> void:
