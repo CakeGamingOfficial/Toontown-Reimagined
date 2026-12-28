@@ -227,7 +227,7 @@ static func _stood(chat: Node) -> int:
 		return -1
 	var rooms := tree.current_scene.get_node_or_null("FactoryRooms")
 	if rooms != null and rooms.has_method("stood_zone"):
-		return int(rooms.call("stood_zone"))
+		return int(rooms.call("stood_zone")) % 1000
 	return -1
 
 

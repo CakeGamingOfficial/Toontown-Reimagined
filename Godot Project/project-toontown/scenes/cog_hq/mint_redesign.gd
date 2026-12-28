@@ -31,17 +31,63 @@ const _VALVES: Dictionary = {
 ## Rooms whose stairs are put on the other side as well, and where the middle of the two is.
 const _STAIRS: Dictionary = {"2": -1.27}
 
+## The second version of each room: the same parts, written the same way. A part that is
+## not here is the first version's. "add" is more pallets: where one stands and its turn.
+const _SECOND: Dictionary[String, Dictionary] = {
+	"2": {
+		"rows": {
+			0: [Vector3(21, 10.1833, -64), Vector3(4, 0, 0), 180.0],
+			1: [Vector3(-38, 0, 27), Vector3(4, 0, 0), 0.0],
+			2: [Vector3(18, 0, 24), Vector3(0, 0, 4), -90.0],
+			3: [Vector3(-8, 0, -10), Vector3(0, 0, 4), -90.0],
+		},
+		"cages": [["gagBarrel", 0, Vector3(-26, 10, -66), 90.0], ["healBarrel", 3, Vector3(-36, 0, -39.5), 0.0]],
+		"valves": [[0, Vector3(26, 10, -76), 0.0], [1, Vector3(-66, 0, 18), 90.0], [2, Vector3(36.5, 0, 24), -90.0], [3, Vector3(-20, 0, -42.5), 0.0]],
+	},
+	"4": {
+		"rows": {0: [Vector3(12, 0, -6), Vector3(2.83, 0, 2.83), 135.0]},
+		"add": [[Vector3(-14, 0, 13), 90.0], [Vector3(26, 0, -13), 90.0]],
+	},
+	"6": {
+		"rows": {0: [Vector3(22, 0, -16), Vector3(4, 0, 0), 180.0]},
+		"add": [[Vector3(-52, 0, 15), 90.0], [Vector3(-52, 0, -15), 90.0]],
+	},
+	"9": {
+		"rows": {0: [Vector3(10, 0, -6), Vector3(0, 0, 4), 90.0]},
+		"add": [[Vector3(-11, 0, 2), 0.0]],
+	},
+	"12": {
+		"rows": {
+			0: [Vector3(8, 0, -57), Vector3(0, 0, 4), 90.0],
+			1: [Vector3(-20, 0, -7), Vector3(0, 0, 4), -90.0],
+			2: [Vector3(39, 0, 18), Vector3(4, 0, 0), 180.0],
+		},
+		"gone": [8, 9, 26, 35],
+		"cages": [["gagBarrel", 2, Vector3(0, 0, 21.5), 0.0], ["healBarrel", 0, Vector3(0, 0, -36.5), 180.0]],
+	},
+	"15": {
+		"rows": {
+			0: [Vector3(96, 0, -14), Vector3(4, 0, 0), 180.0],
+			1: [Vector3(-96, 0, 14), Vector3(4, 0, 0), 0.0],
+			2: [Vector3(16, 0, -33), Vector3(0, 0, 4), 90.0],
+			3: [Vector3(-18, 0, 38), Vector3(4, 0, 0), 0.0],
+		},
+		"cages": [["gagBarrel", 2, Vector3(40, 0, -32), -90.0], ["healBarrel", 3, Vector3(4, 0, 46), 180.0]],
+	},
+}
+
 ## Cog levels for four toons on a made floor: the lowest and highest in a row, the
 ## Supervisor, and the three beside him.
 const _LEVELS: Dictionary = {
 	12500: [7, 9, 10, 9],
 	12600: [8, 9, 11, 9],
 	12700: [8, 10, 11, 10],
+	12800: [9, 10, 12, 10],
 }
 
 
 ## The room as it stands on a made floor. The one handed in is not touched.
-static func room(id: String, original: Dictionary) -> Dictionary:
+static func room(id: String, original: Dictionary, version: int = 0) -> Dictionary:
 	var fights := 0
 	for block: Dictionary in original["cogs"]:
 		fights = maxi(fights, int(block["cell"]) + 1)
@@ -50,32 +96,57 @@ static func room(id: String, original: Dictionary) -> Dictionary:
 	var made := original.duplicate(true)
 	# A battle starts when a toon walks into a row. The door keeps the way out.
 	made["blockers"] = []
-	var rows: Dictionary = _ROWS.get(id, {})
+	var rows: Dictionary = _part(id, "rows", version, _ROWS.get(id, {}))
 	var placed: Dictionary = {}
 	for cog: Dictionary in made["cogs"]:
 		var cell := int(cog["cell"])
 		if not rows.has(cell):
 			continue
-		var row: Array = rows[cell]
-		var spot: Vector3 = row[0] + row[1] * (float(placed.get(cell, 0)) - 1.5)
+		stand(cog, rows[cell], int(placed.get(cell, 0)))
 		placed[cell] = int(placed.get(cell, 0)) + 1
-		cog["pos"] = [spot.x, spot.y, spot.z]
-		cog["yaw"] = row[2]
+	var gone: Array = _part(id, "gone", version, _GONE.get(id, []))
 	var props: Array = []
 	for index: int in (original["props"] as Array).size():
-		if not (_GONE.get(id, []) as Array).has(index):
+		if not gone.has(index):
 			props.append(original["props"][index])
+	for more: Array in _part(id, "add", version, []):
+		var turned := Basis(Vector3.UP, deg_to_rad(more[1]))
+		var at: Vector3 = more[0]
+		props.append({
+			"kind": "mintProductPallet", "o": [at.x, at.y, at.z],
+			"x": [turned.x.x, turned.x.y, turned.x.z], "y": [turned.y.x, turned.y.y, turned.y.z], "z": [turned.z.x, turned.z.y, turned.z.z],
+		})
 	made["props"] = props
 	made["locks"] = fights
 	return made
 
 
-static func cages(id: String) -> Array:
-	return _CAGES.get(id, [])
+## Puts one Cog of four in its row: the first is 0.
+static func stand(cog: Dictionary, row: Array, index: int) -> void:
+	var spot: Vector3 = row[0] + row[1] * (index - 1.5)
+	cog["pos"] = [spot.x, spot.y, spot.z]
+	cog["yaw"] = row[2]
 
 
-static func valves(id: String) -> Array:
-	return _VALVES.get(id, [])
+static func has_second(id: String) -> bool:
+	return _SECOND.has(id)
+
+
+## The rows of the second version, by their number.
+static func second_rows(id: String) -> Dictionary:
+	return _SECOND[id]["rows"]
+
+
+static func _part(id: String, part: String, version: int, first: Variant) -> Variant:
+	return first if version != 1 or not _SECOND.has(id) else (_SECOND[id] as Dictionary).get(part, first)
+
+
+static func cages(id: String, version: int = 0) -> Array:
+	return _part(id, "cages", version, _CAGES.get(id, []))
+
+
+static func valves(id: String, version: int = 0) -> Array:
+	return _part(id, "valves", version, _VALVES.get(id, []))
 
 
 static func has_stairs(id: String) -> bool:

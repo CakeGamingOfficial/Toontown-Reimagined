@@ -500,30 +500,6 @@ static func variety_total() -> int:
 	return count
 
 
-static func describe(plot: Dictionary) -> String:
-	if plot.is_empty():
-		return "Empty"
-	if bool(plot.get("wilted", false)):
-		return "%s wilted" % title(plot)
-	var stage := int(plot.get("stage", 0))
-	var word := "seedling"
-	if stage == 1:
-		word = "growing"
-	elif stage == 2:
-		word = "established"
-	elif stage >= 3:
-		word = "ready"
-	var name := title(plot)
-	if int(plot.get("kind", 1)) == 2:
-		return name
-	var water := int(plot.get("water", 0))
-	var thirst := "needs water" if water <= 0 else "watered for %d day%s" % [water, "" if water == 1 else "s"]
-	if stage >= 3:
-		return "%s - ready to pick, %s" % [name, thirst]
-	var left := maxi(int(_thresholds(plot)[2]) - int(plot.get("growth", 0)), 1)
-	return "%s - %s, %s, ready in %d day%s" % [name, word, thirst, left, "" if left == 1 else "s"]
-
-
 static func _tick() -> void:
 	var record := _record()
 	var spots: Array = record.get("plots", [])
@@ -579,6 +555,11 @@ static func _advance(plant: Dictionary) -> void:
 		if growth >= int(point):
 			stage += 1
 	plant["stage"] = mini(stage, 3)
+
+
+## How many watered days a plant needs before it can be picked.
+static func days_to_grow(plant: Dictionary) -> int:
+	return maxi(int(_thresholds(plant)[2]), 1)
 
 
 static func _thresholds(plant: Dictionary) -> Array:

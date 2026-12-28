@@ -4,6 +4,7 @@ extends Node
 ## a cog, or into that cog's battle blocker, starts the street battle for the
 ## cog's battle cell.
 
+const _VERSIONS := preload("res://scenes/cog_hq/factory_versions.gd")
 const _LIST := "res://assets/cog_hq/sellbot_factory_cogs.json"
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _WALK := 3.0
@@ -29,6 +30,11 @@ const _CELLS := {
 	8: [20058, 0.0, 0.0, 0.0],
 	9: [10047, 0.0, 0.0, 0.0],
 	10: [10068, -20.0, -10.0, 0.0],
+	# The rows only a made Factory has.
+	11: [90011, 0.0, 0.0, 0.0],
+	12: [90012, 0.0, 0.0, 0.0],
+	13: [90013, 0.0, 0.0, 0.0],
+	14: [90014, 0.0, 0.0, 0.0],
 }
 ## SellbotLegFactorySpec battleBlocker cell and radius. The sphere is intangible.
 const _BLOCKERS := {
@@ -71,6 +77,8 @@ var _board: Node
 var _timing: Dictionary = {}
 var _paths: Dictionary = {}
 var _nodes: Dictionary = {}
+## Other rounds for the Cogs in a battle room's second version, by path.
+var _rounds: Dictionary[int, PackedVector3Array] = {}
 var _suits: GDScript
 var _spawned: Dictionary = {}
 var _sig := ""
@@ -107,6 +115,7 @@ func _ready() -> void:
 	var data := _read_json(_LIST)
 	_paths = data.get("paths", {})
 	_collect(get_parent(), _nodes)
+	_rounds = _VERSIONS.rounds(get_parent().get_meta("made_factory", {}))
 	_arm_blockers()
 	_suits = load("res://scenes/cogs/street_cog.gd")
 	_bind_trip()
@@ -188,7 +197,11 @@ func _spawn(row: Dictionary) -> Walker:
 	cog.stand = parent.global_transform * Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
 	cog.stand_yaw = _heading(parent, float(suit.get("h", 0.0)))
 	cog.behavior = str(suit.get("behavior", "walk"))
-	cog.points = _route(int(suit.get("path", 0)), parent, _paths, _nodes)
+	var path := int(suit.get("path", 0))
+	if _rounds.has(path):
+		cog.points = (get_parent().get_node("Geometry") as Node3D).global_transform * _rounds[path]
+	else:
+		cog.points = _route(path, parent, _paths, _nodes)
 	_cogs.append(cog)
 	if cog.points.size() >= 2:
 		cog.seg = 0
@@ -424,6 +437,9 @@ func _blocked(actor: Node3D, point: Vector3) -> bool:
 		return false
 	if cam.is_position_behind(point) or not cam.is_position_in_frustum(point):
 		return true
+	# A Cog that hides has no name yet.
+	if bool(actor.get_meta("undercover", false)):
+		return true
 	return preload("res://scenes/toons/nametags.gd").behind_wall(actor, point, cam)
 
 
@@ -452,6 +468,7 @@ func _wait_trip(delta: float) -> void:
 	_claim_wait = 1.0
 	var payload := {
 		"entrance": int(_ELEVATOR.entrance),
+		"layout": int(_ELEVATOR.layout),
 		"district": district_id,
 	}
 	var toon := _toon()

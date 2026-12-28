@@ -7,6 +7,8 @@ extends Node
 const _DATA := "res://assets/cog_hq/mint_data.json"
 const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
 const _LOCKS := preload("res://scenes/cog_hq/mint_locks.gd")
+const _GEMS := preload("res://scenes/cog_hq/gem_stock.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _RIDE := preload("res://scenes/cog_hq/mint_elevator.gd")
 
 static var _book: Dictionary = {}
@@ -29,6 +31,10 @@ static func data() -> Dictionary:
 	if parsed is Dictionary:
 		_book = parsed
 	return _book
+
+
+static func ride_floor() -> int:
+	return _RIDE.floor_num
 
 
 static func layout() -> Dictionary:
@@ -54,7 +60,8 @@ static func _original(mint_id: int, floor_num: int) -> Dictionary:
 	var floors: Variant = book.get("layouts", {})
 	if not (floors is Dictionary):
 		return {}
-	var mint: Variant = (floors as Dictionary).get(str(mint_id), {})
+	# The Gemstone Mint has no floors from the original game, so it borrows the Bullion Mint's.
+	var mint: Variant = (floors as Dictionary).get(str(mint_id), (floors as Dictionary).get("12700", {}))
 	if not (mint is Dictionary):
 		return {}
 	var floor: Variant = (mint as Dictionary).get(str(floor_num), {})
@@ -101,7 +108,11 @@ func _ready() -> void:
 		if not (info is Dictionary):
 			continue
 		var path := String((info as Dictionary).get("file", ""))
-		var room := _instance(packed, path)
+		var room: Node3D
+		if String(piece.get("kind", "")) == "room" and _NEW.is_new(int(piece["id"])):
+			room = _NEW.make(int(piece["id"]), int(piece.get("version", 0)))
+		else:
+			room = _instance(packed, path)
 		if room == null:
 			push_error("Mint piece %s %s did not load from %s" % [piece.get("kind", ""), piece_key(piece.get("id", "")), path])
 			continue
@@ -148,7 +159,11 @@ func _products(book: Dictionary, floor: Dictionary, packed: Dictionary) -> void:
 		var kinds: Variant = catalog.get(String(prop.get("kind", "")), {})
 		if not (kinds is Dictionary):
 			continue
-		var mesh := _instance(packed, String((kinds as Dictionary).get(mint_key, "")))
+		var mesh: Node3D
+		if mint_key == "12800":
+			mesh = _GEMS.make(String(prop.get("kind", "")), _piece_at(_vec(prop.get("o", [0.0, 0.0, 0.0]))))
+		else:
+			mesh = _instance(packed, String((kinds as Dictionary).get(mint_key, "")))
 		if mesh == null:
 			continue
 		mesh.name = String(prop.get("kind", "product"))
@@ -176,6 +191,11 @@ func _blocks(floor: Dictionary) -> void:
 
 
 func _collide(node: Node) -> void:
+	if node.has_meta("own_solid"):
+		var frame := node.get_node_or_null("DoorFrame")
+		if frame != null:
+			_collide(frame)
+		return
 	var node_name := String(node.name)
 	if node_name.begins_with("gear-"):
 		# GearEntity keeps HorizontalWalls on a flat gear and VerticalAllWalls
@@ -203,25 +223,23 @@ func _collide(node: Node) -> void:
 		_collide(child)
 
 
-## MintGear2 is the toothed body. MintGearFloor is the paper skin on its top.
+## MintGear2 is the toothed body, and it is open at the top. MintGearFloor is the
+## paper skin that closes it, so both of them have to be solid.
 func _gear_solid(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
 		if mesh.visible and mesh.mesh != null and not _cutout(mesh):
-			var size := mesh.get_aabb().size
-			var thin := minf(size.x, minf(size.y, size.z))
-			if thin > 0.02:
-				var shape := mesh.mesh.create_trimesh_shape()
-				if shape is ConcavePolygonShape3D:
-					(shape as ConcavePolygonShape3D).backface_collision = true
-					var body := StaticBody3D.new()
-					body.name = String(mesh.name) + "Solid"
-					body.collision_layer = 1
-					body.collision_mask = 0
-					var col := CollisionShape3D.new()
-					col.shape = shape
-					body.add_child(col)
-					mesh.add_child(body)
+			var shape := mesh.mesh.create_trimesh_shape()
+			if shape is ConcavePolygonShape3D:
+				(shape as ConcavePolygonShape3D).backface_collision = true
+				var body := StaticBody3D.new()
+				body.name = String(mesh.name) + "Solid"
+				body.collision_layer = 1
+				body.collision_mask = 0
+				var col := CollisionShape3D.new()
+				col.shape = shape
+				body.add_child(col)
+				mesh.add_child(body)
 	for child in node.get_children():
 		_gear_solid(child)
 

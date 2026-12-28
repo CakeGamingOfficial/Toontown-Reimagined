@@ -56,6 +56,7 @@ func _ready() -> void:
 	preload("res://scenes/cog_hq/sellbot_hq_doors.gd").place(self)
 	if estate_slot >= 0:
 		_keep_estate_house(estate_slot)
+		preload("res://scenes/estate/estate_house.gd").place(self, estate_slot)
 		_DOORS.ensure_exterior(self, estate_slot)
 		var house := _DOORS.find_house(self, estate_slot)
 		if house != null:
@@ -75,6 +76,7 @@ func _ready() -> void:
 		preload("res://scenes/playgrounds/playground_flower.gd").place(self)
 	if estate_slot >= 0 and not _PLACES.is_house(scene_file_path):
 		preload("res://scenes/estate/garden_plots.gd").place(self, estate_slot)
+		preload("res://scenes/estate/estate_yard.gd").place(self, estate_slot)
 		preload("res://scenes/estate/estate_cannon.gd").place(self)
 	if scene_file_path.ends_with("party_grounds.tscn"):
 		preload("res://scenes/parties/toon_party.gd").place_grounds(self)
@@ -357,8 +359,11 @@ func _process_billboards(camera: Camera3D) -> void:
 	if camera == null:
 		return
 	for item in _billboards:
+		# A piece can be taken away after it was found, as when a house changes.
+		if not is_instance_valid(item["node"]):
+			continue
 		var node := item["node"] as Node3D
-		if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
+		if node == null or not node.is_visible_in_tree():
 			continue
 		var rest := item["rest"] as Basis
 		_yaw_toward(node, rest, camera.global_position)

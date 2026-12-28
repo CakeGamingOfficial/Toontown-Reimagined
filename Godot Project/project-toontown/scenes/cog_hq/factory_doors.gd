@@ -14,8 +14,10 @@ const _SLIDE := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_sliding.og
 const _FINAL := preload("res://assets/cog_hq/audio/CHQ_FACT_door_open_final.ogg")
 const _GREEN := Color(0.0, 1.0, 0.0, 1.0)
 const _ELEVATOR := preload("res://scenes/cog_hq/factory_elevator.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 const _ROMAN: PackedStringArray = ["One", "Two", "Three"]
 ## Locks that start closed. The others are already unlocked.
+const _SILO_DOORS: Dictionary[int, int] = {60095: 60105, 10002: 60104}
 const _START_LOCKED := {
 	10052: [1],
 	30000: [1],
@@ -30,6 +32,12 @@ var _buttons: Dictionary = {}
 var _doors: Dictionary = {}
 var _down: Dictionary = {}
 var _switch_sig := ""
+var _switch_seen := false
+var _told: Dictionary[int, bool] = {}
+## What holds each lock of a made Factory shut. Empty on the original map.
+var _made_locks: Dictionary[int, Dictionary] = {}
+var _rows_left: Dictionary = {}
+var _rows_known := false
 
 
 static func place(host: Node) -> void:
@@ -47,16 +55,51 @@ func _pull_switches() -> void:
 	var trip := int(_ELEVATOR.trip_id)
 	if trip <= 0:
 		return
-	var rows: Array = ToonNet.latest("factory:%d" % trip).get("switches", [])
+	var snap := ToonNet.latest("factory:%d" % trip)
+	if snap.is_empty():
+		return
+	var rows: Array = snap.get("switches", [])
 	var sig := JSON.stringify(rows)
 	if sig == _switch_sig:
 		return
 	_switch_sig = sig
+	# What was pressed before this toon came in is already done.
+	var late := not _switch_seen
+	_switch_seen = true
 	for item in rows:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
-		apply_switch(int(row.get("kind", 0)), int(row.get("id", 0)), bool(row.get("on", false)))
+		var ent_id := int(row.get("id", 0))
+		var helped := int(row.get("kind", 0)) == 0 and _HELPERS.is_helper(ent_id)
+		if helped and late:
+			_shut_room(ent_id, true)
+		apply_switch(int(row.get("kind", 0)), ent_id, bool(row.get("on", false)))
+		if helped and not _told.has(ent_id):
+			_told[ent_id] = true
+			if not late:
+				_tell_helped(ent_id, int(row.get("by", 0)))
+
+
+func _shut_room(ent_id: int, quiet: bool) -> void:
+	var props := get_parent().get_node_or_null("FactoryProps") if get_parent() != null else null
+	if props != null:
+		props.call("shut_room", ent_id, quiet)
+
+
+## Everyone in the group reads who made the room safe.
+func _tell_helped(ent_id: int, peer: int) -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon") if get_parent() != null else null
+	if toon == null:
+		return
+	var who := "A friend"
+	if peer == ToonNet.peer_id():
+		who = String(toon.call("battle_name"))
+	else:
+		var remotes: Variant = toon.get("_remotes")
+		if is_instance_valid(remotes):
+			who = (remotes as RemoteToons).name_for(peer, who)
+	toon.call("show_notice", _HELPERS.words(ent_id, who))
 
 
 func apply_switch(kind: int, ent_id: int, on: bool) -> void:
@@ -70,11 +113,17 @@ func apply_switch(kind: int, ent_id: int, on: bool) -> void:
 func _ready() -> void:
 	var host := get_parent()
 	if host != null:
+		var layout := load("res://scenes/cog_hq/factory_layout.gd") as GDScript
+		var made: Dictionary = layout.call("made_in", host)
+		if not made.is_empty():
+			_made_locks = layout.call("locks", made)
 		_gather(host)
+		_lay_ramps()
 
 
 func _physics_process(delta: float) -> void:
 	_pull_switches()
+	_read_rows()
 	_poll_player()
 	for ent_id in _buttons:
 		var button: CogButton = _buttons[ent_id]
@@ -94,6 +143,32 @@ func _physics_process(delta: float) -> void:
 		_advance(door)
 
 
+## The two silo rooms sit a little higher than the yard, and the edge has no face, so
+## a toon could not step up it. A ramp nobody sees does it, by door and room button.
+func _lay_ramps() -> void:
+	for ent_id: int in _SILO_DOORS:
+		var door: Door = _doors.get(ent_id) as Door
+		var button: CogButton = _buttons.get(_SILO_DOORS[ent_id]) as CogButton
+		if door == null or button == null:
+			continue
+		var side := signf(door.root.to_local(button.root.global_position).y)
+		var points := PackedVector3Array()
+		for across: float in [-5.0, 5.0]:
+			points.append(Vector3(across, -2.6 * side, -0.32))
+			points.append(Vector3(across, 0.25 * side, 0.18))
+			points.append(Vector3(across, 0.8 * side, 0.18))
+			points.append(Vector3(across, 0.8 * side, -0.6))
+			points.append(Vector3(across, -2.6 * side, -0.6))
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = points
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		var body := StaticBody3D.new()
+		body.name = "Ramp"
+		body.add_child(collision)
+		door.root.add_child(body)
+
+
 func _gather(node: Node) -> void:
 	var node_name := String(node.name)
 	if node_name.begins_with("button-"):
@@ -109,7 +184,7 @@ func _gather(node: Node) -> void:
 func _setup_button(root: Node3D, ent_id: int) -> void:
 	if root == null:
 		return
-	var cap := _named(root, "button") as MeshInstance3D
+	var cap := _part(root, "button") as MeshInstance3D
 	var button := CogButton.new()
 	button.id = ent_id
 	button.root = root
@@ -120,7 +195,7 @@ func _setup_button(root: Node3D, ent_id: int) -> void:
 		button.rest = cap.position
 		_paint(cap, button.color)
 		_solid(cap)
-	var base := _named(root, "buttonBase")
+	var base := _part(root, "buttonBase")
 	if base != null:
 		_solid(base)
 	_buttons[ent_id] = button
@@ -134,6 +209,8 @@ func _setup_door(root: Node3D, ent_id: int) -> void:
 	var model := _MODEL.instantiate()
 	root.add_child(model)
 	var locked: Array = _START_LOCKED.get(ent_id, [])
+	if not _made_locks.is_empty():
+		locked = (_made_locks.get(ent_id, {}) as Dictionary).keys()
 	for index in 3:
 		var roman: String = _ROMAN[index]
 		if locked.has(index):
@@ -197,7 +274,8 @@ func _poll_player() -> void:
 			continue
 		var local: Vector3 = door.root.to_local(where)
 		var against := absf(local.x) < 4.5 and absf(local.y) < 1.2 and local.z > -0.5 and local.z < 5.0
-		if against and not door.touching:
+		if against:
+			# A toon leaning on a door that has just shut opens it again.
 			door.touching = true
 			_try_open(door.id, true)
 		elif not against:
@@ -214,6 +292,11 @@ func _set_button(ent_id: int, on: bool, tell: bool) -> void:
 	var props := get_parent().get_node_or_null("FactoryProps") if get_parent() != null else null
 	if props != null and props.has_method("note_switch"):
 		props.call("note_switch", ent_id, on)
+	if on and _HELPERS.is_helper(ent_id):
+		_shut_room(ent_id, false)
+		# The server tells a group who it was. A Toon playing offline has only itself.
+		if tell and not ToonNet.networked():
+			_tell_helped(ent_id, ToonNet.peer_id())
 	_pose_button(button, on)
 	var stream: AudioStream = _POPUP
 	if on:
@@ -242,7 +325,51 @@ func _pose_button(button: CogButton, down: bool) -> void:
 	tween.tween_callback(_paint.bind(button.cap, color)).set_delay(duration * 0.5)
 
 
+## Whether a door is anything but shut. The rooms on both sides show while it is.
+func is_open(ent_id: int) -> bool:
+	var door: Door = _doors.get(ent_id) as Door
+	return door != null and door.state != 0
+
+
+## The Cogs still standing hold the doors of a made Factory.
+func _read_rows() -> void:
+	if _made_locks.is_empty():
+		return
+	var suits := get_parent().get_node_or_null("StreetSuits")
+	if suits == null:
+		return
+	var snap := ToonNet.latest("suits:%d:%s" % [int(suits.get("district_id")), String(suits.get("street_slug"))])
+	var listed: Array = snap.get("rows", [])
+	# A trip that has not started and one that is over both have an empty list.
+	if listed.is_empty():
+		return
+	var left := {}
+	for row: Dictionary in listed:
+		left[int((row["cog"] as Dictionary).get("cell", -1))] = true
+	if _rows_known and left.size() == _rows_left.size():
+		return
+	_rows_left = left
+	_rows_known = true
+	_drive_locks()
+
+
+func _drive_made_locks() -> void:
+	for ent_id in _made_locks:
+		var own: Dictionary = _made_locks[ent_id]
+		for index: int in own:
+			var hold: Dictionary = own[index]
+			var free := false
+			if hold.has("row"):
+				free = _rows_known and not _rows_left.has(int(hold["row"]))
+			for button: int in hold.get("buttons", []):
+				free = free or bool(_down.get(button, false))
+			_drive_lock(ent_id, index, free)
+
+
 func _drive_locks() -> void:
+	if not _made_locks.is_empty():
+		_drive_made_locks()
+		return
 	var entrance := bool(_down.get(30040, false)) or bool(_down.get(60102, false))
 	_drive_lock(30000, 1, entrance)
 	_drive_lock(30002, 1, entrance)
@@ -564,6 +691,14 @@ func _set_shown(node: Node3D, shown: bool) -> void:
 		node.visible = shown
 
 
+## A part of a button. The map numbers the parts of every button after the first.
+func _part(root: Node, called: String) -> Node3D:
+	for child in root.find_children(called + "*", "MeshInstance3D", true, false):
+		if String(child.name).rstrip("0123456789") == called:
+			return child as Node3D
+	return null
+
+
 func _named(root: Node, node_name: String) -> Node3D:
 	if root == null:
 		return null
@@ -584,6 +719,8 @@ static func _ent_id(node_name: String) -> int:
 
 
 static func _button_color(ent_id: int) -> Color:
+	if _HELPERS.is_helper(ent_id):
+		return _HELPERS.BLUE
 	if ent_id >= 20033 and ent_id <= 20036:
 		return Color(0.862745, 0.517647, 0.0941177, 1.0)
 	return Color(1.0, 0.0, 0.0, 1.0)

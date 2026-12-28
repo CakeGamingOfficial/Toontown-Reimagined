@@ -1,12 +1,14 @@
 extends PanelContainer
 
-## A message from the game itself: a maze's rules, a boarding note, a laff limit. It drops in
-## under the top of the screen and leaves by itself. The Toon does not say it.
+## A message from the game itself: a maze's rules, a boarding note, a laff limit. It is a
+## blue banner at the top of the screen, away from the Toon, so it does not look like speech.
 
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _NAME := "GameNotice"
-const _BLUE := Color(0.2, 0.55, 0.95)
+const _BLUE := Color(0.13, 0.42, 0.86)
+const _GOLD := Color(1.0, 0.78, 0.2)
+const _HIGH := 0.07
 const _SLIDE := 0.25
 
 var _words: Label
@@ -63,18 +65,18 @@ func _process(delta: float) -> void:
 		_place()
 
 
-## In the middle, below the maze clock and the chat box and above the Toon.
+## In the middle, between the chat box and what is on the right.
 func _place() -> void:
 	var view := get_viewport_rect().size
 	var big := view.y / 720.0 * _UI.size_up()
 	var px := int(21.0 * big)
-	var most := view.x * 0.38
+	var most := view.x * 0.31
 	var wide := ToonGui.font().get_multiline_string_size(_words.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > most else TextServer.AUTOWRAP_OFF
 	_words.custom_minimum_size.x = most if wide > most else 0.0
-	ToonGui.style_label(_words, Color(0.1, 0.16, 0.36), px, Color.TRANSPARENT, 0)
-	add_theme_stylebox_override("panel", _BOX.make(Color.WHITE, Color(0.86, 0.94, 1.0), _BLUE, 3.0 * big, 16.0 * big, Vector2(20.0, 9.0) * big))
+	ToonGui.style_label(_words, Color.WHITE, px, _BLUE.darkened(0.6), maxi(int(5.0 * big), 2))
+	add_theme_stylebox_override("panel", _BOX.make(_BLUE.lightened(0.22), _BLUE, _GOLD, 3.0 * big, 6.0 * big, Vector2(20.0, 8.0) * big))
 	reset_size()
 	var shown := minf(clampf(_age / _SLIDE, 0.0, 1.0), clampf((_stay - _age) / _SLIDE, 0.0, 1.0))
 	modulate.a = shown
-	position = Vector2((view.x - size.x) * 0.5, view.y * 0.335 - (1.0 - shown) * 18.0 * big)
+	position = Vector2((view.x - size.x) * 0.5, view.y * _HIGH - (1.0 - shown) * 18.0 * big)

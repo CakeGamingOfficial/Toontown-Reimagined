@@ -64,6 +64,7 @@ func _card() -> Dictionary:
 		"plots": _GARDEN.plots(slot).duplicate(true),
 		"mail": _CLOSET.mail_count() > 0,
 		"cannons": _CLOSET.cannon_rental_active(),
+		"house": _CLOSET.house(),
 	}
 
 

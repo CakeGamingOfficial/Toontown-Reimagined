@@ -120,7 +120,8 @@ static func _tint(node: Node) -> void:
 static func _find(node: Node, wanted: String) -> Node:
 	if node == null:
 		return null
-	if String(node.name) == wanted:
+	# Only the first barrel in a map keeps the plain name. The rest are numbered.
+	if String(node.name).rstrip("0123456789") == wanted:
 		return node
 	for child in node.get_children():
 		var found := _find(child, wanted)

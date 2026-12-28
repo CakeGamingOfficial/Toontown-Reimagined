@@ -266,13 +266,23 @@ static func _collect_room(node: Node, zone: Node3D, into_zone: Transform3D, job:
 		_collect_room(child, zone, into_zone, job, taken)
 
 
+## The factory things that move or go away. factory_props.gd makes them solid itself.
+const _MOVING: PackedStringArray = ["stomper-", "lift-", "crate-", "goon-", "gagBarrel-", "healBarrel-", "beanBarrel-", "paintMixer-", "gear-", "conveyorBelt-"]
+
+
 static func _skip_room_piece(node: Node) -> bool:
+	# A new facility room is already folded, and brings its own solids.
+	if node.has_meta("own_solid"):
+		return true
 	var node_name := String(node.name)
+	for start in _MOVING:
+		if node_name.begins_with(start):
+			return true
 	# The elevator, the handshake doors, and the floor buttons stay separate
 	# so they can still move. A combined room cannot slide a door.
 	if node_name.begins_with("Factory"):
 		return true
-	if node_name.begins_with("door-") or node_name.begins_with("button-"):
+	if node_name.begins_with("door-") or node_name.begins_with("button-") or node_name == "HelperArrow":
 		return true
 	if node_name == "ZoneSolid" or node_name.begins_with("ZoneBatch"):
 		return true
@@ -470,6 +480,8 @@ static func _take_surface(mesh: MeshInstance3D, surface: int, to_local: Transfor
 		opaque = false
 	# Fence pictures are masked, but the wall behind the picture is solid.
 	var wall := boundary_wall(mesh)
+	# The Oil Room's floor is a grating with holes in its picture. Toons walk on it.
+	var solid := opaque or String(mesh.name).begins_with("platform")
 	while cursor + 2 < limit:
 		var i0 := cursor
 		var i1 := cursor + 1
@@ -487,7 +499,7 @@ static func _take_surface(mesh: MeshInstance3D, surface: int, to_local: Transfor
 		bucket.verts.append(p0)
 		bucket.verts.append(p1)
 		bucket.verts.append(p2)
-		if opaque and all_faces:
+		if solid and all_faces:
 			job.faces.append(p0)
 			job.faces.append(p1)
 			job.faces.append(p2)

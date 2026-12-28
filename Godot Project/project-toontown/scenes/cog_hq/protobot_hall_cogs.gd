@@ -3,23 +3,11 @@ extends "res://scenes/cog_hq/office_cogs.gd"
 ## The Cogs in the four Protobot buildings. They stand where the server put them until a toon
 ## walks up, and each group fights on a clear part of its own room.
 
-## Where each group fights, and the door it stands behind.
-const _FIGHTS := {
-	"protobot_blueprint.tscn": [Vector3(0, 0, -31), Vector3(0, 0, -270), Vector3(0, 0, -340)],
-	"protobot_works.tscn": [Vector3(0, 0, -33), Vector3(0, 0, -264), Vector3(0, 0, -482)],
-	"protobot_chamber.tscn": [Vector3(0, 0, -33), Vector3(0, 0, -304), Vector3(0, 0, -588), Vector3(0, 0, -668)],
-	"protobot_concept.tscn": [Vector3(0, 0, -31), Vector3(0, 0, -314)],
-}
-const _BEHIND := {
-	"protobot_blueprint.tscn": [0, 3, 4],
-	"protobot_works.tscn": [0, 3, 6],
-	"protobot_chamber.tscn": [0, 3, 7, 8],
-	"protobot_concept.tscn": [0, 4],
-}
+const _MAKER := preload("res://scenes/cog_hq/protobot_maker.gd")
 
 
 static func place(host: Node) -> void:
-	if Engine.is_editor_hint() or host == null or not _FIGHTS.has(host.scene_file_path.get_file()):
+	if Engine.is_editor_hint() or host == null or not _TRIPS.PROTO_HALLS.has(host.scene_file_path.get_file()):
 		return
 	if host.get_node_or_null("StreetSuits") != null:
 		return
@@ -45,7 +33,7 @@ func _process(delta: float) -> void:
 			if actor.has_meta("tube"):
 				actor.set_meta("office_hidden", false)
 			continue
-		var door := int(_BEHIND[_file()][int(actor.get_meta("cell", 0))])
+		var door := _door_of(int(actor.get_meta("cell", 0)))
 		actor.visible = door == 0 or bool(rooms.call("gate_open", door))
 		actor.set_meta("office_hidden", not actor.visible)
 		if actor.has_meta("tube"):
@@ -72,8 +60,27 @@ func group_clear(cell: int) -> bool:
 
 
 func cell_battle(cell: int) -> Dictionary:
-	var spots: Array = _FIGHTS[_file()]
-	return {"origin": spots[cell], "yaw": 0.0} if cell >= 0 and cell < spots.size() else {}
+	var rows := _rows()
+	if cell < 0 or cell >= rows.size():
+		return {}
+	var room: Dictionary = rows[cell]
+	var spec: Dictionary = _MAKER.ROOMS[int(room["building"])][int(room["room"])]
+	return {"origin": Vector3(0.0, 0.0, -float(spec["fight"]) - float(room["shift"])), "yaw": 0.0}
+
+
+## The rooms with a row of Cogs, in walking order.
+func _rows() -> Array:
+	var number := _TRIPS.run_number(_file())
+	return _MAKER.rows(_TRIPS.PROTO_HALLS.find(_file()), number) if number > 0 else []
+
+
+## Which door of the run a row stands behind.
+func _door_of(cell: int) -> int:
+	var run := _MAKER.plan(_TRIPS.PROTO_HALLS.find(_file()), _TRIPS.run_number(_file()))
+	for index: int in run.size():
+		if int(run[index]["cell"]) == cell:
+			return index
+	return 0
 
 
 func _file() -> String:

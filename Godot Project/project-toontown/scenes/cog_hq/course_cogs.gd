@@ -220,7 +220,7 @@ func _prepare_nametags() -> void:
 
 
 func _blocked(actor: Node3D, point: Vector3) -> bool:
-	if bool(actor.get_meta("office_hidden", false)):
+	if bool(actor.get_meta("office_hidden", false)) or bool(actor.get_meta("undercover", false)):
 		return true
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

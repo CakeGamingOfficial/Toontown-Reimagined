@@ -1542,7 +1542,7 @@ func log_player_line(text: String) -> void:
 
 ## What game_notice.gd puts on the screen. The log stays on the tab that is open.
 func log_game_line(text: String) -> void:
-	_append("system", "[color=#7a5a3a]%s[/color] %s" % [_clock(), _bb(text.replace("\n", " "))], -1)
+	_append("system", "[color=#7a5a3a]%s[/color] [color=#1a5fc4][lb]Game[rb][/color] %s" % [_clock(), _bb(text.replace("\n", " "))], -1)
 
 
 ## NPC speech, including joke doors. Channel "npc" is the NPCs filter and the NPC tab.

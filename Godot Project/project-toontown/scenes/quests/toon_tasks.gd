@@ -741,9 +741,9 @@ static func _cog_fits(info: Dictionary, code: String, dept: String, level: int, 
 
 ## The facilities each boss task can be done in.
 const _BOSS_PLACES: Dictionary = {
-	FACTORY: [11500, 11500], FOREMAN: [11500, 11500], PART: [11500, 11500],
-	MINT: [12500, 12700], SUPERVISOR: [12500, 12700],
-	OFFICE: [13300, 13600], COURSE: [10500, 10700],
+	FACTORY: [11500, 11800], FOREMAN: [11500, 11800], PART: [11500, 11800],
+	MINT: [12500, 12800], SUPERVISOR: [12500, 12800],
+	OFFICE: [13300, 13600], COURSE: [10500, 10800],
 }
 
 

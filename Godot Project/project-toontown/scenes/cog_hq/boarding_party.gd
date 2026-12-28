@@ -22,15 +22,16 @@ const _READY := [
 	"Don't leave this area or you will leave the Boarding Group.",
 ]
 
-## FactoryLaffMinimums, and the boss lobbies take eight. One party per area.
+## The laff each place is made for only warns a Toon. Nobody is turned away for it. The
+## boss lobbies take eight. One party per area.
 const _ZONES := {
 	"sellbot_factory_exterior.tscn": {
 		"max": 4, "seats": 4, "kind": "factory", "promo": -1,
 		"ride": "sellbot_factory.tscn",
-		"names": ["Front Entrance", "Side Entrance"],
-		"laff": [0, 31],
-		"lets": ["Let's go to the Front Entrance.", "Let's go to the Side Entrance."],
-		"going": ["We're going to the Front Entrance.", "We're going to the Side Entrance."],
+		"names": ["Oil Factory", "Gear Factory", "Wire Factory", "Body Factory"],
+		"laff": [0, 30, 40, 50],
+		"lets": ["Let's go to the Oil Factory.", "Let's go to the Gear Factory.", "Let's go to the Wire Factory.", "Let's go to the Body Factory."],
+		"going": ["We're going to the Oil Factory.", "We're going to the Gear Factory.", "We're going to the Wire Factory.", "We're going to the Body Factory."],
 	},
 	"sellbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 3,
@@ -43,10 +44,10 @@ const _ZONES := {
 	"cashbot_trainyard.tscn": {
 		"max": 4, "seats": 4, "kind": "mint", "promo": -1,
 		"ride": "cashbot_mint.tscn",
-		"names": ["Coin Mint", "Dollar Mint", "Bullion Mint"],
-		"laff": [0, 66, 71],
-		"lets": ["Let's go to the Coin Mint.", "Let's go to the Dollar Mint.", "Let's go to the Bullion Mint."],
-		"going": ["We're going to the Coin Mint.", "We're going to the Dollar Mint.", "We're going to the Bullion Mint."],
+		"names": ["Coin Mint", "Dollar Mint", "Bullion Mint", "Gemstone Mint"],
+		"laff": [60, 65, 70, 75],
+		"lets": ["Let's go to the Coin Mint.", "Let's go to the Dollar Mint.", "Let's go to the Bullion Mint.", "Let's go to the Gemstone Mint."],
+		"going": ["We're going to the Coin Mint.", "We're going to the Dollar Mint.", "We're going to the Bullion Mint.", "We're going to the Gemstone Mint."],
 	},
 	"cashbot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 2,
@@ -60,7 +61,7 @@ const _ZONES := {
 		"max": 4, "seats": 4, "kind": "office", "promo": -1,
 		"ride": "lawbot_office.tscn",
 		"names": ["Lawbot A Office", "Lawbot B Office", "Lawbot C Office", "Lawbot D Office"],
-		"laff": [0, 81, 86, 96],
+		"laff": [80, 85, 90, 95],
 		"lets": ["Let's go to the Lawbot A Office.", "Let's go to the Lawbot B Office.", "Let's go to the Lawbot C Office.", "Let's go to the Lawbot D Office."],
 		"going": ["We're going to the Lawbot A Office.", "We're going to the Lawbot B Office.", "We're going to the Lawbot C Office.", "We're going to the Lawbot D Office."],
 	},
@@ -75,16 +76,16 @@ const _ZONES := {
 	"bossbot_country_club.tscn": {
 		"max": 4, "seats": 4, "kind": "course", "promo": -1,
 		"ride": "bossbot_course.tscn",
-		"names": ["Front Two", "Middle Four", "Back Eight"],
-		"laff": [0, 101, 106],
-		"lets": ["Let's go to the Front Two.", "Let's go to the Middle Four.", "Let's go to the Back Eight."],
-		"going": ["We're going to the Front Two.", "We're going to the Middle Four.", "We're going to the Back Eight."],
+		"names": ["Front Two", "Middle Four", "Back Eight", "Side Six"],
+		"laff": [100, 102, 106, 104],
+		"lets": ["Let's go to the Front Two.", "Let's go to the Middle Four.", "Let's go to the Back Eight.", "Let's go to Side Six."],
+		"going": ["We're going to the Front Two.", "We're going to the Middle Four.", "We're going to the Back Eight.", "We're going to Side Six."],
 	},
 	"protobot_yard.tscn": {
 		"max": 4, "seats": 4, "kind": "blueprint", "promo": -1,
 		"ride": ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn", "protobot_concept.tscn"],
 		"names": ["Blueprint Hall", "Prototype Works", "Test Chamber", "Concept Lab"],
-		"laff": [0, 0, 0, 0],
+		"laff": [111, 116, 121, 106],
 		"lets": ["Let's go to Blueprint Hall.", "Let's go to Prototype Works.", "Let's go to the Test Chamber.", "Let's go to the Concept Lab."],
 		"going": ["We're going to Blueprint Hall.", "We're going to Prototype Works.", "We're going to the Test Chamber.", "We're going to the Concept Lab."],
 	},
@@ -224,20 +225,13 @@ static func leader_line() -> String:
 
 ## 1 means the toon may board. 0 means a rejection was already shown.
 ## -1 means this call showed it.
-static func gate(toon: Node, file: String, dest: int, told: bool) -> int:
+static func gate(toon: Node, file: String, _dest: int, told: bool) -> int:
 	if toon == null:
 		return 0
 	if waiting_on_leader():
 		if not told and toon.has_method("show_popup"):
 			toon.call("show_popup", _ONLY_LEADER)
 		return -1 if not told else 0
-	var need := need_laff(file, dest)
-	if toon.has_method("battle_hp"):
-		var hp: Vector2i = toon.call("battle_hp")
-		if hp.x < need:
-			if not told and toon.has_method("show_notice"):
-				toon.call("show_notice", laff_line(need))
-			return -1 if not told else 0
 	var promo := int(zone_info(file).get("promo", -1))
 	if promo >= 0 and not DisguisePage.ready_for_promotion(promo):
 		if not told and toon.has_method("show_popup"):
@@ -246,8 +240,20 @@ static func gate(toon: Node, file: String, dest: int, told: bool) -> int:
 	return 1
 
 
-static func laff_line(need: int) -> String:
-	return "You need %d laff points to ride this elevator." % need
+## What to ask before going somewhere made for more laff than this Toon has when full.
+## The leader of a group hears about everyone in it.
+static func warnings(dest: int, max_hp: int) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var need := need_laff(scene_file(), dest)
+	if max_hp < need:
+		lines.append("This place is made for Toons with %d laff. You have %d." % [need, max_hp])
+	if leading():
+		for item: Variant in _members(my_group()):
+			var peer := int(item)
+			var card := ToonNet.latest("toon:%d" % peer)
+			if peer != ToonNet.peer_id() and card.has("max_hp") and int(card["max_hp"]) < need:
+				lines.append("%s only has %d laff. This place is made for %d." % [String(card.get("name", "A friend")), int(card["max_hp"]), need])
+	return lines
 
 
 static func need_laff(file: String, dest: int) -> int:
@@ -390,11 +396,11 @@ func _invite(sender: int, invitee: int, zone: String) -> void:
 		return
 	var names: Array = info.get("names", [])
 	if names.size() == 1:
-		var reason := _qualify(invitee, sender, info, 0)
+		var reason := _qualify(invitee, sender, info)
 		if reason != "":
 			_tell(sender, reason)
 			return
-		reason = _qualify(sender, sender, info, 0)
+		reason = _qualify(sender, sender, info)
 		if reason != "":
 			_tell(sender, reason)
 			return
@@ -607,7 +613,6 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 		return "Something went wrong; try again later."
 	var failed: Array[int] = []
 	var kind := ""
-	var need := need_laff(String(group.get("zone", "")), dest)
 	var aboard := 0
 	for id in _members(group):
 		var card := _card(int(id))
@@ -617,16 +622,10 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 			if kind == "" or kind == "battle":
 				kind = "battle"
 				failed.append(int(id))
-		elif int(card.get("hp", 0)) < need:
-			if kind == "" or kind == "laff":
-				kind = "laff"
-				failed.append(int(id))
 		elif int(info.get("promo", -1)) >= 0 and not _promoted(card, int(info.get("promo", -1))):
 			if kind == "" or kind == "promo":
 				kind = "promo"
 				failed.append(int(id))
-	if kind == "laff":
-		return _who_failed(group, failed, "you have less than %d laff points." % need, "%s has less than %d laff points." % ["%s", need], "%s have less than %d laff points." % ["%s", need])
 	if kind == "promo":
 		var short := String(info.get("short", "promotion merits"))
 		return _who_failed(group, failed, "you do not have enough %s." % short, "%%s does not have enough %s." % short, "%%s do not have enough %s." % short)
@@ -674,17 +673,9 @@ func _who_failed(group: Dictionary, failed: Array[int], leader_bit: String, one:
 	return "Your group cannot board because %s" % many.replace("%s", listed)
 
 
-func _qualify(peer: int, inviter: int, info: Dictionary, dest: int) -> String:
+func _qualify(peer: int, inviter: int, info: Dictionary) -> String:
 	var card := _card(peer)
-	var need := 0
-	var laff: Array = info.get("laff", [])
-	if dest >= 0 and dest < laff.size():
-		need = int(laff[dest])
 	var called := _name(peer)
-	if int(card.get("hp", 0)) < need:
-		if peer == inviter:
-			return "You need %d Laff Points before being a member of this Boarding Group." % need
-		return "%s needs %d Laff Points before being a member of this Boarding Group." % [called, need]
 	if int(info.get("promo", -1)) >= 0 and not _promoted(card, int(info.get("promo", -1))):
 		if peer == inviter:
 			return "You need to earn a promotion before being a member of this Boarding Group."

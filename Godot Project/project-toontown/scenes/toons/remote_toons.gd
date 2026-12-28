@@ -446,6 +446,8 @@ func _apply(channel: String) -> void:
 	puppet["pose_msec"] = Time.get_ticks_msec()
 	puppet["departing"] = false
 	puppet["fishing"] = bool(state.get("fishing", false))
+	if String(state.get("name", "")) != "":
+		puppet["called"] = String(state["name"])
 	puppet["pose"] = float(state.get("pose", -1.0))
 	puppet["rod"] = int(state.get("rod", 0))
 	puppet["seen"] = true
@@ -653,6 +655,12 @@ func actor_for(peer: int) -> ToonActor:
 
 
 ## The other Toons who are here to be seen, for a doodle to take an interest in.
+## What that player's Toon is called.
+func name_for(peer: int, fallback: String) -> String:
+	var puppet: Dictionary = _puppets.get(peer, {})
+	return String(puppet.get("called", fallback))
+
+
 func people() -> Array[ToonActor]:
 	var found: Array[ToonActor] = []
 	for peer in _puppets:

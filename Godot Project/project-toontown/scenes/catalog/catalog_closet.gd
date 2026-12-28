@@ -53,6 +53,8 @@ static func owns(item: Dictionary) -> bool:
 		return _TANK.rod() >= item_id
 	if kind == "garden":
 		return _GARDEN.special_count(item_id) > 0
+	if kind == "house":
+		return has_house(item_id)
 	if _kept(kind):
 		return _list(row, "catalog").has(_token(item))
 	return false
@@ -77,6 +79,13 @@ static func mail_count() -> int:
 
 static func mail_waiting() -> int:
 	return _slot_rows().size() - mail_rows().size()
+
+
+## Orders still on their way, soonest first.
+static func later_rows() -> Array:
+	var rows := _slot_rows().filter(func(row: Variant) -> bool: return row is Dictionary and not _arrived(row))
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("due", 0)) < int(b.get("due", 0)))
+	return rows
 
 
 static func mail_rows() -> Array:
@@ -161,6 +170,12 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 		_TANK.set_rod(item_id)
 	elif kind == "garden":
 		_GARDEN.add_special(item_id)
+	elif kind == "house":
+		var houses := _list(row, "houses")
+		if not houses.has(item_id):
+			houses.append(item_id)
+		row["houses"] = houses
+		row["house"] = item_id
 	elif kind == "rental" and item_id == 1:
 		_start_cannon_rental(int(item.get("minutes", 2880)))
 	elif _kept(kind):
@@ -170,6 +185,28 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 			owned.append(token)
 		row["catalog"] = owned
 	_book[str(owner)] = row
+	_write()
+
+
+## The house standing on this Toon's estate. 0 is the cottage everyone starts with.
+static func house() -> int:
+	return int(_row().get("house", 0))
+
+
+## JSON hands numbers back as floats, so these are compared as ints.
+static func has_house(item_id: int) -> bool:
+	if item_id == 0:
+		return true
+	for owned: Variant in _list(_row(), "houses"):
+		if int(owned) == item_id:
+			return true
+	return false
+
+
+static func move_in(item_id: int) -> void:
+	if not has_house(item_id):
+		return
+	_row()["house"] = item_id
 	_write()
 
 

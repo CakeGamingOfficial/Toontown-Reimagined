@@ -9,6 +9,9 @@ const _LIST := "res://assets/cog_hq/sellbot_factory_cogs.json"
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SELLBOTS: PackedStringArray = ["cc", "tm", "nd", "gh", "ms", "tf", "m", "mh"]
+const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
+const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
+const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _BOARD := 15.0
 const _CLOSE := 2.0
 const _MAX := 4
@@ -122,6 +125,8 @@ func act(peer: int, action: String, payload: Dictionary) -> void:
 		_goons(peer, payload)
 	elif action == "goon":
 		_goon_dead(peer, int(payload.get("id", 0)))
+	elif action == "mark":
+		_mark(peer, String(payload.get("key", "")), payload.get("value", true))
 	elif action == "switch":
 		_switch(peer, int(payload.get("kind", 0)), int(payload.get("id", 0)), bool(payload.get("on", false)))
 
@@ -226,7 +231,9 @@ func _claim(peer: int, payload: Dictionary) -> void:
 		return
 	var district := int(payload.get("district", 1))
 	var entrance := int(payload.get("entrance", 0))
-	var trip := _open_trip(district, entrance, [peer])
+	# This toon walked in without the elevator and has built a Factory already.
+	var layout := int(payload.get("layout", -1))
+	var trip := _open_trip(district, entrance, [peer], layout)
 	_publish_self(peer, trip)
 
 
@@ -316,6 +323,9 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 	var info := _owned(peer)
 	if info.is_empty() or ent_id <= 0:
 		return
+	if kind == 0 and _HELPERS.is_helper(ent_id):
+		_help(peer, info, ent_id, on)
+		return
 	var rows: Array = info.get("switches", [])
 	var next: Array = []
 	var wrote := false
@@ -329,6 +339,28 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 		next.append({"kind": kind, "id": ent_id, "on": on})
 	info["switches"] = next
 	_publish_world(trip)
+
+
+## What the group has done in a room that is not from the original.
+func _mark(peer: int, key: String, value: Variant) -> void:
+	var info := _owned(peer)
+	if info.is_empty() or not key.begins_with("room:"):
+		return
+	var marks: Dictionary = info.get("marks", {})
+	marks[key] = value
+	info["marks"] = marks
+	_publish_world(int(_peer.get(peer, 0)))
+
+
+## A helper button stays down for the whole trip, and remembers who pressed it first.
+func _help(peer: int, info: Dictionary, ent_id: int, on: bool) -> void:
+	var rows: Array = info.get("switches", [])
+	if not on or rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == ent_id):
+		return
+	rows = rows.duplicate()
+	rows.append({"kind": 0, "id": ent_id, "on": true, "by": peer})
+	info["switches"] = rows
+	_publish_world(int(_peer.get(peer, 0)))
 
 
 func _tick(car: Dictionary, delta: float, into: bool) -> void:
@@ -384,7 +416,8 @@ func _tick(car: Dictionary, delta: float, into: bool) -> void:
 		_publish_exit(int(car.get("trip", 0)))
 
 
-func _open_trip(district: int, entrance: int, peers: Array) -> int:
+func _open_trip(district: int, entrance: int, peers: Array, asked: int = -1) -> int:
+	var layout := asked if _MAKER.is_layout(asked) else _MAKER.pick(entrance)
 	var trip := _next
 	_next += 1
 	var riders: Array = []
@@ -399,7 +432,8 @@ func _open_trip(district: int, entrance: int, peers: Array) -> int:
 		"district": district,
 		"entrance": entrance,
 		"peers": riders,
-		"rows": _roll_factory(trip, riders.size()),
+		"layout": layout,
+		"rows": _roll_factory(trip, riders.size(), layout),
 		"barrels": [],
 		"crates": {},
 		"goons": [],
@@ -568,6 +602,7 @@ func _packed(car: Dictionary) -> Dictionary:
 		"toons": car.get("toons", []),
 		"trip": int(car.get("trip", 0)),
 		"entrance": int(car.get("entrance", 0)),
+		"layout": int((_trips.get(int(car.get("trip", 0)), {}) as Dictionary).get("layout", 0)),
 	}
 
 
@@ -594,6 +629,7 @@ func _publish_world(trip: int) -> void:
 		"goons": info.get("goons", []),
 		"dead": info.get("dead", []),
 		"switches": info.get("switches", []),
+		"marks": info.get("marks", {}),
 		"entrance": int(info.get("entrance", 0)),
 	})
 
@@ -603,11 +639,17 @@ func _publish_self(peer: int, trip: int) -> void:
 	ToonNet.publish("factory-self:%d" % peer, {
 		"trip": trip,
 		"entrance": int(info.get("entrance", 0)),
+		"layout": int(info.get("layout", 0)),
 	})
 
 
 func _car_key(district: int, entrance: int) -> String:
 	return "factory-car:%d:%d" % [district, entrance]
+
+
+## Which of the four Factories a group is in.
+func kind_at(slug: String) -> int:
+	return _MAKER.kind_of(int((_trips.get(_number(slug), {}) as Dictionary).get("layout", 0)))
 
 
 func _slug(trip: int) -> String:
@@ -661,7 +703,7 @@ func _cog_stand(cog_id: int, fallback: Vector3) -> Vector3:
 	return fallback
 
 
-func _roll_factory(trip: int, toons: int) -> Array:
+func _roll_factory(trip: int, toons: int, layout: int) -> Array:
 	var catalog := _read_json(_CATALOG)
 	var data := _read_json(_LIST)
 	var by_code := {}
@@ -670,7 +712,10 @@ func _roll_factory(trip: int, toons: int) -> Array:
 			by_code[str((item as Dictionary)["code"])] = item
 	var roster: Array = []
 	var next_id := trip * 200 + 1
-	for item in data.get("cogs", []):
+	var specs: Array = data.get("cogs", [])
+	if layout > _MAKER.ORIGINAL:
+		specs = _made_rows(specs, layout, toons)
+	for item in specs:
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
@@ -679,7 +724,7 @@ func _roll_factory(trip: int, toons: int) -> Array:
 		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1 and not boss)
 		if suit.is_empty():
 			continue
-		suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
+		suit["level"] = _SCALE.level(int(suit.get("level", 1)), toons)
 		suit["parent"] = int(spec.get("parent", 0))
 		suit["pos"] = spec.get("pos", [0.0, 0.0, 0.0])
 		suit["h"] = float(spec.get("h", 0.0))
@@ -699,6 +744,25 @@ func _roll_factory(trip: int, toons: int) -> Array:
 		})
 		next_id += 1
 	return roster
+
+
+## The Cogs of the rooms a made Factory has, in rows that suit the group.
+func _made_rows(specs: Array, layout: int, toons: int) -> Array:
+	var wanted := _MAKER.rows(layout)
+	var kept: Array = []
+	for item: Dictionary in specs:
+		if wanted.has(int(item.get("cell", 0))):
+			kept.append(item)
+	for row: int in _MAKER.NEW_ROWS:
+		if not wanted.has(row):
+			continue
+		var levels: Array = _MAKER.NEW_ROWS[row]["levels"]
+		for index in levels.size():
+			kept.append({
+				"parent": int(_MAKER.NEW_ROWS[row]["node"]), "pos": [(index - 1) * 6.0, 0.0, 0.0], "h": 0.0,
+				"behavior": "stand", "path": 0, "level": int(levels[index]), "skeleton": 0, "cell": row, "boss": 0,
+			})
+	return _SCALE.fit_rows(_MAKER.toughen(kept, layout), toons)
 
 
 func _suit(by_code: Dictionary, level: int, skeleton: bool) -> Dictionary:

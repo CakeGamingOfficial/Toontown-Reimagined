@@ -7,6 +7,7 @@ extends Node
 ## tiles, or lasting three Avoid cycles, finishes those two so the room can
 ## be completed when its button is out of reach.
 
+const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COGS := preload("res://scenes/cog_hq/office_cogs.gd")
@@ -19,6 +20,57 @@ const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _TOON_WIDE := 0.8
+const _MAKER := preload("res://scenes/cog_hq/office_maker.gd")
+const _VERSIONS := preload("res://scenes/cog_hq/office_versions.gd")
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
+const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
+const _SLUMP := preload("res://assets/cog_hq/audio/CHQ_GOON_hunker_down.ogg")
+
+## What the group reads when a room's helper button is pressed.
+const _HELPED: Dictionary[int, String] = {
+	3: "%s shut off the stompers and cameras!",
+	5: "%s shut off the Goons!",
+	6: "%s shut off the stompers!",
+	7: "%s shut off the cameras!",
+	9: "%s shut off the Goon!",
+	11: "%s shut off the stompers and the camera!",
+	12: "%s shut off the cameras!",
+	100: "%s shut off the Goons!",
+	101: "%s shut off the stompers and cameras!",
+	102: "%s shut off the Goons!",
+	103: "%s shut off the stompers, cameras and moving walls!",
+}
+## The last camera of this room shines on one side of the doorway, so its button is on
+## the other.
+const _HELP_CLEAR: Dictionary[int, Vector3] = {7: Vector3(-2.4, 0.0, 2.6)}
+## A room with a row of Cogs at the way out has its button in front of them, far enough
+## off that stepping on it does not start the battle.
+const _HELP_SPOTS: Dictionary[int, Vector3] = {
+	3: Vector3(0.0, 0.0, -27.0),
+	5: Vector3(-14.0, 0.0, -14.5),
+	11: Vector3(-14.0, 0.0, -14.5),
+	12: Vector3(0.0, 0.0, -28.0),
+	100: Vector3(0.0, 0.0, -27.0),
+	102: Vector3(0.0, 0.0, -30.0),
+}
+## The bookcases that leave the way open at the far end of their move. The others leave
+## it open where they start.
+const _OPEN_FAR: Array[int] = [10031, 10034]
+const _SYMBOLS := preload("res://assets/cog_hq/new_rooms/laser_symbols.png")
+## Where each symbol is in that picture. One to eight come first.
+const _PICTURES: Dictionary[int, int] = {12: 8, 10: 9, 11: 9, 13: 10, 14: 11, 16: 12, 17: 13, 15: 14}
+const _LIGHT_RED := Color(1.0, 0.16, 0.12)
+## How fast a camera's light goes from mark to mark.
+const _LIGHT_SPEED := 4.0
+## A Toon this far above a light's floor is out of it.
+const _LIGHT_TALL := 8.0
+## Movers that turn what they move instead of sliding it, in degrees.
+const _TURNS: Dictionary[int, float] = {100011: 360.0}
+## How much faster a Goon goes while it makes up for being stunned.
+const _GOON_RUSH := 1.6
+const _STAND := 0.8
+const _CONE_SIDES := 24
+const _CLEAR := 0.05
 
 var _lasers: Array[Dictionary] = []
 var _buttons: Array[Dictionary] = []
@@ -28,6 +80,7 @@ var _cameras: Array[Dictionary] = []
 var _platforms: Array[Dictionary] = []
 var _movers: Array[Dictionary] = []
 var _goons: Array[Dictionary] = []
+var _look := _LOOK.new()
 var _barrels: Array[Dictionary] = []
 var _blockers: Array[Dictionary] = []
 var _told := false
@@ -36,6 +89,10 @@ var _hazard := 0
 ## This room has a door that waits for its rows, so nothing has to stop a toon mid-room.
 var _made_room := false
 var _locks: Node
+## The new rounds of the Goons in the room being set up, if this is its second version.
+var _rounds: Dictionary = {}
+## The server's clock, so everyone in the group sees every hazard at the same place.
+var _time := 0.0
 
 
 static func place(host: Node) -> void:
@@ -52,6 +109,7 @@ static func place(host: Node) -> void:
 
 
 func _ready() -> void:
+	_time = fposmod(ToonNet.now(), 3600.0)
 	# Everyone on the floor gets the same laser fields.
 	seed(_TRIPS.floor_seed("lawbot_office.tscn"))
 	var rooms: Dictionary = _RUN.book().get("rooms", {})
@@ -75,12 +133,23 @@ func _ready() -> void:
 			continue
 		var piece_index := int(piece.get_meta("piece", 0))
 		_made_room = locked.has(piece_index)
+		var row: Dictionary = floor["pieces"][piece_index]
+		var changed := _VERSIONS.changes(row)
+		_rounds = _VERSIONS.rounds(row)
+		for pair: Array in _VERSIONS.swaps(row):
+			_swap(_find(piece, "ent-%d" % int(pair[0])), _find(piece, "ent-%d" % int(pair[1])))
 		for item in (spec as Dictionary).get("entities", []):
 			if item is Dictionary:
-				_add(piece, piece_index, item)
+				_add(piece, piece_index, (item as Dictionary).merged(changed.get(int((item as Dictionary).get("id", 0)), {}), true))
+		if _NEW.is_new(room_id):
+			var own := piece.get_node("Room%d" % room_id)
+			if own.has_method("entities"):
+				for item: Dictionary in own.call("entities", int(own.get("version"))):
+					_add(piece, piece_index, item)
 		_lights_barrel(piece, room_id)
 	randomize()
 	_take_cages(host)
+	_help_buttons(host)
 
 
 func _physics_process(delta: float) -> void:
@@ -88,18 +157,89 @@ func _physics_process(delta: float) -> void:
 	var body := _feet()
 	if toon == null or body == null:
 		return
+	# A slow moment while loading puts this clock behind. It catches up with the
+	# server's, and never runs backward.
+	var behind := wrapf(fposmod(ToonNet.now(), 3600.0) - fposmod(_time, 3600.0), -1800.0, 1800.0)
+	_time += maxf(delta + behind * (1.0 if behind > 0.5 else 0.1), 0.0)
+	_poll_platforms(body)
 	var here := body.global_position
 	_poll_shared()
 	_poll_buttons(here)
 	_poll_lasers(toon, here, delta)
 	_poll_doors(here)
-	_poll_stompers(toon, here, delta)
-	_poll_cameras(toon, here, delta)
-	_poll_platforms(delta)
+	_poll_stompers(toon, body, delta)
 	_poll_movers(delta)
+	_poll_cameras(toon, here, delta)
 	_poll_goons(toon, here, delta)
 	_poll_barrels(toon, here)
 	_poll_blockers(here)
+
+
+## Trades the places of two barrels.
+func _swap(one: Node3D, other: Node3D) -> void:
+	if one == null or other == null:
+		return
+	var place := one.global_transform
+	one.global_transform = other.global_transform
+	other.global_transform = place
+
+
+## One helper button for each room with hazards. Only the made floors have them.
+func _help_buttons(host: Node) -> void:
+	var floor := host.get_node_or_null("OfficeFloor")
+	if floor == null or _RUN.layout < _MAKER.FIRST_MADE:
+		return
+	var rows: Array[int] = []
+	for lock: Dictionary in _RUN.floor_plan().get("locks", []):
+		rows.append(int(lock["piece"]))
+	var help := _HELP.new()
+	help.name = "HelpButtons"
+	help.hazards = self
+	add_child(help)
+	var pieces: Array[Node3D] = floor.get("_pieces")
+	for index: int in pieces.size() - 1:
+		var id := int(pieces[index].get_meta("room", 0))
+		if _NEW.is_new(id) and bool(_NEW.facts(id).get("HAZARD", false)):
+			help.add(str(id), _NEW.facts(id)["HELP"], pieces[index], pieces[index + 1])
+			continue
+		if not _HELPED.has(id) or not pieces[index + 1].has_node("DoorFrame"):
+			continue
+		var spot: Vector3 = _HELP_SPOTS.get(id, _HELP.SPOT) if rows.has(index) else _HELP_CLEAR.get(id, _HELP.SPOT)
+		help.add(str(id), _HELPED[id], pieces[index], pieces[index + 1], spot)
+
+
+## A helper button: nothing in that room can hurt a Toon again on this floor. Quiet is
+## for a Toon who comes in after it was pressed. The lifts and moving platforms never
+## hurt anyone and carry Toons to barrels, so they keep going.
+func shut_room(id: String, quiet: bool) -> void:
+	if _NEW.is_new(int(id)):
+		for own in get_parent().find_children("Room" + id, "", true, false):
+			own.call("shut", quiet)
+		return
+	for list: Array[Dictionary] in [_stompers, _cameras, _goons, _movers]:
+		for item: Dictionary in list:
+			if int(item["room"]) != int(id) or item.has("off"):
+				continue
+			item["off"] = true
+			item["quiet"] = quiet
+	for goon: Dictionary in _goons:
+		if int(goon["room"]) == int(id):
+			_slump(goon)
+
+
+func _slump(goon: Dictionary) -> void:
+	var quiet := bool(goon["quiet"])
+	goon["fallen"] = 60.0 if quiet else 0.0
+	var node := goon["node"] as Node3D
+	if quiet or node == null:
+		return
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = _SLUMP
+	voice.max_distance = 60.0
+	voice.unit_size = 8.0
+	node.add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
 
 
 ## The barrels that a row of Cogs is guarding.
@@ -135,14 +275,25 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 			_doors.append(_make_door(node, piece_index, spec))
 		"stomper":
 			_stompers.append(_make_stomper(node, spec))
+			_stompers[-1]["room"] = int(piece.get_meta("room", 0))
 		"securityCamera":
-			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": _harm(int(spec.get("damPow", 8))), "left": 0.0, "beam": _beam(node)})
+			_cameras.append({"node": node, "radius": float(spec.get("radius", 15.0)), "damage": _harm(int(spec.get("damPow", 8))), "left": 0.0, "beam": _beam(node), "light": _floor_light(node, float(spec.get("radius", 15.0)))})
+			_cameras[-1]["room"] = int(piece.get_meta("room", 0))
+			_cameras[-1]["marks"] = _marks(piece, spec)
+			_cameras[-1]["legs"] = _legs(_cameras[-1]["marks"])
+			_cameras[-1]["start"] = float(spec.get("lightStart", 0.0))
+			var lens: Array = spec.get("projector", [0.0, 0.0, 25.0])
+			_cameras[-1]["lens"] = Vector3(float(lens[0]), float(lens[1]), float(lens[2]))
 		"platform":
 			_platforms.append(_make_platform(node, spec))
 		"mover":
 			_movers.append(_make_mover(piece, spec))
+			_movers[-1]["room"] = int(piece.get_meta("room", 0))
+			_movers[-1]["turn"] = float(_TURNS.get(ent_id, 0.0))
+			_movers[-1]["far"] = _OPEN_FAR.has(int(spec.get("entity2Move", 0)))
 		"goon":
 			_goons.append(_make_goon(piece, node, spec))
+			_goons[-1]["room"] = int(piece.get_meta("room", 0))
 		"gagBarrel", "healBarrel":
 			var track := _LABEL.track_for(ent_id, spec.get("gagTrack", "random"))
 			if node != null:
@@ -173,6 +324,8 @@ func _make_laser(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary
 		"sx": float(spec.get("gridScaleX", 20.0)),
 		"sy": float(spec.get("gridScaleY", 20.0)),
 		"state": "live",
+		"retry": int(spec.get("retry", 0)),
+		"told": false,
 		"tx": -1,
 		"ty": -1,
 		"age": 0.0,
@@ -182,6 +335,8 @@ func _make_laser(node: Node3D, piece_index: int, spec: Dictionary) -> Dictionary
 	}
 	var mesh: MeshInstance3D = laser["mesh"]
 	mesh.name = "LaserGrid"
+	mesh.set_meta("not_solid", true)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mesh)
 	_start_grid(laser)
 	_draw_grid(laser)
@@ -306,8 +461,10 @@ func _poll_lasers(toon: Node, here: Vector3, delta: float) -> void:
 			laser["tx"] = -1
 			laser["ty"] = -1
 			continue
-		if not _told:
+		# A room with every game in it tells the name of each one.
+		if not (bool(laser["told"]) if int(laser["retry"]) > 0 else _told):
 			_told = true
+			laser["told"] = true
 			toon.call("show_notice", _game_name(str(laser["game"])))
 		var cols := int(laser["cols"])
 		var rows := int(laser["rows"])
@@ -401,6 +558,9 @@ func _laser_win(laser: Dictionary, told := false) -> void:
 func _laser_fail(laser: Dictionary, told := false) -> void:
 	if str(laser["state"]) != "live":
 		return
+	if int(laser["retry"]) > 0:
+		_try_again(laser)
+		return
 	laser["state"] = "failed"
 	var mesh: MeshInstance3D = laser["mesh"]
 	mesh.visible = false
@@ -409,6 +569,19 @@ func _laser_fail(laser: Dictionary, told := false) -> void:
 	if not told:
 		_TRIPS.mark(_laser_key(laser), "failed")
 		_TRIPS.send("cell", {"piece": int(laser["piece"]), "cell": int(laser["cell"]), "reveal": true})
+
+
+## This field has no Cogs in it. The Toon goes back to the start of a fresh one.
+func _try_again(laser: Dictionary) -> void:
+	_once(_LASER_ON)
+	_start_grid(laser)
+	_draw_grid(laser)
+	laser["tx"] = -1
+	laser["ty"] = -1
+	laser["age"] = 0.0
+	laser["cycles"] = 0
+	laser["entered"] = false
+	(laser["node"] as Node3D).get_parent().call("tripped", int(laser["id"]))
 
 
 func _fire(piece: int, ent_id: int) -> void:
@@ -439,15 +612,17 @@ func _poll_doors(here: Vector3) -> void:
 		_DOOR.open(node, false)
 
 
-func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
+func _poll_stompers(toon: Node, body: Node3D, delta: float) -> void:
 	for stomper in _stompers:
+		var here := body.global_position
 		var model: Node3D = stomper["model"]
 		if model == null:
 			continue
+		if stomper.has("off"):
+			_raise_stomper(stomper, here, delta)
+			continue
 		var period := maxf(float(stomper["period"]), 0.2)
-		var age := float(stomper["age"]) + delta
-		stomper["age"] = age
-		var t := fposmod(age / period + float(stomper["phase"]), 1.0)
+		var t := fposmod(_time / period + float(stomper["phase"]), 1.0)
 		var span := float(stomper["range"])
 		var motion := int(stomper["motion"])
 		var along := 0.0
@@ -476,13 +651,31 @@ func _poll_stompers(toon: Node, here: Vector3, delta: float) -> void:
 				along = -span
 			else:
 				along = -span * (1.0 - (t - 0.75) / 0.25)
+		var before := model.global_position
+		var stood := _stands_on(stomper, here)
 		model.position.y = float(stomper["rest"]) + along
+		# A Toon on a rising head goes up with it and can still walk. A falling one
+		# drops out from under them.
+		if stood and model.global_position.y > before.y:
+			_carry(stomper, body, before)
+			here = body.global_position
 		var landed := t < float(stomper["last"])
 		stomper["last"] = t
 		var under := _under_stomper(stomper, here)
 		_stomper_solid(stomper, not under)
 		if landed and under and toon.has_method("squish"):
 			toon.call("squish", int(stomper["damage"]))
+
+
+## Up to the top of its move, where it stays.
+func _raise_stomper(stomper: Dictionary, here: Vector3, delta: float) -> void:
+	var model: Node3D = stomper["model"]
+	var rest := float(stomper["rest"])
+	var other := rest - float(stomper["range"])
+	var up := (model.get_parent() as Node3D).global_basis.y.y
+	var top := maxf(rest, other) if up > 0.0 else minf(rest, other)
+	model.position.y = top if bool(stomper["quiet"]) else move_toward(model.position.y, top, 20.0 * delta)
+	_stomper_solid(stomper, not _under_stomper(stomper, here))
 
 
 ## True from the moment a Toon steps under a raised head until they step out.
@@ -516,17 +709,23 @@ func _poll_cameras(toon: Node, here: Vector3, delta: float) -> void:
 	for camera in _cameras:
 		var node: Node3D = camera["node"]
 		var beam: MeshInstance3D = camera["beam"]
+		if camera.has("off"):
+			beam.visible = false
+			_dim(camera, delta)
+			continue
 		camera["left"] = float(camera["left"]) - delta
 		var radius := float(camera["radius"])
-		var offset := here - node.global_position
-		var dist := offset.length()
-		var watching := dist < radius and dist > 0.5
-		beam.visible = watching
-		if not watching:
+		var spot := _light_spot(camera)
+		(camera["light"] as Node3D).global_position = spot
+		var lens := node.global_transform * (camera["lens"] as Vector3)
+		beam.visible = true
+		beam.global_transform = Transform3D(Basis(Vector3(radius, 0.0, 0.0), lens - spot, Vector3(0.0, 0.0, radius)), spot)
+		var alarmed := float(camera["left"]) > 0.0
+		(beam.material_override as StandardMaterial3D).albedo_color.a = 1.0 if alarmed else 0.45
+		var offset := here - spot
+		if Vector2(offset.x, offset.z).length() > radius or offset.y < -2.0 or offset.y > _LIGHT_TALL:
 			continue
-		beam.look_at(here, Vector3.UP)
-		beam.scale = Vector3(0.15, 0.15, dist)
-		if float(camera["left"]) > 0.0:
+		if alarmed or not node.is_visible_in_tree():
 			continue
 		camera["left"] = 2.0
 		_once(_SHUTTER)
@@ -534,16 +733,65 @@ func _poll_cameras(toon: Node, here: Vector3, delta: float) -> void:
 			toon.call("squish", int(camera["damage"]))
 
 
-func _poll_platforms(delta: float) -> void:
+## The marks a camera's light goes between. The original named up to three.
+func _marks(piece: Node3D, spec: Dictionary) -> Array[Node3D]:
+	var marks: Array[Node3D] = []
+	for index: int in range(1, 4):
+		var mark := _find(piece, "ent-%d" % int(spec.get("trackTarget%d" % index, 0)))
+		if mark != null:
+			marks.append(mark)
+	if bool(spec.get("lightBack", false)):
+		marks.reverse()
+	return marks
+
+
+## Where a camera's light is now. It goes from mark to mark and round again, always on
+## the camera's own floor.
+func _light_spot(camera: Dictionary) -> Vector3:
+	var marks: Array[Node3D] = camera["marks"]
+	var home := (camera["node"] as Node3D).global_position + Vector3.UP * 0.12
+	if marks.is_empty():
+		return home
+	var legs: PackedFloat32Array = camera["legs"]
+	var total := 0.0
+	for leg: float in legs:
+		total += leg
+	var gone := fposmod(_time + float(camera["start"]) * total, total)
+	for index: int in marks.size():
+		if gone < legs[index]:
+			var spot := marks[index].global_position.lerp(marks[(index + 1) % marks.size()].global_position, gone / legs[index])
+			return Vector3(spot.x, home.y, spot.z)
+		gone -= legs[index]
+	return Vector3(marks[0].global_position.x, home.y, marks[0].global_position.z)
+
+
+## How long a light takes from each of its marks to the next. Some marks move, so this
+## is worked out once, before they do.
+func _legs(marks: Array[Node3D]) -> PackedFloat32Array:
+	var legs := PackedFloat32Array()
+	for index: int in marks.size():
+		legs.append(maxf(marks[index].global_position.distance_to(marks[(index + 1) % marks.size()].global_position) / _LIGHT_SPEED, 0.1))
+	return legs
+
+
+## A light that was shut off fades out.
+func _dim(camera: Dictionary, delta: float) -> void:
+	var light: MeshInstance3D = camera["light"]
+	if not light.visible:
+		return
+	var paint := light.material_override as StandardMaterial3D
+	paint.albedo_color.a = 0.0 if bool(camera["quiet"]) else move_toward(paint.albedo_color.a, 0.0, delta * 1.5)
+	light.visible = paint.albedo_color.a > 0.0
+
+
+func _poll_platforms(body: Node3D) -> void:
 	for platform in _platforms:
 		var model: Node3D = platform["model"]
 		if model == null:
 			continue
 		var period := maxf(float(platform["period"]), 0.2)
 		var wait := clampf(float(platform["wait"]), 0.0, 0.9)
-		var age := float(platform["age"]) + delta
-		platform["age"] = age
-		var t := fposmod(age / period + float(platform["phase"]), 1.0)
+		var t := fposmod(_time / period + float(platform["phase"]), 1.0)
 		var hold := wait
 		var move := (1.0 - wait) * 0.5
 		var along := 0.0
@@ -556,7 +804,47 @@ func _poll_platforms(delta: float) -> void:
 		else:
 			along = 1.0 - (t - hold - move) / maxf(move, 0.01)
 		var offset: Vector3 = platform["offset"]
+		var before := model.global_position
+		var stood := _stands_on(platform, body.global_position)
 		model.position = (platform["rest"] as Vector3) + offset * clampf(along, 0.0, 1.0)
+		if stood:
+			_carry(platform, body, before)
+
+
+## Moves a Toon along with what they stand on. On the way up their feet are kept clear
+## of the top, or it would hold them and they could not walk.
+func _carry(item: Dictionary, body: Node3D, before: Vector3) -> void:
+	var model: Node3D = item["model"]
+	var step := model.global_position - before
+	body.global_position += step
+	if step.y > 0.0:
+		var top := (model.global_transform * (item["space"] as AABB)).end.y
+		body.global_position.y = maxf(body.global_position.y, top + _CLEAR)
+
+
+## True while a Toon's feet are on top of a platform or a stomper's head.
+func _stands_on(platform: Dictionary, feet: Vector3) -> bool:
+	var space: AABB = platform["space"]
+	var world := (platform["model"] as Node3D).global_transform * space
+	return (
+		feet.x > world.position.x - 0.3 and feet.x < world.end.x + 0.3
+		and feet.z > world.position.z - 0.3 and feet.z < world.end.z + 0.3
+		and absf(feet.y - world.end.y) < _STAND
+	)
+
+
+func _model_box(model: Node3D) -> AABB:
+	var found := AABB()
+	if model == null:
+		return found
+	var into := model.global_transform.affine_inverse()
+	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		var box := into * mesh.global_transform * mesh.get_aabb()
+		found = box if found.size == Vector3.ZERO else found.merge(box)
+	return found
 
 
 func _poll_movers(delta: float) -> void:
@@ -566,15 +854,25 @@ func _poll_movers(delta: float) -> void:
 		var rest: Vector3 = mover["rest"]
 		if node == null:
 			continue
+		if mover.has("off"):
+			if float(mover["turn"]) != 0.0:
+				continue
+			var open := target if bool(mover["far"]) else rest
+			node.position = open if bool(mover["quiet"]) else node.position.move_toward(open, 9.0 * delta)
+			continue
 		var go := float(mover["go"])
 		var back := float(mover["back"])
 		var wait_a := float(mover["wait_a"])
 		var wait_b := float(mover["wait_b"])
 		var total := maxf(go + back + wait_a + wait_b, 0.2)
-		var age := float(mover["age"]) + delta
-		mover["age"] = age
-		var t := fposmod(age, total)
-		if t < go:
+		var t := fposmod(_time + float(mover["shift"]) * total, total)
+		if float(mover["turn"]) != 0.0:
+			var turned := minf(t / maxf(go, 0.01), 1.0)
+			if t > go + wait_b:
+				turned = maxf(1.0 - (t - go - wait_b) / maxf(back, 0.01), 0.0)
+			# The room has Z up.
+			node.rotation.z = deg_to_rad(float(mover["turn"])) * turned
+		elif t < go:
 			node.position = rest.lerp(target, t / maxf(go, 0.01))
 		elif t < go + wait_b:
 			node.position = target
@@ -588,7 +886,13 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 	for goon in _goons:
 		var node: Node3D = goon["node"]
 		var points: PackedVector3Array = goon["points"]
-		if node == null or points.size() < 2:
+		if node == null:
+			continue
+		if goon.has("off"):
+			goon["fallen"] = float(goon["fallen"]) + delta
+			_look.pose(goon.get("mesh"), "collapse", float(goon["fallen"]), false)
+			continue
+		if points.size() < 2:
 			continue
 		goon["stun"] = maxf(float(goon.get("stun", 0.0)) - delta, 0.0)
 		var crown := node.global_position + Vector3.UP * (1.8 * maxf(float(goon.get("scale", 1.0)), 0.5))
@@ -596,22 +900,19 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 			goon["stun"] = 4.0
 		if float(goon["stun"]) > 0.0:
 			continue
-		var index := int(goon["index"])
-		var nxt := (index + 1) % points.size()
-		var goal := points[nxt]
-		var current := node.position
-		var step := goal - current
-		var dist := step.length()
 		var speed := float(goon["speed"])
-		if dist < speed * delta + 0.05:
-			goon["index"] = nxt
-			node.position = goal
-		elif dist > 0.001:
-			node.position = current + step * (speed * delta / dist)
-			var flat := Vector3(step.x, step.y, 0.0)
-			if flat.length_squared() > 0.001:
-				# Path points live in the path node's panda axes: Z is up.
-				node.rotation = Vector3(0.0, 0.0, atan2(step.x, step.y))
+		# Everyone sees a Goon at the same place on its round. One that was stunned is
+		# behind, and hurries until it has caught up.
+		var length := float(goon["length"])
+		var behind := fposmod(_time * speed - float(goon["walked"]), length)
+		var pace := minf(behind, speed * _GOON_RUSH * delta) if behind < length * 0.5 else 0.0
+		if not goon.has("begun"):
+			goon["begun"] = true
+			pace = behind
+		goon["walked"] = fposmod(float(goon["walked"]) + pace, length)
+		_put_goon(goon, node, points)
+		if pace > 0.0:
+			_look.walk(goon.get("mesh"), speed, float(goon["scale"]), delta)
 		if node.global_position.distance_to(here) > float(goon["radius"]):
 			continue
 		var forward := node.global_transform.basis.y
@@ -624,6 +925,28 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 			continue
 		if toon.has_method("squish"):
 			toon.call("squish", int(goon["strength"]))
+
+
+## Puts a Goon where it is on its round, facing the way it goes. Path points live in
+## the path node's panda axes: Z is up.
+func _put_goon(goon: Dictionary, node: Node3D, points: PackedVector3Array) -> void:
+	var gone := float(goon["walked"])
+	for index: int in points.size():
+		var next := points[(index + 1) % points.size()]
+		var step := next - points[index]
+		var leg := step.length()
+		if gone < leg:
+			node.position = points[index] + step * (gone / leg)
+			node.rotation = Vector3(0.0, 0.0, atan2(-step.x, step.y))
+			return
+		gone -= leg
+
+
+func _round_length(points: PackedVector3Array) -> float:
+	var length := 0.0
+	for index: int in points.size():
+		length += points[index].distance_to(points[(index + 1) % points.size()])
+	return maxf(length, 0.1)
 
 
 ## LawbotOfficeLobby_Lights00 entity 100016. rewardPerGrab is 42. The shipped
@@ -738,6 +1061,7 @@ func _make_stomper(node: Node3D, spec: Dictionary) -> Dictionary:
 	return {
 		"model": model,
 		"head": _head_box(model),
+		"space": _head_box(model),
 		"under": false,
 		"solid": true,
 		"last": 0.0,
@@ -747,7 +1071,6 @@ func _make_stomper(node: Node3D, spec: Dictionary) -> Dictionary:
 		"range": float(spec.get("range", 8.0)),
 		"motion": int(spec.get("motion", 3)),
 		"damage": _harm(int(spec.get("damage", 10))),
-		"age": fposmod(ToonNet.now(), 3600.0),
 	}
 
 
@@ -761,7 +1084,7 @@ func _make_platform(node: Node3D, spec: Dictionary) -> Dictionary:
 		"period": float(spec.get("period", 4.0)),
 		"wait": float(spec.get("waitPercent", 0.1)),
 		"phase": float(spec.get("phaseShift", 0.0)),
-		"age": fposmod(ToonNet.now(), 3600.0),
+		"space": _model_box(model),
 	}
 
 
@@ -786,21 +1109,28 @@ func _make_mover(piece: Node3D, spec: Dictionary) -> Dictionary:
 		"back": float(spec.get("pos1Move", 2.0)),
 		"wait_a": float(spec.get("pos0Wait", 0.0)),
 		"wait_b": float(spec.get("pos1Wait", 3.0)),
-		"age": fposmod(ToonNet.now(), 3600.0),
+		"shift": float(spec.get("shift", 0.0)),
 	}
 
 
 func _make_goon(piece: Node3D, node: Node3D, spec: Dictionary) -> Dictionary:
-	_hide_hat(node, str(spec.get("goonType", "sg")))
+	var mesh := _dress_goon(node, str(spec.get("goonType", "sg")))
 	var points := _goon_points(piece, node)
+	var id := int(spec.get("id", 0))
+	if _rounds.has(id):
+		points.clear()
+		for spot: Array in _rounds[id]:
+			points.append((node.get_parent() as Node3D).to_local(piece.global_transform * Vector3(float(spot[0]), 0.0, float(spot[1]))))
 	var scale := 1.0
 	var raw: Variant = spec.get("scale", 1.0)
 	if raw is float or raw is int:
 		scale = float(raw)
 	return {
 		"node": node,
+		"mesh": mesh,
 		"points": points,
-		"index": 0,
+		"walked": 0.0,
+		"length": _round_length(points),
 		"speed": float(spec.get("velocity", 4.0)),
 		"radius": float(spec.get("attackRadius", 15.0)),
 		"fov": float(spec.get("hFov", 70.0)),
@@ -851,6 +1181,23 @@ func _entity(piece: Node3D, ent_id: int) -> Dictionary:
 	return {}
 
 
+## The room file numbers its Goons' joints, so the walk cannot find them. The
+## Goon the other facilities use goes in its place.
+func _dress_goon(node: Node3D, goon_type: String) -> Node3D:
+	var packed := load("res://assets/cog_hq/goon.glb") as PackedScene
+	var mesh: Node3D = null if packed == null else packed.instantiate() as Node3D
+	if mesh == null:
+		_hide_hat(node, goon_type)
+		return null
+	for child in node.get_children():
+		if String(child.name).begins_with("Cog_Goonie") and child is Node3D:
+			(child as Node3D).visible = false
+	mesh.name = "Goon"
+	node.add_child(mesh)
+	_LOOK.stand(mesh, true, 1.0, goon_type)
+	return mesh
+
+
 func _hide_hat(node: Node, goon_type: String) -> void:
 	var hidden := "hard_hat" if goon_type == "sg" else "security_hat"
 	_hide_named(node, hidden)
@@ -883,21 +1230,66 @@ func _solid(node: Node3D, spec: Dictionary) -> void:
 	body.add_child(shape)
 
 
+## The cone of light from a camera down to the floor: one foot round and one foot tall
+## until it is stretched to fit. It fades toward the floor.
 func _beam(node: Node3D) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	mesh.name = "CameraBeam"
-	var box := BoxMesh.new()
-	box.size = Vector3(1.0, 1.0, 1.0)
-	mesh.mesh = box
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: int in _CONE_SIDES:
+		tool.set_color(Color(_LIGHT_RED, 0.3))
+		tool.add_vertex(Vector3.UP)
+		for edge: int in [side, side + 1]:
+			var angle := TAU * edge / _CONE_SIDES
+			tool.set_color(Color(_LIGHT_RED, 0.08))
+			tool.add_vertex(Vector3(cos(angle), 0.0, sin(angle)))
+	mesh.mesh = tool.commit()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(1.0, 0.2, 0.2, 0.45)
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.vertex_color_use_as_albedo = true
 	mesh.material_override = material
-	mesh.position = Vector3(0.0, 0.0, 0.5)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.set_meta("not_solid", true)
 	mesh.visible = false
 	node.add_child(mesh)
 	return mesh
+
+
+## The red light a camera throws on the floor. It is as wide as the camera can see, so
+## a Toon can keep out of it.
+func _floor_light(node: Node3D, radius: float) -> MeshInstance3D:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.8, 0.9, 0.96, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.45), Color(1, 1, 1, 0.55), Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
+	var spot := GradientTexture2D.new()
+	spot.gradient = fade
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(1.0, 0.5)
+	spot.width = 256
+	spot.height = 256
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_texture = spot
+	paint.albedo_color = Color(_LIGHT_RED, 0.75)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * radius * 2.0
+	var light := MeshInstance3D.new()
+	light.name = "CameraLight"
+	light.mesh = sheet
+	light.material_override = paint
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light.set_meta("not_solid", true)
+	# The room has Z up, which is the way the sheet faces.
+	light.position = Vector3(0.0, 0.0, 0.12)
+	node.add_child(light)
+	return light
 
 
 func _draw_grid(laser: Dictionary) -> void:
@@ -908,6 +1300,10 @@ func _draw_grid(laser: Dictionary) -> void:
 	var sy := float(laser["sy"])
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var signs := SurfaceTool.new()
+	signs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var signed := false
+	var gap := minf(sx / cols, sy / rows) * 0.04
 	var grid: Array = laser["grid"]
 	for x in cols:
 		for y in rows:
@@ -915,24 +1311,44 @@ func _draw_grid(laser: Dictionary) -> void:
 			var x1 := sx * float(x + 1) / float(cols)
 			var y0 := sy * float(y) / float(rows)
 			var y1 := sy * float(y + 1) / float(rows)
-			_quad(tool, x0, x1, y0, y1, _color(int(grid[x][y])))
-	mesh.mesh = tool.commit()
+			var symbol := int(grid[x][y])
+			_quad(tool, x0 + gap, x1 - gap, y0 + gap, y1 - gap, _color(symbol))
+			var picture := symbol - 1 if symbol > 0 and symbol < 9 else int(_PICTURES.get(symbol, -1))
+			if picture < 0:
+				continue
+			signed = true
+			# A square one in the middle, the right way up for a Toon walking in.
+			var half := minf(x1 - x0, y1 - y0) * 0.36
+			var middle := Vector2(x0 + x1, y0 + y1) * 0.5
+			var ink := Color(1.0, 0.3, 0.25) if symbol == 12 else Color.WHITE
+			_quad(signs, middle.x - half, middle.x + half, middle.y - half, middle.y + half, ink, picture)
+	var made := tool.commit()
+	made.surface_set_material(0, _laser_paint(null))
+	if signed:
+		made = signs.commit(made)
+		made.surface_set_material(1, _laser_paint(_SYMBOLS))
+	mesh.mesh = made
 
 
-func _quad(tool: SurfaceTool, x0: float, x1: float, y0: float, y1: float, color: Color) -> void:
+## The squares glow by themselves, and show from both sides.
+static func _laser_paint(picture: Texture2D) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_texture = picture
+	paint.vertex_color_use_as_albedo = true
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.render_priority = 0 if picture == null else 1
+	return paint
+
+
+func _quad(tool: SurfaceTool, x0: float, x1: float, y0: float, y1: float, color: Color, picture := 0) -> void:
 	var z := 0.08
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x0, y0, z))
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x1, y0, z))
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x1, y1, z))
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x0, y0, z))
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x1, y1, z))
-	tool.set_color(color)
-	tool.add_vertex(Vector3(x0, y1, z))
+	var corner := Vector2(picture % 4, picture / 4) * 0.25
+	for spot: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		tool.set_color(color)
+		tool.set_uv(corner + Vector2(spot.x, 1.0 - spot.y) * 0.25)
+		tool.add_vertex(Vector3(lerpf(x0, x1, spot.x), lerpf(y0, y1, spot.y), z))
 
 
 func _color(symbol: int) -> Color:

@@ -6,8 +6,9 @@ extends RefCounted
 
 const NAME := "FishBucket"
 const _MODEL := preload("res://assets/neighborhoods/toon_estate/fish_bucket.glb")
-## On the grass behind the piers, with its front away from the pond.
-const _AT := Vector3(61.0, 0.0, 129.0)
+## On the grass behind the piers and the rack of rods, with its front away from the pond
+## and room to walk between.
+const _AT := Vector3(67.0, 0.0, 131.0)
 const _TURN := 90.0
 
 

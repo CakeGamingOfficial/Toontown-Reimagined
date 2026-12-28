@@ -66,6 +66,7 @@ func build(floor: Dictionary, pieces: Array[Node3D]) -> void:
 		if place + 1 >= pieces.size():
 			continue
 		var id := str(int(spec["id"]))
+		var version := int(spec.get("version", 0))
 		var cells: Array[int] = []
 		for cell: int in int(spec["rows"]):
 			cells.append(int(place / 2.0) * 100 + cell)
@@ -73,9 +74,9 @@ func build(floor: Dictionary, pieces: Array[Node3D]) -> void:
 		var lock := _door(pieces[place], pieces[place + 1], cells)
 		if lock != null and not _REDESIGN.valves(id).is_empty():
 			_steam(lock)
-		for row: Array in _REDESIGN.cages(id):
+		for row: Array in _REDESIGN.cages(id, version):
 			_cage(pieces[place], row, cells[0])
-		for row: Array in _REDESIGN.valves(id):
+		for row: Array in _REDESIGN.valves(id, version):
 			_valve(pieces[place], row, cells[0])
 
 

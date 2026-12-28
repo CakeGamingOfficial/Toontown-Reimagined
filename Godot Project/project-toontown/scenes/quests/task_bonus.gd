@@ -21,10 +21,10 @@ const _DEPTS: Array[String] = ["s", "m", "l", "c", "p"]
 ## be done on the easiest street.
 const _PLACE_LEVEL := {
 	2000: 2, 1000: 3, 5000: 3, 4000: 4, 3000: 5, 9000: 6,
-	11000: 6, 11500: 6, 12000: 8, 12500: 9, 12600: 10, 12700: 11,
+	11000: 6, 11500: 6, 11600: 7, 11700: 8, 11800: 9, 12000: 8, 12500: 9, 12600: 10, 12700: 11, 12800: 12,
 	13000: 9, 14000: 9, 10000: 11,
 }
-const _MINT := {12500: 110, 12600: 140, 12700: 170}
+const _MINT := {12500: 110, 12600: 140, 12700: 170, 12800: 200}
 ## One of each of these. A building depends on its floors instead.
 const _ONE := {
 	"factory": 100, "foreman": 100, "office": 140, "course": 200, "field": 60,

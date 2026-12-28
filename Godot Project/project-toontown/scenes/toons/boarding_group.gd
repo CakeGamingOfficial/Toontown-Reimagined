@@ -303,7 +303,7 @@ func _tick_go(delta: float, group: Dictionary) -> void:
 		_count("Confirming...\n%d" % ceili(_confirm), ceili(_confirm))
 		if _confirm <= 0.0:
 			_confirm = -1.0
-			BoardingParty.request("go", {})
+			_send_go(group)
 		return
 	if not _counting(group) or not _members(group).has(ToonNet.peer_id()):
 		_clock.visible = false
@@ -311,6 +311,14 @@ func _tick_go(delta: float, group: Dictionary) -> void:
 		return
 	var left := ceili(float(_pull(group).get("at", 0.0)) - ToonNet.now())
 	_count("Going to\n%s in %d" % [BoardingParty.dest_name(group), left], left)
+
+
+## The leader is asked first when the place is made for more laff than somebody has.
+func _send_go(group: Dictionary) -> void:
+	var toon := get_tree().current_scene.get_node_or_null("PlaygroundToon") if get_tree().current_scene != null else null
+	if toon != null and not bool(await toon.call("confirm_danger", "the %s" % BoardingParty.dest_name(group).trim_prefix("the "), int(group.get("dest", 0)))):
+		return
+	BoardingParty.request("go", {})
 
 
 func _count(text: String, second: int) -> void:

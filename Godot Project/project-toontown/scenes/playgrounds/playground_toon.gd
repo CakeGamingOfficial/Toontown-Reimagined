@@ -625,6 +625,7 @@ func _ready() -> void:
 	elif _VISIT.is_home(_scene_path()):
 		preload("res://scenes/estate/estate_host.gd").open(get_tree())
 	if _PLACES.is_house(_scene_path()):
+		preload("res://scenes/interiors/house_rooms.gd").place(get_parent())
 		_SURFACES.apply(get_parent())
 		preload("res://scenes/interiors/house_furniture.gd").place(get_parent())
 		if _own_home():
@@ -1331,13 +1332,14 @@ func battle_hp() -> Vector2i:
 
 ## A Cog building, facility, or boss door. Shops never ask. Empty means it is safe
 ## to walk in.
-## Laff at a fifth of the meter, or no sound, throw, squirt, or drop.
+## Laff at a fifth of the meter, or no sound, throw, squirt, or drop. `dest` counts the
+## places in boarding_party.gd, for a place made for more laff than this toon has.
 ## A sad toon is turned away from anything that leads to a Cog fight.
-func confirm_danger(place: String) -> bool:
+func confirm_danger(place: String, dest := -1) -> bool:
 	if _is_sad():
 		await tell_too_sad()
 		return false
-	var lines := _danger_lines(place)
+	var lines := _danger_lines(place, dest)
 	if lines.is_empty():
 		return true
 	var was_locked := _locked
@@ -1356,14 +1358,14 @@ func tell_too_sad() -> void:
 		_locked = was_locked
 
 
-func _danger_lines(place: String) -> PackedStringArray:
+func _danger_lines(place: String, dest: int) -> PackedStringArray:
 	if _loadout == null or _loadout.max_hp <= 0:
 		return PackedStringArray()
 	var low := _loadout.hp > 0 and _loadout.hp * 5 <= _loadout.max_hp
 	var bare := _no_damage_gags()
-	if not low and not bare:
+	var lines := BoardingParty.warnings(dest, _loadout.max_hp) if dest >= 0 else PackedStringArray()
+	if not low and not bare and lines.is_empty():
 		return PackedStringArray()
-	var lines := PackedStringArray()
 	if low:
 		lines.append("Your laff is very low.")
 	if bare:
@@ -1792,13 +1794,14 @@ func _use_closet(closet: Node3D) -> void:
 	_player.set_locomotion(0.0, false, false, 0.0)
 	if _camera != null:
 		_closet_cam = _camera.global_transform
-	var book := _WARDROBE.new() as Control
+	var book := _WARDROBE.new()
 	book.name = "Wardrobe"
 	_hud().add_child(book)
 	if _VISIT.visiting():
 		book.set("trying", true)
 		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
+	_hud().visible = false
 	var style := ToonRoster.selected_style()
 	var camera_yaw := _cam_yaw
 	var kept: bool = await book.open(_player, style)
@@ -1807,6 +1810,7 @@ func _use_closet(closet: Node3D) -> void:
 	if _camera != null:
 		_camera.top_level = false
 	_closet_open = false
+	_hud().visible = true
 	if kept and style != null:
 		_CLOSET.dress(style)
 	_locked = false
@@ -1972,8 +1976,9 @@ func _finish_phone() -> void:
 
 
 func _open_catalog() -> void:
-	var book := _CATALOG.new() as Control
+	var book := _CATALOG.new()
 	book.name = "Catalog"
+	book.tasks = _tasks
 	var style := ToonRoster.selected_style()
 	_CLOSET.dress(style)
 	book.call("open", style, _player)
@@ -5640,12 +5645,19 @@ func _walk(delta: float) -> void:
 		_body.velocity.y = JUMP_FORCE
 		jumped = true
 		_jumping = true
+	elif on_floor and _body.has_meta("spring") and may_jump:
+		# The trampoline on an estate.
+		_body.velocity.y = float(_body.get_meta("spring"))
+		jumped = true
+		_jumping = true
 	elif on_floor:
 		_body.velocity.y = -2.0
 		_jumping = false
 	else:
 		_body.velocity.y -= _fall_gravity() * delta
 		impact = _body.velocity.y
+	if on_floor and _body.has_meta("spring"):
+		_body.remove_meta("spring")
 	if not jumped and (on_floor or (_body.is_on_wall() and _body.velocity.y <= 1.0)):
 		_raise_onto_step()
 	_body.floor_snap_length = 0.0 if _body.velocity.y > 0.0 else 0.6
@@ -5885,7 +5897,8 @@ func _rise_over_maze(target: Vector3, forward: Vector3) -> void:
 	if up > 0.0:
 		var seat := target - forward * 13.0 + Vector3(0.0, 17.0, 0.0)
 		# The walls over the two doorways are 4 units thick, and only as far as this.
-		seat.z = clampf(seat.z, -260.5, -173.5)
+		var ends: Vector2 = host.get_node("Geometry").call("maze_ends")
+		seat.z = clampf(seat.z, ends.x, ends.y)
 		_camera.global_position = _camera.global_position.lerp(seat, up)
 
 

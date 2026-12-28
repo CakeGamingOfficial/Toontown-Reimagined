@@ -3,6 +3,7 @@ extends Node
 ## DistributedCountryClub.gotAllRooms. Rooms past an undefeated challenge stay
 ## stashed, the same way camEnterRoom uses blockedRooms.
 
+const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
 
 var _pieces: Array[Node3D] = []
@@ -50,11 +51,14 @@ func _ready() -> void:
 				path = str((spec as Dictionary).get("file", ""))
 				if spawn_id == 0:
 					spawn_id = int((spec as Dictionary).get("spawn", 0))
+		var own_room := _NEW.is_new(room_id)
+		if own_room:
+			path = _NEW.path(room_id)
 		if path.is_empty() or not FileAccess.file_exists(path):
 			index += 1
 			continue
-		var packed := load(path) as PackedScene
-		if packed == null:
+		var packed := load(path) as PackedScene if not own_room else null
+		if packed == null and not own_room:
 			index += 1
 			continue
 		var pivot := Node3D.new()
@@ -63,9 +67,17 @@ func _ready() -> void:
 		pivot.set_meta("room", room_id)
 		pivot.set_meta("piece", index)
 		host.add_child(pivot)
-		var model := packed.instantiate()
+		var model := _NEW.make(room_id, int(piece.get("version", 0))) if own_room else packed.instantiate()
+		if own_room:
+			model.name = "Room%d" % room_id
 		pivot.add_child(model)
 		pivot.set_meta("box", _mesh_box(pivot))
+		if not _pieces.is_empty() and _NEW.is_new(int(_pieces[-1].get_meta("room"))):
+			# Where the helper button goes.
+			var frame := Node3D.new()
+			frame.name = "DoorFrame"
+			pivot.add_child(frame)
+			frame.global_transform = _pieces[-1].global_transform * (_NEW.facts(int(_pieces[-1].get_meta("room")))["WAY_OUT"] as Transform3D)
 		_pieces.append(pivot)
 		if spawn_id != 0 and host.get_node_or_null("CourseSpawn") == null:
 			var entrance := _find(pivot, "ent-%d" % spawn_id)
@@ -188,10 +200,14 @@ func _collide(piece: Node3D) -> void:
 
 
 func _add_mesh(node: Node) -> void:
+	if node.has_meta("own_solid") or node.has_meta("not_solid"):
+		return
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
 		var lower := str(mesh.name).to_lower()
-		if mesh.mesh != null and mesh.visible and not lower.contains("shadow") and not lower.contains("shad"):
+		# The ground itself is called groundshadow in the hallways and the mazes.
+		var shade := lower.contains("shad") and not lower.begins_with("groundshadow")
+		if mesh.mesh != null and mesh.visible and not shade:
 			if mesh.get_node_or_null(String(mesh.name) + "_col") == null:
 				mesh.create_trimesh_collision()
 	for child in node.get_children():

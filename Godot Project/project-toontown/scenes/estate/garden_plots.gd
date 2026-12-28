@@ -6,11 +6,23 @@ extends Node3D
 ## beside them that buys what was picked. Standing at a plot offers a button.
 
 const _GARDEN := preload("res://scenes/estate/garden.gd")
-const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _LOOK := preload("res://scenes/friends/friend_art.gd")
+const _BUTTON := preload("res://scenes/friends/friend_button.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _GARDEN_DIR := "res://assets/estate/garden/"
 const _GAGS: PackedStringArray = ["Toon-Up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
+## The picture of each track, and of every gag that can be grown.
+const _GAG_ART := "res://assets/gui/tutorial/gags/inventory_%s.png"
+const _GAG_FILES: Array[Array] = [
+	["feather", "megaphone", "lipstick", "bamboo_cane", "pixiedust", "juggling_cubes", "ladder"],
+	["bannana_peel", "rake", "marbles", "quicksand_icon", "trapdoor", "tnt", "traintracks"],
+	["1dollarbill", "small_magnet", "5dollarbill", "big_magnet", "10dollarbill", "hypno_goggles", "screen"],
+	["bikehorn", "whistle", "bugle", "aoogah", "elephant", "fog_horn", "opera_singer"],
+	["tart", "fruit_pie_slice", "cream_pie_slice", "fruitpie", "creampie", "cake", "wedding"],
+	["squirt_flower", "glass_of_water", "water_gun", "seltzer_bottle", "firehose", "storm_cloud", "geyser"],
+	["flower_pot", "sandbag", "anvil", "weight", "safe_box", "piano", "ship"],
+]
 const _BEAN_LETTERS := "RGOVBPYCS"
 const _BEAN_COLORS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 0.647, 0), Color(0.58, 0, 0.827),
@@ -67,7 +79,7 @@ var _spot := -1
 var _recipe := ""
 var _layer: CanvasLayer
 var _panel: Control
-var _prompt: TextureButton
+var _prompt: Button
 var _barrow: Node3D
 var _wood: StandardMaterial3D
 var _soil: StandardMaterial3D
@@ -110,12 +122,11 @@ func _ready() -> void:
 		_seen.append("")
 	_dress_all()
 	_layer = CanvasLayer.new()
-	_layer.layer = 24
+	_layer.layer = 101  # Over the chat box and the frame rate panel.
 	add_child(_layer)
-	_prompt = _PANEL.pill("Garden")
+	_prompt = _BUTTON.make(_layer, "", "Garden", _LOOK.GREEN, _press)
+	_prompt.set("letters", 20.0)
 	_prompt.visible = false
-	_prompt.pressed.connect(_press)
-	_layer.add_child(_prompt)
 	get_viewport().size_changed.connect(_place_prompt)
 	_place_prompt()
 
@@ -261,9 +272,8 @@ func _planks() -> StandardMaterial3D:
 
 func _place_prompt() -> void:
 	var view := get_viewport().get_visible_rect().size
-	_GUI.place(_prompt, view, 0.0, -0.66, 0.72, 0.13)
-	_GUI.style_label(_prompt.get_node("Caption") as Label, Color.BLACK, maxi(int(0.055 * view.y * 0.5), 12), Color(0, 0, 0, 0), 0)
-	_GUI.pill_fit(_prompt)
+	var k := _LOOK.step(view, 720.0)
+	_prompt.call("seat", view.x * 0.5 / k - 125.0, view.y * 0.83 / k - 24.0, 250.0, 48.0, k)
 
 
 func _process(_delta: float) -> void:
@@ -282,7 +292,7 @@ func _process(_delta: float) -> void:
 	if near != _spot:
 		_spot = near
 		if near >= 0:
-			(_prompt.get_node("Caption") as Label).text = _offer(near)
+			_prompt.call("change", "", _offer(near), _LOOK.GREEN, false)
 	_prompt.visible = near >= 0
 
 
@@ -323,6 +333,7 @@ func _press() -> void:
 	if pet != null:
 		pet.call("let_be")
 	_panel = _PANEL.new()
+	_panel.name = "GardenPanel"
 	_layer.add_child(_panel)
 	if _spot == _BARROW:
 		_show_barrow()
@@ -365,16 +376,15 @@ func _show(plot: int) -> void:
 	if plant.is_empty() and kind == 0:
 		_panel.say("Gag Tree", "Which gag do you want to grow?\n%s, skill %d/%d" % [_GARDEN.shovel_name(), _GARDEN.shovel_skill(), _GARDEN.shovel_goal()])
 		for track in _GAGS.size():
-			_panel.choice(_GAGS[track], _pick_level.bind(plot, track))
+			_panel.tile(_GAGS[track], _gag(track, 0), ToonLoadout.TRACK_COLORS[track], _pick_level.bind(plot, track))
 	elif plant.is_empty():
 		_panel.say("Garden Statue", "Place a garden statue here for 125 jellybeans?")
+		_panel.picture(_draw_statue)
 		_panel.choice("Place Statue", _statue.bind(plot))
 	else:
-		_panel.say(_GARDEN.title(plant), "%s\n%s, skill %d/%d" % [
-			_GARDEN.describe(plant), _GARDEN.can_name(), _GARDEN.can_skill(), _GARDEN.can_goal(),
-		])
 		var planted := int(plant.get("kind", kind))
 		var wilted := bool(plant.get("wilted", false))
+		_tell(plant, planted, wilted)
 		if _VISIT.visiting():
 			if planted != 2 and not wilted:
 				_panel.choice("Water", _water.bind(plot))
@@ -394,12 +404,88 @@ func _show(plot: int) -> void:
 	_panel.choice("Close", _close)
 
 
+## How a plant is doing: its picture, how thirsty it is, and how long until it can be picked.
+func _tell(plant: Dictionary, planted: int, wilted: bool) -> void:
+	if planted == 2:
+		_panel.say(_GARDEN.title(plant), "It never needs any water.")
+		_panel.picture(_draw_statue)
+		return
+	_panel.picture((_draw_tree if planted == 0 else _draw_flower).bind(plant))
+	if wilted:
+		_panel.say(_GARDEN.title(plant), "Oh no, it wilted! Clear it away to plant something new.")
+		return
+	_panel.say(_GARDEN.title(plant), "%s, skill %d/%d" % [_GARDEN.can_name(), _GARDEN.can_skill(), _GARDEN.can_goal()])
+	var water := int(plant.get("water", 0))
+	var thirst := "Thirsty! Give it some water." if water <= 0 else "Good for %d day%s" % [water, "" if water == 1 else "s"]
+	_panel.meter("Water", thirst, float(water) / _GARDEN.WATER_MAX, _LOOK.BLUE)
+	var goal := _GARDEN.days_to_grow(plant)
+	var grown := int(plant.get("growth", 0))
+	var left := maxi(goal - grown, 1)
+	var done := int(plant.get("stage", 0)) >= 3
+	_panel.meter("Growing", "Ready to pick!" if done else "Ready in %d day%s" % [left, "" if left == 1 else "s"], 1.0 if done else float(grown) / goal, _LOOK.GREEN)
+
+
+func _gag(track: int, level: int) -> Texture2D:
+	return load(_GAG_ART % String(_GAG_FILES[clampi(track, 0, 6)][clampi(level, 0, 6)])) as Texture2D
+
+
+func _draw_statue(on: CanvasItem, hub: Vector2, r: float) -> void:
+	var stone := Color(0.72, 0.74, 0.8)
+	_LOOK.ART.blob(on, Rect2(hub + Vector2(-0.75, 0.62) * r, Vector2(1.5, 0.34) * r), r * 0.08, stone, stone.darkened(0.3))
+	_LOOK.ART.blob(on, Rect2(hub + Vector2(-0.5, 0.1) * r, Vector2(1.0, 0.56) * r), r * 0.08, stone.lightened(0.2), stone.darkened(0.15))
+	for side: float in [-1.0, 1.0]:
+		on.draw_circle(hub + Vector2(side * 0.42, -0.78) * r, r * 0.25, stone.darkened(0.15), true, -1.0, true)
+	on.draw_circle(hub + Vector2(0.0, -0.35) * r, r * 0.52, stone.lightened(0.15), true, -1.0, true)
+	for side: float in [-1.0, 1.0]:
+		on.draw_circle(hub + Vector2(side * 0.18, -0.45) * r, r * 0.07, stone.darkened(0.5), true, -1.0, true)
+	on.draw_arc(hub + Vector2(0.0, -0.3) * r, r * 0.26, 0.3, PI - 0.3, 14, stone.darkened(0.5), r * 0.07, true)
+
+
+func _draw_tree(on: CanvasItem, hub: Vector2, r: float, plant: Dictionary) -> void:
+	var stage := clampi(int(plant.get("stage", 0)), 0, 3)
+	var leaf := Color(0.35, 0.72, 0.28) if not bool(plant.get("wilted", false)) else Color(0.6, 0.5, 0.3)
+	var big := 0.55 + 0.15 * stage
+	_soil_heap(on, hub, r)
+	on.draw_line(hub + Vector2(0.0, 0.75) * r, hub + Vector2(0.0, 0.75 - big) * r, Color(0.5, 0.32, 0.16), r * 0.2 * big, true)
+	var top := hub + Vector2(0.0, 0.62 - big * 1.05) * r
+	for puff: Vector2 in [Vector2(-0.45, 0.12), Vector2(0.45, 0.12), Vector2(0.0, -0.28), Vector2(0.0, 0.15)]:
+		on.draw_circle(top + puff * r * big, r * 0.48 * big, leaf.darkened(0.12 if puff.y > 0.13 else 0.0), true, -1.0, true)
+	var side := r * (0.75 if stage >= 3 else 0.5)
+	on.draw_texture_rect(_gag(int(plant.get("track", 0)), int(plant.get("level", 0))), Rect2(top - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1, 1, 1, 1.0 if stage >= 3 else 0.55))
+
+
+func _draw_flower(on: CanvasItem, hub: Vector2, r: float, plant: Dictionary) -> void:
+	var stage := clampi(int(plant.get("stage", 0)), 0, 3)
+	var wilted := bool(plant.get("wilted", false))
+	var green := Color(0.3, 0.68, 0.25) if not wilted else Color(0.6, 0.5, 0.3)
+	_soil_heap(on, hub, r)
+	var top := hub + Vector2(0.35 if wilted else 0.0, 0.35 - 0.23 * stage) * r
+	on.draw_polyline(PackedVector2Array([hub + Vector2(0.0, 0.75) * r, hub + Vector2(0.0, 0.3 - 0.1 * stage) * r, top]), green, r * 0.1, true)
+	for side: float in [-1.0, 1.0]:
+		on.draw_line(hub + Vector2(0.0, 0.62) * r, hub + Vector2(side * 0.36, 0.38) * r, green, r * 0.15, true)
+	if stage < 3 and not wilted:
+		on.draw_circle(top, r * 0.16, green.lightened(0.2), true, -1.0, true)
+		return
+	var tint: Color = _FLOWER_TINT.get(_GARDEN.flower_color(int(plant.get("species", 49)), int(plant.get("variety", 0))), Color.WHITE)
+	tint = tint.lerp(Color(0.55, 0.45, 0.3), 0.7 if wilted else 0.0)
+	for petal in 8:
+		var at := top + Vector2.UP.rotated(TAU * petal / 8.0) * r * 0.3
+		on.draw_circle(at, r * 0.2, tint.darkened(0.3), true, -1.0, true)
+		on.draw_circle(at, r * 0.165, tint, true, -1.0, true)
+	on.draw_circle(top, r * 0.19, Color(1.0, 0.82, 0.2), true, -1.0, true)
+
+
+func _soil_heap(on: CanvasItem, hub: Vector2, r: float) -> void:
+	_LOOK.ART.blob(on, Rect2(hub + Vector2(-0.8, 0.66) * r, Vector2(1.6, 0.34) * r), r * 0.17, Color(0.5, 0.32, 0.17), Color(0.36, 0.22, 0.1))
+
+
 ## Any gag up to what the shovel can dig for.
 func _pick_level(plot: int, track: int) -> void:
 	_panel.wipe()
 	_panel.say("%s Tree" % _GAGS[track], "Which level?\nA better shovel can plant higher levels.")
-	for level in clampi(_GARDEN.shovel_power(), 1, 7):
-		_panel.choice("Level %d" % (level + 1), _plant_tree.bind(plot, track, level))
+	var most := clampi(_GARDEN.shovel_power(), 1, 7)
+	for level in 7:
+		_panel.tile("Level %d" % (level + 1), _gag(track, level), ToonLoadout.TRACK_COLORS[track], _plant_tree.bind(plot, track, level), level >= most)
 	_panel.choice("Back", _show.bind(plot))
 
 

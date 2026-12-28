@@ -1,24 +1,17 @@
 extends "res://scenes/cog_hq/protobot_rooms.gd"
 
-## Prototype Works, zone 14300: seven rooms in a row where the Protobots are put
-## together, badly. Belts run under swinging arms, a sample Cog has to be matched
+## The rooms of Prototype Works, zone 14300, where the Protobots are put together, badly. Belts run under swinging arms, a sample Cog has to be matched
 ## by mixing paint, and jaws close in turn along the scrap chute.
 
-const _PLAN := "res://assets/cog_hq/protobot/proto_works.json"
 const _DOT := preload("res://assets/battle/particles/soft-dot.png")
 const _STAMP_SFX := "res://assets/cog_hq/audio/CHQ_FACT_stomper_med.ogg"
 const _LEVER_SFX := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
 const _GOOD_SFX := "res://assets/cog_hq/audio/CHQ_FACT_door_unlock.ogg"
-const _NAMES: PackedStringArray = ["WAY OUT", "ASSEMBLY LINE", "PAINT SHOP", "QUALITY CONTROL", "PARTS STORE", "SCRAP CHUTE", "FINAL ASSEMBLY"]
-const _BACKS: PackedStringArray = ["MIND THE ARMS", "WET PAINT", "PASSED (PROBABLY)", "PLEASE SIGN FOR PARTS", "NO WAY BACK", "KEEP IT MOVING"]
-const _ARM_HURT := 8
-const _PAINT_HURT := 5
-const _JAW_HURT := 10
 
 ## Each belt: across from and to, north from and to, and which way it runs.
 const _LANES: Array[Vector2] = [Vector2(-15, -5), Vector2(-5, 5), Vector2(5, 15)]
 const _ZONES: Array[Vector2] = [Vector2(82, 98), Vector2(104, 120), Vector2(126, 142)]
-const _WAYS: Array = [[1, -1, 1], [-1, 1, -1], [1, -1, 1]]
+const _RUNS: Array = [[1, -1, 1], [-1, 1, -1], [1, -1, 1]]
 const _BELT := 9.0
 ## [north, seconds for one swing there and back, how far into it at the start]
 const _ARMS: Array[Vector3] = [Vector3(90, 4.6, 0.0), Vector3(112, 5.2, 0.0), Vector3(112, 5.2, 0.5), Vector3(134, 4.4, 0.0), Vector3(134, 4.4, 0.25)]
@@ -52,62 +45,54 @@ var _order: Label3D
 var _spray: CPUParticles3D
 
 
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		return
-	_gates = [Vector2i(-2, NOBODY), Vector2i(66, 0), Vector2i(160, NOBODY), Vector2i(224, PUZZLE), Vector2i(298, 1), Vector2i(342, NOBODY), Vector2i(436, NOBODY)]
+func _init() -> void:
+	building = MAKER.WORKS
 	_stock = [
 		{"kind": "healBarrel", "at": Vector3(-19.5, 312, 0), "grab": 30, "track": 0, "level": 0},
 		{"kind": "gagBarrel", "at": Vector3(-19.5, 328, 0), "grab": 5, "track": 4, "level": 4},
 		{"kind": "gagBarrel", "at": Vector3(19.5, 312, 0), "grab": 5, "track": 5, "level": 4},
 		{"kind": "gagBarrel", "at": Vector3(19.5, 328, 0), "grab": 3, "track": 3, "level": 4},
 	]
-	_way_out = "works out"
-	_use_painted_light()
-	_block(_PLAN)
-	_name_gates(_NAMES, _BACKS)
-	_shut_gates()
-	for side: float in [-1.0, 1.0]:
-		_letter("REJECTED", Vector3(0, 260.0 + side * 3.15, 11.9), Vector3(0, side, 0), Vector2(16.5, 2.4), Color(1.0, 0.36, 0.24))
-	for index: int in _ARMS.size():
-		_arms.append(_part("Arm%d" % (index + 1)))
-	for wanted: String in ["BeltN", "BeltS"]:
-		_belts.append(_own_paint(_part(wanted) as MeshInstance3D))
-	for index: int in _JAWS.size():
-		_jaws.append([_part("Jaw%dL" % (index + 1)), _part("Jaw%dR" % (index + 1))])
-		_jaw_bodies.append([_block_body(Vector3(11.4, 10, 7.6)), _block_body(Vector3(11.4, 10, 7.6))])
-	_set_up_paint()
-	_place_barrels()
-	if trip == "works in":
-		_lift("Gate0", _HIGH, false)
 
 
-func _physics_process(delta: float) -> void:
-	if Engine.is_editor_hint() or get_parent() == null:
-		return
+func _set_up() -> void:
+	match part:
+		1:
+			for index: int in _ARMS.size():
+				_arms.append(_part("Arm%d" % (index + 1)))
+			for wanted: String in ["BeltN", "BeltS"]:
+				_belts.append(_own_paint(_part(wanted) as MeshInstance3D))
+		2:
+			_set_up_paint()
+		3:
+			for side: float in [-1.0, 1.0]:
+				_letter("REJECTED", Vector3(0, 260.0 + side * 3.15, 11.9), Vector3(0, side, 0), Vector2(16.5, 2.4), Color(1.0, 0.36, 0.24))
+		5:
+			for index: int in _JAWS.size():
+				_jaws.append([_part("Jaw%dL" % (index + 1)), _part("Jaw%dR" % (index + 1))])
+				_jaw_bodies.append([_block_body(Vector3(11.4, 10, 7.6)), _block_body(Vector3(11.4, 10, 7.6))])
+
+
+func _run_room(delta: float, toon: Node, body: CharacterBody3D, here: Vector3, free: bool) -> void:
 	var now := ToonNet.now()
-	_run_arms(now)
-	_run_jaws(now)
-	_follow_paint()
-	_wait = maxf(_wait - delta, 0.0)
-	var body := get_parent().get_node_or_null("Player") as CharacterBody3D
-	var toon := get_parent().get_node_or_null("PlaygroundToon")
-	if body == null or toon == null:
-		return
-	var here := body.global_position
-	_run_gates(-here.z)
-	if _leaving or bool(toon.call("battle_busy")):
-		return
-	_ride_belts(body, delta)
-	_check_arms(toon, here)
-	_check_paint(toon, here)
-	_check_jaws(toon, body)
-	_check_barrels(toon, here)
-	if _door_at(_FRONT) == 0:
-		_go_through("Gate0", _HIGH, _way_out)
+	match part:
+		1:
+			_run_arms(now)
+			if free and not safe:
+				_ride_belts(body, here, delta)
+				_check_arms(toon, here)
+		2:
+			_wait = maxf(_wait - delta, 0.0)
+			_follow_paint()
+			if free:
+				_check_paint(toon, here)
+		5:
+			_run_jaws(now)
+			if free:
+				_check_jaws(toon, body, here)
 
 
-func _puzzle_done(_gate: int = 0) -> bool:
+func room_done() -> bool:
 	return _stage >= _WEAR.size()
 
 
@@ -118,18 +103,23 @@ func _run_arms(now: float) -> void:
 	for index: int in _arms.size():
 		if _arms[index] == null:
 			continue
-		var turn := (now / _ARMS[index].y + _ARMS[index].z) * TAU
+		if safe:
+			_arms[index].position.z = move_toward(_arms[index].position.z, 30.0, 0.15)
+			continue
+		# The second version is quicker, and its pairs swing apart another way.
+		var turn := (now / _ARMS[index].y + _ARMS[index].z) * TAU if version == 0 else -(now / (_ARMS[index].y * 0.88) + _ARMS[index].z * 0.7) * TAU
 		_arms[index].position.x = sin(turn) * _ARM_FAR
 		# The claw hangs a little behind the way it is going.
 		_arms[index].rotation = Vector3(0.0, cos(turn) * 0.16, 0.0)
+	if safe:
+		return
 	var slip := fposmod(now * _BELT / 8.0, 1.0)
 	for index: int in _belts.size():
 		if _belts[index] != null:
 			_belts[index].uv1_offset.y = -slip
 
 
-func _ride_belts(body: CharacterBody3D, delta: float) -> void:
-	var at := body.global_position
+func _ride_belts(body: CharacterBody3D, at: Vector3, delta: float) -> void:
 	if at.y > 1.2:
 		return
 	for zone: int in _ZONES.size():
@@ -137,14 +127,14 @@ func _ride_belts(body: CharacterBody3D, delta: float) -> void:
 			continue
 		for lane: int in _LANES.size():
 			if at.x >= _LANES[lane].x and at.x < _LANES[lane].y:
-				body.global_position.z -= float(_WAYS[zone][lane]) * _BELT * delta
+				body.global_position.z -= float(_RUNS[zone][lane]) * _BELT * delta
 				return
 
 
 func _check_arms(toon: Node, here: Vector3) -> void:
 	for index: int in _arms.size():
 		if _arms[index] != null and absf(-here.z - _ARMS[index].x) < 2.6 and absf(here.x - _arms[index].position.x) < 3.6:
-			_hurt(toon, _ARM_HURT)
+			_hurt(toon, harm)
 			return
 
 
@@ -154,7 +144,7 @@ func _check_arms(toon: Node, here: Vector3) -> void:
 ## Everyone in the group gets the same three colors. The hat is never plain.
 func _set_up_paint() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = _TRIPS.floor_seed("protobot_works.tscn") + 3
+	dice.seed = dice_seed
 	var mixed: Array[int] = [3, 5, 6, 7]
 	for index: int in _WEAR.size():
 		var pick := mixed[dice.randi_range(0, mixed.size() - 1)]
@@ -222,7 +212,7 @@ func _follow_paint() -> void:
 		_burst(Vector3(21, 14.6, -204), _MIXES[_wanted[stage - 1]])
 		_sound(_GOOD_SFX)
 	_stage = stage
-	_order.text = "ALL DONE. SHIP IT!" if _puzzle_done() else "MATCH THE %s" % _WEAR[stage]
+	_order.text = "ALL DONE. SHIP IT!" if room_done() else "MATCH THE %s" % _WEAR[stage]
 
 
 func _burst(at: Vector3, color: Color) -> void:
@@ -237,21 +227,21 @@ func _check_paint(toon: Node, here: Vector3) -> void:
 	for index: int in _LEVERS.size():
 		if at.distance_to(_LEVERS[index]) < (3.6 if _on_lever == index else 2.6):
 			near = index
-	if near >= 0 and near != _on_lever and not _puzzle_done():
+	if near >= 0 and near != _on_lever and not room_done():
 		_TRIPS.mark("valve%d" % near, not _valves[near])
 	_on_lever = near
 	var stood := absf(at.x - _PLATE.x) < 2.4 and absf(at.y - _PLATE.y) < 2.4
 	var plate := _part("Press")
 	if plate != null:
 		plate.position.z = 0.0 if stood else 0.2
-	if stood and not _on_plate and not _puzzle_done() and _wait <= 0.0:
+	if stood and not _on_plate and not room_done() and _wait <= 0.0:
 		_wait = 0.8
 		if _mix() == _wanted[_stage]:
 			_TRIPS.mark("painted", _stage + 1)
 		else:
 			_burst(here + Vector3(0, 9, 0), _MIXES[_mix()])
 			_sound(_THUD_SFX)
-			_hurt(toon, _PAINT_HURT)
+			_hurt(toon, harm / 2)
 	_on_plate = stood
 
 
@@ -260,7 +250,10 @@ func _check_paint(toon: Node, here: Vector3) -> void:
 
 ## The jaws close one after the other. Half of the gap that is left, by jaw.
 func _gap(index: int, now: float) -> float:
-	var clock := fposmod(now / _JAW_TURN - float(index) * 0.22, 1.0)
+	if safe:
+		return _JAW_OPEN
+	# In the second version they close in twos and threes.
+	var clock := fposmod(now / _JAW_TURN - float(index) * 0.22, 1.0) if version == 0 else fposmod(now / _JAW_TURN + float(index % 2) * 0.5, 1.0)
 	if clock < 0.56:
 		return _JAW_OPEN
 	if clock < 0.64:
@@ -280,18 +273,17 @@ func _run_jaws(now: float) -> void:
 				jaw.position.x = way * gap
 			(_jaw_bodies[index][side] as Node3D).position = Vector3(way * (gap + 5.7), 5.0, -_JAWS[index])
 		var closed := gap <= 0.0
-		if closed and not _shut[index] and _toon_north() > 340.0 and _toon_north() < 430.0:
+		if closed and not _shut[index]:
 			_sound(_STAMP_SFX)
 		_shut[index] = closed
 
 
 ## Caught between them, a toon is spat out on the side they came from.
-func _check_jaws(toon: Node, body: CharacterBody3D) -> void:
-	var here := body.global_position
+func _check_jaws(toon: Node, body: CharacterBody3D, here: Vector3) -> void:
 	for index: int in _JAWS.size():
 		if absf(-here.z - _JAWS[index]) > 4.6 or _gap(index, ToonNet.now()) > absf(here.x) + 1.4:
 			continue
-		_hurt(toon, _JAW_HURT)
+		_hurt(toon, harm)
 		body.velocity = Vector3.ZERO
-		body.global_position = Vector3(clampf(here.x, -9.0, 9.0), 0.1, -(_JAWS[index] - 6.9))
+		body.global_position = to_global(Vector3(clampf(here.x, -9.0, 9.0), 0.1, -(_JAWS[index] - 6.9)))
 		return

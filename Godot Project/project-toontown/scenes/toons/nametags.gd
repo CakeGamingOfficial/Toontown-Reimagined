@@ -164,7 +164,7 @@ func cards() -> Array:
 	for item in _tags:
 		# A Cog behind a shut door has no name at the edge of the screen either.
 		var hidden: Variant = item.get("actor")
-		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("office_hidden", false)):
+		if is_instance_valid(hidden) and (bool((hidden as Node).get_meta("office_hidden", false)) or bool((hidden as Node).get_meta("undercover", false))):
 			continue
 		rows.append({
 			"actor": item.get("actor"),

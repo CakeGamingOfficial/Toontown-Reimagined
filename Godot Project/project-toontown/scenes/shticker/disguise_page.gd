@@ -500,7 +500,7 @@ const _SELLBOT := 3
 const _PART_GROUPS: PackedInt32Array = [7, 56, 1984, 14336, 114688]
 
 
-static func grant_factory(levels: Array) -> String:
+static func grant_factory(levels: Array, kind: int = 0) -> String:
 	var record := _read_disk()
 	var parts := _dept_row(record.get("parts", []))
 	var lines: PackedStringArray = []
@@ -512,7 +512,7 @@ static func grant_factory(levels: Array) -> String:
 		record["parts"] = parts
 		_keep_suit_rows(record)
 		_write_disk(record)
-	var terms := factory_terms(levels)
+	var terms := factory_terms(levels, kind)
 	var paid := recover_merits(terms[0], terms[1], terms[2])
 	if paid != "":
 		lines.append(paid)
@@ -561,6 +561,9 @@ static func mint_terms(levels: Array, mint_id: int) -> Array:
 	elif mint_id == 12700:
 		mult = 3.0
 		bonus = 20
+	elif mint_id == 12800:
+		mult = 3.5
+		bonus = 26
 	return [_dept_cogs(levels, _CASHBOT), mult, [0, 0, bonus, 0]]
 
 
@@ -600,14 +603,18 @@ static func course_terms(levels: Array, course_id: int, president: bool) -> Arra
 	elif course_id == 10700:
 		mult = 3.0
 		bonus = 20
+	elif course_id == 10800:
+		mult = 2.75
+		bonus = 17
 	var extra: Array = [0, 0, 0, 0, 0]
 	if president:
 		extra[_BOSSBOT] = bonus
 	return [_dept_cogs(levels, _BOSSBOT), mult, extra]
 
 
-static func factory_terms(levels: Array) -> Array:
-	return [_dept_cogs(levels, _SELLBOT), 4.0, []]
+## The harder Factories pay a little more for each Cog.
+static func factory_terms(levels: Array, kind: int = 0) -> Array:
+	return [_dept_cogs(levels, _SELLBOT), 4.0 + 0.5 * kind, []]
 
 
 ## PromotionManagerAI.recoverMerits. Street battles use a multiplier of 1.

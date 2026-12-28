@@ -6,9 +6,11 @@ extends CanvasLayer
 
 signal finished(won: bool)
 
-const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _PANEL := preload("res://scenes/estate/garden_panel.gd")
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
+const _RULES := "Steer each bean with the mouse. Three of a color that touch are cleared. Clear the three ringed beans to water your plant!"
+const _LOOK := preload("res://scenes/friends/friend_art.gd")
+const _SHEET := preload("res://scenes/gui/bright_card.gd")
+const _BUTTON := preload("res://scenes/friends/friend_button.gd")
 const _MIN_X := -0.47
 const _MIN_Z := -0.1
 const _CELL := 0.085
@@ -29,34 +31,26 @@ var _rest := 0.6
 var _next := 0
 var _won := false
 var _board: Control
-var _frame: TextureRect
-var _title: Label
-var _note: Label
-var _quit: TextureButton
+var _frame: Control
+var _k := 1.0
+var _quit: Button
 
 
 func _ready() -> void:
-	layer = 40
+	layer = 102  # Over the garden card.
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.45)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	_frame = TextureRect.new()
-	_frame.texture = _DIALOG
-	_frame.modulate = Color(1, 1, 0.75)
-	_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_frame = Control.new()
+	_frame.draw.connect(_paint_frame)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frame)
-	_title = _label("Bean Game")
 	_board = Control.new()
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board)
 	_board.draw.connect(_paint)
-	_note = _label("Steer each bean with the mouse. Three of a color that touch are cleared.\nClear the three ringed beans to water your plant!")
-	_quit = _PANEL.pill("Exit")
-	_quit.pressed.connect(func() -> void: _exit(_won))
-	add_child(_quit)
+	_quit = _BUTTON.make(self, "", "Exit", _LOOK.RED, func() -> void: _exit(_won))
 	for _col in _COLS:
 		var row: Array = []
 		row.resize(_ROWS)
@@ -73,32 +67,24 @@ func _ready() -> void:
 	_layout()
 
 
-func _label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(label)
-	return label
-
-
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 1.0:
 		return
-	var px := maxi(int(round(0.024 * view.y)), 11)
-	_GUI.place(_frame, view, 0.0, 0.0, 1.9, 1.86)
-	_GUI.style_label(_title, Color.BLACK, int(px * 1.4), Color(0, 0, 0, 0), 0)
-	_GUI.place(_title, view, 0.0, 0.79, 1.4, 0.12)
-	_GUI.place(_board, view, 0.0, 0.17, 1.27, 1.08)
-	_GUI.style_label(_note, Color.BLACK, px, Color(0, 0, 0, 0), 0)
-	_GUI.place(_note, view, 0.0, -0.5, 1.6, 0.2)
-	_GUI.place(_quit, view, 0.0, -0.72, 0.5, 0.13)
-	_GUI.style_label(_quit.get_node("Caption") as Label, Color.BLACK, px, Color(0, 0, 0, 0), 0)
-	_GUI.pill_fit(_quit)
+	_k = minf(view.y * 0.97 / 690.0, view.x * 0.97 / 700.0)
+	_frame.size = Vector2(700.0, 690.0) * _k
+	_frame.position = (view - _frame.size) * 0.5
+	_board.position = _frame.position + Vector2(75.0, 68.0) * _k
+	_board.size = Vector2(550.0, 468.0) * _k
+	var corner := _frame.position / _k
+	_quit.call("seat", corner.x + 275.0, corner.y + 628.0, 150.0, 44.0, _k)
+	_frame.queue_redraw()
 	_board.queue_redraw()
+
+
+func _paint_frame() -> void:
+	_SHEET.frame(_frame, Rect2(Vector2.ZERO, _frame.size), "Bean Game", _LOOK.PURPLE, _k)
+	_SHEET.wrap(_frame, "You did it! Your plant has been watered." if _won else _RULES, Rect2(Vector2(60.0, 546.0) * _k, Vector2(580.0, 74.0) * _k), int(19.0 * _k), _LOOK.INK)
 
 
 ## Where the mouse is asking the bean to go.
@@ -244,8 +230,8 @@ func _clear_run(from: Vector2i) -> void:
 		if bool(bean["foundation"]):
 			return
 	_won = true
-	_note.text = "Congratulations, you watered the plant!"
-	(_quit.get_node("Caption") as Label).text = "Done"
+	_frame.queue_redraw()
+	_quit.call("change", "yes", "Done", _LOOK.GREEN, false)
 	_board.queue_redraw()
 
 
@@ -284,9 +270,7 @@ func _bean(at: Vector2, round: float, color: int, ringed: bool) -> void:
 	var ink := _COLORS[color]
 	if ringed:
 		_board.draw_circle(at, round * 1.18, Color(1.0, 0.85, 0.15), true, -1.0, true)
-	_board.draw_circle(at, round, ink.darkened(0.35), true, -1.0, true)
-	_board.draw_circle(at, round * 0.88, ink, true, -1.0, true)
-	_board.draw_circle(at - Vector2(round, round) * 0.32, round * 0.24, Color(1, 1, 1, 0.75), true, -1.0, true)
+	_PANEL.jelly(_board, at, round * 0.98, ink)
 
 
 ## The board shows half a bean past the outer cells, so none is cut off.
