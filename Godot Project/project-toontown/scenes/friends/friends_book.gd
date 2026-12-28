@@ -19,6 +19,7 @@ static var _slots: Dictionary = {}
 static var _secrets: Array = []
 static var _inbox: Dictionary = {}
 static var _session_ignored: Dictionary = {}
+static var _looks: Dictionary = {}
 
 
 static func count() -> int:
@@ -78,6 +79,9 @@ static func page(which: int) -> Array:
 			rows.append(record)
 		elif which == 5 and ignored:
 			rows.append(record)
+	if which == 5:
+		for av: int in _session_ignored:
+			rows.append({"id": "av:%d" % av, "name": String(_session_ignored[av]), "ignored": true})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return _shown_name(a).nocasecmp_to(_shown_name(b)) < 0
 	)
@@ -132,11 +136,11 @@ static func true_friend_of(av: int) -> bool:
 
 
 ## IgnorePanelAddIgnore lasts for this session, then chat from that toon is dropped.
-static func ignore_for_session(av: int, on: bool) -> void:
+static func ignore_for_session(av: int, on: bool, called := "Toon") -> void:
 	if av <= 0:
 		return
 	if on:
-		_session_ignored[av] = true
+		_session_ignored[av] = called
 	else:
 		_session_ignored.erase(av)
 
@@ -187,6 +191,30 @@ static func add_avatar(av: int, friend_name: String, true_friend: bool) -> bool:
 	_save()
 	ToonTasks.notify_friend()
 	return true
+
+
+## Keeps how an online friend looks, so the list still has their face when they are away.
+static func note_look(av: int, where: Dictionary) -> void:
+	var style: Variant = where.get("style", {})
+	var worn: Variant = where.get("accessories", {})
+	if not (style is Dictionary) or (style as Dictionary).is_empty():
+		return
+	var look := hash(JSON.stringify([style, worn]))
+	var seen := "%s:%d" % [_key(), av]
+	if int(_looks.get(seen, 0)) == look:
+		return
+	_looks[seen] = look
+	for item in _mine():
+		var record: Dictionary = item
+		if avatar_of(record) != av:
+			continue
+		var before := JSON.stringify([record.get("style", {}), record.get("worn", {})])
+		# Numbers read back from the file are written with a decimal point.
+		var fresh: Array = JSON.parse_string(JSON.stringify([style, worn if worn is Dictionary else {}]))
+		if JSON.stringify(fresh) != before:
+			record["style"] = fresh[0]
+			record["worn"] = fresh[1]
+			_save()
 
 
 static func is_true_friend(friend: Dictionary) -> bool:

@@ -84,12 +84,22 @@ func _look(over: bool) -> void:
 	_read()
 
 
+## The friends list and the Toon cards use the same corner, so this waits for them.
+func _friends_out() -> bool:
+	var hud := toon.call("_hud") as Node
+	for called: String in ["FriendsList", "ToonAvatarPanel"]:
+		var piece := hud.get_node_or_null(called) if hud != null else null
+		if piece != null and bool(piece.call("showing")):
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_read()
 	var book: Variant = toon.get("_book")
-	visible = not bool(toon.get("_filming")) and not (is_instance_valid(book) and bool((book as Object).call("is_open")))
+	visible = not bool(toon.get("_filming")) and not (is_instance_valid(book) and bool((book as Object).call("is_open"))) and not _friends_out()
 	var view := _card.get_viewport_rect().size
 	var grow := view.y / 720.0
 	_hop = maxf(_hop - delta * 2.5, 0.0)
