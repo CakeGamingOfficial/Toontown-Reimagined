@@ -119,20 +119,17 @@ const BOY_TOPS: Array = [
 	[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1, 12],
 ]
 const GIRL_TOPS: Array = BOY_TOPS
-## Bottom texture index, color, and whether it is a skirt.
-const BOY_BOTTOMS: Array = [
-	[0, 0, false], [0, 1, false], [0, 2, false], [0, 4, false], [0, 6, false], [0, 9, false], [0, 10, false],
-	[0, 11, false], [0, 12, false], [0, 13, false], [0, 14, false], [0, 15, false], [0, 16, false], [0, 17, false],
-	[0, 18, false], [0, 19, false], [0, 20, false],
-	[1, 0, false], [1, 1, false], [1, 2, false], [1, 4, false], [1, 6, false], [1, 9, false], [1, 10, false],
-	[1, 11, false], [1, 12, false],
-]
-const GIRL_BOTTOMS: Array = [
+## Bottom texture index, color, and whether it is a skirt. Every toon can wear
+## any of them: skirts, shorts with pockets, and shorts with a belt.
+const BOTTOMS: Array = [
 	[0, 0, true], [0, 1, true], [0, 2, true], [0, 3, true], [0, 4, true], [0, 5, true], [0, 6, true], [0, 7, true],
 	[0, 8, true], [0, 9, true], [0, 11, true], [0, 12, true], [0, 21, true], [0, 22, true], [0, 23, true],
 	[0, 24, true], [0, 25, true], [0, 26, true], [0, 27, true],
-	[5, 0, false], [5, 1, false], [5, 2, false], [5, 3, false], [5, 4, false], [5, 5, false], [5, 6, false],
-	[5, 7, false], [5, 8, false], [5, 9, false], [5, 11, false], [5, 12, false],
+	[0, 0, false], [0, 1, false], [0, 2, false], [0, 3, false], [0, 4, false], [0, 5, false], [0, 6, false],
+	[0, 7, false], [0, 8, false], [0, 9, false], [0, 10, false], [0, 11, false], [0, 12, false], [0, 13, false],
+	[0, 14, false], [0, 15, false], [0, 16, false], [0, 17, false], [0, 18, false], [0, 19, false], [0, 20, false],
+	[1, 0, false], [1, 1, false], [1, 2, false], [1, 4, false], [1, 6, false], [1, 9, false], [1, 10, false],
+	[1, 11, false], [1, 12, false],
 ]
 
 var first_name := ""
@@ -313,10 +310,6 @@ static func tops_for(gender_code: String) -> Array:
 	return GIRL_TOPS if gender_code == "f" else BOY_TOPS
 
 
-static func bottoms_for(gender_code: String) -> Array:
-	return GIRL_BOTTOMS if gender_code == "f" else BOY_BOTTOMS
-
-
 func cycle_top(step: int) -> void:
 	var tops := tops_for(gender)
 	var index := 0
@@ -332,11 +325,11 @@ func cycle_top(step: int) -> void:
 
 
 func cycle_bottom(step: int) -> void:
-	var bottoms := bottoms_for(gender)
+	var bottoms := BOTTOMS
 	var index := 0
 	for item_index in bottoms.size():
 		var item: Array = bottoms[item_index]
-		if int(item[0]) == bot_tex and int(item[1]) == bot_color:
+		if int(item[0]) == bot_tex and int(item[1]) == bot_color and bool(item[2]) == wears_skirt():
 			index = item_index
 			break
 	index = posmod(index + step, bottoms.size())
@@ -364,7 +357,7 @@ static func random_body(gender_code: String) -> ToonStyle:
 	var top: Array = tops[randi() % tops.size()]
 	style.top_tex = int(top[0])
 	style.top_color = int(top[1])
-	var bottoms := bottoms_for(gender_code)
+	var bottoms := BOTTOMS
 	var bottom: Array = bottoms[randi() % bottoms.size()]
 	style.bot_tex = int(bottom[0])
 	style.bot_color = int(bottom[1])

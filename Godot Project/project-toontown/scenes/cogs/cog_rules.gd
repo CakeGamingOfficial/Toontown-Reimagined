@@ -93,6 +93,28 @@ static func store_invasion(record: Dictionary) -> void:
 	_write(_INVASION_FILE, _invasion)
 
 
+## These put a street, a Cog's attacks or the invasions back to how the game came.
+static func clear_spawn(zone: int) -> void:
+	_ensure()
+	_spawns.erase(str(zone))
+	_generation += 1
+	_write(_SPAWN_FILE, _spawns)
+
+
+static func clear_attack(code: String) -> void:
+	_ensure()
+	_attacks.erase(code)
+	_generation += 1
+	_write(_ATTACK_FILE, _attacks)
+
+
+static func clear_invasion() -> void:
+	_ensure()
+	_invasion = {}
+	_generation += 1
+	_write(_INVASION_FILE, _invasion)
+
+
 static func bundle() -> Dictionary:
 	_ensure()
 	return {

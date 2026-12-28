@@ -21,6 +21,8 @@ const WORDS := 4
 const TOOLS := 5
 const CONSOLE := 6
 const NAMES := 7
+const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
+const _POSTER := preload("res://scenes/quests/quest_poster.gd")
 const _REVIEW := preload("res://scenes/toons/name_review.gd")
 const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console", "Names"]
 const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console", "names"]
@@ -32,10 +34,10 @@ const _TINTS: Array[Color] = [
 ## Left to right along the top.
 const _TAB_ORDER: Array[int] = [TOOLS, TASKS, COGS, TOONS, GAGS, WORDS, NAMES, CONSOLE]
 const _INTRO: PackedStringArray = [
-	"Pick a task to change it. Point at any line to see what it means.",
-	"Pick a Cog to change it. Point at any line to see what it means.",
-	"Pick a toon to change its look, laff, gags and jellybeans.",
-	"Pick a gag to change its damage and accuracy.",
+	"Pick a task to change it, or press Take It to do it yourself.",
+	"Pick a Cog, a street or the invasions to change them.",
+	"Pick a toon to change its look, laff, gags and tasks.",
+	"Pick a gag on the left, or click one in the chart.",
 	"Pick a word, or type one, then press Run.",
 	"These work on your toon and this place right away.",
 	"Everything the game has printed, with the newest at the bottom.",
@@ -66,17 +68,21 @@ const _FIELD_NAMES := {
 	"bot_color": ["Bottoms color", "A number from the clothing color list."],
 	"hp": ["Laff now", "How much laff the toon has left."],
 	"max_hp": ["Most laff", "The most laff the toon can have."],
-	"carry": ["Gag pouch size", "How many gags the toon can carry."],
+	"carry": ["Gag pouch", "How many gags the toon can carry."],
 	"name": ["Name", "The gag's name."],
 	"min": ["Least damage", "What the gag does with no experience."],
 	"max": ["Most damage", "What the gag does with the most experience."],
 	"accuracy": ["Accuracy", "The chance to hit, out of 100."],
-	"skill": ["Experience needed", "How much experience unlocks this gag."],
+	"skill": ["Experience", "How much experience unlocks this gag."],
 }
 const _TOON_FIELDS: PackedStringArray = [
 	"first_name", "last_name", "gender", "head", "torso", "legs",
 	"head_color", "arm_color", "leg_color", "glove_color",
 	"top_tex", "top_color", "bot_tex", "bot_color", "hp", "max_hp", "carry",
+]
+const _LOOKS: PackedStringArray = [
+	"head", "torso", "legs", "head_color", "arm_color", "leg_color", "glove_color",
+	"top_tex", "top_color", "bot_tex", "bot_color",
 ]
 const _GAG_FIELDS: PackedStringArray = ["name", "min", "max", "accuracy", "skill"]
 const _TASK_KINDS: PackedStringArray = [
@@ -109,8 +115,8 @@ const _TASK_CHECK: PackedStringArray = ["show_count", "start", "same"]
 ## for the objective that uses them. hood and zone appear when the place
 ## is one the location list does not know.
 const _TASK_ALWAYS: PackedStringArray = [
-	"kind", "headline", "caption", "speech", "where", "goal",
-	"reward", "laff", "npc", "from", "turn_in", "next", "tier",
+	"key", "kind", "headline", "caption", "speech", "where", "goal",
+	"reward", "reward_note", "laff", "npc", "from", "turn_in", "next", "tier",
 	"show_count", "start", "same", "lines", "busy",
 ]
 const _KIND_EXTRA := {
@@ -178,6 +184,7 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In Side Six", "hood": 0, "zone": 10800},
 ]
 const _TIPS := {
+	"key": "Save stores the task under this number.",
 	"kind": "What the toon has to do. This is the objective, such as defeating cogs, visiting an NPC, or clearing a factory.",
 	"dept": "Which cog department counts. Any means every department.",
 	"where": "The place printed on the quest poster. Choosing a location also sets hood and zone, which decide where progress counts. A building name only changes the poster.",
@@ -198,7 +205,7 @@ const _TIPS := {
 	"zone": "The street, factory, mint, office, or golf course that counts. 0 lets hood decide. Both at 0 means anywhere.",
 	"npc": "The NPC who gives or receives the task. 0 is a Toon HQ officer.",
 	"from": "The NPC who is allowed to offer the task. 0 means any NPC for that tier.",
-	"reward": "Jellybeans paid when the task is turned in.",
+	"reward": "The number of the reward the game gives, such as 604 for jellybeans or 100 for laff. The poster says what it is.",
 	"chance": "The percent chance that one defeat or catch recovers the item.",
 	"level": "The minimum cog level that counts. 0 means any level.",
 	"floors": "How many floors a cog building must have.",
@@ -216,11 +223,12 @@ const _TIPS := {
 	"busy": "What the NPC says before the task is finished. Put one sentence on each line.",
 }
 const _LABELS := {
+	"key": "Task number",
 	"kind": "What to do",
 	"dept": "Department",
 	"where": "Where it counts",
-	"headline": "Poster title",
-	"caption": "Poster line",
+	"headline": "Title",
+	"caption": "Line",
 	"speech": "Book line",
 	"cog": "Which cog",
 	"holder": "Who has it",
@@ -236,7 +244,7 @@ const _LABELS := {
 	"zone": "Street number",
 	"npc": "NPC number",
 	"from": "Offered by",
-	"reward": "Jellybeans",
+	"reward": "Reward number",
 	"chance": "Chance to find it",
 	"level": "Minimum cog level",
 	"floors": "Building floors",
@@ -280,7 +288,44 @@ const _COG := {
 	"attacks": [],
 }
 
+## The pieces each tab is split into, so nothing needs much scrolling.
+const _PIECES := {
+	TASKS: ["Goal", "Poster", "Reward", "Speech"],
+	COGS: ["Cog", "Attacks", "Streets", "Invasions"],
+	TOONS: ["Look", "Colors", "Clothes", "Stats", "Gags", "Tasks"],
+}
+## Which piece of the Tasks tab a line is on. The rest are on Goal.
+const _TASK_PIECE := {
+	"headline": 1, "caption": 1, "speech": 1, "show_count": 1,
+	"npc": 2, "from": 2, "turn_in": 2, "next": 2, "reward": 2, "reward_note": 2, "laff": 2, "tier": 2, "start": 2, "same": 2,
+	"lines": 3, "busy": 3,
+}
+const _SPAWN_LINES: PackedStringArray = ["bossbot", "lawbot", "cashbot", "sellbot", "protobot"]
+const _TRIPS := {
+	2000: "Toontown Central", 1000: "Donald's Dock", 5000: "Daisy Gardens", 4000: "Minnie's Melodyland",
+	3000: "The Brrrgh", 9000: "Donald's Dreamland", 6000: "Acorn Acres", 8000: "Goofy Speedway",
+	11000: "Sellbot HQ", 12000: "Cashbot HQ", 13000: "Lawbot HQ", 10000: "Bossbot HQ", 14000: "Protobot HQ",
+	17000: "Mini Golf",
+}
+const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
+
+const _TRY := {TASKS: "Take It", COGS: "Call It", TOONS: "Surprise Me", GAGS: "Get One"}
+
 var _section := TOOLS
+var _piece := {TASKS: 0, COGS: 0, TOONS: 0, GAGS: 0}
+var _filter: OptionButton
+var _badge: _PARTS.Badge
+var _head_shot: _PARTS.HeadShot
+var _mirror: _PARTS.Mirror
+var _chart: _PARTS.Chart
+var _poster: Control
+## Everything as it was when it was opened, to tell when there is something to save.
+var _clean := ""
+## Clothes from the catalog, and fur of any color, that a new pick takes off.
+var _dropped := {}
+var _attacks_shown := 0
+## The drawn controls that show what a line holds.
+var _live: Array[Control] = []
 var _tabs: Array[Control] = []
 var _list: ItemList
 var _key: LineEdit
@@ -292,7 +337,6 @@ var _task_lines: Dictionary = {}
 var _task_checks: Dictionary = {}
 var _task_blocks: Dictionary = {}
 var _task_field_rows: Dictionary = {}
-var _task_summary: Label
 var _kind_pick: OptionButton
 var _dept_pick: OptionButton
 var _where_pick: OptionButton
@@ -328,6 +372,8 @@ var _cog_choices: Array[Dictionary] = []
 var _cog_at := 0
 var _zones: Array[int] = []
 var _zone_at := 1
+## Which part of that place Go takes you to. 0 is the playground or courtyard.
+var _area_at := 0
 var _px := 14
 var _status: Label
 var _confirm := ""
@@ -343,7 +389,16 @@ var _panel: ScrollContainer
 var _panel_rows: VBoxContainer
 var _panel_lines: Dictionary = {}
 var _panel_groups: Dictionary = {}
-var _cog_dept: OptionButton
+var _cog_dept: _PARTS.Choices
+var _attack_choice: _PARTS.Choices
+var _attack_name: LineEdit
+var _attack_heads: Array[LineEdit] = []
+var _attack_cells: Dictionary = {}
+var _attack_at := 0
+var _mix_level := 0
+## Which part of the toon a color goes on.
+var _paint_on := "all"
+var _reward_note: Label
 var _attack_rows: Array = []
 var _cog_write := false
 var _spawn_zone := -1
@@ -373,13 +428,30 @@ func _ready() -> void:
 	_find.clear_button_enabled = true
 	_find.text_changed.connect(_on_find)
 	add_child(_find)
+	_filter = OptionButton.new()
+	_filter.focus_mode = Control.FOCUS_NONE
+	_filter.fit_to_longest_item = false
+	_filter.clip_text = true
+	_filter.tooltip_text = "Show only some of the list."
+	_filter.item_selected.connect(func(_index: int) -> void:
+		_show_rows()
+		_say("%d of %d shown." % [_list.item_count, _rows.size()])
+	)
+	add_child(_filter)
+	_badge = _PARTS.Badge.new()
+	add_child(_badge)
+	_head_shot = _PARTS.HeadShot.new()
+	add_child(_head_shot)
+	_mirror = _PARTS.Mirror.new()
+	add_child(_mirror)
+	_poster = _POSTER.new()
+	_poster.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_poster)
 	_list = ItemList.new()
 	_list.focus_mode = Control.FOCUS_NONE
 	_list.allow_reselect = true
 	_list.item_selected.connect(_pick_row)
 	add_child(_list)
-	_key = LineEdit.new()
-	add_child(_key)
 	_body = TextEdit.new()
 	_body.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_body.text_changed.connect(_on_task_json)
@@ -388,15 +460,17 @@ func _ready() -> void:
 	_word.placeholder_text = "~tp ttc"
 	_word.text_submitted.connect(func(_text: String) -> void: _run_typed())
 	add_child(_word)
-	_json_button = _push("Show JSON", _FORM.BLUE, _toggle_json)
+	_json_button = _push("JSON", _FORM.BLUE, _toggle_json)
 	_copy_button = _push("Copy", _FORM.GREY, _copy)
 	_build_task_form()
+	_key.text_changed.connect(func(_text: String) -> void: _touch())
 	_foot["save"] = _push("Save", _FORM.GREEN, _on_save)
 	_foot["run"] = _push("Run", _FORM.GREEN, _run_typed)
 	_foot["undo"] = _push("Undo", _FORM.YELLOW, _on_undo)
 	_foot["restore"] = _push("Restore", _FORM.YELLOW, _on_restore)
 	_foot["copy"] = _push("Duplicate", _FORM.YELLOW, _on_duplicate)
 	_foot["new"] = _push("New", _FORM.BLUE, _on_new)
+	_foot["try"] = _push("Take It", _FORM.BLUE, _on_try)
 	_foot["delete"] = _push("Delete", _FORM.RED, _on_delete)
 	_foot["errors"] = _push("Errors Only", _FORM.YELLOW, _toggle_errors)
 	_foot["copy_log"] = _push("Copy All", _FORM.YELLOW, _copy_log)
@@ -490,69 +564,106 @@ func _place() -> void:
 		if _names != null:
 			(_names as _FORM.Sheet).put(room, _px, maxf(_page.y * 0.085, 28.0))
 		return
+	var head_h := 0.0 if _section == TOONS else line_h + 6.0
 	_find.position = room.position
-	_find.size = Vector2(side_w, line_h)
-	_list.position = room.position + Vector2(0.0, line_h + 6.0)
-	_list.size = Vector2(side_w, room.size.y - line_h - 6.0)
+	_find.size = Vector2(side_w * 0.5 - 2.0 if _filter.visible else side_w, line_h)
+	_filter.position = room.position + Vector2(side_w * 0.5 + 2.0, 0.0)
+	_filter.size = Vector2(side_w * 0.5 - 2.0, line_h)
+	var badge_h := line_h * 2.7 if _badge.visible else 0.0
+	_list.fixed_icon_size = Vector2i.ONE * int(_px * 1.15)
+	_list.position = room.position + Vector2(0.0, head_h)
+	_list.size = Vector2(side_w, room.size.y - head_h - badge_h)
+	_badge.put(Rect2(room.position.x, room.end.y - badge_h + 5.0, side_w, maxf(badge_h - 5.0, 4.0)), _px)
 	_place_editor(Rect2(room.position.x + side_w + 10.0, room.position.y, room.size.x - side_w - 10.0, room.size.y), line_h)
 
 
 func _place_editor(room: Rect2, line_h: float) -> void:
 	var top := room.position.y
 	var below := Rect2(room.position + Vector2(0.0, line_h + 8.0), room.size - Vector2(0.0, line_h + 8.0))
-	var json_w := room.size.x * 0.27
-	var copy_w := room.size.x * 0.17
-	var before := room.size.x - json_w - copy_w - 12.0
-	var record := _section == TASKS or (_section == COGS and _cog_mode == 0)
-	(_json_button as _FORM.Push).put(Rect2(room.position.x + before + 6.0, top, json_w, line_h), _px)
-	(_copy_button as _FORM.Push).put(Rect2(room.end.x - copy_w, top, copy_w, line_h), _px)
-	if _section == COGS:
-		var all_w := before if record else room.size.x
-		var mode_w := (all_w - 8.0) / 3.0
-		for index in _modes.size():
-			var mode := _modes[index] as _FORM.Push
-			mode.put(Rect2(room.position.x + float(index) * (mode_w + 4.0), top, mode_w, line_h), _px)
-			mode.recolor(_FORM.YELLOW if index == _cog_mode else _FORM.GREY.lightened(0.35))
-			mode.mark(index == _cog_mode)
-	var whole := below if record or _section == COGS else room
-	_key.position = room.position
-	_key.size = Vector2(before, line_h)
+	var record := _is_record()
+	# The pieces of this tab, with the JSON at the end.
+	var pieces: Array = _PIECES.get(_section, [])
+	var tabs := pieces.size() + (1 if record else 0)
+	var piece_w := (room.size.x - 4.0 * float(maxi(tabs - 1, 0))) / float(maxi(tabs, 1))
+	for index in _modes.size():
+		var mode := _modes[index] as _FORM.Push
+		mode.put(Rect2(room.position.x + float(index) * (piece_w + 4.0), top, piece_w, line_h), _px)
+		var open := index == int(_piece.get(_section, 0)) and not _json_open
+		mode.recolor(_FORM.YELLOW if open else _FORM.GREY.lightened(0.35))
+		mode.mark(open)
+	var json := _json_button as _FORM.Push
+	json.put(Rect2(room.position.x + float(tabs - 1) * (piece_w + 4.0), top, piece_w, line_h), _px)
+	json.recolor(_FORM.YELLOW if _json_open else _FORM.BLUE.lightened(0.3))
+	json.mark(_json_open)
+	(_copy_button as _FORM.Push).put(Rect2(room.end.x - room.size.x * 0.2 - 14.0, below.position.y + 6.0, room.size.x * 0.2, line_h), _px)
+	var whole := room if tabs == 0 else below
 	_word.position = room.position
 	_word.size = Vector2(room.size.x, line_h)
 	var body := below if _section == WORDS else whole
 	_body.position = body.position
 	_body.size = body.size
+	# The poster and the toon stand beside the lines that change them.
+	if _poster.visible:
+		var wide := minf(whole.size.x * 0.46, whole.size.y * 230.0 / 180.0)
+		_poster.position = Vector2(whole.end.x - wide, whole.position.y)
+		_poster.call("layout", Vector2(wide, wide * 180.0 / 230.0))
+		whole.size.x -= wide + 6.0
+	elif _mirror.visible:
+		var wide := whole.size.x * 0.27
+		_mirror.put(Rect2(whole.end.x - wide, whole.position.y, wide, whole.size.y), _px, _TINTS[TOONS])
+		whole.size.x -= wide + 6.0
 	_task_scroll.position = whole.position
 	_task_scroll.size = whole.size
 	_panel.position = whole.position
 	_panel.size = whole.size
-	var names := room.size.x * 0.42
-	for title: String in _task_labels:
-		(_task_labels[title] as Control).custom_minimum_size.x = names
-	for row in _panel_rows.get_children():
-		if row is HBoxContainer and row.get_child(0) is Label:
-			(row.get_child(0) as Control).custom_minimum_size.x = names if row.get_child_count() == 2 else room.size.x * 0.2
 	for rows: Node in [_task_rows, _panel_rows]:
-		for row in rows.get_children():
-			if row is _FORM.Row:
-				(row as _FORM.Row).px = _px
-				(row as _FORM.Row).tint = _TINTS[_section]
-				(row as Control).custom_minimum_size = Vector2(0.0, line_h)
-				(row as Control).queue_redraw()
+		for row: Node in rows.get_children():
+			_fit_row(row as Control, whole.size.x, line_h)
+
+
+## Gives one line of a form its height, and its name and buttons their share of it.
+func _fit_row(row: Control, wide: float, line_h: float) -> void:
+	if row is _FORM.Row:
+		(row as _FORM.Row).px = _px
+		(row as _FORM.Row).tint = _TINTS[_section]
+		row.custom_minimum_size = Vector2(0.0, line_h * 0.85)
+		row.queue_redraw()
+		return
+	if row is _PARTS.Grid:
+		(row as _PARTS.Grid).fit_line(_px, line_h, _TINTS[_section])
+		return
+	if not row is HBoxContainer:
+		return
+	for part: Node in row.get_children():
+		var piece := part as Control
+		if piece is _PARTS.Grid:
+			(piece as _PARTS.Grid).fit_line(_px, line_h, _TINTS[_section])
+		elif piece is _FORM.Push:
+			(piece as _FORM.Push).px = _px
+			piece.custom_minimum_size = Vector2(line_h if piece.size_flags_horizontal != Control.SIZE_EXPAND_FILL else 0.0, line_h)
+			piece.queue_redraw()
+		elif piece.has_meta("part"):
+			piece.custom_minimum_size.x = wide * float(piece.get_meta("part"))
+		elif piece is Label:
+			piece.custom_minimum_size.x = wide * (0.42 if not _poster.visible else 0.3)
+
+
+func _is_record() -> bool:
+	return _section == TASKS or (_section == COGS and _cog_mode == 0)
 
 
 func _foot_buttons() -> PackedStringArray:
 	match _section:
 		TASKS:
-			return ["save", "undo", "restore", "copy", "new", "delete"]
+			return ["save", "undo", "restore", "copy", "new", "delete", "try"]
 		COGS:
 			if _cog_mode == 0:
-				return ["save", "undo", "restore", "copy", "new", "delete"]
-			return ["save", "undo"]
+				return ["save", "undo", "restore", "copy", "new", "delete", "try"]
+			return ["save", "undo", "restore"]
 		TOONS:
-			return ["save", "undo", "new", "delete"]
+			return ["save", "undo", "new", "delete", "try"]
 		GAGS:
-			return ["save", "undo", "restore", "delete"]
+			return ["save", "undo", "restore", "delete", "try"]
 		WORDS:
 			return ["run"]
 		CONSOLE:
@@ -599,20 +710,39 @@ func refresh() -> void:
 
 # ---- The list and its search box ----
 
-func _add_row(words: String, value: Variant) -> void:
-	_rows.append([words, value])
+## `tags` are what the filter beside the search looks for.
+func _add_row(words: String, value: Variant, picture: Texture2D = null, tags: Array = [], tint := Color.WHITE) -> void:
+	_rows.append([words, value, picture, tags, tint])
+
+
+## Fills the filter for the open list. Each choice is [words, tag].
+func _set_filters(choices: Array) -> void:
+	if _filter.has_meta("for") and _filter.get_meta("for") == choices:
+		return
+	_filter.set_meta("for", choices)
+	_filter.clear()
+	for choice: Array in choices:
+		_filter.add_item(String(choice[0]))
+		_filter.set_item_metadata(_filter.item_count - 1, choice[1])
+	_filter.select(0)
 
 
 func _show_rows() -> void:
 	_list.clear()
 	var wanted := _find.text.strip_edges()
+	var only := str(_filter.get_item_metadata(_filter.selected)) if _filter.visible and _filter.selected > 0 else ""
 	for row in _rows:
+		if only != "" and not (row[3] as Array).has(only):
+			continue
 		if wanted != "" and not String(row[0]).containsn(wanted):
 			continue
 		_list.add_item(String(row[0]))
 		var at := _list.item_count - 1
 		_list.set_item_metadata(at, row[1])
 		_list.set_item_tooltip(at, String(row[0]))
+		if row[2] != null:
+			_list.set_item_icon(at, row[2])
+			_list.set_item_icon_modulate(at, row[4])
 		if String(row[0]).ends_with("(deleted)") or String(row[0]).ends_with("(removed)"):
 			_list.set_item_custom_fg_color(at, Color(0.7, 0.25, 0.25))
 		if row[1] != null and row[1] == _picked:
@@ -649,6 +779,7 @@ func _copy() -> void:
 ## Opens the record again the way it was last saved.
 func _on_undo() -> void:
 	_confirm = ""
+	_dropped = {}
 	if _section == TASKS and _task_id > 0:
 		_open_task(_task_id)
 	elif _section == COGS and _cog_mode == 0 and _cog_code != "":
@@ -687,13 +818,31 @@ func _on_restore() -> void:
 			_say("Restored task %d to how the game came." % _task_id)
 		else:
 			_say("Task %d is one of yours, so there is no original." % _task_id)
+	elif _section == COGS and _cog_mode > 0:
+		if _cog_mode == 1 and _spawn_zone < 0:
+			_say("Pick a street or Cog HQ first.")
+			return
+		if _cog_mode == 1:
+			CogRules.clear_spawn(_spawn_zone)
+			_fill_spawn_form(_spawn_zone)
+		else:
+			CogRules.clear_invasion()
+			_fill_invasion_form(CogRules.invasion_form())
+		ToonNet.share_dev("rules", CogRules.bundle())
+		_say("Restored the Cogs here to how the game came." if _cog_mode == 1 else "Restored the invasions to how the game came.")
 	elif _section == COGS:
 		if _cog_code == "":
 			_say("Pick a Cog first.")
+		elif int(_piece[COGS]) == 1:
+			CogRules.clear_attack(_cog_code)
+			ToonNet.share_dev("rules", CogRules.bundle())
+			_fill_cogs()
+			_open_cog(_cog_code)
+			_say("Restored the attacks %s came with." % _cog_code)
 		elif CogCatalog.restore_cog(_cog_code):
 			_fill_cogs()
 			_open_cog(_cog_code)
-			_say("Restored %s to how the game came. Its damage is saved apart, so that stays." % _cog_code)
+			_say("Restored %s to how the game came. To put its attacks back too, press Restore on Attacks." % _cog_code)
 		else:
 			_say("%s is one of yours, so there is no original." % _cog_code)
 
@@ -709,6 +858,8 @@ func _on_duplicate() -> void:
 		_picked = null
 		_key.text = str(next)
 		_say("New task %d is a copy. Save stores it." % next)
+		_clean = ""
+		_show_badge()
 		return
 	var parsed: Variant = JSON.parse_string(_body.text)
 	if typeof(parsed) != TYPE_DICTIONARY:
@@ -731,6 +882,7 @@ func _on_duplicate() -> void:
 	_body.text = JSON.stringify(cog, "\t")
 	_cog_write = false
 	_fill_cog_identity(cog)
+	_clean = ""
 	_say("New Cog %s is a copy. Save stores it." % code)
 
 
@@ -750,6 +902,7 @@ func _open_task(quest_id: int) -> void:
 	_fill_task_form(record)
 	if record.is_empty():
 		_say("Task %d is deleted. Restore brings it back." % quest_id)
+	_keep_clean()
 
 
 func _open_cog(code: String) -> void:
@@ -767,6 +920,7 @@ func _open_cog(code: String) -> void:
 	_fill_cog_form(cog)
 	if cog.is_empty():
 		_say("%s is deleted. Restore brings it back." % code)
+	_keep_clean()
 
 
 # ---- Tools ----
@@ -808,7 +962,15 @@ func _build_tools() -> void:
 		beans.append(_run_word.bind("~beans %d" % amount))
 	sheet.press_line("Jellybeans", "Fills your jar first, then the bank, then the vault.", amounts, beans)
 	sheet.head("Travel")
-	sheet.pick_line("Place", "Where Go takes you.", func() -> String: return String(MagicWords.places()[_zones[_zone_at]]).trim_prefix("the ").capitalize() if _zones[_zone_at] >= 16000 else String(MagicWords.places()[_zones[_zone_at]]), func(by: int) -> void: _zone_at = posmod(_zone_at + by, _zones.size()))
+	sheet.pick_line("Area", "The playground, Cog HQ or other place to travel to.", func() -> String:
+		var words := String(MagicWords.places()[_zones[_zone_at]])
+		return words.trim_prefix("the ").capitalize() if _zones[_zone_at] >= 16000 else words
+	, func(by: int) -> void:
+		_zone_at = posmod(_zone_at + by, _zones.size())
+		_area_at = 0
+		sheet.paint()
+	)
+	sheet.pick_line("Place", "The street or lobby there that Go takes you to.", func() -> String: return String(MagicWords.areas(_zones[_zone_at])[_area_at][0]), func(by: int) -> void: _area_at = posmod(_area_at + by, MagicWords.areas(_zones[_zone_at]).size()))
 	sheet.press_line("Go There", "Go throws a hole to that place. Mark remembers this spot, and Back returns to it.", ["Go", "Mark", "Back"], [_go, _run_word.bind("~mark"), _run_word.bind("~back")])
 	sheet.press_line("This Place", "Reload starts this place over. Win ends the battle you are in.", ["Reload", "Win Battle"], [_run_word.bind("~reload"), _run_word.bind("~win")])
 	sheet.head("World")
@@ -911,7 +1073,172 @@ func _show_names_again() -> void:
 	_place.call_deferred()
 
 
+## Everything on screen that Save would keep, as one string.
+func _signature() -> String:
+	var parts := PackedStringArray([_key.text, _body.text, str(_dropped)])
+	for edits: Dictionary in [_fields, _panel_lines]:
+		for field: String in edits:
+			parts.append((edits[field] as LineEdit).text)
+	for row: Dictionary in _attack_rows:
+		parts.append(_attack_words(row))
+	parts.append(str(_has_book != null and _has_book.button_pressed))
+	return "|".join(parts)
+
+
+func _keep_clean() -> void:
+	_clean = _signature()
+	_touch()
+
+
+func _dirty() -> bool:
+	return _section < WORDS and _signature() != _clean
+
+
+## Shows a change everywhere it can be seen: the pictures, the choices and Save.
+func _touch() -> void:
+	if _badge == null or _section >= WORDS:
+		return
+	for part in _live:
+		part.queue_redraw()
+	if _section == TOONS and _mirror.visible:
+		_mirror.show_toon(_draft_style())
+	if _section == TASKS and _poster.visible:
+		_show_poster()
+	_show_badge()
+	(_foot["save"] as _FORM.Push).recolor(_FORM.GREEN if _dirty() else _FORM.GREY)
+
+
+## False, with a warning, when leaving would lose changes. Asking twice is a yes.
+func _may_leave(for_what: String) -> bool:
+	if not _dirty() or _confirm == "leave:" + for_what:
+		return true
+	_confirm = "leave:" + for_what
+	_say("Press that again to leave without saving your changes.")
+	return false
+
+
+## The picture and the line about whatever is open.
+func _show_badge() -> void:
+	if not _badge.visible:
+		return
+	var tint := _TINTS[_section]
+	if _section == TASKS:
+		var parsed: Variant = JSON.parse_string(_body.text) if _body.text != "" else null
+		if not parsed is Dictionary:
+			_badge.show_it("No task open", "Pick one above, or press New.", _FORM.icon("tasks"), tint)
+			return
+		var task: Dictionary = parsed
+		var prize := _reward_words(task)
+		_reward_note.text = prize if prize != "" else "That number gives nothing the poster can show."
+		_badge.show_it("Task %s" % _key.text, _task_blurb(task), _task_icon(task), tint)
+		var mine := ToonTasks.live() != null and ToonTasks.live().active_ids().has(int(_key.text))
+		(_foot["try"] as _FORM.Push).say("Finish It" if mine else "Take It")
+	elif _section == COGS:
+		var code := _line("code")
+		_show_attack_names()
+		if code == "":
+			_badge.show_it("No Cog open", "Pick one above, or press New.", _FORM.icon("cogs"), tint)
+			return
+		var dept := String(_cog_dept.read.call())
+		var head := _head_shot.of(code)
+		var first := _first_level()
+		_badge.show_it(_line("name"), "%s, levels %d to %d, %d attacks" % [_DEPT_NAMES[_DEPT_CODES.find(dept)], first, first + 4, _attacks_shown], head if head != null else _PARTS.DEPT_ICONS.get(dept), _PARTS.DEPT_TINTS.get(dept, tint))
+	elif _section == GAGS:
+		if _gag_track < 0:
+			_badge.show_it("No gag open", "Pick one above.", _FORM.icon("gags"), tint)
+			return
+		var edit := func(field: String) -> String: return (_fields[field] as LineEdit).text
+		var does := "Heals" if _gag_track == ToonLoadout.TOON_UP else "Does"
+		var off := bool(ToonLoadout.gag_record(_gag_track, _gag_level).get("off", false))
+		var about := "Taken out of the game. Restore brings it back." if off else "%s, level %d. %s %s to %s." % [ToonLoadout.TRACK_NAMES[_gag_track], _gag_level + 1, does, edit.call("min"), edit.call("max")]
+		_badge.show_it(edit.call("name"), about, BattleMenu.icon_for(_gag_track, _gag_level), ToonLoadout.TRACK_COLORS[_gag_track])
+
+
+func _task_icon(task: Dictionary) -> Texture2D:
+	var kind := String(task.get("kind", ""))
+	if kind == "gag":
+		return BattleMenu.icon_for(int(task.get("gag_track", 0)), int(task.get("gag_level", 0)))
+	var picture := _TASK_ICONS.of(task)
+	return picture if picture != null else _FORM.icon("tasks")
+
+
+## The real poster, with the changes that are not saved yet.
+func _show_poster() -> void:
+	var parsed: Variant = JSON.parse_string(_body.text) if _body.text != "" else null
+	var card: Dictionary = (parsed as Dictionary).duplicate() if parsed is Dictionary else {"headline": "WANTED", "caption": "Pick a task", "kind": "cog"}
+	card["id"] = int(_key.text)
+	card["goal"] = maxi(int(card.get("goal", 1)), 1)
+	card["reward_line"] = _reward_words(card)
+	_poster.call("show_task", card, true)
+	_poster.call("layout", _poster.size)
+
+
+## A reward is a number the game looks up. This is what it gives, in words.
+func _reward_words(task: Dictionary) -> String:
+	var journal := ToonTasks.live()
+	if journal == null:
+		journal = ToonTasks.for_selected()
+	return journal._poster_reward(int(_key.text), int(task.get("reward", 0))) if journal != null else ""
+
+
+## Tries out what is open, in the game.
+func _on_try() -> void:
+	if _section == TOONS:
+		_surprise()
+		return
+	if _dirty():
+		_say("Save it first, then try it.")
+		return
+	if _section == TASKS:
+		var journal := ToonTasks.live()
+		if _task_id <= 0 or journal == null:
+			_say("Pick a task first." if _task_id <= 0 else "You can take a task once you are in the game.")
+			return
+		var mine := journal.active_ids()
+		if mine.has(_task_id):
+			_run_word("~quest finish %d" % _task_id)
+			_show_badge()
+			return
+		# The Daily, Weekly and Just for Fun tasks have slots of their own.
+		var held := journal.entries().size()
+		var most := clampi(journal.quest_carry, 1, ToonTasks.SLOT_MAX)
+		if held >= most and _confirm != "take":
+			_confirm = "take"
+			_say("Press Take It again to swap this in for your last task.")
+			return
+		_confirm = ""
+		_run_word("~quest set %d %d" % [mini(held + 1, most), _task_id])
+		_show_badge()
+	elif _section == COGS:
+		if _cog_code == "":
+			_say("Pick a Cog first.")
+			return
+		_run_word("~suit %s" % _cog_code)
+	elif _section == GAGS:
+		if _gag_track < 0:
+			_say("Pick a gag first.")
+			return
+		var toon := get_tree().current_scene.get_node_or_null("PlaygroundToon") if get_tree().current_scene != null else null
+		var pouch: ToonLoadout = toon.call("battle_loadout") if toon != null and toon.has_method("battle_loadout") else ToonLoadout.for_selected()
+		_say(pouch.grant_one(_gag_track, _gag_level) if pouch != null else "No gag pouch here.")
+
+
+func _surprise() -> void:
+	if _toon_slot < 0 or ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first.")
+		return
+	var look := ToonStyle.random_body((_fields["gender"] as LineEdit).text)
+	for field in _LOOKS:
+		(_fields[field] as LineEdit).text = str(look.get(field))
+	for part: String in ["head", "arm", "leg", "top", "bottom"]:
+		_dropped[part] = true
+	_touch()
+	_say("A new look! Save keeps it, and Undo puts the old one back.")
+
+
 func _on_tick() -> void:
+	if _section < WORDS and is_visible_in_tree():
+		(_foot["save"] as _FORM.Push).recolor(_FORM.GREEN if _dirty() else _FORM.GREY)
 	if _section == TOOLS and _tools != null and is_visible_in_tree():
 		(_tools as _FORM.Sheet).paint()
 
@@ -935,7 +1262,7 @@ func _ask_max() -> void:
 
 
 func _go() -> void:
-	_run_word("~tp %d" % _zones[_zone_at])
+	_run_word(String(MagicWords.areas(_zones[_zone_at])[_area_at][1]))
 
 
 func _start_invasion() -> void:
@@ -1029,19 +1356,13 @@ func _build_task_form() -> void:
 	_task_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_task_rows.add_theme_constant_override("separation", 4)
 	_task_scroll.add_child(_task_rows)
-	_task_summary = Label.new()
-	_task_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_task_summary.custom_minimum_size = Vector2(0, 52)
-	_task_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_task_summary.text = "Pick a task on the left, or press New to start one."
-	_task_rows.add_child(_task_summary)
-	_task_heading("The objective")
+	_key = _task_line("key")
+	_key.placeholder_text = "Task number"
 	_kind_pick = _task_choice("kind")
 	for index in _TASK_KINDS.size():
 		_kind_pick.add_item(_KIND_NAMES[index])
 		_kind_pick.set_item_metadata(index, _TASK_KINDS[index])
 	_kind_pick.item_selected.connect(_on_kind_picked)
-	_task_heading("The poster")
 	_add_task_edit("headline")
 	_add_task_edit("caption")
 	_add_task_edit("speech")
@@ -1050,7 +1371,6 @@ func _build_task_form() -> void:
 		_where_pick.add_item(String(_PLACES[index]["where"]))
 		_where_pick.set_item_metadata(index, index)
 	_where_pick.item_selected.connect(_on_where_picked)
-	_task_heading("What counts")
 	_add_task_edit("goal")
 	(_task_lines["goal"] as LineEdit).placeholder_text = "1"
 	_cog_pick = _task_choice("cog")
@@ -1108,7 +1428,6 @@ func _build_task_form() -> void:
 	_add_task_edit("newbie")
 	_add_task_edit("hood")
 	_add_task_edit("zone")
-	_task_heading("Who gives it, and the reward")
 	_add_task_edit("npc")
 	(_task_lines["npc"] as LineEdit).placeholder_text = "0 is a Toon HQ officer"
 	_add_task_edit("from")
@@ -1119,6 +1438,10 @@ func _build_task_form() -> void:
 	_next_edit.placeholder_text = "One number, or several"
 	_next_edit.text_changed.connect(_on_task_next)
 	_add_task_edit("reward")
+	_reward_note = Label.new()
+	_reward_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_task_rows.add_child(_reward_note)
+	_task_field_rows["reward_note"] = _reward_note
 	_add_task_edit("laff")
 	_add_task_edit("tier")
 	for field in _TASK_CHECK:
@@ -1131,16 +1454,11 @@ func _build_task_form() -> void:
 		_task_rows.add_child(check)
 		_task_checks[field] = check
 		_task_field_rows[field] = check
-	_task_heading("What they say")
 	for field in ["lines", "busy"]:
 		var block := _task_block(field)
 		block.text_changed.connect(_on_task_block.bind(field))
 		_task_blocks[field] = block
 	_apply_task_rows()
-
-
-func _task_heading(text: String) -> void:
-	_task_rows.add_child(_heading(text))
 
 
 func _heading(text: String) -> Control:
@@ -1153,6 +1471,8 @@ func _add_task_edit(field: String) -> void:
 	var edit := _task_line(field)
 	if _TASK_NUMBER.has(field):
 		edit.text_changed.connect(_on_task_number.bind(field))
+		if field in ["goal", "level", "chance", "floors", "laff", "tier", "newbie"]:
+			_add_knobs(edit, 5 if field == "chance" else 1, 0, 100 if field == "chance" else 100000)
 	else:
 		edit.text_changed.connect(_on_task_text.bind(field))
 	_task_lines[field] = edit
@@ -1195,6 +1515,7 @@ func _task_line(title: String) -> LineEdit:
 	var edit := LineEdit.new()
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.custom_minimum_size = Vector2(0, 24)
+	edit.add_theme_constant_override("minimum_character_width", 1)
 	_tip(edit, title)
 	row.add_child(edit)
 	_task_rows.add_child(row)
@@ -1237,6 +1558,9 @@ func _tip(node: Control, field: String) -> void:
 
 
 func _pick_section(index: int) -> void:
+	if index != _section and not _may_leave("tab %d" % index):
+		return
+	_dropped = {}
 	_section = index
 	_json_open = false
 	_find.text = ""
@@ -1259,8 +1583,8 @@ func _show_section() -> void:
 	_find.placeholder_text = _FIND[_section]
 	if _section == COGS and _cog_mode > 0:
 		_find.placeholder_text = "Find a place" if _cog_mode == 1 else "Find a kind"
-	_key.placeholder_text = "Task number"
-	_key.tooltip_text = "The task number. Save stores this task under that number."
+	if _TRY.has(_section):
+		(_foot["try"] as _FORM.Push).say(String(_TRY[_section]))
 	(_foot["delete"] as _FORM.Push).say("Remove" if _section == GAGS else "Delete")
 	_show_parts()
 	match _section:
@@ -1283,6 +1607,9 @@ func _show_section() -> void:
 				_show_toon(ToonRoster.selected_index())
 		GAGS:
 			_fill_gags()
+			_show_gag(maxi(_gag_track, 0), maxi(_gag_level, 0))
+			_picked = _gag_track * 10 + _gag_level
+			_show_rows()
 		WORDS:
 			_fill_words()
 		TOOLS:
@@ -1291,25 +1618,40 @@ func _show_section() -> void:
 			(_names as _FORM.Sheet).paint()
 		CONSOLE:
 			_fill_console()
+	# A form with nothing in it says little, so the first of the list opens.
+	if _section in [TASKS, COGS] and _picked == null and _list.item_count > 0 and not (_section == COGS and _cog_mode == 2):
+		_keep_clean()
+		_list.select(0)
+		_pick_row(0)
 	_say(_INTRO[_section])
+	_keep_clean()
 
 
 ## Shows the parts the open section uses.
 func _show_parts() -> void:
-	var record := _section == TASKS or (_section == COGS and _cog_mode == 0)
+	var record := _is_record()
 	var json := record and _json_open
+	var piece := int(_piece.get(_section, 0))
 	_body.visible = json or _section == WORDS
 	_body.editable = record
 	_json_button.visible = record
-	_copy_button.visible = record
-	(_json_button as _FORM.Push).say("Show Form" if _json_open else "Show JSON")
+	_copy_button.visible = json
+	_copy_button.move_to_front()
+	_badge.visible = record or _section == GAGS
+	_filter.visible = record or _section == GAGS
+	_poster.visible = _section == TASKS and piece == 1 and not json
+	_mirror.visible = _section == TOONS and piece < 4
 	_task_scroll.visible = _section == TASKS and not json
 	_panel.visible = (_section == COGS and not json) or _section == TOONS or _section == GAGS
-	for button in _modes:
-		button.visible = _section == COGS
-	_key.visible = _section == TASKS
+	var pieces: Array = _PIECES.get(_section, [])
+	for index in _modes.size():
+		_modes[index].visible = index < pieces.size()
+		if index < pieces.size():
+			(_modes[index] as _FORM.Push).say(String(pieces[index]))
+	_task_scroll.scroll_vertical = 0
+	_panel.scroll_vertical = 0
 	_word.visible = _section == WORDS
-	_find.visible = _section != TOOLS and _section != NAMES
+	_find.visible = _section != TOOLS and _section != NAMES and _section != TOONS
 	if _names != null:
 		_names.visible = _section == NAMES
 	_list.visible = _section <= WORDS
@@ -1317,27 +1659,37 @@ func _show_parts() -> void:
 	if _tools != null:
 		_tools.visible = _section == TOOLS
 	_apply_dev_groups()
+	_apply_task_rows()
 	_place()
+	_touch()
 
 
 func _fill_tasks() -> void:
 	_rows.clear()
+	var filters: Array = [["All", ""], ["Yours now", "mine"], ["Edited", "edited"]]
+	for index in _TASK_KINDS.size():
+		filters.append([_KIND_NAMES[index], _TASK_KINDS[index]])
+	_set_filters(filters)
+	var mine: Array[int] = ToonTasks.live().active_ids() if ToonTasks.live() != null else ([] as Array[int])
 	for quest_id in ToonTasks.quest_ids():
 		var info := ToonTasks.quest_record(quest_id)
 		var caption := String(info.get("caption", ""))
-		var title := _kind_title(String(info.get("kind", "")))
 		if caption.is_empty():
-			caption = title
-		else:
-			caption += " — " + title
-		_add_row("%d  %s%s" % [quest_id, caption, " (edited)" if ToonTasks.quest_edited(quest_id) else ""], quest_id)
+			caption = _kind_title(String(info.get("kind", "")))
+		var edited := ToonTasks.quest_edited(quest_id)
+		var tags: Array = [String(info.get("kind", "")), "edited" if edited else "", "mine" if mine.has(quest_id) else ""]
+		_add_row("%d  %s%s" % [quest_id, caption, " (edited)" if edited else ""], quest_id, _task_icon(info), tags)
 	for quest_id in ToonTasks.deleted_quests():
-		_add_row("%d  (deleted)" % quest_id, quest_id)
+		_add_row("%d  (deleted)" % quest_id, quest_id, null, ["edited"])
 	_show_rows()
 
 
 func _fill_cogs() -> void:
 	_rows.clear()
+	var filters: Array = [["All", ""], ["Edited", "edited"]]
+	for index in range(1, _DEPT_CODES.size()):
+		filters.append([_DEPT_NAMES[index] + "s", _DEPT_CODES[index]])
+	_set_filters(filters)
 	var rows := CogCatalog.cog_rows()
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a.get("name", "")) < String(b.get("name", ""))
@@ -1345,9 +1697,11 @@ func _fill_cogs() -> void:
 	for item in rows:
 		var cog: Dictionary = item
 		var code := String(cog.get("code", ""))
-		_add_row("%s  %s%s" % [String(cog.get("name", "")), code, " (edited)" if CogCatalog.cog_edited(code) else ""], code)
+		var edited := CogCatalog.cog_edited(code) or not CogRules.attack_for(code).is_empty()
+		var dept := String(cog.get("dept", ""))
+		_add_row("%s%s" % [String(cog.get("name", "")), " (edited)" if edited else ""], code, _PARTS.DEPT_ICONS.get(dept), [dept, "edited" if edited else ""], (_PARTS.DEPT_TINTS.get(dept, Color.WHITE) as Color).darkened(0.1))
 	for cog in CogCatalog.deleted_cogs():
-		_add_row("%s  %s (deleted)" % [String(cog.get("name", "")), String(cog.get("code", ""))], String(cog.get("code", "")))
+		_add_row("%s  %s (deleted)" % [String(cog.get("name", "")), String(cog.get("code", ""))], String(cog.get("code", "")), null, ["edited"])
 	_show_rows()
 
 
@@ -1364,11 +1718,18 @@ func _fill_toons() -> void:
 
 func _fill_gags() -> void:
 	_rows.clear()
+	var filters: Array = [["All", ""], ["Edited", "edited"]]
+	for track in ToonLoadout.TRACK_COUNT:
+		filters.append([ToonLoadout.TRACK_NAMES[track], "track %d" % track])
+	_set_filters(filters)
 	for track in ToonLoadout.TRACK_COUNT:
 		for level in ToonLoadout.LEVEL_COUNT:
 			var record := ToonLoadout.gag_record(track, level)
 			var mark := " (removed)" if bool(record.get("off", false)) else ""
-			_add_row("%s  %s%s" % [ToonLoadout.TRACK_NAMES[track], String(record.get("name", "")), mark], track * 10 + level)
+			var edited := ToonLoadout.gag_edited(track, level)
+			if mark == "" and edited:
+				mark = " (edited)"
+			_add_row(String(record.get("name", "")) + mark, track * 10 + level, BattleMenu.icon_for(track, level), ["track %d" % track, "edited" if edited else ""])
 	_show_rows()
 
 
@@ -1397,8 +1758,19 @@ func _show_word(word: String) -> void:
 
 
 func _pick_row(index: int) -> void:
+	var wanted: Variant = _list.get_item_metadata(index)
+	if _dirty() and _section < WORDS and not (_section == COGS and _cog_mode == 2):
+		if wanted == _picked:
+			return
+		if not _may_leave("row %s" % str(wanted)):
+			_list.deselect_all()
+			for at in _list.item_count:
+				if _picked != null and _list.get_item_metadata(at) == _picked:
+					_list.select(at)
+			return
 	_confirm = ""
-	_picked = _list.get_item_metadata(index)
+	_dropped = {}
+	_picked = wanted
 	_say(_INTRO[_section])
 	match _section:
 		TASKS:
@@ -1426,6 +1798,7 @@ func _show_toon(index: int) -> void:
 		for field in _TOON_FIELDS:
 			(_fields[field] as LineEdit).text = ""
 		_fill_account(-1)
+		_keep_clean()
 		return
 	(_fields["first_name"] as LineEdit).text = style.first_name
 	(_fields["last_name"] as LineEdit).text = style.last_name
@@ -1446,6 +1819,7 @@ func _show_toon(index: int) -> void:
 	(_fields["max_hp"] as LineEdit).text = str(loadout.max_hp)
 	(_fields["carry"] as LineEdit).text = str(loadout.max_carry)
 	_fill_account(index)
+	_keep_clean()
 
 
 func _show_gag(track: int, level: int) -> void:
@@ -1454,6 +1828,10 @@ func _show_gag(track: int, level: int) -> void:
 	var record := ToonLoadout.gag_record(track, level)
 	for field in _GAG_FIELDS:
 		(_fields[field] as LineEdit).text = str(record.get(field, ""))
+	_chart.track = track
+	_chart.level = level
+	_chart.fit_line(_chart.px, _chart._line, _TINTS[GAGS])
+	_keep_clean()
 
 
 func _on_save() -> void:
@@ -1497,6 +1875,8 @@ func _on_new() -> void:
 		_body.text = JSON.stringify(_TASK, "\t")
 		_task_write = false
 		_fill_task_form(_TASK)
+		_clean = ""
+		_touch()
 		_say("New task %d. Save stores it." % next)
 	elif _section == 1:
 		if _cog_mode != 0:
@@ -1506,6 +1886,8 @@ func _on_new() -> void:
 		_key.text = ""
 		_body.text = JSON.stringify(_COG, "\t")
 		_fill_cog_form(_COG)
+		_clean = ""
+		_touch()
 		_say("New cog. Set its code, then Save.")
 	elif _section == 2:
 		_new_toon()
@@ -1527,6 +1909,7 @@ func _save_task() -> void:
 	_task_id = quest_id
 	_picked = quest_id
 	_fill_tasks()
+	_keep_clean()
 	_say("Saved task %d." % quest_id)
 
 
@@ -1628,7 +2011,7 @@ func _joined(value: Variant) -> String:
 			# JSON reads every number back with a point in it.
 			parts.append(str(int(item)) if item is float and is_equal_approx(item, roundf(item)) else str(item))
 		return ", ".join(parts)
-	return str(value)
+	return _shown(value)
 
 
 func _lined(value: Variant) -> String:
@@ -1968,10 +2351,13 @@ func _apply_task_rows() -> void:
 	var extra: Array = _KIND_EXTRA.get(kind, [])
 	var custom := _where_is_custom()
 	var holder_row := _holder_row()
+	var piece := int(_piece[TASKS])
 	for field in _task_field_rows.keys():
 		var row: Control = _task_field_rows[field]
 		var name := String(field)
-		if name == "hood" or name == "zone":
+		if int(_TASK_PIECE.get(name, 0)) != piece:
+			row.visible = false
+		elif name == "hood" or name == "zone":
 			row.visible = custom
 		elif name == "holder_cog" or name == "holder_dept" or name == "holder_level":
 			row.visible = kind == "recover" and name == holder_row
@@ -2009,43 +2395,22 @@ func _kind_title(kind: String) -> String:
 	return kind
 
 
-func _refresh_summary(record: Dictionary) -> void:
-	if _task_summary == null:
-		return
-	if not record.has("kind"):
-		_task_summary.text = "Pick a task on the left, or press New to start one."
-		return
-	_task_summary.text = _task_blurb(record)
+func _refresh_summary(_record: Dictionary) -> void:
+	_touch()
 
 
 func _task_blurb(record: Dictionary) -> String:
-	var title := _kind_title(String(record.get("kind", "cog")))
-	var caption := String(record.get("caption", "")).strip_edges()
-	var where := String(record.get("where", "")).strip_edges()
-	var sentence := title + "."
-	if not caption.is_empty():
-		sentence += " The poster says \"%s\"." % caption
-	if where.is_empty():
-		where = "Anywhere"
-	sentence += " Place: %s." % where
+	var words := _kind_title(String(record.get("kind", "cog")))
 	var goal := int(record.get("goal", 1))
 	if goal > 1:
-		sentence += " Goal: %d." % goal
-	var pay := PackedStringArray()
-	var reward := int(record.get("reward", 0))
-	var laff := int(record.get("laff", 0))
-	if reward > 0:
-		pay.append("%d jellybeans" % reward)
-	if laff > 0:
-		pay.append("%d laff" % laff)
-	if not pay.is_empty():
-		sentence += " Turning it in gives %s." % " and ".join(pay)
-	return sentence
+		words += ", %d times" % goal
+	var where := String(record.get("where", "")).strip_edges()
+	return "%s. %s." % [words, where if where != "" else "Anywhere"]
 
 
 func _build_dev_panel() -> void:
-	for index in ["Cog", "Streets", "Invasions"].size():
-		_modes.append(_push(["Cog", "Streets", "Invasions"][index], _FORM.YELLOW, _on_cog_mode.bind(index)))
+	for index in 6:
+		_modes.append(_push("", _FORM.YELLOW, _pick_piece.bind(index)))
 	_panel = ScrollContainer.new()
 	_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_panel)
@@ -2053,74 +2418,546 @@ func _build_dev_panel() -> void:
 	_panel_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_rows.add_theme_constant_override("separation", 4)
 	_panel.add_child(_panel_rows)
-	_panel_head("look", "Name and Look")
-	for field in _TOON_FIELDS:
-		if field == "hp":
-			_panel_head("look", "Laff and Gags")
-		_fields[field] = _panel_line("look", "look " + field, String(_FIELD_NAMES[field][0]), String(_FIELD_NAMES[field][1]), "text")
-	_panel_head("gag", "The Gag")
-	for field in _GAG_FIELDS:
-		_fields[field] = _panel_line("gag", "gag " + field, String(_FIELD_NAMES[field][0]), String(_FIELD_NAMES[field][1]), "text")
-	_panel_head("identity", "The Cog")
-	_panel_line("identity", "code", "code", "Short code, such as f. This is how the game names the cog.", "text")
-	_panel_line("identity", "name", "name", "The name printed on the cog.", "text")
-	_cog_dept = _panel_choice("identity", "department", "Bossbot, Lawbot, Cashbot, Sellbot, or Protobot.")
-	for index in range(1, _DEPT_CODES.size()):
-		_cog_dept.add_item(_DEPT_NAMES[index])
-		_cog_dept.set_item_metadata(_cog_dept.item_count - 1, _DEPT_CODES[index])
-	_cog_dept.item_selected.connect(_on_cog_dept)
-	_panel_line("identity", "body", "body", "Body letter used by the cog model.", "text")
-	_panel_line("identity", "type", "type", "Which suit of that department this is, starting at 1.", "int")
-	_panel_line("identity", "scale", "scale", "How large the model is drawn.", "float")
-	_panel_line("identity", "height", "height", "How tall the cog is for nametags and head height.", "float")
-	_panel_head("combat", "Attacks")
-	_panel_note("combat", "Damage, accuracy, and how often each attack is picked. Five numbers, one per level above the cog's base.")
-	_panel_line("combat", "attack_base", "base level", "Printed level of this cog's weakest version. The first number in each list is that level.", "int")
-	for index in 6:
-		_attack_rows.append(_attack_line(index))
-	_panel_head("spawn", "Which Cogs Walk Here")
-	_panel_note("spawn", "Chances are out of 100, in this order: Bossbot, Lawbot, Cashbot, Sellbot. They should add up to 100.")
-	_panel_line("spawn", "bossbot", "Bossbot", "Chance out of 100 that a spawned cog is a Bossbot.", "text")
-	_panel_line("spawn", "lawbot", "Lawbot", "Chance out of 100 that a spawned cog is a Lawbot.", "text")
-	_panel_line("spawn", "cashbot", "Cashbot", "Chance out of 100 that a spawned cog is a Cashbot.", "text")
-	_panel_line("spawn", "sellbot", "Sellbot", "Chance out of 100 that a spawned cog is a Sellbot.", "text")
-	_panel_line("spawn", "levels", "levels", "Printed levels that can appear here, such as 1, 2, 3.", "text")
-	_panel_line("spawn", "min", "fewest cogs", "The smallest number of cogs this place tries to keep out.", "text")
-	_panel_line("spawn", "max", "most cogs", "The largest number of cogs this place tries to keep out.", "text")
-	_panel_head("invasion", "How Often Each Kind Comes")
-	_panel_note("invasion", "A natural invasion rolls one of these. Weight 0 never comes up. Department weight and cog weight are multiplied by the kind you roll.")
-	for index in CogRules.SUITS.size():
-		var suit: Dictionary = CogRules.SUITS[index]
-		_panel_line("invasion", "rarity_%d" % index, String(suit.get("name", "")), "How often this kind of invasion is drawn. The game starts at %d." % int(suit.get("rarity", 0)), "text")
-	_panel_line("invasion", "dept_base", "department weight", "Multiplied by the kind's number when the invasion is a whole department. The game uses 1.", "text")
-	_panel_line("invasion", "cog_base", "cog weight", "Multiplied by the kind's number when the invasion is one cog. The game uses 8, so one cog is much more common than a department.", "text")
-	_panel_head("account", "Jellybeans, Gags and Tasks")
-	_panel_note("account", "Jellybeans, gag pockets, and the task journal for the toon you picked. Closet, friends, kart, fishing, and cog disguises stay on their own pages.")
-	_panel_line("account", "pouch", "pouch", "Jellybeans this toon is carrying.", "text")
-	_panel_line("account", "bank", "bank", "Jellybeans in the bank.", "text")
-	_panel_line("account", "vault", "vault", "Jellybeans in the bean vault.", "text")
-	_panel_line("account", "limit", "pouch size", "How many jellybeans the pouch can hold.", "text")
-	_panel_line("account", "vault_tier", "vault tier", "Which bean vault this toon owns. 0 is the smallest.", "text")
+	_build_toon_panel()
+	_build_gag_panel()
+	_build_cog_panel()
+
+
+func _build_toon_panel() -> void:
+	for field: String in ["first_name", "last_name"]:
+		_fields[field] = _field_line("look", field)
+	for field: String in _LOOKS + PackedStringArray(["gender"]):
+		_fields[field] = _hold("look " + field)
+	_choices("look", "Gender", "", ["Boy", "Girl"], ["m", "f"], _toon_part.bind("gender"), _set_toon_part.bind("gender"))
+	var animals := PackedStringArray()
+	for code in ToonStyle.SPECIES:
+		animals.append(String(ToonStyle.SPECIES_NAME[code]))
+	_choices("look", "Animal", "", animals, Array(ToonStyle.SPECIES), func() -> String: return _toon_part("head").left(1), _pick_animal, 3)
+	_choices("look", "Snout", "The length of the snout or bill.", ["Short", "Long"], ["s", "l"], func() -> String: return _toon_part("head").substr(1, 1), _pick_head.bind(1))
+	_choices("look", "Ears", "The length of the ears.", ["Short", "Long"], ["s", "l"], func() -> String: return _toon_part("head").substr(2, 1), _pick_head.bind(2))
+	_choices("look", "Body", "How long the body is.", ToonStyle.SIZE_NAME, Array(ToonStyle.SIZES),
+		func() -> String: return _toon_part("torso").left(1),
+		func(code: String) -> void: _set_toon_part(code + _toon_part("torso").substr(1), "torso"))
+	_choices("look", "Legs", "How long the legs are.", ToonStyle.SIZE_NAME, Array(ToonStyle.SIZES), _toon_part.bind("legs"), _set_toon_part.bind("legs"))
+	_choices("paint", "Color the", "What the colors below go on.", ["All", "Head", "Arms", "Legs", "Gloves"], ["all", "head", "arm", "leg", "glove"],
+		func() -> String: return _paint_on,
+		func(part: String) -> void:
+			_paint_on = part
+			_touch(), 3)
+	_dots("paint", "Color", ToonStyle.FUR, _paint_now, _pick_paint)
+	_choices("clothes", "Shirt", "None is lit while the toon wears one from the catalog.", ToonStyle.SHIRTS.slice(0, 3), [0, 1, 2],
+		func() -> int: return -1 if _from_catalog("top") else mini(int(_toon_part("top_tex")), 2),
+		func(which: int) -> void:
+			_dropped["top"] = true
+			_set_toon_part(which, "top_tex"))
+	_dots("clothes", "Shirt color", ToonStyle.CLOTHES, func() -> int: return int(_toon_part("top_color")) if _toon_part("top_color") != "" else -1, _set_toon_part.bind("top_color"))
+	_choices("clothes", "Bottoms", "None is lit while the toon wears one from the catalog.", ["Plain Shorts", "Cuffed Shorts", "Belted Shorts", "Skirt"], ["0", "1", "2", "d"], _bottom_now, _pick_bottom, 2)
+	_dots("clothes", "Their color", ToonStyle.CLOTHES, func() -> int: return int(_toon_part("bot_color")) if _toon_part("bot_color") != "" else -1, _set_toon_part.bind("bot_color"))
+	_panel_head("stats", "Laff and Pouch")
+	for field: String in ["hp", "max_hp", "carry"]:
+		_fields[field] = _field_line("stats", field)
+		_add_knobs(_fields[field], 5, 0 if field == "hp" else 1, ToonLoadout.MAX_CARRY if field == "carry" else 9999)
+	_panel_head("stats", "Jellybeans")
+	for row: Array in [
+		["pouch", "In the jar", "Jellybeans this toon is carrying.", 50],
+		["limit", "Jar size", "How many jellybeans the jar can hold.", 50],
+		["bank", "In the bank", "Jellybeans in the bank.", 500],
+		["vault", "In the vault", "Jellybeans in the bean vault.", 500],
+		["vault_tier", "Vault size", "Which bean vault this toon owns. 0 is the smallest.", 1],
+	]:
+		_add_knobs(_panel_line("stats", row[0], row[1], row[2], "text"), int(row[3]), 0, 99999999)
+	_panel_note("pouch", "Click a gag to add one, and right-click to take one away. A gray gag is not owned yet. The number on the right is experience.")
 	for track in ToonLoadout.TRACK_COUNT:
 		var gag := ToonLoadout.TRACK_NAMES[track]
-		_panel_line("account", "%s exp" % gag, "%s exp" % gag, "Experience in %s. Higher experience unlocks the next gag in that track." % gag, "text")
-		_panel_line("account", "%s gags" % gag, "%s gags" % gag, "How many of each %s gag are in the pocket, seven numbers from the weakest to the strongest." % gag, "text")
-		_panel_line("account", "%s owned" % gag, "%s owned" % gag, "1 if this toon has that %s gag, 0 if not. Seven numbers, weakest to strongest." % gag, "text")
-	_panel_line("account", "quest_carry", "task slots", "How many tasks this toon can carry at once.", "text")
-	_panel_line("account", "track_id", "gag track", "Which gag-track choice this toon made. -1 means they have not chosen yet.", "text")
-	_panel_line("account", "reward_tier", "reward tier", "How far this toon is through the training rewards.", "text")
-	_panel_line("account", "clothing_tickets", "clothing tickets", "Clothing tickets in the journal.", "text")
-	_panel_line("account", "teleport", "teleport", "Playground zone numbers this toon can teleport to.", "text")
-	_panel_line("account", "active", "tasks", "Current tasks as task number, a colon, then progress. Example: 101:0, 120:2", "text")
-	_panel_line("account", "done", "finished tasks", "Task numbers this toon has already finished.", "text")
+		_hold("%s gags" % gag)
+		_hold("%s owned" % gag)
+		var edit := _panel_line("pouch", "%s exp" % gag, gag, "Experience in %s. More of it unlocks the next gag." % gag, "text")
+		edit.size_flags_horizontal = Control.SIZE_FILL
+		edit.set_meta("part", 0.15)
+		var row := edit.get_parent()
+		(row.get_child(0) as Control).set_meta("part", 0.17)
+		var pocket := _PARTS.Pocket.new(track, _gag_now.bind(track), _set_gag_now.bind(track))
+		row.add_child(pocket)
+		row.move_child(pocket, 1)
+		_live.append(pocket)
+	_push_row("pouch", [["Unlock Every Gag", _FORM.GREEN, _own_gags], ["Empty the Pouch", _FORM.YELLOW, _empty_gags]])
+	var slots := PackedStringArray()
+	for count in range(ToonTasks.SLOT_START, ToonTasks.SLOT_MAX + 1):
+		slots.append(str(count))
+	_choices("journal", "Task slots", "How many tasks this toon can carry at once.", slots, Array(slots), _line.bind("quest_carry"), _put_line.bind("quest_carry"))
+	_hold("quest_carry")
+	_panel_line("journal", "active", "Tasks now", "Each task as its number, a colon, then progress. Example: 101:0, 120:2", "text")
+	_panel_line("journal", "done", "Finished tasks", "The numbers of the tasks this toon has finished.", "text")
+	var tracks: PackedStringArray = ["None Yet"]
+	var numbers: Array = ["-1"]
+	for track in ToonLoadout.TRACK_COUNT:
+		tracks.append(ToonLoadout.TRACK_NAMES[track])
+		numbers.append(str(track))
+	_hold("track_id")
+	_choices("journal", "Training", "The gag track this toon chose to train.", tracks, numbers, _line.bind("track_id"), _put_line.bind("track_id"), 4)
+	_add_knobs(_panel_line("journal", "reward_tier", "Reward tier", "How far this toon is through the task rewards.", "text"), 1, 0, 100)
+	_add_knobs(_panel_line("journal", "clothing_tickets", "Clothing tickets", "How many clothing tickets the toon has.", "text"), 1, 0, 9999)
+	_hold("teleport")
+	var trips := _choices("journal", "Teleports to", "Where this toon can teleport.", PackedStringArray(_TRIPS.values()), _TRIPS.keys(),
+		func() -> Array: return _ints(_line("teleport")), _flip_number.bind("teleport"), 3)
+	trips.many = true
 	var book_row := HBoxContainer.new()
 	_has_book = CheckButton.new()
-	_has_book.text = "Has the task book"
+	_has_book.text = "Has the Shticker Book"
 	_has_book.focus_mode = Control.FOCUS_NONE
-	_has_book.tooltip_text = "Whether this toon has been given the Shticker Book."
+	_has_book.tooltip_text = "Whether HQ Harry has given this toon the book."
+	_has_book.toggled.connect(func(_on: bool) -> void: _touch())
 	book_row.add_child(_has_book)
 	_panel_rows.add_child(book_row)
-	_keep("account", book_row)
+	_keep("journal", book_row)
+
+
+func _build_gag_panel() -> void:
+	_chart = _PARTS.Chart.new(_damage_of, func(level: int) -> void:
+		if level != _gag_level and _may_leave("row %d" % (_gag_track * 10 + level)):
+			_picked = _gag_track * 10 + level
+			_show_gag(_gag_track, level)
+			_show_rows()
+			_say(_INTRO[GAGS])
+	)
+	_panel_rows.add_child(_chart)
+	_keep("gag", _chart)
+	_live.append(_chart)
+	for field in _GAG_FIELDS:
+		_fields[field] = _field_line("gag", field)
+		if field != "name":
+			_add_knobs(_fields[field], {"accuracy": 5, "skill": 10}.get(field, 1), 0, 100 if field == "accuracy" else ToonLoadout.max_skill())
+
+
+func _build_cog_panel() -> void:
+	_panel_line("identity", "name", "Name", "The name printed on the Cog.", "text")
+	_panel_line("identity", "code", "Short code", "How the game names the Cog, such as f for the Flunky.", "text")
+	_hold("dept", "text")
+	_hold("body", "text")
+	_cog_dept = _choices("identity", "Department", "", _DEPT_NAMES.slice(1), Array(_DEPT_CODES.slice(1)), _line.bind("dept"), _put_line.bind("dept"), 3)
+	_choices("identity", "Body", "Which of the three Cog bodies it has.", ["Tall", "Medium", "Round"], ["a", "b", "c"], _line.bind("body"), _put_line.bind("body"))
+	_add_knobs(_panel_line("identity", "type", "Rank", "Where it stands in its department, from 1 to 8.", "int"), 1, 1, 8)
+	_add_knobs(_panel_line("identity", "scale", "Size", "How large the Cog is drawn.", "float"), 0.05, 0.05, 10.0)
+	_add_knobs(_panel_line("identity", "height", "Name height", "How high up the name tag floats.", "float"), 0.25, 0.25, 40.0)
+	# Each attack keeps its numbers in lines that are not shown. The table below
+	# writes into the ones for the open attack.
+	for index in 6:
+		var row := {}
+		for part: String in ["name", "hp", "acc", "freq"]:
+			row[part] = _hold("")
+		_attack_rows.append(row)
+	_attack_choice = _choices("combat", "Attack", "The attack that is open. An empty one is free for something new.", [], [],
+		func() -> int: return _attack_at,
+		func(index: int) -> void:
+			_attack_at = index
+			_show_attack()
+			_touch(), 2)
+	_attack_name = _panel_line("combat", "", "Name", "Clear the name to drop this attack.", "text")
+	_panel_lines.erase("")
+	_attack_name.text_changed.connect(_on_attack_name)
+	_attack_heads = _cells("Cog level", "The five levels this Cog comes in.", "")
+	_cells("Damage", "How much laff it takes at each level.", "hp")
+	_cells("Chance to hit", "Out of 100, at each level.", "acc")
+	_cells("Picked", "How often the Cog picks this attack, next to its others.", "freq")
+	_choices("combat", "Shares at", "Which level the bar below is for.", ["1st", "2nd", "3rd", "4th", "5th"], [0, 1, 2, 3, 4],
+		func() -> int: return _mix_level,
+		func(level: int) -> void:
+			_mix_level = level
+			_touch())
+	_mix("combat", _attack_mix)
+	_hold("attack_base")
+	_panel_head("spawn", "Which Cogs Walk Here")
+	_mix("spawn", _spawn_mix)
+	for index in _SPAWN_LINES.size():
+		var field := _SPAWN_LINES[index]
+		_add_knobs(_panel_line("spawn", field, _place_title(field), "The chance, out of 100, that a Cog here is a %s." % _place_title(field), "text"), 5, 0, 100)
+	_push_row("spawn", [["Make 100", _FORM.GREEN, _even_out], ["All the Same", _FORM.YELLOW, _all_alike]])
+	_hold("levels")
+	var steps := PackedStringArray()
+	var levels: Array = []
+	for level in range(1, 13):
+		steps.append(str(level))
+		levels.append(level)
+	_choices("spawn", "Cog levels", "Press every level that can show up here.", steps, levels,
+		func() -> Array: return _ints(_line("levels")), _flip_number.bind("levels"), 6).many = true
+	_add_knobs(_panel_line("spawn", "min", "Fewest Cogs", "The fewest Cogs this place tries to keep out.", "text"), 1, 0, 100)
+	_add_knobs(_panel_line("spawn", "max", "Most Cogs", "The most Cogs this place tries to keep out.", "text"), 1, 0, 100)
+	_panel_head("invasion", "How Often Each Kind Comes")
+	_mix("invasion", _invasion_mix)
+	for index in CogRules.SUITS.size():
+		var suit: Dictionary = CogRules.SUITS[index]
+		_add_knobs(_panel_line("invasion", "rarity_%d" % index, String(suit.get("name", "")), "0 never comes. The game starts at %d." % int(suit.get("rarity", 0)), "text"), 1, 0, 1000)
+	_panel_head("invasion", "Who Comes")
+	_mix("invasion", _who_mix)
+	_add_knobs(_panel_line("invasion", "dept_base", "Whole department", "How often a whole department invades. The game uses 1.", "text"), 1, 0, 1000)
+	_add_knobs(_panel_line("invasion", "cog_base", "Just one Cog", "How often one kind of Cog invades. The game uses 8.", "text"), 1, 0, 1000)
+
+
+## A line nobody sees. The drawn controls keep what was picked in it, so Save and
+## Undo work the same as for a typed line.
+func _hold(field: String, kind := "") -> LineEdit:
+	var edit := LineEdit.new()
+	edit.visible = false
+	add_child(edit)
+	if field != "":
+		_panel_lines[field] = edit
+	if kind != "":
+		edit.text_changed.connect(_on_cog_text.bind(field, kind))
+	return edit
+
+
+func _field_line(group: String, field: String) -> LineEdit:
+	return _panel_line(group, group + " " + field, String(_FIELD_NAMES[field][0]), String(_FIELD_NAMES[field][1]), "text")
+
+
+## The minus and plus after a number.
+func _add_knobs(edit: LineEdit, step: float, low: float, high: float) -> void:
+	for way: int in [-1, 1]:
+		var knob := _FORM.Push.new("-" if way < 0 else "+", _FORM.YELLOW)
+		knob.tooltip_text = "%s %s" % ["Take away" if way < 0 else "Add", String.num(step)]
+		knob.pressed.connect(func() -> void:
+			var now := clampf(edit.text.to_float() + step * float(way), low, high)
+			edit.text = String.num(snappedf(now, 0.001)) if step < 1.0 else str(int(now))
+			edit.text_changed.emit(edit.text)
+			_touch()
+		)
+		edit.get_parent().add_child(knob)
+
+
+## Puts a drawn control after a name, on a line of its own.
+func _panel_control(group: String, title: String, hint: String, control: _PARTS.Grid) -> void:
+	var row := HBoxContainer.new()
+	row.add_child(_panel_caption(title, hint))
+	control.tooltip_text = hint
+	row.add_child(control)
+	_panel_rows.add_child(row)
+	_keep(group, row)
+	_live.append(control)
+
+
+func _choices(group: String, title: String, hint: String, names: PackedStringArray, codes: Array, read: Callable, write: Callable, across := 0) -> _PARTS.Choices:
+	var made := _PARTS.Choices.new(names, codes, read, write, across)
+	_panel_control(group, title, hint, made)
+	return made
+
+
+func _dots(group: String, title: String, colors: Array[Color], read: Callable, write: Callable) -> void:
+	_panel_control(group, title, "", _PARTS.Dots.new(colors, read, write))
+
+
+func _mix(group: String, read: Callable) -> void:
+	var bar := _PARTS.Mix.new(read)
+	_panel_rows.add_child(bar)
+	_keep(group, bar)
+	_live.append(bar)
+
+
+func _push_row(group: String, buttons: Array) -> void:
+	var row := HBoxContainer.new()
+	for button: Array in buttons:
+		var push := _FORM.Push.new(button[0], button[1])
+		push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		push.pressed.connect(button[2])
+		row.add_child(push)
+	_panel_rows.add_child(row)
+	_keep(group, row)
+
+
+## Five numbers of the open attack, one for each level. No part makes the headings.
+func _cells(title: String, hint: String, part: String) -> Array[LineEdit]:
+	var row := HBoxContainer.new()
+	row.add_child(_panel_caption(title, hint))
+	var made: Array[LineEdit] = []
+	for index in 5:
+		var edit := LineEdit.new()
+		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		edit.add_theme_constant_override("minimum_character_width", 1)
+		edit.tooltip_text = hint
+		edit.editable = part != ""
+		if part != "":
+			edit.text_changed.connect(func(_text: String) -> void: _on_attack_cell(part))
+		row.add_child(edit)
+		made.append(edit)
+	_panel_rows.add_child(row)
+	_keep("combat", row)
+	if part != "":
+		_attack_cells[part] = made
+	return made
+
+
+# ---- What the drawn controls read and write ----
+
+func _toon_part(field: String) -> String:
+	return (_fields[field] as LineEdit).text
+
+
+func _set_toon_part(value: Variant, field: String) -> void:
+	if ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first, or press New.")
+		return
+	(_fields[field] as LineEdit).text = str(value)
+	_touch()
+
+
+func _put_line(value: Variant, field: String) -> void:
+	_set_line(field, str(value))
+	(_panel_lines[field] as LineEdit).text_changed.emit(str(value))
+	_touch()
+
+
+## Adds a number to a list line, or takes it out.
+func _flip_number(value: int, field: String) -> void:
+	var now := _ints(_line(field))
+	if now.has(value):
+		now.erase(value)
+	else:
+		now.append(value)
+		now.sort()
+	_put_line(_joined(now), field)
+
+
+## Keeps the snout and ears when the new animal comes with them.
+func _pick_animal(code: String) -> void:
+	var heads := ToonStyle.heads_for(code)
+	var same := code + _toon_part("head").substr(1)
+	_set_toon_part(same if heads.has(same) else heads[0], "head")
+
+
+func _pick_head(size_code: String, at: int) -> void:
+	var head := _toon_part("head")
+	if head.length() < 3:
+		_say("Pick a toon first, or press New.")
+		return
+	head[at] = size_code
+	if not ToonStyle.heads_for(head.left(1)).has(head):
+		_say("A %s only comes with short ears." % String(ToonStyle.SPECIES_NAME[head.left(1)]))
+		return
+	_set_toon_part(head, "head")
+
+
+## The lit color, or none when the toon has one that is not on the list.
+func _paint_now() -> int:
+	var part := "head" if _paint_on == "all" else _paint_on
+	var style := ToonRoster.get_slot(_toon_slot)
+	if style == null or (part != "glove" and style.custom_hex(part) != "" and not _dropped.has(part)):
+		return -1
+	return int(_toon_part(part + "_color"))
+
+
+func _pick_paint(color: int) -> void:
+	var parts: PackedStringArray = ["head", "arm", "leg"] if _paint_on == "all" else PackedStringArray([_paint_on])
+	for part in parts:
+		_dropped[part] = true
+		_set_toon_part(color, part + "_color")
+
+
+func _from_catalog(part: String) -> bool:
+	var style := ToonRoster.get_slot(_toon_slot)
+	return style == null or (not _dropped.has(part) and (style.top_map if part == "top" else style.bottom_map) != "")
+
+
+func _bottom_now() -> String:
+	if _from_catalog("bottom"):
+		return ""
+	return "d" if _toon_part("torso").ends_with("d") else str(mini(int(_toon_part("bot_tex")), 2))
+
+
+func _pick_bottom(which: String) -> void:
+	_dropped["bottom"] = true
+	_set_toon_part(_toon_part("torso").left(1) + ("d" if which == "d" else "s"), "torso")
+	_set_toon_part("0" if which == "d" else which, "bot_tex")
+
+
+func _gag_now(level: int, track: int) -> Array:
+	var gag := ToonLoadout.TRACK_NAMES[track]
+	var counts := _ints(_line("%s gags" % gag))
+	var owned := _ints(_line("%s owned" % gag))
+	return [counts[level] if level < counts.size() else 0, level < owned.size() and int(owned[level]) != 0]
+
+
+func _set_gag_now(level: int, amount: int, owned: bool, track: int) -> void:
+	var gag := ToonLoadout.TRACK_NAMES[track]
+	for row: Array in [["%s gags" % gag, amount], ["%s owned" % gag, 1 if owned else 0]]:
+		var now := _ints(_line(row[0]))
+		if level >= now.size():
+			return
+		now[level] = row[1]
+		_set_line(row[0], _joined(now))
+	_touch()
+
+
+func _own_gags() -> void:
+	if ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first.")
+		return
+	for gag in ToonLoadout.TRACK_NAMES:
+		_set_line("%s owned" % gag, "1, 1, 1, 1, 1, 1, 1")
+		_set_line("%s exp" % gag, str(ToonLoadout.max_skill()))
+	_touch()
+	_say("Every gag is unlocked. Save keeps it.")
+
+
+func _empty_gags() -> void:
+	if ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first.")
+		return
+	for gag in ToonLoadout.TRACK_NAMES:
+		_set_line("%s gags" % gag, "0, 0, 0, 0, 0, 0, 0")
+	_touch()
+	_say("The pouch is empty. Save keeps it.")
+
+
+func _damage_of(level: int) -> Array:
+	if level == _gag_level:
+		return [_toon_part("min").to_int(), _toon_part("max").to_int()]
+	var record := ToonLoadout.gag_record(_gag_track, level)
+	return [int(record.get("min", 0)), int(record.get("max", 0))]
+
+
+func _attack_words(row: Dictionary) -> String:
+	var words := ""
+	for part: String in ["name", "hp", "acc", "freq"]:
+		words += (row[part] as LineEdit).text + ";"
+	return words
+
+
+func _show_attack() -> void:
+	var row: Dictionary = _attack_rows[_attack_at]
+	_attack_name.text = (row["name"] as LineEdit).text
+	for part: String in _attack_cells:
+		var numbers := _ints((row[part] as LineEdit).text)
+		var cells: Array[LineEdit] = _attack_cells[part]
+		for index in cells.size():
+			cells[index].text = str(numbers[index]) if index < numbers.size() else ""
+
+
+func _on_attack_name(text: String) -> void:
+	var row: Dictionary = _attack_rows[_attack_at]
+	(row["name"] as LineEdit).text = text
+	# A new attack starts with numbers that work.
+	if text != "" and (row["hp"] as LineEdit).text == "":
+		(row["hp"] as LineEdit).text = "5, 6, 7, 8, 9"
+		(row["acc"] as LineEdit).text = "75, 75, 75, 75, 75"
+		(row["freq"] as LineEdit).text = "20, 20, 20, 20, 20"
+		_show_attack()
+		_attack_name.caret_column = text.length()
+	_touch()
+
+
+func _on_attack_cell(part: String) -> void:
+	var numbers: Array = []
+	for cell: LineEdit in _attack_cells[part]:
+		numbers.append(cell.text.to_int())
+	((_attack_rows[_attack_at] as Dictionary)[part] as LineEdit).text = _joined(numbers)
+	_touch()
+
+
+## Names the attack buttons and the levels over the table.
+func _show_attack_names() -> void:
+	var names := PackedStringArray()
+	var codes: Array = []
+	_attacks_shown = 0
+	for index in _attack_rows.size():
+		var called := (_attack_rows[index]["name"] as LineEdit).text.strip_edges()
+		if called != "":
+			_attacks_shown += 1
+		names.append(called if called != "" else "(empty)")
+		codes.append(index)
+	_attack_choice.names = names
+	_attack_choice.values = codes
+	_attack_choice._settle()
+	for index in _attack_heads.size():
+		_attack_heads[index].text = str(_first_level() + index)
+
+
+## A Cog's own lowest level. Its attack numbers start there.
+func _first_level() -> int:
+	return int(_line("attack_base")) + 1 if _line("attack_base") != "" else maxi(int(_line("type")), 1)
+
+
+func _attack_mix() -> Array:
+	var parts: Array = []
+	for index in _attack_rows.size():
+		var row: Dictionary = _attack_rows[index]
+		var called := (row["name"] as LineEdit).text.strip_edges()
+		var numbers := _ints((row["freq"] as LineEdit).text)
+		if called != "" and _mix_level < numbers.size():
+			parts.append([ToonLoadout.TRACK_COLORS[index], numbers[_mix_level], called])
+	return parts
+
+
+func _spawn_mix() -> Array:
+	var parts: Array = []
+	for index in _SPAWN_LINES.size():
+		var code := _DEPT_CODES[index + 1]
+		parts.append([_PARTS.DEPT_TINTS[code], int(_line(_SPAWN_LINES[index])), _place_title(_SPAWN_LINES[index])])
+	return parts
+
+
+func _invasion_mix() -> Array:
+	var parts: Array = []
+	for index in CogRules.SUITS.size():
+		parts.append([ToonLoadout.TRACK_COLORS[index], int(_line("rarity_%d" % index)), String(CogRules.SUITS[index]["name"])])
+	return parts
+
+
+func _who_mix() -> Array:
+	return [[_FORM.RED, int(_line("dept_base")), "Department"], [_FORM.BLUE, int(_line("cog_base")), "One Cog"]]
+
+
+## Stretches the chances here to add up to 100.
+func _even_out() -> void:
+	var total := 0
+	var most := 0
+	for index in _SPAWN_LINES.size():
+		total += int(_line(_SPAWN_LINES[index]))
+		if int(_line(_SPAWN_LINES[index])) > int(_line(_SPAWN_LINES[most])):
+			most = index
+	if total <= 0:
+		_all_alike()
+		return
+	var left := 100
+	for field in _SPAWN_LINES:
+		var share := roundi(float(_line(field)) * 100.0 / float(total))
+		_set_line(field, str(share))
+		left -= share
+	_set_line(_SPAWN_LINES[most], str(int(_line(_SPAWN_LINES[most])) + left))
+	_touch()
+
+
+func _all_alike() -> void:
+	for field in _SPAWN_LINES:
+		_set_line(field, "0" if field == "protobot" else "25")
+	_touch()
+
+
+## The toon the way the page has it now.
+func _draft_style() -> ToonStyle:
+	var saved := ToonRoster.get_slot(_toon_slot) if _toon_slot >= 0 else null
+	if saved == null:
+		return null
+	var style := ToonStyle.from_dict(saved.to_dict())
+	_dress(style)
+	return style
+
+
+func _dress(style: ToonStyle) -> void:
+	style.first_name = _toon_part("first_name").strip_edges()
+	style.last_name = _toon_part("last_name").strip_edges()
+	style.gender = _toon_part("gender")
+	for field: String in ["head", "torso", "legs"]:
+		style.set(field, _toon_part(field))
+	for field: String in _LOOKS.slice(3):
+		style.set(field, int(_toon_part(field)))
+	for part: String in ["head", "arm", "leg"]:
+		if _dropped.has(part):
+			style.clear_painted(part)
+	if _dropped.has("top"):
+		style.top_map = ""
+		style.sleeve_map = ""
+	if _dropped.has("bottom"):
+		style.bottom_map = ""
 
 
 func _panel_head(group: String, text: String) -> void:
@@ -2133,78 +2970,36 @@ func _panel_note(group: String, text: String) -> void:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(0, 36)
-	label.mouse_filter = Control.MOUSE_FILTER_STOP
-	label.tooltip_text = text
 	_panel_rows.add_child(label)
 	_keep(group, label)
 
 
-func _panel_line(group: String, field: String, title: String, hint: String, kind: String) -> LineEdit:
-	var row := HBoxContainer.new()
+func _panel_caption(title: String, hint: String) -> Label:
 	var label := Label.new()
-	label.text = title.left(1).to_upper() + title.substr(1)
+	label.text = title
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.custom_minimum_size = Vector2(132, 24)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.tooltip_text = hint
-	row.add_child(label)
+	label.set_meta("part", 0.29)
+	return label
+
+
+func _panel_line(group: String, field: String, title: String, hint: String, kind: String) -> LineEdit:
+	var row := HBoxContainer.new()
+	row.add_child(_panel_caption(title, hint))
 	var edit := LineEdit.new()
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	edit.custom_minimum_size = Vector2(0, 24)
 	edit.tooltip_text = hint
+	edit.add_theme_constant_override("minimum_character_width", 1)
 	row.add_child(edit)
 	_panel_rows.add_child(row)
 	_keep(group, row)
 	_panel_lines[field] = edit
 	if group == "identity":
 		edit.text_changed.connect(_on_cog_text.bind(field, kind))
+	edit.text_changed.connect(func(_text: String) -> void: _touch())
 	return edit
-
-
-func _panel_choice(group: String, title: String, hint: String) -> OptionButton:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = title.left(1).to_upper() + title.substr(1)
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.custom_minimum_size = Vector2(132, 24)
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_STOP
-	label.tooltip_text = hint
-	row.add_child(label)
-	var pick := OptionButton.new()
-	pick.fit_to_longest_item = false
-	pick.clip_text = true
-	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick.focus_mode = Control.FOCUS_NONE
-	pick.tooltip_text = hint
-	row.add_child(pick)
-	_panel_rows.add_child(row)
-	_keep(group, row)
-	return pick
-
-
-func _attack_line(index: int) -> Dictionary:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = "Attack %d" % (index + 1)
-	label.custom_minimum_size = Vector2(72, 24)
-	label.tooltip_text = "Leave the name blank to drop this attack. The five numbers are damage, chance to hit, and how often it is chosen."
-	label.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.add_child(label)
-	var stored := {"row": row}
-	for part in ["name", "hp", "acc", "freq"]:
-		var edit := LineEdit.new()
-		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		edit.custom_minimum_size = Vector2(0, 24)
-		edit.placeholder_text = part
-		edit.tooltip_text = label.tooltip_text
-		row.add_child(edit)
-		stored[part] = edit
-	_panel_rows.add_child(row)
-	_keep("combat", row)
-	return stored
 
 
 func _keep(group: String, node: Control) -> void:
@@ -2213,29 +3008,36 @@ func _keep(group: String, node: Control) -> void:
 	(_panel_groups[group] as Array).append(node)
 
 
-func _on_cog_mode(index: int) -> void:
-	_cog_mode = index
+## Opens one piece of a tab. Streets and invasions have lists of their own.
+func _pick_piece(index: int) -> void:
+	var mode := maxi(index - 1, 0) if _section == COGS else 0
+	if _section == COGS and mode != _cog_mode:
+		if not _may_leave("piece %d" % index):
+			return
+		_cog_mode = mode
+		_piece[COGS] = index
+		_json_open = false
+		_find.text = ""
+		_show_section()
+		return
+	_piece[_section] = index
 	_json_open = false
-	_find.text = ""
-	_show_section()
+	_show_parts()
 
 
 func _apply_dev_groups() -> void:
 	if _panel_groups.is_empty():
 		return
-	var shown := {
-		"identity": _section == 1 and _cog_mode == 0,
-		"combat": _section == 1 and _cog_mode == 0,
-		"spawn": _section == 1 and _cog_mode == 1,
-		"invasion": _section == 1 and _cog_mode == 2,
-		"account": _section == TOONS,
-		"look": _section == TOONS,
-		"gag": _section == GAGS,
-	}
-	for group in _panel_groups.keys():
-		var visible_row := bool(shown.get(group, false))
-		for node in _panel_groups[group]:
-			(node as CanvasItem).visible = visible_row
+	var open: Array = []
+	if _section == GAGS:
+		open = ["gag"]
+	elif _section == COGS:
+		open = [["identity", "combat", "spawn", "invasion"][int(_piece[COGS])]]
+	elif _section == TOONS:
+		open = [["look", "paint", "clothes", "stats", "pouch", "journal"][int(_piece[TOONS])]]
+	for group: String in _panel_groups:
+		for node: CanvasItem in _panel_groups[group]:
+			node.visible = open.has(group)
 
 
 func _show_cog_mode() -> void:
@@ -2255,7 +3057,7 @@ func _fill_places() -> void:
 			continue
 		var place: Dictionary = item
 		var zone := int(place.get("zone", 0))
-		_add_row("%s  %d" % [_place_title(String(place.get("name", ""))), zone], zone)
+		_add_row(_place_title(String(place.get("name", ""))), zone)
 	_show_rows()
 
 
@@ -2269,7 +3071,6 @@ func _fill_invasions() -> void:
 		var suit: Dictionary = suits[index]
 		_add_row("%s  %d" % [String(suit.get("name", "Kind")), int(suit.get("rarity", 0))], index)
 	_show_rows()
-	_key.text = ""
 	_fill_invasion_form(form)
 
 
@@ -2293,8 +3094,7 @@ func _fill_cog_identity(record: Dictionary) -> void:
 	_set_line("type", _shown(record.get("type", "")))
 	_set_line("scale", _shown(record.get("scale", "")))
 	_set_line("height", _shown(record.get("height", "")))
-	if _cog_dept != null:
-		_select_option(_cog_dept, _shown(record.get("dept", "c")), true)
+	_set_line("dept", _shown(record.get("dept", "")))
 	_cog_write = false
 
 
@@ -2311,6 +3111,8 @@ func _fill_combat(record: Dictionary) -> void:
 		(row["hp"] as LineEdit).text = _joined(attack.get("hp", [])) if not attack.is_empty() else ""
 		(row["acc"] as LineEdit).text = _joined(attack.get("acc", [])) if not attack.is_empty() else ""
 		(row["freq"] as LineEdit).text = _joined(attack.get("freq", [])) if not attack.is_empty() else ""
+	_attack_at = 0
+	_show_attack()
 
 
 func _fill_spawn_form(zone: int) -> void:
@@ -2322,10 +3124,11 @@ func _fill_spawn_form(zone: int) -> void:
 			_set_line("lawbot", str(int(tracks[1])) if tracks.size() > 1 else "0")
 			_set_line("cashbot", str(int(tracks[2])) if tracks.size() > 2 else "0")
 			_set_line("sellbot", str(int(tracks[3])) if tracks.size() > 3 else "0")
+			_set_line("protobot", str(int(tracks[4])) if tracks.size() > 4 else "0")
 			_set_line("levels", _joined(place.get("levels", [])))
 			_set_line("min", str(int(place.get("min", 0))))
 			_set_line("max", str(int(place.get("max", 0))))
-			_key.text = str(zone)
+			_keep_clean()
 			return
 
 
@@ -2338,6 +3141,7 @@ func _fill_invasion_form(form: Dictionary) -> void:
 		_set_line("rarity_%d" % index, str(rarity))
 	_set_line("dept_base", str(int(form.get("dept_base", 1))))
 	_set_line("cog_base", str(int(form.get("cog_base", 8))))
+	_keep_clean()
 
 
 func _fill_account(index: int) -> void:
@@ -2402,12 +3206,6 @@ func _on_cog_text(text: String, field: String, kind: String) -> void:
 		_write_cog(field, text, false)
 
 
-func _on_cog_dept(index: int) -> void:
-	if _cog_write or _cog_dept == null:
-		return
-	_write_cog("dept", String(_cog_dept.get_item_metadata(index)), false)
-
-
 func _write_cog(field: String, value: Variant, drop: bool) -> void:
 	if _cog_write or _section != 1:
 		return
@@ -2432,6 +3230,8 @@ func _save_spawn() -> void:
 		_say("Pick a street or Cog HQ.")
 		return
 	var tracks: Array = [int(_line("bossbot")), int(_line("lawbot")), int(_line("cashbot")), int(_line("sellbot"))]
+	if int(_line("protobot")) > 0:
+		tracks.append(int(_line("protobot")))
 	var total := 0
 	for chance in tracks:
 		total += int(chance)
@@ -2445,7 +3245,8 @@ func _save_spawn() -> void:
 	_fill_places()
 	var note := "Saved spawn rules for zone %d. They apply the next time that place loads." % _spawn_zone
 	if total != 100:
-		note += " The four chances add up to %d, so a higher roll picks a Bossbot." % total
+		note += " The chances add up to %d, not 100. Make 100 evens them out." % total
+	_keep_clean()
 	_say(note)
 
 
@@ -2462,6 +3263,7 @@ func _save_invasion() -> void:
 	})
 	ToonNet.share_dev("rules", CogRules.bundle())
 	_fill_invasions()
+	_keep_clean()
 	_say("Saved the invasion pool. The next natural invasion uses these weights.")
 
 
@@ -2518,7 +3320,7 @@ func _save_account(loadout: ToonLoadout) -> void:
 			loadout.set_gag(track, level, amount, has_gag)
 	var journal := ToonTasks.live() if _toon_slot == ToonRoster.selected_index() else ToonTasks.for_slot(_toon_slot)
 	var record := journal.snapshot()
-	record["quest_carry"] = maxi(int(_line("quest_carry")), 1)
+	record["quest_carry"] = clampi(int(_line("quest_carry")), ToonTasks.SLOT_START, ToonTasks.SLOT_MAX)
 	record["track_id"] = int(_line("track_id"))
 	record["reward_tier"] = int(_line("reward_tier"))
 	record["clothing_tickets"] = maxi(int(_line("clothing_tickets")), 0)
@@ -2593,7 +3395,8 @@ func _save_cog() -> void:
 	_save_combat(_cog_code)
 	_picked = _cog_code
 	_fill_cogs()
-	_say("Saved cog %s. Damage applies on its next attack. A new cog uses the new look." % _cog_code)
+	_keep_clean()
+	_say("Saved Cog %s. Damage applies on its next attack. A new cog uses the new look." % _cog_code)
 
 
 func _delete_cog() -> void:
@@ -2628,25 +3431,13 @@ func _save_toon() -> void:
 	var torso := (_fields["torso"] as LineEdit).text.strip_edges()
 	var legs := (_fields["legs"] as LineEdit).text.strip_edges()
 	if gender != "m" and gender != "f":
-		_say("Gender is m or f.")
+		_say("Pick Boy or Girl first.")
 		return
 	if head.length() != 3 or torso.length() < 2 or legs.length() != 1:
 		_say("Head is three letters, torso is a size and shorts or skirt, and legs is s, m, or l.")
 		return
-	style.first_name = (_fields["first_name"] as LineEdit).text.strip_edges()
-	style.last_name = (_fields["last_name"] as LineEdit).text.strip_edges()
-	style.gender = gender
-	style.head = head
-	style.torso = torso
-	style.legs = legs
-	style.head_color = int((_fields["head_color"] as LineEdit).text)
-	style.arm_color = int((_fields["arm_color"] as LineEdit).text)
-	style.leg_color = int((_fields["leg_color"] as LineEdit).text)
-	style.glove_color = int((_fields["glove_color"] as LineEdit).text)
-	style.top_tex = int((_fields["top_tex"] as LineEdit).text)
-	style.top_color = int((_fields["top_color"] as LineEdit).text)
-	style.bot_tex = int((_fields["bot_tex"] as LineEdit).text)
-	style.bot_color = int((_fields["bot_color"] as LineEdit).text)
+	_dress(style)
+	_dropped = {}
 	ToonRoster.update_slot(_toon_slot, style)
 	var loadout := ToonLoadout.for_slot(_toon_slot)
 	var hp := int((_fields["hp"] as LineEdit).text)
@@ -2657,6 +3448,7 @@ func _save_toon() -> void:
 	loadout.save()
 	_write_live_laff(loadout)
 	_fill_toons()
+	_keep_clean()
 	if _toon_slot == ToonRoster.selected_index():
 		_say("Saved %s. Laff, gags, jellybeans, and the journal are in use now. A new look shows the next time this slot is played." % style.display_name())
 	else:
@@ -2736,4 +3528,5 @@ func _save_gag(removed: bool) -> void:
 		_say(error)
 		return
 	_fill_gags()
+	_keep_clean()
 	_say("Removed that gag from use." if removed else "Saved that gag.")

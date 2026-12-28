@@ -550,6 +550,10 @@ static func store_gag(track: int, level: int, record: Dictionary) -> String:
 	return ""
 
 
+static func gag_edited(track: int, level: int) -> bool:
+	return not _gag_edit(track, level).is_empty()
+
+
 static func restore_gag(track: int, level: int) -> void:
 	var table := _gag_table()
 	table.erase("%d:%d" % [track, level])
