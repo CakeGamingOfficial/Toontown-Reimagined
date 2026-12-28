@@ -23,13 +23,14 @@ const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _TOON_HALL := 2513
 const _LIBRARY := 2518
+const _BANK := 2514
 
 
 ## Where this task's button goes and what it costs. Empty when the task has
 ## nobody to see yet, or the Toon is already in that room.
 static func plan(card: Dictionary, scene_path: String, tasks: ToonTasks) -> Dictionary:
 	var kind := String(card.get("kind", ""))
-	if not bool(card.get("ready", false)) and not (kind in ["visit", "deliver", "track"]):
+	if not bool(card.get("ready", false)) and not bool(card.get("on_the_way", false)) and not (kind in ["visit", "deliver", "track"]):
 		return {}
 	var here := _LINKS.zone_for_scene(scene_path)
 	if here == 0:
@@ -51,6 +52,10 @@ static func plan(card: Dictionary, scene_path: String, tasks: ToonTasks) -> Dict
 			if _PLACES.is_library(scene_path):
 				return {}
 			trip["kind"] = "library"
+		elif zone == _BANK:
+			if _PLACES.is_bank(scene_path):
+				return {}
+			trip["kind"] = "bank"
 		elif _BLDG.record(zone).is_empty():
 			return {}
 		elif _PLACES.is_shop(scene_path) and _BLDG.zone == zone:
@@ -64,7 +69,8 @@ static func plan(card: Dictionary, scene_path: String, tasks: ToonTasks) -> Dict
 		return {}
 	trip["scene"] = scene
 	trip["hood"] = _LINKS.hood_of(int(trip["zone"]))
-	trip["cost"] = int(COST.get(int(trip["hood"]), OTHER_COST))
+	# Going back for a new item is free.
+	trip["cost"] = 0 if bool(card.get("free_trip", false)) else int(COST.get(int(trip["hood"]), OTHER_COST))
 	return trip
 
 

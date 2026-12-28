@@ -86,6 +86,8 @@ var _shown: Dictionary = {}
 ## ~laff while this round is open. The battle's copy wins until the server echo matches.
 var _laff_hold := Vector2i(-1, -1)
 var _laff_seq := -2
+## Follows the battle for ToonTasks about gags, turns and getting hit.
+var _task_watch := preload("res://scenes/quests/taskline/battle_watch.gd").new()
 var _credited_fight := -1
 var _credited: Dictionary = {}
 var _cool := 0.0
@@ -1022,6 +1024,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			movie.end_aim()
 		if _movie_seq != -1:
 			_log_rest()
+			_end_round_tasks()
 			_show_gen += 1
 			_movie_seq = -1
 		if state != "reward":
@@ -1039,6 +1042,8 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_dance = 0.0
 			if _mine(fight):
 				_log_line("The battle is won!", _LOG_HEAD)
+				_tell_tasks(_task_watch.win(_battle_hood()))
+				_end_round_tasks()
 			_pay_promotion(fight)
 			if _mine(fight) and not bool(fight.get("floor_clear", false)):
 				if _boss_card_waits(String(fight.get("slug", ""))):
@@ -1113,6 +1118,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 	var beats: Array = fight.get("beats", [])
 	_log_rest()
 	if _mine(fight):
+		_tell_tasks(_task_watch.begin_round(fight, ToonNet.peer_id()))
 		_unsaid = beats.duplicate()
 		_log_line("Round %d" % int(fight.get("round", 1)), _LOG_HEAD)
 	var index := 0
@@ -1427,7 +1433,8 @@ func _float_hp(host: Node3D, text: String, color: Color) -> void:
 	tween.tween_callback(_drop_number.bind(host, label))
 
 
-func _drop_number(host: Node, label: Node) -> void:
+## Either one may be gone by the time the number has faded, so neither has a type.
+func _drop_number(host: Variant, label: Variant) -> void:
 	if is_instance_valid(host) and is_instance_valid(label) and host.get_meta("hp_text", null) == label:
 		host.remove_meta("hp_text")
 	if is_instance_valid(label):
@@ -1449,7 +1456,21 @@ func _body_height(host: Node3D) -> float:
 	return clampf(high - host.global_position.y, 2.5, 9.0)
 
 
+## What the battle has shown so far, for ToonTasks about how it is fought. They are saved
+## at the end of the round.
+func _tell_tasks(events: Array[Dictionary]) -> void:
+	var tasks := ToonTasks.live()
+	if tasks == null or events.is_empty():
+		return
+	var place := _battle_hood()
+	for event in events:
+		event["place"] = place
+	tasks.note_events(events, true)
+
+
 func _credit(fight: Dictionary, beat: Dictionary) -> void:
+	if _mine(fight):
+		_tell_tasks(_task_watch.see(beat))
 	var fight_id := int(fight.get("id", 0))
 	if _credited_fight != fight_id:
 		_credited_fight = fight_id
@@ -1492,13 +1513,20 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		var head := code == "vp" or code == "cfo" or code == "cj" or code == "ceo"
 		var helpers := _other_laff(fight)
 		var place := _battle_hood()
-		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers)
+		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, _task_watch.how(beat))
 		# The office boss and the Club President are the facility, the way a
 		# Mint supervisor is the Mint. Their own defeat still counts as a Cog.
 		if facility and place >= 13300 and place <= 13600 and place % 100 == 0:
 			tasks.note_office(place, helpers)
 		elif facility and place >= 10500 and place <= 10800 and place % 100 == 0:
 			tasks.note_course(place, helpers)
+
+
+func _end_round_tasks() -> void:
+	_tell_tasks(_task_watch.end_round())
+	var tasks := ToonTasks.live()
+	if tasks != null:
+		tasks.flush()
 
 
 ## DistributedToon.died starts Toon.getDiedInterval at the hit. Every client
@@ -1510,6 +1538,8 @@ func _begin_sad(peer: int, beat: Dictionary) -> void:
 	var local := peer == ToonNet.peer_id()
 	if local:
 		_dying = true
+		_tell_tasks(_task_watch.went_sad())
+		_end_round_tasks()
 		_grant_sad_skill(beat)
 		var loadout := _loadout()
 		if loadout != null:
@@ -1940,7 +1970,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 		elif state == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
 			if String(fight.get("slug", "")).begins_with("boss_vp") or bool(fight.get("wave", false)):
 				_walk_cog_vp_reserve(fight, suit, cog, toon_center)
-			elif String(fight.get("slug", "")).begins_with("boss_ceo") and cog.has_method("fly_into_battle"):
+			elif (fight.has("waves") or String(fight.get("slug", "")).begins_with("boss_ceo")) and cog.has_method("fly_into_battle"):
 				cog.call("fly_into_battle", stand, deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
 			else:
 				var door := _vec(suit.get("from", suit.get("slot", [])))
@@ -1970,7 +2000,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
 					cog.call("march", shuffling)
-				if cog.has_method("begin_react"):
+				# Clearing the last reaction also stops the walk, and the Cog would slide over.
+				if cog.has_method("begin_react") and not shuffling:
 					cog.call("begin_react", "", 0.0)
 				if cog.has_method("match_life"):
 					cog.call("match_life", suit)
@@ -3438,6 +3469,12 @@ func _cog_node(cog_id: int) -> Node:
 		for child in suits.get_children():
 			if int(child.get_meta("do_id", 0)) == cog_id:
 				return child
+	# The Cogs a ToonTask brought along.
+	var events := get_parent().get_node_or_null("TaskEvents")
+	if events != null:
+		var sent := events.call("cog_of", cog_id) as Node
+		if sent != null:
+			return sent
 	var bosses := get_parent().get_node_or_null("BossSuits")
 	if bosses != null:
 		for child in bosses.get_children():
@@ -3566,7 +3603,7 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		var elapsed := _reserve_elapsed(fight, delta)
 		# The elevator shot lasts through the open and the hold. The walk
 		# back to the line uses the battle camera.
-		if not bool(fight.get("wave", false)) and (int(fight.get("building", 0)) == 0 or elapsed < hold):
+		if not bool(fight.get("wave", false)) and not fight.has("waves") and (int(fight.get("building", 0)) == 0 or elapsed < hold):
 			var out := _vec(fight.get("out", []))
 			# Far enough back to see all four Cogs in the car, heads and all.
 			_place_camera(camera, out + Vector3(0.0, 4.2, 17.0), out + Vector3(0.0, 4.0, 0.0), 58.0, delta)

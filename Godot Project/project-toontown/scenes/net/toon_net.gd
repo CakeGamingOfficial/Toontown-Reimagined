@@ -1562,9 +1562,29 @@ func _boarding_act(sender: int, action: String, payload: Dictionary) -> void:
 
 
 func _facility_act(sender: int, action: String, payload: Dictionary) -> void:
+	if action.begins_with("task_"):
+		_task_act(sender, action, payload)
+		return
 	var trips := get_node_or_null("/root/StreetTraffic/FacilityTrips")
 	if trips != null:
 		trips.call("act", sender, int(_peers.get(sender, district_id())), action, payload)
+
+
+## Battles for a ToonTask. They come in on the facility call, so no old game needs a new one.
+func _task_act(sender: int, action: String, payload: Dictionary) -> void:
+	if action == "task_building":
+		var traffic := get_node_or_null("/root/StreetTraffic")
+		if traffic != null:
+			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), String(payload.get("depts", "")).left(5))
+		return
+	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+	if fights == null:
+		return
+	match action:
+		"task_fight":
+			fights.call("open_task", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), sender, payload)
+		"task_second":
+			fights.call("send_second", sender, int(payload.get("fight", 0)), bool(payload.get("mixed", false)))
 
 
 func _factory_act(sender: int, action: String, payload: Dictionary) -> void:

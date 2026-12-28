@@ -1,0 +1,919 @@
+extends Node3D
+
+## The things that only happen to a Toon with the right ToonTask: guards beside hidden items,
+## a Cog with a name, Cogs who jump out at a shop door or try to take it over, a Cog to follow
+## or listen in on, and a lost Toon to walk home.
+##
+## The Cogs here stand in this Toon's own game until they are touched. Then the server opens
+## the battle, and everybody on the street sees it and can help.
+
+const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
+const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
+const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
+const _JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
+const _TITLES := preload("res://scenes/places/zone_title.gd")
+const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _NOTICE := preload("res://scenes/chat/game_notice.gd")
+const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
+const _BLDG := preload("res://scenes/interiors/shop_door.gd")
+const _TRIP := preload("res://scenes/quests/task_trip.gd")
+const _COG := preload("res://scenes/cogs/street_cog.gd")
+const _PACKAGE := preload("res://scenes/quests/task_icons.gd").PACKAGE
+const _STANDING: Array[String] = ["wanted", "guard", "hold"]
+## How near counts as following or listening, and how long one secret takes.
+const RING := 13.0
+const SECRET := 12.0
+const _FOLLOW_GAP := 4.5
+## A lost Toon who is stopped by Cogs meets the first after this many steps, and the rest after as many more.
+const _STOP_EVERY := 70.0
+const _LOST_ZONE_GAP := 7.0
+
+## The lost Toon walking with this one. It lasts through a tunnel, and nothing else.
+static var walking := {}
+static var through := false
+## What was spoiled, until its Toon has been offered a ride back. A shop door does not lose it.
+static var _offer := {}
+
+var _toon: Node
+var _tasks: ToonTasks
+var _place := 0
+var _suits: StreetSuits
+var _fight: Node
+var _tags: Nametags
+var _look := 0.0
+## Cogs waiting to be touched, by "key:spot".
+var _stands: Dictionary = {}
+## Cogs of a task battle, by their number.
+var _actors: Dictionary = {}
+var _asked := 0.0
+var _was := Vector3.ZERO
+var _my_fight := 0
+var _won: Dictionary = {}
+var _second: Dictionary = {}
+var _rest: Dictionary = {}
+var _go_in := 0
+var _go_in_from := 0
+var _ring: MeshInstance3D
+var _near_cog: Node3D
+var _heard := 0.0
+var _secret: Array = []
+var _said := -1
+var _spent: Dictionary = {}
+var _second_count := 0.0
+var _next_ask := 3.0
+var _asked_building := false
+var _ask_again := 0.0
+var _pointed := false
+var _lost: ToonActor
+var _lost_id := 0
+var _lost_index := 0
+var _lost_key := ""
+var _trail: Array[Vector3] = []
+var _steps := 0.0
+
+
+static func attach(host: Node, toon: Node, tasks: ToonTasks) -> void:
+	if host == null or tasks == null or host.get_node_or_null("TaskEvents") != null:
+		return
+	var node := (load("res://scenes/quests/taskline/task_events.gd") as GDScript).new() as Node3D
+	node.name = "TaskEvents"
+	node.set("_toon", toon)
+	node.set("_tasks", tasks)
+	host.add_child(node)
+
+
+## The trip through a tunnel or a shop door is about to start.
+static func keep_walking() -> void:
+	through = not walking.is_empty()
+
+
+func _ready() -> void:
+	_place = _TITLES.zone_of(get_parent().scene_file_path)
+	if not through:
+		walking = {}
+	through = false
+
+
+## The street's own Cogs are put in after this, so it keeps looking for them.
+func _find_street() -> void:
+	if _fight == null:
+		_fight = get_parent().get_node_or_null("StreetFight")
+	if _suits != null:
+		return
+	var suits := get_parent().get_node_or_null("StreetSuits") as StreetSuits
+	if suits == null or not suits.street_slug in StreetSuits.STREETS:
+		return
+	_suits = suits
+	_tags = Nametags.new()
+	_tags.name = "Nametags"
+	add_child(_tags)
+	var layer := CanvasLayer.new()
+	layer.name = "TaskNames"
+	layer.layer = Nametags.WORLD_LAYER
+	add_child(layer)
+	_tags.layer = layer
+	_tags.occlude = Callable(_suits, "_nametag_blocked")
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_toon) or not bool(_toon.get("_active")):
+		return
+	_find_street()
+	_asked = maxf(_asked - delta, 0.0)
+	var here: Vector3 = _toon.call("battle_point")
+	var rows: Array = _fight.call("_rows") if _fight != null else []
+	_watch_battles(rows)
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.4
+		_refresh()
+		_carried(false)
+		_want_building()
+	if _my_fight == 0:
+		_touch_stands(here)
+		_listen(here, delta)
+		_offer_trip()
+		_walk_in()
+	else:
+		_show_ring(null)
+	_escort(here, delta)
+	if _tags != null:
+		_tags.camera = get_viewport().get_camera_3d()
+		_tags.place()
+	_was = here
+
+
+func _tell(message: String) -> void:
+	_NOTICE.tell(_toon.call("_hud") as CanvasLayer, message)
+
+
+func _report(event: Dictionary) -> void:
+	event["place"] = _place
+	_tasks.note_events([event] as Array[Dictionary])
+
+
+func _here(part: Dictionary) -> bool:
+	return _PARTS.place_ok(int(part.get("zone", 0)), _place)
+
+
+# Cogs who wait
+
+## Puts out the Cogs this Toon's tasks want on this street, and takes away the ones that are done.
+func _refresh() -> void:
+	if _suits == null or _suits._points.size() < 8:
+		return
+	var wanted: Dictionary = {}
+	for job in _tasks.open_parts(_STANDING):
+		var part: Dictionary = job["part"]
+		if not _here(part) or int(part["zone"]) % 1000 == 0:
+			continue
+		var kind := String(part["kind"])
+		for spot in int(part["goal"]) if kind == "guard" else 1:
+			var name_of := "%s:%d" % [part["key"], spot]
+			if kind == "guard" and ((job["more"].get("seen", {}) as Dictionary).get(str(job["index"]), []) as Array).has(str(spot)):
+				continue
+			wanted[name_of] = true
+			if not _stands.has(name_of) and Time.get_ticks_msec() > int(_rest.get(name_of, 0)):
+				_put_out(name_of, job, spot)
+	for name_of: String in _stands.keys():
+		if not wanted.has(name_of):
+			_take_away(name_of)
+
+
+func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
+	var part: Dictionary = job["part"]
+	var point := _shop_front(part) if String(part["kind"]) == "hold" else _spot(int(job["id"]), spot, int(part["goal"]))
+	if not point.is_finite():
+		return
+	var crew := _crew(part, int(job["id"]), spot, 1)
+	var actor := _build(crew[0], point)
+	if actor == null:
+		return
+	var box: Sprite3D = null
+	if String(part["kind"]) == "guard":
+		box = Sprite3D.new()
+		box.texture = _PACKAGE
+		box.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		box.pixel_size = 1.6 / maxf(_PACKAGE.get_height(), 1.0)
+		add_child(box)
+		box.global_position = point + Vector3(1.6, 1.2, 1.6)
+	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
+
+
+func _take_away(name_of: String) -> void:
+	var stand: Dictionary = _stands[name_of]
+	_stands.erase(name_of)
+	for key: String in ["actor", "box"]:
+		if is_instance_valid(stand[key]):
+			(stand[key] as Node).queue_free()
+
+
+func _touch_stands(here: Vector3) -> void:
+	for name_of: String in _stands:
+		var stand: Dictionary = _stands[name_of]
+		var actor := stand["actor"] as Node3D
+		var box: Variant = stand["box"]
+		if is_instance_valid(box):
+			(box as Node3D).position.y = (stand["point"] as Vector3).y + 1.3 + sin(Time.get_ticks_msec() * 0.003) * 0.25
+		var gap := Vector2(actor.global_position.x - here.x, actor.global_position.z - here.z)
+		if gap.length() > 22.0:
+			stand["spoke"] = false
+			continue
+		actor.call("_face", -gap.normalized())
+		if not bool(stand["spoke"]):
+			stand["spoke"] = true
+			var kind := String(stand["job"]["part"]["kind"])
+			_say(actor, _JOKES.any(_JOKES.NAMED_LINES if kind == "wanted" else _JOKES.HOLD_LINES if kind == "hold" else _JOKES.GUARD_LINES), 3.5)
+		if _asked > 0.0 or bool(_toon.call("battle_busy")) or (_toon.call("battle_hp") as Vector2i).x <= 0:
+			continue
+		if _TOUCH.touches(actor, _was, here, float(_toon.call("battle_tall"))) or (is_instance_valid(box) and Vector2((box as Node3D).global_position.x - here.x, (box as Node3D).global_position.z - here.z).length() < 1.6):
+			_begin(stand["job"], int(stand["spot"]), actor.global_position)
+			return
+
+
+## A Cog's words, over its head.
+func _say(actor: Node3D, words: String, seconds: float) -> void:
+	actor.set_meta("chat_line", words)
+	actor.set_meta("chat_until", Time.get_ticks_msec() + int(seconds * 1000.0))
+
+
+# Cog buildings
+
+## The Cog building rows on this street that would do for a part of a task.
+func _towers(part: Dictionary) -> Array[Dictionary]:
+	var street := get_parent().get_node_or_null("StreetBuildings")
+	return _fitting(street.call("_rows") if street != null else [], part)
+
+
+func _fitting(rows: Array, part: Dictionary) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for item: Variant in rows:
+		var row: Dictionary = item
+		var depts := String(row.get("mix", ""))
+		if depts == "":
+			depts = String(row.get("track", ""))
+		if not bool(row.get("cogdo", false)) and String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] and _PARTS.building_ok(part, depts):
+			found.append(row)
+	return found
+
+
+## Says where to find a Cog building on another street of this playground, once a visit.
+func _point_elsewhere(part: Dictionary) -> bool:
+	for zone: int in StreetSuits.ZONE_SLUG:
+		if zone == _place or zone - posmod(zone, 1000) != _place - posmod(_place, 1000):
+			continue
+		var snap: Variant = ToonNet.latest("buildings:%d:%s" % [ToonNet.district_id(), StreetSuits.ZONE_SLUG[zone]])
+		var there := _fitting((snap as Dictionary).get("rows", []) if snap is Dictionary else [], part)
+		if not there.is_empty():
+			if not _pointed:
+				_pointed = true
+				_tell("There is a Cog building at %s on %s!" % [String(there[0].get("title", "a shop")), _WORDS.street_name(zone)])
+			return true
+	return false
+
+
+## A task about a Cog building can't wait for the Cogs to build one. The server looks at the
+## whole playground first.
+func _want_building() -> void:
+	_next_ask -= 0.4
+	_ask_again -= 0.4
+	if _next_ask > 0.0:
+		return
+	_next_ask = 2.0
+	for job in _tasks.open_parts(["building"]):
+		var part: Dictionary = job["part"]
+		if not _here(part):
+			continue
+		var there := _towers(part)
+		if there.is_empty():
+			if _point_elsewhere(part) or _suits == null or _ask_again > 0.0:
+				return
+			_asked_building = true
+			_ask_again = 20.0
+			ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(part.get("dept", ""))})
+		elif _asked_building:
+			_asked_building = false
+			_tell("The Cogs are taking over %s!" % String(there[0].get("title", "a shop")))
+		return
+
+
+# Which Cogs, and where
+
+## The same task gives the same Cogs in the same places, so friends find each other's.
+func _dice(quest_id: int, spot: int) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash("%d:%d:%d" % [quest_id, spot, _place])
+	return dice
+
+
+## Somewhere on the sidewalk loop. The hidden things of one task are spread along it.
+func _spot(quest_id: int, spot: int, many: int) -> Vector3:
+	var route := _suits._route
+	if route.size() < 8:
+		return Vector3.INF
+	var start := _dice(quest_id, 0).randi_range(0, route.size() - 1)
+	for step in route.size():
+		var at := posmod(start + floori(float(spot) * route.size() / maxi(many, 1)) + step, route.size())
+		var point := _suits._points[route[at]]
+		# In front of a door is no place to hide, and neither is the mouth of a tunnel.
+		if _BLDG.closest(_world(point)).is_empty() and _clear_of_tunnels(_world(point)):
+			return _world(point)
+	return Vector3.INF
+
+
+func _world(point: Vector3) -> Vector3:
+	return (get_parent() as Node3D).to_global(point) if get_parent() is Node3D else point
+
+
+func _clear_of_tunnels(point: Vector3) -> bool:
+	for entry: Dictionary in _toon.get("_tunnels"):
+		var mouth: Variant = entry.get("origin")
+		if is_instance_valid(mouth) and (mouth as Node3D).global_position.distance_to(point) < 45.0:
+			return false
+	return true
+
+
+## The sidewalk in front of the shop this part is about.
+func _shop_front(part: Dictionary) -> Vector3:
+	var building := _BLDG.find_for_zone(_shop_zone(part))
+	if building == null:
+		return Vector3.INF
+	var door := _BLDG.find_exterior_door(building)
+	if door == null:
+		return Vector3.INF
+	return _on_road((_BLDG.outside_drop(building, door)["point"]) as Vector3)
+
+
+func _shop_zone(part: Dictionary) -> int:
+	return int(_tasks._npc_row(int(part.get("npc", 0))).get("zone", 0))
+
+
+## The nearest place where Cogs walk.
+func _on_road(near: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var gap := INF
+	for index in _suits._route:
+		var point := _world(_suits._points[index])
+		var away := Vector2(point.x - near.x, point.z - near.z).length_squared()
+		if away < gap:
+			gap = away
+			best = point
+	return best
+
+
+## Alone, a Toon meets one Cog at a time. Friends standing close by bring more.
+func _helpers(here: Vector3) -> int:
+	var close := 0
+	var others: Variant = _toon.get("_remotes")
+	if others is Node:
+		for other: Node3D in (others as Node).call("shown_toons"):
+			if is_instance_valid(other) and other.global_position.distance_to(here) < 30.0:
+				close += 1
+	return mini(close, 2)
+
+
+## The Cogs for one battle, wave after wave.
+func _crew(part: Dictionary, quest_id: int, spot: int, each: int) -> Array[Dictionary]:
+	var dice := _dice(quest_id, spot)
+	var made: Array[Dictionary] = []
+	var least := int(part.get("level", 1))
+	var most := maxi(int(part.get("top", maxi(least, 2))), least)
+	var depts := String(part.get("dept", ""))
+	if depts == "":
+		depts = _common(int(part["zone"]))
+	for wave in maxi(int(part.get("waves", 1)), 1):
+		for _one in each:
+			var level := dice.randi_range(least, most)
+			var codes := _ODDS.codes_of(part)
+			var code := String(codes[dice.randi_range(0, codes.size() - 1)]) if not codes.is_empty() else ""
+			if code == "":
+				code = String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], dice.randi_range(maxi(level - 1, 1), level))["code"])
+			made.append({"code": code, "level": level, "wave": wave, "called": String(part.get("called", ""))})
+	return made
+
+
+## The departments that are easy to find on this street.
+func _common(zone: int) -> String:
+	var found := ""
+	for dept: String in ["c", "l", "m", "s"]:
+		if _ODDS.share(zone, dept) >= 20.0:
+			found += dept
+	return found if found != "" else "clms"
+
+
+func _row_of(code: String) -> Dictionary:
+	for item: Variant in _suits._catalog:
+		if String((item as Dictionary)["code"]) == code:
+			return (item as Dictionary).duplicate()
+	return {}
+
+
+func _build(crew: Dictionary, point: Vector3) -> Node3D:
+	var row := _row_of(String(crew["code"]))
+	if row.is_empty():
+		return null
+	row["level"] = int(crew["level"])
+	if String(crew.get("called", "")) != "":
+		row["name"] = crew["called"]
+	var actor := _COG.new() as Node3D
+	add_child(actor)
+	actor.global_position = point
+	actor.call("present", row, _suits._timing)
+	actor.set_meta("task_cog", true)
+	return actor
+
+
+# Battles
+
+func _begin(job: Dictionary, spot: int, at: Vector3) -> void:
+	var part: Dictionary = job["part"]
+	var fallback := {"at": at}
+	var cell := _suits.battle_spot(at)
+	var origin: Vector3 = (cell if not cell.is_empty() else fallback)["at"]
+	origin.y = at.y
+	var flat := Vector2(at.x - origin.x, at.z - origin.z)
+	var yaw := 180.0
+	if flat.length() > 0.75:
+		yaw = rad_to_deg(atan2(-flat.x, -flat.y))
+	var kind := String(part["kind"])
+	var each := 1 if kind in ["wanted", "guard"] else 1 + _helpers(_toon.call("battle_point"))
+	var cogs := _crew(part, int(job["id"]), spot, each)
+	for index in cogs.size():
+		var side := Vector3(1.8 * index, 0.0, 0.0) if index < each else Vector3.ZERO
+		var from := (at if index < each else origin) + side
+		cogs[index]["at"] = [from.x, from.y, from.z]
+	var hp: Vector2i = _toon.call("battle_hp")
+	_asked = 2.0
+	ToonNet.facility_act("task_fight", {
+		"slug": _suits.street_slug, "key": String(part["key"]), "spot": spot, "cogs": cogs, "yaw": yaw,
+		"ambush": kind in ["visit", "escort"],
+		"origin": [origin.x, origin.y, origin.z], "name": String(_toon.call("battle_name")), "hp": hp.x, "max": hp.y,
+	})
+
+
+## The Cog of a battle, for street_fight.gd.
+func cog_of(cog_id: int) -> Node:
+	var actor: Variant = _actors.get(cog_id)
+	return actor if is_instance_valid(actor) else null
+
+
+func _watch_battles(rows: Array) -> void:
+	var me := ToonNet.peer_id()
+	var alive: Dictionary = {}
+	var going: Dictionary = {}
+	var mine: Dictionary = {}
+	for item: Variant in rows:
+		if not (item is Dictionary):
+			continue
+		var fight: Dictionary = item
+		for member: Variant in fight.get("toons", []):
+			if int((member as Dictionary).get("id", -1)) == me:
+				mine = fight
+		for each: Variant in fight.get("cogs", []):
+			var cog: Dictionary = each
+			if not bool(cog.get("made", false)):
+				continue
+			var cog_id := int(cog["id"])
+			alive[cog_id] = true
+			going[int(fight["id"])] = true
+			if not is_instance_valid(_actors.get(cog_id)):
+				_join_actor(fight, cog)
+			(_actors[cog_id] as Node).set_meta("task_fight", int(fight["id"]))
+		going[int(fight["id"])] = true
+	for cog_id: int in _actors.keys():
+		if not alive.has(cog_id):
+			_leave_actor(cog_id, going)
+	_follow_mine(mine)
+
+
+func _join_actor(fight: Dictionary, cog: Dictionary) -> void:
+	var cog_id := int(cog["id"])
+	var task: Dictionary = fight.get("task", {})
+	var name_of := "%s:%d" % [task.get("key", ""), int(task.get("spot", 0))]
+	if _stands.has(name_of):
+		var actor := _stands[name_of]["actor"] as Node3D
+		if String(actor.get("cog_code")) == String(cog["code"]) and not _actors.values().has(actor):
+			# The one who was standing here is the one in the battle.
+			_stands[name_of]["actor"] = null
+			_take_away(name_of)
+			_rest[name_of] = Time.get_ticks_msec() + 9000
+			_actors[cog_id] = actor
+			actor.set_meta("do_id", cog_id)
+			return
+	var from: Array = cog.get("from", [0.0, 0.0, 0.0])
+	var made := _build({"code": cog["code"], "level": cog["level"], "called": cog["name"]}, Vector3(from[0], from[1], from[2])) if _suits != null else null
+	if made == null:
+		made = Node3D.new()
+		add_child(made)
+	made.set_meta("do_id", cog_id)
+	_actors[cog_id] = made
+
+
+## Beaten Cogs come apart. When the battle ended without a winner, they fly off.
+func _leave_actor(cog_id: int, going: Dictionary) -> void:
+	var actor: Variant = _actors[cog_id]
+	_actors.erase(cog_id)
+	if not is_instance_valid(actor):
+		return
+	var cog := actor as Node3D
+	if not cog.has_method("hold_fight"):
+		cog.queue_free()
+		return
+	if going.has(int(cog.get_meta("task_fight", 0))):
+		cog.call("defeat")
+		cog.set_meta("in_fight", false)
+	else:
+		cog.call("hold_fight", false, cog.global_position, cog.rotation.y)
+		cog.call("fly_away")
+	_clear_later(cog, 9.0)
+
+
+## Removes something once it has left the picture, if nothing else has by then.
+func _clear_later(node: Node, seconds: float) -> void:
+	var wait := node.create_tween()
+	wait.tween_interval(seconds)
+	wait.tween_callback(node.queue_free)
+
+
+func _follow_mine(fight: Dictionary) -> void:
+	if fight.is_empty():
+		_my_fight = 0
+		return
+	var id := int(fight["id"])
+	if _my_fight != id:
+		_my_fight = id
+		_near_cog = null
+		for each: Variant in fight.get("cogs", []):
+			_spent[int((each as Dictionary).get("id", 0))] = true
+		_carried(true)
+	var state := String(fight.get("state", ""))
+	if state == "input" and not _second.has(id) and int(fight.get("building", 0)) == 0 and not fight.has("task") and _suits != null:
+		var kinds: Dictionary = {}
+		for each: Variant in fight.get("cogs", []):
+			kinds[String((each as Dictionary).get("dept", ""))] = true
+		for job in _tasks.open_parts(["win"]):
+			var mixed := int(job["part"].get("depts", 1)) > 1 and kinds.size() == 1
+			if (mixed or (int(job["part"].get("cogs", 1)) > 1 and (fight.get("cogs", []) as Array).size() == 1)) and _here(job["part"]):
+				_second[id] = true
+				ToonNet.facility_act("task_second", {"fight": id, "mixed": mixed})
+				break
+	var task: Dictionary = fight.get("task", {})
+	if state != "reward" or _won.has(id) or task.is_empty():
+		return
+	_won[id] = true
+	for job in _tasks.open_parts(["visit"]):
+		var part: Dictionary = job["part"]
+		if bool(part.get("ambush", false)) and String(part["key"]) == String(task["key"]):
+			# The way in is clear. Everybody with this delivery goes inside.
+			_go_in = _shop_zone(part)
+			_go_in_from = id
+	_report({"kind": "task_win", "key": String(task["key"]), "spot": str(int(task["spot"]))})
+
+
+# Deliveries
+
+## A Toon is about to walk into this shop. True when Cogs jump out first.
+func stops_at_door(zone_id: int) -> bool:
+	if _suits == null or zone_id == 0:
+		return false
+	for name_of: String in _stands:
+		var stand: Dictionary = _stands[name_of]
+		if String(stand["job"]["part"]["kind"]) == "hold" and _shop_zone(stand["job"]["part"]) == zone_id:
+			if _asked <= 0.0:
+				_begin(stand["job"], 0, (stand["actor"] as Node3D).global_position)
+			return true
+	for job in _tasks.open_parts(["visit"]):
+		var part: Dictionary = job["part"]
+		if not bool(part.get("ambush", false)) or _shop_zone(part) != zone_id or _PARTS.beaten(job["more"], int(job["index"])):
+			continue
+		if _asked <= 0.0:
+			var fight_part := part.duplicate()
+			fight_part["zone"] = _place
+			var front := _shop_front(part)
+			if not front.is_finite():
+				return false
+			_tell(_JOKES.any(_JOKES.AMBUSH_LINES) + " Cogs jumped you at the door!")
+			_begin({"id": job["id"], "part": fight_part}, 0, front)
+		return true
+	return false
+
+
+func _walk_in() -> void:
+	if _go_in == 0 or bool(_toon.call("battle_busy")):
+		return
+	var zone_id := _go_in
+	_go_in = 0
+	var building := _BLDG.find_for_zone(zone_id)
+	if building != null and (building.has_meta("cog_building") or building.has_meta("suit_approaching")):
+		# Winning the ambush still counts, so nobody stops this Toon at the door next time.
+		_tell("Cogs took over this shop! Win it back, then finish your delivery.")
+		return
+	_toon.call("enter_shop", zone_id)
+
+
+## Hot things cool down or melt, and fragile things break in a battle.
+func _carried(battle: bool) -> void:
+	for gone in _tasks.watch_carried(battle):
+		var part: Dictionary = gone["part"]
+		_offer = {"id": int(gone["id"]), "words": _WORDS.spoiled(part)}
+		_tell(String(_offer["words"]))
+
+
+## Once the battle is over, a Toon who has to go back is offered a free ride.
+func _offer_trip() -> void:
+	if _offer.is_empty() or _go_in != 0 or bool(_toon.call("battle_busy")) or (_toon.call("battle_hp") as Vector2i).x <= 0:
+		return
+	var card := _tasks._card(_tasks._entry(int(_offer["id"]))) if not _tasks._entry(int(_offer["id"])).is_empty() else {}
+	var words := String(_offer["words"])
+	_offer = {}
+	if not bool(card.get("free_trip", false)):
+		return
+	var trip := _TRIP.plan(card, get_parent().scene_file_path, _tasks)
+	if not trip.is_empty():
+		_toon.call("offer_free_trip", words, trip)
+
+
+# Following and listening in
+
+func _listen(here: Vector3, delta: float) -> void:
+	if _suits == null:
+		return
+	var jobs: Array[Dictionary] = []
+	for job in _tasks.open_parts(["follow", "listen"]):
+		if _here(job["part"]):
+			jobs.append(job)
+	if jobs.is_empty():
+		_show_ring(null)
+		return
+	if not _good_cog(_near_cog, jobs) or _gap(_near_cog, here) > RING * 2.5:
+		var next: Node3D = null
+		for child in _suits.get_children():
+			if child is Node3D and _good_cog(child, jobs) and _gap(child, here) < RING * 2.5 and (next == null or _gap(child, here) < _gap(next, here)):
+				next = child
+		if next != _near_cog:
+			_near_cog = next
+			_secret = _JOKES.secret(_place)
+			_said = -1
+	_show_ring(_near_cog)
+	if _near_cog == null or _gap(_near_cog, here) > RING or bool(_toon.call("battle_busy")):
+		return
+	var cog := {"kind": "", "code": String(_near_cog.get("cog_code")), "dept": String(_near_cog.get("dept")), "level": int(_near_cog.get("cog_level"))}
+	for job in jobs:
+		if not _PARTS.cog_ok(job["part"], cog):
+			continue
+		if String(job["part"]["kind"]) == "follow":
+			_second_count += delta
+			if _second_count >= 1.0:
+				_second_count -= 1.0
+				cog["kind"] = "follow"
+				_report(cog)
+		else:
+			_heard += delta
+			var line := mini(floori(_heard / (SECRET / 3.0)), 2)
+			if line != _said:
+				_said = line
+				_say(_near_cog, String(_secret[line]), SECRET / 3.0 - 0.3)
+			if _heard >= SECRET:
+				_heard = 0.0
+				_said = -1
+				_spent[int(_near_cog.get_meta("do_id", 0))] = true
+				_near_cog = null
+				cog["kind"] = "listen"
+				_report(cog)
+				_tell("You heard the whole secret!")
+				return
+
+
+func _gap(cog: Node3D, here: Vector3) -> float:
+	return Vector2(cog.global_position.x - here.x, cog.global_position.z - here.z).length()
+
+
+func _good_cog(cog: Variant, jobs: Array[Dictionary]) -> bool:
+	if not is_instance_valid(cog) or not (cog as Node).has_method("on_lane") or not bool((cog as Node).call("on_lane")) or not (cog as Node3D).visible:
+		return false
+	var node := cog as Node3D
+	if _spent.has(int(node.get_meta("do_id", 0))):
+		return false
+	for job in jobs:
+		if _PARTS.cog_ok(job["part"], {"code": String(node.get("cog_code")), "dept": String(node.get("dept")), "level": int(node.get("cog_level"))}):
+			return true
+	return false
+
+
+func _show_ring(cog: Node3D) -> void:
+	if cog == null:
+		if _ring != null:
+			_ring.visible = false
+		return
+	if _ring == null:
+		_ring = MeshInstance3D.new()
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = RING - 0.35
+		hoop.outer_radius = RING
+		hoop.rings = 64
+		hoop.ring_segments = 6
+		_ring.mesh = hoop
+		var look := StandardMaterial3D.new()
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color = Color(1.0, 0.85, 0.2, 0.75)
+		_ring.material_override = look
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ring)
+	_ring.visible = true
+	_ring.global_position = cog.global_position + Vector3(0.0, 0.25, 0.0)
+
+
+# A lost Toon
+
+func _escort(here: Vector3, delta: float) -> void:
+	if _lost == null:
+		_find_lost(here)
+		return
+	if not is_instance_valid(_lost):
+		_lost = null
+		return
+	var gap := Vector2(_lost.global_position.x - here.x, _lost.global_position.z - here.z)
+	if walking.is_empty():
+		_lost.set_locomotion(0.0, false, false, delta)
+		if _lost_id != 0 and _still_lost().is_empty():
+			_lost.queue_free()
+			_lost = null
+		elif _lost_id != 0 and gap.length() < _LOST_ZONE_GAP and not bool(_toon.call("battle_busy")):
+			walking = {"id": _lost_id, "style": (_lost.get_meta("style") as Dictionary)}
+			_trail = [here]
+			_steps = 0.0
+			_speak(_JOKES.any(_JOKES.LOST_LINES))
+			_tell("Lead the way! Walk through the tunnel to the playground.")
+		return
+	# In a battle the lost Toon hides a little way off, and a Toon who goes sad has to come back.
+	if _my_fight != 0:
+		_lost.set_locomotion(0.0, false, false, delta)
+		if (_toon.call("battle_hp") as Vector2i).x <= 0:
+			walking = {}
+		return
+	if _trail.is_empty() or _trail.back().distance_to(here) > 0.6:
+		if not _trail.is_empty():
+			_steps += _trail.back().distance_to(here)
+		_trail.append(here)
+	var moving := false
+	while _trail.size() > 1 and gap.length() > _FOLLOW_GAP and _trail[0].distance_to(_lost.global_position) < 0.7:
+		_trail.pop_front()
+	if gap.length() > _FOLLOW_GAP and not _trail.is_empty():
+		var step := _trail[0] - _lost.global_position
+		var pace := 17.0 if gap.length() < 16.0 else 26.0
+		_lost.global_position = _lost.global_position.move_toward(_trail[0], pace * delta)
+		if Vector2(step.x, step.z).length() > 0.05:
+			_turn(_lost, rad_to_deg(atan2(-step.x, -step.z)))
+		moving = true
+		_lost.set_locomotion(pace, false, false, delta)
+	if not moving:
+		_lost.set_locomotion(0.0, false, false, delta)
+	_stop_escort(here)
+
+
+## Cogs step in front of the two of them, one battle after another.
+func _stop_escort(here: Vector3) -> void:
+	var job := _still_lost()
+	if job.is_empty() or _suits == null or _asked > 0.0 or bool(_toon.call("battle_busy")):
+		return
+	var part: Dictionary = job["part"]
+	for stop in int(part.get("stops", 0)):
+		if _PARTS.beaten(job["more"], int(job["index"]), stop):
+			continue
+		if _steps >= _STOP_EVERY * (stop + 1):
+			var fight_part := part.duplicate()
+			fight_part["zone"] = _place
+			_tell("The Cogs are after the lost Toon!")
+			_begin({"id": job["id"], "part": fight_part}, stop, _on_road(here))
+		return
+
+
+func _still_lost() -> Dictionary:
+	for job in _tasks.open_parts(["escort"]):
+		if int(job["id"]) == _lost_id:
+			return job
+	return {}
+
+
+func _find_lost(here: Vector3) -> void:
+	if (_suits != null and _suits._points.size() < 8) or _PLACES.is_building_interior(get_parent().scene_file_path):
+		return
+	for job in _tasks.open_parts(["escort"]):
+		var id := int(job["id"])
+		var zone := int(job["part"]["zone"])
+		if int(walking.get("id", 0)) == id:
+			_lost_id = id
+			_show_lost(ToonStyle.from_dict(walking["style"]), here + Vector3(2.5, 0.0, 2.5))
+			_trail = [here]
+			if _place == zone - zone % 1000:
+				_arrive()
+			return
+		if _suits == null or _place != zone:
+			continue
+		var spot := _far_spot(id)
+		if not spot.is_finite():
+			continue
+		_lost_id = id
+		seed(hash("lost%d" % id))
+		var style := ToonStyle.random_named("m" if id % 2 == 0 else "f")
+		randomize()
+		_show_lost(style, spot)
+		return
+
+
+func _arrive() -> void:
+	walking = {}
+	_lost_id = 0
+	_report({"kind": "escort", "way": "home"})
+	_speak(_JOKES.any(_JOKES.HOME_LINES))
+	_tell("You walked the lost Toon home!")
+	_clear_later(_lost, 8.0)
+
+
+## A good walk away from the tunnel to the playground.
+func _far_spot(quest_id: int) -> Vector3:
+	var best := Vector3.INF
+	var most := -1.0
+	for step in 6:
+		var point := _spot(quest_id, step, 6)
+		if not point.is_finite():
+			continue
+		var gap := INF
+		for entry: Dictionary in _toon.get("_tunnels"):
+			if int(entry.get("dest_zone", 0)) % 1000 == 0 and is_instance_valid(entry.get("origin")):
+				gap = minf(gap, (entry["origin"] as Node3D).global_position.distance_to(point))
+		if gap != INF and gap > most:
+			most = gap
+			best = point
+	return best
+
+
+func _show_lost(style: ToonStyle, at: Vector3) -> void:
+	_lost = ToonActor.new()
+	_lost.name = "LostToon"
+	add_child(_lost)
+	_lost.show_style(style)
+	_lost.set_meta("style", style.to_dict())
+	_lost.global_position = at
+	_turn(_lost, 0.0)
+	var board := _toon.get("_nametags") as Nametags
+	if board != null:
+		board.add(_lost, style.display_name(), "npc")
+
+
+func _turn(actor: ToonActor, heading: float) -> void:
+	var wide := actor.transform.basis.get_scale().x
+	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)).rotated(Vector3.UP, deg_to_rad(heading))
+	actor.transform.basis = upright.scaled(Vector3.ONE * wide)
+
+
+func _speak(words: String) -> void:
+	if is_instance_valid(_lost):
+		_say(_lost, words, 5.0)
+
+
+# The way there
+
+## Where the compass points for this task, or nowhere when nothing of it is here.
+func point_for(quest_id: int) -> Vector3:
+	var here: Vector3 = _toon.call("battle_point")
+	var best := Vector3.INF
+	for name_of: String in _stands:
+		var stand: Dictionary = _stands[name_of]
+		var point: Vector3 = stand["point"]
+		if int(stand["job"]["id"]) == quest_id and (not best.is_finite() or point.distance_to(here) < best.distance_to(here)):
+			best = point
+	if best.is_finite():
+		return best
+	if _lost_id == quest_id and is_instance_valid(_lost) and walking.is_empty():
+		return _lost.global_position
+	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "building"]):
+		if int(job["id"]) != quest_id:
+			continue
+		match String(job["part"]["kind"]):
+			"boat":
+				var boat := get_parent().find_child("donalds_boat", true, false) as Node3D
+				if boat != null:
+					return boat.global_position
+			"building":
+				var street := get_parent().get_node_or_null("StreetBuildings")
+				for row in _towers(job["part"]):
+					var shop: Variant = (street.get("_landmarks") as Dictionary).get(int(row.get("block", 0)))
+					if is_instance_valid(shop) and (not best.is_finite() or (shop as Node3D).global_position.distance_to(here) < best.distance_to(here)):
+						best = (shop as Node3D).global_position
+				return best
+			"escort":
+				if not walking.is_empty():
+					for entry: Dictionary in _toon.get("_tunnels"):
+						if int(entry.get("dest_zone", 0)) % 1000 == 0 and is_instance_valid(entry.get("origin")):
+							return (entry["origin"] as Node3D).global_position
+			"joke":
+				var doors := get_parent().find_child("JokeDoors", true, false)
+				var had: Array = (job["more"].get("seen", {}) as Dictionary).get(str(job["index"]), [])
+				for door: Dictionary in (doors.get("_doors") if doors != null else []):
+					var spot: Vector3 = door.get("point", Vector3.INF)
+					if not had.has("%d:%d" % [door["zone"], door["block"]]) and spot.is_finite() and (not best.is_finite() or spot.distance_to(here) < best.distance_to(here)):
+						best = spot
+				return best
+	return best

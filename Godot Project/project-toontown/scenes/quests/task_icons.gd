@@ -39,6 +39,8 @@ const _KIND: Dictionary = {
 	"catch": preload("res://assets/gui/quests/icons/fish.png"),
 	"race": preload("res://assets/gui/quests/icons/kart.png"),
 	"golf": preload("res://assets/gui/quests/icons/golf.png"),
+	"joke": preload("res://assets/gui/quests/icons/friend.png"),
+	"escort": preload("res://assets/gui/quests/icons/friend.png"),
 }
 
 

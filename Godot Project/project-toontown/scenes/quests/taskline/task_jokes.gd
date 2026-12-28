@@ -1,0 +1,88 @@
+extends RefCounted
+
+## The jokes, riddles and secrets that taskline ToonTasks use.
+
+## A joke, the right punchline, and two that belong to some other joke.
+const JOKES: Array[Array] = [
+	["Why did the Toon throw a clock out the window?", "To see time fly!", "It was too tired to stand up.", "Because it had a flat tire."],
+	["What do you call a bear with no teeth?", "A gummy bear!", "A bear with a sore throat.", "Late for dinner."],
+	["Why can't a bicycle stand up by itself?", "It's two-tired!", "It lost its keys.", "It is afraid of heights."],
+	["What kind of shoes do frogs wear?", "Open-toad!", "Whatever is on sale.", "Flippers from last summer."],
+	["Why did the cookie go to the doctor?", "It felt crummy!", "It wanted some milk.", "It had to catch a bus."],
+	["What do you get when you cross a snowman with a dog?", "Frostbite!", "A very wet carpet.", "A long winter."],
+	["Why did the banana go to the party?", "It had a lot of a-peel!", "It was already dressed in yellow.", "It heard there was cake."],
+	["What did one wall say to the other wall?", "I'll meet you at the corner!", "You look a little plastered.", "Stop leaning on me."],
+	["Why do Cogs never tell jokes?", "They can't find the punch clock's punchline!", "They are saving them for Monday.", "They ran out of paper."],
+	["What has four wheels and flies?", "A garbage truck!", "A bird on roller skates.", "A kart in a hurry."],
+	["Why did the pie go to the dentist?", "It needed a filling!", "It was afraid of forks.", "The oven was closed."],
+	["What do you call a sleeping bull?", "A bulldozer!", "A cow on vacation.", "Very hard to wake."],
+	["Why was the math book so sad?", "It had too many problems!", "Nobody read the ending.", "It was missing a page."],
+	["What do you call cheese that isn't yours?", "Nacho cheese!", "A big mouse trap.", "Lunch for somebody else."],
+	["Why did the tomato turn red?", "It saw the salad dressing!", "It ran all the way home.", "It wanted to be an apple."],
+	["What goes up but never comes down?", "Your age!", "An elevator with no buttons.", "A very lazy balloon."],
+]
+
+## The hint is short enough for the poster. The riddle is what the riddler says.
+const _RIDDLES: Dictionary = {
+	"f": ["He says yes to every boss", "He runs the errands and carries the coffee, and he is at the very bottom of the Bossbot ladder. Who is he?"],
+	"p": ["Sharp point, no eraser", "He is always to the point, he never makes a mark of his own, and he works in a Bossbot's top pocket. Who is he?"],
+	"ym": ["He has never said no", "Ask him anything and the answer is always the same, and it is never no. Which Bossbot is he?"],
+	"bf": ["He swims below everyone", "A fish at the very bottom of the pond would feel at home with this Lawbot. Who is he?"],
+	"b": ["He always wants a pint", "He is pale, he is thirsty, and he will drain you dry with legal bills. Which Lawbot is he?"],
+	"dt": ["He says it all twice, twice", "He says everything two times, two times, and means it neither time. Which Lawbot is he?"],
+	"sc": ["Count your coins again", "You gave him a dollar and he gave you back a nickel. The smallest Cashbot of all. Who is he?"],
+	"pp": ["He hugs every single cent", "He holds the smallest coin so tightly that it cries. Which Cashbot is he?"],
+	"tw": ["His fists never open", "His tie is tight, his suit is tight, and his wallet is tighter still. Which Cashbot is he?"],
+	"bc": ["He counts what you cook", "Pinto, kidney or jelly, he has a number for every last one. Which Cashbot is he?"],
+	"mm": ["He watches you tie your shoes", "Nothing is too small for him to fuss about, and he is rather small himself. Which Bossbot is he?"],
+	"ac": ["He runs after sirens", "You hear the siren first and see him second, always a few steps behind it. Which Lawbot is he?"],
+	"cc": ["Brrr! Who is on the phone?", "He rings at dinner time, and you should pick up with mittens on. Which Sellbot is he?"],
+	"tm": ["He sells from far away", "You will see his headset before you see his face, and he has a special offer just for you. Which Sellbot is he?"],
+}
+
+## What a Cog lets slip while a Toon listens in. Each one is said in three parts.
+const SECRETS: Array[Array] = [
+	["The boss wants every joke in town.", "No jokes, no laughing. No laughing, no Toons.", "And nobody suspects a thing!"],
+	["Did you get the blueprint memo?", "It is torn into pieces, so nobody can read all of it.", "Keep your piece in your briefcase."],
+	["Somebody is collecting punchlines on Silly Street.", "I only carry the bag. I never look inside.", "It giggles. I do not like it."],
+	["I heard a Toon laugh today.", "I filled out a form about it.", "Management was very worried."],
+	["The thief brings us one punchline a day.", "A whole joke would be too risky.", "It might make one of us smile."],
+	["Meeting at noon. Bring your own chair.", "We are going to discuss the next meeting.", "The jokes go to headquarters after that."],
+]
+
+## What the Cogs of a certain playground know that the others do not.
+const _LOCAL: Dictionary = {
+	1000: [
+		["The crates go out at night.", "Nobody checks a crate that giggles.", "Next stop, somewhere with flowers."],
+		["Who packed this crate?", "It says \"Fragile: Punchlines\" on the side.", "That was supposed to be a secret!"],
+		["The Smuggler wants more boxes.", "He never says where the warehouse is.", "I only know it used to be a shop."],
+		["I do not like it by the water.", "One splash and I squeak for a week.", "Oil is so expensive these days."],
+		["The second piece of the blueprint is here.", "The Smuggler keeps it in his coat.", "I was not supposed to say that out loud."],
+	],
+}
+
+
+static func secret(place: int) -> Array:
+	var own: Array = _LOCAL.get(place - posmod(place, 1000), SECRETS)
+	return own[randi() % own.size()]
+
+
+const GUARD_LINES: Array[String] = ["Move along. This is company property.", "Finders keepers. It is in the contract.", "You are not on my list.", "I was told to stand here, so I stand here."]
+const NAMED_LINES: Array[String] = ["You will never catch me!", "I was never here.", "Who told you my name?", "You have the wrong Cog."]
+const HOLD_LINES: Array[String] = ["This building is under new management.", "Please have your keys ready.", "We are here about the shop."]
+const LOST_LINES: Array[String] = ["I am so lost! Could you walk me to the playground?", "These streets all look the same. Can I walk with you?", "Oh, a friendly face! Which way is the playground?"]
+const HOME_LINES: Array[String] = ["The playground! Thank you so much!", "I know the way from here. You are the best!", "Home at last! Thanks for walking with me."]
+const AMBUSH_LINES: Array[String] = ["Where do you think you are going?", "That delivery is canceled!", "Not so fast, Toon."]
+
+
+static func riddle(code: String) -> Dictionary:
+	var row: Array = _RIDDLES.get(code, ["Nobody knows", "Even I do not know the answer to this one."])
+	return {"hint": String(row[0]), "riddle": String(row[1])}
+
+
+static func has_riddle(code: String) -> bool:
+	return _RIDDLES.has(code)
+
+
+static func any(lines: Array[String]) -> String:
+	return lines[randi() % lines.size()]

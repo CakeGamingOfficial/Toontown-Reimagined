@@ -11,6 +11,7 @@ const REJECT_SOUND := "res://assets/audio/sfx/ring_miss.ogg"
 const SCALE := 0.9
 const GRAB_REACH := 2.15
 const FLY_TIME := 1.0
+const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000}
 
 var kind := ""
 
@@ -62,6 +63,10 @@ static func heal_for_hood(hood: int) -> int:
 			return heal_amount("tt")
 
 
+var _look := 0.0
+var _bottles := false
+
+
 func _ready() -> void:
 	_configure()
 	if _scene == "" or _points.is_empty():
@@ -87,6 +92,10 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	for slot in _slots:
 		_tick(slot, delta, player, toon, camera)
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.5
+		_dress_hunt()
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = _interval
@@ -228,9 +237,14 @@ func _tick(slot: Dictionary, delta: float, player: Node3D, toon: Node, camera: C
 func _try(slot: Dictionary, toon: Node) -> void:
 	if toon == null or not toon.has_method("laff_missing") or not toon.has_method("heal"):
 		return
-	if int(toon.call("laff_missing")) <= 0:
+	# A treat hunt wants these too, even from a Toon who feels fine.
+	var tasks := ToonTasks.live()
+	var hunting := tasks != null and not tasks.open_parts(["treat"]).is_empty()
+	if int(toon.call("laff_missing")) <= 0 and not hunting:
 		_start_flash(slot)
 		return
+	if hunting:
+		tasks.note_events([{"kind": "treat", "place": int(_HOODS.get(kind, 0))}])
 	toon.call("heal", _heal)
 	_start_fly(slot)
 
@@ -293,6 +307,62 @@ func _advance_fly(slot: Dictionary, delta: float, player: Node3D) -> void:
 	var shadow := slot["shadow"] as Node3D
 	if shadow != null:
 		shadow.visible = true
+
+
+## A hunt for messages in bottles puts a bottle where each starfish lies.
+func _dress_hunt() -> void:
+	var tasks := ToonTasks.live()
+	var bottles := false
+	if tasks != null:
+		for job in tasks.open_parts(["treat"]):
+			bottles = bottles or String(job["part"].get("item", "")).contains("Bottle")
+	if bottles == _bottles:
+		return
+	_bottles = bottles
+	for slot in _slots:
+		var model := slot["model"] as Node3D
+		for child in model.get_children():
+			if child is Node3D:
+				(child as Node3D).visible = not bottles
+		var bottle := (slot["root"] as Node3D).get_node_or_null("bottle") as Node3D
+		if bottles and bottle == null:
+			bottle = _bottle()
+			(slot["root"] as Node3D).add_child(bottle)
+		if bottle != null:
+			bottle.visible = bottles
+
+
+## A green bottle with a rolled-up note in it, leaning a little.
+func _bottle() -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "bottle"
+	whole.position.y = 0.2
+	whole.rotation_degrees = Vector3(0.0, 0.0, 28.0)
+	whole.scale = Vector3.ONE * 1.3
+	_piece(whole, 0.42, 0.42, 1.5, 0.95, Color(0.2, 0.75, 0.5, 0.55))
+	_piece(whole, 0.16, 0.42, 0.4, 1.9, Color(0.2, 0.75, 0.5, 0.55))
+	_piece(whole, 0.16, 0.16, 0.55, 2.35, Color(0.2, 0.75, 0.5, 0.55))
+	_piece(whole, 0.19, 0.15, 0.35, 2.7, Color(0.72, 0.5, 0.28))
+	_piece(whole, 0.17, 0.17, 1.2, 0.95, Color(1.0, 0.96, 0.82))
+	return whole
+
+
+func _piece(whole: Node3D, top: float, bottom: float, tall: float, height: float, color: Color) -> void:
+	var shape := CylinderMesh.new()
+	shape.top_radius = top
+	shape.bottom_radius = bottom
+	shape.height = tall
+	shape.radial_segments = 16
+	var look := StandardMaterial3D.new()
+	look.albedo_color = color
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	if color.a < 1.0:
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var piece := MeshInstance3D.new()
+	piece.mesh = shape
+	piece.material_override = look
+	piece.position.y = height
+	whole.add_child(piece)
 
 
 func _place_one() -> void:

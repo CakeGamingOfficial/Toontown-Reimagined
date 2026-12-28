@@ -543,6 +543,14 @@ func hold_fight(held: bool, point: Vector3, yaw: float) -> void:
 		_fight_key = ""
 		_hide_health()
 		return
+	# The battle can start the moment a Cog lands, before it has put its propeller away.
+	if has_meta("fly_started") or (_propeller != null and _propeller.visible):
+		remove_meta("fly_started")
+		set_meta("fly_battle", false)
+		_detach_propeller()
+		_set_alpha(1.0)
+		visible = true
+		_idle(0.0)
 	global_position = point
 	rotation.y = yaw
 

@@ -132,7 +132,7 @@ func _refresh() -> void:
 	if now == _shown:
 		return
 	# A step of the same task makes the card hop.
-	if _shown.size() == now.size() and _shown[0] == now[0]:
+	if _shown.size() == now.size() and _shown[0] == now[0] and [_shown[2], _shown[4], _shown[6]] != [now[2], now[4], now[6]]:
 		_hop = 1.0
 	_shown = now
 	_place()
@@ -252,6 +252,11 @@ func _draw_card() -> void:
 ## right here, or a friend or phone task, leaves the arrow hidden.
 func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 	_at_npc = false
+	var events := scene.get_node_or_null("TaskEvents")
+	if events != null:
+		var spot: Vector3 = events.call("point_for", int(card.get("id", 0)))
+		if spot.is_finite():
+			return spot
 	var kind := String(card.get("kind", ""))
 	var ready := bool(card.get("ready", false))
 	if ready and card.has("special"):
@@ -521,11 +526,13 @@ func _task_facts() -> Dictionary:
 		parts.append("Return to " + who)
 	else:
 		var kind := String(card.get("kind", ""))
-		var where := String(card.get("where", ""))
-		if kind != "visit" and kind != "track" and not where.is_empty() and where != building:
+		var where := String(card.get("brief", card.get("where", "")))
+		if bool(card.get("urgent", false)):
+			parts.append(where)
+		elif kind != "visit" and kind != "track" and not where.is_empty() and where != building:
 			parts.append(where)
 	# Where to hand it in only matters once the work is done, or when that is the task.
-	if parts.is_empty() or ready:
+	if parts.is_empty() or ready or bool(card.get("urgent", false)):
 		if not building.is_empty():
 			parts.append(building)
 		var area: PackedStringArray = []

@@ -141,6 +141,8 @@ var json_path := ""
 var street_slug := ""
 
 var _points: Array[Vector3] = []
+## Where battles are held: {zone, at}.
+var _cells: Array[Dictionary] = []
 var _links: Array[PackedInt32Array] = []
 var _route: PackedInt32Array = PackedInt32Array()
 ## Cashbot HQ is several separate loops. A street is one. Extra loops are kept
@@ -412,6 +414,12 @@ func _load_street() -> bool:
 	for index in _links.size():
 		if not _links[index].is_empty():
 			_starts.append(index)
+	var raw_cells: Array = data.get("cells", [])
+	for index in raw_cells.size():
+		var cell: Dictionary = raw_cells[index]
+		var pos: Array = cell.get("pos", [])
+		if pos.size() >= 3:
+			_cells.append({"zone": str(cell.get("zone", index)), "at": Vector3(float(pos[0]), float(pos[1]), float(pos[2]))})
 	_count = int(data.get("count", 0))
 	_zone = int(data.get("zone", 0))
 	var span: Vector2i = HOOD.get(_zone, Vector2i(_count, _count))
@@ -763,10 +771,10 @@ func _path_ring(parent: Node3D, center: Vector3, radius: float, mat: Material) -
 ## two sidewalks are a clear pair, the spot is the point halfway between them.
 func battle_spot(near: Vector3) -> Dictionary:
 	var cell := _nearest_cell(near)
-	if cell == null:
+	if cell.is_empty():
 		return {}
-	var zone := String(cell.name).trim_prefix("BattleCell_")
-	var at := cell.global_position
+	var zone := String(cell["zone"])
+	var at: Vector3 = cell["at"]
 	if not json_path.contains("cog_hq"):
 		var middle := _between_sidewalks(at)
 		if middle != Vector3.INF:
@@ -774,21 +782,28 @@ func battle_spot(near: Vector3) -> Dictionary:
 	return {"at": at, "zone": zone}
 
 
-func _nearest_cell(near: Vector3) -> Node3D:
-	var holder := get_node_or_null("BattleCells")
-	if holder == null:
-		return null
-	var best: Node3D = null
+func _nearest_cell(near: Vector3) -> Dictionary:
+	var best: Dictionary = {}
 	var best_d := INF
-	for child in holder.get_children():
-		if not (child is Node3D):
-			continue
-		var at := (child as Node3D).global_position
+	for cell in _cells:
+		var at: Vector3 = cell["at"]
 		var flat := Vector2(at.x - near.x, at.z - near.z).length_squared()
 		if flat < best_d:
 			best_d = flat
-			best = child as Node3D
+			best = cell
 	return best
+
+
+## A street's paths and battle spots without its scene, for a server where nobody has
+## that street open. The caller keeps it and frees it.
+static func map_of(slug: String) -> StreetSuits:
+	if not STREETS.has(slug):
+		return null
+	var map := StreetSuits.new()
+	map.json_path = String(STREETS[slug])
+	map.street_slug = slug
+	map._load_street()
+	return map
 
 
 func _between_sidewalks(cell: Vector3) -> Vector3:

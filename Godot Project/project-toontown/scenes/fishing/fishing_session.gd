@@ -430,11 +430,11 @@ func _catch() -> void:
 	var genus := -1
 	var species := 99
 	if code == 2:
-		var tasks := ToonTasks.live()
-		if tasks != null:
-			tasks.note_fish(_zone)
 		genus = int(caught["genus"])
 		species = int(caught["species"])
+		var tasks := ToonTasks.live()
+		if tasks != null:
+			tasks.note_fish(_zone, genus, species)
 		var weight := int(caught["weight"])
 		var kind := _TANK.catch_code(genus, species, weight)
 		if _TANK.add_fish(genus, species, weight):

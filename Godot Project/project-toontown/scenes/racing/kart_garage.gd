@@ -8,7 +8,7 @@ extends RefCounted
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
 const _FILE := "user://kart_garage.json"
-const _MAX_HP := 137
+const _MAX_HP := ToonLoadout.MAX_LAFF
 
 static var _book: Dictionary = {}
 static var _loaded := false

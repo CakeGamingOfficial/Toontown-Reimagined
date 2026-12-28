@@ -16,7 +16,9 @@ const NEXT_GAG := 10
 const POCKET := 10
 ## A new toon holds 20 gags. ~max raises the pouch to the game limit.
 const CARRY := 20
-const MAX_CARRY := 80
+const MAX_CARRY := 120
+## The most Laff a Toon can have.
+const MAX_LAFF := 160
 const SKILL_CREDIT := 1
 
 

@@ -1255,7 +1255,7 @@ func _heal() -> void:
 func _ask_max() -> void:
 	if _confirm != "max":
 		_confirm = "max"
-		_say("Press Max again to give this toon 137 laff and every gag, suit and teleport. This can't be undone.")
+		_say("Press Max again to give this toon 160 laff and every gag, suit and teleport. This can't be undone.")
 		return
 	_confirm = ""
 	_run_word("~max")

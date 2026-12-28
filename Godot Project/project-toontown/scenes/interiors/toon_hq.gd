@@ -24,6 +24,9 @@ const _MUSIC: Dictionary = {
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_nbrhood.ogg",
 }
 
+# NPCToons 2001, the same as in toon_hall.gd.
+const _FLIPPY: Array = ["Flippy", "dss", "ms", "m", "m", 17, 0, 17, 17, 3, 3, 7, 2]
+
 # NPCToons HQ groups, keyed by interior zone. head, torso, legs, gender,
 # arm, glove, leg, head, top texture, top color, bottom texture, bottom color.
 const _OFFICERS: Dictionary = {
@@ -194,6 +197,7 @@ const _OFFICERS: Dictionary = {
 func _ready() -> void:
 	_build_room()
 	_place_officers()
+	_place_flippy()
 	_place_board()
 	_play_music()
 	_TOON.attach(self)
@@ -237,6 +241,36 @@ func _place_officers() -> void:
 		collision.shape = shape
 		collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
 		body.add_child(collision)
+
+
+## Flippy comes to Donald's Dock while a Toon has tasks there, so nobody has to go all the
+## way back to Toon Hall after every errand. He stands in for an officer.
+func _place_flippy() -> void:
+	var tasks := ToonTasks.for_selected()
+	if tasks == null or tasks.line_hood() != 1000 or _DOOR.zone_id != 1507:
+		return
+	var origin := find_child("npc_origin_0", true, false) as Node3D
+	var beside := find_child("npc_origin_1", true, false) as Node3D
+	if origin == null or beside == null:
+		return
+	var body := StaticBody3D.new()
+	body.name = "OfficerFlippy"
+	add_child(body)
+	body.global_position = (origin.global_position + beside.global_position) * 0.5 + Vector3(0.0, 0.02, 0.0)
+	var actor := ToonActor.new()
+	actor.name = "Flippy"
+	body.add_child(actor)
+	var clothes := _style(_FLIPPY)
+	clothes.dress_as_flippy()
+	actor.show_style(clothes)
+	_face(actor, origin)
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.6
+	shape.height = 3.0
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
+	body.add_child(collision)
 
 
 func _place_board() -> void:

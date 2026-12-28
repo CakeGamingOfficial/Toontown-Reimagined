@@ -1,0 +1,650 @@
+extends SceneTree
+
+## Checks the taskline without playing it. Run it with a copy of the save folder:
+##   godot --headless --path . -s res://tools/taskline/check.gd -- list
+## list      every task makes sense, and the Cogs it wants walk where it says
+## play N    N new Toons do the whole taskline, picking at random, and nobody gets stuck
+## old N     N Toons from every point of the old taskline join the new one
+## dock N    the same, for Toons who were already at Donald's Dock
+
+## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350]}
+
+var _bad := 0
+## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
+var _went := 0
+var _line: GDScript
+var _parts: GDScript
+var _odds: GDScript
+
+
+func _initialize() -> void:
+	# The game's own scripts need its autoloads, and those are there one frame later.
+	await process_frame
+	_line = load("res://scenes/quests/taskline/line_tasks.gd")
+	_parts = load("res://scenes/quests/taskline/task_parts.gd")
+	_odds = load("res://scenes/quests/taskline/street_odds.gd")
+	var args := OS.get_cmdline_user_args()
+	var what := args[0] if not args.is_empty() else "list"
+	var many := int(args[1]) if args.size() > 1 else 10
+	seed(int(args[2]) if args.size() > 2 else 1)
+	match what:
+		"play":
+			for index in many:
+				_play_new()
+		"each":
+			_each(int(args[1]) if args.size() > 1 else 0, int(args[2]) if args.size() > 2 else 1)
+		"count":
+			_count()
+			_battle()
+			_off()
+		"old":
+			for index in many:
+				# Each run takes the next stretch of starting points.
+				_play_old(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		"dock":
+			for index in many:
+				_play_old_dock(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		_:
+			_list()
+	if _went < (1 if not what in ["play", "old", "dock"] else many):
+		_fail("only %d of the checks ran" % _went)
+	print("%s: %d checked, %d problems" % [what, _went, _bad])
+	quit(1 if _bad > 0 else 0)
+
+
+func _fail(words: String) -> void:
+	_bad += 1
+	if _bad < 40:
+		print("PROBLEM ", words)
+	elif _bad == 40:
+		print("Too many problems. Stopped.")
+		quit(1)
+
+
+func _list() -> void:
+	var ways := 0
+	for number: int in _line.numbers():
+		var picks: Array = _line.picks(number)
+		if picks.is_empty():
+			_fail("task %d can never be given" % number)
+		if _line._all_picks(number).size() > 100:
+			_fail("task %d has more than 100 ways to turn out" % number)
+		for quest_id: int in picks:
+			ways += 1
+			_look(number, _line.info(quest_id))
+	for file: Dictionary in _line.files():
+		for lane: Dictionary in file["lanes"]:
+			_look_lane(lane)
+	print("%d tasks, %d ways they can turn out" % [_line.numbers().size(), ways])
+
+
+func _look(number: int, info: Dictionary) -> void:
+	_went += 1
+	if String(info["sort"]) == "":
+		_fail("task %d has no sort" % number)
+	if ToonTasks.npc_name(int(info["npc"])) == "":
+		_fail("task %d goes back to nobody" % number)
+	print("%d\t%s | %s | %s | %s" % [number, info["headline"], info["caption"], String(info["where"]).replace("\n", ", "), info["speech"]])
+	for part: Dictionary in info.get("parts", []):
+		if not String(part["kind"]) in _parts.KINDS:
+			_fail("task %d has a part nobody counts, %s" % [number, part["kind"]])
+		if String(part["kind"]) == "visit" and ToonTasks.npc_name(int(part.get("npc", 0))) == "":
+			_fail("task %d visits nobody" % number)
+
+
+func _look_lane(lane: Dictionary) -> void:
+	for other: Variant in lane.get("needs", []):
+		if _line.lane(String(other)).is_empty():
+			_fail("%s waits for %s, which is not there" % [lane["id"], other])
+	var used: Dictionary = {}
+	for index in (lane["steps"] as Array).size():
+		var step: Dictionary = lane["steps"][index]
+		var pool: Array = _line.versions(String(lane["id"]), index)
+		if pool.is_empty():
+			_fail("%s step %d is empty" % [lane["id"], index + 1])
+		var sorts: Dictionary = {}
+		for number: int in pool:
+			sorts[_line.sort_of(number)] = true
+		if bool(step.get("two", false)) and sorts.size() < 3:
+			_fail("%s step %d has too few sorts for a choice of two" % [lane["id"], index + 1])
+		var key := String(step.get("pool", "%s%d" % [lane["id"], index]))
+		used[key] = int(used.get(key, 0)) + 1
+		if int(used[key]) > pool.size():
+			_fail("%s step %d has to repeat a task" % [lane["id"], index + 1])
+
+
+func _new_toon() -> ToonTasks:
+	ToonRoster.select_slot(0)
+	ToonTasks.reset_slot(0)
+	ToonLoadout.reset_slot(0)
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("reset_slot", 0)
+	return ToonTasks.for_slot(0)
+
+
+func _play_new() -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks.visited = [2000] as Array[int]
+	tasks._done = [101] as Array[int]
+	tasks.save()
+	tasks.line_try(true)
+	tasks.assign(110)
+	tasks.note_trolley(5)
+	tasks.turn_in(110)
+	var laff := 15
+	for hood: int in _ENDS:
+		if hood != 2000:
+			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == "dd.start"):
+				_fail("the next playground does not begin at its beginning: %s, %s" % [tasks.line_hood(), tasks.line.get("at")])
+			tasks.last_hood = hood
+			tasks.visited.append(hood)
+			tasks.save()
+		laff = _play(tasks, laff, hood)
+		tasks = ToonTasks.for_slot(0)
+		_look_end(tasks, "new Toon", laff, hood)
+		if laff != int(_ENDS[hood][1]):
+			_fail("a new Toon ends %d with %d Laff" % [hood, laff])
+	# The next playground still runs on the old tasks, and it has to open.
+	if tasks.active_ids().has(145) or tasks.offers().is_empty():
+		_fail("nothing to do after the new taskline: %s" % [tasks._active])
+
+
+func _look_end(tasks: ToonTasks, who: String, laff: int, hood: int) -> void:
+	_went += 1
+	var end: Array = _ENDS[hood]
+	if tasks.reward_tier != int(end[0]):
+		_fail("%s stops at tier %d with %s" % [who, tasks.reward_tier, tasks.line])
+	if laff < int(end[1]):
+		_fail("%s ends with %d Laff" % [who, laff])
+	var pockets := ToonLoadout.for_slot(0)
+	if tasks.quest_carry < 4 or pockets.max_carry < int(end[2]) or not tasks.training_done() or not tasks.has_teleport(hood):
+		_fail("%s misses a prize: %d slots, %d gags, trained %s, teleport %s" % [who, tasks.quest_carry, pockets.max_carry, tasks.training_done(), tasks.teleport])
+	if int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", 0)["limit"]) < int(end[3]):
+		_fail("%s has a small jar" % who)
+
+
+## Does everything HQ offers until HQ has nothing left. The Laff at the end.
+func _play(tasks: ToonTasks, laff: int, hood: int) -> int:
+	var given: Dictionary = {}
+	for turn in 400:
+		if tasks.reward_tier >= int(_ENDS[hood][0]):
+			break
+		var offers: Array[Dictionary] = tasks.offers()
+		if not offers.is_empty():
+			var again: Array[Dictionary] = tasks.offers()
+			if str(offers) != str(again):
+				_fail("asking twice changes the offers")
+			var seen: Dictionary = {}
+			for card in offers:
+				var key := "%s/%s" % [card.get("lane"), card.get("sort")]
+				if seen.has(key):
+					_fail("two of one sort offered: %s" % key)
+				seen[key] = true
+				if String((tasks.line.get("last", {}) as Dictionary).get(card.get("lane"), "-")) == String(card.get("sort")) and _choice_left(card):
+					_fail("the same sort twice in a row: %s" % key)
+			var card: Dictionary = offers[randi() % offers.size()]
+			if given.has(int(card["n"])):
+				_fail("task %d given twice" % int(card["n"]))
+			given[int(card["n"])] = true
+			tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+			tasks = _again(tasks)
+			if tasks.active_ids().size() < tasks.quest_carry and randf() < 0.6:
+				continue
+		var ids: Array[int] = []
+		for entry in tasks._active:
+			ids.append(int(entry["id"]))
+		if ids.is_empty():
+			_fail("stuck with nothing to do: %s tier %d" % [tasks.line, tasks.reward_tier])
+			break
+		laff += _finish(tasks, ids[randi() % ids.size()])
+		tasks = _again(tasks)
+	return laff
+
+
+func _choice_left(card: Dictionary) -> bool:
+	var sorts: Dictionary = {}
+	for number: int in _line.versions(String(card["lane"]), int((_line_at(card)))):
+		sorts[_line.sort_of(number)] = true
+	return sorts.size() > 2
+
+
+func _line_at(card: Dictionary) -> int:
+	for index in (_line.lane(String(card["lane"]))["steps"] as Array).size():
+		if (_line.versions(String(card["lane"]), index) as Array).has(int(card["n"])):
+			return index
+	return 0
+
+
+## Through the save file and the server's record, the way a trip to another place goes.
+func _again(tasks: ToonTasks) -> ToonTasks:
+	var fresh := ToonTasks.for_slot(0)
+	var record: Dictionary = JSON.parse_string(JSON.stringify(tasks.snapshot()))
+	var third := ToonTasks.for_slot(0)
+	third.apply_dict(record)
+	for other in [fresh, third]:
+		if _same_form(other) != _same_form(tasks):
+			for key: String in tasks.snapshot():
+				if JSON.stringify(JSON.parse_string(JSON.stringify(other.snapshot()[key]))) != JSON.stringify(JSON.parse_string(JSON.stringify(tasks.snapshot()[key]))):
+					_fail("%s changed on the way: %s / %s" % [key, other.snapshot()[key], tasks.snapshot()[key]])
+	return third
+
+
+## A save turns 0 into 0.0, and that is the same number.
+func _same_form(tasks: ToonTasks) -> String:
+	return JSON.stringify(JSON.parse_string(JSON.stringify(tasks.snapshot())))
+
+
+func _finish(tasks: ToonTasks, quest_id: int) -> int:
+	var laff := 0
+	var guard := 0
+	while quest_id != 0 and guard < 6:
+		guard += 1
+		var info: Dictionary = tasks._info(quest_id)
+		if String(info["kind"]) == "track":
+			tasks.choose_track(quest_id, int((info.get("tracks", [0, 3]) as Array)[randi() % 2]))
+			return laff
+		if String(info["kind"]) == "gag":
+			var pouch := ToonLoadout.for_slot(0)
+			pouch.set_gag(int(info["gag_track"]), int(info["gag_level"]), int(info["goal"]), true)
+			pouch.save()
+		if info.has("parts"):
+			_do_parts(tasks, quest_id, info)
+		else:
+			tasks.finish_active(quest_id)
+		var npc := int(tasks._dest(tasks._entry(quest_id)))
+		if npc == 1000 or (info.has("also_hq") and randf() < 0.5):
+			npc = 0
+		var ready: Dictionary = tasks.ready_hq() if npc == 0 else tasks.for_npc(npc)
+		if ready.is_empty():
+			_fail("nobody takes task %s" % info.get("caption"))
+			return laff
+		var card := tasks._card(tasks._entry(quest_id))
+		var paid := tasks.reward_due(quest_id)
+		tasks.after_pages(quest_id)
+		var next := tasks.turn_in(quest_id, npc)
+		if tasks._is_active(quest_id):
+			_fail("task %d did not finish: %s" % [quest_id, info.get("caption")])
+			return laff
+		if paid >= 100 and paid <= 109:
+			laff += paid - 99
+		_give(card, tasks)
+		quest_id = next
+	return laff
+
+
+## What playground_toon.gd does with a prize.
+func _give(card: Dictionary, tasks: ToonTasks) -> void:
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = maxi(pockets.max_carry, int(card.get("carry", 0)))
+	pockets.save()
+	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
+	var had: Dictionary = beans.call("read_slot", 0)
+	if int(card.get("beans", 0)) > int(had["limit"]):
+		beans.call("write_slot", 0, int(had["pouch"]), int(had["bank"]), int(had["vault"]), int(card["beans"]), int(had["vault_tier"]))
+
+
+func _do_parts(tasks: ToonTasks, quest_id: int, info: Dictionary) -> void:
+	for turn in 400:
+		var entry: Dictionary = tasks._entry(quest_id)
+		if tasks._kind_done(entry, info):
+			return
+		for index in (info["parts"] as Array).size():
+			if _parts.is_open(info, entry["more"], index):
+				_do_part(tasks, info["parts"][index], turn)
+				break
+	_fail("task %d cannot be finished: %s" % [quest_id, info["caption"]])
+
+
+func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
+	var kind := String(part["kind"])
+	var place := int(part["zone"])
+	if kind in ["cog", "recover", "hit"]:
+		var cog := _walk(part, place)
+		if cog.is_empty():
+			_fail("no such Cog on %d: %s" % [place, part])
+			return
+		if kind == "hit":
+			tasks.note_events([{"kind": "hit", "place": int(cog["zone"]), "track": int((part.get("tracks", [4]) as Array)[0]), "damage": maxi(int(part.get("damage", 5)), 5), "mine": true, "first": true, "before": [int(part.get("then", 4))], "code": cog["code"], "dept": cog["dept"], "level": cog["level"]}])
+			return
+		tasks.note_cog_defeat(String(cog["code"]), int(cog["zone"]), String(cog["dept"]), int(cog["level"]), false, 0, false, [], {"clean": true, "round": 1, "track": int((part.get("finish", [4]) as Array)[0]), "used": [int(part.get("only", 4))], "party": 1})
+		return
+	match kind:
+		"fish", "catch":
+			var fish: Array = part.get("fish", [0, 0])
+			tasks.note_fish(place, int(fish[0]), int(fish[1]))
+		"building":
+			tasks.note_building(String(part.get("dept", "")).left(1), 1, place)
+		"gags":
+			var asked := tasks.for_npc(int(part["npc"]))
+			if not asked.has("bring") or int(asked["bring"]["many"]) != int(part["bring"]):
+				_fail("%s does not ask for gags" % ToonTasks.npc_name(int(part["npc"])))
+			tasks.note_gags(int(part["npc"]))
+		"visit", "quiz":
+			_deliver(tasks, part)
+		"wanted", "guard", "hold":
+			if String(part.get("key", "")) == "":
+				_fail("nobody can tell whose Cogs these are: %s" % part)
+			for index in (part.get("goal", 1) as int):
+				tasks.note_events([{"kind": "task_win", "key": part["key"], "spot": str(index), "place": place}])
+				# The same guard again is worth nothing.
+				tasks.note_events([{"kind": "task_win", "key": part["key"], "spot": str(index), "place": place}])
+		"escort":
+			for index in int(part.get("stops", 0)):
+				tasks.note_events([{"kind": "task_win", "key": part["key"], "spot": str(index), "place": place}])
+			for job in tasks.open_parts(["escort"]):
+				if job["part"] == part:
+					for index in int(part.get("stops", 0)):
+						if not _parts.beaten(job["more"], int(job["index"]), index):
+							_fail("a beaten Cog stops the lost Toon again")
+			tasks.note_events([{"kind": "escort", "place": place - posmod(place, 1000)}])
+		"follow", "listen":
+			var cog := _walk(part, place)
+			if cog.is_empty():
+				_fail("no such Cog to follow on %d: %s" % [place, part])
+				return
+			for _second in (int(part["goal"]) if kind == "follow" else 1):
+				tasks.note_events([{"kind": kind, "place": place, "code": cog["code"], "dept": cog["dept"], "level": cog["level"]}])
+		"joke":
+			for index in int(part["goal"]):
+				tasks.note_events([{"kind": "joke", "door": "%d:%d" % [place + 100, index], "place": place + 100}])
+				tasks.note_events([{"kind": "joke", "door": "%d:%d" % [place + 100, index], "place": place + 100}])
+		"treat":
+			tasks.note_events([{"kind": "treat", "place": place}])
+		"trolley", "beans":
+			tasks.note_trolley(7)
+		"phone":
+			tasks.note_phone()
+		"win":
+			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))]), "lost": 0, "cogs": 2, "depts": 2, "party": 1}])
+		_:
+			tasks.note_events([{"kind": kind, "place": place, "mine": true, "damage": 6, "amount": 6, "track": 4, "fight": str(turn)}])
+
+
+
+## Every way every task can turn out, given to a Toon and finished. Splits into parts.
+func _each(part: int, parts: int) -> void:
+	var turn := 0
+	for number: int in _line.numbers():
+		for quest_id: int in _line.picks(number):
+			turn += 1
+			if turn % parts != part:
+				continue
+			var tasks := _new_toon()
+			var hood := int(_line.info(quest_id)["hood"])
+			tasks.in_playground = true
+			tasks.last_hood = hood
+			tasks.visited = [2000] as Array[int]
+			if hood != 2000:
+				tasks.visited.append(hood)
+			tasks._done = [101, 110] as Array[int]
+			tasks.quest_carry = 4 if hood != 2000 else 2
+			tasks.reward_tier = int(_ENDS[hood][0]) - 3
+			tasks.save()
+			tasks.line_try(true)
+			tasks.assign(quest_id)
+			var info: Dictionary = tasks._info(quest_id)
+			_went += 1
+			if tasks._entry(quest_id).is_empty():
+				_fail("task %d could not be given" % quest_id)
+			elif info.has("parts"):
+				_do_parts(tasks, quest_id, info)
+				if not tasks._kind_done(_again(tasks)._entry(quest_id), info):
+					_fail("task %d is not done after a save" % quest_id)
+
+## A visit, with everything that can go wrong with what is being carried.
+func _deliver(tasks: ToonTasks, part: Dictionary) -> void:
+	var npc := int(part["npc"])
+	var who := ToonTasks.npc_name(npc)
+	if part.has("hot") or part.has("fragile"):
+		tasks.watch_carried(false)
+		for job in tasks.open_parts(["visit"]):
+			if job["part"] == part and part.has("hot"):
+				(job["more"]["carry"] as Dictionary)[str(job["index"])] = int(Time.get_unix_time_from_system()) - int(part["hot"]) - 5
+		var gone := tasks.watch_carried(part.has("fragile"))
+		if gone.is_empty():
+			_fail("nothing spoils on the way to %s" % who)
+		if tasks.for_npc(npc).has("stop"):
+			_fail("%s takes something spoiled" % who)
+		var giver := int(part.get("giver", 0))
+		if not tasks.needs_new(giver):
+			_fail("%s has no new one" % ToonTasks.npc_name(giver))
+		for entry in tasks._active:
+			for job in tasks.open_parts(["visit"]):
+				if int(job["id"]) == int(entry["id"]) and job["part"] == part:
+					var card := tasks._card(entry)
+					if not bool(card.get("free_trip", false)):
+						_fail("no free ride back to %s" % ToonTasks.npc_name(giver))
+		if tasks.renew_carried(giver).is_empty() or tasks.needs_new(giver):
+			_fail("%s did not give a new one" % ToonTasks.npc_name(giver))
+	if bool(part.get("ambush", false)):
+		tasks.note_events([{"kind": "task_win", "key": part["key"], "spot": "0", "place": 2000}])
+		for job in tasks.open_parts(["visit"]):
+			if job["part"] == part and not _parts.beaten(job["more"], int(job["index"])):
+				_fail("the ambush at %s comes twice" % who)
+	var card := tasks.for_npc(npc)
+	if not card.has("stop"):
+		_fail("%s does not know why you came" % who)
+	if String(part["kind"]) == "quiz":
+		if not card.has("quiz"):
+			_fail("%s does not ask for the punchline" % who)
+		tasks.note_quiz(npc)
+	else:
+		tasks.note_visit(npc)
+
+
+## A Toon who finished Toontown Central the old way, did some of the old Dock and joins.
+func _play_old_dock(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 1000
+	tasks.visited = [2000, 1000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400] as Array[int]
+	tasks.reward_tier = 4
+	tasks.track_id = 0
+	tasks.track_progress = 65535
+	tasks.quest_carry = 4
+	tasks.teleport = [2000] as Array[int]
+	tasks.save()
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = 25
+	pockets.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 300, 0)
+	var laff := 25
+	var steps := index % 40
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty() or tasks.reward_tier >= 7:
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	var left: Array[Dictionary] = tasks.offers()
+	if index % 3 == 0 and not left.is_empty():
+		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
+	var before := tasks.snapshot()
+	var had := laff
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["teleport", "track_id", "track_progress", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Dock Toon after %d tasks, %d Laff, tier %d, trained %s, credit %s, at %s" % [steps, had, int(before["reward_tier"]), tasks.track_progress, tasks.line.get("laff"), tasks.line.get("at", {})]
+	print(said)
+	laff = _play(tasks, laff, 1000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 1000)
+	if laff < 34 or laff > 36:
+		_fail("%s: ends with %d Laff, not 34" % [said, laff])
+
+
+## A Cog that really can walk there, picked the way the street picks one.
+func _walk(part: Dictionary, place: int) -> Dictionary:
+	var zones: Array = [place]
+	if posmod(place, 1000) == 0:
+		zones = _odds.streets(place if place != 0 else 2000)
+	for turn in 600:
+		var zone: int = zones[randi() % zones.size()]
+		var levels: Array = _odds.levels(zone)
+		var level: int = levels[randi() % levels.size()]
+		var dept: String = ["c", "l", "m", "s", "p"][randi() % 5]
+		if _odds.share(zone, dept) <= 0.0:
+			continue
+		var cog: Dictionary = _odds.cog_at(dept, randi_range(maxi(level - 4, 1), level)).duplicate()
+		cog["level"] = level
+		cog["zone"] = zone
+		if _parts.cog_ok(part, cog):
+			return cog
+	return {}
+
+
+func _same(what: String, got: Variant, want: Variant) -> void:
+	_went += 1
+	if str(got) != str(want):
+		_fail("%s: got %s, wanted %s" % [what, got, want])
+
+
+## Feeds events to a made-up task. The count after each one.
+func _run(info: Dictionary, events: Array, how: Dictionary = {}) -> Array[int]:
+	var more: Dictionary = _parts.fresh(info)
+	var counts: Array[int] = []
+	for index in events.size():
+		var event: Dictionary = events[index]
+		var now := how.duplicate()
+		if event.has("now"):
+			now["now"] = event["now"]
+		_parts.apply(info, more, event, now)
+		counts.append(_parts.progress(info, more))
+	return counts
+
+
+func _count() -> void:
+	var sell := {"kind": "cog", "dept": "s", "code": "cc", "level": 1, "place": 2110}
+	var cash := {"kind": "cog", "dept": "m", "code": "sc", "level": 3, "place": 2210}
+	var one := {"kind": "cog", "goal": 1, "zone": 0}
+	var is_sell := one.merged({"dept": "s"})
+	var is_cash := one.merged({"dept": "m"})
+	_same("all", _run({"mode": "all", "parts": [is_sell, is_cash]}, [cash, cash, sell]), [1, 1, 2])
+	_same("steps", _run({"mode": "steps", "parts": [is_sell, is_cash]}, [cash, sell, cash]), [0, 1, 2])
+	_same("either", _run({"mode": "either", "parts": [is_sell.merged({"goal": 3}, true), is_cash]}, [sell, sell, cash]), [0, 0, 1])
+	_same("cover", _run({"mode": "cover", "parts": [one.merged({"goal": 3}, true), is_cash]}, [sell, sell, sell, cash]), [1, 2, 2, 3])
+	_same("street", _run({"parts": [one.merged({"zone": 2200, "goal": 2}, true)]}, [sell, cash]), [0, 1])
+	_same("playground", _run({"parts": [one.merged({"zone": 2000, "goal": 2}, true)]}, [sell, cash]), [1, 2])
+	_same("level", _run({"parts": [one.merged({"level": 2})]}, [sell, cash]), [0, 1])
+	_same("different", _run({"parts": [one.merged({"different": "dept", "goal": 2}, true)]}, [sell, sell, cash]), [1, 1, 2])
+	_same("streak", _run({"parts": [{"kind": "aim", "goal": 3, "breaks": "miss"}]}, [{"kind": "aim"}, {"kind": "aim"}, {"kind": "miss", "breaks": "miss"}, {"kind": "aim"}]), [1, 2, 0, 1])
+	_same("time", _run({"within": 600, "parts": [one.merged({"goal": 2}, true)]}, [sell.merged({"now": 1000}), sell.merged({"now": 1700}), sell.merged({"now": 1800})]), [1, 1, 2])
+	_same("clean", _run({"parts": [one.merged({"clean": true})]}, [sell.merged({"clean": false}), sell.merged({"clean": true})]), [0, 1])
+	_same("instant", _run({"parts": [one.merged({"goal": 9}, true)]}, [sell], {"instant": true}), [9])
+	var win := {"kind": "task_win", "key": "9:0", "spot": "0", "place": 2110}
+	_same("guards", _run({"parts": [{"kind": "guard", "key": "9:0", "zone": 2100, "goal": 2, "different": "spot"}]}, [win, win, win.merged({"spot": "1", "key": "8:0"}, true), win.merged({"spot": "1"}, true)]), [1, 1, 1, 2])
+	_same("wrong street", _run({"parts": [{"kind": "wanted", "key": "9:0", "zone": 2200}]}, [win]), [0])
+	_same("ambush is no delivery", _run({"parts": [{"kind": "visit", "npc": 2201, "key": "9:0", "ambush": true}]}, [win, {"kind": "visit", "npc": 2201}]), [0, 1])
+	_same("jokes", _run({"parts": [{"kind": "joke", "goal": 3, "different": "door"}]}, [{"kind": "joke", "door": "1:1"}, {"kind": "joke", "door": "1:1"}, {"kind": "joke", "door": "1:2"}]), [1, 1, 2])
+	_same("listen", _run({"parts": [{"kind": "listen", "dept": "l"}]}, [{"kind": "listen", "dept": "s"}, {"kind": "listen", "dept": "l"}]), [0, 1])
+	# An item with a 10 in 100 chance never takes more than 17 Cogs.
+	for turn in 200:
+		var found := _run({"parts": [{"kind": "recover", "item": "Hat", "chance": 10, "goal": 1}]}, range(17).map(func(_i: int) -> Dictionary: return sell))
+		if found[16] != 1:
+			_fail("an item took more than 17 Cogs")
+	var half := {"parts": [one.merged({"goal": 4}, true)]}
+	var saved: Dictionary = _parts.kept(half, {"counts": [2.0], "since": 5.0})
+	_same("kept", saved, {"counts": [2.0], "since": 5})
+	_same("bad save", _parts.kept(half, {"counts": "x", "seen": 3}), {"counts": [0]})
+	_same("too much", _parts.kept(half, {"counts": [99, 3]}), {"counts": [4.0]})
+
+
+func _kinds(told: Array) -> String:
+	var names: Array[String] = []
+	for event: Dictionary in told:
+		names.append(String(event["kind"]))
+	return ",".join(names)
+
+
+func _gag(toon: int, track: int, cog: int, damage: int, more: Dictionary = {}) -> Dictionary:
+	return {"kind": "gag", "toon": toon, "track": track, "cog": cog, "damage": damage, "hit": damage > 0}.merged(more, true)
+
+
+## Me is Toon 7, and 8 is a friend.
+func _battle() -> void:
+	var watch: RefCounted = (load("res://scenes/quests/taskline/battle_watch.gd") as GDScript).new()
+	var cogs := [{"id": 1, "code": "cc", "dept": "s", "level": 1}, {"id": 2, "code": "sc", "dept": "m", "level": 2}]
+	var first := [_gag(7, 4, 1, 6), _gag(8, 5, 1, 4), _gag(7, 4, 2, 0), {"kind": "cog", "victims": [{"id": 8, "hit": true, "damage": 3}]}]
+	watch.begin_round({"id": 50, "round": 1, "beats": first, "cogs": cogs, "toons": [7, 8]}, 7)
+	_same("my gag", _kinds(watch.see(first[0])), "aim,hit,damage")
+	_same("seen twice", _kinds(watch.see(first[0])), "")
+	var friend: Array = watch.see(first[1])
+	_same("friend's gag", _kinds(friend), "hit,damage")
+	_same("friend is not me", friend[0]["mine"], false)
+	_same("after a throw", friend[0]["before"], [4])
+	_same("rest of the round", _kinds(watch.end_round()), "")
+	_same("clean so far", watch.how({"kind": "gag", "track": 4}), {"clean": true, "round": 1, "party": 2, "used": [4], "track": 4})
+	var second := [_gag(7, 5, 2, 0), {"kind": "cog", "victims": [{"id": 7, "hit": true, "damage": 5}]}, _gag(9, 4, 2, 9, {"caller": 7})]
+	watch.begin_round({"id": 50, "round": 2, "beats": second, "cogs": cogs, "toons": [7, 8]}, 7)
+	_same("missed and hurt", _kinds(watch.end_round()), "hurt,hit,damage,miss")
+	_same("hit now", watch.how({})["clean"], false)
+	var won: Array = watch.win(2100)
+	_same("won", won[0], {"kind": "win", "place": 2100, "round": 2, "used": [4, 5], "lost": 5, "cogs": 2, "depts": 2, "party": 2})
+	watch.begin_round({"id": 51, "round": 1, "beats": [], "cogs": cogs, "toons": [7]}, 7)
+	_same("sad", _kinds(watch.went_sad()), "sad")
+	_same("sad is no win", _kinds(watch.win(2100)), "")
+
+
+## With the taskline off, a Toon still gets the old tasks and nothing else.
+func _off() -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks._done = [101] as Array[int]
+	tasks.save()
+	tasks.assign(110)
+	tasks.note_trolley(5)
+	_same("old chain", tasks.turn_in(110), 145)
+	_same("no taskline", tasks.line.get("at", {}), {})
+	tasks._done = [101, 110, 145, 150, 175, 164, 400] as Array[int]
+	tasks._active.clear()
+	tasks.reward_tier = 2
+	tasks.save()
+	for card in tasks.offers():
+		_same("old offer", _line.is_line(int(card["id"])), false)
+
+
+## A Toon who did part of the old taskline first, and then the new one takes over.
+func _play_old(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks.visited = [2000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172] as Array[int]
+	tasks.reward_tier = 1
+	tasks.save()
+	tasks.assign(400)
+	tasks.choose_track(400, [0, 3][index % 2])
+	var laff := 16
+	var steps := index % 26
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty():
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	# Some of them still have an old task in the book.
+	if index % 3 == 0:
+		var left: Array[Dictionary] = tasks.offers()
+		if not left.is_empty():
+			tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
+	var before := tasks.snapshot()
+	var had := laff
+	var history := tasks.reward_history.duplicate()
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["teleport", "track_id", "track_progress", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Toon after %d tasks, %d Laff, tier %d, had %s, credit %s, at %s" % [steps, had, int(before["reward_tier"]), history, tasks.line.get("laff"), tasks.line.get("at", {})]
+	laff = _play(tasks, laff, 2000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 2000)
+	# The old prizes were cut into ones, twos and threes, so one can be left over.
+	if laff < 25 or laff > 26:
+		_fail("%s: ends with %d Laff, not 25" % [said, laff])

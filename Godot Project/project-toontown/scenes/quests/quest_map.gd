@@ -421,7 +421,7 @@ func _marker_rel(card: Dictionary) -> Vector2:
 	if not ready:
 		if kind == "fish":
 			place = "fish"
-		elif kind == "visit" or kind == "deliver" or kind == "track":
+		elif bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track":
 			place = turn_in
 		else:
 			return _NONE
@@ -601,7 +601,7 @@ func _marker_building(card: Dictionary) -> Node:
 	var ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
-	var place := turn_in if ready or kind == "visit" or kind == "deliver" or kind == "track" else ""
+	var place := turn_in if ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
 	if not place.is_valid_int():
 		return null
 	var zone := int(place)
@@ -745,6 +745,8 @@ func _landmark(interior_zone: int) -> Node3D:
 		suffix = "toon_landmark_TT_toonhall"
 	elif interior_zone == 2518:
 		suffix = "library_DNARoot"
+	elif interior_zone == 2514:
+		suffix = "bank_DNARoot"
 	elif interior_zone == 2516:
 		suffix = "school_house_DNARoot"
 	elif interior_zone == 1508 or interior_zone == 2521 or interior_zone == 3509 or interior_zone == 4506 or interior_zone == 5503 or interior_zone == 9506:

@@ -423,7 +423,7 @@ func _reward(raw: int) -> void:
 		zone = _multiplier()
 	var paid := clampi(int(round(float(raw) * zone * float(_HOLIDAYS.bean_scale("trolley")))), 0, 255)
 	ToonNet.finish_trolley(paid)
-	_TASKS.for_selected().note_trolley()
+	_TASKS.for_selected().note_trolley(paid)
 	_quiet(self)
 	if _game != null:
 		_game.visible = false

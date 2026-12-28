@@ -13,6 +13,10 @@ const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
+const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
+## The most Cogs a ToonTask can bring to one battle, and how high their level goes.
+const _MOST_SENT := 16
+const _TOP_SENT := 12
 const INPUT_TIME := 20.0
 const REWARD_TIME := 120.0
 ## BattleBase.FLOOR_REWARD_TIMEOUT. A cleared floor dances, then the elevator.
@@ -106,6 +110,8 @@ var _fights: Array = []
 ## Gag experience from the floors already cleared, paid out on the top floor.
 var _floor_bank: Dictionary = {}
 var _next := 1
+## Street name to its map, for streets that are not open on this computer.
+var _maps: Dictionary = {}
 var _dirty: Dictionary = {}
 var _publish_wait := 0.0
 var _taunts: Dictionary = {}
@@ -204,6 +210,8 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 		if flat.length() > 0.75:
 			yaw = rad_to_deg(atan2(-flat.x, -flat.y))
 	origin.y = cog_pos.y
+	if placed and _shares_spot(district, slug, origin, cog, peer, toon_name, hp, max_hp):
+		return
 	fight["origin"] = [origin.x, origin.y, origin.z]
 	fight["yaw"] = yaw
 	_next += 1
@@ -218,6 +226,26 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 	_add_toon(fight, peer, toon_name, hp, max_hp)
 	_place(fight)
 	_begin_faceoff(fight)
+
+
+## BattleManagerAI.newBattle: a street spot holds one battle. A Cog met there joins it
+## when there is room, and so does the Toon. True when the spot was already taken.
+func _shares_spot(district: int, slug: String, origin: Vector3, cog: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> bool:
+	for item: Variant in _fights:
+		var other: Dictionary = item
+		var state := String(other.get("state", ""))
+		if int(other.get("district", -1)) != district or String(other.get("slug", "")) != slug or state in ["gone", ""]:
+			continue
+		if int(other.get("building", 0)) != 0 or _flat(_point(other.get("origin", [])), origin) > BATTLE_CELL:
+			continue
+		if state in ["faceoff", "input"]:
+			if (other["cogs"] as Array).size() < MAX_COGS and not bool(other.get("closed", false)):
+				_add_cog(other, cog)
+			_add_toon(other, peer, toon_name, hp, max_hp)
+			_place(other)
+			_mark(other)
+		return true
+	return false
 
 
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
@@ -333,6 +361,113 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 ## Ends a fight early, the way a finished one ends. Boss rounds call this
 ## when a skip moves past a cog battle, so the toons are let go instead of
 ## staying held in a battle nothing runs anymore.
+## A ToonTask sent these Cogs: a guard, a thief with a name, an ambush at a shop door, or
+## waves of them. They are not on the street before the battle, so the street planner never
+## hears of them. Each one says which wave it is in, and the first wave starts the battle.
+func open_task(district: int, slug: String, peer: int, sent: Dictionary) -> void:
+	if not ToonNet.is_authority() or not StreetSuits.STREETS.has(slug) or not sent.get("cogs") is Array:
+		return
+	var origin := _point(sent.get("origin", []))
+	if not origin.is_finite():
+		return
+	var toon_name := String(sent.get("name", "Toon"))
+	var hp := int(sent.get("hp", 0))
+	var max_hp := int(sent.get("max", hp))
+	for item: Variant in _fights:
+		var other: Dictionary = item
+		if int(other["district"]) != district or String(other["slug"]) != slug or String(other["state"]) == "gone":
+			continue
+		if not _toon(other, peer).is_empty():
+			return
+		# There is only room for one battle here, so this Toon helps with that one first.
+		if _flat(_point(other.get("origin", [])), origin) < BATTLE_CELL:
+			if hp > 0 and String(other["state"]) in ["faceoff", "input"]:
+				open_group(district, slug, [{"id": _first_id(other)}], peer, toon_name, hp, max_hp, origin, 0.0)
+			return
+	var first: Array = []
+	var later: Array = []
+	for item: Variant in (sent["cogs"] as Array).slice(0, _MOST_SENT):
+		if not (item is Dictionary):
+			continue
+		var cog := _task_cog(item)
+		if cog.is_empty():
+			continue
+		if int(cog["wave"]) <= 0 and first.size() < MAX_COGS:
+			first.append(cog)
+		else:
+			cog["wave"] = maxi(int(cog["wave"]), 1)
+			later.append(cog)
+	if first.is_empty():
+		return
+	var before := _fights.size()
+	open_group(district, slug, first, peer, toon_name, hp, max_hp, origin, float(sent.get("yaw", 180.0)))
+	if _fights.size() == before:
+		return
+	var fight: Dictionary = _fights.back()
+	fight["task"] = {"key": String(sent.get("key", "")).left(24), "spot": int(sent.get("spot", 0))}
+	if bool(sent.get("ambush", false)):
+		fight["closed"] = true
+	if not later.is_empty():
+		fight["waves"] = true
+		fight["reserves"] = later
+	_mark(fight)
+
+
+## Some ToonTasks want a battle against two Cogs. When nobody else walked in, one more comes.
+## mixed asks for one from another department, for a battle against two of them.
+func send_second(peer: int, fight_id: int, mixed := false) -> void:
+	var fight := _by_id(fight_id)
+	if not ToonNet.is_authority() or fight.is_empty() or _toon(fight, peer).is_empty() or fight.has("waves") or fight.has("task") or bool(fight.get("closed", false)):
+		return
+	if not StreetSuits.STREETS.has(String(fight["slug"])) or int(fight.get("building", 0)) != 0 or String(fight["state"]) != "input":
+		return
+	var cogs: Array = fight["cogs"]
+	if cogs.is_empty() or (cogs.size() != 1 and not mixed):
+		return
+	var here: Dictionary = cogs[0]
+	var code := String(here["code"])
+	if mixed:
+		for item: Variant in cogs:
+			if String((item as Dictionary)["dept"]) != String(here["dept"]):
+				return
+		code = _other_code(String(fight["slug"]), String(here["dept"]), int(here["level"]))
+	var cog := _task_cog({"code": code, "level": int(here["level"]), "at": fight["origin"]})
+	if cog.is_empty():
+		return
+	fight["waves"] = true
+	fight["reserves"] = [cog]
+
+
+## A Cog of the same level from the next most common department on this street.
+func _other_code(slug: String, dept: String, level: int) -> String:
+	var zone := int(StreetSuits.ZONE_SLUG.find_key(slug))
+	var best := ""
+	for other: String in ["c", "l", "m", "s"]:
+		if other != dept and (best == "" or _ODDS.share(zone, other) > _ODDS.share(zone, best)):
+			best = other
+	return String(_ODDS.cog_at(best, clampi(level - 1, 1, 6)).get("code", ""))
+
+
+func _first_id(fight: Dictionary) -> int:
+	var cogs: Array = fight.get("cogs", [])
+	return 0 if cogs.is_empty() else int((cogs[0] as Dictionary).get("id", 0))
+
+
+## The game asks for a Cog by its code. Everything else about it comes from the catalog.
+func _task_cog(asked: Dictionary) -> Dictionary:
+	for item: Variant in CogCatalog.data().get("cogs", []):
+		var row: Dictionary = item
+		if String(row["code"]) != String(asked.get("code", "")):
+			continue
+		var called := String(asked.get("called", "")).strip_edges().left(32)
+		return {
+			"id": ToonNet.next_id(), "code": row["code"], "dept": row["dept"], "body": row["body"], "height": row["height"],
+			"name": called if called != "" else String(row["name"]), "level": clampi(int(asked.get("level", 1)), 1, _TOP_SENT),
+			"pos": _array_point(asked.get("at", [])), "wave": int(asked.get("wave", 0)), "made": true,
+		}
+	return {}
+
+
 func end_fight(fight_id: int) -> void:
 	var fight := _by_id(fight_id)
 	if fight.is_empty() or String(fight.get("state", "")) == "gone":
@@ -2136,12 +2271,21 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		return false
 	var hurt := float(fight.get("hurt", 0.0))
 	var joining: Array = []
+	# Task Cogs come one wave at a time, each when the last one has been beaten.
+	var waves := fight.has("waves")
+	var next_wave := 99
+	if waves:
+		for item: Variant in reserves:
+			next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
 		if not (item is Dictionary):
 			continue
 		var cog: Dictionary = item
-		if float(cog.get("join", 100)) <= hurt and kept.size() + joining.size() < 4:
+		var comes := float(cog.get("join", 100)) <= hurt
+		if waves:
+			comes = int(cog["wave"]) == next_wave and (next_wave == 0 or kept.is_empty())
+		if comes and kept.size() + joining.size() < 4:
 			joining.append(cog)
 		else:
 			stay.append(cog)
@@ -2190,7 +2334,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			var place := ids.find(int(row.get("id", 0)))
 			if place >= 0:
 				span = maxf(span, float(row.get("spawn_delay", float(place) + 1.0)) + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
-	elif slug.begins_with("boss_ceo"):
+	elif slug.begins_with("boss_ceo") or waves:
 		span = 6.5 + float(maxi(ids.size() - 1, 0))
 	elif slug.begins_with("boss_vp"):
 		# showSuitsJoining staggers each suit one second apart, then they scale up.
@@ -2577,6 +2721,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"dept": String(cog.get("dept", "c")),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"boss": bool(cog.get("boss", false)),
+		"made": bool(cog.get("made", false)),
 		"outfit": String(cog.get("outfit", "")),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),
@@ -2750,12 +2895,13 @@ func _opening_yaw(cog_pos: Vector3) -> float:
 
 func _street_suits(slug: String) -> StreetSuits:
 	var scene := get_tree().current_scene
-	if scene == null:
-		return null
-	var node := scene.find_child("StreetSuits", true, false)
+	var node: Node = scene.find_child("StreetSuits", true, false) if scene != null else null
 	if node is StreetSuits and (node as StreetSuits).street_slug == slug:
 		return node as StreetSuits
-	return null
+	# Nobody runs the server from this street, so its map is read from the street's own file.
+	if not _maps.has(slug):
+		_maps[slug] = StreetSuits.map_of(slug)
+	return _maps[slug]
 
 
 func _battle_forward(heading: float) -> Vector3:
@@ -2916,7 +3062,8 @@ func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> 
 			continue
 		if _flat(_point(fight.get("origin", [])), at) > BATTLE_CELL:
 			continue
-		var room := (fight.get("cogs", []) as Array).size() < MAX_COGS
+		# An ambush is only for the Cogs who planned it.
+		var room := (fight.get("cogs", []) as Array).size() < MAX_COGS and not bool(fight.get("closed", false))
 		if room and (state == "faceoff" or state == "input"):
 			var cog := _find_cog(district, slug, cog_id)
 			if not cog.is_empty() and int(cog.get("phase", -1)) == 1:
@@ -3023,3 +3170,10 @@ func slug_active(district: int, slug: String) -> bool:
 
 func _boss_card_waits(slug: String) -> bool:
 	return slug.begins_with("boss_vp") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo") or slug.begins_with("boss_crd")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for map: Variant in _maps.values():
+			if is_instance_valid(map):
+				(map as Node).free()

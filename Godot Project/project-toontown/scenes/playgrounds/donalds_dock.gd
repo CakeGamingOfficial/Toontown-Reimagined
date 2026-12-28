@@ -43,6 +43,9 @@ var _west_creak: AudioStreamPlayer3D
 var _horn_length := 0.0
 var _trip_horn := false
 var _trip_arrive := false
+## Whether this Toon has been on deck since the boat cast off.
+var _aboard := false
+var _deck := AABB()
 
 
 func _ready() -> void:
@@ -200,6 +203,7 @@ func _ready_boat() -> void:
 	_east_up = _panda_transform(data["east_up"])
 	_west_down = _panda_transform(data["west_down"])
 	_west_up = _panda_transform(data["west_up"])
+	_deck = _deck_box(_boat)
 	_ride_collision(_boat)
 	_ride_collision(_east_pier)
 	_ride_collision(_west_pier)
@@ -225,12 +229,44 @@ func _process_boat(delta: float) -> void:
 			_depart()
 		return
 	_apply_sailing()
+	# There is a moment at the start to hop on.
+	if _phase_time < 1.0:
+		_aboard = _on_deck()
+	elif _aboard:
+		_aboard = _on_deck()
 	var duration := float((_west_to_east if _berth == _Berth.WEST else _east_to_west)["duration"])
 	if _phase_time >= duration:
+		if _aboard:
+			_note_ride()
+		_aboard = false
 		_berth = _Berth.EAST if _berth == _Berth.WEST else _Berth.WEST
 		_phase = _Phase.DOCKED
 		_phase_time = 0.0
 		_apply_dock()
+
+
+## The boat's own size, in its own space.
+func _deck_box(boat: Node3D) -> AABB:
+	var box := AABB()
+	for item: Node in boat.find_children("*", "MeshInstance3D", true, false):
+		var piece := item as MeshInstance3D
+		var place := boat.global_transform.affine_inverse() * piece.global_transform
+		var one := place * piece.get_aabb()
+		box = one if not box.has_volume() else box.merge(one)
+	return box
+
+
+func _on_deck() -> bool:
+	var toon := get_node_or_null("PlaygroundToon")
+	if toon == null or not toon.has_method("battle_point") or not _deck.has_volume():
+		return false
+	return _deck.grow(0.5).has_point(_boat.to_local(toon.call("battle_point") as Vector3))
+
+
+func _note_ride() -> void:
+	var tasks := ToonTasks.live()
+	if tasks != null:
+		tasks.note_events([{"kind": "boat", "place": 1000}])
 
 
 func _apply_sailing() -> void:
