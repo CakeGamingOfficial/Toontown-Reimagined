@@ -52,6 +52,7 @@ const _TASKLINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
 const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
 const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
+const _RESISTANCE := preload("res://scenes/resistance/resistance.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
@@ -243,6 +244,7 @@ var _furniture_layer := 1
 var _table_layer := 1
 var _through_door := false
 var _quest_wait := false
+var _chat_dropped := false
 var _quest_advance := false
 var _quest_npc: Node3D
 var _hq_actor: Node3D
@@ -652,6 +654,7 @@ func _ready() -> void:
 	_HQ.prepare(get_parent())
 	_STREET_CLERK.place(get_parent())
 	_TASK_EVENTS.attach(get_parent(), self, _tasks)
+	_RESISTANCE.place(get_parent())
 	_PROMOTION.place(self)
 	_paint_interior()
 	var window := get_tree().root
@@ -3218,6 +3221,41 @@ func _confirm_line(actor: Node3D, line: String) -> void:
 			_quest_wait = false
 			return
 	_quest_wait = false
+
+
+## True when a toon at an outpost may start talking to this one.
+func can_chat() -> bool:
+	return _active and _body != null and not _locked and not _quest_wait and not _is_sad() and (_book == null or not _book.is_open())
+
+
+## One page from a toon at an outpost. A click goes on. Walking farther away than
+## leave, or being stopped by a Cog, ends the talk, and then this is false.
+func chat_line(actor: Node3D, line: String, leave: float) -> bool:
+	_say_clerk(actor, line, 60.0)
+	_quest_advance = false
+	_quest_wait = true
+	_chat_dropped = false
+	var stayed := true
+	while not _quest_advance:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return false
+		if _chat_dropped or _locked or _body == null or not is_instance_valid(actor) or _body.global_position.distance_to(actor.global_position) > leave:
+			stayed = false
+			break
+	_quest_wait = false
+	return stayed
+
+
+## Ends the talk under way, because a nearer toon has something to say.
+func drop_chat() -> void:
+	_chat_dropped = true
+
+
+## Puts the words away, unless somebody else has started talking.
+func end_chat(actor: Node3D) -> void:
+	if _clerk_mouth == actor:
+		_say_clerk(null, "", 0.0)
 
 
 ## A shop window, a quest poster, or a yes/no card stops walking. The line
@@ -6343,7 +6381,7 @@ func _add_world_tags(style: ToonStyle) -> void:
 		var actor := node as ToonActor
 		if actor == null or actor == _player or is_ancestor_of(actor):
 			continue
-		_nametags.add(actor, String(actor.name), "npc")
+		_nametags.add(actor, String(actor.get_meta("called", actor.name)), "npc")
 
 
 func _place_line(delta: float) -> void:
