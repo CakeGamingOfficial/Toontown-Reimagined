@@ -226,6 +226,8 @@ static func capture() -> Dictionary:
 		"teleport": tasks.teleport.duplicate(),
 		"reward_tier": tasks.reward_tier,
 		"reward_history": tasks.reward_history.duplicate(),
+		"quest_carry": tasks.quest_carry,
+		"specials": tasks.specials_saved(),
 		"active": active,
 		"done": tasks.finished_ids(),
 		"tracked": tasks.tracked(),

@@ -938,6 +938,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 		for hood: int in _TELEPORT_ALL + [_FUNNY_FARM]:
 			tasks.grant_teleport(hood)
 			tasks._remember(hood)
+		tasks.quest_carry = ToonTasks.SLOT_MAX
 		tasks.save()
 		_DISGUISE.max_suits()
 		rewards = _REWARDS.max_stock()
@@ -951,7 +952,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 137, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, rewards]
+		return "Maxed laff to 137, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
 
 

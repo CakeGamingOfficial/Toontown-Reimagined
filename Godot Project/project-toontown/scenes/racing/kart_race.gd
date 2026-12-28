@@ -786,6 +786,7 @@ func _end(finished: bool, reason: String) -> void:
 ## RaceGUI.enableResultMode. The driving display goes away, and the cards stay
 ## until the exit button is pressed.
 func _show_results(result: Dictionary) -> void:
+	ToonTasks.for_selected().note_play("race")
 	_hud_root.visible = false
 	_map_line.visible = false
 	var racers: int = _RACES.entered(_RACES.mine())

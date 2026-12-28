@@ -199,6 +199,7 @@ func _play(game: Dictionary, delta: float) -> void:
 		var match_id := int(game.get("id", -1))
 		if _RECORDS.award(match_id, game):
 			_awarded = match_id
+			ToonTasks.for_selected().note_play("golf")
 	if not _my_turn(game):
 		_hold = -1.0
 		_pad_swing = false

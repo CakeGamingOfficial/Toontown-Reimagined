@@ -125,12 +125,8 @@ var _totals_px := 12
 var _trash: TextureButton
 var _trash_caption: Label
 var _deleting := false
-const _QUEST_SLOT: Array[Vector2] = [
-	Vector2(-0.45, 0.25),
-	Vector2(-0.45, -0.34),
-	Vector2(0.45, 0.25),
-	Vector2(0.45, -0.34),
-]
+const _SLOT_CARD := preload("res://scenes/quests/task_slot_card.gd")
+const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 var _here: Label
 var _go_home: TextureButton
 var _go_back: TextureButton
@@ -1029,31 +1025,68 @@ func _refresh_map() -> void:
 func _fill_tasks() -> void:
 	var sheet := _pages[PAGE_TASKS]
 	for child in sheet.get_children():
-		if child is QuestPoster:
+		if child.name != "Title":
 			sheet.remove_child(child)
 			child.queue_free()
-	var cards: Array[Dictionary] = []
-	if _tasks != null:
-		cards = _tasks.entries()
-	if cards.is_empty():
-		var blank := QuestPoster.new()
-		sheet.add_child(blank)
-		blank.for_journal()
-		blank.show_task({})
-	else:
-		for index in cards.size():
-			var task: Dictionary = cards[index]
-			# The red circle is this task's place in the book, starting at 1.
-			task["task_number"] = index + 1
-			var poster := QuestPoster.new()
-			sheet.add_child(poster)
-			poster.for_journal()
-			poster.show_task(task)
-			poster.allow_track()
-			poster.track_pressed.connect(_pick_task)
-			poster.show_tracked(int(task.get("id", 0)) == _tracked_id(cards))
-			_offer_trip(poster, task)
+	if _tasks == null:
+		return
+	var cards := _tasks.entries()
+	var chosen := int(_tasks.tracked_card().get("id", 0))
+	for index: int in ToonTasks.SLOT_MAX:
+		var card := _SLOT_CARD.new()
+		card.set_meta("spot", index)
+		sheet.add_child(card)
+		if index >= cards.size():
+			card.show_slot(index + 1, index < _tasks.quest_carry)
+			continue
+		var task: Dictionary = cards[index]
+		# The red circle is this task's place in the book, starting at 1.
+		task["task_number"] = index + 1
+		var tracked := int(task.get("id", 0)) == chosen
+		var poster := QuestPoster.new()
+		poster.visible = false
+		sheet.add_child(poster)
+		poster.for_journal()
+		poster.show_task(task)
+		poster.allow_track()
+		poster.track_pressed.connect(_pick_task)
+		poster.show_tracked(tracked)
+		_offer_trip(poster, task)
+		card.show_task(index + 1, task, tracked, poster)
+		card.track_pressed.connect(_pick_task)
+	_fill_specials(sheet, chosen)
+	var count := Label.new()
+	count.name = "Count"
+	count.text = "Carrying %d of %d" % [cards.size(), _tasks.quest_carry]
+	count.mouse_filter = MOUSE_FILTER_IGNORE
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sheet.add_child(count)
 	_layout_tasks(sheet.size)
+
+
+## The Daily, Weekly and Just for Fun tasks, down the right side of the page.
+func _fill_specials(sheet: Control, chosen: int) -> void:
+	var found: Dictionary = {}
+	for task: Dictionary in _tasks.special_cards():
+		found[String(task["special"])] = task
+	for row: int in _SPECIAL.SLOTS.size():
+		var slot: String = _SPECIAL.SLOTS[row]
+		var task: Dictionary = found.get(slot, {})
+		var card := _SLOT_CARD.new()
+		card.set_meta("row", row)
+		var ready := bool(task.get("ready", false)) and not bool(task["collected"])
+		card.show_special(slot, task, int(task.get("id", -1)) == chosen, _pill("Collect!") if ready else null)
+		card.track_pressed.connect(_pick_task)
+		card.collect_pressed.connect(_collect_special)
+		sheet.add_child(card)
+
+
+func _collect_special(quest_id: int) -> void:
+	var paid := _tasks.collect_special(quest_id)
+	if paid > 0:
+		ToonGui.play_sfx(self, "res://assets/audio/sfx/tick_counter.ogg")
+		refresh_jar()
+	call_deferred("_fill_tasks")
 
 
 ## A task with somebody to see gets a Teleport button, paid in jellybeans.
@@ -1091,17 +1124,6 @@ func _take_trip(trip: Dictionary) -> void:
 		return
 	close()
 	arrival.call("teleport_to_task", trip)
-
-
-func _tracked_id(cards: Array[Dictionary]) -> int:
-	if _tasks == null or cards.is_empty():
-		return 0
-	var chosen := _tasks.tracked()
-	if chosen != 0:
-		for card in cards:
-			if int(card.get("id", 0)) == chosen:
-				return chosen
-	return int(cards[0].get("id", 0))
 
 
 func _pick_task(quest_id: int) -> void:
@@ -1474,18 +1496,26 @@ func _layout_tasks(page_size: Vector2) -> void:
 		title.position = Vector2(0.0, title_at.y - title_h * 0.5)
 		title.size = Vector2(page_size.x, title_h)
 		ToonGui.style_label(title, Color(0.08, 0.08, 0.08), title_px, Color(0, 0, 0, 0), 0)
-	# QuestPage places each poster at scale 1.06. The card itself is 0.8 by 0.58.
-	var card := _map_span(0.8 * 1.03, 0.58, page_size)
-	var index := 0
+	# Three across and three down, in line with the three special tasks beside them.
+	var top := page_size.y * 0.125
+	var gap := Vector2(page_size.x * 0.0095, page_size.y * 0.016)
+	var card := Vector2(page_size.x * 0.236, page_size.y * 0.276)
+	var side := Vector2(page_size.x * 0.262, page_size.y * 0.276)
+	var poster := Vector2(page_size.x * 0.4, page_size.x * 0.4 * 0.704)
 	for child in sheet.get_children():
-		var poster := child as QuestPoster
-		if poster == null or index >= _QUEST_SLOT.size():
-			continue
-		var spot := _QUEST_SLOT[index]
-		var center := _book_point(spot.x, spot.y, page_size)
-		poster.position = center - card * 0.5
-		poster.layout(card)
-		index += 1
+		var box := child as Control
+		if box.has_meta("spot"):
+			var spot := int(box.get_meta("spot"))
+			box.position = Vector2((spot % 3) * (card.x + gap.x), top + floori(spot / 3.0) * (card.y + gap.y))
+			box.call("layout", card)
+			box.call("place_poster", page_size, poster)
+		elif box.has_meta("row"):
+			box.position = Vector2(page_size.x - side.x, top + int(box.get_meta("row")) * (side.y + gap.y))
+			box.call("layout", side)
+		elif box.name == "Count":
+			box.position = Vector2(page_size.x * 0.012, page_size.y * 0.045)
+			box.size = Vector2(page_size.x * 0.28, page_size.y * 0.06)
+			ToonGui.style_label(box as Label, Color(0.16, 0.12, 0.3), maxi(int(page_size.y * 0.04), 10), Color(0, 0, 0, 0), 0)
 
 
 func _place_cream(sheet: Control, label: Label, plate_name: String, at: Vector2, box: Vector2, body_px: int) -> void:
