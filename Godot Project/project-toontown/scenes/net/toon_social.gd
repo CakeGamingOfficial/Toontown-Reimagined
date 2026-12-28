@@ -320,7 +320,8 @@ func _show_notice(text: String) -> void:
 func _answer_card(asker: int) -> void:
 	if asker <= 0:
 		return
-	var card := ToonLoadout.for_selected().detail_card()
+	# Loaded when it is asked for. The things it reads lead back to this script.
+	var card: Dictionary = load("res://scenes/friends/friend_facts.gd").mine()
 	card["kind"] = "card_give"
 	card["to_av"] = asker
 	card["from_av"] = ToonRoster.avatar_id()

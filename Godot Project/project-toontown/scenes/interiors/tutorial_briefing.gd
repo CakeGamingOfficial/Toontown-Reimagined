@@ -119,7 +119,7 @@ func _run() -> void:
 	_show_poster("")
 	_loadout.set_hp(15, 15)
 	_loadout.save()
-	_host.call("place_player", Vector3(0.776, 0.2, -14.6), 58.0)
+	_host.call("place_player", Vector3(0.776, 0.02, -14.6), 58.0)
 	_expression("normal")
 	_clear_gesture()
 	_STAGE.hush(_tom(), false)

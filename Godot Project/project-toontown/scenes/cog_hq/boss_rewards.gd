@@ -6,7 +6,7 @@ extends RefCounted
 ## leaves a Prototype, which is used from the SOS page in battle. SOS and
 ## Fire are the battle inventory buttons. A unite is said from SpeedChat
 ## UNITE! and also from the disguise page. A summons is spent from that cog's
-## button on the Cog Gallery, and the disguise page can still spend the first card.
+## button on the Cog Gallery, or picked from the disguise page.
 
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
@@ -179,6 +179,16 @@ static func latest_unite() -> Dictionary:
 
 static func unite_phrase(menu: int, item: int) -> String:
 	return _phrase_label(menu, item)
+
+
+static func unite_name(menu: int, item: int) -> String:
+	return _unite_label(menu, item)
+
+
+## The gag that goes with a Toon-up or a restock. The bigger the Toon-up, the bigger the gag.
+static func unite_picture(menu: int, item: int) -> Texture2D:
+	var slot := clampi(item, 0, 5) if menu == 0 else (4 * 7 + 5 if item >= 7 else item * 7 + 3)
+	return load(_GAG_ICONS[clampi(slot, 0, _GAG_ICONS.size() - 1)]) as Texture2D
 
 
 static func unite_when(menu: int, item: int) -> String:
@@ -484,22 +494,6 @@ static func restock_track(loadout, track: int) -> void:
 	loadout.save()
 
 
-static func use_unite() -> String:
-	var record := _read()
-	var unites: Array = record.get("unites", [])
-	if unites.is_empty() or not (unites[0] is Dictionary):
-		return "You have no Resistance unites."
-	var card: Dictionary = unites[0]
-	var menu := int(card.get("menu", 0))
-	var item := int(card.get("item", 0))
-	unites.remove_at(0)
-	record["unites"] = unites
-	_write(record)
-	var line := _apply_unite(menu, item)
-	_announce(menu, item)
-	return line
-
-
 ## TTSCResistanceTerminal. One charge of this exact phrase, then the chat line.
 static func speak_unite(menu: int, item: int) -> String:
 	if not take_unite(menu, item):
@@ -566,27 +560,30 @@ static func receive_unite(menu: int, item: int) -> void:
 	_apply_effect(menu, item)
 
 
-static func use_summon() -> String:
-	var record := _read()
-	var summons: Array = record.get("summons", [])
-	if summons.is_empty() or not (summons[0] is Dictionary):
-		return "You have no cog summons."
-	var card: Dictionary = summons[0]
-	var result := _apply_summon(card)
-	if _refused(result):
-		return result
-	summons.remove_at(0)
-	record["summons"] = summons
-	_write(record)
-	return result
-
-
 static func unite_count() -> int:
 	return (_read().get("unites", []) as Array).size()
 
 
 static func summon_count() -> int:
 	return (_read().get("summons", []) as Array).size()
+
+
+## Every summons the toon holds, in the order of the Taskline, with how many of each.
+static func summon_rows() -> Array:
+	var counts := {}
+	for card: Variant in _read().get("summons", []):
+		if card is Dictionary:
+			var held: Dictionary = card
+			var key := "%d:%d:%s" % [int(held.get("dept", -1)), int(held.get("type", -1)), String(held.get("kind", ""))]
+			counts[key] = int(counts.get(key, 0)) + 1
+	var rows: Array = []
+	for dept: int in [3, 2, 1, 0]:
+		for type: int in 8:
+			for kind: String in ["single", "building", "invasion"]:
+				var charges := int(counts.get("%d:%d:%s" % [dept, type, kind], 0))
+				if charges > 0:
+					rows.append({"dept": dept, "type": type, "kind": kind, "charges": charges})
+	return rows
 
 
 static func has_summon(dept: int, cog_type: int, kind: String) -> bool:
@@ -628,61 +625,6 @@ static func spend_summon(dept: int, cog_type: int, kind: String) -> String:
 
 static func _refused(result: String) -> bool:
 	return result.begins_with("Stand") or result.begins_with("This street") or result.begins_with("There is") or result.begins_with("This cog") or result.begins_with("Unknown") or result.begins_with("Name a") or result.begins_with("Can't") or result.begins_with("A v2") or result.begins_with("A waiter") or result.begins_with("Only Bossbots")
-
-
-static func attach(page: Control) -> void:
-	if page == null or page.get_node_or_null("BossRewardRow") != null:
-		return
-	var row := HBoxContainer.new()
-	row.name = "BossRewardRow"
-	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	var unite := Button.new()
-	unite.name = "UseUnite"
-	unite.pressed.connect(func() -> void:
-		_toast(page, use_unite())
-		_refresh_row(page)
-	)
-	row.add_child(unite)
-	var summon := Button.new()
-	summon.name = "UseSummon"
-	summon.pressed.connect(func() -> void:
-		_toast(page, use_summon())
-		_refresh_row(page)
-	)
-	row.add_child(summon)
-	page.add_child(row)
-	_refresh_row(page)
-
-
-static func place(page: Control, page_size: Vector2) -> void:
-	var row := page.get_node_or_null("BossRewardRow") as Control
-	if row == null:
-		return
-	row.position = Vector2(8.0, page_size.y - 36.0)
-	_refresh_row(page)
-
-
-static func _refresh_row(page: Control) -> void:
-	var unite := page.get_node_or_null("BossRewardRow/UseUnite") as Button
-	var summon := page.get_node_or_null("BossRewardRow/UseSummon") as Button
-	if unite != null:
-		unite.text = "Unite (%d)" % unite_count()
-		unite.disabled = unite_count() <= 0
-	if summon != null:
-		summon.text = "Summon (%d)" % summon_count()
-		summon.disabled = summon_count() <= 0
-
-
-static func _toast(page: Control, text: String) -> void:
-	var note := page.get_node_or_null("BossRewardNote") as Label
-	if note == null:
-		note = Label.new()
-		note.name = "BossRewardNote"
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.size = Vector2(280, 64)
-		page.add_child(note)
-	note.position = Vector2(8, page.size.y - 100)
-	note.text = text
 
 
 static func _apply_unite(menu: int, item: int) -> String:

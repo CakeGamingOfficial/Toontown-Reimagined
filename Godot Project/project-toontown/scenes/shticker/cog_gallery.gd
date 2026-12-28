@@ -1,62 +1,33 @@
 class_name CogGallery
 extends Control
 
-## SuitPage. Four departments, eight cogs each, in suitHeadTypes order.
-## Protobots are the fifth row, so every row is a little shorter than the original.
-## A defeat fills in the head, the name, and "n of quota". The first quota
-## turns the card olive, and the second turns it gold. The department icon is
-## the radar button. It wakes once every cog in that department has reached
-## the first quota, and the building count wakes at the second. The leaked
-## CogPageManagerAI.toonKilledCogs is a stub, so the unlock follows those
-## gallery tiers. A click counts the street the toon is standing on.
-## A summons button sits on a cog you have already met when you hold a
-## summons for that cog. The scroll icon is not in the exported book gui,
-## so the button is the original OK button and its "Summon" hover.
+## SuitPage. Five departments, eight cogs each, in suitHeadTypes order. The first tab shows
+## all forty, and each department has a tab with bigger cards and facts about one cog.
+## A defeat fills in the head, the name, and "n of quota". The first quota turns the card
+## olive and gives it a star, and the second turns it gold with two. The radar wakes once
+## every cog in that department has reached the first quota, and the building count wakes
+## at the second. The leaked CogPageManagerAI.toonKilledCogs is a stub, so the unlock
+## follows those gallery tiers. A click counts the street the toon is standing on.
+## A summons mark sits on a cog you have already met when you hold a summons for it.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SAVE := "user://cog_gallery.json"
-const _GUI := "res://assets/gui/shticker/gallery/"
-const _FRAME := preload("res://assets/gui/shticker/gallery/frame.png")
-const _CARD := preload("res://assets/gui/shticker/gallery/card.png")
-const _ICONS: Array[Texture2D] = [
-	preload("res://assets/gui/shticker/gallery/corp_icon.png"),
-	preload("res://assets/gui/shticker/gallery/legal_icon.png"),
-	preload("res://assets/gui/shticker/gallery/money_icon.png"),
-	preload("res://assets/gui/shticker/gallery/sales_icon.png"),
-	preload("res://assets/gui/cogs/ProtoIcon.png"),
-]
-const _PROTO := 4
-## Five rows on a board stretched down to the foot of the page.
-const _ROW_FIT := 0.89
-const _ROW_TOP := 0.461
-const _ROW_STEP := 0.254
-## The leaked page has a silhouette for each of its own 32 heads.
-const _SHADOWS := 32
-const _PLATE := preload("res://assets/gui/friends/avatar_panel.png")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _SUMMON_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
-const _SUMMON_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
-const _SUMMON_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
-const _QUIT_UP := preload("res://assets/toons/gui/QuitBtn_UP.png")
-const _QUIT_DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
-const _QUIT_HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
-const _CLOSE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
-const _CLOSE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
-const _CLOSE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _RULES := preload("res://scenes/cogs/cog_rules.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
+const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s", "p"]
+const _DEPT_NAMES: PackedStringArray = ["Bossbots", "Lawbots", "Cashbots", "Sellbots", "Protobots"]
+const _DEPT_ONE: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
+const _ALL_TINT := Color(0.62, 0.45, 0.36)
+const _OLIVE := Color(0.62, 0.72, 0.3)
+const _SILVER := Color(0.82, 0.86, 0.92)
+## The tab that shows all forty cogs.
+const _ALL := -1
 ## SuitPage.RADAR_DELAY. Each cog in the row appears 0.2 seconds after the last.
 const _RADAR_DELAY := 0.2
-
-# SuitPage.makePanels. The board is wide enough for the dept icons on the left
-# and the last card on the right. The frame sits inside that board.
-const _X0 := -0.90
-const _Z1 := 0.725
-const _BOARD := Vector2(1.80, 1.35)
-# card geom is 0.334 by 0.48, then the panel scale of 0.6.
-const _CARD_SIZE := Vector2(0.2004, 0.288)
-const _CARD_HALF := Vector2(0.1002, 0.144)
 
 const _CODES: PackedStringArray = [
 	"f", "p", "ym", "mm", "ds", "hh", "cr", "tbc",
@@ -65,97 +36,217 @@ const _CODES: PackedStringArray = [
 	"cc", "tm", "nd", "gh", "ms", "tf", "m", "mh",
 	"rd", "td", "lr", "bt", "te", "ts", "tk", "cl",
 ]
-# \n is the original \x03 break in the suit name.
 const _NAMES: PackedStringArray = [
-	"Flunky", "Pencil Pusher", "Yesman", "Micro\nmanager",
+	"Flunky", "Pencil Pusher", "Yesman", "Micromanager",
 	"Downsizer", "Head Hunter", "Corporate Raider", "The Big Cheese",
-	"Bottom Feeder", "Blood\nsucker", "Double Talker", "Ambulance Chaser",
+	"Bottom Feeder", "Bloodsucker", "Double Talker", "Ambulance Chaser",
 	"Back Stabber", "Spin Doctor", "Legal Eagle", "Big Wig",
 	"Short Change", "Penny Pincher", "Tightwad", "Bean Counter",
 	"Number Cruncher", "Money Bags", "Loan Shark", "Robber Baron",
-	"Cold Caller", "Tele\nmarketer", "Name Dropper", "Glad Hander",
+	"Cold Caller", "Telemarketer", "Name Dropper", "Glad Hander",
 	"Mover & Shaker", "Two-Face", "The Mingler", "Mr. Hollywood",
 	"Rough Draft", "Test Dummy", "Lab Rat", "Beta Tester",
 	"Trial and Error", "Test Subject", "Think Tank", "Classified",
 ]
 const _QUOTA_0: PackedInt32Array = [30, 25, 20, 15, 10, 5, 2, 1]
 const _QUOTA_1: PackedInt32Array = [45, 40, 35, 30, 25, 20, 15, 10]
-const _PANEL: Array[Color] = [
-	Color(0.8, 0.78, 0.77),
-	Color(0.75, 0.78, 0.8),
-	Color(0.75, 0.82, 0.79),
-	Color(0.825, 0.76, 0.77),
-	Color(0.79, 0.8, 0.82),
-]
-const _PANEL_1: Array[Color] = [
-	Color(0.7, 0.725, 0.545),
-	Color(0.625, 0.725, 0.65),
-	Color(0.6, 0.75, 0.525),
-	Color(0.675, 0.675, 0.55),
-	Color(0.65, 0.72, 0.6),
-]
-const _PANEL_2: Array[Color] = [
-	Color(0.9, 0.725, 0.32),
-	Color(0.825, 0.725, 0.45),
-	Color(0.8, 0.75, 0.325),
-	Color(0.875, 0.675, 0.35),
-	Color(0.85, 0.74, 0.4),
-]
-# Tight bounds of shadow1..shadow32, then SuitPage.SHADOW_SCALE_POS (scale, x, z).
-const _SHADOW_SIZE: PackedFloat32Array = [
-	0.2417, 0.2333, 0.1458, 0.3250, 0.2875, 0.2708, 0.2958, 0.3042,
-	0.2167, 0.3375, 0.3208, 0.3125, 0.3333, 0.3208, 0.3000, 0.3833,
-	0.2458, 0.2250, 0.1542, 0.3000, 0.2583, 0.3042, 0.1542, 0.3208,
-	0.1750, 0.3375, 0.2458, 0.3500, 0.3125, 0.3208, 0.3708, 0.3958,
-	0.2167, 0.2583, 0.1583, 0.2833, 0.2833, 0.2583, 0.1667, 0.3250,
-	0.3042, 0.3292, 0.3208, 0.2625, 0.2458, 0.3708, 0.3750, 0.3667,
-	0.2167, 0.2542, 0.2125, 0.3042, 0.2333, 0.2875, 0.2917, 0.2375,
-	0.1625, 0.3250, 0.2875, 0.3500, 0.2875, 0.3458, 0.3750, 0.3625,
-]
-const _SHADOW_PLACE: PackedFloat32Array = [
-	1.225, 0.0, -0.03, 0.9, 0.0, 0.0, 1.125, 0.0, -0.015, 1.0, 0.0, -0.02,
-	1.0, -0.02, -0.01, 1.05, 0.0, -0.0425, 1.0, 0.0, -0.05, 0.9, -0.0225, -0.025,
-	1.25, 0.0, -0.03, 1.0, 0.0, -0.01, 1.0, 0.005, -0.01, 1.0, 0.0, -0.01,
-	0.9, 0.005, -0.01, 0.95, 0.0, -0.01, 1.125, 0.005, -0.035, 0.85, -0.005, -0.035,
-	1.2, 0.0, -0.01, 1.05, 0.0, 0.0, 1.1, 0.0, -0.04, 1.0, 0.0, 0.0,
-	0.95, 0.0175, -0.015, 1.0, 0.0, -0.06, 0.95, 0.02, -0.0175, 0.9, 0.0, -0.03,
-	1.15, 0.0, -0.01, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.1, 0.0, -0.04,
-	0.93, 0.005, -0.01, 0.95, 0.005, -0.01, 1.0, 0.0, -0.02, 0.9, 0.0025, -0.03,
-]
-# corp, legal, money, sales vertex bounds on the unscaled frame.
-const _ICON_BOX: PackedFloat32Array = [
-	-19.74, 6.31, -15.94, 11.72,
-	-19.74, -0.19, -15.94, 5.22,
-	-19.74, -6.69, -15.94, -1.28,
-	-19.74, -13.19, -15.94, -7.78,
-	-19.74, 6.31, -15.94, 11.72,
-]
 
-var _board_pos := Vector2.ZERO
-var _board_size := Vector2.ZERO
-var _frame: TextureRect
-var _plate: Label
-var _cards: Array[TextureRect] = []
-var _names: Array[Label] = []
-var _mysteries: Array[Label] = []
-var _quotas: Array[Label] = []
-var _shadows: Array[TextureRect] = []
-var _heads: Array[TextureRect] = []
-var _dept_icons: Array[TextureButton] = []
-var _radar_labels: Array[Label] = []
-var _summon_buttons: Array[TextureButton] = []
-var _summon_hints: Array[Label] = []
+# The page opens on the tab it was left on.
+static var _tab := _ALL
+
+var _page := Vector2.ZERO
+var _px := 14
+var _chosen: Array[int] = [0, 8, 16, 24, 32]
+var _tabs: Array[Control] = []
+var _back := Control.new()
+var _cards: Array[CogCard] = []
+var _facts := Facts.new()
+var _foot := Foot.new()
+var _radar := _FORM.Push.new("Cog Radar", _FORM.GREEN)
+var _summon := _FORM.Push.new("Summon", _FORM.RED)
+var _defeats: Dictionary = {}
+var _heads: Dictionary = {}
+var _waiting: Array[int] = []
 var _summon_dialog: Control
 var _summon_index := -1
-var _building_plates: Array[TextureRect] = []
-var _building_tags: Array[Label] = []
 var _radar_on: Array[bool] = [false, false, false, false, false]
 var _scanning: Array[bool] = [false, false, false, false, false]
 var _cog_ready: Array[bool] = [false, false, false, false, false]
 var _bldg_ready: Array[bool] = [false, false, false, false, false]
 var _scan_id: Array[int] = [0, 0, 0, 0, 0]
-var _building_count: Array[int] = [0, 0, 0, 0, 0]
-var _mounted: Array[bool] = []
+var _building_count: Array[int] = [-1, -1, -1, -1, -1]
+
+
+static func _star(on: CanvasItem, hub: Vector2, by: float, tint: Color) -> void:
+	var points := PackedVector2Array()
+	for step: int in 10:
+		points.append(hub + Vector2.UP.rotated(float(step) * PI / 5.0) * (by if step % 2 == 0 else by * 0.48))
+	on.draw_colored_polygon(points, tint)
+	points.append(points[0])
+	on.draw_polyline(points, _FORM.INK, maxf(by * 0.16, 1.0), true)
+
+
+## 0 before the first quota, 1 after it, and 2 after the second.
+static func _tier(index: int, count: int) -> int:
+	if count >= _QUOTA_1[index % 8]:
+		return 2
+	return 1 if count >= _QUOTA_0[index % 8] else 0
+
+
+static func _goal(index: int, count: int) -> int:
+	return _QUOTA_0[index % 8] if _tier(index, count) == 0 else _QUOTA_1[index % 8]
+
+
+## One cog. A small one is a picture and a count, and a big one has a bar too.
+class CogCard extends _FORM.Press:
+	var index := 0
+	var count := 0
+	var head: Texture2D
+	var held := false
+	var big := false
+	var chosen := false
+	## How many are on this street, or -1 while the radar is off.
+	var present := -1
+
+	func _draw() -> void:
+		if size.y < 8.0:
+			return
+		var seen := count > 0
+		var tier := CogGallery._tier(index, count)
+		var edge := tint
+		if tier == 2:
+			edge = _ART.GOLD
+		elif tier == 1:
+			edge = _OLIVE
+		elif not seen:
+			edge = tint.lerp(_FORM.GREY, 0.6)
+		var area := Rect2(1.5, 1.5, size.x - 3.0, size.y - 4.5)
+		var bend := minf(size.y * 0.14, 12.0)
+		_ART.blob(self, Rect2(area.position + Vector2(0.0, 2.5), area.size), bend, edge.darkened(0.5), edge.darkened(0.5))
+		var low := edge.lightened(0.35 if seen else 0.62)
+		_ART.shape(self, area, bend, low.lightened(0.6), _FORM.YELLOW.lightened(0.5) if lit() else low, edge.darkened(0.4), 1.8)
+		if chosen:
+			_ART.shape(self, area.grow(-2.0), bend, Color.TRANSPARENT, Color.TRANSPARENT, _FORM.YELLOW, 3.0)
+		var face := ToonGui.suit_font()
+		var middle := size.x * 0.5
+		var room := area.size.x - 8.0
+		var letters := px if big else int(px * 0.78)
+		if not seen:
+			_ART.write(self, "???", Vector2(middle, size.y * 0.14), letters, room, Color(_FORM.INK, 0.7), Color.TRANSPARENT, 0, 0.5, face)
+			_ART.write(self, "?", Vector2(middle, size.y * 0.56), int(size.y * 0.46), room, edge.lightened(0.1), edge.darkened(0.35), int(size.y * 0.07))
+			return
+		var side := size.y * (0.53 if big else 0.54)
+		var hub := Vector2(middle, size.y * (0.46 if big else 0.5))
+		if head != null:
+			draw_texture_rect(head, Rect2(hub - Vector2.ONE * side * 0.5 + Vector2(side * 0.04, side * 0.04), Vector2.ONE * side), false, Color(0.0, 0.0, 0.0, 0.3))
+			draw_texture_rect(head, Rect2(hub - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)
+		_ART.write(self, _NAMES[index], Vector2(middle, size.y * (0.11 if big else 0.13)), letters, room, _FORM.INK, Color.TRANSPARENT, 0, 0.5, face)
+		var star := size.y * (0.075 if big else 0.1)
+		for at: int in tier:
+			CogGallery._star(self, Vector2(area.position.x + star * 1.7, size.y * (0.3 + 0.2 * float(at))), star, _SILVER if at == 0 else _ART.GOLD)
+		if held:
+			var mark := Vector2(area.end.x - star * 1.9, size.y * 0.32)
+			draw_circle(mark, star * 1.35, _FORM.INK, true, -1.0, true)
+			draw_circle(mark, star * 1.1, _FORM.RED, true, -1.0, true)
+			_ART.write(self, "!", mark, int(star * 1.9), star * 2.0, Color.WHITE)
+		var words := "%d of %d" % [count, CogGallery._goal(index, count)]
+		var ink := _FORM.INK
+		if present >= 0:
+			words = "%d present" % present
+			ink = _FORM.RED.darkened(0.35)
+		if big:
+			var tube := Rect2(area.position.x + 9.0, size.y * 0.77, area.size.x - 18.0, size.y * 0.055)
+			_ART.bar(self, tube, float(count) / float(CogGallery._goal(index, count)), 0.0, _FORM.GREEN if tier < 2 else _ART.GOLD)
+		_ART.write(self, words, Vector2(middle, size.y * 0.89), letters, room, ink, Color.TRANSPARENT, 0, 0.5, face)
+
+
+## What the toon knows about the chosen cog.
+class Facts extends Control:
+	var index := 0
+	var count := 0
+	var head: Texture2D
+	var tint := _ALL_TINT
+	var px := 14
+	var foot := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if size.y < 8.0:
+			return
+		_ART.card(self, Rect2(Vector2.ZERO, size - Vector2(3.0, 5.0)), 14.0, tint, 4.0)
+		var middle := size.x * 0.5
+		var room := size.x - 22.0
+		var by := size.y * 0.15
+		var seen := count > 0
+		@warning_ignore("integer_division")
+		var dept := index / 8
+		_ART.medal(self, Vector2(middle, by + 12.0), by, tint, head if seen else null, 0.1)
+		if not seen:
+			_ART.write(self, "?", Vector2(middle, by + 12.0), int(by * 1.2), room, Color.WHITE, _FORM.INK, int(by * 0.16))
+		var y := by * 2.0 + 12.0 + px * 1.1
+		_ART.fit(self, _NAMES[index] if seen else "???", Vector2(middle, y), int(px * 1.35), room, _FORM.INK)
+		y += px * 1.35
+		if not seen:
+			_ART.fit(self, "Mystery %s" % _DEPT_ONE[dept], Vector2(middle, y), px, room, Color(_FORM.INK, 0.75))
+			y += px * 2.4
+			for line: String in ["Defeat this Cog once", "to find out who it is,", "how strong it is and", "how it attacks."]:
+				_ART.fit(self, line, Vector2(middle, y), px, room, _FORM.INK)
+				y += px * 1.4
+			return
+		var table := _RULES.attack_table(_CODES[index])
+		var least := int(table.get("base", index % 8)) + 1
+		_ART.fit(self, "%s, Levels %d to %d" % [_DEPT_ONE[dept], least, least + 4], Vector2(middle, y), px, room, _FORM.INK)
+		y += px * 1.3
+		_ART.fit(self, "%d to %d health" % [Cog.hp_for_level(least), Cog.hp_for_level(least + 4)], Vector2(middle, y), px, room, _FORM.INK)
+		y += px * 1.35
+		var tier := CogGallery._tier(index, count)
+		var goal := CogGallery._goal(index, count)
+		_ART.bar(self, Rect2(16.0, y - px * 0.3, size.x - 34.0, px * 0.6), float(count) / float(goal), 0.0, _FORM.GREEN if tier < 2 else _ART.GOLD)
+		y += px * 1.35
+		var words := "Both stars earned!"
+		if tier < 2:
+			words = "%d more for %s star" % [goal - count, "a" if tier == 0 else "a second"]
+		_ART.fit(self, words, Vector2(middle, y), px, room, _FORM.GREEN.darkened(0.45))
+		y += px * 1.7
+		var attacks: Array = table.get("attacks", [])
+		_ART.fit(self, "Attacks", Vector2(13.0, y), px, room * 0.6, tint.darkened(0.4), 0.0)
+		_ART.fit(self, "Damage", Vector2(size.x - 15.0, y), px, room * 0.4, tint.darkened(0.4), 1.0)
+		y += px * 0.75
+		draw_line(Vector2(12.0, y), Vector2(size.x - 14.0, y), Color(tint, 0.6), 2.0, true)
+		y += px * 0.75
+		var step := minf(px * 1.3, (size.y - 10.0 - foot - y) / maxf(float(attacks.size()), 1.0))
+		var letters := mini(int(px * 0.92), int(step))
+		for item: Variant in attacks:
+			if not (item is Dictionary):
+				continue
+			var hits: Array = (item as Dictionary).get("hp", [])
+			var reach := ""
+			if not hits.is_empty():
+				reach = "%d" % int(hits.min()) if int(hits.min()) == int(hits.max()) else "%d to %d" % [int(hits.min()), int(hits.max())]
+			_ART.fit(self, String((item as Dictionary).get("name", "")).trim_suffix("!"), Vector2(13.0, y), letters, room * 0.68, _FORM.INK, 0.0)
+			_ART.fit(self, reach, Vector2(size.x - 15.0, y), letters, room * 0.32, _FORM.INK, 1.0)
+			y += step
+
+
+## The line under the cards: how the collection is going, and what the radar found.
+class Foot extends Control:
+	var words := ""
+	var note := ""
+	var full := 0.0
+	var tint := _ALL_TINT
+	var px := 14
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if size.y < 8.0:
+			return
+		_ART.fit(self, words, Vector2(4.0, size.y * 0.24), px, size.x - 8.0, _FORM.INK, 0.0)
+		_ART.bar(self, Rect2(6.0, size.y * 0.49, size.x - 12.0, size.y * 0.13), full, 0.0, tint)
+		_ART.fit(self, note, Vector2(4.0, size.y * 0.84), int(px * 0.92), size.x - 8.0, Color(_FORM.INK, 0.8), 0.0)
 
 
 static func note(cog: String) -> void:
@@ -180,137 +271,124 @@ func _init() -> void:
 	name = "Cogs"
 	visible = false
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_frame = TextureRect.new()
-	_frame.texture = _FRAME
-	_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	_frame.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_frame)
+	var title := Label.new()
+	title.name = "Title"
+	title.text = "Cog Gallery"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(title)
+	for dept in range(_ALL, _DEPTS.size()):
+		var tab := _FORM.Tab.new("All Cogs" if dept == _ALL else _DEPT_NAMES[dept], _tint_of(dept))
+		tab.picture = _FORM.icon("cogs") if dept == _ALL else _PARTS.DEPT_ICONS[_DEPTS[dept]]
+		tab.pressed.connect(_open_tab.bind(dept))
+		add_child(tab)
+		_tabs.append(tab)
+	_back.mouse_filter = MOUSE_FILTER_IGNORE
+	_back.draw.connect(_draw_back)
+	add_child(_back)
 	for index in _CODES.size():
-		var card := TextureRect.new()
-		card.texture = _CARD
-		card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		card.stretch_mode = TextureRect.STRETCH_SCALE
-		card.mouse_filter = MOUSE_FILTER_IGNORE
+		var card := CogCard.new()
+		card.index = index
+		card.recolor(_tint_of(int(index / 8.0)))
+		card.pressed.connect(_choose.bind(index))
 		add_child(card)
-		var shadow := TextureRect.new()
-		if index < _SHADOWS:
-			shadow.texture = load(_GUI + "shadow_%d.png" % (index + 1))
-		else:
-			# _mount_head gives it the head itself, drawn black.
-			shadow.modulate = Color(0, 0, 0, 0.45)
-		shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		shadow.stretch_mode = TextureRect.STRETCH_SCALE
-		shadow.mouse_filter = MOUSE_FILTER_IGNORE
-		shadow.visible = false
-		card.add_child(shadow)
-		var head := TextureRect.new()
-		head.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		head.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		head.mouse_filter = MOUSE_FILTER_IGNORE
-		head.visible = false
-		card.add_child(head)
-		var cog_name := _suit_label(_NAMES[index])
-		card.add_child(cog_name)
-		var quota := _suit_label("")
-		quota.visible = false
-		card.add_child(quota)
-		var radar := _suit_label("")
-		radar.visible = false
-		card.add_child(radar)
-		var summon := TextureButton.new()
-		summon.texture_normal = _SUMMON_UP
-		summon.texture_pressed = _SUMMON_DOWN
-		summon.texture_hover = _SUMMON_HOVER
-		summon.ignore_texture_size = true
-		summon.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		summon.focus_mode = Control.FOCUS_NONE
-		summon.mouse_filter = MOUSE_FILTER_STOP
-		summon.visible = false
-		summon.z_index = 3
-		ToonGui.button_sounds(summon)
-		summon.mouse_entered.connect(_hover_summon.bind(index, true))
-		summon.mouse_exited.connect(_hover_summon.bind(index, false))
-		summon.pressed.connect(_open_summon.bind(index))
-		card.add_child(summon)
-		var hint := _suit_label("Summon")
-		hint.visible = false
-		hint.mouse_filter = MOUSE_FILTER_IGNORE
-		hint.z_index = 4
-		card.add_child(hint)
-		# SuitPageMystery uses the panel text. Its baseline is the card's text_pos, not the name box.
-		var mystery := _suit_label("???")
-		mystery.autowrap_mode = TextServer.AUTOWRAP_OFF
-		mystery.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		card.add_child(mystery)
 		_cards.append(card)
-		_shadows.append(shadow)
-		_heads.append(head)
-		_names.append(cog_name)
-		_mysteries.append(mystery)
-		_quotas.append(quota)
-		_radar_labels.append(radar)
-		_summon_buttons.append(summon)
-		_summon_hints.append(hint)
-		_mounted.append(false)
-	for icon_index in _ICONS.size():
-		var icon := TextureButton.new()
-		icon.texture_normal = _ICONS[icon_index]
-		icon.texture_hover = _ICONS[icon_index]
-		icon.texture_pressed = _ICONS[icon_index]
-		icon.ignore_texture_size = true
-		# The Protobot badge is round, and the other icons are drawn to be stretched.
-		icon.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED if icon_index == _PROTO else TextureButton.STRETCH_SCALE
-		icon.focus_mode = Control.FOCUS_NONE
-		icon.mouse_filter = MOUSE_FILTER_IGNORE
-		icon.mouse_entered.connect(_hover_icon.bind(icon_index, true))
-		icon.mouse_exited.connect(_hover_icon.bind(icon_index, false))
-		icon.pressed.connect(_toggle_radar.bind(icon_index))
-		add_child(icon)
-		_dept_icons.append(icon)
-		var plate := TextureRect.new()
-		plate.texture = _PLATE
-		plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		plate.stretch_mode = TextureRect.STRETCH_SCALE
-		plate.mouse_filter = MOUSE_FILTER_IGNORE
-		plate.visible = false
-		plate.pivot_offset = plate.size * 0.5
-		add_child(plate)
-		var tag := _suit_label("0 buildings")
-		tag.visible = false
-		tag.add_theme_color_override("font_color", Color(1, 0, 0, 1))
-		add_child(tag)
-		_building_plates.append(plate)
-		_building_tags.append(tag)
-	_plate = Label.new()
-	_plate.text = "Cog Gallery"
-	_plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_plate.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_plate)
+	add_child(_facts)
+	add_child(_foot)
+	_radar.pressed.connect(func() -> void: _toggle_radar(_tab))
+	add_child(_radar)
+	_summon.tooltip_text = "Use a Cog Summons on this Cog."
+	_summon.pressed.connect(func() -> void: _open_summon(_chosen[_tab]))
+	add_child(_summon)
+
+
+static func _tint_of(dept: int) -> Color:
+	return _ALL_TINT if dept == _ALL else _PARTS.DEPT_TINTS[_DEPTS[dept]]
 
 
 func layout(page_size: Vector2) -> void:
-	var board_w := page_size.x
-	var board_h := board_w * _BOARD.y / _BOARD.x
-	if board_h > page_size.y:
-		board_h = page_size.y
-		board_w = board_h * _BOARD.x / _BOARD.y
-	_board_size = Vector2(board_w, board_h)
-	_board_pos = Vector2((page_size.x - board_w) * 0.5, (page_size.y - board_h) * 0.5)
-	_frame.position = _point(-0.675, 0.725)
-	_frame.size = _span(1.35, 1.44)
-	# The name plate is the clipboard tab on suitpage_frame, pixels 71..194 by 2..20.
-	_plate.position = _frame.position + Vector2(71.0, 2.0) / 256.0 * _frame.size
-	_plate.size = Vector2(123.0, 18.0) / 256.0 * _frame.size
-	ToonGui.style_label(_plate, Color(0.1, 0.1, 0.1), maxi(int(_plate.size.y * 0.62), 10), Color(0, 0, 0, 0), 0)
-	for index in _cards.size():
-		_layout_card(index)
-	for icon_index in _dept_icons.size():
-		var box := _icon_rect(icon_index)
-		_dept_icons[icon_index].position = box.position
-		_dept_icons[icon_index].size = box.size
-		_layout_building(icon_index)
+	_page = page_size
+	_px = maxi(int(page_size.y * 0.029), 11)
+	_place()
+
+
+func _place() -> void:
+	if _page.y < 2.0:
+		return
+	var tint := _tint_of(_tab)
+	theme = _FORM.dress(tint, _px)
+	var edge := _page.x * 0.018
+	var wide := _page.x - edge * 2.0
+	var tab_y := _page.y * 0.105
+	var tab_h := _page.y * 0.118
+	var gap := wide * 0.01
+	var tab_w := (wide - gap * float(_tabs.size() + 1)) / float(_tabs.size())
+	for at in _tabs.size():
+		var tab := _tabs[at] as _FORM.Tab
+		tab.put(Rect2(edge + gap + float(at) * (tab_w + gap), tab_y, tab_w, tab_h), _px)
+		tab.choose(at - 1 == _tab)
+	_back.position = Vector2(edge, tab_y + tab_h - 3.0)
+	_back.size = Vector2(wide, _page.y * 0.985 - _back.position.y)
+	_back.queue_redraw()
+	var room := Rect2(_back.position + Vector2.ONE * 12.0, _back.size - Vector2.ONE * 24.0)
+	var foot_h := _page.y * 0.1
+	_foot.px = _px
+	_foot.tint = _FORM.GREEN if _tab == _ALL else tint
+	_facts.visible = _tab != _ALL
+	_radar.visible = _tab != _ALL
+	if _tab == _ALL:
+		var cell := Vector2(room.size.x / 8.0, (room.size.y - foot_h) / 5.0)
+		for index in _cards.size():
+			var spot := Vector2(float(index % 8), floorf(index / 8.0))
+			_seat(index, Rect2(room.position + spot * cell, cell - Vector2(4.0, 4.0)), false)
+	else:
+		var left := room.size.x * 0.665
+		var cell := Vector2(left / 4.0, (room.size.y - foot_h) / 2.0)
+		for index in _cards.size():
+			_cards[index].visible = int(index / 8.0) == _tab
+			if _cards[index].visible:
+				var spot := Vector2(float(index % 4), floorf((index % 8) / 4.0))
+				_seat(index, Rect2(room.position + spot * cell, cell - Vector2(6.0, 6.0)), true)
+		var button_h := _page.y * 0.07
+		_facts.position = room.position + Vector2(left + 2.0, 0.0)
+		_facts.size = Vector2(room.size.x - left - 2.0, room.size.y)
+		_facts.px = _px
+		_summon.put(Rect2(_facts.position + Vector2(14.0, _facts.size.y - button_h - 14.0), Vector2(_facts.size.x - 30.0, button_h)), _px)
+		_radar.put(Rect2(room.position.x + left * 0.7, room.end.y - foot_h * 0.84, left * 0.29, button_h), _px)
+	_foot.position = Vector2(room.position.x, room.end.y - foot_h + 4.0)
+	_foot.size = Vector2(room.size.x if _tab == _ALL else room.size.x * 0.665 * 0.68, foot_h - 4.0)
+	_show()
+	_layout_summon()
+
+
+func _seat(index: int, area: Rect2, big: bool) -> void:
+	_cards[index].visible = true
+	_cards[index].big = big
+	_cards[index].put(area, _px)
+
+
+func _draw_back() -> void:
+	var tint := _tint_of(_tab)
+	var area := Rect2(Vector2.ZERO, _back.size)
+	_ART.shape(_back, area.grow(-1.5), 14.0, tint.lightened(0.3), tint.darkened(0.05), _FORM.INK, 2.4)
+	_ART.shape(_back, area.grow(-6.0), 10.0, Color.WHITE, _ART.PAPER.lerp(tint, 0.1))
+
+
+func _open_tab(dept: int) -> void:
+	if _tab == dept:
+		return
+	_tab = dept
+	_place()
+
+
+## A small card opens its department's tab at that cog.
+func _choose(index: int) -> void:
+	var dept := int(index / 8.0)
+	_chosen[dept] = index
+	if _tab != dept:
+		_open_tab(dept)
+	else:
+		_show()
 
 
 func refresh() -> void:
@@ -325,41 +403,103 @@ func _notification(what: int) -> void:
 		return
 	_close_summon()
 	_cancel_radar()
-	_apply_counts()
+
+
+func _process(_delta: float) -> void:
+	# One head a frame, so opening the page does not stop the game.
+	if _waiting.is_empty() or not is_visible_in_tree():
+		return
+	var index: int = _waiting.pop_front()
+	_cards[index].head = _mount_head(index)
+	_cards[index].queue_redraw()
+	if _tab != _ALL and _chosen[_tab] == index:
+		_show()
 
 
 func _apply_counts() -> void:
-	var counts := _counts()
+	_defeats = _counts()
 	for dept in _DEPTS.size():
-		var cog_ready := true
-		var bldg_ready := true
-		for col in 8:
-			var have := int(counts.get(_CODES[dept * 8 + col], 0))
-			if have < _QUOTA_0[col]:
-				cog_ready = false
-			if have < _QUOTA_1[col]:
-				bldg_ready = false
-		_cog_ready[dept] = cog_ready
-		_bldg_ready[dept] = bldg_ready
-		_arm_icon(dept)
+		_cog_ready[dept] = _stars(dept, 1) == 8
+		_bldg_ready[dept] = _stars(dept, 2) == 8
+	_waiting.clear()
 	for index in _CODES.size():
-		_paint(index, int(counts.get(_CODES[index], 0)))
+		var card := _cards[index]
+		card.count = int(_defeats.get(_CODES[index], 0))
+		card.held = card.count > 0 and _holds(index)
+		if card.count > 0 and card.head == null:
+			_waiting.append(index)
+	_show()
 
 
-func _layout_building(dept: int) -> void:
-	# The button origin is (-0.2, 0.05). The label sits 0.225 to the right.
-	var origin := _point(0.025, _row_z(dept) - 0.03)
-	var plate := _building_plates[dept]
-	plate.size = _span(0.05, 0.1)
-	plate.pivot_offset = plate.size * 0.5
-	plate.rotation_degrees = 90.0
-	plate.position = origin + Vector2(0.0, _span(0.0, 0.015).y) - plate.size * 0.5
-	var tag := _building_tags[dept]
-	var px := maxi(int(_span(0.05, 0.05).y), 8)
-	_style_suit(tag, px)
-	tag.add_theme_color_override("font_color", Color(1, 0, 0, 1))
-	tag.size = _span(0.34, 0.06)
-	tag.position = origin - tag.size * 0.5
+func _holds(index: int) -> bool:
+	var dept := int(index / 8.0)
+	for kind: String in ["single", "building", "invasion"]:
+		if _REWARDS.has_summon(dept, index % 8, kind):
+			return true
+	return false
+
+
+## How many cogs have at least this many stars. Every one counts for `_ALL`.
+func _stars(dept: int, least: int) -> int:
+	var total := 0
+	for index in _CODES.size():
+		if dept != _ALL and int(index / 8.0) != dept:
+			continue
+		if _tier(index, int(_defeats.get(_CODES[index], 0))) >= least:
+			total += 1
+	return total
+
+
+func _met(dept: int) -> int:
+	var total := 0
+	for index in _CODES.size():
+		if (dept == _ALL or int(index / 8.0) == dept) and int(_defeats.get(_CODES[index], 0)) > 0:
+			total += 1
+	return total
+
+
+## Puts the newest numbers on the tab that is open.
+func _show() -> void:
+	for index in _cards.size():
+		_cards[index].chosen = _tab != _ALL and _chosen[_tab] == index
+		_cards[index].tooltip_text = _NAMES[index] if _tab == _ALL and _cards[index].count > 0 else ""
+		_cards[index].queue_redraw()
+	var many := _CODES.size() if _tab == _ALL else 8
+	var stars := _stars(_tab, 1) + _stars(_tab, 2)
+	_foot.words = "Met %d of %d      Stars %d of %d" % [_met(_tab), many, stars, many * 2]
+	_foot.full = float(_met(_tab) + stars) / float(many * 3)
+	if _tab == _ALL:
+		var beaten := 0
+		for code in _CODES:
+			beaten += int(_defeats.get(code, 0))
+		_foot.note = "%s defeated. Click a Cog to learn more about it." % ("1 Cog" if beaten == 1 else "%d Cogs" % beaten)
+		_summon.visible = false
+	else:
+		var card := _cards[_chosen[_tab]]
+		_facts.index = card.index
+		_facts.count = card.count
+		_facts.head = card.head
+		_facts.tint = _tint_of(_tab)
+		_summon.visible = card.held
+		_facts.foot = _summon.size.y + 10.0 if card.held else 0.0
+		_facts.queue_redraw()
+		_foot.note = _radar_note(_tab)
+		_radar.disabled = not _cog_ready[_tab] or _scanning[_tab]
+		_radar.say("Scanning..." if _scanning[_tab] else ("Radar Off" if _radar_on[_tab] else "Cog Radar"))
+		_radar.recolor(_FORM.RED if _radar_on[_tab] else _FORM.GREEN)
+		_radar.tooltip_text = "Counts the %s on this street." % _DEPT_NAMES[_tab] if _cog_ready[_tab] else "Earn a star on every %s to wake the radar." % _DEPT_ONE[_tab]
+		_radar.queue_redraw()
+	_foot.queue_redraw()
+
+
+func _radar_note(dept: int) -> String:
+	if not _cog_ready[dept]:
+		return "Radar wakes when all 8 have a star."
+	if _building_count[dept] >= 0:
+		return "%d %s on this street." % [_building_count[dept], "building" if _building_count[dept] == 1 else "buildings"]
+	if not _bldg_ready[dept]:
+		return "Earn every second star to count buildings."
+	return "The radar counts Cogs and buildings."
 
 
 func _toggle_radar(dept: int) -> void:
@@ -369,44 +509,35 @@ func _toggle_radar(dept: int) -> void:
 		_scan_id[dept] += 1
 		_radar_on[dept] = false
 		_hide_dept(dept)
-		_arm_icon(dept)
+		_show()
 		return
 	_radar_on[dept] = true
 	_scanning[dept] = true
 	_scan_id[dept] += 1
 	var token := _scan_id[dept]
-	_arm_icon(dept)
 	var present := _present(dept)
-	_building_count[dept] = _buildings(dept)
+	var buildings := _buildings(dept)
 	for col in 8:
 		var index := dept * 8 + col
-		_quotas[index].visible = false
-		_radar_labels[index].text = "%d present" % present[index]
-		_radar_labels[index].visible = false
-		var wait := _RADAR_DELAY * float(col)
-		get_tree().create_timer(wait, true).timeout.connect(_reveal_cog.bind(dept, index, token))
-	get_tree().create_timer(_RADAR_DELAY * 8.0, true).timeout.connect(_finish_scan.bind(dept, token))
+		get_tree().create_timer(_RADAR_DELAY * float(col), true).timeout.connect(_reveal_cog.bind(dept, index, present[index], token))
+	get_tree().create_timer(_RADAR_DELAY * 8.0, true).timeout.connect(_finish_scan.bind(dept, buildings, token))
+	_show()
 
 
-func _reveal_cog(dept: int, index: int, token: int) -> void:
+func _reveal_cog(dept: int, index: int, count: int, token: int) -> void:
 	if token != _scan_id[dept] or not _radar_on[dept]:
 		return
-	_radar_labels[index].visible = true
+	_cards[index].present = count
+	_cards[index].queue_redraw()
 
 
-func _finish_scan(dept: int, token: int) -> void:
+func _finish_scan(dept: int, buildings: int, token: int) -> void:
 	if token != _scan_id[dept] or not _radar_on[dept]:
 		return
 	_scanning[dept] = false
 	if _bldg_ready[dept]:
-		var count := _building_count[dept]
-		if count == 1:
-			_building_tags[dept].text = "%d building" % count
-		else:
-			_building_tags[dept].text = "%d buildings" % count
-		_building_plates[dept].visible = true
-		_building_tags[dept].visible = true
-	_arm_icon(dept)
+		_building_count[dept] = buildings
+	_show()
 
 
 func _cancel_radar() -> void:
@@ -415,55 +546,28 @@ func _cancel_radar() -> void:
 		_radar_on[dept] = false
 		_scanning[dept] = false
 		_hide_dept(dept)
-		if dept < _dept_icons.size():
-			_arm_icon(dept)
 
 
 func _hide_dept(dept: int) -> void:
-	_building_plates[dept].visible = false
-	_building_tags[dept].visible = false
+	_building_count[dept] = -1
 	for col in 8:
-		var index := dept * 8 + col
-		_radar_labels[index].visible = false
-		if _names[index].visible:
-			_quotas[index].visible = true
-
-
-func _arm_icon(dept: int) -> void:
-	if dept >= _dept_icons.size():
-		return
-	var icon := _dept_icons[dept]
-	var open := _cog_ready[dept] and not _scanning[dept]
-	icon.mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
-	if not open:
-		icon.modulate = Color.WHITE
-
-
-func _hover_icon(dept: int, over: bool) -> void:
-	if dept >= _dept_icons.size() or not _cog_ready[dept] or _scanning[dept]:
-		return
-	_dept_icons[dept].modulate = Color(1, 1, 1, 0.75) if over else Color.WHITE
-
-
-func _hover_summon(index: int, over: bool) -> void:
-	if index < 0 or index >= _summon_hints.size() or not _summon_buttons[index].visible:
-		return
-	_summon_hints[index].visible = over
+		_cards[dept * 8 + col].present = -1
+		_cards[dept * 8 + col].queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
 	if _summon_dialog == null or not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	var ask := _summon_dialog.get_node_or_null("Ask") as Control
-	if ask != null and ask.visible:
-		ask.visible = false
+	if _summon_dialog.get_meta("kind", "") != "":
+		_answer_summon(false)
 		return
 	_close_summon()
 
 
+## The summons card: three choices, then "are you sure", then how it went.
 func _open_summon(index: int) -> void:
-	if index < 0 or index >= _CODES.size() or not _summon_buttons[index].visible:
+	if index < 0 or index >= _CODES.size() or not _cards[index].held:
 		return
 	_close_summon()
 	_summon_index = index
@@ -471,240 +575,133 @@ func _open_summon(index: int) -> void:
 	host.name = "SummonDialog"
 	host.mouse_filter = MOUSE_FILTER_STOP
 	host.z_index = 80
+	host.theme = theme
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_book().add_child(host)
+	host.draw.connect(_draw_summon)
+	host.resized.connect(_layout_summon)
 	_summon_dialog = host
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.5)
-	dim.mouse_filter = MOUSE_FILTER_STOP
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.add_child(dim)
-	var frame := TextureRect.new()
-	frame.name = "Frame"
-	frame.texture = _DIALOG
-	frame.modulate = Color(1, 1, 0.75, 1)
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	host.add_child(frame)
-	var title := _plain_label("Issue a Cog Summons")
-	title.name = "Title"
-	host.add_child(title)
-	var portrait := TextureRect.new()
-	portrait.name = "Head"
-	portrait.texture = _heads[index].texture
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.mouse_filter = MOUSE_FILTER_IGNORE
-	portrait.visible = portrait.texture != null
-	host.add_child(portrait)
-	var cog_name := _suit_label(_spoken(index))
-	cog_name.name = "CogName"
-	host.add_child(cog_name)
-	_choice(host, "Summon a Cog", "single", 0.42)
-	_choice(host, "Summon a Cog Building", "building", 0.24)
-	_choice(host, "Summon a Cog Invasion", "invasion", 0.06)
-	var status := _plain_label("")
-	status.name = "Status"
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.visible = false
-	host.add_child(status)
-	var close := TextureButton.new()
-	close.name = "Close"
-	close.texture_normal = _CLOSE_UP
-	close.texture_pressed = _CLOSE_DOWN
-	close.texture_hover = _CLOSE_HOVER
-	close.ignore_texture_size = true
-	close.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	close.focus_mode = Control.FOCUS_NONE
-	ToonGui.button_sounds(close)
-	close.pressed.connect(_close_summon)
-	host.add_child(close)
-	var ask := Control.new()
-	ask.name = "Ask"
-	ask.visible = false
-	ask.mouse_filter = MOUSE_FILTER_STOP
-	ask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.add_child(ask)
-	var ask_dim := ColorRect.new()
-	ask_dim.color = Color(0, 0, 0, 0.35)
-	ask_dim.mouse_filter = MOUSE_FILTER_STOP
-	ask_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ask.add_child(ask_dim)
-	var ask_frame := TextureRect.new()
-	ask_frame.name = "AskFrame"
-	ask_frame.texture = _DIALOG
-	ask_frame.modulate = Color(1, 1, 0.75, 1)
-	ask_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ask_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	ask_frame.mouse_filter = MOUSE_FILTER_IGNORE
-	ask.add_child(ask_frame)
-	var question := _plain_label("")
-	question.name = "Question"
-	question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ask.add_child(question)
-	_yes_no(ask, "Yes", true)
-	_yes_no(ask, "No", false)
-	_layout_summon()
+	var words := Label.new()
+	words.name = "Words"
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.mouse_filter = MOUSE_FILTER_IGNORE
+	host.add_child(words)
+	var dept := int(index / 8.0)
+	for choice: Array in [["single", "Summon a Cog"], ["building", "Summon a Cog Building"], ["invasion", "Summon a Cog Invasion"]]:
+		var kind := String(choice[0])
+		var button := _add_push(host, kind, String(choice[1]), _FORM.YELLOW, _ask_summon.bind(kind))
+		button.disabled = not _REWARDS.has_summon(dept, index % 8, kind)
+	_add_push(host, "Yes", "Yes", _FORM.GREEN, _answer_summon.bind(true))
+	_add_push(host, "No", "No", _FORM.RED, _answer_summon.bind(false))
+	_add_push(host, "Close", "Close", _FORM.BLUE, _close_summon)
+	_book().add_child(host)
+	_step_summon("", "")
 
 
-func _choice(host: Control, text: String, kind: String, z: float) -> void:
-	var button := TextureButton.new()
-	button.name = kind
-	button.texture_normal = _QUIT_UP
-	button.texture_pressed = _QUIT_DOWN
-	button.texture_hover = _QUIT_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	ToonGui.button_sounds(button)
-	button.set_meta("z", z)
-	var dept := int(_summon_index / 8)
-	var cog_type := _summon_index % 8
-	var held := _REWARDS.has_summon(dept, cog_type, kind)
-	button.disabled = not held
-	button.modulate = Color(0.5, 0.5, 0.5, 1) if not held else Color.WHITE
-	button.pressed.connect(_ask_summon.bind(kind))
+func _add_push(host: Control, called: String, words: String, color: Color, call: Callable) -> _FORM.Push:
+	var button := _FORM.Push.new(words, color)
+	button.name = called
+	button.pressed.connect(call)
 	host.add_child(button)
-	var caption := _plain_label(text)
-	caption.name = kind + "Label"
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	host.add_child(caption)
+	return button
 
 
-func _yes_no(ask: Control, text: String, yes: bool) -> void:
-	var button := TextureButton.new()
-	button.name = "Yes" if yes else "No"
-	button.texture_normal = _SUMMON_UP if yes else _CLOSE_UP
-	button.texture_pressed = _SUMMON_DOWN if yes else _CLOSE_DOWN
-	button.texture_hover = _SUMMON_HOVER if yes else _CLOSE_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.focus_mode = Control.FOCUS_NONE
-	ToonGui.button_sounds(button)
-	button.pressed.connect(_answer_summon.bind(yes))
-	ask.add_child(button)
-	var caption := _plain_label(text)
-	caption.name = button.name + "Label"
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	ask.add_child(caption)
+## With no words, the three choices. With a kind, the question about it. Otherwise the answer.
+func _step_summon(words: String, kind: String) -> void:
+	_summon_dialog.set_meta("kind", kind)
+	(_summon_dialog.get_node("Words") as Label).text = words
+	for choice: String in ["single", "building", "invasion"]:
+		(_summon_dialog.get_node(choice) as Control).visible = words == ""
+	for choice: String in ["Yes", "No"]:
+		(_summon_dialog.get_node(choice) as Control).visible = kind != ""
+	(_summon_dialog.get_node("Close") as Control).visible = kind == ""
+	_layout_summon()
 
 
 func _ask_summon(kind: String) -> void:
 	if _summon_dialog == null:
 		return
-	var ask := _summon_dialog.get_node_or_null("Ask") as Control
-	var question := _summon_dialog.get_node_or_null("Ask/Question") as Label
-	if ask == null or question == null:
-		return
-	var cog_name := _spoken(_summon_index)
+	var cog_name := _NAMES[_summon_index]
+	var question := "Would you like to issue a summons to a %s?" % cog_name
 	if kind == "building":
-		question.text = "Would you like to summon a %s to a nearby Toon building?" % cog_name
+		question = "Would you like to summon a %s to a nearby Toon building?" % cog_name
 	elif kind == "invasion":
-		question.text = "Would you like to summon a %s invasion?" % cog_name
-	else:
-		question.text = "Would you like to issue a summons to a %s?" % cog_name
-	ask.set_meta("kind", kind)
-	ask.visible = true
-	_layout_summon()
+		question = "Would you like to summon a %s invasion?" % cog_name
+	_step_summon(question, kind)
 
 
 func _answer_summon(yes: bool) -> void:
 	if _summon_dialog == null:
 		return
-	var ask := _summon_dialog.get_node_or_null("Ask") as Control
-	if ask == null:
+	var kind := String(_summon_dialog.get_meta("kind", ""))
+	if kind == "":
 		return
-	var kind := String(ask.get_meta("kind", "single"))
-	ask.visible = false
 	if not yes:
+		_step_summon("", "")
 		return
-	var dept := int(_summon_index / 8)
-	var cog_type := _summon_index % 8
-	var code := _REWARDS.spend_summon(dept, cog_type, kind)
-	var cog_name := _spoken(_summon_index)
-	var status := _summon_dialog.get_node_or_null("Status") as Label
-	if status != null:
-		status.visible = true
-		if code == "success" and kind == "building":
-			status.text = "You have successfully summoned the Cogs. A Shopkeeper has agreed to let them temporarily take over their building!"
-		elif code == "success" and kind == "invasion":
-			status.text = "You have successfully summoned the Cogs. It's an invasion!"
-		elif code == "success":
-			status.text = "You have successfully summoned the Cog."
-		elif code == "busy":
-			status.text = "A %s cannot be found now.  Try again when the Cog invasion is over." % cog_name
-		elif code == "badlocation" and kind == "building":
-			status.text = "Sorry, there are no Toon buildings nearby for the Cogs to take over."
-		elif code == "badlocation":
-			status.text = "Sorry, Cogs aren't allowed here.  Try somewhere else."
-		else:
-			status.text = "Sorry, the Cog invasion has failed."
-	var choices: PackedStringArray = ["single", "building", "invasion"]
-	for choice in choices:
-		var button := _summon_dialog.get_node_or_null(choice) as CanvasItem
-		var caption := _summon_dialog.get_node_or_null(choice + "Label") as CanvasItem
-		if button != null:
-			button.visible = false
-		if caption != null:
-			caption.visible = false
+	var code := _REWARDS.spend_summon(int(_summon_index / 8.0), _summon_index % 8, kind)
+	var words := "Sorry, the Cog invasion has failed."
+	if code == "success" and kind == "building":
+		words = "You have successfully summoned the Cogs. A Shopkeeper has agreed to let them temporarily take over their building!"
+	elif code == "success" and kind == "invasion":
+		words = "You have successfully summoned the Cogs. It's an invasion!"
+	elif code == "success":
+		words = "You have successfully summoned the Cog."
+	elif code == "busy":
+		words = "A %s cannot be found now.  Try again when the Cog invasion is over." % _NAMES[_summon_index]
+	elif code == "badlocation" and kind == "building":
+		words = "Sorry, there are no Toon buildings nearby for the Cogs to take over."
+	elif code == "badlocation":
+		words = "Sorry, Cogs aren't allowed here.  Try somewhere else."
+	_step_summon(words, "")
 	_apply_counts()
 
 
-func _layout_summon() -> void:
+func _summon_box() -> Rect2:
+	var view := _summon_dialog.size
+	var tall := view.y * 0.5
+	var box := Vector2(minf(tall * 1.55, view.x * 0.94), tall)
+	return Rect2((view - box) * 0.5, box)
+
+
+func _draw_summon() -> void:
 	if _summon_dialog == null:
 		return
-	var view := _summon_dialog.get_viewport().get_visible_rect().size
-	var frame := _summon_dialog.get_node_or_null("Frame") as Control
-	var title := _summon_dialog.get_node_or_null("Title") as Label
-	var portrait := _summon_dialog.get_node_or_null("Head") as Control
-	var cog_name := _summon_dialog.get_node_or_null("CogName") as Label
-	var status := _summon_dialog.get_node_or_null("Status") as Label
-	var close := _summon_dialog.get_node_or_null("Close") as Control
-	if frame == null or title == null or portrait == null or cog_name == null or status == null or close == null:
+	var box := _summon_box()
+	var tint := _tint_of(int(_summon_index / 8.0))
+	_summon_dialog.draw_rect(Rect2(Vector2.ZERO, _summon_dialog.size), Color(0.0, 0.0, 0.0, 0.5))
+	_ART.card(_summon_dialog, box, 22.0, tint, 6.0)
+	_FORM.ribbon(_summon_dialog, "Issue a Cog Summons", Vector2(box.get_center().x, box.position.y + 4.0), int(box.size.y * 0.085), _FORM.RED)
+	var by := box.size.y * 0.26
+	var hub := box.position + box.size * Vector2(0.23, 0.47)
+	_ART.medal(_summon_dialog, hub, by, tint, _cards[_summon_index].head, 0.1)
+	_ART.fit(_summon_dialog, _NAMES[_summon_index], Vector2(hub.x, hub.y + by * 1.32), int(box.size.y * 0.065), box.size.x * 0.4, _FORM.INK)
+
+
+func _layout_summon() -> void:
+	if _summon_dialog == null or not _summon_dialog.has_node("Close"):
 		return
-	ToonGui.place(frame, view, 0.0, 0.42, 1.7, 0.95)
-	var title_px := maxi(int(round(0.06 * view.y * 0.5)), 10)
-	ToonGui.style_label(title, Color(0.08, 0.08, 0.08), title_px, Color(0, 0, 0, 0), 0)
-	ToonGui.place(title, view, 0.0, 0.78, 1.4, 0.1)
-	ToonGui.place(portrait, view, -0.48, 0.48, 0.28, 0.28)
-	var name_px := maxi(int(round(0.045 * view.y * 0.5)), 8)
-	_style_suit(cog_name, name_px)
-	ToonGui.place(cog_name, view, -0.48, 0.22, 0.5, 0.12)
-	var body_px := maxi(int(round(0.035 * view.y * 0.5)), 8)
-	var choices: PackedStringArray = ["single", "building", "invasion"]
-	for choice in choices:
-		var button := _summon_dialog.get_node_or_null(choice) as Control
-		var caption := _summon_dialog.get_node_or_null(choice + "Label") as Label
-		if button == null or caption == null:
-			continue
-		var z := float(button.get_meta("z", 0.0))
-		ToonGui.place(button, view, 0.32, z, 0.72, 0.14)
-		ToonGui.style_label(caption, Color(0.08, 0.08, 0.08), body_px, Color(0, 0, 0, 0), 0)
-		ToonGui.place(caption, view, 0.32, z, 0.66, 0.1)
-	ToonGui.style_label(status, Color(0.08, 0.08, 0.08), body_px, Color(0, 0, 0, 0), 0)
-	ToonGui.place(status, view, 0.28, 0.24, 0.7, 0.4)
-	ToonGui.place(close, view, 0.68, 0.02, 0.12, 0.12)
-	var ask := _summon_dialog.get_node_or_null("Ask") as Control
-	if ask == null:
-		return
-	var ask_frame := ask.get_node_or_null("AskFrame") as Control
-	var question := ask.get_node_or_null("Question") as Label
-	var yes := ask.get_node_or_null("Yes") as Control
-	var no := ask.get_node_or_null("No") as Control
-	var yes_label := ask.get_node_or_null("YesLabel") as Label
-	var no_label := ask.get_node_or_null("NoLabel") as Label
-	if ask_frame == null or question == null or yes == null or no == null or yes_label == null or no_label == null:
-		return
-	ToonGui.place(ask_frame, view, 0.0, 0.15, 1.35, 0.55)
-	ToonGui.style_label(question, Color(0.08, 0.08, 0.08), body_px, Color(0, 0, 0, 0), 0)
-	ToonGui.place(question, view, 0.0, 0.28, 1.15, 0.22)
-	ToonGui.place(yes, view, 0.22, 0.02, 0.12, 0.12)
-	ToonGui.place(no, view, -0.22, 0.02, 0.12, 0.12)
-	ToonGui.style_label(yes_label, Color(0.08, 0.08, 0.08), body_px, Color(0, 0, 0, 0), 0)
-	ToonGui.style_label(no_label, Color(0.08, 0.08, 0.08), body_px, Color(0, 0, 0, 0), 0)
-	ToonGui.place(yes_label, view, 0.22, -0.08, 0.2, 0.06)
-	ToonGui.place(no_label, view, -0.22, -0.08, 0.2, 0.06)
+	var box := _summon_box()
+	var letters := int(box.size.y * 0.055)
+	var left := box.position.x + box.size.x * 0.44
+	var wide := box.size.x * 0.51
+	var tall := box.size.y * 0.13
+	var words := _summon_dialog.get_node("Words") as Label
+	words.add_theme_font_size_override("font_size", int(letters * 1.1))
+	words.position = Vector2(left, box.position.y + box.size.y * 0.16)
+	var words_box := Vector2(wide, box.size.y * 0.52)
+	words.size = words_box
+	ToonGui.settle(words, words_box)
+	var y := box.position.y + box.size.y * 0.2
+	for choice: String in ["single", "building", "invasion"]:
+		(_summon_dialog.get_node(choice) as _FORM.Push).put(Rect2(left, y, wide, tall), letters)
+		y += tall * 1.32
+	y = box.position.y + box.size.y * 0.78
+	(_summon_dialog.get_node("Yes") as _FORM.Push).put(Rect2(left, y, wide * 0.47, tall), letters)
+	(_summon_dialog.get_node("No") as _FORM.Push).put(Rect2(left + wide * 0.53, y, wide * 0.47, tall), letters)
+	(_summon_dialog.get_node("Close") as _FORM.Push).put(Rect2(left + wide * 0.25, y, wide * 0.5, tall), letters)
+	_summon_dialog.queue_redraw()
 
 
 func _close_summon() -> void:
@@ -721,21 +718,6 @@ func _book() -> Control:
 			return node as Control
 		node = node.get_parent()
 	return self
-
-
-func _spoken(index: int) -> String:
-	if index < 0 or index >= _NAMES.size():
-		return "Cog"
-	return _NAMES[index].replace("\n", "")
-
-
-func _plain_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	return label
 
 
 ## suitListQuery for this street. An empty list is what the page shows with no planner.
@@ -792,116 +774,20 @@ func _buildings(dept: int) -> int:
 	return total
 
 
-func _layout_card(index: int) -> void:
-	var row := int(index / 8)
-	var col := index % 8
-	var ax := -0.66 + float(col) * 0.199
-	var az := _row_z(row)
-	var card := _cards[index]
-	card.position = _point(ax - _CARD_HALF.x, az + _CARD_HALF.y * _ROW_FIT)
-	card.size = _span(_CARD_SIZE.x, _CARD_SIZE.y * _ROW_FIT)
-	var px := maxi(int(card.size.x * 0.12), 8)
-	_style_suit(_names[index], px)
-	_style_suit(_quotas[index], px)
-	_style_suit(_mysteries[index], px)
-	# The seen name replaces "???" on the same panel text. text_pos (0, 0.185)
-	# is that baseline on the card geom z -0.2396..0.2396. A second line hangs
-	# below it, and the head stays under that.
-	var font := ToonGui.suit_font()
-	var baseline := card.size.y * ((0.239583 - 0.185) / 0.479166)
-	var text_top := maxf(baseline - font.get_ascent(px), 0.0)
-	var line_h := font.get_height(px)
-	_names[index].vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_names[index].clip_contents = true
-	_names[index].position = Vector2(0.0, text_top)
-	_names[index].size = Vector2(card.size.x, line_h * 2.0 + 2.0)
-	_mysteries[index].position = Vector2(0.0, text_top)
-	_mysteries[index].size = Vector2(card.size.x, line_h + 2.0)
-	# addQuotaLabel sits at z -0.215 in the same card space.
-	var quota_base := card.size.y * ((0.239583 - (-0.215)) / 0.479166)
-	_quotas[index].vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_quotas[index].position = Vector2(0.0, maxf(quota_base - font.get_ascent(px), 0.0))
-	_quotas[index].size = Vector2(card.size.x, line_h + 2.0)
-	# addCogRadarLabel uses the same z and a text scale of 0.05, against 0.045.
-	var radar_px := maxi(int(round(float(px) * 0.05 / 0.045)), 8)
-	_style_suit(_radar_labels[index], radar_px)
-	var radar_h := font.get_height(radar_px)
-	_radar_labels[index].vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_radar_labels[index].position = Vector2(0.0, maxf(quota_base - font.get_ascent(radar_px), 0.0))
-	_radar_labels[index].size = Vector2(card.size.x, radar_h + 2.0)
-	# addSummonButton sits at (0.1, -0.13) on the unscaled panel, then the panel scale of 0.6.
-	var summon_size := _span(0.045, 0.045)
-	var summon_center := _point(ax + 0.06, az - 0.078 * _ROW_FIT)
-	_summon_buttons[index].size = summon_size
-	_summon_buttons[index].position = summon_center - card.position - summon_size * 0.5
-	var hint_px := maxi(int(_span(0.04, 0.04).y), 8)
-	_style_suit(_summon_hints[index], hint_px)
-	_summon_hints[index].size = _span(0.18, 0.045)
-	var hint_center := _point(ax + 0.06 - 0.09, az - 0.078 * _ROW_FIT)
-	_summon_hints[index].position = hint_center - card.position - _summon_hints[index].size * 0.5
-	if index >= _SHADOWS:
-		var side := _span(1.0, 1.0) * (0.2 + float(col) / 100.0) * 0.6 * _ROW_FIT
-		_heads[index].size = side
-		_heads[index].position = Vector2(card.size.x * 0.5, card.size.y * 0.53) - side * 0.5
-		_shadows[index].size = side
-		_shadows[index].position = _heads[index].position + side * Vector2(0.04, 0.03)
-		return
-	var fitted := _SHADOW_PLACE[index * 3] * 0.6 * _ROW_FIT
-	var ox := _SHADOW_PLACE[index * 3 + 1] * 0.6 * _ROW_FIT
-	var oz := _SHADOW_PLACE[index * 3 + 2] * 0.6 * _ROW_FIT
-	var shadow_size := _span(_SHADOW_SIZE[index * 2] * fitted, _SHADOW_SIZE[index * 2 + 1] * fitted)
-	_shadows[index].size = shadow_size
-	_shadows[index].position = _point(ax + ox, az + oz) - card.position - shadow_size * 0.5
-	# The portrait is the centered head, so its middle sits on this cog's shadow.
-	# attachSuitHead still sets the size: (0.2 + column/100), then the panel scale of 0.6.
-	var head_world := (0.2 + float(col) / 100.0) * 0.6 * _ROW_FIT
-	var head_px := _span(head_world, head_world)
-	var shadow_center := _shadows[index].position + shadow_size * 0.5
-	_heads[index].size = head_px
-	_heads[index].position = shadow_center - head_px * 0.5
-
-
-func _paint(index: int, count: int) -> void:
-	var row := int(index / 8)
-	var col := index % 8
-	var color := _PANEL[row]
-	var quota := _QUOTA_0[col]
-	if count >= _QUOTA_1[col]:
-		color = _PANEL_2[row]
-		quota = _QUOTA_1[col]
-	elif count >= _QUOTA_0[col]:
-		color = _PANEL_1[row]
-		quota = _QUOTA_1[col]
-	_cards[index].self_modulate = color
-	var seen := count > 0
-	_names[index].text = _NAMES[index]
-	_names[index].visible = seen
-	_mysteries[index].visible = not seen
-	_quotas[index].text = "%d of %d" % [count, quota]
-	_quotas[index].visible = seen and not _radar_on[row]
-	var held := seen and (_REWARDS.has_summon(row, col, "single") or _REWARDS.has_summon(row, col, "building") or _REWARDS.has_summon(row, col, "invasion"))
-	_summon_buttons[index].visible = held
-	if not held:
-		_summon_hints[index].visible = false
-	_shadows[index].visible = seen
-	_heads[index].visible = seen
-	if seen:
-		_mount_head(index)
-
-
-func _mount_head(index: int) -> void:
-	if _mounted[index]:
-		return
-	_mounted[index] = true
+## The head is a still picture, so it is only drawn once.
+func _mount_head(index: int) -> Texture2D:
+	if _heads.has(index):
+		return _heads[index]
 	var packed := load("res://assets/cogs/heads/%s.glb" % _CODES[index]) as PackedScene
 	if packed == null:
-		return
+		return null
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
-	port.size = Vector2i(160, 160)
+	port.size = Vector2i(224, 224)
+	port.msaa_3d = Viewport.MSAA_4X
 	port.gui_disable_input = true
-	port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(port)
 	var stage := Node3D.new()
 	port.add_child(stage)
@@ -931,9 +817,8 @@ func _mount_head(index: int) -> void:
 	camera.current = true
 	camera.position = Vector3(0.0, 0.02, 2.05)
 	stage.add_child(camera)
-	_heads[index].texture = port.get_texture()
-	if index >= _SHADOWS:
-		_shadows[index].texture = port.get_texture()
+	_heads[index] = port.get_texture()
+	return _heads[index]
 
 
 func _copy_head(actor: Node3D, holder: Node3D) -> void:
@@ -970,53 +855,6 @@ func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 			break
 		node = node.get_parent()
 	return xform
-
-
-## The middle of a department's row on the board.
-func _row_z(dept: int) -> float:
-	return _ROW_TOP - float(dept) * _ROW_STEP
-
-
-func _icon_rect(index: int) -> Rect2:
-	var x0 := _ICON_BOX[index * 4]
-	var z0 := _ICON_BOX[index * 4 + 1]
-	var x1 := _ICON_BOX[index * 4 + 2]
-	var z1 := _ICON_BOX[index * 4 + 3]
-	# DirectButton image_scale matches the frame scale. The button sits on the frame.
-	var ax0 := -0.2 + x0 * 0.03375
-	var ax1 := -0.2 + x1 * 0.03375
-	var half := (z1 - z0) * 0.045 * 0.5 * _ROW_FIT
-	var az0 := _row_z(index) + 0.01 - half
-	var az1 := _row_z(index) + 0.01 + half
-	return Rect2(_point(ax0, az1), _span(ax1 - ax0, az1 - az0))
-
-
-func _point(ax: float, az: float) -> Vector2:
-	var fx := (ax - _X0) / _BOARD.x
-	var fy := (_Z1 - az) / _BOARD.y
-	return _board_pos + Vector2(fx * _board_size.x, fy * _board_size.y)
-
-
-func _span(aw: float, ah: float) -> Vector2:
-	return Vector2(aw / _BOARD.x * _board_size.x, ah / _BOARD.y * _board_size.y)
-
-
-func _suit_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	return label
-
-
-func _style_suit(label: Label, px: int) -> void:
-	label.add_theme_font_override("font", ToonGui.suit_font())
-	label.add_theme_font_size_override("font_size", px)
-	label.add_theme_color_override("font_color", Color.BLACK)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
-	label.add_theme_constant_override("outline_size", 0)
 
 
 static func _counts() -> Dictionary:

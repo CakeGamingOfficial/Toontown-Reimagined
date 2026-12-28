@@ -1,21 +1,22 @@
-extends Control
+extends "res://scenes/shticker/book_sheet.gd"
 
-## KartPage. Customize, Records, and Trophy, using the fishing-book tabs and
-## the ShtikerBookUI frames. The kart is bought from a clerk. This page only
-## equips pieces already in the trunk.
+## KartPage. Customize shows the toon's kart on a turntable, and a click on a part the
+## toon owns puts it on. A kart and its parts are bought from a clerk in the Kart Shop.
+## Records are the toon's best time on each track, and Trophies are the 33 racing prizes.
 
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
 const _TROPHY := preload("res://scenes/racing/race_trophy.gd")
 const _DIR := "res://assets/gui/shticker/karts/"
-const _TAB := preload("res://assets/gui/shticker/fishing/page_tab.png")
 const _MAPS := "res://assets/racing/maps/"
-const _BROWN := Color(0.2, 0.1, 0.0)
-const _CREAM := Color(1.0, 1.0, 0.8)
-const _TITLES: PackedStringArray = ["Kart Customizer", "Personal Best Records", "Racing Trophies"]
-const _TAB_TEXT: PackedStringArray = ["Customize", "Records", "Trophy"]
-const _TAB_NUDGE: PackedFloat32Array = [-0.025, 0.0, 0.03]
+const _RED := Color(0.92, 0.28, 0.25)
+const _BLUE := Color(0.25, 0.6, 0.95)
+const _AMBER := Color(0.95, 0.66, 0.2)
+const _GENRES: Array[Color] = [Color(0.93, 0.4, 0.34), Color(0.4, 0.75, 0.35), Color(0.45, 0.55, 0.92)]
+const _GENRE_NAMES: PackedStringArray = ["Speedway", "Rural", "Urban"]
+const _SHELVES: PackedStringArray = ["Races Qualified", "Races Won", "Grand Prix"]
+const _MOST := 40
 const _CATEGORIES: Array[Dictionary] = [
 	{"key": "eBlockButton", "kind": "hood", "word": "Hood"},
 	{"key": "spoilerButton", "kind": "trunk", "word": "Trunk"},
@@ -27,527 +28,294 @@ const _CATEGORIES: Array[Dictionary] = [
 	{"key": "paintAccessoryButton", "kind": "accent", "word": "Accessory Color"},
 ]
 
-var _mode := 0
-var _kind := ""
-var _index := 0
-var _yaw := deg_to_rad(-35.0)
-var _spin := 0
-var _page_size := Vector2.ZERO
-var _layout: Dictionary = {}
-var _title: Label
-var _tabs: Array[TextureButton] = []
-var _tab_names: Array[Label] = []
-var _sheets: Array[Control] = []
+
+## The kart on its turntable. Dragging turns it.
+class Stage extends SubViewportContainer:
+	var turned: Callable
+
+	func _gui_input(event: InputEvent) -> void:
+		var move := event as InputEventMouseMotion
+		if move != null and move.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			turned.call(move.relative.x * 0.012)
+			accept_event()
+
+
+var _frame: Sketch
+var _stage := Stage.new()
 var _view: SubViewport
-var _holder: SubViewportContainer
-var _world: Node3D
 var _camera: Camera3D
 var _kart: Node3D
-var _frame: TextureRect
-var _viewer: TextureRect
-var _icon: TextureRect
-var _mark: Control
-var _part_view: SubViewport
-var _part_holder: SubViewportContainer
-var _part_world: Node3D
-var _part_camera: Camera3D
-var _part: Node3D
-var _part_shown := Vector2i(-1, -1)
-var _caption: Label
-var _delete: TextureButton
-var _left: TextureButton
-var _right: TextureButton
-var _rotate_left: TextureButton
-var _rotate_right: TextureButton
-var _cats: Array[TextureButton] = []
-var _record_names: Array[Label] = []
-var _record_times: Array[Label] = []
-var _panels: Array[Panel] = []
-var _marks: Array[Label] = []
-var _prizes: Array[Control] = []
-var _trophy_line: Label
-var _tickets: Label
-var _ticket_art: TextureRect
-var _confirm: Control
-var _confirm_text: Label
+var _yaw := deg_to_rad(-35.0)
+var _left := FORM.Arrow.new()
+var _right := FORM.Arrow.new()
+var _none: Sketch
+var _cats: Array[Tile] = []
+var _heading: Sketch
+var _parts := Shelf.new()
+var _rows: Array = []
+var _delete := FORM.Push.new("Delete", FORM.RED)
+var _keep := FORM.Push.new("Keep", FORM.GREEN)
+var _asking := false
+var _kind := "hood"
+var _shot_view: SubViewport
+var _shot_camera: Camera3D
+var _pictures: Dictionary = {}
+## Kept, because a picture that nothing holds is gone before it reaches the screen.
+var _files: Dictionary = {}
+var _drawing := false
+var _tracks: Array[Tile] = []
+var _record_line: Sketch
+var _prizes: Array[Tile] = []
+var _shelf_names: Array[Sketch] = []
+var _prize_line: Sketch
+var _prize := 0
 
 
-func _ready() -> void:
-	name = "Karts"
-	mouse_filter = MOUSE_FILTER_IGNORE
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_DIR + "layout.json"))
-	if parsed is Dictionary:
-		_layout = parsed
-	_title = Label.new()
-	_title.name = "Title"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_title)
-	for index in _TAB_TEXT.size():
-		var tab := TextureButton.new()
-		tab.texture_normal = _TAB
-		tab.ignore_texture_size = true
-		tab.stretch_mode = TextureButton.STRETCH_SCALE
-		tab.focus_mode = FOCUS_NONE
-		tab.pressed.connect(_set_mode.bind(index))
-		tab.mouse_entered.connect(_tint_tab.bind(index, true))
-		tab.mouse_exited.connect(_tint_tab.bind(index, false))
-		tab.button_down.connect(_press_tab.bind(index))
-		add_child(tab)
-		_tabs.append(tab)
-		var caption := Label.new()
-		caption.text = _TAB_TEXT[index]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(caption)
-		_tab_names.append(caption)
-	for _sheet in 3:
-		var sheet := Control.new()
-		sheet.mouse_filter = MOUSE_FILTER_IGNORE
-		sheet.set_anchors_preset(PRESET_FULL_RECT)
-		add_child(sheet)
-		_sheets.append(sheet)
-	_build_customize()
-	_build_records()
-	_build_trophies()
-	_build_confirm()
-	_set_mode(0)
+func _init() -> void:
+	build("Karts", [
+		["Customize", FORM.icon("kart"), _RED, "Kart Customizer"],
+		["Records", FORM.icon("watch"), _BLUE, "Personal Best Records"],
+		["Trophies", FORM.icon("trophy"), _AMBER, "Racing Trophies"],
+	])
+	_build_kart()
+	for at: int in _RULES.TRACK_IDS.size():
+		var tile := Tile.new(_GENRES[_RULES.genre(_RULES.TRACK_IDS[at])], _draw_track, at)
+		tile.mouse_filter = MOUSE_FILTER_IGNORE
+		sheets[1].add_child(tile)
+		_tracks.append(tile)
+	_record_line = _add(1, _draw_record_line)
+	for at: int in 33:
+		var tile := Tile.new(_AMBER, _draw_prize, at)
+		tile.pressed.connect(_choose_prize.bind(at))
+		tile.mouse_entered.connect(_choose_prize.bind(at))
+		sheets[2].add_child(tile)
+		_prizes.append(tile)
+	for at: int in _SHELVES.size():
+		_shelf_names.append(_add(2, _draw_shelf_name.bind(at)))
+	_prize_line = _add(2, _draw_prize_line)
 
 
-func _process(delta: float) -> void:
-	if _spin == 0 or _kart == null:
-		return
-	_yaw += float(_spin) * deg_to_rad(72.0) * delta
-	_kart.rotation.y = _yaw
+func _add(sheet: int, how: Callable) -> Sketch:
+	var made := Sketch.new(how)
+	sheets[sheet].add_child(made)
+	return made
 
 
-func layout(page_size: Vector2) -> void:
-	_page_size = page_size
-	# The title's baseline is z 0.65, so the words stand above the kart frame.
-	var title_box := _rect(-0.45, 0.65, 0.45, 0.75)
-	_put(_title, title_box)
-	ToonGui.style_label(_title, Color(0.08, 0.08, 0.08), _px(0.1), Color(0, 0, 0, 0), 0)
-	var tabs: Array = _layout.get("tabs", [])
-	for index in _tabs.size():
-		var spot: Dictionary = tabs[index] if index < tabs.size() and tabs[index] is Dictionary else {}
-		var box := _bounds(spot)
-		_put(_tabs[index], box)
-		var text_x := float(spot.get("text_x", 0.0)) + _TAB_NUDGE[index]
-		var name_box := _rect(text_x, box_z0(spot), text_x + 0.28, box_z1(spot))
-		_put(_tab_names[index], name_box)
-		ToonGui.style_label(_tab_names[index], _BROWN, _px(0.07), Color(0, 0, 0, 0), 0)
-	for sheet in _sheets:
-		sheet.position = Vector2.ZERO
-		sheet.size = page_size
-	_put(_frame, _bounds(_piece("uiKartViewerFrame1")))
-	_put(_holder, _rect(-0.38, 0.004, 0.38, 0.579))
-	_put(_rotate_left, _bounds(_piece("rotate_left_up")))
-	_put(_rotate_right, _bounds(_piece("rotate_right_up")))
-	_style_rotate(_rotate_left)
-	_style_rotate(_rotate_right)
-	_put(_viewer, _bounds(_piece("uiAccessoryViewerFrame")))
-	_place_icon()
-	_put(_delete, _bounds(_piece("uiAccessorydelete_up")))
-	_style_delete()
-	_put(_left, _arrow_box(_piece("ArrowLeftButtonUp")))
-	_put(_right, _arrow_box(_piece("ArrowRightButtonUp")))
-	_fit_caption()
-	for button in _cats:
-		_put(button, _bounds(_piece(String(button.get_meta("key")) + "_up")))
-	for index in _record_names.size():
-		var height := 0.5 - float(index) * 0.1
-		_put(_record_names[index], _rect(-0.8, height - 0.04, 0.35, height + 0.04))
-		_put(_record_times[index], _rect(0.35, height - 0.035, 0.9, height + 0.035))
-		_sign(_record_names[index], Color(0.95, 0.95, 0.0), _px(0.075))
-		ToonGui.style_label(_record_times[index], Color(0, 0, 0), _px(0.06), Color(0, 0, 0, 0), 0)
-	for index in _panels.size():
-		var center := _trophy_center(index)
-		var wide := 0.1125 if index >= 30 else 0.075
-		var tall := 0.15 if index >= 30 else 0.1
-		var box := _rect(center.x - wide, center.y - tall, center.x + wide, center.y + tall)
-		_put(_panels[index], box)
-		_put(_marks[index], Rect2(Vector2.ZERO, box.size))
-		var style := _panels[index].get_theme_stylebox("panel") as StyleBoxFlat
-		if style != null:
-			style.set_corner_radius_all(maxi(int(box.size.y * 0.18), 4))
-		ToonGui.style_label(_marks[index], Color(0, 0, 0), _px(0.09 if index < 30 else 0.12), Color(0, 0, 0, 0), 0)
-	_put(_trophy_line, _rect(-0.7, -0.21, 0.7, -0.14))
-	ToonGui.style_label(_trophy_line, Color(1, 0, 0), _px(0.07), Color(0, 0, 0, 0), 0)
-	_put(_tickets, _rect(-0.55, -0.69, 0.08, -0.61))
-	_sign(_tickets, Color(0, 0, 0.95), _px(0.07))
-	_put(_ticket_art, _rect(0.1, -0.735, 0.3, -0.535))
-	_place_confirm()
-
-
-func refresh() -> void:
-	_paint()
-	_paint_records()
-	_paint_trophies()
-	_show_kart()
-
-
-func _build_customize() -> void:
-	var sheet := _sheets[0]
-	_frame = _picture("uiKartViewerFrame1")
-	sheet.add_child(_frame)
-	_view = SubViewport.new()
-	# The book is created in every playground, street, and shop. Without a
-	# private world this preview kart is part of that place and sits on its origin.
-	_view.own_world_3d = true
-	_view.transparent_bg = false
-	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_holder = SubViewportContainer.new()
-	_holder.mouse_filter = MOUSE_FILTER_IGNORE
-	_holder.stretch = true
-	_holder.add_child(_view)
-	sheet.add_child(_holder)
-	_world = Node3D.new()
-	_view.add_child(_world)
-	_camera = Camera3D.new()
-	# KartViewer stretches the kart to 1.5 times its height under a square 40
-	# degree lens. In a 4:3 window that is this lens on a kart left alone.
+func _build_kart() -> void:
+	_frame = _add(0, _draw_frame)
+	# The book is made in every playground, street, and shop. Without a world of its own
+	# this kart is part of that place and sits on its origin.
+	_view = _world(false)
+	_camera = _view.get_node("Camera") as Camera3D
 	_camera.fov = 28.0
-	_camera.look_at_from_position(Vector3(0, 2.2, 7.0), Vector3(0, 0.7, 0), Vector3.UP)
-	_camera.current = true
-	_world.add_child(_camera)
+	_stage.stretch = true
+	_stage.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	_stage.turned = func(by: float) -> void: _turn(by)
+	_stage.add_child(_view)
+	sheets[0].add_child(_stage)
+	_left.left = true
+	for arrow: FORM.Arrow in [_left, _right]:
+		arrow.tint = _RED
+		arrow.tooltip_text = "Hold to turn the kart"
+		sheets[0].add_child(arrow)
+	_none = _add(0, _draw_none)
+	for at: int in _CATEGORIES.size():
+		var tile := Tile.new(_RED, _draw_category, at)
+		tile.tooltip_text = String(_CATEGORIES[at]["word"])
+		tile.pressed.connect(_select.bind(String(_CATEGORIES[at]["kind"])))
+		sheets[0].add_child(tile)
+		_cats.append(tile)
+	_heading = _add(0, _draw_heading)
+	sheets[0].add_child(_parts)
+	for at: int in _MOST:
+		var tile := Tile.new(_RED, _draw_part, at)
+		tile.pressed.connect(_wear.bind(at))
+		_parts.add(tile)
+	_delete.pressed.connect(_press_delete)
+	_keep.pressed.connect(func() -> void:
+		_asking = false
+		fill()
+	)
+	sheets[0].add_child(_delete)
+	sheets[0].add_child(_keep)
+	_shot_view = _world(true)
+	_shot_view.size = Vector2i(160, 160)
+	_shot_camera = _shot_view.get_node("Camera") as Camera3D
+	_shot_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_shot_camera.near = 0.01
+	add_child(_shot_view)
+
+
+func _world(clear: bool) -> SubViewport:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if clear else SubViewport.UPDATE_WHEN_VISIBLE
+	var camera := Camera3D.new()
+	camera.name = "Camera"
+	camera.current = true
+	view.add_child(camera)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35, 25, 0)
-	_world.add_child(light)
+	view.add_child(light)
 	var sky := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = _CREAM
+	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75, 0.75, 0.75)
 	sky.environment = env
-	_world.add_child(sky)
-	_rotate_left = _spin_button("rotate_left", -1)
-	_rotate_right = _spin_button("rotate_right", 1)
-	_rotate_left.get_child(0).text = "Left"
-	_rotate_right.get_child(0).text = "Right"
-	sheet.add_child(_rotate_left)
-	sheet.add_child(_rotate_right)
-	_viewer = _picture("uiAccessoryViewerFrame")
-	sheet.add_child(_viewer)
-	_icon = TextureRect.new()
-	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_icon.mouse_filter = MOUSE_FILTER_IGNORE
-	_icon.z_index = 2
-	sheet.add_child(_icon)
-	_build_part(sheet)
-	_mark = Control.new()
-	_mark.mouse_filter = MOUSE_FILTER_IGNORE
-	_mark.z_index = 2
-	_mark.draw.connect(_draw_mark)
-	sheet.add_child(_mark)
-	_caption = Label.new()
-	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_caption.mouse_filter = MOUSE_FILTER_IGNORE
-	sheet.add_child(_caption)
-	_delete = _states("uiAccessorydelete")
-	_delete.pressed.connect(_ask_delete)
-	_delete.z_index = 3
-	var delete_name := Label.new()
-	delete_name.text = "Delete"
-	delete_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	delete_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	delete_name.mouse_filter = MOUSE_FILTER_IGNORE
-	delete_name.set_anchors_preset(PRESET_FULL_RECT)
-	_delete.add_child(delete_name)
-	sheet.add_child(_delete)
-	_left = _camel("ArrowLeftButton")
-	_right = _camel("ArrowRightButton")
-	# Both arrow pictures point left. The original turns the right one around.
-	_right.flip_h = true
-	_left.pressed.connect(_step.bind(-1))
-	_right.pressed.connect(_step.bind(1))
-	_left.z_index = 4
-	_right.z_index = 4
-	sheet.add_child(_left)
-	sheet.add_child(_right)
-	for row in _CATEGORIES:
-		var key := String(row["key"])
-		var button := _states(key)
-		button.set_meta("key", key)
-		button.set_meta("kind", String(row["kind"]))
-		button.pressed.connect(_select.bind(String(row["kind"])))
-		sheet.add_child(button)
-		_cats.append(button)
+	view.add_child(sky)
+	return view
 
 
-func _build_records() -> void:
-	var sheet := _sheets[1]
-	for track_id in _RULES.TRACK_IDS:
-		var name_label := Label.new()
-		name_label.text = _RULES.track_name(track_id)
-		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name_label.mouse_filter = MOUSE_FILTER_IGNORE
-		sheet.add_child(name_label)
-		_record_names.append(name_label)
-		var time_label := Label.new()
-		time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		time_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		time_label.mouse_filter = MOUSE_FILTER_IGNORE
-		sheet.add_child(time_label)
-		_record_times.append(time_label)
+func seat() -> void:
+	var half := room.size.x * 0.52
+	_frame.put(Rect2(room.position, Vector2(half, room.size.y)))
+	var foot := px * 3.0
+	_stage.position = room.position + Vector2(9.0, 9.0)
+	_stage.size = Vector2(half - 21.0, room.size.y - foot - 20.0)
+	_none.put(Rect2(_stage.position, _stage.size))
+	var by := px * 2.2
+	_left.put(Rect2(_stage.position + Vector2(6.0, _stage.size.y - by - 6.0), Vector2(by, by)), px)
+	_right.put(Rect2(_stage.position + _stage.size - Vector2(by + 6.0, by + 6.0), Vector2(by, by)), px)
+	var x := room.position.x + half + 6.0
+	var wide := room.size.x - half - 6.0
+	var cell := wide / 8.0
+	for tile: Tile in _cats:
+		tile.put(Rect2(x + cell * float(tile.at), room.position.y, cell - 2.0, cell + 1.0), px)
+	var y := room.position.y + cell + 5.0
+	_heading.put(Rect2(x, y, wide, px * 1.8))
+	var button := px * 2.3
+	y += px * 1.9
+	_parts.put(Rect2(x, y, wide, room.end.y - y - button - 6.0), 3, px * 6.0, px)
+	_keep.put(Rect2(x, room.end.y - button, wide * 0.48, button), px)
+	_delete.put(Rect2(x + (wide * 0.52 if _asking else wide * 0.2), room.end.y - button, wide * (0.48 if _asking else 0.6), button), px)
+	var columns := 3.0
+	var line_h := px * 1.9
+	var card := Vector2(room.size.x / columns, (room.size.y - line_h) / 4.0)
+	for tile: Tile in _tracks:
+		tile.put(Rect2(room.position + Vector2(floorf(float(tile.at) / 4.0), float(tile.at % 4)) * card, card - Vector2(6.0, 6.0)), px)
+	_record_line.put(Rect2(room.position.x, room.end.y - line_h, room.size.x, line_h))
+	_seat_prizes()
 
 
-func _build_trophies() -> void:
-	var sheet := _sheets[2]
-	for index in 33:
-		var panel := Panel.new()
-		panel.mouse_filter = MOUSE_FILTER_STOP
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.8, 0.8, 0.8)
-		panel.add_theme_stylebox_override("panel", style)
-		panel.mouse_entered.connect(_grow.bind(index))
-		panel.mouse_exited.connect(_shrink.bind(index))
-		sheet.add_child(panel)
-		_panels.append(panel)
-		var mark := Label.new()
-		mark.text = "?"
-		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		mark.mouse_filter = MOUSE_FILTER_IGNORE
-		panel.add_child(mark)
-		_marks.append(mark)
-		var prize := Control.new()
-		prize.mouse_filter = MOUSE_FILTER_IGNORE
-		prize.set_anchors_preset(PRESET_FULL_RECT)
-		prize.draw.connect(_draw_prize.bind(prize, index))
-		panel.add_child(prize)
-		_prizes.append(prize)
-	_trophy_line = Label.new()
-	_trophy_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_trophy_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_trophy_line.mouse_filter = MOUSE_FILTER_IGNORE
-	sheet.add_child(_trophy_line)
-	_tickets = Label.new()
-	_tickets.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_tickets.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tickets.mouse_filter = MOUSE_FILTER_IGNORE
-	sheet.add_child(_tickets)
-	_ticket_art = _picture("tickets")
-	sheet.add_child(_ticket_art)
+func _seat_prizes() -> void:
+	var name_h := px * 1.45
+	var line_h := px * 2.6
+	var cups := room.size.x * 0.17
+	var wide := room.size.x - cups - 6.0
+	var tall := (room.size.y - line_h) / 3.0
+	for tile: Tile in _prizes:
+		if tile.at >= 30:
+			tile.put(Rect2(room.position.x + wide + 6.0, room.position.y + float(tile.at - 30) * tall, cups, tall - 5.0), px)
+			continue
+		var cell := wide / 10.0
+		tile.put(Rect2(room.position.x + cell * float(tile.at % 10), room.position.y + floorf(float(tile.at) / 10.0) * tall + name_h, cell - 3.0, tall - name_h - 5.0), px)
+	for at: int in _shelf_names.size():
+		_shelf_names[at].put(Rect2(room.position.x, room.position.y + tall * float(at), wide, name_h))
+	_prize_line.put(Rect2(room.position.x, room.end.y - line_h, room.size.x, line_h))
 
 
-func _build_confirm() -> void:
-	_confirm = Control.new()
-	_confirm.visible = false
-	_confirm.mouse_filter = MOUSE_FILTER_STOP
-	_confirm.z_index = 20
-	add_child(_confirm)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0)
-	shade.mouse_filter = MOUSE_FILTER_STOP
-	shade.set_anchors_preset(PRESET_FULL_RECT)
-	_confirm.add_child(shade)
-	var notice := _picture("uiAccessoryNotice")
-	notice.z_index = 1
-	_confirm.add_child(notice)
-	_confirm_text = Label.new()
-	_confirm_text.text = "Delete Accessory?"
-	_confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_confirm_text.mouse_filter = MOUSE_FILTER_IGNORE
-	_confirm_text.z_index = 2
-	_confirm.add_child(_confirm_text)
-	var cancel := _camel("CancelButton")
-	cancel.z_index = 3
-	cancel.pressed.connect(_close_confirm)
-	_confirm.add_child(cancel)
-	var cancel_icon := _picture("CancelIcon")
-	cancel_icon.z_index = 4
-	_confirm.add_child(cancel_icon)
-	var accept := _camel("CheckButton")
-	accept.z_index = 3
-	accept.pressed.connect(_confirm_delete)
-	_confirm.add_child(accept)
-	var accept_icon := _picture("CheckIcon")
-	accept_icon.z_index = 4
-	_confirm.add_child(accept_icon)
+func fill() -> void:
+	var has := _GARAGE.has_kart()
+	_none.visible = not has
+	_stage.visible = has
+	_left.visible = has
+	_right.visible = has
+	_parts.visible = has
+	_rows = _owned() if has else []
+	var worn := _worn()
+	for tile: Tile in _parts.tiles:
+		tile.visible = tile.at < _rows.size()
+		if tile.visible:
+			var id := int(_rows[tile.at].get("id", -1))
+			tile.show_as(false, id == worn or (_kind == "rim" and id == 40 and worn < 0))
+			tile.tooltip_text = _name_of(_rows[tile.at])
+	for tile: Tile in _cats:
+		tile.show_as(not has, has and String(_CATEGORIES[tile.at]["kind"]) == _kind)
+	var can_delete := has and worn >= 0 and _GARAGE.owns(worn)
+	if not can_delete:
+		_asking = false
+	_delete.visible = can_delete
+	_delete.say("Yes, delete it" if _asking else "Delete this part")
+	_keep.visible = _asking
+	for tile: Tile in _tracks:
+		tile.show_as(_GARAGE.personal_best(_RULES.TRACK_IDS[tile.at]) <= 0.0, false)
+	_show_prizes()
+	for sketch: Sketch in [_frame, _heading, _record_line]:
+		sketch.queue_redraw()
+	if room.size.y > 2.0:
+		seat()
+	if is_visible_in_tree():
+		_show_kart()
+		_draw_pictures()
 
 
-func _set_mode(index: int) -> void:
-	_mode = index
-	_close_confirm()
-	_title.text = _TITLES[index]
-	for sheet_index in _sheets.size():
-		_sheets[sheet_index].visible = sheet_index == index
-	for tab_index in _tabs.size():
-		var chosen := tab_index == index
-		_tabs[tab_index].modulate = Color(1.0, 0.98, 0.15) if chosen else Color.WHITE
-		_tabs[tab_index].mouse_filter = MOUSE_FILTER_IGNORE if chosen else MOUSE_FILTER_STOP
-	if _rotate_left != null:
-		var show_spin := index == 0 and _GARAGE.has_kart()
-		_rotate_left.visible = show_spin
-		_rotate_right.visible = show_spin
-	refresh()
+func _show_prizes() -> void:
+	var flags := _GARAGE.trophy_flags()
+	for tile: Tile in _prizes:
+		tile.show_as(int(flags[tile.at]) != 1, tile.at == _prize)
+	_prize_line.queue_redraw()
 
 
-func _tint_tab(index: int, over: bool) -> void:
-	if index == _mode:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_VISIBILITY_CHANGED or not is_node_ready():
 		return
-	_tabs[index].modulate = Color(0.15, 0.82, 1.0) if over else Color.WHITE
+	_asking = false
+	if is_visible_in_tree():
+		_show_kart()
+		_draw_pictures()
 
 
-func _press_tab(index: int) -> void:
-	if index == _mode:
+func _process(delta: float) -> void:
+	if _kart == null or not is_visible_in_tree() or tab != 0:
 		return
-	_tabs[index].modulate = Color(0.8, 0.8, 0.0)
+	var way := float(_right.button_pressed) - float(_left.button_pressed)
+	if way != 0.0:
+		_turn(way * deg_to_rad(110.0) * delta)
+
+
+func _turn(by: float) -> void:
+	_yaw += by
+	if _kart != null:
+		_kart.rotation.y = _yaw
 
 
 func _select(kind: String) -> void:
-	if not _GARAGE.has_kart():
-		_kind = ""
-		_paint()
-		return
 	_kind = kind
-	_index = 0
-	var equipped := int(_GARAGE.dna()[_field()])
-	var owned := _owned_here()
-	for row_index in owned.size():
-		if int((owned[row_index] as Dictionary).get("id", -2)) == equipped:
-			_index = row_index
-			break
-	_paint()
+	_asking = false
+	fill()
 
 
-func _step(direction: int) -> void:
-	var owned := _owned_here()
-	if owned.size() < 2 or not _GARAGE.has_kart():
-		return
-	_index = posmod(_index + direction, owned.size())
-	var card: Dictionary = owned[_index]
-	_GARAGE.equip(_field(), int(card.get("id", -1)))
-	_paint()
-	_show_kart()
+func _wear(at: int) -> void:
+	_asking = false
+	if at < _rows.size():
+		_GARAGE.equip(_field(), int(_rows[at].get("id", -1)))
+	fill()
 
 
-func _ask_delete() -> void:
-	var card := _current()
-	if card.is_empty():
-		return
-	var acc_id := int(card.get("id", -1))
-	if acc_id < 0 or not _GARAGE.owns(acc_id):
-		return
-	_confirm.visible = true
+## Asks once before a part is gone for good.
+func _press_delete() -> void:
+	if not _asking:
+		_asking = true
+	else:
+		_asking = false
+		var worn := _worn()
+		if worn >= 0 and _GARAGE.owns(worn):
+			_GARAGE.delete_accessory(worn)
+	fill()
 
 
-func _close_confirm() -> void:
-	if _confirm != null:
-		_confirm.visible = false
-
-
-func _confirm_delete() -> void:
-	var card := _current()
-	_close_confirm()
-	if card.is_empty():
-		return
-	var acc_id := int(card.get("id", -1))
-	if acc_id < 0:
-		return
-	_GARAGE.delete_accessory(acc_id)
-	_index = 0
-	_paint()
-	_show_kart()
-
-
-func _paint() -> void:
-	if _caption == null:
-		return
-	_caption.text = _caption_text()
-	_fit_caption()
-	var card := _current()
-	var acc_id := int(card.get("id", -1)) if not card.is_empty() else -1
-	var can_delete := acc_id >= 0 and _GARAGE.owns(acc_id)
-	_delete.visible = can_delete and _kind != ""
-	_place_icon()
-	_icon.texture = _icon_for(card)
-	_show_part(acc_id)
-	_mark.visible = _icon.texture == null and _part == null
-	_mark.queue_redraw()
-	var stuck := _kind == "" or _owned_here().size() < 2
-	_paint_arrow(_left, "ArrowLeftButton", stuck)
-	_paint_arrow(_right, "ArrowRightButton", stuck)
-	for button in _cats:
-		var chosen := String(button.get_meta("kind")) == _kind and _kind != ""
-		var key := String(button.get_meta("key"))
-		button.texture_normal = _art(key + ("_inactive" if chosen else "_up"))
-		button.mouse_filter = MOUSE_FILTER_IGNORE if chosen else MOUSE_FILTER_STOP
-	var show_spin := _mode == 0 and _GARAGE.has_kart()
-	_rotate_left.visible = show_spin
-	_rotate_right.visible = show_spin
-
-
-func _paint_records() -> void:
-	for index in _RULES.TRACK_IDS.size():
-		var best := _GARAGE.personal_best(_RULES.TRACK_IDS[index])
-		_record_times[index].text = "N/A" if best <= 0.0 else _RULES.clock(best)
-
-
-func _paint_trophies() -> void:
-	var flags := _GARAGE.trophy_flags()
-	for index in _panels.size():
-		var won := index < flags.size() and int(flags[index]) == 1
-		_marks[index].visible = not won
-		_prizes[index].visible = won
-		_marks[index].text = "?"
-		var style := _panels[index].get_theme_stylebox("panel") as StyleBoxFlat
-		if style != null:
-			style.bg_color = Color.WHITE if won else Color(0.8, 0.8, 0.8)
-	_tickets.text = "Tickets : %d" % _GARAGE.tickets()
-
-
-func _caption_text() -> String:
-	if not _GARAGE.has_kart():
-		return "You need a kart first! Try asking one of the clerks in the Kart Shop."
-	if _kind == "":
-		return "Select a Category"
-	var owned := _owned_here()
-	if owned.is_empty():
-		return "No %s Accessory" % _word()
-	var card: Dictionary = owned[_index]
-	var acc_id := int(card.get("id", -1))
-	if acc_id < 0:
-		if _kind == "color" or _kind == "accent" or _kind == "rim":
-			return "Default %s" % _word()
-		return "No %s Accessory" % _word()
-	return "%s %s" % [String(card.get("name", "Accessory")), _word()]
+func _worn() -> int:
+	return int(_GARAGE.dna()[_field()]) if _GARAGE.has_kart() else -1
 
 
 func _word() -> String:
-	for row in _CATEGORIES:
+	for row: Dictionary in _CATEGORIES:
 		if String(row["kind"]) == _kind:
 			return String(row["word"])
 	return "Accessory"
-
-
-func _owned_here() -> Array:
-	var rows: Array = []
-	if _kind == "":
-		return rows
-	var lookup := "color" if _kind == "accent" else _kind
-	for card in _MODEL.of_kind(lookup):
-		if not (card is Dictionary):
-			continue
-		var acc_id := int((card as Dictionary).get("id", -1))
-		if _GARAGE.owns(acc_id) or (_kind == "rim" and acc_id == 40):
-			rows.append(card)
-	rows.append({"id": -1, "name": "No Accessory"})
-	return rows
-
-
-func _current() -> Dictionary:
-	var owned := _owned_here()
-	if owned.is_empty():
-		return {}
-	_index = clampi(_index, 0, owned.size() - 1)
-	return owned[_index]
 
 
 func _field() -> int:
@@ -558,140 +326,27 @@ func _field() -> int:
 	return _MODEL.field_for(_kind)
 
 
-## The picture for a rim or a decal. Hood, trunk, and wheel pieces are shown as
-## their own models, and paint and "none" are drawn by _draw_mark.
-func _icon_for(card: Dictionary) -> Texture2D:
-	var acc_id := int(card.get("id", -1))
-	if _kind == "decal" and acc_id >= 0:
-		var slug := "kart%d" % (clampi(_GARAGE.body_type(), 0, 2) + 1)
-		return load("%s%s_HoodDecal_%d.png" % [_MAPS, slug, int(card.get("decal", 0))]) as Texture2D
-	if _kind == "rim":
-		var rim: Dictionary = card if acc_id >= 0 else _MODEL.item(40)
-		return load(_MAPS + String(rim.get("tex", "kart_Rim_1")) + ".png") as Texture2D
-	return null
-
-
-func _build_part(sheet: Control) -> void:
-	_part_view = SubViewport.new()
-	_part_view.own_world_3d = true
-	_part_view.transparent_bg = true
-	_part_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_part_holder = SubViewportContainer.new()
-	_part_holder.mouse_filter = MOUSE_FILTER_IGNORE
-	_part_holder.stretch = true
-	_part_holder.visible = false
-	_part_holder.z_index = 2
-	_part_holder.add_child(_part_view)
-	sheet.add_child(_part_holder)
-	_part_world = Node3D.new()
-	_part_view.add_child(_part_world)
-	_part_camera = Camera3D.new()
-	_part_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_part_camera.near = 0.01
-	_part_camera.current = true
-	_part_world.add_child(_part_camera)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35, 25, 0)
-	_part_world.add_child(light)
-	var sky := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0, 0, 0, 0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.75, 0.75)
-	sky.environment = env
-	_part_world.add_child(sky)
-
-
-func _show_part(acc_id: int) -> void:
-	var wanted := acc_id if _kind in ["hood", "trunk", "front", "back"] else -1
-	var paint := int(_GARAGE.dna()[2])
-	if _part_shown == Vector2i(wanted, paint):
-		return
-	_part_shown = Vector2i(wanted, paint)
-	if _part != null:
-		_part.free()
-		_part = null
-	if wanted >= 0:
-		_part = _MODEL.part(wanted, paint)
-	_part_holder.visible = _part != null
-	if _part == null:
-		return
-	_part_world.add_child(_part)
-	var bounds := _part_bounds(_part)
-	var reach := maxf(bounds.size.length(), 0.05)
-	var middle := bounds.get_center()
-	_part_camera.size = reach * 0.95
-	_part_camera.far = reach * 6.0
-	# Spare tires and the pieces for the back wheels are only finished on the
-	# side that faces away from the driver. Splash Fenders face outward.
-	var view := Vector3(0.6, 0.45, 1.0)
-	if wanted == 28:
-		view = Vector3(-1.0, 0.35, -0.3)
-	elif wanted == 12 or wanted == 17 or wanted >= 27:
-		view.z = -1.0
-	_part_camera.look_at_from_position(middle + view.normalized() * reach * 2.0, middle, Vector3.UP)
-
-
-func _part_bounds(piece: Node3D) -> AABB:
-	var bounds := AABB()
-	var started := false
-	for node in piece.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if mesh.mesh == null or not mesh.is_visible_in_tree():
+## Everything of this kind the toon owns. The plain one is first.
+func _owned() -> Array:
+	var rows: Array = [{"id": -1}]
+	for card: Variant in _MODEL.of_kind("color" if _kind == "accent" else _kind):
+		if not (card is Dictionary):
 			continue
-		var box := mesh.global_transform * mesh.get_aabb()
-		bounds = bounds.merge(box) if started else box
-		started = true
-	return bounds
+		var id := int((card as Dictionary).get("id", -1))
+		if _kind == "rim" and id == 40:
+			rows[0] = card
+		elif _GARAGE.owns(id):
+			rows.append(card)
+	return rows.slice(0, _MOST)
 
 
-## A paint can in the chosen color, or a crossed circle when nothing is fitted.
-func _draw_mark() -> void:
-	var size := minf(_mark.size.x, _mark.size.y)
-	if size < 4.0:
-		return
-	var middle := _mark.size * 0.5
-	var line := maxf(size * 0.03, 1.0)
-	var ink := Color(0.25, 0.2, 0.18)
-	if _kind != "color" and _kind != "accent":
-		var red := Color(0.82, 0.16, 0.12)
-		var radius := size * 0.32
-		var slant := Vector2(radius, radius) * 0.7071
-		_mark.draw_arc(middle, radius, 0.0, TAU, 48, red, size * 0.08, true)
-		_mark.draw_line(middle - slant, middle + slant, red, size * 0.08, true)
-		return
-	var paint := _swatch(_current())
-	var wide := size * 0.27
-	var top := middle.y - size * 0.16
-	var bottom := middle.y + size * 0.3
-	_mark.draw_arc(Vector2(middle.x, top), wide, PI, TAU, 32, Color(0.5, 0.5, 0.54), line, true)
-	var tin := Rect2(middle.x - wide, top, wide * 2.0, bottom - top)
-	_mark.draw_rect(tin, Color(0.76, 0.77, 0.8))
-	_mark.draw_rect(Rect2(tin.position.x, top + size * 0.13, tin.size.x, size * 0.22), paint)
-	_mark.draw_rect(tin, ink, false, line)
-	var rim := PackedVector2Array()
-	for step in 33:
-		var angle := TAU * float(step) / 32.0
-		rim.append(Vector2(middle.x + cos(angle) * wide, top + sin(angle) * size * 0.07))
-	_mark.draw_colored_polygon(rim.slice(0, 32), paint)
-	_mark.draw_polyline(rim, ink, line, true)
-
-
-func _swatch(card: Dictionary) -> Color:
-	var acc_id := int(card.get("id", -1))
-	if acc_id < 0:
-		return Color.WHITE
-	var parts: Variant = card.get("color", [])
-	if parts is Array and (parts as Array).size() >= 3:
-		var row: Array = parts
-		return Color(float(row[0]), float(row[1]), float(row[2]))
-	return Color.WHITE
+func _name_of(card: Dictionary) -> String:
+	if int(card.get("id", -1)) >= 0:
+		return String(card.get("name", "Accessory"))
+	return "Plain" if _kind in ["color", "accent"] else "None"
 
 
 func _show_kart() -> void:
-	if _world == null:
-		return
 	if _kart != null:
 		_kart.free()
 		_kart = null
@@ -699,223 +354,213 @@ func _show_kart() -> void:
 		return
 	_kart = _MODEL.build()
 	_kart.rotation.y = _yaw
-	_world.add_child(_kart)
-	var dist := 8.5 if _GARAGE.body_type() == 2 else 7.0
-	_camera.look_at_from_position(Vector3(0, 2.2, dist), Vector3(0, 0.7, 0), Vector3.UP)
+	_view.add_child(_kart)
+	_camera.look_at_from_position(Vector3(0, 2.2, 8.5 if _GARAGE.body_type() == 2 else 7.0), Vector3(0, 0.7, 0), Vector3.UP)
 
 
-func _draw_prize(prize: Control, index: int) -> void:
-	_TROPHY.paint(prize, Rect2(prize.size * 0.06, prize.size * 0.88), index)
+## The parts have models, and their pictures are taken one a frame.
+func _draw_pictures() -> void:
+	if _drawing or not (_kind in ["hood", "trunk", "front", "back"]):
+		return
+	_drawing = true
+	for card: Dictionary in _rows.duplicate():
+		var id := int(card.get("id", -1))
+		var key := _key(id)
+		if id < 0 or _pictures.has(key):
+			continue
+		var piece := _MODEL.part(id, int(_GARAGE.dna()[2]))
+		if piece == null:
+			_pictures[key] = null
+			continue
+		_shot_view.add_child(piece)
+		_aim(piece, id)
+		_shot_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree():
+			return
+		var image := _shot_view.get_texture().get_image()
+		piece.queue_free()
+		_shot_view.remove_child(piece)
+		_pictures[key] = ImageTexture.create_from_image(image) if image != null and not image.is_empty() else null
+		for tile: Tile in _parts.tiles:
+			tile.queue_redraw()
+	_drawing = false
+	# Another kind may have been opened while these were drawn.
+	for card: Dictionary in _rows:
+		if int(card.get("id", -1)) >= 0 and _kind in ["hood", "trunk", "front", "back"] and not _pictures.has(_key(int(card["id"]))):
+			_draw_pictures()
+			return
 
 
-func _grow(index: int) -> void:
+## The same part looks different in another accessory color.
+func _key(id: int) -> String:
+	return "%d %d" % [id, int(_GARAGE.dna()[2])]
+
+
+func _aim(piece: Node3D, id: int) -> void:
+	var bounds := AABB()
+	var started := false
+	for node: Node in piece.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		bounds = bounds.merge(box) if started else box
+		started = true
+	var reach := maxf(bounds.size.length(), 0.05)
+	_shot_camera.size = reach * 0.95
+	_shot_camera.far = reach * 6.0
+	# Spare tires and the pieces for the back wheels are only finished on the side that
+	# faces away from the driver. Splash Fenders face outward.
+	var from := Vector3(0.6, 0.45, 1.0)
+	if id == 28:
+		from = Vector3(-1.0, 0.35, -0.3)
+	elif id == 12 or id == 17 or id >= 27:
+		from.z = -1.0
+	_shot_camera.look_at_from_position(bounds.get_center() + from.normalized() * reach * 2.0, bounds.get_center(), Vector3.UP)
+
+
+func _file(path: String) -> Texture2D:
+	if not _files.has(path):
+		_files[path] = load(path) as Texture2D
+	return _files[path]
+
+
+func _draw_frame(on: Sketch) -> void:
+	panel(on, _RED)
+	var view := Rect2(9.0, 9.0, on.size.x - 21.0, on.size.y - px * 3.0 - 20.0)
+	ART.shape(on, view, 10.0, Color(0.62, 0.86, 1.0), Color(0.95, 0.98, 1.0), FORM.INK, 2.4)
+	if _GARAGE.has_kart():
+		var floor_at := Vector2(view.get_center().x, view.end.y - view.size.y * 0.24)
+		on.draw_set_transform(floor_at, 0.0, Vector2(1.0, 0.3))
+		on.draw_circle(Vector2.ZERO, view.size.x * 0.44, FORM.INK, true, -1.0, true)
+		on.draw_circle(Vector2.ZERO, view.size.x * 0.43, Color(0.78, 0.8, 0.88), true, -1.0, true)
+		on.draw_circle(Vector2.ZERO, view.size.x * 0.36, Color(0.88, 0.9, 0.95), true, -1.0, true)
+		on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var y := on.size.y - px * 2.0
+	ART.fit(on, "%d tickets" % _GARAGE.tickets(), Vector2(18.0, y), int(px * 1.1), on.size.x * 0.44, FORM.INK, 0.0)
+	ART.fit(on, "%d of %d parts" % [_GARAGE.owned().size(), _RULES.MAX_ACCESSORIES], Vector2(on.size.x - 20.0, y), int(px * 1.1), on.size.x * 0.44, FORM.INK, 1.0)
+
+
+func _draw_none(on: Sketch) -> void:
+	var side := on.size.y * 0.5
+	on.draw_texture_rect(FORM.icon("kart"), Rect2((on.size.x - side) * 0.5, on.size.y * 0.08, side, side), false, Color(1.0, 1.0, 1.0, 0.5))
+	prose(on, "You need a kart first! Try asking one of the clerks in the Kart Shop.", Rect2(16.0, on.size.y * 0.62, on.size.x - 32.0, on.size.y * 0.32), int(px * 1.15))
+
+
+func _draw_category(tile: Tile) -> void:
+	var box := tile.inside().grow(-3.0)
+	var side := minf(box.size.x, box.size.y)
+	var picture := _file(_DIR + String(_CATEGORIES[tile.at]["key"]) + "_up.png")
+	tile.draw_texture_rect(picture, Rect2(box.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1.0, 1.0, 1.0, 0.5 if tile.dull else 1.0))
+
+
+func _draw_heading(on: Sketch) -> void:
+	var words := "%s, %d to pick from" % [_word(), _rows.size()]
+	if not _GARAGE.has_kart():
+		words = "No kart yet"
+	elif _rows.size() == 1:
+		words = "No %s parts yet" % _word() if not (_kind in ["color", "accent"]) else "No %s paint yet" % _word()
+	if _asking:
+		words = "Delete this part for good?"
+	ART.fit(on, words, on.size * 0.5, int(px * 1.1), on.size.x - 8.0, FORM.RED.darkened(0.3) if _asking else FORM.INK)
+
+
+func _draw_part(tile: Tile) -> void:
+	if tile.at >= _rows.size():
+		return
+	var card: Dictionary = _rows[tile.at]
+	var id := int(card.get("id", -1))
+	var box := tile.inside()
+	var side := minf(box.size.x * 0.8, box.size.y * 0.62)
+	var spot := Rect2(box.get_center().x - side * 0.5, box.position.y + box.size.y * 0.08, side, side)
+	var picture: Texture2D = null
+	if _kind == "rim":
+		picture = _file(_MAPS + String(card.get("tex", "kart_Rim_1")) + ".png")
+	elif _kind == "decal" and id >= 0:
+		picture = _file("%skart%d_HoodDecal_%d.png" % [_MAPS, clampi(_GARAGE.body_type(), 0, 2) + 1, int(card.get("decal", 0))])
+	elif id >= 0:
+		picture = _pictures.get(_key(id)) as Texture2D
+	if _kind in ["color", "accent"]:
+		_draw_paint(tile, spot, card)
+	elif picture != null:
+		tile.draw_texture_rect(picture, spot, false)
+	elif id < 0:
+		var by := side * 0.34
+		tile.draw_arc(spot.get_center(), by, 0.0, TAU, 40, FORM.RED, by * 0.26, true)
+		tile.draw_line(spot.get_center() - Vector2(by, by) * 0.7, spot.get_center() + Vector2(by, by) * 0.7, FORM.RED, by * 0.26, true)
+	ART.fit(tile, _name_of(card), Vector2(box.get_center().x, box.size.y * 0.86), int(px * 0.9), box.size.x - 6.0, FORM.INK)
+
+
+## A paint can in this color.
+func _draw_paint(on: CanvasItem, area: Rect2, card: Dictionary) -> void:
+	var paint := Color.WHITE
+	var parts: Variant = card.get("color", [])
+	if int(card.get("id", -1)) >= 0 and parts is Array and (parts as Array).size() >= 3:
+		paint = Color(float(parts[0]), float(parts[1]), float(parts[2]))
+	var size := area.size.x
+	var middle := area.get_center() - Vector2(0.0, size * 0.04)
+	var wide := size * 0.3
+	var top := middle.y - size * 0.18
+	on.draw_arc(Vector2(middle.x, top), wide, PI, TAU, 32, FORM.INK, size * 0.045, true)
+	ART.shape(on, Rect2(middle.x - wide, top, wide * 2.0, size * 0.54), size * 0.07, Color(0.93, 0.94, 0.97), Color(0.68, 0.7, 0.78), FORM.INK, 2.0)
+	on.draw_rect(Rect2(middle.x - wide + 1.0, top + size * 0.17, wide * 2.0 - 2.0, size * 0.24), paint)
+	on.draw_set_transform(Vector2(middle.x, top), 0.0, Vector2(1.0, 0.3))
+	on.draw_circle(Vector2.ZERO, wide, FORM.INK, true, -1.0, true)
+	on.draw_circle(Vector2.ZERO, wide * 0.88, paint, true, -1.0, true)
+	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_track(tile: Tile) -> void:
+	var box := tile.inside()
+	var id := _RULES.TRACK_IDS[tile.at]
+	var best := _GARAGE.personal_best(id)
+	var need := _RULES.qualifying(id)
+	var side := box.size.y * 0.66
+	var hub := Vector2(9.0 + side * 0.5, box.get_center().y)
+	tile.draw_texture_rect(FORM.icon("watch"), Rect2(hub - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color.WHITE if best > 0.0 else Color(1.0, 1.0, 1.0, 0.4))
+	var x := side + 16.0
+	var wide := box.end.x - x - 8.0
+	ART.fit(tile, _RULES.track_name(id), Vector2(x, box.size.y * 0.2), px, wide, FORM.INK, 0.0)
+	ART.fit(tile, _RULES.clock(best) if best > 0.0 else "Not raced yet", Vector2(x, box.size.y * 0.5), int(px * 1.25) if best > 0.0 else px, wide, FORM.INK if best > 0.0 else Color(FORM.INK, 0.6), 0.0)
+	ART.fit(tile, "Qualify in %s" % _RULES.clock(need), Vector2(x, box.size.y * 0.8), int(px * 0.88), wide, Color(FORM.INK, 0.75), 0.0)
+	if best > 0.0 and best <= need:
+		check(tile, Vector2(box.end.x - px * 1.1, box.size.y * 0.5), px * 0.7)
+
+
+func _draw_record_line(on: Sketch) -> void:
+	var done := 0
+	for id: int in _RULES.TRACK_IDS:
+		var best := _GARAGE.personal_best(id)
+		if best > 0.0 and best <= _RULES.qualifying(id):
+			done += 1
+	ART.fit(on, "Speedway, Rural and Urban tracks. You have a qualifying time on %d of %d." % [done, _RULES.TRACK_IDS.size()], on.size * Vector2(0.5, 0.58), px, on.size.x - 12.0, FORM.INK)
+
+
+func _choose_prize(at: int) -> void:
+	if _prize != at:
+		_prize = at
+		_show_prizes()
+
+
+func _draw_prize(tile: Tile) -> void:
+	var box := tile.inside()
+	var side := minf(box.size.x, box.size.y) * (0.92 if tile.at < 30 else 0.86)
+	var spot := Rect2(box.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+	if tile.dull:
+		mystery(tile, box.get_center(), minf(side * 0.7, px * 2.6), FORM.GREY)
+	else:
+		_TROPHY.paint(tile, spot, tile.at)
+
+
+func _draw_shelf_name(on: Sketch, at: int) -> void:
 	var flags := _GARAGE.trophy_flags()
-	if index >= flags.size() or int(flags[index]) != 1:
-		return
-	var style := _panels[index].get_theme_stylebox("panel") as StyleBoxFlat
-	if style != null:
-		style.bg_color = _CREAM
-	_trophy_line.text = "Trophy %d : %s" % [index + 1, _RULES.trophy_text(index)]
+	var have := flags.slice(at * 10, at * 10 + 10).count(1) + flags.slice(at * 10, at * 10 + 10).count(1.0)
+	ART.fit(on, _SHELVES[at], Vector2(6.0, on.size.y * 0.5), px, on.size.x * 0.6, _AMBER.darkened(0.55), 0.0)
+	ART.fit(on, "%d of 10" % have, Vector2(on.size.x - 8.0, on.size.y * 0.5), px, on.size.x * 0.3, _AMBER.darkened(0.55), 1.0)
 
 
-func _shrink(index: int) -> void:
-	var flags := _GARAGE.trophy_flags()
-	var won := index < flags.size() and int(flags[index]) == 1
-	var style := _panels[index].get_theme_stylebox("panel") as StyleBoxFlat
-	if style != null:
-		style.bg_color = Color.WHITE if won else Color(0.8, 0.8, 0.8)
-	_trophy_line.text = ""
-
-
-func _trophy_center(index: int) -> Vector2:
-	if index >= 30:
-		return Vector2(-0.25 + float(index - 30) * 0.25, -0.38)
-	var column := index % 10
-	var row := int(float(index) / 10.0)
-	return Vector2(-0.76 + float(column) * 0.17, 0.475 - float(row) * 0.23)
-
-
-func _spin_button(stem: String, direction: int) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _art(stem + "_up")
-	button.texture_hover = _art(stem + "_roll")
-	button.texture_pressed = _art(stem + "_down")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = FOCUS_NONE
-	button.z_index = 3
-	button.button_down.connect(_set_spin.bind(direction))
-	button.button_up.connect(_set_spin.bind(0))
-	button.mouse_exited.connect(_set_spin.bind(0))
-	var caption := Label.new()
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = MOUSE_FILTER_IGNORE
-	caption.set_anchors_preset(PRESET_FULL_RECT)
-	button.add_child(caption)
-	return button
-
-
-func _set_spin(direction: int) -> void:
-	_spin = direction
-
-
-func _style_rotate(button: TextureButton) -> void:
-	var caption := button.get_child(0) as Label
-	if caption == null:
-		return
-	caption.position = Vector2.ZERO
-	# Leaves the right end of the button for its turning arrow.
-	caption.size = Vector2(button.size.x * 0.84, button.size.y)
-	_sign(caption, Color.WHITE, _px(0.035))
-
-
-func _style_delete() -> void:
-	var caption := _delete.get_child(0) as Label
-	if caption == null:
-		return
-	caption.position = Vector2.ZERO
-	caption.size = _delete.size
-	_sign(caption, Color.WHITE, _px(0.06))
-
-
-func _camel(stem: String) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _art(stem + "Up")
-	button.texture_hover = _art(stem + "Rollover")
-	button.texture_pressed = _art(stem + "Down")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = FOCUS_NONE
-	return button
-
-
-func _states(stem: String) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _art(stem + "_up")
-	button.texture_hover = _art(stem + "_rollover")
-	button.texture_pressed = _art(stem + "_down")
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = FOCUS_NONE
-	return button
-
-
-func _paint_arrow(button: TextureButton, stem: String, stuck: bool) -> void:
-	var state := "Inactive" if stuck else "Up"
-	button.texture_normal = _art(stem + state)
-	button.mouse_filter = MOUSE_FILTER_IGNORE if stuck else MOUSE_FILTER_STOP
-
-
-func _picture(stem: String) -> TextureRect:
-	var image := TextureRect.new()
-	image.texture = _art(stem)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	image.mouse_filter = MOUSE_FILTER_IGNORE
-	return image
-
-
-func _art(stem: String) -> Texture2D:
-	return load(_DIR + stem + ".png") as Texture2D
-
-
-func _sign(label: Label, color: Color, px: int) -> void:
-	ToonGui.style_label(label, color, px, Color(0, 0, 0), 1)
-	label.add_theme_font_override("font", ToonGui.sign_font())
-
-
-## One line above the category buttons. A long name is written smaller.
-func _fit_caption() -> void:
-	if _page_size == Vector2.ZERO:
-		return
-	var box := _rect(-0.75, -0.54, 0.75, -0.47)
-	var px := _px(0.0715)
-	var words := ToonGui.font().get_string_size(_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	if words > box.size.x:
-		px = maxi(int(float(px) * box.size.x / words), 8)
-	ToonGui.style_label(_caption, Color(0.5, 0.0, 0.0), px, Color(0, 0, 0), 1)
-	_put(_caption, box)
-
-
-func _place_icon() -> void:
-	if _icon == null or _page_size == Vector2.ZERO:
-		return
-	var lift := 0.035 if _delete != null and _delete.visible else 0.0
-	var box := _rect(-0.126, -0.425 + lift, 0.126, -0.172 + lift)
-	_put(_icon, box)
-	_put(_mark, box)
-	_put(_part_holder, box)
-	_mark.queue_redraw()
-
-
-func _place_confirm() -> void:
-	if _confirm == null:
-		return
-	_confirm.position = Vector2.ZERO
-	_confirm.size = _page_size
-	var origin := Vector2(0.0, -0.15)
-	_put(_confirm.get_child(1), _shifted(origin, -0.384, -0.232, 0.384, 0.211))
-	_put(_confirm_text, _shifted(origin, -0.3, 0.0, 0.3, 0.08))
-	ToonGui.style_label(_confirm_text, Color(0, 0, 0), _px(0.07), Color(0, 0, 0, 0), 0)
-	_put(_confirm.get_child(3), _local_box("CancelButtonUp", origin))
-	_put(_confirm.get_child(4), _local_box("CancelIcon", origin))
-	_put(_confirm.get_child(5), _local_box("CheckButtonUp", origin))
-	_put(_confirm.get_child(6), _local_box("CheckIcon", origin))
-
-
-func _local_box(piece_name: String, origin: Vector2) -> Rect2:
-	var row := _piece(piece_name)
-	return _shifted(origin, float(row.get("lx0", 0.0)), float(row.get("lz0", 0.0)), float(row.get("lx1", 0.0)), float(row.get("lz1", 0.0)))
-
-
-func _shifted(origin: Vector2, x0: float, z0: float, x1: float, z1: float) -> Rect2:
-	return _rect(origin.x + x0, origin.y + z0, origin.x + x1, origin.y + z1)
-
-
-func _arrow_box(row: Dictionary) -> Rect2:
-	return _rect(float(row.get("lx0", 0.0)), 0.209 + float(row.get("lz0", 0.0)), float(row.get("lx1", 0.0)), 0.209 + float(row.get("lz1", 0.0)))
-
-
-func _piece(piece_name: String) -> Dictionary:
-	var pieces: Variant = _layout.get("pieces", {})
-	if not (pieces is Dictionary):
-		return {}
-	var row: Variant = (pieces as Dictionary).get(piece_name, {})
-	return row if row is Dictionary else {}
-
-
-func _bounds(row: Dictionary) -> Rect2:
-	return _rect(float(row.get("x0", 0.0)), float(row.get("z0", 0.0)), float(row.get("x1", 0.0)), float(row.get("z1", 0.0)))
-
-
-func box_z0(row: Dictionary) -> float:
-	return float(row.get("z0", 0.0))
-
-
-func box_z1(row: Dictionary) -> float:
-	return float(row.get("z1", 0.0))
-
-
-func _rect(x0: float, z0: float, x1: float, z1: float) -> Rect2:
-	var top := _book_point(minf(x0, x1), maxf(z0, z1), _page_size)
-	var bottom := _book_point(maxf(x0, x1), minf(z0, z1), _page_size)
-	return Rect2(top, bottom - top)
-
-
-func _book_point(book_x: float, book_z: float, page_size: Vector2) -> Vector2:
-	var fx := (book_x + 1.0) / 2.0
-	var fy := (0.75 - book_z) / 1.5
-	return Vector2((fx - 0.0635) / 0.873 * page_size.x, (fy - 0.0118) / 0.873 * page_size.y)
-
-
-func _px(aspect_h: float) -> int:
-	return maxi(int(abs(_book_point(0.0, 0.0, _page_size).y - _book_point(0.0, aspect_h, _page_size).y)), 8)
-
-
-func _put(node: Control, box: Rect2) -> void:
-	if node == null:
-		return
-	node.position = box.position
-	node.size = box.size
-	ToonGui.settle(node, box.size)
+func _draw_prize_line(on: Sketch) -> void:
+	var won := int(_GARAGE.trophy_flags()[_prize]) == 1
+	ART.fit(on, "Trophy %d: %s" % [_prize + 1, _RULES.trophy_text(_prize)], on.size * Vector2(0.5, 0.35), int(px * 1.1), on.size.x - 12.0, FORM.INK)
+	ART.fit(on, "You won this one!" if won else "Not won yet", on.size * Vector2(0.5, 0.82), px, on.size.x - 12.0, FORM.GREEN.darkened(0.45) if won else Color(FORM.INK, 0.65))
