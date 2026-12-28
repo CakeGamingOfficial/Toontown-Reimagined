@@ -361,19 +361,7 @@ func _show_bubble(text: String, color: Color, clickable: bool = false) -> void:
 func _place_bubble() -> void:
 	if _bubble == null or _camera == null or _tom == null:
 		return
-	var head := _find(_tom, "def_head")
-	var point := _tom.global_position + Vector3(0.0, 3.4, 0.0)
-	if head:
-		point = head.global_position + Vector3(0.0, 0.55, 0.0)
-	if _camera.is_position_behind(point):
-		_bubble.visible = false
-		return
-	_bubble.visible = true
-	_bubble.reset_size()
-	var screen := _camera.unproject_position(point)
-	var view := _camera.get_viewport().get_visible_rect().size
-	var spot := screen + Vector2(-_bubble.size.x * 0.36, -_bubble.size.y - 14.0)
-	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
+	ToonGui.seat_over(_bubble, _tom, _camera)
 
 
 func _street(panda: Vector3) -> Vector3:

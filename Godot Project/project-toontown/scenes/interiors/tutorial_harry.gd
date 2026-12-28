@@ -5,8 +5,6 @@ extends Node
 ## recording: the book button flies to the corner, then he walks the pages
 ## for the map, the gags, and the new trolley ToonTask.
 
-## How far above his head bone the top of his head is.
-const _HEAD_TOP := 1.0
 const _BLACK := Color(0.08, 0.08, 0.1)
 const _TEAL := Color(0.0, 0.58, 0.64)
 const _LOOK := preload("res://scenes/interiors/tutorial_book_look.gd")
@@ -347,26 +345,16 @@ func _place_world_bubble() -> void:
 	if _world == null or not _world.visible or _harry == null:
 		return
 	var camera := _camera()
-	if camera == null:
-		_world.visible = false
-		return
-	_world.reset_size()
-	var view := camera.get_viewport().get_visible_rect().size
-	var head := _find(_harry, "def_head")
-	var point := (head.global_position if head != null else _harry.global_position + Vector3.UP * 3.5) + Vector3.UP * _HEAD_TOP
-	var spot := view * 0.5
-	if not camera.is_position_behind(point):
-		spot = camera.unproject_position(point)
-	# The tail hangs a third of the way along the box, so that part goes over his head.
-	var tail := _world.size.y + view.y * 0.028
-	_world.position = (spot - Vector2(_world.size.x * 0.36, tail)).clamp(Vector2(16.0, 16.0), (view - _world.size - Vector2(16.0, 34.0)).max(Vector2(16.0, 16.0)))
+	if camera != null:
+		ToonGui.seat_over(_world, _harry, camera)
+		_world.visible = true
 
 
 func _build_look() -> void:
 	var book := _book()
 	if book == null or _look != null:
 		return
-	var face := await _portrait()
+	var face := await _LOOK.face(self, _harry_style())
 	_look = _LOOK.new()
 	_look.portrait = face
 	_look.z_index = 40
@@ -380,62 +368,6 @@ func _hand_spot() -> Vector2:
 	if camera == null or hand == null or camera.is_position_behind(hand.global_position):
 		return Vector2.INF
 	return camera.unproject_position(hand.global_position)
-
-
-func _portrait() -> Texture2D:
-	var port := SubViewport.new()
-	port.name = "HarryHead"
-	port.own_world_3d = true
-	port.transparent_bg = true
-	port.size = Vector2i(200, 248)
-	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(port)
-	var world := Node3D.new()
-	port.add_child(world)
-	var env := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0, 0, 0, 0)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(1, 1, 1)
-	environment.ambient_light_energy = 1.2
-	env.environment = environment
-	world.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28.0, 35.0, 0.0)
-	world.add_child(sun)
-	var actor := ToonActor.new()
-	world.add_child(actor)
-	actor.show_style(_harry_style())
-	_hide_body(actor)
-	var cam := Camera3D.new()
-	# ToonHeadFrame uses the flat GUI camera. A close perspective lens sits
-	# on the muzzle and balloons the skull over the speech balloon.
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 1.7
-	world.add_child(cam)
-	await get_tree().process_frame
-	var focus := actor.global_position + Vector3(0.0, 3.5, 0.0)
-	var head := _find(actor, "def_head")
-	if head:
-		focus = head.global_position + Vector3(0.0, 0.24, 0.0)
-	cam.global_position = focus + Vector3(0.0, 0.0, 4.0)
-	cam.look_at(focus, Vector3.UP)
-	cam.current = true
-	return port.get_texture()
-
-
-func _hide_body(node: Node) -> void:
-	var part := String(node.name)
-	# ToonHeadFrame shows the head only. The shirt under this camera reads as Harry.
-	if node is MeshInstance3D and not _is_head_part(part):
-		node.visible = false
-	for child in node.get_children():
-		_hide_body(child)
-
-
-func _is_head_part(part: String) -> bool:
-	return part.begins_with("head") or part.begins_with("ears") or part.begins_with("eyes") or part.begins_with("muzzle") or part.begins_with("eyelash") or part == "nose" or part == "node" or part == "node2" or part.contains("pupil")
 
 
 func _harry_style() -> ToonStyle:

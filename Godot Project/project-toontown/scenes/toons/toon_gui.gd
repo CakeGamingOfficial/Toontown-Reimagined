@@ -385,6 +385,68 @@ static func play_sfx(host: Node, path: String) -> void:
 	player.play()
 
 
+## Where a speech bubble's tail comes down on somebody, just over the top of the head. The
+## spot follows them slowly, so the bubble does not bob along with the way they talk.
+static func above_head(actor: Node3D) -> Vector3:
+	var high := Vector3(0.0, 4.7, 0.0)
+	var head := actor.find_child("def_head", true, false) as Node3D
+	if head != null:
+		var tall := actor.global_basis.get_scale().y
+		high = head.global_position - actor.global_position + Vector3.UP * (tall if tall > 0.05 else 1.0)
+	var last: Variant = actor.get_meta("speech_spot", high)
+	if last is Vector3 and (last as Vector3).distance_to(high) < 1.5:
+		high = (last as Vector3).lerp(high, 0.08)
+	actor.set_meta("speech_spot", high)
+	return actor.global_position + high
+
+
+## Seats a speech bubble over whoever is talking. It hides when they are behind the camera.
+static func seat_over(bubble: Control, actor: Node3D, camera: Camera3D) -> void:
+	var point := above_head(actor)
+	bubble.visible = not camera.is_position_behind(point)
+	if bubble.visible:
+		bubble.reset_size()
+		var view := camera.get_viewport().get_visible_rect()
+		var spot := camera.unproject_position(point)
+		seat_bubble(bubble, spot, view)
+		clear_of_chat(bubble, spot, view)
+
+
+## The chat log is drawn over speech bubbles, so one that would go under it steps to the side.
+static func clear_of_chat(bubble: Control, spot: Vector2, view: Rect2) -> void:
+	for chat: Node in bubble.get_tree().get_nodes_in_group("speedchat"):
+		var log_box: Rect2 = chat.call("screen_rect")
+		if not log_box.has_area() or not log_box.intersects(bubble.get_rect()):
+			continue
+		var right := Rect2(log_box.end.x, view.position.y, view.end.x - log_box.end.x, view.size.y)
+		var left := Rect2(view.position, Vector2(log_box.position.x - view.position.x, view.size.y))
+		var side := right if spot.x >= log_box.get_center().x or left.size.x < bubble.size.x + 24.0 else left
+		if side.size.x >= bubble.size.x + 24.0:
+			seat_bubble(bubble, spot, side)
+
+
+## Puts the tip of the bubble's tail at a spot on the screen. At the edge of the view the
+## bubble stops, and its tail slides along it to keep pointing at the spot.
+static func seat_bubble(bubble: Control, spot: Vector2, view: Rect2) -> void:
+	const TAIL_AT := 0.36
+	var box := bubble.get_theme_stylebox("panel")
+	var px := 18.0
+	if box.get("tail_at") != null:
+		px = float(box.get("px"))
+	var wide := maxf(bubble.size.x, 1.0)
+	var tip := spot.x + px * 0.2
+	var room := (view.end - bubble.size - Vector2(12.0, 12.0 + px * 0.85)).max(view.position + Vector2(12.0, 12.0))
+	bubble.position = Vector2(tip - wide * TAIL_AT, spot.y - bubble.size.y - px).clamp(view.position + Vector2(12.0, 12.0), room)
+	if box.get("tail_at") == null:
+		return
+	var along := clampf((tip - bubble.position.x) / wide, 0.0, 1.0)
+	if absf(along - TAIL_AT) < 0.01:
+		along = TAIL_AT
+	if absf(float(box.get("tail_at")) - along) > 0.004:
+		box.set("tail_at", along)
+		box.emit_changed()
+
+
 ## Click-to-continue speech. The arrow is a sibling, so a PanelContainer
 ## cannot stretch it across the card, and it blinks in the bottom-right corner.
 static func attach_next_arrow(host: Control) -> TextureRect:

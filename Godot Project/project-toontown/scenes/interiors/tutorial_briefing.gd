@@ -18,6 +18,7 @@ const _TEAL := Color(0.0, 0.58, 0.64)
 const _PINK := Color(0.84, 0.27, 0.45)
 
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _LOOK := preload("res://scenes/interiors/tutorial_book_look.gd")
 const _GIFT := preload("res://scenes/interiors/tutorial_gift.gd")
 const _POCKETS := preload("res://scenes/interiors/tutorial_pockets.gd")
 const _POP := "res://assets/audio/sfx/GUI_balloon_popup.ogg"
@@ -38,10 +39,7 @@ var _poster_drop: Tween
 var _shot := Transform3D.IDENTITY
 var _watching := false
 var _bubble_on := false
-# Height above Tom's feet, taken once from the resting head. The talk cycle
-# moves def_head, and following that makes the bubble bob.
-var _speech_offset := Vector3(0.15, 4.7, 0.0)
-var _speech_cached := false
+var _card: _LOOK
 
 
 func setup(host: Node3D, meter: LaffMeter, loadout: ToonLoadout) -> void:
@@ -51,7 +49,6 @@ func setup(host: Node3D, meter: LaffMeter, loadout: ToonLoadout) -> void:
 	_build_poster()
 	_build_bubble()
 	_build_quest()
-	_cache_speech_anchor()
 
 
 func start() -> void:
@@ -91,9 +88,16 @@ func _run() -> void:
 	_expression("surprised")
 	await _gesture("pstart", 1.5, false)
 	_gesture("rpoint", 1.0, true)
+	_card = _LOOK.new()
+	_card.speaker = "Tutorial Tom"
+	_card.portrait = await _LOOK.face(self, _tom().get("_style") as ToonStyle)
+	_hud().add_child(_card)
 	_look_outside()
+	_card.say("OH NO! There's a Cog outside my shop!", true)
 	await _line("OH NO! There's a Cog outside my shop!", _TEAL, "")
 	_watching = false
+	_card.queue_free()
+	_card = null
 	_STAGE.cut(_camera(), _shot.origin, _shot.origin - _shot.basis.z * 10.0)
 	await _line("HELP ME, PLEASE! Defeat that Cog!", _TEAL, "")
 	await _gesture("pstart", -1.0, false)
@@ -139,8 +143,6 @@ func _look_outside() -> void:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("ui_accept"):
-		_advance = true
 	if not _bubble_on or _host == null or _bubble == null:
 		return
 	var camera := _host.get_node_or_null("Camera") as Camera3D
@@ -152,21 +154,13 @@ func _process(delta: float) -> void:
 	if _watching and flunky != null:
 		var ahead := camera.global_position.direction_to(flunky.global_position + Vector3(0.0, 3.0, 0.0))
 		camera.look_at(camera.global_position + (-camera.global_basis.z).lerp(ahead, minf(delta * 3.0, 1.0)), Vector3.UP)
-	_bubble.visible = true
-	_bubble.reset_size()
-	var view := _view()
-	var screen := Vector2(view.x * 0.58, view.y * 0.28)
-	if not _speech_cached:
-		_cache_speech_anchor()
-	var point := tom.global_position + _speech_offset
-	if not camera.is_position_behind(point):
-		screen = camera.unproject_position(point) + Vector2(36, -_bubble.size.y - 8)
 	if _watching:
-		screen = Vector2((view.x - _bubble.size.x) * 0.5, view.y * 0.86 - _bubble.size.y * 0.5)
-	var pos := screen
-	pos.x = clampf(pos.x, 20.0, maxf(20.0, view.x - _bubble.size.x - 20.0))
-	pos.y = clampf(pos.y, 20.0, maxf(20.0, view.y - _bubble.size.y - 20.0))
-	_bubble.position = pos
+		# He is out of the picture, so his face comes along on the card.
+		_bubble.visible = false
+		var view := _view()
+		_card.book = Rect2(view.x * 0.5 - view.y * 0.45, 0.0, view.y * 1.05, view.y * 0.8)
+		return
+	ToonGui.seat_over(_bubble, tom, camera)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -174,20 +168,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
 		if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 			_advance = true
-	elif event.is_action_pressed("ui_accept"):
+
+
+## Enter is also the key for chatting, so his words take it first. One press moves them
+## along once.
+func _input(event: InputEvent) -> void:
+	if _bubble_on and event.is_action_pressed("ui_accept") and not get_viewport().gui_get_focus_owner() is LineEdit:
 		_advance = true
-
-
-func _cache_speech_anchor() -> void:
-	var tom := _tom()
-	if tom == null:
-		return
-	var head := tom.find_child("def_head", true, false) as Node3D
-	if head == null:
-		return
-	var lift := head.global_position.y - tom.global_position.y + 0.7
-	_speech_offset = Vector3(0.15, lift, 0.0)
-	_speech_cached = true
+		get_viewport().set_input_as_handled()
 
 
 func hide_speech() -> void:

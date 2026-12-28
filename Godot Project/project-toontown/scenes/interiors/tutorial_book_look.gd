@@ -1,6 +1,7 @@
 extends Control
 
-## What the Toontorial draws over the Shticker Book: HQ Harry's words on a card under the
+## What the Toontorial draws over the Shticker Book, and whenever whoever is talking is out
+## of the picture: the words on a card under the
 ## pages, a bouncing arrow at whatever comes next, a glowing ring around what he is talking
 ## about, and the sunburst behind the book when he hands it over.
 
@@ -11,6 +12,7 @@ const _RED := Color(0.92, 0.22, 0.28)
 const _YELLOW := Color(1.0, 0.86, 0.2)
 const _STARS: Array[Color] = [Color(1.0, 0.86, 0.2), Color(1.0, 0.56, 0.8), Color(0.4, 0.8, 1.0), Color(0.55, 0.9, 0.4)]
 
+var speaker := "HQ Harry"
 var portrait: Texture2D
 var words := ""
 ## Whether the words wait for a click. When they do not, the arrow shows what to press.
@@ -85,8 +87,8 @@ func _draw_words() -> void:
 		draw_texture_rect(portrait, Rect2(hub - face * 0.5 + Vector2(0.0, radius * 0.04), face), false)
 	var tag := int(tall * 0.2)
 	var left := hub.x + radius + tall * 0.12
-	var name_wide := ToonGui.font().get_string_size("HQ Harry", HORIZONTAL_ALIGNMENT_LEFT, -1, tag).x
-	_FORM.ribbon(self, "HQ Harry", Vector2(left + name_wide * 0.5 + tag * 1.2, area.position.y + tag * 0.1), tag, _RED)
+	var name_wide := ToonGui.font().get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, tag).x
+	_FORM.ribbon(self, speaker, Vector2(left + name_wide * 0.5 + tag * 1.2, area.position.y + tag * 0.1), tag, _RED)
 	var room := area.end.x - left - tall * (0.42 if waiting else 0.2)
 	var px := int(tall * 0.215)
 	var lines := _wrap(words, px, room)
@@ -198,3 +200,60 @@ func _solid(points: PackedVector2Array, top: Color, bottom: Color, line: float) 
 	for point: Vector2 in points:
 		draw_circle(point, line, _ART.INK, true, -1.0, true)
 	draw_polygon(points, colors)
+
+
+## A picture of just somebody's head, live, for the card. It belongs to owner.
+static func face(owner: Node, style: ToonStyle) -> Texture2D:
+	var port := SubViewport.new()
+	port.name = "TalkingHead"
+	port.own_world_3d = true
+	port.transparent_bg = true
+	port.size = Vector2i(200, 248)
+	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	owner.add_child(port)
+	var world := Node3D.new()
+	port.add_child(world)
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0, 0, 0, 0)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(1, 1, 1)
+	environment.ambient_light_energy = 1.2
+	env.environment = environment
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-28.0, 35.0, 0.0)
+	world.add_child(sun)
+	var actor := ToonActor.new()
+	world.add_child(actor)
+	actor.show_style(style)
+	_hide_body(actor)
+	var cam := Camera3D.new()
+	# ToonHeadFrame uses the flat GUI camera. A close perspective lens sits
+	# on the muzzle and balloons the skull over the speech balloon.
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 1.7
+	world.add_child(cam)
+	await owner.get_tree().process_frame
+	var focus := actor.global_position + Vector3(0.0, 3.5, 0.0)
+	var head := actor.find_child("def_head", true, false) as Node3D
+	if head:
+		focus = head.global_position + Vector3(0.0, 0.24, 0.0)
+	cam.global_position = focus + Vector3(0.0, 0.0, 4.0)
+	cam.look_at(focus, Vector3.UP)
+	cam.current = true
+	return port.get_texture()
+
+
+static func _hide_body(node: Node) -> void:
+	var part := String(node.name)
+	# ToonHeadFrame shows the head only. The shirt under this camera reads as Harry.
+	if node is MeshInstance3D and not _is_head_part(part):
+		node.visible = false
+	for child in node.get_children():
+		_hide_body(child)
+
+
+static func _is_head_part(part: String) -> bool:
+	return part.begins_with("head") or part.begins_with("ears") or part.begins_with("eyes") or part.begins_with("muzzle") or part.begins_with("eyelash") or part == "nose" or part == "node" or part == "node2" or part.contains("pupil")
