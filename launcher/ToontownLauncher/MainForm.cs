@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -17,77 +16,61 @@ using System.Windows.Forms;
 
 namespace ToontownLauncher
 {
-    sealed class MainForm : Form
+    sealed class MainForm : Form, IPainted
     {
-        static readonly Color Outline = Color.FromArgb(18, 38, 74);
-        static readonly Color Yellow = Color.FromArgb(255, 208, 0);
-        static readonly Color Green = Color.FromArgb(40, 209, 56);
-        static readonly Color GreenDark = Color.FromArgb(14, 120, 30);
-        static readonly Color Blue = Color.FromArgb(30, 144, 255);
-        static readonly Color Red = Color.FromArgb(240, 45, 45);
-        static readonly Color DockBlue = Color.FromArgb(20, 90, 176);
-        static readonly Color Inset = Color.FromArgb(234, 246, 255);
-        static readonly Color SkyTop = Color.FromArgb(124, 224, 255);
-        static readonly Color SkyMid = Color.FromArgb(42, 164, 244);
-        static readonly Color SkyBot = Color.FromArgb(13, 75, 156);
+        const int Wide = 1024;
+        const int Tall = 760;
+        static readonly RectangleF NewsAt = new RectangleF(598, 74, 408, 460);
+        static readonly RectangleF BoardAt = new RectangleF(16, 552, 992, 194);
+        static readonly RectangleF SettingsAt = new RectangleF(188, 92, 648, 562);
+        static readonly RectangleF NotesAt = new RectangleF(152, 64, 720, 620);
+        static readonly RectangleF CreditsAt = new RectangleF(252, 190, 520, 356);
+        static readonly Color Tab = Color.FromArgb(124, 156, 206);
 
         readonly string _baseDir;
         readonly string _configPath;
         readonly LauncherConfig _config;
         readonly Image _logo;
-        readonly Font _display;
-        readonly Font _ui;
-        readonly Font _uiBold;
-        readonly Font _uiSm;
-        readonly string[] _badges;
-        readonly string[] _dates;
-        readonly string[] _titles;
-        readonly string[] _subs;
-        readonly Color[] _bannerTop;
-        readonly Color[] _bannerBot;
-        readonly ToonButton[] _dots;
+        readonly Image _pie;
+        readonly Dictionary<string, Image> _scenes = new Dictionary<string, Image>();
+        Bitmap _behind;
+        bool _roundedByWindows;
 
-        Label _synced;
-        Label _releaseCaption;
-        Label _releaseName;
-        Label _badge;
-        Label _date;
-        Banner _banner;
-        ToonButton _prev;
-        ToonButton _next;
-        Label _modeBody;
-        Label _addressLabel;
-        TextBox _addressBox;
-        Label _portLabel;
-        TextBox _portBox;
+        ToonLabel _releaseCaption;
+        ToonLabel _releaseName;
+        NotesView _news;
+        ToonLabel _modeBody;
+        ToonLabel _addressLabel;
+        ToonField _addressBox;
+        ToonLabel _portLabel;
+        ToonField _portBox;
         ToonButton _soloTab;
         ToonButton _hostTab;
         ToonButton _joinTab;
-        Label _patchStatus;
-        Label _patchPercent;
-        PatchBar _bar;
+        ToonLabel _patchStatus;
+        ToonLabel _patchPercent;
+        PieBar _bar;
         ToonButton _play;
         ToonButton[] _lock;
-        Panel _dim;
-        RoundPanel _settings;
-        TextBox _settingsPort;
-        Label _settingsNote;
+        Overlay[] _overlays;
+        Overlay _settings;
+        Overlay _credits;
+        Overlay _notesCard;
+        ToonField _settingsPort;
+        ToonLabel _settingsNote;
         ToonButton _winWindowed;
         ToonButton _winBorder;
         ToonButton _winFull;
-        ToonButton _resPrev;
-        ToonButton _resNext;
-        Label _resValue;
-        ToonButton _channelMain;
-        ToonButton _channelExperimental;
+        ToonLabel _resValue;
+        SceneButton _channelMain;
+        SceneButton _channelExperimental;
+        SceneButton _channelOverhaul;
         string _windowMode = "windowed";
         string _branchChoice = "main";
         List<Size> _resolutions;
         int _resIndex;
-        RoundPanel _credits;
-        RoundPanel _notesCard;
-        Label _notesTitle;
-        TextBox _notesBox;
+        ToonLabel _notesTitle;
+        NotesView _notesBox;
         string _mode = "solo";
         string _remoteTag;
         string _remoteName;
@@ -97,16 +80,11 @@ namespace ToontownLauncher
         bool _playLocal;
         bool _dragging;
         Point _drag;
-        int _slide;
         CancellationTokenSource _cancel;
         System.Windows.Forms.Timer _handOff;
-        System.Windows.Forms.Timer _slides;
         System.Windows.Forms.Timer _stripes;
         int _handOffTries;
         int _seenAt;
-        static PrivateFontCollection _fonts;
-        static GCHandle _fontPin;
-        static byte[] _fontBytes;
 
         public MainForm()
         {
@@ -115,32 +93,18 @@ namespace ToontownLauncher
             _config = LauncherConfig.Load(_configPath);
             DisplayFile.ReadInto(_config);
             PlaceLegacyGame();
-            _logo = CropLogo(LoadImage("logo.png"));
-            var family = LoadFamily();
-            _display = new Font(family, 22f, FontStyle.Bold, GraphicsUnit.Pixel);
-            _ui = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
-            _uiBold = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel);
-            _uiSm = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
-            _badges = new[] { "Release", "Play Together", "Packs" };
-            _dates = new[] { "This computer", "Host and Join", "game folder" };
-            _titles = new[] { "Toontown Reimagined", "Host a game, then your friend joins.", "Every .pck in the game folder is loaded." };
-            _subs = new[] {
-                "Play checks GitHub, then starts Toontown.exe.",
-                "Your friend types one of your addresses and the same port. 127.0.0.1 is this computer only.",
-                "Play downloads the packs and Toontown.exe when they change."
-            };
-            _bannerTop = new[] { Color.FromArgb(40, 168, 255), Color.FromArgb(107, 70, 193), Color.FromArgb(13, 148, 136) };
-            _bannerBot = new[] { Color.FromArgb(184, 240, 255), Color.FromArgb(233, 216, 253), Color.FromArgb(204, 251, 241) };
-            _dots = new ToonButton[3];
+            Look.Scale = FitScale();
+            _logo = CropLogo(Look.Picture("logo.png"));
+            _pie = Look.Picture("pie.png");
 
             Text = "Toontown Reimagined";
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1024, 760);
-            BackColor = SkyMid;
-            Font = _ui;
+            BackColor = Look.Blue;
             DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            ClientSize = new Size(Look.U(Wide), Look.U(Tall));
 
             var iconStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.ico");
             if (iconStream != null)
@@ -151,72 +115,105 @@ namespace ToontownLauncher
             Build();
             ClearPartials();
             ApplyMode();
-            ApplySlide();
+            PaintScene();
             ShowVersion();
-            _slides = new System.Windows.Forms.Timer();
-            _slides.Interval = 7000;
-            _slides.Tick += delegate { SetSlide(_slide + 1); };
-            _slides.Start();
             _stripes = new System.Windows.Forms.Timer();
             _stripes.Interval = 40;
-            _stripes.Tick += delegate { if (_bar != null) _bar.Nudge(); };
+            _stripes.Tick += delegate { if (_busy) _bar.Nudge(); };
             _stripes.Start();
+        }
+
+        // Follows the size Windows is set to, but never past the edge of the screen.
+        static float FitScale()
+        {
+            float dpi;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero))
+                dpi = g.DpiX / 96f;
+            var area = Screen.PrimaryScreen == null ? new Rectangle(0, 0, 1920, 1080) : Screen.PrimaryScreen.WorkingArea;
+            return FitScale(dpi, area.Size);
+        }
+
+        static float FitScale(float dpi, Size area)
+        {
+            var most = Math.Min(area.Width * 0.98f / Wide, area.Height * 0.98f / Tall);
+            return Math.Max(0.6f, Math.Min(Math.Max(1f, dpi), most));
+        }
+
+        public Bitmap Behind
+        {
+            get { return _behind; }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                // Lets the taskbar button minimize the window, and gives it a shadow.
+                var made = base.CreateParams;
+                made.Style |= 0x20000;
+                made.ClassStyle |= 0x20000;
+                return made;
+            }
+        }
+
+        [DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // Windows 11 rounds the corners smoothly. Older ones need them cut out.
+            try
+            {
+                var round = 2;
+                _roundedByWindows = DwmSetWindowAttribute(Handle, 33, ref round, 4) == 0;
+            }
+            catch (Exception)
+            {
+                _roundedByWindows = false;
+            }
+            CutCorners();
+            if (_behind != null)
+                PaintScene();
+        }
+
+        void CutCorners()
+        {
+            if (_roundedByWindows)
+            {
+                Region = null;
+                return;
+            }
+            using (var path = Look.Round(new RectangleF(0, 0, Width, Height), Look.U(22)))
+                Region = new Region(path);
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (!IsHandleCreated || WindowState != FormWindowState.Normal)
+                return;
+            CutCorners();
+            if (_behind != null && _behind.Size != ClientSize)
+                PaintScene();
         }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            _play.Focus();
             BeginCheckVersion();
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            var rect = ClientRectangle;
-            using (var brush = new LinearGradientBrush(rect, SkyTop, SkyBot, 90f))
-            {
-                var blend = new ColorBlend();
-                blend.Colors = new[] { SkyTop, SkyMid, SkyBot };
-                blend.Positions = new[] { 0f, 0.45f, 1f };
-                brush.InterpolationColors = blend;
-                e.Graphics.FillRectangle(brush, rect);
-            }
-            using (var cloud = new SolidBrush(Color.FromArgb(210, 255, 255, 255)))
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                e.Graphics.FillEllipse(cloud, 28, 18, 150, 58);
-                e.Graphics.FillEllipse(cloud, 70, 4, 120, 70);
-                e.Graphics.FillEllipse(cloud, 130, 22, 100, 50);
-                e.Graphics.FillEllipse(cloud, 760, 680, 180, 64);
-                e.Graphics.FillEllipse(cloud, 820, 660, 140, 78);
-            }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            if (_logo == null)
-                return;
-            var g = e.Graphics;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            var dest = new Rectangle(48, 52, 320, 256);
-            var shadow = new Rectangle(dest.X + 8, dest.Y + 12, dest.Width, dest.Height);
-            using (var attributes = new ImageAttributes())
-            {
-                var matrix = new ColorMatrix();
-                matrix.Matrix00 = 0f;
-                matrix.Matrix11 = 0f;
-                matrix.Matrix22 = 0f;
-                matrix.Matrix33 = 0.28f;
-                attributes.SetColorMatrix(matrix);
-                g.DrawImage(_logo, shadow, 0, 0, _logo.Width, _logo.Height, GraphicsUnit.Pixel, attributes);
-            }
-            g.DrawImage(_logo, dest);
+            if (_behind != null)
+                e.Graphics.DrawImageUnscaled(_behind, 0, 0);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && !_dim.Visible && e.Y < 320 && e.X < 400)
+            if (e.Button == MouseButtons.Left)
             {
                 _dragging = true;
                 _drag = e.Location;
@@ -240,382 +237,186 @@ namespace ToontownLauncher
             base.OnMouseUp(e);
         }
 
-        protected override void OnSizeChanged(EventArgs e)
+        protected override bool ProcessCmdKey(ref Message message, Keys keys)
         {
-            base.OnSizeChanged(e);
-            using (var path = Shape.Round(new Rectangle(0, 0, Width, Height), 28))
-                Region = new Region(path);
+            if (keys == Keys.Escape && OverlayOpen())
+            {
+                HideOverlays();
+                return true;
+            }
+            return base.ProcessCmdKey(ref message, keys);
+        }
+
+        Image Scene(string channel)
+        {
+            var name = channel == "main" ? "scene_main.jpg" : channel == "experimental" ? "scene_experimental.jpg" : "scene_overhaul.jpg";
+            Image scene;
+            if (!_scenes.TryGetValue(name, out scene))
+            {
+                scene = Look.Picture(name);
+                _scenes[name] = scene;
+            }
+            return scene;
+        }
+
+        // Paints everything that sits behind the buttons. Each version has its own scene.
+        void PaintScene()
+        {
+            var fresh = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(fresh))
+            {
+                Look.Smooth(g);
+                g.Clear(Look.Blue);
+                var scene = Scene(PlayChannel());
+                if (scene != null)
+                    using (var edges = new ImageAttributes())
+                    {
+                        edges.SetWrapMode(WrapMode.TileFlipXY);
+                        g.DrawImage(scene, new Rectangle(0, 0, fresh.Width, fresh.Height), 0, 0, scene.Width, scene.Height, GraphicsUnit.Pixel, edges);
+                    }
+                g.ScaleTransform(Look.Scale, Look.Scale);
+                if (_logo != null)
+                    g.DrawImage(_logo, new RectangleF(141, 10, 310, 248));
+                Look.Scroll(g, NewsAt);
+                using (var font = Look.Loud(25f))
+                    Look.Ribbon(g, NewsAt.X + NewsAt.Width / 2, NewsAt.Y + 32, 236, "What's New", font);
+                Look.Board(g, BoardAt);
+                if (!_roundedByWindows)
+                    using (var path = Look.Round(new RectangleF(1.5f, 1.5f, Wide - 3, Tall - 3), 21f))
+                    using (var pen = new Pen(Look.Ink, 4f))
+                        g.DrawPath(pen, path);
+            }
+            var old = _behind;
+            _behind = fresh;
+            if (old != null)
+                old.Dispose();
+            Invalidate(true);
+        }
+
+        T Add<T>(Control parent, T control, float x, float y, float width, float height) where T : Control
+        {
+            Look.Place(control, x, y, width, height);
+            control.Parent = parent;
+            return control;
+        }
+
+        ToonButton Button(Control parent, string caption, Color fill, float size, float x, float y, float width, float height, Action click)
+        {
+            var button = new ToonButton(Look.Loud(size), fill);
+            button.Text = caption;
+            button.Click += delegate { click(); };
+            return Add(parent, button, x, y, width, height);
+        }
+
+        ToonLabel Words(Control parent, string text, Font font, Color color, ContentAlignment align, float line, float x, float y, float width, float height)
+        {
+            var label = new ToonLabel(font, color, align, line);
+            label.Text = text;
+            return Add(parent, label, x, y, width, height);
         }
 
         void Build()
         {
-            var min = new ToonButton(_uiBold, Yellow, Outline);
-            min.Text = "–";
-            min.Radius = 14;
-            min.SetBounds(948, 10, 28, 28);
-            min.Click += delegate { WindowState = FormWindowState.Minimized; };
-            var close = new ToonButton(_uiBold, Red, Color.White);
-            close.Text = "×";
-            close.Radius = 14;
-            close.SetBounds(982, 10, 28, 28);
-            close.Click += delegate { Close(); };
+            var left = ContentAlignment.MiddleLeft;
+            var middle = ContentAlignment.MiddleCenter;
+            var settings = Button(this, "Settings", Look.Yellow, 17f, 620, 14, 104, 40, ShowSettings);
+            var credits = Button(this, "Credits", Look.Blue, 17f, 730, 14, 94, 40, ShowCredits);
+            var github = Button(this, "GitHub", Look.Blue, 17f, 830, 14, 90, 40, delegate { OpenPage("https://github.com/CakeGamingOfficial/Toontown-Reimagined/releases"); });
+            Button(this, "-", Look.Yellow, 17f, 928, 14, 38, 40, delegate { WindowState = FormWindowState.Minimized; }).AccessibleName = "Minimize";
+            Button(this, "x", Look.Red, 17f, 970, 14, 38, 40, Close).AccessibleName = "Close";
 
-            var sync = new RoundPanel();
-            sync.Fill = Outline;
-            sync.Radius = 14;
-            sync.SetBounds(16, 12, 360, 28);
-            _synced = MakeLabel(_uiSm, Yellow, Outline, ContentAlignment.MiddleLeft);
-            _synced.SetBounds(12, 2, 336, 24);
-            _synced.Parent = sync;
+            _releaseName = Words(this, "", Look.Loud(27f), Look.Ink, middle, 0f, 624, 136, 356, 34);
+            _releaseCaption = Words(this, "", Look.Plain(15f), Color.FromArgb(206, 44, 48), middle, 0f, 624, 168, 356, 20);
+            _news = Add(this, new NotesView(15f, false), 630, 198, 344, 250);
+            var notes = Button(this, "Read All", Color.FromArgb(246, 158, 40), 17f, 632, 456, 160, 42, ShowNotes);
+            var check = Button(this, "Check Updates", Look.Blue, 17f, 812, 456, 160, 42, CheckForUpdates);
 
-            var releaseCard = new RoundPanel();
-            releaseCard.Fill = Color.White;
-            releaseCard.Radius = 16;
-            releaseCard.SetBounds(744, 144, 248, 72);
-            _releaseCaption = MakeLabel(_uiSm, Color.FromArgb(100, 116, 139), Color.White, ContentAlignment.MiddleLeft);
-            _releaseCaption.Text = "MAIN";
-            _releaseCaption.SetBounds(16, 8, 216, 18);
-            _releaseCaption.Parent = releaseCard;
-            _releaseName = MakeLabel(_display, Outline, Color.White, ContentAlignment.MiddleLeft);
-            _releaseName.SetBounds(16, 28, 216, 32);
-            _releaseName.Parent = releaseCard;
+            _soloTab = Button(this, "Solo", Tab, 20f, 36, 568, 128, 44, delegate { Choose("solo"); });
+            _hostTab = Button(this, "Host", Tab, 20f, 172, 568, 128, 44, delegate { Choose("host"); });
+            _joinTab = Button(this, "Join", Tab, 20f, 308, 568, 128, 44, delegate { Choose("join"); });
+            _modeBody = Words(this, "", Look.Plain(16f), Color.White, left, 1.6f, 36, 618, 660, 44);
+            _addressLabel = Words(this, "Address", Look.Plain(17f), Color.White, left, 1.6f, 36, 620, 76, 40);
+            _addressBox = Add(this, new ToonField("Address"), 112, 620, 340, 40);
+            _addressBox.Box.Text = _config.Address;
+            _portLabel = Words(this, "Port", Look.Plain(17f), Color.White, left, 1.6f, 466, 620, 44, 40);
+            _portBox = Add(this, new ToonField("Port"), 510, 620, 92, 40);
+            _portBox.Box.Text = _config.Port.ToString();
+            _play = Button(this, "PLAY!", Look.Green, 50f, 716, 568, 272, 96, PlayCurrent);
+            _patchStatus = Words(this, "", Look.Plain(16f), Color.White, left, 1.6f, 36, 667, 860, 24);
+            _patchPercent = Words(this, "", Look.Loud(20f), Color.FromArgb(255, 226, 90), ContentAlignment.MiddleRight, 2f, 906, 666, 82, 26);
+            _bar = Add(this, new PieBar(_pie), 30, 692, 964, 42);
 
-            var news = new RoundPanel();
-            news.Fill = Color.White;
-            news.Radius = 24;
-            news.SetBounds(16, 324, 600, 252);
-            _badge = MakeLabel(_uiSm, Color.White, Red, ContentAlignment.MiddleCenter);
-            _badge.SetBounds(16, 14, 150, 24);
-            _badge.Parent = news;
-            _date = MakeLabel(_uiSm, Color.FromArgb(100, 116, 139), Color.White, ContentAlignment.MiddleLeft);
-            _date.SetBounds(174, 14, 220, 24);
-            _date.Parent = news;
-            for (var i = 0; i < 3; i++)
-            {
-                var index = i;
-                var dot = new ToonButton(_uiSm, Color.FromArgb(203, 213, 225), Outline);
-                dot.Text = "";
-                dot.Radius = 6;
-                dot.Edge = 0f;
-                dot.Click += delegate { SetSlide(index); };
-                dot.Parent = news;
-                _dots[i] = dot;
-            }
-            _banner = new Banner(_display, _uiBold);
-            _banner.Radius = 16;
-            _banner.SetBounds(16, 48, 568, 148);
-            _banner.Parent = news;
-            _prev = new ToonButton(_uiBold, Color.White, Outline);
-            _prev.Text = "<";
-            _prev.Radius = 14;
-            _prev.SetBounds(8, 60, 28, 28);
-            _prev.Parent = _banner;
-            _prev.Click += delegate { SetSlide(_slide - 1); };
-            _next = new ToonButton(_uiBold, Color.White, Outline);
-            _next.Text = ">";
-            _next.Radius = 14;
-            _next.SetBounds(532, 60, 28, 28);
-            _next.Parent = _banner;
-            _next.Click += delegate { SetSlide(_slide + 1); };
-            var newsFoot = MakeLabel(_uiSm, Outline, Color.White, ContentAlignment.MiddleLeft);
-            newsFoot.Text = "Main uses the latest full release. Experimental uses the newest pre-release.";
-            newsFoot.SetBounds(16, 206, 568, 36);
-            newsFoot.Parent = news;
-
-            var mode = new RoundPanel();
-            mode.Fill = Color.White;
-            mode.Radius = 24;
-            mode.SetBounds(628, 324, 380, 252);
-            var modeTitle = MakeLabel(_display, Outline, Color.White, ContentAlignment.MiddleLeft);
-            modeTitle.Text = "Session";
-            modeTitle.SetBounds(16, 10, 200, 32);
-            modeTitle.Parent = mode;
-            _soloTab = MakeTab("Solo");
-            _hostTab = MakeTab("Host");
-            _joinTab = MakeTab("Join");
-            _soloTab.SetBounds(16, 48, 110, 34);
-            _hostTab.SetBounds(134, 48, 110, 34);
-            _joinTab.SetBounds(252, 48, 110, 34);
-            _soloTab.Parent = mode;
-            _hostTab.Parent = mode;
-            _joinTab.Parent = mode;
-            _soloTab.Click += delegate { Choose("solo"); };
-            _hostTab.Click += delegate { Choose("host"); };
-            _joinTab.Click += delegate { Choose("join"); };
-            var details = new RoundPanel();
-            details.Fill = Inset;
-            details.Radius = 14;
-            details.SetBounds(16, 94, 348, 146);
-            details.Parent = mode;
-            _modeBody = MakeLabel(_uiBold, Outline, Inset, ContentAlignment.TopLeft);
-            _modeBody.SetBounds(12, 10, 324, 160);
-            _modeBody.Parent = details;
-            _addressLabel = MakeLabel(_uiSm, Outline, Inset, ContentAlignment.MiddleLeft);
-            _addressLabel.Text = "Address";
-            _addressLabel.Parent = details;
-            _addressBox = MakeBox();
-            _addressBox.Text = _config.Address;
-            _addressBox.Parent = details;
-            _portLabel = MakeLabel(_uiSm, Outline, Inset, ContentAlignment.MiddleLeft);
-            _portLabel.Text = "Port";
-            _portLabel.Parent = details;
-            _portBox = MakeBox();
-            _portBox.Text = _config.Port.ToString();
-            _portBox.Parent = details;
-
-            var dock = new RoundPanel();
-            dock.Fill = DockBlue;
-            dock.Radius = 24;
-            dock.SetBounds(16, 592, 992, 104);
-            _patchStatus = MakeLabel(_uiBold, Color.White, DockBlue, ContentAlignment.MiddleLeft);
-            _patchStatus.SetBounds(18, 12, 680, 24);
-            _patchStatus.Parent = dock;
-            _patchPercent = MakeLabel(_display, Yellow, DockBlue, ContentAlignment.MiddleRight);
-            _patchPercent.SetBounds(620, 8, 90, 30);
-            _patchPercent.Parent = dock;
-            _bar = new PatchBar(_uiSm);
-            _bar.SetBounds(18, 44, 690, 28);
-            _bar.Parent = dock;
-            _play = new ToonButton(_display, Green, Color.White);
-            _play.Text = "PLAY!";
-            _play.Radius = 16;
-            _play.Edge = 3f;
-            _play.SetBounds(748, 18, 224, 68);
-            _play.Parent = dock;
-            _play.Click += delegate { PlayCurrent(); };
-
-            var notes = MakeLink("Patch Notes", Color.White, Outline);
-            notes.SetBounds(16, 708, 130, 36);
-            notes.Click += delegate { ShowNotes(); };
-            var check = MakeLink("Check Updates", Color.White, Outline);
-            check.SetBounds(154, 708, 146, 36);
-            check.Click += delegate { CheckForUpdates(); };
-            var github = MakeLink("GitHub", Color.FromArgb(30, 41, 59), Color.White);
-            github.SetBounds(308, 708, 100, 36);
-            github.Click += delegate { OpenPage("https://github.com/CakeGamingOfficial/Toontown-Reimagined/releases"); };
-            var settings = MakeLink("Settings", Yellow, Outline);
-            settings.SetBounds(760, 708, 110, 36);
-            settings.Click += delegate { ShowSettings(); };
-            var credits = MakeLink("Credits", Color.White, Outline);
-            credits.SetBounds(878, 708, 110, 36);
-            credits.Click += delegate { ShowCredits(); };
-
-            _lock = new[] { _soloTab, _hostTab, _joinTab, _play, notes, check, github, settings, credits, _prev, _next };
-
-            _dim = new Panel();
-            _dim.BackColor = Color.FromArgb(18, 38, 74);
-            _dim.SetBounds(0, 0, 1024, 760);
-            _dim.Visible = false;
+            _lock = new[] { _soloTab, _hostTab, _joinTab, _play, notes, check, github, settings, credits };
             _settings = BuildSettings();
             _credits = BuildCredits();
             _notesCard = BuildNotes();
-            _settings.Parent = _dim;
-            _credits.Parent = _dim;
-            _notesCard.Parent = _dim;
-            _notesCard.Visible = false;
-
-            sync.Parent = this;
-            releaseCard.Parent = this;
-            news.Parent = this;
-            mode.Parent = this;
-            dock.Parent = this;
-            notes.Parent = this;
-            check.Parent = this;
-            github.Parent = this;
-            settings.Parent = this;
-            credits.Parent = this;
-            min.Parent = this;
-            close.Parent = this;
-            _dim.Parent = this;
+            _overlays = new[] { _settings, _credits, _notesCard };
         }
 
-        RoundPanel BuildSettings()
+        Overlay MakeOverlay()
         {
-            var card = new RoundPanel();
-            card.Fill = Color.White;
-            card.Radius = 22;
-            card.SetBounds(232, 122, 560, 516);
-            var title = MakeLabel(_display, Outline, Color.White, ContentAlignment.MiddleLeft);
-            title.Text = "Settings";
-            title.SetBounds(24, 18, 400, 34);
-            title.Parent = card;
-            var close = new ToonButton(_uiBold, Red, Color.White);
-            close.Text = "×";
-            close.Radius = 14;
-            close.SetBounds(508, 18, 28, 28);
-            close.Parent = card;
-            close.Click += delegate { HideOverlays(); };
-            var channelLabel = MakeLabel(_uiBold, Outline, Color.White, ContentAlignment.MiddleLeft);
-            channelLabel.Text = "Play";
-            channelLabel.SetBounds(24, 64, 200, 22);
-            channelLabel.Parent = card;
-            _channelMain = MakeTab("Main");
-            _channelExperimental = MakeTab("Experimental");
-            _channelMain.SetBounds(24, 90, 248, 36);
-            _channelExperimental.SetBounds(284, 90, 248, 36);
-            _channelMain.Parent = card;
-            _channelExperimental.Parent = card;
+            var overlay = Add(this, new Overlay(), 0, 0, Wide, Tall);
+            overlay.BringToFront();
+            return overlay;
+        }
+
+        Overlay BuildSettings()
+        {
+            var card = MakeOverlay();
+            var left = ContentAlignment.MiddleLeft;
+            var x = SettingsAt.X + 28;
+            var y = SettingsAt.Y;
+            var head = Look.Loud(19f);
+            Words(card, "Game version", head, Look.Ink, left, 0f, x, y + 50, 300, 26);
+            _channelMain = new SceneButton("Main", "Latest full release", Scene("main"));
+            _channelExperimental = new SceneButton("Experimental", "Newest pre-release", Scene("experimental"));
+            _channelOverhaul = new SceneButton("Facility Overhaul", "Newest -FO pre-release", Scene(ReleaseClient.Overhaul));
+            Add(card, _channelMain, x, y + 78, 190, 142);
+            Add(card, _channelExperimental, x + 201, y + 78, 190, 142);
+            Add(card, _channelOverhaul, x + 402, y + 78, 190, 142);
             _channelMain.Click += delegate { ChooseChannel("main"); };
             _channelExperimental.Click += delegate { ChooseChannel("experimental"); };
-            var windowLabel = MakeLabel(_uiBold, Outline, Color.White, ContentAlignment.MiddleLeft);
-            windowLabel.Text = "Window";
-            windowLabel.SetBounds(24, 142, 200, 22);
-            windowLabel.Parent = card;
-            _winWindowed = MakeTab("Windowed");
-            _winBorder = MakeTab("Borderless");
-            _winFull = MakeTab("Fullscreen");
-            _winWindowed.SetBounds(24, 168, 163, 36);
-            _winBorder.SetBounds(199, 168, 163, 36);
-            _winFull.SetBounds(374, 168, 163, 36);
-            _winWindowed.Parent = card;
-            _winBorder.Parent = card;
-            _winFull.Parent = card;
-            _winWindowed.Click += delegate { ChooseWindow("windowed"); };
-            _winBorder.Click += delegate { ChooseWindow("borderless"); };
-            _winFull.Click += delegate { ChooseWindow("fullscreen"); };
-            var sizeLabel = MakeLabel(_uiBold, Outline, Color.White, ContentAlignment.MiddleLeft);
-            sizeLabel.Text = "Resolution";
-            sizeLabel.SetBounds(24, 220, 200, 22);
-            sizeLabel.Parent = card;
-            _resPrev = new ToonButton(_uiBold, Color.White, Outline);
-            _resPrev.Text = "<";
-            _resPrev.Radius = 14;
-            _resPrev.SetBounds(24, 246, 36, 36);
-            _resPrev.Parent = card;
-            _resPrev.Click += delegate { StepResolution(-1); };
-            _resValue = MakeLabel(_uiBold, Outline, Color.White, ContentAlignment.MiddleCenter);
-            _resValue.Text = "Current window";
-            _resValue.SetBounds(68, 246, 424, 36);
-            _resValue.Parent = card;
-            _resNext = new ToonButton(_uiBold, Color.White, Outline);
-            _resNext.Text = ">";
-            _resNext.Radius = 14;
-            _resNext.SetBounds(500, 246, 36, 36);
-            _resNext.Parent = card;
-            _resNext.Click += delegate { StepResolution(1); };
-            var portLabel = MakeLabel(_uiBold, Outline, Color.White, ContentAlignment.MiddleLeft);
-            portLabel.Text = "Port";
-            portLabel.SetBounds(24, 298, 200, 22);
-            portLabel.Parent = card;
-            _settingsPort = MakeBox();
-            _settingsPort.SetBounds(24, 324, 160, 32);
-            _settingsPort.Parent = card;
-            _settingsNote = MakeLabel(_ui, Outline, Color.White, ContentAlignment.TopLeft);
-            _settingsNote.Text = "Main downloads the latest full release. Experimental downloads the newest pre-release. Host and Join use this UDP port. The game default is 4343.";
-            _settingsNote.SetBounds(24, 368, 512, 72);
-            _settingsNote.Parent = card;
-            var cancel = MakeLink("Cancel", Color.FromArgb(226, 232, 240), Outline);
-            cancel.SetBounds(304, 448, 110, 36);
-            cancel.Parent = card;
-            cancel.Click += delegate { HideOverlays(); };
-            var save = MakeLink("Save", Green, Color.White);
-            save.SetBounds(426, 448, 110, 36);
-            save.Parent = card;
-            save.Click += delegate { SaveSettings(); };
+            _channelOverhaul.Click += delegate { ChooseChannel(ReleaseClient.Overhaul); };
+            Words(card, "Window", head, Look.Ink, left, 0f, x, y + 232, 300, 26);
+            _winWindowed = Button(card, "Windowed", Tab, 18f, x, y + 260, 190, 44, delegate { ChooseWindow("windowed"); });
+            _winBorder = Button(card, "Borderless", Tab, 18f, x + 201, y + 260, 190, 44, delegate { ChooseWindow("borderless"); });
+            _winFull = Button(card, "Fullscreen", Tab, 18f, x + 402, y + 260, 190, 44, delegate { ChooseWindow("fullscreen"); });
+            Words(card, "Resolution", head, Look.Ink, left, 0f, x, y + 318, 300, 26);
+            Button(card, "<", Look.Yellow, 18f, x, y + 346, 46, 44, delegate { StepResolution(-1); }).AccessibleName = "Smaller";
+            _resValue = Words(card, "", Look.Loud(20f), Look.Brown, ContentAlignment.MiddleCenter, 0f, x + 50, y + 346, 290, 42);
+            Button(card, ">", Look.Yellow, 18f, x + 345, y + 346, 46, 44, delegate { StepResolution(1); }).AccessibleName = "Larger";
+            Words(card, "Port", head, Look.Ink, left, 0f, x + 402, y + 318, 150, 26);
+            _settingsPort = Add(card, new ToonField("Port"), x + 402, y + 346, 190, 42);
+            _settingsNote = Words(card, "", Look.Plain(16f), Look.Brown, left, 0f, x, y + 402, 592, 44);
+            Button(card, "Cancel", Color.FromArgb(150, 156, 176), 20f, x + 268, y + 474, 156, 52, HideOverlays);
+            Button(card, "Save", Look.Green, 22f, x + 436, y + 474, 156, 52, SaveSettings);
             return card;
         }
 
-        RoundPanel BuildCredits()
+        Overlay BuildCredits()
         {
-            var card = new RoundPanel();
-            card.Fill = Color.White;
-            card.Radius = 22;
-            card.SetBounds(262, 220, 500, 300);
-            var title = MakeLabel(_display, Outline, Color.White, ContentAlignment.MiddleCenter);
-            title.Text = "Toontown Reimagined";
-            title.SetBounds(20, 18, 460, 36);
-            title.Parent = card;
-            var body = MakeLabel(_ui, Outline, Color.White, ContentAlignment.TopCenter);
-            body.Text = "Built in Godot.\nPacks come from GitHub Releases.\n\nA fan-made tribute inspired by Disney's Toontown Online.\nNot affiliated with The Walt Disney Company.";
-            body.SetBounds(24, 70, 452, 150);
-            body.Parent = card;
-            var done = MakeLink("Close", Green, Color.White);
-            done.SetBounds(190, 236, 120, 40);
-            done.Parent = card;
-            done.Click += delegate { HideOverlays(); };
+            var card = MakeOverlay();
+            var r = CreditsAt;
+            Words(card, "Built in Godot.\nPacks come from GitHub Releases.\n\nA fan-made tribute inspired by Disney's Toontown Online.\nNot affiliated with The Walt Disney Company.", Look.Plain(18f), Look.Brown, ContentAlignment.TopCenter, 0f, r.X + 24, r.Y + 76, r.Width - 48, 170);
+            Button(card, "Close", Look.Green, 22f, r.X + r.Width / 2 - 80, r.Y + 272, 160, 52, HideOverlays);
             return card;
         }
 
-        RoundPanel BuildNotes()
+        Overlay BuildNotes()
         {
-            var card = new RoundPanel();
-            card.Fill = Color.White;
-            card.Radius = 22;
-            card.SetBounds(192, 130, 640, 480);
-            _notesTitle = MakeLabel(_display, Outline, Color.White, ContentAlignment.MiddleLeft);
-            _notesTitle.Text = "Patch Notes";
-            _notesTitle.SetBounds(20, 16, 520, 36);
-            _notesTitle.Parent = card;
-            var close = new ToonButton(_uiBold, Red, Color.White);
-            close.Text = "×";
-            close.Radius = 14;
-            close.SetBounds(592, 16, 28, 28);
-            close.Parent = card;
-            close.Click += delegate { HideOverlays(); };
-            _notesBox = new TextBox();
-            _notesBox.Multiline = true;
-            _notesBox.ReadOnly = true;
-            _notesBox.ScrollBars = ScrollBars.Vertical;
-            _notesBox.BorderStyle = BorderStyle.None;
-            _notesBox.Font = _ui;
-            _notesBox.ForeColor = Outline;
-            _notesBox.BackColor = Inset;
-            _notesBox.SetBounds(24, 64, 592, 340);
-            _notesBox.Parent = card;
-            var github = MakeLink("GitHub", Color.FromArgb(30, 41, 59), Color.White);
-            github.SetBounds(380, 420, 110, 36);
-            github.Parent = card;
-            github.Click += delegate { OpenReleasePage(); };
-            var done = MakeLink("Close", Green, Color.White);
-            done.SetBounds(502, 420, 110, 36);
-            done.Parent = card;
-            done.Click += delegate { HideOverlays(); };
+            var card = MakeOverlay();
+            var r = NotesAt;
+            _notesTitle = Words(card, "", Look.Loud(26f), Look.Ink, ContentAlignment.MiddleCenter, 0f, r.X + 40, r.Y + 58, r.Width - 80, 34);
+            _notesBox = Add(card, new NotesView(17f, true), r.X + 40, r.Y + 104, r.Width - 74, 406);
+            Button(card, "GitHub", Look.Blue, 20f, r.X + r.Width / 2 - 166, r.Y + 526, 156, 50, OpenReleasePage);
+            Button(card, "Close", Look.Green, 20f, r.X + r.Width / 2 + 10, r.Y + 526, 156, 50, HideOverlays);
             return card;
         }
 
-        ToonButton MakeTab(string caption)
+        void PaintTab(ToonButton button, bool on)
         {
-            var button = new ToonButton(_uiBold, Color.FromArgb(226, 232, 240), Outline);
-            button.Text = caption;
-            button.Radius = 12;
-            return button;
-        }
-
-        ToonButton MakeLink(string caption, Color fill, Color text)
-        {
-            var button = new ToonButton(_uiBold, fill, text);
-            button.Text = caption;
-            button.Radius = 12;
-            return button;
-        }
-
-        Label MakeLabel(Font font, Color color, Color back, ContentAlignment align)
-        {
-            var label = new Label();
-            label.Font = font;
-            label.ForeColor = color;
-            label.BackColor = back;
-            label.TextAlign = align;
-            label.AutoSize = false;
-            return label;
-        }
-
-        TextBox MakeBox()
-        {
-            var box = new TextBox();
-            box.Font = _uiBold;
-            box.ForeColor = Outline;
-            box.BackColor = Color.White;
-            box.BorderStyle = BorderStyle.FixedSingle;
-            return box;
-        }
-
-        void Choose(string mode)
-        {
-            if (_busy)
-                return;
-            _mode = mode;
-            ApplyMode();
+            button.Fill = on ? Color.FromArgb(255, 176, 32) : Tab;
+            button.On = on;
         }
 
         void ApplyMode()
@@ -631,86 +432,197 @@ namespace ToontownLauncher
             if (_mode == "solo")
             {
                 _modeBody.Text = "Play on this computer.";
-                _modeBody.SetBounds(12, 16, 324, 114);
+                Look.Place(_modeBody, 36, 618, 660, 44);
             }
             else if (_mode == "host")
             {
                 var lines = LanLines();
-                var listed = lines.Length == 0 ? "No local address was found." : string.Join("\n", lines);
-                _modeBody.Text = "Friends join one of these addresses.\n" + listed + "\nOn this computer, use 127.0.0.1.";
-                _modeBody.SetBounds(12, 8, 324, 88);
-                _portLabel.SetBounds(12, 102, 70, 28);
-                _portBox.SetBounds(84, 102, 120, 28);
+                _modeBody.Text = lines.Length == 0 ? "No local address was found. On this computer, use 127.0.0.1." : "Friends join: " + string.Join(", ", lines) + "\nOn this computer, use 127.0.0.1.";
+                Look.Place(_portLabel, 36, 620, 44, 40);
+                Look.Place(_portBox, 80, 620, 92, 40);
+                Look.Place(_modeBody, 184, 618, 520, 44);
             }
             else
             {
-                _addressLabel.SetBounds(12, 12, 320, 20);
-                _addressBox.SetBounds(12, 34, 320, 28);
-                _portLabel.SetBounds(12, 78, 70, 28);
-                _portBox.SetBounds(84, 76, 120, 28);
+                Look.Place(_portLabel, 466, 620, 44, 40);
+                Look.Place(_portBox, 510, 620, 92, 40);
             }
         }
 
-        void PaintTab(ToonButton button, bool on)
+        static string ChannelName(string channel)
         {
-            button.Fill = on ? Blue : Color.FromArgb(226, 232, 240);
-            button.ForeColor = on ? Color.White : Outline;
-            button.Invalidate();
+            return channel == "main" ? "Main" : channel == "experimental" ? "Experimental" : "Facility Overhaul";
         }
 
-        void SetSlide(int index)
-        {
-            var count = _titles.Length;
-            _slide = ((index % count) + count) % count;
-            ApplySlide();
-        }
-
-        void ApplySlide()
-        {
-            _badge.Text = _badges[_slide];
-            _badge.BackColor = _slide == 1 ? Color.FromArgb(147, 51, 234) : _slide == 2 ? GreenDark : Red;
-            _date.Text = _dates[_slide];
-            _banner.Title = _titles[_slide];
-            _banner.Subtitle = _subs[_slide];
-            _banner.Fill = _bannerTop[_slide];
-            _banner.Fill2 = _bannerBot[_slide];
-            _banner.Invalidate();
-            var x = 568;
-            for (var i = 2; i >= 0; i--)
-            {
-                var w = i == _slide ? 22 : 12;
-                x -= w;
-                _dots[i].Fill = i == _slide ? Blue : Color.FromArgb(203, 213, 225);
-                _dots[i].SetBounds(x, 20, w, 12);
-                _dots[i].Invalidate();
-                x -= 8;
-            }
-        }
-
-        void RefreshReleaseSlide()
+        void ShowVersion()
         {
             var tag = CurrentTag();
-            if (string.IsNullOrEmpty(_remoteName))
-                _titles[0] = string.IsNullOrEmpty(tag) ? "Toontown Reimagined" : "Release " + tag;
-            else
-                _titles[0] = _remoteName;
+            _releaseCaption.Text = ChannelName(PlayChannel()) + (string.IsNullOrEmpty(tag) ? "" : "  -  " + tag);
+            ShowNews();
+            if (!_busy)
+                ShowReady();
+        }
+
+        void ShowNews()
+        {
+            var tag = CurrentTag();
+            _releaseName.Text = !string.IsNullOrEmpty(_remoteName) ? _remoteName : string.IsNullOrEmpty(tag) ? "Toontown Reimagined" : tag;
             if (!string.IsNullOrEmpty(_remoteNotes))
-                _subs[0] = FirstLine(_remoteNotes);
-            else if (string.IsNullOrEmpty(tag))
-                _subs[0] = "Play uses the packs already in the game folder.";
+                _news.Text = _remoteNotes;
+            else if (!string.IsNullOrEmpty(_remoteTag))
+                _news.Text = "This release has no patch notes yet.";
             else
-                _subs[0] = "GitHub release " + tag + ". Play downloads new packs before the game starts.";
-            _dates[0] = string.IsNullOrEmpty(tag) ? "This computer" : tag;
-            if (_slide == 0)
-                ApplySlide();
+                _news.Text = "Press Play and the launcher looks for a new release, downloads what changed, then starts the game.";
+        }
+
+        void ShowReady()
+        {
+            var installed = _config.TagFor(PlayChannel());
+            if (!File.Exists(GameExe()) || !File.Exists(PackPath()))
+                SetPatch("Press Play to download the game.", 0);
+            else if (!string.IsNullOrEmpty(_remoteTag) && _remoteTag != installed)
+                SetPatch("Release " + _remoteTag + " is out! Press Play to update.", 0);
+            else if (string.IsNullOrEmpty(installed))
+                SetPatch("Ready to play.", 100);
+            else
+                SetPatch("Ready to play release " + installed + ".", 100);
+        }
+
+        void SetPatch(string status, int percent)
+        {
+            percent = Math.Max(0, Math.Min(100, percent));
+            _patchStatus.Text = status;
+            _patchPercent.Text = percent + "%";
+            _bar.Value = percent;
+        }
+
+        void SetPlayBusy(bool busy)
+        {
+            _play.Text = busy ? "Updating..." : "PLAY!";
+            _play.Fill = busy ? Look.Yellow : Look.Green;
+        }
+
+        void ApplyChannelChoice()
+        {
+            var channel = ReleaseClient.Channel(_branchChoice);
+            _channelMain.On = channel == "main";
+            _channelExperimental.On = channel == "experimental";
+            _channelOverhaul.On = channel == ReleaseClient.Overhaul;
+        }
+
+        void ShowSettings()
+        {
+            _branchChoice = PlayChannel();
+            ApplyChannelChoice();
+            _windowMode = _config.WindowMode;
+            if (_windowMode != "windowed" && _windowMode != "borderless" && _windowMode != "fullscreen")
+                _windowMode = "windowed";
+            _resolutions = BuildResolutions();
+            _resIndex = 0;
+            for (var i = 0; i < _resolutions.Count; i++)
+            {
+                if (_resolutions[i].Width == _config.Width && _resolutions[i].Height == _config.Height)
+                {
+                    _resIndex = i;
+                    break;
+                }
+            }
+            ApplyWindowChoice();
+            ShowResolution();
+            _settingsPort.Box.Text = _portBox.Box.Text;
+            _settingsNote.Text = "Host and Join use this UDP port. The game default is 4343.";
+            ShowOverlay(_settings, SettingsAt, "Settings");
+        }
+
+        void ShowCredits()
+        {
+            ShowOverlay(_credits, CreditsAt, "Credits");
+        }
+
+        bool OverlayOpen()
+        {
+            foreach (var overlay in _overlays)
+                if (overlay.Visible)
+                    return true;
+            return false;
+        }
+
+        // The card sits on a darkened picture of the window.
+        void ShowOverlay(Overlay overlay, RectangleF at, string title)
+        {
+            HideOverlays();
+            var picture = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppPArgb);
+            DrawToBitmap(picture, new Rectangle(0, 0, picture.Width, picture.Height));
+            using (var g = Graphics.FromImage(picture))
+            {
+                Look.Smooth(g);
+                using (var dark = new SolidBrush(Color.FromArgb(150, 16, 20, 60)))
+                    g.FillRectangle(dark, 0, 0, picture.Width, picture.Height);
+                g.ScaleTransform(Look.Scale, Look.Scale);
+                Look.Card(g, at);
+                using (var font = Look.Loud(28f))
+                    Look.Ribbon(g, at.X + at.Width / 2, at.Y + 8, 260, title, font);
+            }
+            overlay.Behind = picture;
+            overlay.Visible = true;
+            overlay.BringToFront();
+            overlay.SelectNextControl(null, true, true, true, false);
+        }
+
+        void HideOverlays()
+        {
+            foreach (var overlay in _overlays)
+                overlay.Visible = false;
+            _play.Focus();
+        }
+
+        void ShowNotes()
+        {
+            ShowOverlay(_notesCard, NotesAt, "Patch Notes");
+            if (string.IsNullOrEmpty(_remoteNotes))
+            {
+                _notesTitle.Text = "";
+                _notesBox.Text = "Loading patch notes...";
+                LoadNotes();
+                return;
+            }
+            FillNotes();
+        }
+
+        async void LoadNotes()
+        {
+            var channel = PlayChannel();
+            try
+            {
+                var info = await ReleaseClient.GetLatestAsync(channel, CancellationToken.None);
+                if (IsDisposed || info == null || channel != PlayChannel())
+                    return;
+                Remember(info);
+                ShowVersion();
+                FillNotes();
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                    _notesBox.Text = "Patch notes could not be loaded. " + Friendly(ex);
+            }
+        }
+
+        void FillNotes()
+        {
+            var tag = CurrentTag();
+            _notesTitle.Text = !string.IsNullOrEmpty(_remoteName) ? _remoteName : string.IsNullOrEmpty(tag) ? "" : tag;
+            _notesBox.Text = string.IsNullOrEmpty(_remoteNotes) ? "This release has no patch notes yet." : _remoteNotes;
         }
 
         async void BeginCheckVersion()
         {
+            // The player may pick another version while GitHub answers.
+            var channel = PlayChannel();
             try
             {
-                var info = await ReleaseClient.GetLatestAsync(PlayChannel(), CancellationToken.None);
-                if (IsDisposed || info == null || string.IsNullOrEmpty(info.Tag))
+                var info = await ReleaseClient.GetLatestAsync(channel, CancellationToken.None);
+                if (IsDisposed || channel != PlayChannel() || info == null || string.IsNullOrEmpty(info.Tag))
                     return;
                 Action apply = delegate
                 {
@@ -727,12 +639,18 @@ namespace ToontownLauncher
             catch (Exception ex)
             {
                 var message = Friendly(ex);
+                if (channel != PlayChannel() || _busy)
+                    return;
                 if (message.IndexOf("no pre-release") < 0 && message.IndexOf("no full release") < 0)
                     return;
                 Action apply = delegate
                 {
                     if (!IsDisposed)
-                        SetPatch(message, 0, PlayChannel());
+                        
+                    {
+                        SetPatch(message, 0);
+                        ShowNews();
+                    }
                 };
                 if (InvokeRequired)
                     BeginInvoke(apply);
@@ -743,19 +661,7 @@ namespace ToontownLauncher
 
         string PlayChannel()
         {
-            return ReleaseClient.IsExperimental(_config.Branch) ? "experimental" : "main";
-        }
-
-        void ShowVersion()
-        {
-            var tag = CurrentTag();
-            var channel = PlayChannel();
-            _releaseCaption.Text = channel == "experimental" ? "EXPERIMENTAL" : "MAIN";
-            _synced.Text = string.IsNullOrEmpty(tag) ? "Synced: " + channel : "Synced: " + channel + " " + tag;
-            _releaseName.Text = string.IsNullOrEmpty(tag) ? "Local copy" : tag;
-            RefreshReleaseSlide();
-            if (!_busy)
-                ShowReady();
+            return ReleaseClient.Channel(_config.Branch);
         }
 
         string CurrentTag()
@@ -763,32 +669,6 @@ namespace ToontownLauncher
             if (!string.IsNullOrEmpty(_remoteTag))
                 return _remoteTag;
             return _config.TagFor(PlayChannel());
-        }
-
-        void ShowReady()
-        {
-            var tag = CurrentTag();
-            if (!File.Exists(GameExe()) || !File.Exists(PackPath()))
-            {
-                SetPatch("Press Play to download the game.", 0, "");
-                return;
-            }
-            if (string.IsNullOrEmpty(tag))
-                SetPatch("Ready. This copy has no GitHub release recorded yet.", 100, "Toontown.pck is in the game folder.");
-            else
-                SetPatch("Ready. Release " + tag + ".", 100, "Toontown.pck is in the game folder.");
-        }
-
-        void SetPatch(string status, int percent, string detail)
-        {
-            if (percent < 0)
-                percent = 0;
-            if (percent > 100)
-                percent = 100;
-            _patchStatus.Text = status;
-            _patchPercent.Text = percent + "%";
-            _bar.Value = percent;
-            _bar.Caption = detail ?? "";
         }
 
         void CheckForUpdates()
@@ -829,7 +709,7 @@ namespace ToontownLauncher
             _cancel = new CancellationTokenSource();
             try
             {
-                SetPatch("Checking GitHub for a newer release...", 8, "");
+                SetPatch("Checking GitHub for a newer release...", 8);
                 var info = await ReleaseClient.GetLatestAsync(PlayChannel(), _cancel.Token);
                 Remember(info);
                 ShowVersion();
@@ -837,7 +717,7 @@ namespace ToontownLauncher
                 if (needed.Count == 0)
                 {
                     RememberInstalled(info.Tag);
-                    SetPatch("Up to date (" + info.Tag + ").", 100, "Toontown.pck matches this release.");
+                    SetPatch("Up to date (" + info.Tag + ").", 100);
                     FinishUpdate(launch, mode);
                     return;
                 }
@@ -853,7 +733,7 @@ namespace ToontownLauncher
                         label = pack.Name + " (" + (i + 1) + " of " + needed.Count + ")";
                     var progress = new Progress<int>(delegate (int pct)
                     {
-                        SetPatch("Downloading " + label + "...", pct, label);
+                        SetPatch("Downloading " + label + "...", pct);
                     });
                     await ReleaseClient.DownloadAsync(pack.Url, partial, pack.Name, progress, _cancel.Token);
                     if (pack.Sha256.Length > 0 && !await PackFile.MatchesAsync(partial, pack, null, _cancel.Token))
@@ -862,7 +742,7 @@ namespace ToontownLauncher
                 }
                 RememberInstalled(info.Tag);
                 ShowVersion();
-                SetPatch("Updated to " + info.Tag + ".", 100, "The game folder is up to date.");
+                SetPatch("Updated to " + info.Tag + ".", 100);
                 FinishUpdate(launch, mode);
             }
             catch (OperationCanceledException)
@@ -876,7 +756,7 @@ namespace ToontownLauncher
                 TryDeletePartial();
                 if (NoRelease(ex) && File.Exists(GameExe()) && File.Exists(PackPath()))
                 {
-                    SetPatch("Up to date.", 100, "Toontown.pck is in the game folder.");
+                    SetPatch("Up to date.", 100);
                     ShowVersion();
                     FinishUpdate(launch, mode);
                     return;
@@ -920,10 +800,10 @@ namespace ToontownLauncher
                 _busy = false;
                 SetPlayBusy(false);
                 SetBusy(false);
-                SetPatch("The game did not start.", 0, "");
+                SetPatch("The game did not start.", 0);
                 return;
             }
-            SetPatch("The game is open.", 100, "");
+            SetPatch("The game is open.", 100);
             BeginHandOff();
         }
 
@@ -968,10 +848,10 @@ namespace ToontownLauncher
             if (File.Exists(GameExe()) && File.Exists(PackPath()))
             {
                 _playLocal = true;
-                SetPatch(message + " Play again to launch this copy.", 100, "Toontown.pck is already installed.");
+                SetPatch(message + " Play again to launch this copy.", 100);
                 return;
             }
-            SetPatch(message, 0, "");
+            SetPatch(message, 0);
         }
 
         static bool NoRelease(Exception ex)
@@ -997,12 +877,12 @@ namespace ToontownLauncher
             var port = Port();
             if (port < 1 || port > 65535)
             {
-                SetPatch("Type a port from 1 to 65535.", 0, "");
+                SetPatch("Type a port from 1 to 65535.", 0);
                 return false;
             }
             if (mode == "join" && Address().Length == 0)
             {
-                SetPatch("Type the host computer's address.", 0, "");
+                SetPatch("Type the host computer's address.", 0);
                 return false;
             }
             return true;
@@ -1018,13 +898,13 @@ namespace ToontownLauncher
 
         string Address()
         {
-            return _addressBox.Text.Trim();
+            return _addressBox.Box.Text.Trim();
         }
 
         int Port()
         {
             int port;
-            if (!int.TryParse(_portBox.Text.Trim(), out port))
+            if (!int.TryParse(_portBox.Box.Text.Trim(), out port))
                 return 0;
             return port;
         }
@@ -1035,25 +915,10 @@ namespace ToontownLauncher
                 button.Enabled = !busy;
         }
 
-        void SetPlayBusy(bool busy)
-        {
-            _play.Text = busy ? "UPDATING" : "PLAY!";
-            _play.Fill = busy ? Yellow : Green;
-            _play.ForeColor = busy ? Outline : Color.White;
-            _play.Invalidate();
-        }
-
         void ChooseChannel(string channel)
         {
-            _branchChoice = ReleaseClient.IsExperimental(channel) ? "experimental" : "main";
+            _branchChoice = ReleaseClient.Channel(channel);
             ApplyChannelChoice();
-        }
-
-        void ApplyChannelChoice()
-        {
-            var experimental = ReleaseClient.IsExperimental(_branchChoice);
-            PaintTab(_channelMain, !experimental);
-            PaintTab(_channelExperimental, experimental);
         }
 
         void RememberInstalled(string tag)
@@ -1061,34 +926,6 @@ namespace ToontownLauncher
             _config.SetTag(PlayChannel(), tag ?? "");
             try { _config.Save(_configPath); }
             catch (Exception) { }
-        }
-
-        void ShowSettings()
-        {
-            _branchChoice = PlayChannel();
-            ApplyChannelChoice();
-            _windowMode = _config.WindowMode;
-            if (_windowMode != "windowed" && _windowMode != "borderless" && _windowMode != "fullscreen")
-                _windowMode = "windowed";
-            _resolutions = BuildResolutions();
-            _resIndex = 0;
-            for (var i = 0; i < _resolutions.Count; i++)
-            {
-                if (_resolutions[i].Width == _config.Width && _resolutions[i].Height == _config.Height)
-                {
-                    _resIndex = i;
-                    break;
-                }
-            }
-            ApplyWindowChoice();
-            ShowResolution();
-            _settingsPort.Text = _portBox.Text;
-            _settingsNote.Text = "Main downloads the latest full release. Experimental downloads the newest pre-release. Host and Join use this UDP port. The game default is 4343.";
-            _credits.Visible = false;
-            _notesCard.Visible = false;
-            _settings.Visible = true;
-            _dim.Visible = true;
-            _dim.BringToFront();
         }
 
         void ChooseWindow(string mode)
@@ -1168,7 +1005,7 @@ namespace ToontownLauncher
 
         void SaveSettings()
         {
-            _portBox.Text = _settingsPort.Text.Trim();
+            _portBox.Box.Text = _settingsPort.Box.Text.Trim();
             if (Port() < 1 || Port() > 65535)
             {
                 _settingsNote.Text = "Type a port from 1 to 65535.";
@@ -1180,7 +1017,7 @@ namespace ToontownLauncher
             _config.WindowMode = _windowMode;
             _config.Width = size.Width < 640 || size.Height < 480 ? 0 : size.Width;
             _config.Height = size.Width < 640 || size.Height < 480 ? 0 : size.Height;
-            var nextChannel = ReleaseClient.IsExperimental(_branchChoice) ? "experimental" : "main";
+            var nextChannel = ReleaseClient.Channel(_branchChoice);
             var channelChanged = !string.Equals(nextChannel, PlayChannel(), StringComparison.OrdinalIgnoreCase);
             _config.Branch = nextChannel;
             SaveFields();
@@ -1201,88 +1038,14 @@ namespace ToontownLauncher
                 return;
             }
             HideOverlays();
+            if (channelChanged)
+            {
+                _playLocal = false;
+                PaintScene();
+            }
             ShowVersion();
             if (channelChanged && !_busy)
                 BeginCheckVersion();
-        }
-
-        void ShowCredits()
-        {
-            _settings.Visible = false;
-            _notesCard.Visible = false;
-            _credits.Visible = true;
-            _dim.Visible = true;
-            _dim.BringToFront();
-        }
-
-        void HideOverlays()
-        {
-            _dim.Visible = false;
-        }
-
-        void ShowNotes()
-        {
-            _settings.Visible = false;
-            _credits.Visible = false;
-            _notesCard.Visible = true;
-            _dim.Visible = true;
-            _dim.BringToFront();
-            if (string.IsNullOrEmpty(_remoteNotes))
-            {
-                _notesTitle.Text = "Patch Notes";
-                _notesBox.Text = "Loading patch notes...";
-                LoadNotes();
-                return;
-            }
-            FillNotes();
-        }
-
-        async void LoadNotes()
-        {
-            try
-            {
-                var info = await ReleaseClient.GetLatestAsync(PlayChannel(), CancellationToken.None);
-                if (IsDisposed || info == null)
-                    return;
-                Action apply = delegate
-                {
-                    if (IsDisposed)
-                        return;
-                    Remember(info);
-                    ShowVersion();
-                    FillNotes();
-                };
-                if (InvokeRequired)
-                    BeginInvoke(apply);
-                else
-                    apply();
-            }
-            catch (Exception)
-            {
-                Action apply = delegate
-                {
-                    if (!IsDisposed)
-                        _notesBox.Text = "Patch notes could not be loaded.";
-                };
-                if (InvokeRequired)
-                    BeginInvoke(apply);
-                else
-                    apply();
-            }
-        }
-
-        void FillNotes()
-        {
-            var tag = CurrentTag();
-            var name = _remoteName;
-            if (string.IsNullOrEmpty(name))
-                _notesTitle.Text = string.IsNullOrEmpty(tag) ? "Patch Notes" : "Patch Notes — " + tag;
-            else
-                _notesTitle.Text = name;
-            if (string.IsNullOrEmpty(_remoteNotes))
-                _notesBox.Text = "This release has no patch notes yet.";
-            else
-                _notesBox.Text = _remoteNotes;
         }
 
         void Remember(ReleaseInfo info)
@@ -1293,18 +1056,6 @@ namespace ToontownLauncher
             _remoteName = info.Name;
             _remotePage = info.Page;
             _remoteNotes = info.Body;
-        }
-
-        static string FirstLine(string text)
-        {
-            var line = text.Replace("\r", "");
-            var cut = line.IndexOf('\n');
-            if (cut >= 0)
-                line = line.Substring(0, cut);
-            line = line.Trim();
-            if (line.Length > 140)
-                line = line.Substring(0, 137) + "...";
-            return line;
         }
 
         void OpenReleasePage()
@@ -1345,7 +1096,7 @@ namespace ToontownLauncher
             var legacyExe = Path.Combine(root, "Toontown.exe");
             if (!File.Exists(legacyPack) && !File.Exists(legacyExe))
                 return;
-            var channel = ReleaseClient.IsExperimental(_config.InstalledBranch) ? "experimental" : "main";
+            var channel = ReleaseClient.Channel(_config.InstalledBranch);
             if (string.IsNullOrEmpty(_config.TagFor(channel)) && !string.IsNullOrEmpty(_config.Release))
                 _config.SetTag(channel, _config.Release);
             var destDir = Path.Combine(root, channel);
@@ -1377,7 +1128,8 @@ namespace ToontownLauncher
             {
                 Path.Combine(root, "Toontown.exe"),
                 Path.Combine(root, "main", "Toontown.exe"),
-                Path.Combine(root, "experimental", "Toontown.exe")
+                Path.Combine(root, "experimental", "Toontown.exe"),
+                Path.Combine(root, ReleaseClient.Overhaul, "Toontown.exe")
             };
             foreach (var source in sources)
             {
@@ -1414,7 +1166,7 @@ namespace ToontownLauncher
                 {
                     if (!checking)
                         return;
-                    SetPatch("Checking " + label + "...", pct, label);
+                    SetPatch("Checking " + label + "...", pct);
                 });
                 if (!await PackFile.MatchesAsync(dest, pack, progress, _cancel.Token))
                     needed.Add(pack);
@@ -1483,27 +1235,23 @@ namespace ToontownLauncher
             return lines.ToArray();
         }
 
+        void Choose(string mode)
+        {
+            if (_busy)
+                return;
+            _mode = mode;
+            ApplyMode();
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (_cancel != null)
                 _cancel.Cancel();
             if (_handOff != null)
                 _handOff.Stop();
-            if (_slides != null)
-                _slides.Stop();
             if (_stripes != null)
                 _stripes.Stop();
             base.OnFormClosing(e);
-        }
-
-        static Image LoadImage(string name)
-        {
-            var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-            if (stream == null)
-                return null;
-            using (stream)
-            using (var image = Image.FromStream(stream))
-                return new Bitmap(image);
         }
 
         static Image CropLogo(Image source)
@@ -1520,379 +1268,6 @@ namespace ToontownLauncher
             }
             source.Dispose();
             return bitmap;
-        }
-
-        static FontFamily LoadFamily()
-        {
-            var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ImpressBT.ttf");
-            if (stream == null)
-                return FontFamily.GenericSansSerif;
-            using (stream)
-            {
-                _fontBytes = new byte[stream.Length];
-                stream.Read(_fontBytes, 0, _fontBytes.Length);
-            }
-            _fontPin = GCHandle.Alloc(_fontBytes, GCHandleType.Pinned);
-            _fonts = new PrivateFontCollection();
-            _fonts.AddMemoryFont(_fontPin.AddrOfPinnedObject(), _fontBytes.Length);
-            if (_fonts.Families.Length == 0)
-                return FontFamily.GenericSansSerif;
-            return _fonts.Families[0];
-        }
-    }
-
-    static class Shape
-    {
-        public static GraphicsPath Round(Rectangle bounds, int radius)
-        {
-            var path = new GraphicsPath();
-            var limit = Math.Min(bounds.Width, bounds.Height) / 2;
-            var r = radius;
-            if (r > limit)
-                r = limit;
-            var d = r * 2;
-            if (d < 2)
-            {
-                path.AddRectangle(bounds);
-                return path;
-            }
-            path.AddArc(bounds.Left, bounds.Top, d, d, 180, 90);
-            path.AddArc(bounds.Right - d, bounds.Top, d, d, 270, 90);
-            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
-            path.AddArc(bounds.Left, bounds.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            return path;
-        }
-    }
-
-    class RoundPanel : Panel
-    {
-        public Color Fill = Color.White;
-        public Color Fill2;
-        public Color Edge = Color.FromArgb(18, 38, 74);
-        public int Radius = 18;
-        public int Border = 3;
-
-        public RoundPanel()
-        {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
-        }
-
-        protected override void OnSizeChanged(EventArgs e)
-        {
-            base.OnSizeChanged(e);
-            if (Width < 2 || Height < 2)
-                return;
-            using (var path = Shape.Round(new Rectangle(0, 0, Width, Height), Radius))
-                Region = new Region(path);
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-        }
-
-        public void PaintSurface(Graphics g)
-        {
-            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            if (rect.Width < 2 || rect.Height < 2)
-                return;
-            var previous = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = Shape.Round(rect, Radius))
-            using (var pen = new Pen(Edge, Border))
-            {
-                pen.Alignment = PenAlignment.Inset;
-                Brush brush;
-                if (Fill2.IsEmpty)
-                    brush = new SolidBrush(Fill);
-                else
-                    brush = new LinearGradientBrush(rect, Fill, Fill2, 90f);
-                using (brush)
-                    g.FillPath(brush, path);
-                g.DrawPath(pen, path);
-            }
-            g.SmoothingMode = previous;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            PaintSurface(e.Graphics);
-        }
-    }
-
-    sealed class Banner : RoundPanel
-    {
-        readonly Font _titleFont;
-        readonly Font _subFont;
-        public string Title = "";
-        public string Subtitle = "";
-
-        public Banner(Font titleFont, Font subFont)
-        {
-            _titleFont = titleFont;
-            _subFont = subFont;
-            Border = 3;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            var g = e.Graphics;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            var title = new Rectangle(44, 16, Width - 88, 52);
-            TextRenderer.DrawText(g, Title, _titleFont, title, Color.White, TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-            var sub = new Rectangle(44, 74, Width - 88, 58);
-            using (var path = Shape.Round(sub, 12))
-            using (var brush = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
-                g.FillPath(brush, path);
-            TextRenderer.DrawText(g, Subtitle, _subFont, new Rectangle(sub.X + 8, sub.Y + 6, sub.Width - 16, sub.Height - 12), Color.FromArgb(18, 38, 74), TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-        }
-    }
-
-    sealed class ToonButton : Control
-    {
-        readonly Font _font;
-        public Color Fill;
-        public int Radius = 12;
-        public float Edge = 2f;
-        bool _hot;
-        bool _down;
-
-        public ToonButton(Font font, Color fill, Color text)
-        {
-            _font = font;
-            Fill = fill;
-            ForeColor = text;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Opaque, true);
-            Cursor = Cursors.Hand;
-            Font = font;
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-        }
-
-        void PaintBackdrop(Graphics g)
-        {
-            var parent = Parent;
-            if (parent == null)
-            {
-                g.Clear(SystemColors.Control);
-                return;
-            }
-            g.Clear(parent.BackColor);
-            var state = g.Save();
-            g.TranslateTransform(-Left, -Top);
-            var panel = parent as RoundPanel;
-            if (panel != null)
-                panel.PaintSurface(g);
-            else
-            {
-                var args = new PaintEventArgs(g, new Rectangle(Left, Top, Width, Height));
-                InvokePaintBackground(parent, args);
-            }
-            g.Restore(state);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            PaintBackdrop(g);
-            var fill = Fill;
-            if (!Enabled)
-                fill = Color.FromArgb(186, 196, 208);
-            else if (_hot && !_down)
-                fill = ControlPaint.Light(Fill, 0.12f);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            var shift = _down ? 1 : 0;
-            var pad = Edge > 0f ? (int)Math.Ceiling(Edge / 2f) : 1;
-            var rect = new Rectangle(pad, pad + shift, Math.Max(2, Width - pad * 2), Math.Max(2, Height - pad * 2 - shift));
-            using (var path = Shape.Round(rect, Radius))
-            using (var brush = new SolidBrush(fill))
-            {
-                g.FillPath(brush, path);
-                if (Edge > 0f)
-                {
-                    using (var pen = new Pen(Color.FromArgb(18, 38, 74), Edge))
-                    {
-                        pen.LineJoin = LineJoin.Round;
-                        g.DrawPath(pen, path);
-                    }
-                }
-                if (rect.Width > 48 && rect.Height > 28 && Edge > 0f)
-                {
-                    var band = Math.Max(6, rect.Height / 3);
-                    var gloss = new Rectangle(rect.X + 5, rect.Y + 3, Math.Max(2, rect.Width - 10), band);
-                    var light = ControlPaint.Light(fill, 0.35f);
-                    var saved = g.Save();
-                    g.SetClip(path, CombineMode.Intersect);
-                    using (var shine = Shape.Round(gloss, Math.Min(Radius, band / 2)))
-                    using (var shineBrush = new LinearGradientBrush(gloss, light, fill, LinearGradientMode.Vertical))
-                        g.FillPath(shineBrush, shine);
-                    g.Restore(saved);
-                }
-            }
-            var color = Enabled ? ForeColor : Color.FromArgb(90, 98, 112);
-            if (!DrawMark(g, rect, color))
-                TextRenderer.DrawText(g, Text, _font, rect, color, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        }
-
-        bool DrawMark(Graphics g, Rectangle rect, Color color)
-        {
-            var mark = Text;
-            var chevron = mark == "<" || mark == ">";
-            var dash = mark == "–" || mark == "-";
-            var cross = mark == "×";
-            if (!chevron && !dash && !cross)
-                return false;
-            var cx = rect.Left + rect.Width / 2f;
-            var cy = rect.Top + rect.Height / 2f;
-            using (var pen = new Pen(color, 2.25f))
-            {
-                pen.StartCap = LineCap.Round;
-                pen.EndCap = LineCap.Round;
-                pen.LineJoin = LineJoin.Round;
-                if (chevron)
-                {
-                    var dir = mark == "<" ? 1f : -1f;
-                    g.DrawLines(pen, new[]
-                    {
-                        new PointF(cx + dir * 3.5f, cy - 5f),
-                        new PointF(cx - dir * 3.5f, cy),
-                        new PointF(cx + dir * 3.5f, cy + 5f)
-                    });
-                }
-                else if (dash)
-                    g.DrawLine(pen, cx - 5f, cy, cx + 5f, cy);
-                else
-                {
-                    g.DrawLine(pen, cx - 4.5f, cy - 4.5f, cx + 4.5f, cy + 4.5f);
-                    g.DrawLine(pen, cx + 4.5f, cy - 4.5f, cx - 4.5f, cy + 4.5f);
-                }
-            }
-            return true;
-        }
-
-        protected override void OnMouseEnter(EventArgs e)
-        {
-            _hot = true;
-            Invalidate();
-            base.OnMouseEnter(e);
-        }
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            _hot = false;
-            _down = false;
-            Invalidate();
-            base.OnMouseLeave(e);
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                _down = true;
-                Invalidate();
-            }
-            base.OnMouseDown(e);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            _down = false;
-            Invalidate();
-            base.OnMouseUp(e);
-        }
-    }
-
-    sealed class PatchBar : Control
-    {
-        readonly Font _font;
-        int _value;
-        int _shift;
-        string _caption = "";
-
-        public PatchBar(Font font)
-        {
-            _font = font;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Font = font;
-        }
-
-        protected override void OnSizeChanged(EventArgs e)
-        {
-            base.OnSizeChanged(e);
-            if (Width < 2 || Height < 2)
-                return;
-            var radius = Height / 2;
-            using (var path = Shape.Round(new Rectangle(0, 0, Width, Height), radius))
-                Region = new Region(path);
-        }
-
-        public int Value
-        {
-            get { return _value; }
-            set
-            {
-                _value = value;
-                Invalidate();
-            }
-        }
-
-        public string Caption
-        {
-            get { return _caption; }
-            set
-            {
-                _caption = value ?? "";
-                Invalidate();
-            }
-        }
-
-        public void Nudge()
-        {
-            _shift = (_shift + 3) % 36;
-            Invalidate();
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (var path = Shape.Round(rect, Height / 2))
-            {
-                using (var track = new SolidBrush(Color.FromArgb(18, 38, 74)))
-                    g.FillPath(track, path);
-                var inner = new Rectangle(3, 3, Width - 7, Height - 7);
-                var fillWidth = (inner.Width * _value) / 100;
-                if (fillWidth > 0)
-                {
-                    var fill = new Rectangle(inner.X, inner.Y, Math.Max(fillWidth, inner.Height), inner.Height);
-                    if (fill.Right > inner.Right)
-                        fill.Width = inner.Width;
-                    g.SetClip(path);
-                    using (var bar = Shape.Round(fill, Math.Max(1, inner.Height / 2)))
-                    using (var brush = new SolidBrush(Color.FromArgb(40, 209, 56)))
-                        g.FillPath(brush, bar);
-                    using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), 4f))
-                    {
-                        for (var x = -36 + _shift; x < fill.Right; x += 16)
-                            g.DrawLine(pen, x, fill.Bottom, x + fill.Height, fill.Top);
-                    }
-                    g.ResetClip();
-                }
-            }
-            TextRenderer.DrawText(g, _caption, _font, rect, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 }
