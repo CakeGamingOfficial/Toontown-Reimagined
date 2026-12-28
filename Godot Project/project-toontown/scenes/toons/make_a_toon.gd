@@ -66,6 +66,11 @@ const _SPECIES_HEADS: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/laff/pighead.png"),
 ]
 
+## The three kinds of bottoms, in the order of their buttons.
+const _SKIRT := 0
+const _POCKETS := 1
+const _BELT := 2
+
 var _shop := 0
 var _style: ToonStyle
 var _color_menu: Control
@@ -520,8 +525,8 @@ func _build_gender() -> void:
 		_ready_steps()
 
 
-## The first press makes a toon. After that the toon is kept, and only the
-## clothes change to ones the other choice can wear.
+## The first press makes a toon. After that the toon is kept, clothes and all,
+## since every toon can wear every shirt, skirt and pair of shorts.
 func _start_gender(gender: String) -> void:
 	if _finishing:
 		return
@@ -530,12 +535,6 @@ func _start_gender(gender: String) -> void:
 	elif _style.gender != gender:
 		_remember()
 		_style.gender = gender
-		var best: Array = ToonStyle.bottoms_for(gender)[0]
-		for bottom: Array in ToonStyle.bottoms_for(gender):
-			if int(bottom[1]) == _style.bot_color:
-				best = bottom
-				break
-		_wear_bottom(best)
 		_submitted_name = ""
 	_refresh()
 	_layout()
@@ -714,35 +713,27 @@ func _cloth_colors(choices: Array, cut: int) -> Array[int]:
 
 func _build_clothes() -> void:
 	_dock = 1
-	var girl := _style.gender == "f"
 	var green := Color(0.35, 0.72, 0.3)
 	var blue := Color(0.25, 0.55, 0.95)
 	var board := _board("Clothes", green, 0.91, 0.06, 0.78, 1.18)
 	var tops := ToonStyle.tops_for(_style.gender)
-	var bottoms := ToonStyle.bottoms_for(_style.gender)
-	var low_cuts: Array[int] = [0, 1]
-	if girl:
-		low_cuts = [0, 5]
 	var shirt_title := _PARTS.Heading.new("Shirt", green)
-	var low_title := _PARTS.Heading.new("Skirt or Shorts" if girl else "Shorts", blue)
+	var low_title := _PARTS.Heading.new("Skirt or Shorts", blue)
 	board.add_child(shirt_title)
 	board.add_child(low_title)
 	var shirt_cuts := _choices(board, ["Plain", "Two-Tone"], green, func(cut: int) -> void:
 		_change(func() -> void: _wear_top(cut, _style.top_color))
 	)
-	var low_names: Array[String] = ["Pockets", "Belt"]
-	if girl:
-		low_names = ["Skirt", "Shorts"]
-	var bottom_cuts := _choices(board, low_names, blue, func(cut: int) -> void:
-		_change(func() -> void: _wear_cut(low_cuts[cut], _style.bot_color))
+	var bottom_cuts := _choices(board, ["Skirt", "Pockets", "Belt"], blue, func(cut: int) -> void:
+		_change(func() -> void: _wear_cut(cut, _style.bot_color))
 	)
 	var all_tops := _cloth_colors(tops, 0)
-	var all_lows := _cloth_colors(bottoms, 0)
+	var most_lows := _low_colors(_POCKETS)
 	var shirt_dots := _dots(board, _cloth_paint(all_tops), func(index: int) -> void:
 		_change(func() -> void: _wear_top(_style.top_tex, all_tops[index]))
 	)
-	var low_dots := _dots(board, _cloth_paint(all_lows), func(index: int) -> void:
-		_change(func() -> void: _wear_cut(_style.bot_tex, all_lows[index]))
+	var low_dots := _dots(board, _cloth_paint(most_lows), func(index: int) -> void:
+		_change(func() -> void: _wear_cut(_low_cut(), _low_colors(_low_cut())[index]))
 	)
 	var tools := _tools(board, _change.bind(_shuffle_clothes))
 	board.seat = func(box: Vector2, unit: float) -> void:
@@ -752,7 +743,7 @@ func _build_clothes() -> void:
 		var y := unit * 0.075
 		for group: Array in [[shirt_title, shirt_cuts, shirt_dots], [low_title, bottom_cuts, low_dots]]:
 			(group[0] as _PARTS.Heading).put(Rect2(edge, y, wide, unit * 0.068))
-			_grid(group[1], Rect2(edge, y + unit * 0.072, wide, unit * 0.105), 2, unit * 0.015, int(unit * 0.055))
+			_grid(group[1], Rect2(edge, y + unit * 0.072, wide, unit * 0.105), (group[1] as Array).size(), unit * 0.015, int(unit * 0.055))
 			var lines := ceili(float((group[2] as Array).size()) / 7.0)
 			var deep := dot * 0.93
 			_grid(group[2], Rect2(edge, y + unit * 0.187, wide, deep * float(lines)), 7, 0.0, 10)
@@ -760,15 +751,19 @@ func _build_clothes() -> void:
 		_seat_tools(tools, box, unit)
 	_paint_page = func() -> void:
 		_mark(shirt_cuts, _style.top_tex, green)
-		_mark(bottom_cuts, low_cuts.find(_style.bot_tex), blue)
+		_mark(bottom_cuts, _low_cut(), blue)
 		var top_colors := _cloth_colors(tops, _style.top_tex)
-		var low_colors := _cloth_colors(bottoms, _style.bot_tex)
+		var low_colors := _low_colors(_low_cut())
 		for index in shirt_dots.size():
 			shirt_dots[index].choose(all_tops[index] == _style.top_color)
 			shirt_dots[index].visible = top_colors.has(all_tops[index])
 		for index in low_dots.size():
-			low_dots[index].choose(all_lows[index] == _style.bot_color)
-			low_dots[index].visible = low_colors.has(all_lows[index])
+			# Each cut has colors of its own, so the dots are painted again.
+			low_dots[index].visible = index < low_colors.size()
+			if index < low_colors.size():
+				low_dots[index].color = ToonStyle.clothes_color(low_colors[index])
+				low_dots[index].choose(low_colors[index] == _style.bot_color)
+				low_dots[index].queue_redraw()
 		tools[1].disabled = _history.is_empty()
 		tools[1].queue_redraw()
 
@@ -786,10 +781,29 @@ func _wear_top(cut: int, color: int) -> void:
 	_style.top_color = color if colors.has(color) else colors[0]
 
 
+## The skirt, the shorts with pockets or the shorts with a belt.
+func _low_cut() -> int:
+	if _style.wears_skirt():
+		return _SKIRT
+	return _BELT if _style.bot_tex == 1 else _POCKETS
+
+
+func _fits_cut(bottom: Array, cut: int) -> bool:
+	return bool(bottom[2]) == (cut == _SKIRT) and int(bottom[0]) == (1 if cut == _BELT else 0)
+
+
+func _low_colors(cut: int) -> Array[int]:
+	var found: Array[int] = []
+	for bottom: Array in ToonStyle.BOTTOMS:
+		if _fits_cut(bottom, cut):
+			found.append(int(bottom[1]))
+	return found
+
+
 func _wear_cut(cut: int, color: int) -> void:
 	var best: Array = []
-	for bottom: Array in ToonStyle.bottoms_for(_style.gender):
-		if int(bottom[0]) == cut and (best.is_empty() or int(bottom[1]) == color):
+	for bottom: Array in ToonStyle.BOTTOMS:
+		if _fits_cut(bottom, cut) and (best.is_empty() or int(bottom[1]) == color):
 			best = bottom
 	_wear_bottom(best)
 
@@ -1438,11 +1452,7 @@ func _shuffle_clothes() -> void:
 	var top: Array = tops[randi() % tops.size()]
 	_style.top_tex = int(top[0])
 	_style.top_color = int(top[1])
-	var bottoms := ToonStyle.bottoms_for(_style.gender)
-	var bottom: Array = bottoms[randi() % bottoms.size()]
-	_style.bot_tex = int(bottom[0])
-	_style.bot_color = int(bottom[1])
-	_style.torso = ToonStyle.SIZES[_style.torso_size()] + ("d" if bool(bottom[2]) else "s")
+	_wear_bottom(ToonStyle.BOTTOMS[randi() % ToonStyle.BOTTOMS.size()])
 
 
 func _claim_spotlight() -> void:

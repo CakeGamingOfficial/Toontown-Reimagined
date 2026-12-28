@@ -13,6 +13,7 @@ const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
+const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 
 ## HoodsForTeleportAll. Funny Farm stays off the list.
 const _TELEPORT_ALL: Array[int] = [
@@ -207,7 +208,7 @@ const _WORDS: Dictionary = {
 
 const _USAGE := {
 	"help": "~help",
-	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, or a zone such as 2100",
+	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
 	"hp": "~hp 15",
 	"maxhp": "~maxhp 137",
 	"run": "~run",
@@ -270,7 +271,7 @@ const _USAGE := {
 ## What each word does, for the Developer page.
 const _ABOUT := {
 	"help": "Lists examples of the magic words.",
-	"tp": "Teleports you to a playground, street, Cog HQ or your estate.",
+	"tp": "Teleports you to a playground, street, Cog HQ, Cog HQ lobby or your estate.",
 	"hp": "Sets your laff. With no number, it tells you what your laff is.",
 	"maxhp": "Sets your laff limit, from 15 to 137, and fills your laff up to it.",
 	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
@@ -455,6 +456,23 @@ const _ZONE_NAMES: Dictionary = {
 	18000: "the Party Grounds",
 }
 
+## The streets and Cog HQ lobbies past each playground or courtyard, by zone. The
+## Factories, Mints, offices, courses and boss rooms are left out on purpose.
+const _AREAS: Dictionary = {
+	1000: [1100, 1200, 1300],
+	2000: [2100, 2200, 2300],
+	3000: [3100, 3200, 3300],
+	4000: [4100, 4200, 4300],
+	5000: [5100, 5200, 5300],
+	7000: [7100, 7200, 7300],
+	9000: [9100, 9200, 9300],
+	10000: [10100],
+	11000: [11100, 11200],
+	12000: [12100],
+	13000: [13100, 13200],
+	14000: [14100],
+}
+
 ## The most ~taskcredit takes. The longest task asks for far less than this.
 const _CREDIT_MOST := 10000.0
 
@@ -505,6 +523,21 @@ static func action_of(text: String) -> String:
 ## Every place ~tp can reach, by zone.
 static func places() -> Dictionary:
 	return _ZONE_NAMES
+
+
+## Everywhere inside one of those places. Each row is a name and the word that goes there.
+static func areas(hood: int) -> Array:
+	var front := area_name(hood)
+	if front == "":
+		front = "Playground" if hood < 10000 else "Entrance"
+	var rows: Array = [[front, "~tp %d" % hood]]
+	for zone: int in _AREAS.get(hood, []):
+		rows.append([area_name(zone), "~tp %d" % zone])
+	return rows
+
+
+static func area_name(zone: int) -> String:
+	return String(_TITLE._PLACE.get(zone, ""))
 
 
 ## Every magic word that can be typed, what it does, and the other names that run it.
@@ -840,8 +873,10 @@ static func _teleport(scene: Node, args: PackedStringArray) -> String:
 	var hood := 0
 	if _ZONES.has(key):
 		hood = int(_ZONES[key])
-	elif args[0].is_valid_int():
-		var zone := int(args[0])
+	elif args[0].is_valid_int() or _area_called("".join(args)) != 0:
+		var zone := int(args[0]) if args[0].is_valid_int() else _area_called("".join(args))
+		if (_AREAS.get(_PLACES.hood_of(zone), []) as Array).has(zone):
+			return _teleport_area(scene, zone)
 		var exact := _LINKS.scene_for_zone(zone)
 		if exact != "" and zone % 1000 != 0:
 			return _teleport_zone(scene, exact, zone)
@@ -862,6 +897,81 @@ static func _teleport(scene: Node, args: PackedStringArray) -> String:
 	_ARRIVAL.portal_in = true
 	ToonLoading.change_to(_PLACES.scene_for(hood))
 	return "Teleporting to %s." % place
+
+
+## The street or Cog HQ area with this name, or 0.
+static func _area_called(raw: String) -> int:
+	var key := _zone_key(raw)
+	for hood: int in _AREAS:
+		for zone: int in _AREAS[hood]:
+			if _zone_key(area_name(zone)) == key:
+				return zone
+	return 0
+
+
+static func _teleport_area(scene: Node, zone: int) -> String:
+	var path := _area_scene(zone)
+	# A Boarding Group stays together, and must not leave a half-made trip behind.
+	if not BoardingParty.allow_scene(path):
+		BoardingParty.warn_leave()
+		return "Your Boarding Group has to stay together."
+	var hood := _PLACES.hood_of(zone)
+	var arrival := scene.get_node_or_null("PlaygroundToon")
+	if arrival != null and arrival.has_method("teleport_by"):
+		arrival.call("teleport_by", path, hood, _open_area.bind(zone))
+		return "Throwing a hole to %s." % area_name(zone)
+	_open_area(zone)
+	var tasks := ToonTasks.for_selected()
+	if tasks != null:
+		tasks.note_hood(hood)
+	ToonLoading.change_to(path)
+	return "Teleporting to %s." % area_name(zone)
+
+
+static func _area_scene(zone: int) -> String:
+	match zone:
+		10100:
+			return "res://scenes/cog_hq/bossbot_lobby.tscn"
+		11100:
+			return "res://scenes/cog_hq/sellbot_lobby.tscn"
+		12100:
+			return "res://scenes/cog_hq/cashbot_lobby.tscn"
+		13100:
+			return "res://scenes/cog_hq/lawbot_lobby.tscn"
+		13200:
+			return "res://scenes/cog_hq/lawbot_da_lobby.tscn"
+		14100:
+			return "res://scenes/cog_hq/protobot_lobby.tscn"
+	return _LINKS.scene_for_zone(zone)
+
+
+## Says how the toon comes in, the same way the real door or tunnel would.
+static func _open_area(zone: int) -> void:
+	match zone:
+		10100, 11100, 12100, 13100:
+			# These lobbies put a toon in front of the boss elevator.
+			preload("res://scenes/cog_hq/boss_gate.gd").trip = "out"
+		13200:
+			var doors := preload("res://scenes/cog_hq/lawbot_doors.gd")
+			doors.trip = "in"
+			doors._arrive_index = 0
+		14100:
+			preload("res://scenes/cog_hq/protobot_place.gd").trip = "lobby in"
+		_:
+			_ARRIVAL.by_tunnel = _PLACES.hood_of(zone)
+	_ARRIVAL.teleport_in = true
+	_ARRIVAL.portal_in = true
+
+
+## Going in by the elevator puts the toon at its door. A plain teleport left them in
+## the empty space beside the Factory. A layout of -1 picks a new one.
+static func _open_factory(which: int, layout: int) -> void:
+	var ride := preload("res://scenes/cog_hq/factory_elevator.gd")
+	ride.trip = "in"
+	ride.trip_id = 0
+	ride.entrance = which
+	ride.layout = layout
+	_SUMMARY.start(ride.MAKER.TITLES[which])
 
 
 static func _teleport_zone(scene: Node, path: String, zone: int) -> String:
@@ -1207,15 +1317,13 @@ static func _factory(args: PackedStringArray) -> String:
 	var which := 0
 	if not args.is_empty() and args[0].is_valid_int():
 		which = clampi(int(args[0]), 0, 3)
-	_ARRIVAL.teleport_in = true
 	# The same number always makes the same Factory. 0 is the original map.
 	var ride := preload("res://scenes/cog_hq/factory_elevator.gd")
-	ride.trip_id = 0
-	ride.entrance = which
-	ride.layout = -1
+	var layout := -1
 	if args.size() > 1 and args[1].is_valid_int():
 		var asked := int(args[1])
-		ride.layout = asked if asked <= 0 else ride.MAKER.number_for(which, asked)
+		layout = asked if asked <= 0 else ride.MAKER.number_for(which, asked)
+	_open_factory(which, layout)
 	ToonLoading.change_to("res://scenes/cog_hq/sellbot_factory.tscn")
 	return "Entering the %s." % ride.MAKER.TITLES[which]
 

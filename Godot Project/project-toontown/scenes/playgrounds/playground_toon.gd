@@ -110,6 +110,9 @@ const _NO_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _NO_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 # "in" loads this toon's house. "out" returns to the yard in front of the door.
 static var door_trip := ""
+## The zone whose tunnel a toon should stand outside, or 0. Teleporting to a street
+## uses it, so they land on the sidewalk and never inside a building.
+static var by_tunnel := 0
 var _ack: Control
 var _ack_was_locked := false
 
@@ -1450,6 +1453,15 @@ func _arrival_spot() -> Dictionary:
 	var golf: Dictionary = _MINIGOLF.take_drop()
 	if not golf.is_empty() and _scene_path().contains("minigolf"):
 		return {"point": _snap_drop(golf["point"]), "heading": float(golf["heading"])}
+	if by_tunnel != 0:
+		var mouth := _match_arrival(_LINKS.code_for_zone(by_tunnel), by_tunnel)
+		by_tunnel = 0
+		if mouth != null:
+			ToonSocial.visit_on = false
+			return {
+				"point": _snap_drop(_LINKS.world_on(mouth, Vector3(0.0, 12.0, 0.5))),
+				"heading": _LINKS.heading_of(mouth.global_basis.y),
+			}
 	if ToonSocial.visit_on and ToonSocial.visit_scene == _scene_path():
 		ToonSocial.visit_on = false
 		return {"point": _snap_drop(ToonSocial.visit_point), "heading": ToonSocial.visit_heading}
@@ -5122,6 +5134,19 @@ func teleport_to_hood(hood: int, remember := true) -> void:
 	if remember and _tasks != null:
 		_tasks.note_hood(hood)
 	ToonLoading.change_to(_PLACES.scene_for(hood))
+
+
+## Throws the hole, then runs `ready` to say which entrance the toon comes out of.
+## It waits until the toon has left, so a trip that is refused changes nothing.
+func teleport_by(path: String, hood: int, ready: Callable) -> void:
+	if _is_sad():
+		return
+	if not await _play_teleport_out():
+		return
+	ready.call()
+	if _tasks != null:
+		_tasks.note_hood(hood)
+	ToonLoading.change_to(path)
 
 
 func teleport_to_scene(path: String, point: Vector3, heading: float, hood: int) -> void:

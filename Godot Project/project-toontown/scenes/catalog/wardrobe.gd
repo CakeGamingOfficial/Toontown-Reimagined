@@ -131,7 +131,7 @@ func _turn_page(shirts: bool) -> void:
 	for tab in _tabs:
 		tab.queue_redraw()
 	if _style != null:
-		_tabs[1].call("change", "", "Shorts" if _style.gender == "m" else "Bottoms", LOOK.ORANGE, false)
+		_tabs[1].call("change", "", "Bottoms", LOOK.ORANGE, false)
 	for old in _cells:
 		_grid.remove_child(old)
 		old.queue_free()
