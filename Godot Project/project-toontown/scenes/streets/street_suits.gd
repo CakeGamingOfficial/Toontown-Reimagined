@@ -3,6 +3,7 @@ class_name StreetSuits
 
 const _COG := preload("res://scenes/cogs/street_cog.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 
 ## DistributedSuitPlannerAI for one street. The street wants the average of its
 ## min and max, then drifts inside that range. An upkeep every 10 seconds
@@ -366,7 +367,8 @@ func _sight_blocked(world: World3D, origin: Vector3, point: Vector3) -> bool:
 		var query := PhysicsRayQueryParameters3D.create(from, target)
 		query.collide_with_areas = false
 		query.hit_back_faces = true
-		query.collision_mask = 1
+		# An elevator's opening is not solid, but the camera's own wall covers it.
+		query.collision_mask = 1 | _CAMERA_WALL.LAYER
 		var rider := _rider_rid()
 		if rider.is_valid():
 			query.exclude = [rider]

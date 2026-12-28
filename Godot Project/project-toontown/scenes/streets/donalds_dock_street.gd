@@ -7,9 +7,13 @@ extends Node3D
 
 const MUSIC_PATH := "res://assets/neighborhoods/donalds_dock/audio/DD_SZ.ogg"
 const MUSIC_VOLUME := 0.8
+## A camera higher than this is in a Cog building. Those rooms are 320 up.
+const INDOORS_ABOVE := 200.0
 
 var _sky: Node3D
 var _sky_height := 0.0
+var _air: Environment
+var _haze := 1.0
 var _billboards: Array[Dictionary] = []
 var _view := preload("res://scenes/streets/street_view.gd").new()
 
@@ -17,6 +21,7 @@ var _view := preload("res://scenes/streets/street_view.gd").new()
 func _ready() -> void:
 	_ready_music()
 	_ready_sky()
+	_ready_fog()
 	_ready_billboards()
 	_close_hq_doors(self)
 	preload("res://scenes/interiors/shop_door.gd").prepare(self)
@@ -69,9 +74,29 @@ func _ready_sky() -> void:
 func _process_sky(camera: Camera3D) -> void:
 	# CompassEffect PRot|PZ: the dome follows the camera across the street
 	# but keeps the world's rotation and height.
-	if _sky and camera:
-		var place := camera.global_position
+	if camera == null:
+		return
+	var place := camera.global_position
+	# The rooms of the Cog buildings hang high over the street, right in the top of the
+	# dome. DDStreet.exit clears the sky and the fog for them.
+	var indoors := place.y > INDOORS_ABOVE
+	if _sky:
+		_sky.visible = not indoors
 		_sky.global_position = Vector3(place.x, _sky_height, place.z)
+	if _air != null:
+		var haze := 0.0 if indoors else _haze
+		if _air.fog_density != haze:
+			_air.fog_density = haze
+
+
+func _ready_fog() -> void:
+	var world := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world == null or world.environment == null:
+		return
+	# A copy, so leaving from inside a building cannot leave the street without its fog.
+	_air = world.environment.duplicate() as Environment
+	world.environment = _air
+	_haze = _air.fog_density
 
 
 func _ready_billboards() -> void:
