@@ -307,22 +307,7 @@ const _TRIPS := {
 	11000: "Sellbot HQ", 12000: "Cashbot HQ", 13000: "Lawbot HQ", 10000: "Bossbot HQ", 14000: "Protobot HQ",
 	17000: "Mini Golf",
 }
-const _TASK_KIND_ICONS := {
-	"trolley": preload("res://assets/gui/tutorial/book/trolley.png"),
-	"recover": preload("res://assets/gui/tutorial/book/package.png"),
-	"friend": preload("res://assets/gui/friends/FriendsBox_Closed.png"),
-	"phone": preload("res://assets/gui/quests/clarabelleCow.png"),
-	"building": preload("res://assets/gui/quests/COG_building.png"),
-	"factory": preload("res://assets/gui/quests/factoryIcon2.png"),
-	"mint": preload("res://assets/gui/quests/CashBotMint.png"),
-	"cogpart": preload("res://assets/gui/quests/CogArmIcon2.png"),
-	"skelecog": preload("res://assets/gui/quests/skelecog5.png"),
-	"foreman": preload("res://assets/gui/quests/skelecog5.png"),
-	"supervisor": preload("res://assets/gui/quests/skelecog5.png"),
-	"vp": preload("res://assets/gui/quests/BossHead3Icon.png"),
-	"cfo": preload("res://assets/gui/quests/CashBotBossHeadIcon.png"),
-	"cog": preload("res://assets/gui/tutorial/book/cog_icon.png"),
-}
+const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
 
 const _TRY := {TASKS: "Take It", COGS: "Call It", TOONS: "Surprise Me", GAGS: "Get One"}
 
@@ -1173,10 +1158,8 @@ func _task_icon(task: Dictionary) -> Texture2D:
 	var kind := String(task.get("kind", ""))
 	if kind == "gag":
 		return BattleMenu.icon_for(int(task.get("gag_track", 0)), int(task.get("gag_level", 0)))
-	var dept := String(task.get("dept", ""))
-	if kind == "cog" and _PARTS.DEPT_ICONS.has(dept):
-		return _PARTS.DEPT_ICONS[dept]
-	return _TASK_KIND_ICONS.get(kind, _FORM.icon("tasks"))
+	var picture := _TASK_ICONS.of(task)
+	return picture if picture != null else _FORM.icon("tasks")
 
 
 ## The real poster, with the changes that are not saved yet.
@@ -1216,13 +1199,15 @@ func _on_try() -> void:
 			_run_word("~quest finish %d" % _task_id)
 			_show_badge()
 			return
-		var most := clampi(journal.quest_carry, 1, 4)
-		if mine.size() >= most and _confirm != "take":
+		# The Daily, Weekly and Just for Fun tasks have slots of their own.
+		var held := journal.entries().size()
+		var most := clampi(journal.quest_carry, 1, ToonTasks.SLOT_MAX)
+		if held >= most and _confirm != "take":
 			_confirm = "take"
 			_say("Press Take It again to swap this in for your last task.")
 			return
 		_confirm = ""
-		_run_word("~quest set %d %d" % [mini(mine.size() + 1, most), _task_id])
+		_run_word("~quest set %d %d" % [mini(held + 1, most), _task_id])
 		_show_badge()
 	elif _section == COGS:
 		if _cog_code == "":
@@ -2496,7 +2481,10 @@ func _build_toon_panel() -> void:
 		row.move_child(pocket, 1)
 		_live.append(pocket)
 	_push_row("pouch", [["Unlock Every Gag", _FORM.GREEN, _own_gags], ["Empty the Pouch", _FORM.YELLOW, _empty_gags]])
-	_choices("journal", "Task slots", "How many tasks this toon can carry at once.", ["1", "2", "3", "4"], ["1", "2", "3", "4"], _line.bind("quest_carry"), _put_line.bind("quest_carry"))
+	var slots := PackedStringArray()
+	for count in range(ToonTasks.SLOT_START, ToonTasks.SLOT_MAX + 1):
+		slots.append(str(count))
+	_choices("journal", "Task slots", "How many tasks this toon can carry at once.", slots, Array(slots), _line.bind("quest_carry"), _put_line.bind("quest_carry"))
 	_hold("quest_carry")
 	_panel_line("journal", "active", "Tasks now", "Each task as its number, a colon, then progress. Example: 101:0, 120:2", "text")
 	_panel_line("journal", "done", "Finished tasks", "The numbers of the tasks this toon has finished.", "text")
@@ -3332,7 +3320,7 @@ func _save_account(loadout: ToonLoadout) -> void:
 			loadout.set_gag(track, level, amount, has_gag)
 	var journal := ToonTasks.live() if _toon_slot == ToonRoster.selected_index() else ToonTasks.for_slot(_toon_slot)
 	var record := journal.snapshot()
-	record["quest_carry"] = maxi(int(_line("quest_carry")), 1)
+	record["quest_carry"] = clampi(int(_line("quest_carry")), ToonTasks.SLOT_START, ToonTasks.SLOT_MAX)
 	record["track_id"] = int(_line("track_id"))
 	record["reward_tier"] = int(_line("reward_tier"))
 	record["clothing_tickets"] = maxi(int(_line("clothing_tickets")), 0)
