@@ -4,7 +4,7 @@ render_mode unshaded;
 
 uniform sampler2D map : filter_linear;
 uniform vec2 middle = vec2(0.5);
-uniform float reach = 0.12;
+uniform vec2 reach = vec2(0.12);
 uniform vec3 haze = vec3(0.68, 0.9, 1.0);
 
 void fragment() {

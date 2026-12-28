@@ -34,8 +34,7 @@ const _CLOSED := preload("res://assets/gui/tutorial/book/BookIcon_CLSD.png")
 const _OPEN_ICON := preload("res://assets/gui/tutorial/book/BookIcon_OPEN.png")
 const _HOVER := preload("res://assets/gui/tutorial/book/BookIcon_RLVR.png")
 const _ARROW := preload("res://assets/gui/tutorial/book/arrow_button.png")
-const _MAP := preload("res://assets/gui/tutorial/book/toontown_map_farm.png")
-const _CLOUD := preload("res://assets/gui/tutorial/book/cloud.png")
+const _MAP := preload("res://scenes/shticker/world_map.gd")
 const _JAR := preload("res://assets/gui/tutorial/book/jar.png")
 const _PILL := preload("res://assets/toons/gui/QuitBtn_UP.png")
 const _PILL_DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
@@ -92,33 +91,6 @@ const _TRIP := preload("res://scenes/quests/task_trip.gd")
 const _TITLE_CARD := preload("res://scenes/places/zone_title.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 
-const _HOODS: Array[int] = [
-	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000, 10000, 11000, 12000, 13000, 7000, 14000,
-]
-const _HOOD_NAMES: PackedStringArray = [
-	"Donald's Dock", "Toontown Central", "The Brrrgh", "Minnie's Melodyland",
-	"Daisy Gardens", "Chip 'n Dale's Acorn Acres", "Goofy Speedway", "Donald's Dreamland",
-	"Bossbot HQ", "Sellbot HQ", "Cashbot HQ", "Lawbot HQ", "Funny Farm", "Protobot HQ",
-]
-# Fractions of the map picture. MapPage leaves the name blank until the pointer
-# is over that playground.
-const _HOOD_HIT: Array[Rect2] = [
-	Rect2(0.78, 0.46, 0.18, 0.15),
-	Rect2(0.36, 0.46, 0.28, 0.20),
-	Rect2(0.55, 0.16, 0.32, 0.28),
-	Rect2(0.36, 0.28, 0.24, 0.16),
-	Rect2(0.16, 0.72, 0.26, 0.20),
-	Rect2(0.46, 0.72, 0.26, 0.22),
-	Rect2(0.02, 0.36, 0.24, 0.22),
-	Rect2(0.24, 0.04, 0.30, 0.18),
-	Rect2(0.78, 0.68, 0.18, 0.26),
-	Rect2(0.02, 0.68, 0.16, 0.26),
-	Rect2(0.02, 0.04, 0.22, 0.22),
-	Rect2(0.78, 0.04, 0.18, 0.20),
-	Rect2(0.13, 0.245, 0.23, 0.13),
-	Rect2(0.03, 0.23, 0.135, 0.165),
-]
-
 var _tasks: ToonTasks
 var _cogs: CogGallery
 var _tracks_page: TrackPage
@@ -165,10 +137,7 @@ var _go_back: TextureButton
 var _options: OptionsPanel
 var _exit_dialog: Control
 var _exit_accept: Callable
-var _map_picture: TextureRect
-var _hood_labels: Array[Label] = []
-var _hood_clouds: Array[TextureRect] = []
-var _hood_hits: Array[Control] = []
+var _map: _MAP
 var _page := 0
 var _open := false
 var _presented := false
@@ -495,43 +464,10 @@ func _build_map() -> Control:
 	sheet.visible = false
 	sheet.name = "Map"
 	_cover.add_child(sheet)
-	_map_picture = TextureRect.new()
-	_map_picture.texture = _MAP
-	_map_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_picture.stretch_mode = TextureRect.STRETCH_SCALE
-	_map_picture.mouse_filter = MOUSE_FILTER_IGNORE
-	_map_picture.name = "Picture"
-	sheet.add_child(_map_picture)
-	var name_bg := StyleBoxFlat.new()
-	name_bg.bg_color = Color(1, 1, 1, 0.4)
-	name_bg.set_content_margin_all(4)
-	for index in _HOODS.size():
-		var cloud := TextureRect.new()
-		cloud.texture = _CLOUD
-		cloud.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		cloud.stretch_mode = TextureRect.STRETCH_SCALE
-		cloud.mouse_filter = MOUSE_FILTER_IGNORE
-		cloud.visible = false
-		_map_picture.add_child(cloud)
-		_hood_clouds.append(cloud)
-		var hit := Control.new()
-		hit.mouse_filter = MOUSE_FILTER_STOP
-		hit.mouse_entered.connect(_hover_hood.bind(index, true))
-		hit.mouse_exited.connect(_hover_hood.bind(index, false))
-		hit.gui_input.connect(_click_hood.bind(index))
-		_map_picture.add_child(hit)
-		_hood_hits.append(hit)
-		var label := Label.new()
-		label.text = _HOOD_NAMES[index]
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.clip_text = true
-		label.mouse_filter = MOUSE_FILTER_IGNORE
-		label.visible = false
-		label.add_theme_stylebox_override("normal", name_bg)
-		_map_picture.add_child(label)
-		_hood_labels.append(label)
+	_map = _MAP.new()
+	_map.name = "Picture"
+	_map.picked.connect(_pick_hood)
+	sheet.add_child(_map)
 	_here = Label.new()
 	_here.name = "Here"
 	_here.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1067,12 +1003,6 @@ func _refresh_map() -> void:
 		_here.text = "You are at %s estate" % _VISIT.possessive(_VISIT.owner_name())
 	elif _VISIT.is_home(scene_path):
 		_here.text = "You are at\nyour estate"
-	for index in _HOODS.size():
-		var seen := _HOODS[index] == 2000 or (_tasks != null and _tasks.has_visited(_HOODS[index]))
-		_hood_labels[index].visible = false
-		_hood_labels[index].set_meta("seen", 1 if seen else 0)
-		_hood_clouds[index].visible = not seen
-		_hood_clouds[index].modulate = Color.WHITE
 	var zone := _LINKS.zone_for_scene(scene_path)
 	if zone == 0:
 		zone = _PLACES.hood_for_scene(scene_path)
@@ -1093,6 +1023,7 @@ func _refresh_map() -> void:
 		back_caption.text = "Back to Playground"
 	_fit_pill(_go_back)
 	_go_home.visible = not _guided and _tasks != null and _tasks.in_playground and (visiting or not at_home)
+	_map.refresh(_tasks, 16000 if at_home else zone, _guided)
 
 
 func _fill_tasks() -> void:
@@ -1475,28 +1406,7 @@ func _layout() -> void:
 
 
 func _layout_map(page_size: Vector2, body_px: int) -> void:
-	var side := minf(page_size.x, page_size.y)
-	_map_picture.position = Vector2((page_size.x - side) * 0.5, (page_size.y - side) * 0.5)
-	_map_picture.size = Vector2(side, side)
-	var map_size := _map_picture.size
-	var name_px := maxi(int(map_size.y * 0.04), 12)
-	for index in _HOOD_HIT.size():
-		var spot := _HOOD_HIT[index]
-		var rect := Rect2(spot.position * map_size, spot.size * map_size)
-		var cloud := _hood_clouds[index]
-		cloud.position = rect.position
-		cloud.size = rect.size
-		var hit := _hood_hits[index]
-		hit.position = rect.position
-		hit.size = rect.size
-		var label := _hood_labels[index]
-		# A short, slim spot has no third line, so its name gets more room across.
-		var wide := rect.size.x
-		if spot.size.x < 0.2 and spot.size.y < 0.18:
-			wide = map_size.x * 0.26
-		label.position = Vector2(clampf(rect.get_center().x - wide * 0.5, 0.0, map_size.x - wide), rect.position.y)
-		label.size = Vector2(wide, rect.size.y)
-		ToonGui.style_label(label, Color(0, 0, 0, 1), name_px, Color(0, 0, 0, 0), 0)
+	_map.fit(page_size)
 	# MapPage parents these to the map, below the picture: the label at
 	# (-0.43, 0, -0.726), Go Home at (0.15, 0, -0.74), Back at (0.55, 0, -0.74).
 	var here_px := maxi(int(page_size.y * 0.046), 13)
@@ -1719,29 +1629,9 @@ func _play(player: AudioStreamPlayer) -> void:
 		player.play()
 
 
-func _click_hood(event: InputEvent, index: int) -> void:
-	if _guided or _tasks == null or index < 0 or index >= _HOODS.size():
+## A place on the map was clicked.
+func _pick_hood(hood: int) -> void:
+	if _guided or _tasks == null:
 		return
-	var mouse := event as InputEventMouseButton
-	if mouse == null or not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
-		return
-	var hood := _HOODS[index]
-	if not _tasks.has_teleport(hood):
-		return
-	get_viewport().set_input_as_handled()
-	_travel(hood)
-
-
-func _hover_hood(index: int, inside: bool) -> void:
-	var label := _hood_labels[index]
-	label.visible = inside
-	if not inside:
-		return
-	var hood := _HOODS[index]
-	var seen := int(label.get_meta("seen", 0)) == 1
-	var going := _tasks != null and _tasks.has_teleport(hood)
-	label.text = "Go To\n%s" % _HOOD_NAMES[index] if going else _HOOD_NAMES[index]
-	label.add_theme_color_override("font_color", Color(0, 0, 0, 1.0 if seen else 0.65))
-	var cloud := _hood_clouds[index]
-	if cloud.visible:
-		cloud.modulate = Color(1, 1, 1, 0.25 if inside else 1.0)
+	if _tasks.has_teleport(hood):
+		_travel(hood)

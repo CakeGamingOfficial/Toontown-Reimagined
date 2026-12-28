@@ -10,7 +10,8 @@ extends CanvasLayer
 const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
 const _SCROLL := preload("res://assets/gui/loading/scroll.png")
 const _PIE := preload("res://assets/gui/loading/pie.png")
-const _MAP := preload("res://assets/gui/tutorial/book/toontown_map_farm.png")
+const _MAP := preload("res://assets/gui/worldmap/whole.jpg")
+const _PLACES_ON_MAP := preload("res://scenes/shticker/map_places.gd")
 const _SKY_PAINT := preload("res://scenes/gui/loading_sky.gdshader")
 const _PHOTO_PAINT := preload("res://scenes/gui/loading_photo.gdshader")
 const _BAR_PAINT := preload("res://scenes/gui/loading_bar.gdshader")
@@ -40,17 +41,6 @@ const _COLORS: Dictionary = {
 	16000: [Color(0.2, 0.56, 0.95), Color(0.8, 0.95, 0.98), Color(0.55, 0.84, 0.42), Color(0.36, 0.72, 0.32)],
 	17000: [Color(0.2, 0.6, 0.8), Color(0.86, 0.96, 0.74), Color(0.34, 0.64, 0.34), Color(0.48, 0.8, 0.34)],
 	18000: [Color(0.42, 0.24, 0.82), Color(1.0, 0.72, 0.86), Color(0.98, 0.72, 0.26), Color(0.26, 0.7, 0.76)],
-}
-## Where each place is on the map: its middle, and how much of it to show.
-const _SPOTS: Dictionary = {
-	1000: Vector3(0.87, 0.545, 0.12), 2000: Vector3(0.51, 0.58, 0.15),
-	3000: Vector3(0.785, 0.3, 0.14), 4000: Vector3(0.54, 0.37, 0.115),
-	5000: Vector3(0.33, 0.845, 0.11), 6000: Vector3(0.615, 0.825, 0.14),
-	7000: Vector3(0.24, 0.32, 0.11), 8000: Vector3(0.175, 0.485, 0.125),
-	9000: Vector3(0.455, 0.155, 0.115), 10000: Vector3(0.835, 0.825, 0.12),
-	11000: Vector3(0.125, 0.81, 0.14), 12000: Vector3(0.145, 0.165, 0.115),
-	13000: Vector3(0.865, 0.16, 0.115), 14000: Vector3(0.105, 0.308, 0.09),
-	17000: Vector3(0.615, 0.825, 0.14),
 }
 const _HOLD := 0.6
 
@@ -467,12 +457,15 @@ func _dress(hood: int) -> void:
 	sky.set_shader_parameter("near_hill", colors[3])
 	sky.set_shader_parameter("city", 1.0 if hood >= 10000 and hood < 15000 else 0.0)
 	sky.set_shader_parameter("stars", 1.0 if hood == 9000 else 0.0)
-	_photo.visible = _SPOTS.has(hood)
+	var place := _PLACES_ON_MAP.area(hood)
+	_photo.visible = not place.is_empty()
 	if _photo.visible:
-		var spot: Vector3 = _SPOTS[hood]
+		var sheet := _PLACES_ON_MAP.SHEET
+		var wide := float(place["size"])
+		var middle: Vector2 = ((place["at"] as Vector2) - Vector2(0.0, wide * 0.13)) / sheet
 		var photo := _photo.material as ShaderMaterial
-		photo.set_shader_parameter("middle", Vector2(spot.x, spot.y))
-		photo.set_shader_parameter("reach", spot.z)
+		photo.set_shader_parameter("middle", middle)
+		photo.set_shader_parameter("reach", Vector2(wide, wide) * 0.56 / sheet)
 		photo.set_shader_parameter("haze", colors[1])
 
 
