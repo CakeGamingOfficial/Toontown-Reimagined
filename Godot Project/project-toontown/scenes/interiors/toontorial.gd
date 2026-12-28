@@ -1223,17 +1223,12 @@ func _place_line() -> void:
 	if _line_left <= 0.0 or _player == null or not _player.visible or (_book != null and _book.is_open()):
 		_line.visible = false
 		return
-	var head := _find(_player, "def_head")
-	var point := _player.global_position + Vector3(0.0, 3.6, 0.0)
-	if head:
-		point = head.global_position + Vector3(0.0, 0.7, 0.0)
-	if _camera.is_position_behind(point):
-		_line.visible = false
-		return
-	_line.visible = true
-	_line.reset_size()
-	var screen := _camera.unproject_position(point)
-	_line.position = screen - Vector2(_line.size.x * 0.5, _line.size.y + 8.0)
+	ToonGui.seat_over(_line, _player, _camera)
+	# The words sit over this Toon's own name, not on it.
+	var tag: Control = _nametags.own_tag() if _nametags != null else null
+	if _line.visible and tag != null and _line.get_rect().grow(12.0).intersects(tag.get_rect()):
+		var over := Vector2(tag.get_rect().get_center().x, tag.position.y - 2.0)
+		ToonGui.seat_bubble(_line, over, _camera.get_viewport().get_visible_rect())
 
 
 func _try_door() -> void:
@@ -1846,25 +1841,10 @@ func _place_bubble() -> void:
 	if tom == null or not tom.visible:
 		_bubble.visible = false
 		return
-	var point := tom.global_position + Vector3(0.0, 5.1, 0.0)
-	_place_control(_bubble, point, Vector2(150, -70))
+	ToonGui.seat_over(_bubble, tom, _camera)
 	if _bubble.visible and not _welcome_voiced:
 		_welcome_voiced = true
 		ToonSpeech.npc(tom, WELCOME)
-
-
-func _place_control(control: Control, world: Vector3, nudge: Vector2) -> void:
-	if _camera.is_position_behind(world):
-		control.visible = false
-		return
-	var view := _camera.get_viewport().get_visible_rect().size
-	if view.x < 2.0 or view.y < 2.0:
-		control.visible = false
-		return
-	control.reset_size()
-	var screen := _camera.unproject_position(world)
-	control.position = screen - control.size * Vector2(0.5, 1.0) + nudge
-	control.visible = true
 
 
 func _ready_music() -> void:

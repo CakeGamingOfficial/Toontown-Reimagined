@@ -29,6 +29,7 @@ func _ready() -> void:
 		preload("res://scenes/places/acorn_pond.gd").place(self)
 		preload("res://scenes/places/acorn_geyser.gd").place(self)
 		preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
+		preload("res://scenes/playgrounds/classic_roam.gd").place(self)
 		preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, "oz")
 		preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
 

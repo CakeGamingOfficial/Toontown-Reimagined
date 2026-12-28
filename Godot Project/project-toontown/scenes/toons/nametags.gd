@@ -525,9 +525,11 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 			edge = _SpeechBox.NPC_RIM
 		box.tune(_ChatSettings.bubble(String(actor.get_meta("chat_kind", ""))), edge, float(px))
 	bubble.reset_size()
-	var tail_drop := px * 0.85
-	bubble.position = label.position + Vector2((label.size.x - bubble.size.x) * 0.5, -bubble.size.y - tail_drop - 2.0)
-	_keep_on_screen(bubble)
+	var spot := label.position + Vector2(label.size.x * 0.5, 0.0)
+	var view := camera.get_viewport().get_visible_rect()
+	ToonGui.seat_bubble(bubble, spot, view)
+	if bubble.visible and String(item.get("kind", "")) == "npc":
+		ToonGui.clear_of_chat(bubble, spot, view)
 	if String(item.get("kind", "")) == "cog" and camera != null:
 		bubble.position.y = maxf(bubble.position.y, camera.get_viewport().get_visible_rect().size.y * kept_clear)
 	# Pushed down from the top of the view, the balloon lands on the name.
@@ -554,17 +556,6 @@ func _chat_panel(item: Dictionary) -> PanelContainer:
 		layer.add_child(bubble)
 	item["chat"] = bubble
 	return bubble
-
-
-func _keep_on_screen(control: Control) -> void:
-	if camera == null:
-		return
-	var view := camera.get_viewport().get_visible_rect()
-	var margin := 8.0
-	var widest := maxf(view.position.x + margin, view.end.x - control.size.x - margin)
-	var tallest := maxf(view.position.y + margin, view.end.y - control.size.y - margin)
-	control.position.x = clampf(control.position.x, view.position.x + margin, widest)
-	control.position.y = clampf(control.position.y, view.position.y + margin, tallest)
 
 
 func _hide_chat(item: Dictionary) -> void:

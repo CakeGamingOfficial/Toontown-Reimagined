@@ -312,23 +312,15 @@ func _place_line() -> void:
 	if _line == null or _actor == null:
 		return
 	if _line_left <= 0.0:
+		_actor.set_meta("hush", false)
 		_line.visible = false
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		_line.visible = false
 		return
-	var point := _actor.global_position + Vector3(0.0, 3.6, 0.0)
-	var head := _actor.find_child("def_head", true, false) as Node3D
-	if head != null:
-		point = head.global_position + Vector3(0.0, 0.7, 0.0)
-	if camera.is_position_behind(point):
-		_line.visible = false
-		return
-	_line.visible = true
-	_line.reset_size()
-	var screen := camera.unproject_position(point)
-	_line.position = screen - Vector2(_line.size.x * 0.5, _line.size.y + 8.0)
+	_actor.set_meta("hush", true)
+	_GUI.seat_over(_line, _actor, camera)
 
 
 func _face_player() -> void:
@@ -371,10 +363,12 @@ func _playground() -> Node:
 
 
 func _layer_host() -> Node:
+	# The question goes on the screen UI, over everyone's names.
 	var playground := _playground()
-	if playground != null:
-		return playground
-	return self
+	if playground == null:
+		return self
+	var hud := playground.get_node_or_null("PlaygroundToon/Hud")
+	return hud if hud != null else playground
 
 
 static func _style(row: Array) -> ToonStyle:

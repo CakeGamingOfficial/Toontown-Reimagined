@@ -19,6 +19,9 @@ const _GIRTH_USUAL := 0.9
 ## Every character's solid body. The ray that finds the ground skips them all.
 static var _solids: Array[RID] = []
 
+## Anything this far over a character is a roof, not a step up.
+const _HEADROOM := 4.0
+
 var route: Dictionary = {}
 var _solid: AnimatableBody3D
 
@@ -35,7 +38,13 @@ var _walk := "walk"
 var _wave := ""
 var _wave_left := 0.0
 var _speed := 4.0
-var _side := 0.0
+## Dale runs rings around Chip, who does the walking. One ring takes thirteen feet of it.
+const _RING := 13.0
+const _ON_A_BRIDGE := 2.0
+var _follows := ""
+var _orbit := 0.0
+var _turn := 0.0
+var _lead_was := Vector3.INF
 var _bob := false
 var _tagged := false
 var _pack: Dictionary = {}
@@ -79,7 +88,8 @@ func _ready() -> void:
 	_walk = String(route.get("walk", "walk"))
 	_wave = String(route.get("wave", ""))
 	_speed = float(route.get("speed", 4.0))
-	_side = float(route.get("side", 0.0))
+	_follows = String(route.get("follows", ""))
+	_orbit = float(route.get("orbit", 0.0))
 	_bob = route.get("bob", false) == true
 	_load_lines()
 	_actor = _ACTOR.new() as Node3D
@@ -90,7 +100,7 @@ func _ready() -> void:
 	_actor.set("walk_name", _walk)
 	_actor.set("model_yaw", float(route.get("model_yaw", 0.0)))
 	add_child(_actor)
-	global_position = _shifted(_plant(_spot("a")), Vector3(0.0, 0.0, 1.0))
+	global_position = _plant(_spot("a") + Vector3(_orbit, 0.0, 0.0))
 	_wait = _rng.randf_range(1.0, 5.0)
 	_make_solid()
 
@@ -151,6 +161,9 @@ func _process(delta: float) -> void:
 		_blather(delta)
 		_hop()
 		return
+	if _follows != "":
+		_run_rings(delta)
+		return
 	if not _moving:
 		_actor.call("pose", _idle, _anim, 1.0, true)
 		if _wants_chat() and _player_near():
@@ -170,7 +183,7 @@ func _process(delta: float) -> void:
 	flat.y = 0.0
 	var distance := flat.length()
 	if distance < 0.2:
-		global_position = _shifted(_plant(target), Vector3(0.0, 0.0, 1.0))
+		global_position = _plant(target)
 		_step += 1
 		if _step >= _points.size():
 			_arrive()
@@ -178,8 +191,37 @@ func _process(delta: float) -> void:
 	var step_len := minf(_speed * delta, distance)
 	var dir := flat / distance
 	var next := global_position + dir * step_len
-	global_position = _shifted(_plant(next), dir)
+	global_position = _plant(next)
 	look_at(global_position + dir, Vector3.UP)
+	_hop()
+
+
+## CharFollowChipState.orbitChip. He circles closer in on a bridge, to stay off its rails.
+func _run_rings(delta: float) -> void:
+	var lead := get_parent().get_node_or_null(_follows) as Node3D
+	if lead == null or lead.get("_moving") != true:
+		_lead_was = Vector3.INF
+		_actor.call("pose", _idle, _anim, 1.0, true)
+		_hop()
+		return
+	var here := lead.global_position
+	if _lead_was == Vector3.INF:
+		_lead_was = here
+		var away := global_position - here
+		_turn = atan2(-away.z, away.x)
+		_orbit = Vector2(away.x, away.z).length()
+	_turn += Vector2(here.x - _lead_was.x, here.z - _lead_was.z).length() / _RING * TAU
+	_lead_was = here
+	var room := float(route.get("orbit", 3.0))
+	var narrow: Array = route.get("narrow", [])
+	for spot: Array in narrow:
+		if _vec(spot).distance_to(here) < 14.0:
+			room = _ON_A_BRIDGE
+	_orbit = move_toward(_orbit, room, delta * 2.0)
+	var next := here + Vector3(cos(_turn), 0.0, -sin(_turn)) * _orbit
+	global_position = _plant(next)
+	look_at(global_position + Vector3(-sin(_turn), 0.0, -cos(_turn)), Vector3.UP)
+	_actor.call("pose", _walk, _anim, 1.0, true)
 	_hop()
 
 
@@ -491,18 +533,6 @@ func _vec(raw) -> Vector3:
 	return Vector3(float(values[0]), float(values[1]), float(values[2]))
 
 
-func _shifted(pos: Vector3, dir: Vector3) -> Vector3:
-	if absf(_side) < 0.01:
-		return pos
-	var flat := dir
-	flat.y = 0.0
-	if flat.length_squared() < 0.0001:
-		flat = Vector3(0.0, 0.0, 1.0)
-	else:
-		flat = flat.normalized()
-	return pos + Vector3.UP.cross(flat) * _side
-
-
 func _plant(pos: Vector3) -> Vector3:
 	var world := get_world_3d()
 	if world == null:
@@ -514,8 +544,18 @@ func _plant(pos: Vector3) -> Vector3:
 	query.collide_with_areas = false
 	query.exclude = _solids
 	var hit := space.intersect_ray(query)
+	if not hit.is_empty() and hit.collider is CharacterBody3D:
+		# A Toon in the way is not ground to climb onto.
+		query.exclude = _solids + [hit.rid as RID]
+		hit = space.intersect_ray(query)
 	if hit.is_empty():
 		return pos
+	if (hit.position as Vector3).y > pos.y + _HEADROOM:
+		# A roof, such as the gazebo's. The ground is the floor under it.
+		query.from = pos + Vector3(0.0, _HEADROOM, 0.0)
+		var under := space.intersect_ray(query)
+		if not under.is_empty():
+			hit = under
 	var landed: Vector3 = hit.position
 	landed.y += 0.05
 	return landed

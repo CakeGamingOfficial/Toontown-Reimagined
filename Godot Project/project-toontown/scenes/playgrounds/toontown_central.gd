@@ -50,6 +50,7 @@ func _ready() -> void:
 	preload("res://scenes/playgrounds/fishing_spots.gd").place(self)
 	preload("res://scenes/parties/toon_party.gd").place_gate(self)
 	preload("res://scenes/playgrounds/party_people.gd").place(self)
+	preload("res://scenes/playgrounds/classic_roam.gd").place(self)
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, "tt")
 	preload("res://scenes/playgrounds/playground_toon.gd").attach(self)
 

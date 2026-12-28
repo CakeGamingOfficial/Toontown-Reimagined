@@ -198,6 +198,10 @@ func setup(tasks: ToonTasks) -> void:
 		dev.connect("changed", _on_console)
 
 
+func _enter_tree() -> void:
+	add_to_group("speedchat")
+
+
 func is_open() -> bool:
 	return _blocker != null and _blocker.visible
 

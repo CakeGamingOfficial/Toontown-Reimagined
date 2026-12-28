@@ -148,6 +148,7 @@ var _pulse: Tween
 var _open_sound: AudioStreamPlayer
 var _turn_sound: AudioStreamPlayer
 var _close_sound: AudioStreamPlayer
+var _gift_sound: AudioStreamPlayer
 
 
 func setup(tasks: ToonTasks, loadout: ToonLoadout) -> void:
@@ -167,7 +168,9 @@ func setup(tasks: ToonTasks, loadout: ToonLoadout) -> void:
 		call_deferred("_place_button")
 
 
-func present_button() -> void:
+## Somebody hands the toon the book. It pops out of their hand, shows itself off over a
+## sunburst, then flies to its corner.
+func present_button(hand := Vector2.INF, look: Control = null) -> void:
 	if _tasks != null:
 		_tasks.grant_book()
 	_guided = true
@@ -177,22 +180,43 @@ func present_button() -> void:
 	_lock_button(true)
 	if _pulse != null and _pulse.is_valid():
 		_pulse.kill()
-	_button.visible = true
-	_button.modulate = Color(1, 1, 1, 0)
-	_button.scale = Vector2(1.64, 1.64)
-	_button.pivot_offset = _button.size * 0.5
 	var view := get_viewport_rect().size
-	_button.position = view * 0.5 - _button.size * 0.5
 	var home := _button_home()
-	var fade := create_tween()
-	fade.tween_property(_button, "modulate:a", 1.0, 0.5)
-	fade.tween_interval(1.5)
-	await fade.finished
-	var fly := create_tween()
-	fly.set_parallel(true)
-	fly.tween_property(_button, "position", home, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	fly.tween_property(_button, "scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	var half := _button.size * 0.5
+	var stage := view * Vector2(0.36, 0.42)
+	var start := stage if hand == Vector2.INF else hand
+	var big := view.y * 0.3 / _button.size.y
+	_button.visible = true
+	_button.pivot_offset = half
+	_button.position = start - half
+	_button.scale = Vector2.ONE * 0.1
+	_button.modulate = Color.WHITE
+	if look != null:
+		look.set("gift", stage)
+		look.set("gift_size", view.y * 0.3)
+		# In front of the sunburst until it lands.
+		_button.z_index = look.z_index + 1
+	_play(_gift_sound)
+	var pop := create_tween().set_parallel(true)
+	pop.tween_property(_button, "position", stage - half, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(_button, "scale", Vector2.ONE * big, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if look != null:
+		pop.tween_property(look, "gift_shown", 1.0, 0.45).set_delay(0.3).set_trans(Tween.TRANS_SINE)
+	await pop.finished
+	var show_off := create_tween()
+	for turn: float in [0.1, -0.1, 0.07, 0.0]:
+		show_off.tween_property(_button, "rotation", turn, 0.28).set_trans(Tween.TRANS_SINE)
+	show_off.tween_interval(0.9)
+	await show_off.finished
+	var fly := create_tween().set_parallel(true)
+	if look != null:
+		fly.tween_property(look, "gift_shown", 0.0, 0.3)
+	fly.tween_property(_button, "position", home, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	fly.tween_property(_button, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	fly.tween_property(_button, "rotation", TAU, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	await fly.finished
+	_button.rotation = 0.0
+	_button.z_index = 0
 	_pulse = create_tween()
 	_pulse.tween_property(_button, "scale", Vector2(1.12, 1.12), 0.35).set_trans(Tween.TRANS_SINE)
 	_pulse.tween_property(_button, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_SINE)
@@ -278,6 +302,14 @@ func turn_rect() -> Rect2:
 	return _next.get_global_rect()
 
 
+## Where the toon's first ToonTask card is on the open page.
+func first_task_rect() -> Rect2:
+	for child: Node in _pages[PAGE_TASKS].get_children():
+		if child.has_meta("spot") and int(child.get_meta("spot")) == 0:
+			return (child as Control).get_global_rect()
+	return Rect2()
+
+
 func cover_rect() -> Rect2:
 	return _cover.get_global_rect()
 
@@ -319,6 +351,7 @@ func _build_sounds() -> void:
 	_open_sound = _sound("res://assets/gui/tutorial/book/GUI_stickerbook_open.mp3")
 	_turn_sound = _sound("res://assets/gui/tutorial/book/GUI_stickerbook_turn.mp3")
 	_close_sound = _sound("res://assets/gui/tutorial/book/GUI_stickerbook_delete.mp3")
+	_gift_sound = _sound("res://assets/audio/sfx/threeSparkles.ogg")
 
 
 func _sound(path: String) -> AudioStreamPlayer:
@@ -1353,8 +1386,9 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	_place_button()
 	# The open book is 2 by 1.5 aspect units, 75% of the screen tall, shifted up 0.1.
-	# Handheld Mode opens it as tall as the screen has room for.
-	var book_h := view.y * (0.9 if _UI.handheld_on() else 0.75)
+	# Handheld Mode opens it as tall as the screen has room for, except in the Toontorial,
+	# where HQ Harry talks underneath it.
+	var book_h := view.y * (0.9 if _UI.handheld_on() and not _guided else 0.75)
 	var book_w := book_h * (2.0 / 1.5)
 	if book_w > view.x:
 		book_w = view.x

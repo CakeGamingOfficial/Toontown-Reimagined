@@ -177,19 +177,7 @@ func _show(text: String, color: Color) -> void:
 func _place_bubble() -> void:
 	if _bubble == null or _camera == null or not is_instance_valid(_flippy):
 		return
-	var head := _find(_flippy, "def_head")
-	var point := _flippy.global_position + Vector3(0.0, 3.5, 0.0)
-	if head:
-		point = head.global_position + Vector3(0.15, 0.55, 0.0)
-	if _camera.is_position_behind(point):
-		_bubble.visible = false
-		return
-	_bubble.visible = true
-	_bubble.reset_size()
-	var screen := _camera.unproject_position(point)
-	var view := _camera.get_viewport().get_visible_rect().size
-	var spot := screen + Vector2(-_bubble.size.x * 0.36, -_bubble.size.y - 14.0)
-	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
+	ToonGui.seat_over(_bubble, _flippy, _camera)
 
 
 func _hide_bubble() -> void:

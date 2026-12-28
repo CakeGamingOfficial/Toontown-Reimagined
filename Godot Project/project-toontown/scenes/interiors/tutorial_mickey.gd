@@ -304,14 +304,8 @@ func _line(text: String, speaker: Node3D) -> void:
 func _place_bubble() -> void:
 	if _bubble == null or not _bubble.visible or _speaker == null or _camera == null:
 		return
-	var point := _speaker.global_position + Vector3(0.0, 4.7, 0.0)
-	if _camera.is_position_behind(point):
-		return
-	_bubble.reset_size()
-	var screen := _camera.unproject_position(point)
-	var view := _camera.get_viewport().get_visible_rect().size
-	var spot := screen - _bubble.size * Vector2(0.36, 1.0) + Vector2(0.0, -14.0)
-	_bubble.position = spot.clamp(Vector2(16.0, 16.0), (view - _bubble.size - Vector2(16.0, 30.0)).max(Vector2(16.0, 16.0)))
+	ToonGui.seat_over(_bubble, _speaker, _camera)
+	_bubble.visible = true
 
 
 func _finish() -> void:

@@ -3327,6 +3327,7 @@ func _shop_with(clerk: Node3D) -> void:
 
 
 func _say_clerk(actor: Node3D, text: String, seconds: float) -> void:
+	_hush_clerk(false)
 	_clerk_mouth = actor
 	_clerk_left = seconds
 	if text.is_empty():
@@ -3363,19 +3364,17 @@ func _place_clerk_line(delta: float) -> void:
 	if not _quest_wait:
 		_clerk_left = maxf(_clerk_left - delta, 0.0)
 	if _clerk_left <= 0.0 or _clerk_mouth == null or not is_instance_valid(_clerk_mouth):
+		_hush_clerk(false)
 		_clerk_line.visible = false
 		return
-	var point := _clerk_mouth.global_position + Vector3(0.0, 3.6, 0.0)
-	var head := _find(_clerk_mouth, "def_head")
-	if head:
-		point = head.global_position + Vector3(0.0, 0.7, 0.0)
-	if _camera.is_position_behind(point):
-		_clerk_line.visible = false
-		return
-	_clerk_line.visible = true
-	_clerk_line.reset_size()
-	var screen := _camera.unproject_position(point)
-	_clerk_line.position = screen - Vector2(_clerk_line.size.x * 0.5, _clerk_line.size.y + 20.0)
+	_hush_clerk(true)
+	ToonGui.seat_over(_clerk_line, _clerk_mouth, _camera)
+
+
+## Their words stand where their name was, so the name steps aside until they are done.
+func _hush_clerk(on: bool) -> void:
+	if is_instance_valid(_clerk_mouth):
+		_clerk_mouth.set_meta("hush", on)
 
 
 func _attach_jar() -> Node3D:
@@ -6225,15 +6224,11 @@ func _place_line(delta: float) -> void:
 	_line.visible = true
 	_line.reset_size()
 	var screen := shown.unproject_position(point)
-	_line.position = screen - Vector2(_line.size.x * 0.5, _line.size.y + 20.0)
 	# The words sit over this Toon's own name, not on it.
 	var tag: Control = _nametags.own_tag() if _nametags != null else null
 	if tag != null and tag.position.y < screen.y + 40.0 and absf(tag.get_rect().get_center().x - screen.x) < 200.0:
-		_line.position.y = minf(_line.position.y, tag.position.y - _line.size.y - 20.0)
-	var view := _camera.get_viewport().get_visible_rect()
-	var margin := 8.0
-	_line.position.x = clampf(_line.position.x, view.position.x + margin, maxf(view.position.x + margin, view.end.x - _line.size.x - margin))
-	_line.position.y = clampf(_line.position.y, view.position.y + margin, maxf(view.position.y + margin, view.end.y - _line.size.y - margin))
+		screen.y = minf(screen.y, tag.position.y - 2.0)
+	ToonGui.seat_bubble(_line, screen, _camera.get_viewport().get_visible_rect())
 
 
 func _add_capsule() -> void:

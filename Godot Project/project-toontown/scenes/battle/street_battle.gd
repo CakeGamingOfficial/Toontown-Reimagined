@@ -566,7 +566,7 @@ func _cog_attack() -> void:
 		"damage": damage,
 	})
 	var banner := _banner(String(attack["name"]).to_upper())
-	await _say(_flunky.global_position + Vector3(0, 4.4, 0), String(attack["line"]), 1.3)
+	await _say(_flunky.global_position + Vector3(0, _SUIT_HEIGHT + 0.6, 0), String(attack["line"]), 1.3)
 	var at := _body.global_position + Vector3(0, 2.6, 0)
 	await _movie.play_cog(String(attack["name"]), hit, func() -> void:
 		if hit:
@@ -697,21 +697,17 @@ func _say(at: Vector3, text: String, seconds: float, aim: bool = true, tick_idle
 	_hud.add_child(panel)
 	panel.reset_size()
 	if _camera != null and not _camera.is_position_behind(at):
-		var screen := _camera.unproject_position(at)
-		panel.position = screen - Vector2(panel.size.x * 0.5, panel.size.y + 8.0)
-	if tick_idle:
-		var elapsed := 0.0
-		while elapsed < seconds:
-			await get_tree().process_frame
-			var delta := get_process_delta_time()
-			elapsed += delta
-			if _player != null:
-				_player.set_locomotion(0.0, false, false, delta)
-			# The camera is still easing into its place, so the words follow him.
-			if _camera != null and not _camera.is_position_behind(at):
-				panel.position = _camera.unproject_position(at) - Vector2(panel.size.x * 0.5, panel.size.y + 8.0)
-	else:
-		await get_tree().create_timer(seconds).timeout
+		ToonGui.seat_bubble(panel, _camera.unproject_position(at), _hud.get_viewport().get_visible_rect())
+	var elapsed := 0.0
+	while elapsed < seconds:
+		await get_tree().process_frame
+		var delta := get_process_delta_time()
+		elapsed += delta
+		if tick_idle and _player != null:
+			_player.set_locomotion(0.0, false, false, delta)
+		# The camera can still be moving into its place, so the words follow him.
+		if _camera != null and not _camera.is_position_behind(at):
+			ToonGui.seat_bubble(panel, _camera.unproject_position(at), _hud.get_viewport().get_visible_rect())
 	panel.queue_free()
 
 

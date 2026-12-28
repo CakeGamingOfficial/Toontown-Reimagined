@@ -90,6 +90,7 @@ func tile(caption: String, shown: Texture2D, tint: Color, call: Callable, off :=
 	cell.name = caption.validate_node_name()
 	cell.focus_mode = Control.FOCUS_NONE
 	cell.disabled = off
+	cell.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_GUI.button_sounds(cell)
