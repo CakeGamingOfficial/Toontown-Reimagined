@@ -5,10 +5,16 @@ extends Node
 ## stand are the script's. The camera sweeps in, then cuts to whoever is talking.
 
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _DOOR := preload("res://scenes/interiors/door_motion.gd")
 const _PARTS := preload("res://scenes/toons/make_a_toon_parts.gd")
-const _HOME := Vector3(0.0, 0.2, 0.0)
-const _TOON_END := Vector3(-1.8, 0.2, -14.4)
-const _MICKEY_END := Vector3(0.0, 0.2, -17.0)
+const _HOME := Vector3(0.0, 0.02, 0.0)
+const _TOON_END := Vector3(-1.8, 0.02, -14.4)
+const _MICKEY_END := Vector3(0.0, 0.02, -17.0)
+## Where Mickey runs on the way out: round the counter, then square to the door.
+const _WAY_OUT: Array[Vector3] = [
+	Vector3(0.0, 0.02, -17.0), Vector3(-5.6, 0.02, -17.4), Vector3(-10.0, 0.02, -20.8),
+	Vector3(-12.0, 0.02, -24.7),
+]
 const _ASK := "Toontown has a new citizen! Do you have some extra gags?"
 const _SURE := "Sure, Mickey!"
 const _COGS := "Tutorial Tom will tell you all about the Cogs."
@@ -110,16 +116,68 @@ func _run() -> void:
 	await _line(_COGS, _mickey)
 	await _line(_GO, _mickey)
 	_toon.play_gesture("wave", 1.0, true)
-	_act("run")
-	await _turn(_toon_turn, -180.0, 0.4)
-	var back := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	back.tween_property(self, "_mickey_at", _HOME, 1.7)
-	back.tween_property(self, "_toon_turn", -172.0, 0.6)
-	_STAGE.glide(self, _camera, Vector3(9.4, 5.2, -18.0), Vector3(-1.0, 2.6, -10.8), 1.6, 58.0)
-	await back.finished
-	_mickey.visible = false
-	await _wait(0.5)
+	await _run_out()
 	_finish()
+
+
+## Mickey runs to the shop's own door, opens it, and shuts it on the way out.
+func _run_out() -> void:
+	var origin := _host.call("_find", _host, "door_origin") as Node3D
+	var door := _host.call("_shop_door", origin) as Node3D
+	var route := Curve3D.new()
+	route.bake_interval = 0.1
+	for index in _WAY_OUT.size():
+		# Handles along the way ahead round off the corners.
+		var before := _WAY_OUT[maxi(index - 1, 0)]
+		var after := _WAY_OUT[mini(index + 1, _WAY_OUT.size() - 1)]
+		var lean := (after - before) * 0.2
+		route.add_point(_WAY_OUT[index], -lean, lean)
+	_act("run")
+	var first := _heading_to(_WAY_OUT[0], route.sample_baked(1.0))
+	# The short way round, so Mickey does not spin.
+	first = _mickey_turn + wrapf(first - _mickey_turn, -180.0, 180.0)
+	_STAGE.glide(self, _camera, Vector3(4.4, 5.6, -15.6), Vector3(-7.0, 2.2, -20.0), 1.2, 56.0)
+	await _turn(_toon_turn, first, 0.35)
+	var span := route.get_baked_length()
+	var run := create_tween()
+	run.tween_method(func(gone: float) -> void:
+		var here := route.sample_baked(gone)
+		var ahead := route.sample_baked(minf(gone + 0.5, span))
+		_mickey_at = here
+		if ahead.distance_to(here) > 0.05:
+			_mickey_turn = _heading_to(here, ahead)
+	, 0.0, span, 1.75)
+	# The new toon turns to watch.
+	create_tween().tween_property(self, "_toon_turn", _heading_to(_TOON_END, _WAY_OUT[3]), 0.9).set_trans(Tween.TRANS_SINE)
+	# The door starts to open as Mickey comes up to it.
+	await _wait(0.6)
+	var opened := false
+	if door != null and bool(_host.call("_style_shop_door", door)):
+		_host.call("_ready_shop_door", door, Vector3.RIGHT)
+		opened = _DOOR.open_in(_host, door)
+	await _wait(0.35)
+	_STAGE.cut(_camera, Vector3(-2.9, 5.2, -15.4), Vector3(-13.4, 2.7, -24.4), 50.0)
+	_STAGE.glide(self, _camera, Vector3(-4.6, 4.6, -17.2), Vector3(-14.2, 2.7, -24.9), 2.6, 48.0)
+	if run.is_running():
+		await run.finished
+	# Straight on through the open side of the doorway.
+	var jamb := origin.to_global(Vector3(1.5, 0.0, 0.0)) if origin != null else _WAY_OUT[3]
+	var beyond := Vector3(jamb.x - 1.9, 0.02, jamb.z)
+	var out := create_tween().set_parallel()
+	out.tween_property(self, "_mickey_at", beyond, 0.75)
+	out.tween_property(self, "_mickey_turn", _heading_to(_mickey_at, beyond), 0.2)
+	await out.finished
+	_mickey.visible = false
+	if opened:
+		_DOOR.close_in(_host, door)
+		await _wait(1.25)
+		_host.call("_shut_shop_door", door)
+	await _wait(0.35)
+
+
+## The yaw that faces from one spot toward another.
+func _heading_to(from: Vector3, to: Vector3) -> float:
+	return rad_to_deg(atan2(from.x - to.x, from.z - to.z))
 
 
 ## The name of the place, over the first shot.
@@ -265,7 +323,7 @@ func _finish() -> void:
 	_camera.fov = 52.0
 	# FREE_LOCALTOON puts the toon on the rug, here a step left of the armchair
 	# so it does not stand in front of the camera.
-	_host.call("place_player", Vector3(-1.4, 0.2, -10.6), -8.0)
+	_host.call("place_player", Vector3(-1.4, 0.02, -10.6), -8.0)
 	_host.call("hold_camera", false)
 	_host.call("set_cutscene", false)
 	_host.call("settle_camera")

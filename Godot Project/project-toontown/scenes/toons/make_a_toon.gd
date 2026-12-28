@@ -66,6 +66,13 @@ const _SPECIES_HEADS: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/laff/pighead.png"),
 ]
 
+## Where the original's camera stands.
+const _CAMERA_SPOT := Vector3(-5.7, 2.15, 12.3501)
+## Where the top of the ears and the feet go, as parts of half the screen's height.
+const _CROWN_LINE := 0.7
+const _FOOT_LINE := 0.7
+## How tall the tallest toon is.
+const _TALLEST := 5.5
 ## The three kinds of bottoms, in the order of their buttons.
 const _SKIRT := 0
 const _POCKETS := 1
@@ -149,6 +156,12 @@ var _act := ""
 var _last_act := ""
 var _act_time := 0.0
 var _act_span := 0.0
+## How far up the camera looks, which way it faces, and its lens.
+var _view := Vector3.ZERO
+var _view_goal := Vector3.ZERO
+var _view_glide: Tween
+var _tall := 0.0
+var _tall_key := ""
 
 
 func _ready() -> void:
@@ -211,6 +224,7 @@ func _build_view() -> void:
 	_room = (load("res://assets/toons/room.glb") as PackedScene).instantiate() as Node3D
 	_viewport.add_child(_room)
 	_unshade(_room)
+	_lengthen_walls()
 	_build_smoke()
 	_claim_spotlight()
 	# Leftover export cards: an untextured gray quad, and the camera helper
@@ -226,7 +240,7 @@ func _build_view() -> void:
 	camera.name = "MatCamera"
 	camera.current = true
 	_viewport.add_child(camera)
-	_place_camera(camera)
+	camera.position = _CAMERA_SPOT
 	_pose_toon()
 
 
@@ -396,8 +410,7 @@ func _on_grab(event: InputEvent) -> void:
 
 ## How far right of the middle of the screen the toon stands, in pixels.
 func _toon_middle() -> float:
-	var camera := _viewport.get_node("MatCamera") as Camera3D
-	return (camera.unproject_position(_actor.position).x / maxf(float(_viewport.size.x), 1.0) - 0.5) * size.x
+	return _toon_side() * size.x * 0.5
 
 
 func _on_toon(at: Vector2) -> bool:
@@ -1033,6 +1046,8 @@ func _pose_toon() -> void:
 		_mesh_key = mesh
 		_body_key = key
 		_actor.swap_style(_style)
+		# A new shape needs a new view.
+		_layout.call_deferred()
 	elif key != _body_key:
 		_body_key = key
 		_actor.recolor(_style)
@@ -1154,6 +1169,13 @@ func _scan_toon(node: Node, camera: Camera3D) -> void:
 func _layout() -> void:
 	if size.y < 2.0:
 		return
+	# The panels are placed for where the camera is going to end up.
+	var before := _view
+	var goal := _toon_view()
+	if not goal.is_equal_approx(_view_goal):
+		_view_goal = goal
+		_gap_view = Vector2.ZERO
+	_aim_camera(goal)
 	# The stored coordinates sit on a 4:3 screen. Wider windows push the side
 	# columns out so they keep that same gap from the screen edge.
 	var extra := maxf(size.x / size.y - 4.0 / 3.0, 0.0)
@@ -1194,6 +1216,7 @@ func _layout() -> void:
 	if surprise != null:
 		surprise.px = int(unit * 0.07)
 	_refresh_typed_name()
+	_glide_camera(before, goal)
 
 
 func _toggle_options() -> void:
@@ -1480,8 +1503,7 @@ func _place_spotlight() -> void:
 	# It sits just past that mark so the body covers the middle and the light
 	# shows on the wall around them.
 	var stand := Vector3(1.55, 1.55, 4.05) if _shop == 4 else Vector3(-1.62, 1.55, 3.49)
-	var camera := Vector3(-5.7, 2.15, 12.3501)
-	var away := stand - camera
+	var away := stand - _CAMERA_SPOT
 	if away.length() < 0.001:
 		return
 	_spotlight.global_position = stand + away.normalized() * 1.4
@@ -1510,15 +1532,124 @@ func _aim_spotlight() -> void:
 	_spotlight.global_transform = Transform3D(Basis(side, y_axis, up).scaled(Vector3(amount, 1.0, amount * 1.35)), _spotlight.global_position)
 
 
-func _place_camera(camera: Camera3D) -> void:
-	# Original camera sits at Panda (-5.7, -12.3501, 2.15) with a 52 degree
-	# horizontal lens. The aim is a little above the chest so the head stays
-	# under the title and the feet fall off the bottom, the way the original
-	# screen crops them.
-	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 52.0
-	camera.position = Vector3(-5.7, 2.15, 12.3501)
-	camera.look_at(Vector3(-1.62, 2.55, 3.49))
+## The rooms were built for a 4:3 screen, so the walls and floor stop just
+## outside the original view. A mirrored copy past each end carries them on.
+func _lengthen_walls() -> void:
+	for room_name in _ROOM_WALLS:
+		var walls := _piece(room_name)
+		if walls == null:
+			continue
+		for part: Node in walls.find_children("wall*", "MeshInstance3D", true, false):
+			var wall := part as MeshInstance3D
+			if wall.mesh == null:
+				continue
+			var box := wall.global_transform * wall.mesh.get_aabb()
+			if box.size.x > box.size.z:
+				_mirror_past(wall, Vector3.LEFT, Vector3(0.0, -0.06, -0.03))
+			else:
+				# This wall runs a little outward as it comes toward the camera.
+				var along := Vector3(1.5, 0.0, 13.2).normalized()
+				_mirror_past(wall, along, Vector3(along.z * 0.03, -0.06, -along.x * 0.03))
+	var floor_mesh := _find(_room, "floor") as MeshInstance3D
+	if floor_mesh != null and floor_mesh.mesh != null:
+		_mirror_past(floor_mesh, Vector3.LEFT, Vector3.DOWN * 0.02)
+
+
+## The ends are cut at a slant, so the copy starts at the shortest point and
+## tucks just behind the piece it carries on.
+func _mirror_past(piece: MeshInstance3D, along: Vector3, tuck: Vector3) -> void:
+	var reach: Array[float] = []
+	for surface in piece.mesh.get_surface_count():
+		var points: PackedVector3Array = piece.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		for point in points:
+			reach.append((piece.global_transform * point).dot(along))
+	if reach.is_empty():
+		return
+	var last: float = reach.max()
+	for value in reach:
+		if value > float(reach.max()) - 3.0:
+			last = minf(last, value)
+	last -= 0.4
+	var flip := Basis(
+		Vector3.RIGHT - along * (2.0 * along.x),
+		Vector3.UP,
+		Vector3.BACK - along * (2.0 * along.z)
+	)
+	var more := piece.duplicate() as MeshInstance3D
+	more.name = "%s_more" % piece.name
+	# Under the same parent, so it drops and squishes with the room.
+	piece.get_parent().add_child(more)
+	more.global_transform = Transform3D(flip, along * (2.0 * last) + tuck) * piece.global_transform
+
+
+## Turns the camera so the whole toon fits between the title and the step trail.
+## The camera stays where the original had it, and only its aim and lens change.
+## The answer is how far up it looks, which way it faces, and its lens.
+func _toon_view() -> Vector3:
+	var spot := _actor.position
+	var tall := _toon_height()
+	# Short toons are brought closer, but still look shorter than tall ones.
+	var room := lerpf(tall, maxf(_TALLEST, tall), 0.3)
+	var away := Vector2(spot.x - _CAMERA_SPOT.x, spot.z - _CAMERA_SPOT.z)
+	var aspect := size.x / maxf(size.y, 1.0)
+	var aside := _toon_side()
+	var up := 0.0
+	var lens := 0.35
+	var turn := 0.0
+	# The turn needs the lens, and the lens needs the turn. A few rounds settle both.
+	for round_index in 6:
+		turn = atan(aside * aspect * lens * cos(up))
+		var deep := away.length() * cos(turn)
+		var foot := atan2(-_CAMERA_SPOT.y, deep)
+		var crown := atan2(room - _CAMERA_SPOT.y, deep)
+		var low := foot
+		var high := crown
+		for step in 24:
+			up = (low + high) * 0.5
+			if tan(crown - up) / _CROWN_LINE > tan(up - foot) / _FOOT_LINE:
+				low = up
+			else:
+				high = up
+		lens = tan(crown - up) / _CROWN_LINE
+	return Vector3(up, atan2(-away.x, -away.y) + turn, rad_to_deg(atan(lens)) * 2.0)
+
+
+## Where the toon stands across the screen, from -1 on the left to 1 on the right.
+func _toon_side() -> float:
+	return 0.62 if _shop == 4 else 0.0
+
+
+## From the floor to the tips of the ears.
+func _toon_height() -> float:
+	if _style == null:
+		return _TALLEST * 0.7
+	if _tall_key != _mesh_key:
+		_tall_key = _mesh_key
+		_tall = 0.0
+		for part: Node in _actor.find_children("*", "MeshInstance3D", true, false):
+			var mesh := part as MeshInstance3D
+			if mesh.mesh != null and mesh.is_visible_in_tree() and mesh.name != "drop_shadow":
+				_tall = maxf(_tall, (mesh.global_transform * mesh.mesh.get_aabb()).end.y - _actor.position.y)
+	return _tall if _tall > 0.5 else _style.avatar_height()
+
+
+func _aim_camera(view: Vector3) -> void:
+	var camera := _viewport.get_node("MatCamera") as Camera3D
+	camera.rotation = Vector3(view.x, view.y, 0.0)
+	camera.fov = view.z
+	_view = view
+
+
+## Eases over to the toon's new shape, or to the next room.
+func _glide_camera(from: Vector3, to: Vector3) -> void:
+	if _view_glide != null and _view_glide.is_valid():
+		_view_glide.kill()
+	if from == Vector3.ZERO or from.is_equal_approx(to):
+		_aim_camera(to)
+		return
+	_aim_camera(from)
+	_view_glide = create_tween()
+	_view_glide.tween_method(_aim_camera, from, to, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _on_back() -> void:

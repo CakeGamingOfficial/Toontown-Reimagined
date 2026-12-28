@@ -1258,7 +1258,7 @@ static func _refresh_rewards(scene: Node) -> void:
 	var page := _find_disguise(scene)
 	if page == null:
 		return
-	_REWARDS.place(page, page.size)
+	page.refresh()
 
 
 static func _find_disguise(node: Node) -> DisguisePage:

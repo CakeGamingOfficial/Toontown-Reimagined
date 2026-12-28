@@ -1,384 +1,382 @@
-extends Control
+extends "res://scenes/shticker/book_sheet.gd"
 
-## FishPage. Bucket, Album, and Trophies, in that order. A new toon has the
-## twig rod and an empty bucket of 20, so every album name is still "???" and
-## the trophy case holds only shadows. Catching fish is what fills them in.
+## FishPage. The bucket lists every fish the toon carries and what it is worth, with the
+## rod beside it. The album has a card for each of the 18 kinds, and tells which fish of
+## that kind are caught, the heaviest of each, and where the others live. The trophies
+## show how many more fish the next one takes.
 
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _ROLL := preload("res://scenes/fishing/fish_roll.gd")
+const _FISH := preload("res://scenes/fishing/fish_species.gd")
+const _PHOTO := preload("res://scenes/fishing/fish_photo.gd")
+const _PLACES := preload("res://scenes/places/zone_title.gd")
 const _BUCKET := preload("res://assets/gui/shticker/fishing/bucket.png")
-const _ALBUM := preload("res://assets/gui/shticker/fishing/album.png")
-const _CASE := preload("res://assets/gui/shticker/fishing/trophy_case.png")
-const _TAB := preload("res://assets/gui/shticker/fishing/page_tab.png")
-const _SCROLL_UP := preload("res://assets/gui/friends/FndsLst_ScrollUp.png")
-const _SCROLL_DOWN := preload("res://assets/gui/friends/FndsLst_ScrollDN.png")
-const _SCROLL_HOVER := preload("res://assets/gui/friends/FndsLst_ScrollUp_Rllvr.png")
+const _BLUE := Color(0.2, 0.55, 0.95)
+const _AQUA := Color(0.2, 0.74, 0.72)
+const _AMBER := Color(0.95, 0.66, 0.2)
+const _METALS: Array[Color] = [BRONZE, BRONZE, SILVER, SILVER, GOLD, GOLD, Color(0.55, 0.88, 0.95)]
+const _ANYWHERE := 1
 
-# FishGlobals genus order, and how many species each one has. 70 in all.
-const _SPECIES: PackedInt32Array = [5, 5, 4, 1, 5, 1, 5, 2, 3, 3, 6, 4, 4, 8, 3, 5, 5, 1]
-const _TOTAL := 70
-const _TITLES: PackedStringArray = ["Fish Bucket", "Fish Album", "Fishing Trophies"]
-const _TAB_TEXT: PackedStringArray = ["Bucket", "Album", "Trophies"]
-const _BROWN := Color(0.2, 0.1, 0.0)
-const _SELECTED := Color(1.0, 0.98, 0.15)
-const _ROLLOVER := Color(0.15, 0.82, 1.0)
-const _PRESSED := Color(0.8, 0.8, 0.0)
-
-var _mode := 0
+var _bucket := Shelf.new()
+var _count: Sketch
+var _catch: Sketch
+var _rod: Sketch
+var _empty: Sketch
+var _kinds: Array[Tile] = []
+var _facts: Sketch
+var _album_line: Sketch
+var _prizes: Array[Tile] = []
+var _prize_line: Sketch
+var _photo := _PHOTO.new()
+var _stills := _PHOTO.new()
+var _showing := -1
+var _pictures: Dictionary = {}
+var _drawing := false
+var _picked := 0
 var _genus := 0
-var _title: Label
-var _tabs: Array[TextureButton] = []
-var _tab_names: Array[Label] = []
-var _bucket: Control
-var _album: Control
-var _trophies: Control
-var _prizes: Array[Control] = []
-var _plates: Array[Label] = []
-var _album_art: TextureRect
-var _species: Array[Label] = []
-var _genus_name: Label
-var _scroll_up: TextureButton
-var _scroll_down: TextureButton
 
 
-func _ready() -> void:
-	name = "Fishing"
-	mouse_filter = MOUSE_FILTER_IGNORE
-	_title = Label.new()
-	_title.name = "Title"
-	_title.text = _TITLES[0]
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_title)
-	for index in _TAB_TEXT.size():
-		var tab := TextureButton.new()
-		tab.texture_normal = _TAB
-		tab.ignore_texture_size = true
-		tab.stretch_mode = TextureButton.STRETCH_SCALE
-		tab.focus_mode = FOCUS_NONE
-		tab.pressed.connect(_set_mode.bind(index))
-		tab.mouse_entered.connect(_tint_tab.bind(index, true))
-		tab.mouse_exited.connect(_tint_tab.bind(index, false))
-		tab.button_down.connect(_press_tab.bind(index))
-		add_child(tab)
-		_tabs.append(tab)
-		var caption := Label.new()
-		caption.text = _TAB_TEXT[index]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(caption)
-		_tab_names.append(caption)
-	_bucket = _panel()
-	_album = _panel()
-	_trophies = _panel()
-	_build_bucket()
-	_build_album()
-	_build_trophies()
-	_set_mode(0)
-
-
-func layout(page_size: Vector2) -> void:
-	var body_px := maxi(int(page_size.y * 0.038), 13)
-	var tab_top := page_size.y * 0.1
-	var tab_size := Vector2(page_size.x * 0.28, page_size.y * 0.075)
-	for index in _tabs.size():
-		var origin := Vector2(page_size.x * (0.04 + float(index) * 0.32), tab_top)
-		_tabs[index].position = origin
-		_tabs[index].size = tab_size
-		_tab_names[index].position = origin
-		_tab_names[index].size = tab_size
-		ToonGui.style_label(_tab_names[index], _BROWN, body_px, Color(0, 0, 0, 0), 0)
-	var body := Rect2(Vector2(0, tab_top + tab_size.y + page_size.y * 0.02), Vector2(page_size.x, page_size.y * 0.78))
-	_place_bucket(body, body_px)
-	_place_album(body, body_px)
-	_place_case(body)
-
-
-func refresh() -> void:
-	var info := _bucket.get_node_or_null("Info") as Label
-	if info != null:
-		info.text = "Bucket: %d / %d\nValue: %d jellybeans" % [_TANK.count(), _TANK.max_count(), _TANK.value()]
-	var total := _album.get_node_or_null("Total") as Label
-	if total != null:
-		total.text = "Fish Species Collected: %d of %d" % [_TANK.collected(), _TOTAL]
-	var rod_label := _bucket.get_node_or_null("Rod") as Label
-	if rod_label != null:
-		var which := _TANK.rod()
-		rod_label.text = "%s Rod\n%d - %d Pounds" % [_ROLL.rod_name(which), _ROLL.min_pounds(which), _ROLL.max_pounds(which)]
-	_paint_trophies()
-	_show_genus()
-
-
-func _panel() -> Control:
-	var panel := Control.new()
-	panel.mouse_filter = MOUSE_FILTER_IGNORE
-	panel.set_anchors_preset(PRESET_FULL_RECT)
-	add_child(panel)
-	return panel
-
-
-func _build_bucket() -> void:
-	var art := TextureRect.new()
-	art.name = "Bucket"
-	art.texture = _BUCKET
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.mouse_filter = MOUSE_FILTER_IGNORE
-	_bucket.add_child(art)
-	var info := Label.new()
-	info.name = "Info"
-	info.text = "Bucket: 0 / 20\nValue: 0 jellybeans"
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	info.mouse_filter = MOUSE_FILTER_IGNORE
-	_bucket.add_child(info)
-	var rod := Label.new()
-	rod.name = "Rod"
-	rod.text = "Twig Rod\n0 - 4 Pounds"
-	rod.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rod.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rod.mouse_filter = MOUSE_FILTER_IGNORE
-	_bucket.add_child(rod)
-
-
-func _build_album() -> void:
-	_album_art = TextureRect.new()
-	_album_art.texture = _ALBUM
-	_album_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_album_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_album_art.mouse_filter = MOUSE_FILTER_IGNORE
-	_album.add_child(_album_art)
-	_genus_name = Label.new()
-	_genus_name.text = "???"
-	_genus_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_genus_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_genus_name.mouse_filter = MOUSE_FILTER_IGNORE
-	_album.add_child(_genus_name)
-	for _index in 8:
-		var species := Label.new()
-		species.text = "???"
-		species.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		species.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		species.mouse_filter = MOUSE_FILTER_IGNORE
-		_album.add_child(species)
-		_species.append(species)
-	var total := Label.new()
-	total.name = "Total"
-	total.text = "Fish Species Collected: 0 of %d" % _TOTAL
-	total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	total.mouse_filter = MOUSE_FILTER_IGNORE
-	_album.add_child(total)
-	_scroll_up = _scroll_button(false)
-	_scroll_down = _scroll_button(true)
-	_album.add_child(_scroll_up)
-	_album.add_child(_scroll_down)
-
-
-func _build_trophies() -> void:
-	var art := TextureRect.new()
-	art.texture = _CASE
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.mouse_filter = MOUSE_FILTER_IGNORE
-	_trophies.add_child(art)
-	for index in _TANK.TROPHY_NAME.size():
-		var prize := Control.new()
-		prize.mouse_filter = MOUSE_FILTER_IGNORE
-		prize.draw.connect(_draw_prize.bind(prize, index))
-		_trophies.add_child(prize)
-		_prizes.append(prize)
-		var plate := Label.new()
-		plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		plate.mouse_filter = MOUSE_FILTER_IGNORE
-		_trophies.add_child(plate)
-		_plates.append(plate)
-
-
-func _scroll_button(down: bool) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _SCROLL_DOWN if down else _SCROLL_UP
-	button.texture_hover = _SCROLL_HOVER
-	button.texture_pressed = _SCROLL_DOWN if down else _SCROLL_UP
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.focus_mode = FOCUS_NONE
-	button.pressed.connect(_turn_genus.bind(1 if down else -1))
-	return button
-
-
-func _place_bucket(body: Rect2, body_px: int) -> void:
-	var art := _bucket.get_node("Bucket") as TextureRect
-	art.position = Vector2(body.position.x + body.size.x * 0.42, body.position.y)
-	art.size = Vector2(body.size.x * 0.56, body.size.y * 0.92)
-	var info := _bucket.get_node("Info") as Label
-	info.position = Vector2(body.position.x, body.position.y + body.size.y * 0.28)
-	info.size = Vector2(body.size.x * 0.42, body.size.y * 0.28)
-	ToonGui.style_label(info, _BROWN, body_px, Color(0, 0, 0, 0), 0)
-	var rod := _bucket.get_node("Rod") as Label
-	# The picture is square and centered. These are the sign painted under the bucket.
-	var side := minf(art.size.x, art.size.y)
-	var corner := art.position + (art.size - Vector2(side, side)) * 0.5
-	rod.position = corner + Vector2(0.21, 0.805) * side
-	rod.size = Vector2(0.61, 0.15) * side
-	ToonGui.style_label(rod, _BROWN, mini(body_px, maxi(int(side * 0.043), 9)), Color(0, 0, 0, 0), 0)
-
-
-func _place_album(body: Rect2, body_px: int) -> void:
-	var side := minf(body.size.x * 0.92, body.size.y * 0.82)
-	_album_art.position = Vector2(body.position.x + (body.size.x - side) * 0.5, body.position.y)
-	_album_art.size = Vector2(side, side)
-	var art := _album_art
-	_genus_name.position = Vector2(art.position.x + art.size.x * 0.08, art.position.y + art.size.y * 0.72)
-	_genus_name.size = Vector2(art.size.x * 0.38, art.size.y * 0.08)
-	ToonGui.style_label(_genus_name, _BROWN, body_px, Color(0, 0, 0, 0), 0)
-	var row_h := art.size.y * 0.055
-	var list_top := art.position.y + art.size.y * 0.22
-	for index in _species.size():
-		var species := _species[index]
-		species.position = Vector2(art.position.x + art.size.x * 0.52, list_top + float(index) * row_h)
-		species.size = Vector2(art.size.x * 0.4, row_h)
-		ToonGui.style_label(species, _BROWN, maxi(body_px - 2, 11), Color(0, 0, 0, 0), 0)
-	var total := _album.get_node("Total") as Label
-	total.position = Vector2(body.position.x, art.position.y + art.size.y + body.size.y * 0.01)
-	total.size = Vector2(body.size.x, body.size.y * 0.08)
-	ToonGui.style_label(total, _BROWN, body_px, Color(0, 0, 0, 0), 0)
-	var arrow := Vector2(body.size.x * 0.06, body.size.x * 0.06)
-	_scroll_up.position = Vector2(art.position.x + art.size.x * 0.5 - arrow.x * 0.5, art.position.y + art.size.y * 0.02)
-	_scroll_down.position = Vector2(_scroll_up.position.x, art.position.y + art.size.y * 0.84)
-	_scroll_up.size = arrow
-	_scroll_down.size = arrow
-	_show_genus()
-
-
-func _place_case(body: Rect2) -> void:
-	var art := _trophies.get_child(0) as TextureRect
-	var side := minf(body.size.x * 0.8, body.size.y * 0.92)
-	art.position = Vector2(body.position.x + (body.size.x - side) * 0.5, body.position.y)
-	art.size = Vector2(side, side)
-	# Four trophies on the top shelf and three below. The numbers are where the
-	# painted boards sit in the picture of the case.
-	var px := maxi(int(side * 0.034), 9)
-	for index in _prizes.size():
-		var top := index < 4
-		var middle := 0.215 + float(index) * 0.19 if top else 0.25 + float(index - 4) * 0.25
-		var shelf := 0.505 if top else 0.79
-		var tall := 0.215 if top else 0.165
-		var room := 0.19 if top else 0.25
-		_prizes[index].position = art.position + Vector2(middle - 0.08, shelf - tall) * side
-		_prizes[index].size = Vector2(0.16, tall) * side
-		_prizes[index].queue_redraw()
-		_plates[index].position = art.position + Vector2(middle - room * 0.5, shelf + 0.012) * side
-		_plates[index].size = Vector2(room, 0.085) * side
-		ToonGui.style_label(_plates[index], Color(1.0, 0.95, 0.75), px, Color(0.2, 0.1, 0.0), maxi(int(px * 0.25), 2))
-	_paint_trophies()
-
-
-func _paint_trophies() -> void:
-	var won: int = _TANK.trophies()
-	for index in _prizes.size():
-		_plates[index].text = _TANK.TROPHY_NAME[index] if index < won else "%d kinds" % ((index + 1) * _TANK.PER_TROPHY)
-		_prizes[index].queue_redraw()
-
-
-## FishingTrophy.setLevel. The first five are a fish on a post that gets taller,
-## and the last two are bowls. One that has not been won is only its shadow.
-func _draw_prize(prize: Control, index: int) -> void:
-	var size := prize.size
-	if size.x < 2.0:
-		return
-	var won := index < int(_TANK.trophies())
-	var bronze := Color(0.80, 0.50, 0.25)
-	var silver := Color(0.78, 0.80, 0.86)
-	var gold := Color(1.0, 0.80, 0.22)
-	var metals: Array[Color] = [bronze, bronze, silver, silver, gold, bronze, silver]
-	var shade := Color(0.25, 0.16, 0.08, 0.28)
-	var metal: Color = metals[index] if won else shade
-	var dark := metal.darkened(0.3) if won else shade
-	var foot := Color(0.93, 0.90, 0.76) if won else shade
-	prize.draw_rect(Rect2(Vector2(0.18, 0.91) * size, Vector2(0.64, 0.09) * size), foot)
-	if index < 5:
-		var post := 0.1 + float(index) * 0.09
-		prize.draw_rect(Rect2(Vector2(0.41, 0.91 - post) * size, Vector2(0.18, post) * size), foot.darkened(0.12) if won else shade)
-		prize.draw_rect(Rect2(Vector2(0.3, 0.87 - post) * size, Vector2(0.4, 0.04) * size), dark)
-		_draw_fish(prize, Vector2(0.5, 0.72 - post) * size, size.x * 0.34, metal, dark, won)
-		return
-	var bowl := PackedVector2Array([Vector2(0.08, 0.2) * size, Vector2(0.92, 0.2) * size])
-	for step in 13:
-		var turn := PI * float(step) / 12.0
-		bowl.append(Vector2(0.5 + 0.4 * cos(turn), 0.32 + 0.42 * sin(turn)) * size)
-	prize.draw_colored_polygon(bowl, metal)
-	prize.draw_rect(Rect2(Vector2(0.4, 0.735) * size, Vector2(0.2, 0.175) * size), dark)
-	if won:
-		prize.draw_rect(Rect2(Vector2(0.08, 0.2) * size, Vector2(0.84, 0.06) * size), metal.lightened(0.45))
-		_draw_fish(prize, Vector2(0.5, 0.45) * size, size.x * 0.22, metal.lightened(0.5), dark, true)
-
-
-func _draw_fish(prize: Control, middle: Vector2, reach: float, body: Color, fin: Color, won: bool) -> void:
-	var tail := PackedVector2Array([
-		middle + Vector2(-0.72, 0.0) * reach, middle + Vector2(-1.25, -0.5) * reach, middle + Vector2(-1.25, 0.5) * reach,
+func _init() -> void:
+	build("Fishing", [
+		["Bucket", FORM.icon("bucket"), _BLUE, "Fish Bucket"],
+		["Album", FORM.icon("album"), _AQUA, "Fish Album"],
+		["Trophies", FORM.icon("trophy"), _AMBER, "Fishing Trophies"],
 	])
-	prize.draw_colored_polygon(tail, fin)
-	var shape := PackedVector2Array()
-	for step in 24:
+	_count = _add(0, _draw_count)
+	sheets[0].add_child(_bucket)
+	for at: int in _TANK.max_count():
+		var tile := Tile.new(_BLUE, _draw_catch_row, at)
+		tile.pressed.connect(_pick.bind(at))
+		_bucket.add(tile)
+	_empty = _add(0, _draw_empty)
+	_catch = _add(0, _draw_catch)
+	_rod = _add(0, _draw_rod)
+	for at: int in 18:
+		var tile := Tile.new(_AQUA, _draw_kind, at)
+		tile.pressed.connect(_choose.bind(at))
+		sheets[1].add_child(tile)
+		_kinds.append(tile)
+	_facts = _add(1, _draw_facts)
+	_album_line = _add(1, _draw_album_line)
+	for at: int in _TANK.TROPHY_NAME.size():
+		var tile := Tile.new(_AMBER, _draw_trophy, at)
+		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		sheets[2].add_child(tile)
+		_prizes.append(tile)
+	_prize_line = _add(2, _draw_prize_line)
+	add_child(_stills)
+	add_child(_photo)
+
+
+func _add(sheet: int, how: Callable) -> Sketch:
+	var made := Sketch.new(how)
+	sheets[sheet].add_child(made)
+	return made
+
+
+func seat() -> void:
+	var left := room.size.x * 0.6
+	var side := Rect2(room.position.x + left + 8.0, room.position.y, room.size.x - left - 8.0, room.size.y)
+	var top := px * 2.9
+	_count.put(Rect2(room.position, Vector2(left, top)))
+	var list := Rect2(room.position + Vector2(0.0, top + 2.0), Vector2(left, room.size.y - top - 2.0))
+	_bucket.put(list, 2, px * 3.5, px)
+	_empty.put(list)
+	var rod_h := px * 7.4
+	_catch.put(Rect2(side.position, Vector2(side.size.x, side.size.y - rod_h - 4.0)))
+	_rod.put(Rect2(side.position.x, side.end.y - rod_h, side.size.x, rod_h))
+	var foot := px * 3.0
+	var cell := Vector2(left / 6.0, (room.size.y - foot) / 3.0)
+	for tile: Tile in _kinds:
+		var spot := Vector2(float(tile.at % 6), floorf(float(tile.at) / 6.0))
+		tile.put(Rect2(room.position + spot * cell, cell - Vector2(4.0, 4.0)), px)
+	_album_line.put(Rect2(room.position.x, room.end.y - foot, left, foot))
+	_facts.put(side)
+	var tall := (room.size.y - foot) * 0.5
+	for tile: Tile in _prizes:
+		var first := tile.at < 4
+		var across := room.size.x / 4.0
+		var x := float(tile.at) * across if first else across * 0.5 + float(tile.at - 4) * across
+		tile.put(Rect2(room.position.x + x + 3.0, room.position.y + (0.0 if first else tall), across - 8.0, tall - 6.0), px)
+	_prize_line.put(Rect2(room.position.x, room.end.y - foot, room.size.x, foot))
+	_place_photo()
+
+
+func fill() -> void:
+	var held := _TANK.fish()
+	_picked = clampi(_picked, 0, maxi(held.size() - 1, 0))
+	for tile: Tile in _bucket.tiles:
+		tile.visible = tile.at < held.size()
+		tile.show_as(false, tile.at == _picked)
+	_empty.visible = held.is_empty()
+	for tile: Tile in _kinds:
+		tile.show_as(not _TANK.has_genus(tile.at), tile.at == _genus)
+	for tile: Tile in _prizes:
+		tile.show_as(tile.at >= _TANK.trophies(), false)
+	if room.size.y > 2.0:
+		seat()
+	_show_photo()
+	_draw_stills()
+
+
+func _pick(at: int) -> void:
+	_picked = at
+	fill()
+
+
+func _choose(at: int) -> void:
+	_genus = at
+	fill()
+
+
+func _place_photo() -> void:
+	var on := _catch if tab == 0 else _facts
+	var side := _photo_side(on)
+	_photo.position = on.position + Vector2((on.size.x - side) * 0.5 - 1.5, 15.0)
+	_photo.size = Vector2(side, side)
+
+
+func _photo_side(on: Sketch) -> float:
+	return minf(on.size.x * 0.62, on.size.y * (0.48 if on == _catch else 0.38))
+
+
+## The fish swims in the panel of the open tab. One that was never caught stays a secret.
+func _show_photo() -> void:
+	var genus := -1
+	var held := _TANK.fish()
+	if tab == 0 and not held.is_empty():
+		genus = int(held[_picked]["genus"])
+	elif tab == 1 and _TANK.has_genus(_genus):
+		genus = _genus * 2
+	if not is_visible_in_tree():
+		genus = -1
+	if genus == _showing:
+		return
+	_showing = genus
+	if genus < 0:
+		_photo.clear()
+	else:
+		_photo.show_genus(genus)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_node_ready():
+		_show_photo()
+		if is_visible_in_tree():
+			_draw_stills()
+
+
+## The small pictures arrive one a frame, so opening the page does not stop the game.
+func _draw_stills() -> void:
+	if _drawing or not is_visible_in_tree():
+		return
+	_drawing = true
+	var wanted: Array[int] = []
+	for fish: Dictionary in _TANK.fish():
+		wanted.append(int(fish["genus"]))
+	for at: int in _kinds.size():
+		if _TANK.has_genus(at):
+			wanted.append(at * 2)
+	for genus: int in wanted:
+		if _pictures.has(genus):
+			continue
+		_pictures[genus] = await _stills.still(genus)
+		if not is_inside_tree():
+			return
+		for tile: Tile in _bucket.tiles:
+			tile.queue_redraw()
+		_kinds[int(genus / 2.0)].queue_redraw()
+	_drawing = false
+
+
+func _draw_picture(on: CanvasItem, genus: int, area: Rect2) -> void:
+	var picture := _pictures.get(genus) as Texture2D
+	if picture != null:
+		on.draw_texture_rect(picture, area, false)
+
+
+func _draw_count(on: Sketch) -> void:
+	var held := _TANK.count()
+	ART.fit(on, "%d of %d fish" % [held, _TANK.max_count()], Vector2(6.0, px * 0.8), int(px * 1.15), on.size.x * 0.45, FORM.INK, 0.0)
+	ART.fit(on, "Worth %s" % beans(_TANK.value()), Vector2(on.size.x - 8.0, px * 0.8), int(px * 1.15), on.size.x * 0.5, FORM.GREEN.darkened(0.45), 1.0)
+	var full := float(held) / float(_TANK.max_count())
+	ART.bar(on, Rect2(8.0, px * 1.8, on.size.x - 18.0, px * 0.55), full, 0.0, FORM.RED if full >= 1.0 else _BLUE)
+
+
+func _draw_catch_row(tile: Tile) -> void:
+	var held := _TANK.fish()
+	if tile.at >= held.size():
+		return
+	var fish: Dictionary = held[tile.at]
+	var box := tile.inside()
+	var side := box.size.y * 0.94
+	_draw_picture(tile, int(fish["genus"]), Rect2(box.position + Vector2(3.0, (box.size.y - side) * 0.5), Vector2(side, side)))
+	var x := box.position.x + side + 8.0
+	var wide := box.end.x - x - 6.0
+	ART.fit(tile, String(fish["name"]), Vector2(x, box.size.y * 0.34), px, wide, FORM.INK, 0.0)
+	ART.fit(tile, "%s, %s" % [_weight(int(fish["weight"])), beans(int(fish["value"]))], Vector2(x, box.size.y * 0.72), int(px * 0.86), wide, Color(FORM.INK, 0.75), 0.0)
+
+
+func _draw_empty(on: Sketch) -> void:
+	var side := minf(on.size.y * 0.66, on.size.x * 0.6)
+	on.draw_texture_rect(_BUCKET, Rect2((on.size.x - side) * 0.5, on.size.y * 0.03, side, side), false)
+	ART.fit(on, "Empty", Vector2(on.size.x * 0.5, on.size.y * 0.03 + side * 0.88), int(side * 0.085), side * 0.5, FORM.INK)
+	prose(on, "Your bucket is empty.\nStep onto a fishing dock at any pond to catch some fish!", Rect2(20.0, on.size.y * 0.71, on.size.x - 40.0, on.size.y * 0.25), int(px * 1.1))
+
+
+func _draw_frame(on: Sketch, known: bool) -> float:
+	var side := _photo_side(on)
+	var box := Rect2((on.size.x - side) * 0.5 - 1.5, 15.0, side, side)
+	ART.shape(on, box.grow(4.0), 6.0, Color(1.0, 1.0, 0.75), Color(1.0, 1.0, 0.75), FORM.INK, 2.4)
+	if not known:
+		mystery(on, box.get_center(), side * 0.62, _AQUA)
+	return box.end.y + px * 1.35
+
+
+func _draw_catch(on: Sketch) -> void:
+	panel(on, _BLUE)
+	var held := _TANK.fish()
+	var y := _draw_frame(on, not held.is_empty())
+	if held.is_empty():
+		line(on, "Nothing to look at yet", y, px)
+		return
+	var fish: Dictionary = held[_picked]
+	var genus := int(fish["genus"])
+	var species := int(fish["species"])
+	y = line(on, String(fish["name"]), y, int(px * 1.25))
+	y = line(on, _weight(int(fish["weight"])), y, px)
+	y = line(on, beans(int(fish["value"])), y, px, FORM.GREEN.darkened(0.45))
+	var best := _TANK.best_weight(genus, species)
+	if best < 0:
+		line(on, "New! Sell it to add it to your album.", y, px, FORM.RED.darkened(0.2))
+	elif int(fish["weight"]) > best:
+		line(on, "A new record! The old one is %s." % _weight(best), y, px, FORM.RED.darkened(0.2))
+	else:
+		line(on, "Your record is %s." % _weight(best), y, px, Color(FORM.INK, 0.75))
+
+
+func _draw_rod(on: Sketch) -> void:
+	panel(on, _BLUE)
+	var rod := _TANK.rod()
+	var y := px * 1.4
+	y = line(on, "%s Rod" % _ROLL.rod_name(rod), y, int(px * 1.15))
+	y = line(on, "Holds fish up to %d pounds" % _ROLL.max_pounds(rod), y, px)
+	y = line(on, "Each cast costs %s" % beans(_ROLL.cast_cost(rod)), y, px)
+	if rod >= _ROLL.NAMES.size() - 1:
+		line(on, "The best rod there is!", y, px, FORM.GREEN.darkened(0.45))
+	else:
+		line(on, "Next: %s Rod, %d pounds" % [_ROLL.rod_name(rod + 1), _ROLL.max_pounds(rod + 1)], y, px, _BLUE.darkened(0.35))
+
+
+func _caught(genus: int) -> int:
+	var sum := 0
+	for species: int in _size_of(genus):
+		if _TANK.has_species(genus, species):
+			sum += 1
+	return sum
+
+
+func _size_of(genus: int) -> int:
+	return (_TANK._SPECIES[genus] as Array).size()
+
+
+func _draw_kind(tile: Tile) -> void:
+	var box := tile.inside()
+	var middle := box.get_center().x
+	var known := _TANK.has_genus(tile.at)
+	var side := minf(box.size.x * 0.92, box.size.y * 0.62)
+	var spot := Rect2(middle - side * 0.5, box.position.y + box.size.y * 0.17, side, side)
+	if known:
+		_draw_picture(tile, tile.at * 2, spot)
+	else:
+		mystery(tile, spot.get_center(), side * 0.7, _AQUA.lerp(FORM.GREY, 0.6))
+	ART.fit(tile, _TANK.genus_name(tile.at) if known else "???", Vector2(middle, box.size.y * 0.12), int(px * 0.82), box.size.x - 6.0, FORM.INK)
+	var have := _caught(tile.at)
+	var all := _size_of(tile.at)
+	if have == all:
+		check(tile, Vector2(middle, box.size.y * 0.88), px * 0.55)
+	else:
+		ART.fit(tile, "%d of %d" % [have, all], Vector2(middle, box.size.y * 0.88), int(px * 0.88), box.size.x - 6.0, Color(FORM.INK, 0.85))
+
+
+func _draw_facts(on: Sketch) -> void:
+	panel(on, _AQUA)
+	var known := _TANK.has_genus(_genus)
+	var y := _draw_frame(on, known)
+	y = line(on, _TANK.genus_name(_genus) if known else "Mystery fish", y, int(px * 1.25)) - px * 0.3
+	rule(on, y, _AQUA)
+	y += px * 0.9
+	var all := _size_of(_genus)
+	var step := minf(px * 2.5, (on.size.y - 14.0 - y) / float(all))
+	var letters := mini(px, int(step * 0.52))
+	for species: int in all:
+		var has := _TANK.has_species(_genus, species)
+		var at := y + step * float(species)
+		if step > px * 1.9:
+			ART.fit(on, _TANK.species_name(_genus * 2, species) if has else "???", Vector2(14.0, at), letters, on.size.x - 30.0, FORM.INK, 0.0)
+			ART.fit(on, "Best %s" % _weight(_TANK.best_weight(_genus * 2, species)) if has else _hint(species), Vector2(22.0, at + letters * 1.1), int(letters * 0.86), on.size.x - 38.0, Color(FORM.INK, 0.72), 0.0)
+		else:
+			ART.fit(on, _TANK.species_name(_genus * 2, species) if has else _hint(species), Vector2(14.0, at), int(step * 0.66), on.size.x * 0.68 - 16.0, FORM.INK if has else Color(FORM.INK, 0.72), 0.0)
+			ART.fit(on, _weight(_TANK.best_weight(_genus * 2, species)) if has else "???", Vector2(on.size.x - 17.0, at), int(step * 0.62), on.size.x * 0.32 - 8.0, Color(FORM.INK, 0.8), 1.0)
+
+
+## Where to look for a fish the toon has not caught, or the rod it takes.
+func _hint(species: int) -> String:
+	for row: Array in _FISH.FISH:
+		if int(row[0]) != _genus * 2 or int(row[1]) != species:
+			continue
+		if int(row[2]) > _ROLL.max_pounds(_TANK.rod()):
+			return "Too heavy for your rod"
+		var names := PackedStringArray()
+		for zone: int in row[5]:
+			if zone == _ANYWHERE:
+				return "Lives in any pond" if names.is_empty() else "In %s and elsewhere" % names[0]
+			names.append(_where(zone))
+		return "In " + " and ".join(names)
+	return "Keep looking!"
+
+
+func _where(zone: int) -> String:
+	if zone == 16000:
+		return "estate ponds"
+	if zone % 1000 == 0:
+		return String(_PLACES._HOOD.get(zone, "a far pond"))
+	return String(_PLACES._PLACE.get(zone, "a far pond"))
+
+
+func _weight(ounces: int) -> String:
+	return "%d lb %d oz" % [int(ounces / 16.0), ounces % 16]
+
+
+func _draw_album_line(on: Sketch) -> void:
+	var have := _TANK.collected()
+	ART.fit(on, "Fish caught: %d of %d" % [have, _TANK.TOTAL], Vector2(6.0, on.size.y * 0.34), int(px * 1.05), on.size.x - 12.0, FORM.INK, 0.0)
+	ART.bar(on, Rect2(8.0, on.size.y * 0.66, on.size.x - 18.0, px * 0.55), float(have) / float(_TANK.TOTAL), 0.0, _AQUA)
+
+
+func _draw_trophy(tile: Tile) -> void:
+	draw_prize(tile, _TANK.TROPHY_NAME[tile.at], (tile.at + 1) * _TANK.PER_TROPHY, _TANK.collected(), _METALS[tile.at], _draw_emblem)
+
+
+func _draw_emblem(on: CanvasItem, hub: Vector2, by: float) -> void:
+	var ink := FORM.INK
+	var tail := PackedVector2Array([hub + Vector2(-0.6, 0.0) * by, hub + Vector2(-1.15, -0.5) * by, hub + Vector2(-1.15, 0.5) * by])
+	on.draw_colored_polygon(tail, _BLUE.darkened(0.2))
+	on.draw_polyline(tail + PackedVector2Array([tail[0]]), ink, maxf(by * 0.1, 1.0), true)
+	var body := PackedVector2Array()
+	for step: int in 25:
 		var turn := TAU * float(step) / 24.0
-		shape.append(middle + Vector2(cos(turn), sin(turn) * 0.52) * reach)
-	prize.draw_colored_polygon(shape, body)
-	if not won:
-		return
-	var back := PackedVector2Array([
-		middle + Vector2(-0.35, -0.44) * reach, middle + Vector2(0.0, -0.85) * reach, middle + Vector2(0.35, -0.44) * reach,
-	])
-	prize.draw_colored_polygon(back, fin)
-	prize.draw_circle(middle + Vector2(0.55, -0.12) * reach, reach * 0.13, Color.WHITE, true, -1.0, true)
-	prize.draw_circle(middle + Vector2(0.58, -0.12) * reach, reach * 0.07, Color.BLACK, true, -1.0, true)
+		body.append(hub + Vector2(cos(turn) * 0.85, sin(turn) * 0.52) * by)
+	on.draw_colored_polygon(body.slice(0, 24), _BLUE.lightened(0.25))
+	on.draw_polyline(body, ink, maxf(by * 0.1, 1.0), true)
+	on.draw_circle(hub + Vector2(0.42, -0.1) * by, by * 0.14, Color.WHITE, true, -1.0, true)
+	on.draw_circle(hub + Vector2(0.46, -0.1) * by, by * 0.07, ink, true, -1.0, true)
 
 
-func _set_mode(mode: int) -> void:
-	_mode = mode
-	if _title != null:
-		_title.text = _TITLES[mode]
-	_bucket.visible = mode == 0
-	_album.visible = mode == 1
-	_trophies.visible = mode == 2
-	for index in _tabs.size():
-		var chosen := index == mode
-		_tabs[index].modulate = _SELECTED if chosen else Color.WHITE
-		_tabs[index].mouse_filter = MOUSE_FILTER_IGNORE if chosen else MOUSE_FILTER_STOP
-		_tabs[index].button_pressed = false
-
-
-func _tint_tab(index: int, over: bool) -> void:
-	if index == _mode:
-		return
-	_tabs[index].modulate = _ROLLOVER if over else Color.WHITE
-
-
-func _press_tab(index: int) -> void:
-	if index == _mode:
-		return
-	_tabs[index].modulate = _PRESSED
-
-
-func _turn_genus(step: int) -> void:
-	_genus = clampi(_genus + step, 0, _SPECIES.size() - 1)
-	_show_genus()
-
-
-func _show_genus() -> void:
-	if _species.is_empty():
-		return
-	var count := _SPECIES[_genus]
-	_genus_name.text = _TANK.genus_name(_genus) if _TANK.has_genus(_genus) else "???"
-	for index in _species.size():
-		_species[index].visible = index < count
-		if index < count:
-			_species[index].text = _TANK.species_name(_genus * 2, index) if _TANK.has_species(_genus, index) else "???"
-	_scroll_up.modulate = Color(0.7, 0.7, 0.7, 0.5) if _genus == 0 else Color.WHITE
-	_scroll_up.mouse_filter = MOUSE_FILTER_IGNORE if _genus == 0 else MOUSE_FILTER_STOP
-	var last := _genus == _SPECIES.size() - 1
-	_scroll_down.modulate = Color(0.7, 0.7, 0.7, 0.5) if last else Color.WHITE
-	_scroll_down.mouse_filter = MOUSE_FILTER_IGNORE if last else MOUSE_FILTER_STOP
+func _draw_prize_line(on: Sketch) -> void:
+	var have := _TANK.collected()
+	var won := _TANK.trophies()
+	var words := "You have every fishing trophy! Each one gave you a Laff point."
+	if won < _TANK.TROPHY_NAME.size():
+		words = "%d more new fish for the next trophy, and 1 more Laff point." % ((won + 1) * _TANK.PER_TROPHY - have)
+	ART.fit(on, words, on.size * Vector2(0.5, 0.55), int(px * 1.1), on.size.x - 16.0, FORM.INK)

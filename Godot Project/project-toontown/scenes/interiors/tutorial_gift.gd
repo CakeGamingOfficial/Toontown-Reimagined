@@ -4,8 +4,8 @@ extends Node3D
 
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
 const _SFX := "res://assets/audio/sfx/"
-const _START := Vector3(0.9, 0.2, -11.0)
-const _STAND := Vector3(0.9, 0.2, -16.0)
+const _START := Vector3(0.9, 0.02, -11.0)
+const _STAND := Vector3(0.9, 0.02, -16.0)
 # Over the counter, between the two of them.
 const _SHOW := Vector3(0.6, 3.7, -18.1)
 const _SPARK := Color(1.0, 0.88, 0.4)

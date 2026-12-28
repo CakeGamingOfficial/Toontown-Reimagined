@@ -1,188 +1,311 @@
 class_name TrackPage
-extends Control
+extends "res://scenes/shticker/book_sheet.gd"
 
-## TrackPage. Eighteen filmstrip frames. The first is the training title and
-## the last is FIN. The sixteen between them are the tasks: a question mark
-## until that task is done, then this toon posed further along the track's clip.
-## With no track in progress every middle frame is the grey question mark.
+## TrackPage. Eighteen filmstrip frames. The first is the training title and the last is
+## FIN. The sixteen between them are the tasks: a question mark until that task is done,
+## then this toon posed further along the track's clip. The screen beside them plays the
+## film as far as it has been shot, and a click on a frame holds that picture. Under the
+## film is every gag track and how far the toon is with it.
 
 const _FILM := preload("res://assets/gui/shticker/filmstrip.png")
 const _TASKS := preload("res://scenes/quests/toon_tasks.gd")
 const _MAX := 18
-const _INK := Color(0.5, 0.1, 0.1)
 const _DARK := Color(0.2, 0.2, 0.2)
+const _TINT := Color(0.65, 0.42, 0.9)
 const _ANIMS: PackedStringArray = ["juggle", "toss", "hypnotize", "sound", "throw", "firehose", "pushbutton"]
-
-var _title: Label
-var _subtitle: Label
-var _status: Label
-var _frames: Array[Control] = []
-var _films: Array[TextureRect] = []
-var _marks: Array[Label] = []
-var _numbers: Array[Label] = []
-var _ports: Array[SubViewport] = []
+## How long the film rests on its last picture.
+const _REST := 0.8
 
 
-func _ready() -> void:
-	mouse_filter = MOUSE_FILTER_IGNORE
-	visible = false
-	name = "GagTraining"
-	_title = _line("Gag Track Training")
-	_title.name = "Title"
-	_subtitle = _line("Complete ToonTasks to learn how to use new gags!")
-	_status = _line("")
-	add_child(_title)
-	add_child(_subtitle)
-	add_child(_status)
-	for index in _MAX:
-		var frame := Control.new()
-		frame.mouse_filter = MOUSE_FILTER_IGNORE
-		frame.name = "Frame%d" % (index + 1)
-		add_child(frame)
-		var film := TextureRect.new()
-		film.texture = _FILM
-		film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		film.stretch_mode = TextureRect.STRETCH_SCALE
-		film.mouse_filter = MOUSE_FILTER_IGNORE
-		film.set_anchors_preset(PRESET_FULL_RECT)
-		frame.add_child(film)
-		var mark := Label.new()
-		mark.mouse_filter = MOUSE_FILTER_IGNORE
-		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		frame.add_child(mark)
-		var number := Label.new()
-		number.mouse_filter = MOUSE_FILTER_IGNORE
-		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		number.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		frame.add_child(number)
-		_frames.append(frame)
-		_films.append(film)
-		_marks.append(mark)
-		_numbers.append(number)
+## One picture of the film.
+class Frame extends FORM.Press:
+	var look: Callable
+	var at := 0
+
+	func _init(how: Callable, index: int) -> void:
+		super()
+		look = how
+		at = index
+
+	func _draw() -> void:
+		if size.x > 8.0:
+			look.call(self)
+
+
+var _strip: Array[Frame] = []
+var _screen: Tile
+var _words: Sketch
+var _gags: Array[Tile] = []
+var _track := -1
+var _done: Array[bool] = []
+var _trained := false
+var _loadout: ToonLoadout
+## The toon in each finished frame, for the film named by `_shot_key`.
+var _shots: Dictionary = {}
+var _shot_key := ""
+var _shooting := false
+var _port: SubViewport
+var _camera: Camera3D
+var _actor: ToonActor
+var _time := 0.0
+## The frame held on the screen, or -1 while the film runs.
+var _held := -1
+
+
+func _init() -> void:
+	build("GagTraining", [["", null, _TINT, "Gag Track Training"]])
+	_done.resize(16)
+	for index: int in _MAX:
+		var frame := Frame.new(_draw_frame, index)
+		frame.pressed.connect(_hold.bind(index))
+		sheets[0].add_child(frame)
+		_strip.append(frame)
+	_screen = Tile.new(_TINT, _draw_screen)
+	_screen.pressed.connect(_hold.bind(-1))
+	sheets[0].add_child(_screen)
+	_words = Sketch.new(_draw_words)
+	sheets[0].add_child(_words)
+	for track: int in ToonLoadout.TRACK_COUNT:
+		var gag := Tile.new(ToonLoadout.TRACK_COLORS[track].darkened(0.12), _draw_gag, track)
+		gag.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		sheets[0].add_child(gag)
+		_gags.append(gag)
+
+
+func seat() -> void:
+	var left := room.size.x * 0.7
+	var card := Vector2(left / 6.0, left / 6.0 * 0.729 / 0.708)
+	for index: int in _strip.size():
+		var spot := Vector2(float(index % 6), floorf(float(index) / 6.0))
+		_strip[index].put(Rect2(room.position + spot * (card + Vector2(0.0, 6.0)), card), px)
+	var deep := card.y * 3.0 + 12.0
+	_screen.put(Rect2(room.position.x + left + 10.0, room.position.y, room.size.x - left - 10.0, deep), px)
+	var gag_h := room.size.y * 0.235
+	_words.put(Rect2(room.position.x, room.position.y + deep + 4.0, room.size.x, room.size.y - deep - gag_h - 8.0))
+	var each := room.size.x / float(_gags.size())
+	for track: int in _gags.size():
+		_gags[track].put(Rect2(room.position.x + each * float(track) + 2.0, room.end.y - gag_h, each - 4.0, gag_h), px)
+
+
+func fill() -> void:
+	var tasks := _TASKS.for_selected()
+	_loadout = ToonLoadout.for_selected()
+	_track = -1 if tasks == null else tasks.training_track()
+	if _track >= ToonLoadout.TRACK_COUNT:
+		_track = -1
+	_trained = _track >= 0 and tasks.training_done()
+	for step: int in 16:
+		_done[step] = _track >= 0 and (tasks.training_step(step) if step < 15 else _trained)
+	if _held > 0 and not _shot(_held):
+		_held = -1
+	for frame: Frame in _strip:
+		var plays := frame.at > 0 and _shot(frame.at)
+		frame.mouse_filter = MOUSE_FILTER_PASS if plays else MOUSE_FILTER_IGNORE
+		frame.queue_redraw()
+	for gag: Tile in _gags:
+		var open := _loadout != null and _loadout.track_open(gag.at)
+		gag.show_as(not open and gag.at != _track, gag.at == _track and not _trained)
+		gag.tooltip_text = _gag_tip(gag.at, open)
+	_words.queue_redraw()
+	_screen.queue_redraw()
+	_shoot()
+
+
+## Frames 1 to 16 are the tasks. The title and FIN never have a picture.
+func _shot(index: int) -> bool:
+	return index > 0 and index < _MAX - 1 and _done[index - 1]
+
+
+func _finished() -> int:
+	return _done.count(true)
+
+
+func _hold(index: int) -> void:
+	_held = index
+	_time = 0.0
+	_screen.queue_redraw()
+
+
+func _gag_tip(track: int, open: bool) -> String:
+	if track == _track and not _trained:
+		return "You are training this one now."
+	if not open or _loadout == null:
+		return "Toon HQ can train you to use these gags."
+	var best := 0
+	for level: int in ToonLoadout.LEVEL_COUNT:
+		if _loadout.gag_usable(track, level):
+			best = level
+	return "Your best %s gag is the %s." % [ToonLoadout.TRACK_NAMES[track], String(ToonLoadout.GAG_NAMES[track][best])]
+
+
+func _draw_frame(frame: Frame) -> void:
+	var area := Rect2(Vector2.ZERO, frame.size)
+	var middle := area.get_center()
+	var titled := frame.at == 0 or frame.at == _MAX - 1
+	var color := Color(0.7, 0.7, 0.74) if _track < 0 else ToonLoadout.TRACK_COLORS[_track]
+	if titled:
+		frame.draw_texture_rect(_FILM, area, false, _DARK)
+		if frame.at > 0:
+			ART.write(frame, "FIN", middle, int(area.size.y * 0.27), area.size.x * 0.8, Color.WHITE)
+		else:
+			var words: PackedStringArray = ["Gag", "Training", "Film"] if _track < 0 else [ToonLoadout.TRACK_NAMES[_track], "Training", "Film"]
+			for row: int in 3:
+				ART.write(frame, words[row], middle + Vector2(0.0, float(row - 1) * area.size.y * 0.19), int(area.size.y * 0.18), area.size.x * 0.82, Color.WHITE)
+		return
+	var shot := _shot(frame.at)
+	var face := color.lightened(0.25 if frame.lit() else 0.0) if shot else color.darkened(0.22 if _track >= 0 else 0.0)
+	frame.draw_texture_rect(_FILM, area, false, face)
+	if shot and _shots.has(frame.at):
+		var side := area.size.y * 0.68
+		frame.draw_texture_rect(_shots[frame.at] as Texture2D, Rect2(middle - Vector2(side * 0.5, side * 0.5), Vector2(side, side)), false)
+	elif not shot:
+		ART.write(frame, "?", middle, int(area.size.y * 0.5), area.size.x, face.darkened(0.25))
+	if frame.at == _held:
+		frame.draw_rect(Rect2(area.size * Vector2(0.03, 0.16), area.size * Vector2(0.94, 0.68)), FORM.YELLOW, false, 3.0)
+	var spot := Vector2(area.size.x * 0.85, area.size.y * 0.75)
+	ART.write(frame, str(frame.at), spot, int(area.size.y * 0.19), area.size.x * 0.3, Color.WHITE, FORM.INK, maxi(int(area.size.y * 0.05), 3))
+
+
+func _draw_screen(tile: Tile) -> void:
+	var box := tile.inside().grow(-7.0)
+	var color := Color(0.62, 0.6, 0.7) if _track < 0 else ToonLoadout.TRACK_COLORS[_track]
+	var foot := float(px) * 1.7
+	var view := Rect2(box.position, box.size - Vector2(0.0, foot))
+	ART.shape(tile, view, 8.0, color.lightened(0.55), color.darkened(0.1), FORM.INK, 2.0)
+	var middle := view.get_center()
+	# A spotlight on the stage floor.
+	tile.draw_set_transform(Vector2(middle.x, view.end.y - view.size.y * 0.14), 0.0, Vector2(1.0, 0.26))
+	tile.draw_circle(Vector2.ZERO, view.size.x * 0.4, Color(1.0, 1.0, 1.0, 0.55), true, -1.0, true)
+	tile.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var words := "No film yet"
+	if _finished() == 0:
+		mystery(tile, middle, view.size.y * 0.4, color)
+	elif _shooting or _port == null:
+		words = "Loading the film..."
+	else:
+		var side := minf(view.size.x, view.size.y) - 8.0
+		tile.draw_texture_rect(_port.get_texture(), Rect2(middle - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+		words = "Now playing" if _held < 0 else "Frame %d, click to play" % _held
+	ART.fit(tile, words, Vector2(box.get_center().x, box.end.y - foot * 0.42), px, box.size.x, FORM.INK)
+
+
+func _draw_words(on: Sketch) -> void:
+	var words := "You are not training any Gag Tracks now."
+	var more := "Complete ToonTasks to learn how to use new gags!"
+	if _trained:
+		words = "You can now use %s gags in battle." % ToonLoadout.TRACK_NAMES[_track]
+		more = "All 16 frames are finished. Bravo!"
+	elif _track >= 0:
+		words = "You are training to use %s gags. %d of 16 tasks are done." % [ToonLoadout.TRACK_NAMES[_track], _finished()]
+		more = "Complete all 16 ToonTasks to use %s gags in battle." % ToonLoadout.TRACK_NAMES[_track]
+	var middle := on.size.x * 0.5
+	ART.fit(on, words, Vector2(middle, on.size.y * 0.22), int(px * 1.15), on.size.x - 16.0, FORM.INK)
+	ART.fit(on, more, Vector2(middle, on.size.y * 0.5), px, on.size.x - 16.0, _TINT.darkened(0.35))
+	var color := FORM.GREEN if _track < 0 else ToonLoadout.TRACK_COLORS[_track].darkened(0.1)
+	ART.bar(on, Rect2(on.size.x * 0.12, on.size.y * 0.73, on.size.x * 0.76, on.size.y * 0.13), float(_finished()) / 16.0, 0.0, color)
+
+
+func _draw_gag(tile: Tile) -> void:
+	var box := tile.inside()
+	var middle := box.get_center().x
+	var open := _loadout != null and _loadout.track_open(tile.at)
+	var training := tile.at == _track and not _trained
+	var best := 0
+	var count := 0
+	if _loadout != null:
+		for level: int in ToonLoadout.LEVEL_COUNT:
+			if _loadout.gag_usable(tile.at, level):
+				best = level
+				count += 1
+	var side := minf(box.size.y * 0.42, box.size.x * 0.6)
+	var picture := BattleMenu.icon_for(tile.at, best)
+	if picture != null:
+		tile.draw_texture_rect(picture, Rect2(middle - side * 0.5, box.position.y + box.size.y * 0.25, side, side), false, Color.WHITE if open or training else Color(0.2, 0.2, 0.3, 0.35))
+	ART.fit(tile, ToonLoadout.TRACK_NAMES[tile.at], Vector2(middle, box.position.y + box.size.y * 0.14), px, box.size.x - 8.0, FORM.INK)
+	var words := "Not yet"
+	if training:
+		words = "Training"
+	elif open:
+		words = "%d of %d gags" % [count, ToonLoadout.LEVEL_COUNT]
+	ART.fit(tile, words, Vector2(middle, box.position.y + box.size.y * 0.82), int(px * 0.9), box.size.x - 8.0, FORM.INK if open or training else Color(FORM.INK, 0.6))
 
 
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_VISIBILITY_CHANGED:
+	if what != NOTIFICATION_VISIBILITY_CHANGED or not is_node_ready():
 		return
-	var mode := SubViewport.UPDATE_DISABLED
 	if is_visible_in_tree():
-		mode = SubViewport.UPDATE_ALWAYS
-	for port in _ports:
-		if is_instance_valid(port):
-			port.render_target_update_mode = mode
+		_shoot()
+	elif not _shooting and _port != null:
+		_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
-func layout(page_size: Vector2) -> void:
-	_place_line(_title, 0.65, 0.1, page_size, Color(0.08, 0.08, 0.08))
-	_place_line(_subtitle, 0.56, 0.05, page_size, _INK)
-	_place_line(_status, -0.5, 0.05, page_size, _INK)
-	_status.size.y = _status.size.y * 3.2
-	# placeFrames: three rows from z 0.38, six columns from x -0.7.
-	# The card is 0.708 by 0.729, then the frame scale of 0.39.
-	var card := _book_point(0.276, -0.284, page_size) - _book_point(0.0, 0.0, page_size)
-	var row_z := 0.38
-	var rows: Array[float] = []
-	for _row in 3:
-		rows.append(row_z)
-		row_z -= 0.32
-	var col_x := -0.7
-	var cols: Array[float] = []
-	for _col in 6:
-		cols.append(col_x)
-		col_x += 0.276
-	var number_px := maxi(int(absf(card.y) * 0.22), 10)
-	var mark_px := maxi(int(absf(card.y) * 0.55), 16)
-	var title_px := maxi(int(absf(card.y) * 0.16), 10)
-	for index in _MAX:
-		var col: int = index % 6
-		var row: int = index / 6
-		var center := _book_point(cols[col], rows[row], page_size)
-		var frame := _frames[index]
-		frame.position = center - card * 0.5
-		frame.size = card
-		var mark := _marks[index]
-		mark.position = Vector2(card.x * 0.12, card.y * 0.22)
-		mark.size = Vector2(card.x * 0.76, card.y * 0.62)
-		var number := _numbers[index]
-		number.position = Vector2(card.x * 0.48, card.y * 0.62)
-		number.size = Vector2(card.x * 0.46, card.y * 0.32)
-		var mark_size := title_px if index == 0 or index == _MAX - 1 else mark_px
-		ToonGui.style_label(mark, Color.WHITE, mark_size, Color(0, 0, 0, 0), 0)
-		ToonGui.style_label(number, Color.WHITE, number_px, Color(0, 0, 0, 0), 0)
+func _process(delta: float) -> void:
+	if _shooting or _actor == null or _track < 0 or _finished() == 0 or not is_visible_in_tree():
+		return
+	var anim := _ANIMS[_track]
+	var span := _actor.action_length(anim)
+	if _held > 0:
+		_actor.pose_action(anim, span * float(_held + 1) / float(_MAX))
+		return
+	# The film ends where the training has got to.
+	var last := 1.0 if _trained else 0.0
+	for index: int in range(1, _MAX - 1):
+		if _shot(index):
+			last = maxf(last, float(index + 1) / float(_MAX))
+	_time = fmod(_time + delta, span * last + _REST)
+	_actor.pose_action(anim, minf(_time, span * last))
 
 
-func refresh() -> void:
-	_clear_toons()
-	var tasks := _TASKS.for_selected()
-	var track := -1 if tasks == null else tasks.training_track()
-	var training := track >= 0 and track < ToonLoadout.TRACK_COUNT
-	if training:
-		var track_name := ToonLoadout.TRACK_NAMES[track]
-		if tasks.training_done():
-			_status.text = "You can now use %s gags in battle." % track_name
-		else:
-			_status.text = "You are training to use %s gags.\nWhen you complete all 16 tasks you\nwill be able to use %s gags in battle." % [track_name, track_name]
-	else:
-		_status.text = "You are not training any Gag Tracks now."
-	for index in _MAX:
-		var film := _films[index]
-		var mark := _marks[index]
-		var number := _numbers[index]
-		mark.visible = false
-		number.visible = false
-		mark.text = ""
-		number.text = ""
-		if index == 0:
-			film.modulate = _DARK
-			mark.visible = training
-			mark.text = "%s\nTraining\nFilm" % ToonLoadout.TRACK_NAMES[track] if training else ""
-			_tint(mark, Color.WHITE)
-			continue
-		if index == _MAX - 1:
-			film.modulate = _DARK
-			mark.visible = true
-			mark.text = "FIN"
-			_tint(mark, Color.WHITE)
-			continue
-		# Frames 1 through 16. The last of those stays a question mark while
-		# the track is still in progress, the way TrackPage.updatePage leaves it.
-		var step := index - 1
-		var done := false
-		if training and step < 15:
-			done = tasks.training_step(step)
-		elif training and step == 15:
-			done = tasks.training_done()
-		var tint := Color(0.7, 0.7, 0.7) if not training else ToonLoadout.TRACK_COLORS[track]
-		if done:
-			film.modulate = tint
-			_show_toon(_frames[index], track, index + 1)
-		else:
-			film.modulate = tint * Color(0.7, 0.7, 0.7, 1.0) if training else tint
-			mark.visible = true
-			mark.text = "?"
-			var grey := Color(0.6, 0.6, 0.6) if not training else tint * Color(0.6, 0.6, 0.6, 1.0)
-			_tint(mark, grey)
-		number.visible = true
-		number.text = str(index)
-		var ink := Color(0.5, 0.5, 0.5) if not training else tint * Color(0.3, 0.3, 0.3, 1.0)
-		_tint(number, ink)
-
-
-func _show_toon(frame: Control, track: int, film_index: int) -> void:
+## Takes the picture for each finished frame, one at a time, on the stage the film plays on.
+func _shoot() -> void:
+	if _shooting or not is_visible_in_tree() or _finished() == 0:
+		return
 	var style := ToonRoster.selected_style()
 	if style == null:
 		return
-	var port := SubViewport.new()
-	port.name = "ToonPort"
-	port.size = Vector2i(128, 168)
-	port.transparent_bg = true
-	port.own_world_3d = true
-	port.handle_input_locally = false
-	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
-	frame.add_child(port)
-	var world := Node3D.new()
-	port.add_child(world)
+	_shooting = true
+	_build_stage()
+	var key := "%d %d" % [ToonRoster.selected_index(), _track]
+	var fresh := _shot_key != key
+	if fresh:
+		_shots.clear()
+		_shot_key = key
+	_actor.show_style(style)
+	_face_front()
+	var anim := _ANIMS[_track]
+	var span := _actor.action_length(anim)
+	for index: int in range(1, _MAX - 1):
+		if not _shot(index) or _shots.has(index):
+			continue
+		_actor.pose_action(anim, span * float(index + 1) / float(_MAX))
+		_frame_toon(style.avatar_height())
+		_port.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree():
+			_shooting = false
+			return
+		var image := _port.get_texture().get_image()
+		if image != null and not image.is_empty():
+			image.resize(144, 144, Image.INTERPOLATE_LANCZOS)
+			_shots[index] = ImageTexture.create_from_image(image)
+			_strip[index].queue_redraw()
+	var tall := style.avatar_height()
+	_aim(Vector3(0.0, tall * 0.5, 0.0), tall * 1.5)
+	_shooting = false
+	_port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+	_screen.queue_redraw()
+
+
+func _build_stage() -> void:
+	if _port != null:
+		return
+	_port = SubViewport.new()
+	_port.size = Vector2i(360, 360)
+	_port.transparent_bg = true
+	_port.own_world_3d = true
+	_port.gui_disable_input = true
+	_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_port)
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0, 0, 0, 0)
@@ -190,103 +313,43 @@ func _show_toon(frame: Control, track: int, film_index: int) -> void:
 	environment.ambient_light_color = Color(1, 1, 1)
 	var sky := WorldEnvironment.new()
 	sky.environment = environment
-	world.add_child(sky)
-	var camera := Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 3.1
-	camera.position = Vector3(0.55, 1.55, 3.4)
-	camera.look_at(Vector3(0.0, 1.45, 0.0))
-	camera.current = true
-	world.add_child(camera)
-	var actor := ToonActor.new()
-	actor.footsteps = false
-	world.add_child(actor)
-	actor.show_style(style)
-	# TrackFrame heading 210. rotation.y would replace the standing basis,
-	# and the portrait would leave the film hole.
-	var body_scale := actor.transform.basis.get_scale().x
-	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	upright = upright.rotated(Vector3.UP, deg_to_rad(150.0))
-	actor.transform.basis = upright.scaled(Vector3.ONE * body_scale)
-	var anim := _ANIMS[track] if track < _ANIMS.size() else "throw"
-	var span := actor.action_length(anim)
-	actor.pose_action(anim, span * float(film_index) / float(_MAX))
-	var focus := Vector3(0.0, style.avatar_height() * 0.45, 0.0)
-	var span_size := style.avatar_height() * 1.15
-	var merged := AABB()
+	_port.add_child(sky)
+	_camera = Camera3D.new()
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.current = true
+	_port.add_child(_camera)
+	_actor = ToonActor.new()
+	_actor.footsteps = false
+	_port.add_child(_actor)
+
+
+## TrackFrame heading 210. rotation.y would replace the standing basis, and the portrait
+## would leave the film hole.
+func _face_front() -> void:
+	var by := _actor.transform.basis.get_scale().x
+	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)).rotated(Vector3.UP, deg_to_rad(150.0))
+	_actor.transform.basis = upright.scaled(Vector3.ONE * by)
+
+
+func _frame_toon(tall: float) -> void:
+	var whole := AABB()
 	var found := false
-	for node in actor.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in _actor.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		if mesh == null or mesh.mesh == null:
+		if mesh.mesh == null:
 			continue
 		if mesh.name == "drop_shadow":
 			mesh.visible = false
 			continue
 		var piece := mesh.global_transform * mesh.get_aabb()
-		merged = piece if not found else merged.merge(piece)
+		whole = whole.merge(piece) if found else piece
 		found = true
-	if found and merged.size.y > 0.05:
-		focus = merged.get_center()
-		span_size = maxf(merged.size.x, merged.size.y) * 1.35
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = span_size
-	camera.position = focus + Vector3(span_size * 0.12, 0.0, span_size * 1.6)
-	camera.look_at(focus)
-	var view := TextureRect.new()
-	view.name = "ToonView"
-	view.texture = port.get_texture()
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.mouse_filter = MOUSE_FILTER_IGNORE
-	# The white hole starts under the sprocket row. 21/125 of the card.
-	view.position = frame.size * Vector2(0.04, 0.17)
-	view.size = frame.size * Vector2(0.92, 0.66)
-	frame.add_child(view)
-	# The frame number sits on the film, in front of the portrait.
-	var labels: Array[CanvasItem] = []
-	for child in frame.get_children():
-		if child is Label:
-			labels.append(child)
-	for label in labels:
-		frame.move_child(label, -1)
-	_ports.append(port)
+	if found and whole.size.y > 0.05:
+		_aim(whole.get_center(), maxf(whole.size.x, whole.size.y) * 1.2)
+	else:
+		_aim(Vector3(0.0, tall * 0.45, 0.0), tall * 1.15)
 
 
-func _clear_toons() -> void:
-	for port in _ports:
-		if is_instance_valid(port):
-			port.queue_free()
-	_ports.clear()
-	for frame in _frames:
-		var view := frame.get_node_or_null("ToonView")
-		if view != null:
-			view.queue_free()
-
-
-func _line(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	return label
-
-
-func _place_line(label: Label, book_z: float, scale: float, page_size: Vector2, color: Color) -> void:
-	var height := absf(_book_point(0.0, book_z - scale, page_size).y - _book_point(0.0, book_z, page_size).y)
-	var top := _book_point(0.0, book_z + scale * 0.35, page_size).y
-	label.position = Vector2(page_size.x * 0.08, top)
-	label.size = Vector2(page_size.x * 0.84, height)
-	ToonGui.settle(label, Vector2(page_size.x * 0.84, height))
-	ToonGui.style_label(label, color, maxi(int(height * 0.8), 11), Color(0, 0, 0, 0), 0)
-
-
-func _tint(label: Label, color: Color) -> void:
-	label.add_theme_color_override("font_color", color)
-
-
-func _book_point(book_x: float, book_z: float, page_size: Vector2) -> Vector2:
-	var fx := (book_x + 1.0) / 2.0
-	var fy := (0.75 - book_z) / 1.5
-	return Vector2((fx - 0.0635) / 0.873 * page_size.x, (fy - 0.0118) / 0.873 * page_size.y)
+func _aim(focus: Vector3, span: float) -> void:
+	_camera.size = span
+	_camera.look_at_from_position(focus + Vector3(span * 0.12, 0.0, span * 1.6), focus, Vector3.UP)
