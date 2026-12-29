@@ -165,14 +165,6 @@ static func info_text(track_id: int) -> String:
 	return String(_INFO.get(base_id, _INFO[0]))
 
 
-static func drag(track_id: int) -> float:
-	# DistributedVehicle.surfaceModifiers. Stadium is asphalt, country is dirt.
-	var which := genre(track_id)
-	if which == 1:
-		return 0.3
-	return 0.2
-
-
 static func winnings_for(place: int, racers: int, fee: int, race_type: int, qualified: bool) -> int:
 	if not qualified:
 		return 0

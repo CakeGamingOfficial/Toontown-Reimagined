@@ -403,8 +403,6 @@ func _join(peer: int, state: Dictionary) -> void:
 	if pad_index < 0 or pad_index >= _pads.size():
 		return
 	var pad: Dictionary = _pads[pad_index]
-	if bool(pad.get("viewing", false)):
-		return
 	if _race_for(pad_index) >= 0:
 		return
 	var seats: Array = pad["seats"]
@@ -438,7 +436,8 @@ func _join(peer: int, state: Dictionary) -> void:
 	})
 	pad["notice"] = ""
 	pad["notice_left"] = 0.0
-	if float(pad["wait"]) < 0.0:
+	# A parked kart is only on show, so nobody there is waiting for a race.
+	if float(pad["wait"]) < 0.0 and not bool(pad.get("viewing", false)):
 		pad["wait"] = _RULES.COUNTDOWN
 
 

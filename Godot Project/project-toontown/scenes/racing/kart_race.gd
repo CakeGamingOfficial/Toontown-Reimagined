@@ -14,14 +14,16 @@ const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _RESULTS := preload("res://scenes/racing/race_results.gd")
 const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
-const _SPLAT := "res://assets/battle/props/splat.glb"
+const _SCENERY := preload("res://scenes/racing/race_scenery.gd")
+const _MOTION := preload("res://scenes/racing/kart_motion.gd")
+const _GAGS := preload("res://scenes/battle/gag_paint.gd")
+const _FACES := preload("res://scenes/friends/friend_faces.gd")
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
-const _SOLIDS := "res://assets/racing/tracks/collision.json"
+## Every track and wall polygon, sorted by what it is made of.
+const _SOLIDS := "res://assets/racing/tracks/surfaces.json"
+const _AUDIO := "res://assets/racing/audio/"
 const _QBOX := "res://assets/racing/props/qbox.glb"
-const _BANANA := "res://assets/battle/props/banana.glb"
-const _PIE := "res://assets/battle/props/creampie.glb"
-const _ANVIL := "res://assets/battle/props/anvil.glb"
 const _ARROW := "res://assets/racing/maps/boost_arrow.png"
 const _GAUGE := preload("res://assets/gui/racing/speedometer_gauge.png")
 const _NEEDLE := preload("res://assets/gui/racing/speedometer_spin.png")
@@ -60,6 +62,19 @@ const _FALL := 96.5
 const _STUCK_TIME := 3.0
 ## hitBanana turns the kart around twice in a second. It keeps its heading.
 const _SPIN_TIME := 1.0
+## surfaceModifiers' wind resistance. Tall grass holds a kart back and ice hardly does.
+const _DRAG: Dictionary[String, float] = {"asphalt": 0.2, "gravel": 0.2, "dirt": 0.3, "grass": 0.4, "ice": 0.01}
+## iceAccelFactor. The wheels slip on ice, and the kart slides on instead of turning.
+const _ICE_ENGINE := 0.4
+const _ICE_GRIP := 0.3
+## The road is solid on this layer too, so looking down finds only the road.
+const _ROAD_LAYER := 1 << 19
+const _VIEW := 52.0
+const _TURBO_VIEW := 74.0
+## getCountdownColor, from Go! up to three.
+const _COUNT_COLORS: Array[Color] = [Color(0.0, 1.0, 0.0), Color(1.0, 1.0, 0.0), Color(1.0, 0.5, 0.0), Color(1.0, 0.0, 0.0)]
+## How close to the line two racers must be for a photo finish, by kind of track.
+const _PHOTO: Array[Vector2] = [Vector2(0.01, 0.015), Vector2(0.003, 0.004), Vector2(0.002, 0.003)]
 const _YAW_SLOW := 140.0
 const _YAW_FAST := 100.0
 const _RACE_BUS := "RaceTempo"
@@ -91,8 +106,23 @@ var _results: _RESULTS
 var _clock := 0.0
 var _laps := 0
 var _index := 0
-var _passed_mid := false
-var _on_start := true
+## Track points driven since the starting line. It is below zero on the grid.
+var _progress := 0.0
+var _last_at := 0.0
+var _line_at := 0.0
+var _record: Dictionary = {}
+var _scenery: _SCENERY
+var _motion: _MOTION
+var _surface := "gravel"
+var _slope := Vector3.UP
+var _gap := 0.0
+var _faces: _FACES
+var _heads: Dictionary[int, Control] = {}
+var _photo := false
+var _hud_count: Label
+var _hud_photo: Label
+var _reel: AudioStreamPlayer
+var _grid: Array[int] = []
 var _gag := 0
 var _gag_roll := 0
 var _gag_spin := 0.0
@@ -114,7 +144,6 @@ var _hud_suffix: Label
 var _hud_speed: Label
 var _needle: TextureRect
 var _gag_icon: TextureRect
-var _marker: TextureRect
 var _map_line: Line2D
 var _map_spot: TextureRect
 var _lap_mins: Array[Label] = []
@@ -165,6 +194,7 @@ func _ready() -> void:
 	_play_music()
 	_lift_iris()
 	await get_tree().physics_frame
+	_shuffle_grid()
 	_place_kart()
 	_place_props()
 	await _wait_for_all()
@@ -181,9 +211,10 @@ func _process(delta: float) -> void:
 		_driver.pose_synced_loop("sit")
 	if _note_left > 0.0:
 		_note_left -= delta
-		if _note_left <= 0.0 and _hud_note != null and not _finished:
-			if _hud_note.text.begins_with("Lap ") or _hud_note.text == "Final Lap!":
-				_hud_note.text = ""
+		if _note_left <= 0.0 and _hud_count != null and not _finished:
+			_hud_count.text = ""
+	if _scenery != null:
+		_scenery.follow(_camera)
 	if _hud_wrong == null:
 		return
 	if not _wrong:
@@ -198,6 +229,12 @@ func _physics_process(delta: float) -> void:
 	_sync_race()
 	if _kart != null:
 		_tick_pies(delta)
+		_look_down()
+		if not _started and not _finished:
+			_motion.tick(delta, 0.0, 0.0, true, _slope, _gap, _surface)
+			_paint_hud()
+		elif _finished:
+			_aim_camera(delta)
 	if not _started or _finished or _kart == null:
 		return
 	_clock += delta
@@ -206,15 +243,21 @@ func _physics_process(delta: float) -> void:
 		_gag_spin = maxf(_gag_spin - delta, 0.0)
 		if _gag_spin == 0.0:
 			_gag = _gag_roll
-	_turbo = maxf(_turbo - delta, 0.0)
+			_reel.stop()
+			_GUI.play_sfx(self, "res://assets/audio/sfx/SZ_MM_gliss.ogg")
+	if _turbo > 0.0:
+		_turbo = maxf(_turbo - delta, 0.0)
+		if _turbo == 0.0:
+			_motion.stop_turbo()
 	if _clock >= _limit:
 		_end(false, "You took too long to finish the race.  Your tickets have not been refunded.  Keep trying!")
 		return
 	_drive(delta)
+	_motion.tick(delta, _speed if _spin <= 0.0 else 0.0, _steer, _gap < 2.5, _slope, _gap, _surface)
 	_watch_lap()
 	_send_pose(delta)
 	_paint_hud()
-	if Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_L):
+	if Keybinds.held("jump") or (Input.is_physical_key_pressed(KEY_L) and not Keybinds.typing()):
 		_throw_gag()
 
 
@@ -223,7 +266,7 @@ func _drive(delta: float) -> void:
 		_spin = maxf(_spin - delta, 0.0)
 		_speed = 0.0
 		_slide = 0.0
-		_turn_model(_kart, _spin)
+		_motion.spun = _spun(_spin)
 		_kart.velocity = Vector3.ZERO
 		_kart.move_and_slide()
 		_aim_camera(delta)
@@ -274,27 +317,32 @@ func _drive(delta: float) -> void:
 	var engine := _ENGINE
 	if _turbo > 0.0:
 		engine += _ENGINE * 1.5
+	var icy := _surface == "ice"
+	if icy:
+		engine *= _ICE_ENGINE
 	var grounded := _kart.is_on_floor()
 	# The original engine pushes in the air as well. Only the brakes need the road.
 	if grounded or throttle > 0.0:
 		if throttle > 0.0:
 			_speed += engine * delta
 		elif braking:
-			_speed = move_toward(_speed, 0.0, _BRAKE * delta)
+			_speed = move_toward(_speed, 0.0, _BRAKE * (0.6 if icy else 1.0) * delta)
 		elif throttle < 0.0:
 			_speed = move_toward(_speed, -36.0, _REVERSE * delta)
 		else:
-			_speed = move_toward(_speed, 0.0, 18.0 * delta)
+			_speed = move_toward(_speed, 0.0, (3.0 if icy else 18.0) * delta)
 		if grounded:
 			var slope := Vector3(0.0, -_GRAVITY, 0.0).slide(_kart.get_floor_normal())
 			_speed += slope.dot(forward) * delta
-		_speed -= _speed * _RULES.drag(track_id) * delta
+		_speed -= _speed * float(_DRAG.get(_surface, 0.2)) * delta
 	_speed = clampf(_speed, -36.0, _MAX_SPEED)
 	var grip := 12.0
 	if absf(_steer) > 0.65 and absf(_speed) > 55.0:
 		grip = 5.0
 	if braking and absf(_steer) > 0.35:
 		grip = 2.2
+	if icy:
+		grip *= _ICE_GRIP
 	# __watchControls turns the whole velocity toward the nose, so a corner
 	# bends the speed the kart has. What leaves the slide goes into the drive.
 	var pace_before := Vector2(_speed, _slide).length()
@@ -332,15 +380,26 @@ func _drive(delta: float) -> void:
 
 
 ## spinCar. Only the kart's body goes round. Where it points stays the same.
-func _turn_model(kart: Node3D, left: float) -> void:
-	var turned := TAU * 2.0 * (1.0 - left / _SPIN_TIME) if left > 0.0 else 0.0
-	var body := kart.get_node_or_null("Kart") as Node3D
-	if body != null:
-		body.rotation.y = PI + turned
-	var seat := kart.get_node_or_null("ToonSeat") as Node3D
-	if seat != null:
-		seat.rotation.y = turned
-		seat.position = Vector3(0.0, 0.1555, -0.1238).rotated(Vector3.UP, turned)
+func _spun(left: float) -> float:
+	return 2.0 * (1.0 - left / _SPIN_TIME) if left > 0.0 else 0.0
+
+
+## stickCarToGround. What the road under the kart is made of, how it slopes and how
+## far down it is. Untagged road keeps the last kind, as it did in the original.
+func _look_down() -> void:
+	var from := _kart.global_position + Vector3.UP * 3.0
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 120.0, _ROAD_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_gap = 120.0
+		return
+	_gap = maxf(_kart.global_position.y - (hit["position"] as Vector3).y, 0.0)
+	_slope = hit["normal"]
+	if _slope.y < 0.0:
+		_slope = -_slope
+	var kind := String((hit["collider"] as Node).get_meta("surface", "plain"))
+	if kind != "plain":
+		_surface = kind
 
 
 func _nose() -> Vector3:
@@ -363,6 +422,7 @@ func _scrub_walls(forward: Vector3) -> void:
 			continue
 		flat = flat.normalized()
 		var into := maxf(0.0, -forward.dot(flat))
+		_motion.hit_wall(_speed, -_kart.global_basis.x.dot(flat))
 		_kart.velocity += flat * into * absf(_speed) * 0.65
 		_speed *= 1.0 - 0.35 * into
 
@@ -434,33 +494,46 @@ func _watch_lap() -> void:
 	if _points.is_empty():
 		return
 	_index = _nearest(_index, _kart.global_position)
-	var start := _nearest(0, _start_marker())
-	var mid := _nearest(0, _mid_marker())
-	if _near(_index, mid):
-		_passed_mid = true
 	var along := _points[(_index + 1) % _points.size()] - _points[_index]
 	var moving := _kart.velocity
 	moving.y = 0.0
 	_wrong = along.dot(moving) < 0.0 and moving.length_squared() > 4.0
-	var near_start := _near(_index, start)
-	if near_start and not _on_start and _passed_mid:
-		_laps += 1
-		# The last lap's time stays up at the finish.
-		if _laps < lap_total:
-			_split = _clock
-		_passed_mid = false
-		_set_music_tempo(1.0 + float(_laps) * 0.5)
-		if _laps >= lap_total:
-			_end(true, "")
-		elif _hud_note != null:
-			_hud_note.text = "Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1)
-			_note_left = 2.0
-	_on_start = near_start
+	# Going back over the line takes the lap away again, so the line itself can
+	# never be driven over twice for two laps.
+	var here := _measure(_index, _kart.global_position)
+	_progress += _wrap(here - _last_at)
+	_last_at = here
+	if _progress < float((_laps + 1) * _points.size()):
+		return
+	_laps += 1
+	# The last lap's time stays up at the finish.
+	if _laps < lap_total:
+		_split = _clock
+	_set_music_tempo(1.0 + float(_laps) * 0.5)
+	if _laps >= lap_total:
+		_end(true, "")
+	else:
+		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), 0.13, _YELLOW)
+		_note_left = 2.0
 
 
-func _near(here: int, there: int) -> bool:
-	var gap := posmod(here - there, _points.size())
-	return gap <= 12 or gap >= _points.size() - 12
+## Where a spot is along the track, in points and parts of a point.
+func _measure(index: int, at: Vector3) -> float:
+	var here := _points[index]
+	var next := _points[(index + 1) % _points.size()] - here
+	var last := here - _points[posmod(index - 1, _points.size())]
+	var off := at - here
+	var way := next if Vector2(off.x, off.z).dot(Vector2(next.x, next.z)) >= 0.0 else last
+	var flat := Vector2(way.x, way.z)
+	if flat.length_squared() < 0.0001:
+		return float(index)
+	return float(index) + clampf(Vector2(off.x, off.z).dot(flat) / flat.length_squared(), -1.0, 1.0)
+
+
+## The short way round between two places on the loop.
+func _wrap(points: float) -> float:
+	var whole := float(_points.size())
+	return fposmod(points + whole * 0.5, whole) - whole * 0.5
 
 
 func _nearest(around: int, pos: Vector3) -> int:
@@ -473,7 +546,9 @@ func _nearest(around: int, pos: Vector3) -> int:
 		if gap < best_d:
 			best_d = gap
 			best = index
-	if best_d > 900.0:
+	# Another stretch of road can pass closer than the racing line does, over a
+	# bridge or beside it, so only a kart that is really lost looks further.
+	if best_d > 40000.0:
 		for index in _points.size():
 			var gap := _points[index].distance_squared_to(pos)
 			if gap < best_d:
@@ -508,8 +583,10 @@ func _throw_gag() -> void:
 	_gag = 0
 	_gag_wait = 0.4
 	if thrown == _RULES.TURBO:
-		_turbo = 3.0
+		_boost()
 		return
+	if thrown == _RULES.BANANA or thrown == _RULES.PIE:
+		_GUI.play_sfx(self, _AUDIO + "KART_tossBanana.ogg")
 	if _RACES.mine().is_empty():
 		if thrown == _RULES.BANANA:
 			_drop_peel()
@@ -534,6 +611,11 @@ func _throw_gag() -> void:
 	_sync_race()
 
 
+func _boost() -> void:
+	_turbo = 3.0
+	_motion.start_turbo()
+
+
 func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, the_owner: int = -1, seq: int = 0) -> void:
 	var peel := Area3D.new()
 	peel.position = at if placed else _kart.global_position - _nose() * 5.0
@@ -545,13 +627,10 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, the_owner: int
 	ball.radius = 1.4
 	shape.shape = ball
 	peel.add_child(shape)
-	var packed := load(_BANANA) as PackedScene
-	if packed != null:
-		var the_show := packed.instantiate() as Node3D
-		if the_show != null:
-			# DistributedRace copies the banana prop at scale 2.
-			the_show.scale = Vector3.ONE * 2.0
-			peel.add_child(the_show)
+	# DistributedRace copies the banana prop at scale 2.
+	var the_show := _prop("banana", 2.0)
+	if the_show != null:
+		peel.add_child(the_show)
 	add_child(peel)
 	peel.body_entered.connect(func(body: Node) -> void:
 		if body != _kart:
@@ -582,7 +661,7 @@ func _shoot_pie(the_owner: int = 0, target: int = 0) -> void:
 	var pie := Node3D.new()
 	pie.name = "Pie"
 	pie.position = from.global_position + Vector3.UP * 2.0
-	var the_show := _prop(_PIE, 3.0)
+	var the_show := _prop("creampie", 3.0)
 	if the_show != null:
 		# FlyingGag tips the pie and copies it at scale 3.
 		the_show.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
@@ -670,8 +749,9 @@ func _tick_pies(delta: float) -> void:
 func _splat(pie: Node3D) -> void:
 	for child in pie.get_children():
 		child.queue_free()
-	var the_show := _prop(_SPLAT, 1.0)
+	var the_show := _prop("splat", 1.4)
 	if the_show != null:
+		_GAGS.tint(the_show, Color(1.0, 0.98, 0.9))
 		pie.add_child(the_show)
 	pie.set_meta("splat", 1.0)
 
@@ -681,7 +761,7 @@ func _drop_anvil() -> void:
 		return
 	if _anvil != null and is_instance_valid(_anvil):
 		_anvil.queue_free()
-	var weight := _prop(_ANVIL, 1.0)
+	var weight := _prop("anvil", 1.0)
 	if weight == null:
 		return
 	weight.name = "Anvil"
@@ -694,8 +774,8 @@ func _drop_anvil() -> void:
 
 
 func _tick_flat(delta: float) -> void:
+	var before := _flat
 	_flat += delta
-	var body: Node3D = _kart.get_node_or_null("Kart") as Node3D
 	if _anvil != null and is_instance_valid(_anvil):
 		var fall := clampf(_flat / 1.0, 0.0, 1.0)
 		_anvil.position.y = lerpf(50.0, 0.6, fall)
@@ -704,23 +784,26 @@ func _tick_flat(delta: float) -> void:
 		if _flat >= 1.2:
 			_anvil.queue_free()
 			_anvil = null
-	if body != null and _flat >= 0.92 and _flat < 1.7:
-		body.scale = Vector3(1.0, 0.1, 1.0)
-	elif body != null and _flat >= 1.7 and _flat < 2.0:
-		body.scale = Vector3(1.0, 2.0, 1.0)
-	elif body != null and _flat >= 2.0:
-		body.scale = Vector3.ONE
+	if before < 0.92 and _flat >= 0.92:
+		_GUI.play_sfx(self, _AUDIO + "KART_Gag_Hit_Anvil.ogg")
+	_motion.squash = _pressed(_flat)
+	if _flat >= 2.0:
 		_flat = -1.0
 
 
-func _prop(path: String, prop_scale: float) -> Node3D:
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return null
-	var the_show: Node3D = packed.instantiate() as Node3D
-	if the_show == null:
-		return null
-	the_show.scale = Vector3.ONE * prop_scale
+## The shape of a kart this long after an anvil was let go over it.
+func _pressed(flat: float) -> Vector3:
+	if flat >= 0.92 and flat < 1.7:
+		return Vector3(1.0, 0.1, 1.0)
+	if flat >= 1.7 and flat < 2.0:
+		return Vector3(1.0, lerpf(2.0, 1.0, (flat - 1.7) / 0.3), 1.0)
+	return Vector3.ONE
+
+
+func _prop(gag_name: String, prop_scale: float) -> Node3D:
+	var the_show := _GAGS.make(gag_name)
+	if the_show != null:
+		the_show.scale = Vector3.ONE * prop_scale
 	return the_show
 
 
@@ -754,6 +837,13 @@ func _end(finished: bool, reason: String) -> void:
 		return
 	_finished = true
 	_started = false
+	_motion.hush()
+	_reel.stop()
+	if _music != null:
+		create_tween().tween_property(_music, "volume_db", -60.0, 3.0)
+	if finished:
+		# The kart drives off, and the camera turns round to see the rest come in.
+		_kart.visible = false
 	var result := {}
 	if finished:
 		ToonNet.race_act("finish", {"time": _clock})
@@ -798,7 +888,9 @@ func _show_results(result: Dictionary) -> void:
 	var style := ToonRoster.selected_style()
 	var tickets := int(result.get("fee", 0)) + int(result.get("winnings", 0)) + int(result.get("bonus", 0))
 	_results.place_racer(ToonNet.peer_id(), int(result.get("place", 1)), _GARAGE.racer_name(), style, _clock, tickets, result.get("points", []), float(result.get("total", _clock)), true)
-	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_1.ogg")
+	# The crowd is louder for a better place, and for beating more racers.
+	var cheer := clampi(int(result.get("place", 1)) + 4 - racers, 1, 4)
+	_GUI.play_sfx(self, "res://assets/audio/sfx/KART_Applause_%d.ogg" % cheer)
 
 
 ## The others come in while the cards are up.
@@ -880,33 +972,47 @@ func _wait_for_all() -> void:
 
 
 func _countdown() -> void:
+	_hud_note.text = _RULES.info_text(track_id)
 	for step in range(_RULES.RACE_COUNTDOWN, 0, -1):
-		_hud_note.text = _RULES.info_text(track_id) + "\n" + str(step)
+		_say(str(step), 0.6, _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)])
+		_GUI.play_sfx(self, _AUDIO + "KART_raceStart1.ogg")
 		await get_tree().create_timer(1.0).timeout
 		if not is_inside_tree():
 			return
-	_hud_note.text = "Go!"
-	await get_tree().create_timer(0.6).timeout
-	if is_inside_tree():
-		_hud_note.text = ""
+	_hud_note.text = ""
+	_say("GO!", 0.6, _COUNT_COLORS[0])
+	_GUI.play_sfx(self, _AUDIO + "KART_raceStart2.ogg")
+	_note_left = 1.0
+
+
+## The big words in the middle of the screen.
+func _say(words: String, size: float, ink: Color) -> void:
+	_hud_count.text = words
+	_hud_count.set_meta("ink", ink)
+	_hud_count.set_meta("size", size)
+	_style_at(_hud_count, get_viewport().get_visible_rect().size, 0.0, 0.0, size, 2.0, 0.8)
 
 
 func _build_world() -> void:
 	var curves: Variant = JSON.parse_string(FileAccess.get_file_as_string(_CURVES))
 	var slug := _RULES.model_slug(track_id)
-	var record: Dictionary = {}
 	if curves is Dictionary:
-		record = (curves as Dictionary).get(slug, {})
+		_record = (curves as Dictionary).get(slug, {})
 	var key := "reverse" if _RULES.reversed(track_id) else "forward"
-	for item in record.get(key, []):
+	for item in _record.get(key, []):
 		if item is Array and (item as Array).size() >= 3:
 			var row: Array = item
 			_points.append(Vector3(float(row[0]), float(row[1]), float(row[2])))
-	var packed := load(String(record.get("model", ""))) as PackedScene
+	var packed := load(String(_record.get("model", ""))) as PackedScene
+	var geom: Node3D = null
 	if packed != null:
-		var geom := packed.instantiate()
+		geom = packed.instantiate() as Node3D
 		geom.name = "Track"
 		geom.set_script(_COLLISION)
+		# The skyline moves along with the camera, so it must not be a wall.
+		var skyline := geom.find_child("polySurface8", true, false)
+		if skyline != null:
+			skyline.set_meta("no_solid", true)
 		add_child(geom)
 	# The visible pieces with cutout textures never became solid. The original
 	# track and wall polygons are the floor and the barriers.
@@ -914,39 +1020,41 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	add_child(sun)
-	var fill := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.45, 0.7, 0.95)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.7, 0.7, 0.7)
-	fill.environment = env
-	add_child(fill)
+	_scenery = _SCENERY.new()
+	_scenery.name = "Scenery"
+	add_child(_scenery)
+	_scenery.dress(slug, geom)
+	if not _points.is_empty():
+		var line := _start_marker()
+		_line_at = _measure(_nearest(0, line), line)
 
 
 func _add_track_solids(slug: String) -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_SOLIDS))
 	if not (parsed is Dictionary):
 		return
-	var raw: Array = (parsed as Dictionary).get(slug, [])
-	if raw.size() < 9:
-		return
-	var faces := PackedVector3Array()
-	var cursor := 0
-	while cursor + 2 < raw.size():
-		faces.append(Vector3(float(raw[cursor]), float(raw[cursor + 1]), float(raw[cursor + 2])))
-		cursor += 3
-	var body := StaticBody3D.new()
-	body.name = "TrackSolids"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var collision := CollisionShape3D.new()
-	collision.shape = shape
-	body.add_child(collision)
-	add_child(body)
+	var kinds: Dictionary = (parsed as Dictionary).get(slug, {})
+	for kind: String in kinds:
+		var raw: Array = kinds[kind]
+		var faces := PackedVector3Array()
+		var cursor := 0
+		while cursor + 2 < raw.size():
+			faces.append(Vector3(float(raw[cursor]), float(raw[cursor + 1]), float(raw[cursor + 2])))
+			cursor += 3
+		if faces.size() < 3:
+			continue
+		var body := StaticBody3D.new()
+		body.name = "Solid_" + kind
+		body.collision_layer = 1 if kind == "wall" else 1 | _ROAD_LAYER
+		body.collision_mask = 0
+		body.set_meta("surface", kind)
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(faces)
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		body.add_child(collision)
+		add_child(body)
 
 
 func _build_kart() -> void:
@@ -971,9 +1079,13 @@ func _build_kart() -> void:
 	_kart.floor_max_angle = deg_to_rad(50.0)
 	add_child(_kart)
 	_seat_driver()
+	_motion = _MOTION.new()
+	_motion.name = "Motion"
+	_kart.add_child(_motion)
+	_motion.setup(_kart, int(_GARAGE.dna()[0]), true)
 	_camera = Camera3D.new()
 	_camera.current = true
-	_camera.fov = 52.0
+	_camera.fov = _VIEW
 	_camera.far = 8000.0
 	add_child(_camera)
 
@@ -1046,6 +1158,8 @@ func _place_kart() -> void:
 		_kart.global_position = at + Vector3.UP
 		return
 	_index = _nearest(0, at)
+	_last_at = _measure(_index, at)
+	_progress = _wrap(_last_at - _line_at)
 	var floor_at := _ground(at + Vector3.UP * 30.0)
 	_kart.global_position = floor_at + Vector3.UP * 0.2
 	var ahead := _points[(_index + 8) % _points.size()] - _points[_index]
@@ -1058,14 +1172,29 @@ func _place_kart() -> void:
 	_aim_camera(0.0, true)
 
 
+## startingPlaces is a new order every race. Everyone works it out from who is in the
+## race and which one it is, so they all agree without having to be told.
+func _shuffle_grid() -> void:
+	var race := _RACES.mine()
+	var dice := RandomNumberGenerator.new()
+	if race.is_empty():
+		dice.randomize()
+	else:
+		dice.seed = hash([int(race.get("id", 0)), leg, track_id])
+	_grid = [0, 1, 2, 3]
+	for index: int in range(3, 0, -1):
+		var other := dice.randi_range(0, index)
+		var held := _grid[index]
+		_grid[index] = _grid[other]
+		_grid[other] = held
+
+
 func _grid_start(slot: int = -1) -> Vector3:
 	if slot < 0:
 		slot = _seat_index()
-	var curves: Variant = JSON.parse_string(FileAccess.get_file_as_string(_CURVES))
-	if not (curves is Dictionary):
-		return Vector3.INF
-	var record: Dictionary = (curves as Dictionary).get(_RULES.model_slug(track_id), {})
-	var starts: Array = record.get("starts", [])
+	if slot < _grid.size():
+		slot = _grid[slot]
+	var starts: Array = _record.get("starts", [])
 	if starts.is_empty():
 		return Vector3.INF
 	var pick := clampi(slot, 0, starts.size() - 1)
@@ -1142,9 +1271,7 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 		ToonNet.race_act("box", {"slot": int(pad.get_meta("slot"))})
 		_sync_race()
 		return
-	_gag_roll = _RULES.gag_type(_standing(), randi() % 6)
-	_gag = 0
-	_gag_spin = 2.0
+	_roll_gag(_RULES.gag_type(_standing(), randi() % 6))
 	pad.visible = false
 	pad.set_deferred("monitoring", false)
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
@@ -1152,6 +1279,15 @@ func _take_gag(body: Node, pad: Area3D) -> void:
 			pad.visible = true
 			pad.set_deferred("monitoring", true)
 	)
+
+
+## The box breaks open and the reel starts to turn.
+func _roll_gag(which: int) -> void:
+	_gag_roll = which
+	_gag = 0
+	_gag_spin = 2.0
+	_GUI.play_sfx(self, _AUDIO + "KART_getGag.ogg")
+	_reel.play()
 
 
 func _make_boost(at: Vector3, panda_heading: float) -> void:
@@ -1197,7 +1333,7 @@ func _take_boost(body: Node, pad: Area3D) -> void:
 	if _nose().dot(-pad.global_basis.z) < 0.7:
 		return
 	pad.set_meta("cooling", true)
-	_turbo = 3.0
+	_boost()
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
 		if is_instance_valid(pad):
 			pad.set_meta("cooling", false)
@@ -1205,24 +1341,12 @@ func _take_boost(body: Node, pad: Area3D) -> void:
 
 
 func _start_marker() -> Vector3:
-	var curves: Variant = JSON.parse_string(FileAccess.get_file_as_string(_CURVES))
-	if curves is Dictionary:
-		var record: Dictionary = (curves as Dictionary).get(_RULES.model_slug(track_id), {})
-		var key := "lap_start_rev" if _RULES.reversed(track_id) else "lap_start"
-		var marker: Dictionary = record.get(key, {})
-		var pos: Variant = marker.get("pos", [])
-		if pos is Array and (pos as Array).size() >= 3:
-			var row: Array = pos
-			return Vector3(float(row[0]), float(row[1]), float(row[2]))
-	if not _points.is_empty():
-		return _points[0]
-	return Vector3.ZERO
-
-
-func _mid_marker() -> Vector3:
-	if _points.is_empty():
-		return Vector3.ZERO
-	return _points[_points.size() / 2]
+	var marker: Dictionary = _record.get("lap_start_rev" if _RULES.reversed(track_id) else "lap_start", {})
+	var pos: Variant = marker.get("pos", [])
+	if pos is Array and (pos as Array).size() >= 3:
+		var row: Array = pos
+		return Vector3(float(row[0]), float(row[1]), float(row[2]))
+	return _points[0] if not _points.is_empty() else Vector3.ZERO
 
 
 func _aim_camera(delta: float, snap: bool = false) -> void:
@@ -1233,11 +1357,22 @@ func _aim_camera(delta: float, snap: bool = false) -> void:
 	if forward.length_squared() < 0.0001:
 		return
 	forward = forward.normalized()
+	if not _kart.visible:
+		# Up over the line and round to face the racers who are still coming.
+		forward = -forward
+		var above := _kart.global_position - forward * 33.0 + Vector3.UP * 26.0
+		var turn := 1.0 - exp(-2.0 * delta)
+		_camera.global_position = _camera.global_position.lerp(above, turn)
+		_camera.fov = move_toward(_camera.fov, _VIEW, 22.0 * delta)
+		var facing := Basis.looking_at(forward * 40.0 - Vector3.UP * 9.0, Vector3.UP)
+		_camera.global_basis = Basis(_camera.global_basis.get_rotation_quaternion().slerp(facing.get_rotation_quaternion(), turn))
+		return
 	# DistributedVehicle puts the camera at (0, -33, 16) with pitch -10.
 	# Turbo pulls that arm in to (0, -25, 16) and leaves the height alone.
 	var back := 25.0 if _turbo > 0.0 else 33.0
 	var want := _kart.global_position - forward * back + Vector3.UP * 16.0
 	var look := want + forward * 40.0 - Vector3.UP * (40.0 * tan(deg_to_rad(10.0)))
+	_camera.fov = move_toward(_camera.fov, _TURBO_VIEW if _turbo > 0.0 else _VIEW, 22.0 * delta)
 	if snap:
 		_camera.global_position = want
 	else:
@@ -1279,8 +1414,14 @@ func _build_hud() -> void:
 	_card(_GAG_PANEL, "Panel")
 	_gag_icon = _card(_GAG_BANANA, "Gag")
 	_gag_icon.visible = false
-	_marker = _card(_PANEL, "Marker")
-	_marker.modulate = body
+	_faces = _FACES.new()
+	add_child(_faces)
+	_reel = ToonAudio.effect_player()
+	var ticking := ToonAudio.stream("res://assets/audio/sfx/tick_counter.ogg") as AudioStreamOggVorbis
+	if ticking != null:
+		ticking.loop = true
+	_reel.stream = ticking
+	add_child(_reel)
 	_hud_place = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
 	_hud_place.text = "1"
 	_hud_suffix = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1293,6 +1434,10 @@ func _build_hud() -> void:
 	_hud_wrong.modulate.a = 0.0
 	_hud_note = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
 	_hud_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hud_count = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
+	_hud_photo = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
+	_hud_photo.text = "Photo Finish!"
+	_hud_photo.visible = false
 	for lap in lap_total:
 		_lap_mins.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
 		_lap_secs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
@@ -1367,7 +1512,10 @@ func _map_factor() -> float:
 
 
 func _dna_color(field: int) -> Color:
-	var dna := _GARAGE.dna()
+	return _color_in(_GARAGE.dna(), field)
+
+
+func _color_in(dna: Array, field: int) -> Color:
 	if field < 0 or field >= dna.size():
 		return Color.WHITE
 	var card := _MODEL.item(int(dna[field]))
@@ -1384,8 +1532,6 @@ func _layout_hud() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
-	_hud_root.position = Vector2.ZERO
-	_hud_root.size = view
 	var unit := view.y * 0.5
 	# The line is already in aspect units. Scale it up to pixels and sit it
 	# on the map at (1.1, 0.75).
@@ -1401,13 +1547,14 @@ func _layout_hud() -> void:
 	_GUI.place(_hud_root.get_node("Ring") as Control, view, 1.24, -0.98, 0.75, 0.75)
 	_GUI.place(_hud_root.get_node("Panel") as Control, view, -1.13, -0.5, 0.25, 0.25)
 	_GUI.place(_gag_icon, view, -1.13, -0.5, 0.14, 0.14)
-	_GUI.place(_marker, view, -0.8, 0.93, 0.1875, 0.0938)
 	_style_at(_hud_place, view, -1.2, -0.81, 0.35, 0.4, 0.5)
 	_style_at(_hud_suffix, view, -0.98, -0.8, 0.1, 0.3, 0.16)
 	_style_at(_hud_lap, view, 1.1, 0.45, 0.1, 0.4, 0.16)
 	_style_at(_hud_speed, view, 1.2, -0.905, 0.18, 0.4, 0.24)
 	_style_at(_hud_wrong, view, 1.1, 0.85, 0.1, 0.5, 0.28)
-	_style_at(_hud_note, view, 0.0, 0.15, 0.055, 1.6, 0.7)
+	_style_at(_hud_note, view, 0.0, 0.56, 0.055, 1.9, 0.5)
+	_style_at(_hud_count, view, 0.0, 0.0, float(_hud_count.get_meta("size", 0.6)), 2.0, 0.8)
+	_style_at(_hud_photo, view, 0.0, -0.1, 0.2, 2.2, 0.4)
 	var bar := _bar()
 	_GUI.place(bar, view, 0.0, 0.93, 1.6, 0.01)
 	for lap in lap_total:
@@ -1472,9 +1619,10 @@ func _paint_hud() -> void:
 	var showing := mini(_laps + 1, lap_total)
 	_hud_lap.text = "%d/%d" % [showing, lap_total]
 	var place := _standing()
-	_hud_place.text = str(place)
-	_hud_suffix.text = _place_suffix(place)
-	var shown := clampf(_speed, 0.0, _MAX_SPEED) * 200.0 / _MAX_SPEED
+	_hud_place.text = str(place) if not _photo else ""
+	_hud_suffix.text = _place_suffix(place) if not _photo else ""
+	_hud_photo.visible = _photo
+	var shown := clampf(_speed, 0.0, _MAX_SPEED)
 	_hud_speed.text = str(int(shown / 3.0))
 	var sweep := clampf(shown / 3.0 / 120.0 * 110.0, 0.0, 110.0)
 	if _needle != null:
@@ -1499,19 +1647,69 @@ func _paint_hud() -> void:
 		_lap_mins[lap_index].visible = true
 		_lap_secs[lap_index].visible = true
 		_lap_fracs[lap_index].visible = true
-	if _marker != null and lap_total > 0:
-		var along := 0.0
-		if not _points.is_empty():
-			along = float(_index) / float(_points.size())
-		var lap_t := clampf((float(_laps) + along) / float(lap_total), 0.0, 1.0)
-		var view := get_viewport().get_visible_rect().size
-		if view.y > 2.0:
-			_GUI.place(_marker, view, lerpf(-0.8, 0.8, lap_t), 0.93, 0.1875, 0.0938)
-			if not _points.is_empty():
-				var world := 0.00025 * _map_factor() * 0.25
-				var spot := _points[_index]
-				_GUI.place(_map_spot, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
-				_place_blips(view, world)
+	var view := get_viewport().get_visible_rect().size
+	if view.y > 2.0 and not _points.is_empty():
+		var world := 0.00025 * _map_factor() * 0.25
+		var spot := _points[_index]
+		_GUI.place(_map_spot, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
+		_place_blips(view, world)
+		_place_heads(view)
+
+
+## RaceHeadFrame. Everyone's head goes along the bar on a card in their kart's color.
+## Your own is a little bigger and in front.
+func _place_heads(view: Vector2) -> void:
+	var whole := float(maxi(_points.size() * lap_total, 1))
+	var mine := clampf(_progress / whole, 0.0, 1.0)
+	var me := ToonNet.peer_id()
+	var here: Array[int] = [me]
+	var near := _PHOTO[clampi(_RULES.genre(track_id), 0, 2)] / 1.6
+	var listed: Variant = _RACES.mine().get("racers", [])
+	for item: Variant in listed if listed is Array else []:
+		if not (item is Dictionary):
+			continue
+		var racer: Dictionary = item
+		var peer := int(racer.get("peer", 0))
+		if peer == me or peer == 0:
+			continue
+		here.append(peer)
+		var along := clampf((float(racer.get("along", 0.0)) - float(_points.size())) / whole, 0.0, 1.0)
+		if bool(racer.get("done", false)):
+			along = 1.0
+		elif 1.0 - mine < near.x and 1.0 - along < near.y:
+			_photo = true
+		_place_head(view, peer, along, 0.15, racer.get("style", {}), racer.get("dna", []))
+	var style := ToonRoster.selected_style()
+	_place_head(view, me, mine, 0.1875, style.to_dict() if style != null else {}, _GARAGE.dna())
+	for peer: int in _heads.keys():
+		if not here.has(peer):
+			_heads[peer].queue_free()
+			_heads.erase(peer)
+
+
+func _place_head(view: Vector2, peer: int, along: float, size: float, style: Dictionary, dna: Array) -> void:
+	var card := _heads.get(peer) as Control
+	if card == null:
+		card = _card(_PANEL, "Head%d" % absi(peer))
+		card.modulate = Color.WHITE
+		card.self_modulate = _color_in(dna, 1)
+		card.z_index = 1 if peer != ToonNet.peer_id() else 2
+		var face := TextureRect.new()
+		face.name = "Face"
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.anchor_left = 0.0
+		face.anchor_right = 1.0
+		face.anchor_top = -0.2
+		face.anchor_bottom = 1.16
+		card.add_child(face)
+		_heads[peer] = card
+	var picture := card.get_node("Face") as TextureRect
+	if picture.texture == null:
+		# The friends list keeps its own pictures by number, so these stay clear of them.
+		picture.texture = _faces.face(1000000000 + absi(peer) % 1000000000, style, {})
+	_GUI.place(card, view, lerpf(-0.8, 0.8, along), 0.93, size, size * 0.5)
 
 
 func _send_pose(delta: float) -> void:
@@ -1521,7 +1719,8 @@ func _send_pose(delta: float) -> void:
 	if _pose_left > 0.0:
 		return
 	_pose_left = 0.1
-	var along := float(_laps) * float(maxi(_points.size(), 1)) + float(_index)
+	# One lap is added, so that nobody is ever below zero on the grid.
+	var along := _progress + float(_points.size())
 	var spot := _kart.global_position
 	ToonNet.race_act("pose", {
 		"x": spot.x,
@@ -1596,9 +1795,7 @@ func _apply_loot(race: Dictionary) -> void:
 		if seq <= _loot_seq:
 			continue
 		_loot_seq = seq
-		_gag_roll = int(card.get("gag", _RULES.BANANA))
-		_gag = 0
-		_gag_spin = 2.0
+		_roll_gag(int(card.get("gag", _RULES.BANANA)))
 
 
 func _apply_boxes(race: Dictionary) -> void:
@@ -1686,6 +1883,10 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 		actor.transform.basis = upright.scaled(Vector3.ONE * body_scale)
 		_tuck_driver(actor)
 		actor.pose_synced_loop("sit")
+	var moving := _MOTION.new()
+	moving.name = "Motion"
+	root.add_child(moving)
+	moving.setup(root, int(dna[0]) if not dna.is_empty() else 0, false)
 	var label := Label3D.new()
 	label.text = String(racer.get("name", "Toon"))
 	label.font = _GUI.sign_font()
@@ -1702,7 +1903,7 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 		blip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		blip.stretch_mode = TextureRect.STRETCH_SCALE
 		blip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		blip.modulate = _BLOTS[slot % _BLOTS.size()]
+		blip.modulate = _color_in(dna, 1)
 		_hud_root.add_child(blip)
 		root.set_meta("blip", blip)
 	root.set_meta("flat", -1.0)
@@ -1717,12 +1918,20 @@ func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float
 	if driver != null:
 		driver.pose_synced_loop("sit")
 	_tick_remote_flat(the_show, delta)
-	the_show.set_meta("speed", float(racer.get("speed", 0.0)))
+	var speed := float(racer.get("speed", 0.0))
+	the_show.set_meta("speed", speed)
+	if bool(racer.get("done", false)):
+		# A kart that has finished rolls on for six seconds, then it is gone.
+		var home := float(the_show.get_meta("home", 0.0)) + delta
+		the_show.set_meta("home", home)
+		the_show.visible = home < 6.0
+	var motion := the_show.get_node("Motion") as _MOTION
+	var was := the_show.rotation.y
 	var sliding := float(the_show.get_meta("spin", 0.0))
 	if sliding > 0.0:
 		sliding = maxf(sliding - delta, 0.0)
 		the_show.set_meta("spin", sliding)
-		_turn_model(the_show, sliding)
+		motion.spun = _spun(sliding)
 	var spot := Vector3(float(racer.get("x", 0.0)), float(racer.get("y", 0.0)), float(racer.get("z", 0.0)))
 	var parked := spot.length_squared() < 4.0 and float(racer.get("along", 0.0)) <= 0.0
 	if parked:
@@ -1733,6 +1942,7 @@ func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float
 			# On the grid everyone faces up the road.
 			the_show.rotation.y = deg_to_rad(_yaw)
 			the_show.set_meta("parked", true)
+		motion.tick_other(delta, 0.0, 0.0, Vector3.UP, 0.0)
 		return
 	if not bool(the_show.get_meta("got", false)):
 		the_show.global_position = spot
@@ -1743,13 +1953,21 @@ func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float
 	var weight := 1.0 - exp(-12.0 * delta)
 	the_show.global_position = the_show.global_position.lerp(spot, weight)
 	the_show.rotation.y = lerp_angle(the_show.rotation.y, deg_to_rad(float(racer.get("yaw", 0.0))), weight)
+	var from := the_show.global_position + Vector3.UP * 3.0
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 120.0, _ROAD_LAYER))
+	var up := Vector3.UP
+	var gap := 0.0
+	if not hit.is_empty():
+		up = hit["normal"] if (hit["normal"] as Vector3).y >= 0.0 else -(hit["normal"] as Vector3)
+		gap = maxf(the_show.global_position.y - (hit["position"] as Vector3).y, 0.0)
+	motion.tick_other(delta, speed, rad_to_deg(angle_difference(was, the_show.rotation.y)) / maxf(delta, 0.001), up, gap)
 
 
 func _anvil_remote(peer: int) -> void:
 	var the_show := _remotes.get(peer) as Node3D
 	if the_show == null or float(the_show.get_meta("flat", -1.0)) >= 0.0:
 		return
-	var weight := _prop(_ANVIL, 1.0)
+	var weight := _prop("anvil", 1.0)
 	if weight == null:
 		return
 	weight.position = Vector3(0.0, 50.0, 0.0)
@@ -1766,7 +1984,6 @@ func _tick_remote_flat(the_show: Node3D, delta: float) -> void:
 	flat += delta
 	the_show.set_meta("flat", flat)
 	var weight: Node3D = the_show.get_meta("anvil") as Node3D if the_show.has_meta("anvil") else null
-	var body := the_show.get_node_or_null("Kart") as Node3D
 	if weight != null and is_instance_valid(weight):
 		weight.position.y = lerpf(50.0, 0.6, clampf(flat / 1.0, 0.0, 1.0))
 		if flat >= 1.0:
@@ -1774,12 +1991,8 @@ func _tick_remote_flat(the_show: Node3D, delta: float) -> void:
 		if flat >= 1.2:
 			weight.queue_free()
 			the_show.remove_meta("anvil")
-	if body != null and flat >= 0.92 and flat < 1.7:
-		body.scale = Vector3(1.0, 0.1, 1.0)
-	elif body != null and flat >= 1.7 and flat < 2.0:
-		body.scale = Vector3(1.0, 2.0, 1.0)
-	elif body != null and flat >= 2.0:
-		body.scale = Vector3.ONE
+	(the_show.get_node("Motion") as _MOTION).squash = _pressed(flat)
+	if flat >= 2.0:
 		the_show.set_meta("flat", -1.0)
 
 
@@ -1811,7 +2024,7 @@ func _standing() -> int:
 	var listed: Variant = _RACES.mine().get("racers", [])
 	if not (listed is Array):
 		return 1
-	var mine := float(_laps) * float(maxi(_points.size(), 1)) + float(_index)
+	var mine := _progress + float(_points.size())
 	if _finished:
 		var official := _RACES.my_place()
 		if official > 0:
@@ -1870,7 +2083,8 @@ func _ensure_race_bus() -> void:
 		AudioServer.add_bus()
 		index = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, _RACE_BUS)
-		AudioServer.set_bus_send(index, "Master")
+		# The Options page turns the music down on this bus.
+		AudioServer.set_bus_send(index, "Music")
 	if AudioServer.get_bus_effect_count(index) == 0:
 		var shift := AudioEffectPitchShift.new()
 		shift.pitch_scale = 1.0

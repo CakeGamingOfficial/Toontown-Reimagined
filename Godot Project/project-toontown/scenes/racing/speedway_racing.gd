@@ -15,6 +15,10 @@ const _LAYOUT := "res://assets/racing/speedway.json"
 const _SIGN := preload("res://scenes/racing/tunnel_sign.gd")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 const _APPEAR := "res://assets/racing/audio/KART_Appear.ogg"
+## A parked kart is turned this far from the way its block faces.
+const _SHOW_TURN := 270.0
+## How high the stand holds a parked kart.
+const _SHOW_LIFT := 1.7
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _YES_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
 const _YES_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
@@ -46,8 +50,6 @@ var _no_caption: Label
 var _busy := false
 var _near := false
 var _cancel := false
-var _shown: Node3D
-var _hidden: Node3D
 var _boarding := false
 var _depart := -1.0
 var _race_left := 0.0
@@ -56,6 +58,10 @@ var _told_seat := false
 var _launched := false
 var _field: Dictionary = {}
 var _board_time := 0.0
+## True on the pads where a kart is only parked to show it off.
+var _viewing := false
+## The way the toon faces while it stands next to its block.
+var _stand_heading := 0.0
 var _board_hit: Dictionary = {}
 var _board_kart: Node3D
 var _board_anchor: Node3D
@@ -70,7 +76,7 @@ var _drive := -1.0
 var _drive_from := Vector3.ZERO
 var _iris: ColorRect
 var _toss_from := Vector3.ZERO
-var _toss_yaw := 0.0
+var _toss_turn := Vector3.ZERO
 var _toss_to := Vector3.ZERO
 var _posed := ""
 var _clock_face: TextureRect
@@ -184,11 +190,14 @@ func _offer(hit: Dictionary) -> void:
 
 func _accept(hit: Dictionary) -> void:
 	_layer.visible = false
-	if bool(hit.get("viewing", false)):
-		_park(hit)
-		return
 	if not _GARAGE.has_kart():
 		_say("You need a kart first! Try asking one of the clerks in the Kart Shop.")
+		return
+	if bool(hit.get("viewing", false)):
+		if _block_taken(hit):
+			_say("That parking spot is already taken.")
+			return
+		_wait_out(hit)
 		return
 	var fee := _RULES.entry_fee(int(hit.get("track", 0)), int(hit.get("type", 0)))
 	if _GARAGE.tickets() < fee:
@@ -197,6 +206,20 @@ func _accept(hit: Dictionary) -> void:
 	var pad: Dictionary = hit.get("pad", {})
 	pad["waiting"] = 1
 	_wait_out(hit)
+
+
+## True when another toon already has a kart on this block.
+func _block_taken(hit: Dictionary) -> bool:
+	var rows := _RACES.pads()
+	var index := int(hit.get("pad_index", -1))
+	if index < 0 or index >= rows.size() or not (rows[index] is Dictionary):
+		return false
+	var peers: Array = (rows[index] as Dictionary).get("peers", [])
+	var blocks: Array = (rows[index] as Dictionary).get("blocks", [])
+	for seat in mini(peers.size(), blocks.size()):
+		if int(blocks[seat]) == int(hit.get("block_index", -1)) and int(peers[seat]) != ToonNet.peer_id():
+			return true
+	return false
 
 
 func _decline() -> void:
@@ -281,6 +304,8 @@ func _board_begin(hit: Dictionary) -> void:
 	# setPosHpr adds 180 to the block in the speedway. That turn points the
 	# block's nose into the tunnel. Local -Z of this anchor is that nose.
 	_block_heading = float(hit.get("heading", 0.0)) + 180.0
+	_stand_heading = _block_heading
+	_viewing = bool(hit.get("viewing", false))
 	var at: Vector3 = hit.get("pos", Vector3.ZERO)
 	var host := get_parent()
 	_board_anchor = Node3D.new()
@@ -301,6 +326,13 @@ func _board_begin(hit: Dictionary) -> void:
 	_cam_to = _board_anchor.to_global(Vector3(0.0, 10.0, 23.0))
 	var drop := tan(deg_to_rad(10.0)) * 40.0
 	_cam_look = _board_anchor.to_global(Vector3(0.0, 10.0 - drop, 23.0 - 40.0))
+	if _viewing:
+		_toss_to = at + Vector3.UP * _SHOW_LIFT
+		# DistributedViewingBlock parks the kart side on. cameraPos (23, -10, 7) and
+		# cameraHpr (65, -10, 0) look back at it from the front corner.
+		_block_heading += _SHOW_TURN
+		_cam_to = _board_anchor.to_global(Vector3(23.0, 7.0, 10.0))
+		_cam_look = _board_anchor.to_global(Vector3(23.0 - 0.9063 * 40.0, 7.0 - drop, 10.0 - 0.4226 * 40.0))
 	var view_cam := get_viewport().get_camera_3d()
 	_cam_from = view_cam.global_position if view_cam != null else _cam_to
 	_board_kart = _MODEL.build()
@@ -337,6 +369,9 @@ func _tick_boarding(delta: float) -> void:
 	var race := _RACES.mine()
 	var phase := String(race.get("phase", ""))
 	var movie_done := _board_time >= 7.13
+	if _viewing:
+		_tick_show(delta, movie_done)
+		return
 	if movie_done and _board_kart != null and (phase == "enter" or phase == "run" or _depart >= 0.0):
 		_start_tunnel()
 		_tick_tunnel(delta)
@@ -370,6 +405,17 @@ func _tick_boarding(delta: float) -> void:
 		_begin_depart()
 
 
+## The kart stands on show until the clock runs out or the toon gets out.
+func _tick_show(delta: float, seated: bool) -> void:
+	_board_time += delta
+	if seated:
+		_race_left = maxf(_race_left - delta, 0.0)
+	_paint_clock()
+	_step_movie(delta)
+	if _race_left <= 0.0:
+		_board_exit()
+
+
 func _step_movie(delta: float) -> void:
 	var t := _board_time
 	if t < 0.5:
@@ -383,7 +429,7 @@ func _step_movie(delta: float) -> void:
 		_use_pose("run", delta)
 		return
 	if t < 3.6:
-		_move_toon(_stand_at, _block_heading)
+		_move_toon(_stand_at, _stand_heading)
 		if _posed != "feedPet":
 			_put_in_hand()
 			_play_appear()
@@ -402,7 +448,7 @@ func _step_movie(delta: float) -> void:
 	if t < 4.8:
 		if _board_kart != null and _board_kart.get_parent() != get_parent():
 			_toss_from = _board_kart.global_position
-			_toss_yaw = _board_kart.global_rotation.y
+			_toss_turn = _board_kart.global_rotation
 			_board_kart.reparent(get_parent())
 		var flight := clampf((t - 3.6) / 1.2, 0.0, 1.0)
 		_fly_kart(flight)
@@ -416,13 +462,13 @@ func _step_movie(delta: float) -> void:
 	_settle_kart(1.0)
 	var hop := t - 5.8
 	if hop < 0.43:
-		_move_toon(_stand_at, _block_heading)
+		_move_toon(_stand_at, _stand_heading)
 		return
 	var rise := clampf((hop - 0.43) / 0.9, 0.0, 1.0)
 	var seat := _board_seat.global_position if _board_seat != null else _toss_to
 	var spot := _stand_at.lerp(seat, rise)
 	spot.y += sin(rise * PI) * 2.2
-	_move_toon(spot, _block_heading)
+	_move_toon(spot, rad_to_deg(lerp_angle(deg_to_rad(_stand_heading), deg_to_rad(_block_heading), rise)))
 
 
 func _put_in_hand() -> void:
@@ -449,15 +495,20 @@ func _fly_kart(weight: float) -> void:
 	var spot := _toss_from.lerp(_toss_to, weight)
 	spot.y = _toss_from.y + vel_y * tau + 0.5 * gravity * tau * tau
 	_board_kart.global_position = spot
+	# The hand holds the kart at a slant, and it has to land flat on its wheels.
+	_board_kart.global_rotation = Vector3(
+		lerp_angle(_toss_turn.x, 0.0, weight),
+		lerp_angle(_toss_turn.y, deg_to_rad(_kart_heading()), weight),
+		lerp_angle(_toss_turn.z, 0.0, weight),
+	)
 	_board_kart.scale = Vector3.ONE * 0.1
-	_board_kart.global_rotation.y = lerp_angle(_toss_yaw, deg_to_rad(_kart_heading()), weight)
 
 
 func _settle_kart(weight: float) -> void:
 	if _board_kart == null:
 		return
 	_board_kart.global_position = _toss_to
-	_board_kart.global_rotation.y = deg_to_rad(_kart_heading())
+	_board_kart.global_rotation = Vector3(0.0, deg_to_rad(_kart_heading()), 0.0)
 	_board_kart.scale = _pop_scale(weight)
 
 
@@ -604,6 +655,11 @@ func _launch_board() -> void:
 
 
 func _board_exit() -> void:
+	# exitMovieNode. The toon gets out next to its kart and not on top of it.
+	if _board_anchor != null and is_instance_valid(_board_anchor):
+		var side := _board_anchor.to_global(Vector3(3.0, 0.0, -6.5))
+		side.y = _stand_at.y + 0.2
+		_move_toon(side, _stand_heading - 90.0)
 	_board_stop()
 	_decline()
 
@@ -613,6 +669,7 @@ func _board_stop() -> void:
 		ToonNet.race_act("exit", {})
 		ToonNet.race_act("leave", {})
 	_boarding = false
+	_viewing = false
 	_depart = -1.0
 	_drive = -1.0
 	if _iris != null and is_instance_valid(_iris):
@@ -763,8 +820,8 @@ func _sync_field() -> void:
 func _make_waiter(block: Dictionary, toon_name: String, dna: Array, dressed: Dictionary) -> Node3D:
 	var kart := _MODEL.build(dna)
 	var at: Vector3 = block.get("pos", Vector3.ZERO)
-	kart.position = at + Vector3.UP * 0.2
-	kart.rotation.y = deg_to_rad(float(block.get("heading", 0.0)))
+	kart.position = at + Vector3.UP * _SHOW_LIFT if bool(block.get("viewing", false)) else at + Vector3.UP * 0.2
+	kart.rotation.y = deg_to_rad(float(block.get("heading", 0.0)) + (_SHOW_TURN if bool(block.get("viewing", false)) else 0.0))
 	kart.scale = Vector3.ONE * 1.6
 	add_child(kart)
 	var seat := Node3D.new()
@@ -796,45 +853,6 @@ func _make_waiter(block: Dictionary, toon_name: String, dna: Array, dressed: Dic
 	label.position = Vector3(0.0, 3.2, 0.0)
 	kart.add_child(label)
 	return kart
-
-
-func _park(hit: Dictionary) -> void:
-	if not _GARAGE.has_kart():
-		_say("You need a kart first! Try asking one of the clerks in the Kart Shop.")
-		return
-	_clear_buttons()
-	_clear_show()
-	_shown = _MODEL.build()
-	add_child(_shown)
-	var at: Vector3 = hit.get("pos", Vector3.ZERO)
-	_shown.global_position = at + Vector3.UP * 0.2
-	_shown.rotation.y = deg_to_rad(-float(hit.get("heading", 0.0)))
-	var body := _body()
-	if body != null:
-		for child in body.get_children():
-			if child is ToonActor:
-				_hidden = child
-				_hidden.visible = false
-	_prompt.text = "Parked."
-	_set_yes(false)
-	_no_caption.text = "Exit"
-	_layer.visible = true
-	_layout_prompt()
-	_no.pressed.connect(func() -> void:
-		_clear_show()
-		_no_caption.text = "No"
-		_set_yes(true)
-		_decline()
-	, CONNECT_ONE_SHOT)
-
-
-func _clear_show() -> void:
-	if _shown != null and is_instance_valid(_shown):
-		_shown.queue_free()
-	_shown = null
-	if _hidden != null and is_instance_valid(_hidden):
-		_hidden.visible = true
-	_hidden = null
 
 
 func _read_layout() -> void:
@@ -1046,11 +1064,6 @@ func _layout_prompt() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.y < 2.0:
 		return
-	_prompt_root.position = Vector2.ZERO
-	_prompt_root.size = view
-	var dim := _prompt_root.get_child(0) as Control
-	dim.position = Vector2.ZERO
-	dim.size = view
 	if _clock_face != null and _clock_face.visible:
 		_GUI.place(_clock_face, view, 1.16, -0.73, 0.7417 * 0.3, 0.7292 * 0.3)
 		_GUI.place(_clock, view, 1.16, -0.73, 0.22, 0.16)
