@@ -5,6 +5,7 @@ extends RefCounted
 ## sort of reward there needs a row in _PICTURES too. Call draw from a _draw.
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const BEAN := preload("res://assets/gui/quests/icons/bean.png")
 ## The first row whose words are in the reward wins, so the longer ones come first.
 const _PICTURES: Array[Array] = [
@@ -14,7 +15,6 @@ const _PICTURES: Array[Array] = [
 	["animation frame", preload("res://assets/gui/quests/icons/film.png")],
 	["training", preload("res://assets/gui/quests/icons/pie.png")],
 	["Clothing", preload("res://assets/gui/quests/icons/shirt.png")],
-	["Carry", preload("res://assets/gui/quests/icons/jar.png")],
 	["jellybean", BEAN],
 	["bot ", preload("res://assets/gui/quests/icons/part.png")],
 	["Pouch", preload("res://assets/gui/quests/icons/bag.png")],
@@ -27,6 +27,8 @@ const _TAIL := Color(0.86, 0.38, 0.04)
 
 
 static func picture(prize: String) -> Texture2D:
+	if prize.contains("Carry"):
+		return _JAR.art()
 	for row: Array in _PICTURES:
 		if prize.contains(String(row[0])):
 			return row[1]

@@ -108,11 +108,9 @@ static func board(track_id: int, period: int) -> Array:
 	return _GARAGE.default_board(track_id)
 
 
-## The Grand Prix runs every Monday, and for as long as its holiday is started.
+## The Grand Prix runs every Monday, in its turns on Silly Saturdays, and while its holiday is started.
 static func grand_prix() -> bool:
-	if _HOLIDAYS.running(14) or _HOLIDAYS.running(16):
-		return true
-	return int(Time.get_datetime_dict_from_system().get("weekday", 0)) == 1
+	return _HOLIDAYS.event_on("race")
 
 
 static func wait_left(pad_index: int) -> float:
@@ -580,7 +578,7 @@ func _box(peer: int, slot: int) -> void:
 		loot.pop_front()
 
 
-func _finish(peer: int, total_time: float) -> void:
+func _finish(peer: int, told: float) -> void:
 	var race := _race_with(peer)
 	if race.is_empty():
 		return
@@ -590,6 +588,8 @@ func _finish(peer: int, total_time: float) -> void:
 	# playersFinished. Someone who came in and then left still came in.
 	var home: Array = race["home"]
 	var place := home.size() + 1
+	# exitedRace. Nobody can come in behind another toon with the same time or a better one.
+	var total_time := told if home.is_empty() else maxf(told, float((home.back() as Dictionary)["clock"]) + 0.01)
 	racer["done"] = true
 	racer["place"] = place
 	racer["clock"] = total_time

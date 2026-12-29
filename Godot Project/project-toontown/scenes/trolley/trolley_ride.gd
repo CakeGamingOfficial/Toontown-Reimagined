@@ -4,6 +4,12 @@ extends Node3D
 ## The district deals from MinigamePlayerMatrix, so a solo ride stays on the one-player list.
 
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+## Paid for a perfect game, on top of the score. The toons who rode with a perfect one get
+## the smaller share. The original had no such thing.
+const _PERFECT_BEANS := 5
+const _PERFECT_SHARE := 2
+## Paid to everyone when the whole group did its part.
+const _GROUP_BEANS := 3
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _TASKS := preload("res://scenes/quests/toon_tasks.gd")
 const _RULES_PANEL := preload("res://assets/gui/rules/minigame-rules-panel.png")
@@ -52,6 +58,7 @@ var _rules_body: Label
 var _rules_copy := ""
 var _rules_play: TextureButton
 var _rules_skip: TextureButton
+var _rules_wait: Label
 var _shop: Node
 var _clock: Label
 var _rules_left := 16.0
@@ -126,7 +133,7 @@ func _arm() -> void:
 	_dealt = true
 	_adopt_party()
 	previous_id = int(_choice["id"])
-	var posted := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var posted := ToonNet.trolley_row()
 	if int(posted.get("by", -1)) == ToonNet.self_peer():
 		MagicWords.note_played(previous_id)
 	_show_rules()
@@ -136,7 +143,7 @@ func _arm() -> void:
 
 ## The district published one party. Every client builds seats from that list.
 func _adopt_party() -> void:
-	var state := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var state := ToonNet.trolley_row()
 	var listed: Variant = state.get("party", [])
 	if not (listed is Array) or (listed as Array).is_empty():
 		return
@@ -182,18 +189,19 @@ func _release_seats() -> void:
 
 func _exit_tree() -> void:
 	_release_seats()
+	ToonNet.leave_trolley()
 
 
 func _process(delta: float) -> void:
 	if _rules == null:
 		return
-	var state := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var state := ToonNet.trolley_row()
 	if bool(state.get("skipped", false)):
 		_apply_skip()
 		return
 	var until := int(state.get("rules_until", 0))
 	if until > 0:
-		_rules_left = maxf((float(until) - Time.get_unix_time_from_system() * 1000.0) / 1000.0, 0.0)
+		_rules_left = maxf((float(until) - ToonNet.now() * 1000.0) / 1000.0, 0.0)
 	else:
 		_rules_left -= delta
 	_paint_skip(state)
@@ -316,6 +324,13 @@ func _show_rules() -> void:
 	skip_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rules_skip.add_child(skip_caption)
 	_rules.add_child(_rules_skip)
+	_rules_wait = Label.new()
+	_rules_wait.text = "Waiting for other players to join..."
+	_rules_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rules_wait.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rules_wait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rules_wait.visible = false
+	_rules.add_child(_rules_wait)
 	var view := get_viewport()
 	if not view.size_changed.is_connected(_layout_rules):
 		view.size_changed.connect(_layout_rules)
@@ -331,6 +346,8 @@ func _ask_ready() -> void:
 	_asked_ready = true
 	if _rules_play != null:
 		_rules_play.disabled = true
+	if _rules_wait != null:
+		_rules_wait.visible = true
 	ToonNet.vote_trolley_ready()
 
 
@@ -350,7 +367,7 @@ func _paint_skip(state: Dictionary) -> void:
 	var caption := _rules_skip.get_child(0) as Label
 	if caption == null:
 		return
-	var group := maxi(int(state.get("players", players)), 1)
+	var group := maxi(ToonNet.trolley_left(state).size(), 1)
 	var text := "Skip"
 	if group > 1:
 		var skips := 0
@@ -408,32 +425,44 @@ func _drop_rules() -> void:
 	_rules_copy = ""
 	_rules_play = null
 	_rules_skip = null
+	_rules_wait = null
 	_clock = null
 	if layer != null:
 		layer.queue_free()
 
 
-func _reward(raw: int) -> void:
-	# getScoreMult, then the jellybean holiday. They stack. The cap is 255.
+func _reward(raw: float) -> void:
+	# getScoreMult is rounded first, then the jellybean holiday doubles it. The cap is 255.
 	# Trolley Tracks reports hasScoreMult 0, so its beans skip the safezone scale.
 	var zone := 1.0
 	# Trolley Tracks sets flat_score. Every other game leaves it unset, and
 	# bool() has no constructor for that null.
 	if _game == null or _game.get("flat_score") != true:
 		zone = _multiplier()
-	var paid := clampi(int(round(float(raw) * zone * float(_HOLIDAYS.bean_scale("trolley")))), 0, 255)
+	var flawless := _game != null and bool(_game.get("perfect_run"))
+	var own := flawless and bool(_game.get("perfect_mine"))
+	var extra := 0
+	if flawless:
+		extra = _PERFECT_BEANS if own else _PERFECT_SHARE
+	var together := _GROUP_BEANS if _game != null and bool(_game.get("group_run")) else 0
+	var beans := int(raw * zone + 0.5) + extra + together
+	var paid := clampi(beans * _HOLIDAYS.bean_scale("trolley"), 0, 255)
 	ToonNet.finish_trolley(paid)
 	_TASKS.for_selected().note_trolley(paid)
 	_quiet(self)
 	if _game != null:
 		_game.visible = false
 	# One toon on Trolley Tracks rides into the tunnel's game. The beans are already paid.
-	if follow_id != 0 and players <= 1:
+	if follow_id != 0 and players <= 1 and int(ToonNet.trolley_row().get("track_round", -1)) < 0:
 		_after_shop("again")
 		return
 	var stage: Node = (load("res://scenes/trolley/trolley_purchase.gd") as GDScript).new()
 	stage.set("loadout", ToonLoadout.for_selected())
 	stage.set("reward", paid)
+	if flawless:
+		stage.set("perfect_beans", extra * _HOLIDAYS.bean_scale("trolley"))
+		stage.set("perfect_mine", own)
+	stage.set("group_beans", together * _HOLIDAYS.bean_scale("trolley"))
 	stage.connect("finished", _after_shop)
 	_shop = stage
 	add_child(stage)
@@ -465,15 +494,18 @@ func _after_shop(reason: String) -> void:
 func _start_again() -> void:
 	if not is_inside_tree():
 		return
-	_seal_round()
-	if follow_id != 0:
+	# One toon alone on Trolley Tracks rides on into the tunnel's game.
+	if follow_id != 0 and players <= 1:
 		ToonNet.reserve_trolley(follow_id)
-		follow_id = 0
+		ToonNet.again_trolley()
+	follow_id = 0
 	_choice = _pick()
 	if _choice.is_empty():
 		# A client asked the district. The publish arrives on the trolley channel.
 		_dealt = false
 		return
+	# Toons who went home are not in this round.
+	_adopt_party()
 	previous_id = int(_choice["id"])
 	_show_rules()
 	if _rules_open():
@@ -481,17 +513,6 @@ func _start_again() -> void:
 
 
 ## Play Again has to deal a new game. A round left open answered with the one that just ended.
-func _seal_round() -> void:
-	if not ToonNet.is_authority():
-		return
-	var channel := "trolley:%d" % ToonNet.district_id()
-	var have := ToonNet.latest(channel)
-	if have.is_empty() or not bool(have.get("open", false)):
-		return
-	have["open"] = false
-	ToonNet.publish(channel, have)
-
-
 func _quiet(node: Node) -> void:
 	for child in node.get_children():
 		# The shop stays on this ride. SpeedChat's click lives here, and freeing
@@ -516,10 +537,13 @@ func ride_home() -> String:
 
 
 func _multiplier() -> float:
-	var index := _ZONES.find(hood)
-	if index < 0:
-		index = 0
-	return lerpf(1.0, 1.5, float(index) / float(_ZONES.size() - 1))
+	return lerpf(1.0, 1.5, difficulty())
+
+
+## MinigameGlobals.getDifficulty: 0 in Toontown Central up to 1 in Donald's Dreamland.
+## The original had no trolley in the Funny Farm, so it plays like Dreamland.
+static func difficulty() -> float:
+	return clampf(_ZONES.find(hood) / 5.0, 0.0, 1.0)
 
 
 ## MinigameRulesPanel sits at this aspect2d point. The card is centered on it.
@@ -559,12 +583,13 @@ func _layout_rules() -> void:
 		if float(face.get_height(px)) * float(lines) <= bottom - top:
 			break
 		px -= 1
-	_rules_body.text = wrapped
-	_rules_body.position = Vector2(left, top)
-	_rules_body.size = Vector2(width, maxf(bottom - top, 1.0))
+	# The letters are sized first. A label never gets narrower than the words it holds.
 	_rules_body.clip_text = true
 	ToonGui.style_label(_rules_body, Color(0, 0, 0, 1), px, Color(0, 0, 0, 0), 0)
 	_rules_body.add_theme_constant_override("line_spacing", 0)
+	_rules_body.text = wrapped
+	_rules_body.position = Vector2(left, top)
+	_rules_body.size = Vector2(width, maxf(bottom - top, 1.0))
 	ToonGui.style_label(_clock, Color(0, 0, 0), _rules_px(0.108), Color(0, 0, 0, 0), 0)
 	# The digits sit in the clock face that is already painted on the panel.
 	_place(_clock, origin.x + 0.997, origin.y + 0.05, 0.26, 0.2)
@@ -572,6 +597,9 @@ func _layout_rules() -> void:
 	var caption := _rules_play.get_child(0) as Label
 	if caption != null:
 		ToonGui.style_label(caption, Color(1, 1, 1), _rules_px(0.055), Color(0, 0, 0, 0), 0)
+	if _rules_wait != null:
+		_place(_rules_wait, origin.x, origin.y + 0.4, 2.0, 0.12)
+		ToonGui.style_label(_rules_wait, Color.WHITE, _rules_px(0.075), Color(0.05, 0.12, 0.28), _rules_px(0.018))
 	# White page on the 256x128 card runs to x 217 and starts at y 26.
 	# Skip is inset from that corner so it stays on the page.
 	if _rules_skip != null:
@@ -601,10 +629,10 @@ func _rules_px(aspect_height: float) -> int:
 
 
 func _rules_open() -> bool:
-	var until := int(ToonNet.latest("trolley:%d" % ToonNet.district_id()).get("rules_until", 0))
+	var until := int(ToonNet.trolley_row().get("rules_until", 0))
 	if until <= 0:
 		return true
-	return Time.get_unix_time_from_system() * 1000.0 < float(until)
+	return ToonNet.now() * 1000.0 < float(until)
 
 
 func _play_song(at_play: bool) -> void:
@@ -633,11 +661,11 @@ func _play_song(at_play: bool) -> void:
 
 ## Rules follow the round stamp. Play follows rules_until, so the song starts over together.
 func _music_from(length: float, looping: bool, at_play: bool) -> float:
-	var state := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var state := ToonNet.trolley_row()
 	var origin := int(state.get("rules_until" if at_play else "stamp", 0))
 	var from := 0.0
 	if origin > 0:
-		from = (Time.get_unix_time_from_system() * 1000.0 - float(origin)) / 1000.0
+		from = (ToonNet.now() * 1000.0 - float(origin)) / 1000.0
 	if from <= 0.0 or length <= 0.05:
 		return 0.0
 	if looping:

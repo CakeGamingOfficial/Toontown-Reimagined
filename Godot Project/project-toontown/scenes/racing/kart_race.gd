@@ -765,9 +765,10 @@ func _end(finished: bool, reason: String) -> void:
 			waits += 1
 		if place <= 0:
 			place = _standing()
+		var row := _RACES.my_finish()
+		_clock = float(row.get("clock", _clock))
 		var racers: int = _RACES.entered(_RACES.mine())
 		var qualified := _clock <= _RULES.qualifying(track_id)
-		var row := _RACES.my_finish()
 		result = _GARAGE.finish_race(track_id, race_type, _clock, qualified, place, racers, int(row.get("bonus", 0)))
 		result["place"] = place
 		result["points"] = row.get("points", [])

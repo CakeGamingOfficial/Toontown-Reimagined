@@ -1753,8 +1753,8 @@ func _play_crash() -> void:
 ## tt_m_ara_mat_smoke. Six floor cards, played backwards at 12 fps, scaled to
 ## 0.75 on the up axis. The puff shows 0.25s into the drop and fades over 0.5s.
 func _build_smoke() -> void:
-	var image := Image.new()
-	if image.load("res://assets/toons/mat_smoke_palette.png") != OK:
+	var puffs := load("res://assets/toons/mat_smoke_palette.png") as Texture2D
+	if puffs == null:
 		return
 	var description: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/toons/mat_smoke.json"))
 	if not (description is Dictionary):
@@ -1771,7 +1771,7 @@ func _build_smoke() -> void:
 	_smoke.scale = Vector3(1.0, 1.0, 0.75)
 	_smoke.visible = false
 	_smoke_mat = StandardMaterial3D.new()
-	_smoke_mat.albedo_texture = ImageTexture.create_from_image(image)
+	_smoke_mat.albedo_texture = puffs
 	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_smoke_mat.cull_mode = BaseMaterial3D.CULL_DISABLED

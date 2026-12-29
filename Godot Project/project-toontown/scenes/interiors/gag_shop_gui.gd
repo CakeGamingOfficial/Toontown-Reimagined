@@ -15,7 +15,7 @@ const _FILL := preload("res://scenes/interiors/auto_fill.gd")
 const _FILL_CARD := preload("res://scenes/interiors/auto_fill_card.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _JAR := preload("res://assets/gui/purchase/Jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
@@ -83,6 +83,10 @@ const _RED := Color(0.88, 0.25, 0.25)
 const _GREY := Color(0.55, 0.58, 0.66)
 
 var loadout: ToonLoadout
+## The riders and their two buttons, after a trolley game. It takes Done Shopping's place.
+var riders: Control
+## Keeps the shop open past its two minutes while other riders are still choosing.
+var hold_open := false
 var _remain := _SECONDS
 var _deleting := false
 var _broke := false
@@ -141,7 +145,7 @@ func _process(delta: float) -> void:
 		_ask_left = maxf(_ask_left - delta, 0.0)
 		if _ask_left == 0.0:
 			_ask("")
-	if _remain <= 0.0:
+	if _remain <= 0.0 and not hold_open:
 		_close("timeout")
 
 
@@ -157,6 +161,9 @@ func _input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	if key.keycode != KEY_ESCAPE and key.physical_keycode != KEY_ESCAPE:
+		return
+	# After a trolley game, Escape belongs to that screen unless a name is being typed.
+	if riders != null and not _set_name.has_focus():
 		return
 	get_viewport().set_input_as_handled()
 	# Escape while typing a name only stops the typing.
@@ -194,7 +201,7 @@ func _build() -> void:
 			count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			slot.add_child(count)
 			_counts.append(count)
-	_jar = _image(_JAR)
+	_jar = _image(_JAR.art(1.0, true))
 	_beans = _label()
 	_beans.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_beans.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -224,6 +231,8 @@ func _build() -> void:
 	add_child(_set_name)
 	_save = _shop_button("", _save_loadout)
 	_load = _shop_button("", _load_loadout)
+	if riders != null:
+		add_child(riders)
 	_read_sets()
 	_ask("")
 	_clock = _image(_CLOCK)
@@ -253,13 +262,12 @@ func _label() -> Label:
 ## Everything stands on one 900 by 540 panel, measured for a screen 720 high.
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
-	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.29, -0.70, 1.29, 1.0))
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.29, -0.70 if riders == null else -1.0, 1.29, 1.0))
 	_k = view.y / 720.0
 	_board.position = Vector2.ZERO
 	_board.size = view
 	_home = Vector2((view.x - 900.0 * _k) * 0.5, 62.0 * _k)
-	_put(_jar, Rect2(76.0, 34.0, 118.0, 144.0))
-	_put(_beans, Rect2(76.0, 62.0, 118.0, 144.0))
+	_put(_jar, Rect2(54.0, 30.0, 162.0, 162.0))
 	_put(_set_back, Rect2(34.0, 230.0, 30.0, 34.0))
 	_put(_set_name, Rect2(68.0, 230.0, 134.0, 34.0))
 	_put(_set_next, Rect2(206.0, 230.0, 30.0, 34.0))
@@ -271,6 +279,11 @@ func _layout() -> void:
 	_put(_done, Rect2(664.0, 462.0, 212.0, 56.0))
 	_fill.put(Rect2(_home + Vector2(402.0, 464.0) * _k, Vector2(142.0, 52.0) * _k), _px(22.0))
 	_fill_how.put(Rect2(_home + Vector2(552.0, 470.0) * _k, Vector2(98.0, 42.0) * _k), _px(17.0))
+	if riders != null:
+		_done.visible = false
+		_fill.put(Rect2(_home + Vector2(408.0, 462.0) * _k, Vector2(266.0, 56.0) * _k), _px(26.0))
+		_fill_how.put(Rect2(_home + Vector2(688.0, 466.0) * _k, Vector2(188.0, 48.0) * _k), _px(20.0))
+		riders.call("arrange", _home + Vector2(0.0, 551.0) * _k, _k)
 	_put(_clock, Rect2(786.0, -34.0, 118.0, 118.0))
 	# The face sits a little left of and below the middle of the picture.
 	_put(_time, Rect2(786.0 + 118.0 * (28.5 / 61.0) - 50.0, -34.0 + 118.0 * (33.5 / 61.0) - 32.0, 100.0, 64.0))
@@ -399,8 +412,7 @@ func _paint_slot(track: int, level: int) -> void:
 
 
 func _paint_jar() -> void:
-	_beans.text = str(_BEANS.pouch())
-	ToonGui.style_title(_beans, Color(1.0, 0.93, 0.2), _px(58.0 if _beans.text.length() < 4 else 44.0))
+	_JAR.show(_jar, _beans, _BEANS.pouch(), _BEANS.pouch_limit())
 
 
 ## A set's name can make a message long. It shrinks to stay on the panel.
@@ -425,6 +437,10 @@ func _show_beans() -> void:
 		_status.text = "You have 1 jellybean to spend"
 	else:
 		_status.text = "You have %d jellybeans to spend" % money
+
+
+func note(text: String, seconds: float) -> void:
+	_note(text, seconds)
 
 
 func _note(text: String, seconds: float = 2.0) -> void:

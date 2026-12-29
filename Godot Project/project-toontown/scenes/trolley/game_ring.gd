@@ -15,15 +15,26 @@ const _PAD: Array[Vector2] = [
 	Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1),
 ]
 const _SWIM := 22.5
+const _VEIL_ORDER := 100
 const _SPACING := 67.5
 const _FIRST_Y := 135.0
 const _ENV_LEN := 150.0
+## The color of the sea in the distance. The original's navy blue, brightened to match our water.
+const _FAR := Color(0.08, 0.4, 0.84)
 const _ENV_START := 20.0
 const _FLOOR_Z := -14.4
 const _REACH := 3.075 * 3.075
 const _GROUPS := 16
+## Two toons can't share a spot. Each is a ball this many units across.
+const _ELBOW_ROOM := 3.0
+## Each toon with every ring gets this much more, by how many toons managed it.
+const _PERFECT_BEANS: Array[float] = [0.0, 5.0, 5.0, 10.0, 18.0]
+const _CHEER_INK := Color(1.0, 1.0, 0.5)
 
 var _sea: Node3D
+# The rippling ceiling, and the card that makes everything look underwater.
+var _ceiling: ShaderMaterial
+var _veil: ShaderMaterial
 var _lane: Node3D
 var _groups: Array[Dictionary] = []
 var _fades: Array[Dictionary] = []
@@ -32,15 +43,20 @@ var _color := 0
 var _px := 0.0
 var _pz := 0.0
 var _time := 0.0
-var _passed := 0
 var _finish := -1.0
-var _sign: Label
+var _cheer: Label
+var _swatch: Control
+## Who got their ring, one Dictionary of peer to bool for each group.
+var _reports: Array[Dictionary] = []
+var _judged := 0
+var _team_groups: Array[int] = []
 var _toon_shadow: MeshInstance3D
 
 
 func _init() -> void:
 	title = "Ring Game"
-	duration = float(_GROUPS) * 3.0 + 6.0 + 1.0
+	# The last rings end the game. This only stops a wait that would never end.
+	duration = 65.0
 
 
 func _build() -> void:
@@ -54,34 +70,68 @@ func _build() -> void:
 	# Another -90 lays them away from the camera, back toward us, head toward the rings.
 	_toon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_toon_shadow = _shadow(1.1)
+	# The others are placed first each frame, so they can then be laid out to swim.
+	_remotes.process_priority = -1
 	_camera.fov = 80.0
 	_camera.far = 150.0
 	_aim_camera()
 	_loop_sfx("AV_ambient_water", 0.8)
 	_pick_colors()
-	_sign_up()
+	_dress_screen()
 	show_board("ring")
+	for _index in _GROUPS:
+		_reports.append({})
+
+
+func begin() -> void:
+	super.begin()
+	# This game never showed a timer.
+	_clock_face.visible = false
+	_clock_num.visible = false
+
+
+func _on_view_resized() -> void:
+	super._on_view_resized()
+	_place_screen()
+	_gild_marks()
+
+
+func _process(delta: float) -> void:
+	for other in _remotes.people():
+		other.pose_swimming(false)
+		other.global_rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	super._process(delta)
 
 
 func _play(delta: float) -> void:
 	var move := _stick()
-	_px = clampf(_px + move.x * 10.0 * delta, -10.0, 10.0)
-	_pz = clampf(_pz + move.y * 10.0 * delta, -10.0, 10.0)
+	_px += move.x * 10.0 * delta
+	_pz += move.y * 10.0 * delta
+	_bump_others()
+	_px = clampf(_px, -10.0, 10.0)
+	_pz = clampf(_pz, -10.0, 10.0)
 	_toon.position = _panda(_px, 0.0, _pz)
 	_aim_camera()
 	_time += delta
 	var travel := _time * _SWIM
 	_sea.position = _panda(0.0, -fmod(travel, _ENV_LEN) - _ENV_START, 0.0)
+	# The light and ripples have to move past with the sand.
+	for paint: ShaderMaterial in [_ceiling, _veil]:
+		if paint != null:
+			paint.set_shader_parameter("drift_by", Vector2(0.0, -travel))
 	_lane.position = _panda(0.0, -travel, 0.0)
 	_place_shadow(_toon_shadow, _toon.global_position)
 	for group in _groups:
-		if group["done"]:
+		if int(group["index"]) < _judged:
 			continue
 		_pose_group(group)
-		if float(group["y"]) - travel < 0.0:
+		if not group["done"] and float(group["y"]) - travel < 0.0:
 			_cross(group)
+	while _judged < _GROUPS and _all_reported(_judged):
+		_judge(_judged)
+		_judged += 1
 	_fade_rings(delta)
-	if _passed < _GROUPS or _finish < 0.0:
+	if _finish < 0.0:
 		return
 	_finish -= delta
 	if _finish <= 0.0:
@@ -95,11 +145,11 @@ func _water() -> void:
 		var env := (child as WorldEnvironment).environment
 		if env == null:
 			return
-		env.background_color = Color(0.0, 0.0, 0.6)
+		env.background_color = _FAR
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_DEPTH
-		env.fog_light_color = Color(0.0, 0.0, 0.6)
-		env.fog_depth_begin = 0.1
+		env.fog_light_color = _FAR
+		env.fog_depth_begin = 45.0
 		env.fog_depth_end = 149.0
 		return
 
@@ -115,9 +165,40 @@ func _lay_sea() -> void:
 			_sea.add_child(block)
 			block.position = _panda(column, row, 0.0)
 	preload("res://scenes/liquids/liquids.gd").dress(_sea)
+	_dip()
 	_lane = Node3D.new()
 	_lane.name = "Rings"
 	add_child(_lane)
+
+
+## The same look the playgrounds have underwater: haze, beams, and light dancing on the sand.
+func _dip() -> void:
+	var surface := 0.0
+	for found: Node in _sea.find_children("water", "MeshInstance3D", true, false):
+		var piece := found as MeshInstance3D
+		surface = piece.global_position.y + (piece.global_basis * piece.get_aabb().get_center()).y
+		var shared := piece.get_active_material(0) as ShaderMaterial
+		if shared == null:
+			continue
+		if _ceiling == null:
+			_ceiling = shared.duplicate() as ShaderMaterial
+		piece.set_surface_override_material(0, _ceiling)
+	_veil = ShaderMaterial.new()
+	_veil.shader = preload("res://scenes/liquids/underwater.gdshader")
+	# Rings are drawn after this, so the haze never hides their colors.
+	_veil.render_priority = _VEIL_ORDER
+	_veil.set_shader_parameter("ripples", preload("res://assets/liquids/ripples.png"))
+	_veil.set_shader_parameter("shallow", Color("52bcf2"))
+	_veil.set_shader_parameter("deep", Color("0d58cc"))
+	_veil.set_shader_parameter("glow", Color("effaff"))
+	_veil.set_shader_parameter("surface", surface)
+	_veil.set_shader_parameter("thick", 0.014)
+	var card := MeshInstance3D.new()
+	card.mesh = QuadMesh.new()
+	card.material_override = _veil
+	card.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(card)
 
 
 func _pick_colors() -> void:
@@ -139,9 +220,9 @@ func _pick_colors() -> void:
 	_color = picked[_mine]
 	var count := party_size()
 	if count < 2:
-		instructions = "Try to swim through as many of the %s rings as you can.  Use the arrow keys to swim." % _NAMES[_color]
+		instructions = "Try to swim through as many of the %s rings as you can.  Use the arrow keys to swim.  Swim through all 16 for a Perfect bonus!" % _NAMES[_color]
 	else:
-		instructions = "Try to swim through the %s rings.  Other players will try for the other colored rings.  Use the arrow keys to swim." % _NAMES[_color]
+		instructions = "Try to swim through the %s rings.  Other players will try for the other colored rings.  Use the arrow keys to swim.  Swim through all 16 for a Perfect bonus!" % _NAMES[_color]
 	var hood := int(_RIDE.hood)
 	var pattern: Array = _pattern(hood)
 	var colors: Array[int] = []
@@ -237,6 +318,7 @@ func _make_group(difficulty: int, colors: Array[int], index: int) -> Dictionary:
 			"offset": float(spec["offset"]),
 			"color": _COLORS[colors[ring_index]],
 			"mine": ring_index == _mine,
+			"peer": party_peer(ring_index),
 			"shadow": shadow,
 			"settled": false,
 		})
@@ -440,9 +522,95 @@ func _pose_group(group: Dictionary) -> void:
 		_place_shadow(shadow, pivot.global_position)
 
 
+func _bump_others() -> void:
+	for other in _remotes.people():
+		var gap := Vector2(_px - other.global_position.x, _pz - other.global_position.y)
+		var apart := gap.length()
+		if apart >= _ELBOW_ROOM or apart < 0.01:
+			continue
+		var push := gap / apart * (_ELBOW_ROOM - apart)
+		_px += push.x
+		_pz += push.y
+
+
+func _heard(peer: int, note: Array) -> void:
+	if String(note[0]) == "ring":
+		_reports[int(note[1])][peer] = bool(note[2])
+
+
+func _all_reported(index: int) -> bool:
+	for peer in riders_left():
+		if not _reports[index].has(peer):
+			return false
+	return true
+
+
+## Everyone has swum past this group. The other rings can now show who got theirs,
+## and a group where nobody missed is a bonus for the whole party.
+func _judge(index: int) -> void:
+	var report := _reports[index]
+	var rings: Array = _groups[index]["rings"]
+	var all_hit := party_size() > 1
+	for item in rings:
+		var ring: Dictionary = item
+		var hit := bool(report.get(ring["peer"], false))
+		all_hit = all_hit and hit
+		if not ring["settled"]:
+			_settle(ring, hit)
+			_sfx("ring_get" if hit else "ring_miss", 1.0 if hit else 0.7)
+	if all_hit:
+		_team_groups.append(index)
+		_gild_marks()
+	if index < _GROUPS - 1:
+		if all_hit:
+			_shout("GROUP BONUS", 0.0, 0.4)
+		return
+	_finish = 2.1
+	if score < _GROUPS:
+		return
+	_finish = 3.1
+	_sfx("ring_perfect")
+	_shout("GROUP\nPERFECT!!" if _team_groups.size() == _GROUPS else "PERFECT!", 1.5, 0.5)
+
+
+func _shout(words: String, hold: float, fade: float) -> void:
+	_cheer.text = words
+	_cheer.modulate.a = 1.0
+	_cheer.visible = true
+	var tween := create_tween()
+	tween.tween_interval(0.1 + hold)
+	tween.tween_property(_cheer, "modulate:a", 0.0, fade).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+## A group everyone got turns its mark yellow. The board paints its own green each time it lays out.
+func _gild_marks() -> void:
+	for index in _team_groups:
+		_board._marks[index].add_theme_color_override("font_color", Color(1.0, 1.0, 0.0))
+
+
+func _end() -> void:
+	var perfect := 0
+	for peer: int in _reports[0]:
+		if _swam_perfect(peer):
+			perfect += 1
+	var beans := float(score) + 0.5 * float(_team_groups.size())
+	if score >= _GROUPS:
+		beans += _PERFECT_BEANS[clampi(perfect, 1, 4)]
+	perfect_run = perfect > 0
+	perfect_mine = _swam_perfect(ToonNet.peer_id())
+	payout = maxf(1.0, beans)
+	super._end()
+
+
+func _swam_perfect(peer: int) -> bool:
+	for report in _reports:
+		if not bool(report.get(peer, false)):
+			return false
+	return true
+
+
 func _cross(group: Dictionary) -> void:
 	group["done"] = true
-	_passed += 1
 	var hit := false
 	var rings: Array = group["rings"]
 	for item in rings:
@@ -460,13 +628,8 @@ func _cross(group: Dictionary) -> void:
 			_sfx("ring_miss", 0.7)
 	if _board != null:
 		_board.mark_ring(int(group["index"]), hit)
-	if _passed < _GROUPS:
-		return
-	_finish = 2.0 if score >= _GROUPS else 1.0
-	if score >= _GROUPS:
-		_sfx("ring_perfect")
-		if _board != null:
-			_board.perfect()
+		_gild_marks()
+	tell(["ring", int(group["index"]), hit])
 
 
 func _settle(ring: Dictionary, hit: bool) -> void:
@@ -492,6 +655,7 @@ func _settle(ring: Dictionary, hit: bool) -> void:
 		note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		note.render_priority = _VEIL_ORDER + 2
 		note.visible = false
 		add_child(note)
 		note.global_position = pivot.global_position + Vector3(0.0, 0.0, 1.0)
@@ -566,34 +730,49 @@ func _aim_camera() -> void:
 		_camera.look_at(ahead, Vector3.UP)
 
 
-func _sign_up() -> void:
+## A small ring in the corner keeps this toon's color in view, and the cheers go in the middle.
+func _dress_screen() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	_sign = Label.new()
-	_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sign.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_sign.offset_top = 70
-	_sign.offset_bottom = 130
-	_sign.offset_left = -280
-	_sign.offset_right = 280
-	_sign.add_theme_font_size_override("font_size", 40)
-	_sign.add_theme_constant_override("outline_size", 10)
-	_sign.text = "Swim through the %s rings" % _NAMES[_color]
-	var ink := _COLORS[_color]
-	if ink.get_luminance() < 0.2:
-		ink = Color(0.85, 0.85, 0.85)
-	_sign.add_theme_color_override("font_color", ink)
-	_sign.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.16))
-	layer.add_child(_sign)
+	_swatch = Control.new()
+	_swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_swatch.draw.connect(_draw_swatch)
+	layer.add_child(_swatch)
+	_cheer = Label.new()
+	_cheer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cheer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cheer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cheer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cheer.visible = false
+	layer.add_child(_cheer)
+	_place_screen()
+
+
+func _place_screen() -> void:
+	var box := _aspect_rect(1.19, -0.86, 0.26, 0.26)
+	_swatch.position = box.position
+	_swatch.size = box.size
+	_swatch.queue_redraw()
+	ToonGui.style_sign(_cheer, _CHEER_INK, _font_px(0.25), Color(0, 0, 0, 0), 0)
+
+
+func _draw_swatch() -> void:
+	var hub := _swatch.size * 0.5
+	var radius := _swatch.size.x * 0.4
+	var width := _swatch.size.x * 0.13
+	# The rim keeps the black and white rings visible against any water.
+	_swatch.draw_arc(hub, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.45), width * 1.35, true)
+	_swatch.draw_arc(hub, radius, 0.0, TAU, 48, _COLORS[_color], width, true)
 
 
 func _shadow(size: float) -> MeshInstance3D:
 	var body := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(size, size * 0.72)
+	mesh.size = Vector2(size, size) * 1.6
 	body.mesh = mesh
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0, 0, 0, 0.45)
+	mat.albedo_color = Color(0, 0, 0, 0.5)
+	mat.albedo_texture = preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	body.material_override = mat
@@ -618,6 +797,7 @@ func _paint(root: Node, color: Color) -> void:
 				mat.albedo_texture = (current as StandardMaterial3D).albedo_texture
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.render_priority = _VEIL_ORDER + 1
 			mesh_node.material_override = mat
 		mat.albedo_color = color
 	for child in root.get_children():

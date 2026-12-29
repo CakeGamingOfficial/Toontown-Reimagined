@@ -14,6 +14,7 @@ const YELLOW := Color(1.0, 0.8, 0.15)
 const GREY := Color(0.66, 0.67, 0.74)
 
 const _ICONS := {
+	"fireworks": "<g stroke-linecap='round' stroke-width='5'><path d='M32 25V7M32 25l13-13M32 25h18M32 25l13 13M32 25L19 12M32 25H14M32 25L19 38' stroke='#ff5a78'/><path d='M32 34q-3 12 2 24' fill='none' stroke='#ffc525'/></g><circle cx='32' cy='25' r='6' fill='#ffe04a'/><circle cx='10' cy='47' r='4' fill='#4aa3ff' stroke-width='2.500'/><circle cx='53' cy='49' r='4' fill='#4cc04c' stroke-width='2.500'/>",
 	"audio": "<path d='M8 24h11l15-13v42L19 40H8z' fill='#fff'/><path d='M42 22q8 10 0 20M49 14q14 18 0 36' fill='none' stroke-linecap='round'/>",
 	"controls": "<path d='M18 18h28q12 0 14 18t-7 14q-5-1-10-10H21q-5 9-10 10-9 4-7-14t14-18z' fill='#fff'/><path d='M20 24v12M14 30h12' stroke-linecap='round'/><circle cx='43' cy='26' r='2.4' fill='#ff5a4d'/><circle cx='49' cy='33' r='2.4' fill='#38b54a'/>",
 	"video": "<rect x='6' y='11' width='52' height='34' rx='5' fill='#fff'/><rect x='12' y='17' width='40' height='22' rx='2' fill='#7fd4ff'/><path d='M14 39l11-13 8 8 6-6 12 11z' fill='#4cc04c' stroke-width='2'/><path d='M22 55h20M32 45v10' stroke-linecap='round'/>",

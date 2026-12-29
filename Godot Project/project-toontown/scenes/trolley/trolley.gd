@@ -14,6 +14,11 @@ const BOARD_CAM := 1.5
 const LEAVE_CAM := 3.0
 const RIDE_SCENE := "res://scenes/trolley/trolley_ride.tscn"
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _HOP_UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
+const _HOP_DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
+const _HOP_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
+const _HOP_W := 0.1804 * 20.0 * 0.15
+const _HOP_H := 0.1137 * 11.0 * 0.15
 const AWAY_SFX := "res://assets/audio/sfx/SZ_trolley_away.ogg"
 const BELL_SFX := "res://assets/audio/sfx/SZ_trolley_bell.ogg"
 
@@ -30,7 +35,7 @@ var _key_rest: Array[Transform3D] = []
 var _front_rest: Array[Transform3D] = []
 var _back_rest: Array[Transform3D] = []
 var _clock: Label3D
-var _exit: Button
+var _exit: TextureButton
 var _mode := "enter"
 var _age := 0.0
 var _countdown := COUNTDOWN
@@ -98,8 +103,36 @@ func setup(host: Node) -> bool:
 	return true
 
 
+## Everyone at the station sees the same trolley. The host's clock says when it leaves, and it
+## drives back in empty after that.
+func _follow_clock() -> void:
+	if _departing:
+		return
+	if _place == "":
+		_place = _place_name()
+	var until := ToonNet.trolley_clock(_place)
+	var past := ToonNet.now() * 1000.0 - float(until)
+	_countdown = clampf(-past / 1000.0, 0.0, COUNTDOWN) if until > 0 else COUNTDOWN
+	_clock.visible = until > 0 and past < 0.0
+	if until <= 0 or past >= ToonNet.TROLLEY_LEAVES_MS + ToonNet.TROLLEY_RETURNS_MS:
+		if _mode != "enter":
+			_mode = "wait"
+			_car.position = _rest
+	elif past < 0.0:
+		if _mode != "enter":
+			_mode = "countdown"
+	elif past < ToonNet.TROLLEY_LEAVES_MS:
+		if _mode != "leave":
+			_depart()
+			_age = past / 1000.0
+	elif not _aboard and _mode == "leave":
+		_mode = "enter"
+		_age = (past - ToonNet.TROLLEY_LEAVES_MS) / 1000.0
+		_play(AWAY_SFX)
+
+
 func can_board() -> bool:
-	return _car != null and _board_lock <= 0.0 and not _departing and (_mode == "wait" or _mode == "countdown") and not _aboard and not _seats_full()
+	return _car != null and _board_lock <= 0.0 and (_mode == "wait" or _mode == "countdown") and not _aboard and not _seats_full()
 
 
 ## Trolley.enterBoarding parents the camera to the car and holds it there
@@ -136,12 +169,7 @@ func board(body: CharacterBody3D, actor: Node3D) -> bool:
 	_from = _car.global_transform.affine_inverse() * body.global_position
 	_remember_camera()
 	ToonNet.join_trolley_clock(_place)
-	if _mode != "countdown":
-		_mode = "countdown"
-		_countdown = COUNTDOWN
-		_clock.visible = true
-		_exit.visible = true
-		_paint_clock()
+	_exit.visible = true
 	return true
 
 
@@ -152,6 +180,8 @@ func tick(delta: float) -> void:
 		_board_lock = maxf(_board_lock - delta, 0.0)
 	if _aboard:
 		_cam_blend = minf(_cam_blend + delta / BOARD_CAM, 1.0)
+	_follow_clock()
+	_place_exit_button()
 	if _mode == "enter":
 		_age += delta
 		var t := clampf(_age / ENTER_TIME, 0.0, 1.0)
@@ -161,25 +191,16 @@ func tick(delta: float) -> void:
 			_car.position = _rest
 			_reset_spin()
 	elif _mode == "countdown":
-		var until := ToonNet.trolley_clock(_place)
-		if until > 0:
-			_countdown = maxf((float(until) - Time.get_unix_time_from_system() * 1000.0) / 1000.0, 0.0)
-		else:
-			_countdown = maxf(_countdown - delta, 0.0)
 		_paint_clock()
-		_place_rider(delta)
-		if _countdown <= 0.0 and _aboard and not _exiting:
-			_depart()
 	elif _mode == "leave":
 		_age += delta
 		var t := clampf(_age / EXIT_TIME, 0.0, 1.0)
 		_roll(_ease_in(t), EXIT_TIME, _travel())
+	if _aboard:
 		_place_rider(delta)
-		if t >= 1.0 and not _departing:
-			_departing = true
-			_go_play()
-	elif _aboard:
-		_place_rider(delta)
+	if _mode == "leave" and _age >= EXIT_TIME and _aboard and not _departing:
+		_departing = true
+		_go_play()
 	if _mode == "leave":
 		_leave_blend = clampf(_age / LEAVE_CAM, 0.0, 1.0)
 	_paint_fog()
@@ -197,6 +218,8 @@ func _depart() -> void:
 func _go_play() -> void:
 	var ride := load("res://scenes/trolley/trolley_ride.gd") as GDScript
 	ride.players = _rider_count()
+	# Only Play Again avoids the last game. A new ride can draw any of them.
+	ride.previous_id = 0
 	ride.seat = maxi(_seat, 0)
 	ride.riders = _rider_cards()
 	# Held through the rules screen so every rider copies the same seat row.
@@ -341,7 +364,6 @@ func _place_exit(delta: float) -> void:
 func _get_off() -> void:
 	if not _aboard or _mode != "countdown" or _body == null or _exiting:
 		return
-	_clock.visible = false
 	_exit.visible = false
 	# emptySlot reverses sit-start once the toon is in the seat, then runs off.
 	if _pose == "sit":
@@ -356,8 +378,6 @@ func _drop_off() -> void:
 	_aboard = false
 	_exiting = false
 	_pose = ""
-	_mode = "wait"
-	_clock.visible = false
 	_exit.visible = false
 	if _body != null:
 		_body.global_position = _off_point()
@@ -575,38 +595,42 @@ func _publish_pose() -> void:
 
 
 func _paint_clock() -> void:
-	_clock.text = str(int(ceil(_countdown)))
+	_clock.text = str(int(_countdown))
 
 
+## The red Hop off button from the original trolley, the same one the golf karts have.
 func _build_exit() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "TrolleyExit"
 	layer.layer = 30
 	add_child(layer)
-	_exit = Button.new()
-	_exit.text = "Hop off"
-	_exit.visible = false
+	_exit = TextureButton.new()
+	_exit.texture_normal = _HOP_UP
+	_exit.texture_pressed = _HOP_DN
+	_exit.texture_hover = _HOP_OVER
+	_exit.ignore_texture_size = true
+	_exit.stretch_mode = TextureButton.STRETCH_SCALE
 	_exit.focus_mode = Control.FOCUS_NONE
+	_exit.visible = false
+	_exit.self_modulate = Color(1.0, 0.0, 0.0)
 	_exit.pressed.connect(_get_off)
-	_exit.add_theme_font_override("font", ToonGui.sign_font())
-	_exit.add_theme_font_size_override("font_size", 36)
-	_exit.add_theme_color_override("font_color", Color(1.0, 1.0, 0.65))
-	_exit.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.85))
-	_exit.add_theme_color_override("font_pressed_color", Color(1.0, 0.9, 0.45))
-	var normal := _hop_box(Color(0.92, 0.08, 0.08))
-	var hover := _hop_box(Color(1.0, 0.22, 0.16))
-	var pressed := _hop_box(Color(0.7, 0.04, 0.04))
-	_exit.add_theme_stylebox_override("normal", normal)
-	_exit.add_theme_stylebox_override("hover", hover)
-	_exit.add_theme_stylebox_override("pressed", pressed)
-	_exit.add_theme_stylebox_override("focus", normal)
 	ToonGui.button_sounds(_exit)
+	var caption := Label.new()
+	caption.text = "Hop off"
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_exit.add_child(caption)
 	layer.add_child(_exit)
-	_exit.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_exit.offset_left = -130.0
-	_exit.offset_right = 130.0
-	_exit.offset_top = 18.0
-	_exit.offset_bottom = 86.0
+
+
+func _place_exit_button() -> void:
+	if not _exit.visible:
+		return
+	var view := get_viewport().get_visible_rect().size
+	ToonGui.place(_exit, view, 0.0, 0.8, _HOP_W, _HOP_H)
+	ToonGui.style_label(_exit.get_child(0) as Label, Color(1.0, 1.0, 0.65), maxi(roundi(0.06 * view.y), 8), Color(0, 0, 0, 0), 0)
 
 
 func _collect(root: Node, node_name: String, into: Array[Node3D], rests: Array[Transform3D]) -> void:
@@ -659,17 +683,6 @@ func _paint_fog() -> void:
 	elif _mode == "leave":
 		amount = clampf((traveled - start) / span, 0.0, 1.0)
 	_fog.color.a = amount
-
-
-func _hop_box(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(22)
-	box.content_margin_left = 18
-	box.content_margin_right = 18
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	return box
 
 
 func _ease_in_out(t: float) -> float:

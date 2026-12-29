@@ -37,6 +37,7 @@ const _TABLES: Array = [
 	[[1, 2, 2, 3, 3, 4], [1, 1, 2, 3, 4, 4], [1, 1, 2, 3, 4, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]],
 ]
 const _SUITS: PackedStringArray = ["f", "tm", "pp", "dt"]
+const _PERFECT := preload("res://scenes/trolley/perfect_sign.gd")
 const _SHADOW_TEX := preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
 
 var _forest: Node3D
@@ -68,7 +69,6 @@ var _closing := false
 var _hold_end := 0.0
 var _team_fruit := 0
 var _counted: Dictionary = {}
-var _payout := 1
 var _heading := 180.0
 var _rest_heading := 180.0
 var _turn_from := 180.0
@@ -84,7 +84,12 @@ var _walks: Array[Dictionary] = []
 var _cogs: Array[Node3D] = []
 var _cog_free: Array[float] = []
 var _gone: Dictionary = {}
-var _perfect: Label
+var _told_done := false
+## Riders whose screens have seen every drop land.
+var _done: Dictionary = {}
+## Everyone's score card and catches, in seat order.
+var _cards: Array[MinigameBoard] = []
+var _caught: Array[int] = []
 
 
 func _init() -> void:
@@ -99,8 +104,8 @@ func _build() -> void:
 	if not _FRUIT.has(hood):
 		hood = 2000
 	_fruit = String(_FRUIT[hood])
-	_difficulty = float(_RIDE._ZONES.find(hood)) / float(_RIDE._ZONES.size() - 1)
-	instructions = "Catch as many %s as you can. Watch out for the Cogs, and try not to 'catch' any anvils!" % _PLURAL[_fruit]
+	_difficulty = _RIDE.difficulty()
+	instructions = "Catch as many %s as you can. Watch out for the Cogs, and try not to 'catch' any anvils! Catch every single one for a Perfect bonus!" % _PLURAL[_fruit]
 	_constants()
 	var house := "res://assets/minigames/treehouse.glb"
 	if _players >= 4 and ResourceLoader.exists("res://assets/minigames/treehouse_4players.glb"):
@@ -108,27 +113,58 @@ func _build() -> void:
 	elif _players == 3 and ResourceLoader.exists("res://assets/minigames/treehouse_3players.glb"):
 		house = "res://assets/minigames/treehouse_3players.glb"
 	_forest = _show(house)
+	_calm_stream()
 	_schedule()
 	_ready_cogs()
 	_px = lineup_x(4.0)
 	_py = 0.0
-	var toon := _make_toon(_panda(_px, _py, 0.0))
+	_make_toon(_panda(_px, _py, 0.0))
 	_show_heading()
 	_aim_camera()
 	_fill_screen()
 	get_viewport().size_changed.connect(_fill_screen)
 	show_board("avatar")
-	_perfect = Label.new()
-	_perfect.text = "PERFECT!"
-	_perfect.visible = false
-	_perfect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_perfect.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_perfect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.get_parent().add_child(_perfect)
+	_make_cards()
+
+
+func begin() -> void:
+	super.begin()
+	for index in _cards.size():
+		_cards[index].visible = true
+		_cards[index].prime(_caught[index])
+		_cards[index].relayout()
+
+
+func _on_view_resized() -> void:
+	super._on_view_resized()
+	for card in _cards:
+		card.relayout()
+
+
+## Everyone's score card, right to left from the clock.
+func _make_cards() -> void:
+	for index in party_size():
+		var card := _board
+		if index != party_index():
+			card = MinigameBoard.new()
+			var rider: Dictionary = _RIDE.riders[index]
+			var look: Variant = rider.get("style", {})
+			if look is Dictionary and not (look as Dictionary).is_empty():
+				card.who = ToonStyle.from_dict(look)
+			card.who_name = party_name(index)
+			var state := ToonNet.latest("toon:%d" % party_peer(index))
+			card.who_laff = Vector2i(int(state.get("hp", 15)), int(state.get("max_hp", 15)))
+			_board.get_parent().add_child(card)
+			card.visible = false
+			card.open("avatar")
+		card.move_to(Vector2(0.75 - 0.4 * float(party_size() - 1 - index), 0.85))
+		_cards.append(card)
+		_caught.append(0)
 
 
 func _process(delta: float) -> void:
 	_place_tags()
+	_read_notes()
 	if not playing or _over:
 		return
 	if _left > 0.0:
@@ -144,25 +180,22 @@ func _process(delta: float) -> void:
 	_note_rider(delta)
 	if _over or not is_inside_tree():
 		return
-	if _board != null:
-		_board.sync(score)
+	for index in _cards.size():
+		_cards[index].sync(_caught[index])
 
 
 func _play(delta: float) -> void:
 	_elapsed += delta
-	_sync_fruit()
 	if _closing:
 		_hold_end -= delta
-		_animate_perfect()
 		if _hold_end <= 0.0:
-			score = _payout
 			_end()
 		return
 	_move_toon(delta)
 	_move_cogs(delta)
 	_move_drops()
 	if _drops_finished():
-		_begin_ending()
+		_finish_round()
 
 
 func _constants() -> void:
@@ -435,11 +468,14 @@ func _bump_cog() -> void:
 		var pos := _from_panda(cog.position)
 		if Vector2(pos.x, pos.y).distance_to(Vector2(_px, _py)) < 1.7:
 			_knock("slip-backward")
-			_sfx("MG_cannon_hit_dirt")
 			return
 
 
+## Someone already on the ground cannot be knocked over again.
 func _knock(anim: String) -> void:
+	if _down > 0.0:
+		return
+	_sfx("MG_cannon_hit_dirt")
 	_down = 1.0
 	_fall = anim
 	_fell = false
@@ -479,8 +515,7 @@ func _move_drops() -> void:
 			continue
 		var id := int(drop["id"])
 		if _gone.has(id):
-			_count_fruit(drop)
-			_remove_drop(drop, false)
+			_remove_drop(drop)
 			continue
 		if _elapsed < float(drop["t"]):
 			continue
@@ -496,7 +531,7 @@ func _move_drops() -> void:
 			if fall_t >= onscreen:
 				if String(drop["kind"]) == "anvil":
 					_sfx("AA_drop_anvil_miss", 0.45)
-				_remove_drop(drop, false)
+				_remove_drop(drop)
 				continue
 		var lift := drop["lift"] as Node3D
 		if lift != null:
@@ -531,28 +566,36 @@ func _catch(drop: Dictionary, height: float) -> bool:
 	return Vector2(float(drop["x"]) - _px, float(drop["y"]) - _py).length() < reach
 
 
+## The thing leaves this screen at once. Whose catch it was is settled in _heard.
 func _take(drop: Dictionary) -> void:
 	var id := int(drop["id"])
 	_gone[id] = true
-	if party_size() > 1:
-		ToonNet.note_minigame("take", id)
 	if String(drop["kind"]) == "anvil":
 		_knock("slip-forward")
-		_sfx("MG_cannon_hit_dirt")
 		_sfx("AA_drop_anvil_miss")
 	else:
-		_count_fruit(drop)
-		score += 1
 		_sfx("SZ_DD_treasure")
-	_remove_drop(drop, false)
+	_remove_drop(drop)
+	tell(["catch", id])
 
 
-func _count_fruit(drop: Dictionary) -> void:
-	var id := int(drop["id"])
-	if _counted.has(id) or String(drop["kind"]) == "anvil":
+func _heard(peer: int, note: Array) -> void:
+	if String(note[0]) == "done":
+		_done[peer] = true
+		return
+	var id := int(note[1])
+	# Two toons can reach the same fruit. The first one heard has it on every screen.
+	if _counted.has(id) or id < 0 or id >= _drops.size():
 		return
 	_counted[id] = true
+	_gone[id] = true
+	if String(_drops[id]["kind"]) == "anvil":
+		return
 	_team_fruit += 1
+	for index in party_size():
+		if party_peer(index) == peer:
+			_caught[index] += 1
+	score = _caught[party_index()]
 
 
 func _birth(drop: Dictionary) -> void:
@@ -640,7 +683,7 @@ func _fruit_tint(kind: String) -> Color:
 			return Color(0.85, 0.2, 0.15)
 
 
-func _remove_drop(drop: Dictionary, _caught: bool) -> void:
+func _remove_drop(drop: Dictionary) -> void:
 	drop["done"] = true
 	var node := drop["node"] as Node3D
 	if node != null and is_instance_valid(node):
@@ -659,22 +702,31 @@ func _drops_finished() -> bool:
 	return true
 
 
+## A catch on another screen can still be on its way here, so everyone reports in first.
+func _finish_round() -> void:
+	if not _told_done:
+		_told_done = true
+		tell(["done"])
+	for peer in riders_left():
+		if not _done.has(peer):
+			return
+	_begin_ending()
+
+
 func _begin_ending() -> void:
 	_closing = true
 	_clock_hidden = true
 	if _clock_face != null:
 		_clock_face.visible = false
 		_clock_num.visible = false
-	var perfect := _team_fruit >= _num_fruits and _num_fruits > 0
-	_payout = maxi(1, int(float(score) / 2.0))
-	if perfect:
-		_payout += _bankers(float(_num_fruits) / 4.0)
-		_perfect.visible = true
-		_layout_perfect()
+	payout = float(maxi(1, int(float(score) / 2.0)))
+	_hold_end = 1.0
+	if _team_fruit >= _num_fruits and _num_fruits > 0:
+		perfect_run = true
+		payout += float(_bankers(float(_num_fruits) / 4.0))
+		_hold_end = _PERFECT.LENGTH
+		_PERFECT.raise(self, "PERFECT!")
 		_sfx("ring_perfect")
-		_hold_end = 3.5
-	else:
-		_hold_end = 1.0
 
 
 func _bankers(value: float) -> int:
@@ -687,51 +739,6 @@ func _bankers(value: float) -> int:
 	if down % 2 == 0:
 		return down
 	return down + 1
-
-
-func _animate_perfect() -> void:
-	if _perfect == null or not _perfect.visible:
-		return
-	var shown := 3.5 - _hold_end
-	var amount := 1.0
-	var alpha := 1.0
-	if shown < 0.5:
-		var u := clampf(shown / 0.5, 0.0, 1.0)
-		amount = u
-		alpha = u
-	elif shown < 2.5:
-		amount = 1.0
-	elif shown < 3.0:
-		var u := clampf((shown - 2.5) / 0.5, 0.0, 1.0)
-		amount = lerpf(1.0, 1.35, u)
-		alpha = 1.0 - u
-	else:
-		alpha = 0.0
-	_perfect.pivot_offset = _perfect.size * 0.5
-	_perfect.scale = Vector2.ONE * amount
-	_perfect.modulate = Color(1, 1, 1, alpha)
-
-
-func _layout_perfect() -> void:
-	if _perfect == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	_perfect.position = Vector2(view.x * 0.5 - 180.0, view.y * 0.38)
-	_perfect.size = Vector2(360.0, 80.0)
-	ToonGui.style_sign(_perfect, Color(1.0, 0.1, 0.1), maxi(int(view.y * 0.08), 28), Color(0, 0, 0, 0), 0)
-
-
-func _sync_fruit() -> void:
-	if party_size() <= 1:
-		return
-	var raw: Variant = ToonNet.minigame_state().get("taken", [])
-	if not (raw is Array):
-		return
-	for item in raw:
-		var id := int(item)
-		_gone[id] = true
-		if id >= 0 and id < _drops.size():
-			_count_fruit(_drops[id])
 
 
 func _grid(column: int, row: int) -> Vector2:
@@ -764,3 +771,20 @@ func _aim_camera() -> void:
 
 func _from_panda(point: Vector3) -> Vector3:
 	return Vector3(point.x, -point.z, point.y)
+
+
+## The stream is only an inch or two deep, so shore foam would cover all of it. Its
+## ripples are smaller too.
+func _calm_stream() -> void:
+	if _forest == null:
+		return
+	for found: Node in _forest.find_children("water_level", "MeshInstance3D", true, false):
+		var piece := found as MeshInstance3D
+		var shared := piece.get_active_material(0) as ShaderMaterial
+		if shared == null:
+			continue
+		var paint := shared.duplicate() as ShaderMaterial
+		paint.set_shader_parameter("surf", 0.12)
+		paint.set_shader_parameter("fathom", 0.9)
+		paint.set_shader_parameter("span", 13.0)
+		piece.set_surface_override_material(0, paint)

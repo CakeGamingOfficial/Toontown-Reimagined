@@ -88,7 +88,7 @@ var _my_shadow: Node3D
 var _air_shadow: Node3D
 
 var _pies: Array[Dictionary] = []
-var _since_pie := 10.0
+var _since_pie := 0.0
 var _key_down := true
 
 var _throws := 0
@@ -96,7 +96,7 @@ var _throw_word := 0
 var _hits := 0
 var _hit_word := 0
 var _told := -1
-var _heard: Array[Dictionary] = []
+var _rider_news: Array[Dictionary] = []
 var _inbox: Array[int] = []
 var _was_leading := false
 var _lead_seen := false
@@ -112,7 +112,7 @@ var _result: Label
 
 func _init() -> void:
 	title = "Cog Thief"
-	instructions = "Keep the Cogs from stealing our gag barrels! Press the Ctrl key to throw a pie. Use the arrow keys to move. Tip: you can move diagonally."
+	instructions = "Keep the Cogs from stealing our gag barrels! Press the Ctrl key to throw a pie. Use the arrow keys to move. Tip: you can move diagonally. Lose no barrels for a Perfect bonus!"
 	duration = _LENGTH
 
 
@@ -146,13 +146,13 @@ func _build() -> void:
 	add_child(_air_shadow)
 	_air_shadow.visible = false
 	for _rider in party_size():
-		_heard.append({"throws": 0, "hits": 0, "down": false})
+		_rider_news.append({"throws": 0, "hits": 0, "down": false})
 	_camera.fov = 40.2
 	_fly_in(0.0)
 	_fill_screen()
 	get_viewport().size_changed.connect(_fill_screen)
 	_make_result()
-	score = 3
+	score = _shown(3)
 	show_board("jar")
 	var net := ToonNet.live()
 	if net != null and party_size() > 1:
@@ -200,7 +200,7 @@ func _play(delta: float) -> void:
 	_fly_pies(delta)
 	_check_tackle()
 	_tell()
-	score = _beans(_LENGTH - duration)
+	score = _shown(_beans(_LENGTH - duration))
 
 
 ## The minute ran out.
@@ -214,6 +214,11 @@ func _end() -> void:
 
 func _beans(lived: float) -> int:
 	return int(17.0 * clampf(lived / _LENGTH, 0.0, 1.0) + 3.0 + 0.5)
+
+
+## The jar already counts in the playground's bonus. The beans get it later, from the ride.
+func _shown(beans: int) -> int:
+	return int(lerpf(1.0, 1.5, _RIDE.difficulty()) * float(beans) + 0.5)
 
 
 func _count_stolen() -> int:
@@ -364,11 +369,14 @@ func _spoken_for(tank: int) -> bool:
 	return false
 
 
-## Any Cog that walks into a barrel takes it, whatever it came for.
+## Any Cog that walks into a barrel takes it, whatever it came for. One that was after a barrel
+## when it was stolen still follows it out to the edge, and comes back in from its corner.
 func _reach_for_tank(index: int) -> void:
 	var thief := _thieves[index]
 	for tank in _tanks.size():
-		if not _on_ground(tank) or thief.at.distance_to(_tank_at[tank]) > _GRAB_REACH:
+		if _holder(tank) >= 0 or thief.at.distance_to(_tank_at[tank]) > _GRAB_REACH:
+			continue
+		if _stolen[tank] and (thief.goal != _BARREL or thief.goal_id != tank):
 			continue
 		thief.tank = tank
 		var best := 0
@@ -376,10 +384,6 @@ func _reach_for_tank(index: int) -> void:
 			if thief.at.distance_to(_EXITS[way]) < thief.at.distance_to(_EXITS[best]):
 				best = way
 		_set_goal(index, _RUN, best)
-		# Whoever else wanted that barrel looks for something better to do.
-		for other in _thieves.size():
-			if other != index and _thieves[other].goal == _BARREL and _thieves[other].goal_id == tank:
-				_choose(other)
 		return
 
 
@@ -387,6 +391,7 @@ func _carry_off(index: int) -> void:
 	var thief := _thieves[index]
 	var tank := thief.tank
 	_stolen[tank] = true
+	_tank_at[tank] = _EXITS[thief.goal_id]
 	thief.tank = -1
 	thief.at = thief.home
 	thief.wait = _AFTER_THEFT
@@ -405,7 +410,7 @@ func _walk(index: int, delta: float) -> void:
 	var before := thief.at
 	match thief.goal:
 		_BARREL:
-			_step_to(thief, _tank_at[thief.goal_id], delta)
+			_go_for_tank(thief, delta)
 		_RUN:
 			_step_to(thief, _EXITS[thief.goal_id], delta)
 		_TOON:
@@ -422,6 +427,19 @@ func _walk(index: int, delta: float) -> void:
 		thief.node._march(delta)
 	else:
 		thief.node._idle(delta)
+
+
+## A carried barrel's place is counted from the Cog that has it, so in the original everyone else
+## who wanted it gathers by the middle of the stage, watching it go.
+func _go_for_tank(thief: Thief, delta: float) -> void:
+	var holder := _holder(thief.goal_id)
+	if holder < 0:
+		_step_to(thief, _tank_at[thief.goal_id], delta)
+		return
+	_step_to(thief, Vector2(0.0, -1.0), delta)
+	var gap := _thieves[holder].at - thief.at
+	if gap.length() > 0.001:
+		thief.way = gap.normalized()
 
 
 func _step_to(thief: Thief, goal: Vector2, delta: float) -> void:
@@ -491,7 +509,7 @@ func _rider_at(rider: int) -> Vector2:
 func _rider_down(rider: int) -> bool:
 	if rider == party_index():
 		return _air >= 0.0
-	return rider < _heard.size() and bool(_heard[rider]["down"])
+	return rider < _rider_news.size() and bool(_rider_news[rider]["down"])
 
 
 # --- hits -----------------------------------------------------------------
@@ -696,7 +714,7 @@ func _send_tank(tank: int) -> void:
 
 ## Every message is kept as it lands. Several can arrive inside one frame.
 func _on_news(channel: String) -> void:
-	if party_index() == 0 or channel != "mgplay:%d" % ToonNet.district_id():
+	if party_index() == 0 or channel != ToonNet.minigame_channel():
 		return
 	var word := int(ToonNet.minigame_state().get("line", 0))
 	if word != 0 and (_inbox.is_empty() or _inbox[-1] != word):
@@ -769,7 +787,7 @@ func _hear_riders() -> void:
 		if rider == party_index() or not (raw as Dictionary).has(key):
 			continue
 		var word := int((raw as Dictionary)[key])
-		var known := _heard[rider]
+		var known := _rider_news[rider]
 		known["down"] = (word >> 49) & 1 == 1
 		if word & 15 != int(known["throws"]):
 			known["throws"] = word & 15
@@ -794,7 +812,11 @@ func _finish(stolen: int, total: int) -> void:
 	_result_age = 0.0
 	_hold_clock = true
 	duration = maxf(duration, 0.001)
-	score = total
+	_clock_face.visible = false
+	_clock_num.visible = false
+	score = _shown(total)
+	payout = float(total)
+	perfect_run = stolen == 0
 	for thief in _thieves:
 		thief.tank = -1
 		thief.node.visible = false

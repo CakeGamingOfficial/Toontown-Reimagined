@@ -11,20 +11,20 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "speedchat", "position", "metrics", "interface", "run", "camera"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN]
 
-const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera"]
+const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
 const PAD_LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
 ]
 const PAD_DEFAULTS: Array[int] = [
 	int(JOY_BUTTON_DPAD_UP), int(JOY_BUTTON_DPAD_DOWN), int(JOY_BUTTON_DPAD_LEFT), int(JOY_BUTTON_DPAD_RIGHT),
 	int(JOY_BUTTON_A), _AXIS + int(JOY_AXIS_TRIGGER_LEFT), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER),
-	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), int(JOY_BUTTON_BACK),
+	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), int(JOY_BUTTON_BACK), -1, -1,
 ]
 
 const _DEAD := 0.22
@@ -238,7 +238,7 @@ static func matches(event: InputEvent, action: String) -> bool:
 
 static func label(action: String) -> String:
 	_ensure()
-	return OS.get_keycode_string(_code(action))
+	return OS.get_keycode_string(_code(action)).replace("Page", "Page ")
 
 
 static func pad_label(action: String) -> String:
@@ -376,6 +376,9 @@ static func _ensure() -> void:
 				break
 	if not config.has_section_key("pad", "camera") and not _only("camera", _pad, PAD_ACTIONS):
 		_pad["camera"] = -1
+	for tilt: String in ["look_up", "look_down"]:
+		if not config.has_section_key("keys", tilt) and not _only(tilt, _keys, ACTIONS):
+			_keys[tilt] = KEY_NONE
 
 
 static func _only(action: String, binds: Dictionary, actions: PackedStringArray) -> bool:

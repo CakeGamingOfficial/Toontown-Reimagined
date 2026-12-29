@@ -12,6 +12,7 @@ extends Node3D
 const MUSIC_PATH := "res://assets/neighborhoods/toontown_central/audio/TC_SZ.mp3"
 const MUSIC_VOLUME := 0.8
 const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 
 var _billboards: Array[Dictionary] = []
 var _view := preload("res://scenes/streets/street_view.gd").new()
@@ -201,6 +202,9 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_process_billboards(camera)
+	# Decorations bring trees of their own that turn to face the camera.
+	if _DRESSING.follow(self):
+		_ready_billboards()
 
 
 func _open_view() -> void:
@@ -234,6 +238,7 @@ func _view_camera() -> Camera3D:
 
 
 func _ready_billboards() -> void:
+	_billboards.clear()
 	_collect_billboards(self)
 
 

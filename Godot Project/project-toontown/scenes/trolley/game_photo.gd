@@ -3,7 +3,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## Photo Fun, from DistributedPhotoGame, PhotoGameBase, and PhotoGameGlobals.
 ## The playground is the one the trolley was boarded in. Five assignments ask
 ## for one subject in one pose. The mouse aims the viewfinder, the arrows and
-## the screen edges turn the tripod, Ctrl zooms, and a click spends one film.
+## the screen edges turn the tripod, letting go of Ctrl zooms, and a click spends one film.
 
 const _FINDER_PATH := "res://assets/minigames/photo/viewfinder_card.png"
 const _FRAME_PATH := "res://assets/minigames/photo/pictureframe.png"
@@ -12,64 +12,18 @@ const _PALETTE_PATH := "res://assets/minigames/photo/palette.png"
 const _SKY := preload("res://scenes/sky/toontown_sky.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _ASSIGNMENTS := 5
-const _OUT_FOV := 55.0
-const _ZOOM_FOV := 22.0
+## The row of cards is laid out for a 4:3 window and stays that size on a wider one,
+## or the last card would cover the score.
+const _WIDE := 4.0 / 3.0
+## 52 and 20.8 degrees across a 4:3 window, as angles from top to bottom.
+const _OUT_FOV := 40.18
+const _ZOOM_FOV := 15.68
 const _ZOOM_TIME := 0.5
 const _FINDER_W := 1.337868 * 0.55
 const _FINDER_H := 1.0034 * 0.55
 const _HOLE := Rect2(0.084, 0.068, 0.822, 0.589)
 const _TILTS: Array[float] = [0.0, 2.0, -2.0, -4.0, 6.0]
-const _SNOW_SHADER := "shader_type particles;
-
-float rand(inout uint seed) {
-	seed = hash(seed + 1u);
-	return float(seed) / 4294967295.0;
-}
-
-void start() {
-	uint seed = RANDOM_SEED;
-	float theta = rand(seed) * TAU;
-	float radius = 50.0 * sqrt(rand(seed));
-	vec3 pos = vec3(cos(theta) * radius, 0.0, sin(theta) * radius);
-	TRANSFORM[3].xyz = pos;
-	if (radius > 0.001) {
-		VELOCITY = vec3(pos.x, 0.0, pos.z) / radius * 0.1;
-	} else {
-		VELOCITY = vec3(0.0);
-	}
-	float spin = radians((rand(seed) * 2.0 - 1.0) * 500.0);
-	float ang = radians((rand(seed) * 2.0 - 1.0) * 10.0);
-	CUSTOM = vec4(ang, spin, 0.0, TIME);
-	COLOR = vec4(1.0, 1.0, 1.0, 0.0);
-	TRANSFORM[0] = vec4(0.03125, 0.0, 0.0, 0.0);
-	TRANSFORM[1] = vec4(0.0, 0.03125, 0.0, 0.0);
-	TRANSFORM[2] = vec4(0.0, 0.0, 0.03125, 0.0);
-}
-
-void process() {
-	uint seed = hash(INDEX + uint(TIME * 60.0) * 4099u);
-	vec3 jitter = vec3(rand(seed) * 2.0 - 1.0, rand(seed) * 2.0 - 1.0, rand(seed) * 2.0 - 1.0);
-	float len = length(jitter);
-	if (len > 0.001) {
-		jitter /= len;
-	}
-	VELOCITY += (vec3(0.0, -1.5, 0.0) + jitter * 10.0) * DELTA;
-	if (length(VELOCITY) > 400.0) {
-		VELOCITY = normalize(VELOCITY) * 400.0;
-	}
-	TRANSFORM[3].xyz += VELOCITY * DELTA;
-	float lived = TIME - CUSTOM.w;
-	float age = clamp(lived / 4.5, 0.0, 1.0);
-	float size = mix(0.03125, 0.5, age);
-	float turn = CUSTOM.x + CUSTOM.y * lived;
-	float c = cos(turn);
-	float sn = sin(turn);
-	TRANSFORM[0] = vec4(c * size, sn * size, 0.0, 0.0);
-	TRANSFORM[1] = vec4(-sn * size, c * size, 0.0, 0.0);
-	TRANSFORM[2] = vec4(0.0, 0.0, size, 0.0);
-	COLOR = vec4(1.0, 1.0, 1.0, age);
-}
-"
+const _SNOW := preload("res://scenes/playgrounds/brrrgh_snow.gd")
 const _SCENES := {
 	1000: "res://assets/neighborhoods/donalds_dock/donalds_dock.glb",
 	2000: "res://assets/neighborhoods/toontown_central/toontown_central.glb",
@@ -87,6 +41,8 @@ var _phase: PackedInt32Array = PackedInt32Array()
 var _phase_time: PackedFloat32Array = PackedFloat32Array()
 var _shown: PackedStringArray = PackedStringArray()
 var _assignments: Array = []
+## What every card needs for a perfect game.
+const _PERFECT_STARS := 4
 var _best: PackedInt32Array = PackedInt32Array()
 var _mine: PackedInt32Array = PackedInt32Array()
 var _holder: PackedInt32Array = PackedInt32Array()
@@ -96,6 +52,7 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _zoomed := false
 var _ctrl := false
+var _ctrl_counts := false
 var _film := 0
 var _film_pulse := 0.0
 var _adjust: AudioStreamPlayer
@@ -138,13 +95,15 @@ var _lap_points: Array = []
 var _lap_anims: Array = []
 var _lap_moves: Array = []
 var _lap_face: PackedFloat32Array = PackedFloat32Array()
-var _cannon_rig: Node3D
 var _swivel: Node3D
+var _snow: _SNOW
 
 
 func _init() -> void:
 	title = "Photo Fun"
-	instructions = "Capture photos matching the toons shown at the bottom. Aim the camera with the mouse, and left click to take a picture. Press Ctrl to zoom in/out, and look around with the arrow keys.  Pictures with higher ratings get more points!"
+	instructions = "Capture photos matching the toons shown at the bottom. Aim the camera with the mouse, and left click to take a picture. Press Ctrl to zoom in/out, and look around with the arrow keys.  Pictures with higher ratings get more points! 4 stars or more on every card is a Perfect bonus!"
+	if party_size() > 1:
+		instructions += " If everyone has a best photo, the whole group gets a bonus!"
 	duration = 120.0
 
 
@@ -174,6 +133,7 @@ func _build() -> void:
 	_build_hud()
 	_build_capture()
 	_recount()
+	_stand_back()
 
 
 ## The rules card covers the screen, so the four-second fly-in starts when the
@@ -182,15 +142,21 @@ func begin() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _hud_root != null:
 		_hud_root.visible = true
+	_intro = 4.0
+
+
+## Where the fly-in starts, which is also the view behind the rules card.
+func _stand_back() -> void:
 	_approach_from = _panda(0.0, -50.0 if _hood_id() == 4000 else 50.0, 20.0)
 	_camera.position = _approach_from
 	if _approach_from.distance_squared_to(_tripod) > 0.25:
 		_camera.look_at(_tripod, Vector3.UP)
 	_approach_basis = _camera.basis
-	_intro = 4.0
 
 
 func _process(delta: float) -> void:
+	if _snow != null:
+		_snow.follow(_camera)
 	if _intro > 0.0:
 		_intro = maxf(_intro - delta, 0.0)
 		var along := 1.0 - _intro / 4.0
@@ -200,7 +166,6 @@ func _process(delta: float) -> void:
 		_move_stage(delta)
 		_layout()
 		if _intro <= 0.0:
-			_mount_camera()
 			super.begin()
 			_aim_camera()
 		return
@@ -240,7 +205,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
 		return
 	get_viewport().set_input_as_handled()
-	_snap()
+	if _spin_time <= 0.0:
+		_snap()
 
 
 func _hood_id() -> int:
@@ -484,22 +450,24 @@ func _drive(actor: ToonActor, mode: String, changed: bool, delta: float) -> void
 	actor.set_locomotion(speed, mode == "turn", mode == "running-jump", delta)
 
 
+## Nothing answers while the camera zooms, so the arrows and the edges wait too.
 func _turn(delta: float) -> void:
+	var aiming := _spin_time <= 0.0
 	var view := get_viewport().get_visible_rect().size
 	var mouse := get_viewport().get_mouse_position()
-	var left := Input.is_key_pressed(KEY_LEFT) or mouse.x < view.x * 0.05
-	var right := Input.is_key_pressed(KEY_RIGHT) or mouse.x > view.x * 0.95
-	var up := Input.is_key_pressed(KEY_UP) or mouse.y < view.y * 0.05
-	var down := Input.is_key_pressed(KEY_DOWN) or mouse.y > view.y * 0.95
+	var left := Input.is_key_pressed(KEY_LEFT) or mouse.x < view.x * 0.025
+	var right := Input.is_key_pressed(KEY_RIGHT) or mouse.x > view.x * 0.975
+	var up := Input.is_key_pressed(KEY_UP) or mouse.y < view.y * 0.025
+	var down := Input.is_key_pressed(KEY_DOWN) or mouse.y > view.y * 0.975
 	var yaw_vel := 0.0
 	var pitch_vel := 0.0
-	if left:
+	if left and aiming:
 		yaw_vel += 25.0
-	if right:
+	if right and aiming:
 		yaw_vel -= 25.0
-	if up:
+	if up and aiming:
 		pitch_vel += 25.0
-	if down:
+	if down and aiming:
 		pitch_vel -= 25.0
 	_yaw += yaw_vel * delta
 	_pitch = clampf(_pitch + pitch_vel * delta, -15.0, 10.0)
@@ -512,6 +480,8 @@ func _turn(delta: float) -> void:
 		_adjust = null
 	var ctrl := Input.is_key_pressed(KEY_CTRL)
 	if ctrl and not _ctrl:
+		_ctrl_counts = aiming
+	elif _ctrl and not ctrl and _ctrl_counts and aiming:
 		var angles := _finder_angles()
 		var zooming_in := not _zoomed
 		_zoomed = not _zoomed
@@ -563,7 +533,7 @@ func _aim_camera() -> void:
 		_camera.global_position = _swivel.global_position
 	else:
 		_camera.position = _tripod
-	_camera.rotation = Vector3(deg_to_rad(-_pitch), deg_to_rad(_yaw), 0.0)
+	_camera.rotation = Vector3(deg_to_rad(_pitch), deg_to_rad(_yaw), 0.0)
 
 
 func _aim_swivel() -> void:
@@ -610,7 +580,7 @@ func _snap() -> void:
 		var stars := _judge(quality, too_close, portrait, angle, interest)
 		if stars <= 0:
 			continue
-		_award(index, _shown[index], stars)
+		_mark_card(index, _shown[index], stars)
 	_film -= 1
 	if _film_label != null:
 		_film_label.text = str(_film)
@@ -650,7 +620,7 @@ func _judge(quality: float, too_close: bool, portrait: bool, angle: float, inter
 	return int(floor(stars))
 
 
-func _award(subject: int, pose: String, stars: int) -> void:
+func _mark_card(subject: int, pose: String, stars: int) -> void:
 	var me := ToonNet.peer_id()
 	for index in _assignments.size():
 		var card: Dictionary = _assignments[index]
@@ -680,6 +650,19 @@ func _recount() -> void:
 	score = team + bonus
 	if _score_label != null:
 		_score_label.text = "Team Score: %d\n\nBest Photos: %d\n\nTotal Score: %d" % [team, bonus, score]
+
+
+## The cards belong to the whole team, so a perfect game does too. Whoever holds the best
+## photo of something has done their part.
+func _settle_bonuses() -> void:
+	var good := not _best.is_empty()
+	for index in _best.size():
+		good = good and _best[index] >= _PERFECT_STARS
+		if _best[index] > 0 and not _helped.has(_holder[index]):
+			_helped.append(_holder[index])
+	if good:
+		_flawless = riders_left()
+	super._settle_bonuses()
 
 
 func _paint_card(index: int) -> void:
@@ -889,7 +872,9 @@ func _plant_cannon() -> void:
 	rig.name = "PhotoTripod"
 	add_child(rig)
 	rig.position = _tripod
-	_cannon_rig = rig
+	# The original only borrowed the cannon to turn the camera on. It never showed the cannon
+	# or the toon holding the camera.
+	rig.visible = false
 	_swivel = _exact(rig, "cannon")
 	_aim_swivel()
 	var photographer := ToonActor.new()
@@ -900,16 +885,8 @@ func _plant_cannon() -> void:
 		photographer.show_style(style)
 	photographer.position = _tripod
 	photographer.rotation.y = deg_to_rad(_yaw)
+	photographer.visible = false
 	_toon = photographer
-
-
-## The cannon and your toon are what the fly-in looks at. Once the camera sits
-## in the lens, both go away so the barrel does not fill the picture.
-func _mount_camera() -> void:
-	if _cannon_rig != null:
-		_cannon_rig.visible = false
-	if _toon != null:
-		_toon.visible = false
 
 
 func _block_shots(scene: Node3D) -> void:
@@ -989,7 +966,7 @@ func _finish_if_everyone_out() -> void:
 	if raw is Array:
 		outs = raw
 	var me := ToonNet.peer_id()
-	for id in _party_ids():
+	for id in riders_left():
 		if id == me:
 			continue
 		var listed := false
@@ -1047,37 +1024,12 @@ func _bob_boat(delta: float) -> void:
 	_boat.position = Vector3(-22.0, 0.0, lerpf(1.0, 2.0, eased))
 
 
+## The same snow that falls in the playground. It rides with the camera.
 func _start_snow() -> void:
-	# snowdisk.ptf. The disc, radiate, gravity, jitter, spin, fade, and size
-	# are the particle file. It is parented to the camera, five units up.
-	var flakes := GPUParticles3D.new()
-	flakes.name = "PhotoSnow"
-	# Birth 0.02 and a life of 4.5 keep 225 flakes in the air. 1024 is only the pool cap.
-	flakes.amount = 225
-	flakes.lifetime = 4.5
-	flakes.preprocess = 4.5
-	flakes.explosiveness = 0.0
-	flakes.local_coords = true
-	flakes.visibility_aabb = AABB(Vector3(-160.0, -160.0, -160.0), Vector3(320.0, 320.0, 320.0))
-	flakes.position = Vector3(0.0, 5.0, 0.0)
-	var shader := Shader.new()
-	shader.code = _SNOW_SHADER
-	var process := ShaderMaterial.new()
-	process.shader = shader
-	flakes.process_material = process
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.vertex_color_use_as_albedo = true
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.albedo_texture = _texture("res://assets/minigames/photo/snowflake.png")
-	quad.material = mat
-	flakes.draw_pass_1 = quad
-	_camera.add_child(flakes)
+	_snow = _SNOW.new()
+	_snow.name = "PhotoSnow"
+	add_child(_snow)
+	_snow.follow(_camera)
 
 
 func _yaw_toward(from: Vector3, to: Vector3) -> float:
@@ -1123,10 +1075,9 @@ func _dress(hood: int, area: Dictionary) -> void:
 
 
 func _load_image(path: String) -> Image:
-	var image := Image.load_from_file(path)
-	if image != null:
-		return image
-	return Image.load_from_file(ProjectSettings.globalize_path(path))
+	# The picture itself is not in an exported game, only what was imported from it.
+	var picture := load(path) as Texture2D
+	return picture.get_image() if picture != null else null
 
 
 func _crop(image: Image, u0: float, v0: float, u1: float, v1: float) -> Texture2D:
@@ -1175,7 +1126,6 @@ func _build_hud() -> void:
 	_score_label = Label.new()
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_score_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_score_label)
 	for index in _assignments.size():
@@ -1245,19 +1195,16 @@ func _portrait(subject: int, pose: String, hole: TextureRect) -> ToonActor:
 	stage.add_child(actor)
 	if subject >= 0 and subject < _styles.size():
 		actor.show_style(_mirror_style(_styles[subject]))
-	var body := 1.0
-	if subject >= 0 and subject < _styles.size():
-		body = maxf(_styles[subject].body_scale(), 0.6)
+	var tall := actor.clamped_height()
 	actor.rotation.y = deg_to_rad(172.0)
 	actor.set_meta("card", true)
-	if pose == "swim":
-		actor.position.y = -0.35 * body
+	# The whole toon fits in the picture, from under the feet to over the head.
 	var camera := Camera3D.new()
-	camera.fov = 32.0
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 1.28 * tall
+	camera.position = Vector3(0.0, 0.54 * tall, 20.0)
 	camera.current = true
-	camera.position = Vector3(0.0, 2.15 * body, 3.6 * body)
 	stage.add_child(camera)
-	camera.look_at(Vector3(0.0, 1.85 * body, 0.0), Vector3.UP)
 	_drive(actor, pose, true, 0.0)
 	hole.texture = port.get_texture()
 	return actor
@@ -1286,12 +1233,11 @@ func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.x < 2.0 or view.y < 2.0:
 		return
-	var screen := Vector2(view.x / maxf(view.y, 1.0), 1.0)
-	var scale := screen.x / float(_ASSIGNMENTS)
+	var scale := _WIDE / float(_ASSIGNMENTS)
 	var card_w := 1.6 * scale
 	var card_h := 1.75 * scale
 	var spacing := scale * 1.61
-	var x_off := screen.x - 0.735
+	var x_off := _WIDE - 0.735
 	var yellow := Color(0.95, 0.95, 0, 1)
 	_GUI.style_label(_film_label, yellow, _font_px(0.2 * 0.65), Color(0, 0, 0), _font_px(0.02))
 	_GUI.style_label(_film_word, yellow, _font_px(0.08 * 0.65), Color(0, 0, 0), _font_px(0.012))
@@ -1309,10 +1255,12 @@ func _layout() -> void:
 	var score_at := _aspect_rect(1.05, -0.725, 0.64, 0.64)
 	_score_frame.position = score_at.position
 	_score_frame.size = score_at.size
-	var well := _aspect_rect(1.05, -0.78, 0.36, 0.28)
+	# Five lines of the original's height, or the total runs off the camera.
+	var letters := _font_px(0.05)
+	_score_label.add_theme_constant_override("line_spacing", int(view.y * 0.025 - _GUI.font().get_height(letters)))
+	var well := _aspect_rect(1.03, -0.79, 0.4, 0.26)
 	_score_label.position = well.position
 	_score_label.size = well.size
-	ToonGui.settle(_score_label, well.size)
 	for index in _cards.size():
 		var center_x := x_off - spacing * float(index)
 		var panel_at := _aspect_rect(center_x, -0.75, card_w, card_h)

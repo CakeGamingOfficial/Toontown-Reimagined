@@ -12,6 +12,7 @@ extends Node3D
 ## drop-gag safe, the jellybean jar, the dollar bills, and the cashbot money
 ## bag, stack, and register.
 
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _DOOR := preload("res://scenes/interiors/bank_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
@@ -277,7 +278,7 @@ func _dress(room: Node3D) -> void:
 	for side in [-2.15, 2.15]:
 		_prop(room, "res://assets/interiors/bank/props/money_stack.glb", Vector3(side, _COUNTER_TOP + 0.004, -19.31), PI + side * 0.08, 0.42)
 	for side in [-6.15, 6.15]:
-		_tipped(room, "res://assets/props/jellybean_jar.glb", Vector3(side, _COUNTER_TOP + 0.189, -19.31), 0.32)
+		_jar(room, Vector3(side, _COUNTER_TOP + 0.189, -19.31), 0.32)
 	_bill(room, "res://assets/battle/props/1dollar.glb", Vector3(-0.75, _COUNTER_TOP + 0.02, -19.15), 0.4)
 	_bill(room, "res://assets/battle/props/5dollar.glb", Vector3(0.15, _COUNTER_TOP + 0.02, -19.45), -0.5)
 	_bill(room, "res://assets/battle/props/10dollar.glb", Vector3(0.9, _COUNTER_TOP + 0.02, -19.2), 0.15)
@@ -297,7 +298,7 @@ func _furnish(room: Node3D) -> void:
 			_box(room, spot + Vector3(0.0, 1.31, 0.05), Vector3(2.89, 2.63, 2.17))
 		_prop(room, "res://assets/interiors/bank/props/cash_register.glb", Vector3(side * 3.9, _TELLER_TOP + 0.003, -19.31), PI, 0.13)
 		_prop(room, "res://assets/interiors/bank/props/money_stack.glb", Vector3(side * 2.0, _TELLER_TOP + 0.004, -19.31), PI + side * 0.2, 0.42)
-		_tipped(room, "res://assets/props/jellybean_jar.glb", Vector3(side * 5.2, _TELLER_TOP + 0.189, -19.31), 0.32)
+		_jar(room, Vector3(side * 5.2, _TELLER_TOP + 0.189, -19.31), 0.32)
 	_bill(room, "res://assets/battle/props/1dollar.glb", Vector3(-0.75, _TELLER_TOP + 0.02, -19.15), 0.4)
 	_bill(room, "res://assets/battle/props/5dollar.glb", Vector3(0.15, _TELLER_TOP + 0.02, -19.45), -0.5)
 	_bill(room, "res://assets/battle/props/10dollar.glb", Vector3(0.9, _TELLER_TOP + 0.02, -19.2), 0.15)
@@ -317,13 +318,8 @@ func _prop(room: Node3D, path: String, pos: Vector3, yaw: float, amount: float) 
 
 
 ## The jar file is still Z-up. Tip local Z onto Y so it sits on the counter.
-func _tipped(room: Node3D, path: String, pos: Vector3, amount: float) -> void:
-	var packed := load(path) as PackedScene
-	if packed == null:
-		push_error("Bank prop is missing: " + path)
-		return
-	var prop := packed.instantiate() as Node3D
-	prop.name = path.get_file().get_basename()
+func _jar(room: Node3D, pos: Vector3, amount: float) -> void:
+	var prop: Node3D = _JAR.model()
 	room.add_child(prop)
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	prop.transform = Transform3D(upright.scaled(Vector3.ONE * amount), pos)

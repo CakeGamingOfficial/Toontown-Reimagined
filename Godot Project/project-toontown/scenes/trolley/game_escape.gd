@@ -2,11 +2,39 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 
 ## Toon Escape. The course is the original Toon Blitz sections: run and jump
 ## along them, squirt the Cogs, and reach the elevator before the clock ends.
+##
+## The riders share one course. Whoever takes a treasure first has it, and a Cog needs a
+## squirt for every rider. Everyone's points, falls and squirts go through tell().
 
+const _PANEL := preload("res://scenes/trolley/escape_panel.gd")
 const _SPEED := 12.0
-const _GRAVITY := 32.174
+## The walker falls at twice real gravity, so a jump clears one floor and no more.
+const _GRAVITY := 64.348
 const _JUMP := 30.0
 const _BODY := 3.2
+## The ball around the toon's body that walls push on.
+const _GIRTH := 1.4
+## The slightly bigger one that notices Cogs, treasures and save points.
+const _TOUCH_AT := 1.3
+const _TOUCH := 1.456
+const _COG_REACH := _TOUCH + 2.0
+const _GEM_REACH := _TOUCH + 1.3
+const _SAVE_REACH := _TOUCH + 3.0
+## The water flies from 1 to 11 in front of the toon, between these times.
+const _WATER_FROM := 0.15
+const _WATER_TO := 0.4
+const _WATER_HIGH := 3.0
+const _WATER_REACH := 2.2
+const _SHOT := 0.875
+const _DEATH := 61.0 / 24.0
+const _GEM_WAIT := 2.4
+## A stomper rests this long at the bottom, on top of its beat, while its dust clears.
+const _DUST := 0.4
+const _FLAT := 2.5
+const _START_X := -40.0
+const _LAST_WAIT := 1.0
+const _SHOW_SCORES := 4.0
+const _RUN_IN := 1.5
 const _FILES := {
 	"00": "res://assets/minigames/toonblitz_block.glb",
 	"01": "res://assets/minigames/toonblitz_block12.glb",
@@ -27,13 +55,23 @@ var _vx := 0.0
 var _vz := 0.0
 var _heading := -90.0
 var _grounded := true
+var _y := 0.0
 var _up_was_down := false
+var _fire_was_down := true
+## "run", "hurt", "squish", "fall" or "win", and how long it has been that.
 var _mode := "run"
-var _mode_time := 0.0
-var _shoot_wait := 0.0
-var _knock := 0.0
-var _won := false
+var _mode_age := 0.0
+var _hurt_way := 1.0
+var _shot_age := -1.0
+var _shot_hits: Array[int] = []
+## A squashed toon cannot be squashed again for four seconds.
+var _stunned := 0.0
 var _exit_x := 0.0
+var _goal_x := 0.0
+var _elevator: Node3D
+var _win_from := Vector3.INF
+var _win_age := 0.0
+var _size := Vector3.ONE
 var _respawn := Vector2(-39.0, 13.59)
 var _bonus := 15
 var _solids: Array[Dictionary] = []
@@ -42,11 +80,25 @@ var _treasures: Array[Dictionary] = []
 var _stompers: Array[Dictionary] = []
 var _checks: Array[Dictionary] = []
 var _sprays: Array[Dictionary] = []
+var _dying: Array[Dictionary] = []
+var _blinks: Array[Dictionary] = []
+var _panel: _PANEL
+var _hum: AudioStreamPlayer
+## One score card, total and finish per rider, in seat order. The local toon's card is _board.
+var _cards: Array[MinigameBoard] = []
+var _totals: Array[int] = [0, 0, 0, 0]
+var _done: Array[bool] = [false, false, false, false]
+var _timed_out := false
+var _late := 0.0
+var _all_done := 0.0
+var _cards_age := -1.0
 
 
 func _init() -> void:
 	title = "Toon Escape"
-	instructions = "Escape from the Cog den as soon as you can. Use arrow keys to run/jump and Ctrl to squirt a Cog. Collect Cog treasures to gain even more points."
+	instructions = "Escape from the Cog den as soon as you can. Use arrow keys to run/jump and Ctrl to squirt a Cog. Collect Cog treasures to gain even more points. Escape without getting hurt or falling for a Perfect bonus!"
+	if party_size() > 1:
+		instructions += " If everyone escapes, the whole group gets a bonus!"
 	duration = 150.0
 
 
@@ -65,58 +117,272 @@ func _build() -> void:
 	_respawn = Vector2(_x, _z)
 	_make_toon(_panda(_x, 0.0, _z))
 	_toon.rotation_degrees = Vector3(-90.0, _heading, 0.0)
+	_size = _toon.scale
 	_camera.fov = 40.0
 	_camera.far = 2000.0
 	_frame()
 	show_board("avatar")
+	_make_cards()
+	_make_panel(int(_course.get("count", {}).get(hood, 5)))
+
+
+func begin() -> void:
+	super.begin()
+	for card in _cards:
+		card.visible = true
+	_panel.visible = true
+	_hum = _loop_sfx("TB_propeller", 0.001)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if not playing and not _over:
+		_toon.set_locomotion(0.0, false, false, delta)
+		_note_rider(delta)
 
 
 func _play(delta: float) -> void:
-	_shoot_wait = maxf(_shoot_wait - delta, 0.0)
+	_mode_age += delta
+	_stunned = maxf(_stunned - delta, 0.0)
 	_slide_pieces(delta)
-	if _mode == "win":
-		_finish_run(delta)
-		_frame()
-		return
-	if _mode == "fall":
-		_mode_time -= delta
-		if _mode_time <= 0.0:
-			_x = _respawn.x
-			_z = _respawn.y
-			_vx = 0.0
-			_vz = 0.0
-			_grounded = true
-			_mode = "run"
-		_put_toon()
-		_frame()
-		return
-	if _mode == "hurt" or _mode == "squish":
-		_mode_time -= delta
-		_knock = maxf(_knock - delta, 0.0)
-		if _mode_time <= 0.0:
-			_mode = "run"
-			_vx = 0.0
+	# A toon that gets there up high has a second to land first.
+	if _mode == "win" and (_win_from != Vector3.INF or _mode_age >= 1.0):
+		_enter_elevator(delta)
 	else:
-		_steer()
-	if _mode != "squish":
-		_vz -= _GRAVITY * delta
-		var old_x := _x
-		var old_z := _z
-		if _mode != "hurt" or _knock > 0.0:
-			_x += _vx * delta
-		_push_walls(old_x, old_z)
-		var next_z := _z + _vz * delta
-		_land(old_z, next_z)
-		if _grounded:
-			_ride()
-		if _z < -2.0 and _mode == "run":
-			_drop()
-	_touch_checkpoint()
+		_move_toon(delta)
+	if _mode == "run" and not _timed_out:
+		_touch_checkpoint()
+		_touch_treasure()
 	_touch_enemy()
-	_touch_treasure()
+	_tick_shot(delta)
+	_tick_deaths(delta)
+	_tick_treasures(delta)
 	_tick_sprays(delta)
-	_put_toon()
+	_tick_blinks(delta)
+	_put_toon(delta)
 	_frame()
+	_show_progress()
+	_wrap_up(delta)
+
+
+func _move_toon(delta: float) -> void:
+	match _mode:
+		"run":
+			if _timed_out:
+				_vx = 0.0
+			else:
+				_steer()
+		"hurt":
+			_vx = _hurt_way * 12.0 if _mode_age < 0.75 else 0.0
+			if _mode_age >= _hurt_span():
+				_set_mode("run")
+		"squish":
+			_vx = 0.0
+			if _mode_age >= _FLAT:
+				_set_mode("run")
+		"win":
+			_vx = 0.0
+		"fall":
+			_vx = 0.0
+			if _mode_age >= 1.0:
+				_x = _respawn.x
+				_z = _respawn.y
+				_vz = 0.0
+				_set_mode("run")
+				_blink(_toon, 2.0)
+	# The middle speed of the frame, or a slow frame rate makes the jump too low for the next floor.
+	var rise := (_vz - _GRAVITY * delta * 0.5) * delta
+	_vz -= _GRAVITY * delta
+	var old_x := _x
+	_x += _vx * delta
+	_push_walls(old_x)
+	_land(_z, _z + rise)
+	if _grounded:
+		_ride()
+	if _z < -2.0 and _mode != "fall" and _mode != "win":
+		_drop()
+
+
+func _set_mode(mode: String) -> void:
+	_mode = mode
+	_mode_age = 0.0
+	_toon.release_pose()
+
+
+## The clock ran out. The toon stops where it is, and the scores come up once everyone is done.
+func _end() -> void:
+	if _timed_out:
+		return
+	_timed_out = true
+	_hold_clock = true
+	duration = 0.001
+	if _mode != "win":
+		tell(["late"])
+
+
+func _wrap_up(delta: float) -> void:
+	if _cards_age >= 0.0:
+		_cards_age += delta
+		var shut := clampf((_cards_age - _RUN_IN) / 2.0, 0.0, 1.0) * 3.02
+		for door: String in ["doorL", "doorR"]:
+			var leaf := _elevator.find_child(door, true, false) as Node3D if _elevator != null else null
+			if leaf != null:
+				leaf.position.x = shut if door == "doorL" else -shut
+		if _cards_age >= _SHOW_SCORES:
+			# Toons get the root of five times their points, and always a bean.
+			payout = float(maxi(1, int(sqrt(float(maxi(score, 0)) * 5.0))))
+			super._end()
+		return
+	if _timed_out:
+		_late += delta
+	for peer in riders_left():
+		var seat := _seat_of(peer)
+		if seat >= 0 and not _done[seat] and _late < 6.0:
+			return
+	_all_done += delta
+	_clock_face.visible = false
+	_clock_num.visible = false
+	if _all_done >= _LAST_WAIT:
+		_show_cards()
+
+
+func _show_cards() -> void:
+	_cards_age = 0.0
+	_hold_clock = true
+	duration = maxf(duration, 0.001)
+	_panel.visible = false
+	if _tags != null and _tags.layer != null:
+		_tags.layer.visible = false
+	var spots: Array = [
+		[Vector2(0.0, -0.6)],
+		[Vector2(-0.7, -0.6), Vector2(0.7, -0.6)],
+		[Vector2(0.0, -0.6), Vector2(-0.7, -0.6), Vector2(0.7, -0.6)],
+		[Vector2(-0.7, 0.6), Vector2(0.7, 0.6), Vector2(-0.7, -0.6), Vector2(0.7, -0.6)],
+	][_cards.size() - 1]
+	for index in _cards.size():
+		_cards[index].present(spots[index], 0.5)
+
+
+# --- what the riders tell each other --------------------------------------
+
+
+# Riders who have been hurt, squished, or fallen.
+var _bruised: Array[int] = []
+
+
+func _heard(peer: int, note: Array) -> void:
+	var seat := _seat_of(peer)
+	if seat < 0:
+		return
+	var mine := seat == party_index()
+	var index := int(note[1]) if note.size() > 1 else 0
+	if String(note[0]) in ["hurt", "squish", "fall"]:
+		_bruised.append(peer)
+	match String(note[0]):
+		"gem":
+			if index < 0 or index >= _treasures.size() or bool(_treasures[index]["paid"]):
+				return
+			_treasures[index]["paid"] = true
+			_treasures[index]["taken"] = true
+			(_treasures[index]["node"] as Node3D).visible = false
+			_add_points(seat, int(_treasures[index]["value"]))
+		"shot":
+			if index < 0 or index >= _enemies.size() or int(_enemies[index]["hp"]) <= 0:
+				return
+			_enemies[index]["hp"] = int(_enemies[index]["hp"]) - 1
+			if int(_enemies[index]["hp"]) <= 0:
+				_defeat(index)
+			elif not mine:
+				_soak(index)
+		"hurt", "squish":
+			_add_points(seat, -1)
+			if not mine:
+				_blink(_actor_of(seat), 2.0 if note[0] == "hurt" else 3.0)
+		"fall":
+			if not mine:
+				_blink(_actor_of(seat), 2.0)
+		"fire":
+			if not mine:
+				_sprays.append({"actor": _actor_of(seat), "age": -0.1})
+		"win":
+			_done[seat] = true
+			_helped.append(peer)
+			if not _bruised.has(peer):
+				_flawless.append(peer)
+			_add_points(seat, index)
+			if mine:
+				_sfx("threeSparkles")
+		"late":
+			_done[seat] = true
+
+
+func _add_points(seat: int, points: int) -> void:
+	_totals[seat] += points
+	if seat == party_index():
+		score = _totals[seat]
+	_cards[seat].sync(_totals[seat])
+	_panel.pop(seat, points, _actor_of(seat))
+
+
+func _seat_of(peer: int) -> int:
+	for index in party_size():
+		if party_peer(index) == peer:
+			return index
+	return -1
+
+
+func _actor_of(seat: int) -> ToonActor:
+	return _toon if seat == party_index() else _remotes.actor_for(party_peer(seat))
+
+
+# --- the screen -----------------------------------------------------------
+
+
+## Everyone's score card, right to left from the clock.
+func _make_cards() -> void:
+	var count := party_size()
+	for index in count:
+		var card := _board
+		if index != party_index():
+			card = MinigameBoard.new()
+			var rider: Dictionary = _RIDE.riders[index] if index < _RIDE.riders.size() else {}
+			var look: Variant = rider.get("style", {})
+			if look is Dictionary and not (look as Dictionary).is_empty():
+				card.who = ToonStyle.from_dict(look)
+			card.who_name = party_name(index)
+			var state := ToonNet.latest("toon:%d" % party_peer(index))
+			card.who_laff = Vector2i(int(state.get("hp", 15)), int(state.get("max_hp", 15)))
+			_board.get_parent().add_child(card)
+			card.visible = false
+			card.open("avatar")
+		card.move_to(Vector2(0.75 - 0.4 * float(count - 1 - index), 0.85))
+		_cards.append(card)
+
+
+func _make_panel(sections: int) -> void:
+	var layer := CanvasLayer.new()
+	# Over the name tags, so the floating points are not hidden.
+	layer.layer = 31
+	add_child(layer)
+	_panel = _PANEL.new()
+	_panel.camera = _camera
+	_panel.sections = maxi(sections, 1)
+	for index in party_size():
+		var rider: Dictionary = _RIDE.riders[index] if index < _RIDE.riders.size() else {}
+		var look: Dictionary = rider.get("style", {})
+		if look.is_empty() and index == party_index() and ToonRoster.selected_style() != null:
+			look = ToonRoster.selected_style().to_dict()
+		_panel.riders.append({"peer": party_peer(index), "style": look, "worn": rider.get("accessories", {}), "along": 0.0, "mine": index == party_index()})
+	_panel.visible = false
+	layer.add_child(_panel)
+
+
+func _show_progress() -> void:
+	for index in _panel.riders.size():
+		var actor := _actor_of(index)
+		if actor != null:
+			_arm(actor)
+			_panel.riders[index]["along"] = clampf((actor.position.x - _START_X) / maxf(_goal_x - _START_X, 1.0), 0.0, 1.0)
 
 
 func _hood_key() -> String:
@@ -143,7 +409,7 @@ func _lay_course(hood: String) -> void:
 	var wall := _spawn("res://assets/minigames/toonblitz_wall.glb", origin + 100.0, 0.0, 4.0, 0.8)
 	_keep_solid(wall)
 	_spawn("res://assets/minigames/toonblitz_arrow.glb", origin + 6.0, 1.5, 12.76)
-	_spawn("res://assets/minigames/toonblitz_elevator.glb", _exit_x, -2.0, 12.7)
+	_elevator = _spawn("res://assets/minigames/toonblitz_elevator.glb", _exit_x, -2.0, 12.7)
 
 
 func _place_props(origin: float) -> void:
@@ -206,7 +472,7 @@ func _place_section(section: Dictionary, origin: float, victory: bool) -> void:
 	for treasure_id in treasure_ids:
 		var spots: Array = section["treasures"]
 		var spot: Array = spots[treasure_id]
-		_place_treasure(origin + float(spot[0]), float(spot[2]), _treasure_value(), false)
+		_place_treasure(origin + float(spot[0]), float(spot[2]), _treasure_value(), 0.0)
 	var spawn_ids := _subset(section.get("spawnRange", [0, 0]), int(_course.get("spawns", {}).get(_hood_key(), 100)), section.get("spawns", []).size())
 	for spawn_index in spawn_ids.size():
 		var spawn_id: int = spawn_ids[spawn_index]
@@ -221,7 +487,10 @@ func _place_section(section: Dictionary, origin: float, victory: bool) -> void:
 			"load_x": origin + float(load_at[0]),
 			"load_z": float(load_at[2]),
 			"win": last,
+			"near": false,
 		})
+		if last:
+			_goal_x = origin + float(save[0])
 	var stomper_ids := _subset(section.get("stomperRange", [0, 0]), int(_course.get("stomperPercent", {}).get(_hood_key(), 100)), section.get("stompers", []).size())
 	for stomper_id in stomper_ids:
 		var stompers: Array = section["stompers"]
@@ -292,42 +561,53 @@ func _place_block(piece: Dictionary, origin: float) -> void:
 
 func _place_enemy(info: Dictionary, origin: float) -> void:
 	var pos: Array = info["pos"]
-	var code := String(info.get("code", "tm"))
-	var path := "res://assets/cogs/suits/%s.glb" % code
-	if not ResourceLoader.exists(path):
-		path = "res://assets/cogs/flunky.glb"
-	var suit := _spawn(path, origin + float(pos[0]), float(pos[1]), float(pos[2]))
-	if suit == null:
-		return
+	var ending: Array = info["end"]
+	var suit := StreetCog.new()
+	add_child(suit)
+	var walk := {"walk": {"fps": 24.0}}
+	suit.present(_suit_row(String(info.get("code", "tm"))), {"a": walk, "b": walk, "c": walk})
+	suit.set_process(false)
+	suit.position = _panda(origin + float(pos[0]), float(pos[1]), float(pos[2]))
+	var vertical := absf(float(ending[2]) - float(pos[2])) > 0.0
+	_face_suit(suit, 90.0 if vertical else -90.0)
 	var enemy := {
 		"node": suit,
 		"x": origin + float(pos[0]),
 		"z": float(pos[2]),
+		"x0": origin + float(pos[0]),
+		"z0": float(pos[2]),
+		"x1": origin + float(ending[0]),
+		"z1": float(ending[2]),
+		"time": float(info.get("time", 3.5)),
+		"age": 0.0,
 		"alive": true,
-		"vertical": false,
+		"hp": party_size(),
+		"near": false,
+		"rising": true,
+		"vertical": vertical,
 	}
-	if info.has("end"):
-		var ending: Array = info["end"]
-		enemy["x0"] = enemy["x"]
-		enemy["z0"] = enemy["z"]
-		enemy["x1"] = origin + float(ending[0])
-		enemy["z1"] = float(ending[2])
-		enemy["time"] = float(info.get("time", 3.5))
-		enemy["age"] = 0.0
-		enemy["vertical"] = absf(float(ending[2]) - float(pos[2])) > 0.5
-	_face_suit(suit, 90.0 if enemy["vertical"] else -90.0)
-	if enemy["vertical"]:
+	if vertical:
 		enemy["propeller"] = _add_propeller(suit)
+		suit._ensure_landing()
 	_enemies.append(enemy)
 
 
-func _place_treasure(x: float, z: float, value: int, hidden: bool) -> void:
+func _suit_row(code: String) -> Dictionary:
+	for item in CogCatalog.cog_rows():
+		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
+			return (item as Dictionary).duplicate()
+	return {"code": code, "name": code, "dept": "c", "body": "c", "height": 4.0}
+
+
+## A treasure from a Cog comes out a while after the Cog goes down.
+func _place_treasure(x: float, z: float, value: int, wait: float) -> void:
 	var which := clampi(value, 1, 4) - 1
 	var icon := _spawn(_ICONS[which], x, 0.0, z, 2.5)
 	if icon == null:
-		return
-	icon.visible = not hidden
-	_treasures.append({"node": icon, "x": x, "z": z, "value": value, "taken": hidden})
+		icon = Node3D.new()
+		add_child(icon)
+	icon.visible = wait <= 0.0
+	_treasures.append({"node": icon, "x": x, "z": z, "value": value, "wait": wait, "taken": false, "paid": false})
 
 
 func _place_stomper(info: Dictionary, origin: float) -> void:
@@ -342,6 +622,8 @@ func _place_stomper(info: Dictionary, origin: float) -> void:
 	var base_block := node.find_child("block", true, false) as Node3D
 	if base_block != null and sized != 0.0:
 		base_block.scale = Vector3.ONE / sized
+		# The block over a stomper is part of the floor above.
+		_keep_solid(base_block)
 	var head_span: Array = spec.get("head", [0.0, -4.0])
 	var shaft_span: Array = spec.get("shaft", [1.0, 6.75])
 	_stompers.append({
@@ -358,6 +640,8 @@ func _place_stomper(info: Dictionary, origin: float) -> void:
 		"shaft0": float(shaft_span[0]),
 		"shaft1": float(shaft_span[1]),
 		"down": false,
+		"head_z": float(head_span[1]),
+		"stash": 0.0,
 	})
 
 
@@ -368,11 +652,11 @@ func _shaped(path: String, x: float, y: float, z: float, heading: float, pitch: 
 	var model := node.get_child(0) as Node3D
 	if model == null:
 		return node
-	model.scale = Vector3(sx, sy, sz)
 	var turn := Quaternion(Vector3(0, 0, 1), deg_to_rad(heading))
 	var tilt := Quaternion(Vector3(1, 0, 0), deg_to_rad(pitch))
 	var twist := Quaternion(Vector3(0, 1, 0), deg_to_rad(roll))
-	model.basis = Basis(twist * tilt * turn)
+	# The file's own turn stands the block up. Everything else happens inside it.
+	model.basis = model.basis * Basis(turn * tilt * twist) * Basis.from_scale(Vector3(sx, sy, sz))
 	return node
 
 
@@ -422,17 +706,25 @@ func _box_of(solid: Dictionary) -> Dictionary:
 
 func _steer() -> void:
 	var move := _stick()
-	_vx = move.x * _SPEED
-	if absf(move.x) > 0.1:
-		_heading = -90.0 if move.x > 0.0 else 90.0
+	_vx = signf(move.x) * _SPEED if absf(move.x) > 0.1 else 0.0
+	if _vx != 0.0:
+		_heading = -90.0 if _vx > 0.0 else 90.0
 	var jumping := move.y > 0.1
 	if jumping and not _up_was_down and _grounded and not _head_blocked():
 		_vz = _JUMP
 		_grounded = false
 		_sfx("MG_sfx_vine_game_jump", 0.7)
 	_up_was_down = jumping
-	if _shoot_wait <= 0.0 and Keybinds.held("jump"):
-		_fire()
+	var key := false
+	if not (get_viewport().gui_get_focus_owner() is LineEdit):
+		key = Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_CTRL)
+	if key and not _fire_was_down and _shot_age < 0.0:
+		_shot_age = 0.0
+		_shot_hits.clear()
+		_sprays.append({"actor": _toon, "age": -0.1})
+		_sfx("AA_squirt_seltzer_miss", 0.7)
+		tell(["fire"])
+	_fire_was_down = key
 
 
 func _head_blocked() -> bool:
@@ -446,27 +738,31 @@ func _head_blocked() -> bool:
 	return false
 
 
-func _push_walls(old_x: float, old_z: float) -> void:
+## Walls push on a ball around the middle of the toon, so a corner near its feet or its head
+## pushes less. A stomper is a wall from its head up to the ceiling.
+func _push_walls(old_x: float) -> void:
 	for solid in _solids:
 		var box := _box_of(solid)
-		var minx := float(box["minx"])
-		var maxx := float(box["maxx"])
-		var minz := float(box["minz"])
-		var maxz := float(box["maxz"])
-		if old_z >= maxz - 0.3:
+		_push_wall(old_x, float(box["minx"]), float(box["maxx"]), float(box["minz"]), float(box["maxz"]))
+	for stomper in _stompers:
+		if float(stomper["stash"]) > 0.0:
 			continue
-		if maxz - minz < 2.0:
-			continue
-		if old_z + _BODY < minz or old_z > maxz:
-			continue
-		var was_in := old_x > minx and old_x < maxx
-		var now_in := _x > minx and _x < maxx
-		if was_in or not now_in:
-			continue
-		if old_x <= minx:
-			_x = minx - 0.05
-		else:
-			_x = maxx + 0.05
+		var half := float(stomper["scale"])
+		var at := float(stomper["x"])
+		var low := float(stomper["z"]) + float(stomper["head_z"]) * half
+		_push_wall(old_x, at - half, at + half, low, float(stomper["z"]) + half * 2.0)
+
+
+func _push_wall(old_x: float, minx: float, maxx: float, minz: float, maxz: float) -> void:
+	var middle := _z + _GIRTH
+	var off := maxf(maxf(minz - middle, middle - maxz), 0.0)
+	if off >= _GIRTH - 0.01:
+		return
+	var reach := sqrt(_GIRTH * _GIRTH - off * off)
+	if old_x <= minx:
+		_x = minf(_x, minx - reach)
+	elif old_x >= maxx:
+		_x = maxf(_x, maxx + reach)
 
 
 func _land(old_z: float, next_z: float) -> void:
@@ -542,39 +838,52 @@ func _slide_pieces(delta: float) -> void:
 		var end_at: Vector3 = solid["end"]
 		node.position = start_at.lerp(end_at, along)
 		_solids[index] = solid
-	for index in _enemies.size():
-		var enemy: Dictionary = _enemies[index]
-		if not enemy["alive"] or not enemy.has("x1"):
+	var loudest := 0.0
+	for enemy in _enemies:
+		if not enemy["alive"]:
 			continue
 		var age := float(enemy["age"]) + delta
 		enemy["age"] = age
 		var span := maxf(float(enemy["time"]), 0.1)
-		var loop := fmod(age, span * 2.0)
-		var along := loop / span
+		var along := fmod(age, span * 2.0) / span
 		var forward := along <= 1.0
 		if not forward:
 			along = 2.0 - along
+		if enemy["vertical"]:
+			along = along * along * (3.0 - 2.0 * along)
+		enemy["rising"] = forward
 		enemy["x"] = lerpf(float(enemy["x0"]), float(enemy["x1"]), along)
 		enemy["z"] = lerpf(float(enemy["z0"]), float(enemy["z1"]), along)
-		var suit := enemy["node"] as Node3D
-		if suit != null:
-			suit.position = _panda(float(enemy["x"]), 0.0, float(enemy["z"]))
-			if enemy["vertical"]:
-				var propeller := enemy.get("propeller") as Node3D
-				if propeller != null:
-					propeller.rotate_object_local(Vector3.UP, delta * 28.0)
-			else:
-				var facing := -90.0 if float(enemy["x1"]) > float(enemy["x0"]) else 90.0
-				if not forward:
-					facing = -facing
-				_face_suit(suit, facing)
-		_enemies[index] = enemy
+		var suit := enemy["node"] as StreetCog
+		suit.position = _panda(float(enemy["x"]), 0.0, float(enemy["z"]))
+		var far := absf(float(enemy["x"]) - _x)
+		if far > 50.0:
+			continue
+		if enemy["vertical"]:
+			loudest = maxf(loudest, 1.0 - far / 50.0)
+			var propeller := enemy.get("propeller") as Node3D
+			if propeller != null:
+				propeller.rotate_object_local(Vector3.UP, delta * 28.0)
+			# The legs kick through part of the landing clip, back and forth at half speed.
+			var kick := 8.0 + pingpong(age * 12.0, 20.0)
+			suit._pose_clip(suit._landing, int(kick), int(kick) + 1, kick - floorf(kick))
+		else:
+			var facing := -90.0 if float(enemy["x1"]) > float(enemy["x0"]) else 90.0
+			_face_suit(suit, facing if forward else -facing)
+			suit._march(delta)
+	if _hum != null:
+		_hum.volume_db = linear_to_db(maxf(loudest * 0.4, 0.001))
 	for index in _stompers.size():
 		var stomper: Dictionary = _stompers[index]
 		var age := float(stomper["age"]) + delta
 		stomper["age"] = age
 		var period := maxf(float(stomper["period"]), 0.2)
-		var t := fmod(age, period) / period
+		stomper["stash"] = maxf(float(stomper["stash"]) - delta, 0.0)
+		var beat := fmod(age, period + _DUST)
+		if beat - delta < period and beat >= period and absf(float(stomper["x"]) - _x) < 40.0:
+			_sound("res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg", 0.3)
+		# The head stays down while the dust clears.
+		var t := beat / period if beat < period else 0.0
 		var head0 := float(stomper["head0"])
 		var head1 := float(stomper["head1"])
 		var span := head1 - head0
@@ -600,155 +909,312 @@ func _slide_pieces(delta: float) -> void:
 		stomper["head_z"] = head_z
 		if started:
 			_try_squish(stomper)
-		_stompers[index] = stomper
 
 
 func _try_squish(stomper: Dictionary) -> void:
-	if _mode != "run":
+	if _mode != "run" or _stunned > 0.0:
 		return
 	var sized := float(stomper["scale"])
-	var head_z := float(stomper.get("head_z", 0.0))
 	var low := float(stomper["z"]) + float(stomper["head1"]) * sized
-	var high := float(stomper["z"]) + head_z * sized
-	if absf(_x - float(stomper["x"])) > sized:
+	var high := float(stomper["z"]) + float(stomper["head_z"]) * sized
+	if absf(_x - float(stomper["x"])) >= sized or _z <= low or _z >= high:
 		return
-	if _z <= low or _z >= high:
-		return
-	_mode = "squish"
-	_mode_time = 2.5
-	_vx = 0.0
-	_vz = 0.0
-	score -= 1
-	_toon.play_gesture("cringe", 1.0, false)
-	_sfx("AV_collision", 0.8)
+	stomper["stash"] = _FLAT
+	_stunned = 4.0
+	_set_mode("squish")
+	_toon.flash_stun()
+	_blink(_toon, 3.0)
+	var animal := String(ToonSpeech._ANIMAL.get(_toon.species(), ""))
+	_sound("res://assets/audio/dial/AV_%s_exclaim.mp3" % animal, 1.0)
+	_sfx("toon_decompress")
+	tell(["squish"])
 
 
-func _fire() -> void:
-	_shoot_wait = 0.55
-	_toon.play_gesture("water-gun", 1.0, false)
-	_sfx("AA_squirt_seltzer_miss", 0.7)
-	var direction := -1.0 if _heading > 0.0 else 1.0
-	var mouth := _toon.global_position + Vector3(0.0, 1.6, 0.4)
-	_show_spray(mouth, mouth + Vector3(direction * 10.0, 0.2, 0.0))
-	var closest := -1
-	var nearest := 10.0
-	for index in _enemies.size():
-		var enemy: Dictionary = _enemies[index]
-		if not enemy["alive"]:
-			continue
-		var ahead := (float(enemy["x"]) - _x) * direction
-		if ahead < 0.4 or ahead > nearest:
-			continue
-		if absf((float(enemy["z"]) + 2.0) - (_z + 3.0)) > 2.6:
-			continue
-		nearest = ahead
-		closest = index
-	if closest < 0:
+## One squirt. It can catch every Cog in its way, once each.
+func _tick_shot(delta: float) -> void:
+	if _shot_age < 0.0:
 		return
-	var enemy: Dictionary = _enemies[closest]
-	enemy["alive"] = false
-	var suit := enemy["node"] as Node3D
-	if suit != null:
-		suit.visible = false
-	_enemies[closest] = enemy
-	_place_treasure(float(enemy["x"]), float(enemy["z"]) + 2.0, maxi(party_size(), 1), false)
+	var before := _shot_age
+	_shot_age += delta
+	if _shot_age > _WATER_FROM and before < _WATER_TO:
+		var way := -1.0 if _heading > 0.0 else 1.0
+		var from := _x + way * _water_at(before)
+		var to := _x + way * _water_at(_shot_age)
+		for index in _enemies.size():
+			var enemy := _enemies[index]
+			if not enemy["alive"] or index in _shot_hits:
+				continue
+			var middle := Vector2(float(enemy["x"]), float(enemy["z"]) + 2.0)
+			var near := Vector2(clampf(middle.x, minf(from, to), maxf(from, to)), _z + _WATER_HIGH)
+			if near.distance_to(middle) <= _WATER_REACH:
+				_shot_hits.append(index)
+				_soak(index)
+				tell(["shot", index])
+	if _shot_age >= _SHOT:
+		_shot_age = -1.0
+		if _mode == "run":
+			_toon.release_pose()
+
+
+func _water_at(age: float) -> float:
+	return 1.0 + 10.0 * clampf((age - _WATER_FROM) / (_WATER_TO - _WATER_FROM), 0.0, 1.0)
+
+
+## A hit that did not finish the Cog. It blinks red and drips.
+func _soak(index: int) -> void:
+	var suit := _enemies[index]["node"] as StreetCog
+	_blink(suit, 2.0)
 	_sfx("Seltzer_squirt_2dgame_hit")
-
-
-func _touch_enemy() -> void:
-	if _mode != "run":
+	var splash := _prop("res://assets/battle/props/splat.glb")
+	if splash == null:
 		return
+	add_child(splash)
+	splash.position = suit.position + Vector3(0.0, suit.height * 0.5, 2.0)
+	_tint(splash, Color(0.75, 0.88, 1.0))
+	splash.scale = Vector3.ONE * 0.1
+	var tween := create_tween()
+	tween.tween_property(splash, "scale", Vector3.ONE * 0.9, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.1)
+	tween.tween_callback(splash.queue_free)
+
+
+## doDeathTrack. The Cog spins and falls apart, and then its treasure comes out.
+func _defeat(index: int) -> void:
+	var enemy := _enemies[index]
+	enemy["alive"] = false
+	var suit := enemy["node"] as StreetCog
+	_stop_blink(suit)
+	var propeller := enemy.get("propeller") as Node3D
+	if propeller != null:
+		propeller.visible = false
+	var drift := 0.0
+	if enemy["vertical"]:
+		drift = 2.0 if enemy["rising"] else -2.0
+	_dying.append({"node": suit, "age": 0.0, "from": suit.position, "drift": drift})
+	_sound("res://assets/audio/battle/Cog_Death.ogg", 0.8, 0.6)
+	_place_treasure(float(enemy["x"]), float(enemy["z"]) + suit.height * 0.5, party_size(), _GEM_WAIT)
+
+
+func _tick_deaths(delta: float) -> void:
+	for index in range(_dying.size() - 1, -1, -1):
+		var row := _dying[index]
+		var suit := row["node"] as StreetCog
+		var before := float(row["age"])
+		row["age"] = before + delta
+		if before < 1.6 and before + delta >= 1.6:
+			_sound("res://assets/audio/battle/ENC_cogfall_apart.ogg", 0.32)
+		if before + delta >= _DEATH:
+			suit.queue_free()
+			_dying.remove_at(index)
+			continue
+		var u := clampf((before + delta) / 1.5, 0.0, 1.0)
+		suit.position = row["from"] + Vector3(0.0, float(row["drift"]) * u * u * (3.0 - 2.0 * u), 0.0)
+		suit.play_lose(80.0 / 24.0 + before + delta)
+
+
+func _tick_treasures(delta: float) -> void:
+	for item in _treasures:
+		if float(item["wait"]) <= -0.5 or item["taken"]:
+			continue
+		var before := float(item["wait"])
+		if before == 0.0:
+			continue
+		item["wait"] = before - delta
+		var icon := item["node"] as Node3D
+		if before > 0.0 and before - delta <= 0.0:
+			icon.visible = true
+			_sfx("sparkly", 0.6)
+		for mesh in icon.find_children("*", "GeometryInstance3D", true, false):
+			(mesh as GeometryInstance3D).transparency = clampf(1.0 + (before - delta) / 0.5, 0.0, 1.0)
+
+
+## Only a new touch counts, so a toon that ends up inside a Cog is not hit twice.
+func _touch_enemy() -> void:
 	for enemy in _enemies:
 		if not enemy["alive"]:
 			continue
-		if absf(float(enemy["x"]) - _x) > 1.8:
-			continue
-		if absf((float(enemy["z"]) + 2.0) - (_z + 1.4)) > 2.2:
-			continue
-		_hurt()
-		return
+		var gap := Vector2(float(enemy["x"]) - _x, float(enemy["z"]) + 2.0 - _z - _TOUCH_AT)
+		var near := gap.length() <= _COG_REACH
+		if near and not enemy["near"] and _mode == "run":
+			_hurt()
+		enemy["near"] = near
 
 
 func _hurt() -> void:
-	_mode = "hurt"
-	_mode_time = 2.0
-	_knock = 0.75
+	_set_mode("hurt")
 	_vz = 12.0
-	_vx = 12.0 if _heading > 0.0 else -12.0
-	score -= 1
-	_toon.play_gesture("slip-backward", 1.0, false)
+	_grounded = false
+	_hurt_way = -1.0 if _heading < 0.0 else 1.0
+	_blink(_toon, 2.0)
 	_sfx("MG_cannon_hit_dirt", 0.7)
+	tell(["hurt"])
+
+
+## The first 22 frames are stretched as if the whole fall took four seconds, and the rest play
+## at their own speed.
+func _hurt_span() -> float:
+	var frames := _toon.action_length("slip-backward") * 24.0 + 1.0
+	return 88.0 / (frames - 2.0) + (frames - 23.0) / 24.0
+
+
+func _hurt_pose() -> float:
+	var frames := _toon.action_length("slip-backward") * 24.0 + 1.0
+	var slow := 88.0 / (frames - 2.0)
+	if _mode_age < slow:
+		return (1.0 + 22.0 * _mode_age / slow) / 24.0
+	return 23.0 / 24.0 + _mode_age - slow
 
 
 func _touch_treasure() -> void:
 	for index in _treasures.size():
-		var item: Dictionary = _treasures[index]
-		if item["taken"]:
+		var item := _treasures[index]
+		if item["taken"] or float(item["wait"]) > 0.0:
 			continue
-		var dx := float(item["x"]) - _x
-		var dz := float(item["z"]) - _z
-		if dx * dx + dz * dz > 1.3 * 1.3:
+		if Vector2(float(item["x"]) - _x, float(item["z"]) - _z - _TOUCH_AT).length() > _GEM_REACH:
 			continue
 		item["taken"] = true
-		var icon := item["node"] as Node3D
-		if icon != null:
-			icon.visible = false
-		score += int(item["value"])
+		(item["node"] as Node3D).visible = false
 		_sfx("SZ_DD_treasure")
-		_sfx("sparkly", 0.6)
-		_treasures[index] = item
+		tell(["gem", index])
 
 
 func _touch_checkpoint() -> void:
-	if _mode != "run":
-		return
 	for point in _checks:
-		var dx := float(point["x"]) - _x
-		var dz := float(point["z"]) - _z
-		if dx * dx + dz * dz > 9.0:
-			continue
-		_respawn = Vector2(float(point["load_x"]), float(point["load_z"]))
-		if point["win"] and not _won:
-			_escape()
-		return
+		var near := Vector2(float(point["x"]) - _x, float(point["z"]) - _z - _TOUCH_AT).length() <= _SAVE_REACH
+		if near and not point["near"]:
+			_respawn = Vector2(float(point["load_x"]), float(point["load_z"]))
+			if point["win"]:
+				_escape()
+		point["near"] = near
 
 
 func _drop() -> void:
-	_mode = "fall"
-	_mode_time = 1.0
-	_vx = 0.0
-	_vz = 0.0
+	_set_mode("fall")
 	_sfx("MG_sfx_vine_game_fall")
+	tell(["fall"])
 
 
 func _escape() -> void:
-	_won = true
-	_mode = "win"
-	_mode_time = 1.5
-	var left := maxf(duration, 0.0)
-	var extra := int(float(_bonus) + 0.8 * left)
-	if extra < 0:
-		extra = 0
-	score += extra
-	_sfx("threeSparkles")
-	_toon.play_gesture("victory", 1.0, true)
+	_set_mode("win")
+	_vx = 0.0
+	if _z <= 13.0:
+		_win_from = Vector3(_x, _y, _z)
+	tell(["win", maxi(int(float(_bonus) + 0.8 * maxf(duration, 0.0)), 0)])
 
 
-func _finish_run(delta: float) -> void:
-	_mode_time -= delta
-	_x = move_toward(_x, _exit_x, _SPEED * delta)
-	_z = move_toward(_z, 13.6, 8.0 * delta)
+## enterVictory. A run to the elevator door, then a dance on the way in and until the end.
+func _enter_elevator(delta: float) -> void:
+	if _win_from == Vector3.INF:
+		_win_from = Vector3(_x, _y, _z)
 	_heading = -90.0
-	_put_toon()
-	if _mode_time <= 0.0:
-		_end()
+	_win_age += delta
+	var front := Vector3(_exit_x, -1.98, 12.79)
+	var inside := Vector3(_exit_x, 3.67, 12.79)
+	var at := _win_from.lerp(front, clampf(_win_age / _RUN_IN, 0.0, 1.0))
+	if _win_age > _RUN_IN:
+		at = front.lerp(inside, clampf((_win_age - _RUN_IN) / 2.0, 0.0, 1.0))
+	_x = at.x
+	_y = at.y
+	_z = at.z
 
 
-func _put_toon() -> void:
-	_toon.position = _panda(_x, 0.0, _z)
+func _put_toon(delta: float) -> void:
+	_toon.position = _panda(_x, _y, _z)
 	_toon.rotation_degrees = Vector3(-90.0, _heading, 0.0)
-	if _mode == "run" and _shoot_wait <= 0.2:
-		_toon.set_locomotion(_vx, false, not _grounded, get_process_delta_time())
+	_toon.scale = _size * _squash()
+	if _mode == "hurt":
+		_toon.pose_action("slip-backward", _hurt_pose())
+		return
+	if _mode == "squish" and _mode_age >= 1.1:
+		_toon.pose_action("jump", minf(_mode_age - 0.9, _toon.action_length("jump")))
+		return
+	if _win_age > _RUN_IN:
+		_toon.pose_action("victory", fposmod(_win_age - _RUN_IN, maxf(_toon.action_length("victory"), 0.1)))
+		return
+	# The original moves only the arms, so a running toon keeps running.
+	if _shot_age >= 0.0 and _mode == "run" and _vx == 0.0:
+		var frame := 48.0 + _shot_age * 24.0
+		if frame > 58.0:
+			frame = minf(107.0 + (frame - 58.0) * 2.0, 126.0)
+		_toon.pose_action("water-gun", frame / 24.0)
+		return
+	_toon.release_pose()
+	var speed := _SPEED if _win_age > 0.0 else _vx
+	_toon.set_locomotion(absf(speed), false, not _grounded and _win_age <= 0.0, delta)
+
+
+## Toon.enterSquish. Flat as paper, and back with a wobble.
+func _squash() -> Vector3:
+	if _mode != "squish":
+		return Vector3.ONE
+	var flat := Vector3(2.0, 2.0, 0.025)
+	if _mode_age < 1.5:
+		return Vector3.ONE.lerp(flat, minf(_mode_age / 0.1, 1.0))
+	if _mode_age < 1.6:
+		return flat.lerp(Vector3.ONE * 1.4, (_mode_age - 1.5) / 0.1)
+	if _mode_age < 1.65:
+		return Vector3.ONE * lerpf(1.4, 0.8, (_mode_age - 1.6) / 0.05)
+	return Vector3.ONE * lerpf(0.8, 1.0, minf((_mode_age - 1.65) / 0.033, 1.0))
+
+
+# --- blinking red ---------------------------------------------------------
+
+
+func _blink(node: Node3D, span: float) -> void:
+	if node == null:
+		return
+	_stop_blink(node)
+	_blinks.append({"node": node, "age": 0.0, "span": span})
+
+
+func _stop_blink(node: Node3D) -> void:
+	for index in range(_blinks.size() - 1, -1, -1):
+		if _blinks[index]["node"] == node:
+			_glow(node, 0.0)
+			_blinks.remove_at(index)
+
+
+## Half a second to red and half a second back.
+func _tick_blinks(delta: float) -> void:
+	for index in range(_blinks.size() - 1, -1, -1):
+		var row := _blinks[index]
+		if not is_instance_valid(row["node"]):
+			_blinks.remove_at(index)
+			continue
+		row["age"] = float(row["age"]) + delta
+		if float(row["age"]) >= float(row["span"]):
+			_stop_blink(row["node"])
+		else:
+			_glow(row["node"], pingpong(float(row["age"]) * 2.0, 1.0))
+
+
+func _glow(node: Node3D, amount: float) -> void:
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh.name == "drop_shadow":
+			continue
+		if amount <= 0.01:
+			mesh.material_overlay = null
+			continue
+		var red := mesh.material_overlay as StandardMaterial3D
+		if red == null:
+			red = StandardMaterial3D.new()
+			red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			red.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mesh.material_overlay = red
+		red.albedo_color = Color(1.0, 0.0, 0.0, amount * 0.6)
+
+
+func _sound(path: String, volume: float, from: float = 0.0) -> void:
+	var stream := ToonAudio.stream(path)
+	if stream == null:
+		return
+	var player := ToonAudio.effect_player()
+	player.stream = stream
+	player.volume_db = linear_to_db(volume)
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play(from)
 
 
 func _add_propeller(suit: Node3D) -> Node3D:
@@ -767,40 +1233,65 @@ func _add_propeller(suit: Node3D) -> Node3D:
 	return propeller
 
 
-func _show_spray(origin: Vector3, target: Vector3) -> void:
-	var packed := load("res://assets/battle/props/spray.glb") as PackedScene
-	if packed == null:
-		return
-	var mesh := packed.instantiate() as Node3D
-	if mesh == null:
-		return
-	add_child(mesh)
-	mesh.global_position = origin
-	if origin.distance_squared_to(target) > 0.04:
-		mesh.look_at(target, Vector3.UP)
-		mesh.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-		mesh.rotate_object_local(Vector3.UP, PI)
-	var length := clampf(origin.distance_to(target), 1.0, 12.0)
-	mesh.scale = Vector3(0.05, 0.05, 0.05)
-	_sprays.append({"mesh": mesh, "age": 0.0, "length": length / 1.5})
-
-
+## The water grows out of the squirt gun to ten feet away, holds, and shrinks into the far end.
 func _tick_sprays(delta: float) -> void:
-	var kept: Array[Dictionary] = []
-	for spray in _sprays:
-		var age := float(spray["age"]) + delta
-		spray["age"] = age
-		var mesh := spray["mesh"] as Node3D
-		if mesh != null and age < 0.45:
-			var grow := clampf(age / 0.12, 0.0, 1.0)
-			if age > 0.28:
-				grow = clampf(1.0 - (age - 0.28) / 0.17, 0.05, 1.0)
-			var length := float(spray["length"])
-			mesh.scale = Vector3(length * grow, length * grow, length * grow)
-			kept.append(spray)
-		elif mesh != null:
-			mesh.queue_free()
-	_sprays = kept
+	for index in range(_sprays.size() - 1, -1, -1):
+		var row := _sprays[index]
+		row["age"] = float(row["age"]) + delta
+		var age := float(row["age"])
+		if age < 0.0:
+			continue
+		if not row.has("mesh"):
+			row["mesh"] = _aim_spray(row["actor"])
+		var mesh := row["mesh"] as Node3D
+		if mesh == null or age >= 0.335:
+			if mesh != null:
+				mesh.queue_free()
+			_sprays.remove_at(index)
+			continue
+		var grow := minf(age / 0.15, 1.0)
+		if age > 0.185:
+			grow = 1.0 - (age - 0.185) / 0.15
+			mesh.position.x = float(row["mesh_x"]) + float(mesh.get_meta("way")) * 10.0 * (1.0 - grow)
+		else:
+			row["mesh_x"] = mesh.position.x
+		mesh.scale = Vector3.ONE * maxf(grow, 0.01) * 10.0 / 1.5
+
+
+func _aim_spray(from: Variant) -> Node3D:
+	if not is_instance_valid(from):
+		return null
+	var actor := from as ToonActor
+	var mesh := _prop("res://assets/battle/props/spray.glb")
+	if actor == null or mesh == null:
+		return null
+	add_child(mesh)
+	var way := signf((actor.basis * Vector3(0.0, 1.0, 0.0)).x)
+	mesh.position = actor.position + Vector3(way * 1.2, actor.clamped_height() * 0.55, 0.4)
+	for gun in actor.find_children("SquirtGun", "", true, false):
+		var nozzle := gun.find_child("joint_nozzle", true, false) as Node3D
+		if nozzle != null and nozzle.is_visible_in_tree():
+			mesh.global_position = nozzle.global_position
+	# The water in the model points up.
+	mesh.rotation.z = -way * PI * 0.5
+	mesh.set_meta("way", way)
+	return mesh
+
+
+## setupPistol. Every toon holds a squirt gun for the whole game.
+func _arm(actor: ToonActor) -> void:
+	if actor.has_meta("armed"):
+		return
+	# A toon has a body for each distance, and each body has its own hand.
+	for hand in actor.find_children("def_joint_right_hold", "", true, false):
+		var gun := _prop("res://assets/battle/props/water-gun.glb")
+		if gun == null:
+			return
+		actor.set_meta("armed", true)
+		gun.name = "SquirtGun"
+		hand.add_child(gun)
+		gun.position = Vector3(0.28, 0.1, 0.08)
+		gun.basis = Basis(Vector3.BACK, deg_to_rad(85.6)) * Basis(Vector3.RIGHT, deg_to_rad(-4.44)) * Basis(Vector3.UP, deg_to_rad(94.43))
 
 
 func _face_suit(suit: Node3D, heading: float) -> void:

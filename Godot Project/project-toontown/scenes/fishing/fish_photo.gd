@@ -62,6 +62,11 @@ func _ready() -> void:
 	_view.add_child(_root)
 
 
+## Another color behind the fish than the original cream.
+func tint_water(water: Color) -> void:
+	_world.environment.background_color = water
+
+
 func show_genus(genus: int) -> void:
 	clear()
 	var glb := load("res://assets/props/fish/genus_%d.glb" % genus) as PackedScene

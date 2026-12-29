@@ -11,6 +11,10 @@ uniform vec3 shallow : source_color = vec3(0.35, 0.8, 0.95);
 uniform vec3 deep : source_color = vec3(0.05, 0.35, 0.75);
 uniform vec3 glow : source_color = vec3(0.9, 1.0, 1.0);
 uniform float surface = 0.0;
+// How quickly things fade with distance.
+uniform float thick = 0.0075;
+// For a place that moves past the camera: how far it has come.
+uniform vec2 drift_by = vec2(0.0);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 0.5, 1.0);
@@ -37,12 +41,12 @@ void fragment() {
 	if (way.y > 0.001) {
 		far = min(far, (surface - eye.y) / way.y);
 	}
-	float haze = 1.0 - exp(-far * 0.0075);
+	float haze = 1.0 - exp(-far * thick);
 	float up = smoothstep(-0.7, 0.8, way.y);
 	vec3 color = mix(deep, shallow, 0.25 + up * 0.6);
 
 	// Light from the surface, thrown on the sand and on toons.
-	vec2 at = (there.xz + there.y * 0.4) / 20.0;
+	vec2 at = (there.xz + drift_by + there.y * 0.4) / 20.0;
 	float a = texture(ripples, at + vec2(TIME * 0.016, TIME * 0.011)).r;
 	float b = texture(ripples, at * 1.27 - vec2(TIME * 0.013, -TIME * 0.015)).r;
 	float dance = smoothstep(0.08, 0.42, min(a, b) + a * b * 0.6) * exp(-far * 0.03) * step(there.y, surface - 0.1);

@@ -3,7 +3,7 @@ extends Node3D
 ## One trolley minigame. The ride shows the rules, then begin() starts the clock.
 ## finished reports the raw score. The ride applies the safezone multiplier.
 
-signal finished(score: int)
+signal finished(score: float)
 
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 
@@ -11,6 +11,18 @@ var title := "Trolley Game"
 var instructions := ""
 var duration := 60.0
 var score := 0
+## Beans the game worked out itself, when they are not the number on the score card. Below 0 means unset.
+var payout := -1.0
+## Somebody played a perfect game. The ride then pays every toon aboard a few beans more.
+var perfect_run := false
+## This toon was one of them, and gets the whole bonus. In a team game that is everyone.
+var perfect_mine := true
+## Everyone aboard did their part, in a game where that means something. Needs two toons.
+var group_run := false
+## Who has played a perfect game so far, and who has done their part for the group.
+## The games fill these from what the riders tell each other, so every screen agrees.
+var _flawless: Array[int] = []
+var _helped: Array[int] = []
 var playing := false
 var _hold_clock := false
 var _over := false
@@ -27,6 +39,8 @@ var _clock_num: Label
 var _board: MinigameBoard
 var _shared := RandomNumberGenerator.new()
 var _shared_ready := false
+var _stamp := 0
+var _notes_read := 0
 
 
 func shared_int(span: int) -> int:
@@ -59,11 +73,39 @@ func _arm_shared() -> void:
 	if _shared_ready:
 		return
 	_shared_ready = true
-	var state := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var state := ToonNet.trolley_row()
 	var seed := int(state.get("seed", 1))
 	if seed == 0:
 		seed = 1
 	_shared.seed = seed
+
+
+## Tells every rider, this one included, that something happened. It comes back through _heard
+## in the same order on every screen, so the first toon to claim something is first everywhere.
+func tell(note: Array) -> void:
+	ToonNet.tell_game(note)
+
+
+## One thing a rider told the group. The games that share something fill this in.
+func _heard(_peer: int, _note: Array) -> void:
+	pass
+
+
+func _read_notes() -> void:
+	if _stamp == 0:
+		_stamp = int(ToonNet.trolley_row().get("stamp", 0))
+	var notes := ToonNet.game_log(_stamp)
+	while _notes_read < notes.size() and not _over:
+		_notes_read += 1
+		_heard(int(notes[_notes_read - 1][0]), notes[_notes_read - 1][1])
+
+
+## The riders who have not left, for anything that waits on everyone.
+func riders_left() -> Array[int]:
+	var left := ToonNet.trolley_left(ToonNet.trolley_row())
+	if left.is_empty():
+		left.append(ToonNet.peer_id())
+	return left
 
 
 func _ready() -> void:
@@ -78,7 +120,7 @@ func begin() -> void:
 		_clock_num.visible = true
 		_layout_clock(true)
 	# The slingshot board stays hidden until the first landing.
-	if _board != null and _board.kind != "slingshot":
+	if _board != null:
 		_board.visible = true
 		_board.prime(score)
 		_board.relayout()
@@ -94,6 +136,7 @@ func _play(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_place_tags()
+	_read_notes()
 	if not playing:
 		return
 	if not _hold_clock:
@@ -117,14 +160,30 @@ func _end() -> void:
 		return
 	_over = true
 	playing = false
+	_settle_bonuses()
 	if _board != null and is_instance_valid(_board):
 		_board.sync(score)
 	# The score, timer, and other play widgets sit on CanvasLayers. Hiding the
 	# game node does not hide those, so they would stay up over the gag shop.
 	_hide_play_ui(self)
 	_silence_ids(self)
+	# Otherwise the other riders stay frozen in place behind the gag shop.
+	if _remotes != null:
+		_remotes.queue_free()
 	process_mode = Node.PROCESS_MODE_DISABLED
-	finished.emit(score)
+	finished.emit(payout if payout >= 0.0 else float(score))
+
+
+## Works out the bonuses from the two lists, for the games that keep them.
+func _settle_bonuses() -> void:
+	if not _flawless.is_empty():
+		perfect_run = true
+		perfect_mine = _flawless.has(ToonNet.peer_id())
+	var left := riders_left()
+	group_run = left.size() > 1
+	for peer in left:
+		if not _helped.has(peer):
+			group_run = false
 
 
 func _hide_play_ui(node: Node) -> void:

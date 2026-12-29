@@ -6,6 +6,7 @@ extends Control
 
 signal finished(reason: String)
 
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -138,7 +139,7 @@ func _build_choose() -> void:
 	desc.set_meta("box", Vector4(-0.011, -0.30, 0.76, 0.31))
 	var jar := TextureRect.new()
 	var jar_card := _card("PetShopInterface", "Jar")
-	jar.texture = load(_CARDS + String(jar_card["file"]))
+	jar.name = "BeanJar"
 	jar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	jar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	jar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -219,7 +220,7 @@ func _build_confirm() -> void:
 	text.set_meta("box", Vector4(-0.01, 0.235, 0.82, 0.16))
 	var jar := TextureRect.new()
 	var jar_card := _card("AdoptPet", "Jar")
-	jar.texture = load(_CARDS + String(jar_card["file"]))
+	jar.name = "BeanJar"
 	jar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	jar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	jar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -693,6 +694,11 @@ func _layout() -> void:
 			elif child.has_meta("box"):
 				var box: Vector4 = child.get_meta("box")
 				_GUI.place(child, view, box.x, box.y, box.z, box.w)
+	for page: Control in _pages.values():
+		var jar := page.get_node_or_null("BeanJar") as TextureRect
+		if jar != null:
+			# The number is all the beans this toon can spend, so a bank can fill the jar too.
+			_JAR.show(jar, page.get_meta("money"), _BEANS.pouch() + _BEANS.bank(), _BEANS.pouch_limit())
 	if _picture.visible and _page == "choose":
 		var board := (_pages["choose"] as Control).get_child(0) as Control
 		# Cream window inside PetShopInterface_MainPannel, measured on the card.

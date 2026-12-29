@@ -1,8 +1,12 @@
 extends Node3D
 
-## The firework shows from FireworkShow.py. Each shell rises on the original
-## velocity, then bursts with the card textures from the firework models.
-## July 4, the party summer show, New Year, and the combo show are all here.
+## Every firework show from the original game. July 4, the party summer show, New Year and
+## the combo show come from FireworkShow.py: each shell rises on its original velocity, then
+## bursts with the card textures from the firework models. The twelve older shows, one Summer
+## and one New Year for each playground, come from FireworkShows.py. "july4_1" is the first.
+##
+## Sparks, comets and stars are drawn by the shaders beside this. All they need is their age,
+## so a Toon who walks in halfway through sees the same sky as everyone else.
 
 const _DATA := "res://scenes/effects/firework_shows.json"
 
@@ -18,6 +22,12 @@ const _SHARP := preload("res://assets/effects/fireworks/tt_t_efx_ext_particleSpa
 const _SOFT := preload("res://assets/effects/fireworks/tt_t_efx_ext_particleSpark_soft.png")
 const _PARTICLE_STARS := preload("res://assets/effects/fireworks/tt_t_efx_ext_particleStars.png")
 const _ICECREAM := preload("res://assets/effects/fireworks/icecream.png")
+const _SHAPES := preload("res://scenes/effects/firework_shapes.gd")
+const _BURST_SHADER := preload("res://scenes/effects/firework_burst.gdshader")
+const _COMET_SHADER := preload("res://scenes/effects/firework_comet.gdshader")
+const _DUSK_SHADER := preload("res://scenes/effects/firework_dusk.gdshader")
+const _STAR_SHADER := preload("res://scenes/effects/firework_stars.gdshader")
+const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 const _WHISTLE := [
 	preload("res://assets/effects/fireworks/firework_whistle_01.ogg"),
@@ -36,7 +46,35 @@ const _MUSIC := {
 	"summer": preload("res://assets/effects/fireworks/tt_summer.ogg"),
 	"newyear": preload("res://assets/effects/fireworks/tt_s_ara_gen_fireworks_auldLangSyne.ogg"),
 	"combo": preload("res://assets/effects/fireworks/tt_party2.ogg"),
+	"july4_": preload("res://assets/effects/fireworks/firework_music.ogg"),
+	"newyear_": preload("res://assets/effects/fireworks/new_years_fireworks_music.ogg"),
 }
+## The older shows, in the order the original kept its playgrounds.
+const _HOMES: Dictionary[String, int] = {
+	"toontown_central.tscn": 1, "daisy_gardens.tscn": 2, "donalds_dock.tscn": 3,
+	"minnies_melodyland.tscn": 4, "the_burrrgh.tscn": 5, "donalds_dreamland.tscn": 6,
+}
+## Fireworks.py's own colors, and the pictures its sprite bursts showed.
+const _CLASSIC: Array[Color] = [
+	Color(1, 1, 1), Color(1, 0.2, 0.2), Color(0.2, 0.2, 1), Color(1, 1, 0.2), Color(0.2, 1, 0.2),
+	Color(1, 0.5, 0.5), Color(1, 0.1, 1), Color(0.2, 1, 1), Color(0.9, 0.6, 0.4),
+]
+## A picture has to hang still long enough to be read.
+const _HOLD := {"drag": 5.5, "fall": 1.6, "life": 3.6, "streak": 0.03, "size": 1.25, "twinkle": 0.6}
+const _PICTURES: PackedStringArray = ["snowflake", "note", "flower", "icecream"]
+## Kinds of our own, past the original's. A picture shell carries "shape".
+const _ROCKET := 20
+const _CIRCLE := 21
+const _HOOP := 22
+const _PICTURE := 23
+const _POP := 24
+## How dark the world gets, and how much of a burst's light lands on it. A burst never
+## brightens the ground by more than this, however many go off, so it glows and never strobes.
+const _DUSK := Color(0.36, 0.41, 0.66)
+const _FLASH := 0.4
+## Everything in the show is drawn after the night tint.
+const _OVER := 110
+const _FINALE := 8.8
 const _ROCKET_DATA := "res://scenes/effects/rocket_launch.json"
 const _ROCKET_SFX := preload("res://assets/effects/fireworks/rocket_launch.ogg")
 const _FIREBALL := preload("res://assets/effects/fireworks/tt_m_efx_fireball.png")
@@ -62,6 +100,16 @@ const _TRAILS: Array[Vector3] = [
 
 var _plan: Array[Dictionary] = []
 var _live: Array[Dictionary] = []
+var _pieces: Array[Dictionary] = []
+var _dice := RandomNumberGenerator.new()
+var _dusk: ShaderMaterial
+var _dusk_view: MeshInstance3D
+var _flash := 0.0
+var _flash_color := Color.WHITE
+var _stars: ShaderMaterial
+var _world: Environment
+var _fog_light := 1.0
+var _booms := 0
 var _next := 0
 var _clock := 0.0
 var _end := 8.0
@@ -87,7 +135,10 @@ func setup(show_name: String, at: int, delay: float) -> void:
 	_quad = QuadMesh.new()
 	_quad.size = Vector2.ONE
 	_place()
-	_clock = float(int(Time.get_unix_time_from_system()) - at) - delay
+	# The host's clock, and dice that everyone rolls the same.
+	_clock = ToonNet.now() - float(at) - delay
+	_dice.seed = hash("%s:%d" % [_show, at])
+	_ready_world()
 	_delay = delay
 	if delay > 0.0:
 		_arm_rockets()
@@ -105,6 +156,7 @@ func setup(show_name: String, at: int, delay: float) -> void:
 
 func takeover() -> void:
 	_replaced = true
+	_light_world(1.0)
 	name = "FireworkShowDone"
 	queue_free()
 
@@ -114,6 +166,11 @@ func _exit_tree() -> void:
 	if _replaced:
 		return
 	_set_night(1.0)
+	_light_world(1.0)
+	# The day cycle only paints when the hour moves, so ask it to put its own light back.
+	var day: Variant = get_parent().get("_day") if get_parent() != null else null
+	if day is Node and (day as Node).has_method("wake"):
+		(day as Node).call("wake")
 	if _music != null:
 		_music.stop()
 	if _hood != null and is_instance_valid(_hood):
@@ -134,22 +191,9 @@ func _process(delta: float) -> void:
 	while _next < _plan.size() and float(_plan[_next]["time"]) <= _clock:
 		_launch(_plan[_next])
 		_next += 1
-	for shell in _live:
-		if not is_instance_valid(shell["node"]):
-			continue
-		shell["age"] = float(shell["age"]) + delta
-		var age := float(shell["age"])
-		var node := shell["node"] as Node3D
-		if not bool(shell["boomed"]):
-			var vel: Vector3 = shell["vel"]
-			var grav := float(shell["grav"])
-			var start: Vector3 = shell["start"]
-			node.position = start + Vector3(vel.x * age, vel.y * age - 16.0 * grav * age * age, vel.z * age)
-			if age >= float(shell["burst"]):
-				shell["boomed"] = true
-				_boom(shell)
-		elif age > float(shell["burst"]) + 4.5:
-			node.queue_free()
+	_step_shells()
+	_step_pieces()
+	_flash = maxf(_flash - delta * 1.4, 0.0)
 	if _clock >= _restore_at and not _ended:
 		_ended = true
 		_say(_closing())
@@ -170,8 +214,9 @@ func _canonical(show_name: String) -> String:
 			return "newyear"
 		"july4", "summer", "newyear", "combo":
 			return show_name
-		_:
-			return "summer"
+	if show_name.get_slice("_", 0) in ["july4", "newyear"] and int(show_name.get_slice("_", 1)) in range(1, 7):
+		return show_name
+	return "summer"
 
 
 func _load() -> bool:
@@ -179,6 +224,9 @@ func _load() -> bool:
 	if not (parsed is Dictionary) or not (parsed as Dictionary).has(_show):
 		return false
 	var book: Dictionary = (parsed as Dictionary)[_show]
+	if book.has("shots"):
+		_load_classic(book["shots"])
+		return not _plan.is_empty()
 	var shells: Array = book["shells"]
 	var sections: Array = book["sections"]
 	var cursor := 0.0
@@ -195,20 +243,72 @@ func _load() -> bool:
 			local += gap
 			delay_sum += gap
 		cursor += local - 2.0
-	_restore_at = 2.0 + delay_sum
-	_end = _restore_at + 4.0
+	_finish(2.0 + delay_sum)
 	_plan.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["time"]) < float(b["time"]))
 	return not _plan.is_empty()
+
+
+## One of the older shows. Its rockets only fly, and its bursts are timed to go off on top.
+func _load_classic(shots: Array) -> void:
+	var last := 0.0
+	for row: Array in shots:
+		var time := 4.0 + float(row[0])
+		var style := int(row[1])
+		var amp := float(row[4])
+		var spot := Vector3(float(row[5]), float(row[6]), maxf(48.0 + float(row[7]) * 0.7, 52.0 if style in [2, 3, 6] else 36.0))
+		var first := _CLASSIC[int(row[2])]
+		var second := _CLASSIC[int(row[3])]
+		last = time
+		match style:
+			1:
+				_push(time, _ROCKET, Vector3(0.0, 0.0, 17.0 * amp / 2.0), spot, 1.0, first, second, 2.0, 0.0)
+			5:
+				_push(time, _POP, Vector3.ZERO, spot, 1.0, first, second, 0.0, 0.0)
+			6:
+				_push(time, _PICTURE, Vector3.ZERO, spot, clampf(16.0 + amp * 0.6, 20.0, 42.0), first, first, 0.0, 0.0, _PICTURES[mini(int(row[3]), 3)])
+			2:
+				_push(time, _HOOP, Vector3.ZERO, spot, clampf(14.0 + amp * 2.0, 18.0, 50.0), first, second, 0.0, 0.0)
+			_:
+				var wide := amp * (1.5 if style == 3 else (0.5 if style == 4 else 1.0))
+				_push(time, _CIRCLE, Vector3.ZERO, spot, clampf(12.0 + wide * 2.6, 14.0, 62.0), first, second, 0.0, 0.0)
+	_finish(last + 1.0)
+	_plan.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["time"]) < float(b["time"]))
+
+
+## Ours, after the original's last shell: a fan of quick shells, then a picture in sparks.
+func _finish(from: float) -> void:
+	var newyear := _show.begins_with("newyear")
+	var colors: Array[Color] = [Color(1.0, 0.25, 0.2), Color(1.0, 0.95, 0.85), Color(0.3, 0.45, 1.0)]
+	if newyear:
+		colors = [Color(1.0, 0.8, 0.3), Color(0.9, 0.95, 1.0), Color(0.75, 0.4, 1.0)]
+	elif _show != "july4" and not _show.begins_with("july4_"):
+		colors = [Color(1.0, 0.45, 0.75), Color(1.0, 0.85, 0.3), Color(0.35, 0.9, 0.9)]
+	for index: int in 15:
+		var side := float((index * 7) % 15 - 7) / 7.0
+		var kind := [4, 2, 10][index % 3] as int
+		var rise := Vector3(side * 34.0, 0.0, _dice.randf_range(74.0, 100.0))
+		_push(from + float(index) * 0.17, kind, rise, Vector3(side * 28.0, 0.0, 0.0), 1.15, colors[index % 3], colors[(index + 1) % 3], 1.4, 1.0)
+	var at := from + 5.2
+	if newyear:
+		var today := ToonNet.clock()
+		var year := int(today.get("year", 2027)) + (1 if int(today.get("month", 1)) == 12 else 0)
+		_push(at, _PICTURE, Vector3.ZERO, Vector3(0.0, 0.0, 80.0), 46.0, colors[0], Color.WHITE, 0.0, 0.0, str(year))
+	else:
+		for index: int in 3:
+			var spot := Vector3(float(index - 1) * 58.0, 0.0, 78.0 if index == 1 else 48.0)
+			_push(at + 0.12 * float(index), _PICTURE, Vector3.ZERO, spot, 30.0 if index == 1 else 22.0, colors[index], colors[index], 0.0, 0.0, "star")
+	_restore_at = from + _FINALE
+	_end = _restore_at + 4.0
 
 
 func _schedule(time: float, row: Array) -> void:
 	var kind := int(row[0])
 	var vel := _vec(row[1])
 	var pos := _vec(row[2])
-	var scale := _number(row[3], 1.0 + randf() * 0.5)
+	var scale := _number(row[3], 1.0 + _dice.randf() * 0.5)
 	var primary := _color(row[4])
 	var secondary := _color(row[5])
-	var trail := _number(row[6], randf_range(1.2, 2.0))
+	var trail := _number(row[6], _dice.randf_range(1.2, 2.0))
 	if kind == 11:
 		_push(time, 0, Vector3(0, 0, 80.0 * scale), pos, scale / 1.2, primary, secondary, 1.5, 1.0)
 		_push(time, 0, Vector3(-25.0 * scale, 0, 115.0 * scale), pos, scale / 1.6, primary, secondary, 1.7, 1.0)
@@ -224,7 +324,7 @@ func _schedule(time: float, row: Array) -> void:
 	_push(time, kind, vel, pos, scale, primary, secondary, trail, 1.0)
 
 
-func _push(time: float, kind: int, vel: Vector3, pos: Vector3, scale: float, primary: Color, secondary: Color, trail: float, grav: float) -> void:
+func _push(time: float, kind: int, vel: Vector3, pos: Vector3, scale: float, primary: Color, secondary: Color, trail: float, grav: float, shape := "") -> void:
 	if time < _clock - 5.0:
 		return
 	_plan.append({
@@ -237,139 +337,221 @@ func _push(time: float, kind: int, vel: Vector3, pos: Vector3, scale: float, pri
 		"c2": secondary,
 		"burst": trail,
 		"grav": grav,
+		"shape": shape,
 	})
 
 
 func _launch(shell: Dictionary) -> void:
-	var node := Node3D.new()
-	node.position = shell["start"]
-	add_child(node)
 	var born: Dictionary = shell.duplicate()
-	born["node"] = node
 	var age := maxf(0.0, _clock - float(shell["time"]))
-	if age > float(shell["burst"]) + 4.5:
-		node.queue_free()
+	var burst := float(shell["burst"])
+	if age > burst + 4.5:
 		return
-	born["age"] = age
 	born["boomed"] = false
-	var effect_scale := float(shell["scale"]) / 7.0
-	born["fx"] = effect_scale
-	var vel: Vector3 = shell["vel"]
-	var grav := float(shell["grav"])
-	node.position = shell["start"] + Vector3(vel.x * age, vel.y * age - 16.0 * grav * age * age, vel.z * age)
-	_head(node, int(shell["kind"]), effect_scale, shell["c1"], shell["c2"])
-	if age < float(shell["burst"]):
-		_whistle()
-	else:
-		born["boomed"] = true
-		_boom(born)
+	born["fx"] = float(shell["scale"]) / 7.0
+	if burst > 0.0:
+		_rise(born)
+		if age < burst:
+			_whistle()
 	_live.append(born)
 
 
-func _head(node: Node3D, kind: int, effect_scale: float, primary: Color, secondary: Color) -> void:
-	var head_size := 10.0
-	var trail_life := 0.3
-	var trail_size := 2.0
-	var trail_tex := _SPARKLE
-	var trail_color := Color.WHITE
-	if kind == 3 or kind == 4 or kind == 8:
-		head_size = 8.0
-		trail_life = 0.25
-		trail_size = 0.15 * 64.0 * effect_scale
-		trail_tex = _GLOW
-		trail_color = primary
-	elif kind == 6:
-		head_size = 15.0
+## The shell on its way up, with the sparks it leaves behind it.
+func _rise(shell: Dictionary) -> void:
+	var kind := int(shell["kind"])
+	var primary: Color = shell["c1"]
+	var secondary: Color = shell["c2"]
+	var wide := 0.9
+	var linger := 0.55
+	if kind in [3, 4, 8]:
+		linger = 0.45
+		wide = 1.1
+		secondary = primary
 	elif kind == 9 or kind == 10:
-		head_size = 12.0
-		trail_life = 2.0
-		trail_size = 0.5 * 64.0 * effect_scale
-		trail_tex = _PARTICLE_STARS
-		trail_color = secondary
-	var head := _sprite(node, _SPARKLE if kind < 9 else _GLOW, Color.WHITE, head_size)
-	head.name = "Head"
-	_trail(node, trail_tex, trail_color, trail_life, trail_size)
-	if kind == 9 or kind == 10:
-		_trail(node, _GLOW, primary, 1.0, 0.2 * 64.0 * effect_scale)
+		linger = 1.7
+		wide = 1.5
+	elif kind != _ROCKET:
+		# Most shells climb in plain white, so the color is the surprise.
+		primary = Color.WHITE
+		secondary = Color(1.0, 0.75, 0.4)
+	_comet(float(shell["time"]), shell["start"], shell["vel"], 32.0 * float(shell["grav"]), float(shell["burst"]), linger, wide, primary, secondary, kind == _ROCKET)
+
+
+func _step_shells() -> void:
+	for index: int in range(_live.size() - 1, -1, -1):
+		var shell := _live[index]
+		var burst := float(shell["burst"])
+		if _clock - float(shell["time"]) < burst:
+			continue
+		_live.remove_at(index)
+		# A long flight that never bursts, and the older rockets, just burn out.
+		if int(shell["kind"]) == 9 or int(shell["kind"]) == _ROCKET:
+			continue
+		_boom(shell)
+
+
+func _step_pieces() -> void:
+	for index: int in range(_pieces.size() - 1, -1, -1):
+		var piece := _pieces[index]
+		if _clock >= float(piece["end"]):
+			(piece["node"] as Node).queue_free()
+			_pieces.remove_at(index)
+			continue
+		(piece["mat"] as ShaderMaterial).set_shader_parameter("age", _clock - float(piece["from"]))
 
 
 func _boom(shell: Dictionary) -> void:
-	var node := shell["node"] as Node3D
-	var head := node.get_node_or_null("Head")
-	if head != null:
-		head.visible = false
-	var trail := node.get_node_or_null("Trail")
-	if trail is GPUParticles3D:
-		(trail as GPUParticles3D).emitting = false
-	var extra := node.get_node_or_null("Trail2")
-	if extra is GPUParticles3D:
-		(extra as GPUParticles3D).emitting = false
+	var time := float(shell["time"]) + float(shell["burst"])
+	var flown := float(shell["burst"])
+	var vel: Vector3 = shell["vel"]
+	var node := Node3D.new()
+	node.position = (shell["start"] as Vector3) + vel * flown - Vector3(0.0, 16.0 * float(shell["grav"]) * flown * flown, 0.0)
+	add_child(node)
+	get_tree().create_timer(5.0).timeout.connect(node.queue_free)
 	var kind := int(shell["kind"])
-	if kind == 9:
-		return
-	var effect_scale := float(shell["fx"])
 	var primary: Color = shell["c1"]
 	var secondary: Color = shell["c2"]
-	_burst_sound()
-	_bloom(node, _GLOW, primary, 1200.0 * effect_scale, 6000.0 * effect_scale, 0.0, 0.5, 0.0)
+	if kind >= _ROCKET:
+		_boom_classic(node, shell, time)
+		return
+	var effect_scale := float(shell["fx"])
+	var wide := 370.0 * effect_scale
+	_burst_sound(wide)
+	_shine(primary, wide)
+	_smoke(node, primary, wide)
+	_bloom(node, _GLOW, Color(primary, 0.55), 1200.0 * effect_scale, 3600.0 * effect_scale, 0.0, 0.5, 0.0)
 	_bloom(node, _BLAST, Color.WHITE, 100.0 * effect_scale, 400.0 * effect_scale, 0.0, 0.15, 0.0)
 	_bloom(node, _BLAST, primary, 250.0 * effect_scale, 1000.0 * effect_scale, 0.0, 0.3, 0.0)
 	match kind:
 		0:
 			_bloom(node, _STARS, primary, 700.0 * effect_scale, 750.0 * effect_scale, 0.2, 1.25, 0.0)
 			_bloom(node, _RAYS, primary, 100.0 * effect_scale, 700.0 * effect_scale, 0.0, 0.25, 0.0)
-			_bloom(node, _STARS, primary, 560.0 * effect_scale, 600.0 * effect_scale, 0.2, 1.25, 0.15)
+			_sparks(node, "ball", time, wide, primary, secondary, {})
 		1:
-			_puff(node, _PARTICLE_STARS, primary, 64, 1.25, 50.0 * effect_scale, 150.0 * effect_scale, 0.5 * 64.0 * effect_scale, 220.0 * effect_scale, -25.0, false)
 			_bloom(node, _RAYS, primary, 75.0 * effect_scale, 525.0 * effect_scale, 0.0, 0.25, 0.0)
+			_sparks(node, "wide", time, wide * 1.1, primary, secondary, {"twinkle": 0.9, "life": 2.4})
 		2:
-			_puff(node, _PARTICLE_STARS, primary, 64, 1.25, 50.0 * effect_scale, 150.0 * effect_scale, 0.5 * 64.0 * effect_scale, 220.0 * effect_scale, -25.0, false)
 			_bloom(node, _RAYS, primary, 100.0 * effect_scale, 700.0 * effect_scale, 0.0, 0.25, 0.0)
-			_puff(node, _SHARP, secondary, 32, 1.5, 20.0 * effect_scale, 40.0 * effect_scale, 0.8 * 64.0 * effect_scale, 100.0 * effect_scale, -10.0, false)
+			_sparks(node, "wide", time, wide * 1.1, primary, primary, {"life": 2.3})
+			_sparks(node, "ball", time, wide * 0.5, secondary, Color.WHITE, {"twinkle": 1.0, "life": 2.6, "size": 1.1})
 		15:
-			_puff(node, _SHARP, primary, 32, 1.5, 15.0 * effect_scale, 35.0 * effect_scale, 1.2 * 16.0 * effect_scale, 100.0 * effect_scale, -15.0, false)
+			_sparks(node, "ball", time, wide * 0.6, primary, Color(0.7, 0.8, 1.0), {"twinkle": 1.0, "life": 2.4})
 		3, 4:
 			_bloom(node, _BURST_A, primary, 200.0 * effect_scale, 700.0 * effect_scale, 0.0, 1.25, 0.0)
 			_bloom(node, _BURST_B, primary, 250.0 * effect_scale, 720.0 * effect_scale, 0.0, 1.0, 0.0)
-			_bloom(node, _STARS2, primary, 660.0 * effect_scale, 720.0 * effect_scale, 0.25, 1.0, 0.4)
+			# A chrysanthemum hangs in the air on long golden threads.
+			_sparks(node, "wide", time, wide * 1.15, primary, secondary, {"streak": 0.4, "life": 3.0, "fall": 11.0, "size": 1.05})
 			if kind == 4:
-				_puff(node, _PARTICLE_STARS, secondary, 32, 1.5, 20.0 * effect_scale, 40.0 * effect_scale, 0.8 * 64.0 * effect_scale, 100.0 * effect_scale, -10.0, false)
+				_sparks(node, "ball", time + 0.12, wide * 0.45, secondary, Color.WHITE, {"twinkle": 1.0, "size": 1.1})
 		5, 6:
-			var ring := _puff(node, _SOFT, primary, 16, 1.0, 70.0 * effect_scale, 80.0 * effect_scale, 1.3 * 16.0 * effect_scale, 200.0 * effect_scale, -15.0, true)
-			ring.rotation_degrees.x = randf_range(50.0, 100.0)
 			_bloom(node, _PARTICLE_STARS, primary, 50.0 * effect_scale, 75.0 * effect_scale, 0.0, 1.0, 0.0)
+			var tilt := Basis.from_euler(Vector3(_dice.randf_range(0.9, 1.4), _dice.randf_range(-0.6, 0.6), 0.0))
+			_sparks(node, "ring", time, wide * 1.15, primary, primary, {"fall": 3.0, "size": 1.2}, tilt)
 			if kind == 6:
-				_puff(node, _PARTICLE_STARS, secondary, 24, 1.2, 20.0 * effect_scale, 40.0 * effect_scale, 0.8 * 64.0 * effect_scale, 75.0 * effect_scale, -10.0, false)
+				_sparks(node, "ball", time, wide * 0.55, secondary, secondary, {"fall": 3.0})
 		7:
-			_puff(node, _SOFT, primary, 24, 1.2, 15.0 * effect_scale, 35.0 * effect_scale, 16.0 * effect_scale, 250.0 * effect_scale, 10.0, false)
 			_bloom(node, _RAYS, primary, 100.0 * effect_scale, 700.0 * effect_scale, 0.0, 0.25, 0.0)
+			_sparks(node, "ball", time, wide * 0.7, primary, Color(1.0, 0.9, 0.4), {"swirl": 5.0, "drag": 1.2, "life": 2.6, "streak": 0.16})
 		8, 10:
-			_explode_trails(node, primary, effect_scale)
+			_explode_trails(node, primary, effect_scale, time)
+			_sparks(node, "crown", time, wide * 0.8, primary, secondary, {"streak": 0.3, "fall": 12.0, "life": 2.4})
 		14:
 			_puff(node, _ICECREAM, Color.WHITE, 48, 3.25, 18.0 * effect_scale, 22.0 * effect_scale, 0.5 * 18.0 * effect_scale, 150.0 * effect_scale, -0.25, false)
+			_sparks(node, "icecream", time, wide * 1.1, Color(1.0, 0.8, 0.55), Color(1.0, 0.65, 0.8), _HOLD)
 
 
-func _explode_trails(node: Node3D, color: Color, effect_scale: float) -> void:
-	for vel in _TRAILS:
-		var jitter := Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(0, 50))
-		var shot := (vel + jitter) * effect_scale
-		var spark := Node3D.new()
-		node.add_child(spark)
-		_trail(spark, _PARTICLE_STARS, color, 2.0, 0.3 * 64.0 * effect_scale)
-		var record := {
-			"node": spark,
-			"start": Vector3.ZERO,
-			"vel": _godot(shot),
-			"grav": 0.6,
-			"age": 0.0,
-			"burst": 2.1,
-			"boomed": false,
-			"kind": 9,
-			"fx": effect_scale,
-			"c1": color,
-			"c2": color,
-		}
-		_live.append(record)
+## The older bursts. Their size is already the distance the sparks fly.
+func _boom_classic(node: Node3D, shell: Dictionary, time: float) -> void:
+	var wide := float(shell["scale"])
+	var primary: Color = shell["c1"]
+	var secondary: Color = shell["c2"]
+	if int(shell["kind"]) == _POP:
+		_burst_sound(12.0)
+		_bloom(node, _BLAST, primary, 4.0, 16.0, 0.0, 0.2, 0.0)
+		return
+	_burst_sound(wide)
+	_shine(primary, wide)
+	_smoke(node, primary, wide)
+	_bloom(node, _GLOW, Color(primary, 0.5), wide * 2.0, wide * 5.0, 0.0, 0.4, 0.0)
+	_bloom(node, _RAYS, primary, wide * 0.3, wide * 1.8, 0.0, 0.25, 0.0)
+	match int(shell["kind"]):
+		_HOOP:
+			var tilt := Basis.from_euler(Vector3(_dice.randf_range(-1.3, 1.3), _dice.randf_range(-1.0, 1.0), 0.0))
+			_sparks(node, "ring", time, wide, primary, secondary, {"fall": 3.0, "size": 1.1}, tilt)
+		_PICTURE:
+			# Turned around, because the toons watch from behind the show's own front.
+			_sparks(node, String(shell["shape"]), time, wide, primary, secondary, _HOLD, Basis(Vector3.UP, PI))
+		_:
+			_sparks(node, "ball" if wide < 34.0 else "wide", time, wide, primary, secondary, {"life": 2.0 if wide < 34.0 else 2.6, "twinkle": 0.8, "size": 1.0 if wide < 20.0 else 1.35})
+
+
+func _explode_trails(node: Node3D, color: Color, effect_scale: float, time: float) -> void:
+	for vel: Vector3 in _TRAILS:
+		var jitter := Vector3(_dice.randf_range(-20, 20), _dice.randf_range(-20, 20), _dice.randf_range(0, 50))
+		_comet(time, node.position, _godot((vel + jitter) * effect_scale), 19.2, 2.1, 1.5, 1.3, color, Color(1.0, 0.85, 0.5), false)
+
+
+## One burst of sparks. `look` holds what differs from the shader's own settings.
+func _sparks(node: Node3D, shape: String, time: float, wide: float, primary: Color, secondary: Color, look: Dictionary, turned := Basis.IDENTITY) -> void:
+	var life := float(look.get("life", 2.0))
+	var mat := ShaderMaterial.new()
+	mat.shader = _BURST_SHADER
+	mat.set_shader_parameter("radius", wide)
+	mat.set_shader_parameter("first", primary)
+	mat.set_shader_parameter("second", secondary)
+	for part: String in look:
+		mat.set_shader_parameter(part, look[part])
+	var piece := _piece(shape, mat, time, life)
+	piece.position = node.position
+	piece.basis = turned
+
+
+func _comet(time: float, from: Vector3, vel: Vector3, pull: float, burn: float, linger: float, wide: float, primary: Color, secondary: Color, eased: bool) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = _COMET_SHADER
+	mat.set_shader_parameter("speed", vel)
+	mat.set_shader_parameter("pull", pull)
+	mat.set_shader_parameter("burn", burn)
+	mat.set_shader_parameter("linger", linger)
+	mat.set_shader_parameter("size", wide)
+	mat.set_shader_parameter("first", primary)
+	mat.set_shader_parameter("second", secondary)
+	mat.set_shader_parameter("eased", 1.0 if eased else 0.0)
+	_piece("comet", mat, time, burn + linger).position = from
+
+
+func _piece(shape: String, mat: ShaderMaterial, time: float, life: float) -> MeshInstance3D:
+	mat.render_priority = _OVER
+	mat.set_shader_parameter("age", _clock - time)
+	var piece := MeshInstance3D.new()
+	piece.mesh = _SHAPES.mesh(shape)
+	piece.material_override = mat
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(piece)
+	_pieces.append({"node": piece, "mat": mat, "from": time, "end": time + life})
+	return piece
+
+
+## A burst lights up the whole place for a moment, from where it went off.
+func _shine(color: Color, wide: float) -> void:
+	var more := clampf(wide / 60.0, 0.15, 1.0)
+	_flash_color = color.lerp(Color.WHITE, 0.3) if _flash < 0.05 else _flash_color.lerp(color.lerp(Color.WHITE, 0.3), 0.5)
+	_flash = minf(maxf(_flash, more), 1.0)
+
+
+## The puff left behind once the sparks are gone, still a little lit by them.
+func _smoke(node: Node3D, color: Color, wide: float) -> void:
+	if wide < 24.0:
+		return
+	var puff := _sprite(node, _SMOKE_TEX, Color(color.lerp(Color(0.5, 0.52, 0.6), 0.75), 0.0), wide * 0.8)
+	var mat := puff.material_override as StandardMaterial3D
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	mat.render_priority = _OVER - 2
+	var drift := create_tween()
+	drift.tween_property(mat, "albedo_color:a", 0.13, 0.7)
+	drift.parallel().tween_property(puff, "scale", Vector3.ONE * wide * 1.7, 4.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	drift.parallel().tween_property(puff, "position", Vector3(wide * 0.25, -wide * 0.12, 0.0), 4.2)
+	drift.parallel().tween_property(mat, "albedo_color:a", 0.0, 3.4).set_delay(0.8)
 
 
 func _sprite(parent: Node3D, tex: Texture2D, color: Color, size: float) -> MeshInstance3D:
@@ -425,28 +607,6 @@ func _puff(parent: Node3D, tex: Texture2D, color: Color, amount: int, life: floa
 	return bits
 
 
-func _trail(parent: Node3D, tex: Texture2D, color: Color, life: float, size: float) -> void:
-	var bits := GPUParticles3D.new()
-	bits.name = "Trail2" if parent.get_node_or_null("Trail") != null else "Trail"
-	bits.local_coords = false
-	bits.amount = 24
-	bits.lifetime = maxf(life, 0.1)
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
-	process.direction = Vector3(0, 1, 0)
-	process.spread = 12.0
-	process.initial_velocity_min = 0.2
-	process.initial_velocity_max = 0.8
-	process.gravity = Vector3.ZERO
-	process.scale_min = maxf(size, 0.05)
-	process.scale_max = maxf(size, 0.05)
-	process.color = color
-	bits.process_material = process
-	bits.draw_pass_1 = _quad
-	bits.material_override = _mat(tex, Color.WHITE)
-	parent.add_child(bits)
-
-
 func _mat(tex: Texture2D, color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -457,6 +617,8 @@ func _mat(tex: Texture2D, color: Color) -> StandardMaterial3D:
 	mat.albedo_texture = tex
 	mat.albedo_color = color
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.disable_fog = true
+	mat.render_priority = _OVER
 	return mat
 
 
@@ -469,17 +631,25 @@ func _whistle() -> void:
 	player.finished.connect(player.queue_free)
 
 
-func _burst_sound() -> void:
+## A big burst is louder and deeper. The boom comes a moment after the flash, as it does from
+## far away.
+func _burst_sound(wide: float) -> void:
+	if _booms >= 10:
+		return
+	_booms += 1
 	var player := ToonAudio.effect_player()
 	player.stream = _BURST_SFX[randi() % _BURST_SFX.size()]
-	player.volume_db = linear_to_db(0.8)
+	player.volume_db = linear_to_db(clampf(0.3 + wide / 110.0, 0.35, 0.8))
+	player.pitch_scale = clampf(1.25 - wide / 200.0, 0.88, 1.2) * randf_range(0.95, 1.05)
 	add_child(player)
-	player.play()
-	player.finished.connect(player.queue_free)
+	player.finished.connect(func() -> void:
+		_booms -= 1
+		player.queue_free())
+	get_tree().create_timer(0.14).timeout.connect(player.play)
 
 
 func _begin_music() -> void:
-	var stream: AudioStream = _MUSIC.get(_show)
+	var stream: AudioStream = _MUSIC.get(_show if _MUSIC.has(_show) else _show.get_slice("_", 0) + "_")
 	if stream == null:
 		return
 	_music = ToonAudio.music_player()
@@ -498,6 +668,55 @@ func _night() -> void:
 	elif _clock >= _restore_at:
 		amount = clampf((_clock - _restore_at) / 2.5, 0.0, 1.0)
 	_set_night(amount)
+	_light_world(amount)
+
+
+## The place as it was, so the show can dim it and hand it back.
+func _ready_world() -> void:
+	var world := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world != null and world.environment != null:
+		_world = world.environment
+		_fog_light = _world.fog_light_energy
+	_dusk = ShaderMaterial.new()
+	_dusk.shader = _DUSK_SHADER
+	_dusk.render_priority = _OVER - 10
+	_dusk_view = _everywhere("NightTint", _quad, _dusk)
+	_stars = ShaderMaterial.new()
+	_stars.shader = _STAR_SHADER
+	_stars.render_priority = _OVER - 5
+	_everywhere("NightStars", _SHAPES.mesh("stars"), _stars)
+
+
+## Something that is always in view, wherever the camera looks.
+func _everywhere(title: String, mesh: Mesh, mat: ShaderMaterial) -> MeshInstance3D:
+	var made := MeshInstance3D.new()
+	made.name = title
+	made.mesh = mesh
+	made.material_override = mat
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	made.extra_cull_margin = 16384.0
+	add_child(made)
+	return made
+
+
+## 1 is the place's own light and 0 is the middle of the show, plus whatever is bursting.
+func _light_world(amount: float) -> void:
+	var dark := 1.0 - amount
+	var lit := _flash * _flash * _FLASH
+	if _world != null:
+		# Donald's Dock is hazy, and white haze would hide the whole sky.
+		_world.fog_light_energy = _fog_light * lerpf(1.0, 0.3, dark)
+	if _dusk != null:
+		var tint := Color.WHITE.lerp(_DUSK + _flash_color * lit, dark)
+		_dusk.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+		_dusk_view.visible = dark > 0.002
+	if _stars != null:
+		_stars.set_shader_parameter("shown", dark)
+
+
+## Where to look: about the middle of the sky the shells fill.
+func heart() -> Vector3:
+	return global_position + Vector3.UP * 95.0
 
 
 func _set_night(amount: float) -> void:
@@ -509,7 +728,8 @@ func _set_night(amount: float) -> void:
 		return
 	var sky := host.get_node_or_null("ToontownSky")
 	if sky != null and sky.has_method("set_night"):
-		sky.call("set_night", amount)
+		# Not all the way to black. A deep blue still shows the clouds and hills.
+		sky.call("set_night", lerpf(0.4, 1.0, amount))
 
 
 func _place() -> void:
@@ -534,13 +754,18 @@ func _place() -> void:
 		panda = Vector3(150, 0, 50)
 	elif file == "goofy_speedway.tscn":
 		panda = Vector3(60, -350, 80)
-	elif file.begins_with("acorn"):
+	elif file == "acorn_acres.tscn":
 		panda = Vector3(-450, -80, 140)
+	if not party:
+		# A little farther off and lower than the original stood them, so a whole show fits in
+		# one look up from the middle of the playground.
+		panda = Vector3(panda.x, panda.y, 0.0).normalized() * maxf(Vector2(panda.x, panda.y).length(), 190.0) + Vector3(0.0, 0.0, 145.0 if file == "acorn_acres.tscn" else 25.0)
 	var placed := _godot(panda)
 	position = placed
 	if party:
 		scale = Vector3.ONE * 1.8
-	var away := placed.normalized()
+	# Straight up is up. Only the way it faces follows where it stands.
+	var away := Vector3(placed.x, 0.0, placed.z).normalized()
 	if away.length_squared() < 0.001:
 		away = Vector3(0, 0, 1)
 	var side := Vector3.UP.cross(away)
@@ -551,7 +776,7 @@ func _place() -> void:
 
 
 func _opening() -> String:
-	match _show:
+	match _show.get_slice("_", 0):
 		"july4":
 			return "Toon HQ: Welcome to summer fireworks! Enjoy the show!"
 		"newyear":
@@ -563,7 +788,7 @@ func _opening() -> String:
 
 
 func _closing() -> String:
-	match _show:
+	match _show.get_slice("_", 0):
 		"july4":
 			return "Toon HQ: Hope you enjoyed the show! Have a great summer!"
 		"newyear":
@@ -574,10 +799,15 @@ func _closing() -> String:
 			return "Hope you enjoyed the show!"
 
 
+## Names whatever Look Up is set to right now, on the keyboard or else on the controller.
 func _instructions() -> String:
-	if _show == "summer":
-		return "Hit the \"Page Up\" key to see better."
-	return "Toon HQ: Hit the \"Page Up\" key to see the show!"
+	var who := "" if _show == "summer" else "Toon HQ: "
+	var key := Keybinds.label("look_up")
+	if key == "" and Keybinds.pad_label("look_up") != "None":
+		key = Keybinds.pad_label("look_up")
+	if key == "":
+		return who + "Look up to see the show!"
+	return who + "Hit the \"%s\" key to see the show!" % key
 
 
 func _say(text: String) -> void:
@@ -601,11 +831,12 @@ static func present(host: Node, show_name: String, at: int = -1, delay: float = 
 	if host == null:
 		return
 	if at < 0:
-		at = int(Time.get_unix_time_from_system())
+		at = int(ToonNet.now())
 	var token := "%s:%d:%.1f" % [show_name, at, delay]
 	if String(host.get_meta("dev_show", "")) == token and host.get_node_or_null("FireworkShow") != null:
 		return
 	host.set_meta("dev_show", token)
+	host.set_meta("show_at", at)
 	var existing := host.get_node_or_null("FireworkShow")
 	if existing != null and existing.has_method("takeover"):
 		existing.call("takeover")
@@ -621,6 +852,8 @@ static func present(host: Node, show_name: String, at: int = -1, delay: float = 
 static func follow(host: Node) -> void:
 	if host == null:
 		return
+	if _playground_file(host.scene_file_path.get_file()):
+		_watch_holiday(host)
 	var state: Dictionary = ToonNet.latest("dev:fireworks")
 	var show := String(state.get("show", ""))
 	if show == "":
@@ -638,7 +871,51 @@ static func follow(host: Node) -> void:
 				return
 		elif there != "" and there != here:
 			return
-	present(host, show, int(state.get("at", 0)), delay)
+	# A later show, like the one on the hour, has taken this one's place.
+	var at := int(state.get("at", 0))
+	if int(host.get_meta("show_at", 0)) > at:
+		return
+	present(host, show, at, delay)
+
+
+## The show that is up in this place right now, or null.
+static func playing(host: Node) -> Node3D:
+	return host.get_node_or_null("FireworkShow") as Node3D if host != null else null
+
+
+## In firework season there is a show in every playground at the top of each hour. It is
+## worked out from the host's clock, so nobody has to send it and everyone sees the same one.
+static func _watch_holiday(host: Node) -> void:
+	var second := int(ToonNet.now())
+	if int(host.get_meta("show_look", 0)) == second:
+		return
+	host.set_meta("show_look", second)
+	var season := _HOLIDAYS.firework_season()
+	if season == "":
+		return
+	var clock := ToonNet.clock()
+	var past := int(clock.get("minute", 0)) * 60 + int(clock.get("second", 0))
+	if past >= 3540 and int(host.get_meta("show_soon", -1)) != int(clock.get("hour", 0)):
+		host.set_meta("show_soon", int(clock.get("hour", 0)))
+		var chat := host.get_tree().root.find_child("SpeedChat", true, false)
+		if chat != null and chat.has_method("alert"):
+			chat.call("alert", "Toon HQ: The fireworks start in one minute! Find a good spot!")
+	var at := second - past
+	if past > 110 or int(host.get_meta("show_at", 0)) >= at:
+		return
+	present(host, _show_of_the_hour(host, season, int(clock.get("hour", 0))), at)
+
+
+## The big show, then this playground's own older one, then one from another playground.
+static func _show_of_the_hour(host: Node, season: String, hour: int) -> String:
+	match hour % 4:
+		0:
+			return season
+		2:
+			return "combo" if season == "july4" else season
+		3:
+			return "%s_%d" % [season, int(float(hour) / 4.0) % 6 + 1]
+	return "%s_%d" % [season, _HOMES.get(host.scene_file_path.get_file(), hour % 6 + 1)]
 
 
 static func _playground_file(file: String) -> bool:
@@ -658,7 +935,7 @@ static func _playground_file(file: String) -> bool:
 func _vec(value: Variant) -> Vector3:
 	if value is String:
 		if String(value) == "rv":
-			return Vector3(randi_range(-60, 60), randi_range(10, 30), randi_range(125, 150))
+			return Vector3(_dice.randi_range(-60, 60), _dice.randi_range(10, 30), _dice.randi_range(125, 150))
 		return Vector3.ZERO
 	if value is Array and (value as Array).size() >= 4:
 		var row: Array = value
@@ -668,7 +945,7 @@ func _vec(value: Variant) -> Vector3:
 
 func _color(value: Variant) -> Color:
 	if value is String or ((value is int or value is float) and int(value) == -1):
-		return _PALETTE[randi() % _PALETTE.size()]
+		return _PALETTE[_dice.randi() % _PALETTE.size()]
 	if value is Array and (value as Array).size() >= 5:
 		var row: Array = value
 		return Color(float(row[1]), float(row[2]), float(row[3]), float(row[4]))

@@ -5,7 +5,7 @@ extends Control
 ## One aspect unit is half the viewport height. x is divided by the aspect ratio.
 
 const _DIALOG := preload("res://assets/gui/minigames/dialog_box.png")
-const _JAR := preload("res://assets/gui/purchase/Jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 ## dialog_box_gui geom, measured from the exported tight bounds.
 const _DIALOG_W := 1.1122
 const _DIALOG_H := 1.1861
@@ -26,31 +26,17 @@ var _panel_scale := 1.0
 var _origin := Vector2.ZERO
 var _alpha := 1.0
 var _head_h := 3.21496
-var _power := 8.0
-var _all_out := false
-var _tint := Color(0, 1, 0, 0.6)
-var _arrows: Array[TextureRect] = []
-var _arrow_on := false
-var _arrow_hot := -1
-var _target := 8.0
-var _flip_tint := Color(0, 1, 0, 1)
 var _results: Array[int] = []
 var _throb: Tween
 
 var _card: TextureRect
-var _extra_card: TextureRect
 var _jar_root: Control
+## The best reward so far, which is a full jar here.
+var _most := 1
 var _name: Label
 var _number: Label
 var _title: Label
-var _flips: Label
-var _slow: Label
-var _fast: Label
-var _banner: Label
 var _meter: LaffMeter
-var _fill: ColorRect
-var _white_tick: ColorRect
-var _red_tick: ColorRect
 var _marks: Array[Label] = []
 
 
@@ -67,16 +53,8 @@ func open(which: String) -> void:
 		_build_avatar()
 	elif kind == "jar":
 		_build_jar()
-	elif kind == "treasure":
-		_build_treasure()
-	elif kind == "points":
-		_build_points()
 	elif kind == "ring":
 		_build_ring()
-	elif kind == "power":
-		_build_power()
-	elif kind == "slingshot":
-		_build_slingshot()
 	relayout()
 
 
@@ -85,16 +63,8 @@ func relayout() -> void:
 		_layout_avatar()
 	elif kind == "jar":
 		_layout_jar()
-	elif kind == "treasure":
-		_layout_treasure()
-	elif kind == "points":
-		_layout_points()
 	elif kind == "ring":
 		_layout_ring()
-	elif kind == "power":
-		_layout_power()
-	elif kind == "slingshot":
-		_layout_slingshot()
 
 
 ## Sets the digits without the jar throb. begin() uses this for the opening value.
@@ -104,7 +74,7 @@ func prime(points: int) -> void:
 
 
 func sync(points: int) -> void:
-	if kind == "power" or kind == "ring":
+	if kind == "ring":
 		return
 	if points == _shown:
 		return
@@ -139,54 +109,6 @@ func mark_ring(index: int, success: bool) -> void:
 	relayout()
 
 
-## RingGamePerfect. Holds 1.5s, then fades for 0.5s.
-func perfect() -> void:
-	if _banner == null:
-		return
-	_banner.visible = true
-	_banner.modulate.a = 1.0
-	var tween := create_tween()
-	tween.tween_interval(1.5)
-	tween.tween_property(_banner, "modulate:a", 0.0, 0.5)
-
-
-func set_power(power: float, target: float, all_out: bool = false, tint: Color = Color(0, 1, 0, 0.6)) -> void:
-	_power = clampf(power, 0.0, 17.0)
-	_target = target
-	_all_out = all_out
-	_tint = tint
-	var slow := not all_out and _power < _target - 2.0
-	if _slow != null:
-		_slow.visible = slow
-	if _fast != null:
-		_fast.visible = not slow and not all_out and _power > _target + 2.0
-	_paint_gauge()
-
-
-## 0 is the right arrow and 1 is the left. hot is the arrow under the finger.
-func set_arrows(enabled: bool, hot: int) -> void:
-	_arrow_on = enabled
-	_arrow_hot = hot
-	_paint_arrows()
-
-
-func note_flip(flips: int, matches: int) -> void:
-	if _flips == null:
-		return
-	_flips.text = str(flips)
-	_flip_tint = _flip_color(matches, flips)
-	_flips.add_theme_color_override("font_color", _flip_tint)
-
-
-func show_round(round_number: int, points: int, shown: bool) -> void:
-	_shown = points
-	if _title != null:
-		_title.text = "Round %d - Keeping Best Score" % round_number
-	_paint_number()
-	visible = shown
-	relayout()
-
-
 func _build_avatar() -> void:
 	_panel_scale = 0.9 if kind == "avatar" else 1.0
 	_alpha = 0.75 if kind == "avatar" else 1.0
@@ -212,63 +134,15 @@ func _build_jar() -> void:
 	_jar_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_jar_root)
 	_card = _make_card(1.0, _jar_root)
-	_card.texture = _JAR
 	_card.modulate = Color.WHITE
 	_title = _make_label("REWARD", _jar_root)
 	_number = _make_label("", _jar_root)
-
-
-func _build_treasure() -> void:
-	_alpha = 0.7
-	_card = _make_card(_alpha)
-	_title = _make_label("Treasures Retrieved")
-	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_number = _make_label("0")
-
-
-func _build_points() -> void:
-	_card = _make_card(1.0)
-	_extra_card = _make_card(1.0)
-	_title = _make_label("Points:")
-	_number = _make_label("0")
-	_name = _make_label("Flips:")
-	_flips = _make_label("0")
 
 
 func _build_ring() -> void:
 	for _index in _RINGS:
 		_results.append(0)
 		_marks.append(_make_label("-"))
-	_banner = _make_label("PERFECT!")
-	_banner.visible = false
-
-
-func _build_power() -> void:
-	_card = _make_card(1.0)
-	_title = _make_label("Power Meter")
-	_slow = _make_label("Too\nslow")
-	_fast = _make_label("Too\nfast")
-	_slow.visible = false
-	_fast.visible = false
-	_fill = _make_bar(Color(0, 1, 0, 0.6))
-	_white_tick = _make_bar(Color(1, 1, 1, 1))
-	_red_tick = _make_bar(Color(1, 0, 0, 1))
-	var arrow_tex := load("res://assets/gui/nametag/arrow.png") as Texture2D
-	for index in 2:
-		var arrow := TextureRect.new()
-		arrow.texture = arrow_tex
-		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		arrow.flip_h = index == 1
-		add_child(arrow)
-		_arrows.append(arrow)
-
-
-func _build_slingshot() -> void:
-	_card = _make_card(1.0)
-	_title = _make_label("Round 1 - Keeping Best Score")
-	_name = _make_label(_toon_name(ToonRoster.selected_style()))
-	_number = _make_label("0")
 
 
 func _layout_avatar() -> void:
@@ -278,8 +152,13 @@ func _layout_avatar() -> void:
 	var height := _DIALOG_H * 0.24 * _panel_scale
 	_place_card(_card, _origin.x, _origin.y, width, height, 1.0)
 	var name_scale := 0.055 * _panel_scale
+	var name_width := 7.5 * name_scale
+	# A long name gets smaller. On a second line it would hide behind the Laff meter.
+	var called := ToonGui.font().get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0
+	name_scale = minf(name_scale, name_width * 0.95 / maxf(called, 1.0))
 	_style_ui(_name, Color.BLACK, name_scale, Color(1, 1, 1, 1), 1)
-	_put_line(_name, _origin.x, _origin.y + 0.06 * _panel_scale, 7.5 * name_scale)
+	_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_put_line(_name, _origin.x, _origin.y + 0.06 * _panel_scale, name_width)
 	var score_scale := 0.1 * _panel_scale
 	_style_ui(_number, Color.BLACK, score_scale, Color(0, 0, 0, 0), 0)
 	_put_line(_number, _origin.x + 0.1 * _panel_scale, _origin.y - 0.09 * _panel_scale, 0.22 * _panel_scale)
@@ -300,32 +179,7 @@ func _layout_jar() -> void:
 	var title_px := _px(0.08 * 0.65)
 	ToonGui.style_sign(_title, _YELLOW, title_px, Color(0, 0, 0, 1), maxi(int(round(float(title_px) * 0.12)), 1))
 	_put_local(_title, box.size, 0.0, 0.06, 0.65, 0.08 * 0.65, _ALIGN_CENTER, box.size.x)
-	ToonGui.style_sign(_number, _YELLOW, _px(0.2 * 0.65), Color(0, 0, 0, 0), 0)
-	_put_local(_number, box.size, 0.0, -0.13, 0.65, 0.2 * 0.65, _ALIGN_CENTER, box.size.x)
-
-
-func _layout_treasure() -> void:
-	modulate = Color(1, 1, 1, _alpha)
-	_place_card(_card, -1.19, 0.75, _DIALOG_W * 0.24, _DIALOG_H * 0.24, 1.0)
-	_style_ui(_title, Color.BLACK, 0.05, Color(1, 1, 1, 1), 1)
-	_put(_title, -1.19, 0.81, 0.05, _ALIGN_CENTER, 7.5 * 0.05)
-	_style_ui(_number, Color.BLACK, 0.08, Color(0, 0, 0, 0), 0)
-	_put(_number, -1.19, 0.66, 0.08, _ALIGN_CENTER, 0.2)
-
-
-func _layout_points() -> void:
-	var width := _DIALOG_W * 0.4
-	var height := _DIALOG_H * 0.1
-	_place_card(_card, -0.33, 0.9, width, height, 1.0)
-	_place_card(_extra_card, 0.33, 0.9, width, height, 1.0)
-	_style_ui(_title, Color.BLACK, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_title, -0.524, 0.89, 0.07, _ALIGN_LEFT, 0.28)
-	_style_ui(_number, Color(0, 0.5, 0, 1), 0.07, Color(0, 0, 0, 0), 0)
-	_put(_number, -0.148, 0.885, 0.07, _ALIGN_RIGHT, 0.16)
-	_style_ui(_name, Color.BLACK, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_name, 0.136, 0.89, 0.07, _ALIGN_LEFT, 0.22)
-	_style_ui(_flips, _flip_tint, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_flips, 0.512, 0.885, 0.07, _ALIGN_RIGHT, 0.16)
+	_paint_number()
 
 
 func _layout_ring() -> void:
@@ -336,39 +190,14 @@ func _layout_ring() -> void:
 		var lifted := -0.915 if result == 0 else -0.93
 		ToonGui.style_sign(mark, _mark_color(result), _px(0.1), Color(0, 0, 0, 0), 0)
 		_put(mark, -1.0 + 0.085 * float(index), lifted, 0.1, _ALIGN_CENTER, 0.08)
-	if _banner != null:
-		ToonGui.style_sign(_banner, Color(1, 1, 0.5, 1), _px(0.25), Color(0, 0, 0, 0), 0)
-		_put(_banner, 0.0, 0.0, 0.25, _ALIGN_CENTER, 1.4)
-
-
-func _layout_power() -> void:
-	_place_card(_card, 0.0, 0.4, _DIALOG_W * 0.48, _DIALOG_H * 0.7, 1.0)
-	_style_ui(_title, Color.BLACK, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_title, 0.01, 0.69, 0.07, _ALIGN_CENTER, 0.5)
-	var blue := Color(0.1, 0.3, 0.6, 1)
-	_style_ui(_slow, blue, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_slow, -0.15, 0.45, 0.07, _ALIGN_CENTER, 0.16)
-	_style_ui(_fast, blue, 0.07, Color(0, 0, 0, 0), 0)
-	_put(_fast, 0.15, 0.45, 0.07, _ALIGN_CENTER, 0.16)
-	_place_arrows()
-	_paint_gauge()
-
-
-func _layout_slingshot() -> void:
-	_place_card(_card, 0.0, 0.587, _DIALOG_W * 1.75, _DIALOG_H * 0.75, 1.0)
-	_style_ui(_title, Color.BLACK, 0.08, Color(0, 0, 0, 0), 0)
-	_put(_title, 0.0, 0.867, 0.08, _ALIGN_CENTER, 1.6)
-	_style_ui(_name, Color.BLACK, 0.08, Color(0, 0, 0, 0), 0)
-	_put(_name, -0.8, 0.727, 0.08, _ALIGN_LEFT, 1.2)
-	_style_ui(_number, Color.BLACK, 0.08, Color(0, 0, 0, 0), 0)
-	_put(_number, 0.8, 0.727, 0.08, _ALIGN_RIGHT, 0.7)
 
 
 func _paint_number() -> void:
 	if _number == null:
 		return
-	if kind == "jar" and _shown <= 0:
-		_number.text = ""
+	if kind == "jar":
+		_most = maxi(_most, _shown)
+		_JAR.show(_card, _number, maxi(_shown, 0), _most)
 	else:
 		_number.text = str(_shown)
 
@@ -393,65 +222,6 @@ func _reward_tick() -> void:
 			host.call("_sfx", "tick_counter")
 			return
 		host = host.get_parent()
-
-
-func _paint_gauge() -> void:
-	if _fill == null:
-		return
-	# WaitBar frameSize (-0.6, 0.6, -0.2, 0.2) at scale 0.35, rolled -90 so it grows upward.
-	var slot := _rect(0.0, 0.4, 0.14, 0.42)
-	var ratio := clampf(_power / 17.0, 0.0, 1.0)
-	var fill_h := slot.size.y * ratio
-	_fill.color = _tint
-	_fill.position = Vector2(slot.position.x, slot.position.y + slot.size.y - fill_h)
-	_fill.size = Vector2(slot.size.x, maxf(fill_h, 1.0))
-	_tick(_white_tick, _target)
-	_tick(_red_tick, _target + 1.0)
-
-
-func _place_arrows() -> void:
-	if _arrows.is_empty():
-		return
-	var size := _aspect_px(0.2)
-	for index in _arrows.size():
-		var arrow := _arrows[index]
-		var spot := _anchor(0.12 - 0.24 * float(index), 0.14)
-		arrow.position = spot - Vector2(size, size) * 0.5
-		arrow.size = Vector2(size, size)
-	_paint_arrows()
-
-
-func _paint_arrows() -> void:
-	for index in _arrows.size():
-		var arrow := _arrows[index]
-		if not _arrow_on:
-			arrow.modulate = Color(1, 0, 0, 0.3)
-		elif index == _arrow_hot:
-			arrow.modulate = Color(1, 0.7, 0, 1)
-		else:
-			arrow.modulate = Color(1, 0, 0, 1)
-
-
-func _tick(node: ColorRect, value: float) -> void:
-	var slot := _rect(0.0, 0.4, 0.14, 0.42)
-	var frac := clampf(value / 17.0, 0.0, 1.0)
-	var tick := maxf(slot.size.y / 17.0, 2.0)
-	var y := slot.position.y + slot.size.y * (1.0 - frac) - tick * 0.5
-	node.position = Vector2(slot.position.x - 6.0, y)
-	node.size = Vector2(slot.size.x + 12.0, tick)
-
-
-func _flip_color(matches: int, flips: int) -> Color:
-	var ideal := maxi(int(round(float(matches) * 2.0 * 1.6)), 2)
-	var cap := ideal * 2
-	var modifier := 0.0
-	if flips < ideal:
-		modifier = 1.0
-	elif flips > cap:
-		modifier = 0.0
-	else:
-		modifier = float(cap - flips) / float(maxi(cap - ideal, 1))
-	return Color(1.0 - modifier, modifier, 0.0, 1.0)
 
 
 func _place_card(card: TextureRect, ax: float, az: float, aw: float, ah: float, alpha: float) -> void:
@@ -524,14 +294,6 @@ func _make_label(text: String, parent: Node = null) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(parent if parent != null else self).add_child(label)
 	return label
-
-
-func _make_bar(color: Color) -> ColorRect:
-	var bar := ColorRect.new()
-	bar.color = color
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bar)
-	return bar
 
 
 func _style_ui(label: Label, color: Color, font_aspect: float, outline: Color, outline_px: int) -> void:

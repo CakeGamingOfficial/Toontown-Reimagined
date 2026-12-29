@@ -19,6 +19,7 @@ const _EMOTE := preload("res://assets/gui/speedchat/emotionIcon.png")
 const _MENU := "res://assets/gui/speedchat/menu.json"
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _BULLETIN := preload("res://scenes/gui/toon_bulletin.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -143,8 +144,9 @@ var _header: HBoxContainer
 var _gear: Button
 var _settings: PanelContainer
 var _settings_open := false
-var _alert_box: PanelContainer
-var _alert_label: Label
+var _alert_box: _BULLETIN
+var _alert_last := ""
+var _alert_at := 0
 var _alert_queue: PackedStringArray = PackedStringArray()
 var _alert_left := 0.0
 
@@ -1462,7 +1464,10 @@ func _poll_alerts(delta: float) -> void:
 
 func _queue_alert(text: String) -> void:
 	var clean := text.replace("\n", " ").strip_edges()
-	if clean == "":
+	if clean == "" or _alert_queue.has(clean):
+		return
+	# A holiday and its first firework show can both say the same thing at once.
+	if clean == _alert_last and Time.get_ticks_msec() - _alert_at < 20000:
 		return
 	var line := "[color=#7a5a3a]%s[/color] %s" % [_clock(), _bb(clean)]
 	_append("system", line, -1)
@@ -1474,54 +1479,27 @@ func _queue_alert(text: String) -> void:
 func _present_alert() -> void:
 	if _alert_queue.is_empty():
 		if _alert_box != null:
-			_alert_box.visible = false
+			_alert_box.put_away()
+			_alert_left = 1.0
 		return
-	var text := _alert_queue[0]
+	_alert_last = _alert_queue[0]
+	_alert_at = Time.get_ticks_msec()
 	_alert_queue.remove_at(0)
-	_ensure_alert()
-	_alert_label.text = text
-	_alert_box.visible = true
-	_alert_left = 5.0
+	if _alert_box == null:
+		_alert_box = _BULLETIN.new()
+		add_child(_alert_box)
+	_alert_box.show_news(_alert_last)
+	_alert_left = _BULLETIN.seconds(_alert_last, not _alert_queue.is_empty())
 	_place_alert()
-
-
-func _ensure_alert() -> void:
-	if _alert_box != null:
-		return
-	_alert_box = PanelContainer.new()
-	_alert_box.name = "SystemAlert"
-	_alert_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_alert_box.z_index = 40
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(1, 1, 1, 0.98)
-	box.border_color = Color(0.05, 0.05, 0.05)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(16)
-	box.content_margin_left = 16
-	box.content_margin_right = 16
-	box.content_margin_top = 8
-	box.content_margin_bottom = 8
-	_alert_box.add_theme_stylebox_override("panel", box)
-	_alert_label = Label.new()
-	_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_alert_label.custom_minimum_size = Vector2(560, 0)
-	_alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(_alert_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
-	_alert_box.add_child(_alert_label)
-	add_child(_alert_box)
 
 
 func _place_alert() -> void:
 	if _alert_box == null or not _alert_box.visible:
 		return
-	_alert_box.reset_size()
 	var view := size
 	if view.x < 32.0:
 		view = get_viewport_rect().size
-	var k := _ui_k()
-	_alert_box.scale = Vector2.ONE * k
-	_alert_box.position = Vector2(maxf((view.x - _alert_box.size.x * k) * 0.5, 8.0), 28.0 * k)
+	_alert_box.seat(view, _ui_k())
 
 
 ## Boarding groups, guilds, and system notices can drop a line in later.

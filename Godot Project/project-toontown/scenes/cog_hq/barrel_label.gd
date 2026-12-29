@@ -5,7 +5,7 @@ extends RefCounted
 ## Z is up, and the label faces -Y.
 
 const _ICE := preload("res://assets/neighborhoods/toontown_central/props/icecream.glb")
-const _JAR := preload("res://assets/gui/purchase/Jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 ## gagNode.setColorScale(0.7, 0.7, 0.6, 1)
 const _TINT := Color(0.7, 0.7, 0.6, 1.0)
 ## gagLabelDCS.setColor(0.15, 0.15, 0.1)
@@ -43,14 +43,14 @@ static func dress(root: Node3D, kind: String, track: int, level: int) -> void:
 	if kind == "healBarrel":
 		_ice_cream(host)
 		return
-	var texture: Texture2D = _JAR if kind == "beanBarrel" else BattleMenu.icon_for(track, clampi(level, 0, 6))
+	var texture: Texture2D = _JAR.art() if kind == "beanBarrel" else BattleMenu.icon_for(track, clampi(level, 0, 6))
 	if texture == null:
 		return
 	var size := Vector2(_GAG_CARD, _GAG_CARD) * _GAG_SCALE
 	var at := _FACE
 	if kind == "beanBarrel":
-		# Jar is 0.433 by 0.529 and is scaled by 3. It is centered on gagNode.
-		size = Vector2(0.433, 0.529) * 3.0
+		# The old jar was 0.433 wide and scaled by 3. This one is square.
+		size = Vector2.ONE * 0.48 * 3.0
 	var quad := QuadMesh.new()
 	quad.size = size
 	var icon := MeshInstance3D.new()

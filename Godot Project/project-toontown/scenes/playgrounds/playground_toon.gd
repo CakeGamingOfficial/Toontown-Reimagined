@@ -72,7 +72,7 @@ const _PET_GUI := preload("res://scenes/pets/pet_shop_gui.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
 const _TELEPORT_SFX := "res://assets/audio/sfx/AV_teleport.ogg"
 const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
-const _JAR_MODEL := "res://assets/props/jellybean_jar.glb"
+const _BEAN_JAR := preload("res://scenes/gui/bean_jar.gd")
 # Toon.getJar: pitch 290, half a unit forward and up, in the right hand's space.
 const _JAR_XFORM := Transform3D(
 	Basis(
@@ -104,7 +104,14 @@ static var task_trip := {}
 ## Set when a street battle drops this toon to 0 laff. The next playground
 ## shows DeathForceAcknowledge once, then the Sad walk until a treasure heals them.
 static var went_sad := false
+# Kept between the playground and its shops, so walking through a door does not start the wait again.
+static var _rest_left := _REST_SECONDS
+var _rests_here := false
+var _told_trolley := false
 const _TOO_SAD := "You are too sad to fight the Cogs!\n\nPick up treasures in a playground until you are happy again."
+const _TOO_SAD_TROLLEY := "You may not board the trolley until your Laff meter is smiling."
+# SafeZoneManagerAI. A toon resting in a playground gets one laff back this often.
+const _REST_SECONDS := 30.0
 const _DEATH_ACK := "The Cogs took all your gags!\n\nYou are sad. You may not leave the playground until you are happy."
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
@@ -320,8 +327,6 @@ var _clerk_label: Label
 var _clerk_left := 0.0
 var _trolley: Node
 var _minigolf: Node
-var _jar_beans: Node3D
-var _bean_rest := Basis.IDENTITY
 # Walk up to the jellybean bank. The sphere opens the counter, the way
 # DistributedBank listens for enter on bankSphere.
 const _BANK_REACH := 4.0
@@ -379,6 +384,18 @@ var _cam_tick := 0
 # fishermen. Searching every physics step cost about 10 ms a step.
 var _scan_cache := {}
 var _cam_pitch := 0.0
+## Page Up and Page Down. 1 looks up, at the fireworks when there are any, and -1 looks down.
+var _cam_tip := 0
+## Half as wide as a firework show with room to spare, and the closest that fits on screen.
+const _SHOW_WIDE := 128.0
+const _SHOW_NEAR := 165.0
+var _tip_up := 0.0
+var _tip_down := 0.0
+var _tip_wide := false
+## Where the camera stands to watch a firework show, worked out once per look.
+var _show_seat := Vector3.ZERO
+var _show_seen: Node3D
+var _show_fov := 70.0
 var _cam_distance := 1.0
 ## Which of _CAM_VIEWS is in use. It stays the same from place to place.
 static var _cam_view := 0
@@ -501,6 +518,17 @@ func heal(amount: int) -> void:
 	_loadout.save()
 
 
+## DistributedToonAI.toonUpTask. Laff slowly comes back in a playground.
+func _rest(delta: float) -> void:
+	if not _rests_here or _battle_hold or laff_missing() == 0:
+		_rest_left = _REST_SECONDS
+		return
+	_rest_left -= delta
+	if _rest_left <= 0.0:
+		_rest_left = _REST_SECONDS
+		heal(1)
+
+
 var _squish_left := 0.0
 ## Seconds before a hazard can hurt again. Outlasts the freeze, so a Toon has time to walk clear.
 var _squish_safe := 0.0
@@ -621,6 +649,8 @@ func _ready() -> void:
 	if hood_here == 0 and not scene_path.is_empty():
 		hood_here = _PLACES.hood_for_file(scene_path.get_file())
 	var on_playground := _PLACES.is_playground(hood_here)
+	# These two can also stand on a street, where nobody rests.
+	_rests_here = on_playground and not _PLACES.is_shop(scene_path) and not _PLACES.is_toon_hq(scene_path)
 	if not restoring and not arriving and not logging_in and not incoming and not _tasks.in_playground and not on_playground:
 		queue_free()
 		return
@@ -801,6 +831,7 @@ func _process(delta: float) -> void:
 	_follow_disguise(delta)
 	if not _active or _player == null:
 		return
+	_rest(delta)
 	if _map != null and _body != null:
 		_map.call("follow", _body.global_position, _heading)
 	if _player != null:
@@ -919,6 +950,7 @@ func _physics_process(delta: float) -> void:
 	if _body != null:
 		_feel.stepped(_body.position - stood, _shown_heading - faced)
 	if _is_sad():
+		_try_trolley()
 		return
 	_try_tunnel()
 	_try_house_door()
@@ -972,6 +1004,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_cam_view(_cam_view + (-1 if back else 1))
 		get_viewport().set_input_as_handled()
 		return
+	for tip: int in [1, -1]:
+		if _KEYS.event_is(event, "look_up" if tip == 1 else "look_down") and Engine.get_process_frames() - _cam_follow_frame <= 2:
+			_cam_tip = 0 if _cam_tip == tip else tip
+			get_viewport().set_input_as_handled()
+			return
 	if _map != null and _map_hotkey(event):
 		_map.call("toggle")
 		get_viewport().set_input_as_handled()
@@ -1371,6 +1408,14 @@ func confirm_danger(place: String, dest := -1) -> bool:
 	return going
 
 
+func _too_sad_for_trolley() -> void:
+	_locked = true
+	_body.velocity = Vector3.ZERO
+	await _death_ack(_TOO_SAD_TROLLEY)
+	if is_inside_tree():
+		_locked = false
+
+
 func tell_too_sad() -> void:
 	var was_locked := _locked
 	_locked = true
@@ -1631,6 +1676,14 @@ func _try_trolley() -> void:
 	if _trolley == null or _body == null or _book != null and _book.is_open():
 		return
 	if not _trolley.can_board() or not _trolley.near(_body):
+		if not _trolley.near(_body):
+			_told_trolley = false
+		return
+	if _is_sad():
+		# Once for each time they walk up, or the message would never let them leave.
+		if not _told_trolley:
+			_told_trolley = true
+			_too_sad_for_trolley()
 		return
 	_locked = true
 	_body.velocity = Vector3.ZERO
@@ -1708,7 +1761,6 @@ func _use_bank(bank: Node3D) -> void:
 			else:
 				_player.pose_action("bank", ping)
 			_set_jar_scale(jar, _ease_out(clampf(anim_time / _BANK_JAR_IN, 0.0, 1.0)))
-			_face_jar_beans(jar)
 			if not shown and elapsed >= _BANK_GUI_AT:
 				shown = true
 				_open_bank_gui()
@@ -1734,7 +1786,6 @@ func _use_bank(bank: Node3D) -> void:
 		_player.pose_action("bank", lerpf(2.0, 0.0, along))
 		if jar != null:
 			_set_jar_scale(jar, 1.0 - _ease_in(along))
-			_face_jar_beans(jar)
 		_place_camera()
 		await get_tree().process_frame
 		if not is_inside_tree():
@@ -1742,7 +1793,6 @@ func _use_bank(bank: Node3D) -> void:
 		put += get_process_delta_time()
 	if jar != null and is_instance_valid(jar):
 		jar.queue_free()
-	_jar_beans = null
 	_player.end_action("bank")
 	_player.set_look_enabled(true)
 	_locked = false
@@ -3549,69 +3599,19 @@ func _hush_clerk(on: bool) -> void:
 
 
 func _attach_jar() -> Node3D:
-	var jar := Node3D.new()
-	jar.name = "JellybeanJar"
-	var packed := load(_JAR_MODEL) as PackedScene
-	if packed != null:
-		jar.add_child(packed.instantiate())
+	# As full as this toon's own jar is.
+	var jar: Node3D = _BEAN_JAR.model(float(_BEANS.pouch()) / maxi(_BEANS.pouch_limit(), 1))
 	var hand := _find(_player, "def_joint_right_hold")
 	if hand == null:
 		_player.add_child(jar)
 	else:
 		hand.add_child(jar)
-	_jar_beans = _find_billboard(jar)
-	_bean_rest = Basis.IDENTITY
-	if _jar_beans != null:
-		_bean_rest = _jar_beans.transform.basis
-		if _jar_beans is MeshInstance3D:
-			_show_both_sides(_jar_beans as MeshInstance3D)
 	_set_jar_scale(jar, 0.0)
 	return jar
 
 
 func _set_jar_scale(jar: Node3D, amount: float) -> void:
 	jar.transform = Transform3D(_JAR_XFORM.basis.scaled(Vector3.ONE * amount), _JAR_XFORM.origin)
-
-
-## The beans are an axial billboard. Yaw that card toward the camera after the jar scale.
-func _face_jar_beans(jar: Node3D) -> void:
-	if _jar_beans == null or _camera == null or not is_instance_valid(_jar_beans):
-		return
-	if jar.scale.x < 0.02:
-		return
-	var parent := _jar_beans.get_parent() as Node3D
-	if parent == null:
-		return
-	var rest := parent.global_transform.basis * _bean_rest
-	var face := Vector3(-rest.y.x, 0.0, -rest.y.z)
-	var to_target := _camera.global_position - _jar_beans.global_position
-	to_target.y = 0.0
-	if face.length() < 0.0001 or to_target.length() < 0.0001:
-		return
-	var turned := _jar_beans.global_transform
-	turned.basis = rest.rotated(Vector3.UP, face.signed_angle_to(to_target, Vector3.UP))
-	_jar_beans.global_transform = turned
-
-
-func _find_billboard(root: Node) -> Node3D:
-	if root is Node3D and String(root.name).contains("billboard"):
-		return root as Node3D
-	for child in root.get_children():
-		var found := _find_billboard(child)
-		if found != null:
-			return found
-	return null
-
-
-func _show_both_sides(mesh_instance: MeshInstance3D) -> void:
-	if mesh_instance.mesh == null:
-		return
-	for index in mesh_instance.mesh.get_surface_count():
-		var material := mesh_instance.mesh.surface_get_material(index)
-		if material is BaseMaterial3D:
-			var sided := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
-			sided.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mesh_instance.set_surface_override_material(index, sided)
 
 
 func _ease_in_out(t: float) -> float:
@@ -6136,6 +6136,7 @@ func _place_camera() -> void:
 	_cam_follow_frame = Engine.get_process_frames()
 	if _cam_view == _CAM_EYES:
 		_look_through_eyes(target, forward)
+		_tip_through_eyes(step)
 		return
 	var seat := _CAM_VIEWS[_cam_view]
 	var grown := _eye_height / 3.0
@@ -6151,6 +6152,115 @@ func _place_camera() -> void:
 	_keep_camera_inside(target, step)
 	if _camera.global_position.distance_squared_to(target) > 0.04:
 		_camera.look_at(target, Vector3.UP)
+	_tip_camera(target, step)
+
+
+## LocalAvatar.pageUp and pageDown. The same key again, or walking off, ends the look up.
+## Looking down keeps going while the toon walks. Both see a little wider, as they did.
+func _tip_camera(target: Vector3, step: float) -> void:
+	if _cam_tip == 1 and (_KEYS.held("forward") or _KEYS.held("back") or _KEYS.held("left") or _KEYS.held("right")):
+		_cam_tip = 0
+	# Up to a firework show is a long way, so it takes its time and nobody gets dizzy.
+	_tip_up = move_toward(_tip_up, 1.0 if _cam_tip == 1 else 0.0, step / (1.2 if is_instance_valid(_show_seen) else 0.6))
+	_tip_down = move_toward(_tip_down, 1.0 if _cam_tip == -1 else 0.0, step / 0.6)
+	var most := maxf(_tip_up, _tip_down)
+	if most <= 0.0:
+		if _tip_wide:
+			_tip_wide = false
+			_camera.fov = 52.0
+		return
+	_tip_wide = true
+	var show := _FIREWORKS.playing(get_parent())
+	if _cam_tip == 1 and show != _show_seen:
+		_show_seen = show
+		if show != null:
+			_find_show_seat(show, target)
+	elif _tip_up <= 0.0:
+		_show_seen = null
+	var watching := is_instance_valid(_show_seen)
+	_camera.fov = lerpf(52.0, _show_fov if watching and _tip_up > 0.0 else 70.0, smoothstep(0.0, 1.0, most))
+	if _tip_up > 0.0 and watching:
+		_tip_toward(_show_seat, (_show_seen.call("heart") as Vector3) - _show_seat, _tip_up)
+	elif _tip_up > 0.0:
+		var ahead := -_camera.global_basis.z
+		ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+		# Low behind the toon, so their head shows at the bottom and the sky fills the rest.
+		var back := -ahead * 8.0 - Vector3.UP * _eye_height * 0.3
+		var room := _open_way(target, back)
+		if room < back.length():
+			back = back.normalized() * maxf(room - 0.7, 0.8)
+		_tip_toward(target + back, ahead * cos(0.7) + Vector3.UP * sin(0.7), _tip_up)
+	if _tip_down > 0.0:
+		var flat := -_camera.global_basis.z
+		flat = Vector3(flat.x, 0.0, flat.z).normalized()
+		var over := Vector3.UP * 13.0 - flat * 6.0
+		var free := _open_way(target, over)
+		if free < over.length():
+			over = over.normalized() * maxf(free - 0.7, 1.5)
+		_tip_toward(target + over, flat * 2.0 - over, _tip_down)
+
+
+## The lowest spot over the toon with a clear view of the whole show. It rises past roofs
+## and treetops only as far as it has to, and backs away when the show is too close to fit.
+func _find_show_seat(show: Node3D, target: Vector3) -> void:
+	var heart := show.call("heart") as Vector3
+	var flat := Vector3(heart.x - target.x, 0.0, heart.z - target.z)
+	var ahead := flat.normalized() if flat.length() > 1.0 else Vector3.FORWARD
+	var away := maxf(flat.length() + 9.0, _SHOW_NEAR * show.scale.x)
+	var reach := _SHOW_WIDE * show.scale.x
+	var side := ahead.cross(Vector3.UP)
+	var spots := PackedVector3Array()
+	for across: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
+		for up: float in [-0.34, 0.0, 0.4]:
+			spots.append(heart + side * reach * across + Vector3.UP * reach * up)
+	var things := _view_blockers(target, heart, reach)
+	var space := _body.get_world_3d().direct_space_state
+	var best := -INF
+	for height: float in [2.0, 7.0, 13.0, 20.0, 28.0, 38.0, 50.0, 64.0, 80.0]:
+		var seat := Vector3(heart.x, target.y + height, heart.z) - ahead * away
+		var blocked := 0.0
+		for spot: Vector3 in spots:
+			var query := PhysicsRayQueryParameters3D.create(seat, spot, 1)
+			query.hit_from_inside = true
+			if not space.intersect_ray(query).is_empty():
+				blocked += 1.0
+				continue
+			for box: AABB in things:
+				if box.intersects_segment(seat, spot):
+					blocked += 0.7
+					break
+		var worth := -blocked - height * 0.012
+		if worth > best:
+			best = worth
+			_show_seat = seat
+		if blocked <= 0.0:
+			break
+	_show_fov = clampf(rad_to_deg(2.0 * atan(reach / _show_seat.distance_to(heart))), 34.0, 78.0)
+
+
+## Trees, signs and towers near the way to the show. Many can be walked through, so the
+## physics alone would miss them. Hills and whole neighborhoods are too big to be boxes.
+func _view_blockers(target: Vector3, heart: Vector3, reach: float) -> Array[AABB]:
+	var found: Array[AABB] = []
+	var middle := (target + heart) * 0.5
+	var range_out := target.distance_to(heart) * 0.5 + reach
+	for node: Node in get_parent().find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree() or _body.is_ancestor_of(mesh) or _show_seen.is_ancestor_of(mesh):
+			continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		var longest := maxf(maxf(box.size.x, box.size.y), box.size.z)
+		if longest < 5.0 or longest > 90.0 or box.size.y < 3.0 or box.get_center().distance_to(middle) > range_out:
+			continue
+		found.append(box)
+	return found
+
+
+func _tip_toward(seat: Vector3, way: Vector3, share: float) -> void:
+	var ease_in := smoothstep(0.0, 1.0, share)
+	var turned := Basis.looking_at(way, Vector3.UP).get_rotation_quaternion()
+	var was := _camera.global_basis.orthonormalized().get_rotation_quaternion()
+	_camera.global_transform = Transform3D(Basis(was.slerp(turned, ease_in)), _camera.global_position.lerp(seat, ease_in))
 
 
 ## The Test Chamber's maze is seen from above, or the walls would fill the picture.
@@ -6250,6 +6360,22 @@ func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
 		_self_hidden = true
 		_self_tick = 20
 		_move_self(_body, true)
+
+
+## From behind the toon's own eyes there is nowhere to move, so only the view tips.
+func _tip_through_eyes(step: float) -> void:
+	_tip_up = move_toward(_tip_up, 1.0 if _cam_tip == 1 else 0.0, step / 0.6)
+	_tip_down = move_toward(_tip_down, 1.0 if _cam_tip == -1 else 0.0, step / 0.6)
+	var ahead := -_camera.global_basis.z
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+	var show := _FIREWORKS.playing(get_parent())
+	if show != null and _tip_up > 0.0:
+		var there := (show.call("heart") as Vector3) - _camera.global_position
+		ahead = Vector3(there.x, 0.0, there.z).normalized()
+	if _tip_up > 0.0:
+		_tip_toward(_camera.global_position, ahead * 0.8 + Vector3.UP * 0.6, _tip_up)
+	if _tip_down > 0.0:
+		_tip_toward(_camera.global_position, ahead * 0.6 - Vector3.UP * 0.8, _tip_down)
 
 
 ## Everyone else still sees the toon. Only this camera stops drawing it, and

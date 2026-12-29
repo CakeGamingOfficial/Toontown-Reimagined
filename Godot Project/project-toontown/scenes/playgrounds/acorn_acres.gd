@@ -4,6 +4,7 @@ extends Node3D
 ## The sky keeps the world's rotation and only follows the camera across the
 ## ground, while its cloud cards drift. Flat cards yaw to face the camera.
 
+const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/acorn_acres/audio/OZ_SZ.ogg"
 const MUSIC_VOLUME := 0.8
 
@@ -47,6 +48,8 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	_process_sky(delta, camera)
 	_process_billboards(camera)
+	if _DRESSING.follow(self):
+		_ready_billboards()
 	if _waterfall:
 		# The waterfall actor loops its tide card. Scroll the same texture.
 		_waterfall.uv1_offset.y += delta * 0.35
@@ -144,6 +147,7 @@ func _soften_clouds(node: Node) -> void:
 
 
 func _ready_billboards() -> void:
+	_billboards.clear()
 	_collect_billboards(self)
 
 

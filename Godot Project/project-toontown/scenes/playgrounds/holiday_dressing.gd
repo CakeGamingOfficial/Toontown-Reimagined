@@ -4,6 +4,8 @@ extends RefCounted
 ## decorations are running. The glbs are the nodes named in the storage DNA.
 
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _NIGHT := preload("res://scenes/effects/halloween_night.gd")
+const _TREE := preload("res://scenes/effects/holiday_tree.gd")
 const _CATALOG := "res://assets/holidays/props.json"
 
 static var _book: Dictionary = {}
@@ -15,10 +17,18 @@ static func follow(host: Node3D) -> bool:
 		kind = "halloween"
 	elif _HOLIDAYS.running(4) or _HOLIDAYS.running(121):
 		kind = "winter"
-	if str(host.get_meta("holiday_kind", "")) == kind:
+	var arriving := not host.has_meta("holiday_kind")
+	if arriving:
+		host.set_meta("holiday_kind", "")
+	if str(host.get_meta("holiday_kind")) == kind:
 		return false
 	host.set_meta("holiday_kind", kind)
+	_NIGHT.finish(host)
 	_apply(host, kind)
+	if kind == "halloween":
+		_NIGHT.begin(host, arriving)
+	elif kind == "winter":
+		_TREE.place(host)
 	return true
 
 

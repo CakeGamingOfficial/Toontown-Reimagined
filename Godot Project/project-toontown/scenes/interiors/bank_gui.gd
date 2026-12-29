@@ -5,7 +5,7 @@ extends "res://scenes/gui/bright_screen.gd"
 signal finished
 
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _JAR := preload("res://assets/gui/tutorial/book/jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _BANK := preload("res://assets/gui/bank/bank.png")
 
 var _pending := 0
@@ -77,7 +77,7 @@ func _amounts() -> Vector3i:
 func _paint() -> void:
 	SHEET.frame(card, Rect2(Vector2.ZERO, card.size), "Jellybean Bank", LOOK.GREEN, k)
 	var now := _amounts()
-	_side(24.0, "Your Jar", _JAR, now.x, _BEANS.pouch_limit())
+	_side(24.0, "Your Jar", _JAR.art(float(now.x) / maxi(_BEANS.pouch_limit(), 1)), now.x, _BEANS.pouch_limit())
 	_side(436.0, "Your Bank", _BANK, now.y, _BEANS.BANK_MAX)
 	var words := "Hold a button to go faster."
 	if _pending != 0:

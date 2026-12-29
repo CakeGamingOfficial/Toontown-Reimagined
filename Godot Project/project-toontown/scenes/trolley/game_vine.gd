@@ -13,6 +13,7 @@ const _CLIMB_RATE := 0.25
 const _JUMP_SPEED := 64.0
 const _GRAVITY := 32.0
 const _JUMP_BUFFER := 0.5
+const _JUMP_CLEAR := 1.5
 const _LENGTH := 70.0
 const _SHOW_SCORES := 4.0
 ## LocalPhysicsRadius against the vine's collision card, which is 0.25 thick.
@@ -30,7 +31,6 @@ const _VINE_TEX := preload("res://assets/minigames/vine_0.png")
 const _CARD_TEX := preload("res://assets/gui/minigames/dialog_box.png")
 
 const _FALL_NOT := 0
-const _FALL_NORMAL := 1
 const _FALL_SPIDER := 2
 const _FALL_BAT := 3
 
@@ -50,12 +50,6 @@ const _INTRO_GRAB := 14.25
 const _INTRO_FROM := -16.5
 const _INTRO_BACK := 27.0
 const _INTRO_CAMERA := -15.0
-
-## Riders share one list of numbers. A banana is its own number. After that come
-## which rider took it, then what each rider's finish was worth.
-const _SHARE_TAKES := 20
-const _SHARE_FINISH := 100
-const _FINISH_ROOM := 38
 
 ## CourseSections. Length, swing angle, swing period, spider period.
 const _SECTIONS: Array = [
@@ -98,9 +92,15 @@ var _right := true
 var _grip := Vector2.ZERO
 var _speed := Vector2.ZERO
 var _falling := _FALL_NOT
+# Whether this toon has fallen at all.
+var _slipped := false
 var _left_vine := -1
 var _left_at := Vector2.ZERO
 var _left_time := 0.0
+## Still against the vine it left. It has to come away before that vine can be caught again.
+var _brushing := false
+## The original only picks up bananas on a jump, not when something knocks the toon off its vine.
+var _collecting := false
 var _held_x := 0.0
 var _hang_offset := Vector3(0.0, 4.0, 0.0)
 var _air_offset := Vector3(0.0, 4.0, 0.0)
@@ -126,6 +126,7 @@ var _intro_said := 0
 var _shadows: Array[Node3D] = []
 ## One score card per rider, in seat order. The local toon's is _board.
 var _cards: Array[MinigameBoard] = []
+var _party_points: Array[int] = [0, 0, 0, 0]
 var _party_done: Array[bool] = [false, false, false, false]
 
 var _rope_shader: Shader
@@ -139,7 +140,9 @@ var _heads: Dictionary = {}
 
 func _init() -> void:
 	title = "Jungle Vines"
-	instructions = "Get to the rightmost vine in time. Press Up or Down to climb the vine.  Press Left or Right to change facing and jump.  The lower you are on the vine, the faster you jump off.  Collect the bananas if you can, but avoid the bats and spiders."
+	instructions = "Get to the rightmost vine in time. Press Up or Down to climb the vine.  Press Left or Right to change facing and jump.  The lower you are on the vine, the faster you jump off.  Collect the bananas if you can, but avoid the bats and spiders.  Get there without falling for a Perfect bonus!"
+	if party_size() > 1:
+		instructions += "  If everyone makes it, the whole group gets a bonus!"
 	duration = _LENGTH
 
 
@@ -168,7 +171,7 @@ func _build() -> void:
 		var bunch := _card("res://assets/minigames/bananas.glb", _BANANA_SCALE)
 		if bunch != null:
 			bunch.position = _panda(spot.x, 0.0, spot.y)
-		_bananas.append({"node": bunch, "at": spot, "gone": false})
+		_bananas.append({"node": bunch, "at": spot, "gone": false, "paid": false})
 	_make_bats()
 	_make_toon(Vector3.ZERO)
 	_hang_offset = _hand_offset(86.0)
@@ -218,7 +221,6 @@ func _play(delta: float) -> void:
 	_clock += delta
 	_swing_vines()
 	_fly_bats()
-	_sync_party()
 	if _finished:
 		_celebrate(delta)
 	elif _index >= 0:
@@ -238,7 +240,7 @@ func _end() -> void:
 	if _closing < 0.0:
 		if not _finished and not _paid_out:
 			_paid_out = true
-			score += int(float(_reached) / 5.0)
+			tell(["partial", int(float(_reached) / 5.0)])
 		_show_scores()
 		return
 	super._end()
@@ -249,6 +251,8 @@ func _show_scores() -> void:
 	_closing = 0.0
 	_hold_clock = true
 	duration = maxf(duration, 0.001)
+	_clock_face.visible = false
+	_clock_num.visible = false
 	# The name tags would sit on top of the big cards.
 	if _tags != null and _tags.layer != null:
 		_tags.layer.visible = false
@@ -264,10 +268,9 @@ func _show_scores() -> void:
 
 func _close(delta: float) -> void:
 	_closing += delta
-	_sync_party()
 	if _finished:
 		_celebrate(delta)
-	if _closing >= _SHOW_SCORES + 0.5:
+	if _closing >= _SHOW_SCORES:
 		super._end()
 
 
@@ -583,6 +586,7 @@ func _jump() -> void:
 	if not _right:
 		push = -push
 	_leave_vine(push * _JUMP_SPEED * _t, _FALL_NOT)
+	_collecting = true
 	_sfx("MG_sfx_vine_game_jump")
 
 
@@ -594,6 +598,8 @@ func _leave_vine(speed: Vector2, falling: int) -> void:
 	_air_from = _frame
 	_air_age = 0.0
 	_index = -1
+	_brushing = true
+	_collecting = false
 	_speed = speed
 	_falling = falling
 	_look_age = 1.0
@@ -622,18 +628,22 @@ func _drift(delta: float) -> void:
 	else:
 		_frame = fposmod(lerpf(_air_from + 144.0, _JUMP_FRAME, u), 144.0)
 	_seat_toon(_air_offset)
-	_grab_bananas()
+	if _collecting:
+		_grab_bananas()
 
 
 func _try_catch() -> void:
 	for index in range(maxi(_left_vine - 1, 0), mini(_left_vine + 2, _vines.size())):
+		var found := Vector2(0.0, INF)
+		if absf(_grip.x - _vine_x(index)) <= float(_vines[index]["length"]) + _CATCH:
+			found = _nearest(index)
+		var touching := found.y <= _CATCH
 		if index == _left_vine:
-			if _clock - _left_time < _JUMP_BUFFER or _grip.distance_to(_left_at) < 3.0:
+			var fresh := touching and not _brushing
+			_brushing = touching
+			if not fresh or _clock - _left_time < _JUMP_BUFFER or _rope_point(index, found.x).distance_to(_left_at) < _JUMP_CLEAR:
 				continue
-		if absf(_grip.x - _vine_x(index)) > float(_vines[index]["length"]) + _CATCH:
-			continue
-		var found := _nearest(index)
-		if found.y > _CATCH:
+		if not touching:
 			continue
 		_catch(index, found.x, true)
 		return
@@ -677,6 +687,7 @@ func _catch(index: int, t: float, caught: bool) -> void:
 
 ## A spider also sends the toon back one vine, since it is still on that one.
 func _climb_back() -> void:
+	_slipped = true
 	_sfx("MG_sfx_vine_game_fall")
 	var index := _left_vine
 	if _falling == _FALL_SPIDER and index >= 0 and _vines[index]["spider"] != null:
@@ -734,54 +745,54 @@ func _grab_bananas() -> void:
 		if bool(bunch["gone"]) or chest.distance_to(bunch["at"]) > _BANANA_REACH:
 			continue
 		_take_banana(index)
-		score += 1
 		_sfx("MG_sfx_vine_game_bananas")
-		if party_size() > 1:
-			ToonNet.note_minigame("take", index)
-			ToonNet.note_minigame("take", _SHARE_TAKES * (party_index() + 1) + index)
+		tell(["banana", index])
 
 
 func _take_banana(index: int) -> void:
-	if index < 0 or index >= _bananas.size():
-		return
 	_bananas[index]["gone"] = true
 	var node := _bananas[index]["node"] as Node3D
 	if node != null:
 		node.visible = false
 
 
-## Bananas that other riders took, and what everyone has scored so far.
-func _sync_party() -> void:
-	if party_size() <= 1:
+## What the riders scored, in one order for everyone. A banana two toons reached goes to the first.
+func _heard(peer: int, note: Array) -> void:
+	var seat := _seat_of(peer)
+	if seat < 0:
 		return
-	var raw: Variant = ToonNet.minigame_state().get("taken", [])
-	if not (raw is Array):
-		return
-	var totals: Array[int] = [0, 0, 0, 0]
-	_party_done = [false, false, false, false]
-	for item in raw:
-		var id := int(item)
-		if id < _bananas.size():
-			_take_banana(id)
-		elif id >= _SHARE_TAKES and id < _SHARE_FINISH:
-			totals[clampi(int(float(id) / _SHARE_TAKES) - 1, 0, 3)] += 1
-		elif id >= _SHARE_FINISH:
-			var who := clampi(int(float(id - _SHARE_FINISH) / _FINISH_ROOM), 0, 3)
-			totals[who] += (id - _SHARE_FINISH) % _FINISH_ROOM
-			_party_done[who] = true
-	for index in _cards.size():
-		if _cards[index] != _board:
-			_cards[index].sync(totals[index])
+	var points := int(note[1])
+	match String(note[0]):
+		"banana":
+			if points < 0 or points >= _bananas.size() or bool(_bananas[points]["paid"]):
+				return
+			_bananas[points]["paid"] = true
+			_take_banana(points)
+			points = 1
+		"done":
+			_party_done[seat] = true
+			_helped.append(peer)
+			if bool(note[2]):
+				_flawless.append(peer)
+	_party_points[seat] += points
+	if seat == party_index():
+		score = _party_points[seat]
+	else:
+		_cards[seat].sync(_party_points[seat])
+
+
+func _seat_of(peer: int) -> int:
+	for index in party_size():
+		if party_peer(index) == peer:
+			return index
+	return -1
 
 
 ## allAtEndVine. A rider who left the game is not waited for.
 func _all_finished() -> bool:
-	if party_size() <= 1:
-		return true
-	for index in party_size():
-		if index == party_index() or _party_done[index]:
-			continue
-		if _remotes == null or _remotes.actor_for(party_peer(index)) != null:
+	for peer in riders_left():
+		var seat := _seat_of(peer)
+		if seat >= 0 and not _party_done[seat]:
 			return false
 	return true
 
@@ -850,10 +861,7 @@ func _body(high: float) -> Vector2:
 
 func _finish() -> void:
 	_finished = true
-	var bonus := clampi(int(float(_rules["finish"]) + 0.4 * maxf(duration, 0.0)), 0, _FINISH_ROOM - 1)
-	score += bonus
-	if party_size() > 1:
-		ToonNet.note_minigame("take", _SHARE_FINISH + _FINISH_ROOM * party_index() + bonus)
+	tell(["done", int(float(_rules["finish"]) + 0.4 * maxf(duration, 0.0)), not _slipped])
 
 
 ## setupEndingTrack. Half a second on the last vine, a hop to the ledge, and a cheer.

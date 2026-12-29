@@ -12,9 +12,9 @@ const _ROLL := preload("res://scenes/fishing/fish_roll.gd")
 const _CAST := preload("res://assets/gui/fishing/castButton.png")
 const _TIP := preload("res://assets/gui/fishing/arrowTip.png")
 const _TAIL := preload("res://assets/gui/fishing/arrowTail.png")
-const _BEANS := preload("res://assets/gui/fishing/jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _CURSOR := preload("res://assets/gui/toon_cursor.png")
-const _BUCKET := preload("res://assets/gui/fishing/bucket.png")
+const _DOCK_BUCKET := preload("res://scenes/fishing/fishing_dock.gd")
 const _STEPS: Array[String] = ["Hold the Cast button and drag down.", "Drag farther for a longer cast. Tilt to aim.", "Let go to land your bobber by the fish shadows."]
 const _MORE := "Better rods catch more species! Buy one from Clarabelle's Cattlelog on the phone in your Estate house."
 const _BEST := "You own the best rod there is! Try different ponds to find new species."
@@ -62,7 +62,7 @@ func teach(rod: int, again: bool) -> void:
 func tell(heading: String, words: String, full: bool) -> void:
 	_heading = heading
 	_words = words
-	_picture = _BUCKET if full else _BEANS
+	_picture = _DOCK_BUCKET.bucket(1.0) if full else _JAR.art(0.0)
 	_button.say("Exit")
 	_open()
 

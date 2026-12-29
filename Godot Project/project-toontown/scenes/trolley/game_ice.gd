@@ -5,6 +5,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## ones without a rider are there to be bumped. Everyone launches at once, and
 ## every screen plays the same slide from the same numbers.
 
+const _PANEL := preload("res://scenes/trolley/ice_panel.gd")
 const _MATCHES := 3
 const _ROUNDS := 2
 const _INPUT_TIME := 15.0
@@ -16,6 +17,8 @@ const _DEAD_CENTER: Array[int] = [5, 5, 5, 4, 3]
 const _IN_CORNER := 1.0
 const _PLACE_BONUS: Array[int] = [3, 2, 1, 0]
 const _FARTHEST := 22.898
+# The painted circle is 4.9 across from the middle. A tire that touches it counts.
+const _ON_CIRCLE := 4.9 + _RADIUS
 const _GROW_RATE := 5.0
 const _COUNT_RATE := 0.15
 const _SHOW_SCORES := 4.0
@@ -88,14 +91,19 @@ var _turn_push := 0.0
 var _force_push := 0.0
 var _key_down := true
 var _sent_at := -1.0
-var _last_launch := 0
+## What the riders have told each other, by turn. Everyone hears it in the same order.
+## Launches are {seat: aim}, a closed turn takes no more of them, and a rest is where a slide ended.
+var _launches: Dictionary = {}
+var _closed: Dictionary = {}
+var _rests: Dictionary = {}
+var _told_turn := -1
 
 var _cards: Array[MinigameBoard] = []
-var _info: Label
-var _waiting: Label
-var _warning: Label
+var _panel: _PANEL
 var _circle: MeshInstance3D
 var _circle_size := 0.01
+var _circle_from := 0.01
+var _circle_reach := 0.0
 ## The scoring movie: riders from the closest out, then each one's count.
 var _order: Array[int] = []
 var _goal: Array[int] = []
@@ -117,6 +125,9 @@ func _init() -> void:
 	instructions = "Get as close to the center by the end of the second round. Use arrow keys to change direction and force. Press Ctrl to launch your toon.  Hit barrels for extra points."
 	if int(_course[1]) > 0:
 		instructions = "Get as close to the center by the end of the second round. Use arrow keys to change direction and force. Press Ctrl to launch your toon.  Hit barrels for extra points and avoid the TNT!"
+	instructions += "  Stop on the circle in all 3 matches for a Perfect bonus!"
+	if party_size() > 1:
+		instructions += "  If everyone stops on it together, the whole group gets a bonus!"
 
 
 func _build() -> void:
@@ -153,7 +164,7 @@ func begin() -> void:
 	super.begin()
 	for card in _cards:
 		card.visible = true
-	_info.visible = true
+	_panel.visible = true
 	_start_aim()
 
 
@@ -169,17 +180,17 @@ func _play(delta: float) -> void:
 	match _phase:
 		"aim":
 			_take_aim(delta)
-			_read_others()
+			_watch_others()
 		"wait":
-			_read_others()
-			if _everyone_launched() or _age > _INPUT_TIME:
-				_launch_all()
+			_watch_others()
 		"slide":
 			_slide(delta)
+		"settle":
+			_settle()
 		"score":
 			_count_up(delta)
 		"final":
-			if _age >= _SHOW_SCORES + 0.5:
+			if _age >= _SHOW_SCORES:
 				_end()
 	_place_tires()
 
@@ -203,7 +214,7 @@ func _start_aim() -> void:
 		tire.launched = index >= party_size()
 		tire.arrow.visible = index < party_size()
 		_shape_arrow(tire)
-	_info.text = "Match %d/%d, Round %d/%d" % [_match + 1, _MATCHES, _round + 1, _ROUNDS]
+	_panel.round_words = "Match %d/%d, Round %d/%d" % [_match + 1, _MATCHES, _round + 1, _ROUNDS]
 	_show_clock(true)
 
 
@@ -271,10 +282,7 @@ func _take_aim(delta: float) -> void:
 		# Never pressed Ctrl, so the tire stays where it is.
 		tire.force = 0.0
 		tire.heading = 0.0
-		_warning.visible = true
-		_warning.modulate.a = 1.0
-		var fade := create_tween()
-		fade.tween_property(_warning, "modulate:a", 0.0, 10.0)
+		_panel.warn()
 		_send_off()
 	elif _age - _sent_at > 0.2:
 		_sent_at = _age
@@ -287,25 +295,71 @@ func _send_off() -> void:
 	tire.launched = true
 	var packed := _pack_aim(tire)
 	_unpack_aim(tire, packed)
-	_last_launch = packed
 	_phase = "wait"
-	_age = 0.0
+	_quiet_aim()
+	_panel.waiting = party_size() > 1
+	tell(["go", _turn_number(), packed])
+
+
+func _quiet_aim() -> void:
 	_show_clock(false)
 	for sound in [_turn_sound, _up_sound, _down_sound]:
 		_keep_playing(sound, false)
-	_tell()
-	_waiting.visible = not _everyone_launched()
 
 
-func _everyone_launched() -> bool:
+## The others' arrows, and the launch once everyone's is in. A rider who takes too long is left
+## where they are. The first rider still here says so, and the next one steps in if that fails.
+func _watch_others() -> void:
+	_read_others()
+	var turn := _turn_number()
+	var known: Dictionary = _launches.get(turn, {})
+	for seat: int in known:
+		if not _tires[seat].launched:
+			_tires[seat].launched = true
+			_unpack_aim(_tires[seat], int(known[seat]))
+			_shape_arrow(_tires[seat])
+	var everyone := true
+	for peer in riders_left():
+		everyone = everyone and known.has(_seat_of(peer))
+	if everyone or _closed.has(turn) or _age > _INPUT_TIME * 2.0:
+		_launch_all(known)
+	elif _age > _INPUT_TIME + 2.0 + 2.0 * float(_my_turn_to_speak()) and _told_turn != turn:
+		_told_turn = turn
+		tell(["late", turn])
+
+
+## 0 for the first rider still here, 1 for the next, and so on.
+func _my_turn_to_speak() -> int:
+	return maxi(riders_left().find(ToonNet.peer_id()), 0)
+
+
+func _seat_of(peer: int) -> int:
 	for index in party_size():
-		if not _tires[index].launched and _tires[index].actor != null:
-			return false
-	return true
+		if party_peer(index) == peer:
+			return index
+	return -1
 
 
-func _launch_all() -> void:
-	_waiting.visible = false
+func _heard(peer: int, note: Array) -> void:
+	var turn := int(note[1])
+	var seat := _seat_of(peer)
+	match String(note[0]):
+		"go":
+			if seat < 0 or _closed.has(turn):
+				return
+			if not _launches.has(turn):
+				_launches[turn] = {}
+			_launches[turn][seat] = int(note[2])
+		"late":
+			_closed[turn] = true
+		"rest":
+			if not _rests.has(turn):
+				_rests[turn] = note
+
+
+func _launch_all(known: Dictionary) -> void:
+	_quiet_aim()
+	_panel.waiting = false
 	_phase = "slide"
 	_age = 0.0
 	_owed = 0.0
@@ -317,7 +371,7 @@ func _launch_all() -> void:
 		tire.spin = Vector3.ZERO
 		tire.slow = 0
 		tire.awake = true
-		if index < party_size() and tire.launched:
+		if known.has(index):
 			var way := deg_to_rad(tire.heading + 90.0)
 			tire.speed = Vector2(cos(way), sin(way)) * _FULL_SPEED * tire.force / 100.0
 
@@ -340,14 +394,11 @@ func _unpack_aim(tire: Tire, packed: int) -> void:
 	tire.heading = float((packed >> 10) & (_TURN_STEPS - 1)) / float(_TURN_STEPS) * 360.0
 
 
-## The aim right now, whether it was launched, which turn it is, and the launch
-## before it, in case a slower screen has not seen that one yet.
+## The aim right now, so the others can watch the arrow, and which turn it is.
 func _tell() -> void:
 	if party_size() <= 1:
 		return
-	var tire := _tires[party_index()]
-	var packed := _pack_aim(tire) | (int(tire.launched) << 22) | (_turn_number() << 23) | (_last_launch << 26)
-	ToonNet.note_minigame("tug", packed)
+	ToonNet.note_minigame("tug", _pack_aim(_tires[party_index()]) | (_turn_number() << 22))
 
 
 func _read_others() -> void:
@@ -363,16 +414,9 @@ func _read_others() -> void:
 		if not (raw as Dictionary).has(key):
 			continue
 		var packed := int((raw as Dictionary)[key])
-		var turn := (packed >> 23) & 7
-		var tire := _tires[index]
-		if turn == _turn_number():
-			_unpack_aim(tire, packed)
-			tire.launched = (packed >> 22) & 1 == 1
-			_shape_arrow(tire)
-		elif turn == _turn_number() + 1:
-			_unpack_aim(tire, packed >> 26)
-			tire.launched = true
-			_shape_arrow(tire)
+		if packed >> 22 == _turn_number():
+			_unpack_aim(_tires[index], packed)
+			_shape_arrow(_tires[index])
 
 
 # --- the slide ------------------------------------------------------------
@@ -538,6 +582,39 @@ func _grab(index: int) -> void:
 
 
 func _slide_done() -> void:
+	_phase = "settle"
+	_age = 0.0
+	_told_turn = -1
+
+
+## Two computers can end a slide a hair apart, and that hair can change who is closest. One rider's
+## ending is used by all: where the tires are, the points, and what was picked up.
+func _settle() -> void:
+	var turn := _turn_number()
+	if _rests.has(turn):
+		var rest: Array = _rests[turn]
+		for index in _tires.size():
+			_tires[index].at = rest[2 + index]
+			_tires[index].points = int(rest[6 + index])
+		for index in _items.size():
+			var gone := (int(rest[10]) >> index) & 1 == 1
+			_items[index]["gone"] = gone
+			(_items[index]["node"] as Node3D).visible = not gone
+		_show_points()
+	elif _age < _INPUT_TIME:
+		if _told_turn != turn and _age >= 3.0 * float(_my_turn_to_speak()):
+			_told_turn = turn
+			var gone := 0
+			for index in _items.size():
+				gone |= int(bool(_items[index]["gone"])) << index
+			var rest: Array = ["rest", turn]
+			for tire in _tires:
+				rest.append(tire.at)
+			for tire in _tires:
+				rest.append(tire.points)
+			rest.append(gone)
+			tell(rest)
+		return
 	if _round + 1 < _ROUNDS:
 		_round += 1
 		_start_aim()
@@ -549,11 +626,13 @@ func _slide_done() -> void:
 
 
 ## enterScoreMatch. Close to the middle is worth more, and the closest riders in
-## a party get a bonus for their place.
+## a party get a bonus for their place. Everyone also starts the game with a point, which is not on
+## the cards until the first match is counted.
 func _score_match() -> void:
 	_phase = "score"
 	_age = 0.0
 	var party := party_size()
+	var head_start := 1 if _match == 0 else 0
 	_order.clear()
 	_goal.clear()
 	_from.clear()
@@ -564,15 +643,37 @@ func _score_match() -> void:
 		var two := _tires[b].at.length()
 		return a < b if one == two else one < two
 	)
+	_count_circle(party)
 	for index in party:
 		var best := float(_DEAD_CENTER[party])
 		var worth := _tires[index].at.length() / _FARTHEST * (_IN_CORNER - best) + best
 		_from.append(_tires[index].points)
-		_goal.append(_tires[index].points + int(worth + 0.5) + _PLACE_BONUS[_order.find(index) + 4 - party])
+		_goal.append(_tires[index].points + head_start + int(worth + 0.5) + _PLACE_BONUS[_order.find(index) + 4 - party])
 	_place = 0
 	_counting = false
 	_circle_size = 0.01
+	_circle_from = 0.01
+	_circle_reach = 0.01
+	_part = 0.0
+	_circle.scale = Vector3(0.01, 1.0, 0.01)
 	_circle.visible = true
+
+
+## A rider on the circle after every match is perfect. Everyone on it after the same match is
+## a group bonus.
+func _count_circle(party: int) -> void:
+	var left := riders_left()
+	var on: Array[int] = []
+	for index in party:
+		var peer := party_peer(index)
+		if _tires[index].at.length() <= _ON_CIRCLE:
+			on.append(peer)
+			if _match == 0:
+				_flawless.append(peer)
+		elif _flawless.has(peer):
+			_flawless.erase(peer)
+	if left.all(func(peer: int) -> bool: return on.has(peer)):
+		_helped = left
 
 
 ## The circle grows out to each rider in turn and stops while their points count up.
@@ -586,10 +687,16 @@ func _count_up(delta: float) -> void:
 	var tire := _tires[index]
 	_keep_playing(_rise_sound, not _counting)
 	if not _counting:
-		var target := tire.at.length() + _RADIUS
-		_circle_size = move_toward(_circle_size, target, _GROW_RATE * delta)
+		# Each stretch is timed from all the distances before it added up, so in a party the
+		# circle mostly jumps to the later riders.
+		var far := tire.at.length()
+		var time := maxf((far - _circle_reach) / _GROW_RATE, 0.01)
+		_part = minf(_part + delta / time, 1.0)
+		_circle_size = lerpf(_circle_from, far + _RADIUS, _part)
 		_circle.scale = Vector3(_circle_size, 1.0, _circle_size)
-		if _circle_size >= target:
+		if _part >= 1.0:
+			_circle_from = _circle_size
+			_circle_reach += far
 			_counting = true
 			_part = 0.0
 		return
@@ -607,6 +714,7 @@ func _count_up(delta: float) -> void:
 		_show_points()
 		_place += 1
 		_counting = false
+		_part = 0.0
 
 
 func _match_over() -> void:
@@ -617,7 +725,7 @@ func _match_over() -> void:
 		return
 	_phase = "final"
 	_age = 0.0
-	_info.visible = false
+	_panel.visible = false
 	for tire in _tires:
 		if tire.points < 0:
 			tire.points = 1
@@ -1138,34 +1246,9 @@ func _make_words() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 21
 	add_child(layer)
-	_info = _make_line(layer, "")
-	_waiting = _make_line(layer, "Waiting for other players...")
-	_warning = _make_line(layer, "Remember to press the Ctrl key!")
-	_lay_words()
-	get_viewport().size_changed.connect(_lay_words)
-
-
-func _make_line(layer: CanvasLayer, text: String) -> Label:
-	var line := Label.new()
-	line.text = text
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.visible = false
-	layer.add_child(line)
-	return line
-
-
-func _lay_words() -> void:
-	for row: Array in [
-		[_info, Color.BLACK, 0.075, 0.0, 0.76], [_waiting, Color.WHITE, 0.075, -0.6, -0.75],
-		[_warning, Color(1.0, 0.0, 0.0), 0.15, 0.0, 0.0],
-	]:
-		var line := row[0] as Label
-		ToonGui.style_label(line, row[1], _font_px(float(row[2])), Color(0, 0, 0, 0.6) if line == _waiting else Color(0, 0, 0, 0), 4 if line == _waiting else 0)
-		var box := _aspect_rect(float(row[3]), float(row[4]), 2.4, float(row[2]) * 1.5)
-		line.position = box.position
-		line.size = box.size
+	_panel = _PANEL.new()
+	_panel.visible = false
+	layer.add_child(_panel)
 
 
 func _show_clock(on: bool) -> void:
@@ -1193,7 +1276,7 @@ func _make_cards() -> void:
 			_board.get_parent().add_child(card)
 			card.visible = false
 			card.open("avatar")
-		card.move_to(Vector2(0.75 - 0.4 * float(count - 1 - index), 0.85))
+		card.move_to(Vector2(0.75 - 0.4 * float(count - 1 - index), 0.875))
 		_cards.append(card)
 
 

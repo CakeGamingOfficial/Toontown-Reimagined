@@ -6,9 +6,17 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 
 const _WIN := 14
 const _INPUT := 20.0
+## 52 degrees across a 4:3 window, as an angle from top to bottom.
+const _FOV := 40.18
+## A chance card gives everyone this long before the next clock starts.
+const _CARD_TIME := 7.0
+## A rider whose own clock never ran out is counted as standing still.
+const _GRACE := 5.0
 const _DICE := "res://assets/minigames/dice.glb"
 const _MARK := "res://assets/minigames/question_mark.glb"
 const _CARD := "res://assets/minigames/chance_card.glb"
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 
 # self delta, others delta, jellybeans, card text. An empty line is the Fabulous Toon card.
 const _REWARDS: Array = [
@@ -52,7 +60,34 @@ const _LANES: Array = [
 	[Vector4(0.0, 4.35, 0.025, -154.37), Vector4(1.52, 1.3, 0.025, -155.67), Vector4(3.17, -2.07, 0.025, -155.67), Vector4(4.47, -5.41, 0.025, -163.0), Vector4(5.56, -9.19, 0.025, -168.89), Vector4(6.22, -12.66, 0.025, -171.67), Vector4(6.67, -16.56, 0.025, -176.53), Vector4(6.93, -20.33, 0.025, 179.87), Vector4(6.81, -24.32, 0.025, 175.19), Vector4(6.22, -27.97, 0.025, 170.81), Vector4(5.59, -31.73, 0.025, 167.54), Vector4(4.48, -35.42, 0.025, 161.92), Vector4(3.06, -38.82, 0.025, 158.56), Vector4(1.4, -42.0, 0.025, 154.32), Vector4(-0.71, -45.17, 0.025, 153.27)],
 ]
 
+## One of the four numbers to click, drawn as a die. The rim turns from green to orange
+## under the mouse, like the original picture.
+class Die extends _FORM.Press:
+	var pips := 1
+
+	func _init(number := 1) -> void:
+		super()
+		pips = number
+
+	func _draw() -> void:
+		var hot := lit() or sunk()
+		var side := size.x
+		var push := side * 0.03 if sunk() else 0.0
+		var area := Rect2(side * 0.08, side * 0.05 + push, side * 0.84, side * 0.84)
+		var rim := Color(1.0, 0.5, 0.1) if hot else Color(0.2, 0.75, 0.25)
+		_ART.blob(self, Rect2(area.position + Vector2(0.0, side * 0.07 - push), area.size), side * 0.2, _ART.INK, _ART.INK)
+		_ART.shape(self, area, side * 0.2, rim.lightened(0.3), rim, _ART.INK, side * 0.035)
+		_ART.blob(self, area.grow(-side * 0.09), side * 0.13, Color.WHITE, _ART.PAPER)
+		var spots: Array[Vector2] = [Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, 1)]
+		if pips % 2 == 1:
+			spots[pips - 1] = Vector2.ZERO
+		for index in pips:
+			draw_circle(area.get_center() + spots[index] * side * 0.17, side * (0.085 if pips > 1 else 0.11), _ART.INK, true, -1.0, true)
+
+
 var _track: Node3D
+## The board under the imported root. Everything on it is placed in the original's own axes.
+var _squares: Node3D
 var _pos: Array[int] = []
 var _chance: Array[int] = []
 var _reward: Array[int] = []
@@ -62,7 +97,13 @@ var _markers: Array = []
 var _count := 4
 var _me := 0
 var _live := false
-var _seen_turn := 0
+var _turn := 1
+## Everyone's number for each turn, by seat. A friend may be a turn ahead.
+var _picks: Dictionary = {}
+var _closed: Dictionary = {}
+var _asked_close := false
+var _movie_age := 0.0
+var _cards_dealt := 0
 var _phase := "pick"
 var _left := _INPUT
 var _picked := false
@@ -72,10 +113,7 @@ var _step_age := 0.0
 var _walks: Array = []
 var _busy: Dictionary = {}
 var _board_dice: Array = []
-var _buttons: Array = []
-var _button_dice: Array = []
-var _hover := 0
-var _held := 0
+var _dice: Array[Die] = []
 var _waiting: Label
 var _card_pivot: Node3D
 var _card_text: Label
@@ -83,9 +121,9 @@ var _card_age := -1.0
 var _card_said := false
 var _card_who := -1
 var _card_reward := -1
-var _card_from := Vector3.ZERO
-var _card_to := Vector3(19.62, 13.14, -13.41)
-var _card_basis_to := Basis()
+var _card_from := Transform3D.IDENTITY
+const _CARD_AT := Vector3(19.62, 13.14, -13.41)
+var _card_turn := Basis()
 var _cam_from := Vector3.ZERO
 var _cam_to := Vector3.ZERO
 var _look_from := Vector3.ZERO
@@ -98,12 +136,12 @@ var _win_age := 0.0
 func _init() -> void:
 	title = "Race Game"
 	instructions = "Click a number. Choose wisely! You only advance if no one else picked the same number."
-	duration = 900.0
+	duration = _INPUT
+	_hold_clock = true
 
 
 func begin() -> void:
 	super.begin()
-	_left = _INPUT
 	_sync_clock()
 
 
@@ -122,57 +160,40 @@ func _build() -> void:
 	_track = _show("res://assets/minigames/race.glb")
 	if _track != null:
 		_track.scale = Vector3(0.8, 0.8, 0.8)
+		_squares = _track.get_child(0) as Node3D
 	_top_camera()
 	_seat_racers()
 	_place_markers()
-	_build_buttons()
+	_camera.fov = _FOV
 	_build_card()
 	_build_labels()
 	_drop_remotes()
-	show_board("points")
+	_hud.visible = false
 
 
 func _play(delta: float) -> void:
-	_layout_buttons()
+	_sweep_strays()
 	_tick_camera(delta)
 	if _phase == "pick":
-		if not _picked:
-			_left -= delta
-			if _left <= 0.0:
-				_choose(0)
+		_left -= delta
+		if _left <= 0.0:
+			_choose(0)
 		_idle(delta)
 	elif _phase == "wait":
-		_watch_deal()
+		_left -= delta
+		_wait_for_picks()
 		_idle(delta)
 	elif _phase == "movie":
+		_movie_age += delta
 		_advance(delta)
 	elif _phase == "win":
 		_win_age += delta
 		_celebrate(delta)
 		if _win_age >= 4.0:
+			# Everyone starts with one bean that the score never showed.
+			payout = float(score + 1)
 			_end()
-	_paint_buttons()
 	_sync_clock()
-
-
-func _input(event: InputEvent) -> void:
-	if not playing or _phase != "pick" or _picked:
-		return
-	if event is InputEventMouseMotion:
-		_hover = _die_at((event as InputEventMouseMotion).position)
-	elif event is InputEventMouseButton:
-		var click := event as InputEventMouseButton
-		if click.button_index != MOUSE_BUTTON_LEFT:
-			return
-		var hit := _die_at(click.position)
-		if click.pressed:
-			_held = hit
-		else:
-			if _held == hit and hit > 0:
-				_choose(hit)
-			_held = 0
-		if hit > 0:
-			get_viewport().set_input_as_handled()
 
 
 func _green_sky() -> void:
@@ -259,33 +280,36 @@ func _drop_remotes() -> void:
 			(child as Node).queue_free()
 
 
+## Another rider's walking-around body can turn up on the network's own node a moment
+## after this game drops it, and would lie in the middle of the board.
+func _sweep_strays() -> void:
+	var net := ToonNet.live()
+	var stands := net.get_node_or_null("RemotePuppets") if net != null else null
+	if stands == null:
+		return
+	for stand in stands.get_children():
+		for child in stand.get_children():
+			if child is ToonActor:
+				child.queue_free()
+
+
 func _place_markers() -> void:
 	for i in _count:
 		var mark := _prop(_MARK)
 		_markers.append(mark)
 		if mark == null or _track == null:
 			continue
-		_track.add_child(mark)
-		mark.transform = Transform3D.IDENTITY
+		_squares.add_child(mark)
 		var spot := _spot(i, _chance[i])
-		mark.position = Vector3(spot.x, spot.y, spot.z)
-		mark.scale = Vector3(0.7, 0.7, 0.7)
-		mark.basis = _panda_basis(spot.w + 180.0, 0.0, 0.025)
+		# The board is smaller than the world, but the marks are not. They lie just above
+		# the board's painted squares, and the dice just above them.
+		_lay(mark, spot, 0.08, 0.0, 0.7 / 0.8)
 
 
-func _build_buttons() -> void:
-	for number in range(1, 5):
-		var pivot := Node3D.new()
-		pivot.name = "DieButton%d" % number
-		_camera.add_child(pivot)
-		pivot.visible = false
-		pivot.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-		var die := _prop(_DICE)
-		if die != null:
-			pivot.add_child(die)
-			_show_face(die, "dice_button%d" % number)
-		_buttons.append(pivot)
-		_button_dice.append(die)
+## Puts a flat picture on the board. Its own turn from the original's axes is undone,
+## because the board has already made it.
+func _lay(piece: Node3D, spot: Vector4, high: float, pitch: float, big: float) -> void:
+	(piece.get_child(0) as Node3D).transform = Transform3D(_panda_basis(spot.w, pitch, 0.0).scaled_local(Vector3.ONE * big), Vector3(spot.x, spot.y, high))
 
 
 func _build_card() -> void:
@@ -296,47 +320,70 @@ func _build_card() -> void:
 	var card := _prop(_CARD)
 	if card != null:
 		_card_pivot.add_child(card)
-	_card_basis_to = Basis(Vector3(0.0, 0.996551, 0.082982), Vector3(0.0, 0.082982, -0.996551), Vector3(-1.0, 0.0, 0.0))
+		# The question mark printed on its face is too faint for the imported cutoff.
+		var print_piece := card.find_child("decals", true, false) as MeshInstance3D
+		if print_piece != null and print_piece.get_active_material(0) is StandardMaterial3D:
+			var ink := print_piece.get_active_material(0).duplicate() as StandardMaterial3D
+			ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			print_piece.material_override = ink
+	# hpr (270, 0, -85.24) from the original, turned into Godot's axes.
+	var axes := Basis(Vector3.RIGHT, -PI * 0.5)
+	_card_turn = axes * _panda_basis(270.0, 0.0, -85.24) * axes.inverse()
 
 
 func _build_labels() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 22
 	add_child(layer)
+	for number in range(1, 5):
+		var die := Die.new(number)
+		die.pressed.connect(_choose.bind(number))
+		die.visible = false
+		layer.add_child(die)
+		_dice.append(die)
 	_waiting = Label.new()
 	_waiting.text = "Waiting for other players to choose..."
 	_waiting.visible = false
 	_waiting.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ToonGui.style_label(_waiting, Color(1, 1, 1), _font_px(0.075), Color(0, 0, 0, 0), 0)
-	_waiting.anchor_left = 0.15
-	_waiting.anchor_right = 0.85
-	_waiting.anchor_top = 0.78
-	_waiting.anchor_bottom = 0.86
+	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	layer.add_child(_waiting)
 	_card_text = Label.new()
 	_card_text.visible = false
 	_card_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_text.anchor_left = 0.18
-	_card_text.anchor_right = 0.82
-	_card_text.anchor_top = 0.28
-	_card_text.anchor_bottom = 0.62
 	layer.add_child(_card_text)
+	_lay_controls()
+
+
+func _on_view_resized() -> void:
+	super._on_view_resized()
+	_lay_controls()
+
+
+func _lay_controls() -> void:
+	for i in _dice.size():
+		var area := _aspect_rect(-0.9 + 0.2 * float(i), -0.85, 0.22, 0.22)
+		_dice[i].put(area, 0)
+	var words := _aspect_rect(-0.6, -0.75, 1.4, 0.12)
+	_waiting.position = words.position
+	_waiting.size = words.size
+	var told := _aspect_rect(0.0, -0.09, 1.96, 0.8)
+	_card_text.position = told.position
+	_card_text.size = told.size
+	ToonGui.style_label(_waiting, Color.WHITE, _font_px(0.075), _ART.INK, _font_px(0.02))
 
 
 func _choose(choice: int) -> void:
 	if _phase != "pick" or _picked:
 		return
 	_picked = true
-	_hover = 0
-	_held = 0
 	if _live:
 		_phase = "wait"
 		_waiting.visible = true
-		ToonNet.note_minigame("pick", clampi(choice, 0, 4))
+		_asked_close = false
+		tell(["pick", _turn, choice])
 		return
 	var picks: Array = [choice]
 	for _i in range(_count - 1):
@@ -344,20 +391,35 @@ func _choose(choice: int) -> void:
 	_resolve(picks)
 
 
-func _watch_deal() -> void:
-	var state := ToonNet.minigame_state()
-	var turn := int(state.get("turn", 0))
-	if turn == _seen_turn:
-		return
-	var raw: Variant = state.get("deal", [])
-	if not (raw is Array) or (raw as Array).size() < _count:
-		return
-	_seen_turn = turn
-	var picks: Array = []
+## Picks count in the order the host heard them, so every screen plays the same turn.
+func _heard(peer: int, note: Array) -> void:
+	var turn := int(note[1])
+	if String(note[0]) == "close":
+		_closed[turn] = true
+	elif not _closed.has(turn):
+		var picks: Dictionary = _picks.get_or_add(turn, {})
+		for i in _count:
+			if party_peer(i) == peer and not picks.has(i):
+				picks[i] = int(note[2])
+
+
+## Somebody who left, or who never answered, stands still.
+func _wait_for_picks() -> void:
+	var picks: Dictionary = _picks.get(_turn, {})
+	var left := riders_left()
+	var all_in := true
 	for i in _count:
-		picks.append(int((raw as Array)[i]))
-	_waiting.visible = false
-	_resolve(picks)
+		if left.has(party_peer(i)) and not picks.has(i):
+			all_in = false
+	# The last part is for a group that can no longer hear each other at all.
+	if all_in or _closed.has(_turn) or _left <= -2.0 * _GRACE:
+		var row: Array = []
+		for i in _count:
+			row.append(int(picks.get(i, 0)))
+		_resolve(row)
+	elif _left <= -_GRACE and not _asked_close:
+		_asked_close = true
+		tell(["close", _turn])
 
 
 func _resolve(picks: Array) -> void:
@@ -366,6 +428,10 @@ func _resolve(picks: Array) -> void:
 	_step = 0
 	_step_age = 0.0
 	_phase = "movie"
+	_movie_age = 0.0
+	var dealt: Array = sim["rewards"]
+	_cards_dealt = dealt.size() - dealt.count(-1)
+	_turn += 1
 	_waiting.visible = false
 
 
@@ -515,13 +581,8 @@ func _show_numbers(choices: Array) -> void:
 		var die := _prop(_DICE)
 		if die == null:
 			continue
-		_track.add_child(die)
-		die.transform = Transform3D.IDENTITY
-		var place := mini(clampi(_pos[i], 0, _WIN) + 1, _WIN)
-		var spot := _spot(i, place)
-		die.position = Vector3(spot.x, spot.y, 0.05)
-		die.scale = Vector3(4.0, 4.0, 4.0)
-		die.basis = _panda_basis(spot.w, -90.0, 0.0)
+		_squares.add_child(die)
+		_lay(die, _spot(i, clampi(_pos[i], 0, _WIN) + 1), 0.1, -90.0, 4.0)
 		_show_face(die, "dice_button%d" % choice)
 		die.set_meta("lane", i)
 		die.set_meta("choice", choice)
@@ -638,9 +699,9 @@ func _start_card(who: int, reward: int) -> void:
 	_card_text.visible = false
 	if _card_pivot != null:
 		_card_pivot.visible = true
-		_card_from = Vector3(0.0, -6.0, -8.0)
-		_card_pivot.position = _card_from
-		_card_pivot.basis = Basis.IDENTITY
+		# It comes off the pile on the board, which is where the model already lies.
+		_card_from = _camera.global_transform.affine_inverse()
+		_card_pivot.transform = _card_from
 	_sfx("GUI_stickerbook_turn")
 
 
@@ -649,8 +710,7 @@ func _tick_card(delta: float) -> void:
 		return
 	_card_age += delta
 	var u := clampf(_card_age / 1.0, 0.0, 1.0)
-	_card_pivot.position = _card_from.lerp(_card_to, u)
-	_card_pivot.basis = Basis.IDENTITY.slerp(_card_basis_to, u)
+	_card_pivot.transform = _card_from.interpolate_with(Transform3D(_card_turn, _CARD_AT), u)
 	if _card_age >= 1.0 and not _card_said:
 		_say_card()
 	if _card_age >= 4.0:
@@ -719,9 +779,8 @@ func _finish_movie() -> void:
 func _open_pick() -> void:
 	_phase = "pick"
 	_picked = false
-	_left = _INPUT
-	_hover = 0
-	_held = 0
+	# The clock started when the numbers were dealt, not when the last toon stopped.
+	_left = maxf(_INPUT + _CARD_TIME * float(_cards_dealt) - _movie_age, 1.0)
 	_waiting.visible = false
 
 
@@ -804,68 +863,16 @@ func _tick_camera(delta: float) -> void:
 	_camera.look_at(_look_from.lerp(_look_to, u), Vector3.UP)
 
 
-func _layout_buttons() -> void:
-	if _buttons.is_empty() or _camera == null:
-		return
-	var depth := 1.7
-	var half := depth * tan(deg_to_rad(_camera.fov * 0.5))
-	var show := _phase == "pick" and not _picked
-	for i in _buttons.size():
-		var pivot := _buttons[i] as Node3D
-		if pivot == null:
-			continue
-		pivot.visible = show
-		var across := -0.9 + float(i) * 0.2
-		pivot.position = Vector3(across * half, -0.85 * half, -depth)
-		pivot.scale = Vector3.ONE * (0.25 * half)
-
-
-func _paint_buttons() -> void:
-	for i in _button_dice.size():
-		var die = _button_dice[i]
-		if not is_instance_valid(die):
-			continue
-		var token := "dice_button%d" % (i + 1)
-		if _held == i + 1:
-			token += "_down"
-		elif _hover == i + 1:
-			token += "_ro"
-		_show_face(die, token)
-
-
-func _die_at(mouse: Vector2) -> int:
-	if _phase != "pick" or _picked or _camera == null:
-		return 0
-	var best := 0
-	var best_d := 100000.0
-	for i in _buttons.size():
-		var pivot := _buttons[i] as Node3D
-		if pivot == null or not pivot.visible:
-			continue
-		var center := _camera.unproject_position(pivot.global_position)
-		var edge := _camera.unproject_position(pivot.global_position + pivot.global_basis.x * pivot.scale.x * 0.5)
-		var radius := maxf(center.distance_to(edge), 24.0)
-		var dist := center.distance_to(mouse)
-		if dist <= radius and dist < best_d:
-			best = i + 1
-			best_d = dist
-	return best
-
-
 func _sync_clock() -> void:
 	if _clock_face == null or _clock_num == null:
 		return
 	var show := playing and _phase == "pick" and not _picked
+	for die in _dice:
+		die.visible = show
 	_clock_face.visible = show
 	_clock_num.visible = show
-	if not show:
-		return
-	_layout_clock(true)
-	var left := maxi(int(ceil(_left)), 0)
-	var text_scale := 0.34 if str(left).length() <= 1 else 0.27
-	var ink := Color(1.0, 0.0, 0.0) if left <= 5 else Color(0.0, 0.0, 0.0)
-	ToonGui.style_label(_clock_num, ink, _font_px(text_scale * 0.45), Color(0.0, 0.0, 0.0, 0.0), 0)
-	_clock_num.text = str(left)
+	# Below zero would end the whole game.
+	duration = clampf(_left, 0.01, _INPUT)
 
 
 func _stand(i: int) -> void:
@@ -877,21 +884,16 @@ func _stand(i: int) -> void:
 	_face(actor, _spot(i, place).w)
 
 
+## The actor stands up through a quarter turn of its own.
 func _face(actor: ToonActor, heading: float) -> void:
-	if _track == null:
-		return
-	var h := deg_to_rad(heading)
-	var forward := _track.global_transform.basis * Vector3(-sin(h), cos(h), 0.0)
-	if forward.length_squared() < 0.0001:
-		return
-	actor.look_at(actor.global_position + forward, Vector3.UP)
+	actor.rotation_degrees = Vector3(-90.0, wrapf(heading, -180.0, 180.0), 0.0)
 
 
 func _world(lane: int, place: int) -> Vector3:
 	if _track == null:
 		return Vector3.ZERO
 	var spot := _spot(lane, place)
-	return _track.global_transform * Vector3(spot.x, spot.y, spot.z)
+	return _squares.global_transform * Vector3(spot.x, spot.y, spot.z)
 
 
 func _spot(lane: int, place: int) -> Vector4:
@@ -960,4 +962,4 @@ func _panda_basis(heading: float, pitch: float, roll: float) -> Basis:
 	var turn := Quaternion(Vector3(0.0, 0.0, 1.0), deg_to_rad(heading))
 	var tilt := Quaternion(Vector3(1.0, 0.0, 0.0), deg_to_rad(pitch))
 	var twist := Quaternion(Vector3(0.0, 1.0, 0.0), deg_to_rad(roll))
-	return Basis(twist * tilt * turn)
+	return Basis(turn * tilt * twist)

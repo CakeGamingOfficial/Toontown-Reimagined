@@ -7,17 +7,13 @@ signal marked
 signal paid(amount: int)
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _ROLL := preload("res://scenes/fishing/fish_roll.gd")
+const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _NET := preload("res://scenes/net/toon_net.gd")
-const _CARD_ART := preload("res://assets/gui/fishing/bingo/g.png")
-const _PLATE_UP := preload("res://assets/gui/fishing/bingo/Gold_TTButtUP.png")
-const _PLATE_DOWN := preload("res://assets/gui/fishing/bingo/goldTTButtDown.png")
-const _PLATE_OVER := preload("res://assets/gui/fishing/bingo/RolloverBingoButton1.png")
-const _WORD_ART := preload("res://assets/gui/fishing/bingo/BINGObutton.png")
-const _JACKPOT_ART := preload("res://assets/gui/fishing/bingo/jackpot.png")
-const _STAMP := preload("res://assets/gui/fishing/bingo/mickeyButton.png")
-const _CLOCK_ART := preload("res://assets/gui/purchase/alarm_clock.png")
+const _WIN := "res://assets/audio/sfx/MG_win.ogg"
 # FishBingo.egg stamps. The genus numbers are BingoGlobals.FishButtonDict.
 const _ICONS := {
 	-1: preload("res://assets/gui/fishing/bingo/mickeyButton.png"),
@@ -42,34 +38,32 @@ const _ICONS := {
 }
 
 const _NAMES: PackedStringArray = ["Classic", "Four Corners", "Diagonals", "Three Way", "BLOCKOUT!"]
-const _HELP: PackedStringArray = [
-	"This is a Classic Bingo card.  Mark any row down, across or diagonally to win.",
-	"An easy Corners card.  Mark all four corners to win.",
+const _HOW: PackedStringArray = [
+	"Mark any row down, across or diagonally to win.",
+	"Mark all four corners to win.",
 	"Mark both of the diagonals to win.",
-	"Three-way.  Mark both diagonals and the middle row to win.  This one isn't easy!",
-	"Blockout!.  Mark the entire card to win.  You are competing against all the other ponds for a huge jackpot!",
+	"Mark both diagonals and the middle row to win.",
+	"Mark the entire card to win the huge jackpot!",
 ]
 const _JACKPOT: Array[int] = [10, 20, 40, 80, 1000]
 const _WAIT := 15
 const _CYCLE := [155, 135, 195, 195, 105]
 const _FREE := 12
+## The card's shape, in the same steps its words and squares are measured in.
+const _WIDE := 18.6
+const _TALL := 27.6
 
 const _FRAME: Array[Color] = [
-	Color8(249, 193, 41),
-	Color8(138, 241, 106),
-	Color8(128, 108, 250),
-	Color8(10, 118, 251),
-	Color8(243, 84, 253),
+	Color(1.0, 0.68, 0.12),
+	Color(0.36, 0.78, 0.3),
+	Color(0.5, 0.42, 0.98),
+	Color(0.1, 0.52, 0.98),
+	Color(0.92, 0.3, 0.86),
 ]
-const _BUTTON: Array[Color] = [
-	Color8(106, 241, 233),
-	Color8(246, 129, 220),
-	Color8(248, 129, 56),
-	Color8(252, 225, 97),
-	Color8(97, 163, 253),
-]
+const _BALLS: Array[Color] = [Color(0.93, 0.32, 0.28), Color(1.0, 0.62, 0.1), Color(0.3, 0.76, 0.3), Color(0.22, 0.6, 0.96), Color(0.7, 0.4, 0.95)]
 
 static var _saved: Dictionary = {}
+static var _folded := false
 
 var _zone := 0
 var _key := ""
@@ -85,32 +79,72 @@ var _shared_mask := -1
 var _shared_called := false
 var _shared_key := ""
 var _blink := 0.0
-var _card: TextureRect
-var _cells: Array[TextureButton] = []
-var _plate: TextureButton
-var _word: TextureRect
-var _clock: TextureRect
-var _timer: Label
-var _title: Label
-var _prize: Label
-var _help: Label
-var _status: Label
-var _next: Label
-var _jackpot: TextureRect
-var _lights: Array[TextureRect] = []
-var _light_on: Array[Texture2D] = []
-var _light_off: Array[Texture2D] = []
-# LightOn bulbs, model (x, y) centers. The sign is scaled by 0.035 on the card.
-var _bulbs: PackedFloat32Array = PackedFloat32Array([
-	-1.316, 23.263, -0.350, 22.984, 0.679, 22.595, 1.624, 22.233,
-	2.514, 21.830, 3.348, 21.357, 4.224, 20.732, 4.905, 19.995,
-	5.197, 18.994, 4.919, 17.965, 4.266, 17.256, 3.432, 16.713,
-	2.542, 16.227, 1.555, 15.865, 0.581, 15.545, -0.392, 15.254,
-	-1.298, 14.920, -2.285, 15.254, -3.259, 15.545, -4.232, 15.865,
-	-5.219, 16.227, -6.109, 16.713, -6.943, 17.256, -7.596, 17.965,
-	-7.875, 18.994, -7.583, 19.995, -6.901, 20.732, -6.025, 21.357,
-	-5.191, 21.830, -4.301, 22.233, -3.356, 22.595, -2.327, 22.984,
-])
+var _px := 16.0
+var _drawn := ""
+var _cells: Array[Cell] = []
+var _plate: _FORM.Push
+var _fold: Fold
+var _front: Control
+var _confetti: Array[Dictionary] = []
+var _party_age := 0.0
+
+
+## One square: its fish, or the Mickey stamp once it is marked.
+class Cell extends _FORM.Press:
+	var fish: Texture2D
+	var stamped := false
+	var free := false
+	var hot := false
+	var counts := true
+	var _hop: Tween
+
+	func show_fish(picture: Texture2D, dye: Color, on: bool, center: bool, glow: bool, needed: bool) -> void:
+		if fish == picture and tint == dye and stamped == on and free == center and hot == glow and counts == needed:
+			return
+		if on and not stamped and not center and is_visible_in_tree():
+			if _hop != null:
+				_hop.kill()
+			scale = Vector2.ONE * 1.5
+			_hop = create_tween()
+			_hop.tween_property(self, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		fish = picture
+		tint = dye
+		stamped = on
+		free = center
+		hot = glow
+		counts = needed
+		queue_redraw()
+
+	func _draw() -> void:
+		var area := Rect2(Vector2.ZERO, size)
+		var bend := size.x * 0.16
+		if stamped:
+			var dye := _FORM.YELLOW if free else tint
+			_ART.shape(self, area, bend, dye.lightened(0.4), dye, _FORM.INK, size.x * 0.05)
+			var hub := size * Vector2(0.5, 0.57)
+			for ear: float in [-1.0, 1.0]:
+				draw_circle(hub + Vector2(ear * 0.215, -0.235) * size.x, size.x * 0.145, _FORM.INK, true, -1.0, true)
+			draw_circle(hub, size.x * 0.235, _FORM.INK, true, -1.0, true)
+			return
+		var glow := hot or (lit() and not disabled)
+		_ART.shape(self, area, bend, Color.WHITE, _FORM.YELLOW.lightened(0.35) if glow else Color.WHITE, _FORM.RED if glow else _FORM.INK, size.x * (0.1 if glow else 0.04))
+		if fish != null:
+			# The old stamps carry a dark border, which stays out of the picture.
+			draw_texture_rect_region(fish, area.grow(-size.x * 0.09), Rect2(3.0, 3.0, 54.0, 54.0), Color.WHITE if counts or not disabled else Color(1.0, 1.0, 1.0, 0.55))
+		if not counts and disabled:
+			_ART.blob(self, area.grow(-size.x * 0.03), bend, Color(0.45, 0.47, 0.6, 0.28), Color(0.45, 0.47, 0.6, 0.28))
+
+
+## The round button that puts the card away and brings it back.
+class Fold extends _FORM.Press:
+	var up := false
+
+	func _draw() -> void:
+		var hub := size * 0.5
+		var wide := minf(size.x, size.y) * 0.45
+		_ART.medal(self, hub, wide * (0.94 if sunk() else 1.0), _FORM.BLUE.lightened(0.25) if lit() else _FORM.BLUE)
+		var way := -1.0 if up else 1.0
+		draw_colored_polygon(PackedVector2Array([hub + Vector2(0.0, way * wide * 0.42), hub + Vector2(-wide * 0.46, -way * wide * 0.3), hub + Vector2(wide * 0.46, -way * wide * 0.3)]), Color.WHITE)
 
 
 func open(zone: int) -> void:
@@ -125,67 +159,32 @@ func note_catch(genus: int, species: int) -> void:
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card = _picture(_CARD_ART)
-	_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	for cell_index in 25:
-		var square := TextureButton.new()
-		square.focus_mode = Control.FOCUS_NONE
-		square.ignore_texture_size = true
-		square.stretch_mode = TextureButton.STRETCH_SCALE
-		square.texture_normal = _STAMP
-		square.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		square.pressed.connect(_press_cell.bind(cell_index))
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	for index: int in 25:
+		var square := Cell.new()
+		square.pressed.connect(_press_cell.bind(index))
 		add_child(square)
 		_cells.append(square)
-	_plate = TextureButton.new()
-	_plate.focus_mode = Control.FOCUS_NONE
-	_plate.ignore_texture_size = true
-	_plate.stretch_mode = TextureButton.STRETCH_SCALE
-	_plate.texture_normal = _PLATE_UP
-	_plate.texture_pressed = _PLATE_DOWN
-	_plate.texture_hover = _PLATE_OVER
-	_plate.texture_disabled = _PLATE_UP
-	_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_plate = _FORM.Push.new("BINGO!", _FORM.RED)
 	_plate.pressed.connect(_press_bingo)
 	add_child(_plate)
-	_word = _picture(_WORD_ART)
-	_clock = _picture(_CLOCK_ART)
-	_timer = _caption(false)
-	_title = _caption(true)
-	_title.mouse_filter = Control.MOUSE_FILTER_STOP
-	_title.mouse_entered.connect(_show_help)
-	_title.mouse_exited.connect(_hide_help)
-	_prize = _caption(false)
-	_help = _caption(true)
-	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_help.visible = false
-	_status = _caption(true)
-	_next = _caption(true)
-	_jackpot = _picture(_JACKPOT_ART)
-	_jackpot.visible = false
-	for bulb in 32:
-		var number := bulb + 1
-		var on_tex: Texture2D = load("res://assets/gui/fishing/bingo/LightOn_%03d.png" % number) as Texture2D
-		var off_tex: Texture2D = load("res://assets/gui/fishing/bingo/LightOff_%03d.png" % number) as Texture2D
-		_light_on.append(on_tex)
-		_light_off.append(off_tex)
-		var light := _picture(off_tex)
-		light.visible = false
-		_lights.append(light)
+	_fold = Fold.new("", _FORM.BLUE)
+	_fold.pressed.connect(_press_fold)
+	add_child(_fold)
+	_front = Control.new()
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_party)
+	add_child(_front)
 	visible = false
-
-
-func _show_help() -> void:
-	_help.visible = true
-
-
-func _hide_help() -> void:
-	_help.visible = false
 
 
 func _process(delta: float) -> void:
 	_blink += delta
+	if not _confetti.is_empty():
+		_party_age += delta
+		if _party_age > 2.4:
+			_confetti.clear()
+		_front.queue_redraw()
 	if not _live():
 		visible = false
 		_pending = {}
@@ -207,13 +206,12 @@ func _process(delta: float) -> void:
 
 
 func _live() -> bool:
-	if _HOLIDAYS.running(7):
-		return true
-	return int(Time.get_datetime_dict_from_system().get("weekday", 0)) == 3
+	return _HOLIDAYS.event_on("bingo")
 
 
+## Everyone follows the host's clock, so toons on one pond share the same card.
 func _place() -> Dictionary:
-	var now := int(Time.get_unix_time_from_system())
+	var now := int(_NET.now())
 	var hour := int(now / 3600)
 	var second := now % 3600
 	if second >= 55 * 60:
@@ -317,6 +315,7 @@ func _pay() -> void:
 		return
 	_paid = true
 	_save()
+	celebrate()
 	paid.emit(_JACKPOT[_type])
 
 
@@ -376,88 +375,10 @@ func _marked(index: int) -> bool:
 	return (_mask & (1 << index)) != 0
 
 
-func _on_pattern(index: int) -> bool:
-	if _type == 1:
-		return index == 0 or index == 4 or index == 20 or index == 24
-	if _type == 2:
-		return index % 6 == 0 or index % 4 == 0
-	if _type == 3:
-		return int(index / 5) == 2 or index % 6 == 0 or index % 4 == 0
-	return true
-
-
 func _time_text() -> String:
 	var minutes := int(_left / 60)
 	var seconds := _left % 60
 	return "%d:%02d" % [minutes, seconds]
-
-
-func _paint() -> void:
-	_layout()
-	var frame: Color = _FRAME[_type]
-	var button: Color = _BUTTON[_type]
-	_card.modulate = frame
-	_title.text = _NAMES[_type]
-	_help.text = _HELP[_type]
-	var playing := _phase == "play"
-	_prize.visible = playing
-	_prize.text = "Win %d jellybeans!" % _JACKPOT[_type]
-	_plate.visible = playing
-	_word.visible = playing
-	_clock.visible = playing
-	_timer.visible = playing
-	_timer.text = _time_text()
-	for square in _cells:
-		square.visible = playing
-	_next.visible = not playing
-	if _phase == "break":
-		_next.text = "Intermission\nEnds In:\n" + _time_text()
-	elif _phase == "wait":
-		_next.text = "Next Game\nStarts In:\n" + _time_text()
-	var show_win := playing and _called
-	_status.visible = show_win
-	_status.text = "VICTORY!!" if show_win else ""
-	var ready := playing and _won() and not _called
-	_plate.disabled = not ready
-	var plate := button
-	if ready and int(_blink / 0.5) % 2 == 0:
-		plate = Color(1, 1, 1, 1) if _type == 2 else Color(1, 0, 0, 1)
-	_plate.modulate = plate
-	var show_jackpot := ready and _type == 4
-	_jackpot.visible = show_jackpot
-	var bulb_on := int(_blink / 0.2) % 2 == 0
-	for bulb in _lights.size():
-		var light := _lights[bulb]
-		light.visible = show_jackpot
-		if not show_jackpot:
-			continue
-		var lit := (bulb % 2 == 0) == bulb_on
-		var bulb_art: Texture2D = _light_off[bulb]
-		if lit:
-			bulb_art = _light_on[bulb]
-		light.texture = bulb_art
-	if not playing:
-		return
-	var flash := not _pending.is_empty() and int(_blink / 0.5) % 2 == 0
-	for cell_index in _cells.size():
-		var spot: Dictionary = {}
-		if cell_index < _fish.size():
-			spot = _fish[cell_index] as Dictionary
-		var square := _cells[cell_index]
-		var marked := _marked(cell_index) or bool(spot.get("free", false))
-		var genus := int(spot.get("genus", -1))
-		var art: Texture2D = _STAMP
-		if not marked and _ICONS.has(genus):
-			art = _ICONS[genus] as Texture2D
-		square.texture_normal = art
-		square.texture_pressed = art
-		square.texture_hover = art
-		square.texture_disabled = art
-		square.disabled = marked or not _matches(spot)
-		var tint := Color(1, 1, 1, 1) if _on_pattern(cell_index) else Color(0.8, 0.8, 0.8, 1)
-		if flash and _matches(spot):
-			tint = Color(1, 0, 0, 1)
-		square.modulate = tint
 
 
 func _matches(cell: Dictionary) -> bool:
@@ -468,83 +389,234 @@ func _matches(cell: Dictionary) -> bool:
 	return int(cell.get("genus", -2)) == int(_pending.get("genus", -3))
 
 
-func _picture(texture: Texture2D) -> TextureRect:
-	var rect := TextureRect.new()
-	rect.texture = texture
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rect)
-	return rect
+## Puts the card away so it cannot hide a fish. A strip with the clock stays.
+func _press_fold() -> void:
+	_folded = not _folded
+	_drawn = ""
+	_paint()
 
 
-func _caption(sign: bool) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sign:
-		ToonGui.style_sign(label, Color(1, 1, 1), 16, Color(0, 0, 0), 1)
-	else:
-		ToonGui.style_label(label, Color(1, 1, 1), 16, Color(0, 0, 0), 1)
-	add_child(label)
-	return label
+## The squares that win on this card. Any line wins the Classic, so its picture takes turns.
+func _goal(turn: int) -> int:
+	var goal := 0
+	for index: int in 25:
+		var down := index % 6 == 0
+		var up := index % 4 == 0 and index > 0 and index < 24
+		var on := true
+		match _type:
+			0:
+				on = [int(index / 5.0) == 2, index % 5 == 2, down, up][turn % 4]
+			1:
+				on = index == 0 or index == 4 or index == 20 or index == 24
+			2:
+				on = down or up
+			3:
+				on = down or up or int(index / 5.0) == 2
+		if on:
+			goal |= 1 << index
+	return goal
 
 
-func _layout() -> void:
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
+func _hint() -> String:
+	if _called:
+		return "Bingo! You won %d jellybeans!" % _JACKPOT[_type]
+	if _pending.is_empty():
+		return _HOW[_type]
+	if bool(_pending.get("boot", false)):
+		return "An old boot! Mark any square you like."
+	var open := false
+	for index: int in _fish.size():
+		open = open or (_matches(_fish[index]) and not _marked(index))
+	return "Click a flashing square!" if open else "That fish isn't on the card. Try again!"
+
+
+func _paint() -> void:
+	var playing := _phase == "play"
+	var ready := playing and _won() and not _called
+	var flash := playing and not _pending.is_empty() and not _called
+	var view := get_viewport_rect().size
+	# The card is only drawn again when something on it is different.
+	var beat := int(_blink * 8.0) if ready or flash else int(_blink)
+	var now := "%s %d %d %d %s %s %s %s %d %s" % [_phase, _type, _left, _mask, _called, _pending, view, _UI.size_up(), beat, _key]
+	if now == _drawn:
 		return
-	position = Vector2.ZERO
-	size = view
-	# Grows out of the bottom edge with the fishing dock.
+	_drawn = now
+	_arrange(view)
+	_plate.visible = ready and not _folded
+	_plate.recolor(_FORM.RED if beat % 4 < 2 else _FORM.YELLOW)
+	var goal := _goal(0)
+	for index: int in _cells.size():
+		var square := _cells[index]
+		square.visible = playing and not _folded
+		if not square.visible or index >= _fish.size():
+			continue
+		var spot: Dictionary = _fish[index]
+		var genus := int(spot.get("genus", -1))
+		var marked := _marked(index) or bool(spot.get("free", false))
+		var wanted := flash and not marked and _matches(spot)
+		square.disabled = not wanted
+		square.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if wanted else Control.CURSOR_ARROW
+		square.tooltip_text = "Free Space" if index == _FREE else _TANK.species_name(genus, 0)
+		square.show_fish(_ICONS.get(genus) as Texture2D, _FRAME[_type], marked, index == _FREE, wanted and beat % 4 < 2, _type == 0 or (goal & (1 << index)) != 0)
+	queue_redraw()
+
+
+## Above the bucket, on the right. The Help and Exit buttons move up in a squarer
+## window, and the card then stays to the left of them.
+func _arrange(view: Vector2) -> void:
+	var half := view.y * 0.5
 	var big := dock_size(view)
-	scale = Vector2(big, big)
-	pivot_offset = Vector2(view.x * 0.5, view.y)
-	# BingoCardGui sits at (0.75, -0.65). The card image is g, scaled by 0.035.
-	ToonGui.place(_card, view, 0.75, -0.6283, 0.6896, 0.7591)
-	for cell_index in _cells.size():
-		var col := cell_index % 5
-		var row := int(cell_index / 5.0)
-		var x := 0.75 + 0.088 * float(col - 2) - 0.052
-		var z := -0.65 + 0.088 * float(row - 2) - 0.015
-		ToonGui.place(_cells[cell_index], view, x, z, 0.088, 0.088)
-	ToonGui.place(_plate, view, 0.698, -0.345, 0.432, 0.0922)
-	ToonGui.place(_word, view, 0.698, -0.345, 0.3853, 0.0734)
-	var clock_at := Vector2(0.99, -0.83)
-	var clock_size := Vector2(0.7417 * 0.17, 0.7292 * 0.17)
-	ToonGui.place(_clock, view, clock_at.x, clock_at.y, clock_size.x, clock_size.y)
-	var face_x := clock_at.x + (28.5 / 61.0 - 0.5) * clock_size.x
-	var face_z := clock_at.y - (33.5 / 61.0 - 0.5) * clock_size.y
-	var px := maxi(int(round(0.18 * 0.17 * view.y * 0.5)), 8)
-	ToonGui.style_label(_timer, Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
-	ToonGui.place(_timer, view, face_x, face_z, clock_size.x * 0.7, clock_size.y * 0.45)
-	_style_at(_title, view, 0.698, -0.94, 0.55, 0.045, true)
-	_style_at(_prize, view, 0.698, -0.43, 0.7, 0.04, false)
-	_style_at(_status, view, 0.698, -0.65, 0.7, 0.06, true)
-	_style_at(_next, view, 0.698, -0.51, 0.7, 0.05, true)
-	ToonGui.place(_next, view, 0.698, -0.51, 0.7, 0.16)
-	_next.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_at(_help, view, 0.2, -0.55, 0.9, 0.045, true)
-	ToonGui.place(_help, view, 0.2, -0.55, 0.9, 0.28)
-	_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ToonGui.place(_jackpot, view, 0.7015, -0.0671, 0.499, 0.499)
-	for bulb in _lights.size():
-		var bx := _bulbs[bulb * 2]
-		var by := _bulbs[bulb * 2 + 1]
-		ToonGui.place(_lights[bulb], view, 0.75 + bx * 0.035, -0.65 + by * 0.035, 0.035, 0.035)
+	var foot := half * (1.0 - (-1.0 + 0.42 * big))
+	_px = minf(half * 0.86 * big, foot - half * (0.05 + 0.37 * maxf(_UI.size_up(), 1.0))) / _TALL
+	var tall := 3.6 if _folded else (_TALL if _phase == "play" else 21.0)
+	size = Vector2(_WIDE, tall) * _px
+	var reach := view.x / view.y
+	var right := minf(1.24 * big, reach - 0.03) if reach >= 1.55 else 1.08 * big
+	position = Vector2(view.x * 0.5 + right * half - size.x, foot - size.y)
+	var each := 3.36 * _px
+	for index: int in _cells.size():
+		var square := _cells[index]
+		square.size = Vector2.ONE * (each - _px * 0.18)
+		square.position = Vector2((size.x - each * 5.0) * 0.5 + index % 5 * each, _px * 7.1 + int(index / 5.0) * each) + Vector2.ONE * _px * 0.09
+		square.pivot_offset = square.size * 0.5
+	_plate.put(Rect2(_px * 2.2, _px * 24.15, size.x - _px * 4.4, _px * 2.9), int(_px * 2.0))
+	_fold.put(Rect2(size.x - _px * 2.1, -_px * 0.9, _px * 2.7, _px * 2.7), int(_px))
+	_fold.up = _folded
+	_front.size = size
+
+
+func _draw() -> void:
+	var mid := size.x * 0.5
+	var tint := _FRAME[_type]
+	_ART.card(self, Rect2(Vector2.ZERO, size), _px * 1.3, tint, _px * 0.4)
+	if _type == 4 and _phase == "play" and _won() and not _folded:
+		_bulbs()
+	_FORM.ribbon(self, "Fish Bingo" if _phase == "break" else _NAMES[_type], Vector2(mid - _px * 0.5, _px * 0.15), int(_px * 1.7), tint.darkened(0.12))
+	if _folded:
+		_clock(Vector2(mid, _px * 2.35), _px * 1.2)
+		return
+	if _phase != "play":
+		_draw_wait(mid, tint)
+		return
+	# What it pays, how to win, and how long is left.
+	_ART.shape(self, Rect2(_px * 0.9, _px * 1.75, _px * 5.9, _px * 2.5), _px * 0.9, Color.WHITE, _FORM.YELLOW.lightened(0.6), _FORM.YELLOW.darkened(0.1), _px * 0.2)
+	_bean(Vector2(_px * 2.1, _px * 3.0), _px * 0.85)
+	_ART.write(self, str(_JACKPOT[_type]), Vector2(_px * 4.8, _px * 3.0), int(_px * 1.65), _px * 3.6, Color.WHITE, _FORM.INK, int(_px * 0.42))
+	_pattern(Rect2(mid - _px * 1.3, _px * 1.7, _px * 2.6, _px * 2.6), tint)
+	_clock(Vector2(size.x - _px * 3.9, _px * 3.0), _px * 1.25)
+	for column: int in 5:
+		var hub := Vector2(mid + (column - 2) * 3.36 * _px, _px * 5.75)
+		_ball(hub, _px * 1.2, _BALLS[column], "BINGO"[column])
+	_ART.shape(self, Rect2(mid - _px * 8.55, _px * 6.95, _px * 17.1, _px * 17.1), _px * 0.7, tint.darkened(0.25), tint.darkened(0.45), _FORM.INK, _px * 0.14)
+	if not _plate.visible:
+		_lines(_hint(), Vector2(mid, _px * 25.6), _px * 1.08, size.x - _px * 1.6)
+
+
+## Between games: the next card, what it takes to win it, and the wait.
+func _draw_wait(mid: float, tint: Color) -> void:
+	var resting := _phase == "break"
+	_ART.write(self, "Bingo is taking a break!" if resting else "Next game starts in", Vector2(mid, _px * 3.0), int(_px * 1.3), size.x - _px * 1.6, _FORM.INK)
+	_clock(Vector2(mid, _px * 5.6), _px * 1.7)
+	if resting:
+		for column: int in 5:
+			_ball(Vector2(mid + (column - 2) * 3.2 * _px, _px * (10.6 + sin(_blink + column) * 0.35)), _px * 1.45, _BALLS[column], "BINGO"[column])
+		_lines("New cards come out at the top of the hour. Keep fishing!", Vector2(mid, _px * 16.2), _px * 1.2, size.x - _px * 2.0)
+		return
+	_pattern(Rect2(mid - _px * 3.6, _px * 7.7, _px * 7.2, _px * 7.2), tint)
+	_lines(_HOW[_type], Vector2(mid, _px * 16.6), _px * 1.15, size.x - _px * 1.8)
+	_bean(Vector2(mid - _px * 4.2, _px * 19.2), _px * 0.8)
+	_ART.write(self, "Win %d!" % _JACKPOT[_type], Vector2(mid + _px * 0.9, _px * 19.2), int(_px * 1.55), _px * 8.0, Color.WHITE, _FORM.INK, int(_px * 0.42))
+
+
+func _lines(words: String, middle: Vector2, px: float, room: float) -> void:
+	var lines := ToonGui.wrap_words(ToonGui.font(), words, int(px), room).split("\n")
+	var y := middle.y - (lines.size() - 1) * px * 0.62
+	for line: String in lines:
+		_ART.write(self, line, Vector2(middle.x, y), int(px), room, _FORM.INK)
+		y += px * 1.24
+
+
+## The time, in a pill that turns red for the last ten seconds of a game.
+func _clock(at: Vector2, px: float) -> void:
+	var hurry := _phase == "play" and _left <= 10
+	var area := Rect2(at - Vector2(px * 2.35, px), Vector2(px * 4.7, px * 2.0))
+	var dye := _FORM.RED if hurry else _FORM.BLUE
+	_ART.shape(self, area, px * 0.7, dye.lightened(0.35), dye, _FORM.INK, px * 0.14)
+	_ART.write(self, _time_text(), at, int(px * 1.4), px * 4.2, Color.WHITE, _FORM.INK, int(px * 0.36))
+
+
+## A little card with the winning squares filled in.
+func _pattern(area: Rect2, tint: Color) -> void:
+	_ART.shape(self, area, area.size.x * 0.12, tint.darkened(0.2), tint.darkened(0.4), _FORM.INK, area.size.x * 0.04)
+	var goal := _goal(int(_blink))
+	var each := area.size.x * 0.9 / 5.0
+	for index: int in 25:
+		var spot := Rect2(area.position + Vector2.ONE * area.size.x * 0.05 + Vector2(index % 5, int(index / 5.0)) * each, Vector2.ONE * each).grow(-each * 0.09)
+		var on := (goal & (1 << index)) != 0
+		_ART.blob(self, spot, each * 0.2, _FORM.YELLOW.lightened(0.45) if on else Color(1.0, 1.0, 1.0, 0.4), _FORM.YELLOW if on else Color(1.0, 1.0, 1.0, 0.28))
+
+
+func _ball(hub: Vector2, wide: float, dye: Color, letter: String) -> void:
+	draw_circle(hub, wide, _FORM.INK, true, -1.0, true)
+	draw_circle(hub, wide * 0.89, dye, true, -1.0, true)
+	draw_circle(hub - Vector2(0.0, wide * 0.3), wide * 0.5, Color(dye.lightened(0.45), 0.8), true, -1.0, true)
+	_ART.write(self, letter, hub, int(wide * 1.5), wide * 2.0, Color.WHITE, _FORM.INK, int(wide * 0.4))
+
+
+func _bean(at: Vector2, wide: float) -> void:
+	for layer: int in 2:
+		var fat := wide * (0.18 if layer == 0 else 0.0)
+		draw_set_transform(at, -0.45)
+		var dye := _FORM.INK if layer == 0 else Color(1.0, 0.36, 0.55)
+		_ART.blob(self, Rect2(-wide, -wide * 0.6, wide * 2.0, wide * 1.2).grow(fat), wide * 0.6 + fat, dye, dye)
+	var shine := Color(1.0, 1.0, 1.0, 0.75)
+	_ART.blob(self, Rect2(-wide * 0.6, -wide * 0.4, wide, wide * 0.28), wide * 0.14, shine, shine)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Marquee lights chase around a finished Blockout card.
+func _bulbs() -> void:
+	var step := int(_blink * 8.0)
+	var count := 40
+	var round := (size.x + size.y) * 2.0
+	for bulb: int in count:
+		var along := round * bulb / count
+		var at := Vector2(along, 0.0)
+		if along > size.x * 2.0 + size.y:
+			at = Vector2(0.0, round - along)
+		elif along > size.x + size.y:
+			at = Vector2(size.x * 2.0 + size.y - along, size.y)
+		elif along > size.x:
+			at = Vector2(size.x, along - size.x)
+		at = at.clamp(Vector2.ONE * _px * 0.2, size - Vector2.ONE * _px * 0.2)
+		var on := (bulb + step) % 3 == 0
+		draw_circle(at, _px * 0.42, _FORM.INK, true, -1.0, true)
+		draw_circle(at, _px * 0.32, Color(1.0, 1.0, 0.75) if on else Color(1.0, 0.6, 0.1), true, -1.0, true)
+
+
+## Jellybeans fly out of a winning card.
+func celebrate() -> void:
+	_confetti.clear()
+	for bit: int in 46:
+		_confetti.append({"way": Vector2(randf_range(-15.0, 15.0), randf_range(-34.0, -14.0)), "from": Vector2(randf_range(0.15, 0.85), randf_range(0.3, 0.7)), "dye": _BALLS[bit % 5], "turn": randf_range(-6.0, 6.0)})
+	_party_age = 0.0
+	ToonGui.play_sfx(self, _WIN)
+
+
+func _draw_party() -> void:
+	if _confetti.is_empty():
+		return
+	var fade := clampf((2.4 - _party_age) / 0.6, 0.0, 1.0)
+	for bit: Dictionary in _confetti:
+		var way: Vector2 = bit["way"]
+		var at: Vector2 = (bit["from"] as Vector2) * size + (way * _party_age + Vector2(0.0, 22.0 * _party_age * _party_age)) * _px
+		var dye := Color(bit["dye"] as Color, fade)
+		_front.draw_set_transform(at, float(bit["turn"]) * _party_age)
+		_ART.blob(_front, Rect2(-_px * 0.55, -_px * 0.33, _px * 1.1, _px * 0.66), _px * 0.33, dye.lightened(0.35), dye)
+	_front.draw_set_transform(Vector2.ZERO)
 
 
 ## How much larger Handheld Mode draws the dock. The exit button, 1.256 from the
 ## middle, has to stay in the window.
 static func dock_size(view: Vector2) -> float:
 	return maxf(minf(_UI.size_up(), (view.x / view.y - 0.02) / 1.256), 1.0)
-
-
-func _style_at(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, sign: bool) -> void:
-	var px := maxi(int(round(text_scale * view.y * 0.5)), 8)
-	if sign:
-		ToonGui.style_sign(label, Color(1, 1, 1), px, Color(0, 0, 0), maxi(int(round(float(px) * 0.12)), 1))
-	else:
-		ToonGui.style_label(label, Color(1, 1, 1), px, Color(0, 0, 0), maxi(int(round(float(px) * 0.12)), 1))
-	ToonGui.place(label, view, x, z, width, text_scale * 2.2)

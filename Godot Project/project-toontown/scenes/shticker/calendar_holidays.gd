@@ -93,20 +93,20 @@ const _NAMES := {
 const _HOLIDAY_LINES := {
 	2: ["Toon HQ: Happy New Year! Enjoy the fireworks show!", "Toon HQ: Hope you enjoyed the show! Happy New Year!"],
 	4: ["It's Winter Holiday time in Toontown!", "Winter Holiday is over - Happy New Year!"],
-	7: ["It's time for Fish Bingo!  Go to any available pier to play!", "Hope you had fun playing Fish Bingo."],
+	7: ["It's time for Fish Bingo! Go to any available pier to play!", "Hope you had fun playing Fish Bingo."],
 	9: ["Create a Black Cat - Today only!", "Black Cat day has ended!"],
 	25: ["Good news! Double gag experience time has started.", "Double gag experience time has ended."],
-	14: ["The Toontown Grand Prix at Goofy Speedway is about to begin!  To win, collect the most points in three consecutive races!", "That's all for today's Toontown Grand Prix at Goofy Speedway.  See you next week!"],
-	16: ["It's Grand Prix Weekend at Goofy Speedway! Free and paid players collect the most points in three consecutive races.", "That's all for Grand Prix Weekend. See you next year."],
-	17: ["Trolley Tracks is about to begin!  Board any trolley with 2 or more toons to play.", "That's all for today's Trolley Tracks.  See you next week!"],
+	14: ["The Toontown Grand Prix at Goofy Speedway is about to begin! Collect the most points in three races in a row to win!", "That's all for today's Toontown Grand Prix at Goofy Speedway. See you next week!"],
+	16: ["It's Grand Prix Weekend at Goofy Speedway! Collect the most points in three races in a row to win!", "That's all for Grand Prix Weekend. See you next year."],
+	17: ["Trolley Tracks is about to begin! Board any trolley with 2 or more toons to play.", "That's all for today's Trolley Tracks. See you next week!"],
 	26: ["It's Halloween in Toontown!", "Halloween has ended. Boo!"],
 	49: ["It's Jellybean Day! Get Double Jellybean rewards at Parties!", "That's all for Jellybean Day. See you next year."],
-	57: ["Caroling has come to Toontown. Sing for your Snowman Head - see the Blog for details!", ""],
+	57: ["Caroling has come to Toontown! Sing a carol to your fellow Toons!", ""],
 	59: ["Happy ValenToon's Day!", "That's all for ValenToon's Day!"],
 	96: ["Operation: Storm Sellbot is happening now! Battle the VP today!", "Operation: Storm Sellbot has ended. Great work, Toons!"],
 	97: ["Double Bean Days for Trolley Games have begun!", "Double Bean Days for Trolley Games have ended!"],
 	98: ["Double Bean Days for Fishing have begun!", "Double Bean Days for Fishing have ended!"],
-	99: ["It's Jellybean Week! Get Double Jellybean rewards!", "That's all for Jellybean Week. See you next year."],
+	99: ["It's Jellybean Week! Get Double Jellybean rewards at Parties!", "That's all for Jellybean Week. See you next year."],
 	101: ["The Top Toons New Year's Day Marathon has begun!", "The Top Toons New Year's Day Marathon has ended."],
 	105: ["Toons go GREEN!", ""],
 	200: ["Double Jellybeans have begun!", "Double Jellybeans have ended!"],
@@ -118,6 +118,17 @@ const _DEPT_PLURAL := {"c": "Bossbots", "l": "Lawbots", "m": "Cashbots", "s": "S
 ## Godot weekday, Sunday = 0. Monday Grand Prix, Wednesday Fish Bingo,
 ## Thursday Trolley Tracks, Saturday Silly Saturdays.
 const _WEEKLY := {1: 14, 3: 7, 4: 17, 6: 19}
+
+## The three weekly events: their name, weekday, and the holidays that also start them.
+const _EVENTS := {
+	"bingo": ["Fish Bingo", 3, [7]],
+	"race": ["The Toontown Grand Prix", 1, [14, 16]],
+	"tracks": ["Trolley Tracks", 4, [17]],
+}
+const _SILLY_SATURDAY := 19
+## Silly Saturdays take turns with the three events, two hours each, from midnight.
+const _SILLY_TURNS: PackedStringArray = ["bingo", "race", "tracks"]
+const _SILLY_HOURS := 2
 
 ## id, start month, day, hour, minute, end month, day, hour, minute.
 const _YEARLY: Array = [
@@ -191,6 +202,101 @@ static var _running: Dictionary = {}
 static var _begun: Dictionary = {}
 
 
+## The yearly holidays today's date has already switched on, and when that was last checked.
+static var _dated: Dictionary = {}
+static var _dates_seen := 0
+
+
+## Starts and ends the calendar's yearly holidays. Only the host does this, and the list is
+## shared, so everyone has the same ones. A date only acts on the day it begins or ends, so
+## ~startholiday and ~endholiday still have the last word in between.
+static func _follow_dates() -> void:
+	var now := ToonNet.clock()
+	var today := int(now.get("month", 1)) * 100 + int(now.get("day", 1))
+	if today != _dates_seen:
+		_dates_seen = today
+		_turn_to(today)
+
+
+static func _turn_to(today: int) -> void:
+	_adopt_net()
+	var due := {}
+	var changed := false
+	for row: Array in _YEARLY:
+		var holiday_id := int(row[0])
+		if not _in_dates(row, today):
+			continue
+		due[holiday_id] = true
+		if not _dated.has(holiday_id) and not _running.has(holiday_id):
+			_running[holiday_id] = true
+			_begun[holiday_id] = Time.get_unix_time_from_system()
+			changed = true
+	for holiday_id: int in _dated:
+		if not due.has(holiday_id) and _running.erase(holiday_id):
+			_begun.erase(holiday_id)
+			changed = true
+	_dated = due
+	if changed:
+		_publish()
+
+
+## Whether a day, written as month * 100 + day, is inside a yearly holiday's dates.
+static func _in_dates(row: Array, today: int) -> bool:
+	var from := int(row[1]) * 100 + int(row[2])
+	var to := int(row[5]) * 100 + int(row[6])
+	return today >= from and today <= to if from <= to else today >= from or today <= to
+
+
+## Whether "bingo", "race" or "tracks" is on right now. Everyone goes by the host's clock.
+static func event_on(event: String) -> bool:
+	var row: Array = _EVENTS[event]
+	for holiday_id: int in row[2]:
+		if running(holiday_id):
+			return true
+	return int(ToonNet.clock().get("weekday", 0)) == int(row[1]) or silly_event() == event
+
+
+## The event Silly Saturdays has on this hour, or "" on any other day.
+static func silly_event() -> String:
+	var now := ToonNet.clock()
+	if int(now.get("weekday", 0)) != 6 and not running(_SILLY_SATURDAY):
+		return ""
+	return _SILLY_TURNS[int(now.get("hour", 0)) / _SILLY_HOURS % _SILLY_TURNS.size()]
+
+
+static func _events_on() -> Dictionary:
+	var found := {}
+	for event: String in _EVENTS:
+		if event_on(event):
+			found[event] = silly_event() == event
+	return found
+
+
+## Toon HQ tells everyone when a weekly event starts, ends, or is already on as they arrive.
+static func _event_lines(before: Dictionary, now: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	for event: String in before:
+		if now.has(event):
+			continue
+		if before[event]:
+			found.append("That's all for %s for now!" % _event_name(event))
+		else:
+			found.append(_holiday_end_line(_EVENTS[event][2][0]))
+	for event: String in now:
+		if not before.has(event):
+			found.append(_holiday_start_line(_EVENTS[event][2][0]))
+	return found
+
+
+## These start and end with their event, which has its own lines.
+static func _is_event(holiday_id: int) -> bool:
+	return holiday_id == 7 or holiday_id == 14 or holiday_id == 17
+
+
+static func _event_name(event: String) -> String:
+	return String(_EVENTS[event][0]).replace("The ", "the ")
+
+
 static func start(holiday_id: int) -> String:
 	if not _NAMES.has(holiday_id):
 		return "Could not start holiday ID: %d" % holiday_id
@@ -261,12 +367,13 @@ static func resolve(text: String) -> int:
 static func bean_scale(kind: String) -> int:
 	var scale := 1
 	var on := _on()
-	# Double Jellybeans covers every payout and stacks with a specific one.
+	# Double Jellybeans covers every payout and stacks with a specific one. Jellybean Day and
+	# Jellybean Week only ever doubled party beans.
 	if on.has(200):
 		scale *= 2
-	if kind == "fish" and (on.has(98) or on.has(49) or on.has(99)):
+	if kind == "fish" and on.has(98):
 		scale *= 2
-	elif kind == "trolley" and (on.has(97) or on.has(49) or on.has(99)):
+	elif kind == "trolley" and on.has(97):
 		scale *= 2
 	elif kind == "party" and (on.has(49) or on.has(99)):
 		scale *= 2
@@ -422,6 +529,7 @@ static func tick_county(_delta: float) -> void:
 	if not ToonNet.is_authority():
 		return
 	_load_invasion()
+	_follow_dates()
 	_tick_natural()
 
 
@@ -839,8 +947,8 @@ static func end_invasion() -> String:
 			started = String(waiting.get("plural", "Cogs"))
 	_write_rows(kept)
 	if started != "":
-		return "Toon HQ: The %s Invasion has ended!!!\nToon HQ: %s have taken over Toontown!!!" % [shown, started]
-	return "Toon HQ: The %s Invasion has ended!!!\nToon HQ: The Toons have saved the day once again!!!" % shown
+		return "Toon HQ: The %s Invasion has ended!\nToon HQ: %s have taken over Toontown!" % [shown, started]
+	return "Toon HQ: The %s Invasion has ended!\nToon HQ: The Toons have saved the day once again!" % shown
 
 
 static func snapshot() -> Dictionary:
@@ -871,6 +979,7 @@ static func restore(saved: Dictionary) -> void:
 
 static var _alerts_ready := false
 static var _seen_holidays: Dictionary = {}
+static var _seen_events: Dictionary = {}
 static var _seen_street: Dictionary = {}
 static var _seen_county: Dictionary = {}
 
@@ -884,12 +993,16 @@ static func take_alerts() -> PackedStringArray:
 		return PackedStringArray()
 	var lines: Array[String] = []
 	var holidays := _holiday_ids()
+	var events := _events_on()
 	var street := _street_face()
 	var county := _county_face()
 	if not _alerts_ready:
 		if not ToonNet.is_authority() and ToonNet.latest("clock").is_empty():
 			return PackedStringArray()
 		_seen_holidays = holidays
+		_seen_events = events
+		for event: String in events:
+			lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
 		_seen_street = street
 		_seen_county = county
 		_alerts_ready = true
@@ -897,19 +1010,21 @@ static func take_alerts() -> PackedStringArray:
 	var street_changed := _face_key(street) != _face_key(_seen_street)
 	for holiday_id in _seen_holidays.keys():
 		var ended := int(holiday_id)
-		if holidays.has(ended):
+		if holidays.has(ended) or _is_event(ended):
 			continue
 		if _INVASION.has(ended) and street_changed:
 			continue
 		lines.append(_holiday_end_line(ended))
 	for holiday_id in holidays.keys():
 		var started := int(holiday_id)
-		if _seen_holidays.has(started):
+		if _seen_holidays.has(started) or _is_event(started):
 			continue
 		if _INVASION.has(started) and street_changed:
 			continue
 		lines.append(_holiday_start_line(started))
 	_seen_holidays = holidays
+	lines.append_array(_event_lines(_seen_events, events))
+	_seen_events = events
 	if street_changed:
 		_append_invasion(lines, _seen_street, street)
 		_seen_street = street
@@ -939,13 +1054,13 @@ static func invasion_status() -> String:
 	var commanded := _command_for(ToonNet.district_id())
 	if commanded.is_empty():
 		if ToonNet.district_id() > 0 and not invasion().is_empty():
-			return "Toon HQ: There is a Cog Invasion in progress!!!"
+			return "Toon HQ: There is a Cog Invasion in progress!"
 		return "There is no invasion in progress!"
 	if bool(commanded.get("timed", false)):
 		var until := float(commanded.get("until", 0.0))
 		var seconds := maxi(int(ceil(until - ToonNet.now())), 0)
-		return "Toon HQ: The Cog Invasion is now at %d:%02d!!!\nToon HQ: We must defeat those %s!!!" % [int(seconds / 60), seconds % 60, String(commanded.get("plural", "Cogs"))]
-	return "Toon HQ: The Cog Invasion is now at %s Cogs!!!\nToon HQ: We must defeat those %s!!!" % [str(int(commanded.get("remaining", 0))), String(commanded.get("plural", "Cogs"))]
+		return "Toon HQ: The Cog Invasion is now at %d:%02d!\nToon HQ: We must defeat those %s!" % [int(seconds / 60), seconds % 60, String(commanded.get("plural", "Cogs"))]
+	return "Toon HQ: The Cog Invasion is now at %s Cogs!\nToon HQ: We must defeat those %s!" % [str(int(commanded.get("remaining", 0))), String(commanded.get("plural", "Cogs"))]
 
 
 ## One defeated street cog of the invading type. Buildings do not count.
@@ -1119,10 +1234,10 @@ static func _hold_or_start(district: int, row: Dictionary) -> String:
 	if invading():
 		_queue.append(row)
 		_write_rows(rows)
-		return "Toon HQ: %s will invade after the current Cog Invasion ends!!!" % shown
+		return "Toon HQ: %s will invade after the current Cog Invasion ends!" % shown
 	rows.append(row)
 	_write_rows(rows)
-	return "Toon HQ: A Cog Invasion has begun!!!\nToon HQ: %s have taken over Toontown!!!" % shown
+	return "Toon HQ: A Cog Invasion has begun!\nToon HQ: %s have taken over Toontown!" % shown
 
 
 static func _pull_queue(district: int) -> Dictionary:
@@ -1262,11 +1377,9 @@ static func _face_key(face: Dictionary) -> String:
 
 static func _append_invasion(lines: Array[String], before: Dictionary, after: Dictionary) -> void:
 	if not before.is_empty():
-		lines.append("Toon HQ: The %s Invasion has ended!!!" % String(before.get("name", "Cog")))
-		lines.append("Toon HQ: The Toons have saved the day once again!!!")
+		lines.append("Toon HQ: The %s Invasion has ended! The Toons have saved the day once again!" % String(before.get("name", "Cog")))
 	if not after.is_empty():
-		lines.append("Toon HQ: A Cog Invasion has begun!!!")
-		lines.append("Toon HQ: %s have taken over Toontown!!!" % String(after.get("plural", "Cogs")))
+		lines.append("Toon HQ: A Cog Invasion has begun! %s have taken over Toontown!" % String(after.get("plural", "Cogs")))
 
 
 static func _plural(cog_name: String) -> String:
@@ -1302,6 +1415,18 @@ static func _titled(cog_name: String, plural: String, skeleton: bool, revives: b
 	return {"name": shown, "plural": many}
 
 
+## A host sends what is already running, so toons who join have the same holidays.
+static func republish() -> void:
+	_publish()
+
+
+static func back_to_own_dates() -> void:
+	_running.clear()
+	_begun.clear()
+	_dated.clear()
+	_dates_seen = 0
+
+
 static func _publish() -> void:
 	var ids: Array = []
 	for holiday_id in _running.keys():
@@ -1323,6 +1448,15 @@ static func _adopt_net() -> void:
 
 static func running(holiday_id: int) -> bool:
 	return _on().has(holiday_id)
+
+
+## "july4" or "newyear" while that firework holiday is on.
+static func firework_season() -> String:
+	if running(2):
+		return "newyear"
+	if running(1):
+		return "july4"
+	return ""
 
 
 static func begun(holiday_id: int) -> float:

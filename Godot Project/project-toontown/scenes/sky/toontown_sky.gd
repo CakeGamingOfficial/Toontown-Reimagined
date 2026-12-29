@@ -47,6 +47,9 @@ var _rescan := true
 
 
 static func ensure(host: Node, sky_kind: String = "tt") -> Node3D:
+	# TTHood.spookySkyFile: on Halloween the cloud sky gives way to The Brrrgh's.
+	if host.has_meta("halloween_night") and not PROFILES.has(sky_kind):
+		sky_kind = "br"
 	var existing := host.get_node_or_null("ToontownSky") as Node3D
 	if existing:
 		if existing.get("kind") != sky_kind:

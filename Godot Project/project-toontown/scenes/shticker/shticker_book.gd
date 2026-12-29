@@ -35,7 +35,7 @@ const _OPEN_ICON := preload("res://assets/gui/tutorial/book/BookIcon_OPEN.png")
 const _HOVER := preload("res://assets/gui/tutorial/book/BookIcon_RLVR.png")
 const _ARROW := preload("res://assets/gui/tutorial/book/arrow_button.png")
 const _MAP := preload("res://scenes/shticker/world_map.gd")
-const _JAR := preload("res://assets/gui/tutorial/book/jar.png")
+const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const _PILL := preload("res://assets/toons/gui/QuitBtn_UP.png")
 const _PILL_DOWN := preload("res://assets/toons/gui/QuitBtn_DN.png")
 const _PILL_HOVER := preload("res://assets/toons/gui/QuitBtn_RLVR.png")
@@ -548,7 +548,6 @@ func _build_gags() -> Control:
 	sheet.add_child(totals_plate)
 	sheet.add_child(_totals)
 	var jar := TextureRect.new()
-	jar.texture = _JAR
 	jar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	jar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	jar.mouse_filter = MOUSE_FILTER_IGNORE
@@ -558,7 +557,6 @@ func _build_gags() -> Control:
 	_beans.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_beans.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_beans.mouse_filter = MOUSE_FILTER_IGNORE
-	_beans.text = "%d\n/ %d" % [_BEANS.pouch(), _BEANS.pouch_limit()]
 	sheet.add_child(_beans)
 	_saved = Label.new()
 	_saved.name = "SavedBeans"
@@ -883,7 +881,9 @@ func refresh_tasks() -> void:
 func refresh_jar() -> void:
 	if _beans == null:
 		return
-	_beans.text = "%d\n/ %d" % [_BEANS.pouch(), _BEANS.pouch_limit()]
+	var jar := _beans.get_parent().get_node_or_null("Jar") as TextureRect
+	if jar != null:
+		_JAR.show(jar, _beans, _BEANS.pouch(), _BEANS.pouch_limit(), "%d/%d" % [_BEANS.pouch(), _BEANS.pouch_limit()])
 	if _saved != null:
 		_saved.text = _saved_beans()
 
@@ -1504,9 +1504,7 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 	var jar := sheet.get_node("Jar") as TextureRect
 	jar.position = Vector2(page_size.x * 0.70, footer_y)
 	jar.size = Vector2(box.y, box.y)
-	_beans.position = jar.position
-	_beans.size = jar.size
-	ToonGui.style_title(_beans, Color(0.95, 0.88, 0.1), maxi(int(box.y * 0.22), 14))
+	refresh_jar()
 	var note_h := page_size.y * 0.075
 	var note_x := jar.position.x - page_size.x * 0.06
 	var note_w := page_size.x * 0.93 - note_x
@@ -1514,7 +1512,10 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 	_saved.size = Vector2(note_w, note_h)
 	_saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_saved.clip_text = true
-	ToonGui.style_label(_saved, Color(0.05, 0.14, 0.4), maxi(int(note_h * 0.42), 18), Color(0, 0, 0, 0), 0)
+	var note_px := maxi(int(note_h * 0.42), 18)
+	while note_px > 8 and ToonGui.font().get_multiline_string_size(_saved.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note_px).x > note_w:
+		note_px -= 1
+	ToonGui.style_label(_saved, Color(0.05, 0.14, 0.4), note_px, Color(0, 0, 0, 0), 0)
 
 
 func _draw_gag_back() -> void:

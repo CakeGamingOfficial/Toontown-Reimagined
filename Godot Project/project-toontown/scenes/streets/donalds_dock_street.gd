@@ -5,6 +5,7 @@ extends Node3D
 ## ground. Flat cards yaw to face the camera. Every street in the neighborhood
 ## loops the same street theme.
 
+const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/donalds_dock/audio/DD_SZ.ogg"
 const MUSIC_VOLUME := 0.8
 ## A camera higher than this is in a Cog building. Those rooms are 320 up.
@@ -41,6 +42,9 @@ func _process(_delta: float) -> void:
 	_view.follow(camera)
 	_process_sky(camera)
 	_process_billboards(camera)
+	# Decorations bring trees of their own that turn to face the camera.
+	if _DRESSING.follow(self):
+		_ready_billboards()
 
 
 func _ready_music() -> void:
@@ -100,6 +104,7 @@ func _ready_fog() -> void:
 
 
 func _ready_billboards() -> void:
+	_billboards.clear()
 	_collect_billboards(self)
 
 

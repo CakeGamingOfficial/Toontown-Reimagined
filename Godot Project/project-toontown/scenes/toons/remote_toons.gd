@@ -1094,6 +1094,23 @@ func _drop(peer: int) -> void:
 func _exit_tree() -> void:
 	for peer in _puppets.keys():
 		_drop(int(peer))
+	_sweep()
+
+
+## A body nobody here knew about would stay behind and stand in the next room. When another
+## room is already open, the bodies are its own.
+func _sweep() -> void:
+	for other in get_tree().get_nodes_in_group("remote_toons"):
+		if other != self and not other.is_queued_for_deletion():
+			return
+	var net := ToonNet.live()
+	var root := net.get_node_or_null("RemotePuppets") if net != null else null
+	if root == null:
+		return
+	for stand in root.get_children():
+		for child in stand.get_children():
+			if child is ToonActor:
+				child.queue_free()
 
 
 func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:

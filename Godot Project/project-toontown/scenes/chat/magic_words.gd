@@ -260,7 +260,7 @@ const _USAGE := {
 	"sleep": "~sleep",
 	"pouch": "~gagpouch 80",
 	"instantkill": "~instantkill",
-	"fireworks": "~fireworks newyear, summer, combo, or party",
+	"fireworks": "~fireworks newyear, summer, combo, or party. Add 1 to 6 for an older summer or newyear show",
 	"where": "~where",
 	"reload": "~reload",
 	"showzones": "~showzones",
@@ -324,7 +324,7 @@ const _ABOUT := {
 	"sleep": "Marks your toon as asleep. This one is not finished, so nothing happens on screen yet.",
 	"pouch": "Sets how many gags your pouch can hold, from 0 to 255.",
 	"instantkill": "Makes any gag that hits defeat the Cog. Say it again to turn it off.",
-	"fireworks": "Starts a fireworks show where you are. Adding all plays it in every playground.",
+	"fireworks": "Starts a fireworks show where you are. A number from 1 to 6 picks one of the older summer or newyear shows. Adding all plays it in every playground.",
 	"where": "Tells you all about where you are standing: the place, its Cog levels, the street block, the floor and your position.",
 	"reload": "Starts the place you are in over again.",
 	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
@@ -1476,23 +1476,24 @@ static func _set_pouch(scene: Node, args: PackedStringArray) -> String:
 
 static func _fireworks(scene: Node, args: PackedStringArray) -> String:
 	var name := "newyear" if args.is_empty() else args[0].to_lower()
-	var hood := "" if args.size() < 2 else args[1].to_lower()
-	var shows := ["newyear", "newyears", "summer", "combo", "party"]
+	# summer is the July 4 show. party is the party summer show.
+	var shows: Dictionary[String, String] = {"newyear": "newyear", "newyears": "newyear", "summer": "july4", "combo": "combo", "party": "summer"}
 	if not shows.has(name):
 		return "Unknown firework name. Use newyear, summer, combo, or party."
-	if not hood.is_empty() and hood != "all":
-		return "Use ~fireworks newyear, or ~fireworks newyear all."
-	# summer is the July 4 show. party is the party summer show.
-	var show := name
-	if name == "summer":
-		show = "july4"
-	elif name == "party":
-		show = "summer"
-	elif name == "newyears":
-		show = "newyear"
+	var show := shows[name]
+	var hood := ""
+	for index: int in range(1, args.size()):
+		var word := args[index].to_lower()
+		if word == "all":
+			hood = "all"
+		elif word.is_valid_int() and int(word) in range(1, 7) and show in ["newyear", "july4"]:
+			show = "%s_%d" % [show.get_slice("_", 0), int(word)]
+			name += " " + word
+		else:
+			return "Use ~fireworks newyear, ~fireworks newyear all, or ~fireworks newyear 3 for one of the six older shows."
 	_firework_show = show
 	_firework_hood = hood
-	var at := int(Time.get_unix_time_from_system())
+	var at := int(ToonNet.now())
 	var where := ""
 	if scene != null:
 		where = scene.scene_file_path.get_file()
@@ -2392,7 +2393,9 @@ static func _cog_named(query: String) -> Dictionary:
 static func _holiday_word(scene: Node, args: PackedStringArray, starting: bool) -> String:
 	if args.is_empty():
 		return "Use ~holiday 7 to toggle one. ~startholiday 3 starts it, ~endholiday 3 ends it."
+	var before := String(_HOLIDAYS.firework_season())
 	var reply := _HOLIDAYS.start_text(" ".join(args)) if starting else _HOLIDAYS.stop_text(" ".join(args))
+	_open_firework_season(scene, before)
 	_refresh_holidays(scene)
 	return reply
 
@@ -2400,9 +2403,18 @@ static func _holiday_word(scene: Node, args: PackedStringArray, starting: bool) 
 static func _holiday_toggle(scene: Node, args: PackedStringArray) -> String:
 	if args.is_empty():
 		return "Use ~holiday 7, ~holiday Fish Bingo, or ~holiday Bloodsucker."
+	var before := String(_HOLIDAYS.firework_season())
 	var reply := String(_HOLIDAYS.toggle(" ".join(args)))
+	_open_firework_season(scene, before)
 	_refresh_holidays(scene)
 	return reply
+
+
+## A firework holiday started by hand opens with a show right away. The rest are on the hour.
+static func _open_firework_season(scene: Node, before: String) -> void:
+	var season := String(_HOLIDAYS.firework_season())
+	if season != "" and season != before:
+		_fireworks(scene, PackedStringArray(["summer" if season == "july4" else "newyear", "all"]))
 
 
 static func _refresh_holidays(scene: Node) -> void:

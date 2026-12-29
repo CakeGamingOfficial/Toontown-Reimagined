@@ -29,11 +29,21 @@ const LOW_POP := 399
 const MID_POP := 599
 const _PORT := 4343
 const _TROLLEY: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 100]
-## MinigamePlayerMatrix. One toon never draws Race, Tag, Match Minnie, or Ice.
+## MinigameCreatorAI deals every game to two toons or more. One toon never draws Race, Tag,
+## Match Minnie, or Ice.
 ## Photo Fun is 16. It is dealt with the other games.
 const _TROLLEY_ONE: Array[int] = [2, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16]
-const _TROLLEY_TWO: Array[int] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+const _TROLLEY_TWO: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 const _TROLLEY_MANY: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+## Trolley Tracks Thursdays play six rounds in a row. Rounds 0, 2 and 4 are Trolley Tracks,
+## and rounds 1, 3 and 5 are the game of the tunnel it reached.
+const LAST_TRACK_ROUND := 5
+const TRACK_VOTES := 5
+const _TRACKS := 100
+## The countdown, then the car driving off and coming back empty. Nobody boards during the last two.
+const TROLLEY_LEAVES_MS := 5000
+const TROLLEY_RETURNS_MS := 2000
+const _TROLLEY_COUNT_MS := 10000
 const _CONFIG := "res://scenes/net/districts.json"
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -70,6 +80,9 @@ var _launch_joined := false
 var _status := ""
 ## RequestMinigame, keyed by the peer who typed ~mg. 0 is the offline player.
 var _trolley_for: Dictionary = {}
+var _rides_dealt := 0
+var _game_log: Array = []
+var _game_log_stamp := 0
 var _last_address := ""
 var _last_port := 0
 var _boot_code := 0
@@ -627,6 +640,43 @@ static func begin_trolley(avoid: int) -> int:
 	return net._begin_trolley(avoid, -1, -1, group, party)
 
 
+## The game this toon's group is playing. Empty when it is not on a trolley.
+static func trolley_row() -> Dictionary:
+	var net := live()
+	return net.latest(net._ride_of(net.peer_id())) if net != null else {}
+
+
+## The riders who have not gone home, out of everyone who was dealt in.
+static func trolley_left(row: Dictionary) -> Array[int]:
+	var left: Array[int] = []
+	for rider: int in _ids(row.get("party", [])):
+		if not _ids(row.get("gone", [])).has(rider):
+			left.append(rider)
+	return left
+
+
+## Play Again. The next game waits until everyone still in the shop has chosen.
+static func again_trolley() -> void:
+	var net := live()
+	if net != null:
+		net._again_trolley()
+
+
+## Going home, so the others stop waiting for this toon.
+static func leave_trolley() -> void:
+	var net := live()
+	if net != null:
+		net._leave_trolley()
+
+
+static func _ids(raw: Variant) -> Array[int]:
+	var found: Array[int] = []
+	if raw is Array:
+		for item: Variant in raw as Array:
+			found.append(int(item))
+	return found
+
+
 static func join_trolley_clock(place: String) -> void:
 	var net := live()
 	if net != null:
@@ -687,12 +737,6 @@ static func trolley_seat_owner(place: String, index: int) -> int:
 	return net._trolley_seat_owner(place, index)
 
 
-static func claim_maze_treasure(index: int) -> void:
-	var net := live()
-	if net != null:
-		net._claim_maze_treasure(index)
-
-
 static func cogdo_act(district: int, slug: String, run_id: int, op: String, suit: int, x: float, y: float, h: float) -> void:
 	var net := live()
 	if net == null or net._role == "offline":
@@ -708,7 +752,7 @@ static func finish_trolley(score: int) -> void:
 	if net != null:
 		# The party list is peer_id(). Offline _self_peer() is 0, so a score
 		# filed under that id never matched and the round stayed open.
-		net._finish_trolley(score, _BEANS.pouch(), _BEANS.pouch_limit(), -1, peer_id())
+		net._finish_trolley(score, _BEANS.pouch(), _BEANS.pouch_limit(), peer_id())
 
 
 static func request_suits(district: int, slug: String) -> void:
@@ -1331,6 +1375,7 @@ func _host_game(port: int) -> String:
 	multiplayer.multiplayer_peer = peer
 	_role = "host"
 	_HOLIDAYS.republish_county()
+	_HOLIDAYS.republish()
 	_publish_clock()
 	_recount()
 	if _dedicated:
@@ -1381,12 +1426,21 @@ func _drop_host_soon() -> void:
 
 
 func _finish_offline() -> void:
+	_forget_holidays(_role == "client")
 	_role = "offline"
 	_forget_clock()
 	_peers.clear()
 	multiplayer.multiplayer_peer = null
 	_recount()
 	districts_changed.emit()
+
+
+## The shared list belongs to the game being left. A toon who was only visiting goes back
+## to their own calendar.
+func _forget_holidays(visiting: bool) -> void:
+	_states.erase("holidays")
+	if visiting:
+		_HOLIDAYS.back_to_own_dates()
 
 
 func _recount() -> void:
@@ -1444,6 +1498,7 @@ func _reserve_trolley(game_id: int) -> void:
 
 
 func _keep_trolley(peer: int, game_id: int) -> void:
+	peer = _rider(peer)
 	if game_id == 0 or not _TROLLEY.has(game_id):
 		_trolley_for.erase(peer)
 		return
@@ -1812,6 +1867,15 @@ func _claim_trolley_seat(place: String, peer: int = -1, district: int = -1) -> i
 		district = district_id()
 	var channel := _trolley_seat_channel(district, place)
 	var row := _seat_row(latest(channel))
+	var clock := _trolley_clock_channel(district, place)
+	var until := int(latest(clock).get("until", 0))
+	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+	if until > 0 and now_ms >= until + TROLLEY_LEAVES_MS + TROLLEY_RETURNS_MS:
+		# The car that came back is empty, even while its last riders are still reading the rules.
+		row = [0, 0, 0, 0]
+		publish(clock, {"until": 0})
+	elif until > 0 and now_ms >= until:
+		return -1
 	for i in range(4):
 		if int(row[i]) == peer:
 			return i
@@ -1819,6 +1883,9 @@ func _claim_trolley_seat(place: String, peer: int = -1, district: int = -1) -> i
 		if int(row[i]) == 0:
 			row[i] = peer
 			publish(channel, {"seats": row})
+			# TOON_BOARD_TIME. The trolley waits a second for a toon who jumps on at the last moment.
+			if until > now_ms and until < now_ms + 1000:
+				publish(clock, {"until": now_ms + 1000})
 			return i
 	return -1
 
@@ -1863,9 +1930,9 @@ func _join_trolley_clock(place: String, district: int = -1) -> void:
 	var channel := _trolley_clock_channel(district, place)
 	var now := int(Time.get_unix_time_from_system() * 1000.0)
 	var until := int(latest(channel).get("until", 0))
-	if until > now:
+	if until > 0:
 		return
-	publish(channel, {"until": now + 10000})
+	publish(channel, {"until": now + _TROLLEY_COUNT_MS})
 
 
 func _clear_trolley_clock(place: String, district: int = -1) -> void:
@@ -1958,89 +2025,185 @@ func _clear_trolley_peer(peer: int) -> void:
 				changed = true
 		if changed:
 			publish(channel, {"seats": row})
-
-
-func _claim_maze_treasure(index: int, district: int = -1) -> void:
-	if not is_authority():
-		if _role == "client":
-			_request_maze_treasure.rpc_id(1, index, district_id())
-		return
-	if index < 0 or index > 1024:
-		return
-	if district < 0:
-		district = district_id()
-	var trolley: Dictionary = latest("trolley:%d" % district)
-	var round := int(trolley.get("stamp", trolley.get("id", 0)))
-	var channel := "maze:%d" % district
-	var state := latest(channel)
-	var taken: Array = []
-	if int(state.get("round", -1)) == round:
-		var raw: Variant = state.get("taken", [])
-		if raw is Array:
-			taken = (raw as Array).duplicate()
-	for item in taken:
-		if int(item) == index:
-			return
-	taken.append(index)
-	publish(channel, {"round": round, "taken": taken})
+			if row == [0, 0, 0, 0]:
+				publish(channel.replace("trolley-seats", "trolley-clock"), {"until": 0})
 
 
 func _begin_trolley(avoid: int, peer: int = -1, district: int = -1, group: int = 1, party: Array = []) -> int:
 	if district < 0:
 		district = district_id()
-	var channel := "trolley:%d" % district
-	var have := latest(channel)
-	if bool(have.get("open", false)) and int(have.get("id", 0)) != 0:
+	if peer < 0:
+		peer = _self_peer()
+	var have := latest(_ride_of(peer))
+	if bool(have.get("open", false)) and int(have.get("id", 0)) != 0 and not (have.get("results", {}) as Dictionary).has(str(_rider(peer))):
 		return int(have["id"])
 	if not is_authority():
 		if _role == "client":
 			_request_trolley.rpc_id(1, avoid, district_id(), clampi(group, 1, 4), party)
 		return 0
-	if peer < 0:
-		peer = _self_peer()
-	var clean: Array = []
-	for item in party:
-		var id := int(item)
-		if id <= 0 or clean.has(id) or clean.size() >= 4:
-			continue
-		clean.append(id)
-	if peer > 0 and not clean.has(peer) and clean.size() < 4:
-		clean.append(peer)
-	if clean.is_empty():
-		clean.append(peer if peer > 0 else 1)
 	# The pool follows who is actually seated, not a client that counted only itself.
-	group = clean.size()
-	party = clean
-	# The toon who boarded asked for this game with ~mg. Anyone else's request waits.
-	var picked := int(_trolley_for.get(peer, 0))
-	_trolley_for.erase(peer)
-	if not _TROLLEY.has(picked):
-		picked = 0
+	var clean: Array[int] = []
+	for id: int in _ids(party):
+		if id > 0 and not clean.has(id) and clean.size() < 4:
+			clean.append(id)
+	if not clean.has(_rider(peer)) and clean.size() < 4:
+		clean.append(_rider(peer))
+	for rider in clean:
+		_leave_trolley(rider)
+	_rides_dealt += 1
+	var first := 0 if clean.size() > 1 and _HOLIDAYS.event_on("tracks") else -1
+	return _deal_trolley("trolley:%d:%d" % [district, _rides_dealt], clean, avoid, first)
+
+
+## Offline play files the toon as peer 1 on the trolley, and this process as 0.
+func _rider(peer: int) -> int:
+	return peer if peer > 0 else peer_id()
+
+
+## Each group that boards together has its own game, so two groups never share one.
+func _ride_of(peer: int) -> String:
+	var found := ""
+	var newest := -1
+	for key: Variant in _states:
+		var channel := String(key)
+		if not channel.begins_with("trolley:"):
+			continue
+		var row: Dictionary = _states[key]
+		if int(row.get("stamp", 0)) > newest and trolley_left(row).has(_rider(peer)):
+			newest = int(row.get("stamp", 0))
+			found = channel
+	return found
+
+
+func _deal_trolley(channel: String, party: Array[int], avoid: int, track_round: int, votes: Dictionary = {}, follow: int = 0) -> int:
+	# A rider asked for this game with ~mg. That comes before the draw.
+	var picked := 0
+	for rider in party:
+		var asked := int(_trolley_for.get(rider, 0))
+		_trolley_for.erase(rider)
+		if picked == 0 and _TROLLEY.has(asked):
+			picked = asked
+	if picked == _TRACKS and track_round < 0 and party.size() > 1:
+		track_round = 0
+	if picked == 0 and track_round >= 0:
+		picked = _TRACKS if track_round % 2 == 0 else follow
 	if picked == 0:
-		var pool := _trolley_pool(group)
-		var open: Array[int] = []
-		for game_id in pool:
-			if game_id != avoid:
-				open.append(game_id)
-		if open.is_empty():
-			open = pool
-		picked = open[randi() % open.size()]
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
+		var pool := _trolley_pool(party.size())
+		if pool.size() > 1:
+			pool.erase(avoid)
+		picked = pool[randi() % pool.size()]
+	var purse := {}
+	for rider in party:
+		purse[str(rider)] = int(votes.get(str(rider), TRACK_VOTES))
+	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
 	publish(channel, {
 		"id": picked,
 		"open": true,
 		"score": 0,
-		"by": peer,
-		"stamp": now,
+		"by": party[0],
+		"stamp": now_ms,
 		"seed": randi(),
-		"players": group,
-		"rules_until": now + 16000,
+		"players": party.size(),
+		"rules_until": now_ms + 16000,
 		"skips": [],
 		"ready": [],
 		"skipped": false,
 		"party": party,
+		"gone": [],
+		"again": [],
+		"track_round": track_round,
+		"votes": purse,
 	})
 	return picked
+
+
+func _again_trolley(peer: int = -1) -> void:
+	if not is_authority():
+		if _role == "client":
+			_request_trolley_again.rpc_id(1)
+		return
+	if peer < 0:
+		peer = _self_peer()
+	var channel := _ride_of(peer)
+	var row := latest(channel).duplicate(true)
+	# Already dealt into the next game, or not on a trolley at all.
+	if row.is_empty() or not (row.get("results", {}) as Dictionary).has(str(_rider(peer))):
+		return
+	var again := _ids(row.get("again", []))
+	if not again.has(_rider(peer)):
+		again.append(_rider(peer))
+	row["again"] = again
+	publish(channel, row)
+	_deal_again(channel)
+
+
+## Everyone who stayed has pressed Play Again. Toons who went home are not dealt in.
+func _deal_again(channel: String) -> void:
+	var row := latest(channel)
+	var again := _ids(row.get("again", []))
+	var left := trolley_left(row)
+	if again.is_empty() or left.is_empty():
+		return
+	for rider in left:
+		if not again.has(rider):
+			return
+	var track_round := int(row.get("track_round", -1))
+	var votes: Dictionary = row.get("votes", {})
+	if track_round >= 0:
+		if left.size() < 2:
+			track_round = -1
+		elif track_round < LAST_TRACK_ROUND:
+			track_round += 1
+		else:
+			track_round = 0
+			votes = {}
+	_deal_trolley(channel, left, int(row.get("id", 0)), track_round, votes, int(row.get("next", 0)))
+
+
+func _leave_trolley(peer: int = -1) -> void:
+	if not is_authority():
+		if _role == "client":
+			_request_trolley_leave.rpc_id(1)
+		return
+	if peer < 0:
+		peer = _self_peer()
+	var channel := _ride_of(peer)
+	if channel == "":
+		return
+	var row := latest(channel).duplicate(true)
+	var gone := _ids(row.get("gone", []))
+	gone.append(_rider(peer))
+	row["gone"] = gone
+	if trolley_left(row).is_empty():
+		for side: String in [channel, _side_of(channel, "mgplay"), _side_of(channel, "maze")]:
+			forget(side)
+		return
+	row["open"] = _still_playing(row)
+	# Nobody waits at the rules, or for a race pick, on a toon who has gone.
+	if _all_ready(row):
+		row["rules_until"] = mini(int(row.get("rules_until", 0)), int(Time.get_unix_time_from_system() * 1000.0))
+	publish(channel, row)
+	_deal_again(channel)
+
+
+func _all_ready(row: Dictionary) -> bool:
+	var ready := _ids(row.get("ready", []))
+	for rider in trolley_left(row):
+		if not ready.has(rider):
+			return false
+	return true
+
+
+func _still_playing(row: Dictionary) -> bool:
+	for rider in trolley_left(row):
+		if not (row.get("results", {}) as Dictionary).has(str(rider)):
+			return true
+	return false
+
+
+## What one group shares inside its game sits beside its own row.
+func _side_of(channel: String, side: String) -> String:
+	return side + channel.trim_prefix("trolley")
 
 
 func _trolley_pool(group: int) -> Array[int]:
@@ -2051,16 +2214,14 @@ func _trolley_pool(group: int) -> Array[int]:
 	return _TROLLEY_MANY.duplicate()
 
 
-func _vote_trolley_skip(peer: int = -1, district: int = -1) -> bool:
+func _vote_trolley_skip(peer: int = -1) -> bool:
 	if not is_authority():
 		if _role == "client":
 			_request_trolley_skip.rpc_id(1, district_id())
 		return false
-	if district < 0:
-		district = district_id()
 	if peer < 0:
 		peer = _self_peer()
-	var channel := "trolley:%d" % district
+	var channel := _ride_of(peer)
 	var have := latest(channel)
 	if not bool(have.get("open", false)):
 		return false
@@ -2076,7 +2237,7 @@ func _vote_trolley_skip(peer: int = -1, district: int = -1) -> bool:
 			listed = true
 	if not listed:
 		skips.append(peer)
-	var group := maxi(int(have.get("players", 1)), 1)
+	var group := maxi(trolley_left(have).size(), 1)
 	var skipped := skips.size() >= int(group / 2) + 1
 	have["skips"] = skips
 	have["skipped"] = skipped
@@ -2084,16 +2245,14 @@ func _vote_trolley_skip(peer: int = -1, district: int = -1) -> bool:
 	return skipped
 
 
-func _vote_trolley_ready(peer: int = -1, district: int = -1) -> void:
+func _vote_trolley_ready(peer: int = -1) -> void:
 	if not is_authority():
 		if _role == "client":
 			_request_trolley_ready.rpc_id(1, district_id())
 		return
-	if district < 0:
-		district = district_id()
 	if peer < 0:
 		peer = _self_peer()
-	var channel := "trolley:%d" % district
+	var channel := _ride_of(peer)
 	var have := latest(channel)
 	if not bool(have.get("open", false)) or bool(have.get("skipped", false)):
 		return
@@ -2101,47 +2260,39 @@ func _vote_trolley_ready(peer: int = -1, district: int = -1) -> void:
 	var raw: Variant = have.get("ready", [])
 	if raw is Array:
 		ready = (raw as Array).duplicate()
-	for item in ready:
-		if int(item) == peer:
-			return
-	ready.append(peer)
+	if _ids(ready).has(_rider(peer)):
+		return
+	ready.append(_rider(peer))
 	have["ready"] = ready
-	var group := maxi(int(have.get("players", 1)), 1)
-	if ready.size() >= group:
+	if _all_ready(have):
 		have["rules_until"] = int(Time.get_unix_time_from_system() * 1000.0)
 	publish(channel, have)
 
 
-func _finish_trolley(score: int, pouch: int = 0, limit: int = 0, district: int = -1, peer: int = -1) -> void:
+func _finish_trolley(score: int, pouch: int = 0, limit: int = 0, peer: int = -1) -> void:
 	if not is_authority():
 		if _role == "client":
 			_submit_trolley.rpc_id(1, score, pouch, limit, district_id())
 		return
-	if district < 0:
-		district = district_id()
 	if peer < 0:
 		peer = _self_peer()
-	var channel := "trolley:%d" % district
-	var have := latest(channel)
-	have["score"] = score
-	var results := {}
-	var raw: Variant = have.get("results", {})
-	if raw is Dictionary:
-		var prior: Dictionary = raw
-		for key in prior.keys():
-			results[key] = prior[key]
-	results[str(peer)] = {"beans": score, "pouch": pouch, "limit": limit}
+	var channel := _ride_of(peer)
+	if channel == "":
+		return
+	var have := latest(channel).duplicate(true)
+	var results: Dictionary = have.get("results", {})
+	var who := str(_rider(peer))
+	var track_round := int(have.get("track_round", -1))
+	# Doing well in the games between buys more votes for the next Trolley Tracks.
+	if not results.has(who) and track_round >= 0 and track_round < LAST_TRACK_ROUND and int(have.get("id", 0)) != _TRACKS:
+		var votes: Dictionary = have.get("votes", {})
+		votes[who] = int(votes.get(who, 0)) + clampi(score, 0, 255)
+		have["votes"] = votes
+	results[who] = {"beans": score, "pouch": pouch, "limit": limit}
 	have["results"] = results
 	have["score"] = score
-	var waiting := false
-	var listed: Variant = have.get("party", [])
-	if listed is Array:
-		for item in listed:
-			var id := int(item)
-			if id > 0 and not results.has(str(id)):
-				waiting = true
 	# The first score used to close the round. Everyone else then dealt a new game.
-	have["open"] = waiting
+	have["open"] = _still_playing(have)
 	publish(channel, have)
 
 
@@ -2618,6 +2769,7 @@ func _on_peer_gone(id: int) -> void:
 		parties.call("drop", id)
 	_tell_race(id, "drop", {})
 	_clear_trolley_peer(id)
+	_leave_trolley(id)
 	_clear_picnic_peer(id)
 	var factory := get_node_or_null("/root/StreetTraffic/FactoryBoard")
 	if factory != null and factory.has_method("drop"):
@@ -2694,6 +2846,7 @@ func _on_dropped() -> void:
 	var voluntary := _voluntary
 	_boot_code = 0
 	_voluntary = false
+	_forget_holidays(was_client)
 	# An unexpected drop must not turn this process into the district AI
 	# while the lost-connection dialog is waiting for an answer.
 	_role = "offline"
@@ -3069,16 +3222,6 @@ func _request_cogdo(district: int, slug: String, run_id: int, op: String, suit: 
 
 
 @rpc("any_peer", "reliable")
-func _request_maze_treasure(index: int, district: int) -> void:
-	if not is_authority():
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if _peers.has(sender):
-		district = int(_peers[sender])
-	_claim_maze_treasure(index, district)
-
-
-@rpc("any_peer", "reliable")
 func _request_trolley_clock(place: String, district: int) -> void:
 	if not is_authority():
 		return
@@ -3105,7 +3248,7 @@ func _request_trolley_skip(district: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if _peers.has(sender):
 		district = int(_peers[sender])
-	_vote_trolley_skip(sender, district)
+	_vote_trolley_skip(sender)
 
 
 @rpc("any_peer", "reliable")
@@ -3115,7 +3258,19 @@ func _request_trolley_ready(district: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if _peers.has(sender):
 		district = int(_peers[sender])
-	_vote_trolley_ready(sender, district)
+	_vote_trolley_ready(sender)
+
+
+@rpc("any_peer", "reliable")
+func _request_trolley_again() -> void:
+	if is_authority():
+		_again_trolley(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "reliable")
+func _request_trolley_leave() -> void:
+	if is_authority():
+		_leave_trolley(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "reliable")
@@ -3144,16 +3299,66 @@ static func minigame_state() -> Dictionary:
 	var net := live()
 	if net == null:
 		return {}
-	var district := net.district_id()
-	var state: Dictionary = net.latest(net._mg_channel(district))
-	# What the last trolley left behind stays here until somebody in the new game speaks.
-	if int(state.get("round", -1)) != int(net.latest("trolley:%d" % district).get("stamp", 0)):
+	var state: Dictionary = net.latest(minigame_channel())
+	# What the last game left behind stays here until somebody in the new game speaks.
+	if int(state.get("round", -1)) != int(trolley_row().get("stamp", 0)):
 		return {}
 	return state
 
 
-func _mg_channel(district: int) -> String:
-	return "mgplay:%d" % district
+## Tells everyone in this toon's game that something happened. The host puts every note in one
+## order, so all the screens agree on who was first. Only riders of the same game hear it.
+static func tell_game(note: Array) -> void:
+	var net := live()
+	if net == null:
+		return
+	if net._role == "client":
+		net._request_game_note.rpc_id(1, note)
+	else:
+		net._tell_game(net.peer_id(), note)
+
+
+## Everything told so far in this game, oldest first. Each entry is [peer, note].
+static func game_log(stamp: int) -> Array:
+	var net := live()
+	return net._game_log if net != null and net._game_log_stamp == stamp else []
+
+
+func _tell_game(peer: int, note: Array) -> void:
+	if note.size() > 12 or var_to_bytes(note).size() > 512:
+		return
+	var row := latest(_ride_of(peer))
+	var stamp := int(row.get("stamp", 0))
+	for rider in trolley_left(row):
+		if rider == peer_id():
+			_hear_game_note(stamp, peer, note)
+		elif _peers.has(rider):
+			_hear_game_note.rpc_id(rider, stamp, peer, note)
+
+
+@rpc("any_peer", "reliable")
+func _request_game_note(note: Array) -> void:
+	if is_authority():
+		_tell_game(multiplayer.get_remote_sender_id(), note)
+
+
+@rpc("authority", "reliable")
+func _hear_game_note(stamp: int, peer: int, note: Array) -> void:
+	if stamp < _game_log_stamp:
+		return
+	if stamp > _game_log_stamp:
+		_game_log_stamp = stamp
+		_game_log = []
+	_game_log.append([peer, note])
+
+
+static func minigame_channel() -> String:
+	var net := live()
+	return net._mg_channel(net.peer_id()) if net != null else ""
+
+
+func _mg_channel(peer: int) -> String:
+	return _side_of(_ride_of(peer), "mgplay")
 
 
 func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1) -> void:
@@ -3165,10 +3370,12 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 		return
 	if peer < 0:
 		peer = _self_peer()
-	var stamp := int(latest("trolley:%d" % district).get("stamp", 0))
-	var state := latest(_mg_channel(district)).duplicate(true)
+	if _ride_of(peer) == "":
+		return
+	var stamp := int(latest(_ride_of(peer)).get("stamp", 0))
+	var state := latest(_mg_channel(peer)).duplicate(true)
 	if int(state.get("round", -1)) != stamp:
-		state = {"round": stamp, "it": -1, "taken": [], "picks": {}, "turn": 0, "deal": [], "photos": {}, "film": [], "tracks": {}, "tugs": {}, "line": 0, "tow": 0}
+		state = {"round": stamp, "it": -1, "taken": [], "photos": {}, "film": [], "tracks": {}, "tugs": {}, "line": 0, "tow": 0}
 	if kind == "it":
 		var current := int(state.get("it", -1))
 		if current < 0 or current == peer:
@@ -3182,22 +3389,6 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 		if value >= 0 and value < 256 and not taken.has(value):
 			taken.append(value)
 		state["taken"] = taken
-	elif kind == "pick":
-		var picks: Dictionary = {}
-		var raw_picks: Variant = state.get("picks", {})
-		if raw_picks is Dictionary:
-			picks = (raw_picks as Dictionary).duplicate()
-		# Race is the only "pick" game. 0 is the timeout (no move). 1-4 are the dice.
-		picks[str(peer)] = clampi(value, 0, 4)
-		state["picks"] = picks
-		var listed: Variant = latest("trolley:%d" % district).get("party", [])
-		if listed is Array and (listed as Array).size() > 0 and picks.size() >= (listed as Array).size():
-			var deal: Array = []
-			for id in listed as Array:
-				deal.append(int(picks.get(str(int(id)), 0)))
-			state["deal"] = deal
-			state["turn"] = int(state.get("turn", 0)) + 1
-			state["picks"] = {}
 	elif kind == "photo":
 		# Photo Fun. The value is the assignment slot times ten plus the star count.
 		var slot := int(value / 10)
@@ -3225,7 +3416,7 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 			outs.append(peer)
 		state["film"] = outs
 	elif kind == "track" or kind == "trackend":
-		# Trolley Tracks. A vote is the round times 16, plus the votes times 2, plus the direction.
+		# Trolley Tracks. A vote is the round times 65536, plus the votes times 2, plus the direction.
 		# Offline play files the toon as peer 1 on the trolley, and this process as 0.
 		if peer <= 0:
 			peer = peer_id()
@@ -3239,16 +3430,11 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 			choices = (raw_choices as Dictionary).duplicate()
 		var vote_round := value
 		if kind == "track":
-			vote_round = int(value / 16)
-			choices["%d:%d" % [vote_round, peer]] = value % 16
+			vote_round = value >> 16
+			if int(book.get("vote", -1)) != vote_round and not choices.has("%d:%d" % [vote_round, peer]):
+				choices["%d:%d" % [vote_round, peer]] = _spend_votes(peer, value & 0xffff)
 		book["choices"] = choices
-		var party: Array[int] = []
-		var listed: Variant = latest("trolley:%d" % district).get("party", [])
-		if listed is Array:
-			for id in listed as Array:
-				var member := int(id)
-				if member > 0 and not party.has(member):
-					party.append(member)
+		var party := trolley_left(latest(_ride_of(peer)))
 		if party.is_empty():
 			party.append(peer)
 		var ready := kind == "trackend"
@@ -3289,6 +3475,13 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 			book["counts"] = counts
 			book["dirs"] = dirs
 		state["tracks"] = book
+	elif kind == "tracknext":
+		# The tunnel Trolley Tracks reached. The next round plays its game.
+		var ride := latest(_ride_of(peer)).duplicate(true)
+		if value != _TRACKS and _TROLLEY.has(value) and int(ride.get("next", 0)) != value:
+			ride["next"] = value
+			publish(_ride_of(peer), ride)
+		return
 	elif kind == "tug":
 		# Tug-of-War. Low 5 bits are the key rate. The rest is force times 10.
 		var pulls: Dictionary = {}
@@ -3299,19 +3492,31 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 		state["tugs"] = pulls
 	elif kind == "line":
 		# The first rider owns the rope. The value packs both sides and the cog.
-		if _tug_leader(district, peer):
+		if _tug_leader(peer):
 			state["line"] = value
 	elif kind == "tow":
-		if _tug_leader(district, peer):
+		if _tug_leader(peer):
 			state["tow"] = clampi(value, 0, 3)
-	publish(_mg_channel(district), state)
+	publish(_mg_channel(peer), state)
 
 
-func _tug_leader(district: int, peer: int) -> bool:
-	var listed: Variant = latest("trolley:%d" % district).get("party", [])
-	if listed is Array and (listed as Array).size() > 0:
-		return int((listed as Array)[0]) == peer
-	return peer == _self_peer()
+## Takes the votes a toon just cast out of its purse. Nobody can spend more than they have.
+func _spend_votes(peer: int, packed: int) -> int:
+	var channel := _ride_of(peer)
+	var row := latest(channel).duplicate(true)
+	var votes: Dictionary = row.get("votes", {})
+	var held := int(votes.get(str(_rider(peer)), TRACK_VOTES))
+	var spent := mini(packed >> 1, held)
+	votes[str(_rider(peer))] = held - spent
+	row["votes"] = votes
+	publish(channel, row)
+	return spent * 2 + packed % 2
+
+
+func _tug_leader(peer: int) -> bool:
+	# The next rider takes over the rope when the first one leaves.
+	var here := trolley_left(latest(_ride_of(peer)))
+	return here[0] == _rider(peer) if not here.is_empty() else peer == _self_peer()
 
 
 func _note_cannon(yaw: float, pitch: float, district: int = -1, peer: int = -1) -> void:
@@ -3323,17 +3528,17 @@ func _note_cannon(yaw: float, pitch: float, district: int = -1, peer: int = -1) 
 		return
 	if peer < 0:
 		peer = _self_peer()
-	var stamp := int(latest("trolley:%d" % district).get("stamp", 0))
-	var state := latest(_mg_channel(district)).duplicate(true)
+	var stamp := int(latest(_ride_of(peer)).get("stamp", 0))
+	var state := latest(_mg_channel(peer)).duplicate(true)
 	if int(state.get("round", -1)) != stamp:
-		state = {"round": stamp, "it": -1, "taken": [], "picks": {}, "turn": 0, "deal": [], "aims": {}}
+		state = {"round": stamp, "it": -1, "taken": [], "aims": {}}
 	var aims: Dictionary = {}
 	var raw: Variant = state.get("aims", {})
 	if raw is Dictionary:
 		aims = (raw as Dictionary).duplicate()
 	aims[str(peer)] = [yaw, pitch]
 	state["aims"] = aims
-	publish(_mg_channel(district), state)
+	publish(_mg_channel(peer), state)
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -3363,7 +3568,7 @@ func _submit_trolley(score: int, pouch: int, limit: int, district: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if _peers.has(sender):
 		district = int(_peers[sender])
-	_finish_trolley(score, pouch, limit, district, sender)
+	_finish_trolley(score, pouch, limit, sender)
 
 
 @rpc("any_peer", "reliable")

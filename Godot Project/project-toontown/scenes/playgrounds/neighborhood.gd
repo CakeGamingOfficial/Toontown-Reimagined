@@ -9,7 +9,6 @@ const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
 const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _SNOW := preload("res://scenes/playgrounds/brrrgh_snow.gd")
 const _FIREWORK_SHOW := preload("res://scenes/effects/firework_show.gd")
-const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const _BACKDROP := preload("res://scenes/sky/cog_backdrop.gdshader")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
@@ -187,7 +186,6 @@ func _process(_delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_process_billboards(camera)
-	_watch_fireworks()
 	if _DRESSING.follow(self):
 		_ready_billboards()
 	if _day != null and _day.has_method("follow"):
@@ -198,28 +196,6 @@ func _process(_delta: float) -> void:
 
 func show_fireworks(show_name: String, at: int = -1, delay: float = 0.0) -> void:
 	_FIREWORK_SHOW.present(self, show_name, at, delay)
-
-
-func _watch_fireworks() -> void:
-	_FIREWORK_SHOW.follow(self)
-	_watch_holiday_show()
-
-
-func _watch_holiday_show() -> void:
-	var file := scene_file_path.get_file()
-	if file != "toontown_central.tscn" and file != "donalds_dock.tscn" and file != "daisy_gardens.tscn" and file != "minnies_melodyland.tscn" and file != "the_burrrgh.tscn" and file != "donalds_dreamland.tscn" and file != "goofy_speedway.tscn" and file != "acorn_acres.tscn" and file != "acorn_oaks.tscn":
-		return
-	var show := ""
-	if _HOLIDAYS.running(2):
-		show = "newyear"
-	elif _HOLIDAYS.running(1):
-		show = "summer"
-	if show == "":
-		return
-	if String(get_meta("holiday_show", "")) == show or get_node_or_null("FireworkShow") != null:
-		return
-	set_meta("holiday_show", show)
-	_FIREWORK_SHOW.present(self, show)
 
 
 func _notification(what: int) -> void:

@@ -9,39 +9,26 @@ const _CAR := preload("res://assets/minigames/travel_trolley.glb")
 const _GROUND := preload("res://assets/minigames/travel_ground.glb")
 const _ICONS := preload("res://assets/minigames/travel_icons.glb")
 const _SKY := preload("res://scenes/sky/toontown_sky.gd")
-const _DIALOG := preload("res://assets/gui/minigames/dialog_box.png")
-const _SCROLL_UP := preload("res://assets/gui/friends/FndsLst_ScrollUp.png")
-const _SCROLL_DOWN := preload("res://assets/gui/friends/FndsLst_ScrollDN.png")
-const _SCROLL_HOVER := preload("res://assets/gui/friends/FndsLst_ScrollUp_Rllvr.png")
-const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
-const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
-const _OK_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
+const _PANEL := preload("res://scenes/trolley/tracks_panel.gd")
 const _X := 60.0
 const _Y := 15.0
 const _PIECE := 22.0
-## dialog_box_gui tight bounds. The vote frames scale that card.
-const _DIALOG_W := 1.1122
-const _DIALOG_H := 1.1861
-const _CREAM := Color(1.0, 1.0, 0.75, 1.0)
-## FndsLst_ScrollUp at scale 1, and the OK card at image_scale 3.
-const _SCROLL_SIZE := Vector2(0.2792, 0.0458)
-const _OK_SIZE := 0.3375
 
 var flat_score := true
 
 var _which := 0
 var _switch := 0
 var _vote_round := 0
-var _votes := 5
+var _votes := ToonNet.TRACK_VOTES
 var _index := 0
 var _zero := 5
+var _held := 0.0
 var _phase := "intro"
 var _phase_left := 3.0
 var _sent := false
 var _games: Dictionary = {}
 var _goals: Dictionary = {}
 var _tables: Array[Node3D] = []
-var _signs: Node3D
 var _car: Node3D
 var _wheels: Array[Node3D] = []
 var _keys: Array[Node3D] = []
@@ -54,25 +41,9 @@ var _to_pos := Vector3.ZERO
 var _yaw0 := 0.0
 var _yaw1 := 0.0
 var _move_time := 0.0
-var _layer: CanvasLayer
-var _remain_card: TextureRect
-var _remain: Label
-var _remain_num: Label
-var _choice: Control
-var _choice_card: TextureRect
-var _use: Label
-var _up_scroll: TextureButton
-var _down_scroll: TextureButton
-var _well: Panel
-var _count: Label
-var _tail: Label
-var _way: Label
-var _vote: TextureButton
-var _vote_text: Label
-var _waiting: Label
-var _result: Label
-var _bonus: Label
-var _bonus_at := Vector3.ZERO
+var _panel: _PANEL
+var _riders: Array[ToonActor] = []
+var _fly_from := Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -103,6 +74,9 @@ func _build() -> void:
 	_SKY.ensure(self)
 	add_child(_GROUND.instantiate())
 	_which = shared_int(4)
+	# Votes left over from the last Trolley Tracks, plus the ones the game in between earned.
+	var purse: Dictionary = ToonNet.trolley_row().get("votes", {})
+	_votes = int(purse.get(str(ToonNet.peer_id()), ToonNet.TRACK_VOTES))
 	_deal()
 	_lay_board()
 	_plant_car()
@@ -126,6 +100,7 @@ func _deal() -> void:
 			pool.remove_at(pick)
 	var open := leaves.duplicate()
 	var party := _party()
+	var times := maxi(int(ToonNet.trolley_row().get("track_round", 0)), 0) / 2 + 1
 	for peer in party:
 		if open.is_empty():
 			break
@@ -133,15 +108,13 @@ func _deal() -> void:
 		var leaf: int = int(open[pick])
 		open.remove_at(pick)
 		var info: Dictionary = layout[leaf]
-		var beans := int(round(float(info["bonus"]) * 10.0 * float(party.size()) / 4.0))
+		# The second Trolley Tracks of a ride pays double, and the third pays triple.
+		var beans := int(float(info["bonus"]) * 10.0 * float(party.size()) / 4.0 * float(times))
 		_goals[peer] = {"switch": leaf, "beans": beans}
 
 
 func _lay_board() -> void:
 	var layout := _layout(_which)
-	_signs = Node3D.new()
-	_signs.name = "Signs"
-	add_child(_signs)
 	for index in range(layout.size()):
 		var info: Dictionary = layout[index]
 		var pos: Vector2 = info["pos"]
@@ -186,9 +159,6 @@ func _plant_sign(game_id: int, pos: Vector2, tunnel_x: float) -> void:
 	var icon_name := _icon_name(game_id)
 	if icon_name == "":
 		return
-	# One card lies on the switch. Another lies on the track in front of the tunnel.
-	_signs.add_child(_flat_icon(icon_name, pos.x, pos.y, 8.0))
-	_signs.add_child(_flat_icon(icon_name, tunnel_x - 16.0, pos.y, 3.0))
 	var upright := _only(_ICONS.instantiate(), icon_name)
 	upright.position = _panda(tunnel_x, pos.y, 26.0)
 	upright.rotation.y = deg_to_rad(-90.0)
@@ -196,12 +166,21 @@ func _plant_sign(game_id: int, pos: Vector2, tunnel_x: float) -> void:
 	add_child(upright)
 
 
-func _flat_icon(icon_name: String, x: float, y: float, z: float) -> Node3D:
-	var flat := _only(_ICONS.instantiate(), icon_name)
-	flat.position = _panda(x, y, z)
-	flat.rotation.x = PI * 0.5
-	flat.scale = Vector3.ONE * 14.0
-	return flat
+## One picture out of the sheet that all of the sign models share.
+func _sign_art(game_id: int) -> Texture2D:
+	var model := _ICONS.instantiate()
+	var found := _named(model, _icon_name(game_id))
+	var art := AtlasTexture.new()
+	if found != null:
+		var mesh := (found if found is MeshInstance3D else found.find_children("*", "MeshInstance3D", true, false)[0]) as MeshInstance3D
+		art.atlas = (mesh.get_active_material(0) as BaseMaterial3D).albedo_texture
+		var corners: PackedVector2Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var area := Rect2(corners[0], Vector2.ZERO)
+		for corner in corners:
+			area = area.expand(corner)
+		art.region = Rect2(area.position * art.atlas.get_size(), area.size * art.atlas.get_size())
+	model.free()
+	return art
 
 
 func _plant_car() -> void:
@@ -211,11 +190,16 @@ func _plant_car() -> void:
 	_car.rotation.y = _car_yaw(0.0)
 	add_child(_car)
 	_collect(_car)
-	var mine: Dictionary = _goals.get(ToonNet.peer_id(), {})
-	var leaf := int(mine.get("switch", -1))
-	if leaf >= 0:
-		var pos: Vector2 = _layout(_which)[leaf]["pos"]
-		_bonus_at = _panda(pos.x, pos.y, 10.0)
+	var party := _party()
+	for index in range(party.size()):
+		var toon := ToonActor.new()
+		_car.add_child(toon)
+		var style := _style_of(party[index])
+		if style != null:
+			toon.show_style(style)
+		toon.position = _panda(-4.0, -4.5 + index * 3.0, 2.8)
+		toon.rotation.y = PI * 0.5
+		_riders.append(toon)
 
 
 func _collect(node: Node) -> void:
@@ -232,8 +216,10 @@ func _collect(node: Node) -> void:
 
 
 func _play(delta: float) -> void:
-	_layout_ui()
-	_pin_bonus()
+	for toon: ToonActor in _riders:
+		toon.pose_synced_loop("sit")
+	_panel.phase = _phase
+	_panel.seconds = ceili(maxf(_phase_left, 0.0))
 	if _phase == "intro":
 		_slide_in(delta)
 	elif _phase == "choose":
@@ -241,12 +227,11 @@ func _play(delta: float) -> void:
 	elif _phase == "wait":
 		_wait_result()
 	elif _phase == "reveal":
-		_tick_phase(delta, _begin_move)
+		_reveal(delta)
 	elif _phase == "move":
 		_slide_switch(delta)
 	elif _phase == "win":
 		_drive_out(delta)
-	_show_signs()
 
 
 func _slide_in(delta: float) -> void:
@@ -275,6 +260,7 @@ func _open_vote() -> void:
 
 func _choose(delta: float) -> void:
 	_phase_left -= delta
+	_hold_scroll(delta)
 	if _phase_left <= 0.0:
 		_cast(0, 0)
 		ToonNet.note_minigame("trackend", _vote_round)
@@ -288,7 +274,7 @@ func _cast(votes: int, direction: int) -> void:
 	var way := 0 if direction <= 0 else 1
 	_votes -= spent
 	_phase = "wait"
-	ToonNet.note_minigame("track", _vote_round * 16 + spent * 2 + way)
+	ToonNet.note_minigame("track", (_vote_round << 16) + spent * 2 + way)
 
 
 func _wait_result() -> void:
@@ -297,10 +283,53 @@ func _wait_result() -> void:
 		return
 	_phase = "reveal"
 	var party := _party()
-	_phase_left = 2.0 * float(party.size() + 1)
-	_result.text = _result_text(book)
-	_result.visible = true
+	_phase_left = _PANEL.TURN_TIME * float(party.size() + 1)
+	_panel.result = _result_text(book)
+	_panel.reveal_age = 0.0
+	_panel.ballots = _ballots(book)
 	_face_car()
+
+
+func _ballots(book: Dictionary) -> Array[Dictionary]:
+	var peers: Array = book.get("peers", [])
+	var counts: Array = book.get("counts", [])
+	var dirs: Array = book.get("dirs", [])
+	var party := _party()
+	var rows: Array[Dictionary] = []
+	for index in range(peers.size()):
+		var seat := party.find(int(peers[index]))
+		if seat < 0:
+			continue
+		rows.append({
+			"at": ToonGui.above_head.bind(_riders[seat]),
+			"peer": int(peers[index]),
+			"name": _name_of(int(peers[index])),
+			"votes": int(counts[index]) if index < counts.size() else 0,
+			"way": int(dirs[index]) if index < dirs.size() else 0,
+		})
+	return rows
+
+
+## Counts each toon's votes in turn, with a tick for every one, then says who won.
+func _reveal(delta: float) -> void:
+	var before := _panel.reveal_age
+	_panel.reveal_age += delta
+	var after := _panel.reveal_age
+	for index in range(_panel.ballots.size()):
+		var row: Dictionary = _panel.ballots[index]
+		var start := index * _PANEL.TURN_TIME
+		if int(row["votes"]) == 0:
+			if before <= start and after > start:
+				_sfx("MG_sfx_travel_game_square_no_vote_1")
+		elif _panel.counted(index, after) > _panel.counted(index, before):
+			_sfx("MG_sfx_travel_game_blue_arrow" if int(row["way"]) == 0 else "MG_sfx_travel_game_red_arrow")
+		var told := _panel.ballots.size() * _PANEL.TURN_TIME
+		if int(row["peer"]) == ToonNet.peer_id() and int(row["votes"]) > 0 and before < told and after >= told:
+			var won := int(row["way"]) == int(_track_book().get("dir", 0))
+			_sfx("MG_sfx_travel_game_win_vote" if won else "MG_sfx_travel_game_lose_vote")
+	_phase_left -= delta
+	if _phase_left <= 0.0:
+		_begin_move()
 
 
 func _begin_move() -> void:
@@ -320,7 +349,6 @@ func _begin_move() -> void:
 	_yaw1 = _car_yaw(_angle(_from, _to))
 	_move_time = 0.0
 	_phase = "move"
-	_result.visible = false
 	_sfx("MG_sfx_travel_game_turntble_rotate_2", 0.5)
 	_sfx("SZ_trolley_bell")
 
@@ -345,7 +373,10 @@ func _slide_switch(delta: float) -> void:
 		_car.rotation.y = lerp_angle(_yaw1, _car_yaw(0.0), u)
 		_set_table(_from, 1.0 - u)
 		_set_table(_to, 1.0 - u)
+		if t - delta < 4.0:
+			_fly_from = _camera.transform
 		_aim_top()
+		_camera.transform = _fly_from.interpolate_with(_camera.transform, clampf((t - 4.0) * (t - 4.0), 0.0, 1.0))
 	if t < 4.0:
 		_camera.look_at(_car.global_position + Vector3(0.0, 7.5, 0.0), Vector3.UP)
 	if t >= 5.0:
@@ -365,7 +396,7 @@ func _slide_switch(delta: float) -> void:
 func _begin_win() -> void:
 	_phase = "win"
 	_phase_left = 8.0
-	_result.visible = true
+	_aim_top()
 	_score_arrival()
 	var leaf: Vector2 = _info(_switch)["pos"]
 	_from_pos = _car.position
@@ -374,8 +405,11 @@ func _begin_win() -> void:
 	var next_id := int(_games.get(_switch, 0))
 	if next_id > 0:
 		_RIDE.follow_id = next_id
-	_result.text = "Up next, the %s trolley game." % _game_name(next_id)
-	_result.text += _bonus_line()
+		ToonNet.note_minigame("tracknext", next_id)
+	_panel.notice = "Up next, the %s trolley game." % _game_name(next_id)
+	if party_size() > 1 and riders_left().size() < 2:
+		_panel.notice = "Only 1 player left. Going to Goofy's Gag Shop."
+	_panel.notice += _bonus_line()
 
 
 func _score_arrival() -> void:
@@ -392,6 +426,9 @@ func _score_arrival() -> void:
 		_sfx("MG_sfx_travel_game_no_bonus")
 	elif mine_switch == _switch:
 		score = mine_beans
+		for index in range(_panel.signs.size()):
+			if int(_panel.signs[index]["beans"]) > 0:
+				_panel.won_sign = index
 		_sfx("MG_sfx_travel_game_bonus")
 	else:
 		score = 0
@@ -420,36 +457,18 @@ func _drive_out(delta: float) -> void:
 		_end()
 
 
-func _tick_phase(delta: float, done: Callable) -> void:
-	_phase_left -= delta
-	if _phase_left <= 0.0:
-		done.call()
-
-
 func _result_text(book: Dictionary) -> String:
-	var peers: Array = book.get("peers", [])
 	var counts: Array = book.get("counts", [])
 	var dirs: Array = book.get("dirs", [])
 	var totals := [0, 0]
-	var text := ""
-	for index in range(peers.size()):
-		var votes := int(counts[index]) if index < counts.size() else 0
-		var way := int(dirs[index]) if index < dirs.size() else 0
-		totals[way] += votes
-		text += "%s used %s votes to go %s\n" % [_name_of(int(peers[index])), str(votes), _dir_word(way)]
-	text += "Totals  UP:%d DOWN:%d\n" % [totals[0], totals[1]]
+	for index in range(counts.size()):
+		totals[int(dirs[index])] += int(counts[index])
 	var go := int(book.get("dir", 0))
 	var reason := int(book.get("reason", 0))
 	if reason == 2:
-		text += "The trolley is randomly moving %s." % _dir_word(go)
-	else:
-		var other := 1 - go
-		var diff: int = int(totals[go]) - int(totals[other])
-		if diff > 1:
-			text += "The trolley is moving %s, winning by %d votes." % [_dir_word(go), diff]
-		else:
-			text += "The trolley is moving %s, winning by %d vote." % [_dir_word(go), diff]
-	return text
+		return "The trolley is randomly moving %s." % _dir_word(go)
+	var ahead: int = int(totals[go]) - int(totals[1 - go])
+	return "The trolley is moving %s, winning by %d vote%s." % [_dir_word(go), ahead, "" if ahead == 1 else "s"]
 
 
 func _track_book() -> Dictionary:
@@ -489,29 +508,25 @@ func _nudge(step: int) -> void:
 	_paint_choice()
 
 
+## Holding an arrow keeps counting, and speeds up. A good game can earn a lot of votes.
+func _hold_scroll(delta: float) -> void:
+	var step := int(_panel.down_arrow.button_pressed) - int(_panel.up_arrow.button_pressed)
+	if step == 0:
+		_held = 0.0
+		return
+	var before := _held
+	_held += delta
+	var pace := 8.0 + maxf(_held - 1.0, 0.0) * 40.0
+	var turns := floori(maxf(_held - 0.4, 0.0) * pace) - floori(maxf(before - 0.4, 0.0) * pace)
+	if turns > 0:
+		_nudge(step * mini(turns, 12))
+
+
 func _paint_choice() -> void:
-	var votes := _choice_votes()
-	var signed := _index - _zero
-	_count.text = str(signed)
-	_remain.text = "Remaining Votes:"
-	_remain_num.text = str(_votes - votes)
-	var phrase := "vote to go" if votes == 1 else "votes to go"
-	if signed < 0:
-		_count.add_theme_color_override("font_color", Color(0, 0, 1))
-		_way.text = "UP."
-		_way.add_theme_color_override("font_color", Color(0, 0, 1))
-		_tail.text = phrase
-	elif signed == 0:
-		_count.add_theme_color_override("font_color", Color(0, 0, 0))
-		_way.text = ""
-		_tail.text = "votes."
-	else:
-		_count.add_theme_color_override("font_color", Color(1, 0, 0))
-		_way.text = "DOWN."
-		_way.add_theme_color_override("font_color", Color(1, 0, 0))
-		_tail.text = phrase
-	_dim_scroll(_up_scroll, _index <= 0)
-	_dim_scroll(_down_scroll, _index >= _votes * 2)
+	_panel.votes_left = _votes
+	_panel.pick = _index - _zero
+	_panel.up_arrow.disabled = _index <= 0
+	_panel.down_arrow.disabled = _index >= _votes * 2
 
 
 func _choice_votes() -> int:
@@ -523,90 +538,25 @@ func _choice_dir() -> int:
 
 
 func _build_ui() -> void:
-	_layer = CanvasLayer.new()
-	_layer.layer = 30
-	add_child(_layer)
-	_remain_card = _dialog_card()
-	_layer.add_child(_remain_card)
-	_remain = _line("Remaining Votes:", Color(0, 0, 0), HORIZONTAL_ALIGNMENT_LEFT)
-	_layer.add_child(_remain)
-	_remain_num = _line("5", Color(0, 0.5, 0), HORIZONTAL_ALIGNMENT_RIGHT)
-	_layer.add_child(_remain_num)
-	_choice = Control.new()
-	_choice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_choice)
-	_choice_card = _dialog_card()
-	_choice.add_child(_choice_card)
-	_use = _line("Use", Color(0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER)
-	_choice.add_child(_use)
-	_well = _ridge()
-	_choice.add_child(_well)
-	_count = _line("0", Color(0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER)
-	_choice.add_child(_count)
-	_up_scroll = _scroll_button(false)
-	_up_scroll.pressed.connect(_nudge.bind(-1))
-	_choice.add_child(_up_scroll)
-	_down_scroll = _scroll_button(true)
-	_down_scroll.pressed.connect(_nudge.bind(1))
-	_choice.add_child(_down_scroll)
-	_tail = _line("votes.", Color(0, 0, 0), HORIZONTAL_ALIGNMENT_LEFT)
-	_choice.add_child(_tail)
-	_way = _line("", Color(0, 0, 1), HORIZONTAL_ALIGNMENT_LEFT)
-	_choice.add_child(_way)
-	_vote = _ok_button()
-	_vote.pressed.connect(func() -> void: _cast(_choice_votes(), _choice_dir()))
-	_choice.add_child(_vote)
-	_vote_text = _line("Vote!", Color(0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER)
-	_choice.add_child(_vote_text)
-	_waiting = _line("Waiting for other players to vote...", Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	_layer.add_child(_waiting)
-	_result = Label.new()
-	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result.visible = false
-	_style(_result, Color(1, 1, 1), 28)
-	_layer.add_child(_result)
-	_bonus = Label.new()
-	_style(_bonus, Color(1, 1, 1), 24)
-	_layer.add_child(_bonus)
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_panel = _PANEL.new()
+	_panel.camera = _camera
+	_panel.nudged.connect(_nudge)
+	_panel.voted.connect(func() -> void: _cast(_choice_votes(), _choice_dir()))
+	layer.add_child(_panel)
+	var mine: Dictionary = _goals.get(ToonNet.peer_id(), {})
+	var layout := _layout(_which)
+	for index: int in _games:
+		var pos: Vector2 = layout[index]["pos"]
+		_panel.signs.append({
+			"at": _panda(pos.x, pos.y, 0.0),
+			"icon": _sign_art(int(_games[index])),
+			"name": _game_name(int(_games[index])),
+			"beans": int(mine.get("beans", 0)) if int(mine.get("switch", -1)) == index else 0,
+		})
 	_paint_choice()
-	_layout_ui()
-
-
-func _layout_ui() -> void:
-	if _choice == null or _remain_card == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	var choosing := _phase == "choose"
-	_remain_card.visible = choosing
-	_remain.visible = choosing
-	_remain_num.visible = choosing
-	_choice.visible = choosing
-	_waiting.visible = _phase == "wait"
-	_choice.position = Vector2.ZERO
-	_choice.size = view
-	# remainingVotesFrame: dialog geom_scale (7, 1, 1), node scale 0.1, at (-0.9, 0.8).
-	ToonGui.place(_remain_card, view, -0.9, 0.8, 0.7 * _DIALOG_W, 0.1 * _DIALOG_H)
-	_place_line(_remain, -1.24, 0.79, 0.07, 0.62, HORIZONTAL_ALIGNMENT_LEFT)
-	_place_line(_remain_num, -0.58, 0.785, 0.07, 0.28, HORIZONTAL_ALIGNMENT_RIGHT)
-	# choiceFrame image_scale (1.4, 1, 0.225) at (-0.55, -0.85).
-	ToonGui.place(_choice_card, view, -0.55, -0.85, 1.4 * _DIALOG_W, 0.225 * _DIALOG_H)
-	_place_line(_use, -1.14, -0.86, 0.1, 0.4, HORIZONTAL_ALIGNMENT_CENTER)
-	ToonGui.place(_up_scroll, view, -0.91, -0.775, _SCROLL_SIZE.x, _SCROLL_SIZE.y)
-	ToonGui.place(_well, view, -0.91, -0.87, 0.24, 0.1025)
-	ToonGui.style_label(_count, _count.get_theme_color("font_color"), _font_px(0.1), Color(0, 0, 0, 0), 0)
-	ToonGui.place(_count, view, -0.91, -0.87, 0.22, 0.09)
-	ToonGui.place(_down_scroll, view, -0.91, -0.91, _SCROLL_SIZE.x, _SCROLL_SIZE.y)
-	_place_line(_tail, -0.76, -0.86, 0.1, 0.52, HORIZONTAL_ALIGNMENT_LEFT)
-	_place_line(_way, -0.24, -0.86, 0.125, 0.45, HORIZONTAL_ALIGNMENT_LEFT)
-	ToonGui.place(_vote, view, 0.3, -0.85, _OK_SIZE, _OK_SIZE)
-	ToonGui.style_label(_vote_text, Color(0, 0, 0), _font_px(0.07), Color(0, 0, 0, 0), 0)
-	ToonGui.place(_vote_text, view, 0.3, -0.85, 0.3, 0.08)
-	_place_line(_waiting, -0.2, -0.85, 0.075, 2.4, HORIZONTAL_ALIGNMENT_CENTER)
-	_result.position = Vector2(view.x * 0.12, view.y * 0.18)
-	_result.size = Vector2(view.x * 0.76, view.y * 0.4)
 
 
 func _aim_top() -> void:
@@ -616,103 +566,9 @@ func _aim_top() -> void:
 	_camera.fov = 52.0
 
 
-func _dialog_card() -> TextureRect:
-	var card := TextureRect.new()
-	card.texture = _DIALOG
-	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card.stretch_mode = TextureRect.STRETCH_SCALE
-	card.modulate = _CREAM
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return card
-
-
-func _line(text: String, color: Color, align: HorizontalAlignment) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(label, color, 16, Color(0, 0, 0, 0), 0)
-	return label
-
-
-func _ridge() -> Panel:
-	var panel := Panel.new()
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.82, 0.82, 0.82, 1)
-	box.border_color = Color(0.55, 0.55, 0.55, 1)
-	box.set_border_width_all(3)
-	panel.add_theme_stylebox_override("panel", box)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return panel
-
-
-func _scroll_button(flip: bool) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _SCROLL_UP
-	button.texture_pressed = _SCROLL_DOWN
-	button.texture_hover = _SCROLL_HOVER
-	button.texture_disabled = _SCROLL_UP
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.flip_v = flip
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return button
-
-
-func _ok_button() -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = _OK_UP
-	button.texture_pressed = _OK_DOWN
-	button.texture_hover = _OK_HOVER
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return button
-
-
-func _dim_scroll(button: TextureButton, stuck: bool) -> void:
-	button.disabled = stuck
-	button.modulate = Color(0.6, 0.6, 0.6, 0.6) if stuck else Color(1, 1, 1, 1)
-
-
-func _place_line(label: Label, x: float, z: float, scale: float, width: float, align: HorizontalAlignment) -> void:
-	var view := get_viewport().get_visible_rect().size
-	var color := label.get_theme_color("font_color")
-	ToonGui.style_label(label, color, _font_px(scale), Color(0, 0, 0, 0), 0)
-	var center_x := x
-	if align == HORIZONTAL_ALIGNMENT_LEFT:
-		center_x = x + width * 0.5
-	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
-		center_x = x - width * 0.5
-	ToonGui.place(label, view, center_x, z + scale * 0.35, width, scale * 1.35)
-
-
-func _pin_bonus() -> void:
-	if _bonus == null:
-		return
-	var show := _signs != null and _signs.visible
-	var mine: Dictionary = _goals.get(ToonNet.peer_id(), {})
-	if not show or mine.is_empty() or _camera == null or _camera.is_position_behind(_bonus_at):
-		_bonus.visible = false
-		return
-	var point := _camera.unproject_position(_bonus_at)
-	_bonus.visible = true
-	_bonus.text = "%d Beans" % int(mine.get("beans", 0))
-	_bonus.position = point + Vector2(16, -12)
-
-
-func _show_signs() -> void:
-	if _signs == null:
-		return
-	_signs.visible = _phase == "choose" or _phase == "wait" or _phase == "win"
-
-
 func _face_car() -> void:
 	_camera.global_position = _car.global_position + Vector3(0.0, 7.5, 25.0)
-	_camera.look_at(_car.global_position + Vector3(0.0, 4.0, 0.0), Vector3.UP)
+	_camera.look_at(_car.global_position + Vector3(0.0, 7.5, 0.0), Vector3.UP)
 
 
 func _set_table(index: int, amount: float) -> void:
@@ -738,7 +594,7 @@ func _angle(a: int, b: int) -> float:
 
 
 func _car_yaw(angle: float) -> float:
-	return -angle - PI * 0.5
+	return angle + PI * 0.5
 
 
 func _info(index: int) -> Dictionary:
@@ -809,8 +665,15 @@ func _hide_meshes(node: Node, keeper: Node) -> void:
 		_hide_meshes(child, keeper)
 
 
-func _style(label: Label, color: Color, px: int) -> void:
-	ToonGui.style_label(label, color, px, Color(0, 0, 0), 4)
+func _style_of(peer: int) -> ToonStyle:
+	if peer == ToonNet.peer_id():
+		return ToonRoster.selected_style()
+	for card in _RIDE.riders:
+		if card is Dictionary and int((card as Dictionary).get("peer", -1)) == peer:
+			var raw: Variant = (card as Dictionary).get("style", {})
+			if raw is Dictionary and not (raw as Dictionary).is_empty():
+				return ToonStyle.from_dict(raw)
+	return null
 
 
 func _icon_name(game_id: int) -> String:

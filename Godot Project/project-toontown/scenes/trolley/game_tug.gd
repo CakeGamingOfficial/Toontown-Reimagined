@@ -4,16 +4,23 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## meter. The cog pushes back, and the side that slides into the middle falls
 ## in the water. The schedule, forces, and jellybeans are the original ones.
 
+const _PANEL := preload("res://scenes/trolley/tug_panel.gd")
+
 var _codes: PackedStringArray = PackedStringArray(["pp", "dt", "gh", "cr"])
 var _rate_time := PackedFloat32Array([8, 5, 6, 6, 7, 8])
 var _rate_goal := PackedInt32Array([6, 7, 8, 10, 11, 12])
 var _suit_time := PackedFloat32Array([6, 2, 2, 3, 5, 8, 9, 4])
 var _suit_force_plan := PackedFloat32Array([4, 5, 6.5, 8, 6, 8, 8.5, 9])
 const _TUG_LENGTH := 18.0 / 24.0
+## The contest runs 40 seconds from the word Ready, so the 3 seconds before the pulling
+## starts come out of the pulling time and out of the cog's first effort.
+const _READY_TIME := 3.0
+## A Cog in the water with this much of the clock left is a perfect game.
+const _QUICK_TIME := 15.0
 
 var _cog: StreetCog
 var _rope: MeshInstance3D
-var _banner: Label
+var _panel: _PANEL
 var _toon_spot := Vector3(-6.0, 18.0, 0.1)
 var _cog_spot := Vector3(6.0, 18.0, 0.1)
 var _suit_level := 1
@@ -40,6 +47,8 @@ var _live := false
 var _vs_cog := true
 var _pull_scale := 0.02
 var _advantage := 1.0
+## The toon alone against two. It pulls twice as hard and shows it with a big head.
+var _loner := -1
 var _my_side := 0
 var _wobbles := PackedFloat32Array()
 var _mates: Array[ToonActor] = []
@@ -53,6 +62,10 @@ var _fall_nodes: Array[Node3D] = []
 var _fall_froms: Array[Vector3] = []
 var _fall_tos: Array[Vector3] = []
 var _suit_offset := 0.0
+var _cog_oops := false
+var _cog_t := 0.0
+var _cog_from := Vector3.INF
+var _cog_splashed := false
 var _right_was := false
 var _left_was := false
 var _arrow_hot := -1
@@ -80,20 +93,21 @@ var _waters: Array[Vector3] = [
 
 func _init() -> void:
 	title = "Tug-of-War"
-	instructions = "Alternately tap the left and right arrow keys just fast enough to line up the green bar with the red line. Don't tap them too slow or too fast, or you'll end up in the water!"
+	instructions = "Alternately tap the left and right arrow keys just fast enough to line up the green bar with the red line. Don't tap them too slow or too fast, or you'll end up in the water! Pull the Cog into the water with 15 seconds left for a Perfect bonus!"
 	duration = 40.0
 
 
 func begin() -> void:
 	super.begin()
 	_hold_clock = true
-	_warmup = 3.0
+	_warmup = _READY_TIME
 	_intro_done = true
 	_aim_game()
 	_say("Ready...")
-	if _board != null:
-		_board.set_arrows(false, -1)
-		_board.set_power(0.0, float(_ideal), false, _bar_color())
+	# The clock comes out with the word GO.
+	_clock_face.visible = false
+	_clock_num.visible = false
+	_panel.visible = true
 
 
 func _process(delta: float) -> void:
@@ -118,8 +132,7 @@ func _build() -> void:
 		_cog.visible = false
 	_frame_camera()
 	_make_rope(stage)
-	_make_banner()
-	show_board("power")
+	_make_panel()
 	if _remotes != null and is_instance_valid(_remotes):
 		_remotes.queue_free()
 		_remotes = null
@@ -140,18 +153,30 @@ func _play(delta: float) -> void:
 	_pose_tug()
 	_draw_rope(true)
 	_show_meter()
+	if duration <= _READY_TIME:
+		_end()
 
 
 func _end() -> void:
 	if _over or _closing:
 		return
 	_keys_on = false
-	if not _falling:
-		score = _timeout_score()
-		_say("Good game!")
+	payout = _pay(_falling)
+	score = int(payout)
+	if _falling and _vs_cog and _won() and duration >= _QUICK_TIME:
+		tell(["quick"])
 	_closing = true
-	_close_in = 4.8 if score <= 4 + _beans / 2 else 5.0
 	_hold_clock = true
+	_panel.meter = false
+	_clock_face.visible = false
+	_clock_num.visible = false
+	if _tied():
+		_say("You tied!")
+		_close_in = 2.5
+		return
+	_say("Good game!")
+	_cog_oops = _cog_oops and _cog_won()
+	_close_in = 5.0 if _won() else 4.8 + (2.2 if _cog_oops else 0.0)
 
 
 func _tick_warmup(delta: float) -> void:
@@ -159,7 +184,7 @@ func _tick_warmup(delta: float) -> void:
 	if _warmup <= 1.5 and not _whistled:
 		_whistled = true
 		_sfx("AA_sound_whistle")
-		_say("GO!")
+		_say("GO!", 0.3)
 	if _warmup > 0.0:
 		return
 	_warmup = 0.0
@@ -172,12 +197,21 @@ func _tick_warmup(delta: float) -> void:
 	_all_out = false
 	_suit_index = 0
 	_roll_suit_force()
-	_suit_left = _suit_time[0]
-	if _board != null:
-		_board.set_arrows(true, -1)
+	_suit_left = _suit_time[0] - _READY_TIME
+	_panel.keys_on = true
+	_clock_face.visible = true
+	_clock_num.visible = true
+	_layout_clock(true)
+
+
+## One screen may see the splash a moment later than another, so any of them settles it.
+func _heard(_peer: int, note: Array) -> void:
+	if String(note[0]) == "quick":
+		_flawless = riders_left()
 
 
 func _tick_close(delta: float) -> void:
+	_read_notes()
 	_close_in -= delta
 	if _falling:
 		_fall_t += delta
@@ -197,12 +231,54 @@ func _tick_close(delta: float) -> void:
 		if _fall_t >= 1.0 and not _splashed:
 			_splashed = true
 			_sfx("MG_cannon_splash")
-	if _won() and _toon != null and not _fall_nodes.has(_toon):
-		_toon.pose_synced_loop("victory")
+	_pose_result()
+	_tick_cog_walk(delta)
 	_draw_rope(true)
 	if _close_in <= 0.0:
 		_closing = false
 		super._end()
+
+
+## The winners dance and the losers stand there. Toons in the water are busy slipping.
+func _pose_result() -> void:
+	for index in _mates.size():
+		var actor := _mates[index]
+		if actor == null or _fall_nodes.has(actor):
+			continue
+		var dancing := not _tied() and _side_won(_sides[index])
+		actor.pose_synced_loop("victory" if dancing else "neutral")
+
+
+func _cog_won() -> bool:
+	return _vs_cog and not _won()
+
+
+## A cog that wins stands proud. Three times in ten it then walks too close to the edge,
+## loses its balance and falls in as well.
+func _tick_cog_walk(delta: float) -> void:
+	if _cog == null or not _cog_won():
+		return
+	_cog_t += delta
+	if not _cog_oops or _cog_t < 2.6:
+		_cog.play_attack("neutral", fposmod(_cog_t, 1.5))
+		return
+	if _cog_from == Vector3.INF:
+		_cog_from = _cog.position
+	var edge := _panda(2.25, 18.0, 0.1)
+	if _cog_t < 4.6:
+		_cog.position = _cog_from.lerp(edge, (_cog_t - 2.6) / 2.0)
+		_cog.play_attack("neutral", fposmod(_cog_t, 1.5))
+		return
+	if _cog_t < 5.1:
+		_cog.position = edge
+		_cog.play_attack("flail", 26.0 / 24.0 + _cog_t - 4.6)
+		return
+	var slip := _cog_t - 5.1
+	_cog.position = edge.lerp(_panda(0.0, 16.0, -5.0), clampf(slip, 0.0, 1.0))
+	_cog.play_attack("slip-forward", slip)
+	if slip >= 0.55 and not _cog_splashed:
+		_cog_splashed = true
+		_sfx("MG_cannon_splash")
 
 
 func _read_keys() -> void:
@@ -220,8 +296,7 @@ func _read_keys() -> void:
 		_arrow_hot = -1
 	_right_was = right_down
 	_left_was = left_down
-	if _board != null:
-		_board.set_arrows(true, _arrow_hot)
+	_panel.hot = _arrow_hot
 
 
 func _press(index: int) -> void:
@@ -281,7 +356,7 @@ func _roll_suit_force() -> void:
 
 func _tick_force(delta: float) -> void:
 	_force_tick += delta
-	if _live and party_index() != 0:
+	if _live and not _leading():
 		_apply_line()
 		_watch_tow()
 	if _force_tick < 0.2:
@@ -289,7 +364,7 @@ func _tick_force(delta: float) -> void:
 	_force_tick -= 0.2
 	_measure_force()
 	_send_pull()
-	if _live and party_index() != 0:
+	if _live and not _leading():
 		return
 	var sides := _side_forces()
 	var delta_x := (sides.y - sides.x) * _pull_scale
@@ -339,6 +414,11 @@ func _side_forces() -> Vector2:
 	return Vector2(left_f, right_f)
 
 
+## The first rider still here works out where the rope is for everyone.
+func _leading() -> bool:
+	return riders_left()[0] == ToonNet.peer_id()
+
+
 func _send_pull() -> void:
 	if not _live:
 		return
@@ -348,7 +428,7 @@ func _send_pull() -> void:
 
 
 func _send_line() -> void:
-	if not _live or party_index() != 0:
+	if not _live or not _leading():
 		return
 	var left := clampi(int(round(_left_offset * 100.0)), -30000, 30000) + 32768
 	var right := clampi(int(round(_right_offset * 100.0)), -30000, 30000) + 32768
@@ -406,9 +486,7 @@ func _start_fall(who: int) -> void:
 	_keys_on = false
 	_fall_who = who
 	_fall_t = 0.0
-	score = _payout(true)
-	_say("Good game!")
-	if _live and party_index() == 0:
+	if _live and _leading():
 		ToonNet.note_minigame("tow", who)
 	_queue_fall(who)
 	_end()
@@ -439,24 +517,22 @@ func _water_at(sink: float) -> Vector3:
 	return _panda(water.x, water.y, -sink)
 
 
-func _timeout_score() -> int:
-	return _payout(false)
-
-
-func _payout(fell: bool) -> int:
-	if _vs_cog:
-		var won := _fall_who == 1 if fell else -_left_offset > _suit_offset
-		if won:
-			return _beans + 15 if fell else int(round(float(_beans) * 0.5 + 12.0))
-		return 4 if fell else int(round(float(_beans) * 0.5 + 8.0))
-	var mine := -_left_offset if _my_side == 0 else _right_offset
-	var other := _right_offset if _my_side == 0 else -_left_offset
+## The beans each result is worth. Timing out against the cog can end in half a bean.
+func _pay(fell: bool) -> float:
 	if fell:
-		var lost := (_my_side == 0 and _fall_who == 2) or (_my_side == 1 and _fall_who == 3)
-		return 4 if lost else 15
-	if absf(mine - other) < 0.001:
-		return 5
-	return 12 if mine > other else 8
+		if not _won():
+			return 4.0
+		return 15.0 + (float(_beans) if _vs_cog else 0.0)
+	# A tie adds 5 to the 1 bean everyone starts with. The other results replace it.
+	if _tied():
+		return 6.0
+	var extra := float(_beans) / 2.0 if _vs_cog else 0.0
+	return (12.0 if _won() else 8.0) + extra
+
+
+## Only two teams of toons can tie. Level with the cog counts as losing to it.
+func _tied() -> bool:
+	return not _vs_cog and not _falling and is_equal_approx(-_left_offset, _right_offset)
 
 
 func _place_line() -> void:
@@ -473,7 +549,16 @@ func _place_line() -> void:
 		_cog.position = _panda(_feet_x(_cog_spot.x, _suit_offset, false), _cog_spot.y, _cog_spot.z)
 
 
+func _swell_head() -> void:
+	if _loner < 0 or _mates[_loner] == null:
+		return
+	# Each level of detail has its own head, and some are only built later.
+	for look in _mates[_loner].find_children("head_look", "Node3D", true, false):
+		(look.get_child(0) as Node3D).scale = Vector3.ONE * 2.5
+
+
 func _pose_tug() -> void:
+	_swell_head()
 	for index in _mates.size():
 		var actor := _mates[index]
 		if actor == null:
@@ -505,9 +590,10 @@ func _remote_rate(index: int) -> int:
 
 
 func _show_meter() -> void:
-	if _board == null:
-		return
-	_board.set_power(float(_key_rate), float(_ideal), _all_out, _bar_color())
+	_panel.power = float(_key_rate)
+	_panel.target = float(_ideal)
+	_panel.all_out = _all_out
+	_panel.bar_color = _bar_color()
 
 
 func _bar_color() -> Color:
@@ -529,9 +615,9 @@ func _summon_suit() -> void:
 	_cog = StreetCog.new()
 	add_child(_cog)
 	var timing: Dictionary = {
-		"a": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}},
-		"b": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}},
-		"c": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}},
+		"a": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}, "flail": {"fps": 24.0}, "neutral": {"fps": 24.0}},
+		"b": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}, "flail": {"fps": 24.0}, "neutral": {"fps": 24.0}},
+		"c": {"tug-o-war": {"fps": 24.0}, "slip-forward": {"fps": 24.0}, "flail": {"fps": 24.0}, "neutral": {"fps": 24.0}},
 	}
 	_cog.present(_suit_row(code), timing)
 	_cog.set_process(false)
@@ -610,6 +696,12 @@ func _deal_sides() -> void:
 		order.clear()
 		for item in mixed:
 			order.append(int(item))
+	# The tallest toon stands at the far end of the rope, except when it is one against one.
+	if _vs_cog:
+		_by_height(order, 0, count, true)
+	elif count > 2:
+		_by_height(order, 0, 2, true)
+		_by_height(order, 2, count, false)
 	var slots := _slot_list(count)
 	_spots.clear()
 	_sides.clear()
@@ -626,12 +718,31 @@ func _deal_sides() -> void:
 	for side in _sides:
 		if side == 0:
 			lefts += 1
-	var rights := count - lefts
 	_advantage = 1.0
-	if not _vs_cog and count == 3 and ((_my_side == 0 and lefts == 1) or (_my_side == 1 and rights == 1)):
-		_advantage = 2.0
-	var suit_slot := 6 if _vs_cog and count >= 4 else 7
-	_cog_spot = Vector3(_dock_x(suit_slot), 18.0, 0.1)
+	if not _vs_cog and count == 3:
+		_loner = _sides.find(0 if lefts == 1 else 1)
+		if _loner == clampi(party_index(), 0, count - 1):
+			_advantage = 2.0
+	_cog_spot = Vector3(_dock_x(7), 18.0, 0.1)
+	_cog_oops = shared_int(10) < 3
+
+
+func _by_height(order: Array[int], from: int, to: int, tall_first: bool) -> void:
+	for low in range(from, to):
+		for high in range(low + 1, to):
+			var gap := _height_of(order[high]) - _height_of(order[low])
+			if gap > 0.0 if tall_first else gap < 0.0:
+				var kept := order[low]
+				order[low] = order[high]
+				order[high] = kept
+
+
+## Read from the rider list, so every screen gets the same order.
+func _height_of(index: int) -> float:
+	if index >= _RIDE.riders.size():
+		return 0.0
+	var look: Variant = (_RIDE.riders[index] as Dictionary).get("style", {})
+	return ToonStyle.from_dict(look).avatar_height() if look is Dictionary and (look as Dictionary).has("head") else 0.0
 
 
 func _slot_list(count: int) -> PackedInt32Array:
@@ -698,17 +809,19 @@ func _style_for(index: int) -> ToonStyle:
 
 
 func _won() -> bool:
+	return _side_won(_my_side)
+
+
+func _side_won(side: int) -> bool:
 	if _fall_who == 1:
 		return true
 	if _fall_who == 2:
-		return _my_side == 1
+		return side == 1
 	if _fall_who == 3:
-		return _my_side == 0
+		return side == 0
 	if _vs_cog:
 		return -_left_offset > _suit_offset
-	var mine := -_left_offset if _my_side == 0 else _right_offset
-	var other := _right_offset if _my_side == 0 else -_left_offset
-	return mine > other
+	return (-_left_offset > _right_offset) == (side == 0)
 
 
 func _dock_x(slot: int) -> float:
@@ -754,23 +867,17 @@ func _look_point(x: float, y: float, z: float, heading_deg: float, pitch_deg: fl
 	return _panda(x + -sin(heading) * level * 40.0, y + cos(heading) * level * 40.0, z + sin(pitch) * 40.0)
 
 
-func _make_banner() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 30
-	add_child(layer)
-	_banner = Label.new()
-	_banner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_banner)
-	ToonGui.style_sign(_banner, Color(0.95, 0.95, 0.2), 72, Color(0, 0, 0, 1), 6)
-	_banner.text = ""
+func _make_panel() -> void:
+	_hud.visible = false
+	_panel = _PANEL.new()
+	_panel.visible = false
+	_hud.get_parent().add_child(_panel)
+	_hud.get_parent().move_child(_panel, 0)
 
 
-func _say(text: String) -> void:
-	if _banner != null:
-		_banner.text = text
+func _say(text: String, scale_by := 0.2) -> void:
+	_panel.words = text
+	_panel.words_scale = scale_by
 
 
 func _make_rope(stage: Node3D) -> void:

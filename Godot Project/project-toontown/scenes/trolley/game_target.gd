@@ -2,7 +2,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 
 ## Toon Slingshot. Pound left and right to build power, pause to launch, then
 ## hold down for the umbrella and steer onto a colored target. The best landing
-## is kept across the three rounds.
+## is kept across the three rounds. A round ends when every toon has landed.
 
 const _RED := Color(1.0, 0.0, 0.0, 0.5)
 const _GREEN := Color(0.0, 1.0, 0.0, 0.5)
@@ -21,6 +21,15 @@ const _AIR := 0.1
 const _CHUTE := 0.11
 const _STEER := 15.0
 const _TRAMP_Z := 3.6
+## Two toons in the air push apart at this distance.
+const _BUMP := 3.0
+## Seconds everyone spends looking at the scores.
+const _SCORE_TIME := 5.0
+const _ROUNDS := 3
+const _PANEL := preload("res://scenes/trolley/sling_panel.gd")
+
+## The targets are already worth more in the harder playgrounds, so the ride multiplies nothing.
+var flat_score := true
 
 var _counts: Array[int] = [8, 4, 2, 0]
 var _values: Array[int] = [10, 16, 21, 28]
@@ -37,7 +46,10 @@ var _y := 0.0
 var _z := 1.0
 var _home_x := 10.0
 var _power := 10.0
+## What the bar shows and what launches. It only moves on a key press, though _power leaks away.
+var _bar_power := 10.0
 var _stretch := 10.0
+var _stretch_x := 0.0
 var _aim_x := 0.0
 var _speed := 0.0
 var _side := 0.0
@@ -58,27 +70,40 @@ var _round := 1
 var _score_left := 0.0
 var _rubber: AudioStreamPlayer
 var _flutter: AudioStreamPlayer
-var _open: Node3D
-var _closed: Node3D
-var _chute: Node3D
+## An umbrella for each toon, by peer: node, open and closed.
+var _umbrellas: Dictionary = {}
+var _chute_basis := Basis.IDENTITY
 var _sling: Node3D
 var _band: MeshInstance3D
-var _help: Label
-var _count: Label
-var _bar: ColorRect
-var _bar_back: ColorRect
+var _panel: _PANEL
+## The blue of the sky, a lid over the desert.
+var _sky_cards: Array[Node3D] = []
 var _seated := false
-var _chute_basis := Basis.IDENTITY
-var _chute_ready := false
+var _me := 0
+var _reported := false
+## The last round each rider has finished looking at.
+var _done: Dictionary = {}
+# Who landed on a target, round by round.
+var _hits: Dictionary[int, Array] = {}
 
 
 func _init() -> void:
 	title = "Toon Slingshot"
-	instructions = "Land on targets to score points"
-	duration = 180.0
+	instructions = "Land on targets to score points. Hit a target in every round for a Perfect bonus!"
+	if party_size() > 1:
+		instructions += " If everyone hits one in the same round, the whole group gets a bonus!"
+
+
+## There is no clock here. A round waits for its toons, and each toon has its own countdown.
+func begin() -> void:
+	super.begin()
+	_hold_clock = true
+	_clock_face.visible = false
+	_clock_num.visible = false
 
 
 func _build() -> void:
+	_me = ToonNet.peer_id()
 	_pattern()
 	_desert()
 	_lay_targets()
@@ -95,41 +120,93 @@ func _build() -> void:
 	band_mat.vertex_color_use_as_albedo = true
 	_band.material_override = band_mat
 	add_child(_band)
-	_chute = _spawn("res://assets/minigames/umbrella.glb", _x, 0.0, 1.0)
-	if _chute != null:
-		_open = _chute.find_child("open_umbrella", true, false) as Node3D
-		_closed = _chute.find_child("closed_umbrella", true, false) as Node3D
-		_show_chute(false)
+	# The others are placed first, so this game can lay them flat in the air afterward.
+	_remotes.process_priority = -1
+	_show_chute(_me, _toon, false)
 	_camera.fov = 80.0
 	_camera.far = 700.0
 	_sky()
 	_rubber = _loop_sfx("target_stretching_aim_loop", 0.05)
 	_loop_sfx("target_wind_fly_loop", 0.12)
-	_make_hud()
+	_panel = _PANEL.new()
+	_hud.visible = false
+	_hud.get_parent().add_child(_panel)
+	for index in party_size():
+		_panel.rows.append({"name": party_name(index), "points": 0, "mine": party_peer(index) == _me})
+	if party_size() == 1 and ToonRoster.selected_style() != null:
+		_panel.rows[0]["name"] = ToonRoster.selected_style().display_name()
 	_enter_pound()
-	show_board("slingshot")
 
 
 func _play(delta: float) -> void:
+	_show_others()
 	var phase := _phase
-	if phase == "pound":
-		_pound(delta)
-	elif phase == "score":
+	if phase == "score":
 		_score_left -= delta
 		_watch()
-		_place_help()
 		if _score_left <= 0.0:
-			if _round >= 3:
-				_end()
-			else:
-				_round += 1
-				_enter_pound()
+			_finish_round()
 		return
+	if phase == "pound":
+		_pound(delta)
 	else:
 		_fly(delta, phase)
 	_put_toon()
 	_watch()
-	_place_help()
+
+
+## The next round starts for everyone together, once the last toon is down and has seen its score.
+func _finish_round() -> void:
+	if not _reported:
+		_reported = true
+		tell(["done", _round])
+	for peer in riders_left():
+		if int(_done.get(peer, 0)) < _round:
+			return
+	if _round >= _ROUNDS:
+		payout = maxf(1.0, float(score))
+		_end()
+		return
+	_round += 1
+	_enter_pound()
+
+
+func _heard(peer: int, note: Array) -> void:
+	if String(note[0]) == "done":
+		_done[peer] = int(note[1])
+		return
+	if bool(note[2]):
+		_count_hit(peer, int(note[3]))
+	for index in party_size():
+		if party_peer(index) == peer:
+			_panel.rows[index]["points"] = int(note[1])
+
+
+## A target in all three rounds is a perfect game. Everyone on a target in one round is a
+## group bonus.
+func _count_hit(peer: int, round_number: int) -> void:
+	var made: Array = _hits.get_or_add(peer, [])
+	if not made.has(round_number):
+		made.append(round_number)
+	if made.size() >= _ROUNDS and not _flawless.has(peer):
+		_flawless.append(peer)
+	for other in riders_left():
+		if not (_hits.get(other, []) as Array).has(round_number):
+			return
+	_helped = riders_left()
+
+
+## Flying and holding an umbrella are not walk speeds, so the other toons are posed here.
+func _show_others() -> void:
+	for index in party_size():
+		var peer := party_peer(index)
+		var actor := _remotes.actor_for(peer) if peer != _me else null
+		if actor == null or not actor.visible:
+			continue
+		var clip := actor.remote_anim()
+		_show_chute(peer, actor, clip == "jump")
+		if clip == "" and actor.position.y > 1.5:
+			actor.set_swimming(true)
 
 
 func _pattern() -> void:
@@ -194,12 +271,14 @@ func _place_tile(path: String, x: float, y: float, row: int, column: int) -> voi
 	var sky := _named(tile, "blue_sky_layer1")
 	if sky != null:
 		sky.position = Vector3(0.0, 0.0, 76.0)
-		_both_sides(sky)
+		_both_sides(sky, 0)
+		_sky_cards.append(sky)
 	var cloud := _named(tile, "cloud_layer_alpha")
 	if cloud != null:
 		cloud.position = Vector3(0.0, 0.0, 63.0)
 		cloud.basis = _sling_hpr(0.0, 0.0, 180.0)
-		_both_sides(cloud)
+		# Clouds go over the targets, for a toon looking down through them.
+		_both_sides(cloud, 1)
 		var low := cloud.duplicate() as Node3D
 		cloud.get_parent().add_child(low)
 		low.position = Vector3(0.0, 0.0, 50.0)
@@ -246,7 +325,7 @@ func _hide_named(root: Node, node_name: String) -> void:
 		node.visible = false
 
 
-func _both_sides(node: Node3D) -> void:
+func _both_sides(node: Node3D, order: int) -> void:
 	if not node is MeshInstance3D:
 		return
 	var mesh_node := node as MeshInstance3D
@@ -255,6 +334,7 @@ func _both_sides(node: Node3D) -> void:
 		return
 	var paint := source.duplicate() as StandardMaterial3D
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.render_priority = order
 	mesh_node.material_override = paint
 
 
@@ -322,7 +402,8 @@ func _lay_targets() -> void:
 
 
 func _find_spot(fill: float, placed: Array[Dictionary], bias: float) -> Vector2:
-	for _try in 40:
+	# The original keeps looking until it finds room. The limit only stops an endless search.
+	for _try in 2000:
 		var x := shared_float(0.0, 1.0) * (_FIELD_W * 0.6) - _FIELD_W * 0.3
 		var y := (shared_float(0.0, 1.0) * 0.6 + 0.4 * bias) * _FIELD_L
 		if _clear(x, y, fill, placed):
@@ -359,15 +440,11 @@ func _disc(x: float, y: float, radius: float, color: Color, height: float) -> vo
 func _pound(delta: float) -> void:
 	var left := Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT)
 	var right := Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT)
-	if not right:
-		_can_right = true
-	elif _can_right:
-		_can_right = false
-		_boost()
-	if not left:
-		_can_left = true
-	elif _can_left:
-		_can_left = false
+	# Both keys in one frame count as one pound.
+	var pounded := (right and _can_right) or (left and _can_left)
+	_can_right = not right
+	_can_left = not left
+	if pounded:
 		_boost()
 	var slide := 0.0
 	if left:
@@ -395,16 +472,17 @@ func _pound(delta: float) -> void:
 		_launch()
 		return
 	_stretch = lerpf(_stretch, _power, 0.1)
-	_x = _home_x - _aim_x
+	_stretch_x = lerpf(_stretch_x, _aim_x, 0.1)
+	# The band is pulled one way and throws the other.
+	_x = _home_x + _stretch_x
 	_y = -_stretch * 0.12
-	_paint_power()
+	_panel.power = _bar_power
+	_panel.seconds = maxi(_clock, 0)
 	if _rubber != null:
 		_rubber.volume_db = linear_to_db(maxf(clampf(_power / 140.0, 0.02, 0.7), 0.001))
 	if not _seated and _toon != null and _toon.gesture_finished():
 		_toon.play_gesture("sit", 1.0, true)
 		_seated = true
-	_help.text = "Pound left and right arrows for power, stop to launch"
-	_count.text = "Forced launch in %d seconds" % maxi(_clock, 0)
 
 
 func _boost() -> void:
@@ -415,15 +493,13 @@ func _boost() -> void:
 		return
 	var gap := maxf(absf(now - _pressed_at), 0.01)
 	_power += 0.6 / gap + 5.0
+	_bar_power = _power
 	_pressed_at = now
 	_sfx("target_stretching_aim_loop", 0.35)
 
 
 func _launch() -> void:
-	if _power > 120.0:
-		_power = 120.0
-	if _power < 40.0:
-		_power = 40.0
+	_power = clampf(_bar_power, 40.0, 120.0)
 	_phase = "fly"
 	_speed = _power
 	_side = -_aim_x * 7.0
@@ -435,16 +511,13 @@ func _launch() -> void:
 	_drift_y = 0.0
 	_bounces = 0
 	_butt = false
-	_show_chute(false)
-	if _bar_back != null:
-		_bar_back.visible = false
-		_bar.visible = false
-		_count.visible = false
+	_show_chute(_me, _toon, false)
+	_panel.pounding = false
 	if _rubber != null:
 		_rubber.stop()
 	_toon.set_swimming(true)
 	_sfx("target_launch")
-	_help.text = "Press down to open umbrella"
+	_panel.help = "Press down to open umbrella"
 
 
 func _fly(delta: float, phase: String) -> void:
@@ -461,8 +534,9 @@ func _fly(delta: float, phase: String) -> void:
 			_y = 15.0
 	_on_tramp = _tramp_here()
 	var lift_mult := 0.0
-	if phase == "fly":
+	if phase == "fly" or phase == "fall":
 		_x += _side * delta
+	if phase == "fly":
 		if _stick().y < -0.5:
 			_enter_fall()
 	elif phase == "fall":
@@ -477,7 +551,10 @@ func _fly(delta: float, phase: String) -> void:
 	elif phase == "bounce":
 		_x += _drift_x * delta
 		_y += _drift_y * delta
-	_x = clampf(_x, -_MAX_X, _MAX_X)
+	_bump_toons()
+	if absf(_x) >= _MAX_X:
+		_x = clampf(_x, -_MAX_X, _MAX_X)
+		_side = 0.0
 	var lift := (_speed - _STALL) / _STALL * lift_mult
 	if lift < 0.0:
 		lift = 0.0
@@ -488,6 +565,24 @@ func _fly(delta: float, phase: String) -> void:
 		_bounce_tramp()
 	elif _z < 0.1:
 		_bounce_ground(phase)
+
+
+func _bump_toons() -> void:
+	for index in party_size():
+		var peer := party_peer(index)
+		var actor := _remotes.actor_for(peer) if peer != _me else null
+		if actor == null or not actor.visible:
+			continue
+		var gap := Vector3(_x, _y, _z) - _from_panda(actor.position)
+		var short := _BUMP - gap.length()
+		if short > 0.0 and gap.length() > 0.001:
+			gap = gap.normalized() * short
+			_x += gap.x
+			_y += gap.y
+
+
+func _from_panda(point: Vector3) -> Vector3:
+	return Vector3(point.x, -point.z, point.y)
 
 
 func _bounce_tramp() -> void:
@@ -545,7 +640,10 @@ func _tramp_here() -> bool:
 func _enter_pound() -> void:
 	_phase = "pound"
 	_power = 10.0
+	_bar_power = 10.0
 	_stretch = 10.0
+	_stretch_x = 0.0
+	_reported = false
 	_aim_x = 0.0
 	_speed = 0.0
 	_side = 0.0
@@ -565,19 +663,18 @@ func _enter_pound() -> void:
 	_bounces = 0
 	_butt = false
 	_seated = false
-	_show_chute(false)
+	_show_chute(_me, _toon, false)
 	if _toon != null:
 		_toon.set_swimming(false)
 		_toon.play_gesture("sit-start", 1.0, false)
 	if _rubber != null and not _rubber.playing:
 		_rubber.play()
-	if _bar_back != null:
-		_bar_back.visible = true
-		_bar.visible = true
-		_count.visible = true
-	if _board != null:
-		_board.visible = false
-	_paint_power()
+	_panel.scoring = false
+	_panel.round_number = _round
+	_panel.pounding = true
+	_panel.power = _bar_power
+	_panel.seconds = _clock
+	_panel.help = "Pound left and right arrows for power, stop to launch"
 
 
 func _enter_fall() -> void:
@@ -585,20 +682,20 @@ func _enter_fall() -> void:
 		return
 	_phase = "fall"
 	_speed *= 0.5
-	_show_chute(true)
+	_show_chute(_me, _toon, true)
 	_toon.set_swimming(false)
 	_toon.play_gesture("jump", 1.0, true)
 	_flutter = _loop_sfx("target_wind_float_clothloop", 0.45)
 	_sfx("target_chute")
-	_help.text = "Use the arrow keys to land on target"
+	_panel.help = "Use the arrow keys to land on target"
 
 
 func _enter_bounce() -> void:
 	_phase = "bounce"
-	_show_chute(false)
+	_show_chute(_me, _toon, false)
 	if _flutter != null:
 		_flutter.stop()
-	_help.text = " Bouncing can knock you off target"
+	_panel.help = "Bouncing can knock you off target"
 
 
 func _enter_score() -> void:
@@ -606,15 +703,15 @@ func _enter_score() -> void:
 		return
 	_phase = "score"
 	_vz = 0.0
-	_show_chute(false)
+	_show_chute(_me, _toon, false)
 	if _flutter != null:
 		_flutter.stop()
 	_toon.set_swimming(false)
 	var landed := _best_landing()
 	if landed > score:
 		score = landed
-	if _board != null:
-		_board.show_round(_round, score, true)
+	tell(["score", score, landed > 1, _round])
+	_panel.scoring = true
 	if landed <= 1:
 		_toon.play_gesture("sad-neutral", 1.0, true)
 		_sfx("target_Lose", 0.8)
@@ -622,8 +719,8 @@ func _enter_score() -> void:
 		_toon.play_gesture("victory", 1.0, true)
 		_sfx("target_happydance", 0.8)
 	_mark(landed)
-	_score_left = 4.0
-	_help.text = ""
+	_score_left = _SCORE_TIME
+	_panel.help = ""
 
 
 func _best_landing() -> int:
@@ -650,32 +747,35 @@ func _mark(landed: int) -> void:
 			return
 
 
-func _show_chute(open: bool) -> void:
-	if _chute == null or _toon == null:
+func _show_chute(peer: int, actor: ToonActor, open: bool) -> void:
+	if not _umbrellas.has(peer):
+		_umbrellas[peer] = _make_umbrella()
+	var umbrella: Dictionary = _umbrellas[peer]
+	# It goes with the toon when a rider leaves.
+	if not is_instance_valid(umbrella["node"]):
 		return
-	_chute.visible = true
-	if not _chute_ready:
-		_chute_basis = _chute.basis
-		_chute_ready = true
-		if _open != null:
-			_open.position = Vector3(0.1, 0.2, -0.1)
-			_open.basis = _sling_hpr(-90.0, 0.0, 15.0)
-		if _closed != null:
-			_closed.basis = _sling_hpr(0.0, 100.0, 35.0)
-	if _open != null:
-		_open.visible = open
-	if _closed != null:
-		_closed.visible = not open
-	var hand := _toon.find_child("def_joint_right_hold", true, false) as Node3D
-	if hand != null and _chute.get_parent() != hand:
-		_chute.reparent(hand)
-	_chute.position = Vector3.ZERO
-	if open:
-		_chute.basis = _chute_basis * _sling_hpr(0.0, 180.0, -25.0)
-		_chute.scale = Vector3.ONE * 1.5
-	else:
-		_chute.basis = _chute_basis
-		_chute.scale = Vector3.ONE
+	var node := umbrella["node"] as Node3D
+	(umbrella["open"] as Node3D).visible = open
+	(umbrella["closed"] as Node3D).visible = not open
+	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
+	if hand != null and node.get_parent() != hand:
+		node.reparent(hand)
+	node.position = Vector3.ZERO
+	node.basis = _chute_basis * _sling_hpr(0.0, 180.0, -25.0) if open else _chute_basis
+	node.scale = Vector3.ONE * (1.5 if open else 1.0)
+
+
+func _make_umbrella() -> Dictionary:
+	var node := _spawn("res://assets/minigames/umbrella.glb", 0.0, 0.0, 1.0)
+	if node == null:
+		return {"node": null}
+	_chute_basis = node.basis
+	var open := node.find_child("open_umbrella", true, false) as Node3D
+	var closed := node.find_child("closed_umbrella", true, false) as Node3D
+	open.position = Vector3(0.1, 0.2, -0.1)
+	open.basis = _sling_hpr(-90.0, 0.0, 15.0)
+	closed.basis = _sling_hpr(0.0, 100.0, 35.0)
+	return {"node": node, "open": open, "closed": closed}
 
 
 func _put_toon() -> void:
@@ -685,6 +785,9 @@ func _put_toon() -> void:
 
 
 func _watch() -> void:
+	# A strong launch goes over the top. From up there the sky would hide every target.
+	for card in _sky_cards:
+		card.visible = _camera.position.y < card.global_position.y
 	if _phase == "pound":
 		_aim_cam(_home_x, 0.0, 1.0, 25.0, 7.0, -15.0, 0.0)
 	elif _phase == "fly":
@@ -744,53 +847,6 @@ func _ribbon(mesh: ImmediateMesh, post: Vector3, held: Vector3, thick: float, ti
 	mesh.surface_add_vertex(post_top)
 	mesh.surface_add_vertex(held_top)
 	mesh.surface_add_vertex(held_bottom)
-
-
-func _paint_power() -> void:
-	if _bar == null or _bar_back == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	var width := view.x * 0.46
-	var height := view.y * 0.07
-	var origin := Vector2((view.x - width) * 0.5, view.y * 0.78)
-	_bar_back.position = origin
-	_bar_back.size = Vector2(width, height)
-	var fill := clampf(_power / 100.0, 0.0, 1.0) * (width - 10.0)
-	_bar.position = origin + Vector2(5.0, 5.0)
-	_bar.size = Vector2(fill, height - 10.0)
-	_count.position = origin
-	_count.size = Vector2(width, height)
-
-
-func _make_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 25
-	add_child(layer)
-	_bar_back = ColorRect.new()
-	_bar_back.color = Color(0.5, 0.5, 0.5, 0.55)
-	layer.add_child(_bar_back)
-	_bar = ColorRect.new()
-	_bar.color = Color(1.0, 0.0, 0.0, 1.0)
-	layer.add_child(_bar)
-	_count = Label.new()
-	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_count.add_theme_font_size_override("font_size", 22)
-	_count.add_theme_color_override("font_color", Color(1, 1, 1))
-	layer.add_child(_count)
-	_help = Label.new()
-	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help.add_theme_font_size_override("font_size", 26)
-	_help.add_theme_color_override("font_color", Color(1, 1, 1))
-	layer.add_child(_help)
-	_help.position = Vector2(0.0, 0.0)
-	_help.size = Vector2(1600.0, 40.0)
-
-
-func _place_help() -> void:
-	var view := get_viewport().get_visible_rect().size
-	_help.position = Vector2(0.0, view.y * 0.70)
-	_help.size = Vector2(view.x, 36.0)
 
 
 func _sky() -> void:

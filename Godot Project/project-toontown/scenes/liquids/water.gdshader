@@ -23,6 +23,10 @@ uniform float body = 0.47;
 uniform float bubbles = 0.0;
 // 1 for a pond that is only painted on the ground. Its UV says how far in the shore is.
 uniform float painted = 0.0;
+// For a place that moves past the camera, like the Ring Game: how far it has come.
+uniform vec2 drift_by = vec2(0.0);
+// How much foam gathers at the edges. A stream an inch deep would be all foam.
+uniform float surf = 1.0;
 // What floats on it: a row of the charms picture, or less than 0 for nothing.
 uniform sampler2D charms : source_color, filter_linear_mipmap, repeat_disable;
 uniform float charm_row = -1.0;
@@ -34,6 +38,7 @@ uniform float charm_paint = 0.0;
 // 1 rolling whitecaps, 2 lines of music, 3 broken ice, 4 a night sky.
 uniform int pattern = 0;
 varying vec3 spot;
+varying vec2 afloat;
 
 float chance(vec2 p) {
 	p = fract(p * vec2(0.1031, 0.1137));
@@ -43,11 +48,12 @@ float chance(vec2 p) {
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	afloat = spot.xz + drift_by;
 }
 
 void fragment() {
 	float t = TIME * speed;
-	vec2 at = spot.xz / span;
+	vec2 at = afloat / span;
 	float cloud = texture(ripples, at * 0.37 + vec2(t * 0.006, -t * 0.004)).g;
 	vec2 bend = vec2(cloud - 0.5, 0.5 - cloud) * 0.22;
 	float web = texture(ripples, at + bend + vec2(t * 0.012, t * 0.008)).r;
@@ -149,6 +155,7 @@ void fragment() {
 	float wash = 0.55 + 0.25 * sin(t * 0.9 + cloud * 7.0);
 	float foam = 1.0 - smoothstep(0.16, 0.26, down - rough * 0.35);
 	foam = max(foam, 0.28 * (1.0 - smoothstep(0.05, 0.13, abs(down - wash - rough * 0.5))));
+	foam *= surf;
 	color = mix(color, glow, foam * 0.75);
 
 	// From under the water the surface is a bright, rippling ceiling.
