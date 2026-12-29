@@ -1347,6 +1347,9 @@ func _process(delta: float) -> void:
 		elif _fight_key != "":
 			play_attack(_fight_key, _fight_time)
 		else:
+			# One that joined while you looked away was not being posed, and would stay frozen.
+			if _detail == 0:
+				_detail = _camera_detail()
 			_idle(delta)
 		return
 	if bool(get_meta("factory", false)):

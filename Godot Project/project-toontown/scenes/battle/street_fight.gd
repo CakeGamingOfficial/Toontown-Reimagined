@@ -10,6 +10,11 @@ const SUIT_SPEED := 4.8
 # A lone Cog farther than this from its place in the line has the camera to itself.
 const _WALKER_NEAR := 2.0
 const _WALKER_FAR := 7.0
+# The battle camera was made for a 4 by 3 screen, and a wider one only cuts off more of the top.
+const _OLD_ASPECT := 4.0 / 3.0
+# How high up on the screen a Cog's head may be, from 0 in the middle to 1 at the edge. The
+# health card and the effects under it go above that.
+const _HEAD_LINE := 0.6
 const JOIN_REACH := 20.0
 ## Movie.play runs for anyone who can see the battle. The camera track is
 ## added only when the local toon is pending or active.
@@ -2313,11 +2318,10 @@ func _place_cog_cards(rows: Array) -> void:
 			if hp <= 0:
 				continue
 			var body := cog as Node3D
-			# The shoulders, not the crown. A card centered on the head
-			# ran off the top of the battle view.
-			var lift := float(suit.get("height", 4.88)) * 0.62
+			# Right over the head. The camera leaves room for it there.
+			var lift := _head_height(cog_id)
 			var scale_y := body.global_transform.basis.get_scale().y
-			if scale_y > 0.05:
+			if scale_y > 0.05 and scale_y < 0.95:
 				lift *= scale_y
 			var point := body.global_position + Vector3(0.0, lift, 0.0)
 			var card := _cog_card(root, cog_id)
@@ -2347,7 +2351,9 @@ func _place_cog_cards(rows: Array) -> void:
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
-			card.show_cog(dept, title, hp, maximum, _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words)
+			card.show_cog(dept, title, hp, maximum, _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words, String(suit.get("name", "")))
+			# The name is on the card now, so the tag over the head makes way for it.
+			body.set_meta("carded", Engine.get_process_frames())
 			var effects := card.get_node("Effects") as _EFFECTS
 			var icons := _EFFECTS.of(suit)
 			var helped := _tasks_helped(cog_id, suit)
@@ -2365,7 +2371,7 @@ func _place_cog_cards(rows: Array) -> void:
 			card.position = screen - Vector2(card.size.x * 0.5, card.size.y + extra.y + 8.0)
 			var bounds := root.get_viewport().get_visible_rect().size
 			var margin := 8.0
-			var low := extra + Vector2(margin, margin)
+			var low := extra + Vector2(margin, margin + _COG_CARD.NAME_STRIP * card.scale.y)
 			card.position.x = clampf(card.position.x, low.x, maxf(bounds.x - card.size.x - low.x, low.x))
 			card.position.y = clampf(card.position.y, low.y, maxf(bounds.y - card.size.y - low.y, low.y))
 			seen[cog_id] = true
@@ -3882,7 +3888,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 						look = runner.global_position + ahead * 4.0 + Vector3.UP * 4.0
 						fov = 52.0
 	elif state == "input":
-		fov = 65.0
+		var view := _heads_in_view(camera, fight, pos, forward, 65.0)
+		look = view["look"]
+		fov = view["fov"]
 		var walker := _lone_walker(fight)
 		if walker != null:
 			# The low shot stays on the Cog, and rises to the usual view as it gets here.
@@ -3892,6 +3900,37 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			pos = pos.lerp(origin - forward * 10.0 + Vector3.UP * 4.0, far)
 			look = look.lerp(walker.global_position + Vector3.UP * _cog_height(int(row.get("id", 0))) * 0.6, far)
 	_place_camera(camera, pos, look, fov, delta)
+
+
+## As much from top to bottom as on a 4 by 3 screen, and turned up until the tallest Cog in the
+## line has its whole head in view.
+func _heads_in_view(camera: Camera3D, fight: Dictionary, pos: Vector3, forward: Vector3, fov: float) -> Dictionary:
+	var tall := tan(deg_to_rad(fov) * 0.5) / _OLD_ASPECT
+	var wide := fov
+	if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		var aspect := maxf(get_viewport().get_visible_rect().size.aspect(), 0.1)
+		wide = rad_to_deg(atan(maxf(tall * aspect, tan(deg_to_rad(fov) * 0.5)))) * 2.0
+		tall = tan(deg_to_rad(wide) * 0.5) / aspect
+	var ground := _vec(fight.get("origin", [])).y
+	var ahead := (_vec(fight.get("origin", [])) - pos).dot(forward)
+	var down := atan2(pos.y - ground, ahead)
+	for item: Variant in fight.get("cogs", []):
+		var suit: Dictionary = item
+		if int(suit.get("hp", 0)) <= 0:
+			continue
+		var slot := _vec(suit.get("slot", []))
+		var low := atan2(pos.y - slot.y - _head_height(int(suit.get("id", 0))), maxf((slot - pos).dot(forward), 1.0))
+		down = minf(down, low + atan(tall * _HEAD_LINE))
+	return {"look": pos + forward * ahead + Vector3.DOWN * tan(maxf(down, 0.1)) * ahead, "fov": wide}
+
+
+## The very top of a Cog, with a tall head or a hat.
+func _head_height(cog_id: int) -> float:
+	var height := _cog_height(cog_id)
+	var cog := _cog_node(cog_id)
+	if cog != null and cog.has_method("head_top"):
+		height = maxf(height, float(cog.call("head_top")))
+	return height
 
 
 ## The only Cog in the battle, while it is still on its way to the line.
