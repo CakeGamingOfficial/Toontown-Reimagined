@@ -85,6 +85,11 @@
    "scale": 1.0,
    "flags": 0
   },
+  "270": {
+   "model": "trolley_bed.glb",
+   "scale": 0.25,
+   "flags": 0
+  },
   "300": {
    "model": "Piano.glb",
    "scale": 1.0,
@@ -118,6 +123,16 @@
   "440": {
    "model": "CarmelAppleFireplace.glb",
    "scale": 1.0,
+   "flags": 0
+  },
+  "450": {
+   "model": "fireplace_coral.glb",
+   "scale": 1.0,
+   "flags": 0
+  },
+  "460": {
+   "model": "tt_m_prp_int_fireplace_coral.glb",
+   "scale": 0.5,
    "flags": 0
   },
   "470": {
@@ -197,6 +212,16 @@
   },
   "670": {
    "model": "West_cowboyLamp.glb",
+   "scale": 1.0,
+   "flags": 16
+  },
+  "680": {
+   "model": "tt_m_ara_int_candlestick.glb",
+   "scale": 1.0,
+   "flags": 16
+  },
+  "681": {
+   "model": "tt_m_ara_int_candlestickLit.glb",
    "scale": 1.0,
    "flags": 16
   },
@@ -285,6 +310,11 @@
    "scale": 1.0,
    "flags": 0
   },
+  "990": {
+   "model": "gag_fan.glb",
+   "scale": 0.5,
+   "flags": 0
+  },
   "1000": {
    "model": "rug.glb",
    "scale": 1.0,
@@ -309,6 +339,16 @@
    "model": "bugRoomLeafMat.glb",
    "scale": 1.0,
    "flags": 4
+  },
+  "1040": {
+   "model": "tt_m_ara_int_presents.glb",
+   "scale": 1.0,
+   "flags": 0
+  },
+  "1050": {
+   "model": "tt_m_ara_int_sled.glb",
+   "scale": 1.0,
+   "flags": 0
   },
   "1100": {
    "model": "cabinetRwood.glb",
@@ -415,6 +455,11 @@
    "scale": 2.0,
    "flags": 8
   },
+  "1450": {
+   "model": "tt_m_prp_int_painting_valentine.glb",
+   "scale": 1.0,
+   "flags": 8
+  },
   "1500": {
    "model": "RADIO_A.glb",
    "scale": 15.0,
@@ -474,6 +519,16 @@
    "model": "UWshellVase.glb",
    "scale": 1.0,
    "flags": 144
+  },
+  "1670": {
+   "model": "tt_m_prp_int_roseVase_valentine.glb",
+   "scale": 1.0,
+   "flags": 16
+  },
+  "1680": {
+   "model": "tt_m_prp_int_roseWatercan_valentine.glb",
+   "scale": 1.0,
+   "flags": 16
   },
   "1700": {
    "model": "popcornCart.glb",
@@ -569,6 +624,26 @@
    "model": "tt_m_ara_est_accessoryTrunkGirl.glb",
    "scale": 0.9,
    "flags": 256
+  },
+  "10000": {
+   "model": "pumpkin_short.glb",
+   "scale": 1.0,
+   "flags": 16
+  },
+  "10010": {
+   "model": "pumpkin_tall.glb",
+   "scale": 1.0,
+   "flags": 16
+  },
+  "10020": {
+   "model": "tt_m_prp_int_winter_tree.glb",
+   "scale": 0.1,
+   "flags": 0
+  },
+  "10030": {
+   "model": "tt_m_prp_int_winter_wreath.glb",
+   "scale": 1.0,
+   "flags": 8
   }
  },
  "windows": {

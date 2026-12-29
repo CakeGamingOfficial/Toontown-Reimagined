@@ -87,7 +87,7 @@ func _show_side(actor: Node3D, av: int) -> void:
 	_hide_notice()
 	_av = av
 	_actor = actor
-	_called = actor.name
+	_called = ToonActor.name_of(actor)
 	var raw: Variant = actor.get_meta("style", {})
 	var worn: Variant = actor.get_meta("accessories", {})
 	_card.show_toon(_called, ToonStyle.from_dict(raw) if raw is Dictionary else null, worn if worn is Dictionary else {}, FriendsBook.true_friend_of(av))

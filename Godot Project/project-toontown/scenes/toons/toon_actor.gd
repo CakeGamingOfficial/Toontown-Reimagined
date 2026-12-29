@@ -155,6 +155,8 @@ const _EMOTE_AUDIO := "res://assets/audio/emotes/"
 const _YES_NOD := [0.1, -30.0, 0.15, 20.0, 0.15, -20.0, 0.15, 20.0, 0.15, -20.0, 0.15, 20.0, 0.1, 0.0]
 const _NO_SHAKE := [0.1, 40.0, 0.15, -40.0, 0.15, 40.0, 0.15, -40.0, 0.15, 20.0, 0.15, -20.0, 0.1, 0.0]
 var _book_phase := ""
+## The body that is showing, to tell shorts from a skirt.
+var _built_torso := ""
 var _book_clock := 0.0
 var _book_hold := 0.0
 var _book_frame := 0.0
@@ -209,8 +211,22 @@ const _RIGHT_AD := Vector3(0.05, 0.0, 0.0)
 const _RIGHT_BC := Vector3(-0.06, 0.0, 0.0)
 
 
+## The name to show for a Toon. A node name cannot hold a period, a colon, a slash,
+## a quote or an at sign, so "Dr. Floss" would read "Dr_ Floss" from there.
+static func name_of(node: Node) -> String:
+	if node == null:
+		return "Toon"
+	if node.has_meta("called"):
+		return String(node.get_meta("called"))
+	var actor := node as ToonActor
+	if actor != null and actor._style != null and not (actor._style.first_name + actor._style.last_name).strip_edges().is_empty():
+		return actor._style.display_name()
+	return String(node.name)
+
+
 func show_style(style: ToonStyle) -> void:
 	_style = style
+	_built_torso = style.torso if style != null else ""
 	_walk_clips.clear()
 	_walk_joints.clear()
 	_walk_loaded = false
@@ -2037,7 +2053,7 @@ func _adopt_shoe(clips: Array, suffix: String) -> void:
 		if clip.get("instance") == shoe:
 			return
 	var lod := ""
-	var owner := shoe
+	var owner: Node = shoe
 	while owner != null:
 		if _lod_roots.values().has(owner) and String(owner.name).is_valid_int() and int(owner.name) != 1000:
 			lod = "_" + String(owner.name)
@@ -2669,6 +2685,19 @@ func _ghost_shader(material: Material, enabled: bool) -> void:
 
 ## Color and clothes only. The meshes and the idle clip stay where they are,
 ## so Make a Toon can change an option without dropping into the bind pose.
+## Puts on new clothes. A skirt is another body, so the Toon is built again for one.
+func change_clothes(style: ToonStyle, worn: Dictionary) -> void:
+	if style.torso == _built_torso:
+		recolor(style)
+	else:
+		var reading := _book_phase in ["open", "read"]
+		show_style(style)
+		if reading:
+			open_shticker()
+			_book_phase = "read"
+	wear_accessories(worn)
+
+
 func recolor(style: ToonStyle) -> void:
 	_style = style
 	_recolor(self)

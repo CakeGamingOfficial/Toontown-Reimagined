@@ -20,7 +20,8 @@ import export_toontown_central as exporter
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "estate" / "furniture"
-SOURCE = Path(r"G:\Toontown-Reimagined\Original Toontown Assets\Source Code\toontown\catalog\CatalogFurnitureItem.py")
+ORIGINAL = ROOT.parents[1] / "Original Toontown Assets"
+SOURCE = ORIGINAL / "Source Code" / "toontown" / "catalog" / "CatalogFurnitureItem.py"
 ISSUE = ROOT / "assets" / "catalog" / "issue.json"
 RESOURCES = Path(r"C:\Users\fukuy\Downloads\resources-master\TTO Resource files")
 
@@ -55,7 +56,7 @@ FLAGS = {
 def catalog_ids(kind: str) -> set[int]:
     issue = json.loads(ISSUE.read_text(encoding="utf-8"))
     found: set[int] = set()
-    for week in issue["weeks"]:
+    for week in issue["weeks"] + [month["items"] for month in issue["months"]]:
         for item in week:
             if item.get("kind") == kind:
                 found.add(int(item["id"]))
@@ -64,6 +65,7 @@ def catalog_ids(kind: str) -> set[int]:
 
 def furniture_rows() -> dict[int, dict]:
     text = SOURCE.read_text(encoding="utf-8")
+    text = text[: text.index("class CatalogFurnitureItem")]
     marks = list(re.finditer(r"(\d+):\s*\(\s*'([^']+)'", text))
     wanted = catalog_ids("furniture")
     rows: dict[int, dict] = {}
@@ -131,7 +133,7 @@ def export_model(relative: str, filename: str, done: set[str]) -> None:
 def main() -> int:
     loadPrcFileData("", "window-type none")
     loadPrcFileData("", "audio-library-name null")
-    idle.ASSETS = Filename.from_os_specific(r"G:\Toontown-Reimagined\Original Toontown Assets\Game Assets")
+    idle.ASSETS = Filename.from_os_specific(str(ORIGINAL / "Game Assets"))
     getModelPath().prependDirectory(idle.ASSETS)
     OUT.mkdir(parents=True, exist_ok=True)
     rows = furniture_rows()

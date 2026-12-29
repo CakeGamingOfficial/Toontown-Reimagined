@@ -760,9 +760,9 @@ static func _dept_row(raw: Variant) -> Array:
 	return out
 
 
-static func _read_disk() -> Dictionary:
+static func _read_disk(av_id: int = 0) -> Dictionary:
 	_ensure_book()
-	var owner := ToonRoster.avatar_id()
+	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
 	if owner <= 0:
 		return {}
 	var row: Variant = _book.get(str(owner), {})
@@ -771,9 +771,9 @@ static func _read_disk() -> Dictionary:
 	return {}
 
 
-static func _write_disk(record: Dictionary) -> void:
+static func _write_disk(record: Dictionary, av_id: int = 0) -> void:
 	_ensure_book()
-	var owner := ToonRoster.avatar_id()
+	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
 	if owner <= 0:
 		return
 	_book[str(owner)] = record.duplicate(true)
@@ -832,8 +832,9 @@ static func reset_slot(index: int) -> void:
 
 
 ## ~max. PartsPerSuitBitmasks, the last suit in each department, and MaxCogSuitLevel.
-static func max_suits() -> void:
-	var record := _read_disk()
+## Without an avatar id it is the Toon being played.
+static func max_suits(av_id: int = 0) -> void:
+	var record := _read_disk(av_id)
 	var parts: Array = []
 	for mask in _MASKS:
 		parts.append(int(mask))
@@ -842,7 +843,7 @@ static func max_suits() -> void:
 	record["levels"] = [49, 49, 49, 49, 49]
 	if not record.has("merits"):
 		record["merits"] = [0, 0, 0, 0, 0]
-	_write_disk(record)
+	_write_disk(record, av_id)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null:
 		var page := tree.root.find_child("CogDisguise", true, false)

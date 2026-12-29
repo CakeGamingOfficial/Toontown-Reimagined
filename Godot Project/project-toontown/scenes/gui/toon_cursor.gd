@@ -9,7 +9,7 @@ const _HOTSPOT := Vector2(1, 2)
 
 
 const _PANELS: PackedStringArray = [
-	"BankGui", "Catalog", "Wardrobe", "FishSell", "TicketShop", "PetShop",
+	"BankGui", "Catalog", "Wardrobe", "FishSell", "TicketShop", "PetShop", "DoodleTrainer",
 	"TrackChoice", "QuestChoice", "VaultChoice", "TunnelCard", "GagShop",
 	"JellybeanJar", "Doodle", "MailboxScreen", "Decorating",
 ]

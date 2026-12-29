@@ -453,7 +453,7 @@ func _toon_name() -> String:
 	var body := _toon_body()
 	if body == null or String(body.name) == "":
 		return "Toon"
-	return String(body.name)
+	return ToonActor.name_of(body)
 
 
 func _toon_body() -> Node3D:

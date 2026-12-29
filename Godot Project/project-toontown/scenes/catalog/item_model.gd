@@ -6,6 +6,7 @@ const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _BODY := preload("res://scenes/toons/toon_body.gdshader")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
+const _STATUE := preload("res://scenes/estate/garden_statue.gd")
 const _SHOE_LEGS := "res://assets/toons/parts/legs_s.glb"
 const _SHORTS := "res://assets/toons/parts/torso_ms.glb"
 const _SKIRT := "res://assets/toons/parts/torso_md.glb"
@@ -29,6 +30,9 @@ static func kind_name(kind: String) -> String:
 static func title(item: Dictionary) -> String:
 	var kind := String(item.get("kind", ""))
 	var words := String(item.get("name", ""))
+	# A name from the Developer page.
+	if String(item.get("label", "")) != "":
+		return String(item["label"])
 	if kind == "accessory":
 		words = String(record(item).get("name", ""))
 	return words if words != "" else kind_name(kind)
@@ -44,12 +48,17 @@ static func record(item: Dictionary) -> Dictionary:
 
 
 static func has_model(item: Dictionary) -> bool:
+	if String(item.get("kind", "")) == "garden":
+		return _STATUE.known(int(item.get("id", -1)))
 	return String(item.get("kind", "")) in ["clothing", "accessory", "furniture", "window", "house"]
 
 
 ## One name for each different model.
 static func key(item: Dictionary) -> String:
-	return "%s/%d/%d/%s" % [String(item.get("kind", "")), int(item.get("id", -1)), int(item.get("color", 0)), String(item.get("map", ""))]
+	var called := "%s/%d/%d/%s" % [String(item.get("kind", "")), int(item.get("id", -1)), int(item.get("color", 0)), String(item.get("map", ""))]
+	if String(item.get("kind", "")) == "clothing" and String(item.get("map", "")) == "":
+		called += "/%s/%d/%s" % [String(item.get("piece", "")), int(item.get("tex", 0)), bool(item.get("skirt", false))]
+	return called
 
 
 ## Where the picture is taken from.
@@ -74,6 +83,8 @@ static func make(item: Dictionary) -> Node3D:
 			return _clothes(item)
 		"accessory":
 			return _accessory(record(item))
+		"garden":
+			return _STATUE.make(int(item.get("id", -1)), 0, false)
 		"house":
 			return _HOUSE.picture(int(item.get("id", 0)), ToonRoster.selected_index())
 		"furniture", "window":

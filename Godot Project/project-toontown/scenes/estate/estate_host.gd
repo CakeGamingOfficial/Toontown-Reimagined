@@ -1,6 +1,7 @@
 extends Node
 
-## Keeps the owner's card up while they are home, in the yard or the house.
+## Keeps the owner's card up while they are home, in the yard or a house. It
+## tells guests about all six Toons who live here.
 ## Guests see changes within a moment of the owner making them. Leaving takes
 ## the card down, and the guests are sent back to the playground.
 
@@ -8,6 +9,8 @@ const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _GARDEN := preload("res://scenes/estate/garden.gd")
+const _CANNON := preload("res://scenes/estate/estate_cannon.gd")
+const _FAMILY := preload("res://scenes/estate/estate_family.gd")
 const _LOOK := 0.5
 
 var _wait := 0.0
@@ -60,15 +63,42 @@ func _card() -> Dictionary:
 		"name": style.display_name() if style != null else "Toon",
 		"slot": slot,
 		"tokens": tokens,
-		"layout": _LAYOUT.shared(),
+		"layout": _LAYOUT.shared(ToonRoster.avatar_id()),
 		"plots": _GARDEN.plots(slot).duplicate(true),
 		"mail": _CLOSET.mail_count() > 0,
-		"cannons": _CLOSET.cannon_rental_active(),
+		"cannons": _CANNON.rented(),
+		"pinball": _CANNON.high_score(),
 		"house": _CLOSET.house(),
+		"family": _family(slot),
 	}
 
 
-## A guest may water. Nothing else in the garden is theirs to touch.
+## The player's other Toons. The one who is home is on the card itself.
+func _family(home: int) -> Array:
+	var rows: Array = []
+	for seat in _VISIT.SEATS:
+		var av := _VISIT.av_in(seat)
+		if seat == home or av <= 0:
+			rows.append({})
+			continue
+		rows.append({
+			"av": av,
+			"name": _VISIT.name_in(seat),
+			"look": _FAMILY.look_of(seat),
+			"worn": _CLOSET.accessories_of(av),
+			"tokens": Array(_CLOSET.tokens_of(av)),
+			"layout": _LAYOUT.shared(av),
+			"plots": _GARDEN.plots(seat).duplicate(true),
+			"mail": _VISIT.mail_in(seat),
+			"house": _CLOSET.house_of(av),
+		})
+	return rows
+
+
+## A guest may water any of the gardens and set the cannons' high score. Nothing else
+## there is theirs to touch.
 func _on_note(_from: int, kind: String, state: Dictionary) -> void:
 	if kind == "water":
-		_GARDEN.guest_water(clampi(ToonRoster.selected_index(), 0, 5), int(state.get("plot", -1)), int(state.get("power", 1)))
+		_GARDEN.guest_water(clampi(int(state.get("seat", ToonRoster.selected_index())), 0, 5), int(state.get("plot", -1)), int(state.get("power", 1)))
+	elif kind == "pinball":
+		_CANNON.note_high(int(state.get("score", 0)), String(state.get("name", "Toon")))

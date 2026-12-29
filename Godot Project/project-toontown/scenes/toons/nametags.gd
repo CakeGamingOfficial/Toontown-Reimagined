@@ -166,6 +166,9 @@ func cards() -> Array:
 		var hidden: Variant = item.get("actor")
 		if is_instance_valid(hidden) and (bool((hidden as Node).get_meta("office_hidden", false)) or bool((hidden as Node).get_meta("name_away", false)) or bool((hidden as Node).get_meta("undercover", false))):
 			continue
+		# The Toons who live here would fill the edges of the screen all day long.
+		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("at_home", false)):
+			continue
 		rows.append({
 			"actor": item.get("actor"),
 			"kind": String(item.get("kind", "")),

@@ -196,8 +196,9 @@ def _bracket_body(text: str, start: int) -> str:
 def npc_names() -> dict[int, str]:
     text = NAMES_SOURCE.read_text(encoding="utf-8")
     names = {}
-    for npc_id, name in re.findall(r"(?m)^\s*(\d+):\s*'([^']*)'", text):
-        names[int(npc_id)] = name
+    # A name with an apostrophe, such as "Hardy O'Toole", is in double quotes.
+    for npc_id, plain, quoted in re.findall(r"""(?m)^\s*(\d+):\s*(?:'([^']*)'|"([^"]*)")""", text):
+        names[int(npc_id)] = plain or quoted
     return names
 
 

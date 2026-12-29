@@ -1,6 +1,6 @@
 extends Control
 
-## The deck of SOS cards. Sixteen cards at most, and a card is only shown for a Toon the
+## The deck of SOS cards, sixteen to a page. A card is only shown for a Toon the
 ## player holds. The Shticker Book asks this for each Toon's face and draws the cards on
 ## its own page, and the battle panel is built on top of it and shows the cards to call.
 
@@ -27,6 +27,8 @@ const _GAG_UP := 7
 const _POCKETS := "res://scenes/battle/toon_loadout.gd"
 const _TOONS_HIT := 8
 
+## Which page of cards the slots show, from 0.
+var leaf := 0
 var _slots: Array[Control] = []
 ## The card in each slot, or an empty one.
 var _held_cards: Array[Dictionary] = []
@@ -75,8 +77,9 @@ func refresh() -> void:
 	var held: Array = _REWARDS.sos_cards()
 	for index in _slots.size():
 		var card: Dictionary = {}
-		if index < held.size() and held[index] is Dictionary:
-			card = held[index]
+		var at := leaf * _SLOTS + index
+		if at < held.size() and held[at] is Dictionary:
+			card = held[at]
 		_held_cards[index] = card
 		var npc_id := int(card.get("id", 0)) if not card.is_empty() else -1
 		_slots[index].set_meta("npc", npc_id)
@@ -180,7 +183,7 @@ static func draw_card(on: CanvasItem, area: Rect2, card: Dictionary, face: Textu
 	for star: int in stars:
 		_draw_star(on, Vector2(area.position.x + tall * (0.12 + 0.125 * float(star)), low), tall * 0.058)
 	var calls := int(card.get("calls", 0))
-	ART.fit(on, "%d left" % calls, Vector2(area.end.x - tall * 0.08, low), letters, area.size.x * 0.36, color.darkened(0.55), 1.0)
+	ART.fit(on, "%d left" % calls, Vector2(area.end.x - tall * 0.08, low), letters, area.size.x * 0.4, color.darkened(0.55), 1.0)
 
 
 static func _draw_star(on: CanvasItem, hub: Vector2, by: float) -> void:

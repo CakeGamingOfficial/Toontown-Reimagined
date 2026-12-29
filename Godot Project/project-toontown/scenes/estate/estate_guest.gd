@@ -68,7 +68,7 @@ func _follow_house() -> void:
 
 
 func _look_key() -> String:
-	var card := _VISIT.card()
+	var card := _VISIT.resident(_VISIT.house_seat())
 	return JSON.stringify([card.get("layout", {}), card.get("tokens", [])])
 
 

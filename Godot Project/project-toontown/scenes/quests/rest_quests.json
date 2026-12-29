@@ -13633,12 +13633,12 @@
   },
   "7202": {
    "headline": "VISIT",
-   "caption": "Shopkeeper",
+   "caption": "Hardy O'Toole",
    "where": "Make Your Bed! Hardware Store\nLullaby Lane",
    "kind": "visit",
    "cog": "",
    "goal": 1,
-   "speech": "I need to see Shopkeeper.",
+   "speech": "I need to see Hardy O'Toole.",
    "show_count": false,
    "tier": 15,
    "start": true,
@@ -13688,12 +13688,12 @@
   },
   "7204": {
    "headline": "VISIT",
-   "caption": "Shopkeeper",
+   "caption": "Hardy O'Toole",
    "where": "Make Your Bed! Hardware Store\nLullaby Lane",
    "kind": "visit",
    "cog": "",
    "goal": 1,
-   "speech": "I need to see Shopkeeper.",
+   "speech": "I need to see Hardy O'Toole.",
    "show_count": false,
    "tier": 15,
    "start": false,
@@ -23050,7 +23050,7 @@
    "live": true
   },
   "9128": {
-   "name": "Shopkeeper",
+   "name": "Hardy O'Toole",
    "where": "Make Your Bed! Hardware Store\nLullaby Lane",
    "zone": 9647,
    "live": true

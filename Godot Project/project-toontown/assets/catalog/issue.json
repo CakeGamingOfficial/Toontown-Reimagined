@@ -126,28 +126,6 @@
     "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_4.png",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1791,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 52,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_golf03.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 104,
-    "name": "hsf2",
-    "price": 800,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -304,28 +282,6 @@
     "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_6.png",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1792,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 53,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_racing03.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 105,
-    "name": "hsf3",
-    "price": 800,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -475,28 +431,6 @@
     "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1793,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 57,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_golf02.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 107,
-    "name": "hrb3",
-    "price": 400,
-    "gender": "f",
-    "slot": "hat"
    }
   ],
   [
@@ -635,39 +569,17 @@
    },
    {
     "kind": "clothing",
-    "id": 122,
-    "name": "Shirt",
-    "price": 80,
+    "id": 302,
+    "name": "Shorts",
+    "price": 50,
     "gender": "m",
-    "piece": "shirt",
-    "tex": 39,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/shirtMaleNew7.png",
-    "sleeve": "res://assets/toons/clothes/catalog/SleeveMaleNew7.png",
+    "piece": "bottom",
+    "tex": 1,
+    "color": 0,
+    "map": "res://assets/toons/clothes/catalog/desat_shorts_2.png",
+    "sleeve": "",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1794,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 58,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_racing03.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 111,
-    "name": "htp2",
-    "price": 800,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -792,39 +704,17 @@
    },
    {
     "kind": "clothing",
-    "id": 223,
-    "name": "Shirt",
-    "price": 80,
-    "gender": "f",
-    "piece": "shirt",
-    "tex": 40,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/femaleShirtNew6.png",
-    "sleeve": "res://assets/toons/clothes/catalog/female_sleeveNew6.png",
+    "id": 304,
+    "name": "Shorts",
+    "price": 50,
+    "gender": "m",
+    "piece": "bottom",
+    "tex": 3,
+    "color": 0,
+    "map": "res://assets/toons/clothes/catalog/desat_shorts_6.png",
+    "sleeve": "",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1795,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 133,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing05.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing05.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 112,
-    "name": "hav1",
-    "price": 3500,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -981,42 +871,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 302,
-    "name": "Shorts",
-    "price": 50,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 1,
-    "color": 0,
-    "map": "res://assets/toons/clothes/catalog/desat_shorts_2.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1796,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 134,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_golf04.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_golf04.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 113,
-    "name": "hfp1",
-    "price": 3500,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -1146,42 +1000,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 304,
-    "name": "Shorts",
-    "price": 50,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 3,
-    "color": 0,
-    "map": "res://assets/toons/clothes/catalog/desat_shorts_6.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1797,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 54,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_golf04.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 114,
-    "name": "hsg1",
-    "price": 3500,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -1324,42 +1142,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1700,
-    "name": "Moon",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 71,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_desat4.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_desat4.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1798,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 59,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_golf03.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 115,
-    "name": "hwt1",
-    "price": 3500,
-    "gender": "",
-    "slot": "hat"
    }
   ],
   [
@@ -1474,42 +1256,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1701,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 72,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing1.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1799,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 135,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween06.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween06.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 201,
-    "name": "grd1",
-    "price": 400,
-    "gender": "",
-    "slot": "glasses"
    }
   ],
   [
@@ -1659,42 +1405,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1702,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 73,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing2.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1800,
-    "name": "Stars",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 136,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_winter03.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_winter03.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 203,
-    "name": "gnr1",
-    "price": 800,
-    "gender": "",
-    "slot": "glasses"
    }
   ],
   [
@@ -1823,42 +1533,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1703,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 74,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_gardening1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_gardening1.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1803,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 139,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing06.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing06.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 223,
-    "name": "ghw1",
-    "price": 5,
-    "gender": "m",
-    "slot": "glasses"
    }
   ],
   [
@@ -1980,42 +1654,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1704,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 75,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_gardening2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_gardening2.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1804,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 140,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing07.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing07.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "accessory",
-    "id": 438,
-    "name": "scs6",
-    "price": 400,
-    "gender": "",
-    "slot": "shoes"
    }
   ],
   [
@@ -2137,34 +1775,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1705,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 76,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_party1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_party1.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1805,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 141,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_golf05.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_golf05.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -2308,34 +1918,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1706,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 77,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_party2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_party2.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1806,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 142,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racing04.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racing04.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -2450,41 +2032,13 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1707,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 78,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racing1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racing1.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1807,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 143,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racing05.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racing05.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
    {
     "kind": "clothing",
     "id": 120,
-    "name": "Native Camp",
+    "name": "Shirt",
     "price": 80,
     "gender": "m",
     "piece": "shirt",
@@ -2648,34 +2202,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1708,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 79,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racing2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racing2.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1808,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 144,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_mostCogsDefeated03.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_mostCogsDefeated02.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -2790,34 +2316,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1709,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 80,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_summer1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_summer1.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1809,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 145,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_mostCogsDefeated04.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_mostCogsDefeated03.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -2953,34 +2451,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1710,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 81,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_summer2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_summer2.png",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1810,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 146,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trolley04.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trolley04.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3102,34 +2572,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1711,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 25,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_fishing1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1811,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 147,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trolley05.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trolley05.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3279,34 +2721,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1712,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 26,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_gardening1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1812,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 148,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_saveBuilding4.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_saveBuilding4.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3429,34 +2843,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1713,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 27,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_party1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1813,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 149,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_saveBuilding05.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_saveBuilding05.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3571,34 +2957,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1714,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 28,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_racing1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1814,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 55,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_golf05.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3619,7 +2977,7 @@
    {
     "kind": "furniture",
     "id": 1441,
-    "name": "Furniture",
+    "name": "Whistler's Horse",
     "price": 425,
     "gender": ""
    },
@@ -3713,34 +3071,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1715,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 29,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_summer1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1815,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 56,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_racing04.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -3862,34 +3192,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1716,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 29,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_fishing1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1816,
-    "name": "Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 57,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_racing05.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -4004,34 +3306,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1717,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 30,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_gardening1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1817,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 60,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_golf04.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -4167,34 +3441,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1718,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 31,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_party1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1818,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 61,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_racing04.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -4208,7 +3454,7 @@
    {
     "kind": "furniture",
     "id": 1240,
-    "name": "Furniture",
+    "name": "Snorkeler's Table",
     "price": 180,
     "gender": ""
    },
@@ -4316,34 +3562,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1719,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 32,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_racing1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1819,
-    "name": "Skirt",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 62,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_racing05.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -4473,34 +3691,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1720,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 33,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_summer1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
-   },
-   {
-    "kind": "clothing",
-    "id": 1820,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 150,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_anniversary.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_anniversary.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -4650,20 +3840,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1721,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 82,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_golf1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_golf1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -4778,20 +3954,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1722,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 83,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_golf2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_golf2.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -4906,20 +4068,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1723,
-    "name": "Bee Shirt",
-    "price": 250,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 84,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5027,20 +4175,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1724,
-    "name": "SuperToon Shirt",
-    "price": 250,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 85,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween2.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5183,20 +4317,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1725,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 86,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_marathon1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_marathon1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5318,20 +4438,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1726,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 87,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_saveBuilding1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_saveBuilding1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5468,20 +4574,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1727,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 88,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_saveBuilding2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_saveBuilding2.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5617,20 +4709,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1728,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 89,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_toonTask1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_toonTask1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5752,20 +4830,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1729,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 90,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_toonTask2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_toonTask2.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -5880,20 +4944,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1730,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 91,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trolley1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trolley1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6015,20 +5065,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1731,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 92,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trolley2.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trolley2.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6157,20 +5193,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1732,
-    "name": "Shirt",
-    "price": 200,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 93,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_winter1.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_winter1.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6306,20 +5328,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1733,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 30,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_golf1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6449,27 +5457,13 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1734,
-    "name": "Bee Shorts",
-    "price": 250,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 31,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
    {
     "kind": "clothing",
     "id": 130,
-    "name": "Main Street",
+    "name": "Shirt",
     "price": 120,
     "gender": "",
     "piece": "shirt",
@@ -6584,20 +5578,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1735,
-    "name": "SuperToon Shorts",
-    "price": 250,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 32,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween2.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6726,20 +5706,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1736,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 33,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_saveBuilding1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -6882,20 +5848,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1737,
-    "name": "Shorts",
-    "price": 200,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 34,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_trolley1.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -7017,20 +5969,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1738,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 34,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_golf1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -7159,20 +6097,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1739,
-    "name": "Bee Skirt",
-    "price": 250,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 35,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_halloween1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -7287,20 +6211,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1740,
-    "name": "SuperToon Skirt",
-    "price": 250,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 36,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_halloween2.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -7430,20 +6340,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1741,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 37,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_saveBuilding1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -7565,20 +6461,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1742,
-    "name": "Skirt",
-    "price": 200,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 38,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_trolley1.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -7707,20 +6589,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1752,
-    "name": "Silly Hydrant Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 103,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_hydrant.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_hydrant.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -7842,20 +6710,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1753,
-    "name": "Silly Meter Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 104,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_whistle.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_whistle.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -8037,7 +6891,7 @@
    {
     "kind": "furniture",
     "id": 1240,
-    "name": "Furniture",
+    "name": "Snorkeler's Table",
     "price": 180,
     "gender": ""
    },
@@ -8117,20 +6971,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1759,
-    "name": "Shirt",
-    "price": 0,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 103,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_hydrant.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_hydrant.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -8291,7 +7131,7 @@
    {
     "kind": "clothing",
     "id": 120,
-    "name": "Native Camp",
+    "name": "Shirt",
     "price": 80,
     "gender": "m",
     "piece": "shirt",
@@ -8441,20 +7281,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1760,
-    "name": "Shirt",
-    "price": 234,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 100,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_mailbox.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_mailbox.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -8527,20 +7353,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1761,
-    "name": "Shirt",
-    "price": 345,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 101,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trashcan.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trashcan.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -8607,20 +7419,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1762,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 106,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_mostCogsDefeated01.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_mostCogsDefeated01.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -8774,7 +7572,7 @@
    {
     "kind": "furniture",
     "id": 1441,
-    "name": "Furniture",
+    "name": "Whistler's Horse",
     "price": 425,
     "gender": ""
    },
@@ -8924,20 +7722,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1764,
-    "name": "Most V.P.s Defeated Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 110,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_sellbotVPIcon.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_sellbotVPIcon.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9024,20 +7808,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1765,
-    "name": "Sellbot Smasher Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 111,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_sellbotCrusher.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_sellbotCrusher.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9117,20 +7887,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1766,
-    "name": "Sellbot Smasher Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 41,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_sellbotCrusher.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9224,20 +7980,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1767,
-    "name": "Sellbot Smasher Shorts",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 45,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_sellbotCrusher.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9324,20 +8066,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1770,
-    "name": "Vampire Shirt",
-    "price": 250,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 114,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween5.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween5.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9424,20 +8152,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1772,
-    "name": "Vampire Shorts",
-    "price": 250,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 42,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween5.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9525,20 +8239,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1773,
-    "name": "Vampire Shorts",
-    "price": 250,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 46,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween5.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9625,20 +8325,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1776,
-    "name": "Get Connected Mover & Shaker Shirt",
-    "price": 15000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 117,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_getConnectedMoverShaker.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_getConnectedMoverShaker.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9718,20 +8404,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1777,
-    "name": "Smashed Lawbot Shirt",
-    "price": 20,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 119,
-    "color": 27,
-    "map": "",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9839,20 +8511,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1778,
-    "name": "Most C.J.s Defeated Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 120,
-    "color": 27,
-    "map": "",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -9932,20 +8590,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1779,
-    "name": "Lawbot Smasher Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 121,
-    "color": 27,
-    "map": "",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10025,20 +8669,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1780,
-    "name": "Lawbot Smasher Shorts",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 46,
-    "color": 27,
-    "map": "",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10118,20 +8748,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1781,
-    "name": "Lawbot Smasher Shorts",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 50,
-    "color": 27,
-    "map": "",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10226,20 +8842,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1782,
-    "name": "Racing Shirt 3",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 118,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racingGrandPrix.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racingGrandPrix.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10340,20 +8942,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1783,
-    "name": "Racing Shorts 1",
-    "price": 5000,
-    "gender": "m",
-    "piece": "bottom",
-    "tex": 45,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_racingGrandPrix.png",
-    "sleeve": "",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10433,20 +9021,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1784,
-    "name": "Racing Skirt 1",
-    "price": 5000,
-    "gender": "f",
-    "piece": "bottom",
-    "tex": 49,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_racingGrandPrix.png",
-    "sleeve": "",
-    "skirt": true,
-    "color_index": 0
    }
   ],
   [
@@ -10534,20 +9108,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1785,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 127,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_fishing04.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_fishing04.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10634,20 +9194,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1786,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 128,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_golf03.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_golf03.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10727,20 +9273,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1787,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 129,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_mostCogsDefeated02.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_mostCogsDefeated02.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10820,20 +9352,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1788,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 130,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_racing03.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_racing03.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -10921,20 +9439,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1789,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 131,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_saveBuilding3.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_saveBuilding3.png",
-    "skirt": false,
-    "color_index": 0
    }
   ],
   [
@@ -11014,20 +9518,6 @@
     "name": "Girl Trunk",
     "price": 5,
     "gender": "f"
-   },
-   {
-    "kind": "clothing",
-    "id": 1790,
-    "name": "Shirt",
-    "price": 5000,
-    "gender": "",
-    "piece": "shirt",
-    "tex": 132,
-    "color": 27,
-    "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_trolley03.png",
-    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_trolley03.png",
-    "skirt": false,
-    "color_index": 0
    }
   ]
  ],
@@ -11041,6 +9531,7 @@
     8,
     31
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -11322,7 +9813,8 @@
      "gender": "",
      "slot": "shoes"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -11333,6 +9825,7 @@
     10,
     31
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -11574,7 +10067,8 @@
      "gender": "",
      "slot": "hat"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -11585,6 +10079,7 @@
     12,
     31
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -11778,7 +10273,8 @@
      "gender": "",
      "slot": "backpack"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -11789,6 +10285,7 @@
     2,
     29
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -11966,7 +10463,8 @@
      "gender": "",
      "slot": "glasses"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -11977,6 +10475,7 @@
     4,
     30
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -12170,7 +10669,8 @@
      "gender": "",
      "slot": "hat"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -12181,6 +10681,7 @@
     6,
     30
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -12358,7 +10859,8 @@
      "gender": "",
      "slot": "backpack"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -12369,11 +10871,16 @@
     11,
     2
    ],
+   "holidays": [
+    9,
+    13,
+    26
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1001,
-     "name": "Four Barrel",
+     "name": "Ghost Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12387,7 +10894,7 @@
     {
      "kind": "clothing",
      "id": 1002,
-     "name": "Flying Eagle",
+     "name": "Pumpkin Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12440,27 +10947,90 @@
      "name": "Bats",
      "price": 400,
      "gender": ""
-    },
+    }
+   ],
+   "draws": [
     {
-     "kind": "phrase",
-     "id": 10014,
-     "name": "You scared me!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 10019,
-     "name": "Did I scare you?",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 10012,
-     "name": "Did you hear that?",
-     "price": 150,
-     "gender": ""
+     "count": 3,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 10000,
+       "name": "This place is a ghost town.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10001,
+       "name": "Nice costume!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10002,
+       "name": "I think this place is haunted.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10005,
+       "name": "Happy Haunting!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10008,
+       "name": "Spooktastic!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10011,
+       "name": "I hate spiders!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10012,
+       "name": "Did you hear that?",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10014,
+       "name": "You scared me!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10017,
+       "name": "That was strange....",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10018,
+       "name": "Skeletons in your closet?",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 10019,
+       "name": "Did I scare you?",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     }
    ]
   },
@@ -12472,6 +11042,11 @@
    "end": [
     11,
     2
+   ],
+   "holidays": [
+    9,
+    13,
+    26
    ],
    "items": [
     {
@@ -12603,7 +11178,7 @@
     {
      "kind": "clothing",
      "id": 1112,
-     "name": "Gary Glubglub",
+     "name": "Bee Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12617,7 +11192,7 @@
     {
      "kind": "clothing",
      "id": 1113,
-     "name": "Lisa Luff",
+     "name": "Pirate Shirt",
      "price": 300,
      "gender": "",
      "piece": "shirt",
@@ -12631,7 +11206,7 @@
     {
      "kind": "clothing",
      "id": 1114,
-     "name": "Charlie Chum",
+     "name": "Super Toon Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12645,7 +11220,7 @@
     {
      "kind": "clothing",
      "id": 1115,
-     "name": "Sheila Squid, Atty",
+     "name": "Vampire Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12659,7 +11234,7 @@
     {
      "kind": "clothing",
      "id": 1116,
-     "name": "Barnacle Bessie",
+     "name": "Toonosaur Shirt",
      "price": 300,
      "gender": "",
      "piece": "shirt",
@@ -12673,7 +11248,7 @@
     {
      "kind": "clothing",
      "id": 1117,
-     "name": "Captain Yucks",
+     "name": "Bee Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -12687,7 +11262,7 @@
     {
      "kind": "clothing",
      "id": 1118,
-     "name": "Choppy McDougal",
+     "name": "Pirate Shorts",
      "price": 300,
      "gender": "m",
      "piece": "bottom",
@@ -12715,7 +11290,7 @@
     {
      "kind": "clothing",
      "id": 1120,
-     "name": "Tile",
+     "name": "Vampire Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -12729,7 +11304,7 @@
     {
      "kind": "clothing",
      "id": 1121,
-     "name": "Linda Landlubber",
+     "name": "Toonosaur Shorts",
      "price": 300,
      "gender": "m",
      "piece": "bottom",
@@ -12743,7 +11318,7 @@
     {
      "kind": "clothing",
      "id": 1122,
-     "name": "Salty Stan",
+     "name": "Bee Shorts",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -12757,7 +11332,7 @@
     {
      "kind": "clothing",
      "id": 1123,
-     "name": "Electra Eel",
+     "name": "Pirate Shorts",
      "price": 300,
      "gender": "f",
      "piece": "bottom",
@@ -12771,7 +11346,7 @@
     {
      "kind": "clothing",
      "id": 1124,
-     "name": "Flappy Docksplinter",
+     "name": "Super Toon Shorts",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -12785,7 +11360,7 @@
     {
      "kind": "clothing",
      "id": 1125,
-     "name": "Eileen Overboard",
+     "name": "Vampire Shorts",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -12799,7 +11374,7 @@
     {
      "kind": "clothing",
      "id": 1126,
-     "name": "Fisherman Barney",
+     "name": "Toonosaur Shorts",
      "price": 300,
      "gender": "f",
      "piece": "bottom",
@@ -12910,7 +11485,8 @@
      "gender": "",
      "slot": "shoes"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -12921,11 +11497,14 @@
     2,
     28
    ],
+   "holidays": [
+    59
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1200,
-     "name": "Dover",
+     "name": "Shirt",
      "price": 200,
      "gender": "f",
      "piece": "shirt",
@@ -12939,7 +11518,7 @@
     {
      "kind": "clothing",
      "id": 1201,
-     "name": "Barnacle Barbara",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -12953,7 +11532,7 @@
     {
      "kind": "clothing",
      "id": 1202,
-     "name": "Art",
+     "name": "Shirt",
      "price": 200,
      "gender": "m",
      "piece": "shirt",
@@ -12967,7 +11546,7 @@
     {
      "kind": "clothing",
      "id": 1203,
-     "name": "Ahab",
+     "name": "Shirt",
      "price": 200,
      "gender": "f",
      "piece": "shirt",
@@ -12981,7 +11560,7 @@
     {
      "kind": "clothing",
      "id": 1204,
-     "name": "Rocky Shores",
+     "name": "Skirt",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -13051,7 +11630,7 @@
     {
      "kind": "clothing",
      "id": 1209,
-     "name": "Professor Plank",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13065,7 +11644,7 @@
     {
      "kind": "clothing",
      "id": 1210,
-     "name": "Gang Wei",
+     "name": "Skirt",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -13079,7 +11658,7 @@
     {
      "kind": "clothing",
      "id": 1211,
-     "name": "Wynn Bag",
+     "name": "Skirt",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -13093,7 +11672,7 @@
     {
      "kind": "clothing",
      "id": 1212,
-     "name": "Toby Tonguestinger",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13163,21 +11742,21 @@
     {
      "kind": "moulding",
      "id": 1100,
-     "name": "Moulding",
+     "name": "ValenToon's Cupid",
      "price": 150,
      "gender": ""
     },
     {
      "kind": "moulding",
      "id": 1110,
-     "name": "Moulding",
+     "name": "ValenToon's Heart 1",
      "price": 150,
      "gender": ""
     },
     {
      "kind": "moulding",
      "id": 1120,
-     "name": "Moulding",
+     "name": "ValenToon's Heart 2",
      "price": 150,
      "gender": ""
     },
@@ -13187,41 +11766,116 @@
      "name": "ValenToons",
      "price": 200,
      "gender": ""
+    }
+   ],
+   "draws": [
+    {
+     "count": 3,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 12000,
+       "name": "Be mine!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12001,
+       "name": "Be my sweetie!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12003,
+       "name": "Aww, how cute.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12006,
+       "name": "Love ya!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12007,
+       "name": "Will you be my ValenToon?",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12008,
+       "name": "You are a sweetheart.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12009,
+       "name": "You are as sweet as pie.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12010,
+       "name": "You are cute.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12011,
+       "name": "You need a hug.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12012,
+       "name": "Lovely!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12014,
+       "name": "Roses are red...",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12015,
+       "name": "Violets are blue...",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     },
     {
-     "kind": "phrase",
-     "id": 12009,
-     "name": "You are as sweet as pie.",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 12000,
-     "name": "Be mine!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 12012,
-     "name": "Lovely!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 12052,
-     "name": "I only have hypno-eyes for you!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 12050,
-     "name": "I LOVE busting Cogs!",
-     "price": 150,
-     "gender": ""
+     "count": 2,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 12050,
+       "name": "I LOVE busting Cogs!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 12052,
+       "name": "I only have hypno-eyes for you!",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     }
    ]
   },
@@ -13234,11 +11888,14 @@
     3,
     20
    ],
+   "holidays": [
+    105
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1300,
-     "name": "Victoria",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13252,7 +11909,7 @@
     {
      "kind": "clothing",
      "id": 1301,
-     "name": "Alice",
+     "name": "Shirt",
      "price": 225,
      "gender": "",
      "piece": "shirt",
@@ -13266,7 +11923,7 @@
     {
      "kind": "clothing",
      "id": 1302,
-     "name": "Melville",
+     "name": "Shorts",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -13280,7 +11937,7 @@
     {
      "kind": "clothing",
      "id": 1303,
-     "name": "Claggart",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13294,7 +11951,7 @@
     {
      "kind": "clothing",
      "id": 1304,
-     "name": "Svetlana",
+     "name": "O'Shirt",
      "price": 25,
      "gender": "",
      "piece": "shirt",
@@ -13308,7 +11965,7 @@
     {
      "kind": "clothing",
      "id": 1305,
-     "name": "Shorts",
+     "name": "O'Shorts",
      "price": 25,
      "gender": "m",
      "piece": "bottom",
@@ -13322,7 +11979,7 @@
     {
      "kind": "clothing",
      "id": 1306,
-     "name": "Skirt",
+     "name": "O'Skirt",
      "price": 25,
      "gender": "f",
      "piece": "bottom",
@@ -13374,13 +12031,20 @@
      "name": "Shamrock",
      "price": 225,
      "gender": ""
-    },
+    }
+   ],
+   "draws": [
     {
-     "kind": "phrase",
-     "id": 13005,
-     "name": "You lucky dog!",
-     "price": 150,
-     "gender": ""
+     "count": 3,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 13005,
+       "name": "You lucky dog!",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     }
    ]
   },
@@ -13393,11 +12057,12 @@
     6,
     25
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "clothing",
      "id": 1400,
-     "name": "Newport",
+     "name": "Matthew's Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13411,7 +12076,7 @@
     {
      "kind": "clothing",
      "id": 1401,
-     "name": "Shirt",
+     "name": "Jessica's Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13425,7 +12090,7 @@
     {
      "kind": "clothing",
      "id": 1402,
-     "name": "Shirt",
+     "name": "Marissa's Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13436,7 +12101,8 @@
      "skirt": false,
      "color_index": 0
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13447,6 +12113,7 @@
     8,
     31
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "clothing",
@@ -13504,7 +12171,8 @@
      "skirt": false,
      "color_index": 0
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13515,36 +12183,38 @@
     10,
     24
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "furniture",
      "id": 450,
-     "name": "Furniture",
+     "name": "Erin's Fireplace",
      "price": 950,
      "gender": ""
     },
     {
      "kind": "furniture",
      "id": 460,
-     "name": "Furniture",
+     "name": "Erin's Lit Fireplace",
      "price": 1250,
      "gender": ""
     },
     {
      "kind": "furniture",
      "id": 270,
-     "name": "Furniture",
+     "name": "Olivia Erin & Cat's Bed",
      "price": 1200,
      "gender": ""
     },
     {
      "kind": "furniture",
      "id": 990,
-     "name": "Furniture",
+     "name": "Juliette's Fan",
      "price": 500,
      "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13555,48 +12225,83 @@
     8,
     15
    ],
-   "items": [
+   "holidays": [],
+   "items": [],
+   "draws": [
     {
-     "kind": "phrase",
-     "id": 2630,
-     "name": "Of all the nerve!",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 2720,
-     "name": "That takes the cake!",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 14004,
-     "name": "Doodle training time!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 14002,
-     "name": "Last one in the pond is a rotten Cog!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 14003,
-     "name": "Group Doodle training time!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 14009,
-     "name": "Your Estate rocks!",
-     "price": 150,
-     "gender": ""
+     "count": 4,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 14002,
+       "name": "Last one in the pond is a rotten Cog!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14003,
+       "name": "Group Doodle training time!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14004,
+       "name": "Doodle training time!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14005,
+       "name": "Your Doodle is cool!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14006,
+       "name": "What tricks can your Doodle do?",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14007,
+       "name": "Time for Cannon Pinball!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14008,
+       "name": "Cannon Pinball rocks!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14009,
+       "name": "Your Estate rocks!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14010,
+       "name": "Your Garden is cool!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 14011,
+       "name": "Your Estate is cool!",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     }
    ]
   },
@@ -13609,7 +12314,17 @@
     9,
     30
    ],
-   "items": []
+   "holidays": [],
+   "items": [
+    {
+     "kind": "garden",
+     "id": 135,
+     "name": "Flappy Cog",
+     "price": 50,
+     "gender": ""
+    }
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13620,7 +12335,17 @@
     1,
     31
    ],
-   "items": []
+   "holidays": [],
+   "items": [
+    {
+     "kind": "garden",
+     "id": 135,
+     "name": "Flappy Cog",
+     "price": 50,
+     "gender": ""
+    }
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13631,7 +12356,17 @@
     4,
     30
    ],
-   "items": []
+   "holidays": [],
+   "items": [
+    {
+     "kind": "garden",
+     "id": 135,
+     "name": "Flappy Cog",
+     "price": 50,
+     "gender": ""
+    }
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13642,7 +12377,17 @@
     6,
     30
    ],
-   "items": []
+   "holidays": [],
+   "items": [
+    {
+     "kind": "garden",
+     "id": 135,
+     "name": "Flappy Cog",
+     "price": 50,
+     "gender": ""
+    }
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13653,11 +12398,14 @@
     7,
     16
    ],
+   "holidays": [
+    1
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1500,
-     "name": "Pastoral",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13710,7 +12458,8 @@
      "skirt": true,
      "color_index": 0
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13721,27 +12470,116 @@
     1,
     4
    ],
-   "items": [
+   "holidays": [
+    2,
+    4,
+    57,
+    101
+   ],
+   "items": [],
+   "draws": [
     {
-     "kind": "phrase",
-     "id": 11008,
-     "name": "Happy New Year!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 11012,
-     "name": "It's \"snow\" problem.",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 11003,
-     "name": "Chill out!",
-     "price": 150,
-     "gender": ""
+     "count": 3,
+     "items": [
+      {
+       "kind": "phrase",
+       "id": 11000,
+       "name": "Bah! Humbug!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11001,
+       "name": "Better not pout!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11002,
+       "name": "Brrr!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11003,
+       "name": "Chill out!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11004,
+       "name": "Come and get it!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11008,
+       "name": "Happy New Year!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11012,
+       "name": "It's \"snow\" problem.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11013,
+       "name": "It's \"snow\" wonder.",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11014,
+       "name": "Let it snow!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11017,
+       "name": "Snow doubt about it!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11018,
+       "name": "Snow far, snow good!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11019,
+       "name": "Yule be sorry!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11021,
+       "name": "The Holiday Party decorations are Toontastic!",
+       "price": 150,
+       "gender": ""
+      },
+      {
+       "kind": "phrase",
+       "id": 11022,
+       "name": "Toon Troopers are hosting Holiday Parties!",
+       "price": 150,
+       "gender": ""
+      }
+     ]
     }
    ]
   },
@@ -13753,6 +12591,12 @@
    "end": [
     1,
     4
+   ],
+   "holidays": [
+    2,
+    4,
+    57,
+    101
    ],
    "items": [
     {
@@ -13782,8 +12626,23 @@
      "name": "Winter Tree",
      "price": 500,
      "gender": ""
+    },
+    {
+     "kind": "garden",
+     "id": 130,
+     "name": "Melting Snowman",
+     "price": 25,
+     "gender": ""
+    },
+    {
+     "kind": "garden",
+     "id": 131,
+     "name": "Melting SnowDoodle",
+     "price": 50,
+     "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13794,11 +12653,17 @@
     1,
     4
    ],
+   "holidays": [
+    2,
+    4,
+    57,
+    101
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1100,
-     "name": "Dirt",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13812,7 +12677,7 @@
     {
      "kind": "clothing",
      "id": 1101,
-     "name": "Billy Budd",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13826,7 +12691,7 @@
     {
      "kind": "clothing",
      "id": 1104,
-     "name": "Doctor Squall",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13840,7 +12705,7 @@
     {
      "kind": "clothing",
      "id": 1105,
-     "name": "Admiral Hook",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13921,7 +12786,8 @@
      "price": 150,
      "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -13932,11 +12798,17 @@
     1,
     4
    ],
+   "holidays": [
+    2,
+    4,
+    57,
+    101
+   ],
    "items": [
     {
      "kind": "clothing",
      "id": 1102,
-     "name": "Captain Carl",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13950,7 +12822,7 @@
     {
      "kind": "clothing",
      "id": 1103,
-     "name": "Fishy Frank",
+     "name": "Shirt",
      "price": 200,
      "gender": "",
      "piece": "shirt",
@@ -13964,7 +12836,7 @@
     {
      "kind": "clothing",
      "id": 1106,
-     "name": "Mrs. Starch",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13978,7 +12850,7 @@
     {
      "kind": "clothing",
      "id": 1107,
-     "name": "Cal Estenicks",
+     "name": "Shorts",
      "price": 200,
      "gender": "m",
      "piece": "bottom",
@@ -13992,7 +12864,7 @@
     {
      "kind": "clothing",
      "id": 1110,
-     "name": "Wood Tile",
+     "name": "Skirt",
      "price": 200,
      "gender": "f",
      "piece": "bottom",
@@ -14059,7 +12931,8 @@
      "price": 150,
      "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14069,6 +12942,10 @@
    "end": [
     7,
     15
+   ],
+   "holidays": [
+    60,
+    116
    ],
    "items": [
     {
@@ -14084,22 +12961,9 @@
      "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_loonyLabs.png",
      "skirt": false,
      "color_index": 0
-    },
-    {
-     "kind": "phrase",
-     "id": 2400,
-     "name": "I read you loud and clear.",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 2420,
-     "name": "I think you should pass.",
-     "price": 100,
-     "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14109,6 +12973,10 @@
    "end": [
     7,
     15
+   ],
+   "holidays": [
+    60,
+    116
    ],
    "items": [
     {
@@ -14152,22 +13020,9 @@
      "sleeve": "",
      "skirt": false,
      "color_index": 0
-    },
-    {
-     "kind": "phrase",
-     "id": 2250,
-     "name": "Go for it!",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 2100,
-     "name": "Come and get it!",
-     "price": 100,
-     "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14177,6 +13032,9 @@
    "end": [
     8,
     17
+   ],
+   "holidays": [
+    95
    ],
    "items": [
     {
@@ -14234,22 +13092,9 @@
      "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_victoryParty02.png",
      "skirt": false,
      "color_index": 0
-    },
-    {
-     "kind": "phrase",
-     "id": 2350,
-     "name": "Hold your horses!",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 2780,
-     "name": "Well done!",
-     "price": 100,
-     "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14259,6 +13104,9 @@
    "end": [
     9,
     21
+   ],
+   "holidays": [
+    96
    ],
    "items": [
     {
@@ -14274,22 +13122,9 @@
      "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_sellbotIcon.png",
      "skirt": false,
      "color_index": 0
-    },
-    {
-     "kind": "phrase",
-     "id": 2330,
-     "name": "Have fun!",
-     "price": 100,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 2260,
-     "name": "Good job!",
-     "price": 100,
-     "gender": ""
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14299,6 +13134,10 @@
    "end": [
     7,
     1
+   ],
+   "holidays": [
+    49,
+    99
    ],
    "items": [
     {
@@ -14329,7 +13168,8 @@
      "skirt": false,
      "color_index": 0
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14340,6 +13180,7 @@
     12,
     31
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "clothing",
@@ -14456,7 +13297,7 @@
     {
      "kind": "clothing",
      "id": 1600,
-     "name": "Harlequin",
+     "name": "Trap Outfit",
      "price": 500,
      "gender": "",
      "piece": "shirt",
@@ -14489,7 +13330,8 @@
      "gender": "",
      "font": "res://assets/gui/catalog/fonts/AnimGothic.ttf"
     }
-   ]
+   ],
+   "draws": []
   },
   {
    "start": [
@@ -14500,6 +13342,7 @@
     6,
     30
    ],
+   "holidays": [],
    "items": [
     {
      "kind": "accessory",
@@ -14509,2136 +13352,8 @@
      "gender": "",
      "slot": "hat"
     }
-   ]
-  },
-  {
-   "start": [
-    8,
-    27
    ],
-   "end": [
-    9,
-    5
-   ],
-   "items": [
-    {
-     "kind": "clothing",
-     "id": 1001,
-     "name": "Four Barrel",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 29,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/shirt_ghost.png",
-     "sleeve": "res://assets/toons/clothes/catalog/shirt_Sleeve_ghost.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1002,
-     "name": "Flying Eagle",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 30,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/shirt_pumkin.png",
-     "sleeve": "res://assets/toons/clothes/catalog/shirt_Sleeve_pumkin.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1744,
-     "name": "Spider Shirt",
-     "price": 250,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 95,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween4.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween4.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1745,
-     "name": "Spider Shorts",
-     "price": 250,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 35,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween4.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1748,
-     "name": "Spider Skirt",
-     "price": 250,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 40,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_halloween4.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1771,
-     "name": "Turtle Shirt",
-     "price": 250,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 115,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloweenTurtle.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloweenTurtle.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1774,
-     "name": "Turtle Shorts",
-     "price": 250,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 43,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloweenTurtle.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1775,
-     "name": "Turtle Shorts",
-     "price": 250,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 47,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloweenTurtle.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1743,
-     "name": "Skeleton Shirt",
-     "price": 250,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 94,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween3.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween3.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1746,
-     "name": "Skeleton Shorts",
-     "price": 250,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 36,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_halloween3.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1747,
-     "name": "Skeleton Skirt",
-     "price": 250,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 39,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_halloween3.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1112,
-     "name": "Gary Glubglub",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 122,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_bee.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_bee.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1113,
-     "name": "Lisa Luff",
-     "price": 300,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 123,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_pirate.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_pirate.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1114,
-     "name": "Charlie Chum",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 124,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_supertoon.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_supertoon.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1115,
-     "name": "Sheila Squid, Atty",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 125,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_vampire.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_vampire.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1116,
-     "name": "Barnacle Bessie",
-     "price": 300,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 126,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_dinosaur.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_dinosaur.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1117,
-     "name": "Captain Yucks",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 47,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_bee.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1118,
-     "name": "Choppy McDougal",
-     "price": 300,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 48,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_pirate.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1119,
-     "name": "Super Toon Shorts",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 49,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_supertoon.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1120,
-     "name": "Tile",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 50,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_vampire.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1121,
-     "name": "Linda Landlubber",
-     "price": 300,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 51,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_dinosaur.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1122,
-     "name": "Salty Stan",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 51,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_bee.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1123,
-     "name": "Electra Eel",
-     "price": 300,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 52,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_pirate.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1124,
-     "name": "Flappy Docksplinter",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 54,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_supertoon.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1125,
-     "name": "Eileen Overboard",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 55,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_vampire.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1126,
-     "name": "Fisherman Barney",
-     "price": 300,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 56,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_dinosaur.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1127,
-     "name": "Pirate Skirt",
-     "price": 300,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 53,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_pirate.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1801,
-     "name": "Batty Moon Shirt",
-     "price": 250,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 137,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_halloween07.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_halloween07.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "accessory",
-     "id": 171,
-     "name": "hhw1",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 172,
-     "name": "hhw2",
-     "price": 900,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 224,
-     "name": "ghw2",
-     "price": 250,
-     "gender": "m",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 324,
-     "name": "bhw1",
-     "price": 900,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 325,
-     "name": "bhw2",
-     "price": 400,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 326,
-     "name": "bhw3",
-     "price": 400,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 327,
-     "name": "bhw4",
-     "price": 900,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 448,
-     "name": "shw1",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 449,
-     "name": "shw2",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 175,
-     "name": "hpt2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "phrase",
-     "id": 10003,
-     "name": "Trick or Treat!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "nametag",
-     "id": 9,
-     "name": "Spooky Nametag",
-     "price": 500,
-     "gender": "",
-     "font": "res://assets/gui/catalog/fonts/Scurlock.ttf"
-    },
-    {
-     "kind": "furniture",
-     "id": 10000,
-     "name": "Short Pumpkin",
-     "price": 200,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 10010,
-     "name": "Tall Pumpkin",
-     "price": 250,
-     "gender": ""
-    },
-    {
-     "kind": "wallpaper",
-     "id": 10100,
-     "name": "Cats",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "wallpaper",
-     "id": 10200,
-     "name": "Bats",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 10017,
-     "name": "That was strange....",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 10005,
-     "name": "Happy Haunting!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 10008,
-     "name": "Spooktastic!",
-     "price": 150,
-     "gender": ""
-    }
-   ]
-  },
-  {
-   "start": [
-    9,
-    3
-   ],
-   "end": [
-    9,
-    12
-   ],
-   "items": [
-    {
-     "kind": "clothing",
-     "id": 1100,
-     "name": "Dirt",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 31,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/holiday_shirt1.png",
-     "sleeve": "res://assets/toons/clothes/catalog/holidaySleeve1.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1101,
-     "name": "Billy Budd",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 32,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/holiday_shirt2b.png",
-     "sleeve": "res://assets/toons/clothes/catalog/holidaySleeve1.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1104,
-     "name": "Doctor Squall",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 19,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_winter1.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1105,
-     "name": "Admiral Hook",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 20,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_winter2.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1108,
-     "name": "Skirt",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 23,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_winter1.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1109,
-     "name": "Skirt",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 24,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_winter2.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1802,
-     "name": "Mittens Shirt",
-     "price": 250,
-     "gender": "f",
-     "piece": "shirt",
-     "tex": 138,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirt_winter02.png",
-     "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_winter02.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1102,
-     "name": "Captain Carl",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 33,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/holidayShirt3b.png",
-     "sleeve": "res://assets/toons/clothes/catalog/holidaySleeve3.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1103,
-     "name": "Fishy Frank",
-     "price": 200,
-     "gender": "",
-     "piece": "shirt",
-     "tex": 34,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/holidayShirt4.png",
-     "sleeve": "res://assets/toons/clothes/catalog/holidaySleeve3.png",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1106,
-     "name": "Mrs. Starch",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 21,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_winter3.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1107,
-     "name": "Cal Estenicks",
-     "price": 200,
-     "gender": "m",
-     "piece": "bottom",
-     "tex": 22,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shorts_winter4.png",
-     "sleeve": "",
-     "skirt": false,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1110,
-     "name": "Wood Tile",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 25,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_winter3.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "clothing",
-     "id": 1111,
-     "name": "Skirt",
-     "price": 200,
-     "gender": "f",
-     "piece": "bottom",
-     "tex": 26,
-     "color": 27,
-     "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_skirt_winter4.png",
-     "sleeve": "",
-     "skirt": true,
-     "color_index": 0
-    },
-    {
-     "kind": "furniture",
-     "id": 680,
-     "name": "Candle",
-     "price": 20,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 681,
-     "name": "Lit Candle",
-     "price": 25,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 10030,
-     "name": "Winter Wreath",
-     "price": 200,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 1040,
-     "name": "Presents",
-     "price": 300,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 1050,
-     "name": "Sled",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "furniture",
-     "id": 10020,
-     "name": "Winter Tree",
-     "price": 500,
-     "gender": ""
-    },
-    {
-     "kind": "wallpaper",
-     "id": 11000,
-     "name": "Snowflakes",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "wallpaper",
-     "id": 11100,
-     "name": "Hollyleaf",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "wallpaper",
-     "id": 11200,
-     "name": "Snowman",
-     "price": 400,
-     "gender": ""
-    },
-    {
-     "kind": "flooring",
-     "id": 10010,
-     "name": "Igloo",
-     "price": 225,
-     "gender": ""
-    },
-    {
-     "kind": "flooring",
-     "id": 10000,
-     "name": "Ice Cube",
-     "price": 225,
-     "gender": ""
-    },
-    {
-     "kind": "moulding",
-     "id": 1090,
-     "name": "Winter Lights 3",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "moulding",
-     "id": 1080,
-     "name": "Winter Lights 1",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "moulding",
-     "id": 1085,
-     "name": "Winter Lights 2",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 11022,
-     "name": "Toon Troopers are hosting Holiday Parties!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 11017,
-     "name": "Snow doubt about it!",
-     "price": 150,
-     "gender": ""
-    },
-    {
-     "kind": "phrase",
-     "id": 11002,
-     "name": "Brrr!",
-     "price": 150,
-     "gender": ""
-    }
-   ]
-  },
-  {
-   "start": [
-    8,
-    20
-   ],
-   "end": [
-    9,
-    19
-   ],
-   "items": [
-    {
-     "kind": "accessory",
-     "id": 101,
-     "name": "hbb1",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 103,
-     "name": "hrb1",
-     "price": 250,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 117,
-     "name": "hgf1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 118,
-     "name": "hpt1",
-     "price": 400,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 123,
-     "name": "hcw1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 124,
-     "name": "hpr1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 125,
-     "name": "hpp1",
-     "price": 400,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 126,
-     "name": "hfs1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 127,
-     "name": "hsb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 128,
-     "name": "hst1",
-     "price": 400,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 129,
-     "name": "hsu1",
-     "price": 800,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 130,
-     "name": "hrb4",
-     "price": 250,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 202,
-     "name": "gmb1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 204,
-     "name": "gst1",
-     "price": 400,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 205,
-     "name": "g3d1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 206,
-     "name": "gav1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 208,
-     "name": "gdk1",
-     "price": 250,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 209,
-     "name": "gjo1",
-     "price": 400,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 210,
-     "name": "gsb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 302,
-     "name": "bpb2",
-     "price": 250,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 308,
-     "name": "bwg3",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 309,
-     "name": "bst1",
-     "price": 1500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 310,
-     "name": "bfn1",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 317,
-     "name": "bjp1",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 402,
-     "name": "sat2",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 403,
-     "name": "smb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 405,
-     "name": "swt1",
-     "price": 400,
-     "gender": "m",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 406,
-     "name": "smj1",
-     "price": 400,
-     "gender": "f",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 407,
-     "name": "sdk1",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 408,
-     "name": "sat3",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 409,
-     "name": "scs2",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 410,
-     "name": "scs3",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 411,
-     "name": "scs4",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 412,
-     "name": "scb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 413,
-     "name": "sfb1",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 306,
-     "name": "bwg1",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 318,
-     "name": "blg1",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 121,
-     "name": "hbb2",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 212,
-     "name": "ggm1",
-     "price": 400,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 214,
-     "name": "gie1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 312,
-     "name": "baw2",
-     "price": 1500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 150,
-     "name": "hwz1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 151,
-     "name": "hwz2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 147,
-     "name": "hat2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 422,
-     "name": "smb3",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 141,
-     "name": "hmk1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 146,
-     "name": "hhm1",
-     "price": 2500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 444,
-     "name": "sts5",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 122,
-     "name": "hbb3",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 430,
-     "name": "smj4",
-     "price": 400,
-     "gender": "f",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 145,
-     "name": "hrh1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 132,
-     "name": "hrb6",
-     "price": 250,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 161,
-     "name": "hbb5",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 134,
-     "name": "hat1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 149,
-     "name": "hhm2",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 207,
-     "name": "gce1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 215,
-     "name": "gmt1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 216,
-     "name": "gmt2",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 417,
-     "name": "ssb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 222,
-     "name": "gsr1",
-     "price": 400,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 321,
-     "name": "bsa2",
-     "price": 2000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 322,
-     "name": "bsa3",
-     "price": 2000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 307,
-     "name": "bwg2",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 135,
-     "name": "hhd1",
-     "price": 800,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 174,
-     "name": "hbn1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 434,
-     "name": "sst1",
-     "price": 3000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 435,
-     "name": "swb1",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 441,
-     "name": "srb2",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 446,
-     "name": "srb4",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 429,
-     "name": "slf1",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 110,
-     "name": "htp1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 148,
-     "name": "htr1",
-     "price": 10000,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 443,
-     "name": "sts4",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 426,
-     "name": "sfb4",
-     "price": 2000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 439,
-     "name": "smb5",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 143,
-     "name": "hhd2",
-     "price": 800,
-     "gender": "m",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 313,
-     "name": "bwt1",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 311,
-     "name": "baw1",
-     "price": 800,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 437,
-     "name": "swk1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 415,
-     "name": "smj2",
-     "price": 400,
-     "gender": "f",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 167,
-     "name": "hjh1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 157,
-     "name": "hpc2",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 106,
-     "name": "hrb2",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 109,
-     "name": "hht2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 421,
-     "name": "smb2",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 401,
-     "name": "sat1",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 447,
-     "name": "sat4",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 213,
-     "name": "ghg1",
-     "price": 1500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 330,
-     "name": "bfl1",
-     "price": 1500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 440,
-     "name": "sht2",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 425,
-     "name": "sfb3",
-     "price": 2000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 158,
-     "name": "hph1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 431,
-     "name": "smt1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 420,
-     "name": "scs5",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 155,
-     "name": "hhm5",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 419,
-     "name": "sts2",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 436,
-     "name": "swb2",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 428,
-     "name": "sfb6",
-     "price": 2000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 304,
-     "name": "bpd1",
-     "price": 400,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 301,
-     "name": "bpb1",
-     "price": 250,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 416,
-     "name": "smj3",
-     "price": 400,
-     "gender": "f",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 414,
-     "name": "sht1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 164,
-     "name": "hfr1",
-     "price": 3000,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 323,
-     "name": "bap1",
-     "price": 5000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 108,
-     "name": "hht1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 139,
-     "name": "hft1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 316,
-     "name": "bwg6",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 131,
-     "name": "hrb5",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 170,
-     "name": "hwt2",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 221,
-     "name": "gmo1",
-     "price": 1500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 225,
-     "name": "gag1",
-     "price": 1500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 305,
-     "name": "bpd2",
-     "price": 400,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 303,
-     "name": "bpb3",
-     "price": 250,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 144,
-     "name": "hpc1",
-     "price": 800,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 120,
-     "name": "hcr1",
-     "price": 10000,
-     "gender": "m",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 116,
-     "name": "hfz1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 217,
-     "name": "gmt3",
-     "price": 3500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 218,
-     "name": "gmt4",
-     "price": 3500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 219,
-     "name": "gmt5",
-     "price": 3500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 445,
-     "name": "srb3",
-     "price": 800,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 418,
-     "name": "sts1",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 432,
-     "name": "sox1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 427,
-     "name": "sfb5",
-     "price": 2000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 423,
-     "name": "smb4",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 137,
-     "name": "hch1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 163,
-     "name": "hsl1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 165,
-     "name": "hby1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 153,
-     "name": "hhm4",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 319,
-     "name": "bsa1",
-     "price": 2500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 154,
-     "name": "hfp2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 159,
-     "name": "hwg1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 162,
-     "name": "hbb6",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 315,
-     "name": "bwg5",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 160,
-     "name": "hbb4",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 102,
-     "name": "hsf1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 119,
-     "name": "hpb1",
-     "price": 400,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 136,
-     "name": "hbw1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 169,
-     "name": "hrb9",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 140,
-     "name": "hfd1",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 168,
-     "name": "hbb7",
-     "price": 250,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 138,
-     "name": "hdt1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 220,
-     "name": "gmn1",
-     "price": 1500,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 433,
-     "name": "srb1",
-     "price": 1500,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 442,
-     "name": "sts3",
-     "price": 250,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 424,
-     "name": "sfb2",
-     "price": 2000,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 404,
-     "name": "scs1",
-     "price": 400,
-     "gender": "",
-     "slot": "shoes"
-    },
-    {
-     "kind": "accessory",
-     "id": 156,
-     "name": "hnp1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 142,
-     "name": "hft2",
-     "price": 800,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 152,
-     "name": "hhm3",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 133,
-     "name": "hrb7",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 166,
-     "name": "hrb8",
-     "price": 400,
-     "gender": "f",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 211,
-     "name": "ggl1",
-     "price": 800,
-     "gender": "",
-     "slot": "glasses"
-    },
-    {
-     "kind": "accessory",
-     "id": 314,
-     "name": "bwg4",
-     "price": 1500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 320,
-     "name": "bwg7",
-     "price": 1500,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 173,
-     "name": "hob1",
-     "price": 1500,
-     "gender": "",
-     "slot": "hat"
-    },
-    {
-     "kind": "accessory",
-     "id": 328,
-     "name": "bob1",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    },
-    {
-     "kind": "accessory",
-     "id": 329,
-     "name": "bfg1",
-     "price": 3000,
-     "gender": "",
-     "slot": "backpack"
-    }
-   ]
+   "draws": []
   }
  ],
  "clothes": [
@@ -18703,7 +15418,7 @@
   {
    "kind": "clothing",
    "id": 120,
-   "name": "Native Camp",
+   "name": "Shirt",
    "price": 80,
    "gender": "m",
    "piece": "shirt",
@@ -18843,7 +15558,7 @@
   {
    "kind": "clothing",
    "id": 130,
-   "name": "Main Street",
+   "name": "Shirt",
    "price": 120,
    "gender": "",
    "piece": "shirt",
@@ -25283,7 +21998,7 @@
   {
    "kind": "clothing",
    "id": 1001,
-   "name": "Four Barrel",
+   "name": "Ghost Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25297,7 +22012,7 @@
   {
    "kind": "clothing",
    "id": 1002,
-   "name": "Flying Eagle",
+   "name": "Pumpkin Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25311,7 +22026,7 @@
   {
    "kind": "clothing",
    "id": 1100,
-   "name": "Dirt",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25325,7 +22040,7 @@
   {
    "kind": "clothing",
    "id": 1101,
-   "name": "Billy Budd",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25339,7 +22054,7 @@
   {
    "kind": "clothing",
    "id": 1102,
-   "name": "Captain Carl",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25353,7 +22068,7 @@
   {
    "kind": "clothing",
    "id": 1103,
-   "name": "Fishy Frank",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25367,7 +22082,7 @@
   {
    "kind": "clothing",
    "id": 1104,
-   "name": "Doctor Squall",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25381,7 +22096,7 @@
   {
    "kind": "clothing",
    "id": 1105,
-   "name": "Admiral Hook",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25395,7 +22110,7 @@
   {
    "kind": "clothing",
    "id": 1106,
-   "name": "Mrs. Starch",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25409,7 +22124,7 @@
   {
    "kind": "clothing",
    "id": 1107,
-   "name": "Cal Estenicks",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25451,7 +22166,7 @@
   {
    "kind": "clothing",
    "id": 1110,
-   "name": "Wood Tile",
+   "name": "Skirt",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25479,7 +22194,7 @@
   {
    "kind": "clothing",
    "id": 1112,
-   "name": "Gary Glubglub",
+   "name": "Bee Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25493,7 +22208,7 @@
   {
    "kind": "clothing",
    "id": 1113,
-   "name": "Lisa Luff",
+   "name": "Pirate Shirt",
    "price": 300,
    "gender": "",
    "piece": "shirt",
@@ -25507,7 +22222,7 @@
   {
    "kind": "clothing",
    "id": 1114,
-   "name": "Charlie Chum",
+   "name": "Super Toon Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25521,7 +22236,7 @@
   {
    "kind": "clothing",
    "id": 1115,
-   "name": "Sheila Squid, Atty",
+   "name": "Vampire Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25535,7 +22250,7 @@
   {
    "kind": "clothing",
    "id": 1116,
-   "name": "Barnacle Bessie",
+   "name": "Toonosaur Shirt",
    "price": 300,
    "gender": "",
    "piece": "shirt",
@@ -25549,7 +22264,7 @@
   {
    "kind": "clothing",
    "id": 1117,
-   "name": "Captain Yucks",
+   "name": "Bee Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25563,7 +22278,7 @@
   {
    "kind": "clothing",
    "id": 1118,
-   "name": "Choppy McDougal",
+   "name": "Pirate Shorts",
    "price": 300,
    "gender": "m",
    "piece": "bottom",
@@ -25591,7 +22306,7 @@
   {
    "kind": "clothing",
    "id": 1120,
-   "name": "Tile",
+   "name": "Vampire Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25605,7 +22320,7 @@
   {
    "kind": "clothing",
    "id": 1121,
-   "name": "Linda Landlubber",
+   "name": "Toonosaur Shorts",
    "price": 300,
    "gender": "m",
    "piece": "bottom",
@@ -25619,7 +22334,7 @@
   {
    "kind": "clothing",
    "id": 1122,
-   "name": "Salty Stan",
+   "name": "Bee Shorts",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25633,7 +22348,7 @@
   {
    "kind": "clothing",
    "id": 1123,
-   "name": "Electra Eel",
+   "name": "Pirate Shorts",
    "price": 300,
    "gender": "f",
    "piece": "bottom",
@@ -25647,7 +22362,7 @@
   {
    "kind": "clothing",
    "id": 1124,
-   "name": "Flappy Docksplinter",
+   "name": "Super Toon Shorts",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25661,7 +22376,7 @@
   {
    "kind": "clothing",
    "id": 1125,
-   "name": "Eileen Overboard",
+   "name": "Vampire Shorts",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25675,7 +22390,7 @@
   {
    "kind": "clothing",
    "id": 1126,
-   "name": "Fisherman Barney",
+   "name": "Toonosaur Shorts",
    "price": 300,
    "gender": "f",
    "piece": "bottom",
@@ -25703,7 +22418,7 @@
   {
    "kind": "clothing",
    "id": 1200,
-   "name": "Dover",
+   "name": "Shirt",
    "price": 200,
    "gender": "f",
    "piece": "shirt",
@@ -25717,7 +22432,7 @@
   {
    "kind": "clothing",
    "id": 1201,
-   "name": "Barnacle Barbara",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25731,7 +22446,7 @@
   {
    "kind": "clothing",
    "id": 1202,
-   "name": "Art",
+   "name": "Shirt",
    "price": 200,
    "gender": "m",
    "piece": "shirt",
@@ -25745,7 +22460,7 @@
   {
    "kind": "clothing",
    "id": 1203,
-   "name": "Ahab",
+   "name": "Shirt",
    "price": 200,
    "gender": "f",
    "piece": "shirt",
@@ -25759,7 +22474,7 @@
   {
    "kind": "clothing",
    "id": 1204,
-   "name": "Rocky Shores",
+   "name": "Skirt",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25829,7 +22544,7 @@
   {
    "kind": "clothing",
    "id": 1209,
-   "name": "Professor Plank",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25843,7 +22558,7 @@
   {
    "kind": "clothing",
    "id": 1210,
-   "name": "Gang Wei",
+   "name": "Skirt",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25857,7 +22572,7 @@
   {
    "kind": "clothing",
    "id": 1211,
-   "name": "Wynn Bag",
+   "name": "Skirt",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25871,7 +22586,7 @@
   {
    "kind": "clothing",
    "id": 1212,
-   "name": "Toby Tonguestinger",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25885,7 +22600,7 @@
   {
    "kind": "clothing",
    "id": 1300,
-   "name": "Victoria",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25899,7 +22614,7 @@
   {
    "kind": "clothing",
    "id": 1301,
-   "name": "Alice",
+   "name": "Shirt",
    "price": 225,
    "gender": "",
    "piece": "shirt",
@@ -25913,7 +22628,7 @@
   {
    "kind": "clothing",
    "id": 1302,
-   "name": "Melville",
+   "name": "Shorts",
    "price": 200,
    "gender": "f",
    "piece": "bottom",
@@ -25927,7 +22642,7 @@
   {
    "kind": "clothing",
    "id": 1303,
-   "name": "Claggart",
+   "name": "Shorts",
    "price": 200,
    "gender": "m",
    "piece": "bottom",
@@ -25941,7 +22656,7 @@
   {
    "kind": "clothing",
    "id": 1304,
-   "name": "Svetlana",
+   "name": "O'Shirt",
    "price": 25,
    "gender": "",
    "piece": "shirt",
@@ -25955,7 +22670,7 @@
   {
    "kind": "clothing",
    "id": 1305,
-   "name": "Shorts",
+   "name": "O'Shorts",
    "price": 25,
    "gender": "m",
    "piece": "bottom",
@@ -25969,7 +22684,7 @@
   {
    "kind": "clothing",
    "id": 1306,
-   "name": "Skirt",
+   "name": "O'Skirt",
    "price": 25,
    "gender": "f",
    "piece": "bottom",
@@ -25983,7 +22698,7 @@
   {
    "kind": "clothing",
    "id": 1400,
-   "name": "Newport",
+   "name": "Matthew's Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -25997,7 +22712,7 @@
   {
    "kind": "clothing",
    "id": 1401,
-   "name": "Shirt",
+   "name": "Jessica's Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -26011,7 +22726,7 @@
   {
    "kind": "clothing",
    "id": 1402,
-   "name": "Shirt",
+   "name": "Marissa's Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -26081,7 +22796,7 @@
   {
    "kind": "clothing",
    "id": 1500,
-   "name": "Pastoral",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -26137,7 +22852,7 @@
   {
    "kind": "clothing",
    "id": 1600,
-   "name": "Harlequin",
+   "name": "Trap Outfit",
    "price": 500,
    "gender": "",
    "piece": "shirt",
@@ -26263,7 +22978,7 @@
   {
    "kind": "clothing",
    "id": 1700,
-   "name": "Moon",
+   "name": "Shirt",
    "price": 200,
    "gender": "",
    "piece": "shirt",
@@ -27340,76 +24055,6 @@
   },
   {
    "kind": "clothing",
-   "id": 1777,
-   "name": "Smashed Lawbot Shirt",
-   "price": 20,
-   "gender": "",
-   "piece": "shirt",
-   "tex": 119,
-   "color": 27,
-   "map": "",
-   "sleeve": "",
-   "skirt": false,
-   "color_index": 0
-  },
-  {
-   "kind": "clothing",
-   "id": 1778,
-   "name": "Most C.J.s Defeated Shirt",
-   "price": 5000,
-   "gender": "",
-   "piece": "shirt",
-   "tex": 120,
-   "color": 27,
-   "map": "",
-   "sleeve": "",
-   "skirt": false,
-   "color_index": 0
-  },
-  {
-   "kind": "clothing",
-   "id": 1779,
-   "name": "Lawbot Smasher Shirt",
-   "price": 5000,
-   "gender": "",
-   "piece": "shirt",
-   "tex": 121,
-   "color": 27,
-   "map": "",
-   "sleeve": "",
-   "skirt": false,
-   "color_index": 0
-  },
-  {
-   "kind": "clothing",
-   "id": 1780,
-   "name": "Lawbot Smasher Shorts",
-   "price": 5000,
-   "gender": "m",
-   "piece": "bottom",
-   "tex": 46,
-   "color": 27,
-   "map": "",
-   "sleeve": "",
-   "skirt": false,
-   "color_index": 0
-  },
-  {
-   "kind": "clothing",
-   "id": 1781,
-   "name": "Lawbot Smasher Shorts",
-   "price": 5000,
-   "gender": "f",
-   "piece": "bottom",
-   "tex": 50,
-   "color": 27,
-   "map": "",
-   "sleeve": "",
-   "skirt": false,
-   "color_index": 0
-  },
-  {
-   "kind": "clothing",
    "id": 1782,
    "name": "Racing Shirt 3",
    "price": 5000,
@@ -27663,7 +24308,7 @@
   {
    "kind": "clothing",
    "id": 1800,
-   "name": "Stars",
+   "name": "Shirt",
    "price": 5000,
    "gender": "",
    "piece": "shirt",
@@ -27953,6 +24598,2666 @@
    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_avt_shirtSleeve_anniversary.png",
    "skirt": false,
    "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30001,
+   "name": "Purple Vest Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 11,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30002,
+   "name": "Soccer Ball Shirt",
+   "price": 0,
+   "gender": "",
+   "piece": "shirt",
+   "tex": 16,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_17.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30003,
+   "name": "Lightning Bolt Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 17,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_18.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30004,
+   "name": "Number 19 Shirt",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 18,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_19.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_19.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 21,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 22,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 23,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 24,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 25,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 17
+  },
+  {
+   "kind": "clothing",
+   "id": 30005,
+   "name": "Fringed Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 13,
+   "color": 26,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_14.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_16.png",
+   "skirt": false,
+   "color_index": 18
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 21,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 22,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 23,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 24,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 25,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 17
+  },
+  {
+   "kind": "clothing",
+   "id": 30006,
+   "name": "Hearts Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 20,
+   "color": 26,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_21.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 18
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 21,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 22,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 23,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 24,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 25,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 17
+  },
+  {
+   "kind": "clothing",
+   "id": 30007,
+   "name": "Star Shirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "shirt",
+   "tex": 21,
+   "color": 26,
+   "map": "res://assets/toons/clothes/catalog/desat_shirt_22.png",
+   "sleeve": "res://assets/toons/clothes/catalog/desat_sleeve_1.png",
+   "skirt": false,
+   "color_index": 18
+  },
+  {
+   "kind": "clothing",
+   "id": 30008,
+   "name": "Scientist Coat, Bow Tie",
+   "price": 0,
+   "gender": "",
+   "piece": "shirt",
+   "tex": 97,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistC.png",
+   "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30009,
+   "name": "Scientist Coat, Purple Tie",
+   "price": 0,
+   "gender": "",
+   "piece": "shirt",
+   "tex": 98,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistA.png",
+   "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30010,
+   "name": "Scientist Coat, Green Tie",
+   "price": 0,
+   "gender": "",
+   "piece": "shirt",
+   "tex": 99,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistB.png",
+   "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 14,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 15,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 16,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 17,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 18,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 19,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 20,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30011,
+   "name": "Striped Hem Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 5,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_8.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 13,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 14,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 15,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 16,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 17,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 18,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 20,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30012,
+   "name": "Flame Shorts",
+   "price": 0,
+   "gender": "m",
+   "piece": "bottom",
+   "tex": 6,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_9.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30013,
+   "name": "Scientist Shorts, Green",
+   "price": 0,
+   "gender": "",
+   "piece": "bottom",
+   "tex": 37,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistA.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30014,
+   "name": "Scientist Shorts, Orange",
+   "price": 0,
+   "gender": "",
+   "piece": "bottom",
+   "tex": 38,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistB.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30015,
+   "name": "Scientist Shorts, Blue",
+   "price": 0,
+   "gender": "",
+   "piece": "bottom",
+   "tex": 39,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistC.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 21,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 22,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 23,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 24,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 25,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30016,
+   "name": "Spotted Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 1,
+   "color": 26,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_2.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 17
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 21,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 22,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 13
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 23,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 14
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 24,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 15
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 25,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 16
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 26,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 17
+  },
+  {
+   "kind": "clothing",
+   "id": 30017,
+   "name": "Pocket Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 7,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_skirt_6.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 18
+  },
+  {
+   "kind": "clothing",
+   "id": 30018,
+   "name": "Baseball Jersey",
+   "price": 0,
+   "gender": "m",
+   "piece": "shirt",
+   "tex": 30018,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/male_shirtNew12.png",
+   "sleeve": "res://assets/toons/clothes/catalog/male_sleeveNew12.png",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30019,
+   "name": "Purple Striped Shorts",
+   "price": 0,
+   "gender": "",
+   "piece": "bottom",
+   "tex": 30019,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/desat_shorts_3.png",
+   "sleeve": "",
+   "skirt": false,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 0,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 0
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 1,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 1
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 2,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 2
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 3,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 3
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 4,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 4
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 5,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 5
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 6,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 6
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 7,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 7
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 8,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 8
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 9,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 9
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 10,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 10
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 11,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 11
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 12,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 12
+  },
+  {
+   "kind": "clothing",
+   "id": 30020,
+   "name": "Pleated Skirt",
+   "price": 0,
+   "gender": "f",
+   "piece": "bottom",
+   "tex": 30020,
+   "color": 27,
+   "map": "res://assets/toons/clothes/catalog/tt_t_chr_avt_longSkirt_desat1.png",
+   "sleeve": "",
+   "skirt": true,
+   "color_index": 13
   }
  ]
 }

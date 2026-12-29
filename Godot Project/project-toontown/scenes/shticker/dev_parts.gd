@@ -417,6 +417,7 @@ class Mirror extends Control:
 	var _actor: ToonActor
 	var _called := ""
 	var _look := ""
+	var _worn := {}
 	# Toons face away from this camera until they are turned.
 	var _turn := PI
 	var _px := 16
@@ -468,6 +469,12 @@ class Mirror extends Control:
 		var tall := style.avatar_height() + 0.7
 		_camera.size = maxf(tall * 1.12, 4.0)
 		_camera.position = Vector3(0.0, tall * 0.5, 9.0)
+
+	## Hats and the rest, by slot.
+	func wear(worn: Dictionary) -> void:
+		if _actor != null and worn != _worn:
+			_worn = worn.duplicate()
+			_actor.wear_accessories(_worn)
 
 	func _gui_input(event: InputEvent) -> void:
 		var move := event as InputEventMouseMotion

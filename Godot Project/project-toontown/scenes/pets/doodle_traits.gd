@@ -75,7 +75,6 @@ static func roll(rng: RandomNumberGenerator, zone: int) -> Dictionary:
 	if not _INC.has(key):
 		key = "2000"
 	var rows: Array = []
-	var extreme: Array = []
 	var total := 0.0
 	for field in _FIELDS:
 		var spec: Array = field
@@ -101,16 +100,68 @@ static func roll(rng: RandomNumberGenerator, zone: int) -> Dictionary:
 		rows.append(row)
 		if worth:
 			total += value if higher else 1.0 - value
-		if worth and quality != 2:
-			extreme.append(row)
+	return {"rows": rows, "overall": total / float(_FIELDS.size()), "lines": lines_of(rows)}
+
+
+# ---- For the Developer page ----
+
+static func trait_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for spec: Array in _FIELDS:
+		names.append(String(spec[0]))
+	return names
+
+
+## Short words for the five steps of a trait, from one end to the other. A doodle's card
+## does not mention the middle one.
+static func words_of(trait_name: String) -> PackedStringArray:
+	if trait_name == "excitementThreshold":
+		return ["Very Calm", "Calm", "Average", "Lively", "Very Lively"]
+	var words := PackedStringArray()
+	for line: String in _LINES[trait_name]:
+		words.append(line.get_slice(" ", 0))
+	words.insert(2, "Average")
+	return words
+
+
+## Where a doodle is among those five.
+static func step_of(rows: Array, trait_name: String) -> int:
+	for row: Dictionary in rows:
+		if String(row.get("name", "")) == trait_name:
+			return int(row.get("quality", 2))
+	return 2
+
+
+## The row for one of the five.
+static func row_at(trait_name: String, step: int) -> Dictionary:
+	for spec: Array in _FIELDS:
+		if String(spec[0]) != trait_name:
+			continue
+		var kind := String(spec[1])
+		var span: Array = _SPAN[kind]
+		var higher := kind == "inc"
+		var share: float = [0.04, 0.18, 0.5, 0.82, 0.96][clampi(step, 0, 4)]
+		var value := _snap(lerpf(float(span[0]), float(span[1]), share if higher else 1.0 - share))
+		var percent := _percent(kind, value)
+		return {
+			"name": trait_name, "value": value, "kind": kind, "worth": bool(spec[2]), "higher": higher,
+			"percentile": percent if higher else 1.0 - percent, "quality": _quality(kind, percent), "extreme": _extreme_amount(percent),
+		}
+	return {}
+
+
+## What stands out about a doodle, the strongest first.
+static func lines_of(rows: Array) -> PackedStringArray:
+	var extreme: Array = rows.filter(func(row: Variant) -> bool:
+		return row is Dictionary and bool((row as Dictionary).get("worth", false)) and int((row as Dictionary).get("quality", 2)) != 2)
 	extreme.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["extreme"]) > float(b["extreme"]))
 	var lines: PackedStringArray = []
-	for row in extreme:
+	for row: Dictionary in extreme:
 		var words: Array = _LINES.get(String(row["name"]), [])
 		var slot := _word_slot(int(row["quality"]))
 		if slot >= 0 and slot < words.size():
 			lines.append(String(words[slot]))
-	return {"rows": rows, "overall": total / float(_FIELDS.size()), "lines": lines}
+	return lines
 
 
 static func blank_mood() -> Dictionary:

@@ -3390,7 +3390,7 @@ func _request_summon(district: int, slug: String, query: String, level: int, x: 
 func _share_dev(kind: String, state: Dictionary) -> void:
 	if not is_authority():
 		return
-	if kind != "gags" and kind != "cogs" and kind != "rules" and kind != "boss" and kind != "fireworks":
+	if kind != "gags" and kind != "cogs" and kind != "rules" and kind != "boss" and kind != "fireworks" and kind != "catalog":
 		return
 	_store("dev:" + kind, state)
 

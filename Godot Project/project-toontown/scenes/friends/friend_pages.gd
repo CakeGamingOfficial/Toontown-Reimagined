@@ -1,7 +1,7 @@
 extends Control
 
 ## What is under the tabs of another Toon's Details: their gags and experience, ToonTasks,
-## Cog suits, or boss rewards. It is drawn as one long sheet that scrolls when it has to.
+## Cog suits, boss rewards, or their Doodle. It is drawn as one long sheet that scrolls when it has to.
 ## Sizes are in steps, and `k` is how many pixels a step is.
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -15,11 +15,14 @@ const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
+const _PORTRAIT := preload("res://scenes/pets/doodle_portrait.gd")
+const _TRICKS := preload("res://scenes/pets/doodle_trainer.gd")
 const ART := _LOOK.ART
 const GAGS := 0
 const TASKS := 1
 const SUITS := 2
 const REWARDS := 3
+const DOODLE := 4
 const WIDE := 472.0
 const _GREEN := Color(0.25, 0.72, 0.32)
 const _SPECIAL_TINTS := {"daily": Color(1.0, 0.55, 0.1), "weekly": Color(0.2, 0.5, 0.97), "fun": Color(0.93, 0.3, 0.66)}
@@ -38,6 +41,7 @@ var k := 1.0
 var tab := GAGS
 var _card: Dictionary = {}
 var _deck: _DECK
+var _pet: _PORTRAIT
 var _prototype_art: Array[Texture2D] = []
 
 
@@ -58,6 +62,13 @@ func show_card(card: Dictionary, which: int) -> void:
 			_prototype_art.append(_LAB.icon(at))
 	if tab == SUITS and has("suits"):
 		_take_heads()
+	if tab == DOODLE and has("doodle"):
+		if _pet == null:
+			_pet = _PORTRAIT.new()
+			add_child(_pet)
+		_pet.show_pet(_card["doodle"]["dna"])
+	if _pet != null:
+		_pet.visible = tab == DOODLE and has("doodle")
 	queue_redraw()
 
 
@@ -74,13 +85,15 @@ func tall() -> float:
 			return _SUIT_ROW * 5.0 if has("suits") else 60.0
 		REWARDS:
 			return _walk_rewards(false) if has("sos") else 60.0
+		DOODLE:
+			return 322.0
 	return _GAG_ROW * ToonLoadout.TRACK_NAMES.size()
 
 
 func _draw() -> void:
 	if size.x < 20.0 or _card.is_empty():
 		return
-	var needs: String = ["exp", "tasks", "suits", "sos"][tab]
+	var needs: String = ["exp", "tasks", "suits", "sos", "doodle"][tab]
 	if not has(needs):
 		_write("Their game is too old to share this.", Vector2(WIDE * 0.5, 30.0), 17.0, WIDE - 20.0, _LOOK.INK)
 		return
@@ -95,6 +108,8 @@ func _draw() -> void:
 				_draw_suit(DisguisePage._TASKLINE[spot], spot * _SUIT_ROW)
 		REWARDS:
 			_walk_rewards(true)
+		DOODLE:
+			_draw_doodle()
 
 
 func _area(x: float, y: float, wide: float, high: float) -> Rect2:
@@ -298,7 +313,7 @@ func _walk_rewards(ink: bool) -> float:
 			_chip(Vector2(120.0 * (at + 1), y), _LAB.NAMES[at], "Prototype", _prototype_art[at] if at < _prototype_art.size() else null, _LAB.INKS[at], _card["prototypes"][at], Vector2(112.0, 44.0))
 	y += 54.0
 	var sos: Array[PackedInt32Array] = _card["sos"]
-	y = _section("SOS Cards: %d of 16" % sos.size(), sos.is_empty(), y, ink)
+	y = _section("SOS Cards: %d of %d" % [sos.size(), _REWARDS.MAX_SOS], sos.is_empty(), y, ink)
 	if ink:
 		for at: int in sos.size():
 			var card := _REWARDS.sos_by_id(sos[at][0])
@@ -349,3 +364,35 @@ func _chip(at: Vector2, words: String, under: String, art: Texture2D, tint: Colo
 	draw_circle(hub, 10.5 * k, ART.INK, true, -1.0, true)
 	draw_circle(hub, 8.8 * k, _LOOK.YELLOW if some else Color(0.88, 0.88, 0.9), true, -1.0, true)
 	ART.fit(self, str(count), hub, int(12.0 * k), 16.0 * k, ART.INK)
+
+
+const _MOODS := {
+	"neutral": "Content", "excitement": "Excited", "playfulness": "Playful", "affection": "Full of love",
+	"boredom": "Bored", "restlessness": "Restless", "loneliness": "Lonely", "sadness": "Sad", "fatigue": "Tired",
+	"hunger": "Hungry", "anger": "Grumpy", "confusion": "Confused", "surprise": "Surprised",
+}
+
+
+## Their Doodle: a live picture, its mood and traits, and how well it knows each trick.
+func _draw_doodle() -> void:
+	var doodle: Dictionary = _card["doodle"]
+	var tint := _LOOK.PURPLE
+	ART.shape(self, _area(0.0, 0.0, 190.0, 318.0), 14.0 * k, tint.lightened(0.8), tint.lightened(0.55), tint.darkened(0.2), 2.0 * k)
+	ART.medal(self, Vector2(95.0, 92.0) * k, 80.0 * k, tint.lightened(0.7))
+	_pet.position = Vector2(15.0, 10.0) * k
+	_pet.size = Vector2.ONE * 160.0 * k
+	var called: String = doodle["name"]
+	_write(called if called != "" else "Doodle", Vector2(95.0, 192.0), 21.0, 176.0, _LOOK.INK)
+	_write("Boy" if int(doodle["dna"][8]) == 1 else "Girl", Vector2(95.0, 212.0), 13.0, 176.0, Color(_LOOK.INK, 0.7))
+	_write(String(_MOODS.get(doodle["mood"], "Content")), Vector2(95.0, 230.0), 15.0, 176.0, tint.darkened(0.3))
+	var traits: Array = doodle["traits"]
+	for at: int in traits.size():
+		_write(String(traits[at]), Vector2(95.0, 252.0 + at * 17.0), 13.0, 176.0, Color(_LOOK.INK, 0.8))
+	for trick: int in _TRICKS.NAMES.size():
+		var y := trick * 45.5
+		var known := int(doodle["tricks"][trick]) / 100.0
+		var ink: Color = _TRICKS.TINTS[trick]
+		ART.shape(self, _area(198.0, y, WIDE - 204.0, 41.0), 10.0 * k, ink.lightened(0.8), ink.lightened(0.55), ink.darkened(0.2), 1.5 * k)
+		_write(_TRICKS.NAMES[trick], Vector2(210.0, y + 20.5), 17.0, 100.0, _LOOK.INK, 0.0)
+		_TRICKS.stars(self, Vector2(338.0, y + 13.0) * k, 8.5 * k, known)
+		_tube(Rect2(328.0, y + 23.5, 128.0, 13.0), int(doodle["tricks"][trick]), 100, "%d%%" % int(doodle["tricks"][trick]), ink)

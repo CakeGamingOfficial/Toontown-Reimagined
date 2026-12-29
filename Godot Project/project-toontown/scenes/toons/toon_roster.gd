@@ -37,14 +37,17 @@ static func set_slot(index: int, style: ToonStyle) -> void:
 	DisguisePage.reset_slot(index)
 	KartGarage.reset_slot(index)
 	FriendsBook.reset_slot(index)
+	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
 	if style.av_id <= 0:
 		style.av_id = _fresh_id()
 	_slots[index] = style
 	_save()
+	CatalogCloset.keep_starters(style)
 	# A new toon must not inherit the journal, gags, or jellybeans of whoever used this slot.
 	ToonTasks.reset_slot(index)
 	ToonLoadout.reset_slot(index)
 	_BEANS.reset_slot(index)
+	load("res://scenes/pets/doodle_kennel.gd").reset_slot(index)
 	_FISH.reset_slot(index)
 
 
@@ -56,6 +59,7 @@ static func update_slot(index: int, style: ToonStyle) -> void:
 		return
 	_slots[index] = style
 	_save()
+	CatalogCloset.keep_starters(style)
 
 
 static func clear_slot(index: int) -> void:
@@ -66,6 +70,7 @@ static func clear_slot(index: int) -> void:
 	DisguisePage.reset_slot(index)
 	KartGarage.reset_slot(index)
 	FriendsBook.reset_slot(index)
+	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
 	_slots[index] = null
 	if _selected == index:
 		_selected = -1
@@ -73,6 +78,7 @@ static func clear_slot(index: int) -> void:
 	ToonTasks.reset_slot(index)
 	ToonLoadout.reset_slot(index)
 	_BEANS.reset_slot(index)
+	load("res://scenes/pets/doodle_kennel.gd").reset_slot(index)
 	_FISH.reset_slot(index)
 
 

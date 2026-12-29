@@ -13,6 +13,8 @@ static var _facts_until := 0
 
 ## Doodle Training from the Cattlelog. The doodle starts this far along.
 const TRAINED := 0.4
+## A trick that worked in a battle teaches about as much as one missed treat in training.
+const _BATTLE_LESSON := 0.01
 
 
 static func has_pet() -> bool:
@@ -45,6 +47,21 @@ static func save_pet(pet_name: String, dna: Array, zone: int, traits: Array = []
 		"mood_at": Time.get_unix_time_from_system(),
 	}
 	_write()
+
+
+## The doodle of the Toon in a seat, for the Developer page. A copy, or empty without one.
+static func of_slot(index: int) -> Dictionary:
+	_ensure()
+	if index < 0 or index >= _slots.size() or not (_slots[index] as Dictionary).has("dna"):
+		return {}
+	return (_slots[index] as Dictionary).duplicate(true)
+
+
+static func put_slot(index: int, record: Dictionary) -> void:
+	_ensure()
+	if index >= 0 and index < _slots.size():
+		_slots[index] = record
+		_write()
 
 
 ## Whether the trick works, and how much it heals. The district rolls this from
@@ -105,7 +122,7 @@ static func learn(trick_id: int) -> void:
 	var tricks: Array = record.get("tricks", [])
 	while tricks.size() < 7:
 		tricks.append(0.0)
-	tricks[trick_id] = minf(float(tricks[trick_id]) + 0.0005, 1.0)
+	tricks[trick_id] = minf(float(tricks[trick_id]) + _BATTLE_LESSON, 1.0)
 	record["tricks"] = tricks
 	_write()
 
@@ -137,6 +154,35 @@ static func clear() -> void:
 		return
 	_slots[slot] = {}
 	_write()
+
+
+## A deleted Toon takes their doodle with them. The next Toon in the seat starts without one.
+static func reset_slot(index: int) -> void:
+	_ensure()
+	if index < 0 or index >= _slots.size() or (_slots[index] as Dictionary).is_empty():
+		return
+	_slots[index] = {}
+	_write()
+
+
+## What another player's Details shows about this Toon's doodle. Empty without one.
+static func detail_card() -> Dictionary:
+	var record := current()
+	if record.is_empty():
+		return {}
+	var life := preload("res://scenes/pets/doodle_traits.gd")
+	var rows: Array = record.get("traits", [])
+	var mood: Dictionary = record.get("mood", {})
+	var stamp := float(record.get("mood_at", 0.0))
+	if stamp > 0.0:
+		mood = life.drift(mood, rows, clampf(Time.get_unix_time_from_system() - stamp, 0.0, 48.0 * 3600.0))
+	return {
+		"name": String(record.get("name", "")),
+		"dna": (record["dna"] as Array).map(func(gene: Variant) -> int: return int(gene)),
+		"tricks": (battle_facts()["skill"] as Array).map(func(known: Variant) -> int: return int(round(float(known) * 100.0))),
+		"mood": life.dominant(mood, rows),
+		"traits": Array(life.lines_of(rows)).slice(0, 4),
+	}
 
 
 static func _slot() -> int:

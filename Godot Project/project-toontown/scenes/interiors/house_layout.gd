@@ -12,7 +12,8 @@ const _SURFACES: Array[String] = ["wallpaper", "flooring", "moulding", "wainscot
 
 static var _loaded := false
 static var _book: Dictionary = {}
-## The friend's house this Toon is a guest in. It is never saved.
+## Somebody else's house, a friend's or another Toon of this player's. It is
+## looked at and never saved.
 static var _guest: Dictionary = {}
 
 
@@ -22,8 +23,10 @@ static func known() -> bool:
 
 
 ## What guests are shown. The trash is nobody's business.
-static func shared() -> Dictionary:
-	var record := _record()
+static func shared(owner: int) -> Dictionary:
+	_ensure()
+	var kept: Variant = _book.get(str(owner), {})
+	var record: Dictionary = (kept as Dictionary).duplicate(true) if kept is Dictionary else {}
 	record.erase("trash")
 	return record
 
@@ -33,12 +36,12 @@ static func fresh_guest() -> void:
 
 
 static func _shelf() -> Dictionary:
-	if not _VISIT.visiting():
+	if _VISIT.own_room():
 		return _book
 	var key := _key()
 	if not _guest.has(key):
 		_guest.clear()
-		var layout: Variant = _VISIT.card().get("layout", {})
+		var layout: Variant = _VISIT.resident(_VISIT.house_seat()).get("layout", {}) if _VISIT.visiting() else _book.get(key, {})
 		if layout is Dictionary and (layout as Dictionary).has("starters"):
 			_guest[key] = (layout as Dictionary).duplicate(true)
 	return _guest
@@ -273,7 +276,7 @@ static func _release(record: Dictionary, token: String) -> void:
 
 
 static func _key() -> String:
-	return str(_VISIT.owner() if _VISIT.visiting() else ToonRoster.avatar_id())
+	return str(_VISIT.resident_id())
 
 
 static func _ensure() -> void:
@@ -288,6 +291,6 @@ static func _ensure() -> void:
 
 
 static func _write() -> void:
-	if _VISIT.visiting():
+	if not _VISIT.own_room():
 		return
 	_SAFE.write(_PATH, JSON.stringify(_book))

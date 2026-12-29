@@ -48,7 +48,7 @@ static func place(host: Node) -> void:
 	if host == null or host.get_node_or_null("HouseRoom") != null or not ResourceLoader.exists(_MODEL):
 		return
 	_seat = clampi(int(host.get("estate_slot")), 0, 5) if "estate_slot" in host else 0
-	_now = _name_of(_HOUSE.wanted())
+	_now = _name_of(_HOUSE.wanted(_seat))
 	var room := (load("res://scenes/interiors/house_rooms.gd") as GDScript).new() as Node3D
 	room.name = "HouseRoom"
 	host.add_child(room)
@@ -157,7 +157,7 @@ func _process(delta: float) -> void:
 		return
 	_wait = _LOOK
 	# A new house can be picked over the phone, while the owner stands in the old one.
-	if _HOUSE.wanted() == _shown or _busy():
+	if _HOUSE.wanted(_seat) == _shown or _busy():
 		return
 	_build()
 	var host := get_parent()
@@ -178,7 +178,7 @@ func lift_roof(off: bool) -> void:
 
 
 func _build() -> void:
-	_shown = _HOUSE.wanted()
+	_shown = _HOUSE.wanted(_seat)
 	_now = _name_of(_shown)
 	for old in get_children():
 		remove_child(old)

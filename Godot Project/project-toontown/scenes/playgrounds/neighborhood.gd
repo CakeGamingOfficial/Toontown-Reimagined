@@ -14,12 +14,14 @@ const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const _BACKDROP := preload("res://scenes/sky/cog_backdrop.gdshader")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const MUSIC_VOLUME := 0.8
 
 @export var music_path := ""
 @export var sky_kind := "tt"
 @export var zones_path := ""
-# Pick a Toon slot that owns this estate. -1 keeps every house lot.
+# On an estate, the Pick a Toon slot of the Toon whose estate it is. In a house, the slot of
+# the Toon who lives there. -1 is anywhere else.
 @export var estate_slot := -1
 
 var _view := preload("res://scenes/streets/street_view.gd").new()
@@ -36,7 +38,7 @@ func _ready() -> void:
 	_prepare_cog_sky()
 	if Engine.is_editor_hint():
 		return
-	preload("res://scenes/estate/estate_visit.gd").arrive(scene_file_path)
+	_VISIT.arrive(scene_file_path)
 	# The farm link has to exist before collision and before the toon looks for a shaft.
 	preload("res://scenes/places/farm_link.gd").place(self)
 	_ensure_playground_toon()
@@ -54,13 +56,15 @@ func _ready() -> void:
 	preload("res://scenes/cog_hq/bossbot_doors.gd").place(self)
 	preload("res://scenes/cog_hq/lawbot_doors.gd").place(self)
 	preload("res://scenes/cog_hq/sellbot_hq_doors.gd").place(self)
-	if estate_slot >= 0:
-		_keep_estate_house(estate_slot)
-		preload("res://scenes/estate/estate_house.gd").place(self, estate_slot)
-		_DOORS.ensure_exterior(self, estate_slot)
-		var house := _DOORS.find_house(self, estate_slot)
-		if house != null:
-			_DOORS.seal(house)
+	var on_estate := estate_slot >= 0 and _PLACES.is_estate(scene_file_path)
+	if on_estate:
+		# EstateLoader.loadHouses builds all six lots, one for each Toon of the player's.
+		for seat in _VISIT.SEATS:
+			preload("res://scenes/estate/estate_house.gd").place(self, seat)
+			_DOORS.ensure_exterior(self, seat)
+			var house := _DOORS.find_house(self, seat)
+			if house != null:
+				_DOORS.seal(house)
 	elif _PLACES.is_house(scene_file_path):
 		_DOORS.seal(self)
 	_ready_music()
@@ -74,9 +78,11 @@ func _ready() -> void:
 	if scene_file_path.ends_with("daisy_gardens.tscn"):
 		preload("res://scenes/playgrounds/playground_butterflies.gd").place(self)
 		preload("res://scenes/playgrounds/playground_flower.gd").place(self)
-	if estate_slot >= 0 and not _PLACES.is_house(scene_file_path):
-		preload("res://scenes/estate/garden_plots.gd").place(self, estate_slot)
-		preload("res://scenes/estate/estate_yard.gd").place(self, estate_slot)
+	if on_estate:
+		for seat in _VISIT.SEATS:
+			preload("res://scenes/estate/garden_plots.gd").place(self, seat)
+		preload("res://scenes/estate/estate_yard.gd").place(self)
+		preload("res://scenes/estate/estate_family.gd").place(self)
 		preload("res://scenes/estate/estate_cannon.gd").place(self)
 	if scene_file_path.ends_with("party_grounds.tscn"):
 		preload("res://scenes/parties/toon_party.gd").place_grounds(self)
@@ -95,24 +101,6 @@ func _ready() -> void:
 	preload("res://scenes/streets/street_suits.gd").attach(self)
 	preload("res://scenes/battle/street_fight.gd").attach(self)
 	_view.refresh()
-
-
-func _keep_estate_house(slot: int) -> void:
-	# EstateLoader.loadHouses builds six lots. A toon's own estate keeps the
-	# lot at HouseGlobals.houseDrops[slot] and leaves the others empty.
-	var kept := "esHouse_%d" % clampi(slot, 0, 5)
-	var extra: Array[Node] = []
-	_collect_other_houses(self, kept, extra)
-	for house in extra:
-		house.free()
-
-
-func _collect_other_houses(node: Node, kept: String, extra: Array[Node]) -> void:
-	for child in node.get_children():
-		if str(child.name).begins_with("esHouse_") and str(child.name) != kept:
-			extra.append(child)
-		else:
-			_collect_other_houses(child, kept, extra)
 
 
 func _ready_playground_treasures() -> void:

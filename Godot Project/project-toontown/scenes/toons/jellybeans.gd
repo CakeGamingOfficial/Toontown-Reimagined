@@ -110,11 +110,12 @@ static func fill_pouch() -> void:
 	_write()
 
 
-## ~max. The biggest jar, a full bank, and the biggest vault, filled.
-static func max_beans() -> void:
+## ~max. The biggest jar, a full bank, and the biggest vault, filled. Without a slot it
+## is the Toon being played.
+static func max_beans(index: int = -1) -> void:
 	_ensure()
-	var slot := _slot()
-	if slot < 0:
+	var slot := index if index >= 0 else _slot()
+	if slot < 0 or slot >= ToonRoster.SLOT_COUNT:
 		return
 	_limit[slot] = POUCH_MAX
 	_pouch[slot] = POUCH_MAX

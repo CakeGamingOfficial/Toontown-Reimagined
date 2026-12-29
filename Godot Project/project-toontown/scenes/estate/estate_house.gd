@@ -1,12 +1,11 @@
 extends Node3D
 
-## The house on an estate. Every Toon starts with the same cottage, painted for the
+## One of the six houses on an estate. Every Toon starts with the same cottage, painted for the
 ## seat they sit in, and can order another shape from Clarabelle's Cattlelog.
 ## tools/estate_houses models them. This stands the right one on the lot, under the
 ## old "esHouse_" marker, so the door, mailbox and garden all find it where they did.
 
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
-const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _MODEL := "res://assets/estate/houses/estate_houses.glb"
 const _SOLID := "res://assets/estate/houses/estate_houses.json"
 ## The front door's place on the lot. x is out of the house and z is up.
@@ -49,8 +48,8 @@ static func place(host: Node, slot: int) -> void:
 	lot.add_child(house)
 
 
-static func wanted() -> int:
-	return int(_VISIT.card().get("house", 0)) if _VISIT.visiting() else _CLOSET.house()
+static func wanted(slot: int) -> int:
+	return _VISIT.house_in(slot)
 
 
 static func row(id: int) -> Dictionary:
@@ -87,7 +86,7 @@ static func _mesh(model: Node, piece: String) -> Mesh:
 
 
 func _ready() -> void:
-	_build(wanted())
+	_build(wanted(seat))
 
 
 func _process(delta: float) -> void:
@@ -96,8 +95,8 @@ func _process(delta: float) -> void:
 		return
 	_wait = _LOOK
 	# The mail was opened, or a guest has just heard which house this is.
-	if wanted() != _shown and not _busy():
-		_build(wanted())
+	if wanted(seat) != _shown and not _busy():
+		_build(wanted(seat))
 	_light()
 
 
@@ -226,7 +225,7 @@ static func _paint(from: Material) -> Material:
 	return _paints[key]
 
 
-## Somebody is home, so the windows come on in the evening.
+## The windows come on in the evening, in the houses somebody lives in.
 func _light() -> void:
 	if _glow == null or not is_inside_tree():
 		return
@@ -234,5 +233,5 @@ func _light() -> void:
 	var day := scene.get_node_or_null("DayCycle") if scene != null else null
 	var bright := float(day.get("_painted_day")) if day != null else -1.0
 	var glow := 1.0 - clampf(bright * 2.2, 0.0, 1.0) if bright >= 0.0 else 0.0
-	_lit.visible = glow > 0.02
+	_lit.visible = glow > 0.02 and _VISIT.lived_in(seat)
 	_glow.albedo_color.a = 0.85 * glow

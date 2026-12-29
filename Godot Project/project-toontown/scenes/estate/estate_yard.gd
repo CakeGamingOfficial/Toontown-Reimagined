@@ -1,7 +1,7 @@
 extends Node3D
 
-## Everything that makes an estate somebody's home: the gate with their name on it, the
-## garden shed, the fishing hole, the beach, and something to do on each empty lot.
+## Everything that makes an estate somebody's home: a gate at each house with its Toon's
+## name on it, the garden sheds, the fishing hole, the beach, and the things to do.
 ## tools/estate_yard models the pieces and picks the places. This puts them down on the
 ## ground, so the yard follows its hills.
 
@@ -20,7 +20,6 @@ const _PAD_TOP := 1.15
 const _SPRING := 38.0
 const _INK := Color(0.36, 0.2, 0.08)
 
-var estate_index := 0
 var _meshes: Dictionary = {}
 var _paints: Dictionary = {}
 var _solids: StaticBody3D
@@ -38,15 +37,15 @@ var _pad: Node3D
 var _skin: Node3D
 var _dent := 0.0
 var _boing: AudioStreamPlayer
-var _names: Array[Label3D] = []
+## Both sides of each gate, by the seat of the Toon who lives behind it.
+var _names: Dictionary[Label3D, int] = {}
 
 
-static func place(host: Node, estate: int) -> void:
+static func place(host: Node) -> void:
 	if host.get_node_or_null("EstateYard") != null:
 		return
 	var yard := (load("res://scenes/estate/estate_yard.gd") as GDScript).new() as Node3D
 	yard.name = "EstateYard"
-	yard.set("estate_index", estate)
 	host.add_child(yard)
 
 
@@ -60,7 +59,7 @@ func _ready() -> void:
 	_read_meshes(packed)
 	var flags: Dictionary = plan["flags"]
 	var solid: Dictionary = plan["solid"]
-	var rows: Array = (plan["yards"] as Array)[clampi(estate_index, 0, 5)]
+	var rows: Array = plan["yard"]
 	# The ground is read before anything here is solid, or one piece would stand on another.
 	var kinds: Dictionary = {}
 	for row: Array in rows:
@@ -71,6 +70,10 @@ func _ready() -> void:
 		(kinds[kind] as Array).append(at)
 		if kind == "sign":
 			_write(at, String(row[6]), 5.0, 1.0, Vector3(0.0, 3.1, 0.46))
+		elif kind == "arch":
+			var seat := int(row[6])
+			for side: float in [0.0, PI]:
+				_names[_write(at * Transform3D(Basis(Vector3.UP, side), Vector3.ZERO), _owner_line(seat), 7.0, 1.15, Vector3(0.0, 8.35, 0.23))] = seat
 	_solids = StaticBody3D.new()
 	_solids.name = "YardSolid"
 	_solids.collision_layer = 1
@@ -253,9 +256,6 @@ func _liven(kinds: Dictionary) -> void:
 		_boing = ToonAudio.effect_player()
 		_boing.stream = load(_BOING) as AudioStream
 		add_child(_boing)
-	for at: Transform3D in kinds.get("arch", []):
-		_names.append(_write(at, _owner_line(), 7.0, 1.15, Vector3(0.0, 8.35, 0.23)))
-		_names.append(_write(at * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), _owner_line(), 7.0, 1.15, Vector3(0.0, 8.35, 0.23)))
 
 
 ## A soft round glow, drawn here.
@@ -280,15 +280,18 @@ func _bright() -> StandardMaterial3D:
 	return glow
 
 
-func _owner_line() -> String:
-	var called := "My"
-	if _VISIT.visiting():
-		called = _VISIT.possessive(_VISIT.owner_name())
-	else:
-		var style := ToonRoster.selected_style()
-		if style != null:
-			called = _VISIT.possessive(style.display_name())
-	return called + " Estate"
+func _owner_line(seat: int) -> String:
+	var called := _VISIT.name_in(seat)
+	return "Empty House" if called.is_empty() else _VISIT.possessive(called) + " House"
+
+
+## The seat of a swing, for a Toon who is sitting on it.
+func swing_seat(near: Vector3) -> Node3D:
+	var best: Node3D = null
+	for swing in _swings:
+		if best == null or swing.global_position.distance_squared_to(near) < best.global_position.distance_squared_to(near):
+			best = swing
+	return best
 
 
 func _write(at: Transform3D, text: String, wide: float, tall: float, spot: Vector3) -> Label3D:
@@ -318,6 +321,11 @@ func _process(delta: float) -> void:
 	if _look <= 0.0:
 		_look = 0.4
 		_light_lamps()
+		# A guest's game can hear who lives here a moment after the yard is built.
+		for label: Label3D in _names:
+			var line := _owner_line(_names[label])
+			if label.text != line:
+				_letter(label, line, 7.0, 1.15)
 	for index in _afloat.size():
 		var beat := _time * 1.1 + float(index) * 2.0
 		_afloat[index].position.y = _WATER + 0.12 * sin(beat)
@@ -334,10 +342,6 @@ func _process(delta: float) -> void:
 	if _spray != null:
 		_spray.rotation.y = _time * 0.8
 		_spray.scale.y = 1.0 + 0.03 * sin(_time * 6.0)
-	# A guest's game can hear who lives here a moment after the yard is built.
-	if not _names.is_empty() and _VISIT.visiting() and _names[0].text != _owner_line():
-		for label in _names:
-			_letter(label, _owner_line(), 7.0, 1.15)
 
 
 func _physics_process(delta: float) -> void:

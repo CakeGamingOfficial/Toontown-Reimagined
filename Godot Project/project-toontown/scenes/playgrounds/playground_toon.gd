@@ -257,6 +257,8 @@ var _quest_cam_on := false
 var _deliver_hold := false
 var _mail_ready := true
 var _mail_box = null
+var _mail_boxes: Array = []
+var _estate_houses: Array[Node3D] = []
 var _battle_hold := false
 var _group_hold := false
 var _filming := false
@@ -1592,10 +1594,7 @@ func _boss_intro_scene() -> bool:
 
 
 func _own_home() -> bool:
-	if _VISIT.visiting():
-		return false
-	var slot := clampi(ToonRoster.selected_index(), 0, 5)
-	return _scene_path().ends_with("house_interior_%d.tscn" % slot)
+	return _PLACES.is_house(_scene_path()) and _VISIT.own_room()
 
 
 func _estate_slot() -> int:
@@ -1617,7 +1616,7 @@ func _house_drop() -> Dictionary:
 
 
 func _estate_door_drop() -> Dictionary:
-	var house := _DOORS.find_house(get_parent(), _estate_slot())
+	var house := _DOORS.find_house(get_parent(), _VISIT.house_seat())
 	if house == null:
 		return _estate_drop()
 	var origin := _DOORS.find_anchor(house)
@@ -1660,7 +1659,7 @@ func _try_bank() -> void:
 	if not _bank_ready:
 		return
 	_bank_ready = false
-	if _VISIT.visiting():
+	if not _VISIT.own_room():
 		_GUEST.notice(self, "Sorry, this is not your bank.")
 		return
 	_locked = true
@@ -1830,7 +1829,7 @@ func _use_closet(closet: Node3D) -> void:
 	var book := _WARDROBE.new()
 	book.name = "Wardrobe"
 	_hud().add_child(book)
-	if _VISIT.visiting():
+	if not _VISIT.own_room():
 		book.set("trying", true)
 		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
@@ -2430,7 +2429,7 @@ func _talk_fisherman(fisher: Node3D) -> void:
 		return
 	var panel := _SELL.new()
 	panel.name = "FishSell"
-	panel.set("toon_name", str(_player.name) if _player != null else "Toon")
+	panel.set("toon_name", ToonActor.name_of(_player))
 	_hud().add_child(panel)
 	var reason := "cancel"
 	if panel.has_signal("finished"):
@@ -2518,6 +2517,39 @@ func _bring_doodle() -> void:
 	get_parent().add_child(pet)
 	pet.show_pet(record["dna"], String(record.get("name", "")))
 	pet.follow(_body)
+
+
+## After the Developer page changes the doodle, gives one or takes it away.
+func refresh_doodle() -> void:
+	var old := get_parent().get_node_or_null("Doodle")
+	var at := Vector3.INF
+	if old is Node3D:
+		at = (old as Node3D).global_position
+		# It writes its mood down as it goes, which would undo the change.
+		old.set("gui", true)
+		old.name = "OldDoodle"
+		old.queue_free()
+	_bring_doodle()
+	var pet := get_parent().get_node_or_null("Doodle") as Node3D
+	if pet != null and at != Vector3.INF:
+		pet.global_position = at
+
+
+## The Toon stands still while they train their doodle.
+func train_doodle(pet: Node3D) -> void:
+	if _locked or _body == null or (_book != null and _book.is_open()):
+		return
+	_pin_for_panel()
+	var panel := (load("res://scenes/pets/doodle_trainer.gd") as GDScript).new() as Control
+	panel.name = "DoodleTrainer"
+	panel.set("pet", pet)
+	_hud().add_child(panel)
+	var trick: int = await Signal(panel, "finished")
+	if not is_inside_tree():
+		return
+	_locked = false
+	if trick >= 0 and is_instance_valid(pet):
+		pet.call("show_off", trick)
 
 
 func _try_pet_clerk() -> void:
@@ -3615,6 +3647,7 @@ func _try_house_door() -> void:
 			return
 		trigger = _DOORS.inside_trigger(origin)
 	else:
+		slot = _nearest_house()
 		var house := _DOORS.find_house(get_parent(), slot)
 		if house == null:
 			return
@@ -3632,9 +3665,28 @@ func _try_house_door() -> void:
 		return
 	_door_ready = false
 	if inside:
-		_leave_house(slot)
+		_leave_house()
+	elif not _VISIT.lived_in(slot):
+		_GUEST.notice(self, "Nobody lives in this house yet.")
 	else:
 		_enter_house(slot)
+
+
+## Which of the estate's six houses this Toon is closest to.
+func _nearest_house() -> int:
+	if _estate_houses.is_empty():
+		for seat in _VISIT.SEATS:
+			_estate_houses.append(_DOORS.find_house(get_parent(), seat))
+	var best := 0
+	var best_gap := INF
+	for seat in _estate_houses.size():
+		if _estate_houses[seat] == null:
+			continue
+		var gap := _estate_houses[seat].global_position.distance_squared_to(_body.global_position)
+		if gap < best_gap:
+			best_gap = gap
+			best = seat
+	return best
 
 
 func _try_gag_door() -> void:
@@ -4764,7 +4816,7 @@ func _enter_house(slot: int) -> void:
 	ToonLoading.change_to(_PLACES.house_scene(slot))
 
 
-func _leave_house(slot: int) -> void:
+func _leave_house() -> void:
 	_locked = true
 	var origin := _DOORS.find_origin(get_parent())
 	_DOORS.open(self, _DOORS.find_door(get_parent()))
@@ -4772,7 +4824,7 @@ func _leave_house(slot: int) -> void:
 	await _walk_into_door(_interior_door_goal(origin))
 	door_trip = "out"
 	_VISIT.stay()
-	ToonLoading.change_to(_PLACES.estate_scene(slot))
+	ToonLoading.change_to(_PLACES.estate_scene(_VISIT.yard_seat()))
 
 
 ## DistributedDoor.avatarEnterDoorTrack. Walk loops for one second while the
@@ -5227,7 +5279,7 @@ func _wear_cog_suit(spec: Dictionary) -> void:
 	# putOnSuit sets the avatar height to the suit. The camera sits on that.
 	_cache_eye_height()
 	if _nametags != null:
-		var card := "%s\n%s\nLevel %d" % [_player.name, String(spec["name"]), int(spec["level"])]
+		var card := "%s\n%s\nLevel %d" % [ToonActor.name_of(_player), String(spec["name"]), int(spec["level"])]
 		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3, head)
 	_follow_disguise(0.0)
 
@@ -5927,15 +5979,16 @@ func _walk(delta: float) -> void:
 func _place_mailbox() -> void:
 	if not _PLACES.is_estate(_scene_path()):
 		return
-	var slot := 0
-	var host := get_parent()
-	if host != null and "estate_slot" in host:
-		slot = clampi(int(host.get("estate_slot")), 0, 5)
-	var house := _find_house(host, "esHouse_%d" % slot)
-	if house == null:
-		return
+	for seat in _VISIT.SEATS:
+		var house := _find_house(get_parent(), "esHouse_%d" % seat)
+		if house != null and _VISIT.lived_in(seat):
+			_stand_mailbox(house, seat)
+
+
+func _stand_mailbox(house: Node3D, seat: int) -> void:
 	var box = _MAILBOX.new()
 	box.name = "Mailbox"
+	box.seat = seat
 	house.add_child(box)
 	# phase_5.5 mailboxHouse sits at house-local (19, -4, 0), heading 90. The
 	# house keeps its own Z-up numbers and the mailbox model stands along Y,
@@ -5944,10 +5997,14 @@ func _place_mailbox() -> void:
 	box.basis = Basis(Vector3(0.0, 0.0, 1.0), PI * 0.5) * Basis(Vector3(1.0, 0.0, 0.0), PI * 0.5)
 	box.build()
 	box.global_position = _snap_drop(box.global_position)
-	_mail_box = box
+	_mail_boxes.append(box)
 
 
 func _try_mailbox() -> void:
+	_mail_box = null
+	for box in _mail_boxes:
+		if _body != null and is_instance_valid(box) and _body.global_position.distance_to(box.global_position) <= 4.0:
+			_mail_box = box
 	if _mail_box == null or not is_instance_valid(_mail_box) or _body == null:
 		_mail_ready = true
 		return
@@ -5960,7 +6017,7 @@ func _try_mailbox() -> void:
 		_mail_ready = false
 		return
 	_mail_ready = false
-	if _VISIT.visiting():
+	if not _VISIT.mine(_mail_box.seat):
 		_GUEST.notice(self, "Sorry, this is not your mailbox.")
 		return
 	_locked = true
@@ -5975,11 +6032,15 @@ func _try_mailbox() -> void:
 	_locked = false
 
 
+## Shows what the closet says the Toon has on, after something else changed it.
+func refresh_clothes() -> void:
+	_refresh_from_closet()
+
+
 func _refresh_from_closet() -> void:
 	var style := ToonRoster.selected_style()
 	if style != null and _player != null:
-		_player.recolor(style)
-		_player.wear_accessories(_CLOSET.accessory_ids())
+		_player.change_clothes(style, _CLOSET.accessory_ids())
 	var host := get_tree().root
 	for node in host.find_children("*", "SpeedChat", true, false):
 		if node.has_method("apply_catalog"):
@@ -6403,7 +6464,7 @@ func _add_world_tags(style: ToonStyle) -> void:
 		var actor := node as ToonActor
 		if actor == null or actor == _player or is_ancestor_of(actor):
 			continue
-		_nametags.add(actor, String(actor.get_meta("called", actor.name)), "npc")
+		_nametags.add(actor, ToonActor.name_of(actor), "npc")
 
 
 func _place_line(delta: float) -> void:

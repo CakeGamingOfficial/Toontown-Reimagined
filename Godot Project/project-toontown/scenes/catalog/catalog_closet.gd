@@ -6,9 +6,14 @@ extends RefCounted
 ## Records are keyed by the toon's avatar id. A pick-a-toon slot is only a
 ## seat, so a new toon made there must not inherit the last toon's closet.
 ## The toon slot file is left alone, because writing it clears jellybeans and tasks.
+##
+## Clothes and accessories are shared. Whatever one Toon gets goes under _SHARED, where
+## every Toon on the account can wear it, new ones too. What each Toon has on is their own.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://catalog.json"
+const _ISSUE := "res://assets/catalog/issue.json"
+const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _MAIL := "user://mailbox.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _GARDEN := preload("res://scenes/estate/garden.gd")
@@ -27,6 +32,8 @@ const _EMOTE_SAY := [
 	"%s is delighted.", "%s is furious.", "%s laughs.",
 ]
 
+const _SHARED := "account"
+
 static var _loaded := false
 static var _book: Dictionary = {}
 static var _mail_loaded := false
@@ -34,17 +41,20 @@ static var _mail: Dictionary = {}
 
 
 static func owns(item: Dictionary) -> bool:
+	# A garden can use any number of statues.
+	if String(item.get("kind", "")) == "garden" and _GARDEN.is_statue(int(item.get("id", -1))):
+		return false
 	if _pending(item):
 		return true
 	var row := _row()
 	var kind := String(item.get("kind", ""))
 	var item_id := int(item.get("id", -1))
 	if kind == "clothing":
-		return _list(row, "clothes").has(item_id)
+		return shared_ids("clothes").has(item_id)
 	if kind == "accessory":
-		return int(_dict(row, "accessories").get(String(item.get("slot", "")), -1)) == item_id
+		return shared_ids("accessories").has(item_id)
 	if kind == "emote":
-		return _list(row, "emotes").has(item_id)
+		return _ints(_list(row, "emotes")).has(item_id)
 	if kind == "phrase":
 		return _phrase_ids(row).has(item_id)
 	if kind == "nametag":
@@ -97,7 +107,12 @@ static func mail_rows() -> Array:
 
 
 static func cannon_rental_active() -> bool:
-	var row := _row()
+	return cannons_of(_slot())
+
+
+## The other Toons on this estate have a house, mail and cannons of their own.
+static func cannons_of(owner: int) -> bool:
+	var row := _row_of(owner)
 	if int(row.get("rental_type", 0)) != 1:
 		return false
 	return int(row.get("rental_until", 0)) > int(Time.get_unix_time_from_system())
@@ -133,10 +148,7 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 	var kind := String(item.get("kind", ""))
 	var item_id := int(item.get("id", -1))
 	if kind == "clothing":
-		var clothes := _list(row, "clothes")
-		if not clothes.has(item_id):
-			clothes.append(item_id)
-		row["clothes"] = clothes
+		_share("clothes", item_id)
 		if String(item.get("piece", "")) == "shirt":
 			row["shirt"] = item
 			style.top_tex = int(item.get("tex", style.top_tex))
@@ -154,8 +166,9 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 		var worn := _dict(row, "accessories")
 		worn[String(item.get("slot", ""))] = item_id
 		row["accessories"] = worn
+		_share("accessories", item_id)
 	elif kind == "emote":
-		var emotes := _list(row, "emotes")
+		var emotes := _ints(_list(row, "emotes"))
 		if not emotes.has(item_id):
 			emotes.append(item_id)
 		row["emotes"] = emotes
@@ -188,9 +201,28 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 	_write()
 
 
-## The house standing on this Toon's estate. 0 is the cottage everyone starts with.
+## This Toon's house on the estate. 0 is the cottage everyone starts with.
 static func house() -> int:
-	return int(_row().get("house", 0))
+	return house_of(_slot())
+
+
+static func house_of(owner: int) -> int:
+	return int(_row_of(owner).get("house", 0))
+
+
+static func mail_for(owner: int) -> bool:
+	return _rows_for(owner).any(func(row: Variant) -> bool: return row is Dictionary and _arrived(row))
+
+
+static func tokens_of(owner: int) -> PackedStringArray:
+	var tokens := PackedStringArray()
+	for item in _list(_row_of(owner), "catalog"):
+		tokens.append(String(item))
+	return tokens
+
+
+static func accessories_of(owner: int) -> Dictionary:
+	return _dict(_row_of(owner), "accessories").duplicate()
 
 
 ## JSON hands numbers back as floats, so these are compared as ints.
@@ -211,9 +243,13 @@ static func move_in(item_id: int) -> void:
 
 
 static func dress(style: ToonStyle) -> void:
+	dress_as(style, _slot())
+
+
+static func dress_as(style: ToonStyle, owner: int) -> void:
 	if style == null:
 		return
-	var row := _row()
+	var row := _row_of(owner)
 	var shirt: Dictionary = row.get("shirt", {})
 	if not shirt.is_empty():
 		style.top_tex = int(shirt.get("tex", style.top_tex))
@@ -249,6 +285,40 @@ static func phrase_rows() -> Array:
 	return rows
 
 
+## The shirt or bottom this Toon got from the wardrobe or Clarabelle, or nothing.
+static func piece_on(piece: String) -> Dictionary:
+	return _dict(_row(), piece).duplicate()
+
+
+## Everything Clarabelle sells and when, with every piece of clothing there is.
+static func issue() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_ISSUE))
+	return parsed if parsed is Dictionary else {}
+
+
+## Every accessory there is, by number.
+static func every_accessory() -> Dictionary[int, Dictionary]:
+	var rows: Dictionary[int, Dictionary] = {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_ACCESSORIES))
+	if parsed is Dictionary:
+		var items := _dict(parsed as Dictionary, "items")
+		for number: String in items:
+			rows[int(number)] = items[number]
+	return rows
+
+
+## Puts every shirt, bottom and accessory in the account's wardrobe, with the ones Clarabelle
+## never sells. Gives how many the wardrobe holds now.
+static func own_everything() -> int:
+	_ensure()
+	for row: Dictionary in issue().get("clothes", []):
+		_share("clothes", int(row["id"]))
+	for number in every_accessory():
+		_share("accessories", number)
+	_write()
+	return shared_ids("clothes").size() + shared_ids("accessories").size()
+
+
 static func set_accessory(slot: String, item_id: int) -> void:
 	var row := _row()
 	var worn := _dict(row, "accessories")
@@ -256,8 +326,156 @@ static func set_accessory(slot: String, item_id: int) -> void:
 		worn.erase(slot)
 	else:
 		worn[slot] = item_id
+		_share("accessories", item_id)
 	row["accessories"] = worn
 	_write()
+
+
+## Everything the wardrobe put on this Toon, by slot.
+static func wear_accessories(worn: Dictionary) -> void:
+	_row()["accessories"] = worn.duplicate()
+	for item_id: Variant in worn.values():
+		_share("accessories", int(item_id))
+	_write()
+
+
+## The "clothes" or "accessories" that any Toon on the account has ever gotten.
+static func shared_ids(key: String) -> Array[int]:
+	_ensure()
+	return _ints(_list(_dict(_book, _SHARED), key))
+
+
+## Whole looks saved in the wardrobe. Each has a name, a shirt, a bottom, and what is worn
+## with them by slot. Every Toon on the account can put them on.
+static func outfits() -> Array[Dictionary]:
+	_ensure()
+	var rows: Array[Dictionary] = []
+	for saved: Variant in _list(_dict(_book, _SHARED), "outfits"):
+		if saved is not Dictionary:
+			continue
+		var outfit := (saved as Dictionary).duplicate(true)
+		var worn := {}
+		var kept := _dict(outfit, "worn")
+		for slot: Variant in kept:
+			worn[String(slot)] = int(kept[slot])
+		outfit["worn"] = worn
+		outfit["shirt"] = _dict(outfit, "shirt")
+		outfit["bottom"] = _dict(outfit, "bottom")
+		rows.append(outfit)
+	return rows
+
+
+static func keep_outfits(rows: Array[Dictionary]) -> void:
+	_ensure()
+	var shared := _dict(_book, _SHARED)
+	shared["outfits"] = rows.duplicate(true)
+	_book[_SHARED] = shared
+	_write()
+
+
+static func _share(key: String, item_id: int) -> bool:
+	if item_id < 0:
+		return false
+	var shared := _dict(_book, _SHARED)
+	var ids := _ints(_list(shared, key))
+	if ids.has(item_id):
+		return false
+	ids.append(item_id)
+	shared[key] = ids
+	_book[_SHARED] = shared
+	return true
+
+
+## Closets from before sharing, and what those Toons have on.
+static func _share_old_closets() -> void:
+	var changed := false
+	for owner: Variant in _book.keys():
+		if String(owner) == _SHARED:
+			continue
+		var row := _dict(_book, String(owner))
+		for item_id in _ints(_list(row, "clothes")):
+			changed = _share("clothes", item_id) or changed
+		for piece: String in ["shirt", "bottom"]:
+			var worn := _dict(row, piece)
+			changed = _share("clothes", int(worn.get("id", -1))) or changed
+			if not worn.is_empty() and int(worn.get("id", -1)) < 0:
+				changed = _keep_starter(worn.duplicate()) or changed
+		for item_id in _ints(_dict(row, "accessories").values()):
+			changed = _share("accessories", item_id) or changed
+	for outfit in outfits():
+		for piece: String in ["shirt", "bottom"]:
+			changed = _share("clothes", int(outfit[piece].get("id", -1))) or changed
+	for index in ToonRoster.SLOT_COUNT:
+		changed = _keep_starters(ToonRoster.get_slot(index)) or changed
+	if changed:
+		_write()
+
+
+## The shirts or bottoms that the Toons on the account were made in. They have no number,
+## since Clarabelle does not sell them.
+static func starters(piece: String) -> Array[Dictionary]:
+	_ensure()
+	var rows: Array[Dictionary] = []
+	for item: Variant in _list(_dict(_book, _SHARED), "starters"):
+		if item is Dictionary and String(item.get("piece", "")) == piece:
+			rows.append((item as Dictionary).duplicate())
+	return rows
+
+
+static func keep_starters(style: ToonStyle) -> void:
+	_ensure()
+	if _keep_starters(style):
+		_write()
+
+
+static func _keep_starters(style: ToonStyle) -> bool:
+	if style == null:
+		return false
+	var changed := _keep_starter({
+		"kind": "clothing", "id": -1, "name": "Starter Shirt", "piece": "shirt", "skirt": false,
+		"tex": style.top_tex, "color": style.top_color, "map": style.top_map, "sleeve": style.sleeve_map,
+	})
+	return _keep_starter({
+		"kind": "clothing", "id": -1, "name": "Starter Bottoms", "piece": "bottom", "skirt": style.wears_skirt(),
+		"tex": style.bot_tex, "color": style.bot_color, "map": style.bottom_map, "sleeve": "",
+	}) or changed
+
+
+static func _keep_starter(item: Dictionary) -> bool:
+	# A Toon is sometimes saved with bought clothes on. Those are in the closet already.
+	for owner: Variant in _book.keys():
+		if String(owner) == _SHARED:
+			continue
+		var worn := _dict(_dict(_book, String(owner)), String(item["piece"]))
+		if int(worn.get("id", -1)) >= 0 and _same_cloth(worn, item):
+			return false
+	var shared := _dict(_book, _SHARED)
+	var kept := _list(shared, "starters")
+	for old: Variant in kept:
+		if old is Dictionary and _same_cloth(old as Dictionary, item):
+			return false
+	kept.append(item)
+	shared["starters"] = kept
+	_book[_SHARED] = shared
+	return true
+
+
+static func _same_cloth(one: Dictionary, other: Dictionary) -> bool:
+	if String(one.get("piece", "")) != String(other.get("piece", "")):
+		return false
+	if String(one.get("piece", "")) == "bottom" and bool(one.get("skirt", false)) != bool(other.get("skirt", false)):
+		return false
+	if String(one.get("map", "")) != String(other.get("map", "")):
+		return false
+	return int(one.get("tex", -1)) == int(other.get("tex", -1)) and int(one.get("color", -1)) == int(other.get("color", -1))
+
+
+## JSON hands numbers back as floats, and a list of those never has an int in it.
+static func _ints(values: Array) -> Array[int]:
+	var ids: Array[int] = []
+	for value: Variant in values:
+		ids.append(int(value))
+	return ids
 
 
 static func wear_outfit(style: ToonStyle, shirt: Dictionary, bottom: Dictionary) -> void:
@@ -271,17 +489,11 @@ static func _keep_piece(row: Dictionary, key: String, item: Dictionary) -> void:
 	if item.is_empty():
 		return
 	row[key] = item
-	var item_id := int(item.get("id", -1))
-	if item_id < 0:
-		return
-	var clothes := _list(row, "clothes")
-	if not clothes.has(item_id):
-		clothes.append(item_id)
-	row["clothes"] = clothes
+	_share("clothes", int(item.get("id", -1)))
 
 
 static func accessory_ids() -> Dictionary:
-	return _dict(_row(), "accessories").duplicate()
+	return accessories_of(_slot())
 
 
 static func font_path() -> String:
@@ -289,8 +501,11 @@ static func font_path() -> String:
 
 
 static func _row() -> Dictionary:
+	return _row_of(_slot())
+
+
+static func _row_of(owner: int) -> Dictionary:
 	_ensure()
-	var owner := _slot()
 	if owner <= 0:
 		return {}
 	var key := str(owner)
@@ -316,8 +531,11 @@ static func _dict(row: Dictionary, key: String) -> Dictionary:
 
 
 static func _slot_rows() -> Array:
+	return _rows_for(_slot())
+
+
+static func _rows_for(owner: int) -> Array:
 	_ensure_mail()
-	var owner := _slot()
 	if owner <= 0:
 		return []
 	var value: Variant = _mail.get(str(owner), [])
@@ -328,6 +546,7 @@ static func _slot_rows() -> Array:
 
 ## A deleted or replaced toon takes their closet with them. Slot-index records
 ## from older saves are dropped too, so the next toon in that seat starts bare.
+## Their clothes and accessories stay with the account, even ones still in the mail.
 static func reset_slot(index: int) -> void:
 	_ensure()
 	if index < 0 or index >= ToonRoster.SLOT_COUNT:
@@ -343,6 +562,12 @@ static func reset_slot(index: int) -> void:
 			_book.erase(key)
 			changed = true
 		if _mail.has(key):
+			for item: Variant in _list(_mail, key):
+				if item is Dictionary:
+					var kind := String(item.get("kind", ""))
+					if kind == "clothing" or kind == "accessory":
+						var list := "clothes" if kind == "clothing" else "accessories"
+						changed = _share(list, int(item.get("id", -1))) or changed
 			_mail.erase(key)
 			mail_changed = true
 	if changed:
@@ -384,7 +609,13 @@ static func _pending(item: Dictionary) -> bool:
 	var token := _token(item)
 	var piece := String(item.get("piece", ""))
 	var worn := String(item.get("slot", ""))
-	for row in _slot_rows():
+	var rows := _slot_rows()
+	if String(item.get("kind", "")) in ["clothing", "accessory"]:
+		# On its way to any of the Toons is on its way to all of them.
+		rows = []
+		for owner: Variant in _mail.keys():
+			rows.append_array(_list(_mail, String(owner)))
+	for row in rows:
 		if not (row is Dictionary):
 			continue
 		var other: Dictionary = row
@@ -414,10 +645,7 @@ static func _write_mail() -> void:
 
 
 static func catalog_tokens() -> PackedStringArray:
-	var tokens := PackedStringArray()
-	for item in _list(_row(), "catalog"):
-		tokens.append(String(item))
-	return tokens
+	return tokens_of(_slot())
 
 
 ## A trashed item that aged out, or was pushed out by a newer one, is gone.
@@ -466,6 +694,7 @@ static func _ensure() -> void:
 			_book = parsed
 	_ensure_mail()
 	_rekey_owners()
+	_share_old_closets()
 
 
 ## Older saves stored the closet under the pick-a-toon slot. Bind that record

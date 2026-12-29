@@ -613,7 +613,7 @@ func _defeat_cog() -> void:
 	var panel := RewardPanel.new()
 	panel.name = "RewardPanel"
 	_hud.add_child(panel)
-	await panel.present(_player.name, _loadout, before, _gained, quest_line, true)
+	await panel.present(ToonActor.name_of(_player), _loadout, before, _gained, quest_line, true)
 	panel.queue_free()
 	_dancing = false
 	_stop_dance_sound()

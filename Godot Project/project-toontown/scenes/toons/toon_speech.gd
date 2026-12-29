@@ -84,7 +84,7 @@ static func _npc_name(tree: SceneTree, actor: Node) -> String:
 				var plain := String(card.get("plain", "")).get_slice("\n", 0)
 				if plain != "":
 					return plain
-	return String(actor.name)
+	return ToonActor.name_of(actor)
 
 
 static func play(species: String, text: String) -> void:

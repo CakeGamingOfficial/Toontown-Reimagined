@@ -56,6 +56,7 @@ static var _packed: Dictionary = {}
 static func place(host: Node) -> void:
 	if host == null or host.get_node_or_null("OrderedFurniture") != null:
 		return
+	_LAYOUT.fresh_guest()
 	settle()
 	_load()
 	var root := Node3D.new()
@@ -215,7 +216,7 @@ static func refresh_billboards(host: Node) -> void:
 
 
 static func settle() -> void:
-	if _VISIT.visiting():
+	if not _VISIT.own_room():
 		return
 	for token in _LAYOUT.sweep():
 		if is_starter(item_id(token)):
@@ -226,7 +227,7 @@ static func settle() -> void:
 
 ## What the owner of this house has bought from Clarabelle.
 static func bought() -> PackedStringArray:
-	return _VISIT.tokens() if _VISIT.visiting() else _CLOSET.catalog_tokens()
+	return _CLOSET.catalog_tokens() if _VISIT.own_room() else _VISIT.tokens()
 
 
 ## Everything this toon can put in a house, the house's own pieces included.
@@ -287,9 +288,12 @@ static func fixed_line(id: String) -> String:
 		return "You can't delete your wardrobe!"
 	if flags & _PHONE:
 		return "You can't delete your phone!"
-	if flags & _TRUNK:
-		return "You can't delete your trunk!"
 	return ""
+
+
+## Accessories are kept in the wardrobe, so a trunk from before that is only for show.
+static func is_trunk(id: String) -> bool:
+	return int(_card(id).get("flags", 0)) & _TRUNK != 0
 
 
 static func fill_window(host: Node, index: int, token: String) -> void:

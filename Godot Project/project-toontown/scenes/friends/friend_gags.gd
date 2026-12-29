@@ -1,7 +1,7 @@
 extends Control
 
 ## The Details of another Toon: where they are, and tabs for their gags, ToonTasks, Cog
-## suits and boss rewards.
+## suits, boss rewards, and their Doodle when they own one.
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _BUTTON := preload("res://scenes/friends/friend_button.gd")
@@ -33,7 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_close = _BUTTON.make(self, "no", "", _LOOK.RED, func() -> void: closed.emit(), "Close")
-	var looks: Array[Array] = [["Gags", _LOOK.ORANGE], ["Tasks", _LOOK.GREEN], ["Cog Suits", _LOOK.BLUE], ["Rewards", _LOOK.PINK]]
+	var looks: Array[Array] = [["Gags", _LOOK.ORANGE], ["Tasks", _LOOK.GREEN], ["Cog Suits", _LOOK.BLUE], ["Rewards", _LOOK.PINK], ["Doodle", _LOOK.PURPLE]]
 	for at: int in looks.size():
 		_tabs.append(_BUTTON.make(self, "", looks[at][0], looks[at][1], _open_tab.bind(at)))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -60,6 +60,8 @@ func show_page(called: String, district: String, place: String, laff: Vector2i, 
 	_place = place
 	_note = note
 	_card = card
+	if _tab == _PAGES.DOODLE and not _card.has("doodle"):
+		_tab = 0
 	_laff = laff if laff.y > 0 else Vector2i(int(card.get("hp", 0)), int(card.get("max", 0)))
 	visible = true
 	_pages.show_card(_card, _tab)
@@ -84,10 +86,13 @@ func _layout() -> void:
 	position = Vector2(_laid.x - (_WIDE + 296.0) * k, 26.0 * k)
 	_close.call("seat", _WIDE - 27.0, -16.0, 34.0, 34.0, k)
 	var known := not _card.is_empty()
+	# The Doodle tab is only there for a Toon who has one.
+	var count := _tabs.size() if _card.has("doodle") else _tabs.size() - 1
+	var step := 476.0 / count
 	for at: int in _tabs.size():
-		_tabs[at].visible = known
+		_tabs[at].visible = known and at < count
 		_tabs[at].set("faded", at != _tab)
-		_tabs[at].call("seat", 14.0 + at * 119.0, _FACTS, 115.0, _TABS - 2.0, k)
+		_tabs[at].call("seat", 14.0 + at * step, _FACTS, step - 4.0, _TABS - 2.0, k)
 	_scroll.visible = known
 	_scroll.theme = _LOOK_BAR.dress(_LOOK.ORANGE, maxi(int(13.0 * k), 9))
 	_scroll.position = Vector2(14.0, _FACTS + _TABS + 6.0) * k

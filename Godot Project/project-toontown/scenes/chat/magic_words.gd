@@ -224,7 +224,7 @@ const _USAGE := {
 	"collisions": "~collisions off",
 	"noclip": "~noclip",
 	"restock": "~restock",
-	"max": "~max",
+	"max": "~max, or ~max all",
 	"beans": "~beans 100",
 	"minigame": "~mg maze, or ~mg random",
 	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky v3, ~suit flunky laser, ~suit flunky waiter",
@@ -246,7 +246,7 @@ const _USAGE := {
 	"deptinvasion": "~deptinvasion sellbot",
 	"invasionstatus": "~invasionstatus",
 	"inventory": "~gags, ~gags empty",
-	"pinkslips": "~pinkslips 255",
+	"pinkslips": "~pinkslips 100",
 	"unite": "~unite, ~unite all, ~unite toonup 80, ~unite gagup all, or ~unite beans 200",
 	"prototype": "~prototype, or ~prototype all",
 	"sos": "~sos, ~sos all, or ~sos Lil Oldman",
@@ -288,7 +288,7 @@ const _ABOUT := {
 	"collisions": "Turns collisions on or off. With them off you pass through walls, Jump rises and C sinks.",
 	"noclip": "Lets you pass through walls and float. Jump rises and C sinks. Say it again to turn it off.",
 	"restock": "Empties your gag pouch and fills it again with the best mix of gags you have unlocked.",
-	"max": "Gives your toon everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits and boss rewards.",
+	"max": "Gives the toon you are playing everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits, and the most of every SOS card, unite, summons, pink slip and Prototype. All does it for every toon on your account, unlocks every item in the wardrobe they share, and asks first.",
 	"beans": "Adds jellybeans to your jar, then your bank and vault. With no number, it tells you how many you have.",
 	"minigame": "Picks the next trolley game you will play. Random puts it back to normal.",
 	"suit": "Brings a Cog to the street near you. You can choose its level and version. Only works on a street.",
@@ -310,9 +310,9 @@ const _ABOUT := {
 	"deptinvasion": "Starts an invasion of every Cog in one department.",
 	"invasionstatus": "Tells you about the invasion that is going on, if there is one.",
 	"inventory": "Refills your gag pouch, the same as ~restock. Adding empty throws all your gags away.",
-	"pinkslips": "Sets how many pink slips you have for firing Cogs. With no number, it gives you 255.",
+	"pinkslips": "Sets how many pink slips you have for firing Cogs. With no number, it gives you 100, the most you can hold.",
 	"unite": "Gives you a random Unite phrase, or the one you ask for: Toon-Up, Gag-Up or jellybeans.",
-	"prototype": "Gives you a random Prototype. All gives you ten, which is the most you can hold.",
+	"prototype": "Gives you a random Prototype. All gives you 100 of each, the most you can hold.",
 	"sos": "Gives you a random SOS card, or the one you name. All gives you every card.",
 	"summon": "Gives you a random Cog summon, or one for a single Cog, a building or an invasion.",
 	"abortminigame": "Leaves the trolley game you are in and takes you back to the playground.",
@@ -512,6 +512,8 @@ static var _trolley_next := 0
 ## SetGM icon id. 0 is off. 1..4 are TOON COUNCIL, TOON TROOPER, RESISTANCE RANGER, GC.
 static var _gm := 0
 static var _asleep := false
+## ~max all has given its warning, and the next time it goes through.
+static var _asked_max_all := false
 static var _instant_kill := false
 static var _firework_show := ""
 static var _firework_hood := ""
@@ -647,6 +649,9 @@ static func invoke(scene: Node, text: String) -> String:
 		if prefix == "":
 			return _unknown(word)
 		word = prefix
+	# ~max all only counts as said twice when nothing else was said in between.
+	var asked := _asked_max_all
+	_asked_max_all = false
 	match String(_WORDS[word]):
 		"help":
 			return _HELP
@@ -700,7 +705,7 @@ static func invoke(scene: Node, text: String) -> String:
 		"restock":
 			return _restock(scene, false)
 		"max":
-			return _restock(scene, true)
+			return _max_word(scene, args, asked)
 		"beans":
 			return _give_beans(scene, args)
 		"minigame":
@@ -1055,12 +1060,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 		_sync_battle(scene, loadout.hp, loadout.max_hp)
 		filled = loadout.unlock_all()
 		_BEANS.max_beans()
-		var tasks := ToonTasks.live()
-		for hood: int in _TELEPORT_ALL + [_FUNNY_FARM]:
-			tasks.grant_teleport(hood)
-			tasks._remember(hood)
-		tasks.quest_carry = ToonTasks.SLOT_MAX
-		tasks.save()
+		_max_tasks(ToonTasks.live())
 		_DISGUISE.max_suits()
 		rewards = _REWARDS.max_stock()
 		_refresh_rewards(scene)
@@ -1075,6 +1075,52 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if everything:
 		return "Maxed laff to 160, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
+
+
+## ~max is for the toon being played. ~max all is for every toon on the account, and has
+## to be said twice.
+static func _max_word(scene: Node, args: PackedStringArray, asked: bool) -> String:
+	if args.is_empty():
+		return _restock(scene, true)
+	if args.size() != 1 or args[0].to_lower() != "all":
+		return "Use ~maxtoon for the toon you are playing, or ~maxtoon all for every toon on your account."
+	if _loadout(scene) == null:
+		return "No gag pouch here."
+	var names := PackedStringArray()
+	for index: int in ToonRoster.SLOT_COUNT:
+		if ToonRoster.get_slot(index) != null:
+			names.append(ToonRoster.get_slot(index).display_name())
+	if not asked:
+		_asked_max_all = true
+		return "WARNING: ~maxtoon all will max EVERY toon on your account: %s. It also unlocks every clothing item and accessory in the wardrobe they share, even the ones Clarabelle never sells. This can't be undone. If you really want that, run ~maxtoon all again." % ", ".join(names)
+	for index: int in ToonRoster.SLOT_COUNT:
+		if index != ToonRoster.selected_index() and ToonRoster.get_slot(index) != null:
+			_max_slot(index)
+	var line := _restock(scene, true)
+	# The wardrobe belongs to the whole account, so ~max on its own leaves it alone.
+	return "Maxed every toon on your account: %s. The wardrobe they share has all %d clothes and accessories. %s" % [", ".join(names), CatalogCloset.own_everything(), line]
+
+
+## What ~max does, for a toon on the account who is not being played.
+static func _max_slot(index: int) -> void:
+	var loadout := ToonLoadout.for_slot(index)
+	loadout.set_hp(ToonLoadout.MAX_LAFF, ToonLoadout.MAX_LAFF)
+	loadout.unlock_all()
+	loadout.save()
+	_BEANS.max_beans(index)
+	var tasks := ToonTasks.for_slot(index)
+	_max_tasks(tasks)
+	var av_id := ToonRoster.get_slot(index).av_id
+	_DISGUISE.max_suits(av_id)
+	_REWARDS.max_stock(av_id)
+
+
+static func _max_tasks(tasks: ToonTasks) -> void:
+	for hood: int in _TELEPORT_ALL + [_FUNNY_FARM]:
+		tasks.grant_teleport(hood)
+		tasks._remember(hood)
+	tasks.quest_carry = ToonTasks.SLOT_MAX
+	tasks.save()
 
 
 static func _inventory(scene: Node, args: PackedStringArray) -> String:
@@ -1177,10 +1223,10 @@ static func _bean_item(args: PackedStringArray) -> int:
 static func _prototype_word(args: PackedStringArray) -> String:
 	if not args.is_empty() and args[0].to_lower() == "all":
 		_REWARDS.fill_prototypes()
-		return "You have ten Prototypes."
+		return "You have %d of each Prototype." % _REWARDS.CAP
 	var which: int = _REWARDS.grant_prototype()
 	if which < 0:
-		return "You can't hold more than ten Prototypes."
+		return "You can't hold more than %d of each Prototype." % _REWARDS.CAP
 	return "You got a Prototype: %s." % preload("res://scenes/battle/prototypes.gd").NAMES[which]
 
 
@@ -1279,10 +1325,10 @@ static func _find_disguise(node: Node) -> DisguisePage:
 
 
 static func _pink_slips(args: PackedStringArray) -> String:
-	var amount := 255
+	var amount: int = _REWARDS.CAP
 	if not args.is_empty():
 		if not args[0].is_valid_int():
-			return "Use ~pinkslips 255."
+			return "Use ~pinkslips 100."
 		amount = int(args[0])
 	if amount < 0:
 		return "Pink slips can't be negative."

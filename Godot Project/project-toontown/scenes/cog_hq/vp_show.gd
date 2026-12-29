@@ -2088,7 +2088,7 @@ func _local_person(person: Node) -> bool:
 func _person_name(person: Node3D) -> String:
 	var actor := _actor_of(person)
 	if actor != null and actor.name != "":
-		return actor.name
+		return ToonActor.name_of(actor)
 	return String(ToonNet.latest("toon:%d" % _peer_of(person)).get("name", "Toon"))
 
 
@@ -3053,7 +3053,7 @@ func _wear_one(anchor: Node3D, spec: Dictionary) -> void:
 	_suits.append(suit)
 	var board := _tags()
 	if board != null and board.has_method("dress_suit"):
-		var toon_name := String(actor.name) if actor.name != "Toon" else "Toon"
+		var toon_name := ToonActor.name_of(actor)
 		var card := "%s\n%s\nLevel %d" % [toon_name, String(spec["name"]), int(spec["level"])]
 		board.call("dress_suit", actor, card, float(spec["height"]) + 1.3, head)
 

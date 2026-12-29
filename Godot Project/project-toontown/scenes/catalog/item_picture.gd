@@ -111,7 +111,7 @@ func _draw() -> void:
 		return
 	var hub := size * 0.5
 	var r := minf(size.x, size.y) * 0.5
-	match String(item.get("kind", "")):
+	match "model" if _MODEL.has_model(item) else String(item.get("kind", "")):
 		"wallpaper", "flooring", "moulding", "wainscoting":
 			_swatch(Rect2(Vector2(size.x * 0.5 - r * 0.95, r * 0.12), Vector2(r * 1.9, r * 1.76)))
 		"phrase":

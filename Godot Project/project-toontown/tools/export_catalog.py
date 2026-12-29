@@ -9,8 +9,9 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 PROJECT = TOOLS.parent
-SOURCE = Path(r"G:\Toontown-Reimagined\Original Toontown Assets\Source Code")
-GAME = Path(r"G:\Toontown-Reimagined\Original Toontown Assets\Game Assets")
+ORIGINAL = PROJECT.parents[1] / "Original Toontown Assets"
+SOURCE = ORIGINAL / "Source Code"
+GAME = ORIGINAL / "Game Assets"
 GUI = PROJECT / "assets" / "gui" / "catalog"
 CLOTHES = PROJECT / "assets" / "toons" / "clothes" / "catalog"
 FONTS = PROJECT / "assets" / "gui" / "catalog" / "fonts"
@@ -46,6 +47,21 @@ PRICES = {
     "APriceBasicPlus": 400,
     "APriceCool": 800,
     "APriceAwesome": 1500,
+}
+# Which holidays bring a seasonal list out early, by its first and last day. The ids are
+# the ones in calendar_holidays.gd.
+HOLIDAYS = {
+    ((10, 3), (11, 2)): [9, 13, 26],
+    ((2, 1), (2, 28)): [59],
+    ((3, 1), (3, 20)): [105],
+    ((6, 26), (7, 16)): [1],
+    ((6, 5), (7, 1)): [49, 99],
+    ((12, 4), (1, 4)): [2, 4, 57, 101],
+    ((12, 11), (1, 4)): [2, 4, 57, 101],
+    ((6, 9), (7, 15)): [60, 116],
+    ((6, 14), (7, 15)): [60, 116],
+    ((7, 21), (8, 17)): [95],
+    ((8, 25), (9, 21)): [96],
 }
 
 
@@ -121,7 +137,7 @@ def copy_map(relative: str) -> str:
 
 
 def clothing_table(dna: str, localizer: str) -> dict[int, dict]:
-    names = dict(re.findall(r"(\d+):\s*'((?:\\'|[^'])*)'", localizer[localizer.index("ClothingTypeNames"):]))
+    names = name_map(localizer, "ClothingTypeNames")
     types = {}
     block = dna
     for match in re.finditer(
@@ -149,7 +165,7 @@ def _clothing_entry(block, clothing_id, article, style, price, gender, piece, sk
             entry = {
                 "kind": "clothing",
                 "id": clothing_id,
-                "name": names.get(str(clothing_id), ARTICLE_NAMES[list(ARTICLES).index(article)]),
+                "name": names.get(clothing_id, ARTICLE_NAMES[list(ARTICLES).index(article)]),
                 "price": price,
                 "gender": gender,
                 "piece": "shirt",
@@ -177,7 +193,7 @@ def _clothing_entry(block, clothing_id, article, style, price, gender, piece, sk
             entry = {
                 "kind": "clothing",
                 "id": clothing_id,
-                "name": names.get(str(clothing_id), ARTICLE_NAMES[list(ARTICLES).index(article)]),
+                "name": names.get(clothing_id, ARTICLE_NAMES[list(ARTICLES).index(article)]),
                 "price": price,
                 "gender": gender,
                 "piece": "bottom",
@@ -189,6 +205,50 @@ def _clothing_entry(block, clothing_id, article, style, price, gender, piece, sk
                 "colors": colors,
             }
         return entry
+
+
+# Drawn for the original and never given out: number, name, gender, article, style in ToonDNA.
+UNUSED_STYLES = [
+    (30001, "Purple Vest Shirt", "m", "ABoysShirt", "bss10"),
+    (30002, "Soccer Ball Shirt", "", "AShirt", "bss12"),
+    (30003, "Lightning Bolt Shirt", "m", "ABoysShirt", "bss13"),
+    (30004, "Number 19 Shirt", "m", "ABoysShirt", "bss14"),
+    (30005, "Fringed Shirt", "f", "AGirlsShirt", "gss10"),
+    (30006, "Hearts Shirt", "f", "AGirlsShirt", "gss13"),
+    (30007, "Star Shirt", "f", "AGirlsShirt", "gss14"),
+    (30008, "Scientist Coat, Bow Tie", "", "AShirt", "sc_1"),
+    (30009, "Scientist Coat, Purple Tie", "", "AShirt", "sc_2"),
+    (30010, "Scientist Coat, Green Tie", "", "AShirt", "sc_3"),
+    (30011, "Striped Hem Shorts", "m", "ABoysShorts", "bbs6"),
+    (30012, "Flame Shorts", "m", "ABoysShorts", "bbs7"),
+    (30013, "Scientist Shorts, Green", "", "ABoysShorts", "sc_bs1"),
+    (30014, "Scientist Shorts, Orange", "", "ABoysShorts", "sc_bs2"),
+    (30015, "Scientist Shorts, Blue", "", "ABoysShorts", "sc_bs3"),
+    (30016, "Spotted Skirt", "f", "AGirlsSkirt", "gsk2"),
+    (30017, "Pocket Skirt", "f", "AGirlsSkirt", "gsk6"),
+]
+# Pictures ToonDNA never got around to listing: number, name, gender, piece, skirt, picture, sleeve.
+UNUSED_PICTURES = [
+    (30018, "Baseball Jersey", "m", "shirt", False, "phase_4/maps/male_shirtNew12.png", "phase_4/maps/male_sleeveNew12.png"),
+    (30019, "Purple Striped Shorts", "", "bottom", False, "phase_3/maps/desat_shorts_3.png", ""),
+    (30020, "Pleated Skirt", "f", "bottom", True, "phase_4/maps/tt_t_chr_avt_longSkirt_desat1.png", ""),
+]
+WHITE = 27
+
+
+def unused_table(dna: str) -> dict[int, dict]:
+    found = {}
+    for number, name, gender, article, style in UNUSED_STYLES:
+        _gender, piece, skirt = ARTICLES[article]
+        found[number] = _clothing_entry(dna, number, article, style, 0, gender, piece, skirt, {number: name})
+    for number, name, gender, piece, skirt, picture, sleeve in UNUSED_PICTURES:
+        paints = [WHITE] if number != 30020 else list(range(13)) + [WHITE]
+        found[number] = {
+            "kind": "clothing", "id": number, "name": name, "price": 0, "gender": gender, "piece": piece,
+            "tex": number, "color": paints[0], "map": copy_map(picture), "sleeve": copy_map(sleeve) if sleeve else "",
+            "skirt": skirt, "colors": [(paint, paint) for paint in paints] if piece == "shirt" else paints,
+        }
+    return found
 
 
 def accessory_table(localizer: str) -> dict[int, dict]:
@@ -306,6 +366,8 @@ def collect(row: str, clothes, accessories, emotes, phrases, nametags, extras=No
             tables.append((kind, table, r"CatalogWindowItem\((\d+)"))
         elif kind == "trick":
             tables.append((kind, table, r"CatalogPetTrickItem\((\d+)"))
+        elif kind == "garden":
+            tables.append((kind, table, r"CatalogGardenItem\((\d+)"))
     seen = set()
     for kind, table, pattern in tables:
         for match in re.finditer(pattern, row):
@@ -390,11 +452,25 @@ def split_fields(body: str) -> list[str]:
     return fields
 
 
+def garden_table() -> dict[int, dict]:
+    """The garden statues the holiday lists sell."""
+    text = read(SOURCE / "toontown" / "estate" / "GardenGlobals.py")
+    localizer = read(SOURCE / "toontown" / "toonbase" / "TTLocalizerEnglish.py")
+    found = {}
+    for item_id in (130, 131, 135):
+        entry = bracket(text, text.index("{", text.index(f"{item_id}: {{", text.index("Specials = {"))), "{", "}")
+        label = re.search(r"'photoName': TTLocalizer\.(\w+)", entry).group(1)
+        name = re.search(rf"^{label} = (['\"])(.*)\1", localizer, re.M).group(2)
+        price = int(re.search(r"'beanCost': (\d+)", entry).group(1))
+        found[item_id] = {"kind": "garden", "id": item_id, "name": name, "price": price, "gender": ""}
+    return found
+
+
 def name_map(text: str, label: str) -> dict[int, str]:
     body = bracket(text, text.index(label + " = {"), "{", "}")
     return {
-        int(key): value.replace("\\'", "'")
-        for key, value in re.findall(r"(\d+):\s*'((?:\\'|[^'])*)'", body)
+        int(key): (single or double).replace("\\'", "'")
+        for key, single, double in re.findall(r"""(\d+):\s*(?:'((?:\\'|[^'])*)'|"([^"]*)")""", body)
     }
 
 
@@ -480,6 +556,7 @@ def weeks() -> tuple[list, list, list]:
     phrases = phrase_table()
     nametags = nametag_table()
     extras = surface_tables(localizer)
+    extras["garden"] = garden_table()
     generator = read(SOURCE / "toontown" / "catalog" / "CatalogGenerator.py")
     weekly_at = generator.index("WeeklySchedule = (")
     weekly = bracket(generator, generator.index("(", weekly_at), "(", ")")
@@ -506,13 +583,25 @@ def weeks() -> tuple[list, list, list]:
         numbers = [int(value) for value in re.findall(r"\d+", row.split("(", 1)[1][:80])]
         if len(numbers) < 4:
             continue
+        # The original's closing sale, in its last month, put every holiday out at once.
+        if numbers[4:6] == [2013, 2013] and numbers[0] >= 8:
+            continue
         found = collect(row, clothes, accessories, emotes, phrases, nametags, extras)
-        fill_week(row, month_index + 5000, found, more_pools, chat_pools)
-        months.append({"start": numbers[0:2], "end": numbers[2:4], "items": found})
+        # "Any three of these phrases". The game picks them, and picks again every week.
+        draws = []
+        for count, key in re.findall(r"\((\d+),\s*(\d+)\)", row):
+            if chat_pools.get(int(key)):
+                draws.append({"count": int(count), "items": chat_pools[int(key)]})
+        holidays = HOLIDAYS.get((tuple(numbers[0:2]), tuple(numbers[2:4])), [])
+        months.append({"start": numbers[0:2], "end": numbers[2:4], "holidays": holidays, "items": found, "draws": draws})
     wardrobe = []
     seen_colors = set()
-    for clothing_id in sorted(clothes):
-        entry = clothes[clothing_id]
+    every = clothes | unused_table(dna)
+    for clothing_id in sorted(every):
+        entry = every[clothing_id]
+        # The original's files leave out the pictures of five Lawbot award clothes.
+        if not entry["map"]:
+            continue
         count = len(entry.get("colors") or [0])
         for index in range(count):
             painted = apply_color(entry, index)
@@ -521,8 +610,10 @@ def weeks() -> tuple[list, list, list]:
                 continue
             seen_colors.add(token)
             wardrobe.append(painted)
-    sprinkle(rows, months, [apply_color(clothes[item_id], 0) for item_id in sorted(clothes)])
-    sprinkle(rows, months, [dict(item) for item in accessories.values()])
+    # The random draws can miss a basic the original could have drawn, so those get a week.
+    # Clothes and accessories that no schedule sells (awards, codes) stay out.
+    drawn = sorted({item["id"] for pool in clothes_pools.values() for item in pool})
+    sprinkle(rows, months, [apply_color(clothes[item_id], 0) for item_id in drawn])
     return rows, months, wardrobe
 
 
@@ -623,7 +714,7 @@ def export_gui() -> None:
 def main() -> int:
     weekly, monthly, clothes = weeks()
     ISSUE.parent.mkdir(parents=True, exist_ok=True)
-    ISSUE.write_text(json.dumps({"weeks": weekly, "months": monthly, "clothes": clothes}, indent=1), encoding="utf-8")
+    ISSUE.write_text(json.dumps({"weeks": weekly, "months": monthly, "clothes": clothes}, indent=1), encoding="utf-8", newline="\n")
     print("weeks", len(weekly), "months", len(monthly), "clothes", len(clothes), flush=True)
     return 0
 

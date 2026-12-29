@@ -1,6 +1,6 @@
 extends Node3D
 
-## DistributedMailbox. The house keeps one mailbox at the original house-local
+## DistributedMailbox. Each house keeps one mailbox at the original house-local
 ## spot. Clarabelle's orders wait here. The flag lies down when it is empty
 ## and stands out when a delivery is inside.
 
@@ -12,7 +12,10 @@ const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _BLUE := Color(0.18, 0.38, 0.82, 1.0)
 const _RED := Color(0.86, 0.16, 0.14, 1.0)
 
+## The Toon whose mail this is.
+var seat := 0
 var _flag: Node3D
+var _look := 0.0
 var _screen: CanvasLayer
 
 
@@ -52,10 +55,12 @@ func _find_named(node: Node, wanted: String) -> Node3D:
 	return null
 
 
-func _process(_delta: float) -> void:
-	if _flag == null:
+func _process(delta: float) -> void:
+	_look -= delta
+	if _flag == null or _look > 0.0:
 		return
-	var raised := bool(_VISIT.card().get("mail", false)) if _VISIT.visiting() else _CLOSET.mail_count() > 0
+	_look = 0.25
+	var raised := _VISIT.mail_in(seat)
 	_flag.rotation_degrees.x = 0.0 if raised else -70.0
 
 
