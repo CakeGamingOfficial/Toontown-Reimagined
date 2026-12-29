@@ -141,7 +141,8 @@ def main() -> int:
             "tees": spot["tees"],
             "cup": spot["cup"],
         }
-    # build_golf_courses.py writes holes.json now, with more in it, so this leaves it alone.
+    (OUT / "holes.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    print("wrote holes.json", len(payload), flush=True)
     return 0
 
 

@@ -9,7 +9,8 @@ signal voted
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
-const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
+const _CLOCK := preload("res://scenes/gui/game_clock.gd")
+const _G := preload("res://scenes/gui/game_art.gd")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
 const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
 const _OK_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
@@ -39,6 +40,7 @@ var up_arrow := Arrow.new(true)
 var down_arrow := Arrow.new(false)
 
 var _vote := Vote.new()
+var _clock := _CLOCK.new()
 var _age := 0.0
 var _last_pick := 0
 
@@ -49,15 +51,17 @@ func _ready() -> void:
 	up_arrow.pressed.connect(nudged.emit.bind(-1))
 	down_arrow.pressed.connect(nudged.emit.bind(1))
 	_vote.pressed.connect(voted.emit)
-	for button: Control in [up_arrow, down_arrow, _vote]:
+	for button: Control in [up_arrow, down_arrow, _vote, _clock]:
 		add_child(button)
 
 
 func _process(delta: float) -> void:
 	var choosing := phase == "choose"
-	for button: Control in [up_arrow, down_arrow, _vote]:
+	for button: Control in [up_arrow, down_arrow, _vote, _clock]:
 		button.visible = choosing
 	if choosing:
+		_clock.put(_at(1.12, -0.8), 0.125 * _unit())
+		_clock.show_time(seconds, 15.0)
 		_seat(up_arrow, -0.91, -0.755, 0.27, 0.075)
 		_seat(down_arrow, -0.91, -0.945, 0.27, 0.075)
 		_seat(_vote, 0.33, -0.85, 0.33, 0.33)
@@ -105,7 +109,7 @@ func _draw() -> void:
 	if phase == "choose":
 		_draw_picker()
 	elif phase == "wait":
-		_outlined("Waiting for other players to vote...", _at(0.0, -0.85), 0.085, 2.5)
+		_G.news(self, "Waiting for the other Toons to vote...", _at(0.0, -0.85), _G.LOOK.BLUE, _unit() / 360.0 * 1.3)
 	elif phase == "reveal":
 		_draw_results()
 	elif phase == "win":
@@ -165,15 +169,6 @@ func _draw_picker() -> void:
 	_ART.write(self, words, _at(-0.75, -0.85), _px(0.1), 0.48 * _unit(), _ART.INK, Color.TRANSPARENT, 0, 0.0)
 	if pick != 0:
 		_ART.write(self, "UP." if pick < 0 else "DOWN.", _at(-0.25, -0.85), _px(0.12), 0.38 * _unit(), ink, Color.TRANSPARENT, 0, 0.0)
-	_draw_clock()
-
-
-func _draw_clock() -> void:
-	var clock := _box(1.12, -0.81, 0.334, 0.328)
-	draw_texture_rect(_CLOCK, clock, false)
-	# The white face sits a little left of and below the middle of the picture.
-	var hub := clock.position + clock.size * Vector2(28.5 / 61.0, 33.5 / 61.0)
-	_ART.write(self, str(seconds), hub, _px(0.13), 0.2 * _unit(), Color(1.0, 0.0, 0.0) if seconds <= 5 else Color.BLACK)
 
 
 func _draw_results() -> void:

@@ -748,12 +748,13 @@ static func _hard_hat(head: PackedVector3Array, high: float, lean: float, peak: 
 	var yellow := StandardMaterial3D.new()
 	yellow.albedo_color = HAT_YELLOW
 	yellow.cull_mode = BaseMaterial3D.CULL_DISABLED
-	yellow.roughness = 0.45
-	yellow.emission_enabled = true
-	yellow.emission = HAT_YELLOW * 0.38
+	# Cogs carry their shading in their paint, so the hat does too.
+	yellow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	yellow.vertex_color_use_as_albedo = true
 	_part(hat, shell, yellow)
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.5, 0.36, 0.03)
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_part(hat, under, dark)
 	return hat
@@ -809,6 +810,8 @@ static func _reach(way: Vector2, brim: float) -> float:
 
 static func _four(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	var facing := (b - a).cross(d - a).normalized()
+	var shade := clampf(0.82 + facing.y * 0.18 + facing.x * 0.08, 0.6, 1.0)
+	tool.set_color(Color(shade, shade, shade))
 	for corner: Vector3 in [a, b, c, a, c, d]:
 		tool.set_normal(facing)
 		tool.add_vertex(corner)

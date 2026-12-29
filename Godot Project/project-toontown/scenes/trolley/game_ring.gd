@@ -87,7 +87,6 @@ func begin() -> void:
 	super.begin()
 	# This game never showed a timer.
 	_clock_face.visible = false
-	_clock_num.visible = false
 
 
 func _on_view_resized() -> void:
@@ -582,10 +581,10 @@ func _shout(words: String, hold: float, fade: float) -> void:
 	tween.tween_property(_cheer, "modulate:a", 0.0, fade).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
-## A group everyone got turns its mark yellow. The board paints its own green each time it lays out.
+## A group everyone got turns its mark gold.
 func _gild_marks() -> void:
 	for index in _team_groups:
-		_board._marks[index].add_theme_color_override("font_color", Color(1.0, 1.0, 0.0))
+		_board.gild_ring(index)
 
 
 func _end() -> void:
@@ -753,7 +752,7 @@ func _place_screen() -> void:
 	_swatch.position = box.position
 	_swatch.size = box.size
 	_swatch.queue_redraw()
-	ToonGui.style_sign(_cheer, _CHEER_INK, _font_px(0.25), Color(0, 0, 0, 0), 0)
+	_bold(_cheer, _CHEER_INK, 0.25)
 
 
 func _draw_swatch() -> void:

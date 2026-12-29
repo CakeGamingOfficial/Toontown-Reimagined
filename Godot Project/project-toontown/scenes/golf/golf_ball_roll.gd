@@ -1,600 +1,387 @@
 extends RefCounted
 
-## How a MiniGolf ball rolls. The original game ran the ball through a physics
-## engine called ODE, ninety steps a second, against the triangles in each hole
-## model. This does the same sums, so a shot goes as far, bounces as high, and
-## drops into the cup the way it did there.
+## The golf ball. The original rolled a real ball with spin at 90 steps a
+## second, and this does the same with plain math, so a shot can be worked out
+## on another thread. Grass slows a rolling ball by about 29% a second, and a
+## full swing leaves the tee at 33 feet a second before the ball starts to roll.
 ##
-## Every number here comes from GolfHoleBase, PhysicsWorldBase, GolfGlobals, and
-## the table of surfaces inside the original engine. One course is made for each
-## hole and never changes, so a shot can be worked out on another thread.
+## The original meant its walls to be bouncy but never switched that on, so a
+## ball died against them. Here the walls give a proper bank shot, and a swing
+## near full power goes further, so every hole can be sunk in one.
 
-const STEP := 1.0 / 90.0
 const RADIUS := 0.25
-## The club meets the ball this long after the swing starts.
-const CONTACT := 10.0 / 24.0
-## The ball is in when it comes to rest this near the bottom of the cup.
-const IN_CUP := 0.75
+const STEP := 1.0 / 90.0
+const MAX_FRAMES := 2100
+const LAUNCH := 1500.0 / 90.0 / 0.5
+const GRASS := 0
+const HARD := 1
+const CUP := 2
+const SLICK := 3
 
 const _GRAVITY := 25.0
-## The ball weighs half a unit, so these are one over its weight and its spin weight.
-const _LIGHT := 2.0
-const _SPIN := 80.0
-const _PUSH_OUT := 0.8 * 90.0
-const _SOFT := 0.00001 * 90.0
-const _ROUNDS := 8
-const _OVER := 1.3
-const _FORCE := 1500.0
-const _MOST_FRAMES := 2100
-## No longer than a full trip of a sliding block.
-const _LONGEST_NAP := 1000
-const _CELL := 1.5
-const _MARGIN := 0.4
-const _KEEP_POINTS := 120
-
-enum { GRASS, SLICK, CUP, HARD, BLOCK, MILL, SAIL }
-
-## Grip, bounce, the slowest hit that bounces, and how fast it slows the ball.
-const _GRIP: PackedFloat32Array = [80.0, 150.0, 150.0, 80.0, 80.0, 80.0, 80.0]
-const _BOUNCE: PackedFloat32Array = [0.15, 0.0, 0.0, 0.15, 0.15, 0.15, 0.15]
-const _BOUNCE_FROM: PackedFloat32Array = [0.1, 99.1, 99.1, 0.1, 0.1, 0.1, 0.1]
-const _DRAG: PackedFloat32Array = [0.35 / 1.2, 0.001 / 1.2, 1.0 / 1.2, 0.35 / 1.2, 0.35 / 1.2, 0.35 / 1.2, 0.35 / 1.2]
-const _KINDS: PackedStringArray = ["grass", "slick", "cup", "hard"]
-
-## The five boxes in a windmill's sails.
-const _SAILS := 5
-const _SAIL_HALF := Vector3(0.8, 0.3, 1.0)
-const _SAIL_AT := Vector3(1.2, 0.0, -3.7)
-const _SAIL_TILT := 20.0
-const _HUB := Vector3(0.0, 5.0, -1.0)
-const _SAIL_REACH := 6.0
+const _DAMP := 0.35 / 1.2
+const _CUP_DAMP := 1.0 / 1.2
+const _FLOOR_BOUNCE := 0.15
+const _WALL_BOUNCE := 0.8
+## How much further a full swing goes. A gentle putt is left as it was.
+const _EXTRA := 0.35
+## The rim leans in a little, so a slow ball that clips the edge drops.
+const _RIM := 0.8
+const _RIM_PULL := 14.0
+const _RIM_SPEED := 10.0
+const _DROP := 0.38
+const _DROP_PULL := 70.0
+const _WALL_GRIP := 0.2
+const _SOFT_HIT := 0.6
+const _CELL := 1.0
+const _LOST_FRAMES := 45
+const _IN_CUP := 0.75
+## The last few feet of a slow roll are played back quicker, never cut short.
+const _HURRY_FROM := 2.0
+const _HURRY_TO := 0.4
+const _HURRY := 3.0
 
 
-## One place where the ball is touching something.
-class Touch:
-	var kind := 0
-	var at := Vector3.ZERO
-	var normal := Vector3.UP
-	var depth := 0.0
-	var moving := Vector3.ZERO
+## Turns a list of {"faces": PackedVector3Array, "kind": int} into something
+## the ball can look up quickly.
+static func build(parts: Array) -> Dictionary:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var kinds := PackedByteArray()
+	var cells: Dictionary = {}
+	for part: Dictionary in parts:
+		var faces: PackedVector3Array = part["faces"]
+		var kind := int(part["kind"])
+		for first in range(0, faces.size() - 2, 3):
+			var a := faces[first]
+			var b := faces[first + 1]
+			var c := faces[first + 2]
+			var across := (b - a).cross(c - a)
+			if across.length_squared() < 0.0000001:
+				continue
+			var id := kinds.size()
+			points.append(a)
+			points.append(b)
+			points.append(c)
+			normals.append(across.normalized())
+			kinds.append(kind)
+			var margin := RADIUS + 0.1
+			var low_x := floori((minf(a.x, minf(b.x, c.x)) - margin) / _CELL)
+			var high_x := floori((maxf(a.x, maxf(b.x, c.x)) + margin) / _CELL)
+			var low_z := floori((minf(a.z, minf(b.z, c.z)) - margin) / _CELL)
+			var high_z := floori((maxf(a.z, maxf(b.z, c.z)) + margin) / _CELL)
+			for column in range(low_x, high_x + 1):
+				for row in range(low_z, high_z + 1):
+					var key := Vector2i(column, row)
+					if not cells.has(key):
+						cells[key] = PackedInt32Array()
+					var list: PackedInt32Array = cells[key]
+					list.append(id)
+					cells[key] = list
+	return {"points": points, "normals": normals, "kinds": kinds, "cells": cells}
 
 
-## One rule the ball's speed has to obey for this step.
-class Row:
-	var push := Vector3.ZERO
-	var twist := Vector3.ZERO
-	var goal := 0.0
-	var held := 0.0
-	var share := 0.0
-	var leans_on := -1
-	var grip := 0.0
-
-
-var cup := Vector3.ZERO
-
-var _kind := PackedByteArray()
-var _a := PackedVector3Array()
-var _b := PackedVector3Array()
-var _c := PackedVector3Array()
-var _normal := PackedVector3Array()
-var _plane := PackedFloat32Array()
-var _cells: Dictionary = {}
-var _movers: Array = []
-
-
-## green is one hole out of greens.json, and mill is windmill.json.
-func build(green: Dictionary, movers: Array, mill: Dictionary, bottom: Vector3) -> void:
-	cup = bottom
-	_movers = movers
-	for kind: int in _KINDS.size():
-		_add(green.get("points", []), green.get(_KINDS[kind], []), kind, Vector3.ZERO)
-	for mover: Dictionary in movers:
-		if String(mover["kind"]) == "mill":
-			_add(mill.get("points", []), mill.get("tris", []), MILL, mover["origin"])
-
-
-func _add(points: Array, tris: Array, kind: int, shift: Vector3) -> void:
-	for first: int in range(0, tris.size() - 2, 3):
-		var corners := PackedVector3Array()
-		for step: int in 3:
-			var at := int(tris[first + step]) * 3
-			corners.append(Vector3(float(points[at]), float(points[at + 1]), float(points[at + 2])) / 10000.0 + shift)
-		var normal := (corners[1] - corners[0]).cross(corners[2] - corners[0])
-		var size := normal.length()
-		if size < 0.00001:
+## The highest surface at or below a point. NAN when there is nothing there.
+static func floor_under(course: Dictionary, spot: Vector3) -> float:
+	var cells: Dictionary = course["cells"]
+	var key := Vector2i(floori(spot.x / _CELL), floori(spot.z / _CELL))
+	if not cells.has(key):
+		return NAN
+	var points: PackedVector3Array = course["points"]
+	var best := NAN
+	var flat := Vector2(spot.x, spot.z)
+	for id: int in (cells[key] as PackedInt32Array):
+		var a := points[id * 3]
+		var b := points[id * 3 + 1]
+		var c := points[id * 3 + 2]
+		var p := Vector2(a.x, a.z)
+		var e := Vector2(b.x, b.z) - p
+		var f := Vector2(c.x, c.z) - p
+		var area := e.cross(f)
+		if absf(area) < 0.00001:
 			continue
-		normal /= size
-		var index := _kind.size()
-		_kind.append(kind)
-		_a.append(corners[0])
-		_b.append(corners[1])
-		_c.append(corners[2])
-		_normal.append(normal)
-		_plane.append(normal.dot(corners[0]))
-		var low := corners[0].min(corners[1]).min(corners[2])
-		var high := corners[0].max(corners[1]).max(corners[2])
-		for x: int in range(floori((low.x - _MARGIN) / _CELL), floori((high.x + _MARGIN) / _CELL) + 1):
-			for z: int in range(floori((low.z - _MARGIN) / _CELL), floori((high.z + _MARGIN) / _CELL) + 1):
-				var cell := Vector2i(x, z)
-				if not _cells.has(cell):
-					_cells[cell] = []
-				(_cells[cell] as Array).append(index)
-
-
-func _near(at: Vector3) -> Array:
-	var found: Variant = _cells.get(Vector2i(floori(at.x / _CELL), floori(at.z / _CELL)))
-	return found if found is Array else []
-
-
-## Where a sliding block is along its track, and how fast it is going.
-static func slide(when: float, travel: float) -> Vector2:
-	var time := fposmod(when, 10.0)
-	var speed := travel / 4.0
-	if time < 1.0:
-		return Vector2.ZERO
-	if time < 5.0:
-		return Vector2((time - 1.0) * speed, speed)
-	if time < 6.0:
-		return Vector2(travel, 0.0)
-	return Vector2(travel - (time - 6.0) * speed, -speed)
-
-
-## The middle of a windmill's sails, and how they have turned by now.
-static func hub(origin: Vector3) -> Vector3:
-	return origin + _HUB
-
-
-static func turned(when: float) -> Basis:
-	return Basis(Vector3.RIGHT, -when) * Basis(Quaternion(0.5, -0.5, 0.5, 0.5))
-
-
-## The floor under a spot, or the spot's own height if nothing is there.
-func ground(at: Vector3) -> float:
-	var best := -INF
-	for index: int in _near(at):
-		var up := _normal[index].y
-		if up < 0.000001 or not _inside(at, index):
+		var g := flat - p
+		var u := g.cross(f) / area
+		var v := e.cross(g) / area
+		if u < -0.001 or v < -0.001 or u + v > 1.002:
 			continue
-		var height := (_plane[index] - _normal[index].x * at.x - _normal[index].z * at.z) / up
-		if height <= at.y and height > best:
-			best = height
-	return best if best > -INF else at.y
-
-
-func _inside(at: Vector3, index: int) -> bool:
-	return _left_of(at, _a[index], _b[index]) and _left_of(at, _b[index], _c[index]) and _left_of(at, _c[index], _a[index])
-
-
-## Seen from above, with the corners going round the way an upward face does.
-func _left_of(at: Vector3, from: Vector3, to: Vector3) -> bool:
-	return (to.z - from.z) * (at.x - from.x) - (to.x - from.x) * (at.z - from.z) >= 0.0
-
-
-## The first floor below the ball: its height, then its kind. Empty if none.
-func _floor(at: Vector3) -> Vector2:
-	var best := Vector2(-INF, -1.0)
-	for index: int in _near(at):
-		var normal := _normal[index]
-		if normal.y < 0.000001:
-			continue
-		var height := (_plane[index] - normal.x * at.x - normal.z * at.z) / normal.y
-		if height > at.y or height < at.y - 50.0 or height <= best.x or not _inside(at, index):
-			continue
-		best = Vector2(height, float(_kind[index]))
+		var y := a.y + u * (b.y - a.y) + v * (c.y - a.y)
+		if y <= spot.y + 0.001 and (is_nan(best) or y > best):
+			best = y
 	return best
 
 
-## The highest grass anywhere over or under the ball.
-func _grass(at: Vector3) -> float:
-	var best := -INF
-	for index: int in _near(at):
-		var normal := _normal[index]
-		if _kind[index] != GRASS or normal.y < 0.000001:
-			continue
-		var height := (_plane[index] - normal.x * at.x - normal.z * at.z) / normal.y
-		if height > best and _inside(at, index):
-			best = height
-	return best
-
-
-func _closest(at: Vector3, index: int) -> Vector3:
-	var a := _a[index]
-	var b := _b[index]
-	var c := _c[index]
-	var ab := b - a
-	var ac := c - a
-	var ap := at - a
-	var d1 := ab.dot(ap)
-	var d2 := ac.dot(ap)
-	if d1 <= 0.0 and d2 <= 0.0:
-		return a
-	var bp := at - b
-	var d3 := ab.dot(bp)
-	var d4 := ac.dot(bp)
-	if d3 >= 0.0 and d4 <= d3:
-		return b
-	var vc := d1 * d4 - d3 * d2
-	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
-		return a + ab * (d1 / (d1 - d3))
-	var cp := at - c
-	var d5 := ab.dot(cp)
-	var d6 := ac.dot(cp)
-	if d6 >= 0.0 and d5 <= d6:
-		return c
-	var vb := d5 * d2 - d1 * d6
-	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
-		return a + ac * (d2 / (d2 - d6))
-	var va := d3 * d6 - d5 * d4
-	if va <= 0.0 and d4 - d3 >= 0.0 and d5 - d6 >= 0.0:
-		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
-	var share := 1.0 / (va + vb + vc)
-	return a + ab * (vb * share) + ac * (vc * share)
-
-
-func _touching(at: Vector3, when: float) -> Array[Touch]:
-	var out: Array[Touch] = []
-	var groups: Dictionary = {}
-	for index: int in _near(at):
-		var side := _normal[index].dot(at) - _plane[index]
-		if side < 0.0 or side >= RADIUS:
-			continue
-		var spot := _closest(at, index)
-		var gap := at.distance_to(spot)
-		if gap >= RADIUS:
-			continue
-		var touch := Touch.new()
-		touch.kind = _kind[index]
-		touch.at = spot
-		touch.normal = _normal[index]
-		touch.depth = (RADIUS - gap) * (side / gap if gap > 0.000001 else 1.0)
-		if not groups.has(touch.kind):
-			groups[touch.kind] = []
-		(groups[touch.kind] as Array).append(touch)
-	for group: Array in groups.values():
-		_join(group, out)
-	_touch_movers(at, when, out)
-	return out
-
-
-## The engine gave one touch for each mesh, however many triangles were under it.
-func _join(group: Array, out: Array[Touch]) -> void:
-	if group.size() == 1:
-		out.append(group[0])
-		return
-	var spot := Vector3.ZERO
-	var normal := Vector3.ZERO
-	for touch: Touch in group:
-		spot += touch.at
-		normal += touch.normal * touch.depth
-	var size := normal.length()
-	var apart := size < 0.000001
-	var depth := 0.0
-	if not apart:
-		normal /= size
-		for touch: Touch in group:
-			var lean := normal.dot(touch.normal)
-			if lean < 0.0000001:
-				apart = true
-			depth = maxf(depth, touch.depth / maxf(lean, 0.5))
-	if apart:
-		for touch: Touch in group:
-			out.append(touch)
-		return
-	var joined := Touch.new()
-	joined.kind = (group[0] as Touch).kind
-	joined.at = spot / float(group.size())
-	joined.normal = normal
-	joined.depth = depth
-	out.append(joined)
-
-
-func _touch_movers(at: Vector3, when: float, out: Array[Touch]) -> void:
-	for mover: Dictionary in _movers:
-		if String(mover["kind"]) == "slide":
-			var track := slide(when, float(mover["travel"]))
-			var axes: Basis = mover["axes"]
-			var size: Vector2 = mover["size"]
-			var middle: Vector3 = (mover["origin"] as Vector3) + axes.y * track.x
-			_touch_box(at, middle, axes, Vector3(size.x, size.y, 1.0) * 0.5, BLOCK, axes.y * track.y, Vector3.ZERO, out)
-			continue
-		var centre := hub(mover["origin"])
-		if at.distance_to(centre) > _SAIL_REACH:
-			continue
-		var turn := turned(when)
-		for sail: int in _SAILS:
-			var spun := turn * Basis(Vector3.UP, deg_to_rad(72.0 * float(sail) + _SAIL_TILT))
-			var middle := centre + spun * _SAIL_AT
-			_touch_box(at, middle, spun, _SAIL_HALF, SAIL, Vector3.ZERO, centre, out)
-
-
-func _touch_box(at: Vector3, middle: Vector3, axes: Basis, half: Vector3, kind: int, moving: Vector3, centre: Vector3, out: Array[Touch]) -> void:
-	var away := at - middle
-	var local := Vector3(axes.x.dot(away), axes.y.dot(away), axes.z.dot(away))
-	var held := local.clamp(-half, half)
-	var touch := Touch.new()
-	touch.kind = kind
-	if held == local:
-		var gaps := half - local.abs()
-		var axis := gaps.min_axis_index()
-		touch.at = at
-		touch.normal = axes[axis] * (1.0 if local[axis] > 0.0 else -1.0)
-		touch.depth = gaps[axis] + RADIUS
-	else:
-		touch.at = middle + axes * held
-		var gap := at.distance_to(touch.at)
-		if gap >= RADIUS or gap < 0.000001:
-			return
-		touch.normal = (at - touch.at) / gap
-		touch.depth = RADIUS - gap
-	touch.moving = moving
-	if kind == SAIL:
-		touch.moving = Vector3.LEFT.cross(touch.at - centre)
-	out.append(touch)
-
-
-## The ball's place, speed, and spin while a shot is worked out.
-class Ball:
-	var at := Vector3.ZERO
-	var speed := Vector3.ZERO
+## movers is a list of boxes. "slide" boxes travel along their own up side and
+## "fan" boxes turn round a hub. See MiniGolfRules.boxes.
+## The path comes back as keys of time, x, y, z. The sounds are time, kind.
+static func roll(course: Dictionary, movers: Array, cup: Vector3, start: Vector3, aim: float, power: float, when: float) -> Dictionary:
+	var points: PackedVector3Array = course["points"]
+	var normals: PackedVector3Array = course["normals"]
+	var kinds: PackedByteArray = course["kinds"]
+	var cells: Dictionary = course["cells"]
+	var none := PackedInt32Array()
+	var pos := start
+	var push_off := LAUNCH * power / 100.0 * (1.0 + _EXTRA * pow(power / 100.0, 2.0))
+	var vel := Vector3(cos(aim), 0.0, sin(aim)) * push_off
 	var spin := Vector3.ZERO
-
-
-func _row(push: Vector3, arm: Vector3, goal: float, leans_on: int, grip: float) -> Row:
-	var row := Row.new()
-	row.push = push
-	row.twist = arm.cross(push)
-	row.goal = goal
-	row.leans_on = leans_on
-	row.grip = grip
-	row.share = _OVER / (_LIGHT + _SPIN * row.twist.length_squared() + _SOFT)
-	return row
-
-
-func _step(ball: Ball, push: Vector3, when: float) -> Array[Touch]:
-	var touches := _touching(ball.at, when)
-	var speed := ball.speed + push + Vector3.DOWN * _GRAVITY * STEP
-	var spin := ball.spin
-	var drag := 0.0
-	var rows: Array[Row] = []
-	for touch: Touch in touches:
-		drag = maxf(drag, _DRAG[touch.kind])
-		var arm := touch.at - ball.at
-		var goal := _PUSH_OUT * touch.depth
-		var hit := -(touch.normal.dot(ball.speed - touch.moving) + arm.cross(touch.normal).dot(ball.spin))
-		if hit > _BOUNCE_FROM[touch.kind]:
-			goal = maxf(goal, _BOUNCE[touch.kind] * hit)
-		rows.append(_row(touch.normal, arm, goal + touch.normal.dot(touch.moving), -1, 0.0))
-	for index: int in touches.size():
-		var touch := touches[index]
-		var arm := touch.at - ball.at
-		var normal := touch.normal
-		var across := Vector3(normal.z, 0.0, -normal.x)
-		if absf(normal.y) > 0.70710678:
-			across = Vector3(0.0, -normal.z, normal.y)
-		across = across.normalized()
-		for way: Vector3 in [across, normal.cross(across)]:
-			rows.append(_row(way, arm, way.dot(touch.moving), index, _GRIP[touch.kind]))
-	for round_index: int in _ROUNDS:
-		for row: Row in rows:
-			var change := (row.goal - row.push.dot(speed) - row.twist.dot(spin) - _SOFT * row.held) * row.share
-			var held := row.held + change
-			if row.leans_on < 0:
-				held = maxf(held, 0.0)
-			else:
-				var limit := row.grip * rows[row.leans_on].held
-				held = clampf(held, -limit, limit)
-			change = held - row.held
-			row.held = held
-			speed += row.push * (change * _LIGHT)
-			spin += row.twist * (change * _SPIN)
-	ball.at += speed * STEP
-	var kept := 1.0 - drag * STEP
-	ball.speed = speed * kept
-	ball.spin = spin * kept
-	return touches
-
-
-func _near_block(at: Vector3) -> bool:
-	for mover: Dictionary in _movers:
-		if String(mover["kind"]) == "slide":
-			var size: Vector2 = mover["size"]
-			if at.distance_to(mover["origin"]) <= float(mover["travel"]) + size.y * 0.5:
-				return true
-	return false
-
-
-## Works out a whole shot. power runs from 0 to 100, and when is the course
-## clock at the moment the club meets the ball. The recording is a list of
-## numbers in groups of seven: seconds, place, and spin.
-func shot(start: Vector3, aim: float, power: float, when: float) -> Dictionary:
-	var ball := Ball.new()
-	ball.at = start
-	var track := PackedVector3Array()
-	var spins := PackedVector3Array()
-	var bumps := PackedFloat32Array()
-	var last_bump := Vector3.INF
-	var clock := when
-	_step(ball, Vector3.ZERO, clock)
-	track.append(ball.at)
-	spins.append(ball.spin)
-	var push := Vector3(cos(aim), 0.0, sin(aim)) * (_FORCE * power / 100.0 * STEP * _LIGHT)
-	var frame := 1
-	var going := true
-	var asleep := false
-	var last_moved := 0
-	var off_course := 0
-	var on_course := 0
-	var last_grass := 0
-	var resets := 0
-	var reset_at := 100000
-	var rocket := 0
-	var saved_speed := Vector3.ZERO
-	var lifts := 0
-	var last_sky := Vector3.INF
-	var braked := false
-	var in_since := 0
-	var touched := 0
-	var first_touched := 0
-	var grass_touched := 0
-	while going and frame < _MOST_FRAMES:
-		clock += STEP
-		if asleep:
-			# A sliding block can still come along and knock a resting ball.
-			var woken: Array[Touch] = []
-			_touch_movers(ball.at, clock, woken)
-			if not woken.is_empty():
-				asleep = false
-				ball.speed = Vector3.ZERO
-				ball.spin = Vector3.ZERO
-			track.append(ball.at)
-			spins.append(Vector3.ZERO)
-			frame += 1
-			if frame - last_moved > _LONGEST_NAP:
-				break
-			continue
-		var before := ball.at
-		var touches := _step(ball, push, clock)
-		push = Vector3.ZERO
-		var under := _floor(before)
-		var over_grass := _grass(before)
-		var lifted := false
-		var gliding := false
-		if over_grass > -INF:
-			last_sky = Vector3(before.x, over_grass, before.z)
-		if under.y >= 0.0:
-			var kind := int(under.y)
-			gliding = kind == SLICK or kind == HARD
-			if kind == GRASS:
-				last_grass = frame
-				saved_speed = ball.speed
-		elif over_grass > -INF and ball.at.y < over_grass + 0.2 and lifts < 2:
-			lifts += 1
-			lifted = true
-		for touch: Touch in touches:
-			if touch.kind == CUP:
-				touched = frame
-				if touch.at.y < ball.at.y - 0.05 and in_since == 0:
-					in_since = frame
-				if first_touched < grass_touched or first_touched == 0:
-					first_touched = frame
-				if not braked and ball.at.distance_to(cup) <= 0.375:
-					ball.speed *= 0.5
-					ball.spin *= 0.5
-					braked = true
-			elif touch.kind == GRASS:
-				in_since = 0
-				grass_touched = frame
-			elif touch.kind != SAIL:
-				if last_bump == Vector3.INF or ball.at.distance_to(last_bump) > (2.0 if touch.kind == HARD else 0.0):
-					last_bump = ball.at
-					bumps.append_array(PackedFloat32Array([float(frame) * STEP, float(touch.kind)]))
-		if under.y < 0.0:
-			off_course += 1
-			on_course = 0
-			if lifted:
-				ball.at = last_sky + Vector3.UP * 0.27
-		else:
-			off_course = 0
-			on_course += 1
-			var kind := int(under.y)
-			if (kind == GRASS or kind == HARD) and ball.at.y < under.x + 0.2:
-				ball.at = Vector3(before.x, under.x + 0.245, before.z)
-		if rocket > 0 and on_course > 1:
-			rocket -= 1
-			ball.speed *= 2.0
-		if off_course > 270:
-			# The ball left the course. Put it back where it was last on the
-			# grass and let it try again at half the speed.
-			var back := last_grass - 2 if last_grass > 2 else last_grass
-			if back > reset_at:
-				back = reset_at - 10
-			if back < 0 or resets > 3:
-				back = 0
-			resets += 1
-			ball.at = track[back] + Vector3.UP * 0.27
-			ball.spin = Vector3.ZERO
-			if resets < 3:
-				rocket += 1
-				ball.speed = saved_speed * 0.5
-			else:
-				if last_sky != Vector3.INF:
-					ball.at = last_sky + Vector3.UP * 0.27
-				ball.speed = Vector3.ZERO
-				going = false
-			track.resize(maxi(back, 1))
-			spins.resize(maxi(back, 1))
-			while bumps.size() > 1 and bumps[bumps.size() - 2] > float(back) * STEP:
-				bumps.resize(bumps.size() - 2)
-			frame = track.size()
-			last_grass = frame
-			reset_at = frame
-			off_course = 0
-			if first_touched > frame:
-				first_touched = 0
-			if grass_touched > frame:
-				grass_touched = 0
-		track.append(ball.at)
-		spins.append(ball.spin)
-		if frame > 50 and frame % 13 == 0 and off_course == 0 and not gliding:
-			if track[frame - 11].distance_squared_to(ball.at) < 0.002 and track[frame - 34].distance_squared_to(ball.at) < 0.002:
-				asleep = _near_block(ball.at)
-				going = asleep
+	var track := PackedVector3Array([start])
+	var clock := PackedFloat32Array([0.0])
+	var bumps: Array = []
+	var last_bump := start
+	var played := 0.0
+	var touched_cup := -1.0
+	var dropped := -1.0
+	var safe := start
+	var airborne := 0
+	var lost := false
+	var sunk := false
+	var settled := 0
+	var frame := 0
+	while frame < MAX_FRAMES:
 		frame += 1
-		last_moved = frame
-	var last := clampi(last_moved, 2, track.size())
-	track.resize(last)
-	spins.resize(last)
-	var rest := track[last - 1]
-	var sunk := rest.distance_to(cup) <= IN_CUP
+		var parts := 1
+		var pace := vel.length()
+		if pace > 9.0:
+			parts = clampi(ceili(pace * STEP / 0.1), 2, 5)
+		var tick := STEP / float(parts)
+		var ground := -1
+		var bumped := ""
+		for part in parts:
+			vel.y -= _GRAVITY * tick
+			var rim := Vector3(cup.x - pos.x, 0.0, cup.z - pos.z)
+			if absf(pos.y - cup.y - 1.0) < 1.0 and rim.length_squared() < _RIM * _RIM and vel.length_squared() < _RIM_SPEED * _RIM_SPEED:
+				vel += rim.limit_length(1.0) * (1.0 - rim.length() / _RIM) * _RIM_PULL * tick
+				if rim.length_squared() < _DROP * _DROP:
+					vel.y -= _DROP_PULL * tick
+			pos += vel * tick
+			var hurry := when + (float(frame - 1) + float(part + 1) / float(parts)) * STEP
+			for attempt in 5:
+				var key := Vector2i(floori(pos.x / _CELL), floori(pos.z / _CELL))
+				var near: PackedInt32Array = cells.get(key, none)
+				var deep := RADIUS
+				var normal := Vector3.ZERO
+				var kind := -1
+				var drift := Vector3.ZERO
+				for id in near:
+					var a := points[id * 3]
+					var n := normals[id]
+					var height := (pos - a).dot(n)
+					if absf(height) >= deep:
+						continue
+					var b := points[id * 3 + 1]
+					var c := points[id * 3 + 2]
+					var q := pos - n * height
+					var ab := (b - a).cross(q - a).dot(n)
+					var bc := (c - b).cross(q - b).dot(n)
+					var ca := (a - c).cross(q - c).dot(n)
+					if ab >= 0.0 and bc >= 0.0 and ca >= 0.0:
+						deep = absf(height)
+						normal = n if height >= 0.0 else -n
+						kind = kinds[id]
+						continue
+					var close := _on_edge(a, b, pos)
+					var gap := pos.distance_squared_to(close)
+					var other := _on_edge(b, c, pos)
+					var far := pos.distance_squared_to(other)
+					if far < gap:
+						gap = far
+						close = other
+					other = _on_edge(c, a, pos)
+					far = pos.distance_squared_to(other)
+					if far < gap:
+						gap = far
+						close = other
+					if gap < deep * deep and gap > 0.0000001:
+						deep = sqrt(gap)
+						normal = (pos - close) / deep
+						kind = kinds[id]
+				var moving := false
+				for mover: Dictionary in movers:
+					var hit := _box_hit(mover, pos, hurry)
+					if hit.is_empty() or float(hit["gap"]) >= deep:
+						continue
+					deep = float(hit["gap"])
+					normal = hit["normal"]
+					drift = hit["drift"]
+					kind = HARD
+					moving = true
+				if kind < 0:
+					break
+				pos += normal * (RADIUS - deep + 0.0005)
+				var level := normal.y > 0.5
+				if level:
+					ground = kind
+				if kind == CUP and touched_cup < 0.0:
+					touched_cup = played
+				var into := (vel - drift).dot(normal)
+				if into >= 0.0:
+					continue
+				var bounce := 0.0
+				if into < -_SOFT_HIT and kind != CUP:
+					bounce = _FLOOR_BOUNCE if level else _WALL_BOUNCE
+				var push := -into * (1.0 + bounce)
+				vel += normal * push
+				# The part of the ball that is touching gets gripped, which is
+				# what turns a slide into a roll.
+				var arm := -normal * RADIUS
+				var slip := vel - drift + spin.cross(arm)
+				slip -= normal * slip.dot(normal)
+				var grab := slip.length() * 2.0 / 7.0
+				if not level and kind != CUP:
+					grab = minf(grab, push * _WALL_GRIP)
+				if grab > 0.00001:
+					var tug := -slip.normalized() * grab
+					vel += tug
+					spin += arm.cross(tug) * 2.5 / (RADIUS * RADIUS)
+				if kind != CUP and not level and into < -1.0:
+					bumped = "mover" if moving else "wall"
+		if ground == GRASS or ground == HARD:
+			vel *= 1.0 - _DAMP * STEP
+			spin *= 1.0 - _DAMP * STEP
+		elif ground == CUP:
+			vel *= 1.0 - _CUP_DAMP * STEP
+			spin *= 1.0 - _CUP_DAMP * STEP
+		var speed := vel.length()
+		var fast := 1.0
+		if movers.is_empty() and ground >= 0:
+			fast = lerpf(_HURRY, 1.0, clampf((speed - _HURRY_TO) / (_HURRY_FROM - _HURRY_TO), 0.0, 1.0))
+		played += STEP / fast
+		track.append(pos)
+		clock.append(played)
+		if bumped != "" and pos.distance_to(last_bump) > 0.8:
+			last_bump = pos
+			bumps.append(played)
+			bumps.append(bumped)
+		if ground == GRASS:
+			safe = pos
+		if ground >= 0:
+			airborne = 0
+		else:
+			airborne += 1
+		if pos.distance_to(cup) < _IN_CUP and pos.y < cup.y + 0.6:
+			if dropped < 0.0:
+				dropped = played
+			# The cup takes the bounce out of a ball that has dropped.
+			vel *= 0.94
+			spin *= 0.9
+			settled += 1
+			if settled > 40 and vel.length() < 0.6:
+				sunk = true
+				break
+		else:
+			settled = 0
+			dropped = -1.0
+		# A ball flying over a gap is fine as long as there is something to land on.
+		var adrift := airborne > _LOST_FRAMES and airborne % 9 == 0 and is_nan(floor_under(course, pos))
+		if adrift or pos.y < cup.y - 12.0:
+			lost = true
+			break
+		if frame > 50 and frame % 13 == 0 and ground >= 0 and ground != SLICK:
+			var back := track.size() - 1
+			if pos.distance_squared_to(track[back - 11]) < 0.002 and pos.distance_squared_to(track[back - 34]) < 0.002:
+				break
+	if not sunk and pos.distance_to(cup) < _IN_CUP:
+		sunk = true
+	var finish := pos
+	if lost:
+		finish = safe
 	return {
-		"track": _thin(track, spins),
-		"time": float(last - 1) * STEP,
-		"end": rest,
-		"in": sunk,
-		"dropped": float(in_since) * STEP,
-		"touched": float(touched) * STEP,
-		"first": float(first_touched) * STEP,
+		"path": _keys(track, clock),
 		"bumps": bumps,
+		"x": finish.x,
+		"y": finish.y,
+		"z": finish.z,
+		"in": sunk,
+		"oob": lost,
+		"time": maxf(played, 0.35),
+		"cup_at": touched_cup,
+		"drop_at": dropped if sunk else -1.0,
+		"frames": frame,
 	}
 
 
-## Leaves out every moment a straight line between its neighbours already covers.
-func _thin(track: PackedVector3Array, spins: PackedVector3Array) -> PackedFloat32Array:
-	var slack := 0.02
-	var kept := _keep(track, slack)
-	while kept.size() > _KEEP_POINTS:
-		slack *= 1.5
-		kept = _keep(track, slack)
-	var out := PackedFloat32Array()
-	for index: int in kept:
-		var at := track[index]
-		var spin := spins[index]
-		out.append_array(PackedFloat32Array([float(index) * STEP, at.x, at.y, at.z, spin.x, spin.y, spin.z]))
-	return out
+static func _on_edge(a: Vector3, b: Vector3, p: Vector3) -> Vector3:
+	var along := b - a
+	return a + along * clampf((p - a).dot(along) / along.length_squared(), 0.0, 1.0)
 
 
-func _keep(track: PackedVector3Array, slack: float) -> PackedInt32Array:
-	var wanted := PackedByteArray()
-	wanted.resize(track.size())
-	wanted[0] = 1
-	wanted[track.size() - 1] = 1
-	var spans: Array[Vector2i] = [Vector2i(0, track.size() - 1)]
-	while not spans.is_empty():
-		var span: Vector2i = spans.pop_back()
-		var worst := slack
-		var at := -1
-		for index: int in range(span.x + 1, span.y):
-			var line := track[span.x].lerp(track[span.y], float(index - span.x) / float(span.y - span.x))
-			var gap := line.distance_to(track[index])
-			if gap > worst:
-				worst = gap
-				at = index
-		if at > 0:
-			wanted[at] = 1
-			spans.append(Vector2i(span.x, at))
-			spans.append(Vector2i(at, span.y))
-	var out := PackedInt32Array()
-	for index: int in wanted.size():
-		if wanted[index] == 1:
-			out.append(index)
+## Where a moving box is at a moment, as {"at": Transform3D, "drift": Vector3, "turn": Vector3}.
+static func box_pose(box: Dictionary, when: float) -> Transform3D:
+	var rest: Transform3D = box["rest"]
+	if String(box["kind"]) == "fan":
+		var hub: Vector3 = box["hub"]
+		var turn := Basis((box["axis"] as Vector3), when)
+		return Transform3D(turn * rest.basis, hub + turn * (rest.origin - hub))
+	return Transform3D(rest.basis, rest.origin + rest.basis.y * slide(float(box["travel"]), when))
+
+
+static func slide(travel: float, when: float) -> float:
+	var cycle := fposmod(when, 10.0)
+	if cycle < 1.0:
+		return 0.0
+	if cycle < 5.0:
+		return (cycle - 1.0) * travel / 4.0
+	if cycle < 6.0:
+		return travel
+	return travel - (cycle - 6.0) * travel / 4.0
+
+
+static func _box_hit(box: Dictionary, pos: Vector3, when: float) -> Dictionary:
+	var at := box_pose(box, when)
+	var half: Vector3 = box["half"]
+	var local := at.basis.transposed() * (pos - at.origin)
+	var near := local.clamp(-half, half)
+	var gap := local.distance_to(near)
+	if gap >= RADIUS:
+		return {}
+	var normal := Vector3.UP
+	if gap > 0.0001:
+		normal = (local - near) / gap
+	else:
+		# The ball is inside the box, so it leaves by the nearest side.
+		var room := half - local.abs()
+		if room.x <= room.y and room.x <= room.z:
+			normal = Vector3(signf(local.x), 0.0, 0.0)
+			gap = -room.x
+		elif room.y <= room.z:
+			normal = Vector3(0.0, signf(local.y), 0.0)
+			gap = -room.y
+		else:
+			normal = Vector3(0.0, 0.0, signf(local.z))
+			gap = -room.z
+	var later := box_pose(box, when + STEP)
+	var drift := (later * near - at * near) / STEP
+	return {"gap": gap, "normal": at.basis * normal, "drift": drift}
+
+
+## Leaves out every point a straight line already covers.
+static func _keys(track: PackedVector3Array, clock: PackedFloat32Array) -> Array:
+	var keep: Array[int] = [0]
+	var last := track.size() - 1
+	var from := 0
+	while from < last:
+		var to := mini(from + 1, last)
+		var reach := mini(from + 60, last)
+		var stride := 2
+		while to + stride <= reach:
+			var next := to + stride
+			var ok := true
+			for middle in range(from + 1, next, maxi(1, (next - from) / 6)):
+				var part := (clock[middle] - clock[from]) / maxf(clock[next] - clock[from], 0.00001)
+				if track[from].lerp(track[next], part).distance_squared_to(track[middle]) > 0.0009:
+					ok = false
+					break
+			if not ok:
+				break
+			to = next
+		if to + 1 == last:
+			to = last
+		keep.append(to)
+		from = to
+	var out: Array = []
+	for index in keep:
+		out.append(snappedf(clock[index], 0.001))
+		out.append(snappedf(track[index].x, 0.001))
+		out.append(snappedf(track[index].y, 0.001))
+		out.append(snappedf(track[index].z, 0.001))
 	return out

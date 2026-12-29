@@ -18,7 +18,6 @@ const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
 const _SCENERY := preload("res://scenes/racing/race_scenery.gd")
 const _MOTION := preload("res://scenes/racing/kart_motion.gd")
 const _GAGS := preload("res://scenes/battle/gag_paint.gd")
-const _FACES := preload("res://scenes/friends/friend_faces.gd")
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 ## Every track and wall polygon, sorted by what it is made of.
@@ -30,7 +29,7 @@ const _GAG_BANANA := preload("res://assets/gui/tutorial/gags/inventory_bannana_p
 const _GAG_BOOST := preload("res://assets/gui/racing/boost_arrow.png")
 const _GAG_ANVIL := preload("res://assets/gui/tutorial/gags/inventory_anvil.png")
 const _GAG_PIE := preload("res://assets/gui/tutorial/gags/inventory_creampie.png")
-const _YELLOW := Color(0.95, 0.95, 0, 1)
+const _GOLD := Color(1.0, 0.72, 0.05)
 const _BLOTS: Array[Color] = [
 	Color(0.95, 0.25, 0.2),
 	Color(0.25, 0.45, 0.95),
@@ -53,7 +52,7 @@ const _ARM_TURBO := 25.0
 const _ARM_SWING := 7.0
 const _ARM_RISE := 9.0
 ## getCountdownColor, from Go! up to three.
-const _COUNT_COLORS: Array[Color] = [Color(0.0, 1.0, 0.0), Color(1.0, 1.0, 0.0), Color(1.0, 0.5, 0.0), Color(1.0, 0.0, 0.0)]
+const _COUNT_COLORS: Array[Color] = [Color(0.2, 0.75, 0.2), Color(0.98, 0.76, 0.0), Color(1.0, 0.5, 0.0), Color(0.95, 0.15, 0.1)]
 ## How close to the line two racers must be for a photo finish, by kind of track.
 const _PHOTO: Array[Vector2] = [Vector2(0.01, 0.015), Vector2(0.003, 0.004), Vector2(0.002, 0.003)]
 const _RACE_BUS := "RaceTempo"
@@ -94,8 +93,6 @@ var _motion: _MOTION
 var _surface := "gravel"
 var _slope := Vector3.UP
 var _gap := 0.0
-var _faces: _FACES
-var _heads: Dictionary[int, Texture2D] = {}
 var _photo := false
 var _reel: AudioStreamPlayer
 var _grid: Array[int] = []
@@ -112,6 +109,8 @@ var _good_wait := 0.0
 var _stuck := 0.0
 var _stuck_index := 0
 var _hud: _HUD
+## Seconds for every lap so far.
+var _lap_times: Array[float] = [0.0]
 var _split := 0.0
 var _wrong := false
 var _music: AudioStreamPlayer
@@ -167,11 +166,13 @@ func _ready() -> void:
 	_started = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _driver != null:
 		_driver.pose_synced_loop("sit")
 	if _scenery != null:
 		_scenery.follow(_camera)
+	if _hud != null:
+		_hud.wrong = _wrong and _started
 
 
 func _physics_process(delta: float) -> void:
@@ -332,13 +333,15 @@ func _watch_lap() -> void:
 	if _progress < float((_laps + 1) * _points.size()):
 		return
 	_laps += 1
-	_hud.lap_times.append(_clock - _split)
-	_split = _clock
+	# The last lap's time stays up at the finish.
+	if _laps < lap_total:
+		_split = _clock
+		_lap_times.append(0.0)
 	_set_music_tempo(1.0 + float(_laps) * 0.5)
 	if _laps >= lap_total:
 		_end(true, "")
 	else:
-		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), 0.2, _YELLOW, 2.0)
+		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), _GOLD, 1.0, 2.0)
 
 
 ## Where a spot is along the track, in points and parts of a point.
@@ -691,7 +694,7 @@ func _end(finished: bool, reason: String) -> void:
 	if not is_inside_tree():
 		return
 	if not reason.is_empty():
-		_hud.note(reason)
+		_hud.note = reason
 		await get_tree().create_timer(4.0).timeout
 		if is_inside_tree():
 			_leave()
@@ -792,26 +795,26 @@ func _wait_for_all() -> void:
 	ToonNet.race_act("ready", {})
 	var until := Time.get_ticks_msec() + int((_RULES.READY_WAIT + 5.0) * 1000.0)
 	while is_inside_tree() and String(_RACES.mine().get("phase", "")) == "enter" and Time.get_ticks_msec() < until:
-		_hud.note("Waiting for other players...")
+		_hud.note = "Waiting for other players..."
 		await get_tree().process_frame
 
 
 func _countdown() -> void:
-	_hud.note(_RULES.info_text(track_id))
+	_hud.note = _RULES.info_text(track_id)
 	for step in range(_RULES.RACE_COUNTDOWN, 0, -1):
-		_say(str(step), 0.6, _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)])
+		_say(str(step), _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)], 2.4, 0.7)
 		_GUI.play_sfx(self, _AUDIO + "KART_raceStart1.ogg")
 		await get_tree().create_timer(1.0).timeout
 		if not is_inside_tree():
 			return
-	_hud.note("")
-	_say("GO!", 0.45, _COUNT_COLORS[0], 1.0)
+	_hud.note = ""
+	_say("GO!", _COUNT_COLORS[0], 2.4, 1.0)
 	_GUI.play_sfx(self, _AUDIO + "KART_raceStart2.ogg")
 
 
 ## The big words in the middle of the screen.
-func _say(words: String, size: float, ink: Color, time := 0.0) -> void:
-	_hud.say(words, size, ink, time)
+func _say(words: String, ink: Color, big: float, hold: float) -> void:
+	_hud.say(words, ink, big, hold)
 
 
 func _build_world() -> void:
@@ -1219,14 +1222,12 @@ func _build_hud() -> void:
 	_windshield = _WINDSHIELD.new()
 	layer.add_child(_windshield)
 	_hud = _HUD.new()
-	_hud.points = _points
 	_hud.laps = lap_total
-	_hud.body_color = _dna_color(1)
-	_hud.trim_color = _dna_color(2)
-	_hud.left.connect(_leave_early)
+	_hud.body = _dna_color(1)
+	_hud.accent = _dna_color(2)
+	_hud.chart(_points)
+	_hud.leave.connect(_leave_early)
 	layer.add_child(_hud)
-	_faces = _FACES.new()
-	add_child(_faces)
 	_reel = ToonAudio.effect_player()
 	var ticking := ToonAudio.stream("res://assets/audio/sfx/tick_counter.ogg") as AudioStreamOggVorbis
 	if ticking != null:
@@ -1252,31 +1253,41 @@ func _color_in(dna: Array, field: int) -> Color:
 
 
 func _paint_hud() -> void:
-	if _hud == null or _points.is_empty():
+	if _hud == null:
 		return
-	_hud.speed = clampf(_handling.speed, 0.0, _HANDLING.MAX_SPEED)
-	_hud.turbo = _turbo
-	_hud.lap = _laps
+	_hud.lap = mini(_laps + 1, lap_total)
 	_hud.place = _standing()
-	_hud.lap_clock = maxf(_clock - _split, 0.0)
-	_hud.wrong = _wrong and _started
-	# waitingOnGag flips the panel, then updateGag shows the gag that was rolled.
+	_hud.suffix = _place_suffix(_hud.place)
+	_hud.speed = clampf(_handling.speed, 0.0, _HANDLING.MAX_SPEED) / 3.0
+	_hud.boosting = _turbo > 0.0
 	_hud.spinning = _gag_spin > 0.0
+	_hud.gag = null
 	if _hud.spinning:
 		_hud.gag = _gag_texture(_spinning_gag())
-	else:
-		_hud.gag = _gag_texture(_gag) if _gag != 0 else null
-	_list_racers()
+	elif _gag != 0:
+		_hud.gag = _gag_texture(_gag)
+	_lap_times[-1] = maxf(_clock - _split, 0.0)
+	_hud.times = _lap_times
+	if _points.is_empty():
+		return
+	_hud.spots.clear()
+	for key in _remotes:
+		var other := _remotes[key] as Node3D
+		if other != null and is_instance_valid(other):
+			_hud.spots.append({"at": Vector2(other.global_position.x, other.global_position.z), "tint": other.get_meta("tint", Color.WHITE)})
+	_hud.spots.append({"at": Vector2(_points[_index].x, _points[_index].z), "tint": _hud.body})
+	_place_heads()
 	_hud.photo = _photo
 
 
-## RaceHeadFrame. Everyone's head goes along the road at the top, and their spot on the map.
-func _list_racers() -> void:
+## RaceHeadFrame. Everyone's head goes along the road in their kart's color. Your own is a
+## little bigger and in front.
+func _place_heads() -> void:
 	var whole := float(maxi(_points.size() * lap_total, 1))
 	var mine := clampf(_progress / whole, 0.0, 1.0)
 	var me := ToonNet.peer_id()
 	var near := _PHOTO[clampi(_RULES.genre(track_id), 0, 2)] / 1.6
-	var rows: Array[Dictionary] = []
+	_hud.racers.clear()
 	var listed: Variant = _RACES.mine().get("racers", [])
 	for item: Variant in listed if listed is Array else []:
 		if not (item is Dictionary):
@@ -1290,19 +1301,24 @@ func _list_racers() -> void:
 			along = 1.0
 		elif 1.0 - mine < near.x and 1.0 - along < near.y:
 			_photo = true
-		var the_show := _remotes.get(peer) as Node3D
-		var at := the_show.global_position if the_show != null else _points[0]
-		rows.append({"peer": peer, "along": along, "at": at, "color": _color_in(racer.get("dna", []), 1), "face": _head(peer, racer.get("style", {})), "me": false})
+		_hud.racers.append({"peer": peer, "along": along, "style": racer.get("style", {}), "tint": _color_in(racer.get("dna", []), 1), "mine": false})
 	var style := ToonRoster.selected_style()
-	rows.append({"peer": me, "along": mine, "at": _kart.global_position, "color": _dna_color(1), "face": _head(me, style.to_dict() if style != null else {}), "me": true})
-	_hud.racers = rows
+	_hud.racers.append({"peer": me, "along": mine, "style": style.to_dict() if style != null else {}, "tint": _hud.body, "mine": true})
 
 
-func _head(peer: int, style: Dictionary) -> Texture2D:
-	if _heads.get(peer) == null:
-		# The friends list keeps its own pictures by number, so these stay clear of them.
-		_heads[peer] = _faces.face(1000000000 + absi(peer) % 1000000000, style, {})
-	return _heads[peer]
+func _place_suffix(place: int) -> String:
+	var teen := place % 100
+	if teen >= 11 and teen <= 13:
+		return "th"
+	match place % 10:
+		1:
+			return "st"
+		2:
+			return "nd"
+		3:
+			return "rd"
+		_:
+			return "th"
 
 
 func _send_pose(delta: float) -> void:
@@ -1487,6 +1503,7 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 	label.outline_modulate = Color.WHITE
 	label.position = Vector3(0.0, 2.4, 0.0)
 	root.add_child(label)
+	root.set_meta("tint", _color_in(dna, 1))
 	root.set_meta("flat", -1.0)
 	var park := _grid_start(slot)
 	if park != Vector3.INF:
@@ -1668,7 +1685,7 @@ func _leave_early() -> void:
 		return
 	_finished = true
 	_started = false
-	_hud.note("Leaving the race.")
+	_hud.note = "Leaving the race."
 	_leave()
 
 

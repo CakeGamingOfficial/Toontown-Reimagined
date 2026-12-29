@@ -241,7 +241,6 @@ func _wrap_up(delta: float) -> void:
 			return
 	_all_done += delta
 	_clock_face.visible = false
-	_clock_num.visible = false
 	if _all_done >= _LAST_WAIT:
 		_show_cards()
 

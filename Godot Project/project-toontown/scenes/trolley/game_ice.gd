@@ -1254,7 +1254,6 @@ func _make_words() -> void:
 func _show_clock(on: bool) -> void:
 	duration = _INPUT_TIME
 	_clock_face.visible = on
-	_clock_num.visible = on
 	if on:
 		_layout_clock(true)
 

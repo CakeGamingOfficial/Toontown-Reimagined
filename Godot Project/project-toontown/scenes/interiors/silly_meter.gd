@@ -1,17 +1,18 @@
 extends Node
 
-## DistributedToonHallInterior plus DistributedNPCScientist. Holiday 60 or 116
-## replaces the flat meter and the three cards with the live meter and
-## Doctor Dimm, Doctor Surlee, and Professor Prepostera. Each phase lasts the
-## fallback 604800 seconds. The arrow creeps across its frame range for that
-## long. The meter loops at 24 frames a second.
+## DistributedToonHallInterior plus DistributedNPCScientist. The working Silly Meter
+## stands in Toon Hall all year with Doctor Dimm, Doctor Surlee, and Professor
+## Prepostera. During holidays 60 and 116 each phase lasts a week, as it did in the
+## original. The cardboard meter and cards only show if the model fails to load.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _AUDIO := preload("res://scenes/audio/toon_audio.gd")
 const _METER := "res://assets/interiors/toon_hall/silly_meter.glb"
 const _READER := "res://assets/interiors/toon_hall/silly_reader.glb"
 const _CLIPBOARD := "res://assets/interiors/toon_hall/clipboard.glb"
-const _ANIMS := "res://assets/interiors/toon_hall/anims/"
+const _FPS := 24.0
+const _DAY_SECONDS := 86400.0
 const _CLOTHES := "res://assets/toons/clothes/"
 const _SFX := "res://assets/interiors/toon_hall/audio/"
 const _PHASE_SECONDS := 604800.0
@@ -49,6 +50,10 @@ const _EXT: PackedStringArray = [
 	"The Silly Meter has hit the top!",
 	"Doodles are talking, Estates are bouncy!",
 ]
+const _EVERY_DAY_TOP: PackedStringArray = [
+	"The Silly Meter has hit the top!",
+	"So get ready to get ridiculous!",
+]
 const _POST: PackedStringArray = [
 	"April Toons is over!",
 	"It's time for us to return to our lab.",
@@ -58,12 +63,16 @@ const _POST: PackedStringArray = [
 
 var _hall: Node3D
 var _meter: Node3D
-var _joint_names: PackedStringArray = PackedStringArray()
-var _clips: Dictionary = {}
-var _clip_counts: Dictionary = {}
-var _skins: Array = []
-var _arrow: PackedInt32Array = PackedInt32Array()
-var _meter_joints: PackedInt32Array = PackedInt32Array()
+var _rig: Skeleton3D
+var _arrow_clips: AnimationPlayer
+var _meter_clips: AnimationPlayer
+var _shown_clip := ""
+var _fluid: BaseMaterial3D
+var _fluid_bone := -1
+var _arrow_on: Node3D
+var _arrow_off: Node3D
+var _clock_age := 0.0
+var _stand: CollisionShape3D
 var _phase := -2
 var _age := 0.0
 var _intro := true
@@ -94,6 +103,7 @@ func _process(delta: float) -> void:
 		_tick_scientists(delta)
 		return
 	_age += delta
+	_clock_age += delta
 	_pose(phase)
 	_tick_scientists(delta)
 
@@ -104,9 +114,12 @@ func _current_phase() -> int:
 		holiday = 60
 	elif _HOLIDAYS.running(116):
 		holiday = 116
-	if holiday == 0:
-		_clock = 0
+	if _meter == null or _rig == null:
 		return -1
+	if holiday == 0:
+		# The rest of the year it climbs one step a day, tops out, and starts again.
+		_clock = 0
+		return int(Time.get_unix_time_from_system() / _DAY_SECONDS) % 14
 	if _clock != holiday:
 		_clock = holiday
 		var begun := _HOLIDAYS.begun(holiday)
@@ -130,6 +143,10 @@ func _apply(phase: int, restart: bool) -> void:
 		var flat := _find(_hall, flat_name)
 		if flat != null:
 			flat.visible = not live
+			for shape: CollisionShape3D in flat.find_children("*", "CollisionShape3D", true, false):
+				shape.set_deferred("disabled", live)
+	if _stand != null:
+		_stand.set_deferred("disabled", not live)
 	for body in _bodies:
 		body.visible = live
 	if not live:
@@ -152,55 +169,64 @@ func _show_stages(phase: int) -> void:
 
 
 func _pose(phase: int) -> void:
-	if _skins.is_empty() or _joint_names.is_empty():
+	if _rig == null:
 		return
-	var arrow_frame := 0.0
-	var meter_frame := 0.0
-	var meter_clip := "phase_one"
-	var whole := phase >= 13
-	var whole_clip := "phase_five"
-	if phase == 13 and _intro:
-		var intro_frames := 119.0
-		if _age * 24.0 < intro_frames:
-			whole_clip = "phase_four_to_five"
-			arrow_frame = 1.0 + _age * 24.0
-		else:
+	if phase >= 13:
+		if phase == 13 and _intro:
+			if _age * _FPS < 119.0:
+				_show_frame("", 0.0, "phase_four_to_five", 1.0 + _age * _FPS)
+				return
 			_intro = false
 			_age = 0.0
 			_start_loop_sound(phase)
-	if not whole:
-		var row: Dictionary = _PHASES[phase]
-		meter_clip = String(row.get("meter", "phase_one"))
-		var intro0 := int(row.get("intro0", -1))
-		var intro1 := int(row.get("intro1", -1))
-		if _intro and intro0 >= 0:
-			var span := float(intro1 - intro0)
-			if _age * 24.0 < span:
-				arrow_frame = float(intro0) + _age * 24.0
-			else:
-				_intro = false
-				_age = 0.0
-				_play_ding()
-				_start_loop_sound(phase)
-				arrow_frame = float(row.get("loop0", 0))
-		if not _intro or intro0 < 0:
-			var loop0 := float(row.get("loop0", 0))
-			var loop1 := float(row.get("loop1", loop0))
-			var across := _age / _PHASE_SECONDS
-			arrow_frame = loop0 + clampf(across, 0.0, 1.0) * (loop1 - loop0)
-		var meter_count := int(_clip_counts.get(meter_clip, 1))
-		meter_frame = fposmod(_age * 24.0, float(maxi(meter_count, 1)))
-	else:
-		var count := int(_clip_counts.get(whole_clip, 1))
-		if whole_clip == "phase_five":
-			var across := _age / _PHASE_SECONDS
-			arrow_frame = 1.0 + clampf(across, 0.0, 1.0) * 47.0
+		_show_frame("", 0.0, "phase_five", _loop_frame(1, 48))
+		return
+	var row: Dictionary = _PHASES[phase]
+	var intro0 := int(row.get("intro0", -1))
+	var intro1 := int(row.get("intro1", -1))
+	var arrow_frame := 0.0
+	if _intro and intro0 >= 0:
+		if _age * _FPS < float(intro1 - intro0):
+			arrow_frame = float(intro0) + _age * _FPS
 		else:
-			arrow_frame = clampf(arrow_frame, 0.0, float(maxi(count - 1, 0)))
-		meter_frame = arrow_frame
-		meter_clip = whole_clip
-	var arrow_clip := "arrow_tube" if not whole else meter_clip
-	_pose_skins(arrow_clip, arrow_frame, meter_clip, meter_frame, whole)
+			_intro = false
+			_age = 0.0
+			_play_ding()
+	if not _intro or intro0 < 0:
+		arrow_frame = _loop_frame(int(row.get("loop0", 0)), int(row.get("loop1", 0)))
+	var clip := String(row.get("meter", "phase_one"))
+	_show_frame("arrow_tube", arrow_frame, clip, fposmod(_clock_age * _FPS, _last_frame(clip)))
+
+
+## ActorInterval's constrainedLoop: the frames from first to last, over and over
+## at full speed, so the arrow keeps bobbing and the fluid keeps sloshing.
+func _loop_frame(first: int, last: int) -> float:
+	return minf(float(first) + fposmod(_age * _FPS, float(last - first + 1)), float(last))
+
+
+func _last_frame(clip: String) -> float:
+	return maxf(roundf(_meter_clips.get_animation(clip).length * _FPS), 1.0)
+
+
+## The arrow and fluid follow one clip while the rest of the meter follows another,
+## like the original's "arrow" and "meter" subparts. The last clips move everything.
+func _show_frame(arrow_clip: String, arrow_frame: float, meter_clip: String, meter_frame: float) -> void:
+	if _shown_clip != meter_clip:
+		_shown_clip = meter_clip
+		_rig.reset_bone_poses()
+		_meter_clips.assigned_animation = meter_clip
+	_meter_clips.seek(meter_frame / _FPS, true)
+	if not arrow_clip.is_empty():
+		_arrow_clips.assigned_animation = arrow_clip
+		_arrow_clips.seek(arrow_frame / _FPS, true)
+	if _fluid != null and _fluid_bone >= 0:
+		var slide := _rig.get_bone_pose_position(_fluid_bone)
+		_fluid.uv1_offset = Vector3(slide.x, -slide.y, 0.0)
+	# The arrow's bulbs swap four times a second.
+	var lit := int(_clock_age * 4.0) % 2 == 0
+	if _arrow_on != null and _arrow_off != null:
+		_arrow_on.visible = lit
+		_arrow_off.visible = not lit
 
 
 func _start_loop_sound(phase: int) -> void:
@@ -262,207 +288,64 @@ func _load_meter() -> void:
 	_meter.name = "SillyMeterLive"
 	_hall.add_child(_meter)
 	_meter.visible = false
-	_read_clip(_ANIMS + "arrow_tube.pty", true)
-	for clip_name in ["phase_one", "phase_two", "phase_three", "phase_four", "phase_four_to_five", "phase_five"]:
-		_read_clip(_ANIMS + clip_name + ".pty", false)
-	_sort_joints()
-
-
-func _sort_joints() -> void:
-	for index in _joint_names.size():
-		var joint_name := _joint_names[index]
-		if _under(joint_name, "uvj_progressBar") or _under(joint_name, "def_springA"):
-			_arrow.append(index)
-		elif _under(joint_name, "def_pivot"):
-			_meter_joints.append(index)
-
-
-func _under(joint_name: String, ancestor: String) -> bool:
-	var node := _find(_meter, joint_name)
-	if joint_name == ancestor or joint_name.begins_with(ancestor):
-		return true
-	while node != null and node != _meter:
-		var current := String(node.name)
-		if current == ancestor or current.begins_with(ancestor):
-			return true
-		node = node.get_parent()
-	return false
-
-
-func _read_clip(path: String, keep_skin: bool) -> void:
-	if not FileAccess.file_exists(path):
+	_LIGHT.use(_meter)
+	var rigs := _meter.find_children("*", "Skeleton3D", true, false)
+	var players := _meter.find_children("*", "AnimationPlayer", true, false)
+	if rigs.is_empty() or players.is_empty():
+		push_error("The Silly Meter lost its joints or its clips")
 		return
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-	var magic := file.get_buffer(8)
-	if magic.get_string_from_ascii() != "PTYJNT1":
-		file.close()
-		return
-	var frame_count := file.get_32()
-	file.get_float()
-	var joint_count := file.get_16()
-	file.get_8()
-	var names: PackedStringArray = PackedStringArray()
-	var frames: Array = []
-	for _joint_index in joint_count:
-		var name_len := file.get_16()
-		names.append(file.get_buffer(name_len).get_string_from_utf8())
-		var packed := PackedFloat32Array()
-		packed.resize(frame_count * 12)
-		for cell in packed.size():
-			packed[cell] = file.get_float()
-		frames.append(packed)
-	if _joint_names.is_empty():
-		_joint_names = names
-	var ordered: Array = []
-	ordered.resize(_joint_names.size())
-	for index in _joint_names.size():
-		var found := names.find(_joint_names[index])
-		if found >= 0:
-			ordered[index] = frames[found]
-		else:
-			var empty := PackedFloat32Array()
-			empty.resize(frame_count * 12)
-			ordered[index] = empty
-	var clip_name := path.get_file().get_basename()
-	_clips[clip_name] = ordered
-	_clip_counts[clip_name] = frame_count
-	if keep_skin:
-		_read_skins(file)
-	file.close()
+	_rig = rigs[0] as Skeleton3D
+	var source := players[0] as AnimationPlayer
+	_arrow_clips = _split_player(source, true)
+	_meter_clips = _split_player(source, false)
+	source.queue_free()
+	var body := StaticBody3D.new()
+	body.name = "Stand"
+	var round_shape := CylinderShape3D.new()
+	round_shape.radius = 2.0
+	round_shape.height = 6.0
+	_stand = CollisionShape3D.new()
+	_stand.shape = round_shape
+	_stand.position = Vector3(0.0, 3.0, 0.0)
+	body.add_child(_stand)
+	_meter.add_child(body)
+	_fluid_bone = _rig.find_bone("uvj_progressBar")
+	_arrow_on = _find(_meter, "arrow") as Node3D
+	_arrow_off = _find(_meter, "arrow7") as Node3D
+	var tube := _find(_meter, "tube") as MeshInstance3D
+	if tube != null and tube.get_active_material(0) is BaseMaterial3D:
+		_fluid = tube.get_active_material(0).duplicate() as BaseMaterial3D
+		tube.set_surface_override_material(0, _fluid)
 
 
-func _read_skins(file: FileAccess) -> void:
-	var skin_count := file.get_16()
-	for _skin_index in skin_count:
-		var name_len := file.get_16()
-		var mesh_name := file.get_buffer(name_len).get_string_from_utf8()
-		var surface_count := file.get_16()
-		var mesh := _find(_meter, mesh_name) as MeshInstance3D
-		var surfaces: Array = []
-		for _surface_index in surface_count:
-			var count := file.get_32()
-			var lookup := {}
-			for _vertex_index in count:
-				var point := Vector3(file.get_float(), file.get_float(), file.get_float())
-				var joints := Vector4i(file.get_8(), file.get_8(), file.get_8(), file.get_8())
-				var weights := Vector4(file.get_float(), file.get_float(), file.get_float(), file.get_float())
-				lookup[_position_key(point)] = [joints, weights]
-			surfaces.append(lookup)
-		if mesh != null and mesh.mesh != null:
-			_skins.append({"mesh": mesh, "original": mesh.mesh, "surfaces": surfaces})
-
-
-func _pose_skins(arrow_clip: String, arrow_frame: float, meter_clip: String, meter_frame: float, whole: bool) -> void:
-	var arrow_joints: Array = _clips.get(arrow_clip, [])
-	var meter_joints: Array = _clips.get(meter_clip, [])
-	if arrow_joints.is_empty():
-		return
-	var skin: Array[Transform3D] = []
-	skin.resize(_joint_names.size())
-	for index in _joint_names.size():
-		var use_arrow := whole or _arrow.has(index)
-		var use_meter := not whole and _meter_joints.has(index)
-		var source: Array = arrow_joints
-		var sample := 0.0
-		var count := 1
-		if use_meter and not meter_joints.is_empty():
-			source = meter_joints
-			sample = meter_frame
-			count = int(_clip_counts.get(meter_clip, 1))
-		elif use_arrow:
-			sample = arrow_frame
-			count = int(_clip_counts.get(arrow_clip, 1))
-		var packed: PackedFloat32Array = source[index]
-		var bind := _transform_at(packed, 0)
-		var posed := _sample(packed, sample, count)
-		skin[index] = posed * bind.affine_inverse()
-	for entry in _skins:
-		var mesh := entry["mesh"] as MeshInstance3D
-		var original := entry["original"] as Mesh
-		var surfaces: Array = entry["surfaces"]
-		if mesh == null or original == null:
+## A player that only moves the arrow's joints, or only the others.
+func _split_player(source: AnimationPlayer, arrow: bool) -> AnimationPlayer:
+	var library := AnimationLibrary.new()
+	for clip_name: String in source.get_animation_list():
+		if (clip_name == "arrow_tube") != arrow:
 			continue
-		var baked := ArrayMesh.new()
-		var count := mini(original.get_surface_count(), surfaces.size())
-		for surface_index in count:
-			var arrays := original.surface_get_arrays(surface_index)
-			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var lookup: Dictionary = surfaces[surface_index]
-			var moved := PackedVector3Array()
-			var turned := PackedVector3Array()
-			moved.resize(positions.size())
-			if not normals.is_empty():
-				turned.resize(normals.size())
-			for vertex in positions.size():
-				var found: Variant = lookup.get(_position_key(positions[vertex]))
-				if found == null:
-					moved[vertex] = positions[vertex]
-					if vertex < turned.size():
-						turned[vertex] = normals[vertex]
-					continue
-				var record: Array = found
-				var joints: Vector4i = record[0]
-				var weights: Vector4 = record[1]
-				var point := Vector3.ZERO
-				var normal := Vector3.ZERO
-				var base_normal := normals[vertex] if vertex < normals.size() else Vector3.UP
-				for slot in 4:
-					var weight: float = weights[slot]
-					if weight <= 0.0:
-						continue
-					var joint_index: int = joints[slot]
-					if joint_index < 0 or joint_index >= skin.size():
-						continue
-					var xform := skin[joint_index]
-					point += xform * positions[vertex] * weight
-					normal += xform.basis * base_normal * weight
-				moved[vertex] = point
-				if vertex < turned.size():
-					turned[vertex] = normal.normalized() if normal.length_squared() > 0.000001 else base_normal
-			arrays[Mesh.ARRAY_VERTEX] = moved
-			if not turned.is_empty():
-				arrays[Mesh.ARRAY_NORMAL] = turned
-			baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			baked.surface_set_material(surface_index, original.surface_get_material(surface_index))
-		mesh.mesh = baked
+		var clip := source.get_animation(clip_name).duplicate(true) as Animation
+		var whole := clip_name == "phase_four_to_five" or clip_name == "phase_five"
+		for track in range(clip.get_track_count() - 1, -1, -1):
+			var bone := _rig.find_bone(String(clip.track_get_path(track).get_concatenated_subnames()))
+			if not whole and _moves_with_arrow(bone) != arrow:
+				clip.remove_track(track)
+		library.add_animation(clip_name, clip)
+	var player := AnimationPlayer.new()
+	player.name = "ArrowClips" if arrow else "MeterClips"
+	source.get_parent().add_child(player)
+	player.root_node = player.get_path_to(source.get_node(source.root_node))
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.add_animation_library("", library)
+	return player
 
 
-func _sample(packed: PackedFloat32Array, sample: float, count: int) -> Transform3D:
-	if packed.is_empty() or count <= 0:
-		return Transform3D.IDENTITY
-	var time := clampf(sample, 0.0, float(count - 1))
-	var frame := mini(int(time), count - 1)
-	var following := mini(frame + 1, count - 1)
-	var blend: float = 0.0 if following == frame else time - float(frame)
-	var posed := _transform_at(packed, frame)
-	var nxt := _transform_at(packed, following)
-	var basis := Basis(
-		posed.basis.x.lerp(nxt.basis.x, blend),
-		posed.basis.y.lerp(nxt.basis.y, blend),
-		posed.basis.z.lerp(nxt.basis.z, blend)
-	)
-	return Transform3D(basis, posed.origin.lerp(nxt.origin, blend))
-
-
-func _transform_at(frames: PackedFloat32Array, frame: int) -> Transform3D:
-	var start := frame * 12
-	if start + 11 >= frames.size():
-		return Transform3D.IDENTITY
-	var x := Vector3(frames[start], frames[start + 1], frames[start + 2])
-	var y := Vector3(frames[start + 3], frames[start + 4], frames[start + 5])
-	var z := Vector3(frames[start + 6], frames[start + 7], frames[start + 8])
-	var origin := Vector3(frames[start + 9], frames[start + 10], frames[start + 11])
-	return Transform3D(Basis(x, y, z), origin)
-
-
-func _position_key(point: Vector3) -> int:
-	var x := int(round(point.x * 64.0))
-	var y := int(round(point.y * 64.0))
-	var z := int(round(point.z * 64.0))
-	return (x & 0x1FFFFF) | ((y & 0x1FFFFF) << 21) | ((z & 0x1FFFFF) << 42)
+func _moves_with_arrow(bone: int) -> bool:
+	while bone >= 0:
+		if _rig.get_bone_name(bone) in ["uvj_progressBar", "def_springA"]:
+			return true
+		bone = _rig.get_bone_parent(bone)
+	return false
 
 
 func _place_scientists() -> void:
@@ -511,23 +394,10 @@ func _place_scientist(npc_id: int, npc_name: String, origin_index: int, dna: Arr
 	shape.radius = 0.6
 	shape.height = 3.0
 	var collision := CollisionShape3D.new()
+	collision.name = "Solid"
 	collision.shape = shape
 	collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
 	body.add_child(collision)
-	var label := Label3D.new()
-	label.name = "Speech"
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, 3.3, 0.0)
-	label.pixel_size = 0.008
-	label.font_size = 48
-	label.modulate = Color(0, 0, 0, 1)
-	label.outline_modulate = Color(1, 1, 1, 1)
-	label.outline_size = 10
-	label.width = 460.0
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.visible = false
-	body.add_child(label)
 	_bodies.append(body)
 
 
@@ -537,13 +407,25 @@ func _attach_prop(actor: ToonActor, prop_path: String) -> void:
 	if packed == null or hand == null:
 		return
 	var prop := packed.instantiate() as Node3D
+	_LIGHT.use(prop)
 	prop.name = "HandProp"
 	hand.add_child(prop)
-	prop.position = Vector3(0.0, 0.1, 0.0)
-	prop.basis = Basis(Vector3.UP, PI)
-	var parent_scale := hand.global_basis.get_scale()
-	if parent_scale.x > 0.001 and parent_scale.y > 0.001 and parent_scale.z > 0.001:
-		prop.scale = Vector3(1.0 / parent_scale.x, 1.0 / parent_scale.y, 1.0 / parent_scale.z)
+	# The hand is in the toon's own Z-up space and the prop was exported Y-up, so stand
+	# it up first. Then turn it half around, the way generateToon does.
+	var grip := Basis(Vector3(0.0, 0.0, 1.0), PI) * Basis(Vector3(1.0, 0.0, 0.0), PI * 0.5)
+	var held := hand.global_basis.get_scale()
+	prop.transform = Transform3D(grip.scaled(Vector3.ONE / maxf(held.y, 0.001)), Vector3(0.0, 0.0, 0.1))
+
+
+## They wander while they work. The name and the solid part go where the feet are.
+func _follow_feet(body: StaticBody3D, actor: ToonActor) -> void:
+	var feet := actor.find_child("joint_shadow", true, false) as Node3D
+	var solid := body.get_node_or_null("Solid") as CollisionShape3D
+	if feet == null or solid == null:
+		return
+	actor.set_meta("tag_over", feet)
+	var spot := body.to_local(feet.global_position)
+	solid.position = Vector3(spot.x, solid.position.y, spot.z)
 
 
 func _tick_scientists(delta: float) -> void:
@@ -565,6 +447,7 @@ func _tick_scientists(delta: float) -> void:
 			actor.release_pose()
 			actor.play_gesture(clip, 1.0, true)
 			body.set_meta("clip", clip)
+		_follow_feet(body, actor)
 		var prop := actor.find_child("HandProp", true, false) as Node3D
 		if prop != null:
 			var hide := bool(body.get_meta("hides_prop", false)) and _phase >= 13
@@ -580,7 +463,6 @@ func _sync_scientists(restart: bool) -> void:
 		body.set_meta("clip", "")
 		body.set_meta("line", -1)
 		body.set_meta("line_left", 0.0)
-		body.set_meta("pausing", false)
 
 
 func _scientist_clip(npc_id: int, phase: int) -> String:
@@ -595,44 +477,26 @@ func _scientist_clip(npc_id: int, phase: int) -> String:
 	return "scientistGame"
 
 
+## The professor's lines go in the same speech bubbles every other character uses.
 func _say(body: StaticBody3D, delta: float) -> void:
-	var label := body.get_node_or_null("Speech") as Label3D
-	if label == null:
-		return
 	var lines := _professor_lines()
-	if lines.is_empty():
-		label.visible = false
-		return
-	var index := int(body.get_meta("line", -1))
 	var left := float(body.get_meta("line_left", 0.0)) - delta
-	var pausing := bool(body.get_meta("pausing", false))
-	if index < 0:
-		index = 0
-		left = 4.5
-		pausing = false
-		label.text = lines[0]
-		label.visible = true
-	elif left > 0.0:
-		pass
-	elif pausing:
-		index = 0
-		left = 4.5
-		pausing = false
-		label.text = lines[0]
-		label.visible = true
-	else:
+	var index := int(body.get_meta("line", -1))
+	if left <= 0.0:
 		index += 1
-		if index >= lines.size():
-			pausing = true
-			left = 30.0
-			label.visible = false
-		else:
+		if index < lines.size():
 			left = 4.5
-			label.text = lines[index]
-			label.visible = true
+			var actor := body.get_node_or_null(String(body.name))
+			for speaker: Node in [body, actor]:
+				if speaker != null:
+					speaker.set_meta("chat_line", lines[index])
+					speaker.set_meta("chat_kind", "")
+					speaker.set_meta("chat_until", Time.get_ticks_msec() + int(left * 1000.0))
+		else:
+			index = -1
+			left = 30.0
 	body.set_meta("line", index)
 	body.set_meta("line_left", left)
-	body.set_meta("pausing", pausing)
 
 
 func _professor_lines() -> PackedStringArray:
@@ -640,6 +504,8 @@ func _professor_lines() -> PackedStringArray:
 		return _PRE
 	if _HOLIDAYS.running(116):
 		return _EXT
+	if not _HOLIDAYS.running(60):
+		return _EVERY_DAY_TOP
 	if _phase == 12:
 		return _TOP
 	return _POST

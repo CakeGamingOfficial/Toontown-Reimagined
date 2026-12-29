@@ -4,7 +4,8 @@ extends Control
 ## line of help under it, and the score card with a row for every toon. The places come
 ## from DistributedTargetGame.
 
-const _ART := preload("res://scenes/shticker/card_art.gd")
+const _G := preload("res://scenes/gui/game_art.gd")
+const _ART := _G.ART
 const _TINT := Color(0.95, 0.55, 0.15)
 const _MINE := Color(0.0, 0.45, 0.85)
 const _LOW := Color(0.98, 0.78, 0.15)
@@ -54,7 +55,7 @@ func _draw() -> void:
 	if pounding:
 		_draw_power()
 	if help != "":
-		_ART.write(self, help, _at(0.0, -0.83), _px(0.085), size.x * 0.94, Color.WHITE, _ART.INK, _px(0.024))
+		_G.news(self, help, _at(0.0, -0.85), _TINT, _unit() / 360.0 * 1.25)
 	if scoring:
 		_draw_scores()
 

@@ -12,10 +12,7 @@ const _PERFECT_SHARE := 2
 const _GROUP_BEANS := 3
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _TASKS := preload("res://scenes/quests/toon_tasks.gd")
-const _RULES_PANEL := preload("res://assets/gui/rules/minigame-rules-panel.png")
-const _PLAY_UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
-const _PLAY_DN := preload("res://assets/gui/rules/InventoryButtonDown.png")
-const _PLAY_OVER := preload("res://assets/gui/rules/InventoryButtonRollover.png")
+const _RULES := preload("res://scenes/trolley/rules_card.gd")
 const _ZONES: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000, 7000]
 const _GAMES: Array[Dictionary] = [
 	{"id": 2, "script": "res://scenes/trolley/game_cannon.gd", "music": "res://assets/audio/bgm/MG_cannon_game.ogg", "loop": true, "volume": 0.8},
@@ -51,16 +48,8 @@ static var riders: Array = []
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 
 var _game: Node
-var _rules: Control
-var _rules_panel: TextureRect
-var _rules_title: Label
-var _rules_body: Label
-var _rules_copy := ""
-var _rules_play: TextureButton
-var _rules_skip: TextureButton
-var _rules_wait: Label
+var _rules: _RULES
 var _shop: Node
-var _clock: Label
 var _rules_left := 16.0
 var _choice: Dictionary = {}
 var _asked_skip := false
@@ -205,13 +194,7 @@ func _process(delta: float) -> void:
 	else:
 		_rules_left -= delta
 	_paint_skip(state)
-	if _clock != null:
-		var whole := maxi(int(ceil(_rules_left)), 0)
-		if _clock.text != str(whole):
-			_clock.text = str(whole)
-			# The alarm clock turns red for the last five seconds.
-			var late := whole <= 5
-			ToonGui.style_label(_clock, Color(1, 0, 0) if late else Color(0, 0, 0), _rules_px(0.108 if not late else 0.136), Color(0, 0, 0, 0), 0)
+	_rules.left = _rules_left
 	if _rules_left <= 0.0:
 		_start()
 
@@ -252,89 +235,16 @@ func _show_rules() -> void:
 	_game = script.new()
 	add_child(_game)
 	_game.finished.connect(_reward)
-	_rules = Control.new()
-	_rules.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rules.mouse_filter = Control.MOUSE_FILTER_STOP
+	_rules = _RULES.new()
+	_rules.title = str(_game.get("title"))
+	_rules.words = str(_game.get("instructions"))
+	_rules.play.connect(_ask_ready)
+	_rules.skip.connect(_ask_skip)
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	add_child(layer)
 	layer.add_child(_rules)
-	# minigame-rules-panel already draws the blue board, the white page, and the clock.
-	_rules_panel = TextureRect.new()
-	_rules_panel.texture = _RULES_PANEL
-	_rules_panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_rules_panel.stretch_mode = TextureRect.STRETCH_SCALE
-	_rules_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules.add_child(_rules_panel)
-	_rules_title = Label.new()
-	_rules_title.text = str(_game.get("title"))
-	_rules_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rules_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_rules_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules.add_child(_rules_title)
-	_rules_copy = str(_game.get("instructions"))
-	_rules_body = Label.new()
-	_rules_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rules_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_rules_body.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_rules_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_body.z_index = 5
-	_rules.add_child(_rules_body)
-	_clock = Label.new()
-	_clock.text = "16"
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules.add_child(_clock)
-	_rules_play = TextureButton.new()
-	_rules_play.texture_normal = _PLAY_UP
-	_rules_play.texture_pressed = _PLAY_DN
-	_rules_play.texture_hover = _PLAY_OVER
-	_rules_play.ignore_texture_size = true
-	_rules_play.stretch_mode = TextureButton.STRETCH_SCALE
-	_rules_play.focus_mode = Control.FOCUS_NONE
-	# self_modulate tints the pill and leaves the PLAY word white.
-	_rules_play.self_modulate = Color(0.0, 0.9, 0.1)
-	_rules_play.pressed.connect(_ask_ready)
-	ToonGui.button_sounds(_rules_play)
-	var caption := Label.new()
-	caption.text = "PLAY"
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.set_anchors_preset(Control.PRESET_FULL_RECT)
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_play.add_child(caption)
-	_rules.add_child(_rules_play)
-	_rules_skip = TextureButton.new()
-	_rules_skip.texture_normal = _PLAY_UP
-	_rules_skip.texture_pressed = _PLAY_DN
-	_rules_skip.texture_hover = _PLAY_OVER
-	_rules_skip.ignore_texture_size = true
-	_rules_skip.stretch_mode = TextureButton.STRETCH_SCALE
-	_rules_skip.focus_mode = Control.FOCUS_NONE
-	_rules_skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_rules_skip.self_modulate = Color(0.86, 0.22, 0.18)
-	_rules_skip.pressed.connect(_ask_skip)
-	ToonGui.button_sounds(_rules_skip)
-	var skip_caption := Label.new()
-	skip_caption.text = "Skip"
-	skip_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	skip_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	skip_caption.set_anchors_preset(Control.PRESET_FULL_RECT)
-	skip_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_skip.add_child(skip_caption)
-	_rules.add_child(_rules_skip)
-	_rules_wait = Label.new()
-	_rules_wait.text = "Waiting for other players to join..."
-	_rules_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rules_wait.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_rules_wait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_wait.visible = false
-	_rules.add_child(_rules_wait)
-	var view := get_viewport()
-	if not view.size_changed.is_connected(_layout_rules):
-		view.size_changed.connect(_layout_rules)
-	_layout_rules()
+	_paint_skip(ToonNet.trolley_row())
 
 
 func _ask_ready() -> void:
@@ -344,10 +254,7 @@ func _ask_ready() -> void:
 		_start()
 		return
 	_asked_ready = true
-	if _rules_play != null:
-		_rules_play.disabled = true
-	if _rules_wait != null:
-		_rules_wait.visible = true
+	_rules.wait_for_others()
 	ToonNet.vote_trolley_ready()
 
 
@@ -355,18 +262,26 @@ func _ask_skip() -> void:
 	if _rules == null or _asked_skip:
 		return
 	_asked_skip = true
-	if _rules_skip != null:
-		_rules_skip.disabled = true
+	_rules.skip_asked()
 	if ToonNet.vote_trolley_skip():
 		_apply_skip()
 
 
 func _paint_skip(state: Dictionary) -> void:
-	if _rules_skip == null or _rules_skip.get_child_count() < 1:
+	if _rules == null:
 		return
-	var caption := _rules_skip.get_child(0) as Label
-	if caption == null:
-		return
+	var ready_now: Array = state.get("ready", [])
+	var skipping: Array = state.get("skips", [])
+	var left := ToonNet.trolley_left(state)
+	var rows: Array[Dictionary] = []
+	for card: Dictionary in riders:
+		var peer := int(card.get("peer", 0))
+		if left.is_empty() or left.has(peer):
+			var row := card.duplicate()
+			row["ready"] = ready_now.has(peer)
+			row["skip"] = skipping.has(peer)
+			rows.append(row)
+	_rules.riders = rows
 	var group := maxi(ToonNet.trolley_left(state).size(), 1)
 	var text := "Skip"
 	if group > 1:
@@ -375,8 +290,7 @@ func _paint_skip(state: Dictionary) -> void:
 		if raw is Array:
 			skips = (raw as Array).size()
 		text = "Skip %d/%d" % [skips, int(group / 2) + 1]
-	if caption.text != text:
-		caption.text = text
+	_rules.skip_words(text)
 
 
 func _start() -> void:
@@ -419,14 +333,6 @@ func _drop_rules() -> void:
 		return
 	var layer := _rules.get_parent()
 	_rules = null
-	_rules_panel = null
-	_rules_title = null
-	_rules_body = null
-	_rules_copy = ""
-	_rules_play = null
-	_rules_skip = null
-	_rules_wait = null
-	_clock = null
 	if layer != null:
 		layer.queue_free()
 
@@ -544,88 +450,6 @@ func _multiplier() -> float:
 ## The original had no trolley in the Funny Farm, so it plays like Dreamland.
 static func difficulty() -> float:
 	return clampf(_ZONES.find(hood) / 5.0, 0.0, 1.0)
-
-
-## MinigameRulesPanel sits at this aspect2d point. The card is centered on it.
-const _RULES_ORIGIN := Vector2(0.1375, -0.6667)
-
-
-func _layout_rules() -> void:
-	if _rules == null or _rules_panel == null:
-		return
-	var origin := _RULES_ORIGIN
-	_place(_rules_panel, origin.x, origin.y, 2.3208, 0.6417)
-	ToonGui.style_sign(_rules_title, Color(1.0, 0.33, 0.33), _rules_px(0.11), Color(0, 0, 0, 0), 0)
-	# The title stops short of Skip, which sits in the white page's top-right corner.
-	_place(_rules_title, origin.x - 0.20, origin.y + 0.092, 1.28, 0.16)
-	# The first line starts at the frame center, the same place as the original
-	# instructions label. The white page on the 256x128 card is x 10..218, y 26..112.
-	var panel := _rules_rect(origin.x, origin.y, 2.3208, 0.6417)
-	var white := Rect2(
-		panel.position.x + panel.size.x * (10.0 / 256.0),
-		panel.position.y + panel.size.y * (26.0 / 128.0),
-		panel.size.x * (208.0 / 256.0),
-		panel.size.y * (86.0 / 128.0)
-	)
-	var top := panel.position.y + panel.size.y * 0.5
-	var bottom := white.position.y + white.size.y - 4.0
-	var left := white.position.x + panel.size.x * (8.0 / 256.0)
-	var width := white.size.x - panel.size.x * (16.0 / 256.0)
-	var face := ToonGui.font()
-	var px := _rules_px(0.07)
-	var wrapped := _rules_copy
-	# The line budget is the white page. That is the original 26.5-font-height
-	# word wrap at the full instruction size. A longer game shrinks until the
-	# lines stay above the bottom of the page.
-	while px > 10:
-		wrapped = ToonGui.wrap_words(face, _rules_copy, px, width)
-		var lines := maxi(wrapped.split("\n").size(), 1)
-		if float(face.get_height(px)) * float(lines) <= bottom - top:
-			break
-		px -= 1
-	# The letters are sized first. A label never gets narrower than the words it holds.
-	_rules_body.clip_text = true
-	ToonGui.style_label(_rules_body, Color(0, 0, 0, 1), px, Color(0, 0, 0, 0), 0)
-	_rules_body.add_theme_constant_override("line_spacing", 0)
-	_rules_body.text = wrapped
-	_rules_body.position = Vector2(left, top)
-	_rules_body.size = Vector2(width, maxf(bottom - top, 1.0))
-	ToonGui.style_label(_clock, Color(0, 0, 0), _rules_px(0.108), Color(0, 0, 0, 0), 0)
-	# The digits sit in the clock face that is already painted on the panel.
-	_place(_clock, origin.x + 0.997, origin.y + 0.05, 0.26, 0.2)
-	_place(_rules_play, origin.x + 1.0025, origin.y - 0.203, 0.1804 * 1.05, 0.1137 * 1.05)
-	var caption := _rules_play.get_child(0) as Label
-	if caption != null:
-		ToonGui.style_label(caption, Color(1, 1, 1), _rules_px(0.055), Color(0, 0, 0, 0), 0)
-	if _rules_wait != null:
-		_place(_rules_wait, origin.x, origin.y + 0.4, 2.0, 0.12)
-		ToonGui.style_label(_rules_wait, Color.WHITE, _rules_px(0.075), Color(0.05, 0.12, 0.28), _rules_px(0.018))
-	# White page on the 256x128 card runs to x 217 and starts at y 26.
-	# Skip is inset from that corner so it stays on the page.
-	if _rules_skip != null:
-		_place(_rules_skip, origin.x + 0.66, origin.y + 0.115, 0.22, 0.09)
-		var skip_caption := _rules_skip.get_child(0) as Label
-		if skip_caption != null:
-			ToonGui.style_label(skip_caption, Color(1, 1, 1), _rules_px(0.05), Color(0, 0, 0, 0), 0)
-
-
-func _place(control: Control, ax: float, az: float, aw: float, ah: float) -> void:
-	var rect := _rules_rect(ax, az, aw, ah)
-	control.position = rect.position
-	control.size = rect.size
-
-
-func _rules_rect(ax: float, az: float, aw: float, ah: float) -> Rect2:
-	var view := get_viewport().get_visible_rect().size
-	var aspect := view.x / maxf(view.y, 1.0)
-	var unit := view.y * 0.5
-	var rect := Vector2(aw * unit, ah * unit)
-	var center := Vector2((ax / aspect + 1.0) * 0.5 * view.x, (1.0 - az) * 0.5 * view.y)
-	return Rect2(center - rect * 0.5, rect)
-
-
-func _rules_px(aspect_height: float) -> int:
-	return maxi(int(round(aspect_height * get_viewport().get_visible_rect().size.y * 0.5)), 8)
 
 
 func _rules_open() -> bool:

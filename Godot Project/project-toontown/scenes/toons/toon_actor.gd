@@ -494,7 +494,7 @@ func hold_parcel(carry: bool) -> void:
 		var picture := load("res://assets/gui/tutorial/book/package.png") as Texture2D
 		if picture != null:
 			mat.albedo_texture = picture
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mesh.material_override = mat
 		_parcel = mesh
 	if _parcel.get_parent() != hand:
@@ -2732,18 +2732,23 @@ func _recolor(node: Node) -> void:
 			var paint := false
 			if part == "hands":
 				color = ToonStyle.fur_color(_style.glove_color)
+				texture = _own_picture(mesh)
 				paint = true
 			elif part == "arms" or part == "neck":
 				color = _style.painted_color("arm")
+				texture = _own_picture(mesh)
 				paint = true
 			elif part == "legs" or part == "feet":
 				color = _style.painted_color("leg")
+				texture = _own_picture(mesh)
 				paint = true
 			elif part.begins_with("ears"):
 				color = Color.BLACK if _style.species() == "d" else _style.painted_color("head")
+				texture = _own_picture(mesh)
 				paint = true
 			elif part.begins_with("head"):
 				color = _style.painted_color("head")
+				texture = _own_picture(mesh)
 				paint = true
 			elif part == "torso-top":
 				color = ToonStyle.clothes_color(_style.top_color)
@@ -2785,22 +2790,22 @@ func _paint_mesh(mesh: MeshInstance3D, style: ToonStyle) -> void:
 		return
 	var color := Color.WHITE
 	var texture: Texture2D = null
-	var glove := 0.0
-	var face_sign := 1.0
 	if part == "hands":
 		color = ToonStyle.fur_color(style.glove_color)
-		glove = 1.0
+		texture = _own_picture(mesh)
 	elif part == "arms" or part == "neck":
 		color = style.painted_color("arm")
+		texture = _own_picture(mesh)
 	elif part == "legs" or part == "feet":
 		color = style.painted_color("leg")
+		texture = _own_picture(mesh)
 	elif part.begins_with("muzzle"):
 		# The snout keeps the normals it was exported with. Rebuilding them from
 		# the snout's own center points the two halves apart and draws a seam.
-		_lit_surface(mesh, 0.0, 0.0)
+		_painted_surface(mesh, 0.0)
 		return
 	elif part == "nose":
-		_lit_surface(mesh, 0.004, 0.85)
+		_painted_surface(mesh, 0.004)
 		return
 	elif part.begins_with("ears"):
 		# Dogs keep the black ears from the model. Other species take the head color.
@@ -2808,13 +2813,13 @@ func _paint_mesh(mesh: MeshInstance3D, style: ToonStyle) -> void:
 		# normal cancels and every triangle shades on its own.
 		_smooth_sides(mesh)
 		color = Color.BLACK if style.species() == "d" else style.painted_color("head")
+		texture = _own_picture(mesh)
 	elif part.begins_with("wool") or part.begins_with("curl"):
 		# A sheep's wool is a pale puff of its own color.
 		color = style.painted_color("head").lerp(Color.WHITE, 0.72)
 	elif part.begins_with("head"):
 		color = style.painted_color("head")
-		# Smoothed skull normals point backward. The body does not.
-		face_sign = -1.0
+		texture = _own_picture(mesh)
 	elif part == "torso-top":
 		color = ToonStyle.clothes_color(style.top_color)
 		texture = _shirt_texture(style)
@@ -2833,7 +2838,16 @@ func _paint_mesh(mesh: MeshInstance3D, style: ToonStyle) -> void:
 	var shell := 0.0
 	if part == "torso-top" or part == "sleeves" or part.begins_with("torso-bot"):
 		shell = 0.06
-	mesh.material_override = _body_material(texture, color, shell, 0.0, glove, face_sign)
+	mesh.material_override = _body_material(texture, color, shell)
+
+
+## The gray picture this part came with. The colors multiply it, and it holds
+## the only shading the original ever had: soft edges, fingers and elbows.
+func _own_picture(mesh: MeshInstance3D) -> Texture2D:
+	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
+		return null
+	var paint := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+	return null if paint == null else paint.albedo_texture
 
 
 func _mapped(path: String) -> Texture2D:
@@ -2923,6 +2937,7 @@ func _apply_face(mesh: MeshInstance3D, style: ToonStyle, kind: String) -> void:
 		var color := Color.WHITE
 		if kind == "front":
 			color = style.painted_color("head")
+			texture = _own_picture(mesh)
 		else:
 			var material := source.surface_get_material(surface)
 			if material is BaseMaterial3D:
@@ -2992,7 +3007,7 @@ func _shade_existing(mesh: MeshInstance3D) -> void:
 		mesh.set_surface_override_material(surface, _body_material(texture, color, 0.0))
 
 
-func _lit_surface(mesh: MeshInstance3D, shell: float, gloss: float) -> void:
+func _painted_surface(mesh: MeshInstance3D, shell: float) -> void:
 	var source := mesh.mesh
 	if source == null or source.get_surface_count() == 0:
 		return
@@ -3003,17 +3018,14 @@ func _lit_surface(mesh: MeshInstance3D, shell: float, gloss: float) -> void:
 		var standard := material as BaseMaterial3D
 		texture = standard.albedo_texture
 		color = standard.albedo_color
-	mesh.material_override = _body_material(texture, color, shell, gloss)
+	mesh.material_override = _body_material(texture, color, shell)
 
 
-func _body_material(texture: Texture2D, color: Color, shell: float, gloss: float = 0.0, glove: float = 0.0, face_sign: float = 1.0) -> ShaderMaterial:
+func _body_material(texture: Texture2D, color: Color, shell: float) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = _BODY_GHOST if _ghost_local else _BODY_SHADER
 	material.set_shader_parameter("albedo_color", color)
 	material.set_shader_parameter("shell", shell)
-	material.set_shader_parameter("gloss", gloss)
-	material.set_shader_parameter("glove", glove)
-	material.set_shader_parameter("face_sign", face_sign)
 	material.set_shader_parameter("use_albedo_texture", 1.0 if texture else 0.0)
 	if texture:
 		material.set_shader_parameter("albedo_texture", texture)

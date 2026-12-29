@@ -347,7 +347,6 @@ func _end() -> void:
 	_hold_clock = true
 	duration = 1.0
 	_clock_face.visible = false
-	_clock_num.visible = false
 	var spots: Array = _FINALE_SPOTS[_players - 1]
 	for seat in _players:
 		_cards[seat].present(spots[seat], 0.5)
@@ -414,6 +413,7 @@ func _draw_bar() -> void:
 	var tall := _bar.size.y * 0.62
 	var tube := Rect2(tall * 0.2, (_bar.size.y - tall) * 0.5, _bar.size.x - tall * 0.4, tall)
 	_ART.bar(_bar, tube, float(_taken.size()) / float(maxi(_treasures.size(), 1)), 0.0, Color(0.0, 0.7, 0.0))
+	_ART.write(_bar, "%d / %d" % [_taken.size(), _treasures.size()], tube.get_center(), int(tall * 0.75), tube.size.x * 0.8, Color.WHITE, _ART.INK, int(tall * 0.24))
 
 
 func _place_cogs() -> void:

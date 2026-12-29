@@ -5,6 +5,7 @@ extends "res://scenes/cog_hq/crd_sabotage.gd"
 ## lets the local Toon fill, mix and throw a flask, and works out whether the
 ## boss's attacks hit them. The sweeping arm is the one from Sabotage.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _REVIEW := preload("res://scenes/cog_hq/crd_review_district.gd")
 const _PANEL := preload("res://scenes/cog_hq/crd_paint_panel.gd")
 const _BAR := preload("res://scenes/cog_hq/boss_bar.gd")
@@ -406,6 +407,7 @@ func _check_pads(body: CharacterBody3D) -> void:
 func _make_toy() -> void:
 	_free(_toy)
 	_toy = _GADGET.instantiate() as Node3D
+	_LIGHT.use(_toy)
 	_toy.scale = Vector3.ONE * 2.6
 	_room.add_child(_toy)
 	_toy.global_position = _toy_from

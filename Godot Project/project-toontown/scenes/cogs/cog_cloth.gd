@@ -6,6 +6,7 @@ extends RefCounted
 ## shared sharp ones from assets/cogs/cloth, faces and bits on instead. The seams
 ## and lines sit in the same places, so nothing on the models had to change.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _COGS := "res://assets/cogs/"
 const _DEPTS: Dictionary = {
 	"boss": ["cr", "ds", "f", "hh", "mm", "p", "tbc", "ym", "flunky"],
@@ -56,6 +57,11 @@ static var _names: Dictionary = {}
 
 ## Models share their materials, so each model is only changed the first time.
 static func sharpen(node: Node) -> void:
+	_LIGHT.use(node)
+	_swap_pictures(node)
+
+
+static func _swap_pictures(node: Node) -> void:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		var mesh: Mesh = (node as MeshInstance3D).mesh
 		for index: int in mesh.get_surface_count():
@@ -67,7 +73,7 @@ static func sharpen(node: Node) -> void:
 				material.albedo_texture = cloth
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	for child: Node in node.get_children():
-		sharpen(child)
+		_swap_pictures(child)
 
 
 static func _sharp(path: String) -> Texture2D:

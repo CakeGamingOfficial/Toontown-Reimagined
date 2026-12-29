@@ -50,8 +50,7 @@ const _CUPS := 3
 static var _loaded := false
 static var _rows: Dictionary = {}
 static var _seen: Dictionary = {}
-## What the last finished round won: trophies, cups, hole bests, and a course best.
-static var _prize: Dictionary = {}
+static var _note := ""
 
 
 static func history() -> PackedInt32Array:
@@ -99,8 +98,8 @@ static func trophy_text(index: int) -> String:
 	return ""
 
 
-static func prize() -> Dictionary:
-	return _prize
+static func note() -> String:
+	return _note
 
 
 ## One award per match. The client applies it when the score card appears.
@@ -108,7 +107,7 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	var av := _ROSTER.avatar_id()
 	# The district counts rounds from one again after a restart, so the holes
 	# and the clock keep a new round from looking like one already counted.
-	var key := "%s:%d:%s:%.1f" % [_who(), match_id, str(game.get("holes", [])), float(game.get("since", 0.0))]
+	var key := "%s:%d:%s:%.1f" % [_who(), match_id, str(game.get("holes", [])), float(game.get("ended", 0.0))]
 	if _seen.has(key):
 		return true
 	var avs: Array = game.get("avs", [])
@@ -118,7 +117,6 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	var scores: Array = game.get("scores", [])
 	if slot >= scores.size():
 		return false
-	_prize = {"trophies": [], "cups": [], "holes": [], "course": -1}
 	var row: Array = scores[slot]
 	var holes: Array = game.get("holes", [])
 	var record := _row()
@@ -127,6 +125,7 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	var courses_best := _copy_ints(record.get("courses", []), _RULES.COURSE_TITLES.size())
 	var before_trophies := _flags_from(counts)
 	var before_cups := _cups_from(before_trophies)
+	var lines: PackedStringArray = []
 	var total := 0
 	var par_sum := 0
 	var played := 0
@@ -153,7 +152,8 @@ static func award(match_id: int, game: Dictionary) -> bool:
 		if hole_id >= 0 and hole_id < holes_best.size():
 			if holes_best[hole_id] == 0 or strokes < holes_best[hole_id]:
 				holes_best[hole_id] = strokes
-				(_prize["holes"] as Array).append(hole_id)
+				if lines.size() < 2:
+					lines.append("New best: %s %d" % [_RULES.hole_title(hole_id), strokes])
 	if played <= 0 or played < holes.size():
 		_seen[key] = true
 		return true
@@ -162,35 +162,60 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	if total < par_sum:
 		_bump(counts, _UNDER_PAR)
 	var course := int(game.get("course", 0))
-	var ranks: Array = game.get("ranks", [])
-	if ranks.size() - ranks.count(-1) > 1:
+	var names: Array = game.get("names", [])
+	if names.size() > 1:
 		_bump(counts, _MULTIPLAYER)
-		if int(ranks[slot]) == 1 and course >= 0 and course < 3:
+		if _won_course(slot, scores, game.get("aims", [])) and course >= 0 and course < 3:
 			_bump(counts, 7 + course)
 	if course >= 0 and course < courses_best.size():
 		if courses_best[course] == 0 or total < courses_best[course]:
 			courses_best[course] = total
-			_prize["course"] = course
+			lines.append("New best: %s %d" % [_RULES.course_title(course), total])
 	var after := _flags_from(counts)
 	for index in after.size():
 		if after[index] == 1 and before_trophies[index] == 0:
-			(_prize["trophies"] as Array).append(index)
+			if lines.size() < 3:
+				lines.append("New trophy: %s" % trophy_text(index))
 	var after_cups := _cups_from(after)
 	var new_cups := 0
 	for index in after_cups.size():
 		if after_cups[index] == 1 and before_cups[index] == 0:
 			new_cups += 1
-			(_prize["cups"] as Array).append(index)
 	if new_cups > 0:
 		var loadout := _LOADOUT.for_selected()
 		loadout.set_hp(loadout.max_hp + new_cups, loadout.max_hp + new_cups)
 		loadout.save()
 		_NET.persist_laff(_ROSTER.avatar_id(), loadout.hp, loadout.max_hp)
+		lines.append("Laff +%d" % new_cups)
 	record["history"] = counts
 	record["holes"] = holes_best
 	record["courses"] = courses_best
 	_write()
+	_note = "\n".join(lines)
 	return true
+
+
+static func _won_course(slot: int, scores: Array, aims: Array) -> bool:
+	var mine := _total(scores[slot] if slot < scores.size() else [])
+	var mine_aim := float(aims[slot]) if slot < aims.size() else 0.0
+	for index in scores.size():
+		if index == slot:
+			continue
+		var other := _total(scores[index])
+		if other < mine:
+			return false
+		if other == mine:
+			var other_aim := float(aims[index]) if index < aims.size() else 0.0
+			if other_aim <= mine_aim:
+				return false
+	return true
+
+
+static func _total(row: Array) -> int:
+	var sum := 0
+	for score in row:
+		sum += int(score)
+	return sum
 
 
 static func _bump(counts: PackedInt32Array, index: int) -> void:

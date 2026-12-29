@@ -5,6 +5,7 @@ extends Node3D
 ## Places are given in Panda's axes, the ones the models were built in: X across,
 ## Y north, Z up.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _HEADS := "res://assets/cogs/heads/%s.glb"
 ## Panda's axes in Godot, for something that stands on a node of the model.
 const _STAND := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
@@ -107,6 +108,7 @@ func _model_head(code: String, size: float) -> Node3D:
 	var holder := Node3D.new()
 	var head := packed.instantiate() as Node3D
 	head.scale = Vector3.ONE * size
+	_LIGHT.use(head)
 	holder.add_child(head)
 	return holder
 
