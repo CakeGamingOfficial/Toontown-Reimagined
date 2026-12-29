@@ -1781,6 +1781,24 @@ func _set_battle_laff(hp: int, max_hp: int) -> void:
 		_request_laff.rpc_id(1, hp, max_hp)
 
 
+## Laff from outside the battle's own moves, such as a Unite. In a battle it goes on top of the
+## count the battle keeps. Anywhere else the Toon's own numbers are stored.
+static func gain_laff(amount: int, hp: int, max_hp: int) -> void:
+	var net := live()
+	if net == null:
+		return
+	if is_authority():
+		net._apply_gain(net.peer_id(), amount, hp, max_hp)
+	elif net._role == "client":
+		net._request_gain.rpc_id(1, amount, hp, max_hp)
+
+
+func _apply_gain(peer: int, amount: int, hp: int, max_hp: int) -> void:
+	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+	if fights == null or not bool(fights.call("gain_laff", peer, amount, max_hp)):
+		persist_laff(avatar_of(peer), hp, max_hp)
+
+
 func _apply_battle_laff(peer: int, hp: int, max_hp: int) -> void:
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	if fights != null and fights.has_method("set_laff"):
@@ -4017,6 +4035,12 @@ func _request_laff(hp: int, max_hp: int) -> void:
 	if not is_authority():
 		return
 	_apply_battle_laff(multiplayer.get_remote_sender_id(), hp, max_hp)
+
+
+@rpc("any_peer", "reliable")
+func _request_gain(amount: int, hp: int, max_hp: int) -> void:
+	if is_authority():
+		_apply_gain(multiplayer.get_remote_sender_id(), amount, hp, max_hp)
 
 
 @rpc("any_peer", "reliable")

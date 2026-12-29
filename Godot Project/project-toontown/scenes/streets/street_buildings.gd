@@ -7,6 +7,7 @@ extends Node
 ## never has one. A street cog walks to a shop and takes it. Clients only
 ## play the drop the server started.
 
+const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _CORP := preload("res://assets/buildings/cog/corp.glb")
 const _LEGAL := preload("res://assets/buildings/cog/legal.glb")
 const _MONEY := preload("res://assets/buildings/cog/money.glb")
@@ -217,6 +218,39 @@ static func target_count(block_count: int, bmin: int, bmax: int) -> int:
 ## CogdoRatio defaults to one half.
 static func cogdo_quota(total: int) -> int:
 	return int(float(total) * 0.5)
+
+
+## A summoned takeover. The nearest shop still open goes, with the floors that a Cog of this
+## type brings to this street. Empty when every shop is taken.
+func shop_near(near: Vector3, track: String, cog_type: int) -> Dictionary:
+	var used := {}
+	for item: Variant in ToonNet.latest("buildings:%d:%s" % [district_id, street_slug]).get("rows", []):
+		if item is Dictionary:
+			used[int((item as Dictionary).get("block", 0))] = true
+	var best: Dictionary = {}
+	var least := INF
+	for block: Dictionary in _PLACES.free_blocks(street_slug, _data.get("blocks", [])):
+		var pos: Array = block.get("pos", [])
+		if pos.size() < 3 or used.has(int(block.get("block", 0))):
+			continue
+		var away := Vector2(float(pos[0]) - near.x, float(pos[2]) - near.z).length()
+		if away < least:
+			least = away
+			best = block
+	if best.is_empty():
+		return {}
+	# pickLevelTypeAndTrack. The street's level, as near as this Cog can be to it.
+	var levels: Array = _data.get("levels", [])
+	var level := cog_type if levels.is_empty() else int(levels.pick_random())
+	level = clampi(level, cog_type, cog_type + 4)
+	var span := _FLOORS[clampi(level - 1, 0, _FLOORS.size() - 1)]
+	return {
+		"block": int(best.get("block", 0)),
+		"track": track,
+		"difficulty": clampi(level - 1, 0, _FLOORS.size() - 1),
+		"floors": randi_range(span.x, span.y),
+		"title": String(best.get("title", "")),
+	}
 
 
 ## One newSuitShouldAttemptTakeover building. The level fits the floor span.

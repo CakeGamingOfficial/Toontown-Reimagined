@@ -22,6 +22,7 @@ const _POCKETS := "res://scenes/battle/toon_loadout.gd"
 const _BEANS := "res://scenes/toons/jellybeans.gd"
 const _HOLIDAYS := "res://scenes/shticker/calendar_holidays.gd"
 const _NET := "res://scenes/net/toon_net.gd"
+const _SUITS := "res://scenes/streets/street_suits.gd"
 
 const _CODES: Array = [
 	["f", "p", "ym", "mm", "ds", "hh", "cr", "tbc"],
@@ -527,24 +528,10 @@ static func consume_pink() -> void:
 	_write(record)
 
 
-static func restock_all(loadout) -> void:
-	if loadout == null:
-		return
-	var pockets = load(_POCKETS)
-	for track in pockets.TRACK_COUNT:
-		_fill_track(loadout, track)
-	loadout.save()
-
-
 ## InventoryBase.NPCMaxOutInv. Level -1 fills every track. A track number fills that one.
-static func restock_track(loadout, track: int) -> void:
-	if loadout == null:
-		return
-	if track < 0:
-		restock_all(loadout)
-		return
-	_fill_track(loadout, track)
-	loadout.save()
+static func restock_track(loadout: ToonLoadout, track: int) -> void:
+	if loadout != null:
+		loadout.max_out(track)
 
 
 ## TTSCResistanceTerminal. One charge of this exact phrase, then the chat line.
@@ -552,6 +539,7 @@ static func speak_unite(menu: int, item: int) -> String:
 	if not take_unite(menu, item):
 		return ""
 	_apply_effect(menu, item)
+	_play_unite_fx(menu, item, _own_body())
 	_announce(menu, item)
 	return unite_chat(menu)
 
@@ -596,9 +584,12 @@ static func unite_chat(menu: int) -> String:
 	return "Toons of the World, Gag-up!"
 
 
-## A nearby toon receiving the phrase. Their own card is not spent.
-static func receive_unite(menu: int, item: int) -> void:
-	_apply_effect(menu, item)
+## Another Toon said the phrase. Everyone sees it around them, and those close enough are
+## helped. Nobody but the speaker spends one.
+static func receive_unite(menu: int, item: int, speaker: Node3D, close: bool) -> void:
+	if close:
+		_apply_effect(menu, item)
+	_play_unite_fx(menu, item, speaker)
 
 
 static func unite_count() -> int:
@@ -662,6 +653,7 @@ static func _refused(result: String) -> bool:
 static func _apply_unite(menu: int, item: int) -> String:
 	if not _apply_effect(menu, item):
 		return "The unite fizzled."
+	_play_unite_fx(menu, item, _own_body())
 	if menu == 0:
 		return "Toons of the world, Toon-up!"
 	if menu == 1:
@@ -672,47 +664,55 @@ static func _apply_unite(menu: int, item: int) -> String:
 
 
 static func _apply_effect(menu: int, item: int) -> bool:
-	var pockets = load(_POCKETS)
-	var loadout = pockets.for_selected()
-	var applied := false
-	if menu == 0:
-		var amount := int(_TOONUP[clampi(item, 0, _TOONUP.size() - 1)])
-		if loadout == null:
-			return false
-		if amount < 0:
-			loadout.set_hp(loadout.max_hp, loadout.max_hp)
-		else:
-			loadout.gain_hp(amount)
-		loadout.save()
-		applied = true
-	elif menu == 1:
+	if menu == 1:
 		var beans := int(_MONEY[clampi(item, 0, _MONEY.size() - 1)])
 		beans *= int(load(_HOLIDAYS).bean_scale("boss"))
 		load(_BEANS).add_beans(beans)
-		applied = true
-	elif loadout != null:
-		if item >= 7:
-			restock_all(loadout)
-		else:
-			_fill_track(loadout, clampi(item, 0, int(pockets.TRACK_COUNT) - 1))
-			loadout.save()
-		applied = true
-	if applied:
-		_play_unite_fx(menu, item)
-	return applied
+		return true
+	# The copy the Toon on the screen is using. Another copy would be lost at the next save.
+	var loadout: ToonLoadout = load(_POCKETS).in_play()
+	if loadout == null:
+		return false
+	if menu == 0:
+		var amount := int(_TOONUP[clampi(item, 0, _TOONUP.size() - 1)])
+		give_laff(loadout, loadout.max_hp if amount < 0 else amount, 0)
+		return true
+	restock_track(loadout, -1 if item >= 7 else item)
+	var fight := _fight()
+	if fight != null:
+		fight.call("pouch_changed")
+	return true
+
+
+## Adds Laff, and Laff points to the limit, to the Toon being played. A battle keeps its own
+## count of everyone's Laff, so it is told as well.
+static func give_laff(loadout: ToonLoadout, amount: int, more: int) -> void:
+	loadout.set_hp(loadout.hp + amount, loadout.max_hp + more)
+	loadout.save()
+	ToonNet.gain_laff(amount, loadout.hp, loadout.max_hp)
+	var fight := _fight()
+	if fight != null:
+		fight.call("gain_laff", amount, loadout.hp, loadout.max_hp)
+
+
+static func _fight() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null:
+		return null
+	return tree.current_scene.get_node_or_null("StreetFight")
+
+
+static func _own_body() -> Node3D:
+	var tree := Engine.get_main_loop() as SceneTree
+	return _local_body(tree.root) if tree != null else null
 
 
 static func _announce(menu: int, item: int) -> void:
 	var social := ToonSocial.live()
 	if social == null:
 		return
-	var origin := Vector3.ZERO
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null and tree.root != null:
-		var body := _local_body(tree.root)
-		if body != null:
-			origin = body.global_position
-	social.share_unite(menu, item, origin)
+	var body := _own_body()
+	social.share_unite(menu, item, body.global_position if body != null else Vector3.ZERO)
 
 
 static func _local_body(node: Node) -> Node3D:
@@ -779,14 +779,11 @@ const _GAG_ICONS: PackedStringArray = [
 ]
 
 
-static func _play_unite_fx(menu: int, item: int) -> void:
+static func _play_unite_fx(menu: int, item: int, body: Node3D) -> void:
 	# ResistanceChat.doEffect. The burst lasts 3 seconds on the speaker, and
 	# every toon within 30 units takes the phrase color for a moment.
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null:
-		return
-	var body := _local_body(tree.root)
-	if body == null:
+	if tree == null or body == null:
 		return
 	var tint := Color(1.0, 0.5, 1.0, 1.0)
 	if menu == 1:
@@ -888,16 +885,23 @@ static func _flash_near(origin: Node3D, tint: Color) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.45)
+	mat.albedo_color = Color(tint, 0.0)
 	var painted: Array[MeshInstance3D] = []
 	for node in tree.root.find_children("*", "ToonActor", true, false):
 		if not (node is Node3D):
 			continue
 		var actor := node as Node3D
+		# Only players are helped, so shopkeepers and other characters keep their color.
+		if int(actor.get_meta("av", 0)) <= 0:
+			continue
 		if actor.global_position.distance_to(origin.global_position) > 30.0:
 			continue
 		_overlay(actor, mat, painted)
-	tree.create_timer(0.6).timeout.connect(func() -> void:
+	var fade := tree.create_tween()
+	fade.tween_interval(0.2)
+	fade.tween_property(mat, "albedo_color:a", 0.6, 0.3)
+	fade.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+	fade.tween_callback(func() -> void:
 		for mesh in painted:
 			if is_instance_valid(mesh):
 				mesh.material_overlay = null
@@ -921,41 +925,30 @@ static func _apply_summon(card: Dictionary) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return "Stand on a street to use this summon."
-	var suits := tree.root.find_child("StreetSuits", true, false)
-	if suits == null:
-		return "Stand on a street to use this summon."
 	if kind == "invasion":
-		var cog: Dictionary = suits.call("_find_named", code)
+		# doCogInvasion works anywhere in the district, not only on a street.
+		var cog: Dictionary = load(_SUITS).match_cog(CogCatalog.cog_rows(), code)
 		if cog.is_empty():
 			return "This cog does not exist!"
 		return String(load(_HOLIDAYS).begin_invasion(cog, 1000, false))
+	var suits := tree.root.find_child("StreetSuits", true, false)
+	if suits == null:
+		return "Stand on a street to use this summon."
+	var near := Vector3.ZERO
+	var body := _own_body()
+	if body != null:
+		near = body.global_position
 	if kind == "building":
 		var district := int(suits.get("district_id"))
 		var slug := String(suits.get("street_slug"))
-		var traffic := tree.root.get_node_or_null("/root/StreetTraffic")
-		if traffic == null or not traffic.has_method("claim_takeover"):
-			return "This street has no open shop for a Cog building."
-		var plan: Dictionary = traffic.call("claim_takeover", district, slug)
+		# findClosestDoor. The nearest shop goes, however many buildings the street has.
+		var shops := tree.root.find_child("StreetBuildings", true, false)
+		var plan: Dictionary = shops.call("shop_near", near, _DEPT_LETTER[dept], cog_type + 1) if shops != null else {}
 		if plan.is_empty():
 			return "This street has no open shop for a Cog building."
-		plan["track"] = _DEPT_LETTER[dept]
-		plan["difficulty"] = cog_type
-		plan["floors"] = clampi(cog_type + 1, 1, 5)
 		load(_NET).ask_building(district, slug, "take", plan)
 		return "A Cog building is taking over a shop on this street."
-	var near := Vector3.ZERO
-	var body := tree.root.find_child("Player", true, false) as Node3D
-	if body != null:
-		near = body.global_position
 	return String(suits.call("summon_named", code, -1, near))
-
-
-static func _fill_track(loadout, track: int) -> void:
-	var pockets = load(_POCKETS)
-	for level in range(int(pockets.LEVEL_COUNT) - 1, -1, -1):
-		var added := 1
-		while added > 0:
-			added = loadout.purchase(track, level)
 
 
 static func _phrase_label(menu: int, item: int) -> String:

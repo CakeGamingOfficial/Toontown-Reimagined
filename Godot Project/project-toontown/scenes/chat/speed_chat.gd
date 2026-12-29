@@ -595,12 +595,17 @@ func _choose_unite(menu: int, item: int) -> void:
 		return
 	if not _pinned:
 		_close_menu()
+	say_aloud(spoken)
+	if _pinned:
+		_open_menu()
+
+
+## The Toon says this line, for everyone near them. The Cog Disguises page uses it for Unites.
+func say_aloud(spoken: String) -> void:
 	_remember(spoken)
 	phrase_is_speedchat = true
 	phrase_said.emit(spoken)
 	_publish(spoken, true, -1)
-	if _pinned:
-		_open_menu()
 
 
 func _choose(raw: String, trick: int = -1, emote: int = -1) -> void:

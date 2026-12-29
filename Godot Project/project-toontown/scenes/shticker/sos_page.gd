@@ -149,10 +149,12 @@ static func card_help(card: Dictionary) -> String:
 		return "Every attack the Cogs use will miss."
 	var gag := String(load(_POCKETS).GAG_NAMES[track][clampi(level, 0, 6)])
 	if track == 0:
-		return "Uses %s to heal the Toons by %d Laff." % [gag, power]
+		return "Uses %s. All the Toons share %d Laff." % [gag, power]
+	if track == 1:
+		return "Puts a %s in front of every Cog, for %d damage." % [gag, power]
 	if power > 0:
-		return "Uses %s for %d damage." % [gag, power]
-	return "Uses %s to lure the Cogs." % gag
+		return "Uses %s on every Cog for %d damage." % [gag, power]
+	return "Uses %s to lure every Cog." % gag
 
 
 ## One card: its kind across the top, the face, the name, the stars, and the calls left.
@@ -180,9 +182,12 @@ static func draw_card(on: CanvasItem, area: Rect2, card: Dictionary, face: Textu
 	ART.fit(on, String(card.get("name", "")), Vector2(middle, area.position.y + tall * 0.7), letters, area.size.x - 12.0, FORM.INK)
 	var stars := clampi(int(card.get("rarity", 0)), 0, 5)
 	var low := area.position.y + tall * 0.855
-	for star: int in stars:
-		_draw_star(on, Vector2(area.position.x + tall * (0.12 + 0.125 * float(star)), low), tall * 0.058)
 	var calls := int(card.get("calls", 0))
+	# On a narrow card the stars come closer together, so they stay off the words.
+	var words := ToonGui.font().get_string_size("%d left" % calls, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+	var step := minf(tall * 0.125, (area.size.x - minf(words, area.size.x * 0.4) - tall * 0.2) / 5.0)
+	for star: int in stars:
+		_draw_star(on, Vector2(area.position.x + tall * 0.06 + step * (float(star) + 0.5), low), step * 0.464)
 	ART.fit(on, "%d left" % calls, Vector2(area.end.x - tall * 0.08, low), letters, area.size.x * 0.4, color.darkened(0.55), 1.0)
 
 

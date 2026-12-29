@@ -1333,6 +1333,7 @@ func _start_reward() -> void:
 	if _kind == "ceo" and _rounds != null:
 		_rounds.call("hold_epilogue")
 	_over = true
+	CogGallery.note_boss(_kind)
 	_title.text = "Victory"
 	if _kind == "crd":
 		_start_crd_reward()
@@ -1932,6 +1933,7 @@ func leave_for_playground() -> void:
 	if _rounds != null:
 		_rounds.call("shutdown")
 	_over = true
+	CogGallery.note_boss(_kind)
 	var journal := _journal()
 	if journal != null:
 		journal.note_vp(_zone)

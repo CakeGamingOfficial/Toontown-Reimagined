@@ -878,6 +878,11 @@ func refresh_tasks() -> void:
 		_tracks_page.refresh()
 
 
+func refresh_cogs() -> void:
+	if _cogs != null and _cogs.is_visible_in_tree():
+		_cogs.refresh()
+
+
 func refresh_jar() -> void:
 	if _beans == null:
 		return

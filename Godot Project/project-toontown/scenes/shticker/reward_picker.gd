@@ -169,10 +169,10 @@ func _any_left() -> bool:
 func _problem() -> String:
 	if not _summons or _pick < 0:
 		return ""
+	if _kind(_rows[_pick]) == 2:
+		return "Wait until the Cog invasion is over." if _HOLIDAYS.invading() else ""
 	if get_tree().root.find_child("StreetSuits", true, false) == null:
-		return "Go to a street to use a summons."
-	if _kind(_rows[_pick]) == 2 and _HOLIDAYS.invading():
-		return "Wait until the Cog invasion is over."
+		return "Go to a street to use this summons."
 	return ""
 
 
@@ -202,6 +202,9 @@ func _press_use() -> void:
 	else:
 		var said := _REWARDS.speak_unite(int(row["menu"]), int(row["item"]))
 		_worked = said != ""
+		var chat := get_tree().root.find_child("SpeedChat", true, false)
+		if _worked and chat != null:
+			chat.call("say_aloud", said)
 		_answer = said if _worked else "That Unite is already used."
 	_fill()
 	spent.emit()
@@ -316,9 +319,13 @@ func _what(row: Dictionary) -> String:
 
 ## A Toon-up does nothing for a toon with full Laff, so say so first.
 func _waste(row: Dictionary) -> String:
-	if _summons or int(row["menu"]) != 0:
+	if _summons or int(row["menu"]) == 1:
 		return ""
-	var loadout: Variant = load(_POCKETS).for_selected()
-	if loadout != null and int(loadout.hp) >= int(loadout.max_hp):
+	var loadout: ToonLoadout = load(_POCKETS).in_play()
+	if loadout == null:
+		return ""
+	if int(row["menu"]) == 0 and loadout.hp >= loadout.max_hp:
 		return "Your Laff is already full."
+	if int(row["menu"]) == 2 and loadout.gag_count() >= loadout.max_carry:
+		return "Your gag pouch is already full."
 	return ""

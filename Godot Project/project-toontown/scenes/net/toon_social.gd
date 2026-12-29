@@ -6,6 +6,8 @@ class_name ToonSocial
 ## Typed lines stay clear only for True Friends. Everyone else hears "blah",
 ## which is ChatGarblerDefault. Offline play keeps using the local friends file.
 
+## A friend is in a battle and wants this Toon to come.
+signal called_for_help(av: int, called: String)
 signal heard(from_name: String, text: String, whisper: bool)
 signal invited(from_av: int, from_name: String, context: int)
 signal invite_note(text: String)
@@ -108,6 +110,11 @@ func whisper(av: int, text: String, speedchat: bool) -> void:
 		"from_name": _my_name(),
 		"district": ToonNet.district_id(),
 	})
+
+
+func call_for_help(av: int) -> void:
+	if av > 0:
+		_send({"kind": "help", "to_av": av, "from_av": ToonRoster.avatar_id(), "from_name": _my_name()})
 
 
 func invite(av: int) -> void:
@@ -268,6 +275,10 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_relay_chat(msg, from_peer)
 	elif kind == "unite":
 		_relay_unite(msg, from_peer)
+	elif kind == "help":
+		var friend := _peer_of(int(msg.get("to_av", 0)))
+		if friend > 0:
+			_tell(friend, msg)
 	elif kind == "invite":
 		_relay_invite(msg, from_peer)
 	elif kind == "answer":
@@ -383,15 +394,13 @@ func _receive_unite(msg: Dictionary) -> void:
 	if tree == null or tree.root == null:
 		return
 	var body := _find_actor(tree.root, ToonRoster.avatar_id())
-	if body == null:
-		return
 	var origin := Vector3(float(msg.get("x", 0.0)), float(msg.get("y", 0.0)), float(msg.get("z", 0.0)))
-	if body.global_position.distance_to(origin) >= _UNITE_RADIUS:
-		return
+	var close := body != null and body.global_position.distance_to(origin) < _UNITE_RADIUS
+	var speaker := _find_actor(tree.root, int(msg.get("from_av", 0)))
 	var rewards = load("res://scenes/cog_hq/boss_rewards.gd")
 	if rewards == null:
 		return
-	rewards.receive_unite(int(msg.get("menu", 0)), int(msg.get("item", 0)))
+	rewards.receive_unite(int(msg.get("menu", 0)), int(msg.get("item", 0)), speaker, close)
 
 
 func _relay_invite(msg: Dictionary, from_peer: int) -> void:
@@ -545,6 +554,11 @@ func _show(msg: Dictionary) -> void:
 		_show_chat(msg)
 	elif kind == "unite":
 		_receive_unite(msg)
+	elif kind == "help":
+		var asker := int(msg.get("from_av", 0))
+		if FriendsBook.has_id("av:%d" % asker) and not FriendsBook.ignored_av(asker):
+			heard.emit(String(msg.get("from_name", "Toon")), "I need help in battle!", true)
+			called_for_help.emit(asker, String(msg.get("from_name", "Toon")))
 	elif kind == "note":
 		invite_note.emit(String(msg.get("text", "")))
 	elif kind == "invited":

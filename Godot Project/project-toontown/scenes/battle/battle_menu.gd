@@ -146,6 +146,8 @@ var _draft := Vector2i(-99, -1)
 var _lock: TextureButton
 var _lock_ready := false
 var _preview_cogs: Array = []
+## False in the tutorial, where there is nobody to call yet.
+var _can_shout := false
 var _preview_choices: Array = []
 var _hover := Vector2i(-1, -1)
 
@@ -206,6 +208,11 @@ func _process(_delta: float) -> void:
 			if index >= _slots.size() or _slots[index].disabled or not _slots[index].visible:
 				continue
 			_slots[index].modulate = tint
+
+
+## The pouch changed while the board was open.
+func recount() -> void:
+	_layout()
 
 
 func choose() -> Vector2i:
@@ -395,6 +402,7 @@ func _build() -> void:
 	_sos_page.called.connect(_use_sos)
 	_sos_page.trick_picked.connect(_use_doodle)
 	_sos_page.prototype_picked.connect(_use_prototype)
+	_sos_page.friend_called.connect(_use_friend)
 	add_child(_sos_page)
 
 
@@ -901,7 +909,12 @@ func _paint_total() -> void:
 	_total.text = "Total gags\n%d / %d" % [carried, limit]
 
 
-func set_preview(cogs: Array, choices: Array) -> void:
+## `partners` are the players in this battle, and `indoors` is somewhere no friend can go.
+func set_preview(cogs: Array, choices: Array, partners: Array = [], indoors := false) -> void:
+	if _sos_page != null:
+		_sos_page.partners = partners
+		_sos_page.indoors = indoors
+	_can_shout = not partners.is_empty()
 	_preview_cogs = cogs
 	_preview_choices = choices
 	if _hover.x >= 0 and _detail_data != null and _detail_data.visible:
@@ -1289,6 +1302,10 @@ func _use_doodle(trick: int) -> void:
 	_hold_gag(-6, trick)
 
 
+func _use_friend(av: int) -> void:
+	_hold_gag(ToonLoadout.CALL_FRIEND, av)
+
+
 func _use_prototype(which: int) -> void:
 	if _REWARDS.prototypes()[which] > 0:
 		_hold_gag(_LAB.TRACK, which)
@@ -1314,7 +1331,7 @@ func _paint_rewards(_frame: float) -> void:
 		fire_label.text = "FIRE" if slips <= 0 else "FIRE %d" % slips
 	var cards := _REWARDS.sos_count()
 	var has_pet := preload("res://scenes/pets/doodle_kennel.gd").has_pet()
-	var can_call := cards > 0 or has_pet or _REWARDS.prototype_count() > 0
+	var can_call := _can_shout or cards > 0 or has_pet or _REWARDS.prototype_count() > 0
 	_sos.disabled = not can_call
 	_sos.modulate = _COMMAND if can_call else _COMMAND_OFF
 	if _sos_page != null and _sos_page.visible:

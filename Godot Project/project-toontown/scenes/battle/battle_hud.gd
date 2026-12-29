@@ -499,7 +499,7 @@ func _fill_new(index: int, toon: Dictionary, the_position: int) -> void:
 	_passes[index].size = _gags[index].size
 	_marks[index].visible = not gag and not _passes[index].visible
 	_marks[index].z_index = 3
-	_marks[index].text = {-2: "Run", -4: "SOS", -5: "Fire", -6: "Pet"}.get(track, "?") if toon.has("track") else "?"
+	_marks[index].text = {-2: "Run", -4: "SOS", -5: "Fire", -6: "Pet", -8: "Help"}.get(track, "?") if toon.has("track") else "?"
 	_marks[index].position = at
 	_marks[index].size = Vector2(bubble, bubble)
 	ToonGui.style_label(_marks[index], _ART.INK, int(bubble * (0.6 if _marks[index].text == "?" else 0.32)), Color.TRANSPARENT, 0)

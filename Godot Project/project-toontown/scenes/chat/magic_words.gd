@@ -28,7 +28,7 @@ const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 160\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 165\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -213,7 +213,7 @@ const _USAGE := {
 	"help": "~help",
 	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
 	"hp": "~hp 15",
-	"maxhp": "~maxhp 160",
+	"maxhp": "~maxhp 165",
 	"run": "~run",
 	"oobe": "~oobe",
 	"getpos": "~getpos",
@@ -277,7 +277,7 @@ const _ABOUT := {
 	"help": "Lists examples of the magic words.",
 	"tp": "Teleports you to a playground, street, Cog HQ, Cog HQ lobby or your estate.",
 	"hp": "Sets your laff. With no number, it tells you what your laff is.",
-	"maxhp": "Sets your laff limit, from 15 to 160, and fills your laff up to it.",
+	"maxhp": "Sets your laff limit, from 15 to 165, and fills your laff up to it.",
 	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
 	"oobe": "Frees the camera from your toon so you can fly it around. Say it again to go back.",
 	"getpos": "Tells you your toon's exact X, Y and Z position, and which district you are in.",
@@ -288,7 +288,7 @@ const _ABOUT := {
 	"collisions": "Turns collisions on or off. With them off you pass through walls, Jump rises and C sinks.",
 	"noclip": "Lets you pass through walls and float. Jump rises and C sinks. Say it again to turn it off.",
 	"restock": "Empties your gag pouch and fills it again with the best mix of gags you have unlocked.",
-	"max": "Gives the toon you are playing everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits, and the most of every SOS card, unite, summons, pink slip and Prototype. All does it for every toon on your account, unlocks every item in the wardrobe they share, and asks first.",
+	"max": "Gives the toon you are playing everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits, a full Cog Gallery, and the most of every SOS card, unite, summons, pink slip and Prototype. All does it for every toon on your account, unlocks every item in the wardrobe they share, and asks first.",
 	"beans": "Adds jellybeans to your jar, then your bank and vault. With no number, it tells you how many you have.",
 	"minigame": "Picks the next trolley game you will play. Random puts it back to normal.",
 	"suit": "Brings a Cog to the street near you. You can choose its level and version. Only works on a street.",
@@ -1024,7 +1024,7 @@ static func _set_hp(scene: Node, args: PackedStringArray, maximum: bool) -> Stri
 	var value := int(args[0])
 	if maximum:
 		if value < 15 or value > ToonLoadout.MAX_LAFF:
-			return "Max laff has to be from 15 to 160."
+			return "Max laff has to be from 15 to %d." % ToonLoadout.MAX_LAFF
 		loadout.set_hp(value, value)
 		loadout.save()
 		_sync_battle(scene, loadout.hp, loadout.max_hp)
@@ -1062,6 +1062,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 		_BEANS.max_beans()
 		_max_tasks(ToonTasks.live())
 		_DISGUISE.max_suits()
+		CogGallery.discover_all()
 		rewards = _REWARDS.max_stock()
 		_refresh_rewards(scene)
 	else:
@@ -1070,10 +1071,12 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if book != null:
 		book.refresh_gags()
 		book.refresh_jar()
+		if everything:
+			book.refresh_cogs()
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 160, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
+		return "Maxed laff to 165, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, maxed every Cog suit, Protobot too, and discovered everyone in the Cog Gallery. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
 
 
@@ -1112,6 +1115,7 @@ static func _max_slot(index: int) -> void:
 	_max_tasks(tasks)
 	var av_id := ToonRoster.get_slot(index).av_id
 	_DISGUISE.max_suits(av_id)
+	CogGallery.discover_all(index)
 	_REWARDS.max_stock(av_id)
 
 

@@ -69,6 +69,12 @@ static func put_slot(index: int, record: Dictionary) -> void:
 static func roll_trick(trick_id: int, skill: Array, happy: bool) -> int:
 	if trick_id < 0 or trick_id > 6:
 		return 0
+	var odds := trick_odds(trick_id, skill, happy)
+	return 0 if randf() >= odds.x else int(odds.y)
+
+
+## The chance that a trick works, and the Laff it gives.
+static func trick_odds(trick_id: int, skill: Array, happy: bool) -> Vector2:
 	var aptitude := 0.0
 	if trick_id < skill.size():
 		aptitude = clampf(float(skill[trick_id]), 0.0, 1.0)
@@ -76,11 +82,9 @@ static func roll_trick(trick_id: int, skill: Array, happy: bool) -> int:
 	var low := 0.5 if happy else 0.1
 	var high := 0.97 if happy else 0.6
 	var accuracy := float([1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4][trick_id])
-	if randf() >= lerpf(low, high, aptitude) * accuracy:
-		return 0
 	var heals := [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
-	return int(round(lerpf(float(pair[0]), float(pair[1]), aptitude)))
+	return Vector2(lerpf(low, high, aptitude) * accuracy, roundf(lerpf(float(pair[0]), float(pair[1]), aptitude)))
 
 
 static func boost(trick_id: int) -> float:

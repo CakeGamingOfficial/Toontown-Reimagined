@@ -902,7 +902,8 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 		elif kind == "beanBarrel":
 			_BEANS.add_beans(grab * int(_HOLIDAYS.bean_scale("barrel")))
 		elif kind == "gagBarrel":
-			var pockets := ToonLoadout.for_selected()
+			# The copy the Toon is using. Gags put in another one would be lost.
+			var pockets := ToonLoadout.in_play()
 			if pockets == null:
 				continue
 			var track := _gag_track(pockets, item.get("track", "random"))

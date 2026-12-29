@@ -18,7 +18,9 @@ const POCKET := 10
 const CARRY := 20
 const MAX_CARRY := 120
 ## The most Laff a Toon can have.
-const MAX_LAFF := 160
+const MAX_LAFF := 165
+## A battle choice with this track calls an online friend. Its level is that friend's number.
+const CALL_FRIEND := -8
 const SKILL_CREDIT := 1
 
 
@@ -744,6 +746,24 @@ func _add_carried(track: int, level: int) -> int:
 	var next := count_of(track, level) + 1
 	set_gag(track, level, next, true)
 	return next
+
+
+## InventoryBase.NPCMaxOutInv. The strongest gags of every track go in first, one of each in
+## turn, until the pouch is full. A track number fills only that track.
+func max_out(only: int = -1) -> void:
+	for level: int in range(LAST_REGULAR, -1, -1):
+		var added := true
+		while added:
+			added = false
+			for track: int in TRACK_COUNT:
+				if only >= 0 and track != only:
+					continue
+				var result := _add_carried(track, level)
+				if result == -2:
+					save()
+					return
+				added = added or result > 0
+	save()
 
 
 ## ~gag. Train the track far enough to hold this gag, then add one to the pouch.

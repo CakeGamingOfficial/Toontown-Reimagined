@@ -72,6 +72,7 @@ func _ready() -> void:
 	social.secret_code.connect(_show_code)
 	social.secret_note.connect(_tell)
 	social.dropped_friend.connect(_on_dropped)
+	social.called_for_help.connect(_on_help)
 
 
 func _process(delta: float) -> void:
@@ -659,6 +660,19 @@ func _on_invited(_from_av: int, from_name: String, context: int) -> void:
 				social.answer(context, false, "no")
 			_hide_dialog()]
 	)
+
+
+## A friend in a battle pressed SOS. Someone who is busy only gets the line in the chat.
+func _on_help(av: int, called: String) -> void:
+	var toon := _host()
+	if _ask.open() or toon == null or bool(toon.get("_battle_hold")):
+		return
+	_show_notice("%s needs help in battle!" % called, ["Go Help!", "Not Now"], [func() -> void:
+		_hide_dialog()
+		var why: String = preload("res://scenes/friends/go_to.gd").friend(av, called, _host())
+		if why != "":
+			_tell(why),
+	_hide_dialog], {"title": "SOS!", "aside": true})
 
 
 func _on_dropped(av: int) -> void:

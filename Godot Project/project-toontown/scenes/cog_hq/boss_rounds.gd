@@ -1739,7 +1739,7 @@ func _tick_treasures(delta: float, body: CharacterBody3D) -> void:
 			continue
 		if not near or was:
 			continue
-		var loadout := ToonLoadout.for_selected()
+		var loadout := ToonLoadout.in_play()
 		if loadout != null and loadout.hp >= loadout.max_hp:
 			spot["reject"] = 1.0
 			_sfx("res://assets/audio/sfx/ring_miss.ogg")

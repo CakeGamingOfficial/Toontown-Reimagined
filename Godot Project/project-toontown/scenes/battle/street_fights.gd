@@ -513,6 +513,31 @@ func set_laff(peer: int, hp: int, max_hp: int) -> void:
 		_mark(fight)
 
 
+## A Toon in a battle was helped by something outside it. The round being shown is already
+## worked out, so the Laff goes on top of what is left at its end. True when they are in one.
+func gain_laff(peer: int, amount: int, max_hp: int) -> bool:
+	var found := false
+	for fight: Dictionary in _fights:
+		if String(fight.get("state", "")) == "gone":
+			continue
+		var toon := _toon(fight, peer)
+		if toon.is_empty():
+			continue
+		found = true
+		var maximum := maxi(max_hp, int(toon.get("max_hp", 1)))
+		toon["max_hp"] = maximum
+		# Whoever this round sends home is still going.
+		if int(toon.get("hp", 0)) > 0:
+			toon["hp"] = clampi(int(toon["hp"]) + amount, 0, maximum)
+			toon["was"] = clampi(int(toon.get("was", toon["hp"])) + amount, 0, maximum)
+			for beat: Dictionary in fight.get("beats", []):
+				if beat.has("toon_hp") and int(beat.get("toon_id", 0)) == peer and int(beat["toon_hp"]) > 0:
+					beat["toon_hp"] = clampi(int(beat["toon_hp"]) + amount, 0, maximum)
+		_persist_one(toon)
+		_mark(fight)
+	return found
+
+
 func toon_hp(fight_id: int, peer: int) -> int:
 	var fight := _by_id(fight_id)
 	for item in fight.get("toons", []):
@@ -595,6 +620,11 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 		_mark_redo(fight, peer)
 		_mark(fight)
 		return
+	# npcAttacks. One SOS Toon can not answer two calls in the same round.
+	if track == -4 and locked and _sos_taken(fight, peer, level):
+		_mark_redo(fight, peer)
+		_mark(fight)
+		return
 	var known := ToonNet.stored_exp(peer, track)
 	if known >= 0:
 		the_exp = known
@@ -609,6 +639,10 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 	}
 	if track == _LAB.TRACK:
 		if level < 0 or level >= _LAB.COUNT:
+			pick["track"] = -1
+			pick["level"] = -1
+	elif track == ToonLoadout.CALL_FRIEND:
+		if level <= 0:
 			pick["track"] = -1
 			pick["level"] = -1
 	elif track == -4 or track == -5 or track == -6:
@@ -627,6 +661,13 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 	(fight["choices"] as Array).append(pick)
 	_clear_redo(fight, peer)
 	_mark(fight)
+
+
+func _sos_taken(fight: Dictionary, peer: int, npc_id: int) -> bool:
+	for other: Dictionary in fight.get("choices", []):
+		if int(other.get("id", -1)) != peer and int(other.get("track", -1)) == -4 and int(other.get("level", 0)) == npc_id and bool(other.get("locked", false)):
+			return true
+	return false
 
 
 ## __makeToonRun. The hole plays now. The toon stays on the field for TOON_RUN_T, then leaves.
@@ -1162,6 +1203,8 @@ func _resolve(fight: Dictionary) -> void:
 			_apply_pet(fight, special, beats)
 		elif special_track == _LAB.TRACK:
 			_apply_prototype(fight, special, beats)
+		elif special_track == ToonLoadout.CALL_FRIEND:
+			_apply_call(fight, special, beats)
 	for track in order:
 		for attack_index in picks.size():
 			var attack: Dictionary = picks[attack_index]
@@ -1243,6 +1286,20 @@ func _apply_prototype(fight: Dictionary, choice: Dictionary, beats: Array) -> vo
 ## What a gag does while the group is overclocked.
 func _overclocked(fight: Dictionary, amount: int) -> int:
 	return ceili(float(amount) * _LAB.BOOST) if bool(fight.get("overclock", false)) else amount
+
+
+## MovieSOS. The Toon shouts for a friend, whose game asks if they want to come.
+func _apply_call(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
+	var toon := _toon(fight, int(choice.get("id", 0)))
+	if toon.is_empty() or int(toon.get("hp", 0)) <= 0:
+		return
+	var av := int(choice.get("level", 0))
+	var called := String(ToonSocial.lookup(av).get("name", ""))
+	var beat := _beat("%s called %s for help!" % [String(toon.get("name", "A toon")), called if called != "" else "a friend"], ToonLoadout.CALL_FRIEND, -1, toon, {}, true, 0)
+	beat["kind"] = "call"
+	beat["friend"] = av
+	beat["friend_name"] = called
+	beats.append(beat)
 
 
 func _apply_pet(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
@@ -1372,7 +1429,7 @@ func _apply_sos_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, who
 	var gag := names.gag_name(gag_track, gag_level)
 	var before := beats.size()
 	if gag_track == ToonLoadout.TOON_UP:
-		_sos_heal(fight, toon, choice, who, npc_name, gag, gag_level, npc_hp, beats)
+		_sos_heal(toon, fight, who, npc_name, gag, gag_level, npc_hp, beats)
 	else:
 		_sos_attack(fight, toon, choice, who, npc_name, gag, gag_track, gag_level, npc_hp, beats)
 	for index in range(before, beats.size()):
@@ -1384,21 +1441,14 @@ func _apply_sos_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, who
 		beats[index] = row
 
 
-func _sos_heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: String, npc_name: String, gag: String, gag_level: int, npc_hp: int, beats: Array) -> void:
+func _sos_heal(toon: Dictionary, fight: Dictionary, who: String, npc_name: String, gag: String, gag_level: int, npc_hp: int, beats: Array) -> void:
 	var patients: Array = []
-	if ToonLoadout.affects_group(ToonLoadout.TOON_UP, gag_level):
-		for item in fight.get("toons", []):
-			if item is Dictionary and int((item as Dictionary).get("hp", 0)) > 0 and not bool((item as Dictionary).get("running", false)):
-				patients.append(item)
-	else:
-		var picked := _toon(fight, int(choice.get("target", -1)))
-		if picked.is_empty():
-			picked = toon
-		if int(picked.get("hp", 0)) > 0 and not bool(picked.get("running", false)):
-			patients.append(picked)
+	for item in fight.get("toons", []):
+		if item is Dictionary and int((item as Dictionary).get("hp", 0)) > 0 and not bool((item as Dictionary).get("running", false)):
+			patients.append(item)
 	if patients.is_empty():
 		return
-	var share := int(float(npc_hp) / float(patients.size())) if ToonLoadout.affects_group(ToonLoadout.TOON_UP, gag_level) else npc_hp
+	var share := int(float(npc_hp) / float(patients.size()))
 	for item in patients:
 		var patient: Dictionary = item
 		var was := int(patient.get("hp", 0))
@@ -1411,8 +1461,7 @@ func _sos_heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: Str
 
 
 func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: String, npc_name: String, gag: String, gag_track: int, gag_level: int, npc_hp: int, beats: Array) -> void:
-	var group := ToonLoadout.affects_group(gag_track, gag_level)
-	var target_id := int(choice.get("target", -1))
+	# attackAffectsGroup. Whatever gag an SOS Toon brings, it goes to every Cog.
 	var living: Array = []
 	for item in fight.get("cogs", []):
 		if not (item is Dictionary):
@@ -1421,12 +1470,10 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		# A cog defeated earlier in this track is still hit. A different track is not.
 		if int(body.get("hp", 0)) <= 0 and int(body.get("killed_track", -2)) != gag_track:
 			continue
-		if not group and target_id >= 0 and int(body.get("id", -1)) != target_id:
-			continue
 		living.append(body)
 	if living.is_empty():
 		return
-	var rolled: Dictionary = _toon_hit(fight, {"track": gag_track, "level": gag_level, "target": target_id, "exp": int(choice.get("exp", 0)), "id": int(toon.get("id", 0))}, living, true)
+	var rolled: Dictionary = _toon_hit(fight, {"track": gag_track, "level": gag_level, "target": -1, "exp": int(choice.get("exp", 0)), "id": int(toon.get("id", 0))}, living, true)
 	var hit := bool(rolled.get("hit", true))
 	var acc := int(rolled.get("acc", 95))
 	for item in living:
@@ -1436,7 +1483,10 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		if gag_track == 1:
 			var trapped := suit.get("trap", {}) is Dictionary and not (suit.get("trap", {}) as Dictionary).is_empty()
 			if lured or trapped:
-				beats.append(_beat("%s called %s, but the %s could not be trapped." % [who, npc_name, cog_name], gag_track, gag_level, toon, suit, false, 0))
+				var refused := _beat("%s called %s, but the %s could not be trapped." % [who, npc_name, cog_name], gag_track, gag_level, toon, suit, false, 0)
+				# This one goes up in dust. The rest are set.
+				refused["vanish"] = true
+				beats.append(refused)
 				continue
 			suit["trap"] = {"damage": npc_hp, "gag": gag, "by": npc_name, "owner": int(toon.get("id", 0)), "level": gag_level, "credit": false, "fresh": true}
 			beats.append(_beat("%s called %s, who set a %s on the %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, true, 0))
@@ -1468,8 +1518,6 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 			beat["revived"] = true
 			beat["lasered"] = bool(suit.get("laser", false))
 		beats.append(beat)
-		if not group:
-			return
 
 
 func _living_ids(rows: Array, skip: int) -> Array:

@@ -575,18 +575,13 @@ func _ask(fight: Dictionary, seq: int, loadout: ToonLoadout) -> void:
 	if pick.x == -4:
 		var card := _REWARDS.sos_by_id(pick.y)
 		var gag_track := int(card.get("track", 7))
-		var gag_level := int(card.get("level", 0))
-		var grouped := gag_track >= 7 or ToonLoadout.affects_group(gag_track, gag_level)
 		var practiced := 0
 		if gag_track >= 0 and gag_track <= 6:
 			practiced = loadout.experience_of(gag_track)
-		if grouped:
-			_send(-4, pick.y, -1, practiced)
-		else:
-			_pending = pick
-			_sos_toons = gag_track == ToonLoadout.TOON_UP
-			_need_target = true
-			_show_targets(_fight)
+		_send(-4, pick.y, -1, practiced)
+		return
+	if pick.x == ToonLoadout.CALL_FRIEND:
+		_send(pick.x, pick.y, -1, 0)
 		return
 	if pick.x == -5:
 		_pending = pick
@@ -862,13 +857,7 @@ func _needs_target(track: int, level: int) -> bool:
 		return true
 	if track == _LAB.TRACK:
 		return _LAB.needs_cog(level)
-	if track == -4:
-		var card := _REWARDS.sos_by_id(level)
-		var gag_track := int(card.get("track", 7))
-		var gag_level := int(card.get("level", 0))
-		if gag_track >= 7:
-			return false
-		return not ToonLoadout.affects_group(gag_track, gag_level)
+	# An SOS Toon helps against every Cog at once.
 	if track < 0:
 		return false
 	return not ToonLoadout.affects_group(track, level)
@@ -961,19 +950,21 @@ func _send(track: int, level: int, target: int, exp: int) -> void:
 	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, exp)
 
 
+## The round's items are used up when it plays. Choosing one and the victory card have their
+## own seq, so taking it then as well charged a group two or three times for one gag.
 func _spend(fight: Dictionary) -> void:
 	var seq := int(fight.get("seq", 0))
-	if _spent_seq == seq or String(fight.get("state", "")) == "join":
+	if _spent_seq == seq or String(fight.get("state", "")) != "movie":
 		return
-	var choice := _my_choice(fight)
-	if choice.is_empty():
-		return
-	if String(fight.get("state", "")) == "input" and not bool(choice.get("locked", false)):
-		return
+	_spent_seq = seq
+	_spend_choice(_my_choice(fight))
+	# A Toon who passed is restocked too.
+	_apply_restock(fight)
+
+
+func _spend_choice(choice: Dictionary) -> void:
 	var track := int(choice.get("track", -1))
 	var level := int(choice.get("level", -1))
-	_spent_seq = seq
-	_apply_restock(fight)
 	if track == -4:
 		_REWARDS.consume_id(level)
 		return
@@ -1249,11 +1240,31 @@ func _actor_for(peer: int) -> ToonActor:
 	return toon.call("remote_actor", peer)
 
 
+## MovieSOS. Only the one who called sends the message.
+func _shout(beat: Dictionary) -> void:
+	var peer := int(beat.get("toon", 0))
+	var mine := peer == ToonNet.peer_id()
+	var called := String(beat.get("friend_name", ""))
+	var words := "%s HELP!" % called if mine and called != "" else "HELP!"
+	var actor := _actor_for(peer)
+	if actor != null:
+		actor.set_meta("chat_line", words)
+		actor.set_meta("chat_kind", "speed")
+		actor.set_meta("chat_until", Time.get_ticks_msec() + 2800)
+		ToonSpeech.speak(actor, words)
+	var social := ToonSocial.live()
+	if mine and social != null:
+		social.call_for_help(int(beat.get("friend", 0)))
+
+
 func _apply_beat(beat: Dictionary) -> void:
 	if String(beat.get("kind", "")) == "savings":
 		_apply_savings(beat)
 		return
 	if String(beat.get("kind", "")) == "denied":
+		return
+	if String(beat.get("kind", "")) == "call":
+		_shout(beat)
 		return
 	if String(beat.get("kind", "")) == "mulligan":
 		var back := int(beat.get("back", 0))
@@ -1513,6 +1524,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	var skeleton := false
 	var revives := 0
 	var facility := false
+	var outfit := ""
 	for item in fight.get("cogs", []):
 		if item is Dictionary and int((item as Dictionary).get("id", 0)) == cog_id:
 			code = String((item as Dictionary).get("code", ""))
@@ -1521,10 +1533,13 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 			skeleton = bool((item as Dictionary).get("skeleton", false))
 			revives = int((item as Dictionary).get("revives", 0))
 			facility = bool((item as Dictionary).get("boss", false))
+			outfit = String((item as Dictionary).get("outfit", ""))
 			# getMaxSkeleRevives is still set after the suit has used its revive.
 			if bool((item as Dictionary).get("had_revives", false)):
 				revives = maxi(revives, 1)
 			break
+	if facility and outfit != "":
+		CogGallery.note_mini_boss(outfit, code)
 	var tasks := ToonTasks.live()
 	if tasks != null:
 		var head := code == "vp" or code == "cfo" or code == "cj" or code == "ceo"
@@ -1825,6 +1840,25 @@ func note_laff(current: int, maximum: int) -> void:
 	_shown["t:%d" % peer] = _laff_hold.x
 	if _laff_hold.x == 0:
 		_begin_sad(peer, {})
+
+
+## A Unite or a Laff point in the middle of a battle. While a gag is picked the battle's count
+## is what the meter shows. During the round it goes on top of the Laff shown so far.
+func gain_laff(amount: int, current: int, maximum: int) -> void:
+	if not _mine(_fight):
+		return
+	if String(_fight.get("state", "")) == "input":
+		note_laff(current, maximum)
+		return
+	var key := "t:%d" % ToonNet.peer_id()
+	if _shown.has(key):
+		_shown[key] = clampi(int(_shown[key]) + amount, 0, maximum)
+
+
+## A restock while a gag is being picked. The new gags can be used at once.
+func pouch_changed() -> void:
+	if _menu != null and _menu.visible:
+		_menu.recount()
 
 
 func _apply_laff_hold(fight: Dictionary) -> void:
@@ -3301,7 +3335,10 @@ func _push_preview(fight: Dictionary) -> void:
 		return
 	var cogs: Array = fight.get("cogs", [])
 	var choices: Array = fight.get("choices", [])
-	_menu.set_preview(cogs, choices)
+	var partners: Array = (fight.get("toons", []) as Array).map(func(row: Dictionary) -> int: return int(row.get("id", 0)))
+	var here := get_tree().current_scene
+	var indoors: bool = int(fight.get("building", 0)) != 0 or (here != null and _TRIPS.inside(here.scene_file_path))
+	_menu.set_preview(cogs, choices, partners, indoors)
 
 
 func _choice_for(peer: int) -> Dictionary:

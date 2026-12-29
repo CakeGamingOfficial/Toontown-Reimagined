@@ -316,7 +316,7 @@ static func _award(flags: Array, earned: PackedInt32Array, index: int) -> bool:
 
 
 static func _grant_laff() -> void:
-	var loadout := ToonLoadout.for_selected()
+	var loadout := ToonLoadout.in_play()
 	if loadout == null or loadout.max_hp >= _MAX_HP:
 		return
 	var maximum := mini(loadout.max_hp + 1, _MAX_HP)

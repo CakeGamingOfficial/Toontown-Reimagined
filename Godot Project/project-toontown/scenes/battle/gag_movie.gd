@@ -262,6 +262,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _GROUND.WRECK_SECONDS + (5.6 if died else 0.0)
 	if kind == "pet":
 		return pet_seconds(level, true)
+	if kind == "call":
+		return 2.5
 	if kind == "lured":
 		return 1.3
 	if kind == "cog":
@@ -1633,6 +1635,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
 		await _play_pet(lead, actor, still, contact)
+	elif kind == "call":
+		contact.call()
+		await _run(2.5, still, func(elapsed: float) -> void:
+			if actor != null:
+				actor.pose_action("wave", elapsed)
+		)
+		if actor != null:
+			actor.end_action("wave")
 	elif kind == "run":
 		await _run_out(actor, still)
 		if still.call():
@@ -3086,7 +3096,7 @@ func _trap(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 	)
 	# A second trap in the same round collides. The throw still plays, then the dust cloud replaces the prop.
 	var poof: Array[Node3D] = []
-	if _trap_vanished(marks):
+	if railroad and _trap_vanished(marks):
 		poof = props
 	elif railroad and not props.is_empty():
 		var planted := props[0]
@@ -5663,7 +5673,7 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	_aim_close_name = "group_low"
 	_aim_open_on = "battle"
 	_aim_close_on = "battle"
-	if kind == "pet":
+	if kind == "pet" or kind == "call":
 		_aim_open = _PET_IN
 		_aim_open_name = "toon_group"
 		_aim_close_name = "toon_group"

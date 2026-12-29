@@ -9,6 +9,7 @@ extends Control
 ## at the second. The leaked CogPageManagerAI.toonKilledCogs is a stub, so the unlock
 ## follows those gallery tiers. A click counts the street the toon is standing on.
 ## A summons mark sits on a cog you have already met when you hold a summons for it.
+## Under its eight cogs, each department has a row for its mini-bosses and the big boss they work for.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SAVE := "user://cog_gallery.json"
@@ -18,6 +19,7 @@ const _RULES := preload("res://scenes/cogs/cog_rules.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
+const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s", "p"]
 const _DEPT_NAMES: PackedStringArray = ["Bossbots", "Lawbots", "Cashbots", "Sellbots", "Protobots"]
 const _DEPT_ONE: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
@@ -50,6 +52,72 @@ const _NAMES: PackedStringArray = [
 ]
 const _QUOTA_0: PackedInt32Array = [30, 25, 20, 15, 10, 5, 2, 1]
 const _QUOTA_1: PackedInt32Array = [45, 40, 35, 30, 25, 20, 15, 10]
+## Saved beside the counts: the departments whose Laff point was given.
+const _LAFF_KEY := "laff_given"
+
+## Every boss, the big one of each department first. "id" is its count in the save file, and never the code of a Cog. "levels"
+## is from the lowest one Toon can meet to the highest four can, as the boards in cog_hq roll
+## them. "codes" are the Cogs it can be, and the first one poses for the picture. A big boss
+## has a "model" of its own and no levels, and "code" is its room's name in dept_boss.gd.
+## Cogs with the same job in different places share one entry, and "places" lists them all.
+const _BOSSES: Array[Dictionary] = [
+	{
+		"id": "boss_ceo", "dept": "c", "name": "The C.E.O.", "full": "Chief Executive Officer", "place": "Bossbot HQ", "code": "ceo",
+		"model": "bossbot_ceo_body", "about": "Serve his Cogs their dinner, then stop him with seltzer and golf balls.", "tip": "He leaves behind Pink Slips.",
+	},
+	{
+		"id": "boss_cj", "dept": "l", "name": "Chief Justice", "full": "Chief Justice", "place": "Lawbot HQ", "code": "cj",
+		"model": "lawbot_cj", "about": "Throw evidence at the scales until they tip in the Toons' favor.", "tip": "He leaves behind Cog Summons.",
+	},
+	{
+		"id": "boss_cfo", "dept": "m", "name": "The C.F.O.", "full": "Chief Financial Officer", "place": "Cashbot HQ", "code": "cfo",
+		"model": "cashbot_boss", "about": "Pick up safes and stunned Goons with the cranes, and drop them on him.", "tip": "He leaves behind a Unite.",
+	},
+	{
+		"id": "boss_vp", "dept": "s", "name": "The V.P.", "full": "Senior V.P.", "place": "Sellbot HQ", "code": "vp",
+		"model": "sellbot_vp", "about": "Get pies from the caged Toon, stun him, and push him off the roof.", "tip": "The rescued Toon gives you an SOS card.",
+	},
+	{
+		"id": "boss_crd", "dept": "p", "name": "The C.R.D.", "full": "Chief Research Director", "place": "Protobot HQ", "code": "crd",
+		"model": "protobot_crd", "about": "Break the machines, then throw paint that matches the color of the shield.", "tip": "You take home a Prototype.",
+	},
+	{
+		"id": "boss_president", "dept": "c", "name": "Club President", "place": "Cog Golf Courses", "outfit": _OUTFITS.PRESIDENT,
+		"codes": ["tbc"], "levels": Vector2i(8, 12), "move": "Mulligan",
+		"about": "Once a battle, he brings back the first Cog you beat with half its health.", "tip": "Lure him and he can't swing.",
+	},
+	{
+		"id": "boss_clerk", "dept": "l", "name": "Office Clerk", "place": "D.A. Offices", "outfit": _OUTFITS.CLERK,
+		"codes": ["bw", "le"], "levels": Vector2i(8, 12), "move": "Denied!",
+		"about": "He stamps one Gag track each round, and nobody can use it in the next one.", "tip": "Lure him and he misses his stamp.",
+	},
+	{
+		"id": "boss_supervisor", "dept": "m", "name": "Mint Supervisor", "place": "Cashbot Mints", "outfit": _OUTFITS.SUPERVISOR,
+		"codes": ["mb", "nc", "ls", "rb"], "levels": Vector2i(7, 12), "move": "Coin Shield",
+		"about": "Coins soak up your hits. After two rounds, any left over heal all of his Cogs.", "tip": "Knock out the coins before he spends them.",
+	},
+	{
+		"id": "boss_foreman", "dept": "s", "name": "Factory Foreman", "place": "Sellbot Factories", "outfit": _OUTFITS.FOREMAN,
+		"codes": ["mh", "ms", "tf", "m"], "levels": Vector2i(6, 10), "move": "Overtime!",
+		"about": "Each round he picks one of his Cogs to hit half as hard again.", "tip": "Lure or beat the Cog with the clock.",
+	},
+	{
+		"id": "boss_groundbreaker", "dept": "s", "name": "The Groundbreaker", "place": "Oak Street", "outfit": _OUTFITS.GROUNDBREAKER,
+		"codes": ["gh"], "levels": Vector2i(7, 7), "move": "Dig In!",
+		"about": "In his trench he takes half damage. At half health he calls in a wrecking ball.", "tip": "Squirt washes him out.",
+	},
+	{
+		"id": "boss_warden", "dept": "p", "name": "Lab Warden", "place": "Protobot Labs", "outfit": _OUTFITS.WARDEN,
+		"places": ["Concept Lab, Blueprint Hall", "and Prototype Works"],
+		"codes": ["tk", "rd", "te"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
+	},
+	{
+		"id": "boss_mastermind", "dept": "p", "name": "The Mastermind", "place": "Test Chamber", "outfit": _OUTFITS.WARDEN,
+		"codes": ["mt"], "levels": Vector2i(12, 15), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
+	},
+]
+const _UPGRADE := "Draws up plans for a regular Cog. Two rounds later, it turns into a v2.0."
+const _UPGRADE_TIP := "Lure or beat that Cog to stop it."
 
 # The page opens on the tab it was left on.
 static var _tab := _ALL
@@ -67,6 +135,11 @@ var _summon := _FORM.Push.new("Summon", _FORM.RED)
 var _defeats: Dictionary = {}
 var _heads: Dictionary = {}
 var _waiting: Array[int] = []
+var _boss_cards: Array[BossCard] = []
+## Which of _BOSSES the facts are about on each tab, or -1 for a regular cog.
+var _boss_chosen: Array[int] = [-1, -1, -1, -1, -1]
+var _boss_title := Control.new()
+var _boss_waiting: Array[int] = []
 var _summon_dialog: Control
 var _summon_index := -1
 var _radar_on: Array[bool] = [false, false, false, false, false]
@@ -84,6 +157,17 @@ static func _star(on: CanvasItem, hub: Vector2, by: float, tint: Color) -> void:
 	on.draw_colored_polygon(points, tint)
 	points.append(points[0])
 	on.draw_polyline(points, _FORM.INK, maxf(by * 0.16, 1.0), true)
+
+
+## A picture cut to a circle, so the shoulders end at the rim.
+static func _round(on: CanvasItem, picture: Texture2D, hub: Vector2, by: float, tint: Color) -> void:
+	var points := PackedVector2Array()
+	var spots := PackedVector2Array()
+	for step: int in 48:
+		var way := Vector2.UP.rotated(float(step) * TAU / 48.0)
+		points.append(hub + way * by)
+		spots.append(Vector2(0.5, 0.5) + way * 0.5)
+	on.draw_colored_polygon(points, tint, spots, picture)
 
 
 ## 0 before the first quota, 1 after it, and 2 after the second.
@@ -160,6 +244,50 @@ class CogCard extends _FORM.Press:
 		_ART.write(self, words, Vector2(middle, size.y * 0.89), letters, room, ink, Color.TRANSPARENT, 0, 0.5, face)
 
 
+## One boss or mini-boss. Its name is always there, but its picture stays dark until it is beaten.
+class BossCard extends _FORM.Press:
+	var boss := 0
+	var count := 0
+	var head: Texture2D
+	var chosen := false
+
+	func _draw() -> void:
+		if size.y < 8.0:
+			return
+		var about := _BOSSES[boss]
+		var seen := count > 0
+		var edge := tint if seen else tint.lerp(_FORM.GREY, 0.6)
+		var area := Rect2(1.5, 1.5, size.x - 3.0, size.y - 4.5)
+		var bend := minf(size.y * 0.14, 12.0)
+		_ART.blob(self, Rect2(area.position + Vector2(0.0, 2.5), area.size), bend, edge.darkened(0.5), edge.darkened(0.5))
+		var low := edge.lightened(0.25 if seen else 0.55)
+		_ART.shape(self, area, bend, low.lightened(0.6), _FORM.YELLOW.lightened(0.5) if lit() else low, _ART.GOLD.darkened(0.15) if seen else edge.darkened(0.4), 2.4)
+		if chosen:
+			_ART.shape(self, area.grow(-2.0), bend, Color.TRANSPARENT, Color.TRANSPARENT, _FORM.YELLOW, 3.0)
+		var face := ToonGui.suit_font()
+		var beaten := CogGallery._beaten(count)
+		# With several in a row there is no room for words beside the picture.
+		var wide := size.x > size.y * 2.5
+		var side := size.y * (0.8 if wide else 0.54)
+		var hub := Vector2(area.position.x + side * 0.62, size.y * 0.49) if wide else size * Vector2(0.5, 0.49)
+		_ART.medal(self, hub, side * 0.5, edge, null, 0.1)
+		if head != null:
+			CogGallery._round(self, head, hub, side * 0.41, Color.WHITE if seen else Color(0.0, 0.0, 0.0, 0.62))
+		if wide:
+			var left := area.position.x + side * 1.2
+			var room := area.end.x - left - 8.0
+			_ART.write(self, String(about["name"]), Vector2(left, size.y * 0.27), int(px * 1.15), room, _FORM.INK, Color.TRANSPARENT, 0, 0.0, face)
+			_ART.fit(self, String(about["place"]), Vector2(left, size.y * 0.51), px, room, _FORM.INK, 0.0)
+			_ART.fit(self, beaten, Vector2(left, size.y * 0.73), px, room, _FORM.GREEN.darkened(0.45) if seen else Color(_FORM.INK, 0.65), 0.0)
+			return
+		var narrow := area.size.x - 8.0
+		_ART.write(self, String(about["name"]), Vector2(size.x * 0.5, size.y * 0.14), int(px * 0.88), narrow, _FORM.INK, Color.TRANSPARENT, 0, 0.5, face)
+		var place := String(about["place"])
+		var letters := int(px * 0.88)
+		var across := ToonGui.font().get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+		_ART.write(self, place, Vector2(size.x * 0.5, size.y * 0.85), int(letters * minf(narrow / maxf(across, 1.0), 1.0)), narrow, _FORM.INK)
+
+
 ## What the toon knows about the chosen cog.
 class Facts extends Control:
 	var index := 0
@@ -168,14 +296,76 @@ class Facts extends Control:
 	var tint := _ALL_TINT
 	var px := 14
 	var foot := 0.0
+	## Which of _BOSSES this is about, or -1 for a regular cog.
+	var boss := -1
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## Draws each of these paragraphs, smaller if the card has no room for them.
+	func _tell(parts: Array[Array], y: float, room: float) -> void:
+		var letters := px
+		var rows: Array[Array] = []
+		while true:
+			rows.clear()
+			for part: Array in parts:
+				for line: String in ToonGui.wrap_words(ToonGui.font(), String(part[0]), letters, room).split("\n"):
+					rows.append([line, part[1]])
+			if letters <= 7 or y + float(rows.size()) * letters * 1.3 < size.y - 8.0:
+				break
+			letters -= 1
+		for row: Array in rows:
+			_ART.fit(self, String(row[0]), Vector2(size.x * 0.5, y), letters, room, row[1])
+			y += letters * 1.3
+
+	func _draw_boss() -> void:
+		var about := _BOSSES[boss]
+		var middle := size.x * 0.5
+		var room := size.x - 26.0
+		var by := size.y * 0.15
+		var seen := count > 0
+		_ART.medal(self, Vector2(middle, by + 12.0), by, tint, null, 0.1)
+		if head != null:
+			CogGallery._round(self, head, Vector2(middle, by + 11.0), by * 0.81, Color.WHITE if seen else Color(0.0, 0.0, 0.0, 0.62))
+		var y := by * 2.0 + 12.0 + px * 1.1
+		var big := about.has("model")
+		_ART.fit(self, String(about.get("full", about["name"])), Vector2(middle, y), int(px * 1.35), room, _FORM.INK)
+		y += px * 1.35
+		_ART.fit(self, "%s %s" % [_DEPT_ONE[_DEPTS.find(String(about["dept"]))], "Boss" if big else "Mini-Boss"], Vector2(middle, y), px, room, tint.darkened(0.45))
+		y += px * 1.3
+		var places: Array = about.get("places", ["Found at: %s" % String(about["place"])])
+		for line: String in places:
+			_ART.fit(self, line, Vector2(middle, y), px, room, _FORM.INK)
+			y += px * 1.3
+		var levels: Vector2i = about.get("levels", Vector2i.ZERO)
+		var one := levels.x == levels.y
+		if not big:
+			_ART.fit(self, "Level %d" % levels.x if one else "Levels %d to %d" % [levels.x, levels.y], Vector2(middle, y), px, room, _FORM.INK)
+			y += px * 1.3
+		if seen and not big:
+			var least := Cog.hp_for_level(levels.x)
+			_ART.fit(self, "%d health" % least if one else "%d to %d health" % [least, Cog.hp_for_level(levels.y)], Vector2(middle, y), px, room, _FORM.INK)
+			y += px * 1.3
+		_ART.fit(self, CogGallery._beaten(count), Vector2(middle, y), px, room, _FORM.GREEN.darkened(0.45) if seen else Color(_FORM.INK, 0.65))
+		y += px * 1.7
+		draw_line(Vector2(12.0, y - px * 0.75), Vector2(size.x - 14.0, y - px * 0.75), Color(tint, 0.6), 2.0, true)
+		y += px * 0.3
+		if not seen:
+			_tell([["Beat this boss once to learn how the battle goes and what you win." if big else "Beat this mini-boss once to learn its special move.", _FORM.INK]], y, room)
+			return
+		_tell([
+			["The Battle" if big else "Special Move: %s" % String(about["move"]), tint.darkened(0.45)],
+			[about["about"], _FORM.INK],
+			[about["tip"], _FORM.GREEN.darkened(0.45)],
+		], y, room)
 
 	func _draw() -> void:
 		if size.y < 8.0:
 			return
 		_ART.card(self, Rect2(Vector2.ZERO, size - Vector2(3.0, 5.0)), 14.0, tint, 4.0)
+		if boss >= 0:
+			_draw_boss()
+			return
 		var middle := size.x * 0.5
 		var room := size.x - 22.0
 		var by := size.y * 0.15
@@ -234,6 +424,9 @@ class Facts extends Control:
 class Foot extends Control:
 	var words := ""
 	var note := ""
+	## The Laff point for finishing, on the right.
+	var prize := ""
+	var won := false
 	var full := 0.0
 	var tint := _ALL_TINT
 	var px := 14
@@ -244,24 +437,104 @@ class Foot extends Control:
 	func _draw() -> void:
 		if size.y < 8.0:
 			return
-		_ART.fit(self, words, Vector2(4.0, size.y * 0.24), px, size.x - 8.0, _FORM.INK, 0.0)
+		_ART.fit(self, words, Vector2(4.0, size.y * 0.24), px, size.x * 0.52, _FORM.INK, 0.0)
+		_ART.fit(self, prize, Vector2(size.x - 6.0, size.y * 0.24), px, size.x * 0.44, _FORM.GREEN.darkened(0.45) if won else _FORM.RED.darkened(0.25), 1.0)
 		_ART.bar(self, Rect2(6.0, size.y * 0.49, size.x - 12.0, size.y * 0.13), full, 0.0, tint)
 		_ART.fit(self, note, Vector2(4.0, size.y * 0.84), int(px * 0.92), size.x - 8.0, Color(_FORM.INK, 0.8), 0.0)
 
 
 static func note(cog: String) -> void:
-	var code := _resolve(cog)
-	if code.is_empty():
-		return
+	_add_one(_resolve(cog))
+
+
+## Counts a beaten mini-boss, from the outfit it wears and the Cog under it. The regular Cog
+## it is made from is counted by `note` as always.
+static func note_mini_boss(outfit: String, code: String) -> void:
+	for about: Dictionary in _BOSSES:
+		if String(about.get("outfit", "")) == outfit and (about.get("codes", []) as Array).has(code):
+			_add_one(String(about["id"]))
+			return
+
+
+## Counts a beaten big boss: vp, cfo, cj, ceo or crd.
+static func note_boss(kind: String) -> void:
+	for about: Dictionary in _BOSSES:
+		if String(about.get("code", "")) == kind:
+			_add_one(String(about["id"]))
+			return
+
+
+## For ~max: every Cog, mini-boss and boss is met. Anything beaten already keeps its count.
+static func discover_all(slot: int = ToonRoster.selected_index()) -> void:
+	var ids := Array(_CODES)
+	for about: Dictionary in _BOSSES:
+		ids.append(String(about["id"]))
+	_raise(ids, 0, slot)
+
+
+static func _beaten(count: int) -> String:
+	if count < 1:
+		return "Not beaten yet"
+	return "Beaten once" if count == 1 else "Beaten %d times" % count
+
+
+static func _add_one(code: String) -> void:
+	if not code.is_empty():
+		_raise([code], 1, ToonRoster.selected_index())
+		_pay_laff()
+
+
+## True when all eight regular Cogs of a department have both stars. The big boss and the
+## mini-bosses do not matter.
+static func _finished(dept: int, counts: Dictionary) -> bool:
+	for index: int in range(dept * 8, dept * 8 + 8):
+		if _tier(index, int(counts.get(_CODES[index], 0))) < 2:
+			return false
+	return true
+
+
+## The departments that already gave their Laff point.
+static func _paid(counts: Dictionary) -> Array:
+	return counts.get(_LAFF_KEY, [])
+
+
+## Finishing a department is worth one Laff point, once.
+static func _pay_laff() -> void:
 	var slot := ToonRoster.selected_index()
+	var counts := _counts()
+	for dept: int in _DEPTS.size():
+		if _paid(counts).has(_DEPTS[dept]) or not _finished(dept, counts):
+			continue
+		var paid := _paid(counts).duplicate()
+		paid.append(_DEPTS[dept])
+		counts[_LAFF_KEY] = paid
+		_keep(slot, counts)
+		var loadout := ToonLoadout.in_play()
+		var words := "You finished the %s in your Cog Gallery!" % _DEPT_NAMES[dept]
+		if loadout.max_hp < ToonLoadout.MAX_LAFF:
+			_REWARDS.give_laff(loadout, 1, 1)
+			words += " You earned a Laff point."
+		var tree := Engine.get_main_loop() as SceneTree
+		var chat := tree.root.find_child("SpeedChat", true, false)
+		if chat != null:
+			chat.call("alert", words)
+
+
+## Adds `more` to the count of each of these, and leaves none of them under 1.
+static func _raise(ids: Array, more: int, slot: int) -> void:
+	var counts := _counts(slot)
+	for id: String in ids:
+		counts[id] = maxi(int(counts.get(id, 0)) + more, 1)
+	_keep(slot, counts)
+
+
+static func _keep(slot: int, counts: Dictionary) -> void:
 	if slot < 0 or slot >= ToonRoster.SLOT_COUNT:
 		return
 	var root := _read_file()
 	var slots: Array = root.get("slots", [])
 	while slots.size() < ToonRoster.SLOT_COUNT:
 		slots.append({})
-	var counts: Dictionary = slots[slot] if typeof(slots[slot]) == TYPE_DICTIONARY else {}
-	counts[code] = int(counts.get(code, 0)) + 1
 	slots[slot] = counts
 	root["slots"] = slots
 	_SAFE.write(_SAVE, JSON.stringify(root))
@@ -293,6 +566,16 @@ func _init() -> void:
 		card.pressed.connect(_choose.bind(index))
 		add_child(card)
 		_cards.append(card)
+	_boss_title.mouse_filter = MOUSE_FILTER_IGNORE
+	_boss_title.draw.connect(_draw_boss_title)
+	add_child(_boss_title)
+	for at in _BOSSES.size():
+		var card := BossCard.new()
+		card.boss = at
+		card.recolor(_tint_of(_boss_dept(at)))
+		card.pressed.connect(_choose_boss.bind(at))
+		add_child(card)
+		_boss_cards.append(card)
 	add_child(_facts)
 	add_child(_foot)
 	_radar.pressed.connect(func() -> void: _toggle_radar(_tab))
@@ -300,6 +583,10 @@ func _init() -> void:
 	_summon.tooltip_text = "Use a Cog Summons on this Cog."
 	_summon.pressed.connect(func() -> void: _open_summon(_chosen[_tab]))
 	add_child(_summon)
+
+
+static func _boss_dept(at: int) -> int:
+	return _DEPTS.find(String(_BOSSES[at]["dept"]))
 
 
 static func _tint_of(dept: int) -> Color:
@@ -336,6 +623,9 @@ func _place() -> void:
 	_foot.tint = _FORM.GREEN if _tab == _ALL else tint
 	_facts.visible = _tab != _ALL
 	_radar.visible = _tab != _ALL
+	_boss_title.visible = _tab != _ALL
+	for card: BossCard in _boss_cards:
+		card.visible = _tab != _ALL and _boss_dept(card.boss) == _tab
 	if _tab == _ALL:
 		var cell := Vector2(room.size.x / 8.0, (room.size.y - foot_h) / 5.0)
 		for index in _cards.size():
@@ -343,12 +633,23 @@ func _place() -> void:
 			_seat(index, Rect2(room.position + spot * cell, cell - Vector2(4.0, 4.0)), false)
 	else:
 		var left := room.size.x * 0.665
-		var cell := Vector2(left / 4.0, (room.size.y - foot_h) / 2.0)
+		var title_h := _px * 1.7
+		var tall := room.size.y - foot_h - title_h
+		var cell := Vector2(left / 4.0, tall * 0.365)
 		for index in _cards.size():
 			_cards[index].visible = int(index / 8.0) == _tab
 			if _cards[index].visible:
 				var spot := Vector2(float(index % 4), floorf((index % 8) / 4.0))
 				_seat(index, Rect2(room.position + spot * cell, cell - Vector2(6.0, 6.0)), true)
+		_boss_title.position = room.position + Vector2(0.0, cell.y * 2.0)
+		_boss_title.size = Vector2(left - 6.0, title_h)
+		_boss_title.queue_redraw()
+		var row := _boss_cards.filter(func(card: BossCard) -> bool: return card.visible)
+		# The big boss is first in the list and stands at the right end.
+		row.push_back(row.pop_front())
+		var each := Vector2(left / float(row.size()), tall * 0.27)
+		for at in row.size():
+			(row[at] as BossCard).put(Rect2(_boss_title.position + Vector2(each.x * float(at), title_h), each - Vector2(6.0, 4.0)), _px)
 		var button_h := _page.y * 0.07
 		_facts.position = room.position + Vector2(left + 2.0, 0.0)
 		_facts.size = Vector2(room.size.x - left - 2.0, room.size.y)
@@ -374,6 +675,32 @@ func _draw_back() -> void:
 	_ART.shape(_back, area.grow(-6.0), 10.0, Color.WHITE, _ART.PAPER.lerp(tint, 0.1))
 
 
+## "Boss" over the last card, and "Mini-Bosses" over the rest.
+func _draw_boss_title() -> void:
+	var tint := _tint_of(_tab)
+	var many := _boss_cards.filter(func(card: BossCard) -> bool: return card.visible).size()
+	var each := (_boss_title.size.x + 6.0) / float(many)
+	var split := each * float(many - 1)
+	_draw_heading("Mini-Boss" if many == 2 else "Mini-Bosses", 0.0, split - 6.0, tint)
+	_draw_heading("Boss", split, _boss_title.size.x, tint)
+
+
+func _draw_heading(words: String, from: float, to: float, tint: Color) -> void:
+	var middle := Vector2((from + to) * 0.5, _boss_title.size.y * 0.5)
+	var letters := int(_px * 1.15)
+	var half := ToonGui.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x * 0.5 + _px * 0.6
+	for end: float in [from + 4.0, to - 4.0]:
+		var start := middle.x + half * signf(end - middle.x)
+		if absf(end - middle.x) > half:
+			_boss_title.draw_line(Vector2(start, middle.y), Vector2(end, middle.y), Color(tint, 0.7), 2.0, true)
+	_ART.fit(_boss_title, words, middle, letters, to - from, tint.darkened(0.45))
+
+
+func _choose_boss(at: int) -> void:
+	_boss_chosen[_tab] = at
+	_show()
+
+
 func _open_tab(dept: int) -> void:
 	if _tab == dept:
 		return
@@ -385,6 +712,7 @@ func _open_tab(dept: int) -> void:
 func _choose(index: int) -> void:
 	var dept := int(index / 8.0)
 	_chosen[dept] = index
+	_boss_chosen[dept] = -1
 	if _tab != dept:
 		_open_tab(dept)
 	else:
@@ -393,6 +721,8 @@ func _choose(index: int) -> void:
 
 func refresh() -> void:
 	_cancel_radar()
+	# For a Toon who finished a department before it was worth a Laff point.
+	_pay_laff()
 	_apply_counts()
 
 
@@ -407,7 +737,10 @@ func _notification(what: int) -> void:
 
 func _process(_delta: float) -> void:
 	# One head a frame, so opening the page does not stop the game.
-	if _waiting.is_empty() or not is_visible_in_tree():
+	if not is_visible_in_tree():
+		return
+	if _waiting.is_empty():
+		_pose_next_boss()
 		return
 	var index: int = _waiting.pop_front()
 	_cards[index].head = _mount_head(index)
@@ -422,6 +755,11 @@ func _apply_counts() -> void:
 		_cog_ready[dept] = _stars(dept, 1) == 8
 		_bldg_ready[dept] = _stars(dept, 2) == 8
 	_waiting.clear()
+	_boss_waiting.clear()
+	for card: BossCard in _boss_cards:
+		card.count = int(_defeats.get(String(_BOSSES[card.boss]["id"]), 0))
+		if card.head == null:
+			_boss_waiting.append(card.boss)
 	for index in _CODES.size():
 		var card := _cards[index]
 		card.count = int(_defeats.get(_CODES[index], 0))
@@ -461,13 +799,22 @@ func _met(dept: int) -> int:
 ## Puts the newest numbers on the tab that is open.
 func _show() -> void:
 	for index in _cards.size():
-		_cards[index].chosen = _tab != _ALL and _chosen[_tab] == index
+		_cards[index].chosen = _tab != _ALL and _boss_chosen[_tab] < 0 and _chosen[_tab] == index
 		_cards[index].tooltip_text = _NAMES[index] if _tab == _ALL and _cards[index].count > 0 else ""
 		_cards[index].queue_redraw()
+	for card: BossCard in _boss_cards:
+		card.chosen = _tab != _ALL and _boss_chosen[_tab] == card.boss
+		card.queue_redraw()
 	var many := _CODES.size() if _tab == _ALL else 8
 	var stars := _stars(_tab, 1) + _stars(_tab, 2)
 	_foot.words = "Met %d of %d      Stars %d of %d" % [_met(_tab), many, stars, many * 2]
 	_foot.full = float(_met(_tab) + stars) / float(many * 3)
+	var given := _paid(_defeats).size()
+	_foot.won = given == _DEPTS.size() if _tab == _ALL else _paid(_defeats).has(_DEPTS[_tab])
+	if _tab == _ALL:
+		_foot.prize = "Laff points %d of %d" % [given, _DEPTS.size()]
+	else:
+		_foot.prize = "Laff point earned!" if _foot.won else "All 16 stars: +1 Laff"
 	if _tab == _ALL:
 		var beaten := 0
 		for code in _CODES:
@@ -480,7 +827,12 @@ func _show() -> void:
 		_facts.count = card.count
 		_facts.head = card.head
 		_facts.tint = _tint_of(_tab)
-		_summon.visible = card.held
+		_facts.boss = _boss_chosen[_tab]
+		if _facts.boss >= 0:
+			_facts.count = _boss_cards[_facts.boss].count
+			_facts.head = _boss_cards[_facts.boss].head
+		# Nobody can summon a mini-boss.
+		_summon.visible = card.held and _facts.boss < 0
 		_facts.foot = _summon.size.y + 10.0 if card.held else 0.0
 		_facts.queue_redraw()
 		_foot.note = _radar_note(_tab)
@@ -774,13 +1126,8 @@ func _buildings(dept: int) -> int:
 	return total
 
 
-## The head is a still picture, so it is only drawn once.
-func _mount_head(index: int) -> Texture2D:
-	if _heads.has(index):
-		return _heads[index]
-	var packed := load("res://assets/cogs/heads/%s.glb" % _CODES[index]) as PackedScene
-	if packed == null:
-		return null
+## An empty, lit room with a camera, for one still picture.
+func _stage() -> Dictionary:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -803,7 +1150,25 @@ func _mount_head(index: int) -> Texture2D:
 	var key := DirectionalLight3D.new()
 	key.light_energy = 1.2
 	key.rotation_degrees = Vector3(-25.0, 180.0, 0.0)
+	key.name = "Key"
 	stage.add_child(key)
+	var camera := Camera3D.new()
+	camera.fov = 28.0
+	camera.current = true
+	camera.position = Vector3(0.0, 0.02, 2.05)
+	stage.add_child(camera)
+	return {"view": port, "stage": stage, "camera": camera}
+
+
+## The head is a still picture, so it is only drawn once.
+func _mount_head(index: int) -> Texture2D:
+	if _heads.has(index):
+		return _heads[index]
+	var packed := load("res://assets/cogs/heads/%s.glb" % _CODES[index]) as PackedScene
+	if packed == null:
+		return null
+	var made := _stage()
+	var stage: Node3D = made["stage"]
 	var actor := packed.instantiate() as Node3D
 	CogCloth.sharpen(actor)
 	stage.add_child(actor)
@@ -812,13 +1177,87 @@ func _mount_head(index: int) -> Texture2D:
 	_copy_head(actor, holder)
 	stage.remove_child(actor)
 	actor.free()
-	var camera := Camera3D.new()
-	camera.fov = 28.0
-	camera.current = true
-	camera.position = Vector3(0.0, 0.02, 2.05)
-	stage.add_child(camera)
-	_heads[index] = port.get_texture()
+	_heads[index] = (made["view"] as SubViewport).get_texture()
 	return _heads[index]
+
+
+## Takes the picture of the next boss on the open tab, one a frame.
+func _pose_next_boss() -> void:
+	for at: int in _boss_waiting:
+		if _boss_dept(at) != _tab:
+			continue
+		_boss_waiting.erase(at)
+		_boss_cards[at].head = _mount_boss(at)
+		_show()
+		return
+
+
+## The head and shoulders of a boss, in what it wears to a battle.
+func _mount_boss(at: int) -> Texture2D:
+	var about := _BOSSES[at]
+	var made := _stage()
+	var stage: Node3D = made["stage"]
+	var face: Node3D = null
+	if about.has("model"):
+		var packed := load("res://assets/cogs/bosses/%s.glb" % String(about["model"])) as PackedScene
+		if packed == null:
+			return null
+		var boss := packed.instantiate() as Node3D
+		CogCloth.sharpen(boss)
+		stage.add_child(boss)
+		if String(about["code"]) != "crd":
+			# The original bosses are saved lying down, with their heads along +Z.
+			boss.rotation.x = -PI * 0.5
+		face = boss.find_child("bossCog-head", true, false) as Node3D
+		if face == null:
+			face = boss.find_child("Head", true, false) as Node3D
+	else:
+		var row := _boss_row(about)
+		if row.is_empty():
+			return null
+		var cog := StreetCog.new()
+		stage.add_child(cog)
+		cog.present(row, {})
+		cog.set_process(false)
+		face = cog.find_child("joint_head", true, false) as Node3D
+	if face == null:
+		return null
+	var whole := AABB()
+	for node: Node in face.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.is_visible_in_tree() and mesh.mesh != null:
+			var box := mesh.global_transform * mesh.get_aabb()
+			whole = box if whole.size == Vector3.ZERO else whole.merge(box)
+	var tall := maxf(whole.size.x, whole.size.y) * 1.45
+	var middle := whole.get_center() - Vector3(0.0, tall * 0.13, 0.0)
+	var camera: Camera3D = made["camera"]
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = tall
+	camera.far = 200.0
+	# Everyone but the C.R.D. faces away from +Z.
+	var way := 60.0 if String(about.get("code", "")) == "crd" else -60.0
+	camera.position = middle + Vector3(0.0, 0.0, way)
+	camera.rotation.y = 0.0 if way > 0.0 else PI
+	if way < 0.0:
+		# The light comes from behind the camera.
+		(stage.get_node("Key") as Node3D).rotation_degrees.y = 180.0
+	else:
+		(stage.get_node("Key") as Node3D).rotation_degrees.y = 0.0
+	return (made["view"] as SubViewport).get_texture()
+
+
+## The regular Cog a mini-boss is made from, dressed for the part.
+func _boss_row(about: Dictionary) -> Dictionary:
+	var code := String((about["codes"] as Array)[0])
+	# The Mastermind is in no Cog list, but it has the tall body.
+	var row := {"code": code, "body": "a", "height": 8.95, "head_tall": 2.4}
+	for item: Dictionary in CogCatalog.cog_rows():
+		if String(item.get("code", "")) == code:
+			row = item.duplicate()
+	row["name"] = String(about["name"])
+	row["dept"] = String(about["dept"])
+	row["outfit"] = String(about["outfit"])
+	return row
 
 
 func _copy_head(actor: Node3D, holder: Node3D) -> void:
@@ -857,8 +1296,7 @@ func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	return xform
 
 
-static func _counts() -> Dictionary:
-	var slot := ToonRoster.selected_index()
+static func _counts(slot: int = ToonRoster.selected_index()) -> Dictionary:
 	if slot < 0:
 		return {}
 	var slots: Array = _read_file().get("slots", [])
