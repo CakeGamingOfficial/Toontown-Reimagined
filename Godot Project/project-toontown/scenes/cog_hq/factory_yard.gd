@@ -63,16 +63,16 @@ static func add_sign(geom: Node3D, car: Node3D, door: Node3D, title: String) -> 
 	if frame == null:
 		return
 	var box := _bounds(frame, at)
-	var sign := Node3D.new()
-	sign.name = "FactorySign"
-	geom.add_child(sign)
-	sign.global_transform = Transform3D(at.basis, at * Vector3(box.get_center().x, box.end.y - 2.0, box.end.z + 0.15))
+	var the_sign := Node3D.new()
+	the_sign.name = "FactorySign"
+	geom.add_child(the_sign)
+	the_sign.global_transform = Transform3D(at.basis, at * Vector3(box.get_center().x, box.end.y - 2.0, box.end.z + 0.15))
 	var rim := StandardMaterial3D.new()
 	rim.albedo_color = _BRASS
 	var back := StandardMaterial3D.new()
 	back.albedo_color = Color(0.13, 0.13, 0.16)
-	_plate(sign, Vector3(17.0, 3.4, 0.4), Vector3.ZERO, rim)
-	_plate(sign, Vector3(16.4, 2.8, 0.4), Vector3(0.0, 0.0, 0.1), back)
+	_plate(the_sign, Vector3(17.0, 3.4, 0.4), Vector3.ZERO, rim)
+	_plate(the_sign, Vector3(16.4, 2.8, 0.4), Vector3(0.0, 0.0, 0.1), back)
 	var label := Label3D.new()
 	label.text = title.to_upper()
 	label.font = ToonGui.suit_font()
@@ -85,7 +85,7 @@ static func add_sign(geom: Node3D, car: Node3D, door: Node3D, title: String) -> 
 	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.position.z = 0.34
-	sign.add_child(label)
+	the_sign.add_child(label)
 
 
 ## A car's place with Y up and Z pointing out of the door.

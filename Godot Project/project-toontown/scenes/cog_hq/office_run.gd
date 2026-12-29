@@ -12,6 +12,7 @@ const _NOTICES: PackedInt32Array = [75, 150, 225, 300]
 static var trip := ""
 static var office := 0
 static var layout := 0
+@warning_ignore("shadowed_global_identifier")
 static var floor := 0
 static var reward := 5
 static var serial := 0

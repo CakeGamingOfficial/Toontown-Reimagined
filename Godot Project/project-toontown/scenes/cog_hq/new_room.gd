@@ -75,7 +75,7 @@ func _build() -> void:
 
 
 ## Moves what moves. The Toon may only be hurt or pushed when `free` is true.
-func _run(_delta: float, _toon: CharacterBody3D, _free: bool) -> void:
+func _run(_delta: float, _the_toon: CharacterBody3D, _free: bool) -> void:
 	pass
 
 

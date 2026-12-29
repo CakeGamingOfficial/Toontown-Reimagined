@@ -280,7 +280,7 @@ func _reel() -> void:
 	_play(_queue[_queue_at], false)
 
 
-func _leaving(delta: float) -> void:
+func _leaving(_delta: float) -> void:
 	if _pole != null:
 		var shrink := clampf(_time / 0.5, 0.0, 1.0)
 		_pole.scale = Vector3.ONE * lerpf(1.0, 0.01, shrink)

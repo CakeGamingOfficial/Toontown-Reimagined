@@ -64,9 +64,9 @@ static func _original(mint_id: int, floor_num: int) -> Dictionary:
 	var mint: Variant = (floors as Dictionary).get(str(mint_id), (floors as Dictionary).get("12700", {}))
 	if not (mint is Dictionary):
 		return {}
-	var floor: Variant = (mint as Dictionary).get(str(floor_num), {})
-	if floor is Dictionary:
-		return floor
+	var the_floor: Variant = (mint as Dictionary).get(str(floor_num), {})
+	if the_floor is Dictionary:
+		return the_floor
 	return {}
 
 
@@ -95,12 +95,12 @@ func _ready() -> void:
 	if host == null:
 		return
 	var book := data()
-	var floor := layout()
-	if floor.is_empty():
+	var the_floor := layout()
+	if the_floor.is_empty():
 		return
 	var rooms: Dictionary = book.get("rooms", {})
 	var packed: Dictionary = {}
-	for item in floor.get("pieces", []):
+	for item in the_floor.get("pieces", []):
 		if not (item is Dictionary):
 			continue
 		var piece: Dictionary = item
@@ -132,27 +132,27 @@ func _ready() -> void:
 				_apply(door, frame)
 	for shell in _pieces:
 		shell.set_meta("box", _mesh_box(shell))
-	_products(book, floor, packed)
-	_blocks(floor)
-	var spawn: Array = floor.get("spawn", [0.0, 0.0, 0.0])
+	_products(book, the_floor, packed)
+	_blocks(the_floor)
+	var spawn: Array = the_floor.get("spawn", [0.0, 0.0, 0.0])
 	# The entrance sheet sits at this height. Start a step above it so the
 	# first physics frame lands on the solid floor instead of inside it.
 	set_meta("spawn", _vec(spawn) + Vector3(0.0, 0.2, 0.0))
-	set_meta("spawn_h", float(floor.get("spawn_h", 0.0)))
+	set_meta("spawn_h", float(the_floor.get("spawn_h", 0.0)))
 	_collide(self)
 	var locks := _LOCKS.new()
 	locks.name = "MintLocks"
 	add_child(locks)
-	locks.build(floor, _pieces)
+	locks.build(the_floor, _pieces)
 	# DistributedMint.camEnterRoom starts on the entrance. Even room numbers
 	# show one piece either side, so the first hallway is already up.
 	_show(0)
 
 
-func _products(book: Dictionary, floor: Dictionary, packed: Dictionary) -> void:
+func _products(book: Dictionary, the_floor: Dictionary, packed: Dictionary) -> void:
 	var catalog: Dictionary = book.get("products", {})
 	var mint_key := str(_RIDE.mint_id)
-	for item in floor.get("props", []):
+	for item in the_floor.get("props", []):
 		if not (item is Dictionary):
 			continue
 		var prop: Dictionary = item
@@ -172,11 +172,11 @@ func _products(book: Dictionary, floor: Dictionary, packed: Dictionary) -> void:
 		mesh.set_meta("piece", _piece_at(mesh.global_position))
 
 
-func _blocks(floor: Dictionary) -> void:
+func _blocks(the_floor: Dictionary) -> void:
 	var holder := Node3D.new()
 	holder.name = "MintBlocks"
 	add_child(holder)
-	for item in floor.get("blockers", []):
+	for item in the_floor.get("blockers", []):
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item

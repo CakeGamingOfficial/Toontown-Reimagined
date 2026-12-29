@@ -544,9 +544,9 @@ func _place_block(piece: Dictionary, origin: float) -> void:
 	var kind: Dictionary = kinds.get(piece.get("type", ""), {})
 	var file := String(kind.get("file", "00"))
 	var hpr: Array = kind.get("hpr", [0, 0, 0])
-	var scale: Array = kind.get("scale", [1, 1, 1])
+	var the_scale: Array = kind.get("scale", [1, 1, 1])
 	var pos: Array = piece["pos"]
-	var node := _shaped(_FILES.get(file, _FILES["00"]), origin + float(pos[0]), float(pos[1]), float(pos[2]), float(hpr[0]), float(hpr[1]), float(hpr[2]), float(scale[0]), float(scale[1]), float(scale[2]))
+	var node := _shaped(_FILES.get(file, _FILES["00"]), origin + float(pos[0]), float(pos[1]), float(pos[2]), float(hpr[0]), float(hpr[1]), float(hpr[2]), float(the_scale[0]), float(the_scale[1]), float(the_scale[2]))
 	if node == null:
 		return
 	var solid := _keep_solid(node)

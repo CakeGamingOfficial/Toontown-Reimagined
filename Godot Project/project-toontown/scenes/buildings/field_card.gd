@@ -5,6 +5,7 @@ extends CanvasLayer
 ## CogdoElevatorMovie and CogdoExecutiveSuiteIntro add the riveted panel,
 ## with a dark window for his head and a speech bubble.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _PANEL := "res://assets/buildings/field_office/field_flythru.glb"
 const _BARK := "res://assets/audio/dial/AV_dog_long.mp3"
 const _TITLE_INK := Color(1.0, 0.33, 0.33)
@@ -18,12 +19,12 @@ const _DOG_BOX := Vector2(0.7, 0.4)
 # How wide a line can be inside the bubble.
 const _BUBBLE_ROOM := 1.45
 
-var _board: SubViewportContainer
+var _board: _SharpView
 var _bubble: Control
 var _title: Label
 var _card: ColorRect
 var _line: Label
-var _portrait: SubViewportContainer
+var _portrait: _SharpView
 var _said := ""
 var _framed := false
 
@@ -45,10 +46,9 @@ func _ready() -> void:
 ## the flat picture cannot stand in for it. It is drawn here at one unit to the
 ## screen's one, in the original's scales and places.
 func _build_board() -> void:
-	_board = SubViewportContainer.new()
+	_board = _SharpView.new()
 	_board.name = "Board"
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board.stretch = true
 	add_child(_board)
 	var view := SubViewport.new()
 	view.transparent_bg = true
@@ -81,12 +81,12 @@ func _draw_bubble() -> void:
 	var room := _bubble.size
 	var edge := maxf(room.y * 0.04, 1.5)
 	var left := room.x * 0.075
-	var round := room.y * 0.22
+	var the_round := room.y * 0.22
 	var shape := PackedVector2Array()
-	var corners: Array[Vector2] = [Vector2(room.x - edge - round, edge + round), Vector2(room.x - edge - round, room.y - edge - round), Vector2(left + round, room.y - edge - round), Vector2(left + round, edge + round)]
+	var corners: Array[Vector2] = [Vector2(room.x - edge - the_round, edge + the_round), Vector2(room.x - edge - the_round, room.y - edge - the_round), Vector2(left + the_round, room.y - edge - the_round), Vector2(left + the_round, edge + the_round)]
 	for corner in corners.size():
 		for step in 9:
-			shape.append(corners[corner] + Vector2.from_angle(PI * 0.5 * (float(corner) - 1.0 + float(step) / 8.0)) * round)
+			shape.append(corners[corner] + Vector2.from_angle(PI * 0.5 * (float(corner) - 1.0 + float(step) / 8.0)) * the_round)
 		if corner == 2:
 			shape.append(Vector2(left, room.y * 0.74))
 			shape.append(Vector2(edge, room.y * 0.58))
@@ -100,10 +100,10 @@ func _board_piece(view: SubViewport, model: Node, piece: String, at: Vector3, si
 	var source := model.find_child(piece, true, false) as MeshInstance3D
 	if source == null:
 		return
-	var show := MeshInstance3D.new()
-	show.mesh = source.mesh
+	var the_show := MeshInstance3D.new()
+	the_show.mesh = source.mesh
 	# The model lies in Panda's X and Z.
-	show.transform = Transform3D(Basis.from_scale(size) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at)
+	the_show.transform = Transform3D(Basis.from_scale(size) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at)
 	for surface in source.mesh.get_surface_count():
 		var made := source.get_active_material(surface) as BaseMaterial3D
 		if made == null:
@@ -111,8 +111,8 @@ func _board_piece(view: SubViewport, model: Node, piece: String, at: Vector3, si
 		var skin := made.duplicate() as BaseMaterial3D
 		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
-		show.set_surface_override_material(surface, skin)
-	view.add_child(show)
+		the_show.set_surface_override_material(surface, skin)
+	view.add_child(the_show)
 
 
 func _words() -> Label:
@@ -193,10 +193,9 @@ func _measure(px: int) -> Vector2:
 
 func _build_portrait() -> void:
 	# CogdoMazeGameIntro. The resistance dog wears a Short Change suit, head showing.
-	var box := SubViewportContainer.new()
+	var box := _SharpView.new()
 	box.name = "Resistance"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.stretch = true
 	add_child(box)
 	var view := SubViewport.new()
 	view.msaa_3d = Viewport.MSAA_4X

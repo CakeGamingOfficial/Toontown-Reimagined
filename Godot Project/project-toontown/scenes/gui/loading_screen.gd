@@ -383,18 +383,18 @@ func _load(path: String, started: int) -> PackedScene:
 	while true:
 		var elapsed := float(Time.get_ticks_msec() - started) / 1000.0
 		var loaded := 1.0
-		var ready := ResourceLoader.has_cached(path)
-		if not ready:
+		var the_ready := ResourceLoader.has_cached(path)
+		if not the_ready:
 			var state := ResourceLoader.load_threaded_get_status(path, progress)
 			if state == ResourceLoader.THREAD_LOAD_FAILED or state == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				break
 			if progress.size() > 0:
 				loaded = float(progress[0])
-			ready = state == ResourceLoader.THREAD_LOAD_LOADED
+			the_ready = state == ResourceLoader.THREAD_LOAD_LOADED
 		if elapsed < _HOLD:
 			loaded = minf(loaded, elapsed / _HOLD)
 		_ratio = clampf(loaded, 0.0, 1.0)
-		if ready and elapsed >= _HOLD:
+		if the_ready and elapsed >= _HOLD:
 			break
 		await get_tree().process_frame
 	if ResourceLoader.has_cached(path):

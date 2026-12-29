@@ -27,7 +27,7 @@ class Light:
 	## Where the middle of its walk is, how far it goes each way, and the seconds it takes.
 	var home := Vector3.ZERO
 	var reach := Vector2.ZERO
-	var round := 5.0
+	var the_round := 5.0
 	var late := 0.0
 	var lamp := Vector3.ZERO
 	var pool: MeshInstance3D
@@ -120,11 +120,11 @@ func _build_sign() -> void:
 		_ball(Vector3((index - 6.5) * 3.0, 30.9, far + 0.4), 0.45, plain(Color(1.0, 0.9, 0.5), 1.0))
 
 
-func _add_light(home: Vector3, reach: Vector2, round: float, late: float) -> void:
+func _add_light(home: Vector3, reach: Vector2, the_round: float, late: float) -> void:
 	var light := Light.new()
 	light.home = home
 	light.reach = reach
-	light.round = round
+	light.round = the_round
 	light.late = late
 	var way := 1.0 if _lights.size() % 2 == 0 else -1.0
 	light.lamp = Vector3(way * (_HALF - 3.0), 37.0, home.z)

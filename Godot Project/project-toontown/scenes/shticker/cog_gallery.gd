@@ -599,10 +599,10 @@ func _open_summon(index: int) -> void:
 	_step_summon("", "")
 
 
-func _add_push(host: Control, called: String, words: String, color: Color, call: Callable) -> _FORM.Push:
+func _add_push(host: Control, called: String, words: String, color: Color, the_call: Callable) -> _FORM.Push:
 	var button := _FORM.Push.new(words, color)
 	button.name = called
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	host.add_child(button)
 	return button
 
@@ -882,7 +882,7 @@ static func _resolve(cog: String) -> String:
 		return key
 	var compact := key.replace(" ", "").replace(".", "").replace("-", "").replace("&", "").replace("\n", "")
 	for index in _CODES.size():
-		var name := _NAMES[index].to_lower().replace(" ", "").replace(".", "").replace("-", "").replace("&", "").replace("\n", "")
-		if name == compact:
+		var the_name := _NAMES[index].to_lower().replace(" ", "").replace(".", "").replace("-", "").replace("&", "").replace("\n", "")
+		if the_name == compact:
 			return _CODES[index]
 	return ""

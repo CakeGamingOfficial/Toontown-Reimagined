@@ -1187,16 +1187,16 @@ func say_line(text: String, seconds: float = -1.0) -> void:
 		_line = PanelContainer.new()
 		_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_line.z_index = 15
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(1, 1, 1, 0.98)
-		box.border_color = Color(0.05, 0.05, 0.05)
-		box.set_border_width_all(3)
-		box.set_corner_radius_all(16)
-		box.content_margin_left = 12
-		box.content_margin_right = 16
-		box.content_margin_top = 6
-		box.content_margin_bottom = 6
-		_line.add_theme_stylebox_override("panel", box)
+		var the_box := StyleBoxFlat.new()
+		the_box.bg_color = Color(1, 1, 1, 0.98)
+		the_box.border_color = Color(0.05, 0.05, 0.05)
+		the_box.set_border_width_all(3)
+		the_box.set_corner_radius_all(16)
+		the_box.content_margin_left = 12
+		the_box.content_margin_right = 16
+		the_box.content_margin_top = 6
+		the_box.content_margin_bottom = 6
+		_line.add_theme_stylebox_override("panel", the_box)
 		_line_label = Label.new()
 		_line_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ToonGui.style_label(_line_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
@@ -2850,7 +2850,7 @@ func _try_quest_npc() -> void:
 		shop_offers = _tasks.offers_for(npc_id)
 		if shop_offers.is_empty():
 			if npc_id == 2004 or npc_id == 1007 or npc_id == 3008 or npc_id == 4008 or npc_id == 5007 or npc_id == 9010:
-				await _meet_tailor(npc)
+				_meet_tailor(npc)
 			else:
 				_npc_ready = false
 				_greet_idle(_clerk_actor(npc))
@@ -3397,14 +3397,14 @@ func _show_tunnel_card() -> void:
 	frame.pivot_offset = frame.size * 0.5
 	frame.scale = Vector2(0.1, 0.1)
 	layer.add_child(frame)
-	var sign := TextureRect.new()
-	sign.texture = sign_tex
-	sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sign.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign.size = frame.size * 0.8
-	sign.position = (frame.size - sign.size) * 0.5
-	frame.add_child(sign)
+	var the_sign := TextureRect.new()
+	the_sign.texture = sign_tex
+	the_sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	the_sign.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	the_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	the_sign.size = frame.size * 0.8
+	the_sign.position = (frame.size - the_sign.size) * 0.5
+	frame.add_child(the_sign)
 	var grow := create_tween()
 	grow.tween_property(frame, "scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_LINEAR)
 	await grow.finished
@@ -4008,8 +4008,8 @@ func _enter_hall() -> void:
 	if building != null and door != null:
 		# avatarEnqueueTrack, then the right door, then avatarEnterDoorTrack.
 		_HALL.open(self, door)
-		var facing := _HALL.face_heading(building, door, true)
-		await _hall_stride(_HALL.door_point(building, door, 1.5, -5.0), 0.5, facing)
+		var the_facing := _HALL.face_heading(building, door, true)
+		await _hall_stride(_HALL.door_point(building, door, 1.5, -5.0), 0.5, the_facing)
 		_player.set_locomotion(0.0, false, false, 0.0)
 		if _remotes != null:
 			_remotes.note(_heading, 0.0, false, false, false)
@@ -4027,8 +4027,8 @@ func _leave_hall() -> void:
 	var door := _HALL.find_interior_door(get_parent())
 	if origin != null and door != null:
 		_HALL.open(self, door)
-		var facing := _origin_heading(origin, true)
-		await _hall_stride(_origin_point(origin, 1.5, -5.0), 0.5, facing)
+		var the_facing := _origin_heading(origin, true)
+		await _hall_stride(_origin_point(origin, 1.5, -5.0), 0.5, the_facing)
 		_player.set_locomotion(0.0, false, false, 0.0)
 		if _remotes != null:
 			_remotes.note(_heading, 0.0, false, false, false)
@@ -4085,7 +4085,7 @@ func _hall_step_out(which: String) -> void:
 	var door: Node3D = null
 	var start := Vector3.ZERO
 	var goal := Vector3.ZERO
-	var facing := _heading
+	var the_facing := _heading
 	if which == "in":
 		var origin := _DOORS.find_origin(get_parent())
 		door = _HALL.find_interior_door(get_parent())
@@ -4094,7 +4094,7 @@ func _hall_step_out(which: String) -> void:
 			return
 		start = _origin_point(origin, -1.5, 0.0)
 		goal = _origin_point(origin, -1.5, -6.0)
-		facing = _origin_heading(origin, false)
+		the_facing = _origin_heading(origin, false)
 	else:
 		for _i in 8:
 			await get_tree().physics_frame
@@ -4110,7 +4110,7 @@ func _hall_step_out(which: String) -> void:
 			var landed := _HALL.door_point(building, door, -1.5, -6.0)
 			if door.has_meta("hall_shell"):
 				goal = landed
-				facing = _HALL.face_heading(building, door, false)
+				the_facing = _HALL.face_heading(building, door, false)
 				break
 		if door == null or not door.has_meta("hall_shell"):
 			_fade_in()
@@ -4118,15 +4118,15 @@ func _hall_step_out(which: String) -> void:
 	start.y = _body.global_position.y
 	goal.y = start.y
 	_body.global_position = start
-	_heading = facing
-	_face(_player, facing)
+	_heading = the_facing
+	_face(_player, the_facing)
 	_snap_exit_camera(which)
 	var cover := _blackout()
 	cover.color.a = 1.0
 	_HALL.open_out(self, door)
 	var fade := create_tween()
 	fade.tween_property(cover, "color:a", 0.0, 0.2)
-	await _hall_stride(goal, 0.2, facing)
+	await _hall_stride(goal, 0.2, the_facing)
 	cover.queue_free()
 	_home = goal
 	_home_heading = _heading
@@ -4187,13 +4187,13 @@ func _avatar_axes() -> Basis:
 	return upright.rotated(Vector3.UP, deg_to_rad(_heading))
 
 
-func _hall_stride(goal: Vector3, duration: float, facing: float) -> void:
+func _hall_stride(goal: Vector3, duration: float, the_facing: float) -> void:
 	if _player == null or _body == null:
 		return
 	_through_door = true
 	var start := _body.global_position
-	_heading = facing
-	_face(_player, facing)
+	_heading = the_facing
+	_face(_player, the_facing)
 	_body.velocity = Vector3.ZERO
 	var clock := 0.0
 	while clock < duration:
@@ -4542,10 +4542,10 @@ func _leave_hq(index: int) -> void:
 		goal.y = _body.global_position.y
 		var into := goal - lineup
 		into.y = 0.0
-		var facing := _heading
+		var the_facing := _heading
 		if into.length_squared() > 0.0001:
-			facing = rad_to_deg(atan2(-into.x, -into.z))
-		await _hall_stride(lineup, 0.5, facing)
+			the_facing = rad_to_deg(atan2(-into.x, -into.z))
+		await _hall_stride(lineup, 0.5, the_facing)
 		if _player != null:
 			_player.set_locomotion(0.0, false, false, 0.0)
 		if _remotes != null:
@@ -4723,6 +4723,28 @@ func _enter_building(near: Dictionary = {}) -> void:
 	_BLDG.remember(zone_id, street_path)
 	_BLDG.trip = "in"
 	ToonLoading.change_to(_PLACES.shop_scene())
+
+
+## Through the front door of a mini-boss's building, which is on this same street. go_in
+## asks for the visit, and the screen stays dark until it has started.
+func enter_place(near: Dictionary, go_in: Callable) -> void:
+	_locked = true
+	_TASK_EVENTS.keep_walking()
+	var building: Node3D = near["building"]
+	var door: Node3D = near["door"]
+	var drop: Dictionary = _BLDG.outside_drop(building, door)
+	_BLDG.open(self, door)
+	var frame: Dictionary = _BLDG.enter_frame(building, door)
+	await _line_up_at_frame(frame)
+	await _walk_into_door(_into_door(frame))
+	var there: bool = await go_in.call(_shop_floor(drop["point"]), float(drop["heading"]))
+	if not is_inside_tree():
+		return
+	_BLDG.close(self, door)
+	if not there:
+		visit_friend(_shop_floor(drop["point"]), float(drop["heading"]))
+	_locked = false
+	_lift_blackout()
 
 
 func _leave_building() -> void:
@@ -5295,9 +5317,9 @@ func _glide(delta: float) -> void:
 		return
 	_gliding = true
 	_player.position = _feel.moved_behind()
-	var facing := _shown_heading
-	_face(_player, facing + _feel.faced_behind())
-	_shown_heading = facing
+	var the_facing := _shown_heading
+	_face(_player, the_facing + _feel.faced_behind())
+	_shown_heading = the_facing
 	_player.set_locomotion(_gait_speed, _gait_turning, _gait_jumping, delta)
 
 
@@ -5364,12 +5386,12 @@ func teleport_to_hood(hood: int, remember := true) -> void:
 
 ## Throws the hole, then runs `ready` to say which entrance the toon comes out of.
 ## It waits until the toon has left, so a trip that is refused changes nothing.
-func teleport_by(path: String, hood: int, ready: Callable) -> void:
+func teleport_by(path: String, hood: int, the_ready: Callable) -> void:
 	if _is_sad():
 		return
 	if not await _play_teleport_out():
 		return
-	ready.call()
+	the_ready.call()
 	if _tasks != null:
 		_tasks.note_hood(hood)
 	ToonLoading.change_to(path)
@@ -6083,7 +6105,7 @@ func _aim_quest_camera(delta: float) -> void:
 		_quest_cam_on = true
 	_quest_cam_age += delta
 	var along := clampf(_quest_cam_age, 0.0, 1.0)
-	var ease := 1.0 - pow(1.0 - along, 2.0)
+	var the_ease := 1.0 - pow(1.0 - along, 2.0)
 	var height := _npc_height(_quest_npc)
 	# setupCamera. Choice stands at (5, 9) with HPR (155, -2, 0). Talk uses (-5, 9) and (-150, -2, 0).
 	# Those look back along the officer's forward, so the toon in front of them stays in frame.
@@ -6097,8 +6119,8 @@ func _aim_quest_camera(delta: float) -> void:
 	var dest := _quest_npc.global_position + right * side + forward * 9.0 + Vector3.UP * (height - 0.5)
 	var look_local := Vector3(-0.422361, -0.905756, -0.034899) if _quest_choice else Vector3(0.499695, -0.865498, -0.034899)
 	var focus := dest + right * look_local.x + forward * look_local.y + Vector3.UP * look_local.z
-	var where := _quest_cam_from.lerp(dest, ease)
-	var look_at := _quest_cam_look.lerp(focus, ease)
+	var where := _quest_cam_from.lerp(dest, the_ease)
+	var look_at := _quest_cam_look.lerp(focus, the_ease)
 	_camera.global_position = where
 	if where.distance_squared_to(look_at) > 0.04:
 		_camera.look_at(look_at, Vector3.UP)
@@ -6481,7 +6503,7 @@ func _steer_camera(event: InputEvent) -> void:
 		var right := (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
 		if not left and not right:
 			return
-		var drag := _KEYS.drag(motion.relative)
+		var drag := _KEYS.drag(motion.screen_relative)
 		var yaw := -drag.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
 		_tilt_camera(drag.y * 0.1)

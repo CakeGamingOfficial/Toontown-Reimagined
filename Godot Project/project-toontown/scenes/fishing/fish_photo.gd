@@ -1,4 +1,4 @@
-extends SubViewportContainer
+extends "res://scenes/gui/sharp_view.gd"
 
 ## FishPhoto. The caught fish plays its intro, then loops swim, inside the
 ## cream card FishPanel puts over the dialog. The glb is already framed the
@@ -6,7 +6,6 @@ extends SubViewportContainer
 
 const _CREAM := Color(1.0, 1.0, 0.749, 1.0)
 
-var _view: SubViewport
 var _root: Node3D
 var _meshes: Array[MeshInstance3D] = []
 var _materials: Array = []
@@ -30,7 +29,6 @@ static var _stills := {}
 
 
 func _ready() -> void:
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_view = SubViewport.new()
@@ -96,7 +94,6 @@ func show_genus(genus: int) -> void:
 func still(genus: int) -> Texture2D:
 	if _stills.has(genus):
 		return _stills[genus]
-	stretch = false
 	_view.size = Vector2i(420, 420)
 	_view.transparent_bg = true
 	_world.environment.background_color = Color(0, 0, 0, 0)
@@ -172,6 +169,7 @@ func clear() -> void:
 
 
 func _process(delta: float) -> void:
+	super(delta)
 	if not _playing or _frames.is_empty():
 		return
 	_time += delta
@@ -199,10 +197,10 @@ func _collect(fish: Node3D) -> void:
 		var mesh := mesh_node.mesh
 		var count := 0 if mesh == null else mesh.get_surface_count()
 		for surface in count:
-			var material := mesh_node.get_active_material(surface)
-			if material == null and mesh != null:
-				material = mesh.surface_get_material(surface)
-			materials.append(material)
+			var the_material := mesh_node.get_active_material(surface)
+			if the_material == null and mesh != null:
+				the_material = mesh.surface_get_material(surface)
+			materials.append(the_material)
 		_materials.append(materials)
 
 

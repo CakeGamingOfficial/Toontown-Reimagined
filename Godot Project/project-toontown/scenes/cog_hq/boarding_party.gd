@@ -225,7 +225,7 @@ static func leader_line() -> String:
 
 ## 1 means the toon may board. 0 means a rejection was already shown.
 ## -1 means this call showed it.
-static func gate(toon: Node, file: String, _dest: int, told: bool) -> int:
+static func gate(toon: Node, file: String, _the_dest: int, told: bool) -> int:
 	if toon == null:
 		return 0
 	if waiting_on_leader():

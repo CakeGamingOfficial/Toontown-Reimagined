@@ -13,6 +13,7 @@ const _CREDIT: PackedFloat32Array = [2.0, 2.5, 3.0, 2.75]
 static var trip := ""
 static var course := 0
 static var layout := 0
+@warning_ignore("shadowed_global_identifier")
 static var floor := 0
 static var serial := 0
 

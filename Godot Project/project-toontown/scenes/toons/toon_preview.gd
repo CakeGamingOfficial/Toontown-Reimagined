@@ -17,7 +17,6 @@ func show_style(style: ToonStyle) -> void:
 	var leg_h: float = [0.55, 0.85, 1.15][style.leg_size()]
 	var torso_h: float = [0.5, 0.7, 0.9][style.torso_size()]
 	var torso_w: float = [0.38, 0.46, 0.54][style.torso_size()]
-	var fur := style.painted_color("leg")
 	var arms := style.painted_color("arm")
 	var head := style.painted_color("head")
 	var shirt := ToonStyle.clothes_color(style.top_color)
@@ -88,25 +87,25 @@ func _ear(at: Vector3, long_ear: bool, color: Color) -> void:
 	_capsule(at, Vector3(0.08, 0.28 if long_ear else 0.16, 0.06), color)
 
 
-func _sphere(at: Vector3, scale: Vector3, color: Color) -> void:
+func _sphere(at: Vector3, the_scale: Vector3, color: Color) -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	_add(mesh, at, scale, color)
+	_add(mesh, at, the_scale, color)
 
 
-func _capsule(at: Vector3, scale: Vector3, color: Color) -> void:
+func _capsule(at: Vector3, the_scale: Vector3, color: Color) -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	_add(mesh, at, scale, color)
+	_add(mesh, at, the_scale, color)
 
 
-func _add(mesh: Mesh, at: Vector3, scale: Vector3, color: Color) -> void:
+func _add(mesh: Mesh, at: Vector3, the_scale: Vector3, color: Color) -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position = at
-	instance.scale = scale
+	instance.scale = the_scale
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color

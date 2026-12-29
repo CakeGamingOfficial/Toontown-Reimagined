@@ -3,6 +3,7 @@ extends Node
 ## The street copy of a battle. The server decides the round. This shows the
 ## face-off, the gag each toon picked, and then plays the movie.
 
+const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
 const SUIT_SPEED := 4.8
@@ -13,6 +14,8 @@ const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -85,6 +88,8 @@ var _gags
 var _shown: Dictionary = {}
 ## ~laff while this round is open. The battle's copy wins until the server echo matches.
 var _laff_hold := Vector2i(-1, -1)
+## The laff, the most laff and the round that were saved last.
+var _laff_kept := Vector3i(-1, -1, -1)
 var _laff_seq := -2
 ## Follows the battle for ToonTasks about gags, turns and getting hit.
 var _task_watch := preload("res://scenes/quests/taskline/battle_watch.gd").new()
@@ -920,8 +925,8 @@ func _pending_row(book: Variant, track: int) -> int:
 	return 0
 
 
-func _preview(track: int, level: int, target: int, exp: int) -> void:
-	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, exp, false)
+func _preview(track: int, level: int, target: int, the_exp: int) -> void:
+	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, the_exp, false)
 
 
 func _on_back() -> void:
@@ -1028,7 +1033,9 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_show_gen += 1
 			_movie_seq = -1
 		if state != "reward":
-			_banner.text = ""
+			# Wiping the message on every frame while a gag is picked made it pop in over and over.
+			if state != "input":
+				_banner.text = ""
 			_pose_local("", 0.0)
 		if state == "input":
 			_remember(fight, false)
@@ -1157,7 +1164,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if String(lead.get("kind", "")) == "cog" and String(lead.get("attack", "")) != "":
+		if String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1208,7 +1215,7 @@ func _log_beat(beat: Dictionary) -> void:
 	var words := String(beat.get("text", ""))
 	if words == "" or not _mine(_fight):
 		return
-	var ink := _LOG_COG if String(beat.get("kind", "")) in ["cog", "mulligan", "upgraded", "savings", "denied"] else _LOG_TOON
+	var ink := _LOG_COG if String(beat.get("kind", "")) in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1264,6 +1271,13 @@ func _apply_beat(beat: Dictionary) -> void:
 			_MINI.finish_plans(better)
 			better.call("gain_life")
 			_spark(better.global_position + Vector3.UP * _body_height(better) * 0.6)
+		return
+	if beat.has("dug"):
+		_shown["d:%d" % int(beat.get("cog", 0))] = int(beat["dug"])
+	if String(beat.get("kind", "")) == "dig":
+		return
+	if String(beat.get("kind", "")) == "ball_in":
+		_shown["w:%d" % int(beat.get("cog", 0))] = 1
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1386,6 +1400,9 @@ func _show_number(beat: Dictionary) -> void:
 			color = _MINI.GOLD
 	else:
 		return
+	if hit and bool(beat.get("halved", false)):
+		text += "\nDug In"
+		color = _GROUND.DIRT
 	var surge := String(beat.get("surge", ""))
 	if surge != "":
 		text += "\n" + surge
@@ -1478,7 +1495,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	# A pink slip is not a gag, and it still defeats the cog. Quest credit
 	# is what puts the task line on the victory card.
 	var kind := String(beat.get("kind", ""))
-	if not _mine(fight) or (kind != "gag" and kind != "fire"):
+	if not _mine(fight) or not kind in ["gag", "fire", "wreck"]:
 		return
 	# A v2.0 gets back up. That knockdown is not a defeat. The Skelecog
 	# that stays down is the one QuestManagerAI puts in suitsKilled.
@@ -1842,12 +1859,16 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 		if opening:
 			_shown[cog_key] = int(suit.get("was", suit.get("hp", 0)))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
+			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug_was", 0))
+			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball_was", false)))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade_was", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
 		else:
 			_shown[cog_key] = int(suit.get("hp", 0))
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
+			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug", 0))
+			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball", false)))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
@@ -1867,6 +1888,12 @@ func _push_laff(toon_id: int) -> void:
 	if _laff_hold.x >= 0 and toon_id == ToonNet.peer_id():
 		current = _laff_hold.x
 		maximum = _laff_hold.y
+	# This runs on every frame while a gag is picked. Saving writes the whole Toon to the disk
+	# and sends it to the server, so that happens once a round and when the laff changes.
+	var laff := Vector3i(current, maximum, int(_fight.get("seq", 0)))
+	if laff == _laff_kept and loadout.hp == clampi(current, 0, loadout.max_hp) and loadout.max_hp == maxi(maximum, 1):
+		return
+	_laff_kept = laff
 	loadout.set_hp(current, maximum)
 	if loadout.hp <= 0:
 		return
@@ -1996,6 +2023,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				if gap > 0.05 and gap < 16.0:
 					planted = now.move_toward(stand, SUIT_SPEED * delta)
 					shuffling = true
+			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2064,6 +2092,32 @@ func _show_overtime(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 	var pointing := float(Time.get_ticks_msec() - _ordered_at) / 1000.0
 	if pointing < _MINI.POINTING and cog.has_method("begin_react"):
 		cog.call("begin_react", "finger-wag", pointing)
+
+
+## The Groundbreaker's trench and his wrecking ball, and what he says about them. Gives back
+## how deep he stands.
+func _show_groundwork(fight: Dictionary, suit: Dictionary, cog: Node3D, stand: Vector3, delta: float) -> float:
+	if cog == null or not _GROUND.is_digger(suit):
+		return 0.0
+	var cog_id := int(suit.get("id", 0))
+	var up := int(_shown.get("c:%d" % cog_id, 0)) > 0
+	var side := Vector3.UP.cross((_battle_basis(fight)["forward"] as Vector3)).normalized()
+	_GROUND.show_ball(cog, int(_shown.get("w:%d" % cog_id, 0)) > 0, stand, side)
+	var ball := cog.get_node_or_null("WreckingBall")
+	if ball != null:
+		ball.set_meta("side", side)
+		ball.set_meta("spot", stand)
+	if String(fight.get("state", "")) == "input" and not _movie_playing():
+		var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+		if _saver_spoke != token:
+			_saver_spoke = token
+			var said := _GROUND.line(suit, int(fight.get("round", 1)))
+			if said != "":
+				cog.set_meta("chat_line", said)
+				cog.set_meta("chat_until", Time.get_ticks_msec() + 4500)
+				if _mine(fight):
+					ToonSpeech.cog(said)
+	return _GROUND.show_trench(cog, int(_shown.get("d:%d" % cog_id, 0)) if up else _GROUND.OUT, stand, delta)
 
 
 ## The blueprint on the Cog he is upgrading, and The Mastermind choosing it.
@@ -2199,6 +2253,8 @@ func _place_cog_cards(rows: Array) -> void:
 			var coins := int(_shown.get("s:%d" % cog_id, 0))
 			if coins > 0:
 				words.append(["+%d COINS" % coins, _MINI.GOLD])
+			if int(_shown.get("d:%d" % cog_id, 0)) == _GROUND.DUG:
+				words.append(["DUG IN", _GROUND.DIRT])
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
@@ -2209,7 +2265,7 @@ func _place_cog_cards(rows: Array) -> void:
 			if not helped.is_empty():
 				icons.push_front(_EFFECTS.task_badge(helped))
 			effects.show_effects(icons, card.size)
-			_show_cog_face(card, String(suit.get("code", "")))
+			_show_cog_face(card, _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
 			card.visible = true
 			var screen := camera.unproject_position(point)
 			if effects.visible:
@@ -2662,6 +2718,22 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	if cog.has_method("march"):
 		cog.call("march", along > 0.001 and along < 1.0)
+	if String(fight.get("state", "")) == "reserves" and _is_joining(fight, int(suit.get("id", 0))) and not _SCENES.of(suit).is_empty():
+		_play_entrance(suit, cog, elapsed)
+
+
+## A mini-boss talks to the Toons from the open elevator.
+func _play_entrance(suit: Dictionary, cog: Node, elapsed: float) -> void:
+	var line := _SCENES.line_at(suit, elapsed)
+	var text := String(line[2]) if not line.is_empty() else ""
+	if String(cog.get_meta("scene_line", "")) != text:
+		cog.set_meta("scene_line", text)
+		cog.set_meta("chat_line", text)
+		cog.set_meta("chat_until", Time.get_ticks_msec() + int((float(line[1]) - elapsed) * 1000.0) if text != "" else 0)
+		if text != "":
+			ToonSpeech.cog(text)
+	if text != "" and cog.has_method("play_attack"):
+		cog.call("play_attack", String(line[3]), elapsed - float(line[0]))
 
 
 ## True while the Cogs from the elevator are still on their way to the line. The
@@ -3601,6 +3673,13 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 	if state == "reserves":
 		var hold := float(fight.get("reserve_hold", 0.0))
 		var elapsed := _reserve_elapsed(fight, delta)
+		var star := _SCENES.arriving(fight)
+		if not star.is_empty() and elapsed < hold:
+			var actor := _cog_node(int(star.get("id", 0))) as Node3D
+			var face := actor.global_position + Vector3.UP * _cog_height(int(star.get("id", 0))) * 0.8 if actor != null else origin
+			var shot := _SCENES.shot_at(star, elapsed, _vec(fight.get("out", [])) + Vector3(0.0, 0.0, 37.5), face)
+			_CAMERA.cut(camera, shot[0], shot[1], shot[2])
+			return
 		# The elevator shot lasts through the open and the hold. The walk
 		# back to the line uses the battle camera.
 		if not bool(fight.get("wave", false)) and not fight.has("waves") and (int(fight.get("building", 0)) == 0 or elapsed < hold):
@@ -3651,9 +3730,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			flat = forward
 		else:
 			flat = flat.normalized()
-		var pos := toon_pos - flat * 9.0 + Vector3.UP * 4.2
+		var the_pos := toon_pos - flat * 9.0 + Vector3.UP * 4.2
 		var focus := line_pos + Vector3.UP * 6.0
-		_place_camera(camera, pos, focus, 58.0, delta)
+		_place_camera(camera, the_pos, focus, 58.0, delta)
 		return
 	var fov := 80.0
 	var pos := origin - forward * 8.6 + Vector3.UP * 16.5

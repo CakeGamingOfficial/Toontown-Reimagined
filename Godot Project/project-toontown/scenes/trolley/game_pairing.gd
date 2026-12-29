@@ -405,13 +405,13 @@ func _turn(card: _CARD, face_up: bool) -> void:
 
 ## The glow is the garden-sign glow, scaled like the original bonus marker.
 func _make_glow() -> Node3D:
-	var sign := _prop("res://assets/minigames/garden_sign.glb")
-	if sign == null:
+	var the_sign := _prop("res://assets/minigames/garden_sign.glb")
+	if the_sign == null:
 		return null
-	add_child(sign)
-	sign.scale = Vector3(2.5, 2.5, 2.5)
-	_keep_named(sign, "glow")
-	return sign
+	add_child(the_sign)
+	the_sign.scale = Vector3(2.5, 2.5, 2.5)
+	_keep_named(the_sign, "glow")
+	return the_sign
 
 
 ## calcBonusTraversal walks every card, two columns at a time.

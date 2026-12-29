@@ -478,7 +478,7 @@ static func _ints(values: Array) -> Array[int]:
 	return ids
 
 
-static func wear_outfit(style: ToonStyle, shirt: Dictionary, bottom: Dictionary) -> void:
+static func wear_outfit(_style: ToonStyle, shirt: Dictionary, bottom: Dictionary) -> void:
 	var row := _row()
 	_keep_piece(row, "shirt", shirt)
 	_keep_piece(row, "bottom", bottom)

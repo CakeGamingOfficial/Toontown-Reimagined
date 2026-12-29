@@ -235,16 +235,16 @@ func _stage() -> void:
 	_camera.fov = 55.0
 	_camera.far = 2500.0
 	add_child(_camera)
-	var floor := MeshInstance3D.new()
-	floor.name = "StageFloor"
+	var the_floor := MeshInstance3D.new()
+	the_floor.name = "StageFloor"
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(80, 1, 80)
-	floor.mesh = mesh
-	floor.position = Vector3(0, -0.5, 0)
+	the_floor.mesh = mesh
+	the_floor.position = Vector3(0, -0.5, 0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.35, 0.72, 0.32)
-	floor.material_override = mat
-	add_child(floor)
+	the_floor.material_override = mat
+	add_child(the_floor)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
@@ -461,9 +461,9 @@ func _box(size: Vector3, color: Color) -> MeshInstance3D:
 
 
 func _hide_floor() -> void:
-	var floor := get_node_or_null("StageFloor")
-	if floor != null:
-		floor.visible = false
+	var the_floor := get_node_or_null("StageFloor")
+	if the_floor != null:
+		the_floor.visible = false
 
 
 ## Panda is Z-up. The exported glb root applies the same conversion as the playground.
@@ -492,14 +492,14 @@ func _show(path: String) -> Node3D:
 	return node
 
 
-func _spawn(path: String, x: float, y: float, z: float, scale: float = 1.0) -> Node3D:
+func _spawn(path: String, x: float, y: float, z: float, the_scale: float = 1.0) -> Node3D:
 	var node := _prop(path)
 	if node == null:
 		return null
 	add_child(node)
 	node.position = _panda(x, y, z)
-	if scale != 1.0:
-		node.scale = Vector3(scale, scale, scale)
+	if the_scale != 1.0:
+		node.scale = Vector3(the_scale, the_scale, the_scale)
 	return node
 
 

@@ -82,14 +82,14 @@ func _many(mesh: Mesh, kind: String, count: int) -> MultiMesh:
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://scenes/liquids/%s.gdshader" % kind)
 	paint.render_priority = 2
-	var show := MultiMeshInstance3D.new()
-	show.multimesh = many
-	show.material_override = paint
-	show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	show.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
-	show.visible = false
-	add_child(show)
-	_cards.append(show)
+	var the_show := MultiMeshInstance3D.new()
+	the_show.multimesh = many
+	the_show.material_override = paint
+	the_show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	the_show.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
+	the_show.visible = false
+	add_child(the_show)
+	_cards.append(the_show)
 	return many
 
 

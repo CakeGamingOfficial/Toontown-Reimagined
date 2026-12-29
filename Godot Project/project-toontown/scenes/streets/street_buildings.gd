@@ -801,10 +801,10 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	var story := int(row.get("story", -1))
 	_show_story(car, story)
 	_set_doors(car, story >= 0)
-	var marker := Node3D.new()
-	marker.name = "door_origin"
-	tower.add_child(marker)
-	marker.global_transform = Transform3D(lot_door.basis, car.global_position)
+	var the_marker := Node3D.new()
+	the_marker.name = "door_origin"
+	tower.add_child(the_marker)
+	the_marker.global_transform = Transform3D(lot_door.basis, car.global_position)
 	_quiet(model)
 	_mixed_solid(tower, model, threshold.position, half_opening)
 	_mixed_sign(tower, String(row.get("title", "")), mix)
@@ -1811,18 +1811,18 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	if origin == null:
 		return
 	var plaque: PackedScene = _FIELD_SIGN if office else _SIGN
-	var sign := plaque.instantiate() as Node3D
-	if sign == null:
+	var the_sign := plaque.instantiate() as Node3D
+	if the_sign == null:
 		return
-	origin.add_child(sign)
-	_drop_import_spin(sign)
-	_sign_material(sign)
-	var wrap := 12
+	origin.add_child(the_sign)
+	_drop_import_spin(the_sign)
+	_sign_material(the_sign)
+	var the_wrap := 12
 	var caption := _field_caption(String(row.get("title", "")))
 	if not office:
-		wrap = 17
+		the_wrap = 17
 		caption = _caption(String(row.get("title", "")), track)
-	var metrics := _sign_metrics(caption, wrap)
+	var metrics := _sign_metrics(caption, the_wrap)
 	var text_height := metrics.x
 	var z_scale := metrics.y
 	# setupSuitBuilding: pos (0, 0, textHeight * 0.8 / zScale), scale (8, 8, 8 * zScale).
@@ -1830,13 +1830,13 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	# Local +Y points into the tower. A step the other way keeps the plaque off
 	# the front card. Panda draws it there with a decal; without one the wall wins.
 	var lift := text_height * 0.8 / z_scale
-	sign.transform = Transform3D.IDENTITY
+	the_sign.transform = Transform3D.IDENTITY
 	if office:
-		sign.position = Vector3(0.0, -0.35, -1.2 + lift)
-		sign.scale = Vector3(20.0, 8.0, 8.0 * z_scale)
+		the_sign.position = Vector3(0.0, -0.35, -1.2 + lift)
+		the_sign.scale = Vector3(20.0, 8.0, 8.0 * z_scale)
 	else:
-		sign.position = Vector3(0.0, -0.35, lift)
-		sign.scale = Vector3(8.0, 8.0, 8.0 * z_scale)
+		the_sign.position = Vector3(0.0, -0.35, lift)
+		the_sign.scale = Vector3(8.0, 8.0, 8.0 * z_scale)
 	var label := Label3D.new()
 	label.text = caption
 	label.font = ToonGui.suit_font()
@@ -1849,12 +1849,12 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Label3D width is pixels. 20px is narrower than one suit glyph, so the title stacked down the plaque.
-	var sample := "0".repeat(wrap)
+	var sample := "0".repeat(the_wrap)
 	var cell := label.font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size)
-	label.width = maxf(cell.x, float(wrap) * label.font_size)
+	label.width = maxf(cell.x, float(the_wrap) * label.font_size)
 	var text_z := -0.13 if office else -0.21
 	label.position = Vector3(0.0, -0.04, text_z + text_height * 0.1 / z_scale)
-	_aim_title(sign, label, origin)
+	_aim_title(the_sign, label, origin)
 	# The lot squeezes the plaque on X and the sign grows on Z, so a square
 	# glyph scale comes out tall and narrow. Widen the line so it fills the frame.
 	# The field office plaque is 20 wide instead of 8, and its text scale is 8/20 of that.
@@ -1863,7 +1863,7 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	if office:
 		wide *= 8.0 / 20.0
 	label.scale = Vector3(glyph * wide, glyph / z_scale, glyph)
-	sign.add_child(label)
+	the_sign.add_child(label)
 
 
 func _drop_import_spin(root: Node3D) -> void:
@@ -1882,9 +1882,9 @@ func _drop_import_spin(root: Node3D) -> void:
 
 ## TextNode.getHeight for a two-or-three line plaque, then (height + 2) / 3.
 ## A cog building wraps at 17. A field office wraps at 12.
-func _sign_metrics(caption: String, wrap: int = 17) -> Vector2:
+func _sign_metrics(caption: String, the_wrap: int = 17) -> Vector2:
 	var height := 0.0
-	var limit := maxi(wrap, 1)
+	var limit := maxi(the_wrap, 1)
 	for line in caption.split("\n"):
 		var remain := line
 		if remain.is_empty():
@@ -2101,8 +2101,8 @@ func _move_mixed_elevator_doors(elevator: Node, closed: float) -> bool:
 	if not elevator.has_meta("mixed_model"):
 		return false
 	var open_amount := 1.0 - clampf(closed, 0.0, 1.0)
-	for name in ["left-door", "right-door"]:
-		var slider := elevator.get_node_or_null(NodePath(name)) as Node3D
+	for the_name in ["left-door", "right-door"]:
+		var slider := elevator.get_node_or_null(NodePath(the_name)) as Node3D
 		if slider != null:
 			var offset: Vector3 = slider.get_meta("mixed_open_offset", Vector3.ZERO)
 			# Clear the jamb first; then slide sideways into the pocket.
@@ -2245,14 +2245,14 @@ func _find_prefix(node: Node, prefix: String) -> Node3D:
 	return null
 
 
-func _aim_title(sign: Node3D, label: Label3D, origin: Node3D) -> void:
+func _aim_title(the_sign: Node3D, label: Label3D, origin: Node3D) -> void:
 	# Label3D faces its -Z. The plaque's local -Y is the sidewalk, local Z is up.
 	# The slot's basis turns those axes over, so the title is rotated to match the eyes.
 	var right := -origin.global_basis.x.normalized()
 	var up := -origin.global_basis.z.normalized()
 	var into := origin.global_basis.y.normalized()
 	var world_basis := Basis(right, up, into).orthonormalized()
-	var sign_basis := sign.global_transform.basis.orthonormalized()
+	var sign_basis := the_sign.global_transform.basis.orthonormalized()
 	label.basis = sign_basis.inverse() * world_basis
 
 
@@ -2273,8 +2273,8 @@ func _collect_block(node: Node, block: int, into: Array[Node3D]) -> void:
 
 
 func _block_root(node: Node, block: int) -> bool:
-	var name := str(node.name)
-	if not name.begins_with("tb") or _block_of(name) != block:
+	var the_name := str(node.name)
+	if not the_name.begins_with("tb") or _block_of(the_name) != block:
 		return false
 	var parent := node.get_parent()
 	if parent != null and str(parent.name).begins_with("tb") and _block_of(str(parent.name)) == block:
@@ -2357,9 +2357,9 @@ func _find_landmarks(root: Node) -> Dictionary:
 
 
 func _walk_landmarks(node: Node, found: Dictionary) -> void:
-	var name := str(node.name)
-	if name.begins_with("tb") and (name.contains("toon_landmark") or name.contains("animated_building")):
-		var block := _block_of(name)
+	var the_name := str(node.name)
+	if the_name.begins_with("tb") and (the_name.contains("toon_landmark") or the_name.contains("animated_building")):
+		var block := _block_of(the_name)
 		if block >= 0:
 			found[block] = node
 	for child in node.get_children():

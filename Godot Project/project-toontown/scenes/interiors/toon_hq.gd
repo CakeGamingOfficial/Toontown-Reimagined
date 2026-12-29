@@ -274,11 +274,15 @@ func _place_officers() -> void:
 		body.add_child(collision)
 
 
-## Flippy comes to Donald's Dock while a Toon has tasks there, so nobody has to go all the
+## The playgrounds Flippy visits, and the zone of the Toon HQ in each.
+const _FLIPPY_VISITS := {1000: 1507, 5000: 5502}
+
+
+## Flippy comes to Donald's Dock or Daisy Gardens while a Toon has tasks there, so nobody has to go all the
 ## way back to Toon Hall after every errand. He stands in for an officer.
 func _place_flippy() -> void:
 	var tasks := ToonTasks.for_selected()
-	if tasks == null or tasks.line_hood() != 1000 or _DOOR.zone_id != 1507:
+	if tasks == null or not _FLIPPY_VISITS.has(tasks.line_hood()) or _DOOR.zone_id != int(_FLIPPY_VISITS[tasks.line_hood()]):
 		return
 	var origin := find_child("npc_origin_0", true, false) as Node3D
 	var beside := find_child("npc_origin_1", true, false) as Node3D

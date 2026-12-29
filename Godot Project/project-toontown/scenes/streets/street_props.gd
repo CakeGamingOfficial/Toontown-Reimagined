@@ -280,21 +280,21 @@ func _track_of(key: String) -> int:
 func _zone_node(node: Node) -> Node:
 	var current := node.get_parent()
 	while current != null:
-		var name := str(current.name)
-		if name.length() == 4 and name.is_valid_int():
+		var the_name := str(current.name)
+		if the_name.length() == 4 and the_name.is_valid_int():
 			return current
 		current = current.get_parent()
 	return null
 
 
 func _take_meshes(node: Node, into: Array[MeshInstance3D], verts: Array) -> void:
-	var name := str(node.name).to_lower()
-	if name.contains("_med") or name.contains("_low"):
+	var the_name := str(node.name).to_lower()
+	if the_name.contains("_med") or the_name.contains("_low"):
 		if node is Node3D:
 			(node as Node3D).visible = false
 		return
 	# The ground blot is a quad. It is not the prop the reel was baked from.
-	var shadow := name.contains("dropshadow") or name.contains("drop_shadow")
+	var shadow := the_name.contains("dropshadow") or the_name.contains("drop_shadow")
 	if not shadow and node is MeshInstance3D and _mesh_matches(node as MeshInstance3D, verts):
 		into.append(node as MeshInstance3D)
 	for child in node.get_children():
@@ -378,10 +378,10 @@ func _battle(zone: String) -> String:
 		var fight: Dictionary = item
 		if str(fight.get("zone", "")) != zone:
 			continue
-		var name := str(fight.get("state", ""))
-		if name == "reward":
+		var the_name := str(fight.get("state", ""))
+		if the_name == "reward":
 			return "victory"
-		if name == "faceoff" or name == "input" or name == "movie" or name == "reserves":
+		if the_name == "faceoff" or the_name == "input" or the_name == "movie" or the_name == "reserves":
 			return "fight"
 	return ""
 

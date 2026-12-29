@@ -19,11 +19,11 @@ var _times: Array[Label3D] = []
 
 
 ## `sign` is the board's front panel. `middle` is the center of the ring the boards stand in.
-func hang(sign: MeshInstance3D, middle: Vector3) -> void:
-	var box := sign.get_aabb()
+func hang(the_sign: MeshInstance3D, middle: Vector3) -> void:
+	var box := the_sign.get_aabb()
 	var thin := box.size.min_axis_index()
-	var out := sign.global_basis[thin].normalized()
-	var hub := sign.global_transform * box.get_center()
+	var out := the_sign.global_basis[thin].normalized()
+	var hub := the_sign.global_transform * box.get_center()
 	if out.dot(Vector3(hub.x - middle.x, 0.0, hub.z - middle.z)) < 0.0:
 		out = -out
 	out = Vector3(out.x, 0.0, out.z).normalized()
@@ -33,14 +33,14 @@ func hang(sign: MeshInstance3D, middle: Vector3) -> void:
 	for axis: int in 3:
 		if axis == thin:
 			continue
-		var reach := sign.global_basis[axis] * box.size[axis]
+		var reach := the_sign.global_basis[axis] * box.size[axis]
 		wide = maxf(wide, absf(reach.dot(across)))
 		tall = maxf(tall, absf(reach.y))
 	_area = Vector2(wide, tall) * _SCREEN
 	# The screen is set back behind the frame.
-	var into := sign.global_transform.affine_inverse()
-	var hit := sign.mesh.generate_triangle_mesh().intersect_ray(into * (hub + out * 4.0), (into.basis * -out).normalized())
-	var face: Vector3 = sign.global_transform * (hit["position"] as Vector3) if not hit.is_empty() else hub + out * 0.3
+	var into := the_sign.global_transform.affine_inverse()
+	var hit := the_sign.mesh.generate_triangle_mesh().intersect_ray(into * (hub + out * 4.0), (into.basis * -out).normalized())
+	var face: Vector3 = the_sign.global_transform * (hit["position"] as Vector3) if not hit.is_empty() else hub + out * 0.3
 	global_transform = Transform3D(Basis(across, Vector3.UP, out), face + out * 0.05)
 	_build()
 

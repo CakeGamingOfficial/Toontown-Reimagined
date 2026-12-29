@@ -62,12 +62,12 @@ var _wait := 0.0
 # What a player's own game asks.
 
 
-static func is_slug(slug: String) -> bool:
-	return kind_of(slug) != ""
+static func is_slug(the_slug: String) -> bool:
+	return kind_of(the_slug) != ""
 
 
-static func kind_of(slug: String) -> String:
-	var base := slug.get_slice(":", 0)
+static func kind_of(the_slug: String) -> String:
+	var base := the_slug.get_slice(":", 0)
 	for kind: String in KINDS:
 		if String(KINDS[kind]["slug"]) == base:
 			return kind
@@ -355,16 +355,16 @@ func rows(named: String) -> Array:
 
 
 func dismiss(named: String, cog_id: int) -> void:
-	var floor := _floor(named)
-	if floor.is_empty():
+	var the_floor := _floor(named)
+	if the_floor.is_empty():
 		return
 	var kept: Array = []
-	for row: Dictionary in floor["rows"]:
+	for row: Dictionary in the_floor["rows"]:
 		if int(row["do_id"]) != cog_id:
 			kept.append(row)
 		elif kind_of(named) == "mint" and bool(row["cog"].get("boss", false)):
-			(floor["marks"] as Dictionary)["won"] = ToonNet.now()
-	floor["rows"] = kept
+			(the_floor["marks"] as Dictionary)["won"] = ToonNet.now()
+	the_floor["rows"] = kept
 	_publish(named)
 
 
@@ -499,20 +499,20 @@ func _sweep() -> void:
 
 func _fight(peer: int, payload: Dictionary) -> void:
 	var named := _standing(peer)
-	var floor := _floor(named)
+	var the_floor := _floor(named)
 	var fights := get_node_or_null("../StreetFights")
-	if floor.is_empty() or fights == null:
+	if the_floor.is_empty() or fights == null:
 		return
 	var cog_id := int(payload.get("cog", 0))
 	var lead: Dictionary = {}
-	for row: Dictionary in floor["rows"]:
+	for row: Dictionary in the_floor["rows"]:
 		if int(row["do_id"]) == cog_id:
 			lead = row
 	if lead.is_empty() or bool(lead["cog"].get("hidden", false)):
 		return
-	var waiting: Array = []
+	var the_waiting: Array = []
 	var others_left := false
-	for row: Dictionary in floor["rows"]:
+	for row: Dictionary in the_floor["rows"]:
 		if int(row["cog"].get("cell", -1)) == int(lead["cog"].get("cell", -1)) and not row["cog"].has("tube"):
 			others_left = true
 	if others_left and lead["cog"].has("tube"):
@@ -521,7 +521,7 @@ func _fight(peer: int, payload: Dictionary) -> void:
 	var spec: Dictionary = lead["cog"]
 	var spots := _spots(payload.get("spots", []), origin)
 	var group: Array = [_battle_cog(lead, spots.get(cog_id, origin))]
-	for row: Dictionary in floor["rows"]:
+	for row: Dictionary in the_floor["rows"]:
 		var other: Dictionary = row["cog"]
 		if group.size() >= 4 and not other.has("tube"):
 			continue
@@ -534,12 +534,12 @@ func _fight(peer: int, payload: Dictionary) -> void:
 		if other.has("tube") and others_left:
 			var later := _battle_cog(row, spots.get(int(row["do_id"]), origin))
 			later["join"] = 0
-			waiting.append(later)
+			the_waiting.append(later)
 		else:
 			group.append(_battle_cog(row, spots.get(int(row["do_id"]), origin)))
 	for each: Dictionary in group:
 		# The Lineup: the group picked this one out.
-		each["stunned"] = bool((floor["marks"] as Dictionary).get("stun:%d" % int(each["id"]), false))
+		each["stunned"] = bool((the_floor["marks"] as Dictionary).get("stun:%d" % int(each["id"]), false))
 	if not others_left:
 		# Only the ones from the tubes are left, so beating them wins the place.
 		group[0]["boss"] = true
@@ -550,7 +550,7 @@ func _fight(peer: int, payload: Dictionary) -> void:
 	fights.call("open_group", int(trip["district"]), named, group, peer, String(payload.get("name", "Toon")),
 		int(payload.get("hp", 1)), int(payload.get("max", 1)), origin, float(payload.get("yaw", 0.0)),
 		which if kind == "mint" else 0,
-		{"kind": kind, "which": which, "floor": floor_num}, waiting)
+		{"kind": kind, "which": which, "floor": floor_num}, the_waiting)
 
 
 ## Cog id to where it stands, leaving out anything that is not near the fight.
@@ -561,20 +561,20 @@ func _spots(sent: Variant, origin: Vector3) -> Dictionary:
 	for item: Variant in (sent as Array).slice(0, 8):
 		if not item is Array or (item as Array).size() != 2 or not item[0] is int or not item[1] is Vector3:
 			continue
-		var spot: Vector3 = item[1]
-		if spot.is_finite() and spot.distance_to(origin) < 40.0:
-			found[item[0]] = spot
+		var the_spot: Vector3 = item[1]
+		if the_spot.is_finite() and the_spot.distance_to(origin) < 40.0:
+			found[item[0]] = the_spot
 	return found
 
 
 func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 	var spec: Dictionary = row["cog"]
-	var spot: Array = [origin.x, origin.y, origin.z]
+	var the_spot: Array = [origin.x, origin.y, origin.z]
 	# DistributedLevelBattle face-off walks each mint suit from its own getPos.
 	# Office and course suits are placed by their room, which the server has not
 	# built. The player who starts the fight says where they stand.
 	if not spec.has("piece") and spec.get("pos", []) is Array and (spec["pos"] as Array).size() >= 3:
-		spot = spec["pos"]
+		the_spot = spec["pos"]
 	return {
 		"id": int(row["do_id"]),
 		"code": String(spec.get("code", "")),
@@ -591,21 +591,21 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"titled": spec.has("size"),
 		"laser": bool(spec.get("laser", false)),
 		"virtual": bool(spec.get("virtual", false)),
-		"pos": spot,
+		"pos": the_spot,
 	}
 
 
 func _mark(peer: int, key: String, value: Variant) -> void:
 	var named := _standing(peer)
-	var floor := _floor(named)
-	if floor.is_empty() or key == "" or key == "won":
+	var the_floor := _floor(named)
+	if the_floor.is_empty() or key == "" or key == "won":
 		return
 	if key.begins_with(HELPED):
 		# It stays down for the whole trip, and remembers who pressed it first.
-		if (floor["marks"] as Dictionary).has(key):
+		if (the_floor["marks"] as Dictionary).has(key):
 			return
 		value = peer
-	(floor["marks"] as Dictionary)[key] = value
+	(the_floor["marks"] as Dictionary)[key] = value
 	_publish_marks(named)
 
 
@@ -613,11 +613,11 @@ func _mark(peer: int, key: String, value: Variant) -> void:
 ## them out, and those are virtual: they pay no jury notices.
 func _cell(peer: int, piece: int, cell: int, reveal: bool) -> void:
 	var named := _standing(peer)
-	var floor := _floor(named)
-	if floor.is_empty():
+	var the_floor := _floor(named)
+	if the_floor.is_empty():
 		return
 	var kept: Array = []
-	for row: Dictionary in floor["rows"]:
+	for row: Dictionary in the_floor["rows"]:
 		var spec: Dictionary = row["cog"]
 		if int(spec.get("piece", -1)) == piece and int(spec.get("cell", -2)) == cell:
 			if not reveal:
@@ -627,7 +627,7 @@ func _cell(peer: int, piece: int, cell: int, reveal: bool) -> void:
 				spec["hidden"] = false
 				spec["virtual"] = true
 		kept.append(row)
-	floor["rows"] = kept
+	the_floor["rows"] = kept
 	_publish(named)
 
 

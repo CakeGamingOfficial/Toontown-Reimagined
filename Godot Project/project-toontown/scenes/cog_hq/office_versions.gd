@@ -154,8 +154,8 @@ static func choose(office: int, number: int, run: Array[Dictionary]) -> void:
 	var picked: Dictionary[int, int] = {}
 	for room: int in _ROOMS:
 		picked[room] = dice.randi_range(0, 1)
-	for floor: Dictionary in run:
-		for piece: Dictionary in floor["pieces"]:
+	for the_floor: Dictionary in run:
+		for piece: Dictionary in the_floor["pieces"]:
 			if picked.has(int(piece.get("room", -1))):
 				piece["version"] = picked[int(piece["room"])]
 	_choose_battles(office, number, run)
@@ -166,8 +166,8 @@ static func _choose_new(office: int, number: int, run: Array[Dictionary]) -> voi
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number * 4099 + office + 75
 	var version := dice.randi_range(0, 1)
-	for floor: Dictionary in run:
-		for piece: Dictionary in floor["pieces"]:
+	for the_floor: Dictionary in run:
+		for piece: Dictionary in the_floor["pieces"]:
 			var room := int(piece.get("room", -1))
 			if not _NEW.is_new(room):
 				continue
@@ -186,14 +186,14 @@ static func _choose_battles(office: int, number: int, run: Array[Dictionary]) ->
 	var picked: Dictionary[int, int] = {_BOILER: dice.randi_range(0, 1)}
 	for room: int in _ROWS:
 		picked[room] = dice.randi_range(0, 1)
-	for floor: Dictionary in run:
-		for index: int in (floor["pieces"] as Array).size():
-			var piece: Dictionary = floor["pieces"][index]
+	for the_floor: Dictionary in run:
+		for index: int in (the_floor["pieces"] as Array).size():
+			var piece: Dictionary = the_floor["pieces"][index]
 			var room := int(piece.get("room", -1))
 			if not picked.has(room):
 				continue
 			piece["version"] = picked[room]
-			for lock: Dictionary in floor["locks"]:
+			for lock: Dictionary in the_floor["locks"]:
 				if int(lock["piece"]) == index:
 					lock["version"] = picked[room]
 			if picked[room] == 1:

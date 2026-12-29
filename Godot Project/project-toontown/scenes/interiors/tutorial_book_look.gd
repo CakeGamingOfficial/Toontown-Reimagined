@@ -83,8 +83,8 @@ func _draw_words() -> void:
 	_ART.medal(self, hub, radius, Color(0.35, 0.72, 1.0), null, 0.0)
 	if portrait != null:
 		var shape := portrait.get_size()
-		var face := Vector2(shape.x / shape.y, 1.0) * radius * 1.62
-		draw_texture_rect(portrait, Rect2(hub - face * 0.5 + Vector2(0.0, radius * 0.04), face), false)
+		var the_face := Vector2(shape.x / shape.y, 1.0) * radius * 1.62
+		draw_texture_rect(portrait, Rect2(hub - the_face * 0.5 + Vector2(0.0, radius * 0.04), the_face), false)
 	var tag := int(tall * 0.2)
 	var left := hub.x + radius + tall * 0.12
 	var name_wide := ToonGui.font().get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, tag).x
@@ -203,14 +203,14 @@ func _solid(points: PackedVector2Array, top: Color, bottom: Color, line: float) 
 
 
 ## A picture of just somebody's head, live, for the card. It belongs to owner.
-static func face(owner: Node, style: ToonStyle) -> Texture2D:
+static func face(the_owner: Node, style: ToonStyle) -> Texture2D:
 	var port := SubViewport.new()
 	port.name = "TalkingHead"
 	port.own_world_3d = true
 	port.transparent_bg = true
 	port.size = Vector2i(200, 248)
 	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	owner.add_child(port)
+	the_owner.add_child(port)
 	var world := Node3D.new()
 	port.add_child(world)
 	var env := WorldEnvironment.new()
@@ -235,7 +235,7 @@ static func face(owner: Node, style: ToonStyle) -> Texture2D:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 1.7
 	world.add_child(cam)
-	await owner.get_tree().process_frame
+	await the_owner.get_tree().process_frame
 	var focus := actor.global_position + Vector3(0.0, 3.5, 0.0)
 	var head := actor.find_child("def_head", true, false) as Node3D
 	if head:

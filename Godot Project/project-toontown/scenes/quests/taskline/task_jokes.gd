@@ -59,6 +59,18 @@ const _LOCAL: Dictionary = {
 		["I do not like it by the water.", "One splash and I squeak for a week.", "Oil is so expensive these days."],
 		["The second piece of the blueprint is here.", "The Smuggler keeps it in his coat.", "I was not supposed to say that out loud."],
 	],
+	5000: [
+		["Oak Street is nearly ours.", "One shop at a time, and nobody asks who is buying.", "The Groundbreaker signs all the papers."],
+		["Flowers make me sneeze oil.", "The smoke will take care of them.", "Then we can finally have a parking lot."],
+		["Have you seen the new ones?", "They are not new. They are older than all of us.", "I was told not to ask how old."],
+		["Somebody left an oil can in the tulips.", "It was me. I was thirsty.", "Please do not tell the Factory."],
+		["The road to our front gate is too narrow.", "The boss wants it wider. Much wider.", "The shops are in the way."],
+	],
+	11000: [
+		["We are out of room.", "Four Factories, and not one parking space.", "That is why we need Oak Street."],
+		["The plans were in the office yesterday.", "Now somebody has torn them up.", "Nobody tell the Night Guard."],
+		["Another truck of oil cans came in.", "They are for the old ones. The Protobots.", "They leak a little."],
+	],
 }
 
 

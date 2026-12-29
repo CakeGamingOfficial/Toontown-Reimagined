@@ -4,6 +4,8 @@ extends Node3D
 ## clock on the screen, the camera, and what the group hears of each other. The children
 ## of this are mole_field.gd and putting_green.gd. course_puzzles.gd owns them.
 
+## Sent by mole_field.gd and putting_green.gd, so it looks unused in here.
+@warning_ignore("unused_signal")
 signal beaten(won: bool)
 
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")

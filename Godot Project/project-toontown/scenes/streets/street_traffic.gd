@@ -17,6 +17,7 @@ const _LANDED := 9000
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
+const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 var _streets: Dictionary = {}
@@ -283,7 +284,8 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 		return
 	remember_state()
 	var key := _key(district, slug)
-	var blocks: Array = data.get("blocks", [])
+	# A mini-boss's building is always there, so the Cogs leave that shop alone.
+	var blocks := _PLACES.free_blocks(slug, data.get("blocks", []))
 	var target := 0
 	var cogdo_target := 0
 	if district != 0:
@@ -306,9 +308,11 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 		saved["cogdo_target"] = cogdo_target
 		if (saved.get("blocks", []) as Array).is_empty():
 			saved["blocks"] = blocks
+		saved["blocks"] = _PLACES.free_blocks(slug, saved["blocks"])
 		_plans[key] = saved
 	if not _blocks.has(key):
 		_blocks[key] = []
+	_blocks[key] = _PLACES.free_blocks(slug, _blocks[key])
 	_rename_rows(_blocks[key], blocks)
 	if _HOLIDAYS.is_county(district):
 		_fill_cog_district(district, slug)
@@ -368,8 +372,8 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 
 
 ## A ToonTask asks for a Cog building. When the playground has none that would do, the Cogs
-## take over a small one on the street of the Toon who asked.
-func task_building(district: int, slug: String, depts: String) -> void:
+## take over a small one on the street of the Toon who asked, or one as tall as the task needs.
+func task_building(district: int, slug: String, depts: String, floors: int = 1) -> void:
 	if not ToonNet.is_authority() or district == 0 or not StreetSuits.STREETS.has(slug):
 		return
 	var key := _key(district, slug)
@@ -380,7 +384,7 @@ func task_building(district: int, slug: String, depts: String) -> void:
 		if other - posmod(other, 1000) != zone - posmod(zone, 1000):
 			continue
 		for item: Variant in building_rows(district, String(StreetSuits.ZONE_SLUG[other])):
-			if item is Dictionary and _task_wants(item, depts):
+			if item is Dictionary and _task_wants(item, depts, floors):
 				return
 	var plan: Dictionary = _plans[key]
 	var tracks: Array = plan.get("tracks", [])
@@ -388,6 +392,8 @@ func task_building(district: int, slug: String, depts: String) -> void:
 	for index in mini(tracks.size(), _DEPTS.size()):
 		if int(tracks[index]) > 0 and (depts == "" or depts.contains(_DEPTS[index])):
 			fits += _DEPTS[index]
+	if depts.contains("p"):
+		fits += "p"
 	var used := {}
 	for item: Variant in building_rows(district, slug):
 		if item is Dictionary:
@@ -399,13 +405,13 @@ func task_building(district: int, slug: String, depts: String) -> void:
 		return
 	if not fits.contains(String(picked["track"])):
 		picked["track"] = fits[randi() % fits.length()]
-	picked["floors"] = randi_range(1, 2)
+	picked["floors"] = randi_range(1, 2) if floors <= 1 else mini(floors, 5)
 	picked["difficulty"] = _BUILDINGS.difficulty_for_floors(int(picked["floors"]))
 	start_takeover(district, slug, picked)
 
 
-func _task_wants(row: Dictionary, depts: String) -> bool:
-	if bool(row.get("cogdo", false)) or not String(row.get("state", "suit")) in ["suit", "becoming", "clearing"]:
+func _task_wants(row: Dictionary, depts: String, floors: int) -> bool:
+	if bool(row.get("cogdo", false)) or not String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] or int(row.get("floors", 1)) < floors:
 		return false
 	var has := String(row.get("mix", ""))
 	if has == "":
@@ -512,15 +518,15 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 func _publish_buildings() -> void:
 	var keys: Array = _blocks.keys()
 	for key in keys:
-		var name := String(key)
-		if name.begins_with("0:"):
+		var the_name := String(key)
+		if the_name.begins_with("0:"):
 			continue
-		var at := name.find(":")
+		var at := the_name.find(":")
 		if at < 1:
 			continue
-		var rows: Variant = _blocks.get(name, [])
+		var rows: Variant = _blocks.get(the_name, [])
 		if rows is Array:
-			keep_buildings(int(name.substr(0, at)), name.substr(at + 1), rows)
+			keep_buildings(int(the_name.substr(0, at)), the_name.substr(at + 1), rows)
 
 
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
@@ -562,7 +568,7 @@ func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> voi
 func _maybe_protobots(slug: String, picked: Dictionary) -> void:
 	if bool(picked.get("cogdo", false)):
 		return
-	if randi_range(0, 99) < int(StreetSuits.PROTO_SHARE.get(slug, 0)):
+	if randf() * 100.0 < StreetSuits.proto_chance(slug, String(picked.get("track", ""))):
 		picked["track"] = "p"
 
 
@@ -601,6 +607,8 @@ func start_takeover(district: int, slug: String, plan: Dictionary) -> void:
 	if not ToonNet.is_authority():
 		return
 	var block := int(plan.get("block", 0))
+	if _PLACES.at(slug, block) != "":
+		return
 	var rows: Array = building_rows(district, slug).duplicate()
 	for item in rows:
 		if item is Dictionary and int((item as Dictionary).get("block", 0)) == block:
@@ -792,7 +800,7 @@ func _advance(record: Dictionary, delta: float) -> void:
 	_tick(record, points, route, delta)
 
 
-func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, cogs: Array, index: int, delta: float, district: int, slug: String) -> bool:
+func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: Array, _index: int, delta: float, district: int, slug: String) -> bool:
 	var phase := int(cog.get("phase", 1))
 	var fights := get_node_or_null("StreetFights")
 	if phase == 1 and fights != null and fights.has_method("cog_paused") and bool(fights.call("cog_paused", int(cog.get("do_id", 0)))):
@@ -1624,11 +1632,11 @@ func snapshot_spawns() -> Dictionary:
 	remember_state()
 	var streets := {}
 	for key in _streets.keys():
-		var name := String(key)
+		var the_name := String(key)
 		var raw: Dictionary = _streets[key]
 		var record := raw.duplicate(true)
-		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(name))))
-		streets[name] = record
+		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(the_name))))
+		streets[the_name] = record
 	var suits := _live_suits()
 	if suits != null and suits.has_method("capture_record"):
 		var live: Variant = suits.call("capture_record")
@@ -1726,12 +1734,12 @@ func _load_state() -> void:
 	var buildings: Variant = root.get("buildings", {})
 	if buildings is Dictionary:
 		for key in (buildings as Dictionary).keys():
-			var name := String(key)
-			if name.begins_with("0:"):
+			var the_name := String(key)
+			if the_name.begins_with("0:"):
 				continue
 			var rows: Variant = (buildings as Dictionary)[key]
 			if rows is Array:
-				_blocks[name] = rows
+				_blocks[the_name] = rows
 	_publish_buildings()
 
 
@@ -1779,10 +1787,10 @@ func _write_state() -> void:
 				streets[live_key] = JSON.stringify(_pack(record))
 	var buildings := {}
 	for key in _blocks.keys():
-		var name := String(key)
-		if name.begins_with("0:"):
+		var the_name := String(key)
+		if the_name.begins_with("0:"):
 			continue
-		buildings[name] = _pack(_blocks[key])
+		buildings[the_name] = _pack(_blocks[key])
 	if streets.is_empty() and buildings.is_empty():
 		return
 	var parts: PackedStringArray = []

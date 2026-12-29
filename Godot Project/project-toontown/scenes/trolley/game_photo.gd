@@ -413,9 +413,9 @@ func _step_subject(index: int, delta: float) -> void:
 	_phase[index] = cursor
 	_phase_time[index] = age
 	var actor := _subjects[index]
-	var name := String(phase["name"])
-	var changed := _shown[index] != name
-	_shown[index] = name
+	var the_name := String(phase["name"])
+	var changed := _shown[index] != the_name
+	_shown[index] = the_name
 	if phase.has("a"):
 		var from: Vector3 = phase["a"]
 		var to: Vector3 = phase["b"]
@@ -428,7 +428,7 @@ func _step_subject(index: int, delta: float) -> void:
 	else:
 		actor.position = phase["at"]
 		actor.rotation.y = float(phase["yaw"])
-	_drive(actor, name, changed, delta)
+	_drive(actor, the_name, changed, delta)
 
 
 func _drive(actor: ToonActor, mode: String, changed: bool, delta: float) -> void:

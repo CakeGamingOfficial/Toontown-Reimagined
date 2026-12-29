@@ -57,7 +57,7 @@ func wipe() -> void:
 	_art = Callable()
 
 
-func choice(caption: String, call: Callable) -> void:
+func choice(caption: String, the_call: Callable) -> void:
 	var tint := _LOOK.BLUE
 	if _QUIET.has(caption):
 		tint = _LOOK.GREY.darkened(0.12)
@@ -65,7 +65,7 @@ func choice(caption: String, call: Callable) -> void:
 		tint = _LOOK.RED
 	elif _GOOD.has(caption):
 		tint = _LOOK.GREEN
-	var button := _BUTTON.make(_card, "", caption, tint, call)
+	var button := _BUTTON.make(_card, "", caption, tint, the_call)
 	button.name = caption.validate_node_name()
 	_choices.append(button)
 	_layout()
@@ -85,7 +85,7 @@ func meter(label: String, words: String, full: float, tint: Color) -> void:
 
 
 ## A picture to pick, four to a row.
-func tile(caption: String, shown: Texture2D, tint: Color, call: Callable, off := false) -> void:
+func tile(caption: String, shown: Texture2D, tint: Color, the_call: Callable, off := false) -> void:
 	var cell := Button.new()
 	cell.name = caption.validate_node_name()
 	cell.focus_mode = Control.FOCUS_NONE
@@ -94,7 +94,7 @@ func tile(caption: String, shown: Texture2D, tint: Color, call: Callable, off :=
 	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_GUI.button_sounds(cell)
-	cell.pressed.connect(call)
+	cell.pressed.connect(the_call)
 	cell.draw.connect(func() -> void:
 		var rim := _LOOK.GREY if off else (_LOOK.YELLOW.darkened(0.1) if cell.is_hovered() else tint.darkened(0.3))
 		var area := Rect2(Vector2.ZERO, cell.size)
@@ -127,14 +127,14 @@ static func pill(caption: String) -> TextureButton:
 	return button
 
 
-func bean(color: Color, tip: String, call: Callable) -> void:
+func bean(color: Color, tip: String, the_call: Callable) -> void:
 	var button := Button.new()
 	button.name = tip.validate_node_name()
 	button.focus_mode = Control.FOCUS_NONE
 	button.tooltip_text = tip
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	_GUI.button_sounds(button)
 	button.draw.connect(func() -> void:
 		jelly(button, button.size * 0.5, button.size.x * (0.46 if button.is_hovered() else 0.4), color))

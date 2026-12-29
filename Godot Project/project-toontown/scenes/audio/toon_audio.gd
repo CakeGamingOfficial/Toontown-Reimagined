@@ -129,16 +129,16 @@ static func devices() -> PackedStringArray:
 	var found := AudioServer.get_output_device_list()
 	var lines := PackedStringArray()
 	lines.append("Default")
-	for name in found:
-		var device := String(name)
+	for the_name in found:
+		var device := String(the_name)
 		if device == "" or device == "Default" or lines.has(device):
 			continue
 		lines.append(device)
 	return lines
 
 
-static func set_device(name: String) -> void:
-	_device = "" if name == "" or name == "Default" else name
+static func set_device(the_name: String) -> void:
+	_device = "" if the_name == "" or the_name == "Default" else the_name
 	_apply_device()
 	_save()
 

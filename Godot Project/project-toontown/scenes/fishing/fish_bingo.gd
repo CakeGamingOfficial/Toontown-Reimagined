@@ -236,8 +236,8 @@ func _place() -> Dictionary:
 func _deal() -> void:
 	var rng := RandomNumberGenerator.new()
 	var parts := _key.split(":")
-	var seed := int(parts[0]) * 17 + int(parts[1]) * 1000003 + int(parts[2]) * 97
-	rng.seed = seed
+	var the_seed := int(parts[0]) * 17 + int(parts[1]) * 1000003 + int(parts[2]) * 97
+	rng.seed = the_seed
 	var fish: Array = _ROLL.genera(_zone)
 	var empty := 24 - fish.size()
 	var rod := 0

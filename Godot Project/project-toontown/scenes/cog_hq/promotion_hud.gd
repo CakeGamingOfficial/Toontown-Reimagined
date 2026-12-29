@@ -167,10 +167,10 @@ func _draw_card() -> void:
 		_ART.bar(_card, _TUBE, 1.0, 0.0, _GOLD)
 		_ART.write(_card, "This suit has every promotion.", Vector2(_SIZE.x * 0.5, 100.0), 13, _SIZE.x - 24.0, _INK, Color.WHITE, 0)
 		return
-	var ready := _have >= _need
+	var the_ready := _have >= _need
 	_ART.write(_card, "%d / %d" % [roundi(_shown), _need], middle, 25, 176.0, _INK, Color.WHITE, 5)
-	_ART.bar(_card, _TUBE, _shown / _need, float(_coming) / _need, _GOLD if ready else tint)
-	if ready:
+	_ART.bar(_card, _TUBE, _shown / _need, float(_coming) / _need, _GOLD if the_ready else tint)
+	if the_ready:
 		_ART.write(_card, "Ready for a promotion!", Vector2(_SIZE.x * 0.5, 100.0), 16, _SIZE.x - 24.0, Color(0.1, 0.5, 0.15), Color.WHITE, 4)
 		return
 	var trip := "This trip: +%d" % _paid

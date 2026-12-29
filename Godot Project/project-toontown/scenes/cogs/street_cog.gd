@@ -2322,8 +2322,8 @@ func _pose_clip(bank: Dictionary, frame: int, following: int, blend: float) -> v
 	# A visible suit blends. The in-between pose is a shader mix, so the
 	# street does not rewrite a vertex buffer on every display frame.
 	var fraction := clampf(blend, 0.0, 1.0)
-	var show := int(bank.get("shown", -1)) != frame
-	if show:
+	var the_show := int(bank.get("shown", -1)) != frame
+	if the_show:
 		bank["shown"] = frame
 	var clips: Array = bank.get("clips", [])
 	for item in clips:
@@ -2343,9 +2343,9 @@ func _pose_clip(bank: Dictionary, frame: int, following: int, blend: float) -> v
 				amount = fraction
 		if instance.mesh != shown:
 			instance.mesh = shown
-			show = true
+			the_show = true
 		_set_pose_blend(record.get("overrides", []), amount)
-		if not show:
+		if not the_show:
 			continue
 		_apply_overrides(instance, shown, record.get("overrides", []))
 	var joints: Array = bank.get("joints", [])
@@ -2842,8 +2842,8 @@ static func _blend_basis(from: Basis, to: Basis, fraction: float) -> Basis:
 		return _lerp_basis(from, to, fraction)
 	if to_scale.x < 0.05 or to_scale.y < 0.05 or to_scale.z < 0.05:
 		return _lerp_basis(from, to, fraction)
-	var rotation := from.orthonormalized().slerp(to.orthonormalized(), fraction)
-	return rotation.scaled(from_scale.lerp(to_scale, fraction))
+	var the_rotation := from.orthonormalized().slerp(to.orthonormalized(), fraction)
+	return the_rotation.scaled(from_scale.lerp(to_scale, fraction))
 
 
 static func _lerp_basis(from: Basis, to: Basis, fraction: float) -> Basis:
@@ -2862,9 +2862,9 @@ static func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
 	# that away leaves the card at its bind size, disconnected from the pose.
 	if sx < 0.05 or sy < 0.05 or sz < 0.05:
 		return Transform3D(Basis(x, y, z), origin)
-	var basis := Basis(x / sx, y / sy, z / sz)
-	basis = basis.orthonormalized().scaled(Vector3(sx, sy, sz))
-	return Transform3D(basis, origin)
+	var the_basis := Basis(x / sx, y / sy, z / sz)
+	the_basis = the_basis.orthonormalized().scaled(Vector3(sx, sy, sz))
+	return Transform3D(the_basis, origin)
 
 
 func _find(node: Node, wanted: String) -> Node:

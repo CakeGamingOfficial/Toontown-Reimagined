@@ -388,10 +388,10 @@ static func invasion_scale(district: int) -> int:
 
 
 ## Floor credit, then an invasion, then Double Gag Experience. Each one multiplies.
-static func gag_credit(district: int, building: bool, floor: int) -> float:
+static func gag_credit(district: int, building: bool, the_floor: int) -> float:
 	var mult := 1.0
 	if building:
-		mult = 1.0 + float(floor) * 0.5
+		mult = 1.0 + float(the_floor) * 0.5
 	mult *= float(invasion_scale(district))
 	return mult * float(exp_scale())
 
@@ -991,7 +991,7 @@ static var _seen_county: Dictionary = {}
 static func take_alerts() -> PackedStringArray:
 	if _between_districts():
 		return PackedStringArray()
-	var lines: Array[String] = []
+	var the_lines: Array[String] = []
 	var holidays := _holiday_ids()
 	var events := _events_on()
 	var street := _street_face()
@@ -1002,11 +1002,11 @@ static func take_alerts() -> PackedStringArray:
 		_seen_holidays = holidays
 		_seen_events = events
 		for event: String in events:
-			lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
+			the_lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
 		_seen_street = street
 		_seen_county = county
 		_alerts_ready = true
-		return PackedStringArray(lines)
+		return PackedStringArray(the_lines)
 	var street_changed := _face_key(street) != _face_key(_seen_street)
 	for holiday_id in _seen_holidays.keys():
 		var ended := int(holiday_id)
@@ -1014,22 +1014,22 @@ static func take_alerts() -> PackedStringArray:
 			continue
 		if _INVASION.has(ended) and street_changed:
 			continue
-		lines.append(_holiday_end_line(ended))
+		the_lines.append(_holiday_end_line(ended))
 	for holiday_id in holidays.keys():
 		var started := int(holiday_id)
 		if _seen_holidays.has(started) or _is_event(started):
 			continue
 		if _INVASION.has(started) and street_changed:
 			continue
-		lines.append(_holiday_start_line(started))
+		the_lines.append(_holiday_start_line(started))
 	_seen_holidays = holidays
-	lines.append_array(_event_lines(_seen_events, events))
+	the_lines.append_array(_event_lines(_seen_events, events))
 	_seen_events = events
 	if street_changed:
-		_append_invasion(lines, _seen_street, street)
+		_append_invasion(the_lines, _seen_street, street)
 		_seen_street = street
 	_seen_county = county
-	return PackedStringArray(lines)
+	return PackedStringArray(the_lines)
 
 
 ## The loading screen, or a playground that was entered under a different
@@ -1228,7 +1228,7 @@ static func _save_invasion() -> void:
 
 
 ## A start while one is already running waits. The next one begins when that one ends.
-static func _hold_or_start(district: int, row: Dictionary) -> String:
+static func _hold_or_start(_district: int, row: Dictionary) -> String:
 	var shown := String(row.get("plural", "Cogs"))
 	var rows := _read_rows()
 	if invading():
@@ -1375,11 +1375,11 @@ static func _face_key(face: Dictionary) -> String:
 	return "%s|%s|%s|%s" % [str(face.get("code", "")), skeleton, str(face.get("name", "")), str(face.get("until", ""))]
 
 
-static func _append_invasion(lines: Array[String], before: Dictionary, after: Dictionary) -> void:
+static func _append_invasion(the_lines: Array[String], before: Dictionary, after: Dictionary) -> void:
 	if not before.is_empty():
-		lines.append("Toon HQ: The %s Invasion has ended! The Toons have saved the day once again!" % String(before.get("name", "Cog")))
+		the_lines.append("Toon HQ: The %s Invasion has ended! The Toons have saved the day once again!" % String(before.get("name", "Cog")))
 	if not after.is_empty():
-		lines.append("Toon HQ: A Cog Invasion has begun! %s have taken over Toontown!" % String(after.get("plural", "Cogs")))
+		the_lines.append("Toon HQ: A Cog Invasion has begun! %s have taken over Toontown!" % String(after.get("plural", "Cogs")))
 
 
 static func _plural(cog_name: String) -> String:

@@ -434,11 +434,11 @@ func _rebuild() -> void:
 func _marker_rel(card: Dictionary) -> Vector2:
 	# QuestMap.updateQuestInfo. A cog or trolley task has no street building
 	# until it is finished. Then the pin sits on this street's Toon HQ.
-	var ready := bool(card.get("ready", false))
+	var the_ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
 	var place := ""
-	if not ready:
+	if not the_ready:
 		if kind == "fish":
 			place = "fish"
 		elif bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track":
@@ -533,17 +533,20 @@ func _layout() -> void:
 ## to 100.
 func _with_protos(rates: Array[int], zone: int) -> Array[int]:
 	var share := int(StreetSuits.PROTO_SHARE.get(StreetSuits.ZONE_SLUG.get(zone, ""), 0))
+	var tracks: Array = []
+	tracks.assign(rates)
+	var after := StreetSuits.after_protos(tracks, String(StreetSuits.ZONE_SLUG.get(zone, "")))
 	var shown: Array[int] = []
 	var left := 100 - share
 	var total := 0
-	for rate in rates:
-		shown.append(int(rate * (100 - share) / 100.0))
+	for part in after:
+		shown.append(int(part))
 		total += shown[-1]
 	# Hand the rounded-off points to whoever lost the most.
 	while rates.size() > 0 and total < left:
 		var best := 0
 		for index in rates.size():
-			if rates[index] * (100 - share) / 100.0 - shown[index] > rates[best] * (100 - share) / 100.0 - shown[best]:
+			if after[index] - shown[index] > after[best] - shown[best]:
 				best = index
 		shown[best] += 1
 		total += 1
@@ -618,10 +621,10 @@ func _place_box(node: Control, rel: Vector2, wide: float, tall: float) -> void:
 
 
 func _marker_building(card: Dictionary) -> Node:
-	var ready := bool(card.get("ready", false))
+	var the_ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
-	var place := turn_in if ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
+	var place := turn_in if the_ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
 	if not place.is_valid_int():
 		return null
 	var zone := int(place)

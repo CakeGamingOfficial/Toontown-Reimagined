@@ -12,13 +12,13 @@ var shade := true
 var shine := false
 
 
-static func make(face_top: Color, face_bottom: Color, edge: Color, edge_px: float, round: float, sides: Vector2, shadow := true, gloss := false) -> StyleBox:
+static func make(face_top: Color, face_bottom: Color, edge: Color, edge_px: float, the_round: float, sides: Vector2, shadow := true, gloss := false) -> StyleBox:
 	var box := (load("res://scenes/chat/toon_box.gd") as GDScript).new() as StyleBox
 	box.set("top", face_top)
 	box.set("bottom", face_bottom)
 	box.set("rim", edge)
 	box.set("rim_px", edge_px)
-	box.set("bend", round)
+	box.set("bend", the_round)
 	box.set("shade", shadow)
 	box.set("shine", gloss)
 	box.content_margin_left = sides.x
@@ -29,15 +29,15 @@ static func make(face_top: Color, face_bottom: Color, edge: Color, edge_px: floa
 
 
 ## A glossy button in one color.
-static func button(color: Color, sides := Vector2(8.0, 2.0), round := 12.0) -> StyleBox:
-	return make(color.lightened(0.38), color, color.darkened(0.35), 2.0, round, sides, false, true)
+static func button(color: Color, sides := Vector2(8.0, 2.0), the_round := 12.0) -> StyleBox:
+	return make(color.lightened(0.38), color, color.darkened(0.35), 2.0, the_round, sides, false, true)
 
 
 ## Puts a button's three looks and its lettering on it.
-static func dress(on: Button, color: Color, ink: Color, px: int, sides := Vector2(8.0, 2.0), round := 12.0) -> void:
-	on.add_theme_stylebox_override("normal", button(color, sides, round))
-	on.add_theme_stylebox_override("hover", button(color.lightened(0.22), sides, round))
-	on.add_theme_stylebox_override("pressed", button(color.darkened(0.12), sides, round))
+static func dress(on: Button, color: Color, ink: Color, px: int, sides := Vector2(8.0, 2.0), the_round := 12.0) -> void:
+	on.add_theme_stylebox_override("normal", button(color, sides, the_round))
+	on.add_theme_stylebox_override("hover", button(color.lightened(0.22), sides, the_round))
+	on.add_theme_stylebox_override("pressed", button(color.darkened(0.12), sides, the_round))
 	on.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	on.add_theme_font_override("font", ToonGui.font())
 	on.add_theme_font_size_override("font_size", px)
@@ -59,10 +59,10 @@ func _draw(canvas: RID, area: Rect2) -> void:
 		_fill(canvas, bright, bright.size.y * 0.5, light, Color(1.0, 1.0, 1.0, 0.1))
 
 
-func _fill(canvas: RID, area: Rect2, round: float, high: Color, low: Color) -> void:
+func _fill(canvas: RID, area: Rect2, the_round: float, high: Color, low: Color) -> void:
 	if area.size.x < 2.0 or area.size.y < 2.0:
 		return
-	var by := clampf(round, 0.5, minf(area.size.x, area.size.y) * 0.49)
+	var by := clampf(the_round, 0.5, minf(area.size.x, area.size.y) * 0.49)
 	var hubs: Array[Vector2] = [area.position + Vector2(by, by), Vector2(area.end.x - by, area.position.y + by), area.end - Vector2(by, by), Vector2(area.position.x + by, area.end.y - by)]
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()

@@ -238,12 +238,12 @@ func aim(camera: Camera3D) -> void:
 
 func _ready() -> void:
 	for index in _DROPS.size():
-		var drop := _DROPS[index]
+		var the_drop := _DROPS[index]
 		var rig := Node3D.new()
 		rig.name = "Cannon%d" % index
 		add_child(rig)
-		rig.position = _ground(_panda(drop.x, drop.y, 30.0))
-		rig.rotation.y = deg_to_rad(drop.w)
+		rig.position = _ground(_panda(the_drop.x, the_drop.y, 30.0))
+		rig.rotation.y = deg_to_rad(the_drop.w)
 		var model := _prop("res://assets/minigames/toon_cannon.glb")
 		var barrel: Node3D = rig
 		if model != null:
@@ -253,7 +253,7 @@ func _ready() -> void:
 				barrel = found
 		_rigs.append(rig)
 		_barrels.append(barrel)
-		_heads.append(drop.w)
+		_heads.append(the_drop.w)
 		_bumpers.append(_bumper(rig))
 	_target = _prop("res://assets/estate/cannon/target.glb")
 	if _target == null:

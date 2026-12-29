@@ -691,6 +691,10 @@ func note_events(events: Array[Dictionary], wait := false) -> void:
 	if is_instance_valid(_live) and _live != self:
 		_live.note_events(events, wait)
 		return
+	for event in events:
+		# The gags a Toon learned last. With no gag training at all, any gag will do.
+		if String(event.get("kind", "")) == "use":
+			event["newest"] = track_id < 0 or int(event.get("track", -1)) == track_id
 	_tell(events, wait)
 
 
@@ -1157,9 +1161,9 @@ func note_foreman(zone: int, helpers: Array = []) -> void:
 
 
 ## QuestManagerAI.toonKilledBuilding. One building, of this department and height.
-func note_building(track: String, floors: int, zone: int, helpers: Array = []) -> void:
+func note_building(the_track: String, floors: int, zone: int, helpers: Array = []) -> void:
 	_keep_notes()
-	var dept := track.to_lower()
+	var dept := the_track.to_lower()
 	_tell([{"kind": BUILDING, "dept": dept, "floors": floors, "place": zone}])
 	var changed := false
 	for entry in _plain():
@@ -1269,9 +1273,9 @@ func hq_track_choice() -> int:
 func _owned_tracks() -> Array[int]:
 	var found: Array[int] = []
 	var loadout := ToonLoadout.for_slot(_slot) if _slot >= 0 else ToonLoadout.for_selected()
-	for track in ToonLoadout.TRACK_COUNT:
-		if loadout.unlocked(track, 0):
-			found.append(track)
+	for the_track in ToonLoadout.TRACK_COUNT:
+		if loadout.unlocked(the_track, 0):
+			found.append(the_track)
 	return found
 
 
@@ -1283,9 +1287,9 @@ func _brrrgh_choice() -> int:
 	var best_score := -1
 	for quest_id in _BRRRGH_CHOICES:
 		var score := 0
-		for track in choice_tracks(quest_id):
-			if not owned.has(int(track)):
-				score += 11 if int(track) == _TRAP else 10
+		for the_track in choice_tracks(quest_id):
+			if not owned.has(int(the_track)):
+				score += 11 if int(the_track) == _TRAP else 10
 		if score > best_score:
 			best = quest_id
 			best_score = score
@@ -1303,8 +1307,8 @@ func _fix_choice() -> bool:
 		if right == quest_id:
 			return false
 		var owned := _owned_tracks()
-		for track in choice_tracks(quest_id):
-			if owned.has(int(track)):
+		for the_track in choice_tracks(quest_id):
+			if owned.has(int(the_track)):
 				entry["id"] = right
 				if tracked_id == quest_id:
 					tracked_id = right
@@ -1331,9 +1335,9 @@ func makeup_choice() -> int:
 
 ## The track a made-up choice opened at once. The playground hands out the gag.
 func take_makeup_track() -> int:
-	var track := _makeup_track
+	var the_track := _makeup_track
 	_makeup_track = -1
-	return track
+	return the_track
 
 
 func _repeats(quest_id: int) -> bool:
@@ -1567,9 +1571,20 @@ func _slots_earned() -> int:
 	var slots := SLOT_START
 	for reward_id: int in _SLOT_REWARD:
 		var tier := int(_SLOT_TIER[reward_id])
+		# The new taskline opens them one at a time, so passing that tier says nothing here.
+		if reward_tier > tier and _line_walked(tier):
+			continue
 		if reward_tier > tier or (reward_tier == tier and reward_history.has(reward_id)):
 			slots = int(_SLOT_REWARD[reward_id])
 	return slots
+
+
+## Whether this Toon went through this part of the old rewards on the new taskline.
+func _line_walked(tier: int) -> bool:
+	var file := _LINE.file_for(tier, true)
+	if file.is_empty() or int(file["hood"]) == 2000:
+		return false
+	return (line.get("joined", []) as Array).any(func(hood: Variant) -> bool: return int(hood) == int(file["hood"]))
 
 
 func _settle_slots(stored: int) -> void:
@@ -1602,7 +1617,6 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	var hq_turn_in := npc_id == 0 and (dest == 0 or dest == 1000 or info.has("also_hq"))
 	if not hq_turn_in and dest != 0 and npc_id != dest:
 		return 0
-	var kind := String(info["kind"])
 	var finished := _by_talking(info) or _kind_done(entry, info)
 	if not finished:
 		return 0
@@ -1645,7 +1659,7 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 
 
 ## Quest 400. The NPC presents Sound and Toon-up, then the training film starts.
-func choose_track(quest_id: int, track: int) -> void:
+func choose_track(quest_id: int, the_track: int) -> void:
 	var entry := _entry(quest_id)
 	var makeup := entry.is_empty() and quest_id != 0 and quest_id == makeup_choice()
 	if (entry.is_empty() and not makeup) or not _known(quest_id):
@@ -1654,15 +1668,15 @@ func choose_track(quest_id: int, track: int) -> void:
 	if String(info["kind"]) != TRACK:
 		return
 	var allowed: Array = choice_tracks(quest_id)
-	if not allowed.has(track):
+	if not allowed.has(the_track):
 		return
-	if track < 0 or track >= ToonLoadout.TRACK_COUNT:
+	if the_track < 0 or the_track >= ToonLoadout.TRACK_COUNT:
 		return
-	track_id = track
+	track_id = the_track
 	if makeup:
 		# The training was already done once, so none of it is asked for again.
 		if reward_tier >= 14:
-			_makeup_track = track
+			_makeup_track = the_track
 		save()
 		return
 	track_progress = 0
@@ -1785,15 +1799,15 @@ func after_pages(quest_id: int) -> PackedStringArray:
 
 
 ## The toon who takes the task back says how many jellybeans came with it.
-func _with_bonus(quest_id: int, line: String) -> String:
+func _with_bonus(quest_id: int, the_line: String) -> String:
 	if not _known(quest_id):
-		return line
+		return the_line
 	var beans := _BONUS.beans(_info(quest_id))
 	if beans <= 0:
-		return line
-	if line == "":
+		return the_line
+	if the_line == "":
 		return "You get %d jellybeans!" % beans
-	return "%s\nYou also get %d jellybeans!" % [line, beans]
+	return "%s\nYou also get %d jellybeans!" % [the_line, beans]
 
 
 func is_complete(quest_id: int) -> bool:
@@ -1902,9 +1916,14 @@ func _card(entry: Dictionary) -> Dictionary:
 			break
 		for index: int in (info["parts"] as Array).size():
 			var zone := int((info["parts"][index] as Dictionary).get("zone", 0))
-			if posmod(zone, 1000) != 0 and _PARTS.is_open(info, card["more"], index):
+			if zone == 0 or not _PARTS.is_open(info, card["more"], index):
+				continue
+			if posmod(zone, 1000) != 0 or zone >= 10000:
 				card["zone"] = zone
-				break
+			else:
+				# It can be in another playground than the rest of the task.
+				card["hood"] = zone
+			break
 	# dest is the toon you visit or hand the task back to. The template npc
 	# stays 0 on a quest you return to whoever gave it.
 	if dest > 1000:
@@ -2025,13 +2044,13 @@ func _place_fill(quest_id: int) -> Dictionary:
 		dest = int(_info(quest_id).get("npc", 0))
 	if dest == 0:
 		return blank
-	var npc_name := "HQ Officer"
+	var the_npc_name := "HQ Officer"
 	var building := "Toon HQ"
 	var street := "in any neighborhood"
 	if dest != 1000:
 		var row := _npc_row(dest)
-		npc_name = String(row.get("name", ""))
-		if npc_name.is_empty():
+		the_npc_name = String(row.get("name", ""))
+		if the_npc_name.is_empty():
 			return blank
 		var zone := int(row.get("zone", 0))
 		var bits := String(row.get("where", "")).split("\n", false)
@@ -2044,9 +2063,9 @@ func _place_fill(quest_id: int) -> Dictionary:
 			street = "in the Toontown Central playground"
 		else:
 			street = "on %s in Toontown Central" % street_name
-	var phrase := "%s's building is called" % npc_name
+	var phrase := "%s's building is called" % the_npc_name
 	var paragraph := "\u0007%s \"%s\"...\u0007...which is %s." % [phrase, building, street]
-	return {"name": npc_name, "building": building, "street": street, "where": paragraph}
+	return {"name": the_npc_name, "building": building, "street": street, "where": paragraph}
 
 
 ## The reward id a chain pays, taken from the step that actually finishes it.
@@ -2178,7 +2197,7 @@ func _bean_limit(reward_id: int) -> int:
 func _poster_reward(quest_id: int, reward_id: int) -> String:
 	if reward_id <= 0 or _NO_POSTER_REWARD.has(quest_id):
 		return ""
-	var track := _track_name()
+	var the_track := _track_name()
 	if reward_id >= 100 and reward_id <= 109:
 		return "Reward: %d point Laff boost" % (reward_id - 99)
 	var carry := _carry_limit(reward_id)
@@ -2201,9 +2220,9 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 	if beans > 0:
 		return "Reward: Carry %d jellybeans" % beans
 	if reward_id >= 801 and reward_id <= 815:
-		return "Reward: \"%s\" track animation frame %d" % [track, reward_id - 800]
+		return "Reward: \"%s\" track animation frame %d" % [the_track, reward_id - 800]
 	if reward_id == 900:
-		return "Reward: Final %s track training" % track
+		return "Reward: Final %s track training" % the_track
 	if reward_id == 1000:
 		return "Reward: Clothing Ticket"
 	return ""
@@ -2211,7 +2230,7 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 
 func _reward_line(quest_id: int) -> String:
 	var reward_id := _spoken_reward(quest_id)
-	var track := _track_name()
+	var the_track := _track_name()
 	if reward_id >= 100 and reward_id <= 109:
 		return "Your Laff limit has been increased by %d." % (reward_id - 99)
 	var carry := _carry_limit(reward_id)
@@ -2222,8 +2241,8 @@ func _reward_line(quest_id: int) -> String:
 		return "You now have teleport access to %s." % _zone_name(teleport_zone)
 	if reward_id == 400:
 		if reward_tier >= 14:
-			return "You may now carry and use \"%s\" gags." % track
-		return "You can now train for \"%s\" gags." % track
+			return "You may now carry and use \"%s\" gags." % the_track
+		return "You can now train for \"%s\" gags." % the_track
 	if _slot_count(reward_id) > 0:
 		return "You can now have %d ToonTasks." % _slot_count(reward_id)
 	var suit := _suit_part_name(reward_id)
@@ -2236,9 +2255,9 @@ func _reward_line(quest_id: int) -> String:
 	if beans > 0:
 		return "You can now carry %d jellybeans." % beans
 	if reward_id >= 801 and reward_id <= 815:
-		return "You now have frame %d of the %s track animation." % [reward_id - 800, track]
+		return "You now have frame %d of the %s track animation." % [reward_id - 800, the_track]
 	if reward_id == 900:
-		return "You may now carry and use \"%s\" gags." % track
+		return "You may now carry and use \"%s\" gags." % the_track
 	if reward_id == 1000:
 		return "You can change your clothes"
 	return ""
@@ -2251,8 +2270,8 @@ func _pages(quest_id: int, key: String) -> PackedStringArray:
 	var raw: Variant = _info(quest_id).get(key, [])
 	if typeof(raw) != TYPE_ARRAY:
 		return lines
-	for line in raw:
-		lines.append(String(line).replace("{task}", _WORDS.spoken(_info(quest_id)) if _info(quest_id).has("title") else ""))
+	for the_line in raw:
+		lines.append(String(the_line).replace("{task}", _WORDS.spoken(_info(quest_id)) if _info(quest_id).has("title") else ""))
 	return lines
 
 
@@ -2464,12 +2483,12 @@ func apply_dict(record: Dictionary) -> void:
 		for reward_id in record.get("reward_history", []):
 			reward_history.append(int(reward_id))
 	_settle_tier()
-	_settle_slots(int(record.get("quest_carry", quest_carry)))
 	# So has one from before the Daily, Weekly and Just for Fun tasks.
 	if record.has("specials"):
 		_keep_specials(record["specials"])
 	if record.get("line") is Dictionary:
 		line = (record["line"] as Dictionary).duplicate(true)
+	_settle_slots(int(record.get("quest_carry", quest_carry)))
 	# An older district row has no teleport list. Leave the journal's copy alone.
 	if record.has("teleport"):
 		teleport.clear()
@@ -3366,6 +3385,20 @@ func _line_file() -> Dictionary:
 	return _LINE.file_for(reward_tier, bool(line.get("trying", false)))
 
 
+## Whether the taskline of the playground with this reward tier is there for this Toon.
+func knows_line(tier: int) -> bool:
+	return not _LINE.file_for(tier, bool(line.get("trying", false))).is_empty()
+
+
+## Whether this Toon has the ToonTask for a mini-boss, beaten already or not.
+func has_boss(id: String) -> bool:
+	for entry in _active:
+		for part: Dictionary in _info(int(entry["id"])).get("parts", []):
+			if String(part.get("boss", "")) == id:
+				return true
+	return false
+
+
 func _line_at(lane_id: String) -> int:
 	return int((line.get("at", {}) as Dictionary).get(lane_id, 0))
 
@@ -3461,9 +3494,9 @@ func _line_draw(lane_id: String, at: int) -> Array[int]:
 		var sorts: Array[String] = [last]
 		for quest_id in drawn:
 			sorts.append(_LINE.sort_of(_LINE.number_of(quest_id)))
-		var fits := pool.filter(func(number: int) -> bool: return not did.has(number) and not sorts.has(_LINE.sort_of(number)))
+		var fits := pool.filter(func(the_number: int) -> bool: return not did.has(the_number) and not sorts.has(_LINE.sort_of(the_number)))
 		if fits.is_empty():
-			fits = pool.filter(func(number: int) -> bool: return not sorts.slice(1).has(_LINE.sort_of(number)))
+			fits = pool.filter(func(the_number: int) -> bool: return not sorts.slice(1).has(_LINE.sort_of(the_number)))
 		if fits.is_empty() and turn == 0:
 			fits = pool
 		if fits.is_empty():

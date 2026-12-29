@@ -3,6 +3,7 @@ extends Control
 ## The card of one Toon: their head, laff, where they are, and what you can do. The
 ## friends list and a click on another Toon both open one.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 signal acted(what: String)
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -21,7 +22,7 @@ var _fur := _LOOK.GREY
 var _choices: Array[Dictionary] = []
 var _buttons: Dictionary = {}
 var _close: Button
-var _box: SubViewportContainer
+var _box: _SharpView
 var _view: SubViewport
 var _camera: Camera3D
 var _portrait: ToonActor
@@ -34,8 +35,7 @@ func _ready() -> void:
 	var made := _FACES.stage(Vector2i(224, 224))
 	_view = made["view"]
 	_camera = made["camera"]
-	_box = SubViewportContainer.new()
-	_box.stretch = true
+	_box = _SharpView.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(_view)
 	add_child(_box)

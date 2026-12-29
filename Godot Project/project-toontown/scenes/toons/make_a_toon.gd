@@ -3,6 +3,7 @@ extends Control
 ## Make a Toon in the original room: boy or girl, body, color, clothes, name.
 ## The toon is the original head, torso, and legs. Done saves the slot.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 const _CHOOSER := preload("res://scenes/toons/pick_a_toon.gd")
 const _PARTS := preload("res://scenes/toons/make_a_toon_parts.gd")
@@ -202,9 +203,8 @@ func _process(delta: float) -> void:
 
 
 func _build_view() -> void:
-	var box := SubViewportContainer.new()
+	var box := _SharpView.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_viewport = SubViewport.new()
@@ -838,9 +838,9 @@ func _build_name() -> void:
 func _build_type_name() -> void:
 	var board := _board("Type Your Name", _FORM.BLUE, -0.42, 0.02, 1.4, 1.16)
 	_name_panel = board
-	var sign := _PARTS.Sign.new()
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(board, sign, 0.5, 0.28, 0.72, 0.29)
+	var the_sign := _PARTS.Sign.new()
+	the_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin(board, the_sign, 0.5, 0.28, 0.72, 0.29)
 	_name_edit = LineEdit.new()
 	# A name typed earlier is still there after a look at the lists.
 	_name_edit.text = _submitted_name
@@ -1488,9 +1488,9 @@ func _claim_spotlight() -> void:
 	_viewport.add_child(card)
 	card.visible = true
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://scenes/toons/mat_spotlight.gdshader")
-	card.material_override = material
+	var the_material := ShaderMaterial.new()
+	the_material.shader = preload("res://scenes/toons/mat_spotlight.gdshader")
+	card.material_override = the_material
 	_spotlight = card
 	_place_spotlight()
 
@@ -1943,16 +1943,16 @@ func _celebrate() -> void:
 	_stand_toon()
 	_act_out("victory")
 	add_child(_PARTS.Confetti.new())
-	var sign := _PARTS.Sign.new()
-	sign.name = "Welcome"
-	sign.say(_style.display_name())
-	add_child(sign)
+	var the_sign := _PARTS.Sign.new()
+	the_sign.name = "Welcome"
+	the_sign.say(_style.display_name())
+	add_child(the_sign)
 	_dock = 0
-	_track(sign, -0.35, 0.05, 1.1, 0.34)
+	_track(the_sign, -0.35, 0.05, 1.1, 0.34)
 	_layout()
-	sign.scale = Vector2.ZERO
+	the_sign.scale = Vector2.ZERO
 	var pop := create_tween()
-	pop.tween_property(sign, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(the_sign, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	ToonGui.play_sfx(self, "res://assets/audio/emotes/applause.ogg")
 	var skip := Button.new()
 	skip.flat = true
@@ -2391,10 +2391,10 @@ func _unshade(node: Node) -> void:
 				if source is StandardMaterial3D:
 					# Wall paint is stored in the vertex colors. The imported
 					# material ignores them, which leaves the rooms white.
-					var material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
-					material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					material.vertex_color_use_as_albedo = true
-					material.vertex_color_is_srgb = true
+					var the_material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+					the_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					the_material.vertex_color_use_as_albedo = true
+					the_material.vertex_color_is_srgb = true
 					# The spotlight adds the bright column back. The rest of the
 					# room sits a little under that so the beam reads.
 					# Prop shadows are black cards at the alpha they were
@@ -2402,10 +2402,10 @@ func _unshade(node: Node) -> void:
 					# with alpha 1 paints those cards solid and turns the
 					# soft floor shadows into hard black shapes.
 					if String(mesh_instance.name) != "spotlight__billboard":
-						var shadow_alpha := material.albedo_color.a
+						var shadow_alpha := the_material.albedo_color.a
 						if shadow_alpha >= 0.99:
-							material.albedo_color = Color(0.84, 0.84, 0.84, shadow_alpha)
-					mesh_instance.set_surface_override_material(surface, material)
+							the_material.albedo_color = Color(0.84, 0.84, 0.84, shadow_alpha)
+					mesh_instance.set_surface_override_material(surface, the_material)
 	for child in node.get_children():
 		_unshade(child)
 

@@ -4,6 +4,7 @@ extends "res://scenes/shticker/book_sheet.gd"
 ## toon owns puts it on. A kart and its parts are bought from a clerk in the Kart Shop.
 ## Records are the toon's best time on each track, and Trophies are the 33 racing prizes.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
@@ -30,7 +31,7 @@ const _CATEGORIES: Array[Dictionary] = [
 
 
 ## The kart on its turntable. Dragging turns it.
-class Stage extends SubViewportContainer:
+class Stage extends _SharpView:
 	var turned: Callable
 
 	func _gui_input(event: InputEvent) -> void:
@@ -108,7 +109,6 @@ func _build_kart() -> void:
 	_view = _world(false)
 	_camera = _view.get_node("Camera") as Camera3D
 	_camera.fov = 28.0
-	_stage.stretch = true
 	_stage.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	_stage.turned = func(by: float) -> void: _turn(by)
 	_stage.add_child(_view)
@@ -498,13 +498,13 @@ func _draw_paint(on: CanvasItem, area: Rect2, card: Dictionary) -> void:
 	var parts: Variant = card.get("color", [])
 	if int(card.get("id", -1)) >= 0 and parts is Array and (parts as Array).size() >= 3:
 		paint = Color(float(parts[0]), float(parts[1]), float(parts[2]))
-	var size := area.size.x
-	var middle := area.get_center() - Vector2(0.0, size * 0.04)
-	var wide := size * 0.3
-	var top := middle.y - size * 0.18
-	on.draw_arc(Vector2(middle.x, top), wide, PI, TAU, 32, FORM.INK, size * 0.045, true)
-	ART.shape(on, Rect2(middle.x - wide, top, wide * 2.0, size * 0.54), size * 0.07, Color(0.93, 0.94, 0.97), Color(0.68, 0.7, 0.78), FORM.INK, 2.0)
-	on.draw_rect(Rect2(middle.x - wide + 1.0, top + size * 0.17, wide * 2.0 - 2.0, size * 0.24), paint)
+	var the_size := area.size.x
+	var middle := area.get_center() - Vector2(0.0, the_size * 0.04)
+	var wide := the_size * 0.3
+	var top := middle.y - the_size * 0.18
+	on.draw_arc(Vector2(middle.x, top), wide, PI, TAU, 32, FORM.INK, the_size * 0.045, true)
+	ART.shape(on, Rect2(middle.x - wide, top, wide * 2.0, the_size * 0.54), the_size * 0.07, Color(0.93, 0.94, 0.97), Color(0.68, 0.7, 0.78), FORM.INK, 2.0)
+	on.draw_rect(Rect2(middle.x - wide + 1.0, top + the_size * 0.17, wide * 2.0 - 2.0, the_size * 0.24), paint)
 	on.draw_set_transform(Vector2(middle.x, top), 0.0, Vector2(1.0, 0.3))
 	on.draw_circle(Vector2.ZERO, wide, FORM.INK, true, -1.0, true)
 	on.draw_circle(Vector2.ZERO, wide * 0.88, paint, true, -1.0, true)

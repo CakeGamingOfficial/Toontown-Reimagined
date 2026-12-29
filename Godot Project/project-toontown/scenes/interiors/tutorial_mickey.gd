@@ -182,19 +182,19 @@ func _heading_to(from: Vector3, to: Vector3) -> float:
 
 ## The name of the place, over the first shot.
 func _welcome() -> void:
-	var sign := _PARTS.Sign.new()
-	sign.name = "Welcome"
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	(_host.call("hud") as CanvasLayer).add_child(sign)
+	var the_sign := _PARTS.Sign.new()
+	the_sign.name = "Welcome"
+	the_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(_host.call("hud") as CanvasLayer).add_child(the_sign)
 	var view := _camera.get_viewport().get_visible_rect().size
-	sign.size = Vector2(view.y * 0.92, view.y * 0.17)
-	sign.position = Vector2((view.x - sign.size.x) * 0.5, view.y * 0.07)
-	sign.say("Welcome to Toontown!")
-	_STAGE.pop(sign)
-	var leave := sign.create_tween()
+	the_sign.size = Vector2(view.y * 0.92, view.y * 0.17)
+	the_sign.position = Vector2((view.x - the_sign.size.x) * 0.5, view.y * 0.07)
+	the_sign.say("Welcome to Toontown!")
+	_STAGE.pop(the_sign)
+	var leave := the_sign.create_tween()
 	leave.tween_interval(2.6)
-	leave.tween_property(sign, "modulate:a", 0.0, 0.4)
-	leave.tween_callback(sign.queue_free)
+	leave.tween_property(the_sign, "modulate:a", 0.0, 0.4)
+	leave.tween_callback(the_sign.queue_free)
 
 
 func _process(delta: float) -> void:

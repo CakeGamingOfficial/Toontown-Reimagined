@@ -243,15 +243,15 @@ func _draw_pay(on: Sketch, top: float) -> float:
 	var need := _need(tab, _types[tab], _levels[tab])
 	var have := _merits[tab]
 	var complete := suit_complete(tab)
-	var ready := need <= 0 or have >= need
-	var y := pair(on, _MONEY_NAMES[tab], "Full" if ready else "%d of %d" % [have, need], top, int(px * 1.05))
-	ART.bar(on, Rect2(14.0, y - px * 0.45, on.size.x - 31.0, px * 0.8), 1.0 if ready else float(have) / float(need), 0.0, FORM.GREEN if ready else FORM.YELLOW)
+	var the_ready := need <= 0 or have >= need
+	var y := pair(on, _MONEY_NAMES[tab], "Full" if the_ready else "%d of %d" % [have, need], top, int(px * 1.05))
+	ART.bar(on, Rect2(14.0, y - px * 0.45, on.size.x - 31.0, px * 0.8), 1.0 if the_ready else float(have) / float(need), 0.0, FORM.GREEN if the_ready else FORM.YELLOW)
 	y += px * 1.35
 	if not complete:
 		return line(on, "Finish the suit to earn %s." % _MONEY_NAMES[tab], y, px, Color(FORM.INK, 0.75))
 	if suit_maxed(tab):
 		return line(on, "No promotions left. You made it!", y, int(px * 1.15), FORM.GREEN.darkened(0.4))
-	if ready:
+	if the_ready:
 		return line(on, "Ready for Promotion!", y, int(px * 1.25), FORM.GREEN.darkened(0.4))
 	return line(on, "%d more until your promotion" % (need - have), y, px)
 
@@ -576,9 +576,9 @@ static func part_count(dept: int) -> Vector2i:
 ## The sum behind recover_merits. Nothing is saved here.
 static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Array) -> Array[int]:
 	var gained: Array[int] = [0, 0, 0, 0, 0]
-	var scale := multiplier
+	var the_scale := multiplier
 	if _HOLIDAYS.invading():
-		scale *= 2.0
+		the_scale *= 2.0
 	for item in cogs:
 		if not (item is Dictionary):
 			continue
@@ -591,7 +591,7 @@ static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Ar
 		var points := _py_round(float(cog.get("level", 1)) * 0.5)
 		if _was_v2(cog):
 			points *= 2
-		gained[dept] += _py_round(float(points) * scale)
+		gained[dept] += _py_round(float(points) * the_scale)
 	for dept in mini(extra.size(), _DEPTS.size()):
 		var bonus := int(extra[dept])
 		if bonus > 0 and _wearing(parts, dept):
@@ -762,10 +762,10 @@ static func _dept_row(raw: Variant) -> Array:
 
 static func _read_disk(av_id: int = 0) -> Dictionary:
 	_ensure_book()
-	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
-	if owner <= 0:
+	var the_owner := av_id if av_id > 0 else ToonRoster.avatar_id()
+	if the_owner <= 0:
 		return {}
-	var row: Variant = _book.get(str(owner), {})
+	var row: Variant = _book.get(str(the_owner), {})
 	if row is Dictionary:
 		return (row as Dictionary).duplicate(true)
 	return {}
@@ -773,10 +773,10 @@ static func _read_disk(av_id: int = 0) -> Dictionary:
 
 static func _write_disk(record: Dictionary, av_id: int = 0) -> void:
 	_ensure_book()
-	var owner := av_id if av_id > 0 else ToonRoster.avatar_id()
-	if owner <= 0:
+	var the_owner := av_id if av_id > 0 else ToonRoster.avatar_id()
+	if the_owner <= 0:
 		return
-	_book[str(owner)] = record.duplicate(true)
+	_book[str(the_owner)] = record.duplicate(true)
 	_write_book()
 
 
@@ -794,10 +794,10 @@ static func _ensure_book() -> void:
 static func _claim_legacy() -> void:
 	if not (_book.get("parts", null) is Array):
 		return
-	var owner := ToonRoster.avatar_id()
-	if owner <= 0:
+	var the_owner := ToonRoster.avatar_id()
+	if the_owner <= 0:
 		return
-	var key := str(owner)
+	var key := str(the_owner)
 	if not _book.has(key):
 		_book[key] = {
 			"parts": _dept_row(_book.get("parts", [])),

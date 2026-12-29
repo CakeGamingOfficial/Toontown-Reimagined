@@ -51,6 +51,11 @@ const _PROTO_WASH := Color(0.42, 0.86, 1.0)
 ## Steel dressing outside the walkable space. The toon never reaches it.
 const _DRESSING: Array[String] = ["MultiDepartmentFinish", "MultiDepartmentBattleLighting"]
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
+const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
+const _WIN := preload("res://scenes/buildings/boss_win.gd")
+const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+## The building of a taskline mini-boss is a visit with a waiting room and one fight.
+const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 ## A Field Office. DistributedCogdoInterior's penthouse, elevator and paintings.
 const _PENTHOUSE := "res://assets/buildings/field_office/field_penthouse.glb"
 const _SUITE_CAR := "res://assets/buildings/field_office/field_elevator_in.glb"
@@ -144,6 +149,7 @@ var _out_shut := 1.0
 var _car_shut := 0.0
 var _layer: CanvasLayer
 var _banner: Label
+var _away: PanelContainer
 var _music: AudioStreamPlayer
 var _tune := ""
 var _cue := ""
@@ -157,6 +163,9 @@ var _cam_from := Vector3.ZERO
 var _look_from := Vector3.ZERO
 var _cam_blend := -1.0
 var _avoid := 0
+var _return_heading := 0.0
+var _win_props: Array[Node3D] = []
+var _win_fov := 0.0
 var _sad_told := 0
 ## The block whose warning is up, and the ones it was answered yes and no for.
 var _warning := 0
@@ -196,6 +205,8 @@ var _maze: Node
 ## The next floor's room, loaded in the background during the battle below it.
 var _next_path := ""
 var _next_scene: PackedScene
+## What a mini-boss needs later on, by path. It is let go when the visit is over.
+var _warm: Dictionary = {}
 
 
 func _ready() -> void:
@@ -297,6 +308,8 @@ func ride_view() -> Dictionary:
 	var run := _mine()
 	if run.is_empty():
 		return {}
+	if String(run.get("place", "")) != "":
+		return {"place": String(_PLACES.of(String(run["place"]))["title"])}
 	var kind := "Field Office" if bool(run.get("cogdo", false)) else "Cog Building"
 	return {"place": "%s, floor %d of %d" % [kind, int(run.get("floor", 0)) + 1, int(run.get("floors", 1))]}
 
@@ -404,6 +417,21 @@ func _warn(toon: Node, block: int, place: String) -> void:
 		_warned = 0
 
 
+## In by the front door of a mini-boss's building. back is where the Toon comes out again.
+func visit_place(block: int, back: Vector3, heading: float) -> void:
+	var toon := _toon()
+	if toon == null or _inside:
+		return
+	_return = back
+	_return_heading = heading
+	var hp: Vector2i = toon.call("battle_hp")
+	ToonNet.ask_board(_district(), _slug(), block, str(toon.call("battle_name")), hp.x, hp.y)
+
+
+func inside() -> bool:
+	return _inside
+
+
 func _enter(run: Dictionary) -> void:
 	if _inside:
 		return
@@ -412,6 +440,20 @@ func _enter(run: Dictionary) -> void:
 	if toon != null:
 		toon.call("hold_for_battle", true)
 	_ensure_room(run)
+	if toon != null and String(run.get("place", "")) != "" and _room != null:
+		var side := -1.6 + float(_seat_index(run)) * 1.1
+		toon.call("visit_friend", _room.global_position + Vector3(side, 0.2, _PLACES.LOBBY_HALF - 8.0), _heading_of(Vector3.FORWARD))
+
+
+## The waiting room's front door is behind a Toon who has just come in.
+func _offer_way_out(run: Dictionary) -> void:
+	var toon := _toon()
+	if toon == null or _room == null or _ask > 0.0 or int(run.get("floor", 0)) != 0:
+		return
+	var here: Vector3 = _room.to_local(toon.call("battle_point"))
+	if absf(here.x) < 4.0 and here.z > _PLACES.LOBBY_HALF - 2.6:
+		_ask = 1.2
+		ToonNet.ask_hop(_district(), _slug(), int(run.get("block", 0)))
 
 
 ## The end of a fight lets the toon go, and their own camera then pulls against
@@ -427,6 +469,13 @@ func _leave() -> void:
 		_banner.visible = false
 		return
 	_inside = false
+	for prop: Node3D in _win_props:
+		if is_instance_valid(prop):
+			prop.queue_free()
+	_win_props.clear()
+	if _win_fov > 0.0 and get_viewport().get_camera_3d() != null:
+		get_viewport().get_camera_3d().fov = _win_fov
+	_win_fov = 0.0
 	_floor_out = false
 	_banner.visible = false
 	if _maze != null:
@@ -440,6 +489,7 @@ func _leave() -> void:
 	_release_street()
 	_next_path = ""
 	_next_scene = null
+	_warm.clear()
 	_clear_cogs()
 	_drop_room()
 	var toon := _toon()
@@ -451,7 +501,8 @@ func _leave() -> void:
 	else:
 		var back := _return
 		back.y += 0.2
-		toon.call("visit_friend", back, 0.0)
+		toon.call("visit_friend", back, _return_heading)
+	_return_heading = 0.0
 	toon.call("hold_for_battle", false)
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
@@ -461,6 +512,7 @@ func _leave() -> void:
 
 func _show(run: Dictionary, delta: float) -> void:
 	var state := String(run.get("state", ""))
+	var place := _PLACES.of(String(run.get("place", "")))
 	var office: bool = run.get("cogdo", false) == true
 	if office and _maze.call("busy") and int(run.get("floor", 0)) > 0:
 		_maze.call("settle", run)
@@ -474,7 +526,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		if state == "maze" or state == "mazeend" or state == "suite" or state == "rescue":
 			return
 	var block := int(run.get("block", 0))
-	var buildings := _buildings()
+	# A mini-boss's building has no elevator on the street.
+	var buildings := _buildings() if place.is_empty() else null
 	var fight := _fight_of(run)
 	var fight_state := String(fight.get("state", ""))
 	var closed := 0.0
@@ -533,6 +586,9 @@ func _show(run: Dictionary, delta: float) -> void:
 		if state == "riding" or state == "battle" or state == "victory" or state == "failed" or state == "resting" or state == "floorboard":
 			story = int(run.get("floor", 0))
 		buildings.call("set_story", block, story)
+	if _buildings() != null:
+		buildings = _buildings()
+		var story := int(run.get("floor", 0)) if state in ["riding", "battle", "victory", "failed", "resting", "floorboard"] else -1
 		var floors := int(run.get("floors", 1))
 		if _car != null:
 			buildings.call("paint_elevator", _car, floors, story)
@@ -548,13 +604,13 @@ func _show(run: Dictionary, delta: float) -> void:
 		if fight_state == "reward" and not _boss_floor(run):
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			_play_theme(run, _BOSS_MUSIC, _BATTLE_VOL)
+			_play_theme(run, String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
 		else:
 			_play_theme(run, _FLOOR_MUSIC, _BATTLE_VOL)
 	elif state == "resting" or state == "floorboard":
 		_hold_street()
 		_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
-	elif state == "victory" or state == "failed":
+	elif state == "victory" or state == "failed" or state == "won":
 		_hold_street()
 		_quiet()
 	else:
@@ -567,6 +623,8 @@ func _show(run: Dictionary, delta: float) -> void:
 	if state == "resting":
 		_banner.visible = false
 		_offer_next(run)
+		if not place.is_empty():
+			_offer_way_out(run)
 		_step_far_car(run, delta)
 		return
 	if state == "floorboard":
@@ -577,6 +635,8 @@ func _show(run: Dictionary, delta: float) -> void:
 			# Someone else is in the car. This toon still has the room, and can
 			# see the clock and the others waiting.
 			_offer_next(run)
+			if not place.is_empty():
+				_offer_way_out(run)
 			_paint_clock(_out, not bool(run.get("depart", false)), float(run.get("left", 0.0)))
 			_step_far_car(run, delta)
 		return
@@ -588,12 +648,22 @@ func _show(run: Dictionary, delta: float) -> void:
 		_aim_ride(6.0 - float(run.get("left", 0.0)))
 		_pose_ride(run, delta)
 		return
+	elif state == "won":
+		_credit_place(run)
+		_play_win(run, delta)
+		_banner.visible = String(place.get("won", "")) != ""
+		_banner.text = String(place.get("won", ""))
+		return
+	elif state == "failed" and not place.is_empty():
+		_banner.text = String(place["lost"])
 	elif state == "victory":
 		_banner.text = "You took the building back!"
 	elif state == "failed":
 		_banner.text = "The Cogs kept the building."
 	elif fight_state == "reserves":
+		var star := _SCENES.arriving(fight)
 		_banner.visible = false
+		_speak_away(star, _reserve_elapsed(fight, 0.0))
 	elif state == "battle":
 		_banner.visible = false
 	else:
@@ -690,6 +760,48 @@ func _drop_floor() -> void:
 	_clear_cogs()
 	_quiet()
 	_release_street()
+
+
+## Flowers come up where the boss fell, and what it was carrying floats down.
+func _play_win(run: Dictionary, delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if _room == null or camera == null:
+		return
+	var about := _PLACES.of(String(run["place"]))
+	var age := _RUNS.WIN_TIME - _smooth_left(run, delta)
+	var spot := _room.global_position + Vector3(0.0, 0.0, -4.0)
+	if _win_props.is_empty():
+		_win_fov = camera.fov
+		for path: String in about["win"]:
+			var prop := (load(path) as PackedScene).instantiate() as Node3D
+			_room.add_child(prop)
+			_win_props.append(prop)
+	if String(run["place"]) == _PLACES.GROUNDBREAKER:
+		_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	var grown := clampf((age - 0.6) / 0.7, 0.0, 1.0)
+	var bounce := 1.0 + sin(grown * PI) * 0.35 if grown > 0.0 else 0.0
+	_win_props[0].global_transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(grown * bounce, 0.001)), spot)
+	var fall := clampf(age / 4.0, 0.0, 1.0)
+	var sway := (1.0 - fall) * 1.6
+	var low := spot + Vector3(3.6 + sin(age * 2.3) * sway, lerpf(12.0, 1.9, fall) + (sin(age * 2.0) * 0.12 if fall >= 1.0 else 0.0), 3.0)
+	_win_props[1].global_transform = Transform3D(Basis.from_euler(Vector3(sin(age * 2.3) * sway * 0.35, -PI * 0.5 + 0.25, sin(age * 1.9) * sway * 0.3)), low)
+	camera.global_position = _room.global_position + Vector3(3.6 - age * 0.25, 5.2, 13.0)
+	camera.look_at(spot + Vector3(1.0, 2.4, 0.0), Vector3.UP)
+	camera.fov = 50.0
+
+
+## Beating the boss counts for every Toon who is still standing.
+func _credit_place(run: Dictionary) -> void:
+	_keep_held()
+	if _credited_run == int(run.get("id", 0)):
+		return
+	_credited_run = int(run.get("id", 0))
+	var tasks := ToonTasks.live()
+	for toon: Dictionary in run.get("toons", []):
+		if tasks != null and int(toon.get("id", 0)) == ToonNet.peer_id() and int(toon.get("hp", 0)) > 0:
+			var id := String(run["place"])
+			tasks.note_events([{"kind": "boss", "boss": id, "place": int(_PLACES.of(id)["zone"])}] as Array[Dictionary])
 
 
 func _credit_building(run: Dictionary) -> void:
@@ -1143,7 +1255,7 @@ func _ensure_room(run: Dictionary) -> void:
 	if office:
 		kind = "maze" if int(run.get("floor", 0)) == 0 else "penthouse"
 	var mix := String(run.get("mix", ""))
-	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix:
+	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix and int(_room.get_meta("spot", 0)) == int(run.get("spot", 0)):
 		return
 	if _room != null:
 		_drop_room()
@@ -1173,7 +1285,8 @@ func _ensure_room(run: Dictionary) -> void:
 	_room.set_meta("block", block)
 	_room.set_meta("kind", kind)
 	_room.set_meta("mix", mix)
-	_room.position = _RUNS.room_origin(block)
+	_room.set_meta("spot", int(run.get("spot", 0)))
+	_room.position = _RUNS.room_at(run)
 	add_child(_room)
 	if office:
 		_fit_field_room(run, kind)
@@ -1191,7 +1304,8 @@ func _ensure_room(run: Dictionary) -> void:
 	if _room.find_children("*", "StaticBody3D", true, false).is_empty():
 		_solid_room(_room)
 	# The floor model marks elevator-in and elevator-out. The cars hang on those.
-	_car = _park_car("In", _find(_room, "elevator-in"))
+	# A mini-boss's waiting room has its front door there instead.
+	_car = _park_car("In", _find(_room, "elevator-in")) if kind != "lobby" or String(run.get("place", "")) == "" else null
 	_out = _park_car("Out", _find(_room, "elevator-out"))
 	for car: Node3D in [_car, _out]:
 		if car == null or mix == "":
@@ -1229,6 +1343,8 @@ func _fit_field_room(run: Dictionary, kind: String) -> void:
 func _own_rooms(run: Dictionary) -> Dictionary:
 	if bool(run.get("cogdo", false)):
 		return {}
+	if String(run.get("place", "")) != "":
+		return _PLACES.of(String(run["place"]))["rooms"]
 	if String(run.get("mix", "")) != "":
 		return _MIXED_ROOMS
 	return _PROTO_ROOMS if String(run.get("track", "")) == "p" else {}
@@ -1238,8 +1354,13 @@ func _own_rooms(run: Dictionary) -> Dictionary:
 ## ride. The battle on the floor below is plenty of time to do it quietly.
 func _load_ahead(run: Dictionary) -> void:
 	var rooms := _own_rooms(run)
-	if rooms.is_empty() or String(run.get("state", "")) != "battle":
+	var place := String(run.get("place", ""))
+	# A mini-boss has no fight below his room, so his is loaded while the Toons are in the lobby.
+	var state := String(run.get("state", ""))
+	if rooms.is_empty() or (state != "battle" and (place == "" or not state in ["resting", "floorboard"])):
 		return
+	if place != "":
+		_warm_up(_PLACES.of(place))
 	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
 	var path := String(rooms.get(kind, ""))
 	if path == "":
@@ -1252,6 +1373,16 @@ func _load_ahead(run: Dictionary) -> void:
 		return
 	if _next_scene == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 		_next_scene = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+## Everything else a mini-boss brings along, loaded quietly before it is needed.
+func _warm_up(about: Dictionary) -> void:
+	for path: String in about.get("ahead", []) + about.get("win", []):
+		if not _warm.has(path):
+			_warm[path] = null
+			ResourceLoader.load_threaded_request(path)
+		elif _warm[path] == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			_warm[path] = ResourceLoader.load_threaded_get(path)
 
 
 ## The statues are nearly all metal in the model. Metal only shows what it
@@ -1589,7 +1720,7 @@ func arrival_seat(index: int) -> Vector3:
 
 func _seat(run: Dictionary) -> Vector3:
 	if _car == null:
-		return _RUNS.room_origin(int(run.get("block", 0)))
+		return _RUNS.room_at(run)
 	return _car.global_transform * _SEATS[_seat_index(run) % _SEATS.size()]
 
 
@@ -2477,7 +2608,7 @@ func _mask_remotes(run: Dictionary) -> void:
 		var other: Dictionary = item
 		var together := mine > 0 and int(other.get("id", 0)) == mine
 		var state := String(other.get("state", ""))
-		var gone := state == "riding" or state == "battle" or state == "victory" or state == "failed" or state == "resting" or state == "floorboard" or state == "maze" or state == "mazeend" or state == "suite" or state == "rescue"
+		var gone := state == "riding" or state == "battle" or state == "victory" or state == "failed" or state == "resting" or state == "floorboard" or state == "maze" or state == "mazeend" or state == "suite" or state == "rescue" or state == "won"
 		if together or not gone:
 			continue
 		for rider in other.get("toons", []):
@@ -2549,3 +2680,39 @@ func _vec(value: Variant) -> Vector3:
 		if row.size() >= 3:
 			return Vector3(float(row[0]), float(row[1]), float(row[2]))
 	return Vector3.ZERO
+
+
+## What a boss says in its opening scene while the camera is on something else. It is the
+## same metal box its words come up in over its head, along the bottom of the screen.
+func _speak_away(star: Dictionary, elapsed: float) -> void:
+	var said := _SCENES.caption_at(star, elapsed) if not star.is_empty() else ""
+	if said == "":
+		_hush_away()
+		return
+	if _away == null:
+		_away = PanelContainer.new()
+		_away.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box := _SpeechBox.make(_SpeechBox.TOON_RIM, 18.0, Vector2(12.0, 8.0), true) as _SpeechBox
+		box.tail = false
+		_away.add_theme_stylebox_override("panel", box)
+		var words := Label.new()
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_away.add_child(words)
+		_banner.get_parent().add_child(_away)
+	var view := get_viewport().get_visible_rect().size
+	var px := maxi(roundi(view.y * 0.034), 12)
+	var line := _away.get_child(0) as Label
+	line.add_theme_font_override("font", ToonGui.suit_font())
+	line.add_theme_font_size_override("font_size", px)
+	line.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+	line.text = said
+	var look := _away.get_theme_stylebox("panel") as _SpeechBox
+	look.tune(Color.WHITE, _SpeechBox.TOON_RIM, float(px))
+	_away.visible = true
+	_away.reset_size()
+	_away.position = Vector2((view.x - _away.size.x) * 0.5, view.y * 0.9 - _away.size.y)
+
+
+func _hush_away() -> void:
+	if _away != null:
+		_away.visible = false

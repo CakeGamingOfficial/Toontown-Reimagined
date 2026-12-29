@@ -81,8 +81,6 @@ var _falling := false
 var _fall_t := 0.0
 var _splashed := false
 var _fall_who := 0
-var _fall_from := Vector3.ZERO
-var _fall_to := Vector3.ZERO
 var _waters: Array[Vector3] = [
 	Vector3(-0.2, 16.0, 0.0),
 	Vector3(0.0, 18.0, 0.0),

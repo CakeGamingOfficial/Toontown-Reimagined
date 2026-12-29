@@ -14,11 +14,15 @@ static var _streets: Dictionary = {}
 static var _cogs: Dictionary = {}
 
 
+## The road from Donald's Dock to Acorn Acres is not one of the Dock's own three streets.
+const _ROADS: Array[int] = [1400]
+
+
 ## Every street of a playground, lowest number first.
 static func streets(hood: int) -> Array[int]:
 	var found: Array[int] = []
 	for zone: int in _SUITS.ZONE_SLUG:
-		if zone - posmod(zone, 1000) == hood:
+		if zone - posmod(zone, 1000) == hood and not zone in _ROADS:
 			found.append(zone)
 	found.sort()
 	return found
@@ -29,17 +33,12 @@ static func share(zone: int, dept: String) -> float:
 	var row := _row(zone)
 	if row.is_empty():
 		return 0.0
-	var proto := float(_SUITS.PROTO_SHARE.get(String(_SUITS.ZONE_SLUG[zone]), 0))
+	var slug := String(_SUITS.ZONE_SLUG[zone])
 	if dept == "p":
-		return proto
+		return float(_SUITS.PROTO_SHARE.get(slug, 0))
 	var at := _ORDER.find(dept)
-	var tracks: Array = row["tracks"]
-	if at < 0 or at >= tracks.size():
-		return 0.0
-	var whole := 0.0
-	for part: Variant in tracks:
-		whole += float(part)
-	return float(tracks[at]) / maxf(whole, 1.0) * (100.0 - proto)
+	var shares: Array[float] = _SUITS.dept_shares(slug)
+	return shares[at] if at >= 0 and at < shares.size() else 0.0
 
 
 static func levels(zone: int) -> Array[int]:

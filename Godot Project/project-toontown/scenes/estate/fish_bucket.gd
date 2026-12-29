@@ -23,10 +23,10 @@ static func place(host: Node3D) -> void:
 	body.position = _AT
 	body.rotation_degrees.y = _TURN
 	body.add_child(_MODEL.instantiate())
-	var round := CylinderShape3D.new()
-	round.radius = 1.1
-	round.height = 2.4
-	_solid(body, round, Vector3(0.0, 1.2, 0.0))
+	var the_round := CylinderShape3D.new()
+	the_round.radius = 1.1
+	the_round.height = 2.4
+	_solid(body, the_round, Vector3(0.0, 1.2, 0.0))
 	var board := BoxShape3D.new()
 	board.size = Vector3(4.0, 4.6, 0.5)
 	_solid(body, board, Vector3(0.0, 2.3, -1.35))

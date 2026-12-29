@@ -118,20 +118,20 @@ static func of_battles(mint: int, number: int) -> Dictionary[String, int]:
 	return found
 
 
-static func choose(mint: int, number: int, floor: Dictionary) -> void:
+static func choose(mint: int, number: int, the_floor: Dictionary) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number * 4099 + mint
-	for piece: Dictionary in floor["pieces"]:
+	for piece: Dictionary in the_floor["pieces"]:
 		if String(piece["kind"]) == "room" and _NEW.is_new(int(piece["id"])):
 			piece["version"] = dice.randi_range(0, 1)
 	for id: String in _ROOMS:
 		var version := dice.randi_range(0, 1)
-		for piece: Dictionary in floor["pieces"]:
+		for piece: Dictionary in the_floor["pieces"]:
 			if String(piece["kind"]) != "room" or str(int(piece["id"])) != id:
 				continue
 			piece["version"] = version
 			if version == 1 and _ROOMS[id].has("goons"):
-				_send(floor["goons"], int(id), _ROOMS[id]["goons"], _at(piece))
+				_send(the_floor["goons"], int(id), _ROOMS[id]["goons"], _at(piece))
 
 
 static func _send(goons: Array, room: int, rounds: Dictionary, at: Transform3D) -> void:

@@ -144,7 +144,7 @@ func _heading(words: String, y: float) -> void:
 
 
 func _draw_track(track: int) -> void:
-	var exp: int = _card["exp"][track]
+	var the_exp: int = _card["exp"][track]
 	var open: bool = _card["open"][track] != 0
 	var tint: Color = ToonLoadout.TRACK_COLORS[track] if open else Color(0.75, 0.75, 0.78)
 	var y := track * _GAG_ROW
@@ -155,14 +155,14 @@ func _draw_track(track: int) -> void:
 		_write("Not learned yet", Vector2(290.0, y + 21.0), 15.0, 220.0, Color(_LOOK.INK, 0.7))
 		return
 	_write(ToonLoadout.TRACK_NAMES[track], Vector2(59.0, y + 13.0), 15.0, 104.0, Color.WHITE, 0.5, 4.0)
-	var full := exp >= ToonLoadout.max_skill()
-	var goal := ToonLoadout.for_selected().goal_for(track, exp)
-	_tube(Rect2(7.0, y + 24.0, 104.0, 13.0), exp, goal, "Max EXP" if full else "%d/%d" % [exp, goal])
+	var full := the_exp >= ToonLoadout.max_skill()
+	var goal := ToonLoadout.for_selected().goal_for(track, the_exp)
+	_tube(Rect2(7.0, y + 24.0, 104.0, 13.0), the_exp, goal, "Max EXP" if full else "%d/%d" % [the_exp, goal])
 	var each := (WIDE - 118.0) / 7.0
 	for level: int in 7:
 		var cell := Rect2(116.0 + level * each, y + 4.0, each - 4.0, _GAG_ROW - 12.0)
 		var box := Rect2(cell.position * k, cell.size * k)
-		if exp < ToonLoadout.skill_at(track, level):
+		if the_exp < ToonLoadout.skill_at(track, level):
 			ART.blob(self, box, 7.0 * k, Color(0.0, 0.0, 0.0, 0.12), Color(0.0, 0.0, 0.0, 0.12))
 			continue
 		var many: int = _card["counts"][track * 7 + level]
@@ -210,9 +210,9 @@ func _grid_tasks(tasks: Array[Dictionary], y: float, ink: bool) -> float:
 
 func _draw_task(task: Dictionary, at: Vector2) -> void:
 	var slot: String = task["slot"]
-	var ready: bool = task["ready"]
+	var the_ready: bool = task["ready"]
 	var tint: Color = _SPECIAL_TINTS.get(slot, Color(0.98, 0.72, 0.2))
-	if ready:
+	if the_ready:
 		tint = _GREEN
 	ART.card(self, _area(at.x + 1.0, at.y + 1.0, _TASK.x - 2.0, _TASK.y - 3.0), 12.0 * k, tint, 3.0 * k)
 	var hub := at + Vector2(31.0, 33.0)
@@ -230,7 +230,7 @@ func _draw_task(task: Dictionary, at: Vector2) -> void:
 	var bar := Rect2(x, at.y + 43.0, room, 13.0)
 	if task["done"]:
 		_write("All done!", Vector2(x, at.y + 50.0), 14.0, room, _GREEN.darkened(0.4), 0.0)
-	elif ready:
+	elif the_ready:
 		_tube(bar, 1, 1, "Complete!")
 	else:
 		_tube(bar, task["have"], goal, "%d of %d" % [mini(task["have"], goal), goal] if goal > 1 else "Not done yet")

@@ -90,11 +90,11 @@ func _build_water() -> void:
 
 
 func _build_island(at: Vector3, index: int) -> void:
-	var round := CylinderShape3D.new()
-	round.radius = 8.0
-	round.height = -_BED
+	var the_round := CylinderShape3D.new()
+	the_round.radius = 8.0
+	the_round.height = -_BED
 	var shape := CollisionShape3D.new()
-	shape.shape = round
+	shape.shape = the_round
 	_still.add_child(shape)
 	shape.position = at + Vector3.UP * _BED * 0.5
 	_drum(at + Vector3.UP * _BED * 0.5, 7.9, 9.6, -_BED - 0.02, plain(Color(0.52, 0.4, 0.26)), 28)
@@ -140,11 +140,11 @@ func _add_pad(at: Vector3, index: int) -> void:
 	pad.body.sync_to_physics = false
 	pad.body.collision_layer = 1
 	pad.body.collision_mask = 0
-	var round := CylinderShape3D.new()
-	round.radius = _WIDE
-	round.height = 0.6
+	var the_round := CylinderShape3D.new()
+	the_round.radius = _WIDE
+	the_round.height = 0.6
 	var shape := CollisionShape3D.new()
-	shape.shape = round
+	shape.shape = the_round
 	shape.position.y = -0.3
 	pad.body.add_child(shape)
 	add_child(pad.body)

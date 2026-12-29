@@ -137,9 +137,9 @@ class Trail extends Control:
 		names = titles
 		mouse_exited.connect(_point.bind(-1))
 
-	func go(step: int, ready: bool) -> void:
+	func go(step: int, the_ready: bool) -> void:
 		at = step
-		open = ready
+		open = the_ready
 		if _glide != null:
 			_glide.kill()
 		if is_inside_tree() and not is_equal_approx(_slide, float(step)):

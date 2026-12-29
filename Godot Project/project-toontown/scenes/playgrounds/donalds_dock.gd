@@ -178,12 +178,12 @@ func _process_fish() -> void:
 
 func _panda_transform(cells: Array) -> Transform3D:
 	# The exporter writes Panda's row-major matrix into glTF's column-major slot.
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	return Transform3D(basis, Vector3(cells[12], cells[13], cells[14]))
+	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))
 
 
 func _read_json(path: String) -> Dictionary:
@@ -416,11 +416,11 @@ func _ride_collision(root: Node) -> void:
 func _close_hq_doors(node: Node) -> void:
 	# The slabs are stored facing into the hull. Closed, they match the door
 	# origin and the black frame holes stay hidden.
-	var name := String(node.name)
-	if name.begins_with("doorFrameHole"):
+	var the_name := String(node.name)
+	if the_name.begins_with("doorFrameHole"):
 		node.visible = false
-	elif (name.begins_with("leftDoor_") or name.begins_with("rightDoor_")) and node is Node3D:
-		var index := name.get_slice("_", name.get_slice_count("_") - 1)
+	elif (the_name.begins_with("leftDoor_") or the_name.begins_with("rightDoor_")) and node is Node3D:
+		var index := the_name.get_slice("_", the_name.get_slice_count("_") - 1)
 		var origin := _find_exact(self, "door_origin_" + index) as Node3D
 		if origin:
 			var placed := (node as Node3D).global_transform

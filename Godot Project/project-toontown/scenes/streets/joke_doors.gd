@@ -380,10 +380,10 @@ func _local_door_center(mesh_instance: MeshInstance3D) -> Variant:
 	if _door_sized(full.size):
 		return full.get_center()
 	var up := _up_axis(full.size)
-	var floor := full.position[up]
+	var the_floor := full.position[up]
 	var low := PackedVector3Array()
 	for point in points:
-		if point[up] <= floor + 8.5:
+		if point[up] <= the_floor + 8.5:
 			low.append(point)
 	if low.size() < 3:
 		return null

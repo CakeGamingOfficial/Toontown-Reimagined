@@ -257,20 +257,20 @@ func _paint() -> void:
 	var area := _board.size
 	_board.draw_rect(Rect2(Vector2.ZERO, area), Color(0.93, 0.95, 0.82))
 	_board.draw_rect(Rect2(Vector2.ZERO, area), Color(0.45, 0.28, 0.12), false, 4.0)
-	var round := _CELL * 0.48 / _wide() * area.x
+	var the_round := _CELL * 0.48 / _wide() * area.x
 	var guide := _project(_aim, 0.0).x
 	if not _won:
 		_board.draw_dashed_line(Vector2(guide, 4.0), Vector2(guide, area.y - 4.0), Color(0.45, 0.28, 0.12, 0.35), 2.0, 10.0)
-		_bean(Vector2(area.x - round * 1.6, round * 1.6), round * 0.7, _next, false)
+		_bean(Vector2(area.x - the_round * 1.6, the_round * 1.6), the_round * 0.7, _next, false)
 	for bean in _beans:
-		_bean(_project(float(bean["x"]), float(bean["z"])), round, int(bean["color"]), bool(bean["foundation"]))
+		_bean(_project(float(bean["x"]), float(bean["z"])), the_round, int(bean["color"]), bool(bean["foundation"]))
 
 
-func _bean(at: Vector2, round: float, color: int, ringed: bool) -> void:
+func _bean(at: Vector2, the_round: float, color: int, ringed: bool) -> void:
 	var ink := _COLORS[color]
 	if ringed:
-		_board.draw_circle(at, round * 1.18, Color(1.0, 0.85, 0.15), true, -1.0, true)
-	_PANEL.jelly(_board, at, round * 0.98, ink)
+		_board.draw_circle(at, the_round * 1.18, Color(1.0, 0.85, 0.15), true, -1.0, true)
+	_PANEL.jelly(_board, at, the_round * 0.98, ink)
 
 
 ## The board shows half a bean past the outer cells, so none is cut off.

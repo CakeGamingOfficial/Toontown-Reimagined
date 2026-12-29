@@ -9,6 +9,8 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -284,6 +286,8 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		fight["wave"] = true
 	if spawn is Vector3:
 		fight["spawn"] = [spawn.x, spawn.y, spawn.z]
+	if reserves.any(func(cog: Variant) -> bool: return cog is Dictionary and (cog as Dictionary).has("wave")):
+		fight["in_turn"] = true
 	_next += 1
 	_fights.append(fight)
 	if building != 0 and floor_index <= 0:
@@ -414,8 +418,9 @@ func open_task(district: int, slug: String, peer: int, sent: Dictionary) -> void
 
 
 ## Some ToonTasks want a battle against two Cogs. When nobody else walked in, one more comes.
-## mixed asks for one from another department, for a battle against two of them.
-func send_second(peer: int, fight_id: int, mixed := false) -> void:
+## mixed asks for one from another department, for a battle against two of them, and want says
+## which department has to be one of the two.
+func send_second(peer: int, fight_id: int, mixed := false, want := "") -> void:
 	var fight := _by_id(fight_id)
 	if not ToonNet.is_authority() or fight.is_empty() or _toon(fight, peer).is_empty() or fight.has("waves") or fight.has("task") or bool(fight.get("closed", false)):
 		return
@@ -427,10 +432,16 @@ func send_second(peer: int, fight_id: int, mixed := false) -> void:
 	var here: Dictionary = cogs[0]
 	var code := String(here["code"])
 	if mixed:
+		var there := ""
 		for item: Variant in cogs:
-			if String((item as Dictionary)["dept"]) != String(here["dept"]):
-				return
-		code = _other_code(String(fight["slug"]), String(here["dept"]), int(here["level"]))
+			if not there.contains(String((item as Dictionary)["dept"])):
+				there += String((item as Dictionary)["dept"])
+		if there.length() > 1 and (want == "" or there.contains(want)):
+			return
+		if want != "" and not there.contains(want):
+			code = String(_ODDS.cog_at(want, clampi(int(here["level"]) - 1, 1, 6)).get("code", ""))
+		else:
+			code = _other_code(String(fight["slug"]), String(here["dept"]), int(here["level"]))
 	var cog := _task_cog({"code": code, "level": int(here["level"]), "at": fight["origin"]})
 	if cog.is_empty():
 		return
@@ -554,7 +565,7 @@ func can_run(fight: Dictionary) -> bool:
 	return true
 
 
-func choose(fight_id: int, peer: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	if not ToonNet.is_authority():
 		return
 	var fight := _by_id(fight_id)
@@ -586,13 +597,13 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, exp: 
 		return
 	var known := ToonNet.stored_exp(peer, track)
 	if known >= 0:
-		exp = known
+		the_exp = known
 	var pick := {
 		"id": peer,
 		"track": track,
 		"level": level,
 		"target": target,
-		"exp": clampi(exp, 0, 10500),
+		"exp": clampi(the_exp, 0, 10500),
 		"organic": track >= 0 and track <= 6 and level >= 0 and ToonNet.stored_organic(peer, track) >= level,
 		"locked": locked,
 	}
@@ -1031,6 +1042,9 @@ func _begin_faceoff(fight: Dictionary) -> void:
 	fight["walk"] = walk
 	fight["left"] = taunt_for + walk
 	fight["taunt"] = _taunt_line(lead)
+	var shout := _SCENES.call_line(fight)
+	if shout != "":
+		fight["taunt"] = shout
 	fight["taunt_cog"] = int(lead.get("id", 0))
 	fight["cam_side"] = 5.0 if randi() % 2 == 0 else -5.0
 	fight["cam_high"] = randi() % 3
@@ -1103,6 +1117,8 @@ func _resolve(fight: Dictionary) -> void:
 		var body: Dictionary = suits[body_index]
 		body["was"] = int(body.get("hp", 0))
 		body["coins_was"] = int(body.get("coins", 0))
+		body["dug_was"] = int(body.get("dug", 0))
+		body["ball_was"] = bool(body.get("ball", false))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
@@ -1169,6 +1185,10 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if int(fighter.get("frozen", 0)) > 0:
 			fighter["frozen"] = int(fighter["frozen"]) - 1
+			continue
+		if _GROUND.sits_out(fighter):
+			if _GROUND.ball_swings(fighter):
+				_wreck(fight, fighter, beats)
 			continue
 		_suit_attack(fight, fighter, beats)
 	_MINI.end_round(fight, beats, _bags(fight))
@@ -1430,7 +1450,10 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		if gag_track == 6 and lured:
 			beats.append(_beat("%s called %s, but the %s missed the lured %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, false, 0))
 			continue
+		var full_hp := npc_hp
+		npc_hp = _GROUND.cut(suit, npc_hp, gag_track)
 		_hurt_cog(suit, npc_hp, gag_track)
+		var soaked_through := _GROUND.wash(suit, gag_track)
 		if gag_track == 3 or gag_track == ToonLoadout.THROW or gag_track == ToonLoadout.SQUIRT:
 			_clear_lure(suit)
 		var revived := _revive_suit(suit)
@@ -1438,6 +1461,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		if not revived and int(suit.get("hp", 0)) <= 0:
 			line += " The %s is defeated." % cog_name
 		var beat := _beat(line, gag_track, gag_level, toon, suit, true, npc_hp)
+		_note_ground(beat, soaked_through, npc_hp < full_hp)
+		npc_hp = full_hp
 		if revived:
 			beat["cog_hp"] = 0
 			beat["revived"] = true
@@ -1526,8 +1551,12 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var woke := bool(suit.get("lured", false)) and (track == 3 or track == ToonLoadout.THROW or track == ToonLoadout.SQUIRT)
 		# Throw and squirt add half the hit again when the cog is lured.
 		dealt += knockback_bonus(track, damage, woke)
+		var full_hit := dealt
+		dealt = _GROUND.cut(suit, dealt, track)
+		var counted := _GROUND.cut(suit, damage, track)
 		var before_hp := int(suit.get("hp", 0))
 		_hurt_cog(suit, dealt, track)
+		var washed := _GROUND.wash(suit, track)
 		var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
 		if woke:
 			_clear_lure(suit)
@@ -1539,6 +1568,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		if not revived and int(suit.get("hp", 0)) <= 0:
 			line += " The %s is defeated." % cog_name
 		var beat := _beat(line, track, level, toon, suit, true, dealt)
+		_note_ground(beat, washed, dealt < full_hit)
 		if woke:
 			beat["lured"] = true
 		if revived:
@@ -1547,11 +1577,19 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 			beat["lasered"] = bool(suit.get("laser", false))
 		_tag_surge(fight, beat, track)
 		beats.append(beat)
-		_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), damage, beats.size() - 1)
+		_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), counted, beats.size() - 1)
 		landed = true
 	_SUMMARY.note(fight, int(toon.get("id", 0)), who, harm, 0, 1)
 	if landed and track != 1:
 		_grant(fight, int(toon.get("id", 0)), track, level)
+
+
+## A gag on the Groundbreaker, for what the Toons see when it lands.
+func _note_ground(beat: Dictionary, washed: bool, halved: bool) -> void:
+	if washed:
+		beat["banner"] = "Washed out! He misses his turn!"
+	if halved:
+		beat["halved"] = true
 
 
 ## Two or more trap gags in the same round throw, then both props are removed.
@@ -1777,7 +1815,7 @@ static func knockback_bonus(track: int, damage: int, lured: bool) -> int:
 
 
 ## The chance a gag hits one cog, or a whole group, before the round rolls.
-static func hit_chance(track: int, level: int, organic: bool, exp: int, defense: int, lured_count: int, target_count: int) -> int:
+static func hit_chance(track: int, level: int, organic: bool, the_exp: int, defense: int, lured_count: int, target_count: int) -> int:
 	if track == 1:
 		return 100
 	var count := maxi(target_count, 1)
@@ -1790,16 +1828,16 @@ static func hit_chance(track: int, level: int, organic: bool, exp: int, defense:
 	var prop := ToonLoadout.gag_accuracy(track, level)
 	if track == 2 and organic:
 		prop = ToonLoadout.lure_organic_accuracy(level)
-	var acc := prop + exp_accuracy(exp, track) - maxi(defense, 0)
+	var acc := prop + exp_accuracy(the_exp, track) - maxi(defense, 0)
 	if track != 2 and track != ToonLoadout.TOON_UP and track != 6 and not all_lured and lured > 0:
 		acc += int(100.0 * float(lured) / float(count))
 	return clampi(acc, 0, _MAX_TOON_ACC)
 
 
-static func exp_accuracy(exp: int, track: int) -> int:
+static func exp_accuracy(the_exp: int, track: int) -> int:
 	var skill := 0
 	for index in 7:
-		if exp >= ToonLoadout.skill_at(track, index):
+		if the_exp >= ToonLoadout.skill_at(track, index):
 			skill = index
 	var bonus := _EXP_BONUS[clampi(skill, 0, _EXP_BONUS.size() - 1)]
 	if track == ToonLoadout.TOON_UP:
@@ -1836,10 +1874,10 @@ static func combo_extra(hits: int, base_total: int) -> int:
 	return int(ceil(float(base_total) * 20.0 / 100.0))
 
 
-func _exp_bonus(exp: int, track: int) -> int:
+func _exp_bonus(the_exp: int, track: int) -> int:
 	var level := 0
 	for index in 7:
-		if exp >= ToonLoadout.skill_at(track, index):
+		if the_exp >= ToonLoadout.skill_at(track, index):
 			level = index
 	var bonus := _EXP_BONUS[clampi(level, 0, _EXP_BONUS.size() - 1)]
 	if track == ToonLoadout.TOON_UP:
@@ -1919,11 +1957,11 @@ func _age_lures(fight: Dictionary) -> void:
 		var suit: Dictionary = item
 		if int(suit.get("hp", 0)) <= 0 or not bool(suit.get("lured", false)):
 			continue
-		var round := int(suit.get("lure_round", -1)) + 1
-		suit["lure_round"] = round
-		if round >= int(suit.get("lure_max", 1)):
+		var the_round := int(suit.get("lure_round", -1)) + 1
+		suit["lure_round"] = the_round
+		if the_round >= int(suit.get("lure_max", 1)):
 			_clear_lure(suit)
-		elif round > 0 and randi_range(0, 99) < int(suit.get("lure_wake", 0)):
+		elif the_round > 0 and randi_range(0, 99) < int(suit.get("lure_wake", 0)):
 			_clear_lure(suit)
 
 
@@ -2024,15 +2062,8 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		}
 		if landed:
 			any_hit = true
-			victim["hp"] = maxi(int(victim.get("hp", 0)) - damage, 0)
-			row["damage"] = damage
-			row["hp"] = int(victim.get("hp", 0))
-			row["died"] = int(victim.get("hp", 0)) <= 0
-			if bool(row["died"]):
-				any_died = true
-				row["skill"] = _skill_copy(fight, int(victim.get("id", 0)))
-				_cash_out(fight, victim)
-				ToonNet.persist_zero_gags(_avatar(victim))
+			_hurt_toon(fight, victim, damage, row)
+			any_died = any_died or bool(row["died"])
 		victims.append(row)
 	var first: Dictionary = victims[0]
 	var line := "The %s used %s" % [cog_name, title]
@@ -2051,7 +2082,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		"toon": int(first.get("id", 0)),
 		"anim": anim,
 		"attack": title,
-		"said": _attack_line(title),
+		"said": _SCENES.attack_line(suit) if not _SCENES.of(suit).is_empty() else _attack_line(title),
 		"died": any_died,
 		"victims": victims,
 	}
@@ -2060,6 +2091,60 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		beat["overtime"] = false
 		beat["alarm"] = true
 		beat["banner"] = "50% more damage!"
+	beats.append(beat)
+
+
+## Takes the damage off a Toon and writes down how it went.
+func _hurt_toon(fight: Dictionary, victim: Dictionary, damage: int, row: Dictionary) -> void:
+	victim["hp"] = maxi(int(victim.get("hp", 0)) - damage, 0)
+	row["damage"] = damage
+	row["hp"] = int(victim.get("hp", 0))
+	row["died"] = int(victim.get("hp", 0)) <= 0
+	if bool(row["died"]):
+		row["skill"] = _skill_copy(fight, int(victim.get("id", 0)))
+		_cash_out(fight, victim)
+		ToonNet.persist_zero_gags(_avatar(victim))
+
+
+## The Groundbreaker's wrecking ball. It hits every Toon, or him when he was washed out.
+func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var who := String(suit.get("name", "The Groundbreaker"))
+	var beat := {"kind": "wreck", "attack": _GROUND.BALL_NAME, "cog": int(suit.get("id", 0)), "toon": 0, "hit": true, "died": false}
+	if bool(suit.get("washed", false)):
+		var self_hit := _GROUND.ball_self(suit)
+		_hurt_cog(suit, self_hit)
+		beat["damage"] = self_hit
+		beat["cog_hp"] = int(suit.get("hp", 0))
+		beat["text"] = "The wrecking ball hit %s for %d damage!" % [who.replace("The ", "the "), self_hit]
+		beat["banner"] = "It hit him instead!"
+		beat["said"] = _SCENES.any_line(suit, "ouch")
+		beats.append(beat)
+		return
+	var victims: Array = []
+	for member: Dictionary in fight["toons"]:
+		if int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)):
+			victims.append(member)
+	if victims.is_empty():
+		return
+	var damage := _GROUND.ball_damage(victims.size())
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	var lands := not bool(fight.get("sos_miss", false))
+	var rows: Array = []
+	for victim: Dictionary in victims:
+		var row := {"id": int(victim.get("id", 0)), "name": String(victim.get("name", "a toon")), "hit": lands, "damage": 0, "hp": int(victim.get("hp", 0)), "died": false}
+		if lands:
+			_hurt_toon(fight, victim, damage, row)
+			if bool(row["died"]):
+				beat["died"] = true
+		rows.append(row)
+	beat["hit"] = lands
+	beat["damage"] = damage if lands else 0
+	beat["victims"] = rows
+	beat["toon"] = int((rows[0] as Dictionary)["id"])
+	beat["text"] = "The wrecking ball hit every Toon for %d damage!" % damage if lands else "The wrecking ball missed the Toons."
+	beat["banner"] = "The wrecking ball!" if lands else "It missed!"
+	beat["said"] = _SCENES.any_line(suit, "swings")
 	beats.append(beat)
 
 
@@ -2272,7 +2357,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var hurt := float(fight.get("hurt", 0.0))
 	var joining: Array = []
 	# Task Cogs come one wave at a time, each when the last one has been beaten.
-	var waves := fight.has("waves")
+	# in_turn is a mini-boss's room, where they come out of the elevator the usual way.
+	var waves := fight.has("waves") or fight.has("in_turn")
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
@@ -2320,6 +2406,10 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		# openTime plus SUIT_HOLD_ELEVATOR_TIME. The doors then wait
 		# SUIT_LEAVE_ELEVATOR_TIME and take closeTime to shut.
 		hold = 3.0
+		var star := _SCENES.arriving(fight)
+		if not star.is_empty():
+			# A mini-boss has a scene of its own before it walks out.
+			hold = float(_SCENES.of(star)["entrance"])
 		var walk := 0.1
 		for item in fight.get("cogs", []):
 			if not (item is Dictionary):
@@ -2413,7 +2503,7 @@ func _gag_killed(beat: Variant) -> bool:
 	if not (beat is Dictionary):
 		return false
 	var row: Dictionary = beat
-	return String(row.get("kind", "")) == "gag" and int(row.get("cog_hp", 1)) <= 0
+	return String(row.get("kind", "")) in ["gag", "wreck"] and int(row.get("cog_hp", 1)) <= 0
 
 
 func _vanished_trap(slice: Array) -> bool:
@@ -2488,6 +2578,8 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 	if cog.has("coins"):
 		beat["coins"] = int(cog["coins"])
 		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
+	if int(cog.get("dug_was", 0)) > 0:
+		beat["dug"] = int(cog.get("dug", 0))
 	if bool(cog.get("overtime_was", false)):
 		beat["overtime"] = bool(cog.get("overtime", false))
 	if int(cog.get("upgrade_was", 0)) > 0:
@@ -2851,9 +2943,9 @@ func _vp_spawn_point(fight: Dictionary) -> Vector3:
 		if vp != null:
 			# showSuitsJoining parks every suit on the boss at (0, 0, 0).
 			return vp.global_position
-	var round := int(fight.get("boss_round", 1))
-	var depth := -35.0 if round == 1 else 60.0
-	var height := 0.0 if round == 1 else 18.0
+	var the_round := int(fight.get("boss_round", 1))
+	var depth := -35.0 if the_round == 1 else 60.0
+	var height := 0.0 if the_round == 1 else 18.0
 	return _panda_to_world(Vector3(0.0, depth, height))
 
 

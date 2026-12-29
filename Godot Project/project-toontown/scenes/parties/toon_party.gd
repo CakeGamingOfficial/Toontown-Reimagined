@@ -164,19 +164,19 @@ var _wait_out := false
 static func place_gate(host: Node) -> void:
 	if host.get_node_or_null("PartyGate") != null:
 		return
-	var gate := _find_gate(host)
-	if gate == null:
+	var the_gate := _find_gate(host)
+	if the_gate == null:
 		return
 	var here := load("res://scenes/parties/toon_party.gd").new() as Node3D
 	here.name = "PartyGate"
 	here.set("gate", true)
 	host.add_child(here)
-	here.global_position = gate.global_position
+	here.global_position = the_gate.global_position
 
 
 static func _find_gate(node: Node) -> Node3D:
-	var name := String(node.name)
-	if name.contains("partyGate") or name.begins_with("prop_party_gate"):
+	var the_name := String(node.name)
+	if the_name.contains("partyGate") or the_name.begins_with("prop_party_gate"):
 		return node as Node3D
 	for child in node.get_children():
 		var found := _find_gate(child)
@@ -963,8 +963,8 @@ func _close() -> void:
 	_wait_out = true
 
 
-func _add(caption: String, call: Callable) -> void:
-	_panel.call("choice", caption, call)
+func _add(caption: String, the_call: Callable) -> void:
+	_panel.call("choice", caption, the_call)
 
 
 func _clear() -> void:

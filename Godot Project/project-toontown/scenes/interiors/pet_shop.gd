@@ -203,12 +203,12 @@ func _ready_fish() -> void:
 
 func _panda_transform(cells: Array) -> Transform3D:
 	# The exporter writes Panda's row-major matrix into glTF's column-major slot.
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	return Transform3D(basis, Vector3(cells[12], cells[13], cells[14]))
+	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))
 
 
 func _play_music() -> void:

@@ -28,7 +28,10 @@ extends RefCounted
 ## Beating, luring or freezing that Cog stops the upgrade, and then he takes a round off.
 ## While he is lured or frozen himself, the upgrade does not move on.
 
+## The Groundbreaker's two moves are in groundwork.gd.
+
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -318,6 +321,7 @@ static func _give_order(fight: Dictionary) -> void:
 static func waste_order(cog: Dictionary) -> void:
 	cog.erase("overtime")
 	cog.erase("upgrade")
+	_GROUND.pull_out(cog)
 	if is_clerk(cog) or is_president(cog) or is_warden(cog):
 		cog["distracted"] = true
 
@@ -330,6 +334,7 @@ static func on_overtime(fight: Dictionary, cog: Dictionary) -> bool:
 static func begin_round(fight: Dictionary) -> void:
 	_give_order(fight)
 	_draw_plans(fight)
+	_GROUND.begin_round(fight)
 	for boss: Dictionary in [_clerk(fight), _president(fight), _warden(fight)]:
 		if not boss.is_empty():
 			boss["distracted"] = bool(boss.get("lured", false)) or int(boss.get("frozen", 0)) > 0
@@ -362,6 +367,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_stamp(fight, beats, bags)
 	_swing(fight, beats)
 	_build_plans(fight, beats)
+	_GROUND.end_round(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -398,6 +404,8 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 
 ## What the Toons are told while they pick a gag.
 static func notice(fight: Dictionary) -> String:
+	if not _GROUND.digger(fight).is_empty():
+		return _GROUND.notice(fight)
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -442,6 +450,8 @@ static func notice(fight: Dictionary) -> String:
 
 ## How battle_notice.gd draws that: whose move it is, the rounds left and his coins.
 static func notice_look(fight: Dictionary) -> Dictionary:
+	if not _GROUND.digger(fight).is_empty():
+		return _GROUND.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -464,6 +474,12 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": String(beat["kind"])}
 		"upgraded":
 			return {"kind": "upgrading"}
+		"dig":
+			return {"kind": "dug"}
+		"ball_in", "wreck":
+			return {"kind": "wreck"}
+		"gag":
+			return {"kind": "undug"}
 		"cog":
 			return {"kind": "overtime"}
 		"prototype":
@@ -544,10 +560,10 @@ static func _build(cog: Node3D) -> Node3D:
 		wheel.position.y = tall * (0.3 + 0.32 * float(ring))
 		shield.add_child(wheel)
 		for index: int in _RING:
-			var round := TAU * (float(index) + 0.5 * float(ring)) / float(_RING)
+			var the_round := TAU * (float(index) + 0.5 * float(ring)) / float(_RING)
 			var spot := Node3D.new()
-			spot.position = Vector3(sin(round), 0.0, cos(round)) * tall * 0.29
-			spot.rotation.y = round
+			spot.position = Vector3(sin(the_round), 0.0, cos(the_round)) * tall * 0.29
+			spot.rotation.y = the_round
 			var piece: Node3D = _OUTFITS.coin(tall * 0.055)
 			spot.add_child(piece)
 			wheel.add_child(spot)
@@ -736,9 +752,9 @@ static func show_form(cog: Node3D, picture: Texture2D) -> Node3D:
 	form.position = Vector3(-tall * 0.42, tall * 0.62, -tall * 0.3)
 	form.rotation.y = PI - 0.4
 	_sheet(form, "Paper", Vector2(0.4, 0.48) * tall, 0.0, null, Color(1.0, 0.99, 0.93))
-	for line: int in 3:
-		var rule := _sheet(form, "Rule%d" % line, Vector2(0.3 if line < 2 else 0.2, 0.012) * tall, 0.02, null, Color(0.55, 0.6, 0.72))
-		rule.position.y = -tall * (0.12 + 0.035 * float(line))
+	for the_line: int in 3:
+		var rule := _sheet(form, "Rule%d" % the_line, Vector2(0.3 if the_line < 2 else 0.2, 0.012) * tall, 0.02, null, Color(0.55, 0.6, 0.72))
+		rule.position.y = -tall * (0.12 + 0.035 * float(the_line))
 	_sheet(form, "Gag", Vector2(0.26, 0.26) * tall, 0.03, picture, Color.WHITE).position.y = tall * 0.06
 	var mark := _sheet(form, "Mark", Vector2(0.52, 0.195) * tall, 0.08, load(_OUTFITS.DENIED) as Texture2D, Color.WHITE)
 	mark.rotation.z = 0.3

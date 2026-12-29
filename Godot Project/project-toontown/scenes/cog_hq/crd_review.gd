@@ -476,8 +476,8 @@ func _check_hands(body: CharacterBody3D) -> void:
 	var here := Vector2(body.global_position.x, body.global_position.z)
 	var spots: Array = _room.call("tap_spots")
 	# A flask that is ready to use comes before a tap, for when the boss rolls up to one.
-	var ready := _color != 0 and (not _was_up or _color == int(_state["color"])) and _to_boss(body) <= _THROW_RANGE
-	for index: int in 0 if ready else spots.size():
+	var the_ready := _color != 0 and (not _was_up or _color == int(_state["color"])) and _to_boss(body) <= _THROW_RANGE
+	for index: int in 0 if the_ready else spots.size():
 		var tap: Vector3 = spots[index]
 		if here.distance_to(Vector2(tap.x, tap.z)) > _TAP_RANGE:
 			continue

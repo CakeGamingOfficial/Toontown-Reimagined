@@ -226,7 +226,7 @@ func _play_sound(clip: String, looping: bool) -> void:
 	_sound.stream = stream
 	_sound.max_distance = 80.0
 	_sound.unit_size = 20.0
-	var host: Node = _meter if _meter != null else self
+	var host: Node = (_meter as Node) if _meter != null else (self as Node)
 	host.add_child(_sound)
 	_sound.play()
 	_sound_name = clip
@@ -240,7 +240,7 @@ func _play_ding() -> void:
 	ding.stream = stream
 	ding.max_distance = 80.0
 	ding.unit_size = 20.0
-	var host: Node = _meter if _meter != null else self
+	var host: Node = (_meter as Node) if _meter != null else (self as Node)
 	host.add_child(ding)
 	ding.finished.connect(ding.queue_free)
 	ding.play()

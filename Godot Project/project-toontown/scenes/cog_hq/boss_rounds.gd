@@ -89,14 +89,8 @@ var _drop_token := 0
 var _drop_left := 0.0
 var _drop_row: Dictionary = {}
 var _cannon := false
-var _power := 0.0
-var _power_dir := 1.0
-var _chair_slide := 0.0
 var _lawyers: Array[Dictionary] = []
 var _gavels: Array[Dictionary] = []
-var _gavel := 7.0
-var _gavel_zone := Vector3.ZERO
-var _gavel_live := 0.0
 var _food: Array[Dictionary] = []
 var _diners: Array[Dictionary] = []
 var _balls: Array[Dictionary] = []
@@ -204,9 +198,6 @@ var _reflect_start := Vector3.ZERO
 var _reflect_baked := Vector3.ZERO
 var _barrel_p := 10.0
 var _flying := false
-var _fly_from := Vector3.ZERO
-var _fly_vel := Vector3.ZERO
-var _fly_time := 0.0
 var _cannon_pad: Node3D
 var _chairs: Array[Dictionary] = []
 var _suit_timing: Dictionary = {}
@@ -217,7 +208,6 @@ var _intro_at := 0
 var _intro_wait := 0.0
 var _defeat_left := 0.0
 var _defeat_said := false
-var _cj_epilogue := false
 var _ctrl_down := false
 var _delete_down := false
 var _podium: Node3D
@@ -268,7 +258,6 @@ var _air: Array[Dictionary] = []
 var _air_friends: Dictionary = {}
 var _juror_pool: Dictionary = {}
 var _cannon_rest := 0.0
-var _throw_down := false
 var _lawyer_rest := 0.0
 var _note_label: Label
 var _note_shown := ""
@@ -278,7 +267,6 @@ var _toss_t := 0.0
 var _tint_root: Node3D
 var _tint_left := 0.0
 var _tint_mat: StandardMaterial3D
-var _belt_at := Vector3.ZERO
 var _goon_left := 0.0
 ## Where each crane was left: h and y of the arm, and where its magnet hangs.
 var _rig: Array[Dictionary] = []
@@ -1144,21 +1132,21 @@ func _launch_directed(wind: float) -> void:
 	if vp == null:
 		return
 	var root := vp.global_transform * Vector3(0.0, 0.0, 10.0)
-	var aim := _attack_at - root
-	if aim.length_squared() < 0.01:
-		aim = _vp_forward
-	aim = aim.normalized()
-	var side := aim.cross(Vector3.UP)
+	var the_aim := _attack_at - root
+	if the_aim.length_squared() < 0.01:
+		the_aim = _vp_forward
+	the_aim = the_aim.normalized()
+	var side := the_aim.cross(Vector3.UP)
 	side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
-	var lift := side.cross(aim).normalized()
+	var lift := side.cross(the_aim).normalized()
 	if _mode == "cfo":
 		_torso_goal = _cfo_turn_to(_attack_at)
 	else:
 		_boss.call("aim_vp", _attack_at)
 	for index in 4:
 		var gear := _frisbee(0.2)
-		var start := root + aim * 5.85 + lift * 4.0
-		var land := root + aim * 50.0 + side * _gear_rng.randf_range(-5.0, 5.0) + lift * _gear_rng.randf_range(-3.0, 3.0)
+		var start := root + the_aim * 5.85 + lift * 4.0
+		var land := root + the_aim * 50.0 + side * _gear_rng.randf_range(-5.0, 5.0) + lift * _gear_rng.randf_range(-3.0, 3.0)
 		gear.global_position = start
 		gear.visible = false
 		_gears.append({
@@ -1204,13 +1192,13 @@ func _launch_strafe(along: float, direction: int) -> void:
 
 ## The gear model lies flat in panda's own axes, so it is laid down again here.
 func _frisbee(scale: float) -> Node3D:
-	var wrap := Node3D.new()
-	wrap.name = "Frisbee"
-	_root.add_child(wrap)
+	var the_wrap := Node3D.new()
+	the_wrap.name = "Frisbee"
+	_root.add_child(the_wrap)
 	var gear := _gear(scale)
-	gear.reparent(wrap, false)
+	gear.reparent(the_wrap, false)
 	gear.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * scale), Vector3.ZERO)
-	return wrap
+	return the_wrap
 
 
 func _door_hinge(side: int) -> Node3D:
@@ -1489,7 +1477,7 @@ func _power_magnet(on: bool) -> void:
 func _tick_safes(delta: float, worn: int) -> void:
 	if worn != _helmet_was:
 		_swap_helmet(worn)
-	var ease := clampf(delta * 5.0, 0.0, 1.0)
+	var the_ease := clampf(delta * 5.0, 0.0, 1.0)
 	for index in _safes.size():
 		var safe: Dictionary = _safes[index]
 		var node := _root.get_node_or_null("Safe%d" % index) as Node3D
@@ -1525,7 +1513,7 @@ func _tick_safes(delta: float, worn: int) -> void:
 				node.global_position = safe["at"]
 			else:
 				node.global_position = node.global_position.lerp(safe["at"], clampf(delta * 14.0, 0.0, 1.0))
-			node.global_basis = node.global_basis.slerp(upright, ease)
+			node.global_basis = node.global_basis.slerp(upright, the_ease)
 		_safes[index] = safe
 	if _driving:
 		_separate_safes()
@@ -1624,8 +1612,8 @@ func _fly_step(row: Dictionary, delta: float) -> int:
 			if body_hit and not ground and not bool(row.get("struck", false)):
 				# __hitBoss. How much of the way it is going is away from the crane.
 				row["struck"] = true
-				var aim: Vector3 = row.get("dir", Vector3.ZERO)
-				row["impact"] = clampf(vel.normalized().dot(aim), 0.0, 1.0)
+				var the_aim: Vector3 = row.get("dir", Vector3.ZERO)
+				row["impact"] = clampf(vel.normalized().dot(the_aim), 0.0, 1.0)
 				result |= 2
 			middle += normal * (reach - dist)
 			var into := vel.dot(normal)
@@ -2434,11 +2422,11 @@ func _show_friend_stations() -> void:
 		if known < 0 or count == known or count == 0:
 			continue
 		var from := Vector3(float(shot.get("x", 0.0)), float(shot.get("y", 0.0)), float(shot.get("z", 0.0)))
-		var aim := float(shot.get("h", 0.0))
+		var the_aim := float(shot.get("h", 0.0))
 		if String(shot.get("kind", "")) == "ball":
-			_launch_ball(from, aim, float(shot.get("power", 0.0)), false)
+			_launch_ball(from, the_aim, float(shot.get("power", 0.0)), false)
 		else:
-			_show_spray(_root.to_global(from), _root.to_global(from + _aim_vector(aim) * float(shot.get("reach", 1.0))))
+			_show_spray(_root.to_global(from), _root.to_global(from + _aim_vector(the_aim) * float(shot.get("reach", 1.0))))
 			_sfx("res://assets/audio/battle/SA_watercooler_spray_only.ogg")
 
 
@@ -2668,21 +2656,21 @@ func _release_pie(actor: Node) -> void:
 
 func _show_held_pie(actor: Node) -> void:
 	_drop_held_mesh()
-	var wrap := Node3D.new()
-	wrap.name = "HeldPie"
+	var the_wrap := Node3D.new()
+	the_wrap.name = "HeldPie"
 	if _mode == "evidence":
-		_attach_book(wrap)
+		_attach_book(the_wrap)
 	else:
-		_attach_fruit_pie(wrap)
+		_attach_fruit_pie(the_wrap)
 	var joint := actor.find_child("def_joint_right_hold", true, false) as Node3D
 	if joint != null:
-		joint.add_child(wrap)
-		wrap.transform = Transform3D.IDENTITY
+		joint.add_child(the_wrap)
+		the_wrap.transform = Transform3D.IDENTITY
 	else:
-		actor.add_child(wrap)
-		wrap.position = Vector3(0.52, 0.97, 2.24)
-	wrap.scale = Vector3(0.01, 0.01, 0.01)
-	_pie_node = wrap
+		actor.add_child(the_wrap)
+		the_wrap.position = Vector3(0.52, 0.97, 2.24)
+	the_wrap.scale = Vector3(0.01, 0.01, 0.01)
+	_pie_node = the_wrap
 	_pose_present(actor)
 
 
@@ -2709,7 +2697,7 @@ func _grow_pie() -> void:
 
 ## The exported fruit pie already carries the tart's 0.75 scale. The wrapper
 ## is what grows to that size, so the mesh itself stays at 1.
-func _attach_fruit_pie(wrap: Node3D) -> void:
+func _attach_fruit_pie(the_wrap: Node3D) -> void:
 	var packed := load("res://assets/battle/props/fruitpie.glb") as PackedScene
 	if packed == null:
 		return
@@ -2717,16 +2705,16 @@ func _attach_fruit_pie(wrap: Node3D) -> void:
 	if pie == null:
 		return
 	pie.scale = Vector3.ONE
-	wrap.add_child(pie)
+	the_wrap.add_child(pie)
 
 
-func _attach_book(wrap: Node3D) -> void:
+func _attach_book(the_wrap: Node3D) -> void:
 	var packed := load("res://assets/cog_hq/lawbook.glb") as PackedScene
 	if packed == null:
 		return
 	var book := packed.instantiate() as Node3D
 	book.scale = Vector3(0.6, 0.6, 0.6)
-	wrap.add_child(book)
+	the_wrap.add_child(book)
 
 
 ## getTossPieInterval. Heading, pitch, then roll, in the toon's frame.
@@ -2986,23 +2974,23 @@ func _on_gear(local: Vector3) -> bool:
 
 
 func _show_splat(at: Vector3, code: int) -> void:
-	var wrap := Node3D.new()
-	wrap.name = "PieSplat"
+	var the_wrap := Node3D.new()
+	the_wrap.name = "PieSplat"
 	var packed := load("res://assets/battle/props/splat.glb") as PackedScene
 	if packed != null:
-		wrap.add_child(packed.instantiate())
-	var host: Node = _root if _root != null else self
-	host.add_child(wrap)
-	wrap.global_position = at
-	wrap.scale = Vector3(0.7, 0.7, 0.7)
+		the_wrap.add_child(packed.instantiate())
+	var host: Node = (_root as Node) if _root != null else (self as Node)
+	host.add_child(the_wrap)
+	the_wrap.global_position = at
+	the_wrap.scale = Vector3(0.7, 0.7, 0.7)
 	if code == 2:
-		for child in wrap.find_children("*", "MeshInstance3D", true, false):
+		for child in the_wrap.find_children("*", "MeshInstance3D", true, false):
 			var mesh := child as MeshInstance3D
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.8, 0.8, 0.8)
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mesh.material_override = mat
-	_splats.append({"node": wrap, "age": 0.0})
+	_splats.append({"node": the_wrap, "age": 0.0})
 	_sfx("res://assets/audio/battle/AA_wholepie_only.ogg")
 
 
@@ -3273,12 +3261,12 @@ func _spawn_seen_pie(row: Dictionary) -> void:
 	vel += Vector3(0.0, -32.0 * age, 0.0)
 	if at.y < -40.0 or age >= 3.0:
 		return
-	var wrap := Node3D.new()
-	wrap.name = "SeenPie"
-	_attach_fruit_pie(wrap)
-	var host: Node = _root if _root != null else self
-	host.add_child(wrap)
-	wrap.global_position = at
+	var the_wrap := Node3D.new()
+	the_wrap.name = "SeenPie"
+	_attach_fruit_pie(the_wrap)
+	var host: Node = (_root as Node) if _root != null else (self as Node)
+	host.add_child(the_wrap)
+	the_wrap.global_position = at
 	var side := forward.cross(up)
 	if side.length_squared() < 0.0001:
 		side = Vector3.RIGHT
@@ -3286,14 +3274,14 @@ func _spawn_seen_pie(row: Dictionary) -> void:
 	var lifted := side.cross(forward)
 	if lifted.length_squared() < 0.0001:
 		lifted = Vector3.UP
-	_aim_toss(wrap, Basis(side, forward, lifted.normalized()))
+	_aim_toss(the_wrap, Basis(side, forward, lifted.normalized()))
 	_pies.append({
 		"at": at,
 		"prev": at,
 		"vel": vel,
 		"done": false,
 		"kind": "pie",
-		"mesh": wrap,
+		"mesh": the_wrap,
 		"grav": 32.0,
 		"life": 3.0 - age,
 		"own": false,
@@ -3306,10 +3294,10 @@ func _launch(body: CharacterBody3D, speed: float, color: Color, kind: String) ->
 	if _cool > 0.0:
 		return
 	var camera := _camera()
-	var aim := -camera.global_basis.z if camera != null else _forward
+	var the_aim := -camera.global_basis.z if camera != null else _forward
 	var book := Vector3(0.55, 0.12, 0.4) if kind == "evidence" else Vector3(0.35, 0.35, 0.35)
 	var mesh := _evidence_prop(body.global_position + Vector3(0, 1.4, 0)) if kind == "evidence" else _box(body.global_position + Vector3(0, 1.4, 0), color, book, "Shot%d" % (_pies.size() + _shots.size()))
-	var shot := {"at": body.global_position + Vector3(0, 1.4, 0), "vel": aim.normalized() * speed + Vector3(0, 4.0, 0), "done": false, "kind": kind, "mesh": mesh}
+	var shot := {"at": body.global_position + Vector3(0, 1.4, 0), "vel": the_aim.normalized() * speed + Vector3(0, 4.0, 0), "done": false, "kind": kind, "mesh": mesh}
 	if kind == "pie":
 		_pies.append(shot)
 	else:
@@ -5422,11 +5410,11 @@ func _show_remote_shots() -> void:
 		var rows: Array = snap.get("shots", [])
 		for index in rows.size():
 			var row: Dictionary = rows[index]
-			var name := "GhostBook%d_%d" % [peer, index]
-			var book := _root.get_node_or_null(name) as Node3D
+			var the_name := "GhostBook%d_%d" % [peer, index]
+			var book := _root.get_node_or_null(the_name) as Node3D
 			if book == null:
 				book = _evidence_prop(Vector3.ZERO)
-				book.name = name
+				book.name = the_name
 			book.visible = true
 			book.global_position = Vector3(float(row.get("x", 0.0)), float(row.get("y", 0.0)), float(row.get("z", 0.0)))
 		var extra := rows.size()
@@ -5454,7 +5442,7 @@ func _tick_evidence_hints(delta: float) -> void:
 		_hint = "Press the Delete key to throw the evidence\n at the lawyers or into the scale!"
 
 
-func _tick_cj_judge(delta: float, _stood: CharacterBody3D) -> void:
+func _tick_cj_judge(_delta: float, _stood: CharacterBody3D) -> void:
 	if not _cj_driving():
 		return
 	var wave := int(_clock / 6.0)
@@ -6388,15 +6376,15 @@ func _pose_cranes(delta: float) -> void:
 			var blend := clampf(delta * 10.0, 0.0, 1.0)
 			rig["h"] = lerpf(float(rig["h"]), float(row.get("h", 0.0)), blend)
 			rig["y"] = lerpf(float(rig["y"]), float(row.get("y", 20.0)), blend)
-		var aim := forward.rotated(Vector3.UP, -deg_to_rad(float(rig["h"])))
-		var side := aim.cross(Vector3.UP).normalized()
+		var the_aim := forward.rotated(Vector3.UP, -deg_to_rad(float(rig["h"])))
+		var side := the_aim.cross(Vector3.UP).normalized()
 		var hinge := pad.global_position + Vector3.UP * 38.5 - forward * 17.6
-		var carriage := hinge + aim * float(rig["y"])
+		var carriage := hinge + the_aim * float(rig["y"])
 		if index == _crane and _crane_limit:
 			carriage += side * sin(_clock * 79.0) * 0.05 + Vector3.UP * sin(_clock * 70.0) * 0.02
 		var arm := _root.get_node_or_null("Arm%d" % index) as Node3D
 		if arm != null:
-			arm.global_basis = Basis(side, aim, Vector3.UP)
+			arm.global_basis = Basis(side, the_aim, Vector3.UP)
 			arm.global_position = carriage
 		_point_arm(pad, "Stick%d" % index, 0.0)
 		var top := carriage + Vector3.DOWN
@@ -6410,7 +6398,7 @@ func _pose_cranes(delta: float) -> void:
 			mid = _link_p[1]
 			hung = _link_p[2]
 			_magnet = hung
-			_follow_crane_shadow(Vector3(carriage.x, pad.global_position.y, carriage.z), aim)
+			_follow_crane_shadow(Vector3(carriage.x, pad.global_position.y, carriage.z), the_aim)
 		elif not row.is_empty():
 			var told := Vector3(float(row.get("mx", hung.x)), float(row.get("my", hung.y)), float(row.get("mz", hung.z)))
 			hung = (rig.get("at", told) as Vector3).lerp(told, clampf(delta * 10.0, 0.0, 1.0))
@@ -6432,7 +6420,7 @@ func _pose_cranes(delta: float) -> void:
 
 
 func _point_arm(pad: Node3D, node_name: String, swing: float) -> Vector3:
-	var aim := _crane_forward(pad).rotated(Vector3.UP, -deg_to_rad(swing))
+	var the_aim := _crane_forward(pad).rotated(Vector3.UP, -deg_to_rad(swing))
 	var node := _root.get_node_or_null(node_name) as Node3D
 	if node != null:
 		var fitting := _fit_crane >= 0 and node_name == "Stick%d" % _fit_crane
@@ -6441,13 +6429,13 @@ func _point_arm(pad: Node3D, node_name: String, swing: float) -> Vector3:
 				node.global_position = _controls_at(pad)
 			else:
 				node.global_position = pad.global_position
-		_point_arm_node(node, aim)
-	return aim
+		_point_arm_node(node, the_aim)
+	return the_aim
 
 
-func _point_arm_node(node: Node3D, aim: Vector3) -> void:
+func _point_arm_node(node: Node3D, the_aim: Vector3) -> void:
 	# The arm runs about 44 units along local -Y, and local +Z is up.
-	var flat := Vector3(aim.x, 0.0, aim.z)
+	var flat := Vector3(the_aim.x, 0.0, the_aim.z)
 	if flat.length_squared() < 0.0001:
 		return
 	flat = flat.normalized()
@@ -8576,8 +8564,6 @@ func _place_seltzer() -> void:
 		if not ResourceLoader.exists(boss_path):
 			boss_node.global_position = origin
 	_boss_pos = boss_node.global_position
-	if _boss != null:
-		var state: Dictionary = _boss.call("world_state")
 	for diner in _diners:
 		var node := diner.get("node") as Node3D
 		if node != null:
@@ -8837,7 +8823,7 @@ func _show_leave() -> void:
 	_leave_label.visible = show
 
 
-func _puff_dust(on: Node3D = null, spread: float = 1.0) -> void:
+func _puff_dust(on: Node3D = null, _spread: float = 1.0) -> void:
 	var body := on if on != null else _body()
 	if body == null:
 		return
@@ -10230,8 +10216,8 @@ func holds_camera() -> bool:
 
 func aim(camera: Camera3D) -> void:
 	if _epilogue_on and _gil != null and is_instance_valid(_gil) and _gil.get_parent() != null:
-		var want := _gil.to_global(Vector3(-9.0, 12.0, 6.0))
-		camera.global_position = camera.global_position.lerp(want, 0.12)
+		var the_want := _gil.to_global(Vector3(-9.0, 12.0, 6.0))
+		camera.global_position = camera.global_position.lerp(the_want, 0.12)
 		var face := _gil.to_global(Vector3(0.0, 0.0, 3.0))
 		if camera.global_position.distance_squared_to(face) > 0.04:
 			camera.look_at(face, Vector3.UP)
@@ -12278,7 +12264,7 @@ func _set_cfo_head(flipped: bool) -> void:
 		head.quaternion = Quaternion.IDENTITY
 
 
-func _follow_crane_shadow(carriage: Vector3, aim: Vector3) -> void:
+func _follow_crane_shadow(carriage: Vector3, the_aim: Vector3) -> void:
 	# startShadow. The round card sits under the magnet. The square card sits
 	# under the arm, baked 12 back from the carriage at scale (0.5, 4, 1).
 	if _root == null:
@@ -12287,9 +12273,9 @@ func _follow_crane_shadow(carriage: Vector3, aim: Vector3) -> void:
 	var magnet_local := _root.to_local(_magnet)
 	_magnet_shadow.position = Vector3(magnet_local.x, magnet_local.y, 1.0)
 	_magnet_shadow.visible = true
-	var center := _root.to_local(carriage - aim * 12.0)
+	var center := _root.to_local(carriage - the_aim * 12.0)
 	_crane_shadow.position = Vector3(center.x, center.y, 1.0)
-	var flat := _root.global_transform.basis.inverse() * aim
+	var flat := _root.global_transform.basis.inverse() * the_aim
 	flat.z = 0.0
 	if flat.length_squared() > 0.0001:
 		_crane_shadow.rotation = Vector3(0.0, 0.0, atan2(flat.x, flat.y))

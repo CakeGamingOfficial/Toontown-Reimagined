@@ -413,12 +413,12 @@ func shut_room(ent_id: int, quiet: bool) -> void:
 		if _stop_item(item, item["root"], own, quiet):
 			_slump(item)
 	var map := host.get_node_or_null("Geometry") as Node3D
-	var place := map.global_transform * (piece["at"] as Transform3D)
+	var the_place := map.global_transform * (piece["at"] as Transform3D)
 	var still: Array[Dictionary] = []
 	for item in _mixers:
 		if _stop_item(item, item["model"], own, quiet):
 			still.append(item)
-	_line_up(still, room, place)
+	_line_up(still, room, the_place)
 	var first: Node3D
 	for zone in map.find_children("ZONE*", "Node3D", true, false):
 		var number := _zone_of(zone)
@@ -430,7 +430,7 @@ func shut_room(ent_id: int, quiet: bool) -> void:
 			if _HELPERS.BRIDGES.has(room) and number == int(_HELPERS.BRIDGES[room]["zone"]):
 				first = zone as Node3D
 	if first != null:
-		_HELPERS.raise_bridge(first, room, place, quiet)
+		_HELPERS.raise_bridge(first, room, the_place, quiet)
 
 
 func _stop_item(item: Dictionary, node: Variant, own: Array, quiet: bool) -> bool:
@@ -442,15 +442,15 @@ func _stop_item(item: Dictionary, node: Variant, own: Array, quiet: bool) -> boo
 
 
 ## The platforms go into a row under the walkway, in the order they stand now.
-func _line_up(still: Array[Dictionary], room: String, place: Transform3D) -> void:
+func _line_up(still: Array[Dictionary], room: String, the_place: Transform3D) -> void:
 	if still.is_empty():
 		return
 	var spots := _HELPERS.pillars(room, still.size())
-	var from := place.affine_inverse()
+	var from := the_place.affine_inverse()
 	still.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (from * (a["model"] as Node3D).global_position).x < (from * (b["model"] as Node3D).global_position).x)
 	for index in still.size():
-		still[index]["park"] = place * spots[index]
+		still[index]["park"] = the_place * spots[index]
 
 
 func _slump(item: Dictionary) -> void:
@@ -1306,8 +1306,8 @@ func _hurt(amount: int, key: String, wait: float = 1.0, shout: bool = false) -> 
 		return
 	_leaving = true
 	var tasks := ToonTasks.for_selected()
-	var place := get_tree().current_scene
-	var hood := 0 if place == null else _PLACES.sad_home(place.scene_file_path, 0)
+	var the_place := get_tree().current_scene
+	var hood := 0 if the_place == null else _PLACES.sad_home(the_place.scene_file_path, 0)
 	if hood == 0 and tasks != null:
 		hood = tasks.playground_hood()
 	if hood == 0:

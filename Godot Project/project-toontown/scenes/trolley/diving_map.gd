@@ -1,4 +1,4 @@
-extends SubViewportContainer
+extends "res://scenes/gui/sharp_view.gd"
 
 ## The little lake under the clock in Treasure Dive. It shows the boat, every chest,
 ## and a Laff face for each toon. DistributedDivingGame draws it with the same lake model.
@@ -13,14 +13,12 @@ const _SPOT := Vector2(1.15, -0.125)
 ## The part of the map model that is drawn, in map units: middle, then width and height.
 const _VIEW := Rect2(0.0, 15.0, 19.0, 34.0)
 
-var _view: SubViewport
 var _camera: Camera3D
 var _chests: Array[Node3D] = []
 var _faces: Array[LaffMeter] = []
 
 
 func _ready() -> void:
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate = Color(1.0, 1.0, 1.0, 0.7)
 	_view = SubViewport.new()

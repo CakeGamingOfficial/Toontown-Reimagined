@@ -518,9 +518,9 @@ func _ready() -> void:
 	add_child(clock)
 
 
-func _push(words: String, tint: Color, call: Callable) -> Control:
+func _push(words: String, tint: Color, the_call: Callable) -> Control:
 	var button := _FORM.Push.new(words, tint)
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	add_child(button)
 	return button
 
@@ -2417,17 +2417,17 @@ func _apply_task_rows() -> void:
 	var piece := int(_piece[TASKS])
 	for field in _task_field_rows.keys():
 		var row: Control = _task_field_rows[field]
-		var name := String(field)
-		if int(_TASK_PIECE.get(name, 0)) != piece:
+		var the_name := String(field)
+		if int(_TASK_PIECE.get(the_name, 0)) != piece:
 			row.visible = false
-		elif name == "hood" or name == "zone":
+		elif the_name == "hood" or the_name == "zone":
 			row.visible = custom
-		elif name == "holder_cog" or name == "holder_dept" or name == "holder_level":
-			row.visible = kind == "recover" and name == holder_row
-		elif _TASK_ALWAYS.has(name):
+		elif the_name == "holder_cog" or the_name == "holder_dept" or the_name == "holder_level":
+			row.visible = kind == "recover" and the_name == holder_row
+		elif _TASK_ALWAYS.has(the_name):
 			row.visible = true
 		else:
-			row.visible = extra.has(name)
+			row.visible = extra.has(the_name)
 
 
 func _where_is_custom() -> bool:
@@ -2972,7 +2972,7 @@ func _paint_now() -> int:
 
 
 func _pick_paint(color: int) -> void:
-	var parts: PackedStringArray = ["head", "arm", "leg"] if _paint_on == "all" else PackedStringArray([_paint_on])
+	var parts: PackedStringArray = PackedStringArray(["head", "arm", "leg"]) if _paint_on == "all" else PackedStringArray([_paint_on])
 	for part in parts:
 		_dropped[part] = true
 		_set_toon_part(color, part + "_color")

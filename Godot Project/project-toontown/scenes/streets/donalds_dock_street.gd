@@ -159,11 +159,11 @@ func _show_both_sides(mesh_instance: MeshInstance3D) -> void:
 func _close_hq_doors(node: Node) -> void:
 	# The slabs are stored facing into the hull. Closed, they match the door
 	# origin and the black frame holes stay hidden.
-	var name := String(node.name)
-	if name.begins_with("doorFrameHole"):
+	var the_name := String(node.name)
+	if the_name.begins_with("doorFrameHole"):
 		node.visible = false
-	elif (name.begins_with("leftDoor_") or name.begins_with("rightDoor_")) and node is Node3D:
-		var index := name.get_slice("_", name.get_slice_count("_") - 1)
+	elif (the_name.begins_with("leftDoor_") or the_name.begins_with("rightDoor_")) and node is Node3D:
+		var index := the_name.get_slice("_", the_name.get_slice_count("_") - 1)
 		var origin := _find_exact(self, "door_origin_" + index) as Node3D
 		if origin:
 			var placed := (node as Node3D).global_transform

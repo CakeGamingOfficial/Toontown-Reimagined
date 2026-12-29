@@ -324,9 +324,9 @@ func _pose() -> void:
 			turn = turn * Quaternion.from_euler(sway[part])
 		var spot: Vector3 = (_home[part] as Vector3) + (slides.get(part, Vector3.ZERO) as Vector3)
 		if _blend < 1.0 and _from.has(part) and not part.begins_with("Gear"):
-			var ease := smoothstep(0.0, 1.0, _blend)
-			turn = (_from[part] as Quaternion).slerp(turn, ease)
-			spot = (_from_at[part] as Vector3).lerp(spot, ease)
+			var the_ease := smoothstep(0.0, 1.0, _blend)
+			turn = (_from[part] as Quaternion).slerp(turn, the_ease)
+			spot = (_from_at[part] as Vector3).lerp(spot, the_ease)
 		node.quaternion = turn
 		node.position = spot
 	_model.position = (slides.get("Base", Vector3.ZERO) as Vector3) * SIZE

@@ -68,18 +68,18 @@ class Marks extends Control:
 						draw_circle(end, wide * 0.5, coat[1], true, -1.0, true)
 
 	## A red arrow with the dark outline the rest of the game's signs have.
-	func _shape(at: Vector2, turn: float, size: float, color: Color) -> void:
+	func _shape(at: Vector2, turn: float, the_size: float, color: Color) -> void:
 		var points := PackedVector2Array()
 		for point: Vector2 in [
 			Vector2(-0.75, -0.24), Vector2(0.0, -0.24), Vector2(0.0, -0.62), Vector2(0.8, 0.0),
 			Vector2(0.0, 0.62), Vector2(0.0, 0.24), Vector2(-0.75, 0.24),
 		]:
-			points.append(at + point.rotated(turn) * size)
+			points.append(at + point.rotated(turn) * the_size)
 		draw_colored_polygon(points, color)
 		var rim := points.duplicate()
 		rim.append(points[0])
 		rim.append(points[1])
-		draw_polyline(rim, Color(_ART.INK, color.a), maxf(size * 0.13, 2.0), true)
+		draw_polyline(rim, Color(_ART.INK, color.a), maxf(the_size * 0.13, 2.0), true)
 
 
 var _round := 0

@@ -184,11 +184,11 @@ func _process(delta: float) -> void:
 	if _circuit:
 		_paint_points()
 	_paint_money()
-	var ready := _age >= maxf(_count_time, _TURN)
+	var the_ready := _age >= maxf(_count_time, _TURN)
 	if _circuit and not _done:
-		ready = _over and _legs_left > 0 and _sum_age > 3.0
-	_exit.visible = ready
-	_exit_text.visible = ready
+		the_ready = _over and _legs_left > 0 and _sum_age > 3.0
+	_exit.visible = the_ready
+	_exit_text.visible = the_ready
 	var pages := _pages()
 	var turned := _age - maxf(_count_time, _TURN)
 	if turned >= 0.0:

@@ -26,6 +26,9 @@ var _tray := Rect2()
 var _row := Rect2()
 var _note := Rect2()
 var _age := 0.0
+## How long ago the tray was drawn, and how long it may rest while no button grows.
+var _drawn := 0.0
+const _REST := 1.0 / 31.0
 ## Everyone's picks lined up in the order they go off, with a tip.
 var _round := Rect2()
 var _arrow := Rect2()
@@ -227,12 +230,19 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_age += delta
+	_drawn += delta
+	var moving := false
 	for button: TextureButton in menu._slots + menu._track_picks + [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
 		if not button.visible:
 			continue
 		var goal := 1.0 if button.is_hovered() and not button.disabled else 0.0
-		_grown[button] = move_toward(float(_grown.get(button, 0.0)), goal, delta * 9.0)
-	queue_redraw()
+		var was := float(_grown.get(button, 0.0))
+		_grown[button] = move_toward(was, goal, delta * 9.0)
+		moving = moving or was != goal or button.button_pressed
+	# The arrow and the glow only drift, so 30 drawings a second are plenty for them.
+	if moving or _drawn >= _REST:
+		_drawn = 0.0
+		queue_redraw()
 
 
 func _area(button: TextureButton, more := 0.12) -> Rect2:

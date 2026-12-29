@@ -188,7 +188,7 @@ func _ready_music() -> void:
 	player.play()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _view.is_empty():
 		_open_view()
 	if _shadow_passes < 8:
@@ -227,9 +227,9 @@ func _view_camera() -> Camera3D:
 		var editor := Engine.get_singleton("EditorInterface")
 		if editor == null:
 			return null
-		var viewport := editor.call("get_editor_viewport_3d", 0) as Viewport
-		if viewport:
-			return viewport.get_camera_3d()
+		var the_viewport := editor.call("get_editor_viewport_3d", 0) as Viewport
+		if the_viewport:
+			return the_viewport.get_camera_3d()
 		return null
 	var viewport := get_viewport()
 	if viewport == null:
@@ -375,12 +375,12 @@ func _cut_pond_hedge(node: Node) -> void:
 
 
 func _fence_up(fence: Node3D) -> Vector3:
-	var basis := fence.global_transform.basis
+	var the_basis := fence.global_transform.basis
 	var best := Vector3(0.0, 0.0, 1.0)
 	var score := -1.0
 	var axes: Array[Vector3] = [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
 	for axis in axes:
-		var world: Vector3 = basis * axis
+		var world: Vector3 = the_basis * axis
 		var amount := absf(world.dot(Vector3.UP))
 		if amount > score:
 			score = amount

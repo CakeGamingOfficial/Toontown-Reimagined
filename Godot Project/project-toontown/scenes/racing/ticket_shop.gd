@@ -4,6 +4,7 @@ extends Control
 ## the buy, return, confirm, and bought kart cards, and the accessory cards.
 ## Buying a kart you already own asks you to return it first.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 signal finished
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
@@ -42,7 +43,7 @@ var _ticket_labels: Array[Label] = []
 var _captions: Array[Label] = []
 var _clock: TextureRect
 var _clock_num: Label
-var _holder: SubViewportContainer
+var _holder: _SharpView
 var _cream: ColorRect
 var _view: SubViewport
 var _world: Node3D
@@ -426,8 +427,7 @@ func _build_view() -> void:
 	_view.transparent_bg = true
 	_view.own_world_3d = true
 	_view.size = Vector2i(512, 360)
-	_holder = SubViewportContainer.new()
-	_holder.stretch = true
+	_holder = _SharpView.new()
 	_holder.mouse_filter = MOUSE_FILTER_IGNORE
 	_holder.visible = false
 	_holder.add_child(_view)
@@ -676,9 +676,9 @@ func _spin_button(page: Control, model: String, side: String, direction: int) ->
 	return button
 
 
-func _press(button: TextureButton, call: Callable) -> void:
+func _press(button: TextureButton, the_call: Callable) -> void:
 	if button != null:
-		button.pressed.connect(call)
+		button.pressed.connect(the_call)
 
 
 func _icon(button: TextureButton, model: String, card_name: String) -> void:
@@ -710,7 +710,7 @@ func _icon(button: TextureButton, model: String, card_name: String) -> void:
 	button.add_child(icon)
 
 
-func _words(page: Control, text: String, x: float, z: float, text_scale: float, width: float, lines: float, color: Color, sign: bool, shadow: bool) -> Label:
+func _words(page: Control, text: String, x: float, z: float, text_scale: float, width: float, lines: float, color: Color, the_sign: bool, shadow: bool) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -722,7 +722,7 @@ func _words(page: Control, text: String, x: float, z: float, text_scale: float, 
 	label.set_meta("ts", text_scale)
 	label.set_meta("w", width)
 	label.set_meta("h", text_scale * lines)
-	label.set_meta("sign", sign)
+	label.set_meta("sign", the_sign)
 	label.set_meta("color", color)
 	label.set_meta("outline", _BLACK if shadow else Color(0, 0, 0, 0))
 	page.add_child(label)
@@ -782,9 +782,6 @@ func _layout() -> void:
 	if _view_on:
 		_GUI.place(_cream, view, _view_box.x, _view_box.y, _view_box.z, _view_box.w)
 		_GUI.place(_holder, view, _view_box.x, _view_box.y, _view_box.z, _view_box.w)
-		var pixels := Vector2i(maxi(int(_holder.size.x), 8), maxi(int(_holder.size.y), 8))
-		if _view.size != pixels:
-			_view.size = pixels
 	_layout_clock(view)
 	if _pages.has(_page):
 		var clock := Rect2(_clock.position, _clock.size)
@@ -824,5 +821,5 @@ func _layout_clock(view: Vector2) -> void:
 	_GUI.place(_clock_num, view, face_x, face_z, 0.26, 0.16)
 
 
-func _px(scale: float, view: Vector2) -> int:
-	return maxi(int(round(scale * view.y * 0.5)), 1)
+func _px(the_scale: float, view: Vector2) -> int:
+	return maxi(int(round(the_scale * view.y * 0.5)), 1)

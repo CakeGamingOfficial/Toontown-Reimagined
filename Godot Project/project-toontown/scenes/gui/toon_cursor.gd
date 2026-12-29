@@ -43,13 +43,14 @@ func _process(delta: float) -> void:
 	var pos := get_viewport().get_mouse_position() + move * _SPEED * delta
 	pos.x = clampf(pos.x, 0.0, view.x - 1.0)
 	pos.y = clampf(pos.y, 0.0, view.y - 1.0)
-	Input.warp_mouse(pos)
+	get_viewport().warp_mouse(pos)
 
 
 func _input(event: InputEvent) -> void:
 	if not _pointer or not Keybinds.pointer_click(event):
 		return
-	var pos := get_viewport().get_mouse_position()
+	# A made-up click is given in the window's own pixels, before the UI is scaled.
+	var pos := get_viewport().get_final_transform() * get_viewport().get_mouse_position()
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true

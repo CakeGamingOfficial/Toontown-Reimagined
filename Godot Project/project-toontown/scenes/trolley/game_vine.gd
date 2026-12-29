@@ -972,7 +972,9 @@ func _lay_map() -> void:
 		return
 	var view := get_viewport().get_visible_rect().size
 	var high := view.y * _MAP_HEIGHT
-	_map_view.size = Vector2i(maxi(int(view.x), 2), maxi(int(high), 2))
+	# As many pixels as the strip really covers, or a big window blurs it.
+	var grown := get_viewport().get_final_transform().get_scale()
+	_map_view.size = Vector2i(maxi(int(view.x * grown.x), 2), maxi(int(high * grown.y), 2))
 	_map_picture.position = Vector2(0.0, view.y - high)
 	_map_picture.size = Vector2(view.x, high)
 	_map_line.position = Vector2(0.0, view.y - high - view.y * 0.0025)

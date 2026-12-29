@@ -407,19 +407,19 @@ func _pan_to_tom() -> void:
 	# The follow camera is already behind the player. Ease into the shot
 	# instead of cutting. The horizon stays level, and the sine ease has no
 	# snap at either end, which is what makes a fast pan feel sick.
-	var start := camera.global_transform
+	var the_start := camera.global_transform
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(_blend_level.bind(camera, start, finish), 0.0, 1.0, 1.35)
+	tween.tween_method(_blend_level.bind(camera, the_start, finish), 0.0, 1.0, 1.35)
 	await tween.finished
 	camera.global_transform = finish
 
 
-func _blend_level(weight: float, camera: Camera3D, start: Transform3D, finish: Transform3D) -> void:
+func _blend_level(weight: float, camera: Camera3D, the_start: Transform3D, finish: Transform3D) -> void:
 	if camera == null:
 		return
-	var pos := start.origin.lerp(finish.origin, weight)
-	var from := (-start.basis.z).normalized()
+	var pos := the_start.origin.lerp(finish.origin, weight)
+	var from := (-the_start.basis.z).normalized()
 	var to := (-finish.basis.z).normalized()
 	var fwd := from.slerp(to, weight)
 	if fwd.length_squared() < 0.001:
@@ -530,7 +530,7 @@ func _interior_door() -> Node3D:
 
 func _merged_aabb(root: Node3D) -> AABB:
 	var box := AABB()
-	var started := false
+	var the_started := false
 	var pending: Array[Node] = [root]
 	while not pending.is_empty():
 		var node: Node = pending.pop_back()
@@ -540,9 +540,9 @@ func _merged_aabb(root: Node3D) -> AABB:
 				var local := mesh.get_aabb()
 				for corner in 8:
 					var point: Vector3 = mesh.global_transform * local.get_endpoint(corner)
-					if not started:
+					if not the_started:
 						box = AABB(point, Vector3.ZERO)
-						started = true
+						the_started = true
 					else:
 						box = box.expand(point)
 		for child in node.get_children():

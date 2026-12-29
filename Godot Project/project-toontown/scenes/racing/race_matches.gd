@@ -660,7 +660,7 @@ func _drop(peer: int) -> void:
 	_publish()
 
 
-func _anvil_target(race: Dictionary, owner: int) -> int:
+func _anvil_target(race: Dictionary, the_owner: int) -> int:
 	var best_peer := 0
 	var best_along := -1.0
 	var second_peer := 0
@@ -678,14 +678,14 @@ func _anvil_target(race: Dictionary, owner: int) -> int:
 		elif along >= second_along:
 			second_peer = who
 			second_along = along
-	if best_peer != owner:
+	if best_peer != the_owner:
 		return best_peer
 	return second_peer
 
 
 ## d_launchPie. The nearest kart up to 500 ahead and 50 to either side, or else
 ## one up to 80 behind.
-func _pie_target(race: Dictionary, owner: int, at: Vector3, nose: Vector3) -> int:
+func _pie_target(race: Dictionary, the_owner: int, at: Vector3, nose: Vector3) -> int:
 	var ahead := Vector2(nose.x, nose.z)
 	if ahead.length_squared() < 0.01:
 		return 0
@@ -697,7 +697,7 @@ func _pie_target(race: Dictionary, owner: int, at: Vector3, nose: Vector3) -> in
 		if not (racer is Dictionary) or bool((racer as Dictionary).get("done", false)):
 			continue
 		var who := int((racer as Dictionary).get("peer", 0))
-		if who == owner:
+		if who == the_owner:
 			continue
 		var offset := Vector2(float((racer as Dictionary).get("x", 0.0)) - at.x, float((racer as Dictionary).get("z", 0.0)) - at.z)
 		var forward := offset.dot(ahead)
@@ -711,13 +711,13 @@ func _pie_target(race: Dictionary, owner: int, at: Vector3, nose: Vector3) -> in
 	return best if best != 0 else behind
 
 
-func _push_event(race: Dictionary, gag: int, owner: int, target: int, at: Vector3) -> void:
+func _push_event(race: Dictionary, gag: int, the_owner: int, target: int, at: Vector3) -> void:
 	_seq += 1
 	var events: Array = race["events"]
 	events.append({
 		"seq": _seq,
 		"gag": gag,
-		"owner": owner,
+		"owner": the_owner,
 		"target": target,
 		"x": at.x,
 		"y": at.y,
@@ -728,13 +728,13 @@ func _push_event(race: Dictionary, gag: int, owner: int, target: int, at: Vector
 
 
 func _place_of(race: Dictionary, peer: int) -> int:
-	var mine := 0.0
+	var the_mine := 0.0
 	var found := false
 	for racer in race["racers"] as Array:
 		if racer is Dictionary and int((racer as Dictionary).get("peer", 0)) == peer:
-			mine = float((racer as Dictionary).get("along", 0.0))
+			the_mine = float((racer as Dictionary).get("along", 0.0))
 			if bool((racer as Dictionary).get("done", false)):
-				mine = 1.0e12
+				the_mine = 1.0e12
 			found = true
 	if not found:
 		return 1
@@ -745,7 +745,7 @@ func _place_of(race: Dictionary, peer: int) -> int:
 		var along := float((racer as Dictionary).get("along", 0.0))
 		if bool((racer as Dictionary).get("done", false)):
 			along = 1.0e12
-		if along > mine:
+		if along > the_mine:
 			place += 1
 	return place
 
@@ -825,7 +825,7 @@ func _publish() -> void:
 
 
 func _export() -> Dictionary:
-	var pads: Array = []
+	var the_pads: Array = []
 	for pad in _pads:
 		var peers: Array = []
 		var blocks: Array = []
@@ -840,7 +840,7 @@ func _export() -> Dictionary:
 			seated.append(bool((seat as Dictionary).get("seated", false)))
 			dna.append((seat as Dictionary).get("dna", []))
 			styles.append((seat as Dictionary).get("style", {}))
-		pads.append({
+		the_pads.append({
 			"track": int(pad["track"]),
 			"type": int(pad["type"]),
 			"laps": int(pad["laps"]),
@@ -879,4 +879,4 @@ func _export() -> Dictionary:
 			"over": bool(race["over"]),
 			"final": race["final"],
 		})
-	return {"pads": pads, "races": races}
+	return {"pads": the_pads, "races": races}

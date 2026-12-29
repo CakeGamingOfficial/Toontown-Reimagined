@@ -93,9 +93,9 @@ func _process(delta: float) -> void:
 
 
 ## SuitAvatarPanel and ToonAvatarPanel hide bFriendsList while a card is open.
-func obscure_button(hidden: bool) -> void:
-	_obscured = hidden
-	if hidden:
+func obscure_button(the_hidden: bool) -> void:
+	_obscured = the_hidden
+	if the_hidden:
 		_put_away()
 
 
@@ -663,9 +663,9 @@ func _on_invited(_from_av: int, from_name: String, context: int) -> void:
 
 func _on_dropped(av: int) -> void:
 	var friend_id := "av:%d" % av
-	var showing := String(_picked.get("id", "")) == friend_id
+	var the_showing := String(_picked.get("id", "")) == friend_id
 	FriendsBook.remove_friend(friend_id)
-	if showing:
+	if the_showing:
 		_hide_card()
 	_look_around()
 

@@ -172,45 +172,45 @@ static func _post_signs(parent: Node3D, mouth: Vector3, out_dir: Vector3, plant_
 
 
 static func _one_post(parent: Node3D, packed: PackedScene, at: Vector3, fit: float, face: Basis, plant_now: bool = false) -> void:
-	var sign := packed.instantiate() as Node3D
-	if sign == null:
+	var the_sign := packed.instantiate() as Node3D
+	if the_sign == null:
 		return
-	sign.name = "PlaygroundSign"
-	parent.add_child(sign)
-	sign.global_transform = Transform3D(face.scaled(Vector3(fit, fit, fit)), at)
+	the_sign.name = "PlaygroundSign"
+	parent.add_child(the_sign)
+	the_sign.global_transform = Transform3D(face.scaled(Vector3(fit, fit, fit)), at)
 	var ground := at.y
 	# A street folds its meshes on the first frame. The posts have to be on
 	# the ground before that, or the folded copy stays in the air.
 	if plant_now:
-		var low := _mesh_min_y(sign)
+		var low := _mesh_min_y(the_sign)
 		if low < 1.0e7:
-			sign.global_position.y += ground - low
+			the_sign.global_position.y += ground - low
 		return
-	parent.get_tree().process_frame.connect(_plant_post.bind(sign, ground), CONNECT_ONE_SHOT)
+	parent.get_tree().process_frame.connect(_plant_post.bind(the_sign, ground), CONNECT_ONE_SHOT)
 
 
 ## The imported sign keeps its own lift. Wait a frame so the pillow collision
 ## exists, then drop the base onto whatever is under it.
-static func _plant_post(sign: Node3D, ground: float) -> void:
-	if not is_instance_valid(sign):
+static func _plant_post(the_sign: Node3D, ground: float) -> void:
+	if not is_instance_valid(the_sign):
 		return
-	var low := _mesh_min_y(sign)
+	var low := _mesh_min_y(the_sign)
 	if low > 1.0e7:
-		_solidify(sign)
+		_solidify(the_sign)
 		return
-	sign.global_position.y += _floor_y(sign, ground) - low
-	_solidify(sign)
+	the_sign.global_position.y += _floor_y(the_sign, ground) - low
+	_solidify(the_sign)
 
 
-static func _floor_y(sign: Node3D, fallback: float) -> float:
-	var world := sign.get_world_3d()
+static func _floor_y(the_sign: Node3D, fallback: float) -> float:
+	var world := the_sign.get_world_3d()
 	if world == null:
 		return fallback
 	var space := world.direct_space_state
 	if space == null:
 		return fallback
-	var from := sign.global_position + Vector3(0.0, 40.0, 0.0)
-	var to := sign.global_position + Vector3(0.0, -40.0, 0.0)
+	var from := the_sign.global_position + Vector3(0.0, 40.0, 0.0)
+	var to := the_sign.global_position + Vector3(0.0, -40.0, 0.0)
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.collide_with_areas = false
 	var hit := space.intersect_ray(query)

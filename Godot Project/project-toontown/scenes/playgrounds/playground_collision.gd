@@ -225,11 +225,11 @@ func _party_piece(mesh: MeshInstance3D) -> bool:
 	var inside := false
 	var current: Node = mesh
 	while current != null:
-		var name := str(current.name)
-		var lower := name.to_lower()
-		if name == "clock_flat" or lower.contains("billboard") or lower.contains("shadow"):
+		var the_name := str(current.name)
+		var lower := the_name.to_lower()
+		if the_name == "clock_flat" or lower.contains("billboard") or lower.contains("shadow"):
 			return false
-		if name == "partyGate_grp" or name == "partyGateSignGroup" or name.begins_with("prop_party_gate"):
+		if the_name == "partyGate_grp" or the_name == "partyGateSignGroup" or the_name.begins_with("prop_party_gate"):
 			inside = true
 		current = current.get_parent()
 	if not inside:
@@ -400,14 +400,14 @@ func _collect_detail(node: Node, landmark: Node3D, into: Transform3D, local_up: 
 	if node is MeshInstance3D and node != landmark:
 		var mesh := node as MeshInstance3D
 		if mesh.visible and mesh.mesh != null:
-			var to_local := into * mesh.global_transform
+			var the_to_local := into * mesh.global_transform
 			for surface in mesh.mesh.get_surface_count():
-				_detail_surface(mesh, surface, to_local, local_up, bank, body, bag)
+				_detail_surface(mesh, surface, the_to_local, local_up, bank, body, bag)
 	for child in node.get_children():
 		_collect_detail(child, landmark, into, local_up, bank, body, bag)
 
 
-func _detail_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, local_up: Vector3, bank: bool, body: StaticBody3D, bag: Dictionary) -> void:
+func _detail_surface(mesh: MeshInstance3D, surface: int, the_to_local: Transform3D, local_up: Vector3, bank: bool, body: StaticBody3D, bag: Dictionary) -> void:
 	if _cutout_surface(mesh, surface):
 		return
 	var arrays: Array = mesh.mesh.surface_get_arrays(surface)
@@ -424,7 +424,7 @@ func _detail_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, 
 	var size := box.size
 	if bank:
 		if _column_piece(size):
-			_append_surface(bag, verts, ids, to_local)
+			_append_surface(bag, verts, ids, the_to_local)
 		return
 	var thin := minf(size.x, minf(size.y, size.z))
 	# Thickness in the mesh's own space. A turned wall has a fat world box
@@ -434,9 +434,9 @@ func _detail_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, 
 	# Both sides of that shape turn the hollow inside into a cage.
 	if local_thin >= 0.18:
 		if _shop_shell(size):
-			_append_surface(bag, verts, ids, to_local)
+			_append_surface(bag, verts, ids, the_to_local)
 		else:
-			_add_hull(body, verts, ids, to_local)
+			_add_hull(body, verts, ids, the_to_local)
 		return
 	# The storefront is one flat wall. A floor card or a small picture is not.
 	if size.y <= thin + 0.001:
@@ -451,7 +451,7 @@ func _detail_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, 
 		wide_b = size.y
 	if wide_a < 2.0 or wide_b < 2.0:
 		return
-	_thicken_surface(body, verts, ids, to_local, local_up)
+	_thicken_surface(body, verts, ids, the_to_local, local_up)
 
 
 ## The storefront is one hollow shell from the sidewalk to the roof.
@@ -488,8 +488,8 @@ func _local_thin(mesh: MeshInstance3D, verts: PackedVector3Array) -> float:
 		high = high.max(point)
 	var span := high - low
 	var thin := minf(span.x, minf(span.y, span.z))
-	var scale := mesh.global_transform.basis.get_scale()
-	return thin * minf(scale.x, minf(scale.y, scale.z))
+	var the_scale := mesh.global_transform.basis.get_scale()
+	return thin * minf(the_scale.x, minf(the_scale.y, the_scale.z))
 
 
 func _world_bounds(mesh: MeshInstance3D, verts: PackedVector3Array) -> AABB:
@@ -502,7 +502,7 @@ func _world_bounds(mesh: MeshInstance3D, verts: PackedVector3Array) -> AABB:
 	return AABB(low, high - low)
 
 
-func _append_surface(bag: Dictionary, verts: PackedVector3Array, ids: PackedInt32Array, to_local: Transform3D) -> void:
+func _append_surface(bag: Dictionary, verts: PackedVector3Array, ids: PackedInt32Array, the_to_local: Transform3D) -> void:
 	var faces: PackedVector3Array = bag["faces"]
 	var cursor := 0
 	var limit := verts.size()
@@ -519,14 +519,14 @@ func _append_surface(bag: Dictionary, verts: PackedVector3Array, ids: PackedInt3
 		cursor += 3
 		if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= verts.size() or i1 >= verts.size() or i2 >= verts.size():
 			continue
-		faces.append(to_local * verts[i0])
-		faces.append(to_local * verts[i1])
-		faces.append(to_local * verts[i2])
+		faces.append(the_to_local * verts[i0])
+		faces.append(the_to_local * verts[i1])
+		faces.append(the_to_local * verts[i2])
 	bag["faces"] = faces
 
 
 ## The outside of the prop. A toon is pushed away from it, never into the hollow.
-func _add_hull(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Array, to_local: Transform3D) -> void:
+func _add_hull(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Array, the_to_local: Transform3D) -> void:
 	var points := PackedVector3Array()
 	var seen := {}
 	if ids.size() >= 3:
@@ -534,10 +534,10 @@ func _add_hull(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Ar
 			if index < 0 or index >= verts.size() or seen.has(index):
 				continue
 			seen[index] = true
-			points.append(to_local * verts[index])
+			points.append(the_to_local * verts[index])
 	else:
 		for point in verts:
-			points.append(to_local * point)
+			points.append(the_to_local * point)
 	if points.size() < 4:
 		return
 	var shape := ConvexPolygonShape3D.new()
@@ -547,7 +547,7 @@ func _add_hull(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Ar
 	body.add_child(collision)
 
 
-func _thicken_surface(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Array, to_local: Transform3D, local_up: Vector3) -> void:
+func _thicken_surface(body: StaticBody3D, verts: PackedVector3Array, ids: PackedInt32Array, the_to_local: Transform3D, local_up: Vector3) -> void:
 	var cursor := 0
 	var limit := verts.size()
 	if ids.size() >= 3:
@@ -563,9 +563,9 @@ func _thicken_surface(body: StaticBody3D, verts: PackedVector3Array, ids: Packed
 		cursor += 3
 		if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= verts.size() or i1 >= verts.size() or i2 >= verts.size():
 			continue
-		var a := to_local * verts[i0]
-		var b := to_local * verts[i1]
-		var c := to_local * verts[i2]
+		var a := the_to_local * verts[i0]
+		var b := the_to_local * verts[i1]
+		var c := the_to_local * verts[i2]
 		var cross := (b - a).cross(c - a)
 		var span := cross.length()
 		if span < 1.0:
@@ -616,10 +616,10 @@ func _collect_shell(node: Node, landmark: Node3D, into: Transform3D, body: Stati
 	if node is MeshInstance3D and node != landmark:
 		var mesh := node as MeshInstance3D
 		if mesh.visible and mesh.mesh != null:
-			var to_local := into * mesh.global_transform
-			var floor := _floor_piece(String(mesh.name))
+			var the_to_local := into * mesh.global_transform
+			var the_floor := _floor_piece(String(mesh.name))
 			for surface in mesh.mesh.get_surface_count():
-				_shell_surface(mesh, surface, to_local, body, floor, bag)
+				_shell_surface(mesh, surface, the_to_local, body, the_floor, bag)
 	for child in node.get_children():
 		_collect_shell(child, landmark, into, body, bag)
 
@@ -634,7 +634,7 @@ func _floor_piece(node_name: String) -> bool:
 	return low.contains("porch") or low.contains("stair") or low.contains("stoop")
 
 
-func _shell_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, body: StaticBody3D, floor: bool, bag: Dictionary) -> void:
+func _shell_surface(mesh: MeshInstance3D, surface: int, the_to_local: Transform3D, body: StaticBody3D, the_floor: bool, bag: Dictionary) -> void:
 	var arrays: Array = mesh.mesh.surface_get_arrays(surface)
 	var source: Variant = arrays[Mesh.ARRAY_VERTEX]
 	if not (source is PackedVector3Array):
@@ -658,15 +658,15 @@ func _shell_surface(mesh: MeshInstance3D, surface: int, to_local: Transform3D, b
 		cursor += 3
 		if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= verts.size() or i1 >= verts.size() or i2 >= verts.size():
 			continue
-		var a := to_local * verts[i0]
-		var b := to_local * verts[i1]
-		var c := to_local * verts[i2]
+		var a := the_to_local * verts[i0]
+		var b := the_to_local * verts[i1]
+		var c := the_to_local * verts[i2]
 		var cross := (b - a).cross(c - a)
 		var span := cross.length()
 		if span < 1.0:
 			continue
 		var normal := cross / span
-		if not floor and absf(normal.y) > 0.72:
+		if not the_floor and absf(normal.y) > 0.72:
 			continue
 		var faces: PackedVector3Array = bag["faces"]
 		faces.append(a)
@@ -713,12 +713,12 @@ func _add_slab(body: StaticBody3D, a: Vector3, b: Vector3, c: Vector3, normal: V
 	shape.size = Vector3(span.x, _WALL_THICK, span.y)
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
-	var basis := Basis()
-	basis.x = tangent
-	basis.y = normal
-	basis.z = bitangent
+	var the_basis := Basis()
+	the_basis.x = tangent
+	the_basis.y = normal
+	the_basis.z = bitangent
 	var center := tangent * ((low.x + high.x) * 0.5) + bitangent * ((low.y + high.y) * 0.5) + normal * mid
-	collision.transform = Transform3D(basis, center)
+	collision.transform = Transform3D(the_basis, center)
 	body.add_child(collision)
 
 
@@ -745,11 +745,11 @@ func _capsule_shape(a: Vector3, b: Vector3, radius: float) -> CollisionShape3D:
 	if side.length_squared() < 0.0001:
 		side = up.cross(Vector3.RIGHT)
 	side = side.normalized()
-	var basis := Basis()
-	basis.x = side
-	basis.y = up
-	basis.z = side.cross(up).normalized()
-	collision.transform = Transform3D(basis, (a + b) * 0.5)
+	var the_basis := Basis()
+	the_basis.x = side
+	the_basis.y = up
+	the_basis.z = side.cross(up).normalized()
+	collision.transform = Transform3D(the_basis, (a + b) * 0.5)
 	return collision
 
 

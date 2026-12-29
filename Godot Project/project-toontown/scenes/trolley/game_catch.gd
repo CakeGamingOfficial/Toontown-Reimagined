@@ -539,17 +539,17 @@ func _move_drops() -> void:
 		var shadow := drop["shadow"] as MeshInstance3D
 		if shadow != null:
 			var mid := 0.3 * (_offscreen / maxf(_baseline, 0.01))
-			var scale := mid
+			var the_scale := mid
 			var alpha := 0.4
 			if age < _offscreen:
 				var grow := clampf(age / maxf(_offscreen, 0.01), 0.0, 1.0)
-				scale = lerpf(0.0, mid, grow)
+				the_scale = lerpf(0.0, mid, grow)
 				alpha = lerpf(0.0, 0.4, grow)
 			else:
 				# TrickShadows reaches 0.3 on the ground. Ease-in keeps the fruit high, so size follows height.
 				var closeness := 1.0 - clampf(height / maxf(_height, 0.01), 0.0, 1.0)
-				scale = lerpf(mid, 0.3, closeness)
-			shadow.scale = Vector3(scale, scale, scale)
+				the_scale = lerpf(mid, 0.3, closeness)
+			shadow.scale = Vector3(the_scale, the_scale, the_scale)
 			var shade := shadow.material_override as StandardMaterial3D
 			if shade != null:
 				shade.albedo_color = Color(0, 0, 0, alpha)

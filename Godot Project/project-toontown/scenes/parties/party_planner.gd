@@ -302,7 +302,7 @@ func _picture(parent: Node, tail: String) -> TextureRect:
 	return image
 
 
-func _art(parent: Node, stem: String, call: Callable) -> TextureButton:
+func _art(parent: Node, stem: String, the_call: Callable) -> TextureButton:
 	var button := TextureButton.new()
 	button.texture_normal = _tex(stem + "_up")
 	button.texture_pressed = _tex(stem + "_down")
@@ -313,7 +313,7 @@ func _art(parent: Node, stem: String, call: Callable) -> TextureButton:
 	# One arrow picture serves both ways.
 	button.flip_h = stem.contains("revious")
 	button.flip_v = stem.ends_with("ButtonDown")
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	button.resized.connect(_fit_button.bind(button))
 	_GUI.button_sounds(button)
 	parent.add_child(button)
@@ -890,25 +890,25 @@ func _paint_grid() -> void:
 		for x in _COLS:
 			var button := _cells[y * _COLS + x] as Button
 			var mark := button.get_child(0) as TextureRect
-			var owner := _owner_at(x, y, -1)
+			var the_owner := _owner_at(x, y, -1)
 			if not _open_cell(x, y):
 				button.disabled = true
 				button.modulate = Color(1, 1, 1, 0)
 				mark.visible = false
 				continue
 			button.disabled = false
-			if owner < 0:
+			if the_owner < 0:
 				button.modulate = Color(1, 1, 1, 0)
 				mark.visible = false
 				continue
 			# One picture across the whole spot, drawn from its first square.
-			var item: Dictionary = _items[owner]
+			var item: Dictionary = _items[the_owner]
 			var first: Vector2i = _covers(int(item["x"]), int(item["y"]), int(item["w"]), int(item["h"]))[0]
 			mark.visible = first == Vector2i(x, y)
 			mark.position = Vector2.ZERO
 			mark.size = button.size * Vector2(int(item["w"]), int(item["h"]))
 			mark.texture = _square_for(item)
-			button.modulate = Color(1, 1, 0.55) if owner == _selected else Color.WHITE
+			button.modulate = Color(1, 1, 0.55) if the_owner == _selected else Color.WHITE
 
 
 func _paint_list() -> void:
@@ -952,7 +952,6 @@ func _select_catalog(index: int) -> void:
 	_catalog_index = index
 	_moving = false
 	_ground_ok = false
-	var entry: Dictionary = _catalog[index]
 	_info.text = "Click Buy or click the Party Grounds Map."
 	_paint_editor()
 
@@ -975,9 +974,9 @@ func _on_cell(x: int, y: int) -> void:
 	if not _open_cell(x, y):
 		return
 	_ground_ok = false
-	var owner := _owner_at(x, y, -1)
-	if owner >= 0:
-		_selected = owner
+	var the_owner := _owner_at(x, y, -1)
+	if the_owner >= 0:
+		_selected = the_owner
 		_moving = true
 		_info.text = "Click and Drag items to move them around the Party Grounds Map"
 		_paint_editor()

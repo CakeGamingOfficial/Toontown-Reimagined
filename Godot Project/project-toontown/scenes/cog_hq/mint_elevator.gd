@@ -77,12 +77,12 @@ static func arrival(host: Node, into_mint: bool) -> Dictionary:
 	if into_mint:
 		# MintFloor is a plain Node. Casting it to Node3D drops the spawn and
 		# the toon falls back to the Cashbot HQ courtyard point.
-		var floor := host.get_node_or_null("MintFloor")
-		if floor == null or not floor.has_meta("spawn"):
+		var the_floor := host.get_node_or_null("MintFloor")
+		if the_floor == null or not the_floor.has_meta("spawn"):
 			return {}
 		return {
-			"point": floor.get_meta("spawn"),
-			"heading": float(floor.get_meta("spawn_h")),
+			"point": the_floor.get_meta("spawn"),
+			"heading": float(the_floor.get_meta("spawn_h")),
 		}
 	var car := _find(host, "MintCar%d" % mint_id)
 	if car == null:
@@ -202,12 +202,12 @@ func _offer() -> void:
 	_declined = false
 
 
-func _confirm_in(car: Node3D, place: String) -> void:
+func _confirm_in(car: Node3D, the_place: String) -> void:
 	_danger = true
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place, _cars.find(car))
+		ok = await toon.confirm_danger(the_place, _cars.find(car))
 	_danger = false
 	if not ok:
 		_declined = true
@@ -372,8 +372,8 @@ func _slide(closed: float) -> void:
 		var door := _find(_car, door_name)
 		if door == null or not door.has_meta("open_x"):
 			continue
-		var sign := -1.0 if door_name.begins_with("right") else 1.0
-		door.position.x = float(door.get_meta("open_x")) + sign * amount
+		var the_sign := -1.0 if door_name.begins_with("right") else 1.0
+		door.position.x = float(door.get_meta("open_x")) + the_sign * amount
 
 
 func _remember_doors(car: Node) -> void:
@@ -420,9 +420,9 @@ func _tower(geom: Node3D, car: Node3D) -> void:
 
 
 func _sign(geom: Node3D, car: Node3D) -> void:
-	var place := maxi(int(car.get_meta("origin")), 0)
+	var the_place := maxi(int(car.get_meta("origin")), 0)
 	var twin := _twin() if int(car.get_meta("origin")) < 0 else car
-	var origin := _find(geom, "elevator_signorigin_%d" % place)
+	var origin := _find(geom, "elevator_signorigin_%d" % the_place)
 	if origin == null:
 		return
 	var spot := car.global_transform * (twin.global_transform.affine_inverse() * origin.global_position)

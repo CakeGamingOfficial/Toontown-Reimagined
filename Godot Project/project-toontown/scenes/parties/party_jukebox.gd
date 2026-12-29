@@ -211,13 +211,13 @@ func _list(x: float) -> VBoxContainer:
 	return box
 
 
-func _pill(caption: String, x: float, call: Callable) -> void:
+func _pill(caption: String, x: float, the_call: Callable) -> void:
 	var button := _PANEL.pill(caption)
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	_put(button, x, -0.67, 0.54, 0.12)
 
 
-func _row(caption: String, picked: bool, call: Callable) -> Button:
+func _row(caption: String, picked: bool, the_call: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -238,7 +238,7 @@ func _row(caption: String, picked: bool, call: Callable) -> Button:
 		button.add_theme_color_override(shade, _INK)
 	button.add_theme_font_override("font", _GUI.font())
 	button.add_theme_font_size_override("font_size", _px)
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	return button
 
 

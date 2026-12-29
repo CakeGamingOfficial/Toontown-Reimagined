@@ -19,7 +19,10 @@ const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _TRIP := preload("res://scenes/quests/task_trip.gd")
 const _COG := preload("res://scenes/cogs/street_cog.gd")
 const _PACKAGE := preload("res://scenes/quests/task_icons.gd").PACKAGE
-const _STANDING: Array[String] = ["wanted", "guard", "hold"]
+const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
+const _FRONT := preload("res://scenes/buildings/boss_front.gd")
+const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
+const _STANDING: Array[String] = ["wanted", "guard", "hold", "follow", "listen"]
 ## How near counts as following or listening, and how long one secret takes.
 const RING := 13.0
 const SECRET := 12.0
@@ -27,6 +30,8 @@ const _FOLLOW_GAP := 4.5
 ## A lost Toon who is stopped by Cogs meets the first after this many steps, and the rest after as many more.
 const _STOP_EVERY := 70.0
 const _LOST_ZONE_GAP := 7.0
+## How far a Cog who came for this Toon can walk in a second, the same as any Cog on the street.
+const _STROLL := 4.8
 
 ## The lost Toon walking with this one. It lasts through a tunnel, and nothing else.
 static var walking := {}
@@ -66,8 +71,6 @@ var _ask_again := 0.0
 var _pointed := false
 var _lost: ToonActor
 var _lost_id := 0
-var _lost_index := 0
-var _lost_key := ""
 var _trail: Array[Vector3] = []
 var _steps := 0.0
 
@@ -113,6 +116,48 @@ func _find_street() -> void:
 	add_child(layer)
 	_tags.layer = layer
 	_tags.occlude = Callable(_suits, "_nametag_blocked")
+	_dress_bosses()
+
+
+# Mini-bosses
+
+## Whether this boss has moved in yet, as far as this Toon can see.
+func _moved_in(id: String) -> bool:
+	return id != "" and _tasks.knows_line(int(_BOSSES.of(id)["hood_tier"]))
+
+
+func _dress_bosses() -> void:
+	for id: String in _BOSSES.PLACES:
+		if String(_BOSSES.of(id)["slug"]) == _suits.street_slug and _moved_in(id):
+			_FRONT.put_on(_BLDG.find_for_zone(int(_BOSSES.of(id)["shop"])), id)
+
+
+## The door opens for a Toon with the boss's ToonTask, and for one who has beaten the boss
+## and came back to help.
+func _may_visit(id: String) -> bool:
+	return _tasks.lane_done(String(_BOSSES.of(id)["lane"])) or _tasks.has_boss(id)
+
+
+func _visit_boss(id: String) -> void:
+	if _asked > 0.0:
+		return
+	_asked = 3.0
+	if not _may_visit(id):
+		_tell(String(_BOSSES.of(id)["locked"]))
+		return
+	var rider := get_parent().get_node_or_null("CogBuilding")
+	if rider == null or not bool(await _toon.call("confirm_danger", String(_BOSSES.of(id)["title"]))) or not is_inside_tree():
+		return
+	var home := _BLDG.find_for_zone(int(_BOSSES.of(id)["shop"]))
+	if home == null:
+		return
+	_toon.call("enter_place", {"building": home, "door": _BLDG.find_exterior_door(home)}, func(back: Vector3, heading: float) -> bool:
+		rider.call("visit_place", int(_BOSSES.of(id)["block"]), back, heading)
+		for _try in 40:
+			await get_tree().create_timer(0.1).timeout
+			if bool(rider.call("inside")):
+				return true
+		return false)
 
 
 func _process(delta: float) -> void:
@@ -130,6 +175,7 @@ func _process(delta: float) -> void:
 		_carried(false)
 		_want_building()
 	if _my_fight == 0:
+		_stroll(delta)
 		_touch_stands(here)
 		_listen(here, delta)
 		_offer_trip()
@@ -165,12 +211,17 @@ func _refresh() -> void:
 	var wanted: Dictionary = {}
 	for job in _tasks.open_parts(_STANDING):
 		var part: Dictionary = job["part"]
-		if not _here(part) or int(part["zone"]) % 1000 == 0:
+		# The yard of a Cog HQ is one place, and a playground is not.
+		if not _here(part) or (int(part["zone"]) % 1000 == 0 and int(part["zone"]) < 10000):
 			continue
 		var kind := String(part["kind"])
+		if kind in ["follow", "listen"] and not bool(part.get("comes", false)):
+			continue
+		var seen: Array = (job["more"].get("seen", {}) as Dictionary).get(str(job["index"]), [])
 		for spot in int(part["goal"]) if kind == "guard" else 1:
 			var name_of := "%s:%d" % [part["key"], spot]
-			if kind == "guard" and ((job["more"].get("seen", {}) as Dictionary).get(str(job["index"]), []) as Array).has(str(spot)):
+			# Whoever left the first ones is standing by the last.
+			if kind == "guard" and (seen.has(str(spot)) or (spot >= int(part.get("bare", 0)) and seen.size() < int(part.get("bare", 0)))):
 				continue
 			wanted[name_of] = true
 			if not _stands.has(name_of) and Time.get_ticks_msec() > int(_rest.get(name_of, 0)):
@@ -185,19 +236,101 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 	var point := _shop_front(part) if String(part["kind"]) == "hold" else _spot(int(job["id"]), spot, int(part["goal"]))
 	if not point.is_finite():
 		return
-	var crew := _crew(part, int(job["id"]), spot, 1)
-	var actor := _build(crew[0], point)
-	if actor == null:
-		return
-	var box: Sprite3D = null
+	var actor: Node3D = null
+	if String(part["kind"]) != "guard" or spot >= int(part.get("bare", 0)):
+		actor = _build(_crew(part, int(job["id"]), spot, 1)[0], point)
+		if actor == null:
+			return
+	var box: Node3D = null
 	if String(part["kind"]) == "guard":
-		box = Sprite3D.new()
-		box.texture = _PACKAGE
-		box.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		box.pixel_size = 1.6 / maxf(_PACKAGE.get_height(), 1.0)
+		box = _hidden_thing(String(part.get("look", "")))
 		add_child(box)
-		box.global_position = point + Vector3(1.6, 1.2, 1.6)
+		box.global_position = point + (Vector3(1.6, 1.2, 1.6) if actor != null else Vector3(0.0, 1.2, 0.0))
 	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
+
+
+## What a guarded thing looks like. Most of them are in a package.
+func _hidden_thing(look: String) -> Node3D:
+	if look == "":
+		var picture := Sprite3D.new()
+		picture.texture = _PACKAGE
+		picture.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		picture.pixel_size = 1.6 / maxf(_PACKAGE.get_height(), 1.0)
+		return picture
+	var whole := Node3D.new()
+	var oil := StandardMaterial3D.new()
+	oil.albedo_color = Color(0.05, 0.04, 0.07)
+	oil.roughness = 0.15
+	oil.metallic = 0.3
+	if look == "prints":
+		# A pair of shoes that walked through something black. They lie flat, so they do not bob.
+		whole.set_meta("flat", true)
+		for step in 4:
+			var side := 0.45 if step % 2 == 0 else -0.45
+			_bit(whole, _round(0.32, 0.32), oil, Vector3(side, 0.0, step * 1.1), Vector3(1.0, 0.12, 1.7))
+			_bit(whole, _round(0.26, 0.26), oil, Vector3(side, 0.0, step * 1.1 + 0.85), Vector3(1.0, 0.12, 1.0))
+		return whole
+	var tin := StandardMaterial3D.new()
+	tin.albedo_color = Color(0.78, 0.2, 0.16)
+	tin.roughness = 0.35
+	_bit(whole, _round(0.6, 0.6, 1.0), tin, Vector3.ZERO)
+	_bit(whole, _round(0.12, 0.58, 0.55), tin, Vector3(0.0, 0.77, 0.0))
+	_bit(whole, _round(0.05, 0.11, 0.9), tin, Vector3(0.18, 1.4, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -25.0))
+	_bit(whole, _round(0.61, 0.61, 0.3), oil, Vector3(0.0, -0.1, 0.0))
+	return whole
+
+
+## A ball, or a cylinder when it has a height.
+func _round(top: float, bottom: float, tall: float = 0.0) -> PrimitiveMesh:
+	if tall <= 0.0:
+		var ball := SphereMesh.new()
+		ball.radius = top
+		ball.height = top * 2.0
+		return ball
+	var tube := CylinderMesh.new()
+	tube.top_radius = top
+	tube.bottom_radius = bottom
+	tube.height = tall
+	return tube
+
+
+func _bit(whole: Node3D, shape: PrimitiveMesh, look: Material, at: Vector3, size := Vector3.ONE, turn := Vector3.ZERO) -> void:
+	var piece := MeshInstance3D.new()
+	piece.mesh = shape
+	piece.material_override = look
+	piece.position = at
+	piece.scale = size
+	piece.rotation_degrees = turn
+	whole.add_child(piece)
+
+
+## A Cog to follow keeps walking the way every other Cog on this street does.
+func _stroll(delta: float) -> void:
+	for name_of: String in _stands:
+		var stand: Dictionary = _stands[name_of]
+		if String(stand["job"]["part"]["kind"]) != "follow" or not is_instance_valid(stand["actor"]):
+			continue
+		var actor := stand["actor"] as Node3D
+		var route := _suits._route
+		if not stand.has("at"):
+			stand["at"] = 0
+			for index in route.size():
+				if _world(_suits._points[route[index]]).distance_to(actor.global_position) < _world(_suits._points[route[int(stand["at"])]]).distance_to(actor.global_position):
+					stand["at"] = index
+			actor.call("set_walking", true)
+		var left := _STROLL * delta
+		for _the_turn in 8:
+			var next := _world(_suits._points[route[(int(stand["at"]) + 1) % route.size()]])
+			var gap := next - actor.global_position
+			if gap.length() > left:
+				actor.global_position += gap.normalized() * left
+				if Vector2(gap.x, gap.z).length() > 0.01:
+					actor.call("_face", Vector2(gap.x, gap.z).normalized())
+				break
+			left -= gap.length()
+			actor.global_position = next
+			stand["at"] = (int(stand["at"]) + 1) % route.size()
+		stand["point"] = actor.global_position
 
 
 func _take_away(name_of: String) -> void:
@@ -211,24 +344,38 @@ func _take_away(name_of: String) -> void:
 func _touch_stands(here: Vector3) -> void:
 	for name_of: String in _stands:
 		var stand: Dictionary = _stands[name_of]
-		var actor := stand["actor"] as Node3D
 		var box: Variant = stand["box"]
 		if is_instance_valid(box):
-			(box as Node3D).position.y = (stand["point"] as Vector3).y + 1.3 + sin(Time.get_ticks_msec() * 0.003) * 0.25
+			var flat := (box as Node3D).has_meta("flat")
+			(box as Node3D).position.y = (stand["point"] as Vector3).y + (0.06 if flat else 1.3 + sin(Time.get_ticks_msec() * 0.003) * 0.25)
+		if not is_instance_valid(stand["actor"]):
+			# Nobody is watching this one. Walking up to it is enough.
+			if is_instance_valid(box) and _near_box(box as Node3D, here) < 3.0 and not bool(_toon.call("battle_busy")):
+				_report({"kind": "task_win", "key": String(stand["job"]["part"]["key"]), "spot": str(int(stand["spot"]))})
+				_tell("You found %s!" % _WORDS._count(1, String(stand["job"]["part"].get("item", "a clue"))).to_lower())
+				_look = 0.0
+				return
+			continue
+		var actor := stand["actor"] as Node3D
 		var gap := Vector2(actor.global_position.x - here.x, actor.global_position.z - here.z)
 		if gap.length() > 22.0:
 			stand["spoke"] = false
 			continue
-		actor.call("_face", -gap.normalized())
-		if not bool(stand["spoke"]):
+		var kind := String(stand["job"]["part"]["kind"])
+		if kind != "follow":
+			actor.call("_face", -gap.normalized())
+		if not bool(stand["spoke"]) and not kind in ["follow", "listen"]:
 			stand["spoke"] = true
-			var kind := String(stand["job"]["part"]["kind"])
 			_say(actor, _JOKES.any(_JOKES.NAMED_LINES if kind == "wanted" else _JOKES.HOLD_LINES if kind == "hold" else _JOKES.GUARD_LINES), 3.5)
 		if _asked > 0.0 or bool(_toon.call("battle_busy")) or (_toon.call("battle_hp") as Vector2i).x <= 0:
 			continue
-		if _TOUCH.touches(actor, _was, here, float(_toon.call("battle_tall"))) or (is_instance_valid(box) and Vector2((box as Node3D).global_position.x - here.x, (box as Node3D).global_position.z - here.z).length() < 1.6):
+		if _TOUCH.touches(actor, _was, here, float(_toon.call("battle_tall"))) or (is_instance_valid(box) and _near_box(box as Node3D, here) < 1.6):
 			_begin(stand["job"], int(stand["spot"]), actor.global_position)
 			return
+
+
+func _near_box(box: Node3D, here: Vector3) -> float:
+	return Vector2(box.global_position.x - here.x, box.global_position.z - here.z).length()
 
 
 ## A Cog's words, over its head.
@@ -252,7 +399,7 @@ func _fitting(rows: Array, part: Dictionary) -> Array[Dictionary]:
 		var depts := String(row.get("mix", ""))
 		if depts == "":
 			depts = String(row.get("track", ""))
-		if not bool(row.get("cogdo", false)) and String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] and _PARTS.building_ok(part, depts):
+		if not bool(row.get("cogdo", false)) and String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] and _PARTS.building_ok(part, depts) and int(row.get("floors", 1)) >= int(part.get("floors", 1)):
 			found.append(row)
 	return found
 
@@ -290,7 +437,7 @@ func _want_building() -> void:
 				return
 			_asked_building = true
 			_ask_again = 20.0
-			ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(part.get("dept", ""))})
+			ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(part.get("dept", "")), "floors": int(part.get("floors", 1))})
 		elif _asked_building:
 			_asked_building = false
 			_tell("The Cogs are taking over %s!" % String(there[0].get("title", "a shop")))
@@ -315,6 +462,9 @@ func _spot(quest_id: int, spot: int, many: int) -> Vector3:
 	for step in route.size():
 		var at := posmod(start + floori(float(spot) * route.size() / maxi(many, 1)) + step, route.size())
 		var point := _suits._points[route[at]]
+		# The way through the Sellbot lobby is up above the yard.
+		if point.y > 8.0 and _place == 11000:
+			continue
 		# In front of a door is no place to hide, and neither is the mouth of a tunnel.
 		if _BLDG.closest(_world(point)).is_empty() and _clear_of_tunnels(_world(point)):
 			return _world(point)
@@ -335,6 +485,9 @@ func _clear_of_tunnels(point: Vector3) -> bool:
 
 ## The sidewalk in front of the shop this part is about.
 func _shop_front(part: Dictionary) -> Vector3:
+	if part.has("hq"):
+		var office := _HQ.find_building(get_parent())
+		return Vector3.INF if office == null else _on_road(_HQ.outside_drop(office, 0)["point"] as Vector3)
 	var building := _BLDG.find_for_zone(_shop_zone(part))
 	if building == null:
 		return Vector3.INF
@@ -382,13 +535,17 @@ func _crew(part: Dictionary, quest_id: int, spot: int, each: int) -> Array[Dicti
 	if depts == "":
 		depts = _common(int(part["zone"]))
 	for wave in maxi(int(part.get("waves", 1)), 1):
-		for _one in each:
+		for _one in (1 if part.has("friends") else each):
 			var level := dice.randi_range(least, most)
 			var codes := _ODDS.codes_of(part)
 			var code := String(codes[dice.randi_range(0, codes.size() - 1)]) if not codes.is_empty() else ""
 			if code == "":
 				code = String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], dice.randi_range(maxi(level - 1, 1), level))["code"])
 			made.append({"code": code, "level": level, "wave": wave, "called": String(part.get("called", ""))})
+	# Friends of a Cog with a name come one after another, and never as many as four at once.
+	for index in int(part.get("friends", 0)):
+		var level := maxi(least - 1, 1)
+		made.append({"code": String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], dice.randi_range(maxi(level - 1, 1), level))["code"]), "level": level, "wave": 1 + floori(index / float(each)), "called": ""})
 	return made
 
 
@@ -436,7 +593,7 @@ func _begin(job: Dictionary, spot: int, at: Vector3) -> void:
 	if flat.length() > 0.75:
 		yaw = rad_to_deg(atan2(-flat.x, -flat.y))
 	var kind := String(part["kind"])
-	var each := 1 if kind in ["wanted", "guard"] else 1 + _helpers(_toon.call("battle_point"))
+	var each := 1 if kind in ["wanted", "guard", "follow", "listen"] and not part.has("friends") else 1 + _helpers(_toon.call("battle_point"))
 	var cogs := _crew(part, int(job["id"]), spot, each)
 	for index in cogs.size():
 		var side := Vector3(1.8 * index, 0.0, 0.0) if index < each else Vector3.ZERO
@@ -552,10 +709,11 @@ func _follow_mine(fight: Dictionary) -> void:
 		for each: Variant in fight.get("cogs", []):
 			kinds[String((each as Dictionary).get("dept", ""))] = true
 		for job in _tasks.open_parts(["win"]):
-			var mixed := int(job["part"].get("depts", 1)) > 1 and kinds.size() == 1
+			var want := String(job["part"].get("with", ""))
+			var mixed := (int(job["part"].get("depts", 1)) > 1 and kinds.size() == 1) or (want != "" and not kinds.has(want))
 			if (mixed or (int(job["part"].get("cogs", 1)) > 1 and (fight.get("cogs", []) as Array).size() == 1)) and _here(job["part"]):
 				_second[id] = true
-				ToonNet.facility_act("task_second", {"fight": id, "mixed": mixed})
+				ToonNet.facility_act("task_second", {"fight": id, "mixed": mixed, "want": want})
 				break
 	var task: Dictionary = fight.get("task", {})
 	if state != "reward" or _won.has(id) or task.is_empty():
@@ -576,6 +734,10 @@ func _follow_mine(fight: Dictionary) -> void:
 func stops_at_door(zone_id: int) -> bool:
 	if _suits == null or zone_id == 0:
 		return false
+	var boss := _BOSSES.for_shop(zone_id)
+	if _moved_in(boss):
+		_visit_boss(boss)
+		return true
 	for name_of: String in _stands:
 		var stand: Dictionary = _stands[name_of]
 		if String(stand["job"]["part"]["kind"]) == "hold" and _shop_zone(stand["job"]["part"]) == zone_id:
@@ -642,11 +804,17 @@ func _listen(here: Vector3, delta: float) -> void:
 	for job in _tasks.open_parts(["follow", "listen"]):
 		if _here(job["part"]):
 			jobs.append(job)
+	if not is_instance_valid(_near_cog):
+		_near_cog = null
 	if jobs.is_empty():
 		_show_ring(null)
 		return
 	if not _good_cog(_near_cog, jobs) or _gap(_near_cog, here) > RING * 2.5:
 		var next: Node3D = null
+		for stand: Dictionary in _stands.values():
+			var mine: Variant = stand["actor"]
+			if is_instance_valid(mine) and _good_cog(mine, jobs) and _gap(mine as Node3D, here) < RING * 2.5:
+				next = mine as Node3D
 		for child in _suits.get_children():
 			if child is Node3D and _good_cog(child, jobs) and _gap(child, here) < RING * 2.5 and (next == null or _gap(child, here) < _gap(next, here)):
 				next = child
@@ -658,8 +826,11 @@ func _listen(here: Vector3, delta: float) -> void:
 	if _near_cog == null or _gap(_near_cog, here) > RING or bool(_toon.call("battle_busy")):
 		return
 	var cog := {"kind": "", "code": String(_near_cog.get("cog_code")), "dept": String(_near_cog.get("dept")), "level": int(_near_cog.get("cog_level"))}
+	var own := _key_of(_near_cog)
+	if own != "":
+		cog["key"] = own
 	for job in jobs:
-		if not _PARTS.cog_ok(job["part"], cog):
+		if not _PARTS.cog_ok(job["part"], cog) or (bool(job["part"].get("comes", false)) and String(job["part"]["key"]) != own):
 			continue
 		if String(job["part"]["kind"]) == "follow":
 			_second_count += delta
@@ -676,7 +847,8 @@ func _listen(here: Vector3, delta: float) -> void:
 			if _heard >= SECRET:
 				_heard = 0.0
 				_said = -1
-				_spent[int(_near_cog.get_meta("do_id", 0))] = true
+				if own == "":
+					_spent[int(_near_cog.get_meta("do_id", 0))] = true
 				_near_cog = null
 				cog["kind"] = "listen"
 				_report(cog)
@@ -688,14 +860,25 @@ func _gap(cog: Node3D, here: Vector3) -> float:
 	return Vector2(cog.global_position.x - here.x, cog.global_position.z - here.z).length()
 
 
+## The ToonTask part a Cog came for, or nothing for a Cog who was on the street anyway.
+func _key_of(cog: Node3D) -> String:
+	for stand: Dictionary in _stands.values():
+		if is_same(stand["actor"], cog):
+			return String(stand["job"]["part"]["key"])
+	return ""
+
+
 func _good_cog(cog: Variant, jobs: Array[Dictionary]) -> bool:
+	if is_instance_valid(cog) and (cog as Node).has_meta("task_cog"):
+		var own := _key_of(cog as Node3D)
+		return own != "" and jobs.any(func(job: Dictionary) -> bool: return String(job["part"]["key"]) == own)
 	if not is_instance_valid(cog) or not (cog as Node).has_method("on_lane") or not bool((cog as Node).call("on_lane")) or not (cog as Node3D).visible:
 		return false
 	var node := cog as Node3D
 	if _spent.has(int(node.get_meta("do_id", 0))):
 		return false
 	for job in jobs:
-		if _PARTS.cog_ok(job["part"], {"code": String(node.get("cog_code")), "dept": String(node.get("dept")), "level": int(node.get("cog_level"))}):
+		if not bool(job["part"].get("comes", false)) and _PARTS.cog_ok(job["part"], {"code": String(node.get("cog_code")), "dept": String(node.get("dept")), "level": int(node.get("cog_level"))}):
 			return true
 	return false
 
@@ -877,6 +1060,9 @@ func _speak(words: String) -> void:
 
 ## Where the compass points for this task, or nowhere when nothing of it is here.
 func point_for(quest_id: int) -> Vector3:
+	var visit := get_parent().get_node_or_null("CogBuilding")
+	if visit != null and bool(visit.call("inside")):
+		return Vector3.INF
 	var here: Vector3 = _toon.call("battle_point")
 	var best := Vector3.INF
 	for name_of: String in _stands:
@@ -888,7 +1074,7 @@ func point_for(quest_id: int) -> Vector3:
 		return best
 	if _lost_id == quest_id and is_instance_valid(_lost) and walking.is_empty():
 		return _lost.global_position
-	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "building"]):
+	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "building", "boss"]):
 		if int(job["id"]) != quest_id:
 			continue
 		match String(job["part"]["kind"]):
@@ -896,6 +1082,10 @@ func point_for(quest_id: int) -> Vector3:
 				var boat := get_parent().find_child("donalds_boat", true, false) as Node3D
 				if boat != null:
 					return boat.global_position
+			"boss":
+				var home := _BLDG.find_for_zone(int(_BOSSES.of(String(job["part"]["boss"]))["shop"]))
+				if home != null and home.is_inside_tree():
+					return _BLDG.outside_drop(home, _BLDG.find_exterior_door(home))["point"]
 			"building":
 				var street := get_parent().get_node_or_null("StreetBuildings")
 				for row in _towers(job["part"]):

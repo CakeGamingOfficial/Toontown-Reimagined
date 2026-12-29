@@ -845,15 +845,15 @@ func _place_rooms() -> void:
 		var y := int(picked["y"])
 		var ax := float(x - 1) * _SPAN
 		var ay := float(y - 1) * _SPAN
-		var wrap := Node3D.new()
-		wrap.position = Vector3(ax, 0.0, -ay)
-		wrap.rotation_degrees = Vector3(0.0, float(angle), 0.0)
+		var the_wrap := Node3D.new()
+		the_wrap.position = Vector3(ax, 0.0, -ay)
+		the_wrap.rotation_degrees = Vector3(0.0, float(angle), 0.0)
 		var packed := load(_quad_path(quad)) as PackedScene
 		if packed != null:
 			var room := packed.instantiate()
-			wrap.add_child(room)
+			the_wrap.add_child(room)
 			_hide_cones(room)
-		_root.add_child(wrap)
+		_root.add_child(the_wrap)
 		_keep_coolers(quad, angle, ax, ay)
 
 
@@ -903,20 +903,20 @@ func _place_dividers() -> void:
 
 
 func _add_divider(packed: PackedScene, px: float, py: float, heading: float) -> void:
-	var wrap := Node3D.new()
-	wrap.position = Vector3(px, 0.0, -py)
-	wrap.rotation_degrees = Vector3(0.0, heading, 0.0)
-	_root.add_child(wrap)
+	var the_wrap := Node3D.new()
+	the_wrap.position = Vector3(px, 0.0, -py)
+	the_wrap.rotation_degrees = Vector3(0.0, heading, 0.0)
+	_root.add_child(the_wrap)
 	var whole := packed.instantiate()
 	# CogdoMazeFactory instances the first divider node, not the whole grouping.
 	var piece := _exact(whole, "divider")
 	if piece != null:
 		var copy := piece.duplicate()
 		copy.owner = null
-		wrap.add_child(copy)
+		the_wrap.add_child(copy)
 		whole.queue_free()
 	else:
-		wrap.add_child(whole)
+		the_wrap.add_child(whole)
 
 
 func _place_exit() -> void:
@@ -929,13 +929,13 @@ func _place_exit() -> void:
 		py = float(spot[1])
 	if spot.size() >= 4:
 		heading = float(spot[3])
-	var wrap := Node3D.new()
-	wrap.position = Vector3(px, 0.0, -py)
-	wrap.rotation_degrees = Vector3(0.0, heading, 0.0)
+	var the_wrap := Node3D.new()
+	the_wrap.position = Vector3(px, 0.0, -py)
+	the_wrap.rotation_degrees = Vector3(0.0, heading, 0.0)
 	var packed := load(_EXIT) as PackedScene
 	if packed != null:
 		var door := packed.instantiate()
-		wrap.add_child(door)
+		the_wrap.add_child(door)
 		_left_door = _named(door, "left_door")
 		_right_door = _named(door, "right_door")
 		if _left_door != null:
@@ -944,8 +944,8 @@ func _place_exit() -> void:
 		if _right_door != null:
 			_right_open = _right_door.position
 			_right_door.position = Vector3(-_DOOR_SLIDE, 0.0, 0.0)
-	_root.add_child(wrap)
-	_exit_at = wrap.global_position
+	_root.add_child(the_wrap)
+	_exit_at = the_wrap.global_position
 
 
 func _slide_doors() -> void:
@@ -1401,8 +1401,8 @@ func _coolers_near(body: Node3D) -> void:
 
 
 func _throw_key() -> String:
-	var name := Keybinds.label("jump")
-	return name if name != "" else "Ctrl"
+	var the_name := Keybinds.label("jump")
+	return the_name if the_name != "" else "Ctrl"
 
 
 func _fill_balloon() -> void:
@@ -1581,14 +1581,14 @@ func _memo_node() -> Node3D:
 	var packed := load(_MEMO) as PackedScene
 	if packed == null:
 		return null
-	var wrap := Node3D.new()
+	var the_wrap := Node3D.new()
 	var memo := packed.instantiate() as Node3D
 	if memo == null:
 		return null
-	wrap.add_child(memo)
+	the_wrap.add_child(memo)
 	# CogdoMemo is pitched flat onto the floor.
-	wrap.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	return wrap
+	the_wrap.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	return the_wrap
 
 
 func _gather(body: Node3D) -> void:
@@ -1750,7 +1750,7 @@ func _px(height: float, unit: float) -> int:
 	return maxi(int(round(height * unit)), 8)
 
 
-func _draw_bosses(view: Vector2, unit: float, delta: float) -> void:
+func _draw_bosses(view: Vector2, unit: float, _delta: float) -> void:
 	var middle := -0.83
 	_boss_frame.visible = true
 	_boss_door.visible = true
@@ -1853,7 +1853,7 @@ func _paint_map(body: Node3D) -> void:
 	var here := _tile_of(_root.to_local(body.global_position))
 	if not _open:
 		_reveal(here)
-	var floor := Color(0.9, 0.9, 0.9)
+	var the_floor := Color(0.9, 0.9, 0.9)
 	var wall := Color(0.5, 0.5, 0.5)
 	var fog := Color(0.1, 0.1, 0.1)
 	for y in _height:
@@ -1861,7 +1861,7 @@ func _paint_map(body: Node3D) -> void:
 			var seen := _open or _seen[y * _width + x] == 1
 			var ink := fog
 			if seen:
-				ink = wall if _cell(x, y) == 1 else floor
+				ink = wall if _cell(x, y) == 1 else the_floor
 			_map_image.set_pixel(x, _height - 1 - y, ink)
 	if _map_tex != null:
 		_map_tex.update(_map_image)
@@ -2204,8 +2204,8 @@ func _pose_boss(suit: Dictionary, actor: Node3D, heading: float, delta: float) -
 		spin = maxf(spin - delta, 0.0)
 		suit["spin"] = spin
 		var along := 1.0 - spin
-		var ease := 1.0 - (1.0 - along) * (1.0 - along)
-		_face_suit(actor, heading + ease * 720.0)
+		var the_ease := 1.0 - (1.0 - along) * (1.0 - along)
+		_face_suit(actor, heading + the_ease * 720.0)
 	if float(suit.get("blink", -1.0)) < 0.0:
 		return
 	var clock := float(suit["blink"]) + delta

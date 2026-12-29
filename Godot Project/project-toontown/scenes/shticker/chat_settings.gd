@@ -150,9 +150,9 @@ static func _read() -> void:
 	var record: Variant = _logs().get(_key, {})
 	if typeof(record) == TYPE_DICTIONARY:
 		var page: Dictionary = record
-		var channels: Variant = page.get("channels", {})
-		if typeof(channels) == TYPE_DICTIONARY:
-			saved = channels
+		var the_channels: Variant = page.get("channels", {})
+		if typeof(the_channels) == TYPE_DICTIONARY:
+			saved = the_channels
 		_speed_color = _Style.clamp_index(int(page.get("speed_color", 0)))
 		_plus_color = _Style.clamp_index(int(page.get("plus_color", 0)))
 	for row in ROWS:

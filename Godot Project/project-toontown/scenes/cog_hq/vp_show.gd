@@ -1696,8 +1696,8 @@ func _keep_treads() -> void:
 		_right_mat.uv1_offset.x = _right_tread
 
 
-func _vp_tread_part(name: String) -> bool:
-	return name == "left_tread" or name == "right_tread" or name == "left_side" or name == "right_side"
+func _vp_tread_part(the_name: String) -> bool:
+	return the_name == "left_tread" or the_name == "right_tread" or the_name == "left_side" or the_name == "right_side"
 
 
 func _reset_vp_treads() -> void:
@@ -2046,9 +2046,9 @@ func _capture_peer_exp() -> void:
 		var peer := _peer_of(person)
 		if _peer_before.has(peer):
 			continue
-		var exp: Variant = ToonNet.latest("toon:%d" % peer).get("exp", [])
-		if exp is Array and (exp as Array).size() > 0:
-			_peer_before[peer] = (exp as Array).duplicate()
+		var the_exp: Variant = ToonNet.latest("toon:%d" % peer).get("exp", [])
+		if the_exp is Array and (the_exp as Array).size() > 0:
+			_peer_before[peer] = (the_exp as Array).duplicate()
 
 
 func _reward_for(person: Node3D) -> Dictionary:
@@ -2066,9 +2066,9 @@ func _reward_for(person: Node3D) -> Dictionary:
 		if not _peer_before.has(peer):
 			return {"any": false, "before": before, "earned": earned}
 		prior = _peer_before[peer]
-		var exp: Variant = ToonNet.latest("toon:%d" % peer).get("exp", [])
-		if exp is Array:
-			after = exp
+		var the_exp: Variant = ToonNet.latest("toon:%d" % peer).get("exp", [])
+		if the_exp is Array:
+			after = the_exp
 	var any := false
 	for track in ToonLoadout.TRACK_COUNT:
 		var was := int(prior[track]) if track < prior.size() else 0
@@ -2346,10 +2346,10 @@ func close_cog_doors() -> void:
 	_request_cog_door("DoorRear", false)
 
 
-func _request_cog_door(name: String, open: bool) -> void:
-	if bool(_cog_door_goal.get(name, false)) == open:
+func _request_cog_door(the_name: String, open: bool) -> void:
+	if bool(_cog_door_goal.get(the_name, false)) == open:
 		return
-	_cog_door_goal[name] = open
+	_cog_door_goal[the_name] = open
 	sfx("CHQ_VP_door_open.ogg" if open else "CHQ_VP_door_close.ogg")
 
 
@@ -2661,12 +2661,12 @@ func seat_cage(index: int) -> void:
 	_set_cage(index)
 
 
-func park_for_battle(round: int) -> void:
+func park_for_battle(the_round: int) -> void:
 	_ensure_cast()
 	if _vp == null:
 		return
 	close_cog_doors()
-	if round >= 2:
+	if the_round >= 2:
 		_stand(Vector3(0, 60, 18), -90.0)
 	else:
 		_stand(Vector3(0, -35, 0), -90.0)

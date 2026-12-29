@@ -126,14 +126,14 @@ func setup(style: ToonStyle) -> void:
 
 
 ## LaffMeter.start listens to the toon's hpChange. The eyes show that Laff.
-func follow(loadout: ToonLoadout) -> void:
+func follow(the_loadout: ToonLoadout) -> void:
 	if _followed != null and _followed.hp_changed.is_connected(_on_laff):
 		_followed.hp_changed.disconnect(_on_laff)
-	_followed = loadout
-	if loadout == null:
+	_followed = the_loadout
+	if the_loadout == null:
 		return
-	loadout.hp_changed.connect(_on_laff)
-	set_hp(loadout.hp, loadout.max_hp)
+	the_loadout.hp_changed.connect(_on_laff)
+	set_hp(the_loadout.hp, the_loadout.max_hp)
 
 
 func loadout() -> ToonLoadout:

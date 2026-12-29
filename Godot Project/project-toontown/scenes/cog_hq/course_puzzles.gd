@@ -139,7 +139,12 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 				_blockers.append({"id": ent_id, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false})
 		"moleField", "golfGreenGame":
 			if node != null:
-				_add_game(_MOLES.new() if kind == "moleField" else _GREEN.new(), node, piece_index, spec)
+				var game: _GAME = null
+				if kind == "moleField":
+					game = _MOLES.new()
+				else:
+					game = _GREEN.new()
+				_add_game(game, node, piece_index, spec)
 
 
 func _add_game(game: _GAME, node: Node3D, piece_index: int, spec: Dictionary) -> void:
@@ -192,11 +197,11 @@ func _poll_doors(here: Vector3) -> void:
 	for door in _doors:
 		if bool(door["opened"]):
 			continue
-		var ready := true
+		var the_ready := true
 		for lock in door["locks"]:
 			if not bool((lock as Dictionary)["open"]):
-				ready = false
-		if not ready:
+				the_ready = false
+		if not the_ready:
 			continue
 		var node: Node3D = door["node"]
 		if node.global_position.distance_to(here) > 18.0:

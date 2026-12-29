@@ -56,7 +56,7 @@ var _panel_name: Label
 var _panel_weight: Label
 var _panel_value: Label
 var _panel_close: TextureButton
-var _photo: SubViewportContainer
+var _photo: _PHOTO
 
 
 func _ready() -> void:
@@ -160,7 +160,7 @@ func _detail(root: Control) -> Control:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.add_child(card)
-	_photo = _PHOTO.new() as SubViewportContainer
+	_photo = _PHOTO.new()
 	_photo.name = "FishPhoto"
 	panel.add_child(_photo)
 	_panel_name = _panel_label(panel)
@@ -369,7 +369,7 @@ func _show_picked() -> void:
 	_panel_weight.text = _TANK.weight_line(int(row.get("weight", 0)))
 	_panel_value.text = _TANK.value_line(int(row.get("value", 0)))
 	_place_panel(get_viewport().get_visible_rect().size)
-	_photo.call("show_genus", int(row.get("genus", 0)))
+	_photo.show_genus(int(row.get("genus", 0)))
 
 
 func _finish(reason: String) -> void:

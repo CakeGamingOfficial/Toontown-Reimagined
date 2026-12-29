@@ -66,9 +66,9 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
-	var floor := get_node_or_null("StageFloor")
-	if floor is Node3D:
-		(floor as Node3D).visible = false
+	var the_floor := get_node_or_null("StageFloor")
+	if the_floor is Node3D:
+		(the_floor as Node3D).visible = false
 	if _hud != null:
 		_hud.visible = false
 	_SKY.ensure(self)

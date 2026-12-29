@@ -39,11 +39,11 @@ func pose_at(seconds: float) -> void:
 
 func _blend(from: Transform3D, to: Transform3D, weight: float) -> Transform3D:
 	# Column lerp keeps the squash and the spin. Basis.slerp would force the hole round.
-	var basis := Basis()
-	basis.x = from.basis.x.lerp(to.basis.x, weight)
-	basis.y = from.basis.y.lerp(to.basis.y, weight)
-	basis.z = from.basis.z.lerp(to.basis.z, weight)
-	return Transform3D(basis, from.origin.lerp(to.origin, weight))
+	var the_basis := Basis()
+	the_basis.x = from.basis.x.lerp(to.basis.x, weight)
+	the_basis.y = from.basis.y.lerp(to.basis.y, weight)
+	the_basis.z = from.basis.z.lerp(to.basis.z, weight)
+	return Transform3D(the_basis, from.origin.lerp(to.origin, weight))
 
 
 func _open_hole(node: Node) -> void:
@@ -87,9 +87,9 @@ func _read_clip() -> void:
 func _matrix(cells: PackedFloat32Array) -> Transform3D:
 	# Same cell order as the glTF joint, without orthonormalizing, so the
 	# hole can squash flat and spin as it opens.
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	return Transform3D(basis, Vector3(cells[12], cells[13], cells[14]))
+	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))

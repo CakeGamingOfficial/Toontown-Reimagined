@@ -934,10 +934,10 @@ func _sing(step: int) -> void:
 			octave = 3
 	if step == _SING_LETTERS.size() - 1:
 		octave += 1
-	var species := _style.species_name().to_lower()
+	var the_species := _style.species_name().to_lower()
 	var note := "%s%d" % [_SING_LETTERS[step], octave]
 	var root := ProjectSettings.globalize_path("res://")
-	var path := root.path_join("../../Original Toontown Assets/Game Assets/phase_3.5/audio/dial/tt_s_dlg_sng_%s_%s.ogg" % [species, note]).simplify_path()
+	var path := root.path_join("../../Original Toontown Assets/Game Assets/phase_3.5/audio/dial/tt_s_dlg_sng_%s_%s.ogg" % [the_species, note]).simplify_path()
 	var stream := ToonAudio.stream(path)
 	if stream == null:
 		return
@@ -1875,13 +1875,13 @@ func _read_walk(path: String) -> Dictionary:
 
 func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
 	# Same reading as the glTF importer: Panda's row-vector matrix becomes a Godot basis.
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	basis = basis.orthonormalized()
-	return Transform3D(basis, Vector3(cells[12], cells[13], cells[14]))
+	the_basis = the_basis.orthonormalized()
+	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))
 
 
 ## Catalog hats and glasses sit on the head. Backpacks sit on the flower
@@ -1967,12 +1967,12 @@ func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
 
 
 func _cells_to_xform(cells: Array) -> Transform3D:
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(float(cells[0]), float(cells[1]), float(cells[2])),
 		Vector3(float(cells[4]), float(cells[5]), float(cells[6])),
 		Vector3(float(cells[8]), float(cells[9]), float(cells[10]))
 	)
-	return Transform3D(basis, Vector3(float(cells[12]), float(cells[13]), float(cells[14])))
+	return Transform3D(the_basis, Vector3(float(cells[12]), float(cells[13]), float(cells[14])))
 
 
 func _retint_accessory(node: Node, texture: Texture2D) -> void:
@@ -2017,8 +2017,8 @@ func _sync_shoes(clips: Array) -> void:
 	if want == _shoe_shown:
 		return
 	_shoe_shown = want
-	for name in ["feet", "shoes", "boots_short", "boots_long"]:
-		_set_named_visible(self, name, name == want)
+	for the_name in ["feet", "shoes", "boots_short", "boots_long"]:
+		_set_named_visible(self, the_name, the_name == want)
 
 
 func _adopt_shoe_clips() -> void:
@@ -2053,12 +2053,12 @@ func _adopt_shoe(clips: Array, suffix: String) -> void:
 		if clip.get("instance") == shoe:
 			return
 	var lod := ""
-	var owner: Node = shoe
-	while owner != null:
-		if _lod_roots.values().has(owner) and String(owner.name).is_valid_int() and int(owner.name) != 1000:
-			lod = "_" + String(owner.name)
+	var the_owner: Node = shoe
+	while the_owner != null:
+		if _lod_roots.values().has(the_owner) and String(the_owner.name).is_valid_int() and int(the_owner.name) != 1000:
+			lod = "_" + String(the_owner.name)
 			break
-		owner = owner.get_parent()
+		the_owner = the_owner.get_parent()
 	var data := _read_walk(_ANIMS + "legs_%s%s.%s" % [_style.legs, lod, suffix])
 	var surfaces: Array = (data.get("surfaces", {}) as Dictionary).get(_shoe_mesh, [])
 	if surfaces.is_empty():
@@ -3373,8 +3373,8 @@ func _collect_face(node: Node) -> void:
 		_collect_face(child)
 
 
-func _is_pupil_joint(name: String) -> bool:
-	return name.begins_with("def_left_pupil") or name.begins_with("def_right_pupil") or name.begins_with("joint_pupil")
+func _is_pupil_joint(the_name: String) -> bool:
+	return the_name.begins_with("def_left_pupil") or the_name.begins_with("def_right_pupil") or the_name.begins_with("joint_pupil")
 
 
 func _tick_blink(delta: float) -> void:
@@ -3653,13 +3653,13 @@ func _bind_part(scope: Node, node_name: String, surfaces: Array, clips: Array) -
 		return 0
 	if meshes.size() > 1 and meshes.size() == surfaces.size():
 		for index in meshes.size():
-			var mesh := meshes[index] as MeshInstance3D
-			if mesh == null or mesh.mesh == null:
+			var the_mesh := meshes[index] as MeshInstance3D
+			if the_mesh == null or the_mesh.mesh == null:
 				continue
 			var one: Array = [surfaces[index]]
 			clips.append({
-				"instance": mesh,
-				"original": _rest_mesh(mesh),
+				"instance": the_mesh,
+				"original": _rest_mesh(the_mesh),
 				"surfaces": one,
 			})
 		return frames.size()
@@ -3682,12 +3682,12 @@ func _collect_named_meshes(node: Node, wanted: String, into: Array) -> void:
 		_collect_named_meshes(child, wanted, into)
 
 
-func _same_part(name: String, wanted: String) -> bool:
-	if name == wanted:
+func _same_part(the_name: String, wanted: String) -> bool:
+	if the_name == wanted:
 		return true
-	if not name.begins_with(wanted):
+	if not the_name.begins_with(wanted):
 		return false
-	return name.substr(wanted.length()).is_valid_int()
+	return the_name.substr(wanted.length()).is_valid_int()
 
 
 func _ingest(clip: Dictionary, clips: Array, joints: Array, host: Node = null) -> int:

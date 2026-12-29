@@ -159,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.keycode == KEY_CTRL and phase == "aim" and _hold >= 0.0:
 			_release()
 	elif event is InputEventMouseMotion and phase == "aim":
-		_aim += (event as InputEventMouseMotion).relative.x * 0.004
+		_aim += (event as InputEventMouseMotion).screen_relative.x * 0.004
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index != MOUSE_BUTTON_LEFT:
@@ -450,10 +450,10 @@ func _show_barriers(hole: Node, hole_id: int) -> void:
 		var node: Node = pending.pop_back()
 		for child in node.get_children():
 			pending.append(child)
-		var name := String(node.name).to_lower()
-		if not name.begins_with("locator"):
+		var the_name := String(node.name).to_lower()
+		if not the_name.begins_with("locator"):
 			continue
-		var digits := name.trim_prefix("locator")
+		var digits := the_name.trim_prefix("locator")
 		if not digits.is_valid_int():
 			continue
 		var barrier := false
@@ -749,12 +749,12 @@ func _press(up: Texture2D, down: Texture2D, hover: Texture2D) -> TextureButton:
 	return button
 
 
-func _ink(parent: Node, sign: bool) -> Label:
+func _ink(parent: Node, the_sign: bool) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sign:
+	if the_sign:
 		ToonGui.style_sign(label, Color(0, 0.5, 0.125), 16, Color(0, 0, 0, 0), 0)
 	else:
 		ToonGui.style_label(label, Color(0, 0, 0), 16, Color(0, 0, 0, 0), 0)
@@ -762,9 +762,9 @@ func _ink(parent: Node, sign: bool) -> Label:
 	return label
 
 
-func _put_text(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, sign: bool, color: Color) -> void:
+func _put_text(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, the_sign: bool, color: Color) -> void:
 	var px := maxi(int(round(text_scale * view.y * 0.5)), 8)
-	if sign:
+	if the_sign:
 		ToonGui.style_sign(label, color, px, Color(0, 0, 0, 0), 0)
 	else:
 		ToonGui.style_label(label, color, px, Color(0, 0, 0, 0), 0)

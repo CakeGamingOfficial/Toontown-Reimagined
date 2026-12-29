@@ -242,27 +242,29 @@ static func _space(id: String, at: Transform3D) -> Array[AABB]:
 ## Put together the way it was, a floor has the original rooms and nothing is locked.
 ## "versions" is the version of each battle room, by its number.
 static func _furnish(placed: Array[Dictionary], redesigned: bool = true, versions: Dictionary[String, int] = {}) -> Dictionary:
-	var floor := {"spawn": [0.0, 0.0, 9.0], "spawn_h": 0.0, "pieces": [], "cogs": [], "blockers": [], "props": [], "goons": [], "locks": []}
+	var the_floor := {"spawn": [0.0, 0.0, 9.0], "spawn_h": 0.0, "pieces": [], "cogs": [], "blockers": [], "props": [], "goons": [], "locks": []}
 	var book: Dictionary = parts()["rooms"]
 	for index: int in placed.size():
 		var id := String(placed[index]["id"])
 		var at: Transform3D = placed[index]["at"]
-		var piece := {"kind": "hall" if _HALLS.has(id) else "room", "id": id if _HALLS.has(id) else int(id)}
+		var piece := {"kind": "hall", "id": id}
+		if not _HALLS.has(id):
+			piece = {"kind": "room", "id": int(id)}
 		piece.merge(_row(at))
 		if index > 0:
 			piece["frame"] = placed[index]["frame"]
 		var version := int(versions.get(id, 0))
 		if versions.has(id):
 			piece["version"] = version
-		(floor["pieces"] as Array).append(piece)
+		(the_floor["pieces"] as Array).append(piece)
 		var room: Dictionary = _REDESIGN.room(id, book[id], version) if redesigned else book[id]
 		if room.has("locks"):
-			(floor["locks"] as Array).append({"piece": index, "id": int(id), "rows": room["locks"], "version": version})
+			(the_floor["locks"] as Array).append({"piece": index, "id": int(id), "rows": room["locks"], "version": version})
 		var turned := rad_to_deg(at.basis.get_euler().y)
 		for prop: Dictionary in room["props"]:
 			var thing := {"kind": prop["kind"]}
 			thing.merge(_row(at * _frame(prop)))
-			(floor["props"] as Array).append(thing)
+			(the_floor["props"] as Array).append(thing)
 		for what: String in ["cogs", "blockers", "goons"]:
 			for spec: Dictionary in room[what]:
 				var thing := spec.duplicate()
@@ -274,8 +276,8 @@ static func _furnish(placed: Array[Dictionary], redesigned: bool = true, version
 					thing["room"] = index / 2
 				else:
 					thing["in"] = int(id)
-				(floor[what] as Array).append(thing)
-	return floor
+				(the_floor[what] as Array).append(thing)
+	return the_floor
 
 
 static func _frame(row: Dictionary) -> Transform3D:

@@ -1767,9 +1767,9 @@ static func _zone_drop(scene_path: String) -> Vector3:
 	for zone_name in zones:
 		var zone: Dictionary = zones[zone_name]
 		var polygons: Array = zone.get("polygons", [])
-		var areas: Array = zone.get("areas", [])
+		var the_areas: Array = zone.get("areas", [])
 		for index in polygons.size():
-			var area := float(areas[index]) if index < areas.size() else 0.0
+			var area := float(the_areas[index]) if index < the_areas.size() else 0.0
 			if area <= best_area:
 				continue
 			var polygon: PackedVector2Array = polygons[index]
@@ -1831,8 +1831,8 @@ static func _block_line(scene: Node, block: String) -> String:
 	if node == null:
 		return "Block %s is missing." % block
 	var drawn := "drawn" if node.visible else "hidden"
-	var floor := _zone_solid(node)
-	if floor:
+	var the_floor := _zone_solid(node)
+	if the_floor:
 		return "Block %s is %s and solid." % [block, drawn]
 	return "Block %s is %s and has no floor." % [block, drawn]
 
@@ -1882,7 +1882,7 @@ static func _zones_from_file(path: String) -> Dictionary:
 	for zone_name in parsed:
 		var record: Dictionary = parsed[zone_name]
 		var polygons: Array[PackedVector2Array] = []
-		var areas: Array[float] = []
+		var the_areas: Array[float] = []
 		for source in record.get("polygons", []):
 			var polygon := PackedVector2Array()
 			for point in source:
@@ -1890,11 +1890,11 @@ static func _zones_from_file(path: String) -> Dictionary:
 					polygon.append(Vector2(float(point[0]), float(point[1])))
 			if polygon.size() >= 3:
 				polygons.append(polygon)
-				areas.append(_polygon_area(polygon))
+				the_areas.append(_polygon_area(polygon))
 		zones[String(zone_name)] = {
 			"vis": record.get("vis", []),
 			"polygons": polygons,
-			"areas": areas,
+			"areas": the_areas,
 		}
 	return zones
 
@@ -1909,9 +1909,9 @@ static func _zone_at(zones: Dictionary, at: Vector2) -> String:
 	for zone_name in zones:
 		var zone: Dictionary = zones[zone_name]
 		var polygons: Array = zone.get("polygons", [])
-		var areas: Array = zone.get("areas", [])
+		var the_areas: Array = zone.get("areas", [])
 		for index in polygons.size():
-			var area := float(areas[index]) if index < areas.size() else INF
+			var area := float(the_areas[index]) if index < the_areas.size() else INF
 			if area < best_area and _contains(at, polygons[index]):
 				best = String(zone_name)
 				best_area = area
@@ -2054,12 +2054,12 @@ static func _districts_word(args: PackedStringArray) -> String:
 	if head == "open":
 		if args.size() < 2:
 			return "Use ~district open Name."
-		var district_name := ""
+		var the_district_name := ""
 		for index in range(1, args.size()):
-			if district_name != "":
-				district_name += " "
-			district_name += args[index]
-		return ToonNet.open_district(district_name)
+			if the_district_name != "":
+				the_district_name += " "
+			the_district_name += args[index]
+		return ToonNet.open_district(the_district_name)
 	var district_name := ""
 	for index in args.size():
 		if district_name != "":

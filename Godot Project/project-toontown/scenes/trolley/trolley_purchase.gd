@@ -659,8 +659,8 @@ func _play_music() -> void:
 	player.play()
 
 
-func _effect(name: String) -> void:
-	var path := "res://assets/audio/sfx/%s.ogg" % name
+func _effect(the_name: String) -> void:
+	var path := "res://assets/audio/sfx/%s.ogg" % the_name
 	var stream := ToonAudio.stream(path) as AudioStreamOggVorbis
 	if stream == null:
 		return

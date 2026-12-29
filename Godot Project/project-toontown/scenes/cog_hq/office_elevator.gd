@@ -274,12 +274,12 @@ func _deeper(car: Node3D) -> bool:
 	return _RUN.has_next()
 
 
-func _confirm_in(car: Node3D, place: String) -> void:
+func _confirm_in(car: Node3D, the_place: String) -> void:
 	_danger = true
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place, int(car.get_meta("office", 0)) if bool(car.get_meta("outside")) else -1)
+		ok = await toon.confirm_danger(the_place, int(car.get_meta("office", 0)) if bool(car.get_meta("outside")) else -1)
 	_danger = false
 	if not ok:
 		_declined = true
@@ -476,8 +476,8 @@ func _slide(closed: float) -> void:
 		var door := _find(_car, door_name)
 		if door == null or not door.has_meta("open_x"):
 			continue
-		var sign := -1.0 if door_name.begins_with("right") else 1.0
-		door.position.x = float(door.get_meta("open_x")) + sign * amount
+		var the_sign := -1.0 if door_name.begins_with("right") else 1.0
+		door.position.x = float(door.get_meta("open_x")) + the_sign * amount
 
 
 func _remember_doors(car: Node) -> void:

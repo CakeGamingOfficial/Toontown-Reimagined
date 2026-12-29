@@ -6,6 +6,7 @@ extends Node
 ## The toon and the Flunky are posed from the original clips, and the gag is
 ## the original prop parented to the same hand joint.
 
+const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _SFX := "res://assets/audio/battle/"
@@ -31,12 +32,10 @@ var _camera: Camera3D
 var _attach: Dictionary = {}
 var _spawned: Array[Node] = []
 var _fired: Dictionary = {}
-var _gear_mat: Material
-var _gear_size := Vector2(0.16, 0.16)
 var _boom_mats: Array[Material] = []
 var _boom_size := Vector2(1.0, 1.0)
 var _boom: MeshInstance3D
-var _gears: Array[Dictionary] = []
+var _scraps: _SCRAPS
 var _death_player: AudioStreamPlayer
 var _shot := ""
 var _shot_time := 0.0
@@ -119,20 +118,17 @@ func play_defeat() -> void:
 			clock["wait"] = float(clock["wait"]) - delta
 			if float(clock["wait"]) <= 0.0:
 				clock["wait"] = 0.4
-				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
-				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+				_scraps.throw(2, gear_point, _flunky.global_position.y, "c", 6.0, 11.0, 0.7, 2.6)
 		# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
 		# next one is born for what is left of the 5.7 second interval.
 		if elapsed >= 0.7 and _latch(gate, "single"):
-			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 4.2)
+			_scraps.throw(1, gear_point, _flunky.global_position.y, "c", 5.0, 14.0, 1.1, 4.2)
 		if elapsed >= 4.9 and _latch(gate, "single2"):
-			_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
+			_scraps.throw(1, gear_point, _flunky.global_position.y, "c", 5.0, 14.0, 1.1, 3.0)
 		if elapsed >= 5.2 and _latch(gate, "burst_ten"):
-			for _index in 10:
-				_spawn_gear(gear_point, 3.2282, 9.0, 9.0, 0.16, 1.2)
+			_scraps.throw(10, gear_point, _flunky.global_position.y, "c", 9.0, 13.0, 1.0, 2.8)
 		if elapsed >= 5.4 and _latch(gate, "burst_big"):
-			for _index in 30:
-				_spawn_gear(gear_point, 1.6282, 15.0, 18.0, 0.16, 1.0)
+			_scraps.throw(30, gear_point, _flunky.global_position.y, "c", 13.0, 17.0, 1.15, 2.7)
 		if elapsed >= 5.4 and elapsed < 6.0:
 			_show_boom(gear_point, elapsed - 5.4)
 			boom_on["on"] = true
@@ -149,11 +145,13 @@ func play_defeat() -> void:
 		if elapsed >= 5.0 and _latch(gate, "fell"):
 			_stop_death_sound()
 			_death_sound("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
-		_tick_gears(delta)
+		if _scraps != null:
+			_scraps.tick(delta)
 	)
 	_player.end_action("duck")
 	_hide_boom()
-	_clear_gears()
+	if _scraps != null:
+		_scraps.clear()
 	_end_shot()
 
 
@@ -332,7 +330,7 @@ func _drop(prop_name: String, hit: bool, on_contact: Callable) -> void:
 	_flunky.end_action(react)
 
 
-func _lob_to_feet(prop_name: String, hit: bool, on_contact: Callable) -> void:
+func _lob_to_feet(prop_name: String, _hit: bool, on_contact: Callable) -> void:
 	var prop := _make(prop_name)
 	_parent_hand(prop, "def_joint_right_hold")
 	var throw_len := _player.action_length("throw")
@@ -517,9 +515,11 @@ func _duck(elapsed: float, duck_len: float) -> void:
 
 
 func _prepare_death() -> void:
-	if _gear_mat != null:
+	if _scraps == null:
+		_scraps = _SCRAPS.new()
+		add_child(_scraps)
+	if not _boom_mats.is_empty():
 		return
-	_gear_mat = _card_material(_PROPS + "gear.glb", true)
 	var packed := load(_PROPS + "explosion.glb") as PackedScene
 	if packed == null:
 		return
@@ -534,22 +534,6 @@ func _prepare_death() -> void:
 		if material != null:
 			_boom_mats.append(material)
 	root.free()
-
-
-func _card_material(path: String, remember_size: bool) -> Material:
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return null
-	var root := packed.instantiate()
-	var meshes := root.find_children("*", "MeshInstance3D", true, false)
-	var material: Material = null
-	if not meshes.is_empty():
-		var mesh_node := meshes[0] as MeshInstance3D
-		if mesh_node.mesh != null and remember_size:
-			_gear_size = _card_size(mesh_node.mesh)
-		material = _sprite_material(mesh_node.get_active_material(0), mesh_node.mesh)
-	root.free()
-	return material
 
 
 func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
@@ -591,83 +575,6 @@ func _card_size(mesh: Mesh) -> Vector2:
 	var thin := minf(size.x, minf(size.y, size.z))
 	var mid := size.x + size.y + size.z - wide - thin
 	return Vector2(maxf(wide, 0.05), maxf(mid, 0.05))
-
-
-func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, scale: float, life: float) -> void:
-	if _gear_mat == null:
-		return
-	var gear := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = _gear_size
-	gear.mesh = quad
-	gear.material_override = _gear_mat
-	var span := maxf(_gear_size.x, _gear_size.y)
-	var fitted := scale
-	if span > 0.01:
-		fitted = minf(scale, 0.55 / span)
-	gear.scale = Vector3.ONE * fitted
-	add_child(gear)
-	var offset := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
-	if offset.length_squared() > 1.0:
-		offset = offset.normalized()
-	elif offset.length_squared() < 0.0001:
-		offset = Vector3.UP
-	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
-	# sphere around the gear point. ETRADIATE aims it away from the radiate
-	# origin, 2 feet below, so the spray leans upward. The offset force is
-	# added to the launch speed once, not every frame.
-	var spot := origin + offset * radius
-	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
-	if away.length_squared() < 0.0001:
-		away = Vector3.UP
-	gear.global_position = spot
-	_gears.append({
-		"node": gear,
-		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
-		"sink": origin + Vector3(0.0, -79.0, 0.0),
-		"life": life,
-	})
-
-
-## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
-## point, amplitude 95.01, radius 15.97, falling off with distance squared.
-## It is a gentle pull, so the gears arc instead of climbing forever.
-func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
-	var toward := sink - at
-	var distance := toward.length()
-	if distance < 0.01:
-		return Vector3.ZERO
-	var ratio := 15.9701 / distance
-	return toward / distance * (95.01 * ratio * ratio)
-
-
-func _tick_gears(delta: float) -> void:
-	var kept: Array[Dictionary] = []
-	for item in _gears:
-		var record: Dictionary = item
-		var node := record["node"] as MeshInstance3D
-		if not is_instance_valid(node):
-			continue
-		var velocity: Vector3 = record["velocity"]
-		velocity += _gear_pull(node.global_position, record["sink"]) * delta
-		node.global_position += velocity * delta
-		record["velocity"] = velocity
-		var life := float(record["life"]) - delta
-		record["life"] = life
-		if life > 0.0:
-			kept.append(record)
-		else:
-			node.queue_free()
-	_gears = kept
-
-
-func _clear_gears() -> void:
-	for item in _gears:
-		var record: Dictionary = item
-		var node := record["node"] as MeshInstance3D
-		if is_instance_valid(node):
-			node.queue_free()
-	_gears.clear()
 
 
 func _show_boom(at: Vector3, into: float) -> void:
@@ -814,17 +721,17 @@ func _gag_name(track: int, level: int) -> String:
 
 
 func _make(prop_name: String) -> Node3D:
-	var wrap := Node3D.new()
-	wrap.name = prop_name
-	add_child(wrap)
-	_spawned.append(wrap)
+	var the_wrap := Node3D.new()
+	the_wrap.name = prop_name
+	add_child(the_wrap)
+	_spawned.append(the_wrap)
 	var packed := load(_PROPS + prop_name + ".glb") as PackedScene
 	if packed == null:
-		return wrap
+		return the_wrap
 	var model := packed.instantiate()
-	wrap.add_child(model)
+	the_wrap.add_child(model)
 	_two_sided(model)
-	return wrap
+	return the_wrap
 
 
 func _parent_hand(prop: Node3D, joint_name: String) -> void:

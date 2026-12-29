@@ -433,9 +433,9 @@ func _shot_of(item: Dictionary) -> Texture2D:
 func _draw_tab(tab: Button, index: int) -> void:
 	var page := String(_PAGES[index][0])
 	var tint := _tint(page)
-	var open := page == _page
+	var the_open := page == _page
 	var area := Rect2(Vector2.ZERO, tab.size)
-	var rim := tint if open or tab.is_hovered() else tint.lerp(Color(0.86, 0.84, 0.78), 0.6)
+	var rim := tint if the_open or tab.is_hovered() else tint.lerp(Color(0.86, 0.84, 0.78), 0.6)
 	LOOK.ART.blob(tab, area, 13.0 * k, rim.darkened(0.3), rim.darkened(0.3))
 	LOOK.ART.blob(tab, area.grow(-2.0 * k), 11.0 * k, rim.lightened(0.15), rim)
 	LOOK.ART.blob(tab, Rect2(Vector2(6.0, 6.0) * k, Vector2(68.0, 52.0) * k), 9.0 * k, Color.WHITE, Color(0.97, 0.91, 0.77))
