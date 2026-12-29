@@ -21,6 +21,8 @@ const _CLOTH: Dictionary = {
 }
 const _PLATE := Vector2(172.0, 88.0)
 const _TICKER := 21.0
+## The strip with the Cog's name sticks out this far above the plate.
+const NAME_STRIP := 21.0
 const _INK := Color(0.09, 0.09, 0.12)
 const _STEEL := Color(0.6, 0.63, 0.68)
 const _GOLD := Color(1.0, 0.8, 0.16)
@@ -34,6 +36,7 @@ const _TICK_SECONDS := 1.3
 
 var _dept := "c"
 var _title := ""
+var _name := ""
 var _health := ""
 var _ratio := 1.0
 var _light := Color.GREEN
@@ -64,9 +67,10 @@ func _init() -> void:
 
 
 ## Words is a list of [text, color] for the ticker. It shows them in turn.
-func show_cog(dept: String, title: String, hp: int, maximum: int, light: Color, numbers: bool, aimed: bool, words: Array[Array]) -> void:
+func show_cog(dept: String, title: String, hp: int, maximum: int, light: Color, numbers: bool, aimed: bool, words: Array[Array], cog_name := "") -> void:
 	_dept = dept if _ICONS.has(dept) else "c"
 	_title = title
+	_name = cog_name
 	_health = "%d/%d" % [hp, maximum]
 	_ratio = clampf(float(hp) / float(maxi(maximum, 1)), 0.0, 1.0)
 	_light = light
@@ -84,6 +88,8 @@ func show_cog(dept: String, title: String, hp: int, maximum: int, light: Color, 
 func _draw() -> void:
 	if not _words.is_empty():
 		_draw_ticker()
+	if _name != "":
+		_draw_name()
 	var whole := Rect2(Vector2.ZERO, _PLATE)
 	# The aimed Cog's plate has a gold edge.
 	draw_colored_polygon(_cut(whole.grow(4.0 if _aimed else 2.0), 13.0), _GOLD if _aimed else _INK)
@@ -151,6 +157,13 @@ func _draw_bulb(bulb: Control) -> void:
 	bulb.draw_circle(_BULB, 7.8, _light.darkened(0.45), true, -1.0, true)
 	bulb.draw_circle(_BULB, 6.8, _light, true, -1.0, true)
 	bulb.draw_circle(_BULB - Vector2(2.0, 2.4), 2.4, Color(1.0, 1.0, 1.0, 0.75), true, -1.0, true)
+
+
+func _draw_name() -> void:
+	var strip := Rect2(10.0, -NAME_STRIP, _PLATE.x - 20.0, NAME_STRIP + 8.0)
+	draw_colored_polygon(_cut(strip.grow(2.0), 7.0), _GOLD if _aimed else _INK)
+	draw_polygon(_cut(strip, 6.0), _shine(_cut(strip, 6.0), Color(0.95, 0.95, 0.97), Color(0.68, 0.7, 0.75)))
+	_centered(_name, Vector2(strip.get_center().x, -NAME_STRIP * 0.5 + 0.5), _fit(_name, 16, strip.size.x - 14.0), _INK)
 
 
 func _draw_ticker() -> void:

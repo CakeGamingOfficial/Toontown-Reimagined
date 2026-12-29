@@ -96,7 +96,8 @@ func _draw() -> void:
 	var wide := minf(words + left + right + 40.0 * u, view.x * 0.9)
 	var hub := Vector2(view.x * 0.5, view.y * (0.8 if big > 1.0 else 0.825))
 	if not page:
-		hub.y = view.y * 0.96 - tall * 0.5 if _low else view.y * (0.24 if big <= 1.0 else 0.3) + tall * 0.5
+		# Just above the gag page. The Cogs have the upper half, with their cards and icons.
+		hub.y = view.y * (0.96 if _low else (0.68 if big <= 1.0 else 0.58)) - tall * 0.5
 	var grow := 1.0 - 0.25 * pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
 	draw_set_transform(hub * (1.0 - grow), 0.0, Vector2.ONE * grow)
 	var card := Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall))

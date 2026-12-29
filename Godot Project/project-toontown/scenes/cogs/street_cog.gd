@@ -770,6 +770,8 @@ func play_lose(elapsed: float) -> void:
 		_start_lose()
 	if not _lose_on:
 		return
+	# A mini-boss takes longer over it, so the movie says how far along this is.
+	_lose_age = elapsed
 	var frames := int(_lose_bank.get("frames", 0))
 	if frames <= 1:
 		return
@@ -1345,6 +1347,9 @@ func _process(delta: float) -> void:
 		elif _fight_key != "":
 			play_attack(_fight_key, _fight_time)
 		else:
+			# One that joined while you looked away was not being posed, and would stay frozen.
+			if _detail == 0:
+				_detail = _camera_detail()
 			_idle(delta)
 		return
 	if bool(get_meta("factory", false)):

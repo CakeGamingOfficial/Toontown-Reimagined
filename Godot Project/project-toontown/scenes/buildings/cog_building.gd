@@ -24,6 +24,30 @@ const _PROTO_ROOMS := {
 	"hall": "res://assets/buildings/proto/proto_line.glb",
 	"office": "res://assets/buildings/proto/proto_launch.glb",
 }
+## Each department has its own look in a building of its own. The plain rooms above are for
+## any other building.
+const _DEPT_ROOMS := {
+	"s": {
+		"lobby": "res://assets/buildings/cog/rooms/sellbot/battle_room.glb",
+		"hall": "res://assets/buildings/cog/rooms/sellbot/cubicle_floor.glb",
+		"office": "res://assets/buildings/cog/rooms/sellbot/boss_office.glb",
+	},
+	"m": {
+		"lobby": "res://assets/buildings/cog/rooms/cashbot/battle_room.glb",
+		"hall": "res://assets/buildings/cog/rooms/cashbot/cubicle_floor.glb",
+		"office": "res://assets/buildings/cog/rooms/cashbot/boss_office.glb",
+	},
+	"l": {
+		"lobby": "res://assets/buildings/cog/rooms/lawbot/battle_room.glb",
+		"hall": "res://assets/buildings/cog/rooms/lawbot/cubicle_floor.glb",
+		"office": "res://assets/buildings/cog/rooms/lawbot/boss_office.glb",
+	},
+	"c": {
+		"lobby": "res://assets/buildings/cog/rooms/bossbot/battle_room.glb",
+		"hall": "res://assets/buildings/cog/rooms/bossbot/cubicle_floor.glb",
+		"office": "res://assets/buildings/cog/rooms/bossbot/boss_office.glb",
+	},
+}
 const _PROTO_FLOOR := preload("res://scenes/buildings/proto_floor.gd")
 ## Each room has one Accent_ node per department: its light, glow and emblem.
 const _ACCENTS := {
@@ -1370,7 +1394,8 @@ func _own_rooms(run: Dictionary) -> Dictionary:
 		return _PLACES.of(String(run["place"]))["rooms"]
 	if String(run.get("mix", "")) != "":
 		return _MIXED_ROOMS
-	return _PROTO_ROOMS if String(run.get("track", "")) == "p" else {}
+	var track := String(run.get("track", ""))
+	return _PROTO_ROOMS if track == "p" else _DEPT_ROOMS.get(track, {})
 
 
 ## The big textured rooms take most of a second to load, which froze the elevator

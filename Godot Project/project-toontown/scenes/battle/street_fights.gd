@@ -9,6 +9,7 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _LATE := preload("res://scenes/battle/late_cog.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
@@ -606,6 +607,10 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 			return
 		_begin_run(fight, peer)
 		return
+	if _LATE.waiting(fight):
+		_mark_redo(fight, peer)
+		_mark(fight)
+		return
 	var existing := _choice_for(fight, peer)
 	if existing >= 0:
 		var prior: Dictionary = (fight["choices"] as Array)[existing]
@@ -846,6 +851,13 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			_finish_adjust(fight)
 	else:
 		fight["left"] = maxf(float(fight.get("left", 0.0)) - delta, 0.0)
+	# With nobody else to fight, the round starts when the Cog gets here.
+	var late := _LATE.waiting(fight)
+	if state == "input":
+		if _LATE.walk(fight, _LATE.SPEED * delta):
+			_mark(fight)
+		if late:
+			fight["left"] = INPUT_TIME
 	if state == "faceoff" or state == "input" or state == "reserves":
 		fight["pulse"] = float(fight.get("pulse", 0.0)) + delta
 		if float(fight["pulse"]) >= 0.5:
@@ -875,6 +887,8 @@ func _tick(fight: Dictionary, delta: float) -> void:
 		if float(fight.get("adjust", 0.0)) > 0.0 or _any_running(fight):
 			return
 		if float(fight.get("march_left", 0.0)) > 0.0:
+			return
+		if late:
 			return
 		if float(fight["left"]) <= 0.0 or _all_chosen(fight):
 			_resolve(fight)
@@ -2172,6 +2186,7 @@ func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		_hurt_cog(suit, self_hit)
 		beat["damage"] = self_hit
 		beat["cog_hp"] = int(suit.get("hp", 0))
+		_note_farewell(beat, suit)
 		beat["text"] = "The wrecking ball hit %s for %d damage!" % [who.replace("The ", "the "), self_hit]
 		beat["banner"] = "It hit him instead!"
 		beat["said"] = _SCENES.any_line(suit, "ouch")
@@ -2546,13 +2561,13 @@ func _time_beats(beats: Array) -> float:
 		if GagMovie.split_parties(slice).size() > 1:
 			dur = GagMovie.chorus_seconds(slice) + _sos_extra(slice)
 			if killed:
-				dur += GagMovie.LOSE_SECONDS
+				dur += GagMovie.lose_seconds(slice)
 		else:
 			dur = _beat_dur(lead, slice)
 			# The lead survived and another cog in the group did not. One death
 			# track covers the group, so the extra time is added once.
 			if killed and not _gag_killed(lead):
-				dur += GagMovie.LOSE_SECONDS
+				dur += GagMovie.lose_seconds(slice)
 		if slice.any(func(beat: Dictionary) -> bool: return bool(beat.get("lasered", false))):
 			dur += GagMovie.LASER_SECONDS
 		# The dust cloud plays after the throw. The movie stays up until it finishes.
@@ -2609,7 +2624,7 @@ func _beat_dur(beat: Dictionary, slice: Array) -> float:
 	if String(beat.get("kind", "")) == "gag":
 		length = GagMovie.party_seconds(slice)
 	if _gag_killed(beat):
-		length += GagMovie.LOSE_SECONDS
+		length += GagMovie.lose_seconds(slice)
 	if int(beat.get("npc", 0)) != 0:
 		length += GagMovie.SOS_IN + GagMovie.SOS_OUT
 	return length
@@ -2657,6 +2672,7 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 		"cog_hp": int(cog.get("hp", -1)),
 		"react": clip,
 	}
+	_note_farewell(beat, cog)
 	if cog.has("coins"):
 		beat["coins"] = int(cog["coins"])
 		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
@@ -2667,6 +2683,12 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 	if int(cog.get("upgrade_was", 0)) > 0:
 		beat["upgrade"] = int(cog.get("upgrade", 0))
 	return beat
+
+
+## A beaten mini-boss has a longer last act, and the round has to wait for it.
+func _note_farewell(beat: Dictionary, cog: Dictionary) -> void:
+	if int(beat["cog_hp"]) <= 0 and not _SCENES.of(cog).is_empty():
+		beat["farewell"] = String(cog.get("outfit", ""))
 
 
 func _react_for(track: int, hit: bool) -> String:
@@ -3268,6 +3290,10 @@ func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> 
 			if not cog.is_empty() and int(cog.get("phase", -1)) == 1:
 				_add_cog(fight, cog)
 				_place(fight)
+				var row: Dictionary = (fight["cogs"] as Array).back()
+				var walk := _flat(at, _point(row.get("slot", [])))
+				if walk < _LATE.FARTHEST:
+					row["away"] = walk
 				_mark(fight)
 				return "joined"
 		return "leave"

@@ -9,28 +9,28 @@ extends Node3D
 ## Saving the scene puts the imported sky and the original environment back.
 
 const GRADIENT := preload("res://assets/neighborhoods/toontown_central/toontown_central_117.png")
-const CLOUDS := preload("res://assets/neighborhoods/toontown_central/toontown_central_115.png")
+const CLOUDS := preload("res://assets/sky/ttc_cloud_layer.png")
 const SKY_SHADER_PATH := "res://assets/neighborhoods/toontown_central/toontown_sky.gdshader"
 const HOOD_SHADER_PATH := "res://scenes/sky/hood_sky.gdshader"
 
 const PROFILES := {
 	"mm": {
-		"sky": "res://assets/neighborhoods/minnies_melodyland/sky/lateday_sky3.png",
-		"zenith": "res://assets/neighborhoods/minnies_melodyland/sky/lateday_sky3.png",
+		"sky": "res://assets/sky/melodyland_sunset.png",
+		"zenith": "res://assets/sky/melodyland_sunset.png",
 		"repeats": 8.0,
 		"crop": Vector4(0, 0, 1, 1),
 		"zenith_mode": 0,
 	},
 	"br": {
-		"sky": "res://assets/neighborhoods/the_burrrgh/sky/phase_3.5_palette_3cmla_1.png",
+		"sky": "res://assets/sky/brrrgh_sky_atlas.png",
 		"zenith": "res://assets/neighborhoods/the_burrrgh/sky/sky_oc_blue2.png",
 		"repeats": 6.0,
 		"crop": Vector4(0.008, 0.008, 0.484, 0.484),
 		"zenith_mode": 0,
 	},
 	"dl": {
-		"sky": "res://assets/neighborhoods/donalds_dreamland/sky/nightsky.png",
-		"zenith": "res://assets/neighborhoods/donalds_dreamland/sky/nightskytop.png",
+		"sky": "res://assets/sky/dreamland_night_band.png",
+		"zenith": "res://assets/sky/dreamland_star_cap.png",
 		"repeats": 10.0,
 		"crop": Vector4(0, 0, 1, 1),
 		"zenith_mode": 1,

@@ -23,7 +23,8 @@ void sky() {
 	vec3 color = top;
 	if (horiz > 0.2) {
 		float around = atan(dir.z, dir.x) / TAU;
-		float down = clamp(1.0 - height, 0.0, 1.0);
+		// Right at the bottom edge the picture starts over, and its top would mix in.
+		float down = clamp(1.0 - height, 0.0, 0.995);
 		float u = crop.x + fract(around * repeats) * crop.z;
 		float v = crop.y + down * crop.w;
 		vec3 band = texture(sky_tex, vec2(u, v)).rgb;

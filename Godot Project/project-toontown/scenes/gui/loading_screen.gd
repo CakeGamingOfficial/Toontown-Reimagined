@@ -44,6 +44,9 @@ const _COLORS: Dictionary = {
 	19000: [Color(0.2, 0.55, 0.9), Color(1.0, 0.88, 0.58), Color(0.93, 0.55, 0.2), Color(0.52, 0.7, 0.26)],
 	18000: [Color(0.42, 0.24, 0.82), Color(1.0, 0.72, 0.86), Color(0.98, 0.72, 0.26), Color(0.26, 0.7, 0.76)],
 }
+const _TUNNELS := preload("res://scenes/places/tunnel_links.gd")
+## How many visited places stay in memory.
+const _RECENT_PLACES := 3
 const _HOLD := 0.6
 
 const _GENERAL: PackedStringArray = [
@@ -242,6 +245,8 @@ const _GOLF: PackedStringArray = [
 	"Swinging the club is just like throwing a pie.",
 ]
 
+## The places that were visited last, oldest first.
+var _recent: Array[PackedScene] = []
 var _sky: ColorRect
 var _photo: ColorRect
 var _logo: TextureRect
@@ -397,11 +402,25 @@ func _load(path: String, started: int) -> PackedScene:
 		if the_ready and elapsed >= _HOLD:
 			break
 		await get_tree().process_frame
-	if ResourceLoader.has_cached(path):
-		return load(path) as PackedScene
+	# A place loaded in the background has to be picked up here. Godot holds on
+	# to one that never is, so every place visited would stay in memory.
+	var place: PackedScene = null
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-		return ResourceLoader.load_threaded_get(path) as PackedScene
-	return null
+		place = ResourceLoader.load_threaded_get(path) as PackedScene
+	elif ResourceLoader.has_cached(path):
+		place = load(path) as PackedScene
+	if place != null:
+		_remember(place)
+	_TUNNELS.drop_unused(path)
+	return place
+
+
+## Keeps the last few places ready, so stepping back into one is quick.
+func _remember(place: PackedScene) -> void:
+	_recent.erase(place)
+	_recent.append(place)
+	while _recent.size() > _RECENT_PLACES:
+		_recent.pop_front()
 
 
 func _heading_for(path: String) -> String:
