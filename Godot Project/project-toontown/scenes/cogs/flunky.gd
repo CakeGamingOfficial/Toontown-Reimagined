@@ -4,6 +4,7 @@ extends Cog
 ## The tutorial Flunky. He paces the shop window during the cutscene, then
 ## walks the street rectangle from DistributedTutorialSuit once the toon leaves.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
 const _MODEL := "res://assets/cogs/flunky.glb"
 const _WALK := "res://assets/cogs/flunky.walk"
@@ -577,7 +578,7 @@ func _read_bank(path: String, root: Node = null) -> Dictionary:
 	var frame_count := 0
 	if not FileAccess.file_exists(path):
 		return {"clips": clips, "joints": joints, "frames": 0}
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		return {"clips": clips, "joints": joints, "frames": 0}
 	var magic := file.get_buffer(8)

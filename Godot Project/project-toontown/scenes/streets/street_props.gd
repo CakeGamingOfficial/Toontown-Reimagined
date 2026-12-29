@@ -5,6 +5,8 @@ extends Node
 ## block's battle cell buffs one gag track the way the original does: a hydrant
 ## is squirt, a mailbox is throw, and a trash can is toon-up.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
+const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _CATALOG := "res://assets/streets/props/catalog.json"
 ## Every prop's corners in the order the reels store them. Godot shuffles the
@@ -24,6 +26,11 @@ static var _clips: Dictionary = {}
 
 var _props: Array[Prop] = []
 var _sad_clock := 0.0
+var _sad_at := 0
+## If the prop being moved right now is on the screen.
+var _seen := true
+## How far a prop can reach from its middle.
+const _ROOM := 10.0
 
 
 class Prop extends RefCounted:
@@ -46,6 +53,13 @@ class Prop extends RefCounted:
 	var sad_on := false
 	var label: Label3D
 	var sound: AudioStreamPlayer3D
+	## The mesh each part came with, as arrays for each surface.
+	var base: Array[Array] = []
+	## The pose the parts hold now: a clip, a frame in it, and its points and the next ones.
+	var posed_clip: Dictionary = {}
+	var posed_frame := -1
+	var points: Array[PackedVector3Array] = []
+	var next_points: Array[PackedVector3Array] = []
 	## For each surface, the clip corner that each Godot vertex draws.
 	var order: Array[PackedInt32Array] = []
 
@@ -80,11 +94,18 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _props.is_empty():
 		return
-	_sad_clock -= delta
-	var refresh := _sad_clock <= 0.0
-	if refresh:
-		_sad_clock = 1.0
-	for prop in _props:
+	# Each prop looks for a Cog building once a second, one after another. All of
+	# them on the same frame was a hitch.
+	_sad_clock += delta * _props.size()
+	var looks := int(_sad_clock)
+	_sad_clock -= looks
+	var view: Array[Plane] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		view = camera.get_frustum()
+	for index in _props.size():
+		var prop := _props[index]
+		var refresh := prop.mode == "" or posmod(index - _sad_at, _props.size()) < looks
 		if prop.root == null or not is_instance_valid(prop.root):
 			continue
 		var visible := prop.root.is_visible_in_tree()
@@ -97,7 +118,18 @@ func _process(delta: float) -> void:
 			prop.shown = true
 			prop.mode = ""
 		_choose_mode(prop, refresh)
+		_seen = _in_view(view, prop.root.global_position)
 		_advance(prop, delta)
+	_sad_at = posmod(_sad_at + looks, _props.size())
+
+
+## False when a prop is well off the screen. Its clip still runs, so it is in
+## the right place when it comes back.
+static func _in_view(view: Array[Plane], at: Vector3) -> bool:
+	for side in view:
+		if side.distance_to(at) > _ROOM:
+			return false
+	return true
 
 
 func _load_catalog() -> void:
@@ -496,6 +528,8 @@ func _advance(prop: Prop, delta: float) -> void:
 		prop.label.visible = prop.cheer_time < 4.0
 		prop.label.position.z = lerpf(3.0, 7.0, clampf(prop.cheer_time / 4.0, 0.0, 1.0))
 	if prop.phase == "pause":
+		# It may have come back on the screen since its clip ended.
+		_pose(prop, prop.frame)
 		prop.pause -= delta
 		if prop.pause <= 0.0:
 			var row: Dictionary = _catalog.get(prop.key, {})
@@ -559,45 +593,71 @@ func _begin_pause(prop: Prop, info: Dictionary) -> void:
 		prop.sound.stop()
 
 
+## The meshes are only made again when the clip moves on a frame. The graphics
+## card slides between frames.
 func _pose(prop: Prop, cursor: float) -> void:
 	var frames: Array = prop.clip.get("frames", [])
-	if frames.is_empty():
+	if frames.is_empty() or not _seen:
 		return
 	var last := frames.size() - 1
 	var index := clampi(int(cursor), 0, last)
-	var nxt := mini(index + 1, last)
-	var amount := clampf(cursor - float(index), 0.0, 1.0)
-	var current: Array = frames[index]
-	var following: Array = frames[nxt]
+	if index != prop.posed_frame or not is_same(prop.clip, prop.posed_clip):
+		_make_pose(prop, frames, index, mini(index + 1, last))
+	var amount := cursor - float(index)
 	for mesh in prop.meshes:
+		if is_instance_valid(mesh):
+			_POSE_MESH.slide(mesh, amount)
+
+
+func _make_pose(prop: Prop, frames: Array, index: int, after: int) -> void:
+	if prop.base.is_empty():
+		_keep_base(prop)
+	var following := index == prop.posed_frame + 1 and is_same(prop.clip, prop.posed_clip)
+	prop.points = prop.next_points if following else _corners(prop, frames[index])
+	prop.next_points = _corners(prop, frames[after])
+	prop.posed_clip = prop.clip
+	prop.posed_frame = index
+	for at in prop.meshes.size():
+		var mesh := prop.meshes[at]
 		if not is_instance_valid(mesh) or mesh.mesh == null:
 			continue
+		var base := prop.base[at]
 		var posed := ArrayMesh.new()
-		for surface in current.size():
-			if surface >= mesh.mesh.get_surface_count():
-				break
-			var positions: PackedVector3Array = current[surface]
-			if amount > 0.001 and surface < following.size():
-				positions = _blend_positions(positions, following[surface], amount)
-			if surface < prop.order.size():
-				positions = _gather(positions, prop.order[surface])
-			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
-			arrays[Mesh.ARRAY_VERTEX] = positions
-			posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_POSE_MESH.prepare(posed)
+		for surface in mini(prop.points.size(), base.size()):
+			var arrays: Array = base[surface]
+			var normals: Variant = arrays[Mesh.ARRAY_NORMAL]
+			arrays[Mesh.ARRAY_VERTEX] = prop.points[surface]
+			_POSE_MESH.add(posed, arrays, prop.next_points[surface], normals if normals is PackedVector3Array else PackedVector3Array())
 			var material := mesh.mesh.surface_get_material(surface)
 			if material != null:
 				posed.surface_set_material(surface, material)
 		mesh.mesh = posed
 
 
-func _blend_positions(a: PackedVector3Array, b: PackedVector3Array, amount: float) -> PackedVector3Array:
-	if a.size() != b.size():
-		return a
-	var out := PackedVector3Array()
-	out.resize(a.size())
-	for i in a.size():
-		out[i] = a[i].lerp(b[i], amount)
-	return out
+func _keep_base(prop: Prop) -> void:
+	for mesh in prop.meshes:
+		var surfaces: Array = []
+		if is_instance_valid(mesh) and mesh.mesh != null:
+			for surface in mesh.mesh.get_surface_count():
+				var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+				# A slide needs normals. One that has none gets plain ones.
+				if not arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+					var plain := PackedVector3Array()
+					plain.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+					plain.fill(Vector3.UP)
+					arrays[Mesh.ARRAY_NORMAL] = plain
+				surfaces.append(arrays)
+		prop.base.append(surfaces)
+
+
+## One frame of the clip with its corners in the order the mesh has them.
+func _corners(prop: Prop, frame: Array) -> Array[PackedVector3Array]:
+	var found: Array[PackedVector3Array] = []
+	for surface in frame.size():
+		var points: PackedVector3Array = frame[surface]
+		found.append(_gather(points, prop.order[surface]) if surface < prop.order.size() else points)
+	return found
 
 
 ## The street import keeps the shape and shuffles the corner order. order[i] is
@@ -619,7 +679,7 @@ static func _read_clip(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		_clips[path] = empty
 		return empty
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		_clips[path] = empty
 		return empty

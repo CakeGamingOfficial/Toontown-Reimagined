@@ -3,6 +3,7 @@ extends Node
 ## The street copy of a battle. The server decides the round. This shows the
 ## face-off, the gag each toon picked, and then plays the movie.
 
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
@@ -156,6 +157,9 @@ var _puff_look: StandardMaterial3D
 var _face_spoke := ""
 var _vp_door_token := ""
 var _cog_cards: Dictionary = {}
+## A Toon whose numbers changed and are not saved yet, and in how many frames they will be.
+var _unsaved: ToonLoadout
+var _unsaved_for := 0
 var _helped: Dictionary = {}
 static var sad_fight := -1
 
@@ -218,9 +222,17 @@ func _ready() -> void:
 	_layout()
 
 
+func _exit_tree() -> void:
+	_save_now()
+
+
 func _process(delta: float) -> void:
 	_cool = maxf(_cool - delta, 0.0)
 	_ask_wait = maxf(_ask_wait - delta, 0.0)
+	if _unsaved != null:
+		_unsaved_for -= 1
+		if _unsaved_for <= 0:
+			_save_now()
 	if _dying:
 		_place_cog_cards([])
 		_show_ring(delta, false)
@@ -1001,7 +1013,7 @@ func _spend_choice(choice: Dictionary) -> void:
 		return
 	var loadout: ToonLoadout = toon.call("battle_loadout")
 	if loadout != null and loadout.spend_gag(track, level):
-		loadout.save()
+		_save_soon(loadout)
 
 
 ## NPCMaxOutInv fills every Toon in the battle, not only the caller.
@@ -1135,6 +1147,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 	_drop_attack_name()
 	_banner.text = ""
 	var beats: Array = fight.get("beats", [])
+	_gags.call("ask_props", beats, Callable(self, "_cog_node"))
 	_log_rest()
 	if _mine(fight):
 		_tell_tasks(_task_watch.begin_round(fight, ToonNet.peer_id()))
@@ -1970,7 +1983,24 @@ func _push_laff(toon_id: int) -> void:
 	loadout.set_hp(current, maximum)
 	if loadout.hp <= 0:
 		return
-	loadout.save()
+	_save_soon(loadout)
+
+
+## A gag and the laff often change on the same frame, which is also the frame the moves
+## start on. The Toon is saved once for both, a few frames later.
+func _save_soon(loadout: ToonLoadout) -> void:
+	if _unsaved != null and _unsaved != loadout:
+		_unsaved.save()
+	if _unsaved == null:
+		_unsaved_for = 3
+	_unsaved = loadout
+
+
+func _save_now() -> void:
+	if _unsaved != null:
+		var loadout := _unsaved
+		_unsaved = null
+		loadout.save()
 
 
 func _beat_key(beat: Dictionary) -> String:
@@ -2461,7 +2491,7 @@ static func _show_cog_face(card: Control, code: String) -> void:
 	var old := card.get_node_or_null("FacePort")
 	if old != null:
 		old.queue_free()
-	var packed := load("res://assets/cogs/heads/%s.glb" % code) as PackedScene
+	var packed := _AHEAD.take("res://assets/cogs/heads/%s.glb" % code) as PackedScene
 	if packed == null:
 		face.visible = false
 		return
@@ -2541,6 +2571,27 @@ static func _cog_head_pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 
 ## The battle clocks run here between the server's posts. A post that has not
 ## changed is an old one, not a correction, so it never moves a clock.
+## The walk up is the time to read what the first round will show.
+func _ask_ahead(fight: Dictionary) -> void:
+	if not _mine(fight):
+		return
+	preload("res://scenes/battle/gag_paint.gd").ask_pictures()
+	GagMovie.ask_cards()
+	for item in fight.get("cogs", []):
+		var suit: Dictionary = item
+		_AHEAD.ask("res://assets/cogs/heads/%s.glb" % _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
+
+
+## The gag menu is made while the Toon still walks, not at the moment it has to open.
+func _build_menu(fight: Dictionary) -> void:
+	if _face_elapsed < 0.6 or _menu.is_built() or not _mine(fight):
+		return
+	var toon := _toon()
+	var loadout: ToonLoadout = toon.call("battle_loadout") if toon != null else null
+	if loadout != null:
+		_menu.setup(loadout, false, int(fight.get("building", 0)) != 0)
+
+
 func _age_faceoff(fight: Dictionary, delta: float) -> void:
 	var total := float(fight.get("taunt_for", 3.5)) + float(fight.get("walk", 0.1))
 	var posted := float(fight.get("left", total))
@@ -2550,6 +2601,7 @@ func _age_faceoff(fight: Dictionary, delta: float) -> void:
 		_face_left = posted
 		_face_age = 0.0
 		_face_from.clear()
+		_ask_ahead(fight)
 	elif posted != _face_posted and absf(posted - (_face_left - _face_age)) > 0.75:
 		_face_left = posted
 		_face_age = 0.0
@@ -2558,6 +2610,7 @@ func _age_faceoff(fight: Dictionary, delta: float) -> void:
 	_face_posted = posted
 	var remain := maxf(_face_left - _face_age, 0.0)
 	_face_elapsed = clampf(total - remain, 0.0, total)
+	_build_menu(fight)
 
 
 func _walk_toons(fight: Dictionary, toon: Node, delta: float) -> void:

@@ -9,6 +9,7 @@ signal shticker_opened
 ## and 250 until 280. Farther than that, the body is not drawn.
 ## The parts are still Z-up, so this node stands them up.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _PARTS := "res://assets/toons/parts/"
 const _HEADS := "res://assets/toons/heads/"
 const _ANIMS := "res://assets/toons/anims/"
@@ -195,6 +196,13 @@ const _LOD_OUT := 280.0
 ## the original LODNode sits under.
 var _shown := 1000
 var _lod_roots := {}
+## Far models that are built but do not move yet.
+var _half_lods := {}
+const _FAR_CLIPS: Array[String] = ["walk", "idle", "run", "sad-neutral", "sad-walk", "jump", "rjump", "land", "rland", "runland"]
+## Far models that have been read, shared by every Toon.
+static var _far_parts: Dictionary = {}
+## Clips being read on another thread, as path to [task, where it puts it].
+static var _clip_jobs: Dictionary = {}
 var _far_clips := {}
 var _looks: Array[Node3D] = []
 const _LEFT_A := Vector3(0.06, 0.0, 0.14)
@@ -277,6 +285,7 @@ func show_style(style: ToonStyle) -> void:
 	_looks.clear()
 	_shown = 1000
 	_lod_roots.clear()
+	_half_lods.clear()
 	_far_clips.clear()
 	_pupils.clear()
 	_eyes.clear()
@@ -375,23 +384,87 @@ func _wanted_lod() -> int:
 	return 1000
 
 
+## The model files of one distance, or none if this Toon has no such model.
+func _far_files(lod: int) -> Array[String]:
+	var files: Array[String] = [
+		"%slegs_%s_%d.glb" % [_PARTS, _style.legs, lod],
+		"%storso_%s_%d.glb" % [_PARTS, _style.torso, lod],
+		"%s%s_%d.glb" % [_HEADS, _style.head, lod],
+	]
+	for path in files:
+		if not _far_parts.has(path) and not ResourceLoader.exists(path):
+			return []
+	return files
+
+
+## Reads everything a far model needs on another thread. Doing it all at once
+## froze the game when the camera pulled back. True once it is here.
+func _far_ready(lod: int) -> bool:
+	var ready := true
+	for path in _far_files(lod):
+		if not _far_parts.has(path):
+			_far_parts[path] = null
+			ResourceLoader.load_threaded_request(path)
+			ready = false
+		elif _far_parts[path] == null:
+			var state := ResourceLoader.load_threaded_get_status(path)
+			if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				ready = false
+			elif state == ResourceLoader.THREAD_LOAD_LOADED:
+				_far_parts[path] = ResourceLoader.load_threaded_get(path)
+	var clips: Array[String] = []
+	for suffix in _FAR_CLIPS:
+		clips.append("%slegs_%s_%d.%s" % [_ANIMS, _style.legs, lod, suffix])
+		clips.append("%storso_%s_%d.%s" % [_ANIMS, _style.torso, lod, suffix])
+		clips.append("%s%s_%d.%s" % [_ANIMS, _style.head, lod, suffix])
+	for path in clips:
+		if _clip_cache.has(path):
+			continue
+		if not _clip_jobs.has(path):
+			var found: Array = [null]
+			_clip_jobs[path] = [WorkerThreadPool.add_task(_read_quietly.bind(path, found)), found]
+			ready = false
+			continue
+		var job: Array = _clip_jobs[path]
+		if not WorkerThreadPool.is_task_completed(int(job[0])):
+			ready = false
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(job[0]))
+		_clip_cache[path] = (job[1] as Array)[0]
+		_clip_jobs.erase(path)
+	return ready
+
+
+static func _read_quietly(path: String, found: Array) -> void:
+	found[0] = _parse_walk(path)
+
+
+## The near model stays up until the far one is ready. That is a few frames.
 func _ensure_lod(lod: int) -> bool:
 	if _lod_roots.has(lod):
 		return _lod_roots[lod] is Node3D
 	if not is_inside_tree():
 		return false
-	var body := _build_lod(lod)
+	var body := _half_lods.get(lod) as Node3D
 	if body == null:
-		_lod_roots[lod] = null
+		if not _far_ready(lod):
+			return false
+		body = _build_lod(lod)
+		if body == null:
+			_lod_roots[lod] = null
+			return false
+		add_child(body)
+		body.visible = false
+		_paint(body, _style)
+		# The rest of it waits for the next frame.
+		_half_lods[lod] = body
 		return false
-	add_child(body)
-	body.visible = false
-	_paint(body, _style)
+	_half_lods.erase(lod)
 	_unify_forehead(body)
 	_collect_face(body)
 	_add_shadow(body)
 	_dress_body(body)
-	for suffix in ["walk", "idle", "run", "sad-neutral", "sad-walk", "jump", "rjump", "land", "rland", "runland"]:
+	for suffix in _FAR_CLIPS:
 		var clips: Array = []
 		var joints: Array = []
 		var frames := _load_clip(suffix, clips, joints, body, lod)
@@ -1819,13 +1892,16 @@ static var _clip_cache: Dictionary = {}
 
 
 func _read_walk(path: String) -> Dictionary:
-	if _clip_cache.has(path):
-		return _clip_cache[path]
+	if not _clip_cache.has(path):
+		_clip_cache[path] = _parse_walk(path)
+	return _clip_cache[path]
+
+
+static func _parse_walk(path: String) -> Dictionary:
 	var result := {"surfaces": {}, "joints": {}}
 	if not FileAccess.file_exists(path):
-		_clip_cache[path] = result
 		return result
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		return result
 	var magic := file.get_buffer(8)
@@ -1869,11 +1945,10 @@ func _read_walk(path: String) -> Dictionary:
 	file.close()
 	result["surfaces"] = surfaces_by_name
 	result["joints"] = joints
-	_clip_cache[path] = result
 	return result
 
 
-func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
+static func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
 	# Same reading as the glTF importer: Panda's row-vector matrix becomes a Godot basis.
 	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),

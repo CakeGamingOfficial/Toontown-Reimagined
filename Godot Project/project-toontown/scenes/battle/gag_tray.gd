@@ -35,6 +35,12 @@ const _REST := 1.0 / 31.0
 var _round := Rect2()
 var _arrow := Rect2()
 var _grown: Dictionary = {}
+## What is being painted on right now: the menu, or the moving layer above it.
+var _on: CanvasItem
+var _glide: Control
+## What the menu showed when it was last painted, and how long ago that was.
+var _look := 0
+var _rest := 0.0
 
 
 ## How big everything is drawn, before Handheld Mode.
@@ -241,10 +247,70 @@ func _process(delta: float) -> void:
 		var was := float(_grown.get(button, 0.0))
 		_grown[button] = move_toward(was, goal, delta * 9.0)
 		moving = moving or was != goal or button.button_pressed
-	# The arrow and the glow only drift, so 30 drawings a second are plenty for them.
-	if moving or _drawn >= _REST:
-		_drawn = 0.0
+	_rest += delta
+	if moving or _rest >= 1.0 or open >= 0 and not page and _age < 0.25:
 		queue_redraw()
+	# The arrow and the glow only drift, so 30 drawings a second are plenty for them.
+	if _drawn >= _REST:
+		_drawn = 0.0
+		if _looks() != _look:
+			queue_redraw()
+		_glide.queue_redraw()
+
+
+func _ready() -> void:
+	_glide = Control.new()
+	_glide.name = "Glide"
+	_glide.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_glide)
+	_glide.draw.connect(_draw_glide)
+
+
+## Changes when the menu has to be painted again.
+func _looks() -> int:
+	var bag := menu._loadout
+	if bag == null:
+		return 0
+	var words := [menu._detail_name.visible, menu._detail_name.text, menu._detail_icon.visible, menu._detail_icon.texture, menu._detail_amount.visible, menu._detail_amount.text, menu._detail_credit.visible, menu._detail_credit.text, menu._total.text, menu._no_credit]
+	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu._bonus_track, menu.coming, menu._hover, menu._tutorial, open, _u]
+	var buttons := []
+	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
+		buttons.append_array([button.visible, button.disabled, (button.get_child(0) as Label).text])
+	return [words, round_now, buttons, bag._counts, bag._unlocked, bag._exp, bag._organic, _UI.gag_tips_on()].hash()
+
+
+## What moves by itself: the chevrons on the arrow, the button to lock in, the gag
+## that was picked and the track with a bonus.
+func _draw_glide() -> void:
+	if menu._loadout == null:
+		return
+	_on = _glide
+	if page:
+		_draw_arrow(true)
+	elif _tray.size.x > 20.0:
+		_draw_arrow(false)
+	if menu._lock.visible:
+		_draw_command("LOCK")
+	if page:
+		for track: int in ToonLoadout.TRACK_COUNT:
+			if not menu._loadout.track_open(track):
+				continue
+			for level: int in _LEVELS:
+				if track == menu._bonus_track or menu._draft == Vector2i(track, level):
+					_draw_cell(track, level, Color(0.55, 0.45, 0.45) if track == menu.denied else ToonLoadout.TRACK_COLORS[track])
+	else:
+		if menu._bonus_track >= 0 and menu._track_picks[menu._bonus_track].visible:
+			_draw_tab(menu._bonus_track)
+			if menu.heard == menu._bonus_track and menu.heard != menu.denied:
+				var tab := menu._track_picks[menu.heard]
+				_heard_tag(tab.position + Vector2(tab.size.x * 0.5, 3.0 * _u))
+		if open >= 0 and _row.size.x > 0.0 and _age >= 0.16:
+			for level: int in _LEVELS:
+				if open == menu._bonus_track or menu._draft == Vector2i(open, level):
+					_draw_gag(level, ToonLoadout.TRACK_COLORS[open])
+			if open == menu.heard and open != menu.denied:
+				_heard_tag(_row.position + Vector2(38.0 * _u, 0.0))
+	_on = self
 
 
 func _area(button: TextureButton, more := 0.12) -> Rect2:
@@ -255,20 +321,25 @@ func _area(button: TextureButton, more := 0.12) -> Rect2:
 	return area.grow(grow_by)
 
 
+## The whole menu. It is only painted again when something on it changed. What
+## glides or glows all the time is on the thin layer above, which costs little.
 func _draw() -> void:
+	_on = self
+	_look = _looks()
+	_rest = 0.0
 	if menu._loadout == null:
 		return
 	if page:
 		_draw_page()
 	for caption: String in _TINTS:
-		_draw_command(caption)
+		if caption != "LOCK":
+			_draw_command(caption)
 	if _UI.gag_tips_on() and not menu._detail_name.visible or page and _UI.gag_tips_on():
 		_draw_round()
 	if page:
 		return
 	if _tray.size.x > 20.0:
-		_ART.card(self, _tray, 20.0 * _u, _BLUE, 4.0 * _u)
-		_draw_arrow(false)
+		_ART.card(_on, _tray, 20.0 * _u, _BLUE, 4.0 * _u)
 	for track: int in ToonLoadout.TRACK_COUNT:
 		if menu._track_picks[track].visible:
 			_draw_tab(track)
@@ -285,9 +356,9 @@ func _draw() -> void:
 		var under := _row if _row.size.x > 0.0 else _tray
 		var words := "Click a gag to attack!" if menu._tutorial else menu._total.text.replace("\n", ": ").replace(" / ", "/")
 		var pill := Rect2(under.get_center().x - 88.0 * _u, under.position.y - 27.0 * _u, 176.0 * _u, 25.0 * _u)
-		_ART.blob(self, pill.grow(2.0 * _u), 14.0 * _u, _ART.GOLD.lightened(0.3), _ART.GOLD.darkened(0.15))
-		_ART.blob(self, pill, 12.0 * _u, _ART.INK, _ART.INK)
-		_ART.write(self, words, pill.get_center(), int(15.0 * _u), pill.size.x * 0.9, _ART.GOLD.lightened(0.4))
+		_ART.blob(_on, pill.grow(2.0 * _u), 14.0 * _u, _ART.GOLD.lightened(0.3), _ART.GOLD.darkened(0.15))
+		_ART.blob(_on, pill, 12.0 * _u, _ART.INK, _ART.INK)
+		_ART.write(_on, words, pill.get_center(), int(15.0 * _u), pill.size.x * 0.9, _ART.GOLD.lightened(0.4))
 
 
 func _draw_command(caption: String) -> void:
@@ -303,16 +374,16 @@ func _draw_command(caption: String) -> void:
 	_gloss(area, 18.0 * _u, tint)
 	var words := "LOCK IN!" if caption == "LOCK" else (button.get_child(0) as Label).text
 	var slips := words.trim_prefix("FIRE ") if words.begins_with("FIRE ") else ""
-	_ART.write(self, "FIRE" if slips != "" else words, area.get_center(), int(21.0 * _u), area.size.x * 0.82, Color.WHITE, _ART.INK, int(6.0 * _u))
+	_ART.write(_on, "FIRE" if slips != "" else words, area.get_center(), int(21.0 * _u), area.size.x * 0.82, Color.WHITE, _ART.INK, int(6.0 * _u))
 	if slips != "":
 		_badge(area.end - Vector2(9.0, 9.0) * _u, slips, _ART.INK)
 
 
 ## The track's turn in the round.
 func _number(at: Vector2, track: int) -> void:
-	draw_circle(at, 9.5 * _u, _ART.INK, true, -1.0, true)
-	draw_circle(at, 8.0 * _u, _ART.GOLD, true, -1.0, true)
-	_ART.write(self, str(track + 1), at, int(13.0 * _u), 14.0 * _u, _ART.INK)
+	_on.draw_circle(at, 9.5 * _u, _ART.INK, true, -1.0, true)
+	_on.draw_circle(at, 8.0 * _u, _ART.GOLD, true, -1.0, true)
+	_ART.write(_on, str(track + 1), at, int(13.0 * _u), 14.0 * _u, _ART.INK)
 
 
 ## One long arrow from Toon-Up to Drop. It runs down beside the gag page, and to the right
@@ -322,7 +393,7 @@ func _draw_arrow(down: bool) -> void:
 	var wide := _arrow.size.x if down else _arrow.size.y
 	# Drawn pointing right from the left end, then turned.
 	var place := Transform2D(PI * 0.5, Vector2(_arrow.get_center().x, _arrow.position.y)) if down else Transform2D(0.0, Vector2(_arrow.position.x, _arrow.get_center().y))
-	draw_set_transform_matrix(place)
+	_on.draw_set_transform_matrix(place)
 	var head := wide * 0.9
 	var half := wide * 0.4
 	var tip := wide * (0.56 if down else 0.58)
@@ -330,9 +401,9 @@ func _draw_arrow(down: bool) -> void:
 		var more := 2.5 * _u if pass_at == 0 else 0.0
 		var top := _ART.INK if pass_at == 0 else _ART.GOLD.lightened(0.45)
 		var low := _ART.INK if pass_at == 0 else Color(1.0, 0.62, 0.1)
-		_ART.blob(self, Rect2(-more, -half - more, along - head * 0.8 + more, (half + more) * 2.0), half * 0.8, top, low)
+		_ART.blob(_on, Rect2(-more, -half - more, along - head * 0.8 + more, (half + more) * 2.0), half * 0.8, top, low)
 		var back := along - head - more * 0.9
-		draw_polygon(PackedVector2Array([Vector2(back, -tip - more * 1.7), Vector2(along + more * 1.4, 0.0), Vector2(back, tip + more * 1.7)]), PackedColorArray([top, top.lerp(low, 0.5), low]))
+		_on.draw_polygon(PackedVector2Array([Vector2(back, -tip - more * 1.7), Vector2(along + more * 1.4, 0.0), Vector2(back, tip + more * 1.7)]), PackedColorArray([top, top.lerp(low, 0.5), low]))
 	# Little chevrons glide along it, clear of the words.
 	var words := "Order of gag operations"
 	var face := ToonGui.sign_font()
@@ -345,10 +416,10 @@ func _draw_arrow(down: bool) -> void:
 	var at := fmod(_age * 26.0 * _u, step) + 6.0 * _u
 	while at < along - head - 8.0 * _u:
 		if absf(at - middle) > room:
-			draw_polyline(PackedVector2Array([Vector2(at - half * 0.3, -half * 0.5), Vector2(at + half * 0.25, 0.0), Vector2(at - half * 0.3, half * 0.5)]), Color(1.0, 1.0, 1.0, 0.85), 2.4 * _u, true)
+			_on.draw_polyline(PackedVector2Array([Vector2(at - half * 0.3, -half * 0.5), Vector2(at + half * 0.25, 0.0), Vector2(at - half * 0.3, half * 0.5)]), Color(1.0, 1.0, 1.0, 0.85), 2.4 * _u, true)
 		at += step
-	_ART.write(self, words, Vector2(middle, 0.0), px, along, Color.WHITE, _ART.INK, int(5.0 * _u), 0.5, face)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_ART.write(_on, words, Vector2(middle, 0.0), px, along, Color.WHITE, _ART.INK, int(5.0 * _u), 0.5, face)
+	_on.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## Each living Toon's pick this round, as [track, level], in the order the gags go off.
@@ -400,29 +471,28 @@ func _draw_round() -> void:
 	var picks := _picks()
 	if picks.is_empty():
 		return
-	_ART.card(self, _round, 17.0 * _u, Color(0.25, 0.75, 0.35), 4.0 * _u)
+	_ART.card(_on, _round, 17.0 * _u, Color(0.25, 0.75, 0.35), 4.0 * _u)
 	var y := _round.get_center().y
 	var x := _round.position.x + 25.0 * _u
 	for index: int in picks.size():
 		var pick := picks[index]
 		if index > 0:
-			draw_polyline(PackedVector2Array([Vector2(x - 23.0 * _u, y - 5.0 * _u), Vector2(x - 18.0 * _u, y), Vector2(x - 23.0 * _u, y + 5.0 * _u)]), _ART.INK, 3.0 * _u, true)
+			_on.draw_polyline(PackedVector2Array([Vector2(x - 23.0 * _u, y - 5.0 * _u), Vector2(x - 18.0 * _u, y), Vector2(x - 23.0 * _u, y + 5.0 * _u)]), _ART.INK, 3.0 * _u, true)
 		var color: Color = ToonLoadout.TRACK_COLORS[pick.x]
-		draw_circle(Vector2(x, y), 16.0 * _u, _ART.INK, true, -1.0, true)
-		draw_circle(Vector2(x, y), 14.5 * _u, color.lightened(0.35), true, -1.0, true)
-		draw_texture_rect(BattleMenu.icon_for(pick.x, pick.y), Rect2(x - 11.5 * _u, y - 11.5 * _u, 23.0 * _u, 23.0 * _u), false)
+		_on.draw_circle(Vector2(x, y), 16.0 * _u, _ART.INK, true, -1.0, true)
+		_on.draw_circle(Vector2(x, y), 14.5 * _u, color.lightened(0.35), true, -1.0, true)
+		_on.draw_texture_rect(BattleMenu.icon_for(pick.x, pick.y), Rect2(x - 11.5 * _u, y - 11.5 * _u, 23.0 * _u, 23.0 * _u), false)
 		_number(Vector2(x - 11.0 * _u, y - 12.0 * _u), pick.x)
 		x += 41.0 * _u
 	x -= 17.0 * _u
 	var room := _round.end.x - 12.0 * _u - x
-	_ART.write(self, _tip(picks), Vector2(x + room * 0.5, y), int(17.0 * _u), room, _ART.INK)
+	_ART.write(_on, _tip(picks), Vector2(x + room * 0.5, y), int(17.0 * _u), room, _ART.INK)
 
 
 func _draw_page() -> void:
-	_ART.card(self, _page, 24.0 * _u, _BLUE, 6.0 * _u)
+	_ART.card(_on, _page, 24.0 * _u, _BLUE, 6.0 * _u)
 	for track: int in ToonLoadout.TRACK_COUNT:
 		_draw_page_row(track)
-	_draw_arrow(true)
 	# The yellow plate. It shows the bag until the cursor is on a gag.
 	_gloss(_note, 16.0 * _u, Color(1.0, 0.86, 0.35))
 	var middle := _note.get_center().x
@@ -430,19 +500,19 @@ func _draw_page() -> void:
 	var top := _note.position.y
 	if not menu._detail_name.visible:
 		var count := menu._total.text.split("\n")
-		_ART.write(self, count[0], Vector2(middle, top + 74.0 * _u), int(20.0 * _u), room, _ART.INK)
-		_ART.write(self, count[count.size() - 1], Vector2(middle, top + 106.0 * _u), int(30.0 * _u), room, Color.WHITE, _ART.INK, int(7.0 * _u))
+		_ART.write(_on, count[0], Vector2(middle, top + 74.0 * _u), int(20.0 * _u), room, _ART.INK)
+		_ART.write(_on, count[count.size() - 1], Vector2(middle, top + 106.0 * _u), int(30.0 * _u), room, Color.WHITE, _ART.INK, int(7.0 * _u))
 		if menu._tutorial:
-			_ART.write(self, "Click a gag to attack!", Vector2(middle, top + 150.0 * _u), int(16.0 * _u), room, _ART.INK)
+			_ART.write(_on, "Click a gag to attack!", Vector2(middle, top + 150.0 * _u), int(16.0 * _u), room, _ART.INK)
 		return
-	_ART.write(self, menu._detail_name.text, Vector2(middle, top + 21.0 * _u), int(19.0 * _u), room, Color.WHITE, _ART.INK, int(6.0 * _u))
+	_ART.write(_on, menu._detail_name.text, Vector2(middle, top + 21.0 * _u), int(19.0 * _u), room, Color.WHITE, _ART.INK, int(6.0 * _u))
 	if menu._detail_icon.visible:
-		_ART.medal(self, Vector2(middle, top + 68.0 * _u), 34.0 * _u, Color(0.55, 0.8, 1.0), menu._detail_icon.texture)
+		_ART.medal(_on, Vector2(middle, top + 68.0 * _u), 34.0 * _u, Color(0.55, 0.8, 1.0), menu._detail_icon.texture)
 	if menu._detail_amount.visible:
-		_ART.write(self, menu._detail_amount.text.replace(" / ", "/"), Vector2(_note.end.x - 13.0 * _u, top + 98.0 * _u), int(15.0 * _u), room * 0.4, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+		_ART.write(_on, menu._detail_amount.text.replace(" / ", "/"), Vector2(_note.end.x - 13.0 * _u, top + 98.0 * _u), int(15.0 * _u), room * 0.4, _ART.INK, Color.TRANSPARENT, 0, 1.0)
 	if menu._detail_credit.visible:
 		var ink := Color(0.75, 0.1, 0.05) if menu._no_credit else Color(0.05, 0.42, 0.1)
-		_ART.write(self, menu._detail_credit.text, Vector2(middle, _note.end.y - 18.0 * _u), int(14.0 * _u), room, ink)
+		_ART.write(_on, menu._detail_credit.text, Vector2(middle, _note.end.y - 18.0 * _u), int(14.0 * _u), room, ink)
 
 
 func _draw_page_row(track: int) -> void:
@@ -451,11 +521,11 @@ func _draw_page_row(track: int) -> void:
 	var has := menu._loadout.track_open(track)
 	if track == menu.denied:
 		color = Color(0.55, 0.45, 0.45)
-	_ART.blob(self, row, 13.0 * _u, color.darkened(0.3), color.darkened(0.45))
-	_ART.blob(self, row.grow(-2.0 * _u), 11.0 * _u, color.lightened(0.35), color)
+	_ART.blob(_on, row, 13.0 * _u, color.darkened(0.3), color.darkened(0.45))
+	_ART.blob(_on, row.grow(-2.0 * _u), 11.0 * _u, color.lightened(0.35), color)
 	_number(row.position + Vector2(2.0 * _u, row.size.y * 0.5), track)
 	var middle := row.position + Vector2(56.0 * _u, row.size.y * (0.34 if has else 0.5))
-	_ART.write(self, ToonLoadout.TRACK_NAMES[track], middle, int(17.0 * _u), 78.0 * _u, Color.WHITE if has else Color(1.0, 1.0, 1.0, 0.65), _ART.INK if has else Color(_ART.INK, 0.4), int(5.0 * _u))
+	_ART.write(_on, ToonLoadout.TRACK_NAMES[track], middle, int(17.0 * _u), 78.0 * _u, Color.WHITE if has else Color(1.0, 1.0, 1.0, 0.65), _ART.INK if has else Color(_ART.INK, 0.4), int(5.0 * _u))
 	if not has:
 		return
 	var have := menu._loadout.experience_of(track)
@@ -475,10 +545,10 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	var bend := 12.0 * _u
 	if not menu._loadout.gag_usable(track, level):
 		var hollow := Color(_ART.INK, 0.13)
-		_ART.blob(self, area.grow(-3.0 * _u), bend, hollow, hollow)
+		_ART.blob(_on, area.grow(-3.0 * _u), bend, hollow, hollow)
 		return
 	if menu._draft == Vector2i(track, level):
-		_ART.blob(self, area.grow((3.0 + sin(_age * 6.0)) * _u), bend + 3.0 * _u, Color.WHITE, _ART.GOLD)
+		_ART.blob(_on, area.grow((3.0 + sin(_age * 6.0)) * _u), bend + 3.0 * _u, Color.WHITE, _ART.GOLD)
 	var strong := menu._loadout.is_organic(track, level) or track == menu._bonus_track
 	var face := Color(0.62, 0.64, 0.7) if slot.disabled else Color(0.25, 0.68, 1.0)
 	if track == menu._bonus_track and not slot.disabled:
@@ -487,33 +557,33 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 		face = face.lightened(0.25 * float(_grown[slot]))
 	_gloss(area, bend, face, color.darkened(0.6))
 	var half := area.size.y * 0.41
-	draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(area.get_center() - Vector2(half + 6.0 * _u, half), Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.4) if slot.disabled else Color.WHITE)
+	_on.draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(area.get_center() - Vector2(half + 6.0 * _u, half), Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.4) if slot.disabled else Color.WHITE)
 	var owned := menu._loadout.count_of(track, level)
 	var edge := Color(0.1, 0.5, 0.15) if strong else _ART.INK
-	_ART.write(self, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
+	_ART.write(_on, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
 
 
 ## A little steel tag over a track the Metronome remembers.
 func _heard_tag(top: Vector2) -> void:
 	var area := Rect2(top - Vector2(33.0, 11.0) * _u, Vector2(66.0, 22.0) * _u)
-	_FACE.plate(self, area, _BEAT.PLUM, 0.55 * _u)
-	_ART.write(self, "HALF", area.get_center(), int(14.0 * _u), 46.0 * _u, _BEAT.PLUM.darkened(0.45), Color.TRANSPARENT, 0, 0.5, ToonGui.suit_font())
+	_FACE.plate(_on, area, _BEAT.PLUM, 0.55 * _u)
+	_ART.write(_on, "HALF", area.get_center(), int(14.0 * _u), 46.0 * _u, _BEAT.PLUM.darkened(0.45), Color.TRANSPARENT, 0, 0.5, ToonGui.suit_font())
 
 
 ## A thick ink edge, a color face that is lighter at the top, and a shine.
 func _gloss(area: Rect2, bend: float, tint: Color, edge := _ART.INK) -> void:
 	var shade := Color(0.0, 0.0, 0.0, 0.3)
-	_ART.blob(self, Rect2(area.position + Vector2(1.0, 4.0) * _u, area.size), bend, shade, shade)
-	_ART.blob(self, area, bend, edge, edge)
+	_ART.blob(_on, Rect2(area.position + Vector2(1.0, 4.0) * _u, area.size), bend, shade, shade)
+	_ART.blob(_on, area, bend, edge, edge)
 	var face := area.grow(-3.0 * _u)
-	_ART.blob(self, face, bend - 3.0 * _u, tint.lightened(0.35), tint.darkened(0.1))
-	_ART.blob(self, Rect2(face.position + Vector2(face.size.x * 0.1, face.size.y * 0.06), Vector2(face.size.x * 0.8, face.size.y * 0.24)), bend, Color(1.0, 1.0, 1.0, 0.6), Color(1.0, 1.0, 1.0, 0.12))
+	_ART.blob(_on, face, bend - 3.0 * _u, tint.lightened(0.35), tint.darkened(0.1))
+	_ART.blob(_on, Rect2(face.position + Vector2(face.size.x * 0.1, face.size.y * 0.06), Vector2(face.size.x * 0.8, face.size.y * 0.24)), bend, Color(1.0, 1.0, 1.0, 0.6), Color(1.0, 1.0, 1.0, 0.12))
 
 
 func _badge(at: Vector2, words: String, tint: Color) -> void:
-	draw_circle(at, 11.5 * _u, Color.WHITE, true, -1.0, true)
-	draw_circle(at, 10.0 * _u, tint, true, -1.0, true)
-	_ART.write(self, words, at, int(13.0 * _u), 17.0 * _u, Color.WHITE)
+	_on.draw_circle(at, 11.5 * _u, Color.WHITE, true, -1.0, true)
+	_on.draw_circle(at, 10.0 * _u, tint, true, -1.0, true)
+	_ART.write(_on, words, at, int(13.0 * _u), 17.0 * _u, Color.WHITE)
 
 
 func _draw_tab(track: int) -> void:
@@ -526,14 +596,14 @@ func _draw_tab(track: int) -> void:
 	elif track == menu._bonus_track:
 		color = color.lerp(Color(1.0, 0.75, 0.2), 0.5 + 0.5 * sin(_age * 5.0))
 	if shown:
-		_ART.blob(self, area.grow(2.5 * _u), 15.0 * _u, _ART.GOLD.lightened(0.3), _ART.GOLD)
+		_ART.blob(_on, area.grow(2.5 * _u), 15.0 * _u, _ART.GOLD.lightened(0.3), _ART.GOLD)
 	_gloss(area, 14.0 * _u, color if shown else color.darkened(0.12))
 	var hub := area.position + Vector2(22.0 * _u, area.size.y * 0.36)
 	var room := area.size.x - 46.0 * _u
 	var picture := BattleMenu.icon_for(track, _best(track))
-	draw_circle(hub, 16.0 * _u, Color(1.0, 1.0, 1.0, 0.85), true, -1.0, true)
-	draw_texture_rect(picture, Rect2(hub - Vector2.ONE * 14.0 * _u, Vector2.ONE * 28.0 * _u), false)
-	_ART.write(self, ToonLoadout.TRACK_NAMES[track], Vector2(hub.x + 19.0 * _u + room * 0.5, hub.y), int(17.0 * _u), room, Color.WHITE, _ART.INK, int(5.0 * _u))
+	_on.draw_circle(hub, 16.0 * _u, Color(1.0, 1.0, 1.0, 0.85), true, -1.0, true)
+	_on.draw_texture_rect(picture, Rect2(hub - Vector2.ONE * 14.0 * _u, Vector2.ONE * 28.0 * _u), false)
+	_ART.write(_on, ToonLoadout.TRACK_NAMES[track], Vector2(hub.x + 19.0 * _u + room * 0.5, hub.y), int(17.0 * _u), room, Color.WHITE, _ART.INK, int(5.0 * _u))
 	_number(area.position + Vector2(4.0, 5.0) * _u, track)
 	var have := menu._loadout.experience_of(track)
 	var need := maxi(menu._loadout.next_skill(track), 1)
@@ -544,18 +614,18 @@ func _draw_tab(track: int) -> void:
 ## The track's points, with what this trip has earned so far in stripes and on a badge.
 func _draw_points(track: int, tube: Rect2, have: int, need: int, px: float, badge: Vector2) -> void:
 	var more := menu.points_coming(track)
-	_ART.bar(self, tube, float(have - more.x) / need, float(more.x + more.y) / need, Color(0.3, 0.75, 1.0) if more.x + more.y > 0 else _ART.GOLD)
+	_ART.bar(_on, tube, float(have - more.x) / need, float(more.x + more.y) / need, Color(0.3, 0.75, 1.0) if more.x + more.y > 0 else _ART.GOLD)
 	# A finished track stops at its last number.
 	var shown := mini(have + more.y, need) if have >= need else have + more.y
-	_ART.write(self, "%d / %d" % [shown, need], tube.get_center(), int(px * _u), tube.size.x * 0.94, Color.WHITE, _ART.INK, int(4.0 * _u))
+	_ART.write(_on, "%d / %d" % [shown, need], tube.get_center(), int(px * _u), tube.size.x * 0.94, Color.WHITE, _ART.INK, int(4.0 * _u))
 	if more.x + more.y <= 0:
 		return
 	var words := "+%d" % (more.x + more.y)
 	var half := Vector2(maxf(ToonGui.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12.0 * _u)).x * 0.5 + 6.0 * _u, 13.0 * _u), 8.0 * _u)
 	var green := Color(0.25, 0.75, 0.25)
-	_ART.blob(self, Rect2(badge - half, half * 2.0), half.y, green.darkened(0.45), green.darkened(0.45))
-	_ART.blob(self, Rect2(badge - half, half * 2.0).grow(-1.5 * _u), half.y, green.lightened(0.35), green)
-	_ART.write(self, words, badge, int(12.0 * _u), half.x * 2.0, Color.WHITE, green.darkened(0.65), int(4.0 * _u))
+	_ART.blob(_on, Rect2(badge - half, half * 2.0), half.y, green.darkened(0.45), green.darkened(0.45))
+	_ART.blob(_on, Rect2(badge - half, half * 2.0).grow(-1.5 * _u), half.y, green.lightened(0.35), green)
+	_ART.write(_on, words, badge, int(12.0 * _u), half.x * 2.0, Color.WHITE, green.darkened(0.65), int(4.0 * _u))
 
 
 ## The highest gag this Toon has in the track, for its tab.
@@ -569,15 +639,15 @@ func _best(track: int) -> int:
 func _draw_row() -> void:
 	var color: Color = ToonLoadout.TRACK_COLORS[open]
 	var rise := 1.0 - minf(_age / 0.16, 1.0)
-	draw_set_transform(Vector2(0.0, rise * rise * 26.0 * _u))
+	_on.draw_set_transform(Vector2(0.0, rise * rise * 26.0 * _u))
 	var pick := menu._track_picks[open]
 	var tip := pick.position.x + pick.size.x * 0.5
 	var base := _row.end.y - 1.0
-	_ART.card(self, _row, 22.0 * _u, color, 4.0 * _u)
-	draw_colored_polygon(PackedVector2Array([Vector2(tip - 11.0 * _u, base), Vector2(tip + 11.0 * _u, base), Vector2(tip, base + 11.0 * _u)]), color.darkened(0.25))
+	_ART.card(_on, _row, 22.0 * _u, color, 4.0 * _u)
+	_on.draw_colored_polygon(PackedVector2Array([Vector2(tip - 11.0 * _u, base), Vector2(tip + 11.0 * _u, base), Vector2(tip, base + 11.0 * _u)]), color.darkened(0.25))
 	for level: int in _LEVELS:
 		_draw_gag(level, color)
-	draw_set_transform(Vector2.ZERO)
+	_on.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_gag(level: int, color: Color) -> void:
@@ -586,24 +656,24 @@ func _draw_gag(level: int, color: Color) -> void:
 	var hub := area.get_center()
 	var radius := area.size.x * 0.5
 	if not menu._loadout.gag_usable(open, level):
-		draw_circle(hub, radius * 0.86, Color(_ART.INK, 0.2), true, -1.0, true)
-		draw_arc(hub - Vector2(0.0, radius * 0.16), radius * 0.2, PI, TAU, 12, Color(_ART.INK, 0.5), radius * 0.09, true)
+		_on.draw_circle(hub, radius * 0.86, Color(_ART.INK, 0.2), true, -1.0, true)
+		_on.draw_arc(hub - Vector2(0.0, radius * 0.16), radius * 0.2, PI, TAU, 12, Color(_ART.INK, 0.5), radius * 0.09, true)
 		var body := Color(_ART.INK, 0.5)
-		_ART.blob(self, Rect2(hub - Vector2(radius * 0.3, radius * 0.14), Vector2(radius * 0.6, radius * 0.46)), radius * 0.1, body, body)
+		_ART.blob(_on, Rect2(hub - Vector2(radius * 0.3, radius * 0.14), Vector2(radius * 0.6, radius * 0.46)), radius * 0.1, body, body)
 		return
 	var owned := menu._loadout.count_of(open, level)
 	var chosen := menu._draft == Vector2i(open, level)
 	if chosen:
-		draw_circle(hub, radius * (1.1 + 0.05 * sin(_age * 6.0)), _ART.GOLD, true, -1.0, true)
-	draw_circle(hub + Vector2(0.0, radius * 0.1), radius, Color(0.0, 0.0, 0.0, 0.25), true, -1.0, true)
-	draw_circle(hub, radius, _ART.INK, true, -1.0, true)
+		_on.draw_circle(hub, radius * (1.1 + 0.05 * sin(_age * 6.0)), _ART.GOLD, true, -1.0, true)
+	_on.draw_circle(hub + Vector2(0.0, radius * 0.1), radius, Color(0.0, 0.0, 0.0, 0.25), true, -1.0, true)
+	_on.draw_circle(hub, radius, _ART.INK, true, -1.0, true)
 	var face := Color(0.72, 0.72, 0.76) if slot.disabled else color.lerp(Color(0.55, 0.85, 1.0), 0.35)
 	if open == menu._bonus_track and not slot.disabled:
 		face = face.lerp(Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
-	draw_circle(hub, radius * 0.91, face.darkened(0.12), true, -1.0, true)
-	draw_circle(hub - Vector2(0.0, radius * 0.07), radius * 0.82, face.lightened(0.5), true, -1.0, true)
+	_on.draw_circle(hub, radius * 0.91, face.darkened(0.12), true, -1.0, true)
+	_on.draw_circle(hub - Vector2(0.0, radius * 0.07), radius * 0.82, face.lightened(0.5), true, -1.0, true)
 	var half := radius * 0.74
-	draw_texture_rect(BattleMenu.icon_for(open, level), Rect2(hub - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.35) if slot.disabled else Color.WHITE)
+	_on.draw_texture_rect(BattleMenu.icon_for(open, level), Rect2(hub - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.35) if slot.disabled else Color.WHITE)
 	var strong := menu._loadout.is_organic(open, level) or open == menu._bonus_track
 	var tint := Color(0.75, 0.25, 0.25) if owned <= 0 else Color(0.15, 0.6, 0.2) if strong else _ART.INK
 	_badge(hub + Vector2(radius, radius) * 0.68, str(owned), tint)
@@ -611,18 +681,18 @@ func _draw_gag(level: int, color: Color) -> void:
 
 func _draw_note() -> void:
 	var color: Color = ToonLoadout.TRACK_COLORS[menu._hover.x] if menu._hover.x >= 0 else ToonLoadout.TRACK_COLORS[maxi(open, 0)]
-	_ART.card(self, _note, 18.0 * _u, color, 4.0 * _u)
+	_ART.card(_on, _note, 18.0 * _u, color, 4.0 * _u)
 	var pad := 12.0 * _u
 	var x := _note.position.x + pad
 	var y := _note.position.y + 25.0 * _u
 	if menu._detail_icon.visible:
-		_ART.medal(self, Vector2(_note.position.x + 14.0 * _u, _note.position.y + 16.0 * _u), 24.0 * _u, color.lightened(0.4), menu._detail_icon.texture)
+		_ART.medal(_on, Vector2(_note.position.x + 14.0 * _u, _note.position.y + 16.0 * _u), 24.0 * _u, color.lightened(0.4), menu._detail_icon.texture)
 		x += 34.0 * _u
 	var room := _note.end.x - pad - x
 	var amount := menu._detail_amount.text.replace(" / ", "/") if menu._detail_amount.visible else ""
-	_ART.write(self, menu._detail_name.text, Vector2(x, y), int(22.0 * _u), room * 0.74, Color.WHITE, _ART.INK, int(6.0 * _u), 0.0)
+	_ART.write(_on, menu._detail_name.text, Vector2(x, y), int(22.0 * _u), room * 0.74, Color.WHITE, _ART.INK, int(6.0 * _u), 0.0)
 	if amount != "":
-		_ART.write(self, amount, Vector2(_note.end.x - pad, y), int(18.0 * _u), room * 0.24, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+		_ART.write(_on, amount, Vector2(_note.end.x - pad, y), int(18.0 * _u), room * 0.24, _ART.INK, Color.TRANSPARENT, 0, 1.0)
 	if menu._detail_credit.visible:
 		var ink := Color(0.8, 0.15, 0.1) if menu._no_credit else Color(0.1, 0.5, 0.15)
-		_ART.write(self, menu._detail_credit.text, Vector2(_note.get_center().x, _note.end.y - 19.0 * _u), int(15.0 * _u), _note.size.x - pad * 2.0, ink)
+		_ART.write(_on, menu._detail_credit.text, Vector2(_note.get_center().x, _note.end.y - 19.0 * _u), int(15.0 * _u), _note.size.x - pad * 2.0, ink)

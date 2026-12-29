@@ -20,7 +20,14 @@ const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
+## Cogs on a street with nobody on it only move this often, in seconds. They
+## still walk just as far. Every street moving on every frame was a quarter of the work.
+const _QUIET_STEP := 0.1
+
 var _streets: Dictionary = {}
+## How long each quiet street has been waiting for its next move.
+var _late: Dictionary = {}
+var _turn := 0
 var _blocks: Dictionary = {}
 var _plans: Dictionary = {}
 var _pending: Dictionary = {}
@@ -36,6 +43,10 @@ var _save_wait := 2.0
 ## server still for a moment, every time.
 var _save_left: Array = []
 var _save_text: Dictionary = {}
+var _save_blocks := ""
+var _live_text: Dictionary = {}
+## Which piece of the save comes next, after the streets. 0 when none is under way.
+var _save_step := 0
 ## Set while the Reload button is putting the same suits back. The street
 ## that is closing must not park an empty roster over them.
 var _keep_spawns := false
@@ -719,8 +730,19 @@ func _process(delta: float) -> void:
 		_PLATOON.share()
 	_tick_buildings(delta)
 	if not _streets.is_empty():
-		for key in _streets.keys():
-			_advance(_streets[key] as Dictionary, delta)
+		var keys := _streets.keys()
+		# The quiet ones take turns, so they never all move on the same frame.
+		var turns := ceili(keys.size() * delta / _QUIET_STEP)
+		var first := _turn % keys.size()
+		_turn = first + turns
+		for index in keys.size():
+			var key: Variant = keys[index]
+			var late := float(_late.get(key, 0.0)) + delta
+			if posmod(index - first, keys.size()) >= turns and not ToonNet.street_watched("suits:" + String(key)):
+				_late[key] = late
+				continue
+			_late[key] = 0.0
+			_advance(_streets[key] as Dictionary, late)
 			_publish_street(String(key))
 		_dirty = true
 	elif _live_suits() != null:
@@ -730,8 +752,21 @@ func _process(delta: float) -> void:
 		if _streets.has(next):
 			_save_text[next] = JSON.stringify(_pack(_streets[next]))
 		if _save_left.is_empty():
-			_write_state()
-			_save_wait = 2.0
+			_save_step = 1
+		return
+	# What is left is done one piece a frame, so a save is never felt.
+	if _save_step == 1:
+		_save_live()
+		_save_step = 2
+		return
+	if _save_step == 2:
+		_save_blocks = _blocks_text()
+		_save_step = 3
+		return
+	if _save_step == 3:
+		_save_step = 0
+		_write_state()
+		_save_wait = 2.0
 		return
 	if not _dirty:
 		return
@@ -742,13 +777,14 @@ func _process(delta: float) -> void:
 	_save_text.clear()
 	_save_left = _streets.keys()
 	if _save_left.is_empty():
-		_write_state()
-		_save_wait = 2.0
+		_save_step = 1
 
 
 func _exit_tree() -> void:
 	if _remembered and ToonNet.is_authority():
 		_save_text.clear()
+		_live_text.clear()
+		_save_blocks = ""
 		_write_state()
 
 
@@ -844,6 +880,8 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: A
 		return _step_door(cog, take, delta, district, slug)
 	var slot := _slot_on(cog, points, route)
 	var origin := _point_at(points, route[slot])
+	if bool(cog.get("joining", false)):
+		return _step_join(cog, origin, delta)
 	var nxt := (slot + 1) % route.size()
 	var goal := _point_at(points, route[nxt])
 	cog["goal"] = goal
@@ -894,6 +932,28 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: A
 	cog["position"] = pos
 	cog["yaw"] = atan2(-walk.x, -walk.y)
 	cog["walk"] = float(cog.get("walk", 0.0)) + delta * 24.0
+	return true
+
+
+## A Cog that just came out of a building walks from its door over to the lane,
+## the same as in the original. The door can be 40 feet from the lane.
+func _step_join(cog: Dictionary, lane: Vector3, delta: float) -> bool:
+	var pos := _vec_at(cog, "position", lane)
+	var flat := Vector2(pos.x, pos.z)
+	var target := Vector2(lane.x, lane.z)
+	var remaining := flat.distance_to(target)
+	var step := WALK_SPEED * delta
+	cog["walk"] = float(cog.get("walk", 0.0)) + delta * 24.0
+	if remaining <= maxf(step, 0.08):
+		cog["position"] = lane
+		cog["joining"] = false
+		return true
+	var walk := (target - flat) / remaining
+	pos.x += walk.x * step
+	pos.z += walk.y * step
+	pos.y = lerpf(pos.y, lane.y, step / remaining)
+	cog["position"] = pos
+	cog["yaw"] = atan2(-walk.x, -walk.y)
 	return true
 
 
@@ -1129,6 +1189,7 @@ func _step_exit(cog: Dictionary, delta: float) -> bool:
 	if fly < StreetCog.FROM_BUILDING:
 		return true
 	cog["from_building"] = false
+	cog["joining"] = true
 	cog["phase"] = 1
 	cog["fly"] = 0.0
 	cog["position"] = outside
@@ -1772,31 +1833,48 @@ func _write_state() -> void:
 	var streets := {}
 	for key in _streets.keys():
 		streets[String(key)] = _save_text[key] if _save_text.has(key) else JSON.stringify(_pack(_streets[key]))
+	if _live_text.is_empty():
+		_save_live()
+	# Leaving the street already parked this record. Don't replace it
+	# with the empty roster left behind after the suits were moved out.
+	for live_key in _live_text:
+		if not streets.has(live_key):
+			streets[live_key] = _live_text[live_key]
+	_live_text.clear()
 	_save_text.clear()
+	var buildings := _save_blocks if _save_blocks != "" else _blocks_text()
+	_save_blocks = ""
+	if streets.is_empty() and buildings == "{}":
+		return
+	var parts: PackedStringArray = []
+	for key in streets:
+		parts.append(JSON.stringify(key) + ":" + String(streets[key]))
+	_SAFE.write_soon(_STATE_PATH, "{\"streets\":{" + ",".join(parts) + "},\"buildings\":" + buildings + "}")
+
+
+## The street this game is standing on, ready to be written.
+func _save_live() -> void:
+	_live_text.clear()
 	var suits := _live_suits()
-	if suits != null and suits.has_method("capture_record"):
-		var live: Variant = suits.call("capture_record")
-		if live is Dictionary and not (live as Dictionary).is_empty():
-			var record: Dictionary = live
-			var district := int(record.get("district", suits.get("district_id")))
-			var slug := String(record.get("slug", suits.get("street_slug")))
-			var live_key := _key(district, slug)
-			# Leaving the street already parked this record. Don't replace it
-			# with the empty roster left behind after the suits were moved out.
-			if not slug.is_empty() and not streets.has(live_key):
-				streets[live_key] = JSON.stringify(_pack(record))
+	if suits == null or not suits.has_method("capture_record"):
+		return
+	var live: Variant = suits.call("capture_record")
+	if not (live is Dictionary) or (live as Dictionary).is_empty():
+		return
+	var record: Dictionary = live
+	var slug := String(record.get("slug", suits.get("street_slug")))
+	if not slug.is_empty():
+		_live_text[_key(int(record.get("district", suits.get("district_id"))), slug)] = JSON.stringify(_pack(record))
+
+
+func _blocks_text() -> String:
 	var buildings := {}
 	for key in _blocks.keys():
 		var the_name := String(key)
 		if the_name.begins_with("0:"):
 			continue
 		buildings[the_name] = _pack(_blocks[key])
-	if streets.is_empty() and buildings.is_empty():
-		return
-	var parts: PackedStringArray = []
-	for key in streets:
-		parts.append(JSON.stringify(key) + ":" + String(streets[key]))
-	_SAFE.write(_STATE_PATH, "{\"streets\":{" + ",".join(parts) + "},\"buildings\":" + JSON.stringify(buildings) + "}")
+	return JSON.stringify(buildings)
 
 
 func _unpack_street(raw: Dictionary) -> Dictionary:
@@ -1852,12 +1930,13 @@ func _pack(value: Variant) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key in (value as Dictionary).keys():
-			out[str(key)] = _pack((value as Dictionary)[key])
+			var item: Variant = (value as Dictionary)[key]
+			out[str(key)] = item if typeof(item) <= TYPE_STRING else _pack(item)
 		return out
 	if value is Array:
 		var rows: Array = []
 		for item in value as Array:
-			rows.append(_pack(item))
+			rows.append(item if typeof(item) <= TYPE_STRING else _pack(item))
 		return rows
 	return value
 

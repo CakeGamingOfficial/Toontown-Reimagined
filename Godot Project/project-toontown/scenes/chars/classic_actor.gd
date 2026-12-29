@@ -3,6 +3,7 @@ extends Node3D
 ## A baked classic character. The glb is the standing pose, and each clip
 ## file is a TWALK3 bank of posed vertices plus the joints that follow them.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 var model_path := ""
 var clip_prefix := ""
@@ -259,7 +260,7 @@ func _read_bank(path: String) -> Dictionary:
 	var joints: Array = []
 	if not FileAccess.file_exists(path):
 		return {"clips": clips, "joints": joints, "frames": 0}
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		return {"clips": clips, "joints": joints, "frames": 0}
 	var taken: Array[MeshInstance3D] = []

@@ -6,6 +6,7 @@ class_name StreetCog
 ## The lane is one loop: right sidewalk to the end, cross, then the other sidewalk back.
 ## Battles are not started from here.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const WALK_SPEED := 4.8
 const MIN_PATH_POINTS := 40
 const MAX_PATH_POINTS := 300
@@ -217,6 +218,8 @@ var _door_shift := Vector3.ZERO
 var _courtyard_check := -1
 var _building_suit := false
 var _from_building := false
+## True while the Cog walks from the door it came out of over to the lane.
+var _joining := false
 var _return_door := Vector3.ZERO
 var _return_exit := Vector3.ZERO
 var _return_block := -1
@@ -338,6 +341,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	_return_door = _vec(resume, "return_door", Vector3.ZERO)
 	_return_exit = _vec(resume, "return_exit", Vector3.ZERO)
 	_return_block = int(resume.get("return_block", -1))
+	_joining = bool(resume.get("joining", false))
 	if int(resume.get("phase", -1)) == 3:
 		_phase = 3
 		_fly = float(resume.get("fly", 0.0))
@@ -406,6 +410,12 @@ func preload_suit(cog: Dictionary, timing: Dictionary, propeller: Dictionary) ->
 	_landing = _read_bank("res://assets/cogs/anims/%s/landing.walk" % body)
 
 
+## Changes when this Cog turns a corner, lands or leaves. The street is only
+## sent out again when one of these did.
+func step_mark() -> String:
+	return "%s:%s:%s:%s:%s" % [int(get_meta("do_id", 0)), _phase, _path_ready, _slot, _edges_left]
+
+
 func capture() -> Dictionary:
 	var pos := Vector3.ZERO
 	var yaw := 0.0
@@ -428,6 +438,7 @@ func capture() -> Dictionary:
 		"impact": _impact,
 		"pathed": _path_ready,
 		"from_building": _from_building and _phase == 0,
+		"joining": _joining and _phase == 1,
 		"building_suit": _building_suit,
 		"door": [_door.x, _door.y, _door.z],
 		"exit": [_exit.x, _exit.y, _exit.z],
@@ -1143,6 +1154,7 @@ func follow_net(state: Dictionary) -> void:
 	_goal = _vec(state, "goal", _goal)
 	_ground = _vec(state, "ground", _ground)
 	global_position = _vec(state, "position", global_position)
+	_joining = bool(state.get("joining", _joining))
 	_assign_path()
 
 
@@ -1449,6 +1461,7 @@ func _leave_building(delta: float) -> void:
 	if _fly < FROM_BUILDING:
 		return
 	_from_building = false
+	_joining = true
 	_phase = 1
 	_ground = outside
 	global_position = outside
@@ -1528,6 +1541,9 @@ func _roam(delta: float) -> void:
 	# The goal is always the next point on the right-hand loop. A saved goal
 	# from another visit must not pull the suit across the street.
 	_goal = _points[_route[(_slot + 1) % _route.size()]]
+	if _joining:
+		_join_lane(delta)
+		return
 	_snap_to_lane()
 	var flat := Vector2(global_position.x, global_position.z)
 	var target := Vector2(_goal.x, _goal.z)
@@ -1669,6 +1685,27 @@ func _in_sellbot_courtyard() -> bool:
 
 func _lobby_point(point: Vector3) -> bool:
 	return point.y > 8.0 and point.z < -120.0
+
+
+## DistributedSuit walks a Cog from the door it came out of to the lane. The
+## door can be 40 feet away, so dropping it on the lane was a jump.
+func _join_lane(delta: float) -> void:
+	var lane := _points[_route[_slot]]
+	var flat := Vector2(global_position.x, global_position.z)
+	var target := Vector2(lane.x, lane.z)
+	var remaining := flat.distance_to(target)
+	var step := WALK_SPEED * delta
+	if remaining <= maxf(step, 0.08):
+		global_position = lane
+		_joining = false
+		_step_lane()
+	else:
+		var toward := (target - flat) / remaining
+		global_position.x += toward.x * step
+		global_position.z += toward.y * step
+		global_position.y = lerpf(global_position.y, lane.y, step / remaining)
+		_face(toward)
+	_march(delta)
 
 
 ## Drop the suit back onto the segment it is supposed to be walking.
@@ -2674,7 +2711,7 @@ static func _parse_clip(path: String) -> Dictionary:
 	var empty := {"nodes": nodes, "joints": joints, "frames": 0}
 	if not FileAccess.file_exists(path):
 		return empty
-	var bytes := FileAccess.get_file_as_bytes(path)
+	var bytes := _PACKED.bytes_of(path)
 	if bytes.size() < 16 or bytes.slice(0, 6).get_string_from_ascii() != "TWALK3":
 		return empty
 	var at := 8

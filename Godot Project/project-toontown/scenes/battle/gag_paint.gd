@@ -3,6 +3,7 @@ extends RefCounted
 ## The repainted gags in assets/battle/gags. tools/gags makes them. Each keeps the
 ## joints of the model it replaces, so the clips in assets/battle/props still move it.
 
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _GAGS := "res://assets/battle/gags/"
 const _PAINT := preload("res://scenes/battle/gag_paint.gdshader")
 const _GLOW := preload("res://scenes/battle/gag_glow.gdshader")
@@ -20,12 +21,28 @@ static var _paints: Dictionary[String, ShaderMaterial] = {}
 static var _skins: Dictionary[String, Dictionary] = {}
 
 
+## The two big pictures the gags and Cog props are painted from.
+static func ask_pictures() -> void:
+	for kind: String in ["picture", "print"]:
+		if not _paints.has(kind):
+			_AHEAD.ask(_GAGS + ("pictures.png" if kind == "picture" else "cog_pictures.png"))
+
+
+## Reads a gag in the background. False when it has no new model.
+static func ask(gag_name: String) -> bool:
+	var path := _GAGS + gag_name + ".glb"
+	if not ResourceLoader.exists(path):
+		return false
+	_AHEAD.ask(path)
+	return true
+
+
 ## A gag ready to use, or null when it has no new model.
 static func make(gag_name: String) -> Node3D:
 	var path := _GAGS + gag_name + ".glb"
 	if not ResourceLoader.exists(path):
 		return null
-	var packed := load(path) as PackedScene
+	var packed := _AHEAD.take(path) as PackedScene
 	if packed == null:
 		return null
 	var model := packed.instantiate() as Node3D
@@ -61,11 +78,11 @@ static func paint(kind: String) -> ShaderMaterial:
 		"picture":
 			made.shader = _PAINT
 			made.set_shader_parameter("use_picture", 1.0)
-			made.set_shader_parameter("picture", load(_GAGS + "pictures.png"))
+			made.set_shader_parameter("picture", _AHEAD.take(_GAGS + "pictures.png"))
 		"print":
 			made.shader = _PAINT
 			made.set_shader_parameter("use_picture", 1.0)
-			made.set_shader_parameter("picture", load(_GAGS + "cog_pictures.png"))
+			made.set_shader_parameter("picture", _AHEAD.take(_GAGS + "cog_pictures.png"))
 		_:
 			made.shader = _PAINT
 	_paints[kind] = made

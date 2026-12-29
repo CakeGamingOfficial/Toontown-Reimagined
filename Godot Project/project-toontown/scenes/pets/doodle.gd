@@ -5,6 +5,7 @@ extends Node3D
 ## owner published. DNA shows the same pieces Pet.setDNA shows: one head,
 ## ears, nose, and tail, plus the body texture and color.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
 const _PARTS_PATH := "res://assets/pets/doodle_parts.json"
 const _CLIPS_PATH := "res://assets/pets/doodle_clips.bin"
@@ -115,7 +116,7 @@ static func _load_shared() -> void:
 	if not _parts.is_empty():
 		return
 	_parts = JSON.parse_string(FileAccess.get_file_as_string(_PARTS_PATH))["parts"]
-	_clips = FileAccess.get_file_as_bytes(_CLIPS_PATH)
+	_clips = _PACKED.bytes_of(_CLIPS_PATH)
 	_catalog = JSON.parse_string(FileAccess.get_file_as_string(_CATALOG_PATH))
 
 

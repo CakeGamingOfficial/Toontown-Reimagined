@@ -327,6 +327,6 @@ static func _write() -> void:
 			"vault": _vault[index],
 			"vault_tier": _vault_tier[index],
 		})
-	if not _SAFE.write(_PATH, JSON.stringify({"slots": slots})):
+	if not _SAFE.write_soon(_PATH, JSON.stringify({"slots": slots})):
 		return
 	ToonNet.keep_toon()

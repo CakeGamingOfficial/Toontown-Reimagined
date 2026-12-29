@@ -40,8 +40,12 @@ static func set_laff(av_id: int, hp: int, max_hp: int) -> void:
 	if row.is_empty():
 		return
 	var maximum := maxi(max_hp, 1)
+	var current := clampi(hp, 0, maximum)
+	# A battle tells this several times a round. Nothing new means nothing to save.
+	if int(row.get("max_hp", -1)) == maximum and int(row.get("hp", -1)) == current:
+		return
 	row["max_hp"] = maximum
-	row["hp"] = clampi(hp, 0, maximum)
+	row["hp"] = current
 	store(av_id, row)
 
 
@@ -291,4 +295,4 @@ static func _read() -> Dictionary:
 
 
 static func _write(root: Dictionary) -> void:
-	_SAFE.write(_PATH, JSON.stringify(root))
+	_SAFE.write_soon(_PATH, JSON.stringify(root))

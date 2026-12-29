@@ -78,6 +78,14 @@ const _EXPORTED_EXTS: Array[String] = [
 	"ogg", "mp3", "wav", "ttf", "otf", "fnt", "tscn", "scn", "tres", "res", "gd", "gdshader", "gdshaderinc",
 	"json", "txt", "csv", "dat", "dna", "bam", "mf", "md",
 ]
+## These kinds of animation are squeezed to about a fifth of their size, because
+## the game reads them through scenes/boot/packed_file.gd. This is how each kind
+## starts. Anything else goes in as it is.
+const _SQUEEZED: Array[String] = ["TWALK3", "IPROP2", "FISH200"]
+## The doodles' file is read that way too, but has no name at its start.
+const _SQUEEZED_FILES: Array[String] = ["assets/pets/doodle_clips.bin"]
+const _OPENER := "scenes/boot/packed_file.gd"
+const _TEMP := "squeezed"
 ## GitHub refuses a release file this big.
 const _LIMIT := 2147483648
 const _WARN := 1950000000
@@ -87,6 +95,12 @@ var _from := ""
 var _out := ""
 
 
+## The script that squeezes animations and opens them again.
+var _opener: GDScript
+## Squeezed files, as name to the fingerprint of the file before.
+var _before := {}
+var _jobs: Array = []
+var _saved := 0
 var _tell := false
 var _step_at := 0
 var _step_told := 0
@@ -108,6 +122,11 @@ func _init() -> void:
 	_root = ProjectSettings.globalize_path(here).get_base_dir().get_base_dir().replace("\\", "/")
 	if _out == "" or (_from == "" and not check):
 		printerr("This needs --from= and --out=.")
+		quit(1)
+		return
+	_opener = load(_root.path_join(_OPENER)) as GDScript
+	if _opener == null:
+		printerr("Could not read %s." % _OPENER)
 		quit(1)
 		return
 	quit(0 if (_check() if check else _build()) else 1)
@@ -153,6 +172,8 @@ func _build() -> bool:
 	if added == 0:
 		printerr("No animation files were found in %s." % _root)
 		return false
+	if not _squeeze_all(packs):
+		return false
 	var names: Array[String] = []
 	for pack: String in packs:
 		if pack != _MAIN:
@@ -174,6 +195,10 @@ func _build() -> bool:
 		if not _write(pack, packs[pack] as Array, manifest):
 			return false
 	DirAccess.remove_absolute(list)
+	for job: Array in _jobs:
+		DirAccess.remove_absolute(String(job[1]))
+	DirAccess.remove_absolute(_out.path_join(_TEMP))
+	print("  Files that are the same share one copy, which saved %.1f MB." % (float(_saved) / 1000000.0))
 	if manifest.size() != exported.size() + added + 1:
 		printerr("Some files were lost: %d went in, %d came out." % [exported.size() + added + 1, manifest.size()])
 		return false
@@ -181,7 +206,7 @@ func _build() -> bool:
 	if file == null:
 		printerr("Could not write in %s." % _out)
 		return false
-	file.store_string(JSON.stringify({"packs": names, "files": manifest}))
+	file.store_string(JSON.stringify({"packs": names, "files": manifest, "squeezed": _before}))
 	file.close()
 	return true
 
@@ -198,6 +223,7 @@ func _check() -> bool:
 			printerr("Could not open %s." % pack)
 			return false
 	var files := (plan as Dictionary)["files"] as Dictionary
+	var squeezed := (plan as Dictionary)["squeezed"] as Dictionary
 	var found: Array[String] = []
 	_walk("res://", found)
 	if found.size() != files.size():
@@ -209,9 +235,85 @@ func _check() -> bool:
 		if String(files.get(item, "")) != FileAccess.get_md5("res://" + item):
 			printerr("%s did not come out the same." % item)
 			return false
+		if squeezed.has(item) and String(squeezed[item]) != _sum_of(_opener.call("bytes_of", "res://" + item) as PackedByteArray):
+			printerr("%s did not open up the same." % item)
+			return false
 	DirAccess.remove_absolute(at)
 	print("  All %d files are there, each in one place." % found.size())
 	return true
+
+
+## Squeezes the animations into a folder of their own, a few at a time, and
+## points the packs at those.
+func _squeeze_all(packs: Dictionary) -> bool:
+	print("Squeezing the animations ...")
+	var folder := _out.path_join(_TEMP)
+	if DirAccess.make_dir_recursive_absolute(folder) != OK:
+		printerr("Could not make the folder %s." % folder)
+		return false
+	var entries: Array = []
+	for pack: String in packs:
+		for entry: Array in packs[pack]:
+			if _can_squeeze(String(entry[0]), String(entry[1])):
+				_jobs.append([String(entry[1]), folder.path_join(str(_jobs.size())), "", 0, 0])
+				entries.append(entry)
+	if _jobs.is_empty():
+		return true
+	var group := WorkerThreadPool.add_group_task(_squeeze_one, _jobs.size(), maxi(OS.get_processor_count() - 2, 1))
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var was := 0
+	var now := 0
+	for index in _jobs.size():
+		var job: Array = _jobs[index]
+		if String(job[2]) == "":
+			printerr("Could not squeeze %s." % String(job[0]))
+			return false
+		var entry: Array = entries[index]
+		entry[1] = job[1]
+		_before[entry[0]] = job[2]
+		was += int(job[3])
+		now += int(job[4])
+	print("  %d animations went from %.1f MB to %.1f MB." % [_jobs.size(), float(was) / 1000000.0, float(now) / 1000000.0])
+	return true
+
+
+func _can_squeeze(item: String, source: String) -> bool:
+	if _SQUEEZED_FILES.has(item):
+		return true
+	if source.begins_with("res://"):
+		return false
+	var file := FileAccess.open(source, FileAccess.READ)
+	if file == null:
+		return false
+	var start := file.get_buffer(7)
+	for kind in _SQUEEZED:
+		if start.slice(0, kind.length()) == kind.to_ascii_buffer():
+			return true
+	return false
+
+
+## This runs on several threads at once. Each one only touches its own job.
+func _squeeze_one(index: int) -> void:
+	var job: Array = _jobs[index]
+	var bytes := FileAccess.get_file_as_bytes(String(job[0]))
+	if bytes.is_empty():
+		return
+	var small := _opener.call("squeeze", bytes) as PackedByteArray
+	var file := FileAccess.open(String(job[1]), FileAccess.WRITE)
+	if file == null or not file.store_buffer(small):
+		return
+	file.close()
+	job[3] = bytes.size()
+	job[4] = small.size()
+	job[2] = _sum_of(bytes)
+
+
+func _sum_of(bytes: PackedByteArray) -> String:
+	var sum := HashingContext.new()
+	sum.start(HashingContext.HASH_MD5)
+	if not bytes.is_empty():
+		sum.update(bytes)
+	return sum.finish().hex_encode()
 
 
 ## With --progress the release builder app is reading along. It gets a line like
@@ -262,14 +364,25 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 		printerr("Could not start %s." % path)
 		return false
 	var bytes := 0
+	# A file that is the same as one before it only needs its name put in.
+	var first := {}
+	var twins: Array = []
 	for entry: Array in files:
 		var item := String(entry[0])
 		var source := String(entry[1])
 		var sum := FileAccess.get_md5(source)
-		if manifest.has(item) or sum == "" or packer.add_file("res://" + item, source) != OK:
+		if manifest.has(item) or sum == "":
 			printerr("Could not add %s." % item)
 			return false
 		manifest[item] = sum
+		if first.has(sum):
+			twins.append([item, first[sum]])
+			_step(1)
+			continue
+		first[sum] = item
+		if packer.add_file("res://" + item, source) != OK:
+			printerr("Could not add %s." % item)
+			return false
 		if _tell:
 			var opened := FileAccess.open(source, FileAccess.READ)
 			bytes += opened.get_length() if opened != null else 0
@@ -278,6 +391,10 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 		print("@write %d %d %s" % [files.size(), bytes, pack])
 	if packer.flush() != OK:
 		printerr("Could not finish %s." % path)
+		return false
+	packer = null
+	if not twins.is_empty() and not _add_twins(path, twins):
+		printerr("Could not add the shared files to %s." % path)
 		return false
 	var done := FileAccess.open(path, FileAccess.READ)
 	if done == null:
@@ -293,6 +410,43 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 	if size >= _WARN:
 		print("  NOTE: %s is getting close to GitHub's limit of 2147 MB." % pack)
 	return true
+
+
+## A pack ends with a list of names, each with where its file sits in the pack.
+## This adds names that point at a file already there. twins has pairs of the
+## new name and the name of the file it is the same as.
+func _add_twins(path: String, twins: Array) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ_WRITE)
+	if file == null or file.get_buffer(4).get_string_from_ascii() != "GDPC":
+		return false
+	# Newer packs may be laid out differently, so this stops at ones it does not know.
+	var version := file.get_32()
+	if version != 3 and version != 4:
+		printerr("Godot's pack files changed (version %d). _add_twins needs an update." % version)
+		return false
+	file.seek(32)
+	var list_at := file.get_64()
+	file.seek(list_at)
+	var count := file.get_32()
+	var spots := {}
+	for _index in count:
+		var name := file.get_buffer(file.get_32()).get_string_from_utf8()
+		# Where it is, how long it is, its fingerprint and its flags.
+		spots[name] = file.get_buffer(36)
+	if spots.size() != count or file.get_position() != file.get_length():
+		return false
+	for twin: Array in twins:
+		if not spots.has(twin[1]):
+			return false
+		var name := String(twin[0]).to_utf8_buffer()
+		name.resize(ceili(name.size() / 4.0) * 4)
+		file.store_32(name.size())
+		file.store_buffer(name)
+		file.store_buffer(spots[twin[1]] as PackedByteArray)
+		_saved += (spots[twin[1]] as PackedByteArray).decode_u64(8)
+	file.seek(list_at)
+	file.store_32(count + twins.size())
+	return file.get_error() == OK
 
 
 ## Every file under a folder, named from that folder.

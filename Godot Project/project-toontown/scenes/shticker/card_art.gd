@@ -8,17 +8,35 @@ const INK := Color(0.16, 0.12, 0.3)
 const GOLD := Color(1.0, 0.8, 0.15)
 
 
+## Rounded shapes that were drawn before, by size and color. A menu draws hundreds of
+## them, and working out every corner again each time was slow.
+static var _shapes: Dictionary[Array, Array] = {}
+
+
 static func blob(on: CanvasItem, area: Rect2, bend: float, top: Color, bottom: Color) -> void:
 	var by := clampf(bend, 0.5, minf(area.size.x, area.size.y) * 0.49)
-	var hubs: Array[Vector2] = [area.position + Vector2(by, by), Vector2(area.end.x - by, area.position.y + by), area.end - Vector2(by, by), Vector2(area.position.x + by, area.end.y - by)]
+	var key := [area.size, by, top, bottom]
+	var shape: Array = _shapes.get(key, [])
+	if shape.is_empty():
+		shape = _shape(area.size, by, top, bottom)
+		# Shapes that grow or fade are new each time, so the list is emptied now and then.
+		if _shapes.size() > 1500:
+			_shapes.clear()
+		_shapes[key] = shape
+	var points: PackedVector2Array = shape[0]
+	on.draw_polygon(Transform2D(0.0, area.position) * points, shape[1])
+
+
+static func _shape(size: Vector2, by: float, top: Color, bottom: Color) -> Array:
+	var hubs: Array[Vector2] = [Vector2(by, by), Vector2(size.x - by, by), size - Vector2(by, by), Vector2(by, size.y - by)]
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	for corner: int in 4:
 		for step: int in 9:
 			var point := hubs[corner] + Vector2.LEFT.rotated((corner + step / 8.0) * PI * 0.5) * by
 			points.append(point)
-			colors.append(top.lerp(bottom, (point.y - area.position.y) / maxf(area.size.y, 0.01)))
-	on.draw_polygon(points, colors)
+			colors.append(top.lerp(bottom, point.y / maxf(size.y, 0.01)))
+	return [points, colors]
 
 
 ## A card with a drop shadow, a thick edge in its color, and a paper middle.

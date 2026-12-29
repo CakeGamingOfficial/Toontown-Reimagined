@@ -542,7 +542,7 @@ static func _keep(slot: int, counts: Dictionary) -> void:
 		slots.append({})
 	slots[slot] = counts
 	root["slots"] = slots
-	_SAFE.write(_SAVE, JSON.stringify(root))
+	_SAFE.write_soon(_SAVE, JSON.stringify(root))
 
 
 func _init() -> void:

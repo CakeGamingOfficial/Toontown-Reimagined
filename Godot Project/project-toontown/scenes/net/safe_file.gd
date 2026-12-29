@@ -11,9 +11,24 @@ static var _good := {}
 ## When each save last left a .bak. Doing it every time would double the work.
 static var _spared := {}
 const _SPARE_EVERY := 30000
+## Saves that a background job has not put on the disk yet, by path. A read finds
+## the text here first, so nothing in the game can see an old save.
+static var _waiting: Dictionary[String, String] = {}
+static var _busy := false
+static var _closing := false
+static var _job := -1
+## Guards the three above.
+static var _list := Mutex.new()
+## Held while a save is being put on the disk.
+static var _disk := Mutex.new()
 
 
 static func has(path: String) -> bool:
+	_list.lock()
+	var on_the_way := _waiting.has(path)
+	_list.unlock()
+	if on_the_way:
+		return true
 	for copy in _copies(path):
 		if FileAccess.file_exists(copy):
 			return true
@@ -22,6 +37,11 @@ static func has(path: String) -> bool:
 
 ## The save, or the newest copy that is still whole. Empty when there is none.
 static func read(path: String) -> String:
+	_list.lock()
+	var on_the_way: Variant = _waiting.get(path)
+	_list.unlock()
+	if on_the_way is String:
+		return on_the_way
 	for copy in _copies(path):
 		if not FileAccess.file_exists(copy):
 			continue
@@ -35,7 +55,66 @@ static func read(path: String) -> String:
 	return ""
 
 
+## Saves right now and waits for the disk.
 static func write(path: String, text: String) -> bool:
+	_disk.lock()
+	# This is newer than anything still on its way.
+	_list.lock()
+	_waiting.erase(path)
+	_list.unlock()
+	var done := _put(path, text)
+	_disk.unlock()
+	return done
+
+
+## Saves in the background. The disk takes several milliseconds, and a round of a
+## battle saves several things at once, which was a hitch on every gag.
+static func write_soon(path: String, text: String) -> bool:
+	if _closing:
+		return write(path, text)
+	_list.lock()
+	_waiting[path] = text
+	var start := not _busy
+	_busy = true
+	_list.unlock()
+	if start:
+		if _job != -1:
+			WorkerThreadPool.wait_for_task_completion(_job)
+		_job = WorkerThreadPool.add_task(_put_waiting, false, "Saving")
+	return true
+
+
+## The game is closing. Everything on its way is finished here, and any save after
+## this waits for the disk.
+static func finish() -> void:
+	_closing = true
+	if _job != -1:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+
+
+static func _put_waiting() -> void:
+	while true:
+		_disk.lock()
+		_list.lock()
+		if _waiting.is_empty():
+			_busy = false
+			_list.unlock()
+			_disk.unlock()
+			return
+		var path: String = _waiting.keys()[0]
+		var text: String = _waiting[path]
+		_list.unlock()
+		_put(path, text)
+		_list.lock()
+		# A newer save may have come in while this one was written.
+		if String(_waiting.get(path, "")) == text:
+			_waiting.erase(path)
+		_list.unlock()
+		_disk.unlock()
+
+
+static func _put(path: String, text: String) -> bool:
 	var fresh := path + ".new"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null:

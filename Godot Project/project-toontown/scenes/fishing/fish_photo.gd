@@ -4,6 +4,7 @@ extends "res://scenes/gui/sharp_view.gd"
 ## cream card FishPanel puts over the dialog. The glb is already framed the
 ## way makeFishFrame places it, two units in front of the camera.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _CREAM := Color(1.0, 1.0, 0.749, 1.0)
 
 var _root: Node3D
@@ -205,7 +206,7 @@ func _collect(fish: Node3D) -> void:
 
 
 func _read_clip(path: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		return false
 	var magic := file.get_buffer(8)

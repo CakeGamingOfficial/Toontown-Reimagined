@@ -235,6 +235,10 @@ var _maze: Node
 ## The next floor's room, loaded in the background during the battle below it.
 var _next_path := ""
 var _next_scene: PackedScene
+## How close a Toon is when a Cog building starts to get ready for them.
+const _NEAR := 60.0
+var _near_path := ""
+var _near_wait := 0.0
 ## What a mini-boss needs later on, by path. It is let go when the visit is over.
 var _warm: Dictionary = {}
 
@@ -282,6 +286,7 @@ func _process(delta: float) -> void:
 		_leave()
 		_release_riders()
 		_offer(delta)
+		_look_ahead(delta)
 		_mask_remotes({})
 		return
 	_enter(run)
@@ -1411,8 +1416,39 @@ func _load_ahead(run: Dictionary) -> void:
 		_warm_up(_PLACES.of(place))
 	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
 	var path := String(rooms.get(kind, ""))
-	if path == "":
+	if path != "":
+		_fetch(path)
+
+
+## The first room of the closest Cog building starts to load while the Toon is
+## still on the way over. It used to load as they stepped in, which froze the game.
+func _look_ahead(delta: float) -> void:
+	if _near_path != "":
+		_fetch(_near_path)
+	_near_wait -= delta
+	if _near_wait > 0.0:
 		return
+	_near_wait = 0.4
+	var toon := _toon()
+	if toon == null:
+		return
+	var here: Vector3 = toon.call("battle_point")
+	var best := _NEAR
+	for item in _building_rows():
+		if not (item is Dictionary):
+			continue
+		var row: Dictionary = item
+		var elevator := _street_elevator(int(row.get("block", 0)))
+		if elevator == null:
+			continue
+		var dist := elevator.global_position.distance_to(here)
+		var path := String(_own_rooms(row).get("lobby", ""))
+		if dist < best and path != "":
+			best = dist
+			_near_path = path
+
+
+func _fetch(path: String) -> void:
 	if path != _next_path:
 		_next_path = path
 		_next_scene = null

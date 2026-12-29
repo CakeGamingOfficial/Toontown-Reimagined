@@ -182,6 +182,10 @@ func setup(loadout: ToonLoadout, tutorial := false, building := false, credit :=
 	_layout()
 
 
+func is_built() -> bool:
+	return _built and _look == _UI.battle_look()
+
+
 ## The battle screen was changed in the book, so its pieces are made again.
 func _clear() -> void:
 	for child: Node in get_children():

@@ -2619,9 +2619,9 @@ func save() -> void:
 		"tracked": tracked_id,
 	}
 	root["slots"] = slots
-	if not _SAFE.write(_PATH, JSON.stringify(root)):
+	if not _SAFE.write_soon(_PATH, JSON.stringify(root)):
 		return
-	# keep_toon reads this file back, so the write has to be finished first.
+	# keep_toon reads this back. It gets the new text even while the disk is still busy.
 	ToonNet.keep_toon()
 
 

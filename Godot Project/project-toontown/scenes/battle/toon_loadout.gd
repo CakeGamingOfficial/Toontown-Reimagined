@@ -831,7 +831,7 @@ func save() -> void:
 		"organic": organic_levels(),
 	}
 	root["slots"] = slots
-	if not _SAFE.write(_PATH, JSON.stringify(root)):
+	if not _SAFE.write_soon(_PATH, JSON.stringify(root)):
 		return
 	ToonNet.keep_toon()
 
