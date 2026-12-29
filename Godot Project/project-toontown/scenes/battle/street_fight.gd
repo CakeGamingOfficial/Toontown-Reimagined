@@ -17,6 +17,7 @@ const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _LATE := preload("res://scenes/battle/late_cog.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
@@ -543,6 +544,14 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 		return
 	var loadout: ToonLoadout = toon.call("battle_loadout")
 	if loadout == null or loadout.hp <= 0:
+		return
+	# The only Cog is still walking up. Nobody picks a gag before it is here.
+	if _LATE.waiting(fight):
+		if _asking:
+			_menu.cancel()
+		_need_target = false
+		_hud.hide_choose()
+		_menu.tuck()
 		return
 	if _need_target and _ask_seq == seq:
 		_show_targets(fight)
@@ -3005,7 +3014,7 @@ func _lineup_along(fight: Dictionary, delta: float) -> float:
 
 func _seconds(fight: Dictionary, delta: float) -> int:
 	var state := String(fight.get("state", ""))
-	if state != "input" or float(fight.get("adjust", 0.0)) > 0.0:
+	if state != "input" or float(fight.get("adjust", 0.0)) > 0.0 or _LATE.waiting(fight):
 		return -1
 	var key := "%s:%s" % [fight.get("id", 0), fight.get("seq", 0)]
 	var posted := float(fight.get("left", 0.0))

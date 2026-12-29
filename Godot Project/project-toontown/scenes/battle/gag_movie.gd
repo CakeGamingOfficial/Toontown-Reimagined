@@ -6,6 +6,7 @@ extends Node
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
 const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
+const _FAREWELL := preload("res://scenes/battle/boss_farewell.gd")
 const _FINALE := preload("res://scenes/battle/cog_finale.gd")
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
@@ -204,6 +205,8 @@ var _sos_busy := false
 var _sos_dna: Dictionary = {}
 var _aiming := false
 var _aim_time := 0.0
+## A mini-boss that is being defeated films that itself.
+var _farewell: _FAREWELL
 var _aim_open := 3.0
 var _aim_open_name := "group_low"
 var _aim_close_name := "group_low"
@@ -324,6 +327,16 @@ static func _sound_react(level: int) -> float:
 
 
 ## One toon's gag lasts as long as its slowest cog. A group gag can hit one and miss another.
+## How long the Cogs beaten in these beats take to fall apart. A mini-boss makes more of it.
+static func lose_seconds(the_party: Array) -> float:
+	var length := LOSE_SECONDS
+	for item: Variant in the_party:
+		var outfit := String((item as Dictionary).get("farewell", "")) if item is Dictionary else ""
+		if _FAREWELL.has(outfit):
+			length = maxf(length, _FAREWELL.seconds(outfit))
+	return length
+
+
 static func party_seconds(the_party: Array) -> float:
 	var span := 0.0
 	for item: Variant in the_party:
@@ -1186,6 +1199,10 @@ func end_aim() -> void:
 
 func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 	if not _aiming or camera == null:
+		return
+	if _farewell != null and is_instance_valid(_farewell):
+		var last := _farewell.shot()
+		_CAMERA.cut(camera, last[0], last[1], last[2])
 		return
 	var the_name := _aim_close_name if _aim_time >= _aim_open else _aim_open_name
 	var on := _aim_close_on if _aim_time >= _aim_open else _aim_open_on
@@ -5018,14 +5035,19 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	var grounds: Array[float] = []
 	var depts: Array[String] = []
 	var finales: Array[_FINALE] = []
+	var falling: Array[Node3D] = []
+	var star := -1
+	var length := LOSE_SECONDS
 	for mark in marks:
 		var row: Dictionary = mark
 		if int(row.get("hp", 1)) > 0:
 			continue
 		var cog: Variant = row.get("cog")
-		if not (_live(cog) and cog is Node3D):
+		# Several Toons can hit the same Cog at once, and it still only falls apart once.
+		if not (_live(cog) and cog is Node3D) or cog in falling:
 			continue
 		var body := cog as Node3D
+		falling.append(body)
 		var tall := 4.88
 		if body.get("height") != null:
 			tall = float(body.get("height"))
@@ -5034,7 +5056,14 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		depts.append(str(body.get("dept")))
 		var finale := _FINALE.new()
 		add_child(finale)
-		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body))
+		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body), finales.is_empty())
+		var outfit := str(body.get("_outfit"))
+		if star < 0 and _FAREWELL.has(outfit):
+			star = finales.size()
+			length = _FAREWELL.seconds(outfit)
+			_farewell = _FAREWELL.new()
+			add_child(_farewell)
+			_farewell.setup(outfit, body, _GROUND.floor_of(body), _forward(body), tall)
 		finales.append(finale)
 	var toons := _lineup_actors()
 	var duck_len := 0.0
@@ -5044,33 +5073,35 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	var waits: Array[float] = []
 	waits.resize(points.size())
 	var gate := {}
-	await _run(LOSE_SECONDS, still, func(elapsed: float) -> void:
+	await _run(length, still, func(elapsed: float) -> void:
 		var delta := get_process_delta_time()
+		var act := Vector2(elapsed, elapsed) if star < 0 else _farewell.play(elapsed, delta)
+		var alone := star >= 0 and points.size() == 1
 		for mark in marks:
 			var row: Dictionary = mark
 			if int(row.get("hp", 1)) > 0:
 				continue
 			var cog: Variant = row.get("cog")
 			if _live(cog) and cog is Node and (cog as Node).has_method("play_lose"):
-				(cog as Node).call("play_lose", elapsed)
-				# A mini-boss gets a last word in.
-				var last := _SCENES.last_line({"boss": true, "outfit": str((cog as Node).get("_outfit"))})
-				if last != "" and _latch(gate, "last_line"):
-					(cog as Node).set_meta("chat_line", last)
-					(cog as Node).set_meta("chat_until", Time.get_ticks_msec() + 2600)
-					ToonSpeech.cog(last)
+				var bows := star >= 0 and _farewell.is_for(cog as Node)
+				(cog as Node).call("play_lose", act.x if bows else elapsed)
+				if bows:
+					_farewell.place()
+					continue
 		# MovieUtil deathSoundTrack. A soft piece of the spin, then the loud
 		# piece, then the crash at a third of full volume.
-		if elapsed >= 0.8 and _latch(gate, "spin"):
+		var heard := act.y if alone else elapsed
+		if not alone and elapsed >= 0.8 and _latch(gate, "spin"):
 			_death_sfx("Cog_Death.ogg", 0.2, 1.5, 1.2)
-		if elapsed >= 2.0 and _latch(gate, "spin_loud"):
+		if heard >= 2.0 and _latch(gate, "spin_loud"):
 			_death_sfx("Cog_Death.ogg", 0.8, 0.6, 3.0)
-		if elapsed >= 5.0 and _latch(gate, "crash"):
+		if heard >= (5.2 if alone else 5.0) and _latch(gate, "crash"):
 			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
-			_burst_gears(index, points[index], grounds[index], depts[index], elapsed, delta, waits, gate)
-			finales[index].play(elapsed, delta)
-		_duck_line(toons, elapsed, duck_len)
+			var clock := act.y if index == star else elapsed
+			_burst_gears(index, points[index], grounds[index], depts[index], clock, delta, waits, gate)
+			finales[index].play(clock, delta)
+		_duck_line(toons, elapsed if star < 0 else _farewell.duck_time(), duck_len)
 		if _scraps != null:
 			_scraps.tick(delta)
 	)
@@ -5079,6 +5110,9 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			(actor as ToonActor).end_action("duck")
 	for finale: _FINALE in finales:
 		finale.queue_free()
+	if _farewell != null:
+		_farewell.queue_free()
+		_farewell = null
 	if _scraps != null:
 		_scraps.clear()
 

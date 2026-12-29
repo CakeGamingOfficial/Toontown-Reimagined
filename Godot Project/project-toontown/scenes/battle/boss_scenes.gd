@@ -2,7 +2,8 @@ extends RefCounted
 
 ## The cutscenes and the lines of the taskline's mini-bosses, by outfit. The server only
 ## holds the fight still for long enough. Every game plays the scene by itself, off the
-## fight's own clock, so a group sees it together.
+## fight's own clock, so a group sees it together. What a boss says as it is beaten is in
+## boss_farewell.gd.
 ##
 ##   call      what the first of the crew says when the Toons come in
 ##   entrance  how long the boss's scene lasts before it walks to the line
@@ -11,7 +12,6 @@ extends RefCounted
 ##             places are from the middle of the room: X across, Y up, Z toward the way in.
 ##             "boss" as what it looks at follows the boss's face
 ##   attacks   what it says while it attacks
-##   last      what it says when it is beaten
 ##   digs, muddy, ball_in, swings   what the Groundbreaker says about his moves. See groundwork.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
@@ -37,7 +37,6 @@ const SCENES: Dictionary = {
 			"This is a hard hat area!", "You're standing on my new road!", "Time to level with you!", "I'm going to flatten you!",
 			"Coming through! Wide load!", "You Toons are the pits!", "Pave now, plant never!", "I really dig my job!",
 		],
-		"last": "But... my six lanes...",
 		"digs": ["Time to dig in!", "You can't hit what you can't reach!", "I feel right at home down here."],
 		"muddy": ["Mud! In my good suit!", "Who turned on the sprinklers?", "I'm all washed up!"],
 		"ball_in": ["That does it! Bring in the wrecking ball!"],
@@ -64,7 +63,6 @@ const SCENES: Dictionary = {
 			"You're flat! Let me flatten you!", "Quiet on the set!", "That joke is so last measure!", "Take two! And take THIS!",
 			"Time to face the music!", "You Toons are out of tune!", "I'll be brief. Just four counts!", "Don't treble yourself getting up!",
 		],
-		"last": "I... missed... a beat?",
 		"bored": ["I've heard that one. Got anything new?", "I never forget a joke.", "Same joke, half the laughs!"],
 		"speeds": ["Too slow! Let's take it in double time!"],
 		"counts": ["A-one! A-two! A-one, two, three, four!", "And a-five, six, seven, eight!", "Ready? One! Two! Three! Four!"],
@@ -106,10 +104,6 @@ static func attack_line(cog: Dictionary) -> String:
 static func any_line(cog: Dictionary, what: String) -> String:
 	var lines: Array = of(cog).get(what, [])
 	return String(lines.pick_random()) if not lines.is_empty() else ""
-
-
-static func last_line(cog: Dictionary) -> String:
-	return String(of(cog).get("last", ""))
 
 
 ## The line at this moment, or an empty one between lines.
