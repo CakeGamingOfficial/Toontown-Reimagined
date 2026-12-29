@@ -712,6 +712,7 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	if building == null:
 		return null
 	var holder := _holder()
+	var eyes := _take_eyes(building)
 	building.name = ("FieldOffice%d" if office else "CogBuilding%d") % block
 	holder.add_child(building)
 	# setupSuitBuilding copies the sb slot, whose width is the lot (about
@@ -750,6 +751,9 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	# One surface per texture. The elevator alone was a dozen separate draws,
 	# and every taken block on the street paid that cost.
 	preload("res://scenes/playgrounds/street_batch.gd").flatten_prop(building)
+	if eyes != null:
+		building.add_child(eyes)
+		_start_eyes(eyes)
 	# A Field Office is wound inward, and the camera used to go through its front.
 	# Toons still have to, because that is the way into the elevator.
 	for found: Node in building.find_children("LandmarkSolid", "StaticBody3D", true, false):
@@ -1898,6 +1902,40 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 		wide *= 8.0 / 20.0
 	label.scale = Vector3(glyph * wide, glyph / z_scale, glyph)
 	the_sign.add_child(label)
+
+
+## The pupils and lids of an ordinary Cog building, on a node of their own. They move, so they
+## must stay out of the one flat mesh that the rest of the building becomes. Null when it has none.
+func _take_eyes(building: Node3D) -> Node3D:
+	var parts: Array[Node] = []
+	if building.get_node_or_null("BlinkLid_L") == null:
+		return null
+	for child: Node in building.get_children():
+		if child is AnimationPlayer or String(child.name).contains("BlinkLid") or String(child.name).contains("Pupil"):
+			parts.append(child)
+	var eyes := Node3D.new()
+	eyes.name = "Eyes"
+	# The model's own parts stand with Z up here, but the eyes were made with Y up.
+	eyes.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+	for part: Node in parts:
+		building.remove_child(part)
+		part.owner = null
+		eyes.add_child(part)
+	return eyes
+
+
+## Blinks and looks around for as long as the building stands, each one at its own moment.
+func _start_eyes(eyes: Node3D) -> void:
+	for part: Node in eyes.get_children():
+		var card := part as MeshInstance3D
+		if card != null:
+			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for found: Node in eyes.find_children("*", "AnimationPlayer", false, false):
+		var player := found as AnimationPlayer
+		var clip := String(player.get_animation_list()[0])
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		player.play(clip)
+		player.seek(randf() * player.get_animation(clip).length, true)
 
 
 func _drop_import_spin(root: Node3D) -> void:
