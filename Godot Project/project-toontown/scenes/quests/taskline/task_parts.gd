@@ -388,8 +388,17 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 
 
 ## Whether a Cog building has a department this part wants. A shared one has several.
+## mixed is the fewest departments that may share it, so 2 is any multi-department
+## building. together is for one that has every department in dept, not just one of them.
 static func building_ok(part: Dictionary, depts: String) -> bool:
+	if depts.length() < int(part.get("mixed", 0)):
+		return false
 	var wanted := String(part.get("dept", ""))
+	if bool(part.get("together", false)):
+		for letter in wanted:
+			if not depts.contains(letter):
+				return false
+		return true
 	for letter in wanted:
 		if depts.contains(letter):
 			return true

@@ -451,6 +451,9 @@ func _want_building() -> void:
 		if there.is_empty():
 			if _point_elsewhere(part) or _suits == null or _ask_again > 0.0:
 				return
+			# The streets make the shared ones. Asking here only brings one department.
+			if int(part.get("mixed", 0)) > 1:
+				continue
 			_asked_building = true
 			_ask_again = 20.0
 			ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(part.get("dept", "")), "floors": int(part.get("floors", 1))})

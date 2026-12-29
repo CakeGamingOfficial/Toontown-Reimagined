@@ -347,7 +347,13 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 			tasks.note_events([{"kind": "boss", "boss": "somebody else", "place": place}])
 			tasks.note_events([{"kind": "boss", "boss": part["boss"], "place": place}])
 		"building":
-			tasks.note_building(String(part.get("dept", "")).left(1), int(part.get("floors", 1)), place)
+			var depts := String(part.get("dept", ""))
+			if not bool(part.get("together", false)):
+				depts = depts.left(1)
+			for letter in "smlcp":
+				if depts.length() < int(part.get("mixed", 0)) and not depts.contains(letter):
+					depts += letter
+			tasks.note_building(depts, int(part.get("floors", 1)), place)
 		"gags":
 			var asked := tasks.for_npc(int(part["npc"]))
 			if not asked.has("bring") or int(asked["bring"]["many"]) != int(part["bring"]):
@@ -673,6 +679,16 @@ func _count() -> void:
 	_same("one gag track", _run({"parts": [{"kind": "win", "single": true}]}, [{"kind": "win", "used": [4, 5]}, {"kind": "win", "used": [4]}]), [0, 1])
 	_same("with a Protobot", _run({"parts": [{"kind": "win", "depts": 2, "with": "p"}]}, [{"kind": "win", "depts": 2, "from": ["s", "m"]}, {"kind": "win", "depts": 1, "from": ["p"]}, {"kind": "win", "depts": 2, "from": ["p", "m"]}]), [0, 0, 1])
 	_same("tall buildings", _run({"parts": [{"kind": "building", "floors": 2}]}, [{"kind": "building", "floors": 1}, {"kind": "building", "floors": 2}]), [0, 1])
+	var towers: Array = []
+	for depts: String in ["s", "lm", "ms", "clms", "pclms"]:
+		towers.append({"kind": "building", "dept": depts, "floors": 3})
+	var tower := {"kind": "building", "goal": 9}
+	_same("any building", _run({"parts": [tower]}, towers), [1, 2, 3, 4, 5])
+	_same("multi-department buildings", _run({"parts": [tower.merged({"mixed": 2})]}, towers), [0, 1, 2, 3, 4])
+	_same("shared with Sellbots", _run({"parts": [tower.merged({"mixed": 2, "dept": "s"})]}, towers), [0, 0, 1, 2, 3])
+	_same("Sellbots and Cashbots together", _run({"parts": [tower.merged({"dept": "sm", "together": true})]}, towers), [0, 0, 1, 2, 3])
+	_same("four departments", _run({"parts": [tower.merged({"mixed": 4})]}, towers), [0, 0, 0, 1, 2])
+	_same("a tall shared one", _run({"parts": [tower.merged({"mixed": 2, "floors": 4})]}, towers), [0, 0, 0, 0, 0])
 	_same("shares", _shares(5300), [5.0, 5.0, 5.0, 80.0, 5.0])
 	_same("shares on Elm Street", _shares(5100), [10.0, 10.0, 20.0, 20.0, 40.0])
 	_same("shares on Silly Street", _odds.share(2100, "p"), 5.0)

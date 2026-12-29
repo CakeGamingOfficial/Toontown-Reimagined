@@ -120,7 +120,7 @@ const _TASK_TEXT: PackedStringArray = [
 ]
 const _TASK_NUMBER: PackedStringArray = [
 	"goal", "hood", "zone", "npc", "from", "reward", "chance", "level",
-	"floors", "tier", "newbie", "laff",
+	"floors", "mixed", "tier", "newbie", "laff",
 ]
 const _TASK_CHECK: PackedStringArray = ["show_count", "start", "same"]
 ## Fields that stay on screen for every objective. The rest appear only
@@ -135,7 +135,7 @@ const _KIND_EXTRA := {
 	"cog": ["cog", "dept", "level"],
 	"skelecog": ["dept", "level"],
 	"recover": ["holder_type", "holder_name", "chance"],
-	"building": ["track", "floors"],
+	"building": ["track", "floors", "mixed"],
 	"gag": ["gag_track", "gag_level"],
 	"track": ["tracks"],
 	"rescue": ["newbie"],
@@ -223,6 +223,7 @@ const _TIPS := {
 	"chance": "The percent chance that one defeat or catch recovers the item.",
 	"level": "The minimum cog level that counts. 0 means any level.",
 	"floors": "How many floors a cog building must have.",
+	"mixed": "The fewest departments that must share the building. 2 is any multi-department building, and 4 is one with four. 0 lets any building count.",
 	"tier": "Which task tier is allowed to offer this task.",
 	"newbie": "The laff a helped toon must be at or under. 0 uses the usual limit for that place.",
 	"laff": "Laff points given when the task is turned in.",
@@ -262,6 +263,7 @@ const _LABELS := {
 	"chance": "Chance to find it",
 	"level": "Minimum cog level",
 	"floors": "Building floors",
+	"mixed": "Departments sharing it",
 	"tier": "Task tier",
 	"newbie": "Helped toon's laff",
 	"laff": "Laff reward",
@@ -1452,13 +1454,14 @@ func _build_task_form() -> void:
 	_track_pick = _task_choice("track")
 	_track_pick.add_item("Any building")
 	_track_pick.set_item_metadata(0, "any")
-	for index in range(1, 5):
-		# Protobots have no buildings.
+	for index in range(1, _DEPT_CODES.size()):
 		_track_pick.add_item(_DEPT_NAMES[index])
 		_track_pick.set_item_metadata(_track_pick.item_count - 1, _DEPT_CODES[index])
 	_track_pick.item_selected.connect(_on_track_picked)
 	_add_task_edit("floors")
 	(_task_lines["floors"] as LineEdit).placeholder_text = "1"
+	_add_task_edit("mixed")
+	(_task_lines["mixed"] as LineEdit).placeholder_text = "0 is any building"
 	_gag_track_pick = _task_choice("gag_track")
 	for track in ToonLoadout.TRACK_COUNT:
 		_gag_track_pick.add_item(ToonLoadout.TRACK_NAMES[track])
@@ -1514,7 +1517,7 @@ func _add_task_edit(field: String) -> void:
 	var edit := _task_line(field)
 	if _TASK_NUMBER.has(field):
 		edit.text_changed.connect(_on_task_number.bind(field))
-		if field in ["goal", "level", "chance", "floors", "laff", "tier", "newbie"]:
+		if field in ["goal", "level", "chance", "floors", "mixed", "laff", "tier", "newbie"]:
 			_add_knobs(edit, 5 if field == "chance" else 1, 0, 100 if field == "chance" else 100000)
 	else:
 		edit.text_changed.connect(_on_task_text.bind(field))
