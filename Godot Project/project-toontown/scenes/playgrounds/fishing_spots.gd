@@ -85,6 +85,8 @@ static func place(host: Node) -> void:
 	_prepare()
 	var holder := Node3D.new()
 	holder.name = "FishingSpots"
+	# A street is made solid after this. Toons walk and swim right through the fish.
+	holder.set_meta("no_solid", true)
 	pond.add_child(holder)
 	var center: Vector3 = info["center"]
 	var radius := float(info["radius"])

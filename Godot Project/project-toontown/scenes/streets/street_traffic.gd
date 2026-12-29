@@ -310,13 +310,14 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 			"target": target,
 			"cogdo_target": cogdo_target,
 			"blocks": blocks,
-			"tracks": data.get("tracks", []),
+			"tracks": StreetSuits.shares_of(slug, data.get("tracks", [])),
 			"levels": data.get("levels", []),
 		}
 	else:
 		var saved: Dictionary = _plans[key]
 		saved["target"] = target
 		saved["cogdo_target"] = cogdo_target
+		saved["tracks"] = StreetSuits.shares_of(slug, data.get("tracks", []))
 		if (saved.get("blocks", []) as Array).is_empty():
 			saved["blocks"] = blocks
 		saved["blocks"] = _PLACES.free_blocks(slug, saved["blocks"])
@@ -375,8 +376,6 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 		picked["track"] = forced
 	elif not _HOLIDAYS.is_county(district):
 		_maybe_field_office(district, slug, picked)
-	if forced == "":
-		_maybe_protobots(slug, picked)
 	pending.append(int(picked.get("block", 0)))
 	_pending[key] = pending
 	return picked
@@ -490,8 +489,6 @@ func _fill_cog_district(district: int, slug: String) -> void:
 		var forced := _HOLIDAYS.building_track(district)
 		if forced != "":
 			picked["track"] = forced
-		else:
-			_maybe_protobots(slug, picked)
 		used[int(picked.get("block", 0))] = true
 		rows.append(_cog_building_row(picked, "suit"))
 		added = true
@@ -517,8 +514,6 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 		picked["track"] = forced
 	elif not _HOLIDAYS.is_county(district):
 		_maybe_field_office(district, slug, picked)
-	if forced == "":
-		_maybe_protobots(slug, picked)
 	var rows: Array = building_rows(district, slug).duplicate()
 	var row := _cog_building_row(picked, "becoming")
 	row["since"] = int(Time.get_unix_time_from_system() * 1000.0)
@@ -572,15 +567,6 @@ func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> voi
 	picked["cogdo"] = true
 	picked["track"] = "s"
 	picked["floors"] = 2
-
-
-## A shop goes to the Protobots as often as the street's share says. Field offices
-## stay with the Sellbots.
-func _maybe_protobots(slug: String, picked: Dictionary) -> void:
-	if bool(picked.get("cogdo", false)):
-		return
-	if randf() * 100.0 < StreetSuits.proto_chance(slug, String(picked.get("track", ""))):
-		picked["track"] = "p"
 
 
 func _cog_building_row(plan: Dictionary, state: String) -> Dictionary:
@@ -1504,14 +1490,13 @@ func _pick(record: Dictionary) -> Dictionary:
 	if high < low:
 		high = low
 	var cog_type := randi_range(low, high)
-	var dept := _pick_dept(record.get("tracks", []))
+	var dept := StreetSuits.pick_dept(record.get("tracks", []))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
 		return {}
 	var source: Dictionary = catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	cog = StreetSuits.roll_proto(cog, String(record.get("slug", "")), catalog)
 	return StreetSuits.invade(cog, int(record.get("district", 1)), catalog)
 
 
@@ -1534,16 +1519,6 @@ func _pick_planned(record: Dictionary, plan: Dictionary) -> Dictionary:
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
 	return StreetSuits.invade(cog, int(record.get("district", 1)), catalog)
-
-
-func _pick_dept(tracks: Array) -> int:
-	var roll := randi_range(0, 99)
-	var count := 0
-	for index in tracks.size():
-		count += int(tracks[index])
-		if roll < count:
-			return index
-	return 0
 
 
 func _key(district: int, slug: String) -> String:
@@ -1790,7 +1765,13 @@ func _load_state() -> void:
 		for key in (streets as Dictionary).keys():
 			var raw: Variant = (streets as Dictionary)[key]
 			if raw is Dictionary:
-				_streets[String(key)] = _unpack_street(raw)
+				var record := _unpack_street(raw)
+				# A save from before the shares changed still has the old ones.
+				var slug := String(record.get("slug", String(key).get_slice(":", 1)))
+				if StreetSuits.SHARES.has(slug):
+					var tuned := CogRules.spawn_for(int(StreetSuits.ZONE_SLUG.find_key(slug)))
+					record["tracks"] = tuned.get("tracks", StreetSuits.shares_of(slug, []))
+				_streets[String(key)] = record
 		_number_cogs()
 	var buildings: Variant = root.get("buildings", {})
 	if buildings is Dictionary:

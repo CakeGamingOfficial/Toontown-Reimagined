@@ -63,35 +63,38 @@ const HQ_DEPT := {
 	13200: 1,
 	14000: 4,
 }
-## How many of every hundred Cogs that fly in are Protobots, and how many of every
-## hundred shops taken over become Protobot buildings. Streets not listed, such as
-## the Cog HQs, get none. Cogs that walk out of a building are its own department.
-const PROTO_SHARE := {
-	"silly_street": 5,
-	"loopy_lane": 5,
-	"punchline_place": 5,
-	"barnacle_boulevard": 10,
-	"seaweed_street": 10,
-	"lighthouse_lane": 10,
-	"driftwood_drive": 10,
-	"oak_street": 20,
-	"elm_street": 20,
-	"maple_street": 20,
-	"baritone_boulevard": 25,
-	"alto_avenue": 25,
-	"tenor_terrace": 25,
-	"sleet_street": 20,
-	"walrus_way": 20,
-	"polar_place": 20,
-	"pajama_place": 25,
-	"lullaby_lane": 25,
-	"sleep_street": 25,
-	"barnyard_boulevard": 40,
-	"haywire_highway": 40,
-	"pitchfork_place": 40,
-	"hickory_hollow": 10,
-	"smore_street": 10,
-	"pancake_pass": 10,
+## Out of every hundred Cogs that fly in, how many are Bossbots, Lawbots, Cashbots, Sellbots and
+## Protobots. Shops are taken over by the same shares, and the map cards and ToonTasks read them
+## here too. Each row adds up to 100, and every department has at least 5 on every street. A street
+## that leads to a Cog HQ has 80 of that HQ's department. These replace the tracks in the street
+## files, which are still used for places not listed here, such as the Cog HQs. Cogs that walk out
+## of a building are its own department.
+const SHARES := {
+	"silly_street": [23.75, 23.75, 23.75, 23.75, 5],
+	"loopy_lane": [5, 80, 5, 5, 5],
+	"punchline_place": [5, 5, 42.5, 42.5, 5],
+	"barnacle_boulevard": [80, 5, 5, 5, 5],
+	"seaweed_street": [5, 5, 65, 20, 5],
+	"lighthouse_lane": [10, 50, 5, 30, 5],
+	"driftwood_drive": [23.75, 23.75, 23.75, 23.75, 5],
+	"hickory_hollow": [5, 40, 40, 10, 5],
+	"smore_street": [5, 20, 20, 50, 5],
+	"pancake_pass": [80, 5, 5, 5, 5],
+	"oak_street": [5, 5, 5, 80, 5],
+	"elm_street": [10, 10, 20, 20, 40],
+	"maple_street": [20, 45, 15, 5, 15],
+	"baritone_boulevard": [5, 5, 65, 10, 15],
+	"alto_avenue": [5, 5, 5, 45, 40],
+	"tenor_terrace": [35, 35, 5, 5, 20],
+	"sleet_street": [10, 5, 35, 35, 15],
+	"walrus_way": [50, 5, 5, 5, 35],
+	"polar_place": [5, 80, 5, 5, 5],
+	"pajama_place": [5, 5, 80, 5, 5],
+	"lullaby_lane": [30, 30, 5, 5, 30],
+	"sleep_street": [10, 10, 5, 40, 35],
+	"barnyard_boulevard": [20, 20, 20, 20, 20],
+	"haywire_highway": [15, 15, 15, 15, 40],
+	"pitchfork_place": [5, 5, 5, 5, 80],
 }
 ## The street each map card belongs to.
 const ZONE_SLUG := {
@@ -443,7 +446,7 @@ func _load_street() -> bool:
 	var span: Vector2i = HOOD.get(_zone, Vector2i(_count, _count))
 	_street_min = span.x
 	_street_max = maxi(span.y, span.x)
-	_tracks = data.get("tracks", [])
+	_tracks = shares_of(street_slug, data.get("tracks", []))
 	_levels = data.get("levels", [])
 	CogRules.note_shared(ToonNet.latest("dev:rules"))
 	var tuned := CogRules.spawn_for(_zone)
@@ -1500,69 +1503,26 @@ func _count_building_suits() -> int:
 	return count
 
 
-## How much of a street's share comes only out of its most common department, so the Cogs that
-## are hard to find there stay as easy to find as they were. The rest comes out of all four.
-const PROTO_FROM_MOST := {"oak_street": 10, "elm_street": 10, "maple_street": 10, "baritone_boulevard": 10}
-static var _shares: Dictionary = {}
+## The shares a street picks its Cogs by, or the ones in its own file when it is not listed.
+static func shares_of(slug: String, tracks: Array) -> Array:
+	return (SHARES[slug] as Array).duplicate() if SHARES.has(slug) else tracks
 
 
-## Out of every hundred Cogs on a street, how many are Bossbots, Lawbots, Cashbots and Sellbots
-## once the Protobots have taken theirs.
-static func dept_shares(slug: String) -> Array[float]:
-	if _shares.has(slug):
-		return _shares[slug]
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(STREETS.get(slug, "")))) if STREETS.has(slug) else null
-	var tracks: Array = (parsed as Dictionary).get("tracks", []) if parsed is Dictionary else []
-	var found: Array[float] = after_protos(tracks, slug)
-	_shares[slug] = found
-	return found
-
-
-static func after_protos(tracks: Array, slug: String) -> Array[float]:
-	var found: Array[float] = []
-	var whole := 0.0
-	for part: Variant in tracks:
-		whole += float(part)
-	var extra := float(PROTO_FROM_MOST.get(slug, 0))
-	var even := float(PROTO_SHARE.get(slug, 0)) - extra
-	for part: Variant in tracks:
-		found.append(float(part) / maxf(whole, 1.0) * (100.0 - even))
-	if extra > 0.0 and not found.is_empty():
-		var most := found.find(found.max())
-		found[most] = maxf(found[most] - extra, 0.0)
-	return found
-
-
-## The chance that a Cog, or a Cog building, picked for this department turns out a Protobot one.
-static func proto_chance(slug: String, dept: String) -> float:
-	var even := float(PROTO_SHARE.get(slug, 0)) - float(PROTO_FROM_MOST.get(slug, 0))
-	var shares := dept_shares(slug)
-	var at := DEPTS.find(dept)
-	if at < 0 or at >= shares.size() or shares[at] < shares.max() or even >= 100.0:
-		return even
-	# What is left of it now, out of what the even part alone would leave.
-	var before := shares[at] + float(PROTO_FROM_MOST.get(slug, 0))
-	return 100.0 - (100.0 - even) * shares[at] / maxf(before, 0.001)
-
-
-## Trades a freshly picked Cog for the Protobot of the same rank and level, as
-## often as the street's share says.
-static func roll_proto(cog: Dictionary, slug: String, catalog: Array) -> Dictionary:
-	if cog.is_empty() or randf() * 100.0 >= proto_chance(slug, String(cog.get("dept", ""))):
-		return cog
-	for item in catalog:
-		if not (item is Dictionary):
-			continue
-		var row: Dictionary = item
-		if String(row.get("dept", "")) == "p" and int(row.get("type", 0)) == int(cog.get("type", 0)):
-			var proto := row.duplicate() as Dictionary
-			proto["level"] = int(cog.get("level", 1))
-			return proto
-	return cog
+## A department's row in the Cog list, picked by the shares.
+static func pick_dept(shares: Array) -> int:
+	var total := 0.0
+	for share: Variant in shares:
+		total += float(share)
+	var roll := randf() * total
+	for index in shares.size():
+		roll -= float(shares[index])
+		if roll < 0.0:
+			return index
+	return 0
 
 
 ## A department's row in the Cog list, eight Cogs to a row. Protobots come after
-## the four in DEPTS, which stays at four because the street shares are by DEPTS.
+## the four in DEPTS, which stays at four because many places only want those four.
 static func dept_row(track: String) -> int:
 	if track == "p":
 		return DEPTS.size()
@@ -2066,7 +2026,7 @@ func _pick_cog() -> Dictionary:
 	var source: Dictionary = _catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	return _apply_invasion(roll_proto(cog, street_slug, _catalog))
+	return _apply_invasion(cog)
 
 
 func _pick_planned(plan: Dictionary) -> Dictionary:
@@ -2176,11 +2136,4 @@ func _cog_by_code(code: String) -> Dictionary:
 func _pick_dept() -> int:
 	if HQ_DEPT.has(_zone):
 		return int(HQ_DEPT[_zone])
-	# SuitBattleGlobals.pickFromFreqList rolls 0..99 against weights that sum to 100.
-	var roll := randi_range(0, 99)
-	var count := 0
-	for index in _tracks.size():
-		count += int(_tracks[index])
-		if roll < count:
-			return index
-	return 0
+	return pick_dept(_tracks)

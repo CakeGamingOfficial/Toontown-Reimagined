@@ -3346,11 +3346,11 @@ func _fill_spawn_form(zone: int) -> void:
 		if item is Dictionary and int((item as Dictionary).get("zone", -1)) == zone:
 			var place: Dictionary = item
 			var tracks: Array = place.get("tracks", [])
-			_set_line("bossbot", str(int(tracks[0])) if tracks.size() > 0 else "0")
-			_set_line("lawbot", str(int(tracks[1])) if tracks.size() > 1 else "0")
-			_set_line("cashbot", str(int(tracks[2])) if tracks.size() > 2 else "0")
-			_set_line("sellbot", str(int(tracks[3])) if tracks.size() > 3 else "0")
-			_set_line("protobot", str(int(tracks[4])) if tracks.size() > 4 else "0")
+			_set_line("bossbot", str(tracks[0]).trim_suffix(".0") if tracks.size() > 0 else "0")
+			_set_line("lawbot", str(tracks[1]).trim_suffix(".0") if tracks.size() > 1 else "0")
+			_set_line("cashbot", str(tracks[2]).trim_suffix(".0") if tracks.size() > 2 else "0")
+			_set_line("sellbot", str(tracks[3]).trim_suffix(".0") if tracks.size() > 3 else "0")
+			_set_line("protobot", str(tracks[4]).trim_suffix(".0") if tracks.size() > 4 else "0")
 			_set_line("levels", _joined(place.get("levels", [])))
 			_set_line("min", str(int(place.get("min", 0))))
 			_set_line("max", str(int(place.get("max", 0))))
@@ -3455,12 +3455,12 @@ func _save_spawn() -> void:
 	if _spawn_zone < 0:
 		_say("Pick a street or Cog HQ.")
 		return
-	var tracks: Array = [int(_line("bossbot")), int(_line("lawbot")), int(_line("cashbot")), int(_line("sellbot"))]
-	if int(_line("protobot")) > 0:
-		tracks.append(int(_line("protobot")))
-	var total := 0
-	for chance in tracks:
-		total += int(chance)
+	var tracks: Array = [float(_line("bossbot")), float(_line("lawbot")), float(_line("cashbot")), float(_line("sellbot"))]
+	if float(_line("protobot")) > 0.0:
+		tracks.append(float(_line("protobot")))
+	var total := 0.0
+	for chance: float in tracks:
+		total += chance
 	CogRules.store_spawn(_spawn_zone, {
 		"tracks": tracks,
 		"levels": _ints(_line("levels")),
@@ -3470,8 +3470,8 @@ func _save_spawn() -> void:
 	ToonNet.share_dev("rules", CogRules.bundle())
 	_fill_places()
 	var note := "Saved spawn rules for zone %d. They apply the next time that place loads." % _spawn_zone
-	if total != 100:
-		note += " The chances add up to %d, not 100. Make 100 evens them out." % total
+	if not is_equal_approx(total, 100.0):
+		note += " The chances add up to %.2f, not 100. Make 100 evens them out." % total
 	_keep_clean()
 	_say(note)
 

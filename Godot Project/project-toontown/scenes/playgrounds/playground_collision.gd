@@ -177,6 +177,9 @@ func _collide_mesh(mesh: MeshInstance3D) -> void:
 	var cutout := false
 	if material is BaseMaterial3D:
 		cutout = (material as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+	elif material != null and material.has_meta("see_through"):
+		# A street's water already has its new look by now. Toons swim in it.
+		cutout = true
 	# Party gates are masked cards. The tunnel, stairs, and signs still need to stop a toon.
 	# Lawbot floors are translucent so the reflection shows through. They are still the floor.
 	# The estate fence is an alpha card. The original collision_fence is a
