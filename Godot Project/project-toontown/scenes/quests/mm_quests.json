@@ -4528,6 +4528,96 @@
    "where": "Lousy Lyrics\nBaritone Boulevard",
    "zone": 4730,
    "live": true
+  },
+  "4115": {
+   "name": "Barbara Seville",
+   "where": "Shave and a Haircut for a Song\nAlto Avenue",
+   "zone": 4614,
+   "live": true
+  },
+  "4116": {
+   "name": "Piccolo",
+   "where": "Piccolo's Pizza\nAlto Avenue",
+   "zone": 4615,
+   "live": true
+  },
+  "4119": {
+   "name": "Moe Zart",
+   "where": "More Scores\nAlto Avenue",
+   "zone": 4619,
+   "live": true
+  },
+  "4134": {
+   "name": "Disco Dave",
+   "where": "Club 88\nAlto Avenue",
+   "zone": 4645,
+   "live": true
+  },
+  "4138": {
+   "name": "Cliff Cleff",
+   "where": "The Treble Chef's Cooking School\nAlto Avenue",
+   "zone": 4655,
+   "live": true
+  },
+  "4209": {
+   "name": "Corny Canter",
+   "where": "The Schmaltzy Waltz School of Dance\nBaritone Boulevard",
+   "zone": 4701,
+   "live": true
+  },
+  "4212": {
+   "name": "Detective Dirge",
+   "where": "Zither Here Nor There\nBaritone Boulevard",
+   "zone": 4705,
+   "live": true
+  },
+  "4213": {
+   "name": "Fran Foley",
+   "where": "Doppler's Sound Effects Studio\nBaritone Boulevard",
+   "zone": 4707,
+   "live": true
+  },
+  "4233": {
+   "name": "Charlie Carp",
+   "where": "Harp Tarps\nBaritone Boulevard",
+   "zone": 4737,
+   "live": true
+  },
+  "4312": {
+   "name": "Moe Saj",
+   "where": "Relax the Bach\nTenor Terrace",
+   "zone": 4807,
+   "live": true
+  },
+  "4315": {
+   "name": "Karen Clockwork",
+   "where": "Common Time Watches\nTenor Terrace",
+   "zone": 4827,
+   "live": true
+  },
+  "4319": {
+   "name": "Rinky Dink",
+   "where": "Kazoology School of Music\nTenor Terrace",
+   "zone": 4838,
+   "live": true
+  },
+  "4320": {
+   "name": "Cammy Coda",
+   "where": "Coda Pop Musical Beverages\nTenor Terrace",
+   "zone": 4840,
+   "live": true
+  },
+  "4321": {
+   "name": "Luke Lute",
+   "where": "Lyre, Lyre, Pants on Fire!\nTenor Terrace",
+   "zone": 4841,
+   "live": true
+  },
+  "4325": {
+   "name": "Banker Bran",
+   "where": "Lotsa Lute Savings & Loan\nTenor Terrace",
+   "zone": 4848,
+   "live": true
   }
  },
  "by_reward": {

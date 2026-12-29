@@ -6,6 +6,7 @@ extends Node
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
 const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
+const _FINALE := preload("res://scenes/battle/cog_finale.gd")
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
@@ -32,6 +33,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -217,9 +219,6 @@ var _death_player: AudioStreamPlayer
 ## Sounds already read from the disk, so the next one starts on time.
 static var _heard: Dictionary = {}
 var _scraps: _SCRAPS
-var _boom_mats: Array[Material] = []
-var _boom_size := Vector2.ONE
-var _booms: Array[MeshInstance3D] = []
 
 
 func set_lineup(toons: Callable, cogs := Callable()) -> void:
@@ -260,6 +259,14 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _GROUND.BALL_IN_SECONDS
 	if kind == "wreck":
 		return _GROUND.WRECK_SECONDS + (5.6 if died else 0.0)
+	if kind == "double":
+		return _BEAT.DOUBLE_SECONDS
+	if kind == "count_in":
+		return _BEAT.COUNT_SECONDS
+	if kind == "loud":
+		return _BEAT.LOUD_SECONDS + (5.6 if died else 0.0)
+	if kind == "off_beat":
+		return _BEAT.OFF_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1631,6 +1638,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _ball_in(lead, _first_cog(marks), still, contact)
 	elif kind == "wreck":
 		await _wreck(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "double":
+		await _double_time(lead, _first_cog(marks), still, contact)
+	elif kind == "count_in":
+		await _count_in(lead, _first_cog(marks), still, contact)
+	elif kind == "loud":
+		await _loud_note(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "off_beat":
+		await _off_beat(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -1921,6 +1936,93 @@ func _wreck(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, 
 			toon.end_action("slip-backward")
 	if is_instance_valid(ball):
 		ball.remove_meta("swinging")
+
+
+## The Metronome speeds up, and his speakers come up out of the floor.
+func _double_time(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.DOUBLE_SECONDS)
+	contact.call()
+	await _run(_BEAT.DOUBLE_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "song-and-dance", elapsed)
+		_once("double-up", elapsed, 0.35, "AA_drop_trigger_box.ogg")
+		for index: int in 10:
+			var when := 1.1 + index * maxf(0.42 - index * 0.025, 0.2)
+			_once("double-tick-%d" % index, elapsed, when, "res://assets/audio/sfx/tick_counter.ogg")
+	)
+
+
+## He counts in the note that comes next round, with a stick on every beat.
+func _count_in(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.COUNT_SECONDS)
+	contact.call()
+	await _run(_BEAT.COUNT_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "finger-wag", elapsed)
+		for index: int in 4:
+			var when := 0.7 + index * 0.6
+			_once("count-%d" % index, elapsed, when, "res://assets/audio/sfx/tick_counter.ogg")
+			if index == 3:
+				_once("count-drums", elapsed, when, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+		if _live(cog):
+			_BEAT.thump(cog, exp(-fposmod(elapsed - 0.7, 0.6) * 9.0) if elapsed > 0.7 and elapsed < 3.1 else 0.0)
+	)
+
+
+## The loud note goes out over the Toons from him and his speakers.
+func _loud_note(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 2.4)
+	var toons: Array[ToonActor] = []
+	var target := Vector3.ZERO
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null:
+			toons.append(toon)
+			target += toon.global_position
+			toon.set_meta("note_hits", bool(row.get("hit", false)) and not bool(row.get("died", false)))
+	if not _live(cog) or toons.is_empty():
+		contact.call()
+		return
+	target = target / float(toons.size()) + Vector3.UP * 2.4
+	var wave := _BEAT.make_wave(self, cog.global_position + Vector3.UP * 5.6, target)
+	_spawned.append(wave)
+	var gate := {}
+	await _run(_BEAT.LOUD_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "magic1", elapsed)
+		_once("loud-note", elapsed, _BEAT.HIT_AT - 0.6, "SZ_DD_foghorn.ogg")
+		_once("loud-cymbal", elapsed, _BEAT.HIT_AT - 0.6, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+		if is_instance_valid(wave):
+			_BEAT.move_wave(wave, elapsed - (_BEAT.HIT_AT - 0.75))
+		if _live(cog):
+			var loud := clampf((elapsed - _BEAT.HIT_AT + 0.7) * 6.0, 0.0, 1.0) * clampf((_BEAT.HIT_AT + 1.2 - elapsed) * 2.0, 0.0, 1.0)
+			_BEAT.thump(cog, loud * (0.6 + 0.4 * sin(elapsed * 46.0)))
+		if elapsed < _BEAT.HIT_AT:
+			return
+		for toon: ToonActor in toons:
+			if is_instance_valid(toon) and bool(toon.get_meta("note_hits", false)):
+				toon.pose_action("cringe", elapsed - _BEAT.HIT_AT)
+		if _latch(gate, "hit"):
+			contact.call()
+	)
+	for toon: ToonActor in toons:
+		if is_instance_valid(toon) and bool(toon.get_meta("note_hits", false)):
+			toon.end_action("cringe")
+	if _live(cog):
+		_BEAT.thump(cog, 0.0)
+
+
+## The Toons threw him off. His arm goes wild and he trips over his own feet.
+func _off_beat(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.OFF_SECONDS)
+	contact.call()
+	var arm := _BEAT.arm_of(cog) if _live(cog) else null
+	if arm != null:
+		arm.set("wild", true)
+	await _run(_BEAT.OFF_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "slip-forward", elapsed)
+		_once("off-horn", elapsed, 0.2, "res://assets/audio/sfx/MG_neg_buzzer.ogg")
+		_once("off-crash", elapsed, 1.0, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+	)
+	if is_instance_valid(arm):
+		arm.set("wild", false)
 
 
 ## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
@@ -4915,6 +5017,7 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	var points: Array[Vector3] = []
 	var grounds: Array[float] = []
 	var depts: Array[String] = []
+	var finales: Array[_FINALE] = []
 	for mark in marks:
 		var row: Dictionary = mark
 		if int(row.get("hp", 1)) > 0:
@@ -4929,6 +5032,10 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		points.append(_GROUND.floor_of(body) + Vector3(0.0, tall - 0.2, 0.0))
 		grounds.append(_GROUND.floor_of(body).y)
 		depts.append(str(body.get("dept")))
+		var finale := _FINALE.new()
+		add_child(finale)
+		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body))
+		finales.append(finale)
 	var toons := _lineup_actors()
 	var duck_len := 0.0
 	for ducker in toons:
@@ -4962,6 +5069,7 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
 			_burst_gears(index, points[index], grounds[index], depts[index], elapsed, delta, waits, gate)
+			finales[index].play(elapsed, delta)
 		_duck_line(toons, elapsed, duck_len)
 		if _scraps != null:
 			_scraps.tick(delta)
@@ -4969,7 +5077,8 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	for actor in toons:
 		if actor is ToonActor and is_instance_valid(actor):
 			(actor as ToonActor).end_action("duck")
-	_hide_booms()
+	for finale: _FINALE in finales:
+		finale.queue_free()
 	if _scraps != null:
 		_scraps.clear()
 
@@ -4997,10 +5106,6 @@ func _burst_gears(index: int, origin: Vector3, ground: float, dept: String, elap
 		_scraps.throw(10, origin, ground, dept, 9.0, 13.0, 1.0, 2.8)
 	if elapsed >= 5.4 and _latch(gate, "big:%d" % index):
 		_scraps.throw(30, origin, ground, dept, 13.0, 17.0, 1.15, 2.7)
-	if elapsed >= 5.4 and elapsed < 6.0:
-		_show_boom(index, origin, elapsed - 5.4)
-	elif index < _booms.size() and _booms[index] != null:
-		_booms[index].visible = false
 
 
 func _duck_line(toons: Array, elapsed: float, duck_len: float) -> void:
@@ -5023,92 +5128,6 @@ func _prepare_death() -> void:
 	if _scraps == null:
 		_scraps = _SCRAPS.new()
 		add_child(_scraps)
-	if not _boom_mats.is_empty():
-		return
-	var packed := load(_PROPS + "explosion.glb") as PackedScene
-	if packed == null:
-		return
-	var root := packed.instantiate()
-	for index in 10:
-		var found := root.find_child("boom%d" % index, true, false) as MeshInstance3D
-		if found == null or found.mesh == null:
-			continue
-		if _boom_mats.is_empty():
-			_boom_size = _card_size(found.mesh)
-		var material := _sprite_material(found.get_active_material(0), found.mesh)
-		if material != null:
-			_boom_mats.append(material)
-	root.free()
-
-
-func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
-	if source == null:
-		return null
-	var material := source.duplicate() as BaseMaterial3D
-	if material == null:
-		return source
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# The source card only uses one cell of the sheet. A fresh quad is 0–1,
-	# so without this crop the whole sheet shows, black block and all.
-	if mesh != null:
-		_crop_card(material, mesh)
-	return material
-
-
-func _crop_card(material: BaseMaterial3D, mesh: Mesh) -> void:
-	var arrays: Array = mesh.surface_get_arrays(0)
-	var listed: Variant = arrays[Mesh.ARRAY_TEX_UV]
-	if listed == null or not (listed is PackedVector2Array):
-		return
-	var points: PackedVector2Array = listed
-	if points.is_empty():
-		return
-	var low := points[0]
-	var high := points[0]
-	for uv in points:
-		low.x = minf(low.x, uv.x)
-		low.y = minf(low.y, uv.y)
-		high.x = maxf(high.x, uv.x)
-		high.y = maxf(high.y, uv.y)
-	material.uv1_offset = Vector3(low.x, low.y, 0.0)
-	material.uv1_scale = Vector3(high.x - low.x, high.y - low.y, 1.0)
-
-
-func _card_size(mesh: Mesh) -> Vector2:
-	var size := mesh.get_aabb().size
-	var wide := maxf(size.x, maxf(size.y, size.z))
-	var thin := minf(size.x, minf(size.y, size.z))
-	var mid := size.x + size.y + size.z - wide - thin
-	return Vector2(maxf(wide, 0.05), maxf(mid, 0.05))
-
-
-func _show_boom(index: int, at: Vector3, into: float) -> void:
-	if _boom_mats.is_empty():
-		return
-	while _booms.size() <= index:
-		_booms.append(null)
-	var boom := _booms[index]
-	if boom == null or not is_instance_valid(boom):
-		boom = MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = _boom_size
-		boom.mesh = quad
-		add_child(boom)
-		_booms[index] = boom
-	boom.visible = true
-	boom.global_position = at
-	var span := maxf(_boom_size.x, _boom_size.y)
-	var world := clampf(0.4 * span, 5.0, 8.0)
-	boom.scale = Vector3.ONE * (world / maxf(span, 0.01))
-	boom.material_override = _boom_mats[mini(int(into * 24.0), _boom_mats.size() - 1)]
-
-
-func _hide_booms() -> void:
-	for boom in _booms:
-		if boom != null and is_instance_valid(boom):
-			boom.visible = false
 
 
 func _finish_revives(marks: Array) -> void:
@@ -5700,6 +5719,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		return
 	if kind == "wreck":
 		var shot := "cog_row" if (lead.get("victims", []) as Array).is_empty() else "ball_toons"
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, shot, "battle")
+		return
+	if kind in _BEAT.KINDS:
+		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")
 		_assign_shot(true, shot, "battle")
 		_assign_shot(false, shot, "battle")
 		return

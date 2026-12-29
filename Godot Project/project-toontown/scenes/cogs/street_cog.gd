@@ -182,6 +182,10 @@ var _blink_red := true
 static var _health_mesh: ArrayMesh
 # MovieUtil.SUIT_LOSE_DURATION. Suit.getLoseActor plays the lose-mod across it.
 const LOSE_SECONDS := 8.25
+const _SQUASH_FROM := 4.85
+const _SQUASH_LOW := 5.2
+const _SQUASH_HIGH := 5.42
+const _DROP_FROM := 5.7
 ## These two falls were never exported, and a missing clip leaves the suit standing still.
 const _STAND_IN := {"glower": ["magic1"], "slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
 var _lose_on := false
@@ -778,11 +782,34 @@ func play_lose(elapsed: float) -> void:
 	if following == frame:
 		fraction = 0.0
 	_pose_clip(_lose_bank, frame, following, fraction)
+	_squash_lose(elapsed)
 	_keep_lose_face()
 	if _laser and _version >= 3:
 		_fade_pieces(elapsed)
 	if elapsed >= LOSE_SECONDS:
 		_hide_lose()
+
+
+## He wobbles more and more as he spins, sinks down, and shoots up just before the bang.
+func _squash_lose(elapsed: float) -> void:
+	var lose := get_node_or_null("LoseActor") as Node3D
+	if lose == null:
+		return
+	var tall := 1.0
+	if elapsed < _SQUASH_FROM:
+		tall += sin(elapsed * elapsed * 5.0) * 0.06 * smoothstep(2.2, 4.6, elapsed) * (1.0 - smoothstep(4.7, _SQUASH_FROM, elapsed))
+	elif elapsed < _SQUASH_LOW:
+		tall = lerpf(1.0, 0.7, smoothstep(_SQUASH_FROM, _SQUASH_LOW, elapsed))
+	elif elapsed < _SQUASH_HIGH:
+		tall = lerpf(0.7, 1.28, smoothstep(_SQUASH_LOW, _SQUASH_HIGH, elapsed))
+	else:
+		tall = lerpf(1.28, 1.0, smoothstep(_SQUASH_HIGH, _SQUASH_HIGH + 0.2, elapsed))
+	var wide := 1.0 / sqrt(tall)
+	# The bones that did not fly off clatter to the ground instead of hanging in the air.
+	if bool(_source.get("skeleton", false)) and elapsed > _DROP_FROM:
+		var fallen := minf((elapsed - _DROP_FROM) / 0.4, 1.0)
+		tall *= maxf(1.0 - fallen * fallen, 0.04)
+	lose.scale = Vector3(wide, tall, wide)
 
 
 ## A Skelecog leaves its scraps lying there. One made of light goes out right after the blast.
@@ -826,6 +853,8 @@ func _start_lose() -> void:
 	lose.name = "LoseActor"
 	add_child(lose)
 	_match_lose_scale(lose, suit)
+	# The wrists have to turn as smoothly as the hands, or they come apart in the spin.
+	_own_materials(lose)
 	if suit != null:
 		if not skeleton:
 			_dress_lose(lose, suit)

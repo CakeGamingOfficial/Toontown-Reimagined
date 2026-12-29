@@ -17,6 +17,9 @@ const _TITLES := {
 	"dug": ["Dug In!", Color(0.72, 0.46, 0.22)],
 	"undug": ["Out in the Open!", Color(0.3, 0.68, 0.34)],
 	"wreck": ["Wrecking Ball!", Color(0.95, 0.6, 0.1)],
+	"jokes": ["Keeping the Beat", Color(0.62, 0.3, 0.72)],
+	"loud": ["Loud Note!", Color(0.95, 0.25, 0.2)],
+	"off_beat": ["Off the Beat!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 
@@ -77,7 +80,9 @@ func _draw() -> void:
 	var tint: Color = known[1]
 	var rounds := int(_look.get("rounds", 0))
 	var most := int(_look.get("coins_max", 0))
-	var font := ToonGui.font()
+	# What a Cog is up to is typed on a steel plate. Good news from a gag is on a paper card.
+	var cog := _FACE.is_cog(kind)
+	var font := ToonGui.suit_font() if cog else ToonGui.font()
 	var line := text if not page or title == "" else "%s %s" % [title if title.ends_with("!") else title + ":", text]
 	var left := 0.0 if kind == "" and not _look.has("art") else (26.0 if page else 46.0) * u
 	var right := (34.0 if page else 58.0) * u if rounds > 0 else 0.0
@@ -95,15 +100,21 @@ func _draw() -> void:
 	var grow := 1.0 - 0.25 * pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
 	draw_set_transform(hub * (1.0 - grow), 0.0, Vector2.ONE * grow)
 	var card := Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall))
-	_ART.card(self, card, minf(tall * 0.42, 24.0 * u), tint, 4.0 * u)
+	if cog:
+		_FACE.plate(self, card, tint, u * (0.7 if page else 1.0))
+	else:
+		_ART.card(self, card, minf(tall * 0.42, 24.0 * u), tint, 4.0 * u)
 	var from := card.position.x + left + 20.0 * u
 	var room := wide - left - right - 36.0 * u
 	var middle := from + room * 0.5
 	if page or title == "":
-		_ART.write(self, line, Vector2(middle, hub.y), px, room, _ART.INK)
+		_ART.write(self, line, Vector2(middle, hub.y), px, room, _ART.INK, Color.TRANSPARENT, 0, 0.5, font)
 	else:
-		_ART.write(self, title, Vector2(middle, card.position.y + 21.0 * u), int(25.0 * u), room, tint.lightened(0.12), _ART.INK, int(6.0 * u))
-		_ART.write(self, text, Vector2(middle, card.position.y + 47.0 * u), px, room, _ART.INK)
+		if cog:
+			_ART.write(self, title, Vector2(middle, card.position.y + 22.0 * u), int(25.0 * u), room, tint.darkened(0.45), Color.TRANSPARENT, 0, 0.5, font)
+		else:
+			_ART.write(self, title, Vector2(middle, card.position.y + 21.0 * u), int(25.0 * u), room, tint.lightened(0.12), _ART.INK, int(6.0 * u))
+		_ART.write(self, text, Vector2(middle, card.position.y + 47.0 * u), px, room, _ART.INK, Color.TRANSPARENT, 0, 0.5, font)
 	if most > 0 and not page:
 		var coins := int(_look.get("coins", 0))
 		var tube := Rect2(from + 6.0 * u, card.position.y + 65.0 * u, room - 12.0 * u, 15.0 * u)
@@ -114,27 +125,6 @@ func _draw() -> void:
 		var corner := Vector2(card.end.x - side * 0.78, hub.y - side * 0.52)
 		draw_texture_rect(_CLOCK, Rect2(corner, Vector2.ONE * side), false)
 		_ART.write(self, str(rounds), corner + Vector2(28.5, 33.5) / 61.0 * side, int(side * 0.4), side, Color(0.85, 0.05, 0.05) if rounds == 1 else _ART.INK)
-
 	if left > 0.0:
-		_badge(kind, Vector2(card.position.x + (18.0 if page else 28.0) * u, hub.y), (22.0 if page else 34.0) * u, tint, hub, grow)
-
-func _badge(kind: String, at: Vector2, radius: float, tint: Color, hub: Vector2, grow: float) -> void:
-	var art: Texture2D = _look.get("art", _CLOCK if kind == "overtime" else null)
-	_ART.medal(self, at, radius, tint, art)
-	if art != null:
-		return
-	# _picture sets its own place, so the pop is worked in here.
-	_picture(kind, hub + (at - hub) * grow, radius / 18.0 * grow)
-
-
-func _picture(kind: String, at: Vector2, grow: float) -> void:
-	if kind != "denied":
-		super(kind, at, grow)
-		return
-	# A rubber stamp's mark.
-	draw_set_transform(at, 0.0, Vector2.ONE * grow)
-	for thick: float in [6.5, 3.6]:
-		var ink := _INK if thick > 4.0 else Color(1.0, 0.95, 0.9)
-		draw_arc(Vector2.ZERO, 8.6, 0.0, TAU, 32, ink, thick, true)
-		draw_line(Vector2(-6.0, -6.0), Vector2(6.0, 6.0), ink, thick, true)
+		_FACE.badge(self, kind, Vector2(card.position.x + (18.0 if page else 28.0) * u, hub.y), (22.0 if page else 34.0) * u, _look.get("art"))
 	draw_set_transform(Vector2.ZERO)

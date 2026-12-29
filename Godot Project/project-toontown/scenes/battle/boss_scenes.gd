@@ -13,6 +13,7 @@ extends RefCounted
 ##   attacks   what it says while it attacks
 ##   last      what it says when it is beaten
 ##   digs, muddy, ball_in, swings   what the Groundbreaker says about his moves. See groundwork.gd
+##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const SCENES: Dictionary = {
@@ -42,6 +43,34 @@ const SCENES: Dictionary = {
 		"ball_in": ["That does it! Bring in the wrecking ball!"],
 		"ouch": ["Not me! THEM!", "Wrong way! Wrong way!", "Who is driving that thing?"],
 		"swings": ["Let it swing!", "Heads up, Toons!", "This block is coming down!"],
+	},
+	_OUTFITS.METRONOME: {
+		"call": ["Boss! There are Toons in the studio!", "Shh! We're recording! Boss, come quick!", "Boss! Somebody is laughing down here!"],
+		"entrance": 12.5,
+		"lines": [
+			[2.6, 5.2, "Who just laughed? You ruined my recording!", "speak"],
+			[5.4, 8.6, "I have every laugh in Melodyland, right here on tape!", "finger-wag"],
+			[8.8, 12.2, "I never miss a beat. And I never laugh. Now, from the top!", "speak"],
+		],
+		"shots": [
+			[0.0, Vector3(5.0, 1.8, -14.0), Vector3(0.0, 7.0, -37.5), 58.0],
+			[2.6, Vector3(1.8, 6.0, -21.5), "boss", 46.0],
+			[5.4, Vector3(4.0, 7.5, 5.0), Vector3(28.0, 7.4, 8.0), 60.0],
+			[7.0, Vector3(-12.0, 7.5, 12.0), Vector3(-34.0, 7.5, 4.0), 60.0],
+			[8.8, Vector3(1.4, 3.2, -23.5), "boss", 50.0],
+		],
+		"rumble": 2.4,
+		"attacks": [
+			"You're flat! Let me flatten you!", "Quiet on the set!", "That joke is so last measure!", "Take two! And take THIS!",
+			"Time to face the music!", "You Toons are out of tune!", "I'll be brief. Just four counts!", "Don't treble yourself getting up!",
+		],
+		"last": "I... missed... a beat?",
+		"bored": ["I've heard that one. Got anything new?", "I never forget a joke.", "Same joke, half the laughs!"],
+		"speeds": ["Too slow! Let's take it in double time!"],
+		"counts": ["A-one! A-two! A-one, two, three, four!", "And a-five, six, seven, eight!", "Ready? One! Two! Three! Four!"],
+		"ready": ["Here comes the big finish!", "Cover your ears!", "This next one is LOUD!"],
+		"plays": ["And... NOW!", "All together now!", "Forte! FORTISSIMO!"],
+		"misses": ["Wait! Where was I?", "I lost count!", "No! My perfect timing!"],
 	},
 }
 const SPEAK := "speak"

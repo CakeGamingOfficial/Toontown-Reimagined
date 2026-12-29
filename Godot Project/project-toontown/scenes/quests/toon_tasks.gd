@@ -393,7 +393,11 @@ const _BRRRGH_CHOICES: Array[int] = [5001, 5002, 5003, 5004, 5005, 5006, 5007, 5
 const _ALL_TRACKS := 6
 ## The last tier goes on for good, so its tasks can be taken again.
 const _LAST_TIER := 49
+const _HEAL := 0
 const _TRAP := 1
+const _LURE := 2
+const _SOUND := 3
+const _DROP := 6
 ## Quests the toontorial hands out itself. One of these in the journal means
 ## HQ is still waiting, even when the id is below the Central reward quests.
 ## A new Toon's ToonTask slots, the most there can be, and what each reward opens.
@@ -694,7 +698,7 @@ func note_events(events: Array[Dictionary], wait := false) -> void:
 	for event in events:
 		# The gags a Toon learned last. With no gag training at all, any gag will do.
 		if String(event.get("kind", "")) == "use":
-			event["newest"] = track_id < 0 or int(event.get("track", -1)) == track_id
+			event["newest"] = track_id < 0 or int(event.get("track", -1)) == _newest_track()
 	_tell(events, wait)
 
 
@@ -1270,6 +1274,21 @@ func hq_track_choice() -> int:
 
 
 ## The tracks whose first gag this Toon can use.
+## The track this Toon finished training last. While a new one is being trained, that is the
+## one before it.
+func _newest_track() -> int:
+	var owned := _owned_tracks()
+	if owned.has(track_id):
+		return track_id
+	if owned.has(int(line.get("trained", -1))):
+		return int(line["trained"])
+	# Toons from before this was written down. Lure and Drop come from Donald's Dock.
+	for the_track: int in [_DROP, _LURE, _SOUND, _HEAL]:
+		if owned.has(the_track):
+			return the_track
+	return track_id
+
+
 func _owned_tracks() -> Array[int]:
 	var found: Array[int] = []
 	var loadout := ToonLoadout.for_slot(_slot) if _slot >= 0 else ToonLoadout.for_selected()
@@ -1344,9 +1363,33 @@ func _repeats(quest_id: int) -> bool:
 	return int(_info(quest_id).get("tier", 0)) == _LAST_TIER
 
 
+## Minnie's Melodyland offers Trap, or Lure to a Toon who picked Drop over it, and whichever
+## of Toon-up and Sound this Toon is still missing.
+func _missing_pair() -> Array:
+	var owned := _owned_tracks()
+	var pair: Array = []
+	var first := _LURE if owned.has(_DROP) and not owned.has(_LURE) else _TRAP
+	# A Toon who has some of these already is offered the next ones on the list.
+	for the_track: int in [first, _HEAL, _SOUND, _TRAP, _LURE, _DROP]:
+		if pair.size() < 2 and not owned.has(the_track) and not pair.has(the_track):
+			pair.append(the_track)
+	return pair if pair.size() == 2 else [_TRAP, _HEAL]
+
+
+## The poster and the words of a choice that depends on the Toon.
+func _show_choice(card: Dictionary) -> void:
+	if not bool(card.get("by_toon", false)):
+		return
+	var pair := _missing_pair()
+	card["tracks"] = pair
+	card["caption"] = "%s or %s" % [ToonLoadout.TRACK_NAMES[int(pair[0])], ToonLoadout.TRACK_NAMES[int(pair[1])]]
+
+
 ## The two gag tracks this choice offers. Toontown Central is Toon-up and Sound.
 func choice_tracks(quest_id: int) -> Array:
 	var info: Dictionary = _info(quest_id)
+	if bool(info.get("by_toon", false)):
+		return _missing_pair()
 	var raw: Variant = info.get("tracks", [])
 	var tracks: Array = []
 	if typeof(raw) == TYPE_ARRAY:
@@ -1672,6 +1715,8 @@ func choose_track(quest_id: int, the_track: int) -> void:
 		return
 	if the_track < 0 or the_track >= ToonLoadout.TRACK_COUNT:
 		return
+	if _owned_tracks().has(track_id):
+		line["trained"] = track_id
 	track_id = the_track
 	if makeup:
 		# The training was already done once, so none of it is asked for again.
@@ -1862,6 +1907,7 @@ func _card(entry: Dictionary) -> Dictionary:
 	if String(info.get("kind", "")) == GAG:
 		progress = mini(_gag_held(info), goal)
 	var card: Dictionary = info.duplicate()
+	_show_choice(card)
 	card["id"] = quest_id
 	card["progress"] = progress
 	card["goal"] = goal
@@ -2271,6 +2317,10 @@ func _pages(quest_id: int, key: String) -> PackedStringArray:
 	if typeof(raw) != TYPE_ARRAY:
 		return lines
 	for the_line in raw:
+		if String(the_line) == "{tracks}":
+			for the_track: Variant in choice_tracks(quest_id):
+				lines.append(_WORDS.TRACK_TALK[int(the_track)])
+			continue
 		lines.append(String(the_line).replace("{task}", _WORDS.spoken(_info(quest_id)) if _info(quest_id).has("title") else ""))
 	return lines
 
@@ -2722,6 +2772,7 @@ func _chain_active() -> bool:
 func _offer_card(quest_id: int, pay: int = -1) -> Dictionary:
 	var info: Dictionary = _info(quest_id)
 	var card: Dictionary = info.duplicate()
+	_show_choice(card)
 	card["id"] = quest_id
 	card["progress"] = 0
 	card["goal"] = int(info.get("goal", 1))

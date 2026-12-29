@@ -9,8 +9,9 @@ const FOREMAN := "foreman"
 const CLERK := "clerk"
 const PRESIDENT := "president"
 const WARDEN := "warden"
-## A mini-boss of the taskline, with a head of its own.
+## The mini-bosses of the taskline, each with a head of its own.
 const GROUNDBREAKER := "groundbreaker"
+const METRONOME := "metronome"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -40,6 +41,11 @@ const _CLOTH: Dictionary = {
 		"torso": "res://assets/cogs/cloth/groundbreaker_blazer.png",
 		"arms": "res://assets/cogs/cloth/groundbreaker_sleeve.png",
 		"legs": "res://assets/cogs/cloth/groundbreaker_leg.png",
+	},
+	METRONOME: {
+		"torso": "res://assets/cogs/cloth/metronome_blazer.png",
+		"arms": "res://assets/cogs/cloth/metronome_sleeve.png",
+		"legs": "res://assets/cogs/cloth/metronome_leg.png",
 	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
@@ -109,7 +115,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return GROUNDBREAKER if outfit == GROUNDBREAKER else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -134,11 +140,36 @@ static func _swap_head(actor: Node3D, path: String, size: float) -> void:
 				piece.set_surface_override_material(index, _paint(Color.WHITE, skin.albedo_texture))
 
 
+## The Metronome's arm swings in front of the dial on his head.
+static func _add_arm(actor: Node3D) -> void:
+	var head := actor.find_child("OutfitHead", true, false) as Node3D
+	var packed := load("res://assets/cogs/heads/metronome_arm.glb") as PackedScene
+	if head == null or packed == null or head.has_node("TickingArm"):
+		return
+	var arm := (load("res://scenes/cogs/ticking_arm.gd") as GDScript).new() as Node3D
+	arm.name = "TickingArm"
+	head.add_child(arm)
+	arm.position = Vector3(0.0, 1.42, 0.58)
+	arm.set("lean", -0.15)
+	var model := packed.instantiate() as Node3D
+	arm.add_child(model)
+	for item: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var piece := item as MeshInstance3D
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for index: int in piece.mesh.get_surface_count():
+			var skin := piece.mesh.surface_get_material(index) as BaseMaterial3D
+			if skin != null:
+				piece.set_surface_override_material(index, _paint(Color.WHITE, skin.albedo_texture))
+
+
 ## The pieces that are not painted on. The suit has to be standing in its first
 ## pose, before any animation has moved it.
 static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 	if outfit == GROUNDBREAKER:
 		_swap_head(actor, "res://assets/cogs/heads/groundbreaker.glb", 1.0)
+	if outfit == METRONOME:
+		_swap_head(actor, "res://assets/cogs/heads/metronome.glb", 0.86)
+		_add_arm(actor)
 	if outfit == FOREMAN:
 		_add_hard_hat(actor, code)
 	if outfit == CLERK:

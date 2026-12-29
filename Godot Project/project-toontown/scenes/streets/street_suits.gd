@@ -77,9 +77,9 @@ const PROTO_SHARE := {
 	"oak_street": 20,
 	"elm_street": 20,
 	"maple_street": 20,
-	"baritone_boulevard": 15,
-	"alto_avenue": 15,
-	"tenor_terrace": 15,
+	"baritone_boulevard": 25,
+	"alto_avenue": 25,
+	"tenor_terrace": 25,
 	"sleet_street": 20,
 	"walrus_way": 20,
 	"polar_place": 20,
@@ -1502,7 +1502,7 @@ func _count_building_suits() -> int:
 
 ## How much of a street's share comes only out of its most common department, so the Cogs that
 ## are hard to find there stay as easy to find as they were. The rest comes out of all four.
-const PROTO_FROM_MOST := {"oak_street": 10, "elm_street": 10, "maple_street": 10}
+const PROTO_FROM_MOST := {"oak_street": 10, "elm_street": 10, "maple_street": 10, "baritone_boulevard": 10}
 static var _shares: Dictionary = {}
 
 

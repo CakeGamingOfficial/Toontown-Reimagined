@@ -270,6 +270,22 @@ func _hidden_thing(look: String) -> Node3D:
 			_bit(whole, _round(0.32, 0.32), oil, Vector3(side, 0.0, step * 1.1), Vector3(1.0, 0.12, 1.7))
 			_bit(whole, _round(0.26, 0.26), oil, Vector3(side, 0.0, step * 1.1 + 0.85), Vector3(1.0, 0.12, 1.0))
 		return whole
+	if look == "mic":
+		# A microphone on a stand, with its little red light on.
+		var chrome := StandardMaterial3D.new()
+		chrome.albedo_color = Color(0.72, 0.74, 0.8)
+		chrome.metallic = 0.6
+		chrome.roughness = 0.25
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = Color(1.0, 0.15, 0.1)
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_bit(whole, _round(0.5, 0.6, 0.16), oil, Vector3(0.0, -0.75, 0.0))
+		_bit(whole, _round(0.07, 0.07, 1.1), chrome, Vector3(0.0, -0.2, 0.0))
+		_bit(whole, _round(0.24, 0.15, 0.7), oil, Vector3(0.0, 0.62, 0.0))
+		_bit(whole, _round(0.38, 0.38), chrome, Vector3(0.0, 1.1, 0.0))
+		_bit(whole, _round(0.4, 0.4, 0.1), oil, Vector3(0.0, 1.1, 0.0))
+		_bit(whole, _round(0.07, 0.07), glow, Vector3(0.0, 0.7, 0.2))
+		return whole
 	var tin := StandardMaterial3D.new()
 	tin.albedo_color = Color(0.78, 0.2, 0.16)
 	tin.roughness = 0.35

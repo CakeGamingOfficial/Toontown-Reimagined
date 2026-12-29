@@ -31,6 +31,9 @@ const _HOOD := {
 
 var _rpc: DiscordRichPresence
 var _battle: StreetBattle
+var _fight: Node
+var _building: Node
+var _fighting := ""
 var _meter: LaffMeter
 var _scene_path := ""
 var _saved_hp := -1
@@ -73,6 +76,7 @@ func _find_hud() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		_battle = null
+		_fighting = ""
 		_meter = null
 		_scene_path = ""
 		return
@@ -80,12 +84,15 @@ func _find_hud() -> void:
 	if path != _scene_path:
 		_scene_path = path
 		_battle = null
+		_fight = null
+		_building = null
 		_meter = null
 		_saved_hp = -1
 	if _battle == null or not is_instance_valid(_battle):
 		_battle = scene.find_child("StreetBattle", true, false) as StreetBattle
 	if _meter == null or not is_instance_valid(_meter):
 		_meter = scene.find_child("LaffMeter", true, false) as LaffMeter
+	_fighting = _fight_line(scene)
 
 
 func _publish() -> void:
@@ -185,9 +192,32 @@ func _where(path: String, scene: Node) -> String:
 		where = "%s, %s" % [spot, extra]
 	if _battle != null and is_instance_valid(_battle) and _battle.active():
 		return "Battling a Cog — " + where
+	if not _fighting.is_empty():
+		return "%s — %s" % [_fighting, where]
 	if scene.has_method("in_cutscene") and bool(scene.call("in_cutscene")):
 		return "In a Cutscene — " + where
 	return where
+
+
+## What the toon is fighting, or nothing. A mini-boss goes by its name, and one with a
+## building of its own does so from the first round there, while its crew is in the way.
+func _fight_line(scene: Node) -> String:
+	if _fight == null or not is_instance_valid(_fight):
+		_fight = scene.find_child("StreetFight", true, false)
+	if _building == null or not is_instance_valid(_building):
+		_building = scene.find_child("CogBuilding", true, false)
+	if _fight == null or not _fight.has_method("battle_view"):
+		return ""
+	var view: Dictionary = _fight.call("battle_view")
+	if view.is_empty() or String(view["state"]) == "reward":
+		return ""
+	var boss := ""
+	if _building != null and _building.has_method("boss_upstairs"):
+		boss = String(_building.call("boss_upstairs"))
+	for cog: Dictionary in view["cogs"]:
+		if boss.is_empty() and bool(cog["mini_boss"]):
+			boss = String(cog["name"])
+	return "Fighting the " + boss.trim_prefix("The ") if not boss.is_empty() else "Battling Cogs"
 
 
 ## The stream HUD names places the way Discord does.

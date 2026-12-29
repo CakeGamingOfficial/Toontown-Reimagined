@@ -133,7 +133,7 @@ func _start_over() -> void:
 
 func _read(beat: Dictionary) -> Array[Dictionary]:
 	match String(beat.get("kind", "")):
-		"cog", "wreck":
+		"cog", "wreck", "loud":
 			return _read_attack(beat)
 		"gag":
 			return _read_gag(beat)

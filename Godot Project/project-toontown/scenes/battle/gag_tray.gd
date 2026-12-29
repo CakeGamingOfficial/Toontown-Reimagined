@@ -11,6 +11,8 @@ extends Control
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _FACE := preload("res://scenes/battle/effect_look.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _LEVELS := ToonLoadout.LEVEL_COUNT
 const _BLUE := Color(0.2, 0.55, 0.95)
 const _TINTS := {"FIRE": Color(0.95, 0.35, 0.15), "SOS": Color(0.2, 0.55, 0.95), "PASS": Color(0.98, 0.75, 0.1), "RUN": Color(0.6, 0.35, 0.9), "LOCK": Color(0.2, 0.75, 0.25)}
@@ -272,6 +274,11 @@ func _draw() -> void:
 			_draw_tab(track)
 	if open >= 0 and _row.size.x > 0.0:
 		_draw_row()
+	if menu.heard >= 0 and menu.heard != menu.denied and menu._track_picks[menu.heard].visible:
+		var tab := menu._track_picks[menu.heard]
+		_heard_tag(tab.position + Vector2(tab.size.x * 0.5, 3.0 * _u))
+		if open == menu.heard and _row.size.x > 0.0:
+			_heard_tag(_row.position + Vector2(38.0 * _u, 0.0))
 	if menu._detail_name.visible:
 		_draw_note()
 	else:
@@ -457,6 +464,8 @@ func _draw_page_row(track: int) -> void:
 	_draw_points(track, tube, have, need, 10.5, Vector2(row.position.x + 87.0 * _u, row.position.y + 6.0 * _u))
 	for level: int in _LEVELS:
 		_draw_cell(track, level, color)
+	if track == menu.heard and track != menu.denied:
+		_heard_tag(row.position + Vector2(56.0 * _u, 3.0 * _u))
 
 
 ## One gag button of the page. A gag the Toon has not learned is a faint hollow.
@@ -482,6 +491,13 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	var owned := menu._loadout.count_of(track, level)
 	var edge := Color(0.1, 0.5, 0.15) if strong else _ART.INK
 	_ART.write(self, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
+
+
+## A little steel tag over a track the Metronome remembers.
+func _heard_tag(top: Vector2) -> void:
+	var area := Rect2(top - Vector2(33.0, 11.0) * _u, Vector2(66.0, 22.0) * _u)
+	_FACE.plate(self, area, _BEAT.PLUM, 0.55 * _u)
+	_ART.write(self, "HALF", area.get_center(), int(14.0 * _u), 46.0 * _u, _BEAT.PLUM.darkened(0.45), Color.TRANSPARENT, 0, 0.5, ToonGui.suit_font())
 
 
 ## A thick ink edge, a color face that is lighter at the top, and a shine.

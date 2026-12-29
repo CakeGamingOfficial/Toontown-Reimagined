@@ -30,6 +30,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/toontown_central.json",
 	"res://scenes/quests/taskline/donalds_dock.json",
 	"res://scenes/quests/taskline/daisy_gardens.json",
+	"res://scenes/quests/taskline/minnies_melodyland.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags"]
@@ -37,7 +38,7 @@ const _PART_KEYS: Array[String] = [
 	"kind", "goal", "zone", "dept", "cog", "level", "top", "npc", "item", "chance", "tracks", "damage",
 	"then_after", "mine", "breaks", "clean", "rounds", "finish", "only", "uses", "lose", "cogs", "depts",
 	"party", "different", "floors", "say", "word",
-	"comes", "bare", "look", "friends", "single", "newest", "with", "group", "hq",
+	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
 ]
 
@@ -167,7 +168,7 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "within", "headline", "caption", "where", "speech"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):
@@ -233,7 +234,7 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key in _PART_KEYS:
 		if from.has(key):
 			part[key] = from[key]
-	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq"]:
+	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq"]:
 		if part.has(key):
 			part[key] = int(part[key])
 	for key: String in ["tracks", "finish", "uses", "fish"]:
@@ -280,6 +281,10 @@ static func _all_picks(number: int) -> Array[Dictionary]:
 			for second in _ODDS.streets(1000):
 				for third in streets:
 					places.append([first, second, third])
+	elif street is Array:
+		# One of these, for Cogs that are too big for the other streets.
+		for zone: Variant in street:
+			places.append([int(zone)])
 	else:
 		places.append([int(street)] if int(street) != 0 else [])
 	var depts: Array = [""]
