@@ -813,7 +813,6 @@ func _finish(stolen: int, total: int) -> void:
 	_hold_clock = true
 	duration = maxf(duration, 0.001)
 	_clock_face.visible = false
-	_clock_num.visible = false
 	score = _shown(total)
 	payout = float(total)
 	perfect_run = stolen == 0
@@ -870,7 +869,7 @@ func _make_result() -> void:
 
 
 func _lay_result() -> void:
-	ToonGui.style_sign(_result, Color(1.0, 0.1, 0.1), _font_px(0.3), Color(0, 0, 0, 0), 0)
+	_bold(_result, Color(1.0, 0.1, 0.1), 0.3)
 	_result.position = Vector2.ZERO
 	_result.size = get_viewport().get_visible_rect().size
 	_result.pivot_offset = _result.size * 0.5

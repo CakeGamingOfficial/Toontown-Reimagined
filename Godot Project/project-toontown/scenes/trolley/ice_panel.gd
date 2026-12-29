@@ -3,7 +3,8 @@ extends Control
 ## The words over Ice Slide: which match and round it is, the wait for the others, and the
 ## reminder to press Ctrl. The places come from DistributedIceGame.
 
-const _ART := preload("res://scenes/shticker/card_art.gd")
+const _G := preload("res://scenes/gui/game_art.gd")
+const _ART := _G.ART
 const _BLUE := Color(0.24, 0.55, 0.9)
 const _WARN_TIME := 10.0
 
@@ -37,7 +38,7 @@ func _draw() -> void:
 		_ART.card(self, Rect2(_at(0.0, 0.665) - room * 0.5, room), 0.05 * unit, _BLUE, 0.016 * unit)
 		_ART.write(self, round_words, _at(0.0, 0.665), int(0.075 * unit), 0.86 * unit, _ART.INK)
 	if waiting:
-		_ART.write(self, "Waiting for other players...", _at(-0.6, -0.75), int(0.08 * unit), 1.3 * unit, Color.WHITE, _ART.INK, int(0.024 * unit))
+		_G.news(self, "Waiting for the other Toons...", _at(0.0, -0.75), _BLUE, unit / 360.0 * 1.3)
 	if _warned < _WARN_TIME:
 		var red := Color(1.0, 0.15, 0.12, 1.0 - _warned / _WARN_TIME)
 		var edge := Color(1.0, 1.0, 1.0, red.a)

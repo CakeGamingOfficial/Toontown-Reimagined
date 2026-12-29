@@ -104,7 +104,6 @@ func begin() -> void:
 	_say("Ready...")
 	# The clock comes out with the word GO.
 	_clock_face.visible = false
-	_clock_num.visible = false
 	_panel.visible = true
 
 
@@ -167,7 +166,6 @@ func _end() -> void:
 	_hold_clock = true
 	_panel.meter = false
 	_clock_face.visible = false
-	_clock_num.visible = false
 	if _tied():
 		_say("You tied!")
 		_close_in = 2.5
@@ -198,7 +196,6 @@ func _tick_warmup(delta: float) -> void:
 	_suit_left = _suit_time[0] - _READY_TIME
 	_panel.keys_on = true
 	_clock_face.visible = true
-	_clock_num.visible = true
 	_layout_clock(true)
 
 

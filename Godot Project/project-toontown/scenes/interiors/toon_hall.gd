@@ -1,9 +1,8 @@
 extends Node3D
 
-## DistributedToonHallInterior for zone 2513. The room is the flat silly-meter
-## state: ropes, the still meter, and the three scientist cards. Flippy stands
+## DistributedToonHallInterior for zone 2513. Flippy stands
 ## on npc_origin_0, the first toon createNpcsInZone places in that zone.
-## Holiday 60 or 116 swaps in the live meter and the three scientists.
+## silly_meter.gd adds the working Silly Meter and its three scientists.
 
 const _DOOR := preload("res://scenes/interiors/toon_hall_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")

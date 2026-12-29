@@ -521,8 +521,7 @@ func _announce(pop: bool) -> void:
 		return
 	var mine := _it == _me
 	_banner.text = "You Are IT!" if mine else "%s is IT!" % _called(_it)
-	var px := _font_px(0.15)
-	ToonGui.style_sign(_banner, Color(1.0, 0.35, 0.2) if mine else Color(1.0, 0.95, 0.4), px, Color(0.1, 0.1, 0.3), maxi(int(px / 6), 2))
+	_bold(_banner, Color(0.95, 0.25, 0.12) if mine else Color(0.16, 0.45, 0.92), 0.15)
 	var box := _aspect_rect(0.0, -0.78, 2.4, 0.24)
 	_banner.position = box.position
 	_banner.size = box.size

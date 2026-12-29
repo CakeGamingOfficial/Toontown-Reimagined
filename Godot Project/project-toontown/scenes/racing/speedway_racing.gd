@@ -13,21 +13,14 @@ const _BOARD := preload("res://scenes/racing/speedway_board.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _LAYOUT := "res://assets/racing/speedway.json"
 const _SIGN := preload("res://scenes/racing/tunnel_sign.gd")
-const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
+const _PROMPT := preload("res://scenes/racing/race_prompt.gd")
+const _CARD := preload("res://scenes/gui/boarding_card.gd")
+const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _APPEAR := "res://assets/racing/audio/KART_Appear.ogg"
 ## A parked kart is turned this far from the way its block faces.
 const _SHOW_TURN := 270.0
 ## How high the stand holds a parked kart.
 const _SHOW_LIFT := 1.7
-const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
-const _YES_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
-const _YES_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
-const _YES_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.png")
-const _NO_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
-const _NO_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
-const _NO_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
-const _CREAM := Color(1, 1, 0.75, 1)
-
 const _LISTS := {
 	"stadium": [0, 1, 60, 61],
 	"country": [20, 21, 62, 63],
@@ -40,13 +33,8 @@ var _pads: Array[Dictionary] = []
 var _boards: Array[Dictionary] = []
 var _board_left := 0.0
 var _board_step := 0
-var _layer: CanvasLayer
-var _prompt_root: Control
-var _prompt: Label
-var _yes: TextureButton
-var _no: TextureButton
-var _yes_caption: Label
-var _no_caption: Label
+var _prompt: _PROMPT
+var _card: _CARD
 var _busy := false
 var _near := false
 var _cancel := false
@@ -79,8 +67,6 @@ var _toss_from := Vector3.ZERO
 var _toss_turn := Vector3.ZERO
 var _toss_to := Vector3.ZERO
 var _posed := ""
-var _clock_face: TextureRect
-var _clock: Label
 var _appear: AudioStreamPlayer
 
 
@@ -168,28 +154,30 @@ func _letter_signs(delta: float) -> void:
 func _offer(hit: Dictionary) -> void:
 	_busy = true
 	_hold(true)
-	_clear_buttons()
 	var viewing := bool(hit.get("viewing", false))
+	var title := "Show Off Your Kart"
 	var text := "Would you like to park your car here?"
+	var tint := _LOOK.TEAL
 	if not viewing:
 		var race_type := int(hit.get("type", 0))
+		title = _RULES.track_name(int(hit.get("track", 0)))
+		tint = _tint_of(race_type)
 		if race_type == _RULES.PRACTICE:
 			text = "Would you like to enter a practice race?"
 		else:
 			text = "Would you like to enter a %s race for %s tickets?" % [
 				_RULES.RACE_NAMES[race_type], _RULES.entry_fee(int(hit.get("track", 0)), race_type),
 			]
-	_prompt.text = text
-	_yes_caption.text = "Yes"
-	_no_caption.text = "No"
-	_set_yes(true)
-	_layer.visible = true
-	_yes.pressed.connect(_accept.bind(hit), CONNECT_ONE_SHOT)
-	_no.pressed.connect(_decline, CONNECT_ONE_SHOT)
+	_prompt.ask(title, text, tint, _accept.bind(hit), _decline)
+
+
+func _tint_of(race_type: int) -> Color:
+	if race_type == _RULES.PRACTICE:
+		return _LOOK.GREEN
+	return _LOOK.PURPLE if race_type == _RULES.CIRCUIT else _LOOK.ORANGE
 
 
 func _accept(hit: Dictionary) -> void:
-	_layer.visible = false
 	if not _GARAGE.has_kart():
 		_say("You need a kart first! Try asking one of the clerks in the Kart Shop.")
 		return
@@ -224,7 +212,6 @@ func _block_taken(hit: Dictionary) -> bool:
 
 func _decline() -> void:
 	_release_pad()
-	_layer.visible = false
 	_hold(false)
 	_busy = false
 
@@ -234,25 +221,8 @@ func _release_pad() -> void:
 		pad["waiting"] = -1
 
 
-func _clear_buttons() -> void:
-	for link in _yes.pressed.get_connections():
-		_yes.pressed.disconnect(link["callable"])
-	for link in _no.pressed.get_connections():
-		_no.pressed.disconnect(link["callable"])
-
-
 func _say(text: String) -> void:
-	_clear_buttons()
-	_prompt.text = text
-	_set_yes(false)
-	_layer.visible = true
-	_no_caption.text = "OK"
-	_layout_prompt()
-	_no.pressed.connect(func() -> void:
-		_no_caption.text = "No"
-		_set_yes(true)
-		_decline()
-	, CONNECT_ONE_SHOT)
+	_prompt.tell("Goofy Speedway", text, _LOOK.BLUE, _decline)
 
 
 func _wait_out(hit: Dictionary) -> void:
@@ -348,9 +318,18 @@ func _board_begin(hit: Dictionary) -> void:
 		toon.ensure_clip("feedPet")
 		toon.release_pose()
 		toon.clear_gesture()
-	_clear_buttons()
-	_no.pressed.connect(_board_exit, CONNECT_ONE_SHOT)
-	_show_clock(true)
+	var track := int(hit.get("track", 0))
+	var race_type := int(hit.get("type", 0))
+	if _viewing:
+		_card.about("Show Off Your Kart", "Other Toons can come and look!", _LOOK.TEAL, 1)
+	else:
+		var fee := _RULES.entry_fee(track, race_type)
+		var cost := "%s race" % _RULES.RACE_NAMES[race_type]
+		if fee > 0:
+			cost += " - %d tickets" % fee
+		var seats: Array = (_pads[_board_pad] as Dictionary).get("blocks", []) if _board_pad >= 0 and _board_pad < _pads.size() else []
+		_card.about(_RULES.track_name(track), cost, _tint_of(race_type), maxi(seats.size(), 1))
+	_card.visible = true
 	_paint_clock()
 
 
@@ -603,7 +582,7 @@ func _start_tunnel() -> void:
 		return
 	_drive = 2.0
 	_drive_from = _board_kart.global_position
-	_layer.visible = false
+	_card.visible = false
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	add_child(layer)
@@ -693,34 +672,23 @@ func _board_stop() -> void:
 	_board_anchor = null
 	if _appear != null:
 		_appear.stop()
-	_show_clock(false)
-	_layer.visible = false
+	_card.visible = false
 
 
-func _show_clock(clock: bool) -> void:
-	_layer.visible = true
-	var dim := _prompt_root.get_child(0) as CanvasItem
-	var frame := _prompt_root.get_child(1) as CanvasItem
-	dim.visible = not clock
-	frame.visible = not clock
-	_prompt.visible = not clock
-	_clock_face.visible = clock
-	_clock.visible = clock
-	_set_yes(false)
-	_no.visible = true
-	_no_caption.visible = true
-	if clock:
-		_no_caption.text = "Exit"
-		_prompt_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	else:
-		_prompt_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_layout_prompt()
-
-
+## The card shows the wait, and everyone who has a kart on this pad.
 func _paint_clock() -> void:
-	if _clock == null:
-		return
-	_clock.text = str(int(ceil(_race_left)))
+	_card.show_time(_race_left, _RULES.COUNTDOWN)
+	var names: PackedStringArray = []
+	var tints: Array[Color] = []
+	var rows := _RACES.pads()
+	if not _viewing and _board_pad >= 0 and _board_pad < rows.size() and rows[_board_pad] is Dictionary:
+		for listed: Variant in (rows[_board_pad] as Dictionary).get("names", []):
+			names.append(String(listed))
+	if names.is_empty():
+		names.append(_GARAGE.racer_name())
+	for index: int in names.size():
+		tints.append([_LOOK.BLUE, _LOOK.RED, _LOOK.GREEN, _LOOK.ORANGE][index % 4])
+	_card.riders(names, tints)
 
 
 func _play_appear() -> void:
@@ -976,118 +944,11 @@ func _hold(holding: bool) -> void:
 
 
 func _build_prompt() -> void:
-	# TTGlobalDialog, style YesNo. The cream card is dialog_box_gui, and the
-	# choices are the check and the X from dialog_box_buttons_gui.
-	_layer = CanvasLayer.new()
-	_layer.layer = 30
-	_layer.visible = false
-	add_child(_layer)
-	_prompt_root = Control.new()
-	_prompt_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_prompt_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_layer.add_child(_prompt_root)
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.5)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_prompt_root.add_child(dim)
-	var frame := TextureRect.new()
-	frame.texture = _DIALOG
-	frame.modulate = _CREAM
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_prompt_root.add_child(frame)
-	_prompt = Label.new()
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_prompt_root.add_child(_prompt)
-	_yes = _choice(_YES_UP, _YES_DOWN, _YES_HOVER)
-	_yes_caption = _choice_caption("Yes")
-	_no = _choice(_NO_UP, _NO_DOWN, _NO_HOVER)
-	_no_caption = _choice_caption("No")
-	# ToontownTimer on a starting block: alarm clock at (1.16, 0, -0.73), scale 0.3.
-	_clock_face = TextureRect.new()
-	_clock_face.texture = _CLOCK
-	_clock_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_clock_face.stretch_mode = TextureRect.STRETCH_SCALE
-	_clock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clock_face.visible = false
-	_prompt_root.add_child(_clock_face)
-	_clock = Label.new()
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clock.visible = false
-	_prompt_root.add_child(_clock)
-	var view := get_viewport()
-	if view != null and not view.size_changed.is_connected(_layout_prompt):
-		view.size_changed.connect(_layout_prompt)
-	_layout_prompt()
-
-
-func _choice(up: Texture2D, down: Texture2D, hover: Texture2D) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = up
-	button.texture_pressed = down
-	button.texture_hover = hover
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_GUI.button_sounds(button)
-	_prompt_root.add_child(button)
-	return button
-
-
-func _choice_caption(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_prompt_root.add_child(label)
-	return label
-
-
-func _set_yes(shown: bool) -> void:
-	_yes.visible = shown
-	_yes_caption.visible = shown
-	_layout_prompt()
-
-
-func _layout_prompt() -> void:
-	if _prompt_root == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	if _clock_face != null and _clock_face.visible:
-		_GUI.place(_clock_face, view, 1.16, -0.73, 0.7417 * 0.3, 0.7292 * 0.3)
-		_GUI.place(_clock, view, 1.16, -0.73, 0.22, 0.16)
-		var digits := maxi(int(round(0.12 * view.y * 0.5)), 1)
-		_GUI.style_label(_clock, Color(0, 0, 0), digits, Color(0, 0, 0, 0), 0)
-		_place_choice(_no, _no_caption, view, 1.16)
-		_GUI.place(_no, view, 1.16, -0.9, 0.1, 0.1)
-		_GUI.place(_no_caption, view, 1.16, -1.02, 0.36, 0.1)
-		return
-	# dialog_box_gui tight bounds. OTPDialog text is scale 0.07, wrap 12.
-	_GUI.place(_prompt_root.get_child(1), view, 0.0, 0.0, 1.1122, 1.1861)
-	var px := maxi(int(round(0.07 * view.y * 0.5)), 1)
-	_GUI.style_label(_prompt, Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
-	_GUI.place(_prompt, view, 0.0, 0.16, 0.84, 0.5)
-	var yes_x := -0.2
-	var no_x := 0.2
-	if not _yes.visible:
-		no_x = 0.0
-	_place_choice(_yes, _yes_caption, view, yes_x)
-	_place_choice(_no, _no_caption, view, no_x)
-
-
-func _place_choice(button: TextureButton, caption: Label, view: Vector2, x: float) -> void:
-	_GUI.place(button, view, x, -0.32, 0.1, 0.1)
-	var px := maxi(int(round(0.05 * view.y * 0.5)), 1)
-	_GUI.style_label(caption, Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
-	_GUI.place(caption, view, x, -0.44, 0.36, 0.1)
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_prompt = _PROMPT.new()
+	layer.add_child(_prompt)
+	_card = _CARD.new()
+	_card.hopped_off.connect(_board_exit)
+	layer.add_child(_card)

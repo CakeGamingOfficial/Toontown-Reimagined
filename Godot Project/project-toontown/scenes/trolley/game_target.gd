@@ -99,7 +99,6 @@ func begin() -> void:
 	super.begin()
 	_hold_clock = true
 	_clock_face.visible = false
-	_clock_num.visible = false
 
 
 func _build() -> void:

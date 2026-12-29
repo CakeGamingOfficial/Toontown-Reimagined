@@ -176,7 +176,6 @@ func _hide_clock() -> void:
 	_hold_clock = true
 	duration = 1.0
 	_clock_face.visible = false
-	_clock_num.visible = false
 
 
 func _check_done() -> void:

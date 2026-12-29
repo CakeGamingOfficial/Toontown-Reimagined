@@ -3,6 +3,7 @@ extends RefCounted
 ## Stands a Goon up and plays its walk, its fall and its getting up. goon.glb is Y-up and faces +Z.
 ## Goon.initGoon turns the model half way round, and so does stand().
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 ## walk, collapse and recovery. Every joint, one pose a frame.
 const _CLIP := "res://assets/cog_hq/goon_%s.json"
 ## GoonGlobals.ANIM_WALK_RATE. The clip plays at velocity / (rate * scale).
@@ -25,6 +26,7 @@ static func stand(mesh: Node3D, z_up: bool, scale: float, kind: String = "pg") -
 		turn = Basis(Vector3.LEFT, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 1.0, 0.0))
 	mesh.basis = turn.scaled(Vector3.ONE * scale)
 	one_hat(mesh, kind)
+	_LIGHT.use(mesh)
 
 
 static func one_hat(mesh: Node3D, kind: String = "pg") -> void:

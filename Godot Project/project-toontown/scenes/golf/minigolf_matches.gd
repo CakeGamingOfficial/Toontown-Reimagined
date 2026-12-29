@@ -3,14 +3,19 @@ extends Node
 
 ## The district runs the minigolf round. A client sends a tee, an aim, or a
 ## swing. The ball is rolled here once, and every toon plays that same path.
+## Each hole opens with a flight over it. Then the toons take turns, one swing
+## each, until everybody is in the cup or out of swings.
 ## GolfManagerAI allowed four toons on a kart. The kart rows are the 3, 6, and
 ## 9 hole courses.
 
 const _CHANNEL := "minigolf"
+## A cart is back for the next toons this long after it leaves.
+const _AWAY := 12.0
 
 var _karts: Array = []
 var _matches: Array = []
-var _queued: Array = []
+var _rolling: Array = []
+var _kicked: Dictionary = {}
 var _seq := 1
 var _since := 0.0
 
@@ -26,17 +31,25 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not ToonNet.is_authority() or _queued.is_empty():
+	if _rolling.is_empty() or not ToonNet.is_authority():
 		return
-	var batch: Array = _queued
-	_queued = []
-	for item in batch:
+	var waiting: Array = []
+	for item: Dictionary in _rolling:
+		if not WorkerThreadPool.is_task_completed(int(item["task"])):
+			waiting.append(item)
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(item["task"]))
 		var game: Dictionary = item["game"]
-		if not _matches.has(game):
-			continue
-		if int(_player(game).get("peer", -1)) != int(item["peer"]):
-			continue
-		_swing_player(game, float(item["hold"]), float(item["aim"]))
+		# The toon may have left while the ball was being worked out.
+		if _matches.has(game) and int(_player(game).get("peer", -1)) == int(item["peer"]):
+			_hit(game, item["shot"], float(item["aim"]))
+	_rolling = waiting
+
+
+func _exit_tree() -> void:
+	for item: Dictionary in _rolling:
+		WorkerThreadPool.wait_for_task_completion(int(item["task"]))
+	_rolling.clear()
 
 
 func _process(delta: float) -> void:
@@ -51,7 +64,7 @@ func _process(delta: float) -> void:
 
 
 func _anyone() -> bool:
-	if not _matches.is_empty():
+	if not _matches.is_empty() or not _kicked.is_empty():
 		return true
 	for kart in _karts:
 		if not (kart["seats"] as Array).is_empty():
@@ -82,6 +95,12 @@ static func mine() -> Dictionary:
 		if item is Dictionary and _has_av(item, av):
 			return item
 	return {}
+
+
+## True for a moment after the course sends this toon home for standing still.
+static func sent_home() -> bool:
+	var gone: Array = ToonNet.latest(_CHANNEL).get("kicked", [])
+	return gone.has(ToonRoster.avatar_id())
 
 
 static func seated_kart() -> int:
@@ -123,6 +142,8 @@ func _act(peer: int, kind: String, a: int, b: float, c: float) -> void:
 		_aim(peer, b)
 	elif kind == "swing":
 		_swing(peer, b, c)
+	elif kind == "fly":
+		_skip_flight(peer)
 	elif kind == "skip":
 		_skip_hole(peer)
 	_publish()
@@ -149,18 +170,24 @@ func _tick(delta: float) -> void:
 		if float(game["timer"]) > 0.0:
 			continue
 		var phase := String(game["phase"])
-		if phase == "tee":
+		if phase == "fly":
+			_open_tee(game)
+		elif phase == "tee":
 			_ready_player(game)
 		elif phase == "aim":
-			_queue_swing(game, 0.85, _toward_cup(game))
+			_miss_turn(game)
 		elif phase == "roll":
 			_land(game)
-		elif phase == "sunk":
+		elif phase == "rest":
 			_advance(game)
 		elif phase == "card":
 			finished.append(game)
 	for game in finished:
 		_matches.erase(game)
+	for av: int in _kicked.keys():
+		_kicked[av] = float(_kicked[av]) - delta
+		if float(_kicked[av]) <= 0.0:
+			_kicked.erase(av)
 
 
 func _join(kart_index: int, who: Dictionary) -> void:
@@ -200,10 +227,17 @@ func _drop(peer: int) -> void:
 		if removed < 0:
 			continue
 		game["players"] = next
+		if String(game["phase"]) != "card":
+			(game["gone"] as Array).append({"name": players[removed]["name"], "scores": players[removed]["scores"]})
 		if next.is_empty():
 			gone.append(game)
 			continue
-		if String(game["phase"]) != "card" and removed == int(game["turn"]):
+		var phase := String(game["phase"])
+		if phase == "fly":
+			game["turn"] = 0
+			_open_if_ready(game)
+			continue
+		if phase != "card" and removed == int(game["turn"]):
 			# The toon at the ball left. The next one starts their own turn.
 			game["turn"] = posmod(removed - 1, next.size())
 			_advance(game)
@@ -212,8 +246,6 @@ func _drop(peer: int) -> void:
 			game["turn"] = 0
 		elif removed < int(game["turn"]):
 			game["turn"] = int(game["turn"]) - 1
-		if String(game["phase"]) != "card":
-			_skip_finished(game)
 	for game in gone:
 		_matches.erase(game)
 
@@ -226,11 +258,7 @@ func _tee(peer: int, tee: int) -> void:
 	if int(player["peer"]) != peer:
 		return
 	var tees: Array = MiniGolfRules.hole(_hole_id(game))["tees"]
-	player["tee"] = clampi(tee, 0, tees.size() - 1)
-	var spot: Vector3 = tees[int(player["tee"])]
-	player["lie_x"] = spot.x
-	player["lie_y"] = spot.y + MiniGolfRules.BALL_RADIUS
-	player["lie_z"] = spot.z
+	_place_on_tee(game, player, posmod(tee, tees.size()))
 	game["aim"] = _toward_cup(game)
 
 
@@ -285,6 +313,8 @@ func _launch(kart: Dictionary) -> void:
 			"lie_y": 0.0,
 			"lie_z": 0.0,
 			"aim_time": 0.0,
+			"missed": 0,
+			"flown": false,
 		})
 	var game := {
 		"id": _seq,
@@ -301,6 +331,8 @@ func _launch(kart: Dictionary) -> void:
 		"shot_time": 0.0,
 		"path": [],
 		"players": players,
+		"gone": [],
+		"note": "",
 		"winner": "",
 	}
 	_seq += 1
@@ -309,103 +341,151 @@ func _launch(kart: Dictionary) -> void:
 
 
 func _start_hole(game: Dictionary) -> void:
-	var info := MiniGolfRules.hole(_hole_id(game))
-	var tees: Array = info["tees"]
-	var spot: Vector3 = tees[mini(1, tees.size() - 1)]
-	for player in game["players"]:
+	var hole_id := _hole_id(game)
+	# Reading the hole takes a moment, so do it while the camera flies.
+	MiniGolfRules.course_of(hole_id)
+	MiniGolfRules.boxes(hole_id)
+	var tees: Array = MiniGolfRules.hole(hole_id)["tees"]
+	for player: Dictionary in game["players"]:
 		var scores: Array = player["scores"]
 		scores.append(0)
 		player["in"] = false
-		player["tee"] = mini(1, tees.size() - 1)
-		player["lie_x"] = spot.x
-		player["lie_y"] = spot.y + MiniGolfRules.BALL_RADIUS
-		player["lie_z"] = spot.z
+		player["flown"] = false
+		_place_on_tee(game, player, mini(1, tees.size() - 1))
+	for player: Dictionary in game["gone"]:
+		(player["scores"] as Array).append(0)
 	game["turn"] = 0
+	game["phase"] = "fly"
+	game["timer"] = MiniGolfRules.flight_time(hole_id)
+	game["path"] = []
+	game["note"] = ""
+	game["aim"] = _toward_cup(game)
+
+
+func _place_on_tee(game: Dictionary, player: Dictionary, tee: int) -> void:
+	var hole_id := _hole_id(game)
+	var spot: Vector3 = (MiniGolfRules.hole(hole_id)["tees"] as Array)[tee]
+	spot = MiniGolfRules.on_the_green(hole_id, spot)
+	player["tee"] = tee
+	player["lie_x"] = spot.x
+	player["lie_y"] = spot.y
+	player["lie_z"] = spot.z
+
+
+func _skip_flight(peer: int) -> void:
+	var game := _current(peer)
+	if game.is_empty() or String(game["phase"]) != "fly":
+		return
+	for player: Dictionary in game["players"]:
+		if int(player["peer"]) == peer:
+			player["flown"] = true
+	_open_if_ready(game)
+
+
+## The flight ends early once everybody has asked to skip it.
+func _open_if_ready(game: Dictionary) -> void:
+	for player: Dictionary in game["players"]:
+		if not bool(player["flown"]):
+			return
+	_open_tee(game)
+
+
+func _open_tee(game: Dictionary) -> void:
 	game["phase"] = "tee"
 	game["timer"] = MiniGolfRules.TEE_TIME
-	game["path"] = []
 	game["aim"] = _toward_cup(game)
 
 
 func _ready_player(game: Dictionary) -> void:
-	var player: Dictionary = _player(game)
-	var info := MiniGolfRules.hole(_hole_id(game))
-	var tees: Array = info["tees"]
-	var tee := clampi(int(player["tee"]), 0, tees.size() - 1)
-	var spot: Vector3 = tees[tee]
-	player["lie_x"] = spot.x
-	player["lie_y"] = spot.y + MiniGolfRules.BALL_RADIUS
-	player["lie_z"] = spot.z
 	game["phase"] = "aim"
 	game["timer"] = MiniGolfRules.AIM_TIME
 	game["aim"] = _toward_cup(game)
 	game["path"] = []
+
+
+## Nobody swung before the clock ran out. It costs a swing the first time, and
+## a toon who does it twice in a row is sent home so the others can play.
+func _miss_turn(game: Dictionary) -> void:
+	var player: Dictionary = _player(game)
+	player["missed"] = int(player["missed"]) + 1
+	player["aim_time"] = float(player["aim_time"]) + MiniGolfRules.AIM_TIME
+	if int(player["missed"]) >= 2:
+		_kicked[int(player["av"])] = 6.0
+		_drop(int(player["peer"]))
+		return
+	var scores: Array = player["scores"]
+	var hole_i := int(game["hole_i"])
+	scores[hole_i] = int(scores[hole_i]) + 1
+	_rest(game, "missed")
 
 
 func _queue_swing(game: Dictionary, hold: float, aim: float) -> void:
 	if String(game["phase"]) != "aim":
 		return
-	if int(game.get("sim_tries", 0)) == 0:
-		var player: Dictionary = _player(game)
-		var aimed := MiniGolfRules.AIM_TIME - maxf(float(game["timer"]), 0.0)
-		player["aim_time"] = float(player.get("aim_time", 0.0)) + maxf(aimed, 0.0)
+	var player: Dictionary = _player(game)
+	var aimed := MiniGolfRules.AIM_TIME - maxf(float(game["timer"]), 0.0)
+	player["aim_time"] = float(player["aim_time"]) + maxf(aimed, 0.0)
+	player["missed"] = 0
 	game["phase"] = "roll"
 	game["timer"] = 60.0
-	_queued.append({"game": game, "peer": int(_player(game).get("peer", -1)), "hold": hold, "aim": aim})
+	game["aim"] = aim
+	game["path"] = []
+	var hole_id := _hole_id(game)
+	var lie := Vector3(float(player["lie_x"]), float(player["lie_y"]), float(player["lie_z"]))
+	# The ball leaves when the club reaches it, so a moving board has moved on.
+	var when := float(game["clock"]) + MiniGolfRules.CONTACT
+	var power := MiniGolfRules.power_from_hold(hold)
+	MiniGolfRules.course_of(hole_id)
+	MiniGolfRules.boxes(hole_id)
+	var shot: Dictionary = {}
+	var task := WorkerThreadPool.add_task(func() -> void: shot.merge(MiniGolfRules.roll(hole_id, lie, aim, power, when)))
+	_rolling.append({"game": game, "peer": int(player["peer"]), "aim": aim, "shot": shot, "task": task})
 
 
-func _swing_player(game: Dictionary, hold: float, aim: float) -> void:
+func _hit(game: Dictionary, shot: Dictionary, aim: float) -> void:
+	if shot.is_empty() or String(game["phase"]) != "roll":
+		return
 	var player: Dictionary = _player(game)
 	var scores: Array = player["scores"]
 	var hole_i := int(game["hole_i"])
-	game["aim"] = aim
-	var shot: Dictionary = MiniGolfRules.roll(
-		_hole_id(game),
-		Vector3(float(player["lie_x"]), float(player["lie_y"]), float(player["lie_z"])),
-		aim,
-		hold,
-		float(game.get("clock", 0.0))
-	)
-	if not bool(shot.get("ready", true)) and int(game.get("sim_tries", 0)) < 8:
-		game["sim_tries"] = int(game.get("sim_tries", 0)) + 1
-		game["phase"] = "aim"
-		_queue_swing(game, hold, aim)
-		return
-	game["sim_tries"] = 0
 	scores[hole_i] = int(scores[hole_i]) + 1
-	if bool(shot["oob"]):
-		pass
-	elif bool(shot["in"]):
-		player["in"] = true
-		var info := MiniGolfRules.hole(_hole_id(game))
-		var cup: Vector3 = info["cup"]
-		player["lie_x"] = cup.x
-		player["lie_y"] = cup.y + MiniGolfRules.BALL_RADIUS
-		player["lie_z"] = cup.z
-	else:
-		player["lie_x"] = float(shot["x"])
-		player["lie_y"] = float(shot["y"])
-		player["lie_z"] = float(shot["z"])
-	if int(scores[hole_i]) >= MiniGolfRules.MAX_SWINGS:
-		player["in"] = true
+	player["in"] = bool(shot["in"])
+	player["lie_x"] = float(shot["x"])
+	player["lie_y"] = float(shot["y"])
+	player["lie_z"] = float(shot["z"])
+	game["aim"] = aim
 	game["path"] = shot["path"]
+	game["bumps"] = shot["bumps"]
+	game["lost"] = bool(shot["oob"])
+	game["drop_at"] = float(shot["drop_at"])
 	game["shot_time"] = float(shot["time"])
 	game["shot"] = int(game["shot"]) + 1
-	game["phase"] = "roll"
-	game["timer"] = float(shot["time"])
+	game["timer"] = MiniGolfRules.CONTACT + float(shot["time"])
 
 
 func _land(game: Dictionary) -> void:
-	game["path"] = []
 	var player: Dictionary = _player(game)
+	var strokes := int((player["scores"] as Array)[int(game["hole_i"])])
+	var most := MiniGolfRules.max_swings(_hole_id(game))
 	if bool(player["in"]):
-		# A moment for the toon to cheer, or not, before the next turn.
-		game["phase"] = "sunk"
-		game["timer"] = 2.0
-		return
-	game["phase"] = "aim"
-	game["timer"] = MiniGolfRules.AIM_TIME
-	game["aim"] = _toward_cup(game)
+		_rest(game, "in")
+	elif strokes >= most:
+		_rest(game, "out")
+	elif bool(game.get("lost", false)):
+		_rest(game, "lost")
+	else:
+		_rest(game, "")
+
+
+## A moment for everybody to see how the shot went.
+func _rest(game: Dictionary, note: String) -> void:
+	var player: Dictionary = _player(game)
+	if int((player["scores"] as Array)[int(game["hole_i"])]) >= MiniGolfRules.max_swings(_hole_id(game)):
+		player["in"] = true
+	game["note"] = note
+	game["path"] = []
+	game["phase"] = "rest"
+	game["timer"] = 3.5 if bool(player["in"]) or note == "missed" else 1.2
 
 
 func _advance(game: Dictionary) -> void:
@@ -413,79 +493,60 @@ func _advance(game: Dictionary) -> void:
 	if players.is_empty():
 		_matches.erase(game)
 		return
+	game["note"] = ""
+	game["path"] = []
 	var start := int(game["turn"])
 	for step in players.size():
 		var index := (start + 1 + step) % players.size()
-		if not bool(players[index]["in"]):
-			game["turn"] = index
-			var scores: Array = players[index]["scores"]
-			if int(scores[int(game["hole_i"])]) <= 0:
-				game["phase"] = "tee"
-				game["timer"] = MiniGolfRules.TEE_TIME
-				var info := MiniGolfRules.hole(_hole_id(game))
-				var tees: Array = info["tees"]
-				var spot: Vector3 = tees[mini(1, tees.size() - 1)]
-				players[index]["tee"] = mini(1, tees.size() - 1)
-				players[index]["lie_x"] = spot.x
-				players[index]["lie_y"] = spot.y + MiniGolfRules.BALL_RADIUS
-				players[index]["lie_z"] = spot.z
-			else:
-				game["phase"] = "aim"
-				game["timer"] = MiniGolfRules.AIM_TIME
-			game["aim"] = _toward_cup(game)
-			game["path"] = []
-			return
-	if int(game["hole_i"]) + 1 >= (game["holes"] as Array).size():
-		game["phase"] = "card"
-		game["timer"] = 12.0
-		game["winner"] = _winner(game)
-		game["ended"] = float(game["clock"])
-		game["path"] = []
+		if bool(players[index]["in"]):
+			continue
+		game["turn"] = index
+		var scores: Array = players[index]["scores"]
+		if int(scores[int(game["hole_i"])]) <= 0:
+			_open_tee(game)
+		else:
+			_ready_player(game)
 		return
-	game["hole_i"] = int(game["hole_i"]) + 1
-	_start_hole(game)
+	_next_hole(game)
+
+
+func _next_hole(game: Dictionary) -> void:
+	if int(game["hole_i"]) + 1 < (game["holes"] as Array).size():
+		game["hole_i"] = int(game["hole_i"]) + 1
+		_start_hole(game)
+		return
+	game["phase"] = "card"
+	game["timer"] = MiniGolfRules.CARD_TIME
+	game["ranks"] = _ranks(game)
+	game["winner"] = String((game["players"] as Array)[int((game["ranks"] as Array)[0])]["name"])
+	game["ended"] = float(game["clock"])
+	game["path"] = []
 
 
 func _skip_hole(peer: int) -> void:
 	var game := _current(peer)
-	if game.is_empty():
-		return
-	var holes: Array = game["holes"]
-	if int(game["hole_i"]) + 1 >= holes.size():
-		game["phase"] = "card"
-		game["timer"] = 12.0
-		game["winner"] = _winner(game)
-		game["ended"] = float(game["clock"])
-		game["path"] = []
-		return
-	game["hole_i"] = int(game["hole_i"]) + 1
-	_start_hole(game)
+	if not game.is_empty():
+		_next_hole(game)
 
 
-func _skip_finished(game: Dictionary) -> void:
-	var player: Dictionary = _player(game)
-	if String(game["phase"]) in ["roll", "sunk"]:
-		return
-	if player.is_empty() or not bool(player.get("in", false)):
-		return
-	_advance(game)
+## Fewest swings first. The toon who aimed for less time wins a tie.
+func _ranks(game: Dictionary) -> Array:
+	var players: Array = game["players"]
+	var order: Array = range(players.size())
+	order.sort_custom(func(one: int, two: int) -> bool:
+		var first := _total(players[one])
+		var second := _total(players[two])
+		if first != second:
+			return first < second
+		return float(players[one]["aim_time"]) < float(players[two]["aim_time"]))
+	return order
 
 
-func _winner(game: Dictionary) -> String:
-	var best := 9999
-	var names: PackedStringArray = []
-	for player in game["players"]:
-		var total := 0
-		for score in player["scores"]:
-			total += int(score)
-		if total < best:
-			best = total
-			names = PackedStringArray([String(player["name"])])
-		elif total == best:
-			names.append(String(player["name"]))
-	if names.size() == 1:
-		return names[0]
-	return "Tie"
+func _total(player: Dictionary) -> int:
+	var sum := 0
+	for score: int in player["scores"]:
+		sum += score
+	return sum
 
 
 func _toward_cup(game: Dictionary) -> float:
@@ -533,7 +594,7 @@ func _find_peer(peer: int) -> Dictionary:
 
 func _kart_playing(kart_index: int) -> bool:
 	for game in _matches:
-		if int(game["kart"]) == kart_index and String(game["phase"]) != "card":
+		if int(game["kart"]) == kart_index and float(game["clock"]) < _AWAY:
 			return true
 	return false
 
@@ -582,6 +643,7 @@ func _export() -> Dictionary:
 		var scores: Array = []
 		var aims: Array = []
 		var ins: Array = []
+		var flown: Array = []
 		var lies: Array = []
 		for player in game["players"]:
 			avs.append(int(player["av"]))
@@ -590,6 +652,7 @@ func _export() -> Dictionary:
 			scores.append(player["scores"])
 			aims.append(float(player.get("aim_time", 0.0)))
 			ins.append(bool(player["in"]))
+			flown.append(bool(player["flown"]))
 			lies.append(float(player["lie_x"]))
 			lies.append(float(player["lie_y"]))
 			lies.append(float(player["lie_z"]))
@@ -610,6 +673,12 @@ func _export() -> Dictionary:
 			"shot": int(game["shot"]),
 			"shot_time": float(game["shot_time"]),
 			"path": game["path"],
+			"bumps": game.get("bumps", []),
+			"drop_at": float(game.get("drop_at", -1.0)),
+			"note": String(game["note"]),
+			"flown": flown,
+			"gone": game["gone"],
+			"ranks": game.get("ranks", []),
 			"avs": avs,
 			"peers": peers,
 			"names": names,
@@ -620,4 +689,4 @@ func _export() -> Dictionary:
 			"winner": String(game["winner"]),
 			"ended": float(game.get("ended", 0.0)),
 		})
-	return {"karts": karts, "matches": matches}
+	return {"karts": karts, "matches": matches, "kicked": _kicked.keys()}

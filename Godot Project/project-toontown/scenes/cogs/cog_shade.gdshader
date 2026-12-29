@@ -7,12 +7,6 @@ uniform float use_albedo_texture = 0.0;
 uniform float use_vertex_color = 0.0;
 // Glasses and the medallion. 0 keeps the whole surface.
 uniform float cutout = 0.0;
-// View space, from the upper right, so a white head gets the same falloff
-// the original suit has instead of sitting fullbright under the street lights.
-uniform vec3 light_direction = vec3(0.45, 0.8, 0.35);
-uniform float ambient = 0.58;
-uniform float key_light = 0.48;
-uniform float wrap = 0.6;
 // 0 shows this frame. In between, CUSTOM0 is the next position and TANGENT
 // is the next normal, so the pose moves at the display rate.
 uniform float pose_blend = 0.0;
@@ -43,9 +37,6 @@ void fragment() {
 	if (use_vertex_color > 0.5) {
 		tint *= COLOR.rgb;
 	}
-	vec3 color = tint * sampled.rgb;
-	vec3 normal_view = normalize(NORMAL);
-	vec3 light_view = normalize(light_direction);
-	float wrapped = clamp((dot(normal_view, light_view) + wrap) / (1.0 + wrap), 0.0, 1.0);
-	ALBEDO = color * (ambient + key_light * wrapped);
+	// No lamps, like the original. The folds and shadows are in the picture.
+	ALBEDO = tint * sampled.rgb;
 }

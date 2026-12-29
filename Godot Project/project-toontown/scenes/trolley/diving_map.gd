@@ -55,6 +55,8 @@ func open(chests: int, styles: Array[ToonStyle], laffs: Array[Vector2i]) -> void
 		face.setup(styles[index])
 		face.set_hp(laffs[index].x, laffs[index].y, true)
 		face.modulate = modulate
+		# It has no place on the map until the diving starts.
+		face.visible = false
 		_faces.append(face)
 
 

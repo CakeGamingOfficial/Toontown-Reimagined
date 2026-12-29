@@ -2144,8 +2144,8 @@ func _shade_material(source: BaseMaterial3D) -> ShaderMaterial:
 	return material
 
 
-## The exported glove still carries hand.png. That picture is what draws the white
-## chips across the fingers. The original geom turns the texture off and tints the mesh.
+## The two taller suits have hand.png, which draws the fingers, and the original
+## tints it. The stout one has bare hands in the plain color.
 func _paint_hands(actor: Node) -> void:
 	var tint := _CORP_HAND
 	if _HAND_COLOR.has(cog_code):
@@ -2163,7 +2163,8 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 			var material := mesh_node.get_surface_override_material(index) as ShaderMaterial
 			if material == null:
 				continue
-			material.set_shader_parameter("use_albedo_texture", 0.0)
+			if body == "c":
+				material.set_shader_parameter("use_albedo_texture", 0.0)
 			material.set_shader_parameter("use_vertex_color", 0.0)
 			material.set_shader_parameter("albedo_color", tint)
 	for child in node.get_children():

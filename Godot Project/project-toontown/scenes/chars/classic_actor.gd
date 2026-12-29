@@ -3,6 +3,7 @@ extends Node3D
 ## A baked classic character. The glb is the standing pose, and each clip
 ## file is a TWALK3 bank of posed vertices plus the joints that follow them.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 var model_path := ""
 var clip_prefix := ""
 var idle_name := "wait"
@@ -41,6 +42,7 @@ func _ready() -> void:
 		for clip_name in [idle_name, walk_name]:
 			_banks[clip_name] = _read_bank(clip_prefix + "." + clip_name)
 	_rename_ears(self)
+	_LIGHT.use(self)
 	_show_both_sides()
 	_seat_pupils()
 	_find_lids()

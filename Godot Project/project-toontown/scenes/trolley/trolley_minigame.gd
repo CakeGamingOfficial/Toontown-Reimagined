@@ -5,7 +5,7 @@ extends Node3D
 
 signal finished(score: float)
 
-const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
+const _CLOCK := preload("res://scenes/gui/game_clock.gd")
 
 var title := "Trolley Game"
 var instructions := ""
@@ -34,8 +34,10 @@ var _remotes: RemoteToons
 var _tags: Nametags
 var _last_feet := Vector3.ZERO
 var _hud: Label
-var _clock_face: TextureRect
-var _clock_num: Label
+var _clock_face: Control
+## What the clock counts down from, and what it last showed.
+var _clock_whole := 60.0
+var _clock_was := -1.0
 var _board: MinigameBoard
 var _shared := RandomNumberGenerator.new()
 var _shared_ready := false
@@ -117,7 +119,6 @@ func begin() -> void:
 	playing = true
 	if _clock_face != null:
 		_clock_face.visible = true
-		_clock_num.visible = true
 		_layout_clock(true)
 	# The slingshot board stays hidden until the first landing.
 	if _board != null:
@@ -214,7 +215,6 @@ func show_board(kind: String) -> void:
 	_board.open(kind)
 	if _clock_face != null:
 		layer.move_child(_clock_face, -1)
-		layer.move_child(_clock_num, -1)
 
 
 func _stage() -> void:
@@ -253,28 +253,17 @@ func _stage() -> void:
 	_hud.add_theme_color_override("font_color", Color(0.9, 0.1, 0.1))
 	_hud.add_theme_font_size_override("font_size", 36)
 	layer.add_child(_hud)
-	# ToontownTimer.posInTopRightCorner, scale 0.45, alarm clock from clock_gui.
-	_clock_face = TextureRect.new()
-	_clock_face.texture = _CLOCK
-	_clock_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_clock_face.stretch_mode = TextureRect.STRETCH_SCALE
-	_clock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_face = _CLOCK.new()
 	_clock_face.visible = false
 	layer.add_child(_clock_face)
-	_clock_num = Label.new()
-	_clock_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_clock_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clock_num.visible = false
-	layer.add_child(_clock_num)
 	var view := get_viewport()
 	if not view.size_changed.is_connected(_on_view_resized):
 		view.size_changed.connect(_on_view_resized)
 
 
 func _on_view_resized() -> void:
-	if _clock_face != null and _clock_face.visible:
-		_layout_clock(true)
+	if _clock_face != null:
+		_clock_face.call("put", _aspect_rect(1.16, 0.83, 0.0, 0.0).position, float(_font_px(0.125)))
 	if _board != null:
 		_board.relayout()
 
@@ -282,28 +271,12 @@ func _on_view_resized() -> void:
 func _layout_clock(force: bool) -> void:
 	if _clock_face == null or not _clock_face.visible:
 		return
-	var clock_w := 0.7417 * 0.45
-	var clock_h := 0.7292 * 0.45
-	var clock := _aspect_rect(1.16, 0.83, clock_w, clock_h)
-	_clock_face.position = clock.position
-	_clock_face.size = clock.size
-	var whole := maxi(int(ceil(duration)), 0)
-	if not force and _clock_num.text == str(whole):
-		return
-	_clock_num.text = str(whole)
-	var late := whole <= 5
-	var text_scale := 0.27
-	if str(whole).length() <= 1:
-		text_scale = 0.34
-	elif str(whole).length() >= 3:
-		text_scale = 0.2
-	ToonGui.style_label(_clock_num, Color(1, 0, 0, 1) if late else Color(0, 0, 0, 1), _font_px(text_scale * 0.45), Color(0, 0, 0, 0), 0)
-	# The white face sits a little left of and below the middle of alarm_clock.
-	var face_x := 1.16 + (28.5 / 61.0 - 0.5) * clock_w
-	var face_z := 0.83 - (33.5 / 61.0 - 0.5) * clock_h
-	var box := _aspect_rect(face_x, face_z, 0.26, 0.16)
-	_clock_num.position = box.position
-	_clock_num.size = box.size
+	# A game that starts its clock over, for a new round, counts from the new time.
+	if force or duration > _clock_was + 0.05:
+		_clock_whole = maxf(duration, 0.1)
+		_clock_face.call("put", _aspect_rect(1.16, 0.83, 0.0, 0.0).position, float(_font_px(0.125)))
+	_clock_was = duration
+	_clock_face.call("show_time", duration, _clock_whole)
 
 
 func _aspect_rect(ax: float, az: float, aw: float, ah: float) -> Rect2:
@@ -317,6 +290,16 @@ func _aspect_rect(ax: float, az: float, aw: float, ah: float) -> Rect2:
 
 func _font_px(aspect_height: float) -> int:
 	return maxi(int(round(aspect_height * get_viewport().get_visible_rect().size.y * 0.5)), 8)
+
+
+## Big words with a white edge and a soft shadow, the way every game shouts.
+func _bold(label: Label, ink: Color, aspect_height: float) -> void:
+	var px := _font_px(aspect_height)
+	ToonGui.style_sign(label, ink, px, Color.WHITE, maxi(int(px * 0.2), 2))
+	label.add_theme_color_override("font_shadow_color", Color(0.05, 0.05, 0.2, 0.45))
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", maxi(int(px * 0.09), 1))
+	label.add_theme_constant_override("shadow_outline_size", maxi(int(px * 0.2), 2))
 
 
 func _make_toon(at: Vector3) -> ToonActor:

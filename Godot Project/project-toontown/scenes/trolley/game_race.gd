@@ -730,7 +730,7 @@ func _say_card() -> void:
 		_card_text.text = "%s is one Fabulous Toon!" % called
 	else:
 		_card_text.text = "%s draws: %s" % [called, line]
-	ToonGui.style_sign(_card_text, Color(1.0, 0.0, 0.0), _font_px(0.14), Color(0.0, 0.0, 0.0, 0.0), 0)
+	_bold(_card_text, Color(0.9, 0.12, 0.12), 0.13)
 	_card_text.visible = true
 	if int(entry[0]) < 0 or int(entry[1]) > 0:
 		_sfx("MG_neg_buzzer")
@@ -864,13 +864,12 @@ func _tick_camera(delta: float) -> void:
 
 
 func _sync_clock() -> void:
-	if _clock_face == null or _clock_num == null:
+	if _clock_face == null:
 		return
 	var show := playing and _phase == "pick" and not _picked
 	for die in _dice:
 		die.visible = show
 	_clock_face.visible = show
-	_clock_num.visible = show
 	# Below zero would end the whole game.
 	duration = clampf(_left, 0.01, _INPUT)
 

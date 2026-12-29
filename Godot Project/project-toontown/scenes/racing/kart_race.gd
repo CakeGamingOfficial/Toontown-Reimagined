@@ -17,7 +17,7 @@ const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
 const _SCENERY := preload("res://scenes/racing/race_scenery.gd")
 const _MOTION := preload("res://scenes/racing/kart_motion.gd")
 const _GAGS := preload("res://scenes/battle/gag_paint.gd")
-const _FACES := preload("res://scenes/friends/friend_faces.gd")
+const _HUD := preload("res://scenes/racing/race_hud.gd")
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 ## Every track and wall polygon, sorted by what it is made of.
@@ -25,29 +25,17 @@ const _SOLIDS := "res://assets/racing/tracks/surfaces.json"
 const _AUDIO := "res://assets/racing/audio/"
 const _QBOX := "res://assets/racing/props/qbox.glb"
 const _ARROW := "res://assets/racing/maps/boost_arrow.png"
-const _GAUGE := preload("res://assets/gui/racing/speedometer_gauge.png")
-const _NEEDLE := preload("res://assets/gui/racing/speedometer_spin.png")
-const _FACE := preload("res://assets/gui/racing/speedometer_face.png")
-const _TICS := preload("res://assets/gui/racing/speedometer_tics.png")
-const _RING := preload("res://assets/gui/racing/speedometer_ring.png")
-const _GAG_PANEL := preload("res://assets/gui/racing/gag_panel.png")
-const _MAP_SPOT := preload("res://assets/gui/racing/racing_mapspot.png")
-const _PANEL := preload("res://assets/gui/racing/racing_panel_fg.png")
 const _GAG_BANANA := preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png")
 const _GAG_BOOST := preload("res://assets/gui/racing/boost_arrow.png")
 const _GAG_ANVIL := preload("res://assets/gui/tutorial/gags/inventory_anvil.png")
 const _GAG_PIE := preload("res://assets/gui/tutorial/gags/inventory_creampie.png")
-const _LEAVE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
-const _LEAVE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
-const _LEAVE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
-const _YELLOW := Color(0.95, 0.95, 0, 1)
+const _GOLD := Color(1.0, 0.72, 0.05)
 const _BLOTS: Array[Color] = [
 	Color(0.95, 0.25, 0.2),
 	Color(0.25, 0.45, 0.95),
 	Color(0.2, 0.75, 0.35),
 	Color(0.95, 0.8, 0.2),
 ]
-const _NEEDLE_REST := -75.0
 const _SCENE := "res://scenes/racing/kart_race.tscn"
 const _SPEEDWAY := "res://scenes/playgrounds/goofy_speedway.tscn"
 const _MAX_SPEED := 600.0
@@ -72,7 +60,7 @@ const _ROAD_LAYER := 1 << 19
 const _VIEW := 52.0
 const _TURBO_VIEW := 74.0
 ## getCountdownColor, from Go! up to three.
-const _COUNT_COLORS: Array[Color] = [Color(0.0, 1.0, 0.0), Color(1.0, 1.0, 0.0), Color(1.0, 0.5, 0.0), Color(1.0, 0.0, 0.0)]
+const _COUNT_COLORS: Array[Color] = [Color(0.2, 0.75, 0.2), Color(0.98, 0.76, 0.0), Color(1.0, 0.5, 0.0), Color(0.95, 0.15, 0.1)]
 ## How close to the line two racers must be for a photo finish, by kind of track.
 const _PHOTO: Array[Vector2] = [Vector2(0.01, 0.015), Vector2(0.003, 0.004), Vector2(0.002, 0.003)]
 const _YAW_SLOW := 140.0
@@ -116,11 +104,7 @@ var _motion: _MOTION
 var _surface := "gravel"
 var _slope := Vector3.UP
 var _gap := 0.0
-var _faces: _FACES
-var _heads: Dictionary[int, Control] = {}
 var _photo := false
-var _hud_count: Label
-var _hud_photo: Label
 var _reel: AudioStreamPlayer
 var _grid: Array[int] = []
 var _gag := 0
@@ -135,24 +119,11 @@ var _good: Array[Vector3] = []
 var _good_wait := 0.0
 var _stuck := 0.0
 var _stuck_index := 0
-var _hud_root: Control
-var _hud_lap: Label
-var _hud_note: Label
-var _hud_wrong: Label
-var _hud_place: Label
-var _hud_suffix: Label
-var _hud_speed: Label
-var _needle: TextureRect
-var _gag_icon: TextureRect
-var _map_line: Line2D
-var _map_spot: TextureRect
-var _lap_mins: Array[Label] = []
-var _lap_secs: Array[Label] = []
-var _lap_fracs: Array[Label] = []
+var _hud: _HUD
+## Seconds for every lap so far.
+var _lap_times: Array[float] = [0.0]
 var _split := 0.0
-var _note_left := 0.0
 var _wrong := false
-var _wrong_blink := 0.0
 var _music: AudioStreamPlayer
 var _music_shift: AudioEffectPitchShift
 var _driver: ToonActor
@@ -209,19 +180,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _driver != null:
 		_driver.pose_synced_loop("sit")
-	if _note_left > 0.0:
-		_note_left -= delta
-		if _note_left <= 0.0 and _hud_count != null and not _finished:
-			_hud_count.text = ""
 	if _scenery != null:
 		_scenery.follow(_camera)
-	if _hud_wrong == null:
-		return
-	if not _wrong:
-		_hud_wrong.modulate.a = 0.0
-		return
-	_wrong_blink += delta
-	_hud_wrong.modulate.a = 1.0 if fmod(_wrong_blink, 0.5) < 0.25 else 0.0
+	if _hud != null:
+		_hud.wrong = _wrong and _started
 
 
 func _physics_process(delta: float) -> void:
@@ -509,12 +471,12 @@ func _watch_lap() -> void:
 	# The last lap's time stays up at the finish.
 	if _laps < lap_total:
 		_split = _clock
+		_lap_times.append(0.0)
 	_set_music_tempo(1.0 + float(_laps) * 0.5)
 	if _laps >= lap_total:
 		_end(true, "")
 	else:
-		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), 0.13, _YELLOW)
-		_note_left = 2.0
+		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), _GOLD, 1.0, 2.0)
 
 
 ## Where a spot is along the track, in points and parts of a point.
@@ -866,7 +828,7 @@ func _end(finished: bool, reason: String) -> void:
 	if not is_inside_tree():
 		return
 	if not reason.is_empty():
-		_hud_note.text = reason
+		_hud.note = reason
 		await get_tree().create_timer(4.0).timeout
 		if is_inside_tree():
 			_leave()
@@ -878,11 +840,10 @@ func _end(finished: bool, reason: String) -> void:
 ## until the exit button is pressed.
 func _show_results(result: Dictionary) -> void:
 	ToonTasks.for_selected().note_play("race")
-	_hud_root.visible = false
-	_map_line.visible = false
+	_hud.visible = false
 	var racers: int = _RACES.entered(_RACES.mine())
 	_results = _RESULTS.new()
-	_hud_root.get_parent().add_child(_results)
+	_hud.get_parent().add_child(_results)
 	_results.setup(track_id, race_type, racers, result)
 	_results.closed.connect(_after_results)
 	var style := ToonRoster.selected_style()
@@ -967,30 +928,26 @@ func _wait_for_all() -> void:
 	ToonNet.race_act("ready", {})
 	var until := Time.get_ticks_msec() + int((_RULES.READY_WAIT + 5.0) * 1000.0)
 	while is_inside_tree() and String(_RACES.mine().get("phase", "")) == "enter" and Time.get_ticks_msec() < until:
-		_hud_note.text = "Waiting for other players..."
+		_hud.note = "Waiting for other players..."
 		await get_tree().process_frame
 
 
 func _countdown() -> void:
-	_hud_note.text = _RULES.info_text(track_id)
+	_hud.note = _RULES.info_text(track_id)
 	for step in range(_RULES.RACE_COUNTDOWN, 0, -1):
-		_say(str(step), 0.6, _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)])
+		_say(str(step), _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)], 2.4, 0.7)
 		_GUI.play_sfx(self, _AUDIO + "KART_raceStart1.ogg")
 		await get_tree().create_timer(1.0).timeout
 		if not is_inside_tree():
 			return
-	_hud_note.text = ""
-	_say("GO!", 0.6, _COUNT_COLORS[0])
+	_hud.note = ""
+	_say("GO!", _COUNT_COLORS[0], 2.4, 1.0)
 	_GUI.play_sfx(self, _AUDIO + "KART_raceStart2.ogg")
-	_note_left = 1.0
 
 
 ## The big words in the middle of the screen.
-func _say(words: String, size: float, ink: Color) -> void:
-	_hud_count.text = words
-	_hud_count.set_meta("ink", ink)
-	_hud_count.set_meta("size", size)
-	_style_at(_hud_count, get_viewport().get_visible_rect().size, 0.0, 0.0, size, 2.0, 0.8)
+func _say(words: String, ink: Color, big: float, hold: float) -> void:
+	_hud.say(words, ink, big, hold)
 
 
 func _build_world() -> void:
@@ -1382,133 +1339,25 @@ func _aim_camera(delta: float, snap: bool = false) -> void:
 
 
 func _build_hud() -> void:
-	# RaceGUI and the kart speedometer. Cards are the phase_6 and phase_4
-	# karting models, and the words are the sign font in the original spots.
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	_hud_root = Control.new()
-	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(_hud_root)
 	_windshield = _WINDSHIELD.new()
-	_hud_root.add_child(_windshield)
-	_map_line = Line2D.new()
-	_map_line.width = 2.0
-	_map_line.default_color = Color.WHITE
-	_map_line.joint_mode = Line2D.LINE_JOINT_ROUND
-	_map_line.z_index = -1
-	layer.add_child(_map_line)
-	_map_spot = _card(_MAP_SPOT, "MapSpot")
-	var body := _dna_color(1)
-	var accessory := _dna_color(2)
-	_card(_GAUGE, "Gauge")
-	_needle = _card(_NEEDLE, "Needle")
-	var face := _card(_FACE, "Face")
-	face.modulate = Color(1, 1, 1).lerp(accessory, 0.5)
-	var tics := _card(_TICS, "Tics")
-	tics.modulate = body.lerp(Color.WHITE, 0.5)
-	var ring := _card(_RING, "Ring")
-	ring.modulate = body.lerp(Color.WHITE, 0.5)
-	_map_spot.modulate = body
-	_card(_GAG_PANEL, "Panel")
-	_gag_icon = _card(_GAG_BANANA, "Gag")
-	_gag_icon.visible = false
-	_faces = _FACES.new()
-	add_child(_faces)
+	layer.add_child(_windshield)
+	_hud = _HUD.new()
+	_hud.laps = lap_total
+	_hud.body = _dna_color(1)
+	_hud.accent = _dna_color(2)
+	_hud.chart(_points)
+	_hud.leave.connect(_leave_early)
+	layer.add_child(_hud)
 	_reel = ToonAudio.effect_player()
 	var ticking := ToonAudio.stream("res://assets/audio/sfx/tick_counter.ogg") as AudioStreamOggVorbis
 	if ticking != null:
 		ticking.loop = true
 	_reel.stream = ticking
 	add_child(_reel)
-	_hud_place = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_place.text = "1"
-	_hud_suffix = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_suffix.text = "st"
-	_hud_lap = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_speed = _sign(body, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_speed.text = "0"
-	_hud_wrong = _sign(Color(0.95, 0, 0, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_wrong.text = "Wrong\nWay!"
-	_hud_wrong.modulate.a = 0.0
-	_hud_note = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_count = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_photo = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_photo.text = "Photo Finish!"
-	_hud_photo.visible = false
-	for lap in lap_total:
-		_lap_mins.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_secs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_fracs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_mins[lap].text = "0'"
-		_lap_secs[lap].text = "00''"
-		_lap_fracs[lap].text = "00"
-		if lap > 0:
-			_lap_mins[lap].visible = false
-			_lap_secs[lap].visible = false
-			_lap_fracs[lap].visible = false
-	var leave := TextureButton.new()
-	leave.texture_normal = _LEAVE_UP
-	leave.texture_pressed = _LEAVE_DOWN
-	leave.texture_hover = _LEAVE_HOVER
-	leave.ignore_texture_size = true
-	leave.stretch_mode = TextureButton.STRETCH_SCALE
-	leave.focus_mode = Control.FOCUS_NONE
-	leave.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_GUI.button_sounds(leave)
-	leave.pressed.connect(_leave_early)
-	_hud_root.add_child(leave)
-	var leave_caption := _sign(Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	leave_caption.text = "Leave Race"
-	_hud_root.set_meta("leave", leave)
-	_hud_root.set_meta("leave_caption", leave_caption)
-	_build_map()
-	var view := get_viewport()
-	if view != null and not view.size_changed.is_connected(_layout_hud):
-		view.size_changed.connect(_layout_hud)
-	_layout_hud()
 	_paint_hud()
-
-
-func _card(art: Texture2D, node_name: String) -> TextureRect:
-	var card := TextureRect.new()
-	card.name = node_name
-	card.texture = art
-	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card.stretch_mode = TextureRect.STRETCH_SCALE
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_hud_root.add_child(card)
-	return card
-
-
-func _sign(color: Color, align: HorizontalAlignment) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_meta("ink", color)
-	_GUI.style_sign(label, color, 16, Color(0, 0, 0, 0), 0)
-	_hud_root.add_child(label)
-	return label
-
-
-func _build_map() -> void:
-	_map_line.clear_points()
-	if _points.is_empty():
-		return
-	var the_scale := 0.00025 * _map_factor() * 0.25
-	for point in _points:
-		_map_line.add_point(Vector2(point.x * the_scale, point.z * the_scale))
-
-
-func _map_factor() -> float:
-	# TrackDict's map scale. The country tracks use 0.75. The others use 1.
-	if track_id == 20 or track_id == 21 or track_id == 62 or track_id == 63:
-		return 0.75
-	return 1.0
 
 
 func _dna_color(field: int) -> Color:
@@ -1526,144 +1375,42 @@ func _color_in(dna: Array, field: int) -> Color:
 	return Color(float(row[0]), float(row[1]), float(row[2]), 1.0)
 
 
-func _layout_hud() -> void:
-	if _hud_root == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	var unit := view.y * 0.5
-	# The line is already in aspect units. Scale it up to pixels and sit it
-	# on the map at (1.1, 0.75).
-	_map_line.position = Vector2(view.x * 0.5 + 1.1 * unit, view.y * 0.5 - 0.75 * unit)
-	_map_line.scale = Vector2(unit, unit)
-	# LineSegs.setThickness(2) is a screen width. The map scale must not fatten it.
-	_map_line.width = 2.0 / unit
-	_GUI.place(_map_spot, view, 1.1, 0.75, 0.0469, 0.0469)
-	_GUI.place(_hud_root.get_node("Gauge") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_needle, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Face") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Tics") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Ring") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Panel") as Control, view, -1.13, -0.5, 0.25, 0.25)
-	_GUI.place(_gag_icon, view, -1.13, -0.5, 0.14, 0.14)
-	_style_at(_hud_place, view, -1.2, -0.81, 0.35, 0.4, 0.5)
-	_style_at(_hud_suffix, view, -0.98, -0.8, 0.1, 0.3, 0.16)
-	_style_at(_hud_lap, view, 1.1, 0.45, 0.1, 0.4, 0.16)
-	_style_at(_hud_speed, view, 1.2, -0.905, 0.18, 0.4, 0.24)
-	_style_at(_hud_wrong, view, 1.1, 0.85, 0.1, 0.5, 0.28)
-	_style_at(_hud_note, view, 0.0, 0.56, 0.055, 1.9, 0.5)
-	_style_at(_hud_count, view, 0.0, 0.0, float(_hud_count.get_meta("size", 0.6)), 2.0, 0.8)
-	_style_at(_hud_photo, view, 0.0, -0.1, 0.2, 2.2, 0.4)
-	var bar := _bar()
-	_GUI.place(bar, view, 0.0, 0.93, 1.6, 0.01)
-	for lap in lap_total:
-		var along := (2.0 * float(lap) + 1.0) / float(lap_total * 2)
-		var at := lerpf(-0.8, 0.8, along)
-		_edge_at(_lap_mins[lap], view, at - 0.06, 0.84, 0.06)
-		_edge_at(_lap_secs[lap], view, at + 0.06, 0.84, 0.06)
-		_edge_at(_lap_fracs[lap], view, at + 0.14, 0.84, 0.06)
-	for lap in range(lap_total + 1):
-		var the_hash := _hash(lap)
-		var hash_x := lerpf(-0.8, 0.8, float(lap) / float(lap_total))
-		_GUI.place(the_hash, view, hash_x, 0.93, 0.01, 0.05)
-	var leave := _hud_root.get_meta("leave") as Control
-	var caption := _hud_root.get_meta("leave_caption") as Label
-	_GUI.place(leave, view, -0.99, 0.925, 0.118, 0.118)
-	var px := maxi(int(round(0.04 * view.y * 0.5)), 1)
-	_GUI.style_label(caption, Color.WHITE, px, Color(0, 0, 0, 0), 0)
-	_GUI.place(caption, view, -0.99, 0.855, 0.45, 0.08)
-
-
-func _bar() -> ColorRect:
-	var found := _hud_root.get_node_or_null("Progress") as ColorRect
-	if found != null:
-		return found
-	var bar := ColorRect.new()
-	bar.name = "Progress"
-	bar.color = Color.WHITE
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.z_index = -1
-	_hud_root.add_child(bar)
-	for lap in range(lap_total + 1):
-		var the_hash := ColorRect.new()
-		the_hash.name = "Hash%d" % lap
-		the_hash.color = Color.WHITE
-		the_hash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		the_hash.z_index = -1
-		_hud_root.add_child(the_hash)
-	return bar
-
-
-func _hash(lap: int) -> ColorRect:
-	return _hud_root.get_node("Hash%d" % lap) as ColorRect
-
-
-func _style_at(label: Label, view: Vector2, x: float, z: float, text_scale: float, width: float, height: float) -> void:
-	var px := maxi(int(round(text_scale * view.y * 0.5)), 1)
-	var ink := _YELLOW
-	if label.has_meta("ink"):
-		ink = label.get_meta("ink") as Color
-	_GUI.style_sign(label, ink, px, Color(0, 0, 0, 0), 0)
-	_GUI.place(label, view, x, z, width, height)
-
-
-func _edge_at(label: Label, view: Vector2, right: float, z: float, text_scale: float) -> void:
-	# The original time is right-aligned, so the given x is the right edge.
-	_style_at(label, view, right - 0.07, z, text_scale, 0.14, 0.1)
-
-
 func _paint_hud() -> void:
-	if _hud_lap == null:
+	if _hud == null:
 		return
-	var showing := mini(_laps + 1, lap_total)
-	_hud_lap.text = "%d/%d" % [showing, lap_total]
-	var place := _standing()
-	_hud_place.text = str(place) if not _photo else ""
-	_hud_suffix.text = _place_suffix(place) if not _photo else ""
-	_hud_photo.visible = _photo
-	var shown := clampf(_speed, 0.0, _MAX_SPEED)
-	_hud_speed.text = str(int(shown / 3.0))
-	var sweep := clampf(shown / 3.0 / 120.0 * 110.0, 0.0, 110.0)
-	if _needle != null:
-		_needle.rotation_degrees = _NEEDLE_REST + sweep
-	if _gag_icon != null:
-		# waitingOnGag flips the panel, then updateGag shows the gag that was rolled.
-		var spinning := _gag_spin > 0.0
-		_gag_icon.visible = spinning or _gag != 0
-		if spinning:
-			_gag_icon.texture = _gag_texture(_spinning_gag())
-		else:
-			_gag_icon.texture = _gag_texture(_gag)
-	var lap_index := mini(_laps, lap_total - 1)
-	if lap_index >= 0 and lap_index < _lap_mins.size():
-		var elapsed := maxf(_clock - _split, 0.0)
-		var minutes := int(elapsed / 60.0)
-		var seconds := int(elapsed) % 60
-		var fraction := int((elapsed - floor(elapsed)) * 100.0)
-		_lap_mins[lap_index].text = "%d'" % minutes
-		_lap_secs[lap_index].text = "%02d''" % seconds
-		_lap_fracs[lap_index].text = "%02d" % fraction
-		_lap_mins[lap_index].visible = true
-		_lap_secs[lap_index].visible = true
-		_lap_fracs[lap_index].visible = true
-	var view := get_viewport().get_visible_rect().size
-	if view.y > 2.0 and not _points.is_empty():
-		var world := 0.00025 * _map_factor() * 0.25
-		var spot := _points[_index]
-		_GUI.place(_map_spot, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
-		_place_blips(view, world)
-		_place_heads(view)
+	_hud.lap = mini(_laps + 1, lap_total)
+	_hud.place = _standing()
+	_hud.suffix = _place_suffix(_hud.place)
+	_hud.speed = clampf(_speed, 0.0, _MAX_SPEED) / 3.0
+	_hud.boosting = _turbo > 0.0
+	_hud.spinning = _gag_spin > 0.0
+	_hud.gag = null
+	if _hud.spinning:
+		_hud.gag = _gag_texture(_spinning_gag())
+	elif _gag != 0:
+		_hud.gag = _gag_texture(_gag)
+	_lap_times[-1] = maxf(_clock - _split, 0.0)
+	_hud.times = _lap_times
+	if _points.is_empty():
+		return
+	_hud.spots.clear()
+	for key in _remotes:
+		var other := _remotes[key] as Node3D
+		if other != null and is_instance_valid(other):
+			_hud.spots.append({"at": Vector2(other.global_position.x, other.global_position.z), "tint": other.get_meta("tint", Color.WHITE)})
+	_hud.spots.append({"at": Vector2(_points[_index].x, _points[_index].z), "tint": _hud.body})
+	_place_heads()
+	_hud.photo = _photo
 
 
-## RaceHeadFrame. Everyone's head goes along the bar on a card in their kart's color.
-## Your own is a little bigger and in front.
-func _place_heads(view: Vector2) -> void:
+## RaceHeadFrame. Everyone's head goes along the road in their kart's color. Your own is a
+## little bigger and in front.
+func _place_heads() -> void:
 	var whole := float(maxi(_points.size() * lap_total, 1))
 	var mine := clampf(_progress / whole, 0.0, 1.0)
 	var me := ToonNet.peer_id()
-	var here: Array[int] = [me]
 	var near := _PHOTO[clampi(_RULES.genre(track_id), 0, 2)] / 1.6
+	_hud.racers.clear()
 	var listed: Variant = _RACES.mine().get("racers", [])
 	for item: Variant in listed if listed is Array else []:
 		if not (item is Dictionary):
@@ -1672,44 +1419,14 @@ func _place_heads(view: Vector2) -> void:
 		var peer := int(racer.get("peer", 0))
 		if peer == me or peer == 0:
 			continue
-		here.append(peer)
 		var along := clampf((float(racer.get("along", 0.0)) - float(_points.size())) / whole, 0.0, 1.0)
 		if bool(racer.get("done", false)):
 			along = 1.0
 		elif 1.0 - mine < near.x and 1.0 - along < near.y:
 			_photo = true
-		_place_head(view, peer, along, 0.15, racer.get("style", {}), racer.get("dna", []))
+		_hud.racers.append({"peer": peer, "along": along, "style": racer.get("style", {}), "tint": _color_in(racer.get("dna", []), 1), "mine": false})
 	var style := ToonRoster.selected_style()
-	_place_head(view, me, mine, 0.1875, style.to_dict() if style != null else {}, _GARAGE.dna())
-	for peer: int in _heads.keys():
-		if not here.has(peer):
-			_heads[peer].queue_free()
-			_heads.erase(peer)
-
-
-func _place_head(view: Vector2, peer: int, along: float, size: float, style: Dictionary, dna: Array) -> void:
-	var card := _heads.get(peer) as Control
-	if card == null:
-		card = _card(_PANEL, "Head%d" % absi(peer))
-		card.modulate = Color.WHITE
-		card.self_modulate = _color_in(dna, 1)
-		card.z_index = 1 if peer != ToonNet.peer_id() else 2
-		var face := TextureRect.new()
-		face.name = "Face"
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.anchor_left = 0.0
-		face.anchor_right = 1.0
-		face.anchor_top = -0.2
-		face.anchor_bottom = 1.16
-		card.add_child(face)
-		_heads[peer] = card
-	var picture := card.get_node("Face") as TextureRect
-	if picture.texture == null:
-		# The friends list keeps its own pictures by number, so these stay clear of them.
-		picture.texture = _faces.face(1000000000 + absi(peer) % 1000000000, style, {})
-	_GUI.place(card, view, lerpf(-0.8, 0.8, along), 0.93, size, size * 0.5)
+	_hud.racers.append({"peer": me, "along": mine, "style": style.to_dict() if style != null else {}, "tint": _hud.body, "mine": true})
 
 
 func _send_pose(delta: float) -> void:
@@ -1847,9 +1564,6 @@ func _sync_remotes(delta: float) -> void:
 	for key in gone:
 		var old := _remotes[key] as Node3D
 		if old != null and is_instance_valid(old):
-			var blip := old.get_meta("blip") as TextureRect
-			if blip != null:
-				blip.queue_free()
 			old.queue_free()
 		_remotes.erase(key)
 
@@ -1897,15 +1611,7 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 	label.outline_modulate = Color.WHITE
 	label.position = Vector3(0.0, 2.4, 0.0)
 	root.add_child(label)
-	if _hud_root != null:
-		var blip := TextureRect.new()
-		blip.texture = _MAP_SPOT
-		blip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		blip.stretch_mode = TextureRect.STRETCH_SCALE
-		blip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		blip.modulate = _color_in(dna, 1)
-		_hud_root.add_child(blip)
-		root.set_meta("blip", blip)
+	root.set_meta("tint", _color_in(dna, 1))
 	root.set_meta("flat", -1.0)
 	var park := _grid_start(slot)
 	if park != Vector3.INF:
@@ -1994,18 +1700,6 @@ func _tick_remote_flat(the_show: Node3D, delta: float) -> void:
 	(the_show.get_node("Motion") as _MOTION).squash = _pressed(flat)
 	if flat >= 2.0:
 		the_show.set_meta("flat", -1.0)
-
-
-func _place_blips(view: Vector2, world: float) -> void:
-	for key in _remotes.keys():
-		var the_show := _remotes[key] as Node3D
-		if the_show == null:
-			continue
-		var blip := the_show.get_meta("blip") as TextureRect
-		if blip == null:
-			continue
-		var spot := the_show.global_position
-		_GUI.place(blip, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
 
 
 func _seat_index() -> int:
@@ -2114,7 +1808,7 @@ func _leave_early() -> void:
 		return
 	_finished = true
 	_started = false
-	_hud_note.text = "Leaving the race."
+	_hud.note = "Leaving the race."
 	_leave()
 
 

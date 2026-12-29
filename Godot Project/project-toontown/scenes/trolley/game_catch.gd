@@ -175,7 +175,6 @@ func _process(delta: float) -> void:
 		_clock_hidden = true
 		duration = 0.0
 		_clock_face.visible = false
-		_clock_num.visible = false
 	_play(delta)
 	_note_rider(delta)
 	if _over or not is_inside_tree():
@@ -718,7 +717,6 @@ func _begin_ending() -> void:
 	_clock_hidden = true
 	if _clock_face != null:
 		_clock_face.visible = false
-		_clock_num.visible = false
 	payout = float(maxi(1, int(float(score) / 2.0)))
 	_hold_end = 1.0
 	if _team_fruit >= _num_fruits and _num_fruits > 0:

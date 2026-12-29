@@ -28,7 +28,7 @@ const _ROPE_PARTS := 18
 ## Where the other two wing pictures are on the sheet, from the first one.
 const _WINGS: Array[Vector3] = [Vector3.ZERO, Vector3(0.0, 0.5, 0.0), Vector3(-0.5, 0.5, 0.0)]
 const _VINE_TEX := preload("res://assets/minigames/vine_0.png")
-const _CARD_TEX := preload("res://assets/gui/minigames/dialog_box.png")
+const _PAINT := preload("res://scenes/shticker/card_art.gd")
 
 const _FALL_NOT := 0
 const _FALL_SPIDER := 2
@@ -39,7 +39,7 @@ const _MAP_LAYER := 2
 const _WALL_LAYER := 4
 const _MAP_HEIGHT := 0.09375
 ## The original's head cards are 0.025 of the screen, too small to make out.
-const _HEAD_SIZE := 0.05
+const _HEAD_SIZE := 0.075
 
 ## The opening, from getIntroTrack. Look puzzled, back up, and leap for the first vine.
 const _INTRO_THINK := 3.0
@@ -252,7 +252,6 @@ func _show_scores() -> void:
 	_hold_clock = true
 	duration = maxf(duration, 0.001)
 	_clock_face.visible = false
-	_clock_num.visible = false
 	# The name tags would sit on top of the big cards.
 	if _tags != null and _tags.layer != null:
 		_tags.layer.visible = false
@@ -960,7 +959,7 @@ func _make_map() -> void:
 	_map_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_map_picture)
 	_map_line = ColorRect.new()
-	_map_line.color = Color(0.2, 0.0, 0.8)
+	_map_line.color = Color(0.16, 0.53, 0.9)
 	_map_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_map_line)
 	_lay_map()
@@ -977,8 +976,8 @@ func _lay_map() -> void:
 	_map_view.size = Vector2i(maxi(int(view.x * grown.x), 2), maxi(int(high * grown.y), 2))
 	_map_picture.position = Vector2(0.0, view.y - high)
 	_map_picture.size = Vector2(view.x, high)
-	_map_line.position = Vector2(0.0, view.y - high - view.y * 0.0025)
-	_map_line.size = Vector2(view.x, view.y * 0.005)
+	_map_line.position = Vector2(0.0, view.y - high - view.y * 0.004)
+	_map_line.size = Vector2(view.x, view.y * 0.008)
 
 
 ## updateRadar. A small card with each toon's own head follows them along the map.
@@ -1026,9 +1025,10 @@ func _head_card(style: ToonStyle) -> Control:
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map_picture.get_parent().add_child(card)
-	var back := TextureRect.new()
-	back.texture = _CARD_TEX
-	card.add_child(back)
+	var tint: Color = ToonStyle.fur_color(style.head_color)
+	if tint.s < 0.15:
+		tint = Color(0.45, 0.55, 0.75)
+	card.draw.connect(func() -> void: _PAINT.medal(card, card.size * 0.5, card.size.x * 0.5, Color(tint, 1.0).lightened(0.35)))
 	var view := SubViewport.new()
 	view.size = Vector2i(128, 128)
 	view.own_world_3d = true
@@ -1060,11 +1060,10 @@ func _head_card(style: ToonStyle) -> Control:
 	var face := TextureRect.new()
 	face.texture = view.get_texture()
 	card.add_child(face)
-	for picture: TextureRect in [back, face]:
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_SCALE
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_SCALE
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.anchor_left = 0.08
 	face.anchor_top = 0.08
 	face.anchor_right = 0.92

@@ -5,6 +5,7 @@ extends Node3D
 ## vertex colors. Room axes in here are Panda's, X across, Y towards the exit
 ## elevator and Z up, unless a line says otherwise.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _HEADS := "res://assets/cogs/heads/%s.glb"
 const _BELT_SPEED := 3.2
 ## One belt picture covers this much belt.
@@ -143,6 +144,7 @@ func _head(code: String, size: float) -> Node3D:
 	var holder := Node3D.new()
 	var head := packed.instantiate() as Node3D
 	head.scale = Vector3.ONE * size
+	_LIGHT.use(head)
 	holder.add_child(head)
 	for item: Node in head.find_children("*", "MeshInstance3D", true, false):
 		(item as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

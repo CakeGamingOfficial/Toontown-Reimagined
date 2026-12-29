@@ -596,7 +596,7 @@ func _say(text: String, text_scale: float) -> void:
 func _lay_words() -> void:
 	if _words == null:
 		return
-	ToonGui.style_sign(_words, _TEXT_COLOR, _font_px(_word_scale), Color(0, 0, 0, 0), 0)
+	_bold(_words, _TEXT_COLOR, _word_scale)
 	var lines := float(_words.text.count("\n") + 1)
 	# The original writes the first line at -0.84 and lets the rest run down.
 	var height := _word_scale * 1.3 * lines
@@ -608,7 +608,6 @@ func _lay_words() -> void:
 func _show_clock(on: bool) -> void:
 	duration = _INPUT_TIME
 	_clock_face.visible = on
-	_clock_num.visible = on
 	if on:
 		_layout_clock(true)
 

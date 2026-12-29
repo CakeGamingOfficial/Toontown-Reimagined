@@ -6,6 +6,7 @@ extends Node3D
 ## pupil joints follow the skeleton. The ear joint stays on that pose. The
 ## street billboard yaws flat signs and would twist these ears off his head.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _MODEL := "res://assets/chars/mickey.glb"
 const _CLIPS: Array[String] = ["wait", "run", "left-start", "left", "right-start", "right"]
 
@@ -23,6 +24,7 @@ func _ready() -> void:
 	# The banks already hold the joint. Drop the billboard name before the
 	# cutscene collects signs, or the ears are turned after every pose.
 	_rename_ears(self)
+	_LIGHT.use(self)
 	_show_both_sides()
 	_seat_pupils()
 

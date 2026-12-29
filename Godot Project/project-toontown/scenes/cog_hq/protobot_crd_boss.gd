@@ -11,6 +11,7 @@ extends Node3D
 ## wrist to reach: the angle round the boss (0 is ahead, 90 is the boss's left,
 ## which is the viewer's right), how far out, and how high.
 
+const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 signal beat(move: String, what: String)
 signal finished(move: String)
 
@@ -140,6 +141,7 @@ var _sparks: CPUParticles3D
 
 func _ready() -> void:
 	_model = _MODEL.instantiate() as Node3D
+	_LIGHT.use(_model)
 	_model.scale = Vector3.ONE * SIZE
 	add_child(_model)
 	for item: Node in _model.find_children("*", "Node3D", true, false):
@@ -504,6 +506,7 @@ func _make_solid() -> void:
 
 func _make_extras() -> void:
 	_toy = _GADGET.instantiate() as Node3D
+	_LIGHT.use(_toy)
 	_toy.visible = false
 	_toy.position = Vector3(0, -2.5, 0)
 	_toy.scale = Vector3.ONE * 1.6
