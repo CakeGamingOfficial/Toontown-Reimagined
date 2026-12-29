@@ -1849,9 +1849,11 @@ func _seed() -> void:
 
 
 func _publish_net() -> void:
-	var rows := roster()
 	var parts: PackedStringArray = []
-	for item in rows:
+	for child in get_children():
+		if child is StreetCog:
+			parts.append((child as StreetCog).step_mark())
+	for item in _queue:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
@@ -1860,7 +1862,7 @@ func _publish_net() -> void:
 	if sig == _net_sig:
 		return
 	_net_sig = sig
-	ToonNet.publish("suits:%d:%s" % [district_id, street_slug], {"rows": rows})
+	ToonNet.publish("suits:%d:%s" % [district_id, street_slug], {"rows": roster()})
 
 
 func _warm_step() -> bool:

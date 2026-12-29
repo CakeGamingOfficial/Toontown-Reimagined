@@ -6,6 +6,7 @@ extends Node3D
 ## pupil joints follow the skeleton. The ear joint stays on that pose. The
 ## street billboard yaws flat signs and would twist these ears off his head.
 
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _MODEL := "res://assets/chars/mickey.glb"
 const _CLIPS: Array[String] = ["wait", "run", "left-start", "left", "right-start", "right"]
@@ -186,7 +187,7 @@ func _read_bank(path: String) -> Dictionary:
 	var joints: Array = []
 	if not FileAccess.file_exists(path):
 		return {"clips": clips, "joints": joints, "frames": 0}
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: _PACKED = _PACKED.open(path)
 	if file == null:
 		return {"clips": clips, "joints": joints, "frames": 0}
 	var magic := file.get_buffer(8)

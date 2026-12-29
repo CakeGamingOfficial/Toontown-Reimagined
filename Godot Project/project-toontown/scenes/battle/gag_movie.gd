@@ -5,6 +5,8 @@ extends Node
 ## MovieHeal for a street battle. Props follow the original intervals. The
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
+const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
 const _FAREWELL := preload("res://scenes/battle/boss_farewell.gd")
 const _FINALE := preload("res://scenes/battle/cog_finale.gd")
@@ -4182,10 +4184,33 @@ func _word_cards(file_name: String, tint: Color, speed: float, life: float, amou
 	mat.albedo_color = tint
 	var path := _SPARKLE if file_name == "" else _PARTICLE_CARDS + file_name + ".png"
 	if ResourceLoader.exists(path):
-		mat.albedo_texture = load(path)
+		mat.albedo_texture = _AHEAD.take(path, true)
 	quad.material = mat
 	particles.draw_pass_1 = quad
 	return particles
+
+
+## The words and flakes that fly from the Cogs' attacks.
+static func ask_cards() -> void:
+	for file_name: String in ResourceLoader.list_directory(_PARTICLE_CARDS):
+		if file_name.ends_with(".png"):
+			_AHEAD.ask(_PARTICLE_CARDS + file_name)
+
+
+## The round is known, so what the Cogs will hold is read while the Toons go first.
+func ask_props(beats: Array, cog_of: Callable) -> void:
+	for item in beats:
+		var beat: Dictionary = item
+		var title := String(beat.get("attack", ""))
+		if title == "":
+			continue
+		var cog: Node3D = cog_of.call(int(beat.get("cog", 0)))
+		if cog == null or not ("body" in cog and "cog_code" in cog):
+			continue
+		for row: Dictionary in _attack_rows(title, String(cog.get("body")), String(cog.get("cog_code"))):
+			var prop_name := String(row["prop"])
+			if not _GAG_PAINT.ask(prop_name):
+				_AHEAD.ask(_PROPS + prop_name + ".glb")
 
 
 func _step_suit_fx(fx: Dictionary, elapsed: float, victims: Array, actor_of: Callable) -> void:
@@ -5975,7 +6000,7 @@ func _parse_prop(path: String) -> Dictionary:
 	var empty := {"frames": 0, "joints": [], "meshes": []}
 	if not FileAccess.file_exists(path):
 		return empty
-	var bytes := FileAccess.get_file_as_bytes(path)
+	var bytes := _PACKED.bytes_of(path)
 	if bytes.size() < 16 or bytes.slice(0, 6).get_string_from_ascii() != "TWALK3":
 		return empty
 	var at := 8
@@ -6256,7 +6281,7 @@ func _make(prop_name: String) -> Node3D:
 	var path := _PROPS + prop_name + ".glb"
 	if not ResourceLoader.exists(path):
 		return the_wrap
-	var packed := load(path) as PackedScene
+	var packed := _AHEAD.take(path) as PackedScene
 	if packed == null:
 		return the_wrap
 	var model := packed.instantiate()

@@ -25,6 +25,7 @@ const MUSIC_VOLUME := 0.8
 
 var _view := preload("res://scenes/streets/street_view.gd").new()
 var _billboards: Array[Dictionary] = []
+var _billboard_turn := 0
 var _day: Node
 var _snow: Node
 
@@ -324,7 +325,10 @@ func _collect_billboards(node: Node) -> void:
 func _process_billboards(camera: Camera3D) -> void:
 	if camera == null:
 		return
-	for item in _billboards:
+	# They turn so little from one frame to the next that a third at a time is plenty.
+	_billboard_turn = (_billboard_turn + 1) % 3
+	for index in range(_billboard_turn, _billboards.size(), 3):
+		var item: Dictionary = _billboards[index]
 		# A piece can be taken away after it was found, as when a house changes.
 		if not is_instance_valid(item["node"]):
 			continue

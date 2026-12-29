@@ -125,6 +125,11 @@ const _CEO_LINES: PackedStringArray = [
 ## The panel is rebuilt in every area. The log lives in this file so a scene
 ## change cannot throw it away with the old panel.
 const _LOG_PATH := "user://chat_log.json"
+const _KEEP_WAIT := 1.0
+## Seconds until the log is saved. 0 when nothing new was said.
+var _keep_in := 0.0
+## Whose log that is. Another Toon may be picked before it is saved.
+var _keep_key := ""
 
 var _tab := 0
 var _entries: Array[Dictionary] = []
@@ -299,6 +304,11 @@ func present_chat_button() -> void:
 
 func _process(delta: float) -> void:
 	_poll_alerts(delta)
+	if _keep_in > 0.0:
+		_keep_in -= delta
+		if _keep_in <= 0.0:
+			_keep_in = -1.0
+			_keep_log()
 	if _panel != null and _PLACES.place_key(self) != _place_key:
 		_open_menu()
 	if _flying or _speed_btn == null:
@@ -1264,13 +1274,20 @@ func _restore_log() -> void:
 	_refresh_log()
 
 
+func _exit_tree() -> void:
+	if _keep_in > 0.0:
+		_keep_log()
+
+
 func _keep_log() -> void:
+	var key := _keep_key if _keep_in != 0.0 else _log_key()
+	_keep_in = 0.0
 	# The dock paints once while this panel is still empty. Saving then would
 	# replace the log the previous area just stored.
 	if not _restored:
 		return
 	var saved := _read_logs()
-	saved[_log_key()] = {
+	saved[key] = {
 		"entries": _entries_of(),
 		"tab": _tab,
 		"pinned": _pinned,
@@ -1296,7 +1313,7 @@ func _read_logs() -> Dictionary:
 
 
 func _write_logs(saved: Dictionary) -> void:
-	_SAFE.write(_LOG_PATH, JSON.stringify(saved))
+	_SAFE.write_soon(_LOG_PATH, JSON.stringify(saved))
 
 
 func _on_console() -> void:
@@ -1317,7 +1334,10 @@ func _show_console() -> void:
 
 
 func _refresh_log() -> void:
-	_keep_log()
+	# A battle writes several lines at once. They are saved together a moment later.
+	if _restored and _keep_in == 0.0:
+		_keep_in = _KEEP_WAIT
+		_keep_key = _log_key()
 	if _tab == _TAB_CONSOLE:
 		_show_console()
 		return

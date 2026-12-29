@@ -15,6 +15,7 @@ const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 
 var _billboards: Array[Dictionary] = []
+var _billboard_turn := 0
 var _view := preload("res://scenes/streets/street_view.gd").new()
 var _shadow_passes := 0
 
@@ -254,7 +255,10 @@ func _collect_billboards(node: Node) -> void:
 func _process_billboards(camera: Camera3D) -> void:
 	if camera == null:
 		return
-	for item in _billboards:
+	# They turn so little from one frame to the next that a third at a time is plenty.
+	_billboard_turn = (_billboard_turn + 1) % 3
+	for index in range(_billboard_turn, _billboards.size(), 3):
+		var item: Dictionary = _billboards[index]
 		var node := item["node"] as Node3D
 		if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
 			continue

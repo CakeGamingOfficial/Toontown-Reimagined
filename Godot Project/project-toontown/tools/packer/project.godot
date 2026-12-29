@@ -7,3 +7,7 @@ config_version=5
 
 config/name="Toontown Pack Builder"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[compression]
+
+formats/zstd/compression_level=12

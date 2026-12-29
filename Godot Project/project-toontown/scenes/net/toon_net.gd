@@ -320,6 +320,12 @@ static func picnic_act(table: int, action: String, payload: Dictionary) -> void:
 		net._picnic_act.rpc_id(1, table, action, payload)
 
 
+## True while another player is on this street.
+static func street_watched(channel: String) -> bool:
+	var net := live()
+	return net != null and net._street_watch.values().has(channel)
+
+
 static func publish(channel: String, state: Dictionary) -> void:
 	var net := live()
 	if net == null or not is_authority():
@@ -2886,6 +2892,10 @@ func _on_dropped() -> void:
 		_show_disconnect(code)
 
 
+func _exit_tree() -> void:
+	preload("res://scenes/net/safe_file.gd").finish()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_request_shutdown()
@@ -4070,12 +4080,13 @@ func _pack(value: Variant) -> Variant:
 	if value is Dictionary:
 		var copy := {}
 		var source: Dictionary = value
-		for key in source.keys():
-			copy[key] = _pack(source[key])
+		for key in source:
+			var item: Variant = source[key]
+			copy[key] = item if typeof(item) <= TYPE_STRING else _pack(item)
 		return copy
 	if value is Array:
 		var copy: Array = []
 		for item in value as Array:
-			copy.append(_pack(item))
+			copy.append(item if typeof(item) <= TYPE_STRING else _pack(item))
 		return copy
 	return value

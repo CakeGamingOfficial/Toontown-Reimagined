@@ -237,6 +237,8 @@ var _gait_jumping := false
 var _camera: Camera3D
 var _nametags: Nametags
 var _margins: Node
+## When the edge cards are next looked at, in milliseconds.
+var _margins_at := 0
 var _remotes: RemoteToons
 var _heading := 0.0
 var _hood := 0
@@ -6577,7 +6579,9 @@ func _place_nametag() -> void:
 		return
 	_nametags.camera = shown
 	_nametags.place()
-	if _margins != null:
+	# These cards sit still at the edges of the screen, so they can wait their turn.
+	if _margins != null and Time.get_ticks_msec() >= _margins_at:
+		_margins_at = Time.get_ticks_msec() + 66
 		var people: Array = _nametags.cards()
 		var host := get_parent()
 		if host != null:

@@ -813,7 +813,7 @@ static func _claim_legacy() -> void:
 
 
 static func _write_book() -> void:
-	_SAFE.write(_SAVE, JSON.stringify(_book))
+	_SAFE.write_soon(_SAVE, JSON.stringify(_book))
 
 
 ## A deleted or replaced toon takes their cog suit with them.
