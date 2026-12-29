@@ -676,9 +676,9 @@ func _spin_button(page: Control, model: String, side: String, direction: int) ->
 	return button
 
 
-func _press(button: TextureButton, call: Callable) -> void:
+func _press(button: TextureButton, the_call: Callable) -> void:
 	if button != null:
-		button.pressed.connect(call)
+		button.pressed.connect(the_call)
 
 
 func _icon(button: TextureButton, model: String, card_name: String) -> void:
@@ -710,7 +710,7 @@ func _icon(button: TextureButton, model: String, card_name: String) -> void:
 	button.add_child(icon)
 
 
-func _words(page: Control, text: String, x: float, z: float, text_scale: float, width: float, lines: float, color: Color, sign: bool, shadow: bool) -> Label:
+func _words(page: Control, text: String, x: float, z: float, text_scale: float, width: float, lines: float, color: Color, the_sign: bool, shadow: bool) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -722,7 +722,7 @@ func _words(page: Control, text: String, x: float, z: float, text_scale: float, 
 	label.set_meta("ts", text_scale)
 	label.set_meta("w", width)
 	label.set_meta("h", text_scale * lines)
-	label.set_meta("sign", sign)
+	label.set_meta("sign", the_sign)
 	label.set_meta("color", color)
 	label.set_meta("outline", _BLACK if shadow else Color(0, 0, 0, 0))
 	page.add_child(label)
@@ -821,5 +821,5 @@ func _layout_clock(view: Vector2) -> void:
 	_GUI.place(_clock_num, view, face_x, face_z, 0.26, 0.16)
 
 
-func _px(scale: float, view: Vector2) -> int:
-	return maxi(int(round(scale * view.y * 0.5)), 1)
+func _px(the_scale: float, view: Vector2) -> int:
+	return maxi(int(round(the_scale * view.y * 0.5)), 1)

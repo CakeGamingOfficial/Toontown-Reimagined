@@ -646,8 +646,8 @@ func _zoom(step: int) -> void:
 	_show_camera()
 
 
-func _orbit(sign: float) -> void:
-	_cam_heading = fposmod(_cam_heading + 90.0 * sign, 360.0)
+func _orbit(the_sign: float) -> void:
+	_cam_heading = fposmod(_cam_heading + 90.0 * the_sign, 360.0)
 	_show_camera()
 
 
@@ -681,17 +681,17 @@ func _ask_no() -> void:
 	_ask.visible = false
 
 
-func _turn_piece(sign: float) -> void:
+func _turn_piece(the_sign: float) -> void:
 	if _selected == null:
 		return
 	var id := _FURNITURE.item_id(String(_selected.get_meta("token", "")))
 	if _FURNITURE.is_painting(id):
-		var rolled := rad_to_deg(_selected.rotation.z) + _TURN * -sign
+		var rolled := rad_to_deg(_selected.rotation.z) + _TURN * -the_sign
 		_selected.rotation.z = deg_to_rad(_round_to(rolled, _TURN))
 		_save(_selected)
 		return
 	var before := _selected.rotation.y
-	_selected.rotation.y = before + deg_to_rad(_TURN * sign)
+	_selected.rotation.y = before + deg_to_rad(_TURN * the_sign)
 	var fitted := _fit(_selected.global_position)
 	if not bool(fitted.get("ok", false)):
 		_selected.rotation.y = before

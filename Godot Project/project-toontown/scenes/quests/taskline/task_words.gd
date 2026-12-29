@@ -474,7 +474,7 @@ static func again(part: Dictionary, wrong: String) -> String:
 	return "It took too long? No problem. Here is a fresh %s. Hurry!" % item
 
 
-static func back_for(part: Dictionary, giver: int) -> String:
+static func back_for(_part: Dictionary, giver: int) -> String:
 	var who := "Toon HQ" if giver == 0 else ToonTasks.npc_name(giver)
 	return "Get a new one from %s" % who
 

@@ -412,11 +412,11 @@ func _rider_cards() -> Array:
 	var group: Array = []
 	var listed := false
 	for index in range(4):
-		var owner := ToonNet.trolley_seat_owner(place, index)
-		if owner == 0:
+		var the_owner := ToonNet.trolley_seat_owner(place, index)
+		if the_owner == 0:
 			continue
-		group.append(_rider_card(owner))
-		if owner == me:
+		group.append(_rider_card(the_owner))
+		if the_owner == me:
 			listed = true
 	if not listed and group.size() < 4:
 		group.append(_rider_card(me))
@@ -427,18 +427,18 @@ func _rider_card(peer: int) -> Dictionary:
 	var state := ToonNet.latest("toon:%d" % peer)
 	var style: Variant = state.get("style", {})
 	var worn: Variant = state.get("accessories", {})
-	var name := String(state.get("name", ""))
+	var the_name := String(state.get("name", ""))
 	if peer == ToonNet.peer_id():
 		var mine := ToonRoster.selected_style()
 		if mine != null:
 			style = mine.to_dict()
-			name = mine.display_name()
+			the_name = mine.display_name()
 		worn = _CLOSET.accessory_ids()
 	if not (style is Dictionary):
 		style = {}
 	if not (worn is Dictionary):
 		worn = {}
-	return {"peer": peer, "name": name, "style": style, "accessories": worn}
+	return {"peer": peer, "name": the_name, "style": style, "accessories": worn}
 
 
 func _rider_count() -> int:
@@ -708,19 +708,19 @@ func _y_up_car() -> bool:
 	return _car != null and _car.has_meta("trolley_y_up") and bool(_car.get_meta("trolley_y_up"))
 
 
-func _mark_local(name: String, fallback: Vector3) -> Vector3:
+func _mark_local(the_name: String, fallback: Vector3) -> Vector3:
 	if _car == null:
 		return fallback
-	var mark := _car.find_child(name, true, false) as Node3D
+	var mark := _car.find_child(the_name, true, false) as Node3D
 	if mark == null:
 		return fallback
 	return _car.global_transform.affine_inverse() * mark.global_position
 
 
-func _camera_global(name: String, dna_fallback: Vector3) -> Vector3:
+func _camera_global(the_name: String, dna_fallback: Vector3) -> Vector3:
 	if _car == null:
 		return Vector3.ZERO
-	var mark := _car.find_child(name, true, false) as Node3D
+	var mark := _car.find_child(the_name, true, false) as Node3D
 	if mark != null:
 		return mark.global_position
 	return _car.global_transform * _dna(dna_fallback)

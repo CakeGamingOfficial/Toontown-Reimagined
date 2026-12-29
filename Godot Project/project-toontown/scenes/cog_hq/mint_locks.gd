@@ -60,8 +60,8 @@ var _known := false
 
 
 ## The pieces are the rooms and hallways the floor has built, in walking order.
-func build(floor: Dictionary, pieces: Array[Node3D]) -> void:
-	for spec: Dictionary in floor.get("locks", []):
+func build(the_floor: Dictionary, pieces: Array[Node3D]) -> void:
+	for spec: Dictionary in the_floor.get("locks", []):
 		var place := int(spec["piece"])
 		if place + 1 >= pieces.size():
 			continue

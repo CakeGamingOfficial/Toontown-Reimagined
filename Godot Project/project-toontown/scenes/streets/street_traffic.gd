@@ -518,15 +518,15 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 func _publish_buildings() -> void:
 	var keys: Array = _blocks.keys()
 	for key in keys:
-		var name := String(key)
-		if name.begins_with("0:"):
+		var the_name := String(key)
+		if the_name.begins_with("0:"):
 			continue
-		var at := name.find(":")
+		var at := the_name.find(":")
 		if at < 1:
 			continue
-		var rows: Variant = _blocks.get(name, [])
+		var rows: Variant = _blocks.get(the_name, [])
 		if rows is Array:
-			keep_buildings(int(name.substr(0, at)), name.substr(at + 1), rows)
+			keep_buildings(int(the_name.substr(0, at)), the_name.substr(at + 1), rows)
 
 
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
@@ -800,7 +800,7 @@ func _advance(record: Dictionary, delta: float) -> void:
 	_tick(record, points, route, delta)
 
 
-func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, cogs: Array, index: int, delta: float, district: int, slug: String) -> bool:
+func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: Array, _index: int, delta: float, district: int, slug: String) -> bool:
 	var phase := int(cog.get("phase", 1))
 	var fights := get_node_or_null("StreetFights")
 	if phase == 1 and fights != null and fights.has_method("cog_paused") and bool(fights.call("cog_paused", int(cog.get("do_id", 0)))):
@@ -1632,11 +1632,11 @@ func snapshot_spawns() -> Dictionary:
 	remember_state()
 	var streets := {}
 	for key in _streets.keys():
-		var name := String(key)
+		var the_name := String(key)
 		var raw: Dictionary = _streets[key]
 		var record := raw.duplicate(true)
-		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(name))))
-		streets[name] = record
+		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(the_name))))
+		streets[the_name] = record
 	var suits := _live_suits()
 	if suits != null and suits.has_method("capture_record"):
 		var live: Variant = suits.call("capture_record")
@@ -1734,12 +1734,12 @@ func _load_state() -> void:
 	var buildings: Variant = root.get("buildings", {})
 	if buildings is Dictionary:
 		for key in (buildings as Dictionary).keys():
-			var name := String(key)
-			if name.begins_with("0:"):
+			var the_name := String(key)
+			if the_name.begins_with("0:"):
 				continue
 			var rows: Variant = (buildings as Dictionary)[key]
 			if rows is Array:
-				_blocks[name] = rows
+				_blocks[the_name] = rows
 	_publish_buildings()
 
 
@@ -1787,10 +1787,10 @@ func _write_state() -> void:
 				streets[live_key] = JSON.stringify(_pack(record))
 	var buildings := {}
 	for key in _blocks.keys():
-		var name := String(key)
-		if name.begins_with("0:"):
+		var the_name := String(key)
+		if the_name.begins_with("0:"):
 			continue
-		buildings[name] = _pack(_blocks[key])
+		buildings[the_name] = _pack(_blocks[key])
 	if streets.is_empty() and buildings.is_empty():
 		return
 	var parts: PackedStringArray = []

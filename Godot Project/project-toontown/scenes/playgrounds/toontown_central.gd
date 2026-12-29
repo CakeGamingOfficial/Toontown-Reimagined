@@ -344,12 +344,12 @@ func _show_telescope(frame: float) -> void:
 
 
 func _lerp_scaled(from_pose: Transform3D, to_pose: Transform3D, along: float) -> Transform3D:
-	var basis := Basis(
+	var the_basis := Basis(
 		from_pose.basis.x.lerp(to_pose.basis.x, along),
 		from_pose.basis.y.lerp(to_pose.basis.y, along),
 		from_pose.basis.z.lerp(to_pose.basis.z, along)
 	)
-	return Transform3D(basis, from_pose.origin.lerp(to_pose.origin, along))
+	return Transform3D(the_basis, from_pose.origin.lerp(to_pose.origin, along))
 
 
 func _plant_butterflies() -> bool:
@@ -388,10 +388,10 @@ func _ground_at(space: PhysicsDirectSpaceState3D, point: Vector3) -> Vector3:
 		if hit.is_empty():
 			return point
 		var normal: Vector3 = hit["normal"]
-		var position: Vector3 = hit["position"]
+		var the_position: Vector3 = hit["position"]
 		if normal.y > 0.55:
-			return Vector3(point.x, position.y + 0.02, point.z)
-		from = Vector3(point.x, position.y - 0.2, point.z)
+			return Vector3(point.x, the_position.y + 0.02, point.z)
+		from = Vector3(point.x, the_position.y - 0.2, point.z)
 	return point
 
 
@@ -746,12 +746,12 @@ func _face_flat(node: Node3D, target: Vector3) -> void:
 
 func _panda_transform(cells: Array) -> Transform3D:
 	# The exporter writes Panda's row-major matrix into glTF's column-major slot.
-	var basis := Basis(
+	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	return Transform3D(basis, Vector3(cells[12], cells[13], cells[14]))
+	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))
 
 
 func _read_json(path: String) -> Dictionary:

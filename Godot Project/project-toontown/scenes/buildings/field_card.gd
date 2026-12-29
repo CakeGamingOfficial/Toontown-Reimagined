@@ -81,12 +81,12 @@ func _draw_bubble() -> void:
 	var room := _bubble.size
 	var edge := maxf(room.y * 0.04, 1.5)
 	var left := room.x * 0.075
-	var round := room.y * 0.22
+	var the_round := room.y * 0.22
 	var shape := PackedVector2Array()
-	var corners: Array[Vector2] = [Vector2(room.x - edge - round, edge + round), Vector2(room.x - edge - round, room.y - edge - round), Vector2(left + round, room.y - edge - round), Vector2(left + round, edge + round)]
+	var corners: Array[Vector2] = [Vector2(room.x - edge - the_round, edge + the_round), Vector2(room.x - edge - the_round, room.y - edge - the_round), Vector2(left + the_round, room.y - edge - the_round), Vector2(left + the_round, edge + the_round)]
 	for corner in corners.size():
 		for step in 9:
-			shape.append(corners[corner] + Vector2.from_angle(PI * 0.5 * (float(corner) - 1.0 + float(step) / 8.0)) * round)
+			shape.append(corners[corner] + Vector2.from_angle(PI * 0.5 * (float(corner) - 1.0 + float(step) / 8.0)) * the_round)
 		if corner == 2:
 			shape.append(Vector2(left, room.y * 0.74))
 			shape.append(Vector2(edge, room.y * 0.58))
@@ -100,10 +100,10 @@ func _board_piece(view: SubViewport, model: Node, piece: String, at: Vector3, si
 	var source := model.find_child(piece, true, false) as MeshInstance3D
 	if source == null:
 		return
-	var show := MeshInstance3D.new()
-	show.mesh = source.mesh
+	var the_show := MeshInstance3D.new()
+	the_show.mesh = source.mesh
 	# The model lies in Panda's X and Z.
-	show.transform = Transform3D(Basis.from_scale(size) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at)
+	the_show.transform = Transform3D(Basis.from_scale(size) * Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), at)
 	for surface in source.mesh.get_surface_count():
 		var made := source.get_active_material(surface) as BaseMaterial3D
 		if made == null:
@@ -111,8 +111,8 @@ func _board_piece(view: SubViewport, model: Node, piece: String, at: Vector3, si
 		var skin := made.duplicate() as BaseMaterial3D
 		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
-		show.set_surface_override_material(surface, skin)
-	view.add_child(show)
+		the_show.set_surface_override_material(surface, skin)
+	view.add_child(the_show)
 
 
 func _words() -> Label:

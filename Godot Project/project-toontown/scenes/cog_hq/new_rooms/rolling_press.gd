@@ -112,8 +112,8 @@ func _platform(way: float, at: float) -> void:
 	for along: float in [_BEFORE - 0.6, -_AFTER + 0.6]:
 		var line := _piece(BoxMesh.new(), green, Vector3(way * (_BELT + wide * 0.5), 0.05, at + along))
 		(line.mesh as BoxMesh).size = Vector3(wide - 1.0, 0.1, 0.6)
-	var sign := _arrow(Vector3(way * (_BELT + 4.0), 12.0, at + 4.0), way, green)
-	sign.name = "Arrow"
+	var the_sign := _arrow(Vector3(way * (_BELT + 4.0), 12.0, at + 4.0), way, green)
+	the_sign.name = "Arrow"
 
 
 ## Out of the ink, up to an edge at `at`.

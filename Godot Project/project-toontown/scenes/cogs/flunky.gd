@@ -643,9 +643,9 @@ func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
 	# zero basis invents a full-size spinning head.
 	if x.length_squared() < 0.0025 or y.length_squared() < 0.0025 or z.length_squared() < 0.0025:
 		return Transform3D(Basis.from_scale(Vector3.ZERO), origin)
-	var basis := Basis(x, y, z)
-	basis = basis.orthonormalized()
-	return Transform3D(basis, origin)
+	var the_basis := Basis(x, y, z)
+	the_basis = the_basis.orthonormalized()
+	return Transform3D(the_basis, origin)
 
 
 func _find(node: Node, wanted: String) -> Node:

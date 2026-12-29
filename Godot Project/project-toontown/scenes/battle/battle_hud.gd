@@ -203,7 +203,7 @@ func hide_choose() -> void:
 	_layout()
 
 
-func _build_card(index: int) -> void:
+func _build_card(_index: int) -> void:
 	var card := TextureRect.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(card)
@@ -223,9 +223,9 @@ func _build_card(index: int) -> void:
 	var toon_name := _label(HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 	toon_name.reparent(card)
 	_toon_names.append(toon_name)
-	var position := _label(HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
-	position.reparent(card)
-	_positions.append(position)
+	var the_position := _label(HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER)
+	the_position.reparent(card)
+	_positions.append(the_position)
 	var meter := LaffMeter.new()
 	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(meter)
@@ -444,7 +444,7 @@ func _fill_classic(index: int, toon: Dictionary, view: Vector2) -> void:
 
 
 ## The New Minimal card: the medal meter, the name, and a bubble with the chosen gag.
-func _fill_new(index: int, toon: Dictionary, position: int) -> void:
+func _fill_new(index: int, toon: Dictionary, the_position: int) -> void:
 	var card := _cards[index]
 	var tall := card.size.y
 	var tint := Color(0.2, 0.55, 0.95)
@@ -469,7 +469,7 @@ func _fill_new(index: int, toon: Dictionary, position: int) -> void:
 	_toon_names[index].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toon_names[index].clip_text = true
 	ToonGui.style_label(_toon_names[index], _ART.INK, int(tall * 0.18), Color.TRANSPARENT, 0)
-	_positions[index].text = "Spot %d" % position if position > 0 else ""
+	_positions[index].text = "Spot %d" % the_position if the_position > 0 else ""
 	_positions[index].position = Vector2(left, tall * 0.62)
 	_positions[index].size = Vector2(wide, tall * 0.26)
 	_positions[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -575,9 +575,9 @@ func _battle_position(index: int, count: int) -> int:
 	return 0
 
 
-func _fill_card(index: int, toon: Dictionary, position: int) -> void:
+func _fill_card(index: int, toon: Dictionary, the_position: int) -> void:
 	if _UI.painted_look():
-		_fill_new(index, toon, position)
+		_fill_new(index, toon, the_position)
 		return
 	var card := _cards[index]
 	var width := card.size.x
@@ -595,7 +595,7 @@ func _fill_card(index: int, toon: Dictionary, position: int) -> void:
 	_toon_names[index].position = Vector2(8.0, height * 0.62)
 	_toon_names[index].size = Vector2(width * 0.52, height * 0.32)
 	ToonGui.style_label(_toon_names[index], _INK, maxi(int(height * 0.18), 11), Color(0, 0, 0, 0), 0)
-	_positions[index].text = "Pos. #%d" % position if position > 0 else ""
+	_positions[index].text = "Pos. #%d" % the_position if the_position > 0 else ""
 	_positions[index].position = Vector2(width * 0.5, height * 0.62)
 	_positions[index].size = Vector2(width * 0.46, height * 0.32)
 	_positions[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -739,9 +739,9 @@ func _place_choose(view: Vector2) -> void:
 	var height := -0.2
 	for slot in 4:
 		var arrow := _arrows[slot]
-		var show := slot < _choose_count and not _invalid.has(slot) and slot != _skip_slot
-		arrow.visible = show
-		if not show:
+		var the_show := slot < _choose_count and not _invalid.has(slot) and slot != _skip_slot
+		arrow.visible = the_show
+		if not the_show:
 			continue
 		ToonGui.place(arrow, view, spots[slot], height, 0.2416, 0.1208)
 		arrow.pivot_offset = arrow.size * 0.5

@@ -23,10 +23,10 @@ static func has_pet() -> bool:
 
 static func current() -> Dictionary:
 	_ensure()
-	var slot := _slot()
-	if slot < 0 or slot >= _slots.size():
+	var the_slot := _slot()
+	if the_slot < 0 or the_slot >= _slots.size():
 		return {}
-	var record = _slots[slot]
+	var record = _slots[the_slot]
 	if record is Dictionary and (record as Dictionary).has("dna"):
 		return record
 	return {}
@@ -34,10 +34,10 @@ static func current() -> Dictionary:
 
 static func save_pet(pet_name: String, dna: Array, zone: int, traits: Array = []) -> void:
 	_ensure()
-	var slot := _slot()
-	if slot < 0:
+	var the_slot := _slot()
+	if the_slot < 0:
 		return
-	_slots[slot] = {
+	_slots[the_slot] = {
 		"name": pet_name,
 		"dna": dna,
 		"zone": zone,
@@ -133,26 +133,26 @@ static func slot() -> int:
 
 static func update_life(mood: Dictionary, tricks: Array) -> void:
 	_ensure()
-	var slot := _slot()
-	if slot < 0:
+	var the_slot := _slot()
+	if the_slot < 0:
 		return
-	var kept = _slots[slot]
+	var kept = _slots[the_slot]
 	if not (kept is Dictionary) or not (kept as Dictionary).has("dna"):
 		return
 	var record: Dictionary = kept
 	record["mood"] = mood
 	record["tricks"] = tricks
 	record["mood_at"] = Time.get_unix_time_from_system()
-	_slots[slot] = record
+	_slots[the_slot] = record
 	_write()
 
 
 static func clear() -> void:
 	_ensure()
-	var slot := _slot()
-	if slot < 0:
+	var the_slot := _slot()
+	if the_slot < 0:
 		return
-	_slots[slot] = {}
+	_slots[the_slot] = {}
 	_write()
 
 

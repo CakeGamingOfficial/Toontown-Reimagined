@@ -258,15 +258,15 @@ func _place_cogs() -> void:
 
 func _walk_cogs(delta: float) -> void:
 	for cog in _cogs:
-		var duration := maxf(float(cog["duration"]), 0.05)
+		var the_duration := maxf(float(cog["duration"]), 0.05)
 		var elapsed := float(cog["elapsed"]) + delta
 		var hops := 0
-		while elapsed >= duration and hops < 3:
-			elapsed -= duration
+		while elapsed >= the_duration and hops < 3:
+			elapsed -= the_duration
 			_begin_leg(cog)
 			hops += 1
 		cog["elapsed"] = elapsed
-		var along := clampf(elapsed / duration, 0.0, 1.0)
+		var along := clampf(elapsed / the_duration, 0.0, 1.0)
 		var from: Vector2 = cog["from"]
 		var to: Vector2 = cog["to"]
 		var world := from.lerp(to, along)
@@ -276,13 +276,13 @@ func _walk_cogs(delta: float) -> void:
 		if turn_left > 0.0:
 			turn_left = maxf(turn_left - delta, 0.0)
 			cog["turn_left"] = turn_left
-			var turn_dur := maxf(0.6 * duration, 0.01)
+			var turn_dur := maxf(0.6 * the_duration, 0.01)
 			var turn := 1.0 - clampf(turn_left / turn_dur, 0.0, 1.0)
 			var blended := lerp_angle(deg_to_rad(float(cog["turn_from"])), deg_to_rad(float(cog["turn_to"])), turn)
 			cog["heading"] = rad_to_deg(blended)
 			node.face_heading(float(cog["heading"]))
 		# Walk clip is authored for MazeSuit.DEFAULT_SPEED of 4 units a second.
-		node.play_walk(delta * (_cell / duration) / 4.0)
+		node.play_walk(delta * (_cell / the_duration) / 4.0)
 
 
 func _begin_leg(cog: Dictionary) -> void:
@@ -421,9 +421,9 @@ func _settle_start() -> void:
 func _sync_grabs() -> void:
 	var district := ToonNet.district_id()
 	var trolley: Dictionary = ToonNet.latest("trolley:%d" % district)
-	var round := int(trolley.get("stamp", trolley.get("id", 0)))
+	var the_round := int(trolley.get("stamp", trolley.get("id", 0)))
 	var state: Dictionary = ToonNet.latest("maze:%d" % district)
-	if int(state.get("round", -1)) != round:
+	if int(state.get("round", -1)) != the_round:
 		return
 	var raw: Variant = state.get("taken", [])
 	if not (raw is Array):

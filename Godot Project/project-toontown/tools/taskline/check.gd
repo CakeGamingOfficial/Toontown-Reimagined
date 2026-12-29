@@ -280,7 +280,7 @@ func _finish(tasks: ToonTasks, quest_id: int) -> int:
 
 
 ## What playground_toon.gd does with a prize.
-func _give(card: Dictionary, tasks: ToonTasks) -> void:
+func _give(card: Dictionary, _tasks: ToonTasks) -> void:
 	var pockets := ToonLoadout.for_slot(0)
 	pockets.max_carry = maxi(pockets.max_carry, int(card.get("carry", 0)))
 	pockets.save()
@@ -433,8 +433,8 @@ func _deliver(tasks: ToonTasks, part: Dictionary) -> void:
 		for entry in tasks._active:
 			for job in tasks.open_parts(["visit"]):
 				if int(job["id"]) == int(entry["id"]) and job["part"] == part:
-					var card := tasks._card(entry)
-					if not bool(card.get("free_trip", false)):
+					var the_card := tasks._card(entry)
+					if not bool(the_card.get("free_trip", false)):
 						_fail("no free ride back to %s" % ToonTasks.npc_name(giver))
 		if tasks.renew_carried(giver).is_empty() or tasks.needs_new(giver):
 			_fail("%s did not give a new one" % ToonTasks.npc_name(giver))

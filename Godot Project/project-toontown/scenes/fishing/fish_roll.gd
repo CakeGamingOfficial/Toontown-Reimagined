@@ -136,10 +136,10 @@ static func _rarity(rod: int) -> int:
 
 
 static func _weight(min_fish: int, max_fish: int, rod: int) -> int:
-	var min_pounds := maxi(min_fish, MIN_POUNDS[rod])
-	var max_pounds := mini(max_fish, MAX_POUNDS[rod])
+	var the_min_pounds := maxi(min_fish, MIN_POUNDS[rod])
+	var the_max_pounds := mini(max_fish, MAX_POUNDS[rod])
 	var unit := (randf() + randf()) * 0.5
-	var pounds := float(min_pounds) + float(max_pounds - min_pounds) * unit
+	var pounds := float(the_min_pounds) + float(the_max_pounds - the_min_pounds) * unit
 	return int(round(pounds * 16.0))
 
 

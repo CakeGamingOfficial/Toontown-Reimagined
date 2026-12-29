@@ -160,19 +160,19 @@ func _physics_process(delta: float) -> void:
 ## Ramps nobody sees, over the wall under the two doors. The one on the pit's side has
 ## to wait for the paint to set.
 func _lay_sills(host: Node) -> void:
-	var floor := host.get_node_or_null("MintFloor")
-	var room := floor.get_node_or_null(_SILL_ROOM) as Node3D if floor != null else null
+	var the_floor := host.get_node_or_null("MintFloor")
+	var room := the_floor.get_node_or_null(_SILL_ROOM) as Node3D if the_floor != null else null
 	if room == null:
 		return
 	if room.has_node("DoorFrame"):
 		_sill(room, _HELP.way_out(room, room), true)
-	var hall := _hall_after(floor, room)
+	var hall := _hall_after(the_floor, room)
 	if hall != null:
 		_sill(hall, _HELP.way_out(room, hall), false)
 
 
-func _hall_after(floor: Node, room: Node3D) -> Node3D:
-	var pieces: Array[Node3D] = floor.get("_pieces")
+func _hall_after(the_floor: Node, room: Node3D) -> Node3D:
+	var pieces: Array[Node3D] = the_floor.get("_pieces")
 	var next := int(room.get_meta("piece")) + 1
 	return pieces[next] if next < pieces.size() and pieces[next].has_node("DoorFrame") else null
 
@@ -198,14 +198,14 @@ func _sill(onto: Node3D, door: Transform3D, inside: bool) -> void:
 
 ## Only a made floor has helper buttons.
 func _help_buttons(host: Node) -> void:
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null or int(_FLOORS.ride_floor()) < _MAKER.FIRST_MADE:
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null or int(_FLOORS.ride_floor()) < _MAKER.FIRST_MADE:
 		return
 	var help := _HELP.new()
 	help.name = "HelpButtons"
 	help.hazards = self
 	add_child(help)
-	var pieces: Array[Node3D] = floor.get("_pieces")
+	var pieces: Array[Node3D] = the_floor.get("_pieces")
 	for index: int in pieces.size() - 1:
 		var room := pieces[index]
 		var id := String(room.name).trim_prefix("Mintroom")
@@ -253,8 +253,8 @@ func _slump(item: Dictionary) -> void:
 ## Lava cools where it is. Paint fills the pit up to the doors and sets, and that
 ## brings up anyone who fell in.
 func _settle_floor(id: String, quiet: bool) -> void:
-	var floor := get_parent().get_node_or_null("MintFloor")
-	var room := floor.get_node_or_null("Mintroom%s" % id) as Node3D if floor != null else null
+	var the_floor := get_parent().get_node_or_null("MintFloor")
+	var room := the_floor.get_node_or_null("Mintroom%s" % id) as Node3D if the_floor != null else null
 	if room == null:
 		return
 	for label: String in _FLOOR_INKS:
@@ -272,7 +272,7 @@ func _settle_floor(id: String, quiet: bool) -> void:
 			else:
 				create_tween().tween_property(paint, "albedo_color", _FLOOR_INKS[label], 1.6)
 		var solid: StaticBody3D
-		for body: Node in floor.get_children():
+		for body: Node in the_floor.get_children():
 			if body is StaticBody3D and bool(body.get_meta("ouch", false)) and int(body.get_meta("piece", -1)) == int(room.get_meta("piece")):
 				solid = body as StaticBody3D
 		if solid == null:
@@ -280,7 +280,7 @@ func _settle_floor(id: String, quiet: bool) -> void:
 		solid.set_meta("ouch", false)
 		if label != "paint":
 			continue
-		var hall := _hall_after(floor, room)
+		var hall := _hall_after(the_floor, room)
 		if hall == null:
 			continue
 		var door := hall.get_node("DoorFrame") as Node3D
@@ -327,9 +327,9 @@ func _index(node: Node, found: Dictionary) -> void:
 func _read(host: Node) -> void:
 	var book := _FLOORS.data()
 	var rooms: Dictionary = book.get("rooms", {})
-	var floor := _FLOORS.layout()
+	var the_floor := _FLOORS.layout()
 	var seen: Dictionary = {}
-	for item in floor.get("pieces", []):
+	for item in the_floor.get("pieces", []):
 		if not (item is Dictionary):
 			continue
 		var piece: Dictionary = item
@@ -373,9 +373,9 @@ func _raise_stompers(room: Node3D, found: Dictionary, rows: Array) -> void:
 		var pivot := head.get_parent_node_3d().get_parent_node_3d() if head != null else null
 		if pivot == null:
 			continue
-		var place := room.global_transform.affine_inverse() * pivot.global_transform
-		if place.origin.y < 1.0:
-			pivot.global_transform = room.global_transform * Transform3D(Basis(Vector3.UP, PI), _BELT_SIDE) * place
+		var the_place := room.global_transform.affine_inverse() * pivot.global_transform
+		if the_place.origin.y < 1.0:
+			pivot.global_transform = room.global_transform * Transform3D(Basis(Vector3.UP, PI), _BELT_SIDE) * the_place
 
 
 ## A room's hazards, the way this version of the room has them.
@@ -573,8 +573,8 @@ func _goons_from(host: Node) -> void:
 	var packed := load(_GOON) as PackedScene
 	if packed == null:
 		return
-	var floor := _FLOORS.layout()
-	for item in floor.get("goons", []):
+	var the_floor := _FLOORS.layout()
+	for item in the_floor.get("goons", []):
 		if not (item is Dictionary):
 			continue
 		var spec: Dictionary = item
@@ -1067,10 +1067,10 @@ func _face_world(root: Node3D, step: Vector3) -> void:
 
 func _mixers_from(host: Node) -> void:
 	var rooms: Dictionary = _motion.get("mints", {})
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null:
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null:
 		return
-	for child in floor.get_children():
+	for child in the_floor.get_children():
 		var node_name := str(child.name)
 		if not node_name.begins_with("Mintroom"):
 			continue
@@ -1162,12 +1162,12 @@ func _room_at(point: Vector3) -> int:
 	var host := get_parent()
 	if host == null:
 		return -1
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null:
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null:
 		return -1
 	var best := -1
 	var best_dist := INF
-	for child in floor.get_children():
+	for child in the_floor.get_children():
 		var node_name := str(child.name)
 		if not node_name.begins_with("Mintroom") or not (child is Node3D):
 			continue
@@ -1247,13 +1247,13 @@ func _on_ouch(feet: Vector3) -> bool:
 	var host := get_parent()
 	if host == null:
 		return false
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null:
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null:
 		return false
 	var on_ouch := false
 	var ouch_top := -INF
 	var safe_top := -INF
-	for child in floor.get_children():
+	for child in the_floor.get_children():
 		if not (child is StaticBody3D):
 			continue
 		var solid := child as StaticBody3D
@@ -1283,10 +1283,10 @@ func _shown_goon(point: Vector3) -> bool:
 	var host := get_parent()
 	if host == null:
 		return true
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null or not floor.has_method("shows_at"):
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null or not the_floor.has_method("shows_at"):
 		return true
-	return bool(floor.call("shows_at", point))
+	return bool(the_floor.call("shows_at", point))
 
 
 func _pose_goon(item: Dictionary, moving: bool, delta: float) -> void:
@@ -1325,8 +1325,8 @@ func _hurt(amount: int, key: String, wait: float = 1.0, shout: bool = false) -> 
 		return
 	_leaving = true
 	var tasks := ToonTasks.for_selected()
-	var place := get_tree().current_scene
-	var hood := 0 if place == null else _PLACES.sad_home(place.scene_file_path, 0)
+	var the_place := get_tree().current_scene
+	var hood := 0 if the_place == null else _PLACES.sad_home(the_place.scene_file_path, 0)
 	if hood == 0 and tasks != null:
 		hood = tasks.playground_hood()
 	if hood == 0:

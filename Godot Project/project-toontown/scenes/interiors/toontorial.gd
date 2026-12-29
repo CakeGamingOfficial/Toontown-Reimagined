@@ -119,10 +119,10 @@ const _NEED_GAGS := "You need gags! Go talk to\nTutorial Tom!"
 
 
 func _ready() -> void:
-	var tasks := ToonTasks.for_selected()
-	if tasks.in_playground:
+	var the_tasks := ToonTasks.for_selected()
+	if the_tasks.in_playground:
 		_ARRIVAL.teleport_in = true
-		ToonLoading.change_to(_PLACES.scene_for(tasks.last_hood))
+		ToonLoading.change_to(_PLACES.scene_for(the_tasks.last_hood))
 		return
 	TOONTOWN_SKY.ensure(self, "tt")
 	_camera = get_node_or_null("Camera") as Camera3D
@@ -1283,19 +1283,19 @@ func _shop_door(origin: Node3D) -> Node3D:
 func _style_shop_door(door: Node3D) -> bool:
 	for child in door.get_children():
 		var piece := str(child.name)
-		var renamed := ""
+		var the_renamed := ""
 		if piece.ends_with("_hole_left"):
-			renamed = "doorFrameHoleLeft"
+			the_renamed = "doorFrameHoleLeft"
 		elif piece.ends_with("_hole_right"):
-			renamed = "doorFrameHoleRight"
+			the_renamed = "doorFrameHoleRight"
 		elif piece.ends_with("_left"):
-			renamed = "leftDoor"
+			the_renamed = "leftDoor"
 		elif piece.ends_with("_right"):
-			renamed = "rightDoor"
+			the_renamed = "rightDoor"
 		elif piece.ends_with("_flat"):
-			renamed = "door_flat"
-		if not renamed.is_empty():
-			child.name = renamed
+			the_renamed = "door_flat"
+		if not the_renamed.is_empty():
+			child.name = the_renamed
 	return _MOTION.find_part(door, "rightDoor") != null
 
 

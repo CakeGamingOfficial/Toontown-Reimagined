@@ -223,7 +223,7 @@ func _touch_clouds() -> void:
 		_vel.z *= 0.8
 
 
-func _land(before: Vector3) -> void:
+func _land(_before: Vector3) -> void:
 	var at := Vector3(body.global_position.x, origin.y + 0.2, body.global_position.z)
 	sound("MG_cannon_hit_dirt")
 	stop_tilt()

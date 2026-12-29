@@ -447,9 +447,9 @@ func _step_subject(index: int, delta: float) -> void:
 	_phase[index] = cursor
 	_phase_time[index] = age
 	var actor := _subjects[index]
-	var name := String(phase["name"])
-	var changed := _shown[index] != name
-	_shown[index] = name
+	var the_name := String(phase["name"])
+	var changed := _shown[index] != the_name
+	_shown[index] = the_name
 	if phase.has("a"):
 		var from: Vector3 = phase["a"]
 		var to: Vector3 = phase["b"]
@@ -462,7 +462,7 @@ func _step_subject(index: int, delta: float) -> void:
 	else:
 		actor.position = phase["at"]
 		actor.rotation.y = float(phase["yaw"])
-	_drive(actor, name, changed, delta)
+	_drive(actor, the_name, changed, delta)
 
 
 func _drive(actor: ToonActor, mode: String, changed: bool, delta: float) -> void:
@@ -1287,10 +1287,10 @@ func _layout() -> void:
 	if view.x < 2.0 or view.y < 2.0:
 		return
 	var screen := Vector2(view.x / maxf(view.y, 1.0), 1.0)
-	var scale := screen.x / float(_ASSIGNMENTS)
-	var card_w := 1.6 * scale
-	var card_h := 1.75 * scale
-	var spacing := scale * 1.61
+	var the_scale := screen.x / float(_ASSIGNMENTS)
+	var card_w := 1.6 * the_scale
+	var card_h := 1.75 * the_scale
+	var spacing := the_scale * 1.61
 	var x_off := screen.x - 0.735
 	var yellow := Color(0.95, 0.95, 0, 1)
 	_GUI.style_label(_film_label, yellow, _font_px(0.2 * 0.65), Color(0, 0, 0), _font_px(0.02))

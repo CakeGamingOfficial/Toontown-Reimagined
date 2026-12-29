@@ -184,9 +184,9 @@ func _init(color: Color) -> void:
 		add_child(part)
 
 
-func _button(words: String, tint: Color, call: Callable) -> _FORM.Push:
+func _button(words: String, tint: Color, the_call: Callable) -> _FORM.Push:
 	var made := _FORM.Push.new(words, tint)
-	made.pressed.connect(call)
+	made.pressed.connect(the_call)
 	add_child(made)
 	return made
 
@@ -326,8 +326,8 @@ static func _gather() -> Array[Dictionary]:
 		var when := "%s %d to %s %d" % [_MONTHS[int(start[0]) - 1], int(start[1]), _MONTHS[int(ending[0]) - 1], int(ending[1])]
 		for item: Dictionary in entry.get("items", []):
 			add.call(item, true, when)
-		for draw: Dictionary in entry.get("draws", []):
-			for item: Dictionary in draw["items"]:
+		for the_draw: Dictionary in entry.get("draws", []):
+			for item: Dictionary in the_draw["items"]:
 				add.call(item, true, when)
 	for item in _BOOK.standing():
 		add.call(item, true, "Always sold")

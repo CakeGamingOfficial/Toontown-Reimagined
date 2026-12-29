@@ -448,7 +448,7 @@ func _paint(slot: Dictionary, darkness: float) -> void:
 		var base: Color = colors[i]
 		if darkness <= 0.001:
 			mat.albedo_color = base
-			mat.transparency = int(modes[i])
+			mat.transparency = int(modes[i]) as BaseMaterial3D.Transparency
 		else:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.albedo_color = Color(base.r, base.g, base.b, base.a) * (1.0 - darkness)

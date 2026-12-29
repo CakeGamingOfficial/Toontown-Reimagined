@@ -205,26 +205,26 @@ func _schedule(time: float, row: Array) -> void:
 	var kind := int(row[0])
 	var vel := _vec(row[1])
 	var pos := _vec(row[2])
-	var scale := _number(row[3], 1.0 + randf() * 0.5)
+	var the_scale := _number(row[3], 1.0 + randf() * 0.5)
 	var primary := _color(row[4])
 	var secondary := _color(row[5])
 	var trail := _number(row[6], randf_range(1.2, 2.0))
 	if kind == 11:
-		_push(time, 0, Vector3(0, 0, 80.0 * scale), pos, scale / 1.2, primary, secondary, 1.5, 1.0)
-		_push(time, 0, Vector3(-25.0 * scale, 0, 115.0 * scale), pos, scale / 1.6, primary, secondary, 1.7, 1.0)
-		_push(time, 0, Vector3(25.0 * scale, 0, 115.0 * scale), pos, scale / 1.6, primary, secondary, 1.7, 1.0)
+		_push(time, 0, Vector3(0, 0, 80.0 * the_scale), pos, the_scale / 1.2, primary, secondary, 1.5, 1.0)
+		_push(time, 0, Vector3(-25.0 * the_scale, 0, 115.0 * the_scale), pos, the_scale / 1.6, primary, secondary, 1.7, 1.0)
+		_push(time, 0, Vector3(25.0 * the_scale, 0, 115.0 * the_scale), pos, the_scale / 1.6, primary, secondary, 1.7, 1.0)
 		return
 	if kind == 13:
 		for stripe in range(4):
 			var ink := Color(1, 0, 0, 1) if stripe % 2 == 0 else Color(1, 1, 1, 1)
-			var shifted := pos + Vector3(-20.0 * scale + 10.0 * float(stripe) * scale, 0, 0)
-			_push(time + 0.25 * float(stripe), 9, Vector3(-30.0 * scale, 0, 150.0 * scale - 20.0 * float(stripe)), shifted, scale * 3.0, ink, ink, 2.5, 1.0)
-		_push(time + 1.5, 15, Vector3(20, 0, 90), pos, scale * 1.5, Color.WHITE, Color.WHITE, 1.25, 1.0)
+			var shifted := pos + Vector3(-20.0 * the_scale + 10.0 * float(stripe) * the_scale, 0, 0)
+			_push(time + 0.25 * float(stripe), 9, Vector3(-30.0 * the_scale, 0, 150.0 * the_scale - 20.0 * float(stripe)), shifted, the_scale * 3.0, ink, ink, 2.5, 1.0)
+		_push(time + 1.5, 15, Vector3(20, 0, 90), pos, the_scale * 1.5, Color.WHITE, Color.WHITE, 1.25, 1.0)
 		return
-	_push(time, kind, vel, pos, scale, primary, secondary, trail, 1.0)
+	_push(time, kind, vel, pos, the_scale, primary, secondary, trail, 1.0)
 
 
-func _push(time: float, kind: int, vel: Vector3, pos: Vector3, scale: float, primary: Color, secondary: Color, trail: float, grav: float) -> void:
+func _push(time: float, kind: int, vel: Vector3, pos: Vector3, the_scale: float, primary: Color, secondary: Color, trail: float, grav: float) -> void:
 	if time < _clock - 5.0:
 		return
 	_plan.append({
@@ -232,7 +232,7 @@ func _push(time: float, kind: int, vel: Vector3, pos: Vector3, scale: float, pri
 		"kind": kind,
 		"vel": _godot(vel),
 		"start": _godot(pos),
-		"scale": scale,
+		"scale": the_scale,
 		"c1": primary,
 		"c2": secondary,
 		"burst": trail,
@@ -609,10 +609,10 @@ static func present(host: Node, show_name: String, at: int = -1, delay: float = 
 	var existing := host.get_node_or_null("FireworkShow")
 	if existing != null and existing.has_method("takeover"):
 		existing.call("takeover")
-	var show := (load("res://scenes/effects/firework_show.gd") as GDScript).new() as Node
-	show.name = "FireworkShow"
-	host.add_child(show)
-	show.call("setup", show_name, at, delay)
+	var the_show := (load("res://scenes/effects/firework_show.gd") as GDScript).new() as Node
+	the_show.name = "FireworkShow"
+	host.add_child(the_show)
+	the_show.call("setup", show_name, at, delay)
 
 
 ## dev:fireworks is the shared record. A party launch stays on the party grounds.
@@ -622,8 +622,8 @@ static func follow(host: Node) -> void:
 	if host == null:
 		return
 	var state: Dictionary = ToonNet.latest("dev:fireworks")
-	var show := String(state.get("show", ""))
-	if show == "":
+	var the_show := String(state.get("show", ""))
+	if the_show == "":
 		return
 	var here := host.scene_file_path.get_file()
 	var delay := float(state.get("delay", 0.0))
@@ -638,7 +638,7 @@ static func follow(host: Node) -> void:
 				return
 		elif there != "" and there != here:
 			return
-	present(host, show, int(state.get("at", 0)), delay)
+	present(host, the_show, int(state.get("at", 0)), delay)
 
 
 static func _playground_file(file: String) -> bool:

@@ -230,9 +230,9 @@ func _begin(kind: String, peers: Array) -> void:
 		# shuts the door he was throwing from.
 		_set_damage(_damage(), 0.0)
 		_strafe_open = 0.0
-		var delay := _progress(20.0, 5.0)
-		_attack_open = delay
-		_attack_wait = delay
+		var the_delay := _progress(20.0, 5.0)
+		_attack_open = the_delay
+		_attack_wait = the_delay
 		_event = {}
 		dirty = true
 		return

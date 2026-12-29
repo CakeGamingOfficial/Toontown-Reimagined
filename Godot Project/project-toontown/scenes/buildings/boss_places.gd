@@ -19,6 +19,10 @@ const PLACES: Dictionary = {
 			"lobby": "res://assets/buildings/boss/groundbreaker_office.glb",
 			"office": "res://assets/buildings/boss/groundbreaker_dig.glb",
 		},
+		"ahead": [
+			"res://assets/cogs/heads/groundbreaker.glb", "res://assets/buildings/boss/trench.glb", "res://assets/buildings/boss/mud.glb",
+			"res://assets/buildings/boss/groundbreaker_ball.glb", "res://assets/buildings/boss/groundbreaker.ogg",
+		],
 		"front": "res://assets/buildings/boss/groundbreaker_site.glb",
 		"win": [
 			"res://assets/buildings/boss/ink.glb", "res://assets/buildings/boss/stamp.glb", "res://assets/buildings/boss/crack.glb",

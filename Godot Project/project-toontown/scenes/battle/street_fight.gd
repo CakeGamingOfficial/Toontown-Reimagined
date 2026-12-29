@@ -88,6 +88,8 @@ var _gags
 var _shown: Dictionary = {}
 ## ~laff while this round is open. The battle's copy wins until the server echo matches.
 var _laff_hold := Vector2i(-1, -1)
+## The laff, the most laff and the round that were saved last.
+var _laff_kept := Vector3i(-1, -1, -1)
 var _laff_seq := -2
 ## Follows the battle for ToonTasks about gags, turns and getting hit.
 var _task_watch := preload("res://scenes/quests/taskline/battle_watch.gd").new()
@@ -923,8 +925,8 @@ func _pending_row(book: Variant, track: int) -> int:
 	return 0
 
 
-func _preview(track: int, level: int, target: int, exp: int) -> void:
-	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, exp, false)
+func _preview(track: int, level: int, target: int, the_exp: int) -> void:
+	ToonNet.ask_gag(int(_fight.get("id", 0)), track, level, target, the_exp, false)
 
 
 func _on_back() -> void:
@@ -1886,6 +1888,12 @@ func _push_laff(toon_id: int) -> void:
 	if _laff_hold.x >= 0 and toon_id == ToonNet.peer_id():
 		current = _laff_hold.x
 		maximum = _laff_hold.y
+	# This runs on every frame while a gag is picked. Saving writes the whole Toon to the disk
+	# and sends it to the server, so that happens once a round and when the laff changes.
+	var laff := Vector3i(current, maximum, int(_fight.get("seq", 0)))
+	if laff == _laff_kept and loadout.hp == clampi(current, 0, loadout.max_hp) and loadout.max_hp == maxi(maximum, 1):
+		return
+	_laff_kept = laff
 	loadout.set_hp(current, maximum)
 	if loadout.hp <= 0:
 		return
@@ -3722,9 +3730,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			flat = forward
 		else:
 			flat = flat.normalized()
-		var pos := toon_pos - flat * 9.0 + Vector3.UP * 4.2
+		var the_pos := toon_pos - flat * 9.0 + Vector3.UP * 4.2
 		var focus := line_pos + Vector3.UP * 6.0
-		_place_camera(camera, pos, focus, 58.0, delta)
+		_place_camera(camera, the_pos, focus, 58.0, delta)
 		return
 	var fov := 80.0
 	var pos := origin - forward * 8.6 + Vector3.UP * 16.5

@@ -12,7 +12,6 @@ var _suit_force_plan := PackedFloat32Array([4, 5, 6.5, 8, 6, 8, 8.5, 9])
 const _TUG_LENGTH := 18.0 / 24.0
 
 var _cog: StreetCog
-var _rope: MeshInstance3D
 var _banner: Label
 var _toon_spot := Vector3(-6.0, 18.0, 0.1)
 var _cog_spot := Vector3(6.0, 18.0, 0.1)
@@ -68,8 +67,6 @@ var _falling := false
 var _fall_t := 0.0
 var _splashed := false
 var _fall_who := 0
-var _fall_from := Vector3.ZERO
-var _fall_to := Vector3.ZERO
 var _waters: Array[Vector3] = [
 	Vector3(-0.2, 16.0, 0.0),
 	Vector3(0.0, 18.0, 0.0),

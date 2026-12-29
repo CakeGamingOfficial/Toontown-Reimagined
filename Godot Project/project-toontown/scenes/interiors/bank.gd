@@ -130,10 +130,10 @@ func _back_z() -> float:
 func _hold_floor(room: Node) -> void:
 	# The floor sheet covers the new room. Repeating the texture keeps the
 	# boards the same size, and the sheet's height is unchanged.
-	var floor := room.find_child("random_tc1_TI_floor", true, false)
-	if floor == null:
+	var the_floor := room.find_child("random_tc1_TI_floor", true, false)
+	if the_floor == null:
 		return
-	_tile(floor, Vector3(_WIDEN, _STRETCH, 1.0))
+	_tile(the_floor, Vector3(_WIDEN, _STRETCH, 1.0))
 
 
 func _tile(node: Node, amount: Vector3) -> void:

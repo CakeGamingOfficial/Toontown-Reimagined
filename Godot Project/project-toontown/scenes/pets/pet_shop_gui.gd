@@ -584,13 +584,13 @@ func _caption(button: TextureButton, text: String) -> void:
 	button.add_child(label)
 
 
-func _label(page: Control, text: String, color: Color, size: int) -> Label:
+func _label(page: Control, text: String, color: Color, the_size: int) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
-	_GUI.style_label(label, color, size, Color(1, 1, 1, 0.0), 0)
+	_GUI.style_label(label, color, the_size, Color(1, 1, 1, 0.0), 0)
 	page.add_child(label)
 	return label
 

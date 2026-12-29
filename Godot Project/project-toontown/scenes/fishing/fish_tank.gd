@@ -77,8 +77,8 @@ static func max_count() -> int:
 
 static func value() -> int:
 	var total := 0
-	for fish in fish():
-		total += int(fish.get("value", 0))
+	for the_fish in fish():
+		total += int(the_fish.get("value", 0))
 	return total
 
 
@@ -315,9 +315,9 @@ static func _ensure() -> void:
 		var row: Dictionary = entry
 		var tank: Array = row.get("tank", [])
 		var kept: Array = []
-		for fish in tank:
-			if fish is Array and (fish as Array).size() >= 3:
-				kept.append([int(fish[0]), int(fish[1]), int(fish[2])])
+		for the_fish in tank:
+			if the_fish is Array and (the_fish as Array).size() >= 3:
+				kept.append([int(the_fish[0]), int(the_fish[1]), int(the_fish[2])])
 		_tanks[index] = kept
 		var album: Dictionary = {}
 		var saved: Dictionary = row.get("album", {})

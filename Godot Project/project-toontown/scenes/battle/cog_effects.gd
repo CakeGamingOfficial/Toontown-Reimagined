@@ -145,9 +145,9 @@ func _draw() -> void:
 			_picture(String(effect["kind"]), at, half / 16.0)
 		var number := int(effect["number"])
 		if number > 0:
-			var spot := at + Vector2(half - 13.0, half + 3.0)
-			draw_string_outline(ToonGui.font(), spot, str(number), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 21, 8, _INK)
-			draw_string(ToonGui.font(), spot, str(number), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 21, _SUNNY)
+			var the_spot := at + Vector2(half - 13.0, half + 3.0)
+			draw_string_outline(ToonGui.font(), the_spot, str(number), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 21, 8, _INK)
+			draw_string(ToonGui.font(), the_spot, str(number), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 21, _SUNNY)
 
 
 func _picture(kind: String, at: Vector2, grow: float) -> void:

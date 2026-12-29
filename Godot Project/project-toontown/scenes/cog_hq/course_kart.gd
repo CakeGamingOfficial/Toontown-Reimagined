@@ -175,12 +175,12 @@ func _deeper(kart: Node3D) -> bool:
 	return not bool(kart.get_meta("exit"))
 
 
-func _confirm_in(kart: Node3D, place: String) -> void:
+func _confirm_in(kart: Node3D, the_place: String) -> void:
 	_danger = true
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place, int(kart.get_meta("course", 0)) if bool(kart.get_meta("outside")) else -1)
+		ok = await toon.confirm_danger(the_place, int(kart.get_meta("course", 0)) if bool(kart.get_meta("outside")) else -1)
 	_danger = false
 	if not ok:
 		_declined = true
@@ -225,10 +225,10 @@ func _seat() -> Vector3:
 	if _kart == null:
 		return Vector3.ZERO
 	# One place each, two in front and two behind.
-	var place := _TRIPS.spot() % 4
+	var the_place := _TRIPS.spot() % 4
 	var nose := _nose(_kart)
-	var side := nose.cross(Vector3.UP) * (-1.1 if place % 2 == 0 else 1.1)
-	return _kart.global_position + side + nose * (0.9 if place < 2 else -1.3) + Vector3(0.0, 1.4, 0.0)
+	var side := nose.cross(Vector3.UP) * (-1.1 if the_place % 2 == 0 else 1.1)
+	return _kart.global_position + side + nose * (0.9 if the_place < 2 else -1.3) + Vector3(0.0, 1.4, 0.0)
 
 
 func _step_board() -> void:

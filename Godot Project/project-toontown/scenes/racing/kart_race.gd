@@ -534,10 +534,10 @@ func _throw_gag() -> void:
 	_sync_race()
 
 
-func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -1, seq: int = 0) -> void:
+func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, the_owner: int = -1, seq: int = 0) -> void:
 	var peel := Area3D.new()
 	peel.position = at if placed else _kart.global_position - _nose() * 5.0
-	peel.set_meta("owner", owner)
+	peel.set_meta("owner", the_owner)
 	peel.set_meta("seq", seq)
 	peel.set_meta("born", Time.get_ticks_msec())
 	var shape := CollisionShape3D.new()
@@ -547,11 +547,11 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -
 	peel.add_child(shape)
 	var packed := load(_BANANA) as PackedScene
 	if packed != null:
-		var show := packed.instantiate() as Node3D
-		if show != null:
+		var the_show := packed.instantiate() as Node3D
+		if the_show != null:
 			# DistributedRace copies the banana prop at scale 2.
-			show.scale = Vector3.ONE * 2.0
-			peel.add_child(show)
+			the_show.scale = Vector3.ONE * 2.0
+			peel.add_child(the_show)
 	add_child(peel)
 	peel.body_entered.connect(func(body: Node) -> void:
 		if body != _kart:
@@ -568,11 +568,11 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, owner: int = -
 
 ## Piejectile. Every racer sees the pie fly from whoever threw it. With a target
 ## it chases that kart for up to eight seconds.
-func _shoot_pie(owner: int = 0, target: int = 0) -> void:
+func _shoot_pie(the_owner: int = 0, target: int = 0) -> void:
 	var from: Node3D = _kart
 	var pace := _speed
-	if owner != 0 and owner != ToonNet.peer_id():
-		from = _remotes.get(owner) as Node3D
+	if the_owner != 0 and the_owner != ToonNet.peer_id():
+		from = _remotes.get(the_owner) as Node3D
 		if from == null:
 			return
 		pace = float(from.get_meta("speed", 0.0))
@@ -582,11 +582,11 @@ func _shoot_pie(owner: int = 0, target: int = 0) -> void:
 	var pie := Node3D.new()
 	pie.name = "Pie"
 	pie.position = from.global_position + Vector3.UP * 2.0
-	var show := _prop(_PIE, 3.0)
-	if show != null:
+	var the_show := _prop(_PIE, 3.0)
+	if the_show != null:
 		# FlyingGag tips the pie and copies it at scale 3.
-		show.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
-		pie.add_child(show)
+		the_show.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
+		pie.add_child(the_show)
 	pie.set_meta("aim", aim)
 	pie.set_meta("vel", aim * (pace + 50.0) + Vector3.UP * 50.0)
 	pie.set_meta("target", target)
@@ -670,9 +670,9 @@ func _tick_pies(delta: float) -> void:
 func _splat(pie: Node3D) -> void:
 	for child in pie.get_children():
 		child.queue_free()
-	var show := _prop(_SPLAT, 1.0)
-	if show != null:
-		pie.add_child(show)
+	var the_show := _prop(_SPLAT, 1.0)
+	if the_show != null:
+		pie.add_child(the_show)
 	pie.set_meta("splat", 1.0)
 
 
@@ -717,11 +717,11 @@ func _prop(path: String, prop_scale: float) -> Node3D:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return null
-	var show: Node3D = packed.instantiate() as Node3D
-	if show == null:
+	var the_show: Node3D = packed.instantiate() as Node3D
+	if the_show == null:
 		return null
-	show.scale = Vector3.ONE * prop_scale
-	return show
+	the_show.scale = Vector3.ONE * prop_scale
+	return the_show
 
 
 func _gag_texture(which: int) -> Texture2D:
@@ -1353,9 +1353,9 @@ func _build_map() -> void:
 	_map_line.clear_points()
 	if _points.is_empty():
 		return
-	var scale := 0.00025 * _map_factor() * 0.25
+	var the_scale := 0.00025 * _map_factor() * 0.25
 	for point in _points:
-		_map_line.add_point(Vector2(point.x * scale, point.z * scale))
+		_map_line.add_point(Vector2(point.x * the_scale, point.z * the_scale))
 
 
 func _map_factor() -> float:
@@ -1416,9 +1416,9 @@ func _layout_hud() -> void:
 		_edge_at(_lap_secs[lap], view, at + 0.06, 0.84, 0.06)
 		_edge_at(_lap_fracs[lap], view, at + 0.14, 0.84, 0.06)
 	for lap in range(lap_total + 1):
-		var hash := _hash(lap)
+		var the_hash := _hash(lap)
 		var hash_x := lerpf(-0.8, 0.8, float(lap) / float(lap_total))
-		_GUI.place(hash, view, hash_x, 0.93, 0.01, 0.05)
+		_GUI.place(the_hash, view, hash_x, 0.93, 0.01, 0.05)
 	var leave := _hud_root.get_meta("leave") as Control
 	var caption := _hud_root.get_meta("leave_caption") as Label
 	_GUI.place(leave, view, -0.99, 0.925, 0.118, 0.118)
@@ -1438,12 +1438,12 @@ func _bar() -> ColorRect:
 	bar.z_index = -1
 	_hud_root.add_child(bar)
 	for lap in range(lap_total + 1):
-		var hash := ColorRect.new()
-		hash.name = "Hash%d" % lap
-		hash.color = Color.WHITE
-		hash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hash.z_index = -1
-		_hud_root.add_child(hash)
+		var the_hash := ColorRect.new()
+		the_hash.name = "Hash%d" % lap
+		the_hash.color = Color.WHITE
+		the_hash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		the_hash.z_index = -1
+		_hud_root.add_child(the_hash)
 	return bar
 
 
@@ -1556,18 +1556,18 @@ func _apply_events(race: Dictionary) -> void:
 			continue
 		_event_seq = seq
 		var gag := int(event.get("gag", 0))
-		var owner := int(event.get("owner", 0))
+		var the_owner := int(event.get("owner", 0))
 		var target := int(event.get("target", 0))
 		var at := Vector3(float(event.get("x", 0.0)), float(event.get("y", 0.0)), float(event.get("z", 0.0)))
 		if gag == _RULES.BANANA:
-			_drop_peel(at, true, owner, seq)
+			_drop_peel(at, true, the_owner, seq)
 		elif gag == _RULES.SLIP:
 			_clear_peel(target)
-			var slid := _remotes.get(owner) as Node3D
+			var slid := _remotes.get(the_owner) as Node3D
 			if slid != null:
 				slid.set_meta("spin", _SPIN_TIME)
 		elif gag == _RULES.PIE:
-			_shoot_pie(owner, target)
+			_shoot_pie(the_owner, target)
 		elif gag == _RULES.ANVIL and target == ToonNet.peer_id():
 			_drop_anvil()
 		elif gag == _RULES.ANVIL:
@@ -1637,11 +1637,11 @@ func _sync_remotes(delta: float) -> void:
 			if peer == 0 or peer == ToonNet.peer_id():
 				continue
 			want[peer] = true
-			var show := _remotes.get(peer) as Node3D
-			if show == null:
-				show = _make_remote(racer, index)
-				_remotes[peer] = show
-			_follow_remote(show, racer, index, delta)
+			var the_show := _remotes.get(peer) as Node3D
+			if the_show == null:
+				the_show = _make_remote(racer, index)
+				_remotes[peer] = the_show
+			_follow_remote(the_show, racer, index, delta)
 	var gone: Array = []
 	for key in _remotes.keys():
 		if not want.has(key):
@@ -1711,86 +1711,86 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 	return root
 
 
-func _follow_remote(show: Node3D, racer: Dictionary, slot: int, delta: float) -> void:
-	var driver := show.get_node_or_null("ToonSeat/Driver") as ToonActor
+func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float) -> void:
+	var driver := the_show.get_node_or_null("ToonSeat/Driver") as ToonActor
 	if driver != null:
 		driver.pose_synced_loop("sit")
-	_tick_remote_flat(show, delta)
-	show.set_meta("speed", float(racer.get("speed", 0.0)))
-	var sliding := float(show.get_meta("spin", 0.0))
+	_tick_remote_flat(the_show, delta)
+	the_show.set_meta("speed", float(racer.get("speed", 0.0)))
+	var sliding := float(the_show.get_meta("spin", 0.0))
 	if sliding > 0.0:
 		sliding = maxf(sliding - delta, 0.0)
-		show.set_meta("spin", sliding)
-		_turn_model(show, sliding)
+		the_show.set_meta("spin", sliding)
+		_turn_model(the_show, sliding)
 	var spot := Vector3(float(racer.get("x", 0.0)), float(racer.get("y", 0.0)), float(racer.get("z", 0.0)))
 	var parked := spot.length_squared() < 4.0 and float(racer.get("along", 0.0)) <= 0.0
 	if parked:
-		if not bool(show.get_meta("parked", false)):
+		if not bool(the_show.get_meta("parked", false)):
 			var grid := _grid_start(slot)
 			if grid != Vector3.INF:
-				show.global_position = grid
+				the_show.global_position = grid
 			# On the grid everyone faces up the road.
-			show.rotation.y = deg_to_rad(_yaw)
-			show.set_meta("parked", true)
+			the_show.rotation.y = deg_to_rad(_yaw)
+			the_show.set_meta("parked", true)
 		return
-	if not bool(show.get_meta("got", false)):
-		show.global_position = spot
-		show.rotation.y = deg_to_rad(float(racer.get("yaw", 0.0)))
+	if not bool(the_show.get_meta("got", false)):
+		the_show.global_position = spot
+		the_show.rotation.y = deg_to_rad(float(racer.get("yaw", 0.0)))
 		if not parked:
-			show.set_meta("got", true)
+			the_show.set_meta("got", true)
 		return
 	var weight := 1.0 - exp(-12.0 * delta)
-	show.global_position = show.global_position.lerp(spot, weight)
-	show.rotation.y = lerp_angle(show.rotation.y, deg_to_rad(float(racer.get("yaw", 0.0))), weight)
+	the_show.global_position = the_show.global_position.lerp(spot, weight)
+	the_show.rotation.y = lerp_angle(the_show.rotation.y, deg_to_rad(float(racer.get("yaw", 0.0))), weight)
 
 
 func _anvil_remote(peer: int) -> void:
-	var show := _remotes.get(peer) as Node3D
-	if show == null or float(show.get_meta("flat", -1.0)) >= 0.0:
+	var the_show := _remotes.get(peer) as Node3D
+	if the_show == null or float(the_show.get_meta("flat", -1.0)) >= 0.0:
 		return
 	var weight := _prop(_ANVIL, 1.0)
 	if weight == null:
 		return
 	weight.position = Vector3(0.0, 50.0, 0.0)
 	weight.scale = Vector3(7.0, 9.0, 7.0)
-	show.add_child(weight)
-	show.set_meta("anvil", weight)
-	show.set_meta("flat", 0.0)
+	the_show.add_child(weight)
+	the_show.set_meta("anvil", weight)
+	the_show.set_meta("flat", 0.0)
 
 
-func _tick_remote_flat(show: Node3D, delta: float) -> void:
-	var flat := float(show.get_meta("flat", -1.0))
+func _tick_remote_flat(the_show: Node3D, delta: float) -> void:
+	var flat := float(the_show.get_meta("flat", -1.0))
 	if flat < 0.0:
 		return
 	flat += delta
-	show.set_meta("flat", flat)
-	var weight: Node3D = show.get_meta("anvil") as Node3D if show.has_meta("anvil") else null
-	var body := show.get_node_or_null("Kart") as Node3D
+	the_show.set_meta("flat", flat)
+	var weight: Node3D = the_show.get_meta("anvil") as Node3D if the_show.has_meta("anvil") else null
+	var body := the_show.get_node_or_null("Kart") as Node3D
 	if weight != null and is_instance_valid(weight):
 		weight.position.y = lerpf(50.0, 0.6, clampf(flat / 1.0, 0.0, 1.0))
 		if flat >= 1.0:
 			weight.scale.y = lerpf(9.0, 4.0, clampf((flat - 1.0) / 0.2, 0.0, 1.0))
 		if flat >= 1.2:
 			weight.queue_free()
-			show.remove_meta("anvil")
+			the_show.remove_meta("anvil")
 	if body != null and flat >= 0.92 and flat < 1.7:
 		body.scale = Vector3(1.0, 0.1, 1.0)
 	elif body != null and flat >= 1.7 and flat < 2.0:
 		body.scale = Vector3(1.0, 2.0, 1.0)
 	elif body != null and flat >= 2.0:
 		body.scale = Vector3.ONE
-		show.set_meta("flat", -1.0)
+		the_show.set_meta("flat", -1.0)
 
 
 func _place_blips(view: Vector2, world: float) -> void:
 	for key in _remotes.keys():
-		var show := _remotes[key] as Node3D
-		if show == null:
+		var the_show := _remotes[key] as Node3D
+		if the_show == null:
 			continue
-		var blip := show.get_meta("blip") as TextureRect
+		var blip := the_show.get_meta("blip") as TextureRect
 		if blip == null:
 			continue
-		var spot := show.global_position
+		var spot := the_show.global_position
 		_GUI.place(blip, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
 
 

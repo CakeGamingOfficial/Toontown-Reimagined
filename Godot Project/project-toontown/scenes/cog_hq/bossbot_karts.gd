@@ -54,11 +54,11 @@ func _ready() -> void:
 func _side_six(geom: Node3D) -> void:
 	var gate := _find(geom, "Gate_2") as Node3D
 	var kart := geom.get_node_or_null("BackNine") as Node3D
-	var sign := _find_prefix(gate, "sign_origin") as Node3D
-	if gate == null or kart == null or sign == null:
+	var the_sign := _find_prefix(gate, "sign_origin") as Node3D
+	if gate == null or kart == null or the_sign == null:
 		return
 	var turn := Basis(Vector3.UP, deg_to_rad(_SIDE_TURN))
-	var move := Transform3D(turn, _SIDE_AT - turn * sign.global_position)
+	var move := Transform3D(turn, _SIDE_AT - turn * the_sign.global_position)
 	var copy := gate.duplicate() as Node3D
 	copy.name = "Gate_Side"
 	gate.get_parent().add_child(copy)

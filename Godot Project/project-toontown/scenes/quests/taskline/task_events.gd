@@ -71,8 +71,6 @@ var _ask_again := 0.0
 var _pointed := false
 var _lost: ToonActor
 var _lost_id := 0
-var _lost_index := 0
-var _lost_key := ""
 var _trail: Array[Vector3] = []
 var _steps := 0.0
 
@@ -321,7 +319,7 @@ func _stroll(delta: float) -> void:
 					stand["at"] = index
 			actor.call("set_walking", true)
 		var left := _STROLL * delta
-		for _turn in 8:
+		for _the_turn in 8:
 			var next := _world(_suits._points[route[(int(stand["at"]) + 1) % route.size()]])
 			var gap := next - actor.global_position
 			if gap.length() > left:

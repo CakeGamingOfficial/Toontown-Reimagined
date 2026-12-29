@@ -253,10 +253,10 @@ static func _add_goggles(actor: Node3D, code: String) -> void:
 static func _goggle_pair(goggles: Node3D, shape: PackedVector3Array, at: Array, ear: Vector3) -> void:
 	var size := float(at[4])
 	var gap := float(at[3])
-	var face := Node3D.new()
-	face.position = Vector3(float(at[0]), 0.0, float(at[1]))
-	face.rotation.z = -deg_to_rad(float(at[2]))
-	goggles.add_child(face)
+	var the_face := Node3D.new()
+	the_face.position = Vector3(float(at[0]), 0.0, float(at[1]))
+	the_face.rotation.z = -deg_to_rad(float(at[2]))
+	goggles.add_child(the_face)
 	var frame := _paint(Color(0.93, 0.66, 0.2))
 	var rubber := _paint(Color(0.13, 0.13, 0.16))
 	var glass := StandardMaterial3D.new()
@@ -270,7 +270,7 @@ static func _goggle_pair(goggles: Node3D, shape: PackedVector3Array, at: Array, 
 	for side: float in [-1.0, 1.0]:
 		var eye := Node3D.new()
 		eye.position = Vector3(gap * side, float(at[5]), 0.0)
-		face.add_child(eye)
+		the_face.add_child(eye)
 		_ring_part(eye, size, size + 0.07, 0.0, frame)
 		# A soft cup runs from the frame back to the face.
 		var cup := CylinderMesh.new()
@@ -314,13 +314,13 @@ static func _goggle_pair(goggles: Node3D, shape: PackedVector3Array, at: Array, 
 	bar.material = frame
 	bridge.mesh = bar
 	bridge.position = Vector3(0.0, float(at[5]) + 0.03, size * 0.3)
-	face.add_child(bridge)
+	the_face.add_child(bridge)
 	if ear == Vector3.ZERO:
-		_strap_round(goggles, face, shape, at, rubber)
+		_strap_round(goggles, the_face, shape, at, rubber)
 
 
 ## The strap goes round the back of the head, from one side of the frame to the other.
-static func _strap_round(goggles: Node3D, face: Node3D, shape: PackedVector3Array, at: Array, paint: Material) -> void:
+static func _strap_round(goggles: Node3D, the_face: Node3D, shape: PackedVector3Array, at: Array, paint: Material) -> void:
 	var high := float(at[1])
 	var flat := PackedVector2Array()
 	for index: int in range(0, shape.size(), 3):
@@ -335,10 +335,10 @@ static func _strap_round(goggles: Node3D, face: Node3D, shape: PackedVector3Arra
 		return
 	var wide := float(at[3]) + float(at[4])
 	for side: float in [-1.0, 1.0]:
-		var join := face.transform * Vector3(wide * side, float(at[5]) - 0.2, 0.0)
+		var join := the_face.transform * Vector3(wide * side, float(at[5]) - 0.2, 0.0)
 		flat.append(Vector2(join.x, join.y))
 	var ring := _round_off(Geometry2D.convex_hull(flat))
-	var into := face.transform.affine_inverse()
+	var into := the_face.transform.affine_inverse()
 	var strap := SurfaceTool.new()
 	strap.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half := Vector3(0.0, 0.0, 0.07)
@@ -514,14 +514,14 @@ static func coin(size: float) -> MeshInstance3D:
 	made.mesh = disc
 	made.rotation.x = PI * 0.5
 	for side: float in [1.0, -1.0]:
-		var face := MeshInstance3D.new()
+		var the_face := MeshInstance3D.new()
 		var card := QuadMesh.new()
 		card.size = Vector2.ONE * size * 2.0
 		card.material = _paint(Color.WHITE, load(COIN) as Texture2D)
-		face.mesh = card
-		face.position.y = size * 0.13 * side
-		face.rotation = Vector3(-PI * 0.5 * side, 0.0, 0.0)
-		made.add_child(face)
+		the_face.mesh = card
+		the_face.position.y = size * 0.13 * side
+		the_face.rotation = Vector3(-PI * 0.5 * side, 0.0, 0.0)
+		made.add_child(the_face)
 	var turned := MeshInstance3D.new()
 	turned.name = "Coin"
 	turned.add_child(made)

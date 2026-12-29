@@ -560,10 +560,10 @@ static func _build(cog: Node3D) -> Node3D:
 		wheel.position.y = tall * (0.3 + 0.32 * float(ring))
 		shield.add_child(wheel)
 		for index: int in _RING:
-			var round := TAU * (float(index) + 0.5 * float(ring)) / float(_RING)
+			var the_round := TAU * (float(index) + 0.5 * float(ring)) / float(_RING)
 			var spot := Node3D.new()
-			spot.position = Vector3(sin(round), 0.0, cos(round)) * tall * 0.29
-			spot.rotation.y = round
+			spot.position = Vector3(sin(the_round), 0.0, cos(the_round)) * tall * 0.29
+			spot.rotation.y = the_round
 			var piece: Node3D = _OUTFITS.coin(tall * 0.055)
 			spot.add_child(piece)
 			wheel.add_child(spot)
@@ -752,9 +752,9 @@ static func show_form(cog: Node3D, picture: Texture2D) -> Node3D:
 	form.position = Vector3(-tall * 0.42, tall * 0.62, -tall * 0.3)
 	form.rotation.y = PI - 0.4
 	_sheet(form, "Paper", Vector2(0.4, 0.48) * tall, 0.0, null, Color(1.0, 0.99, 0.93))
-	for line: int in 3:
-		var rule := _sheet(form, "Rule%d" % line, Vector2(0.3 if line < 2 else 0.2, 0.012) * tall, 0.02, null, Color(0.55, 0.6, 0.72))
-		rule.position.y = -tall * (0.12 + 0.035 * float(line))
+	for the_line: int in 3:
+		var rule := _sheet(form, "Rule%d" % the_line, Vector2(0.3 if the_line < 2 else 0.2, 0.012) * tall, 0.02, null, Color(0.55, 0.6, 0.72))
+		rule.position.y = -tall * (0.12 + 0.035 * float(the_line))
 	_sheet(form, "Gag", Vector2(0.26, 0.26) * tall, 0.03, picture, Color.WHITE).position.y = tall * 0.06
 	var mark := _sheet(form, "Mark", Vector2(0.52, 0.195) * tall, 0.08, load(_OUTFITS.DENIED) as Texture2D, Color.WHITE)
 	mark.rotation.z = 0.3

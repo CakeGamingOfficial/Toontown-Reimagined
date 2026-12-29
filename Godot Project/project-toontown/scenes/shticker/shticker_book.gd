@@ -1108,8 +1108,8 @@ func _fill_specials(sheet: Control, chosen: int) -> void:
 		var task: Dictionary = found.get(slot, {})
 		var card := _SLOT_CARD.new()
 		card.set_meta("row", row)
-		var ready := bool(task.get("ready", false)) and not bool(task["collected"])
-		card.show_special(slot, task, int(task.get("id", -1)) == chosen, _pill("Collect!") if ready else null)
+		var the_ready := bool(task.get("ready", false)) and not bool(task["collected"])
+		card.show_special(slot, task, int(task.get("id", -1)) == chosen, _pill("Collect!") if the_ready else null)
 		card.track_pressed.connect(_pick_task)
 		card.collect_pressed.connect(_collect_special)
 		sheet.add_child(card)
@@ -1463,7 +1463,7 @@ func _layout() -> void:
 	_apply_peek()
 
 
-func _layout_map(page_size: Vector2, body_px: int) -> void:
+func _layout_map(page_size: Vector2, _body_px: int) -> void:
 	_map.fit(page_size)
 	# MapPage parents these to the map, below the picture: the label at
 	# (-0.43, 0, -0.726), Go Home at (0.15, 0, -0.74), Back at (0.55, 0, -0.74).
@@ -1518,8 +1518,8 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 
 
 func _draw_gag_back() -> void:
-	var page := _gag_back.size
-	_ART.card(_gag_back, Rect2(page.x * -0.02, page.y * 0.02, page.x * 1.04, page.y * 1.07), page.y * 0.06, Color(0.2, 0.55, 0.95), page.y * 0.014)
+	var the_page := _gag_back.size
+	_ART.card(_gag_back, Rect2(the_page.x * -0.02, the_page.y * 0.02, the_page.x * 1.04, the_page.y * 1.07), the_page.y * 0.06, Color(0.2, 0.55, 0.95), the_page.y * 0.014)
 
 
 func _layout_tasks(page_size: Vector2) -> void:
@@ -1591,7 +1591,6 @@ func _place_pill(button: TextureButton, at: Vector2, box: Vector2, body_px: int)
 	button.position = at
 	button.size = box
 	ToonGui.pill_fit(button)
-	var caption := button.get_child(0) as Label
 	var fit := maxi(int(box.y / 1.45), 8)
 	var px := mini(maxi(body_px - 1, 8), fit)
 	button.set_meta("caption_px", px)

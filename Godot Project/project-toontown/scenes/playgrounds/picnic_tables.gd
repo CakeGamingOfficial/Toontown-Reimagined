@@ -540,7 +540,7 @@ func _begin() -> void:
 	_clock = _turn_seconds()
 	if _kind == "checkers":
 		_squares.clear()
-		for _index in 32:
+		for _the_index in 32:
 			_squares.append(0)
 		for index in range(0, 12):
 			_squares[index] = 1
@@ -549,7 +549,7 @@ func _begin() -> void:
 		_show_checkers()
 	elif _kind == "chinese":
 		_squares.clear()
-		for _index in 121:
+		for _the_index in 121:
 			_squares.append(0)
 		for index in _homes[0]:
 			_squares[int(index)] = 1
@@ -1228,11 +1228,11 @@ func _four_won(row: int, column: int) -> bool:
 		var step_way := way as Vector2i
 		var count := 1
 		for sign_value in [-1, 1]:
-			var sign := int(sign_value)
+			var the_sign := int(sign_value)
 			var step := 1
 			while step < 4:
-				var next_row := row + step_way.y * sign * step
-				var next_col := column + step_way.x * sign * step
+				var next_row := row + step_way.y * the_sign * step
+				var next_col := column + step_way.x * the_sign * step
 				if next_row < 0 or next_row > 5 or next_col < 0 or next_col > 6:
 					break
 				if int(_grid[next_row][next_col]) != state:
@@ -1599,10 +1599,10 @@ func _picture(up: Texture2D, down: Texture2D, hover: Texture2D, action: Callable
 	return button
 
 
-func _pill(text: String, scale: float, action: Callable) -> TextureButton:
+func _pill(text: String, the_scale: float, action: Callable) -> TextureButton:
 	var button := _picture(_UP, _DN, _OVER, action)
 	button.self_modulate = Color(1, 0, 0, 1)
-	button.set_meta("ink_scale", scale)
+	button.set_meta("ink_scale", the_scale)
 	var caption := Label.new()
 	caption.text = text
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1852,15 +1852,15 @@ func _layout() -> void:
 func _place_pill(button: TextureButton, view: Vector2, x: float, z: float) -> void:
 	ToonGui.place(button, view, x, z, _PILL.x, _PILL.y)
 	var caption := button.get_child(0) as Label
-	var scale := float(button.get_meta("ink_scale", 0.8))
-	var px := maxi(int(round(scale * 0.15 * view.y * 0.5)), 8)
+	var the_scale := float(button.get_meta("ink_scale", 0.8))
+	var px := maxi(int(round(the_scale * 0.15 * view.y * 0.5)), 8)
 	ToonGui.style_label(caption, _INK, px, Color(0, 0, 0, 0), 0)
 
 
-func _fit(label: Label, view: Vector2, x: float, z: float, width: float, height: float, scale: float, color: Color, sign: bool) -> void:
+func _fit(label: Label, view: Vector2, x: float, z: float, width: float, height: float, the_scale: float, color: Color, the_sign: bool) -> void:
 	ToonGui.place(label, view, x, z, width, height)
-	var px := maxi(int(round(scale * view.y * 0.5)), 8)
-	if sign:
+	var px := maxi(int(round(the_scale * view.y * 0.5)), 8)
+	if the_sign:
 		ToonGui.style_sign(label, color, px, Color(1, 1, 1), maxi(int(px * 0.08), 1))
 	elif label == _cn_name or label == _ck_name or label == _ff_name:
 		label.add_theme_font_override("font", _MINNIE)
@@ -1984,25 +1984,25 @@ func _glide(move: Dictionary, state: Dictionary) -> void:
 		if source < 0 or source >= _four_red.size():
 			_apply_phase(state, true)
 			return
-		var settled: Node3D = _four_red[source] if int(_grid[source / 7][source % 7]) == 1 else _four_yellow[source]
-		if settled == null:
+		var the_settled: Node3D = _four_red[source] if int(_grid[source / 7][source % 7]) == 1 else _four_yellow[source]
+		if the_settled == null:
 			_apply_phase(state, true)
 			return
-		var dest_pos := settled.global_position
-		var from := dest_pos + Vector3.UP * 1.6
+		var the_dest_pos := the_settled.global_position
+		var from := the_dest_pos + Vector3.UP * 1.6
 		if column < _starts.size() and _starts[column] != null:
 			from = _starts[column].global_position
-		settled.visible = false
-		var flyer := settled.duplicate() as Node3D
-		if _board != null and flyer != null:
-			var xform := settled.global_transform
+		the_settled.visible = false
+		var the_flyer := the_settled.duplicate() as Node3D
+		if _board != null and the_flyer != null:
+			var xform := the_settled.global_transform
 			xform.origin = from
-			_board.add_child(flyer)
-			flyer.global_transform = xform
-			flyer.visible = true
-		_fly_to(flyer, dest_pos, 1.5, func() -> void:
-			if is_instance_valid(settled):
-				settled.visible = true
+			_board.add_child(the_flyer)
+			the_flyer.global_transform = xform
+			the_flyer.visible = true
+		_fly_to(the_flyer, the_dest_pos, 1.5, func() -> void:
+			if is_instance_valid(the_settled):
+				the_settled.visible = true
 			_apply_phase(state, true)
 			_flush_pending()
 		)
@@ -2330,12 +2330,12 @@ func _place_tags(state: Dictionary) -> void:
 		var marble := _MARBLE.instantiate()
 		(seat as Node3D).add_child(marble)
 		marble.position = Vector3(0.0, 3.3, 0.0)
-		var scale := 1.5
+		var the_scale := 1.5
 		if seat_index == 1:
-			scale = 1.3
+			the_scale = 1.3
 		elif seat_index == 4:
-			scale = 1.45
-		marble.scale = Vector3.ONE * scale
+			the_scale = 1.45
+		marble.scale = Vector3.ONE * the_scale
 		_tint(marble, _marble_color(color))
 		_tag_marbles.append(marble)
 
@@ -2366,11 +2366,11 @@ func _line_from(row: int, column: int) -> Array[int]:
 		var step_way := way as Vector2i
 		var cells: Array[int] = [row * 7 + column]
 		for sign_value in [-1, 1]:
-			var sign := int(sign_value)
+			var the_sign := int(sign_value)
 			var step := 1
 			while step < 4:
-				var next_row := row + step_way.y * sign * step
-				var next_col := column + step_way.x * sign * step
+				var next_row := row + step_way.y * the_sign * step
+				var next_col := column + step_way.x * the_sign * step
 				if next_row < 0 or next_row > 5 or next_col < 0 or next_col > 6:
 					break
 				if int(_grid[next_row][next_col]) != state:

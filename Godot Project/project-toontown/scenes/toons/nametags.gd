@@ -122,16 +122,16 @@ static func under(hud: CanvasLayer) -> CanvasLayer:
 
 ## True when a wall hides all of a name. A lamp in front of part of it does not.
 ## Each name is looked at every few frames, because the ray walks the room's mesh.
-static func behind_wall(actor: Node3D, point: Vector3, camera: Camera3D) -> bool:
+static func behind_wall(actor: Node3D, point: Vector3, the_camera: Camera3D) -> bool:
 	var tick := Engine.get_process_frames()
 	var since := tick - int(actor.get_meta("occ_at", -100))
 	actor.set_meta("occ_at", tick)
 	if tick % 8 != int(actor.get_instance_id()) % 8 and since <= 1:
 		return bool(actor.get_meta("occ", false))
-	var side := camera.global_basis.x * 1.6
+	var side := the_camera.global_basis.x * 1.6
 	var blocked := true
 	for spot: Vector3 in [point, point + side, point - side]:
-		if not wall_between(actor.get_world_3d(), camera.global_position, spot):
+		if not wall_between(actor.get_world_3d(), the_camera.global_position, spot):
 			blocked = false
 			break
 	actor.set_meta("occ", blocked)

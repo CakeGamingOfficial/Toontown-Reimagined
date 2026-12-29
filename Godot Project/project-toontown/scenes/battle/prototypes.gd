@@ -115,14 +115,14 @@ static func ice(cog: Node3D, on: bool, tall: float = 6.0) -> void:
 	_ice_part(block, _crystal(dice, _BODY, top, wide), 0.3)
 	_ice_part(block, _crystal(dice, _CAP, top, wide), 0.75)
 	for index: int in 9:
-		var round := TAU * (float(index) + dice.randf_range(-0.3, 0.3)) / 9.0
+		var the_round := TAU * (float(index) + dice.randf_range(-0.3, 0.3)) / 9.0
 		var spike := _ice_part(block, _spike(dice, dice.randf_range(0.32, 0.55), dice.randf_range(1.1, 2.4)), 0.5)
-		spike.position = Vector3(cos(round) * 2.0 * wide, -0.1, sin(round) * 1.7 * wide)
-		spike.rotation = Vector3(sin(round) * 0.5, dice.randf() * TAU, -cos(round) * 0.5)
+		spike.position = Vector3(cos(the_round) * 2.0 * wide, -0.1, sin(the_round) * 1.7 * wide)
+		spike.rotation = Vector3(sin(the_round) * 0.5, dice.randf() * TAU, -cos(the_round) * 0.5)
 	for index: int in 11:
-		var round := TAU * (float(index) + dice.randf_range(-0.3, 0.3)) / 11.0
+		var the_round := TAU * (float(index) + dice.randf_range(-0.3, 0.3)) / 11.0
 		var icicle := _ice_part(block, _spike(dice, dice.randf_range(0.15, 0.26), dice.randf_range(0.6, 1.6)), 0.7)
-		icicle.position = Vector3(cos(round) * 1.86 * wide, top * 0.94, sin(round) * 1.58 * wide)
+		icicle.position = Vector3(cos(the_round) * 1.86 * wide, top * 0.94, sin(the_round) * 1.58 * wide)
 		icicle.rotation.x = PI
 	block.scale = Vector3(1.0, 0.05, 1.0)
 	var grow := block.create_tween()
@@ -177,12 +177,12 @@ static func _crystal(dice: RandomNumberGenerator, steps: PackedVector2Array, tal
 	for step: Vector2 in steps:
 		var ring := PackedVector3Array()
 		for side: int in 9:
-			var round := TAU * (float(side) + dice.randf_range(-0.16, 0.16)) / 9.0
+			var the_round := TAU * (float(side) + dice.randf_range(-0.16, 0.16)) / 9.0
 			var wide := step.y * dice.randf_range(0.93, 1.09)
 			var up := step.x * tall
 			if step.x > 0.0 and step.x < 0.9:
 				up += dice.randf_range(-0.28, 0.28)
-			ring.append(Vector3(cos(round) * 1.95 * wide * broad, up, sin(round) * 1.65 * wide * broad))
+			ring.append(Vector3(cos(the_round) * 1.95 * wide * broad, up, sin(the_round) * 1.65 * wide * broad))
 		rings.append(ring)
 	return _cut(dice, rings, Vector3(0.2, tall * 1.1, 0.1))
 
@@ -192,8 +192,8 @@ static func _spike(dice: RandomNumberGenerator, wide: float, tall: float) -> Arr
 	for step: Vector2 in [Vector2(0.0, 1.0), Vector2(0.55, 0.72)]:
 		var ring := PackedVector3Array()
 		for side: int in 5:
-			var round := TAU * float(side) / 5.0
-			ring.append(Vector3(cos(round) * wide * step.y, step.x * tall, sin(round) * wide * step.y))
+			var the_round := TAU * float(side) / 5.0
+			ring.append(Vector3(cos(the_round) * wide * step.y, step.x * tall, sin(the_round) * wide * step.y))
 		rings.append(ring)
 	return _cut(dice, rings, Vector3(dice.randf_range(-0.1, 0.1) * wide, tall, 0))
 

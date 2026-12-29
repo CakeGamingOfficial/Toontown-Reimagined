@@ -449,14 +449,14 @@ func _show_closing_arms(lock: Lock) -> void:
 		lock.right.position = Vector3(7.5, 0.0, 0.0)
 
 
-func _slide_arms(door: Door, lock: Lock, left_x: float, right_x: float, seconds: float, ease: Tween.EaseType) -> void:
+func _slide_arms(_door: Door, lock: Lock, left_x: float, right_x: float, seconds: float, the_ease: Tween.EaseType) -> void:
 	var tween := create_tween()
 	lock.tweens.append(tween)
 	tween.set_parallel(true)
 	if lock.left != null:
-		tween.tween_property(lock.left, "position", Vector3(left_x, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(lock.left, "position", Vector3(left_x, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 	if lock.right != null:
-		tween.tween_property(lock.right, "position", Vector3(right_x, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(lock.right, "position", Vector3(right_x, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 
 
 func _hide_arms(lock: Lock) -> void:
@@ -574,24 +574,24 @@ func _advance(door: Door) -> void:
 		door.state = 0
 
 
-func _slide_outer(door: Door, distance: float, seconds: float, ease: Tween.EaseType) -> void:
+func _slide_outer(door: Door, distance: float, seconds: float, the_ease: Tween.EaseType) -> void:
 	var tween := create_tween()
 	door.tweens.append(tween)
 	tween.set_parallel(true)
 	if door.top != null:
-		tween.tween_property(door.top, "position", Vector3(0.0, 0.0, distance), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(door.top, "position", Vector3(0.0, 0.0, distance), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 	if door.bottom != null:
-		tween.tween_property(door.bottom, "position", Vector3(0.0, 0.0, -distance), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(door.bottom, "position", Vector3(0.0, 0.0, -distance), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 
 
-func _slide_inner(door: Door, distance: float, seconds: float, ease: Tween.EaseType) -> void:
+func _slide_inner(door: Door, distance: float, seconds: float, the_ease: Tween.EaseType) -> void:
 	var tween := create_tween()
 	door.tweens.append(tween)
 	tween.set_parallel(true)
 	if door.left != null:
-		tween.tween_property(door.left, "position", Vector3(-distance, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(door.left, "position", Vector3(-distance, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 	if door.right != null:
-		tween.tween_property(door.right, "position", Vector3(distance, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(ease)
+		tween.tween_property(door.right, "position", Vector3(distance, 0.0, 0.0), seconds).set_trans(Tween.TRANS_QUAD).set_ease(the_ease)
 
 
 func _stash_outer(door: Door) -> void:

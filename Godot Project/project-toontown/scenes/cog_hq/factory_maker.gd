@@ -176,10 +176,10 @@ static func line_up(number: int, attempt: int = 0) -> Array[Dictionary]:
 	var line: Array[Dictionary] = [{"id": _STARTS[dice.randi_range(0, 1)], "rows": []}]
 	for is_battle: bool in turns:
 		var id: String = battles.pop_back() if is_battle else quiet.pop_back()
-		var rows: Array = (_ROWS.get(id, []) as Array).duplicate()
+		var the_rows: Array = (_ROWS.get(id, []) as Array).duplicate()
 		if doubled.has(id):
-			rows.append(_SECOND_ROW[id])
-		line.append({"id": id, "rows": rows})
+			the_rows.append(_SECOND_ROW[id])
+		line.append({"id": id, "rows": the_rows})
 	var silo := _SILOS[dice.randi_range(0, 1)]
 	line.append({"id": silo, "rows": (_ROWS[silo] as Array).duplicate()})
 	return line

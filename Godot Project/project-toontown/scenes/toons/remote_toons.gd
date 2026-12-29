@@ -428,8 +428,8 @@ func _apply(channel: String) -> void:
 		var kept_key := String(puppet.get("pet_key", ""))
 		puppet = {"actor": actor, "tag": tag, "style": style_key, "pet": kept_pet, "pet_key": kept_key}
 	elif String(puppet.get("style", "")) != style_key:
-		var dressed := ToonStyle.from_dict(state.get("style", {}))
-		actor.show_style(dressed)
+		var the_dressed := ToonStyle.from_dict(state.get("style", {}))
+		actor.show_style(the_dressed)
 		_wear(actor, state)
 		puppet["style"] = style_key
 	var target := Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))

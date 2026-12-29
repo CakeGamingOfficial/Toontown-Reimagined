@@ -434,11 +434,11 @@ func _rebuild() -> void:
 func _marker_rel(card: Dictionary) -> Vector2:
 	# QuestMap.updateQuestInfo. A cog or trolley task has no street building
 	# until it is finished. Then the pin sits on this street's Toon HQ.
-	var ready := bool(card.get("ready", false))
+	var the_ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
 	var place := ""
-	if not ready:
+	if not the_ready:
 		if kind == "fish":
 			place = "fish"
 		elif bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track":
@@ -621,10 +621,10 @@ func _place_box(node: Control, rel: Vector2, wide: float, tall: float) -> void:
 
 
 func _marker_building(card: Dictionary) -> Node:
-	var ready := bool(card.get("ready", false))
+	var the_ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
-	var place := turn_in if ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
+	var place := turn_in if the_ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
 	if not place.is_valid_int():
 		return null
 	var zone := int(place)

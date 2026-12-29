@@ -97,8 +97,8 @@ func _model(key: String) -> PackedScene:
 
 
 func _sign_of(row: Dictionary) -> Array:
-	var sign: Array = row["sign"]
-	return [Vector3(sign[0], sign[1], sign[2]), Vector2(sign[3], sign[4]), sign[5], sign[6]]
+	var the_sign: Array = row["sign"]
+	return [Vector3(the_sign[0], the_sign[1], the_sign[2]), Vector2(the_sign[3], the_sign[4]), the_sign[5], the_sign[6]]
 
 
 func _cog_house() -> PackedScene:

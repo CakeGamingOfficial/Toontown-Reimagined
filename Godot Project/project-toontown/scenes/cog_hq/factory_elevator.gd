@@ -107,16 +107,16 @@ static func place(host: Node) -> void:
 ## front of the entrance car. The seat is inside the elevator.
 static func arrival(host: Node, which: int, into_factory: bool) -> Dictionary:
 	if into_factory:
-		var car := _find(host, "FactoryExitFront" if which == 0 else "FactoryExitSide")
-		if car == null:
-			car = _find(host, "FactoryExitSide" if which == 0 else "FactoryExitFront")
-		if car == null:
+		var the_car := _find(host, "FactoryExitFront" if which == 0 else "FactoryExitSide")
+		if the_car == null:
+			the_car = _find(host, "FactoryExitSide" if which == 0 else "FactoryExitFront")
+		if the_car == null:
 			return {}
-		var out := -car.global_transform.basis.y
-		out.y = 0.0
+		var the_out := -the_car.global_transform.basis.y
+		the_out.y = 0.0
 		return {
-			"point": car.global_transform * _spot(seat),
-			"heading": _heading(out),
+			"point": the_car.global_transform * _spot(seat),
+			"heading": _heading(the_out),
 		}
 	var car := _find(host, _DOORS[clampi(which, 0, _DOORS.size() - 1)])
 	if car == null:
@@ -268,12 +268,12 @@ func _offer() -> void:
 	_declined = false
 
 
-func _confirm_in(car: Node3D, place: String) -> void:
+func _confirm_in(car: Node3D, the_place: String) -> void:
 	_danger = true
 	var toon := _toon()
 	var ok := true
 	if toon != null and toon.has_method("confirm_danger"):
-		ok = await toon.confirm_danger(place, int(car.get_meta("entrance")))
+		ok = await toon.confirm_danger(the_place, int(car.get_meta("entrance")))
 	_danger = false
 	if not ok:
 		_declined = true
@@ -567,8 +567,8 @@ func _slide(closed: float) -> void:
 		var door := _find(_car, door_name)
 		if door == null or not door.has_meta("open_x"):
 			continue
-		var sign := -1.0 if door_name.begins_with("right") else 1.0
-		door.position.x = float(door.get_meta("open_x")) + sign * amount
+		var the_sign := -1.0 if door_name.begins_with("right") else 1.0
+		door.position.x = float(door.get_meta("open_x")) + the_sign * amount
 
 
 func _remember_doors(car: Node) -> void:

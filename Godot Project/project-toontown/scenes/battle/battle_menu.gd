@@ -274,11 +274,11 @@ func _build() -> void:
 		var row := _image(_ROW)
 		row.modulate = ToonLoadout.TRACK_COLORS[track]
 		_rows.append(row)
-		var name := _label()
-		name.text = ToonLoadout.TRACK_NAMES[track]
-		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		add_child(name)
-		_names.append(name)
+		var the_name := _label()
+		the_name.text = ToonLoadout.TRACK_NAMES[track]
+		the_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(the_name)
+		_names.append(the_name)
 		var bar := ColorRect.new()
 		bar.mouse_filter = MOUSE_FILTER_IGNORE
 		bar.color = ToonLoadout.TRACK_COLORS[track] * Color(0.6, 0.6, 0.6, 1)
@@ -491,9 +491,9 @@ func _layout() -> void:
 	var strip_y := view.y - name_h - xp_h
 	var room := strip_y - 40.0
 	if tallest > room and tallest > 0.0:
-		var scale := room / tallest
-		well = maxf(well * scale, 32.0)
-		step = maxf(step * scale, 2.0)
+		var the_scale := room / tallest
+		well = maxf(well * the_scale, 32.0)
+		step = maxf(step * the_scale, 2.0)
 		if across:
 			tallest = float(rows) * well + float(maxi(rows - 1, 0)) * step
 		else:
@@ -622,11 +622,11 @@ func _layout_classic() -> void:
 		_fills[track].visible = open
 		_skills[track].visible = open
 		_place(_rows[track], origin_x, row_z, row_w, row_h)
-		var name := _names[track]
+		var the_name := _names[track]
 		var name_size := _size(0.55, row_h)
-		name.position = _point(origin_x + -0.785 * FRAME, row_z + 0.01 * 1.1 * FRAME) - Vector2(0.0, name_size.y * 0.5)
-		name.size = name_size
-		ToonGui.style_label(name, Color(0.2, 0.2, 0.2), _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
+		the_name.position = _point(origin_x + -0.785 * FRAME, row_z + 0.01 * 1.1 * FRAME) - Vector2(0.0, name_size.y * 0.5)
+		the_name.size = name_size
+		ToonGui.style_label(the_name, Color(0.2, 0.2, 0.2), _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
 		if open:
 			var bar_size := _size(0.3 * FRAME, 0.05 * 1.1 * FRAME)
 			var bar_at := _point(origin_x + -0.645 * FRAME, row_z + -0.025 * 1.1 * FRAME)
@@ -851,15 +851,15 @@ func _show_xp(track: int) -> void:
 
 
 func _xp_line(track: int) -> String:
-	var exp := _loadout.experience_of(track)
+	var the_exp := _loadout.experience_of(track)
 	var next_level := -1
 	for level in ToonLoadout.LEVEL_COUNT:
-		if exp < ToonLoadout.skill_at(track, level):
+		if the_exp < ToonLoadout.skill_at(track, level):
 			next_level = level
 			break
 	if next_level < 0:
 		return "This track is maxed."
-	var left := ToonLoadout.skill_at(track, next_level) - exp
+	var left := ToonLoadout.skill_at(track, next_level) - the_exp
 	var gag := _loadout.gag_name(track, next_level)
 	if left == 1:
 		return "1 point to %s." % gag
@@ -934,13 +934,13 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_amount.visible = true
 	_detail_data.visible = true
 	_detail_credit.visible = true
-	var exp := _loadout.experience_of(track)
+	var the_exp := _loadout.experience_of(track)
 	var grown := _loadout.is_organic(track, level)
 	var buffed := grown or track == _bonus_track
-	var base := ToonLoadout.gag_damage(track, level, exp, buffed)
+	var base := ToonLoadout.gag_damage(track, level, the_exp, buffed)
 	_detail_name.text = _loadout.gag_name(track, level)
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
-	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, exp, buffed, base)
+	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
 		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
@@ -952,23 +952,23 @@ func _show_detail(track: int, level: int) -> void:
 ## Damage and hit chance for the gag under the cursor. Knockback is half of a
 ## throw or squirt when that cog is lured before this track. A same-track combo
 ## adds 20 percent of those gag hits on the last one.
-func _hover_math(track: int, level: int, exp: int, buffed: bool, base: int) -> String:
+func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int) -> String:
 	if track == ToonLoadout.TOON_UP:
-		var chance := _MATH.hit_chance(track, level, buffed, exp, 0, 0, 1)
+		var chance := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
 		return "Heals %d laff    %d%% to hit" % [base, chance]
 	if track == 1:
 		return "100%% to hit    sets %d trap damage" % base
 	var living := _living_cogs()
 	if living.is_empty():
-		var bare := _MATH.hit_chance(track, level, buffed, exp, 0, 0, 1)
+		var bare := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
 		return "%d%% to hit    %d damage" % [bare, base]
 	var group := ToonLoadout.affects_group(track, level)
 	var lines: PackedStringArray = PackedStringArray()
 	if group:
-		lines.append(_group_chance(track, level, exp, buffed, living))
+		lines.append(_group_chance(track, level, the_exp, buffed, living))
 	for item in living:
 		if item is Dictionary:
-			lines.append(_cog_math(item, track, level, exp, buffed, base, group))
+			lines.append(_cog_math(item, track, level, the_exp, buffed, base, group))
 	return "\n".join(lines)
 
 
@@ -980,7 +980,7 @@ func _living_cogs() -> Array:
 	return rows
 
 
-func _group_chance(track: int, level: int, exp: int, buffed: bool, living: Array) -> String:
+func _group_chance(track: int, level: int, the_exp: int, buffed: bool, living: Array) -> String:
 	var defense := 0
 	var lured_n := 0
 	for item in living:
@@ -988,13 +988,13 @@ func _group_chance(track: int, level: int, exp: int, buffed: bool, living: Array
 		defense = maxi(defense, _MATH.suit_defense(String(body.get("code", "")), int(body.get("level", 1))))
 		if _lured_for(body, track):
 			lured_n += 1
-	var use_exp := _shared_exp(track, exp, -1)
+	var use_exp := _shared_exp(track, the_exp, -1)
 	var chance := _MATH.hit_chance(track, level, buffed, use_exp, defense, lured_n, living.size())
 	var note := "" if chance >= 100 else ". Damage is if that hit lands"
 	return "%d%% to hit the group%s" % [chance, note]
 
 
-func _cog_math(cog: Dictionary, track: int, level: int, exp: int, buffed: bool, base: int, group: bool) -> String:
+func _cog_math(cog: Dictionary, track: int, level: int, the_exp: int, buffed: bool, base: int, group: bool) -> String:
 	var cog_id := int(cog.get("id", -1))
 	var lured := _lured_for(cog, track)
 	var already := bool(cog.get("lured", false))
@@ -1027,7 +1027,7 @@ func _cog_math(cog: Dictionary, track: int, level: int, exp: int, buffed: bool, 
 		return "%s    %s    %s" % [title, shown, left]
 	var defense := _MATH.suit_defense(String(cog.get("code", "")), lvl)
 	var lured_n := 1 if lured else 0
-	var use_exp := _shared_exp(track, exp, cog_id)
+	var use_exp := _shared_exp(track, the_exp, cog_id)
 	var chance := _MATH.hit_chance(track, level, buffed, use_exp, defense, lured_n, 1)
 	if chance < 100 and total >= hp:
 		left = "KO if it hits"
@@ -1092,9 +1092,9 @@ func _partner_damage(track: int, cog_id: int, lured: bool) -> Dictionary:
 	return {"base": base, "kb": kb, "count": count}
 
 
-func _shared_exp(track: int, exp: int, target: int) -> int:
-	var best := exp
-	var best_bonus := _MATH.exp_accuracy(exp, track)
+func _shared_exp(track: int, the_exp: int, target: int) -> int:
+	var best := the_exp
+	var best_bonus := _MATH.exp_accuracy(the_exp, track)
 	for item in _preview_choices:
 		if not (item is Dictionary):
 			continue
@@ -1421,7 +1421,7 @@ func _card_rect(card: Control, x: float, y: float, w: float, h: float) -> Rect2:
 	return Rect2(card.position + Vector2(card.size.x * x, card.size.y * y), Vector2(card.size.x * w, card.size.y * h))
 
 
-func _fit_line(label: Label, rect: Rect2, horizontal: HorizontalAlignment, vertical: VerticalAlignment, scale: float) -> void:
+func _fit_line(label: Label, rect: Rect2, horizontal: HorizontalAlignment, vertical: VerticalAlignment, the_scale: float) -> void:
 	label.position = rect.position
 	label.size = rect.size
 	label.horizontal_alignment = horizontal
@@ -1430,7 +1430,7 @@ func _fit_line(label: Label, rect: Rect2, horizontal: HorizontalAlignment, verti
 	label.clip_text = true
 	label.add_theme_constant_override("line_spacing", 0)
 	var ink := Color(1.0, 0.45, 0.4, 1.0) if label == _detail_credit and _no_credit else Color.WHITE
-	ToonGui.style_label(label, ink, _px_of(scale), Color(0.05, 0.08, 0.16), 4)
+	ToonGui.style_label(label, ink, _px_of(the_scale), Color(0.05, 0.08, 0.16), 4)
 
 
 func _point(ax: float, az: float) -> Vector2:

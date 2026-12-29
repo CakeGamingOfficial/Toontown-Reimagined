@@ -262,7 +262,7 @@ func _hot_reload() -> void:
 		var taken: Variant = traffic.call("snapshot_spawns")
 		if taken is Dictionary:
 			spawns = taken
-	var changed := _refresh_scripts()
+	var the_changed := _refresh_scripts()
 	_HOLIDAYS.restore(saved)
 	if traffic != null and traffic.has_method("restore_spawns"):
 		traffic.call("restore_spawns", spawns)
@@ -281,14 +281,14 @@ func _hot_reload() -> void:
 			traffic.call("abort_spawns")
 		_push("Scene reload failed.", true)
 		return
-	_push("Reload: %d script(s), %s." % [changed, path.get_file()], false)
+	_push("Reload: %d script(s), %s." % [the_changed, path.get_file()], false)
 
 
 func _toggle_interface() -> void:
 	if _ui_hidden:
-		for layer in _ui_layers:
-			if is_instance_valid(layer):
-				layer.visible = true
+		for the_layer in _ui_layers:
+			if is_instance_valid(the_layer):
+				the_layer.visible = true
 		_ui_layers.clear()
 		_ui_hidden = false
 		return
@@ -305,11 +305,11 @@ func _hide_interface() -> void:
 
 func _hide_layers(node: Node) -> void:
 	if node is CanvasLayer:
-		var layer := node as CanvasLayer
-		var spare := String(layer.name) == "ToonLoadingScreen" or String(layer.name) == "DisconnectNotice"
-		if not spare and layer.visible and not _ui_layers.has(layer):
-			layer.visible = false
-			_ui_layers.append(layer)
+		var the_layer := node as CanvasLayer
+		var spare := String(the_layer.name) == "ToonLoadingScreen" or String(the_layer.name) == "DisconnectNotice"
+		if not spare and the_layer.visible and not _ui_layers.has(the_layer):
+			the_layer.visible = false
+			_ui_layers.append(the_layer)
 	for child in node.get_children():
 		_hide_layers(child)
 
@@ -342,7 +342,7 @@ func _restore_pose() -> void:
 func _refresh_scripts() -> int:
 	var paths: Array[String] = []
 	_script_paths("res://", paths)
-	var changed := 0
+	var the_changed := 0
 	for path in paths:
 		if path.ends_with("dev_console.gd"):
 			continue
@@ -364,8 +364,8 @@ func _refresh_scripts() -> int:
 		if err != OK:
 			_push("Script reload failed: %s" % path.get_file(), true)
 			continue
-		changed += 1
-	return changed
+		the_changed += 1
+	return the_changed
 
 
 func _script_paths(dir_path: String, into: Array[String]) -> void:
@@ -373,13 +373,13 @@ func _script_paths(dir_path: String, into: Array[String]) -> void:
 	if dir == null:
 		return
 	var listed := dir.get_files()
-	for name in listed:
-		if name.ends_with(".gd"):
-			into.append(dir_path.path_join(name))
-	for name in dir.get_directories():
-		if name == "addons" or name.begins_with("."):
+	for the_name in listed:
+		if the_name.ends_with(".gd"):
+			into.append(dir_path.path_join(the_name))
+	for the_name in dir.get_directories():
+		if the_name == "addons" or the_name.begins_with("."):
 			continue
-		_script_paths(dir_path.path_join(name), into)
+		_script_paths(dir_path.path_join(the_name), into)
 
 
 func _build_panel() -> void:

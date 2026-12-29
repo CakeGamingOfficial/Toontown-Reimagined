@@ -275,13 +275,13 @@ func next_skill(track: int) -> int:
 
 
 ## The next ToontownBattleGlobals.Levels point above this much experience.
-func goal_for(track: int, exp: int) -> int:
+func goal_for(track: int, the_exp: int) -> int:
 	if track < 0 or track >= _SKILL.size():
 		return _MAX_SKILL
 	var points: Array = _SKILL[track]
 	for amount in points:
 		var point := int(amount)
-		if exp < point:
+		if the_exp < point:
 			return point
 	return _MAX_SKILL
 
@@ -364,25 +364,25 @@ func skill_level(track: int) -> int:
 	if track < 0 or track >= _SKILL.size():
 		return 0
 	var points: Array = _SKILL[track]
-	var exp := experience_of(track)
+	var the_exp := experience_of(track)
 	var level := 0
 	for index in points.size():
-		if exp >= int(points[index]):
+		if the_exp >= int(points[index]):
 			level = index
 	return level
 
 
 ## DistributedToon avatar details: laff plus the seven tracks, level by level.
 func detail_card() -> Dictionary:
-	var exp: Array = []
+	var the_exp: Array = []
 	var open: Array = []
 	var counts: Array = []
 	for track in TRACK_COUNT:
-		exp.append(experience_of(track))
+		the_exp.append(experience_of(track))
 		open.append(1 if track_open(track) else 0)
 		for level in LEVEL_COUNT:
 			counts.append(count_of(track, level))
-	return {"hp": hp, "max": max_hp, "exp": exp, "open": open, "counts": counts}
+	return {"hp": hp, "max": max_hp, "exp": the_exp, "open": open, "counts": counts}
 
 
 ## A new toon starts with throw and squirt. Later tracks open when one gag is owned.
@@ -466,7 +466,7 @@ static func damage_bonus(dealt: int) -> int:
 ## ToontownBattleGlobals.getAvPropDamage. Experience between this gag's
 ## skill point and the next one climbs from the minimum damage to the maximum.
 ## organic is checkGagBonus for the toon who used the gag.
-static func gag_damage(track: int, level: int, exp: int, organic: bool = false) -> int:
+static func gag_damage(track: int, level: int, the_exp: int, organic: bool = false) -> int:
 	if track < 0 or track >= _DAMAGE_MIN.size():
 		return 0
 	var lows: Array = _DAMAGE_MIN[track]
@@ -487,7 +487,7 @@ static func gag_damage(track: int, level: int, exp: int, organic: bool = false) 
 	var max_exp := _MAX_SKILL
 	if level + 1 < points.size():
 		max_exp = int(points[level + 1])
-	var exp_val := mini(exp, max_exp)
+	var exp_val := mini(the_exp, max_exp)
 	var per_point := float(max_exp - min_exp + 1) / float(high - low + 1)
 	var dealt := int(floor(float(exp_val - min_exp) / per_point)) + low
 	if dealt <= 0:
@@ -751,19 +751,19 @@ func grant_one(track: int, level: int) -> String:
 	if not _valid(track, level):
 		return "That gag is outside the seven tracks."
 	var names: Array = GAG_NAMES[track]
-	var gag_name := String(names[level])
+	var the_gag_name := String(names[level])
 	var need := skill_at(track, level)
 	if experience_of(track) < need:
 		set_experience(track, need)
 	if count_of(track, level) >= carry_limit(track, level):
 		save()
-		return "You already carry the maximum %s." % gag_name
+		return "You already carry the maximum %s." % the_gag_name
 	if level <= LAST_REGULAR and count_of(track, level) == 0 and _regular_count() >= max_carry:
 		save()
-		return "The pouch is full. %s is trained." % gag_name
+		return "The pouch is full. %s is trained." % the_gag_name
 	set_gag(track, level, count_of(track, level) + 1, true)
 	save()
-	return "Added one %s." % gag_name
+	return "Added one %s." % the_gag_name
 
 
 ## ~max. Every gag is owned, the tracks are maxed, the pouch is raised to

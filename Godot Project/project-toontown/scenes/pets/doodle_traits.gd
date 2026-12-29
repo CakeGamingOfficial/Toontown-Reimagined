@@ -265,8 +265,8 @@ static func _drift_factor(percentile: float, faster_is_better: bool) -> float:
 	if faster_is_better:
 		if value < 0.5:
 			return lerpf(2.0, 1.0, value * 2.0)
-		var rebased := (value - 0.5) * 2.0
-		return lerpf(1.0, 0.1, rebased * rebased)
+		var the_rebased := (value - 0.5) * 2.0
+		return lerpf(1.0, 0.1, the_rebased * the_rebased)
 	if value < 0.5:
 		return lerpf(0.75, 1.0, value * 2.0)
 	var rebased := (value - 0.5) * 2.0

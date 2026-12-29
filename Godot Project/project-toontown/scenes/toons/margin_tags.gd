@@ -162,7 +162,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	var ink := _TOON_INK
 	var arrow := _TOON_ARROW
 	var face := ToonGui.font()
-	var wrap := _TOON_WRAP
+	var the_wrap := _TOON_WRAP
 	if kind == "npc":
 		ink = _NPC_INK
 		arrow = _NPC_ARROW
@@ -170,7 +170,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		ink = _SUIT_INK
 		arrow = _SUIT_ARROW
 		face = ToonGui.suit_font()
-		wrap = _COG_WRAP
+		the_wrap = _COG_WRAP
 	var dist2 := camera.global_position.distance_squared_to(point)
 	var chat := ""
 	var spoken := String(actor.get_meta("chat_line", ""))
@@ -200,7 +200,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		"arrow": arrow,
 		"cog": kind == "cog",
 		"font": face,
-		"wrap": wrap,
+		"wrap": the_wrap,
 		"screen": _aim_point(camera, point, view),
 		"score": 1000.0 - dist2,
 	})
@@ -421,7 +421,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	var card := widget["card"] as _TagCard
 	var text := String(item["text"])
 	var font: Font = item["font"]
-	var wrap := float(item["wrap"])
+	var the_wrap := float(item["wrap"])
 	var ink: Color = item["ink"]
 	var px := _px()
 	if card.cog != bool(item["cog"]):
@@ -429,7 +429,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		widget["px"] = 0
 	card.trim = item["arrow"]
 	if String(widget.get("text", "")) != text or widget.get("font") != font or int(widget.get("px", 0)) != px:
-		var wrapped := _wrap(font, text, px, px * wrap)
+		var wrapped := _wrap(font, text, px, px * the_wrap)
 		ToonGui.style_label(label, ink, px, Color(0, 0, 0, 0), 0)
 		label.add_theme_font_override("font", font)
 		label.text = wrapped

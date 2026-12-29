@@ -229,10 +229,10 @@ func _launch() -> void:
 	_pose_cannon()
 	var head := _muzzle.global_position if _muzzle != null else _toon.global_position
 	_start = _to_panda(head)
-	var rotation := deg_to_rad(_yaw)
+	var the_rotation := deg_to_rad(_yaw)
 	var angle := deg_to_rad(_pitch)
 	var horiz := _VELOCITY * cos(angle)
-	_launch_vel = Vector3(horiz * -sin(rotation), horiz * cos(rotation), _VELOCITY * sin(angle))
+	_launch_vel = Vector3(horiz * -sin(the_rotation), horiz * cos(the_rotation), _VELOCITY * sin(angle))
 	_launch_at = _elapsed()
 	_hit = _predict()
 	_impact = _impact_time()

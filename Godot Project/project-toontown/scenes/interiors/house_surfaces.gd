@@ -24,18 +24,18 @@ static func apply(host: Node) -> void:
 	var tokens := _FURNITURE.bought()
 	var paper := _row("wallpaper", _pick(tokens, "wallpaper"))
 	var mould := _row("moulding", _pick(tokens, "moulding"))
-	var floor := _row("flooring", _pick(tokens, "flooring"))
+	var the_floor := _row("flooring", _pick(tokens, "flooring"))
 	var wain := _row("wainscoting", _pick(tokens, "wainscoting"))
 	# Anything the owner has not chosen is the house's own.
 	if paper.is_empty():
 		paper = _ROOMS.surface("wallpaper")
 	if mould.is_empty():
 		mould = _ROOMS.surface("moulding")
-	if floor.is_empty():
-		floor = _ROOMS.surface("flooring")
+	if the_floor.is_empty():
+		the_floor = _ROOMS.surface("flooring")
 	if wain.is_empty():
 		wain = _ROOMS.surface("wainscoting")
-	if paper.is_empty() and mould.is_empty() and floor.is_empty() and wain.is_empty():
+	if paper.is_empty() and mould.is_empty() and the_floor.is_empty() and wain.is_empty():
 		return
 	var shared: Dictionary = {}
 	for node in host.find_children("*", "", true, false):
@@ -46,7 +46,7 @@ static func apply(host: Node) -> void:
 		if kind == "moulding":
 			row = mould
 		elif kind == "floor":
-			row = floor
+			row = the_floor
 		elif kind == "wainscoting":
 			row = wain
 		if row.is_empty():

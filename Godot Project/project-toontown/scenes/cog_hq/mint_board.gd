@@ -19,9 +19,9 @@ func roll(mint: int, floor_num: int, toons: int) -> Array:
 	for item in catalog.get("cogs", []):
 		if item is Dictionary:
 			by_code[str((item as Dictionary)["code"])] = item
-	var floor := _FLOORS.floor_plan(mint, floor_num)
+	var the_floor := _FLOORS.floor_plan(mint, floor_num)
 	var roster: Array = []
-	for spec: Dictionary in _SCALE.fit_rows(floor.get("cogs", []), toons):
+	for spec: Dictionary in _SCALE.fit_rows(the_floor.get("cogs", []), toons):
 		var level := int(spec.get("level", 10))
 		var boss := int(spec.get("boss", 0)) == 1
 		# He was always a Skelecog, and his outfit needs a suit to go on.

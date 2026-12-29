@@ -789,11 +789,11 @@ static func _four(grid: Array, row: int, column: int) -> bool:
 		var step_way := way as Vector2i
 		var count := 1
 		for sign_value in [-1, 1]:
-			var sign := int(sign_value)
+			var the_sign := int(sign_value)
 			var step := 1
 			while step < 4:
-				var next_row := row + step_way.y * sign * step
-				var next_col := column + step_way.x * sign * step
+				var next_row := row + step_way.y * the_sign * step
+				var next_col := column + step_way.x * the_sign * step
 				if next_row < 0 or next_row > 5 or next_col < 0 or next_col > 6:
 					break
 				if int(grid[next_row * 7 + next_col]) != state:

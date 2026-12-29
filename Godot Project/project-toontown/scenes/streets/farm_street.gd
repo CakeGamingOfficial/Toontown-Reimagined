@@ -148,14 +148,14 @@ func _shop_names() -> Dictionary:
 
 ## Letters the shop's name on its sign, broken into lines wherever that lets the
 ## letters come out largest.
-func _letter(shop: Node3D, sign: Array, title: String) -> void:
-	if title.is_empty() or sign.is_empty():
+func _letter(shop: Node3D, the_sign: Array, title: String) -> void:
+	if title.is_empty() or the_sign.is_empty():
 		return
-	var label := _words(title, sign[1])
+	var label := _words(title, the_sign[1])
 	label.name = "ShopName"
-	label.modulate = _CREAM if bool(sign[3]) else _INK
-	label.position = sign[0]
-	label.rotation.x = atan(float(sign[2]))
+	label.modulate = _CREAM if bool(the_sign[3]) else _INK
+	label.position = the_sign[0]
+	label.rotation.x = atan(float(the_sign[2]))
 	shop.add_child(label)
 
 

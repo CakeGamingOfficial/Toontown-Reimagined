@@ -196,9 +196,9 @@ static func caption(scene_path: String) -> Dictionary:
 		var shop_title := String(_SHOP_DOOR.title)
 		if shop_title.is_empty():
 			shop_title = "Shop"
-		var hood := _SHOP_DOOR.hood_id()
-		var hood_name := String(_HOOD.get(hood, "Toontown Central"))
-		return {"text": hood_name + "\n" + shop_title, "color": _tint_for(hood)}
+		var the_hood := _SHOP_DOOR.hood_id()
+		var hood_name := String(_HOOD.get(the_hood, "Toontown Central"))
+		return {"text": hood_name + "\n" + shop_title, "color": _tint_for(the_hood)}
 	var zone := _zone(scene_path)
 	if zone == 0:
 		return {}

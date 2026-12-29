@@ -209,17 +209,17 @@ func _watch_holiday_show() -> void:
 	var file := scene_file_path.get_file()
 	if file != "toontown_central.tscn" and file != "donalds_dock.tscn" and file != "daisy_gardens.tscn" and file != "minnies_melodyland.tscn" and file != "the_burrrgh.tscn" and file != "donalds_dreamland.tscn" and file != "goofy_speedway.tscn" and file != "acorn_acres.tscn" and file != "acorn_oaks.tscn":
 		return
-	var show := ""
+	var the_show := ""
 	if _HOLIDAYS.running(2):
-		show = "newyear"
+		the_show = "newyear"
 	elif _HOLIDAYS.running(1):
-		show = "summer"
-	if show == "":
+		the_show = "summer"
+	if the_show == "":
 		return
-	if String(get_meta("holiday_show", "")) == show or get_node_or_null("FireworkShow") != null:
+	if String(get_meta("holiday_show", "")) == the_show or get_node_or_null("FireworkShow") != null:
 		return
-	set_meta("holiday_show", show)
-	_FIREWORK_SHOW.present(self, show)
+	set_meta("holiday_show", the_show)
+	_FIREWORK_SHOW.present(self, the_show)
 
 
 func _notification(what: int) -> void:

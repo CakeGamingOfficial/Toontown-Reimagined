@@ -163,7 +163,7 @@ static func clock() -> Dictionary:
 	var net := live()
 	if net == null or net._role != "client" or not net._clock_known:
 		return Time.get_datetime_dict_from_system()
-	return Time.get_datetime_dict_from_unix_time(now() + net._clock_zone)
+	return Time.get_datetime_dict_from_unix_time(int(now() + net._clock_zone))
 
 
 static func is_authority() -> bool:
@@ -251,11 +251,11 @@ static func name_of(id: int) -> String:
 	return net._name_of(id)
 
 
-static func id_named(district_name: String) -> int:
+static func id_named(the_district_name: String) -> int:
 	var net := live()
 	if net == null:
 		return -1
-	var wanted := district_name.strip_edges().to_lower()
+	var wanted := the_district_name.strip_edges().to_lower()
 	for row in net._districts:
 		if String(row["name"]).to_lower() == wanted:
 			return int(row["id"])
@@ -504,11 +504,11 @@ static func roster_text() -> String:
 	return net._roster_text()
 
 
-static func join_named(district_name: String) -> String:
+static func join_named(the_district_name: String) -> String:
 	var net := live()
 	if net == null:
 		return "Districts are not running."
-	return net._join_named(district_name)
+	return net._join_named(the_district_name)
 
 
 static func district_rows() -> Array[Dictionary]:
@@ -536,11 +536,11 @@ static func population_color(count: int) -> Color:
 	return Color(1.0, 0.4, 0.4)
 
 
-static func open_district(district_name: String) -> String:
+static func open_district(the_district_name: String) -> String:
 	var net := live()
 	if net == null:
 		return "Districts are not running."
-	return net._open_district(district_name)
+	return net._open_district(the_district_name)
 
 
 static func is_dedicated() -> bool:
@@ -623,7 +623,7 @@ static func begin_trolley(avoid: int) -> int:
 				if card is Dictionary:
 					party.append(int((card as Dictionary).get("peer", 0)))
 	if party.is_empty():
-		party.append(net.peer_id())
+		party.append(ToonNet.peer_id())
 	return net._begin_trolley(avoid, -1, -1, group, party)
 
 
@@ -1053,21 +1053,21 @@ func _load_config() -> void:
 			if listed is Array and not (listed as Array).is_empty():
 				names.clear()
 				for item in listed as Array:
-					var district_name := String(item).strip_edges()
-					if district_name != "":
-						names.append(district_name)
+					var the_district_name := String(item).strip_edges()
+					if the_district_name != "":
+						names.append(the_district_name)
 	var next := 1
-	for district_name in names:
-		_districts.append(_blank(next, district_name))
+	for the_district_name in names:
+		_districts.append(_blank(next, the_district_name))
 		next += 1
 	_here = int(_districts[0]["id"])
 	_parent = _here
 
 
-func _blank(id: int, district_name: String) -> Dictionary:
+func _blank(id: int, the_district_name: String) -> Dictionary:
 	return {
 		"id": id,
-		"name": district_name,
+		"name": the_district_name,
 		"available": true,
 		"avatar_count": 0,
 		"new_avatar_count": 0,
@@ -1097,7 +1097,7 @@ func _store(channel: String, state: Dictionary) -> void:
 ## who steps onto the street gets the whole list first, then only these.
 func _street_step(channel: String, packed: Dictionary) -> Dictionary:
 	var before: Dictionary = _street_sent.get(channel, {})
-	var now := {}
+	var the_now := {}
 	var rows: Array = []
 	for item in packed.get("rows", []):
 		if not (item is Dictionary):
@@ -1105,14 +1105,14 @@ func _street_step(channel: String, packed: Dictionary) -> Dictionary:
 		var row: Dictionary = item
 		var id := int(row.get("do_id", 0))
 		var sig := "%s:%s:%s:%s:%s" % [row.get("phase", -1), row.get("pathed", false), row.get("slot", 0), row.get("edges", 0), row.get("take_stage", "")]
-		now[id] = sig
+		the_now[id] = sig
 		if String(before.get(id, "")) != sig:
 			rows.append(row)
 	var gone: Array = []
 	for id in before:
-		if not now.has(id):
+		if not the_now.has(id):
 			gone.append(id)
-	_street_sent[channel] = now
+	_street_sent[channel] = the_now
 	return {"rows": rows, "gone": gone}
 
 
@@ -1241,8 +1241,8 @@ func _name_of(id: int) -> String:
 	return "Sillyville"
 
 
-func _join_named(district_name: String) -> String:
-	var wanted := district_name.strip_edges()
+func _join_named(the_district_name: String) -> String:
+	var wanted := the_district_name.strip_edges()
 	if wanted == "":
 		return _where_text()
 	if wanted.to_lower() == "welcome valley":
@@ -1299,10 +1299,10 @@ func _take_seat(peer: int, id: int) -> String:
 	return ""
 
 
-func _open_district(district_name: String) -> String:
+func _open_district(the_district_name: String) -> String:
 	if not is_authority():
 		return "Only the district AI can open a district."
-	var clean := district_name.strip_edges()
+	var clean := the_district_name.strip_edges()
 	if clean == "":
 		return "Name the district."
 	for row in _districts:
@@ -1604,12 +1604,12 @@ func _open_factory(district: int, cog_id: int, where: Vector3, yaw: float, peer:
 		board.call("engage", district, cog_id, where, yaw, peer, toon_name, hp, max_hp)
 
 
-func _ask_gag(fight_id: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+func _ask_gag(fight_id: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	if is_authority():
-		_choose_fight(fight_id, peer_id(), track, level, target, exp, locked)
+		_choose_fight(fight_id, peer_id(), track, level, target, the_exp, locked)
 		return
 	if _role == "client":
-		_choose_gag.rpc_id(1, fight_id, track, level, target, exp, locked)
+		_choose_gag.rpc_id(1, fight_id, track, level, target, the_exp, locked)
 
 
 ## The boss room that player is in. boss_room.gd runs it.
@@ -1749,10 +1749,10 @@ func _open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name:
 		fights.call("open_fight", district, slug, cog_id, peer, toon_name, hp, max_hp)
 
 
-func _choose_fight(fight_id: int, peer: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+func _choose_fight(fight_id: int, peer: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	if fights != null and fights.has_method("choose"):
-		fights.call("choose", fight_id, peer, track, level, target, exp, locked)
+		fights.call("choose", fight_id, peer, track, level, target, the_exp, locked)
 
 
 func _ask_building(district: int, slug: String, mode: String, plan: Dictionary) -> void:
@@ -1861,11 +1861,11 @@ func _join_trolley_clock(place: String, district: int = -1) -> void:
 	if district < 0:
 		district = district_id()
 	var channel := _trolley_clock_channel(district, place)
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
+	var the_now := int(Time.get_unix_time_from_system() * 1000.0)
 	var until := int(latest(channel).get("until", 0))
-	if until > now:
+	if until > the_now:
 		return
-	publish(channel, {"until": now + 10000})
+	publish(channel, {"until": the_now + 10000})
 
 
 func _clear_trolley_clock(place: String, district: int = -1) -> void:
@@ -1904,8 +1904,8 @@ func _picnic(peer: int, table: int, action: String, payload: Dictionary) -> void
 	if peer != _self_peer() and _peers.has(peer):
 		district = int(_peers[peer])
 	var channel := "picnic:%d:%d" % [district, table]
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
-	var next: Dictionary = _PICNIC.act(latest(channel), peer, action, payload, now)
+	var the_now := int(Time.get_unix_time_from_system() * 1000.0)
+	var next: Dictionary = _PICNIC.act(latest(channel), peer, action, payload, the_now)
 	if next.is_empty():
 		return
 	_store(channel, next)
@@ -1914,15 +1914,15 @@ func _picnic(peer: int, table: int, action: String, payload: Dictionary) -> void
 func _tick_picnic() -> void:
 	if not is_authority():
 		return
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
-	var channels: Array[String] = []
+	var the_now := int(Time.get_unix_time_from_system() * 1000.0)
+	var the_channels: Array[String] = []
 	for key in _states.keys():
 		var channel := String(key)
 		if channel.begins_with("picnic:"):
-			channels.append(channel)
-	for channel in channels:
+			the_channels.append(channel)
+	for channel in the_channels:
 		var state: Dictionary = _states.get(channel, {})
-		var next: Dictionary = _PICNIC.tick(state, now)
+		var next: Dictionary = _PICNIC.tick(state, the_now)
 		if not next.is_empty():
 			_store(channel, next)
 
@@ -1930,15 +1930,15 @@ func _tick_picnic() -> void:
 func _clear_picnic_peer(peer: int) -> void:
 	if not is_authority():
 		return
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
-	var channels: Array[String] = []
+	var the_now := int(Time.get_unix_time_from_system() * 1000.0)
+	var the_channels: Array[String] = []
 	for key in _states.keys():
 		var channel := String(key)
 		if channel.begins_with("picnic:"):
-			channels.append(channel)
-	for channel in channels:
+			the_channels.append(channel)
+	for channel in the_channels:
 		var state: Dictionary = _states.get(channel, {})
-		var next: Dictionary = _PICNIC.act(state, peer, "leave", {}, now)
+		var next: Dictionary = _PICNIC.act(state, peer, "leave", {}, the_now)
 		if not next.is_empty():
 			_store(channel, next)
 
@@ -1970,11 +1970,11 @@ func _claim_maze_treasure(index: int, district: int = -1) -> void:
 	if district < 0:
 		district = district_id()
 	var trolley: Dictionary = latest("trolley:%d" % district)
-	var round := int(trolley.get("stamp", trolley.get("id", 0)))
+	var the_round := int(trolley.get("stamp", trolley.get("id", 0)))
 	var channel := "maze:%d" % district
 	var state := latest(channel)
 	var taken: Array = []
-	if int(state.get("round", -1)) == round:
+	if int(state.get("round", -1)) == the_round:
 		var raw: Variant = state.get("taken", [])
 		if raw is Array:
 			taken = (raw as Array).duplicate()
@@ -1982,7 +1982,7 @@ func _claim_maze_treasure(index: int, district: int = -1) -> void:
 		if int(item) == index:
 			return
 	taken.append(index)
-	publish(channel, {"round": round, "taken": taken})
+	publish(channel, {"round": the_round, "taken": taken})
 
 
 func _begin_trolley(avoid: int, peer: int = -1, district: int = -1, group: int = 1, party: Array = []) -> int:
@@ -2025,16 +2025,16 @@ func _begin_trolley(avoid: int, peer: int = -1, district: int = -1, group: int =
 		if open.is_empty():
 			open = pool
 		picked = open[randi() % open.size()]
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
+	var the_now := int(Time.get_unix_time_from_system() * 1000.0)
 	publish(channel, {
 		"id": picked,
 		"open": true,
 		"score": 0,
 		"by": peer,
-		"stamp": now,
+		"stamp": the_now,
 		"seed": randi(),
 		"players": group,
-		"rules_until": now + 16000,
+		"rules_until": the_now + 16000,
 		"skips": [],
 		"ready": [],
 		"skipped": false,
@@ -2097,17 +2097,17 @@ func _vote_trolley_ready(peer: int = -1, district: int = -1) -> void:
 	var have := latest(channel)
 	if not bool(have.get("open", false)) or bool(have.get("skipped", false)):
 		return
-	var ready: Array = []
+	var the_ready: Array = []
 	var raw: Variant = have.get("ready", [])
 	if raw is Array:
-		ready = (raw as Array).duplicate()
-	for item in ready:
+		the_ready = (raw as Array).duplicate()
+	for item in the_ready:
 		if int(item) == peer:
 			return
-	ready.append(peer)
-	have["ready"] = ready
+	the_ready.append(peer)
+	have["ready"] = the_ready
 	var group := maxi(int(have.get("players", 1)), 1)
-	if ready.size() >= group:
+	if the_ready.size() >= group:
 		have["rules_until"] = int(Time.get_unix_time_from_system() * 1000.0)
 	publish(channel, have)
 
@@ -2159,9 +2159,9 @@ static func keep_toon() -> void:
 	if av_id <= 0:
 		return
 	var record: Dictionary = _BANK.merge_exp(av_id, _BANK.capture())
-	if net.is_authority():
+	if ToonNet.is_authority():
 		_BANK.store(av_id, record)
-		net._avatars[net.peer_id()] = av_id
+		net._avatars[ToonNet.peer_id()] = av_id
 		return
 	if net._role == "client":
 		net._keep_toon.rpc_id(1, record)
@@ -2175,8 +2175,8 @@ static func claim_toon() -> void:
 	if av_id <= 0:
 		return
 	var record: Dictionary = _BANK.capture()
-	if net.is_authority():
-		net._accept_claim(net.peer_id(), av_id, record)
+	if ToonNet.is_authority():
+		net._accept_claim(ToonNet.peer_id(), av_id, record)
 		return
 	if net._role == "client":
 		net._claim_toon.rpc_id(1, av_id, record)
@@ -2224,7 +2224,7 @@ static func stored_counts(av_id: int) -> Array:
 
 static func persist_zero_gags(av_id: int) -> void:
 	var net := live()
-	if net == null or not net.is_authority():
+	if net == null or not ToonNet.is_authority():
 		return
 	_BANK.zero_gags(av_id)
 
@@ -2246,7 +2246,7 @@ static func heal_toon(peer: int) -> void:
 
 static func vp_begin() -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "vp_begin")
@@ -2263,14 +2263,14 @@ static func vp_hit(kind: String) -> void:
 
 static func vp_throw(at: Vector3, forward: Vector3, up: Vector3, power: float) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	net._vp_throw(at.x, at.y, at.z, forward.x, forward.y, forward.z, up.x, up.y, up.z, power)
 
 
 static func cfo_begin() -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cfo_begin")
@@ -2280,7 +2280,7 @@ static func cfo_begin() -> void:
 
 static func cj_begin(hp: int, maximum: int) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cj_begin", [hp, maximum])
@@ -2290,7 +2290,7 @@ static func cj_begin(hp: int, maximum: int) -> void:
 
 static func ceo_begin(tables: int, flat_for: int) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "ceo_begin", [tables, flat_for])
@@ -2304,7 +2304,7 @@ static func ceo_driving() -> bool:
 
 static func ceo_field(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked() or not ceo_driving():
+	if net == null or not ToonNet.networked() or not ceo_driving():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "ceo_field", [peer_id(), state])
@@ -2315,7 +2315,7 @@ static func ceo_field(state: Dictionary) -> void:
 
 static func ceo_serve(index: int) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "ceo_serve", [index])
@@ -2326,7 +2326,7 @@ static func ceo_serve(index: int) -> void:
 
 static func ceo_seat(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "ceo_seat", [peer_id(), state])
@@ -2337,7 +2337,7 @@ static func ceo_seat(state: Dictionary) -> void:
 
 static func ceo_hit(serial: int, kind: String, amount: int) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "ceo_hit", [serial, kind, amount])
@@ -2348,7 +2348,7 @@ static func ceo_hit(serial: int, kind: String, amount: int) -> void:
 
 static func cj_hit(serial: int, kind: String, amount: int) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cj_hit", [serial, kind, amount])
@@ -2359,7 +2359,7 @@ static func cj_hit(serial: int, kind: String, amount: int) -> void:
 
 static func cj_field(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cj_field", [peer_id(), state])
@@ -2370,7 +2370,7 @@ static func cj_field(state: Dictionary) -> void:
 
 static func cj_shots(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cj_shots", [peer_id(), state])
@@ -2381,7 +2381,7 @@ static func cj_shots(state: Dictionary) -> void:
 
 static func cj_toonup(target: int, amount: int) -> void:
 	var net := live()
-	if net == null or not net.networked() or target <= 0 or amount <= 0:
+	if net == null or not ToonNet.networked() or target <= 0 or amount <= 0:
 		return
 	if is_authority():
 		net._grant_cj_heal(target, amount)
@@ -2392,7 +2392,7 @@ static func cj_toonup(target: int, amount: int) -> void:
 
 static func cfo_field(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cfo_field", [peer_id(), state])
@@ -2403,7 +2403,7 @@ static func cfo_field(state: Dictionary) -> void:
 
 static func cfo_crane(state: Dictionary) -> void:
 	var net := live()
-	if net == null or not net.networked():
+	if net == null or not ToonNet.networked():
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cfo_crane", [peer_id(), state])
@@ -2414,7 +2414,7 @@ static func cfo_crane(state: Dictionary) -> void:
 
 static func cfo_hit(serial: int, kind: String, impact: float, scale: float) -> void:
 	var net := live()
-	if net == null or not net.networked() or kind == "":
+	if net == null or not ToonNet.networked() or kind == "":
 		return
 	if is_authority():
 		net._boss_act(peer_id(), "cfo_hit", [serial, kind, impact, scale])
@@ -2425,21 +2425,21 @@ static func cfo_hit(serial: int, kind: String, impact: float, scale: float) -> v
 
 static func persist_laff(av_id: int, hp: int, max_hp: int) -> void:
 	var net := live()
-	if net == null or not net.is_authority():
+	if net == null or not ToonNet.is_authority():
 		return
 	_BANK.set_laff(av_id, hp, max_hp)
 
 
 static func persist_gag(av_id: int, track: int, level: int) -> void:
 	var net := live()
-	if net == null or not net.is_authority():
+	if net == null or not ToonNet.is_authority():
 		return
 	_BANK.spend_gag(av_id, track, level)
 
 
 static func persist_exp(av_id: int, amounts: Array, force: bool = false) -> void:
 	var net := live()
-	if net == null or not net.is_authority():
+	if net == null or not ToonNet.is_authority():
 		return
 	_BANK.set_exp(av_id, amounts, force)
 
@@ -2534,11 +2534,11 @@ static func ask_floor_hop(district: int, slug: String, block: int) -> void:
 	net._ask_floor_hop(district, slug, block)
 
 
-static func ask_gag(fight_id: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+static func ask_gag(fight_id: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	var net := live()
 	if net == null:
 		return
-	net._ask_gag(fight_id, track, level, target, exp, locked)
+	net._ask_gag(fight_id, track, level, target, the_exp, locked)
 
 
 func _request_suits(district: int, slug: String, peer := 0) -> void:
@@ -3144,10 +3144,10 @@ static func minigame_state() -> Dictionary:
 	var net := live()
 	if net == null:
 		return {}
-	var district := net.district_id()
-	var state: Dictionary = net.latest(net._mg_channel(district))
+	var district := ToonNet.district_id()
+	var state: Dictionary = ToonNet.latest(net._mg_channel(district))
 	# What the last trolley left behind stays here until somebody in the new game speaks.
-	if int(state.get("round", -1)) != int(net.latest("trolley:%d" % district).get("stamp", 0)):
+	if int(state.get("round", -1)) != int(ToonNet.latest("trolley:%d" % district).get("stamp", 0)):
 		return {}
 	return state
 
@@ -3251,14 +3251,14 @@ func _note_minigame(kind: String, value: int, district: int = -1, peer: int = -1
 					party.append(member)
 		if party.is_empty():
 			party.append(peer)
-		var ready := kind == "trackend"
-		if not ready:
-			ready = true
+		var the_ready := kind == "trackend"
+		if not the_ready:
+			the_ready = true
 			for member in party:
 				if not choices.has("%d:%d" % [vote_round, member]):
-					ready = false
+					the_ready = false
 					break
-		if ready and int(book.get("vote", -1)) != vote_round:
+		if the_ready and int(book.get("vote", -1)) != vote_round:
 			var up := 0
 			var down := 0
 			var peers: Array[int] = []
@@ -3666,10 +3666,10 @@ func _factory_switch(trip: int, kind: int, ent_id: int, on: bool) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _choose_gag(fight_id: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+func _choose_gag(fight_id: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	if not is_authority():
 		return
-	_choose_fight(fight_id, multiplayer.get_remote_sender_id(), track, level, target, exp, locked)
+	_choose_fight(fight_id, multiplayer.get_remote_sender_id(), track, level, target, the_exp, locked)
 
 
 @rpc("any_peer", "reliable")

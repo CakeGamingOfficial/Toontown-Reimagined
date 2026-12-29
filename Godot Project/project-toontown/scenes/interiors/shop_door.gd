@@ -537,8 +537,8 @@ static func _polygons(building: Node) -> Array:
 		if typeof(parsed) != TYPE_DICTIONARY:
 			break
 		for zone_name in parsed:
-			var record: Dictionary = parsed[zone_name]
-			for source in record.get("polygons", []):
+			var the_record: Dictionary = parsed[zone_name]
+			for source in the_record.get("polygons", []):
 				var polygon := PackedVector2Array()
 				for corner in source:
 					polygon.append(Vector2(float(corner[0]), float(corner[1])))

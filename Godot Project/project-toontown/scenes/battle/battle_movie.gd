@@ -330,7 +330,7 @@ func _drop(prop_name: String, hit: bool, on_contact: Callable) -> void:
 	_flunky.end_action(react)
 
 
-func _lob_to_feet(prop_name: String, hit: bool, on_contact: Callable) -> void:
+func _lob_to_feet(prop_name: String, _hit: bool, on_contact: Callable) -> void:
 	var prop := _make(prop_name)
 	_parent_hand(prop, "def_joint_right_hold")
 	var throw_len := _player.action_length("throw")
@@ -721,17 +721,17 @@ func _gag_name(track: int, level: int) -> String:
 
 
 func _make(prop_name: String) -> Node3D:
-	var wrap := Node3D.new()
-	wrap.name = prop_name
-	add_child(wrap)
-	_spawned.append(wrap)
+	var the_wrap := Node3D.new()
+	the_wrap.name = prop_name
+	add_child(the_wrap)
+	_spawned.append(the_wrap)
 	var packed := load(_PROPS + prop_name + ".glb") as PackedScene
 	if packed == null:
-		return wrap
+		return the_wrap
 	var model := packed.instantiate()
-	wrap.add_child(model)
+	the_wrap.add_child(model)
 	_two_sided(model)
-	return wrap
+	return the_wrap
 
 
 func _parent_hand(prop: Node3D, joint_name: String) -> void:

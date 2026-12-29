@@ -150,15 +150,15 @@ func _hide_far() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var floor := host.get_node_or_null("MintFloor")
-	if floor == null or not floor.has_method("shows_room"):
+	var the_floor := host.get_node_or_null("MintFloor")
+	if the_floor == null or not the_floor.has_method("shows_room"):
 		return
 	for cog_id in _spawned.keys():
 		var actor: Node3D = _spawned[cog_id]
 		if actor == null or not is_instance_valid(actor):
 			continue
 		var room := int(int(actor.get_meta("cell", 0)) / 100)
-		var show := bool(floor.call("shows_room", room))
+		var show := bool(the_floor.call("shows_room", room))
 		actor.visible = show
 		actor.set_meta("office_hidden", not show)
 

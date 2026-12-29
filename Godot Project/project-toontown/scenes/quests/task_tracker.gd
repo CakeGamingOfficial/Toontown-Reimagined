@@ -201,15 +201,15 @@ func _coming_words(coming: int) -> String:
 func _draw_card() -> void:
 	if _facts.is_empty():
 		return
-	var ready := bool(_facts["ready"])
-	var tint := _GREEN if ready else _BLUE
+	var the_ready := bool(_facts["ready"])
+	var tint := _GREEN if the_ready else _BLUE
 	_ART.card(_panel, Rect2(Vector2(30.0, 6.0), _CARD - Vector2(36.0, 14.0)), 24.0, tint, 5.0)
 	var middle := 262.0
 	var room := 306.0
 	# The words keep the color picked on the options page, edged so that any color reads.
-	var ink := _UI.done_color() if ready else _UI.progress_color()
+	var ink := _UI.done_color() if the_ready else _UI.progress_color()
 	var ribbon := Rect2(96.0, 15.0, 328.0, 30.0)
-	if ready:
+	if the_ready:
 		_ART.blob(_panel, ribbon, 14.0, Color(1.0, 0.96, 0.6), Color(1.0, 0.85, 0.3))
 	else:
 		_ART.blob(_panel, ribbon, 14.0, tint.lightened(0.12), tint.darkened(0.15))
@@ -217,7 +217,7 @@ func _draw_card() -> void:
 	var goal := int(_facts["goal"])
 	var place: PackedStringArray = _facts["place"]
 	var coming := int(_facts["coming"])
-	if goal > 0 and not ready:
+	if goal > 0 and not the_ready:
 		var tube := Rect2(104.0, 51.0, 240.0, 14.0)
 		_ART.bar(_panel, tube, float(_facts["done"]) / goal, float(coming) / goal, Color(1.0, 0.62, 0.12))
 		_ART.write(_panel, "%d / %d" % [_facts["done"], goal], Vector2(386.0, 58.0), 19, 72.0, _ART.INK, Color.WHITE, 4)
@@ -258,10 +258,10 @@ func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 		if spot.is_finite():
 			return spot
 	var kind := String(card.get("kind", ""))
-	var ready := bool(card.get("ready", false))
-	if ready and card.has("special"):
+	var the_ready := bool(card.get("ready", false))
+	if the_ready and card.has("special"):
 		return _MISS
-	if ready or kind == "visit" or kind == "deliver" or kind == "track":
+	if the_ready or kind == "visit" or kind == "deliver" or kind == "track":
 		return _turn_in_point(card, scene, here)
 	if kind in ["friend", "phone", "catch", "race", "golf"]:
 		return _MISS
@@ -514,12 +514,12 @@ func _task_facts() -> Dictionary:
 	var parts: PackedStringArray = []
 	var building := String(card.get("building", ""))
 	var location := String(card.get("location", ""))
-	var ready := bool(card.get("ready", false))
+	var the_ready := bool(card.get("ready", false))
 	var goal := int(card.get("goal", 1))
 	var counts := goal > 1 or bool(card.get("show_count", false))
-	if ready and card.has("special"):
+	if the_ready and card.has("special"):
 		parts.append("Collect it in your Shticker Book!")
-	elif ready:
+	elif the_ready:
 		var who := String(card.get("return_name", ""))
 		if who.is_empty():
 			who = "an HQ Officer"
@@ -532,7 +532,7 @@ func _task_facts() -> Dictionary:
 		elif kind != "visit" and kind != "track" and not where.is_empty() and where != building:
 			parts.append(where)
 	# Where to hand it in only matters once the work is done, or when that is the task.
-	if parts.is_empty() or ready or bool(card.get("urgent", false)):
+	if parts.is_empty() or the_ready or bool(card.get("urgent", false)):
 		if not building.is_empty():
 			parts.append(building)
 		var area: PackedStringArray = []
@@ -542,7 +542,7 @@ func _task_facts() -> Dictionary:
 		var playground := _playground_name(location)
 		if not playground.is_empty() and playground != "Any Neighborhood":
 			area.append(playground)
-		if ready and parts.size() > 1:
+		if the_ready and parts.size() > 1:
 			area.insert(0, parts[1])
 			parts.resize(1)
 		if not area.is_empty():
@@ -554,7 +554,7 @@ func _task_facts() -> Dictionary:
 		"picture": _ICONS.of(card),
 		"done": int(card.get("progress", 0)),
 		"goal": goal if counts else 0,
-		"ready": ready,
+		"ready": the_ready,
 	}
 
 

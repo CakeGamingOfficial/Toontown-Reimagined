@@ -315,9 +315,9 @@ static func _sound_react(level: int) -> float:
 
 
 ## One toon's gag lasts as long as its slowest cog. A group gag can hit one and miss another.
-static func party_seconds(party: Array) -> float:
+static func party_seconds(the_party: Array) -> float:
 	var span := 0.0
-	for item: Variant in party:
+	for item: Variant in the_party:
 		if item is Dictionary:
 			var row: Dictionary = item
 			span = maxf(span, seconds("gag", int(row.get("track", 0)), int(row.get("level", 0)), false, String(row.get("attack", "")), bool(row.get("hit", false))))
@@ -468,10 +468,10 @@ static func chorus_seconds(beats: Array) -> float:
 	var delays := chorus_delays(parties)
 	var span := 0.0
 	for index in parties.size():
-		var party: Array = parties[index]
-		if party.is_empty():
+		var the_party: Array = parties[index]
+		if the_party.is_empty():
 			continue
-		span = maxf(span, float(delays[index]) + party_seconds(party))
+		span = maxf(span, float(delays[index]) + party_seconds(the_party))
 	return span
 
 
@@ -501,8 +501,8 @@ static func _level_delays(parties: Array, gap: float) -> PackedFloat32Array:
 	delays.resize(parties.size())
 	var levels: Array[int] = []
 	var rows: Array = []
-	for party in parties:
-		rows = party
+	for the_party in parties:
+		rows = the_party
 		if rows.is_empty():
 			continue
 		var gag_level := int((rows[0] as Dictionary).get("level", 0))
@@ -604,8 +604,8 @@ static func _react_len(title: String, hit: bool, clip: String) -> float:
 		return _clip_len(clip)
 	var total := 0.0
 	for row: Dictionary in rows:
-		var play := float(row.get("play", 0.0))
-		total += float(row.get("delay", 0.0)) + (play if play > 0.0 else maxf(_clip_len(String(row["clip"])) - float(row.get("start", 0.0)), 0.05))
+		var the_play := float(row.get("play", 0.0))
+		total += float(row.get("delay", 0.0)) + (the_play if the_play > 0.0 else maxf(_clip_len(String(row["clip"])) - float(row.get("start", 0.0)), 0.05))
 	return total
 
 
@@ -773,22 +773,22 @@ static func _pose_spliced(actor: ToonActor, rows: Array, elapsed: float) -> void
 	var at := 0.0
 	for item in rows:
 		var row: Dictionary = item
-		var name := String(row.get("clip", "cringe"))
+		var the_name := String(row.get("clip", "cringe"))
 		var delay := float(row.get("delay", 0.0))
 		var start := float(row.get("start", 0.0))
-		var play := float(row.get("play", 0.0))
-		if play <= 0.0:
-			play = maxf(_clip_len(name) - start, 0.05)
+		var the_play := float(row.get("play", 0.0))
+		if the_play <= 0.0:
+			the_play = maxf(_clip_len(the_name) - start, 0.05)
 		var begin := cursor + delay
-		cursor = begin + play
+		cursor = begin + the_play
 		if elapsed < begin:
 			break
-		clip = name
-		var along := clampf((elapsed - begin) / play, 0.0, 1.0)
+		clip = the_name
+		var along := clampf((elapsed - begin) / the_play, 0.0, 1.0)
 		if bool(row.get("rev", false)):
-			at = start - along * play
+			at = start - along * the_play
 		else:
-			at = start + along * float(row.get("source", play))
+			at = start + along * float(row.get("source", the_play))
 		if elapsed < cursor:
 			break
 	if clip == "":
@@ -1178,9 +1178,9 @@ func end_aim() -> void:
 func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 	if not _aiming or camera == null:
 		return
-	var name := _aim_close_name if _aim_time >= _aim_open else _aim_open_name
+	var the_name := _aim_close_name if _aim_time >= _aim_open else _aim_open_name
 	var on := _aim_close_on if _aim_time >= _aim_open else _aim_open_on
-	var shot: Dictionary = _SHOTS.get(name, _SHOTS["group_low"])
+	var shot: Dictionary = _SHOTS.get(the_name, _SHOTS["group_low"])
 	var origin: Vector3 = basis.get("origin", Vector3.ZERO)
 	var forward: Vector3 = basis.get("forward", Vector3(0, 0, 1))
 	var right: Vector3 = basis.get("right", Vector3.RIGHT)
@@ -2402,18 +2402,18 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 	var clock := 0.0
 	var began := Time.get_ticks_usec()
 	for index in parties.size():
-		var party: Array = parties[index]
+		var the_party: Array = parties[index]
 		var delay := float(delays[index]) if index < delays.size() else 0.0
 		var who: ToonActor = null
-		if not party.is_empty():
-			who = actor_of.call(int((party[0] as Dictionary).get("toon", 0)))
-		var party_marks := _marks(party, cog_of)
-		var batch := party
+		if not the_party.is_empty():
+			who = actor_of.call(int((the_party[0] as Dictionary).get("toon", 0)))
+		var party_marks := _marks(the_party, cog_of)
+		var batch := the_party
 		var touch := func() -> void:
 			_party = batch
 			if contact.is_valid():
 				contact.call()
-		_play_party(party, who, party_marks, delay, actor_of, still, touch, pending)
+		_play_party(the_party, who, party_marks, delay, actor_of, still, touch, pending)
 	while int(pending["n"]) > 0 and still.call():
 		_aim_time = clock
 		await get_tree().process_frame
@@ -2426,8 +2426,8 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 	_clear_spawned()
 	await _cog_death(marks, still)
 	_finish_revives(marks)
-	for party in parties:
-		var rows: Array = party
+	for the_party in parties:
+		var rows: Array = the_party
 		if rows.is_empty():
 			continue
 		var who: ToonActor = actor_of.call(int((rows[0] as Dictionary).get("toon", 0)))
@@ -2449,16 +2449,16 @@ func _watch_laser(beats: Array, cog_of: Callable, still: Callable) -> void:
 		return
 
 
-func _play_party(party: Array, actor: ToonActor, marks: Array, delay: float, actor_of: Callable, still: Callable, contact: Callable, pending: Dictionary) -> void:
+func _play_party(the_party: Array, actor: ToonActor, marks: Array, delay: float, actor_of: Callable, still: Callable, contact: Callable, pending: Dictionary) -> void:
 	if delay > 0.0:
 		await _wait(delay, still)
 	if still.call():
-		if actor == null or party.is_empty():
+		if actor == null or the_party.is_empty():
 			contact.call()
 		else:
-			var lead: Dictionary = party[0]
+			var lead: Dictionary = the_party[0]
 			_make_owner = actor.get_instance_id()
-			await _attack_one(lead, party, actor, marks, actor_of, still, contact)
+			await _attack_one(lead, the_party, actor, marks, actor_of, still, contact)
 			_clear_owner(actor.get_instance_id())
 	pending["n"] = int(pending["n"]) - 1
 
@@ -2984,12 +2984,12 @@ func _drop(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 				var fallen := clampf((elapsed - 4.3) / fall, 0.0, 1.0)
 				var above := rest + Vector3(0.0, 5.0, 0.0)
 				falling.global_position = above.lerp(rest, fallen) + Vector3(0.0, _drop_hop(elapsed - (4.3 + fall)), 0.0)
-				var shrink_at := 4.3 + fall + 0.4
-				var shrink_for := 0.3 if (not missed or level == 1 or level == 2) else 0.1
-				if elapsed < shrink_at:
+				var the_shrink_at := 4.3 + fall + 0.4
+				var the_shrink_for := 0.3 if (not missed or level == 1 or level == 2) else 0.1
+				if elapsed < the_shrink_at:
 					falling.scale = Vector3.ONE
 				else:
-					var faded := clampf((elapsed - shrink_at) / shrink_for, 0.0, 1.0)
+					var faded := clampf((elapsed - the_shrink_at) / the_shrink_for, 0.0, 1.0)
 					falling.scale = Vector3.ONE * maxf(1.0 - faded, 0.01)
 				continue
 			# The channel is the fall. The root stays on the cog the way posObject does.
@@ -3917,7 +3917,7 @@ const _SPARKLE := "res://assets/effects/fireworks/tt_t_efx_ext_particleSparkle.p
 
 
 ## MovieSuitAttacks particle intervals, the storm cloud, and the scale bounces.
-func _begin_suit_fx(title: String, body: String, code: String, cog: Node3D, victims: Array, actor_of: Callable) -> Dictionary:
+func _begin_suit_fx(title: String, body: String, _code: String, cog: Node3D, victims: Array, actor_of: Callable) -> Dictionary:
 	var fx := {"sprays": [], "free": [], "actors": [], "hit": false, "title": title}
 	if cog == null:
 		return fx
@@ -4306,10 +4306,10 @@ func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float,
 
 ## One loop of red tape, a little loose, with its end showing.
 func _tape_band() -> Node3D:
-	var wrap := _make("tape-band")
-	for band: Node in wrap.get_children():
+	var the_wrap := _make("tape-band")
+	for band: Node in the_wrap.get_children():
 		(band as Node3D).rotation_degrees = Vector3(6.0, randf_range(0.0, 360.0), 0.0)
-	return wrap
+	return the_wrap
 
 
 ## A toon's own axes are Panda's, with Z up. Cards fall and rise along Y, so they
@@ -4331,15 +4331,15 @@ func _toon_middle(toons: Array) -> Vector3:
 
 ## One flat picture that always faces the camera.
 func _stage_card(file_name: String) -> Node3D:
-	var wrap := Node3D.new()
+	var the_wrap := Node3D.new()
 	var card := Sprite3D.new()
 	card.texture = load(_PARTICLE_CARDS + file_name + ".png") as Texture2D
 	card.pixel_size = 1.0 / 256.0
-	wrap.add_child(card)
-	add_child(wrap)
-	wrap.set_meta("gag_owner", _make_owner)
-	_spawned.append(wrap)
-	return wrap
+	the_wrap.add_child(card)
+	add_child(the_wrap)
+	the_wrap.set_meta("gag_owner", _make_owner)
+	_spawned.append(the_wrap)
+	return the_wrap
 
 
 func _paint_clear(node: Node3D, color: Color, beam: bool) -> void:
@@ -5184,7 +5184,7 @@ func _tunnel(node: Node, shown: bool) -> void:
 		_tunnel(child, shown)
 
 
-func _throw_trap(prop: Node3D, actor: ToonActor, cog: Node3D, level: int, elapsed: float) -> void:
+func _throw_trap(prop: Node3D, _actor: ToonActor, cog: Node3D, level: int, elapsed: float) -> void:
 	if level == 6:
 		# The track stays hidden through the button press, then grows in at the battle point.
 		if elapsed < 2.5:
@@ -5652,12 +5652,12 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	var track := int(lead.get("track", -1))
 	var level := int(lead.get("level", 0))
 	var many := marks.size() > 1
-	var seed := absi(int(lead.get("toon", 1)) * 13 + int(lead.get("cog", 1)) * 17 + track * 19 + level * 23 + int(lead.get("hp", 0)))
+	var the_seed := absi(int(lead.get("toon", 1)) * 13 + int(lead.get("cog", 1)) * 17 + track * 19 + level * 23 + int(lead.get("hp", 0)))
 	_aiming = true
 	_aim_time = 0.0
 	_aim_actor = actor
 	_aim_cog = _first_cog(marks)
-	_aim_flip = 1.0 if seed % 2 == 0 else -1.0
+	_aim_flip = 1.0 if the_seed % 2 == 0 else -1.0
 	_aim_open = 3.0
 	_aim_open_name = "group_low"
 	_aim_close_name = "group_low"
@@ -5725,33 +5725,33 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	if track == 3:
 		_aim_open = 5.0 if level >= 6 else 3.1
 		if many:
-			_aim_open_name = "group_low" if seed % 2 == 0 else "suit_behind"
-			_aim_close_name = "suit_behind" if seed % 2 == 0 else "group_low"
+			_aim_open_name = "group_low" if the_seed % 2 == 0 else "suit_behind"
+			_aim_close_name = "suit_behind" if the_seed % 2 == 0 else "group_low"
 			return
 		var sound_open: Array[String] = []
 		sound_open.assign(["three_wide", "group_low", "suit_behind"] if level >= 6 else ["three_right", "group_low", "suit_behind"])
-		_assign_shot(true, sound_open[seed % sound_open.size()], "toon")
+		_assign_shot(true, sound_open[the_seed % sound_open.size()], "toon")
 		var sound_close: Array[String] = ["throw_close", "three_left", "group_low", "suit_behind"]
-		_assign_shot(false, sound_close[(seed / 5) % sound_close.size()], "cog")
+		_assign_shot(false, sound_close[(the_seed / 5) % sound_close.size()], "cog")
 		return
 	if many:
-		_aim_open_name = "group_low" if seed % 2 == 0 else "suit_behind"
-		_aim_close_name = "suit_behind" if seed % 2 == 0 else "group_low"
+		_aim_open_name = "group_low" if the_seed % 2 == 0 else "suit_behind"
+		_aim_close_name = "suit_behind" if the_seed % 2 == 0 else "group_low"
 		return
 	var opens: Array[String] = ["throw_close", "three_right", "behind", "group_low", "suit_behind"]
-	_assign_shot(true, opens[seed % opens.size()], "toon")
+	_assign_shot(true, opens[the_seed % opens.size()], "toon")
 	var closes: Array[String] = ["throw_close", "three_left", "group_low", "suit_behind"]
-	_assign_shot(false, closes[(seed / 5) % closes.size()], "cog")
+	_assign_shot(false, closes[(the_seed / 5) % closes.size()], "cog")
 
 
-func _assign_shot(opening: bool, name: String, actor_on: String) -> void:
-	var shot: Dictionary = _SHOTS.get(name, {})
+func _assign_shot(opening: bool, the_name: String, actor_on: String) -> void:
+	var shot: Dictionary = _SHOTS.get(the_name, {})
 	var on := actor_on if bool(shot.get("rel", false)) else "battle"
 	if opening:
-		_aim_open_name = name
+		_aim_open_name = the_name
 		_aim_open_on = on
 	else:
-		_aim_close_name = name
+		_aim_close_name = the_name
 		_aim_close_on = on
 
 
@@ -6175,27 +6175,27 @@ func _prop_name(track: int, level: int) -> String:
 
 
 func _make(prop_name: String) -> Node3D:
-	var wrap := Node3D.new()
-	wrap.name = prop_name
-	wrap.set_meta("gag_owner", _make_owner)
-	add_child(wrap)
-	_spawned.append(wrap)
+	var the_wrap := Node3D.new()
+	the_wrap.name = prop_name
+	the_wrap.set_meta("gag_owner", _make_owner)
+	add_child(the_wrap)
+	_spawned.append(the_wrap)
 	var repainted := _GAG_PAINT.make(prop_name)
 	if repainted != null:
-		wrap.add_child(repainted)
-		wrap.set_meta("repainted", true)
-		return wrap
+		the_wrap.add_child(repainted)
+		the_wrap.set_meta("repainted", true)
+		return the_wrap
 	var path := _PROPS + prop_name + ".glb"
 	if not ResourceLoader.exists(path):
-		return wrap
+		return the_wrap
 	var packed := load(path) as PackedScene
 	if packed == null:
-		return wrap
+		return the_wrap
 	var model := packed.instantiate()
-	wrap.add_child(model)
+	the_wrap.add_child(model)
 	if prop_name == "rake-react":
 		_paint_like(model, "rake")
-	return wrap
+	return the_wrap
 
 
 ## The rake left by the Cog came without its pictures. It is the same rake that was
@@ -6584,8 +6584,8 @@ func _pie_hit(level: int) -> String:
 	return "AA_slice_only.ogg"
 
 
-func _once(id: String, elapsed: float, at: float, file_name: String, owner: int = 0) -> void:
-	var key := "%d:%s" % [owner, id]
+func _once(id: String, elapsed: float, at: float, file_name: String, the_owner: int = 0) -> void:
+	var key := "%d:%s" % [the_owner, id]
 	if elapsed < at or bool(_fired.get(key, false)):
 		return
 	_fired[key] = true
@@ -6657,12 +6657,12 @@ func _cut_death_sfx(player: Variant) -> void:
 		_death_player = null
 
 
-func _clear_owner(owner: int) -> void:
-	if owner == 0:
+func _clear_owner(the_owner: int) -> void:
+	if the_owner == 0:
 		return
 	var left: Array[Node] = []
 	for node in _spawned:
-		if is_instance_valid(node) and int(node.get_meta("gag_owner", 0)) == owner:
+		if is_instance_valid(node) and int(node.get_meta("gag_owner", 0)) == the_owner:
 			node.queue_free()
 		elif is_instance_valid(node):
 			left.append(node)

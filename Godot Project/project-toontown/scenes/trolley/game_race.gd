@@ -809,12 +809,12 @@ func _layout_buttons() -> void:
 		return
 	var depth := 1.7
 	var half := depth * tan(deg_to_rad(_camera.fov * 0.5))
-	var show := _phase == "pick" and not _picked
+	var the_show := _phase == "pick" and not _picked
 	for i in _buttons.size():
 		var pivot := _buttons[i] as Node3D
 		if pivot == null:
 			continue
-		pivot.visible = show
+		pivot.visible = the_show
 		var across := -0.9 + float(i) * 0.2
 		pivot.position = Vector3(across * half, -0.85 * half, -depth)
 		pivot.scale = Vector3.ONE * (0.25 * half)
@@ -855,10 +855,10 @@ func _die_at(mouse: Vector2) -> int:
 func _sync_clock() -> void:
 	if _clock_face == null or _clock_num == null:
 		return
-	var show := playing and _phase == "pick" and not _picked
-	_clock_face.visible = show
-	_clock_num.visible = show
-	if not show:
+	var the_show := playing and _phase == "pick" and not _picked
+	_clock_face.visible = the_show
+	_clock_num.visible = the_show
+	if not the_show:
 		return
 	_layout_clock(true)
 	var left := maxi(int(ceil(_left)), 0)

@@ -329,7 +329,7 @@ func _answer_card(asker: int) -> void:
 
 
 func _relay_chat(msg: Dictionary, from_peer: int) -> void:
-	var whisper := String(msg.get("kind", "")) == "whisper"
+	var the_whisper := String(msg.get("kind", "")) == "whisper"
 	for peer in _each_peer():
 		if peer == from_peer:
 			continue
@@ -337,7 +337,7 @@ func _relay_chat(msg: Dictionary, from_peer: int) -> void:
 		if state.is_empty():
 			continue
 		var their_av := int(state.get("av", 0))
-		if whisper:
+		if the_whisper:
 			if their_av != int(msg.get("to_av", 0)):
 				continue
 		else:
@@ -424,14 +424,14 @@ func _relay_answer(msg: Dictionary, from_peer: int) -> void:
 	var pending: Variant = _invites.get(context, {})
 	if not (pending is Dictionary) or (pending as Dictionary).is_empty():
 		return
-	var invite: Dictionary = pending
+	var the_invite: Dictionary = pending
 	_invites.erase(context)
-	if int(invite.get("to_peer", 0)) != from_peer and int(invite.get("to_av", 0)) != int(msg.get("from_av", 0)):
+	if int(the_invite.get("to_peer", 0)) != from_peer and int(the_invite.get("to_av", 0)) != int(msg.get("from_av", 0)):
 		return
-	var from_av := int(invite.get("from_av", 0))
-	var to_av := int(invite.get("to_av", 0))
-	var from_name := String(invite.get("from_name", "Toon"))
-	var to_name := String(invite.get("to_name", "Toon"))
+	var from_av := int(the_invite.get("from_av", 0))
+	var to_av := int(the_invite.get("to_av", 0))
+	var from_name := String(the_invite.get("from_name", "Toon"))
+	var to_name := String(the_invite.get("to_name", "Toon"))
 	if not bool(msg.get("yes", false)):
 		var reason := String(msg.get("reason", "no"))
 		var line := "%s said no, thank you." % to_name
@@ -439,9 +439,9 @@ func _relay_answer(msg: Dictionary, from_peer: int) -> void:
 			line = "%s has too many friends already!" % to_name
 		elif reason == "busy":
 			line = "%s is busy right now; try again later." % to_name
-		_tell(int(invite.get("from_peer", 0)), {"kind": "note", "text": line})
+		_tell(int(the_invite.get("from_peer", 0)), {"kind": "note", "text": line})
 		return
-	_give_friend(int(invite.get("from_peer", 0)), from_av, to_av, to_name, false, "You are now friends with %s!" % to_name)
+	_give_friend(int(the_invite.get("from_peer", 0)), from_av, to_av, to_name, false, "You are now friends with %s!" % to_name)
 	_give_friend(from_peer, to_av, from_av, from_name, false, "You are now friends with %s!" % from_name)
 
 
@@ -480,14 +480,14 @@ func _try_secret(msg: Dictionary, from_peer: int) -> void:
 		if bool(secret.get("used", false)) or int(secret.get("expires", 0)) < int(Time.get_unix_time_from_system()):
 			_tell(from_peer, {"kind": "secret_note", "text": _UNKNOWN})
 			return
-		var owner := int(secret.get("av", 0))
+		var the_owner := int(secret.get("av", 0))
 		var owner_name := String(secret.get("name", "Toon"))
 		secret["used"] = true
-		if owner == redeemer:
+		if the_owner == redeemer:
 			_tell(from_peer, {"kind": "secret_note", "text": _OWN_CODE})
 			return
-		_give_friend(from_peer, redeemer, owner, owner_name, true, "You are now True Friends with %s!" % owner_name)
-		_give_friend(_peer_of(owner), owner, redeemer, redeemer_name, true, "You are now True Friends with %s!" % redeemer_name)
+		_give_friend(from_peer, redeemer, the_owner, owner_name, true, "You are now True Friends with %s!" % owner_name)
+		_give_friend(_peer_of(the_owner), the_owner, redeemer, redeemer_name, true, "You are now True Friends with %s!" % redeemer_name)
 		return
 	_tell(from_peer, {"kind": "secret_note", "text": _UNKNOWN})
 
@@ -571,16 +571,16 @@ func _show_chat(msg: Dictionary) -> void:
 	var from_av := int(msg.get("from_av", 0))
 	if from_av == ToonRoster.avatar_id() or FriendsBook.ignored_av(from_av):
 		return
-	var whisper := String(msg.get("kind", "")) == "whisper"
-	if whisper and not FriendsBook.has_id("av:%d" % from_av):
+	var the_whisper := String(msg.get("kind", "")) == "whisper"
+	if the_whisper and not FriendsBook.has_id("av:%d" % from_av):
 		return
 	var text := String(msg.get("text", ""))
 	if not bool(msg.get("speedchat", false)) and not FriendsBook.true_friend_of(from_av):
 		text = _garble()
 	var called := String(msg.get("from_name", "Toon"))
-	if not whisper:
+	if not the_whisper:
 		_bubble(from_av, text, bool(msg.get("speedchat", false)), int(msg.get("emote", -1)))
-	heard.emit(called, text, whisper)
+	heard.emit(called, text, the_whisper)
 
 
 func _bubble(av: int, text: String, speedchat: bool, emote: int = -1) -> void:

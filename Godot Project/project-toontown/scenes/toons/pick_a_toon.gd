@@ -395,16 +395,16 @@ func _slot(index: int) -> Control:
 		return panel
 
 	_add_head(button, toon)
-	var name := Label.new()
-	name.name = "ToonName"
+	var the_name := Label.new()
+	the_name.name = "ToonName"
 	# An approved name shows here first, the way AvatarChoice does it.
-	name.text = toon.wish_name if toon.wish_state == _REVIEW.APPROVED else toon.display_name()
-	name.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(name)
+	the_name.text = toon.wish_name if toon.wish_state == _REVIEW.APPROVED else toon.display_name()
+	the_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	the_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	the_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	the_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	the_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(the_name)
 
 	var status := Label.new()
 	status.name = "Status"
@@ -462,25 +462,25 @@ func _slot(index: int) -> Control:
 	return panel
 
 
-func _layout_slot(panel: Control, index: int) -> void:
+func _layout_slot(panel: Control, _index: int) -> void:
 	var prompt := panel.find_child("Prompt", true, false) as Label
 	if prompt:
 		prompt.offset_top = panel.size.y * 0.36
 		ToonGui.style_sign(prompt, Color.WHITE, int(panel.size.y * 0.115), _ART.INK, int(panel.size.y * 0.05))
 		prompt.pivot_offset = prompt.size * 0.5
-	var name := panel.find_child("ToonName", true, false) as Label
-	if name:
-		name.offset_left = panel.size.x * 0.08
-		name.offset_right = -panel.size.x * 0.08
-		name.offset_top = panel.size.y * 0.05
-		name.offset_bottom = panel.size.y * 0.2
-		name.pivot_offset = name.size * 0.5
-		name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var the_name := panel.find_child("ToonName", true, false) as Label
+	if the_name:
+		the_name.offset_left = panel.size.x * 0.08
+		the_name.offset_right = -panel.size.x * 0.08
+		the_name.offset_top = panel.size.y * 0.05
+		the_name.offset_bottom = panel.size.y * 0.2
+		the_name.pivot_offset = the_name.size * 0.5
+		the_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		# A long name gets smaller letters, so it stays on its ribbon.
 		var name_px := int(panel.size.y * 0.105)
-		while name_px > 9 and ToonGui.font().get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x > panel.size.x * 0.8:
+		while name_px > 9 and ToonGui.font().get_string_size(the_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x > panel.size.x * 0.8:
 			name_px -= 1
-		ToonGui.style_label(name, _ART.INK, name_px, Color.TRANSPARENT, 0)
+		ToonGui.style_label(the_name, _ART.INK, name_px, Color.TRANSPARENT, 0)
 	var status := panel.find_child("Status", true, false) as Label
 	if status:
 		# AvatarChoice.statusText sits level, under the chin at the foot of the square.

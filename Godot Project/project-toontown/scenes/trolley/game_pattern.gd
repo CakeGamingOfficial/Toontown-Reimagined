@@ -70,13 +70,13 @@ class Marks extends Control:
 			for way: Vector2 in [Vector2(1.0, 1.0), Vector2(1.0, -1.0)]:
 				draw_line(middle - way * reach, middle + way * reach, Color(1.0, 0.0, 0.0), 0.2 * unit, true)
 
-	func _shape(at: Vector2, turn: float, size: float, color: Color) -> void:
+	func _shape(at: Vector2, turn: float, the_size: float, color: Color) -> void:
 		var points := PackedVector2Array()
 		for point: Vector2 in [
 			Vector2(-0.75, -0.24), Vector2(0.0, -0.24), Vector2(0.0, -0.62), Vector2(0.8, 0.0),
 			Vector2(0.0, 0.62), Vector2(0.0, 0.24), Vector2(-0.75, 0.24),
 		]:
-			points.append(at + point.rotated(turn) * size)
+			points.append(at + point.rotated(turn) * the_size)
 		draw_colored_polygon(points, color)
 
 

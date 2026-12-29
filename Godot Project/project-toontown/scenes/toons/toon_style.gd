@@ -300,8 +300,8 @@ func body_scale() -> float:
 func avatar_height() -> float:
 	var scale := body_scale()
 	var leg := float(_LEG_HEIGHT.get(legs, 2.0))
-	var torso_size := torso.substr(0, 1) if not torso.is_empty() else "m"
-	var torso_h := float(_TORSO_HEIGHT.get(torso_size, 1.75))
+	var the_torso_size := torso.substr(0, 1) if not torso.is_empty() else "m"
+	var torso_h := float(_TORSO_HEIGHT.get(the_torso_size, 1.75))
 	var head_h := 0.75 if head.length() > 1 and head[1] == "l" else 0.5
 	return (leg + torso_h) * scale + head_h
 

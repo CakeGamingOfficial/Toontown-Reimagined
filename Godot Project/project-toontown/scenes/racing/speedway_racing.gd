@@ -139,10 +139,10 @@ func _process(delta: float) -> void:
 func _letter_signs(delta: float) -> void:
 	for index in _pads.size():
 		var pad: Dictionary = _pads[index]
-		var sign := pad.get("sign") as _SIGN
-		if sign == null:
+		var the_sign := pad.get("sign") as _SIGN
+		if the_sign == null:
 			continue
-		sign.show_race(int(pad.get("track", 0)), int(pad.get("type", 0)))
+		the_sign.show_race(int(pad.get("track", 0)), int(pad.get("type", 0)))
 		# The server only sends the wait when something changes on a pad, so it
 		# is counted down here in between.
 		var told := _RACES.wait_left(index)
@@ -156,7 +156,7 @@ func _letter_signs(delta: float) -> void:
 				left = told
 		pad["told"] = told
 		pad["clock"] = left
-		sign.show_wait(left)
+		the_sign.show_wait(left)
 
 
 func _offer(hit: Dictionary) -> void:
@@ -372,15 +372,14 @@ func _tick_boarding(delta: float) -> void:
 
 func _step_movie(delta: float) -> void:
 	var t := _board_time
-	var body := _body()
 	if t < 0.5:
 		_use_pose("", delta)
 		return
 	if t < 1.5:
 		var walk := clampf((t - 0.5) / 1.0, 0.0, 1.0)
-		var place := _run_from.lerp(_stand_at, walk)
+		var the_place := _run_from.lerp(_stand_at, walk)
 		var face := _heading_of(_run_from, _stand_at)
-		_move_toon(place, face)
+		_move_toon(the_place, face)
 		_use_pose("run", delta)
 		return
 	if t < 3.6:
@@ -478,32 +477,32 @@ func _pop_scale(weight: float) -> Vector3:
 	return Vector3(width, height, width)
 
 
-func _use_pose(name: String, delta: float) -> void:
+func _use_pose(the_name: String, delta: float) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
-	if name == "run":
+	if the_name == "run":
 		if _posed != "run":
 			_posed = "run"
 			toon.release_pose()
 			toon.clear_gesture()
 		toon.play_run(delta)
 		return
-	if name == "sit":
+	if the_name == "sit":
 		if _posed != "sit":
 			_posed = "sit"
 			toon.release_pose()
 			toon.clear_gesture()
 		toon.pose_synced_loop("sit")
 		return
-	if _posed == name:
+	if _posed == the_name:
 		return
-	_posed = name
+	_posed = the_name
 	toon.release_pose()
 	toon.clear_gesture()
-	if name == "":
+	if the_name == "":
 		return
-	toon.play_gesture(name, 1.0, name == "jump")
+	toon.play_gesture(the_name, 1.0, the_name == "jump")
 
 
 func _move_toon(at: Vector3, heading: float) -> void:
@@ -847,20 +846,20 @@ func _read_layout() -> void:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
-		var name := String(row.get("name", ""))
+		var the_name := String(row.get("name", ""))
 		var pos_row: Array = row.get("pos", [0, 0, 0])
 		var pos := Vector3(float(pos_row[0]), float(pos_row[1]), float(pos_row[2]))
 		var heading := float(row.get("heading", 0.0))
-		if name.begins_with("racing_pad") or name.begins_with("viewing_pad"):
-			var parts := name.split("_")
-			var index := int(parts[2]) if parts.size() > 2 and name.begins_with("racing") else 0
+		if the_name.begins_with("racing_pad") or the_name.begins_with("viewing_pad"):
+			var parts := the_name.split("_")
+			var index := int(parts[2]) if parts.size() > 2 and the_name.begins_with("racing") else 0
 			var genre_name := parts[3] if parts.size() > 3 else ""
 			var picked: Dictionary = _RULES.next_track(-1, genre_name, index)
 			current = {
-				"name": name,
+				"name": the_name,
 				"index": index,
 				"genre": genre_name,
-				"viewing": name.begins_with("viewing"),
+				"viewing": the_name.begins_with("viewing"),
 				"track": int(picked.get("track", 0)),
 				"type": int(picked.get("type", 0)),
 				"left": _RULES.SIGN_TIME,
@@ -869,7 +868,7 @@ func _read_layout() -> void:
 			_pads.append(current)
 			if not bool(current["viewing"]):
 				current["sign"] = _SIGN.hang(get_parent(), genre_name, index)
-		elif name.begins_with("starting_block") and not current.is_empty():
+		elif the_name.begins_with("starting_block") and not current.is_empty():
 			var blocks: Array = current.get("blocks", [])
 			blocks.append({
 				"pos": pos,
@@ -882,20 +881,20 @@ func _read_layout() -> void:
 				"block_index": blocks.size(),
 			})
 			current["blocks"] = blocks
-		elif name == "leaderBoard_stadium" or name == "leaderBoard_city" or name == "leaderBoard_country":
+		elif the_name == "leaderBoard_stadium" or the_name == "leaderBoard_city" or the_name == "leaderBoard_country":
 			var kind := "stadium"
-			if name.ends_with("city"):
+			if the_name.ends_with("city"):
 				kind = "city"
-			elif name.ends_with("country"):
+			elif the_name.ends_with("country"):
 				kind = "country"
-			_hang_board(name, kind)
+			_hang_board(the_name, kind)
 	_paint_boards()
 
 
 func _hang_board(title: String, kind: String) -> void:
 	var stand := get_parent().find_child(title, true, false)
-	var sign := stand.find_child("SignFront*", true, false) as MeshInstance3D if stand != null else null
-	if sign == null or sign.mesh == null:
+	var the_sign := stand.find_child("SignFront*", true, false) as MeshInstance3D if stand != null else null
+	if the_sign == null or the_sign.mesh == null:
 		return
 	# The three boards stand in a ring and face away from its middle.
 	var middle := Vector3.ZERO
@@ -906,7 +905,7 @@ func _hang_board(title: String, kind: String) -> void:
 	var face := _BOARD.new()
 	face.name = "Times_" + kind
 	add_child(face)
-	face.hang(sign, middle)
+	face.hang(the_sign, middle)
 	_boards.append({"face": face, "kind": kind})
 
 

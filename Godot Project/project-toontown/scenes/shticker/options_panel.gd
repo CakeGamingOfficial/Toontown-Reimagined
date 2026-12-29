@@ -172,9 +172,9 @@ func _ensure() -> void:
 	_ChatSettings.watch(_paint)
 
 
-func _button(text: String, tint: Color, call: Callable) -> Control:
+func _button(text: String, tint: Color, the_call: Callable) -> Control:
 	var button := _FORM.Push.new(text, tint)
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	_page.add_child(button)
 	return button
 

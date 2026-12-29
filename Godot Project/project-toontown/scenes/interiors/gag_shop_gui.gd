@@ -796,13 +796,13 @@ func _close(reason: String) -> void:
 	queue_free()
 
 
-func _plural(name: String) -> String:
-	match name:
+func _plural(the_name: String) -> String:
+	match the_name:
 		"Glass of Water":
 			return "Glasses of Water"
 		"TNT":
 			return "TNT"
 		_:
-			if name.ends_with("s"):
-				return name
-			return name + "s"
+			if the_name.ends_with("s"):
+				return the_name
+			return the_name + "s"

@@ -65,16 +65,16 @@ static func plan(loadout: ToonLoadout, beans: int, chosen: Dictionary) -> Array:
 		var have: Array[int] = []
 		var most: Array[int] = []
 		var none: Array[int] = []
-		var total := 0
+		var the_total := 0
 		for level in ToonLoadout.LAST_REGULAR + 1:
 			have.append(loadout.count_of(track, level))
 			most.append(loadout.carry_limit(track, level) if loadout.gag_usable(track, level) else 0)
 			none.append(0)
-			total += have[level]
+			the_total += have[level]
 		counts.append(have)
 		limits.append(most)
 		buys.append(none)
-		held.append(total)
+		held.append(the_total)
 	var left := mini(loadout.max_carry - loadout.gag_count(), beans)
 	while left > 0:
 		var best := Vector2i(-1, -1)

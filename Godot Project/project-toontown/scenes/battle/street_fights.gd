@@ -565,7 +565,7 @@ func can_run(fight: Dictionary) -> bool:
 	return true
 
 
-func choose(fight_id: int, peer: int, track: int, level: int, target: int, exp: int, locked := true) -> void:
+func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	if not ToonNet.is_authority():
 		return
 	var fight := _by_id(fight_id)
@@ -597,13 +597,13 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, exp: 
 		return
 	var known := ToonNet.stored_exp(peer, track)
 	if known >= 0:
-		exp = known
+		the_exp = known
 	var pick := {
 		"id": peer,
 		"track": track,
 		"level": level,
 		"target": target,
-		"exp": clampi(exp, 0, 10500),
+		"exp": clampi(the_exp, 0, 10500),
 		"organic": track >= 0 and track <= 6 and level >= 0 and ToonNet.stored_organic(peer, track) >= level,
 		"locked": locked,
 	}
@@ -1815,7 +1815,7 @@ static func knockback_bonus(track: int, damage: int, lured: bool) -> int:
 
 
 ## The chance a gag hits one cog, or a whole group, before the round rolls.
-static func hit_chance(track: int, level: int, organic: bool, exp: int, defense: int, lured_count: int, target_count: int) -> int:
+static func hit_chance(track: int, level: int, organic: bool, the_exp: int, defense: int, lured_count: int, target_count: int) -> int:
 	if track == 1:
 		return 100
 	var count := maxi(target_count, 1)
@@ -1828,16 +1828,16 @@ static func hit_chance(track: int, level: int, organic: bool, exp: int, defense:
 	var prop := ToonLoadout.gag_accuracy(track, level)
 	if track == 2 and organic:
 		prop = ToonLoadout.lure_organic_accuracy(level)
-	var acc := prop + exp_accuracy(exp, track) - maxi(defense, 0)
+	var acc := prop + exp_accuracy(the_exp, track) - maxi(defense, 0)
 	if track != 2 and track != ToonLoadout.TOON_UP and track != 6 and not all_lured and lured > 0:
 		acc += int(100.0 * float(lured) / float(count))
 	return clampi(acc, 0, _MAX_TOON_ACC)
 
 
-static func exp_accuracy(exp: int, track: int) -> int:
+static func exp_accuracy(the_exp: int, track: int) -> int:
 	var skill := 0
 	for index in 7:
-		if exp >= ToonLoadout.skill_at(track, index):
+		if the_exp >= ToonLoadout.skill_at(track, index):
 			skill = index
 	var bonus := _EXP_BONUS[clampi(skill, 0, _EXP_BONUS.size() - 1)]
 	if track == ToonLoadout.TOON_UP:
@@ -1874,10 +1874,10 @@ static func combo_extra(hits: int, base_total: int) -> int:
 	return int(ceil(float(base_total) * 20.0 / 100.0))
 
 
-func _exp_bonus(exp: int, track: int) -> int:
+func _exp_bonus(the_exp: int, track: int) -> int:
 	var level := 0
 	for index in 7:
-		if exp >= ToonLoadout.skill_at(track, index):
+		if the_exp >= ToonLoadout.skill_at(track, index):
 			level = index
 	var bonus := _EXP_BONUS[clampi(level, 0, _EXP_BONUS.size() - 1)]
 	if track == ToonLoadout.TOON_UP:
@@ -1957,11 +1957,11 @@ func _age_lures(fight: Dictionary) -> void:
 		var suit: Dictionary = item
 		if int(suit.get("hp", 0)) <= 0 or not bool(suit.get("lured", false)):
 			continue
-		var round := int(suit.get("lure_round", -1)) + 1
-		suit["lure_round"] = round
-		if round >= int(suit.get("lure_max", 1)):
+		var the_round := int(suit.get("lure_round", -1)) + 1
+		suit["lure_round"] = the_round
+		if the_round >= int(suit.get("lure_max", 1)):
 			_clear_lure(suit)
-		elif round > 0 and randi_range(0, 99) < int(suit.get("lure_wake", 0)):
+		elif the_round > 0 and randi_range(0, 99) < int(suit.get("lure_wake", 0)):
 			_clear_lure(suit)
 
 
@@ -2943,9 +2943,9 @@ func _vp_spawn_point(fight: Dictionary) -> Vector3:
 		if vp != null:
 			# showSuitsJoining parks every suit on the boss at (0, 0, 0).
 			return vp.global_position
-	var round := int(fight.get("boss_round", 1))
-	var depth := -35.0 if round == 1 else 60.0
-	var height := 0.0 if round == 1 else 18.0
+	var the_round := int(fight.get("boss_round", 1))
+	var depth := -35.0 if the_round == 1 else 60.0
+	var height := 0.0 if the_round == 1 else 18.0
 	return _panda_to_world(Vector3(0.0, depth, height))
 
 

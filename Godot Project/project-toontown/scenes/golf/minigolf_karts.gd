@@ -285,7 +285,7 @@ func _let_go() -> void:
 	_host.set("_locked", false)
 
 
-func _go(game: Dictionary) -> void:
+func _go(_game: Dictionary) -> void:
 	_switching = true
 	var body := _host.get("_body") as Node3D
 	var point := body.global_position if body != null else Vector3.ZERO

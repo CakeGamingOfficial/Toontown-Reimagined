@@ -91,10 +91,10 @@ func _spike(canvas: RID, foot: Vector2, wide: float, point: Vector2, more: float
 	RenderingServer.canvas_item_add_polyline(canvas, PackedVector2Array([shape[0], beyond, shape[1]]), PackedColorArray([color]), 1.0, true)
 
 
-func _body(canvas: RID, area: Rect2, round: float, high: Color, low: Color) -> void:
+func _body(canvas: RID, area: Rect2, the_round: float, high: Color, low: Color) -> void:
 	if area.size.x < 3.0 or area.size.y < 3.0:
 		return
-	var by := clampf(round, 0.5, minf(area.size.x, area.size.y) * 0.49)
+	var by := clampf(the_round, 0.5, minf(area.size.x, area.size.y) * 0.49)
 	var hubs: Array[Vector2] = [area.position + Vector2(by, by), Vector2(area.end.x - by, area.position.y + by), area.end - Vector2(by, by), Vector2(area.position.x + by, area.end.y - by)]
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()

@@ -172,10 +172,8 @@ static func award(match_id: int, game: Dictionary) -> bool:
 			courses_best[course] = total
 			lines.append("New best: %s %d" % [_RULES.course_title(course), total])
 	var after := _flags_from(counts)
-	var new_trophies := 0
 	for index in after.size():
 		if after[index] == 1 and before_trophies[index] == 0:
-			new_trophies += 1
 			if lines.size() < 3:
 				lines.append("New trophy: %s" % trophy_text(index))
 	var after_cups := _cups_from(after)

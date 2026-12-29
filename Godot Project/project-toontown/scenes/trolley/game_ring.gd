@@ -304,11 +304,11 @@ func _build_motion(which: int, count: int) -> Dictionary:
 
 func _keypad(count: int) -> Array:
 	var spots: Array[Vector2] = _PAD.duplicate()
-	var scale := 0.7 + shared_float(0.0, 1.0) * 0.2
+	var the_scale := 0.7 + shared_float(0.0, 1.0) * 0.2
 	var rings: Array = []
 	for _index in count:
 		var pick := shared_int(spots.size())
-		var spot := spots[pick] * scale
+		var spot := spots[pick] * the_scale
 		spots.remove_at(pick)
 		rings.append({"segments": [{"kind": "still", "dur": 1.0, "a": spot}], "offset": 0.0})
 	return rings

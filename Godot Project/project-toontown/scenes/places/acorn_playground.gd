@@ -66,16 +66,16 @@ static func open_dock(host: Node3D) -> void:
 	var palm := host.find_child(_DOCK_PALM, true, false) as Node3D
 	if palm != null:
 		palm.global_position += _PALM_MOVES
-	var log := host.find_child(TO_ACORN, true, false) as Node3D
-	if log == null:
+	var the_log := host.find_child(TO_ACORN, true, false) as Node3D
+	if the_log == null:
 		return
 	# It hangs off the Dock itself, not off the Dock's numbered zone, so it says where it is.
-	log.set_meta("link_from_zone", 1000)
+	the_log.set_meta("link_from_zone", 1000)
 	var bushes := host.find_child("background_foliage", true, false)
 	if bushes == null:
 		return
 	for found: Node in bushes.find_children("*", "MeshInstance3D", true, false):
-		_clear_way(found as MeshInstance3D, log.global_transform.affine_inverse())
+		_clear_way(found as MeshInstance3D, the_log.global_transform.affine_inverse())
 
 
 ## The bushes behind the fence are one long mesh. This takes out the ones inside the log.
@@ -239,28 +239,28 @@ static func _party(zone: Node3D, at: Vector3, yaw: float) -> void:
 
 ## The hollow log. A closed one has boards across it, and nothing behind them yet.
 static func gate(parent: Node3D, title: String, mouth: Vector3, out: Vector3, words: String, closed: bool) -> void:
-	var log := Node3D.new()
-	log.name = title
+	var the_log := Node3D.new()
+	the_log.name = title
 	var origin := Node3D.new()
 	origin.name = "tunnel_origin"
-	log.add_child(origin)
+	the_log.add_child(origin)
 	var kind := "acorn_tunnel_closed" if closed else "acorn_tunnel"
 	var model := (load(_FOLDER + kind + ".glb") as PackedScene).instantiate() as Node3D
 	model.name = "HollowLog"
 	model.set_meta("no_solid", true)
 	# Model up becomes local Z, and the front becomes local Y, the way out.
 	model.basis = Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, 1.0, 0.0))
-	log.add_child(model)
+	the_log.add_child(model)
 	var side := 5.4
 	for way: float in [-1.0, 1.0]:
-		log.add_child(_YARD._solid(Vector3(side, 26.0, 28.0), Vector3(way * (8.0 + side * 0.5), -13.0, 14.0)))
-	log.add_child(_YARD._solid(Vector3(16.0, 26.0, 13.0), Vector3(0.0, -13.0, 21.5)))
-	log.add_child(_YARD._solid(Vector3(16.0, 1.6, 28.0), Vector3(0.0, -0.4 if closed else -26.0, 14.0)))
-	log.add_child(_YARD._solid(Vector3(26.0, 28.0, 1.0), Vector3(0.0, -14.0, -0.45)))
+		the_log.add_child(_YARD._solid(Vector3(side, 26.0, 28.0), Vector3(way * (8.0 + side * 0.5), -13.0, 14.0)))
+	the_log.add_child(_YARD._solid(Vector3(16.0, 26.0, 13.0), Vector3(0.0, -13.0, 21.5)))
+	the_log.add_child(_YARD._solid(Vector3(16.0, 1.6, 28.0), Vector3(0.0, -0.4 if closed else -26.0, 14.0)))
+	the_log.add_child(_YARD._solid(Vector3(26.0, 28.0, 1.0), Vector3(0.0, -14.0, -0.45)))
 	for row: Dictionary in _place_words(kind).get("label", []):
 		var line := row.duplicate()
 		line["t"] = words
 		line["yaw"] = 0.0
 		_FARM._label(model, line)
-	parent.add_child(log)
-	_LINK._seat_mouth(log, mouth, out)
+	parent.add_child(the_log)
+	_LINK._seat_mouth(the_log, mouth, out)

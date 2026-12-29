@@ -34,26 +34,26 @@ static func _load_sign_font() -> FontFile:
 	var description: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/toons/fonts/mickey_font.json"))
 	var image := (preload("res://assets/toons/fonts/mickey_font.png") as Texture2D).get_image()
 	var px := int(description["size"])
-	var sign := FontFile.new()
-	sign.allow_system_fallback = false
+	var the_sign := FontFile.new()
+	the_sign.allow_system_fallback = false
 	# The atlas is authored at one pixel size. Labels ask for other sizes,
 	# and Godot only finds these glyphs when that size is the fixed size.
-	sign.fixed_size = px
-	sign.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
+	the_sign.fixed_size = px
+	the_sign.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
 	var cache := Vector2i(px, 0)
-	sign.set_texture_image(0, cache, 0, image)
-	sign.set_cache_ascent(0, px, float(description["ascent"]))
-	sign.set_cache_descent(0, px, float(description["descent"]))
+	the_sign.set_texture_image(0, cache, 0, image)
+	the_sign.set_cache_ascent(0, px, float(description["ascent"]))
+	the_sign.set_cache_descent(0, px, float(description["descent"]))
 	for item in description["glyphs"]:
 		var glyph: Dictionary = item
 		var code := int(glyph["cp"])
 		var uv: Array = glyph["uv"]
-		sign.set_glyph_advance(0, px, code, Vector2(float(glyph["advance"]), 0.0))
-		sign.set_glyph_offset(0, cache, code, Vector2(float(glyph["ox"]), float(glyph["oy"])))
-		sign.set_glyph_size(0, cache, code, Vector2(float(glyph["w"]), float(glyph["h"])))
-		sign.set_glyph_uv_rect(0, cache, code, Rect2(float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
-		sign.set_glyph_texture_idx(0, cache, code, 0)
-	return sign
+		the_sign.set_glyph_advance(0, px, code, Vector2(float(glyph["advance"]), 0.0))
+		the_sign.set_glyph_offset(0, cache, code, Vector2(float(glyph["ox"]), float(glyph["oy"])))
+		the_sign.set_glyph_size(0, cache, code, Vector2(float(glyph["w"]), float(glyph["h"])))
+		the_sign.set_glyph_uv_rect(0, cache, code, Rect2(float(uv[0]), float(uv[1]), float(uv[2]), float(uv[3])))
+		the_sign.set_glyph_texture_idx(0, cache, code, 0)
+	return the_sign
 
 
 static func style_title(label: Label, color: Color, px: int) -> void:
@@ -213,8 +213,8 @@ static func _pill_release(button: BaseButton) -> void:
 const CHAT_WORDWRAP := 10.0
 
 
-static func wrap_words(font: Font, text: String, px: int, budget: float) -> String:
-	if font == null or text.is_empty():
+static func wrap_words(the_font: Font, text: String, px: int, budget: float) -> String:
+	if the_font == null or text.is_empty():
 		return text
 	var size := maxi(px, 1)
 	var lines: PackedStringArray = []
@@ -222,7 +222,7 @@ static func wrap_words(font: Font, text: String, px: int, budget: float) -> Stri
 		var line := ""
 		for word in source.split(" ", false):
 			var trial := word if line.is_empty() else "%s %s" % [line, word]
-			if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > budget and not line.is_empty():
+			if the_font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > budget and not line.is_empty():
 				lines.append(line)
 				line = word
 			else:
@@ -232,8 +232,8 @@ static func wrap_words(font: Font, text: String, px: int, budget: float) -> Stri
 	return "\n".join(lines)
 
 
-static func wrap_speech(font: Font, text: String, px: int) -> String:
-	var face := font if font != null else font()
+static func wrap_speech(the_font: Font, text: String, px: int) -> String:
+	var face := the_font if the_font != null else font()
 	var size := maxi(px, 1)
 	return wrap_words(face, text, size, float(size) * CHAT_WORDWRAP)
 

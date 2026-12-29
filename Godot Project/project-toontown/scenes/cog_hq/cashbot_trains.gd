@@ -270,6 +270,6 @@ func _ease_in(amount: float) -> float:
 func _squish(body: Node) -> void:
 	if body == null or body.name != "Player":
 		return
-	var place := get_parent().get_node_or_null("PlaygroundToon")
-	if place != null and place.has_method("squish"):
-		place.call("squish", 10)
+	var the_place := get_parent().get_node_or_null("PlaygroundToon")
+	if the_place != null and the_place.has_method("squish"):
+		the_place.call("squish", 10)

@@ -113,10 +113,10 @@ func _ready() -> void:
 	# Everyone on the floor gets the same laser fields.
 	seed(_TRIPS.floor_seed("lawbot_office.tscn"))
 	var rooms: Dictionary = _RUN.book().get("rooms", {})
-	var floor := _RUN.floor_plan()
-	_hazard = int(floor.get("hazard", 0))
+	var the_floor := _RUN.floor_plan()
+	_hazard = int(the_floor.get("hazard", 0))
 	var locked: Dictionary = {}
-	for lock: Dictionary in floor.get("locks", []):
+	for lock: Dictionary in the_floor.get("locks", []):
 		locked[int(lock["piece"])] = true
 	var host := get_parent()
 	if host == null:
@@ -133,7 +133,7 @@ func _ready() -> void:
 			continue
 		var piece_index := int(piece.get_meta("piece", 0))
 		_made_room = locked.has(piece_index)
-		var row: Dictionary = floor["pieces"][piece_index]
+		var row: Dictionary = the_floor["pieces"][piece_index]
 		var changed := _VERSIONS.changes(row)
 		_rounds = _VERSIONS.rounds(row)
 		for pair: Array in _VERSIONS.swaps(row):
@@ -179,15 +179,15 @@ func _physics_process(delta: float) -> void:
 func _swap(one: Node3D, other: Node3D) -> void:
 	if one == null or other == null:
 		return
-	var place := one.global_transform
+	var the_place := one.global_transform
 	one.global_transform = other.global_transform
-	other.global_transform = place
+	other.global_transform = the_place
 
 
 ## One helper button for each room with hazards. Only the made floors have them.
 func _help_buttons(host: Node) -> void:
-	var floor := host.get_node_or_null("OfficeFloor")
-	if floor == null or _RUN.layout < _MAKER.FIRST_MADE:
+	var the_floor := host.get_node_or_null("OfficeFloor")
+	if the_floor == null or _RUN.layout < _MAKER.FIRST_MADE:
 		return
 	var rows: Array[int] = []
 	for lock: Dictionary in _RUN.floor_plan().get("locks", []):
@@ -196,7 +196,7 @@ func _help_buttons(host: Node) -> void:
 	help.name = "HelpButtons"
 	help.hazards = self
 	add_child(help)
-	var pieces: Array[Node3D] = floor.get("_pieces")
+	var pieces: Array[Node3D] = the_floor.get("_pieces")
 	for index: int in pieces.size() - 1:
 		var id := int(pieces[index].get_meta("room", 0))
 		if _NEW.is_new(id) and bool(_NEW.facts(id).get("HAZARD", false)):
@@ -599,11 +599,11 @@ func _poll_doors(here: Vector3) -> void:
 	for door in _doors:
 		if bool(door["opened"]):
 			continue
-		var ready := true
+		var the_ready := true
 		for lock in door["locks"]:
 			if not bool((lock as Dictionary)["open"]):
-				ready = false
-		if not ready:
+				the_ready = false
+		if not the_ready:
 			continue
 		var node: Node3D = door["node"]
 		if node.global_position.distance_to(here) > 12.0:

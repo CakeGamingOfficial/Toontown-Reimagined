@@ -232,8 +232,8 @@ static func plots(estate: int) -> Array:
 	_tick(estate)
 	var record := _record_of(estate)
 	var saved: Array = record.get("plots", [])
-	var layout: Array = _layout(estate)
-	while saved.size() < layout.size():
+	var the_layout: Array = _layout(estate)
+	while saved.size() < the_layout.size():
 		saved.append({})
 	record["plots"] = saved
 	return saved
@@ -596,14 +596,14 @@ static func _grows(plant: Dictionary) -> bool:
 
 
 static func _pass_day(plant: Dictionary) -> void:
-	var water := int(plant.get("water", 0))
-	plant["water"] = water - 1
-	if water > 0:
+	var the_water := int(plant.get("water", 0))
+	plant["water"] = the_water - 1
+	if the_water > 0:
 		plant["growth"] = int(plant.get("growth", 0)) + 1
 		_advance(plant)
 		return
-	var floor := -2 if int(plant.get("kind", 1)) == 1 else -1
-	if int(plant["water"]) < floor:
+	var the_floor := -2 if int(plant.get("kind", 1)) == 1 else -1
+	if int(plant["water"]) < the_floor:
 		plant["wilted"] = true
 
 
@@ -716,10 +716,10 @@ static func _flower_value(species: int, variety: int) -> int:
 
 
 static func _layout(estate: int) -> Array:
-	var plots: Array = _load_book().get("plots", [])
-	var index := clampi(estate, 0, maxi(plots.size() - 1, 0))
-	if index < plots.size() and plots[index] is Array:
-		return plots[index]
+	var the_plots: Array = _load_book().get("plots", [])
+	var index := clampi(estate, 0, maxi(the_plots.size() - 1, 0))
+	if index < the_plots.size() and the_plots[index] is Array:
+		return the_plots[index]
 	return []
 
 

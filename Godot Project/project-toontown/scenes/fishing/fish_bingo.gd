@@ -238,8 +238,8 @@ func _place() -> Dictionary:
 func _deal() -> void:
 	var rng := RandomNumberGenerator.new()
 	var parts := _key.split(":")
-	var seed := int(parts[0]) * 17 + int(parts[1]) * 1000003 + int(parts[2]) * 97
-	rng.seed = seed
+	var the_seed := int(parts[0]) * 17 + int(parts[1]) * 1000003 + int(parts[2]) * 97
+	rng.seed = the_seed
 	var fish: Array = _ROLL.genera(_zone)
 	var empty := 24 - fish.size()
 	var rod := 0
@@ -417,13 +417,13 @@ func _paint() -> void:
 	var show_win := playing and _called
 	_status.visible = show_win
 	_status.text = "VICTORY!!" if show_win else ""
-	var ready := playing and _won() and not _called
-	_plate.disabled = not ready
+	var the_ready := playing and _won() and not _called
+	_plate.disabled = not the_ready
 	var plate := button
-	if ready and int(_blink / 0.5) % 2 == 0:
+	if the_ready and int(_blink / 0.5) % 2 == 0:
 		plate = Color(1, 1, 1, 1) if _type == 2 else Color(1, 0, 0, 1)
 	_plate.modulate = plate
-	var show_jackpot := ready and _type == 4
+	var show_jackpot := the_ready and _type == 4
 	_jackpot.visible = show_jackpot
 	var bulb_on := int(_blink / 0.2) % 2 == 0
 	for bulb in _lights.size():
@@ -444,16 +444,16 @@ func _paint() -> void:
 		if cell_index < _fish.size():
 			spot = _fish[cell_index] as Dictionary
 		var square := _cells[cell_index]
-		var marked := _marked(cell_index) or bool(spot.get("free", false))
+		var the_marked := _marked(cell_index) or bool(spot.get("free", false))
 		var genus := int(spot.get("genus", -1))
 		var art: Texture2D = _STAMP
-		if not marked and _ICONS.has(genus):
+		if not the_marked and _ICONS.has(genus):
 			art = _ICONS[genus] as Texture2D
 		square.texture_normal = art
 		square.texture_pressed = art
 		square.texture_hover = art
 		square.texture_disabled = art
-		square.disabled = marked or not _matches(spot)
+		square.disabled = the_marked or not _matches(spot)
 		var tint := Color(1, 1, 1, 1) if _on_pattern(cell_index) else Color(0.8, 0.8, 0.8, 1)
 		if flash and _matches(spot):
 			tint = Color(1, 0, 0, 1)
@@ -478,12 +478,12 @@ func _picture(texture: Texture2D) -> TextureRect:
 	return rect
 
 
-func _caption(sign: bool) -> Label:
+func _caption(the_sign: bool) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sign:
+	if the_sign:
 		ToonGui.style_sign(label, Color(1, 1, 1), 16, Color(0, 0, 0), 1)
 	else:
 		ToonGui.style_label(label, Color(1, 1, 1), 16, Color(0, 0, 0), 1)
@@ -541,9 +541,9 @@ static func dock_size(view: Vector2) -> float:
 	return maxf(minf(_UI.size_up(), (view.x / view.y - 0.02) / 1.256), 1.0)
 
 
-func _style_at(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, sign: bool) -> void:
+func _style_at(label: Label, view: Vector2, x: float, z: float, width: float, text_scale: float, the_sign: bool) -> void:
 	var px := maxi(int(round(text_scale * view.y * 0.5)), 8)
-	if sign:
+	if the_sign:
 		ToonGui.style_sign(label, Color(1, 1, 1), px, Color(0, 0, 0), maxi(int(round(float(px) * 0.12)), 1))
 	else:
 		ToonGui.style_label(label, Color(1, 1, 1), px, Color(0, 0, 0), maxi(int(round(float(px) * 0.12)), 1))

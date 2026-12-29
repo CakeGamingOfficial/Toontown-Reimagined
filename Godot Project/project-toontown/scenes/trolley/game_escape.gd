@@ -275,9 +275,9 @@ func _place_block(piece: Dictionary, origin: float) -> void:
 	var kind: Dictionary = kinds.get(piece.get("type", ""), {})
 	var file := String(kind.get("file", "00"))
 	var hpr: Array = kind.get("hpr", [0, 0, 0])
-	var scale: Array = kind.get("scale", [1, 1, 1])
+	var the_scale: Array = kind.get("scale", [1, 1, 1])
 	var pos: Array = piece["pos"]
-	var node := _shaped(_FILES.get(file, _FILES["00"]), origin + float(pos[0]), float(pos[1]), float(pos[2]), float(hpr[0]), float(hpr[1]), float(hpr[2]), float(scale[0]), float(scale[1]), float(scale[2]))
+	var node := _shaped(_FILES.get(file, _FILES["00"]), origin + float(pos[0]), float(pos[1]), float(pos[2]), float(hpr[0]), float(hpr[1]), float(hpr[2]), float(the_scale[0]), float(the_scale[1]), float(the_scale[2]))
 	if node == null:
 		return
 	var solid := _keep_solid(node)
@@ -633,13 +633,13 @@ func _fire() -> void:
 	var closest := -1
 	var nearest := 10.0
 	for index in _enemies.size():
-		var enemy: Dictionary = _enemies[index]
-		if not enemy["alive"]:
+		var the_enemy: Dictionary = _enemies[index]
+		if not the_enemy["alive"]:
 			continue
-		var ahead := (float(enemy["x"]) - _x) * direction
+		var ahead := (float(the_enemy["x"]) - _x) * direction
 		if ahead < 0.4 or ahead > nearest:
 			continue
-		if absf((float(enemy["z"]) + 2.0) - (_z + 3.0)) > 2.6:
+		if absf((float(the_enemy["z"]) + 2.0) - (_z + 3.0)) > 2.6:
 			continue
 		nearest = ahead
 		closest = index

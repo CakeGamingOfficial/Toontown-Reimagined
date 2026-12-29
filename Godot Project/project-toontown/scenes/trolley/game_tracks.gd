@@ -95,9 +95,9 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
-	var floor := get_node_or_null("StageFloor")
-	if floor is Node3D:
-		(floor as Node3D).visible = false
+	var the_floor := get_node_or_null("StageFloor")
+	if the_floor is Node3D:
+		(the_floor as Node3D).visible = false
 	if _hud != null:
 		_hud.visible = false
 	_SKY.ensure(self)
@@ -678,24 +678,24 @@ func _dim_scroll(button: TextureButton, stuck: bool) -> void:
 	button.modulate = Color(0.6, 0.6, 0.6, 0.6) if stuck else Color(1, 1, 1, 1)
 
 
-func _place_line(label: Label, x: float, z: float, scale: float, width: float, align: HorizontalAlignment) -> void:
+func _place_line(label: Label, x: float, z: float, the_scale: float, width: float, align: HorizontalAlignment) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var color := label.get_theme_color("font_color")
-	ToonGui.style_label(label, color, _font_px(scale), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(label, color, _font_px(the_scale), Color(0, 0, 0, 0), 0)
 	var center_x := x
 	if align == HORIZONTAL_ALIGNMENT_LEFT:
 		center_x = x + width * 0.5
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		center_x = x - width * 0.5
-	ToonGui.place(label, view, center_x, z + scale * 0.35, width, scale * 1.35)
+	ToonGui.place(label, view, center_x, z + the_scale * 0.35, width, the_scale * 1.35)
 
 
 func _pin_bonus() -> void:
 	if _bonus == null:
 		return
-	var show := _signs != null and _signs.visible
+	var the_show := _signs != null and _signs.visible
 	var mine: Dictionary = _goals.get(ToonNet.peer_id(), {})
-	if not show or mine.is_empty() or _camera == null or _camera.is_position_behind(_bonus_at):
+	if not the_show or mine.is_empty() or _camera == null or _camera.is_position_behind(_bonus_at):
 		_bonus.visible = false
 		return
 	var point := _camera.unproject_position(_bonus_at)

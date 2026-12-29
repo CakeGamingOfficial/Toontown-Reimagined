@@ -63,7 +63,6 @@ var _cogs: Array[Dictionary] = []
 var _picked := 0
 var _clock := 0.0
 var _cool := 0.0
-var _open := 0.0
 var _stun := 0.0
 var _dizzy := 0.0
 var _marker := 0.0
@@ -93,12 +92,9 @@ var _lawyers: Array[float] = []
 var _bonus_wait := 0.0
 var _bonus := 0.0
 var _gavel := 0.0
-var _diners: Array[float] = []
 var _diner_rows: Array[Dictionary] = []
 var _hungry := 0
 var _serve_left := 300.0
-var _ceo_over_one := false
-var _ceo_over_two := false
 var _ceo_exp_before: Dictionary = {}
 var _ceo_chat := false
 var _cfo_chat := false
@@ -375,16 +371,16 @@ func _build_hud() -> void:
 
 
 ## The group starts a round together. The server says when everyone is ready.
-func _go(phase: String) -> void:
+func _go(the_phase: String) -> void:
 	# The C.R.D. opens the doors once the whole car is there.
-	var together := _TOGETHER.has(phase) or (_kind == "crd" and (phase == "intro" or phase == "sabotage" or phase == "review"))
+	var together := _TOGETHER.has(the_phase) or (_kind == "crd" and (the_phase == "intro" or the_phase == "sabotage" or the_phase == "review"))
 	if not ToonNet.networked() or not together:
 		_waiting_for = ""
-		_enter(phase)
+		_enter(the_phase)
 		return
-	if _waiting_for == phase:
+	if _waiting_for == the_phase:
 		return
-	_waiting_for = phase
+	_waiting_for = the_phase
 	_ready_send = 0.0
 	_clear_row()
 	_wait_for_group(0.0)
@@ -395,9 +391,9 @@ func _wait_for_group(delta: float) -> void:
 	var number := int(state.get("n", 0))
 	if String(state.get("phase", "")) == _waiting_for and number != _released:
 		_released = number
-		var phase := _waiting_for
+		var the_phase := _waiting_for
 		_waiting_for = ""
-		_enter(phase)
+		_enter(the_phase)
 		return
 	_ready_send -= delta
 	if _ready_send > 0.0:
@@ -422,15 +418,15 @@ func _join_group(delta: float) -> void:
 		_TRIPS.claim()
 
 
-func _enter(phase: String) -> void:
+func _enter(the_phase: String) -> void:
 	# The introduction leaves him standing in the vault for the cog battle.
-	var keep_cfo := _kind == "cfo" and _phase == "intro" and phase == "cogs"
+	var keep_cfo := _kind == "cfo" and _phase == "intro" and the_phase == "cogs"
 	if _rounds != null and keep_cfo:
 		_rounds.call("finish_cfo_intro")
 	elif _rounds != null:
 		_rounds.call("shutdown")
 	_end_sabotage()
-	_phase = phase
+	_phase = the_phase
 	_clock = 0.0
 	_holding = false
 	if _serve_clock != null:
@@ -439,35 +435,35 @@ func _enter(phase: String) -> void:
 		_layer.visible = true
 	_clear_row()
 	# A leftover cog battle keeps aiming the camera over the roll and the pie round.
-	if phase != "cogs" and phase != "cogs2" and phase != "skele":
+	if the_phase != "cogs" and the_phase != "cogs2" and the_phase != "skele":
 		_close_battle()
-	if phase == "intro":
+	if the_phase == "intro":
 		_intro()
-	elif phase == "sabotage":
+	elif the_phase == "sabotage":
 		_start_sabotage()
-	elif phase == "review":
+	elif the_phase == "review":
 		_start_review()
-	elif phase == "cogs" or phase == "cogs2" or phase == "skele":
-		if phase == "cogs":
+	elif the_phase == "cogs" or the_phase == "cogs2" or the_phase == "skele":
+		if the_phase == "cogs":
 			_vp_teams.clear()
-		_start_cogs(phase == "cogs2", phase == "skele")
-	elif phase == "roll" or phase == "prepare2" or phase == "prepare3":
-		_start_show(phase)
-	elif phase == "pies":
+		_start_cogs(the_phase == "cogs2", the_phase == "skele")
+	elif the_phase == "roll" or the_phase == "prepare2" or the_phase == "prepare3":
+		_start_show(the_phase)
+	elif the_phase == "pies":
 		_start_pies()
-	elif phase == "lesson":
+	elif the_phase == "lesson":
 		_start_lesson()
-	elif phase == "cranes":
+	elif the_phase == "cranes":
 		_start_cranes()
-	elif phase == "cannons":
+	elif the_phase == "cannons":
 		_start_cannons()
-	elif phase == "evidence":
+	elif the_phase == "evidence":
 		_start_evidence()
-	elif phase == "banquet":
+	elif the_phase == "banquet":
 		_start_banquet()
-	elif phase == "seltzer":
+	elif the_phase == "seltzer":
 		_start_seltzer()
-	elif phase == "reward":
+	elif the_phase == "reward":
 		_start_reward()
 	_paint_bar()
 	_paint_serve_clock()
@@ -512,15 +508,15 @@ func _after_intro() -> void:
 	_go("cogs")
 
 
-func _start_show(phase: String) -> void:
+func _start_show(the_phase: String) -> void:
 	_title.text = _boss_name
 	if _show == null:
 		return
-	if phase == "roll":
+	if the_phase == "roll":
 		_show.call("play", "roll")
 		return
 	var lines := PackedStringArray()
-	if phase == "prepare2":
+	if the_phase == "prepare2":
 		lines = PackedStringArray([
 			"Look out, he's trying to get away!",
 			"Help me, everyone--get up here and stop him!",
@@ -533,7 +529,7 @@ func _start_show(phase: String) -> void:
 			"Jump up and touch the bottom of my cage and I'll give you some pies.",
 			"Press the Delete key to throw pies once you've got them!",
 		])
-	_show.call("pages", phase, lines)
+	_show.call("pages", the_phase, lines)
 	_button("Continue", _next_show)
 
 
@@ -2579,9 +2575,9 @@ func _begin_attack(kind: String) -> void:
 		_strafe_open = 0.0
 		# hitBossInsides stops the heal for the whole stun.
 		_set_damage(_boss_damage(), 0.0)
-		var delay := _progress(20.0, 5.0)
-		_attack_open = delay
-		_attack_wait = delay
+		var the_delay := _progress(20.0, 5.0)
+		_attack_open = the_delay
+		_attack_wait = the_delay
 		_event = {}
 		_pose_attack(kind)
 		return
@@ -2808,9 +2804,9 @@ func _follow_phase() -> void:
 	if String(snap.get("file", "")) != file or int(snap.get("district", -1)) != ToonNet.district_id() or String(snap.get("trip", "")) != _TRIPS.slug():
 		return
 	_phase_seen = serial
-	var phase := String(snap.get("phase", ""))
-	if phase != "" and phase != _phase and phase != _waiting_for:
-		_go(phase)
+	var the_phase := String(snap.get("phase", ""))
+	if the_phase != "" and the_phase != _phase and the_phase != _waiting_for:
+		_go(the_phase)
 
 
 func _publish_phase(file: String) -> void:
@@ -2948,10 +2944,10 @@ func _defeat() -> void:
 			toon.call("hold_for_battle", true)
 		fight.call("_begin_sad", ToonNet.peer_id(), {})
 		return
-	var arrival := load("res://scenes/playgrounds/playground_toon.gd")
-	arrival.went_sad = true
-	arrival.teleport_in = true
-	arrival.portal_in = true
+	var the_arrival := load("res://scenes/playgrounds/playground_toon.gd")
+	the_arrival.went_sad = true
+	the_arrival.teleport_in = true
+	the_arrival.portal_in = true
 	ToonLoading.change_to(_PLACES.scene_for(_playground_home()))
 
 
@@ -3920,13 +3916,13 @@ func _avatar() -> Node:
 	return null
 
 
-func _button(text: String, call: Callable) -> Button:
+func _button(text: String, the_call: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if text == "Skip":
 		_style_skip(button)
-	button.pressed.connect(call)
+	button.pressed.connect(the_call)
 	_row.add_child(button)
 	return button
 

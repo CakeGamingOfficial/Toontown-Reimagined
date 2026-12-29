@@ -130,7 +130,7 @@ func _add_prop(title: String, at: Vector3, turn: float) -> Node3D:
 
 func _add_sign() -> void:
 	# On the bank, facing toons who come over from the middle of the playground.
-	var sign := _add_prop("geyser_sign", _SIGN, _SIGN_TURN)
+	var the_sign := _add_prop("geyser_sign", _SIGN, _SIGN_TURN)
 	for row: Array in [["Geyser", 5.35, 150], ["Ride!", 4.4, 150], ["Swim to the middle", 3.35, 62], ["and hold on!", 2.8, 62]]:
 		var words := Label3D.new()
 		words.text = String(row[0])
@@ -141,7 +141,7 @@ func _add_sign() -> void:
 		words.modulate = Color(1.0, 0.98, 0.88)
 		words.outline_modulate = Color(0.30, 0.17, 0.09)
 		words.position = Vector3(1.0, float(row[1]), 0.12)
-		sign.add_child(words)
+		the_sign.add_child(words)
 	var solid := StaticBody3D.new()
 	solid.collision_layer = 1
 	solid.collision_mask = 0
@@ -151,7 +151,7 @@ func _add_sign() -> void:
 	shape.shape = box
 	shape.position = Vector3(0.0, 3.0, -0.2)
 	solid.add_child(shape)
-	sign.add_child(solid)
+	the_sign.add_child(solid)
 
 
 const _SIGN := Vector3(-15.5, 0.55, -13.5)
@@ -338,13 +338,13 @@ func _churn(at: float, tall: float, delta: float) -> void:
 		_play.call("ring", _PLACE, _FOAM[0], randf_range(8.0, 12.0), 1.1)
 		_play.call("_throw", _PLACE + way * 3.6, _FOAM[1], 4, 13.0, 0.6, way * 5.0)
 		return
-	var ready := clampf(1.0 - (_CYCLE - at) / _WARN, 0.0, 1.0) if at > _OVER else 0.0
-	_tick = lerpf(0.5, 0.06, ready)
-	var spot := _PLACE + way * randf_range(0.0, 1.6 + ready * 1.8)
-	_play.call("bubble", spot + Vector3.DOWN * 2.4, _PLACE.y, randf_range(0.12, 0.3) * (1.0 + ready))
-	_play.call("ring", spot, _FOAM[0], randf_range(0.7, 1.4) + ready * 2.2, 0.7)
-	if ready > 0.35:
-		_play.call("_throw", spot, _FOAM[1], 2 + int(ready * 3.0), 4.0 + ready * 9.0, 0.35, Vector3.ZERO)
+	var the_ready := clampf(1.0 - (_CYCLE - at) / _WARN, 0.0, 1.0) if at > _OVER else 0.0
+	_tick = lerpf(0.5, 0.06, the_ready)
+	var spot := _PLACE + way * randf_range(0.0, 1.6 + the_ready * 1.8)
+	_play.call("bubble", spot + Vector3.DOWN * 2.4, _PLACE.y, randf_range(0.12, 0.3) * (1.0 + the_ready))
+	_play.call("ring", spot, _FOAM[0], randf_range(0.7, 1.4) + the_ready * 2.2, 0.7)
+	if the_ready > 0.35:
+		_play.call("_throw", spot, _FOAM[1], 2 + int(the_ready * 3.0), 4.0 + the_ready * 9.0, 0.35, Vector3.ZERO)
 
 
 func _pick_up(at: float, tall: float) -> void:

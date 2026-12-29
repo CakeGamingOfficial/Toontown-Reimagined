@@ -158,18 +158,18 @@ func _card_for(peer: int) -> Dictionary:
 	var state := ToonNet.latest("toon:%d" % peer)
 	var style: Variant = state.get("style", {})
 	var worn: Variant = state.get("accessories", {})
-	var name := String(state.get("name", ""))
+	var the_name := String(state.get("name", ""))
 	if peer == ToonNet.peer_id():
 		var mine := ToonRoster.selected_style()
 		if mine != null:
 			style = mine.to_dict()
-			name = mine.display_name()
+			the_name = mine.display_name()
 		worn = _CLOSET.accessory_ids()
 	if not (style is Dictionary):
 		style = {}
 	if not (worn is Dictionary):
 		worn = {}
-	return {"peer": peer, "name": name, "style": style, "accessories": worn}
+	return {"peer": peer, "name": the_name, "style": style, "accessories": worn}
 
 
 func _release_seats() -> void:

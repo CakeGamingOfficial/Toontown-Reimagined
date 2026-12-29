@@ -122,12 +122,12 @@ func move_to(spot: Vector2) -> void:
 ## Jungle Vines ends with every card twice as big in the middle of the screen.
 func present(spot: Vector2, seconds: float) -> void:
 	var from := _origin
-	var size := _panel_scale
+	var the_size := _panel_scale
 	var tween := create_tween()
 	tween.tween_method(func(u: float) -> void:
 		var eased := u * u * (3.0 - 2.0 * u)
 		_origin = from.lerp(spot, eased)
-		_panel_scale = lerpf(size, size * 2.0, eased)
+		_panel_scale = lerpf(the_size, the_size * 2.0, eased)
 		relayout()
 	, 0.0, 1.0, seconds)
 
@@ -412,12 +412,12 @@ func _paint_gauge() -> void:
 func _place_arrows() -> void:
 	if _arrows.is_empty():
 		return
-	var size := _aspect_px(0.2)
+	var the_size := _aspect_px(0.2)
 	for index in _arrows.size():
 		var arrow := _arrows[index]
 		var spot := _anchor(0.12 - 0.24 * float(index), 0.14)
-		arrow.position = spot - Vector2(size, size) * 0.5
-		arrow.size = Vector2(size, size)
+		arrow.position = spot - Vector2(the_size, the_size) * 0.5
+		arrow.size = Vector2(the_size, the_size)
 	_paint_arrows()
 
 
@@ -468,16 +468,16 @@ func _put(label: Label, ax: float, az: float, font_aspect: float, align: int, wi
 ## DirectGui places text by the line it is written on, not by its middle.
 func _put_line(label: Label, ax: float, az: float, width_aspect: float) -> void:
 	var font: Font = label.get_theme_font("font")
-	var size := label.get_theme_font_size("font_size")
+	var the_size := label.get_theme_font_size("font_size")
 	if label.label_settings != null:
-		size = label.label_settings.font_size
+		the_size = label.label_settings.font_size
 		if label.label_settings.font != null:
 			font = label.label_settings.font
 	var width := maxf(_aspect_px(width_aspect), 1.0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.position = _anchor(ax, az) - Vector2(width * 0.5, font.get_ascent(size))
-	label.size = Vector2(width, font.get_height(size))
+	label.position = _anchor(ax, az) - Vector2(width * 0.5, font.get_ascent(the_size))
+	label.size = Vector2(width, font.get_height(the_size))
 
 
 func _put_local(label: Label, parent_size: Vector2, lx: float, lz: float, node_scale: float, font_aspect: float, align: int, width: float) -> void:
@@ -539,8 +539,8 @@ func _style_ui(label: Label, color: Color, font_aspect: float, outline: Color, o
 
 
 func _rect(ax: float, az: float, aw: float, ah: float) -> Rect2:
-	var size := Vector2(_aspect_px(aw), _aspect_px(ah))
-	return Rect2(_anchor(ax, az) - size * 0.5, size)
+	var the_size := Vector2(_aspect_px(aw), _aspect_px(ah))
+	return Rect2(_anchor(ax, az) - the_size * 0.5, the_size)
 
 
 func _anchor(ax: float, az: float) -> Vector2:

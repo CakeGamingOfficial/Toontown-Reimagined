@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 		_tick(_exits[trip], delta, false)
 
 
-func ensure(district: int, slug: String = "") -> void:
+func ensure(_district: int, slug: String = "") -> void:
 	if not ToonNet.is_authority():
 		return
 	var trip := _number(slug)
@@ -296,11 +296,11 @@ func _goons(peer: int, payload: Dictionary) -> void:
 	var info := _owned(peer)
 	if info.is_empty() or peer != _lowest(info):
 		return
-	var rows: Array = []
+	var the_rows: Array = []
 	for item in payload.get("rows", []):
 		if item is Dictionary:
-			rows.append(item)
-	info["goons"] = rows
+			the_rows.append(item)
+	info["goons"] = the_rows
 	_publish_world(trip)
 
 
@@ -326,10 +326,10 @@ func _switch(peer: int, kind: int, ent_id: int, on: bool) -> void:
 	if kind == 0 and _HELPERS.is_helper(ent_id):
 		_help(peer, info, ent_id, on)
 		return
-	var rows: Array = info.get("switches", [])
+	var the_rows: Array = info.get("switches", [])
 	var next: Array = []
 	var wrote := false
-	for item in rows:
+	for item in the_rows:
 		if item is Dictionary and int((item as Dictionary).get("kind", -1)) == kind and int((item as Dictionary).get("id", 0)) == ent_id:
 			next.append({"kind": kind, "id": ent_id, "on": on})
 			wrote = true
@@ -354,12 +354,12 @@ func _mark(peer: int, key: String, value: Variant) -> void:
 
 ## A helper button stays down for the whole trip, and remembers who pressed it first.
 func _help(peer: int, info: Dictionary, ent_id: int, on: bool) -> void:
-	var rows: Array = info.get("switches", [])
-	if not on or rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == ent_id):
+	var the_rows: Array = info.get("switches", [])
+	if not on or the_rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == ent_id):
 		return
-	rows = rows.duplicate()
-	rows.append({"kind": 0, "id": ent_id, "on": true, "by": peer})
-	info["switches"] = rows
+	the_rows = the_rows.duplicate()
+	the_rows.append({"kind": 0, "id": ent_id, "on": true, "by": peer})
+	info["switches"] = the_rows
 	_publish_world(int(_peer.get(peer, 0)))
 
 

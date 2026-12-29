@@ -299,9 +299,9 @@ func _span(origin: Node3D) -> AABB:
 	var door := origin.get_parent() as Node3D
 	if door != null:
 		stand = door.to_local(origin.global_position).y
-	var sign := 1.0 if stand < plane else -1.0
-	var approach := stand - sign * 2.0
-	var face := plane + sign * 4.0
+	var the_sign := 1.0 if stand < plane else -1.0
+	var approach := stand - the_sign * 2.0
+	var face := plane + the_sign * 4.0
 	low.x -= 1.0
 	high.x += 1.0
 	low.z -= 1.0

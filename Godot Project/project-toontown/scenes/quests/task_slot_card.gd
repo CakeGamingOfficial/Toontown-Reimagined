@@ -143,7 +143,7 @@ func _draw_task() -> void:
 	var tall := size.y
 	# The words and the picture go by the width, since these cards are nearly square.
 	var unit := minf(tall, size.x * 0.68)
-	var ready := bool(_task.get("ready", false))
+	var the_ready := bool(_task.get("ready", false))
 	var tint: Color = _look["tint"]
 	var edge := tall * 0.032
 	var area := Rect2(Vector2.ONE * edge, size - Vector2.ONE * edge * 2.0)
@@ -152,7 +152,7 @@ func _draw_task() -> void:
 	_ART.card(self, area, tall * 0.11, tint, edge)
 	var band := Rect2(area.position + Vector2.ONE * edge, Vector2(area.size.x - edge * 2.0, unit * 0.2))
 	_ART.blob(self, band, tall * 0.08, tint.lightened(0.3), tint.darkened(0.12))
-	_ART.write(self, "COMPLETE" if ready else String(_task.get("headline", "")), band.get_center(), int(unit * 0.145), band.size.x * 0.66, Color.WHITE, _ART.INK, maxi(int(unit * 0.045), 3), 0.5, ToonGui.sign_font())
+	_ART.write(self, "COMPLETE" if the_ready else String(_task.get("headline", "")), band.get_center(), int(unit * 0.145), band.size.x * 0.66, Color.WHITE, _ART.INK, maxi(int(unit * 0.045), 3), 0.5, ToonGui.sign_font())
 	var dot := Vector2(band.position.x + band.size.y * 0.55, band.get_center().y)
 	draw_circle(dot, band.size.y * 0.5, _ART.INK, true, -1.0, true)
 	draw_circle(dot, band.size.y * 0.41, Color(0.9, 0.62, 0.05) if _tracked else Color(0.92, 0.25, 0.22), true, -1.0, true)
@@ -169,10 +169,10 @@ func _draw_task() -> void:
 	var goal := int(_task.get("goal", 1))
 	_lines(String(_task.get("caption", "")), Vector2(middle, tall * 0.36), int(unit * 0.125), room)
 	var place := String(_task.get("brief", _task.get("where", ""))).get_slice("\n", 0)
-	if ready:
+	if the_ready:
 		place = "See " + String(_task.get("return_name", "an HQ Officer"))
-	_ART.fit(self, place, Vector2(middle, tall * 0.55), int(unit * 0.105), room, _GREEN.darkened(0.45) if ready else _ART.INK)
-	if goal > 1 and not ready:
+	_ART.fit(self, place, Vector2(middle, tall * 0.55), int(unit * 0.105), room, _GREEN.darkened(0.45) if the_ready else _ART.INK)
+	if goal > 1 and not the_ready:
 		var done := int(_task.get("progress", 0))
 		var tube := Rect2(size.x * 0.08, tall * 0.65, size.x * 0.84, unit * 0.135)
 		_ART.bar(self, tube, float(done) / goal, 0.0, _GREEN)
@@ -196,7 +196,7 @@ func _draw_lock(hub: Vector2, reach: float) -> void:
 
 func _draw_special() -> void:
 	var tall := size.y
-	var ready := bool(_task.get("ready", false))
+	var the_ready := bool(_task.get("ready", false))
 	var got := bool(_task.get("collected", false))
 	var tint: Color = _TINTS[_slot]
 	var edge := tall * 0.032
@@ -225,15 +225,15 @@ func _draw_special() -> void:
 		_ART.write(self, _wait_words(), Vector2(middle, tall * 0.74), int(tall * 0.12), room, _ART.INK)
 		return
 	var picture: Texture2D = _ICONS.of(_task)
-	_ART.medal(self, hub, tall * 0.19, (_GREEN if ready else tint).lightened(0.5), null, 0.0)
+	_ART.medal(self, hub, tall * 0.19, (_GREEN if the_ready else tint).lightened(0.5), null, 0.0)
 	# Each picture is drawn in its own shape, so none is squashed into the medal.
 	var shape := picture.get_size()
 	var fit := shape * (tall * 0.33 / maxf(maxf(shape.x, shape.y), 1.0))
 	draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false)
 	var goal := int(_task.get("goal", 1))
 	var done := int(_task.get("progress", 0))
-	_lines(String(_task.get("caption", "")), Vector2(middle, tall * (0.4 if goal > 1 or ready else 0.47)), int(tall * 0.115), room)
-	if not ready and goal > 1:
+	_lines(String(_task.get("caption", "")), Vector2(middle, tall * (0.4 if goal > 1 or the_ready else 0.47)), int(tall * 0.115), room)
+	if not the_ready and goal > 1:
 		var tube := Rect2(size.x * 0.43, tall * 0.6, size.x * 0.5, tall * 0.13)
 		_ART.bar(self, tube, float(done) / goal, 0.0, _GREEN)
 		_ART.write(self, "%d of %d" % [done, goal], tube.get_center(), int(tall * 0.105), tube.size.x * 0.9, Color.WHITE, _ART.INK, maxi(int(tall * 0.035), 3))
@@ -241,7 +241,7 @@ func _draw_special() -> void:
 	var foot := tall * 0.855
 	_RIBBON.draw(self, Rect2(size.x * 0.11, foot - tall * 0.0625, size.x * 0.34, tall * 0.125), "jellybeans", str(int(_task.get("prize", 0))))
 	var side := ""
-	if ready:
+	if the_ready:
 		side = "Finished!"
 	elif _slot == _SPECIAL.FUN:
 		side = "No time limit"

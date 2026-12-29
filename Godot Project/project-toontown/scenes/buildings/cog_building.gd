@@ -205,6 +205,8 @@ var _maze: Node
 ## The next floor's room, loaded in the background during the battle below it.
 var _next_path := ""
 var _next_scene: PackedScene
+## What a mini-boss needs later on, by path. It is let go when the visit is over.
+var _warm: Dictionary = {}
 
 
 func _ready() -> void:
@@ -487,6 +489,7 @@ func _leave() -> void:
 	_release_street()
 	_next_path = ""
 	_next_scene = null
+	_warm.clear()
 	_clear_cogs()
 	_drop_room()
 	var toon := _toon()
@@ -1351,8 +1354,13 @@ func _own_rooms(run: Dictionary) -> Dictionary:
 ## ride. The battle on the floor below is plenty of time to do it quietly.
 func _load_ahead(run: Dictionary) -> void:
 	var rooms := _own_rooms(run)
-	if rooms.is_empty() or String(run.get("state", "")) != "battle":
+	var place := String(run.get("place", ""))
+	# A mini-boss has no fight below his room, so his is loaded while the Toons are in the lobby.
+	var state := String(run.get("state", ""))
+	if rooms.is_empty() or (state != "battle" and (place == "" or not state in ["resting", "floorboard"])):
 		return
+	if place != "":
+		_warm_up(_PLACES.of(place))
 	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
 	var path := String(rooms.get(kind, ""))
 	if path == "":
@@ -1365,6 +1373,16 @@ func _load_ahead(run: Dictionary) -> void:
 		return
 	if _next_scene == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 		_next_scene = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+## Everything else a mini-boss brings along, loaded quietly before it is needed.
+func _warm_up(about: Dictionary) -> void:
+	for path: String in about.get("ahead", []) + about.get("win", []):
+		if not _warm.has(path):
+			_warm[path] = null
+			ResourceLoader.load_threaded_request(path)
+		elif _warm[path] == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			_warm[path] = ResourceLoader.load_threaded_get(path)
 
 
 ## The statues are nearly all metal in the model. Metal only shows what it

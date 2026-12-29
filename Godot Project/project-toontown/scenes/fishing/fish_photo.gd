@@ -194,10 +194,10 @@ func _collect(fish: Node3D) -> void:
 		var mesh := mesh_node.mesh
 		var count := 0 if mesh == null else mesh.get_surface_count()
 		for surface in count:
-			var material := mesh_node.get_active_material(surface)
-			if material == null and mesh != null:
-				material = mesh.surface_get_material(surface)
-			materials.append(material)
+			var the_material := mesh_node.get_active_material(surface)
+			if the_material == null and mesh != null:
+				the_material = mesh.surface_get_material(surface)
+			materials.append(the_material)
 		_materials.append(materials)
 
 

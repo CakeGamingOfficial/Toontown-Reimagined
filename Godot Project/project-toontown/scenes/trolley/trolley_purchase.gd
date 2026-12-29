@@ -360,13 +360,13 @@ func _build_gui() -> void:
 		row.modulate = ToonLoadout.TRACK_COLORS[track]
 		row.visible = false
 		_rows.append(row)
-		var name := Label.new()
-		name.text = ToonLoadout.TRACK_NAMES[track].to_upper()
-		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name.visible = false
-		_gui.add_child(name)
-		_names.append(name)
+		var the_name := Label.new()
+		the_name.text = ToonLoadout.TRACK_NAMES[track].to_upper()
+		the_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		the_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		the_name.visible = false
+		_gui.add_child(the_name)
+		_names.append(the_name)
 		for level in ToonLoadout.LEVEL_COUNT:
 			var button := Button.new()
 			button.focus_mode = Control.FOCUS_NONE
@@ -566,11 +566,11 @@ func _place_rows() -> void:
 		_names[track].visible = open and _shopping
 		if open:
 			_place(row, origin_x, row_z, row_w, row_h)
-			var name := _names[track]
+			var the_name := _names[track]
 			var name_size := _size(0.45, row_h)
-			name.position = _point(origin_x - 0.785 * 0.81, row_z) - Vector2(0.0, name_size.y * 0.5)
-			name.size = name_size
-			ToonGui.style_label(name, Color(0.2, 0.2, 0.2), _px_of(0.045), Color(0, 0, 0, 0), 0)
+			the_name.position = _point(origin_x - 0.785 * 0.81, row_z) - Vector2(0.0, name_size.y * 0.5)
+			the_name.size = name_size
+			ToonGui.style_label(the_name, Color(0.2, 0.2, 0.2), _px_of(0.045), Color(0, 0, 0, 0), 0)
 		for level in ToonLoadout.LEVEL_COUNT:
 			var index := track * ToonLoadout.LEVEL_COUNT + level
 			var shown := open and _shopping and loadout != null and loadout.gag_usable(track, level)
@@ -1034,12 +1034,12 @@ func _build_heads() -> void:
 			_keep_head(portrait)
 			portrait.set_locomotion(0.0, false, false, 0.0)
 			_aim_head(camera, portrait)
-		var name := Label.new()
-		name.text = _party[index].name
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(name)
+		var the_name := Label.new()
+		the_name.text = _party[index].name
+		the_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		the_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		the_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(the_name)
 		var bubble := PanelContainer.new()
 		bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bubble.visible = false
@@ -1062,7 +1062,7 @@ func _build_heads() -> void:
 		_heads.append({
 			"root": root,
 			"box": box,
-			"name": name,
+			"name": the_name,
 			"bubble": bubble,
 			"words": words,
 			"actor": _party[index],
@@ -1108,12 +1108,12 @@ func _layout_heads() -> void:
 			var head := _size(0.28, 0.32)
 			box.position = rect * 0.5 + Vector2(_size(-0.16, 0.0).x, _size(0.0, 0.02).y) - head * 0.5
 			box.size = head
-		var name: Label = item.get("name")
-		if name != null:
+		var the_name: Label = item.get("name")
+		if the_name != null:
 			var band := _size(0.7, 0.1)
-			name.position = Vector2((rect.x - band.x) * 0.5, rect.y - band.y - 2.0)
-			name.size = band
-			ToonGui.style_label(name, Color(0.05, 0.14, 0.4), _px_of(0.045), Color(0, 0, 0, 0), 0)
+			the_name.position = Vector2((rect.x - band.x) * 0.5, rect.y - band.y - 2.0)
+			the_name.size = band
+			ToonGui.style_label(the_name, Color(0.05, 0.14, 0.4), _px_of(0.045), Color(0, 0, 0, 0), 0)
 
 
 func _paint_heads() -> void:
@@ -1186,8 +1186,8 @@ func _play_music() -> void:
 	player.play()
 
 
-func _effect(name: String) -> void:
-	var path := "res://assets/audio/sfx/%s.ogg" % name
+func _effect(the_name: String) -> void:
+	var path := "res://assets/audio/sfx/%s.ogg" % the_name
 	var stream := ToonAudio.stream(path) as AudioStreamOggVorbis
 	if stream == null:
 		return
@@ -1198,13 +1198,13 @@ func _effect(name: String) -> void:
 	player.play()
 
 
-func _plural(name: String) -> String:
-	match name:
+func _plural(the_name: String) -> String:
+	match the_name:
 		"Glass of Water":
 			return "Glasses of Water"
 		"TNT":
 			return "TNT"
 		_:
-			if name.ends_with("s"):
-				return name
-			return name + "s"
+			if the_name.ends_with("s"):
+				return the_name
+			return the_name + "s"

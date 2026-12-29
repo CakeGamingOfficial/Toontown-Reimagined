@@ -272,13 +272,13 @@ func _icon_for(dept: String) -> Texture2D:
 	return _CORP
 
 
-func _obscure_friends(hidden: bool) -> void:
+func _obscure_friends(the_hidden: bool) -> void:
 	var hud := get_parent()
 	if hud == null:
 		return
 	var friends := hud.get_node_or_null("FriendsList") as FriendsList
 	if friends != null:
-		friends.obscure_button(hidden)
+		friends.obscure_button(the_hidden)
 
 
 func _filming() -> bool:
