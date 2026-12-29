@@ -112,6 +112,11 @@ const _BOSSES: Array[Dictionary] = [
 		"codes": ["tk", "rd", "te"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
 	{
+		"id": "boss_metronome", "dept": "p", "name": "The Metronome", "place": "Tenor Terrace", "outfit": _OUTFITS.METRONOME,
+		"codes": ["cl"], "levels": Vector2i(8, 8), "move": "Keep the Beat",
+		"about": "The same gag track twice in a row does half damage. At half health he plays loud notes.", "tip": "Swap tracks, and lure him to stop the note.",
+	},
+	{
 		"id": "boss_mastermind", "dept": "p", "name": "The Mastermind", "place": "Test Chamber", "outfit": _OUTFITS.WARDEN,
 		"codes": ["mt"], "levels": Vector2i(12, 15), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
