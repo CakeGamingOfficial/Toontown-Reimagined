@@ -11,6 +11,7 @@ extends Control
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _FACE := preload("res://scenes/battle/effect_look.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _LEVELS := ToonLoadout.LEVEL_COUNT
 const _BLUE := Color(0.2, 0.55, 0.95)
@@ -492,12 +493,11 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	_ART.write(self, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
 
 
-## A little purple tag over a track the Metronome remembers.
+## A little steel tag over a track the Metronome remembers.
 func _heard_tag(top: Vector2) -> void:
-	var area := Rect2(top - Vector2(30.0, 9.0) * _u, Vector2(60.0, 18.0) * _u)
-	_ART.blob(self, area.grow(1.5 * _u), 10.0 * _u, Color.WHITE, Color.WHITE)
-	_ART.blob(self, area, 9.0 * _u, _BEAT.PLUM.lightened(0.15), _BEAT.PLUM)
-	_ART.write(self, "HALF", area.get_center(), int(13.0 * _u), 54.0 * _u, Color.WHITE, _ART.INK, int(4.0 * _u))
+	var area := Rect2(top - Vector2(33.0, 11.0) * _u, Vector2(66.0, 22.0) * _u)
+	_FACE.plate(self, area, _BEAT.PLUM, 0.55 * _u)
+	_ART.write(self, "HALF", area.get_center(), int(14.0 * _u), 46.0 * _u, _BEAT.PLUM.darkened(0.45), Color.TRANSPARENT, 0, 0.5, ToonGui.suit_font())
 
 
 ## A thick ink edge, a color face that is lighter at the top, and a shine.

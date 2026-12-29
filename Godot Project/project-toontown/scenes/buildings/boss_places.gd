@@ -10,6 +10,7 @@ const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
+## lift is the elevator in both rooms. It has to be the size of the usual one.
 ## more_hp is health on top of its level, for one Toon and for each friend.
 const PLACES: Dictionary = {
 	GROUNDBREAKER: {
@@ -21,6 +22,7 @@ const PLACES: Dictionary = {
 			"lobby": "res://assets/buildings/boss/groundbreaker_office.glb",
 			"office": "res://assets/buildings/boss/groundbreaker_dig.glb",
 		},
+		"lift": "res://assets/buildings/boss/groundbreaker_lift.glb",
 		"ahead": [
 			"res://assets/cogs/heads/groundbreaker.glb", "res://assets/buildings/boss/trench.glb", "res://assets/buildings/boss/mud.glb",
 			"res://assets/buildings/boss/groundbreaker_ball.glb", "res://assets/buildings/boss/groundbreaker.ogg",
@@ -44,6 +46,7 @@ const PLACES: Dictionary = {
 			"lobby": "res://assets/buildings/boss/metronome_lobby.glb",
 			"office": "res://assets/buildings/boss/metronome_studio.glb",
 		},
+		"lift": "res://assets/buildings/boss/metronome_lift.glb",
 		"ahead": [
 			"res://assets/cogs/heads/metronome.glb", "res://assets/cogs/heads/metronome_arm.glb", "res://assets/buildings/boss/loud_speaker.glb",
 			"res://assets/buildings/boss/loud_note.glb", "res://assets/buildings/boss/metronome.ogg",

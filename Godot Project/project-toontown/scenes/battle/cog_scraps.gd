@@ -1,21 +1,24 @@
 extends Node3D
 
-## The metal that flies out of a Cog as it is defeated: gears, springs, nuts and bolts. They
+## The metal that flies out of a Cog as it is defeated: riveted gears, springs, nuts and
+## bolts. Some of the gears carry the emblem of the Cog's department on a painted dial. They
 ## tumble, fall, bounce on the floor and come to rest, and shrink away when their time is up.
 ## The battle says when, on the original's timing, and this does the rest.
 
 const _PARTS := preload("res://assets/battle/props/cog_scraps.glb")
 ## Gears are most of it. The other names come up less often.
-const _GEARS: Array[String] = ["wheel", "wheel", "cogwheel", "cogwheel", "ring"]
+const _GEARS: Array[String] = ["badge", "badge", "badge", "wheel", "wheel", "cogwheel", "cogwheel", "ring"]
 const _BITS: Array[String] = ["spring", "bolt", "nut"]
-const _SIZE := {"wheel": 0.52, "cogwheel": 0.42, "ring": 0.46, "spring": 0.34, "bolt": 0.3, "nut": 0.3}
+const _SIZE := {"badge": 0.56, "wheel": 0.52, "cogwheel": 0.42, "ring": 0.46, "spring": 0.34, "bolt": 0.3, "nut": 0.3}
 ## Half of what a part is thick, so it lies on the floor and not in it.
-const _THICK := {"wheel": 0.17, "cogwheel": 0.15, "ring": 0.1, "spring": 0.5, "bolt": 0.45, "nut": 0.2}
+const _THICK := {"badge": 0.17, "wheel": 0.2, "cogwheel": 0.15, "ring": 0.1, "spring": 0.5, "bolt": 0.45, "nut": 0.2}
 const _STEEL := Color(0.62, 0.65, 0.72)
 const _IRON := Color(0.36, 0.35, 0.45)
+const _CHROME := Color(0.86, 0.89, 0.95)
 const _BRASS := Color(0.88, 0.66, 0.26)
 const _COPPER := Color(0.8, 0.45, 0.28)
-## Some of the gears are painted in the colour of the Cog's department.
+const _ICONS: Dictionary = preload("res://scenes/battle/cog_card.gd")._ICONS
+## The dials of the gears are painted in the colour of the Cog's department.
 const _PAINT := {
 	"c": Color(0.62, 0.38, 0.24),
 	"l": Color(0.3, 0.44, 0.78),
@@ -23,12 +26,29 @@ const _PAINT := {
 	"s": Color(0.74, 0.26, 0.46),
 	"p": Color(0.3, 0.68, 0.8),
 }
+## The streets light everything the same from all sides, which leaves metal flat. This one
+## carries its own light: bright from above, dark from below, and a glint that slides over
+## the parts as they tumble.
+const _SHINE := "
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 tint : source_color;
+
+void fragment() {
+	vec3 way = normalize(NORMAL);
+	float up = way.y * 0.5 + 0.5;
+	float glint = pow(max(dot(way, normalize(vec3(-0.45, 0.6, 0.66))), 0.0), 14.0);
+	float band = smoothstep(0.52, 0.6, up) * 0.16;
+	ALBEDO = tint * (mix(0.32, 0.95, up) + band) + vec3(glint * 0.55);
+}
+"
 const _PULL := 30.0
 const _BOUNCE := 0.42
 const _SHRINK := 0.35
 
 static var _meshes: Dictionary = {}
 static var _paints: Dictionary = {}
+static var _shine: Shader
 
 var _flying: Array[Dictionary] = []
 
@@ -42,7 +62,7 @@ func throw(count: int, from: Vector3, ground: float, dept: String, push: float, 
 			continue
 		var node := MeshInstance3D.new()
 		node.mesh = _meshes[part]
-		node.material_override = _paint(part, dept)
+		_dress(node, part, dept)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -123,6 +143,16 @@ func _rest_turn(one: Dictionary) -> Quaternion:
 	return (Quaternion(up, want.normalized()) * turn).normalized()
 
 
+## One gear on its own, for the end of the show.
+static func gear(part: String, dept: String) -> MeshInstance3D:
+	_load_parts()
+	var node := MeshInstance3D.new()
+	node.mesh = _meshes[part]
+	_dress(node, part, dept)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
 static func _load_parts() -> void:
 	if not _meshes.is_empty():
 		return
@@ -132,22 +162,46 @@ static func _load_parts() -> void:
 	root.free()
 
 
-static func _paint(part: String, dept: String) -> StandardMaterial3D:
-	var tint := _STEEL
+## A gear is bare metal with bright rivets and a painted dial.
+static func _dress(node: MeshInstance3D, part: String, dept: String) -> void:
+	var metal := _STEEL
 	var roll := randf()
 	if part == "wheel" or part == "cogwheel":
-		tint = _PAINT.get(dept, _BRASS) if roll < 0.3 else (_BRASS if roll < 0.55 else (_IRON if roll < 0.8 else _STEEL))
+		metal = _BRASS if roll < 0.25 else (_IRON if roll < 0.55 else _STEEL)
 	elif part == "ring":
-		tint = _COPPER if roll < 0.5 else _BRASS
+		metal = _COPPER if roll < 0.5 else _BRASS
+	for surface: int in node.mesh.get_surface_count():
+		var named := node.mesh.surface_get_material(surface)
+		match named.resource_name if named != null else "metal":
+			"dial":
+				node.set_surface_override_material(surface, _paint(_PAINT.get(dept, _BRASS)))
+			"trim":
+				node.set_surface_override_material(surface, _paint(_CHROME))
+			"badge":
+				node.set_surface_override_material(surface, _emblem(dept))
+			_:
+				node.set_surface_override_material(surface, _paint(metal))
+
+
+static func _paint(tint: Color) -> ShaderMaterial:
 	var key := tint.to_html(false)
 	if not _paints.has(key):
+		if _shine == null:
+			_shine = Shader.new()
+			_shine.code = _SHINE
+		var material := ShaderMaterial.new()
+		material.shader = _shine
+		material.set_shader_parameter("tint", tint)
+		_paints[key] = material
+	return _paints[key]
+
+
+static func _emblem(dept: String) -> StandardMaterial3D:
+	var key := "emblem_" + dept
+	if not _paints.has(key):
 		var material := StandardMaterial3D.new()
-		material.albedo_color = tint
-		material.metallic = 0.35
-		material.metallic_specular = 0.8
-		material.roughness = 0.34
-		material.rim_enabled = true
-		material.rim = 0.45
-		material.rim_tint = 0.4
+		material.albedo_texture = _ICONS.get(dept, _ICONS["c"])
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.roughness = 0.5
 		_paints[key] = material
 	return _paints[key]

@@ -6,6 +6,7 @@ extends Node
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
 const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
+const _FINALE := preload("res://scenes/battle/cog_finale.gd")
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
@@ -218,9 +219,6 @@ var _death_player: AudioStreamPlayer
 ## Sounds already read from the disk, so the next one starts on time.
 static var _heard: Dictionary = {}
 var _scraps: _SCRAPS
-var _boom_mats: Array[Material] = []
-var _boom_size := Vector2.ONE
-var _booms: Array[MeshInstance3D] = []
 
 
 func set_lineup(toons: Callable, cogs := Callable()) -> void:
@@ -5009,6 +5007,7 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	var points: Array[Vector3] = []
 	var grounds: Array[float] = []
 	var depts: Array[String] = []
+	var finales: Array[_FINALE] = []
 	for mark in marks:
 		var row: Dictionary = mark
 		if int(row.get("hp", 1)) > 0:
@@ -5023,6 +5022,10 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		points.append(_GROUND.floor_of(body) + Vector3(0.0, tall - 0.2, 0.0))
 		grounds.append(_GROUND.floor_of(body).y)
 		depts.append(str(body.get("dept")))
+		var finale := _FINALE.new()
+		add_child(finale)
+		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body))
+		finales.append(finale)
 	var toons := _lineup_actors()
 	var duck_len := 0.0
 	for ducker in toons:
@@ -5056,6 +5059,7 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
 			_burst_gears(index, points[index], grounds[index], depts[index], elapsed, delta, waits, gate)
+			finales[index].play(elapsed, delta)
 		_duck_line(toons, elapsed, duck_len)
 		if _scraps != null:
 			_scraps.tick(delta)
@@ -5063,7 +5067,8 @@ func _cog_death(marks: Array, still: Callable) -> void:
 	for actor in toons:
 		if actor is ToonActor and is_instance_valid(actor):
 			(actor as ToonActor).end_action("duck")
-	_hide_booms()
+	for finale: _FINALE in finales:
+		finale.queue_free()
 	if _scraps != null:
 		_scraps.clear()
 
@@ -5091,10 +5096,6 @@ func _burst_gears(index: int, origin: Vector3, ground: float, dept: String, elap
 		_scraps.throw(10, origin, ground, dept, 9.0, 13.0, 1.0, 2.8)
 	if elapsed >= 5.4 and _latch(gate, "big:%d" % index):
 		_scraps.throw(30, origin, ground, dept, 13.0, 17.0, 1.15, 2.7)
-	if elapsed >= 5.4 and elapsed < 6.0:
-		_show_boom(index, origin, elapsed - 5.4)
-	elif index < _booms.size() and _booms[index] != null:
-		_booms[index].visible = false
 
 
 func _duck_line(toons: Array, elapsed: float, duck_len: float) -> void:
@@ -5117,92 +5118,6 @@ func _prepare_death() -> void:
 	if _scraps == null:
 		_scraps = _SCRAPS.new()
 		add_child(_scraps)
-	if not _boom_mats.is_empty():
-		return
-	var packed := load(_PROPS + "explosion.glb") as PackedScene
-	if packed == null:
-		return
-	var root := packed.instantiate()
-	for index in 10:
-		var found := root.find_child("boom%d" % index, true, false) as MeshInstance3D
-		if found == null or found.mesh == null:
-			continue
-		if _boom_mats.is_empty():
-			_boom_size = _card_size(found.mesh)
-		var material := _sprite_material(found.get_active_material(0), found.mesh)
-		if material != null:
-			_boom_mats.append(material)
-	root.free()
-
-
-func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
-	if source == null:
-		return null
-	var material := source.duplicate() as BaseMaterial3D
-	if material == null:
-		return source
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# The source card only uses one cell of the sheet. A fresh quad is 0–1,
-	# so without this crop the whole sheet shows, black block and all.
-	if mesh != null:
-		_crop_card(material, mesh)
-	return material
-
-
-func _crop_card(material: BaseMaterial3D, mesh: Mesh) -> void:
-	var arrays: Array = mesh.surface_get_arrays(0)
-	var listed: Variant = arrays[Mesh.ARRAY_TEX_UV]
-	if listed == null or not (listed is PackedVector2Array):
-		return
-	var points: PackedVector2Array = listed
-	if points.is_empty():
-		return
-	var low := points[0]
-	var high := points[0]
-	for uv in points:
-		low.x = minf(low.x, uv.x)
-		low.y = minf(low.y, uv.y)
-		high.x = maxf(high.x, uv.x)
-		high.y = maxf(high.y, uv.y)
-	material.uv1_offset = Vector3(low.x, low.y, 0.0)
-	material.uv1_scale = Vector3(high.x - low.x, high.y - low.y, 1.0)
-
-
-func _card_size(mesh: Mesh) -> Vector2:
-	var size := mesh.get_aabb().size
-	var wide := maxf(size.x, maxf(size.y, size.z))
-	var thin := minf(size.x, minf(size.y, size.z))
-	var mid := size.x + size.y + size.z - wide - thin
-	return Vector2(maxf(wide, 0.05), maxf(mid, 0.05))
-
-
-func _show_boom(index: int, at: Vector3, into: float) -> void:
-	if _boom_mats.is_empty():
-		return
-	while _booms.size() <= index:
-		_booms.append(null)
-	var boom := _booms[index]
-	if boom == null or not is_instance_valid(boom):
-		boom = MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = _boom_size
-		boom.mesh = quad
-		add_child(boom)
-		_booms[index] = boom
-	boom.visible = true
-	boom.global_position = at
-	var span := maxf(_boom_size.x, _boom_size.y)
-	var world := clampf(0.4 * span, 5.0, 8.0)
-	boom.scale = Vector3.ONE * (world / maxf(span, 0.01))
-	boom.material_override = _boom_mats[mini(int(into * 24.0), _boom_mats.size() - 1)]
-
-
-func _hide_booms() -> void:
-	for boom in _booms:
-		if boom != null and is_instance_valid(boom):
-			boom.visible = false
 
 
 func _finish_revives(marks: Array) -> void:

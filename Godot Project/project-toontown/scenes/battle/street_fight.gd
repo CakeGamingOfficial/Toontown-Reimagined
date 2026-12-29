@@ -7,6 +7,9 @@ const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
 const SUIT_SPEED := 4.8
+# A lone Cog farther than this from its place in the line has the camera to itself.
+const _WALKER_NEAR := 2.0
+const _WALKER_FAR := 7.0
 const JOIN_REACH := 20.0
 ## Movie.play runs for anyone who can see the battle. The camera track is
 ## added only when the local toon is pending or active.
@@ -317,6 +320,7 @@ func battle_view() -> Dictionary:
 		cogs.append({
 			"code": String(suit.get("code", "")),
 			"name": String(suit.get("name", "")),
+			"mini_boss": bool(suit.get("boss", false)) and String(suit.get("outfit", "")) != "",
 			"level": int(suit.get("level", 1)),
 			"hp": hp,
 			"max_hp": maxi(int(suit.get("max_hp", hp)), hp),
@@ -1041,7 +1045,8 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_pose_local("", 0.0)
 		if state == "input":
 			_remember(fight, false)
-			_banner.tell(_MINI.notice(fight) if _mine(fight) else "", _MINI.notice_look(fight))
+			# A Cog still walking up has the middle of the screen, health card and all.
+			_banner.tell(_MINI.notice(fight) if _mine(fight) and _lone_walker(fight) == null else "", _MINI.notice_look(fight))
 	if state == "reward":
 		_banner.text = ""
 		# Each floor starts its seq over. The top floor's card is a different battle.
@@ -3832,7 +3837,27 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 						fov = 52.0
 	elif state == "input":
 		fov = 65.0
+		var walker := _lone_walker(fight)
+		if walker != null:
+			# The low shot stays on the Cog, and rises to the usual view as it gets here.
+			var row: Dictionary = (fight["cogs"] as Array)[0]
+			var gap := walker.global_position - _vec(row.get("slot", []))
+			var far := smoothstep(_WALKER_NEAR, _WALKER_FAR, Vector2(gap.x, gap.z).length())
+			pos = pos.lerp(origin - forward * 10.0 + Vector3.UP * 4.0, far)
+			look = look.lerp(walker.global_position + Vector3.UP * _cog_height(int(row.get("id", 0))) * 0.6, far)
 	_place_camera(camera, pos, look, fov, delta)
+
+
+## The only Cog in the battle, while it is still on its way to the line.
+func _lone_walker(fight: Dictionary) -> Node3D:
+	var cogs: Array = fight.get("cogs", [])
+	if cogs.size() != 1 or bool((cogs[0] as Dictionary).get("lured", false)):
+		return null
+	var cog := _cog_node(int((cogs[0] as Dictionary).get("id", 0))) as Node3D
+	if cog == null:
+		return null
+	var gap := cog.global_position - _vec((cogs[0] as Dictionary).get("slot", []))
+	return cog if Vector2(gap.x, gap.z).length() > _WALKER_NEAR else null
 
 
 func _restore_camera() -> void:

@@ -498,6 +498,13 @@ func _relative(panda_x: float, panda_y: float) -> Vector2:
 	return Vector2((panda_x - row[2]) / span_x - 0.5, (panda_y - row[3]) / span_y - 0.5)
 
 
+## The corner button, so the names at the edge of the screen keep off it.
+func screen_rect() -> Rect2:
+	if _open_button == null or not is_visible_in_tree():
+		return Rect2()
+	return _open_button.get_global_rect()
+
+
 func _layout() -> void:
 	if not _ready or _panel == null:
 		return

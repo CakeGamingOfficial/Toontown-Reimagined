@@ -32,6 +32,9 @@ const _BUILDING_REACH := 1600.0
 ## Forty units, the same as a building.
 const _COG_REACH := 1600.0
 const _TEXT_PX := 18
+## Half of the room a card takes, as a part of how tall the window is.
+const _REACH := Vector2(0.09, 0.035)
+const _COG_CARD := Vector2(0.13, 0.055)
 ## _TEXT_PX and the other pixel sizes were picked on a window 974 pixels tall.
 ## The cells already sit in aspect units, so the cards, arrows, and margin
 ## chat balloons grow and shrink with the window height to match them.
@@ -116,14 +119,16 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 	if wish.size() > _CELLS.size():
 		wish.resize(_CELLS.size())
 	var centers := _cell_centers(view.size)
-	var used := _covered(centers, host, view.size.y)
+	# A Cog's card is wider and taller than the rest, so it needs more room.
+	var blocked := _covered(centers, host, view.size.y, _REACH)
+	var cog_blocked := _covered(centers, host, view.size.y, _COG_CARD)
 	var shown := {}
 	for item in wish:
 		var key := String(item["key"])
+		var used := (cog_blocked if bool(item["cog"]) else blocked).merged(shown)
 		var cell := _claim_cell(key, item["screen"], centers, used)
 		if cell < 0:
 			continue
-		used[cell] = true
 		shown[cell] = true
 		_show_widget(cell, item, centers[cell])
 	for index in _widgets.size():
@@ -377,10 +382,14 @@ func _cell_centers(view: Vector2) -> Array[Vector2]:
 
 
 ## The cells with a card, a button or the chat box over them. A name goes somewhere else.
-func _covered(centers: Array[Vector2], host: Node, tall: float) -> Dictionary:
+func _covered(centers: Array[Vector2], host: Node, tall: float, half: Vector2) -> Dictionary:
 	var used := {}
 	var areas: Dictionary = _MOVER.rects(_layer.get_parent(), host)
-	var reach := Vector2(tall * 0.09, tall * 0.035)
+	# The street map button follows the book, so it is not a piece of its own there.
+	var map := _layer.get_parent().get_node_or_null("QuestMap")
+	if map != null:
+		areas["map"] = map.call("screen_rect")
+	var reach := half * tall
 	for index: int in centers.size():
 		var tag := Rect2(centers[index] - reach, reach * 2.0)
 		for id: String in areas:

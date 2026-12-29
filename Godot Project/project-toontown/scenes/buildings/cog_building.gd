@@ -5,6 +5,8 @@ extends Node
 ## uses the inventory button. The doors then close and the ride plays each floor.
 
 const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
+## How far in the back wall of a boss's own lift starts.
+const _BACK_AT := 5.6
 const _LOBBY := preload("res://assets/buildings/cog/suit_interior.glb")
 const _HALL := preload("res://assets/buildings/cog/cubicle_room.glb")
 const _OFFICE := preload("res://assets/buildings/cog/boss_suit_office.glb")
@@ -305,6 +307,14 @@ func _mine() -> Dictionary:
 	return run
 
 
+## The mini-boss whose building this toon is in, or nothing.
+func boss_upstairs() -> String:
+	if not _inside:
+		return ""
+	var place := _PLACES.of(String(_mine().get("place", "")))
+	return String((place["boss"] as Dictionary)["name"]) if not place.is_empty() else ""
+
+
 ## For the stream HUD: which floor this toon is on. Empty on the street.
 func ride_view() -> Dictionary:
 	if not _inside:
@@ -577,6 +587,7 @@ func _show(run: Dictionary, delta: float) -> void:
 			_once("reserves-close", _CLOSE_SFX)
 	_slide(_car, closed)
 	_slide(_out, out_closed)
+	_clear_backs()
 	_out_shut = out_closed
 	_car_shut = closed
 	if buildings != null:
@@ -1315,8 +1326,10 @@ func _ensure_room(run: Dictionary) -> void:
 		_solid_room(_room)
 	# The floor model marks elevator-in and elevator-out. The cars hang on those.
 	# A mini-boss's waiting room has its front door there instead.
-	_car = _park_car("In", _find(_room, "elevator-in")) if kind != "lobby" or String(run.get("place", "")) == "" else null
-	_out = _park_car("Out", _find(_room, "elevator-out"))
+	var place := String(run.get("place", ""))
+	var lift := load(String(_PLACES.of(place)["lift"])) as PackedScene if place != "" else _ELEVATOR
+	_car = _park_car("In", _find(_room, "elevator-in"), lift) if kind != "lobby" or place == "" else null
+	_out = _park_car("Out", _find(_room, "elevator-out"), lift)
 	for car: Node3D in [_car, _out]:
 		if car == null or mix == "":
 			continue
@@ -1568,6 +1581,7 @@ func _park_car(car_name: String, anchor: Node3D, model: PackedScene = _ELEVATOR)
 	# elevator-in is panda Z-up. The import spins the car onto Godot Y, which
 	# lays it on its side in that marker. Clearing the spin stands it up.
 	_drop_spin(car)
+	car.set_meta("back", car.find_child("Back", true, false))
 	preload("res://scenes/streets/street_buildings.gd").frame_solid(car)
 	_car_floor(car)
 	_car_walls(car)
@@ -2562,6 +2576,16 @@ func _slide(car: Node3D, closed: float) -> void:
 	if right != null:
 		right.position.x = -slide
 	_block_doors(car, closed)
+
+
+## The camera rides behind the Toons, past the back of the car. A boss's own lift has a
+## solid back with things on it, so that is out of the way while the camera is behind it.
+func _clear_backs() -> void:
+	var camera := get_viewport().get_camera_3d()
+	for car: Node3D in [_car, _out]:
+		var back := car.get_meta("back", null) as Node3D if car != null else null
+		if back != null:
+			back.visible = camera == null or car.to_local(camera.global_position).y < _BACK_AT
 
 
 func _drop_spin(root: Node3D) -> void:
