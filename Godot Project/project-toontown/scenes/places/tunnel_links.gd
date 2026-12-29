@@ -244,6 +244,25 @@ static func zone_for_scene(path: String) -> int:
 	return 0
 
 
+## Places that were started ahead of time and not picked up yet.
+static var _asked: Dictionary[String, bool] = {}
+
+
+## Lets go of places that were started ahead of time for a tunnel nobody took.
+## Without this, each of them would stay in memory for the rest of the session.
+static func drop_unused(going_to: String) -> void:
+	for path: String in _asked.keys():
+		if path == going_to:
+			_asked.erase(path)
+			continue
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(path)
+		_asked.erase(path)
+
+
 ## Start the destination while the tunnel movie is still playing, so the iris
 ## is the only black frame. A scene that is already in the cache is skipped.
 static func request_scene(path: String) -> void:
@@ -252,17 +271,22 @@ static func request_scene(path: String) -> void:
 	var status := ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
 		return
-	ResourceLoader.load_threaded_request(path)
+	if ResourceLoader.load_threaded_request(path) == OK:
+		_asked[path] = true
 
 
 static func take_scene(path: String) -> PackedScene:
 	if path.is_empty():
 		return null
+	# A finished background load comes first, since Godot keeps hold of one that
+	# is never picked up.
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+		var place := ResourceLoader.load_threaded_get(path) as PackedScene
+		drop_unused(path)
+		return place
 	if ResourceLoader.has_cached(path):
 		return load(path) as PackedScene
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
-		return null
-	return ResourceLoader.load_threaded_get(path) as PackedScene
+	return null
 
 
 static func code_for_zone(zone_id: int) -> String:
