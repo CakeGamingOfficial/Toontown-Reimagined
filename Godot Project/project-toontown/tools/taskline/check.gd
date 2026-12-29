@@ -673,8 +673,8 @@ func _count() -> void:
 	_same("one gag track", _run({"parts": [{"kind": "win", "single": true}]}, [{"kind": "win", "used": [4, 5]}, {"kind": "win", "used": [4]}]), [0, 1])
 	_same("with a Protobot", _run({"parts": [{"kind": "win", "depts": 2, "with": "p"}]}, [{"kind": "win", "depts": 2, "from": ["s", "m"]}, {"kind": "win", "depts": 1, "from": ["p"]}, {"kind": "win", "depts": 2, "from": ["p", "m"]}]), [0, 0, 1])
 	_same("tall buildings", _run({"parts": [{"kind": "building", "floors": 2}]}, [{"kind": "building", "floors": 1}, {"kind": "building", "floors": 2}]), [0, 1])
-	_same("shares", _shares(5300), [4.5, 4.5, 4.5, 66.5, 20.0])
-	_same("shares on Elm Street", _shares(5100), [0.0, 18.0, 9.0, 53.0, 20.0])
+	_same("shares", _shares(5300), [5.0, 5.0, 5.0, 80.0, 5.0])
+	_same("shares on Elm Street", _shares(5100), [10.0, 10.0, 20.0, 20.0, 40.0])
 	_same("shares on Silly Street", _odds.share(2100, "p"), 5.0)
 	_same("street", _run({"parts": [one.merged({"zone": 2200, "goal": 2}, true)]}, [sell, cash]), [0, 1])
 	_same("playground", _run({"parts": [one.merged({"zone": 2000, "goal": 2}, true)]}, [sell, cash]), [1, 2])
@@ -709,17 +709,9 @@ func _shares(zone: int) -> Array[float]:
 		found.append(snappedf(_odds.share(zone, dept), 0.1))
 	var suits: GDScript = load("res://scenes/streets/street_suits.gd")
 	var slug := String(suits.ZONE_SLUG[zone])
-	var catalog: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/cogs/catalog.json")) as Dictionary)["cogs"]
-	var tracks: Array = (JSON.parse_string(FileAccess.get_file_as_string(String(suits.STREETS[slug]))) as Dictionary)["tracks"]
 	var got := {"c": 0, "l": 0, "m": 0, "s": 0, "p": 0}
 	for turn in 20000:
-		var roll := randi() % 100
-		var at := 0
-		while roll >= int(tracks[at]):
-			roll -= int(tracks[at])
-			at += 1
-		var cog: Dictionary = suits.roll_proto({"dept": ["c", "l", "m", "s"][at], "type": 2, "level": 3}, slug, catalog)
-		got[String(cog["dept"])] += 1
+		got[["c", "l", "m", "s", "p"][suits.pick_dept(suits.SHARES[slug])]] += 1
 	for index in 5:
 		var real: float = got[["c", "l", "m", "s", "p"][index]] / 200.0
 		if absf(real - found[index]) > 1.5:

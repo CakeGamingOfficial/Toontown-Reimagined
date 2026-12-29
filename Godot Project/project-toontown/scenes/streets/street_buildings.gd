@@ -271,7 +271,8 @@ static func plan_one(blocks: Array, tracks: Array, levels: Array, used: Dictiona
 		return {}
 	var chosen: Dictionary = open[randi() % open.size()]
 	var weights := _height_table(levels)
-	var track := _DEPTS[_weighted_index(tracks)]
+	var row := StreetSuits.pick_dept(tracks)
+	var track := _DEPTS[row] if row < _DEPTS.size() else "p"
 	var height := _weighted_index(weights)
 	var level := _level_for(levels, height)
 	var difficulty := level - 1

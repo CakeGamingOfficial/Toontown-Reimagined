@@ -161,35 +161,6 @@ const _COG_AT := {
 	19200: [0.335, -0.35],
 	19300: [0.335, -0.35],
 }
-# SuitPlannerBase.SuitHoodInfo track tuple: Bossbot, Lawbot, Cashbot, Sellbot.
-const _SUIT := {
-	1100: [90, 10, 0, 0],
-	1200: [0, 0, 90, 10],
-	1300: [40, 40, 10, 10],
-	1400: [25, 25, 25, 25],
-	2100: [25, 25, 25, 25],
-	2200: [10, 70, 10, 10],
-	2300: [10, 10, 40, 40],
-	3100: [90, 10, 0, 0],
-	3200: [10, 20, 30, 40],
-	3300: [5, 85, 5, 5],
-	4100: [0, 0, 50, 50],
-	4200: [0, 0, 90, 10],
-	4300: [50, 50, 0, 0],
-	5100: [0, 20, 10, 70],
-	5200: [10, 70, 0, 20],
-	5300: [5, 5, 5, 85],
-	9100: [25, 25, 25, 25],
-	9200: [5, 5, 85, 5],
-	7100: [25, 25, 25, 25],
-	7200: [25, 25, 25, 25],
-	7300: [25, 25, 25, 25],
-	9300: [25, 25, 25, 25],
-	19100: [40, 20, 20, 20],
-	19200: [20, 20, 20, 40],
-	19300: [50, 20, 15, 15],
-}
-
 var _tasks: ToonTasks
 var _zone := 0
 var _span := PackedFloat32Array()
@@ -268,7 +239,7 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	_name_plate.add_child(_name_label)
 	_name_plate.visible = _name_label.text != ""
 	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES, _PROTO]
-	var rates := _with_protos(_ints(_SUIT, zone), zone)
+	var rates := _rates(zone)
 	for index in icons.size():
 		var icon := TextureRect.new()
 		icon.texture = icons[index]
@@ -539,28 +510,22 @@ func _layout() -> void:
 		index += 1
 
 
-## The four departments share what the Protobots leave, and the card adds up
-## to 100.
-func _with_protos(rates: Array[int], zone: int) -> Array[int]:
-	var share := int(StreetSuits.PROTO_SHARE.get(StreetSuits.ZONE_SLUG.get(zone, ""), 0))
-	var tracks: Array = []
-	tracks.assign(rates)
-	var after := StreetSuits.after_protos(tracks, String(StreetSuits.ZONE_SLUG.get(zone, "")))
+## The street's shares in whole numbers that still add up to 100. Empty when it has none.
+func _rates(zone: int) -> Array[int]:
+	var shares: Array = StreetSuits.SHARES.get(StreetSuits.ZONE_SLUG.get(zone, ""), [])
 	var shown: Array[int] = []
-	var left := 100 - share
 	var total := 0
-	for part in after:
+	for part: Variant in shares:
 		shown.append(int(part))
 		total += shown[-1]
 	# Hand the rounded-off points to whoever lost the most.
-	while rates.size() > 0 and total < left:
+	while not shown.is_empty() and total < 100:
 		var best := 0
-		for index in rates.size():
-			if after[index] - shown[index] > after[best] - shown[best]:
+		for index in shown.size():
+			if float(shares[index]) - shown[index] > float(shares[best]) - shown[best]:
 				best = index
 		shown[best] += 1
 		total += 1
-	shown.append(share)
 	return shown
 
 
@@ -885,12 +850,3 @@ func _floats(table: Dictionary, zone: int) -> PackedFloat32Array:
 		for item in found:
 			packed.append(float(item))
 	return packed
-
-
-func _ints(table: Dictionary, zone: int) -> Array[int]:
-	var found: Variant = table.get(zone, null)
-	var rates: Array[int] = []
-	if found is Array:
-		for item in found:
-			rates.append(int(item))
-	return rates

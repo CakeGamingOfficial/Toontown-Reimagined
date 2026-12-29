@@ -7,8 +7,8 @@ extends RefCounted
 
 const _SUITS := preload("res://scenes/streets/street_suits.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
-## A street's list of shares is Bossbot, Lawbot, Cashbot, Sellbot.
-const _ORDER: Array[String] = ["c", "l", "m", "s"]
+## A street's list of shares is Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
+const _ORDER: Array[String] = ["c", "l", "m", "s", "p"]
 
 static var _streets: Dictionary = {}
 static var _cogs: Dictionary = {}
@@ -33,12 +33,9 @@ static func share(zone: int, dept: String) -> float:
 	var row := _row(zone)
 	if row.is_empty():
 		return 0.0
-	var slug := String(_SUITS.ZONE_SLUG[zone])
-	if dept == "p":
-		return float(_SUITS.PROTO_SHARE.get(slug, 0))
 	var at := _ORDER.find(dept)
-	var shares: Array[float] = _SUITS.dept_shares(slug)
-	return shares[at] if at >= 0 and at < shares.size() else 0.0
+	var shares: Array = row["tracks"]
+	return float(shares[at]) if at >= 0 and at < shares.size() else 0.0
 
 
 static func levels(zone: int) -> Array[int]:
@@ -123,7 +120,7 @@ static func _row(zone: int) -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if parsed is Dictionary:
 			found = {
-				"tracks": (parsed as Dictionary).get("tracks", []),
+				"tracks": _SUITS.shares_of(String(_SUITS.ZONE_SLUG[zone]), (parsed as Dictionary).get("tracks", [])),
 				"levels": (parsed as Dictionary).get("levels", []),
 				"max_type": int((parsed as Dictionary).get("max_type", 6)),
 			}

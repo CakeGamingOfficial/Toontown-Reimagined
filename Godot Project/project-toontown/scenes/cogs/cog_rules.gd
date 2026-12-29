@@ -162,7 +162,7 @@ static func places(streets: Dictionary, hood: Dictionary) -> Array:
 		var record := {
 			"zone": zone,
 			"name": String(slug).replace("_", " "),
-			"tracks": data.get("tracks", [25, 25, 25, 25]),
+			"tracks": StreetSuits.shares_of(String(slug), data.get("tracks", [25, 25, 25, 25])),
 			"levels": data.get("levels", []),
 			"min": span.x,
 			"max": span.y,
