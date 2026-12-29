@@ -386,7 +386,8 @@ func _place_hop() -> void:
 	if _exit == null:
 		return
 	var view := get_viewport().get_visible_rect().size
-	ToonGui.place(_exit, view, 0.0, 0.8, _HOP_W, _HOP_H)
+	# Beside the countdown, which hangs over the middle of the kart.
+	ToonGui.place(_exit, view, 0.6, 0.8, _HOP_W, _HOP_H)
 	var caption := _exit.get_child(0) as Label
 	if caption == null:
 		return

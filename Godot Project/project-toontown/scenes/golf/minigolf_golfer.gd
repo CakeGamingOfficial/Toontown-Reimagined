@@ -1,24 +1,37 @@
 extends Node3D
 
-## The toon at the ball. They stand beside it, side-on to the shot, with both
-## hands on the putter. The putter draws back while the power bar fills, swings
-## through when the ball is hit, and the toon cheers or sulks after the hole.
+## The toon at the ball. DistributedGolfHole stands them two steps to the left
+## of the shot, facing the ball, with the putter in the left hand. They shuffle
+## round while they aim, swing, watch the ball roll, and then cheer or sulk.
 
 const _PUTTER := "res://assets/minigolf/putter.glb"
-## The putter model is this long from the grip to the head.
-const _SHAFT := 2.06
-const _REACH := 1.75
-const _GRIP := "sprinkle-dust"
-const _GRIP_AT := 0.8
-const _CHEER := "happy"
+## The putter is this long from the grip to the head. adjustClub stretches it.
+const _SHAFT := 2.058
+const _STAND_OFF := 2.0
+const _BEHIND_BALL := 0.35
+const _GRIP := 0.25
+const _AIMING := "loop-putt"
+const _TURN_LEFT := "rotateL-putt"
+const _TURN_RIGHT := "rotateR-putt"
+const _SWING := "swing-putt"
+const _LOOK := "look-putt"
+const _LOOKING := "lookloop-putt"
+const _CHEER := "good-putt"
 const _SULK := "bad-putt"
-const _DRAW := 1.0
-const _THROUGH := 0.75
+const _SULKING := "badloop-putt"
+const _SWING_TIME := 23.0 / 24.0
+const _SULK_TIME := 32.0 / 24.0
 
 var _toon: ToonActor
 var _putter: Node3D
-var _pull := 0.0
-var _mood := ""
+var _clip := ""
+var _age := 0.0
+var _spot := Vector3.ZERO
+var _facing := Vector3.FORWARD
+var _head := Vector3.ZERO
+## Where the putter sits in the right hand once the swing is over.
+var _carried := Transform3D.IDENTITY
+var _carrying := false
 
 
 func dress(style: ToonStyle) -> void:
@@ -27,6 +40,8 @@ func dress(style: ToonStyle) -> void:
 	add_child(_toon)
 	_toon.show_style(style)
 	_toon.set_look_enabled(false)
+	for clip: String in [_AIMING, _TURN_LEFT, _TURN_RIGHT, _SWING, _LOOK, _LOOKING, _CHEER, _SULK, _SULKING]:
+		_toon.ensure_clip(clip)
 	var packed := load(_PUTTER) as PackedScene
 	if packed != null:
 		_putter = Node3D.new()
@@ -35,87 +50,129 @@ func dress(style: ToonStyle) -> void:
 		_putter.add_child(packed.instantiate())
 
 
-## ball is where the shot starts. ground is the floor under the toon's feet.
-func address(ball: Vector3, ground: float, aim: float, pull: float) -> void:
-	_calm()
-	_pull = pull
-	_hold(ball, ground, aim, -pull * _DRAW)
-
-
-## The swing passes the ball in a tenth of a second, then the club settles.
-func follow_through(ball: Vector3, ground: float, aim: float, age: float) -> void:
-	_calm()
-	var back := -maxf(_pull, 0.35) * _DRAW
-	var turn := 0.0
-	if age < 0.16:
-		turn = lerpf(back, _THROUGH, age / 0.16)
-	elif age < 0.8:
-		turn = _THROUGH
-	else:
-		turn = lerpf(_THROUGH, 0.0, clampf((age - 0.8) / 0.5, 0.0, 1.0))
-	_hold(ball, ground, aim, turn)
-
-
-func react(cheer: bool, age: float) -> void:
-	if _toon == null:
-		return
-	var clip := _CHEER if cheer else _SULK
-	if _mood != clip:
-		_calm()
-		_toon.end_action(_GRIP)
-		_mood = clip
-	if _putter != null:
-		_putter.visible = false
-	_toon.pose_action(clip, minf(age, _toon.action_length(clip)))
-
-
-func _calm() -> void:
-	if _mood == "" or _toon == null:
-		return
-	_toon.end_action(_mood)
-	_mood = ""
-
-
-func _hold(ball: Vector3, ground: float, aim: float, turn: float) -> void:
+## ball is the middle of the ball. turning is -1, 0, or 1 for the way they are
+## shuffling, where 1 is the right arrow.
+func address(ball: Vector3, course: MiniGolfRules.ROLL, aim: float, turning: int, delta: float) -> void:
 	if _toon == null:
 		return
 	var forward := Vector3(cos(aim), 0.0, sin(aim))
-	var facing := Vector3(-sin(aim), 0.0, cos(aim))
-	var spot := ball - facing * _REACH
-	spot.y = ground
-	_toon.global_position = spot
-	_stand(rad_to_deg(atan2(-facing.x, -facing.z)) + turn * 14.0)
-	_toon.pose_action(_GRIP, _GRIP_AT)
-	if _putter == null:
+	_facing = forward.cross(Vector3.UP)
+	_spot = ball - _facing * _STAND_OFF
+	var low := ball.y - MiniGolfRules.BALL_RADIUS
+	_spot.y = maxf(course.ground(_spot + Vector3.UP * 5.0), low)
+	if _spot.y > ball.y + 4.9:
+		_spot.y = low
+	_head = ball - forward * _BEHIND_BALL
+	_carrying = false
+	var clip := _AIMING
+	if turning > 0:
+		clip = _TURN_LEFT
+	elif turning < 0:
+		clip = _TURN_RIGHT
+	_age = _age + delta if clip == _clip else 0.0
+	_place(_facing)
+	_loop(clip, _age)
+	_hold_left()
+
+
+## The whole shot, from the moment the swing starts. shot is empty until the
+## district has worked out where the ball goes.
+func swing(age: float, ball: Vector3, shot: Dictionary) -> void:
+	if _toon == null:
 		return
-	_putter.visible = true
-	var grip := _hands(spot, facing)
-	var head := ball - forward * (MiniGolfRules.BALL_RADIUS + 0.1)
-	head.y = ball.y - MiniGolfRules.BALL_RADIUS + 0.12
-	var shaft := head - grip
-	var length := shaft.length()
-	if length < 0.1:
+	if age < _SWING_TIME or shot.is_empty():
+		_place(_facing)
+		_pose(_SWING, minf(age, _SWING_TIME))
+		_hold_left()
 		return
-	shaft = shaft.rotated(facing, turn) / length
-	var up := -shaft
-	var blade := (forward - up * forward.dot(up))
-	if blade.length_squared() < 0.0001:
+	# headsUp points their left side at the ball, which is how look-putt watches.
+	var way := ball - _spot
+	way.y = 0.0
+	if not _carrying:
+		_pick_up()
+	if way.length() > 0.1:
+		_place(way.normalized().cross(Vector3.UP))
+	_watch(age - _SWING_TIME, shot)
+	_carry()
+
+
+## ActorIntervals from enterPlayback, laid end to end.
+func _watch(age: float, shot: Dictionary) -> void:
+	var look := _toon.action_length(_LOOK)
+	var sunk := bool(shot.get("in", false))
+	var touched := float(shot.get("dropped" if sunk else "touched", 0.0))
+	if not sunk and touched <= 0.0:
+		if age < look:
+			_pose(_LOOK, age)
+		else:
+			_loop(_LOOKING, age - look)
 		return
-	blade = blade.normalized()
-	var size := length / _SHAFT
-	_putter.global_transform = Transform3D(Basis(blade.cross(up), blade, up).scaled(Vector3.ONE * size), grip)
+	var news := touched + MiniGolfRules.ROLL.CONTACT - _SWING_TIME
+	if news <= 0.0:
+		news = 0.0
+	else:
+		news = maxf(news, look)
+	if age < news:
+		if age < look:
+			_pose(_LOOK, age)
+		else:
+			_loop(_LOOKING, age - look)
+	elif sunk:
+		_loop(_CHEER, age - news)
+	elif age < news + _SULK_TIME:
+		_pose(_SULK, age - news)
+	else:
+		_loop(_SULKING, age - news - _SULK_TIME)
+
+
+func _loop(clip: String, age: float) -> void:
+	var length := _toon.action_length(clip)
+	_pose(clip, fposmod(age, length) if length > 0.0 else 0.0)
+
+
+func _pose(clip: String, age: float) -> void:
+	if _clip != clip:
+		if _clip != "":
+			_toon.end_action(_clip)
+		_clip = clip
+	_toon.pose_action(clip, age)
 
 
 ## A toon's body is modelled lying Z-up. This stands it on its feet.
-func _stand(heading: float) -> void:
+func _place(facing: Vector3) -> void:
+	_toon.global_position = _spot
 	var size := _toon.transform.basis.get_scale().x
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	_toon.transform.basis = upright.rotated(Vector3.UP, deg_to_rad(heading)).scaled(Vector3.ONE * size)
+	_toon.transform.basis = upright.rotated(Vector3.UP, atan2(-facing.x, -facing.z)).scaled(Vector3.ONE * size)
 
 
-func _hands(spot: Vector3, facing: Vector3) -> Vector3:
-	var right := _toon._find(_toon, "joint_Rhold")
-	var left := _toon._find(_toon, "joint_Lhold")
-	if right != null and left != null:
-		return (right.global_position + left.global_position) * 0.5
-	return spot + facing * 0.75 + Vector3.UP * 1.3
+func _hand(right: bool) -> Node3D:
+	return _toon.find_child("def_joint_right_hold" if right else "def_joint_left_hold", true, false) as Node3D
+
+
+## attachClub and adjustClub. The grip is in the left hand and the shaft is
+## stretched until the head sits right behind the ball.
+func _hold_left() -> void:
+	var hand := _hand(false)
+	if hand == null or _putter == null:
+		return
+	var grip := hand.global_position - hand.global_basis.x.normalized() * _GRIP
+	var way := _head - grip
+	if way.length() < 0.1:
+		return
+	var turned := Basis.looking_at(way, Vector3.UP) * Basis(Vector3.FORWARD, PI * 0.25)
+	_putter.global_transform = Transform3D(turned * Basis.from_scale(Vector3(1.0, 1.0, way.length() / _SHAFT)), grip)
+
+
+func _pick_up() -> void:
+	var hand := _hand(true)
+	if hand == null or _putter == null:
+		return
+	_carrying = true
+	_carried = hand.global_transform.affine_inverse() * _putter.global_transform
+
+
+func _carry() -> void:
+	var hand := _hand(true)
+	if _carrying and hand != null:
+		_putter.global_transform = hand.global_transform * _carried

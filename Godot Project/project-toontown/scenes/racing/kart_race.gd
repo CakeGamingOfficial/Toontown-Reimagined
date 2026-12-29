@@ -12,6 +12,7 @@ const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _HUD := preload("res://scenes/racing/race_hud.gd")
 const _RESULTS := preload("res://scenes/racing/race_results.gd")
 const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
 const _SCENERY := preload("res://scenes/racing/race_scenery.gd")
@@ -25,21 +26,10 @@ const _SOLIDS := "res://assets/racing/tracks/surfaces.json"
 const _AUDIO := "res://assets/racing/audio/"
 const _QBOX := "res://assets/racing/props/qbox.glb"
 const _ARROW := "res://assets/racing/maps/boost_arrow.png"
-const _GAUGE := preload("res://assets/gui/racing/speedometer_gauge.png")
-const _NEEDLE := preload("res://assets/gui/racing/speedometer_spin.png")
-const _FACE := preload("res://assets/gui/racing/speedometer_face.png")
-const _TICS := preload("res://assets/gui/racing/speedometer_tics.png")
-const _RING := preload("res://assets/gui/racing/speedometer_ring.png")
-const _GAG_PANEL := preload("res://assets/gui/racing/gag_panel.png")
-const _MAP_SPOT := preload("res://assets/gui/racing/racing_mapspot.png")
-const _PANEL := preload("res://assets/gui/racing/racing_panel_fg.png")
 const _GAG_BANANA := preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png")
 const _GAG_BOOST := preload("res://assets/gui/racing/boost_arrow.png")
 const _GAG_ANVIL := preload("res://assets/gui/tutorial/gags/inventory_anvil.png")
 const _GAG_PIE := preload("res://assets/gui/tutorial/gags/inventory_creampie.png")
-const _LEAVE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
-const _LEAVE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
-const _LEAVE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
 const _YELLOW := Color(0.95, 0.95, 0, 1)
 const _BLOTS: Array[Color] = [
 	Color(0.95, 0.25, 0.2),
@@ -47,36 +37,25 @@ const _BLOTS: Array[Color] = [
 	Color(0.2, 0.75, 0.35),
 	Color(0.95, 0.8, 0.2),
 ]
-const _NEEDLE_REST := -75.0
 const _SCENE := "res://scenes/racing/kart_race.tscn"
 const _SPEEDWAY := "res://scenes/playgrounds/goofy_speedway.tscn"
-const _MAX_SPEED := 600.0
-const _ENGINE := 50.0
-const _BRAKE := 110.0
-const _REVERSE := 28.0
-## Rolling up or down a hill.
-const _GRAVITY := 32.0
-## The original lifter's gravity, 32.174 * 3, for a kart that has left the road.
-const _FALL := 96.5
+const _HANDLING := preload("res://scenes/racing/kart_handling.gd")
 ## A kart that is driving but going nowhere for this long is put back on the road.
 const _STUCK_TIME := 3.0
 ## hitBanana turns the kart around twice in a second. It keeps its heading.
 const _SPIN_TIME := 1.0
-## surfaceModifiers' wind resistance. Tall grass holds a kart back and ice hardly does.
-const _DRAG: Dictionary[String, float] = {"asphalt": 0.2, "gravel": 0.2, "dirt": 0.3, "grass": 0.4, "ice": 0.01}
-## iceAccelFactor. The wheels slip on ice, and the kart slides on instead of turning.
-const _ICE_ENGINE := 0.4
-const _ICE_GRIP := 0.3
 ## The road is solid on this layer too, so looking down finds only the road.
 const _ROAD_LAYER := 1 << 19
 const _VIEW := 52.0
 const _TURBO_VIEW := 74.0
+const _ARM := 33.0
+const _ARM_TURBO := 25.0
+const _ARM_SWING := 7.0
+const _ARM_RISE := 9.0
 ## getCountdownColor, from Go! up to three.
 const _COUNT_COLORS: Array[Color] = [Color(0.0, 1.0, 0.0), Color(1.0, 1.0, 0.0), Color(1.0, 0.5, 0.0), Color(1.0, 0.0, 0.0)]
 ## How close to the line two racers must be for a photo finish, by kind of track.
 const _PHOTO: Array[Vector2] = [Vector2(0.01, 0.015), Vector2(0.003, 0.004), Vector2(0.002, 0.003)]
-const _YAW_SLOW := 140.0
-const _YAW_FAST := 100.0
 const _RACE_BUS := "RaceTempo"
 
 static var track_id := 0
@@ -91,12 +70,11 @@ static var leg := 0
 var _points: PackedVector3Array = PackedVector3Array()
 var _kart: CharacterBody3D
 var _camera: Camera3D
-var _speed := 0.0
-var _slide := 0.0
-## How fast the road itself has been rising under the kart.
-var _climb := 0.0
-var _steer := 0.0
-var _yaw := 0.0
+var _view_yaw := 0.0
+var _view_height := 0.0
+var _view_back := _ARM
+var _view_climb := 0.0
+var _handling := _HANDLING.new()
 var _turbo := 0.0
 var _spin := 0.0
 var _windshield: _WINDSHIELD
@@ -117,10 +95,8 @@ var _surface := "gravel"
 var _slope := Vector3.UP
 var _gap := 0.0
 var _faces: _FACES
-var _heads: Dictionary[int, Control] = {}
+var _heads: Dictionary[int, Texture2D] = {}
 var _photo := false
-var _hud_count: Label
-var _hud_photo: Label
 var _reel: AudioStreamPlayer
 var _grid: Array[int] = []
 var _gag := 0
@@ -135,24 +111,9 @@ var _good: Array[Vector3] = []
 var _good_wait := 0.0
 var _stuck := 0.0
 var _stuck_index := 0
-var _hud_root: Control
-var _hud_lap: Label
-var _hud_note: Label
-var _hud_wrong: Label
-var _hud_place: Label
-var _hud_suffix: Label
-var _hud_speed: Label
-var _needle: TextureRect
-var _gag_icon: TextureRect
-var _map_line: Line2D
-var _map_spot: TextureRect
-var _lap_mins: Array[Label] = []
-var _lap_secs: Array[Label] = []
-var _lap_fracs: Array[Label] = []
+var _hud: _HUD
 var _split := 0.0
-var _note_left := 0.0
 var _wrong := false
-var _wrong_blink := 0.0
 var _music: AudioStreamPlayer
 var _music_shift: AudioEffectPitchShift
 var _driver: ToonActor
@@ -206,22 +167,11 @@ func _ready() -> void:
 	_started = true
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _driver != null:
 		_driver.pose_synced_loop("sit")
-	if _note_left > 0.0:
-		_note_left -= delta
-		if _note_left <= 0.0 and _hud_count != null and not _finished:
-			_hud_count.text = ""
 	if _scenery != null:
 		_scenery.follow(_camera)
-	if _hud_wrong == null:
-		return
-	if not _wrong:
-		_hud_wrong.modulate.a = 0.0
-		return
-	_wrong_blink += delta
-	_hud_wrong.modulate.a = 1.0 if fmod(_wrong_blink, 0.5) < 0.25 else 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -253,7 +203,7 @@ func _physics_process(delta: float) -> void:
 		_end(false, "You took too long to finish the race.  Your tickets have not been refunded.  Keep trying!")
 		return
 	_drive(delta)
-	_motion.tick(delta, _speed if _spin <= 0.0 else 0.0, _steer, _gap < 2.5, _slope, _gap, _surface)
+	_motion.tick(delta, _handling.speed if _spin <= 0.0 else 0.0, _handling.steer, _gap < 2.5, _slope, _gap, _surface)
 	_watch_lap()
 	_send_pose(delta)
 	_paint_hud()
@@ -264,118 +214,35 @@ func _physics_process(delta: float) -> void:
 func _drive(delta: float) -> void:
 	if _spin > 0.0:
 		_spin = maxf(_spin - delta, 0.0)
-		_speed = 0.0
-		_slide = 0.0
 		_motion.spun = _spun(_spin)
-		_kart.velocity = Vector3.ZERO
-		_kart.move_and_slide()
-		_aim_camera(delta)
+		_hold_still(delta)
 		return
 	if _flat >= 0.0:
 		_tick_flat(delta)
 		if _flat >= 0.92:
-			_speed = 0.0
-			_slide = 0.0
-			_kart.velocity = Vector3.ZERO
-			_kart.move_and_slide()
-			_aim_camera(delta)
+			_hold_still(delta)
 			return
 	var throttle := 0.0
-	var steer_input := 0.0
-	if Keybinds.held("forward") or Input.is_physical_key_pressed(KEY_UP):
+	if Keybinds.held("forward") or _arrow(KEY_UP):
 		throttle = 1.0
-	elif Keybinds.held("back") or Input.is_physical_key_pressed(KEY_DOWN):
+	elif Keybinds.held("back") or _arrow(KEY_DOWN):
 		throttle = -1.0
-	if Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
-		steer_input = 1.0
-	elif Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
-		steer_input = -1.0
-	_steer = move_toward(_steer, steer_input, delta * 8.0)
-	var braking := throttle < 0.0 and _speed > 12.0
-	var pace := clampf(absf(_speed) / 200.0, 0.0, 1.0)
-	var yaw_rate := lerpf(_YAW_SLOW, _YAW_FAST, pace)
-	if not _kart.is_on_floor():
-		yaw_rate *= 0.45
-	elif braking and absf(_steer) > 0.35:
-		yaw_rate *= 1.4
-	if _speed < -1.0:
-		yaw_rate *= -1.0
-	var was_at := _kart.global_position
-	var travel := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z)
-	_yaw += _steer * yaw_rate * delta
-	_kart.rotation.y = deg_to_rad(_yaw)
-	var forward := -_kart.global_basis.z
-	forward.y = 0.0
-	if forward.length_squared() > 0.0001:
-		forward = forward.normalized()
-	var right := _kart.global_basis.x
-	right.y = 0.0
-	if right.length_squared() > 0.0001:
-		right = right.normalized()
-	_speed = travel.dot(forward)
-	_slide = travel.dot(right)
-	var engine := _ENGINE
-	if _turbo > 0.0:
-		engine += _ENGINE * 1.5
-	var icy := _surface == "ice"
-	if icy:
-		engine *= _ICE_ENGINE
-	var grounded := _kart.is_on_floor()
-	# The original engine pushes in the air as well. Only the brakes need the road.
-	if grounded or throttle > 0.0:
-		if throttle > 0.0:
-			_speed += engine * delta
-		elif braking:
-			_speed = move_toward(_speed, 0.0, _BRAKE * (0.6 if icy else 1.0) * delta)
-		elif throttle < 0.0:
-			_speed = move_toward(_speed, -36.0, _REVERSE * delta)
-		else:
-			_speed = move_toward(_speed, 0.0, (3.0 if icy else 18.0) * delta)
-		if grounded:
-			var slope := Vector3(0.0, -_GRAVITY, 0.0).slide(_kart.get_floor_normal())
-			_speed += slope.dot(forward) * delta
-		_speed -= _speed * float(_DRAG.get(_surface, 0.2)) * delta
-	_speed = clampf(_speed, -36.0, _MAX_SPEED)
-	var grip := 12.0
-	if absf(_steer) > 0.65 and absf(_speed) > 55.0:
-		grip = 5.0
-	if braking and absf(_steer) > 0.35:
-		grip = 2.2
-	if icy:
-		grip *= _ICE_GRIP
-	# __watchControls turns the whole velocity toward the nose, so a corner
-	# bends the speed the kart has. What leaves the slide goes into the drive.
-	var pace_before := Vector2(_speed, _slide).length()
-	_slide = lerpf(_slide, 0.0, 1.0 - exp(-grip * delta))
-	if not braking and _speed > 0.0:
-		_speed = maxf(_speed, sqrt(maxf(pace_before * pace_before - _slide * _slide, 0.0)))
-	var wish := forward * _speed + right * _slide
-	if grounded:
-		# Follow the hill without giving up any speed along the ground. Sliding
-		# the wish on the slope shortened it again on every single step.
-		var up := _kart.get_floor_normal()
-		wish.y = -(up.x * wish.x + up.z * wish.z) / maxf(up.y, 0.3)
-		_kart.velocity = wish
-		_climb = lerpf(_climb, wish.y, 1.0 - exp(-delta / 0.12))
-	else:
-		_kart.velocity.x = wish.x
-		_kart.velocity.z = wish.z
-		_kart.velocity.y -= _FALL * delta
-		_climb = _kart.velocity.y
-	_kart.move_and_slide()
-	# A real ramp throws the kart as fast as it was climbing. A kerb touched for
-	# one step is no ramp, and must not send it into the sky.
-	_kart.velocity.y = minf(_kart.velocity.y, maxf(_climb, 0.0) + 12.0)
-	_hold_walls(was_at)
-	_scrub_walls(forward)
-	# Bouncing off a wall can turn the kart, never make it faster.
-	var carried := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z).limit_length(minf(Vector2(wish.x, wish.z).length() + 6.0, _MAX_SPEED))
-	_kart.velocity.x = carried.x
-	_kart.velocity.z = carried.z
-	_speed = carried.dot(forward)
-	_slide = carried.dot(right)
+	var wheel := maxf(Keybinds.amount("left"), 1.0 if _arrow(KEY_LEFT) else 0.0) - maxf(Keybinds.amount("right"), 1.0 if _arrow(KEY_RIGHT) else 0.0)
+	_handling.drive(delta, throttle, wheel, _surface, _turbo > 0.0)
+	if _handling.bumped > 0.0:
+		_motion.hit_wall(_handling.bumped * 2.0, _handling.bump_side)
 	_rescue()
 	_watch_stuck(delta, throttle)
+	_aim_camera(delta)
+
+
+func _arrow(key: Key) -> bool:
+	return Input.is_physical_key_pressed(key) and not Keybinds.typing()
+
+
+func _hold_still(delta: float) -> void:
+	_handling.stop()
+	_kart.move_and_slide()
 	_aim_camera(delta)
 
 
@@ -412,54 +279,16 @@ func _nose() -> Vector3:
 	return forward.normalized()
 
 
-func _scrub_walls(forward: Vector3) -> void:
-	for index in _kart.get_slide_collision_count():
-		var normal := _kart.get_slide_collision(index).get_normal()
-		if absf(normal.y) > 0.45:
-			continue
-		var flat := Vector3(normal.x, 0.0, normal.z)
-		if flat.length_squared() < 0.0001:
-			continue
-		flat = flat.normalized()
-		var into := maxf(0.0, -forward.dot(flat))
-		_motion.hit_wall(_speed, -_kart.global_basis.x.dot(flat))
-		_kart.velocity += flat * into * absf(_speed) * 0.65
-		_speed *= 1.0 - 0.35 * into
-
-
-## A fast kart can cover more ground in a step than a barrier is thick. When
-## the way it came has a wall across it, the kart stays on its own side.
-func _hold_walls(was_at: Vector3) -> void:
-	var space := get_world_3d().direct_space_state
-	var lift := Vector3.UP * 3.0
-	var path := _kart.global_position - was_at
-	if space == null or Vector2(path.x, path.z).length_squared() < 0.01:
-		return
-	var query := PhysicsRayQueryParameters3D.create(was_at + lift, _kart.global_position + lift)
-	query.exclude = [_kart.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var normal: Vector3 = hit["normal"]
-	if absf(normal.y) > 0.45:
-		return
-	if normal.dot(path) > 0.0:
-		normal = -normal
-	var flat := Vector3(normal.x, 0.0, normal.z).normalized()
-	_kart.global_position = was_at
-	_kart.velocity = _kart.velocity.slide(flat) + flat * 6.0
-
-
 ## Drives, but gets nowhere: wedged behind a barrier or against the scenery.
 func _watch_stuck(delta: float, throttle: float) -> void:
 	_good_wait -= delta
-	if _good_wait <= 0.0 and _kart.is_on_floor() and absf(_speed) > 30.0 and not _wrong:
+	if _good_wait <= 0.0 and _kart.is_on_floor() and absf(_handling.speed) > 30.0 and not _wrong:
 		_good_wait = 0.5
 		_good.append(_kart.global_position)
 		if _good.size() > 9:
 			_good.remove_at(1)
 	var moved := posmod(_index - _stuck_index, maxi(_points.size(), 1))
-	if throttle == 0.0 or absf(_speed) > 14.0 or (moved > 2 and moved < _points.size() - 2):
+	if throttle == 0.0 or absf(_handling.speed) > 14.0 or (moved > 2 and moved < _points.size() - 2):
 		_stuck_index = _index
 		_stuck = maxf(_stuck - delta * 2.0, 0.0) if throttle != 0.0 else 0.0
 		return
@@ -479,14 +308,11 @@ func _back_to_road() -> void:
 	var at := _good[pick]
 	_good.resize(maxi(pick, 1))
 	_kart.global_position = at + Vector3.UP * 1.0
-	_kart.velocity = Vector3.ZERO
-	_speed = 0.0
-	_slide = 0.0
+	_handling.stop()
 	_index = _nearest(_index, at)
 	_stuck_index = _index
 	var ahead := _points[(_index + 3) % _points.size()] - _points[_index]
-	_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
-	_kart.rotation.y = deg_to_rad(_yaw)
+	_handling.face(rad_to_deg(atan2(-ahead.x, -ahead.z)))
 	_aim_camera(0.0, true)
 
 
@@ -506,15 +332,13 @@ func _watch_lap() -> void:
 	if _progress < float((_laps + 1) * _points.size()):
 		return
 	_laps += 1
-	# The last lap's time stays up at the finish.
-	if _laps < lap_total:
-		_split = _clock
+	_hud.lap_times.append(_clock - _split)
+	_split = _clock
 	_set_music_tempo(1.0 + float(_laps) * 0.5)
 	if _laps >= lap_total:
 		_end(true, "")
 	else:
-		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), 0.13, _YELLOW)
-		_note_left = 2.0
+		_say("Final Lap!" if _laps == lap_total - 1 else "Lap %d" % (_laps + 1), 0.2, _YELLOW, 2.0)
 
 
 ## Where a spot is along the track, in points and parts of a point.
@@ -649,7 +473,7 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, the_owner: int
 ## it chases that kart for up to eight seconds.
 func _shoot_pie(the_owner: int = 0, target: int = 0) -> void:
 	var from: Node3D = _kart
-	var pace := _speed
+	var pace := _handling.speed
 	if the_owner != 0 and the_owner != ToonNet.peer_id():
 		from = _remotes.get(the_owner) as Node3D
 		if from == null:
@@ -711,7 +535,7 @@ func _tick_pies(delta: float) -> void:
 		var push := pie.get_meta("aim") as Vector3
 		if prey != null:
 			var gap := pie.global_position.distance_to(prey.global_position)
-			var pace := absf(_speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
+			var pace := absf(_handling.speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
 			push = pie.global_position.direction_to(prey.global_position)
 			# The engine pushes much harder when the target is getting away.
 			if gap - 10.0 / 60.0 > float(pie.get_meta("gap")):
@@ -722,7 +546,7 @@ func _tick_pies(delta: float) -> void:
 		else:
 			push *= 100.0
 		vel += push * delta
-		vel.y -= _FALL * delta
+		vel.y -= _HANDLING.FALL * delta
 		vel -= vel * (0.2 + 0.8 * ratio) * delta
 		var was := pie.global_position
 		var now := was + vel * delta
@@ -844,6 +668,7 @@ func _end(finished: bool, reason: String) -> void:
 	if finished:
 		# The kart drives off, and the camera turns round to see the rest come in.
 		_kart.visible = false
+		_hud.speed = 0.0
 	var result := {}
 	if finished:
 		ToonNet.race_act("finish", {"time": _clock})
@@ -866,7 +691,7 @@ func _end(finished: bool, reason: String) -> void:
 	if not is_inside_tree():
 		return
 	if not reason.is_empty():
-		_hud_note.text = reason
+		_hud.note(reason)
 		await get_tree().create_timer(4.0).timeout
 		if is_inside_tree():
 			_leave()
@@ -878,11 +703,11 @@ func _end(finished: bool, reason: String) -> void:
 ## until the exit button is pressed.
 func _show_results(result: Dictionary) -> void:
 	ToonTasks.for_selected().note_play("race")
-	_hud_root.visible = false
-	_map_line.visible = false
+	_hud.visible = false
+	_windshield.visible = false
 	var racers: int = _RACES.entered(_RACES.mine())
 	_results = _RESULTS.new()
-	_hud_root.get_parent().add_child(_results)
+	_hud.get_parent().add_child(_results)
 	_results.setup(track_id, race_type, racers, result)
 	_results.closed.connect(_after_results)
 	var style := ToonRoster.selected_style()
@@ -967,30 +792,26 @@ func _wait_for_all() -> void:
 	ToonNet.race_act("ready", {})
 	var until := Time.get_ticks_msec() + int((_RULES.READY_WAIT + 5.0) * 1000.0)
 	while is_inside_tree() and String(_RACES.mine().get("phase", "")) == "enter" and Time.get_ticks_msec() < until:
-		_hud_note.text = "Waiting for other players..."
+		_hud.note("Waiting for other players...")
 		await get_tree().process_frame
 
 
 func _countdown() -> void:
-	_hud_note.text = _RULES.info_text(track_id)
+	_hud.note(_RULES.info_text(track_id))
 	for step in range(_RULES.RACE_COUNTDOWN, 0, -1):
 		_say(str(step), 0.6, _COUNT_COLORS[mini(step, _COUNT_COLORS.size() - 1)])
 		_GUI.play_sfx(self, _AUDIO + "KART_raceStart1.ogg")
 		await get_tree().create_timer(1.0).timeout
 		if not is_inside_tree():
 			return
-	_hud_note.text = ""
-	_say("GO!", 0.6, _COUNT_COLORS[0])
+	_hud.note("")
+	_say("GO!", 0.45, _COUNT_COLORS[0], 1.0)
 	_GUI.play_sfx(self, _AUDIO + "KART_raceStart2.ogg")
-	_note_left = 1.0
 
 
 ## The big words in the middle of the screen.
-func _say(words: String, size: float, ink: Color) -> void:
-	_hud_count.text = words
-	_hud_count.set_meta("ink", ink)
-	_hud_count.set_meta("size", size)
-	_style_at(_hud_count, get_viewport().get_visible_rect().size, 0.0, 0.0, size, 2.0, 0.8)
+func _say(words: String, size: float, ink: Color, time := 0.0) -> void:
+	_hud.say(words, size, ink, time)
 
 
 func _build_world() -> void:
@@ -1078,6 +899,7 @@ func _build_kart() -> void:
 	_kart.floor_snap_length = 1.5
 	_kart.floor_max_angle = deg_to_rad(50.0)
 	add_child(_kart)
+	_handling.take(_kart)
 	_seat_driver()
 	_motion = _MOTION.new()
 	_motion.name = "Motion"
@@ -1166,8 +988,7 @@ func _place_kart() -> void:
 	ahead.y = 0.0
 	if ahead.length_squared() > 0.01:
 		# rotation.y points the kart's nose, local -Z, along the racing line.
-		_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
-	_kart.rotation.y = deg_to_rad(_yaw)
+		_handling.face(rad_to_deg(atan2(-ahead.x, -ahead.z)))
 	_good = [_kart.global_position]
 	_aim_camera(0.0, true)
 
@@ -1369,51 +1190,41 @@ func _aim_camera(delta: float, snap: bool = false) -> void:
 		return
 	# DistributedVehicle puts the camera at (0, -33, 16) with pitch -10.
 	# Turbo pulls that arm in to (0, -25, 16) and leaves the height alone.
-	var back := 25.0 if _turbo > 0.0 else 33.0
-	var want := _kart.global_position - forward * back + Vector3.UP * 16.0
-	var look := want + forward * 40.0 - Vector3.UP * (40.0 * tan(deg_to_rad(10.0)))
-	_camera.fov = move_toward(_camera.fov, _TURBO_VIEW if _turbo > 0.0 else _VIEW, 22.0 * delta)
+	var quick := clampf(_handling.speed / 250.0, 0.0, 1.0)
+	var turbo := _turbo > 0.0
+	var climb := clampf(_kart.velocity.y / maxf(absf(_handling.speed), 60.0), -0.6, 0.6)
 	if snap:
-		_camera.global_position = want
-	else:
-		var weight := 1.0 - exp(-7.0 * delta)
-		_camera.global_position = _camera.global_position.lerp(want, weight)
-	_camera.look_at(look, Vector3.UP)
+		_view_yaw = _kart.rotation.y
+		_view_height = _kart.global_position.y
+		_view_back = _ARM
+		_view_climb = 0.0
+	# The arm swings round after the kart, so a turn can be seen, and it never
+	# stretches. Bumps in the road are smoothed out of the height.
+	_view_yaw = lerp_angle(_view_yaw, _kart.rotation.y, 1.0 - exp(-_ARM_SWING * delta))
+	_view_height = lerpf(_view_height, _kart.global_position.y, 1.0 - exp(-_ARM_RISE * delta))
+	_view_height = clampf(_view_height, _kart.global_position.y - 5.0, _kart.global_position.y + 5.0)
+	_view_back = lerpf(_view_back, _ARM_TURBO if turbo else _ARM + 3.0 * quick, 1.0 - exp(-4.0 * delta))
+	_view_climb = lerpf(_view_climb, climb, 1.0 - exp(-3.0 * delta))
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _view_yaw)
+	var middle := Vector3(_kart.global_position.x, _view_height, _kart.global_position.z)
+	_camera.fov = move_toward(_camera.fov, _TURBO_VIEW if turbo else _VIEW + 5.0 * quick, 22.0 * delta)
+	_camera.global_position = middle - ahead * _view_back + Vector3.UP * (16.0 - _view_climb * 14.0)
+	_camera.look_at(_camera.global_position + ahead * 40.0 + Vector3.UP * (40.0 * (_view_climb * 0.55 - tan(deg_to_rad(10.0)))), Vector3.UP)
 
 
 func _build_hud() -> void:
-	# RaceGUI and the kart speedometer. Cards are the phase_6 and phase_4
-	# karting models, and the words are the sign font in the original spots.
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	_hud_root = Control.new()
-	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(_hud_root)
 	_windshield = _WINDSHIELD.new()
-	_hud_root.add_child(_windshield)
-	_map_line = Line2D.new()
-	_map_line.width = 2.0
-	_map_line.default_color = Color.WHITE
-	_map_line.joint_mode = Line2D.LINE_JOINT_ROUND
-	_map_line.z_index = -1
-	layer.add_child(_map_line)
-	_map_spot = _card(_MAP_SPOT, "MapSpot")
-	var body := _dna_color(1)
-	var accessory := _dna_color(2)
-	_card(_GAUGE, "Gauge")
-	_needle = _card(_NEEDLE, "Needle")
-	var face := _card(_FACE, "Face")
-	face.modulate = Color(1, 1, 1).lerp(accessory, 0.5)
-	var tics := _card(_TICS, "Tics")
-	tics.modulate = body.lerp(Color.WHITE, 0.5)
-	var ring := _card(_RING, "Ring")
-	ring.modulate = body.lerp(Color.WHITE, 0.5)
-	_map_spot.modulate = body
-	_card(_GAG_PANEL, "Panel")
-	_gag_icon = _card(_GAG_BANANA, "Gag")
-	_gag_icon.visible = false
+	layer.add_child(_windshield)
+	_hud = _HUD.new()
+	_hud.points = _points
+	_hud.laps = lap_total
+	_hud.body_color = _dna_color(1)
+	_hud.trim_color = _dna_color(2)
+	_hud.left.connect(_leave_early)
+	layer.add_child(_hud)
 	_faces = _FACES.new()
 	add_child(_faces)
 	_reel = ToonAudio.effect_player()
@@ -1422,93 +1233,7 @@ func _build_hud() -> void:
 		ticking.loop = true
 	_reel.stream = ticking
 	add_child(_reel)
-	_hud_place = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_place.text = "1"
-	_hud_suffix = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_suffix.text = "st"
-	_hud_lap = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_speed = _sign(body, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_speed.text = "0"
-	_hud_wrong = _sign(Color(0.95, 0, 0, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_wrong.text = "Wrong\nWay!"
-	_hud_wrong.modulate.a = 0.0
-	_hud_note = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_count = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_photo = _sign(_YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
-	_hud_photo.text = "Photo Finish!"
-	_hud_photo.visible = false
-	for lap in lap_total:
-		_lap_mins.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_secs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_fracs.append(_sign(_YELLOW, HORIZONTAL_ALIGNMENT_RIGHT))
-		_lap_mins[lap].text = "0'"
-		_lap_secs[lap].text = "00''"
-		_lap_fracs[lap].text = "00"
-		if lap > 0:
-			_lap_mins[lap].visible = false
-			_lap_secs[lap].visible = false
-			_lap_fracs[lap].visible = false
-	var leave := TextureButton.new()
-	leave.texture_normal = _LEAVE_UP
-	leave.texture_pressed = _LEAVE_DOWN
-	leave.texture_hover = _LEAVE_HOVER
-	leave.ignore_texture_size = true
-	leave.stretch_mode = TextureButton.STRETCH_SCALE
-	leave.focus_mode = Control.FOCUS_NONE
-	leave.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_GUI.button_sounds(leave)
-	leave.pressed.connect(_leave_early)
-	_hud_root.add_child(leave)
-	var leave_caption := _sign(Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	leave_caption.text = "Leave Race"
-	_hud_root.set_meta("leave", leave)
-	_hud_root.set_meta("leave_caption", leave_caption)
-	_build_map()
-	var view := get_viewport()
-	if view != null and not view.size_changed.is_connected(_layout_hud):
-		view.size_changed.connect(_layout_hud)
-	_layout_hud()
 	_paint_hud()
-
-
-func _card(art: Texture2D, node_name: String) -> TextureRect:
-	var card := TextureRect.new()
-	card.name = node_name
-	card.texture = art
-	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card.stretch_mode = TextureRect.STRETCH_SCALE
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_hud_root.add_child(card)
-	return card
-
-
-func _sign(color: Color, align: HorizontalAlignment) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_meta("ink", color)
-	_GUI.style_sign(label, color, 16, Color(0, 0, 0, 0), 0)
-	_hud_root.add_child(label)
-	return label
-
-
-func _build_map() -> void:
-	_map_line.clear_points()
-	if _points.is_empty():
-		return
-	var the_scale := 0.00025 * _map_factor() * 0.25
-	for point in _points:
-		_map_line.add_point(Vector2(point.x * the_scale, point.z * the_scale))
-
-
-func _map_factor() -> float:
-	# TrackDict's map scale. The country tracks use 0.75. The others use 1.
-	if track_id == 20 or track_id == 21 or track_id == 62 or track_id == 63:
-		return 0.75
-	return 1.0
 
 
 func _dna_color(field: int) -> Color:
@@ -1526,144 +1251,32 @@ func _color_in(dna: Array, field: int) -> Color:
 	return Color(float(row[0]), float(row[1]), float(row[2]), 1.0)
 
 
-func _layout_hud() -> void:
-	if _hud_root == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	if view.y < 2.0:
-		return
-	var unit := view.y * 0.5
-	# The line is already in aspect units. Scale it up to pixels and sit it
-	# on the map at (1.1, 0.75).
-	_map_line.position = Vector2(view.x * 0.5 + 1.1 * unit, view.y * 0.5 - 0.75 * unit)
-	_map_line.scale = Vector2(unit, unit)
-	# LineSegs.setThickness(2) is a screen width. The map scale must not fatten it.
-	_map_line.width = 2.0 / unit
-	_GUI.place(_map_spot, view, 1.1, 0.75, 0.0469, 0.0469)
-	_GUI.place(_hud_root.get_node("Gauge") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_needle, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Face") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Tics") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Ring") as Control, view, 1.24, -0.98, 0.75, 0.75)
-	_GUI.place(_hud_root.get_node("Panel") as Control, view, -1.13, -0.5, 0.25, 0.25)
-	_GUI.place(_gag_icon, view, -1.13, -0.5, 0.14, 0.14)
-	_style_at(_hud_place, view, -1.2, -0.81, 0.35, 0.4, 0.5)
-	_style_at(_hud_suffix, view, -0.98, -0.8, 0.1, 0.3, 0.16)
-	_style_at(_hud_lap, view, 1.1, 0.45, 0.1, 0.4, 0.16)
-	_style_at(_hud_speed, view, 1.2, -0.905, 0.18, 0.4, 0.24)
-	_style_at(_hud_wrong, view, 1.1, 0.85, 0.1, 0.5, 0.28)
-	_style_at(_hud_note, view, 0.0, 0.56, 0.055, 1.9, 0.5)
-	_style_at(_hud_count, view, 0.0, 0.0, float(_hud_count.get_meta("size", 0.6)), 2.0, 0.8)
-	_style_at(_hud_photo, view, 0.0, -0.1, 0.2, 2.2, 0.4)
-	var bar := _bar()
-	_GUI.place(bar, view, 0.0, 0.93, 1.6, 0.01)
-	for lap in lap_total:
-		var along := (2.0 * float(lap) + 1.0) / float(lap_total * 2)
-		var at := lerpf(-0.8, 0.8, along)
-		_edge_at(_lap_mins[lap], view, at - 0.06, 0.84, 0.06)
-		_edge_at(_lap_secs[lap], view, at + 0.06, 0.84, 0.06)
-		_edge_at(_lap_fracs[lap], view, at + 0.14, 0.84, 0.06)
-	for lap in range(lap_total + 1):
-		var the_hash := _hash(lap)
-		var hash_x := lerpf(-0.8, 0.8, float(lap) / float(lap_total))
-		_GUI.place(the_hash, view, hash_x, 0.93, 0.01, 0.05)
-	var leave := _hud_root.get_meta("leave") as Control
-	var caption := _hud_root.get_meta("leave_caption") as Label
-	_GUI.place(leave, view, -0.99, 0.925, 0.118, 0.118)
-	var px := maxi(int(round(0.04 * view.y * 0.5)), 1)
-	_GUI.style_label(caption, Color.WHITE, px, Color(0, 0, 0, 0), 0)
-	_GUI.place(caption, view, -0.99, 0.855, 0.45, 0.08)
-
-
-func _bar() -> ColorRect:
-	var found := _hud_root.get_node_or_null("Progress") as ColorRect
-	if found != null:
-		return found
-	var bar := ColorRect.new()
-	bar.name = "Progress"
-	bar.color = Color.WHITE
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.z_index = -1
-	_hud_root.add_child(bar)
-	for lap in range(lap_total + 1):
-		var the_hash := ColorRect.new()
-		the_hash.name = "Hash%d" % lap
-		the_hash.color = Color.WHITE
-		the_hash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		the_hash.z_index = -1
-		_hud_root.add_child(the_hash)
-	return bar
-
-
-func _hash(lap: int) -> ColorRect:
-	return _hud_root.get_node("Hash%d" % lap) as ColorRect
-
-
-func _style_at(label: Label, view: Vector2, x: float, z: float, text_scale: float, width: float, height: float) -> void:
-	var px := maxi(int(round(text_scale * view.y * 0.5)), 1)
-	var ink := _YELLOW
-	if label.has_meta("ink"):
-		ink = label.get_meta("ink") as Color
-	_GUI.style_sign(label, ink, px, Color(0, 0, 0, 0), 0)
-	_GUI.place(label, view, x, z, width, height)
-
-
-func _edge_at(label: Label, view: Vector2, right: float, z: float, text_scale: float) -> void:
-	# The original time is right-aligned, so the given x is the right edge.
-	_style_at(label, view, right - 0.07, z, text_scale, 0.14, 0.1)
-
-
 func _paint_hud() -> void:
-	if _hud_lap == null:
+	if _hud == null or _points.is_empty():
 		return
-	var showing := mini(_laps + 1, lap_total)
-	_hud_lap.text = "%d/%d" % [showing, lap_total]
-	var place := _standing()
-	_hud_place.text = str(place) if not _photo else ""
-	_hud_suffix.text = _place_suffix(place) if not _photo else ""
-	_hud_photo.visible = _photo
-	var shown := clampf(_speed, 0.0, _MAX_SPEED)
-	_hud_speed.text = str(int(shown / 3.0))
-	var sweep := clampf(shown / 3.0 / 120.0 * 110.0, 0.0, 110.0)
-	if _needle != null:
-		_needle.rotation_degrees = _NEEDLE_REST + sweep
-	if _gag_icon != null:
-		# waitingOnGag flips the panel, then updateGag shows the gag that was rolled.
-		var spinning := _gag_spin > 0.0
-		_gag_icon.visible = spinning or _gag != 0
-		if spinning:
-			_gag_icon.texture = _gag_texture(_spinning_gag())
-		else:
-			_gag_icon.texture = _gag_texture(_gag)
-	var lap_index := mini(_laps, lap_total - 1)
-	if lap_index >= 0 and lap_index < _lap_mins.size():
-		var elapsed := maxf(_clock - _split, 0.0)
-		var minutes := int(elapsed / 60.0)
-		var seconds := int(elapsed) % 60
-		var fraction := int((elapsed - floor(elapsed)) * 100.0)
-		_lap_mins[lap_index].text = "%d'" % minutes
-		_lap_secs[lap_index].text = "%02d''" % seconds
-		_lap_fracs[lap_index].text = "%02d" % fraction
-		_lap_mins[lap_index].visible = true
-		_lap_secs[lap_index].visible = true
-		_lap_fracs[lap_index].visible = true
-	var view := get_viewport().get_visible_rect().size
-	if view.y > 2.0 and not _points.is_empty():
-		var world := 0.00025 * _map_factor() * 0.25
-		var spot := _points[_index]
-		_GUI.place(_map_spot, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
-		_place_blips(view, world)
-		_place_heads(view)
+	_hud.speed = clampf(_handling.speed, 0.0, _HANDLING.MAX_SPEED)
+	_hud.turbo = _turbo
+	_hud.lap = _laps
+	_hud.place = _standing()
+	_hud.lap_clock = maxf(_clock - _split, 0.0)
+	_hud.wrong = _wrong and _started
+	# waitingOnGag flips the panel, then updateGag shows the gag that was rolled.
+	_hud.spinning = _gag_spin > 0.0
+	if _hud.spinning:
+		_hud.gag = _gag_texture(_spinning_gag())
+	else:
+		_hud.gag = _gag_texture(_gag) if _gag != 0 else null
+	_list_racers()
+	_hud.photo = _photo
 
 
-## RaceHeadFrame. Everyone's head goes along the bar on a card in their kart's color.
-## Your own is a little bigger and in front.
-func _place_heads(view: Vector2) -> void:
+## RaceHeadFrame. Everyone's head goes along the road at the top, and their spot on the map.
+func _list_racers() -> void:
 	var whole := float(maxi(_points.size() * lap_total, 1))
 	var mine := clampf(_progress / whole, 0.0, 1.0)
 	var me := ToonNet.peer_id()
-	var here: Array[int] = [me]
 	var near := _PHOTO[clampi(_RULES.genre(track_id), 0, 2)] / 1.6
+	var rows: Array[Dictionary] = []
 	var listed: Variant = _RACES.mine().get("racers", [])
 	for item: Variant in listed if listed is Array else []:
 		if not (item is Dictionary):
@@ -1672,44 +1285,24 @@ func _place_heads(view: Vector2) -> void:
 		var peer := int(racer.get("peer", 0))
 		if peer == me or peer == 0:
 			continue
-		here.append(peer)
 		var along := clampf((float(racer.get("along", 0.0)) - float(_points.size())) / whole, 0.0, 1.0)
 		if bool(racer.get("done", false)):
 			along = 1.0
 		elif 1.0 - mine < near.x and 1.0 - along < near.y:
 			_photo = true
-		_place_head(view, peer, along, 0.15, racer.get("style", {}), racer.get("dna", []))
+		var the_show := _remotes.get(peer) as Node3D
+		var at := the_show.global_position if the_show != null else _points[0]
+		rows.append({"peer": peer, "along": along, "at": at, "color": _color_in(racer.get("dna", []), 1), "face": _head(peer, racer.get("style", {})), "me": false})
 	var style := ToonRoster.selected_style()
-	_place_head(view, me, mine, 0.1875, style.to_dict() if style != null else {}, _GARAGE.dna())
-	for peer: int in _heads.keys():
-		if not here.has(peer):
-			_heads[peer].queue_free()
-			_heads.erase(peer)
+	rows.append({"peer": me, "along": mine, "at": _kart.global_position, "color": _dna_color(1), "face": _head(me, style.to_dict() if style != null else {}), "me": true})
+	_hud.racers = rows
 
 
-func _place_head(view: Vector2, peer: int, along: float, size: float, style: Dictionary, dna: Array) -> void:
-	var card := _heads.get(peer) as Control
-	if card == null:
-		card = _card(_PANEL, "Head%d" % absi(peer))
-		card.modulate = Color.WHITE
-		card.self_modulate = _color_in(dna, 1)
-		card.z_index = 1 if peer != ToonNet.peer_id() else 2
-		var face := TextureRect.new()
-		face.name = "Face"
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.anchor_left = 0.0
-		face.anchor_right = 1.0
-		face.anchor_top = -0.2
-		face.anchor_bottom = 1.16
-		card.add_child(face)
-		_heads[peer] = card
-	var picture := card.get_node("Face") as TextureRect
-	if picture.texture == null:
+func _head(peer: int, style: Dictionary) -> Texture2D:
+	if _heads.get(peer) == null:
 		# The friends list keeps its own pictures by number, so these stay clear of them.
-		picture.texture = _faces.face(1000000000 + absi(peer) % 1000000000, style, {})
-	_GUI.place(card, view, lerpf(-0.8, 0.8, along), 0.93, size, size * 0.5)
+		_heads[peer] = _faces.face(1000000000 + absi(peer) % 1000000000, style, {})
+	return _heads[peer]
 
 
 func _send_pose(delta: float) -> void:
@@ -1726,8 +1319,8 @@ func _send_pose(delta: float) -> void:
 		"x": spot.x,
 		"y": spot.y,
 		"z": spot.z,
-		"yaw": _yaw,
-		"speed": _speed,
+		"yaw": _handling.yaw,
+		"speed": _handling.speed,
 		"lap": _laps,
 		"along": along,
 	})
@@ -1847,9 +1440,6 @@ func _sync_remotes(delta: float) -> void:
 	for key in gone:
 		var old := _remotes[key] as Node3D
 		if old != null and is_instance_valid(old):
-			var blip := old.get_meta("blip") as TextureRect
-			if blip != null:
-				blip.queue_free()
 			old.queue_free()
 		_remotes.erase(key)
 
@@ -1897,15 +1487,6 @@ func _make_remote(racer: Dictionary, slot: int) -> Node3D:
 	label.outline_modulate = Color.WHITE
 	label.position = Vector3(0.0, 2.4, 0.0)
 	root.add_child(label)
-	if _hud_root != null:
-		var blip := TextureRect.new()
-		blip.texture = _MAP_SPOT
-		blip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		blip.stretch_mode = TextureRect.STRETCH_SCALE
-		blip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		blip.modulate = _color_in(dna, 1)
-		_hud_root.add_child(blip)
-		root.set_meta("blip", blip)
 	root.set_meta("flat", -1.0)
 	var park := _grid_start(slot)
 	if park != Vector3.INF:
@@ -1940,7 +1521,7 @@ func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float
 			if grid != Vector3.INF:
 				the_show.global_position = grid
 			# On the grid everyone faces up the road.
-			the_show.rotation.y = deg_to_rad(_yaw)
+			the_show.rotation.y = deg_to_rad(_handling.yaw)
 			the_show.set_meta("parked", true)
 		motion.tick_other(delta, 0.0, 0.0, Vector3.UP, 0.0)
 		return
@@ -1996,18 +1577,6 @@ func _tick_remote_flat(the_show: Node3D, delta: float) -> void:
 		the_show.set_meta("flat", -1.0)
 
 
-func _place_blips(view: Vector2, world: float) -> void:
-	for key in _remotes.keys():
-		var the_show := _remotes[key] as Node3D
-		if the_show == null:
-			continue
-		var blip := the_show.get_meta("blip") as TextureRect
-		if blip == null:
-			continue
-		var spot := the_show.global_position
-		_GUI.place(blip, view, 1.1 + spot.x * world, 0.75 - spot.z * world, 0.0469, 0.0469)
-
-
 func _seat_index() -> int:
 	var listed: Variant = _RACES.mine().get("racers", [])
 	if not (listed is Array):
@@ -2044,21 +1613,6 @@ func _standing() -> int:
 		if along > mine:
 			place += 1
 	return place
-
-
-func _place_suffix(place: int) -> String:
-	var teen := place % 100
-	if teen >= 11 and teen <= 13:
-		return "th"
-	match place % 10:
-		1:
-			return "st"
-		2:
-			return "nd"
-		3:
-			return "rd"
-		_:
-			return "th"
 
 
 func _play_music() -> void:
@@ -2114,7 +1668,7 @@ func _leave_early() -> void:
 		return
 	_finished = true
 	_started = false
-	_hud_note.text = "Leaving the race."
+	_hud.note("Leaving the race.")
 	_leave()
 
 

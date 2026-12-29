@@ -264,9 +264,10 @@ static func trophy_text(index: int) -> String:
 	return "%d Kart Racing trophies won! Laff point boost!" % cups[clampi(index - 30, 0, 2)]
 
 
+## Minutes, seconds, and hundredths of a second, such as 1:05.27.
 static func clock(seconds: float) -> String:
 	var whole := maxi(int(seconds), 0)
 	var hundredths := clampi(int(seconds * 100.0) - whole * 100, 0, 99)
 	var mins := whole / 60
 	var secs := whole % 60
-	return "%02d:%02d:%02d" % [mins, secs, hundredths]
+	return "%d:%02d.%02d" % [mins, secs, hundredths]
