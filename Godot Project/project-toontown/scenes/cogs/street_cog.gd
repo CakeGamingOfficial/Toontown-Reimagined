@@ -770,6 +770,8 @@ func play_lose(elapsed: float) -> void:
 		_start_lose()
 	if not _lose_on:
 		return
+	# A mini-boss takes longer over it, so the movie says how far along this is.
+	_lose_age = elapsed
 	var frames := int(_lose_bank.get("frames", 0))
 	if frames <= 1:
 		return

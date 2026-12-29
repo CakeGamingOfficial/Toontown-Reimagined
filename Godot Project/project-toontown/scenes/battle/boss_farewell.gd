@@ -1,0 +1,336 @@
+extends Node3D
+
+## The last act of a taskline mini-boss. It takes the place of the usual end of a Cog: it says
+## where in the defeat clip he is, moves him around, and films it all. The big burst at the end
+## is still the one every Cog has. See cog_finale.gd.
+##
+## The Groundbreaker's pit opens under him. He hangs in the air, falls in, says he is fine, and
+## his own wrecking ball comes down on him. The Metronome can't stop swinging. He counts faster
+## and faster, gets it wrong, stands dead still for one last tick, and flies to pieces.
+
+const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _FINALE := preload("res://scenes/battle/cog_finale.gd")
+const _SFX := "res://assets/audio/sfx/"
+const _HIT := "res://assets/audio/battle/"
+const _CRACK := "res://assets/buildings/boss/crack.glb"
+const _BALL := "res://assets/buildings/boss/groundbreaker_ball.glb"
+const _NOTE := "res://assets/buildings/boss/loud_note.glb"
+## When the burst comes for each boss. The rest of the clip plays after it.
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5}
+const _AFTER := 2.85
+## The model of the ball hangs along its own -Z.
+const _UPRIGHT := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+## [when it starts, how long it stays, what he says]
+const _LINES: Dictionary = {
+	_OUTFITS.GROUNDBREAKER: [
+		[0.1, 1.9, "But... my six lanes..."],
+		[2.35, 1.2, "Uh-oh."],
+		[4.75, 1.4, "I'm okay!"],
+	],
+	_OUTFITS.METRONOME: [
+		[0.1, 2.0, "I... missed... a beat?"],
+		[2.3, 1.9, "One! Two! Three! Four!"],
+		[4.3, 1.9, "Five! Nine! Two! Eleventy!"],
+		[7.6, 0.8, "...Is this a rest?"],
+	],
+}
+# The Groundbreaker's times.
+const _OPENS := 1.5
+const _DROPS := 3.6
+const _LANDS := 4.15
+const _BALL_FROM := 6.35
+const _BALL_HITS := 7.1
+# The Metronome's times.
+const _SWINGS := 2.2
+const _WHIRLS := 6.4
+const _STOPS := 7.4
+const _LAST_TICK := 8.05
+
+var _who := ""
+var _cog: Node3D
+var _spot := Vector3.ZERO
+var _toward := Vector3.BACK
+var _side := Vector3.RIGHT
+var _tall := 5.0
+var _time := 0.0
+var _said: Dictionary = {}
+var _hole: Node3D
+var _ball: Node3D
+var _notes: Array[Dictionary] = []
+var _swung := 0.0
+var _lean := 0.0
+
+
+static func has(outfit: String) -> bool:
+	return _BOOM_AT.has(outfit)
+
+
+## How long the whole last act takes. The server waits this long as well.
+static func seconds(outfit: String) -> float:
+	return float(_BOOM_AT[outfit]) + _AFTER
+
+
+## spot is the floor where he stands, and toward is the side the Toons are on.
+func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: float) -> void:
+	_who = outfit
+	_cog = cog
+	_spot = spot
+	_toward = Vector3(toward.x, 0.0, toward.z).normalized()
+	_side = _toward.cross(Vector3.UP)
+	_tall = tall
+	global_position = spot
+	if outfit == _OUTFITS.GROUNDBREAKER:
+		_hole = _prop(_CRACK)
+		_ball = _prop(_BALL)
+	else:
+		for index: int in 14:
+			var note := _prop(_NOTE)
+			_paint(note, Color.from_hsv(fmod(index * 0.27, 1.0), 0.75, 1.0))
+			_notes.append({"node": note, "age": -1.0, "speed": Vector3.ZERO, "at": Vector3.ZERO})
+
+
+## Works out this moment. Gives back where the defeat clip is, and where the sparks, the smoke
+## and the gears around him are. Those two are not the same while he hangs in the air.
+func play(elapsed: float, delta: float) -> Vector2:
+	_time = elapsed
+	for line: Array in _LINES[_who]:
+		if elapsed >= float(line[0]) and _first(String(line[2])):
+			_cog.set_meta("chat_line", line[2])
+			_cog.set_meta("chat_until", Time.get_ticks_msec() + int(float(line[1]) * 1000.0))
+			ToonSpeech.cog(String(line[2]))
+	var boom := float(_BOOM_AT[_who])
+	if elapsed >= boom:
+		if _first("boom"):
+			_sound(_SFX + ("SZ_MM_cymbal.ogg" if _who == _OUTFITS.METRONOME else "MG_cannon_hit_dirt.ogg"))
+			_scatter()
+		_move_notes(delta)
+		var after := _FINALE.BOOM + elapsed - boom
+		return Vector2(after, after)
+	if _who == _OUTFITS.GROUNDBREAKER:
+		return _dig(elapsed)
+	return _tick(elapsed, delta)
+
+
+## Puts him where he belongs. Comes after the clip has set his pose.
+func place() -> void:
+	var body := _cog.get_node_or_null("LoseActor") as Node3D
+	if body == null:
+		return
+	if not body.has_meta("home"):
+		body.set_meta("home", body.position)
+	var home: Vector3 = body.get_meta("home")
+	var boom := float(_BOOM_AT[_who])
+	if _time >= boom:
+		body.position = home
+		body.rotation.z = 0.0
+		if _first("shown"):
+			body.visible = true
+		return
+	if _who == _OUTFITS.GROUNDBREAKER:
+		var fall := clampf((_time - _DROPS) / (_LANDS - _DROPS), 0.0, 1.0)
+		var tremble := sin(_time * 55.0) * 0.05 * smoothstep(0.8, _OPENS, _time) * (1.0 - fall)
+		body.position = home + Vector3(tremble, -fall * fall * _tall * 1.5, 0.0)
+		body.visible = fall < 1.0
+		return
+	body.position = home
+	body.rotation.z = _lean
+
+
+func is_for(cog: Node) -> bool:
+	return cog == _cog
+
+
+## When the Toons duck, measured the way the usual defeat does.
+func duck_time() -> float:
+	return _time - float(_BOOM_AT[_who]) + 1.5
+
+
+# The Groundbreaker
+
+func _dig(elapsed: float) -> Vector2:
+	var open := smoothstep(_OPENS, _OPENS + 0.35, elapsed)
+	_hole.visible = open > 0.0
+	_hole.scale = Vector3(open, maxf(open, 0.01), open).max(Vector3.ONE * 0.01) * 0.62
+	_hole.position = Vector3.UP * 0.04
+	if elapsed >= 0.9 and _first("rumble"):
+		_sound(_HIT + "AA_drop_boat_miss.ogg", -6.0)
+	if elapsed >= _OPENS and _first("open"):
+		_sound(_SFX + "MG_cannon_hit_dirt.ogg")
+		_dirt(40)
+	if elapsed >= _DROPS and _first("fall"):
+		_sound(_SFX + "MG_sfx_vine_game_fall.ogg")
+	if elapsed >= _LANDS and _first("land"):
+		_sound(_HIT + "Toon_bodyfall_synergy.ogg")
+		_dirt(24)
+	var coming := clampf((elapsed - _BALL_FROM) / (_BALL_HITS - _BALL_FROM), 0.0, 1.0)
+	_ball.visible = coming > 0.0 and elapsed < _BALL_HITS + 0.06
+	# The model hangs from its rope, so the ball itself is a long way under this point.
+	_ball.global_transform = Transform3D(_UPRIGHT, _spot + Vector3.UP * lerpf(48.0, 13.0, coming * coming))
+	if elapsed >= _BALL_FROM - 0.45 and _first("whistle"):
+		_sound(_HIT + "incoming_whistleALT.ogg")
+	if elapsed >= _BALL_HITS and _first("hit"):
+		_sound(_HIT + "AA_drop_bigweight.ogg")
+		_dirt(50)
+	if elapsed < _OPENS:
+		return Vector2(elapsed, elapsed)
+	if elapsed < _LANDS:
+		# His arms and legs go in all directions while there is nothing under him.
+		return Vector2(2.75 + sin((elapsed - _OPENS) * 13.0) * 0.4, 0.0)
+	return Vector2(2.75, 0.0)
+
+
+func _dirt(amount: int) -> void:
+	var dirt := _GROUND.spray(get_parent(), _spot)
+	dirt.amount = amount
+	dirt.restart()
+
+
+# The Metronome
+
+func _tick(elapsed: float, delta: float) -> Vector2:
+	_move_notes(delta)
+	if elapsed < _SWINGS:
+		return Vector2(minf(elapsed, 1.9), elapsed)
+	if elapsed < _WHIRLS:
+		# He is the arm of a metronome himself now, and it only gets quicker.
+		var along := (elapsed - _SWINGS) / (_WHIRLS - _SWINGS)
+		var before := floorf(_swung / PI + 0.5)
+		_swung += delta * lerpf(3.4, 17.0, along * along)
+		_lean = sin(_swung) * lerpf(0.16, 0.5, along)
+		if floorf(_swung / PI + 0.5) > before:
+			_sound(_SFX + "tick_counter.ogg", 2.0, 0.8 + along * 0.9)
+			_throw_note(_spot + Vector3.UP * _tall + _side * signf(_lean) * 1.6, Vector3.UP * 5.0 + _side * signf(_lean) * 5.0 + _toward * randf_range(-1.0, 3.0))
+		return Vector2(2.7 + sin(_swung) * 0.45, minf(elapsed - _SWINGS, 2.0))
+	if elapsed < _STOPS:
+		var into := (elapsed - _WHIRLS) / (_STOPS - _WHIRLS)
+		_lean = lerpf(_lean, 0.0, minf(delta * 9.0, 1.0))
+		if _first("whirl"):
+			_sound(_HIT + "incoming_whistleALT.ogg")
+		return Vector2(lerpf(3.4, 5.1, into), lerpf(3.4, 5.1, into))
+	_lean = 0.0
+	if elapsed >= _LAST_TICK and _first("last_tick"):
+		_sound(_SFX + "tick_counter.ogg", 5.0, 0.6)
+	return Vector2(5.1, 0.0)
+
+
+func _scatter() -> void:
+	for index: int in _notes.size():
+		var way := _toward.rotated(Vector3.UP, index * TAU / _notes.size())
+		_throw_note(_spot + Vector3.UP * _tall * 0.6, way * randf_range(5.0, 9.0) + Vector3.UP * randf_range(9.0, 14.0))
+	# The arm on his head goes with him.
+	var speakers := _cog.get_node_or_null("LoudSpeakers") as Node3D
+	if speakers != null:
+		speakers.visible = false
+
+
+## Throws the note that has been lying around the longest.
+func _throw_note(from: Vector3, speed: Vector3) -> void:
+	if _notes.is_empty():
+		return
+	var row: Dictionary = _notes.pop_front()
+	row["age"] = 0.0
+	row["at"] = from
+	row["speed"] = speed
+	_notes.append(row)
+
+
+func _move_notes(delta: float) -> void:
+	for row: Dictionary in _notes:
+		var note := row["node"] as Node3D
+		if float(row["age"]) < 0.0:
+			continue
+		row["age"] = float(row["age"]) + delta
+		row["speed"] = (row["speed"] as Vector3) + Vector3.DOWN * 13.0 * delta
+		row["at"] = (row["at"] as Vector3) + (row["speed"] as Vector3) * delta
+		var age := float(row["age"])
+		var size := minf(age * 5.0, 1.0) * (1.0 - smoothstep(1.7, 2.1, age)) * 0.6
+		note.visible = size > 0.01
+		if (row["at"] as Vector3).y < _spot.y + 0.3 and (row["speed"] as Vector3).y < 0.0:
+			# Each one hops on, a little lower every time.
+			row["speed"] = (row["speed"] as Vector3) * Vector3(0.8, -0.6, 0.8)
+		note.global_transform = Transform3D(Basis(Vector3.UP, atan2(_toward.x, _toward.z)) * Basis(Vector3.BACK, sin(age * 9.0) * 0.4) * Basis.from_scale(Vector3.ONE * maxf(size, 0.01)), row["at"])
+
+
+# The camera
+
+## [camera, what it looks at, how wide]
+func shot() -> Array:
+	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
+
+
+func _dig_shot() -> Array:
+	var shake := 0.1 * smoothstep(0.7, _OPENS, _time) * (1.0 - smoothstep(_OPENS + 0.3, _OPENS + 0.8, _time))
+	shake += _jolt(_BALL_HITS, 0.55) + _jolt(7.5, 0.5) + _jolt(_LANDS, 0.18)
+	if _time < _OPENS + 0.5:
+		return _from(9.4 - _time * 0.6, 2.4, 2.8, Vector3.UP * _tall * 0.66, 66.0, shake)
+	if _time < _DROPS + 0.08:
+		return _from(10.5, -3.2, 3.6, Vector3.UP * _tall * 0.52, 72.0, shake)
+	if _time < _LANDS + 0.25:
+		# Straight down after him.
+		return _from(3.0, 0.0, 15.0, Vector3.ZERO, 58.0, shake)
+	if _time < _BALL_FROM - 0.35:
+		return _from(7.2 - (_time - _LANDS) * 0.4, 0.8, 4.6, Vector3.UP * 1.6, 60.0, shake)
+	return _from(13.0 + maxf(_time - 7.5, 0.0) * 0.6, 3.6, 3.6, Vector3.UP * 4.2, 76.0, shake)
+
+
+func _tick_shot() -> Array:
+	var shake := _jolt(8.5, 0.5)
+	var chest := Vector3.UP * _tall * 0.62
+	if _time < _SWINGS:
+		return _from(9.0 - _time * 0.5, -2.6, 1.7, Vector3.UP * _tall * 0.68, 66.0, shake)
+	if _time < _WHIRLS:
+		# It sways along with him, a little late.
+		var sway := sin(_swung - 0.5) * 0.9
+		return _from(9.6 - (_time - _SWINGS) * 0.35, sway, 3.0, chest + _side * sway * 0.4, 80.0, shake)
+	if _time < _STOPS:
+		return _from(10.5, 3.0, 2.2, chest, 72.0, 0.08)
+	if _time < 8.5:
+		# Closer and closer, while nothing at all happens.
+		return _from(8.4 - (_time - _STOPS) * 2.0, 0.0, 3.6, Vector3.UP * _tall * 0.6, 60.0, shake)
+	return _from(13.0 + (_time - 8.5) * 0.6, -3.2, 3.8, Vector3.UP * 4.4, 76.0, shake)
+
+
+func _from(ahead: float, beside: float, up: float, look: Vector3, fov: float, shake: float) -> Array:
+	var at := _spot + _toward * ahead + _side * beside + Vector3.UP * up
+	at += Vector3(sin(_time * 63.0), sin(_time * 71.0), sin(_time * 57.0)) * shake
+	return [at, _spot + look, fov]
+
+
+func _jolt(when: float, how: float) -> float:
+	return exp(-(_time - when) * 5.0) * how if _time >= when else 0.0
+
+
+# Small helpers
+
+func _first(id: String) -> bool:
+	if _said.has(id):
+		return false
+	_said[id] = true
+	return true
+
+
+func _prop(path: String) -> Node3D:
+	var node := (load(path) as PackedScene).instantiate() as Node3D
+	node.visible = false
+	add_child(node)
+	return node
+
+
+func _paint(node: Node3D, tint: Color) -> void:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = tint
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		(part as MeshInstance3D).material_overlay = null
+		(part as MeshInstance3D).material_override = paint
+
+
+func _sound(path: String, volume := 0.0, pitch := 1.0) -> void:
+	var player := ToonAudio.effect_player()
+	player.stream = load(path) as AudioStream
+	player.volume_db = volume
+	player.pitch_scale = pitch
+	get_parent().add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
