@@ -7,7 +7,7 @@ extends RefCounted
 ## from an elevator use the fight's own "march_left".
 
 ## A Cog farther away than this is put in its place at once. See street_fight.gd.
-const FARTHEST := 16.0
+const FARTHEST := 24.0
 ## BattleBase.suitSpeed, the same as in street_fight.gd.
 const SPEED := 4.8
 

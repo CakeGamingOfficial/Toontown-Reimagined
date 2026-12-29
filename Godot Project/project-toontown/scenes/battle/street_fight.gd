@@ -2088,7 +2088,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if (state == "reserves" or state == "input") and planted == stand and cog is Node3D:
 				var now := (cog as Node3D).global_position
 				var gap := Vector2(stand.x - now.x, stand.z - now.z).length()
-				if gap > 0.05 and gap < 16.0:
+				if gap > 0.05 and gap < _LATE.FARTHEST:
 					planted = now.move_toward(stand, SUIT_SPEED * delta)
 					shuffling = true
 			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
