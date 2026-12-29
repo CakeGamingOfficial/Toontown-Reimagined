@@ -65,6 +65,7 @@ const _SPECIES_HEADS: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/laff/monkeyhead.png"),
 	preload("res://assets/gui/tutorial/laff/bearhead.png"),
 	preload("res://assets/gui/tutorial/laff/pighead.png"),
+	preload("res://assets/gui/tutorial/laff/sheephead.png"),
 ]
 
 ## Where the original's camera stands.
@@ -606,7 +607,7 @@ func _build_body() -> void:
 		animals.add_child(tile)
 		tiles.append(tile)
 	animals.seat = func(box: Vector2, unit: float) -> void:
-		_grid(tiles, Rect2(unit * 0.045, unit * 0.085, box.x - unit * 0.09, box.y - unit * 0.13), 3, unit * 0.018, int(unit * 0.05))
+		_grid(tiles, Rect2(unit * 0.045, unit * 0.085, box.x - unit * 0.09, box.y - unit * 0.13), 2, unit * 0.018, int(unit * 0.06))
 	_dock = 1
 	var teal := Color(0.1, 0.72, 0.62)
 	var shape := _board("Shape", teal, 0.91, 0.02, 0.78, 1.16)

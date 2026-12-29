@@ -9,6 +9,7 @@ extends Control
 ## percentages, Bossbot, Lawbot, Cashbot, Sellbot, plus the Protobots' share.
 
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _ART := preload("res://scenes/shticker/card_art.gd")
 const _BLDG := preload("res://scenes/interiors/shop_door.gd")
 const _STREET := preload("res://scenes/streets/street_buildings.gd")
 const _TIP := preload("res://scenes/quests/building_tip.gd")
@@ -145,7 +146,7 @@ const _COG_AT := {
 	3200: [0.35, -0.35],
 	3300: [0.3, -0.2],
 	4100: [0.45, -0.2],
-	4200: [0.3, -0.3],
+	4200: [0.36, -0.3],
 	4300: [0.4, -0.2],
 	5100: [0.3, -0.2],
 	5200: [0.3, -0.2],
@@ -251,7 +252,8 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(image)
 	_cog = ColorRect.new()
-	_cog.color = Color(0.5, 0.5, 0.5, 0.5)
+	_cog.color = Color(1.0, 1.0, 1.0, 0.0)
+	_cog.draw.connect(_draw_cog_card)
 	_cog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_cog)
 	_name_plate = ColorRect.new()
@@ -513,9 +515,10 @@ func _layout() -> void:
 	_close_button.size = Vector2(side, side)
 	var cog_at := _floats(_COG_AT, _zone)
 	if cog_at.size() >= 2:
-		_place_box(_cog, Vector2(cog_at[0], cog_at[1] - _NAME_TALL), 0.3, 0.1)
+		_place_box(_cog, Vector2(cog_at[0], cog_at[1] - _NAME_TALL), 0.35, 0.105)
 	_layout_name()
 	_layout_cogs()
+	_cog.queue_redraw()
 	_place_arrow()
 	_refresh_cogs()
 	_place_cogs()
@@ -566,33 +569,41 @@ func _layout_name() -> void:
 	var room := _name_plate.size.x - 6.0
 	if wide > room:
 		px = maxi(int(float(px) * room / wide), 8)
-	_GUI.style_label(_name_label, _INK, px, Color(0, 0, 0, 0), 0)
+	_GUI.style_label(_name_label, Color.WHITE, px, _ART.INK, maxi(int(px * 0.3), 3))
 	_name_label.size = _name_plate.size
+
+
+## The street's name and its Cogs share one bright card, like the ToonTasks have.
+func _draw_cog_card() -> void:
+	var named := _name_plate.size.y if _name_plate.visible else 0.0
+	var tall := _cog.size.y + named
+	if tall < 12.0:
+		return
+	var tint := Color(0.15, 0.62, 0.98)
+	var area := Rect2(0.0, -named, _cog.size.x, tall).grow(tall * 0.05)
+	_ART.card(_cog, area, tall * 0.13, tint, tall * 0.03)
+	if named > 0.0:
+		_ART.blob(_cog, Rect2(0.0, -named, _cog.size.x, named), named * 0.4, tint.lightened(0.3), tint.darkened(0.12))
 
 
 func _layout_cogs() -> void:
 	if _percents.is_empty():
 		return
 	var span := _cog.size
-	var icon_px := span.y * 0.4
-	var font_px := maxi(int(span.y * 0.36), 8)
-	# Label spots inside the 6 by 2 card: Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
-	var spots: Array[Vector2] = [
-		Vector2(0.04, 0.25),
-		Vector2(0.04, 0.75),
-		Vector2(0.365, 0.25),
-		Vector2(0.365, 0.75),
-		Vector2(0.69, 0.5),
-	]
+	var step := span.x / _icons.size()
+	var icon_px := minf(span.y * 0.5, step * 0.8)
+	var font_px := maxi(int(span.y * 0.26), 8)
+	# One even row: each Cog type's badge, with its number underneath.
 	for index in _icons.size():
-		var origin := Vector2(spots[index].x * span.x, spots[index].y * span.y)
+		var middle := step * (index + 0.5)
 		var icon := _icons[index]
 		icon.size = Vector2(icon_px, icon_px)
-		icon.position = origin - Vector2(0.0, icon_px * 0.5)
+		icon.position = Vector2(middle - icon_px * 0.5, span.y * 0.09)
 		var percent := _percents[index]
-		percent.position = origin + Vector2(icon_px * 1.05, -icon_px * 0.5)
-		percent.size = Vector2(span.x * 0.28, icon_px)
 		_GUI.style_label(percent, _INK, font_px, Color(0, 0, 0, 0), 0)
+		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		percent.position = Vector2(middle - step * 0.5, span.y * 0.6)
+		percent.size = Vector2(step, span.y * 0.36)
 
 
 func _place_arrow() -> void:

@@ -97,6 +97,11 @@ const _SITES: Dictionary = {
 const _STAIRS_AT := Vector3(-17.0, 0.04, 5.2)
 
 
+## Who stands at one HQ's outpost: the leader first, then the Rangers.
+static func crew(yard: String) -> Array:
+	return (_SITES[yard] as Dictionary)["crew"]
+
+
 static func place(host: Node) -> void:
 	if host == null or Engine.is_editor_hint() or host.get_node_or_null(_NAME) != null:
 		return

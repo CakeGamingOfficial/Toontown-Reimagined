@@ -405,6 +405,11 @@ func win_leave() -> void:
 	if _phase == "gone":
 		return
 	_phase = "gone"
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null:
+		await toon.call("leave_by_hole")
+		if not is_inside_tree():
+			return
 	_RUN.trip = "out"
 	ToonLoading.change_to(_LOBBY)
 

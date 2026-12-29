@@ -1220,15 +1220,13 @@ func _place_line() -> void:
 	if _line == null or _camera == null:
 		return
 	_line_left = maxf(_line_left - get_process_delta_time(), 0.0)
+	# This Toon's words take the place of its name, like everyone else's.
+	if _player != null:
+		_player.set_meta("hush", _line_left > 0.0 and not (_book != null and _book.is_open()))
 	if _line_left <= 0.0 or _player == null or not _player.visible or (_book != null and _book.is_open()):
 		_line.visible = false
 		return
 	ToonGui.seat_over(_line, _player, _camera)
-	# The words sit over this Toon's own name, not on it.
-	var tag: Control = _nametags.own_tag() if _nametags != null else null
-	if _line.visible and tag != null and _line.get_rect().grow(12.0).intersects(tag.get_rect()):
-		var over := Vector2(tag.get_rect().get_center().x, tag.position.y - 2.0)
-		ToonGui.seat_bubble(_line, over, _camera.get_viewport().get_visible_rect())
 
 
 func _try_door() -> void:

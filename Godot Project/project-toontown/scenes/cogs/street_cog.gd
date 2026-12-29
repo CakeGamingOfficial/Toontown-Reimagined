@@ -229,6 +229,12 @@ func _apply_suit_scale(cog: Dictionary) -> void:
 	scale = Vector3.ONE * full_size(cog)
 
 
+## A suited model has its size built in. A Skelecog's node wears it instead, so anything
+## measured against a suited Cog has to leave this much out.
+func suit_scale() -> float:
+	return maxf(float(_source.get("scale", 1.0)), 0.1) if is_skelecog else 1.0
+
+
 static func full_size(cog: Dictionary) -> float:
 	var small := preload("res://scenes/battle/prototypes.gd").SHRUNK if bool(cog.get("shrunk", false)) else 1.0
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
@@ -1198,6 +1204,15 @@ func _street_stay(count: int) -> int:
 
 func present(cog: Dictionary, timing: Dictionary) -> void:
 	_clear_lose()
+	# A battle only says that this Cog is a Skelecog. Without the robot body, its regular
+	# suit would play the robot's moves at the wrong size, and nothing would reach its hands.
+	if bool(cog.get("skeleton", false)) and not cog.has("model"):
+		var called := str(cog["name"])
+		var made_of_light := bool(cog.get("laser", false))
+		cog = cog.duplicate()
+		StreetSuits.dress_skeleton(cog)
+		cog["laser"] = made_of_light
+		cog["name"] = called
 	# Factory suits stand and walk in place. The street route, and the drop
 	# out of the sky, belong to the street planner.
 	cog_code = str(cog["code"])

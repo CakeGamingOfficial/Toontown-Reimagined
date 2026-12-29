@@ -6,6 +6,7 @@ extends "res://scenes/cog_hq/crd_sabotage.gd"
 ## boss's attacks hit them. The sweeping arm is the one from Sabotage.
 
 const _REVIEW := preload("res://scenes/cog_hq/crd_review_district.gd")
+const _PANEL := preload("res://scenes/cog_hq/crd_paint_panel.gd")
 const _BAR := preload("res://scenes/cog_hq/boss_bar.gd")
 const _GADGET := preload("res://assets/cogs/bosses/protobot_gadget.glb")
 const _SHIELD := preload("res://scenes/cog_hq/crd_shield.gdshader")
@@ -16,7 +17,6 @@ const _COLORS: Array[Color] = [
 	Color(0.18, 0.42, 1.0), Color(0.62, 0.24, 0.88), Color(0.2, 0.78, 0.28), Color(0.42, 0.28, 0.18),
 ]
 const _WORDS: PackedStringArray = ["NOTHING", "RED", "YELLOW", "ORANGE", "BLUE", "PURPLE", "GREEN", "SLUDGE"]
-const _RECIPES := {3: "RED + YELLOW", 5: "RED + BLUE", 6: "YELLOW + BLUE"}
 const _TAP_RANGE := 13.0
 const _THROW_RANGE := 46.0
 const _DUCK := 0.67
@@ -26,7 +26,7 @@ const _POP_WIDE := 7.0
 const _PAD_WIDE := 5.4
 const _FALL_AT := 3.2
 const _FINISH := 12.2
-const _HOW := "Fill a flask at a paint tap, then throw it at the C.R.D.\nIt only works if it matches the shield!"
+const _HOW := "Break the C.R.D.'s shield with paint!\nYour flask has to match the shield's color."
 const _DOWN: PackedStringArray = [
 	"My shield! That was PEER-REVIEWED!",
 	"That is not how you use a flask!",
@@ -59,8 +59,11 @@ var _flights: Array[Dictionary] = []
 var _friends: Dictionary = {}
 var _tip := ""
 var _tip_left := 0.0
+var _tip_bad := false
 var _mixed := false
-var _titles: Array[Label] = []
+var _paint_card_ui: Control
+var _cam: Camera3D
+var _cam_was: Camera3D
 
 
 func start(boss: Node) -> void:
@@ -76,10 +79,13 @@ func start(boss: Node) -> void:
 		for channel: String in ToonNet.channels("crd-flask:"):
 			_friends[channel.get_slice(":", 1).to_int()] = {"toss": int(ToonNet.latest(channel).get("toss", 0)), "color": 0}
 	_make_labels()
-	# Its panel belongs behind the words.
-	_row.get_parent().move_child(_row, 0)
-	for index: int in 2:
-		_titles.append(_label(_notes.get_parent() as CanvasLayer))
+	_paint_card_ui = _PANEL.new()
+	_paint_card_ui.set("colors", _COLORS)
+	_paint_card_ui.set("words", _WORDS)
+	_paint_card_ui.set("inks", _INKS)
+	_row.get_parent().add_child(_paint_card_ui)
+	# It belongs behind the words.
+	_row.get_parent().move_child(_paint_card_ui, 0)
 	_make_shield()
 	_bar = _BAR.new()
 	_bar.name = "BossBar"
@@ -100,6 +106,7 @@ func shutdown() -> void:
 		_free(flight["node"])
 	_free(_shield)
 	_free(_toy)
+	_end_movie()
 	if _room != null and is_instance_valid(_room):
 		_room.call("erase_tap", -1)
 		for index: int in _REVIEW.PADS:
@@ -209,7 +216,7 @@ func _show_splash(splash: Dictionary) -> void:
 		"fizz":
 			if mine:
 				_sound(_BOSS_SFX + "General_throw_miss.ogg")
-				_advise("Wrong color! The shield is %s!" % _WORDS[int(_state["color"])], 2.4)
+				_advise("Wrong color! The shield is %s!" % _WORDS[int(_state["color"])], 2.4, true)
 
 
 func _shield_down() -> void:
@@ -467,7 +474,7 @@ func _strike(body: CharacterBody3D, amount: int = _HURT, from: Vector3 = Vector3
 
 
 func _check_hands(body: CharacterBody3D) -> void:
-	_prompt.visible = false
+	_show_prompt(false)
 	var down := _KEYS.use_held()
 	var pressed := down and not _used
 	_used = down
@@ -513,7 +520,7 @@ func _check_hands(body: CharacterBody3D) -> void:
 
 func _ask(text: String) -> void:
 	_prompt.text = text
-	_prompt.visible = true
+	_show_prompt(true)
 
 
 func _to_boss(body: Node3D) -> float:
@@ -712,7 +719,7 @@ func _burst(at: Vector3, ink: Color, amount: int, speed: float) -> void:
 
 func _end() -> void:
 	_ending = 0.0
-	_prompt.visible = false
+	_show_prompt(false)
 	_bar.call("finish")
 	_hot = false
 	_swept = true
@@ -724,6 +731,83 @@ func _end() -> void:
 	_crd.call("play", "dizzy")
 	_sound(_BOSS_SFX + "CHQ_VP_big_death.ogg")
 	_say("My hypothesis... was... WRONG?!", "")
+	_start_movie()
+
+
+# The last scene: the C.R.D. goes down its own trapdoor
+
+
+## Everyone watches this from the same places, and nobody walks off during it.
+func _start_movie() -> void:
+	if _cam != null:
+		return
+	_cam_was = get_viewport().get_camera_3d()
+	_cam = Camera3D.new()
+	_cam.name = "CrdFallCam"
+	_cam.fov = 58.0
+	_boss.get_parent().add_child(_cam)
+	_hold_toon(true)
+	var show: Node = _boss.get("_show")
+	if show != null:
+		show.call("_edge_names", false)
+	_aim_movie()
+
+
+func _end_movie() -> void:
+	if _cam == null:
+		return
+	if is_instance_valid(_cam_was):
+		_cam_was.current = true
+	_free(_cam)
+	_cam = null
+	_hold_toon(false)
+	var show: Node = _boss.get("_show")
+	if show != null:
+		show.call("_edge_names", true)
+
+
+func _hold_toon(held: bool) -> void:
+	var toon := _boss.get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null:
+		toon.call("hold_for_race", held)
+
+
+## The times follow the "fall" move in protobot_crd_boss.gd, which starts at _FALL_AT.
+func _aim_movie() -> void:
+	if _cam == null:
+		return
+	_cam.current = true
+	var at := _ending - _FALL_AT
+	var from := Vector3.ZERO
+	var look := Vector3.ZERO
+	if at < 0.0:
+		# Dizzy, it rolls back to the middle of the floor.
+		var along := smoothstep(0.0, 1.0, _ending / _FALL_AT)
+		from = Vector3(-21, 8, 36).lerp(Vector3(-16, 9, 33), along)
+		look = Vector3(_crd.position.x, 13.0, _crd.position.z)
+	elif at < 1.65:
+		# The floor opens, and the bench goes without it.
+		var along := smoothstep(0.0, 1.0, at / 1.65)
+		from = Vector3(17, 15, 27).lerp(Vector3(15, 14, 25), along)
+		look = Vector3(0, 6.5, 0)
+	elif at < 2.8:
+		# It looks up at everyone. Oh no.
+		var along := (at - 1.65) / 1.15
+		from = Vector3(0, 16.5, 27).lerp(Vector3(0, 17.0, 22), along)
+		look = Vector3(0, 16.5, 0)
+	elif at < 7.1:
+		# Down it goes, from over the edge of the pit.
+		var along := smoothstep(0.0, 1.0, clampf((at - 2.8) / 1.2, 0.0, 1.0))
+		from = Vector3(0, 27, 20).lerp(Vector3(0, 18, 14), along)
+		look = Vector3(0, 9, 0).lerp(Vector3(0, -7, -1), along)
+		if at > 3.46 and at < 4.1:
+			var shake := (4.1 - at) * 0.9
+			look += Vector3(sin(at * 71.0), cos(at * 63.0), 0.0) * shake
+	else:
+		# The trapdoor shuts, and that is the end of that.
+		from = Vector3(-14, 9, 30)
+		look = Vector3(0, 2.0, 0)
+	_cam.look_at_from_position(from, look)
 
 
 ## It rolls back to the middle of the room, which is a mistake.
@@ -739,8 +823,10 @@ func _run_ending(delta: float) -> void:
 		_crd.position = Vector3(0, _crd.position.y, 0)
 		_hush()
 		_crd.call("play", "fall")
+	_aim_movie()
 	if _ending >= _FINISH:
 		_ending = -1.0
+		_end_movie()
 		_boss.call("review_finished")
 
 
@@ -753,93 +839,71 @@ func _clear_trap(body: CharacterBody3D) -> void:
 	body.global_position = Vector3(at.x, maxf(at.y, 0.1), move_toward(at.z, 12.0 * out, get_process_delta_time() * 24.0))
 
 
-func _advise(text: String, seconds: float) -> void:
+func _advise(text: String, seconds: float, bad: bool = false) -> void:
 	_tip = text
+	_tip_bad = bad
 	_tip_left = seconds
 
 
 func _paint() -> void:
 	var view := get_viewport().get_visible_rect().size
-	var size := maxi(int(0.036 * view.y), 14)
-	for label: Label in [_notes, _prompt] + _titles:
-		if int(label.get_meta("size", 0)) != size:
-			label.set_meta("size", size)
-			ToonGui.style_label(label, Color.WHITE, size, Color(0.0, 0.0, 0.0, 0.85), 5)
-	ToonGui.place(_notes, view, 0.0, 0.62, 2.0, 0.2)
-	ToonGui.place(_prompt, view, 0.0, -0.55, 2.0, 0.15)
-	ToonGui.place(_row, view, 0.0, 0.42, 1.6, 0.2)
-	ToonGui.place(_titles[0], view, -0.4, 0.28, 0.8, 0.09)
-	ToonGui.place(_titles[1], view, 0.4, 0.28, 0.8, 0.09)
+	var tall := minf(view.y * 0.18 * _UI_SIZE.size_up(), view.x * 0.34 * _PANEL.GRID.y / _PANEL.GRID.x)
+	_paint_card_ui.size = _PANEL.GRID * tall / _PANEL.GRID.y
+	_paint_card_ui.position = Vector2((view.x - _paint_card_ui.size.x) * 0.5, view.y * 0.262)
 	var live := not _state.is_empty() and not has_meta("ended")
-	_row.visible = live
-	_titles[0].visible = live
-	_titles[1].visible = live
-	_notes.text = _notice()
+	_paint_card_ui.visible = live
+	_paint_banner(_notice(), 0.1, 0.25)
 	if not live:
 		return
 	_bar.call("show_health", "C.R.D.", float(_state["hp"]), float(_state["max"]))
-	var color := int(_state["color"])
-	_titles[0].text = "Shield: %s" % _WORDS[color] if _was_up else "Shield: DOWN"
-	_titles[1].text = "Your flask: %s" % ("EMPTY" if _color == 0 else _WORDS[_color])
-	var look := "%s %d %d %d %s %d %s" % [_notes.text == "", color, int(_state["cracks"]), int(_state["need"]), _was_up, _color, view]
-	if look != _drawn:
-		_drawn = look
-		_row.queue_redraw()
+	_paint_card_ui.call("show_state", _was_up, int(_state["color"]), int(_state["cracks"]), int(_state["need"]), _color)
 
 
+## What to do right now. Danger comes first, and then the next step with the flask.
 func _notice() -> String:
+	_alarm = false
 	if _state.is_empty() or has_meta("ended"):
 		return ""
 	var toy: Dictionary = _state["toy"]
+	if _was_up:
+		_alarm = true
+		if not _pads.is_empty():
+			return "Get off the flashing tiles!"
+		if _chased and (not _swept or _hot or _winding_up()):
+			return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.label("jump")
+		if not toy.is_empty() and int(toy["target"]) == ToonNet.peer_id():
+			return "The Failed Prototype is after you!\nLead it into the shield!"
+	_alarm = _tip_left > 0.0 and _tip_bad
 	if _tip_left > 0.0:
 		return _tip
 	if not _was_up:
-		return "The shield is down! Throw ANY color!"
-	if not toy.is_empty() and int(toy["target"]) == ToonNet.peer_id():
-		return "The Failed Prototype is after you!\nLead it into the shield!"
-	if not _pads.is_empty():
-		return "Get off the flashing tiles!"
-	if _chased and (not _swept or _hot or _winding_up()):
-		return "The C.R.D. is after you! Get ready to jump!"
-	if _age < 11.0:
+		return "The shield is down!\n" + ("Fill a flask with ANY color, quick!" if _color == 0 else "Throw your flask at the C.R.D. now!")
+	if _age < 6.0:
 		return _HOW
-	var color := int(_state["color"])
-	if _RECIPES.has(color) and _color != color:
-		return "%s = %s" % [_WORDS[color], _RECIPES[color]]
-	return ""
+	return _next_step(int(_state["color"]))
 
 
-## On the left the shield's color, with a dot for each crack it needs. On the
-## right what is in the Toon's flask.
+func _next_step(color: int) -> String:
+	var shield := _WORDS[color]
+	if _color == color:
+		return "Your %s flask matches the shield!\nGet close to the C.R.D. and throw it." % shield
+	if (_color | color) != color:
+		return "Your flask is %s, but the shield is %s.\nEmpty it at the drain, then try again." % [_WORDS[_color], shield]
+	var missing: PackedStringArray = []
+	var erased := int(_state["erased"])
+	for index: int in 3:
+		var paint := 1 << index
+		if color & paint and not _color & paint:
+			if index == erased:
+				return "The %s tap was erased!\nStay safe until it comes back." % _WORDS[paint]
+			missing.append(_WORDS[paint])
+	if _color != 0:
+		return "Good! Now add %s at its paint tap\nto make %s." % [missing[0], shield]
+	if missing.size() > 1:
+		return "The shield is %s.\nMix %s in one flask." % [shield, " and ".join(missing)]
+	return "The shield is %s.\nFill a flask at the %s paint tap." % [shield, shield]
+
+
+## Sabotage lights are not used here. The paint card shows everything instead.
 func _draw_row() -> void:
-	if _state.is_empty():
-		return
-	var unit := _row.size.y / 10.0
-	var middle := _row.size.x * 0.5
-	var apart := _row.size.x * 0.25
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.06, 0.07, 0.12, 0.62)
-	back.set_corner_radius_all(int(unit * 1.6))
-	var top := unit * (0.6 if _notes.text == "" else 10.6)
-	_row.draw_style_box(back, Rect2(Vector2(middle - apart * 2.0, -top), Vector2(apart * 4.0, unit * 14.6 + top)))
-	_draw_marks(Vector2(middle - apart, unit * 3.6), int(_state["color"]) if _was_up else 0, unit)
-	_draw_marks(Vector2(middle + apart, unit * 3.6), _color, unit)
-	if not _was_up:
-		return
-	var need := int(_state["need"])
-	for index: int in need:
-		var dot := Vector2(middle - apart + (float(index) - float(need - 1) * 0.5) * unit * 2.2, unit * 8.8)
-		_row.draw_circle(dot, unit * 0.85, Color(0, 0, 0, 0.8), true, -1.0, true)
-		_row.draw_circle(dot, unit * 0.6, Color(0.45, 1.0, 0.4) if index < int(_state["cracks"]) else Color(0.35, 0.37, 0.42), true, -1.0, true)
-
-
-func _draw_marks(at: Vector2, color: int, unit: float) -> void:
-	var bits := _bits(color)
-	var wide := unit * 6.6 * float(maxi(bits.size(), 1))
-	var box := _plate(color != 0, unit)
-	if color != 0:
-		box.border_color = _COLORS[color]
-		box.set_border_width_all(maxi(int(unit * 0.9), 2))
-	_row.draw_style_box(box, Rect2(at - Vector2(wide, unit * 6.6) * 0.5, Vector2(wide, unit * 6.6)))
-	for index: int in bits.size():
-		_draw_shape(bits[index], at + Vector2((float(index) - float(bits.size() - 1) * 0.5) * unit * 5.6, 0), unit * 0.92, _INKS[bits[index]])
+	pass

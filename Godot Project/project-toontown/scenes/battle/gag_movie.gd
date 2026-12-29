@@ -6388,7 +6388,10 @@ func _seat(prop: Node3D, host: Node, joint_name: String, pos: Vector3, hpr: Vect
 		var body := host as Node3D
 		var ahead := _forward(body).normalized()
 		var side := ahead.cross(Vector3.UP)
-		prop.global_position = body.global_position + (side * pos.x + ahead * pos.y + Vector3.UP * pos.z) * body.global_basis.get_scale().y
+		var grown := body.global_basis.get_scale().y
+		if body is StreetCog:
+			grown /= (body as StreetCog).suit_scale()
+		prop.global_position = body.global_position + (side * pos.x + ahead * pos.y + Vector3.UP * pos.z) * grown
 		prop.global_basis = Basis(side, ahead, Vector3.UP) * _panda_hpr(hpr.x, hpr.y, hpr.z)
 	prop.scale = Vector3(0.01, 0.01, 0.01)
 	prop.set_meta("grow", grow)

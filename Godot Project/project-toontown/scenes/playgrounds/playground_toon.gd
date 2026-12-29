@@ -714,7 +714,16 @@ func _ready() -> void:
 		_minigolf = null
 	# setFactoryInteriorZone. The exterior doors close, then enterTeleportIn
 	# plays on the factory floor. The toon does not ride the interior car.
-	if from_factory == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()) or (from_proto != "" and from_portal):
+	if from_factory == "in" or from_mint == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()) or (from_proto != "" and from_portal):
+		await _portal_in()
+		if sad_arrival:
+			await _death_ack()
+		_locked = false
+		_place_camera()
+		return
+	# A facility was won. The toon went into its hole inside, and comes out of it here.
+	if from_portal and "out" in [from_factory, from_mint, from_office, from_course]:
+		_tasks.note_hood(_hood)
 		await _portal_in()
 		if sad_arrival:
 			await _death_ack()
@@ -1498,6 +1507,18 @@ func visit_friend(point: Vector3, heading: float) -> void:
 	_body.global_position = point
 	_heading = heading
 	_face(_player, heading)
+
+
+## Turns the toon to look at a point. A boss room may have turned the body itself, and that
+## would be added to the heading, so the body goes back to straight first.
+func face_point(target: Vector3) -> void:
+	if _body == null:
+		return
+	_body.rotation = Vector3.ZERO
+	var way := target - _body.global_position
+	way.y = 0.0
+	if way.length_squared() > 0.0025:
+		visit_friend(_body.global_position, rad_to_deg(atan2(-way.x, -way.z)))
 
 
 ## DevConsole's Reload button frees the place and builds it again. This puts
@@ -6594,13 +6615,17 @@ func _add_world_tags(style: ToonStyle) -> void:
 
 
 func _place_line(delta: float) -> void:
+	_line_left = maxf(_line_left - delta, 0.0)
+	var talking := _line != null and _line_left > 0.0 and not (_book != null and _book.is_open())
+	# This Toon's words take the place of its name, like everyone else's.
+	if _player != null:
+		_player.set_meta("hush", talking)
 	_place_nametag()
 	_place_clerk_line(delta)
 	var shown := _shown_camera()
 	if _line == null or shown == null or _player == null:
 		return
-	_line_left = maxf(_line_left - delta, 0.0)
-	if _line_left <= 0.0 or not _player.visible or (_book != null and _book.is_open()):
+	if not talking or not _player.visible:
 		_line.visible = false
 		return
 	var point := _player.global_position + Vector3(0.0, 3.6, 0.0)
@@ -6613,10 +6638,6 @@ func _place_line(delta: float) -> void:
 	_line.visible = true
 	_line.reset_size()
 	var screen := shown.unproject_position(point)
-	# The words sit over this Toon's own name, not on it.
-	var tag: Control = _nametags.own_tag() if _nametags != null else null
-	if tag != null and tag.position.y < screen.y + 40.0 and absf(tag.get_rect().get_center().x - screen.x) < 200.0:
-		screen.y = minf(screen.y, tag.position.y - 2.0)
 	ToonGui.seat_bubble(_line, screen, _camera.get_viewport().get_visible_rect())
 
 

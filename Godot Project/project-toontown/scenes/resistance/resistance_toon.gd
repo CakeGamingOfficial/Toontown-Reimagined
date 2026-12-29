@@ -31,6 +31,14 @@ func dress(row: Array, heading: float, seller: bool) -> void:
 	_reach = float(_CALLS_OUT.get(String(row[0]), _REACH))
 	if seller:
 		add_to_group(_STREET_CLERK.GROUP)
+	_actor = make_actor(row)
+	add_child(_actor)
+	_turn(heading)
+	_shape()
+
+
+## A Toon in the Resistance uniform. It gets dressed once it is added to a scene.
+static func make_actor(row: Array) -> ToonActor:
 	var style := ToonStyle.new()
 	style.first_name = String(row[0])
 	style.head = String(row[1])
@@ -46,14 +54,23 @@ func dress(row: Array, heading: float, seller: bool) -> void:
 	style.bottom_map = _CLOTHES + String(row[7]) + ".png"
 	style.top_color = _WHITE
 	style.bot_color = _WHITE
-	_actor = ToonActor.new()
-	_actor.name = String(row[0])
+	var actor := ToonActor.new()
+	actor.name = String(row[0])
 	# A node's name cannot hold the dot in Al E. Bye.
-	_actor.set_meta("called", String(row[0]))
-	add_child(_actor)
-	_actor.show_style(style)
-	_actor.wear_accessories(row[8] as Dictionary)
-	_turn(heading)
+	actor.set_meta("called", String(row[0]))
+	actor.ready.connect(func() -> void:
+		actor.show_style(style)
+		actor.wear_accessories(row[8] as Dictionary), CONNECT_ONE_SHOT)
+	return actor
+
+
+static func turn_actor(actor: ToonActor, heading: float) -> void:
+	var body_scale := actor.global_basis.get_scale().x
+	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+	actor.global_basis = upright.rotated(Vector3.UP, deg_to_rad(heading)).scaled(Vector3.ONE * body_scale)
+
+
+func _shape() -> void:
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6
 	shape.height = 3.0
@@ -125,9 +142,7 @@ func _face_player() -> void:
 
 
 func _turn(heading: float) -> void:
-	var body_scale := _actor.global_basis.get_scale().x
-	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	_actor.global_basis = upright.rotated(Vector3.UP, deg_to_rad(heading)).scaled(Vector3.ONE * body_scale)
+	turn_actor(_actor, heading)
 
 
 func _host() -> Node:

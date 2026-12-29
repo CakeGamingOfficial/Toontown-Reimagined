@@ -24,6 +24,8 @@ const BATTLES: PackedStringArray = ["cogs", "skele", "cogs2"]
 const _WAIT := 60.0
 ## How long the opener has to send the Cogs before someone else is asked.
 const _OPEN := 6.0
+## The cutscenes with a Skip Cutscene button.
+const _SCENES: PackedStringArray = ["intro", "lesson"]
 const _SENDS: PackedStringArray = ["cfo-crane", "cj-shots", "ceo-seat", "crd-flask"]
 
 var kind := ""
@@ -47,6 +49,10 @@ var _since: Dictionary = {}
 var _told := ""
 var _pub := 0.0
 var _serve_seq := 0
+## Who wants to skip each cutscene. True for a press, false for a Toon that has already
+## seen the end of it. Scenes that got skipped are listed until the next round opens.
+var _skips: Dictionary = {}
+var _skipped: Array = []
 
 
 func setup(boss_kind: String, slug: String, trip: Dictionary, street_fights: Node) -> void:
@@ -136,7 +142,32 @@ func side_slug(round_number: int, side: int) -> String:
 	return "boss_%s_%d_%s:%s" % [kind, round_number, "b" if side == 1 else "a", named.get_slice(":", 1)]
 
 
+## A press of the Skip Cutscene button, or word that a Toon's cutscene is over.
+func skip(peer: int, scene: String, done: bool) -> void:
+	if not _SCENES.has(scene) or _skipped.has(scene) or not (_trip["peers"] as Dictionary).has(peer):
+		return
+	if not _skips.has(scene):
+		_skips[scene] = {}
+	if not (_skips[scene] as Dictionary).has(peer) or done:
+		_skips[scene][peer] = not done or bool((_skips[scene] as Dictionary).get(peer, false))
+	_count_skips()
+	_publish()
+
+
+## More than half of the group is enough. Toons that finished watching are only waiting,
+## so they agree with anyone who asks, but they never cut it short by themselves.
+func _count_skips() -> void:
+	for scene: String in _skips.keys():
+		var votes: Dictionary = _skips[scene]
+		if votes.values().has(true) and votes.size() * 2 > (_trip["peers"] as Dictionary).size():
+			_skipped.append(scene)
+			_skips.erase(scene)
+
+
 func leave(peer: int) -> void:
+	for scene: String in _skips:
+		(_skips[scene] as Dictionary).erase(peer)
+	_count_skips()
 	for phase: String in _ready:
 		(_ready[phase] as Dictionary).erase(peer)
 	for channel in _SENDS:
@@ -177,6 +208,8 @@ func _release(phase: String) -> void:
 	_end_battles()
 	_phase = phase
 	_n += 1
+	_skips.clear()
+	_skipped.clear()
 	_team = arrived()
 	_opened.clear()
 	_line = []
@@ -224,7 +257,8 @@ func _end_battles() -> void:
 
 
 func _publish() -> void:
-	var state := {"phase": _phase, "n": _n, "team": _team, "peers": arrived(), "lead": lead(), "opener": _opener}
+	var state := {"phase": _phase, "n": _n, "team": _team, "peers": arrived(), "lead": lead(), "opener": _opener,
+		"skips": _skips.duplicate(true), "skipped": _skipped.duplicate(), "group": (_trip["peers"] as Dictionary).size()}
 	var key := str(state)
 	if key == _told:
 		return

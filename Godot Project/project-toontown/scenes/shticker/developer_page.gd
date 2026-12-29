@@ -2496,7 +2496,7 @@ func _build_toon_panel() -> void:
 	var animals := PackedStringArray()
 	for code in ToonStyle.SPECIES:
 		animals.append(String(ToonStyle.SPECIES_NAME[code]))
-	_choices("look", "Animal", "", animals, Array(ToonStyle.SPECIES), func() -> String: return _toon_part("head").left(1), _pick_animal, 3)
+	_choices("look", "Animal", "", animals, Array(ToonStyle.SPECIES), func() -> String: return _toon_part("head").left(1), _pick_animal, 5)
 	_choices("look", "Snout", "The length of the snout or bill.", ["Short", "Long"], ["s", "l"], func() -> String: return _toon_part("head").substr(1, 1), _pick_head.bind(1))
 	_choices("look", "Ears", "The length of the ears.", ["Short", "Long"], ["s", "l"], func() -> String: return _toon_part("head").substr(2, 1), _pick_head.bind(2))
 	_choices("look", "Body", "How long the body is.", ToonStyle.SIZE_NAME, Array(ToonStyle.SIZES),

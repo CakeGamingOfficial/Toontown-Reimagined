@@ -81,6 +81,11 @@ func _add_features(style: ToonStyle, head_y: float, fur: Color) -> void:
 			_ear(Vector3(-0.16, head_y + 0.26, 0), long_ears, fur)
 			_ear(Vector3(0.16, head_y + 0.26, 0), long_ears, fur)
 			_sphere(Vector3(0, head_y - 0.06, 0.28), Vector3(0.16, 0.12, 0.12), fur.darkened(0.15))
+		"w":
+			_sphere(Vector3(-0.3, head_y + 0.12, 0), Vector3(0.24, 0.1, 0.1), fur)
+			_sphere(Vector3(0.3, head_y + 0.12, 0), Vector3(0.24, 0.1, 0.1), fur)
+			_sphere(Vector3(0, head_y + 0.2, -0.04), Vector3(0.42, 0.28, 0.4), fur.lerp(Color.WHITE, 0.72))
+			_sphere(Vector3(0, head_y - 0.08, muzzle_z), Vector3(0.15, 0.12, 0.13), fur)
 
 
 func _ear(at: Vector3, long_ear: bool, color: Color) -> void:

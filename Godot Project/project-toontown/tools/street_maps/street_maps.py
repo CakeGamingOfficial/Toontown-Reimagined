@@ -395,6 +395,7 @@ def pancake():
     keep=[(*back(p,6),12) for p in D['place']]+[(5,92,17),(110,0,20),(0,0,84)]; T=[hx('e8862c'),hx('d9502c'),hx('f0b53a'),hx('b9a63a'),hx('c96f2a')]
     sprinkle(s,R,land,shape([low],19,[(170,0,34,28)]),keep,lambda x,z:s.tree(x,z,T[int(x+z)%5],4.9),150)
     s.flush(); finish(s,[(acorn_sign,-140,128)],'acorn_acres_19300_english.png')
-os.makedirs(OUT,exist_ok=True)
 ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake)
-for f in sys.argv[3:] or ALL: ALL[f]()
+if __name__=='__main__':
+    os.makedirs(OUT,exist_ok=True)
+    for f in sys.argv[3:] or ALL: ALL[f]()

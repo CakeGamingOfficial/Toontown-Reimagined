@@ -1,7 +1,7 @@
 """Export the C.E.O. banquet table, food, seltzer bottle, snacks, and sit clips.
 
 Phase 12 ships sit reels for suit A and suit C. Suit B only has the tray reels.
-Body B's sit clips are suit A's channels with the anim root renamed to suitB.
+Body B's sit clips are suit A's, moved over bone by bone.
 """
 from __future__ import annotations
 
@@ -192,18 +192,15 @@ def bake_trays() -> None:
         model.removeNode()
 
 
-def _rename_part(part, old: str, new: str) -> None:
-    if part.getName() == old:
-        part.setName(new)
-    for index in range(part.getNumChildren()):
-        _rename_part(part.getChild(index), old, new)
 
 
 def bake_body_b_sits() -> None:
-    # Suit A is the nearer body height (6.06 against B's 5.29; C is 4.14).
-    # Renaming the anim root lets those channels pose suit B's matching joints.
+    # The original has no sitting clip for suit B. Its bones are close to suit A's,
+    # but many have other names, so each one follows the suit A bone it stands
+    # nearest to. Suit A is shrunk to suit B's height first.
     import export_make_a_toon as toon_export
     import export_toon_walk as walk_export
+    from panda3d.core import Mat4
 
     game = Path(r"G:\Toontown-Reimagined\Original Toontown Assets\Game Assets")
     getModelPath().prependDirectory(Filename.from_os_specific(str(game)))
@@ -213,51 +210,109 @@ def bake_body_b_sits() -> None:
         if not path.exists():
             return None
         node = Loader.getGlobalPtr().loadSync(Filename.from_os_specific(str(path)))
-        if node is None:
-            return None
-        return NodePath(node)
+        return None if node is None else NodePath(node)
 
     toon_export.load_model = load_game
     street.ASSETS = game
     street.load_model = load_game
-    body = "b"
-    mod, _heads, neutral, _phase = street.BODIES[body]
-    model = load_game(mod)
-    if model is None:
-        raise RuntimeError("missing " + mod)
-    saved, _control = street.pose_neutral(model, neutral)
-    street.BODIES_NEUTRAL[body] = _control
-    model.setTag("suit_body", body)
-    real_bind = walk_export.bind_anim
+    shrink = Mat4.scaleMat(5.29 / 6.06)
 
-    def bind_anim(root, relative: str):
-        anim = load_game(relative)
-        if anim is None:
-            raise RuntimeError("missing " + relative)
-        part = anim.find("**/+AnimBundleNode").node().getBundle()
-        _rename_part(part, "suitA", "suitB")
-        character = root.find("**/+Character")
-        control = character.node().getBundle(0).bindAnim(part, -1)
-        toon_export._KEEP.append(anim)
-        return control
+    def bones(model) -> dict:
+        found: dict = {}
 
-    walk_export.bind_anim = bind_anim
-    try:
-        for key, stem in SIT:
-            relative = "phase_12/models/char/suitA-%s.bam" % stem
-            dest = ANIMS / body / ("%s.walk" % key)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if dest.exists():
-                dest.unlink()
-            print("bake", body, key, flush=True)
-            frames, rate = street.bake_clip(model, saved, relative, dest)
-            size = dest.stat().st_size if dest.exists() else 0
-            print("  ", frames, rate, size, flush=True)
-            if frames <= 0 or size <= 0:
-                raise RuntimeError("empty bake " + key)
-    finally:
-        walk_export.bind_anim = real_bind
-    model.removeNode()
+        def walk(part, parent) -> None:
+            for index in range(part.getNumChildren()):
+                child = part.getChild(index)
+                if hasattr(child, "getNetTransform"):
+                    found[child.getName()] = (child, parent)
+                    walk(child, child.getName())
+                else:
+                    walk(child, parent)
+
+        walk(model.find("**/+Character").node().getBundle(0), None)
+        return found
+
+    def net(bone):
+        mat = Mat4()
+        bone.getNetTransform(mat)
+        return Mat4(mat)
+
+    tall = load_game(street.BODIES["a"][0])
+    street.pose_neutral(tall, street.BODIES["a"][2])
+    tall_neutral = walk_export.bind_anim(tall, street.BODIES["a"][2])
+    tall_bundle = tall.find("**/+Character").node().getBundle(0)
+
+    def pose_tall(control, frame: int) -> dict:
+        for each in tall_controls:
+            tall_bundle.setControlEffect(each, 1.0 if each is control else 0.0)
+        control.pose(frame)
+        tall_bundle.forceUpdate()
+        return {name: net(row[0]) * shrink for name, row in tall_bones.items()}
+
+    tall_controls = [tall_neutral]
+    tall_bones = bones(tall)
+    tall_rest = pose_tall(tall_neutral, 0)
+
+    for key, stem in SIT:
+        # A fresh model each time, because taking hold of a bone cannot be undone.
+        model = load_game(street.BODIES["b"][0])
+        saved, neutral = street.pose_neutral(model, street.BODIES["b"][2])
+        bundle = model.find("**/+Character").node().getBundle(0)
+        short = bones(model)
+        rest = {name: net(row[0]) for name, row in short.items()}
+        names = [name for name in street.JOINTS if not model.find("**/" + name).isEmpty()]
+        bind = dict(walk_export.joint_matrices(model, tuple(names)))
+        pairs: dict = {}
+        known = {"cons_Lwrist": "Lh_wrist", "jnt3_2": "jnt24_2", "jnt8_1": "jnt28_1", "scale_jnt3_1": "scale_jnt24_1", "scale_jnt9_1": "scale_jnt27_1"}
+        plain = {name.lower(): name for name in tall_rest if "jnt" not in name}
+        for name in rest:
+            other = known.get(name) or plain.get(name.lower(), plain.get(name.lower().rstrip("1")))
+            if other is None or ("jnt" in name and name not in known):
+                spot = rest[name].getRow3(3)
+                other = min(tall_rest, key=lambda each: (tall_rest[each].getRow3(3) - spot).length())
+            pairs[name] = other
+            if key == "sit":
+                print("  ", name, "<-", other, "%.2f" % (tall_rest[other].getRow3(3) - rest[name].getRow3(3)).length())
+        grips = {}
+        for name in short:
+            grip = NodePath(name)
+            if not bundle.controlJoint(name, grip.node()):
+                raise RuntimeError("cannot hold " + name)
+            grips[name] = grip
+        control = walk_export.bind_anim(tall, "phase_12/models/char/suitA-%s.bam" % stem)
+        tall_controls.append(control)
+        walked = []
+        joint_frames: dict = {name: [] for name in names}
+        for frame in range(control.getNumFrames()):
+            posed = pose_tall(control, frame)
+            spots = {}
+            for name in short:
+                turn = Mat4(tall_rest[pairs[name]])
+                turn.invertInPlace()
+                spots[name] = rest[name] * turn * posed[pairs[name]]
+            walk_export.restore(model, saved)
+            for name, (_bone, parent) in short.items():
+                local = spots[name]
+                if parent is not None:
+                    under = Mat4(spots[parent])
+                    under.invertInPlace()
+                    local = local * under
+                grips[name].setMat(local)
+            bundle.forceUpdate()
+            toon_export.bake_skinning(model)
+            walked.append(walk_export.collect_named(model))
+            for joint_name, matrix in walk_export.joint_matrices(model, tuple(names)):
+                joint_frames[joint_name].append(matrix)
+        nodes = []
+        for node_index, (node_name, surfaces) in enumerate(walked[0]):
+            packed = []
+            for surface_index, (_base, uvs) in enumerate(surfaces):
+                packed.append((uvs, [frame[node_index][1][surface_index][0] for frame in walked]))
+            nodes.append((node_name, packed))
+        dest = ANIMS / "b" / ("%s.walk" % key)
+        walk_export.write_walk(dest, len(walked), nodes, [(name, bind[name], joint_frames[name]) for name in names])
+        print("bake b", key, len(walked), dest.stat().st_size, flush=True)
+        model.removeNode()
 
 
 def main() -> None:

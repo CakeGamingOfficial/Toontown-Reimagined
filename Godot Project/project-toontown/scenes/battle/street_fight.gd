@@ -1638,6 +1638,14 @@ func _ride_office() -> void:
 		ride.call("win_leave")
 
 
+## The Club President is the end of the golf course. Nobody has to find the last kart.
+func _ride_course() -> void:
+	var scene := get_tree().current_scene
+	var ride := scene.get_node_or_null("CourseKarts") if scene != null else null
+	if ride != null and ride.has_method("win_leave"):
+		ride.call("win_leave")
+
+
 func _ride_mint() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
@@ -3087,6 +3095,11 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != office_key:
 			_factory_key = office_key
 			leaving = true
+	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "course" and bool(fight.get("boss_down", false)):
+		var course_key := "course:%s" % fight.get("id", 0)
+		if _factory_key != course_key:
+			_factory_key = course_key
+			leaving = true
 	if bool(fight.get("hall_won", false)):
 		var hall_key := "hall:%s" % fight.get("id", 0)
 		if _factory_key != hall_key:
@@ -3166,6 +3179,8 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		_ride_hall()
 	elif leaving and bool(fight.get("office_won", false)):
 		_ride_office()
+	elif leaving and _TRIPS.kind_of(String(fight.get("slug", ""))) == "course":
+		_ride_course()
 	elif leaving:
 		_ride_factory()
 

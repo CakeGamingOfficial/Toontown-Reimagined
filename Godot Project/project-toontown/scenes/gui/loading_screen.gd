@@ -8,7 +8,8 @@ extends CanvasLayer
 ## along it.
 
 const _LOGO := preload("res://assets/gui/loading/toontown_logo.png")
-const _SCROLL := preload("res://assets/gui/loading/scroll.png")
+const _ART := preload("res://scenes/shticker/card_art.gd")
+const _TIP_ICON := preload("res://assets/gui/quests/icons/scroll.png")
 const _PIE := preload("res://assets/gui/loading/pie.png")
 const _MAP := preload("res://assets/gui/worldmap/whole.jpg")
 const _PLACES_ON_MAP := preload("res://scenes/shticker/map_places.gd")
@@ -17,7 +18,7 @@ const _PHOTO_PAINT := preload("res://scenes/gui/loading_photo.gdshader")
 const _BAR_PAINT := preload("res://scenes/gui/loading_bar.gdshader")
 
 const _TIP := Color(0.4, 0.3, 0.2, 1.0)
-const _TIP_TITLE := Color(0.82, 0.16, 0.12, 1.0)
+const _TIP_TINT := Color(0.15, 0.62, 0.98, 1.0)
 const _HEADING := Color(1.0, 0.93, 0.2, 1.0)
 const _HEADING_INK := Color(0.1, 0.1, 0.32, 1.0)
 ## Half the bar's length over half its height.
@@ -244,8 +245,7 @@ const _GOLF: PackedStringArray = [
 var _sky: ColorRect
 var _photo: ColorRect
 var _logo: TextureRect
-var _scroll: TextureRect
-var _tip_title: Label
+var _card: Control
 var _tip: Label
 var _heading: Label
 var _heading_ink: Array[Label] = []
@@ -264,12 +264,12 @@ func _ready() -> void:
 	_sky = _painted(_SKY_PAINT)
 	_sky.mouse_filter = Control.MOUSE_FILTER_STOP
 	_logo = _picture(_LOGO)
-	_scroll = _picture(_SCROLL)
+	_card = Control.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.draw.connect(_draw_card)
+	add_child(_card)
 	_photo = _painted(_PHOTO_PAINT)
 	(_photo.material as ShaderMaterial).set_shader_parameter("map", _MAP)
-	_tip_title = _words()
-	_tip_title.text = "TOON TIP"
-	_tip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip = _words()
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -510,16 +510,14 @@ func _layout() -> void:
 	_sky.position = Vector2.ZERO
 	_sky.size = view
 	(_sky.material as ShaderMaterial).set_shader_parameter("aspect", view.x / view.y)
-	# The picture and the scroll share the middle. A place that is not on the
-	# map has only the scroll.
-	var scroll_x := 0.36 if _photo.visible else 0.0
-	_place(_scroll, view, scroll_x, -0.19, 1.2, 0.76)
+	# The picture and the tip card share the middle. A place that is not on the
+	# map has only the card.
+	var card_x := 0.36 if _photo.visible else 0.0
+	_place(_card, view, card_x, -0.19, 1.16, 0.72)
+	_card.queue_redraw()
 	_place(_photo, view, -0.62, -0.19, 0.72, 0.72)
-	var title_px := _px(view, 0.085)
-	ToonGui.style_label(_tip_title, _TIP_TITLE, title_px, Color(0, 0, 0, 0), 0)
-	_place(_tip_title, view, scroll_x, 0.03, 1.0, 0.12)
 	ToonGui.style_label(_tip, _TIP, _px(view, 0.068), Color(0, 0, 0, 0), 0)
-	_place(_tip, view, scroll_x, -0.245, 1.02, 0.44)
+	_place(_tip, view, card_x, -0.27, 1.02, 0.46)
 	_place(_bar, view, 0.0, -0.86, 0.12 * _BAR_SHAPE, 0.12)
 	_pie.size = Vector2.ONE * float(_px(view, 0.21))
 	_pie.pivot_offset = _pie.size * 0.5
@@ -540,6 +538,20 @@ func _layout() -> void:
 		# A little lower than it is wide, so the words stand off the hills.
 		ink.position = _heading.position + Vector2.from_angle(TAU * float(index) / 8.0) * thick + Vector2(0.0, thick * 0.5)
 	_move()
+
+
+## The tip sits on the same bright card as a ToonTask, with its gold medal.
+func _draw_card() -> void:
+	var box := _card.size
+	if box.y < 20.0:
+		return
+	var tall := box.y
+	var edge := tall * 0.026
+	_ART.card(_card, Rect2(Vector2.ZERO, box), tall * 0.1, _TIP_TINT, edge)
+	var band := Rect2(edge * 2.0, edge * 2.0, box.x - edge * 4.0, tall * 0.17)
+	_ART.blob(_card, band, tall * 0.075, _TIP_TINT.lightened(0.3), _TIP_TINT.darkened(0.12))
+	_ART.write(_card, "Toon Tip", band.get_center(), int(tall * 0.135), box.x * 0.6, Color.WHITE, _ART.INK, maxi(int(tall * 0.034), 3), 0.5, ToonGui.sign_font())
+	_ART.medal(_card, Vector2(tall * 0.17, tall * 0.13), tall * 0.155, Color(1.0, 0.62, 0.3), _TIP_ICON, 0.0)
 
 
 ## The parts that change every frame.

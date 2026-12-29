@@ -37,6 +37,7 @@ const _CJ: Array = [
 const _CRD_CELLS: Array[Vector3] = [Vector3(-27, 0.1, 24), Vector3(27, 0.1, 24)]
 const _CRD_SECOND := 6
 const _CRD_TUBES: Array[Vector3] = [Vector3(-57, 0.1, 6.5), Vector3(57, 0.1, 6.5)]
+const _SKIP_BUTTON := preload("res://scenes/gui/skip_button.gd")
 const _TOGETHER: PackedStringArray = ["cogs", "skele", "cogs2", "pies", "cranes", "cannons", "evidence", "banquet", "seltzer"]
 
 var _kind := ""
@@ -68,6 +69,8 @@ var _dizzy := 0.0
 var _marker := 0.0
 var _shots := 0
 var _toon_jurors := 0
+## Only the ones that this player's own cannon seated.
+var _own_jurors := 0
 var _cj_won := false
 var _ceo_won := false
 var _cj_hit_seq := 0
@@ -102,6 +105,11 @@ var _holding := false
 var _note := ""
 var _note_left := 0.0
 var _layer: CanvasLayer
+var _skip_button: Button
+var _skip_scene := ""
+var _skip_call: Callable
+var _skip_voted := false
+var _skip_send := 0.0
 var _title: Label
 var _body: Label
 var _bar: ProgressBar
@@ -152,7 +160,8 @@ var _cfo_hit_seq := 0
 var _epi_pages: PackedStringArray = PackedStringArray()
 var _cfo_reward_lines: PackedStringArray = PackedStringArray()
 var _cfo_exp_before: Dictionary = {}
-var _cfo_earned: Dictionary = {}
+# The new suit level is shown after the victory screen.
+var _promoted_now := false
 var _cj_reward_lines: PackedStringArray = PackedStringArray()
 var _cj_exp_before: Dictionary = {}
 var _cj_chat_bonus := -2
@@ -160,7 +169,6 @@ var _cj_hold := false
 var _epi_at := 0
 var _dancing := false
 var _dance_heading := 0.0
-var _crd_done := false
 var _epi_danced := false
 var _epi_fired := false
 var _round_line := ""
@@ -241,6 +249,7 @@ func _process(delta: float) -> void:
 		_cog_tags.place()
 	_keep_score()
 	_join_group(delta)
+	_follow_skip(delta)
 	_follow_phase()
 	_keep_toon_camera()
 	if _over:
@@ -474,21 +483,21 @@ func _intro() -> void:
 	if (_kind == "vp" or _kind == "crd") and _show != null:
 		_body.text = ""
 		_show.call("play", "intro")
-		_button("Skip", _skip_show)
+		_offer_skip("intro", _skip_show)
 		return
 	if _kind == "cfo":
 		_rounds.call("start_cfo_intro", self)
-		_button("Skip", _skip_cfo_intro)
+		_offer_skip("intro", _skip_cfo_intro)
 		return
 	if _kind == "cj":
 		_body.text = ""
 		_rounds.call("start_cj_intro", self)
-		_button("Skip", _skip_cj_intro)
+		_offer_skip("intro", _skip_cj_intro)
 		return
 	if _kind == "ceo":
 		_body.text = ""
 		_rounds.call("start_ceo_intro", self)
-		_button("Skip", _skip_ceo_intro)
+		_offer_skip("intro", _skip_ceo_intro)
 		return
 	_body.text = _intro_line()
 	_button("Continue", _after_intro)
@@ -531,6 +540,79 @@ func _start_show(the_phase: String) -> void:
 		])
 	_show.call("pages", the_phase, lines)
 	_button("Continue", _next_show)
+
+
+## Puts up the Skip Cutscene button. The scene is the phase it plays in.
+func _offer_skip(scene: String, the_call: Callable) -> void:
+	_close_skip()
+	_skip_scene = scene
+	_skip_call = the_call
+	_skip_voted = false
+	_skip_button = _SKIP_BUTTON.new()
+	_layer.add_child(_skip_button)
+	_skip_button.pressed.connect(_press_skip)
+
+
+## Alone it skips right away. In a group it is one vote.
+func _press_skip() -> void:
+	if _skip_scene == "" or _skip_voted:
+		return
+	if _group_size() < 2:
+		_do_skip()
+		return
+	_skip_voted = true
+	_skip_send = 0.0
+	_follow_skip(0.0)
+
+
+func _do_skip() -> void:
+	var the_call := _skip_call
+	_close_skip()
+	the_call.call()
+
+
+func _close_skip() -> void:
+	_skip_scene = ""
+	if is_instance_valid(_skip_button):
+		_skip_button.queue_free()
+	_skip_button = null
+
+
+func _group_size() -> int:
+	if not ToonNet.networked():
+		return 1
+	var riders: Array = _TRIPS.mine().get("riders", [])
+	return maxi(maxi(_TRIPS.boss_peers().size(), riders.size()), int(_TRIPS.boss_channel("boss").get("group", 1)))
+
+
+## Keeps the vote going, and skips for everyone once more than half the group wants to.
+func _follow_skip(delta: float) -> void:
+	if _skip_scene == "":
+		return
+	if _over or _phase != _skip_scene or _waiting_for != "":
+		# This Toon saw it to the end. That counts for a slower one who wants to skip.
+		if ToonNet.networked():
+			_TRIPS.send("skip", {"scene": _skip_scene, "done": true})
+		_close_skip()
+		return
+	if not ToonNet.networked():
+		return
+	var room := _TRIPS.boss_channel("boss")
+	if (room.get("skipped", []) as Array).has(_skip_scene):
+		_do_skip()
+		return
+	var votes: Dictionary = (room.get("skips", {}) as Dictionary).get(_skip_scene, {})
+	if _skip_voted and not votes.has(ToonNet.peer_id()):
+		# Asked again each second, in case the room had not heard of this Toon yet.
+		_skip_send -= delta
+		if _skip_send <= 0.0:
+			_skip_send = 1.0
+			_TRIPS.send("skip", {"scene": _skip_scene})
+	@warning_ignore("integer_division")
+	var needed := _group_size() / 2 + 1
+	if is_instance_valid(_skip_button):
+		var count := votes.size() if votes.values().has(true) else 0
+		_skip_button.call("show_votes", maxi(count, 1 if _skip_voted else 0), needed, _skip_voted)
 
 
 func _skip_show() -> void:
@@ -628,6 +710,7 @@ func play_gag_reward(loadout: ToonLoadout, before: Dictionary, earned: Dictionar
 	var panel := RewardPanel.new()
 	panel.name = "VpReward"
 	panel.z_index = 40
+	panel.empty_hold = 4.5
 	_layer.add_child(panel)
 	if toon_name == "":
 		toon_name = "Toon"
@@ -787,8 +870,6 @@ func _hit_cog(index: int, damage: int, track: int, level: int, loadout: ToonLoad
 		if journal != null:
 			journal.note_cog_defeat(String(cog["code"]), _zone, _letter, int(cog["level"]), bool(cog["skeleton"]), 0, false)
 		var gained := (level + 1) * 2
-		if _kind == "cfo":
-			_cfo_earned[track] = int(_cfo_earned.get(track, 0)) + gained
 		loadout.add_experience(track, gained)
 	_cogs[index] = cog
 
@@ -892,7 +973,7 @@ func _start_lesson() -> void:
 	if _rounds != null:
 		_rounds.call("play_music", "battle3")
 	_rounds.call("start_cfo_lesson", self)
-	_button("Skip", _skip_cfo_lesson)
+	_offer_skip("lesson", _skip_cfo_lesson)
 
 
 func finish_cfo_lesson() -> void:
@@ -947,6 +1028,7 @@ func _start_cannons() -> void:
 	_title.text = "Cannon Round"
 	_shots = 0
 	_toon_jurors = 0
+	_own_jurors = 0
 	_rounds.call("start_cannons", self)
 
 
@@ -967,7 +1049,8 @@ func _start_evidence() -> void:
 		_cj_hit_seq = randi_range(1, 40000)
 	_weight = 1
 	if int(row[4]) != 0:
-		_weight = 1 + maxi(_toon_jurors - int(row[5]), 0)
+		# calculateWeightPerToon. Each player's evidence counts the jurors they seated.
+		_weight = 1 + maxi(_own_jurors - int(row[5]), 0)
 	_lawyers.clear()
 	for _lawyer in int(row[2]):
 		_lawyers.append(0.0)
@@ -1285,14 +1368,16 @@ func _start_reward() -> void:
 	var spoken := _apply_suit_promotion()
 	if spoken.begins_with("You have been promoted"):
 		lines.append(spoken)
-		await _play_promotion()
+		_promoted_now = _kind in ["cfo", "cj", "ceo"]
+		if not _promoted_now:
+			await _play_promotion()
 	_body.text = "\n".join(lines)
 	_bar.value = _bar.max_value
 	if _kind == "cfo":
 		_cfo_reward_lines = lines
 		_body.text = ""
 		if _rounds != null:
-			_rounds.call("start_cfo_victory")
+			_rounds.call("start_win_dance")
 		_finish_cfo_victory()
 		return
 	if _kind == "cj":
@@ -1308,8 +1393,25 @@ func _start_reward() -> void:
 	_button("Return to the lobby", _leave)
 
 
-## The Toon dances, sees what its gags earned and the end card, and then what the
-## C.R.D. left behind. After that it can look round and ride back down.
+## What the Ranger says after the C.R.D. fight: the Prototype first, then the suit.
+func _ranger_pages(prize: int, spoken: String, news: PackedStringArray) -> Array[Dictionary]:
+	var lab := preload("res://scenes/battle/prototypes.gd")
+	var pages: Array[Dictionary] = [{"words": "You did it! You stopped the C.R.D.!\nI'm Mal Function, a Ranger with the Toon Resistance."}]
+	if prize >= 0:
+		pages.append({"words": "Look what the C.R.D. left behind!\nIt's a Prototype called the %s, and it's all yours." % lab.NAMES[prize], "prize": prize})
+		pages.append({"words": "%s\nIt only works once! Use it from the SOS page in a Cog battle." % lab.WHAT[prize], "prize": prize})
+	else:
+		pages.append({"words": "The C.R.D. left a Prototype behind, but your pockets are full!\nYou already have %d of each. Use one in a Cog battle to make room." % _REWARDS.CAP})
+	if spoken.begins_with("You have been promoted"):
+		pages.append({"words": "I found your promotion papers in the lab, too.\nCongratulations! You're now %s" % spoken.trim_prefix("You have been promoted to ").trim_suffix(".") + "!"})
+	for line in news:
+		pages.append({"words": line})
+	pages.append({"words": "The Resistance is lucky to have you.\nSee ya!"})
+	return pages
+
+
+## The Toon dances, sees what its gags earned and the end card. Then a Ranger tells it
+## about its prize and its promotion, and it teleports home.
 func _start_crd_reward() -> void:
 	var toon := get_parent().get_node_or_null("PlaygroundToon")
 	var body := get_parent().get_node_or_null("Player") as Node3D
@@ -1323,7 +1425,8 @@ func _start_crd_reward() -> void:
 		way = way.normalized() if way.length() > 3.0 else Vector3(0, 0, 1)
 		_dance_heading = rad_to_deg(atan2(-way.x, -way.z))
 		toon.call("visit_friend", body.global_position, _dance_heading)
-		camera.look_at_from_position(body.global_position + way * 7.5 + Vector3(0, 3.4, 0), body.global_position + Vector3(0, 2.9, 0))
+		camera.fov = 60.0
+		camera.global_transform = win_shot(actor)
 		camera.current = true
 		actor.play_gesture("victory", 1.0, true)
 		_dancing = true
@@ -1332,54 +1435,31 @@ func _start_crd_reward() -> void:
 	_sound_once("res://assets/audio/sfx/ENC_Win.mp3")
 	# These are saved before any card is up, so closing the game keeps them.
 	var prize: int = _REWARDS.grant_prototype()
-	var lines := _dept_promotion_lines()
+	var news := _dept_promotion_lines()
 	var spoken := _apply_suit_promotion()
-	await get_tree().create_timer(2.5).timeout
+	_promoted_now = spoken.begins_with("You have been promoted")
+	await _show_win_cards(_ceo_exp_before)
 	if not is_inside_tree():
 		return
-	var loadout := _loadout()
-	if loadout != null and not _ceo_exp_before.is_empty():
-		var earned := {}
-		var most := 0
-		for track in ToonLoadout.TRACK_COUNT:
-			earned[track] = maxi(loadout.experience_of(track) - int(_ceo_exp_before.get(track, 0)), 0)
-			most = maxi(most, int(earned[track]))
-		if most > 0:
-			await play_gag_reward(loadout, _ceo_exp_before, earned, "", false)
-	if not is_inside_tree():
-		return
-	await _SUMMARY.present()
-	if not is_inside_tree():
-		return
-	var cards: CanvasLayer = load("res://scenes/cog_hq/crd_prize.gd").new()
-	add_child(cards)
-	var lab := preload("res://scenes/battle/prototypes.gd")
-	if prize >= 0:
-		await cards.call("show_card", "You got a Prototype!", "%s: %s\n\nIt works once. Use it from the SOS page in a Cog battle." % [lab.NAMES[prize], lab.WHAT[prize]], prize)
-	else:
-		await cards.call("show_card", "No room for a Prototype!", "The C.R.D. left one behind, but you already hold %d of each. Use one in a Cog battle to make room." % _REWARDS.CAP)
-	if spoken.begins_with("You have been promoted"):
-		cards.visible = false
-		await _play_promotion()
-		cards.visible = true
-		lines.insert(0, spoken)
-	for line in lines:
-		await cards.call("show_card", "Protobot suit", line)
-	cards.queue_free()
 	_dancing = false
 	if _show != null:
 		_show.call("music", "epilogue")
+	if actor != null:
+		actor.clear_gesture()
+		actor.release_held_pose()
+	var ranger: CanvasLayer = preload("res://scenes/cog_hq/crd_ranger.gd").new()
+	add_child(ranger)
+	await ranger.call("play", self, _ranger_pages(prize, spoken, news))
+	if not is_inside_tree():
+		return
+	ranger.queue_free()
 	if toon != null:
-		if actor != null:
-			actor.clear_gesture()
-			actor.release_held_pose()
 		toon.call("hold_for_race", false)
 	var view: Camera3D = toon.get("_camera") if toon != null else null
 	if view != null:
 		view.current = true
 	camera.queue_free()
-	_crd_done = true
-	_button("Return to the lobby", _leave)
+	get_tree().create_timer(0.5).timeout.connect(_teleport_home)
 
 
 func _sound_once(path: String) -> void:
@@ -1390,16 +1470,10 @@ func _sound_once(path: String) -> void:
 	player.play()
 
 
-## Other players see the dance too. Later, walking into the elevator leaves.
+## Other players see the dance too.
 func _after_crd() -> void:
 	if _dancing:
 		get_parent().get_node("PlaygroundToon").call("party_pose", _dance_heading, 0.0, false, "victory")
-	if not _crd_done:
-		return
-	var body := get_parent().get_node_or_null("Player") as Node3D
-	if body != null and body.global_position.z > 65.0:
-		_crd_done = false
-		_leave()
 
 
 func cfo_intro_line(text: String, cog: bool) -> void:
@@ -1489,25 +1563,75 @@ func ceo_victory_done() -> void:
 	_go("reward")
 
 
+## Where the camera stands for a Toon's victory dance. The card covers the top of the
+## screen, so the view is aimed over the Toon's head and the Toon dances under the card.
+func win_shot(actor: Node3D, turn := 0.0) -> Transform3D:
+	var tall := 4.0
+	# A Cog disguise is taller than the Toon inside it, and it has its own axes: it faces -Z.
+	var suit := actor as StreetCog
+	if suit == null and actor.get_parent() != null:
+		for other: Node in actor.get_parent().get_children():
+			if other is StreetCog and (other as StreetCog).visible:
+				suit = other as StreetCog
+	if suit != null:
+		tall = maxf(suit.height, 4.0)
+	elif actor is ToonActor:
+		tall = (actor as ToonActor).clamped_height()
+	var feet := actor.global_position
+	# A Toon keeps Panda's axes: +Y is the way it faces, and Z is up.
+	var way := -suit.global_transform.basis.z if suit != null else actor.global_transform.basis.y
+	way.y = 0.0
+	way = way.normalized() if way.length_squared() > 0.0001 else Vector3(0.0, 0.0, -1.0)
+	way = way.rotated(Vector3.UP, turn)
+	var high := Vector3.UP * tall * 1.05
+	var far := tall * 2.7
+	# A wall in front of the Toon brings the camera closer.
+	var ray := PhysicsRayQueryParameters3D.create(feet + high, feet + high + way * (far + 0.6), 1)
+	var player := get_parent().get_node_or_null("Player") as CollisionObject3D
+	if player != null:
+		ray.exclude = [player.get_rid()]
+	var wall := actor.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not wall.is_empty():
+		far = maxf((wall["position"] as Vector3).distance_to(feet + high) - 0.6, tall)
+	var at := feet + high + way * far
+	return Transform3D(Basis.looking_at(-way, Vector3.UP), at)
+
+
+## The victory screen: the gag card comes up while the Toon dances. It shows even when
+## nothing was earned. The stats card comes after it.
+func _show_win_cards(before: Dictionary) -> void:
+	var loadout := _loadout()
+	if loadout != null:
+		var was := {}
+		var earned := {}
+		for track in ToonLoadout.TRACK_COUNT:
+			var now := loadout.experience_of(track)
+			was[track] = int(before.get(track, now))
+			earned[track] = maxi(now - int(was[track]), 0)
+		await play_gag_reward(loadout, was, earned, "", false)
+	else:
+		await get_tree().create_timer(4.5).timeout
+	if not is_inside_tree():
+		return
+	if _promoted_now:
+		_promoted_now = false
+		await _play_promotion()
+	if is_inside_tree():
+		await _SUMMARY.present()
+
+
 func _show_ceo_reward() -> void:
 	if _rounds != null:
 		_rounds.call("play_music", "between")
 		_rounds.call("ceo_victory_dance")
-	var loadout := _loadout()
-	var earned := {}
-	var any := false
-	if loadout != null and not _ceo_exp_before.is_empty():
-		for track in ToonLoadout.TRACK_COUNT:
-			var gained := loadout.experience_of(track) - int(_ceo_exp_before.get(track, 0))
-			earned[track] = maxi(gained, 0)
-			if gained > 0:
-				any = true
-	if any and loadout != null:
-		await play_gag_reward(loadout, _ceo_exp_before, earned, "", false)
-	await _SUMMARY.present()
+		# Gil is right in front of the Toon, so the camera stands to one side of him.
+		_rounds.call("start_win_dance", 0.9)
+	await _show_win_cards(_ceo_exp_before)
 	if not is_inside_tree() or _body == null:
 		return
 	if _rounds != null:
+		_rounds.call("finish_win_dance")
+		_rounds.call("hold_epilogue")
 		_rounds.call("play_music", "epilogue")
 		_rounds.call("stand_gil_epilogue")
 	_open_ceo_pages()
@@ -1518,7 +1642,7 @@ func _open_ceo_pages() -> void:
 	_epi_at = 0
 	_clear_row()
 	if _epi_pages.is_empty():
-		_button("Return to the lobby", _leave)
+		_finish_visit()
 		return
 	_show_ceo_page()
 	_button("Continue", _ceo_page_next)
@@ -1539,8 +1663,7 @@ func _ceo_page_next() -> void:
 		_body.text = ""
 		if _rounds != null:
 			_rounds.call("gil_say", "")
-		_clear_row()
-		_button("Return to the lobby", _leave)
+		_finish_visit()
 		return
 	_show_ceo_page()
 
@@ -1630,21 +1753,13 @@ func _remember_cj_exp() -> void:
 
 
 func _show_cj_reward() -> void:
-	var loadout := _loadout()
-	var earned := {}
-	var any := false
-	if loadout != null and not _cj_exp_before.is_empty():
-		for track in ToonLoadout.TRACK_COUNT:
-			var gained := loadout.experience_of(track) - int(_cj_exp_before.get(track, 0))
-			earned[track] = maxi(gained, 0)
-			if gained > 0:
-				any = true
-	if any and loadout != null:
-		await play_gag_reward(loadout, _cj_exp_before, earned, "", false)
-	await _SUMMARY.present()
+	if _rounds != null:
+		_rounds.call("start_win_dance")
+	await _show_win_cards(_cj_exp_before)
 	if not is_inside_tree() or _body == null:
 		return
 	if _rounds != null:
+		_rounds.call("finish_win_dance")
 		_rounds.call("start_cj_epilogue", self, _cj_reward_lines)
 	else:
 		cj_epilogue_done()
@@ -1652,7 +1767,7 @@ func _show_cj_reward() -> void:
 
 func cj_epilogue_done() -> void:
 	if _phase == "reward":
-		_button("Return to the lobby", _leave)
+		_finish_visit()
 
 
 func _sync_cj_chat() -> void:
@@ -1688,7 +1803,6 @@ func _speed_chat() -> Node:
 
 func _remember_cfo_exp() -> void:
 	_cfo_exp_before.clear()
-	_cfo_earned.clear()
 	var loadout := _loadout()
 	if loadout == null:
 		return
@@ -1697,21 +1811,11 @@ func _remember_cfo_exp() -> void:
 
 
 func _finish_cfo_victory() -> void:
-	var any := false
-	for track in ToonLoadout.TRACK_COUNT:
-		if int(_cfo_earned.get(track, 0)) > 0:
-			any = true
-			break
-	var loadout := _loadout()
-	if any and loadout != null:
-		await play_gag_reward(loadout, _cfo_exp_before, _cfo_earned, "", false)
-	else:
-		await get_tree().create_timer(4.5).timeout
-	await _SUMMARY.present()
+	await _show_win_cards(_cfo_exp_before)
 	if not is_inside_tree():
 		return
 	if _rounds != null:
-		_rounds.call("finish_cfo_victory")
+		_rounds.call("finish_win_dance")
 	if _phase == "reward":
 		_open_cfo_pages(_cfo_reward_lines)
 
@@ -1794,11 +1898,23 @@ func _cfo_bye_next() -> void:
 	get_tree().create_timer(0.5).timeout.connect(_teleport_home)
 
 
+## The last words are said. The Toon goes home through its hole, as it does after the C.F.O.
+func _finish_visit() -> void:
+	_clear_row()
+	if _rounds != null:
+		_rounds.call("shutdown")
+	get_tree().create_timer(0.5).timeout.connect(_teleport_home)
+
+
 func _teleport_home() -> void:
+	_clear_cj_chat()
+	_clear_ceo_chat()
+	_clear_cfo_chat()
 	var hood := _playground_home()
 	var host := get_parent()
 	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
-	if toon != null and toon.has_method("teleport_to_hood"):
+	# A sad Toon cannot use its hole, so it goes home without one.
+	if toon != null and toon.has_method("teleport_to_hood") and (toon.call("battle_hp") as Vector2i).x > 0:
 		toon.call("teleport_to_hood", hood, true)
 		return
 	_GATE.trip = "out"
@@ -1899,7 +2015,7 @@ func cj_bonus_line() -> String:
 	if extra <= 0:
 		return ""
 	var rank := clampi(int(_party_average(_dept) / 77.0 * float(_CJ.size())), 0, _CJ.size() - 1)
-	var seated := _toon_jurors
+	var seated := _own_jurors
 	var one := extra == 1
 	if rank == 6:
 		return ("This is a tough case. You seated %d Toon juror, so your evidence has a bonus weight of %d." if one else "This is a tough case. You seated %d Toon jurors, so your evidence has a bonus weight of %d.") % [seated, extra]
@@ -2200,8 +2316,9 @@ func note_shot() -> bool:
 	return true
 
 
-func set_jurors(count: int) -> void:
+func set_jurors(count: int, own: int) -> void:
 	_toon_jurors = maxi(count, 0)
+	_own_jurors = maxi(own, 0)
 
 
 func note_chair(toon: bool) -> void:
@@ -3594,11 +3711,15 @@ func _sync_suits(fight: Dictionary) -> void:
 		if child == _cog_tags:
 			continue
 		have[int(child.get_meta("do_id", 0))] = child
+	# A beaten Cog stays only while its last animation plays. Nothing else takes it away
+	# here, and the next Cog would walk into the same spot and stand inside it.
+	var stage := get_parent().get_node_or_null("StreetFight")
+	var showing := stage != null and bool(stage.call("_movie_playing"))
 	for id in have.keys():
 		if wanted.has(int(id)):
 			continue
 		var actor: Variant = have[id]
-		if actor is Node and bool((actor as Node).get_meta("in_fight", false)):
+		if showing and actor is Node and bool((actor as Node).get_meta("in_fight", false)):
 			continue
 		if actor is Node:
 			(actor as Node).queue_free()
@@ -3796,8 +3917,9 @@ func _open_ceo_sides(diners: bool) -> bool:
 			(left["reserves"] as Array).append(_make_cog("c", int(row.get("level", 11)), tier, false, 1, 1000 + spare))
 		right = {"active": [], "reserves": []}
 	else:
-		left = _building_floor(14, false, 0)
-		right = _building_floor(14, false, 0)
+		# SUIT_BLDG_INFO_REVIVES. The waiters are v2.0 Cogs, and get up once.
+		left = _building_floor(14, false, 1)
+		right = _building_floor(14, false, 1)
 		for key in ["active", "reserves"]:
 			for cog in right.get(key, []):
 				if cog is Dictionary:
@@ -3861,7 +3983,7 @@ func _make_cog(dept: String, level: int, forced_type: int, skeleton: bool, reviv
 	return {
 		"id": 800000 + cog_id,
 		"code": String(found.get("code", "f")),
-		"name": String(found.get("name", "Cog")),
+		"name": "Skelecog" if skeleton else String(found.get("name", "Cog")),
 		"dept": dept,
 		"body": String(found.get("body", "c")),
 		"height": float(found.get("height", 4.0)),
@@ -3920,39 +4042,9 @@ func _button(text: String, the_call: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if text == "Skip":
-		_style_skip(button)
 	button.pressed.connect(the_call)
 	_row.add_child(button)
 	return button
-
-
-## A small rounded grey "Skip Cutscene" button for the bottom-right corner.
-func _style_skip(button: Button) -> void:
-	button.text = "Skip Cutscene"
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.custom_minimum_size = Vector2(150, 34)
-	button.add_theme_font_size_override("font_size", 16)
-	var looks := {
-		"normal": Color(0.55, 0.55, 0.57, 0.92),
-		"hover": Color(0.66, 0.66, 0.68, 0.95),
-		"pressed": Color(0.42, 0.42, 0.44, 0.95),
-		"focus": Color(0.55, 0.55, 0.57, 0.92),
-	}
-	for state in looks:
-		var box := StyleBoxFlat.new()
-		box.bg_color = looks[state]
-		box.set_corner_radius_all(14)
-		box.border_color = Color(0.85, 0.85, 0.87, 0.9)
-		box.set_border_width_all(1)
-		box.content_margin_left = 16.0
-		box.content_margin_right = 16.0
-		box.content_margin_top = 4.0
-		box.content_margin_bottom = 4.0
-		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override("font_color", Color(0.93, 0.93, 0.95))
-	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_pressed_color", Color(0.85, 0.85, 0.87))
 
 
 func _clear_row() -> void:

@@ -186,8 +186,13 @@ func _offer() -> void:
 	for car in _cars:
 		if car == null:
 			continue
+		# A Toon who comes back from a Mint lands on this doorstep. It is asked to ride
+		# again only after it has walked away once.
 		if not _in_door(car, here):
+			car.set_meta("ready", true)
 			continue
+		if not car.has_meta("ready"):
+			return
 		var index := _cars.find(car)
 		var gate := BoardingParty.gate(toon, "cashbot_trainyard.tscn", index, _group_told)
 		if gate < 1:
@@ -285,6 +290,14 @@ func _begin_close() -> void:
 
 ## The supervisor battle is what finishes the mint.
 func win_leave() -> void:
+	if _phase == "gone":
+		return
+	_phase = "gone"
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null:
+		await toon.call("leave_by_hole")
+		if not is_inside_tree():
+			return
 	trip = "out"
 	ToonLoading.change_to(_YARD)
 

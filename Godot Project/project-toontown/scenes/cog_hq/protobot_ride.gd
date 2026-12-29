@@ -107,4 +107,7 @@ func _depart() -> void:
 	var hall := _HALLS[_which()]
 	_PLACE.trip = String(hall["way"])
 	_SUMMARY.start(String(hall["name"]))
+	# The Toon comes out of its hole inside, as in every other facility.
+	var toons := load("res://scenes/playgrounds/playground_toon.gd") as GDScript
+	toons.set("portal_in", true)
 	ToonLoading.change_to(String(hall["file"]))

@@ -295,6 +295,10 @@ func act(peer: int, district: int, action: String, payload: Dictionary) -> void:
 			var room: RefCounted = room_of(peer)
 			if room != null:
 				room.open(peer, payload)
+		"skip":
+			var room: RefCounted = room_of(peer)
+			if room != null:
+				room.skip(peer, String(payload.get("scene", "")), bool(payload.get("done", false)))
 		"lever":
 			var room: RefCounted = room_of(peer)
 			if room != null:

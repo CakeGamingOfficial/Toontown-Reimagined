@@ -14,6 +14,9 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _UP := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_UP.png")
 const _DOWN := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_DN.png")
 const _HOVER := preload("res://assets/gui/speedchat/ChtBx_ChtBtn_RLVR.png")
+const _SPEED_UP := preload("res://assets/gui/speedchat/SpdCht_Btn_UP.png")
+const _SPEED_DOWN := preload("res://assets/gui/speedchat/SpdCht_Btn_DN.png")
+const _SPEED_HOVER := preload("res://assets/gui/speedchat/SpdCht_Btn_RLVR.png")
 const _ARROW := preload("res://assets/gui/speedchat/chatArrow.png")
 const _EMOTE := preload("res://assets/gui/speedchat/emotionIcon.png")
 const _MENU := "res://assets/gui/speedchat/menu.json"
@@ -44,7 +47,6 @@ const _REOPEN_PAD := 4.0
 ## were sized on a window 974 pixels tall. Each is scaled as a whole with the
 ## window height, the way the SpeedChat buttons already are.
 const _REF_HEIGHT := 974.0
-const _BLUE := Color(0.4, 0.68, 1.0)
 const _SAY_LIMIT := 120
 const _HELP := "Welcome to SpeedChat++. Main shows the channels left on in the gear menu. Each other tab is one channel."
 const _TAB_MAIN := 0
@@ -175,14 +177,14 @@ func setup(tasks: ToonTasks) -> void:
 	_blocker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blocker.visible = false
 	add_child(_blocker)
-	_speed_btn = _make_button(Color(0.75, 1.0, 0.6))
+	_speed_btn = _make_button(_SPEED_UP, _SPEED_DOWN, _SPEED_HOVER)
 	_speed_btn.tooltip_text = "SpeedChat"
 	_speed_btn.pressed.connect(_press_speed)
 	add_child(_speed_btn)
-	_chat_btn = _make_button(Color(1, 1, 1))
+	_chat_btn = _make_button(_UP, _DOWN, _HOVER)
 	_chat_btn.pressed.connect(_press_chat)
 	add_child(_chat_btn)
-	_reopen_btn = _make_button(_BLUE)
+	_reopen_btn = _make_button(_UP, _DOWN, _HOVER)
 	_reopen_btn.tooltip_text = "SpeedChat++"
 	_reopen_btn.pressed.connect(_press_reopen)
 	_reopen_btn.visible = false
@@ -776,14 +778,14 @@ func _aspect_point(x: float, z: float) -> Vector2:
 	return Vector2(view.x * 0.5 + x * unit, view.y * 0.5 - z * unit)
 
 
-func _make_button(tint: Color) -> TextureButton:
+func _make_button(up: Texture2D, down: Texture2D, hover: Texture2D) -> TextureButton:
 	var button := TextureButton.new()
-	button.texture_normal = _UP
-	button.texture_pressed = _DOWN
-	button.texture_hover = _HOVER
+	button.texture_normal = up
+	button.texture_pressed = down
+	button.texture_hover = hover
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.modulate = tint
 	button.visible = false
 	button.z_index = 30
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

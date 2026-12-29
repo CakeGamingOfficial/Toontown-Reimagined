@@ -178,15 +178,6 @@ func cards() -> Array:
 	return rows
 
 
-## The name over this player's own Toon, when it shows.
-func own_tag() -> Control:
-	for item: Dictionary in _tags:
-		var tag: Variant = item.get("label")
-		if String(item.get("kind", "")) == "player" and is_instance_valid(tag) and (tag as Control).is_visible_in_tree():
-			return tag
-	return null
-
-
 func apply_font(path: String) -> void:
 	var face := load(path) as Font
 	if face == null:
@@ -396,8 +387,8 @@ func place() -> void:
 		_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
 		_place(label, point)
 		_place_icon(item, label)
-		_place_chat(item, label, actor)
 		_arm_friend(item, label)
+		_place_chat(item, label, actor)
 	_tags = kept
 
 
@@ -533,16 +524,31 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 			edge = _SpeechBox.NPC_RIM
 		box.tune(_ChatSettings.bubble(String(actor.get_meta("chat_kind", ""))), edge, float(px))
 	bubble.reset_size()
-	var spot := label.position + Vector2(label.size.x * 0.5, 0.0)
+	# NametagFloat shows a name or the words, never both. The words point where the
+	# speaker's name was, and the name is back as soon as they are done.
+	var spot := label.position + Vector2(label.size.x * 0.5, label.size.y)
 	var view := camera.get_viewport().get_visible_rect()
 	ToonGui.seat_bubble(bubble, spot, view)
 	if bubble.visible and String(item.get("kind", "")) == "npc":
 		ToonGui.clear_of_chat(bubble, spot, view)
 	if String(item.get("kind", "")) == "cog" and camera != null:
 		bubble.position.y = maxf(bubble.position.y, camera.get_viewport().get_visible_rect().size.y * kept_clear)
-	# Pushed down from the top of the view, the balloon lands on the name.
-	if String(item.get("kind", "")) == "cog" and bubble.get_rect().intersects(label.get_rect()):
+	if bubble.visible:
+		_take_clicks(bubble, label)
 		label.visible = false
+		_hide_icon(item)
+
+
+## A Toon or a Cog who is talking can still be clicked on, by its words.
+func _take_clicks(bubble: Control, label: Control) -> void:
+	bubble.mouse_filter = label.mouse_filter
+	bubble.mouse_default_cursor_shape = label.mouse_default_cursor_shape
+	if bubble.has_meta("passes_on"):
+		return
+	bubble.set_meta("passes_on", true)
+	bubble.gui_input.connect(func(event: InputEvent) -> void:
+		if is_instance_valid(label):
+			label.gui_input.emit(event))
 
 
 func _chat_panel(item: Dictionary) -> PanelContainer:

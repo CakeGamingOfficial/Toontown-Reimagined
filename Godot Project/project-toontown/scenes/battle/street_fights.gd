@@ -2859,9 +2859,12 @@ func _place(fight: Dictionary) -> void:
 	var suit_head: Array = _SUIT_HEAD[clampi(cogs.size(), 1, 4) - 1]
 	var toon_head: Array = _TOON_HEAD[clampi(maxi(standing, 1), 1, 4) - 1]
 	var indoors := int(fight.get("building", 0)) != 0
+	var wide := _boss_row(fight, suit_row)
 	for index in cogs.size():
 		var cog: Dictionary = cogs[index]
 		var spot: Vector2 = suit_row[mini(index, suit_row.size() - 1)] as Vector2
+		if index < wide.size():
+			spot.x = wide[index]
 		cog["slot"] = _battle_slot(origin, right, forward, spot)
 		if indoors:
 			cog["h"] = float(suit_head[mini(index, suit_head.size() - 1)])
@@ -2876,6 +2879,28 @@ func _place(fight: Dictionary) -> void:
 			toon["h"] = float(toon_head[mini(placed, toon_head.size() - 1)])
 		placed += 1
 	_stamp_vp_spawns(fight)
+
+
+## A boss sends the biggest Cogs, and four units apart they stand inside each other. In a
+## boss room there is space, so each one gets as much as its shoulders need.
+func _boss_row(fight: Dictionary, row: Array) -> Array[float]:
+	var spots: Array[float] = []
+	var cogs: Array = fight.get("cogs", [])
+	if not String(fight.get("slug", "")).begins_with("boss_") or cogs.size() < 2 or cogs.size() > row.size():
+		return spots
+	var at := 0.0
+	for index in cogs.size():
+		if index > 0:
+			var usual := ((row[index - 1] as Vector2) - (row[index] as Vector2)).x
+			at -= maxf(usual, (_shoulders(cogs[index - 1]) + _shoulders(cogs[index])) * 0.5 + 0.4)
+		spots.append(at)
+	for index in spots.size():
+		spots[index] -= at * 0.5
+	return spots
+
+
+func _shoulders(cog: Dictionary) -> float:
+	return float(cog.get("height", 4.0)) * (0.75 if String(cog.get("body", "c")) == "c" else 0.5)
 
 
 func _stamp_vp_spawns(fight: Dictionary) -> void:

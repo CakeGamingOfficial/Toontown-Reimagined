@@ -477,6 +477,17 @@ func _hold_depart() -> void:
 		_depart()
 
 
+## The factory is won. The Toon jumps into its hole, and then it is outside.
+func _drop_out() -> void:
+	_phase = "hole"
+	var toon := _toon()
+	if toon != null and toon.has_method("leave_by_hole"):
+		await toon.call("leave_by_hole")
+		if not is_inside_tree():
+			return
+	_depart()
+
+
 func _pulled_out() -> bool:
 	for car in _cars:
 		if car == null:
@@ -489,7 +500,10 @@ func _pulled_out() -> bool:
 		if _listed(snap).is_empty():
 			continue
 		_car = car
-		_depart()
+		if bool(car.get_meta("outside")):
+			_depart()
+		else:
+			_drop_out()
 		return true
 	return false
 

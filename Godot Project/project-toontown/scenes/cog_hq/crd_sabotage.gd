@@ -20,7 +20,9 @@ const _FLASH := 0.62
 const _DARK := 0.16
 const _REPLAY := 2.5
 const _OUTRO := 5.0
-const _HINT := "Watch a machine's lights, then pull its levers in the same order.\nJump over the swinging arm!"
+const _TOON_BOX := preload("res://scenes/chat/toon_box.gd")
+const _UI_SIZE := preload("res://scenes/shticker/ui_settings.gd")
+const _HINT := "Break all 3 machines before the time runs out!\nWalk up to a machine and watch its lights."
 const _INKS: Array[Color] = [Color(0.95, 0.22, 0.16), Color(1.0, 0.8, 0.1), Color(0.2, 0.45, 1.0)]
 ## The nearest machine within this far has its lights copied onto the screen.
 const _LAMP_RANGE := 34.0
@@ -56,6 +58,8 @@ var _ending := -1.0
 var _talk_left := 0.0
 var _said := ""
 var _notes: Label
+var _alarm := false
+var _oops := 0.0
 var _prompt: Label
 var _row: Control
 var _near := -1
@@ -166,6 +170,7 @@ func _show_pull(index: int, row: Dictionary) -> void:
 	_sound(_HALL + ("CHQ_FACT_switch_pressed.ogg" if good else "CHQ_GOON_tractor_beam_alarmed.ogg"))
 	# Lights stay dark while someone is pulling, and start over after a mistake.
 	_lamp_age[index] = -_REPLAY if good else -1.4
+	_oops = 0.0 if good or index != _near else 2.2
 	if stage == _stages[index]:
 		return
 	_stages[index] = stage
@@ -343,7 +348,7 @@ func _check_levers(body: CharacterBody3D) -> void:
 					best = far
 					machine = index
 					lever = each
-	_prompt.visible = machine >= 0
+	_show_prompt(machine >= 0)
 	var down := _KEYS.use_held()
 	if down and not _used and machine >= 0:
 		if _sim != null:
@@ -358,7 +363,7 @@ func _check_levers(body: CharacterBody3D) -> void:
 
 func _end() -> void:
 	_ending = 0.0
-	_prompt.visible = false
+	_show_prompt(false)
 	_roll_from = _crd.position
 	_roll_to = Vector3(0, _crd.position.y, 0)
 	_roll_age = 0.0
@@ -402,10 +407,10 @@ func _make_labels() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 29
 	add_child(layer)
-	_notes = _label(layer)
-	_prompt = _label(layer)
+	_notes = _card(layer)
+	_prompt = _card(layer)
 	_prompt.text = "Press E to pull the lever"
-	_prompt.visible = false
+	_show_prompt(false)
 	_row = Control.new()
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.draw.connect(_draw_row)
@@ -477,30 +482,83 @@ func _label(layer: CanvasLayer) -> Label:
 	return label
 
 
+## Words on a card, like the other game messages. The Label is inside it.
+func _card(layer: CanvasLayer) -> Label:
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(card)
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(label)
+	return label
+
+
+func _show_prompt(on: bool) -> void:
+	(_prompt.get_parent() as Control).visible = on
+
+
+## Paints a card and puts it between top and bottom, which are parts of the screen's
+## height. Longer words get smaller, so they never run under the chat or the clock.
+func _paint_card(label: Label, ink: Color, top: float, bottom: float) -> void:
+	var card := label.get_parent() as PanelContainer
+	var view := get_viewport().get_visible_rect().size
+	var look := "%s %s %s" % [label.text, ink, view]
+	if String(card.get_meta("look", "")) != look:
+		card.set_meta("look", look)
+		var big := view.y / 720.0 * _UI_SIZE.size_up()
+		for _try: int in 2:
+			ToonGui.style_label(label, Color.WHITE, maxi(int(19.0 * big), 9), ink.darkened(0.6), maxi(int(5.0 * big), 2))
+			card.add_theme_stylebox_override("panel", _TOON_BOX.make(ink.lightened(0.22), ink, Color(1.0, 0.78, 0.2), 3.0 * big, 6.0 * big, Vector2(18.0, 8.0) * big))
+			var want := card.get_combined_minimum_size()
+			var fit := minf(view.x * 0.42 / maxf(want.x, 1.0), view.y * (bottom - top) / maxf(want.y, 1.0))
+			if fit >= 1.0:
+				break
+			big *= fit
+	card.reset_size()
+	card.position = Vector2((view.x - card.size.x) * 0.5, view.y * (top + bottom) * 0.5 - card.size.y * 0.5)
+
+
+## The banner that says what to do next. It turns red for danger.
+func _paint_banner(text: String, top: float, bottom: float) -> void:
+	_notes.text = text
+	(_notes.get_parent() as Control).visible = text != ""
+	if text != "":
+		_paint_card(_notes, Color(0.82, 0.16, 0.14) if _alarm else Color(0.13, 0.42, 0.86), top, bottom)
+	_paint_card(_prompt, Color(0.12, 0.55, 0.24), 0.74, 0.81)
+
+
 func _paint() -> void:
 	var view := get_viewport().get_visible_rect().size
-	var size := maxi(int(0.036 * view.y), 14)
-	for label: Label in [_notes, _prompt]:
-		if int(label.get_meta("size", 0)) != size:
-			label.set_meta("size", size)
-			ToonGui.style_label(label, Color.WHITE, size, Color(0.0, 0.0, 0.0, 0.85), 5)
-	ToonGui.place(_notes, view, 0.0, 0.72, 2.0, 0.3)
-	ToonGui.place(_prompt, view, 0.0, -0.55, 2.0, 0.15)
+	_oops = maxf(_oops - get_process_delta_time(), 0.0)
 	_find_near()
 	ToonGui.place(_row, view, 0.0, 0.44, 1.0, 0.24)
 	var look := "%d %s %s %s" % [_near, str(_lit), str(_state.get("machines", [])), str(view)] if _near >= 0 else ""
 	if look != _drawn:
 		_drawn = look
 		_row.queue_redraw()
-	if _ending >= 0.0 or has_meta("ended"):
-		_notes.text = "Machines broken: %d of 3" % broken()
-	elif _chased and (not _swept or _hot or _winding_up()):
-		_notes.text = "The C.R.D. is after you! Get ready to jump!"
-	elif _age < 11.0:
-		_notes.text = _HINT
-	else:
-		_notes.text = "Machines broken: %d of 3" % broken()
+	_paint_banner(_advice(), 0.02, 0.2)
 	_boss.call("paint_court_clock", _left if not has_meta("ended") else -1.0)
+
+
+## What to do right now, in one or two short lines.
+func _advice() -> String:
+	_alarm = false
+	var count := "Machines broken: %d of 3" % broken()
+	if has_meta("ended") or _ending >= 0.0:
+		return "You broke all 3 machines!" if broken() >= 3 else "Time's up!\n" + count
+	if _chased and (not _swept or _hot or _winding_up()):
+		_alarm = true
+		return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.label("jump")
+	if _near >= 0:
+		if _oops > 0.0:
+			_alarm = true
+			return "Wrong lever!\nWatch the lights and start again."
+		return "Watch the lights, then pull the levers\nin that same order.  Round %d of %d." % [_stages[_near] + 1, int(_state["of"])]
+	if _age < 9.0:
+		return _HINT
+	return "Go to a machine that still works.\n" + count
 
 
 func _sound(path: String) -> void:

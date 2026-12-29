@@ -49,6 +49,7 @@ const _LAFF_HEADS: Dictionary = {
 	"p": preload("res://assets/gui/tutorial/laff/monkeyhead.png"),
 	"b": preload("res://assets/gui/tutorial/laff/bearhead.png"),
 	"s": preload("res://assets/gui/tutorial/laff/pighead.png"),
+	"w": preload("res://assets/gui/tutorial/laff/sheephead.png"),
 }
 const _STOMP_WAIT := 0.53
 const _BOSS_REACH := 25.0

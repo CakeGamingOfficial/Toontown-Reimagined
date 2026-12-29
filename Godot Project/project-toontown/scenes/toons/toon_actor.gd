@@ -1911,6 +1911,7 @@ func _dress_body(body: Node) -> void:
 	var torso_key := _style.torso.substr(0, 1) if not _style.torso.is_empty() else "m"
 	var hide_ears := false
 	var hide_lashes := false
+	var hide_curl := false
 	_shoe_mesh = ""
 	_shoe_shown = ""
 	for slot in _accessory_ids.keys():
@@ -1920,6 +1921,7 @@ func _dress_body(body: Node) -> void:
 		var kind := String(item.get("slot", slot))
 		if kind == "hat" or kind == "glasses":
 			_place_accessory(body, item, head_key, "head_look")
+			hide_curl = hide_curl or (kind == "hat" and not _LIGHT_HATS.has(int(_accessory_ids[slot])))
 			hide_ears = hide_ears or bool(item.get("hide_ears", false))
 			hide_lashes = hide_lashes or bool(item.get("hide_lashes", false))
 		elif kind == "backpack":
@@ -1928,6 +1930,8 @@ func _dress_body(body: Node) -> void:
 			_shoe_mesh = String(item.get("mesh", ""))
 			_paint_shoes(body, item)
 	_set_named_visible(body, "ears", not hide_ears)
+	_set_named_visible(body, "inner", not hide_ears)
+	_set_named_visible(body, "curl", not hide_curl)
 	var lashes := _style.gender == "f" and not hide_lashes
 	for node in body.find_children("eyelashes", "", true, false):
 		node.visible = lashes
@@ -1952,18 +1956,32 @@ func _place_accessory(body: Node, item: Dictionary, key: String, anchor_name: St
 	_retint_accessory(prop, _mapped(String(item.get("texture", ""))))
 
 
+const _WOOL_HAT := 1.18
+const _WOOL_LIFT := Vector3(0.0, 0.0, 0.1)
+## Bows, hearts, crowns, and other hats that leave a sheep's big front curl showing.
+const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175]
+
+
 func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
 	var book := _accessory_catalog()
 	var slot := String(item.get("slot", ""))
 	var extra: Dictionary = book.get(slot + "_extra", {})
 	var special: Dictionary = extra.get(str(int(item.get("index", 0))), {})
+	# The sheep's head is built on the bear's, so it wears things the same way.
+	var sheep := key.begins_with("w")
+	if sheep:
+		key = "b" + key.substr(1)
 	var cells: Array = special.get(key, [])
 	if cells.is_empty():
 		var base: Dictionary = book.get(slot, {})
 		cells = base.get(key, [])
 	if cells.size() < 16:
 		return Transform3D.IDENTITY
-	return _cells_to_xform(cells)
+	var worn := _cells_to_xform(cells)
+	if sheep and slot == "hat":
+		# A hat sits up on the wool instead of down on the skull.
+		worn = Transform3D(worn.basis.scaled(Vector3.ONE * _WOOL_HAT), worn.origin + _WOOL_LIFT)
+	return worn
 
 
 func _cells_to_xform(cells: Array) -> Transform3D:
@@ -2790,6 +2808,9 @@ func _paint_mesh(mesh: MeshInstance3D, style: ToonStyle) -> void:
 		# normal cancels and every triangle shades on its own.
 		_smooth_sides(mesh)
 		color = Color.BLACK if style.species() == "d" else style.painted_color("head")
+	elif part.begins_with("wool") or part.begins_with("curl"):
+		# A sheep's wool is a pale puff of its own color.
+		color = style.painted_color("head").lerp(Color.WHITE, 0.72)
 	elif part.begins_with("head"):
 		color = style.painted_color("head")
 		# Smoothed skull normals point backward. The body does not.
@@ -3712,6 +3733,35 @@ func _ingest(clip: Dictionary, clips: Array, joints: Array, host: Node = null) -
 			"frames": frames,
 		})
 	return frame_count
+
+
+## The middle of the right glove as it is drawn now. The lever clips came without the
+## hand joints, so def_joint_right_hold stays at the hip while the glove is up in front.
+func right_glove() -> Vector3:
+	var clips: Array = _drawn.get("clips", [])
+	for clip: Dictionary in clips:
+		var glove := _kept_mesh(clip.get("instance"))
+		if glove == null or not _same_part(String(glove.name), "hands"):
+			continue
+		var surfaces: Array = clip["surfaces"]
+		var frames: Array = surfaces[0]["frames"]
+		var points: PackedVector3Array = frames[int(_drawn["frame"]) % frames.size()]
+		var bones: Dictionary = _extra.get("pushbutton", {})
+		# In the first frame of pushbutton both arms hang down, so +X is the right glove.
+		for rest: Dictionary in bones.get("clips", []):
+			if _kept_mesh(rest.get("instance")) != glove:
+				continue
+			var hung: PackedVector3Array = rest["surfaces"][0]["frames"][0]
+			var middle := Vector3.ZERO
+			var count := 0
+			for index in mini(hung.size(), points.size()):
+				if hung[index].x > 0.0:
+					middle += points[index]
+					count += 1
+			if count > 0:
+				return glove.to_global(middle / float(count))
+	var joint := _find(self, "def_joint_right_hold")
+	return joint.global_position if joint != null else global_position
 
 
 ## 250 hands are parented to the wrist joints, and the clips never pose those

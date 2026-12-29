@@ -1075,8 +1075,9 @@ func _stand_by_cage() -> void:
 	var stand := _cage.global_position + Vector3(8.0, 0.0, 6.0)
 	stand.y = body.global_position.y
 	body.global_position = stand
-	if body.global_position.distance_squared_to(_cage.global_position) > 0.25:
-		body.look_at(_cage.global_position, Vector3.UP)
+	var walker := host.get_node_or_null("PlaygroundToon")
+	if walker != null and walker.has_method("face_point"):
+		walker.call("face_point", _cage.global_position)
 
 
 func _emote(index: int) -> void:
@@ -2107,18 +2108,13 @@ func _aim_reward() -> void:
 	var camera := _camera()
 	if body == null or camera == null:
 		return
+	# _actor_of does not know a Toon that wears its Cog suit.
 	var actor := _actor_of(body)
-	var height := 3.5
-	if actor != null:
-		var head := actor.find_child("def_head", true, false) as Node3D
-		if head != null:
-			height = maxf(head.global_position.y - body.global_position.y, 2.0)
-	var panda := Vector3(5.2, 5.45, height * 0.66) if _reward_side else Vector3(0.0, 8.0, height * 0.66)
-	var local := Vector3(panda.x, panda.z, -panda.y)
-	camera.global_position = body.global_transform * local
-	var look := body.global_position + Vector3(0.0, height * 0.5, 0.0)
-	if camera.global_position.distance_squared_to(look) > 0.04:
-		camera.look_at(look, Vector3.UP)
+	for child in body.get_children():
+		if actor == null and child is ToonActor:
+			actor = child
+	if _boss != null and _boss.has_method("win_shot"):
+		camera.global_transform = _boss.call("win_shot", actor if actor != null else body, 0.76 if _reward_side else 0.0)
 
 
 func flash() -> void:
@@ -2696,7 +2692,7 @@ func _show_gag_reward() -> void:
 		return
 	for person in _party():
 		var pack := _reward_for(person)
-		if not bool(pack.get("any", false)):
+		if not bool(pack.get("any", false)) and not _local_person(person):
 			continue
 		var earned: Dictionary = pack["earned"]
 		_reward_focus = person
@@ -3301,10 +3297,10 @@ func _ring_toons() -> void:
 		stand.y = _world(Vector3(0.0, 0.0, 18.0)).y
 		person.global_position = stand
 		if person.name == &"Player":
-			# The body turns as a whole below, so the toon in it has to face its front.
 			var walker := host.get_node_or_null("PlaygroundToon")
-			if walker != null and walker.has_method("visit_friend"):
-				walker.call("visit_friend", stand, 0.0)
+			if walker != null and walker.has_method("face_point"):
+				walker.call("face_point", around)
+				continue
 		if person.global_position.distance_squared_to(around) > 0.25:
 			person.look_at(Vector3(around.x, person.global_position.y, around.z), Vector3.UP)
 

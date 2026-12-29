@@ -9,9 +9,13 @@ extends Node
 const _GOON_LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
+const _TOON_BOX := preload("res://scenes/chat/toon_box.gd")
+const _UI_SIZE := preload("res://scenes/shticker/ui_settings.gd")
 const _BOSS_BAR := preload("res://scenes/cog_hq/boss_bar.gd")
 ## The rounds that show his health, and the name over the bar.
 const _BAR_ROUNDS := {"vp": "V.P.", "cfo": "C.F.O.", "evidence": "Chief Justice", "seltzer": "C.E.O."}
+## Just below the bar and its gears, as a share of the screen's height.
+const _UNDER_BAR := 0.118
 const _LEAVE_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
 const _LEAVE_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _LEAVE_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
@@ -35,7 +39,24 @@ const _TABLE_MIN := Vector3(-6.1, -5.85, -0.41)
 const _TABLE_MAX := Vector3(6.1, 5.85, 4.45)
 const _CLOSE_RADIUS := 10.0
 ## How long the jury box takes to slide back, which is how long the cannons have.
-const _JURY_TIME := 60.0
+const _JURY_TIME := 70.0
+## LawbotBossLawyerCycleTime. The court attacks 5 seconds in, then every 6.
+const _CJ_FIRST := 5.0
+const _CJ_CYCLE := 6.0
+## The Lawbots who come for the jury seats: code, name, body and height.
+const _JUROR_COGS: Array[Array] = [
+	["bf", "Bottom Feeder", "c", 4.81],
+	["b", "Bloodsucker", "b", 6.17],
+	["dt", "Double Talker", "a", 5.63],
+	["ac", "Ambulance Chaser", "b", 6.39],
+	["bs", "Back Stabber", "a", 6.71],
+	["sd", "Spin Doctor", "b", 7.9],
+	["le", "Legal Eagle", "a", 8.27],
+	["bw", "Big Wig", "a", 8.69],
+]
+## The top of the chair's cushion and the front of its backrest, in the chair's own space.
+const _CHAIR_CUSHION := 2.4
+const _CHAIR_REST := 1.05
 const _JUROR_HEADS: PackedStringArray = ["dss", "css", "hss", "rss", "fss", "bss", "sss", "pss"]
 ## CashbotBossCranePosHprs, CashbotToonsBattleThreeStartPosHpr.
 const _CFO_SPOT := Vector3(120.0, -315.0, 0.0)
@@ -258,9 +279,18 @@ var _air: Array[Dictionary] = []
 var _air_friends: Dictionary = {}
 var _juror_pool: Dictionary = {}
 var _cannon_rest := 0.0
-var _lawyer_rest := 0.0
+# Where the last Toon came down, and how long the view stays on it.
+var _land_left := 0.0
+var _land_at := Vector3.ZERO
+var _land_chair := -1
+var _shot_way := Vector3.ZERO
+var _shot_eye := Vector3.ZERO
 var _note_label: Label
+var _note_card: PanelContainer
+var _count_card: PanelContainer
+var _count_big := 0.0
 var _note_shown := ""
+var _note_big := 0.0
 var _bonus_said := false
 var _cannon_move: AudioStreamPlayer
 var _toss_t := 0.0
@@ -373,6 +403,7 @@ var _wiggle := 0.0
 var _wiggle_t := 0.0
 var _head_flipped := false
 var _victory_done := false
+var _dance_turn := 0.0
 var _mount_left := 0.0
 var _mount_from := Vector3.ZERO
 var _lever := ""
@@ -407,8 +438,6 @@ var _fit_column_from := Vector3.ZERO
 var _fit_column_to := Vector3.ZERO
 var _fit_bottom_from := Vector3.ZERO
 var _fit_bottom_to := Vector3.ZERO
-var _fit_stick_from := Vector3.ZERO
-var _fit_stick_to := Vector3.ZERO
 var _driving := false
 var _field_ready := false
 var _field_send := 0.0
@@ -419,6 +448,7 @@ var _cable_shadow: MeshInstance3D
 
 func shutdown() -> void:
 	_court_note("")
+	_evidence_count("")
 	if _boss != null and is_instance_valid(_boss) and _boss.has_method("paint_court_clock"):
 		_boss.call("paint_court_clock", -1.0)
 	_cannon = false
@@ -654,8 +684,8 @@ func _lay_cranes() -> void:
 		var controls := _model_or_box("res://assets/cog_hq/cfo_crane_controls.glb", pad, "Crane%d" % index, Color(0.2, 0.35, 0.7), Vector3(2.0, 0.5, 2.0))
 		_shift_controls(controls)
 		_model_or_box("res://assets/cog_hq/cfo_crane_arm.glb", pad, "Arm%d" % index, Color(0.2, 0.35, 0.7), Vector3(1.0, 0.4, 4.0))
-		var stick := _model_or_box("res://assets/cog_hq/cfo_crane_stick.glb", pad, "Stick%d" % index, Color(0.4, 0.3, 0.15), Vector3(0.3, 1.2, 0.3))
-		stick.position = pad + _controls_local(pad)
+		_model_or_box("res://assets/cog_hq/cfo_crane_stick.glb", pad, "Stick%d" % index, Color(0.4, 0.3, 0.15), Vector3(0.3, 1.2, 0.3))
+		_seat_stick(index)
 		_model_or_box("res://assets/cog_hq/cfo_magnet.glb", pad, "Magnet%d" % index, Color(0.7, 0.2, 0.2), Vector3(1.2, 1.2, 1.2))
 	# Safe 0 waits above him until he puts it on. The other eight sit on the floor.
 	var safes := [Vector3(120.0, -315.0, 30.0), Vector3(77.2, -329.3, 0.0), Vector3(77.1, -302.7, 0.0), Vector3(165.7, -326.4, 0.0), Vector3(165.5, -302.4, 0.0), Vector3(107.8, -359.1, 0.0), Vector3(133.9, -359.1, 0.0), Vector3(107.0, -274.7, 0.0), Vector3(134.2, -274.7, 0.0)]
@@ -826,8 +856,8 @@ func _process(delta: float) -> void:
 		return
 	if _mode == "cfo_epilogue":
 		return
-	if _mode == "cfo_victory":
-		_tick_cfo_victory()
+	if _mode == "win_dance":
+		_tick_win_dance()
 		return
 	if _mode == "cj_intro":
 		_tick_cj_intro(delta)
@@ -1734,6 +1764,7 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 		_reflect.position = _reflect_start + slide
 	_tick_chairs(delta)
 	_pose_witness()
+	_land_left = maxf(_land_left - delta, 0.0)
 	_tick_air(delta)
 	_show_friend_air()
 	var left := maxf(_JURY_TIME - _clock, 0.0)
@@ -1748,11 +1779,11 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 	if not _cannon:
 		_cannon_rest = maxf(_cannon_rest - delta, 0.0)
 		if shots > 0:
-			_court_note("Walk up to your cannon to use it." if _cannon_rest <= 0.0 else "")
+			_court_note("Shoot Toons into the jury chairs!\nWalk up to your cannon to climb on.\n" + _jury_count() if _cannon_rest <= 0.0 else "")
 			if _cannon_rest <= 0.0:
 				_try_cannon(body)
 		else:
-			_court_note("You are out of Toons to fire. %d Toons in the jury." % _toon_jurors())
+			_court_note("You have no Toons left to shoot.\nWait for the time to run out.\n" + _jury_count())
 		return
 	var turn := 0.0
 	var tilt := 0.0
@@ -1770,13 +1801,21 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 	_stand_at_cannon(body)
 	_cannon_adjust(turn != 0.0 or tilt != 0.0)
 	var firing := (Input.is_key_pressed(KEY_CTRL) or _KEYS.held("jump")) and not _KEYS.typing()
-	if firing and not _ctrl_down and _air.is_empty() and _cool <= 0.0:
+	if firing and not _ctrl_down and _air.is_empty() and _land_left <= 0.0 and _cool <= 0.0:
 		_fire_juror()
 		shots -= 1
 	_ctrl_down = firing
-	_court_note("Move to aim. Ctrl fires. %d left. %d Toons in the jury." % [maxi(shots, 0), _toon_jurors()])
-	if (_KEYS.use_held() and _cool <= 0.0) or (shots <= 0 and _air.is_empty()):
+	var keys := "%s, %s, %s, %s" % [_KEYS.label("forward"), _KEYS.label("left"), _KEYS.label("back"), _KEYS.label("right")]
+	var fire := _KEYS.label("jump")
+	if fire != "Ctrl":
+		fire += " or Ctrl"
+	_court_note("Shoot Toons into the jury chairs!\nAim: %s or the arrow keys.  Fire: %s.\nToons left to shoot: %d.  %s" % [keys, fire, maxi(shots, 0), _jury_count()])
+	if (_KEYS.use_held() and _cool <= 0.0) or (shots <= 0 and _air.is_empty() and _land_left <= 0.0):
 		_leave_cannon()
+
+
+func _jury_count() -> String:
+	return "Toons in the jury: %d of %d." % [_toon_jurors(), _chairs.size()]
 
 
 func _try_cannon(body: CharacterBody3D) -> void:
@@ -1818,13 +1857,36 @@ func _stand_at_cannon(body: CharacterBody3D) -> void:
 	else:
 		body.global_position = spot
 	body.velocity = Vector3.ZERO
+	if _watch_juror(ahead):
+		return
 	_aim_at(pad - ahead * 17.0 + Vector3(0.0, 0.0, 11.0), pad + ahead * 90.0 + Vector3(0.0, 0.0, 12.0))
+
+
+## The view flies behind the Toon that was fired. When it lands, the view stays there for
+## a moment, so the player sees it sitting in the chair or missing.
+func _watch_juror(ahead: Vector3) -> bool:
+	if not _air.is_empty():
+		var shot := _air[0]
+		var at: Vector3 = shot["at"]
+		_shot_way = ahead
+		_shot_eye = at - ahead * 24.0 + Vector3(0.0, 0.0, 10.0)
+		_aim_at(_shot_eye, at)
+		return true
+	if _land_left <= 0.0:
+		return false
+	var spot := _land_at
+	if _land_chair >= 0 and _land_chair < _chairs.size():
+		spot = _root.to_local((_chairs[_land_chair]["node"] as Node3D).global_position) + Vector3(0.0, 0.0, 2.0)
+	_shot_eye = _shot_eye.lerp(spot - _shot_way * 15.0 + Vector3(0.0, 0.0, 5.0), 0.12)
+	_aim_at(_shot_eye, spot)
+	return true
 
 
 func _leave_cannon() -> void:
 	if not _cannon:
 		return
 	_cannon = false
+	_land_left = 0.0
 	_cool = 0.3
 	_cannon_rest = 2.0
 	_cannon_adjust(false)
@@ -1864,6 +1926,8 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 	_delete_down = deleting
 	if not _toon_down():
 		_hold_pie(delta, body, ammo)
+	else:
+		_show_pie_power(false, 0.0)
 	_pose_witness()
 	_tick_tint(delta)
 	_fly(_shots, delta)
@@ -1921,9 +1985,10 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 		_hint_left = 5.0
 	_bonus_said = bonus > 0.0
 	var ammo_line := "Evidence: %d" % int(state.get("ammo", 0))
+	_evidence_count(ammo_line)
+	_court_note(_hint)
 	if _hint != "":
 		ammo_line = _hint + "\n" + ammo_line
-	_court_note(ammo_line)
 	_boss.call("paint_world", ammo_line)
 	_tick_cj_acting(delta)
 	_tick_fling(delta)
@@ -2015,12 +2080,8 @@ func _read_suit_timing() -> Dictionary:
 
 
 func _tick_lawyer_throws(delta: float, body: CharacterBody3D) -> void:
-	var wave := int(_clock / 6.0)
-	var previous := int((_clock - delta) / 6.0)
-	_lawyer_rest = maxf(_lawyer_rest - delta, 0.0)
-	# They hold their fire after he jumps, and for as long as the bonus lasts.
-	var bonus := float((_boss.call("world_state") as Dictionary).get("bonus", 0.0))
-	var launch := wave != previous and wave > 0 and _lawyer_rest <= 0.0 and bonus <= 0.0
+	# Only a stunned lawyer misses his turn. The jump and the bonus do not stop them.
+	var launch := _cj_wave(_clock) != _cj_wave(_clock - delta)
 	var geom := _court()
 	for index in _lawyers.size():
 		var lawyer: Dictionary = _lawyers[index]
@@ -2036,9 +2097,15 @@ func _tick_lawyer_throws(delta: float, body: CharacterBody3D) -> void:
 			if node != null:
 				node.set_process(true)
 			continue
+		# A thrown book is still sailing off past everyone when the next turn comes,
+		# so he picks up a new one instead of missing that turn.
+		var spare := phase == "fly" and String(lawyer["kind"]) == "attack"
+		if launch and stun <= 0.0 and (phase == "idle" or spare):
+			_begin_lawyer_throw(index, body)
+			if book != null:
+				book.visible = false
+			continue
 		if phase == "idle":
-			if launch and stun <= 0.0:
-				_begin_lawyer_throw(index, body)
 			continue
 		lawyer["t"] = float(lawyer["t"]) + delta
 		var elapsed := float(lawyer["t"])
@@ -2086,6 +2153,11 @@ func _tick_lawyer_throws(delta: float, body: CharacterBody3D) -> void:
 			book.visible = false
 		if node != null:
 			node.set_process(true)
+
+
+## How many turns the court has taken by this time. Zero is before the first one.
+func _cj_wave(at: float) -> int:
+	return 0 if at < _CJ_FIRST else 1 + int((at - _CJ_FIRST) / _CJ_CYCLE)
 
 
 func _begin_lawyer_throw(index: int, body: CharacterBody3D) -> void:
@@ -2520,18 +2592,9 @@ func _begin(boss: Node) -> void:
 		_forward = _forward.normalized()
 		_right = _forward.cross(Vector3.UP).normalized()
 	var host := boss.get_parent()
-	var geom := host.get_node_or_null("Geometry") as Node3D if host != null else null
 	_root = Node3D.new()
 	_root.name = "BossRound"
-	# The room glb root turns panda (x, y, z) into Godot (x, z, -y).
-	# Parenting the round there keeps the pie round on the floor.
-	var room := geom
-	if geom != null:
-		for room_name in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]:
-			var converted := geom.get_node_or_null(room_name) as Node3D
-			if converted != null:
-				room = converted
-				break
+	var room := _round_room()
 	if room != null:
 		room.add_child(_root)
 	elif host != null:
@@ -2794,7 +2857,9 @@ func _show_pie_power(showing: bool, amount: float) -> void:
 		return
 	var view := get_viewport().get_visible_rect().size
 	# makePiePowerMeter: frame (-0.2, 0.2, -0.03, 0.03), sunken border 0.005, at z 0.8.
+	# It sits a little lower than that, to stay clear of the health bar and the banner.
 	ToonGui.place(_pie_meter, view, 0.0, 0.8, 0.4, 0.06)
+	_seat_pie_meter()
 	var bevel := 0.005 * view.y * 0.5
 	var width := _pie_meter.size.x
 	var height := _pie_meter.size.y
@@ -2814,6 +2879,12 @@ func _show_pie_power(showing: bool, amount: float) -> void:
 	_pie_fill.position = Vector2(bevel, bevel)
 	_pie_fill.size = Vector2(inner_w * clampf(amount, 0.0, 100.0) / 100.0, inner_h)
 	_pie_meter.visible = true
+
+
+func _seat_pie_meter() -> void:
+	if _pie_meter == null:
+		return
+	_pie_meter.position.y = _under_count()
 
 
 func _ensure_pie_meter() -> void:
@@ -4001,7 +4072,11 @@ func _tick_air(delta: float) -> void:
 		if landed >= 0:
 			_seat_toon(landed, int(shot["look"]))
 		else:
-			_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+			_puff_at(_root.to_global(at + Vector3(0.0, 0.0, 1.5)))
+		_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+		_land_left = 1.3
+		_land_at = at
+		_land_chair = landed
 		_rest_juror(node)
 	_air = kept
 
@@ -4037,11 +4112,12 @@ func _show_friend_air() -> void:
 func _end_cannons() -> void:
 	_leave_cannon()
 	_court_note("")
+	_evidence_count("")
 	_boss.call("paint_court_clock", -1.0)
 	_free_toon()
 	if _jury_loop != null and is_instance_valid(_jury_loop):
 		_jury_loop.stop()
-	_boss.call("set_jurors", _toon_jurors())
+	_boss.call("set_jurors", _toon_jurors(), _toon_jurors(true))
 	_boss.call("finish_cannons")
 
 
@@ -4064,14 +4140,11 @@ func _place_chairs() -> void:
 		# node far under the floor.
 		chair.position = frame.to_local(_root.to_global(row)) - _jury_baked
 		chair.basis = _panda_hpr(-90.0, 0.0, 0.0)
-		var cushion := _box(Vector3.ZERO, Color(0.85, 0.75, 0.35), Vector3(0.7, 0.08, 0.7), "Cushion")
-		_adopt(chair, cushion)
-		cushion.position = Vector3(0.0, 0.0, 0.9)
 		var seat_model := _model_or_box("res://assets/cog_hq/jury_chair.glb", Vector3.ZERO, "ChairModel", Color(0.45, 0.32, 0.18), Vector3(1.2, 0.8, 1.2))
 		_adopt(chair, seat_model)
 		seat_model.position = Vector3.ZERO
 		seat_model.scale = Vector3(0.5, 0.5, 0.5)
-		var cog := _juror_cog(chair)
+		var cog := _juror_cog(chair, index)
 		cog.visible = false
 		var prop := _propeller()
 		var head := _exact_child(cog, "joint_head")
@@ -4080,29 +4153,77 @@ func _place_chairs() -> void:
 		prop.visible = false
 		_chairs.append({
 			"node": chair,
+			"paints": _chair_paints(seat_model),
 			"cog": cog,
 			"prop": prop,
 			"state": "empty",
 			"held": false,
 			"look": index % _JUROR_HEADS.size(),
-			"due": randf_range(1.0, 20.0),
+			"due": float(randi_range(1, 19)),
 			"fly": 0.0,
 		})
 
 
-func _juror_cog(chair: Node3D) -> Node3D:
+## Each chair gets its own copy of its materials, so it can change color alone.
+func _chair_paints(model: Node3D) -> Array:
+	var paints: Array = []
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		for surface in (piece.mesh.get_surface_count() if piece.mesh != null else 0):
+			var plain := piece.get_active_material(surface) as StandardMaterial3D
+			if plain == null:
+				continue
+			var mine := plain.duplicate() as StandardMaterial3D
+			piece.set_surface_override_material(surface, mine)
+			paints.append([mine, plain.albedo_color])
+	return paints
+
+
+## A Lawbot for this seat. The seat picks him, so every player sees the same jury.
+func _juror_cog(chair: Node3D, index: int) -> Node3D:
+	var pick: Array = _JUROR_COGS[(index * 5) % _JUROR_COGS.size()]
 	var script := load("res://scenes/cogs/street_cog.gd") as GDScript
 	var cog := script.new() as Node3D
 	chair.add_child(cog)
-	cog.call("present", {"code": "bf", "name": "Bottom Feeder", "dept": "l", "body": "c", "height": 4.81, "level": 1}, _read_suit_timing())
+	cog.call("present", {"code": String(pick[0]), "name": String(pick[1]), "dept": "l", "body": String(pick[2]), "height": float(pick[3]), "level": 1}, _read_suit_timing())
 	cog.name = "JurorCog"
 	cog.call("_release_nametag")
 	cog.set_process(false)
 	cog.basis = _stand_cog(180.0)
-	var bank: Variant = cog.call("_read_bank", "res://assets/cogs/anims/c/sit.walk")
-	if bank is Dictionary and not (bank as Dictionary).is_empty():
-		cog.call("_pose_elapsed", bank, 0.5, 24.0, true)
+	cog.set_meta("body", String(pick[2]))
+	_pose_juror_cog(cog, false)
 	return cog
+
+
+## He hangs from his propeller on the way in, and sits once he is in the chair.
+func _pose_juror_cog(cog: Node3D, seated: bool) -> void:
+	var clip := "sit" if seated else "landing"
+	if String(cog.get_meta("clip", "")) == clip and not seated:
+		return
+	cog.set_meta("clip", clip)
+	var bank: Variant = cog.call("_read_bank", "res://assets/cogs/anims/%s/%s.walk" % [String(cog.get_meta("body", "c")), clip])
+	if bank is Dictionary and not (bank as Dictionary).is_empty():
+		cog.call("_pose_elapsed", bank, Time.get_ticks_msec() * 0.001 + float(cog.get_instance_id() % 97) * 0.1 if seated else 0.0, 24.0, seated)
+
+
+## Where a Lawbot goes so that he rests on the cushion with his back on the backrest.
+## Each one is a different size, so his own coat is measured once in the sitting pose.
+func _juror_seat(cog: Node3D) -> Vector3:
+	if cog.has_meta("seat"):
+		return cog.get_meta("seat")
+	var flying := String(cog.get_meta("clip", "")) != "sit"
+	_pose_juror_cog(cog, true)
+	var spot := Vector3(0.0, -1.25, 0.95)
+	var chair := cog.get_parent() as Node3D
+	var coat := cog.find_child("torso", true, false) as MeshInstance3D
+	if chair != null and coat != null and chair.is_inside_tree():
+		var box := chair.global_transform.affine_inverse() * coat.global_transform * coat.get_aabb()
+		box.position -= cog.position
+		spot = Vector3(-box.get_center().x, _CHAIR_REST - box.end.y, _CHAIR_CUSHION - box.position.z)
+		cog.set_meta("seat", spot)
+	if flying:
+		_pose_juror_cog(cog, false)
+	return spot
 
 
 func _tick_chairs(delta: float) -> void:
@@ -4128,7 +4249,8 @@ func _tick_chairs(delta: float) -> void:
 			if seat != null and _root != null:
 				height = maxf(30.0 - _root.to_local(seat.global_position).z, 2.0)
 			if cog != null:
-				cog.position = Vector3(0.0, -75.0, height).lerp(Vector3(0.0, -1.25, 0.95), frac)
+				_pose_juror_cog(cog, false)
+				cog.position = Vector3(0.0, -75.0, height).lerp(_juror_seat(cog), frac)
 			if prop != null:
 				prop.rotate_z(delta * 24.0)
 			if frac >= 1.0 and driving:
@@ -4137,7 +4259,8 @@ func _tick_chairs(delta: float) -> void:
 				state = "cog"
 		if state == "cog":
 			if cog != null:
-				cog.position = Vector3(0.0, -1.25, 0.95)
+				_pose_juror_cog(cog, true)
+				cog.position = _juror_seat(cog)
 			if bool(chair.get("spun", false)):
 				chair["spun"] = false
 				_sfx("res://assets/cog_hq/audio/LB_cog_jury.ogg")
@@ -4156,40 +4279,48 @@ func _tick_chairs(delta: float) -> void:
 			juror.visible = toon_here
 			if toon_here:
 				juror.pose_synced_loop("sit")
-		var cushion := (chair["node"] as Node3D).get_node_or_null("Cushion") as MeshInstance3D
-		if cushion != null and cushion.material_override is StandardMaterial3D:
-			var paint := cushion.material_override as StandardMaterial3D
-			if toon_here:
-				paint.albedo_color = Color(0.25, 0.35, 0.9)
-			elif state == "cog":
-				paint.albedo_color = Color(0.45, 0.45, 0.45)
-			else:
-				paint.albedo_color = Color(0.85, 0.75, 0.35)
-	_boss.call("set_jurors", _toon_jurors())
+		# The chair itself turns blue for a Toon and dark for a Cog.
+		var tone := Color.WHITE
+		if toon_here:
+			tone = Color(0.2, 0.2, 1.0)
+		elif state == "cog":
+			tone = Color(0.5, 0.5, 0.5)
+		for paint: Array in chair["paints"]:
+			(paint[0] as StandardMaterial3D).albedo_color = (paint[1] as Color) * tone
+	_boss.call("set_jurors", _toon_jurors(), _toon_jurors(true))
 
 
 ## Either side can take any seat back. A Cog already on the way still lands,
 ## and the toon keeps the seat until it does.
-func _seat_toon(index: int, look: int, mine := true) -> void:
+func _seat_toon(index: int, look: int, mine := true, peer := 0) -> void:
 	if index < 0 or index >= _chairs.size():
 		return
 	var chair: Dictionary = _chairs[index]
 	chair["look"] = look
+	chair["by"] = ToonNet.peer_id() if mine else peer
 	if String(chair["state"]) == "fly":
 		chair["held"] = true
 	else:
+		# A Cog that was already due keeps its time, even if the seat fills first.
+		if String(chair["state"]) == "cog":
+			chair["due"] = _clock + float(randi_range(9, 18))
 		chair["state"] = "toon"
 		chair["held"] = false
-		chair["due"] = _clock + randf_range(15.0, 20.0)
 	_sfx("res://assets/cog_hq/audio/LB_toon_jury.ogg")
+	var seat := chair["node"] as Node3D
+	if seat != null:
+		_puff_at(seat.to_global(Vector3(0.0, -2.0, 2.0)))
 	if mine:
 		_chair_hold[index] = _clock + 1.0
 		_note_act("seat", index, look)
 
 
-func _toon_jurors() -> int:
+## numJurorsSeatedByCannon. With own, only the jurors that this player seated.
+func _toon_jurors(own := false) -> int:
 	var count := 0
 	for chair in _chairs:
+		if own and int(chair.get("by", 0)) != ToonNet.peer_id():
+			continue
 		var state := String(chair["state"])
 		if state == "toon" or (state == "fly" and bool(chair.get("held", false))):
 			count += 1
@@ -4447,6 +4578,9 @@ func _tick_cj_defeat(delta: float) -> void:
 func _tick_cj_act(delta: float) -> void:
 	_act_t += delta
 	_pose_cj_head(delta)
+	# Bumpy keeps moving in the stand while he talks. He is on his feet at the end.
+	if _mode in ["cj_pages", "cj_appear"]:
+		_pose_witness()
 	if _mode == "cj_pass":
 		if _act_t >= 0.3:
 			_ready_juror()
@@ -4654,7 +4788,6 @@ func _open_evidence_round() -> void:
 	_cj_acts.clear()
 	_stun_hold.clear()
 	_cj_field_seen = -1
-	_lawyer_rest = 0.0
 	_bonus_said = false
 	_show_room_scale(false)
 	_hint = ""
@@ -4731,6 +4864,7 @@ func _quiet_court() -> void:
 	_drop_pie()
 	_hint = ""
 	_court_note("")
+	_evidence_count("")
 	if _boss != null:
 		_boss.call("paint_court_clock", -1.0)
 	for lawyer in _lawyers:
@@ -4858,6 +4992,9 @@ func _in_pan(which: String, shot: Dictionary) -> bool:
 
 
 func _stun(index: int, mine: bool) -> void:
+	# Hitting a lawyer again does not make the stun last longer.
+	if float(_lawyers[index]["stun"]) > 0.0:
+		return
 	_lawyers[index]["stun"] = 5.0
 	if mine:
 		_stun_hold[index] = _clock + 1.0
@@ -4944,19 +5081,75 @@ func _court_note(text: String) -> void:
 		var layer := CanvasLayer.new()
 		layer.layer = 29
 		add_child(layer)
-		_note_label = Label.new()
-		_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_note_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_note_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(_note_label)
-	var view := get_viewport().get_visible_rect().size
-	ToonGui.place(_note_label, view, 0.0, 0.55, 2.4, 0.3)
-	_note_label.visible = text != ""
-	if text == _note_shown:
+		_note_card = _banner_card(layer)
+		_note_label = _note_card.get_child(0) as Label
+	_note_card.visible = text != ""
+	if text == "":
 		return
-	_note_shown = text
-	_note_label.text = text
-	ToonGui.style_label(_note_label, Color.WHITE, maxi(int(0.075 * view.y * 0.5), 14), Color(0.0, 0.0, 0.0, 0.85), 5)
+	# It is the same blue banner as the other game messages, between the chat and the clock.
+	var view := get_viewport().get_visible_rect().size
+	var big := view.y / 720.0 * _UI_SIZE.size_up()
+	if text != _note_shown or not is_equal_approx(big, _note_big):
+		_note_shown = text
+		_note_big = big
+		_note_label.text = text
+		_dress_banner(_note_card, big)
+	_note_card.reset_size()
+	var top := view.y * 0.02
+	if _BAR_ROUNDS.has(_mode):
+		# The health bar has the top of the screen, then the evidence count and the
+		# throwing meter. The instructions go under all three, meter or no meter.
+		top = _under_count() + view.y * 0.042
+	_note_card.position = Vector2((view.x - _note_card.size.x) * 0.5, top)
+
+
+func _banner_card(layer: CanvasLayer) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(card)
+	var words := Label.new()
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(words)
+	return card
+
+
+func _dress_banner(card: PanelContainer, big: float) -> void:
+	var blue := Color(0.13, 0.42, 0.86)
+	ToonGui.style_label(card.get_child(0) as Label, Color.WHITE, int(19.0 * big), blue.darkened(0.6), maxi(int(5.0 * big), 2))
+	card.add_theme_stylebox_override("panel", _TOON_BOX.make(blue.lightened(0.22), blue, Color(1.0, 0.78, 0.2), 3.0 * big, 6.0 * big, Vector2(18.0, 8.0) * big))
+
+
+## How much evidence is left, in its own small card right under the health bar.
+func _evidence_count(text: String) -> void:
+	if _count_card == null:
+		if text == "":
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = 29
+		add_child(layer)
+		_count_card = _banner_card(layer)
+	_count_card.visible = text != ""
+	if text == "":
+		return
+	var view := get_viewport().get_visible_rect().size
+	var big := view.y / 720.0 * _UI_SIZE.size_up()
+	(_count_card.get_child(0) as Label).text = text
+	if not is_equal_approx(big, _count_big):
+		_count_big = big
+		_dress_banner(_count_card, big)
+	_count_card.reset_size()
+	_count_card.position = Vector2((view.x - _count_card.size.x) * 0.5, view.y * _UNDER_BAR)
+	_seat_pie_meter()
+
+
+## The first free spot under the health bar and the evidence count.
+func _under_count() -> float:
+	var tall := get_viewport().get_visible_rect().size.y
+	if _count_card != null and _count_card.visible:
+		return _count_card.position.y + _count_card.size.y + tall * 0.01
+	return tall * _UNDER_BAR
 
 
 func _cannon_adjust(moving: bool) -> void:
@@ -5236,7 +5429,7 @@ func _take_remote_acts() -> void:
 			seen = number
 			var index := int(act.get("i", -1))
 			if String(act.get("k", "")) == "seat":
-				_seat_toon(index, int(act.get("l", 0)), false)
+				_seat_toon(index, int(act.get("l", 0)), false, peer)
 			elif index >= 0 and index < _lawyers.size():
 				_stun(index, false)
 		_cj_acts_seen[peer] = seen
@@ -5286,6 +5479,7 @@ func _cj_snapshot() -> Dictionary:
 			"due": float(chair.get("due", 0.0)),
 			"held": bool(chair.get("held", false)),
 			"look": int(chair.get("look", 0)),
+			"by": int(chair.get("by", 0)),
 		})
 	var lawyers: Array = []
 	for lawyer in _lawyers:
@@ -5360,6 +5554,7 @@ func _apply_cj_field() -> void:
 			continue
 		_chairs[index]["held"] = bool(chair_row.get("held", false))
 		_chairs[index]["look"] = int(chair_row.get("look", 0))
+		_chairs[index]["by"] = int(chair_row.get("by", 0))
 		_chairs[index]["state"] = remote_state
 		_chairs[index]["fly"] = float(chair_row.get("fly", 0.0))
 		_chairs[index]["due"] = float(chair_row.get("due", 0.0))
@@ -5445,14 +5640,13 @@ func _tick_evidence_hints(delta: float) -> void:
 func _tick_cj_judge(_delta: float, _stood: CharacterBody3D) -> void:
 	if not _cj_driving():
 		return
-	var wave := int(_clock / 6.0)
+	var wave := _cj_wave(_clock)
 	if wave <= 0 or wave == _judge_wave:
 		return
 	_judge_wave = wave
 	if (_area_at < 0.0 or _clock - _area_at > 15.0) and randi_range(1, 100) <= 11:
 		_area_at = _clock
 		_area_seq += 1
-		_lawyer_rest = 9.0
 		_hint = "You're all in contempt of court!"
 		_hint_left = 4.0
 		_begin_cj_jump()
@@ -5613,7 +5807,7 @@ func _seat_juror(chair: Dictionary) -> void:
 		chair["juror"] = juror
 	juror.show_style(_juror_style(look))
 	chair["shown_look"] = look
-	juror.position = Vector3(0.0, -1.2, 0.2)
+	juror.position = Vector3(0.0, -2.5, 0.95)
 	juror.basis = _panda_hpr(180.0, 0.0, 0.0)
 	juror.pose_action("sit", 0.0)
 
@@ -5719,6 +5913,18 @@ func _free_toon() -> void:
 
 func _tell(text: String) -> void:
 	_boss.call("set_round_text", text)
+
+
+## The room glb root turns panda (x, y, z) into Godot (x, z, -y). Parenting a round there
+## keeps it on the floor.
+func _round_room() -> Node3D:
+	var geom := _geometry()
+	if geom != null:
+		for room_name: String in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]:
+			var converted := geom.get_node_or_null(room_name) as Node3D
+			if converted != null:
+				return converted
+	return geom
 
 
 func _geometry() -> Node3D:
@@ -5859,15 +6065,31 @@ func _controls_local(root_pos: Vector3) -> Vector3:
 func _controls_at(pad: Node3D) -> Vector3:
 	if pad == null:
 		return Vector3.ZERO
-	return pad.to_global(_controls_local(pad.position))
+	return (pad.get_parent() as Node3D).to_global(pad.position + _controls_local(pad.position))
 
 
+## Turns the whole stand toward him, with the control panel 4.9 back from the crane root.
 func _shift_controls(crane: Node3D) -> void:
-	var shift := _controls_local(crane.position)
-	for child in crane.get_children():
-		var part := child as Node3D
-		if part != null:
-			part.position += shift
+	var back := _controls_local(crane.position)
+	crane.rotation = Vector3(0.0, 0.0, atan2(back.x, -back.y))
+	var panel := _crane_panel(crane)
+	if panel != null:
+		panel.position = Vector3(0.0, -4.9, 0.0)
+
+
+## The part that grows and shrinks to fit the Toon. The crane root never does.
+func _crane_panel(crane: Node3D) -> Node3D:
+	if crane == null or crane.get_child_count() == 0:
+		return null
+	return crane.get_child(0) as Node3D
+
+
+## The lever stands in the top of the column and leans with it.
+func _seat_stick(index: int) -> void:
+	var stick := _root.get_node_or_null("Stick%d" % index) as Node3D
+	var column := _crane_part(_root.get_node_or_null("Crane%d" % index) as Node3D, "column")
+	if stick != null and column != null:
+		stick.global_transform = column.global_transform
 
 
 func _panda_hpr(heading: float, pitch: float, roll: float) -> Basis:
@@ -6386,7 +6608,8 @@ func _pose_cranes(delta: float) -> void:
 		if arm != null:
 			arm.global_basis = Basis(side, the_aim, Vector3.UP)
 			arm.global_position = carriage
-		_point_arm(pad, "Stick%d" % index, 0.0)
+		if index != _fit_crane:
+			_seat_stick(index)
 		var top := carriage + Vector3.DOWN
 		var hung := top + Vector3.DOWN * 20.0
 		var mid := top + Vector3.DOWN * 40.0 / 3.0
@@ -6520,8 +6743,6 @@ func _begin_crane_fit(index: int) -> void:
 	_fit_column_to = _fit_column_from
 	_fit_bottom_from = _part_rest(bottom)
 	_fit_bottom_to = _fit_bottom_from
-	_fit_stick_from = _controls_at(crane) if crane != null else Vector3.ZERO
-	_fit_stick_to = _fit_stick_from
 
 
 func _end_crane_fit() -> void:
@@ -6542,9 +6763,6 @@ func _end_crane_fit() -> void:
 	if bottom != null:
 		_fit_bottom_from = bottom.position
 	_fit_bottom_to = _part_rest(bottom)
-	var stick := _root.get_node_or_null("Stick%d" % index) as Node3D if _root != null else null
-	_fit_stick_from = stick.global_position if stick != null else _fit_stick_to
-	_fit_stick_to = _controls_at(crane) if crane != null else _fit_stick_from
 
 
 func _toon_body_scale() -> float:
@@ -6560,10 +6778,10 @@ func _toon_body_scale() -> float:
 func _crane_scale_now(index: int) -> float:
 	if _root == null:
 		return 1.0
-	var crane := _root.get_node_or_null("Crane%d" % index) as Node3D
-	if crane == null:
+	var panel := _crane_panel(_root.get_node_or_null("Crane%d" % index) as Node3D)
+	if panel == null:
 		return 1.0
-	return crane.scale.y
+	return panel.scale.y
 
 
 func _apply_crane_fit(delta: float) -> void:
@@ -6589,28 +6807,18 @@ func _apply_crane_fit(delta: float) -> void:
 			column.position = _fit_column_from.lerp(_fit_column_to, eased)
 		if bottom != null:
 			bottom.position = _fit_bottom_from.lerp(_fit_bottom_to, eased)
-	var stick := _root.get_node_or_null("Stick%d" % _fit_crane) as Node3D
-	if stick != null:
-		stick.global_position = _fit_stick_from.lerp(_fit_stick_to, eased)
+	_seat_stick(_fit_crane)
 	if _crane == _fit_crane:
 		_aim_stick_at_hand()
-		if stick != null:
-			var aimed := stick.global_basis.orthonormalized()
-			stick.global_basis = aimed.scaled(Vector3.ONE * amount)
 	if _fit_left <= 0.0 and _crane < 0 and restoring:
 		_reset_crane_slide(_fit_crane)
 		_fit_crane = -1
 
 
 func _set_crane_scale(index: int, amount: float) -> void:
-	var crane := _root.get_node_or_null("Crane%d" % index) as Node3D
-	if crane != null:
-		crane.scale = Vector3.ONE * amount
-	var stick := _root.get_node_or_null("Stick%d" % index) as Node3D
-	if stick == null:
-		return
-	var aimed := stick.global_basis.orthonormalized()
-	stick.global_basis = aimed.scaled(Vector3.ONE * amount)
+	var panel := _crane_panel(_root.get_node_or_null("Crane%d" % index) as Node3D)
+	if panel != null:
+		panel.scale = Vector3.ONE * amount
 
 
 func _crane_part(crane: Node3D, part_name: String) -> Node3D:
@@ -6637,32 +6845,32 @@ func _reset_crane_slide(index: int) -> void:
 		column.position = _part_rest(column)
 	if bottom != null:
 		bottom.position = _part_rest(bottom)
-	var stick := _root.get_node_or_null("Stick%d" % index) as Node3D
-	if stick != null and crane != null:
-		stick.global_position = _controls_at(crane)
+	_seat_stick(index)
 
 
 func _measure_fit_targets(crane: Node3D) -> void:
-	var actor := _toon_actor() as Node3D
+	var actor := _toon_actor()
 	if actor == null:
 		return
-	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
-	if hand == null:
-		return
+	var panel := _crane_panel(crane)
 	var column := _crane_part(crane, "column")
 	var bottom := _crane_part(crane, "bottom")
-	var saved := crane.scale
-	crane.scale = Vector3.ONE * _fit_to
-	var column_space := column.get_parent() as Node3D if column != null else crane
-	var bottom_space := bottom.get_parent() as Node3D if bottom != null else crane
-	var hand_local := column_space.to_local(hand.global_position)
-	hand_local.z -= 1.0
-	var feet := bottom_space.to_local(actor.global_position)
-	crane.scale = saved
-	_fit_column_to = hand_local
-	var bottom_rest := _part_rest(bottom)
-	_fit_bottom_to = Vector3(bottom_rest.x, bottom_rest.y, feet.z)
-	_fit_stick_to = hand.global_position - Vector3.UP
+	if panel == null or column == null or bottom == null:
+		return
+	var saved := panel.scale
+	panel.scale = Vector3.ONE * _fit_to
+	var space := column.get_parent() as Node3D
+	var grip := space.to_local(actor.right_glove())
+	var feet := space.to_local(actor.global_position)
+	panel.scale = saved
+	# One unit down the leaning column from his hand, and the foot stays in line with it.
+	var lean := column.basis.orthonormalized()
+	_fit_column_to = grip - lean.z
+	var rest := Transform3D(lean, _part_rest(column)).affine_inverse() * _part_rest(bottom)
+	var slid := Transform3D(lean, _fit_column_to)
+	var foot := slid * rest
+	foot.z = feet.z
+	_fit_bottom_to = slid * Vector3(rest.x, rest.y, (slid.affine_inverse() * foot).z)
 
 
 func _draw_rope(points: Array, rope_name: String) -> void:
@@ -8635,7 +8843,8 @@ func _seat_diner(locators: Array[Node3D], table_index: int, seat_index: int, ind
 			pivot.name = "Seat%d" % index
 			chair.add_child(pivot)
 			pivot.basis = Basis(Vector3(0, 0, 1), deg_to_rad(heading))
-			pivot.position = Vector3(0.5, 3.65, -3.75) if String(row.get("body", "c")) == "c" else Vector3(0.5, 2.5, -2.4)
+			# sitLocator hangs from correctHeading, so this turns with the way the chair faces.
+			pivot.position = pivot.basis * (Vector3(0.5, 3.65, -3.75) if String(row.get("body", "c")) == "c" else Vector3(0.5, 2.5, -2.4))
 			return _diner_suit(pivot, index, row)
 	var box := _box(Vector3.ZERO, Color(0.35, 0.32, 0.38), Vector3(0.8, 1.5, 0.8), "Seat%d" % index)
 	box.position = Vector3(float(seat_index) * 3.0 - 6.0, 80.0 + float(table_index) * 4.0, 0.0)
@@ -8851,6 +9060,18 @@ func _puff_dust(on: Node3D = null, _spread: float = 1.0) -> void:
 		"fps": 12.0 if victory else 24.0,
 		"billboard": not victory,
 	})
+
+
+## The small puff of a Toon that lands.
+func _puff_at(spot: Vector3) -> void:
+	var cloud := _dust_cloud()
+	var parent := _geometry()
+	if cloud == null or parent == null:
+		return
+	parent.add_child(cloud)
+	cloud.global_position = spot
+	cloud.scale = Vector3.ONE * 0.35
+	_puffs.append({"mesh": cloud, "age": 0.0, "fps": 24.0, "billboard": true})
 
 
 func _dust_cloud() -> Node3D:
@@ -11253,7 +11474,7 @@ func _show_demoted() -> void:
 
 func _seat_gil_for_reward() -> void:
 	_place_gil(Vector3(0.0, 90.0, 0.0))
-	var geom := _geometry()
+	var geom := _round_room()
 	if _gil != null and is_instance_valid(_gil) and geom != null and _gil.get_parent() != geom:
 		_gil.reparent(geom)
 	if _gil != null and is_instance_valid(_gil):
@@ -11262,11 +11483,11 @@ func _seat_gil_for_reward() -> void:
 
 
 func pose_ceo_epilogue() -> void:
-	var geom := _geometry()
 	_place_gil(Vector3(0.0, 90.0, 0.0))
 	if _gil == null or not is_instance_valid(_gil):
 		return
-	_adopt(geom, _gil)
+	# The round's own node goes away soon. The room has the same axes, and Geometry does not.
+	_adopt(_round_room(), _gil)
 	_gil.position = Vector3(0.0, 90.0, 0.0)
 	_gil.basis = _panda_hpr(180.0, 0.0, 0.0)
 	_gil.visible = true
@@ -11280,7 +11501,7 @@ func pose_ceo_epilogue() -> void:
 		body.velocity = Vector3.ZERO
 		body.global_position = parent.to_global(_gil.position + Vector3(0.0, -7.0, 0.0))
 		if body.global_position.distance_squared_to(_gil.global_position) > 0.04:
-			body.look_at(_gil.global_position, Vector3.UP)
+			_face_body(body, _gil.global_position)
 	_arrange_epilogue()
 	_lock_toon()
 	_epilogue_on = true
@@ -11295,6 +11516,10 @@ func hold_epilogue() -> void:
 func stand_gil_epilogue() -> void:
 	if _gil != null and is_instance_valid(_gil):
 		_gil.release_pose()
+		# The view of the speech: over the Toons, with Gil and all of them in it.
+		_grab_camera()
+		if _movie_cam != null:
+			_movie_cam.look_at_from_position(_gil.to_global(Vector3(-9.0, 12.0, 6.0)), _gil.to_global(Vector3(0.0, 0.0, 3.0)), Vector3.UP)
 
 
 func _arrange_epilogue() -> void:
@@ -11315,12 +11540,10 @@ func gil_say(text: String) -> void:
 
 
 func ceo_victory_dance() -> void:
-	# MovieToonVictory. The involved toons dance. Gil stays for the speech.
-	_sfx("res://assets/audio/sfx/ENC_Win.mp3")
+	# MovieToonVictory. The other toons dance too. Gil stays for the speech.
 	var seen: Array[Node] = []
 	var actor := _toon_actor()
 	if actor != null:
-		actor.play_emote(6)
 		seen.append(actor)
 	var host: Node = _boss.get_parent() if _boss != null else null
 	if host == null:
@@ -11370,7 +11593,7 @@ func _arrange_around_gil(radius: float, step: float) -> void:
 			var look := _gil.global_position
 			look.y = spot.y
 			if mover.global_position.distance_squared_to(look) > 0.04:
-				mover.look_at(look, Vector3.UP)
+				_face_body(mover, look)
 			var actor := _toon_actor(mover)
 			if actor != null:
 				actor.release_pose()
@@ -11681,8 +11904,10 @@ func _hold_place_music() -> void:
 	place.stop()
 
 
-func start_cfo_victory() -> void:
-	_mode = "cfo_victory"
+## MovieToonVictory, for the C.F.O. and the Chief Justice. The view is in front of the Toon.
+func start_win_dance(turn := 0.0) -> void:
+	_mode = "win_dance"
+	_dance_turn = turn
 	_victory_done = false
 	_clock = 0.0
 	_lock_toon()
@@ -11693,21 +11918,18 @@ func start_cfo_victory() -> void:
 	_sfx("res://assets/audio/sfx/ENC_Win.mp3")
 
 
-func _tick_cfo_victory() -> void:
+func _tick_win_dance() -> void:
 	if _victory_done:
 		return
+	# The last scene may have given its camera back.
+	_grab_camera()
 	var actor := _toon_actor() as Node3D
 	if actor != null and _movie_cam != null:
-		var forward := -actor.global_transform.basis.z
-		forward.y = 0.0
-		if forward.length_squared() < 0.01:
-			forward = Vector3(0, 0, -1)
-		forward = forward.normalized()
-		_movie_cam.global_position = actor.global_position + forward * 8.0 + Vector3.UP * 2.1
-		var focus := actor.global_position + Vector3.UP * 1.6
-		if _movie_cam.global_position.distance_squared_to(focus) > 0.04:
-			_movie_cam.look_at(focus, Vector3.UP)
-func finish_cfo_victory() -> void:
+		_movie_cam.fov = 60.0
+		_movie_cam.global_transform = _boss.call("win_shot", actor, _dance_turn)
+
+
+func finish_win_dance() -> void:
 	_victory_done = true
 	_mode = ""
 	var actor := _toon_actor()
@@ -11730,9 +11952,16 @@ func _stand_on_crane(body: CharacterBody3D, delta: float) -> void:
 		body.global_position = _mount_from.lerp(spot, along)
 	else:
 		body.global_position = spot
-	var focus := _boss_pos
-	focus.y = body.global_position.y
-	if body.global_position.distance_squared_to(focus) > 0.04:
+	_face_body(body, body.global_position + _crane_forward(pad) * 10.0)
+
+
+## The player's Toon turns by its heading. Turning only the body leaves the Toon in it askew.
+func _face_body(body: Node3D, focus: Vector3) -> void:
+	var host := _boss.get_parent() if _boss != null else null
+	var toon := host.get_node_or_null("PlaygroundToon") if host != null else null
+	if toon != null and toon.has_method("face_point"):
+		toon.call("face_point", focus)
+	else:
 		body.look_at(focus, Vector3.UP)
 
 
@@ -11761,13 +11990,11 @@ func _aim_stick_at_hand() -> void:
 	if _root == null or _crane < 0:
 		return
 	var stick := _root.get_node_or_null("Stick%d" % _crane) as Node3D
-	var actor := _toon_actor() as Node3D
+	var actor := _toon_actor()
 	if stick == null or actor == null:
 		return
-	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
-	if hand == null:
-		return
-	var to_hand := hand.global_position - stick.global_position
+	var length := stick.global_basis.get_scale().x
+	var to_hand := actor.right_glove() - stick.global_position
 	if to_hand.length_squared() < 0.01:
 		return
 	var up := to_hand.normalized()
@@ -11775,7 +12002,7 @@ func _aim_stick_at_hand() -> void:
 	if side.length_squared() < 0.0001:
 		side = Vector3.RIGHT.cross(up)
 	side = side.normalized()
-	stick.global_basis = Basis(side, up.cross(side), up)
+	stick.global_basis = Basis(side, up.cross(side), up).scaled(Vector3.ONE * length)
 
 
 func _aim_crane_camera() -> void:
@@ -12011,6 +12238,10 @@ func _make_goon_cone() -> Node3D:
 		if model != null:
 			root.add_child(model)
 			_fade_cone(model)
+			# scaleRadar takes the beam out of this node, so its tilt and lift are not used.
+			var tilted := model.find_child("transform", true, false) as Node3D
+			if tilted != null:
+				tilted.transform = Transform3D.IDENTITY
 	if root.get_child_count() == 0:
 		var mesh := MeshInstance3D.new()
 		var cone := CylinderMesh.new()
@@ -12062,8 +12293,10 @@ func _aim_goon_cone(goon: Dictionary, at: Vector3, showing: bool) -> void:
 		var z := -1.8 * kw
 		var z2 := y * sin(pitch) + z * cos(pitch)
 		var sz := -3.5 * tall / z2 if absf(z2) > 0.01 else 1.0
-		mesh.scale = Vector3(kw, kl, kw * sz)
-		mesh.rotation = Vector3(pitch + PI * 0.5, 0.0, 0.0)
+		# The model keeps Panda's axes and points along -Y. Here that is ahead, -Z, and its Z is up.
+		var beam := Basis(Vector3.LEFT, Vector3(0.0, 0.0, 1.0), Vector3.UP)
+		beam *= Basis.from_scale(Vector3(1.0, 1.0, sz)) * Basis(Vector3.RIGHT, pitch) * Basis.from_scale(Vector3(kw, kl, kw))
+		mesh.basis = beam
 	# The light leaves the eye.
 	cone.global_position = at + Vector3.UP * 3.25 * tall
 	var focus := cone.global_position + face

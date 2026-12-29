@@ -161,6 +161,10 @@ func _ready() -> void:
 	visible = false
 
 
+## How long the card stays when the Toon earned no gag points.
+var empty_hold := 2.5
+
+
 func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned: Dictionary, quest_line: String, no_skip: bool, quests: Array = [], applied: bool = false, suit: Dictionary = {}) -> void:
 	_loadout = loadout
 	_before = before
@@ -218,7 +222,7 @@ func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned
 				merit_gain = true
 				break
 	if not showed and not _skip and not merit_gain and parts.is_empty():
-		await _wait(2.5)
+		await _wait(empty_hold)
 	if not _skip and merit_gain:
 		await _tick_merits()
 		for dept in _DEPT_FULL.size():

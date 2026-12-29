@@ -279,6 +279,20 @@ func _depart() -> void:
 	ToonLoading.change_to(_COURSE)
 
 
+## The Club President is beaten and the cards are closed.
+func win_leave() -> void:
+	if _phase == "gone":
+		return
+	_phase = "gone"
+	var toon := _toon()
+	if toon != null:
+		await toon.call("leave_by_hole")
+		if not is_inside_tree():
+			return
+	_RUN.trip = "out"
+	ToonLoading.change_to(_CLUB)
+
+
 func _step_hop() -> void:
 	_release()
 
