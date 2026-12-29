@@ -323,7 +323,8 @@ func offer_trip(button: TextureButton, cost: int, affordable: bool) -> void:
 	_trip_cost = _label()
 	_trip_cost.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_trip_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_trip_cost.text = "-%d" % cost
+	_trip_cost.text = "-%d" % cost if cost > 0 else "Free"
+	_trip_bean.visible = cost > 0
 	if not affordable:
 		for part: CanvasItem in [_trip, _trip_bean, _trip_cost]:
 			part.modulate = Color(1, 1, 1, 0.55)
@@ -366,7 +367,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_bar_value = 0.0
 	if _bar_on and goal > 0:
 		_bar_value = clampf(float(done) / float(goal), 0.0, 1.0)
-		_progress = "%d of %d %s" % [done, goal, _progress_word(String(task.get("kind", "")))]
+		_progress = "%d of %d %s" % [done, goal, String(task.get("done_word", _progress_word(String(task.get("kind", "")))))]
 	else:
 		_progress = ""
 	var task_number := int(task.get("task_number", 0))

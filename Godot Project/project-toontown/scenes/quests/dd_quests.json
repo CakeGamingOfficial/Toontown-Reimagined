@@ -3710,6 +3710,18 @@
   }
  },
  "npcs": {
+  "1209": {
+   "name": "Professor Plank",
+   "where": "Buoys and Gulls Nursery School\nSeaweed Street",
+   "zone": 1701,
+   "live": true
+  },
+  "1116": {
+   "name": "Barnacle Bessie",
+   "where": "Trim the Nail Boutique\nBarnacle Boulevard",
+   "zone": 1614,
+   "live": true
+  },
   "1203": {
    "name": "Ahab",
    "where": "Ahab's Prefab Sea Crab Center\nSeaweed Street",

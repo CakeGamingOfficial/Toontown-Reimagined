@@ -228,6 +228,7 @@ static func capture() -> Dictionary:
 		"reward_history": tasks.reward_history.duplicate(),
 		"quest_carry": tasks.quest_carry,
 		"specials": tasks.specials_saved(),
+		"line": tasks.line.duplicate(true),
 		"active": active,
 		"done": tasks.finished_ids(),
 		"tracked": tasks.tracked(),

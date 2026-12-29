@@ -45,6 +45,9 @@ static func beans(info: Dictionary) -> int:
 
 
 static func _worth(info: Dictionary) -> float:
+	# A taskline task has worked out how many Cogs it is worth.
+	if info.has("worth"):
+		return float(info["worth"]) * _cog(info, int(info.get("hood", 0)), "", "")
 	var kind := String(info.get("kind", ""))
 	var goal := float(maxi(int(info.get("goal", 1)), 1))
 	var place := int(info.get("hood", 0))

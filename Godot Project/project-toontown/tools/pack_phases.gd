@@ -38,6 +38,7 @@ const _RULES := {
 	"assets/pets/": "5.5",
 	"assets/minigolf/": "6",
 	"assets/neighborhoods/acorn_acres/": "6",
+	"assets/neighborhoods/acorn_playground/": "6",
 	"assets/neighborhoods/chip_n_dales_minigolf/": "6",
 	"assets/neighborhoods/donalds_dock/": "6",
 	"assets/neighborhoods/goofy_speedway/": "6",

@@ -48,14 +48,16 @@ const _NO_POSTER_REWARD := [101, 110, 121, 131, 141, 145, 150, 160, 161, 162, 16
 
 # NPCToons ids the Toontown Central chain visits, and the interior zone the
 # quest map uses for that building.
-const _NPC_ZONE := {2001: 2513, 2005: 2518, 2119: 2629, 2311: 2809}
+const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2119: 2629, 2311: 2809}
 const _NPC_NAME := {
+	2002: "Banker Bob",
 	2001: "Flippy",
 	2005: "Librarian Larry",
 	2119: "Honey Haha",
 	2311: "Franz Neckvein",
 }
 const _NPC_WHERE := {
+	2002: "Toontown Bank\nToontown Central",
 	2001: "Toon Hall\nToontown Central",
 	2005: "Toontown Library\nToontown Central",
 	2119: "The Laughin' Place\nSilly Street",
@@ -339,9 +341,9 @@ const _TELEPORT_ZONE: Dictionary = {
 	308: 13000,
 	309: 10000,
 }
-## No ToonTask pays teleport access to Funny Farm or Goofy Speedway. Going
+## No ToonTask pays teleport access to Funny Farm, Goofy Speedway or Acorn Acres. Going
 ## there once is enough, and Toons who already have been there keep it.
-const _VISIT_ACCESS: Array[int] = [7000, 8000]
+const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
 ## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
 ## suit that was already there counts.
 const _PROTOBOT_HQ := 14000
@@ -368,6 +370,9 @@ const _REST_FILE := "res://scenes/quests/rest_quests.json"
 const _PROTO_FILE := "res://scenes/quests/proto_quests.json"
 const _DIALOG := preload("res://scenes/quests/quest_dialog.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
+const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
+const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
+const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _BUILDING := {
@@ -394,6 +399,8 @@ const _TRAP := 1
 ## A new Toon's ToonTask slots, the most there can be, and what each reward opens.
 const SLOT_START := 2
 const SLOT_MAX := 9
+## The taskline opens them one at a time. Reward 513 is the third slot and 519 the ninth.
+const _ONE_SLOT := 510
 const _SLOT_REWARD: Dictionary = {500: 4, 501: 6, 502: 9}
 ## The tier of the taskline that pays each of those rewards.
 const _SLOT_TIER: Dictionary = {500: 2, 501: 7, 502: 12}
@@ -447,6 +454,13 @@ var _done: Array[int] = []
 var _specials: Dictionary = {}
 ## The task the bottom tracker and its arrow follow. 0 means the first one.
 var tracked_id := 0
+## Where this Toon is in the taskline. at is the next step of each helper, last is the sort
+## of task they gave last, and offered is what they have picked out for that step. laff is
+## what the old tasks already paid here, so the same Laff is not left out or paid twice.
+## trying turns on a playground that is not ready yet, from ~taskline.
+var line: Dictionary = {}
+## Battle progress waits for the end of the round before it is saved.
+var _unsaved := false
 ## Reward lines live on the class. note_cog_defeat and the victory screen each
 ## load their own journal, so an instance array would be thrown away.
 static var _battle_notes: PackedStringArray = PackedStringArray()
@@ -498,6 +512,8 @@ func has_laff_meter() -> bool:
 ## journal after the phone offers Flippy. An empty journal after the gag
 ## choice offers the next Central reward, three tasks when the pool has them.
 func offers() -> Array[Dictionary]:
+	if _line_covers():
+		return _line_offers(0)
 	if _active.size() >= quest_carry or not _done.has(145):
 		return []
 	if _chain_active():
@@ -519,6 +535,9 @@ func offers() -> Array[Dictionary]:
 func offers_for(npc_id: int) -> Array[Dictionary]:
 	if npc_id == 0:
 		return offers()
+	var line_cards := _line_offers(npc_id)
+	if _line_covers() or not line_cards.is_empty():
+		return line_cards
 	if _active.size() >= quest_carry or not _done.has(400) or reward_tier < 2:
 		return []
 	if _chain_active():
@@ -545,6 +564,8 @@ func assign(quest_id: int, from_npc: int = 0, pay: int = 0) -> void:
 	var row := {"id": quest_id, "progress": progress, "to_npc": to_npc}
 	if pay > 0:
 		row["pay"] = pay
+	if info.has("parts"):
+		row["more"] = _PARTS.fresh(info)
 	_active.append(row)
 	_mend_pay()
 	if tracked_id == 0:
@@ -574,6 +595,8 @@ func finish_active(quest_id: int = 0) -> PackedStringArray:
 		var goal := int(info.get("goal", 1))
 		if int(entry.get("progress", 0)) < goal:
 			entry["progress"] = goal
+			if info.has("parts"):
+				_PARTS.fill(info, entry["more"])
 			changed = true
 		finished.append(String(info.get("caption", str(id))))
 	if changed:
@@ -631,6 +654,8 @@ func set_slot(slot: int, quest_id: int) -> String:
 	var row := {"id": quest_id, "progress": progress, "to_npc": to_npc}
 	if pay > 0:
 		row["pay"] = pay
+	if info.has("parts"):
+		row["more"] = _PARTS.fresh(info)
 	if index == _active.size():
 		_active.append(row)
 	else:
@@ -654,14 +679,145 @@ func note_friend() -> void:
 ## PhoneQuest finishes when Clarabelle's catalog closes.
 func note_phone() -> void:
 	_fill_kind(PHONE)
+	_tell([{"kind": PHONE}])
 
 
-func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int = -1, skeleton: bool = false, revives: int = 0, department_boss: bool = false, helpers: Array = []) -> void:
+## Things that happened, for the parts of taskline tasks. See task_parts.gd for the kinds.
+## Battles pass wait, and call flush when the round is over.
+func note_events(events: Array[Dictionary], wait := false) -> void:
+	if events.is_empty():
+		return
+	# The same reason as in note_cog_defeat: the book reads the playground's copy.
+	if is_instance_valid(_live) and _live != self:
+		_live.note_events(events, wait)
+		return
+	_tell(events, wait)
+
+
+func flush() -> void:
+	if is_instance_valid(_live) and _live != self:
+		_live.flush()
+	elif _unsaved:
+		save()
+
+
+## Stopping by somebody a task sends this Toon to along the way.
+func note_visit(npc_id: int) -> void:
+	note_events([{"kind": VISIT, "npc": npc_id}])
+
+
+## The right punchline for a shopkeeper who had lost it.
+func note_quiz(npc_id: int) -> void:
+	note_events([{"kind": "quiz", "npc": npc_id}])
+
+
+## The gags somebody asked for, once they have them.
+func note_gags(npc_id: int) -> void:
+	note_events([{"kind": "gags", "npc": npc_id}])
+
+
+## Every part of a taskline task that is waiting for something of these kinds.
+func open_parts(kinds: Array) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for entry in _active:
+		var info := _info(int(entry["id"]))
+		if not info.has("parts"):
+			continue
+		var more: Dictionary = entry["more"]
+		for index: int in (info["parts"] as Array).size():
+			var part: Dictionary = info["parts"][index]
+			if String(part["kind"]) in kinds and _PARTS.is_open(info, more, index):
+				found.append({"id": int(entry["id"]), "index": index, "part": part, "more": more, "left": _PARTS.goal_of(info, index) - _PARTS.count_of(more, index)})
+	return found
+
+
+## Keeps an eye on everything hot or fragile this Toon carries. The parts that were just
+## spoiled, each with its task.
+func watch_carried(battle: bool) -> Array[Dictionary]:
+	var spoiled: Array[Dictionary] = []
+	var changed := false
+	for entry in _active:
+		var info := _info(int(entry["id"]))
+		if not info.has("parts"):
+			continue
+		var told := _PARTS.carry(info, entry["more"], int(Time.get_unix_time_from_system()))
+		var gone: Array = told["lost"]
+		if battle:
+			gone.append_array(_PARTS.shatter(info, entry["more"]))
+		changed = changed or bool(told["changed"]) or not gone.is_empty()
+		for index: int in gone:
+			spoiled.append({"id": int(entry["id"]), "part": info["parts"][index]})
+	if changed:
+		save()
+	return spoiled
+
+
+## A Toon came back for a new one. What the giver says, or nothing when nothing is needed.
+## 0 is an HQ Officer, who can replace anything HQ handed out.
+func renew_carried(npc_id: int) -> PackedStringArray:
+	var said := PackedStringArray()
+	for entry in _active:
+		var info := _info(int(entry["id"]))
+		if not info.has("parts"):
+			continue
+		for index: int in (info["parts"] as Array).size():
+			var part: Dictionary = info["parts"][index]
+			if _PARTS.lost(entry["more"], index) == "" or not _gives(info, part, npc_id):
+				continue
+			said.append(_WORDS.again(part, _PARTS.lost(entry["more"], index)))
+			_PARTS.renew(entry["more"], index)
+	if not said.is_empty():
+		save()
+	return said
+
+
+## Whether somebody is waiting to give this Toon a new one.
+func needs_new(npc_id: int) -> bool:
+	for entry in _active:
+		var info := _info(int(entry["id"]))
+		if not info.has("parts"):
+			continue
+		for index: int in (info["parts"] as Array).size():
+			if _PARTS.lost(entry["more"], index) != "" and _gives(info, info["parts"][index], npc_id):
+				return true
+	return false
+
+
+func _gives(info: Dictionary, part: Dictionary, npc_id: int) -> bool:
+	return int(part.get("giver", 0)) == npc_id or (npc_id == 0 and int(info.get("from", 0)) == 0)
+
+
+func _tell(events: Array[Dictionary], wait := false) -> void:
+	_keep_notes()
+	var changed := false
+	for entry in _active:
+		var info := _info(int(entry["id"]))
+		if not info.has("parts"):
+			continue
+		var before := int(entry["progress"])
+		var how := {"scale": credit_scale, "instant": one_tick, "sure": sure_drops, "now": int(Time.get_unix_time_from_system())}
+		for event in events:
+			var told := _PARTS.apply(info, entry["more"], event, how)
+			changed = changed or bool(told["changed"])
+			for item: String in told["found"]:
+				_battle_notes.append("Items Recovered: %s" % item)
+			for item: String in told["missed"]:
+				_battle_notes.append("Items Not Recovered: %s" % item)
+		entry["progress"] = _PARTS.progress(info, entry["more"])
+		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in ["cog", "building", "hit", "damage", "aim", "win", "heal", "combo"]:
+			_remember_gain(int(entry["id"]), before, int(entry["progress"]), info)
+	if changed and wait:
+		_unsaved = true
+	elif changed:
+		save()
+
+
+func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int = -1, skeleton: bool = false, revives: int = 0, department_boss: bool = false, helpers: Array = [], how: Dictionary = {}) -> void:
 	# The battle used to update a second copy of the journal. The book kept
 	# reading the playground copy, then leaving the street saved that older
 	# copy over the defeat.
 	if is_instance_valid(_live) and _live != self:
-		_live.note_cog_defeat(cog, hood, dept, level, skeleton, revives, department_boss, helpers)
+		_live.note_cog_defeat(cog, hood, dept, level, skeleton, revives, department_boss, helpers, how)
 		return
 	_keep_notes()
 	var code := cog.to_lower()
@@ -670,8 +826,11 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 	if department_boss or code == "vp" or code == "cfo" or code == "cj" or code == "ceo":
 		return
 	CogGallery.note(code)
+	var event := {"kind": COG, "code": code, "dept": dept, "level": level, "skeleton": skeleton, "revives": revives, "place": hood, "street": str(_branch_id(hood))}
+	event.merge(how)
+	_tell([event])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -763,6 +922,8 @@ const _BOSS_PLACES: Dictionary = {
 ## 2 when it only might, such as an item it may not be holding. A v2.0 falls for good as a
 ## Skelecog. The boss of a facility also counts for the facility.
 func _cog_helps(info: Dictionary, cog: Dictionary, place: int) -> int:
+	if info.has("parts"):
+		return _cog_helps_parts(info, cog, place)
 	if not _place_ok(info, place):
 		return 0
 	var kind := String(info.get("kind", ""))
@@ -781,6 +942,26 @@ func _cog_helps(info: Dictionary, cog: Dictionary, place: int) -> int:
 	var lives := maxi(int(cog.get("revives", 0)), 1 if bool(cog.get("had_revives", false)) else 0)
 	var bones := bool(cog.get("skeleton", false)) or int(cog.get("revives", 0)) > 0
 	return 1 if _cog_fits(info, code, dept, level, bones, lives) else 0
+
+
+func _cog_helps_parts(card: Dictionary, cog: Dictionary, place: int) -> int:
+	var more := _PARTS.kept(card, card.get("more"))
+	var lives := maxi(int(cog.get("revives", 0)), 1 if bool(cog.get("had_revives", false)) else 0)
+	var fallen := {
+		"code": String(cog.get("code", "")).to_lower(), "dept": String(cog.get("dept", "")), "level": int(cog.get("level", -1)),
+		"skeleton": bool(cog.get("skeleton", false)) or int(cog.get("revives", 0)) > 0, "revives": lives,
+	}
+	var best := 0
+	for index: int in (card["parts"] as Array).size():
+		var part: Dictionary = card["parts"][index]
+		if not String(part["kind"]) in [COG, SKELE, REVIVE, RECOVER] or not _PARTS.is_open(card, more, index):
+			continue
+		if not _PARTS.place_ok(int(part["zone"]), place) or not _PARTS.cog_ok(part, fallen):
+			continue
+		if not _PARTS.picky(part):
+			return 1
+		best = 2
+	return best
 
 
 ## How many steps of the picked task these Cogs are worth when they fall.
@@ -816,8 +997,9 @@ func tasks_for_cog(cog: Dictionary, place: int) -> Array[Dictionary]:
 
 ## FactoryQuest. Defeating the Factory Foreman counts. Walking out does not.
 func note_factory(zone: int, helpers: Array = []) -> void:
+	_tell([{"kind": FACTORY, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -880,8 +1062,9 @@ func note_field(zone: int, helpers: Array = []) -> void:
 
 
 func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
+	_tell([{"kind": kind, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -903,8 +1086,9 @@ func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 
 ## MintQuest. The supervisor battle counts. Walking out of the mint does not.
 func note_mint(zone: int, helpers: Array = []) -> void:
+	_tell([{"kind": MINT, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -926,8 +1110,9 @@ func note_mint(zone: int, helpers: Array = []) -> void:
 
 ## SupervisorQuest. The same win that clears the mint.
 func note_supervisor(zone: int, helpers: Array = []) -> void:
+	_tell([{"kind": SUPERVISOR, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -949,8 +1134,9 @@ func note_supervisor(zone: int, helpers: Array = []) -> void:
 
 ## ForemanQuest. The same win that clears the factory.
 func note_foreman(zone: int, helpers: Array = []) -> void:
+	_tell([{"kind": FOREMAN, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -974,8 +1160,9 @@ func note_foreman(zone: int, helpers: Array = []) -> void:
 func note_building(track: String, floors: int, zone: int, helpers: Array = []) -> void:
 	_keep_notes()
 	var dept := track.to_lower()
+	_tell([{"kind": BUILDING, "dept": dept, "floors": floors, "place": zone}])
 	var changed := false
-	for entry in _every():
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -1003,10 +1190,11 @@ func note_building(track: String, floors: int, zone: int, helpers: Array = []) -
 
 
 ## RecoverItemQuest from a fish. The pond calls this when a fish is reeled in.
-func note_fish(zone: int = 0) -> void:
+func note_fish(zone: int = 0, genus: int = -1, species: int = -1) -> void:
+	_tell([{"kind": "fish", "place": zone}, {"kind": "catch", "place": zone, "genus": genus, "species": species}])
 	note_play(_SPECIAL.CATCH)
 	var changed := false
-	for entry in _active:
+	for entry in _plain():
 		var quest_id := int(entry["id"])
 		if not _known(quest_id):
 			continue
@@ -1037,10 +1225,10 @@ func ready_hq() -> Dictionary:
 		if not _known(quest_id):
 			continue
 		# Bringing something to HQ is finished by walking in, like any visit.
-		if not is_complete(quest_id) and String(_info(quest_id).get("kind", "")) != VISIT:
+		if not is_complete(quest_id) and not _by_talking(_info(quest_id)):
 			continue
 		var card := _card(entry)
-		if String(card.get("turn_in", "")) != "hq":
+		if String(card.get("turn_in", "")) != "hq" and not card.has("also_hq"):
 			continue
 		return card
 	return {}
@@ -1206,12 +1394,14 @@ func _remember_gain(quest_id: int, before: int, after: int, info: Dictionary) ->
 		"before": before,
 		"after": after,
 		"goal": int(info.get("goal", 1)),
-		"word": "recovered" if String(info.get("kind", "")) == RECOVER else "defeated",
+		"word": String(info.get("done_word", "recovered" if String(info.get("kind", "")) == RECOVER else "defeated")),
 	})
 
 
 ## RewardPanel.getQuestIntervalList. "Defeat 3 Cogs : 2 of 3 defeated".
 func _reward_title(info: Dictionary) -> String:
+	if info.has("title"):
+		return String(info["title"])
 	var caption := String(info.get("caption", "task"))
 	if caption.begins_with("A "):
 		caption = "a " + caption.substr(2)
@@ -1242,10 +1432,11 @@ func carrying_delivery() -> bool:
 
 
 ## Finishing a trolley ride calls this. Nothing else marks quest 110 complete.
-func note_trolley() -> void:
+func note_trolley(beans := 0) -> void:
+	_tell([{"kind": TROLLEY}, {"kind": "beans", "amount": beans}])
 	for entry in _active:
 		var info: Dictionary = _info(int(entry["id"]))
-		if info.is_empty() or String(info["kind"]) != TROLLEY:
+		if info.is_empty() or String(info["kind"]) != TROLLEY or info.has("parts"):
 			continue
 		entry["progress"] = int(info["goal"])
 	note_play(TROLLEY)
@@ -1254,6 +1445,9 @@ func note_trolley() -> void:
 
 ## One more fish, trolley ride, kart race or round of golf. Only the special tasks count these.
 func note_play(kind: String) -> void:
+	# Fish have an event of their own, with the pond they came from.
+	if kind != _SPECIAL.CATCH and kind != TROLLEY:
+		_tell([{"kind": kind}])
 	var changed := false
 	for entry in _specials_open():
 		var info := _info(int(entry["id"]))
@@ -1263,6 +1457,13 @@ func note_play(kind: String) -> void:
 		changed = true
 	if changed:
 		save()
+
+
+## The tasks that count one thing, which is all of them but the taskline's.
+func _plain() -> Array[Dictionary]:
+	return _every().filter(func(entry: Dictionary) -> bool:
+		return not _info(int(entry["id"])).has("parts")
+	)
 
 
 ## Everything that can still make progress: the ToonTasks, then the special ones.
@@ -1398,11 +1599,11 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 		return 0
 	var dest := _dest(entry)
 	# HQ calls with npc 0. QuestDict stores that destination as ToonHQ, 1000.
-	var hq_turn_in := npc_id == 0 and (dest == 0 or dest == 1000)
+	var hq_turn_in := npc_id == 0 and (dest == 0 or dest == 1000 or info.has("also_hq"))
 	if not hq_turn_in and dest != 0 and npc_id != dest:
 		return 0
 	var kind := String(info["kind"])
-	var finished := kind == VISIT or _kind_done(entry, info)
+	var finished := _by_talking(info) or _kind_done(entry, info)
 	if not finished:
 		return 0
 	var pay := int(entry.get("pay", 0))
@@ -1418,6 +1619,9 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 			next_id = 0
 			break
 		next_id = _follow(_info(next_id))
+	# The taskline has its own way to start a new Toon off.
+	if next_id != 110 and _SCRIPTED.has(next_id) and _line_covers():
+		next_id = 0
 	_remove(quest_id)
 	if not _done.has(quest_id):
 		_done.append(quest_id)
@@ -1426,7 +1630,11 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	# A reward is paid when the task does not point at another one.
 	# The id chosen at HQ is what a generic Central quest pays.
 	if next_id == 0 and pay > 0:
-		_collect({"reward": pay})
+		_collect({"reward": pay, "line": info.has("lane")})
+	if next_id == 0 and info.has("lane"):
+		_line_finish(info)
+	elif next_id == 0:
+		_line_settle(pay)
 	# QuestManagerAI.completeQuest calls toonUp(maxHp) for a finished task
 	# and for each step of a chain.
 	_full_heal()
@@ -1461,7 +1669,9 @@ func choose_track(quest_id: int, track: int) -> void:
 	_remove(quest_id)
 	if not _done.has(quest_id):
 		_done.append(quest_id)
-	_collect({"reward": 400})
+	_collect({"reward": 400, "line": info.has("lane")})
+	if info.has("lane"):
+		_line_finish(info)
 	_full_heal()
 	save()
 
@@ -1474,6 +1684,17 @@ func for_npc(npc_id: int) -> Dictionary:
 		save()
 	var waiting: Dictionary = {}
 	for entry in _active:
+		var stop := _stop_here(entry, npc_id)
+		if not stop.is_empty():
+			var stop_card := _card(entry)
+			stop_card["ready"] = false
+			stop_card["stop"] = stop.get("say", ["Thanks for stopping by!"])
+			if String(stop["kind"]) == "quiz":
+				stop_card["quiz"] = true
+			elif String(stop["kind"]) == "gags":
+				stop_card["bring"] = {"track": int(stop["tracks"][0]), "many": int(stop.get("bring", 1))}
+			return stop_card
+	for entry in _active:
 		if _dest(entry) != npc_id:
 			continue
 		var quest_id := int(entry["id"])
@@ -1482,14 +1703,38 @@ func for_npc(npc_id: int) -> Dictionary:
 			continue
 		var kind := String(info["kind"])
 		var card := _card(entry)
-		card["ready"] = kind == VISIT or kind == TRACK or _kind_done(entry, info)
+		card["ready"] = _by_talking(info) or kind == TRACK or _kind_done(entry, info)
 		if bool(card["ready"]):
 			return card
 		waiting = card
 	return waiting
 
 
+## A visit is done by arriving. A task that sends you to somebody along the way is not.
+func _by_talking(info: Dictionary) -> bool:
+	return String(info.get("kind", "")) == VISIT and not info.has("parts")
+
+
+## The part of a task that this Toon came to see somebody for, if there is one.
+func _stop_here(entry: Dictionary, npc_id: int) -> Dictionary:
+	var info := _info(int(entry["id"]))
+	if not info.has("parts"):
+		return {}
+	for index: int in (info["parts"] as Array).size():
+		var part: Dictionary = info["parts"][index]
+		if String(part["kind"]) in _PARTS.TALKS and int(part.get("npc", 0)) == npc_id and _PARTS.is_open(info, entry["more"], index) and _PARTS.lost(entry["more"], index) == "":
+			return part
+	return {}
+
+
 func quest_pages(quest_id: int) -> PackedStringArray:
+	if _LINE.is_line(quest_id):
+		var said := _pages(quest_id, "lines")
+		if said.is_empty() and _known(quest_id):
+			said.append("I have a ToonTask for you.")
+			var info := _info(quest_id)
+			said.append("Could you %s?" % (_WORDS.spoken(info) if info.has("title") else "go and see %s" % info["caption"]))
+		return said
 	var place := _place_fill(quest_id)
 	var spoken := _DIALOG.assign_pages(quest_id, _av_name(), String(place["name"]), String(place["building"]), String(place["street"]), String(place["where"]), _objective(quest_id))
 	if not spoken.is_empty():
@@ -1498,6 +1743,11 @@ func quest_pages(quest_id: int) -> PackedStringArray:
 
 
 func busy_pages(quest_id: int) -> PackedStringArray:
+	if _LINE.is_line(quest_id):
+		var said := _pages(quest_id, "busy")
+		if said.is_empty() and _info(quest_id).has("title"):
+			said.append("Come back when you are done. You still need to %s." % _WORDS.spoken(_info(quest_id)))
+		return said
 	var place := _place_fill(quest_id)
 	var spoken := _DIALOG.busy_pages(quest_id, _av_name(), String(place["name"]), String(place["building"]), String(place["street"]), String(place["where"]))
 	if not spoken.is_empty():
@@ -1515,6 +1765,14 @@ func choice_pages(quest_id: int) -> PackedStringArray:
 
 
 func after_pages(quest_id: int) -> PackedStringArray:
+	if _LINE.is_line(quest_id):
+		var said := _pages(quest_id, "after")
+		if said.is_empty():
+			said.append("Great work, %s!" % _av_name())
+		var prize := _with_bonus(quest_id, _reward_line(quest_id))
+		if prize != "":
+			said.append(prize)
+		return said
 	var place := _place_fill(quest_id)
 	var spoken := _DIALOG.complete_pages(quest_id, _av_name(), String(place["name"]), String(place["building"]), String(place["street"]), String(place["where"]), _with_bonus(quest_id, _reward_line(quest_id)))
 	if not spoken.is_empty():
@@ -1596,6 +1854,16 @@ func _card(entry: Dictionary) -> Dictionary:
 	card["ready"] = _kind_done(entry, info)
 	if String(info.get("kind", "")) == GAG and goal > 1:
 		card["show_count"] = true
+	if info.has("parts"):
+		var more := _PARTS.kept(info, entry.get("more"))
+		_PARTS.expire(info, more, int(Time.get_unix_time_from_system()))
+		card["more"] = more
+		card["progress"] = _PARTS.progress(info, more)
+		if not bool(card["ready"]):
+			var left := _WORDS.checklist(info, more["counts"])
+			if left != "":
+				card["where"] = (left + "\n" + String(info["where"])).strip_edges()
+			card["brief"] = _WORDS.brief(info, more["counts"])
 	if bool(card["ready"]):
 		card["progress"] = goal
 	# Nobody is waiting for these. They pay on the ToonTasks page.
@@ -1611,6 +1879,32 @@ func _card(entry: Dictionary) -> Dictionary:
 	card["reward_line"] = _poster_reward(quest_id, pay)
 	card["bonus_beans"] = _BONUS.beans(info)
 	var dest := _dest(entry)
+	if info.has("parts") and not bool(card["ready"]):
+		card.erase("also_hq")
+		# The arrow and the Teleport button go to whoever is next on the way.
+		for index: int in (info["parts"] as Array).size():
+			var part: Dictionary = info["parts"][index]
+			if not String(part["kind"]) in _PARTS.TALKS or not _PARTS.is_open(info, card["more"], index):
+				continue
+			dest = int(part["npc"])
+			card["on_the_way"] = true
+			var wrong := _PARTS.lost(card["more"], index)
+			if wrong != "":
+				# A new one is waiting with whoever gave it out, and going back is free.
+				dest = int(part.get("giver", 0))
+				card["free_trip"] = true
+				card["brief"] = _WORDS.back_for(part, dest)
+				card["urgent"] = true
+			elif part.has("hot"):
+				var left := _PARTS.hot_left(info, card["more"], index, int(Time.get_unix_time_from_system()))
+				card["brief"] = "%s left for %s" % ["%d:%02d" % [floori(left / 60.0), left % 60], npc_name(dest)]
+				card["urgent"] = true
+			break
+		for index: int in (info["parts"] as Array).size():
+			var zone := int((info["parts"][index] as Dictionary).get("zone", 0))
+			if posmod(zone, 1000) != 0 and _PARTS.is_open(info, card["more"], index):
+				card["zone"] = zone
+				break
 	# dest is the toon you visit or hand the task back to. The template npc
 	# stays 0 on a quest you return to whoever gave it.
 	if dest > 1000:
@@ -1619,7 +1913,7 @@ func _card(entry: Dictionary) -> Dictionary:
 	if dest > 0 and dest != 1000:
 		npc = _npc_row(dest)
 	if dest == 0 or dest == 1000:
-		if String(info.get("kind", "")) != VISIT or int(info.get("npc", 0)) in [0, 1000]:
+		if card.has("free_trip") or String(info.get("kind", "")) != VISIT or int(info.get("npc", 0)) in [0, 1000]:
 			card["turn_in"] = "hq"
 	elif not npc.is_empty():
 		card["turn_in"] = str(int(npc.get("zone", dest)))
@@ -1661,7 +1955,7 @@ func _follow(info: Dictionary) -> int:
 	return int(nxt)
 
 
-func _kept(quest_id: int, progress: int, to_npc: int, pay: int = 0, misses: int = 0) -> Dictionary:
+func _kept(quest_id: int, progress: int, to_npc: int, pay: int = 0, misses: int = 0, more: Variant = null) -> Dictionary:
 	if to_npc == 0 and _known(quest_id):
 		to_npc = int(_info(quest_id).get("npc", 0))
 	var row := {"id": quest_id, "progress": progress, "to_npc": to_npc}
@@ -1669,6 +1963,9 @@ func _kept(quest_id: int, progress: int, to_npc: int, pay: int = 0, misses: int 
 		row["pay"] = pay
 	if misses > 0:
 		row["misses"] = misses
+	if _info(quest_id).has("parts"):
+		row["more"] = _PARTS.kept(_info(quest_id), more)
+		row["progress"] = _PARTS.progress(_info(quest_id), row["more"])
 	return row
 
 
@@ -1812,6 +2109,13 @@ func _track_name() -> String:
 	return _TRACKS[track_id]
 
 
+## How many ToonTasks a reward lets a Toon have, or 0 for any other reward.
+func _slot_count(reward_id: int) -> int:
+	if reward_id > _ONE_SLOT + SLOT_START and reward_id <= _ONE_SLOT + SLOT_MAX:
+		return reward_id - _ONE_SLOT
+	return int(_SLOT_REWARD.get(reward_id, 0))
+
+
 func _carry_limit(reward_id: int) -> int:
 	if reward_id == 200:
 		return 25
@@ -1820,28 +2124,28 @@ func _carry_limit(reward_id: int) -> int:
 	if reward_id == 202:
 		return 35
 	if reward_id == 203:
-		return 40
+		return 45
 	if reward_id == 204:
-		return 50
-	if reward_id == 205:
 		return 60
-	if reward_id == 206:
-		return 70
-	if reward_id == 207:
+	if reward_id == 205:
 		return 80
+	if reward_id == 206:
+		return 100
+	if reward_id == 207:
+		return 120
 	return 0
 
 
 func _carry_name(limit: int) -> String:
-	if limit >= 80:
+	if limit >= 120:
 		return "Large Backpack"
-	if limit >= 70:
+	if limit >= 100:
 		return "Medium Backpack"
-	if limit >= 60:
+	if limit >= 80:
 		return "Small Backpack"
-	if limit >= 50:
+	if limit >= 60:
 		return "Large Bag"
-	if limit >= 40:
+	if limit >= 45:
 		return "Medium Bag"
 	if limit >= 35:
 		return "Small Bag"
@@ -1852,21 +2156,21 @@ func _carry_name(limit: int) -> String:
 
 func _bean_limit(reward_id: int) -> int:
 	if reward_id == 700:
-		return 50
+		return 300
 	if reward_id == 701:
-		return 60
+		return 350
 	if reward_id == 702:
-		return 80
+		return 400
 	if reward_id == 703:
-		return 100
+		return 500
 	if reward_id == 704:
-		return 120
+		return 650
 	if reward_id == 705:
-		return 150
+		return 800
 	if reward_id == 706:
-		return 200
+		return 900
 	if reward_id == 707:
-		return 250
+		return 1000
 	return 0
 
 
@@ -1885,8 +2189,8 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		return "Reward: Teleport access to %s" % _zone_name(teleport_zone)
 	if reward_id == 400:
 		return "Reward: Gag training"
-	if _SLOT_REWARD.has(reward_id):
-		return "Reward: Carry %d ToonTasks" % int(_SLOT_REWARD[reward_id])
+	if _slot_count(reward_id) > 0:
+		return "Reward: Carry %d ToonTasks" % _slot_count(reward_id)
 	var suit := _suit_part_name(reward_id)
 	if not suit.is_empty():
 		return "Reward: %s" % suit
@@ -1920,8 +2224,8 @@ func _reward_line(quest_id: int) -> String:
 		if reward_tier >= 14:
 			return "You may now carry and use \"%s\" gags." % track
 		return "You can now train for \"%s\" gags." % track
-	if _SLOT_REWARD.has(reward_id):
-		return "You can now have %d ToonTasks." % int(_SLOT_REWARD[reward_id])
+	if _slot_count(reward_id) > 0:
+		return "You can now have %d ToonTasks." % _slot_count(reward_id)
 	var suit := _suit_part_name(reward_id)
 	if not suit.is_empty():
 		return "You get a %s for your Cog disguise." % suit
@@ -1948,7 +2252,7 @@ func _pages(quest_id: int, key: String) -> PackedStringArray:
 	if typeof(raw) != TYPE_ARRAY:
 		return lines
 	for line in raw:
-		lines.append(String(line))
+		lines.append(String(line).replace("{task}", _WORDS.spoken(_info(quest_id)) if _info(quest_id).has("title") else ""))
 	return lines
 
 
@@ -2022,7 +2326,7 @@ func playground_hood() -> int:
 
 
 func _playground(hood: int) -> bool:
-	return hood >= 1000 and hood < 10000
+	return (hood >= 1000 and hood < 10000) or hood == 19000
 
 
 func _returnable(hood: int) -> bool:
@@ -2085,6 +2389,8 @@ func task_entries() -> Array:
 			"pay": int(entry.get("pay", 0)),
 			"misses": int(entry.get("misses", 0)),
 		})
+		if entry.has("more"):
+			rows.back()["more"] = (entry["more"] as Dictionary).duplicate(true)
 	return rows
 
 
@@ -2122,6 +2428,8 @@ func snapshot() -> Dictionary:
 			"pay": int(entry.get("pay", 0)),
 			"misses": int(entry.get("misses", 0)),
 		})
+		if entry.has("more"):
+			active.back()["more"] = (entry["more"] as Dictionary).duplicate(true)
 	return {
 		"has_book": has_book,
 		"met_flippy": met_flippy,
@@ -2131,6 +2439,7 @@ func snapshot() -> Dictionary:
 		"reward_history": reward_history.duplicate(),
 		"quest_carry": quest_carry,
 		"specials": _specials.duplicate(true),
+		"line": line.duplicate(true),
 		"clothing_tickets": clothing_tickets,
 		"teleport": teleport.duplicate(),
 		"in_playground": in_playground,
@@ -2159,6 +2468,8 @@ func apply_dict(record: Dictionary) -> void:
 	# So has one from before the Daily, Weekly and Just for Fun tasks.
 	if record.has("specials"):
 		_keep_specials(record["specials"])
+	if record.get("line") is Dictionary:
+		line = (record["line"] as Dictionary).duplicate(true)
 	# An older district row has no teleport list. Leave the journal's copy alone.
 	if record.has("teleport"):
 		teleport.clear()
@@ -2190,13 +2501,15 @@ func apply_dict(record: Dictionary) -> void:
 			int(entry.get("progress", 0)),
 			int(entry.get("to_npc", old.get("to_npc", 0))),
 			int(entry.get("pay", old.get("pay", 0))),
-			int(entry.get("misses", old.get("misses", 0)))
+			int(entry.get("misses", old.get("misses", 0))),
+			entry.get("more", old.get("more"))
 		))
 	_mend_pay()
 	tracked_id = int(record.get("tracked", 0))
 
 
 func save() -> void:
+	_unsaved = false
 	var root := _read_file()
 	var slots: Array = root.get("slots", [])
 	while slots.size() < ToonRoster.SLOT_COUNT:
@@ -2214,6 +2527,8 @@ func save() -> void:
 			row["pay"] = int(entry["pay"])
 		if int(entry.get("misses", 0)) > 0:
 			row["misses"] = int(entry["misses"])
+		if entry.has("more"):
+			row["more"] = entry["more"]
 		active.append(row)
 	slots[_slot] = {
 		"has_book": has_book,
@@ -2224,6 +2539,7 @@ func save() -> void:
 		"reward_history": reward_history.duplicate(),
 		"quest_carry": quest_carry,
 		"specials": _specials.duplicate(true),
+		"line": line.duplicate(true),
 		"clothing_tickets": clothing_tickets,
 		"teleport": teleport.duplicate(),
 		"in_playground": in_playground,
@@ -2243,6 +2559,8 @@ func save() -> void:
 func _known(quest_id: int) -> bool:
 	if _SPECIAL.is_special(quest_id):
 		return not _SPECIAL.info(quest_id).is_empty()
+	if _LINE.is_line(quest_id):
+		return not _LINE.info(quest_id).is_empty()
 	_load_pool()
 	if _dev_deleted.has(quest_id):
 		return false
@@ -2252,6 +2570,8 @@ func _known(quest_id: int) -> bool:
 func _info(quest_id: int) -> Dictionary:
 	if _SPECIAL.is_special(quest_id):
 		return _SPECIAL.info(quest_id)
+	if _LINE.is_line(quest_id):
+		return _LINE.info(quest_id)
 	_load_pool()
 	if _dev_deleted.has(quest_id):
 		return {}
@@ -2562,6 +2882,14 @@ func _giver_ok(info: Dictionary, npc_id: int) -> bool:
 	return kind == COG or kind == RECOVER or kind == VISIT or kind == BUILDING or kind == FACTORY or kind == FOREMAN or kind == MINT or kind == SUPERVISOR or kind == SKELE or kind == GAG or kind == TRACK or kind == VP or kind == CFO or kind == RESCUE or kind == PART or kind == REVIVE or kind == CJ or kind == CEO or kind == OFFICE or kind == COURSE or kind == FIELD
 
 
+## For the words on a task, which have no journal to ask.
+static func npc_name(npc_id: int) -> String:
+	_load_pool()
+	if _extra_npcs.has(npc_id):
+		return String((_extra_npcs[npc_id] as Dictionary).get("name", ""))
+	return String(_NPC_NAME.get(npc_id, "an HQ Officer" if npc_id in [0, 1000] else ""))
+
+
 func _npc_live(npc_id: int) -> bool:
 	if npc_id in [2001, 2005]:
 		return true
@@ -2622,40 +2950,14 @@ func _credit(entry: Dictionary, info: Dictionary, gain: int) -> void:
 		_credit_left[key] = earned - float(whole)
 
 
-## Quests.LocationBasedQuest.isLocationMatch. Anywhere is stored as hood 0
-## and zone 0. A playground or Cog HQ courtyard matches the whole hood. A
-## street, factory, or mint matches that branch only. A toon-building interior
-## (the part of a hood at 500 and up, outside a Cog HQ) belongs to the street.
+## A task names a zone, or a playground when it has none.
 func _place_ok(info: Dictionary, zone: int) -> bool:
 	var loc := int(info.get("zone", 0))
-	if loc == 0:
-		loc = int(info.get("hood", 0))
-	if loc == 0:
-		return true
-	if _playground_location(loc):
-		return loc == _hood_id(zone)
-	var branch := _branch_id(zone)
-	return loc == branch or loc == zone
+	return _PARTS.place_ok(loc if loc != 0 else int(info.get("hood", 0)), zone)
 
 
-## ZoneUtil.isPlayground. Courtyards are 10000, 11000, 12000, and 13000.
-## A mint (12500) or factory interior (11500) is not a playground.
-func _playground_location(zone: int) -> bool:
-	if posmod(zone, 1000) == 0 and zone < 61000:
-		return true
-	return zone >= 10000 and zone < 15000 and posmod(zone, 1000) < 100
-
-
-func _hood_id(zone: int) -> int:
-	return zone - posmod(zone, 1000)
-
-
-## ZoneUtil.getBranchZone. Building interiors sit 500 above their street.
 func _branch_id(zone: int) -> int:
-	var branch := zone - posmod(zone, 100)
-	if (zone < 10000 or zone >= 15000) and posmod(zone, 1000) >= 500:
-		branch -= 500
-	return branch
+	return _PARTS.branch_of(zone)
 
 
 func _holder_ok(info: Dictionary, code: String, dept: String, level: int) -> bool:
@@ -2857,21 +3159,25 @@ func _collect(info: Dictionary) -> void:
 	var reward_id := int(info.get("reward", 0))
 	if reward_id == 0:
 		return
-	reward_history.append(reward_id)
+	# The old checklist is only for the old tasks.
+	var on_line := bool(info.get("line", false))
+	if not on_line:
+		reward_history.append(reward_id)
 	if reward_id >= 801 and reward_id <= 815 and track_id >= 0:
 		track_progress = track_progress | (1 << (reward_id - 801))
 	# The sixteenth frame. Bit 15 stays set so the film still reads finished
 	# after this tier's reward list is cleared.
 	if reward_id == 900 and track_id >= 0:
 		track_progress = track_progress | (1 << 15)
-	if _SLOT_REWARD.has(reward_id):
-		quest_carry = maxi(quest_carry, int(_SLOT_REWARD[reward_id]))
+	if _slot_count(reward_id) > 0:
+		quest_carry = maxi(quest_carry, _slot_count(reward_id))
 	if reward_id == 1000:
 		clothing_tickets += 1
 	grant_teleport(_teleport_zone(reward_id))
 	_grant_money(reward_id)
 	_grant_suit_part(reward_id)
-	_advance_tier()
+	if not on_line:
+		_advance_tier()
 
 
 ## incrementReward. A finished tier drops its checklist so the next playground
@@ -2907,7 +3213,9 @@ func _settle_tier() -> bool:
 	var changed := false
 	if track_id >= 0 and (track_progress & (1 << 15)) == 0:
 		var frames := track_progress & ((1 << 15) - 1)
-		if reward_history.has(900) or (reward_tier >= 4 and frames == (1 << 15) - 1):
+		# On the new taskline the last lesson is still to come after fifteen frames.
+		var learning := _line_covers() and _line_chose(_line_file())
+		if reward_history.has(900) or (reward_tier >= 4 and frames == (1 << 15) - 1 and not learning):
 			track_progress = track_progress | (1 << 15)
 			changed = true
 	if reward_tier >= 4 and (reward_history.has(300) or (reward_tier < 6 and reward_history.has(900))):
@@ -2947,6 +3255,7 @@ func _load() -> void:
 	reward_history = []
 	quest_carry = SLOT_START
 	_specials = {}
+	line = {}
 	teleport = []
 	in_playground = false
 	last_hood = 0
@@ -2973,6 +3282,8 @@ func _load() -> void:
 	last_hood = int(stored.get("last_hood", 0))
 	if in_playground and last_hood == 0:
 		last_hood = 2000
+	if stored.get("line") is Dictionary:
+		line = (stored["line"] as Dictionary).duplicate(true)
 	for quest_id in stored.get("done", []):
 		_done.append(int(quest_id))
 	for item in stored.get("visited", []):
@@ -2985,7 +3296,7 @@ func _load() -> void:
 		var quest_id := int(entry.get("id", 0))
 		if not _known(quest_id) or (_done.has(quest_id) and not _repeats(quest_id)):
 			continue
-		_active.append(_kept(quest_id, int(entry.get("progress", 0)), int(entry.get("to_npc", 0)), int(entry.get("pay", 0)), int(entry.get("misses", 0))))
+		_active.append(_kept(quest_id, int(entry.get("progress", 0)), int(entry.get("to_npc", 0)), int(entry.get("pay", 0)), int(entry.get("misses", 0)), entry.get("more")))
 	tracked_id = int(stored.get("tracked", 0))
 	var repaired := false
 	# Finishing the Flunky task is what ends the toontorial. A save that kept
@@ -2998,11 +3309,12 @@ func _load() -> void:
 	if _done.has(101) and not _done.has(110) and not _is_active(110):
 		_active.append({"id": 110, "progress": 0})
 		repaired = true
-	if _done.has(110) and not _done.has(145) and not _is_active(145):
+	var on_line := _line_covers()
+	if not on_line and _done.has(110) and not _done.has(145) and not _is_active(145):
 		_active.append({"id": 145, "progress": 0})
 		repaired = true
 	# Saves from before the friend and phone tasks were handed out.
-	if _done.has(145) and not _done.has(164) and not _done.has(400) and not _chain_active():
+	if not on_line and _done.has(145) and not _done.has(164) and not _done.has(400) and not _chain_active():
 		if not _done.has(150) and not _is_active(150):
 			var progress := 1 if FriendsBook.toon_friend_count() > 0 else 0
 			_active.append({"id": 150, "progress": progress, "to_npc": 0})
@@ -3027,6 +3339,8 @@ func _load() -> void:
 		repaired = true
 	if _mend_pay():
 		repaired = true
+	if _line_start():
+		repaired = true
 	if repaired:
 		save()
 
@@ -3041,3 +3355,325 @@ func _read_file() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
+
+
+## Whether the new taskline has taken over from the old rewards where this Toon is now.
+func _line_covers() -> bool:
+	return not _line_file().is_empty()
+
+
+func _line_file() -> Dictionary:
+	return _LINE.file_for(reward_tier, bool(line.get("trying", false)))
+
+
+func _line_at(lane_id: String) -> int:
+	return int((line.get("at", {}) as Dictionary).get(lane_id, 0))
+
+
+func _line_put(what: String, lane_id: String, value: Variant) -> void:
+	if not line.has(what):
+		line[what] = {}
+	(line[what] as Dictionary)[lane_id] = value
+
+
+## A helper with nothing left to give. A Toon who is past the playground did all of it.
+func lane_done(lane_id: String) -> bool:
+	var home := _LINE.lane(lane_id)
+	if home.is_empty():
+		return false
+	var tiers: Array = (home["file"] as Dictionary)["tiers"]
+	if not tiers.is_empty() and reward_tier > int(tiers.max()):
+		return true
+	return _line_at(lane_id) >= (home["steps"] as Array).size()
+
+
+## The helpers who can give this Toon a task now, those with the most left to do first, so
+## nobody is crowded off the officer's list for good.
+func open_lanes(npc_id: int = -1) -> Array[Dictionary]:
+	var open: Array[Dictionary] = []
+	var here := _line_file()
+	var busy: Dictionary = {}
+	for entry in _active:
+		busy[String(_info(int(entry["id"])).get("lane", ""))] = true
+	for file in _LINE.files():
+		# A Cog HQ has no tiers of its own. It runs next to the playgrounds.
+		if not is_same(file, here) and not ((file["tiers"] as Array).is_empty() and (bool(file.get("ready", false)) or bool(line.get("trying", false)))):
+			continue
+		for home: Dictionary in file["lanes"]:
+			var lane_id := String(home["id"])
+			if busy.has(lane_id) or lane_done(lane_id) or (npc_id >= 0 and int(home.get("from", 0)) != npc_id):
+				continue
+			if (home.get("needs", []) as Array).all(func(other: Variant) -> bool: return lane_done(String(other))):
+				open.append(home)
+	var order: Dictionary = {}
+	for index in open.size():
+		var home := open[index]
+		order[String(home["id"])] = float(_line_at(String(home["id"]))) / (home["steps"] as Array).size() + index * 0.0001
+	open.sort_custom(func(one: Dictionary, two: Dictionary) -> bool:
+		return float(order[String(one["id"])]) < float(order[String(two["id"])])
+	)
+	return open
+
+
+func _line_offers(npc_id: int) -> Array[Dictionary]:
+	var shown: Array[Dictionary] = []
+	if _active.size() >= quest_carry or _chain_active():
+		return shown
+	var changed := false
+	for home in open_lanes(npc_id):
+		var lane_id := String(home["id"])
+		var at := _line_at(lane_id)
+		var spot := _LINE.step(lane_id, at)
+		var room := 3 - shown.size()
+		if room <= 0 or (bool(spot.get("two", false)) and room < 2 and not shown.is_empty()):
+			break
+		var had: Array = (line.get("offered", {}) as Dictionary).get(lane_id, [])
+		var ids: Array[int] = []
+		for item: Variant in had:
+			if _known(int(item)):
+				ids.append(int(item))
+		if ids.is_empty():
+			ids = _line_draw(lane_id, at)
+			# The same tasks wait here until one is done, so asking again changes nothing.
+			_line_put("offered", lane_id, ids)
+			changed = true
+		for quest_id in ids:
+			shown.append(_offer_card(quest_id, _line_pay(int(spot.get("pay", 0)))))
+	if changed:
+		save()
+	return shown
+
+
+## Picks what a helper offers. Not the sort of task they gave last, and nothing this Toon
+## has done for them before, for as long as the pool has anything else.
+func _line_draw(lane_id: String, at: int) -> Array[int]:
+	var did: Dictionary = {}
+	for quest_id in _done:
+		if _LINE.is_line(quest_id):
+			did[_LINE.number_of(quest_id)] = true
+	var last := String((line.get("last", {}) as Dictionary).get(lane_id, ""))
+	var pool: Array[int] = []
+	for number in _LINE.versions(lane_id, at):
+		if not _LINE.picks(number).is_empty():
+			pool.append(number)
+	var drawn: Array[int] = []
+	for turn in 2 if bool(_LINE.step(lane_id, at).get("two", false)) else 1:
+		var sorts: Array[String] = [last]
+		for quest_id in drawn:
+			sorts.append(_LINE.sort_of(_LINE.number_of(quest_id)))
+		var fits := pool.filter(func(number: int) -> bool: return not did.has(number) and not sorts.has(_LINE.sort_of(number)))
+		if fits.is_empty():
+			fits = pool.filter(func(number: int) -> bool: return not sorts.slice(1).has(_LINE.sort_of(number)))
+		if fits.is_empty() and turn == 0:
+			fits = pool
+		if fits.is_empty():
+			break
+		var number: int = fits[randi() % fits.size()]
+		pool.erase(number)
+		drawn.append(_LINE.pick(number))
+	return drawn
+
+
+## The reward a step really pays. Frames fill the first gap in the film, and a prize this
+## Toon already has leaves only the jellybeans.
+func _line_pay(reward_id: int) -> int:
+	if reward_id == 801:
+		for frame in 15:
+			if track_progress & (1 << frame) == 0:
+				return 801 + frame
+		return 0
+	return 0 if _line_owned(reward_id) else reward_id
+
+
+## Whether a prize that can only be had once is already this Toon's.
+func _line_owned(reward_id: int) -> bool:
+	if _slot_count(reward_id) > 0:
+		return quest_carry >= _slot_count(reward_id)
+	if _teleport_zone(reward_id) > 0:
+		return teleport.has(_teleport_zone(reward_id))
+	if reward_id == 900:
+		return training_done()
+	if _carry_limit(reward_id) > 0:
+		return ToonLoadout.for_slot(_slot).max_carry >= _carry_limit(reward_id)
+	if _bean_limit(reward_id) > 0:
+		return int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", _slot).get("limit", 0)) >= _bean_limit(reward_id)
+	return false
+
+
+func _line_finish(info: Dictionary) -> void:
+	var lane_id := String(info["lane"])
+	var home := _LINE.lane(lane_id)
+	var at := _line_at(lane_id)
+	# A task from a magic word only moves the helper along when it was their next one.
+	if home.is_empty() or not _line_in_step(lane_id, at, int(info["n"])):
+		return
+	_line_put("at", lane_id, at + 1)
+	_line_put("last", lane_id, String(info["sort"]))
+	(line.get("offered", {}) as Dictionary).erase(lane_id)
+	# A Toon from the old taskline may already have the prizes that come next.
+	_line_place(home["file"])
+
+
+func _line_in_step(lane_id: String, at: int, number: int) -> bool:
+	for first in _LINE.versions(lane_id, at):
+		var next := first
+		var guard := 0
+		while guard < 8:
+			if next == number:
+				return true
+			guard += 1
+			var ways := _LINE.picks(next)
+			var after: Array = [] if ways.is_empty() else _LINE.info(ways[0]).get("next", [])
+			if after.is_empty():
+				break
+			next = _LINE.number_of(int(after[0]))
+	return false
+
+
+## When every helper is done, this Toon belongs to the next playground.
+func _line_move_on(file: Dictionary) -> bool:
+	if (file["tiers"] as Array).is_empty() or not (file["tiers"] as Array).has(reward_tier):
+		return false
+	for home: Dictionary in file["lanes"]:
+		if _line_at(String(home["id"])) < (home["steps"] as Array).size():
+			return false
+	reward_history.clear()
+	reward_tier = int(file["next_tier"])
+	line.erase("laff")
+	# The old beginner tasks are behind a Toon who came this way. Later
+	# playgrounds look for them before they hand anything out.
+	if int(file["hood"]) == 2000:
+		for quest_id in _SCRIPTED:
+			if not _done.has(quest_id):
+				_done.append(quest_id)
+	_line_start()
+	return true
+
+
+## The first time the taskline takes over, a Toon who was already playing gets a fair spot.
+func _line_start() -> bool:
+	var file := _line_file()
+	if file.is_empty() or (line.get("joined", []) as Array).has(float(file["hood"])) or (line.get("joined", []) as Array).has(int(file["hood"])):
+		return false
+	var joined: Array = line.get("joined", [])
+	joined.append(int(file["hood"]))
+	line["joined"] = joined
+	var laff := 0
+	var earned: Array[int] = reward_history.duplicate()
+	# The checklist is wiped after each tier, so the finished ones are counted here.
+	for tier: Variant in file["tiers"]:
+		if int(tier) < reward_tier:
+			earned.append_array(_required(int(tier)))
+	for reward_id in earned:
+		if reward_id >= 100 and reward_id <= 109:
+			laff += reward_id - 99
+	line["laff"] = laff
+	_line_place(file)
+	return true
+
+
+## Whether this Toon has picked the gags that this playground trains.
+func _line_chose(file: Dictionary) -> bool:
+	for home: Dictionary in file["lanes"]:
+		var steps: Array = home["steps"]
+		for index in steps.size():
+			if int((steps[index] as Dictionary).get("pay", 0)) == 400:
+				return _line_at(String(home["id"])) > index
+	return true
+
+
+## The playground whose new taskline this Toon is on, or 0.
+func line_hood() -> int:
+	return int(_line_file().get("hood", 0))
+
+
+## An old task that was still in the book paid out.
+func _line_settle(paid: int) -> void:
+	var file := _line_file()
+	if file.is_empty():
+		return
+	# It was the last one of its playground, so the next taskline begins here.
+	if _line_start():
+		return
+	if paid >= 100 and paid <= 109 and not _done.is_empty():
+		line["laff"] = int(line.get("laff", 0)) + paid - 99
+	_line_place(file)
+
+
+## Skips every step whose prize the old tasks already paid. It stops at the first one that
+## still has something to give, so no prize is lost.
+func _line_place(file: Dictionary) -> void:
+	var frames := 0
+	for frame in 15:
+		frames += 1 if track_progress & (1 << frame) != 0 else 0
+	for home: Dictionary in file["lanes"]:
+		var lane_id := String(home["id"])
+		var steps: Array = home["steps"]
+		var frame := 0
+		for index in steps.size():
+			var spot: Dictionary = steps[index]
+			var pay := int(spot.get("pay", 0))
+			frame += 1 if pay == 801 else 0
+			if index < _line_at(lane_id):
+				continue
+			if not _line_had(home, index, frame <= frames):
+				break
+			if pay >= 100 and pay <= 109:
+				line["laff"] = maxi(int(line.get("laff", 0)) - (pay - 99), 0)
+			_line_put("at", lane_id, index + 1)
+			(line.get("offered", {}) as Dictionary).erase(lane_id)
+	_line_move_on(file)
+
+
+func _line_had(home: Dictionary, index: int, filmed: bool) -> bool:
+	var spot: Dictionary = (home["steps"] as Array)[index]
+	var pay := int(spot.get("pay", 0))
+	for old: Variant in spot.get("done_by", []):
+		if _done.has(int(old)):
+			return pay == 0 or pay == 400 or (pay >= 100 and pay <= 109) or _line_owned(pay)
+	if spot.has("done_by") or pay == 400:
+		return false
+	# The film of the last playground's gags is still full until this one's are chosen.
+	if (pay == 801 or pay == 900) and not _line_chose(home["file"]):
+		return false
+	if pay == 801:
+		return filmed
+	if pay >= 100 and pay <= 109:
+		return int(line.get("laff", 0)) >= pay - 99
+	if pay > 0:
+		return _line_owned(pay)
+	# Nothing but jellybeans here. It goes along with the prize that comes after it.
+	return index + 1 < (home["steps"] as Array).size() and _line_had(home, index + 1, filmed)
+
+
+## ~taskline. Puts a helper on one of their steps, from 1, and drops the task they had out.
+func line_go(lane_id: String, number: int) -> bool:
+	var home := _LINE.lane(lane_id)
+	if home.is_empty() or number < 1 or number > (home["steps"] as Array).size() + 1:
+		return false
+	for entry in _active.duplicate():
+		if String(_info(int(entry["id"])).get("lane", "")) == lane_id:
+			_remove(int(entry["id"]))
+	_line_put("at", lane_id, number - 1)
+	(line.get("offered", {}) as Dictionary).erase(lane_id)
+	save()
+	return true
+
+
+## ~taskline on and off. Off leaves the place in it alone.
+func line_try(on: bool) -> void:
+	line["trying"] = on
+	_line_start()
+	save()
+
+
+## Limits the old rewards already opened, now that the same rewards are worth more.
+func limits_earned() -> Dictionary:
+	var paid: Array[int] = reward_history.duplicate()
+	for tier in mini(reward_tier, _LAST_TIER):
+		paid.append_array(_required(tier))
+	var found := {"carry": 0, "beans": 0}
+	for reward_id in paid:
+		found["carry"] = maxi(int(found["carry"]), _carry_limit(reward_id))
+		found["beans"] = maxi(int(found["beans"]), _bean_limit(reward_id))
+	return found

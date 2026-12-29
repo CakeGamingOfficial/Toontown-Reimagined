@@ -216,6 +216,8 @@ const _RIGHT_BC := Vector3(-0.06, 0.0, 0.0)
 static func name_of(node: Node) -> String:
 	if node == null:
 		return "Toon"
+	if node.has_meta("called"):
+		return String(node.get_meta("called"))
 	var actor := node as ToonActor
 	if actor != null and actor._style != null and not (actor._style.first_name + actor._style.last_name).strip_edges().is_empty():
 		return actor._style.display_name()

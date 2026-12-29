@@ -40,6 +40,7 @@ const _SCENES: Dictionary = {
 	14000: "res://scenes/cog_hq/protobot_yard.tscn",
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
 	18000: "res://scenes/playgrounds/party_grounds.tscn",
+	19000: "res://scenes/playgrounds/acorn_oaks.tscn",
 }
 
 const ESTATE := 16000
@@ -199,12 +200,12 @@ static func sad_home(scene_path: String, zone_id: int) -> int:
 		if file.begins_with(String(prefix)):
 			return int(_NEAR_HQ[prefix])
 	var hood := hood_of(zone_id)
-	return hood if hood >= 1000 and hood < 10000 else 0
+	return hood if (hood >= 1000 and hood < 10000) or hood == 19000 else 0
 
 
 static func is_playground(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000, 19000:
 			return true
 		_:
 			return false
@@ -256,7 +257,7 @@ static func has_random_drops(hood: int) -> bool:
 
 static func has_drop(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 11000, 12000, 13000, 14000, 17000, 18000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 11000, 12000, 13000, 14000, 17000, 18000, 19000:
 			return true
 		_:
 			return false
@@ -297,6 +298,9 @@ static func drop_for(hood: int) -> Vector3:
 		18000:
 			# One cell north of the party clock, on the shifted party grid.
 			return Vector3(-2.8, 2.0, -14.6)
+		19000:
+			# On the south path, just inside the way from Donald's Dock.
+			return Vector3(0.0, 0.5, 112.0)
 		_:
 			return Vector3(0.0, 0.35, 0.0)
 
@@ -361,5 +365,7 @@ static func _playground_drops(hood: int) -> Array:
 			return [[77.0, 91.0, 0.0, 124.4], [29.0, 92.0, 0.0, -154.5], [-28.0, 49.0, -16.4, -142.0], [21.0, 40.0, -16.0, -65.1], [48.0, 27.0, -15.4, -161.0], [-2.0, -22.0, -15.2, -132.1], [-92.0, -88.0, 0.0, -116.3], [-56.0, -93.0, 0.0, -21.5], [20.0, -88.0, 0.0, -123.4], [76.0, -90.0, 0.0, 11.0]]
 		17000:
 			return [[-49.6, 102.0, 0.0, 162.0], [-22.8, 36.6, 0.0, 157.5], [40.0, 51.0, 0.0, 185.0], [48.3, 122.2, 0.0, 192.0], [106.3, 69.2, 0.0, 133.0], [-81.5, 47.2, 0.0, 183.0], [-80.5, -84.2, 0.0, 284.0], [73.0, -111.0, 0.0, 354.0]]
+		19000:
+			return [[0.0, -112.0, 0.15, 0.0], [-14.0, -52.0, 0.15, -15.1], [14.0, -60.0, 0.15, 13.1], [-33.0, -9.0, 0.15, -74.7], [33.0, -9.0, 0.15, 74.7], [-72.0, -8.0, 0.15, -83.7], [72.0, -8.0, 0.15, 83.7], [-60.0, -38.0, 0.15, -57.7], [-30.0, 52.0, 0.15, -150.0], [30.0, 52.0, 0.15, 150.0], [0.0, 64.0, 0.15, 180.0], [60.0, -34.0, 0.15, 60.5], [-56.0, -60.0, 0.15, -43.0], [-26.0, -82.0, 0.15, -17.6], [0.0, 34.0, 0.15, 180.0]]
 		_:
 			return []

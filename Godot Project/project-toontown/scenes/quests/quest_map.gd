@@ -27,12 +27,13 @@ const _NONE := Vector2(INF, INF)
 const _NAME_TALL := 0.055
 
 # QuestMapGlobals.CornerPosTable. Top-right X, Y, then bottom-left X, Y, in Panda space.
-# The Funny Farm streets and Sleep Street had no card. tools/street_maps draws theirs,
+# The Funny Farm streets, Driftwood Drive, Hickory Hollow and Sleep Street had no card. tools/street_maps draws theirs,
 # and its SPAN table is where their rows come from.
 const _CORNER := {
 	1100: [596.439575, 146.409653, 28.039612, -421.990356],
 	1200: [34.281967, -47.717041, -464.517944, -546.516968],
 	1300: [713.403076, 361.576324, -83.596741, -435.423615],
+	1400: [246.0, 232.0, -226.0, -240.0],
 	2100: [161.735336, -59.985107, -512.664612, -734.385193],
 	2200: [1.816254, 335.417358, -641.983643, -308.382629],
 	2300: [870.224243, 536.165771, -89.175751, -423.234344],
@@ -51,6 +52,9 @@ const _CORNER := {
 	7200: [216.0, 136.0, -424.0, -504.0],
 	7300: [474.0, 95.0, -216.0, -595.0],
 	9300: [348.0, 290.0, -292.0, -350.0],
+	19100: [190.0, 190.0, -190.0, -190.0],
+	19200: [180.0, 200.0, -220.0, -200.0],
+	19300: [210.0, 187.0, -170.0, -193.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -78,6 +82,7 @@ const _HQ := {
 	1100: [365.0, 100.0],
 	1200: [-25.0, -410.0],
 	1300: [210.0, -200.0],
+	1400: [-44.0, -80.0],
 	2100: [-55.0, -350.0],
 	2200: [-385.0, 70.0],
 	2300: [490.0, 140.0],
@@ -96,11 +101,15 @@ const _HQ := {
 	7200: [-42.0, -95.0],
 	7300: [10.0, -300.0],
 	9300: [-144.0, 42.0],
+	19100: [0.0, 32.0],
+	19200: [0.0, 71.0],
+	19300: [5.0, -94.0],
 }
 const _FISH := {
 	1100: [368.148, -339.916],
 	1200: [-394.913, -243.085],
 	1300: [346.219, 88.2058],
+	1400: [-105.0, -28.0],
 	2100: [4.45088, -658.174],
 	2200: [-223.506, 161.474],
 	2300: [512.4, -69.9997],
@@ -119,12 +128,16 @@ const _FISH := {
 	7200: [-54.0, -246.0],
 	7300: [10.0, -199.0],
 	9300: [224.0, 14.0],
+	19100: [-58.0, -46.0],
+	19200: [-150.0, 0.0],
+	19300: [0.0, -12.0],
 }
 # QuestMapGlobals.CogInfoPosTable, the card's local X and Z.
 const _COG_AT := {
 	1100: [0.35, -0.2],
 	1200: [0.3, -0.35],
 	1300: [0.3, -0.25],
+	1400: [0.335, -0.35],
 	2100: [-0.3, -0.2],
 	2200: [0.2, -0.2],
 	2300: [0.35, -0.2],
@@ -143,12 +156,16 @@ const _COG_AT := {
 	7200: [0.335, -0.35],
 	7300: [0.335, -0.35],
 	9300: [0.335, -0.35],
+	19100: [0.335, -0.35],
+	19200: [0.335, -0.35],
+	19300: [0.335, -0.35],
 }
 # SuitPlannerBase.SuitHoodInfo track tuple: Bossbot, Lawbot, Cashbot, Sellbot.
 const _SUIT := {
 	1100: [90, 10, 0, 0],
 	1200: [0, 0, 90, 10],
 	1300: [40, 40, 10, 10],
+	1400: [25, 25, 25, 25],
 	2100: [25, 25, 25, 25],
 	2200: [10, 70, 10, 10],
 	2300: [10, 10, 40, 40],
@@ -167,6 +184,9 @@ const _SUIT := {
 	7200: [25, 25, 25, 25],
 	7300: [25, 25, 25, 25],
 	9300: [25, 25, 25, 25],
+	19100: [40, 20, 20, 20],
+	19200: [20, 20, 20, 40],
+	19300: [50, 20, 15, 15],
 }
 
 var _tasks: ToonTasks
@@ -421,7 +441,7 @@ func _marker_rel(card: Dictionary) -> Vector2:
 	if not ready:
 		if kind == "fish":
 			place = "fish"
-		elif kind == "visit" or kind == "deliver" or kind == "track":
+		elif bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track":
 			place = turn_in
 		else:
 			return _NONE
@@ -601,7 +621,7 @@ func _marker_building(card: Dictionary) -> Node:
 	var ready := bool(card.get("ready", false))
 	var kind := String(card.get("kind", ""))
 	var turn_in := String(card.get("turn_in", ""))
-	var place := turn_in if ready or kind == "visit" or kind == "deliver" or kind == "track" else ""
+	var place := turn_in if ready or bool(card.get("on_the_way", false)) or kind == "visit" or kind == "deliver" or kind == "track" else ""
 	if not place.is_valid_int():
 		return null
 	var zone := int(place)
@@ -745,6 +765,8 @@ func _landmark(interior_zone: int) -> Node3D:
 		suffix = "toon_landmark_TT_toonhall"
 	elif interior_zone == 2518:
 		suffix = "library_DNARoot"
+	elif interior_zone == 2514:
+		suffix = "bank_DNARoot"
 	elif interior_zone == 2516:
 		suffix = "school_house_DNARoot"
 	elif interior_zone == 1508 or interior_zone == 2521 or interior_zone == 3509 or interior_zone == 4506 or interior_zone == 5503 or interior_zone == 9506:
@@ -829,6 +851,8 @@ func _dna(zone: int) -> String:
 			return "funny_farm"
 		9000:
 			return "donalds_dreamland"
+		19000:
+			return "acorn_acres"
 		_:
 			return ""
 

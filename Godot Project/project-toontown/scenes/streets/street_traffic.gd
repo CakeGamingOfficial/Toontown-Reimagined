@@ -367,6 +367,57 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 	return picked
 
 
+## A ToonTask asks for a Cog building. When the playground has none that would do, the Cogs
+## take over a small one on the street of the Toon who asked.
+func task_building(district: int, slug: String, depts: String) -> void:
+	if not ToonNet.is_authority() or district == 0 or not StreetSuits.STREETS.has(slug):
+		return
+	var key := _key(district, slug)
+	if not _plans.has(key):
+		return
+	var zone := int(StreetSuits.ZONE_SLUG.find_key(slug))
+	for other: int in StreetSuits.ZONE_SLUG:
+		if other - posmod(other, 1000) != zone - posmod(zone, 1000):
+			continue
+		for item: Variant in building_rows(district, String(StreetSuits.ZONE_SLUG[other])):
+			if item is Dictionary and _task_wants(item, depts):
+				return
+	var plan: Dictionary = _plans[key]
+	var tracks: Array = plan.get("tracks", [])
+	var fits := ""
+	for index in mini(tracks.size(), _DEPTS.size()):
+		if int(tracks[index]) > 0 and (depts == "" or depts.contains(_DEPTS[index])):
+			fits += _DEPTS[index]
+	var used := {}
+	for item: Variant in building_rows(district, slug):
+		if item is Dictionary:
+			used[int((item as Dictionary).get("block", 0))] = true
+	for block: Variant in _pending.get(key, []):
+		used[int(block)] = true
+	var picked: Dictionary = _BUILDINGS.plan_one(plan.get("blocks", []), tracks, plan.get("levels", []), used)
+	if picked.is_empty() or fits == "":
+		return
+	if not fits.contains(String(picked["track"])):
+		picked["track"] = fits[randi() % fits.length()]
+	picked["floors"] = randi_range(1, 2)
+	picked["difficulty"] = _BUILDINGS.difficulty_for_floors(int(picked["floors"]))
+	start_takeover(district, slug, picked)
+
+
+func _task_wants(row: Dictionary, depts: String) -> bool:
+	if bool(row.get("cogdo", false)) or not String(row.get("state", "suit")) in ["suit", "becoming", "clearing"]:
+		return false
+	var has := String(row.get("mix", ""))
+	if has == "":
+		has = String(row.get("track", ""))
+	if depts == "":
+		return true
+	for letter in depts:
+		if has.contains(letter):
+			return true
+	return false
+
+
 ## DistributedBuilding.enterBecomingToon. The tower is still up while it shrinks.
 func begin_liberate(district: int, slug: String, block: int) -> void:
 	if not ToonNet.is_authority():

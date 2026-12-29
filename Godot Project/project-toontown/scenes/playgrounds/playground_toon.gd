@@ -48,6 +48,11 @@ const _GUEST := preload("res://scenes/estate/estate_guest.gd")
 const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd")
 const _PROMOTION := preload("res://scenes/cog_hq/promotion_hud.gd")
 const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
+const _TASKLINE := preload("res://scenes/quests/taskline/line_tasks.gd")
+const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
+const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
+const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
+const _RESISTANCE := preload("res://scenes/resistance/resistance.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
@@ -239,6 +244,7 @@ var _furniture_layer := 1
 var _table_layer := 1
 var _through_door := false
 var _quest_wait := false
+var _chat_dropped := false
 var _quest_advance := false
 var _quest_npc: Node3D
 var _hq_actor: Node3D
@@ -465,10 +471,18 @@ func _party_playing() -> bool:
 	return party != null and party.has_method("holds_camera") and bool(party.call("holds_camera"))
 
 
-## The Acorn Acres geyser holds the toon and the camera while someone rides it.
+## The park geyser holds the toon and the camera while someone rides it.
 func _on_geyser() -> bool:
-	var geyser := get_parent().get_node_or_null("AcornGeyser")
-	return geyser != null and bool(geyser.call("holds_camera"))
+	return _ride() != null
+
+
+## The geyser in Chip 'n Dale's Park or the slide in Acorn Acres, while the toon is on it.
+func _ride() -> Node:
+	for title: String in ["AcornGeyser", "AcornSlide"]:
+		var ride := get_parent().get_node_or_null(title)
+		if ride != null and bool(ride.call("holds_camera")):
+			return ride
+	return null
 
 
 ## Free to be swept up: not busy, talking, fishing or already held by something.
@@ -641,6 +655,8 @@ func _ready() -> void:
 	_TELLER.prepare(get_parent())
 	_HQ.prepare(get_parent())
 	_STREET_CLERK.place(get_parent())
+	_TASK_EVENTS.attach(get_parent(), self, _tasks)
+	_RESISTANCE.place(get_parent())
 	_PROMOTION.place(self)
 	_paint_interior()
 	var window := get_tree().root
@@ -846,7 +862,7 @@ func _process(delta: float) -> void:
 	elif _party_camera():
 		pass
 	elif _on_geyser():
-		get_parent().get_node("AcornGeyser").call("aim", _camera)
+		_ride().call("aim", _camera)
 	elif _course_camera():
 		pass
 	elif _closet_open:
@@ -1543,6 +1559,11 @@ func _arrival_spot() -> Dictionary:
 		return _estate_door_drop()
 	if _hood == _PLACES.ESTATE:
 		return _estate_drop()
+	# A street has no hood of its own, so the lines below would use the last playground's spots.
+	var street := get_parent().get_node_or_null("Geometry")
+	if street != null and street.has_meta("street_drop"):
+		var stand: Vector4 = street.get_meta("street_drop")
+		return {"point": _snap_drop(Vector3(stand.x, stand.y, stand.z)), "heading": stand.w}
 	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
 		# which picks one of that hood's drop points at random. Sellbot HQ
@@ -2659,7 +2680,8 @@ func _try_officer() -> void:
 	var offers := _tasks.offers()
 	var choosing := _tasks.hq_track_choice()
 	var pending := 0
-	if card.is_empty() and offers.is_empty() and choosing == 0:
+	var spoiled := _tasks.needs_new(0)
+	if not spoiled and card.is_empty() and offers.is_empty() and choosing == 0:
 		pending = _tasks.pending_hq()
 		if pending == 0:
 			_officer_ready = false
@@ -2670,6 +2692,12 @@ func _try_officer() -> void:
 	# setupCamera stays on for the whole visit. Unlocking in the middle
 	# hands the orbit back and the rest of the movie plays on the toon.
 	_start_hq_movie(actor, false)
+	if spoiled:
+		await _speak_pages(actor, _tasks.renew_carried(0))
+		if _book != null:
+			_book.refresh_tasks()
+		_end_hq_movie()
+		return
 	if pending != 0:
 		await _speak_pages(actor, _tasks.busy_pages(pending))
 		_end_hq_movie()
@@ -2761,13 +2789,14 @@ func _try_quest_npc() -> void:
 	if _locked or not _npc_ready:
 		return
 	var npc_id := int(npc.get_meta("npc_id", 0))
-	# Banker Bob only opens the jellybean vault. He does not assign or take tasks.
-	if npc_id == 2002:
+	# Banker Bob takes back his own tasks. The rest of the time he opens the vault.
+	var card := _tasks.for_npc(npc_id)
+	var spoiled := _tasks.needs_new(npc_id)
+	if npc_id == 2002 and card.is_empty() and not spoiled:
 		await _meet_banker(npc)
 		return
-	var card := _tasks.for_npc(npc_id)
 	var shop_offers: Array[Dictionary] = []
-	if card.is_empty():
+	if card.is_empty() and not spoiled:
 		shop_offers = _tasks.offers_for(npc_id)
 		if shop_offers.is_empty():
 			if npc_id == 2004 or npc_id == 1007 or npc_id == 3008 or npc_id == 4008 or npc_id == 5007 or npc_id == 9010:
@@ -2783,10 +2812,34 @@ func _try_quest_npc() -> void:
 	if toward.length_squared() > 0.0001:
 		_heading = _heading_toward(toward)
 		_face(_player, _heading)
+	if spoiled:
+		await _speak_pages(actor, _tasks.renew_carried(npc_id))
+		if _book != null:
+			_book.refresh_tasks()
+		return
 	if card.is_empty():
 		await _offer_from_npc(actor, shop_offers, npc_id)
 		return
 	var quest_id := int(card.get("id", 0))
+	if card.has("stop"):
+		if card.has("quiz"):
+			if not await _ask_punchline(actor, npc_id):
+				return
+		elif card.has("bring"):
+			if not _give_gags(card["bring"]):
+				await _speak_pages(actor, PackedStringArray([_short_gags(card["bring"])]))
+				return
+			_tasks.note_gags(npc_id)
+		else:
+			_tasks.note_visit(npc_id)
+		if _book != null:
+			_book.refresh_tasks()
+		await _speak_pages(actor, PackedStringArray(card["stop"]))
+		# Often the one it was for is also the one who finishes the task.
+		card = _tasks.for_npc(npc_id)
+		if not is_inside_tree() or not bool(card.get("ready", false)) or not _TASKLINE.is_line(int(card.get("id", 0))):
+			return
+		quest_id = int(card["id"])
 	if not bool(card.get("ready", false)):
 		await _speak_pages(actor, _tasks.busy_pages(quest_id))
 		return
@@ -2821,6 +2874,52 @@ func _try_quest_npc() -> void:
 		return
 	if given != 0:
 		await _speak_assign(actor, given)
+
+
+## Gags of one track, whichever ones this Toon can spare best. Nothing is taken when there
+## are not enough.
+func _give_gags(wanted: Dictionary) -> bool:
+	if _loadout == null:
+		return false
+	var track := int(wanted["track"])
+	var held := 0
+	for level in ToonLoadout.LEVEL_COUNT:
+		held += _loadout.count_of(track, level)
+	if held < int(wanted["many"]):
+		return false
+	var left := int(wanted["many"])
+	for level in ToonLoadout.LEVEL_COUNT:
+		while left > 0 and _loadout.count_of(track, level) > 0:
+			_loadout.spend_gag(track, level)
+			left -= 1
+	_loadout.save()
+	return true
+
+
+func _short_gags(wanted: Dictionary) -> String:
+	return "I need %d %s gags. Come back when you have them in your pouch!" % [int(wanted["many"]), ToonLoadout.TRACK_NAMES[int(wanted["track"])]]
+
+
+## A shopkeeper tells a joke and has forgotten how it ends. A wrong answer can be tried again.
+func _ask_punchline(actor: Node3D, npc_id: int) -> bool:
+	var joke: Array = _TASK_JOKES.JOKES[randi() % _TASK_JOKES.JOKES.size()]
+	_say_clerk(actor, String(joke[0]), 60.0)
+	_pin_for_panel()
+	var panel := _QUIZ.new() as Control
+	_hud().add_child(panel)
+	panel.call("ask", joke)
+	var right: bool = await Signal(panel, "chosen")
+	if is_instance_valid(panel):
+		panel.queue_free()
+	if not is_inside_tree():
+		return false
+	_locked = false
+	if right:
+		_tasks.note_quiz(npc_id)
+		await _speak_pages(actor, PackedStringArray([String(joke[1]), "Ha ha ha! That is it!"]))
+	else:
+		_say_clerk(actor, "Hmm. That is not how it goes. Come back and try again!", 4.0)
+	return right and is_inside_tree()
 
 
 func _greet_idle(actor: Node3D) -> void:
@@ -3029,7 +3128,7 @@ func _quest_laff() -> int:
 		var reward := int(reward_id)
 		if reward >= 100 and reward <= 109:
 			total += reward - 99
-	return mini(total, 137)
+	return mini(total, ToonLoadout.MAX_LAFF)
 
 
 ## The journal fills the saved laff meter. The Toon being played has its own copy.
@@ -3068,21 +3167,13 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 	var carry := int(card.get("carry", 0))
 	var beans := int(card.get("beans", 0))
 	# MaxHpReward.sendRewardAI. The paid id is what the turn-in collected.
-	# 100 is +1, 109 is +10. The new limit is filled, and it stops at 137.
+	# 100 is +1, 109 is +10. The new limit is filled, and it stops at MAX_LAFF.
 	if paid >= 100 and paid <= 109:
 		laff = paid - 99
-	elif paid == 200:
-		carry = 25
-	elif paid == 201:
-		carry = 30
-	elif paid == 700:
-		beans = 50
-	elif paid == 701:
-		beans = 60
 	if laff > 0 and _loadout != null:
 		var maximum := _loadout.max_hp + laff
-		if _loadout.max_hp < 137:
-			maximum = mini(maximum, 137)
+		if _loadout.max_hp < ToonLoadout.MAX_LAFF:
+			maximum = mini(maximum, ToonLoadout.MAX_LAFF)
 		if maximum > _loadout.max_hp:
 			_loadout.set_hp(maximum, maximum)
 			_loadout.save()
@@ -3097,6 +3188,19 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 		if track >= 0:
 			_loadout.set_gag(track, 0, _loadout.count_of(track, 0), true)
 			_loadout.save()
+
+
+## The gag pouch and jellybean jar hold more than they used to. A Toon who already did the
+## tasks for a bigger one gets the new size without doing them again.
+func _raise_limits() -> void:
+	if _tasks == null or _loadout == null:
+		return
+	var earned := _tasks.limits_earned()
+	if _loadout.max_carry < int(earned["carry"]):
+		_loadout.max_carry = int(earned["carry"])
+		_loadout.save()
+	if _BEANS.pouch_limit() < int(earned["beans"]):
+		_BEANS.set_pouch_limit(int(earned["beans"]))
 
 
 func _nearest_quest_npc() -> Node3D:
@@ -3149,6 +3253,41 @@ func _confirm_line(actor: Node3D, line: String) -> void:
 			_quest_wait = false
 			return
 	_quest_wait = false
+
+
+## True when a toon at an outpost may start talking to this one.
+func can_chat() -> bool:
+	return _active and _body != null and not _locked and not _quest_wait and not _is_sad() and (_book == null or not _book.is_open())
+
+
+## One page from a toon at an outpost. A click goes on. Walking farther away than
+## leave, or being stopped by a Cog, ends the talk, and then this is false.
+func chat_line(actor: Node3D, line: String, leave: float) -> bool:
+	_say_clerk(actor, line, 60.0)
+	_quest_advance = false
+	_quest_wait = true
+	_chat_dropped = false
+	var stayed := true
+	while not _quest_advance:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return false
+		if _chat_dropped or _locked or _body == null or not is_instance_valid(actor) or _body.global_position.distance_to(actor.global_position) > leave:
+			stayed = false
+			break
+	_quest_wait = false
+	return stayed
+
+
+## Ends the talk under way, because a nearer toon has something to say.
+func drop_chat() -> void:
+	_chat_dropped = true
+
+
+## Puts the words away, unless somebody else has started talking.
+func end_chat(actor: Node3D) -> void:
+	if _clerk_mouth == actor:
+		_say_clerk(null, "", 0.0)
 
 
 ## A shop window, a quest poster, or a yes/no card stops walking. The line
@@ -4524,13 +4663,48 @@ func _try_building_door() -> void:
 	_bldg_ready = false
 	if inside:
 		_leave_building()
-	else:
+	elif not _cogs_at_door():
 		_enter_building()
 
 
-func _enter_building() -> void:
-	_locked = true
+## Some ToonTasks have Cogs waiting for a Toon who tries to walk in here.
+func _cogs_at_door() -> bool:
+	var events := get_parent().get_node_or_null("TaskEvents")
 	var near: Dictionary = _BLDG.closest(_body.global_position)
+	if events == null or near.is_empty():
+		return false
+	return bool(events.call("stops_at_door", _BLDG.interior_zone(near["building"])))
+
+
+## The Cogs at the door are beaten, so the delivery goes straight in.
+func enter_shop(zone_id: int) -> void:
+	var building := _BLDG.find_for_zone(zone_id)
+	if building == null or building.has_meta("cog_building") or building.has_meta("suit_approaching") or battle_busy():
+		return
+	var door := _BLDG.find_exterior_door(building)
+	if door != null:
+		_bldg_ready = false
+		_enter_building({"building": building, "door": door})
+
+
+## Something hot or fragile was spoiled. The ride back to whoever has a new one is free, and
+## a Toon who says no still finds it on the ToonTasks page.
+func offer_free_trip(words: String, trip: Dictionary) -> void:
+	_pin_for_panel()
+	var lines: PackedStringArray = [words, "Would you like a free teleport to %s?" % String(trip["place"]), "You can also find it later on your ToonTasks page."]
+	var yes := await _yes_no(lines)
+	if not is_inside_tree():
+		return
+	_locked = false
+	if yes:
+		teleport_to_task(trip)
+
+
+func _enter_building(near: Dictionary = {}) -> void:
+	_locked = true
+	_TASK_EVENTS.keep_walking()
+	if near.is_empty():
+		near = _BLDG.closest(_body.global_position)
 	if near.is_empty():
 		_locked = false
 		return
@@ -4553,6 +4727,7 @@ func _enter_building() -> void:
 
 func _leave_building() -> void:
 	_locked = true
+	_TASK_EVENTS.keep_walking()
 	var origin := _DOORS.find_origin(get_parent())
 	_DOORS.open(self, _DOORS.find_door(get_parent()))
 	await _line_up_at_origin(origin)
@@ -5259,6 +5434,8 @@ func _stand_at_task(trip: Dictionary) -> void:
 		drop = _hall_outside_drop()
 	elif kind == "library":
 		drop = _library_outside_drop()
+	elif kind == "bank":
+		drop = _teller_outside_drop()
 	elif kind == "hq":
 		_HQ.door_index = 0
 		drop = _hq_outside_drop()
@@ -5274,6 +5451,8 @@ func _stand_at_task(trip: Dictionary) -> void:
 		await _settle_hall_exit()
 	elif kind == "library":
 		await _settle_library_exit()
+	elif kind == "bank":
+		await _settle_teller_exit()
 	if _body != null:
 		place_at(_body.global_position, wrapf(_heading + 180.0, -180.0, 180.0))
 
@@ -5545,6 +5724,7 @@ func _ready_hud() -> void:
 	if _loadout != null and _loadout.max_hp < owed:
 		_loadout.set_hp(owed, owed)
 		_loadout.save()
+	_raise_limits()
 	_meter = LaffMeter.new()
 	_meter.name = "LaffMeter"
 	var style := ToonRoster.selected_style()
@@ -6575,6 +6755,7 @@ func _leave_tunnel(entry: Dictionary) -> void:
 		return
 	var from_zone := int(entry["from_zone"])
 	_LINKS.depart(from_zone, _LINKS.code_for_zone(from_zone), lateral)
+	_TASK_EVENTS.keep_walking()
 	if _tasks != null:
 		_tasks.note_hood(_LINKS.hood_of(int(entry["dest_zone"])))
 	ToonLoading.change_to(scene_path)

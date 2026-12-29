@@ -22,6 +22,7 @@ const _MUSIC: Dictionary = {
 	5000: "res://assets/neighborhoods/daisy_gardens/audio/DG_SZ.ogg",
 	7000: "res://assets/audio/bgm/FF_safezone.ogg",
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_SZ_activity.ogg",
+	19000: "res://assets/neighborhoods/acorn_acres/audio/OZ_SZ.ogg",
 }
 const MUSIC_VOLUME := 0.7
 

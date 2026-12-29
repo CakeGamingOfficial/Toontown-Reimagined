@@ -147,8 +147,9 @@ def write(path,nodes,texdir):
         if name not in [m['name'] for m in mats]:
             m={'name':name,'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':1},'extensions':{'KHR_materials_unlit':{}}}
             t=TEX.get(name)
+            if t and t.get('blend'): m['alphaMode']='BLEND'; m['pbrMetallicRoughness']['baseColorFactor']=[1,1,1,t['blend']]; m['doubleSided']=True; t=None   # glass: no picture
             if t:
-                imgs.append({'uri':'tex/'+t['file']} if texdir=='ROOM' else {'uri':(texdir if t['file'] in ('bricks.png','grass.png','corn.png') else texdir[:-4]+'../haywire/tex/')+t['file']}); m['pbrMetallicRoughness']['baseColorTexture']={'index':len(imgs)-1}
+                imgs.append({'uri':'tex/'+t['file']} if texdir=='ROOM' else {'uri':texdir[1:]+t['file']} if texdir[0]=='=' else {'uri':(texdir if t['file'] in ('bricks.png','grass.png','corn.png') else texdir[:-4]+'../haywire/tex/')+t['file']}); m['pbrMetallicRoughness']['baseColorTexture']={'index':len(imgs)-1}
                 if t.get('mask'): m['alphaMode']='MASK'; m['alphaCutoff']=0.5
                 if t.get('two'): m['doubleSided']=True
             mats.append(m)

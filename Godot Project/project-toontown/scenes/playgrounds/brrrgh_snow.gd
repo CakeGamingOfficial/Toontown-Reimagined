@@ -60,3 +60,5 @@ func _ready() -> void:
 
 func follow(camera: Camera3D) -> void:
 	global_transform = Transform3D(Basis.IDENTITY, camera.global_position)
+	# The rooms of the Cog buildings hang 320 up over the street. No snow in there.
+	visible = camera.global_position.y < 200.0

@@ -601,6 +601,9 @@ func _play(door: Dictionary, id: String, toon: Node) -> void:
 		"punch":
 			_show_door(door, String(door["punch"]), _gap(door, "punch", "clear"))
 			_cue(door, _RIM, 2.0)
+			var tasks := ToonTasks.live()
+			if tasks != null:
+				tasks.note_events([{"kind": "joke", "door": "%d:%d" % [door["zone"], door["block"]], "place": int(door["zone"])}])
 		"clear":
 			_clear_chatter(door, toon)
 			_silence(door)

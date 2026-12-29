@@ -128,7 +128,7 @@
   "chip": {
     "pair": "Dale",
     "greet": [
-      "Welcome to Chip 'n Dale's Acorn Acres!",
+      "Welcome to Chip 'n Dale's Park!",
       "Hello, I'm Chip. What's your name?",
       "No, I'm Chip.",
       "It's so nice to see you %!",
@@ -152,7 +152,7 @@
       "It's so nice to see you %!",
       "Hello, I'm Dale. What's your name?",
       "Hi I'm Chip.",
-      "Welcome to Chip 'n Dale's Acorn Acres!",
+      "Welcome to Chip 'n Dale's Park!",
       "We are Chip and Dale!"
     ],
     "comment": [

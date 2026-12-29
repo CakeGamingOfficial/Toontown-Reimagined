@@ -262,6 +262,42 @@ def acorn_acres(g):
     with g.at(T(.36,.2,0),S(.62)):     # an acorn, for the name
         with g.at(ZU): g.lathe([(0,.0),(.03,.015),(.1,.07),(.145,.16),(.15,.24),(.14,.27)],hexc('d8923c'),20); g.lathe([(.14,.25),(.178,.26),(.18,.3),(.15,.37),(.08,.42),(0,.435)],hexc('8a5428'),20)
         g.tube([(0,0,.42),(.02,0,.5)],.02,hexc('6e4220'),8)
+AUTUMN=[hexc(c) for c in('f27f24','fbae35','e4522d','fcd24a','d9702a')]
+@place
+def acorn_oaks(g):
+    """Acorn Acres, the autumn oak wood off Donald's Dock"""
+    lot(g,oval(0,0,.98,.78,40,.02),hexc('6fb23c'),hexc('8f5c30'),hexc('8fd04e')); q=random.Random(9)
+    for k in range(34):
+        a=2*math.pi*k/34; r=q.uniform(.1,.14); front=math.sin(a)<-.35
+        if min(abs((math.degrees(a)-t+180)%360-180) for t in(-2,182,270))<9 or(front and k%2): continue
+        with g.use(MATTE): z=.06 if front else .15; g.ball((.92*math.cos(a),.72*math.sin(a),z),(r,r*.85,r*(.8 if front else 1.1)),AUTUMN[k%5],12,8)
+    cob=hexc('f2d79a')
+    for P in([(0,-.76),(0,0)],[(-.9,-.04),(0,-.06),(.9,-.04)],[(-.46,.44),(0,0),(.46,.44)],[(0,0),(0,.56)],[(-.62,-.38),(0,0),(.55,-.4)]): path(g,P,.055,cob,.014)
+    flat(g,oval(0,0,.3,.24,24),cob,.018)
+    # the Great Oak, its treehouse and the slide
+    with g.at(T(0,.02,0),S(1.12)):
+        with g.at(ZU),g.use(MATTE): g.lathe([(0,0),(.2,0),(.13,.07),(.1,.2),(.12,.36),(0,.4)],WOOD2,14)
+        g.box((0,-.125,.09),(.1,.05,.14),INK,.03); [g.ball((x,-.155,.12),.018,W,8,6) for x in(-.022,.022)]
+        g.cyl((0,0,.34),(0,0,.37),.27,WOOD,n=16); [g.cyl((.25*math.cos(a),.25*math.sin(a),.37),(.25*math.cos(a),.25*math.sin(a),.44),.012,WOOD2,n=6) for a in [2*math.pi*k/12 for k in range(12)]]
+        g.cyl((0,0,.37),(0,0,.54),.16,CREAM,n=16); g.box((0,-.16,.44),(.08,.03,.13),GRN,.01); cone(g,(0,0),.23,.15,RED,18,.53)
+        with g.use(MATTE):
+            for k,(x,y,z,r) in enumerate(((-.27,.02,.76,.19),(.28,.04,.76,.19),(0,.12,.8,.24),(-.13,-.1,.83,.18),(.14,-.1,.84,.18),(0,.02,.97,.2))): g.ball((x,y,z),(r,r,r*.86),AUTUMN[(2,3,0,1,0,2)[k]],16,10)
+        for x,y in((-.3,-.12),(.3,-.1),(.02,-.24)): g.ball((x,y,.62),.032,hexc('d8923c'),8,6); g.ball((x,y,.645),(.036,.036,.022),WOOD2,8,6)
+        g.tube(curve([(.24,-.06,.38),(.34,-.1,.34),(.42,-.14,.14),(.54,-.18,.05)],6),.045,YEL,8,flat=.4)
+    puff(g,(.68,-.2,.02),.4,AUTUMN[0])
+    # the giant acorn, the mushroom, the leaf-roofed stump and the birdhouse
+    with g.at(T(0,.6,0),S(1.05)):
+        with g.at(ZU): g.lathe([(0,0),(.12,0),(.19,.1),(.19,.2)],hexc('e0a050'),18); g.lathe([(.18,.18),(.23,.2),(.22,.27),(.15,.35),(0,.4)],hexc('8a5428'),18)
+        g.box((0,-.17,.09),(.09,.06,.16),BLUE,.02); star(g,(0,-.21,.29),.07)
+    with g.at(T(-.5,.42,0),S(1.15)):
+        with g.at(ZU): g.lathe([(0,0),(.12,0),(.1,.1),(.12,.2)],CREAM,16); g.lathe([(.1,.17),(.24,.18),(.23,.25),(.14,.34),(0,.37)],RED,20)
+        g.box((0,-.11,.08),(.08,.04,.14),PURP,.02); [g.ball((x,y,z),(.035,.035,.022),W,8,6) for x,y,z in((0,-.19,.27),(-.14,-.1,.28),(.14,-.1,.28),(.03,-.07,.35))]
+    with g.at(T(.5,.42,0),S(1.1)):
+        g.cyl((0,0,0),(0,0,.22),.15,WOOD2,.12,14); g.box((0,-.13,.08),(.09,.05,.15),HOT,.02); [g.ball((.13*math.cos(a),.13*math.sin(a),.24),(.1,.1,.03),AUTUMN[k%5],8,6) for k,a in enumerate([math.pi*k/4 for k in range(8)])]; g.cyl((0,0,.24),(0,0,.34),.05,HOT,n=12)
+    house(g,(-.64,-.3),.26,.2,.2,hexc('58a8dc'),RED,30,.17,GRN,0)
+    trolley(g,(-.42,-.56),-20,.7,hexc('8a5428'),(AUTUMN[0],AUTUMN[3])); pond(g,(.62,-.42),.17,5); party(g,(.3,-.58),RED,.75)
+    gate(g,(-.86,.06),70,WOOD,TAN,AUTUMN[0],.85); gate(g,(.86,.06),-70,WOOD,TAN,AUTUMN[1],.85)
+    for k,(x,y) in enumerate(((-.36,.16),(.36,.2),(-.3,-.24),(.24,-.3),(-.22,.62),(.24,.6))): tree(g,(x,y),.9,AUTUMN[k%5])
 @place
 def goofy_speedway(g):
     lot(g,oval(0,0,.98,.78,40,.03),hexc('4fae3c'),hexc('6d6a80'),hexc('6cc84a'))
@@ -477,6 +513,9 @@ def sailboat(g):
 @place
 def grove(g):
     [tree(g,p,s,c) for p,s,c in(((-.3,.1),1.5,LEAF),((.28,.14),1.7,GRN),((0,-.18),1.3,mix(LEAF,GRN,.5)))]
+@place
+def autumn(g):
+    for k,(x,y,s) in enumerate(((-.3,.1,1.25),(.05,.18,1.5),(.34,.02,1.2),(-.08,-.2,1.1))): tree(g,(x,y),s,AUTUMN[k])
 @place
 def pines(g):
     [pine(g,p,s,hexc('2f8f7a'),True) for p,s in(((-.3,.1),1.9),((.28,.12),2.3),((.02,-.18),1.7))]

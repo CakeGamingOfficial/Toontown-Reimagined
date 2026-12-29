@@ -8,8 +8,8 @@ extends RefCounted
 ## purchase path (takeMoney) and spends the vault after the bank.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
-const START_POUCH := 40
-const POUCH_MAX := 250
+const START_POUCH := 250
+const POUCH_MAX := 1000
 const BANK_MAX := 12000
 ## Each row is the next vault you can buy. capacity is how many jellybeans
 ## that vault holds, and cost is the price to go from the previous size to
@@ -217,7 +217,7 @@ static func set_saved(pouch_amount: int, bank_amount: int, pouch_cap: int = -1, 
 	if slot < 0:
 		return
 	if pouch_cap >= 0:
-		_limit[slot] = clampi(pouch_cap, 1, POUCH_MAX)
+		_limit[slot] = clampi(pouch_cap, START_POUCH, POUCH_MAX)
 	_pouch[slot] = clampi(pouch_amount, 0, _limit[slot])
 	_bank[slot] = clampi(bank_amount, 0, BANK_MAX)
 	if vault_level >= 0:
@@ -244,7 +244,7 @@ static func write_slot(index: int, pouch_amount: int, bank_amount: int, vault_am
 	_ensure()
 	if index < 0 or index >= ToonRoster.SLOT_COUNT:
 		return
-	_limit[index] = clampi(pouch_cap, 1, POUCH_MAX)
+	_limit[index] = clampi(pouch_cap, START_POUCH, POUCH_MAX)
 	_pouch[index] = clampi(pouch_amount, 0, _limit[index])
 	_bank[index] = clampi(bank_amount, 0, BANK_MAX)
 	_vault_tier[index] = clampi(vault_level, 0, VAULT_TIERS.size())
@@ -310,7 +310,7 @@ static func _ensure() -> void:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
 		var row: Dictionary = entry
-		_limit[index] = clampi(int(row.get("max", START_POUCH)), 1, POUCH_MAX)
+		_limit[index] = clampi(int(row.get("max", START_POUCH)), START_POUCH, POUCH_MAX)
 		_pouch[index] = clampi(int(row.get("pouch", 0)), 0, _limit[index])
 		_bank[index] = clampi(int(row.get("bank", 0)), 0, BANK_MAX)
 		_vault_tier[index] = clampi(int(row.get("vault_tier", 0)), 0, VAULT_TIERS.size())

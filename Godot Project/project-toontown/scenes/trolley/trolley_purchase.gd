@@ -294,7 +294,7 @@ func _lineup() -> void:
 			_local_slot = index
 		_party_reward.append(reward if local and _local_slot == index else 0)
 		_party_pouch.append(_BEANS.pouch() if local and _local_slot == index else 0)
-		_party_limit.append(_BEANS.pouch_limit() if local and _local_slot == index else 40)
+		_party_limit.append(_BEANS.pouch_limit() if local and _local_slot == index else _BEANS.START_POUCH)
 	if _toon == null and not _party.is_empty():
 		_toon = _party[0]
 		_toon_home = _party_home[0]

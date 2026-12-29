@@ -1148,7 +1148,8 @@ func _ask_trip(trip: Dictionary) -> void:
 	if _beans_held() < cost:
 		_ask_confirm("You need %d jellybeans to teleport. You have %d." % [cost, _beans_held()], Callable())
 		return
-	_ask_confirm("Teleport to %s for %d jellybeans?" % [String(trip["place"]), cost], _take_trip.bind(trip))
+	var price := "for %d jellybeans" % cost if cost > 0 else "for free"
+	_ask_confirm("Teleport to %s %s?" % [String(trip["place"]), price], _take_trip.bind(trip))
 
 
 func _take_trip(trip: Dictionary) -> void:

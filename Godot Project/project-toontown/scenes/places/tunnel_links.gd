@@ -28,6 +28,7 @@ const _CODE: Dictionary = {
 	13000: "lawhq",
 	14000: "protohq",
 	17000: "gz",
+	19000: "aa",
 }
 
 const _BRANCH: Dictionary = {
@@ -35,6 +36,7 @@ const _BRANCH: Dictionary = {
 	1100: "res://scenes/streets/barnacle_boulevard.tscn",
 	1200: "res://scenes/streets/seaweed_street.tscn",
 	1300: "res://scenes/streets/lighthouse_lane.tscn",
+	1400: "res://scenes/streets/driftwood_drive.tscn",
 	2000: "res://scenes/playgrounds/toontown_central.tscn",
 	2100: "res://scenes/streets/silly_street.tscn",
 	2200: "res://scenes/streets/loopy_lane.tscn",
@@ -69,6 +71,10 @@ const _BRANCH: Dictionary = {
 	13000: "res://scenes/cog_hq/lawbot_courtyard.tscn",
 	14000: "res://scenes/cog_hq/protobot_yard.tscn",
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
+	19000: "res://scenes/playgrounds/acorn_oaks.tscn",
+	19100: "res://scenes/streets/hickory_hollow.tscn",
+	19200: "res://scenes/streets/smore_street.tscn",
+	19300: "res://scenes/streets/pancake_pass.tscn",
 }
 
 
@@ -131,22 +137,24 @@ static func branch_of(zone_id: int) -> int:
 
 ## Street or playground branches that have a Toon HQ building.
 const _HQ_BRANCH: Array[int] = [
-	1000, 1100, 1200, 1300,
+	1000, 1100, 1200, 1300, 1400,
 	2000, 2100, 2200, 2300,
 	3000, 3100, 3200, 3300,
 	4000, 4100, 4200, 4300,
 	5000, 5100, 5200, 5300,
 	9000, 9100, 9200,
 	7000, 7100, 7200, 7300,
+	19000, 19100, 19200, 19300,
 ]
 
 ## Where each branch's tunnels come out. Cog HQ shafts that the loader renames
 ## are included, so a toon in the factory can be walked back to Oak Street.
 const _EXITS: Dictionary = {
-	1000: [1100, 1200, 1300, 6000],
+	1000: [1100, 1200, 1300, 1400, 6000],
 	1100: [1000, 2300],
 	1200: [1000, 5200],
 	1300: [1000, 3100],
+	1400: [1000, 19100],
 	2000: [2100, 2200, 2300, 8000],
 	2100: [2000, 5100],
 	2200: [2000, 4100],
@@ -180,6 +188,10 @@ const _EXITS: Dictionary = {
 	13000: [3300],
 	14000: [7300],
 	17000: [6000, 10000],
+	19000: [19100, 19200, 19300],
+	19100: [19000, 1400],
+	19200: [19000],
+	19300: [19000],
 }
 
 

@@ -18,7 +18,7 @@ const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 ## HoodsForTeleportAll. Funny Farm stays off the list.
 const _TELEPORT_ALL: Array[int] = [
 	1000, 2000, 3000, 4000, 5000, 6000, 8000, 9000,
-	10000, 11000, 12000, 13000, 14000, 17000,
+	10000, 11000, 12000, 13000, 14000, 17000, 19000,
 ]
 ## ~max opens it all the same.
 const _FUNNY_FARM := 7000
@@ -27,7 +27,8 @@ const _FLY_SPEED := 36.0
 const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 137\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 160\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -113,6 +114,8 @@ const _WORDS: Dictionary = {
 	"taskmultiplier": "taskcredit",
 	"taskmult": "taskcredit",
 	"creditmultiplier": "taskcredit",
+	"taskline": "taskline",
+	"tasklines": "taskline",
 	"autotask": "autotask",
 	"autocomplete": "autotask",
 	"onetick": "autotask",
@@ -210,7 +213,7 @@ const _USAGE := {
 	"help": "~help",
 	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
 	"hp": "~hp 15",
-	"maxhp": "~maxhp 137",
+	"maxhp": "~maxhp 160",
 	"run": "~run",
 	"oobe": "~oobe",
 	"getpos": "~getpos",
@@ -233,6 +236,7 @@ const _USAGE := {
 	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes",
 	"quest": "~quest finish 164, ~quest finish 1, ~quest set 164, or ~quest set 2 175",
 	"taskcredit": "~taskcredit 5, or ~taskcredit 1 for normal",
+	"taskline": "~taskline on, ~taskline go pete 7, ~taskline task 227, or ~taskline off",
 	"autotask": "~autotask, ~autotask on, or ~autotask off",
 	"taskdrops": "~taskdrops, ~taskdrops on, or ~taskdrops off",
 	"startholiday": "~startholiday 3",
@@ -273,7 +277,7 @@ const _ABOUT := {
 	"help": "Lists examples of the magic words.",
 	"tp": "Teleports you to a playground, street, Cog HQ, Cog HQ lobby or your estate.",
 	"hp": "Sets your laff. With no number, it tells you what your laff is.",
-	"maxhp": "Sets your laff limit, from 15 to 137, and fills your laff up to it.",
+	"maxhp": "Sets your laff limit, from 15 to 160, and fills your laff up to it.",
 	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
 	"oobe": "Frees the camera from your toon so you can fly it around. Say it again to go back.",
 	"getpos": "Tells you your toon's exact X, Y and Z position, and which district you are in.",
@@ -296,6 +300,7 @@ const _ABOUT := {
 	"accessory": "Puts on a hat, glasses, backpack or shoes. Naming the type by itself takes that item off.",
 	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
 	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
+	"taskline": "Tries out the new taskline before it is ready. on and off switch it for this Toon, go puts a helper on one of their steps, and task gives you one task by number.",
 	"autotask": "Makes any progress at all finish the whole ToonTask. Say it again to turn it off.",
 	"taskdrops": "Makes ToonTask items drop every time instead of by chance. Say it again to turn it off.",
 	"startholiday": "Starts a holiday or event, by number or name.",
@@ -406,10 +411,12 @@ const _ZONES: Dictionary = {
 	"dg": 5000,
 	"gardens": 5000,
 	"daisygardens": 5000,
-	"aa": 6000,
+	"aa": 19000,
 	"oz": 6000,
-	"acorn": 6000,
-	"acornacres": 6000,
+	"park": 6000,
+	"chipndale": 6000,
+	"acorn": 19000,
+	"acornacres": 19000,
 	"ff": 7000,
 	"funnyfarm": 7000,
 	"gs": 8000,
@@ -442,7 +449,7 @@ const _ZONE_NAMES: Dictionary = {
 	3000: "The Brrrgh",
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
-	6000: "Acorn Acres",
+	6000: "Chip 'n Dale's Park",
 	7000: "Funny Farm",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
@@ -454,12 +461,13 @@ const _ZONE_NAMES: Dictionary = {
 	16000: "your estate",
 	17000: "Chip 'n Dale's Minigolf",
 	18000: "the Party Grounds",
+	19000: "Acorn Acres",
 }
 
 ## The streets and Cog HQ lobbies past each playground or courtyard, by zone. The
 ## Factories, Mints, offices, courses and boss rooms are left out on purpose.
 const _AREAS: Dictionary = {
-	1000: [1100, 1200, 1300],
+	1000: [1100, 1200, 1300, 1400],
 	2000: [2100, 2200, 2300],
 	3000: [3100, 3200, 3300],
 	4000: [4100, 4200, 4300],
@@ -471,6 +479,7 @@ const _AREAS: Dictionary = {
 	12000: [12100],
 	13000: [13100, 13200],
 	14000: [14100],
+	19000: [19100, 19200, 19300],
 }
 
 ## The most ~taskcredit takes. The longest task asks for far less than this.
@@ -531,7 +540,7 @@ static func places() -> Dictionary:
 static func areas(hood: int) -> Array:
 	var front := area_name(hood)
 	if front == "":
-		front = "Playground" if hood < 10000 else "Entrance"
+		front = "Playground" if hood < 10000 or hood == 19000 else "Entrance"
 	var rows: Array = [[front, "~tp %d" % hood]]
 	for zone: int in _AREAS.get(hood, []):
 		rows.append([area_name(zone), "~tp %d" % zone])
@@ -719,6 +728,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _quest_word(scene, args)
 		"taskcredit":
 			return _task_credit(args)
+		"taskline":
+			return _taskline_word(scene, args)
 		"autotask":
 			return _auto_task(args)
 		"taskdrops":
@@ -1012,8 +1023,8 @@ static func _set_hp(scene: Node, args: PackedStringArray, maximum: bool) -> Stri
 		return "That laff value isn't a number."
 	var value := int(args[0])
 	if maximum:
-		if value < 15 or value > 137:
-			return "Max laff has to be from 15 to 137."
+		if value < 15 or value > ToonLoadout.MAX_LAFF:
+			return "Max laff has to be from 15 to 160."
 		loadout.set_hp(value, value)
 		loadout.save()
 		_sync_battle(scene, loadout.hp, loadout.max_hp)
@@ -1044,7 +1055,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	var filled := 0
 	var rewards := ""
 	if everything:
-		loadout.set_hp(137, 137)
+		loadout.set_hp(ToonLoadout.MAX_LAFF, ToonLoadout.MAX_LAFF)
 		loadout.save()
 		_sync_battle(scene, loadout.hp, loadout.max_hp)
 		filled = loadout.unlock_all()
@@ -1062,7 +1073,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 137, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
+		return "Maxed laff to 160, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, and maxed every Cog suit, Protobot too. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
 
 
@@ -1093,7 +1104,7 @@ static func _max_word(scene: Node, args: PackedStringArray, asked: bool) -> Stri
 ## What ~max does, for a toon on the account who is not being played.
 static func _max_slot(index: int) -> void:
 	var loadout := ToonLoadout.for_slot(index)
-	loadout.set_hp(137, 137)
+	loadout.set_hp(ToonLoadout.MAX_LAFF, ToonLoadout.MAX_LAFF)
 	loadout.unlock_all()
 	loadout.save()
 	_BEANS.max_beans(index)
@@ -2398,6 +2409,61 @@ static func _refresh_holidays(scene: Node) -> void:
 	var page := scene.find_child("EventsPage", true, false) if scene != null else null
 	if page != null and page.has_method("refresh"):
 		page.call("refresh")
+
+
+## ~taskline. Where this Toon is with each helper, and ways to get to any task.
+static func _taskline_word(scene: Node, args: PackedStringArray) -> String:
+	var tasks := ToonTasks.live()
+	if tasks == null:
+		return "No ToonTask journal here."
+	var command := "" if args.is_empty() else args[0].to_lower()
+	match command:
+		"":
+			return _taskline_places(tasks)
+		"on", "off":
+			tasks.line_try(command == "on")
+			_refresh_tasks(scene)
+			if command == "off":
+				return "The new taskline is off for this Toon. Your place in it is kept."
+			return "The new taskline is on for this Toon. " + _taskline_places(tasks)
+		"go":
+			if args.size() < 3 or not args[2].is_valid_int():
+				return "Go where? Try ~taskline go pete 7."
+			for lane_id in _taskline_lanes():
+				if lane_id == args[1].to_lower() or lane_id.get_slice(".", 1) == args[1].to_lower():
+					if not tasks.line_go(lane_id, int(args[2])):
+						return "That helper has steps 1 to %d." % (_LINE.lane(lane_id)["steps"] as Array).size()
+					_refresh_tasks(scene)
+					return "%s is on step %d now. Ask at Toon HQ." % [_LINE.lane(lane_id)["name"], int(args[2])]
+			return "No helper called %s. There is %s." % [args[1], ", ".join(_taskline_lanes())]
+		"task":
+			if args.size() < 2 or not args[1].is_valid_int():
+				return "Which task? Try ~taskline task 227."
+			var quest_id := _LINE.pick(int(args[1]))
+			if quest_id == 0:
+				return "No taskline task has the number %d." % int(args[1])
+			var caption := tasks.replace_with(quest_id)
+			_refresh_tasks(scene)
+			return "Your ToonTask is %s." % caption
+	return "Try ~taskline on, ~taskline go pete 7, ~taskline task 227, or ~taskline off."
+
+
+static func _taskline_lanes() -> PackedStringArray:
+	var found := PackedStringArray()
+	for file in _LINE.files():
+		for home: Dictionary in file["lanes"]:
+			found.append(String(home["id"]))
+	return found
+
+
+static func _taskline_places(tasks: ToonTasks) -> String:
+	var said := PackedStringArray()
+	for lane_id in _taskline_lanes():
+		var home := _LINE.lane(lane_id)
+		var whole := (home["steps"] as Array).size()
+		var at := whole if tasks.lane_done(lane_id) else int((tasks.line.get("at", {}) as Dictionary).get(lane_id, 0))
+		said.append("%s %d/%d" % [home["name"], at, whole])
+	return "Steps done: %s." % ", ".join(said)
 
 
 static func _refresh_tasks(scene: Node) -> void:

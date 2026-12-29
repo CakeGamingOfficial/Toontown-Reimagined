@@ -1,4 +1,5 @@
-"""One shop room for every shop on Pitchfork Place, and the shopkeepers."""
+"""One shop room for every shop on Pitchfork Place, and the shopkeepers.
+A fifth argument is a folder with a hollow_rooms.py, for a street with its own goods."""
 import sys,json,os
 from props import *
 from names import NAMES
@@ -11,6 +12,7 @@ LOOK=dict(pumpkin=('boards',[(236,170,98),(214,180,226),(238,226,196)],GREEN,CRE
 corn=('boards',[(248,222,140),(190,226,220),(236,214,160)],hexc('b5342b'),CREAM,'corn'),jam=('gingham',[(216,176,226),(246,176,170),(250,206,150)],hexc('8a4f2a'),CREAM,'jam'),honey=('comb',[(255,224,140),(200,224,246)],hexc('8a5a24'),GOLD,'hive'),
 egg=('daisies',[(196,228,236),(246,210,206),(218,236,190)],hexc('5a87a6'),CREAM,'egg'),pie=('gingham',[(246,196,190),(190,212,240),(200,230,196)],hexc('a86b3a'),WHITE,'pie'),pig=('stripes',[(250,206,218),(240,214,190)],hexc('b8607a'),WHITE,'pig'),
 tent=('stripes',[(250,160,150),(160,190,236),(206,176,232)],GOLD,WHITE,'tent'),cart=('burlap',[(236,216,176),(200,220,232),(240,200,176)],GREEN,CREAM,'cart'),fork=('boards',[(214,96,84),(140,168,200),(166,204,146)],hexc('6b4a2c'),CREAM,'barn'),cider=('boards',[(206,160,110),(196,140,116),(222,186,136)],hexc('6b4325'),GOLD,'apple'))
+THEME=sys.argv[5] if len(sys.argv)>5 else None; STREET,FIRST,POOL=7300,7800,(7100,7200)
 order=[(r['b'],r['m']) for r in json.load(open(PLAN))['place']]
 def big(m,kind,v,q):
     """the thing you notice first"""
@@ -53,9 +55,12 @@ def table(m,g,seed,cloth):
 def lamp(m,x,y,z,top,col):
     m.cyl((x,y,z),(x,top,z),.05,DARK,n=4,cap=False); m.lathe_=0
     with m.at(T(x,y-1.1,z)): m.lathe([(1.0,0),(.35,.8),(.12,1.1),(0,1.1)],col,14); m.lathe([(.25,.8),(1.0,.0)],mul(col,.7),14); m.ball((0,.12,0),.36,hexc('fff0a8'),9,6)
+split=lambda key:(key[:-2],int(key[-1]))
+if THEME:   # another street's goods, colours and shopkeepers
+    KEEP=dict(TEX); sys.path.insert(0,THEME); from hollow_rooms import *; TEX.clear(); TEX.update(KEEP); TEX.update({k:TEX[v] for k,v in SWAP.items()})
 rowsj={}; tris=[]
 for b,key in order:
-    kind,v=key[:-2],int(key[-1]); q=random.Random(b*13); pic,cols,wain,trim,g=LOOK[kind]; wall=cols[v]; high=round(q.uniform(12.2,14.6),2)
+    kind,v=split(key); q=random.Random(b*13); pic,cols,wain,trim,g=LOOK[kind]; wall=cols[v]; high=round(q.uniform(12.2,14.6),2)
     j=lambda a:q.uniform(0,a); L1,R1=-11-j(2.4),11+j(2.4); back=-27.2-j(1.2); m=Mesh(); solids=[]
     if b%3==0: W=[(-11,4),(L1,back+3.0),(-8.6-j(.8),back),(8.6+j(.8),back),(R1,back+3.0),(11,4)]
     elif b%3==1: W=[(-11,4),(L1,-12),(-11-j(.6),back),(11+j(.6),back),(R1,-12),(11,4)]
@@ -157,15 +162,15 @@ for b,key in order:
         for r,c in((4.4,wain),(3.9,CREAM),(3.1,rug),(1.6,GOLD)): m.poly([(r*1.15*math.sin(2*math.pi*i/28),.0+.012*(4.4-r),r*math.cos(2*math.pi*i/28)) for i in range(28)],c,flat=True)
     for x,z in((-5,-8),(5,-8),(0,-14.5)): lamp(m,x,high-2.6,z,high-.8,[RED,GREEN,BLUE,hexc('d98a2b')][(b+(x>0))%4])
     for z in(-1,-16): bunting(m,(-10.6,high-1.2,z),(10.6,high-1.2,z),1.5,18)
-    zone=7800+b; t=write('%s/farm_shop_%d.glb'%(OUT,zone),[dict(name='FarmRoom',mesh=m)],'ROOM'); tris.append(t)
+    zone=FIRST+b; t=write('%s/farm_shop_%d.glb'%(OUT,zone),[dict(name='FarmRoom',mesh=m)],'ROOM'); tris.append(t)
     rowsj[str(zone)]=dict(high=high,sign=dict(dark=True,h=2.2,w=11.0,y=round(sy,3),z=round(bz+.2,3),ink=ink),solids=[[round(c,3) for c in s] for s in solids],walls=[[round(c,3) for c in w] for w in W])
 D=json.load(open(TABLE)); D.update(rowsj); json.dump(D,open(TABLE,'w'),separators=(',',':'))
 S=json.load(open(SHOPS,encoding='utf8')); pool={'m':[],'f':[]}
 for k,v in S.items():
-    if v['street'] in(7100,7200):
+    if v['street'] in POOL:
         for n in v['npcs']: pool[n['gender']].append(n['dna'])
-for k in[k for k in S if S[k]['street']==7300]: del S[k]
+for k in[k for k in S if S[k]['street']==STREET]: del S[k]
 for b,key in order:
     q=random.Random(b*7+1); t,name,sex=NAMES[key]; body,cloth=q.sample(pool[sex],2); assert len(body)==14
-    S[str(7800+b)]=dict(street=7300,block=b,title=t,room=5601,npcs=[dict(id=7300+b,name=name,gender=sex,dna=body[:1]+cloth[1:4]+body[4:8]+cloth[8:])])
+    S[str(FIRST+b)]=dict(street=STREET,block=b,title=t,room=5601,npcs=[dict(id=STREET+b,name=name,gender=sex,dna=body[:1]+cloth[1:4]+body[4:8]+cloth[8:])])
 json.dump(S,open(SHOPS,'w',newline='\n'),indent=1); print('rooms',len(rowsj),'triangles',min(tris),max(tris))

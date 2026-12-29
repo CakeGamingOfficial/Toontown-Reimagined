@@ -22,7 +22,11 @@ const _MUSIC: Dictionary = {
 	7000: "res://assets/audio/bgm/FF_safezone.ogg",
 	5000: "res://assets/neighborhoods/daisy_gardens/audio/DG_nbrhood.ogg",
 	9000: "res://assets/neighborhoods/donalds_dreamland/audio/DL_nbrhood.ogg",
+	19000: "res://assets/neighborhoods/acorn_acres/audio/OZ_SZ.ogg",
 }
+
+# NPCToons 2001, the same as in toon_hall.gd.
+const _FLIPPY: Array = ["Flippy", "dss", "ms", "m", "m", 17, 0, 17, 17, 3, 3, 7, 2]
 
 # NPCToons HQ groups, keyed by interior zone. head, torso, legs, gender,
 # arm, glove, leg, head, top texture, top color, bottom texture, bottom color.
@@ -159,6 +163,36 @@ const _OFFICERS: Dictionary = {
 		["HQ Officer", "fsl", "ls", "l", "m", 10, 0, 10, 10, 1, 0, 0, 14],
 		["HQ Officer", "fls", "ms", "l", "m", 3, 0, 3, 3, 1, 0, 0, 11],
 	],
+	19520: [
+		["HQ Officer", "rss", "ls", "l", "m", 5, 0, 5, 5, 1, 6, 1, 4],
+		["HQ Officer", "bss", "md", "l", "f", 8, 0, 8, 8, 1, 8, 11, 27],
+		["HQ Officer", "csl", "ms", "l", "m", 4, 0, 4, 4, 1, 5, 0, 16],
+		["HQ Officer", "hss", "ld", "l", "f", 6, 0, 6, 6, 1, 7, 12, 27],
+	],
+	1480: [
+		["HQ Officer", "dss", "ls", "l", "m", 11, 0, 11, 11, 1, 6, 1, 13],
+		["HQ Officer", "cls", "md", "l", "f", 18, 0, 18, 18, 1, 8, 12, 27],
+		["HQ Officer", "pls", "ss", "l", "m", 16, 0, 16, 16, 1, 5, 0, 16],
+		["HQ Officer", "rll", "ms", "l", "f", 5, 0, 5, 5, 1, 7, 11, 27],
+	],
+	19180: [
+		["HQ Officer", "cll", "ms", "l", "m", 5, 0, 5, 5, 1, 6, 1, 20],
+		["HQ Officer", "fss", "ls", "l", "f", 9, 0, 9, 9, 1, 8, 12, 27],
+		["HQ Officer", "dsl", "ss", "l", "m", 14, 0, 14, 14, 1, 5, 0, 13],
+		["HQ Officer", "mls", "md", "l", "f", 7, 0, 7, 7, 1, 9, 11, 27],
+	],
+	19280: [
+		["HQ Officer", "bls", "ms", "l", "m", 6, 0, 6, 6, 1, 6, 1, 9],
+		["HQ Officer", "csl", "md", "l", "f", 13, 0, 13, 13, 1, 9, 12, 27],
+		["HQ Officer", "rss", "ls", "l", "m", 17, 0, 17, 17, 1, 5, 0, 4],
+		["HQ Officer", "dll", "ms", "l", "f", 3, 0, 3, 3, 1, 7, 11, 27],
+	],
+	19380: [
+		["HQ Officer", "hsl", "ms", "l", "m", 9, 0, 9, 9, 1, 6, 1, 13],
+		["HQ Officer", "pll", "ls", "l", "f", 22, 0, 22, 22, 1, 8, 11, 27],
+		["HQ Officer", "fls", "ss", "l", "m", 8, 0, 8, 8, 1, 5, 0, 16],
+		["HQ Officer", "css", "md", "l", "f", 16, 0, 16, 16, 1, 9, 12, 27],
+	],
 	7520: [
 		["HQ Officer", "hsl", "ls", "l", "m", 8, 0, 8, 8, 1, 6, 1, 1],
 		["HQ Officer", "cll", "md", "l", "f", 12, 0, 12, 12, 1, 8, 11, 27],
@@ -194,6 +228,7 @@ const _OFFICERS: Dictionary = {
 func _ready() -> void:
 	_build_room()
 	_place_officers()
+	_place_flippy()
 	_place_board()
 	_play_music()
 	_TOON.attach(self)
@@ -237,6 +272,36 @@ func _place_officers() -> void:
 		collision.shape = shape
 		collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
 		body.add_child(collision)
+
+
+## Flippy comes to Donald's Dock while a Toon has tasks there, so nobody has to go all the
+## way back to Toon Hall after every errand. He stands in for an officer.
+func _place_flippy() -> void:
+	var tasks := ToonTasks.for_selected()
+	if tasks == null or tasks.line_hood() != 1000 or _DOOR.zone_id != 1507:
+		return
+	var origin := find_child("npc_origin_0", true, false) as Node3D
+	var beside := find_child("npc_origin_1", true, false) as Node3D
+	if origin == null or beside == null:
+		return
+	var body := StaticBody3D.new()
+	body.name = "OfficerFlippy"
+	add_child(body)
+	body.global_position = (origin.global_position + beside.global_position) * 0.5 + Vector3(0.0, 0.02, 0.0)
+	var actor := ToonActor.new()
+	actor.name = "Flippy"
+	body.add_child(actor)
+	var clothes := _style(_FLIPPY)
+	clothes.dress_as_flippy()
+	actor.show_style(clothes)
+	_face(actor, origin)
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.6
+	shape.height = 3.0
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
+	body.add_child(collision)
 
 
 func _place_board() -> void:

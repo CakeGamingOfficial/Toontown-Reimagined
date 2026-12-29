@@ -156,6 +156,7 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "On Barnacle Boulevard", "hood": 0, "zone": 1100},
 	{"where": "On Seaweed Street", "hood": 0, "zone": 1200},
 	{"where": "On Lighthouse Lane", "hood": 0, "zone": 1300},
+	{"where": "On Driftwood Drive", "hood": 0, "zone": 1400},
 	{"where": "In The Brrrgh", "hood": 3000, "zone": 0},
 	{"where": "On Walrus Way", "hood": 0, "zone": 3100},
 	{"where": "On Sleet Street", "hood": 0, "zone": 3200},
@@ -171,7 +172,8 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In Donald's Dreamland", "hood": 9000, "zone": 0},
 	{"where": "On Lullaby Lane", "hood": 0, "zone": 9100},
 	{"where": "On Pajama Place", "hood": 0, "zone": 9200},
-	{"where": "In Chip 'n Dale's Acorn Acres", "hood": 6000, "zone": 0},
+	{"where": "In Acorn Acres", "hood": 19000, "zone": 0},
+	{"where": "In Chip 'n Dale's Park", "hood": 6000, "zone": 0},
 	{"where": "In Goofy Speedway", "hood": 8000, "zone": 0},
 	{"where": "In Sellbot HQ", "hood": 11000, "zone": 0},
 	{"where": "In the Oil Factory", "hood": 0, "zone": 11500},
@@ -315,7 +317,7 @@ const _TASK_PIECE := {
 const _SPAWN_LINES: PackedStringArray = ["bossbot", "lawbot", "cashbot", "sellbot", "protobot"]
 const _TRIPS := {
 	2000: "Toontown Central", 1000: "Donald's Dock", 5000: "Daisy Gardens", 4000: "Minnie's Melodyland",
-	3000: "The Brrrgh", 9000: "Donald's Dreamland", 6000: "Acorn Acres", 8000: "Goofy Speedway",
+	3000: "The Brrrgh", 9000: "Donald's Dreamland", 19000: "Acorn Acres", 6000: "Chip 'n Dale's Park", 8000: "Goofy Speedway",
 	11000: "Sellbot HQ", 12000: "Cashbot HQ", 13000: "Lawbot HQ", 10000: "Bossbot HQ", 14000: "Protobot HQ",
 	17000: "Mini Golf",
 }
@@ -1296,7 +1298,7 @@ func _heal() -> void:
 func _ask_max() -> void:
 	if _confirm != "max":
 		_confirm = "max"
-		_say("Press Max again to give this toon 137 laff and every gag, suit and teleport. This can't be undone.")
+		_say("Press Max again to give this toon 160 laff and every gag, suit and teleport. This can't be undone.")
 		return
 	_confirm = ""
 	_run_word("~max")

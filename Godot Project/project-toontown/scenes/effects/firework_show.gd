@@ -530,7 +530,7 @@ func _place() -> void:
 		panda = Vector3(-160, 0, 80)
 	elif file in ["daisy_gardens.tscn", "elm_street.tscn", "maple_street.tscn", "oak_street.tscn"]:
 		panda = Vector3(-80, -50, 60)
-	elif file in ["donalds_dock.tscn", "lighthouse_lane.tscn", "seaweed_street.tscn", "barnacle_boulevard.tscn"]:
+	elif file in ["donalds_dock.tscn", "lighthouse_lane.tscn", "seaweed_street.tscn", "barnacle_boulevard.tscn", "driftwood_drive.tscn"]:
 		panda = Vector3(150, 0, 50)
 	elif file == "goofy_speedway.tscn":
 		panda = Vector3(60, -350, 80)
@@ -651,6 +651,7 @@ static func _playground_file(file: String) -> bool:
 		"donalds_dreamland.tscn",
 		"goofy_speedway.tscn",
 		"acorn_acres.tscn",
+		"acorn_oaks.tscn",
 	]
 
 

@@ -168,7 +168,7 @@ func _draw_task() -> void:
 	var room := size.x * 0.56
 	var goal := int(_task.get("goal", 1))
 	_lines(String(_task.get("caption", "")), Vector2(middle, tall * 0.36), int(unit * 0.125), room)
-	var place := String(_task.get("where", "")).get_slice("\n", 0)
+	var place := String(_task.get("brief", _task.get("where", ""))).get_slice("\n", 0)
 	if ready:
 		place = "See " + String(_task.get("return_name", "an HQ Officer"))
 	_ART.fit(self, place, Vector2(middle, tall * 0.55), int(unit * 0.105), room, _GREEN.darkened(0.45) if ready else _ART.INK)

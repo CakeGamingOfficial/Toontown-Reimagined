@@ -164,7 +164,7 @@ func cards() -> Array:
 	for item in _tags:
 		# A Cog behind a shut door has no name at the edge of the screen either.
 		var hidden: Variant = item.get("actor")
-		if is_instance_valid(hidden) and (bool((hidden as Node).get_meta("office_hidden", false)) or bool((hidden as Node).get_meta("undercover", false))):
+		if is_instance_valid(hidden) and (bool((hidden as Node).get_meta("office_hidden", false)) or bool((hidden as Node).get_meta("name_away", false)) or bool((hidden as Node).get_meta("undercover", false))):
 			continue
 		# The Toons who live here would fill the edges of the screen all day long.
 		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("at_home", false)):
@@ -365,7 +365,7 @@ func place() -> void:
 		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
 			_say_from_top(item, label, actor, point)
 			continue
-		if bool(actor.get_meta("hush", false)):
+		if bool(actor.get_meta("hush", false)) or bool(actor.get_meta("name_away", false)):
 			# The Toontorial's speech bubble stands where this card would be.
 			label.visible = false
 			_hide_icon(item)
