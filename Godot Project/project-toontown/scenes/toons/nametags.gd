@@ -314,6 +314,11 @@ func release(actor: Node3D) -> void:
 	_tags = kept
 
 
+## Rooms inside buildings are built high above the street, one group's over another's. A name
+## further up or down than this is on another level, so it is not shown through the floor.
+const _LEVEL := 60.0
+
+
 func place() -> void:
 	if camera == null:
 		return
@@ -368,7 +373,7 @@ func place() -> void:
 			_hide_icon(item)
 			_hide_chat(item)
 			continue
-		if occlude.is_valid() and bool(occlude.call(actor, point)):
+		if absf(point.y - camera.global_position.y) > _LEVEL or (occlude.is_valid() and bool(occlude.call(actor, point))):
 			label.visible = false
 			_hide_icon(item)
 			_hide_chat(item)

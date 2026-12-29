@@ -26,8 +26,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_yaw -= event.relative.x * look_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * look_sensitivity, deg_to_rad(-85.0), deg_to_rad(85.0))
+		_yaw -= event.screen_relative.x * look_sensitivity
+		_pitch = clampf(_pitch - event.screen_relative.y * look_sensitivity, deg_to_rad(-85.0), deg_to_rad(85.0))
 		rotation = Vector3(_pitch, _yaw, 0.0)
 
 

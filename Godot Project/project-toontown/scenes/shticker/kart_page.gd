@@ -4,6 +4,7 @@ extends "res://scenes/shticker/book_sheet.gd"
 ## toon owns puts it on. A kart and its parts are bought from a clerk in the Kart Shop.
 ## Records are the toon's best time on each track, and Trophies are the 33 racing prizes.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
@@ -30,7 +31,7 @@ const _CATEGORIES: Array[Dictionary] = [
 
 
 ## The kart on its turntable. Dragging turns it.
-class Stage extends SubViewportContainer:
+class Stage extends _SharpView:
 	var turned: Callable
 
 	func _gui_input(event: InputEvent) -> void:
@@ -108,7 +109,6 @@ func _build_kart() -> void:
 	_view = _world(false)
 	_camera = _view.get_node("Camera") as Camera3D
 	_camera.fov = 28.0
-	_stage.stretch = true
 	_stage.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	_stage.turned = func(by: float) -> void: _turn(by)
 	_stage.add_child(_view)

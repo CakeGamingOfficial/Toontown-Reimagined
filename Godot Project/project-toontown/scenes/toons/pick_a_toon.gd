@@ -4,6 +4,7 @@ extends Control
 ## Make a Toon. Play starts the Toontorial until that toon has reached a
 ## playground. After that, Play teleports them to their last hood.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const MAKE_SCENE := "res://scenes/toons/make_a_toon.tscn"
 const PLAY_SCENE := "res://scenes/interiors/toontorial.tscn"
 const _REVIEW := preload("res://scenes/toons/name_review.gd")
@@ -616,12 +617,11 @@ func _draw_plate(plate: Control, button: Button, index: int) -> void:
 
 
 func _add_head(parent: Control, style: ToonStyle) -> void:
-	var box := SubViewportContainer.new()
+	var box := _SharpView.new()
 	box.anchor_left = 0.14
 	box.anchor_top = 0.20
 	box.anchor_right = 0.86
 	box.anchor_bottom = 0.80
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(box)
 	var viewport := SubViewport.new()

@@ -5,6 +5,7 @@ extends Node
 ## MovieHeal for a street battle. Props follow the original intervals. The
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
+const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
 const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
@@ -29,6 +30,8 @@ const DUST_SECONDS := 39.0 / 24.0
 ## MovieFire. The button press and the cannon that launches the cog run together.
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -178,6 +181,8 @@ const _SHOTS: Dictionary = {
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
 	# The Mastermind is twice as tall as the Cogs he upgrades.
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
+	# Past the Cogs to the row of Toons, for the wrecking ball.
+	"ball_toons": {"rel": false, "x": 5.5, "y": 6.5, "z": 7.0, "look": 3.4, "along": -6.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -208,12 +213,10 @@ var _aim_cog: Node3D
 var _lineup: Callable
 var _line: Callable
 var _dodges: Dictionary = {}
-var _gear_mat: Material
 var _death_player: AudioStreamPlayer
 ## Sounds already read from the disk, so the next one starts on time.
 static var _heard: Dictionary = {}
-var _gear_size := Vector2(0.16, 0.16)
-var _gears: Array[Dictionary] = []
+var _scraps: _SCRAPS
 var _boom_mats: Array[Material] = []
 var _boom_size := Vector2.ONE
 var _booms: Array[MeshInstance3D] = []
@@ -251,6 +254,12 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _MINI.SWING_SECONDS
 	if kind == "upgraded":
 		return _MINI.UPGRADE_SECONDS
+	if kind == "dig":
+		return _GROUND.DIG_SECONDS
+	if kind == "ball_in":
+		return _GROUND.BALL_IN_SECONDS
+	if kind == "wreck":
+		return _GROUND.WRECK_SECONDS + (5.6 if died else 0.0)
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1240,7 +1249,7 @@ func play(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, c
 	_begin_camera(lead, actor, marks)
 	await _attack_one(lead, beats, actor, marks, actor_of, still, contact)
 	_clear_spawned()
-	if kind == "gag":
+	if kind == "gag" or kind == "wreck":
 		await _cog_death(marks, still)
 		_finish_revives(marks)
 	_rest(actor, marks)
@@ -1614,6 +1623,12 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _upgraded(lead, _first_cog(marks), still, contact)
 	elif kind == "denied":
 		await _denied(lead, _first_cog(marks), still, contact)
+	elif kind == "dig":
+		await _dig_in(lead, _first_cog(marks), still, contact)
+	elif kind == "ball_in":
+		await _ball_in(lead, _first_cog(marks), still, contact)
+	elif kind == "wreck":
+		await _wreck(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -1795,6 +1810,107 @@ func _mulligan(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable
 	)
 	if is_instance_valid(cog):
 		cog.remove_meta("swinging")
+
+
+func _shout(cog: Node3D, said: String, length: float) -> void:
+	if not _live(cog) or said == "":
+		return
+	cog.set_meta("chat_line", said)
+	cog.set_meta("chat_until", Time.get_ticks_msec() + int(length * 1000.0))
+	ToonSpeech.cog(said)
+
+
+## Which way the wrecking ball swings: along the line of Toons.
+func _along(cog: Node3D) -> Vector3:
+	var ahead := _forward(cog)
+	ahead.y = 0.0
+	return Vector3.UP.cross(ahead.normalized()) if ahead.length() > 0.01 else Vector3.RIGHT
+
+
+## The Groundbreaker winds up, and jumps down into his trench in a shower of dirt.
+func _dig_in(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _GROUND.DIG_SECONDS)
+	var gate := {}
+	await _run(_GROUND.DIG_SECONDS, still, func(elapsed: float) -> void:
+		if elapsed < _GROUND.DIG_AT:
+			_react_one(cog, "effort", elapsed)
+		else:
+			_react_one(cog, "landing", elapsed - _GROUND.DIG_AT)
+		if elapsed >= _GROUND.DIG_AT and _latch(gate, "dig"):
+			_sfx("res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+			if _live(cog):
+				_spawned.append(_GROUND.spray(self, cog.global_position))
+			contact.call()
+	)
+
+
+## The Groundbreaker calls in the wrecking ball. The battle keeps it up from here on.
+func _ball_in(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _GROUND.BALL_IN_SECONDS)
+	contact.call()
+	await _run(_GROUND.BALL_IN_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "finger-wag", elapsed)
+		_once("ball-chain", elapsed, 1.4, "AA_drop_trigger_box.ogg")
+		_once("ball-land", elapsed, 2.55, "AA_drop_anvil_miss.ogg")
+		var ball := cog.get_node_or_null("WreckingBall") as Node3D
+		if ball != null:
+			var side: Vector3 = ball.get_meta("side")
+			ball.set_meta("swinging", true)
+			_GROUND.lower(ball, _GROUND.rest(ball.get_meta("spot"), side), side, elapsed)
+	)
+	if _live(cog) and cog.has_node("WreckingBall"):
+		cog.get_node("WreckingBall").remove_meta("swinging")
+
+
+## The ball swings through the Toons, or through him.
+func _wreck(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var victims: Array = lead.get("victims", [])
+	var ball := cog.get_node_or_null("WreckingBall") as Node3D if _live(cog) else null
+	_shout(cog, String(lead.get("said", "")), 3.4)
+	var target := Vector3.ZERO
+	var side := Vector3.RIGHT
+	var home := Vector3.ZERO
+	var toons: Array[ToonActor] = []
+	for row: Dictionary in victims:
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null:
+			toons.append(toon)
+			target += toon.global_position
+			toon.set_meta("ball_hits", bool(row.get("hit", false)) and not bool(row.get("died", false)))
+	if not toons.is_empty():
+		target /= float(toons.size())
+	elif _live(cog):
+		target = cog.global_position
+	if ball != null:
+		side = ball.get_meta("side")
+		home = _GROUND.rest(ball.get_meta("spot"), side)
+		target.y = (ball.get_meta("spot") as Vector3).y
+		ball.set_meta("swinging", true)
+	var gate := {}
+	await _run(_GROUND.WRECK_SECONDS, still, func(elapsed: float) -> void:
+		if is_instance_valid(ball):
+			_GROUND.swing(ball, home, target, not victims.is_empty(), side, elapsed)
+		_once("wreck-swing", elapsed, 1.75, "incoming_whistleALT.ogg")
+		_once("wreck-hit", elapsed, _GROUND.HIT_AT, "AA_drop_safe.ogg")
+		if _live(cog):
+			if not victims.is_empty():
+				_react_one(cog, "finger-wag", elapsed)
+			elif elapsed >= _GROUND.HIT_AT and int(lead.get("cog_hp", 1)) > 0:
+				_react_one(cog, "slip-forward", elapsed - _GROUND.HIT_AT)
+		if elapsed >= _GROUND.HIT_AT:
+			for toon: ToonActor in toons:
+				if is_instance_valid(toon) and bool(toon.get_meta("ball_hits", false)):
+					toon.pose_action("slip-backward", elapsed - _GROUND.HIT_AT)
+			if _latch(gate, "hit"):
+				contact.call()
+	)
+	for toon: ToonActor in toons:
+		if is_instance_valid(toon) and bool(toon.get_meta("ball_hits", false)):
+			toon.end_action("slip-backward")
+	if is_instance_valid(ball):
+		ball.remove_meta("swinging")
 
 
 ## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
@@ -2638,7 +2754,7 @@ func _geyser_rows(marks: Array) -> Array:
 			"cog": cog,
 			"hit": bool(row.get("hit", false)),
 			"delay": float(int(cog.get_meta("do_id", 0)) % 5) * 0.12,
-			"base": cog.global_position,
+			"base": _GROUND.floor_of(cog),
 			"body": str(cog.get("body")),
 		})
 	return rows
@@ -2696,7 +2812,7 @@ func _step_geysers(rows: Array, elapsed: float) -> void:
 			lift = lerpf(0.0, 14.0, rise / 1.1)
 		elif rise >= 1.1 and rise < 1.7:
 			lift = lerpf(14.0, 0.0, (rise - 1.1) / 0.6)
-		cog.global_position = base + Vector3.UP * lift
+		cog.global_position = base + Vector3.UP * (lift - _GROUND.depth(cog))
 		if rise >= 0.0:
 			_react_one(cog, "slip-backward", _geyser_flail(str(row.get("body", "c")), rise))
 
@@ -3216,7 +3332,7 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 			# The clip is done. loop('neutral') is the pose they hold while lured.
 			_react_one(cog, "", 0.0)
 		if not cog.has_meta("lure_home"):
-			cog.set_meta("lure_home", cog.global_position)
+			cog.set_meta("lure_home", _GROUND.floor_of(cog))
 			# reachPos is the same battle-Y step for every suit. Along the nose,
 			# the end cogs walk across the cogs beside them.
 			cog.set_meta("lure_ahead", _toward_toons(cog))
@@ -3235,13 +3351,13 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 				placed = home - ahead * 0.9 * clampf(age / 1.4, 0.0, 1.0)
 			elif not playing:
 				placed = spot
-			cog.global_position = placed
+			cog.global_position = placed - Vector3.UP * _GROUND.depth(cog)
 		elif elapsed >= move_at:
 			var walked := clampf((elapsed - move_at) / move_for, 0.0, 1.0)
-			cog.global_position = home.lerp(spot, walked)
+			cog.global_position = home.lerp(spot, walked) - Vector3.UP * _GROUND.depth(cog)
 		if not playing:
 			cog.set_meta("lure_spot", spot)
-			cog.global_position = spot
+			cog.global_position = spot - Vector3.UP * _GROUND.depth(cog)
 
 
 ## MovieLure magnet. The landing clip is scrubbed backward, shaken, then finished.
@@ -4787,6 +4903,8 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		return
 	_prepare_death()
 	var points: Array[Vector3] = []
+	var grounds: Array[float] = []
+	var depts: Array[String] = []
 	for mark in marks:
 		var row: Dictionary = mark
 		if int(row.get("hp", 1)) > 0:
@@ -4798,7 +4916,9 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		var tall := 4.88
 		if body.get("height") != null:
 			tall = float(body.get("height"))
-		points.append(body.global_position + Vector3(0.0, tall - 0.2, 0.0))
+		points.append(_GROUND.floor_of(body) + Vector3(0.0, tall - 0.2, 0.0))
+		grounds.append(_GROUND.floor_of(body).y)
+		depts.append(str(body.get("dept")))
 	var toons := _lineup_actors()
 	var duck_len := 0.0
 	for ducker in toons:
@@ -4816,6 +4936,12 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			var cog: Variant = row.get("cog")
 			if _live(cog) and cog is Node and (cog as Node).has_method("play_lose"):
 				(cog as Node).call("play_lose", elapsed)
+				# A mini-boss gets a last word in.
+				var last := _SCENES.last_line({"boss": true, "outfit": str((cog as Node).get("_outfit"))})
+				if last != "" and _latch(gate, "last_line"):
+					(cog as Node).set_meta("chat_line", last)
+					(cog as Node).set_meta("chat_until", Time.get_ticks_msec() + 2600)
+					ToonSpeech.cog(last)
 		# MovieUtil deathSoundTrack. A soft piece of the spin, then the loud
 		# piece, then the crash at a third of full volume.
 		if elapsed >= 0.8 and _latch(gate, "spin"):
@@ -4825,15 +4951,17 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		if elapsed >= 5.0 and _latch(gate, "crash"):
 			_death_sfx("ENC_cogfall_apart.ogg", 0.32, 0.0, 0.0)
 		for index in points.size():
-			_burst_gears(index, points[index], elapsed, delta, waits, gate)
+			_burst_gears(index, points[index], grounds[index], depts[index], elapsed, delta, waits, gate)
 		_duck_line(toons, elapsed, duck_len)
-		_tick_gears(delta)
+		if _scraps != null:
+			_scraps.tick(delta)
 	)
 	for actor in toons:
 		if actor is ToonActor and is_instance_valid(actor):
 			(actor as ToonActor).end_action("duck")
 	_hide_booms()
-	_clear_gears()
+	if _scraps != null:
+		_scraps.clear()
 
 
 func _lineup_actors() -> Array:
@@ -4843,25 +4971,22 @@ func _lineup_actors() -> Array:
 	return found if found is Array else []
 
 
-func _burst_gears(index: int, origin: Vector3, elapsed: float, delta: float, waits: Array[float], gate: Dictionary) -> void:
+func _burst_gears(index: int, origin: Vector3, ground: float, dept: String, elapsed: float, delta: float, waits: Array[float], gate: Dictionary) -> void:
 	if elapsed >= 2.1 and elapsed < 6.4:
 		waits[index] = float(waits[index]) - delta
 		if float(waits[index]) <= 0.0:
 			waits[index] = 0.4
-			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
-			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.112, minf(1.5, 6.4 - elapsed))
+			_scraps.throw(2, origin, ground, dept, 6.0, 11.0, 0.7, 2.6)
 	# singleGear is a pool of one. Each gear lives 4.2 seconds, then the
 	# next one is born for what is left of the 5.7 second interval.
 	if elapsed >= 0.7 and _latch(gate, "single:%d" % index):
-		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 4.2)
+		_scraps.throw(1, origin, ground, dept, 5.0, 14.0, 1.1, 4.2)
 	if elapsed >= 4.9 and _latch(gate, "single2:%d" % index):
-		_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 6.4 - 4.9)
+		_scraps.throw(1, origin, ground, dept, 5.0, 14.0, 1.1, 3.0)
 	if elapsed >= 5.2 and _latch(gate, "ten:%d" % index):
-		for _copy in 10:
-			_spawn_gear(origin, 3.2282, 9.0, 9.0, 0.16, 1.2)
+		_scraps.throw(10, origin, ground, dept, 9.0, 13.0, 1.0, 2.8)
 	if elapsed >= 5.4 and _latch(gate, "big:%d" % index):
-		for _copy in 30:
-			_spawn_gear(origin, 1.6282, 15.0, 18.0, 0.16, 1.0)
+		_scraps.throw(30, origin, ground, dept, 13.0, 17.0, 1.15, 2.7)
 	if elapsed >= 5.4 and elapsed < 6.0:
 		_show_boom(index, origin, elapsed - 5.4)
 	elif index < _booms.size() and _booms[index] != null:
@@ -4885,9 +5010,11 @@ func _duck_line(toons: Array, elapsed: float, duck_len: float) -> void:
 
 
 func _prepare_death() -> void:
-	if _gear_mat != null:
+	if _scraps == null:
+		_scraps = _SCRAPS.new()
+		add_child(_scraps)
+	if not _boom_mats.is_empty():
 		return
-	_gear_mat = _card_material(_PROPS + "gear.glb", true)
 	var packed := load(_PROPS + "explosion.glb") as PackedScene
 	if packed == null:
 		return
@@ -4902,22 +5029,6 @@ func _prepare_death() -> void:
 		if material != null:
 			_boom_mats.append(material)
 	root.free()
-
-
-func _card_material(path: String, remember_size: bool) -> Material:
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return null
-	var root := packed.instantiate()
-	var meshes := root.find_children("*", "MeshInstance3D", true, false)
-	var material: Material = null
-	if not meshes.is_empty():
-		var mesh_node := meshes[0] as MeshInstance3D
-		if mesh_node.mesh != null and remember_size:
-			_gear_size = _card_size(mesh_node.mesh)
-		material = _sprite_material(mesh_node.get_active_material(0), mesh_node.mesh)
-	root.free()
-	return material
 
 
 func _sprite_material(source: Material, mesh: Mesh = null) -> Material:
@@ -4961,83 +5072,6 @@ func _card_size(mesh: Mesh) -> Vector2:
 	var thin := minf(size.x, minf(size.y, size.z))
 	var mid := size.x + size.y + size.z - wide - thin
 	return Vector2(maxf(wide, 0.05), maxf(mid, 0.05))
-
-
-func _spawn_gear(origin: Vector3, radius: float, amplitude: float, lift: float, scale: float, life: float) -> void:
-	if _gear_mat == null:
-		return
-	var gear := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = _gear_size
-	gear.mesh = quad
-	gear.material_override = _gear_mat
-	var span := maxf(_gear_size.x, _gear_size.y)
-	var fitted := scale
-	if span > 0.01:
-		fitted = minf(scale, 0.55 / span)
-	gear.scale = Vector3.ONE * fitted
-	add_child(gear)
-	var offset := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
-	if offset.length_squared() > 1.0:
-		offset = offset.normalized()
-	elif offset.length_squared() < 0.0001:
-		offset = Vector3.UP
-	# gearExplosion*.ptf. A SphereVolumeEmitter places the gear inside the
-	# sphere around the gear point. ETRADIATE aims it away from the radiate
-	# origin, 2 feet below, so the spray leans upward. The offset force is
-	# added to the launch speed once, not every frame.
-	var spot := origin + offset * radius
-	var away := spot - (origin + Vector3(0.0, -2.0, 0.0))
-	if away.length_squared() < 0.0001:
-		away = Vector3.UP
-	gear.global_position = spot
-	_gears.append({
-		"node": gear,
-		"velocity": away.normalized() * amplitude + Vector3(0.0, lift, 0.0),
-		"sink": origin + Vector3(0.0, -79.0, 0.0),
-		"life": life,
-	})
-
-
-## The ptf LinearSinkForce: a pull toward a point 79 feet below the gear
-## point, amplitude 95.01, radius 15.97, falling off with distance squared.
-## It is a gentle pull, so the gears arc instead of climbing forever.
-func _gear_pull(at: Vector3, sink: Vector3) -> Vector3:
-	var toward := sink - at
-	var distance := toward.length()
-	if distance < 0.01:
-		return Vector3.ZERO
-	var ratio := 15.9701 / distance
-	return toward / distance * (95.01 * ratio * ratio)
-
-
-func _tick_gears(delta: float) -> void:
-	var kept: Array[Dictionary] = []
-	for item in _gears:
-		var record: Dictionary = item
-		var node := record["node"] as MeshInstance3D
-		if not is_instance_valid(node):
-			continue
-		var velocity: Vector3 = record["velocity"]
-		velocity += _gear_pull(node.global_position, record["sink"]) * delta
-		node.global_position += velocity * delta
-		record["velocity"] = velocity
-		var life := float(record["life"]) - delta
-		record["life"] = life
-		if life > 0.0:
-			kept.append(record)
-		else:
-			node.queue_free()
-	_gears = kept
-
-
-func _clear_gears() -> void:
-	for item in _gears:
-		var record: Dictionary = item
-		var node := record["node"] as MeshInstance3D
-		if is_instance_valid(node):
-			node.queue_free()
-	_gears.clear()
 
 
 func _show_boom(index: int, at: Vector3, into: float) -> void:
@@ -5645,6 +5679,19 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	if kind == "upgraded":
 		_assign_shot(true, "bench", "battle")
 		_assign_shot(false, "bench", "battle")
+		return
+	if kind == "dig":
+		_assign_shot(true, "cog_row", "battle")
+		_assign_shot(false, "cog_row", "battle")
+		return
+	if kind == "ball_in":
+		_assign_shot(true, "tee", "battle")
+		_assign_shot(false, "tee", "battle")
+		return
+	if kind == "wreck":
+		var shot := "cog_row" if (lead.get("victims", []) as Array).is_empty() else "ball_toons"
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, shot, "battle")
 		return
 	if kind == "savings":
 		_assign_shot(true, "cog_row", "battle")

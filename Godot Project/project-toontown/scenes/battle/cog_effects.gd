@@ -5,6 +5,7 @@ extends Control
 ## It only looks at where the mouse is, so it never takes a click from the gag menu.
 
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _LURE := preload("res://assets/gui/tutorial/gags/inventory_small_magnet.png")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
@@ -49,6 +50,10 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		var saving := maxi(int(suit.get("saving", 1)), 1)
 		var when := "\nHe won't spend them while he is lured." if bool(suit.get("lured", false)) else "Then he spends what is left to heal every Cog.\nSpent in %s." % _count(saving, "turn")
 		found.append(_effect("savings", "Savings", "Hits use up his %s before his health. %s" % [_count(coins, "coin"), when], _MINI.GOLD, saving, null))
+	if int(suit.get("dug", 0)) == _GROUND.DUG:
+		found.append(_effect("dug", "Dug In", "Gags do half damage to him. Squirt does all of its damage, washes him out and makes him miss his turn. Lure gets him out too.\nLasts until he is out.", _GROUND.DIRT, 0, null))
+	if bool(suit.get("ball", false)):
+		found.append(_effect("wreck", "Wrecking Ball", "It swings at every Toon while he is dug in. Wash him out with Squirt and it hits him instead.\nLasts for the rest of the fight.", _GROUND.IRON, 0, null))
 	if bool(suit.get("mulligan", false)):
 		found.append(_effect("mulligan", "Mulligan", "He brings back the first Cog you defeat with half its health. He can't do it while he is lured or frozen.\nLasts until he uses it, and it works once.", _MINI.GRASS, 0, null))
 	return found
@@ -155,6 +160,20 @@ func _picture(kind: String, at: Vector2, grow: float) -> void:
 				draw_circle(Vector2.ZERO, 10.0, _INK, true, -1.0, true)
 				draw_circle(Vector2.ZERO, 8.0, _SUNNY, true, -1.0, true)
 				draw_circle(Vector2.ZERO, 4.5, _MINI.GOLD.darkened(0.15), true, -1.0, true)
+		"dug", "undug":
+			# A shovel stuck in a heap of dirt.
+			for thick: float in [6.0, 3.0]:
+				draw_line(Vector2(-3.0, 2.0), Vector2(6.0, -10.0), _INK if thick > 4.0 else _SUNNY, thick, true)
+			var heap := PackedVector2Array([Vector2(-11, 9), Vector2(-7, 1), Vector2(-1, -2), Vector2(5, 1), Vector2(11, 9)])
+			draw_colored_polygon(heap, _GROUND.DIRT)
+			heap.append(heap[0])
+			draw_polyline(heap, _INK, 2.0, true)
+		"wreck":
+			draw_line(Vector2(0.0, -12.0), Vector2(0.0, -4.0), _INK, 3.0, true)
+			draw_circle(Vector2(0.0, 3.0), 9.0, _INK, true, -1.0, true)
+			draw_circle(Vector2(0.0, 3.0), 7.4, Color(0.36, 0.38, 0.42), true, -1.0, true)
+			draw_line(Vector2(-7.4, 3.0), Vector2(7.4, 3.0), _SUNNY, 3.0, true)
+			draw_circle(Vector2(-2.8, -0.6), 1.6, Color.WHITE, true, -1.0, true)
 		"mulligan":
 			draw_circle(Vector2.ZERO, 10.5, _INK, true, -1.0, true)
 			draw_circle(Vector2.ZERO, 8.8, Color(0.82, 0.86, 0.9), true, -1.0, true)

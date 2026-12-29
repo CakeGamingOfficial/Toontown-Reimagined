@@ -5,6 +5,7 @@ extends CanvasLayer
 ## CogdoElevatorMovie and CogdoExecutiveSuiteIntro add the riveted panel,
 ## with a dark window for his head and a speech bubble.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _PANEL := "res://assets/buildings/field_office/field_flythru.glb"
 const _BARK := "res://assets/audio/dial/AV_dog_long.mp3"
 const _TITLE_INK := Color(1.0, 0.33, 0.33)
@@ -18,12 +19,12 @@ const _DOG_BOX := Vector2(0.7, 0.4)
 # How wide a line can be inside the bubble.
 const _BUBBLE_ROOM := 1.45
 
-var _board: SubViewportContainer
+var _board: _SharpView
 var _bubble: Control
 var _title: Label
 var _card: ColorRect
 var _line: Label
-var _portrait: SubViewportContainer
+var _portrait: _SharpView
 var _said := ""
 var _framed := false
 
@@ -45,10 +46,9 @@ func _ready() -> void:
 ## the flat picture cannot stand in for it. It is drawn here at one unit to the
 ## screen's one, in the original's scales and places.
 func _build_board() -> void:
-	_board = SubViewportContainer.new()
+	_board = _SharpView.new()
 	_board.name = "Board"
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board.stretch = true
 	add_child(_board)
 	var view := SubViewport.new()
 	view.transparent_bg = true
@@ -193,10 +193,9 @@ func _measure(px: int) -> Vector2:
 
 func _build_portrait() -> void:
 	# CogdoMazeGameIntro. The resistance dog wears a Short Change suit, head showing.
-	var box := SubViewportContainer.new()
+	var box := _SharpView.new()
 	box.name = "Resistance"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.stretch = true
 	add_child(box)
 	var view := SubViewport.new()
 	view.msaa_3d = Viewport.MSAA_4X

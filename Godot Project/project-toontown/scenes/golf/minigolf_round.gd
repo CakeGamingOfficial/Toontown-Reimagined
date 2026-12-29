@@ -159,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.keycode == KEY_CTRL and phase == "aim" and _hold >= 0.0:
 			_release()
 	elif event is InputEventMouseMotion and phase == "aim":
-		_aim += (event as InputEventMouseMotion).relative.x * 0.004
+		_aim += (event as InputEventMouseMotion).screen_relative.x * 0.004
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index != MOUSE_BUTTON_LEFT:

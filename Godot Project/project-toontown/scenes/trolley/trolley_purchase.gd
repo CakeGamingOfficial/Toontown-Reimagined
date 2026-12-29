@@ -4,6 +4,7 @@ extends Node3D
 ## Shop opens on the toon interior: the purchase panel, the jar, and the two
 ## original buttons. One pouch bean buys one gag.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 signal finished(reason: String)
 
 const _SET := "res://assets/minigames/purchase_set.glb"
@@ -1011,8 +1012,7 @@ func _build_heads() -> void:
 		camera.near = 0.05
 		camera.current = true
 		viewport.add_child(camera)
-		var box := SubViewportContainer.new()
-		box.stretch = true
+		var box := _SharpView.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(viewport)
 		root.add_child(box)

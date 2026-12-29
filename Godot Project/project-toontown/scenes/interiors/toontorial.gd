@@ -688,7 +688,7 @@ func _steer_camera(event: InputEvent) -> void:
 		var right := (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
 		if not left and not right:
 			return
-		var drag := _KEYS.drag(motion.relative)
+		var drag := _KEYS.drag(motion.screen_relative)
 		var yaw := -drag.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
 		_cam_pitch = clampf(_cam_pitch + drag.y * 0.1, _CAM_PITCH_MIN, _CAM_PITCH_MAX)

@@ -31,6 +31,15 @@ DevConsole="*res://scenes/debug/dev_console.gd"
 DiscordPresence="*res://scenes/discord/discord_presence.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1152
+window/size/window_height_override=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [dotnet]
 
 project/assembly_name="Project Toontown"

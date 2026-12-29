@@ -28,7 +28,10 @@ extends RefCounted
 ## Beating, luring or freezing that Cog stops the upgrade, and then he takes a round off.
 ## While he is lured or frozen himself, the upgrade does not move on.
 
+## The Groundbreaker's two moves are in groundwork.gd.
+
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
+const _GROUND := preload("res://scenes/battle/groundwork.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -318,6 +321,7 @@ static func _give_order(fight: Dictionary) -> void:
 static func waste_order(cog: Dictionary) -> void:
 	cog.erase("overtime")
 	cog.erase("upgrade")
+	_GROUND.pull_out(cog)
 	if is_clerk(cog) or is_president(cog) or is_warden(cog):
 		cog["distracted"] = true
 
@@ -330,6 +334,7 @@ static func on_overtime(fight: Dictionary, cog: Dictionary) -> bool:
 static func begin_round(fight: Dictionary) -> void:
 	_give_order(fight)
 	_draw_plans(fight)
+	_GROUND.begin_round(fight)
 	for boss: Dictionary in [_clerk(fight), _president(fight), _warden(fight)]:
 		if not boss.is_empty():
 			boss["distracted"] = bool(boss.get("lured", false)) or int(boss.get("frozen", 0)) > 0
@@ -362,6 +367,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_stamp(fight, beats, bags)
 	_swing(fight, beats)
 	_build_plans(fight, beats)
+	_GROUND.end_round(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -398,6 +404,8 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 
 ## What the Toons are told while they pick a gag.
 static func notice(fight: Dictionary) -> String:
+	if not _GROUND.digger(fight).is_empty():
+		return _GROUND.notice(fight)
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -442,6 +450,8 @@ static func notice(fight: Dictionary) -> String:
 
 ## How battle_notice.gd draws that: whose move it is, the rounds left and his coins.
 static func notice_look(fight: Dictionary) -> Dictionary:
+	if not _GROUND.digger(fight).is_empty():
+		return _GROUND.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -464,6 +474,12 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": String(beat["kind"])}
 		"upgraded":
 			return {"kind": "upgrading"}
+		"dig":
+			return {"kind": "dug"}
+		"ball_in", "wreck":
+			return {"kind": "wreck"}
+		"gag":
+			return {"kind": "undug"}
 		"cog":
 			return {"kind": "overtime"}
 		"prototype":

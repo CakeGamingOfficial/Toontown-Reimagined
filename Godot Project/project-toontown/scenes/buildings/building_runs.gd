@@ -7,12 +7,15 @@ extends Node
 
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
 ## getRideElevatorInterval is 4 seconds, then the doors take openTime.
 const RIDE_TIME := 6.0
 ## ElevatorData openTime plus TOON_VICTORY_EXIT_TIME. Then animToToon.
 const EXIT_TIME := 3.0
+## The little scene after a mini-boss is beaten.
+const WIN_TIME := 7.5
 const LIBERATE_TIME := 8.0
 const MAX_TOONS := 4
 ## CogdoMazeGame intro is not part of the 240 second maze clock.
@@ -57,6 +60,11 @@ var _cogdo_gap := 0.0
 
 static func room_origin(block: int) -> Vector3:
 	return Vector3(120.0 + float(block) * 36.0, 320.0, 40.0)
+
+
+## Where this visit's rooms are. A mini-boss can have several visits at once.
+static func room_at(run: Dictionary) -> Vector3:
+	return room_origin(int(run.get("block", 0))) + _PLACES.lift(run)
 
 
 ## Floor 0 is suit_interior, the top floor is the boss office, and the
@@ -107,6 +115,10 @@ func _process(delta: float) -> void:
 func board(district: int, slug: String, block: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	_ensure_catalog()
 	if not ToonNet.is_authority() or peer < 0 or block == 0 or hp <= 0:
+		return
+	var place := _PLACES.at(slug, block)
+	if place != "":
+		_visit_place(place, district, peer, toon_name, hp, max_hp)
 		return
 	var building := _building(district, slug, block)
 	if building.is_empty() or String(building.get("state", "")) == "clearing":
@@ -163,12 +175,54 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 	_mark(run)
 
 
+## A Toon came in by a mini-boss's front door. Whoever is still in the waiting room shares it.
+func _visit_place(place: String, district: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
+	var about := _PLACES.of(place)
+	var run := {}
+	for item: Dictionary in _runs:
+		if String(item.get("place", "")) != place or int(item.get("district", -1)) != district:
+			continue
+		if _has(item, peer) and String(item.get("state", "")) != "gone":
+			return
+		if run.is_empty() and _waiting(item) and (item["toons"] as Array).size() < MAX_TOONS:
+			run = item
+	if run.is_empty():
+		run = {
+			"id": _next, "spot": _next, "place": place, "district": district, "slug": String(about["slug"]), "block": int(about["block"]),
+			"track": String(about["track"]), "mix": "", "difficulty": 0, "floors": 2, "cogdo": false, "title": String(about["title"]),
+			"floor": 0, "room": "lobby", "state": "resting", "left": 0.0, "grace": 0.0, "depart": false, "bailed": false,
+			"toons": [], "aboard": [], "cogs": [], "fight": 0, "exit": [0.0, 0.0, 0.0],
+		}
+		_next += 1
+		_runs.append(run)
+	(run["toons"] as Array).append({"id": peer, "name": toon_name, "hp": hp, "max_hp": max_hp, "seat": _open_seat(run)})
+	_mark(run)
+
+
+func _waiting(run: Dictionary) -> bool:
+	return int(run.get("floor", 0)) == 0 and String(run.get("state", "")) in ["resting", "floorboard"] and not bool(run.get("depart", false))
+
+
+## Out by the front door again, from the waiting room.
+func _leave_place(run: Dictionary, peer: int) -> void:
+	if not _waiting(run):
+		return
+	run["toons"] = (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) != peer)
+	(run["aboard"] as Array).erase(peer)
+	if (run["toons"] as Array).is_empty():
+		run["state"] = "gone"
+	_mark(run)
+
+
 ## DistributedElevatorExtAI.acceptExiter. The first hop restarts the countdown.
 func hop(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
-	var run := _run_for(district, slug, block)
+	var run := _run_with(district, slug, block, peer)
 	if run.is_empty():
+		return
+	if String(run.get("place", "")) != "":
+		_leave_place(run, peer)
 		return
 	if String(run.get("state", "")) != "boarding" or bool(run.get("depart", false)):
 		return
@@ -266,7 +320,7 @@ func _tick(run: Dictionary, delta: float) -> void:
 		if traffic != null and traffic.has_method("retake_building"):
 			traffic.call("retake_building", int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("block", 0)))
 		run["state"] = "gone"
-	elif state == "victory" or state == "failed":
+	elif state == "victory" or state == "failed" or state == "won":
 		run["state"] = "gone"
 	_mark(run)
 
@@ -327,7 +381,8 @@ func _begin_floor(run: Dictionary) -> void:
 	run["cogs"] = cogs
 	run["room"] = String(plan.get("room", "lobby"))
 	var fights := get_node_or_null("../StreetFights")
-	var origin := room_origin(int(run.get("block", 0)))
+	var origin := room_at(run)
+	var place := String(run.get("place", ""))
 	var story := int(run.get("floor", 0))
 	var fight_id := 0
 	if fights != null and fights.has_method("open_roster"):
@@ -340,7 +395,8 @@ func _begin_floor(run: Dictionary) -> void:
 			run.get("toons", []),
 			origin,
 			0.0,
-			int(run.get("block", 0)),
+			# Two visits to one mini-boss are two buildings to the fights.
+			int(run.get("block", 0)) if place == "" else 100000 + int(run["id"]),
 			plan.get("out", [origin.x, origin.y, origin.z]),
 			story + 1 >= int(run.get("floors", 1)),
 			story
@@ -370,6 +426,13 @@ func _after_floor(run: Dictionary) -> void:
 	if story >= int(run.get("floors", 1)):
 		## The reward card has finished. The toons run out, then the shop returns.
 		## In a Field Office they free the shopkeeper first.
+		if String(run.get("place", "")) != "":
+			run["state"] = "won"
+			run["left"] = WIN_TIME
+			run["fight"] = 0
+			run["cogs"] = []
+			_mark(run)
+			return
 		var office := bool(run.get("cogdo", false))
 		run["saviors"] = _saviors(run)
 		run["state"] = "rescue" if office else "exit"
@@ -415,6 +478,18 @@ func _ride_next(run: Dictionary) -> void:
 	for item in run.get("toons", []):
 		if item is Dictionary and _aboard(run, int((item as Dictionary).get("id", 0))):
 			riding.append(item)
+	if String(run.get("place", "")) != "" and riding.size() < (run["toons"] as Array).size():
+		# The others stay in the waiting room and can go down later.
+		var stay := run.duplicate(true)
+		stay["id"] = _next
+		stay["state"] = "resting"
+		stay["depart"] = false
+		stay["aboard"] = []
+		stay["toons"] = (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return not _aboard(run, int(toon.get("id", 0)))).duplicate(true)
+		_next += 1
+		_runs.append(stay)
+		run["spot"] = _next
+		_next += 1
 	run["toons"] = riding
 	var story := int(run.get("floor", 0)) + 1
 	run["floor"] = story
@@ -474,7 +549,7 @@ func _all_aboard(run: Dictionary) -> bool:
 func next_floor(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
-	var run := _run_for(district, slug, block)
+	var run := _run_with(district, slug, block, peer)
 	if run.is_empty() or not _has(run, peer):
 		return
 	var state := String(run.get("state", ""))
@@ -495,7 +570,7 @@ func next_floor(district: int, slug: String, block: int, peer: int) -> void:
 func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 	if not ToonNet.is_authority() or peer < 0 or block == 0:
 		return
-	var run := _run_for(district, slug, block)
+	var run := _run_with(district, slug, block, peer)
 	if run.is_empty() or String(run.get("state", "")) != "floorboard" or bool(run.get("depart", false)):
 		return
 	if not _aboard(run, peer):
@@ -508,6 +583,8 @@ func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 
 
 func _floor_cogs(run: Dictionary) -> Dictionary:
+	if String(run.get("place", "")) != "":
+		return _boss_cogs(run)
 	var info: Dictionary = _BLDG[clampi(int(run.get("difficulty", 0)), 0, _BLDG.size() - 1)]
 	var mults: Array = info.get("mult", [1.0])
 	var story := int(run.get("floor", 0))
@@ -570,18 +647,62 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	return {"active": active, "reserves": reserves, "room": kind, "out": [out.x, out.y, out.z]}
 
 
+## A mini-boss sends its crew first: two of them for one Toon, never more at a time than
+## there are Toons, and one more for each friend. Then it comes up itself, with a helper
+## for each friend.
+func _boss_cogs(run: Dictionary) -> Dictionary:
+	var about := _PLACES.of(String(run["place"]))
+	var boss: Dictionary = about["boss"]
+	var crew: Vector2i = about["crew"]
+	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
+	var origin := room_at(run)
+	var active: Array = []
+	var reserves: Array = []
+	for index in party * 2 + 1:
+		var leads := index == party + 1
+		var cog := _cog_by_code(String(boss["code"])) if leads else _pick_cog(String(about["track"]), randi_range(crew.x, crew.y))
+		if cog.is_empty():
+			continue
+		cog = cog.duplicate()
+		cog["level"] = int(boss["level"]) if leads else clampi(randi_range(crew.x, crew.y), int(cog.get("type", 1)), int(cog.get("type", 1)) + 4)
+		var first := index < party
+		var spot := _stand(origin, "office", active.size(), false, true) if first else _out_seat(origin, "office", index)
+		var row := _cog_row(cog, 800000 + posmod(int(run["id"]), 9000) * 10 + index, spot)
+		if leads:
+			for key: String in ["name", "outfit"]:
+				row[key] = String(boss[key])
+			row["titled"] = true
+			row["boss"] = true
+		if first:
+			active.append(row)
+			continue
+		row["wave"] = 1 if index < party + 1 else 2
+		row["join"] = 100
+		row["from_h"] = 180.0
+		reserves.append(row)
+	var heads := _stand_headings("office", active.size())
+	for index in active.size():
+		(active[index] as Dictionary)["from_h"] = float(heads[index])
+	var out := origin + Vector3(0.0, 0.0, -_room_depth("office"))
+	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z]}
+
+
 func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -> Dictionary:
 	var cog := _invade(StreetSuits.row_track(run), int(run.get("district", 0)), level)
 	if cog.is_empty():
 		return {}
+	return _cog_row(cog, 700000 + int(run.get("block", 0)) * 80 + story * 16 + index, spot)
+
+
+func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 	var row := {
-		"id": 700000 + int(run.get("block", 0)) * 80 + story * 16 + index,
+		"id": number,
 		"code": String(cog.get("code", "f")),
 		"name": String(cog.get("name", "Cog")),
 		"dept": String(cog.get("dept", "c")),
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
-		"level": int(cog.get("level", level)),
+		"level": int(cog.get("level", 1)),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),
@@ -791,6 +912,14 @@ func _busy(run: Dictionary) -> bool:
 		return false
 	var state := String(run.get("state", ""))
 	return state != "" and state != "victory" and state != "failed" and state != "gone"
+
+
+## The visit this Toon is on. A mini-boss's building can have more than one.
+func _run_with(district: int, slug: String, block: int, peer: int) -> Dictionary:
+	for run: Dictionary in _runs:
+		if int(run.get("district", -1)) == district and String(run.get("slug", "")) == slug and int(run.get("block", 0)) == block and String(run.get("state", "")) != "gone" and _has(run, peer):
+			return run
+	return {}
 
 
 func _run_for(district: int, slug: String, block: int) -> Dictionary:

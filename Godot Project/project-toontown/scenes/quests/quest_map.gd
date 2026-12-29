@@ -533,17 +533,20 @@ func _layout() -> void:
 ## to 100.
 func _with_protos(rates: Array[int], zone: int) -> Array[int]:
 	var share := int(StreetSuits.PROTO_SHARE.get(StreetSuits.ZONE_SLUG.get(zone, ""), 0))
+	var tracks: Array = []
+	tracks.assign(rates)
+	var after := StreetSuits.after_protos(tracks, String(StreetSuits.ZONE_SLUG.get(zone, "")))
 	var shown: Array[int] = []
 	var left := 100 - share
 	var total := 0
-	for rate in rates:
-		shown.append(int(rate * (100 - share) / 100.0))
+	for part in after:
+		shown.append(int(part))
 		total += shown[-1]
 	# Hand the rounded-off points to whoever lost the most.
 	while rates.size() > 0 and total < left:
 		var best := 0
 		for index in rates.size():
-			if rates[index] * (100 - share) / 100.0 - shown[index] > rates[best] * (100 - share) / 100.0 - shown[best]:
+			if after[index] - shown[index] > after[best] - shown[best]:
 				best = index
 		shown[best] += 1
 		total += 1

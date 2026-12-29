@@ -3,6 +3,7 @@ extends Control
 ## The picture of one catalog item. Things with a model turn slowly on the spot when
 ## `spin` is on, and are a still picture otherwise. The rest are drawn.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -19,7 +20,7 @@ var booth: SubViewport
 var spin := false
 var item: Dictionary = {}
 
-var _window: SubViewportContainer
+var _window: _SharpView
 var _table: Node3D
 var _seen: Texture2D
 
@@ -59,8 +60,7 @@ func _process(delta: float) -> void:
 
 
 func _make_window() -> void:
-	_window = SubViewportContainer.new()
-	_window.stretch = true
+	_window = _SharpView.new()
 	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_window.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_window)

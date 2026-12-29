@@ -6,9 +6,11 @@ extends SceneTree
 ## play N    N new Toons do the whole taskline, picking at random, and nobody gets stuck
 ## old N     N Toons from every point of the old taskline join the new one
 ## dock N    the same, for Toons who were already at Donald's Dock
+## garden N  the same, for Toons who were already in Daisy Gardens
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
-const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350]}
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400]}
+const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start"}
 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
@@ -45,9 +47,12 @@ func _initialize() -> void:
 		"dock":
 			for index in many:
 				_play_old_dock(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		"garden":
+			for index in many:
+				_play_old_garden(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -136,7 +141,7 @@ func _play_new() -> void:
 	var laff := 15
 	for hood: int in _ENDS:
 		if hood != 2000:
-			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == "dd.start"):
+			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == String(_BEGINS[hood])):
 				_fail("the next playground does not begin at its beginning: %s, %s" % [tasks.line_hood(), tasks.line.get("at")])
 			tasks.last_hood = hood
 			tasks.visited.append(hood)
@@ -159,7 +164,7 @@ func _look_end(tasks: ToonTasks, who: String, laff: int, hood: int) -> void:
 	if laff < int(end[1]):
 		_fail("%s ends with %d Laff" % [who, laff])
 	var pockets := ToonLoadout.for_slot(0)
-	if tasks.quest_carry < 4 or pockets.max_carry < int(end[2]) or not tasks.training_done() or not tasks.has_teleport(hood):
+	if tasks.quest_carry < (5 if hood == 5000 else 4) or pockets.max_carry < int(end[2]) or not tasks.training_done() or not tasks.has_teleport(hood):
 		_fail("%s misses a prize: %d slots, %d gags, trained %s, teleport %s" % [who, tasks.quest_carry, pockets.max_carry, tasks.training_done(), tasks.teleport])
 	if int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", 0)["limit"]) < int(end[3]):
 		_fail("%s has a small jar" % who)
@@ -314,8 +319,13 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		"fish", "catch":
 			var fish: Array = part.get("fish", [0, 0])
 			tasks.note_fish(place, int(fish[0]), int(fish[1]))
+		"boss":
+			if not tasks.has_boss(String(part["boss"])):
+				_fail("the door of %s stays shut" % part["boss"])
+			tasks.note_events([{"kind": "boss", "boss": "somebody else", "place": place}])
+			tasks.note_events([{"kind": "boss", "boss": part["boss"], "place": place}])
 		"building":
-			tasks.note_building(String(part.get("dept", "")).left(1), 1, place)
+			tasks.note_building(String(part.get("dept", "")).left(1), int(part.get("floors", 1)), place)
 		"gags":
 			var asked := tasks.for_npc(int(part["npc"]))
 			if not asked.has("bring") or int(asked["bring"]["many"]) != int(part["bring"]):
@@ -345,7 +355,13 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 				_fail("no such Cog to follow on %d: %s" % [place, part])
 				return
 			for _second in (int(part["goal"]) if kind == "follow" else 1):
-				tasks.note_events([{"kind": kind, "place": place, "code": cog["code"], "dept": cog["dept"], "level": cog["level"]}])
+				if part.has("comes"):
+					# Some other Cog of the same sort is not the one who came.
+					tasks.note_events([{"kind": kind, "place": place, "code": cog["code"], "dept": cog["dept"], "level": cog["level"]}])
+					for job in tasks.open_parts([kind]):
+						if job["part"] == part and int(job["left"]) != int(part["goal"]) - _second:
+							_fail("any Cog will do for %s" % part)
+				tasks.note_events([{"kind": kind, "place": place, "code": cog["code"], "dept": cog["dept"], "level": cog["level"], "key": part["key"]}])
 		"joke":
 			for index in int(part["goal"]):
 				tasks.note_events([{"kind": "joke", "door": "%d:%d" % [place + 100, index], "place": place + 100}])
@@ -357,7 +373,11 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		"phone":
 			tasks.note_phone()
 		"win":
-			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))]), "lost": 0, "cogs": 2, "depts": 2, "party": 1}])
+			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))]), "lost": 0, "cogs": 2, "depts": 2, "from": ["s", "p"], "party": 1}])
+		"use":
+			# Practice with an old gag is worth nothing.
+			var newest := maxi(tasks.track_id, 0)
+			tasks.note_events([{"kind": "use", "place": place, "track": 4 if tasks.track_id != 4 else 5, "mine": true}, {"kind": "use", "place": place, "track": newest, "mine": true}])
 		_:
 			tasks.note_events([{"kind": kind, "place": place, "mine": true, "damage": 6, "amount": 6, "track": 4, "fight": str(turn)}])
 
@@ -380,7 +400,7 @@ func _each(part: int, parts: int) -> void:
 				tasks.visited.append(hood)
 			tasks._done = [101, 110] as Array[int]
 			tasks.quest_carry = 4 if hood != 2000 else 2
-			tasks.reward_tier = int(_ENDS[hood][0]) - 3
+			tasks.reward_tier = int(_ENDS[hood][0]) - (1 if hood == 5000 else 3)
 			tasks.save()
 			tasks.line_try(true)
 			tasks.assign(quest_id)
@@ -478,11 +498,59 @@ func _play_old_dock(index: int) -> void:
 		_fail("%s: ends with %d Laff, not 34" % [said, laff])
 
 
+## A Toon who finished the Dock the old way, did some of the old Daisy Gardens and joins.
+func _play_old_garden(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 5000
+	tasks.visited = [2000, 1000, 5000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400, 401] as Array[int]
+	tasks.reward_tier = 7
+	tasks.track_id = 2
+	tasks.track_progress = 65535
+	tasks.quest_carry = 4
+	tasks.teleport = [2000, 1000] as Array[int]
+	tasks.save()
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = 30
+	pockets.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 350, 0)
+	var laff := 34
+	var steps := index % 12
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty() or tasks.reward_tier >= 8:
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	var left: Array[Dictionary] = tasks.offers()
+	if index % 3 == 0 and not left.is_empty():
+		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
+	var before := tasks.snapshot()
+	var had := laff
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["teleport", "track_id", "track_progress", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Gardens Toon after %d tasks, %d Laff, tier %d, credit %s, at %s" % [steps, had, int(before["reward_tier"]), tasks.line.get("laff"), tasks.line.get("at", {})]
+	print(said)
+	laff = _play(tasks, laff, 5000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 5000)
+	print("  ends with %d Laff" % laff)
+
+
 ## A Cog that really can walk there, picked the way the street picks one.
 func _walk(part: Dictionary, place: int) -> Dictionary:
 	var zones: Array = [place]
+	if place == 11000:
+		var yard: Dictionary = _odds.cog_at("s", randi_range(1, 6)).duplicate()
+		yard["level"] = randi_range(4, 6)
+		yard["zone"] = place
+		return yard if _parts.cog_ok(part, yard) else {}
 	if posmod(place, 1000) == 0:
-		zones = _odds.streets(place if place != 0 else 2000)
+		zones = _odds.streets(place if place != 0 else 1000)
 	for turn in 600:
 		var zone: int = zones[randi() % zones.size()]
 		var levels: Array = _odds.levels(zone)
@@ -528,6 +596,16 @@ func _count() -> void:
 	_same("steps", _run({"mode": "steps", "parts": [is_sell, is_cash]}, [cash, sell, cash]), [0, 1, 2])
 	_same("either", _run({"mode": "either", "parts": [is_sell.merged({"goal": 3}, true), is_cash]}, [sell, sell, cash]), [0, 0, 1])
 	_same("cover", _run({"mode": "cover", "parts": [one.merged({"goal": 3}, true), is_cash]}, [sell, sell, sell, cash]), [1, 2, 2, 3])
+	var pair := {"mode": "either", "parts": [is_sell.merged({"goal": 3}, true), is_cash.merged({"group": 1}), one.merged({"group": 1, "level": 1, "dept": "s"})]}
+	_same("two that go together", _run(pair, [cash, cash]), [0, 0])
+	_same("both of them", _run(pair, [cash, sell]), [0, 1])
+	_same("the other choice", _run(pair, [sell, sell, sell]), [0, 0, 1])
+	_same("one gag track", _run({"parts": [{"kind": "win", "single": true}]}, [{"kind": "win", "used": [4, 5]}, {"kind": "win", "used": [4]}]), [0, 1])
+	_same("with a Protobot", _run({"parts": [{"kind": "win", "depts": 2, "with": "p"}]}, [{"kind": "win", "depts": 2, "from": ["s", "m"]}, {"kind": "win", "depts": 1, "from": ["p"]}, {"kind": "win", "depts": 2, "from": ["p", "m"]}]), [0, 0, 1])
+	_same("tall buildings", _run({"parts": [{"kind": "building", "floors": 2}]}, [{"kind": "building", "floors": 1}, {"kind": "building", "floors": 2}]), [0, 1])
+	_same("shares", _shares(5300), [4.5, 4.5, 4.5, 66.5, 20.0])
+	_same("shares on Elm Street", _shares(5100), [0.0, 18.0, 9.0, 53.0, 20.0])
+	_same("shares on Silly Street", _odds.share(2100, "p"), 5.0)
 	_same("street", _run({"parts": [one.merged({"zone": 2200, "goal": 2}, true)]}, [sell, cash]), [0, 1])
 	_same("playground", _run({"parts": [one.merged({"zone": 2000, "goal": 2}, true)]}, [sell, cash]), [1, 2])
 	_same("level", _run({"parts": [one.merged({"level": 2})]}, [sell, cash]), [0, 1])
@@ -554,6 +632,31 @@ func _count() -> void:
 	_same("too much", _parts.kept(half, {"counts": [99, 3]}), {"counts": [4.0]})
 
 
+## What the plan says, and then what really comes out of the way a street picks its Cogs.
+func _shares(zone: int) -> Array[float]:
+	var found: Array[float] = []
+	for dept: String in ["c", "l", "m", "s", "p"]:
+		found.append(snappedf(_odds.share(zone, dept), 0.1))
+	var suits: GDScript = load("res://scenes/streets/street_suits.gd")
+	var slug := String(suits.ZONE_SLUG[zone])
+	var catalog: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/cogs/catalog.json")) as Dictionary)["cogs"]
+	var tracks: Array = (JSON.parse_string(FileAccess.get_file_as_string(String(suits.STREETS[slug]))) as Dictionary)["tracks"]
+	var got := {"c": 0, "l": 0, "m": 0, "s": 0, "p": 0}
+	for turn in 20000:
+		var roll := randi() % 100
+		var at := 0
+		while roll >= int(tracks[at]):
+			roll -= int(tracks[at])
+			at += 1
+		var cog: Dictionary = suits.roll_proto({"dept": ["c", "l", "m", "s"][at], "type": 2, "level": 3}, slug, catalog)
+		got[String(cog["dept"])] += 1
+	for index in 5:
+		var real: float = got[["c", "l", "m", "s", "p"][index]] / 200.0
+		if absf(real - found[index]) > 1.5:
+			_fail("street %d really has %.1f of %s, not %.1f" % [zone, real, ["c", "l", "m", "s", "p"][index], found[index]])
+	return found
+
+
 func _kinds(told: Array) -> String:
 	var names: Array[String] = []
 	for event: Dictionary in told:
@@ -571,7 +674,7 @@ func _battle() -> void:
 	var cogs := [{"id": 1, "code": "cc", "dept": "s", "level": 1}, {"id": 2, "code": "sc", "dept": "m", "level": 2}]
 	var first := [_gag(7, 4, 1, 6), _gag(8, 5, 1, 4), _gag(7, 4, 2, 0), {"kind": "cog", "victims": [{"id": 8, "hit": true, "damage": 3}]}]
 	watch.begin_round({"id": 50, "round": 1, "beats": first, "cogs": cogs, "toons": [7, 8]}, 7)
-	_same("my gag", _kinds(watch.see(first[0])), "aim,hit,damage")
+	_same("my gag", _kinds(watch.see(first[0])), "use,aim,hit,damage")
 	_same("seen twice", _kinds(watch.see(first[0])), "")
 	var friend: Array = watch.see(first[1])
 	_same("friend's gag", _kinds(friend), "hit,damage")
@@ -581,10 +684,10 @@ func _battle() -> void:
 	_same("clean so far", watch.how({"kind": "gag", "track": 4}), {"clean": true, "round": 1, "party": 2, "used": [4], "track": 4})
 	var second := [_gag(7, 5, 2, 0), {"kind": "cog", "victims": [{"id": 7, "hit": true, "damage": 5}]}, _gag(9, 4, 2, 9, {"caller": 7})]
 	watch.begin_round({"id": 50, "round": 2, "beats": second, "cogs": cogs, "toons": [7, 8]}, 7)
-	_same("missed and hurt", _kinds(watch.end_round()), "hurt,hit,damage,miss")
+	_same("missed and hurt", _kinds(watch.end_round()), "use,hurt,hit,damage,miss")
 	_same("hit now", watch.how({})["clean"], false)
 	var won: Array = watch.win(2100)
-	_same("won", won[0], {"kind": "win", "place": 2100, "round": 2, "used": [4, 5], "lost": 5, "cogs": 2, "depts": 2, "party": 2})
+	_same("won", won[0], {"kind": "win", "place": 2100, "round": 2, "used": [4, 5], "lost": 5, "cogs": 2, "depts": 2, "from": ["s", "m"], "party": 2})
 	watch.begin_round({"id": 51, "round": 1, "beats": [], "cogs": cogs, "toons": [7]}, 7)
 	_same("sad", _kinds(watch.went_sad()), "sad")
 	_same("sad is no win", _kinds(watch.win(2100)), "")

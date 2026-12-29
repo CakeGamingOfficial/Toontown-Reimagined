@@ -3,6 +3,7 @@ extends Control
 ## Make a Toon in the original room: boy or girl, body, color, clothes, name.
 ## The toon is the original head, torso, and legs. Done saves the slot.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 const _CHOOSER := preload("res://scenes/toons/pick_a_toon.gd")
 const _PARTS := preload("res://scenes/toons/make_a_toon_parts.gd")
@@ -202,9 +203,8 @@ func _process(delta: float) -> void:
 
 
 func _build_view() -> void:
-	var box := SubViewportContainer.new()
+	var box := _SharpView.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_viewport = SubViewport.new()

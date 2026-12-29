@@ -22,7 +22,7 @@ var _lost := 0
 var _hit := false
 var _sad := false
 var _most := 0
-var _depts := 0
+var _depts: Array[String] = []
 ## Tells one battle from the next, for a task that wants something once in each.
 var _token := ""
 var _party := 1
@@ -52,11 +52,10 @@ func begin_round(fight: Dictionary, me: int) -> Array[Dictionary]:
 		var cog: Dictionary = item
 		_cogs[int(cog.get("id", 0))] = cog
 		standing += 1
-	var kinds: Dictionary = {}
 	for cog: Dictionary in _cogs.values():
-		kinds[String(cog.get("dept", ""))] = true
+		if not _depts.has(String(cog.get("dept", ""))):
+			_depts.append(String(cog.get("dept", "")))
 	_most = maxi(maxi(_most, standing), _cogs.size())
-	_depts = maxi(_depts, kinds.size())
 	_party = maxi((fight.get("toons", []) as Array).size(), 1)
 	return left
 
@@ -97,7 +96,7 @@ func win(place: int) -> Array[Dictionary]:
 	if _fight != 0 and _round > 0 and not _sad:
 		told.append({
 			"kind": "win", "place": place, "round": _round, "used": _used.duplicate(), "lost": _lost,
-			"cogs": _most, "depts": _depts, "party": _party,
+			"cogs": _most, "depts": _depts.size(), "from": _depts.duplicate(), "party": _party,
 		})
 	_start_over()
 	return told
@@ -129,12 +128,12 @@ func _start_over() -> void:
 	_hit = false
 	_sad = false
 	_most = 0
-	_depts = 0
+	_depts.clear()
 
 
 func _read(beat: Dictionary) -> Array[Dictionary]:
 	match String(beat.get("kind", "")):
-		"cog":
+		"cog", "wreck":
 			return _read_attack(beat)
 		"gag":
 			return _read_gag(beat)
@@ -163,6 +162,7 @@ func _read_gag(beat: Dictionary) -> Array[Dictionary]:
 	var first := thrown and not _landed.has(toon)
 	if thrown:
 		if mine and not _threw.has(toon):
+			told.append({"kind": "use", "track": track, "mine": true})
 			if not _used.has(track):
 				_used.append(track)
 			if track == _last_used and hit:

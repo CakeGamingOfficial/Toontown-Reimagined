@@ -7,7 +7,7 @@ extends RefCounted
 ## The way a task's parts go together (its mode):
 ##   all     every part has to be finished, in any order
 ##   steps   one part at a time, in order
-##   either  finishing any one part is enough
+##   either  finishing any one part is enough. Parts with the same group belong together
 ##   cover   the first part is the whole count, and the others are what it has to include
 ##
 ## What a journal entry remembers about its parts (its "more"):
@@ -36,7 +36,7 @@ const KINDS: Array[String] = [
 	"visit", "building", "beans",
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
 	"office", "course", "field", "vp", "cfo", "cj", "ceo", "rescue", "cogpart",
-	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "gags",
+	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "gags", "use", "boss",
 ]
 ## Things that task_events.gd makes happen: jokes, treats, riddles, and Cogs who come only for
 ## this ToonTask.
@@ -103,7 +103,7 @@ static func progress(info: Dictionary, more: Dictionary) -> int:
 	var parts: Array = info["parts"]
 	if mode == EITHER:
 		for index in parts.size():
-			if part_done(info, more, index):
+			if part_done(info, more, index) and _group_done(info, more, int((parts[index] as Dictionary).get("group", 0))):
 				return 1
 		return 0
 	if mode == COVER:
@@ -115,6 +115,16 @@ static func progress(info: Dictionary, more: Dictionary) -> int:
 	for index in parts.size():
 		sum += count_of(more, index)
 	return sum
+
+
+## Whether every part of one of two choices is finished. Group 0 is a part on its own.
+static func _group_done(info: Dictionary, more: Dictionary, group: int) -> bool:
+	if group == 0:
+		return true
+	for index in (info["parts"] as Array).size():
+		if int(((info["parts"] as Array)[index] as Dictionary).get("group", 0)) == group and not part_done(info, more, index):
+			return false
+	return true
 
 
 static func fill(info: Dictionary, more: Dictionary) -> void:
@@ -332,6 +342,9 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 		return 1 if kind in _BATTLES and String(event.get("key", "")) == String(part.get("key", "-")) else 0
 	if kind != what:
 		return 0
+	# A Cog who came for this ToonTask is the only one it wants.
+	if bool(part.get("comes", false)) and String(event.get("key", "")) != String(part.get("key", "-")):
+		return 0
 	# One certain kind of fish, as [genus, species].
 	if part.has("fish") and (int(part["fish"][0]) != int(event.get("genus", -1)) or int(part["fish"][1]) != int(event.get("species", -1))):
 		return 0
@@ -352,6 +365,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 			if not building_ok(part, String(event.get("dept", ""))):
 				return 0
 			return 1 if int(event.get("floors", 1)) >= int(part.get("floors", 1)) else 0
+		"boss":
+			return 1 if String(event.get("boss", "")) == String(part.get("boss", "-")) else 0
 		"beans", "heal":
 			return int(event.get("amount", 0))
 		"damage":
@@ -365,8 +380,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 			if not part.has("then") and not part.has("damage") and not _names_cog(part) and not bool(event.get("first", true)):
 				return 0
 			return 1 if cog_ok(part, event) else 0
-		"aim", "combo":
-			return 1 if _gag_ok(part, event) else 0
+		"aim", "combo", "use":
+			return 1 if _gag_ok(part, event) and (not bool(part.get("newest", false)) or bool(event.get("newest", false))) else 0
 		"win":
 			return 1 if _win_ok(part, event) else 0
 	return 0
@@ -438,6 +453,10 @@ static func _win_ok(part: Dictionary, event: Dictionary) -> bool:
 	if part.has("rounds") and int(event.get("round", 99)) > int(part["rounds"]):
 		return false
 	if part.has("only") and not _used_only(part, event):
+		return false
+	if bool(part.get("single", false)) and (event.get("used", []) as Array).size() != 1:
+		return false
+	if part.has("with") and not (event.get("from", []) as Array).has(String(part["with"])):
 		return false
 	for track: Variant in part.get("uses", []):
 		if not (event.get("used", []) as Array).has(int(track)):

@@ -74,9 +74,9 @@ const PROTO_SHARE := {
 	"seaweed_street": 10,
 	"lighthouse_lane": 10,
 	"driftwood_drive": 10,
-	"oak_street": 10,
-	"elm_street": 10,
-	"maple_street": 10,
+	"oak_street": 20,
+	"elm_street": 20,
+	"maple_street": 20,
 	"baritone_boulevard": 15,
 	"alto_avenue": 15,
 	"tenor_terrace": 15,
@@ -1500,10 +1500,55 @@ func _count_building_suits() -> int:
 	return count
 
 
+## How much of a street's share comes only out of its most common department, so the Cogs that
+## are hard to find there stay as easy to find as they were. The rest comes out of all four.
+const PROTO_FROM_MOST := {"oak_street": 10, "elm_street": 10, "maple_street": 10}
+static var _shares: Dictionary = {}
+
+
+## Out of every hundred Cogs on a street, how many are Bossbots, Lawbots, Cashbots and Sellbots
+## once the Protobots have taken theirs.
+static func dept_shares(slug: String) -> Array[float]:
+	if _shares.has(slug):
+		return _shares[slug]
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(STREETS.get(slug, "")))) if STREETS.has(slug) else null
+	var tracks: Array = (parsed as Dictionary).get("tracks", []) if parsed is Dictionary else []
+	var found: Array[float] = after_protos(tracks, slug)
+	_shares[slug] = found
+	return found
+
+
+static func after_protos(tracks: Array, slug: String) -> Array[float]:
+	var found: Array[float] = []
+	var whole := 0.0
+	for part: Variant in tracks:
+		whole += float(part)
+	var extra := float(PROTO_FROM_MOST.get(slug, 0))
+	var even := float(PROTO_SHARE.get(slug, 0)) - extra
+	for part: Variant in tracks:
+		found.append(float(part) / maxf(whole, 1.0) * (100.0 - even))
+	if extra > 0.0 and not found.is_empty():
+		var most := found.find(found.max())
+		found[most] = maxf(found[most] - extra, 0.0)
+	return found
+
+
+## The chance that a Cog, or a Cog building, picked for this department turns out a Protobot one.
+static func proto_chance(slug: String, dept: String) -> float:
+	var even := float(PROTO_SHARE.get(slug, 0)) - float(PROTO_FROM_MOST.get(slug, 0))
+	var shares := dept_shares(slug)
+	var at := DEPTS.find(dept)
+	if at < 0 or at >= shares.size() or shares[at] < shares.max() or even >= 100.0:
+		return even
+	# What is left of it now, out of what the even part alone would leave.
+	var before := shares[at] + float(PROTO_FROM_MOST.get(slug, 0))
+	return 100.0 - (100.0 - even) * shares[at] / maxf(before, 0.001)
+
+
 ## Trades a freshly picked Cog for the Protobot of the same rank and level, as
 ## often as the street's share says.
 static func roll_proto(cog: Dictionary, slug: String, catalog: Array) -> Dictionary:
-	if cog.is_empty() or randi_range(0, 99) >= int(PROTO_SHARE.get(slug, 0)):
+	if cog.is_empty() or randf() * 100.0 >= proto_chance(slug, String(cog.get("dept", ""))):
 		return cog
 	for item in catalog:
 		if not (item is Dictionary):

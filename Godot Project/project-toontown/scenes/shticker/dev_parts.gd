@@ -5,6 +5,7 @@ extends RefCounted
 ## They draw themselves like the rest of toon_form.gd. The ones in a form get
 ## `fit_line` whenever the book changes size.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _FACES := preload("res://scenes/friends/friend_faces.gd")
@@ -410,7 +411,7 @@ class HeadShot extends Node:
 
 ## The toon being changed, standing on the page. Drag to turn them.
 class Mirror extends Control:
-	var _box := SubViewportContainer.new()
+	var _box := _SharpView.new()
 	var _view: SubViewport
 	var _camera: Camera3D
 	var _actor: ToonActor
@@ -429,7 +430,6 @@ class Mirror extends Control:
 		_view = made["view"]
 		_camera = made["camera"]
 		_view.msaa_3d = Viewport.MSAA_4X
-		_box.stretch = true
 		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_box.add_child(_view)
 		add_child(_box)

@@ -14,6 +14,9 @@ const _TITLES := {
 	"mulligan": ["Mulligan", Color(0.25, 0.7, 0.32)],
 	"upgrading": ["v2.0 Upgrade", Color(0.2, 0.55, 0.92)],
 	"overtime": ["Overtime!", Color(1.0, 0.42, 0.2)],
+	"dug": ["Dug In!", Color(0.72, 0.46, 0.22)],
+	"undug": ["Out in the Open!", Color(0.3, 0.68, 0.34)],
+	"wreck": ["Wrecking Ball!", Color(0.95, 0.6, 0.1)],
 }
 const _POP := 0.22
 

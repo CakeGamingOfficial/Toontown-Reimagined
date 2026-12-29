@@ -736,7 +736,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var turning := _looking or (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
 		if not turning or _over_gui():
 			return
-		_cam_heading = fposmod(_cam_heading - motion.relative.x * 0.4, 360.0)
+		_cam_heading = fposmod(_cam_heading - motion.screen_relative.x * 0.4, 360.0)
 		_show_camera()
 		get_viewport().set_input_as_handled()
 

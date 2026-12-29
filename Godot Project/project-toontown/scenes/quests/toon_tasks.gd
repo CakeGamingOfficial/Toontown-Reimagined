@@ -691,6 +691,10 @@ func note_events(events: Array[Dictionary], wait := false) -> void:
 	if is_instance_valid(_live) and _live != self:
 		_live.note_events(events, wait)
 		return
+	for event in events:
+		# The gags a Toon learned last. With no gag training at all, any gag will do.
+		if String(event.get("kind", "")) == "use":
+			event["newest"] = track_id < 0 or int(event.get("track", -1)) == track_id
 	_tell(events, wait)
 
 
@@ -1567,9 +1571,20 @@ func _slots_earned() -> int:
 	var slots := SLOT_START
 	for reward_id: int in _SLOT_REWARD:
 		var tier := int(_SLOT_TIER[reward_id])
+		# The new taskline opens them one at a time, so passing that tier says nothing here.
+		if reward_tier > tier and _line_walked(tier):
+			continue
 		if reward_tier > tier or (reward_tier == tier and reward_history.has(reward_id)):
 			slots = int(_SLOT_REWARD[reward_id])
 	return slots
+
+
+## Whether this Toon went through this part of the old rewards on the new taskline.
+func _line_walked(tier: int) -> bool:
+	var file := _LINE.file_for(tier, true)
+	if file.is_empty() or int(file["hood"]) == 2000:
+		return false
+	return (line.get("joined", []) as Array).any(func(hood: Variant) -> bool: return int(hood) == int(file["hood"]))
 
 
 func _settle_slots(stored: int) -> void:
@@ -1902,9 +1917,14 @@ func _card(entry: Dictionary) -> Dictionary:
 			break
 		for index: int in (info["parts"] as Array).size():
 			var zone := int((info["parts"][index] as Dictionary).get("zone", 0))
-			if posmod(zone, 1000) != 0 and _PARTS.is_open(info, card["more"], index):
+			if zone == 0 or not _PARTS.is_open(info, card["more"], index):
+				continue
+			if posmod(zone, 1000) != 0 or zone >= 10000:
 				card["zone"] = zone
-				break
+			else:
+				# It can be in another playground than the rest of the task.
+				card["hood"] = zone
+			break
 	# dest is the toon you visit or hand the task back to. The template npc
 	# stays 0 on a quest you return to whoever gave it.
 	if dest > 1000:
@@ -2464,12 +2484,12 @@ func apply_dict(record: Dictionary) -> void:
 		for reward_id in record.get("reward_history", []):
 			reward_history.append(int(reward_id))
 	_settle_tier()
-	_settle_slots(int(record.get("quest_carry", quest_carry)))
 	# So has one from before the Daily, Weekly and Just for Fun tasks.
 	if record.has("specials"):
 		_keep_specials(record["specials"])
 	if record.get("line") is Dictionary:
 		line = (record["line"] as Dictionary).duplicate(true)
+	_settle_slots(int(record.get("quest_carry", quest_carry)))
 	# An older district row has no teleport list. Leave the journal's copy alone.
 	if record.has("teleport"):
 		teleport.clear()
@@ -3364,6 +3384,20 @@ func _line_covers() -> bool:
 
 func _line_file() -> Dictionary:
 	return _LINE.file_for(reward_tier, bool(line.get("trying", false)))
+
+
+## Whether the taskline of the playground with this reward tier is there for this Toon.
+func knows_line(tier: int) -> bool:
+	return not _LINE.file_for(tier, bool(line.get("trying", false))).is_empty()
+
+
+## Whether this Toon has the ToonTask for a mini-boss, beaten already or not.
+func has_boss(id: String) -> bool:
+	for entry in _active:
+		for part: Dictionary in _info(int(entry["id"])).get("parts", []):
+			if String(part.get("boss", "")) == id:
+				return true
+	return false
 
 
 func _line_at(lane_id: String) -> int:

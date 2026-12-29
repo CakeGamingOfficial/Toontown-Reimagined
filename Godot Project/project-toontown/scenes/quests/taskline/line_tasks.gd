@@ -13,7 +13,7 @@ extends RefCounted
 ## A step:     pay (a reward id), two (offer two sorts), done_by (old tasks), and versions
 ##             or pool, the name of a list in the file's pools
 ## A version:  n (its own number), sort, and then the fields of a part, or parts and mode.
-##             street: a zone, "any", "two" or "each". dept_pick and cog_pick: one of these.
+##             street: a zone, "any", "two" or "each", or "trio" for one in each of three playgrounds. dept_pick and cog_pick: one of these.
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
 ##             then: the next part of the same task, given by whoever took this one.
 
@@ -29,6 +29,7 @@ const _LEAST_ODDS := 4.0
 const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/toontown_central.json",
 	"res://scenes/quests/taskline/donalds_dock.json",
+	"res://scenes/quests/taskline/daisy_gardens.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags"]
@@ -36,7 +37,8 @@ const _PART_KEYS: Array[String] = [
 	"kind", "goal", "zone", "dept", "cog", "level", "top", "npc", "item", "chance", "tracks", "damage",
 	"then_after", "mine", "breaks", "clean", "rounds", "finish", "only", "uses", "lose", "cogs", "depts",
 	"party", "different", "floors", "say", "word",
-	"called", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
+	"comes", "bare", "look", "friends", "single", "newest", "with", "group", "hq",
+	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
 ]
 
 static var _files: Array[Dictionary] = []
@@ -231,7 +233,7 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key in _PART_KEYS:
 		if from.has(key):
 			part[key] = from[key]
-	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "floors", "giver", "hot", "stops", "waves", "bring"]:
+	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq"]:
 		if part.has(key):
 			part[key] = int(part[key])
 	for key: String in ["tracks", "finish", "uses", "fish"]:
@@ -273,6 +275,11 @@ static func _all_picks(number: int) -> Array[Dictionary]:
 				places.append([streets[first], streets[second]])
 	elif street is String and String(street) == "each":
 		places.append(streets)
+	elif street is String and String(street) == "trio":
+		for first in _ODDS.streets(2000):
+			for second in _ODDS.streets(1000):
+				for third in streets:
+					places.append([first, second, third])
 	else:
 		places.append([int(street)] if int(street) != 0 else [])
 	var depts: Array = [""]

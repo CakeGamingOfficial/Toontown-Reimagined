@@ -1575,7 +1575,7 @@ func _task_act(sender: int, action: String, payload: Dictionary) -> void:
 	if action == "task_building":
 		var traffic := get_node_or_null("/root/StreetTraffic")
 		if traffic != null:
-			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), String(payload.get("depts", "")).left(5))
+			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), String(payload.get("depts", "")).left(5), int(payload.get("floors", 1)))
 		return
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	if fights == null:
@@ -1584,7 +1584,7 @@ func _task_act(sender: int, action: String, payload: Dictionary) -> void:
 		"task_fight":
 			fights.call("open_task", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), sender, payload)
 		"task_second":
-			fights.call("send_second", sender, int(payload.get("fight", 0)), bool(payload.get("mixed", false)))
+			fights.call("send_second", sender, int(payload.get("fight", 0)), bool(payload.get("mixed", false)), String(payload.get("want", "")).left(1))
 
 
 func _factory_act(sender: int, action: String, payload: Dictionary) -> void:

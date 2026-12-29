@@ -4673,6 +4673,28 @@ func _enter_building(near: Dictionary = {}) -> void:
 	ToonLoading.change_to(_PLACES.shop_scene())
 
 
+## Through the front door of a mini-boss's building, which is on this same street. go_in
+## asks for the visit, and the screen stays dark until it has started.
+func enter_place(near: Dictionary, go_in: Callable) -> void:
+	_locked = true
+	_TASK_EVENTS.keep_walking()
+	var building: Node3D = near["building"]
+	var door: Node3D = near["door"]
+	var drop: Dictionary = _BLDG.outside_drop(building, door)
+	_BLDG.open(self, door)
+	var frame: Dictionary = _BLDG.enter_frame(building, door)
+	await _line_up_at_frame(frame)
+	await _walk_into_door(_into_door(frame))
+	var there: bool = await go_in.call(_shop_floor(drop["point"]), float(drop["heading"]))
+	if not is_inside_tree():
+		return
+	_BLDG.close(self, door)
+	if not there:
+		visit_friend(_shop_floor(drop["point"]), float(drop["heading"]))
+	_locked = false
+	_lift_blackout()
+
+
 func _leave_building() -> void:
 	_locked = true
 	_TASK_EVENTS.keep_walking()
@@ -6294,7 +6316,7 @@ func _steer_camera(event: InputEvent) -> void:
 		var right := (motion.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
 		if not left and not right:
 			return
-		var drag := _KEYS.drag(motion.relative)
+		var drag := _KEYS.drag(motion.screen_relative)
 		var yaw := -drag.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
 		_tilt_camera(drag.y * 0.1)

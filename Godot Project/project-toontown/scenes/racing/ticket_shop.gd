@@ -4,6 +4,7 @@ extends Control
 ## the buy, return, confirm, and bought kart cards, and the accessory cards.
 ## Buying a kart you already own asks you to return it first.
 
+const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 signal finished
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
@@ -42,7 +43,7 @@ var _ticket_labels: Array[Label] = []
 var _captions: Array[Label] = []
 var _clock: TextureRect
 var _clock_num: Label
-var _holder: SubViewportContainer
+var _holder: _SharpView
 var _cream: ColorRect
 var _view: SubViewport
 var _world: Node3D
@@ -426,8 +427,7 @@ func _build_view() -> void:
 	_view.transparent_bg = true
 	_view.own_world_3d = true
 	_view.size = Vector2i(512, 360)
-	_holder = SubViewportContainer.new()
-	_holder.stretch = true
+	_holder = _SharpView.new()
 	_holder.mouse_filter = MOUSE_FILTER_IGNORE
 	_holder.visible = false
 	_holder.add_child(_view)
@@ -782,9 +782,6 @@ func _layout() -> void:
 	if _view_on:
 		_GUI.place(_cream, view, _view_box.x, _view_box.y, _view_box.z, _view_box.w)
 		_GUI.place(_holder, view, _view_box.x, _view_box.y, _view_box.z, _view_box.w)
-		var pixels := Vector2i(maxi(int(_holder.size.x), 8), maxi(int(_holder.size.y), 8))
-		if _view.size != pixels:
-			_view.size = pixels
 	_layout_clock(view)
 	if _pages.has(_page):
 		var clock := Rect2(_clock.position, _clock.size)
