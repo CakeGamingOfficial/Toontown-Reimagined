@@ -24,7 +24,7 @@ const _PLAIN_WORDS: Array[String] = [
 	"A", "An", "Each", "Win", "Battle", "Battles", "Using", "Only", "Turn", "Turns", "Fewer", "More", "Gag", "Gags", "Row", "Damage",
 	"Finish", "Off", "Defeat", "Without", "Getting", "Hit", "First", "Department", "Departments", "Catch", "Fish", "Land", "Earn",
 	"Jellybeans", "Ride", "Minutes", "One", "Two", "Three", "Losing", "Less", "Piece", "Pieces", "Page", "Pages", "Get", "Visit", "Do",
-	"Different", "Parts", "Password", "Against", "Twice", "Same", "Track", "Heal", "Other", "Call", "Use", "Repeat", "Times", "Bag", "Bags",
+	"Different", "Parts", "Password", "Against", "Twice", "Same", "Track", "Tracks", "Heal", "Other", "Call", "Use", "Repeat", "Times", "Bag", "Bags",
 	"Bottle", "Bottles", "Pair", "Half", "Halves", "Can", "Recover", "Item", "Trickier", "Rarer",
 	"Hear", "Pick", "Up", "Tell", "Right", "Punchline", "Follow", "Seconds", "Listen", "In", "Down", "Track", "Defend", "Walk",
 	"Lost", "Home", "Both", "Riddle", "Riddles", "Find", "Take", "Rolls", "Roll", "Cans", "Coins", "The", "Wave", "Waves", "Carry", "Ask", "About",
@@ -255,6 +255,8 @@ static func _cog_words(part: Dictionary, goal: int) -> String:
 	var said := _count(goal, thing)
 	if part.has("clean"):
 		return "Defeat %s Without Getting Hit" % said
+	if String(part.get("breaks", "")) == "hurt":
+		return "Defeat %s in a Row Without Getting Hit" % said
 	if part.has("rounds"):
 		return "Defeat %s on the First Turn" % said if int(part["rounds"]) == 1 else "Defeat %s in %d Turns or Fewer" % [said, int(part["rounds"])]
 	if part.has("finish"):
@@ -279,6 +281,8 @@ static func _win_words(part: Dictionary, goal: int) -> String:
 		said += " Using Only %s" % TRACKS[int(part["only"])]
 	if part.has("single"):
 		said += " with One Gag Track" + (" Each" if goal > 1 else "")
+	if part.has("variety"):
+		said += " Using %s Gag Tracks" % _SMALL[mini(int(part["variety"]), _SMALL.size() - 1)] + (" Each" if goal > 1 else "")
 	if part.has("uses"):
 		var names: PackedStringArray = []
 		for track: Variant in part["uses"]:
@@ -299,6 +303,19 @@ static func _win_words(part: Dictionary, goal: int) -> String:
 	if part.has("breaks") and goal > 1:
 		said += " in a Row"
 	return said
+
+
+## What Professor Pete says about each gag track, when he can't know ahead of time which two
+## he will be offering.
+const TRACK_TALK: Array[String] = [
+	"Toon-up makes your friends laugh, and that gives them their Laff back.",
+	"Trap leaves a surprise in front of a Cog. Lure the Cog, and it walks right into it.",
+	"Lure makes Cogs walk up to you, and then they cannot attack.",
+	"Sound is so loud that it hits every Cog at once.",
+	"Throw is all about pies. You know this one already!",
+	"Squirt is all about water. You know this one already!",
+	"Drop is for dropping heavy things on Cogs.",
+]
 
 
 static func _track_words(part: Dictionary) -> String:
@@ -451,7 +468,7 @@ static func worth(info: Dictionary) -> float:
 		if part.has("dept") or part.has("cog"):
 			each *= 1.2
 		each *= 1.0 + 0.2 * float(maxi(int(part.get("level", 1)) - 1, 0))
-		if part.has("clean") or part.has("only") or part.has("rounds") or part.has("lose") or part.has("cogs") or part.has("finish"):
+		if part.has("clean") or part.has("only") or part.has("rounds") or part.has("lose") or part.has("cogs") or part.has("finish") or part.has("variety") or String(part.get("breaks", "")) == "hurt":
 			each *= 1.4
 		var whole := each * float(part["goal"])
 		sum += whole

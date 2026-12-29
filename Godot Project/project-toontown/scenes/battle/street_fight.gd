@@ -16,6 +16,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -549,6 +550,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	var building := int(fight.get("building", 0)) != 0
 	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
 	_menu.denied = _MINI.denied(fight)
+	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
 	_menu.chooser = _hud
 	_menu.coming.clear()
 	for track: int in ToonLoadout.TRACK_COUNT:
@@ -1164,7 +1166,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS) and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1215,7 +1217,8 @@ func _log_beat(beat: Dictionary) -> void:
 	var words := String(beat.get("text", ""))
 	if words == "" or not _mine(_fight):
 		return
-	var ink := _LOG_COG if String(beat.get("kind", "")) in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] else _LOG_TOON
+	var kind := String(beat.get("kind", ""))
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1278,6 +1281,10 @@ func _apply_beat(beat: Dictionary) -> void:
 		return
 	if String(beat.get("kind", "")) == "ball_in":
 		_shown["w:%d" % int(beat.get("cog", 0))] = 1
+		return
+	if String(beat.get("kind", "")) == "double":
+		_shown["b:%d" % int(beat.get("cog", 0))] = 1
+	if String(beat.get("kind", "")) in ["double", "count_in", "off_beat"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1403,6 +1410,9 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and bool(beat.get("halved", false)):
 		text += "\nDug In"
 		color = _GROUND.DIRT
+	if hit and bool(beat.get("old_joke", false)):
+		text += "\nHeard It!"
+		color = _BEAT.PLUM.lightened(0.25)
 	var surge := String(beat.get("surge", ""))
 	if surge != "":
 		text += "\n" + surge
@@ -1869,6 +1879,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins_was", 0))
 			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug_was", 0))
 			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball_was", false)))
+			_shown["b:%d" % int(suit.get("id", 0))] = int(bool(suit.get("double_was", false)))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade_was", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
@@ -1877,6 +1888,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["s:%d" % int(suit.get("id", 0))] = int(suit.get("coins", 0))
 			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug", 0))
 			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball", false)))
+			_shown["b:%d" % int(suit.get("id", 0))] = int(bool(suit.get("double", false)))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
@@ -2032,6 +2044,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					planted = now.move_toward(stand, SUIT_SPEED * delta)
 					shuffling = true
 			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
+			_show_beat(fight, suit, cog as Node3D, stand)
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2115,17 +2128,35 @@ func _show_groundwork(fight: Dictionary, suit: Dictionary, cog: Node3D, stand: V
 	if ball != null:
 		ball.set_meta("side", side)
 		ball.set_meta("spot", stand)
-	if String(fight.get("state", "")) == "input" and not _movie_playing():
-		var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
-		if _saver_spoke != token:
-			_saver_spoke = token
-			var said := _GROUND.line(suit, int(fight.get("round", 1)))
-			if said != "":
-				cog.set_meta("chat_line", said)
-				cog.set_meta("chat_until", Time.get_ticks_msec() + 4500)
-				if _mine(fight):
-					ToonSpeech.cog(said)
+	_say_for_round(fight, cog, _GROUND.line(suit, int(fight.get("round", 1))))
 	return _GROUND.show_trench(cog, int(_shown.get("d:%d" % cog_id, 0)) if up else _GROUND.OUT, stand, delta)
+
+
+## The Metronome's arm and his speakers, and what he says about them.
+func _show_beat(fight: Dictionary, suit: Dictionary, cog: Node3D, stand: Vector3) -> void:
+	if cog == null or not _BEAT.is_keeper(suit):
+		return
+	var cog_id := int(suit.get("id", 0))
+	var up := int(_shown.get("c:%d" % cog_id, 0)) > 0
+	var ahead: Vector3 = _battle_basis(fight)["forward"]
+	_BEAT.show_tempo(cog, up and int(_shown.get("b:%d" % cog_id, 0)) > 0, stand, -ahead)
+	_say_for_round(fight, cog, _BEAT.line(suit, int(fight.get("round", 1))))
+
+
+## What a mini-boss says as a round starts, once.
+func _say_for_round(fight: Dictionary, cog: Node3D, said: String) -> void:
+	if String(fight.get("state", "")) != "input" or _movie_playing():
+		return
+	var token := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if _saver_spoke == token:
+		return
+	_saver_spoke = token
+	if said == "":
+		return
+	cog.set_meta("chat_line", said)
+	cog.set_meta("chat_until", Time.get_ticks_msec() + 4500)
+	if _mine(fight):
+		ToonSpeech.cog(said)
 
 
 ## The blueprint on the Cog he is upgrading, and The Mastermind choosing it.
@@ -2263,6 +2294,8 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["+%d COINS" % coins, _MINI.GOLD])
 			if int(_shown.get("d:%d" % cog_id, 0)) == _GROUND.DUG:
 				words.append(["DUG IN", _GROUND.DIRT])
+			if _BEAT.plays(suit) and not _movie_playing():
+				words.append(["LOUD NOTE!", _BEAT.RED])
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))

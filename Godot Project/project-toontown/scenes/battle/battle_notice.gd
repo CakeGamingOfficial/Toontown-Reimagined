@@ -17,6 +17,9 @@ const _TITLES := {
 	"dug": ["Dug In!", Color(0.72, 0.46, 0.22)],
 	"undug": ["Out in the Open!", Color(0.3, 0.68, 0.34)],
 	"wreck": ["Wrecking Ball!", Color(0.95, 0.6, 0.1)],
+	"jokes": ["Keeping the Beat", Color(0.62, 0.3, 0.72)],
+	"loud": ["Loud Note!", Color(0.95, 0.25, 0.2)],
+	"off_beat": ["Off the Beat!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 

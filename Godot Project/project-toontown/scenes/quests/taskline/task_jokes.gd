@@ -66,6 +66,14 @@ const _LOCAL: Dictionary = {
 		["Somebody left an oil can in the tulips.", "It was me. I was thirsty.", "Please do not tell the Factory."],
 		["The road to our front gate is too narrow.", "The boss wants it wider. Much wider.", "The shops are in the way."],
 	],
+	4000: [
+		["Is this thing on?", "Testing. One, two. Ha, ha, ha.", "The boss says my laugh needs work."],
+		["We need forty more giggles by Friday.", "I only have a snort and half a chuckle.", "Tenor Terrace never tells us what they are for."],
+		["Why did the chicken cross the road?", "I have been told that this is funny.", "Research and Development is looking into it."],
+		["He never misses a beat.", "Tick, tock, tick, tock, all day long.", "You can hear it at the far end of Tenor Terrace."],
+		["The new ones do not fall for the pie anymore.", "They watch the tapes all night.", "It is a school. Do not tell anybody it is a school."],
+		["Tell him the same joke twice and he just nods.", "He knows how it ends.", "A new one always gets him, though."],
+	],
 	11000: [
 		["We are out of room.", "Four Factories, and not one parking space.", "That is why we need Oak Street."],
 		["The plans were in the office yesterday.", "Now somebody has torn them up.", "Nobody tell the Night Guard."],

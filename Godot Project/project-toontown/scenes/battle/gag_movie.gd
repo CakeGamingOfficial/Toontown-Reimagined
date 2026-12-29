@@ -32,6 +32,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -260,6 +261,14 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _GROUND.BALL_IN_SECONDS
 	if kind == "wreck":
 		return _GROUND.WRECK_SECONDS + (5.6 if died else 0.0)
+	if kind == "double":
+		return _BEAT.DOUBLE_SECONDS
+	if kind == "count_in":
+		return _BEAT.COUNT_SECONDS
+	if kind == "loud":
+		return _BEAT.LOUD_SECONDS + (5.6 if died else 0.0)
+	if kind == "off_beat":
+		return _BEAT.OFF_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "lured":
@@ -1629,6 +1638,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _ball_in(lead, _first_cog(marks), still, contact)
 	elif kind == "wreck":
 		await _wreck(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "double":
+		await _double_time(lead, _first_cog(marks), still, contact)
+	elif kind == "count_in":
+		await _count_in(lead, _first_cog(marks), still, contact)
+	elif kind == "loud":
+		await _loud_note(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "off_beat":
+		await _off_beat(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -1911,6 +1928,93 @@ func _wreck(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, 
 			toon.end_action("slip-backward")
 	if is_instance_valid(ball):
 		ball.remove_meta("swinging")
+
+
+## The Metronome speeds up, and his speakers come up out of the floor.
+func _double_time(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.DOUBLE_SECONDS)
+	contact.call()
+	await _run(_BEAT.DOUBLE_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "song-and-dance", elapsed)
+		_once("double-up", elapsed, 0.35, "AA_drop_trigger_box.ogg")
+		for index: int in 10:
+			var when := 1.1 + index * maxf(0.42 - index * 0.025, 0.2)
+			_once("double-tick-%d" % index, elapsed, when, "res://assets/audio/sfx/tick_counter.ogg")
+	)
+
+
+## He counts in the note that comes next round, with a stick on every beat.
+func _count_in(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.COUNT_SECONDS)
+	contact.call()
+	await _run(_BEAT.COUNT_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "finger-wag", elapsed)
+		for index: int in 4:
+			var when := 0.7 + index * 0.6
+			_once("count-%d" % index, elapsed, when, "res://assets/audio/sfx/tick_counter.ogg")
+			if index == 3:
+				_once("count-drums", elapsed, when, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+		if _live(cog):
+			_BEAT.thump(cog, exp(-fposmod(elapsed - 0.7, 0.6) * 9.0) if elapsed > 0.7 and elapsed < 3.1 else 0.0)
+	)
+
+
+## The loud note goes out over the Toons from him and his speakers.
+func _loud_note(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 2.4)
+	var toons: Array[ToonActor] = []
+	var target := Vector3.ZERO
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null:
+			toons.append(toon)
+			target += toon.global_position
+			toon.set_meta("note_hits", bool(row.get("hit", false)) and not bool(row.get("died", false)))
+	if not _live(cog) or toons.is_empty():
+		contact.call()
+		return
+	target = target / float(toons.size()) + Vector3.UP * 2.4
+	var wave := _BEAT.make_wave(self, cog.global_position + Vector3.UP * 5.6, target)
+	_spawned.append(wave)
+	var gate := {}
+	await _run(_BEAT.LOUD_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "magic1", elapsed)
+		_once("loud-note", elapsed, _BEAT.HIT_AT - 0.6, "SZ_DD_foghorn.ogg")
+		_once("loud-cymbal", elapsed, _BEAT.HIT_AT - 0.6, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+		if is_instance_valid(wave):
+			_BEAT.move_wave(wave, elapsed - (_BEAT.HIT_AT - 0.75))
+		if _live(cog):
+			var loud := clampf((elapsed - _BEAT.HIT_AT + 0.7) * 6.0, 0.0, 1.0) * clampf((_BEAT.HIT_AT + 1.2 - elapsed) * 2.0, 0.0, 1.0)
+			_BEAT.thump(cog, loud * (0.6 + 0.4 * sin(elapsed * 46.0)))
+		if elapsed < _BEAT.HIT_AT:
+			return
+		for toon: ToonActor in toons:
+			if is_instance_valid(toon) and bool(toon.get_meta("note_hits", false)):
+				toon.pose_action("cringe", elapsed - _BEAT.HIT_AT)
+		if _latch(gate, "hit"):
+			contact.call()
+	)
+	for toon: ToonActor in toons:
+		if is_instance_valid(toon) and bool(toon.get_meta("note_hits", false)):
+			toon.end_action("cringe")
+	if _live(cog):
+		_BEAT.thump(cog, 0.0)
+
+
+## The Toons threw him off. His arm goes wild and he trips over his own feet.
+func _off_beat(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _BEAT.OFF_SECONDS)
+	contact.call()
+	var arm := _BEAT.arm_of(cog) if _live(cog) else null
+	if arm != null:
+		arm.set("wild", true)
+	await _run(_BEAT.OFF_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "slip-forward", elapsed)
+		_once("off-horn", elapsed, 0.2, "res://assets/audio/sfx/MG_neg_buzzer.ogg")
+		_once("off-crash", elapsed, 1.0, "res://assets/audio/sfx/SZ_MM_cymbal.ogg")
+	)
+	if is_instance_valid(arm):
+		arm.set("wild", false)
 
 
 ## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
@@ -5690,6 +5794,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		return
 	if kind == "wreck":
 		var shot := "cog_row" if (lead.get("victims", []) as Array).is_empty() else "ball_toons"
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, shot, "battle")
+		return
+	if kind in _BEAT.KINDS:
+		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")
 		_assign_shot(true, shot, "battle")
 		_assign_shot(false, shot, "battle")
 		return

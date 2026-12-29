@@ -456,6 +456,8 @@ static func _win_ok(part: Dictionary, event: Dictionary) -> bool:
 		return false
 	if bool(part.get("single", false)) and (event.get("used", []) as Array).size() != 1:
 		return false
+	if (event.get("used", []) as Array).size() < int(part.get("variety", 0)):
+		return false
 	if part.has("with") and not (event.get("from", []) as Array).has(String(part["with"])):
 		return false
 	for track: Variant in part.get("uses", []):

@@ -105,6 +105,9 @@ const _PROP_BONUS := Color(1.0, 0.6, 0.0, 1.0)
 ## The track the Office Clerk stamped. Nobody can use it this round.
 var denied := -1
 var _denied_marks: Array[TextureRect] = []
+## The track the Metronome remembers from this Toon. It does half damage to him.
+var heard := -1
+const _HEARD_TINT := Color(0.78, 0.62, 0.95, 1.0)
 const _DENIED := preload("res://assets/cogs/props/denied_stamp.png")
 const _DENIED_TINT := Color(0.5, 0.42, 0.42, 1.0)
 var _menu: TextureRect
@@ -887,6 +890,8 @@ func _paint_slot(track: int, level: int) -> void:
 		slot.modulate = _PROP_BONUS
 	else:
 		slot.modulate = _PRESSABLE
+	if track == heard and not blocked:
+		slot.modulate = _HEARD_TINT
 	if track == denied:
 		slot.modulate = _DENIED_TINT
 	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
@@ -943,6 +948,8 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
 		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
+	if track == heard and track != denied:
+		_detail_data.text += "\nThe Metronome remembers this track.\nHalf damage to him!"
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)

@@ -53,6 +53,10 @@ const _DRESSING: Array[String] = ["MultiDepartmentFinish", "MultiDepartmentBattl
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _WIN := preload("res://scenes/buildings/boss_win.gd")
+const _STUDIO_WIN := preload("res://scenes/buildings/studio_win.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+## How much faster the music goes while the Metronome is in double time.
+const _DOUBLE_TIME := 1.1
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 ## The building of a taskline mini-boss is a visit with a waiting room and one fight.
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
@@ -605,6 +609,9 @@ func _show(run: Dictionary, delta: float) -> void:
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
 			_play_theme(run, String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
+			var keeper := _BEAT.keeper(fight)
+			if _music != null and bool(keeper.get("double", false)) and (fight_state != "movie" or bool(keeper.get("double_was", false))):
+				_music.pitch_scale = _DOUBLE_TIME
 		else:
 			_play_theme(run, _FLOOR_MUSIC, _BATTLE_VOL)
 	elif state == "resting" or state == "floorboard":
@@ -778,6 +785,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 			_win_props.append(prop)
 	if String(run["place"]) == _PLACES.GROUNDBREAKER:
 		_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.METRONOME:
+		_STUDIO_WIN.pose(_room, _win_props, camera, age, delta)
 		return
 	var grown := clampf((age - 0.6) / 0.7, 0.0, 1.0)
 	var bounce := 1.0 + sin(grown * PI) * 0.35 if grown > 0.0 else 0.0
@@ -2471,6 +2481,7 @@ func _play_music(path: String, volume: float) -> void:
 		add_child(_music)
 	_music.stream = stream
 	_music.volume_db = linear_to_db(volume)
+	_music.pitch_scale = 1.0
 	_music.play()
 
 

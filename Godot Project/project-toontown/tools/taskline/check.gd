@@ -7,10 +7,12 @@ extends SceneTree
 ## old N     N Toons from every point of the old taskline join the new one
 ## dock N    the same, for Toons who were already at Donald's Dock
 ## garden N  the same, for Toons who were already in Daisy Gardens
+## melody N  the same, for Toons who were already in Minnie's Melodyland
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
-const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400]}
-const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start"}
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500]}
+const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start"}
+const _SLOTS: Dictionary = {5000: 5, 4000: 6}
 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
@@ -50,9 +52,12 @@ func _initialize() -> void:
 		"garden":
 			for index in many:
 				_play_old_garden(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		"melody":
+			for index in many:
+				_play_old_melody(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -164,7 +169,7 @@ func _look_end(tasks: ToonTasks, who: String, laff: int, hood: int) -> void:
 	if laff < int(end[1]):
 		_fail("%s ends with %d Laff" % [who, laff])
 	var pockets := ToonLoadout.for_slot(0)
-	if tasks.quest_carry < (5 if hood == 5000 else 4) or pockets.max_carry < int(end[2]) or not tasks.training_done() or not tasks.has_teleport(hood):
+	if tasks.quest_carry < int(_SLOTS.get(hood, 4)) or pockets.max_carry < int(end[2]) or not tasks.training_done() or not tasks.has_teleport(hood):
 		_fail("%s misses a prize: %d slots, %d gags, trained %s, teleport %s" % [who, tasks.quest_carry, pockets.max_carry, tasks.training_done(), tasks.teleport])
 	if int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", 0)["limit"]) < int(end[3]):
 		_fail("%s has a small jar" % who)
@@ -241,6 +246,21 @@ func _same_form(tasks: ToonTasks) -> String:
 	return JSON.stringify(JSON.parse_string(JSON.stringify(tasks.snapshot())))
 
 
+## Both of the gags on offer have to be new, and the newest one is the one from before.
+func _choose(tasks: ToonTasks, quest_id: int) -> void:
+	var pair := tasks.choice_tracks(quest_id)
+	var owned := tasks._owned_tracks()
+	var newest := tasks._newest_track()
+	if pair.size() != 2 or pair[0] == pair[1] or owned.has(int(pair[0])) or owned.has(int(pair[1])):
+		_fail("offered %s to a Toon with %s" % [pair, owned])
+	var card := tasks._card(tasks._entry(quest_id))
+	if bool(card.get("by_toon", false)) and (str(card["tracks"]) != str(pair) or tasks._pages(quest_id, "choice").size() < 4):
+		_fail("the choice shows the wrong gags: %s %s" % [card["caption"], tasks._pages(quest_id, "choice")])
+	tasks.choose_track(quest_id, int(pair[randi() % 2]))
+	if owned.has(newest) and tasks._newest_track() != newest:
+		_fail("the newest gag changed from %d to %d before the training" % [newest, tasks._newest_track()])
+
+
 func _finish(tasks: ToonTasks, quest_id: int) -> int:
 	var laff := 0
 	var guard := 0
@@ -248,7 +268,7 @@ func _finish(tasks: ToonTasks, quest_id: int) -> int:
 		guard += 1
 		var info: Dictionary = tasks._info(quest_id)
 		if String(info["kind"]) == "track":
-			tasks.choose_track(quest_id, int((info.get("tracks", [0, 3]) as Array)[randi() % 2]))
+			_choose(tasks, quest_id)
 			return laff
 		if String(info["kind"]) == "gag":
 			var pouch := ToonLoadout.for_slot(0)
@@ -280,8 +300,10 @@ func _finish(tasks: ToonTasks, quest_id: int) -> int:
 
 
 ## What playground_toon.gd does with a prize.
-func _give(card: Dictionary, _tasks: ToonTasks) -> void:
+func _give(card: Dictionary, tasks: ToonTasks) -> void:
 	var pockets := ToonLoadout.for_slot(0)
+	if tasks.training_done() and tasks.track_id >= 0:
+		pockets.set_gag(tasks.track_id, 0, 0, true)
 	pockets.max_carry = maxi(pockets.max_carry, int(card.get("carry", 0)))
 	pockets.save()
 	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
@@ -373,11 +395,11 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		"phone":
 			tasks.note_phone()
 		"win":
-			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))]), "lost": 0, "cogs": 2, "depts": 2, "from": ["s", "p"], "party": 1}])
+			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))] if not part.has("variety") else range(4, 4 + int(part["variety"]))), "lost": 0, "cogs": 2, "depts": 2, "from": ["s", "p"], "party": 1}])
 		"use":
 			# Practice with an old gag is worth nothing.
-			var newest := maxi(tasks.track_id, 0)
-			tasks.note_events([{"kind": "use", "place": place, "track": 4 if tasks.track_id != 4 else 5, "mine": true}, {"kind": "use", "place": place, "track": newest, "mine": true}])
+			var newest := maxi(tasks._newest_track(), 0)
+			tasks.note_events([{"kind": "use", "place": place, "track": 4 if newest != 4 else 5, "mine": true}, {"kind": "use", "place": place, "track": newest, "mine": true}])
 		_:
 			tasks.note_events([{"kind": kind, "place": place, "mine": true, "damage": 6, "amount": 6, "track": 4, "fight": str(turn)}])
 
@@ -399,7 +421,7 @@ func _each(part: int, parts: int) -> void:
 			if hood != 2000:
 				tasks.visited.append(hood)
 			tasks._done = [101, 110] as Array[int]
-			tasks.quest_carry = 4 if hood != 2000 else 2
+			tasks.quest_carry = int(_SLOTS.get(hood, 4)) if hood != 2000 else 2
 			tasks.reward_tier = int(_ENDS[hood][0]) - (1 if hood == 5000 else 3)
 			tasks.save()
 			tasks.line_try(true)
@@ -538,6 +560,54 @@ func _play_old_garden(index: int) -> void:
 	print(said)
 	laff = _play(tasks, laff, 5000)
 	_look_end(ToonTasks.for_slot(0), said, laff, 5000)
+	print("  ends with %d Laff" % laff)
+
+
+func _play_old_melody(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 4000
+	tasks.visited = [2000, 1000, 5000, 4000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400, 401] as Array[int]
+	tasks.reward_tier = 8
+	tasks.track_id = 2 if index % 2 == 0 else 6
+	tasks.track_progress = 65535
+	# The old tasks opened the sixth slot at the end of Daisy Gardens.
+	tasks.quest_carry = 6
+	tasks.teleport = [2000, 1000, 5000] as Array[int]
+	tasks.save()
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = 35
+	for track: int in [0 if index % 4 < 2 else 3, tasks.track_id]:
+		pockets.set_gag(track, 0, 0, true)
+	pockets.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 400, 0)
+	var laff := 40
+	var steps := index % 24
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty() or tasks.reward_tier >= 11:
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	var left: Array[Dictionary] = tasks.offers()
+	if index % 3 == 0 and not left.is_empty():
+		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
+	var before := tasks.snapshot()
+	var had := laff
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["teleport", "track_id", "track_progress", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Melodyland Toon after %d tasks, %d Laff, tier %d, credit %s, at %s" % [steps, had, int(before["reward_tier"]), tasks.line.get("laff"), tasks.line.get("at", {})]
+	print(said)
+	if int(before["reward_tier"]) >= 11:
+		_went += 1
+		return
+	laff = _play(tasks, laff, 4000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 4000)
 	print("  ends with %d Laff" % laff)
 
 

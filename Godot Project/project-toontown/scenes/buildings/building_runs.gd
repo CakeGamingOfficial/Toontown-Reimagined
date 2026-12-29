@@ -673,6 +673,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 				row[key] = String(boss[key])
 			row["titled"] = true
 			row["boss"] = true
+			var more: Vector2i = boss.get("more_hp", Vector2i.ZERO)
+			row["more_hp"] = more.x + more.y * (party - 1)
 		if first:
 			active.append(row)
 			continue

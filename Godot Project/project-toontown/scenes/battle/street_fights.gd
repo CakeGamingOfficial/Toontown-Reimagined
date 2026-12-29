@@ -11,6 +11,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -1119,6 +1120,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["coins_was"] = int(body.get("coins", 0))
 		body["dug_was"] = int(body.get("dug", 0))
 		body["ball_was"] = bool(body.get("ball", false))
+		body["double_was"] = bool(body.get("double", false))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
@@ -1189,6 +1191,9 @@ func _resolve(fight: Dictionary) -> void:
 		if _GROUND.sits_out(fighter):
 			if _GROUND.ball_swings(fighter):
 				_wreck(fight, fighter, beats)
+			continue
+		if _BEAT.plays(fighter):
+			_loud_note(fight, fighter, beats)
 			continue
 		_suit_attack(fight, fighter, beats)
 	_MINI.end_round(fight, beats, _bags(fight))
@@ -1532,7 +1537,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var suit: Dictionary = cog
 		var cog_name := String(suit.get("name", "cog"))
 		if track == 1:
-			suit["trap"] = {"damage": damage, "gag": gag, "by": who, "owner": int(toon.get("id", 0)), "level": level, "credit": ToonLoadout.earns_experience(level, int(fight.get("credit_level", 0))), "fresh": true}
+			suit["trap"] = {"damage": _BEAT.cut(suit, damage, track, int(toon.get("id", 0))), "gag": gag, "by": who, "owner": int(toon.get("id", 0)), "level": level, "credit": ToonLoadout.earns_experience(level, int(fight.get("credit_level", 0))), "fresh": true}
 			beats.append(_beat("%s set a %s on the %s." % [who, gag, cog_name], track, level, toon, suit, true, 0))
 			landed = true
 			continue
@@ -1552,8 +1557,10 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		# Throw and squirt add half the hit again when the cog is lured.
 		dealt += knockback_bonus(track, damage, woke)
 		var full_hit := dealt
-		dealt = _GROUND.cut(suit, dealt, track)
-		var counted := _GROUND.cut(suit, damage, track)
+		var toon_id := int(toon.get("id", 0))
+		var old_joke := _BEAT.is_old(suit, track, toon_id)
+		dealt = _BEAT.cut(suit, _GROUND.cut(suit, dealt, track), track, toon_id)
+		var counted := _BEAT.cut(suit, _GROUND.cut(suit, damage, track), track, toon_id)
 		var before_hp := int(suit.get("hp", 0))
 		_hurt_cog(suit, dealt, track)
 		var washed := _GROUND.wash(suit, track)
@@ -1569,6 +1576,8 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 			line += " The %s is defeated." % cog_name
 		var beat := _beat(line, track, level, toon, suit, true, dealt)
 		_note_ground(beat, washed, dealt < full_hit)
+		if old_joke:
+			beat["old_joke"] = true
 		if woke:
 			beat["lured"] = true
 		if revived:
@@ -2129,6 +2138,35 @@ func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var damage := _GROUND.ball_damage(victims.size())
 	if bool(suit.get("shrunk", false)):
 		damage = ceili(float(damage) * 0.5)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The wrecking ball hit every Toon for %d damage!" % damage if lands else "The wrecking ball missed the Toons."
+	beat["banner"] = "The wrecking ball!" if lands else "It missed!"
+	beat["said"] = _SCENES.any_line(suit, "swings")
+	beats.append(beat)
+
+
+## The Metronome's loud note. It hits every Toon, unless they threw him off the beat.
+func _loud_note(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var beat := _BEAT.play(suit)
+	if String(beat["kind"]) != "loud":
+		beats.append(beat)
+		return
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	var damage := _BEAT.note_damage(victims.size())
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The loud note hit every Toon for %d damage!" % damage if lands else "The loud note missed the Toons."
+	beat["banner"] = "Everyone's ears are ringing!" if lands else "It missed!"
+	beats.append(beat)
+
+
+## One hit of the same size on every one of these Toons.
+func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
 	var rows: Array = []
 	for victim: Dictionary in victims:
@@ -2142,10 +2180,6 @@ func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beat["damage"] = damage if lands else 0
 	beat["victims"] = rows
 	beat["toon"] = int((rows[0] as Dictionary)["id"])
-	beat["text"] = "The wrecking ball hit every Toon for %d damage!" % damage if lands else "The wrecking ball missed the Toons."
-	beat["banner"] = "The wrecking ball!" if lands else "It missed!"
-	beat["said"] = _SCENES.any_line(suit, "swings")
-	beats.append(beat)
 
 
 func _finish_movie(fight: Dictionary) -> void:
@@ -2797,7 +2831,7 @@ func _avatar(toon: Dictionary) -> int:
 
 func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	var level := int(cog.get("level", 1))
-	var hp := Cog.hp_for_level(level)
+	var hp := Cog.hp_for_level(level) + int(cog.get("more_hp", 0))
 	var laser := bool(cog.get("laser", false)) and int(cog.get("version", 0)) >= 3
 	if laser:
 		hp = _laser_hp(hp)

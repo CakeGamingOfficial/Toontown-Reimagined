@@ -6,6 +6,7 @@ extends Control
 
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _LURE := preload("res://assets/gui/tutorial/gags/inventory_small_magnet.png")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
@@ -54,6 +55,14 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		found.append(_effect("dug", "Dug In", "Gags do half damage to him. Squirt does all of its damage, washes him out and makes him miss his turn. Lure gets him out too.\nLasts until he is out.", _GROUND.DIRT, 0, null))
 	if bool(suit.get("ball", false)):
 		found.append(_effect("wreck", "Wrecking Ball", "It swings at every Toon while he is dug in. Wash him out with Squirt and it hits him instead.\nLasts for the rest of the fight.", _GROUND.IRON, 0, null))
+	if _BEAT.is_keeper(suit):
+		var track := _BEAT.heard(suit, ToonNet.peer_id())
+		var last := "" if track < 0 else "\nFrom you he remembers %s." % ToonLoadout.TRACK_NAMES[track]
+		found.append(_effect("jokes", "Keeps the Beat", "He remembers the last gag track each Toon used. The same track two rounds in a row does half damage to him.%s" % last, _BEAT.PLUM, 0, null))
+	if bool(suit.get("double", false)):
+		var until := maxi(int(suit.get("count", 1)), 1)
+		var when := "This round! Do %d damage together and he misses the beat." % int(suit.get("need", 1)) if until == 1 else "In %s." % _count(until, "turn")
+		found.append(_effect("loud", "Double Time", "Every third round he plays a loud note that hits every Toon. Enough damage in that round stops it, and so does Lure.\n%s" % when, _BEAT.RED, until, null))
 	if bool(suit.get("mulligan", false)):
 		found.append(_effect("mulligan", "Mulligan", "He brings back the first Cog you defeat with half its health. He can't do it while he is lured or frozen.\nLasts until he uses it, and it works once.", _MINI.GRASS, 0, null))
 	return found
@@ -174,6 +183,30 @@ func _picture(kind: String, at: Vector2, grow: float) -> void:
 			draw_circle(Vector2(0.0, 3.0), 7.4, Color(0.36, 0.38, 0.42), true, -1.0, true)
 			draw_line(Vector2(-7.4, 3.0), Vector2(7.4, 3.0), _SUNNY, 3.0, true)
 			draw_circle(Vector2(-2.8, -0.6), 1.6, Color.WHITE, true, -1.0, true)
+		"jokes":
+			# A little metronome.
+			var case := PackedVector2Array([Vector2(-8, 10), Vector2(-3.5, -9), Vector2(3.5, -9), Vector2(8, 10)])
+			draw_colored_polygon(case, _SUNNY)
+			case.append(case[0])
+			draw_polyline(case, _INK, 2.4, true)
+			draw_line(Vector2(0.0, 6.0), Vector2(6.5, -10.0), _INK, 2.4, true)
+			draw_circle(Vector2(4.0, -4.0), 3.0, _INK, true, -1.0, true)
+			draw_circle(Vector2(4.0, -4.0), 1.6, _BEAT.RED, true, -1.0, true)
+		"loud", "off_beat":
+			# A speaker, with the sound coming out or crossed out.
+			var horn := PackedVector2Array([Vector2(-10, -4), Vector2(-5, -4), Vector2(1, -9), Vector2(1, 9), Vector2(-5, 4), Vector2(-10, 4)])
+			draw_colored_polygon(horn, _SUNNY)
+			horn.append(horn[0])
+			draw_polyline(horn, _INK, 2.2, true)
+			if kind == "loud":
+				for reach: float in [5.0, 9.0]:
+					draw_arc(Vector2(1.5, 0.0), reach, -0.9, 0.9, 12, _INK, 4.6, true)
+					draw_arc(Vector2(1.5, 0.0), reach, -0.85, 0.85, 12, Color.WHITE, 2.2, true)
+			else:
+				for thick: float in [4.8, 2.4]:
+					var ink := _INK if thick > 3.0 else Color.WHITE
+					draw_line(Vector2(4.0, -4.0), Vector2(11.0, 4.0), ink, thick, true)
+					draw_line(Vector2(11.0, -4.0), Vector2(4.0, 4.0), ink, thick, true)
 		"mulligan":
 			draw_circle(Vector2.ZERO, 10.5, _INK, true, -1.0, true)
 			draw_circle(Vector2.ZERO, 8.8, Color(0.82, 0.86, 0.9), true, -1.0, true)
