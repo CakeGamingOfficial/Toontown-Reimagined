@@ -104,5 +104,4 @@ func _write() -> void:
 	_race_name.text = _RULES.RACE_NAMES[_type]
 	_deposit.text = "Deposit:\n%d" % _RULES.entry_fee(_track, _type)
 	var time := _RULES.qualifying(_track)
-	var whole := int(time)
-	_qualify.text = "Qualify:\n%02d:%02d:%02d" % [whole / 60, whole % 60, int((time - float(whole)) * 100.0)]
+	_qualify.text = "Qualify:\n%s" % _RULES.clock(time)

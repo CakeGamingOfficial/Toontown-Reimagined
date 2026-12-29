@@ -12,12 +12,12 @@ const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
+const _HUD := preload("res://scenes/racing/race_hud.gd")
 const _RESULTS := preload("res://scenes/racing/race_results.gd")
 const _WINDSHIELD := preload("res://scenes/racing/pie_windshield.gd")
 const _SCENERY := preload("res://scenes/racing/race_scenery.gd")
 const _MOTION := preload("res://scenes/racing/kart_motion.gd")
 const _GAGS := preload("res://scenes/battle/gag_paint.gd")
-const _HUD := preload("res://scenes/racing/race_hud.gd")
 const _PROPS := "res://assets/racing/track_props.json"
 const _CURVES := "res://assets/racing/tracks/curves.json"
 ## Every track and wall polygon, sorted by what it is made of.
@@ -38,33 +38,23 @@ const _BLOTS: Array[Color] = [
 ]
 const _SCENE := "res://scenes/racing/kart_race.tscn"
 const _SPEEDWAY := "res://scenes/playgrounds/goofy_speedway.tscn"
-const _MAX_SPEED := 600.0
-const _ENGINE := 50.0
-const _BRAKE := 110.0
-const _REVERSE := 28.0
-## Rolling up or down a hill.
-const _GRAVITY := 32.0
-## The original lifter's gravity, 32.174 * 3, for a kart that has left the road.
-const _FALL := 96.5
+const _HANDLING := preload("res://scenes/racing/kart_handling.gd")
 ## A kart that is driving but going nowhere for this long is put back on the road.
 const _STUCK_TIME := 3.0
 ## hitBanana turns the kart around twice in a second. It keeps its heading.
 const _SPIN_TIME := 1.0
-## surfaceModifiers' wind resistance. Tall grass holds a kart back and ice hardly does.
-const _DRAG: Dictionary[String, float] = {"asphalt": 0.2, "gravel": 0.2, "dirt": 0.3, "grass": 0.4, "ice": 0.01}
-## iceAccelFactor. The wheels slip on ice, and the kart slides on instead of turning.
-const _ICE_ENGINE := 0.4
-const _ICE_GRIP := 0.3
 ## The road is solid on this layer too, so looking down finds only the road.
 const _ROAD_LAYER := 1 << 19
 const _VIEW := 52.0
 const _TURBO_VIEW := 74.0
+const _ARM := 33.0
+const _ARM_TURBO := 25.0
+const _ARM_SWING := 7.0
+const _ARM_RISE := 9.0
 ## getCountdownColor, from Go! up to three.
 const _COUNT_COLORS: Array[Color] = [Color(0.2, 0.75, 0.2), Color(0.98, 0.76, 0.0), Color(1.0, 0.5, 0.0), Color(0.95, 0.15, 0.1)]
 ## How close to the line two racers must be for a photo finish, by kind of track.
 const _PHOTO: Array[Vector2] = [Vector2(0.01, 0.015), Vector2(0.003, 0.004), Vector2(0.002, 0.003)]
-const _YAW_SLOW := 140.0
-const _YAW_FAST := 100.0
 const _RACE_BUS := "RaceTempo"
 
 static var track_id := 0
@@ -79,12 +69,11 @@ static var leg := 0
 var _points: PackedVector3Array = PackedVector3Array()
 var _kart: CharacterBody3D
 var _camera: Camera3D
-var _speed := 0.0
-var _slide := 0.0
-## How fast the road itself has been rising under the kart.
-var _climb := 0.0
-var _steer := 0.0
-var _yaw := 0.0
+var _view_yaw := 0.0
+var _view_height := 0.0
+var _view_back := _ARM
+var _view_climb := 0.0
+var _handling := _HANDLING.new()
 var _turbo := 0.0
 var _spin := 0.0
 var _windshield: _WINDSHIELD
@@ -215,7 +204,7 @@ func _physics_process(delta: float) -> void:
 		_end(false, "You took too long to finish the race.  Your tickets have not been refunded.  Keep trying!")
 		return
 	_drive(delta)
-	_motion.tick(delta, _speed if _spin <= 0.0 else 0.0, _steer, _gap < 2.5, _slope, _gap, _surface)
+	_motion.tick(delta, _handling.speed if _spin <= 0.0 else 0.0, _handling.steer, _gap < 2.5, _slope, _gap, _surface)
 	_watch_lap()
 	_send_pose(delta)
 	_paint_hud()
@@ -226,118 +215,35 @@ func _physics_process(delta: float) -> void:
 func _drive(delta: float) -> void:
 	if _spin > 0.0:
 		_spin = maxf(_spin - delta, 0.0)
-		_speed = 0.0
-		_slide = 0.0
 		_motion.spun = _spun(_spin)
-		_kart.velocity = Vector3.ZERO
-		_kart.move_and_slide()
-		_aim_camera(delta)
+		_hold_still(delta)
 		return
 	if _flat >= 0.0:
 		_tick_flat(delta)
 		if _flat >= 0.92:
-			_speed = 0.0
-			_slide = 0.0
-			_kart.velocity = Vector3.ZERO
-			_kart.move_and_slide()
-			_aim_camera(delta)
+			_hold_still(delta)
 			return
 	var throttle := 0.0
-	var steer_input := 0.0
-	if Keybinds.held("forward") or Input.is_physical_key_pressed(KEY_UP):
+	if Keybinds.held("forward") or _arrow(KEY_UP):
 		throttle = 1.0
-	elif Keybinds.held("back") or Input.is_physical_key_pressed(KEY_DOWN):
+	elif Keybinds.held("back") or _arrow(KEY_DOWN):
 		throttle = -1.0
-	if Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
-		steer_input = 1.0
-	elif Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
-		steer_input = -1.0
-	_steer = move_toward(_steer, steer_input, delta * 8.0)
-	var braking := throttle < 0.0 and _speed > 12.0
-	var pace := clampf(absf(_speed) / 200.0, 0.0, 1.0)
-	var yaw_rate := lerpf(_YAW_SLOW, _YAW_FAST, pace)
-	if not _kart.is_on_floor():
-		yaw_rate *= 0.45
-	elif braking and absf(_steer) > 0.35:
-		yaw_rate *= 1.4
-	if _speed < -1.0:
-		yaw_rate *= -1.0
-	var was_at := _kart.global_position
-	var travel := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z)
-	_yaw += _steer * yaw_rate * delta
-	_kart.rotation.y = deg_to_rad(_yaw)
-	var forward := -_kart.global_basis.z
-	forward.y = 0.0
-	if forward.length_squared() > 0.0001:
-		forward = forward.normalized()
-	var right := _kart.global_basis.x
-	right.y = 0.0
-	if right.length_squared() > 0.0001:
-		right = right.normalized()
-	_speed = travel.dot(forward)
-	_slide = travel.dot(right)
-	var engine := _ENGINE
-	if _turbo > 0.0:
-		engine += _ENGINE * 1.5
-	var icy := _surface == "ice"
-	if icy:
-		engine *= _ICE_ENGINE
-	var grounded := _kart.is_on_floor()
-	# The original engine pushes in the air as well. Only the brakes need the road.
-	if grounded or throttle > 0.0:
-		if throttle > 0.0:
-			_speed += engine * delta
-		elif braking:
-			_speed = move_toward(_speed, 0.0, _BRAKE * (0.6 if icy else 1.0) * delta)
-		elif throttle < 0.0:
-			_speed = move_toward(_speed, -36.0, _REVERSE * delta)
-		else:
-			_speed = move_toward(_speed, 0.0, (3.0 if icy else 18.0) * delta)
-		if grounded:
-			var slope := Vector3(0.0, -_GRAVITY, 0.0).slide(_kart.get_floor_normal())
-			_speed += slope.dot(forward) * delta
-		_speed -= _speed * float(_DRAG.get(_surface, 0.2)) * delta
-	_speed = clampf(_speed, -36.0, _MAX_SPEED)
-	var grip := 12.0
-	if absf(_steer) > 0.65 and absf(_speed) > 55.0:
-		grip = 5.0
-	if braking and absf(_steer) > 0.35:
-		grip = 2.2
-	if icy:
-		grip *= _ICE_GRIP
-	# __watchControls turns the whole velocity toward the nose, so a corner
-	# bends the speed the kart has. What leaves the slide goes into the drive.
-	var pace_before := Vector2(_speed, _slide).length()
-	_slide = lerpf(_slide, 0.0, 1.0 - exp(-grip * delta))
-	if not braking and _speed > 0.0:
-		_speed = maxf(_speed, sqrt(maxf(pace_before * pace_before - _slide * _slide, 0.0)))
-	var wish := forward * _speed + right * _slide
-	if grounded:
-		# Follow the hill without giving up any speed along the ground. Sliding
-		# the wish on the slope shortened it again on every single step.
-		var up := _kart.get_floor_normal()
-		wish.y = -(up.x * wish.x + up.z * wish.z) / maxf(up.y, 0.3)
-		_kart.velocity = wish
-		_climb = lerpf(_climb, wish.y, 1.0 - exp(-delta / 0.12))
-	else:
-		_kart.velocity.x = wish.x
-		_kart.velocity.z = wish.z
-		_kart.velocity.y -= _FALL * delta
-		_climb = _kart.velocity.y
-	_kart.move_and_slide()
-	# A real ramp throws the kart as fast as it was climbing. A kerb touched for
-	# one step is no ramp, and must not send it into the sky.
-	_kart.velocity.y = minf(_kart.velocity.y, maxf(_climb, 0.0) + 12.0)
-	_hold_walls(was_at)
-	_scrub_walls(forward)
-	# Bouncing off a wall can turn the kart, never make it faster.
-	var carried := Vector3(_kart.velocity.x, 0.0, _kart.velocity.z).limit_length(minf(Vector2(wish.x, wish.z).length() + 6.0, _MAX_SPEED))
-	_kart.velocity.x = carried.x
-	_kart.velocity.z = carried.z
-	_speed = carried.dot(forward)
-	_slide = carried.dot(right)
+	var wheel := maxf(Keybinds.amount("left"), 1.0 if _arrow(KEY_LEFT) else 0.0) - maxf(Keybinds.amount("right"), 1.0 if _arrow(KEY_RIGHT) else 0.0)
+	_handling.drive(delta, throttle, wheel, _surface, _turbo > 0.0)
+	if _handling.bumped > 0.0:
+		_motion.hit_wall(_handling.bumped * 2.0, _handling.bump_side)
 	_rescue()
 	_watch_stuck(delta, throttle)
+	_aim_camera(delta)
+
+
+func _arrow(key: Key) -> bool:
+	return Input.is_physical_key_pressed(key) and not Keybinds.typing()
+
+
+func _hold_still(delta: float) -> void:
+	_handling.stop()
+	_kart.move_and_slide()
 	_aim_camera(delta)
 
 
@@ -374,54 +280,16 @@ func _nose() -> Vector3:
 	return forward.normalized()
 
 
-func _scrub_walls(forward: Vector3) -> void:
-	for index in _kart.get_slide_collision_count():
-		var normal := _kart.get_slide_collision(index).get_normal()
-		if absf(normal.y) > 0.45:
-			continue
-		var flat := Vector3(normal.x, 0.0, normal.z)
-		if flat.length_squared() < 0.0001:
-			continue
-		flat = flat.normalized()
-		var into := maxf(0.0, -forward.dot(flat))
-		_motion.hit_wall(_speed, -_kart.global_basis.x.dot(flat))
-		_kart.velocity += flat * into * absf(_speed) * 0.65
-		_speed *= 1.0 - 0.35 * into
-
-
-## A fast kart can cover more ground in a step than a barrier is thick. When
-## the way it came has a wall across it, the kart stays on its own side.
-func _hold_walls(was_at: Vector3) -> void:
-	var space := get_world_3d().direct_space_state
-	var lift := Vector3.UP * 3.0
-	var path := _kart.global_position - was_at
-	if space == null or Vector2(path.x, path.z).length_squared() < 0.01:
-		return
-	var query := PhysicsRayQueryParameters3D.create(was_at + lift, _kart.global_position + lift)
-	query.exclude = [_kart.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var normal: Vector3 = hit["normal"]
-	if absf(normal.y) > 0.45:
-		return
-	if normal.dot(path) > 0.0:
-		normal = -normal
-	var flat := Vector3(normal.x, 0.0, normal.z).normalized()
-	_kart.global_position = was_at
-	_kart.velocity = _kart.velocity.slide(flat) + flat * 6.0
-
-
 ## Drives, but gets nowhere: wedged behind a barrier or against the scenery.
 func _watch_stuck(delta: float, throttle: float) -> void:
 	_good_wait -= delta
-	if _good_wait <= 0.0 and _kart.is_on_floor() and absf(_speed) > 30.0 and not _wrong:
+	if _good_wait <= 0.0 and _kart.is_on_floor() and absf(_handling.speed) > 30.0 and not _wrong:
 		_good_wait = 0.5
 		_good.append(_kart.global_position)
 		if _good.size() > 9:
 			_good.remove_at(1)
 	var moved := posmod(_index - _stuck_index, maxi(_points.size(), 1))
-	if throttle == 0.0 or absf(_speed) > 14.0 or (moved > 2 and moved < _points.size() - 2):
+	if throttle == 0.0 or absf(_handling.speed) > 14.0 or (moved > 2 and moved < _points.size() - 2):
 		_stuck_index = _index
 		_stuck = maxf(_stuck - delta * 2.0, 0.0) if throttle != 0.0 else 0.0
 		return
@@ -441,14 +309,11 @@ func _back_to_road() -> void:
 	var at := _good[pick]
 	_good.resize(maxi(pick, 1))
 	_kart.global_position = at + Vector3.UP * 1.0
-	_kart.velocity = Vector3.ZERO
-	_speed = 0.0
-	_slide = 0.0
+	_handling.stop()
 	_index = _nearest(_index, at)
 	_stuck_index = _index
 	var ahead := _points[(_index + 3) % _points.size()] - _points[_index]
-	_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
-	_kart.rotation.y = deg_to_rad(_yaw)
+	_handling.face(rad_to_deg(atan2(-ahead.x, -ahead.z)))
 	_aim_camera(0.0, true)
 
 
@@ -611,7 +476,7 @@ func _drop_peel(at: Vector3 = Vector3.ZERO, placed: bool = false, the_owner: int
 ## it chases that kart for up to eight seconds.
 func _shoot_pie(the_owner: int = 0, target: int = 0) -> void:
 	var from: Node3D = _kart
-	var pace := _speed
+	var pace := _handling.speed
 	if the_owner != 0 and the_owner != ToonNet.peer_id():
 		from = _remotes.get(the_owner) as Node3D
 		if from == null:
@@ -673,7 +538,7 @@ func _tick_pies(delta: float) -> void:
 		var push := pie.get_meta("aim") as Vector3
 		if prey != null:
 			var gap := pie.global_position.distance_to(prey.global_position)
-			var pace := absf(_speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
+			var pace := absf(_handling.speed) if prey == _kart else absf(float(prey.get_meta("speed", 0.0)))
 			push = pie.global_position.direction_to(prey.global_position)
 			# The engine pushes much harder when the target is getting away.
 			if gap - 10.0 / 60.0 > float(pie.get_meta("gap")):
@@ -684,7 +549,7 @@ func _tick_pies(delta: float) -> void:
 		else:
 			push *= 100.0
 		vel += push * delta
-		vel.y -= _FALL * delta
+		vel.y -= _HANDLING.FALL * delta
 		vel -= vel * (0.2 + 0.8 * ratio) * delta
 		var was := pie.global_position
 		var now := was + vel * delta
@@ -806,6 +671,7 @@ func _end(finished: bool, reason: String) -> void:
 	if finished:
 		# The kart drives off, and the camera turns round to see the rest come in.
 		_kart.visible = false
+		_hud.speed = 0.0
 	var result := {}
 	if finished:
 		ToonNet.race_act("finish", {"time": _clock})
@@ -841,6 +707,7 @@ func _end(finished: bool, reason: String) -> void:
 func _show_results(result: Dictionary) -> void:
 	ToonTasks.for_selected().note_play("race")
 	_hud.visible = false
+	_windshield.visible = false
 	var racers: int = _RACES.entered(_RACES.mine())
 	_results = _RESULTS.new()
 	_hud.get_parent().add_child(_results)
@@ -1035,6 +902,7 @@ func _build_kart() -> void:
 	_kart.floor_snap_length = 1.5
 	_kart.floor_max_angle = deg_to_rad(50.0)
 	add_child(_kart)
+	_handling.take(_kart)
 	_seat_driver()
 	_motion = _MOTION.new()
 	_motion.name = "Motion"
@@ -1123,8 +991,7 @@ func _place_kart() -> void:
 	ahead.y = 0.0
 	if ahead.length_squared() > 0.01:
 		# rotation.y points the kart's nose, local -Z, along the racing line.
-		_yaw = rad_to_deg(atan2(-ahead.x, -ahead.z))
-	_kart.rotation.y = deg_to_rad(_yaw)
+		_handling.face(rad_to_deg(atan2(-ahead.x, -ahead.z)))
 	_good = [_kart.global_position]
 	_aim_camera(0.0, true)
 
@@ -1326,16 +1193,26 @@ func _aim_camera(delta: float, snap: bool = false) -> void:
 		return
 	# DistributedVehicle puts the camera at (0, -33, 16) with pitch -10.
 	# Turbo pulls that arm in to (0, -25, 16) and leaves the height alone.
-	var back := 25.0 if _turbo > 0.0 else 33.0
-	var want := _kart.global_position - forward * back + Vector3.UP * 16.0
-	var look := want + forward * 40.0 - Vector3.UP * (40.0 * tan(deg_to_rad(10.0)))
-	_camera.fov = move_toward(_camera.fov, _TURBO_VIEW if _turbo > 0.0 else _VIEW, 22.0 * delta)
+	var quick := clampf(_handling.speed / 250.0, 0.0, 1.0)
+	var turbo := _turbo > 0.0
+	var climb := clampf(_kart.velocity.y / maxf(absf(_handling.speed), 60.0), -0.6, 0.6)
 	if snap:
-		_camera.global_position = want
-	else:
-		var weight := 1.0 - exp(-7.0 * delta)
-		_camera.global_position = _camera.global_position.lerp(want, weight)
-	_camera.look_at(look, Vector3.UP)
+		_view_yaw = _kart.rotation.y
+		_view_height = _kart.global_position.y
+		_view_back = _ARM
+		_view_climb = 0.0
+	# The arm swings round after the kart, so a turn can be seen, and it never
+	# stretches. Bumps in the road are smoothed out of the height.
+	_view_yaw = lerp_angle(_view_yaw, _kart.rotation.y, 1.0 - exp(-_ARM_SWING * delta))
+	_view_height = lerpf(_view_height, _kart.global_position.y, 1.0 - exp(-_ARM_RISE * delta))
+	_view_height = clampf(_view_height, _kart.global_position.y - 5.0, _kart.global_position.y + 5.0)
+	_view_back = lerpf(_view_back, _ARM_TURBO if turbo else _ARM + 3.0 * quick, 1.0 - exp(-4.0 * delta))
+	_view_climb = lerpf(_view_climb, climb, 1.0 - exp(-3.0 * delta))
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _view_yaw)
+	var middle := Vector3(_kart.global_position.x, _view_height, _kart.global_position.z)
+	_camera.fov = move_toward(_camera.fov, _TURBO_VIEW if turbo else _VIEW + 5.0 * quick, 22.0 * delta)
+	_camera.global_position = middle - ahead * _view_back + Vector3.UP * (16.0 - _view_climb * 14.0)
+	_camera.look_at(_camera.global_position + ahead * 40.0 + Vector3.UP * (40.0 * (_view_climb * 0.55 - tan(deg_to_rad(10.0)))), Vector3.UP)
 
 
 func _build_hud() -> void:
@@ -1381,7 +1258,7 @@ func _paint_hud() -> void:
 	_hud.lap = mini(_laps + 1, lap_total)
 	_hud.place = _standing()
 	_hud.suffix = _place_suffix(_hud.place)
-	_hud.speed = clampf(_speed, 0.0, _MAX_SPEED) / 3.0
+	_hud.speed = clampf(_handling.speed, 0.0, _HANDLING.MAX_SPEED) / 3.0
 	_hud.boosting = _turbo > 0.0
 	_hud.spinning = _gag_spin > 0.0
 	_hud.gag = null
@@ -1429,6 +1306,21 @@ func _place_heads() -> void:
 	_hud.racers.append({"peer": me, "along": mine, "style": style.to_dict() if style != null else {}, "tint": _hud.body, "mine": true})
 
 
+func _place_suffix(place: int) -> String:
+	var teen := place % 100
+	if teen >= 11 and teen <= 13:
+		return "th"
+	match place % 10:
+		1:
+			return "st"
+		2:
+			return "nd"
+		3:
+			return "rd"
+		_:
+			return "th"
+
+
 func _send_pose(delta: float) -> void:
 	if _RACES.mine().is_empty() or _kart == null:
 		return
@@ -1443,8 +1335,8 @@ func _send_pose(delta: float) -> void:
 		"x": spot.x,
 		"y": spot.y,
 		"z": spot.z,
-		"yaw": _yaw,
-		"speed": _speed,
+		"yaw": _handling.yaw,
+		"speed": _handling.speed,
 		"lap": _laps,
 		"along": along,
 	})
@@ -1646,7 +1538,7 @@ func _follow_remote(the_show: Node3D, racer: Dictionary, slot: int, delta: float
 			if grid != Vector3.INF:
 				the_show.global_position = grid
 			# On the grid everyone faces up the road.
-			the_show.rotation.y = deg_to_rad(_yaw)
+			the_show.rotation.y = deg_to_rad(_handling.yaw)
 			the_show.set_meta("parked", true)
 		motion.tick_other(delta, 0.0, 0.0, Vector3.UP, 0.0)
 		return
@@ -1738,21 +1630,6 @@ func _standing() -> int:
 		if along > mine:
 			place += 1
 	return place
-
-
-func _place_suffix(place: int) -> String:
-	var teen := place % 100
-	if teen >= 11 and teen <= 13:
-		return "th"
-	match place % 10:
-		1:
-			return "st"
-		2:
-			return "nd"
-		3:
-			return "rd"
-		_:
-			return "th"
 
 
 func _play_music() -> void:
