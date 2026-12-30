@@ -57,6 +57,7 @@ func _init() -> void:
 	face.size = Vector2.ONE * 42.0
 	face.position = _HUB - face.size * 0.5
 	add_child(face)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# The bulb sits over the head, so it is drawn by a child of its own.
 	var bulb := Control.new()
 	bulb.name = "Bulb"

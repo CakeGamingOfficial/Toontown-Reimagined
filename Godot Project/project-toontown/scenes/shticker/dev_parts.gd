@@ -337,6 +337,7 @@ class Badge extends Control:
 	var px := 16
 
 	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		mouse_filter = Control.MOUSE_FILTER_PASS
 
 	func show_it(title: String, about: String, image: Texture2D, color: Color) -> void:

@@ -71,6 +71,14 @@ static func street_zone(scene_path: String) -> int:
 	return int(_STREETS.get(scene_path.get_file(), 0))
 
 
+## The street's scene name without the ending, which is how the server knows it.
+static func street_slug(street_id: int) -> String:
+	for file: String in _STREETS:
+		if int(_STREETS[file]) == street_id:
+			return file.get_basename()
+	return ""
+
+
 static func hood_id() -> int:
 	var street_id := street_zone(street)
 	if street_id == 0:

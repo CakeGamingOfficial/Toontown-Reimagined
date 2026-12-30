@@ -86,11 +86,24 @@ const _DOUBLE_TIME := 1.1
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 ## The building of a taskline mini-boss is a visit with a waiting room and one fight.
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
+const _THEATER := preload("res://scenes/battle/theater_show.gd")
 ## A Field Office. DistributedCogdoInterior's penthouse, elevator and paintings.
 const _PENTHOUSE := "res://assets/buildings/field_office/field_penthouse.glb"
 const _SUITE_CAR := "res://assets/buildings/field_office/field_elevator_in.glb"
 const _PAINTING := "res://assets/buildings/field_office/field_painting_mover.glb"
 const _EAGLE := "res://assets/buildings/field_office/field_painting_eagle.glb"
+const _PORTRAITS: Dictionary = {
+	"m": "res://assets/buildings/field_office/field_office_m_portrait.png",
+	"c": "res://assets/buildings/field_office/field_office_c_portrait.png",
+	"p": "res://assets/buildings/field_office/field_office_p_portrait.png",
+}
+## Where the picture sits on the painting's sheet, and how wide the canvas is for its height.
+const _CANVAS := Rect2(0.56, 0.53, 0.27, 0.44)
+const _CANVAS_SHAPE := 0.625
 const _CAGE_DOOR := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_door.ogg"
 const _CAGE_LOWER := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_lower.ogg"
 const _FIELD_CARD := preload("res://scenes/buildings/field_card.gd")
@@ -197,6 +210,8 @@ var _return_heading := 0.0
 var _win_props: Array[Node3D] = []
 var _win_fov := 0.0
 var _sad_told := 0
+## The shut Field Office this toon was last told about.
+var _shut_told := 0
 ## The block whose warning is up, and the ones it was answered yes and no for.
 var _warning := 0
 var _warned := 0
@@ -416,6 +431,7 @@ func _offer(_delta: float) -> void:
 	var best := 0
 	var best_dist := REACH
 	var field := false
+	var shut := false
 	for item in _building_rows():
 		if not (item is Dictionary):
 			continue
@@ -435,8 +451,16 @@ func _offer(_delta: float) -> void:
 			best = block
 			best_dist = dist
 			field = bool(row.get("cogdo", false))
+			shut = _BUILDINGS.office_shut(row)
 	if best == 0:
 		_sad_told = 0
+		_shut_told = 0
+		return
+	if shut:
+		# Told once, until they walk away from it.
+		if _shut_told != best:
+			_shut_told = best
+			toon.call("show_notice", "This Field Office isn't open yet!")
 		return
 	_ask = 1.2
 	var hp: Vector2i = toon.call("battle_hp")
@@ -586,6 +610,8 @@ func _show(run: Dictionary, delta: float) -> void:
 	var buildings := _buildings() if place.is_empty() else null
 	var fight := _fight_of(run)
 	var fight_state := String(fight.get("state", ""))
+	if String(run.get("place", "")) == _PLACES.CRITIC:
+		_show_theater(run, fight, delta)
 	var closed := 0.0
 	if state == "closing":
 		closed = 1.0 - clampf(float(run.get("left", 0.0)) / 2.0, 0.0, 1.0)
@@ -608,7 +634,7 @@ func _show(run: Dictionary, delta: float) -> void:
 				_once("floor-close", _CLOSE_SFX)
 		else:
 			_once("floor-open", _OPEN_SFX)
-	elif fight_state == "reserves":
+	elif fight_state == "reserves" and not bool(fight.get("flying", false)):
 		var elapsed := _reserve_elapsed(fight, delta)
 		var hold := float(fight.get("reserve_hold", 3.0))
 		# openTime, then the hold, then SUIT_LEAVE_ELEVATOR_TIME, then closeTime.
@@ -842,6 +868,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 	if String(run["place"]) == _PLACES.METRONOME:
 		_STUDIO_WIN.pose(_room, _win_props, camera, age, delta)
 		return
+	if String(run["place"]) == _PLACES.CRITIC:
+		_THEATER_WIN.pose(_room, _win_props, camera, age, delta, int(run.get("stars", 1)))
+		return
 	var grown := clampf((age - 0.6) / 0.7, 0.0, 1.0)
 	var bounce := 1.0 + sin(grown * PI) * 0.35 if grown > 0.0 else 0.0
 	_win_props[0].global_transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(grown * bounce, 0.001)), spot)
@@ -864,6 +893,8 @@ func _credit_place(run: Dictionary) -> void:
 	for toon: Dictionary in run.get("toons", []):
 		if tasks != null and int(toon.get("id", 0)) == ToonNet.peer_id() and int(toon.get("hp", 0)) > 0:
 			var id := String(run["place"])
+			if id == _PLACES.CRITIC:
+				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
 			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
 
 
@@ -1230,7 +1261,29 @@ func _build_penthouse(track: String) -> Node3D:
 		var painting := art.instantiate() as Node3D
 		hook.add_child(painting)
 		_drop_spin(painting)
+		if _PORTRAITS.has(track):
+			_hang_portrait(painting, load(String(_PORTRAITS[track])) as Texture2D)
 	return room
+
+
+## The Cog on the front of a Field Office also hangs on its walls. The picture on the canvas
+## is one corner of a sheet, so the new one is stretched to fill that same corner.
+func _hang_portrait(painting: Node3D, art: Texture2D) -> void:
+	if art == null:
+		return
+	for found: Node in painting.find_children("painting*", "MeshInstance3D", true, false):
+		var frame := found as MeshInstance3D
+		if frame.mesh == null or frame.mesh.get_surface_count() < 2:
+			continue
+		var canvas := frame.get_active_material(1) as StandardMaterial3D
+		if canvas == null:
+			continue
+		var copy := canvas.duplicate() as StandardMaterial3D
+		copy.albedo_texture = art
+		var across := minf(_CANVAS_SHAPE / (float(art.get_width()) / float(art.get_height())), 1.0)
+		copy.uv1_scale = Vector3(across / _CANVAS.size.x, 1.0 / _CANVAS.size.y, 1.0)
+		copy.uv1_offset = Vector3((1.0 - across) * 0.5 - _CANVAS.position.x * across / _CANVAS.size.x, -_CANVAS.position.y / _CANVAS.size.y, 0.0)
+		frame.set_surface_override_material(1, copy)
 
 
 ## The cage door swings with the cage, and a few cards always face the camera.
@@ -1470,6 +1523,19 @@ func _fetch(path: String) -> void:
 		return
 	if _next_scene == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 		_next_scene = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+## The crowd and the scoreboard of the Critic's theater. See theater_show.gd.
+func _show_theater(run: Dictionary, fight: Dictionary, delta: float) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var theater := _room.get_node_or_null("TheaterShow")
+	if theater == null:
+		theater = _THEATER.new()
+		theater.name = "TheaterShow"
+		_room.add_child(theater)
+		theater.call("fill", run, _suit_timing())
+	theater.call("watch", fight, delta)
 
 
 ## Everything else a mini-boss brings along, loaded quietly before it is needed.

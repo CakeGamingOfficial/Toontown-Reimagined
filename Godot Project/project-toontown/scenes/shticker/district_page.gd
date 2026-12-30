@@ -180,6 +180,7 @@ class Card extends _FORM.Press:
 		var face: Texture2D = _head.of(String(invasion.get("code", "")))
 		if face == null:
 			face = _PARTS.DEPT_ICONS.get(dept)
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_ART.medal(self, hub, by, _PARTS.DEPT_TINTS.get(dept, _COG_TINT), face)
 
 

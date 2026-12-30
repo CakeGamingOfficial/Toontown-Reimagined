@@ -13,6 +13,8 @@ extends RefCounted
 ##             "boss" as what it looks at follows the boss's face
 ##   attacks   what it says while it attacks
 ##   digs, muddy, ball_in, swings   what the Groundbreaker says about his moves. See groundwork.gd
+##   second    the same things again for a boss who has a scene in the middle of the fight
+##   rates_1 to rates_5, writes, winds, rules, overruled, ready   the same for the Critic. See tough_crowd.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -70,12 +72,62 @@ const SCENES: Dictionary = {
 		"plays": ["And... NOW!", "All together now!", "Forte! FORTISSIMO!"],
 		"misses": ["Wait! Where was I?", "I lost count!", "No! My perfect timing!"],
 	},
+	_OUTFITS.CRITIC: {
+		"entrance": 13.0,
+		"lines": [
+			[4.6, 6.4, "I've seen enough.", "speak"],
+			[6.6, 8.8, "You haven't started? I've still seen enough.", "finger-wag"],
+			[9.0, 12.6, "Six acts. I'll be judging. Try not to waste my evening.", "speak"],
+		],
+		"shots": [
+			[0.0, Vector3(-12.0, 11.0, 24.0), Vector3(-4.0, 5.0, -10.0), 70.0, "", Vector3(1.0, -0.4, -1.8)],
+			[2.4, Vector3(-4.0, 9.0, 12.0), Vector3(30.0, 7.0, 12.0), 66.0, "", Vector3(1.0, 0.0, -2.6)],
+			[4.4, Vector3(8.0, 8.4, -5.4), "boss", 42.0, "", Vector3(1.25, 0.32, -1.3)],
+			[9.0, Vector3(3.0, 6.6, -2.0), "boss", 40.0, "", Vector3(0.7, 0.1, -0.6)],
+		],
+		"second": {
+			"entrance": 11.5,
+			"lines": [
+				[0.6, 2.8, "The audience LIKED it?", "speak"],
+				[5.6, 8.8, "Then I'll have to close this show myself!", "finger-wag"],
+			],
+			"shots": [
+				[0.0, Vector3(3.0, 0.4, 10.5), "boss", 46.0, "near"],
+				[2.9, Vector3(-8.0, 12.0, -14.0), Vector3(27.0, 8.0, 12.0), 60.0],
+				[5.4, Vector3(-3.6, -1.2, 15.0), "boss", 58.0, "near", Vector3(0.3, 0.0, -0.7)],
+				[9.0, Vector3(-9.0, -3.0, 15.0), "boss", 60.0, "near"],
+			],
+		},
+		"attacks": [
+			"I've seen better acting from a doorknob!", "Boo! That's my professional opinion!", "Thumbs down! WAY down!", "I'm giving you zero stars!",
+			"Your exit is this way!", "This act is criminally bad!", "I object to all of it!", "I'd ask for my money back, but I never pay!",
+		],
+		"rates_1": ["One star. That's for turning up.", "One star. The curtain was nice.", "One star. I only stayed for the snacks."],
+		"rates_2": ["Two stars. One for showing up, one for leaving soon.", "Two stars. I've sat through worse. Once.", "Two stars. I nearly looked up from my notes."],
+		"rates_3": ["Three stars. How perfectly average.", "Three stars. My pen slipped.", "Three stars. Don't let it go to your heads."],
+		"rates_4": ["Four stars? I must be coming down with something.", "Four stars. I did NOT tap my foot.", "Four stars. Nobody hears about this."],
+		"rates_5": ["Five stars?! Who counted these?", "Five stars. I have something in my eye.", "Five stars. This never happened."],
+		"writes": ["I'm putting this in print!", "Wait until your fans read THIS!", "Extra! Extra! You were awful!"],
+		"winds": ["Order! ORDER! I'm ready to rule!", "I have reached my decision!"],
+		"ready": ["All rise for the worst review ever written!", "Any last words? No? Good!"],
+		"rules": ["The verdict is in, and it's a pan!"],
+		"overruled": ["You can't overrule ME!", "Who let you in here with evidence?", "Mistrial! MISTRIAL!"],
+	},
 }
 const SPEAK := "speak"
 
 
 static func of(cog: Dictionary) -> Dictionary:
-	return SCENES.get(String(cog.get("outfit", "")), {}) if bool(cog.get("boss", false)) else {}
+	var scene: Dictionary = SCENES.get(String(cog.get("outfit", "")), {}) if bool(cog.get("boss", false)) else {}
+	return scene.merged(scene["second"], true) if bool(cog.get("act_two", false)) and scene.has("second") else scene
+
+
+## The boss whose scene opens the fight, because he was in the room before the Toons.
+static func opening(fight: Dictionary) -> Dictionary:
+	for cog: Variant in fight.get("cogs", []):
+		if cog is Dictionary and (cog as Dictionary).has("perch") and not of(cog).is_empty():
+			return cog
+	return {}
 
 
 ## The boss who is coming out of the elevator now, if it has a scene.
@@ -124,14 +176,18 @@ static func caption_at(cog: Dictionary, elapsed: float) -> String:
 	return "%s\n%s" % [cog.get("name", ""), line[2]] if away and not line.is_empty() else ""
 
 
-## [camera, what it looks at, how wide]. room is the middle of the floor.
+## [camera, what it looks at, how wide]. room is the middle of the floor. A "near" camera
+## stands that far from his face, wherever he is. The last one is how far it drifts each second.
 static func shot_at(cog: Dictionary, elapsed: float, room: Vector3, face: Vector3) -> Array:
 	var scene := of(cog)
 	var shot: Array = scene["shots"][0]
 	for item: Array in scene["shots"]:
 		if elapsed >= float(item[0]):
 			shot = item
-	var from: Vector3 = room + (shot[1] as Vector3)
+	var near := shot.size() > 4 and String(shot[4]) == "near"
+	var from: Vector3 = (face if near else room) + (shot[1] as Vector3)
+	if shot.size() > 5:
+		from += (shot[5] as Vector3) * (elapsed - float(shot[0]))
 	var look: Vector3 = face if shot[2] is String else room + (shot[2] as Vector3)
 	# The ground shakes while the lift comes down.
 	var shake := clampf((float(scene.get("rumble", 0.0)) - elapsed) * 1.5, 0.0, 1.0) * 0.16

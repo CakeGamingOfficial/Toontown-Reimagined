@@ -5806,6 +5806,14 @@ func _ready_hud() -> void:
 			if not bool(_map.call("setup", _tasks, street_zone)):
 				_map.queue_free()
 				_map = null
+	else:
+		# A Cog facility has a map of its own rooms.
+		var rooms_script := load("res://scenes/cog_hq/facility_map.gd") as GDScript
+		if rooms_script != null and bool(rooms_script.call("fits", _scene_path())):
+			_map = rooms_script.new() as Control
+			_map.name = "QuestMap"
+			_hud().add_child(_map)
+			_map.call("setup", _scene_path())
 	var chat := SpeedChat.new()
 	chat.name = "SpeedChat"
 	_hud().add_child(chat)

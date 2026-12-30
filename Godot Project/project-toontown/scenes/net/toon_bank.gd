@@ -161,6 +161,21 @@ static func spend_gag(av_id: int, track: int, level: int) -> void:
 	store(av_id, row)
 
 
+## Puts gags back, as [track, level, how many].
+static func give_gags(av_id: int, gifts: Array) -> void:
+	var row := recall(av_id)
+	if row.is_empty() or gifts.is_empty():
+		return
+	var counts: Array = row.get("counts", [])
+	for gift: Array in gifts:
+		var track := int(gift[0])
+		var level := int(gift[1])
+		if track >= 0 and track < counts.size() and counts[track] is Array and level >= 0 and level < (counts[track] as Array).size():
+			counts[track][level] = int(counts[track][level]) + int(gift[2])
+	row["counts"] = counts
+	store(av_id, row)
+
+
 static func set_organic(av_id: int, amounts: Array) -> void:
 	var row := recall(av_id)
 	if row.is_empty():

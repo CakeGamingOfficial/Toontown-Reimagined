@@ -183,6 +183,7 @@ var _upkeep := 10.0
 var _adjust_left := 300.0
 var _invasion_sig := ""
 var _invasion_checked := false
+var _dress_left := DRESS_CHECK
 var _refilling := false
 var _queue: Array[Dictionary] = []
 var _pool: Dictionary = {}
@@ -292,6 +293,7 @@ func _process(delta: float) -> void:
 		StreetCog.bake_one()
 		return
 	_watch_invasion()
+	_watch_dress(delta)
 	if not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
 		_spawn_state(job)
@@ -1048,7 +1050,25 @@ static func dress_waiter(cog: Dictionary) -> void:
 	cog["waiter"] = true
 
 
+## How often a street looks for Cogs dressed for an invasion that is over.
+const DRESS_CHECK := 3.0
+
+
+## v2.0 Cogs, Skelecogs and waiters only walk a street while an invasion of them
+## is on. One called in with ~suit may stay. A v2.0 that fell once is a Skelecog.
+static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
+	if bool(cog.get("summoned", false)):
+		return false
+	var twice := bool(plan.get("revives", false))
+	if int(cog.get("revives", 0)) > 0 and not twice:
+		return true
+	if bool(cog.get("skeleton", false)) and not (twice or bool(plan.get("skeleton", false)) or bool(plan.get("laser", false))):
+		return true
+	return bool(cog.get("waiter", false)) and not bool(plan.get("waiter", false))
+
+
 static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
+	cog["summoned"] = true
 	if bool(parsed.get("laser", false)):
 		dress_laser(cog)
 	elif bool(parsed.get("skeleton", false)):
@@ -1081,7 +1101,7 @@ static func row_track(row: Dictionary) -> String:
 
 
 ## ~spawnbuilding sellbot cashbot 3 and ~spawnbuilding all 5 make a building
-## shared by several departments. Naming any four, or all five, makes the tall one. The street never makes one by itself.
+## shared by several departments. Naming three puts a wing on the roof, and four or five makes the tall one.
 ## ~spawnbuilding sellbot 1 takes the closest toon building and makes it that
 ## many stories of that department. ~spawnbuilding flunky does the same as a
 ## real takeover by that cog. ~spawnbuilding fieldoffice makes a Sellbot Field
@@ -1120,12 +1140,14 @@ func spawn_building(query: String, near: Vector3) -> String:
 		if (named == depts.size() and named > 1) or (depts.size() == 1 and depts[0].to_lower() in ["all", "four", "every", "multi"]):
 			mix = String(buildings.call("mixed_key", depts))
 			if mix == "":
-				return "Name two, four or five departments, or ~spawnbuilding all 5 for the crowded building."
+				return "Name two or more departments, or ~spawnbuilding all 5 for the crowded building."
 			if words.is_empty() or not words[words.size() - 1].is_valid_int():
 				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
 			args = PackedStringArray([mix.trim_prefix("p").substr(0, 1), words[words.size() - 1]])
 	if field_office:
-		track = "s"
+		track = "s" if args.is_empty() else String(buildings.call("track_named", args[0]))
+		if track == "":
+			return "Name one department, like ~spawnbuilding fieldoffice lawbot."
 		floors = 2
 	elif not args.is_empty():
 		track = String(buildings.call("track_named", String(args[0])))
@@ -1143,7 +1165,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 	var shop: Dictionary = buildings.call("nearest_block", near, false)
 	if shop.is_empty():
 		if field_office:
-			return "Couldn't spawn a Sellbot Field Office."
+			return "Couldn't spawn a Field Office."
 		if cog.is_empty():
 			return "Couldn't spawn a building."
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
@@ -1175,12 +1197,12 @@ func spawn_building(query: String, near: Vector3) -> String:
 	}
 	if not _apply_building("spawn", plan):
 		if field_office:
-			return "Couldn't spawn a Sellbot Field Office."
+			return "Couldn't spawn a Field Office."
 		if cog.is_empty():
 			return "Couldn't spawn a building."
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	if field_office:
-		return "Successfully spawned a Sellbot Field Office."
+		return "Successfully spawned a Field Office."
 	if mix != "":
 		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("mixed_name", mix))]
 	if cog.is_empty():
@@ -1667,6 +1689,27 @@ func _watch_invasion() -> void:
 	if first and not _stale_cogs(sig):
 		return
 	_clear_for_invasion()
+
+
+## Sends home any Cog still dressed for an invasion that is over. The street
+## can be left, or the game closed, while one is on, and a battle can outlast it.
+func _watch_dress(delta: float) -> void:
+	_dress_left -= delta
+	if _dress_left > 0.0 or district_id < 0:
+		return
+	_dress_left = DRESS_CHECK
+	var plan: Dictionary = _HOLIDAYS.plan_for(district_id)
+	for index in range(_queue.size() - 1, -1, -1):
+		var waiting: Variant = _queue[index].get("cog", {})
+		if waiting is Dictionary and overdressed(waiting as Dictionary, plan):
+			_queue.remove_at(index)
+	for child in get_children():
+		if not child.has_method("fly_away") or not child.has_method("worn"):
+			continue
+		if bool(child.get_meta("flying", false)) or _cog_in_battle(child):
+			continue
+		if overdressed(child.call("worn"), plan):
+			child.call("fly_away")
 
 
 func _stale_cogs(sig: String) -> bool:

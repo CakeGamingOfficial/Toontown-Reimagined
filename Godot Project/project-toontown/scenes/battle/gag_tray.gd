@@ -57,6 +57,16 @@ static func row_top(view: Vector2, u: float) -> float:
 	return view.y - 200.0 * u
 
 
+## The highest thing it is showing over the gags right now: the card about a gag, everyone's
+## picks, or the number of gags.
+func roof() -> float:
+	if menu._detail_name.visible:
+		return _note.position.y
+	if _UI.gag_tips_on() and not _picks().is_empty():
+		return _round.position.y
+	return (_row if _row.size.x > 0.0 else _tray).position.y - 29.0 * _u
+
+
 func pick_track(track: int) -> void:
 	open = -1 if open == track else track
 	_age = 0.0

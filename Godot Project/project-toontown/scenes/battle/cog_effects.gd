@@ -7,6 +7,7 @@ extends Control
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -63,6 +64,12 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		var until := maxi(int(suit.get("count", 1)), 1)
 		var when := "This round! Do %d damage together and he misses the beat." % int(suit.get("need", 1)) if until == 1 else "In %s." % _count(until, "turn")
 		found.append(_effect("loud", "Double Time", "Every third round he plays a loud note that hits every Toon. Enough damage in that round stops it, and so does Lure.\n%s" % when, _BEAT.RED, until, null))
+	if _CROWD.judging(suit):
+		found.append(_effect("score", "Tough Crowd", "Nothing hurts him while he judges your show. Every point of damage he shrugs off is still worth half a point.\nLasts until the finale.", _CROWD.GOLD, 0, null))
+	elif bool(suit.get("verdict", false)):
+		var until := maxi(int(suit.get("count", 1)), 1)
+		var when := "This round! Do %d damage together and it is thrown out." % int(suit.get("need", 1)) if until == 1 else "In %s." % _count(until, "turn")
+		found.append(_effect("verdict", "Final Verdict", "Every few rounds he pans the whole show, which hits every Toon. Enough damage in that round stops it, and so does Lure.\n%s" % when, _CROWD.RED, until, null))
 	if bool(suit.get("mulligan", false)):
 		found.append(_effect("mulligan", "Mulligan", "He brings back the first Cog you defeat with half its health. He can't do it while he is lured or frozen.\nLasts until he uses it, and it works once.", _MINI.GRASS, 0, null))
 	return found

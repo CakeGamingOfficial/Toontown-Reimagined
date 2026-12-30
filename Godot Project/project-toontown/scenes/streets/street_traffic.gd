@@ -14,6 +14,11 @@ const _CLEAR_OUT := 4.0
 ## How long a Cog building takes to land, in milliseconds. street_buildings.gd
 ## plays the drop for this long.
 const _LANDED := 9000
+## A Field Office that is shut gives its shop back by itself after this long, in milliseconds.
+## Nobody can beat it, and ToonTasks send Toons into those shops.
+const _SHUT_STAYS := 15 * 60 * 1000
+## How long a building takes to turn back into a shop, as in building_runs.gd.
+const _TURN_BACK := 8000
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
@@ -52,6 +57,7 @@ var _save_step := 0
 var _keep_spawns := false
 ## A parked street whose saved invasion was already gone when this process started.
 var _invasion_adopted: Dictionary = {}
+var _dress_left: Dictionary = {}
 
 
 func _ready() -> void:
@@ -371,11 +377,7 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 	var picked: Dictionary = _BUILDINGS.plan_one(plan.get("blocks", []), plan.get("tracks", []), plan.get("levels", []), used)
 	if picked.is_empty():
 		return {}
-	var forced := _HOLIDAYS.building_track(district)
-	if forced != "":
-		picked["track"] = forced
-	elif not _HOLIDAYS.is_county(district):
-		_maybe_field_office(district, slug, picked)
+	_choose_sort(district, slug, picked)
 	pending.append(int(picked.get("block", 0)))
 	_pending[key] = pending
 	return picked
@@ -486,9 +488,7 @@ func _fill_cog_district(district: int, slug: String) -> void:
 		var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
 		if picked.is_empty():
 			break
-		var forced := _HOLIDAYS.building_track(district)
-		if forced != "":
-			picked["track"] = forced
+		_choose_sort(district, slug, picked)
 		used[int(picked.get("block", 0))] = true
 		rows.append(_cog_building_row(picked, "suit"))
 		added = true
@@ -509,11 +509,7 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 	var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
 	if picked.is_empty():
 		return
-	var forced := _HOLIDAYS.building_track(district)
-	if forced != "":
-		picked["track"] = forced
-	elif not _HOLIDAYS.is_county(district):
-		_maybe_field_office(district, slug, picked)
+	_choose_sort(district, slug, picked)
 	var rows: Array = building_rows(district, slug).duplicate()
 	var row := _cog_building_row(picked, "becoming")
 	row["since"] = int(Time.get_unix_time_from_system() * 1000.0)
@@ -535,8 +531,24 @@ func _publish_buildings() -> void:
 			keep_buildings(int(the_name.substr(0, at)), the_name.substr(at + 1), rows)
 
 
+## What the Cogs make of a shop they are about to take: a Field Office, a building shared by
+## several departments, or an ordinary one. An invasion keeps every building to itself.
+func _choose_sort(district: int, slug: String, picked: Dictionary) -> void:
+	var forced := _HOLIDAYS.building_track(district)
+	if forced != "":
+		picked["track"] = forced
+		return
+	if not _HOLIDAYS.is_county(district):
+		_maybe_field_office(district, slug, picked)
+	if bool(picked.get("cogdo", false)):
+		return
+	var plan: Dictionary = _plans.get(_key(district, slug), {})
+	picked["mix"] = _BUILDINGS.shared_with(String(picked.get("track", "c")), plan.get("tracks", []), int(picked.get("floors", 1)))
+
+
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
-	# CogdoRatio 0.5 of the street's building quota. The taking cog is a Sellbot.
+	# CogdoRatio 0.5 of the street's building quota. It belongs to the department of the Cog
+	# that takes the shop, and each department has a Field Office of its own.
 	# FieldOfficeNumFloors is 1 game floor; CogdoLayout adds the executive battle.
 	# A lot marked narrow has a neighbor where the office's wide front would go.
 	if bool(picked.get("narrow", false)):
@@ -565,7 +577,7 @@ func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> voi
 	if total <= 0 or randi() % total >= need_cogdo:
 		return
 	picked["cogdo"] = true
-	picked["track"] = "s"
+	picked["mix"] = ""
 	picked["floors"] = 2
 
 
@@ -779,11 +791,22 @@ func _tick_buildings(delta: float) -> void:
 	for key in _blocks.keys():
 		var rows: Array = _blocks[key]
 		var changed := false
+		var gone: Array = []
 		for item in rows:
 			if not (item is Dictionary):
 				continue
 			var row: Dictionary = item
 			var state := String(row.get("state", "suit"))
+			if _BUILDINGS.office_shut(row):
+				var been := absi(now - int(row.get("since", 0)))
+				if state == "suit" and been >= _SHUT_STAYS:
+					row["state"] = "liberating"
+					row["since"] = now
+					changed = true
+					continue
+				if state == "liberating" and been >= _TURN_BACK:
+					gone.append(row)
+					continue
 			if state == "becoming" and absi(now - int(row.get("since", 0))) >= _LANDED:
 				# The tower is down. Its Cogs can start coming out.
 				row["state"] = "suit"
@@ -797,6 +820,9 @@ func _tick_buildings(delta: float) -> void:
 			row["state"] = "becoming"
 			row["since"] = now
 			row.erase("clear_left")
+			changed = true
+		if not gone.is_empty():
+			rows = rows.filter(func(row: Variant) -> bool: return not gone.has(row))
 			changed = true
 		if not changed:
 			continue
@@ -1230,6 +1256,7 @@ func _step_fly(cog: Dictionary, delta: float, leaving: bool) -> bool:
 
 func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: float) -> void:
 	_retire_invasion(record)
+	_retire_dress(record, delta)
 	# adjustSuitPopulation drifts the street every five minutes. Upkeep is separate.
 	_drift(record, delta)
 	var left := float(record.get("upkeep", 10.0)) - delta
@@ -1299,6 +1326,38 @@ func _retire_invasion(record: Dictionary) -> void:
 		if busy:
 			kept.append(cog)
 	record["cogs"] = kept
+
+
+## Sends home any Cog still dressed for an invasion that is over. A saved street
+## or a long battle can keep one past the end.
+func _retire_dress(record: Dictionary, delta: float) -> void:
+	var district := int(record.get("district", 1))
+	var slug := String(record.get("slug", ""))
+	var key := _key(district, slug)
+	var left := float(_dress_left.get(key, StreetSuits.DRESS_CHECK)) - delta
+	_dress_left[key] = left if left > 0.0 else StreetSuits.DRESS_CHECK
+	if left > 0.0:
+		return
+	var plan: Dictionary = _HOLIDAYS.plan_for(district)
+	var fights := get_node_or_null("StreetFights")
+	for job: Dictionary in record.get("cogs", []):
+		var phase := int(job.get("phase", 1))
+		if phase == 2 or phase == 3:
+			continue
+		var worn: Variant = job.get("cog", {})
+		if not (worn is Dictionary) or not StreetSuits.overdressed(worn as Dictionary, plan):
+			continue
+		if fights != null and bool(fights.call("cog_paused", int(job.get("do_id", 0)))):
+			continue
+		var take: Dictionary = job.get("takeover", {})
+		if not take.is_empty():
+			release_takeover(district, slug, int(take.get("block", 0)))
+			job["takeover"] = {}
+			job["take_stage"] = "lane"
+		job["phase"] = 2
+		job["fly"] = 0.0
+		job["ground"] = _vec_at(job, "position", Vector3.ZERO)
+		job["pathed"] = false
 
 
 func _stale_invasion(record: Dictionary, sig: String) -> bool:

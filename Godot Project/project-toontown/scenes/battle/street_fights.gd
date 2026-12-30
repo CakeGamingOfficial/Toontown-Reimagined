@@ -13,6 +13,8 @@ const _LATE := preload("res://scenes/battle/late_cog.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -113,6 +115,9 @@ const _TOON_HEAD: Array = [
 var _fights: Array = []
 ## Gag experience from the floors already cleared, paid out on the top floor.
 var _floor_bank: Dictionary = {}
+## What the Critic's show keeps back from the players, by fight: the Cogs of the six acts, and
+## the gags each Toon walked in with.
+var _backstage: Dictionary = {}
 var _next := 1
 ## Street name to its map, for streets that are not open on this computer.
 var _maps: Dictionary = {}
@@ -154,6 +159,7 @@ func _process(delta: float) -> void:
 			gone.append(fight)
 	for fight in gone:
 		_fights.erase(fight)
+		_backstage.erase(int((fight as Dictionary)["id"]))
 	_publish_wait -= delta
 	if _dirty.is_empty() or _publish_wait > 0.0:
 		return
@@ -292,6 +298,8 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		fight["in_turn"] = true
 	_next += 1
 	_fights.append(fight)
+	if reserves.any(func(cog: Variant) -> bool: return cog is Dictionary and (cog as Dictionary).has("seat")):
+		_set_backstage(fight)
 	if building != 0 and floor_index <= 0:
 		_floor_bank.erase(building)
 	if building != 0 and _floor_bank.has(building):
@@ -310,6 +318,8 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		if not member.is_empty():
 			member["seat"] = int(toon.get("seat", seat_at))
 		seat_at += 1
+	if _backstage.has(int(fight["id"])):
+		_CROWD.open(fight)
 	_place(fight)
 	_begin_faceoff(fight)
 	return int(fight.get("id", 0))
@@ -1103,6 +1113,13 @@ func _begin_faceoff(fight: Dictionary) -> void:
 	var shout := _SCENES.call_line(fight)
 	if shout != "":
 		fight["taunt"] = shout
+	var star := _SCENES.opening(fight)
+	if not star.is_empty():
+		# He is already in the room, so his scene comes before anyone moves.
+		lead = star
+		fight["taunt"] = ""
+		fight["taunt_for"] = float(_SCENES.of(star)["entrance"])
+		fight["left"] = float(fight["taunt_for"]) + walk
 	fight["taunt_cog"] = int(lead.get("id", 0))
 	fight["cam_side"] = 5.0 if randi() % 2 == 0 else -5.0
 	fight["cam_high"] = randi() % 3
@@ -1117,7 +1134,7 @@ func _face_walk(fight: Dictionary) -> float:
 			continue
 		var cog: Dictionary = item
 		var dist := _flat(_point(cog.get("from", [])), _point(cog.get("slot", [])))
-		longest = maxf(longest, dist / SUIT_SPEED)
+		longest = maxf(longest, _BOSS_PLACES.leave_seconds(_point((cog["perch"] as Array).slice(0, 3)), _point(cog.get("slot", []))) if cog.has("perch") else dist / SUIT_SPEED)
 	# DistributedBattleBldgAI waits out the run from elevatorPos (0, -30, 0).
 	if int(fight.get("building", 0)) != 0:
 		longest = maxf(longest, 30.0 / TOON_SPEED)
@@ -1151,6 +1168,11 @@ func _begin_input(fight: Dictionary) -> void:
 	fight["redo"] = []
 	fight["beats"] = []
 	_MINI.begin_round(fight)
+	if _CROWD.on(fight):
+		# He has left his desk by now, and stands in the line.
+		_CROWD.critic(fight).erase("perch")
+		_CROWD.begin_round(fight, _bags(fight))
+		_note_bags(fight)
 	fight["seq"] = int(fight.get("seq", 0)) + 1
 	_mark(fight)
 
@@ -1184,7 +1206,7 @@ func _resolve(fight: Dictionary) -> void:
 		body.erase("killed_track")
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
 	# in this round still counts toward the cap.
-	fight["credit_level"] = ToonLoadout.credit_level(suits)
+	fight["credit_level"] = ToonLoadout.credit_level(_CROWD.counted(suits))
 	var beats: Array = []
 	var runners: Array = []
 	var picks: Array = fight["choices"]
@@ -1242,7 +1264,7 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		# A cog that is still lured skips its attack. Sound, throw, and squirt
 		# already cleared the lure when they connected, so those cogs swing.
-		if bool(fighter.get("lured", false)):
+		if bool(fighter.get("lured", false)) or _CROWD.judging(fighter):
 			continue
 		if int(fighter.get("frozen", 0)) > 0:
 			fighter["frozen"] = int(fighter["frozen"]) - 1
@@ -1253,6 +1275,15 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if _BEAT.plays(fighter):
 			_loud_note(fight, fighter, beats)
+			continue
+		if _CROWD.rules(fighter):
+			_final_verdict(fight, fighter, beats)
+			continue
+		var panned := _CROWD.panned(fight, fighter)
+		if not panned.is_empty():
+			beats.append(_CROWD.write_review(fight, fighter, panned))
+			continue
+		if _CROWD.watches(fight, fighter):
 			continue
 		_suit_attack(fight, fighter, beats)
 	_MINI.end_round(fight, beats, _bags(fight))
@@ -1352,6 +1383,7 @@ func _apply_pet(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 		line["kind"] = "pet"
 		line["toon_hp"] = int(patient.get("hp", 0))
 		line["toon_id"] = int(patient.get("id", 0))
+		line["cheered"] = _CROWD.cheer(fight, int(patient.get("id", 0)))
 		beats.append(line)
 
 
@@ -1383,6 +1415,8 @@ func _apply_reward(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 			if int(suit.get("hp", 0)) <= 0:
 				continue
 			if target >= 0 and int(suit.get("id", -1)) != target:
+				continue
+			if _CROWD.judging(suit):
 				continue
 			var removed := int(suit.get("hp", 0))
 			suit["hp"] = 0
@@ -1478,6 +1512,7 @@ func _sos_heal(toon: Dictionary, fight: Dictionary, who: String, npc_name: Strin
 		var healed := _beat("%s called %s, who used %s and healed %d laff." % [who, npc_name, gag, gained], 0, gag_level, toon, {}, true, gained, "")
 		healed["toon_hp"] = int(patient.get("hp", 0))
 		healed["toon_id"] = int(patient.get("id", 0))
+		healed["cheered"] = _CROWD.cheer(fight, int(patient.get("id", 0)))
 		beats.append(healed)
 
 
@@ -1490,6 +1525,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		var body: Dictionary = item
 		# A cog defeated earlier in this track is still hit. A different track is not.
 		if int(body.get("hp", 0)) <= 0 and int(body.get("killed_track", -2)) != gag_track:
+			continue
+		if gag_track in [1, 2] and _CROWD.judging(body):
 			continue
 		living.append(body)
 	if living.is_empty():
@@ -1578,11 +1615,15 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var body: Dictionary = cog
 		# BattleCalculatorAI keeps a same-track gag when an earlier one already
 		# defeated the cog. The next track finds no target and does not swing.
+		# Nobody can trap or lure the Critic while he sits at his desk.
+		if track in [1, 2] and _CROWD.judging(body):
+			continue
 		if int(body.get("hp", 0)) > 0 or int(body.get("killed_track", -2)) == track:
 			living.append(body)
 	if living.is_empty():
 		return
 	var damage := _overclocked(fight, ToonLoadout.gag_damage(track, level, int(choice.get("exp", 0)), _buffed(fight, choice)))
+	damage = _CROWD.power(fight, int(toon.get("id", 0)), track, damage)
 	if _kills_instantly(toon):
 		damage = 9999
 	var group := ToonLoadout.affects_group(track, level)
@@ -1591,7 +1632,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 	var hit := true
 	var acc := 0
 	if track != 1:
-		var rolled: Dictionary = _toon_hit(fight, choice, living)
+		# He is hard to hit, but he doesn't make the others harder to hit.
+		var aimed := _CROWD.counted(living)
+		var rolled: Dictionary = _toon_hit(fight, choice, living if aimed.is_empty() else aimed)
 		hit = bool(rolled["hit"])
 		acc = int(rolled["acc"])
 	_note_hit(fight, track, level, target_id, group, hit)
@@ -1650,7 +1693,8 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 			beat["lasered"] = bool(suit.get("laser", false))
 		_tag_surge(fight, beat, track)
 		beats.append(beat)
-		_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), counted, beats.size() - 1)
+		if not _CROWD.judging(suit):
+			_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), counted, beats.size() - 1)
 		landed = true
 	_SUMMARY.note(fight, int(toon.get("id", 0)), who, harm, 0, 1)
 	if landed and track != 1:
@@ -1779,6 +1823,7 @@ func _heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, gag: String,
 		var healed := _beat("%s used a %s and healed %d laff." % [who, gag, gained], track, level, toon, {}, true, gained, "")
 		healed["toon_hp"] = int(patient.get("hp", 0))
 		healed["toon_id"] = int(patient.get("id", 0))
+		healed["cheered"] = _CROWD.cheer(fight, int(patient.get("id", 0)))
 		_tag_surge(fight, healed, track)
 		beats.append(healed)
 		landed = true
@@ -2230,6 +2275,25 @@ func _loud_note(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The Critic's Final Verdict. It hits every Toon, unless they had it thrown out.
+func _final_verdict(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var beat := _CROWD.rule(suit)
+	if String(beat["kind"]) != "verdict":
+		beats.append(beat)
+		return
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	var damage := _CROWD.verdict_damage(victims.size())
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The Final Verdict hit every Toon for %d damage!" % damage if lands else "The Final Verdict missed the Toons."
+	beat["banner"] = "He panned the whole show!" if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -2315,6 +2379,8 @@ func _finish_movie(fight: Dictionary) -> void:
 		fight["hall_won"] = true
 	if boss_down and kept.is_empty() and not toons.is_empty() and _TRIPS.kind_of(String(fight.get("slug", ""))) == "office":
 		fight["office_won"] = true
+	if _CROWD.on(fight) and not toons.is_empty():
+		_next_act(fight, kept)
 	_place(fight)
 	var building := int(fight.get("building", 0))
 	if toons.is_empty():
@@ -2448,7 +2514,8 @@ func _sum_tracks(have: Variant, extra: Variant) -> Array:
 ## floor has lost at least its join chance in cog laff, and the line is under 4.
 func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var reserves: Array = fight.get("reserves", [])
-	if reserves.is_empty() or kept.size() >= 4:
+	var show := _CROWD.on(fight)
+	if not show and (reserves.is_empty() or kept.size() >= 4):
 		return false
 	var wave := bool(fight.get("wave", false))
 	if wave and int(fight.get("boss_round", 0)) == 0 and kept.size() > 1:
@@ -2475,8 +2542,13 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		else:
 			stay.append(cog)
 	# The two sides of a boss battle share this list, so it is changed in place.
-	reserves.assign(stay)
-	if joining.is_empty():
+	if show:
+		joining = _CROWD.next_cogs(fight, kept, (_backstage[int(fight["id"])] as Dictionary)["acts"], reserves)
+	else:
+		reserves.assign(stay)
+	var descends := show and bool(fight.get("comes_down", false))
+	fight.erase("comes_down")
+	if joining.is_empty() and not descends:
 		return false
 	var indoors := int(fight.get("building", 0)) != 0
 	if indoors:
@@ -2492,6 +2564,10 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	for cog in joining:
 		_add_cog(fight, cog)
 		ids.append(int((cog as Dictionary).get("id", 0)))
+	if descends:
+		ids.push_front(int(_CROWD.critic(fight).get("id", 0)))
+	if show and _CROWD.stage(fight) == _CROWD.FINALE and not joining.is_empty():
+		_throw_back(fight)
 	fight["joining"] = ids
 	_place(fight)
 	fight["state"] = "reserves"
@@ -2501,7 +2577,15 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var span := 3.0
 	var hold := 0.0
 	var slug := String(fight.get("slug", ""))
-	if indoors:
+	if bool(fight.get("flying", false)):
+		# They get up out of their seats and fly over, one second apart.
+		var star := _SCENES.arriving(fight)
+		hold = 0.0 if star.is_empty() else float(_SCENES.of(star)["entrance"])
+		fight["flight_at"] = hold
+		span = hold + StreetCog.ACROSS + float(maxi(ids.size() - 1, 0)) * StreetCog.ACROSS_GAP
+		# The Toons don't get to pick a gag before everyone has landed.
+		hold = 0.0
+	elif indoors:
 		# openTime plus SUIT_HOLD_ELEVATOR_TIME. The doors then wait
 		# SUIT_LEAVE_ELEVATOR_TIME and take closeTime to shut.
 		hold = 3.0
@@ -2675,6 +2759,11 @@ func _beat(text: String, track: int, level: int, toon: Dictionary, cog: Dictiona
 		"react": clip,
 	}
 	_note_farewell(beat, cog)
+	if _CROWD.judging(cog) and hit and damage > 0:
+		# It lands, and he doesn't feel a thing.
+		beat["damage"] = 0
+		beat["shrugged"] = damage
+		beat["text"] = "%s He shrugged it off." % String(beat["text"])
 	if cog.has("coins"):
 		beat["coins"] = int(cog["coins"])
 		beat["soaked"] = int(cog.get("soaked", 0)) if hit and damage > 0 else 0
@@ -2797,6 +2886,8 @@ func _cog_named(fight: Dictionary, cog_id: int) -> Dictionary:
 
 
 func _hurt_cog(suit: Dictionary, damage: int, track := -1) -> void:
+	if _CROWD.judging(suit):
+		return
 	var before := int(suit.get("hp", 0))
 	suit["hp"] = maxi(before - maxi(_MINI.soak(suit, damage), 0), 0)
 	if before > 0 and int(suit.get("hp", 0)) <= 0 and track >= 0:
@@ -2869,6 +2960,91 @@ func _bags(fight: Dictionary) -> Array:
 	return bags
 
 
+## Keeps the Cogs of the six acts to itself. Only the nine in the seats are on the list
+## that every player can see.
+func _set_backstage(fight: Dictionary) -> void:
+	var everyone: Array = fight["reserves"]
+	_backstage[int(fight["id"])] = {
+		"acts": everyone.filter(func(cog: Dictionary) -> bool: return not cog.has("seat")),
+		"bags": {},
+	}
+	fight["reserves"] = everyone.filter(func(cog: Dictionary) -> bool: return cog.has("seat"))
+	fight.erase("in_turn")
+
+
+## What each Toon carries as the show starts. Later rounds don't change it.
+func _note_bags(fight: Dictionary) -> void:
+	var bags: Dictionary = (_backstage.get(int(fight["id"]), {}) as Dictionary).get("bags", {})
+	for toon: Dictionary in fight["toons"]:
+		var peer := int(toon.get("id", 0))
+		if not bags.has(peer):
+			bags[peer] = ToonNet.stored_counts(_avatar(toon)).duplicate(true)
+
+
+## The gags a Toon has used up since the show started, as [track, level, how many]. The best
+## gag of a track never comes back.
+func _used_up(fight: Dictionary, toon: Dictionary) -> Array:
+	var bags: Dictionary = (_backstage.get(int(fight["id"]), {}) as Dictionary).get("bags", {})
+	var had: Array = bags.get(int(toon.get("id", 0)), [])
+	var has := ToonNet.stored_counts(_avatar(toon))
+	var used: Array = []
+	for track: int in mini(had.size(), has.size()):
+		for level: int in mini((had[track] as Array).size(), 6):
+			var gone := int(had[track][level]) - int(has[track][level])
+			if gone > 0:
+				used.append([track, level, gone])
+	return used
+
+
+## Every player's own game puts these in its pouch, once for each new number in "n".
+func _give_back(fight: Dictionary, rows: Dictionary, why: String) -> void:
+	for toon: Dictionary in fight["toons"]:
+		ToonNet.persist_gifts(_avatar(toon), rows.get(str(int(toon.get("id", 0))), []))
+	fight["gifts"] = {"n": int((fight.get("gifts", {}) as Dictionary).get("n", 0)) + 1, "why": why, "rows": rows}
+
+
+## The crowd throws back one gag that each Toon has used. In the finale they also cheer up a Toon
+## who is alone.
+func _throw_back(fight: Dictionary) -> void:
+	var rows := {}
+	if _CROWD.stage(fight) == _CROWD.FINALE and _CROWD.standing(fight) == 1:
+		for toon: Dictionary in fight["toons"]:
+			if int(toon.get("hp", 0)) > 0:
+				var most := int(toon.get("max_hp", 1))
+				toon["hp"] = mini(int(toon["hp"]) + ceili(float(most) * _CROWD.ENCORE), most)
+				_persist_one(toon)
+	for toon: Dictionary in fight["toons"]:
+		var used := _used_up(fight, toon)
+		if not used.is_empty():
+			var gag: Array = used.pick_random()
+			rows[str(int(toon.get("id", 0)))] = [[gag[0], gag[1], 1]]
+	if not rows.is_empty():
+		_give_back(fight, rows, "crowd")
+
+
+## The end of an act of the Critic's show, and of its first half.
+func _next_act(fight: Dictionary, kept: Array) -> void:
+	var acting := _CROWD.stage(fight) == _CROWD.ACTS
+	if _CROWD.advance(fight, kept) != _CROWD.FINALE:
+		if acting:
+			_throw_back(fight)
+		return
+	fight["comes_down"] = true
+	var rows := {}
+	var rest := _CROWD.rest(int(_CROWD.show_of(fight)["stars"]), _CROWD.standing(fight))
+	for toon: Dictionary in fight["toons"]:
+		rows[str(int(toon.get("id", 0)))] = _used_up(fight, toon)
+		var most := int(toon.get("max_hp", 1))
+		toon["hp"] = clampi(int(toon.get("hp", 1)) + ceili(float(most) * rest), 1, most)
+		_persist_one(toon)
+	_give_back(fight, rows, "refill")
+
+
+## The stars of the Critic's show, for the jellybeans at the end.
+func stars_of(fight_id: int) -> int:
+	return int(_CROWD.show_of(_by_id(fight_id)).get("stars", 0))
+
+
 func _persist_gags(fight: Dictionary) -> void:
 	var picks: Array = fight.get("choices", [])
 	for index in picks.size():
@@ -2937,6 +3113,9 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	}
 	if cog.has("from_h"):
 		row["from_h"] = float(cog["from_h"])
+	for key: String in ["perch", "immune", "seat"]:
+		if cog.has(key):
+			row[key] = cog[key]
 	if bool(cog.get("stunned", false)):
 		# It misses the first round, and is itself again for the second.
 		row["lured"] = true
@@ -2956,6 +3135,12 @@ func _place(fight: Dictionary) -> void:
 	else:
 		right = right.normalized()
 	var cogs: Array = fight.get("cogs", [])
+	if _CROWD.on(fight):
+		# He keeps his end of the line, nearest to his desk.
+		var star := _CROWD.critic(fight)
+		if not star.is_empty():
+			cogs.erase(star)
+			cogs.append(star)
 	var toons: Array = fight.get("toons", [])
 	var standing := 0
 	for index in toons.size():
@@ -2995,7 +3180,7 @@ func _place(fight: Dictionary) -> void:
 func _boss_row(fight: Dictionary, row: Array) -> Array[float]:
 	var spots: Array[float] = []
 	var cogs: Array = fight.get("cogs", [])
-	if not String(fight.get("slug", "")).begins_with("boss_") or cogs.size() < 2 or cogs.size() > row.size():
+	if not String(fight.get("slug", "")).begins_with("boss_") and not _CROWD.on(fight) or cogs.size() < 2 or cogs.size() > row.size():
 		return spots
 	var at := 0.0
 	for index in cogs.size():

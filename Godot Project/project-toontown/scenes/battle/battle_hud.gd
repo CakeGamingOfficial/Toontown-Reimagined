@@ -547,6 +547,14 @@ func _choose_new(view: Vector2) -> void:
 	_back.position = Vector2(view.x * 0.5 - 208.0 * u, _banner_top(view, u))
 
 
+## Words above "Which Cog?" have to end over this line.
+func roof() -> float:
+	if not _UI.painted_look() or _banner_text == "" or not is_visible_in_tree() or _state != "input":
+		return INF
+	var view := get_viewport().get_visible_rect().size / scale.y
+	return _banner_top(view, _TRAY.unit(view.y * scale.y)) * scale.y
+
+
 func _banner_top(view: Vector2, u: float) -> float:
 	return view.y * 0.5 if _look == _UI.LOOK_NEW_CLASSIC else _TRAY.row_top(view, u) - 126.0 * u
 

@@ -1,13 +1,16 @@
 extends Node3D
 
 ## The metal that flies out of a Cog as it is defeated: riveted gears, springs, nuts and
-## bolts. Some of the gears carry the emblem of the Cog's department on a painted dial. They
+## bolts. Most of the gears are the Cog's own department's: bar charts for Sellbots, dollar
+## signs for Cashbots, gavels for Lawbots, ties for Bossbots and blueprints for Protobots. They
 ## tumble, fall, bounce on the floor and come to rest, and shrink away when their time is up.
 ## The battle says when, on the original's timing, and this does the rest.
 
 const _PARTS := preload("res://assets/battle/props/cog_scraps.glb")
-## Gears are most of it. The other names come up less often.
-const _GEARS: Array[String] = ["badge", "badge", "badge", "wheel", "wheel", "cogwheel", "cogwheel", "ring"]
+## One gear for each department, called gear_s, gear_m, gear_l, gear_c and gear_p.
+const _DEPT_GEARS := preload("res://assets/battle/props/dept_gears.glb")
+## Gears are most of it. A badge is the gear of the Cog's department.
+const _GEARS: Array[String] = ["badge", "badge", "badge", "badge", "badge", "wheel", "cogwheel", "ring"]
 const _BITS: Array[String] = ["spring", "bolt", "nut"]
 const _SIZE := {"badge": 0.56, "wheel": 0.52, "cogwheel": 0.42, "ring": 0.46, "spring": 0.34, "bolt": 0.3, "nut": 0.3}
 ## Half of what a part is thick, so it lies on the floor and not in it.
@@ -17,7 +20,6 @@ const _IRON := Color(0.36, 0.35, 0.45)
 const _CHROME := Color(0.86, 0.89, 0.95)
 const _BRASS := Color(0.88, 0.66, 0.26)
 const _COPPER := Color(0.8, 0.45, 0.28)
-const _ICONS: Dictionary = preload("res://scenes/battle/cog_card.gd")._ICONS
 ## The dials of the gears are painted in the colour of the Cog's department.
 const _PAINT := {
 	"c": Color(0.62, 0.38, 0.24),
@@ -42,6 +44,19 @@ void fragment() {
 	ALBEDO = tint * (mix(0.32, 0.95, up) + band) + vec3(glint * 0.55);
 }
 "
+## The same light, over a gear with its own painted picture.
+const _SHINE_PAINTED := "
+shader_type spatial;
+render_mode unshaded;
+uniform sampler2D skin : source_color, filter_linear_mipmap;
+
+void fragment() {
+	vec3 way = normalize(NORMAL);
+	float up = way.y * 0.5 + 0.5;
+	float glint = pow(max(dot(way, normalize(vec3(-0.45, 0.6, 0.66))), 0.0), 14.0);
+	ALBEDO = texture(skin, UV).rgb * mix(0.62, 1.22, up) + vec3(glint * 0.3);
+}
+"
 const _PULL := 30.0
 const _BOUNCE := 0.42
 const _SHRINK := 0.35
@@ -49,6 +64,7 @@ const _SHRINK := 0.35
 static var _meshes: Dictionary = {}
 static var _paints: Dictionary = {}
 static var _shine: Shader
+static var _shine_painted: Shader
 
 var _flying: Array[Dictionary] = []
 
@@ -61,8 +77,9 @@ func throw(count: int, from: Vector3, ground: float, dept: String, push: float, 
 		if not _meshes.has(part):
 			continue
 		var node := MeshInstance3D.new()
-		node.mesh = _meshes[part]
+		node.mesh = _mesh_of(part, dept)
 		_dress(node, part, dept)
+		var thick: float = node.mesh.get_aabb().size.y * 0.5 if part == "badge" else float(_THICK[part])
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -76,7 +93,7 @@ func throw(count: int, from: Vector3, ground: float, dept: String, push: float, 
 			"spin": randf_range(6.0, 15.0),
 			"turn": node.basis.get_rotation_quaternion(),
 			"size": big,
-			"floor": ground + float(_THICK[part]) * big,
+			"floor": ground + thick * big,
 			"flat": part != "spring" and part != "bolt",
 			"age": 0.0,
 			"life": life * randf_range(0.9, 1.0),
@@ -147,7 +164,7 @@ func _rest_turn(one: Dictionary) -> Quaternion:
 static func gear(part: String, dept: String) -> MeshInstance3D:
 	_load_parts()
 	var node := MeshInstance3D.new()
-	node.mesh = _meshes[part]
+	node.mesh = _mesh_of(part, dept)
 	_dress(node, part, dept)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
@@ -156,14 +173,24 @@ static func gear(part: String, dept: String) -> MeshInstance3D:
 static func _load_parts() -> void:
 	if not _meshes.is_empty():
 		return
-	var root := _PARTS.instantiate()
-	for found: Node in root.find_children("*", "MeshInstance3D", true, false):
-		_meshes[String(found.name)] = (found as MeshInstance3D).mesh
-	root.free()
+	for scene: PackedScene in [_PARTS, _DEPT_GEARS]:
+		var root := scene.instantiate()
+		for found: Node in root.find_children("*", "MeshInstance3D", true, false):
+			_meshes[String(found.name)] = (found as MeshInstance3D).mesh
+		root.free()
+
+
+static func _mesh_of(part: String, dept: String) -> Mesh:
+	if part != "badge":
+		return _meshes[part]
+	return _meshes.get("gear_" + dept, _meshes["gear_c"])
 
 
 ## A gear is bare metal with bright rivets and a painted dial.
 static func _dress(node: MeshInstance3D, part: String, dept: String) -> void:
+	if part == "badge":
+		node.set_surface_override_material(0, _painted(node.mesh))
+		return
 	var metal := _STEEL
 	var roll := randf()
 	if part == "wheel" or part == "cogwheel":
@@ -177,8 +204,6 @@ static func _dress(node: MeshInstance3D, part: String, dept: String) -> void:
 				node.set_surface_override_material(surface, _paint(_PAINT.get(dept, _BRASS)))
 			"trim":
 				node.set_surface_override_material(surface, _paint(_CHROME))
-			"badge":
-				node.set_surface_override_material(surface, _emblem(dept))
 			_:
 				node.set_surface_override_material(surface, _paint(metal))
 
@@ -196,12 +221,16 @@ static func _paint(tint: Color) -> ShaderMaterial:
 	return _paints[key]
 
 
-static func _emblem(dept: String) -> StandardMaterial3D:
-	var key := "emblem_" + dept
+static func _painted(mesh: Mesh) -> ShaderMaterial:
+	var key := mesh.get_rid()
 	if not _paints.has(key):
-		var material := StandardMaterial3D.new()
-		material.albedo_texture = _ICONS.get(dept, _ICONS["c"])
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		material.roughness = 0.5
+		if _shine_painted == null:
+			_shine_painted = Shader.new()
+			_shine_painted.code = _SHINE_PAINTED
+		var material := ShaderMaterial.new()
+		material.shader = _shine_painted
+		var own := mesh.surface_get_material(0) as BaseMaterial3D
+		if own != null:
+			material.set_shader_parameter("skin", own.albedo_texture)
 		_paints[key] = material
 	return _paints[key]

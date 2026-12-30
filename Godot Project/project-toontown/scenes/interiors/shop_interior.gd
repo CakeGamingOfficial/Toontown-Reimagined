@@ -11,6 +11,7 @@ const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
 const _FARM := preload("res://scenes/interiors/farm_room.gd")
+const _PLAQUE := preload("res://scenes/interiors/rescue_plaque.gd")
 const _ROOM := "res://assets/interiors/shops/shop_%d.glb"
 # ToonInterior.enter plays TownLoader.activityMusic. Daisy Gardens uses its
 # street theme for that track. The others have a separate activity file.
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_light_room()
 	_build_room()
 	_place_keepers()
+	_PLAQUE.hang(self, _DOOR.zone)
 	_play_music()
 	_TOON.attach(self)
 

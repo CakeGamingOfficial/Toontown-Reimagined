@@ -9,6 +9,7 @@ Writes to assets/interiors/toontorial:
   tom_shop.json, town_shop.json, town_plaza.json     what toons bump into
   town_shop_floor.json, town_plaza_floor.json        what they stand on
   town_words.json  what is written on the signs
+  town_props.json  where the models from tools/build_meshy_props.py go
 and three pictures to assets/tunnels.
 
 Toon HQ is the original one, and tutorial_dress.gd puts the new tunnel in. The town is in the scene twice, once
@@ -63,6 +64,13 @@ class Solid:
 
 
 WORDS = {"shop": [], "front": [], "town": []}
+PROPS = {"shop": [], "front": [], "town": []}
+
+
+def prop(where, model, at, turn, wide, tall, picture=""):
+    """A Meshy model. wide is how much it is stretched sideways, for a model that is one unit tall."""
+    PROPS[where].append({"model": model, "at": [round(at[0], 3), round(at[2], 3), round(-at[1], 3)], "turn": round(math.degrees(turn), 2),
+                         "size": [round(wide, 3), round(tall, 3)], "picture": picture})
 
 
 def words(where, text, at, turn, tall, color=INK):
@@ -383,26 +391,28 @@ def place(m, where, part, said, spot, n):
         words(where, text, (spot[0] + p[0] * c - p[1] * s, spot[1] + p[0] * s + p[1] * c, spot[2] + p[2]), turn, tall)
 
 
-def tower(m, at, look, tall=21.0, r=2.7):
-    m.lathe(look["wall"][0], (at[0], at[1], 0), [(r * 1.12, 0), (r * 1.12, 1.4), (r, 1.5), (r * .96, tall * .5), (r * 1.08, tall)], look["wall"][1], 16, (3, 3))
-    for z in (1.4, tall * .46, tall - .3):
-        m.lathe("stucco", (at[0], at[1], z), [(r, -.05), (r * 1.2, .05), (r * 1.2, .5), (r, .6)], look["trim"], 16)
-    m.lathe("shingle", (at[0], at[1], tall), [(r * 1.55, -.3), (r * 1.05, 1.6), (r * .5, 5.2), (.05, 8.2)], look["roof"], 16, (5, 3))
-    m.lathe("plain", (at[0], at[1], tall), [(r * 1.0, -.1), (r * 1.55, -.32)], tone(look["roof"], .6), 16)
-    m.ball((at[0], at[1], tall + 8.5), .5, look["pop"], 9, 6)
+def tower(at, count):
+    """A crooked tower on a corner, with its door to the avenue."""
+    prop("town", "shop_b", (*at, 0), facing((0, 1 if at[1] < 20 else -1)), 20.5, 25.0, ("", "pink", "mint")[count % 3])
 
 
-def tree(m, at, size, tint, rnd):
-    skin_ = "leaves" if tint[1] > max(tint[0], tint[2]) else "stucco"     # the leaf picture turns blossoms brown
-    x, y = at
-    lean = rnd.uniform(-.5, .5)
-    m.tube([(x, y, -.2), (x + lean * .3, y, 2.2 * size), (x + lean, y, 4.6 * size), (x + lean * .7, y, 7.0 * size)], lambda t: (.78 - .42 * t) * size, (.66, .44, .30), 8, "timber", (2, 4))
-    m.lathe("timber", (x, y, 0), [(1.25 * size, -.05), (.7 * size, .9 * size)], (.62, .41, .28), 8, (3, 1))
-    turn = rnd.uniform(0, TAU)
-    puffs = [(0, 0, 9.6, 3.3)] + [(math.cos(turn + TAU * i / 5) * 2.4, math.sin(turn + TAU * i / 5) * 2.4, 7.4 + (i % 2) * .9, 2.35) for i in range(5)]
-    for px, py, pz, r in puffs:
-        c = tone(tint, rnd.uniform(.94, 1.05))
-        m.ball((x + lean + px * size, y + py * size, pz * size), (r * size, r * size, r * .86 * size), lambda a, b, c=c: tone(c, .74 + .30 * a / 6), 10, 7, skin_)
+def crooked_house(where, w, spot, n, count):
+    """Takes the place of a house, with its wall on the same line."""
+    wide = w / .89
+    at = (spot[0] - n[0] * wide * .40, spot[1] - n[1] * wide * .40, 0)
+    prop(where, "shop_d", at, facing(n), wide, wide * 1.12, ("", "blue", "pink")[count % 3])
+
+
+def tree(at, size, tint, rnd):
+    kind = "green" if tint[1] > max(tint[0], tint[2]) else "pink" if tint[2] > .6 else "gold"
+    if kind == "green" and rnd.random() < .4:
+        kind = ""
+    prop("town", "tree", (*at, -.1), rnd.uniform(0, TAU), 16.0 * size, 12.6 * size * rnd.uniform(.94, 1.06), kind)
+
+
+def lamppost(solid, at, turn):
+    prop("town", "lamp", (*at, 0), turn, 13.5, 11.5)
+    solid.post(at, .95)
 
 
 def hedge(m, a, b, rnd, tall=7.0):
@@ -421,17 +431,6 @@ def hedge(m, a, b, rnd, tall=7.0):
         part = Model(PICTURES)
         bloom(part, (0, 0, 0), .55, rnd.choice([PINK, CREAM, GOLD, PURPLE]))
         put(m, part, (p[0] + n[0] * 1.45, p[1] + n[1] * 1.45, z), facing(n))
-
-
-def lamppost(m, solid, at, turn):
-    part = Model(PICTURES)
-    part.lathe("plain", (0, 0, 0), [(.95, 0), (.95, .35), (.6, .7), (.42, 1.4), (.55, 1.6), (.28, 1.9), (.24, 6.0)], TEAL, 10)
-    part.tube([(0, 0, 6.0), (.15, 0, 8.4), (0, 0, 9.8), (-.7, 0, 10.7), (-1.6, 0, 10.6), (-2.0, 0, 9.9)], .22, TEAL, 7)
-    part.ball((0, 0, 6.1), .42, GOLD, 9, 6)
-    part.lathe("plain", (-2.0, 0, 9.3), [(1.05, -.2), (.7, .4), (.2, .75)], RED, 12)
-    part.ball((-2.0, 0, 8.9), .66, (1.0, .95, .70), 10, 7)
-    put(m, part, (at[0], at[1], 0), turn)
-    solid.post(at, .75)
 
 
 def bench(m, solid, at, turn):
@@ -481,111 +480,6 @@ def disc(m, at, r0, r1, color, count=40):
         tint = color(i) if callable(color) else color
         m.quad("stucco", [(at[0] + math.cos(g) * r, at[1] + math.sin(g) * r, at[2]) for g, r in ((a, r0), (b, r0), (b, r1), (a, r1))], [(0, 0, 1)] * 4,
                [(math.cos(g) * r / 5, math.sin(g) * r / 5) for g, r in ((a, r0), (b, r0), (b, r1), (a, r1))], [tint] * 4, False)
-
-
-def gag_shelf(wide, rows, rnd):
-    """Shelves of gags against a wall, facing -y."""
-    m = Model(PICTURES)
-    x = wide / 2
-    top = rows[-1] + 2.5
-    m.box("planks", (-x, .9, 0), (x, 1.1, top), tone(WOOD, .78), 5)
-    for s in (-x, x - .35):
-        m.box("planks", (s, -.8, 0), (s + .35, 1.1, top), WOOD, 5, .06)
-    m.box("stucco", (-x - .3, -1.1, top - .1), (x + .3, 1.1, top + .4), RED, 5, .12)
-    for i in range(int(wide / 1.3)):
-        m.ball((-x + wide * (i + .5) / int(wide / 1.3), -1.12, top + .15), .2, (1.0, .92, .60), 7, 5)
-    m.box("planks", (-x, -.75, .1), (x, .9, rows[0] - .1), tone(TEAL, 1.1), 5, .08)
-    for i in range(max(int(wide / 2.6), 1)):
-        c = -x + wide * (i + .5) / max(int(wide / 2.6), 1)
-        m.box("planks", (c - 1.0, -.9, .5), (c + 1.0, -.7, rows[0] - .5), CREAM, 5, .08)
-        m.ball((c, -1.0, rows[0] * .5), .16, GOLD, 8, 5)
-    for z in rows:
-        m.box("planks", (-x, -.9, z - .2), (x, 1.0, z), tone(WOOD, 1.1), 5, .05)
-        c = -x + .95
-        while c < x - .7:
-            pick = rnd.randrange(6)
-            if pick == 0:
-                pie(m, (c, 0, z), .55, rnd.choice([CREAM, PINK, (.74, .46, .86), (.98, .84, .44)]))
-            elif pick == 1:
-                part = Model(PICTURES)
-                seltzer(part, (0, 0, 0), rnd.choice([(.52, .80, .98), (.96, .62, .74), (.62, .88, .62)]))
-                put(m, part, (c, 0, z), 0, .92)
-            elif pick == 2:       # a flower that squirts
-                m.lathe("plain", (c, 0, z), [(.34, 0), (.46, .7), (.52, .72), (.52, .86), (0, .8)], ORANGE, 10)
-                m.tube([(c, 0, z + .8), (c, -.05, z + 1.4)], .06, LEAF, 5)
-                flower(m, (c, -.15, z + 1.45), .46, rnd.choice([GOLD, PINK, CREAM]), (.46, .26, .12), 7)
-            elif pick == 3:       # a horn
-                m.lathe("plain", (c, -.1, z + .5), [(.02, -.3), (.1, -.2), (.13, .2), (.2, .5), (.44, .75), (.38, .78), (0, .4)], GOLD, 11, axis="y")
-                m.ball((c, .85, z + .5), .3, RED, 8, 6)
-            elif pick == 4:       # presents
-                tint = rnd.choice(FLAGS)
-                m.box("plain", (c - .5, -.45, z), (c + .5, .5, z + 1.0), tint, 4, .07)
-                m.box("plain", (c - .1, -.49, z), (c + .1, .54, z + 1.04), CREAM, 4)
-                m.ball((c, 0, z + 1.12), .2, CREAM, 7, 5)
-            else:                 # a jar of gumballs
-                m.lathe("plain", (c, 0, z), [(.42, 0), (.5, .2), (.5, .85), (.34, 1.05), (0, 1.05)], (.80, .93, .98), 11)
-                for i in range(7):
-                    a = TAU * i / 7
-                    m.ball((c + math.cos(a) * .42, math.sin(a) * .42, z + .28 + .2 * (i % 3)), .15, rnd.choice(FLAGS), 5, 4)
-                m.lathe("plain", (c, 0, z + 1.05), [(.42, 0), (.42, .2), (0, .24)], RED, 11)
-            c += rnd.uniform(1.25, 1.5)
-    return m
-
-
-def gear(m, at, r, color, teeth=10):
-    shape = []
-    for i in range(teeth * 4):
-        k = r * (1.0 if i % 4 < 2 else .80)
-        a = TAU * i / (teeth * 4)
-        shape.append((math.cos(a) * k, math.sin(a) * k))
-    m.slab(at, shape, .4, color)
-    m.slab(add(at, (0, -.4, 0)), round_shape(r * .4, 12), .15, tone(color, .8), .1)
-
-
-def pie_machine():
-    """Tom's own invention: flour goes in at one end and cream pies come out of the other. Faces -y."""
-    m = Model(PICTURES)
-    m.box("stucco", (-8, -.6, 0), (8, 2.2, .7), (.52, .48, .62), 5, .1)
-    m.box("plain", (-7.6, 0, .7), (-2.4, 2.0, 6.2), RED, 5, .25)
-    m.lathe("plain", (-5.0, 1.0, 6.2), [(.7, 0), (.7, .5), (2.1, 2.3), (2.1, 2.6), (1.9, 2.6), (.5, .7)], METAL, 16)
-    m.ball((-5.0, 1.0, 8.5), (1.8, 1.8, .7), CREAM, 14, 7)
-    for x, z in ((-6.6, 1.2), (-3.4, 1.2), (-6.6, 5.7), (-3.4, 5.7)):
-        m.ball((x, -.02, z), .16, GOLD, 7, 5)
-    m.slab((-5.0, 0, 3.7), round_shape(1.35, 20), .25, CREAM)
-    for i in range(9):
-        a = math.radians(210 - 30 * i)
-        m.box("plain", (-5.0 + math.cos(a) * 1.08 - .06, -.32, 3.7 + math.sin(a) * 1.08 - .06), (-5.0 + math.cos(a) * 1.08 + .06, -.22, 3.7 + math.sin(a) * 1.08 + .06), INK, 4)
-    m.tube([(-5.0, -.34, 3.7), (-4.35, -.34, 4.4)], .08, RED, 5)
-    gear(m, (-1.0, .3, 4.6), 1.35, GOLD)
-    gear(m, (.75, .3, 3.2), 1.0, TEAL, 8)
-    gear(m, (1.0, .5, 5.5), .95, PURPLE, 8)
-    m.box("plain", (-2.4, .3, .7), (2.0, 2.0, 6.4), (.42, .66, .88), 5, .2)
-    m.tube([(-3.5, 1.2, 6.2), (-3.4, 1.2, 8.2), (-1.8, 1.2, 9.4), (.6, 1.2, 9.2), (1.2, 1.2, 7.6), (1.2, 1.2, 6.4)], .42, METAL, 10)
-    m.tube([(1.9, 1.4, 5.0), (3.4, 1.4, 6.6), (5.2, 1.4, 6.4), (5.4, 1.2, 5.2)], .36, METAL, 9)
-    m.lathe("plain", (5.4, 1.0, 4.2), [(.55, 0), (.75, .4), (.8, 1.2), (.4, 1.5)], GOLD, 12)
-    for i, tint in enumerate((RED, GOLD, GREEN)):
-        m.ball((-1.6 + i * 1.3, .28, 1.6), .32, tint, 9, 6)
-    # The belt, and three pies on their way.
-    m.box("plain", (2.0, -.2, .7), (8.0, 2.0, 2.2), (.42, .38, .52), 5, .1)
-    m.box("tread", (2.0, -.4, 2.2), (8.2, 2.1, 2.5), (.56, .52, .62), 4, .1)
-    for x in (2.8, 4.6, 6.4, 7.7):
-        m.lathe("plain", (x, -.32, 1.9), [(0, 0), (.3, .02), (.3, .2)], GOLD, 10, axis="y")
-    for x, tint in ((3.5, (.90, .66, .36)), (5.4, CREAM), (7.3, CREAM)):
-        pie(m, (x, .8, 2.5), .72, tint)
-    m.tube([(7.7, 1.6, 2.4), (7.7, 1.6, 5.4)], .12, GOLD, 6)
-    m.ball((7.7, 1.6, 5.7), .42, RED, 9, 6)
-    return m
-
-
-def giant_seltzer(m, at):
-    x, y = at
-    m.lathe("stucco", (x, y, 0), [(2.4, 0), (2.4, .6), (2.0, .8), (0, .8)], RED, 20)
-    m.lathe("plain", (x, y, .8), [(1.7, 0), (1.85, .4), (1.85, 4.2), (1.2, 5.6), (.7, 6.0), (.7, 6.4), (0, 6.4)], lambda r, c: tone((.52, .82, .98), 1.0 + .10 * math.cos(c / 18 * TAU)), 18)
-    m.lathe("plain", (x, y, 2.4), [(1.87, 0), (1.92, .1), (1.92, 1.9), (1.87, 2.0)], CREAM, 18)
-    m.lathe("plain", (x, y, 7.2), [(.85, 0), (.85, .9), (.3, 1.3), (0, 1.3)], METAL, 14)
-    m.tube([(x, y, 7.8), (x - 1.3, y, 8.1), (x - 2.0, y, 7.2)], .24, METAL, 8)
-    m.tube([(x, y, 8.3), (x + 1.2, y, 8.7), (x + 1.9, y, 7.9)], .15, RED, 7)
-    star(m, (x, y - 1.92, 3.4), .8, GOLD, thick=.1)
 
 
 def shop():
@@ -665,7 +559,8 @@ def shop():
         pie(m, (p[0], p[1], p[2] + i * .52), .78, CREAM)
     # Behind him: shelves to both sides, and the shop's own pie in the middle.
     for x, wide in ((-10.6, 6.4), (10.9, 3.6)):
-        put(m, gag_shelf(wide, (2.6, 5.0, 7.4), rnd), (x, 27.8, 0))
+        for dx in (-1.7, 1.7) if wide > 6 else (0,):
+            prop("shop", "shelf", (x + dx, 27.6, 0), 0, 10.4, 9.2)
         solid.box(x - wide / 2 - .3, 26.6, x + wide / 2 + .3, 29)
     m.slab((1.0, 29, 6.0), round_shape(2.9, 28), .25, GOLD)
     m.slab((1.0, 29, 6.0), round_shape(2.55, 28), .35, RED)
@@ -680,17 +575,18 @@ def shop():
         star(m, (1.0 + s * 6.5, 28.7, 10.15), .95, GOLD)
     words("shop", "Tom's Gags & Giggles", (1.0, 28.5, 10.1), 0, 1.05)
     # The machine along the right wall.
-    put(m, pie_machine(), (17.5, 10.6, 0), facing((-1, 0)))
-    solid.box(15.2, 2.4, 20, 18.8)
+    prop("shop", "pieomatic", (16.6, 10.6, 0), facing((-1, 0)), 8.2, 8.2)
+    solid.box(13.4, 5.0, 20, 16.2)
     sign = Model(PICTURES)
     board(sign, (0, 0, 0), 6.4, 1.2, GOLD, TEAL)
     put(m, sign, (20.0, 10.6, 10.0), facing((-1, 0)))
     words("shop", "Pie-O-Matic", (19.5, 10.6, 9.97), facing((-1, 0)), .85)
     # The near side: shelves, a place to sit, and a very large bottle.
     for x, wide in ((-3.2, 7.8), (6.4, 7.8)):
-        put(m, gag_shelf(wide, (2.6, 5.0, 7.4), rnd), (x, -7.8, 0), math.pi)
+        for dx in (-1.9, 1.9):
+            prop("shop", "shelf", (x + dx, -7.6, 0), math.pi, 10.4, 9.2)
         solid.box(x - wide / 2 - .3, -9, x + wide / 2 + .3, -6.6)
-    giant_seltzer(m, (14.2, -1.6))
+    prop("shop", "seltzer", (14.2, -1.6, 0), facing(unit((-1, .6, 0))), 11.5, 9.6)
     solid.post((14.2, -1.6), 2.6)
     couch = seat("tt", 6.0)
     put(m, couch, (-14.2, 3.0, 0), facing((1, 0)))
@@ -842,28 +738,21 @@ def curb(m, field, level, box, step, tall, wide, color):
 
 
 def fountain(m, solid, at):
-    """A flower that squirts, standing in a pool."""
+    """A flower that squirts, standing in a pool. The stone and the flower are a Meshy model."""
     x, y = at
-    m.lathe("stucco", (x, y, 0), [(8.2, 0), (8.2, .3), (7.6, .5), (7.6, 1.9), (8.1, 2.0), (8.1, 2.5), (7.0, 2.5), (7.0, 1.0)], (1.0, .90, .78), 28, (8, 2))
-    m.lathe("plain", (x, y, 1.9), [(7.05, 0), (4.5, .05), (0, .05)], lambda r, c: ((.40, .74, .92), (.52, .84, .97), (.70, .93, 1.0))[r], 28)
-    for i in range(14):
-        a = TAU * i / 14
-        m.ball((x + math.cos(a) * 7.62, y + math.sin(a) * 7.62, 1.2), .34, FLAGS[i % 5], 7, 5)
-    m.lathe("stucco", (x, y, 1.6), [(2.2, 0), (1.6, .8), (1.2, 2.4), (1.6, 2.9), (3.6, 3.6), (3.8, 4.1), (3.3, 4.1), (0, 3.7)], (1.0, .84, .66), 20, (5, 2))
-    m.lathe("plain", (x, y, 5.45), [(3.4, 0), (0, .03)], (.62, .89, 1.0), 20)
-    m.tube([(x, y, 5), (x + .4, y, 7.4), (x, y, 9.6)], .34, LEAF, 8)
-    for s in (-1, 1):
-        m.ball((x + s * 1.1, y, 7.3), (1.1, .5, .28), LEAF, 9, 5)
-    for turn in (0, math.pi):
-        part = Model(PICTURES)
-        flower(part, (0, -.15, 0), 2.5, GOLD, (.94, .44, .30), 9)
-        put(m, part, (x, y, 10.8), turn)
+    prop("town", "fountain", (x, y, 0), 0, 14.4, 14.4)
+    water = lambda r, c: ((.40, .74, .92), (.52, .84, .97), (.70, .93, 1.0))[r]
+    m.lathe("plain", (x, y, 2.0), [(6.9, 0), (4.5, .05), (0, .05)], water, 28)
+    m.lathe("plain", (x, y, BOWL[1]), [(BOWL[0], 0), (0, .03)], (.62, .89, 1.0), 20)
     for i in range(8):
         a = TAU * i / 8
-        path = [(x + math.cos(a) * r, y + math.sin(a) * r, z) for r, z in ((.8, 11.0), (2.2, 12.2), (3.6, 11.6), (4.8, 8.6), (5.6, 5.0), (6.0, 2.0))]
+        path = [(x + math.cos(a) * r, y + math.sin(a) * r, z) for r, z in ((1.6, 12.4), (2.6, 13.6), (3.8, 12.8), (4.9, 9.4), (5.5, 5.4), (5.8, 2.1))]
         m.tube(path, lambda t: .12 + .10 * t, (.78, .94, 1.0), 5)
         m.ball(path[-1], (.6, .6, .18), (.94, .99, 1.0), 7, 4)
     solid.post(at, 8.5)
+
+
+BOWL = (3.75, 5.1)       # how wide the water in the fountain's upper bowl is, and how high
 
 
 def cutout(m, at, turn, tint, hits):
@@ -889,24 +778,10 @@ def cutout(m, at, turn, tint, hits):
     put(m, part, (at[0], at[1], 0), turn)
 
 
-def stand(m, solid, at, turn, cloth):
-    """A cart with a striped umbrella."""
-    part = Model(PICTURES)
-    part.box("planks", (-2.6, -1.4, 1.0), (2.6, 1.4, 3.1), cloth, 5, .1)
-    part.box("planks", (-2.9, -1.7, 3.1), (2.9, 1.7, 3.4), CREAM, 5, .08)
-    for s in (-1, 1):
-        part.ring((s * 1.6, -1.6, 1.1), .95, .16, RED, 18, 6)
-        for k in range(4):
-            a = math.pi * k / 4
-            part.tube([(s * 1.6 - math.cos(a) * .9, -1.6, 1.1 - math.sin(a) * .9), (s * 1.6 + math.cos(a) * .9, -1.6, 1.1 + math.sin(a) * .9)], .06, GOLD, 4)
-    part.tube([(0, 0, 3.3), (0, 0, 8.6)], .13, CREAM, 6)
-    part.lathe("plain", (0, 0, 7.2), [(3.6, 0), (2.2, 1.0), (0, 1.6)], lambda r, c: cloth if (c // 2) % 2 else CREAM, 16)
-    part.lathe("plain", (0, 0, 7.18), [(0, 1.5), (2.2, .95), (3.58, 0)], tone(cloth, .7), 16)
-    part.ball((0, 0, 8.95), .28, GOLD, 7, 5)
-    for x, top in ((-1.8, CREAM), (-.6, PINK), (.9, (.98, .86, .46)), (2.0, CREAM)):
-        pie(part, (x, -.2, 3.4), .55, top)
-    put(m, part, (at[0], at[1], 0), turn)
-    solid.post(at, 2.7)
+def stand(solid, at, turn):
+    """A cart of pies."""
+    prop("town", "cart", (*at, 0), turn, 6.6, 6.6)
+    solid.post(at, 3.6)
 
 
 def front():
@@ -1005,6 +880,10 @@ def town():
             continue
         for k in range(kind):
             w = long / kind
+            if count % 4 == 1 and 11.5 < w < 19:
+                crooked_house("town", w, mix(a2, b2, (k + .5) / kind), n, count // 4)
+                count += 1
+                continue
             look = LOOKS[(count * 3 + 1) % len(LOOKS)]
             name = names.pop(0) if names and w > 12.9 and count % 5 != 3 and a[1] != -54 else ""
             piece, said = house(w, look, ROOFS[(count * 2 + count // 5) % 5], rnd, name)
@@ -1012,8 +891,8 @@ def town():
             count += 1
     for i, (x, y, kind) in enumerate(EDGE):
         if (x, y) in GATES:
-            tower(m, (x, y), LOOKS[(i * 2) % len(LOOKS)])
-            solid.post((x, y), 3.0, 30)
+            tower((x, y), i)
+            solid.post((x, y), 3.9, 30)
         elif 3 < x < 150:
             pillar(m, (x, y))
             solid.post((x, y), 1.8, 30)
@@ -1024,7 +903,7 @@ def town():
         cutout(m, (x + dx, y + dy), facing(unit((-dx, -dy, 0))), tint, hits)
         solid.post((x + dx, y + dy), 1.7)
     for dx in (-13.5, 13.5):
-        stand(m, solid, (x + dx, y + 2), facing((-1 if dx > 0 else 1, 0)), RED if dx < 0 else TEAL)
+        stand(solid, (x + dx, y + 2), facing((-1 if dx > 0 else 1, 0)))
     board_ = Model(PICTURES)
     board(board_, (0, 0, 0), 13, 1.9, CREAM, RED)
     for s in (-1, 1):
@@ -1039,21 +918,21 @@ def town():
             for dy in (-12, 12):
                 spot = (c[0] + dx, c[1] + dy)
                 if wall_gap(*spot) > 2.5:
-                    tree(m, spot, .85, tint, rnd)
+                    tree(spot, .85, tint, rnd)
                     solid.post(spot, 1.0)
     for dx in (-13, 13):
         bench(m, solid, (COURTS[1][0] + dx, COURTS[1][1]), facing((-1 if dx > 0 else 1, 0)))
     # The avenue and the round square.
     for spot, turn in (((11, 9.0), 0), ((11, 33.5), 0), ((27, 2.5), math.pi / 2), ((27, 37.5), -math.pi / 2), ((68, 1.5), math.pi / 2), ((68, 38.5), -math.pi / 2), ((86, -10), math.pi / 2), ((86, 50), -math.pi / 2), ((131, -11), math.pi / 2),
                        ((131, 51), -math.pi / 2), ((152, 9.5), math.pi / 2), ((152, 30.5), -math.pi / 2), ((174, 9.5), math.pi / 2), ((174, 30.5), -math.pi / 2), ((195, 9.5), math.pi / 2), ((195, 30.5), -math.pi / 2)):
-        lamppost(m, solid, spot, turn)
+        lamppost(solid, spot, turn)
     for spot, size, tint in (((22, -1.5), .9, (.52, .82, .36)), ((22, 41.5), .9, (.52, .82, .36)), ((84, -4), 1.0, (.98, .66, .80)), ((84, 44), 1.0, (.98, .66, .80)), ((134, -4), 1.15, (.98, .74, .36)), ((134, 44), 1.15, (.98, .74, .36)),
                              ((100, -14), .85, (.52, .82, .36)), ((118, -14), .85, (.44, .76, .40)), ((100, 54), .85, (.44, .76, .40)), ((118, 54), .85, (.52, .82, .36))):
-        tree(m, spot, size, tint, rnd)
+        tree(spot, size, tint, rnd)
         solid.post(spot, 1.2)
     for spot, turn in (((8.6, -2), facing((1, 0))), ((8.6, 42), facing((1, 0))), ((109, -14.5), facing((0, 1))), ((109, 54.5), facing((0, -1))), ((163, 9.8), facing((0, 1))), ((163, 30.2), facing((0, -1))), ((185, 9.8), facing((0, 1))), ((185, 30.2), facing((0, -1)))):
         bench(m, solid, spot, turn)
-    stand(m, solid, (78, 6), facing(unit((-1, 1.2, 0))), BLUE)
+    stand(solid, (78, 6), facing(unit((-1, 1.2, 0))))
     for spot in ((9.0, 6.0), (13.5, 41.8), (70.5, -1.5), (124.5, -14.0)):
         barrel_of_gags(m, spot, rnd)
         solid.post(spot, 1.5)
@@ -1074,11 +953,11 @@ def town():
             solid.post((x, y), 1.8)
     for i in range(9):
         for y in (-13, 53):
-            tree(m, (149 + i * 7.2, y + rnd.uniform(-3, 2) * (1 if y < 0 else -1)), rnd.uniform(1.05, 1.5), rnd.choice([(.50, .80, .36), (.42, .74, .40), (.98, .70, .82), (.66, .86, .38)]), rnd)
+            tree((149 + i * 7.2, y + rnd.uniform(-3, 2) * (1 if y < 0 else -1)), rnd.uniform(1.05, 1.5), rnd.choice([(.50, .80, .36), (.42, .74, .40), (.98, .70, .82), (.66, .86, .38)]), rnd)
     for a, b in (((209, -11), (209, 1)), ((209, 39), (209, 51))):      # the gaps beside the tunnel front
         hedge(m, a, b, rnd, 13.0)
     for x, y in ((209, -8.5), (206, -13), (207, -21), (204, -29), (206, 53), (207, 61), (204, 69)):      # in front of the back of the tunnel
-        tree(m, (x, y), 1.55, (.46, .78, .38), rnd)
+        tree((x, y), 1.55, (.46, .78, .38), rnd)
     for x, y, r in ((160, -52, 34), (205, -58, 40), (120, -78, 40), (60, -98, 44), (0, -70, 38), (160, 94, 36), (210, 98, 42), (110, 122, 42), (50, 142, 46), (-10, 112, 40)):
         m.ball((x, y, -8), (r, r, r * .78), lambda a, b: tone((.52, .82, .46), .70 + .34 * a / 11), 22, 12, "grass")
     # Flags and balloons over the avenue, and the arch that says welcome.
@@ -1155,6 +1034,8 @@ def main():
             json.dump([slab], out)
     with open(os.path.join(OUT, "town_words.json"), "w") as out:
         json.dump(WORDS, out, indent=1)
+    with open(os.path.join(OUT, "town_props.json"), "w") as out:
+        json.dump(PROPS, out, indent=1)
 
 
 if __name__ == "__main__":

@@ -11,11 +11,19 @@ const WALK_SPEED := 4.8
 const MIN_PATH_POINTS := 40
 const MAX_PATH_POINTS := 300
 const FROM_SKY := 6.5
+## How long a Cog takes to get up from its seat and fly to the battle, and how far apart they go.
+const ACROSS := 6.1
+const ACROSS_GAP := 0.8
 ## SuitTimings.fromSuitBuilding and DistributedSuit.STAND_OUTSIDE_DOOR.
 const FROM_BUILDING := 2.0
 const STAND_OUTSIDE := 2.5
 const NEAR_LANE := 10.8
 const SKY_HEIGHT := FROM_SKY * WALK_SPEED
+const _LEANS := 0.35
+const _STANDS := 0.95
+const _JUMPS := 1.15
+const SPRINGS := 1.45
+const _BOW := 9.0
 const GROUND_FRAME := 28
 const DEFAULT_FPS := 24.0
 const _DEPT_NAMES := {
@@ -416,6 +424,11 @@ func step_mark() -> String:
 	return "%s:%s:%s:%s:%s" % [int(get_meta("do_id", 0)), _phase, _path_ready, _slot, _edges_left]
 
 
+## What it is wearing, for the street to check against the invasion.
+func worn() -> Dictionary:
+	return _source
+
+
 func capture() -> Dictionary:
 	var pos := Vector3.ZERO
 	var yaw := 0.0
@@ -544,6 +557,145 @@ func fly_into_battle(dest: Vector3, yaw: float, delta: float, delay: float) -> v
 	_spin_propeller(delta, true)
 
 
+## Out of a seat in the theater: it rocks back, pushes itself up onto its feet, its propeller pops
+## out, it bends its knees and springs off the floor, leans into the turn on the way over, pulls
+## back to slow down, and lands on bent knees. stand is the spot in front of its seat.
+func fly_across(from: Vector3, from_yaw: float, stand: Vector3, dest: Vector3, yaw: float, delta: float, delay: float) -> void:
+	set_meta("in_fight", true)
+	var age := float(get_meta("across_clock", 0.0)) + maxf(delta, 0.0)
+	set_meta("across_clock", age)
+	# Without this its own idle move paints over every pose below.
+	set_meta("fly_battle", true)
+	# It is only a face in the crowd until it lands: no name, and its badge instead of the light.
+	_off_stage(true)
+	var local := age - delay
+	visible = true
+	if is_visible_in_tree():
+		_detail = 2
+	if local < 0.0:
+		global_position = from
+		rotation = Vector3(0.0, from_yaw, 0.0)
+		play_attack("sit", 0.0)
+		return
+	if local >= ACROSS:
+		if has_meta("fly_started"):
+			remove_meta("fly_started")
+			_detach_propeller()
+			_idle(0.0)
+		set_meta("fly_battle", false)
+		_off_stage(false)
+		global_position = dest
+		rotation = Vector3(0.0, yaw, 0.0)
+		return
+	_ensure_landing()
+	# The landing clip has everything: hanging in the air, bent knees, and standing up again.
+	var ends := float(maxi(_landing_frames, 1)) / _landing_fps
+	var knees := float(GROUND_FRAME) / _landing_fps
+	if local < _LEANS:
+		# Back into the cushion first, the way anyone gets ready to push off.
+		play_attack("sit", 0.0)
+		global_position = from
+		rotation = Vector3(0.13 * sin(local / _LEANS * PI * 0.5), from_yaw, 0.0)
+		return
+	if local < _STANDS:
+		# Weight forward over the feet, and then up. The body follows the head.
+		var rise := smoothstep(_LEANS, _STANDS, local)
+		var folds := smoothstep(0.0, 0.62, rise)
+		play_attack("sit", 0.0)
+		var spot := from.lerp(stand, smoothstep(0.1, 0.9, rise))
+		spot.y = lerpf(from.y, stand.y, rise) + sin(rise * PI) * 0.35
+		global_position = spot
+		rotation = Vector3(lerpf(0.13, 0.0, folds) - 0.42 * sin(rise * PI), from_yaw, 0.0)
+		if rise < 0.62:
+			_pose_between(_attacks.get("sit", {}), 0, _landing, GROUND_FRAME, folds)
+		else:
+			_pose_between(_landing, GROUND_FRAME, _landing, _landing_frames - 1, (rise - 0.62) / 0.38)
+		return
+	if not has_meta("fly_started"):
+		set_meta("fly_started", true)
+		_attach_propeller()
+		_play_propeller(true)
+	if _propeller != null:
+		# It springs open, and folds away again once both feet are down.
+		var pop := clampf((local - _STANDS) / 0.35, 0.0, 1.0)
+		var away := clampf((ACROSS - local) / 0.3, 0.0, 1.0)
+		_propeller.scale = Vector3.ONE * maxf(pop * (1.0 + sin(pop * PI) * 0.8) * away, 0.01)
+	_spin_propeller(delta, true)
+	var path := dest - stand
+	var travel := from_yaw + angle_difference(from_yaw, atan2(-path.x, -path.z))
+	if local < SPRINGS:
+		var turned := smoothstep(_STANDS, _JUMPS, local) * 0.5
+		var squat := sin(clampf((local - _JUMPS) / (SPRINGS - _JUMPS), 0.0, 1.0) * PI * 0.5)
+		# A look up at the propeller, then down onto its knees like a spring.
+		var look := sin(clampf((local - _STANDS) / (_JUMPS - _STANDS), 0.0, 1.0) * PI)
+		global_position = stand
+		rotation = Vector3(0.1 * look - 0.16 * squat, lerp_angle(from_yaw, travel, turned), 0.0)
+		_pose_between(_landing, _landing_frames - 1, _landing, GROUND_FRAME, squat)
+		return
+	var lands := ACROSS - maxf(ends - knees, 0.0)
+	var part := clampf((local - SPRINGS) / maxf(lands - SPRINGS, 0.1), 0.0, 1.0)
+	# Quick off the floor, and slower and slower on the way down.
+	var along := lerpf(part, 1.0 - pow(1.0 - part, 2.2), 0.7)
+	var lean := smoothstep(0.02, 0.3, along) * (1.0 - smoothstep(0.55, 0.8, along))
+	var brake := smoothstep(0.62, 0.86, along) * (1.0 - smoothstep(0.9, 1.0, part))
+	var drift := sin(part * PI)
+	var side := signf(angle_difference(from_yaw, travel))
+	var over := Vector3(-path.z, 0.0, path.x).normalized()
+	global_position = stand.bezier_interpolate(stand + Vector3.UP * _BOW + path * 0.05, dest + Vector3.UP * _BOW * 0.95 - path * 0.12, dest, along) + (over * sin(local * 4.1) * 0.3 + Vector3.UP * sin(local * 5.7) * 0.22) * drift
+	var heading := lerp_angle(lerp_angle(from_yaw, travel, 0.5 + 0.5 * smoothstep(0.0, 0.25, along)), yaw, smoothstep(0.55, 0.95, along))
+	rotation = Vector3(-0.5 * lean + 0.24 * brake, heading, (side * 0.3 * lean + sin(local * 4.1) * 0.07) * drift)
+	if local < SPRINGS + 0.22:
+		# The knees straighten as it leaves the floor.
+		_pose_between(_landing, GROUND_FRAME, _landing, 0, smoothstep(SPRINGS, SPRINGS + 0.22, local))
+	elif local < lands - knees:
+		_pose_elapsed(_landing, 0.06 + 0.06 * sin(local * 6.0), _landing_fps, false)
+	else:
+		_pose_elapsed(_landing, local - lands + knees, _landing_fps, false)
+
+
+func _off_stage(away: bool) -> void:
+	set_meta("name_away", away)
+	if _health != null and is_instance_valid(_health):
+		_health.visible = not away
+		if _badge != null and is_instance_valid(_badge):
+			_badge.visible = away
+
+
+## Partway from one move to another. Both are the same Cog, so every corner of it has a place in
+## each, and the picture card moves them across like it does between two frames of one move.
+func _pose_between(first: Dictionary, from_frame: int, second: Dictionary, to_frame: int, amount: float) -> void:
+	var starts: Array = first.get("clips", [])
+	var goals: Array = second.get("clips", [])
+	if starts.is_empty() or starts.size() != goals.size():
+		_pose_clip(second, to_frame, to_frame, 0.0)
+		return
+	_pose_clip(first, from_frame, from_frame, 0.0)
+	var share := clampf(amount, 0.0, 1.0)
+	for index in starts.size():
+		var record: Dictionary = starts[index]
+		var instance := _mesh3d(record.get("instance"))
+		var mixed := _mesh_between(record, from_frame, goals[index], to_frame)
+		if instance == null or mixed == null:
+			continue
+		instance.mesh = mixed
+		_set_pose_blend(record.get("overrides", []), share)
+		_apply_overrides(instance, mixed, record.get("overrides", []))
+	first["shown"] = -1
+	second["shown"] = -1
+	var here: Array = first.get("joints", [])
+	var there: Array = second.get("joints", [])
+	for index in mini(here.size(), there.size()):
+		var record: Dictionary = here[index]
+		var goal: Dictionary = there[index]
+		var joint := _node3d(record.get("node"))
+		if joint == null or joint != _node3d(goal.get("node")):
+			continue
+		var old := _joint_at(record, from_frame)
+		var new := _joint_at(goal, to_frame)
+		joint.transform = Transform3D(_blend_basis(old.basis, new.basis, share), old.origin.lerp(new.origin, share))
+		joint.set_meta("pose_owner", 0)
+
+
 func _ensure_landing() -> void:
 	if int(_landing.get("frames", 0)) > 1:
 		return
@@ -564,6 +716,9 @@ func hold_fight(held: bool, point: Vector3, yaw: float) -> void:
 		_fight_key = ""
 		_hide_health()
 		return
+	if has_meta("name_away"):
+		_off_stage(false)
+		remove_meta("name_away")
 	# The battle can start the moment a Cog lands, before it has put its propeller away.
 	if has_meta("fly_started") or (_propeller != null and _propeller.visible):
 		remove_meta("fly_started")
@@ -592,9 +747,10 @@ func set_battle_hp(current: int, maximum: int) -> void:
 
 func _ensure_health() -> void:
 	if _health != null and is_instance_valid(_health):
-		_health.visible = true
+		var away := bool(get_meta("name_away", false))
+		_health.visible = not away
 		if _badge != null and is_instance_valid(_badge):
-			_badge.visible = false
+			_badge.visible = away
 		return
 	var suit := get_node_or_null("Suit")
 	if suit == null:
@@ -631,6 +787,8 @@ func _ensure_health() -> void:
 	light.add_child(glow)
 	_health_glow = glow
 	light.visible = true
+	if bool(get_meta("name_away", false)):
+		_off_stage(true)
 
 
 func _hide_health() -> void:
@@ -755,6 +913,12 @@ func march(walking: bool) -> void:
 	if is_visible_in_tree():
 		_detail = 2
 	_march(0.0)
+
+
+## Stops the walk, and leaves any other pose alone.
+func stop_marching() -> void:
+	if _fight_key == "walk":
+		_fight_key = ""
 
 
 func begin_react(key: String, elapsed: float) -> void:
@@ -2351,14 +2515,13 @@ func _paint_medallion(actor: Node) -> void:
 	if icon == null or icon.mesh == null:
 		return
 	var texture: Texture2D = _MEDALLION.get(dept, _CORP_ICON)
-	var color := Cog.medallion_color(dept)
 	for index in icon.mesh.get_surface_count():
 		var material := icon.get_surface_override_material(index) as ShaderMaterial
 		if material == null:
 			continue
 		material.set_shader_parameter("albedo_texture", texture)
 		material.set_shader_parameter("use_albedo_texture", 1.0)
-		material.set_shader_parameter("albedo_color", color)
+		material.set_shader_parameter("albedo_color", Color.WHITE)
 
 
 func _find_named(node: Node, tail: String) -> MeshInstance3D:
@@ -2467,6 +2630,8 @@ func _pose_clip(bank: Dictionary, frame: int, following: int, blend: float) -> v
 		joint.transform = posed_frame
 		if _outfit == _OUTFITS.CLERK and joint.has_node("OutfitStamp"):
 			(joint.get_node("OutfitStamp") as Node3D).visible = _OUTFITS.gripped(joint) and not has_meta("stamp_away")
+		if _outfit == _OUTFITS.CRITIC and joint.has_node(_OUTFITS.PEN):
+			(joint.get_node(_OUTFITS.PEN) as Node3D).visible = _OUTFITS.gripped(joint) and not has_meta("pen_away")
 
 
 func _frame_mesh(record: Dictionary, frame: int) -> ArrayMesh:
@@ -2487,8 +2652,31 @@ func _blend_mesh(record: Dictionary, frame: int, following: int) -> ArrayMesh:
 	var cached: ArrayMesh = cache.get(pair) as ArrayMesh
 	if cached != null and cached.get_surface_count() > 0:
 		return cached
-	var first := _frame_mesh(record, frame)
-	var second := _frame_mesh(record, following)
+	var blended := _mix_meshes(_frame_mesh(record, frame), _frame_mesh(record, following))
+	if blended == null:
+		return null
+	cache[pair] = blended
+	source["blend_meshes"] = cache
+	return blended
+
+
+func _mesh_between(record: Dictionary, frame: int, goal: Dictionary, goal_frame: int) -> ArrayMesh:
+	var source: Dictionary = record.get("source", {})
+	var cache: Dictionary = source.get("between_meshes", {})
+	var other: Dictionary = goal.get("source", {})
+	var pair := "%d:%d:%s" % [frame, goal_frame, is_same(source, other)]
+	var cached: ArrayMesh = cache.get(pair) as ArrayMesh
+	if cached != null and cached.get_surface_count() > 0:
+		return cached
+	var mixed := _mix_meshes(_frame_mesh(record, frame), _frame_mesh(goal, goal_frame))
+	if mixed != null:
+		cache[pair] = mixed
+		source["between_meshes"] = cache
+	return mixed
+
+
+## One mesh that holds both poses: the first one, and where each corner is in the second.
+static func _mix_meshes(first: ArrayMesh, second: ArrayMesh) -> ArrayMesh:
 	if first == null or second == null or first.get_surface_count() != second.get_surface_count():
 		return null
 	var blended := ArrayMesh.new()
@@ -2524,8 +2712,6 @@ func _blend_mesh(record: Dictionary, frame: int, following: int) -> ArrayMesh:
 				arrays[Mesh.ARRAY_TANGENT] = _tangents_from_vec3(next_normals)
 		var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		blended.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-	cache[pair] = blended
-	source["blend_meshes"] = cache
 	return blended
 
 

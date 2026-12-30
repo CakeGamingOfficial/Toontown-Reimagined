@@ -65,7 +65,6 @@ func show_cog(actor: Node3D, cog_name: String, dept: String) -> void:
 	_level_label.text = "Level: %d" % int(actor.get("cog_level"))
 	_dept_label.text = Cog.dept_name(dept)
 	_icon.texture = _icon_for(dept)
-	_icon.modulate = Cog.medallion_color(dept)
 	_mount_head(actor)
 	_obscure_friends(true)
 	_layout()
@@ -138,6 +137,7 @@ func _build() -> void:
 	_dept_label = _suit_label()
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_icon)

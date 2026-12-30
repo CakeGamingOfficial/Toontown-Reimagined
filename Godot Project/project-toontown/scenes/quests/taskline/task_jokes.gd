@@ -68,10 +68,12 @@ const _LOCAL: Dictionary = {
 	],
 	4000: [
 		["Is this thing on?", "Testing. One, two. Ha, ha, ha.", "The boss says my laugh needs work."],
-		["We need forty more giggles by Friday.", "I only have a snort and half a chuckle.", "Tenor Terrace never tells us what they are for."],
+		["We need forty more giggles by Friday.", "I only have a snort and half a chuckle.", "Alto Avenue never tells us what they are for."],
 		["Why did the chicken cross the road?", "I have been told that this is funny.", "Research and Development is looking into it."],
-		["He never misses a beat.", "Tick, tock, tick, tock, all day long.", "You can hear it at the far end of Tenor Terrace."],
+		["He never misses a beat.", "Tick, tock, tick, tock, all day long.", "You can hear it all the way down Alto Avenue."],
 		["The new ones do not fall for the pie anymore.", "They watch the tapes all night.", "It is a school. Do not tell anybody it is a school."],
+		["I have a ticket for the show on Tenor Terrace.", "I am going to sit very still and not clap.", "The Critic says that is good manners."],
+		["He gave the sunset two stars.", "He said that the ending was predictable.", "Nobody argues with the red pen."],
 		["Tell him the same joke twice and he just nods.", "He knows how it ends.", "A new one always gets him, though."],
 	],
 	11000: [

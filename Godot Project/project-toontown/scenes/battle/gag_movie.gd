@@ -37,6 +37,8 @@ const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _THEATER := preload("res://scenes/battle/theater_show.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
 const _FIRE_BOOM := 7.25
@@ -209,6 +211,9 @@ var _aiming := false
 var _aim_time := 0.0
 ## A mini-boss that is being defeated films that itself.
 var _farewell: _FAREWELL
+## The Critic is giving a score, up at his desk.
+var _scoring := false
+var _reviewing := false
 var _aim_open := 3.0
 var _aim_open_name := "group_low"
 var _aim_close_name := "group_low"
@@ -272,6 +277,16 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _BEAT.LOUD_SECONDS + (5.6 if died else 0.0)
 	if kind == "off_beat":
 		return _BEAT.OFF_SECONDS
+	if kind == "score":
+		return _CROWD.SCORE_SECONDS
+	if kind == "review":
+		return _CROWD.REVIEW_SECONDS
+	if kind == "wind_up":
+		return _CROWD.WIND_SECONDS
+	if kind == "verdict":
+		return _CROWD.VERDICT_SECONDS + (5.6 if died else 0.0)
+	if kind == "overruled":
+		return _CROWD.OVERRULED_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1206,6 +1221,14 @@ func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 		var last := _farewell.shot()
 		_CAMERA.cut(camera, last[0], last[1], last[2])
 		return
+	if _scoring and _live(_aim_cog):
+		var here := _score_shot()
+		_CAMERA.cut(camera, here[0], here[1], here[2])
+		return
+	if _reviewing and _aim_time < _aim_open and _live(_aim_cog):
+		var there := _review_shot()
+		_CAMERA.cut(camera, there[0], there[1], there[2])
+		return
 	var the_name := _aim_close_name if _aim_time >= _aim_open else _aim_open_name
 	var on := _aim_close_on if _aim_time >= _aim_open else _aim_open_on
 	var shot: Dictionary = _SHOTS.get(the_name, _SHOTS["group_low"])
@@ -1665,6 +1688,16 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _loud_note(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "off_beat":
 		await _off_beat(lead, _first_cog(marks), still, contact)
+	elif kind == "score":
+		await _score(lead, _first_cog(marks), still, contact)
+	elif kind == "review":
+		await _review(lead, _first_cog(marks), actor_of.call(int(lead.get("toon", 0))), still, contact)
+	elif kind == "wind_up":
+		await _wind_up(lead, _first_cog(marks), still, contact)
+	elif kind == "verdict":
+		await _verdict(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "overruled":
+		await _overruled(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -2042,6 +2075,172 @@ func _off_beat(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable
 	)
 	if is_instance_valid(arm):
 		arm.set("wild", false)
+
+
+## The Critic holds up his paddle, and the stars on the scoreboard follow.
+func _score(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _CROWD.SCORE_SECONDS)
+	_THEATER.hide_pen(cog, true)
+	var paddle := _THEATER.take(self, "paddle_%d" % clampi(int(lead.get("rating", 1)), 1, 5), 0.95)
+	_spawned.append(paddle)
+	var gate := {}
+	await _run(_CROWD.SCORE_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		# His arm goes up, stays there, and comes down again.
+		var up := minf(elapsed * 1.5, 1.25) if elapsed < _CROWD.SCORE_SECONDS - 0.5 else maxf(1.25 - (elapsed - _CROWD.SCORE_SECONDS + 0.5) * 2.4, 0.0)
+		_react_one(cog, "finger-wag", up)
+		if elapsed > 0.3:
+			_THEATER.hold(cog, paddle, 0.0, sin(elapsed * 5.0) * 0.07)
+		_once("score-up", elapsed, 0.5, "SA_writeoff_ding_only.ogg")
+		if elapsed >= _CROWD.STARS_AT and _latch(gate, "stars"):
+			contact.call()
+	)
+	if is_instance_valid(paddle):
+		paddle.queue_free()
+	if _live(cog):
+		_THEATER.hide_pen(cog, false)
+
+
+## He scribbles something down, tears it off, and it sticks to a Toon.
+func _review(lead: Dictionary, cog: Node3D, toon: ToonActor, still: Callable, contact: Callable) -> void:
+	if not _live(cog) or toon == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.6)
+	# He broke his good pen before the finale, so this is a spare. It goes away again after.
+	if cog.has_meta("pen_away"):
+		cog.remove_meta("pen_away")
+	var sheet := _THEATER.take(self, "review", 0.8)
+	_spawned.append(sheet)
+	var gate := {}
+	var from: Array[Vector3] = [Vector3.ZERO]
+	var throws := _CROWD.STUCK_AT - 0.6
+	await _run(_CROWD.REVIEW_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_once("review-write", elapsed, 0.2, "SA_writeoff_pen_only.ogg")
+		_once("review-throw", elapsed, throws, "AA_pie_throw_only.ogg")
+		_once("review-stick", elapsed, _CROWD.STUCK_AT, "SA_rubber_stamp.ogg")
+		if elapsed < 1.35:
+			_react_one(cog, "speak", 1.2 + sin(elapsed * 13.0) * 0.16)
+			_hold_sheet(cog, sheet)
+		elif elapsed < throws:
+			_react_one(cog, "throw-paper", elapsed - throws + 1.2)
+			_THEATER.hide_pen(cog, true)
+			_THEATER.hold(cog, sheet, 0.3, 0.0)
+			from[0] = sheet.global_position
+		elif elapsed < _CROWD.STUCK_AT and is_instance_valid(toon):
+			_react_one(cog, "throw-paper", elapsed - throws + 1.2)
+			var along := (elapsed - throws) / 0.6
+			var to := toon.global_position + Vector3.UP * 1.8
+			sheet.global_position = from[0].lerp(to, along) + Vector3.UP * sin(along * PI) * 1.6
+			sheet.rotate_y(get_process_delta_time() * 16.0)
+		else:
+			_react_one(cog, "throw-paper", elapsed - throws + 1.2)
+			sheet.visible = false
+			if is_instance_valid(toon):
+				toon.pose_action("cringe", elapsed - _CROWD.STUCK_AT)
+			if _latch(gate, "stuck"):
+				contact.call()
+	)
+	if is_instance_valid(sheet):
+		sheet.queue_free()
+	if is_instance_valid(toon):
+		toon.end_action("cringe")
+	if _live(cog):
+		_THEATER.hide_pen(cog, false)
+
+
+## The page is between his other hand and the nib of his pen.
+func _hold_sheet(cog: Node3D, sheet: Node3D) -> void:
+	var hand := cog.find_child("joint_Lhold", true, false) as Node3D
+	var pen := cog.find_child("OutfitPen", true, false) as Node3D
+	if hand == null or pen == null:
+		return
+	sheet.visible = true
+	var nib := pen.global_transform * Vector3(0.0, 2.5, 0.0)
+	var turn := Basis(Vector3.UP, cog.global_rotation.y + PI) * Basis(Vector3.RIGHT, -0.9)
+	sheet.global_transform = Transform3D(turn.scaled(Vector3.ONE * 0.8), hand.global_position.lerp(nib, 0.55) - _forward(cog) * 0.3)
+
+
+## He calls the room to order, and his gavel comes down out of the dark.
+func _wind_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _CROWD.WIND_SECONDS)
+	var gate := {}
+	await _run(_CROWD.WIND_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "finger-wag", minf(elapsed, 2.2))
+		for index: int in 3:
+			_once("order-%d" % index, elapsed, 1.6 + index * 0.45, "res://assets/cog_hq/audio/LB_gavel.ogg")
+		if elapsed >= 0.9 and _latch(gate, "comes"):
+			contact.call()
+	)
+
+
+## The Final Verdict. The gavel comes down on every Toon.
+func _verdict(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 2.6)
+	var hit: Array[ToonActor] = []
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null and bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	get_tree().call_group("theater_show", "swing_gavel")
+	var gate := {}
+	await _run(_CROWD.VERDICT_SECONDS, still, func(elapsed: float) -> void:
+		var throws := elapsed - _CROWD.HIT_AT + 1.25
+		if throws < 0.0:
+			_react_one(cog, "speak", elapsed)
+		else:
+			_react_one(cog, "throw-object", throws)
+		_once("verdict-fall", elapsed, _CROWD.HIT_AT - 0.5, "incoming_whistleALT.ogg")
+		_once("verdict-hit", elapsed, _CROWD.HIT_AT, "AA_drop_safe.ogg")
+		_once("verdict-bang", elapsed, _CROWD.HIT_AT, "res://assets/cog_hq/audio/LB_gavel.ogg")
+		if elapsed < _CROWD.HIT_AT:
+			return
+		for toon: ToonActor in hit:
+			if is_instance_valid(toon):
+				toon.pose_action("slip-backward", elapsed - _CROWD.HIT_AT)
+		if _latch(gate, "hit"):
+			contact.call()
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("slip-backward")
+
+
+## The Toons had the verdict thrown out, so he falls over his own feet.
+func _overruled(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), _CROWD.OVERRULED_SECONDS)
+	contact.call()
+	await _run(_CROWD.OVERRULED_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "slip-forward", elapsed)
+		_once("overruled-horn", elapsed, 0.2, "res://assets/audio/sfx/MG_neg_buzzer.ogg")
+	)
+
+
+## Where the camera is while he writes a review. It leaves room over his wig for what he says.
+func _review_shot() -> Array:
+	var ahead := _forward(_aim_cog)
+	var side := Vector3.UP.cross(ahead)
+	var face := _aim_cog.global_position + Vector3.UP * 7.4
+	return [face + ahead * (24.0 - _aim_time * 0.6) - side * 5.0, face + Vector3.DOWN * 0.7, 50.0]
+
+
+## Where the camera is while he gives a score: on him first, and on the scoreboard after that.
+func _score_shot() -> Array:
+	var ahead := _forward(_aim_cog)
+	var face := _aim_cog.global_position + Vector3.UP * 7.4
+	if _aim_time < _CROWD.STARS_AT - 0.1:
+		var side := Vector3.UP.cross(ahead)
+		return [face + ahead * (15.5 - _aim_time * 0.5) + side * 1.0 + Vector3.UP * 0.8, face + side * 0.8 + Vector3.UP * 1.9, 52.0]
+	var board := get_tree().get_first_node_in_group("theater_show") as Node3D
+	if board == null:
+		return [face + ahead * 10.0, face, 46.0]
+	return [board.to_global(Vector3(3.0, 15.0, -11.0)), board.to_global(Vector3(0.0, 21.6, -34.0)), 46.0]
 
 
 ## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
@@ -5179,7 +5378,7 @@ func _duck_line(toons: Array, elapsed: float, duck_len: float) -> void:
 	else:
 		return
 	for actor in toons:
-		if actor is ToonActor and is_instance_valid(actor):
+		if is_instance_valid(actor) and actor is ToonActor:
 			(actor as ToonActor).pose_action("duck", at)
 
 
@@ -5745,6 +5944,8 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 	_aim_time = 0.0
 	_aim_actor = actor
 	_aim_cog = _first_cog(marks)
+	_scoring = kind == "score"
+	_reviewing = kind == "review"
 	_aim_flip = 1.0 if the_seed % 2 == 0 else -1.0
 	_aim_open = 3.0
 	_aim_open_name = "group_low"
@@ -5780,6 +5981,13 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		var shot := "cog_row" if (lead.get("victims", []) as Array).is_empty() else "ball_toons"
 		_assign_shot(true, shot, "battle")
 		_assign_shot(false, shot, "battle")
+		return
+	if kind in _CROWD.KINDS:
+		var shot := "ball_toons" if kind == "verdict" else "cog_row"
+		_assign_shot(true, "tee" if kind == "wind_up" else shot, "battle")
+		_assign_shot(false, "ball_toons" if kind == "review" else shot, "battle")
+		if kind == "review":
+			_aim_open = _CROWD.STUCK_AT - 0.35
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")

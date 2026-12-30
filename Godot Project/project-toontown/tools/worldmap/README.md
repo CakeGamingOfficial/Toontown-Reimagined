@@ -1,17 +1,18 @@
 # The Shticker Book's map
 
-`scenes/shticker/map_places.gd` is the list the book, the loading screen and these tools share.
+The map is one painting, 1600 x 1200. `assets/gui/worldmap/land.webp` is the book's copy and
+`whole.jpg` is the loading screen's. They are the same picture.
+`scenes/shticker/map_places.gd` says where everything is painted on it.
 
 To add an area:
 
-1. Write a function for it in `places.py`: a little model about two units wide, front toward -y.
-   Lay it out like the real playground. `gate`, `bowl`, `tent`, `party`, `trolley` and `hq` are ready made.
-2. Add a row to `AREAS` (zone, name, picture, where, how wide, colors, scenery).
-3. Add a row to `ROADS` with its streets and the corners of its zigzag. `WATERS` holds the sea and ponds.
-4. Build the models: `python tools/worldmap/places.py WORK`
-5. In a running game, add `tools/worldmap/bake.gd` to the tree, then call
-   `shoot(WORK, WORK, names)` and `shoot_land(WORK)`.
-6. `python tools/worldmap/paint.py WORK assets/gui/worldmap`, then let the editor import the pictures.
+1. Paint it and its road into both copies.
+2. Add a row to `AREAS`: zone, name, `box` (the edges of its painting), `at` and `size`
+   (the middle and width of the round picture on the loading screen).
+3. Add a row to `ROADS` with its streets, the corners of its road, and the foot of its tunnel.
 
 An area only gets its clouds lifted when `ToonTasks.has_visited` knows its zone, and only takes
-Toons there when `ToonTasks.has_teleport` says so.
+Toons there when `ToonTasks.has_teleport` says so. `clouds.py` paints the clouds.
+
+`places.py`, `bake.gd`, `paint.py` and the small pictures in `assets/gui/worldmap` made the
+drawn map before this one. Nothing in the game uses them now.

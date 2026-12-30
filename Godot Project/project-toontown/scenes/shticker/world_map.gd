@@ -1,30 +1,34 @@
 extends Control
 
-## The Shticker Book's map. The land and its roads are one picture. Every place in
-## map_places.gd stands on it as a picture of its own, so a place can hide under
-## clouds, light up under the mouse, and be added without touching this script.
+## The Shticker Book's map, one painting. map_places.gd says where each place is on it, so
+## a place can hide under clouds and swell under the mouse without touching this script.
 
 signal picked(zone: int)
 
 const _PLACES := preload("res://scenes/shticker/map_places.gd")
 const _LAND := preload("res://assets/gui/worldmap/land.webp")
-const _FOG := preload("res://assets/gui/worldmap/fog.png")
+const _GLOW := preload("res://scenes/shticker/map_glow.gdshader")
+const _WIDE_CLOUDS: Array[Texture2D] = [preload("res://assets/gui/worldmap/cloud_wide_a.png"), preload("res://assets/gui/worldmap/cloud_wide_b.png")]
+const _TALL_CLOUDS: Array[Texture2D] = [preload("res://assets/gui/worldmap/cloud_tall_a.png"), preload("res://assets/gui/worldmap/cloud_tall_b.png")]
 const _PIN := preload("res://assets/gui/worldmap/pin.png")
-const _FONT := preload("res://assets/toons/fonts/LilitaOne-Regular.ttf")
-const _INK := Color(0.16, 0.11, 0.24)
+const _WORD := preload("res://scenes/shticker/map_word.gd")
 const _GOING := Color(1.0, 0.88, 0.25)
 const _PIN_WIDE := 78.0
 ## How near the mouse must be to a tunnel, on the sheet.
 const _GATE_NEAR := 42.0
 
+## How much land around a place swells with it, on the sheet.
+const _GLOW_ROOM := 26.0
+const _FOG_ROOM := 40.0
+
 var _land := TextureRect.new()
 var _pictures: Array[TextureRect] = []
 var _clouds: Array[TextureRect] = []
-var _names: Array[Label] = []
+var _names: Array[_WORD] = []
 var _seen: Array[bool] = []
 var _open: Array[bool] = []
 var _gates := PackedVector2Array()
-var _street := Label.new()
+var _street := _WORD.new()
 var _pin := TextureRect.new()
 var _pin_at := Vector2.INF
 var _pointed := -1
@@ -44,28 +48,35 @@ func _init() -> void:
 		order.append(index)
 		_pictures.append(TextureRect.new())
 		_clouds.append(TextureRect.new())
-		_names.append(Label.new())
+		_names.append(_WORD.new())
 		_seen.append(true)
 		_open.append(false)
 		_grown.append(0.0)
 	order.sort_custom(func(a: int, b: int) -> bool: return (_PLACES.AREAS[a]["at"] as Vector2).y < (_PLACES.AREAS[b]["at"] as Vector2).y)
 	for index: int in order:
-		_pictures[index].texture = load(_PLACES.PICTURES + String(_PLACES.AREAS[index]["picture"]) + ".png") as Texture2D
+		# A copy of the painting's own place. It only shows while the mouse is on it.
+		var glow := ShaderMaterial.new()
+		var cut := _PLACES.spot(_PLACES.AREAS[index], _GLOW_ROOM)
+		glow.shader = _GLOW
+		glow.set_shader_parameter("map", _LAND)
+		glow.set_shader_parameter("corner", cut.position)
+		glow.set_shader_parameter("span", cut.size)
+		_pictures[index].texture = _LAND
+		_pictures[index].material = glow
 		_plain(_pictures[index])
 		add_child(_pictures[index])
 	for index: int in order:
-		_clouds[index].texture = _FOG
-		_clouds[index].flip_h = index % 2 == 1
+		var shape: Rect2 = _PLACES.AREAS[index]["box"]
+		var kinds := _WIDE_CLOUDS if shape.size.x > shape.size.y * 1.25 else _TALL_CLOUDS
+		_clouds[index].texture = kinds[index % 2]
+		_clouds[index].flip_h = index % 4 > 1
 		_plain(_clouds[index])
 		add_child(_clouds[index])
 	_pin.texture = _PIN
 	_plain(_pin)
 	add_child(_pin)
 	for index: int in order:
-		_names[index].text = String(_PLACES.AREAS[index]["name"])
-		_word(_names[index])
 		add_child(_names[index])
-	_word(_street)
 	add_child(_street)
 	for road: Dictionary in _PLACES.ROADS:
 		_gates.append(_PLACES.gate(road))
@@ -76,15 +87,6 @@ func _plain(picture: TextureRect) -> void:
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_SCALE
 	picture.mouse_filter = MOUSE_FILTER_IGNORE
-
-
-func _word(label: Label) -> void:
-	label.mouse_filter = MOUSE_FILTER_IGNORE
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", _FONT)
-	label.add_theme_color_override("font_outline_color", _INK)
-	label.add_theme_constant_override("line_spacing", -2)
 
 
 ## zone: the playground, street or Cog headquarters the Toon is in. The estate has no
@@ -120,6 +122,8 @@ func _process(delta: float) -> void:
 		if not is_equal_approx(_grown[index], goal):
 			_grown[index] = move_toward(_grown[index], goal, delta * 7.0)
 			_set_picture(index)
+		if _clouds[index].visible:
+			_set_cloud(index)
 	_set_pin()
 
 
@@ -180,52 +184,51 @@ func _arrange() -> void:
 	_set_pin()
 
 
-## The picture swells a little from the bottom of its island.
+## The painted place swells a little from its bottom edge.
 func _set_picture(index: int) -> void:
-	var rect := _PLACES.picture_rect(_PLACES.AREAS[index])
+	var rect := _PLACES.spot(_PLACES.AREAS[index], _GLOW_ROOM)
 	var picture := _pictures[index]
+	picture.visible = _grown[index] > 0.0
 	picture.position = rect.position * size
 	picture.size = rect.size * size
-	picture.pivot_offset = picture.size * _PLACES.MIDDLE
+	picture.pivot_offset = picture.size * Vector2(0.5, 0.85)
 	picture.scale = Vector2.ONE * (1.0 + 0.07 * _grown[index])
-	picture.modulate = Color.WHITE.lerp(Color(1.12, 1.12, 1.12), _grown[index])
-	var cloud := _clouds[index]
-	cloud.position = picture.position
-	cloud.size = picture.size
-	cloud.modulate.a = 1.0 - 0.7 * _grown[index]
+	(picture.material as ShaderMaterial).set_shader_parameter("light", _grown[index])
+	_set_cloud(index)
+
+
+## Each cloud drifts a little from side to side at its own time.
+func _set_cloud(index: int) -> void:
+	var hidden := _PLACES.spot(_PLACES.AREAS[index], _FOG_ROOM)
+	var drift := Vector2(sin(_clock * 0.5 + float(index) * 1.7) * 5.0, sin(_clock * 0.37 + float(index)) * 2.0)
+	_clouds[index].position = (hidden.position + drift / _PLACES.SHEET) * size
+	_clouds[index].size = hidden.size * size
+	_clouds[index].modulate.a = 1.0 - 0.6 * _grown[index]
 
 
 func _set_name(index: int) -> void:
 	var row := _PLACES.AREAS[index]
 	var label := _names[index]
-	var pointed := index == _pointed
-	label.visible = _seen[index] or pointed
-	var going := pointed and _open[index]
-	# A long name takes two lines, so it does not run into the next place's.
-	var title := String(row["name"]).replace("Dale's ", "Dale's\n")
-	label.text = "Go To\n" + title if going else title
-	label.add_theme_color_override("font_color", _GOING if going else Color.WHITE)
-	var at: Vector2 = row["at"]
-	_write(label, at + Vector2(0.0, float(row["size"]) * 0.335), 38.0 if pointed else 31.0, 0.0 if going else 0.35)
+	# The painting speaks for itself. Words only come up over a place to teleport to.
+	label.visible = index == _pointed and _open[index]
+	if not label.visible:
+		return
+	var edges: Rect2 = row["box"]
+	_write(label, "Go To\n" + String(row["name"]), ToonGui.sign_font(), _GOING, edges.get_center(), 38.0, 0.5)
 
 
 func _set_street() -> void:
 	_street.visible = _road >= 0
 	if _road < 0:
 		return
-	_street.text = "\n".join(PackedStringArray(_PLACES.ROADS[_road]["streets"] as Array))
-	_street.add_theme_color_override("font_color", Color.WHITE)
-	_write(_street, _gates[_road] + Vector2(0.0, 24.0), 32.0, 0.0)
+	var words := "\n".join(PackedStringArray(_PLACES.ROADS[_road]["streets"] as Array))
+	_write(_street, words, ToonGui.font(), Color.WHITE, _gates[_road] + Vector2(0.0, 24.0), 32.0, 0.0)
 
 
 ## Words on the sheet, kept inside the frame. hang: how much of them is above the point.
-func _write(label: Label, at: Vector2, tall: float, hang: float) -> void:
-	var px := maxi(roundi(tall * size.y / _PLACES.SHEET.y), 11)
-	label.add_theme_font_size_override("font_size", px)
-	label.add_theme_constant_override("outline_size", maxi(roundi(px * 0.5), 6))
-	label.reset_size()
-	var room := label.get_combined_minimum_size()
-	label.size = room
+func _write(label: _WORD, words: String, face: Font, tint: Color, at: Vector2, tall: float, hang: float) -> void:
+	label.write(words, face, maxi(roundi(tall * size.y / _PLACES.SHEET.y), 11), tint)
+	var room := label.size
 	var edge := Vector2(size.x * 0.024, size.y * 0.03)
 	var corner := at * size / _PLACES.SHEET - Vector2(room.x * 0.5, room.y * hang)
 	label.position = corner.clamp(edge, (size - edge - room).max(edge)).round()
@@ -237,4 +240,6 @@ func _set_pin() -> void:
 	var wide := _PIN_WIDE * size.x / _PLACES.SHEET.x
 	_pin.size = Vector2(wide, wide * _PIN.get_height() / _PIN.get_width())
 	var hop := absf(sin(_clock * 2.6)) * wide * 0.28
+	# It steps aside for the words over the place it stands on.
+	_pin.modulate.a = 0.0 if _pointed >= 0 and _open[_pointed] and _PLACES.spot(_PLACES.AREAS[_pointed]).has_point(_pin_at / _PLACES.SHEET) else 1.0
 	_pin.position = _pin_at * size / _PLACES.SHEET - Vector2(wide * 0.5, _pin.size.y + hop)

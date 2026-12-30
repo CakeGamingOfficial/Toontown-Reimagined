@@ -112,7 +112,12 @@ const _BOSSES: Array[Dictionary] = [
 		"codes": ["tk", "rd", "te"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
 	{
-		"id": "boss_metronome", "dept": "p", "name": "The Metronome", "place": "Tenor Terrace", "outfit": _OUTFITS.METRONOME,
+		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
+		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
+		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",
+	},
+	{
+		"id": "boss_metronome", "dept": "p", "name": "The Metronome", "place": "Alto Avenue", "outfit": _OUTFITS.METRONOME,
 		"codes": ["cl"], "levels": Vector2i(8, 8), "move": "Keep the Beat",
 		"about": "The same gag track twice in a row does half damage. At half health he plays loud notes.", "tip": "Swap tracks, and lure him to stop the note.",
 	},
