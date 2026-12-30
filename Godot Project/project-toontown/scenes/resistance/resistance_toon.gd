@@ -32,6 +32,7 @@ func dress(row: Array, heading: float, seller: bool) -> void:
 	if seller:
 		add_to_group(_STREET_CLERK.GROUP)
 	_actor = make_actor(row)
+	_actor.set_meta("at_home", true)
 	add_child(_actor)
 	_turn(heading)
 	_shape()
@@ -92,6 +93,7 @@ func _process(delta: float) -> void:
 	if not near:
 		return
 	_actor.set_locomotion(0.0, false, false, delta)
+	_STREET_CLERK.mind_name(_actor, camera)
 	if _seller:
 		return
 	var toon := _walker()

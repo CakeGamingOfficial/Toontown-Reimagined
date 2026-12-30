@@ -11,6 +11,8 @@ const REACH := 2.6
 const _USUAL := Vector2(6.5, 1.5)
 ## Past this the seller is hidden and stands still.
 const _SEEN := 130.0
+## A name farther off than this, or behind a building, stays out of the way.
+const _NAMED := 70.0
 
 ## Which HQ door the seller is beside, the one nearer the road, and which side.
 ## Then the name, and the look in the order gag_shop.gd uses for its clerks:
@@ -102,6 +104,9 @@ func _dress(row: Array, heading: float) -> void:
 	style.bot_color = int(row[14])
 	_actor = ToonActor.new()
 	_actor.name = String(row[2])
+	# A node's name cannot hold every mark a person's can.
+	_actor.set_meta("called", String(row[2]))
+	_actor.set_meta("at_home", true)
 	add_child(_actor)
 	_actor.show_style(style)
 	var body_scale := _actor.transform.basis.get_scale().x
@@ -123,6 +128,13 @@ func _process(delta: float) -> void:
 	_actor.visible = near
 	if near:
 		_actor.set_locomotion(0.0, false, false, delta)
+		mind_name(_actor, camera)
+
+
+static func mind_name(actor: ToonActor, camera: Camera3D) -> void:
+	var over := actor.global_position + Vector3.UP * 4.4
+	var away := camera.global_position.distance_to(over) > _NAMED or Nametags.behind_wall(actor, over, camera)
+	actor.set_meta("name_away", away)
 
 
 ## The docks' HQ doorstep is higher than the planks beside it. The street's floor

@@ -38,6 +38,13 @@ func _ready() -> void:
 	add_to_group("nametag_boards")
 
 
+func has_tag(actor: Node3D) -> bool:
+	for item in _tags:
+		if is_same(item["actor"], actor):
+			return true
+	return false
+
+
 func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color = Color(0, 0, 0, 0)) -> Control:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

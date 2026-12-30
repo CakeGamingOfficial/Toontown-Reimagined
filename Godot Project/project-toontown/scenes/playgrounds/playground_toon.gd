@@ -689,6 +689,7 @@ func _ready() -> void:
 	_STREET_CLERK.place(get_parent())
 	_TASK_EVENTS.attach(get_parent(), self, _tasks)
 	_RESISTANCE.place(get_parent())
+	_tag_neighbors()
 	_PROMOTION.place(self)
 	_paint_interior()
 	var window := get_tree().root
@@ -6617,12 +6618,18 @@ func _add_world_tags(style: ToonStyle) -> void:
 	var spoken := "Toon" if style == null else style.display_name()
 	_player.set_meta("my_tag", true)
 	_nametags.add(_player, spoken, "player")
+	_tag_neighbors()
+
+
+## Every Toon standing in this area gets a name. The gag sellers and the Resistance
+## arrive after the first look, so this runs again once they are in place.
+func _tag_neighbors() -> void:
 	var host := get_parent()
-	if host == null:
+	if host == null or _nametags == null:
 		return
 	for node in host.find_children("*", "ToonActor", true, false):
 		var actor := node as ToonActor
-		if actor == null or actor == _player or is_ancestor_of(actor):
+		if actor == null or actor == _player or is_ancestor_of(actor) or _nametags.has_tag(actor):
 			continue
 		_nametags.add(actor, ToonActor.name_of(actor), "npc")
 

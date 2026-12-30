@@ -21,6 +21,9 @@ const JOIN_REACH := 20.0
 ## added only when the local toon is pending or active.
 const WATCH_REACH := 60.0
 const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
+## CogHQLoader battleMusic. Every fight in a Cog HQ and its facilities plays this.
+const _HQ_MUSIC := "res://assets/cog_hq/audio/encntr_suit_winning.ogg"
+const _HQ_SCENES := "res://scenes/cog_hq/"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _LATE := preload("res://scenes/battle/late_cog.gd")
@@ -3725,17 +3728,23 @@ func _start_music() -> void:
 	_place = _place_track(get_parent())
 	if _place != null:
 		_place.stop()
-	var stream := load(BATTLE_MUSIC) as AudioStreamMP3
+	var stream := ToonAudio.stream(_battle_song())
 	if stream == null:
 		return
-	stream = stream.duplicate() as AudioStreamMP3
-	stream.loop = true
+	stream.set("loop", true)
 	_music = ToonAudio.music_player()
 	_music.name = "BattleMusic"
 	_music.stream = stream
 	_music.volume_db = linear_to_db(BATTLE_VOLUME)
 	add_child(_music)
 	_music.play()
+
+
+func _battle_song() -> String:
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path.begins_with(_HQ_SCENES):
+		return _HQ_MUSIC
+	return BATTLE_MUSIC
 
 
 func _stop_music() -> void:

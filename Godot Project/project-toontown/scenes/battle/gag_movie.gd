@@ -14,6 +14,7 @@ const _PROPS := "res://assets/battle/props/"
 const _CAMERA := preload("res://scenes/battle/battle_camera.gd")
 const _PROP_POSE := preload("res://scenes/battle/prop_pose.gdshader")
 const _GAG_PAINT := preload("res://scenes/battle/gag_paint.gd")
+const _CLASSIC_PROP_FINISH := preload("res://scenes/battle/cog_classic_prop_finish.gd")
 const _RAY := preload("res://scenes/battle/gag_ray.gdshader")
 const _WAVE := preload("res://scenes/battle/gag_wave.gdshader")
 const _TOON_MOVES := preload("res://scenes/battle/toon_moves.gd")
@@ -4224,6 +4225,8 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		for item in _attack_rows(title, body, code):
 			var row: Dictionary = item
 			var shown := _make(String(row["prop"]))
+			if not ProtoMoves.has(title):
+				_CLASSIC_PROP_FINISH.apply(shown, String(row["prop"]))
 			_seat(shown, cog, String(row["joint"]), row["pos"], row["hpr"], row["grow"])
 			shown.set_meta("prop", String(row["prop"]))
 			# Nothing is in his hands until its time comes.
@@ -4472,7 +4475,7 @@ func _begin_suit_fx(title: String, body: String, _code: String, cog: Node3D, vic
 				_suit_card(fx, toon, "", gold, Vector3(0, 7.5, 0), 2.3, 1.2, 24, 0.14, 1.5, 2.5, 20.0, Vector3.DOWN, -4.0)
 		_:
 			if not _move_row(title).is_empty():
-				_begin_proto_fx(fx, _move_row(title, body), cog, tall, victims, actor_of)
+				_begin_proto_fx(fx, _move_row(title, body), cog, tall, victims, actor_of, not ProtoMoves.has(title))
 	return fx
 
 
@@ -4735,7 +4738,7 @@ func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -
 
 ## The Protobot attacks in proto_moves.gd. Card heights on the cog are a share of
 ## how tall it is, so one row fits every size.
-func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float, victims: Array, actor_of: Callable) -> void:
+func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float, victims: Array, actor_of: Callable, classic_prop_finish := false) -> void:
 	fx["proto"] = move
 	if bool(cog.get("is_skelecog")):
 		# The robot is not as tall as the suit it came out of.
@@ -4798,8 +4801,12 @@ func _begin_proto_fx(fx: Dictionary, move: Dictionary, cog: Node3D, tall: float,
 				node = _stage_card(String(spot["card"]))
 			elif spot.has("mesh"):
 				node = _tape_band()
+				if classic_prop_finish and String(spot["mesh"]) == "tape":
+					_CLASSIC_PROP_FINISH.apply(node, "tape-band")
 			else:
 				node = _make(String(spot["prop"]))
+				if classic_prop_finish and String(spot["prop"]) == "bird":
+					_CLASSIC_PROP_FINISH.apply(node, "bird")
 			node.visible = false
 			if spot.has("color"):
 				_paint_clear(node, spot["color"], String(spot.get("on", "")) == "beam")

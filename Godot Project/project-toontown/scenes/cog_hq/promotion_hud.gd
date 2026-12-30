@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The promotion card in the corner of every Cog HQ facility: how many merits, Cogbucks,
 ## notices, stock options or schematics the suit has, how many the next promotion takes,
 ## what this trip has paid, and what the Cogs beaten since then are going to pay. Point at
-## it for all five departments.
+## it for all five departments. A suit that is already maxed has no card.
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
@@ -71,6 +71,7 @@ func _ready() -> void:
 	add_child(_card)
 	_read()
 	_shown = _have
+	visible = not _finished()
 
 
 func screen_rect() -> Rect2:
@@ -95,12 +96,17 @@ func _friends_out() -> bool:
 	return false
 
 
+## A suit with every promotion has nothing left to earn here.
+func _finished() -> bool:
+	return _whole and _need <= 0
+
+
 func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_read()
 	var book: Variant = toon.get("_book")
-	visible = not bool(toon.get("_filming")) and not (is_instance_valid(book) and bool((book as Object).call("is_open"))) and not _friends_out()
+	visible = not _finished() and not bool(toon.get("_filming")) and not (is_instance_valid(book) and bool((book as Object).call("is_open"))) and not _friends_out()
 	var view := _card.get_viewport_rect().size
 	var grow := view.y / 720.0
 	_hop = maxf(_hop - delta * 2.5, 0.0)
@@ -163,10 +169,7 @@ func _draw_card() -> void:
 		_ART.bar(_card, _TUBE, float(_parts.x) / maxf(_parts.y, 1.0), 0.0, tint)
 		_ART.write(_card, "Finish your suit to earn %s!" % _MONEY[dept], Vector2(_SIZE.x * 0.5, 100.0), 13, _SIZE.x - 24.0, _INK, Color.WHITE, 0)
 		return
-	if _need <= 0:
-		_ART.write(_card, "Top of the ladder!", middle, 20, 176.0, _INK, Color.WHITE, 4)
-		_ART.bar(_card, _TUBE, 1.0, 0.0, _GOLD)
-		_ART.write(_card, "This suit has every promotion.", Vector2(_SIZE.x * 0.5, 100.0), 13, _SIZE.x - 24.0, _INK, Color.WHITE, 0)
+	if _finished():
 		return
 	var the_ready := _have >= _need
 	_ART.write(_card, "%d / %d" % [roundi(_shown), _need], middle, 25, 176.0, _INK, Color.WHITE, 5)
