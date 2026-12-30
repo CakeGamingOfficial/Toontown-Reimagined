@@ -43,6 +43,18 @@ const CEO := "ceo"
 const OFFICE := "office"
 const COURSE := "course"
 const FIELD := "field"
+## One of the four buildings in Protobot HQ, and the Chief Research Director.
+const HALL := "hall"
+const CRD := "crd"
+## Any mini-boss in the Cog Gallery, and any of the five big bosses.
+const MINI_BOSS := "miniboss"
+const MEGA_BOSS := "megaboss"
+## The department of each big boss, and the level they count as for a task.
+const _BIG_BOSS: Dictionary = {VP: "s", CFO: "m", CJ: "l", CEO: "c", CRD: "p"}
+const _BIG_LEVEL := 50
+## Gag experience, and gags used in battle. A task without a gag_track counts every track.
+const EXP := "exp"
+const USE := "use"
 ## QuestPoster hides the reward on the tasks before Clarabelle.
 const _NO_POSTER_REWARD := [101, 110, 121, 131, 141, 145, 150, 160, 161, 162, 163]
 
@@ -700,6 +712,10 @@ func note_events(events: Array[Dictionary], wait := false) -> void:
 		if String(event.get("kind", "")) == "use":
 			event["newest"] = track_id < 0 or int(event.get("track", -1)) == _newest_track()
 	_tell(events, wait)
+	_note_gags(USE, events, wait)
+	for event in events:
+		if String(event.get("kind", "")) in ["joke", "treat", "boat"]:
+			_count_play(String(event["kind"]))
 
 
 func flush() -> void:
@@ -812,7 +828,7 @@ func _tell(events: Array[Dictionary], wait := false) -> void:
 			for item: String in told["missed"]:
 				_battle_notes.append("Items Not Recovered: %s" % item)
 		entry["progress"] = _PARTS.progress(info, entry["more"])
-		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in ["cog", "building", "hit", "damage", "aim", "win", "heal", "combo"]:
+		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in ["cog", "building", "hit", "damage", "aim", "win", "heal", "combo", EXP, USE]:
 			_remember_gain(int(entry["id"]), before, int(entry["progress"]), info)
 	if changed and wait:
 		_unsaved = true
@@ -831,9 +847,15 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 	var code := cog.to_lower()
 	# QuestManagerAI.toonKilledCogs. A VP, CFO, CJ, or CEO is not a CogQuest.
 	# Skelecogs, v2.0s, lasers, and waiters keep their suit code and do count.
+	# The five big ones are told about when the whole fight is won. See _note_kind.
 	if department_boss or code == "vp" or code == "cfo" or code == "cj" or code == "ceo":
 		return
 	CogGallery.note(code)
+	_count_cog(code, hood, dept, level, skeleton, revives, helpers, how)
+
+
+## Every task that this one Cog counts for.
+func _count_cog(code: String, hood: int, dept: String, level: int, skeleton: bool, revives: int, helpers: Array, how: Dictionary) -> void:
 	var event := {"kind": COG, "code": code, "dept": dept, "level": level, "skeleton": skeleton, "revives": revives, "place": hood, "street": str(_branch_id(hood))}
 	event.merge(how)
 	_tell([event])
@@ -850,7 +872,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 		if gain <= 0:
 			continue
 		if kind == REVIVE:
-			if not _cog_fits(info, code, dept, level, skeleton, revives):
+			if not _cog_fits(info, code, dept, level, skeleton, revives, how):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -859,7 +881,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			_remember_gain(quest_id, before_v2, int(entry["progress"]), info)
 			changed = true
 		elif kind == COG:
-			if not _cog_fits(info, code, dept, level, skeleton, revives):
+			if not _cog_fits(info, code, dept, level, skeleton, revives, how):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -867,8 +889,8 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 			_credit(entry, info, gain)
 			_remember_gain(quest_id, before, int(entry["progress"]), info)
 			changed = true
-		elif kind == SKELE:
-			if not _cog_fits(info, code, dept, level, skeleton, revives):
+		elif kind == SKELE or _PARTS.SORTS.has(kind):
+			if not _cog_fits(info, code, dept, level, skeleton, revives, how):
 				continue
 			if int(entry["progress"]) >= int(info["goal"]):
 				continue
@@ -897,12 +919,15 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 		save()
 
 
-## Whether a task for Cogs, Skelecogs or v2.0s counts this one.
-static func _cog_fits(info: Dictionary, code: String, dept: String, level: int, skeleton: bool, revives: int) -> bool:
+## Whether a task for Cogs, Skelecogs or v2.0s counts this one. how says the rest about
+## the Cog, for tasks about v3.0s, laser Skelecogs, waiters and invasions.
+static func _cog_fits(info: Dictionary, code: String, dept: String, level: int, skeleton: bool, revives: int, how: Dictionary = {}) -> bool:
 	var kind := String(info.get("kind", ""))
-	if kind == REVIVE:
-		return revives > 0
-	if kind != COG and kind != SKELE:
+	if kind == REVIVE and revives <= 0:
+		return false
+	if not kind in [COG, SKELE, REVIVE] and not _PARTS.SORTS.has(kind):
+		return false
+	if not _PARTS.sort_ok(info, how):
 		return false
 	# SkelecogTrackQuest. Current Skelecog tasks name no department.
 	if kind == SKELE and not skeleton:
@@ -922,7 +947,7 @@ static func _cog_fits(info: Dictionary, code: String, dept: String, level: int, 
 const _BOSS_PLACES: Dictionary = {
 	FACTORY: [11500, 11800], FOREMAN: [11500, 11800], PART: [11500, 11800],
 	MINT: [12500, 12800], SUPERVISOR: [12500, 12800],
-	OFFICE: [13300, 13600], COURSE: [10500, 10800],
+	OFFICE: [13300, 13600], COURSE: [10500, 10800], HALL: [14200, 14600],
 }
 
 
@@ -949,7 +974,7 @@ func _cog_helps(info: Dictionary, cog: Dictionary, place: int) -> int:
 		return 2 if String(info.get("holder", "any")) != "fish" and _holder_ok(info, code, dept, level) else 0
 	var lives := maxi(int(cog.get("revives", 0)), 1 if bool(cog.get("had_revives", false)) else 0)
 	var bones := bool(cog.get("skeleton", false)) or int(cog.get("revives", 0)) > 0
-	return 1 if _cog_fits(info, code, dept, level, bones, lives) else 0
+	return 1 if _cog_fits(info, code, dept, level, bones, lives, cog) else 0
 
 
 func _cog_helps_parts(card: Dictionary, cog: Dictionary, place: int) -> int:
@@ -958,11 +983,13 @@ func _cog_helps_parts(card: Dictionary, cog: Dictionary, place: int) -> int:
 	var fallen := {
 		"code": String(cog.get("code", "")).to_lower(), "dept": String(cog.get("dept", "")), "level": int(cog.get("level", -1)),
 		"skeleton": bool(cog.get("skeleton", false)) or int(cog.get("revives", 0)) > 0, "revives": lives,
+		"version": cog.get("version", 0), "light": cog.get("light", false), "serves": cog.get("serves", false), "invasion": cog.get("invasion", false),
+		"inside": cog.get("inside", []),
 	}
 	var best := 0
 	for index: int in (card["parts"] as Array).size():
 		var part: Dictionary = card["parts"][index]
-		if not String(part["kind"]) in [COG, SKELE, REVIVE, RECOVER] or not _PARTS.is_open(card, more, index):
+		if not String(part["kind"]) in _PARTS.FROM_COGS or not _PARTS.is_open(card, more, index):
 			continue
 		if not _PARTS.place_ok(int(part["zone"]), place) or not _PARTS.cog_ok(part, fallen):
 			continue
@@ -1069,6 +1096,71 @@ func note_field(zone: int, helpers: Array = []) -> void:
 	_note_kind(FIELD, zone, helpers)
 
 
+## zone is the building itself (14200, 14300, 14400 or 14600). Protobot HQ, 14000, matches
+## all four.
+func note_hall(zone: int, helpers: Array = []) -> void:
+	_note_kind(HALL, zone, helpers)
+
+
+func note_crd(zone: int = 14000, helpers: Array = []) -> void:
+	_note_kind(CRD, zone, helpers)
+
+
+## id is the mini-boss without the "boss_" of the Cog Gallery, such as "foreman".
+func note_mini_boss(id: String, zone: int, helpers: Array = []) -> void:
+	note_events([{"kind": "boss", "boss": id, "place": zone}] as Array[Dictionary])
+	if not CogGallery.mini_boss(id).is_empty():
+		_note_kind(MINI_BOSS, zone, helpers)
+
+
+## What a Toon's gags were worth in experience, one number for each track. A full track counts
+## too, though the Toon keeps none of it.
+func note_exp(gained: Array, zone: int) -> void:
+	if is_instance_valid(_live) and _live != self:
+		_live.note_exp(gained, zone)
+		return
+	var events: Array[Dictionary] = []
+	for track in gained.size():
+		if int(gained[track]) > 0:
+			events.append({"kind": EXP, "track": track, "amount": int(gained[track]), "place": zone})
+	if events.is_empty():
+		return
+	_tell(events)
+	_note_gags(EXP, events)
+
+
+## The simpler tasks about gags. The events of one call all happen in the same place.
+func _note_gags(kind: String, events: Array[Dictionary], wait := false) -> void:
+	var ours := events.filter(func(event: Dictionary) -> bool: return String(event.get("kind", "")) == kind)
+	if ours.is_empty():
+		return
+	var changed := false
+	for entry in _plain():
+		var quest_id := int(entry["id"])
+		if not _known(quest_id):
+			continue
+		var info: Dictionary = _info(quest_id)
+		if String(info.get("kind", "")) != kind or not _place_ok(info, int(ours[0].get("place", 0))):
+			continue
+		if int(entry["progress"]) >= int(info["goal"]):
+			continue
+		var wanted := int(info.get("gag_track", -1))
+		var total := 0
+		for event: Dictionary in ours:
+			if wanted < 0 or wanted == int(event["track"]):
+				total += int(event.get("amount", 1))
+		if total <= 0:
+			continue
+		var before := int(entry["progress"])
+		_credit(entry, info, total)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
+		changed = true
+	if changed and wait:
+		_unsaved = true
+	elif changed:
+		save()
+
+
 func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 	_tell([{"kind": kind, "place": zone}])
 	var changed := false
@@ -1090,6 +1182,10 @@ func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 		changed = true
 	if changed:
 		save()
+	if _BIG_BOSS.has(kind):
+		_note_kind(MEGA_BOSS, zone, helpers)
+		# A mega-boss is also a Cog of its department, tougher than any level a task asks for.
+		_count_cog(kind, zone, String(_BIG_BOSS[kind]), _BIG_LEVEL, false, 0, helpers, {})
 
 
 ## MintQuest. The supervisor battle counts. Walking out of the mint does not.
@@ -1289,6 +1385,11 @@ func _newest_track() -> int:
 	return track_id
 
 
+## The track a "newest gag track" task wants, or -1 for any. The picture on the card asks.
+func _track_to_practice() -> int:
+	return -1 if track_id < 0 else _newest_track()
+
+
 func _owned_tracks() -> Array[int]:
 	var found: Array[int] = []
 	var loadout := ToonLoadout.for_slot(_slot) if _slot >= 0 else ToonLoadout.for_selected()
@@ -1378,6 +1479,9 @@ func _missing_pair() -> Array:
 
 ## The poster and the words of a choice that depends on the Toon.
 func _show_choice(card: Dictionary) -> void:
+	for part: Dictionary in card.get("parts", []):
+		if part.has("newest"):
+			card["newest_track"] = _track_to_practice
 	if not bool(card.get("by_toon", false)):
 		return
 	var pair := _missing_pair()
@@ -1441,7 +1545,7 @@ func _remember_gain(quest_id: int, before: int, after: int, info: Dictionary) ->
 		"before": before,
 		"after": after,
 		"goal": int(info.get("goal", 1)),
-		"word": String(info.get("done_word", "recovered" if String(info.get("kind", "")) == RECOVER else "defeated")),
+		"word": String(info.get("done_word", _WORDS.DONE_WORD.get(String(info.get("kind", "")), "defeated"))),
 	})
 
 
@@ -1458,6 +1562,11 @@ func _reward_title(info: Dictionary) -> String:
 		if holder.is_empty():
 			holder = "The Cogs"
 		return "Recover %s from %s" % [caption, holder]
+	if kind == EXP or kind == USE:
+		var verb := "Gain " if kind == EXP else "Use "
+		return caption if caption.begins_with(verb) else verb + caption
+	if _PARTS.PLAYS.has(kind):
+		return caption
 	return "Defeat %s" % caption
 
 
@@ -1481,26 +1590,37 @@ func carrying_delivery() -> bool:
 ## Finishing a trolley ride calls this. Nothing else marks quest 110 complete.
 func note_trolley(beans := 0) -> void:
 	_tell([{"kind": TROLLEY}, {"kind": "beans", "amount": beans}])
-	for entry in _active:
-		var info: Dictionary = _info(int(entry["id"]))
-		if info.is_empty() or String(info["kind"]) != TROLLEY or info.has("parts"):
-			continue
-		entry["progress"] = int(info["goal"])
 	note_play(TROLLEY)
 	save()
 
 
-## One more fish, trolley ride, kart race or round of golf. Only the special tasks count these.
-func note_play(kind: String) -> void:
+## One more of something fun, such as a trolley ride, a kart race or a picked flower. The
+## kinds are PLAYS in task_parts.gd.
+func note_play(kind: String, many := 1) -> void:
 	# Fish have an event of their own, with the pond they came from.
 	if kind != _SPECIAL.CATCH and kind != TROLLEY:
-		_tell([{"kind": kind}])
+		var events: Array[Dictionary] = []
+		for _one in many:
+			events.append({"kind": kind})
+		_tell(events)
+	_count_play(kind, many)
+
+
+## Whether a task is waiting for one of these. Treasures ask, since a Toon who feels fine
+## leaves them alone otherwise.
+func wants_play(kind: String) -> bool:
+	return not open_parts([kind]).is_empty() or _plain().any(func(entry: Dictionary) -> bool:
+		var info := _info(int(entry["id"]))
+		return String(info.get("kind", "")) == kind and int(entry["progress"]) < int(info["goal"]))
+
+
+func _count_play(kind: String, many := 1) -> void:
 	var changed := false
-	for entry in _specials_open():
+	for entry in _plain():
 		var info := _info(int(entry["id"]))
 		if String(info.get("kind", "")) != kind or int(entry["progress"]) >= int(info["goal"]):
 			continue
-		_credit(entry, info, 1)
+		_credit(entry, info, many)
 		changed = true
 	if changed:
 		save()
@@ -2951,7 +3071,7 @@ func _giver_ok(info: Dictionary, npc_id: int) -> bool:
 	if dest > 1000 and not _npc_live(dest):
 		return false
 	var kind := String(info.get("kind", ""))
-	return kind == COG or kind == RECOVER or kind == VISIT or kind == BUILDING or kind == FACTORY or kind == FOREMAN or kind == MINT or kind == SUPERVISOR or kind == SKELE or kind == GAG or kind == TRACK or kind == VP or kind == CFO or kind == RESCUE or kind == PART or kind == REVIVE or kind == CJ or kind == CEO or kind == OFFICE or kind == COURSE or kind == FIELD
+	return kind == COG or kind == RECOVER or kind == VISIT or kind == BUILDING or kind == FACTORY or kind == FOREMAN or kind == MINT or kind == SUPERVISOR or kind == SKELE or kind == GAG or kind == TRACK or kind == VP or kind == CFO or kind == RESCUE or kind == PART or kind == REVIVE or kind == CJ or kind == CEO or kind == OFFICE or kind == COURSE or kind == FIELD or kind == HALL or kind == CRD or kind in [MINI_BOSS, MEGA_BOSS, EXP, USE] or _PARTS.SORTS.has(kind) or _PARTS.PLAYS.has(kind)
 
 
 ## For the words on a task, which have no journal to ask.

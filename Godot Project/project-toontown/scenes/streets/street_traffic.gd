@@ -14,6 +14,11 @@ const _CLEAR_OUT := 4.0
 ## How long a Cog building takes to land, in milliseconds. street_buildings.gd
 ## plays the drop for this long.
 const _LANDED := 9000
+## A Field Office that is shut gives its shop back by itself after this long, in milliseconds.
+## Nobody can beat it, and ToonTasks send Toons into those shops.
+const _SHUT_STAYS := 15 * 60 * 1000
+## How long a building takes to turn back into a shop, as in building_runs.gd.
+const _TURN_BACK := 8000
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
@@ -372,11 +377,7 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 	var picked: Dictionary = _BUILDINGS.plan_one(plan.get("blocks", []), plan.get("tracks", []), plan.get("levels", []), used)
 	if picked.is_empty():
 		return {}
-	var forced := _HOLIDAYS.building_track(district)
-	if forced != "":
-		picked["track"] = forced
-	elif not _HOLIDAYS.is_county(district):
-		_maybe_field_office(district, slug, picked)
+	_choose_sort(district, slug, picked)
 	pending.append(int(picked.get("block", 0)))
 	_pending[key] = pending
 	return picked
@@ -487,9 +488,7 @@ func _fill_cog_district(district: int, slug: String) -> void:
 		var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
 		if picked.is_empty():
 			break
-		var forced := _HOLIDAYS.building_track(district)
-		if forced != "":
-			picked["track"] = forced
+		_choose_sort(district, slug, picked)
 		used[int(picked.get("block", 0))] = true
 		rows.append(_cog_building_row(picked, "suit"))
 		added = true
@@ -510,11 +509,7 @@ func _replace_cog_building(district: int, slug: String, block: int) -> void:
 	var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
 	if picked.is_empty():
 		return
-	var forced := _HOLIDAYS.building_track(district)
-	if forced != "":
-		picked["track"] = forced
-	elif not _HOLIDAYS.is_county(district):
-		_maybe_field_office(district, slug, picked)
+	_choose_sort(district, slug, picked)
 	var rows: Array = building_rows(district, slug).duplicate()
 	var row := _cog_building_row(picked, "becoming")
 	row["since"] = int(Time.get_unix_time_from_system() * 1000.0)
@@ -534,6 +529,21 @@ func _publish_buildings() -> void:
 		var rows: Variant = _blocks.get(the_name, [])
 		if rows is Array:
 			keep_buildings(int(the_name.substr(0, at)), the_name.substr(at + 1), rows)
+
+
+## What the Cogs make of a shop they are about to take: a Field Office, a building shared by
+## several departments, or an ordinary one. An invasion keeps every building to itself.
+func _choose_sort(district: int, slug: String, picked: Dictionary) -> void:
+	var forced := _HOLIDAYS.building_track(district)
+	if forced != "":
+		picked["track"] = forced
+		return
+	if not _HOLIDAYS.is_county(district):
+		_maybe_field_office(district, slug, picked)
+	if bool(picked.get("cogdo", false)):
+		return
+	var plan: Dictionary = _plans.get(_key(district, slug), {})
+	picked["mix"] = _BUILDINGS.shared_with(String(picked.get("track", "c")), plan.get("tracks", []), int(picked.get("floors", 1)))
 
 
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
@@ -781,11 +791,22 @@ func _tick_buildings(delta: float) -> void:
 	for key in _blocks.keys():
 		var rows: Array = _blocks[key]
 		var changed := false
+		var gone: Array = []
 		for item in rows:
 			if not (item is Dictionary):
 				continue
 			var row: Dictionary = item
 			var state := String(row.get("state", "suit"))
+			if _BUILDINGS.office_shut(row):
+				var been := absi(now - int(row.get("since", 0)))
+				if state == "suit" and been >= _SHUT_STAYS:
+					row["state"] = "liberating"
+					row["since"] = now
+					changed = true
+					continue
+				if state == "liberating" and been >= _TURN_BACK:
+					gone.append(row)
+					continue
 			if state == "becoming" and absi(now - int(row.get("since", 0))) >= _LANDED:
 				# The tower is down. Its Cogs can start coming out.
 				row["state"] = "suit"
@@ -799,6 +820,9 @@ func _tick_buildings(delta: float) -> void:
 			row["state"] = "becoming"
 			row["since"] = now
 			row.erase("clear_left")
+			changed = true
+		if not gone.is_empty():
+			rows = rows.filter(func(row: Variant) -> bool: return not gone.has(row))
 			changed = true
 		if not changed:
 			continue

@@ -24,19 +24,28 @@ const EITHER := "either"
 const COVER := "cover"
 
 ## Kinds that a defeated Cog can count for.
-const _FROM_COGS: Array[String] = ["cog", "skelecog", "revive", "recover"]
+const FROM_COGS: Array[String] = ["cog", "skelecog", "revive", "recover", "v3", "laser", "waiter"]
+## The kinds of Cog that go by something other than a Skelecog or a second life.
+const SORTS: Array[String] = ["v3", "laser", "waiter"]
 ## Kinds that only need the event to have the same name and the right place.
 const _PLAIN: Array[String] = [
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
-	"office", "course", "field", "vp", "cfo", "cj", "ceo", "rescue", "cogpart", "boat",
+	"office", "course", "field", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart", "boat",
+	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
+]
+## Things to do away from the Cogs. Any ToonTask can count these, not only the taskline.
+const PLAYS: Array[String] = [
+	"trolley", "catch", "race", "golf", "joke", "treat", "boat",
+	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
 ## Everything a part can be. The taskline check refuses a task with any other kind.
 const KINDS: Array[String] = [
-	"cog", "skelecog", "revive", "recover", "fish", "hit", "damage", "aim", "win", "heal", "combo",
+	"cog", "skelecog", "revive", "v3", "laser", "waiter", "recover", "fish", "hit", "damage", "aim", "win", "heal", "combo",
 	"visit", "building", "beans",
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
-	"office", "course", "field", "vp", "cfo", "cj", "ceo", "rescue", "cogpart",
-	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "gags", "use", "boss",
+	"office", "course", "field", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart",
+	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "gags", "use", "boss", "exp",
+	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
 ## Things that task_events.gd makes happen: jokes, treats, riddles, and Cogs who come only for
 ## this ToonTask.
@@ -336,7 +345,7 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 		return 0
 	if int(event.get("party", 1)) < int(part.get("party", 1)):
 		return 0
-	if what == "cog" and kind in _FROM_COGS:
+	if what == "cog" and kind in FROM_COGS:
 		return 1 if cog_ok(part, event) and _way_ok(part, event) else 0
 	if what == "task_win":
 		return 1 if kind in _BATTLES and String(event.get("key", "")) == String(part.get("key", "-")) else 0
@@ -367,6 +376,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 			return 1 if int(event.get("floors", 1)) >= int(part.get("floors", 1)) else 0
 		"boss":
 			return 1 if String(event.get("boss", "")) == String(part.get("boss", "-")) else 0
+		"exp":
+			return int(event.get("amount", 0)) if _gag_ok(part, event) else 0
 		"beans", "heal":
 			return int(event.get("amount", 0))
 		"damage":
@@ -405,12 +416,32 @@ static func building_ok(part: Dictionary, depts: String) -> bool:
 	return wanted == ""
 
 
+## Whether a Cog is the v3.0, laser Skelecog or waiter a task wants, came with an invasion if
+## it has to, and was beaten in the right sort of building.
+static func sort_ok(part: Dictionary, cog: Dictionary) -> bool:
+	if bool(part.get("invasion", false)) and not bool(cog.get("invasion", false)):
+		return false
+	var inside := String(part.get("inside", ""))
+	if inside != "" and not (cog.get("inside", []) as Array).has(inside):
+		return false
+	match String(part.get("kind", "")):
+		"v3":
+			return int(cog.get("version", 0)) >= 3
+		"laser":
+			return bool(cog.get("light", false))
+		"waiter":
+			return bool(cog.get("serves", false))
+	return true
+
+
 ## Whether a Cog is the sort this part asks for.
 static func cog_ok(part: Dictionary, cog: Dictionary) -> bool:
 	var kind := String(part.get("kind", ""))
 	if kind == "skelecog" and not bool(cog.get("skeleton", false)):
 		return false
 	if kind == "revive" and int(cog.get("revives", 0)) <= 0:
+		return false
+	if not sort_ok(part, cog):
 		return false
 	var dept := String(part.get("dept", ""))
 	var from := String(cog.get("dept", ""))

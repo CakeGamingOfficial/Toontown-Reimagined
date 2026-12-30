@@ -43,6 +43,8 @@ var _spin := _SPIN
 var _up := false
 var _boarded := 0.0
 var _empty := 0.0
+## This player got on while it was down, and has not reached the top yet.
+var _on_ride := false
 var _before := Transform3D.IDENTITY
 var _now := Transform3D.IDENTITY
 
@@ -133,6 +135,7 @@ func _physics_process(delta: float) -> void:
 	_before = _now
 	_now = _seat()
 	_solid.transform = _now
+	_note_ride()
 	var down := _height < _LOW + 0.3
 	if _rim.disabled == down:
 		_rim.disabled = not down
@@ -141,6 +144,11 @@ func _physics_process(delta: float) -> void:
 ## Where a toon standing at this spot has just been taken. The toon asks this.
 func carried(from: Vector3) -> Vector3:
 	return _now * (_before.affine_inverse() * from) - from
+
+
+## Where a ToonTask points.
+func place_of() -> Vector3:
+	return _SPOT
 
 
 func is_petals(body: Object) -> bool:
@@ -170,6 +178,24 @@ func _watch(delta: float) -> void:
 	elif under and _height > _LOW + 0.4:
 		# Somebody walked in below. It goes back up instead of coming down on them.
 		_up = true
+
+
+## A ride counts for ToonTasks once it has carried this player all the way up.
+func _note_ride() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon == null or not toon.has_method("battle_point"):
+		_on_ride = false
+		return
+	var feet := toon.call("battle_point") as Vector3
+	if Vector2(feet.x - _SPOT.x, feet.z - _SPOT.z).length() > _PETALS or feet.y < _height - 0.6 or feet.y > _height + 6.0:
+		_on_ride = false
+	elif _height < _LOW + 1.0:
+		_on_ride = true
+	elif _on_ride and _height > _HIGH - 0.4:
+		_on_ride = false
+		var tasks := ToonTasks.live()
+		if tasks != null:
+			tasks.note_play("mazeflower")
 
 
 func _everyone() -> Array[Vector3]:

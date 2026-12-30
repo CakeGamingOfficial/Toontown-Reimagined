@@ -86,6 +86,7 @@ const _DOUBLE_TIME := 1.1
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 ## The building of a taskline mini-boss is a visit with a waiting room and one fight.
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT_WIN := preload("res://scenes/buildings/night_win.gd")
 const _NIGHT_SHOW := preload("res://scenes/battle/night_show.gd")
@@ -211,6 +212,8 @@ var _return_heading := 0.0
 var _win_props: Array[Node3D] = []
 var _win_fov := 0.0
 var _sad_told := 0
+## The shut Field Office this toon was last told about.
+var _shut_told := 0
 ## The block whose warning is up, and the ones it was answered yes and no for.
 var _warning := 0
 var _warned := 0
@@ -358,6 +361,19 @@ func boss_upstairs() -> String:
 	return String((place["boss"] as Dictionary)["name"]) if not place.is_empty() else ""
 
 
+## The sorts of building this toon is in, for ToonTasks about beating Cogs in one. A shared
+## Cog building is both sorts. A Field Office is only itself, as it is for clearing one.
+func sorts_inside() -> Array[String]:
+	var run := _mine()
+	if run.is_empty():
+		return []
+	if bool(run.get("cogdo", false)):
+		return ["field"]
+	if String(run.get("mix", "")).length() > 1:
+		return ["building", "mixed"]
+	return ["building"]
+
+
 ## For the stream HUD: which floor this toon is on. Empty on the street.
 func ride_view() -> Dictionary:
 	if not _inside:
@@ -417,6 +433,7 @@ func _offer(_delta: float) -> void:
 	var best := 0
 	var best_dist := REACH
 	var field := false
+	var shut := false
 	for item in _building_rows():
 		if not (item is Dictionary):
 			continue
@@ -436,8 +453,16 @@ func _offer(_delta: float) -> void:
 			best = block
 			best_dist = dist
 			field = bool(row.get("cogdo", false))
+			shut = _BUILDINGS.office_shut(row)
 	if best == 0:
 		_sad_told = 0
+		_shut_told = 0
+		return
+	if shut:
+		# Told once, until they walk away from it.
+		if _shut_told != best:
+			_shut_told = best
+			toon.call("show_notice", "This Field Office isn't open yet!")
 		return
 	_ask = 1.2
 	var hp: Vector2i = toon.call("battle_hp")
@@ -877,7 +902,7 @@ func _credit_place(run: Dictionary) -> void:
 			var id := String(run["place"])
 			if id == _PLACES.CRITIC:
 				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
-			tasks.note_events([{"kind": "boss", "boss": id, "place": int(_PLACES.of(id)["zone"])}] as Array[Dictionary])
+			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
 
 
 func _credit_building(run: Dictionary) -> void:

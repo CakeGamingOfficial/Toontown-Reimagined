@@ -1098,7 +1098,7 @@ func point_for(quest_id: int) -> Vector3:
 		return best
 	if _lost_id == quest_id and is_instance_valid(_lost) and walking.is_empty():
 		return _lost.global_position
-	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "building", "boss"]):
+	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "mazeflower", "geyser", "building", "boss"]):
 		if int(job["id"]) != quest_id:
 			continue
 		match String(job["part"]["kind"]):
@@ -1106,8 +1106,13 @@ func point_for(quest_id: int) -> Vector3:
 				var boat := get_parent().find_child("donalds_boat", true, false) as Node3D
 				if boat != null:
 					return boat.global_position
+			"mazeflower", "geyser":
+				var ride := get_parent().get_node_or_null("DaisyFlower" if job["part"]["kind"] == "mazeflower" else "AcornGeyser")
+				if ride != null:
+					return ride.call("place_of") as Vector3
 			"boss":
-				var home := _BLDG.find_for_zone(int(_BOSSES.of(String(job["part"]["boss"]))["shop"]))
+				# The boss of a facility has no shop on a street.
+				var home := _BLDG.find_for_zone(int(_BOSSES.of(String(job["part"]["boss"])).get("shop", -1)))
 				if home != null and home.is_inside_tree():
 					return _BLDG.outside_drop(home, _BLDG.find_exterior_door(home))["point"]
 			"building":

@@ -2,8 +2,8 @@ extends "res://scenes/gui/bright_screen.gd"
 
 ## ClosetGUI. The clothes and accessories the account owns, with a picture of each design and
 ## a row of its colors. The Toon turns to face the player and wears whatever is clicked.
-## Anything one Toon on the account has gotten is here for all of them. More comes from
-## Clarabelle's Cattlelog.
+## Anything one Toon on the account has gotten from Clarabelle's Cattlelog is here for all of
+## them. The things a Toon has earned are only for that Toon. A badge on each says which.
 ## A whole look can be saved as an outfit, which every Toon on the account can put on.
 
 signal shut
@@ -22,8 +22,12 @@ const _OUTFIT := Vector2(152.0, 172.0)
 const _DOT := 28.0
 const _DOTS := 11
 const _MOST_OUTFITS := 30
-## The loading screen has this as a tip too.
-const _NOTE := "Clothing and accessories in your Wardrobe are account-bound. All of your Toons can wear them, not just the one who got them."
+const _BADGES := preload("res://scenes/catalog/bound_badge.gd")
+## What the badges mean. The loading screen says this as a tip too.
+const _NOTES: Array[String] = [
+	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Character-bound ones are earned. Only the Toon who earned them can wear them.",
+]
 ## Each tab's piece, and what to call it.
 const _PAGES := [
 	["shirt", "Shirts"], ["bottom", "Bottoms"], ["hat", "Hats"], ["glasses", "Glasses"],
@@ -244,7 +248,7 @@ func _seat() -> void:
 	_info.size = Vector2.ONE * 30.0 * k
 	_info.queue_redraw()
 	_bubble.position = Vector2(wide - 314.0, 50.0) * k
-	_bubble.size = Vector2(300.0, 112.0) * k
+	_bubble.size = Vector2(310.0, 206.0) * k
 	_bubble.queue_redraw()
 	_ask.size = card.size
 	_ask_buttons[0].call("seat", wide * 0.5 - 130.0, tall * 0.5 + 16.0, 124.0, 42.0, k)
@@ -466,6 +470,8 @@ func _draw_cell(cell: Button, index: int) -> void:
 			cell.draw_circle(Vector2(14.0 + 9.0 * spot, 88.0) * k, 5.0 * k, paint, true, -1.0, true)
 	if index == _on_now():
 		_draw_check(cell, Vector2(cell.size.x - 16.0 * k, 16.0 * k))
+	if not _bare(item):
+		_BADGES.draw(cell, item, cell.size - Vector2.ONE * 16.0 * k, 26.0 * k)
 
 
 func _draw_slot(cell: Button, on: bool) -> void:
@@ -491,6 +497,9 @@ func _draw_dot(dot: Button, index: int) -> void:
 func _make_outfit(index: int) -> Button:
 	var cell := _plain_button(_grid, _pick.bind(index))
 	cell.draw.connect(_draw_outfit.bind(cell, index))
+	if not _can_wear(_outfits[index]):
+		cell.tooltip_text = "Another Toon earned part of this outfit, so only they can wear it."
+		cell.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var plate := _plain_button(cell, _start_naming.bind(index))
 	plate.name = "Name"
 	plate.tooltip_text = "Rename"
@@ -520,6 +529,18 @@ func _draw_outfit(cell: Button, index: int) -> void:
 			cell.draw_texture_rect(shot, Rect2((hub - Vector2.ONE * side * 0.5) * k, Vector2.ONE * side * k), false)
 	if on:
 		_draw_check(cell, Vector2(18.0, 18.0) * k)
+	# A whole look is only as shared as the least shared piece in it.
+	var own := pieces.find_custom(_CLOSET.toon_bound)
+	_BADGES.draw(cell, pieces[maxi(own, 0)], Vector2(cell.size.x - 19.0 * k, cell.size.y - 50.0 * k), 28.0 * k)
+	if not _can_wear(_outfits[index]):
+		var shade := Color(0.98, 0.94, 0.84, 0.62)
+		LOOK.ART.blob(cell, Rect2(Vector2.ZERO, cell.size).grow(-4.0 * k), 10.0 * k, shade, shade)
+		_BADGES.draw(cell, pieces[maxi(own, 0)], cell.size * Vector2(0.5, 0.4), 60.0 * k)
+
+
+## Another Toon on the account may have saved a look with something only they can wear.
+static func _can_wear(outfit: Dictionary) -> bool:
+	return _outfit_pieces(outfit).all(_CLOSET.may_wear)
 
 
 func _draw_plate(plate: Button, index: int) -> void:
@@ -652,7 +673,10 @@ func _draw_bubble() -> void:
 	LOOK.ART.blob(_bubble, area, 13.0 * k, rim, rim)
 	_bubble.draw_colored_polygon(PackedVector2Array([Vector2(tip - 11.0 * k, 12.0 * k), Vector2(tip, -1.0 * k), Vector2(tip + 11.0 * k, 12.0 * k)]), rim)
 	LOOK.ART.blob(_bubble, area.grow(-3.0 * k), 10.0 * k, Color.WHITE, Color(0.9, 0.96, 1.0))
-	SHEET.wrap(_bubble, _NOTE, area.grow(-10.0 * k), int(18.0 * k), LOOK.INK)
+	for index in _NOTES.size():
+		var line := Rect2(area.position + Vector2(8.0, 8.0 + 92.0 * index) * k, Vector2(area.size.x - 16.0 * k, 86.0 * k))
+		_BADGES.stamp(_bubble, index == 1, Vector2(line.position.x + 25.0 * k, line.get_center().y), 48.0 * k)
+		SHEET.wrap(_bubble, _NOTES[index], Rect2(line.position + Vector2(56.0, 0.0) * k, line.size - Vector2(62.0, 0.0) * k), int(16.0 * k), LOOK.INK)
 
 
 func _draw_ask() -> void:
@@ -691,7 +715,8 @@ func _show_worn() -> void:
 func _pick(index: int) -> void:
 	_end_naming(true)
 	if _page == "outfits":
-		_wear_outfit(_outfits[index])
+		if _can_wear(_outfits[index]):
+			_wear_outfit(_outfits[index])
 	elif _extras.has(_page):
 		_put_on(_rows()[index])
 	else:
@@ -1049,7 +1074,7 @@ static func _all_accessories() -> Dictionary[String, Array]:
 	var pages: Dictionary[String, Array] = {}
 	for page: Array in _PAGES.slice(2, 6):
 		pages[String(page[0])] = []
-	for item_id in _CLOSET.shared_ids("accessories"):
+	for item_id in _CLOSET.wearable_ids("accessories"):
 		var item := {"kind": "accessory", "id": item_id}
 		var slot := String(_MODEL.record(item).get("slot", ""))
 		if pages.has(slot):
@@ -1061,9 +1086,9 @@ static func _all_accessories() -> Dictionary[String, Array]:
 	return pages
 
 
-## The clothes the account owns. A design bought from Clarabelle comes in all of its colors.
+## The clothes this Toon can wear. A design bought from Clarabelle comes in all of its colors.
 static func _all_clothes() -> Dictionary:
-	var owned := _CLOSET.shared_ids("clothes")
+	var owned := _CLOSET.wearable_ids("clothes")
 	var rows: Array[Dictionary] = []
 	for item: Dictionary in _CLOSET.issue().get("clothes", []):
 		if owned.has(int(item.get("id", -1))):

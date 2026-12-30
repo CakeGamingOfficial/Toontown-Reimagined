@@ -21,6 +21,10 @@ const _REF_HEIGHT := 974.0
 const _CARD := Vector2(440.0, 104.0)
 const _BOTTOM_GAP := 14.0
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
+const _REEL := preload("res://scenes/quests/task_reel.gd")
+const _PLAYS: Array[String] = preload("res://scenes/quests/taskline/task_parts.gd").PLAYS
+## The middle of the round picture on the card.
+const _HUB := Vector2(50.0, _CARD.y * 0.5 - 1.0)
 const _BLUE := Color(0.24, 0.5, 0.95)
 const _GREEN := Color(0.25, 0.7, 0.3)
 const _ARRIVED := 10.0
@@ -31,6 +35,8 @@ const _MISS := Vector3(INF, INF, INF)
 
 var _tasks: ToonTasks
 var _panel: Control
+var _reel := _REEL.new()
+var _reel_key: Array = []
 var _shown: Array = []
 var _facts: Dictionary = {}
 var _spin := 0.0
@@ -63,6 +69,9 @@ func setup(tasks: ToonTasks) -> void:
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_panel.draw.connect(_draw_card)
 	add_child(_panel)
+	_panel.add_child(_reel)
+	_reel.place(_HUB, 54.0)
+	_reel.filled.connect(_panel.queue_redraw)
 
 
 func screen_rect() -> Rect2:
@@ -119,6 +128,12 @@ func _refresh() -> void:
 	_have = false
 	if _facts.is_empty():
 		return
+	var following := _tasks.tracked_card()
+	var key := [following.get("id", 0), following.get("ready", false), following.get("more", {})]
+	if key != _reel_key:
+		_reel_key = key
+		_reel.show_task(following)
+		_panel.queue_redraw()
 	var scene := get_tree().current_scene if fight == null else null
 	if scene != null:
 		var here := _TITLES.zone_of(scene.scene_file_path)
@@ -165,6 +180,8 @@ func _aim() -> void:
 	_pointing = false
 	if _have and _panel.visible:
 		_find_way()
+	# The arrow takes the picture's place while there is somewhere to walk.
+	_reel.visible = not _pointing and _reel.ready_to_show()
 	if was != [_pointing, snappedf(_spin, 0.02)]:
 		_panel.queue_redraw()
 
@@ -232,10 +249,10 @@ func _draw_card() -> void:
 	else:
 		for line: int in mini(place.size(), 2):
 			_ART.write(_panel, place[line], Vector2(middle, 58.0 + line * 19.0), 18 if line == 0 else 15, room, _ART.INK)
-	var hub := Vector2(50.0, _CARD.y * 0.5 - 1.0)
+	var hub := _HUB
 	if not _pointing:
 		var picture := _facts["picture"] as Texture2D
-		_ART.medal(_panel, hub, 44.0, tint.lightened(0.4), picture, 0.0 if picture != null else 0.3)
+		_ART.medal(_panel, hub, 44.0, tint.lightened(0.4), null if _reel.ready_to_show() else picture, 0.0 if picture != null else 0.3)
 		if picture == null:
 			_ART.write(_panel, "!", hub, 50, 60.0, _ART.GOLD.lightened(0.2), _ART.INK, 10)
 		return
@@ -263,11 +280,11 @@ func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 		return _MISS
 	if the_ready or kind == "visit" or kind == "deliver" or kind == "track":
 		return _turn_in_point(card, scene, here)
-	if kind in ["friend", "phone", "catch", "race", "golf"]:
-		return _MISS
 	if kind == "trolley":
 		var car := scene.find_child("trolley_car", true, false) as Node3D
 		return car.global_position if car != null else _MISS
+	if kind in ["friend", "phone"] or _PLAYS.has(kind):
+		return _MISS
 	var need_zone := int(card.get("zone", 0))
 	var need_hood := int(card.get("hood", 0))
 	if kind == "fish" and _fish_here(here, need_zone, need_hood):

@@ -1615,6 +1615,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	var revives := 0
 	var facility := false
 	var outfit := ""
+	var sort := {}
 	for item in fight.get("cogs", []):
 		if item is Dictionary and int((item as Dictionary).get("id", 0)) == cog_id:
 			code = String((item as Dictionary).get("code", ""))
@@ -1624,24 +1625,52 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 			revives = int((item as Dictionary).get("revives", 0))
 			facility = bool((item as Dictionary).get("boss", false))
 			outfit = String((item as Dictionary).get("outfit", ""))
+			sort = _sort_of(item)
 			# getMaxSkeleRevives is still set after the suit has used its revive.
 			if bool((item as Dictionary).get("had_revives", false)):
 				revives = maxi(revives, 1)
 			break
-	if facility and outfit != "":
-		CogGallery.note_mini_boss(outfit, code)
 	var tasks := ToonTasks.live()
+	if facility and outfit != "":
+		var met := CogGallery.note_mini_boss(outfit, code)
+		# The ones with a building of their own are told about when it is won.
+		if tasks != null and met != "" and not _BOSS_PLACES.PLACES.has(met):
+			tasks.note_mini_boss(met, _battle_hood(), _other_laff(fight))
 	if tasks != null:
 		var head := code == "vp" or code == "cfo" or code == "cj" or code == "ceo"
 		var helpers := _other_laff(fight)
 		var place := _battle_hood()
-		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, _task_watch.how(beat))
+		var how: Dictionary = _task_watch.how(beat)
+		how.merge(sort)
+		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, how)
 		# The office boss and the Club President are the facility, the way a
 		# Mint supervisor is the Mint. Their own defeat still counts as a Cog.
 		if facility and place >= 13300 and place <= 13600 and place % 100 == 0:
 			tasks.note_office(place, helpers)
 		elif facility and place >= 10500 and place <= 10800 and place % 100 == 0:
 			tasks.note_course(place, helpers)
+
+
+## What only ToonTasks ask about a Cog: which version it is, whether it is a laser
+## Skelecog or a waiter, whether it came with an invasion, and what it was beaten in.
+func _sort_of(cog: Dictionary) -> Dictionary:
+	var place := _battle_hood()
+	var outside := (place < 10000 or place >= 15000) and not bool(cog.get("boss", false))
+	return {
+		"version": int(cog.get("version", 0)), "light": bool(cog.get("light", false)), "serves": bool(cog.get("serves", false)),
+		"inside": _sorts_inside(),
+		"invasion": outside and _HOLIDAYS.invasion_sig(_street_district()) != "",
+	}
+
+
+func _sorts_inside() -> Array[String]:
+	var kind := "factory" if _factory_street() else _TRIPS.kind_of(_street_slug())
+	if kind in ["factory", "mint", "office", "course", "blueprint"]:
+		return ["hall" if kind == "blueprint" else kind, "facility"]
+	var building := get_parent().get_node_or_null("CogBuilding")
+	if building != null and int(_fight.get("building", 0)) != 0:
+		return building.call("sorts_inside")
+	return []
 
 
 func _end_round_tasks() -> void:
@@ -1715,9 +1744,18 @@ func _grant_sad_skill(beat: Dictionary) -> void:
 	if not (gained is Array) or (gained as Array).is_empty():
 		return
 	var skill: Array = gained
-	for track in mini(skill.size(), ToonLoadout.TRACK_COUNT):
-		loadout.add_experience(track, int(skill[track]))
+	_pay_experience(loadout, skill, skill)
 	sad_fight = fight_id
+
+
+## Only what fits under the most a track can hold is kept. ToonTasks count all the gags were
+## worth, so a Toon with a full track can still finish one.
+func _pay_experience(loadout: ToonLoadout, earned: Array, worth: Array) -> void:
+	for track in mini(earned.size(), ToonLoadout.TRACK_COUNT):
+		loadout.add_experience(track, int(earned[track]))
+	var tasks := ToonTasks.live()
+	if tasks != null:
+		tasks.note_exp(worth, _battle_hood())
 
 
 func _ride_factory() -> void:
@@ -3304,6 +3342,8 @@ func task_due(card: Dictionary) -> int:
 	var done: Dictionary = _credited if _credited_fight == int(_fight.get("id", 0)) else {}
 	var standing: Array = (_fight.get("cogs", []) as Array).filter(func(cog: Variant) -> bool:
 		return cog is Dictionary and not done.has(int((cog as Dictionary).get("id", 0)))
+	).map(func(cog: Dictionary) -> Dictionary:
+		return cog.merged(_sort_of(cog))
 	)
 	return tasks.cogs_ahead(card, standing, _battle_hood(), _other_laff(_fight))
 
@@ -3377,6 +3417,8 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 			# One suit part in the Concept Lab, and one more in each harder place.
 			var hall := int((fight.get("facility", {}) as Dictionary).get("which", 0))
 			DisguisePage.grant_protobot(_TRIPS.PROTO_PARTS[clampi(hall, 0, _TRIPS.PROTO_PARTS.size() - 1)])
+			if tasks != null:
+				tasks.note_hall(_battle_hood(), _other_laff(fight))
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
 		var mint_key := "mint:%s" % fight.get("id", 0)
 		if _mint_key != mint_key:
@@ -3484,8 +3526,7 @@ func _apply_my_reward(fight: Dictionary) -> void:
 		if int(row.get("id", 0)) != ToonNet.peer_id():
 			continue
 		var earned: Array = row.get("earned", [])
-		for track in mini(earned.size(), ToonLoadout.TRACK_COUNT):
-			loadout.add_experience(track, int(earned[track]))
+		_pay_experience(loadout, earned, row.get("worth", earned))
 		loadout.save()
 		applied = true
 		break

@@ -38,8 +38,8 @@ const _FIELD_LIFTS: Dictionary = {
 }
 const _FIELD_SIGN := preload("res://assets/buildings/field_office/sign.glb")
 const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
-## Buildings shared by several departments. These never take a street on their
-## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order,
+## Buildings shared by several departments. The Cogs take shops with them on their own,
+## and ~spawnbuilding makes one too. The key is the departments in _DEPTS order,
 ## with the Protobots first. All of them are modular towers: one shared middle with
 ## a wing for each department joined to its sides. The tall one has room for four.
 ## "smlc" and "clms" look the same, but "clms" is the crowded building, with more
@@ -62,7 +62,34 @@ const _MIXED := {
 	"pcls": "res://assets/buildings/multi/modular-sellbot-lawbot-bossbot-protobot.glb",
 	"pclm": "res://assets/buildings/multi/modular-cashbot-lawbot-bossbot-protobot.glb",
 	"pclms": "res://assets/buildings/multi/modular-sellbot-cashbot-lawbot-protobot.glb",
+	"lms": "res://assets/buildings/multi/modular-sellbot-cashbot.glb",
+	"cms": "res://assets/buildings/multi/modular-sellbot-cashbot.glb",
+	"pms": "res://assets/buildings/multi/modular-sellbot-cashbot.glb",
+	"cls": "res://assets/buildings/multi/modular-sellbot-lawbot.glb",
+	"pls": "res://assets/buildings/multi/modular-sellbot-lawbot.glb",
+	"pcs": "res://assets/buildings/multi/modular-sellbot-bossbot.glb",
+	"clm": "res://assets/buildings/multi/modular-cashbot-lawbot.glb",
+	"plm": "res://assets/buildings/multi/modular-cashbot-lawbot.glb",
+	"pcm": "res://assets/buildings/multi/modular-cashbot-bossbot.glb",
+	"pcl": "res://assets/buildings/multi/modular-lawbot-bossbot.glb",
 }
+## A building with three departments is a pair with the third one's wing on its roof.
+## tools/build_shared_wings.py makes the wings.
+const _TOP_WINGS := {
+	"lms": "res://assets/buildings/multi/wing-lawbot.glb",
+	"cms": "res://assets/buildings/multi/wing-bossbot.glb",
+	"pms": "res://assets/buildings/multi/wing-protobot.glb",
+	"cls": "res://assets/buildings/multi/wing-bossbot.glb",
+	"pls": "res://assets/buildings/multi/wing-protobot.glb",
+	"pcs": "res://assets/buildings/multi/wing-protobot.glb",
+	"clm": "res://assets/buildings/multi/wing-bossbot.glb",
+	"plm": "res://assets/buildings/multi/wing-protobot.glb",
+	"pcm": "res://assets/buildings/multi/wing-protobot.glb",
+	"pcl": "res://assets/buildings/multi/wing-protobot.glb",
+}
+## Where that wing stands, in model units: sunk into the roof, and a little wider than at the side.
+const _TOP_WING_AT := Vector3(0.0, 13.3, 0.35)
+const _TOP_WING_SIZE := Vector3(1.3, 0.92, 0.85)
 ## The flats beside a shared building. Same five heights and names as suit_walls.
 const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
 const _MIXED_LIGHTS := preload("res://scenes/buildings/cog_elevator_floor_lights.gd")
@@ -114,6 +141,15 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _PCT := 27
+## The Field Offices Toons can go into, by department. The others are not finished, so they
+## show up on the street but stay shut. Add a department's letter here to open its own.
+const OPEN_FIELD_OFFICES := "s"
+## How many of the ordinary Cog buildings are shared by several departments: one in four.
+const SHARED_ODDS := 0.25
+## How often a shared building has two, three, four or five departments, out of a hundred.
+const _SHARED_SIZES := {2: 45, 3: 30, 4: 15, 5: 10}
+## How many floors a building needs before four or more departments will fit in it.
+const _CROWDED_FLOORS := 2
 const _POP := 1.5
 ## SuitBuildingInfo floor range, indexed by suit level minus one.
 const _FLOORS: Array[Vector2i] = [
@@ -147,6 +183,16 @@ const _MIXED_EMBLEMS := {
 	"pcls": "res://assets/buildings/multi/emblems/sellbot-lawbot-bossbot-protobot-emblem.png",
 	"pclm": "res://assets/buildings/multi/emblems/cashbot-lawbot-bossbot-protobot-emblem.png",
 	"pclms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-protobot-emblem.png",
+	"lms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-emblem.png",
+	"cms": "res://assets/buildings/multi/emblems/sellbot-cashbot-bossbot-emblem.png",
+	"pms": "res://assets/buildings/multi/emblems/sellbot-cashbot-protobot-emblem.png",
+	"cls": "res://assets/buildings/multi/emblems/sellbot-lawbot-bossbot-emblem.png",
+	"pls": "res://assets/buildings/multi/emblems/sellbot-lawbot-protobot-emblem.png",
+	"pcs": "res://assets/buildings/multi/emblems/sellbot-bossbot-protobot-emblem.png",
+	"clm": "res://assets/buildings/multi/emblems/cashbot-lawbot-bossbot-emblem.png",
+	"plm": "res://assets/buildings/multi/emblems/cashbot-lawbot-protobot-emblem.png",
+	"pcm": "res://assets/buildings/multi/emblems/cashbot-bossbot-protobot-emblem.png",
+	"pcl": "res://assets/buildings/multi/emblems/lawbot-bossbot-protobot-emblem.png",
 }
 ## The plaque hangs over the lowest row of windows: its center and size.
 const _MODULAR_PLAQUE := [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)]
@@ -253,6 +299,43 @@ func shop_near(near: Vector3, track: String, cog_type: int) -> Dictionary:
 		"floors": randi_range(span.x, span.y),
 		"title": String(best.get("title", "")),
 	}
+
+
+## A Field Office that Toons can't go into yet.
+static func office_shut(row: Dictionary) -> bool:
+	return bool(row.get("cogdo", false)) and not OPEN_FIELD_OFFICES.contains(String(row.get("track", "s")))
+
+
+## Which departments share a building that this one is taking over. The rest are picked by
+## how common they are on the street. Empty when it keeps the building to itself.
+static func shared_with(track: String, shares: Array, floors: int) -> String:
+	if randf() >= SHARED_ODDS:
+		return ""
+	var size := 2
+	if floors >= _CROWDED_FLOORS:
+		var roll := randi() % 100
+		for count: int in _SHARED_SIZES:
+			roll -= int(_SHARED_SIZES[count])
+			if roll < 0:
+				size = count
+				break
+	var letters: PackedStringArray = [track]
+	var left := shares.duplicate()
+	while true:
+		var index := _DEPTS.find(track) if track != "p" else _DEPTS.size()
+		if index >= 0 and index < left.size():
+			left[index] = 0
+		var total := 0.0
+		for share: Variant in left:
+			total += float(share)
+		if letters.size() >= size or total <= 0.0:
+			break
+		var row := StreetSuits.pick_dept(left)
+		track = _DEPTS[row] if row < _DEPTS.size() else "p"
+		letters.append(track)
+	var mix := mixed_key(letters)
+	# The four usual departments have a second building, with more Cogs in it.
+	return "clms" if mix == "smlc" and randi() % 2 == 0 else mix
 
 
 ## One newSuitShouldAttemptTakeover building. The level fits the floor span.
@@ -425,7 +508,7 @@ static func track_named(raw: String) -> String:
 			return ""
 
 
-## "sellbot cashbot", "sellbot-cashbot", any four, all five, or "all" for the
+## "sellbot cashbot", "sellbot-cashbot", any three or four, all five, or "all" for the
 ## crowded one. Empty when the words do not name a building that exists.
 static func mixed_key(words: PackedStringArray) -> String:
 	var found := {}
@@ -806,6 +889,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	var model := packed.instantiate() as Node3D
 	model.name = "Model"
 	tower.add_child(model)
+	_add_top_wing(model, mix)
 	var threshold := _find_exact(model, "ElevatorThreshold")
 	var left := _find_exact(model, "Door_L")
 	var right := _find_exact(model, "Door_R")
@@ -1038,10 +1122,19 @@ func _mixed_slim(landmark: Node3D, tower: Node3D, model: Node3D, door_x: float, 
 		parts[index].mesh = slim[index]
 
 
+func _add_top_wing(model: Node3D, mix: String) -> void:
+	if not _TOP_WINGS.has(mix):
+		return
+	var wing := (load(String(_TOP_WINGS[mix])) as PackedScene).instantiate() as Node3D
+	wing.name = "TopWing"
+	model.add_child(wing)
+	wing.transform = Transform3D(Basis.from_scale(_TOP_WING_SIZE), _TOP_WING_AT)
+
+
 ## The front, and any office wings and window tiers built onto it.
 func _mixed_parts(model: Node3D) -> Array[MeshInstance3D]:
 	var parts: Array[MeshInstance3D] = [_find_exact(model, "Facade") as MeshInstance3D]
-	for group_name: String in ["HighPopulationSellbot", "NewWindowTiersAndCrown"]:
+	for group_name: String in ["HighPopulationSellbot", "NewWindowTiersAndCrown", "TopWing"]:
 		var group := _find_exact(model, group_name)
 		if group == null:
 			continue

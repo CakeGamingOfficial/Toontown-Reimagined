@@ -258,6 +258,11 @@ static func height(at: float) -> float:
 	return _HIGH * (1.0 - smoothstep(_SINKS, _OVER, at))
 
 
+## Where a ToonTask points.
+func place_of() -> Vector3:
+	return _PLACE
+
+
 func holds_camera() -> bool:
 	return _rider != null
 
@@ -467,6 +472,10 @@ func _let_go(leapt: bool) -> void:
 	var toon := _host.call("local_toon") as ToonActor
 	if toon != null and leapt and not toon.under_water():
 		toon.soft_land()
+	# Leaping off is part of the fun, so either way down finishes the ride.
+	var tasks := ToonTasks.live()
+	if tasks != null:
+		tasks.note_play("geyser")
 
 
 ## The view swings out behind the toon on the way up, and is back where it was on the way

@@ -103,7 +103,8 @@ const _GENERAL: PackedStringArray = [
 	"Enter Goofy Speedway through the tire-shaped tunnel in Toontown Central Playground.",
 	"Earn Laff points at Goofy Speedway.",
 	"Goofy Speedway has six different race tracks.",
-	"Clothing and accessories in your Wardrobe are account-bound. All of your Toons can wear them, not just the one who got them.",
+	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Character-bound clothing and accessories are earned. Only the Toon who earned them can wear them.",
 ]
 const _STREET: PackedStringArray = [
 	"There are five types of Cogs: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.",
@@ -224,7 +225,8 @@ const _ESTATE: PackedStringArray = [
 	"Some fish, like the Holey Mackerel, are more commonly found in Toon Estates.",
 	"You can invite your friends to your Estate using SpeedChat.",
 	"Did you know the color of your house matches the color of your Pick-A-Toon panel?",
-	"Clothing and accessories in your Wardrobe are account-bound. All of your Toons can wear them, not just the one who got them.",
+	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Character-bound clothing and accessories are earned. Only the Toon who earned them can wear them.",
 ]
 const _KARTING: PackedStringArray = [
 	"Buy a Roadster, TUV, or Cruiser kart in Goofy's Auto Shop.",

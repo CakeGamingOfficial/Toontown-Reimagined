@@ -536,6 +536,7 @@ func _commit_beans(plot: int) -> void:
 	_recipe = ""
 	_dress(plot)
 	if result.begins_with("You planted"):
+		ToonTasks.live().note_play("plant")
 		_result("Garden", result + " Give it some water.", plot)
 		return
 	_show_recipe(plot, result)
@@ -552,7 +553,7 @@ func _bean_game_done(won: bool, plot: int) -> void:
 	if won:
 		var spots: Array = _GARDEN.plots(_estate)
 		if plot >= 0 and plot < spots.size() and spots[plot] is Dictionary and not (spots[plot] as Dictionary).is_empty():
-			_GARDEN.water(_estate, plot)
+			_note_water(_GARDEN.water(_estate, plot))
 		_dress(plot)
 	_layer.visible = true
 	_show(plot)
@@ -565,6 +566,8 @@ func _bean_word(index: int) -> String:
 
 func _plant_tree(plot: int, track: int, level: int) -> void:
 	var line := _GARDEN.plant_tree(_estate, plot, track, level)
+	if line.begins_with("You planted"):
+		ToonTasks.live().note_play("plant")
 	_dress(plot)
 	_result("Gag Tree", line, plot)
 
@@ -602,16 +605,26 @@ func _water(plot: int) -> void:
 			_close()
 			return
 		var said := _GARDEN.water_for(plant)
+		_note_water(said)
 		ToonNet.home_act(_VISIT.owner_peer(), "water", {"seat": _estate, "plot": plot, "power": _GARDEN.can_power()})
 		_result("Garden", said)
 		return
 	var line := _GARDEN.water(_estate, plot)
+	_note_water(line)
 	_dress(plot)
 	_result("Garden", line, plot)
 
 
+## A plant that already has all the water it can hold does not count for a ToonTask.
+func _note_water(line: String) -> void:
+	if line.begins_with("You watered"):
+		ToonTasks.live().note_play("water")
+
+
 func _pick(plot: int) -> void:
 	var line := _GARDEN.harvest(_estate, plot)
+	if line.begins_with("You picked"):
+		ToonTasks.live().note_play("flower")
 	_dress(plot)
 	_result("Garden", line)
 

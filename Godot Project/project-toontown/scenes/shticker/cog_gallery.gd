@@ -464,11 +464,39 @@ static func note(cog: String) -> void:
 
 ## Counts a beaten mini-boss, from the outfit it wears and the Cog under it. The regular Cog
 ## it is made from is counted by `note` as always.
-static func note_mini_boss(outfit: String, code: String) -> void:
+## Which one it was, such as "foreman", or empty for a Cog that is no boss.
+static func note_mini_boss(outfit: String, code: String) -> String:
 	for about: Dictionary in _BOSSES:
 		if String(about.get("outfit", "")) == outfit and (about.get("codes", []) as Array).has(code):
 			_add_one(String(about["id"]))
-			return
+			return String(about["id"]).trim_prefix("boss_")
+	return ""
+
+
+## What the gallery says about the mini-boss "foreman", or empty when there is none.
+static func mini_boss(id: String) -> Dictionary:
+	for about: Dictionary in _BOSSES:
+		if String(about["id"]) == "boss_" + id and about.has("outfit"):
+			return about
+	return {}
+
+
+## The boss with this "id", or empty when there is none.
+static func boss_of(id: String) -> Dictionary:
+	for about: Dictionary in _BOSSES:
+		if String(about["id"]) == id:
+			return about
+	return {}
+
+
+## The ids of the bosses this Toon has met, either the big ones or the mini-bosses.
+static func met_bosses(big: bool) -> Array:
+	var counts := _counts()
+	var found: Array = []
+	for about: Dictionary in _BOSSES:
+		if about.has("model") == big and counts.has(String(about["id"])):
+			found.append(String(about["id"]))
+	return found
 
 
 ## Counts a beaten big boss: vp, cfo, cj, ceo or crd.
@@ -1142,7 +1170,7 @@ func _buildings(dept: int) -> int:
 
 
 ## An empty, lit room with a camera, for one still picture.
-func _stage() -> Dictionary:
+static func _stage(host: Node) -> Dictionary:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -1150,7 +1178,7 @@ func _stage() -> Dictionary:
 	port.msaa_3d = Viewport.MSAA_4X
 	port.gui_disable_input = true
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(port)
+	host.add_child(port)
 	var stage := Node3D.new()
 	port.add_child(stage)
 	var world := WorldEnvironment.new()
@@ -1179,10 +1207,18 @@ func _stage() -> Dictionary:
 func _mount_head(index: int) -> Texture2D:
 	if _heads.has(index):
 		return _heads[index]
-	var packed := load("res://assets/cogs/heads/%s.glb" % _CODES[index]) as PackedScene
+	var picture := head_picture(self, _CODES[index])
+	if picture != null:
+		_heads[index] = picture
+	return picture
+
+
+## host holds the little room the picture is taken in.
+static func head_picture(host: Node, code: String) -> Texture2D:
+	var packed := load("res://assets/cogs/heads/%s.glb" % code) as PackedScene
 	if packed == null:
 		return null
-	var made := _stage()
+	var made := _stage(host)
 	var stage: Node3D = made["stage"]
 	var actor := packed.instantiate() as Node3D
 	CogCloth.sharpen(actor)
@@ -1192,8 +1228,7 @@ func _mount_head(index: int) -> Texture2D:
 	_copy_head(actor, holder)
 	stage.remove_child(actor)
 	actor.free()
-	_heads[index] = (made["view"] as SubViewport).get_texture()
-	return _heads[index]
+	return (made["view"] as SubViewport).get_texture()
 
 
 ## Takes the picture of the next boss on the open tab, one a frame.
@@ -1202,15 +1237,15 @@ func _pose_next_boss() -> void:
 		if _boss_dept(at) != _tab:
 			continue
 		_boss_waiting.erase(at)
-		_boss_cards[at].head = _mount_boss(at)
+		_boss_cards[at].head = boss_picture(self, _BOSSES[at])
 		_show()
 		return
 
 
 ## The head and shoulders of a boss, in what it wears to a battle.
-func _mount_boss(at: int) -> Texture2D:
-	var about := _BOSSES[at]
-	var made := _stage()
+## close leaves out the body, for icons too small to show one.
+static func boss_picture(host: Node, about: Dictionary, close := false) -> Texture2D:
+	var made := _stage(host)
 	var stage: Node3D = made["stage"]
 	var face: Node3D = null
 	if about.has("model"):
@@ -1245,6 +1280,12 @@ func _mount_boss(at: int) -> Texture2D:
 			whole = box if whole.size == Vector3.ZERO else whole.merge(box)
 	var tall := maxf(whole.size.x, whole.size.y) * 1.45
 	var middle := whole.get_center() - Vector3(0.0, tall * 0.13, 0.0)
+	if close:
+		tall /= 1.4
+		middle = whole.get_center()
+		for node: Node in stage.find_children("*", "GeometryInstance3D", true, false):
+			if node != face and not face.is_ancestor_of(node) and not node.is_ancestor_of(face):
+				(node as Node3D).visible = false
 	var camera: Camera3D = made["camera"]
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = tall
@@ -1262,7 +1303,7 @@ func _mount_boss(at: int) -> Texture2D:
 
 
 ## The regular Cog a mini-boss is made from, dressed for the part.
-func _boss_row(about: Dictionary) -> Dictionary:
+static func _boss_row(about: Dictionary) -> Dictionary:
 	var code := String((about["codes"] as Array)[0])
 	# The Mastermind is in no Cog list, but it has the tall body.
 	var row := {"code": code, "body": "a", "height": 8.95, "head_tall": 2.4}
@@ -1275,7 +1316,7 @@ func _boss_row(about: Dictionary) -> Dictionary:
 	return row
 
 
-func _copy_head(actor: Node3D, holder: Node3D) -> void:
+static func _copy_head(actor: Node3D, holder: Node3D) -> void:
 	var merged := AABB()
 	var found := false
 	for node in actor.find_children("*", "MeshInstance3D", true, false):
@@ -1300,7 +1341,7 @@ func _copy_head(actor: Node3D, holder: Node3D) -> void:
 	holder.scale = Vector3.ONE / biggest
 
 
-func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
+static func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	var xform := Transform3D.IDENTITY
 	var node: Node = mesh
 	while node is Node3D:

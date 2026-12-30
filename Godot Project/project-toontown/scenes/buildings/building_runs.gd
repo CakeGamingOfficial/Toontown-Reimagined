@@ -8,6 +8,7 @@ extends Node
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
@@ -122,7 +123,7 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 		_visit_place(place, district, peer, toon_name, hp, max_hp)
 		return
 	var building := _building(district, slug, block)
-	if building.is_empty() or String(building.get("state", "")) == "clearing":
+	if building.is_empty() or String(building.get("state", "")) == "clearing" or _BUILDINGS.office_shut(building):
 		return
 	var run := _run_for(district, slug, block)
 	if run.is_empty():

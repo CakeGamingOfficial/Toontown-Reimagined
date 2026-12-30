@@ -245,7 +245,7 @@ func _try(slot: Dictionary, toon: Node) -> void:
 		return
 	# A treat hunt wants these too, even from a Toon who feels fine.
 	var tasks := ToonTasks.live()
-	var hunting := tasks != null and not tasks.open_parts(["treat"]).is_empty()
+	var hunting := tasks != null and tasks.wants_play("treat")
 	if int(toon.call("laff_missing")) <= 0 and not hunting:
 		_start_flash(slot)
 		return

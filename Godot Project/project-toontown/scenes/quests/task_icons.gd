@@ -28,6 +28,15 @@ const _KIND: Dictionary = {
 	"supervisor": preload("res://assets/gui/quests/icons/supervisor.png"),
 	"skelecog": preload("res://assets/gui/quests/icons/skelecog.png"),
 	"revive": preload("res://assets/gui/quests/icons/revive.png"),
+	"v3": preload("res://assets/gui/quests/icons/skelecog.png"),
+	"laser": preload("res://assets/gui/quests/icons/skelecog.png"),
+	"waiter": preload("res://assets/gui/quests/icons/boss.png"),
+	"hall": preload("res://assets/gui/quests/icons/proto.png"),
+	"crd": preload("res://assets/gui/quests/icons/proto.png"),
+	"miniboss": preload("res://assets/gui/quests/icons/foreman.png"),
+	"megaboss": preload("res://assets/gui/quests/icons/vp.png"),
+	"exp": preload("res://assets/gui/quests/icons/pie.png"),
+	"use": preload("res://assets/gui/quests/icons/pie.png"),
 	"cogpart": preload("res://assets/gui/quests/icons/part.png"),
 	"vp": preload("res://assets/gui/quests/icons/vp.png"),
 	"cfo": preload("res://assets/gui/quests/icons/cfo.png"),
@@ -39,9 +48,28 @@ const _KIND: Dictionary = {
 	"catch": preload("res://assets/gui/quests/icons/fish.png"),
 	"race": preload("res://assets/gui/quests/icons/kart.png"),
 	"golf": preload("res://assets/gui/quests/icons/golf.png"),
+	"plant": preload("res://assets/gui/quests/icons/sprout.png"),
+	"water": preload("res://assets/gui/quests/icons/can.png"),
+	"flower": preload("res://assets/gui/quests/icons/flower.png"),
+	"trick": preload("res://assets/gui/quests/icons/doodle.png"),
+	"doodle": preload("res://assets/gui/quests/icons/doodle.png"),
+	"mazeflower": preload("res://assets/gui/quests/icons/mazeflower.png"),
+	"geyser": preload("res://assets/gui/quests/icons/geyser.png"),
+	"treat": preload("res://assets/gui/quests/icons/treat.png"),
+	"boat": preload("res://assets/gui/quests/icons/boat.png"),
 	"joke": preload("res://assets/gui/quests/icons/friend.png"),
 	"escort": preload("res://assets/gui/quests/icons/friend.png"),
 }
+## The first gag of each track.
+const GAGS: Array[Texture2D] = [
+	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_1dollarbill.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_bikehorn.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_tart.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_squirt_flower.png"),
+	preload("res://assets/gui/tutorial/gags/inventory_flower_pot.png"),
+]
 
 
 static func dept(code: String) -> Texture2D:
@@ -53,4 +81,7 @@ static func of(task: Dictionary) -> Texture2D:
 	var code := String(task.get("dept", ""))
 	if code != "" and String(task.get("kind", "")) == "cog":
 		return dept(code)
+	var track := int(task.get("gag_track", -1))
+	if String(task.get("kind", "")) in ["exp", "use"] and track >= 0 and track < GAGS.size():
+		return GAGS[track]
 	return _KIND.get(String(task.get("kind", "")))

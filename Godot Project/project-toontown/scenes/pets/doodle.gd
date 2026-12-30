@@ -953,6 +953,7 @@ func _try_trick(trick_id: int) -> void:
 	trick_sound(trick_id)
 	_begin(trick_steps(trick_id), amount)
 	_remember()
+	ToonTasks.live().note_play("trick")
 
 
 func feed() -> void:
@@ -980,6 +981,7 @@ func _eat() -> void:
 		{"clip": "swallow", "seconds": 32.0 / 24.0},
 	], 0)
 	_remember()
+	ToonTasks.live().note_play("doodle")
 	_hide_panel()
 
 
@@ -1001,6 +1003,7 @@ func _scratched() -> void:
 	})
 	_begin([{"clip": "happy", "seconds": 2.0}], 0)
 	_remember()
+	ToonTasks.live().note_play("doodle")
 	_hide_panel()
 
 
