@@ -4074,6 +4074,38 @@ func _close_reward(fight_id: int, peer: int) -> void:
 		fights.call("reward_done", fight_id, peer)
 
 
+## Who saved a building, for the plaques in its shop. Only the Toon who walked in is told.
+static func ask_rescue(slug: String, block: int) -> void:
+	var net := live()
+	if net == null:
+		return
+	if is_authority():
+		net._tell_rescue(peer_id(), district_id(), slug, block)
+	elif net._role == "client":
+		net._request_rescue.rpc_id(1, slug, block)
+
+
+@rpc("any_peer", "reliable")
+func _request_rescue(slug: String, block: int) -> void:
+	if is_authority():
+		var sender := multiplayer.get_remote_sender_id()
+		if _peers.has(sender):
+			_tell_rescue(sender, int(_peers[sender]), slug, block)
+
+
+func _tell_rescue(peer: int, district: int, slug: String, block: int) -> void:
+	var platoon: GDScript = load("res://scenes/streets/toon_platoon.gd")
+	var channel: String = platoon.rescue_channel(district, slug, block)
+	var state := {"rows": platoon.rescuers(district, slug, block)}
+	if peer == peer_id():
+		_states[channel] = _pack(state)
+		state_changed.emit(channel)
+		if _role == "host":
+			_states.erase(channel)
+	else:
+		_receive_state.rpc_id(peer, channel, state)
+
+
 @rpc("any_peer", "reliable")
 func _request_street(district: int, slug: String) -> void:
 	if is_authority():

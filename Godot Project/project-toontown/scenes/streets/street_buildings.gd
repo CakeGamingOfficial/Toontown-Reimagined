@@ -15,6 +15,10 @@ const _SALES := preload("res://assets/buildings/cog/sales.glb")
 const _PROTO := preload("res://assets/buildings/cog/proto.glb")
 const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 const _SIGN := preload("res://assets/buildings/cog/suit_sign.glb")
+## The metal nameplate on the four original one-department buildings. The Protobot,
+## shared and Field Office buildings keep their own signs.
+const _NAMEPLATE := preload("res://assets/buildings/cog/cog_nameplate.glb")
+const _NAMEPLATE_TRACKS := ["c", "l", "m", "s"]
 const _WALLS := preload("res://assets/buildings/cog/suit_walls.glb")
 const _SUIT_DOOR := preload("res://assets/buildings/cog/suit_door.glb")
 ## Each department has its own Field Office, with its own elevator.
@@ -147,6 +151,7 @@ const _MIXED_EMBLEMS := {
 ## The plaque hangs over the lowest row of windows: its center and size.
 const _MODULAR_PLAQUE := [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)]
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
+const _SHOW := preload("res://scenes/streets/building_show.gd")
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
 const _SETTLE_SFX := "res://assets/buildings/cog/audio/cogbldg_settle.ogg"
@@ -180,9 +185,10 @@ var _actors: Dictionary = {}
 var _active: Dictionary = {}
 var _heard: Dictionary = {}
 var _heard_back := {}
+## The smoke, sparks and confetti of each building that is landing or giving out.
+var _shows: Dictionary = {}
 var _data: Dictionary = {}
 var _sig := ""
-var _shade: StandardMaterial3D
 
 
 static func attach(host: Node3D) -> void:
@@ -335,10 +341,6 @@ func _ready() -> void:
 		return
 	if visuals:
 		_landmarks = _find_landmarks(get_parent())
-		_shade = StandardMaterial3D.new()
-		_shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_shade.albedo_color = Color(0, 0, 0, 0)
 	if district_id < 0:
 		district_id = ToonNet.district_id()
 	var net := ToonNet.live()
@@ -613,6 +615,7 @@ func _animate() -> void:
 		_hear(int(block), elapsed)
 	for block in finished:
 		_active.erase(block)
+		_end_show(int(block))
 	preload("res://scenes/playgrounds/street_batch.gd").flush()
 
 
@@ -1560,6 +1563,7 @@ func _drop_actor(block: int) -> void:
 	_actors.erase(block)
 	_heard.erase(block)
 	_heard_back.erase(block)
+	_end_show(block)
 	if have is Node and is_instance_valid(have):
 		(have as Node).queue_free()
 
@@ -1604,55 +1608,85 @@ func _pose(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 	var rest_scale: Vector3 = building.get_meta("rest_scale")
 	_remember_block(landmark)
 	_remember_props(landmark, building)
+	_show_for(landmark, building).taking(elapsed)
 	if elapsed < _DROP_TIME:
-		var along := elapsed / _DROP_TIME
-		building.global_transform = rest
-		building.global_position = rest.origin + Vector3(0.0, _INIT_HEIGHT * (1.0 - along), 0.0)
-		building.scale = rest_scale
-		# animToSuit waits until the tower is 20 feet up, then squishes every tb node.
-		var squish_at := (_INIT_HEIGHT - 20.0) / _INIT_HEIGHT * _DROP_TIME
-		if elapsed < squish_at:
-			_squash_taken(landmark, 1.0, lerpf(0.0, 0.75, elapsed / squish_at))
-		else:
-			var crush := (elapsed - squish_at) / maxf(_DROP_TIME - squish_at, 0.001)
-			_squash_taken(landmark, lerpf(1.0, 0.01, crush), 0.75)
+		var fall := _SHOW.fall(elapsed)
+		_lean(building, rest, rest_scale, fall.z, fall.y, Vector3.UP * fall.x)
+		_squash_taken(landmark, _SHOW.shop_tall(elapsed), lerpf(0.0, 0.75, smoothstep(0.0, _SHOW.PLUNGE, elapsed)))
 		return
 	_hide_taken(landmark)
 	building.global_transform = rest
-	var bounce := _bounce_scale(elapsed - _DROP_TIME)
-	building.scale = _squashed(building, rest_scale, bounce)
+	building.scale = _squashed(building, rest_scale, _SHOW.bounce(elapsed - _DROP_TIME))
 
 
-func _bounce_scale(elapsed: float) -> float:
-	# createBounceTrack(node, 2, 0.65, 1.2, slowInitBounce=1) on the up axis.
-	var marks: Array[float] = [0.0, 0.4, 0.8, 1.2]
-	var heights: Array[float] = [1.0, 0.65, 1.175, 1.0]
-	if elapsed >= 1.2:
-		return 1.0
-	for index in 3:
-		if elapsed > marks[index + 1]:
-			continue
-		var blend := (elapsed - marks[index]) / 0.4
-		blend = blend * blend * (3.0 - 2.0 * blend)
-		return lerpf(heights[index], heights[index + 1], blend)
-	return 1.0
+## Slants the tower to one side like a drawing, with its foot flat on the ground, and moves it.
+func _lean(building: Node3D, rest: Transform3D, rest_scale: Vector3, tall: float, slant: float, move: Vector3) -> void:
+	var stage: Node3D = _shows.get(_block_of_actor(building))
+	building.global_transform = rest
+	building.scale = _squashed(building, rest_scale, tall)
+	if stage == null:
+		building.global_position += move
+		return
+	var foot := stage.global_position
+	# Every foot of height moves it a little farther along the front of the shop.
+	var tip := Basis(Vector3.RIGHT, Vector3.UP + stage.global_basis.x.normalized() * slant, Vector3.BACK)
+	building.global_transform = Transform3D(tip, foot + move - tip * foot) * building.global_transform
+
+
+func _block_of_actor(building: Node3D) -> int:
+	for block: int in _actors:
+		if _actors[block] == building:
+			return block
+	return -1
+
+
+func _show_for(landmark: Node3D, building: Node3D) -> _SHOW:
+	var block := _block_of(str(landmark.name))
+	var have: _SHOW = _shows.get(block)
+	if have != null:
+		have.visible = _zone_shown(landmark)
+		return have
+	var stage := _SHOW.new()
+	stage.name = "BuildingShow%d" % block
+	_holder().add_child(stage)
+	var rest: Transform3D = building.get_meta("rest")
+	var front := rest.origin
+	var way := Vector3.BACK
+	var door := _find(building, "door_origin")
+	if door != null:
+		# The tower may already be up in the air, so its door is measured from where it will stand.
+		var into := rest * building.global_transform.affine_inverse() * door.global_transform
+		front = into.origin
+		way = -into.basis.y
+		way.y = 0.0
+		way = way.normalized() if way.length_squared() > 0.0001 else Vector3.BACK
+	var row: Dictionary = _active.get(block, {})
+	var depts := String(row.get("mix", ""))
+	if bool(row.get("cogdo", false)) or not _MIXED.has(depts):
+		depts = _face_track(row)
+	stage.place(front, way, depts)
+	stage.street = get_parent() as Node3D
+	stage.visible = _zone_shown(landmark)
+	_shows[block] = stage
+	return stage
+
+
+## The last puffs may still be in the air when the building is done.
+func _end_show(block: int) -> void:
+	var stage: Node = _shows.get(block)
+	_shows.erase(block)
+	if stage != null and is_instance_valid(stage) and stage.is_inside_tree():
+		stage.create_tween().tween_callback(stage.queue_free).set_delay(4.0)
 
 
 ## animToToon. The suit bounces and sinks. Halfway through, the shop grows back.
 func _liberate(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 	_remember_block(landmark)
 	_remember_props(landmark, building)
-	var suit := 1.0
-	if elapsed < 0.4:
-		suit = _axis_scale(elapsed, 3, 1.2, 0.4, 0.0, 1.0)
-	elif elapsed < 1.2:
-		suit = _axis_scale(elapsed - 0.4, 5, 0.8, 0.8, 0.0, 1.0)
-	elif elapsed < 2.56:
-		suit = _axis_scale(elapsed - 1.2, 7, 1.2, 1.36, 0.0, 1.0)
-	elif elapsed < 4.0:
-		suit = _axis_scale(elapsed - 2.56, 9, 1.2, 1.44, 0.0, 1.0)
-	else:
-		suit = lerpf(1.0, 0.01, clampf((elapsed - 4.0) / 0.8, 0.0, 1.0))
+	var stage := _show_for(landmark, building)
+	stage.losing(elapsed)
+	var pose := _SHOW.fail(elapsed)
+	var suit := pose.x
 	if building.has_meta("rest"):
 		building.global_transform = building.get_meta("rest")
 	var rest_scale := Vector3.ONE
@@ -1661,7 +1695,8 @@ func _liberate(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 	# animToToon removes the tower once it is flat. _cull_towers would show it again.
 	building.set_meta("tower_sunk", suit <= 0.02)
 	building.visible = suit > 0.02 and _zone_shown(landmark)
-	building.scale = _squashed(building, rest_scale, suit)
+	if building.has_meta("rest"):
+		_lean(building, building.get_meta("rest"), rest_scale, suit, pose.y, stage.global_basis.x * pose.z)
 	if elapsed < _GROW_AT:
 		_hide_taken(landmark)
 		return
@@ -1715,34 +1750,53 @@ func _axis_scale(elapsed: float, bounces: int, start_scale: float, total: float,
 	return 1.0 if rest < 0.5 else rest
 
 
+## Every picture on it is swapped for a darker copy of itself. A flat tint over the top drew
+## black boxes around the trees and lamps, which are pictures cut out of a square card.
 func _darken(landmark: Node, amount: float) -> void:
-	var mat: Material = null
-	if landmark.has_meta("shade"):
-		mat = landmark.get_meta("shade")
-	if not (mat is StandardMaterial3D):
-		if _shade == null:
-			return
-		mat = _shade.duplicate()
-		landmark.set_meta("shade", mat)
-	(mat as StandardMaterial3D).albedo_color = Color(0, 0, 0, clampf(amount, 0.0, 1.0))
-	_paint(landmark, mat)
+	if not landmark.has_meta("shade"):
+		var made: Dictionary = {}
+		_dim(landmark, made)
+		landmark.set_meta("shade", made)
+	var copies: Dictionary = landmark.get_meta("shade")
+	var left := 1.0 - clampf(amount, 0.0, 1.0)
+	for source: BaseMaterial3D in copies:
+		var full := source.albedo_color
+		(copies[source] as BaseMaterial3D).albedo_color = Color(full.r * left, full.g * left, full.b * left, full.a)
 
 
 func _clear_dark(landmark: Node) -> void:
-	_paint(landmark, null)
+	landmark.remove_meta("shade")
+	_undim(landmark)
 
 
-func _paint(node: Node, mat: Material) -> void:
-	# The takeover tint is for the shop walls. A shadow card under that node is a
-	# quad, and this overlay has no texture, so the quad would draw solid black.
+func _dim(node: Node, copies: Dictionary) -> void:
+	# A shadow is as dark as it gets.
 	if String(node.name).to_lower().contains("shadow"):
 		return
-	if node is MeshInstance3D:
-		var mesh := node as MeshInstance3D
-		if mesh.material_overlay != mat:
-			mesh.material_overlay = mat
-	for child in node.get_children():
-		_paint(child, mat)
+	var mesh := node as MeshInstance3D
+	if mesh != null and mesh.mesh != null and not mesh.has_meta("day_paint"):
+		var day: Array = []
+		for surface: int in mesh.mesh.get_surface_count():
+			day.append(mesh.get_surface_override_material(surface))
+			var source := mesh.get_active_material(surface) as BaseMaterial3D
+			if source == null:
+				continue
+			if not copies.has(source):
+				copies[source] = source.duplicate()
+			mesh.set_surface_override_material(surface, copies[source] as Material)
+		mesh.set_meta("day_paint", day)
+	for child: Node in node.get_children():
+		_dim(child, copies)
+
+
+func _undim(node: Node) -> void:
+	if node.has_meta("day_paint"):
+		var day: Array = node.get_meta("day_paint")
+		for surface: int in day.size():
+			(node as MeshInstance3D).set_surface_override_material(surface, day[surface] as Material)
+		node.remove_meta("day_paint")
+	for child: Node in node.get_children():
+		_undim(child)
 
 
 ## The street already has its own shadows. A suit tower that casts them
@@ -1913,6 +1967,9 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	var origin := _find(building, "sign_origin")
 	if origin == null:
 		return
+	if not office and _NAMEPLATE_TRACKS.has(track):
+		_mount_nameplate(origin, String(row.get("title", "")).strip_edges(), track)
+		return
 	var plaque: PackedScene = _FIELD_SIGN if office else _SIGN
 	var the_sign := plaque.instantiate() as Node3D
 	if the_sign == null:
@@ -1963,6 +2020,76 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	var wide := 1.45
 	label.scale = Vector3(glyph * wide, glyph / z_scale, glyph)
 	the_sign.add_child(label)
+
+
+static var _plate_mesh: ArrayMesh
+
+## The metal nameplate over the door, as wide as the old plaque. The shop name takes
+## the top of it and the department the bottom.
+func _mount_nameplate(origin: Node3D, title: String, track: String) -> void:
+	if _plate_mesh == null:
+		_plate_mesh = _nameplate_mesh()
+	# The lot squeezes the building across. This holder undoes that, so the screws stay
+	# round. A sign has Z up and faces -Y, and the holder has Y up and faces +Z.
+	var squeeze := origin.global_basis.x.length() / origin.global_basis.z.length()
+	var size := Vector2(16.77 * squeeze, 0.0)
+	size.y = clampf(size.x * 0.5, 5.8, 7.0)
+	var holder := Node3D.new()
+	holder.name = "NameplateMount"
+	origin.add_child(holder)
+	holder.position = Vector3(0.0, -0.35, 1.3)
+	holder.basis = Basis(Vector3(1.0 / squeeze, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+	var plate := MeshInstance3D.new()
+	plate.name = "Nameplate"
+	plate.mesh = _plate_mesh
+	# The merge would drop its plain metal colors.
+	plate.set_meta("no_solid", true)
+	plate.scale = Vector3(size.x / 0.5333, size.y / 0.2667, _PLATE_DEEP / 0.031)
+	holder.add_child(plate)
+	var words := _name_label(title + ", Inc." if title != "" else "Cogs, Inc.", Vector2(size.x * 0.79, size.y * 0.5), 1.7)
+	words.position = Vector3(0.0, size.y * 0.09, _PLATE_DEEP * 0.62)
+	holder.add_child(words)
+	var dept := _name_label(String(_NAMES.get(track, "Bossbot")), Vector2(size.x * 0.6, size.y * 0.17), 1.2)
+	dept.name = "DeptName"
+	dept.position = Vector3(0.0, size.y * -0.27, _PLATE_DEEP * 0.62)
+	holder.add_child(dept)
+
+
+const _PLATE_DEEP := 0.72
+
+
+## The model comes in seven pieces. Everything but the name field is plain color, so
+## those become one surface painted by its corners, and the plate costs two draws.
+static func _nameplate_mesh() -> ArrayMesh:
+	var scene := _NAMEPLATE.instantiate()
+	var source := (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	var painted := SurfaceTool.new()
+	painted.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var made := ArrayMesh.new()
+	for index: int in source.get_surface_count():
+		var metal := source.surface_get_material(index) as StandardMaterial3D
+		var arrays := source.surface_get_arrays(index)
+		if metal.albedo_texture != null:
+			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			made.surface_set_material(0, metal)
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for corner: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			painted.set_color(metal.albedo_color)
+			painted.set_normal(norms[corner])
+			painted.add_vertex(verts[corner])
+	painted.index()
+	painted.commit(made)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 0.68
+	paint.metallic = 0.14
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	made.surface_set_material(made.get_surface_count() - 1, paint)
+	scene.free()
+	return made
 
 
 ## The pupils and lids of an ordinary Cog building, on a node of their own. They move, so they

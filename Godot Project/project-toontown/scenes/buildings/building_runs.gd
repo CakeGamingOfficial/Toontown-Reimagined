@@ -457,7 +457,10 @@ func _saviors(run: Dictionary) -> Array:
 	for item: Variant in run.get("toons", []):
 		if item is Dictionary and int((item as Dictionary).get("hp", 0)) > 0:
 			var toon: Dictionary = item
-			found.append([ToonNet.avatar_of(int(toon.get("id", 0))), String(toon.get("name", "Toon"))])
+			var peer := int(toon.get("id", 0))
+			var savior := [ToonNet.avatar_of(peer), String(toon.get("name", "Toon"))]
+			_PLATOON.look_at_savior(savior, peer)
+			found.append(savior)
 	return found
 
 

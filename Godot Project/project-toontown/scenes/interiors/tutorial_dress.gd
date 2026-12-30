@@ -9,6 +9,8 @@ const _SHOP := preload("res://assets/interiors/toontorial/tom_shop.glb")
 const _FRONT := preload("res://assets/interiors/toontorial/tom_front.glb")
 const _TOWN := preload("res://assets/interiors/toontorial/town.glb")
 const _WORDS_PATH := "res://assets/interiors/toontorial/town_words.json"
+const _PROPS_PATH := "res://assets/interiors/toontorial/town_props.json"
+const _PROPS := "res://assets/interiors/toontorial/props/"
 const _GATES := preload("res://scenes/places/tunnel_gates.gd")
 const _INK := Color(0.24, 0.17, 0.34)
 # What stays when the old street is put away.
@@ -63,7 +65,38 @@ static func _add(parent: Node3D, model: PackedScene, title: String, signs: Strin
 	parent.add_child(piece)
 	piece.global_transform = place
 	_write(piece, signs)
+	_furnish(piece, signs)
 	return piece
+
+
+## The Meshy models. Every one of a kind shares its mesh, and the ones in another color their picture too.
+static func _furnish(parent: Node3D, where: String) -> void:
+	var all: Variant = JSON.parse_string(FileAccess.get_file_as_string(_PROPS_PATH))
+	if typeof(all) != TYPE_DICTIONARY:
+		return
+	var painted := {}
+	for entry: Dictionary in (all as Dictionary).get(where, []):
+		var title := String(entry["model"])
+		var piece := (load(_PROPS + title + ".glb") as PackedScene).instantiate() as Node3D
+		var at: Array = entry["at"]
+		var size: Array = entry["size"]
+		piece.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		piece.rotation_degrees.y = float(entry["turn"])
+		piece.scale = Vector3(float(size[0]), float(size[1]), float(size[0]))
+		parent.add_child(piece)
+		var color := String(entry["picture"])
+		if color == "":
+			continue
+		var key := title + "_" + color
+		for part: Node in [piece] + piece.find_children("*", "MeshInstance3D", true, false):
+			var skin := part as MeshInstance3D
+			if skin == null:
+				continue
+			if not painted.has(key):
+				var paint := skin.get_active_material(0).duplicate() as BaseMaterial3D
+				paint.albedo_texture = load(_PROPS + key + ".jpg")
+				painted[key] = paint
+			skin.set_surface_override_material(0, painted[key])
 
 
 ## Hides the old street, apart from the buildings toons go into.
