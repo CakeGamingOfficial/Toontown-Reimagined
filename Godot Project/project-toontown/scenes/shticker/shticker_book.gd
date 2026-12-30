@@ -2,7 +2,7 @@ class_name ShtickerBook
 extends Control
 
 ## ShtikerBook. The corner button opens the book on a blue field, icon tabs
-## sit down the right edge, and the pages are Options, Districts, the map,
+## sit down both edges, and the pages are Options, Districts, the map,
 ## Gags, ToonTasks, Gag Training, the Cog Gallery, Fishing, Karts, Golf, Cog Disguise, SOS Toons, Gardening, Events, and Developer. Harry's reward still opens on the
 ## map and turns to gags, then tasks.
 
@@ -61,6 +61,10 @@ const _TAB_TINTS: Array[Color] = [
 	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.98, 0.7, 0.15),
 	Color(0.4, 0.5, 0.6),
 ]
+## The first pages keep their tabs on the right edge, as in the original. Every later page,
+## and any new one, goes on the left. Each side has room for sixteen.
+const _RIGHT_TABS := 8
+const _MOST_TABS := 16
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
 const _GAGS := preload("res://scenes/battle/gag_board.gd")
@@ -473,7 +477,7 @@ func _build_book() -> void:
 				icon_index = index - 1
 			tab.icon = icons[icon_index]
 		tab.expand_icon = true
-		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.add_theme_stylebox_override("normal", _tab_style(index, false))
 		tab.add_theme_stylebox_override("hover", _tab_style(index, false))
 		tab.add_theme_stylebox_override("pressed", _tab_style(index, true))
@@ -1448,8 +1452,24 @@ func _show_tab_name(index: int) -> void:
 	_tab_name.text = _PAGE_NAMES[index]
 	_tab_name.visible = true
 	var tab := _tabs[index]
-	_tab_name.position = _cover.position + tab.position + Vector2(tab.size.x + 8.0, tab.size.y * 0.2)
-	_tab_name.size = Vector2(180, tab.size.y)
+	var wide := _tab_name.get_minimum_size().x + 4.0
+	var left := _on_left(index)
+	var before := _cover.position.x + tab.position.x - 8.0
+	var after := _cover.position.x + tab.position.x + tab.size.x + 8.0
+	# The name goes beside the book, or over the page when the screen has no room there.
+	var goes_before := before - wide >= 0.0 if left else after + wide > get_viewport_rect().size.x
+	_tab_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if goes_before else HORIZONTAL_ALIGNMENT_LEFT
+	_tab_name.position = Vector2(before - wide if goes_before else after, _cover.position.y + tab.position.y + tab.size.y * 0.2)
+	_tab_name.size = Vector2(wide, tab.size.y)
+
+
+func _on_left(index: int) -> bool:
+	return index >= _right_count()
+
+
+## How many tabs are on the right. It only grows once the left edge is full.
+func _right_count() -> int:
+	return maxi(_RIGHT_TABS, _tabs.size() - _MOST_TABS)
 
 
 func _hide_tab_name() -> void:
@@ -1530,7 +1550,9 @@ func _layout() -> void:
 	var tab_size := Vector2(_cover.size.x * 0.058, _cover.size.y * 0.0548)
 	for tab_index in _tabs.size():
 		var tab := _tabs[tab_index]
-		var center := Vector2(_cover.size.x * 0.974, _cover.size.y * (0.1 + float(tab_index) * 0.0565))
+		var left := _on_left(tab_index)
+		var row := tab_index - _right_count() if left else tab_index
+		var center := Vector2(_cover.size.x * (0.026 if left else 0.974), _cover.size.y * (0.1 + float(row) * 0.0565))
 		tab.position = center - tab_size * 0.5
 		tab.size = tab_size
 	# arrow_button is a 1x1 card at scale 0.1, centered on (±0.838, -0.661).
