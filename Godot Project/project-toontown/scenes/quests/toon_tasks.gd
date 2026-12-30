@@ -1180,7 +1180,7 @@ func note_building(the_track: String, floors: int, zone: int, helpers: Array = [
 		if not _place_ok(info, zone):
 			continue
 		var need := String(info.get("track", "any"))
-		if need != "" and need != "any" and not dept.contains(need):
+		if not _PARTS.building_ok({"dept": "" if need == "any" else need, "mixed": info.get("mixed", 0)}, dept):
 			continue
 		if floors < int(info.get("floors", 1)):
 			continue

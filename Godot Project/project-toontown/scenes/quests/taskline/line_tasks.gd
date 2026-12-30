@@ -40,6 +40,7 @@ const _PART_KEYS: Array[String] = [
 	"party", "different", "floors", "say", "word",
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
+	"mixed", "together",
 ]
 
 static var _files: Array[Dictionary] = []
@@ -234,7 +235,7 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key in _PART_KEYS:
 		if from.has(key):
 			part[key] = from[key]
-	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq"]:
+	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed"]:
 		if part.has(key):
 			part[key] = int(part[key])
 	for key: String in ["tracks", "finish", "uses", "fish"]:

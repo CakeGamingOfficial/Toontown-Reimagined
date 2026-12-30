@@ -31,6 +31,7 @@ const _PLAIN_WORDS: Array[String] = [
 	"Party", "Shopkeepers", "Garage", "Bring", "Boat", "Rescue", "Shopkeeper", "Back", "Building", "Buildings", "Then", "Key", "Full",
 	"Stories", "Use", "Your", "Newest", "Times", "Another", "Against", "Oily", "Footprints", "Oil",
 	"Tougher", "Set", "From", "Night", "What", "They", "Saw", "Fragile", "Before", "Named", "Two",
+	"Multi-Department", "Three-Department", "Four-Department", "Five-Department",
 ]
 const _DONE_WORD: Dictionary = {
 	"recover": "recovered", "fish": "recovered", "hit": "landed", "aim": "landed", "damage": "damage", "win": "won",
@@ -237,9 +238,28 @@ static func part_words(part: Dictionary) -> String:
 		"phone":
 			return "Call Clarabelle"
 		"building":
-			var tall := "" if int(part.get("floors", 1)) < 2 else " with %s or More Stories" % _SMALL[mini(int(part["floors"]), _SMALL.size() - 1)]
-			return "Take Back %s%s" % [_count(goal, _thing({"dept": part.get("dept", "")}) + " Building"), tall]
+			return "Take Back %s" % _building_words(part, goal)
 	return _cog_words(part, goal)
+
+
+## "2 Sellbot Buildings", "A Multi-Department Building with Lawbots", or
+## "A Sellbot and Cashbot Building with Three or More Stories".
+static func _building_words(part: Dictionary, goal: int) -> String:
+	var mixed := int(part.get("mixed", 0))
+	var names: PackedStringArray = []
+	for letter in String(part.get("dept", "")):
+		names.append(String(_DEPTS[letter]))
+	var thing := _thing({"dept": part.get("dept", "")})
+	var has: PackedStringArray = []
+	if bool(part.get("together", false)) and names.size() > 1:
+		thing = " and ".join(names) if names.size() == 2 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+	elif mixed > 1:
+		thing = "Multi-Department" if mixed == 2 else "%s-Department" % _SMALL[mini(mixed, _SMALL.size() - 1)]
+		if not names.is_empty():
+			has.append("s or ".join(names) + "s")
+	if int(part.get("floors", 1)) > 1:
+		has.append("%s or More Stories" % _SMALL[mini(int(part["floors"]), _SMALL.size() - 1)])
+	return _count(goal, thing + " Building") + ("" if has.is_empty() else " with " + " and ".join(has))
 
 
 static func _fish_name(fish: Array) -> String:
@@ -467,6 +487,8 @@ static func worth(info: Dictionary) -> float:
 			each *= 100.0 / maxf(float(part["chance"]), 5.0)
 		if part.has("dept") or part.has("cog"):
 			each *= 1.2
+		if int(part.get("mixed", 0)) > 1:
+			each *= 1.5
 		each *= 1.0 + 0.2 * float(maxi(int(part.get("level", 1)) - 1, 0))
 		if part.has("clean") or part.has("only") or part.has("rounds") or part.has("lose") or part.has("cogs") or part.has("finish") or part.has("variety") or String(part.get("breaks", "")) == "hurt":
 			each *= 1.4

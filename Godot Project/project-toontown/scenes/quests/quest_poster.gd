@@ -207,6 +207,7 @@ func layout(card: Vector2) -> void:
 		# the caption under the frame, and the location under that.
 		_place_sign(_headline, 0.23, 0.05, card)
 		_place_line(_caption, 0.0, 0.015, _info_scale(), card, 13.0)
+		_widen_caption(card)
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 	_place_bar(card)
 	_headline.self_modulate = Color.TRANSPARENT
@@ -971,6 +972,30 @@ func _place_line(label: Label, x: float, z: float, text_scale: float, card: Vect
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	label.position = Vector2(center_x - width * 0.5, baseline_y - metrics.x)
 	label.size = Vector2(width, metrics.y * float(rows))
+
+
+## There is room for two lines above the place. A longer caption spreads toward the
+## edges of the card until it fits in them, and then gets a little smaller.
+func _widen_caption(card: Vector2) -> void:
+	var face := _caption.get_theme_font("font")
+	var px := _caption.get_theme_font_size("font_size")
+	var line := face.get_height(px)
+	var wide := _caption.size.x
+	while _caption_height(face, px, wide) > line * 2.5:
+		if wide < card.x * 0.9:
+			wide = minf(wide + card.x * 0.05, card.x * 0.9)
+		elif px > 9:
+			px -= 1
+			line = face.get_height(px)
+		else:
+			break
+	_caption.add_theme_font_size_override("font_size", px)
+	_caption.position.x = (card.x - wide) * 0.5
+	_caption.size.x = wide
+
+
+func _caption_height(face: Font, px: int, wide: float) -> float:
+	return face.get_multiline_string_size(_caption.text, HORIZONTAL_ALIGNMENT_CENTER, wide, px).y
 
 
 func _font_metrics(face: Font, px: int) -> Vector2:

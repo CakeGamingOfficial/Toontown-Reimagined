@@ -73,6 +73,9 @@ static func _worth(info: Dictionary) -> float:
 		var track := String(info.get("track", ""))
 		if track != "" and track != "any":
 			each *= 1.15
+		# One shared by several departments takes more finding, and is a tougher climb.
+		if int(info.get("mixed", 0)) > 1:
+			each *= 1.5
 		if place != 0:
 			each *= 1.15
 		return goal * each
