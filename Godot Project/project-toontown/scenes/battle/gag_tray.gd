@@ -414,11 +414,15 @@ func _draw_arrow(down: bool) -> void:
 		_ART.blob(_on, Rect2(-more, -half - more, along - head * 0.8 + more, (half + more) * 2.0), half * 0.8, top, low)
 		var back := along - head - more * 0.9
 		_on.draw_polygon(PackedVector2Array([Vector2(back, -tip - more * 1.7), Vector2(along + more * 1.4, 0.0), Vector2(back, tip + more * 1.7)]), PackedColorArray([top, top.lerp(low, 0.5), low]))
-	# Little chevrons glide along it, clear of the words.
 	var words := "Order of gag operations"
 	var face := ToonGui.sign_font()
+	if down:
+		_on.draw_set_transform_matrix(Transform2D.IDENTITY)
+		_stack(words.to_upper(), Rect2(_arrow.position.x, _arrow.position.y + 5.0 * _u, wide, along - head - 5.0 * _u), half * 1.5, face)
+		return
+	# Little chevrons glide along it, clear of the words.
 	var px := int(half * 1.7)
-	while px > 7 and face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > (along - head) * (0.98 if down else 0.8):
+	while px > 7 and face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > (along - head) * 0.8:
 		px -= 1
 	var middle := (along - head) * 0.5
 	var room := face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5 + 10.0 * _u
@@ -430,6 +434,20 @@ func _draw_arrow(down: bool) -> void:
 		at += step
 	_ART.write(_on, words, Vector2(middle, 0.0), px, along, Color.WHITE, _ART.INK, int(5.0 * _u), 0.5, face)
 	_on.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Words with every letter upright, one under the other, filling the space from top to bottom.
+func _stack(words: String, area: Rect2, most_wide: float, face: Font) -> void:
+	const GAP := 0.55
+	var gaps := words.count(" ")
+	var tall := area.size.y / (float(words.length() - gaps) + float(gaps) * GAP)
+	var y := area.position.y
+	for letter: String in words:
+		if letter == " ":
+			y += tall * GAP
+			continue
+		_ART.write(_on, letter, Vector2(area.get_center().x, y + tall * 0.5), int(tall * 1.12), most_wide, Color.WHITE, _ART.INK, int(4.0 * _u), 0.5, face)
+		y += tall
 
 
 ## Each living Toon's pick this round, as [track, level], in the order the gags go off.

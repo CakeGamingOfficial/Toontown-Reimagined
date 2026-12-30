@@ -19,7 +19,8 @@ const _SIGN := preload("res://assets/buildings/cog/suit_sign.glb")
 ## shared and Field Office buildings keep their own signs.
 const _NAMEPLATE := preload("res://assets/buildings/cog/cog_nameplate.glb")
 const _NAMEPLATE_TRACKS := ["c", "l", "m", "s"]
-const _WALLS := preload("res://assets/buildings/cog/suit_walls.glb")
+## The flats beside every Cog building: five heights of riveted steel. Field Offices have their own.
+const _WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
 const _SUIT_DOOR := preload("res://assets/buildings/cog/suit_door.glb")
 ## Each department has its own Field Office, with its own elevator.
 const _FIELD: Dictionary = {
@@ -90,8 +91,6 @@ const _TOP_WINGS := {
 ## Where that wing stands, in model units: sunk into the roof, and a little wider than at the side.
 const _TOP_WING_AT := Vector3(0.0, 13.3, 0.35)
 const _TOP_WING_SIZE := Vector3(1.3, 0.92, 0.85)
-## The flats beside a shared building. Same five heights and names as suit_walls.
-const _MIXED_WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
 const _MIXED_LIGHTS := preload("res://scenes/buildings/cog_elevator_floor_lights.gd")
 ## The models are built at about a third of street size.
 const _MIXED_TALL := 3.0
@@ -164,7 +163,22 @@ const _DOOR_SLIDE := 3.5
 ## Where the shop name goes on a shared building's plaque, in model units: its
 ## center on the wall, then the width and height the words can fill.
 const _MODULAR_PANEL := [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)]
-## The emblem on the back wall of a shared building's elevators.
+## The plaque in every elevator and room of a Cog building, except a Field Office. It has the
+## badges of all five departments, and the ones who are in the building light up. The model
+## has a face for each number of badges, and says where each one goes and how big it is.
+# Kept loaded. Reading one from the disk took 60 ms, and every new building did it again.
+const _DEPT_PLAQUE := preload("res://assets/buildings/cog/cog-department-plaque.glb")
+const _DEPT_PLAQUE_WIDE := preload("res://assets/buildings/cog/cog-department-plaque-horizontal.glb")
+## Which badge comes first on the plaque.
+const _BADGE_ORDER := "smlcp"
+static var _glow_art: GradientTexture2D
+const _BADGE_OUT := Color(0.2, 0.22, 0.26)
+const _BADGE_LIT := Color(1.18, 1.18, 1.18)
+const _BADGE_GLOWS := {
+	"s": Color(1.0, 0.36, 0.42), "m": Color(0.35, 1.0, 0.5), "l": Color(0.4, 0.68, 1.0),
+	"c": Color(1.0, 0.66, 0.28), "p": Color(0.3, 0.85, 1.0),
+}
+## Pictures of the finished plaques for the map. tools/build_shared_emblems.py makes them.
 const _MIXED_EMBLEMS := {
 	"cl": "res://assets/buildings/multi/emblems/lawbot-bossbot-emblem.png",
 	"cm": "res://assets/buildings/multi/emblems/cashbot-bossbot-emblem.png",
@@ -182,7 +196,7 @@ const _MIXED_EMBLEMS := {
 	"pcms": "res://assets/buildings/multi/emblems/sellbot-cashbot-bossbot-protobot-emblem.png",
 	"pcls": "res://assets/buildings/multi/emblems/sellbot-lawbot-bossbot-protobot-emblem.png",
 	"pclm": "res://assets/buildings/multi/emblems/cashbot-lawbot-bossbot-protobot-emblem.png",
-	"pclms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-protobot-emblem.png",
+	"pclms": "res://assets/buildings/multi/emblems/five-department-emblem.png",
 	"lms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-emblem.png",
 	"cms": "res://assets/buildings/multi/emblems/sellbot-cashbot-bossbot-emblem.png",
 	"pms": "res://assets/buildings/multi/emblems/sellbot-cashbot-protobot-emblem.png",
@@ -213,7 +227,6 @@ const _TOTAL_TIME := 8.0
 const _INIT_HEIGHT := 125.0
 
 static var _wall_source: Node3D
-static var _mixed_wall_source: Node3D
 static var _door_source: Node3D
 static var _cogdo_source: Node3D
 
@@ -227,6 +240,9 @@ var _shown: Dictionary = {}
 static var _leaf_shader: Shader
 ## Fronts already narrowed, so the same building on the same lot is worked out once.
 static var _slim_fronts := {}
+## Models already read from the disk. Dropping one meant reading it again for the next building.
+static var _kept: Dictionary[String, PackedScene] = {}
+static var _bulb_paints: Dictionary[String, StandardMaterial3D] = {}
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
 var _heard: Dictionary = {}
@@ -632,10 +648,8 @@ func _sync(rows: Array) -> void:
 		var elapsed := _elapsed(int(row.get("since", 0)))
 		var dropping := state == "becoming" and elapsed < _TOTAL_TIME
 		if state == "clearing":
-			var coming := String(row.get("mix", ""))
-			if _MIXED.has(coming):
-				# Read the model while the shop empties, not on the frame it drops.
-				ResourceLoader.load_threaded_request(String(_MIXED[coming]))
+			# Read the model while the shop empties, not on the frame it drops.
+			_read_ahead(row)
 			_show_shop(landmark)
 			landmark.set_meta("suit_approaching", true)
 			_drop_actor(block)
@@ -787,7 +801,7 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 			_suit_flats(landmark, tower)
 			_actors[block] = tower
 		return tower
-	var model := load(String(_FIELD.get(track, _FIELD["s"]))) as PackedScene if office else _model(track)
+	var model := _packed(String(_FIELD.get(track, _FIELD["s"]))) if office else _model(track)
 	if model == null:
 		return null
 	var building := model.instantiate() as Node3D
@@ -864,7 +878,7 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 ## street elevator's axes and size (X across, Y in, Z up, leaves 4 wide), so
 ## boarding, the camera and the doors work the same as on any cog building.
 func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
-	var packed := load(String(_MIXED[mix])) as PackedScene
+	var packed := _packed(String(_MIXED[mix]))
 	if packed == null:
 		return null
 	var holder := _holder()
@@ -939,7 +953,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	_mixed_solid(tower, model, threshold.position, half_opening)
 	_mixed_sign(tower, String(row.get("title", "")))
 	var back := _find_exact(model, "BoardingBack") as MeshInstance3D
-	var emblem: Sprite3D = mixed_emblem(mix)
+	var emblem := dept_plaque(mix)
 	if back != null and back.mesh != null and emblem != null:
 		tower.add_child(emblem)
 		emblem.scale = Vector3.ONE * unit
@@ -966,23 +980,48 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	return tower
 
 
-## The departments' emblem at street size, about where a regular elevator hangs
-## its medallion. It faces +Z. One-sided, because the ride's camera sits behind
+## The plaque with these departments lit up, at street size. It faces +Z. The tall one is for
+## outside and the wide one is for the rooms. One-sided, because the ride's camera sits behind
 ## the back wall and looks out through it.
-static func mixed_emblem(mix: String) -> Sprite3D:
-	if not _MIXED_EMBLEMS.has(mix):
-		return null
-	var art := load(String(_MIXED_EMBLEMS[mix])) as Texture2D
-	if art == null:
-		return null
-	var icon := Sprite3D.new()
-	icon.name = "DeptEmblem"
-	icon.texture = art
-	icon.pixel_size = (4.6 if mix.length() > 2 else 5.4) / float(art.get_width())
-	icon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	icon.double_sided = false
-	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return icon
+static func dept_plaque(depts: String, wide := false) -> Node3D:
+	var packed: PackedScene = _DEPT_PLAQUE_WIDE if wide else _DEPT_PLAQUE
+	var shown := _BADGE_ORDER
+	var plaque := packed.instantiate() as Node3D
+	plaque.name = "DeptEmblem"
+	var layout := _find_named(plaque, "Layout%d" % shown.length())
+	var face := plaque.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var about: Dictionary = layout.get_meta("extras", {})
+	var moved: Array = about.get("uv_offset_from_default", [0.0, 0.0])
+	var paint := face.get_active_material(0).duplicate() as StandardMaterial3D
+	paint.uv1_offset = Vector3(float(moved[0]), float(moved[1]), 0.0)
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_BACK
+	face.set_surface_override_material(0, paint)
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for index: int in shown.length():
+		var badge := Sprite3D.new()
+		badge.name = "Badge%d" % (index + 1)
+		badge.texture = _icon(shown[index])
+		badge.pixel_size = float(about.get("badge_size", 1.0)) / float(badge.texture.get_width())
+		badge.double_sided = false
+		badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Both are see-through at the edges, so this says the badge is drawn second.
+		badge.render_priority = 2
+		var socket := _find_named(layout, "Layout%d_DepartmentSocket_%d" % [shown.length(), index + 1])
+		socket.add_child(badge)
+		var lit := depts.contains(shown[index])
+		badge.modulate = _BADGE_LIT if lit else _BADGE_OUT
+		if lit:
+			var glow := Sprite3D.new()
+			glow.name = "Glow"
+			glow.texture = _badge_glow()
+			glow.pixel_size = float(about.get("badge_size", 1.0)) * 1.75 / float(glow.texture.get_width())
+			glow.modulate = _BADGE_GLOWS[shown[index]]
+			glow.double_sided = false
+			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			glow.render_priority = 1
+			socket.add_child(glow)
+	return plaque
 
 
 ## The ground of a street ends at the front of the lot, and a shared building stands a little
@@ -1125,7 +1164,7 @@ func _mixed_slim(landmark: Node3D, tower: Node3D, model: Node3D, door_x: float, 
 func _add_top_wing(model: Node3D, mix: String) -> void:
 	if not _TOP_WINGS.has(mix):
 		return
-	var wing := (load(String(_TOP_WINGS[mix])) as PackedScene).instantiate() as Node3D
+	var wing := _packed(String(_TOP_WINGS[mix])).instantiate() as Node3D
 	wing.name = "TopWing"
 	model.add_child(wing)
 	wing.transform = Transform3D(Basis.from_scale(_TOP_WING_SIZE), _TOP_WING_AT)
@@ -1397,10 +1436,6 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 		# DNA stores these as wall_cogdo_build, beside the suit wall of that story.
 		wanted = wanted.replace("wall_suit_build", "wall_cogdo_build")
 		library = _cogdo_source
-	elif String(tower.get_meta("dept", "")).begins_with("mix_"):
-		if _mixed_wall_source == null:
-			_mixed_wall_source = _MIXED_WALLS.instantiate() as Node3D
-		library = _mixed_wall_source
 	var source := _find_static(library, wanted)
 	if source == null:
 		return
@@ -1409,7 +1444,7 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 		return
 	tower.add_child(piece)
 	var xform: Transform3D = slot["xform"]
-	if tower.has_meta("elevator") and library == _mixed_wall_source:
+	if tower.has_meta("elevator") and String(tower.get_meta("dept", "")).begins_with("mix_"):
 		xform = _clear_of_car(tower, xform)
 	elif office:
 		xform = _clear_of_office_door(tower, xform)
@@ -1940,7 +1975,7 @@ func _zone_shown(landmark: Node) -> bool:
 func _both_sides(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
-		if mesh.mesh != null:
+		if mesh.mesh != null and mesh.material_override == null:
 			for index in mesh.mesh.get_surface_count():
 				var mat := mesh.get_active_material(index) as BaseMaterial3D
 				if mat == null or mat.cull_mode == BaseMaterial3D.CULL_DISABLED:
@@ -2016,6 +2051,33 @@ func _sfx(path: String) -> void:
 	speaker.finished.connect(speaker.queue_free)
 
 
+## Every model file a row's building needs that is not always loaded.
+func _files(row: Dictionary) -> PackedStringArray:
+	var mix := String(row.get("mix", ""))
+	if bool(row.get("cogdo", false)):
+		var track := _face_track(row)
+		return PackedStringArray([_FIELD.get(track, _FIELD["s"]), _FIELD_LIFTS.get(track, _FIELD_LIFTS["s"])])
+	if not _MIXED.has(mix):
+		return PackedStringArray()
+	var files := PackedStringArray([_MIXED[mix]])
+	if _TOP_WINGS.has(mix):
+		files.append(_TOP_WINGS[mix])
+	return files
+
+
+func _read_ahead(row: Dictionary) -> void:
+	for path: String in _files(row):
+		if not _kept.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
+
+
+static func _packed(path: String) -> PackedScene:
+	if not _kept.has(path):
+		var reading := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		_kept[path] = (ResourceLoader.load_threaded_get(path) if reading else load(path)) as PackedScene
+	return _kept[path]
+
+
 func _model(track: String) -> PackedScene:
 	match track:
 		"l":
@@ -2035,7 +2097,7 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	var office := bool(row.get("cogdo", false))
 	var door := _find(building, "door_origin")
 	if door != null:
-		var car := load(String(_FIELD_LIFTS.get(track, _FIELD_LIFTS["s"]))) as PackedScene if office else _ELEVATOR
+		var car := _packed(String(_FIELD_LIFTS.get(track, _FIELD_LIFTS["s"]))) if office else _ELEVATOR
 		var elevator := car.instantiate() as Node3D
 		if elevator != null:
 			door.add_child(elevator)
@@ -2451,26 +2513,31 @@ func paint_elevator(elevator: Node, floors: int, story: int) -> void:
 func _paint_bulb(node: Node, color: Color) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
-		var mat := mesh.material_override as StandardMaterial3D
-		if mat == null:
-			var source := mesh.get_active_material(0) as StandardMaterial3D
-			if source != null:
-				mat = source.duplicate() as StandardMaterial3D
-			else:
-				mat = StandardMaterial3D.new()
-			mesh.material_override = mat
-		# setColor on the bulb. Unshaded keeps LIGHT_OFF gray and LIGHT_ON white
-		# instead of letting the street shade both of them the same.
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = color
-		var lit := color.r > 0.75
-		mat.emission_enabled = lit
-		if lit:
-			mat.emission = Color.WHITE
-			mat.emission_texture = mat.albedo_texture
-			mat.emission_energy_multiplier = 1.0
+		mesh.material_override = _bulb_paint(mesh.get_active_material(0) as StandardMaterial3D, color)
 	for child in node.get_children():
 		_paint_bulb(child, color)
+
+
+## Every bulb with the same look shares one material that is never thrown away. Each bulb
+## used to have its own, and removing a building froze the game while they were deleted.
+static func _bulb_paint(source: StandardMaterial3D, color: Color) -> StandardMaterial3D:
+	var picture: Texture2D = source.albedo_texture if source != null else null
+	var key := "%d %s" % [picture.get_instance_id() if picture != null else 0, color.to_html()]
+	if _bulb_paints.has(key):
+		return _bulb_paints[key]
+	var mat := source.duplicate() as StandardMaterial3D if source != null else StandardMaterial3D.new()
+	# setColor on the bulb. Unshaded keeps LIGHT_OFF gray and LIGHT_ON white
+	# instead of letting the street shade both of them the same.
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	var lit := color.r > 0.75
+	mat.emission_enabled = lit
+	if lit:
+		mat.emission = Color.WHITE
+		mat.emission_texture = mat.albedo_texture
+		mat.emission_energy_multiplier = 1.0
+	_bulb_paints[key] = mat
+	return mat
 
 
 func _move_mixed_elevator_doors(elevator: Node, closed: float) -> bool:
@@ -2513,18 +2580,31 @@ func _medallion(elevator: Node, track: String) -> void:
 	var cab := _find_exact(elevator, "elevator")
 	if cab == null:
 		cab = elevator
-	var icon := Sprite3D.new()
-	icon.name = "DeptIcon"
-	icon.texture = _icon(track)
-	icon.pixel_size = 0.6 / float(icon.texture.get_width())
-	icon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	icon.position = Vector3(0.0, 6.79, 6.8)
-	icon.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	icon.scale = Vector3(3.0, 3.0, 3.0)
-	cab.add_child(icon)
+	var plaque := dept_plaque(track)
+	if plaque == null:
+		return
+	plaque.position = Vector3(0.0, 6.74, 6.36)
+	plaque.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	cab.add_child(plaque)
 
 
-func _icon(track: String) -> Texture2D:
+## A soft round light. It is brightest where the rim of the badge is.
+static func _badge_glow() -> Texture2D:
+	if _glow_art == null:
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.54, 0.7, 1.0])
+		fade.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1.0, 1.0, 1.0, 0.45), Color(1.0, 1.0, 1.0, 0.0)])
+		_glow_art = GradientTexture2D.new()
+		_glow_art.gradient = fade
+		_glow_art.width = 128
+		_glow_art.height = 128
+		_glow_art.fill = GradientTexture2D.FILL_RADIAL
+		_glow_art.fill_from = Vector2(0.5, 0.5)
+		_glow_art.fill_to = Vector2(1.0, 0.5)
+	return _glow_art
+
+
+static func _icon(track: String) -> Texture2D:
 	match track:
 		"l":
 			return _LEGAL_ICON
@@ -2570,7 +2650,9 @@ static func _find_named(root: Node, wanted: String) -> Node3D:
 func _use_vertex_colors(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D
-		if mesh.mesh != null:
+		# A paint over the whole mesh hides these. Adding one under it made Godot print a
+		# page of errors when the building went away, which froze the game.
+		if mesh.mesh != null and mesh.material_override == null:
 			for index in mesh.mesh.get_surface_count():
 				var arrays: Array = mesh.mesh.surface_get_arrays(index)
 				if arrays[Mesh.ARRAY_COLOR] == null:

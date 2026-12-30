@@ -470,6 +470,20 @@ static func settle(control: Control, box: Vector2) -> void:
 		label.set_deferred("size", box)
 
 
+## Where the middle of the white face is on alarm_clock.png. The bells push it down.
+const _CLOCK_FACE := Vector2(0.467, 0.549)
+
+
+## Puts a clock's number in the middle of its face. `clock` is where the picture is drawn.
+static func clock_number(label: Label, clock: Rect2) -> void:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size = clock.size * Vector2(0.8, 0.5)
+	# The font draws its digits a touch above the middle of the line.
+	var drop := float(label.get_theme_font_size("font_size")) * 0.02
+	label.position = clock.position + clock.size * _CLOCK_FACE + Vector2(0.0, drop) - label.size * 0.5
+
+
 static func place(control: Control, view: Vector2, x: float, z: float, width: float, height: float) -> void:
 	var unit := view.y * 0.5
 	var center := Vector2(view.x * 0.5 + x * unit, view.y * 0.5 - z * unit)

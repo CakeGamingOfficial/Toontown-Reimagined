@@ -1690,6 +1690,10 @@ func on_lane() -> bool:
 
 
 func _roam(delta: float) -> void:
+	# It is about to join a battle, and waits for the round to end.
+	if bool(get_meta("stand_by", false)):
+		_idle(delta)
+		return
 	if bool(get_meta("playback", false)) and not _path_ready:
 		_idle(delta)
 		return

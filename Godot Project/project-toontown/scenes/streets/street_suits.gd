@@ -199,6 +199,8 @@ var _living := 0
 var _path_viz: Node3D
 ## False when this node only fills the district AI record and draws nothing.
 var visuals := true
+## True while there is a battle on this street.
+var _battle_near := false
 var district_id := -1
 var _net_sig := ""
 var _net_actors: Dictionary = {}
@@ -294,6 +296,7 @@ func _process(delta: float) -> void:
 		return
 	_watch_invasion()
 	_watch_dress(delta)
+	_meet_battles()
 	if not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
 		_spawn_state(job)
@@ -309,6 +312,26 @@ func _process(delta: float) -> void:
 		_adjust_left = randf_range(300.0, 310.0)
 		_nudge()
 	_publish_net()
+
+
+## DistributedSuitAI.__enterZone: a Cog that walks into a battle joins it or flies away. It never
+## walks through. StreetTraffic does the same on the streets nobody here is looking at.
+func _meet_battles() -> void:
+	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
+	if fights == null:
+		return
+	var active := bool(fights.call("slug_active", district_id, street_slug))
+	if not active and not _battle_near:
+		return
+	_battle_near = active
+	for child in get_children():
+		if not child.has_method("on_lane") or bool(child.get_meta("factory", false)):
+			continue
+		var cog_id := int(child.get_meta("do_id", 0))
+		if active and bool(child.call("on_lane")) and not bool(child.get_meta("office_hidden", false)) and String(child.get("_take_stage")) != "door":
+			if String(fights.call("walk_into_battle", district_id, street_slug, cog_id, (child as Node3D).global_position)) == "leave":
+				child.call("fly_away")
+		child.set_meta("stand_by", active and bool(fights.call("cog_paused", cog_id)))
 
 
 func _prepare_nametags() -> void:

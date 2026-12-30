@@ -285,8 +285,7 @@ func _layout() -> void:
 		_fill_how.put(Rect2(_home + Vector2(688.0, 466.0) * _k, Vector2(188.0, 48.0) * _k), _px(20.0))
 		riders.call("arrange", _home + Vector2(0.0, 551.0) * _k, _k)
 	_put(_clock, Rect2(786.0, -34.0, 118.0, 118.0))
-	# The face sits a little left of and below the middle of the picture.
-	_put(_time, Rect2(786.0 + 118.0 * (28.5 / 61.0) - 50.0, -34.0 + 118.0 * (33.5 / 61.0) - 32.0, 100.0, 64.0))
+	ToonGui.clock_number(_time, _clock.get_rect())
 	_BOX.dress(_set_back, _BLUE, Color.WHITE, _px(20.0), Vector2.ZERO, 9.0 * _k)
 	_BOX.dress(_set_next, _BLUE, Color.WHITE, _px(20.0), Vector2.ZERO, 9.0 * _k)
 	_BOX.dress(_save, _GREEN, Color.WHITE, _px(15.0), Vector2.ZERO, 12.0 * _k)
@@ -801,6 +800,7 @@ func _paint_timer() -> void:
 	_time.text = str(whole)
 	var late := whole <= 5
 	ToonGui.style_label(_time, Color(0.85, 0.05, 0.05) if late else _ART.INK, _px(32.0 if whole > 99 else 40.0), Color.TRANSPARENT, 0)
+	ToonGui.clock_number(_time, _clock.get_rect())
 
 
 func _close(reason: String) -> void:

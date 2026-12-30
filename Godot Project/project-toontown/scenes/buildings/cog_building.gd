@@ -49,7 +49,28 @@ const _DEPT_ROOMS := {
 	},
 }
 const _PROTO_FLOOR := preload("res://scenes/buildings/proto_floor.gd")
-## Each room has one Accent_ node per department: its light, glow and emblem.
+## The department plaques in each room: where the plaque is from the middle of the room, its
+## size, and the wall it is on. Those off to one side have a twin on the other side. The low
+## ones by the elevator the Cogs come out of are what a Toon sees while picking gags, and the
+## ones behind the Toons are for the shots that look back at them.
+const _PLAQUE_SPOTS := {
+	"own": {
+		"lobby": [[Vector3(22.5, 6.9, -28.6), 3.0, "out"], [Vector3(22.5, 6.9, 28.6), 3.0, "in"]],
+		"hall": [[Vector3(15.6, 5.0, -36.0), 2.4, "out"], [Vector3(0.0, 15.0, -39.7), 3.2, "out"], [Vector3(0.0, 15.0, 39.7), 3.2, "in"], [Vector3(18.0, 5.0, 36.0), 2.4, "in"]],
+		"office": [[Vector3(26.0, 3.5, -15.2), 1.6, "out"], [Vector3(0.0, 14.4, -37.0), 3.0, "out"], [Vector3(0.0, 15.6, 37.2), 3.4, "in"], [Vector3(20.0, 6.4, 37.2), 2.6, "in"]],
+	},
+	"shared": {
+		"lobby": [[Vector3(22.5, 6.9, -28.6), 3.0, "out"], [Vector3(22.5, 6.9, 29.0), 3.0, "in"]],
+		"hall": [[Vector3(15.6, 5.0, -36.0), 2.4, "out"], [Vector3(0.0, 16.0, -38.3), 2.9, "out"], [Vector3(0.0, 16.0, 38.3), 2.9, "in"], [Vector3(18.0, 5.0, 36.0), 2.4, "in"]],
+		"office": [[Vector3(26.0, 3.7, -8.0), 1.5, "out"], [Vector3(0.0, 14.4, -24.0), 3.0, "out"], [Vector3(0.0, 17.0, 37.2), 3.2, "in"], [Vector3(17.6, 7.0, 37.2), 2.6, "in"]],
+	},
+	"proto": {
+		"lobby": [[Vector3(17.6, 6.4, -28.2), 2.6, "out"], [Vector3(17.6, 6.4, 28.2), 2.6, "in"]],
+		"hall": [[Vector3(16.6, 6.2, -38.0), 2.3, "out"], [Vector3(16.6, 6.2, 38.0), 2.3, "in"]],
+		"office": [[Vector3(24.4, 5.4, -22.0), 2.0, "side"], [Vector3(18.4, 6.8, -37.0), 2.6, "out"], [Vector3(18.4, 6.8, 37.0), 2.4, "in"]],
+	},
+}
+## Each shared room has one Accent_ node per department: its light and painted steel.
 const _ACCENTS := {
 	"c": "Accent_Bossbot",
 	"l": "Accent_Lawbot",
@@ -60,18 +81,9 @@ const _ACCENTS := {
 ## departments take the wide panels, one on each side of the elevator.
 const _BAY_X := {"s": -37.9, "m": -22.0, "l": 22.0, "c": 37.9}
 const _WIDE_BAYS: Array[float] = [-22.0, 22.0]
-## Sellbot and Bossbot glows are cut to the narrow end panels. In a wide panel
-## they use these, which fade out like the other two.
-const _WIDE_GLOWS := {
-	"s": "res://assets/buildings/multi/interior/wall-glow-sellbot-wide.png",
-	"c": "res://assets/buildings/multi/interior/wall-glow-bossbot-wide.png",
-}
-## The shared rooms were built before the Protobots. Their sign takes the place of
+## The shared rooms were built before the Protobots. Their light takes the place of
 ## a department that is not in the building, the first of these.
 const _PROTO_STAND_INS: Array[String] = ["c", "s", "l", "m"]
-const _PROTO_SIGN := "res://assets/buildings/multi/interior/protobot-sign.png"
-const _PROTO_GLOW := "res://assets/buildings/multi/interior/wall-glow-protobot-wide.png"
-const _PROTO_GLOW_NARROW := "res://assets/buildings/multi/interior/wall-glow-protobot.png"
 const _PROTO_STEEL := Color(0.16, 0.46, 0.60)
 const _PROTO_WASH := Color(0.42, 0.86, 1.0)
 ## Steel dressing outside the walkable space. The toon never reaches it.
@@ -1425,17 +1437,66 @@ func _ensure_room(run: Dictionary) -> void:
 	var lift := load(String(_PLACES.of(place)["lift"])) as PackedScene if place != "" else _ELEVATOR
 	_car = _park_car("In", _find(_room, "elevator-in"), lift) if kind != "lobby" or place == "" else null
 	_out = _park_car("Out", _find(_room, "elevator-out"), lift)
-	for car: Node3D in [_car, _out]:
-		if car == null or mix == "":
-			continue
-		var emblem: Sprite3D = preload("res://scenes/streets/street_buildings.gd").mixed_emblem(mix)
-		if emblem != null:
-			# The car is Z-up with its back wall at Y 6.8. Turn it to the doors.
-			car.add_child(emblem)
-			emblem.position = Vector3(0.0, 6.74, 6.36)
-			emblem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	if place == "":
+		var depts := mix if mix != "" else String(run.get("track", "c"))
+		for car: Node3D in [_car, _out]:
+			if car != null:
+				# The car is Z-up with its back wall at Y 6.8. Turn it to the doors.
+				_hang_plaque(car, depts, Vector3(0.0, 6.74, 6.36), Vector3(90.0, 0.0, 0.0), 1.4)
+		# The department's boards at the ends of the lobby hang where the plaques go.
+		for board: Node in _room.find_children("*_EndBay_*", "Node3D", true, false):
+			(board as Node3D).visible = false
+		var spots: Dictionary = _PLAQUE_SPOTS["shared" if mix != "" else ("proto" if rooms == _PROTO_ROOMS else "own")]
+		for spot: Array in spots.get(kind, spots["lobby"]):
+			var at: Vector3 = spot[0]
+			for side: float in ([1.0] if is_zero_approx(at.x) else [-1.0, 1.0]):
+				var turn: float = {"out": 0.0, "in": 180.0}.get(spot[2], -90.0 * side)
+				var plaque := _hang_plaque(_room, depts, Vector3(at.x * side, at.y, at.z), Vector3(0.0, turn, 0.0), spot[1])
+				# These have no wall behind them: beside the cubicle floor, and by the gallery's stairs.
+				if rooms != _PROTO_ROOMS and at.x > 0.0 and (kind == "hall" or (mix != "" and kind == "office" and turn == 0.0)):
+					_plaque_posts(plaque, at.y / float(spot[1]))
 	_slide(_car, 1.0)
 	_slide(_out, 1.0)
+
+
+## The plaque with the building's departments lit up.
+func _hang_plaque(on: Node3D, depts: String, spot: Vector3, turn: Vector3, size: float) -> Node3D:
+	var plaque: Node3D = preload("res://scenes/streets/street_buildings.gd").dept_plaque(depts, true)
+	if plaque == null:
+		return null
+	on.add_child(plaque, true)
+	plaque.position = spot
+	plaque.rotation_degrees = turn
+	plaque.scale = Vector3.ONE * size
+	return plaque
+
+
+## Stands a plaque on two steel posts, and keeps Toons from walking through it.
+func _plaque_posts(plaque: Node3D, high: float) -> void:
+	if plaque == null:
+		return
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.3, 0.33, 0.38)
+	steel.roughness = 1.0
+	var pole := BoxMesh.new()
+	pole.size = Vector3(0.16, high + 0.5, 0.16)
+	pole.material = steel
+	for side: float in [-1.6, 1.6]:
+		var post := MeshInstance3D.new()
+		post.name = "Post"
+		post.mesh = pole
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		plaque.add_child(post, true)
+		post.position = Vector3(side, 0.25 - high * 0.5, -0.1)
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.6, high + 0.77, 0.4)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = Vector3(0.0, (0.77 - high) * 0.5, 0.0)
+	var body := StaticBody3D.new()
+	body.name = "PlaqueBody"
+	body.add_child(shape)
+	plaque.add_child(body)
 
 
 func _fit_field_room(run: Dictionary, kind: String) -> void:
@@ -1472,6 +1533,16 @@ func _own_rooms(run: Dictionary) -> Dictionary:
 ## The big textured rooms take most of a second to load, which froze the elevator
 ## ride. The battle on the floor below is plenty of time to do it quietly.
 func _load_ahead(run: Dictionary) -> void:
+	if bool(run.get("cogdo", false)):
+		# The maze is read while the party boards, and the penthouse during the maze.
+		if int(run.get("floor", 0)) == 0:
+			var ahead := _FIELD_MAZE.files()
+			if String(run.get("state", "")) in ["maze", "mazeend"]:
+				ahead = PackedStringArray([_PENTHOUSE, _EAGLE if String(run.get("track", "")) == "l" else _PAINTING])
+				if _PORTRAITS.has(String(run.get("track", ""))):
+					ahead.append(String(_PORTRAITS[String(run["track"])]))
+			_warm_up({"ahead": Array(ahead)})
+		return
 	var rooms := _own_rooms(run)
 	var place := String(run.get("place", ""))
 	# A mini-boss has no fight below his room, so his is loaded while the Toons are in the lobby.
@@ -1612,7 +1683,8 @@ func _back_gallery(room: Node3D) -> void:
 		room.add_child(back)
 
 
-## Only the departments that share this building keep their light and emblem.
+## Only the departments that share this building keep their light. The plaques took the place
+## of the old wall signs.
 func _show_departments(room: Node3D, all_depts: String) -> void:
 	var mix: String = preload("res://scenes/streets/street_buildings.gd").shown_departments(all_depts)
 	var stand_in := _proto_stand_in(mix)
@@ -1621,17 +1693,17 @@ func _show_departments(room: Node3D, all_depts: String) -> void:
 		if accent != null:
 			accent.visible = mix.contains(dept) or dept == stand_in
 			if dept == stand_in:
-				_paint_protobot(accent, _PROTO_GLOW_NARROW if _WIDE_GLOWS.has(dept) else _PROTO_GLOW)
-			# The logo sits 0.01 in front of its metal disc and flickers from
-			# across the room. A little more space stops that.
-			var logo := _exact_name(room, "shadow_%s__Emblem" % String(_ACCENTS[dept])) as Node3D
-			if logo != null:
-				logo.position.z += 0.06
+				_paint_protobot(accent)
+	for sign: Node in room.find_children("shadow_Accent_*", "Node3D", true, false):
+		(sign as Node3D).visible = false
+		# The sign used to hide the lamp's bright spot on the wall. Further out it is a soft wash.
+		for lamp: Node in sign.get_parent().find_children("*", "Light3D", false, false):
+			(lamp as Light3D).global_position.z += 1.0
 	if mix.length() == 2 and String(room.get_meta("kind", "")) == "lobby":
 		_flank_elevator(room, mix)
 
 
-## Which department's sign the Protobots borrow. Empty when they are not here.
+## Which department's light the Protobots borrow. Empty when they are not here.
 func _proto_stand_in(mix: String) -> String:
 	if mix.contains("p"):
 		for dept: String in _PROTO_STAND_INS:
@@ -1640,44 +1712,28 @@ func _proto_stand_in(mix: String) -> String:
 	return ""
 
 
-## Turns another department's wall sign and painted steel into the Protobots'.
-func _paint_protobot(accent: Node3D, glow_path: String) -> void:
-	var parts: Array[Node] = accent.find_children("*", "", true, false)
-	parts.append(accent)
-	for part: Node in parts:
-		if part is Light3D:
-			(part as Light3D).light_color = _PROTO_WASH
-		var mesh := part as MeshInstance3D
-		if mesh == null or mesh.mesh == null:
-			continue
-		var part_name := String(mesh.name)
-		var emblem := part_name.ends_with("__Emblem")
-		var glow := part_name.ends_with("__Glow")
-		if not emblem and not glow and mesh != accent:
-			continue
-		for surface: int in mesh.mesh.get_surface_count():
-			var source := mesh.get_active_material(surface) as BaseMaterial3D
-			if source == null:
-				continue
+## Turns another department's light and painted steel into the Protobots'.
+func _paint_protobot(accent: Node3D) -> void:
+	for part: Node in accent.find_children("*", "Light3D", true, false):
+		(part as Light3D).light_color = _PROTO_WASH
+	var mesh := accent as MeshInstance3D
+	if mesh == null or mesh.mesh == null:
+		return
+	for surface: int in mesh.mesh.get_surface_count():
+		var source := mesh.get_active_material(surface) as BaseMaterial3D
+		if source != null:
 			var paint := source.duplicate() as BaseMaterial3D
-			if emblem:
-				paint.albedo_texture = load(_PROTO_SIGN) as Texture2D
-			elif glow:
-				paint.albedo_texture = load(glow_path) as Texture2D
-			else:
-				paint.albedo_color = _PROTO_STEEL
+			paint.albedo_color = _PROTO_STEEL
 			mesh.set_surface_override_material(surface, paint)
 
 
-## Slides the two lit emblems into the wide panels. _BAY_X runs left to right in
-## the same order as the elevator emblem, so both read the same way.
+## Slides the two lights to the wide panels.
 func _flank_elevator(room: Node3D, mix: String) -> void:
 	var slot := 0
 	var shown: Array[String] = []
 	for dept: String in _BAY_X:
 		if mix.contains(dept):
 			shown.append(dept)
-	# The Protobots are on the right of the elevator emblem.
 	var stand_in := _proto_stand_in(mix)
 	if stand_in != "":
 		shown.append(stand_in)
@@ -1687,25 +1743,7 @@ func _flank_elevator(room: Node3D, mix: String) -> void:
 		var accent := _exact_name(room, String(_ACCENTS[dept])) as Node3D
 		if accent != null:
 			accent.position.x += _WIDE_BAYS[slot] - float(_BAY_X[dept])
-			_widen_glow(accent, dept, _PROTO_GLOW if dept == stand_in else String(_WIDE_GLOWS.get(dept, "")))
 		slot += 1
-
-
-func _widen_glow(accent: Node3D, dept: String, path: String) -> void:
-	var glow := _exact_name(accent, "shadow_%s__Glow" % String(_ACCENTS[dept])) as MeshInstance3D
-	if path == "" or glow == null or glow.mesh == null or not ResourceLoader.exists(path):
-		return
-	var source := glow.mesh.surface_get_material(0) as BaseMaterial3D
-	if source == null:
-		return
-	var lit := source.duplicate() as BaseMaterial3D
-	lit.albedo_texture = load(path) as Texture2D
-	var pane := QuadMesh.new()
-	pane.size = Vector2(13.62, 6.06)
-	pane.material = lit
-	glow.set_surface_override_material(0, null)
-	glow.mesh = pane
-	glow.position = Vector3(float(_BAY_X[dept]), 7.52, -29.49)
 
 
 func _park_car(car_name: String, anchor: Node3D, model: PackedScene = _ELEVATOR) -> Node3D:
@@ -1853,6 +1891,9 @@ func _sync_cogs(run: Dictionary) -> void:
 		actor.present(cog, _suit_timing())
 		actor.set_meta("do_id", int(id))
 		actor.hold_fight(true, spot, deg_to_rad(float(cog.get("from_h", cog.get("h", 0.0)))))
+		# Behind shut doors there is time to build them one at a time.
+		if String(run.get("state", "")) == "riding":
+			return
 
 
 func _suit_timing() -> Dictionary:
