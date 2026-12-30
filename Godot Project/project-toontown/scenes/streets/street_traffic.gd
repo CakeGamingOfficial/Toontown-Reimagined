@@ -52,6 +52,7 @@ var _save_step := 0
 var _keep_spawns := false
 ## A parked street whose saved invasion was already gone when this process started.
 var _invasion_adopted: Dictionary = {}
+var _dress_left: Dictionary = {}
 
 
 func _ready() -> void:
@@ -1231,6 +1232,7 @@ func _step_fly(cog: Dictionary, delta: float, leaving: bool) -> bool:
 
 func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: float) -> void:
 	_retire_invasion(record)
+	_retire_dress(record, delta)
 	# adjustSuitPopulation drifts the street every five minutes. Upkeep is separate.
 	_drift(record, delta)
 	var left := float(record.get("upkeep", 10.0)) - delta
@@ -1300,6 +1302,38 @@ func _retire_invasion(record: Dictionary) -> void:
 		if busy:
 			kept.append(cog)
 	record["cogs"] = kept
+
+
+## Sends home any Cog still dressed for an invasion that is over. A saved street
+## or a long battle can keep one past the end.
+func _retire_dress(record: Dictionary, delta: float) -> void:
+	var district := int(record.get("district", 1))
+	var slug := String(record.get("slug", ""))
+	var key := _key(district, slug)
+	var left := float(_dress_left.get(key, StreetSuits.DRESS_CHECK)) - delta
+	_dress_left[key] = left if left > 0.0 else StreetSuits.DRESS_CHECK
+	if left > 0.0:
+		return
+	var plan: Dictionary = _HOLIDAYS.plan_for(district)
+	var fights := get_node_or_null("StreetFights")
+	for job: Dictionary in record.get("cogs", []):
+		var phase := int(job.get("phase", 1))
+		if phase == 2 or phase == 3:
+			continue
+		var worn: Variant = job.get("cog", {})
+		if not (worn is Dictionary) or not StreetSuits.overdressed(worn as Dictionary, plan):
+			continue
+		if fights != null and bool(fights.call("cog_paused", int(job.get("do_id", 0)))):
+			continue
+		var take: Dictionary = job.get("takeover", {})
+		if not take.is_empty():
+			release_takeover(district, slug, int(take.get("block", 0)))
+			job["takeover"] = {}
+			job["take_stage"] = "lane"
+		job["phase"] = 2
+		job["fly"] = 0.0
+		job["ground"] = _vec_at(job, "position", Vector3.ZERO)
+		job["pathed"] = false
 
 
 func _stale_invasion(record: Dictionary, sig: String) -> bool:

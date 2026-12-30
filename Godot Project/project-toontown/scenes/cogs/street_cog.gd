@@ -424,6 +424,11 @@ func step_mark() -> String:
 	return "%s:%s:%s:%s:%s" % [int(get_meta("do_id", 0)), _phase, _path_ready, _slot, _edges_left]
 
 
+## What it is wearing, for the street to check against the invasion.
+func worn() -> Dictionary:
+	return _source
+
+
 func capture() -> Dictionary:
 	var pos := Vector3.ZERO
 	var yaw := 0.0

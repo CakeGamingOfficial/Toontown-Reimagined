@@ -41,7 +41,7 @@ Kai has decided this structure. The main taskline goes through eight playgrounds
 That is about 24 hours for the main taskline and 12 for the HQ ones, alone. All of these are guesses until somebody plays them.
 
 - **The HQs are optional.** Kai has decided that a Toon can finish the main taskline without them. What opens each playground only counts Laff from the main taskline. The Grand Chairman questline, planned for later, does need all five HQs, because it opens after the C.R.D.
-- **The finale** is the C.R.D., the last task of the Protobot HQ taskline. A Toon who skips the HQs still gets an ending: a party in Toon Hall after the Scarecog. Only the C.R.D. part of the story stays open for them. Kai has decided that the C.R.D. stays locked until Funny Farm is finished, so he is always the last big fight.
+- **The finale** is the C.R.D., the last task of the Protobot HQ taskline. A Toon who skips the HQs still gets an ending: a party in Toon Hall after the Mastermind. Only the C.R.D. part of the story stays open for them. Kai has decided that the C.R.D. stays locked until Funny Farm is finished, so he is always the last big fight.
 - **Street Cogs trade levels.** Dreamland’s are level 6 to 9 today, and The Brrrgh’s are mostly 5 to 7. Dreamland now comes first, so they swap.
 - **Toons already playing** need a fair spot in the new order.
 
@@ -100,7 +100,7 @@ Kai has decided that ToonTasks will upgrade the fishing rod and the fish bucket,
 | Minnie’s Melodyland | Fisherman Fanny | 70 | Hardwood |
 | Donald’s Dreamland | Fisherman Freud | 85 | Steel |
 | The Brrrgh | Fisherman Frizzy | 100 |  |
-| Acorn Acres | Fisherman Hickory | 110 |  |
+| Acorn Acres | Fisherman Chestnut | 110 |  |
 | Funny Farm | Fisherman Clover | 120 | Gold |
 
 The Acorn Acres step is new, and Kai hasn’t seen it yet.
@@ -127,7 +127,7 @@ Each Cog HQ, with its facilities and its boss, has its own supporting taskline, 
 | Bossbot | Chip ’n Dale’s MiniGolf | 100 to 106 |
 | Protobot | Pitchfork Place, Funny Farm | 106 to 121 |
 
-The doors stay where they are, and the MiniGolf already connects to Acorn Acres. Because Donald’s Dreamland comes before The Brrrgh, Toons reach Cashbot HQ before Lawbot HQ, which matches Don’s difficulty order.
+The doors stay where they are, and Bossbot HQ stays behind the MiniGolf, which is reached through Chip ’n Dale’s Park. Because Donald’s Dreamland comes before The Brrrgh, Toons reach Cashbot HQ before Lawbot HQ, which matches Don’s difficulty order.
 
 ### Alone or with friends
 
@@ -165,7 +165,7 @@ The game picks the street first. If the task also asks for a department, it uses
 | Loopy Lane | Lawbots | 1 to 3 |
 | Punchline Place | Cashbots, Sellbots | 1 to 3 |
 
-Every street here has some Cogs from all four departments, but the ones left out are only about 1 in 10 and would mean a long wait.
+Every street here has some Cogs from all four departments, but the ones left out are only about 1 in 20 and would mean a long wait.
 
 ### Harder to find later on
 
@@ -174,8 +174,9 @@ Cogs get harder to find as the taskline goes on, but a task never asks for a Cog
 | Playgrounds | Rarest department a street task can ask for | Example of a tough one |
 | --- | --- | --- |
 | Toontown Central, Donald’s Dock | About 1 Cog in 4 | None yet |
-| Daisy Gardens, Minnie’s Melodyland | About 1 Cog in 10 | Bossbots on Maple Street |
+| Daisy Gardens, Minnie’s Melodyland | About 1 Cog in 10 | Sellbots on Baritone Boulevard |
 | Donald’s Dreamland, The Brrrgh | About 1 Cog in 20 | Sellbots on Polar Place |
+| Acorn Acres | About 1 Cog in 10 | Level 9 or higher Bossbots |
 | Funny Farm | All four are equally common | One certain kind of Cog, or level 9 |
 
 - The rarer the Cog, the fewer a task asks for. A 1 in 20 Cog is only ever asked for one or two at a time.
@@ -186,16 +187,16 @@ Cogs get harder to find as the taskline goes on, but a task never asks for a Cog
 
 Protobot tasks start small and grow as Protobots get more common.
 
-| Playground | Protobots today | New | What tasks ask for |
-| --- | --- | --- | --- |
-| Toontown Central | 5% | 5% | One as a choice, or a named one who appears for you |
-| Donald’s Dock | 10% | 10% | 1 or 2, always as a choice |
-| Daisy Gardens | 10% | 20% | 2 to 4, plus Protobots who appear for you |
-| Minnie’s Melodyland | 15% | 25% | 2 to 5 |
-| Donald’s Dreamland | 25% | 30% | 3 to 6 |
-| The Brrrgh | 20% | 35% | 8 to 10 |
-| Acorn Acres | No Cogs yet | 40%, a suggestion | Up to 10 |
-| Funny Farm | 40% | 50% | 12 to 15, leading into Protobot HQ |
+| Playground | Protobots on its streets | What tasks ask for |
+| --- | --- | --- |
+| Toontown Central | 5% | One as a choice, or a named one who appears for you |
+| Donald’s Dock | 5% | 1 or 2, always as a choice |
+| Daisy Gardens | 5% to 40%, most on Elm Street | 2 to 4, plus Protobots who appear for you |
+| Minnie’s Melodyland | 15% to 40%, most on Alto Avenue | 2 to 5 |
+| Donald’s Dreamland | 5% to 35%, fewest on Pajama Place | 3 to 6 |
+| The Brrrgh | 5% to 35%, most on Walrus Way | Up to 8 |
+| Acorn Acres | 5% | Up to 8, who appear for you or come from Protobot buildings |
+| Funny Farm | 20% to 80%, most on Pitchfork Place | 12 to 15, leading into Protobot HQ |
 
 Daisy Gardens is where Protobots become a regular part of the taskline:
 
@@ -203,28 +204,42 @@ Daisy Gardens is where Protobots become a regular part of the taskline:
 - Several steps have Protobot tasks of their own, not only a choice.
 - Some of those bring the Protobots to you: a named one to track down, waves at a shop, an ambush on a delivery, or one guarding a clue.
 
-#### Which Cogs make room
+#### Which Cogs are on each street
 
-Today Protobots replace every department evenly. In the new percentages, the extra ones only replace the most common department on each street, so the rare Cogs stay as easy to find as they are now. Every other department keeps today’s share.
+Don set these in the game on December 29. They replace the percentages this plan had before.
 
-| Street | Cogs that drop, as a share of all Cogs there |
-| --- | --- |
-| Elm Street | Sellbots, 63% to 53% |
-| Maple Street | Lawbots, 63% to 53% |
-| Oak Street | Sellbots, 77% to 67% |
-| Alto Avenue | Cashbots and Sellbots, 43% to 38% each |
-| Baritone Boulevard | Cashbots, 77% to 67% |
-| Tenor Terrace | Bossbots and Lawbots, 43% to 38% each |
-| Lullaby Lane, Sleep Street | All four, 19% to 18% each |
-| Pajama Place | Cashbots, 64% to 59% |
-| Walrus Way | Bossbots, 72% to 57% |
-| Sleet Street | Sellbots, 32% to 21%, and Cashbots, 24% to 21% |
-| Polar Place | Lawbots, 68% to 53% |
-| All Funny Farm streets | All four, 15% to 13% each |
+| Street | Bossbots | Lawbots | Cashbots | Sellbots | Protobots |
+| --- | --- | --- | --- | --- | --- |
+| Silly Street | 23.75% | 23.75% | 23.75% | 23.75% | 5% |
+| Loopy Lane | 5% | 80% | 5% | 5% | 5% |
+| Punchline Place | 5% | 5% | 42.5% | 42.5% | 5% |
+| Barnacle Boulevard | 80% | 5% | 5% | 5% | 5% |
+| Seaweed Street | 5% | 5% | 65% | 20% | 5% |
+| Lighthouse Lane | 10% | 50% | 5% | 30% | 5% |
+| Elm Street | 10% | 10% | 20% | 20% | 40% |
+| Maple Street | 20% | 45% | 15% | 5% | 15% |
+| Oak Street | 5% | 5% | 5% | 80% | 5% |
+| Alto Avenue | 5% | 5% | 5% | 45% | 40% |
+| Baritone Boulevard | 5% | 5% | 65% | 10% | 15% |
+| Tenor Terrace | 35% | 35% | 5% | 5% | 20% |
+| Lullaby Lane | 30% | 30% | 5% | 5% | 30% |
+| Sleep Street | 10% | 10% | 5% | 40% | 35% |
+| Pajama Place | 5% | 5% | 80% | 5% | 5% |
+| Walrus Way | 50% | 5% | 5% | 5% | 35% |
+| Sleet Street | 10% | 5% | 35% | 35% | 15% |
+| Polar Place | 5% | 80% | 5% | 5% | 5% |
+| Driftwood Drive | 23.75% | 23.75% | 23.75% | 23.75% | 5% |
+| Hickory Hollow | 5% | 40% | 40% | 10% | 5% |
+| S’more Street | 5% | 20% | 20% | 50% | 5% |
+| Pancake Pass | 80% | 5% | 5% | 5% | 5% |
+| Barnyard Boulevard | 20% | 20% | 20% | 20% | 20% |
+| Haywire Highway | 15% | 15% | 15% | 15% | 40% |
+| Pitchfork Place | 5% | 5% | 5% | 5% | 80% |
 
-The same number also decides how many Cog buildings are Protobot ones, so those go up too. Kai has agreed to both.
-
-The Protobot tasks in the game today ask for many more, such as 8 to 12 in Minnie’s Melodyland, so most of those numbers would come down.
+- **Every department is on every street**, with at least 5 Cogs in 100.
+- **A street that leads to a Cog HQ** has 80 in 100 of that HQ’s department.
+- **Cog buildings** use the same numbers.
+- **A task never names a street where its Cog is too rare.** The game checks these numbers before it picks one.
 
 ## Part 1: Welcome to town
 
@@ -554,7 +569,7 @@ The other task kinds and shopkeepers are already in the game.
 - Your choice: defeat 1 Protobot, or 3 level 2 or higher Cogs
 - Defeat 3 Cogs from one department on a random street
 - Defeat 3 Sellbots and Cashbots in any mix
-- Defeat 2 of one trickier Cog: Pencil Pushers, Bloodsuckers, Penny Pinchers or Telemarketers
+- Defeat 2 of one trickier Cog: Bloodsuckers, Penny Pinchers or Telemarketers
 - Defeat a level 1 Cog, then a level 2, then a level 3
 - Defeat one Cog on each of the three streets
 - Solve two of Honey Haha’s riddles and defeat both Cogs
@@ -816,11 +831,11 @@ The original Donald’s Dock has 25 ToonTasks. Its general tasks ask for 3 to 12
 | --- | --- | --- |
 | Barnacle Boulevard | Bossbots | 2 to 4 |
 | Seaweed Street | Cashbots | 3 to 6 |
-| Lighthouse Lane | Bossbots, Lawbots | 3 to 6 |
+| Lighthouse Lane | Lawbots, Sellbots | 3 to 6 |
 
-Sellbots are the rare ones here. Only Lighthouse Lane and Seaweed Street have them, at about 1 in 10, so the few tasks that need one count anywhere in Toontown.
+Sellbots are 30% on Lighthouse Lane and 20% on Seaweed Street. The few tasks that need one count anywhere in Toontown.
 
-Protobots are also about 1 in 10. You only meet them in tasks as a choice, or as a named one who appears for you.
+Protobots are about 1 in 20. You only meet them in tasks as a choice, or as a named one who appears for you.
 
 ### The Cog building
 
@@ -1171,13 +1186,13 @@ The original Daisy Gardens has only 9 ToonTasks, but they are big: 6 to 20 Cogs 
 
 ### Which Cogs are where
 
-These use the new percentages, with 20% Protobots.
+These use the percentages Don set in the game on December 29.
 
 | Street | Common | Hard to find | Cog levels |
 | --- | --- | --- | --- |
-| Elm Street | Sellbots, Protobots, Lawbots | Cashbots | 2 to 4 |
-| Maple Street | Lawbots, Protobots, Sellbots | Bossbots | 3 to 6 |
-| Oak Street | Sellbots, Protobots | Everyone else | 3 to 6 |
+| Elm Street | Protobots, Sellbots, Cashbots | Bossbots, Lawbots | 2 to 4 |
+| Maple Street | Lawbots, Bossbots | Cashbots, Protobots, Sellbots | 3 to 6 |
+| Oak Street | Sellbots | Everyone else | 3 to 6 |
 
 Tasks for level 5 or higher never name Elm Street. Tasks for Cashbots or Bossbots mostly go back to Donald’s Dock, where they are common.
 
@@ -1193,7 +1208,7 @@ Protobots are in every part of this playground: the first one you meet, a whole 
 
 ## What has to be built
 
-- **Street percentages:** 20% Protobots, taken from the most common department.
+- **Street percentages:** done. Don set them in the game on December 29.
 - **A 5-slot step:** today the slots go from 4 straight to 6.
 - **New writing:** 132 tasks need their own lines and jokes.
 
@@ -1254,7 +1269,7 @@ Protobots are in every part of this playground: the first one you meet, a whole 
 - Defeat 6 Cogs for Jake on Maple Street
 - Defeat 6 Cogs for Aunt Hill on Oak Street
 - Defeat 6 Cogs on a random street
-- Defeat 6 Sellbots for Artie on Elm Street
+- Defeat 6 Sellbots for Artie on Oak Street
 - Defeat 6 Lawbots for Vine Green on Maple Street
 - Defeat 2 Protobots in Daisy Gardens
 - Defeat 5 Telemarketers and Name Droppers in any mix
@@ -1292,7 +1307,7 @@ Protobots are in every part of this playground: the first one you meet, a whole 
 ### 5. Protobot problem (11 versions)
 
 - Defeat 3 Protobots in Daisy Gardens
-- Defeat 2 Protobots on a random street
+- Defeat 2 Protobots on Elm Street or Maple Street, picked at random
 - Track down Short Fuse, a named level 5 Protobot who appears for you, and 4 of its friends
 - Hold the Dew Drop Inn against 4 waves of Protobots
 - Get 4 scraps of blueprint from Protobots who appear for you
@@ -1452,7 +1467,7 @@ HQ offers the next task from each helper, and you pick which ones fill your 5 sl
 **Set 1: Rinky Dink’s music school** (find the rhythm)
 
 - **Easier:** find 7 music notes, take Fifi’s fragile fiddle to Barbara Seville, or defeat 4 Cogs on a random street
-- **Harder:** defeat 4 Cashbots on Baritone Boulevard, collect a sour note from three departments, or defeat 2 Protobots on a random street
+- **Harder:** defeat 4 Cashbots on Baritone Boulevard, collect a sour note from three departments, or defeat 2 Protobots on Alto Avenue or Tenor Terrace
 
 **Set 2: Cliff Cleff’s cooking school** (mix your ingredients)
 
@@ -1557,7 +1572,7 @@ The 9 Laff and the teleport access match what the original Minnie’s Melodyland
 | Jellybean jar | 400 | 500 | 1 task |
 | Gag pouch | 35 | 45 | 1 task |
 | Teleport access | Daisy Gardens | Minnie’s Melodyland | 1 task |
-| Jellybeans only |  |  | 5 tasks |
+| Jellybeans only |  |  | 9 tasks |
 
 There is no new ToonTask slot here, the same as the original.
 
@@ -1567,15 +1582,15 @@ The original has 25 ToonTasks, and its general tasks ask for 10 to 45 Cogs, up t
 
 ### Which Cogs are where
 
-These use the new percentages, with 25% Protobots.
+These use the percentages Don set in the game on December 29.
 
 | Street | Common | Hard to find | Cog levels |
 | --- | --- | --- | --- |
-| Alto Avenue | Cashbots, Sellbots, Protobots | None | 2 to 4 |
-| Baritone Boulevard | Cashbots, Protobots | Sellbots | 3 to 6 |
-| Tenor Terrace | Bossbots, Lawbots, Protobots | None | 3 to 6 |
+| Alto Avenue | Sellbots, Protobots | Bossbots, Lawbots, Cashbots | 2 to 4 |
+| Baritone Boulevard | Cashbots | Protobots, Sellbots, Bossbots, Lawbots | 3 to 6 |
+| Tenor Terrace | Bossbots, Lawbots, Protobots | Cashbots, Sellbots | 3 to 6 |
 
-Tasks for level 5 or higher Cogs never name Alto Avenue. No street has all the departments, so a mix of all five counts anywhere in the playground.
+Tasks for level 5 or higher Cogs never name Alto Avenue. No street has plenty of every department, so a mix of all five counts anywhere in the playground.
 
 ### What is new here
 
@@ -1592,16 +1607,17 @@ No Cog HQ door is in this playground, so the story stays on the streets and in t
 This is on top of what the earlier playgrounds need.
 
 - **Gag track choice:** offering Lure instead of Trap to a Toon who has Drop.
-- **Street percentages:** 25% Protobots, taken from the most common department.
+- **Street percentages:** done. Don set them in the game on December 29.
 - **Flippy’s visit:** a spot in the Toon HQ here.
 - **New task givers:** Detective Dirge, Rinky Dink, Cliff Cleff, Corny Canter, Fran Foley and Charlie Carp have no tasks today.
 - **The Critic fight:** built 2026-12-29. See docs/critic-boss-plan.md.
 - **The Metronome fight:** the sign, light and roof arm on an empty Alto Avenue building, keeping Cogs from taking it over, the lobby and studio inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
-- **New writing:** 171 tasks need their own lines and jokes.
+- **New writing:** 182 tasks need their own lines and jokes.
 
 ## Still open
 
 - **Story:** agreed by Kai, who also asked for the Metronome to be a mini-boss fight. Don hasn’t seen either yet.
+- **The Critic’s part in the later story:** the links in Donald’s Dreamland, Lawbot HQ and Protobot HQ are suggestions. Don should check them.
 - **Lure instead of Trap:** agreed by Kai.
 
 # All Minnie’s Melodyland tasks
@@ -1650,7 +1666,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 4 Sellbots on Alto Avenue
 - Defeat 2 Cogs on each of the three streets
 - Defeat 4 level 4 or higher Cogs
-- Defeat 2 Protobots on a random street
+- Defeat 2 Protobots on Alto Avenue or Tenor Terrace, picked at random
 - Defeat 4 Tightwads and Bean Counters in any mix
 - Defeat a level 3 Cog, then a level 4, then a level 5
 - Solve two of Rinky Dink’s riddles and defeat both Cogs
@@ -1693,7 +1709,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 3 Cogs in a row without getting hit
 - Your choice: defeat 3 Protobots, or 6 level 4 or higher Cogs
 - Defeat 5 Cogs from one common department on a random street
-- Defeat 4 tougher Cogs in any mix: Number Crunchers, Glad Handers or Micromanagers
+- Defeat 2 tougher Cogs in any mix: Number Crunchers, Glad Handers or Micromanagers
 - Defeat a level 4 Cog, then a level 5, then a level 6
 - Get 5 stolen spoons back from Cashbots on Baritone Boulevard
 - Get a key from a Lawbot, then find the Cashbot with the lockbox it opens
@@ -1759,7 +1775,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 7 Cogs for Tina on Baritone Boulevard
 - Defeat 7 Cogs for Yuki on Tenor Terrace
 - Defeat 7 Cogs on a random street
-- Defeat 5 Number Crunchers and Money Bags in any mix for Dr. Fret
+- Defeat 6 Cashbots for Dr. Fret on Baritone Boulevard
 - Defeat 6 Sellbots for Moe Zart on Alto Avenue
 - Defeat 6 Bossbots and Lawbots in any mix for Marshall on Tenor Terrace
 - Defeat 6 Lawbots for Vine Green on Maple Street in Daisy Gardens
@@ -1789,7 +1805,7 @@ This is on top of what the earlier playgrounds need.
 ### 5. Broken records (8 versions)
 
 - Defeat 5 Protobots in Minnie’s Melodyland
-- Defeat 4 Protobots on a random street
+- Defeat 4 Protobots on Alto Avenue or Tenor Terrace, picked at random
 - Hold Club 88 against 5 waves of Protobots
 - Track down Broken Record, a named level 6 Protobot who appears for you, and 4 of its friends
 - Get 5 stolen tapes back from Protobots who appear for you
@@ -1898,7 +1914,7 @@ This playground answers one question: how the Cogs are collecting the jokes.
 
 1. **Bed bugs.** The bugs are built the same way as Protobots.
 2. **Hard cash.** The Mint map shows one Mint making money for somebody outside the Cashbots.
-3. **The Night Auditor.** The fifth piece of the blueprint is in his ledger.
+3. **The Night Auditor.** The fifth piece of the blueprint is in his ledger. So is a bill for 400 red pens, sent to the Tough Crowd Theater. He was paying the Critic, too.
 
 The Cashbot HQ taskline tells who the money is for.
 
@@ -2008,13 +2024,13 @@ The original Donald’s Dreamland is the end of the game. It has 62 ToonTasks, a
 
 ### Which Cogs are where
 
-These use the new percentages, with 30% Protobots, and the levels traded with The Brrrgh.
+These use the percentages Don set in the game on December 29, and the levels traded with The Brrrgh.
 
 | Street | Common | Hard to find | Levels today | New levels |
 | --- | --- | --- | --- | --- |
-| Lullaby Lane | All five departments | None | 6 to 9 | 5 to 7 |
-| Sleep Street | All five departments | None | 6 to 9 | 5 to 7 |
-| Pajama Place | Cashbots, Protobots | Everyone else | 6 to 9 | 7 to 9 |
+| Lullaby Lane | Bossbots, Lawbots, Protobots | Cashbots, Sellbots | 6 to 9 | 5 to 7 |
+| Sleep Street | Sellbots, Protobots | Bossbots, Lawbots, Cashbots | 6 to 9 | 5 to 7 |
+| Pajama Place | Cashbots | Everyone else | 6 to 9 | 7 to 9 |
 
 Tasks for level 8 or higher Cogs never name Lullaby Lane or Sleep Street. Pajama Place is the hardest street because it leads to Cashbot HQ.
 
@@ -2028,7 +2044,7 @@ Tasks for level 8 or higher Cogs never name Lullaby Lane or Sleep Street. Pajama
 
 This is on top of what the earlier playgrounds need.
 
-- **Street changes:** the new Cog levels, and 30% Protobots.
+- **Street changes:** the new Cog levels.
 - **Flippy’s visit:** a spot in the Toon HQ here.
 - **Old Dreamland tasks:** the huge Cog counts are taken out, so Toons in the middle of one need a fair swap.
 - **The Night Auditor fight:** the lit window and sounds at Rest Assured Insurance, keeping Cogs from taking it over, the two rooms inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
@@ -2086,7 +2102,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 8 Cogs on Pajama Place
 - Defeat 9 Cogs on a random street
 - Defeat 8 Bossbots for Rocco, in Donald’s Dreamland
-- Defeat 7 Number Crunchers and Money Bags in any mix for The Countess
+- Defeat 7 Number Crunchers and Money Bags in any mix on Pajama Place for The Countess
 - Defeat 7 Movers & Shakers and Glad Handers in any mix for Zen Glen
 - Defeat 8 Bossbots and Lawbots in any mix
 - Defeat 9 Cogs for Corny Canter on Baritone Boulevard in Minnie’s Melodyland
@@ -2120,14 +2136,14 @@ This is on top of what the earlier playgrounds need.
 ### 5. Sleepless Protobots (10 versions)
 
 - Defeat 6 Protobots in Donald’s Dreamland
-- Defeat 5 Protobots on a random street
+- Defeat 5 Protobots on Lullaby Lane or Sleep Street, picked at random
 - Hold the All Tucked Inn against 6 waves of Protobots
 - Track down Loud Snorer, a named level 8 Protobot who appears for you, and 5 of its friends
 - Get 6 batteries back from Protobots who appear for you
 - Your choice: defeat 6 Protobots, or 12 level 6 or higher Cogs
 - Take back a Protobot building, or any Cog building and defeat 4 Protobots
 - Win 4 battles against a Protobot and another department at once
-- Defeat 3 level 7 or higher Protobots
+- Defeat 3 level 6 or higher Protobots
 - Take Nat’s bug spray to Whispering Willow, beat the Protobots who jump you at the door, then defeat 3 more
 
 ### 6. Deep sleep (10 versions)
@@ -2282,7 +2298,7 @@ HQ offers the next task from each helper, and you pick which ones fill your slot
 
 15 tasks for 15 training frames. Any of them can be turned in to an HQ officer or to Professor Pete. For every frame, you pick between two different tasks.
 
-- **Set 1: Henry the Hazard’s skiing clinic** (find your balance). Find 8 lost ski poles, defeat 7 Bossbots on Walrus Way, or defeat 5 Protobots on a random street.
+- **Set 1: Henry the Hazard’s skiing clinic** (find your balance). Find 8 lost ski poles, defeat 7 Bossbots on Walrus Way, or defeat 5 Protobots on Walrus Way.
 - **Set 2: Lounge Lassard’s Snowball Hall** (work on your aim). Land 18 gags in a row, defeat 5 Cogs in a row without getting hit, or hold Snowball Hall against 6 waves.
 - **Set 3: Treading Ed’s Walking Club** (keep going). Win 8 battles in a row, track down the Snowdrifter, or defeat 7 Protobots.
 
@@ -2351,7 +2367,7 @@ A Toon alone can crack the ice over two rounds, using one gag track and then ano
 
 ## Part 4: The final task
 
-**Restore Toontown.** Lil Oldman’s original task: take back 20 Cog buildings with four or more stories. Prize: +3 Laff, which brings you to 86, and the way to Acorn Acres.
+**Restore Toontown.** Lil Oldman’s original task: take back 20 Cog buildings with four or more stories. Prize: +3 Laff, which brings you to 86, and one free ride to Acorn Acres, because no tunnel goes there from The Brrrgh.
 
 This is the biggest task in the whole taskline. These suggestions keep it from being a drag:
 
@@ -2385,13 +2401,13 @@ The original Brrrgh has 26 prizes to earn. Its general tasks ask for up to 48 Co
 
 ### Which Cogs are where
 
-These use the new percentages, with 35% Protobots, and the levels traded with Donald’s Dreamland.
+These use the percentages Don set in the game on December 29, and the levels traded with Donald’s Dreamland.
 
-| Street | Common | Hard to find | None | Levels today | New levels |
-| --- | --- | --- | --- | --- | --- |
-| Walrus Way | Bossbots, Protobots | Lawbots | Cashbots, Sellbots | 5 to 7 | 6 to 9 |
-| Sleet Street | Protobots, Sellbots, Cashbots, Lawbots | Bossbots |  | 5 to 7 | 6 to 9 |
-| Polar Place | Lawbots, Protobots | Everyone else |  | 7 to 9 | 7 to 9 |
+| Street | Common | Hard to find | Levels today | New levels |
+| --- | --- | --- | --- | --- |
+| Walrus Way | Bossbots, Protobots | Everyone else | 5 to 7 | 6 to 9 |
+| Sleet Street | Sellbots, Cashbots, Protobots | Bossbots, Lawbots | 5 to 7 | 6 to 9 |
+| Polar Place | Lawbots | Everyone else | 7 to 9 | 7 to 9 |
 
 ### What is new here
 
@@ -2405,7 +2421,7 @@ This is on top of what the earlier playgrounds need.
 
 - **The Abominable Lawbot fight:** the ice and fog on his building, keeping Cogs from taking it over, the two rooms inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
 - **The building tally:** counting from the first task here, with Lil Oldman keeping score.
-- **Street changes:** the new Cog levels, and 35% Protobots.
+- **Street changes:** the new Cog levels.
 - **Flippy’s visit:** a spot in the Toon HQ here.
 - **New writing:** 200 tasks need their own lines and jokes.
 
@@ -2453,7 +2469,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 4 Sellbots on Sleet Street
 - Defeat 3 Cogs on each of the three streets
 - Defeat 6 level 7 or higher Cogs
-- Defeat 5 Protobots on a random street
+- Defeat 5 Protobots on Walrus Way
 - Defeat 5 Head Hunters and Corporate Raiders in any mix
 - Defeat a level 6 Cog, then a level 7, then a level 8
 - Solve three of Henry’s riddles and defeat all three Cogs
@@ -2579,7 +2595,7 @@ This is on top of what the earlier playgrounds need.
 - Get 6 heaters back from Protobots for Auntie Freeze
 - Get 6 fur hats back from level 8 or higher Cogs for Sam Stetson
 - Find 7 lost sleds on Walrus Way, each guarded by a Cog
-- Get a key from a Sellbot on Sleet Street, then find the Lawbot with the locked ice box
+- Get a key from a Sellbot on Sleet Street, then find the Lawbot on Polar Place with the locked ice box
 - Collect a frozen briefcase from each of the five departments
 - Fish a snow shovel out of the pond for Mr. Cow, then defeat 8 Cogs
 - Take back a Cog building of any size to find Fred’s red sled beds
@@ -2600,11 +2616,11 @@ This is on top of what the earlier playgrounds need.
 ### 5. Cold-hearted Protobots (10 versions)
 
 - Defeat 8 Protobots in The Brrrgh
-- Defeat 7 Protobots on a random street
+- Defeat 7 Protobots on Walrus Way
 - Hold Hambrrrgers against 7 waves of Protobots
 - Track down Ice Pick, a named level 9 Protobot who appears for you, and 6 of its friends
 - Get 7 ice packs back from Protobots who appear for you
-- Defeat 4 level 9 or higher Protobots
+- Defeat 4 level 8 or higher Protobots
 - Take back a Protobot building, or any Cog building and defeat 5 Protobots
 - Win 5 battles against a Protobot and another department at once
 - Your choice: defeat 8 Protobots, or 14 level 7 or higher Cogs
@@ -2705,73 +2721,379 @@ Each one ends with Mack Ramay of Mittens for Kittens on Polar Place knitting a b
 
 - Take back 20 Cog buildings with four or more stories
 
-# Acorn Acres taskline outline
+# Acorn Acres taskline plan
 
-This is only an outline. Kai has decided that Acorn Acres is a main playground between The Brrrgh and Funny Farm, with three streets. The place itself is being planned separately, and the tasks can only be written once its shops and shopkeepers are settled.
+18 ToonTasks take a Toon from Acorn Acres to Funny Farm, and end with the Branch Manager. Starting this playground also opens the Bossbot HQ taskline, once Lawbot HQ’s is finished. That one is in the Cog HQs tab.
 
-About 18 ToonTasks would take a Toon from Acorn Acres to Funny Farm, in roughly 3 hours alone. Starting it also opens the Bossbot HQ taskline, once Lawbot HQ’s is finished.
+It should take about 3 hours alone. The time is an estimate and needs a play-through.
 
-## Story idea: cut down to size
+Kai has decided that Acorn Acres is a main playground between The Brrrgh and Funny Farm. The playground and its three streets are built. The story, the tasks and the boss fight below are suggestions for Kai and Don to check.
 
-The sixth piece of the blueprint is drawn on tree bark, and it leads to Acorn Acres. Bossbots are chopping down the woods to make room for more golf, and the squirrels’ acorns are going missing. The Cogs are hollowing them out to hide listening bugs and wires.
+All the rules from the earlier plans carry over. There are no gag training frames, because a Toon already has all 6 gag tracks.
 
-The trail ends with the seventh piece of the blueprint. It shows wires running under a farm.
+**Which place this is:** the new playground with the Great Oak. The older place by the MiniGolf is called Chip ’n Dale’s Park now, and none of these tasks happen there.
+
+**Getting here from The Brrrgh:** there is no tunnel between them. Lil Oldman’s last task ends with one free ride to Acorn Acres. Anybody can also walk, from Donald’s Dock through Driftwood Drive and Hickory Hollow. The far ends of S’more Street and Pancake Pass stay closed, in case the game grows there.
+
+## Story: cut down to size
+
+The sixth piece of the blueprint is drawn on tree bark, and it leads to Acorn Acres. The acorns there have gone quiet. They used to rattle, and now they tick.
+
+Penny Pockets of Squirrel It Away on Hickory Hollow saves everything, so she is the first to notice. Somebody is swapping real acorns for hollow ones, with a listening bug and a wire inside. All over the woods, trees are coming down to make room for more golf. The orders are all signed by one Bossbot: the Branch Manager, who looks down on everybody from the tallest tree left.
+
+### Protobot lore
+
+This playground answers one question: how the listening bugs send the jokes away.
+
+1. **Quiet acorns.** The bugs in the acorns are the same kind Nat found under the beds in Donald’s Dreamland.
+2. **Root of the problem.** Every acorn has a wire, and every wire goes underground.
+3. **The Branch Manager.** He is carrying the seventh piece of the blueprint. It shows wires running under a farm.
+
+There are hardly any Protobots in these woods. When one does turn up, it is there to check on the wires.
 
 ### How Bossbot HQ ties in
 
-- **What you notice:** golf balls keep landing in the playground, and little flags appear wherever a tree used to be. Bossbot HQ is just past the MiniGolf, and its Golf Courses are growing into the woods.
-- **Who points the way:** Birdie Fore, undercover as a caddy, hides messages on scorecards that blow into the playground. One of them invites you to her bunker.
-- **Time spent there:** none needed. A task could offer one short visit to the Bossbot HQ yard as a choice.
-- **If you skip the HQ:** the mini-boss is beaten and the woods are safe. The club is still open next door, and its members still think they run everything.
+- **What you notice:** golf balls keep flying in over the trees, and little flags appear wherever a tree used to be. The Golf Courses at Bossbot HQ are growing into the woods.
+- **Who points the way:** Birdie Fore, undercover as a caddy, hides messages on scorecards that blow into the playground. One of them invites you to her bunker, and works as one free ride there.
+- **Time spent there:** at most one short visit to the Bossbot HQ yard, in The paper trail. The other choices in that task stay in Acorn Acres or come to you.
+- **If you skip the HQ:** the Branch Manager is beaten and the woods are safe. The club is still open, and its members still think they run everything.
 
-## Outline
+## Part 1: Something in the woods
 
-| Part | ToonTasks | What happens |
+One task at a time, starting at Toon HQ in Acorn Acres.
+
+1. **Out of our tree.** HQ sends you to Penny Pockets on Hickory Hollow. Prize: jellybeans.
+2. **Woods watch.** Defeat 11 Cogs on a random street, or 4 on each of the three streets. Prize: jellybeans.
+3. **Quiet acorns.** Find 7 ticking acorns around the Great Oak, or track down the Nut Case. Prize: jellybeans.
+
+## Part 2: The helpers
+
+HQ offers the next task from each helper, and you pick which ones fill your slots.
+
+### Flippy: Laff boosts
+
+Five errands, done in order. Flippy visits the Toon HQ here too. For each errand, you pick between two different tasks.
+
+1. **Happy campers.** Take a hot cocoa from Coco Swirl to Snoozy Wheeler before it cools, or gather 8 runaway marshmallows for Puff Toasty. Prize: +1 Laff.
+2. **Leave no trace.** Defeat 12 Cogs for Gus Guywire on S’more Street, or 11 Bossbots for Griddle Gus on Pancake Pass. Prize: +1 Laff.
+3. **Finders keepers.** Get 7 tent pegs back from Cogs, or find 7 guarded syrup jugs on Pancake Pass. Prize: +1 Laff.
+4. **Out on a limb.** Win 10 battles in a row, or defeat 5 level 8 or higher Cogs in a row without getting hit. Prize: +1 Laff.
+5. **Save the trees.** Defeat 19 Cogs, or take back 2 Cog buildings with four or more stories. Prize: +1 Laff.
+
+### Banker Bob: jellybean jar
+
+**A nest egg.** Defeat 9 Cashbots on Hickory Hollow, or hold Egg-stra Special against 7 waves of Cogs. Prize: carry 900 jellybeans.
+
+### Rucky Sacks: gag pouch
+
+**Pack it in.** Rucky Sacks of Pack It In on S’more Street turns a hiking pack into a bigger pouch. Defeat 12 Cogs on his street, or track down the Pack Rat. Prize: carry 100 gags.
+
+### Penny Pockets’s case
+
+Four steps that follow the acorns from street to street. Each one pays jellybeans.
+
+1. **In a nutshell.** Get 7 hollow acorns back from Cogs, or take one to Professor Stumpwell and beat the Cogs who jump you at the door.
+2. **Root of the problem.** Find 6 loose wires on Hickory Hollow, or follow a Protobot who appears for you to where the wires go down.
+3. **Sold.** Pull up 6 “SOLD” signs on S’more Street, or defeat 10 Sellbots.
+4. **The paper trail.** Get the golf plans back from a level 9 or higher Bossbot, or listen in on 4 Cogs in the Bossbot HQ yard.
+
+### Fisherman Chestnut: optional
+
+One side task for a bucket that holds 110 fish. It isn’t part of the main count.
+
+## Part 3: The Branch Manager
+
+It opens when Flippy, Banker Bob, Rucky Sacks and Penny Pockets are done.
+
+1. **Clear the woods.** Take back 2 Cog buildings with four or more stories, or 4 of any size. Prize: jellybeans.
+2. **The tallest tree.** Every order was mailed from the same place. Find 5 guarded tree stumps on Pancake Pass with the same stamp, or ask six shopkeepers who has been looking down on them. Prize: jellybeans.
+3. **By appointment only.** Nobody sees the Branch Manager without an appointment. Get 5 pages of his calendar back from Bossbots, or track down the Secretary Bird. Prize: jellybeans.
+4. **The Branch Manager.** Beat him in a mini-boss fight in his own treehouse on Pancake Pass. He drops the seventh piece of the blueprint. Prize: teleport access to Acorn Acres, and one free ride to Funny Farm.
+
+### The Branch Manager mini-boss fight
+
+He is a level 11 Bossbot, built on the Corporate Raider. He wears a suit of bark-brown pinstripes, has twigs growing out of his collar and a bird’s nest where his hair would be. The bird works for him. He is very polite, and he never does anything himself.
+
+**His building: the Branch Office, a treehouse on Pancake Pass.** Every shop in Acorn Acres has a shopkeeper, so nobody has to move out for him. The treehouse would be new, near the top of the hill. That is the street with the most Bossbots, 80 in every 100. The front looks like a Cog building: gray steel and office windows bolted around a living tree. The exact spot still has to be picked in the game, away from the closed tunnel. Cogs can’t take it over, so it is always there.
+
+Manny Limbs already runs a shop called Branch Office on Hickory Hollow. That is the joke: his mail keeps going to the wrong branch, and he is very tired of it.
+
+- **The door** stays locked until you have his ToonTask. Friends who already beat him can come in with you to help.
+- **The waiting room** is inside the hollow trunk. It has one chair, one old magazine and a sign that says “Your call is important to us.”
+- **The lift** is a giant bucket on a rope, pulled up through the leaves.
+- **The corner office** is where you fight, on a wide wooden deck in the treetop. Only you and your group are in there.
+
+The fight has three parts, with no break between them.
+
+1. **Middle management.** Beat his Bossbot assistants first. This tests plain fighting.
+2. **Delegate.** The Branch Manager joins in. Every other round he sticks a yellow note on one of his helpers. While that helper stands, it takes half of any damage meant for him. Beating or luring that helper gets rid of the note. With nobody left to delegate to, he has to do his own work, and he takes a quarter more damage. This tests picking the right target.
+3. **Timber!** At half health he walks out on a limb and calls one more assistant. Every third round he saws at a tree, always one round ahead. If the group does enough damage in that round, he drops the saw and is too embarrassed to attack. If not, the tree lands on every Toon. This tests saving a big gag for the right moment.
+
+|  | Alone | With friends |
 | --- | --- | --- |
-| 1: Something in the woods | 3 | Meet a local who has noticed the missing acorns |
-| 2: The helpers | 11 | Flippy’s 5 errands, Banker Bob’s jar, a gag pouch, and a 4-step case |
-| 3: The mini-boss | 4 | Take back Cog buildings, two story steps, then the mini-boss |
+| Bossbot assistants | 3, one at a time | 1 more for each friend |
+| Helpers beside him | 1 | 1 more for each friend, up to 3 |
+| Damage that stops the tree | Set for one Toon | Goes up for each friend |
+| His health and attacks | Lower | Grow with the group |
 
-**Mini-boss idea:** the Branch Manager, a level 11 Bossbot who runs his office from a treehouse. Like the others, he needs his own building.
+A Toon alone never needs Lure, because beating the helper works too. If you go sad, you keep the ToonTask and can try again as often as you like. The fight starts over from the assistants.
 
-## Prizes
-
-| Prize | Start | End |
+| Moment | What happens | Line |
 | --- | --- | --- |
-| Laff | 86 | 91 |
-| Jellybean jar | 800 | 900 |
-| Gag pouch | 80 | 100 |
-| Teleport access | The Brrrgh | Acorn Acres |
+| Entrance | His chair turns around slowly. It takes much too long | “Do you have an appointment? No? Then this meeting never happened.” |
+| Delegate | He sticks on a note without looking | “I’ll let you handle this one. I believe in you.” |
+| Nobody left | He looks at his own hands | “You want ME to do it? Myself? With these?” |
+| Timber! | He takes out a golden saw | “We’re making some cuts!” |
+| He drops the saw | It falls a very long way down | “That was... a trial cut.” |
+| Defeat | He saws straight through the limb he is standing on, and it takes him a moment to notice | “I think I’ve... been let go.” |
 
-Fisherman Hickory is already in Acorn Acres. He would give the optional side task for a bucket that holds 110 fish.
+**After the fight:** real acorns rain down, and a small green sprout grows out of his empty chair.
 
-## How hard it gets
-
-It sits between The Brrrgh and Funny Farm. These numbers are suggestions.
-
-- **Street Cogs:** levels 7 to 9 on the first streets, and 7 to 10 on the hardest one.
-- **Protobots:** 40%, with tasks of up to 10.
-- **Cogs in one task:** never more than 19.
-- **Without getting hit:** 5 in a row, against tougher Cogs than in The Brrrgh.
-
-## What it needs before the tasks can be written
-
-- A Toon HQ.
-- Its three streets, and which departments are common on each.
-- Shops with named shopkeepers. Around 20 would be enough for the errands and deliveries.
-- A building for the mini-boss that Cogs can’t take over.
-- A way in from The Brrrgh. Today the tunnels go to Donald’s Dock and the MiniGolf. The first street is suggested to lead on to Haywire Highway in Funny Farm.
-- Teleport access that a ToonTask can give.
-
-## What opens Funny Farm
+### What opens Funny Farm
 
 - 91 Laff
 - Teleport access to Acorn Acres
-- The mini-boss beaten once
+
+Funny Farm has no tunnel from here either, so the Branch Manager’s task ends with one free ride. Anybody can also walk, from Donald’s Dreamland through Sleep Street and Barnyard Boulevard.
+
+## Prizes
+
+| Prize | Start | End | Spread over |
+| --- | --- | --- | --- |
+| Laff | 86 | 91 | 5 tasks |
+| Jellybean jar | 800 | 900 | 1 task |
+| Gag pouch | 80 | 100 | 1 task |
+| Teleport access | The Brrrgh | Acorn Acres | 1 task |
+| Jellybeans only |  |  | 10 tasks |
+
+The Bossbot HQ taskline adds 3 more Laff.
+
+## How hard it gets
+
+It sits between The Brrrgh and Funny Farm. No task asks for more than 19 Cogs.
+
+### Which Cogs are where
+
+The percentages are the ones Don set in the game on December 29. The new levels are a suggestion.
+
+| Street | Common | Hard to find | Levels today | New levels |
+| --- | --- | --- | --- | --- |
+| Hickory Hollow | Lawbots 40%, Cashbots 40% | Sellbots 10%, Bossbots 5%, Protobots 5% | 3 to 6 | 7 to 9 |
+| S’more Street | Sellbots 50%, Lawbots 20%, Cashbots 20% | Bossbots 5%, Protobots 5% | 3 to 6 | 7 to 9 |
+| Pancake Pass | Bossbots 80% | The other four, 5% each | 3 to 6 | 7 to 10 |
+
+Only 1 Cog in 20 is a Protobot on any of these streets. So every Protobot task here uses Protobots who appear for you, a Protobot building, or Protobots anywhere in Toontown. No task sends you looking for one on the street.
+
+### What is new here
+
+- **Without getting hit** stays at 5 in a row, but every Cog has to be level 8 or higher.
+- **Three streets, three departments.** Each step of Penny’s case fits the Cogs on its street.
+- **Protobots** take a rest here, right before Funny Farm is full of them.
+
+## What has to be built
+
+This is on top of what the earlier playgrounds need.
+
+- **The Branch Manager fight:** the treehouse on Pancake Pass, the two rooms and the bucket lift, his own look, his two moves, his music and his scenes, and a play-through alone and with friends to set the numbers.
+- **Teleport access:** today it comes from visiting Acorn Acres once. It has to come from the ToonTask for Toons on the new taskline. Toons who already have it keep it.
+- **The free rides:** from The Brrrgh, to Birdie’s bunker, and to Funny Farm. They can use the same button as a failed delivery.
+- **Street changes:** the new Cog levels.
+- **Things to find:** ticking acorns, loose wires, “SOLD” signs, syrup jugs and stamped stumps.
+- **Flippy’s visit:** a spot in the Toon HQ here.
+- **New writing:** 115 tasks need their own lines and jokes.
+
+## Still open
+
+- **The Branch Manager:** his look, his treehouse and his fight. Kai and Don should check them.
+- **Story:** the ticking acorns and the wires are suggestions. Don should check them.
+- **Cog levels:** 7 to 9 and 7 to 10 are a big jump from today’s 3 to 6. They also change these streets for Toons who aren’t on the taskline.
+
+# All Acorn Acres tasks
+
+113 possible tasks for the 16 steps that are random. A Toon plays one for each step, and every one can be finished alone or with friends. The other 2 steps are the same for everyone: meeting Penny Pockets and the Branch Manager. The Golf Course tasks are in the Cog HQ tasks tab.
+
+## Part 1: Something in the woods
+
+### Woods watch (6 versions)
+
+- Defeat 11 Cogs on a random street
+- Defeat 4 Cogs on each of the three streets
+- Defeat 8 level 8 or higher Cogs
+- Win 6 battles in Acorn Acres
+- Defeat 12 Cogs in Acorn Acres within 40 minutes
+- Defeat 5 Lawbots on Hickory Hollow and 5 Bossbots on Pancake Pass
+
+### Quiet acorns (6 versions)
+
+- Find 7 ticking acorns around the Great Oak
+- Track down the Nut Case, a named level 9 Lawbot who appears for you
+- Get 6 ticking acorns back from Cogs on Hickory Hollow
+- Find 5 ticking acorns on S’more Street, each guarded by a Cog
+- Listen in on 4 Cogs on Hickory Hollow, then defeat 4 there
+- Get an acorn from Oakley Dokeley, then take it to Shelly Walnut and beat the Cogs who jump you at her door
+
+## Flippy’s errands
+
+### 1. Happy campers (10 versions)
+
+- Take a hot cocoa from Coco Swirl to Snoozy Wheeler before it cools
+- Take fragile lanterns from Dr. Chinwick to Wick Brightly without getting into a battle
+- Take a stack of pancakes from Griddle Gus to three shopkeepers
+- Take a singing telegram from Melody Ladle to Waltz Nutley, if you can remember how it goes
+- Take a jar of syrup from Maple Stickley to Mrs. Starch in Donald’s Dock
+- Gather 8 runaway marshmallows around the playground for Puff Toasty
+- Fish Paddy Paddler’s paddle out of the pond
+- Catch 11 fish
+- Pick the right punchline for 6 different shopkeepers
+- Walk a lost Toon from S’more Street back to the playground
+
+### 2. Leave no trace (10 versions)
+
+- Defeat 12 Cogs for Gus Guywire on S’more Street
+- Defeat 12 Cogs for Woody Grain on Hickory Hollow
+- Defeat 11 Bossbots for Griddle Gus on Pancake Pass
+- Defeat 9 Sellbots for Trinket Trudy on S’more Street
+- Defeat 9 Lawbots for Manny Limbs on Hickory Hollow
+- Defeat 12 Cogs on a random street
+- Defeat 7 level 9 or higher Cogs for Grizz Gridley
+- Defeat 6 Cogs on each of two streets
+- Defeat 11 Lawbots and Cashbots in any mix
+- Defeat 10 Cogs for Mappy Maddox on Driftwood Drive
+
+### 3. Finders keepers (10 versions)
+
+- Get 7 tent pegs back from Cogs for Vanessa Rollaway
+- Get 6 bird whistles back from Lawbots for Hootie McHoot
+- Get 6 spatulas back from Bossbots on Pancake Pass for Homer Flapjack
+- Find 7 syrup jugs on Pancake Pass, each guarded by a Cog
+- Get a key from a Sellbot, then find the Cashbot with the locked picnic basket
+- Collect a leaf rubbing from each of the five departments, anywhere in Toontown
+- Get a wagon wheel back from a level 9 or higher Cog, then take it to Dusty Miles
+- Fish a canoe paddle out of the pond for Oarla Strokes, then defeat 8 Cogs
+- Get 6 ghost stories back from Cogs on S’more Street for Shivers McFright
+- Take back a Cog building of any size to find Chuckles Oakhurst’s joke book
+
+### 4. Out on a limb (10 versions)
+
+- Win 10 battles in a row without going sad
+- Defeat 5 level 8 or higher Cogs in a row without getting hit
+- Win 6 battles in 3 turns or fewer each
+- Do 1,500 damage to Cogs
+- Land 22 gags in a row without missing
+- Win 5 battles, using four different gag tracks in each
+- Finish off 3 Cogs with each of two different gag tracks
+- Win 5 battles against two or more Cogs, losing 20 Laff or less in each
+- Defeat a level 7 Cog, then a level 8 and a level 9
+- Win 3 battles against four Cogs, or 5 against two or more
+
+### 5. Save the trees (10 versions)
+
+- Defeat 19 Cogs in Acorn Acres
+- Defeat 15 level 8 or higher Cogs
+- Defeat 6 Cogs on each of the three streets
+- Defeat 15 Cogs, 3 from each of the five departments, anywhere in Toontown
+- Take back 2 Cog buildings with four or more stories
+- Clear a Bossbot building with four or more stories within 25 minutes
+- Hold the Acorn Acres Toon HQ against 9 waves of Cogs
+- Track down 3 named level 9 Cogs, one on each street
+- Defeat 3 Cogs on one street in each of five playgrounds you know
+- Defeat 8 Protobots who appear for you around the Great Oak
+
+## Banker Bob
+
+### A nest egg (6 versions)
+
+- Defeat 9 Cashbots on Hickory Hollow
+- Hold Egg-stra Special against 7 waves of Cogs
+- Get 7 golden eggs back from Cogs on Pancake Pass
+- Track down the Squirrel Fund, a named level 9 Cashbot who appears for you
+- Take back a Cashbot building with four or more stories, anywhere in Toontown
+- Get a key from a Lawbot, then find the Cashbot with Penny Lesse’s piggy bank
+
+## Rucky Sacks
+
+### Pack it in (6 versions)
+
+Each one ends with Rucky Sacks of Pack It In on S’more Street sewing a bigger gag pouch.
+
+- Defeat 12 Cogs on his street
+- Defeat 9 level 9 or higher Cogs
+- Track down the Pack Rat, a named level 9 Sellbot
+- Get 7 buckles back from Sellbots on S’more Street
+- Deliver trail mix to four shopkeepers, and beat the Cogs who jump you at the last door
+- Find 6 lost backpacks on Hickory Hollow, each guarded by a Cog
+
+## Penny Pockets’s case
+
+### 1. In a nutshell (6 versions)
+
+- Get 7 hollow acorns back from Cogs on a random street
+- Take a hollow acorn to Professor Stumpwell on Hickory Hollow, and beat the Cogs who jump you at the door
+- Ask six shopkeepers when their acorns started ticking
+- Track down the Shell Game, a named level 9 Cashbot
+- Get the parts of a password from five shopkeepers on Hickory Hollow
+- Take a hollow acorn to Nat in Donald’s Dreamland, then defeat 6 Cogs on Pajama Place
+
+### 2. Root of the problem (6 versions)
+
+- Find 6 loose wires on Hickory Hollow, each guarded by a Cog
+- Follow a Protobot who appears for you to where the wires go down, then defeat it
+- Track down Tangled Up, a named level 9 Protobot who appears for you, and 5 of its friends
+- Hold Squirrel It Away against 7 waves of Cogs
+- Get 6 spools of wire from Protobots who appear for you
+- Take rubber boots to Dr. Molar Roots, beat the Protobots who jump you at the door, then defeat 7 Cogs on Hickory Hollow
+
+### 3. Sold (6 versions)
+
+- Pull up 6 “SOLD” signs on S’more Street, each guarded by a Cog
+- Defeat 10 Sellbots on S’more Street
+- Get 6 land deeds back from Sellbots
+- Track down the Lot Shark, a named level 9 Sellbot
+- Listen in on 5 Cogs on S’more Street without being caught
+- Take back a Sellbot building, and find out who has been buying
+
+### 4. The paper trail (6 versions)
+
+- Get the golf plans back from a level 9 or higher Bossbot
+- Listen in on 4 Cogs in the Bossbot HQ yard, then defeat 4 there
+- Get 6 pieces of the golf plans from Bossbots on Pancake Pass
+- Follow a Bossbot along Pancake Pass until it mails a letter, then defeat it
+- Track down the Lumberjerk, a named level 10 Bossbot who appears for you
+- Take the letters to Paige Turner-Leaf at The Daily Rustle, beat the Cogs who jump you at the door, then defeat 7 Bossbots
+
+## Part 3: The Branch Manager
+
+### Clear the woods (5 versions)
+
+- Take back 2 Cog buildings with four or more stories
+- Take back 4 Cog buildings of any size
+- Take back a Bossbot building with three or more stories, and any other
+- Rescue 3 shopkeepers from Cog buildings in Acorn Acres
+- Take back a Bossbot building and a Lawbot building
+
+### The tallest tree (5 versions)
+
+- Find 5 stamped tree stumps on Pancake Pass, each guarded by a Cog
+- Ask six shopkeepers who has been looking down on them
+- Take a stamp to Penny Postcard on Driftwood Drive, and beat the Cogs who jump you at the door
+- Defeat 12 Bossbots on Pancake Pass, and look for the stamp
+- Listen in on 5 Cogs on Pancake Pass, then defeat 5 there
+
+### By appointment only (5 versions)
+
+- Get 5 pages of his calendar back from Bossbots on Pancake Pass
+- Track down the Secretary Bird, a named level 10 Bossbot who appears for you
+- Get a visitor’s badge from a level 9 or higher Bossbot
+- Take Manny Limbs his mail, then carry the Branch Manager’s letter back without getting into a battle
+- Hold Waffling On against 8 waves of Bossbots
+
+### The Branch Manager mini-boss fight (the same for everyone)
+
+- Beat the Branch Manager in his treehouse on Pancake Pass
 
 # Funny Farm taskline plan
 
-16 ToonTasks finish the main taskline, and the Scarecog is its last fight. Starting this playground also opens the Protobot HQ taskline, once Bossbot HQ’s is finished. That one ends with the C.R.D., and it is in the Cog HQs tab.
+16 ToonTasks finish the main taskline, and the Mastermind is its last fight. Starting this playground also opens the Protobot HQ taskline, once Bossbot HQ’s is finished. That one ends with the C.R.D., and it is in the Cog HQs tab.
 
 My rough guess is about 2 and a half hours alone. It needs a play-through.
 
@@ -2781,7 +3103,7 @@ The original game has no Funny Farm, so everything here is new. All the rules fr
 
 Something is wrong with the crops. Carrots come up with plugs on the end, and the corn hums. The seventh piece of the blueprint showed wires running under a farm, and this is the farm.
 
-Watson Watts, the electrician at Totally Wired on Haywire Highway, starts digging. The wires carry every stolen punchline in Toontown to one place. Somebody is guarding them, and he has been standing in plain sight the whole time: the scarecrow.
+Watson Watts, the electrician at Totally Wired on Haywire Highway, starts digging. The wires carry every stolen punchline in Toontown to one place. Somebody planned every one of those thefts, and he has been watching the whole time from the middle of a field: the scarecrow. It is only a puppet full of straw and cameras. The Cog looking through its eyes is the Mastermind.
 
 ### Protobot lore
 
@@ -2789,14 +3111,16 @@ This playground answers one question: where the stolen punchlines go.
 
 1. **Strange crops.** The plugs and wires are made from Protobot parts.
 2. **Follow the wires.** Every wire runs toward the end of Pitchfork Place, to Protobot HQ.
-3. **The Scarecog.** He is guarding the eighth and last piece of the blueprint. It shows the machine that is learning every joke in Toontown, and the way in to the C.R.D.
+3. **The Mastermind.** He worked out which jokes to steal, and how. He keeps the eighth and last piece of the blueprint. It shows the machine that is learning every joke in Toontown, and the way in to the C.R.D.
+
+He planned it, but it wasn’t his idea. He works for the Director, like all the others.
 
 ### How Protobot HQ ties in
 
 - **What you notice:** the wires under the farm all run to Protobot HQ, at the end of Pitchfork Place. Strange gadgets with scorch marks also keep landing in the fields.
 - **Who points the way:** the gadgets are Tess Tube’s inventions. Watson Watts fixes one, and it turns out to be a radio with her on the other end.
-- **Time spent there:** none needed. The wires lead up to the gate, and the Scarecog’s barn stands on this side of it.
-- **If you skip the HQ:** the Scarecog is beaten, the wires are cut and all eight blueprint pieces are found, so the farm is safe. The main story ends there, with the C.R.D. still inside for whoever wants to finish it.
+- **Time spent there:** none needed. The wires lead up to the gate, and the Mastermind’s barn stands on this side of it.
+- **If you skip the HQ:** the Mastermind is beaten, the wires are cut and all eight blueprint pieces are found, so the farm is safe. The main story ends there, with the C.R.D. still inside for whoever wants to finish it.
 
 ## Part 1: Strange crops
 
@@ -2831,7 +3155,7 @@ Six errands, done in order. Flippy visits the Toon HQ here too. For each errand,
 
 ### Watson Watts’s case
 
-Three steps that lead to the Scarecog. Each one pays jellybeans.
+Three steps that lead to the Mastermind. Each one pays jellybeans.
 
 1. **Follow the wires.** Find 6 loose wires on Haywire Highway, or follow a Protobot back to where it plugs itself in.
 2. **Power cut.** Get 6 fuses back from Protobots, or hold Totally Wired against 8 waves.
@@ -2841,37 +3165,53 @@ Three steps that lead to the Scarecog. Each one pays jellybeans.
 
 Two side tasks for the 120 fish bucket and the Gold Rod, the biggest and best there are. They aren’t part of the main count.
 
-## Part 3: The Scarecog
+## Part 3: The Mastermind
 
 It opens when Flippy, Banker Bob, Haywood Parcel and Watson Watts are done.
 
 1. **Pull the plug.** Take back 2 Cog buildings with four or more stories, or 4 of any size. Prize: jellybeans.
-2. **The Scarecog.** Beat him in a mini-boss fight in his own barn. He drops the last piece of the blueprint. Prize: teleport access to Funny Farm.
+2. **The Mastermind.** Beat him in a mini-boss fight in his own barn. He drops the last piece of the blueprint. Prize: teleport access to Funny Farm.
 
-### The Scarecog mini-boss fight
+### The Mastermind mini-boss fight
 
-This is a suggestion for Kai to check. He is a level 12 Protobot stuffed into an old scarecrow’s clothes, with straw poking out of his joints and a crow on his shoulder that is also a robot.
+Kai has decided that the Mastermind is the last mini-boss, in place of the Scarecog this plan had before. The barn, the fight and the lines are suggestions for Kai and Don to check.
 
-**His building: a crooked old barn on Pitchfork Place.** Every shop in Funny Farm has a shopkeeper, so there is no empty one to use. The barn would be new, out in a field of humming corn. The exact spot still has to be picked in the game.
+He is a level 12 Protobot with an enormous brain, and he already has his own model. Today he is the boss of the Test Chamber. He moves out of there for good, and a Lab Warden takes his place.
+
+**His building: the Think Tank Barn on Pitchfork Place.** Every shop in Funny Farm has a shopkeeper, so there is no empty one to use. The barn would be new, out in a field of humming corn, with the scarecrow in front. It looks like a Cog building from close by: steel plates, thick wires and glowing glass, with a small storm cloud that never leaves the roof. Every so often the scarecrow turns its head to look at you. The exact spot still has to be picked in the game. Cogs can’t take it over, so it is always there.
 
 - **The door** stays locked until you have his ToonTask. Friends who already beat him can come in with you to help.
-- **The hayloft** is where your group gets ready.
-- **The barn floor** is where you fight, with every wire on the farm plugged into one giant socket. Only you and your group are in there.
+- **The hayloft** is where your group gets ready, between walls of screens that show what the scarecrow sees.
+- **The lift** is an old hay elevator, and it goes down. The real lab is under the farm.
+- **The root cellar** is where you fight, with every wire on the farm plugged into one giant socket, and glass tubes along the walls. Only you and your group are in there.
 
 The fight has three parts, with no break between them.
 
 1. **Farmhands.** Beat his Protobot farmhands first. This tests plain fighting.
-2. **Scare tactics.** The Scarecog joins in. Every other round he shouts “Boo!” at the gag track one Toon used last, and that Toon can’t use it in the next round. This tests knowing more than one gag track well.
-3. **Harvest time.** At half health he plants Cog seeds. A seed grows into a new Protobot after two rounds, unless any gag hits it first. This tests choosing between hitting the boss and stopping the seeds.
+2. **I knew you’d say that.** The Mastermind joins in, and he takes turns between two moves.
+   - **Mind Reader.** He points at one Toon and says out loud which gag track they will use next. It is always the one they have used most. If he is right, that gag does half damage to him. If the Toon picks any other track, he is so surprised that it does a quarter more. A Cog who sees the joke coming can’t be beaten by it.
+   - **v2.0 Upgrade.** This is the move he already has. He draws up plans for one helper, and it becomes a v2.0 two rounds later. Beating or luring that helper stops it.
+3. **Harvest time.** At half health he stops upgrading and fills the glass tubes instead. A Protobot grows in each one and steps out after two rounds, unless any gag hits the tube first. This tests choosing between hitting the boss and stopping the tubes.
 
 |  | Alone | With friends |
 | --- | --- | --- |
 | Protobot farmhands | 3, one at a time | 1 more for each friend |
-| Gag tracks scared off at once | 1 Toon | 1 Toon, or 2 with four Toons |
-| Cog seeds each time | 1 | 1 more for each friend, up to 3 |
+| Helpers beside him | 1 | 1 more for each friend, up to 3 |
+| Minds read at once | 1 Toon | 1 Toon, or 2 with four Toons |
+| Tubes growing each time | 1 | 1 more for each friend, up to 3 |
 | His health and attacks | Lower | Grow with the group |
 
 A Toon alone always has another gag track to switch to. If you go sad, you keep the ToonTask and can try again as often as you like. The fight starts over from the farmhands.
+
+| Moment | What happens | Line |
+| --- | --- | --- |
+| Entrance | The scarecrow is lying on the floor with its back open. He steps out from behind it | “You’re four seconds late. I planned for five.” |
+| Mind Reader, and he is right | He doesn’t even look up | “A pie. How original.” |
+| Mind Reader, and he is wrong | All his lights blink at once | “That is NOT what it says here!” |
+| Harvest time | He pulls a big lever | “If you want something thought of properly, grow it yourself!” |
+| Defeat | He explains how the fight will end, and gets it wrong. His brain overheats, all the corn pops at once, and the popcorn carries him up through the roof | “I know exactly how this ends. You trip, I laugh, and... why does it smell like butter?” |
+
+**After the fight:** the whole farm is knee deep in popcorn, and every Toon gets a bucket.
 
 ### What comes after
 
@@ -2879,14 +3219,14 @@ The main taskline is finished here, and it gets its own ending below. The story�
 
 ### The main story’s ending
 
-Kai has decided on the Grand Chairman’s signature. The rest of the scene is a suggestion for Don to check. It is the last part of the Scarecog task, so the task count and the prize stay the same.
+Kai has decided on the Grand Chairman’s signature. The rest of the scene is a suggestion for Don to check. It is the last part of the Mastermind task, so the task count and the prize stay the same.
 
-1. Flippy calls you to Toon Hall for a party, with the shopkeepers you helped along the way.
+1. Flippy calls you to Toon Hall for a party, with the shopkeepers you helped along the way. The three who cheered from the boxes at the Critic’s theater bring their own applause.
 2. Everyone puts the eight pieces together, and the blueprint is finally whole.
 3. Flippy tells the town that no more jokes can be stolen, because the wires are cut.
 4. **The signature:** Flippy turns the blueprint over. Every piece had a squiggle on the back, and together they spell a name: “Approved by The Grand Chairman.”
 5. Everybody goes quiet. Flippy says: “The Grand Chairman? I’ve never heard of a Grand Chairman. Save some of the cake, everyone. I don’t think we’re finished.”
-6. Lord Lowden Clear shouts an invitation: “GOOD PARTY! One Cog at a time! There is still a Director out there, if you feel like it!” The C.R.D. can’t be beaten before this, so the invitation always fits.
+6. Lord Lowden Clear shouts an invitation: “GOOD PARTY! GOOD POPCORN! One Cog at a time! There is still a Director out there, if you feel like it!” The C.R.D. can’t be beaten before this, so the invitation always fits.
 
 ### Leaving the story open
 
@@ -2915,13 +3255,13 @@ This is the last playground, so it asks for the most, up to 20 Cogs in one task.
 
 ### Which Cogs are where
 
-These use the agreed 50% Protobots. The other half is split evenly between the four original departments. The new levels are a suggestion.
+These use the percentages Don set in the game on December 29. The new levels are a suggestion.
 
 | Street | Common | Less common | Levels today | New levels |
 | --- | --- | --- | --- | --- |
-| Barnyard Boulevard | Protobots | The other four | 6 to 9 | 7 to 10 |
-| Haywire Highway | Protobots | The other four | 6 to 9 | 7 to 10 |
-| Pitchfork Place | Protobots | The other four | 6 to 9 | 8 to 11 |
+| Barnyard Boulevard | All five, 20% each | None | 6 to 9 | 7 to 10 |
+| Haywire Highway | Protobots 40% | The other four, 15% each | 6 to 9 | 7 to 10 |
+| Pitchfork Place | Protobots 80% | The other four, 5% each | 6 to 9 | 8 to 11 |
 
 Tasks for one original department can always be done anywhere in Toontown, so nobody is stuck waiting for one on these streets.
 
@@ -2935,8 +3275,10 @@ Tasks for one original department can always be done anywhere in Toontown, so no
 
 This is on top of what the earlier playgrounds need.
 
-- **The Scarecog fight:** the barn and its field, the two rooms inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
-- **Street changes:** the new Cog levels, and 50% Protobots.
+- **The Mastermind fight:** the barn, its field and the scarecrow, the two rooms inside, the hay elevator, his new Mind Reader and tube moves, his music and his scenes, and a play-through alone and with friends to set the numbers. His model and his v2.0 Upgrade are already in the game.
+- **The Test Chamber:** a Lab Warden as its boss, and the Mastermind’s page in the Cog Gallery moved to Pitchfork Place.
+- **Teleport access:** today it comes from visiting Funny Farm once. It has to come from the ToonTask for Toons on the new taskline. Toons who already have it keep it.
+- **Street changes:** the new Cog levels.
 - **Digging and wires:** plugged-in carrots and loose wires to find.
 - **Flippy’s visit:** a spot in the Toon HQ here.
 - **The ending:** the party scene in Toon Hall, and the finished blueprint with the signature on the back.
@@ -2944,7 +3286,7 @@ This is on top of what the earlier playgrounds need.
 
 ## Still open
 
-- **The Scarecog:** his look, his barn and his fight.
+- **The Mastermind:** his barn, his fight and his lines. He is agreed by Kai.
 - **Story:** the wires are a suggestion. Don should check it.
 - **The ending:** the party around the signature is a suggestion too, and so is the laughing Protobot.
 - **The Grand Chairman questline:** who he is and where it happens.
@@ -2952,7 +3294,7 @@ This is on top of what the earlier playgrounds need.
 
 # All Funny Farm tasks
 
-107 possible tasks for the 14 steps that are random. A Toon plays one for each step, and every one can be finished alone or with friends. The other 2 steps are the same for everyone: meeting Watson Watts and the Scarecog. The Golf Course tasks are in the Cog HQ tasks tab.
+107 possible tasks for the 14 steps that are random. A Toon plays one for each step, and every one can be finished alone or with friends. The other 2 steps are the same for everyone: meeting Watson Watts and the Mastermind. The Golf Course tasks are in the Cog HQ tasks tab.
 
 ## Part 1: Strange crops
 
@@ -2998,7 +3340,7 @@ This is on top of what the earlier playgrounds need.
 - Defeat 13 Cogs on a random street
 - Defeat 10 Bossbots, anywhere in Toontown
 - Defeat 8 level 9 or higher Cogs for Earl Cobb
-- Defeat 9 Protobots on a random street
+- Defeat 9 Protobots on Haywire Highway or Pitchfork Place, picked at random
 - Defeat 7 Cogs on each of two streets
 - Defeat 11 Cogs for Vidalia VaVoom on Walrus Way in The Brrrgh
 
@@ -3031,7 +3373,7 @@ This is on top of what the earlier playgrounds need.
 ### 5. Weeds with wires (10 versions)
 
 - Defeat 12 Protobots in Funny Farm
-- Defeat 11 Protobots on a random street
+- Defeat 11 Protobots on Haywire Highway or Pitchfork Place, picked at random
 - Hold the Hit the Hay Inn against 8 waves of Protobots
 - Track down Live Wire, a named level 10 Protobot who appears for you, and 8 of its friends
 - Get 8 plugs back from Protobots who appear for you
@@ -3094,7 +3436,7 @@ Each one ends with Haywood Parcel of Hay, You’ve Got Mail on Barnyard Boulevar
 - Get 6 fuses back from Protobots
 - Hold Totally Wired against 8 waves of Protobots
 - Switch off 5 power boxes on Haywire Highway, each guarded by a Protobot
-- Defeat 4 Protobots on each of two streets
+- Defeat 4 Protobots on Haywire Highway and 4 on Pitchfork Place
 - Take back a Protobot building and pull out its main plug
 - Take rubber gloves to Sparky Plugg, beat the Protobots who jump you at the door, then defeat 6 more
 
@@ -3107,7 +3449,7 @@ Each one ends with Haywood Parcel of Hay, You’ve Got Mail on Barnyard Boulevar
 - Get the parts of a password from five shopkeepers on Pitchfork Place
 - Follow a Cog along Pitchfork Place until it salutes the scarecrow
 
-## Part 3: The Scarecog
+## Part 3: The Mastermind
 
 ### Pull the plug (5 versions)
 
@@ -3211,6 +3553,8 @@ The machine has heard it. It still can’t tell it, because a joke only works wh
 
 This fits what the C.R.D. already says in his fight: “Cogs don’t have a sense of humor. You’re TOONS!”
 
+The joke is always the same one: “Why did the Cog cross the road? To get to the paperwork on the other side!”
+
 #### Keeping the last joke in mind
 
 It comes up in the second task and then not until the finale, many hours later. So a Toon HQ officer tries to tell it twice more, and forgets the ending each time: once at the start of Minnie’s Melodyland and once at the start of The Brrrgh. These are only extra lines, not tasks, so the task counts don’t change.
@@ -3224,6 +3568,8 @@ It comes up in the second task and then not until the finale, many hours later. 
 | The Brrrgh | Toons are frozen for telling patented punchlines | What the Director’s contracts really say |
 | Acorn Acres | Bossbots cut down the woods and hide wires in acorns | Who told them to |
 | Funny Farm | Every wire runs to Protobot HQ | What is at the other end |
+
+Minnie’s Melodyland has no HQ, but the Critic is a Lawbot, so his trail is picked up again at Lawbot HQ.
 
 **Three rules for every link**
 
@@ -3369,6 +3715,7 @@ The Lawbots have made every stolen punchline illegal to tell. Their contracts sa
 - **Justin’s letters.** The Chattering Chronicle prints them, and Blake Ice tells you where they come from. Justin: “He printed all of them? Even the one about the ice?”
 - **The courthouse stamp.** It is on every freeze order. You find the stamp itself in the A Office, still wet.
 - **The patents.** The main story shows that they belong to “the Director”. The D Office contracts show why he wants them. By now a Toon has met the Director at Cashbot HQ, so the two clues join up.
+- **The Critic.** The B Office evidence is graded in red pen, just like the labels in the Metronome’s tape library. He worked for the courthouse, and only the jokes he picked were worth a patent. Justin: “Two stars. Two stars. One star. I know that pen! He used to practice his bow in our elevator.”
 - **The Abominable Lawbot.** He signs the orders, but the courthouse writes the rules. That is why there is still work to do here after he is beaten.
 
 ### Sample lines
@@ -3406,7 +3753,7 @@ The Bossbots act as if they run everything. Their own books say they only rent t
 | Side Six | 4 | 104 |
 | Back Eight | 5 | 106 |
 
-The door is at Chip ’n Dale’s MiniGolf, which already connects to Acorn Acres, so Bossbot HQ fits there without moving anything.
+The door is at Chip ’n Dale’s MiniGolf, reached through Chip ’n Dale’s Park. That is a different place from Acorn Acres, so one of Birdie’s scorecards works as a free ride to her bunker.
 
 ### The story: “Who’s the boss?”
 
@@ -3419,7 +3766,7 @@ The door is at Chip ’n Dale’s MiniGolf, which already connects to Acorn Acre
 - **The woods.** The Bossbots say they are clearing trees for more golf. The books show that the golf is only the excuse. The landlord wanted the woods for the listening acorns.
 - **The hollow acorns.** The crate in the Side Six shows where they are packed. The label is smudged, and only an “F” is left. If you have already finished Acorn Acres, Birdie works out the rest: “F for farm! Not F for FORE. I did wonder.”
 - **After the C.E.O.** Birdie plants an acorn where the first tree was cut down.
-- Acorn Acres is only an outline so far, so these links can still change with it.
+- **The Branch Manager.** He signed the orders, but he never decided anything himself. Birdie: “He asked who was in charge of the trees. Everybody pointed at somebody else. They did it for an hour.”
 
 ### Sample lines
 
@@ -3466,8 +3813,10 @@ This is a first outline. It is the end of the whole story for now.
 ### How it ties into the main story
 
 - **The radio.** Tess’s gadgets keep landing in the fields, and Watson Watts fixes one. If you have spoken to her on it: “It’s you! You sound much shorter on the radio.”
-- **The wires.** You follow them to the machine in the Test Chamber. If you have already beaten the Scarecog, they are cut: “It’s not getting any new jokes. It’s still thinking about the old ones, though.”
-- **The blueprint.** Tess pins copies of your pieces to her wall and leaves gaps for the ones you still need. The eighth, from the Scarecog, shows the way in to the C.R.D.
+- **The wires.** You follow them to the machine in the Test Chamber. If you have already beaten the Mastermind, they are cut: “It’s not getting any new jokes. It’s still thinking about the old ones, though.”
+- **The Mastermind.** He used to run the Test Chamber. His desk is still there, with a note on it: “Gone farming.” If you have beaten him, Tess has a bag of popcorn.
+- **The blueprint.** Tess pins copies of your pieces to her wall and leaves gaps for the ones you still need. The eighth, from the Mastermind, shows the way in to the C.R.D.
+- **The Critic’s last label.** The joke the machine is stuck on has one of his labels: “One star. I nearly smiled. Never play this again.” Tess: “He nearly got it! Out of all of them, HE nearly got it.”
 - **The loudspeaker.** The wires are cut by the time you face the C.R.D., so Tess’s gadget sends the punchlines home by radio.
 
 ### Sample lines
@@ -3479,7 +3828,7 @@ Each number goes with the step above.
 1. “This switches off the joke machine! It has only made soup so far. It’s good soup.”
 2. “He wrote ‘What is funny?’ four hundred times. He never once asked anybody.”
 3. “It does more than listen. It practices. That’s a little bit sad, isn’t it?”
-4. “‘Why did the chicken cross the road? Because of traffic.’ Oh dear. Oh no.”
+4. “‘Why did the Cog cross the road? Because of traffic.’ Oh dear. Oh no.”
 5. “It’s stuck on one joke! It has the words right there, and it doesn’t know why they work.”
 6. “Your suit is perfect. If he asks for your findings, say they’re inconclusive.”
 7. “I switched it on, and it didn’t switch anything off. It’s a LOUDSPEAKER! Listen to that!”
