@@ -117,6 +117,11 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "He hands out bills, and collects if they aren't paid. At half health he turns off the lights.", "tip": "If you get a bill, hit him to pay it off.",
 	},
 	{
+		"id": "boss_abominable", "dept": "l", "name": "The Abominable Lawbot", "place": "Sleet Street", "outfit": _OUTFITS.LAWBOT,
+		"codes": ["bw"], "levels": Vector2i(11, 11), "move": "Freeze Order!",
+		"about": "He covers Cogs in ice, and they take half damage. At half health he starts to blow blizzards.", "tip": "Two different gag tracks crack the ice.",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

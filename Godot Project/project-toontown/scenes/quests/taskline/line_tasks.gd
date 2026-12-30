@@ -16,6 +16,7 @@ extends RefCounted
 ## A version:  n (its own number), sort, and then the fields of a part, or parts and mode.
 ##             street: a zone, "any", "two" or "each", or "trio" for one in each of three playgrounds. dept_pick and cog_pick: one of these, or a list of pairs of departments.
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
+##             tally: every tall Cog building since this playground began counts already. ride: a playground this opens on the map.
 ##             then: the next part of the same task, given by whoever took this one.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
@@ -33,6 +34,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/daisy_gardens.json",
 	"res://scenes/quests/taskline/minnies_melodyland.json",
 	"res://scenes/quests/taskline/donalds_dreamland.json",
+	"res://scenes/quests/taskline/the_brrrgh.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
@@ -172,7 +174,7 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):

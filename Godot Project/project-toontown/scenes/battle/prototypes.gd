@@ -100,13 +100,20 @@ static func ice(cog: Node3D, on: bool, tall: float = 6.0) -> void:
 	var block := cog.get_node_or_null("IceBlock") as Node3D
 	if not on:
 		if block != null:
-			_shatter(cog, block, tall)
+			shatter(cog, block, tall)
 		return
 	if block != null:
 		return
-	block = Node3D.new()
+	block = shell(tall)
 	block.name = "IceBlock"
 	cog.add_child(block)
+	block.scale = Vector3(1.0, 0.05, 1.0)
+	var grow := block.create_tween()
+	grow.tween_property(block, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+static func shell(tall: float) -> Node3D:
+	var block := Node3D.new()
 	# The same shape on every player's screen.
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 41
@@ -124,12 +131,10 @@ static func ice(cog: Node3D, on: bool, tall: float = 6.0) -> void:
 		var icicle := _ice_part(block, _spike(dice, dice.randf_range(0.15, 0.26), dice.randf_range(0.6, 1.6)), 0.7)
 		icicle.position = Vector3(cos(the_round) * 1.86 * wide, top * 0.94, sin(the_round) * 1.58 * wide)
 		icicle.rotation.x = PI
-	block.scale = Vector3(1.0, 0.05, 1.0)
-	var grow := block.create_tween()
-	grow.tween_property(block, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return block
 
 
-static func _shatter(cog: Node3D, block: Node3D, tall: float) -> void:
+static func shatter(cog: Node3D, block: Node3D, tall: float) -> void:
 	block.name = "Broken"
 	block.queue_free()
 	# A room can clear out anything beside its Cogs that is not one of them.

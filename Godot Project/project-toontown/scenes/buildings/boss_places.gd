@@ -10,6 +10,7 @@ const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
 const CRITIC := "critic"
 const AUDITOR := "night_auditor"
+const LAWBOT := "abominable_lawbot"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
@@ -118,6 +119,33 @@ const PLACES: Dictionary = {
 		"music": "res://assets/buildings/boss/auditor.ogg",
 		"locked": "The door is locked. A sign says: \"Do not disturb! Counting! Signed, the Night Auditor.\"",
 		"lost": "The Night Auditor is still counting. You can try again.",
+	},
+	LAWBOT: {
+		"slug": "sleet_street", "block": 17, "zone": 3200, "shop": 3717, "hood_tier": 14, "lane": "br.finale",
+		"title": "Juneau What I Mean?", "street": "Sleet Street", "track": "l",
+		"boss": {"code": "bw", "name": "The Abominable Lawbot", "level": 11, "outfit": "abominable_lawbot", "more_hp": Vector2i(0, 100)},
+		"crew": Vector2i(6, 8),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/abominable_lobby.glb",
+			"office": "res://assets/buildings/boss/abominable_court.glb",
+		},
+		"lift": "res://assets/buildings/boss/abominable_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/abominable_lawbot.glb", "res://assets/buildings/boss/abominable_gavel.glb", "res://assets/buildings/boss/abominable_snowball.glb",
+			"res://assets/buildings/boss/abominable.ogg",
+		],
+		"front": "res://assets/buildings/boss/abominable_front.glb",
+		"win": [
+			"res://assets/buildings/boss/abominable_banner.glb", "res://assets/buildings/boss/abominable_bark.glb",
+			"res://assets/buildings/boss/abominable_gavel_top.glb", "res://assets/buildings/boss/abominable_gavel_grip.glb",
+			"res://assets/buildings/boss/abominable_block.glb", "res://assets/buildings/boss/abominable_block.glb", "res://assets/buildings/boss/abominable_block.glb",
+			"res://assets/buildings/boss/abominable_joke_0.glb", "res://assets/buildings/boss/abominable_joke_1.glb", "res://assets/buildings/boss/abominable_joke_2.glb",
+			"res://assets/buildings/boss/abominable_joke_3.glb", "res://assets/buildings/boss/abominable_joke_4.glb", "res://assets/buildings/boss/abominable_joke_5.glb",
+			"res://assets/buildings/boss/abominable_flake.glb", "res://assets/buildings/boss/abominable_flake.glb", "res://assets/buildings/boss/abominable_flake.glb", "res://assets/buildings/boss/abominable_flake.glb", "res://assets/buildings/boss/abominable_flake.glb", "res://assets/buildings/boss/abominable_flake.glb",
+		],
+		"music": "res://assets/buildings/boss/abominable.ogg",
+		"locked": "The door is frozen shut. A sign says: \"Court is in session! No giggling!\"",
+		"lost": "The Abominable Lawbot is still holding court. You can try again.",
 	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are

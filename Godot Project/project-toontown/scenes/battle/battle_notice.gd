@@ -29,6 +29,9 @@ const _TITLES := {
 	"dark": ["Lights Out!", Color(0.3, 0.38, 0.75)],
 	"paid": ["Paid in Full!", Color(0.3, 0.68, 0.34)],
 	"lights_on": ["Lights On!", Color(1.0, 0.72, 0.1)],
+	"iced": ["Iced Over!", Color(0.12, 0.52, 0.86)],
+	"blizzard": ["Blizzard!", Color(0.28, 0.36, 0.72)],
+	"cracked": ["Cracked It!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 

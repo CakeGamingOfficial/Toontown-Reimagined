@@ -9,7 +9,8 @@ extends Node3D
 ## and faster, gets it wrong, stands dead still for one last tick, and flies to pieces. The
 ## Critic hears applause for the first time in his life. He takes a bow by mistake, likes it,
 ## and takes one bow too many. The Night Auditor loses count and starts over with sheep, which
-## puts him to sleep, until his own alarm clock goes off.
+## puts him to sleep, until his own alarm clock goes off. The Abominable Lawbot bangs his gavel
+## one time too many. It breaks, lands on his head, and he freezes solid in his own cold.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -21,8 +22,10 @@ const _BALL := "res://assets/buildings/boss/groundbreaker_ball.glb"
 const _ROSE := "res://assets/buildings/boss/critic_rose.glb"
 const _NOTE := "res://assets/buildings/boss/loud_note.glb"
 const _NIGHT := "res://assets/buildings/boss/auditor_%s.glb"
+const _LAB := preload("res://scenes/battle/prototypes.gd")
+const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -54,6 +57,12 @@ const _LINES: Dictionary = {
 		[4.8, 1.9, "Three... shee... zzz..."],
 		[7.9, 1.1, "I'M AWAKE! I'M AWA--"],
 	],
+	_OUTFITS.LAWBOT: [
+		[0.1, 1.6, "You can't laugh in here! Order! ORDER!"],
+		[1.9, 1.3, "My gavel!"],
+		[3.9, 1.7, "Is it... c-c-cold in h-here?"],
+		[5.7, 1.1, "Ob-j-j-jec--"],
+	],
 }
 # The Groundbreaker's times.
 const _OPENS := 1.5
@@ -79,6 +88,12 @@ const _HOP := 1.25
 const _ASLEEP := 5.6
 const _CLOCK_FROM := 6.6
 const _CLOCK_RINGS := 7.5
+# The Abominable Lawbot's times: when the gavel breaks and when the top of it lands on his head,
+# when the ice covers him, and when it cracks.
+const _BREAKS := 1.7
+const _BONKS := 3.3
+const _FREEZES := 6.3
+const _CRACKS := 7.7
 
 var _who := ""
 var _cog: Node3D
@@ -101,6 +116,11 @@ var _flock: Array[Node3D] = []
 var _snores: Array[Node3D] = []
 var _fence: Node3D
 var _alarm: Node3D
+var _gavel: Node3D
+var _top: Node3D
+var _grip: Node3D
+var _bark: Node3D
+var _block: Node3D
 
 
 static func has(outfit: String) -> bool:
@@ -132,6 +152,15 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		for _index: int in 4:
 			_snores.append(_prop(_NIGHT % "z"))
 		get_tree().call_group("night_show", "lights_up")
+	elif outfit == _OUTFITS.LAWBOT:
+		_gavel = _prop(_ICY % "gavel")
+		_top = _prop(_ICY % "gavel_top")
+		_grip = _prop(_ICY % "gavel_grip")
+		_bark = _prop(_ICY % "bark")
+		_block = _LAB.shell(tall)
+		_block.visible = false
+		add_child(_block)
+		get_tree().call_group("snow_show", "calm")
 	elif outfit == _OUTFITS.CRITIC:
 		_life = 7.0
 		for _index: int in 16:
@@ -158,10 +187,16 @@ func play(elapsed: float, delta: float) -> Vector2:
 			_sound(_SFX + ("SZ_MM_cymbal.ogg" if _who == _OUTFITS.METRONOME else "MG_cannon_hit_dirt.ogg"))
 			if _who == _OUTFITS.AUDITOR:
 				_alarm.visible = false
+			elif _who == _OUTFITS.LAWBOT:
+				_top.visible = false
+				_grip.visible = false
+				_LAB.shatter(_cog, _block, _tall)
 			elif _who != _OUTFITS.CRITIC:
 				_scatter()
 		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
 			get_tree().call_group("theater_show", "blackout")
+		if _who == _OUTFITS.LAWBOT:
+			_toss_bark(elapsed)
 		_move_notes(delta)
 		var after := _FINALE.BOOM + elapsed - boom
 		return Vector2(after, after)
@@ -171,6 +206,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _bow(elapsed, delta)
 	if _who == _OUTFITS.AUDITOR:
 		return _count_sheep(elapsed)
+	if _who == _OUTFITS.LAWBOT:
+		return _freeze(elapsed)
 	return _tick(elapsed, delta)
 
 
@@ -438,6 +475,79 @@ func _sheep_shot() -> Array:
 	return _from(13.0 + (_time - 9.0) * 0.6, -3.2, 3.8, Vector3.UP * 4.4, 76.0, shake)
 
 
+# The Abominable Lawbot
+
+func _freeze(elapsed: float) -> Vector2:
+	var face := Basis(Vector3.UP, atan2(_toward.x, _toward.z))
+	# Three bangs, each a little harder, and the third one breaks it.
+	var fist := _spot + _side * 2.1 + _toward * 0.9 + Vector3.UP * _tall * 0.5
+	var tip := -0.5
+	for bang: float in [0.6, 1.15, _BREAKS]:
+		var since := elapsed - bang
+		if since > -0.4 and since < 0.4:
+			tip = lerpf(-0.9, 1.8, smoothstep(-0.16, 0.0, since)) if since < 0.0 else lerpf(1.8, -0.5, smoothstep(0.1, 0.4, since))
+		if since >= 0.0 and _first("bang%.1f" % bang):
+			_sound("res://assets/cog_hq/audio/LB_gavel.ogg")
+			get_tree().call_group("snow_show", "puff", _spot + _side * 2.1 + _toward * 5.0)
+	var broken := elapsed >= _BREAKS
+	_gavel.visible = not broken
+	_gavel.global_transform = Transform3D(face * Basis(Vector3.RIGHT, tip), fist)
+	_grip.visible = broken and elapsed < _FREEZES
+	_grip.global_transform = Transform3D(face * Basis(Vector3.RIGHT, 0.1 + sin(elapsed * 30.0) * 0.06), fist)
+	_top.visible = broken
+	if broken and _first("break"):
+		_sound(_HIT + "AA_sound_Opera_Singer_Cog_Glass.ogg")
+		_sound(_HIT + "AA_drop_boat_miss.ogg", -4.0)
+	var crown := _spot + Vector3.UP * (_tall + 1.0)
+	var fly := clampf((elapsed - _BREAKS) / (_BONKS - _BREAKS), 0.0, 1.0)
+	if fly < 1.0:
+		# Up it goes, end over end, and he watches it come down.
+		var from := fist + _toward * 3.6 + Vector3.DOWN * 2.6
+		_top.global_transform = Transform3D(face * Basis(Vector3.RIGHT, fly * TAU * 3.0), from.lerp(crown, fly) + Vector3.UP * sin(fly * PI) * 7.0)
+	else:
+		var after := elapsed - _BONKS
+		_top.global_transform = Transform3D(face * Basis(Vector3.BACK, 0.2 + sin(after * 9.0) * 0.3 * exp(-after * 2.0)), crown + Vector3.UP * absf(sin(after * 9.0)) * exp(-after * 4.0) * 1.4)
+		if _first("bonk"):
+			_sound(_HIT + "AA_drop_flowerpot.ogg")
+	var cold := smoothstep(3.8, 5.8, elapsed)
+	var up := smoothstep(_FREEZES, _FREEZES + 0.5, elapsed)
+	_block.visible = up > 0.01
+	_block.global_transform = Transform3D(face.scaled(Vector3(1.0, maxf(up, 0.01), 1.0)), _spot)
+	if up > 0.0 and _first("ice"):
+		_sound(_SFX + "ice_score_rise.ogg")
+	if elapsed >= _CRACKS:
+		if _first("crack"):
+			_sound(_SFX + "ice_crate_bump.ogg", 3.0)
+			for part: Node in _block.get_children():
+				((part as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("cracked", 1.0)
+		_block.rotation.z = sin(elapsed * 47.0) * 0.035 * smoothstep(_CRACKS, 9.0, elapsed)
+	_dip = -cold * 0.12
+	_lean = (sin(elapsed * 58.0) * 0.045 * cold + sin(elapsed * 5.0) * 0.03) * (1.0 - up)
+	return Vector2.ZERO
+
+
+## What was frozen inside the gavel: the bark with a piece of the blueprint on it.
+func _toss_bark(elapsed: float) -> void:
+	var since := elapsed - float(_BOOM_AT[_who])
+	var along := clampf(since / 1.1, 0.0, 1.0)
+	var to := _spot + _toward * 7.0 + _side * -2.4 + Vector3.UP * 1.7
+	_bark.visible = true
+	_bark.global_transform = Transform3D(Basis(Vector3.UP, atan2(_toward.x, _toward.z)) * Basis(Vector3.UP, along * TAU * 2.0), (_spot + Vector3.UP * _tall).lerp(to, along) + Vector3.UP * (sin(along * PI) * 6.0 + sin(elapsed * 2.4) * 0.12 * along))
+
+
+func _freeze_shot() -> Array:
+	var shake := _jolt(9.0, 0.5) + _jolt(_BREAKS, 0.3) + _jolt(_BONKS, 0.2)
+	if _time < _BREAKS + 0.35:
+		return _from(12.0 - _time * 0.5, -3.4, 3.4, Vector3.UP * _tall * 0.6 + _side, 62.0, shake)
+	if _time < _BONKS + 0.5:
+		return _from(15.0, 1.5, 3.0, Vector3.UP * _tall, 68.0, shake)
+	if _time < _FREEZES - 0.1:
+		return _from(9.4 - (_time - _BONKS) * 0.4, -1.8, 5.2, Vector3.UP * _tall * 0.78, 58.0, shake)
+	if _time < 9.0:
+		return _from(14.0 - (_time - _FREEZES) * 0.5, 2.0, 4.2, Vector3.UP * _tall * 0.6, 60.0, shake + (0.04 if _time >= _CRACKS else 0.0))
+	return _from(14.0 + (_time - 9.0) * 0.6, -3.2, 3.8, Vector3.UP * 4.0, 72.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
@@ -446,6 +556,8 @@ func shot() -> Array:
 		return _bow_shot()
 	if _who == _OUTFITS.AUDITOR:
 		return _sheep_shot()
+	if _who == _OUTFITS.LAWBOT:
+		return _freeze_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

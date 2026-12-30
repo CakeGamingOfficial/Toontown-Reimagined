@@ -9,6 +9,7 @@ const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
+const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -71,6 +72,13 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		found.append(_effect("bill", "Unpaid Bill", "%s a bill. Any gag that lands on him pays it off. After that he collects, and it does %d damage. He can't collect while he is lured.\n%s left to pay." % [whose, _NIGHT.COLLECTS, _count(pays, "turn")], _NIGHT.RED, pays, null))
 	if int(suit.get("dark", 0)) > 0:
 		found.append(_effect("dark", "Lights Out", "Nobody can see how much health the Cogs have left.\nLasts %s." % _count(int(suit["dark"]), "more turn"), _NIGHT.NIGHT, int(suit["dark"]), null))
+	if bool(suit.get("iced", false)):
+		var chips: Array = suit.get("chips", [])
+		var next := "Hit it with two different gag tracks to crack the ice." if chips.is_empty() else "%s cracked it a little. Any other gag track breaks it!" % ToonLoadout.TRACK_NAMES[int(chips[0])]
+		found.append(_effect("iced", "Freeze Order", "This Cog takes half damage. The gag that breaks the ice does all of its damage.\n%s" % next, _SNAP.ICE, 0, null))
+	if bool(suit.get("snapped", false)):
+		var left := maxi(int(suit.get("count", 1)), 1)
+		found.append(_effect("blizzard", "Cold Snap", "Every third round he blows a blizzard that hits every Toon. It is weaker with fewer Cogs beside him, and he can't blow while he is lured.\n%s" % ("This round!" if left == 1 else "In %s." % _count(left, "turn")), _SNAP.STORM, left, null))
 	if _CROWD.judging(suit):
 		found.append(_effect("score", "Tough Crowd", "Nothing hurts him while he judges your show. Every point of damage he shrugs off is still worth half a point.\nLasts until the finale.", _CROWD.GOLD, 0, null))
 	elif bool(suit.get("verdict", false)):

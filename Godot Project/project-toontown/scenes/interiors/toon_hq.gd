@@ -275,10 +275,10 @@ func _place_officers() -> void:
 
 
 ## The playgrounds Flippy visits, and the zone of the Toon HQ in each.
-const _FLIPPY_VISITS := {1000: 1507, 5000: 5502, 4000: 4504, 9000: 9505}
+const _FLIPPY_VISITS := {1000: 1507, 5000: 5502, 4000: 4504, 9000: 9505, 3000: 3508}
 
 
-## Flippy comes to Donald's Dock, Daisy Gardens, Minnie's Melodyland or Donald's Dreamland while a Toon has tasks there, so nobody has to go all the
+## Flippy comes to Donald's Dock, Daisy Gardens, Minnie's Melodyland, Donald's Dreamland or The Brrrgh while a Toon has tasks there, so nobody has to go all the
 ## way back to Toon Hall after every errand. He stands in for an officer.
 func _place_flippy() -> void:
 	var tasks := ToonTasks.for_selected()

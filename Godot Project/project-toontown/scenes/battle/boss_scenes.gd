@@ -16,6 +16,7 @@ extends RefCounted
 ##   second    the same things again for a boss who has a scene in the middle of the fight
 ##   rates_1 to rates_5, writes, winds, rules, overruled, ready   the same for the Critic. See tough_crowd.gd
 ##   bills, collects, lights_out, lights_on, last_call, in_dark   the same for the Night Auditor. See night_audit.gd
+##   ices, ices_himself, snaps, breathes, ready, blows   the same for the Abominable Lawbot. See cold_snap.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -139,6 +140,32 @@ const SCENES: Dictionary = {
 		"lights_out": ["Electricity costs money. Lights OUT!"],
 		"in_dark": ["I work best in the dark!", "Now you'll never know how we're doing!"],
 		"lights_on": ["Hey! Who paid the electric bill?"],
+	},
+	_OUTFITS.LAWBOT: {
+		"call": ["Your Honor! There are Toons in the court!", "All rise! And bring a coat!", "Your Honor! I heard a giggle!"],
+		"entrance": 12.5,
+		"lines": [
+			[2.6, 5.2, "ORDER! There will be ORDER in my court!", "speak"],
+			[5.4, 8.6, "Every joke in this town is evidence. I put them all on ice!", "finger-wag"],
+			[8.8, 12.2, "The verdict is GUILTY. You can have your trial AFTER!", "speak"],
+		],
+		"shots": [
+			[0.0, Vector3(5.0, 1.8, -14.0), Vector3(0.0, 7.0, -37.5), 58.0],
+			[2.6, Vector3(1.8, 6.0, -21.5), "boss", 46.0],
+			[5.4, Vector3(4.0, 7.0, 3.0), Vector3(25.0, 6.5, -21.0), 56.0],
+			[8.8, Vector3(1.4, 3.2, -23.5), "boss", 50.0],
+		],
+		"rumble": 2.4,
+		"attacks": [
+			"Objection!", "Overruled!", "I rest my case. On YOU!", "You're out of order!",
+			"Contempt of court!", "Tell it to the jury! They're snowmen!", "That joke was a crime!", "This is a cold case!",
+		],
+		"ices": ["This Cog is protected by law!", "I'm putting this case on ice!", "Freeze! That's an order!"],
+		"ices_himself": ["A judge is always cool!", "Nobody can crack ME!"],
+		"snaps": ["That's IT! Court is snowed in!"],
+		"breathes": ["Hhhhhhhhhhhhhh...", "Let me catch my breath..."],
+		"ready": ["Mmmph! Mmm-mmmph!", "Mmmmmph!"],
+		"blows": ["CASE CLOSED!", "HAVE AN ICE DAY!"],
 	},
 }
 const SPEAK := "speak"

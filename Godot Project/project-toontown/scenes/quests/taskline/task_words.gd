@@ -149,8 +149,8 @@ static func _riddle(made: Dictionary, parts: Array) -> void:
 	for part: Dictionary in parts:
 		hints.append(String((_JOKES.riddle(String(part["cog"])))["hint"]))
 	var both := parts.size() > 1
-	_put(made, {"headline": "WHO IS IT?", "caption": "Both Cogs in the Riddles" if both else "The Cog in the Riddle", "where": "\n".join(hints)})
-	made["speech"] = "I need to work out %s!" % ("two riddles" if both else "a riddle")
+	_put(made, {"headline": "WHO IS IT?", "caption": ("All %d Cogs in the Riddles" % hints.size() if hints.size() > 2 else "Both Cogs in the Riddles") if both else "The Cog in the Riddle", "where": "\n".join(hints)})
+	made["speech"] = "I need to work out %s!" % ("%s riddles" % _SMALL[mini(hints.size(), 6)].to_lower() if both else "a riddle")
 	var said: PackedStringArray = []
 	for part: Dictionary in parts:
 		said.append(String((_JOKES.riddle(String(part["cog"])))["riddle"]))
@@ -194,7 +194,7 @@ static func spoken(made: Dictionary) -> String:
 			words[index] = words[index].to_lower()
 		elif index == 0:
 			words[index] = words[index].left(1).to_lower() + words[index].substr(1)
-	var said := " ".join(words).replace("each Street", "each street")
+	var said := " ".join(words).replace("each Street", "each street").replace("back Stabber", "Back Stabber").replace("Four or more", "four or more").replace("using Four gag", "using four gag")
 	var where := String(made["where"])
 	if not where.contains("\n") and (where.begins_with("On ") or where.begins_with("In ")) and not made["kind"] in ["phone", "trolley"]:
 		said += " " + where.left(1).to_lower() + where.substr(1)

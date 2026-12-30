@@ -20,7 +20,11 @@ func _initialize() -> void:
 			print("PROBLEM the battle did not open")
 			bad += 1
 			continue
-		var answer := String(fights.call("walk_into_battle", district, "silly_street", 99, Vector3(1.0, 0.0, 1.0)))
+		# A Cog from the street only joins some of the time, so it gets plenty of tries.
+		var answer := "leave"
+		for _try in 300:
+			if answer == "leave":
+				answer = String(fights.call("walk_into_battle", district, "silly_street", 99, Vector3(1.0, 0.0, 1.0)))
 		var many := (rows[0]["cogs"] as Array).size()
 		print("ambush %s: the street Cog %s, %d Cogs in the battle" % [ambush, answer, many])
 		if answer != ("leave" if ambush else "joined") or many != (1 if ambush else 2):

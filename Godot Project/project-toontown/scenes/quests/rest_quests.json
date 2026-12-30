@@ -22803,6 +22803,228 @@
   }
  },
  "npcs": {
+  "3122": {
+   "name": "Lucy Luge",
+   "where": "Nothing to Luge\nWalrus Way",
+   "zone": 3608,
+   "live": true
+  },
+  "3139": {
+   "name": "Granny Icestockings",
+   "where": "Antarctic Antiques\nWalrus Way",
+   "zone": 3650,
+   "live": true
+  },
+  "3124": {
+   "name": "Lance Iceberg",
+   "where": "Ice Cycle Bikes\nWalrus Way",
+   "zone": 3613,
+   "live": true
+  },
+  "3126": {
+   "name": "Colestra Awl",
+   "where": "Fried Baked Alaskas\nWalrus Way",
+   "zone": 3615,
+   "live": true
+  },
+  "3105": {
+   "name": "Frosty Freddy",
+   "where": "Frosty Freddy's Frozen Frankfurters\nWalrus Way",
+   "zone": 3651,
+   "live": true
+  },
+  "3129": {
+   "name": "Baker Bridget",
+   "where": "The Mostly Toasty Bread Company\nWalrus Way",
+   "zone": 3623,
+   "live": true
+  },
+  "3130": {
+   "name": "Sandy",
+   "where": "Subzero Sandwich Shop\nWalrus Way",
+   "zone": 3624,
+   "live": true
+  },
+  "3107": {
+   "name": "Patty Passport",
+   "where": "Icy London, Icy France Travel Agency\nWalrus Way",
+   "zone": 3630,
+   "live": true
+  },
+  "3132": {
+   "name": "Ashy",
+   "where": "Used Firewood\nWalrus Way",
+   "zone": 3635,
+   "live": true
+  },
+  "3138": {
+   "name": "Chef Bumblesoup",
+   "where": "Hambrrrgers\nWalrus Way",
+   "zone": 3649,
+   "live": true
+  },
+  "3103": {
+   "name": "Fred",
+   "where": "Fred's Red Sled Beds\nWalrus Way",
+   "zone": 3641,
+   "live": true
+  },
+  "3133": {
+   "name": "Dr. Friezeframe",
+   "where": "Eye of the Storm Optics\nWalrus Way",
+   "zone": 3642,
+   "live": true
+  },
+  "3135": {
+   "name": "Soggy Nell",
+   "where": "Melted Ice Cubes\nWalrus Way",
+   "zone": 3644,
+   "live": true
+  },
+  "3218": {
+   "name": "Blue Lou",
+   "where": "Winter Storage\nSleet Street",
+   "zone": 3702,
+   "live": true
+  },
+  "3220": {
+   "name": "Mr. Sneeze",
+   "where": "Shiverin' Shakes Malt Shop\nSleet Street",
+   "zone": 3706,
+   "live": true
+  },
+  "3221": {
+   "name": "Nelly Snow",
+   "where": "Pluto's Place\nSleet Street",
+   "zone": 3708,
+   "live": true
+  },
+  "3231": {
+   "name": "Choppy",
+   "where": "Diced Ice at a Nice Price\nSleet Street",
+   "zone": 3736,
+   "live": true
+  },
+  "3203": {
+   "name": "Walt",
+   "where": "Go With the Floe\nSleet Street",
+   "zone": 3712,
+   "live": true
+  },
+  "3201": {
+   "name": "Aunt Arctic",
+   "where": "Aunt Arctic's Soup Shop\nSleet Street",
+   "zone": 3715,
+   "live": true
+  },
+  "3222": {
+   "name": "Mindy Windburn",
+   "where": "Road Salt and Pepper\nSleet Street",
+   "zone": 3716,
+   "live": true
+  },
+  "3224": {
+   "name": "Freida Frostbite",
+   "where": "Ice Cube on a Stick\nSleet Street",
+   "zone": 3719,
+   "live": true
+  },
+  "3202": {
+   "name": "Shakey",
+   "where": "Shakey's Snow Globes\nSleet Street",
+   "zone": 3723,
+   "live": true
+  },
+  "3225": {
+   "name": "Blake Ice",
+   "where": "The Chattering Chronicle\nSleet Street",
+   "zone": 3724,
+   "live": true
+  },
+  "3227": {
+   "name": "Solar Ray",
+   "where": "Solar Powered Blankets\nSleet Street",
+   "zone": 3726,
+   "live": true
+  },
+  "3229": {
+   "name": "Hernia Belt",
+   "where": "Portable Fireplaces\nSleet Street",
+   "zone": 3731,
+   "live": true
+  },
+  "3303": {
+   "name": "Dr. Peepers",
+   "where": "Wait and See Goggle Defogging\nPolar Place",
+   "zone": 3830,
+   "live": true
+  },
+  "3305": {
+   "name": "Mack Ramay",
+   "where": "Mittens for Kittens\nPolar Place",
+   "zone": 3812,
+   "live": true
+  },
+  "3309": {
+   "name": "Bootsy",
+   "where": "Oh My Galoshes!\nPolar Place",
+   "zone": 3826,
+   "live": true
+  },
+  "3311": {
+   "name": "Connie Ferris",
+   "where": "Pinecone Zone\nPolar Place",
+   "zone": 3829,
+   "live": true
+  },
+  "3317": {
+   "name": "Kissy Krissy",
+   "where": "Just So Mistletoe\nPolar Place",
+   "zone": 3816,
+   "live": true
+  },
+  "3320": {
+   "name": "Fizzy Lizzy",
+   "where": "Malt in Your Mouth Soda Fountain\nPolar Place",
+   "zone": 3814,
+   "live": true
+  },
+  "3322": {
+   "name": "Flue Lou",
+   "where": "Clean Sweep Chimney Service\nPolar Place",
+   "zone": 3819,
+   "live": true
+  },
+  "3329": {
+   "name": "Treading Ed",
+   "where": "Winter Wonderland Walking Club\nPolar Place",
+   "zone": 3817,
+   "live": true
+  },
+  "3323": {
+   "name": "Dallas Borealis",
+   "where": "Your Snow Angel\nPolar Place",
+   "zone": 3811,
+   "live": true
+  },
+  "3325": {
+   "name": "Groovy Garland",
+   "where": "Choral Wreaths\nPolar Place",
+   "zone": 3827,
+   "live": true
+  },
+  "3326": {
+   "name": "Blanche",
+   "where": "Snow Whitening\nPolar Place",
+   "zone": 3820,
+   "live": true
+  },
+  "3327": {
+   "name": "Chuck Roast",
+   "where": "Open Fire Chestnut Roasting\nPolar Place",
+   "zone": 3824,
+   "live": true
+  },
   "9107": {
    "name": "Snuggles",
    "where": "Snuggle Inn\nLullaby Lane",

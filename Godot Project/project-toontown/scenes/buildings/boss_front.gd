@@ -43,6 +43,18 @@ const _OFFICE_SOLID: Array = [
 	[Vector3(1.8, -2.4, 12.0), Vector3(4.6, 4.6, 24.0)],
 	[Vector3(28.2, -2.4, 12.0), Vector3(4.6, 4.6, 24.0)],
 ]
+## The four columns of the court, the snowman, the board, and the jokes on ice.
+const _COURT_SOLID: Array = [
+	[Vector3(1.6, -6.4, 8.0), Vector3(3.4, 4.6, 16.0)],
+	[Vector3(5.0, -7.2, 8.0), Vector3(2.0, 3.0, 16.0)],
+	[Vector3(11.4, -7.2, 8.0), Vector3(2.0, 3.0, 16.0)],
+	[Vector3(14.8, -6.4, 8.0), Vector3(3.4, 4.6, 16.0)],
+	[Vector3(-3.7, -10.6, 3.0), Vector3(3.4, 3.4, 6.0)],
+	[Vector3(20.6, -10.4, 2.7), Vector3(5.0, 2.4, 5.4)],
+	[Vector3(24.6, -7.6, 3.4), Vector3(4.2, 4.2, 6.8)],
+	[Vector3(-7.6, -7.9, 1.9), Vector3(3.8, 3.8, 3.8)],
+]
+const _FOG := preload("res://scenes/battle/snow_show.gd")
 
 var _thumb: Node3D
 var _ball: Node3D
@@ -73,6 +85,12 @@ func _build(id: String) -> void:
 		_shop = get_parent() as Node3D
 		_cover_shop()
 		_block(_OFFICE_SOLID)
+	if id == _PLACES.LAWBOT:
+		set_meta("no_solid", true)
+		_shop = get_parent() as Node3D
+		_cover_shop()
+		_block(_COURT_SOLID)
+		_add_fog()
 	if id == _PLACES.CRITIC:
 		# The street would merge this with the shop, and then both would go.
 		set_meta("no_solid", true)
@@ -145,6 +163,24 @@ func _build_studio() -> void:
 	_red.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_red)
 	_block(_STUDIO_SOLID)
+
+
+## Cold air comes out from under the door and rolls over the step.
+func _add_fog() -> void:
+	var fog := _FOG.flakes(26, 3.4, 0.2)
+	fog.set_meta("no_solid", true)
+	fog.one_shot = false
+	fog.lifetime = 5.0
+	fog.preprocess = 5.0
+	fog.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fog.emission_box_extents = Vector3(2.4, 0.2, 0.1)
+	fog.direction = Vector3(0.0, -1.0, 0.06)
+	fog.spread = 24.0
+	fog.initial_velocity_min = 0.8
+	fog.initial_velocity_max = 1.7
+	fog.position = Vector3(8.2, -3.4, 0.9)
+	add_child(fog)
+	fog.emitting = true
 
 
 func _block(rows: Array) -> void:

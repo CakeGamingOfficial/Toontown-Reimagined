@@ -356,6 +356,8 @@ const _TELEPORT_ZONE: Dictionary = {
 ## No ToonTask pays teleport access to Funny Farm, Goofy Speedway or Acorn Acres. Going
 ## there once is enough, and Toons who already have been there keep it.
 const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
+## How many stories a Cog building needs for Lil Oldman's tally.
+const _TALL := 4
 ## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
 ## suit that was already there counts.
 const _PROTOBOT_HQ := 14000
@@ -583,6 +585,7 @@ func assign(quest_id: int, from_npc: int = 0, pay: int = 0) -> void:
 		row["pay"] = pay
 	if info.has("parts"):
 		row["more"] = _PARTS.fresh(info)
+		_count_tally(info, row)
 	_active.append(row)
 	_mend_pay()
 	if tracked_id == 0:
@@ -1262,10 +1265,34 @@ func note_foreman(zone: int, helpers: Array = []) -> void:
 		save()
 
 
+## The tall Cog buildings this Toon took back before a task that asks for them was handed out.
+func _count_tally(info: Dictionary, row: Dictionary) -> void:
+	if not bool(info.get("tally", false)):
+		return
+	for _building in int(line.get("tall", 0)):
+		_PARTS.apply(info, row["more"], {"kind": BUILDING, "dept": "s", "floors": _TALL, "place": 2000}, {})
+	row["progress"] = _PARTS.progress(info, row["more"])
+
+
+## Kept from the first task of The Brrrgh on. Its last task counts them.
+func _keep_tally(floors: int) -> void:
+	var file := _line_file()
+	if floors < _TALL or file.is_empty():
+		return
+	for home: Dictionary in file["lanes"]:
+		for spot: Dictionary in home["steps"]:
+			for version: Dictionary in spot.get("versions", []):
+				if bool(version.get("tally", false)):
+					line["tall"] = int(line.get("tall", 0)) + 1
+					save()
+					return
+
+
 ## QuestManagerAI.toonKilledBuilding. One building, of this department and height.
 func note_building(the_track: String, floors: int, zone: int, helpers: Array = []) -> void:
 	_keep_notes()
 	var dept := the_track.to_lower()
+	_keep_tally(floors)
 	_tell([{"kind": BUILDING, "dept": dept, "floors": floors, "place": zone}])
 	var changed := false
 	for entry in _plain():
@@ -1450,7 +1477,10 @@ func makeup_choice() -> int:
 	if owned.size() >= _ALL_TRACKS:
 		return 0
 	# Tiers 12 and 13 are the training itself. A new track there is not owned yet.
-	if reward_tier < 14 and not owned.has(track_id):
+	# On the new taskline The Brrrgh has its own choice, and its own training after it.
+	if (reward_tier < 14 or _line_covers()) and not owned.has(track_id):
+		return 0
+	if _line_covers() and not _line_chose(_line_file()):
 		return 0
 	return _brrrgh_choice()
 
@@ -1810,6 +1840,10 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	# The id chosen at HQ is what a generic Central quest pays.
 	if next_id == 0 and pay > 0:
 		_collect({"reward": pay, "line": info.has("lane")})
+	# First on the list, so it does not become the last place this Toon has been.
+	var ride := int(info.get("ride", 0))
+	if ride != 0 and not visited.has(ride):
+		visited.push_front(ride)
 	if next_id == 0 and info.has("lane"):
 		_line_finish(info)
 	elif next_id == 0:
@@ -2408,7 +2442,7 @@ func _reward_line(quest_id: int) -> String:
 	if teleport_zone != 0:
 		return "You now have teleport access to %s." % _zone_name(teleport_zone)
 	if reward_id == 400:
-		if reward_tier >= 14:
+		if reward_tier >= 14 and not _LINE.is_line(quest_id):
 			return "You may now carry and use \"%s\" gags." % the_track
 		return "You can now train for \"%s\" gags." % the_track
 	if _slot_count(reward_id) > 0:

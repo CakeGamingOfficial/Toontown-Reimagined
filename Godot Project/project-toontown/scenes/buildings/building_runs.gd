@@ -689,6 +689,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _show_cogs(run)
 	if String(run["place"]) == _PLACES.AUDITOR:
 		return _night_cogs(run)
+	if String(run["place"]) == _PLACES.LAWBOT:
+		return _night_cogs(run, 9000000, "in_snap")
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
@@ -778,15 +780,17 @@ func _show_cogs(run: Dictionary) -> Dictionary:
 
 ## The Night Auditor's night shift: two clerks and one more for each Toon, never more at a time
 ## than there are Toons. Then he comes up with a helper for each Toon, up to three, and one last
-## clerk waits until he turns the lights off. See night_audit.gd.
-func _night_cogs(run: Dictionary) -> Dictionary:
+## clerk waits until he turns the lights off. See night_audit.gd. The Abominable Lawbot's court
+## works the same way, and his last bailiff waits for the cold snap. See cold_snap.gd.
+## first_number has to be different for each boss.
+func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -> Dictionary:
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
 	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
 	var origin := room_at(run)
 	# He needs more than the ten numbers the other mini-bosses have.
-	var number := 8500000 + posmod(int(run["id"]), 9000) * 50
+	var number := first_number + posmod(int(run["id"]), 9000) * 50
 	var shift := party + 2
 	var helpers := mini(party, 3)
 	var last := ceili(float(shift) / float(party))
@@ -812,7 +816,7 @@ func _night_cogs(run: Dictionary) -> Dictionary:
 			continue
 		row["wave"] = floori(float(index) / float(party)) if index < shift else last
 		if index == shift + helpers + 1:
-			row["in_dark"] = true
+			row[waits] = true
 		row["join"] = 100
 		row["from_h"] = 180.0
 		reserves.append(row)

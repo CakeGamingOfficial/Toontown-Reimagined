@@ -246,7 +246,17 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 		box = _hidden_thing(String(part.get("look", "")))
 		add_child(box)
 		box.global_position = point + (Vector3(1.6, 1.2, 1.6) if actor != null else Vector3(0.0, 1.2, 0.0))
+		if String(part.get("look", "")) == "frozen":
+			# It stands on the street, next to whoever guards it.
+			box.global_position = _ground(point + Vector3(4.2, 0.0, 0.0))
 	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
+
+
+## The street or the sidewalk right here, whichever it is.
+func _ground(near: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(near + Vector3.UP * 4.0, near + Vector3.DOWN * 4.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return near if hit.is_empty() else hit["position"] as Vector3
 
 
 ## What a guarded thing looks like. Most of them are in a package.
@@ -274,6 +284,23 @@ func _hidden_thing(look: String) -> Node3D:
 		# A listening bug, with a microphone on its back.
 		var bug := (load("res://assets/buildings/boss/auditor_bug.glb") as PackedScene).instantiate() as Node3D
 		whole.add_child(bug)
+		return whole
+	if look == "frozen":
+		# A Toon stopped in the middle of a joke, inside a block of ice.
+		whole.set_meta("flat", true)
+		var ice := StandardMaterial3D.new()
+		ice.albedo_color = Color(0.62, 0.86, 1.0, 0.45)
+		ice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ice.roughness = 0.08
+		ice.emission_enabled = true
+		ice.emission = Color(0.12, 0.25, 0.35)
+		var block := BoxMesh.new()
+		block.size = Vector3(3.2, 5.4, 2.8)
+		_bit(whole, block, ice, Vector3(0.0, 2.6, 0.0), Vector3.ONE, Vector3(0.0, 12.0, 0.0))
+		var toon := ToonActor.new()
+		whole.add_child(toon)
+		toon.show_style(ToonStyle.random_named("m" if randi() % 2 == 0 else "f"))
+		_turn(toon, 0.0)
 		return whole
 	if look == "mic":
 		# A microphone on a stand, with its little red light on.

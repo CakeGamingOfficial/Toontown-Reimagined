@@ -38,6 +38,14 @@ const _RIDDLES: Dictionary = {
 	"ac": ["He runs after sirens", "You hear the siren first and see him second, always a few steps behind it. Which Lawbot is he?"],
 	"cc": ["Brrr! Who is on the phone?", "He rings at dinner time, and you should pick up with mittens on. Which Sellbot is he?"],
 	"tm": ["He sells from far away", "You will see his headset before you see his face, and he has a special offer just for you. Which Sellbot is he?"],
+	"ds": ["He makes everything smaller", "He starts with your office, then your desk, then your lunch hour. Which Bossbot is he?"],
+	"hh": ["He collects what hats sit on", "He is after the very best people, but only from the neck up. Which Bossbot is he?"],
+	"sd": ["He never studied medicine", "Tell him the bad news, and he turns it around and around until it is good. Which Lawbot is he?"],
+	"bs": ["Never turn away from him", "He smiles at your face, and it is the other side of you that has to worry. Which Lawbot is he?"],
+	"nc": ["Sums are his favorite snack", "Seven, eight, nine, he chews them all, and he never leaves a remainder. Which Cashbot is he?"],
+	"mb": ["He is stuffed with cash", "He jingles when he walks, he is tied at the top, and he does not fit through the door. Which Cashbot is he?"],
+	"ms": ["The ground knows he is coming", "He is never still, and neither is the floor. Which Sellbot is he?"],
+	"tf": ["He can see you leaving", "He smiles when he says hello, and he frowns when he says hello, and he does both at once. Which Sellbot is he?"],
 }
 
 ## What a Cog lets slip while a Toon listens in. Each one is said in three parts.
@@ -83,6 +91,19 @@ const _LOCAL: Dictionary = {
 		["Did you hear the train last night?", "There was no train. That was the money.", "Forget that I said anything."],
 		["The bill came to four hundred red pens.", "Who needs four hundred red pens?", "Somebody who hates everything."],
 		["Keep humming.", "If we stop, the Toons fall asleep.", "Then who will tell the jokes?"],
+	],
+	3000: [
+		["That Toon laughed.", "Write it down. The time, the place, and how loud.", "The orders go out at noon."],
+		["I am not cold.", "I am never cold. I have no feelings about it at all.", "Is that a blanket?"],
+		["Who owns the joke about the chicken?", "The Director does. The road, too.", "Nobody has asked about the egg."],
+		["He signs the orders himself.", "His pen froze, so now he uses an icicle.", "Do not shake his hand."],
+		["He takes a very deep breath first.", "That is when I go and stand somewhere else.", "I have lost two hats."],
+		["There is a tree growing in somebody's office.", "It came with the bark blueprint.", "I was told that it is not a tree. It is a filing system."],
+	],
+	13000: [
+		["Somebody named Justin Case keeps writing to us.", "He is worried. He is right to be.", "We have a drawer for his letters. It is full."],
+		["Every punchline needs three copies.", "One for us, one for the file, and one for the Director.", "I have never seen the third one come back."],
+		["Case dismissed.", "What was the case?", "I do not know. I just like to say it."],
 	],
 	12000: [
 		["One Mint, two Mints, three Mints.", "And one more that we do not talk about.", "It is not on any of our maps."],

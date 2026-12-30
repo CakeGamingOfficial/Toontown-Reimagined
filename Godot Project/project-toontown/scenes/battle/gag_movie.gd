@@ -40,6 +40,8 @@ const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
+const _SNAP := preload("res://scenes/battle/cold_snap.gd")
+const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
 const FIRE_SECONDS := 10.5
@@ -195,6 +197,8 @@ const _SHOTS: Dictionary = {
 	"ball_toons": {"rel": false, "x": 5.5, "y": 6.5, "z": 7.0, "look": 3.4, "along": -6.0},
 	# Past the Night Auditor, close enough to read the bill that comes down on a Toon.
 	"past_due": {"rel": false, "x": 6.5, "y": 0.5, "z": 5.5, "look": 4.6, "along": -7.0},
+	# From beside the Cogs, so the whole line of Toons gets the blizzard in the face.
+	"snowed": {"rel": false, "x": 12.0, "y": 0.5, "z": 7.0, "look": 3.2, "along": -6.5},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -302,6 +306,14 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _NIGHT.DARK_SECONDS
 	if kind == "lights_on":
 		return _NIGHT.LIGHT_SECONDS
+	if kind == "ice_over":
+		return _SNAP.ICE_SECONDS
+	if kind == "cold_snap":
+		return _SNAP.SNAP_SECONDS
+	if kind == "breath":
+		return _SNAP.BREATH_SECONDS
+	if kind == "blizzard":
+		return _SNAP.BLIZZARD_SECONDS + (5.6 if died else 0.0)
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1721,6 +1733,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _lights_out(lead, _first_cog(marks), still, contact)
 	elif kind == "lights_on":
 		await _lights_on(lead, _first_cog(marks), still, contact)
+	elif kind == "ice_over":
+		await _ice_over(lead, _first_cog(marks), still, contact)
+	elif kind == "cold_snap":
+		await _cold_snap(lead, _first_cog(marks), still, contact)
+	elif kind == "breath":
+		await _deep_breath(lead, _first_cog(marks), still, contact)
+	elif kind == "blizzard":
+		await _blizzard(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -2372,6 +2392,194 @@ func _throw_switch(lead: Dictionary, cog: Node3D, still: Callable, contact: Call
 	)
 	if is_instance_valid(board):
 		board.queue_free()
+
+
+const _BANG := "res://assets/cog_hq/audio/LB_gavel.ogg"
+
+
+func _cog_by_id(id: int) -> Node3D:
+	for item: Variant in (_line.call() if _line.is_valid() else []):
+		if _live(item) and int((item as Node).get_meta("do_id", 0)) == id:
+			return item as Node3D
+	return null
+
+
+## He holds the ice gavel up, and brings it down at each of these times.
+func _swing_gavel(cog: Node3D, gavel: Node3D, elapsed: float, bangs: Array) -> void:
+	var tip := -0.25
+	for bang: float in bangs:
+		var since := elapsed - bang
+		if since > -0.55 and since < 0.5:
+			tip = lerpf(-0.6, 1.75, smoothstep(-0.18, 0.0, since)) if since < 0.0 else lerpf(1.75, -0.25, smoothstep(0.18, 0.5, since))
+	_THEATER.hold(cog, gavel, tip, 0.0)
+	gavel.scale = Vector3.ONE * float(gavel.get_meta("size")) * maxf(smoothstep(0.0, 0.35, elapsed), 0.01)
+
+
+## Where the head of the gavel comes down.
+func _bang_spot(cog: Node3D) -> Vector3:
+	return _GROUND.floor_of(cog) + _forward(cog) * 4.2 + Vector3.UP * 0.4
+
+
+## One bang of the gavel, and a Cog is covered in ice. Snowflakes carry the order over.
+func _ice_over(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var on := _cog_by_id(int(lead.get("on", 0)))
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.4)
+	var gavel := _SNOW.take(self, "gavel", 1.45)
+	_spawned.append(gavel)
+	var flakes: Array[Node3D] = []
+	for index: int in 6:
+		var flake := _SNOW.take(self, "flake", 1.0)
+		_spawned.append(flake)
+		flakes.append(flake)
+	var bangs := _SNAP.ICED_AT - 0.75
+	var from := _bang_spot(cog)
+	var to := on.global_position + Vector3.UP * 3.2 if on != null else from
+	var gate := {}
+	await _run(_SNAP.ICE_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "throw-object", maxf(elapsed - bangs + 1.05, 0.0) if elapsed < bangs + 1.2 else 0.0)
+		_swing_gavel(cog, gavel, elapsed, [bangs])
+		_once("ice-bang", elapsed, bangs, _BANG)
+		_once("ice-grow", elapsed, _SNAP.ICED_AT, "res://assets/audio/sfx/ice_score_rise.ogg")
+		if elapsed >= bangs and _latch(gate, "puff"):
+			get_tree().call_group("snow_show", "puff", from)
+		for index: int in flakes.size():
+			var along := (elapsed - bangs - index * 0.05) / 0.55
+			var flake := flakes[index]
+			flake.visible = along > 0.0 and along < 1.0
+			if flake.visible:
+				var turn := TAU * float(index) / float(flakes.size()) + elapsed * 5.0
+				var wide := sin(along * PI) * 1.6
+				flake.global_transform = Transform3D(Basis(Vector3.UP, elapsed * 6.0 + index).scaled(Vector3.ONE * 0.9), from.lerp(to, along) + Vector3(cos(turn) * wide, sin(along * PI) * 2.0 + sin(turn) * wide, 0.0))
+		if elapsed >= _SNAP.ICED_AT and _latch(gate, "iced"):
+			contact.call()
+	)
+	for prop: Node3D in [gavel] + flakes:
+		if is_instance_valid(prop):
+			prop.queue_free()
+
+
+## Three bangs of the gavel, and it snows in court.
+func _cold_snap(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _SNAP.SNAP_SECONDS)
+	var gavel := _SNOW.take(self, "gavel", 1.45)
+	_spawned.append(gavel)
+	var bangs := [1.1, 1.65, _SNAP.SNAPPED_AT]
+	var gate := {}
+	await _run(_SNAP.SNAP_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "magic1" if elapsed > _SNAP.SNAPPED_AT + 0.3 else "neutral", maxf(elapsed - _SNAP.SNAPPED_AT - 0.3, 0.0))
+		_swing_gavel(cog, gavel, elapsed, bangs)
+		for index: int in bangs.size():
+			_once("snap-bang-%d" % index, elapsed, bangs[index], _BANG)
+			if elapsed >= bangs[index] and _latch(gate, "puff-%d" % index):
+				get_tree().call_group("snow_show", "puff", _bang_spot(cog))
+		_once("snap-wind", elapsed, _SNAP.SNAPPED_AT, "res://assets/audio/sfx/target_wind_fly_loop.ogg")
+		if elapsed >= _SNAP.SNAPPED_AT and _latch(gate, "snapped"):
+			contact.call()
+	)
+	if is_instance_valid(gavel):
+		gavel.queue_free()
+
+
+func _mouth(cog: Node3D) -> Vector3:
+	var head := _joint(cog, "joint_head")
+	var at := head.global_position if head != null else cog.global_position + Vector3.UP * 6.0
+	return at + Vector3.UP * 0.5 + _forward(cog) * 1.5
+
+
+## Every bit of snow around his face goes in, and he swells up like a balloon.
+func _deep_breath(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _SNAP.BREATH_SECONDS)
+	var size := cog.scale
+	var gate := {}
+	await _run(_SNAP.BREATH_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		var full := smoothstep(_SNAP.BREATH_AT, 2.7, elapsed) * (1.0 - smoothstep(_SNAP.BREATH_SECONDS - 0.35, _SNAP.BREATH_SECONDS - 0.05, elapsed))
+		_react_one(cog, "speak", 0.4 + minf(elapsed, 1.0) * 0.5)
+		cog.scale = size * Vector3(1.0 + full * 0.22, 1.0 + full * 0.05, 1.0 + full * 0.26)
+		_once("breath-in", elapsed, _SNAP.BREATH_AT, "SA_head_shrink_only.ogg")
+		if elapsed >= _SNAP.BREATH_AT and _latch(gate, "in"):
+			get_tree().call_group("snow_show", "breathe_in", _mouth(cog))
+			contact.call()
+	)
+	if _live(cog):
+		cog.scale = size
+
+
+## The breath comes out. The snow piles up on every Toon, and they shake it off.
+func _blizzard(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 1.6)
+	var hit: Array[ToonActor] = []
+	var piles: Array[Node3D] = []
+	var target := Vector3.ZERO
+	var count := 0
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon == null:
+			continue
+		target += toon.global_position
+		count += 1
+		if bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+			var pile := _SNOW.take(self, "snowball", 1.0)
+			_spawned.append(pile)
+			piles.append(pile)
+	if not _live(cog) or count == 0:
+		contact.call()
+		return
+	target = target / float(count) + Vector3.UP * (2.2 if bool(lead.get("hit", false)) else 9.0)
+	var size := cog.scale
+	var blows := _SNAP.HIT_AT - 0.6
+	var gate := {}
+	await _run(_SNAP.BLIZZARD_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		var full := smoothstep(0.2, 1.2, elapsed) * (1.0 - smoothstep(blows, blows + 1.7, elapsed))
+		cog.scale = size * Vector3(1.0 + full * 0.22, 1.0 + full * 0.05, 1.0 + full * 0.26)
+		_react_one(cog, "speak", 0.9 + sin(elapsed * 19.0) * 0.04 if elapsed > 0.5 else 0.4 + elapsed)
+		_once("blizzard-in", elapsed, 0.3, "SA_head_shrink_only.ogg")
+		_once("blizzard-blow", elapsed, blows, "firehose_spray.ogg")
+		if elapsed >= blows and _latch(gate, "blow"):
+			get_tree().call_group("snow_show", "blow", _mouth(cog), target)
+		if elapsed < _SNAP.HIT_AT:
+			return
+		var since := elapsed - _SNAP.HIT_AT
+		for index: int in hit.size():
+			var toon := hit[index]
+			if not is_instance_valid(toon):
+				continue
+			toon.pose_action("cringe", since)
+			var up := smoothstep(0.1, 0.45, since) * (1.0 - smoothstep(1.8, 2.05, since))
+			var pile := piles[index]
+			pile.visible = up > 0.02
+			var shiver := sin(elapsed * 60.0) * 0.05 * up
+			pile.global_transform = Transform3D(Basis(Vector3.UP, index * 1.7).scaled(Vector3(1.75, 1.0, 1.75) * maxf(up, 0.02)), toon.global_position + Vector3(shiver, 0.35, 0.0))
+			if since >= 1.8 and _latch(gate, "off-%d" % index):
+				get_tree().call_group("snow_show", "puff", toon.global_position + Vector3.UP, 30)
+		if _latch(gate, "hit"):
+			contact.call()
+	)
+	if _live(cog):
+		cog.scale = size
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+	for pile: Node3D in piles:
+		if is_instance_valid(pile):
+			pile.queue_free()
 
 
 ## Where the camera is while he writes a review. It leaves room over his wig for what he says.
@@ -6158,6 +6366,13 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, "past_due" if kind == "bill" else shot, "battle")
 		if kind == "bill":
 			_aim_open = _NIGHT.STUCK_AT - 0.5
+		return
+	if kind in _SNAP.KINDS:
+		var shot := "snowed" if kind == "blizzard" else ("tee" if kind == "cold_snap" else "cog_row")
+		_assign_shot(true, "cog_row" if kind == "blizzard" else shot, "battle")
+		_assign_shot(false, shot, "battle")
+		if kind == "blizzard":
+			_aim_open = _SNAP.HIT_AT - 0.75
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")

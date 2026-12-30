@@ -102,6 +102,8 @@ const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT_WIN := preload("res://scenes/buildings/night_win.gd")
 const _NIGHT_SHOW := preload("res://scenes/battle/night_show.gd")
+const _SNOW_WIN := preload("res://scenes/buildings/snow_win.gd")
+const _SNOW_SHOW := preload("res://scenes/battle/snow_show.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -628,6 +630,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_theater(run, fight, delta)
 	if String(run.get("place", "")) == _PLACES.AUDITOR:
 		_show_counting(fight, delta)
+	if String(run.get("place", "")) == _PLACES.LAWBOT:
+		_show_court(fight)
 	var closed := 0.0
 	if state == "closing":
 		closed = 1.0 - clampf(float(run.get("left", 0.0)) / 2.0, 0.0, 1.0)
@@ -889,6 +893,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 		return
 	if String(run["place"]) == _PLACES.AUDITOR:
 		_NIGHT_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.LAWBOT:
+		_SNOW_WIN.pose(_room, _win_props, camera, age, delta)
 		return
 	var grown := clampf((age - 0.6) / 0.7, 0.0, 1.0)
 	var bounce := 1.0 + sin(grown * PI) * 0.35 if grown > 0.0 else 0.0
@@ -1626,6 +1633,18 @@ func _show_counting(fight: Dictionary, delta: float) -> void:
 		show.name = "NightShow"
 		_room.add_child(show)
 	show.call("watch", fight, delta)
+
+
+## The snow in the Abominable Lawbot's court. See snow_show.gd.
+func _show_court(fight: Dictionary) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("SnowShow")
+	if show == null:
+		show = _SNOW_SHOW.new()
+		show.name = "SnowShow"
+		_room.add_child(show)
+	show.call("watch", fight)
 
 
 ## Everything else a mini-boss brings along, loaded quietly before it is needed.
