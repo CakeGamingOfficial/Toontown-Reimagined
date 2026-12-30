@@ -384,6 +384,7 @@ const _DIALOG := preload("res://scenes/quests/quest_dialog.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
@@ -812,6 +813,7 @@ func _gives(info: Dictionary, part: Dictionary, npc_id: int) -> bool:
 
 
 func _tell(events: Array[Dictionary], wait := false) -> void:
+	_GUILD.saw(events)
 	_keep_notes()
 	var changed := false
 	for entry in _active:
@@ -2477,6 +2479,8 @@ func note_hood(hood: int) -> void:
 	if not in_playground:
 		return
 	var canonical := hood - posmod(hood, 1000)
+	if canonical == 16000 or canonical == 18000:
+		preload("res://scenes/achievements/achievements.gd").note("home" if canonical == 16000 else "party")
 	if canonical < 1000 or canonical == 16000 or canonical == 18000:
 		return
 	if canonical == last_hood:

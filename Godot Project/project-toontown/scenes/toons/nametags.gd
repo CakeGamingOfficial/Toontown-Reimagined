@@ -10,6 +10,8 @@ const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## A toon's own name stays this color. putOnSuit is the only time it changes.
 const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
+const _GUILD_INK := Color(0.5, 0.27, 0.78, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
@@ -338,6 +340,7 @@ func place() -> void:
 			continue
 		kept.append(item)
 		_sync_gm(item)
+		_sync_guild(item, actor)
 		if item.has("suit_head"):
 			_sit_on_head(item, actor)
 		var lift := float(item.get("lift", 3.6))
@@ -644,6 +647,7 @@ func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
 	if label:
 		label.add_theme_font_size_override("font_size", px)
 		label.add_theme_constant_override("line_spacing", -maxi(int(px * 0.12), 1))
+		_fit_guild(panel, label, px)
 	var card := panel.get_theme_stylebox("panel") as _TagCard
 	if card != null and card.px != px:
 		card.fit(px)
@@ -702,6 +706,46 @@ func _place(control: Control, world: Vector3) -> void:
 	var screen := camera.unproject_position(world)
 	control.position = screen - control.size * Vector2(0.5, 1.0)
 	control.visible = true
+
+
+## A Toon's guild is written under its name, in smaller letters.
+func _sync_guild(item: Dictionary, actor: Node3D) -> void:
+	var kind := String(item.get("kind", ""))
+	if kind != "player" and kind != "toon":
+		return
+	var wanted := ""
+	if not item.has("toon_plain"):
+		wanted = _GUILD.called() if bool(actor.get_meta("my_tag", false)) else String(actor.get_meta("guild", ""))
+	if String(item.get("guild", "")) == wanted:
+		return
+	item["guild"] = wanted
+	var panel := item["label"] as Control
+	var line := panel.get_node_or_null("Guild") as Label
+	if line == null:
+		line = Label.new()
+		line.name = "Guild"
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.size_flags_vertical = Control.SIZE_SHRINK_END
+		ToonGui.style_label(line, _GUILD_INK, 12, Color(0, 0, 0, 0), 0)
+		panel.add_child(line)
+	line.text = wanted
+	line.visible = wanted != ""
+
+
+## The name keeps the top of the card, and leaves room under it for the guild.
+func _fit_guild(panel: Control, label: Label, px: int) -> void:
+	var line := panel.get_node_or_null("Guild") as Label
+	if line == null:
+		return
+	if not line.visible:
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.custom_minimum_size.y = 0.0
+		return
+	line.add_theme_font_size_override("font_size", maxi(int(px * 0.72), 10))
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.custom_minimum_size.y = 0.0
+	label.custom_minimum_size.y = label.get_minimum_size().y + line.get_minimum_size().y * 0.86
 
 
 func _sync_gm(item: Dictionary) -> void:

@@ -56,7 +56,9 @@ func _process(delta: float) -> void:
 	# A battle has the top of the screen. The message waits for it to end.
 	var stage := get_tree().current_scene
 	var fight := stage.get_node_or_null("StreetFight") if stage != null else null
-	if fight != null and bool(fight.call("in_my_fight")):
+	# So does a small question about a guild, which sits in the same place.
+	var friends := get_parent().get_node_or_null("FriendsList") as FriendsList
+	if (fight != null and bool(fight.call("in_my_fight"))) or (friends != null and friends.asking_small()):
 		visible = false
 		return
 	_age += delta

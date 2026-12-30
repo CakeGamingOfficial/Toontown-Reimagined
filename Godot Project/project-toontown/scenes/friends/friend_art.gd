@@ -75,6 +75,16 @@ static func icon(on: CanvasItem, kind: String, hub: Vector2, r: float, ink := Co
 		"details":
 			on.draw_circle(hub + Vector2(0.0, -0.6) * r, r * 0.2, ink, true, -1.0, true)
 			ART.blob(on, Rect2(hub + Vector2(-0.17, -0.25) * r, Vector2(0.34, 1.05) * r), r * 0.15, ink, ink)
+		"guild":
+			# A shield with a star on it.
+			var shield := PackedVector2Array()
+			for point: Vector2 in [Vector2(0.0, -0.95), Vector2(0.8, -0.65), Vector2(0.78, 0.1), Vector2(0.5, 0.6), Vector2(0.0, 0.98), Vector2(-0.5, 0.6), Vector2(-0.78, 0.1), Vector2(-0.8, -0.65)]:
+				shield.append(hub + point * r)
+			on.draw_colored_polygon(shield, ink)
+			var star := PackedVector2Array()
+			for tip: int in 10:
+				star.append(hub + Vector2.UP.rotated(tip * PI / 5.0) * r * (0.55 if tip % 2 == 0 else 0.24))
+			on.draw_colored_polygon(star, INK)
 		"yes":
 			on.draw_polyline(PackedVector2Array([hub + Vector2(-0.6, 0.05) * r, hub + Vector2(-0.15, 0.5) * r, hub + Vector2(0.62, -0.5) * r]), ink, r * 0.34, true)
 		"no":

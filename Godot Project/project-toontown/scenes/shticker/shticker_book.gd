@@ -24,8 +24,11 @@ const PAGE_DISGUISE := 10
 const PAGE_SOS := 11
 const PAGE_GARDEN := 12
 const PAGE_EVENTS := 13
-const PAGE_DEVELOPER := 14
-const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Developer"]
+const PAGE_ACHIEVEMENTS := 14
+const PAGE_DEVELOPER := 15
+const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Developer"]
+const _ACHIEVEMENTS_PAGE := preload("res://scenes/achievements/achievement_page.gd")
+const _ACHIEVEMENT_POP := preload("res://scenes/achievements/achievement_pop.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
@@ -55,7 +58,8 @@ const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _TAB_TINTS: Array[Color] = [
 	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
 	Color(0.65, 0.42, 0.9), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
-	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.4, 0.5, 0.6),
+	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.98, 0.7, 0.15),
+	Color(0.4, 0.5, 0.6),
 ]
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
@@ -101,6 +105,7 @@ var _garden: Control
 var _disguise: DisguisePage
 var _sos: Control
 var _events: Control
+var _achievements: _ACHIEVEMENTS_PAGE
 var _developer: Control
 var _districts_page: DistrictPage
 var _loadout: ToonLoadout
@@ -127,6 +132,10 @@ var _trash_caption: Label
 var _deleting := false
 const _SLOT_CARD := preload("res://scenes/quests/task_slot_card.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
+const _GUILD_HALL := preload("res://scenes/guilds/guild_hall.gd")
+const _GUILD_CARD := preload("res://scenes/guilds/guild_card.gd")
+const _FRIEND_BUTTON := preload("res://scenes/friends/friend_button.gd")
 var _here: Label
 var _go_home: TextureButton
 var _go_back: TextureButton
@@ -140,6 +149,9 @@ var _presented := false
 var _peek := ""
 var _gag_peek_at := -10.0
 var _task_peek_at := -10.0
+## The ToonTasks page is turned to the guild's tasks.
+var _guild_tasks := false
+var _guild_tick := 0.0
 var _guided := false
 var _open_armed := false
 var _next_armed := false
@@ -163,6 +175,10 @@ func setup(tasks: ToonTasks, loadout: ToonLoadout) -> void:
 	_build_sounds()
 	_build_button()
 	_build_book()
+	var pop := _ACHIEVEMENT_POP.new()
+	pop.tasks = _tasks
+	pop.loadout = _loadout
+	add_child(pop)
 	if _tasks != null and _tasks.book_ready():
 		_button.visible = true
 		call_deferred("_place_button")
@@ -437,11 +453,16 @@ func _build_book() -> void:
 	_events.connect("go_to", func(hood: int) -> void: teleport_district(hood, false))
 	_cover.add_child(_events)
 	_pages.append(_events)
+	_achievements = _ACHIEVEMENTS_PAGE.new()
+	_achievements.tasks = _tasks
+	_achievements.loadout = _loadout
+	_cover.add_child(_achievements)
+	_pages.append(_achievements)
 	_developer = _DEVELOPER_PAGE.new()
 	_developer.name = "DeveloperPage"
 	_cover.add_child(_developer)
 	_pages.append(_developer)
-	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("tools")]
+	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("trophy"), _FORM.icon("tools")]
 	for index in _PAGE_NAMES.size():
 		var tab := Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
@@ -860,6 +881,8 @@ func _show_page(index: int) -> void:
 		_garden.call("refresh")
 	elif index == PAGE_EVENTS and _events != null:
 		_events.call("refresh")
+	elif index == PAGE_ACHIEVEMENTS:
+		_achievements.refresh()
 	elif index == PAGE_DEVELOPER and _developer != null:
 		_developer.call("refresh")
 	for page_index in _pages.size():
@@ -935,7 +958,7 @@ func _on_gag(track: int, level: int) -> void:
 	var extra := ToonLoadout.damage_bonus(damage) if grown else 0
 	var bonus := " (+%d)" % extra if extra > 0 else ""
 	var accuracy := ToonLoadout.accuracy_label(track, level, grown)
-	var credit := _HOLIDAYS.gag_credit(ToonNet.district_id(), false, 0)
+	var credit := _HOLIDAYS.gag_credit(ToonNet.district_id(), false, 0) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_show_on_totals("%s\nDamage: %d%s   Accuracy: %s\n%s   %s" % [
 		_loadout.gag_name(track, level),
 		damage,
@@ -1069,6 +1092,14 @@ func _fill_tasks() -> void:
 			child.queue_free()
 	if _tasks == null:
 		return
+	if _peek == "" and not _guided:
+		_task_tabs(sheet)
+		if _guild_tasks:
+			_fill_guild(sheet)
+			_layout_tasks(sheet.size)
+			return
+	elif not _GUILD.mine().is_empty():
+		_fill_guild(sheet)
 	var cards := _tasks.entries()
 	var chosen := int(_tasks.tracked_card().get("id", 0))
 	for index: int in ToonTasks.SLOT_MAX:
@@ -1101,6 +1132,54 @@ func _fill_tasks() -> void:
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sheet.add_child(count)
 	_layout_tasks(sheet.size)
+
+
+## This Toon's own tasks, or the ones the whole guild shares.
+func _task_tabs(sheet: Control) -> void:
+	for index: int in 2:
+		var tab := _FRIEND_BUTTON.make(sheet, "", ["My Tasks", "Guild"][index], [Color(0.16, 0.53, 0.9), Color(0.58, 0.4, 0.9)][index], func() -> void:
+			_guild_tasks = index == 1
+			call_deferred("_fill_tasks"))
+		tab.set("faded", _guild_tasks != (index == 1))
+		tab.set_meta("task_tab", index)
+
+
+func _fill_guild(sheet: Control) -> void:
+	var shared := _GUILD.tasks()
+	if _GUILD.mine().is_empty():
+		var note := Label.new()
+		note.name = "GuildNote"
+		note.text = "You are not in a guild yet.\n\nVisit the Guild Desk in Toon Hall to start one,\nor ask a friend's guild to invite you!"
+		note.mouse_filter = MOUSE_FILTER_IGNORE
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sheet.add_child(note)
+		return
+	for slot: int in _GUILD_HALL.SLOTS:
+		var card := _GUILD_CARD.new()
+		card.set_meta("guild", slot)
+		sheet.add_child(card)
+		card.show_task(shared[slot] if slot < shared.size() else {}, false, "Picked in the Friends list")
+	if _peek == "":
+		var count := Label.new()
+		count.name = "Count"
+		count.text = _GUILD.called()
+		count.mouse_filter = MOUSE_FILTER_IGNORE
+		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sheet.add_child(count)
+
+
+## Other members add to the guild's tasks while the page is open.
+func _process(delta: float) -> void:
+	_guild_tick -= delta
+	if _guild_tick > 0.0 or _pages.size() <= PAGE_TASKS or not _pages[PAGE_TASKS].is_visible_in_tree():
+		return
+	_guild_tick = 0.5
+	var shared := _GUILD.tasks()
+	for child: Node in _pages[PAGE_TASKS].get_children():
+		if child.has_meta("guild"):
+			var slot := int(child.get_meta("guild"))
+			(child as _GUILD_CARD).show_task(shared[slot] if slot < shared.size() else {}, false, "Picked in the Friends list")
 
 
 ## The Daily, Weekly and Just for Fun tasks, down the right side of the page.
@@ -1443,13 +1522,15 @@ func _layout() -> void:
 		_garden.call("layout", page_size)
 	if _events != null:
 		_events.call("layout", page_size)
+	if _achievements != null:
+		_achievements.layout(page_size)
 	if _developer != null:
 		_developer.call("layout", page_size)
 	# pageTabFrame scale 1.25, each tab scale 0.06, frame ±0.575, step 0.07.
-	var tab_size := Vector2(_cover.size.x * 0.058, _cover.size.y * 0.0565)
+	var tab_size := Vector2(_cover.size.x * 0.058, _cover.size.y * 0.0548)
 	for tab_index in _tabs.size():
 		var tab := _tabs[tab_index]
-		var center := Vector2(_cover.size.x * 0.974, _cover.size.y * (0.1167 + float(tab_index) * 0.05833))
+		var center := Vector2(_cover.size.x * 0.974, _cover.size.y * (0.1 + float(tab_index) * 0.0565))
 		tab.position = center - tab_size * 0.5
 		tab.size = tab_size
 	# arrow_button is a 1x1 card at scale 0.1, centered on (±0.838, -0.661).
@@ -1544,6 +1625,11 @@ func _layout_tasks(page_size: Vector2) -> void:
 	var card := Vector2(page_size.x * 0.236, page_size.y * 0.276)
 	var side := Vector2(page_size.x * 0.262, page_size.y * 0.276)
 	var poster := Vector2(page_size.x * 0.4, page_size.x * 0.4 * 0.704)
+	# Held up by its hotkey, the page leaves room at the bottom for the guild's four tasks.
+	var strip := _peek != "" and not _GUILD.mine().is_empty()
+	if strip:
+		card.y = page_size.y * 0.228
+		side.y = card.y
 	for child in sheet.get_children():
 		var box := child as Control
 		if box.has_meta("spot"):
@@ -1554,6 +1640,25 @@ func _layout_tasks(page_size: Vector2) -> void:
 		elif box.has_meta("row"):
 			box.position = Vector2(page_size.x - side.x, top + int(box.get_meta("row")) * (side.y + gap.y))
 			box.call("layout", side)
+		elif box.has_meta("guild"):
+			var slot := int(box.get_meta("guild"))
+			if strip:
+				var each := (page_size.x - gap.x * 3.0) / 4.0
+				box.position = Vector2(slot * (each + gap.x), top + 3.0 * (card.y + gap.y))
+				box.size = Vector2(each, page_size.y * 0.985 - box.position.y)
+			else:
+				var each := Vector2(page_size.x * 0.49, page_size.y * 0.33)
+				box.position = Vector2((slot % 2) * page_size.x * 0.51, page_size.y * 0.17 + floori(slot / 2.0) * page_size.y * 0.36)
+				box.size = each
+		elif box.has_meta("task_tab"):
+			var wide := page_size.x * 0.15
+			var k := page_size.y / 560.0
+			box.set("letters", 17.0)
+			box.call("seat", (page_size.x - (2 - int(box.get_meta("task_tab"))) * wide * 1.03) / k, 22.0, wide / k, 37.0, k)
+		elif box.name == "GuildNote":
+			box.position = Vector2(0.0, page_size.y * 0.3)
+			box.size = Vector2(page_size.x, page_size.y * 0.3)
+			ToonGui.style_label(box as Label, Color(0.16, 0.12, 0.3), maxi(int(page_size.y * 0.045), 10), Color(0, 0, 0, 0), 0)
 		elif box.name == "Count":
 			box.position = Vector2(page_size.x * 0.012, page_size.y * 0.045)
 			box.size = Vector2(page_size.x * 0.28, page_size.y * 0.06)

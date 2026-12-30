@@ -247,10 +247,7 @@ func _gather_buildings(host: Node, camera: Camera3D, view: Rect2, wish: Array[Di
 					continue
 				var block := int(row.get("block", 0))
 				taken[block] = true
-				var title := String(row.get("title", "")).strip_edges()
-				if title.is_empty():
-					title = "COGS"
-				title += ", Inc."
+				var title := String(buildings.call("tag_title", row))
 				var marked: Variant = buildings.call("marker", block)
 				var point := Vector3.ZERO
 				if marked is Vector3:

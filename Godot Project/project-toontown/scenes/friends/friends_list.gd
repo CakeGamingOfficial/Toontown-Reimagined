@@ -12,10 +12,15 @@ const _ROW := preload("res://scenes/friends/friend_row.gd")
 const _CARD := preload("res://scenes/friends/friend_card.gd")
 const _ASK := preload("res://scenes/friends/friend_ask.gd")
 const _FACES := preload("res://scenes/friends/friend_faces.gd")
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
+const _BOOSTS := preload("res://scenes/guilds/guild_boosts.gd")
+const _GUILD_PAGE := preload("res://scenes/guilds/guild_page.gd")
+const _HALL := preload("res://scenes/guilds/guild_hall.gd")
+const _GUILD_TAB := 3
 
 ## The pages of FriendsBook behind each tab, and what an empty one says.
 const _PAGES: Array[int] = [1, 2, 5]
-const _TABS: PackedStringArray = ["Online", "All", "Ignored"]
+const _TABS: PackedStringArray = ["Online", "All", "Ignored", "Guild"]
 const _EMPTY: PackedStringArray = [
 	"None of your friends\nare online right now.",
 	"You have no friends yet.\nPress Add Friend, then\nclick on a Toon!",
@@ -47,6 +52,9 @@ var _codes: Button
 var _card: _CARD
 var _ask: _ASK
 var _faces: _FACES
+var _guild: _GUILD_PAGE
+## The Toon clicked next is asked to join the guild, not to be a friend.
+var _for_guild := false
 
 
 func _ready() -> void:
@@ -61,6 +69,7 @@ func _ready() -> void:
 	add_child(_card)
 	_card.acted.connect(_on_card)
 	_ask = _ASK.new()
+	_ask.clear_of = clear_spot
 	add_child(_ask)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -73,6 +82,7 @@ func _ready() -> void:
 	social.secret_note.connect(_tell)
 	social.dropped_friend.connect(_on_dropped)
 	social.called_for_help.connect(_on_help)
+	social.guild_asked.connect(_on_guild)
 
 
 func _process(delta: float) -> void:
@@ -88,6 +98,7 @@ func _process(delta: float) -> void:
 	_refresh -= delta
 	if _refresh <= 0.0:
 		_refresh = 0.5
+		_GUILD.look()
 		_look_around()
 	if _laid != _measure():
 		_layout()
@@ -161,7 +172,7 @@ func _build_list() -> void:
 	_panel.draw.connect(_draw_panel)
 	add_child(_panel)
 	_close = _BUTTON.make(_panel, "no", "", _LOOK.RED, _hide_list, "Close")
-	var tints: Array[Color] = [_LOOK.GREEN, _LOOK.BLUE, _LOOK.RED]
+	var tints: Array[Color] = [_LOOK.GREEN, _LOOK.BLUE, _LOOK.RED, _LOOK.PURPLE]
 	for index: int in _TABS.size():
 		_tabs.append(_BUTTON.make(_panel, "", _TABS[index], tints[index], _turn_to.bind(index)))
 	_scroll = ScrollContainer.new()
@@ -172,6 +183,10 @@ func _build_list() -> void:
 	_scroll.add_child(_names)
 	_add = _BUTTON.make(_panel, "friend", "Add Friend", _LOOK.GREEN, _ask_new_friend)
 	_codes = _BUTTON.make(_panel, "heart", "True Friends", _LOOK.PINK, _open_secrets)
+	_guild = _GUILD_PAGE.new()
+	_guild.faces = _faces
+	_panel.add_child(_guild)
+	_guild.acted.connect(_on_guild_page)
 
 
 func show_for_quest() -> void:
@@ -219,6 +234,14 @@ func _look_around() -> void:
 
 
 func _fill_names() -> void:
+	var guild := _tab == _GUILD_TAB
+	_guild.visible = guild
+	for part: Control in [_scroll, _add, _codes]:
+		part.visible = not guild
+	if guild:
+		_guild.refresh()
+		_fill_tabs()
+		return
 	var rows: Array = FriendsBook.page(_PAGES[_tab])
 	if _tab == 1:
 		rows = rows.filter(FriendsBook.is_online) + rows.filter(func(friend: Dictionary) -> bool: return not FriendsBook.is_online(friend))
@@ -247,11 +270,17 @@ func _fill_names() -> void:
 		if String(row.record.get("id", "")).begins_with("cog:"):
 			spot = "Cog"
 		row.update(here, spot, _faces.face(av, _look_of(row.record), _worn_by(row.record)))
+	_fill_tabs()
+
+
+func _fill_tabs() -> void:
 	for index: int in _TABS.size():
 		var tab := _tabs[index]
-		var many := FriendsBook.page(_PAGES[index]).size()
+		var many := 0 if index == _GUILD_TAB else FriendsBook.page(_PAGES[index]).size()
 		tab.set("faded", index != _tab)
 		tab.set("words", "%s %d" % [_TABS[index], many] if many > 0 else _TABS[index])
+		if index == _GUILD_TAB and _GUILD.beans_waiting() > 0:
+			tab.set("words", "Guild !")
 		tab.queue_redraw()
 	_panel.queue_redraw()
 
@@ -276,7 +305,10 @@ func _fill_card() -> void:
 	var here := FriendsBook.is_online(_picked)
 	var av := FriendsBook.avatar_of(_picked)
 	var where := ToonSocial.lookup(av)
-	_card.set_facts(here, _LOOK.place_of(where), Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))))
+	_card.set_facts(here, _LOOK.place_of(where), Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))), String(where.get("guild", _GUILD.called() if _GUILD.has(av) else "")))
+	if bool(_picked.get("guild", false)):
+		_card.set_choices(_guild_choices(av, here))
+		return
 	if bool(_picked.get("ignored", false)):
 		_card.set_choices([{"id": "stop", "kind": "ignore", "words": "Stop Ignoring", "tint": _LOOK.RED, "wide": true}])
 		return
@@ -289,6 +321,8 @@ func _fill_card() -> void:
 		choices.append({"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here})
 		if not FriendsBook.is_true_friend(_picked):
 			choices.append({"id": "true", "kind": "heart", "words": "True Friends", "tint": _LOOK.PINK})
+	if av > 0 and _GUILD.my_rank() >= _HALL.OFFICER and here and String(where.get("guild", "")) == "":
+		choices.append({"id": "guild", "kind": "guild", "words": "Invite to Guild", "tint": _LOOK.PURPLE, "wide": true})
 	choices.append({"id": "remove", "kind": "remove", "words": "Remove Friend", "tint": _LOOK.RED, "wide": choices.size() % 2 == 0})
 	_card.set_choices(choices)
 
@@ -309,6 +343,12 @@ func _on_card(what: String) -> void:
 			_open_secrets()
 		"remove":
 			ask_remove(_picked)
+		"guild":
+			_GUILD.send("invite", {"av": FriendsBook.avatar_of(_picked)})
+		"befriend":
+			ToonSocial.live().invite(FriendsBook.avatar_of(_picked))
+		"lead", "up", "down", "kick":
+			_ask_rank(what)
 		"stop":
 			FriendsBook.ignore_for_session(FriendsBook.avatar_of(_picked), false)
 			_tell("You are no longer ignoring %s." % FriendsBook.shown_name(_picked))
@@ -389,7 +429,8 @@ func _layout() -> void:
 	_panel.position = Vector2(view.x - _panel.size.x - 14.0 * k, 26.0 * k)
 	_close.call("seat", _WIDE - 27.0, -16.0, 34.0, 34.0, k)
 	for index: int in _tabs.size():
-		_tabs[index].call("seat", 12.0 + index * 90.0, 31.0, 88.0, 34.0, k)
+		_tabs[index].call("seat", 12.0 + index * 67.5, 31.0, 65.5, 34.0, k)
+		_tabs[index].set("letters", 15.0)
 	_scroll.position = _LIST.position * k
 	_scroll.size = _LIST.size * k
 	_dress_bar(_scroll.get_v_scroll_bar(), k)
@@ -397,6 +438,9 @@ func _layout() -> void:
 		(child as _ROW).fit(_LIST.size.x - 14.0, k)
 	_add.call("seat", 12.0, 396.0, 131.0, 39.0, k)
 	_codes.call("seat", 149.0, 396.0, 131.0, 39.0, k)
+	_guild.size = _panel.size
+	_guild.seat(k)
+	_dress_bar(_guild.bar(), k)
 	_panel.queue_redraw()
 
 
@@ -415,6 +459,8 @@ func _draw_panel() -> void:
 	var k := _laid.z
 	_LOOK.ART.card(_panel, Rect2(Vector2.ZERO, _panel.size), 22.0 * k, _LOOK.BLUE, 5.0 * k)
 	_LOOK.banner(_panel, "Friends", Rect2(10.0 * k, -16.0 * k, _panel.size.x - 42.0 * k, 38.0 * k), _LOOK.RED, k)
+	if _tab == _GUILD_TAB:
+		return
 	if _names.get_child_count() == 0:
 		var middle := _LIST.get_center() * k
 		_LOOK.icon(_panel, "ignore" if _tab == 2 else "pair", middle - Vector2(0.0, 58.0 * k), 34.0 * k, Color(_LOOK.BLUE, 0.35) if _tab == 2 else _LOOK.BLUE.lerp(Color.WHITE, 0.55))
@@ -478,6 +524,7 @@ func offer_cog(cog_name: String) -> void:
 
 
 func _ask_new_friend() -> void:
+	_for_guild = false
 	_picking = true
 	_hide_list()
 	_hide_card()
@@ -584,6 +631,7 @@ func _bind_friend_clicks() -> void:
 
 
 func invite_toon(actor: Node3D) -> void:
+	_for_guild = false
 	_picking = true
 	_offer_toon(actor)
 
@@ -603,6 +651,14 @@ func _offer_toon(actor: Node3D) -> void:
 	Nametags.picking_friends = false
 	var friend_name := ToonActor.name_of(actor)
 	var av := int(actor.get_meta("av", 0))
+	if _for_guild:
+		_for_guild = false
+		if av > 0 and av != ToonRoster.avatar_id():
+			_GUILD.send("invite", {"av": av})
+			_guild_notice("Seeing if %s is available." % friend_name, ["Cancel"], [_hide_dialog], {"title": "Guild"})
+		else:
+			_hide_dialog()
+		return
 	if av <= 0:
 		_show_notice("%s is busy right now; try again later." % friend_name, ["OK"], [_hide_dialog])
 		return
@@ -693,7 +749,241 @@ func _show_notice(text: String, captions: Array, actions: Array, more: Dictionar
 	_ask.ask(text, captions, actions, more)
 
 
+## Everything about guilds is asked where the original asked about friends: a small card
+## near the top, and the game behind it stays bright.
+func _guild_notice(text: String, captions: Array, actions: Array, more: Dictionary = {}) -> void:
+	more["small"] = true
+	_show_notice(text, captions, actions, more)
+
+
+## Where the list or a Toon's card starts, or the edge of the screen when neither is open.
+func open_edge() -> float:
+	var edge := get_viewport().get_visible_rect().size.x
+	if _panel.is_visible_in_tree():
+		edge = minf(edge, _panel.global_position.x)
+	if _card.is_visible_in_tree():
+		edge = minf(edge, _card.global_position.x)
+	return edge
+
+
+## Moves a small card off the open list and the open chat box: beside the chat box when there
+## is room, or else under it.
+func clear_spot(area: Rect2, gap: float) -> Vector2:
+	var most := open_edge() - area.size.x - gap
+	var spot := Vector2(maxf(minf(area.position.x, most), gap), area.position.y)
+	var chat := get_parent().get_node_or_null("SpeedChat")
+	var box: Rect2 = chat.call("screen_rect") if chat != null else Rect2()
+	if box.has_area() and box.grow(gap).intersects(Rect2(spot, area.size)):
+		if box.end.x + gap <= most:
+			spot.x = box.end.x + gap
+		else:
+			spot.y = box.end.y + gap * 2.0
+	return spot
+
+
+func asking_small() -> bool:
+	return _ask.small_area().has_area()
+
+
+func asking() -> bool:
+	return _ask.open()
+
+
 func _hide_dialog() -> void:
 	_cog_token += 1
 	_picking = false
+	_for_guild = false
 	_ask.dismiss()
+
+
+func _on_guild_page(what: String, member: Dictionary) -> void:
+	match what:
+		"invite":
+			_hide_list()
+			_guild_notice("Click on the Toon you would like to invite to %s." % _GUILD.called(), ["Cancel"], [_hide_dialog], {"aside": true, "title": "Guild"})
+			_picking = true
+			_for_guild = true
+		"chat":
+			var chat := _speed_chat()
+			if chat == null or not chat.ready_to_type():
+				_guild_says("SpeedChat++ is where you talk to your guild.\nYou can try that later.")
+				return
+			_hide_list()
+			chat.guild_chat()
+		"donate":
+			_ask_donate()
+		"leave":
+			_ask_leave()
+		"drop_task":
+			_guild_notice("Give up on this guild ToonTask? Everything your guild has done for it will be lost.", ["Yes", "No"], [_guild_send.bind("drop_task", member), _hide_dialog], {"title": "Guild"})
+		"show":
+			_show_card(member)
+		_:
+			_quick(member, what)
+
+
+func _guild_says(text: String) -> void:
+	_guild_notice(text, ["OK"], [_hide_dialog], {"title": "Guild"})
+
+
+func _guild_send(what: String, more: Dictionary) -> void:
+	_hide_dialog()
+	_hide_card()
+	_GUILD.send(what, more)
+
+
+func _ask_donate() -> void:
+	_guild_notice(
+		"How many jellybeans would you like to give to %s? You have %d.\n\nThey go in the guild bank, and you can't take them back out." % [_GUILD.called(), _GUILD.my_beans()],
+		["Donate", "Cancel"],
+		[_try_donate, _hide_dialog],
+		{"type": "How many?", "title": "Guild Bank", "longest": 4}
+	)
+
+
+func _try_donate() -> void:
+	var typed := _ask.typed.text.strip_edges()
+	var beans := typed.to_int() if typed.is_valid_int() else 0
+	if beans <= 0:
+		_guild_says("Type a number to donate that many jellybeans.")
+	elif beans > _HALL.MOST_GIVEN:
+		_guild_says("You can give up to %d jellybeans at a time." % _HALL.MOST_GIVEN)
+	elif beans > _GUILD.my_beans():
+		_guild_says("You don't have that many jellybeans.")
+	else:
+		_hide_dialog()
+		_GUILD.give(beans)
+
+
+func _ask_leave() -> void:
+	var alone := _GUILD.members().size() <= 1
+	var close := func() -> void:
+		_guild_notice("Close %s for good? Everyone will be out of the guild, and its jellybeans will be gone." % _GUILD.called(), ["Yes", "No"], [_guild_send.bind("disband", {}), _hide_dialog], {"title": "Guild"})
+	if _GUILD.my_rank() == _HALL.LEADER and alone:
+		close.call()
+	elif _GUILD.my_rank() == _HALL.LEADER:
+		_guild_notice("You are the leader of %s. If you leave, an officer or your longest member will lead it." % _GUILD.called(), ["Leave", "Close Guild", "Cancel"], [_guild_send.bind("leave", {}), close, _hide_dialog], {"title": "Guild"})
+	else:
+		_guild_notice("Are you sure you want to leave %s?" % _GUILD.called(), ["Yes", "No"], [_guild_send.bind("leave", {}), _hide_dialog], {"title": "Guild"})
+
+
+func _guild_choices(av: int, here: bool) -> Array[Dictionary]:
+	var choices: Array[Dictionary] = [
+		{"id": "goto", "kind": "goto", "words": "Go To", "tint": _LOOK.ORANGE, "off": not here},
+		{"id": "whisper", "kind": "whisper", "words": "Whisper", "tint": _LOOK.GREEN, "off": not here},
+		{"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here},
+	]
+	if not FriendsBook.knows(av):
+		choices.append({"id": "befriend", "kind": "friend", "words": "Add Friend", "tint": _LOOK.TEAL, "off": not here})
+	var rank := _GUILD.rank_of(av)
+	if _GUILD.my_rank() == _HALL.LEADER:
+		if rank == _HALL.OFFICER:
+			choices.append({"id": "down", "kind": "", "words": "Make a Member", "tint": _LOOK.PURPLE})
+		else:
+			choices.append({"id": "up", "kind": "", "words": "Make an Officer", "tint": _LOOK.PURPLE})
+		choices.append({"id": "lead", "kind": "", "words": "Make the Leader", "tint": _LOOK.PURPLE})
+	if _GUILD.my_rank() >= _HALL.OFFICER and _GUILD.my_rank() > rank:
+		choices.append({"id": "kick", "kind": "remove", "words": "Remove from Guild", "tint": _LOOK.RED, "wide": true})
+	return choices
+
+
+func _ask_rank(what: String) -> void:
+	var av := FriendsBook.avatar_of(_picked)
+	var called := FriendsBook.shown_name(_picked)
+	match what:
+		"up":
+			_guild_send("rank", {"av": av, "rank": _HALL.OFFICER})
+		"down":
+			_guild_send("rank", {"av": av, "rank": _HALL.MEMBER})
+		"lead":
+			_guild_notice("Make %s the leader of %s? You will be an officer." % [called, _GUILD.called()], ["Yes", "No"], [_guild_send.bind("rank", {"av": av, "rank": _HALL.LEADER}), _hide_dialog], {"title": "Guild"})
+		"kick":
+			_guild_notice("Take %s out of the guild?" % called, ["Yes", "No"], [_guild_send.bind("kick", {"av": av}), _hide_dialog], {"title": "Guild"})
+
+
+## Quill Signwell at the Guild Desk opens this.
+func start_guild() -> void:
+	_guild_notice(
+		"What will your guild be called? You can use up to %d letters.\n\nStarting it costs %d jellybeans, and you have %d." % [_HALL.LONGEST, _GUILD.PRICE, _GUILD.my_beans()],
+		["Start Guild", "Cancel"],
+		[_try_start, _hide_dialog],
+		{"type": "Guild Name", "title": "Start a Guild", "longest": _HALL.LONGEST}
+	)
+
+
+func _try_start() -> void:
+	var called := _HALL.tidy(_ask.typed.text)
+	if called.length() < _HALL.SHORTEST:
+		_guild_says("A guild name needs at least %d letters." % _HALL.SHORTEST)
+	elif _GUILD.my_beans() < _GUILD.PRICE:
+		_guild_says("You need %d jellybeans to start a guild." % _GUILD.PRICE)
+	else:
+		_guild_notice("Writing it in the book. . .", ["Cancel"], [_hide_dialog], {"title": "Guild"})
+		_GUILD.send("make", {"name": called})
+
+
+## Patty Perks opens this. Other upgrades can go in the same list later.
+func show_guild_shop() -> void:
+	var captions: Array = []
+	var actions: Array = []
+	for kind: Dictionary in _BOOSTS.KINDS:
+		captions.append(kind["title"])
+		actions.append(_show_lengths.bind(String(kind["id"])))
+	captions.append("Cancel")
+	actions.append(_hide_dialog)
+	var running := _BOOSTS.words()
+	_guild_notice(
+		"Which booster would you like? It works for everyone in %s.\n\nYour guild has %d guild coins.%s" % [_GUILD.called(), _coins(), "\nOn now: %s" % running if running != "" else ""],
+		captions, actions, {"title": "Guild Boosters", "stack": true})
+
+
+func _coins() -> int:
+	return int(_GUILD.mine().get("coins", 0))
+
+
+func _show_lengths(booster: String) -> void:
+	var captions: Array = []
+	var actions: Array = []
+	for index: int in _BOOSTS.LENGTHS.size():
+		var pick: Dictionary = _BOOSTS.LENGTHS[index]
+		captions.append("%s: %d coins" % [pick["words"], int(pick["coins"])])
+		actions.append(_ask_boost.bind(booster, index))
+	captions.append("Back")
+	actions.append(show_guild_shop)
+	_guild_notice("How long would you like %s?\n\nYour guild has %d guild coins." % [_BOOSTS.title(booster), _coins()], captions, actions, {"title": "Guild Boosters", "stack": true})
+
+
+func _ask_boost(booster: String, length: int) -> void:
+	var pick: Dictionary = _BOOSTS.LENGTHS[length]
+	var cost := int(pick["coins"])
+	if _GUILD.my_rank() < _HALL.OFFICER:
+		_guild_says("Only the leader and officers can buy boosters.")
+	elif _coins() < cost:
+		_guild_says("Your guild needs %d guild coins for that. Finish guild ToonTasks to earn more!" % cost)
+	else:
+		_guild_notice("Spend %d guild coins on %s for %s?" % [cost, _BOOSTS.title(booster), pick["words"]], ["Yes", "No"], [_guild_send.bind("boost", {"booster": booster, "length": length}), _hide_dialog], {"title": "Guild Boosters"})
+
+
+func _on_guild(msg: Dictionary) -> void:
+	if String(msg.get("do", "")) == "note":
+		_guild_says(String(msg.get("text", "")))
+		return
+	var context := int(msg.get("context", 0))
+	if FriendsBook.ignored_av(int(msg.get("from_av", 0))):
+		_GUILD.send("answer", {"context": context, "said": "no"})
+		return
+	var toon := _host()
+	if _ask.open() or (toon != null and bool(toon.get("_battle_hold"))):
+		_GUILD.send("answer", {"context": context, "said": "busy"})
+		return
+	_guild_notice("%s would like you to join the guild %s!" % [msg.get("from_name", "Toon"), msg.get("name", "")], ["Yes", "No"], [
+		_guild_send.bind("answer", {"context": context, "said": "yes"}),
+		_guild_send.bind("answer", {"context": context, "said": "no"})], {"title": "Guild", "face": _asker_face.bind(int(msg.get("from_av", 0)))})
+
+
+## The Toon who is asking, once the picture is ready.
+func _asker_face(av: int) -> Texture2D:
+	var where := ToonSocial.lookup(av)
+	if where.is_empty():
+		return null
+	return _faces.face(av, where.get("style", {}), where.get("accessories", {}))

@@ -269,6 +269,7 @@ func _send() -> void:
 		"spot": _VISIT.plain(_place).get_file().get_basename().replace("_", " "),
 		"av": av,
 		"name": style.display_name(),
+		"guild": preload("res://scenes/guilds/guild_book.gd").called(),
 		"x": where.x,
 		"y": where.y,
 		"z": where.z,
@@ -462,6 +463,7 @@ func _apply(channel: String) -> void:
 	actor.set_meta("peer", peer)
 	actor.set_meta("av", int(state.get("av", 0)))
 	actor.set_meta("gm", int(state.get("gm", 0)))
+	actor.set_meta("guild", String(state.get("guild", "")).left(24))
 	actor.set_meta("hp", int(state.get("hp", 15)))
 	actor.set_meta("max_hp", int(state.get("max_hp", 15)))
 	if bool(actor.get_meta("ran_home", false)) and jumped:

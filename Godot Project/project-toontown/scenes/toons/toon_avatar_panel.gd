@@ -9,6 +9,7 @@ const _CARD := preload("res://scenes/friends/friend_card.gd")
 const _ASK := preload("res://scenes/friends/friend_ask.gd")
 const _GAGS := preload("res://scenes/friends/friend_gags.gd")
 const _FACTS := preload("res://scenes/friends/friend_facts.gd")
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 
 var _av := 0
 var _called := ""
@@ -105,7 +106,7 @@ func _hide_side() -> void:
 
 func _fill_card() -> void:
 	var laff := int(_actor.get_meta("hp", 15))
-	_card.set_facts(true, _LOOK.place_of(ToonSocial.lookup(_av)), Vector2i(laff, int(_actor.get_meta("max_hp", laff))))
+	_card.set_facts(true, _LOOK.place_of(ToonSocial.lookup(_av)), Vector2i(laff, int(_actor.get_meta("max_hp", laff))), String(ToonSocial.lookup(_av).get("guild", "")))
 	var blocked := FriendsBook.ignored_av(_av)
 	var known := FriendsBook.knows(_av)
 	var choices: Array[Dictionary] = [
@@ -120,6 +121,8 @@ func _fill_card() -> void:
 	else:
 		choices.append({"id": "friend", "kind": "friend", "words": "Add Friend", "tint": _LOOK.TEAL, "off": blocked})
 		choices.append({"id": "ignore", "kind": "ignore", "words": "Stop Ignoring" if blocked else "Ignore", "tint": _LOOK.RED})
+	if _GUILD.my_rank() >= 1 and String(ToonSocial.lookup(_av).get("guild", "")) == "":
+		choices.append({"id": "guild", "kind": "guild", "words": "Invite to Guild", "tint": _LOOK.PURPLE, "off": blocked, "wide": true})
 	var peer := int(_actor.get_meta("peer", -1))
 	if peer >= 0 and not BoardingParty.zone_info().is_empty():
 		var group := _in_my_group(peer)
@@ -147,6 +150,8 @@ func _on_card_button(what: String) -> void:
 				friends.call("ask_remove", {"id": "av:%d" % _av, "name": _called})
 		"ignore":
 			_ask_ignore()
+		"guild":
+			_GUILD.send("invite", {"av": _av})
 		"group":
 			_group_act()
 

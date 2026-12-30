@@ -365,7 +365,8 @@ static func resolve(text: String) -> int:
 
 
 static func bean_scale(kind: String) -> int:
-	var scale := 1
+	# A guild's booster doubles the same payouts.
+	var scale := preload("res://scenes/guilds/guild_boosts.gd").times("beans")
 	var on := _on()
 	# Double Jellybeans covers every payout and stacks with a specific one. Jellybean Day and
 	# Jellybean Week only ever doubled party beans.

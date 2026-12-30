@@ -693,8 +693,11 @@ func track_experience() -> Array:
 
 
 func set_hp(current: int, maximum: int) -> void:
+	var before := hp
 	max_hp = maxi(maximum, 1)
 	hp = clampi(current, 0, max_hp)
+	if hp == 0 and before > 0:
+		load("res://scenes/achievements/achievements.gd").note("sad")
 	hp_changed.emit(hp, max_hp)
 
 

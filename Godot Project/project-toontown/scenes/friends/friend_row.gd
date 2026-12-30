@@ -28,7 +28,7 @@ func _init() -> void:
 
 func setup(friend: Dictionary, whisper: Callable, go: Callable) -> void:
 	record = friend
-	if FriendsBook.avatar_of(friend) <= 0 or bool(friend.get("ignored", false)):
+	if FriendsBook.avatar_of(friend) <= 0 or bool(friend.get("ignored", false)) or bool(friend.get("me", false)):
 		return
 	_whisper = _BUTTON.make(self, "whisper", "", _LOOK.GREEN, whisper, "Whisper")
 	_go = _BUTTON.make(self, "goto", "", _LOOK.ORANGE, go, "Go To")

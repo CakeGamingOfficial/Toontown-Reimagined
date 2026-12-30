@@ -156,6 +156,8 @@ const _FLOORS: Array[Vector2i] = [
 	Vector2i(3, 4), Vector2i(3, 5), Vector2i(4, 5), Vector2i(5, 5),
 ]
 const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
+## What each department puts after a shop's name. A building shared by departments is "Inc."
+const _ENDINGS := {"c": "Corp.", "l": "LLP", "m": "Trust", "s": "Co.", "p": "Labs"}
 const _LIGHT_OFF := Color(0.5, 0.5, 0.5)
 const _LIGHT_ON := Color(1.0, 1.0, 1.0)
 ## ElevatorUtils.getLeftClosePoint for a normal elevator. Open is the origin.
@@ -1062,7 +1064,7 @@ func _mixed_sign(tower: Node3D, title: String) -> void:
 	var panel: Array = _MODULAR_PANEL
 	var room: Vector2 = panel[1]
 	# A short name on a big panel stays about as large as on any cog building.
-	var label := _name_label(title.strip_edges() + ", Inc." if title.strip_edges() != "" else "Cogs, Inc.", room, 0.5)
+	var label := _name_label(_company(title), room, 0.5)
 	tower.add_child(label)
 	label.position = panel[0]
 
@@ -2201,7 +2203,7 @@ func _mount_nameplate(origin: Node3D, title: String, track: String) -> void:
 	plate.set_meta("no_solid", true)
 	plate.scale = Vector3(size.x / 0.5333, size.y / 0.2667, _PLATE_DEEP / 0.031)
 	holder.add_child(plate)
-	var words := _name_label(title + ", Inc." if title != "" else "Cogs, Inc.", Vector2(size.x * 0.79, size.y * 0.5), 1.7)
+	var words := _name_label(_company(title, track), Vector2(size.x * 0.79, size.y * 0.5), 1.7)
 	words.position = Vector3(0.0, size.y * 0.09, _PLATE_DEEP * 0.62)
 	holder.add_child(words)
 	var dept := _name_label(String(_NAMES.get(track, "Bossbot")), Vector2(size.x * 0.6, size.y * 0.17), 1.2)
@@ -2367,13 +2369,22 @@ func _tint(node: Node, color: Color) -> void:
 		_tint(child, color)
 
 
-func _caption(title: String, track: String) -> String:
+## The shop's name with the Cogs' ending. Leave the department out for a shared building.
+static func _company(title: String, track := "") -> String:
 	var line := title.strip_edges()
-	if line == "":
-		line = "Cogs, Inc."
-	else:
-		line += ", Inc."
-	return line + "\n" + String(_NAMES.get(track, "Bossbot"))
+	return "%s, %s" % [line if line != "" else "Cogs", _ENDINGS.get(track, "Inc.")]
+
+
+## The name on the tag that floats at a Cog building. It is the same as on its sign.
+func tag_title(row: Dictionary) -> String:
+	var title := String(row.get("title", ""))
+	if bool(row.get("cogdo", false)):
+		return _field_caption(title)
+	return _company(title, "" if _MIXED.has(String(row.get("mix", ""))) else _face_track(row))
+
+
+func _caption(title: String, track: String) -> String:
+	return _company(title, track) + "\n" + String(_NAMES.get(track, "Bossbot"))
 
 
 func _floors(elevator: Node, floors: int) -> void:

@@ -48,6 +48,7 @@ const _REOPEN_PAD := 4.0
 ## window height, the way the SpeedChat buttons already are.
 const _REF_HEIGHT := 974.0
 const _SAY_LIMIT := 120
+const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _HELP := "Welcome to SpeedChat++. Main shows the channels left on in the gear menu. Each other tab is one channel."
 const _TAB_MAIN := 0
 const _TAB_SYSTEM := 1
@@ -202,6 +203,7 @@ func setup(tasks: ToonTasks) -> void:
 	var social := ToonSocial.live()
 	if social != null and not social.heard.is_connected(_hear):
 		social.heard.connect(_hear)
+		social.guild_heard.connect(_hear_guild)
 	var dev := get_node_or_null("/root/DevConsole")
 	if dev != null and dev.has_signal("changed") and not dev.is_connected("changed", _on_console):
 		dev.connect("changed", _on_console)
@@ -625,6 +627,9 @@ func _choose(raw: String, trick: int = -1, emote: int = -1) -> void:
 	said_trick = trick
 	if _whisper_name != "":
 		_send_whisper(spoken, true)
+		return
+	if _to_guild():
+		_send_guild(spoken, true)
 		return
 	_remember(spoken)
 	phrase_is_speedchat = true
@@ -1099,6 +1104,7 @@ func _select_tab(index: int) -> void:
 	_tab = index
 	for tab_index in _tabs.size():
 		_style_tab(_tabs[tab_index], tab_index == _tab)
+	_hint()
 	_refresh_log()
 
 
@@ -1138,6 +1144,9 @@ func _send_typed(text: String) -> void:
 		return
 	if _whisper_name != "":
 		_send_whisper(spoken, false)
+		return
+	if _to_guild():
+		_send_guild(spoken, false)
 		return
 	_remember(spoken)
 	phrase_is_speedchat = false
@@ -1180,8 +1189,40 @@ func _end_whisper() -> void:
 	_whisper_name = ""
 	_whisper_slot = -1
 	_whisper_av = 0
-	if _entry != null:
-		_entry.placeholder_text = "Press Enter to chat"
+	_hint()
+
+
+## What the empty typing line says: who will hear it.
+func _hint() -> void:
+	if _entry != null and _whisper_name == "":
+		_entry.placeholder_text = "To %s" % _GUILD.called() if _tab == _TAB_GUILD and _GUILD.called() != "" else "Press Enter to chat"
+
+
+## Everything said while the Guild tab is open goes to the guild, wherever they are.
+func _to_guild() -> bool:
+	return _tab == _TAB_GUILD and _dock != null and _dock.visible and _GUILD.called() != ""
+
+
+## The Guild page's Chat button.
+func guild_chat() -> void:
+	_show_dock()
+	_select_tab(_TAB_GUILD)
+	_entry.grab_focus()
+
+
+func _send_guild(spoken: String, speedchat: bool) -> void:
+	_GUILD.send("say", {"text": spoken, "speedchat": speedchat})
+	_log_guild(_speaker_name(), spoken, _speaker_color().to_html(false))
+	_tap()
+
+
+## A guildmate never pulls the box onto the Guild tab. The next thing typed would go there.
+func _hear_guild(from_name: String, text: String) -> void:
+	_log_guild(from_name, text, "6a3fb5")
+
+
+func _log_guild(who: String, text: String, ink: String) -> void:
+	_append("guild", "[color=#7a5a3a]%s[/color] [color=#6a3fb5][lb]Guild[rb][/color] [color=#%s]%s[/color]: %s" % [_clock(), ink, _bb(who), _bb(text)], -1)
 
 
 func _send_whisper(spoken: String, speedchat: bool) -> void:

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_build_room()
 	_place_flippy()
 	preload("res://scenes/interiors/silly_meter.gd").attach(self)
+	preload("res://scenes/guilds/guild_desk.gd").place(self)
 	_play_music()
 	_TOON.attach(self)
 

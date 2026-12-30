@@ -15,6 +15,12 @@ signal secret_code(code: String)
 signal secret_note(text: String)
 signal dropped_friend(av: int)
 signal card_ready(card: Dictionary)
+## A guild message that asks or says something. "do" is invited or note.
+signal guild_asked(msg: Dictionary)
+signal guild_heard(from_name: String, text: String)
+
+const _GUILDS := preload("res://scenes/guilds/guild_hall.gd")
+const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
 
 ## Whether a game and a server can play together. Raise _VERSION when what they
 ## say to each other changes in a way an older game would get wrong, and raise
@@ -47,6 +53,7 @@ var _later: Dictionary = {}
 var _context := 1
 ## Peers that have said which version they are.
 var _greeted: Dictionary = {}
+var _guilds := _GUILDS.new(self)
 
 
 static func live() -> ToonSocial:
@@ -212,7 +219,9 @@ func _turn_away(peer: int, code: int) -> void:
 		net.turn_away(peer)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if ToonNet.is_authority():
+		_guilds.tick(delta)
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
 	var pending: Array = _later.keys()
@@ -289,6 +298,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_try_secret(msg, from_peer)
 	elif kind == "unfriend":
 		_relay_unfriend(msg)
+	elif kind == "guild":
+		_guilds.handle(msg, from_peer)
 
 
 func _route_card(msg: Dictionary, from_peer: int) -> void:
@@ -579,6 +590,31 @@ func _show(msg: Dictionary) -> void:
 		_answer_card(int(msg.get("to_av", 0)))
 	elif kind == "card_give" or kind == "card_fail":
 		card_ready.emit(msg)
+	elif kind == "guild":
+		_show_guild(msg)
+
+
+func _show_guild(msg: Dictionary) -> void:
+	var what := String(msg.get("do", ""))
+	if what == "say":
+		var from_av := int(msg.get("from_av", 0))
+		if FriendsBook.ignored_av(from_av):
+			return
+		var clear := bool(msg.get("speedchat", false)) or FriendsBook.true_friend_of(from_av)
+		guild_heard.emit(String(msg.get("from_name", "Toon")), String(msg.get("text", "")) if clear else _garble())
+	elif what == "invited" or what == "note":
+		guild_asked.emit(msg)
+	else:
+		var line := _GUILD_BOOK.receive(msg)
+		if line != "":
+			_show_banner(line)
+
+
+func _show_banner(text: String) -> void:
+	var chat := get_tree().root.find_child("SpeedChat", true, false)
+	var hud := chat.get_parent() as CanvasLayer if chat != null else null
+	if hud != null:
+		preload("res://scenes/chat/game_notice.gd").tell(hud, text)
 
 
 func _show_chat(msg: Dictionary) -> void:
@@ -586,7 +622,7 @@ func _show_chat(msg: Dictionary) -> void:
 	if from_av == ToonRoster.avatar_id() or FriendsBook.ignored_av(from_av):
 		return
 	var the_whisper := String(msg.get("kind", "")) == "whisper"
-	if the_whisper and not FriendsBook.has_id("av:%d" % from_av):
+	if the_whisper and not FriendsBook.has_id("av:%d" % from_av) and not _GUILD_BOOK.has(from_av):
 		return
 	var text := String(msg.get("text", ""))
 	if not bool(msg.get("speedchat", false)) and not FriendsBook.true_friend_of(from_av):

@@ -589,7 +589,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_asking = true
 	_ask_seq = seq
 	var building := int(fight.get("building", 0)) != 0
-	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
+	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0))) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_menu.denied = _MINI.denied(fight)
 	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
 	_menu.chooser = _hud

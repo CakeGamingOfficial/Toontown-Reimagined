@@ -6615,6 +6615,7 @@ func _add_world_tags(style: ToonStyle) -> void:
 	add_child(_margins)
 	_margins.call("setup", Nametags.under(_hud()))
 	var spoken := "Toon" if style == null else style.display_name()
+	_player.set_meta("my_tag", true)
 	_nametags.add(_player, spoken, "player")
 	var host := get_parent()
 	if host == null:

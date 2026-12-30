@@ -1024,8 +1024,9 @@ func _earned_for(fight: Dictionary, peer: int) -> Array:
 	var row: Variant = book.get(str(peer), [0, 0, 0, 0, 0, 0, 0])
 	var earned: Array = []
 	var source: Array = row if row is Array else []
+	var times := 2.0 if preload("res://scenes/guilds/guild_hall.gd").boosted(ToonNet.avatar_of(peer), "gags") else 1.0
 	for track in ToonLoadout.TRACK_COUNT:
-		earned.append(int(round(float(source[track]))) if track < source.size() else 0)
+		earned.append(int(round(float(source[track]) * times)) if track < source.size() else 0)
 	return earned
 
 

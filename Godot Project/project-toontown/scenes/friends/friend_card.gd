@@ -17,6 +17,7 @@ var _called := ""
 var _true := false
 var _online := false
 var _place := ""
+var _guild := ""
 var _laff := Vector2i.ZERO
 var _fur := _LOOK.GREY
 var _choices: Array[Dictionary] = []
@@ -80,12 +81,13 @@ func _aim(portrait: ToonActor) -> void:
 
 
 ## `laff` is what they have and the most they can have, or nothing when it is not known.
-func set_facts(online: bool, place: String, laff: Vector2i) -> void:
-	if _online == online and _place == place and _laff == laff:
+func set_facts(online: bool, place: String, laff: Vector2i, guild := "") -> void:
+	if _online == online and _place == place and _laff == laff and _guild == guild:
 		return
 	_online = online
 	_place = place
 	_laff = laff
+	_guild = guild
 	queue_redraw()
 
 
@@ -180,3 +182,6 @@ func _draw() -> void:
 		_LOOK.icon(self, "heart", Vector2(size.x - 24.0 * k, y * k), 9.0 * k, _LOOK.PINK)
 	if _online:
 		_LOOK.ART.fit(self, _place, Vector2(left, (y + 19.0) * k), int(14.0 * k), room, Color(_LOOK.INK, 0.8), 0.0)
+	if _guild != "":
+		_LOOK.icon(self, "guild", Vector2(left + 6.0 * k, (y + 38.0) * k), 7.0 * k, _LOOK.PURPLE)
+		_LOOK.ART.fit(self, _guild, Vector2(left + 17.0 * k, (y + 38.0) * k), int(14.0 * k), room - 17.0 * k, _LOOK.PURPLE.darkened(0.25), 0.0)

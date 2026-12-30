@@ -596,6 +596,9 @@ static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Ar
 		var bonus := int(extra[dept])
 		if bonus > 0 and _wearing(parts, dept):
 			gained[dept] += bonus
+	# A guild's booster doubles all of it, the bonus too.
+	for dept in gained.size():
+		gained[dept] *= preload("res://scenes/guilds/guild_boosts.gd").times("promotion")
 	return gained
 
 
