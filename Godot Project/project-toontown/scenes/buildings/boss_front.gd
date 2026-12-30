@@ -34,6 +34,15 @@ const _THEATER_SOLID: Array = [
 	[Vector3(7.2, -6.6, 6.0), Vector3(4.6, 3.6, 12.0)],
 	[Vector3(22.8, -6.6, 6.0), Vector3(4.6, 3.6, 12.0)],
 ]
+## What stands on the sidewalk in front of the insurance office, and its two pillars.
+const _OFFICE_SOLID: Array = [
+	[Vector3(2.3, -6.6, 2.6), Vector3(4.2, 3.4, 5.2)],
+	[Vector3(10.0, -4.3, 3.5), Vector3(1.4, 1.4, 7.0)],
+	[Vector3(6.9, -7.5, 2.4), Vector3(4.2, 2.8, 4.8)],
+	[Vector3(28.6, -8.2, 2.4), Vector3(3.6, 5.0, 4.8)],
+	[Vector3(1.8, -2.4, 12.0), Vector3(4.6, 4.6, 24.0)],
+	[Vector3(28.2, -2.4, 12.0), Vector3(4.6, 4.6, 24.0)],
+]
 
 var _thumb: Node3D
 var _ball: Node3D
@@ -59,6 +68,11 @@ func _build(id: String) -> void:
 	_add(String(_PLACES.of(id)["front"]))
 	if id == _PLACES.METRONOME:
 		_build_studio()
+	if id == _PLACES.AUDITOR:
+		set_meta("no_solid", true)
+		_shop = get_parent() as Node3D
+		_cover_shop()
+		_block(_OFFICE_SOLID)
 	if id == _PLACES.CRITIC:
 		# The street would merge this with the shop, and then both would go.
 		set_meta("no_solid", true)
@@ -93,7 +107,7 @@ func _build(id: String) -> void:
 	_block(_SOLID)
 
 
-## The courthouse stands where the shop was, so the shop is not drawn. Its door still works.
+## The new building stands where the shop was, so the shop is not drawn. Its door still works.
 ## The street draws all its shops as one, so this one has to come out of that first.
 func _cover_shop() -> void:
 	_BATCH.unfold(_shop)

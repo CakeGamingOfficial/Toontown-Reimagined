@@ -185,6 +185,7 @@ var _badge: MeshInstance3D
 var _health_scale := Vector3.ONE
 var _hp := -1
 var _max_hp := 1
+var _unseen := false
 var _health_condition := -1
 var _blink := 0.0
 var _blink_red := true
@@ -745,6 +746,15 @@ func set_battle_hp(current: int, maximum: int) -> void:
 		_paint_health()
 
 
+## In the dark the light on its chest goes out, so it says nothing. See night_audit.gd.
+func hide_battle_hp(hidden: bool) -> void:
+	if hidden == _unseen:
+		return
+	_unseen = hidden
+	_health_condition = -1
+	_paint_health()
+
+
 func _ensure_health() -> void:
 	if _health != null and is_instance_valid(_health):
 		var away := bool(get_meta("name_away", false))
@@ -802,6 +812,7 @@ func _hide_health() -> void:
 
 
 func _drop_health() -> void:
+	_unseen = false
 	_health = null
 	_health_disc = null
 	_health_glow = null
@@ -814,6 +825,12 @@ func _drop_health() -> void:
 
 func _paint_health() -> void:
 	if _health == null or not is_instance_valid(_health) or _health_mat == null or _glow_mat == null:
+		return
+	if _unseen:
+		_health_condition = -1
+		_health.scale = _health_scale
+		_health_mat.albedo_color = Color(0.2, 0.22, 0.3)
+		_glow_mat.albedo_color = Color(0.2, 0.22, 0.3, 0.0)
 		return
 	var ratio := clampf(float(_hp) / float(maxi(_max_hp, 1)), 0.0, 1.0)
 	var condition := 5

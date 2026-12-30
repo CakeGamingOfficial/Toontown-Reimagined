@@ -28,6 +28,7 @@ const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
@@ -218,6 +219,7 @@ func _ready() -> void:
 	_gags = load("res://scenes/battle/gag_movie.gd").new()
 	_gags.name = "GagMovie"
 	add_child(_gags)
+	_gags.connect("farewell_began", func() -> void: _banner.text = "")
 	_gags.call("set_lineup", Callable(self, "_battle_actors"), Callable(self, "_battle_cogs"))
 	var view := get_viewport()
 	if view != null and not view.size_changed.is_connected(_layout):
@@ -1223,7 +1225,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS) and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS) and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1275,7 +1277,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1363,7 +1365,11 @@ func _apply_beat(beat: Dictionary) -> void:
 		_shown["b:%d" % int(beat.get("cog", 0))] = 1
 	if String(beat.get("kind", "")) in _CROWD.KINDS or bool(beat.get("cheered", false)):
 		get_tree().call_group("theater_show", "tell", beat, _actor_for)
-	if String(beat.get("kind", "")) in ["double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
+	if String(beat.get("kind", "")) in _NIGHT.KINDS or bool(beat.get("paid", false)):
+		get_tree().call_group("night_show", "tell", beat, _actor_for)
+	if String(beat.get("kind", "")) in ["lights_out", "lights_on"]:
+		_shown["n:%d" % int(beat.get("cog", 0))] = int(String(beat["kind"]) == "lights_out")
+	if String(beat.get("kind", "")) in ["bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1495,6 +1501,9 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and bool(beat.get("old_joke", false)):
 		text += "\nHeard It!"
 		color = _BEAT.PLUM.lightened(0.25)
+	if hit and bool(beat.get("paid", false)):
+		text += "\nPaid!"
+		color = _MINI.GOLD
 	var surge := String(beat.get("surge", ""))
 	if surge != "":
 		text += "\n" + surge
@@ -1985,6 +1994,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug_was", 0))
 			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball_was", false)))
 			_shown["b:%d" % int(suit.get("id", 0))] = int(bool(suit.get("double_was", false)))
+			_shown["n:%d" % int(suit.get("id", 0))] = int(suit.get("dark_was", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade_was", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
@@ -1994,6 +2004,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["d:%d" % int(suit.get("id", 0))] = int(suit.get("dug", 0))
 			_shown["w:%d" % int(suit.get("id", 0))] = int(bool(suit.get("ball", false)))
 			_shown["b:%d" % int(suit.get("id", 0))] = int(bool(suit.get("double", false)))
+			_shown["n:%d" % int(suit.get("id", 0))] = int(suit.get("dark", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
@@ -2172,6 +2183,9 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if _CROWD.is_critic(suit) and cog is Node3D:
 				get_tree().call_group("theater_show", "aim_gavel", _center(fight.get("toons", [])), _center(fight.get("cogs", [])))
 				_say_for_round(fight, cog as Node3D, _CROWD.line(fight, suit))
+			if _NIGHT.is_auditor(suit) and cog is Node3D:
+				get_tree().call_group("night_show", "set_actors", _actor_for)
+				_say_for_round(fight, cog as Node3D, _NIGHT.line(suit, int(fight.get("round", 1))))
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2187,7 +2201,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			_clear_taunt(cog, fight)
 			if state != "movie" and not _movie_playing():
 				_show_prototypes(suit, cog)
-		_show_cog_health(suit, cog, faceoff or state == "reserves")
+		_show_cog_health(suit, cog, faceoff or state == "reserves", _in_the_dark(fight))
 		_show_savings(fight, suit, cog as Node3D)
 		_show_overtime(fight, suit, cog as Node3D)
 		_show_upgrade(fight, suit, cog as Node3D)
@@ -2347,7 +2361,7 @@ func _on_overtime(fight: Dictionary, cog_id: int) -> bool:
 ## A cog building hands the same ids to the cogs on a floor every time. Until
 ## the round starts, the health kept for that id can be from a cog that was
 ## already defeated, which made a new one walk up blinking red.
-func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool) -> void:
+func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool, dark: bool) -> void:
 	if not cog.has_method("set_battle_hp"):
 		return
 	var cog_id := int(suit.get("id", 0))
@@ -2359,6 +2373,17 @@ func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool) -> void:
 		cog.remove_meta("risen")
 	var hp := int(_shown.get("c:%d" % cog_id, suit.get("hp", 1)))
 	cog.call("set_battle_hp", hp, int(suit.get("max_hp", hp)))
+	if cog.has_method("hide_battle_hp"):
+		cog.call("hide_battle_hp", dark)
+
+
+## The bulb of a Cog whose health nobody can see.
+const _DARK_BULB := Color(0.3, 0.32, 0.4)
+
+
+## The Night Auditor turned the lights off, so nobody can see how the Cogs are doing.
+func _in_the_dark(fight: Dictionary) -> bool:
+	return int(_shown.get("n:%d" % int(_NIGHT.auditor(fight).get("id", 0)), 0)) > 0
 
 
 ## The toontorial battle card: level line and a bar that rides above the cog.
@@ -2429,10 +2454,13 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["JUDGING", _CROWD.GOLD])
 			elif _CROWD.rules(suit) and not _movie_playing():
 				words.append(["VERDICT!", _CROWD.RED])
+			if _NIGHT.collects(suit) and not _movie_playing():
+				words.append(["BILL IS DUE!", _NIGHT.RED])
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
-			card.show_cog(dept, title, hp, maximum, _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words, String(suit.get("name", "")))
+			var unseen := _in_the_dark(fight)
+			card.show_cog(dept, title, hp, maximum, _DARK_BULB if unseen else _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words, String(suit.get("name", "")), unseen)
 			# The name is on the card now, so the tag over the head makes way for it.
 			body.set_meta("carded", Engine.get_process_frames())
 			var effects := card.get_node("Effects") as _EFFECTS

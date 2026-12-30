@@ -8,7 +8,8 @@ extends Node3D
 ## his own wrecking ball comes down on him. The Metronome can't stop swinging. He counts faster
 ## and faster, gets it wrong, stands dead still for one last tick, and flies to pieces. The
 ## Critic hears applause for the first time in his life. He takes a bow by mistake, likes it,
-## and takes one bow too many.
+## and takes one bow too many. The Night Auditor loses count and starts over with sheep, which
+## puts him to sleep, until his own alarm clock goes off.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -19,8 +20,9 @@ const _CRACK := "res://assets/buildings/boss/crack.glb"
 const _BALL := "res://assets/buildings/boss/groundbreaker_ball.glb"
 const _ROSE := "res://assets/buildings/boss/critic_rose.glb"
 const _NOTE := "res://assets/buildings/boss/loud_note.glb"
+const _NIGHT := "res://assets/buildings/boss/auditor_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -45,6 +47,13 @@ const _LINES: Dictionary = {
 		[4.4, 2.0, "Thank you! Thank you! You're too kind!"],
 		[6.8, 1.6, "Five stars! ENCORE!"],
 	],
+	_OUTFITS.AUDITOR: [
+		[0.1, 1.8, "Wait! I lost count!"],
+		[2.1, 1.3, "One sheep..."],
+		[3.5, 1.2, "Two sheep..."],
+		[4.8, 1.9, "Three... shee... zzz..."],
+		[7.9, 1.1, "I'M AWAKE! I'M AWA--"],
+	],
 }
 # The Groundbreaker's times.
 const _OPENS := 1.5
@@ -62,6 +71,14 @@ const _FLOWERS := 0.9
 const _BOW := 2.7
 const _BOWS_AGAIN := 4.5
 const _ENCORE := 6.6
+# The Night Auditor's times: when the first sheep jumps, how far apart they are, when he is fast
+# asleep, and when the clock comes down and goes off.
+const _FENCE_UP := 1.6
+const _FLOCK := 1.35
+const _HOP := 1.25
+const _ASLEEP := 5.6
+const _CLOCK_FROM := 6.6
+const _CLOCK_RINGS := 7.5
 
 var _who := ""
 var _cog: Node3D
@@ -80,6 +97,10 @@ var _lean := 0.0
 var _dip := 0.0
 var _life := 2.1
 var _thrown := 0
+var _flock: Array[Node3D] = []
+var _snores: Array[Node3D] = []
+var _fence: Node3D
+var _alarm: Node3D
 
 
 static func has(outfit: String) -> bool:
@@ -103,6 +124,14 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 	if outfit == _OUTFITS.GROUNDBREAKER:
 		_hole = _prop(_CRACK)
 		_ball = _prop(_BALL)
+	elif outfit == _OUTFITS.AUDITOR:
+		_fence = _prop(_NIGHT % "fence")
+		_alarm = _prop(_NIGHT % "clock")
+		for _index: int in 3:
+			_flock.append(_prop(_NIGHT % "sheep"))
+		for _index: int in 4:
+			_snores.append(_prop(_NIGHT % "z"))
+		get_tree().call_group("night_show", "lights_up")
 	elif outfit == _OUTFITS.CRITIC:
 		_life = 7.0
 		for _index: int in 16:
@@ -127,7 +156,9 @@ func play(elapsed: float, delta: float) -> Vector2:
 	if elapsed >= boom:
 		if _first("boom"):
 			_sound(_SFX + ("SZ_MM_cymbal.ogg" if _who == _OUTFITS.METRONOME else "MG_cannon_hit_dirt.ogg"))
-			if _who != _OUTFITS.CRITIC:
+			if _who == _OUTFITS.AUDITOR:
+				_alarm.visible = false
+			elif _who != _OUTFITS.CRITIC:
 				_scatter()
 		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
 			get_tree().call_group("theater_show", "blackout")
@@ -138,6 +169,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _dig(elapsed)
 	if _who == _OUTFITS.CRITIC:
 		return _bow(elapsed, delta)
+	if _who == _OUTFITS.AUDITOR:
+		return _count_sheep(elapsed)
 	return _tick(elapsed, delta)
 
 
@@ -146,6 +179,12 @@ func place() -> void:
 	var body := _cog.get_node_or_null("LoseActor") as Node3D
 	if body == null:
 		return
+	# The defeat takes the name away, and the speech bubble goes with it. He isn't done talking.
+	if _time < float(_BOOM_AT[_who]):
+		if _first("named"):
+			_cog.call("_add_nametag")
+	elif _first("unnamed"):
+		_cog.call("_release_nametag")
 	if not body.has_meta("home"):
 		body.set_meta("home", body.position)
 	var home: Vector3 = body.get_meta("home")
@@ -333,12 +372,80 @@ func _bow_shot() -> Array:
 	return _from(13.0 + (_time - 8.6) * 0.6, -3.2, 3.8, Vector3.UP * 4.4, 76.0, shake)
 
 
+# The Night Auditor
+
+func _count_sheep(elapsed: float) -> Vector2:
+	# The sheep's nose points to its own -X, and it jumps from one side of him to the other.
+	var face := Basis(Vector3.UP, atan2(_toward.x, _toward.z))
+	var across := face.x
+	var line := _spot + _toward * 4.4
+	var up := smoothstep(_FENCE_UP - 0.25, _FENCE_UP, elapsed) * (1.0 - smoothstep(6.0, 6.3, elapsed))
+	_fence.visible = up > 0.01
+	_fence.global_transform = Transform3D(face.scaled(Vector3(0.75, maxf(up, 0.01) * 0.75, 0.75)), line)
+	if elapsed >= _FENCE_UP - 0.2 and _first("fence"):
+		_sound(_SFX + "GUI_balloon_popup.ogg")
+	for index: int in _flock.size():
+		var since := elapsed - _FENCE_UP - 0.2 - index * _FLOCK
+		var along := since / _HOP
+		var sheep := _flock[index]
+		sheep.visible = along > 0.0 and along < 1.0
+		if not sheep.visible:
+			continue
+		if _first("baa%d" % index):
+			_sound(_SFX + "MG_pairing_jumping_signal.ogg", -4.0, 1.0 - index * 0.14)
+		var lean := lerpf(-0.45, 0.45, along)
+		var size := minf(minf(along, 1.0 - along) * 9.0, 1.0) * 0.72
+		sheep.global_transform = Transform3D((face * Basis(Vector3.BACK, lean)).scaled(Vector3.ONE * maxf(size, 0.01)), line + across * lerpf(6.5, -6.5, along) + Vector3.UP * (sin(along * PI) * 3.4))
+	var sleepy := smoothstep(3.6, _ASLEEP, elapsed)
+	var awake := elapsed >= _CLOCK_RINGS
+	for index: int in _snores.size():
+		var since := elapsed - 5.0 - index * 0.55
+		var letter := _snores[index]
+		letter.visible = since > 0.0 and since < 1.7 and not awake
+		var size := minf(since * 1.6, 1.0) * (0.35 + 0.1 * index)
+		letter.global_transform = Transform3D((face * Basis(Vector3.BACK, sin(since * 3.0) * 0.25)).scaled(Vector3.ONE * maxf(size, 0.01)), _spot + Vector3.UP * (_tall * 0.9 + since * 2.0) + _side * (1.4 + sin(since * 3.0) * 0.5) + _toward * 1.4)
+	if elapsed >= _CLOCK_FROM and not _said.has("boom"):
+		var fall := clampf((elapsed - _CLOCK_FROM) / 0.45, 0.0, 1.0)
+		var shake := sin(elapsed * 44.0) * 0.1 if awake else 0.0
+		var hop := absf(sin(elapsed * 21.0)) * 0.35 if awake else 0.0
+		_alarm.visible = true
+		_alarm.global_transform = Transform3D((face * Basis(Vector3.BACK, shake)).scaled(Vector3.ONE * 0.5), _spot + _side * 4.4 + _toward * 1.8 + Vector3.UP * (lerpf(20.0, 0.0, fall * fall) + hop))
+		if fall >= 1.0 and _first("clock"):
+			_sound(_HIT + "AA_drop_flowerpot.ogg")
+	if awake:
+		if _first("ring"):
+			_sound(_SFX + "telephone_ring.ogg", 3.0, 1.35)
+		_dip = 0.0
+		_lean = sin(elapsed * 40.0) * 0.05
+		# He goes in all directions at once.
+		return Vector2(2.7 + sin((elapsed - _CLOCK_RINGS) * 19.0) * 0.55, minf(elapsed - _CLOCK_RINGS, 2.0))
+	# He looks around for what he lost, then nods off on his feet, further forward each time.
+	_dip = -sleepy * (0.34 + sin(elapsed * 3.2) * 0.07)
+	_lean = sin(elapsed * 9.0) * 0.09 * (1.0 - smoothstep(1.0, 1.6, elapsed)) + sin(elapsed * 1.6) * 0.06 * (1.0 - sleepy * 0.5)
+	return Vector2.ZERO
+
+
+func _sheep_shot() -> Array:
+	var shake := _jolt(9.0, 0.5) + _jolt(_CLOCK_FROM + 0.45, 0.2)
+	if _time < 1.5:
+		return _from(9.4 - _time * 0.5, -2.4, 3.4, Vector3.UP * _tall * 0.7, 62.0, shake)
+	if _time < _ASLEEP - 0.3:
+		return _from(17.0 - _time * 0.3, 1.0, 4.4, Vector3.UP * _tall * 0.52, 62.0, shake)
+	if _time < _CLOCK_FROM - 0.1:
+		return _from(12.5 - (_time - _ASLEEP) * 0.6, 2.4, 5.0, Vector3.UP * _tall * 0.72, 62.0, shake)
+	if _time < 9.0:
+		return _from(13.5, 2.6, 3.8, Vector3.UP * _tall * 0.58 + _side * 1.6, 68.0, shake + (0.06 if _time >= _CLOCK_RINGS else 0.0))
+	return _from(13.0 + (_time - 9.0) * 0.6, -3.2, 3.8, Vector3.UP * 4.4, 76.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
 func shot() -> Array:
 	if _who == _OUTFITS.CRITIC:
 		return _bow_shot()
+	if _who == _OUTFITS.AUDITOR:
+		return _sheep_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

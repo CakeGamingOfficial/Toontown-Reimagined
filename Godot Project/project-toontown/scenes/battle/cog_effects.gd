@@ -8,6 +8,7 @@ const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -64,6 +65,12 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		var until := maxi(int(suit.get("count", 1)), 1)
 		var when := "This round! Do %d damage together and he misses the beat." % int(suit.get("need", 1)) if until == 1 else "In %s." % _count(until, "turn")
 		found.append(_effect("loud", "Double Time", "Every third round he plays a loud note that hits every Toon. Enough damage in that round stops it, and so does Lure.\n%s" % when, _BEAT.RED, until, null))
+	if int(suit.get("owes", 0)) != 0:
+		var pays := maxi(int(suit.get("due", 1)), 1)
+		var whose := "You have" if int(suit["owes"]) == ToonNet.peer_id() else "One of your friends has"
+		found.append(_effect("bill", "Unpaid Bill", "%s a bill. Any gag that lands on him pays it off. After that he collects, and it does %d damage. He can't collect while he is lured.\n%s left to pay." % [whose, _NIGHT.COLLECTS, _count(pays, "turn")], _NIGHT.RED, pays, null))
+	if int(suit.get("dark", 0)) > 0:
+		found.append(_effect("dark", "Lights Out", "Nobody can see how much health the Cogs have left.\nLasts %s." % _count(int(suit["dark"]), "more turn"), _NIGHT.NIGHT, int(suit["dark"]), null))
 	if _CROWD.judging(suit):
 		found.append(_effect("score", "Tough Crowd", "Nothing hurts him while he judges your show. Every point of damage he shrugs off is still worth half a point.\nLasts until the finale.", _CROWD.GOLD, 0, null))
 	elif bool(suit.get("verdict", false)):

@@ -25,6 +25,10 @@ const _TITLES := {
 	"verdict": ["Final Verdict!", Color(0.9, 0.14, 0.16)],
 	"overruled": ["Overruled!", Color(0.3, 0.68, 0.34)],
 	"off_beat": ["Off the Beat!", Color(0.3, 0.68, 0.34)],
+	"bill": ["Bill Due!", Color(0.9, 0.16, 0.16)],
+	"dark": ["Lights Out!", Color(0.3, 0.38, 0.75)],
+	"paid": ["Paid in Full!", Color(0.3, 0.68, 0.34)],
+	"lights_on": ["Lights On!", Color(1.0, 0.72, 0.1)],
 }
 const _POP := 0.22
 

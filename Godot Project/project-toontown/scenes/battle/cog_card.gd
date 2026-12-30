@@ -68,12 +68,12 @@ func _init() -> void:
 
 
 ## Words is a list of [text, color] for the ticker. It shows them in turn.
-func show_cog(dept: String, title: String, hp: int, maximum: int, light: Color, numbers: bool, aimed: bool, words: Array[Array], cog_name := "") -> void:
+func show_cog(dept: String, title: String, hp: int, maximum: int, light: Color, numbers: bool, aimed: bool, words: Array[Array], cog_name := "", unseen := false) -> void:
 	_dept = dept if _ICONS.has(dept) else "c"
 	_title = title
 	_name = cog_name
-	_health = "%d/%d" % [hp, maximum]
-	_ratio = clampf(float(hp) / float(maxi(maximum, 1)), 0.0, 1.0)
+	_health = "???" if unseen else "%d/%d" % [hp, maximum]
+	_ratio = 0.0 if unseen else clampf(float(hp) / float(maxi(maximum, 1)), 0.0, 1.0)
 	_light = light
 	_numbers = numbers
 	_aimed = aimed

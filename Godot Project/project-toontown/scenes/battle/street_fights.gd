@@ -14,6 +14,7 @@ const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -1198,6 +1199,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["dug_was"] = int(body.get("dug", 0))
 		body["ball_was"] = bool(body.get("ball", false))
 		body["double_was"] = bool(body.get("double", false))
+		body["dark_was"] = int(body.get("dark", 0))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
@@ -1273,6 +1275,9 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if _BEAT.plays(fighter):
 			_loud_note(fight, fighter, beats)
+			continue
+		if _NIGHT.collects(fighter) and not _NIGHT.debtor(fight).is_empty():
+			_collect(fight, fighter, beats)
 			continue
 		if _CROWD.rules(fighter):
 			_final_verdict(fight, fighter, beats)
@@ -1644,6 +1649,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		if track == 1:
 			suit["trap"] = {"damage": _BEAT.cut(suit, damage, track, int(toon.get("id", 0))), "gag": gag, "by": who, "owner": int(toon.get("id", 0)), "level": level, "credit": ToonLoadout.earns_experience(level, int(fight.get("credit_level", 0))), "fresh": true}
 			beats.append(_beat("%s set a %s on the %s." % [who, gag, cog_name], track, level, toon, suit, true, 0))
+			_note_paid(beats.back(), suit, toon)
 			landed = true
 			continue
 		if track == 2:
@@ -1681,6 +1687,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 			line += " The %s is defeated." % cog_name
 		var beat := _beat(line, track, level, toon, suit, true, dealt)
 		_note_ground(beat, washed, dealt < full_hit)
+		_note_paid(beat, suit, toon)
 		if old_joke:
 			beat["old_joke"] = true
 		if woke:
@@ -1705,6 +1712,13 @@ func _note_ground(beat: Dictionary, washed: bool, halved: bool) -> void:
 		beat["banner"] = "Washed out! He misses his turn!"
 	if halved:
 		beat["halved"] = true
+
+
+## A gag on the Night Auditor pays off the bill he gave this Toon.
+func _note_paid(beat: Dictionary, suit: Dictionary, toon: Dictionary) -> void:
+	if _NIGHT.pay(suit, int(toon.get("id", 0))):
+		beat["paid"] = true
+		beat["banner"] = "%s paid the bill!" % toon.get("name", "A Toon")
 
 
 ## Two or more trap gags in the same round throw, then both props are removed.
@@ -1753,6 +1767,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	var already := bool(suit.get("lured", false))
 	_apply_lure_time(suit, level, acc)
 	beats.append(_beat("%s's %s lured the %s." % [who, gag, cog_name], track, level, toon, suit, true, 0))
+	_note_paid(beats.back(), suit, toon)
 	if already:
 		return true
 	var trap: Variant = suit.get("trap", {})
@@ -2292,6 +2307,21 @@ func _final_verdict(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The Night Auditor collects from the Toon who did not pay.
+func _collect(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var toon := _NIGHT.debtor(fight)
+	var beat := _NIGHT.collect(suit)
+	var damage := _NIGHT.COLLECTS
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	_hit_everyone(fight, [toon], damage, beat)
+	var who := String(toon.get("name", "A Toon"))
+	var lands := bool(beat["hit"])
+	beat["text"] = "%s didn't pay, and the bill hit for %d damage!" % [who, damage] if lands else "The bill missed %s." % who
+	beat["banner"] = "%s didn't pay in time!" % who if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -2511,6 +2541,7 @@ func _sum_tracks(have: Variant, extra: Variant) -> Array:
 ## DistributedSuitInteriorAI.__handleRoundDone. A reserve joins when the
 ## floor has lost at least its join chance in cog laff, and the line is under 4.
 func _join_reserves(fight: Dictionary, kept: Array) -> bool:
+	_NIGHT.send_home(fight)
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
 	if not show and (reserves.is_empty() or kept.size() >= 4):
@@ -2526,7 +2557,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
+			if not _NIGHT.waits_for_dark(item as Dictionary):
+				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
 		if not (item is Dictionary):
@@ -2535,6 +2567,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		var comes := float(cog.get("join", 100)) <= hurt
 		if waves:
 			comes = int(cog["wave"]) == next_wave and (next_wave == 0 or kept.is_empty())
+			if _NIGHT.waits_for_dark(cog):
+				comes = _NIGHT.dark_comes(fight)
 		if comes and kept.size() + joining.size() < 4:
 			joining.append(cog)
 		else:

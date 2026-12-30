@@ -9,6 +9,7 @@ extends RefCounted
 const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
 const CRITIC := "critic"
+const AUDITOR := "night_auditor"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
@@ -91,6 +92,32 @@ const PLACES: Dictionary = {
 		"music": "res://assets/buildings/boss/critic.ogg",
 		"locked": "The door is locked. A sign says: \"Sold out! You wouldn't like it. Signed, the Critic.\"",
 		"lost": "The Critic didn't like the show. You can try again from the first act.",
+	},
+	AUDITOR: {
+		"slug": "sleep_street", "block": 9, "zone": 9300, "shop": 9809, "hood_tier": 11, "lane": "dl.finale",
+		"title": "Rest Assured Insurance", "street": "Sleep Street", "track": "m",
+		"boss": {"code": "ls", "name": "The Night Auditor", "level": 10, "outfit": "night_auditor", "more_hp": Vector2i(0, 90)},
+		"crew": Vector2i(5, 7),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/auditor_lobby.glb",
+			"office": "res://assets/buildings/boss/auditor_counting.glb",
+		},
+		"lift": "res://assets/buildings/boss/auditor_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/night_auditor.glb", "res://assets/buildings/boss/auditor_bill.glb", "res://assets/buildings/boss/auditor_switch.glb",
+			"res://assets/buildings/boss/auditor_lever.glb", "res://assets/buildings/boss/auditor_fence.glb", "res://assets/buildings/boss/auditor.ogg",
+		],
+		"front": "res://assets/buildings/boss/auditor_front.glb",
+		"win": [
+			"res://assets/buildings/boss/auditor_banner.glb", "res://assets/buildings/boss/auditor_clock.glb", "res://assets/buildings/boss/auditor_ledger.glb",
+			"res://assets/buildings/boss/blueprint_piece.glb", "res://assets/buildings/boss/auditor_pens.glb",
+			"res://assets/buildings/boss/auditor_sheep.glb", "res://assets/buildings/boss/auditor_sheep.glb", "res://assets/buildings/boss/auditor_sheep.glb",
+			"res://assets/buildings/boss/auditor_z.glb", "res://assets/buildings/boss/auditor_z.glb", "res://assets/buildings/boss/auditor_z.glb", "res://assets/buildings/boss/auditor_z.glb",
+			"res://assets/buildings/boss/auditor_z.glb", "res://assets/buildings/boss/auditor_z.glb", "res://assets/buildings/boss/auditor_z.glb",
+		],
+		"music": "res://assets/buildings/boss/auditor.ogg",
+		"locked": "The door is locked. A sign says: \"Do not disturb! Counting! Signed, the Night Auditor.\"",
+		"lost": "The Night Auditor is still counting. You can try again.",
 	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are

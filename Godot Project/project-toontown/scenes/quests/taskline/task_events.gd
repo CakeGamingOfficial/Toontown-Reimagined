@@ -270,6 +270,11 @@ func _hidden_thing(look: String) -> Node3D:
 			_bit(whole, _round(0.32, 0.32), oil, Vector3(side, 0.0, step * 1.1), Vector3(1.0, 0.12, 1.7))
 			_bit(whole, _round(0.26, 0.26), oil, Vector3(side, 0.0, step * 1.1 + 0.85), Vector3(1.0, 0.12, 1.0))
 		return whole
+	if look == "bug":
+		# A listening bug, with a microphone on its back.
+		var bug := (load("res://assets/buildings/boss/auditor_bug.glb") as PackedScene).instantiate() as Node3D
+		whole.add_child(bug)
+		return whole
 	if look == "mic":
 		# A microphone on a stand, with its little red light on.
 		var chrome := StandardMaterial3D.new()

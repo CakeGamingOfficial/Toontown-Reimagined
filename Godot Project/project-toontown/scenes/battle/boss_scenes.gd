@@ -15,6 +15,7 @@ extends RefCounted
 ##   digs, muddy, ball_in, swings   what the Groundbreaker says about his moves. See groundwork.gd
 ##   second    the same things again for a boss who has a scene in the middle of the fight
 ##   rates_1 to rates_5, writes, winds, rules, overruled, ready   the same for the Critic. See tough_crowd.gd
+##   bills, collects, lights_out, lights_on, last_call, in_dark   the same for the Night Auditor. See night_audit.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -112,6 +113,32 @@ const SCENES: Dictionary = {
 		"ready": ["All rise for the worst review ever written!", "Any last words? No? Good!"],
 		"rules": ["The verdict is in, and it's a pan!"],
 		"overruled": ["You can't overrule ME!", "Who let you in here with evidence?", "Mistrial! MISTRIAL!"],
+	},
+	_OUTFITS.AUDITOR: {
+		"call": ["Boss! These Toons are supposed to be asleep!", "Boss! Somebody is up past their bedtime!", "We're short-staffed! Boss, come up here!"],
+		"entrance": 12.5,
+		"lines": [
+			[2.6, 5.2, "Who is making noise at this hour? I'm counting!", "speak"],
+			[5.4, 8.6, "Every snore. Every yawn. I hear them all, and I charge for them!", "finger-wag"],
+			[8.8, 12.2, "And you're wide awake. That will cost you EXTRA!", "speak"],
+		],
+		"shots": [
+			[0.0, Vector3(5.0, 1.8, -14.0), Vector3(0.0, 7.0, -37.5), 58.0],
+			[2.6, Vector3(1.8, 6.0, -21.5), "boss", 46.0],
+			[5.4, Vector3(-2.0, 7.0, 6.0), Vector3(29.0, 7.5, -11.0), 62.0],
+			[8.8, Vector3(1.4, 3.2, -23.5), "boss", 50.0],
+		],
+		"rumble": 2.4,
+		"attacks": [
+			"Your account is overdrawn!", "I'm closing your account!", "Let's talk about your balance!", "You can't afford to lose sleep!",
+			"There's a fee for that!", "No refunds!", "I never sleep on the job!", "Something here doesn't add up. YOU!",
+		],
+		"bills": ["Here is your bill. Two rounds to pay!", "That's five cents a sheep, plus tax!", "Sign here for all that sleeping!"],
+		"last_call": ["Payment is due TODAY!", "I'm about to come and collect!", "Tick tock! Pay up!"],
+		"collects": ["Time's up! I'm here to collect!", "You're past due!", "Now with late fees!"],
+		"lights_out": ["Electricity costs money. Lights OUT!"],
+		"in_dark": ["I work best in the dark!", "Now you'll never know how we're doing!"],
+		"lights_on": ["Hey! Who paid the electric bill?"],
 	},
 }
 const SPEAK := "speak"
