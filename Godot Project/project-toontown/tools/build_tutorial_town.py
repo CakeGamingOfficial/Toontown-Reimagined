@@ -20,6 +20,7 @@ import json
 import math
 import os
 import random
+import struct
 
 import build_tunnels as kit
 from build_interiors import balloons, bunting, dome, facing, put, rail_along, seat, side, spread, walls
@@ -39,6 +40,7 @@ class Solid:
 
     def __init__(self):
         self.tris = []
+        self.posts = []
 
     def quad(self, a, b, c, d):
         self.tris += [(a, b, c), (a, c, d)]
@@ -51,6 +53,7 @@ class Solid:
             self.wall(a, b, low, high)
 
     def post(self, at, r, high=9.0):
+        self.posts.append((at, r))
         self.fence([(at[0] + math.cos(TAU * i / 8) * r, at[1] + math.sin(TAU * i / 8) * r) for i in range(8)], -1.0, high)
 
     def box(self, x0, y0, x1, y1, high=9.0):
@@ -71,6 +74,40 @@ def prop(where, model, at, turn, wide, tall, picture=""):
     """A Meshy model. wide is how much it is stretched sideways, for a model that is one unit tall."""
     PROPS[where].append({"model": model, "at": [round(at[0], 3), round(at[2], 3), round(-at[1], 3)], "turn": round(math.degrees(turn), 2),
                          "size": [round(wide, 3), round(tall, 3)], "picture": picture})
+
+
+PORCH = 1.6      # how far doors, steps and bulging fronts stand out from the wall behind them
+_feet = {}
+
+
+def footprint(solid, model, at, turn, wide, high=30.0):
+    """Walls around the foot of a Meshy building, in its real shape."""
+    if model not in _feet:
+        with open(os.path.join(OUT, "props", model + ".glb"), "rb") as f:
+            data = f.read()
+        size = struct.unpack("<I", data[12:16])[0]
+        info, start = json.loads(data[20:20 + size].decode("utf8")), 28 + size
+        low = set()
+        for mesh in info["meshes"]:
+            for piece in mesh["primitives"]:
+                spec = info["accessors"][piece["attributes"]["POSITION"]]
+                view = info["bufferViews"][spec["bufferView"]]
+                first, step = start + view.get("byteOffset", 0) + spec.get("byteOffset", 0), view.get("byteStride", 12)
+                for i in range(spec["count"]):
+                    x, y, z = struct.unpack_from("<3f", data, first + i * step)
+                    if y < .25:
+                        low.add((round(x, 3), round(-z, 3)))
+        hull = []
+        for run in (sorted(low), sorted(low, reverse=True)):
+            part = []
+            for q in run:
+                while len(part) > 1 and (part[-1][0] - part[-2][0]) * (q[1] - part[-2][1]) - (part[-1][1] - part[-2][1]) * (q[0] - part[-2][0]) <= 0:
+                    part.pop()
+                part.append(q)
+            hull += part[:-1]
+        _feet[model] = hull
+    c, s = math.cos(turn) * wide, math.sin(turn) * wide
+    solid.fence([(at[0] + x * c - y * s, at[1] + x * s + y * c) for x, y in _feet[model]], -1.0, high)
 
 
 def words(where, text, at, turn, tall, color=INK):
@@ -349,6 +386,7 @@ def house(w, look, kind, rnd, name=""):
     left = rnd.random() < .5
     at = 0.0 if w < 13 else (-1 if left else 1) * (x - 3.7)
     door(m, (at, 0, 0), 3.5, 6.6, trim, look["door"])
+    m.door_at = at
     if w >= 13:
         room = (at + 2.6, x - 1.6) if left else (-x + 1.6, at - 2.6)
         wide = room[1] - room[0]
@@ -383,23 +421,32 @@ def house(w, look, kind, rnd, name=""):
     return m, said
 
 
+DOORS = []
+
+
 def place(m, where, part, said, spot, n):
     turn = facing(n)
+    if hasattr(part, "door_at"):
+        DOORS.append((spot[0] + part.door_at * math.cos(turn), spot[1] + part.door_at * math.sin(turn)))
     put(m, part, spot, turn)
     c, s = math.cos(turn), math.sin(turn)
     for text, p, tall in said:
         words(where, text, (spot[0] + p[0] * c - p[1] * s, spot[1] + p[0] * s + p[1] * c, spot[2] + p[2]), turn, tall)
 
 
-def tower(at, count):
+def tower(solid, at, count):
     """A crooked tower on a corner, with its door to the avenue."""
-    prop("town", "shop_b", (*at, 0), facing((0, 1 if at[1] < 20 else -1)), 20.5, 25.0, ("", "pink", "mint")[count % 3])
+    turn = facing((0, 1 if at[1] < 20 else -1))
+    footprint(solid, "shop_b", at, turn, 20.5)
+    prop("town", "shop_b", (*at, 0), turn, 20.5, 25.0, ("", "pink", "mint")[count % 3])
 
 
-def crooked_house(where, w, spot, n, count):
+def crooked_house(solid, where, w, spot, n, count):
     """Takes the place of a house, with its wall on the same line."""
     wide = w / .89
     at = (spot[0] - n[0] * wide * .40, spot[1] - n[1] * wide * .40, 0)
+    footprint(solid, "shop_d", at, facing(n), wide)
+    DOORS.append((spot[0], spot[1]))
     prop(where, "shop_d", at, facing(n), wide, wide * 1.12, ("", "blue", "pink")[count % 3])
 
 
@@ -431,6 +478,26 @@ def hedge(m, a, b, rnd, tall=7.0):
         part = Model(PICTURES)
         bloom(part, (0, 0, 0), .55, rnd.choice([PINK, CREAM, GOLD, PURPLE]))
         put(m, part, (p[0] + n[0] * 1.45, p[1] + n[1] * 1.45, z), facing(n))
+
+
+def against(solid, a, b, out, r, want=.5):
+    """A free spot along the wall from a to b, out from it, that is not in front of a door or in the way of anything else.
+    Gives the spot and the way that something with its back to the wall looks."""
+    long, n, _, _ = side(a, b)
+    best = None
+    for i in range(int(long * 4) + 1):
+        t = i / (long * 4)
+        foot = mix(a, b, t)
+        spot = (foot[0] + n[0] * out, foot[1] + n[1] * out)
+        if any(math.hypot(foot[0] - d[0], foot[1] - d[1]) < r + 2.2 for d in DOORS):
+            continue
+        if any(math.hypot(spot[0] - q[0], spot[1] - q[1]) < r + size + .4 for q, size in solid.posts) or wall_gap(*spot) < out - .1:
+            continue
+        if best is None or abs(t - want) < abs(best[0] - want):
+            best = (t, spot)
+    if best is None:
+        raise ValueError("no room along %s to %s" % (a, b))
+    return best[1], facing(n)
 
 
 def bench(m, solid, at, turn):
@@ -841,6 +908,9 @@ def front():
     for y in (-6, 46):
         pillar(m, (3, y))
     solid.wall((3.0, -6), (3.0, 46))
+    # The neighbors and the columns stand out from it. Only Tom's own doorway is left clear.
+    for y0, y1 in ((-6, 13.1), (21.9, 46)):
+        solid.box(3.0, y0, 3.0 + PORCH, y1, 30.0)
     for y in (8.2, 26.8):
         solid.box(3, y - 3, 5.2, y + 3, 9)
     return m, solid
@@ -871,6 +941,7 @@ def town():
             hedge(m, a2, b2, rnd)
             solid.wall((a[0] + n[0] * 1.2, a[1] + n[1] * 1.2), (b[0] + n[0] * 1.2, b[1] + n[1] * 1.2))
             continue
+        solid.wall((a[0] + n[0] * PORCH, a[1] + n[1] * PORCH), (b[0] + n[0] * PORCH, b[1] + n[1] * PORCH))
         if kind == "pier":
             part = Model(PICTURES)
             skin(part, "brick", (.98, .62, .50), -long / 2, long / 2, 0, 13, 0, 2, 4)
@@ -881,7 +952,7 @@ def town():
         for k in range(kind):
             w = long / kind
             if count % 4 == 1 and 11.5 < w < 19:
-                crooked_house("town", w, mix(a2, b2, (k + .5) / kind), n, count // 4)
+                crooked_house(solid, "town", w, mix(a2, b2, (k + .5) / kind), n, count // 4)
                 count += 1
                 continue
             look = LOOKS[(count * 3 + 1) % len(LOOKS)]
@@ -891,7 +962,7 @@ def town():
             count += 1
     for i, (x, y, kind) in enumerate(EDGE):
         if (x, y) in GATES:
-            tower((x, y), i)
+            tower(solid, (x, y), i)
             solid.post((x, y), 3.9, 30)
         elif 3 < x < 150:
             pillar(m, (x, y))
@@ -902,8 +973,6 @@ def town():
     for dx, dy, tint, hits in ((-8.5, -13.5, (.42, .34, .32), [(-.6, 5.0, .62)]), (0, -15.5, (.30, .36, .54), [(.3, 7.2, .8), (-.9, 3.4, .4)]), (8.5, -13.5, (.30, .48, .34), [(.7, 3.8, .7)])):
         cutout(m, (x + dx, y + dy), facing(unit((-dx, -dy, 0))), tint, hits)
         solid.post((x + dx, y + dy), 1.7)
-    for dx in (-13.5, 13.5):
-        stand(solid, (x + dx, y + 2), facing((-1 if dx > 0 else 1, 0)))
     board_ = Model(PICTURES)
     board(board_, (0, 0, 0), 13, 1.9, CREAM, RED)
     for s in (-1, 1):
@@ -923,17 +992,33 @@ def town():
     for dx in (-13, 13):
         bench(m, solid, (COURTS[1][0] + dx, COURTS[1][1]), facing((-1 if dx > 0 else 1, 0)))
     # The avenue and the round square.
-    for spot, turn in (((11, 9.0), 0), ((11, 33.5), 0), ((27, 2.5), math.pi / 2), ((27, 37.5), -math.pi / 2), ((68, 1.5), math.pi / 2), ((68, 38.5), -math.pi / 2), ((86, -10), math.pi / 2), ((86, 50), -math.pi / 2), ((131, -11), math.pi / 2),
-                       ((131, 51), -math.pi / 2), ((152, 9.5), math.pi / 2), ((152, 30.5), -math.pi / 2), ((174, 9.5), math.pi / 2), ((174, 30.5), -math.pi / 2), ((195, 9.5), math.pi / 2), ((195, 30.5), -math.pi / 2)):
+    # Lamps stand on the sidewalk, just inside the curb.
+    street = []
+    for a, b, spots in (((3, 46), (3, -6), (.23, .79)), ((3, -6), (30, -6), (.89,)), ((64, -6), (76, -6), (.33,)), ((76, -6), (90, -20), (.72,)), ((128, -20), (146, -6), (.28,)),
+                        ((146, 46), (128, 60), (.72,)), ((90, 60), (76, 46), (.28,)), ((76, 46), (64, 46), (.67,)), ((30, 46), (3, 46), (.11,))):
+        n = side(a, b)[1]
+        for t in spots:
+            foot = mix(a, b, t)
+            street.append(((foot[0] + n[0] * 7.1, foot[1] + n[1] * 7.1), facing(n)))
+    park = [((x, y), math.pi / 2 if y < 20 else -math.pi / 2) for x in (152, 174, 195) for y in (9.5, 30.5)]
+    for spot, turn in street + park:
         lamppost(solid, spot, turn)
     for spot, size, tint in (((22, -1.5), .9, (.52, .82, .36)), ((22, 41.5), .9, (.52, .82, .36)), ((84, -4), 1.0, (.98, .66, .80)), ((84, 44), 1.0, (.98, .66, .80)), ((134, -4), 1.15, (.98, .74, .36)), ((134, 44), 1.15, (.98, .74, .36)),
                              ((100, -14), .85, (.52, .82, .36)), ((118, -14), .85, (.44, .76, .40)), ((100, 54), .85, (.44, .76, .40)), ((118, 54), .85, (.52, .82, .36))):
         tree(spot, size, tint, rnd)
         solid.post(spot, 1.2)
-    for spot, turn in (((8.6, -2), facing((1, 0))), ((8.6, 42), facing((1, 0))), ((109, -14.5), facing((0, 1))), ((109, 54.5), facing((0, -1))), ((163, 9.8), facing((0, 1))), ((163, 30.2), facing((0, -1))), ((185, 9.8), facing((0, 1))), ((185, 30.2), facing((0, -1)))):
+    # Under Tom's windows, and along the path through the park with the flowers behind.
+    for spot, turn in (((7.7, 8.2), facing((1, 0))), ((7.7, 26.8), facing((1, 0))), ((163, 9.8), facing((0, 1))), ((163, 30.2), facing((0, -1))), ((185, 9.8), facing((0, 1))), ((185, 30.2), facing((0, -1)))):
         bench(m, solid, spot, turn)
-    stand(solid, (78, 6), facing(unit((-1, 1.2, 0))))
-    for spot in ((9.0, 6.0), (13.5, 41.8), (70.5, -1.5), (124.5, -14.0)):
+    # Pie carts beside the shops, looking out over the court and the round square.
+    for a, b, want in (((22, -22), (22, -42), .5), ((72, -42), (72, -22), .5), ((90, -20), (128, -20), .2)):
+        stand(solid, *against(solid, a, b, 5.4, 3.6, want))
+    # Benches with their backs to the shops.
+    for a, b, want in (((90, -20), (128, -20), .6), ((128, 60), (90, 60), .5), ((22, 82), (22, 62), .5), ((72, 62), (72, 82), .5)):
+        bench(m, solid, *against(solid, a, b, 3.6, 2.2, want))
+    # Barrels of gags against the wall, next to a shop door.
+    for a, b, want in (((3, -6), (30, -6), .3), ((30, 46), (3, 46), .7), ((128, -20), (90, -20), .1), ((128, 60), (90, 60), .85)):
+        spot, _ = against(solid, a, b, 3.2, 1.5, want) if a[0] != 128 or a[1] > 0 else against(solid, b, a, 3.2, 1.5, 1 - want)
         barrel_of_gags(m, spot, rnd)
         solid.post(spot, 1.5)
     # Flowers in every bed.
