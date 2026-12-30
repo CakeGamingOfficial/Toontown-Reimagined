@@ -671,12 +671,11 @@ func _place_clock(view: Vector2) -> void:
 	if not on:
 		return
 	ToonGui.place(_clock, view, clock_x(view), 0.842, 0.7417 * 0.4, 0.7292 * 0.4)
-	_clock_num.position = _clock.position
-	_clock_num.size = _clock.size
 	_clock_num.text = str(_seconds)
 	var urgent := _seconds <= 5
 	var px := _px(view.y * 0.5, 0.34 * 0.4 if _seconds < 10 else 0.27 * 0.4)
 	ToonGui.style_label(_clock_num, Color(1, 0, 0) if urgent else Color(0.05, 0.14, 0.4), px, Color(0, 0, 0, 0), 0)
+	ToonGui.clock_number(_clock_num, _clock.get_rect())
 
 
 func _place_wait(view: Vector2, count: int) -> void:

@@ -716,9 +716,6 @@ func _point_at_cogs() -> void:
 		return
 	_tip.open(String(found.get_meta("letters", "s")), int(found.get_meta("floors", 0)), maxf(_panel.size.y * 0.03, 14.0))
 	_tip.position = found.position + Vector2((found.size.x - _tip.size.x) * 0.5, -_tip.size.y)
-	# An emblem is wider than tall, so its picture starts lower in its square.
-	if String(found.get_meta("letters", "")).length() == 2:
-		_tip.position.y += found.size.y / 6.0
 
 
 ## A taken building keeps its pin, in grey, until the Toons take it back.

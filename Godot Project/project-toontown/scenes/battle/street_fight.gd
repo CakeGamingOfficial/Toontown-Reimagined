@@ -438,12 +438,15 @@ func _joinable(rows: Array) -> Dictionary:
 
 func _release_idle(rows: Array) -> void:
 	var busy: Dictionary = {}
+	var coming: Dictionary = {}
 	for item in rows:
 		if not (item is Dictionary):
 			continue
 		var fight: Dictionary = item
 		if String(fight.get("state", "")) == "reward":
 			continue
+		for cog: Dictionary in fight.get("coming", []):
+			coming[int(cog.get("id", 0))] = true
 		for cog in fight.get("cogs", []):
 			if cog is Dictionary:
 				busy[int((cog as Dictionary).get("id", 0))] = true
@@ -452,6 +455,9 @@ func _release_idle(rows: Array) -> void:
 		return
 	for child in suits.get_children():
 		var cog_id := int(child.get_meta("do_id", 0))
+		# The host does this itself, in street_suits.gd.
+		if not ToonNet.is_authority():
+			child.set_meta("stand_by", coming.has(cog_id))
 		if busy.has(cog_id):
 			continue
 		if child.has_method("hold_fight") and bool(child.get_meta("in_fight", false)):

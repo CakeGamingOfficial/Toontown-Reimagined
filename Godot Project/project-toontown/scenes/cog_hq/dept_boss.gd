@@ -1298,9 +1298,7 @@ func _paint_serve_clock() -> void:
 	var px := maxi(int(round(text_scale * 0.45 * view.y * 0.5)), 10)
 	ToonGui.style_label(_serve_count, Color(1, 0, 0) if late else Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
 	_serve_count.text = str(whole)
-	var face_x := 1.16 + (28.5 / 61.0 - 0.5) * clock_w
-	var face_z := 0.83 - (33.5 / 61.0 - 0.5) * clock_h
-	ToonGui.place(_serve_count, view, face_x, face_z, (29.0 / 61.0) * clock_w, (27.0 / 61.0) * clock_h)
+	ToonGui.clock_number(_serve_count, _serve_clock.get_rect())
 
 
 func _serve(index: int) -> void:

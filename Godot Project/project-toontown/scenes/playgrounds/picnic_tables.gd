@@ -987,6 +987,7 @@ func _paint_clock() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var px := maxi(int(round((0.34 if str(whole).length() <= 1 else 0.27) * 0.3 * view.y * 0.5)), 10)
 	ToonGui.style_label(_clock_face, Color(1, 0, 0) if late else Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
+	ToonGui.clock_number(_clock_face, Rect2(Vector2.ZERO, _clock_art.size))
 
 
 func _paint_who() -> void:
@@ -1845,8 +1846,8 @@ func _layout() -> void:
 	elif _kind == "findfour":
 		clock_at = Vector2(0.64, -0.27)
 	ToonGui.place(_clock_art, view, clock_at.x, clock_at.y, 0.7417 * 0.3, 0.7292 * 0.3)
-	_clock_face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_clock_face.offset_top = _clock_art.size.y * 0.08
+	_clock_face.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ToonGui.clock_number(_clock_face, Rect2(Vector2.ZERO, _clock_art.size))
 
 
 func _place_pill(button: TextureButton, view: Vector2, x: float, z: float) -> void:

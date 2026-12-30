@@ -21,13 +21,8 @@ const _FRONT := 0.0
 const _BACK := -5.9
 const _TOP := 12.6
 const _LINTEL := 9.45
-const _ICONS := {
-	"c": preload("res://assets/gui/cogs/CorpIcon.png"),
-	"l": preload("res://assets/gui/cogs/LegalIcon.png"),
-	"m": preload("res://assets/gui/cogs/MoneyIcon.png"),
-	"s": preload("res://assets/gui/cogs/SalesIcon.png"),
-	"p": preload("res://assets/gui/cogs/ProtoIcon.png"),
-}
+## The plaque from the elevators, made to fit over the door.
+const _EMBLEM_SCALE := 0.6
 const _TRIM := {
 	"c": Color(0.47, 0.33, 0.24),
 	"l": Color(0.27, 0.36, 0.54),
@@ -64,24 +59,12 @@ static func build(track: String, mix: String = "") -> Node3D:
 	leaf.name = "Leaf"
 	leaf.mesh = _door_mesh()
 	door.add_child(leaf)
-	var emblem := _emblem(dept, mix)
-	emblem.position = Vector3(0.0, 11.05, 0.62)
-	root.add_child(emblem)
+	var emblem := _SHARED.dept_plaque(mix if mix != "" else dept)
+	if emblem != null:
+		emblem.position = Vector3(0.0, 11.05, 0.62)
+		emblem.scale = Vector3.ONE * _EMBLEM_SCALE
+		root.add_child(emblem)
 	return root
-
-
-static func _emblem(dept: String, mix: String) -> Sprite3D:
-	var icon := Sprite3D.new()
-	icon.name = "Emblem"
-	icon.texture = _ICONS[dept]
-	if _SHARED._MIXED_EMBLEMS.has(mix):
-		icon.texture = load(String(_SHARED._MIXED_EMBLEMS[mix])) as Texture2D
-	icon.pixel_size = 2.3 / float(maxi(icon.texture.get_width(), icon.texture.get_height()))
-	icon.shaded = false
-	icon.double_sided = false
-	icon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return icon
 
 
 static func _paint() -> StandardMaterial3D:

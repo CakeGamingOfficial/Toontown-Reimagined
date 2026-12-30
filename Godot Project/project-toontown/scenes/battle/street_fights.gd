@@ -230,7 +230,8 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 	_next += 1
 	_fights.append(fight)
 	_add_cog(fight, cog)
-	for extra in _nearby(district, slug, _point(cog.get("pos", [])), cog_id):
+	# On a street the others nearby walk in by themselves, see walk_into_battle.
+	for extra in _nearby(district, slug, _point(cog.get("pos", [])), cog_id) if _facility_slug(slug) else []:
 		if (fight["cogs"] as Array).size() >= MAX_COGS:
 			break
 		if randi_range(0, 1) == 0 and _flat(_point(extra.get("pos", [])), _point(cog.get("pos", []))) > 8.0:
@@ -262,7 +263,7 @@ func _shares_spot(district: int, slug: String, origin: Vector3, cog: Dictionary,
 
 
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
-func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null) -> int:
+func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null, boss_line: String = "") -> int:
 	if not ToonNet.is_authority() or cogs.is_empty() or riders.is_empty():
 		return 0
 	var exit_at: Array = [origin.x, origin.y, origin.z]
@@ -289,6 +290,8 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		"yaw": yaw,
 		"floor": floor_index,
 	}
+	if boss_line != "":
+		fight["boss_line"] = boss_line
 	if boss_round > 0:
 		# ToontownBattleGlobals.getBossBattleCreditMultiplier.
 		fight["boss_round"] = boss_round
@@ -1104,6 +1107,8 @@ func _begin_faceoff(fight: Dictionary) -> void:
 		for cog: Dictionary in fight["cogs"]:
 			if is_zero_approx(float(cog.get("spawn_delay", 0.0))):
 				lead = cog
+	if int(fight.get("building", 0)) != 0:
+		lead = _floor_leader(fight)
 	fight["state"] = "faceoff"
 	var taunt_for := FACEOFF_TAUNT_T
 	if slug.begins_with("boss_ceo"):
@@ -1112,7 +1117,7 @@ func _begin_faceoff(fight: Dictionary) -> void:
 	fight["taunt_for"] = taunt_for
 	fight["walk"] = walk
 	fight["left"] = taunt_for + walk
-	fight["taunt"] = _taunt_line(lead)
+	fight["taunt"] = String(fight.get("boss_line", _taunt_line(lead, int(fight.get("building", 0)) != 0)))
 	var shout := _SCENES.call_line(fight)
 	if shout != "":
 		fight["taunt"] = shout
@@ -1152,12 +1157,26 @@ func _attack_line(title: String) -> String:
 	return title if lines.is_empty() else String(lines.pick_random())
 
 
-func _taunt_line(cog: Dictionary) -> String:
+## DistributedBattleBldg.__faceOff. The boss of the top floor is the second Cog in line, and it
+## speaks for them all. On the other floors it is the highest kind of Cog there.
+func _floor_leader(fight: Dictionary) -> Dictionary:
+	var cogs: Array = fight["cogs"]
+	if fight.has("boss_line"):
+		return cogs[mini(1, cogs.size() - 1)]
+	var lead: Dictionary = cogs[0]
+	for cog: Dictionary in cogs:
+		if int(cog.get("type", 1)) > int(lead.get("type", 1)):
+			lead = cog
+	return lead
+
+
+## A building numbers its Cogs the same way every time, so there the line is picked at random.
+func _taunt_line(cog: Dictionary, any: bool = false) -> String:
 	var code := String(cog.get("code", ""))
 	var lines: Array = _taunts.get(code, _taunts.get("_", ["Boo!"]))
 	if lines.is_empty():
 		return "Boo!"
-	return String(lines[absi(int(cog.get("id", 0))) % lines.size()])
+	return String(lines.pick_random() if any else lines[absi(int(cog.get("id", 0))) % lines.size()])
 
 
 func _begin_input(fight: Dictionary) -> void:
@@ -2354,7 +2373,9 @@ func _finish_movie(fight: Dictionary) -> void:
 		total_max += int(cog.get("max_hp", cog.get("hp", 0)))
 		if int(cog.get("hp", 0)) > 0:
 			total_hp += int(cog.get("hp", 0))
-	fight["hurt"] = 0.0 if total_max <= 0 else 100.0 - float(total_hp) / float(total_max) * 100.0
+	# DistributedSuitInteriorAI.__handleRoundDone counts every Cog that has fought here, beaten
+	# ones too. It divides whole numbers, so any damage at all makes this 100 percent.
+	fight["hurt"] = 100.0 if total_hp < total_max + int(fight.get("fallen_max", 0)) else 0.0
 	var kept: Array = []
 	var traffic := get_parent()
 	var factory := _factory_slug(String(fight.get("slug", "")))
@@ -2363,6 +2384,7 @@ func _finish_movie(fight: Dictionary) -> void:
 	for item in cogs:
 		var cog: Dictionary = item
 		if int(cog.get("hp", 0)) <= 0:
+			fight["fallen_max"] = int(fight.get("fallen_max", 0)) + int(cog.get("max_hp", 0))
 			if _facility_slug(String(fight.get("slug", ""))):
 				if bool(cog.get("boss", false)):
 					boss_down = true
@@ -2392,6 +2414,10 @@ func _finish_movie(fight: Dictionary) -> void:
 		if traffic != null and traffic.has_method("park_cog"):
 			traffic.call("park_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), cog.get("slot", []))
 	fight["cogs"] = kept
+	# The ones that walked up during the round step into the line now.
+	for late: Dictionary in fight.get("coming", []):
+		_step_in(fight, late)
+	fight.erase("coming")
 	fight["boss_down"] = boss_down
 	var toons: Array = []
 	for member in fight["toons"]:
@@ -2542,13 +2568,13 @@ func _sum_tracks(have: Variant, extra: Variant) -> Array:
 	return sum
 
 
-## DistributedSuitInteriorAI.__handleRoundDone. A reserve joins when the
-## floor has lost at least its join chance in cog laff, and the line is under 4.
+## DistributedSuitInteriorAI.__handleRoundDone. The reserves come as soon as the Cogs here have
+## been hurt at all, as many as fit in a line of 4. See "hurt" in _finish_movie.
 func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_NIGHT.send_home(fight)
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
-	if not show and (reserves.is_empty() or kept.size() >= 4):
+	if not show and (reserves.is_empty() or kept.size() >= MAX_COGS):
 		return false
 	var wave := bool(fight.get("wave", false))
 	if wave and int(fight.get("boss_round", 0)) == 0 and kept.size() > 1:
@@ -2573,7 +2599,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			comes = int(cog["wave"]) == next_wave and (next_wave == 0 or kept.is_empty())
 			if _NIGHT.waits_for_dark(cog):
 				comes = _NIGHT.dark_comes(fight)
-		if comes and kept.size() + joining.size() < 4:
+		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:
 			stay.append(cog)
@@ -3113,7 +3139,17 @@ func _avatar(toon: Dictionary) -> int:
 	return av_id
 
 
+## Every Cog in every battle comes in here, so this is where the most a battle can hold is kept.
+## One too many waits with the reinforcements, and comes as soon as there is room.
 func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
+	if (fight["cogs"] as Array).size() >= MAX_COGS:
+		if not fight.has("reserves"):
+			fight["reserves"] = []
+		cog["join"] = 0
+		if not cog.has("wave"):
+			cog["wave"] = 0
+		(fight["reserves"] as Array).push_front(cog)
+		return
 	var level := int(cog.get("level", 1))
 	var hp := Cog.hp_for_level(level) + int(cog.get("more_hp", 0))
 	var laser := bool(cog.get("laser", false)) and int(cog.get("version", 0)) >= 3
@@ -3124,6 +3160,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"code": String(cog.get("code", "")),
 		"name": String(cog.get("name", "Cog")),
 		"level": level,
+		"type": int(cog.get("type", 1)),
 		"hp": hp,
 		"max_hp": hp,
 		"lured": false,
@@ -3159,6 +3196,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		row["lure_max"] = 1
 		row["lure_wake"] = 0
 	(fight["cogs"] as Array).append(row)
+	fight["ever"] = int(fight.get("ever", 0)) + 1
 
 
 func _place(fight: Dictionary) -> void:
@@ -3489,9 +3527,33 @@ func cog_paused(cog_id: int) -> bool:
 
 
 ## DistributedSuitPlannerAI.checkForBattle: a walking Cog that reaches a
-## battle joins it if there is room, and otherwise flies away. Returns
-## "" when no battle is in the way, "joined", or "leave".
+## battle joins it if there is room and its roll is good, and otherwise flies away.
+## Returns "" when no battle is in the way, "joined", or "leave".
 const BATTLE_CELL := 12.0
+## SUIT_HOOD_INFO_JCHANCE, in percent. The place in the list is the number of Toons, less every
+## Cog the battle has had so far, plus 2. More Toons bring more Cogs.
+const JOIN_CHANCE: Array[int] = [1, 5, 10, 40, 60, 80]
+
+
+## DistributedSuitPlannerAI.__suitCanJoinBattle.
+func _lets_in(fight: Dictionary) -> bool:
+	var coming := (fight.get("coming", []) as Array).size()
+	if (fight.get("cogs", []) as Array).size() + coming >= MAX_COGS or bool(fight.get("closed", false)):
+		return false
+	var at := (fight.get("toons", []) as Array).size() - int(fight.get("ever", 0)) - coming + 2
+	if at < 0:
+		return false
+	return at >= JOIN_CHANCE.size() or randi_range(0, 99) < JOIN_CHANCE[at]
+
+
+## A Cog from the street takes its place in the line, and walks there while the Toons pick.
+func _step_in(fight: Dictionary, cog: Dictionary) -> void:
+	_add_cog(fight, cog)
+	_place(fight)
+	var row: Dictionary = (fight["cogs"] as Array).back()
+	var walk := _flat(_point(row.get("from", [])), _point(row.get("slot", [])))
+	if walk < _LATE.FARTHEST:
+		row["away"] = walk
 
 
 func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> String:
@@ -3507,16 +3569,16 @@ func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> 
 		if _flat(_point(fight.get("origin", [])), at) > BATTLE_CELL:
 			continue
 		# An ambush is only for the Cogs who planned it.
-		var room := (fight.get("cogs", []) as Array).size() < MAX_COGS and not bool(fight.get("closed", false))
-		if room and (state == "faceoff" or state == "input"):
+		if state in ["faceoff", "input", "movie"] and _lets_in(fight):
 			var cog := _find_cog(district, slug, cog_id)
 			if not cog.is_empty() and int(cog.get("phase", -1)) == 1:
-				_add_cog(fight, cog)
-				_place(fight)
-				var row: Dictionary = (fight["cogs"] as Array).back()
-				var walk := _flat(at, _point(row.get("slot", [])))
-				if walk < _LATE.FARTHEST:
-					row["away"] = walk
+				if state == "movie":
+					# It waits where it is until the attacks are over.
+					if not fight.has("coming"):
+						fight["coming"] = []
+					(fight["coming"] as Array).append(cog)
+				else:
+					_step_in(fight, cog)
 				_mark(fight)
 				return "joined"
 		return "leave"
@@ -3530,6 +3592,9 @@ func _cog_busy(cog_id: int) -> bool:
 			continue
 		for cog in fight.get("cogs", []):
 			if int((cog as Dictionary).get("id", 0)) == cog_id:
+				return true
+		for cog: Dictionary in fight.get("coming", []):
+			if int(cog.get("id", 0)) == cog_id:
 				return true
 	return false
 

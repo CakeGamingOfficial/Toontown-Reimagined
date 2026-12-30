@@ -69,6 +69,15 @@ static func room_at(run: Dictionary) -> Vector3:
 	return room_origin(int(run.get("block", 0))) + _PLACES.lift(run)
 
 
+## Where the floor's fight stands. The shared gallery's two staircases come down to the middle
+## of the room, and the outer Cogs of a full line stood hidden beside them. The front half is open.
+static func fight_at(run: Dictionary) -> Vector3:
+	var at := room_at(run)
+	if String(run.get("mix", "")) != "" and room_kind(int(run.get("floor", 0)), int(run.get("floors", 1))) == "office":
+		at.z += 10.0
+	return at
+
+
 ## Floor 0 is suit_interior, the top floor is the boss office, and the
 ## floors between are the cubicle hall. Those models are the original rooms.
 static func room_kind(level: int, floors: int) -> String:
@@ -309,6 +318,8 @@ func _tick(run: Dictionary, delta: float) -> void:
 	elif state == "closing":
 		run["state"] = "riding"
 		run["left"] = RIDE_TIME
+		if not bool(run.get("cogdo", false)):
+			_plan_floor(run)
 	elif state == "riding":
 		_begin_floor(run)
 	elif state == "mazeend":
@@ -345,12 +356,25 @@ func _ride_up(run: Dictionary) -> void:
 	run["room"] = "penthouse"
 	run["fight"] = 0
 	run["acts"] = []
-	# The Cogs are already standing there when the doors open.
-	run["plan"] = _floor_cogs(run)
-	run["cogs"] = (run["plan"] as Dictionary).get("active", [])
+	_plan_floor(run)
 	run["state"] = "riding"
 	run["left"] = RIDE_TIME
 	_mark(run)
+
+
+## Picks the next floor's Cogs while the elevator is still moving, so they are already standing
+## there when the doors open. Picked any later, they pop into an empty room.
+func _plan_floor(run: Dictionary) -> void:
+	run["plan"] = _floor_cogs(run)
+	run["cogs"] = (run["plan"] as Dictionary).get("active", [])
+
+
+## TTLocalizer.BattleBldgBossTaunt and CogdoBattleBldgBossTaunt, for the top floor only.
+## A mini-boss has a scene of its own.
+func _boss_line(run: Dictionary) -> String:
+	if String(run.get("place", "")) != "" or int(run.get("floor", 0)) + 1 < int(run.get("floors", 1)):
+		return ""
+	return "I don't take meetings with Toons." if bool(run.get("cogdo", false)) else "I'm the boss."
 
 
 func _begin_floor(run: Dictionary) -> void:
@@ -396,13 +420,16 @@ func _begin_floor(run: Dictionary) -> void:
 			cogs,
 			plan.get("reserves", []),
 			run.get("toons", []),
-			origin,
+			fight_at(run),
 			0.0,
 			# Two visits to one mini-boss are two buildings to the fights.
 			int(run.get("block", 0)) if place == "" else 100000 + int(run["id"]),
 			plan.get("out", [origin.x, origin.y, origin.z]),
 			story + 1 >= int(run.get("floors", 1)),
-			story
+			story,
+			0,
+			null,
+			_boss_line(run)
 		))
 	if fight_id == 0:
 		run["state"] = "failed"
@@ -506,10 +533,7 @@ func _ride_next(run: Dictionary) -> void:
 	run["left"] = RIDE_TIME
 	run["depart"] = false
 	run["aboard"] = []
-	if String(run.get("place", "")) == _PLACES.CRITIC:
-		# Everybody is already in their seats when the doors open.
-		run["plan"] = _show_cogs(run)
-		run["cogs"] = (run["plan"] as Dictionary)["active"]
+	_plan_floor(run)
 	_mark(run)
 
 
@@ -606,7 +630,7 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	var crowd := String(run.get("mix", "")) == _CROWD_MIX
 	if crowd:
 		pool = int(float(pool) * _CROWD_POOL)
-	while pool >= suit_min and levels.size() < (_CROWD_MOST if crowd else 8):
+	while pool >= suit_min and levels.size() < (_CROWD_MOST if crowd else 99):
 		var picked := randi_range(suit_min, mini(pool, suit_max))
 		levels.append(picked)
 		pool -= picked
@@ -825,6 +849,7 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
 		"level": int(cog.get("level", 1)),
+		"type": int(cog.get("type", 1)),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),

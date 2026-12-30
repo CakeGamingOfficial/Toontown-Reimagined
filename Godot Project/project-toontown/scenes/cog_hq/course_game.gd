@@ -194,9 +194,7 @@ func _show_clock(seconds: float) -> void:
 	var whole := maxi(ceili(seconds), 0)
 	ToonGui.style_label(_clock_number, Color(1, 0, 0) if whole <= 5 else Color.BLACK, int(side * (0.3 if whole > 99 else 0.38)), Color.TRANSPARENT, 0)
 	_clock_number.text = str(whole)
-	# The white face sits a little left of and below the middle of the picture.
-	_clock_number.size = Vector2(side * 0.8, side * 0.5)
-	_clock_number.position = _clock_face.position + Vector2(side * (28.5 / 61.0), side * (33.5 / 61.0)) - _clock_number.size * 0.5
+	ToonGui.clock_number(_clock_number, _clock_face.get_rect())
 
 
 func _run_signs(delta: float) -> void:

@@ -190,10 +190,7 @@ func _paint_timer(whole: int) -> void:
 	var px := maxi(int(round(text_scale * _CLOCK_SCALE * view.y * 0.5)), 10)
 	ToonGui.style_label(_timer, Color(1, 0, 0) if late else Color(0, 0, 0), px, Color(0, 0, 0, 0), 0)
 	_timer.text = str(whole)
-	# alarm_clock.png is 61x61. The white face is centered at pixel (28.5, 33.5), below the bells.
-	var face_x := -1.05 + (28.5 / 61.0 - 0.5) * _CLOCK_W
-	var face_z := _timer_z - (33.5 / 61.0 - 0.5) * _CLOCK_H
-	ToonGui.place(_timer, view, face_x, face_z, (29.0 / 61.0) * _CLOCK_W, (27.0 / 61.0) * _CLOCK_H)
+	ToonGui.clock_number(_timer, _clock.get_rect())
 
 
 func _pick(quest_id: int) -> void:

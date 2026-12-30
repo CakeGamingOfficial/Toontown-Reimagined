@@ -205,6 +205,8 @@ var _guide_h := 0.0
 var _gag: Node3D
 var _remote_gags: Dictionary = {}
 var _suits: Array[Dictionary] = []
+## What is left to build before the elevator opens.
+var _steps: Array[Callable] = []
 var _drops: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []
 var _falls: Array[Dictionary] = []
@@ -262,14 +264,34 @@ func prepare(run: Dictionary, origin: Vector3) -> void:
 		return
 	_layout_rooms()
 	_assemble()
-	_place_level()
-	_place_rooms()
-	_place_dividers()
-	_place_exit()
-	_spawn_suits()
 	_floor_y = _root.global_position.y
-	_build_guide()
-	_set_doors(0.0)
+	# All of it in one frame froze the elevator ride, so _process does a little each frame.
+	_steps = [_place_level]
+	for picked: Dictionary in _layout:
+		_steps.append(_place_room.bind(picked))
+	_steps.append(_place_dividers)
+	_steps.append(_place_exit)
+	_steps.append(_spawn_suits)
+
+
+## Every model the maze is made of, for whoever wants to read them ahead of time.
+static func files() -> PackedStringArray:
+	var found := PackedStringArray([_LEVEL, _DIVIDER, _EXIT])
+	for index: int in 9:
+		found.append(_quad_path(index))
+	for code: String in ["ms", "nd", "cc"]:
+		found.append("res://assets/cogs/suits/%s.glb" % code)
+	return found
+
+
+## Builds for this long, or all that is left when there is no time to wait.
+func _build_some(budget_usec: int) -> void:
+	var from := Time.get_ticks_usec()
+	while not _steps.is_empty():
+		var step: Callable = _steps.pop_front()
+		step.call()
+		if budget_usec > 0 and Time.get_ticks_usec() - from > budget_usec:
+			return
 
 
 ## Where the elevator's doors stand, as the rooms' own elevator marker would.
@@ -283,6 +305,7 @@ func play(run: Dictionary, delta: float, toon: Node) -> void:
 	if not _live:
 		return
 	_toon = toon
+	_build_some(0)
 	var body := _body()
 	if body == null or _root == null or _cells.is_empty():
 		return
@@ -458,6 +481,8 @@ func _report_laff(loadout: ToonLoadout) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _steps.is_empty():
+		_build_some(4000)
 	if not _live or not _playing or _root == null:
 		return
 	var body := _body()
@@ -618,6 +643,7 @@ func clear() -> void:
 	_asked = {}
 	_boss_state = [0, 0, 0, 0]
 	_pals.clear()
+	_steps.clear()
 	_suits.clear()
 	_drops.clear()
 	_shots.clear()
@@ -837,28 +863,24 @@ func _place_level() -> void:
 	_hide_cones(level)
 
 
-func _place_rooms() -> void:
-	for item in _layout:
-		var picked: Dictionary = item
-		var quad := int(picked["quad"])
-		var angle := int(picked["angle"])
-		var x := int(picked["x"])
-		var y := int(picked["y"])
-		var ax := float(x - 1) * _SPAN
-		var ay := float(y - 1) * _SPAN
-		var the_wrap := Node3D.new()
-		the_wrap.position = Vector3(ax, 0.0, -ay)
-		the_wrap.rotation_degrees = Vector3(0.0, float(angle), 0.0)
-		var packed := load(_quad_path(quad)) as PackedScene
-		if packed != null:
-			var room := packed.instantiate()
-			the_wrap.add_child(room)
-			_hide_cones(room)
-		_root.add_child(the_wrap)
-		_keep_coolers(quad, angle, ax, ay)
+func _place_room(picked: Dictionary) -> void:
+	var quad := int(picked["quad"])
+	var angle := int(picked["angle"])
+	var ax := float(int(picked["x"]) - 1) * _SPAN
+	var ay := float(int(picked["y"]) - 1) * _SPAN
+	var the_wrap := Node3D.new()
+	the_wrap.position = Vector3(ax, 0.0, -ay)
+	the_wrap.rotation_degrees = Vector3(0.0, float(angle), 0.0)
+	var packed := load(_quad_path(quad)) as PackedScene
+	if packed != null:
+		var room := packed.instantiate()
+		the_wrap.add_child(room)
+		_hide_cones(room)
+	_root.add_child(the_wrap)
+	_keep_coolers(quad, angle, ax, ay)
 
 
-func _quad_path(index: int) -> String:
+static func _quad_path(index: int) -> String:
 	return "res://assets/buildings/field_office/field_maze_quadrant%d.glb" % (index + 1)
 
 
@@ -981,7 +1003,6 @@ func _spawn_suits() -> void:
 			var tile: Vector2i = spot
 			tile = _nudge(tile)
 			var dur := float(kind["period"]) / 256.0
-			var actor := _make_suit(String(kind["code"]), float(kind["scale"]))
 			var suit := {
 				"id": serial,
 				"hp": int(kind["hp"]),
@@ -1001,15 +1022,22 @@ func _spawn_suits() -> void:
 				"dir": _DOWN,
 				"age": dur,
 				"thinks": 0,
-				"actor": actor,
+				"actor": null,
 				"from": _corner(tile.x, tile.y),
 				"to": _corner(tile.x, tile.y),
 			}
-			if actor != null:
-				actor.position = _corner(tile.x, tile.y)
-				_face_suit(actor, float(_HEADING[_DOWN]))
 			_suits.append(suit)
+			_steps.append(_dress_suit.bind(suit, String(kind["code"])))
 			serial += 1
+	_steps.append(_build_guide)
+	_steps.append(_set_doors.bind(0.0))
+
+
+func _dress_suit(suit: Dictionary, code: String) -> void:
+	var actor := _make_suit(code, float(suit["scale"]))
+	actor.position = _corner(int(suit["tx"]), int(suit["ty"]))
+	_face_suit(actor, float(_HEADING[_DOWN]))
+	suit["actor"] = actor
 
 
 func _spot_list(length: int, taken: Array) -> Array:
@@ -1744,7 +1772,7 @@ func _draw_hud(delta: float) -> void:
 	var corner := edge - 0.17
 	# The friends button has the corner, so the stopwatch hangs under it.
 	ToonGui.place(_clock_face, view, corner, 0.5, 0.334, 0.328)
-	ToonGui.place(_clock_num, view, corner - 0.011, 0.484, 0.26, 0.16)
+	ToonGui.clock_number(_clock_num, _clock_face.get_rect())
 
 
 func _px(height: float, unit: float) -> int:

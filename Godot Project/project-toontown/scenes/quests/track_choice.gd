@@ -94,7 +94,8 @@ func _layout() -> void:
 	ToonGui.pill_fit(_cancel)
 	_place_ink(_cancel_caption, view, -0.7, -0.33, 0.06)
 	ToonGui.place(_clock, view, -1.05, -0.33, 0.193, 0.19)
-	_place_ink(_timer, view, -1.056, -0.342, 0.07)
+	_place_ink(_timer, view, -1.05, -0.33, 0.07)
+	ToonGui.clock_number(_timer, _clock.get_rect())
 	_timer.text = str(int(ceil(_left)))
 
 

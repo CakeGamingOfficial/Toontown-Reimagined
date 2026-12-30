@@ -347,9 +347,7 @@ func _wind_clock(seconds: int) -> void:
 	_clock.rotation = sin(Time.get_ticks_msec() * 0.03) * 0.06 if hurry else 0.0
 	ToonGui.style_label(_clock_number, Color(0.85, 0.05, 0.05) if hurry else Color(0.1, 0.12, 0.3), int(side * (0.3 if seconds > 99 else 0.38)), Color.TRANSPARENT, 0)
 	_clock_number.text = str(seconds)
-	# The white face sits a little left of and below the middle of the picture.
-	_clock_number.size = Vector2(side * 0.8, side * 0.5)
-	_clock_number.position = Vector2(side * (28.5 / 61.0), side * (33.5 / 61.0)) - _clock_number.size * 0.5
+	ToonGui.clock_number(_clock_number, Rect2(Vector2.ZERO, _clock.size))
 
 
 func _collect(node: Node, piece: String, exact: bool, found: Array[Node3D]) -> void:
