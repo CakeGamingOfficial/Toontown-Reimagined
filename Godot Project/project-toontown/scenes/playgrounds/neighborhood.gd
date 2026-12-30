@@ -94,6 +94,7 @@ func _ready() -> void:
 		preload("res://scenes/racing/speedway_racing.gd").place(self)
 	preload("res://scenes/parties/toon_party.gd").place_gate(self)
 	preload("res://scenes/playgrounds/party_people.gd").place(self)
+	preload("res://scenes/quests/bounty_board.gd").place(self)
 	_ready_playground_treasures()
 	_attach_returning_toon()
 	preload("res://scenes/cog_hq/factory_rooms.gd").place(self)
