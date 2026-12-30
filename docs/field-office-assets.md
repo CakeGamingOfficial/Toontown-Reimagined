@@ -15,6 +15,22 @@ This is the art list for finishing the Cashbot, Lawbot, Bossbot and Protobot Fie
 >
 > Every path in this file that starts with `assets/`, `scenes/` or `tools/` is inside `Godot Project/project-toontown/`.
 >
+> **Most important: keep Toontown's art style**
+>
+> Every new asset has to stay true to the original Toontown's art style, and to everything else already in this game. A player should not be able to tell which pieces are new. If a row's description and the style ever pull apart, the style wins. Better quality means cleaner shapes and sharper painting, never a more realistic look.
+>
+> - **Look before you make anything.** Open these in Godot first, and keep them beside your model while you work:
+>   - **Original shapes and painting:** `assets/estate/furniture/Piano.glb`, `assets/estate/furniture/BugRoomDesk.glb`, `assets/interiors/bank/props/money_bag.glb` and `assets/interiors/bank/props/vault_safe.glb`
+>   - **Cog places:** the five `field_office_<letter>.glb` buildings and `field_lift_<letter>.glb` elevators in `assets/buildings/field_office/`
+>   - **Toon Resistance places:** `gs_sell.glb`, `gs_cash.glb` and the other outpost models in `assets/resistance/`
+> - **Shapes:** simple, chunky and a little crooked. Tops wider than bottoms, bent legs, leaning sides, big knobs and handles. Easy to recognize from its outline alone. No thin, fussy or realistic detail.
+> - **Painting:** flat, cheerful colors with soft shadows, highlights, seams and wood grain painted into the picture by hand. No photo textures, grit, rust, scratches or noise.
+> - **Surfaces:** matte. No metallic, roughness or normal maps, no reflections, and no glow unless the row asks for it. Even gold and glass are painted to look that way.
+> - **Colors:** Cog things use their department's own dark, buttoned-up colors, with a joke in the shape. Toon things are bright, warm and homemade.
+> - **Mood:** silly, never scary, gross or violent.
+> - **With Meshy:** ask for a low poly, hand-painted, early 2000s cartoon game prop. Its results usually come out too smooth, too detailed, too shiny or too realistic, so simplify the shape, repaint the picture and remove the shine before you save.
+> - **Check it in the game.** Stand it beside a Toon and two of the pieces above, in the game's own light. If it stands out as newer, shinier or more detailed, redo it before you mark it Final.
+>
 > **Work in this order**
 > 1. **Cashbot:** C2, C6, C7, C3, C4, C5, C8, then the room C1.
 > 2. **Lawbot:** L6, L7, L4, L5, L8, L9, L10, L11, L12, the pictures L13 and L14, then the rooms L2, L3, L1.
@@ -39,6 +55,7 @@ This is the art list for finishing the Cashbot, Lawbot, Bossbot and Protobot Fie
 > - change any game code or scenes, or open the shut Field Offices (`OPEN_FIELD_OFFICES`)
 > - rename files or parts, or remake anything listed under "Reuse"
 > - use logos or characters from outside the game
+> - mark anything Final that looks out of place beside the game's own art
 >
 > **When you finish a batch,** report which rows are Final, any size or part name you had to change and why, and anything in this list that was unclear. If a row can't be made as written, leave it as Needed and say so.
 
@@ -73,7 +90,7 @@ Sizes may still be tuned a little once the games are playable.
 - **Animation:** none needed unless listed. The code moves the named parts.
 - **No writing on models.** The game adds text itself.
 
-**Style:** early 2000s cartoon, chunky shapes, hand-painted textures, bold readable outlines, slightly crooked and top-heavy. It should not look realistic or shiny. Match the colors of that department's street building, `assets/buildings/field_office/field_office_<letter>.glb`: `m` Cashbot, `l` Lawbot, `c` Bossbot, `p` Protobot.
+**Style:** follow "Keep Toontown's art style" in the hand-off message above. It applies to every model, picture and piece of clothing in this file. Match the colors of that department's street building, `assets/buildings/field_office/field_office_<letter>.glb`: `m` Cashbot, `l` Lawbot, `c` Bossbot, `p` Protobot.
 
 **Rooms and Meshy:** Meshy is good at single props and poor at rooms. The rows marked **Room** are better built by hand or from flat pieces.
 
