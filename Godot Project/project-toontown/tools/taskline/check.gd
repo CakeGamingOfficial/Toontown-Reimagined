@@ -101,6 +101,9 @@ func _look(number: int, info: Dictionary) -> void:
 			_fail("task %d has a part nobody counts, %s" % [number, part["kind"]])
 		if String(part["kind"]) == "visit" and ToonTasks.npc_name(int(part.get("npc", 0))) == "":
 			_fail("task %d visits nobody" % number)
+		# Not every player can do these, however hard they try.
+		if part.has("clean") or String(part.get("breaks", "")) in ["miss", "hurt"]:
+			_fail("task %d needs a perfect battle" % number)
 
 
 func _look_lane(lane: Dictionary) -> void:
@@ -689,6 +692,34 @@ func _count() -> void:
 	_same("Sellbots and Cashbots together", _run({"parts": [tower.merged({"dept": "sm", "together": true})]}, towers), [0, 0, 1, 2, 3])
 	_same("four departments", _run({"parts": [tower.merged({"mixed": 4})]}, towers), [0, 0, 0, 1, 2])
 	_same("a tall shared one", _run({"parts": [tower.merged({"mixed": 2, "floors": 4})]}, towers), [0, 0, 0, 0, 0])
+	var kinds: Array = []
+	for how: Dictionary in [{}, {"skeleton": true}, {"revives": 1}, {"revives": 1, "version": 3}, {"skeleton": true, "light": true}, {"serves": true}, {"invasion": true}]:
+		kinds.append({"kind": "cog", "code": "tk", "dept": "p", "level": 12, "place": 14300}.merged(how))
+	for want: Array in [["cog", [1, 2, 3, 4, 5, 6, 7]], ["revive", [0, 0, 1, 2, 2, 2, 2]], ["v3", [0, 0, 0, 1, 1, 1, 1]], ["laser", [0, 0, 0, 0, 1, 1, 1]], ["waiter", [0, 0, 0, 0, 0, 1, 1]]]:
+		_same("a task for %s" % want[0], _run({"parts": [{"kind": want[0], "goal": 9}]}, kinds), want[1])
+	_same("during an invasion", _run({"parts": [{"kind": "cog", "goal": 9, "invasion": true}]}, kinds), [0, 0, 0, 0, 0, 0, 1])
+	var places: Array = []
+	for inside: Array in [[], ["building"], ["building", "mixed"], ["field"], ["mint", "facility"], ["hall", "facility"]]:
+		places.append({"kind": "cog", "code": "tk", "dept": "p", "level": 12, "place": 14300, "skeleton": true, "inside": inside})
+	for want: Array in [["building", [0, 1, 2, 2, 2, 2]], ["mixed", [0, 0, 1, 1, 1, 1]], ["field", [0, 0, 0, 1, 1, 1]], ["facility", [0, 0, 0, 0, 1, 2]], ["mint", [0, 0, 0, 0, 1, 1]], ["hall", [0, 0, 0, 0, 0, 1]]]:
+		_same("Cogs beaten in a %s" % want[0], _run({"parts": [{"kind": "cog", "goal": 9, "inside": want[0]}]}, places), want[1])
+	_same("Skelecogs in a mint", _run({"parts": [{"kind": "skelecog", "goal": 9, "inside": "mint"}]}, places), [0, 0, 0, 0, 1, 1])
+	for play: String in _parts.PLAYS:
+		_same("playing: %s" % play, _run({"parts": [{"kind": play, "goal": 9}]}, [{"kind": play}, {"kind": "geyser" if play != "geyser" else "trick"}, {"kind": play}]), [1, 1, 2])
+	_same("a v3.0 Lawbot", _run({"parts": [{"kind": "v3", "goal": 9, "dept": "l"}]}, kinds), [0, 0, 0, 0, 0, 0, 0])
+	var halls: Array = [{"kind": "hall", "place": 14200}, {"kind": "hall", "place": 14600}, {"kind": "crd", "place": 14000}, {"kind": "office", "place": 13300}]
+	_same("Protobot buildings", _run({"parts": [{"kind": "hall", "goal": 9, "zone": 14000}]}, halls), [1, 2, 2, 2])
+	_same("the Concept Lab", _run({"parts": [{"kind": "hall", "goal": 9, "zone": 14600}]}, halls), [0, 1, 1, 1])
+	_same("the C.R.D.", _run({"parts": [{"kind": "crd", "goal": 9}]}, halls), [0, 0, 1, 1])
+	_same("any mini-boss", _run({"parts": [{"kind": "miniboss", "goal": 9}]}, [{"kind": "miniboss", "place": 11500}, {"kind": "megaboss", "place": 11000}]), [1, 1])
+	_same("any mega-boss", _run({"parts": [{"kind": "megaboss", "goal": 9}]}, [{"kind": "miniboss", "place": 11500}, {"kind": "megaboss", "place": 11000}]), [0, 1])
+	var gained: Array = [{"kind": "exp", "track": 4, "amount": 12, "place": 2100}, {"kind": "exp", "track": 5, "amount": 7, "place": 2100}, {"kind": "exp", "track": 4, "amount": 90, "place": 5100}]
+	_same("EXP in any track", _run({"parts": [{"kind": "exp", "goal": 50}]}, gained), [12, 19, 50])
+	_same("EXP in Throw", _run({"parts": [{"kind": "exp", "goal": 200, "tracks": [4]}]}, gained), [12, 12, 102])
+	_same("EXP in one place", _run({"parts": [{"kind": "exp", "goal": 200, "zone": 2000}]}, gained), [12, 19, 19])
+	var used: Array = [{"kind": "use", "track": 4, "place": 2100, "mine": true}, {"kind": "use", "track": 5, "place": 2100, "mine": true}, {"kind": "use", "track": 4, "place": 5100, "mine": true}]
+	_same("using any gag", _run({"parts": [{"kind": "use", "goal": 9}]}, used), [1, 2, 3])
+	_same("using Throw", _run({"parts": [{"kind": "use", "goal": 9, "tracks": [4]}]}, used), [1, 1, 2])
 	_same("shares", _shares(5300), [5.0, 5.0, 5.0, 80.0, 5.0])
 	_same("shares on Elm Street", _shares(5100), [10.0, 10.0, 20.0, 20.0, 40.0])
 	_same("shares on Silly Street", _odds.share(2100, "p"), 5.0)

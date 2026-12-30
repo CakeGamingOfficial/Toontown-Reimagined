@@ -461,6 +461,94 @@ def shirt():
     i.shape("M64 52L70 66L86 67L74 77L78 92L64 84L50 92L54 77L42 67L58 66Z", GOLD, 5); i.save("shirt")
 
 
+# Things to do away from the Cogs
+
+def bloom(i, x, y, r, fill):
+    for n in range(6):
+        a = n * math.pi / 3 + 0.3; i.oval(x + math.cos(a) * r * 0.72, y + math.sin(a) * r * 0.72, r * 0.46, r * 0.46, fill, 4.8)
+    i.oval(x, y, r * 0.55, r * 0.55, GOLD, 4.5)
+
+
+def leaf(i, x, y, side, long):
+    i.shape("M%g %gQ%g %g %g %gQ%g %g %g %gZ" % (x, y, x + side * long * 0.35, y - long * 0.75, x + side * long, y - long * 0.5, x + side * long * 0.75, y + long * 0.2, x, y), GREEN, 5)
+
+
+def flower():
+    i = Icon(0.04, 4, 4, 0.92, 4); i.rope("M64 122Q58 92 64 60", "#4fbf3f", 6); leaf(i, 62, 108, -1, 42); leaf(i, 64, 98, 1, 42); bloom(i, 64, 42, 40, PINK); i.eyes(64, 38, 7, (0, 0.25), 1.4); i.line("M55 50Q64 58 73 50", 4); i.save("flower")
+
+
+def sprout():
+    i = Icon(0, 0, 0, 0.98, 1); i.shape("M6 112Q18 84 64 82Q110 84 122 112Q110 124 64 124Q18 124 6 112Z", "#b8773f #6a3714", 6); i.rope("M64 92Q58 66 66 44", "#4fbf3f", 7); leaf(i, 65, 52, -1, 48); leaf(i, 66, 48, 1, 48)
+    for x, y in ((30, 106), (52, 112), (84, 108), (102, 112)):
+        i.oval(x, y, 4, 3, "#e0a468", 0, 0)
+    i.save("sprout")
+
+
+def can():
+    i = Icon(0.03, 2, -8, 0.96, 4); i.rope("M88 44Q122 34 116 70Q112 92 90 96", "#3f86ea", 8); i.shape("M40 74L14 42L24 34L52 62Z", BLUE, 5.5); i.shape("M4 40Q14 22 34 22L30 38Q18 38 12 48Z", GOLD, 5); i.shape("M42 50H94L100 112Q68 122 38 112Z", BLUE, 6); i.oval(68, 50, 27, 9, "#1c3f94 #2f6fd0", 5); bloom(i, 69, 86, 17, PINK)
+    for x, y in ((8, 64), (20, 78), (6, 90)):
+        i.shape("M%g %gQ%g %g %g %gQ%g %g %g %gQ%g %g %g %gZ" % (x, y - 9, x + 9, y + 4, x, y + 8, x - 9, y + 4, x, y - 9, x, y - 9, x, y - 9), "#d6f8ff #3fb4f5", 3.8, 0.5)
+    i.save("can")
+
+
+def doodle():
+    i = Icon(0, 0, 0, 0.97, 4); i.rope("M44 28Q34 14 24 10", "#ffb02a", 5); i.rope("M84 28Q94 14 104 10", "#ffb02a", 5); i.oval(22, 10, 9, 9, PINK, 4.5); i.oval(106, 10, 9, 9, PINK, 4.5)
+    for side in (-1, 1):
+        x = lambda v: 64 + side * v
+        i.shape("M%g 38Q%g 22 %g 50Q%g 92 %g 94Q%g 88 %g 60Z" % (x(34), x(62), x(60), x(60), x(48), x(34), x(36)), "#7fd0ff #2c6fe0", 5.5)
+    i.oval(64, 66, 45, 43, "#ffe97a #ff9d1a", 6); i.eyes(64, 52, 14, (0, 0.3), 1.4); i.oval(64, 88, 29, 19, "#fffdf2 #ffe3bb", 4.5, 0.5); i.shape("M54 94Q64 100 74 94V108Q74 118 64 118Q54 118 54 108Z", "#ff9ab4 #e8406c", 4.5); i.oval(64, 77, 11, 7.5, "#4a3568 #26163a", 0); i.shine(60, 74, 3.5, 2); i.save("doodle")
+
+
+def treat():
+    i = Icon(0, 0, 7, 0.98, 1); i.shape("M36 62H92L66 124Q64 127 62 124Z", "#ffd98a #d9822a", 6); i.line("M46 70L72 106M62 68L78 90M82 70L58 106M66 68L50 90", 3.5, "#a85a18"); i.oval(64, 42, 36, 32, "#ffc6e0 #f0609c", 6); i.shape("M26 54Q36 48 44 58Q54 72 62 58Q72 74 80 58Q92 48 102 54Q104 72 92 68Q82 62 80 74Q70 88 62 70Q54 80 46 68Q26 74 26 54Z", "#ffb0d2 #ee5a98", 5)
+    i.oval(66, 10, 9, 9, RED, 4.5); i.shine(48, 28, 6, 8)
+    for x, y, fill in ((78, 26, "#7fd0ff"), (88, 42, "#fff27a"), (60, 34, "#b4f05a"), (44, 46, "#fff27a")):
+        i.oval(x, y, 3.4, 3.4, fill, 0, 0)
+    i.save("treat")
+
+
+def boat():
+    i = Icon(0, 0, -4, 0.9, 0); i.box(58, 6, 22, 34, 5, RED, 5.5); i.box(55, 14, 28, 9, 3, WHITE, 4); i.box(28, 38, 72, 34, 6, "#ffffff #d5daf2", 5.5)
+    for x in (44, 64, 84):
+        i.oval(x, 54, 7, 7, GLASS, 4)
+    i.shape("M4 66Q64 78 124 66Q118 106 100 112H26Q8 104 4 66Z", BLUE, 6); i.shape("M6 74Q64 86 122 74L120 84Q64 96 9 84Z", GOLD, 4)
+    i.shape("M0 104Q14 94 26 104Q38 114 52 104Q64 94 78 104Q90 114 102 104Q114 94 128 104V122Q64 132 0 122Z", "#c4f4ff #3f9ff0", 5.5); i.save("boat")
+
+
+def mazeflower():
+    i = Icon(0, 0, 0, 0.98, 2); i.rope("M64 126V92", "#4fbf3f", 9); leaf(i, 60, 122, -1, 40); leaf(i, 68, 122, 1, 40)
+    for x, y in ((64, 66), (32, 70), (96, 70), (23, 85), (105, 85), (38, 100), (90, 100), (64, 104)):
+        i.oval(x, y, 19, 13, "#fffcd6 #f7d54a", 5)
+    i.oval(64, 84, 34, 15, "#ffc24a #b8661c", 5); toon(i, 64, 46, 29, "#8fdcff #2b86ea", "dog", "#4f9cf0 #1a4fb8"); i.save("mazeflower")
+
+
+def geyser():
+    i = Icon(0, 0, 0, 0.98, 2); i.shape("M44 112Q52 84 46 60H82Q76 84 84 112Z", "#e8fcff #4fb4f5", 5.5); i.line("M58 74V104M70 70V98", 4, "#ffffff")
+    for x, y, r in ((30, 70, 13), (98, 70, 13), (44, 62, 14), (84, 62, 14), (64, 66, 15)):
+        i.oval(x, y, r, r * 0.9, "#ffffff #b4e8ff", 4.8)
+    toon(i, 64, 41, 24, "#ffe66a #ff9d1a", "cat", "")
+    for x, y in ((14, 88), (112, 90), (10, 52), (118, 52)):
+        i.oval(x, y, 5, 7, "#d6f8ff #3fb4f5", 3.8)
+    for x, y, rx in ((24, 114, 18), (104, 114, 18), (64, 118, 24)):
+        i.oval(x, y, rx, 11, "#d9c3a4 #8b6a4c", 5)
+    i.save("geyser")
+
+
+# The badges on clothes: every Toon on the account may wear it, or only the one who earned it
+
+def badge(rim, face):
+    i = Icon(0, 0, 0, 1.0); i.shape(ring(64, 64, 59, 59), rim, 6); i.shape(ring(64, 64, 47, 47), face, 0, 0.6); return i
+
+
+def account_bound():
+    i = badge("#7fd4ff #1f5fd0", "#f4fdff #a9defc"); toon(i, 88, 56, 25, "#ffe66a #ff9d1a", "cat", ""); toon(i, 46, 74, 29, "#8fdcff #2b86ea", "dog", "#4f9cf0 #1a4fb8"); i.save("../../wardrobe/account_bound")
+
+
+def toon_bound():
+    i = badge("#ffd75a #f0700c", "#fffbe6 #ffd98c"); toon(i, 60, 62, 36, "#e2b0ff #8a42dc", "cat", "")
+    i.rope("M82 94Q82 74 96 74Q110 74 110 94", "#cfd7ff", 5); i.box(76, 90, 40, 32, 7, "#ff8fae #e3174c", 5.5); i.oval(96, 103, 4.5, 4.5, "#fffbe0", 0, 0); i.line("M96 104V113", 4.5, "#fffbe0"); i.save("../../wardrobe/toon_bound")
+
+
 DEPTS = {
     "sell": ("#ffa0b8 #cf2f62", "#fff6f6 #ffbccb", sell),
     "cash": ("#c0f76a #1f9440", "#7be87a #1f8f48", cash),
@@ -468,11 +556,11 @@ DEPTS = {
     "boss": ("#ffc874 #b05f1c", "#fffbea #ffd592", boss),
     "proto": ("#dca6ff #6f2fd0", "#fbf2ff #cfa8fb", proto),
 }
-ICONS = [cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt]
+ICONS = [cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
 
 if __name__ == "__main__":
-    if not os.path.isdir(OUT):
-        os.makedirs(OUT)
+    for folder in (OUT, os.path.join(OUT, "..", "..", "wardrobe")):
+        os.makedirs(folder, exist_ok=True)
     want = sys.argv[1:]
     for name in DEPTS:
         if not want or name in want:

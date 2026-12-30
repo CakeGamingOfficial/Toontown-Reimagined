@@ -962,6 +962,8 @@ func _reward_rows(fight: Dictionary, roster: Array) -> Array:
 
 func _reward_row(fight: Dictionary, peer: int, toon_name: String, toon: Dictionary) -> Dictionary:
 	var earned := _earned_for(fight, peer)
+	# What the gags were worth, before a full track turns any away. ToonTasks count this.
+	var worth := earned.duplicate()
 	var before: Array = []
 	var total: Array = []
 	for track in ToonLoadout.TRACK_COUNT:
@@ -978,7 +980,7 @@ func _reward_row(fight: Dictionary, peer: int, toon_name: String, toon: Dictiona
 	if av <= 0:
 		av = ToonNet.avatar_of(peer)
 	ToonNet.persist_exp(av, total)
-	return {"id": peer, "name": toon_name, "before": before, "earned": earned}
+	return {"id": peer, "name": toon_name, "before": before, "earned": earned, "worth": worth}
 
 
 func _skill_copy(fight: Dictionary, peer: int) -> Array:
@@ -2923,6 +2925,9 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"version": int(cog.get("version", 0)),
 		"titled": bool(cog.get("titled", cog.has("size"))),
 		"laser": laser,
+		# For ToonTasks. A v3.0 only turns to light at the end, so it is not one of these.
+		"light": bool(cog.get("laser", false)) and int(cog.get("version", 0)) < 3,
+		"serves": bool(cog.get("waiter", false)) or bool(cog.get("serves", false)),
 		"virtual": bool(cog.get("virtual", false)),
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
@@ -3336,6 +3341,7 @@ func _cog_info(row: Variant) -> Dictionary:
 		"revives": int(body.get("revives", 0)),
 		"version": int(body.get("version", 0)),
 		"laser": bool(body.get("laser", false)),
+		"waiter": bool(body.get("waiter", false)),
 		"body": String(body.get("body", "c")),
 		"height": float(body.get("height", 4.0)),
 		"phase": int(source.get("phase", -1)),

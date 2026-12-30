@@ -9,15 +9,38 @@ const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const TRACKS: Array[String] = ["Toon-up", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _DEPTS: Dictionary = {"s": "Sellbot", "m": "Cashbot", "l": "Lawbot", "c": "Bossbot", "p": "Protobot"}
+## Facilities, big bosses and activities: the words for one, and for more than one.
+const _CLEARS: Dictionary = {
+	"factory": ["Clear a Sellbot Factory", "Clear %d Sellbot Factories"], "foreman": ["Defeat a Factory Foreman", "Defeat %d Factory Foremen"],
+	"mint": ["Clear a Cashbot Mint", "Clear %d Cashbot Mints"], "supervisor": ["Defeat a Mint Supervisor", "Defeat %d Mint Supervisors"],
+	"office": ["Clear a Lawbot Office", "Clear %d Lawbot Offices"], "course": ["Clear a Cog Golf Course", "Clear %d Cog Golf Courses"],
+	"field": ["Clear a Field Office", "Clear %d Field Offices"], "hall": ["Clear a Protobot Lab", "Clear %d Protobot Labs"],
+	"vp": ["Defeat the V.P.", "Defeat the V.P. %d Times"], "cfo": ["Defeat the C.F.O.", "Defeat the C.F.O. %d Times"],
+	"cj": ["Defeat the Chief Justice", "Defeat the Chief Justice %d Times"], "ceo": ["Defeat the C.E.O.", "Defeat the C.E.O. %d Times"],
+	"crd": ["Defeat the C.R.D.", "Defeat the C.R.D. %d Times"],
+	"miniboss": ["Defeat a Mini-Boss", "Defeat %d Mini-Bosses"], "megaboss": ["Defeat a Mega-Boss", "Defeat %d Mega-Bosses"],
+	"race": ["Finish a Kart Race", "Finish %d Kart Races"], "golf": ["Finish a Round of MiniGolf", "Finish %d Rounds of MiniGolf"],
+	"plant": ["Plant Something in Your Garden", "Plant %d Things in Your Garden"], "water": ["Water a Garden Plant", "Water Garden Plants %d Times"],
+	"flower": ["Pick a Flower", "Pick %d Flowers"], "trick": ["Do a Doodle Trick", "Do %d Doodle Tricks"],
+	"doodle": ["Care for Your Doodle", "Care for Your Doodle %d Times"], "mazeflower": ["Ride the Maze Flower", "Ride the Maze Flower %d Times"],
+	"geyser": ["Ride the Geyser", "Ride the Geyser %d Times"],
+}
+## Where a task wants its Cogs beaten, when any building of that sort will do.
+const _INSIDE: Dictionary = {
+	"building": "Cog Buildings", "mixed": "Multi-Department Buildings", "field": "Field Offices", "factory": "Sellbot Factories",
+	"mint": "Cashbot Mints", "office": "Lawbot Offices", "course": "Cog Golf Courses", "hall": "Protobot Labs", "facility": "Cog Facilities",
+}
 const _SMALL: Array[String] = ["No", "One", "Two", "Three", "Four", "Five", "Six"]
 ## What the poster shows for each kind that has no picture of its own.
 const _LOOK: Dictionary = {"hit": "cog", "damage": "cog", "aim": "cog", "win": "cog", "heal": "cog", "combo": "cog", "fish": "recover", "beans": "trolley",
 	"treat": "recover", "guard": "recover", "quiz": "visit", "gags": "visit", "follow": "cog", "listen": "cog", "wanted": "cog", "hold": "cog", "use": "cog", "boss": "cog"}
 const _HEADLINE: Dictionary = {
 	"recover": "RECOVER", "fish": "RECOVER", "visit": "VISIT", "hit": "BATTLE", "damage": "BATTLE", "aim": "BATTLE", "win": "BATTLE",
-	"heal": "BATTLE", "combo": "BATTLE", "use": "BATTLE", "trolley": "TROLLEY", "beans": "TROLLEY", "phone": "CLARABELLE", "catch": "FISHING",
+	"heal": "BATTLE", "combo": "BATTLE", "use": "BATTLE", "exp": "BATTLE", "trolley": "TROLLEY", "beans": "TROLLEY", "phone": "CLARABELLE", "catch": "FISHING",
 	"joke": "KNOCK, KNOCK", "treat": "TREAT HUNT", "quiz": "PUNCHLINE", "follow": "FOLLOW", "listen": "LISTEN IN", "guard": "FIND",
 	"hold": "DEFEND", "escort": "LOST TOON", "boat": "ALL ABOARD", "gags": "DELIVER", "building": "WANTED",
+	"race": "RACING", "golf": "MINIGOLF", "plant": "GARDENING", "water": "GARDENING", "flower": "GARDENING",
+	"trick": "DOODLE", "doodle": "DOODLE", "mazeflower": "GOING UP", "geyser": "SPLASH",
 }
 ## Words that are only capitals on a poster. Everything else is a name.
 const _PLAIN_WORDS: Array[String] = [
@@ -31,14 +54,19 @@ const _PLAIN_WORDS: Array[String] = [
 	"Party", "Shopkeepers", "Garage", "Bring", "Boat", "Rescue", "Shopkeeper", "Back", "Building", "Buildings", "Then", "Key", "Full",
 	"Stories", "Use", "Your", "Newest", "Times", "Another", "Against", "Oily", "Footprints", "Oil",
 	"Tougher", "Set", "From", "Night", "What", "They", "Saw", "Fragile", "Before", "Named", "Two",
+	"Clear", "During", "Invasion", "Gain", "Any", "Mini-Boss", "Mini-Bosses", "Mega-Boss", "Mega-Bosses",
+	"Kart", "Race", "Races", "Round", "Rounds", "Plant", "Plants", "Something",
+	"Things", "Garden", "Water", "Flower", "Flowers", "Trick", "Tricks", "Care", "Maze", "Geyser", "Facilities",
 	"Multi-Department", "Three-Department", "Four-Department", "Five-Department",
 ]
-const _DONE_WORD: Dictionary = {
+const DONE_WORD: Dictionary = {
 	"recover": "recovered", "fish": "recovered", "hit": "landed", "aim": "landed", "damage": "damage", "win": "won",
 	"heal": "healed", "combo": "done", "visit": "visited", "catch": "caught", "beans": "earned", "trolley": "done",
-	"race": "finished", "golf": "finished",
+	"race": "finished", "golf": "finished", "plant": "planted", "water": "done", "flower": "picked",
+	"trick": "done", "doodle": "done", "mazeflower": "ridden", "geyser": "ridden",
 	"joke": "heard", "treat": "found", "quiz": "told", "follow": "seconds", "listen": "heard", "guard": "found", "hold": "saved", "escort": "home",
-	"boat": "sailed", "gags": "delivered", "use": "used",
+	"boat": "sailed", "gags": "delivered", "use": "used", "exp": "earned",
+	"factory": "cleared", "mint": "cleared", "office": "cleared", "course": "cleared", "field": "cleared", "hall": "cleared",
 }
 ## About how many Cogs' worth of work one step is. Jellybeans are paid by it.
 const _WORK: Dictionary = {
@@ -46,6 +74,11 @@ const _WORK: Dictionary = {
 	"catch": 0.5, "beans": 0.05, "trolley": 1.0, "building": 8.0,
 	"joke": 0.4, "treat": 0.3, "quiz": 0.7, "follow": 0.05, "listen": 0.8, "wanted": 2.0, "guard": 1.4, "hold": 1.0, "escort": 1.5,
 	"boat": 1.0, "gags": 0.7, "use": 0.35, "boss": 6.0,
+	"v3": 3.0, "laser": 1.5, "waiter": 1.5,
+	"factory": 20.0, "foreman": 20.0, "mint": 18.0, "supervisor": 18.0, "office": 22.0, "course": 26.0, "hall": 26.0, "field": 12.0,
+	"vp": 45.0, "cfo": 45.0, "cj": 55.0, "ceo": 60.0, "crd": 60.0, "miniboss": 15.0, "megaboss": 50.0,
+	"exp": 0.15,
+	"race": 3.0, "golf": 8.0, "plant": 1.0, "water": 0.3, "flower": 1.0, "trick": 0.5, "doodle": 0.3, "mazeflower": 1.0, "geyser": 1.0,
 }
 
 
@@ -57,13 +90,18 @@ static func fill(made: Dictionary, row: Dictionary, choice: Dictionary) -> void:
 	var first: Dictionary = parts[0]
 	var kind := String(first["kind"])
 	made["kind"] = _LOOK.get(kind, kind)
-	made["done_word"] = String(first.get("word", _DONE_WORD.get(kind, "defeated")))
+	# The picture is the first gag of the track, when there is only one.
+	if kind == "use" and not first.has("newest"):
+		made["kind"] = kind
+	if kind in ["exp", "use"] and (first.get("tracks", []) as Array).size() == 1:
+		made["gag_track"] = int(first["tracks"][0])
+	made["done_word"] = String(first.get("word", DONE_WORD.get(kind, "defeated")))
 	# One picture on the poster only when the whole task is about that one thing.
 	if (parts.size() == 1 or String(made["mode"]) == "steps") and not bool(first.get("riddle", false)):
 		if first.get("cog", "") is String and String(first.get("cog", "")) != "":
 			made["cog"] = first["cog"]
 		if kind == "boss":
-			made["cog"] = String(_BOSSES.of(String(first["boss"]))["boss"]["outfit"])
+			_boss_look(made, String(first["boss"]))
 		if String(first.get("dept", "")).length() == 1:
 			made["dept"] = first["dept"]
 	if bool(first.get("riddle", false)):
@@ -77,13 +115,32 @@ static func fill(made: Dictionary, row: Dictionary, choice: Dictionary) -> void:
 		made["caption"] = said.left(1) + said.substr(1).replace(" A ", " a ").replace(" An ", " an ")
 	if kind == "boss" and not made.has("where"):
 		var home := _BOSSES.of(String(first["boss"]))
-		made["where"] = "%s\n%s" % [home["title"], home["street"]]
+		made["where"] = "%s\n%s" % [home["title"], home["street"]] if not home.is_empty() else "In the " + String(CogGallery.mini_boss(String(first["boss"])).get("place", "Cog HQs"))
 	if not made.has("where"):
 		made["where"] = place_words(parts, choice)
 	var caption := String(made["caption"])
 	made["title"] = caption if _is_deed(made) else ("Recover " if made["kind"] == "recover" else "Defeat ") + caption
 	if not made.has("speech"):
-		made["speech"] = "I need to %s." % spoken(made)
+		made["speech"] = "I need to %s." % spoken(made).replace(" your ", " my ")
+	# The kind of building goes on the line for the place, where there is room for it.
+	var tail := " in " + String(_INSIDE.get(first.get("inside", ""), "?"))
+	if parts.size() == 1 and String(made["where"]) == "Anywhere" and caption.ends_with(tail):
+		made["caption"] = caption.trim_suffix(tail)
+		made["where"] = "In" + tail.substr(3)
+
+
+## The head on the poster. The boss of a facility may be one of several Cogs, so his first
+## one stands in, or his department when he has a head nobody else does.
+static func _boss_look(made: Dictionary, id: String) -> void:
+	var place := _BOSSES.of(id)
+	if not place.is_empty():
+		made["cog"] = String(place["boss"]["outfit"])
+		return
+	var about := CogGallery.mini_boss(id)
+	made["dept"] = String(about.get("dept", ""))
+	var code := String((about.get("codes", [""]) as Array)[0])
+	if _ODDS.cog_name(code) != "Cog":
+		made["cog"] = code
 
 
 ## A riddle never says which Cog it means. The poster and the speech bubble only give the hint.
@@ -133,7 +190,9 @@ static func _plain(made: Dictionary) -> void:
 static func spoken(made: Dictionary) -> String:
 	var words: PackedStringArray = String(made["title"]).split(" ")
 	for index in words.size():
-		if words[index].trim_suffix(",") in _PLAIN_WORDS or index == 0:
+		if words[index].trim_suffix(",") in _PLAIN_WORDS:
+			words[index] = words[index].to_lower()
+		elif index == 0:
 			words[index] = words[index].left(1).to_lower() + words[index].substr(1)
 	var said := " ".join(words).replace("each Street", "each street")
 	var where := String(made["where"])
@@ -150,7 +209,7 @@ static func _put(made: Dictionary, words: Dictionary) -> void:
 
 ## Whether the caption says what to do by itself, such as "Win 2 Battles".
 static func _is_deed(made: Dictionary) -> bool:
-	for word: String in ["Bring ", "Take ", "Rescue ", "Repeat ", "Carry ", "Ask ", "Cheer ", "Hear ", "Pick ", "Tell ", "Follow ", "Listen ", "Track ", "Find ", "Defend ", "Walk ", "Hit ", "Do ", "Land ", "Win ", "Finish ", "Defeat ", "Catch ", "Visit ", "Heal ", "Earn ", "Ride ", "Get ", "Use ", "Call "]:
+	for word: String in ["Clear ", "Gain ", "Bring ", "Take ", "Rescue ", "Repeat ", "Carry ", "Ask ", "Cheer ", "Hear ", "Pick ", "Tell ", "Follow ", "Listen ", "Track ", "Find ", "Defend ", "Walk ", "Hit ", "Do ", "Land ", "Win ", "Finish ", "Defeat ", "Catch ", "Visit ", "Heal ", "Earn ", "Ride ", "Get ", "Use ", "Call ", "Plant ", "Water ", "Care ", "Play "]:
 		if String(made["caption"]).begins_with(word):
 			return true
 	return false
@@ -196,7 +255,9 @@ static func part_words(part: Dictionary) -> String:
 		"listen":
 			return "Listen In on %s" % _count(goal, _thing(part))
 		"boss":
-			return "Defeat %s" % String(_BOSSES.of(String(part["boss"]))["boss"]["name"])
+			var home := _BOSSES.of(String(part["boss"]))
+			var called := String(home["boss"]["name"]) if not home.is_empty() else String(CogGallery.mini_boss(String(part["boss"])).get("name", "A Mini-Boss"))
+			return "Defeat %s" % _count(goal, called) if goal == 1 or not called.begins_with("The ") else "Defeat %s %d Times" % [called, goal]
 		"wanted":
 			return "Track Down %s" % String(part["called"])
 		"guard":
@@ -211,10 +272,17 @@ static func part_words(part: Dictionary) -> String:
 			return _hit_words(part, goal)
 		"damage":
 			return "Do %d %sDamage to Cogs" % [goal, _track_words(part)]
+		"exp":
+			return "Gain %d EXP in %s" % [goal, _exp_track(part)]
 		"aim":
 			return "Land %d Gags in a Row" % goal
 		"use":
-			return "Use %s %d Times" % ["Your Newest Gag Track" if part.has("newest") else "a Gag", goal]
+			if part.has("newest"):
+				return "Use Your Newest Gag Track %d Times" % goal
+			var gags: PackedStringArray = []
+			for called: String in _track_names(part):
+				gags.append(called + " Gag")
+			return "Use %s" % _count(goal, "Gag" if gags.is_empty() else " or ".join(gags))
 		"win":
 			return _win_words(part, goal)
 		"heal":
@@ -228,7 +296,7 @@ static func part_words(part: Dictionary) -> String:
 				return "Catch %s" % _count(goal, _fish_name(part["fish"]))
 			return "Catch %d Fish" % goal
 		"boat":
-			return "Ride Donald's Boat"
+			return "Ride Donald's Boat" if goal == 1 else "Ride Donald's Boat %d Times" % goal
 		"gags":
 			return "Bring %s %d %sGags" % [ToonTasks.npc_name(int(part.get("npc", 0))), int(part.get("bring", 1)), _track_words(part)]
 		"beans":
@@ -239,6 +307,8 @@ static func part_words(part: Dictionary) -> String:
 			return "Call Clarabelle"
 		"building":
 			return "Take Back %s" % _building_words(part, goal)
+	if _CLEARS.has(String(part["kind"])):
+		return String(_CLEARS[part["kind"]][0]) if goal == 1 else String(_CLEARS[part["kind"]][1]) % goal
 	return _cog_words(part, goal)
 
 
@@ -272,7 +342,17 @@ static func _cog_words(part: Dictionary, goal: int) -> String:
 		thing = "Skelecog"
 	elif String(part["kind"]) == "revive":
 		thing = "Version 2.0 Cog"
+	elif String(part["kind"]) == "v3":
+		thing = "Version 3.0 " + thing
+	elif String(part["kind"]) == "waiter":
+		thing = "Waiter " + thing
+	elif String(part["kind"]) == "laser":
+		thing = thing.trim_suffix("Cog") + ("" if thing.ends_with("Cog") else " ") + "Laser Skelecog"
 	var said := _count(goal, thing)
+	if part.has("inside"):
+		said += " in " + String(_INSIDE[part["inside"]])
+	if bool(part.get("invasion", false)):
+		return "Defeat %s During an Invasion" % said
 	if part.has("clean"):
 		return "Defeat %s Without Getting Hit" % said
 	if String(part.get("breaks", "")) == "hurt":
@@ -365,6 +445,18 @@ static func _thing(part: Dictionary) -> String:
 	return "Level %d+ %s" % [int(part["level"]), said] if part.has("level") else said
 
 
+static func _track_names(part: Dictionary) -> PackedStringArray:
+	var names: PackedStringArray = []
+	for track: int in part.get("tracks", []):
+		names.append(TRACKS[track])
+	return names
+
+
+static func _exp_track(part: Dictionary) -> String:
+	var names := _track_names(part)
+	return "Any Gag Track" if names.is_empty() else "the %s Gag Track" % " or ".join(names)
+
+
 static func _count(goal: int, thing: String) -> String:
 	if goal != 1:
 		return "%d %s" % [goal, plural(thing)]
@@ -413,8 +505,21 @@ static func place_words(parts: Array, choice: Dictionary) -> String:
 		var some := int(zones.keys()[0]) if not zones.is_empty() else 0
 		return "" if some == 0 or names.is_empty() else "In " + street_name(some - posmod(some, 1000))
 	var zone := int(zones.keys()[0])
-	if String((parts[0] as Dictionary)["kind"]) in ["trolley", "beans"]:
-		return "In any playground"
+	match String((parts[0] as Dictionary)["kind"]):
+		"trolley", "beans":
+			return "In any playground"
+		"race":
+			return "At Goofy Speedway"
+		"golf":
+			return "At Chip 'n Dale's MiniGolf"
+		"plant", "water", "flower":
+			return "At your estate"
+		"mazeflower":
+			return "In Daisy Gardens"
+		"geyser":
+			return "In Chip 'n Dale's Park"
+		"boat":
+			return "In Donald's Dock" if zone == 0 else "In " + street_name(zone)
 	if zone == 0:
 		return "Anywhere"
 	return ("In %s" if posmod(zone, 1000) == 0 else "On %s") % street_name(zone)

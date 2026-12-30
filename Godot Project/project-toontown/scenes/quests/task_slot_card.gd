@@ -10,6 +10,7 @@ signal collect_pressed(quest_id: int)
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
+const _REEL := preload("res://scenes/quests/task_reel.gd")
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 const _TINTS: Dictionary = {
 	"daily": Color(1.0, 0.55, 0.1),
@@ -28,12 +29,15 @@ var _collect: TextureButton
 var _poster: QuestPoster
 var _look: Dictionary = {}
 var _tick := 0.0
+var _reel := _REEL.new()
 
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_entered.connect(_show_poster)
+	add_child(_reel)
+	_reel.filled.connect(queue_redraw)
 
 
 ## task is empty for a Toon who is still in the Toontorial. button is one of the book's own.
@@ -41,6 +45,7 @@ func show_special(slot: String, task: Dictionary, tracked: bool, button: Texture
 	_slot = slot
 	_task = task
 	_tracked = tracked
+	_reel.show_task({} if bool(task.get("collected", false)) else task)
 	if button == null:
 		return
 	_collect = button
@@ -60,6 +65,7 @@ func show_task(number: int, task: Dictionary, tracked: bool, poster: QuestPoster
 	_tracked = tracked
 	_poster = poster
 	_look = poster.small_look()
+	_reel.show_task(task)
 	poster.trip_pressed.connect(poster.hide)
 
 
@@ -85,6 +91,11 @@ func layout(card: Vector2) -> void:
 		_collect.position = Vector2(card.x * 0.43, card.y * 0.6)
 		ToonGui.pill_fit(_collect)
 		ToonGui.style_label(_collect.get_child(0) as Label, Color(0.12, 0.12, 0.14), maxi(int(card.y * 0.115), 8), Color(0, 0, 0, 0), 0)
+	# The same spots and sizes as the still pictures in _draw_task and _draw_special.
+	if _poster != null:
+		_reel.place(Vector2(card.x * 0.185, card.y * 0.455), minf(card.y, card.x * 0.68) * 0.39 * float(_look["fit"]))
+	else:
+		_reel.place(Vector2(card.x * 0.21, card.y * 0.5), card.y * 0.33)
 	queue_redraw()
 
 
@@ -160,7 +171,7 @@ func _draw_task() -> void:
 	var hub := Vector2(size.x * 0.185, tall * 0.455)
 	_ART.medal(self, hub, unit * 0.19, (_look["ring"] as Color).lightened(0.4), null, 0.0)
 	var picture := _look["picture"] as Texture2D
-	if picture != null:
+	if picture != null and not _reel.visible:
 		var shape := picture.get_size()
 		var fit := shape * (unit * 0.39 * float(_look["fit"]) / maxf(maxf(shape.x, shape.y), 1.0))
 		draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false, _look["ink"])
@@ -227,9 +238,10 @@ func _draw_special() -> void:
 	var picture: Texture2D = _ICONS.of(_task)
 	_ART.medal(self, hub, tall * 0.19, (_GREEN if the_ready else tint).lightened(0.5), null, 0.0)
 	# Each picture is drawn in its own shape, so none is squashed into the medal.
-	var shape := picture.get_size()
-	var fit := shape * (tall * 0.33 / maxf(maxf(shape.x, shape.y), 1.0))
-	draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false)
+	if not _reel.visible:
+		var shape := picture.get_size()
+		var fit := shape * (tall * 0.33 / maxf(maxf(shape.x, shape.y), 1.0))
+		draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false)
 	var goal := int(_task.get("goal", 1))
 	var done := int(_task.get("progress", 0))
 	_lines(String(_task.get("caption", "")), Vector2(middle, tall * (0.4 if goal > 1 or the_ready else 0.47)), int(tall * 0.115), room)

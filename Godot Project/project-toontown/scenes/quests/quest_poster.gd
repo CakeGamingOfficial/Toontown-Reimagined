@@ -6,15 +6,8 @@ extends Control
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
-const _TRACK_ICON: Array[Texture2D] = [
-	preload("res://assets/gui/tutorial/gags/inventory_feather.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bannana_peel.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_1dollarbill.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_bikehorn.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_tart.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_squirt_flower.png"),
-	preload("res://assets/gui/tutorial/gags/inventory_flower_pot.png"),
-]
+const _REEL := preload("res://scenes/quests/task_reel.gd")
+const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 ## QuestPoster colors the picture square. Cog tasks are blue, the trolley is light blue.
 const _BLUE := Color(0.34, 0.45, 0.98)
 const _LIGHT_BLUE := Color(0.25, 0.68, 1.0)
@@ -55,6 +48,10 @@ var _count: Label
 var _badge_box: StyleBoxFlat
 var _frame: TextureRect
 var _icon: TextureRect
+## Takes the picture's place when several things would finish the task. The right one is for
+## the Cogs who have a lost item.
+var _reel: _REEL
+var _right_reel: _REEL
 var _right_frame: TextureRect
 var _right_icon: TextureRect
 var _port: SubViewport
@@ -73,6 +70,8 @@ var _tracked := false
 var _task_id := 0
 var _tracking: Label
 var _hover_tween: Tween
+## Where the caption ends, so the place never runs into it.
+var _caption_low := 0.0
 
 
 func _init() -> void:
@@ -103,6 +102,8 @@ func _init() -> void:
 	_icon.mouse_filter = MOUSE_FILTER_IGNORE
 	_icon.visible = false
 	add_child(_icon)
+	_reel = _REEL.new()
+	add_child(_reel)
 	_right_frame = TextureRect.new()
 	_right_frame.self_modulate = Color.TRANSPARENT
 	_right_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -118,6 +119,10 @@ func _init() -> void:
 	for picture: TextureRect in [_icon, _right_icon]:
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_right_icon)
+	_right_reel = _REEL.new()
+	add_child(_right_reel)
+	_reel.filled.connect(_icon.hide)
+	_right_reel.filled.connect(_right_icon.hide)
 	_return = _label()
 	_left_name = _label()
 	_right_name = _label()
@@ -187,7 +192,8 @@ func layout(card: Vector2) -> void:
 	_count.position = Vector2.ZERO
 	_count.size = _badge.size
 	var body := maxi(int(card.y * 0.051), 11)
-	ToonGui.style_label(_count, Color.WHITE, body, Color(0, 0, 0), 1)
+	# A number such as 1500 only fits the circle when it is smaller.
+	ToonGui.style_label(_count, Color.WHITE, body if _count.text.length() < 4 else maxi(int(body * 0.85), 8), Color(0, 0, 0), 1)
 	if _complete:
 		_place_sign(_headline, 0.23, 0.05, card)
 		_place_line(_return, 0.0, 0.12, 0.04, card, 11.0)
@@ -209,6 +215,7 @@ func layout(card: Vector2) -> void:
 		_place_line(_caption, 0.0, 0.015, _info_scale(), card, 13.0)
 		_widen_caption(card)
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
+		_where.position.y = maxf(_where.position.y, _caption_low)
 	_place_bar(card)
 	_headline.self_modulate = Color.TRANSPARENT
 	_tracking.self_modulate = Color.TRANSPARENT
@@ -224,11 +231,13 @@ func layout(card: Vector2) -> void:
 	var icon := frame * _icon_fit
 	_icon.position = _frame.position + (frame - icon) * 0.5
 	_icon.size = icon
+	_reel.place(_icon.position + icon * 0.5, minf(icon.x, icon.y))
 	_right_frame.position = right_center - frame * 0.5
 	_right_frame.size = frame
 	var officer := frame * _right_fit
 	_right_icon.position = _right_frame.position + (frame - officer) * 0.5
 	_right_icon.size = officer
+	_right_reel.place(_right_icon.position + officer * 0.5, minf(officer.x, officer.y))
 	_card.queue_redraw()
 
 
@@ -484,6 +493,10 @@ func _show_activity(task: Dictionary) -> void:
 	elif not _show_later(task):
 		_frame.visible = false
 		_icon.visible = false
+	if _reel.show_task(task):
+		_icon.visible = false
+	if _right_reel.show_task(task if kind == "recover" else {}, true):
+		_right_icon.visible = false
 	if size.x > 1.0:
 		layout(size)
 	if _complete and _right_frame != null:
@@ -523,9 +536,9 @@ func _show_cog_icon(code: String, dept: String, on_right: bool) -> void:
 
 
 func _track_icon(track: int) -> Texture2D:
-	if track < 0 or track >= _TRACK_ICON.size():
-		return _TRACK_ICON[0]
-	return _TRACK_ICON[track]
+	if track < 0 or track >= _ICONS.GAGS.size():
+		return _ICONS.GAGS[0]
+	return _ICONS.GAGS[track]
 
 
 func _show_recover_holder(task: Dictionary) -> void:
@@ -949,7 +962,11 @@ func _progress_word(kind: String) -> String:
 		return "delivered"
 	if kind == "friend":
 		return "made"
-	return "defeated"
+	if kind == "exp":
+		return "earned"
+	if kind == "use":
+		return "used"
+	return String(_WORDS.DONE_WORD.get(kind, "defeated"))
 
 
 ## A quest-card z is the text baseline, on the 0.8 by 0.58 poster. wrap_ems is text_wordwrap.
@@ -974,13 +991,21 @@ func _place_line(label: Label, x: float, z: float, text_scale: float, card: Vect
 	label.size = Vector2(width, metrics.y * float(rows))
 
 
-## There is room for two lines above the place. A longer caption spreads toward the
-## edges of the card until it fits in them, and then gets a little smaller.
+## The caption goes on one line when it can, using the whole width of the card and letters
+## that are a little smaller. Otherwise there is room for two lines above the place. A longer
+## caption spreads toward the edges of the card until it fits in them, and then shrinks.
 func _widen_caption(card: Vector2) -> void:
 	var face := _caption.get_theme_font("font")
 	var px := _caption.get_theme_font_size("font_size")
 	var line := face.get_height(px)
 	var wide := _caption.size.x
+	if _caption_height(face, px, wide) > line * 1.5:
+		for small in range(px, maxi(roundi(px * 0.82), 9) - 1, -1):
+			if _caption_height(face, small, card.x * 0.92) < face.get_height(small) * 1.5:
+				px = small
+				line = face.get_height(px)
+				wide = card.x * 0.92
+				break
 	while _caption_height(face, px, wide) > line * 2.5:
 		if wide < card.x * 0.9:
 			wide = minf(wide + card.x * 0.05, card.x * 0.9)
@@ -992,6 +1017,7 @@ func _widen_caption(card: Vector2) -> void:
 	_caption.add_theme_font_size_override("font_size", px)
 	_caption.position.x = (card.x - wide) * 0.5
 	_caption.size.x = wide
+	_caption_low = _caption.position.y + _caption_height(face, px, wide)
 
 
 func _caption_height(face: Font, px: int, wide: float) -> float:

@@ -27,9 +27,13 @@ const _PLACE_LEVEL := {
 const _MINT := {12500: 110, 12600: 140, 12700: 170, 12800: 200}
 ## One of each of these. A building depends on its floors instead.
 const _ONE := {
-	"factory": 100, "foreman": 100, "office": 140, "course": 200, "field": 60,
-	"vp": 250, "cfo": 300, "cj": 400, "ceo": 500,
+	"factory": 100, "foreman": 100, "office": 140, "course": 200, "field": 60, "hall": 200,
+	"vp": 250, "cfo": 300, "cj": 400, "ceo": 500, "crd": 500,
+	"miniboss": 100, "megaboss": 350,
 	"revive": 25, "rescue": 40, "cogpart": 15, "trolley": 10, "friend": 10,
+	"catch": 4, "race": 15, "golf": 40, "plant": 8, "water": 3, "flower": 8,
+	"trick": 4, "doodle": 3, "joke": 3, "treat": 3, "boat": 8,
+	"mazeflower": 8, "geyser": 8,
 }
 
 
@@ -57,6 +61,9 @@ static func _worth(info: Dictionary) -> float:
 		return goal * _cog(info, place, String(info.get("cog", "")), String(info.get("dept", "")))
 	if kind == "skelecog":
 		return goal * _cog(info, place, "", "") * 1.3
+	# A v3.0 has to be beaten three times. The other two are hard to find.
+	if kind in ["v3", "laser", "waiter"]:
+		return goal * _cog(info, place, "", String(info.get("dept", ""))) * (3.0 if kind == "v3" else 1.5)
 	if kind == "recover":
 		var chance := clampf(float(info.get("chance", 100)) / 100.0, 0.05, 1.0)
 		var tries := goal / chance
@@ -81,6 +88,11 @@ static func _worth(info: Dictionary) -> float:
 		return goal * each
 	if kind == "mint" or kind == "supervisor":
 		return goal * float(_MINT.get(place, 110))
+	if kind == "exp":
+		return goal * (0.6 if int(info.get("gag_track", -1)) >= 0 else 0.5)
+	# Gags do not have to hit, so using them is worth less than beating Cogs.
+	if kind == "use":
+		return goal * (1.2 if int(info.get("gag_track", -1)) >= 0 else 1.0)
 	if kind == "gag":
 		return goal * 5.0 * float(int(info.get("gag_level", 0)) + 1)
 	return goal * float(_ONE.get(kind, _LEAST))
@@ -96,6 +108,9 @@ static func _cog(info: Dictionary, place: int, code: String, dept: String) -> fl
 		search = 1.25
 	elif _DEPTS.has(dept):
 		search = 1.15
+	# Beating them in a certain sort of building means getting into one first.
+	if info.has("inside"):
+		search *= 1.2
 	return _level_worth(level) * search
 
 

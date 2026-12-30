@@ -19,6 +19,7 @@ const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _BADGES := preload("res://scenes/catalog/bound_badge.gd")
 const _PICTURE := preload("res://scenes/catalog/item_picture.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -191,6 +192,8 @@ func _draw_cell(cell: Control) -> void:
 	var kind := String(item["kind"])
 	var tint := _tint(kind)
 	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), tint, k)
+	if kind in ["clothing", "accessory"]:
+		_BADGES.draw(cell, item, Vector2(cell.size.x - 19.0 * k, 19.0 * k), 28.0 * k)
 	LOOK.ART.write(cell, _MODEL.kind_name(kind), Vector2(84.0, 15.0) * k, int(13.0 * k), 150.0 * k, tint.darkened(0.35))
 	SHEET.wrap(cell, _MODEL.title(item), Rect2(Vector2(9.0, 153.0) * k, Vector2(150.0, 40.0) * k), int(18.0 * k), LOOK.INK)
 	var price := int(item.get("price", 0))
@@ -436,6 +439,9 @@ func _take(rows: Array[Dictionary], seen: Dictionary, source: Array, style: Toon
 		if offered.is_empty() or (not edited and _EDITS.taken_over(offered)):
 			continue
 		offered = _EDITS.applied(offered)
+		# Something Toons have to earn is never for sale as well.
+		if String(offered.get("kind", "")) in ["clothing", "accessory"] and _CLOSET.toon_bound(offered):
+			continue
 		if String(offered.get("kind", "")) == "furniture":
 			var piece := str(int(offered.get("id", -1)))
 			if not _FURNITURE.known(piece) or _FURNITURE.is_trunk(piece):

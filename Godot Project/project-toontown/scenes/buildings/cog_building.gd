@@ -344,6 +344,19 @@ func boss_upstairs() -> String:
 	return String((place["boss"] as Dictionary)["name"]) if not place.is_empty() else ""
 
 
+## The sorts of building this toon is in, for ToonTasks about beating Cogs in one. A shared
+## Cog building is both sorts. A Field Office is only itself, as it is for clearing one.
+func sorts_inside() -> Array[String]:
+	var run := _mine()
+	if run.is_empty():
+		return []
+	if bool(run.get("cogdo", false)):
+		return ["field"]
+	if String(run.get("mix", "")).length() > 1:
+		return ["building", "mixed"]
+	return ["building"]
+
+
 ## For the stream HUD: which floor this toon is on. Empty on the street.
 func ride_view() -> Dictionary:
 	if not _inside:
@@ -851,7 +864,7 @@ func _credit_place(run: Dictionary) -> void:
 	for toon: Dictionary in run.get("toons", []):
 		if tasks != null and int(toon.get("id", 0)) == ToonNet.peer_id() and int(toon.get("hp", 0)) > 0:
 			var id := String(run["place"])
-			tasks.note_events([{"kind": "boss", "boss": id, "place": int(_PLACES.of(id)["zone"])}] as Array[Dictionary])
+			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
 
 
 func _credit_building(run: Dictionary) -> void:

@@ -9,6 +9,8 @@ extends RefCounted
 ##
 ## Clothes and accessories are shared. Whatever one Toon gets goes under _SHARED, where
 ## every Toon on the account can wear it, new ones too. What each Toon has on is their own.
+## The exception is anything given with earn(). That is character-bound: only the Toon who
+## earned it can wear it, so another Toon can still earn one too.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://catalog.json"
@@ -49,10 +51,8 @@ static func owns(item: Dictionary) -> bool:
 	var row := _row()
 	var kind := String(item.get("kind", ""))
 	var item_id := int(item.get("id", -1))
-	if kind == "clothing":
-		return shared_ids("clothes").has(item_id)
-	if kind == "accessory":
-		return shared_ids("accessories").has(item_id)
+	if kind == "clothing" or kind == "accessory":
+		return may_wear(item)
 	if kind == "emote":
 		return _ints(_list(row, "emotes")).has(item_id)
 	if kind == "phrase":
@@ -373,8 +373,67 @@ static func keep_outfits(rows: Array[Dictionary]) -> void:
 	_write()
 
 
+## The "clothes" or "accessories" that only the Toon being played can wear.
+static func own_ids(key: String) -> Array[int]:
+	return _ints(_list(_dict(_row(), "bound"), key))
+
+
+## Everything the Toon being played can wear, both shared and their own.
+static func wearable_ids(key: String) -> Array[int]:
+	var ids := shared_ids(key)
+	for item_id in own_ids(key):
+		if not ids.has(item_id):
+			ids.append(item_id)
+	return ids
+
+
+## Whether a piece belongs to one Toon and not to the whole account.
+static func toon_bound(item: Dictionary) -> bool:
+	_ensure()
+	return _is_bound(_list_name(item), int(item.get("id", -1)))
+
+
+## Whether the Toon being played has a piece. Starter clothes and "None" have no number.
+static func may_wear(item: Dictionary) -> bool:
+	var item_id := int(item.get("id", -1))
+	return item_id < 0 or wearable_ids(_list_name(item)).has(item_id)
+
+
+## Gives the Toon being played a piece that only they can wear. False when they have it already.
+static func earn(item: Dictionary) -> bool:
+	var item_id := int(item.get("id", -1))
+	if _slot() <= 0 or item_id < 0 or may_wear(item):
+		return false
+	var key := _list_name(item)
+	# The account remembers which pieces are like this, even after the Toon is gone.
+	var shared := _dict(_book, _SHARED)
+	_add_id(shared, key, item_id)
+	_book[_SHARED] = shared
+	_add_id(_row(), key, item_id)
+	_write()
+	return true
+
+
+static func _add_id(record: Dictionary, key: String, item_id: int) -> void:
+	var bound := _dict(record, "bound")
+	var ids := _ints(_list(bound, key))
+	if not ids.has(item_id):
+		ids.append(item_id)
+	bound[key] = ids
+	record["bound"] = bound
+
+
+static func _is_bound(key: String, item_id: int) -> bool:
+	return _ints(_list(_dict(_dict(_book, _SHARED), "bound"), key)).has(item_id)
+
+
+static func _list_name(item: Dictionary) -> String:
+	return "accessories" if String(item.get("kind", "")) == "accessory" else "clothes"
+
+
+## Puts something in the wardrobe every Toon on the account shares.
 static func _share(key: String, item_id: int) -> bool:
-	if item_id < 0:
+	if item_id < 0 or _is_bound(key, item_id):
 		return false
 	var shared := _dict(_book, _SHARED)
 	var ids := _ints(_list(shared, key))

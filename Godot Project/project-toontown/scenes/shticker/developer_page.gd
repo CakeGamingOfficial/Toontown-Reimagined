@@ -101,7 +101,10 @@ const _TASK_KINDS: PackedStringArray = [
 	"cog", "trolley", "recover", "visit", "track", "friend", "phone",
 	"building", "factory", "foreman", "mint", "supervisor", "skelecog",
 	"gag", "vp", "cfo", "rescue", "cogpart", "revive", "cj", "ceo",
-	"office", "course", "field",
+	"office", "course", "field", "v3", "laser", "waiter", "hall", "crd",
+	"miniboss", "megaboss", "exp", "use",
+	"catch", "race", "golf", "plant", "water", "flower",
+	"trick", "doodle", "joke", "treat", "boat", "mazeflower", "geyser",
 ]
 const _KIND_NAMES: PackedStringArray = [
 	"Defeat cogs", "Ride the trolley", "Recover an item", "Visit someone",
@@ -110,10 +113,16 @@ const _KIND_NAMES: PackedStringArray = [
 	"Defeat the Factory Foreman", "Go through a Cashbot Mint",
 	"Defeat a Mint Supervisor", "Defeat Skelecogs", "Deliver gags",
 	"Defeat the Vice President", "Defeat the Chief Financial Officer",
-	"Rescue a toon", "Recover a cog suit part", "Revive a toon",
+	"Rescue a toon", "Recover a cog suit part", "Defeat v2.0 cogs",
 	"Defeat the Chief Justice", "Defeat the Chief Executive Officer",
 	"Clear a Lawbot office", "Clear a Cog Golf Course",
-	"Clear a Sellbot Field Office",
+	"Clear a Sellbot Field Office", "Defeat v3.0 cogs", "Defeat laser Skelecogs",
+	"Defeat waiter cogs", "Clear a Protobot building", "Defeat the Chief Research Director",
+	"Defeat any mini-boss", "Defeat any mega-boss", "Gain gag experience", "Use gags in battle",
+	"Catch fish", "Finish kart races", "Finish rounds of MiniGolf",
+	"Plant flowers or gag trees", "Water garden plants", "Pick flowers", "Do Doodle tricks", "Feed or scratch a Doodle",
+	"Hear knock-knock jokes", "Pick up treasures", "Ride Donald's boat",
+	"Ride the Daisy Gardens maze flower", "Ride the geyser in Chip 'n Dale's Park",
 ]
 const _TASK_TEXT: PackedStringArray = [
 	"headline", "caption", "speech", "holder_name", "turn_in",
@@ -122,7 +131,7 @@ const _TASK_NUMBER: PackedStringArray = [
 	"goal", "hood", "zone", "npc", "from", "reward", "chance", "level",
 	"floors", "mixed", "tier", "newbie", "laff",
 ]
-const _TASK_CHECK: PackedStringArray = ["show_count", "start", "same"]
+const _TASK_CHECK: PackedStringArray = ["show_count", "start", "same", "invasion"]
 ## Fields that stay on screen for every objective. The rest appear only
 ## for the objective that uses them. hood and zone appear when the place
 ## is one the location list does not know.
@@ -132,13 +141,27 @@ const _TASK_ALWAYS: PackedStringArray = [
 	"show_count", "start", "same", "lines", "busy",
 ]
 const _KIND_EXTRA := {
-	"cog": ["cog", "dept", "level"],
-	"skelecog": ["dept", "level"],
+	"cog": ["cog", "dept", "level", "inside", "invasion"],
+	"v3": ["dept", "level", "inside", "invasion"],
+	"revive": ["dept", "level", "inside"],
+	"laser": ["dept", "level", "inside", "invasion"],
+	"waiter": ["dept", "level", "inside", "invasion"],
+	"skelecog": ["dept", "level", "inside"],
 	"recover": ["holder_type", "holder_name", "chance"],
 	"building": ["track", "floors", "mixed"],
 	"gag": ["gag_track", "gag_level"],
+	"exp": ["gag_track"],
+	"use": ["gag_track"],
 	"track": ["tracks"],
 	"rescue": ["newbie"],
+}
+## The objectives that can be about any gag track.
+const _ANY_TRACK: Array[String] = ["exp", "use"]
+## Where a task can want its cogs beaten, and what that is called here.
+const _INSIDE := {
+	"": "Anywhere", "building": "Any cog building", "mixed": "A multi-department building", "field": "A Field Office",
+	"facility": "Any cog HQ facility", "factory": "A Sellbot Factory", "mint": "A Cashbot Mint", "office": "A Lawbot Office",
+	"course": "A Cog Golf Course", "hall": "A Protobot building",
 }
 const _DEPT_CODES: PackedStringArray = ["", "c", "l", "m", "s", "p"]
 const _DEPT_NAMES: PackedStringArray = ["any", "Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
@@ -201,6 +224,7 @@ const _TIPS := {
 	"key": "Save stores the task under this number.",
 	"kind": "What the toon has to do. This is the objective, such as defeating cogs, visiting an NPC, or clearing a factory.",
 	"dept": "Which cog department counts. Any means every department.",
+	"inside": "The sort of building the cogs have to be beaten in. A Field Office is not a cog building.",
 	"where": "The place printed on the quest poster. Choosing a location also sets hood and zone, which decide where progress counts. A building name only changes the poster.",
 	"headline": "The word at the top of the quest poster, such as WANTED, VISIT, or RECOVER.",
 	"caption": "The short line on the poster, such as 4 Cogs or A Blackboard Eraser.",
@@ -227,13 +251,14 @@ const _TIPS := {
 	"tier": "Which task tier is allowed to offer this task.",
 	"newbie": "The laff a helped toon must be at or under. 0 uses the usual limit for that place.",
 	"laff": "Laff points given when the task is turned in.",
-	"gag_track": "The gag track a deliver-gags task asks for.",
+	"gag_track": "The gag track the task is about. Gaining experience and using gags can also count every track.",
 	"gag_level": "The gag in that track.",
 	"next": "The task handed out after this one. One number, or several separated by commas for a random choice.",
 	"tracks": "The gag tracks a track-choice task lets the toon pick from.",
 	"show_count": "The poster shows how far along the task is, such as 2 of 4.",
 	"start": "A Toon HQ can offer this task at the start of its tier.",
 	"same": "The toon must return to the same NPC who gave the task.",
+	"invasion": "Only cogs beaten on a street or in a building while a cog invasion is on will count.",
 	"lines": "What the NPC says when giving the task. Put one sentence on each line.",
 	"busy": "What the NPC says before the task is finished. Put one sentence on each line.",
 }
@@ -242,6 +267,7 @@ const _LABELS := {
 	"kind": "What to do",
 	"dept": "Department",
 	"where": "Where it counts",
+	"inside": "Beaten inside",
 	"headline": "Title",
 	"caption": "Line",
 	"speech": "Book line",
@@ -274,6 +300,7 @@ const _LABELS := {
 	"show_count": "Show progress, such as 2 of 4",
 	"start": "Toon HQ can offer this first",
 	"same": "Return to the same NPC",
+	"invasion": "Only during an invasion",
 	"lines": "When they give the task",
 	"busy": "Before it is finished",
 }
@@ -360,6 +387,7 @@ var _cog_pick: OptionButton
 var _gag_track_pick: OptionButton
 var _gag_level_pick: OptionButton
 var _track_pick: OptionButton
+var _inside_pick: OptionButton
 var _holder_type_pick: OptionButton
 var _holder_cog_pick: OptionButton
 var _holder_dept_pick: OptionButton
@@ -1428,6 +1456,11 @@ func _build_task_form() -> void:
 	_dept_pick.item_selected.connect(_on_dept_picked)
 	_add_task_edit("level")
 	(_task_lines["level"] as LineEdit).placeholder_text = "0 is any level"
+	_inside_pick = _task_choice("inside")
+	for code: String in _INSIDE:
+		_inside_pick.add_item(String(_INSIDE[code]))
+		_inside_pick.set_item_metadata(_inside_pick.item_count - 1, code)
+	_inside_pick.item_selected.connect(_on_inside_picked)
 	_holder_type_pick = _task_choice("holder_type")
 	_holder_type_pick.add_item("One cog")
 	_holder_type_pick.set_item_metadata(0, "type")
@@ -1463,9 +1496,7 @@ func _build_task_form() -> void:
 	_add_task_edit("mixed")
 	(_task_lines["mixed"] as LineEdit).placeholder_text = "0 is any building"
 	_gag_track_pick = _task_choice("gag_track")
-	for track in ToonLoadout.TRACK_COUNT:
-		_gag_track_pick.add_item(ToonLoadout.TRACK_NAMES[track])
-		_gag_track_pick.set_item_metadata(track, track)
+	_fill_gag_tracks(false)
 	_gag_track_pick.item_selected.connect(_on_gag_track_picked)
 	_gag_level_pick = _task_choice("gag_level")
 	_fill_gag_levels(0)
@@ -2020,6 +2051,7 @@ func _fill_task_form(record: Dictionary) -> void:
 	if building.is_empty():
 		building = "any"
 	_select_option(_track_pick, building, true)
+	_select_option(_inside_pick, _shown(record.get("inside", "")), true)
 	_show_where(_shown(record.get("where", "")))
 	_show_holder(record)
 	_show_gags(record)
@@ -2093,6 +2125,11 @@ func _on_kind_picked(index: int) -> void:
 	if _task_write or _section != 0:
 		return
 	_write_task("kind", String(_kind_pick.get_item_metadata(index)), false)
+	var parsed: Variant = JSON.parse_string(_body.text)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		_task_write = true
+		_show_gags(parsed)
+		_task_write = false
 	_apply_task_rows()
 
 
@@ -2104,6 +2141,13 @@ func _on_dept_picked(index: int) -> void:
 		_write_task("dept", "", true)
 		return
 	_write_task("dept", code, false)
+
+
+func _on_inside_picked(index: int) -> void:
+	if _task_write or _section != 0:
+		return
+	var code := String(_inside_pick.get_item_metadata(index))
+	_write_task("inside", code, code.is_empty())
 
 
 func _on_cog_picked(index: int) -> void:
@@ -2124,12 +2168,18 @@ func _on_gag_track_picked(index: int) -> void:
 	if _task_write or _section != 0:
 		return
 	var track := int(_gag_track_pick.get_item_metadata(index))
+	if track < 0:
+		_write_task("gag_track", track, true)
+		return
 	var current := -1
+	var levels := true
 	var parsed: Variant = JSON.parse_string(_body.text)
 	if typeof(parsed) == TYPE_DICTIONARY:
 		current = int((parsed as Dictionary).get("gag_track", -1))
+		levels = String((parsed as Dictionary).get("kind", "")) not in _ANY_TRACK
 	_write_task("gag_track", track, false)
-	if current == track:
+	# These are about a whole track, so there is no gag to pick.
+	if current == track or not levels:
 		return
 	_task_write = true
 	_fill_gag_levels(track)
@@ -2389,8 +2439,21 @@ func _show_holder(record: Dictionary) -> void:
 		_select_option(_holder_cog_pick, holder, true)
 
 
+## Only some tasks can be about any track at all.
+func _fill_gag_tracks(any: bool) -> void:
+	_gag_track_pick.clear()
+	if any:
+		_gag_track_pick.add_item("Any gag track")
+		_gag_track_pick.set_item_metadata(0, -1)
+	for track in ToonLoadout.TRACK_COUNT:
+		_gag_track_pick.add_item(ToonLoadout.TRACK_NAMES[track])
+		_gag_track_pick.set_item_metadata(_gag_track_pick.item_count - 1, track)
+
+
 func _show_gags(record: Dictionary) -> void:
-	var track := int(record.get("gag_track", 0))
+	var any := String(record.get("kind", "")) in _ANY_TRACK
+	_fill_gag_tracks(any)
+	var track := int(record.get("gag_track", -1 if any else 0))
 	_select_option(_gag_track_pick, str(track), true)
 	_fill_gag_levels(track)
 	_select_option(_gag_level_pick, str(int(record.get("gag_level", 0))), true)

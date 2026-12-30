@@ -871,6 +871,10 @@ func _hit_cog(index: int, damage: int, track: int, level: int, loadout: ToonLoad
 			journal.note_cog_defeat(String(cog["code"]), _zone, _letter, int(cog["level"]), bool(cog["skeleton"]), 0, false)
 		var gained := (level + 1) * 2
 		loadout.add_experience(track, gained)
+		if journal != null:
+			var paid: Array = [0, 0, 0, 0, 0, 0, 0]
+			paid[track] = gained
+			journal.note_exp(paid, _zone)
 	_cogs[index] = cog
 
 
@@ -1414,6 +1418,9 @@ func _ranger_pages(prize: int, spoken: String, news: PackedStringArray) -> Array
 ## The Toon dances, sees what its gags earned and the end card. Then a Ranger tells it
 ## about its prize and its promotion, and it teleports home.
 func _start_crd_reward() -> void:
+	var journal := _journal()
+	if journal != null:
+		journal.note_crd(_zone)
 	var toon := get_parent().get_node_or_null("PlaygroundToon")
 	var body := get_parent().get_node_or_null("Player") as Node3D
 	var actor: ToonActor = toon.call("battle_actor") if toon != null else null
@@ -3922,6 +3929,9 @@ func _open_ceo_sides(diners: bool) -> bool:
 		# SUIT_BLDG_INFO_REVIVES. The waiters are v2.0 Cogs, and get up once.
 		left = _building_floor(14, false, 1)
 		right = _building_floor(14, false, 1)
+		# These are the waiters of the banquet, though they wear their own suits.
+		for cog: Dictionary in left["active"] + left["reserves"] + right["active"] + right["reserves"]:
+			cog["serves"] = true
 		for key in ["active", "reserves"]:
 			for cog in right.get(key, []):
 				if cog is Dictionary:

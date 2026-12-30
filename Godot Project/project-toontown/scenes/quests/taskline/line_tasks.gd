@@ -33,14 +33,15 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/minnies_melodyland.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
-const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags"]
+const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
+	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser"]
 const _PART_KEYS: Array[String] = [
 	"kind", "goal", "zone", "dept", "cog", "level", "top", "npc", "item", "chance", "tracks", "damage",
 	"then_after", "mine", "breaks", "clean", "rounds", "finish", "only", "uses", "lose", "cogs", "depts",
 	"party", "different", "floors", "say", "word",
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
-	"mixed", "together",
+	"mixed", "together", "invasion", "inside",
 ]
 
 static var _files: Array[Dictionary] = []
