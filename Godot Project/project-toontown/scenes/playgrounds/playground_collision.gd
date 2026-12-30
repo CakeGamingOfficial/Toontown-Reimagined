@@ -189,6 +189,10 @@ func _collide_mesh(mesh: MeshInstance3D) -> void:
 	var both_sides := _flat_wall(mesh) or _estate_fence(mesh) or _party_grounds(mesh)
 	var before := mesh.get_child_count()
 	mesh.create_trimesh_collision()
+	# The witness chair's bump box in the C.J. room, spelled this way in the model. It showed as
+	# a pink square. It is still solid.
+	if String(mesh.name).begins_with("collisison"):
+		mesh.layers = 0
 	if not both_sides:
 		return
 	for index in range(before, mesh.get_child_count()):

@@ -4256,6 +4256,9 @@ func _suit(beats: Array, actor_of: Callable, marks: Array, still: Callable, cont
 		cog.set_meta("stamp_away", true)
 	# A fatal hit keeps the round open for the shrink. This clip is only the attack.
 	await _run(length, still, func(elapsed: float) -> void:
+		# The battle can be taken down under it, when the Toon leaves the room.
+		if cog == null or not is_instance_valid(cog):
+			return
 		if bool(lead.get("alarm", false)):
 			_once("overtime-alarm", elapsed, 0.0, "res://assets/audio/sfx/SZ_trolley_bell.ogg")
 		if _live(cog):
@@ -4917,9 +4920,10 @@ func _head_spot(actor: ToonActor) -> Vector3:
 
 func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: Callable) -> void:
 	var move: Dictionary = fx["proto"]
-	var cog: Node3D = fx["cog"]
-	if not is_instance_valid(cog):
+	# Looked at before it is put in a typed variable, because a removed Cog can not go in one.
+	if not is_instance_valid(fx["cog"]):
 		return
+	var cog: Node3D = fx["cog"]
 	var tall := float(fx["tall"])
 	var struck: Array = fx["struck"]
 	if fx.has("dark"):

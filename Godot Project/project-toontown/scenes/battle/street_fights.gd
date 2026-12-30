@@ -99,18 +99,20 @@ const _TOON_POINTS: Array = [
 	[Vector2(3.0, -6.75), Vector2(0.0, -7.0), Vector2(-3.0, -6.75)],
 	[Vector2(4.5, -7.0), Vector2(1.5, -7.5), Vector2(-1.5, -7.5), Vector2(-4.5, -7.0)],
 ]
-## BattleBase.suitPoints / toonPoints headings. Panda +H turns left, same as a toon heading.
+## BattleBase.suitPoints / toonPoints headings, for every battle, on top of the way the battle
+## faces. They are mirrored here, because _place puts the first one on the left and the original
+## puts it on the right. Everyone turns in toward the middle.
 const _SUIT_HEAD: Array = [
-	[179.0],
-	[170.0, 180.0],
-	[170.0, 179.0, 190.0],
-	[160.0, 170.0, 190.0, 200.0],
+	[181.0],
+	[190.0, 170.0],
+	[190.0, 181.0, 170.0],
+	[200.0, 190.0, 170.0, 160.0],
 ]
 const _TOON_HEAD: Array = [
 	[0.0],
-	[5.0, -5.0],
-	[5.0, 0.0, -5.0],
-	[10.0, 5.0, -5.0, -10.0],
+	[-5.0, 5.0],
+	[-5.0, 0.0, 5.0],
+	[-10.0, -5.0, 5.0, 10.0],
 ]
 
 var _fights: Array = []
@@ -3186,7 +3188,6 @@ func _place(fight: Dictionary) -> void:
 	var toon_row: Array = _TOON_POINTS[clampi(maxi(standing, 1), 1, 4) - 1]
 	var suit_head: Array = _SUIT_HEAD[clampi(cogs.size(), 1, 4) - 1]
 	var toon_head: Array = _TOON_HEAD[clampi(maxi(standing, 1), 1, 4) - 1]
-	var indoors := int(fight.get("building", 0)) != 0
 	var wide := _boss_row(fight, suit_row)
 	for index in cogs.size():
 		var cog: Dictionary = cogs[index]
@@ -3194,8 +3195,7 @@ func _place(fight: Dictionary) -> void:
 		if index < wide.size():
 			spot.x = wide[index]
 		cog["slot"] = _battle_slot(origin, right, forward, spot)
-		if indoors:
-			cog["h"] = float(suit_head[mini(index, suit_head.size() - 1)])
+		cog["h"] = yaw + float(suit_head[mini(index, suit_head.size() - 1)])
 	var placed := 0
 	for index in toons.size():
 		var toon: Dictionary = toons[index]
@@ -3203,8 +3203,7 @@ func _place(fight: Dictionary) -> void:
 			continue
 		var spot: Vector2 = toon_row[mini(placed, toon_row.size() - 1)] as Vector2
 		toon["slot"] = _battle_slot(origin, right, forward, spot)
-		if indoors:
-			toon["h"] = float(toon_head[mini(placed, toon_head.size() - 1)])
+		toon["h"] = yaw + float(toon_head[mini(placed, toon_head.size() - 1)])
 		placed += 1
 	_stamp_vp_spawns(fight)
 

@@ -3944,7 +3944,7 @@ func _center(rows: Array) -> Vector3:
 	return total / float(count)
 
 
-## A building line uses BattleBase headings. A street fight still faces the other side.
+## BattleBase headings, which the server sends. Without one it faces the other side.
 func _line_heading(row: Dictionary, spot: Vector3, look_at: Vector3) -> float:
 	if row.has("h"):
 		return float(row["h"])

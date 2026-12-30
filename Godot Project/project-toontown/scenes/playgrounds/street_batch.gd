@@ -104,6 +104,9 @@ static func set_solid(zone: Node, shown: bool) -> void:
 		if not bodies.is_empty():
 			zone.set_meta("street_bodies", bodies)
 	for item in bodies:
+		# A shop that was swapped for a Cog building takes its old walls with it.
+		if not is_instance_valid(item):
+			continue
 		var object := item as CollisionObject3D
 		# The camera's own walls are not for toons.
 		if object == null or object.name == "CameraWall":
