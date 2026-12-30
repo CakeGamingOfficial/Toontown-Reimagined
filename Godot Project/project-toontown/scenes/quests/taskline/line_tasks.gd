@@ -18,6 +18,7 @@ extends RefCounted
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
 ##             tally: every tall Cog building since this playground began counts already. ride: a playground this opens on the map, for one trip when a later task pays for good.
 ##             then: the next part of the same task, given by whoever took this one.
+##             scene: what is played when the task is handed in. party: the ending, in Toon Hall.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
@@ -176,7 +177,7 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):

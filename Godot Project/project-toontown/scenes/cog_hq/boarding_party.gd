@@ -100,6 +100,7 @@ const _ZONES := {
 	"protobot_lobby.tscn": {
 		"max": 8, "seats": 8, "kind": "boss", "promo": 4,
 		"ride": "protobot_crd.tscn",
+		"story": true,
 		"names": ["C.R.D. Battle"],
 		"laff": [0],
 		"lets": ["Let's go to the C.R.D. Battle."],
@@ -109,6 +110,7 @@ const _ZONES := {
 	},
 }
 
+const _TOO_SOON := "The Director is not seeing anybody yet. Finish the ToonTasks in Funny Farm first."
 ## A toon that could not board this long after GO is left where it is.
 const _PULL_LASTS := 6.0
 ## Everyone is walking into the car by now, so a leader who is free has hopped off.
@@ -232,12 +234,26 @@ static func gate(toon: Node, file: String, _the_dest: int, told: bool) -> int:
 		if not told and toon.has_method("show_popup"):
 			toon.call("show_popup", _ONLY_LEADER)
 		return -1 if not told else 0
+	if zone_info(file).has("story") and _story_waits():
+		if not told and toon.has_method("show_popup"):
+			toon.call("show_popup", _TOO_SOON)
+		return -1 if not told else 0
 	var promo := int(zone_info(file).get("promo", -1))
 	if promo >= 0 and not DisguisePage.ready_for_promotion(promo):
 		if not told and toon.has_method("show_popup"):
 			toon.call("show_popup", String(zone_info(file).get("refuse", "You cannot board this elevator until you have earned a promotion.")))
 		return -1 if not told else 0
 	return 1
+
+
+static func _story_waits() -> bool:
+	var tasks := ToonTasks.live()
+	return tasks != null and tasks.crd_waits()
+
+
+## Whether a member of a group may see a boss who waits for the end of the main story.
+func _story_done(card: Dictionary) -> bool:
+	return not bool(card.get("story_waits", false))
 
 
 ## What to ask before going somewhere made for more laff than this Toon has when full.
@@ -622,10 +638,17 @@ func _can_board(group: Dictionary, dest: int, need_space: bool) -> String:
 			if kind == "" or kind == "battle":
 				kind = "battle"
 				failed.append(int(id))
+		elif info.has("story") and not _story_done(card):
+			if kind != "story":
+				failed.clear()
+			kind = "story"
+			failed.append(int(id))
 		elif int(info.get("promo", -1)) >= 0 and not _promoted(card, int(info.get("promo", -1))):
 			if kind == "" or kind == "promo":
 				kind = "promo"
 				failed.append(int(id))
+	if kind == "story":
+		return _who_failed(group, failed, "you have not finished the ToonTasks in Funny Farm.", "%s has not finished the ToonTasks in Funny Farm.", "%s have not finished the ToonTasks in Funny Farm.")
 	if kind == "promo":
 		var short := String(info.get("short", "promotion merits"))
 		return _who_failed(group, failed, "you do not have enough %s." % short, "%%s does not have enough %s." % short, "%%s do not have enough %s." % short)
@@ -676,6 +699,10 @@ func _who_failed(group: Dictionary, failed: Array[int], leader_bit: String, one:
 func _qualify(peer: int, inviter: int, info: Dictionary) -> String:
 	var card := _card(peer)
 	var called := _name(peer)
+	if info.has("story") and not _story_done(card):
+		if peer == inviter:
+			return _TOO_SOON
+		return "The Director is not seeing %s yet. They have to finish the ToonTasks in Funny Farm first." % called
 	if int(info.get("promo", -1)) >= 0 and not _promoted(card, int(info.get("promo", -1))):
 		if peer == inviter:
 			return "You need to earn a promotion before being a member of this Boarding Group."

@@ -24,6 +24,7 @@ func _ready() -> void:
 	preload("res://scenes/guilds/guild_desk.gd").place(self)
 	_play_music()
 	_TOON.attach(self)
+	preload("res://scenes/ending/ending_party.gd").hang_blueprint(self)
 
 
 func _build_room() -> void:

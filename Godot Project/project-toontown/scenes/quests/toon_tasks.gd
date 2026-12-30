@@ -46,6 +46,9 @@ const FIELD := "field"
 ## One of the four buildings in Protobot HQ, and the Chief Research Director.
 const HALL := "hall"
 const CRD := "crd"
+## The last helper of the main story, and the reward tier of the playground it ends in.
+const _STORY_TIER := 50
+const _STORY_LANE := "ff.finale"
 ## Any mini-boss in the Cog Gallery, and any of the five big bosses.
 const MINI_BOSS := "miniboss"
 const MEGA_BOSS := "megaboss"
@@ -3639,6 +3642,35 @@ func has_boss(id: String) -> bool:
 			if String(part.get("boss", "")) == id:
 				return true
 	return false
+
+
+## The party in Toon Hall, which ends the main story, has been played for this Toon.
+func ending_seen() -> bool:
+	return bool(line.get("party", false))
+
+
+func note_ending() -> void:
+	if ending_seen():
+		return
+	line["party"] = true
+	preload("res://scenes/achievements/achievements.gd").note("ending")
+	save()
+
+
+var _crd_look := -1
+var _crd_beaten := false
+
+
+## The Chief Research Director sees nobody until the main story is finished. That only
+## counts once the taskline goes that far, and never for a Toon who has beaten him before.
+func crd_waits() -> bool:
+	if not knows_line(_STORY_TIER) or ending_seen() or lane_done(_STORY_LANE):
+		return false
+	# Other players ask several times a second, and the count is in a file.
+	if Time.get_ticks_msec() > _crd_look:
+		_crd_look = Time.get_ticks_msec() + 3000
+		_crd_beaten = int(CogGallery._counts().get("boss_crd", 0)) > 0
+	return not _crd_beaten
 
 
 func _line_at(lane_id: String) -> int:

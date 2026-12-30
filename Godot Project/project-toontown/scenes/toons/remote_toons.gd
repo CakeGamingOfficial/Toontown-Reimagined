@@ -297,6 +297,7 @@ func _send() -> void:
 			DisguisePage.ready_for_promotion(3),
 			DisguisePage.ready_for_promotion(4),
 		],
+		"story_waits": _story_waits(),
 		"boss_promos": [
 			DisguisePage.promotions(0),
 			DisguisePage.promotions(1),
@@ -352,6 +353,12 @@ func _protobot_suit() -> Array:
 	var progress := DisguisePage.suit_progress(4)
 	var rank := clampi(int(progress.get("type", 0)), 0, 7) if DisguisePage.suit_complete(4) else 0
 	return [rank, int(progress.get("level", 0)) + 1]
+
+
+## Boarding Groups for the C.R.D. need to know who may not see him yet.
+func _story_waits() -> bool:
+	var tasks := ToonTasks.live()
+	return tasks != null and tasks.crd_waits()
 
 
 func _held() -> bool:

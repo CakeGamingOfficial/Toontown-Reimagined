@@ -95,6 +95,7 @@ static func _build() -> void:
 	_add("fish_1", LIFE, "First Catch", "Catch a fish", 1, "fish", _ICONS % "fish", _BLUE)
 	_add("fish_35", LIFE, "Reel Deal", "Catch 35 kinds of fish", 35, "fish", _ICONS % "fish", _BLUE)
 	_add("fish_all", LIFE, "Something Fishy", "Catch every kind of fish", _FISH.TOTAL, "fish", _ICONS % "fish", _GOLD)
+	_add("ending", LIFE, "The End... for Now", "Finish the main story and go to the party in Toon Hall", 1, "did:ending", _ICONS % "treat", _GOLD)
 	_add("kart", LIFE, "New Set of Wheels", "Get a kart", 1, "kart", _ICONS % "kart", _PINK)
 	_add("race_1", LIFE, "Checkered Flag", "Win a racing trophy", 1, "races", _ICONS % "kart", _PINK)
 	_add("golf_1", LIFE, "Fore!", "Win a golf trophy", 1, "golf", _ICONS % "golf", _GREEN)

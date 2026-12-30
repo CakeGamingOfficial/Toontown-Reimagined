@@ -49,6 +49,7 @@ const _FLAT := preload("res://assets/neighborhoods/toontown_central/ttc_paint.gd
 const _PROMOTION := preload("res://scenes/cog_hq/promotion_hud.gd")
 const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _TASKLINE := preload("res://scenes/quests/taskline/line_tasks.gd")
+const _ENDING := preload("res://scenes/ending/ending_party.gd")
 const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
 const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
 const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
@@ -2873,7 +2874,9 @@ func _try_quest_npc() -> void:
 	if card.is_empty() and not spoiled:
 		shop_offers = _tasks.offers_for(npc_id)
 		if shop_offers.is_empty():
-			if npc_id == 2004 or npc_id == 1007 or npc_id == 3008 or npc_id == 4008 or npc_id == 5007 or npc_id == 9010:
+			if npc_id == 2001 and _tasks.ending_seen():
+				await _party_again(_clerk_actor(npc))
+			elif npc_id == 2004 or npc_id == 1007 or npc_id == 3008 or npc_id == 4008 or npc_id == 5007 or npc_id == 9010:
 				_meet_tailor(npc)
 			else:
 				_npc_ready = false
@@ -2935,6 +2938,10 @@ func _try_quest_npc() -> void:
 			_book.refresh_tasks()
 		await _speak_pages(actor, _tasks.after_pages(quest_id))
 		return
+	if String(_TASKLINE.info(quest_id).get("scene", "")) == "party":
+		await _go_to_party(actor)
+		if not is_inside_tree():
+			return
 	var finished := _tasks.after_pages(quest_id)
 	_deliver_hold = String(card.get("headline", "")) == "DELIVER"
 	var paid := _tasks.reward_due(quest_id)
@@ -2948,6 +2955,40 @@ func _try_quest_npc() -> void:
 		return
 	if given != 0:
 		await _speak_assign(actor, given)
+
+
+## The ending. The task is handed in after it, so leaving in the middle only means that it
+## plays again.
+func _go_to_party(actor: Node3D) -> void:
+	await _speak_pages(actor, PackedStringArray(["There you are! Nothing is going on. Nothing at all!", "Close your eyes, and come with me."]))
+	if not is_inside_tree():
+		return
+	await _play_party()
+
+
+func _play_party() -> void:
+	_pin_for_panel()
+	await _ENDING.play(get_parent() as Node3D)
+	if not is_inside_tree():
+		return
+	_locked = false
+	_tasks.note_ending()
+
+
+## Flippy remembers the party as well as anybody.
+func _party_again(actor: Node3D) -> void:
+	_npc_ready = false
+	_say_clerk(actor, "That was some party! Do you want to remember it with me?", 60.0)
+	_pin_for_panel()
+	var yes := await _yes_no(["Would you like to see", "the party in Toon Hall again?"])
+	_locked = false
+	if not is_inside_tree():
+		return
+	_say_clerk(null, "", 0.0)
+	if yes:
+		await _play_party()
+	else:
+		_greet_idle(actor)
 
 
 ## Gags of one track, whichever ones this Toon can spare best. Nothing is taken when there
