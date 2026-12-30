@@ -610,6 +610,7 @@ func _show_head(code: String, on_right := false) -> void:
 	port.transparent_bg = true
 	port.own_world_3d = true
 	port.size = Vector2i(160, 160)
+	port.msaa_3d = Viewport.MSAA_4X
 	port.gui_disable_input = true
 	port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(port)

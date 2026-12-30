@@ -2622,7 +2622,8 @@ static func _show_cog_face(card: Control, code: String) -> void:
 	port.name = "FacePort"
 	port.transparent_bg = true
 	port.own_world_3d = true
-	port.size = Vector2i(96, 96)
+	port.size = Vector2i(128, 128)
+	port.msaa_3d = Viewport.MSAA_4X
 	port.gui_disable_input = true
 	port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	card.add_child(port)

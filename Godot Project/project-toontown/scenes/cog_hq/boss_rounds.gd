@@ -5706,6 +5706,7 @@ func _place_cj(at: Vector3, heading: float) -> void:
 		return
 	if _cj == null or not is_instance_valid(_cj):
 		_cj = _model_or_box("res://assets/cogs/bosses/lawbot_cj.glb", Vector3.ZERO, "CjBoss", Color(0.35, 0.4, 0.55), Vector3(3.0, 8.0, 3.0))
+		_solid_axle(_cj)
 		_adopt(geom, _cj)
 	_cj.visible = true
 	_cj.position = at
@@ -5993,6 +5994,24 @@ func _solid_treads(model: Node3D) -> void:
 				var both := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				both.cull_mode = BaseMaterial3D.CULL_DISABLED
 				piece.set_surface_override_material(index, both)
+
+
+## The same as the V.P. gets in vp_show.gd. The belts, wheels and side shells are thin, so
+## culling the far side, or swapping in a simpler shape across the room, leaves holes.
+func _solid_axle(model: Node3D) -> void:
+	var axle := model.find_child("joint_axle", true, false) if model != null else null
+	if axle == null:
+		return
+	for piece: MeshInstance3D in axle.find_children("*", "MeshInstance3D", true, false):
+		piece.lod_bias = 0.0
+		for index: int in piece.mesh.get_surface_count():
+			var paint := piece.get_active_material(index) as BaseMaterial3D
+			if paint == null:
+				continue
+			var solid := paint.duplicate() as BaseMaterial3D
+			solid.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+			piece.set_surface_override_material(index, solid)
 
 
 ## _model_or_box and _box hang what they make on the round. This moves it to the

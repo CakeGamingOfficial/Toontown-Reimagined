@@ -101,6 +101,7 @@ func _build() -> void:
 	_head_port.transparent_bg = true
 	_head_port.own_world_3d = true
 	_head_port.size = Vector2i(384, 384)
+	_head_port.msaa_3d = Viewport.MSAA_4X
 	_head_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_head_port)
 	_stage = Node3D.new()
