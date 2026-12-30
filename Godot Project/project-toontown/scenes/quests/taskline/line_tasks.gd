@@ -9,11 +9,12 @@ extends RefCounted
 ## everything about it, the same way special_tasks.gd does it.
 ##
 ## A file:     hood, tiers (the old reward tiers it takes over), next_tier, ready, rare, lanes
+##             after_training: it waits for a Toon who is still training a gag the old way
 ## A lane:     id, name, from (who offers it, 0 for HQ), to (who takes it back), hq, needs, steps
 ## A step:     pay (a reward id), two (offer two sorts), done_by (old tasks), and versions
 ##             or pool, the name of a list in the file's pools
 ## A version:  n (its own number), sort, and then the fields of a part, or parts and mode.
-##             street: a zone, "any", "two" or "each", or "trio" for one in each of three playgrounds. dept_pick and cog_pick: one of these.
+##             street: a zone, "any", "two" or "each", or "trio" for one in each of three playgrounds. dept_pick and cog_pick: one of these, or a list of pairs of departments.
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
 ##             then: the next part of the same task, given by whoever took this one.
 
@@ -31,6 +32,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/donalds_dock.json",
 	"res://scenes/quests/taskline/daisy_gardens.json",
 	"res://scenes/quests/taskline/minnies_melodyland.json",
+	"res://scenes/quests/taskline/donalds_dreamland.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
@@ -291,7 +293,8 @@ static func _all_picks(number: int) -> Array[Dictionary]:
 		places.append([int(street)] if int(street) != 0 else [])
 	var depts: Array = [""]
 	if row.has("dept_pick"):
-		depts = Array(String(row["dept_pick"]).split(""))
+		# A list has pairs in it, for Cogs from either of two departments.
+		depts = row["dept_pick"] if row["dept_pick"] is Array else Array(String(row["dept_pick"]).split(""))
 	var cogs: Array = row.get("cog_pick", [""])
 	var found: Array[Dictionary] = []
 	for zones: Array in places:

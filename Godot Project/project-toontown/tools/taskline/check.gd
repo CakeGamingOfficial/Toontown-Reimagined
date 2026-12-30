@@ -8,11 +8,12 @@ extends SceneTree
 ## dock N    the same, for Toons who were already at Donald's Dock
 ## garden N  the same, for Toons who were already in Daisy Gardens
 ## melody N  the same, for Toons who were already in Minnie's Melodyland
+## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
-const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500]}
-const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start"}
-const _SLOTS: Dictionary = {5000: 5, 4000: 6}
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650]}
+const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start"}
+const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7}
 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
@@ -55,9 +56,12 @@ func _initialize() -> void:
 		"melody":
 			for index in many:
 				_play_old_melody(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		"dream":
+			for index in many:
+				_play_old_dream(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -236,6 +240,11 @@ func _again(tasks: ToonTasks) -> ToonTasks:
 	var record: Dictionary = JSON.parse_string(JSON.stringify(tasks.snapshot()))
 	var third := ToonTasks.for_slot(0)
 	third.apply_dict(record)
+	# Loading a Toon with the whole film gives them the gag, and the new taskline can begin right there.
+	if tasks.track_progress == (1 << 15) - 1 and fresh.training_done():
+		if _same_form(fresh) != _same_form(third):
+			_fail("the save and the server do not agree after the last frame")
+		return third
 	for other in [fresh, third]:
 		if _same_form(other) != _same_form(tasks):
 			for key: String in tasks.snapshot():
@@ -286,7 +295,7 @@ func _finish(tasks: ToonTasks, quest_id: int) -> int:
 			npc = 0
 		var ready: Dictionary = tasks.ready_hq() if npc == 0 else tasks.for_npc(npc)
 		if ready.is_empty():
-			_fail("nobody takes task %s" % info.get("caption"))
+			_fail("nobody takes task %d, %s, at %s: %s" % [quest_id, info.get("caption"), npc, tasks._entry(quest_id)])
 			return laff
 		var card := tasks._card(tasks._entry(quest_id))
 		var paid := tasks.reward_due(quest_id)
@@ -620,11 +629,79 @@ func _play_old_melody(index: int) -> void:
 	print("  ends with %d Laff" % laff)
 
 
+func _play_old_dream(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 9000
+	tasks.visited = [2000, 1000, 5000, 4000, 9000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400, 401, 4002] as Array[int]
+	tasks.reward_tier = 11
+	tasks.track_id = 2 if index % 2 == 0 else 6
+	tasks.track_progress = 65535
+	# The old tasks opened the sixth slot at the end of Daisy Gardens.
+	tasks.quest_carry = 6
+	tasks.teleport = [2000, 1000, 5000, 4000] as Array[int]
+	tasks.save()
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = 45
+	for track: int in [0 if index % 4 < 2 else 3, tasks.track_id, 1]:
+		pockets.set_gag(track, 0, 0, true)
+	pockets.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 500, 0)
+	var laff := 49
+	var steps := index % 26
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty() or tasks.reward_tier >= 14:
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	var left: Array[Dictionary] = tasks.offers()
+	if index % 3 == 0 and not left.is_empty():
+		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
+	var before := tasks.snapshot()
+	var had := laff
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["teleport", "track_id", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Dreamland Toon after %d tasks, %d Laff, tier %d, credit %s, at %s" % [steps, had, int(before["reward_tier"]), tasks.line.get("laff"), tasks.line.get("at", {})]
+	print(said)
+	if int(before["reward_tier"]) >= 14:
+		_went += 1
+		return
+	# A Toon who is training a gag finishes that first, and then Dreamland begins.
+	for turn in 80:
+		if tasks.line_hood() == 9000 or tasks.reward_tier >= 14:
+			break
+		var ids: Array[int] = []
+		for entry in tasks._active:
+			ids.append(int(entry["id"]))
+		if ids.is_empty():
+			var old: Array[Dictionary] = tasks.offers()
+			if old.is_empty():
+				_fail("%s: no more training" % said)
+				break
+			tasks.assign(int(old[0]["id"]), 0, int(old[0].get("pay", 0)))
+			ids = [int(old[0]["id"])] as Array[int]
+		laff += _finish(tasks, ids[0])
+		tasks = _again(tasks)
+	if tasks.line_hood() != 9000:
+		_fail("%s: never gets to Dreamland, tier %d" % [said, tasks.reward_tier])
+		return
+	print("  begins Dreamland at tier %d with %d Laff, credit %s" % [tasks.reward_tier, laff, tasks.line.get("laff")])
+	laff = _play(tasks, laff, 9000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 9000)
+	print("  ends with %d Laff" % laff)
+
+
 ## A Cog that really can walk there, picked the way the street picks one.
 func _walk(part: Dictionary, place: int) -> Dictionary:
 	var zones: Array = [place]
-	if place == 11000:
-		var yard: Dictionary = _odds.cog_at("s", randi_range(1, 6)).duplicate()
+	if place in [11000, 12000]:
+		var yard: Dictionary = _odds.cog_at("s" if place == 11000 else "m", randi_range(1, 6)).duplicate()
 		yard["level"] = randi_range(4, 6)
 		yard["zone"] = place
 		return yard if _parts.cog_ok(part, yard) else {}
@@ -637,7 +714,7 @@ func _walk(part: Dictionary, place: int) -> Dictionary:
 		var dept: String = ["c", "l", "m", "s", "p"][randi() % 5]
 		if _odds.share(zone, dept) <= 0.0:
 			continue
-		var cog: Dictionary = _odds.cog_at(dept, randi_range(maxi(level - 4, 1), level)).duplicate()
+		var cog: Dictionary = _odds.cog_at(dept, randi_range(mini(maxi(level - 4, 1), 6), mini(level, 6))).duplicate()
 		cog["level"] = level
 		cog["zone"] = zone
 		if _parts.cog_ok(part, cog):

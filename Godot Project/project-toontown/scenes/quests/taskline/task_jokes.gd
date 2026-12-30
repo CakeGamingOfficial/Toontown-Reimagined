@@ -76,6 +76,19 @@ const _LOCAL: Dictionary = {
 		["He gave the sunset two stars.", "He said that the ending was predictable.", "Nobody argues with the red pen."],
 		["Tell him the same joke twice and he just nods.", "He knows how it ends.", "A new one always gets him, though."],
 	],
+	9000: [
+		["Is it recording?", "Say something funny in your sleep.", "No, not you. The Toon."],
+		["I put a bug under every bed on this street.", "One of them bit me.", "I am filing a report."],
+		["The books have to balance by morning.", "He has not slept since the first quarter.", "Nobody has seen him blink."],
+		["Did you hear the train last night?", "There was no train. That was the money.", "Forget that I said anything."],
+		["The bill came to four hundred red pens.", "Who needs four hundred red pens?", "Somebody who hates everything."],
+		["Keep humming.", "If we stop, the Toons fall asleep.", "Then who will tell the jokes?"],
+	],
+	12000: [
+		["One Mint, two Mints, three Mints.", "And one more that we do not talk about.", "It is not on any of our maps."],
+		["This train leaves full and comes back empty.", "I asked where it all goes.", "Now I work outside."],
+		["Every slip gets the same two letters.", "N, and then A.", "It stands for \"Not Available\". I think."],
+	],
 	11000: [
 		["We are out of room.", "Four Factories, and not one parking space.", "That is why we need Oak Street."],
 		["The plans were in the office yesterday.", "Now somebody has torn them up.", "Nobody tell the Night Guard."],

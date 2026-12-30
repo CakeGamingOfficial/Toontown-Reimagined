@@ -2652,12 +2652,12 @@ func apply_dict(record: Dictionary) -> void:
 		reward_history.clear()
 		for reward_id in record.get("reward_history", []):
 			reward_history.append(int(reward_id))
+	if record.get("line") is Dictionary:
+		line = (record["line"] as Dictionary).duplicate(true)
 	_settle_tier()
 	# So has one from before the Daily, Weekly and Just for Fun tasks.
 	if record.has("specials"):
 		_keep_specials(record["specials"])
-	if record.get("line") is Dictionary:
-		line = (record["line"] as Dictionary).duplicate(true)
 	_settle_slots(int(record.get("quest_carry", quest_carry)))
 	# An older district row has no teleport list. Leave the journal's copy alone.
 	if record.has("teleport"):
@@ -2694,6 +2694,8 @@ func apply_dict(record: Dictionary) -> void:
 			entry.get("more", old.get("more"))
 		))
 	_mend_pay()
+	# The last training frame can be what lets the new taskline begin, the same as in _load.
+	_line_start()
 	tracked_id = int(record.get("tracked", 0))
 
 
@@ -3376,6 +3378,9 @@ func _advance_tier() -> void:
 	var guard := 0
 	while guard < 4:
 		guard += 1
+		# The last lesson was just learned, and the new taskline was waiting for that.
+		if bool(_line_file().get("after_training", false)):
+			return
 		var need := _required(reward_tier)
 		if need.is_empty() or not _history_covers(need):
 			return
@@ -3553,7 +3558,16 @@ func _line_covers() -> bool:
 
 
 func _line_file() -> Dictionary:
-	return _LINE.file_for(reward_tier, bool(line.get("trying", false)))
+	var file := _LINE.file_for(reward_tier, bool(line.get("trying", false)))
+	# This playground has no gag training, so a Toon halfway through some finishes it first.
+	if bool(file.get("after_training", false)):
+		if track_id >= 0 and not training_done():
+			return {}
+		# Nor with the task in the book that ends with choosing a gag.
+		for entry in _active:
+			if int(_info(int(entry["id"])).get("tier", 0)) == 11:
+				return {}
+	return file
 
 
 ## Whether the taskline of the playground with this reward tier is there for this Toon.

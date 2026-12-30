@@ -22803,6 +22803,210 @@
   }
  },
  "npcs": {
+  "9107": {
+   "name": "Snuggles",
+   "where": "Snuggle Inn\nLullaby Lane",
+   "zone": 9601,
+   "live": true
+  },
+  "9108": {
+   "name": "Winky Wilbur",
+   "where": "Forty Winks for the Price of Twenty\nLullaby Lane",
+   "zone": 9602,
+   "live": true
+  },
+  "9110": {
+   "name": "Kathy Nip",
+   "where": "Cat Nip for Cat Naps\nLullaby Lane",
+   "zone": 9608,
+   "live": true
+  },
+  "9105": {
+   "name": "Professor Yawn",
+   "where": "Deep Sleep for Cheap\nLullaby Lane",
+   "zone": 9609,
+   "live": true
+  },
+  "9106": {
+   "name": "Max",
+   "where": "Relax to the Max\nLullaby Lane",
+   "zone": 9619,
+   "live": true
+  },
+  "9113": {
+   "name": "Jacques Clock",
+   "where": "Sleepy Time Pieces\nLullaby Lane",
+   "zone": 9622,
+   "live": true
+  },
+  "9116": {
+   "name": "Dances with Sheep",
+   "where": "The Sleepy Teepee\nLullaby Lane",
+   "zone": 9627,
+   "live": true
+  },
+  "9117": {
+   "name": "Afta Hours",
+   "where": "Call It a Day Calendars\nLullaby Lane",
+   "zone": 9628,
+   "live": true
+  },
+  "9118": {
+   "name": "Starry Knight",
+   "where": "Silver Lining Jewelers\nLullaby Lane",
+   "zone": 9629,
+   "live": true
+  },
+  "9122": {
+   "name": "Puffy Ayes",
+   "where": "Insomniac Insurance\nLullaby Lane",
+   "zone": 9636,
+   "live": true
+  },
+  "9121": {
+   "name": "Serena Shortsheeter",
+   "where": "Mind Over Mattress\nLullaby Lane",
+   "zone": 9634,
+   "live": true
+  },
+  "9104": {
+   "name": "Sweet Slumber",
+   "where": "Sawing Wood Slumber Lumber\nLullaby Lane",
+   "zone": 9642,
+   "live": true
+  },
+  "9125": {
+   "name": "Dr. Bleary",
+   "where": "Shut-Eye Optometry\nLullaby Lane",
+   "zone": 9643,
+   "live": true
+  },
+  "9127": {
+   "name": "Tabby Tucker",
+   "where": "The All Tucked Inn\nLullaby Lane",
+   "zone": 9645,
+   "live": true
+  },
+  "9129": {
+   "name": "Bertha Bedhog",
+   "where": "Snore or Less\nLullaby Lane",
+   "zone": 9649,
+   "live": true
+  },
+  "9130": {
+   "name": "Charlie Chamberpot",
+   "where": "Crack of Dawn Repairs\nLullaby Lane",
+   "zone": 9650,
+   "live": true
+  },
+  "9120": {
+   "name": "Sarah Slumber",
+   "where": "Down Time Watch Repair\nLullaby Lane",
+   "zone": 9631,
+   "live": true
+  },
+  "9201": {
+   "name": "Bernie",
+   "where": "Midnight Oil & Gas Company\nPajama Place",
+   "zone": 9752,
+   "live": true
+  },
+  "9202": {
+   "name": "Orville",
+   "where": "Fly By Night Travel Agency\nPajama Place",
+   "zone": 9703,
+   "live": true
+  },
+  "9204": {
+   "name": "Claire de Loon",
+   "where": "Night Owl Pet Shop\nPajama Place",
+   "zone": 9704,
+   "live": true
+  },
+  "9206": {
+   "name": "Skinny Ginny",
+   "where": "You Snooze, You Lose\nPajama Place",
+   "zone": 9727,
+   "live": true
+  },
+  "9207": {
+   "name": "Jane Drain",
+   "where": "Pipe Dream Plumbers\nPajama Place",
+   "zone": 9709,
+   "live": true
+  },
+  "9209": {
+   "name": "Dr. Floss",
+   "where": "Tooth Fairy Dentistry\nPajama Place",
+   "zone": 9706,
+   "live": true
+  },
+  "9211": {
+   "name": "Dawn",
+   "where": "Dawn's Yawn & Garden Center\nPajama Place",
+   "zone": 9707,
+   "live": true
+  },
+  "9212": {
+   "name": "Moonbeam",
+   "where": "Moonbeam's Ice Creams\nPajama Place",
+   "zone": 9753,
+   "live": true
+  },
+  "9213": {
+   "name": "Rooster Rick",
+   "where": "Wake-Up Call Phone Company\nPajama Place",
+   "zone": 9711,
+   "live": true
+  },
+  "9214": {
+   "name": "Dr. Blinky",
+   "where": "REM Optometry\nPajama Place",
+   "zone": 9710,
+   "live": true
+  },
+  "9218": {
+   "name": "Waltzing Matilda",
+   "where": "Waltzing Matilda's Dance School\nPajama Place",
+   "zone": 9737,
+   "live": true
+  },
+  "9220": {
+   "name": "Grumpy Gordon",
+   "where": "Wet Blanket Party Planners\nPajama Place",
+   "zone": 9716,
+   "live": true
+  },
+  "9223": {
+   "name": "Mark the Lark",
+   "where": "Dreamboat Marine Supply\nPajama Place",
+   "zone": 9714,
+   "live": true
+  },
+  "9225": {
+   "name": "Fidgety Bridget",
+   "where": "Baker's Dozin' Doughnuts\nPajama Place",
+   "zone": 9717,
+   "live": true
+  },
+  "9227": {
+   "name": "Bed Head Ted",
+   "where": "Snug As A Bug Rug Dealer\nPajama Place",
+   "zone": 9721,
+   "live": true
+  },
+  "9228": {
+   "name": "Whispering Willow",
+   "where": "Talking In Your Sleep Voice Training\nPajama Place",
+   "zone": 9720,
+   "live": true
+  },
+  "9231": {
+   "name": "Harry Hammock",
+   "where": "Dream On Talent Agency\nPajama Place",
+   "zone": 9722,
+   "live": true
+  },
   "3112": {
    "name": "Lil Oldman",
    "where": "The Blizzard Wizard\nWalrus Way",

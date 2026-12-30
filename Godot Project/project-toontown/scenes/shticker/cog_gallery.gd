@@ -112,6 +112,11 @@ const _BOSSES: Array[Dictionary] = [
 		"codes": ["tk", "rd", "te"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
 	{
+		"id": "boss_auditor", "dept": "m", "name": "The Night Auditor", "place": "Sleep Street", "outfit": _OUTFITS.AUDITOR,
+		"codes": ["ls"], "levels": Vector2i(10, 10), "move": "Past Due!",
+		"about": "He hands out bills, and collects if they aren't paid. At half health he turns off the lights.", "tip": "If you get a bill, hit him to pay it off.",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

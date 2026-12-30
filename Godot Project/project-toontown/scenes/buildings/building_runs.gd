@@ -369,6 +369,14 @@ func _plan_floor(run: Dictionary) -> void:
 	run["cogs"] = (run["plan"] as Dictionary).get("active", [])
 
 
+## TTLocalizer.BattleBldgBossTaunt and CogdoBattleBldgBossTaunt, for the top floor only.
+## A mini-boss has a scene of its own.
+func _boss_line(run: Dictionary) -> String:
+	if String(run.get("place", "")) != "" or int(run.get("floor", 0)) + 1 < int(run.get("floors", 1)):
+		return ""
+	return "I don't take meetings with Toons." if bool(run.get("cogdo", false)) else "I'm the boss."
+
+
 func _begin_floor(run: Dictionary) -> void:
 	# CogdoLayout: floor 0 is the maze. The next floor is the executive battle.
 	if bool(run.get("cogdo", false)) and int(run.get("floor", 0)) == 0 and not bool(run.get("maze_done", false)):
@@ -418,7 +426,10 @@ func _begin_floor(run: Dictionary) -> void:
 			int(run.get("block", 0)) if place == "" else 100000 + int(run["id"]),
 			plan.get("out", [origin.x, origin.y, origin.z]),
 			story + 1 >= int(run.get("floors", 1)),
-			story
+			story,
+			0,
+			null,
+			_boss_line(run)
 		))
 	if fight_id == 0:
 		run["state"] = "failed"
@@ -676,6 +687,8 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 func _boss_cogs(run: Dictionary) -> Dictionary:
 	if String(run["place"]) == _PLACES.CRITIC:
 		return _show_cogs(run)
+	if String(run["place"]) == _PLACES.AUDITOR:
+		return _night_cogs(run)
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
@@ -763,6 +776,53 @@ func _show_cogs(run: Dictionary) -> Dictionary:
 	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z], "crowd": randi()}
 
 
+## The Night Auditor's night shift: two clerks and one more for each Toon, never more at a time
+## than there are Toons. Then he comes up with a helper for each Toon, up to three, and one last
+## clerk waits until he turns the lights off. See night_audit.gd.
+func _night_cogs(run: Dictionary) -> Dictionary:
+	var about := _PLACES.of(String(run["place"]))
+	var boss: Dictionary = about["boss"]
+	var crew: Vector2i = about["crew"]
+	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
+	var origin := room_at(run)
+	# He needs more than the ten numbers the other mini-bosses have.
+	var number := 8500000 + posmod(int(run["id"]), 9000) * 50
+	var shift := party + 2
+	var helpers := mini(party, 3)
+	var last := ceili(float(shift) / float(party))
+	var active: Array = []
+	var reserves: Array = []
+	for index: int in shift + helpers + 2:
+		var leads := index == shift
+		var first := index < party
+		var spot := _stand(origin, "office", active.size(), false, true) if first else _out_seat(origin, "office", index)
+		var row: Dictionary
+		if leads:
+			var star := _cog_by_code(String(boss["code"])).duplicate()
+			star["level"] = int(boss["level"])
+			row = _cog_row(star, number + index, spot)
+			for key: String in ["name", "outfit"]:
+				row[key] = String(boss[key])
+			var more: Vector2i = boss["more_hp"]
+			row.merge({"titled": true, "boss": true, "more_hp": more.x + more.y * (party - 1)}, true)
+		else:
+			row = _show_row(String(about["track"]), randi_range(crew.x, crew.y), number + index, spot)
+		if first:
+			active.append(row)
+			continue
+		row["wave"] = floori(float(index) / float(party)) if index < shift else last
+		if index == shift + helpers + 1:
+			row["in_dark"] = true
+		row["join"] = 100
+		row["from_h"] = 180.0
+		reserves.append(row)
+	var heads := _stand_headings("office", active.size())
+	for index: int in active.size():
+		(active[index] as Dictionary)["from_h"] = float(heads[index])
+	var out := origin + Vector3(0.0, 0.0, -_room_depth("office"))
+	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z]}
+
+
 ## "least" is the lowest level this kind of Cog can have, for when the group gets smaller.
 func _show_row(track: String, level: int, number: int, spot: Vector3) -> Dictionary:
 	var cog := _pick_cog(track, level).duplicate()
@@ -789,6 +849,7 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
 		"level": int(cog.get("level", 1)),
+		"type": int(cog.get("type", 1)),
 		"skeleton": bool(cog.get("skeleton", false)),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),

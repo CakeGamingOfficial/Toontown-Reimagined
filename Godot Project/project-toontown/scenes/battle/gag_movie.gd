@@ -38,6 +38,8 @@ const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _NIGHT := preload("res://scenes/battle/night_audit.gd")
+const _COUNTING := preload("res://scenes/battle/night_show.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
 const FIRE_SECONDS := 10.5
 ## The boom and the launch share this time. The duck starts here.
@@ -190,6 +192,8 @@ const _SHOTS: Dictionary = {
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
 	# Past the Cogs to the row of Toons, for the wrecking ball.
 	"ball_toons": {"rel": false, "x": 5.5, "y": 6.5, "z": 7.0, "look": 3.4, "along": -6.0},
+	# Past the Night Auditor, close enough to read the bill that comes down on a Toon.
+	"past_due": {"rel": false, "x": 6.5, "y": 0.5, "z": 5.5, "look": 4.6, "along": -7.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -209,6 +213,8 @@ var _sos_busy := false
 var _sos_dna: Dictionary = {}
 var _aiming := false
 var _aim_time := 0.0
+## A mini-boss starts its last scene, so nothing should be left standing in front of it.
+signal farewell_began
 ## A mini-boss that is being defeated films that itself.
 var _farewell: _FAREWELL
 ## The Critic is giving a score, up at his desk.
@@ -287,6 +293,14 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _CROWD.VERDICT_SECONDS + (5.6 if died else 0.0)
 	if kind == "overruled":
 		return _CROWD.OVERRULED_SECONDS
+	if kind == "bill":
+		return _NIGHT.BILL_SECONDS
+	if kind == "past_due":
+		return _NIGHT.PAST_DUE_SECONDS + (5.6 if died else 0.0)
+	if kind == "lights_out":
+		return _NIGHT.DARK_SECONDS
+	if kind == "lights_on":
+		return _NIGHT.LIGHT_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1698,6 +1712,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _verdict(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "overruled":
 		await _overruled(lead, _first_cog(marks), still, contact)
+	elif kind == "bill":
+		await _hand_bill(lead, _first_cog(marks), actor_of.call(int(lead.get("toon", 0))), still, contact)
+	elif kind == "past_due":
+		await _past_due(lead, _first_cog(marks), actor_of.call(int(lead.get("toon", 0))), still, contact)
+	elif kind == "lights_out":
+		await _lights_out(lead, _first_cog(marks), still, contact)
+	elif kind == "lights_on":
+		await _lights_on(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -2220,6 +2242,135 @@ func _overruled(lead: Dictionary, cog: Node3D, still: Callable, contact: Callabl
 		_react_one(cog, "slip-forward", elapsed)
 		_once("overruled-horn", elapsed, 0.2, "res://assets/audio/sfx/MG_neg_buzzer.ogg")
 	)
+
+
+## The Night Auditor holds up a bill, and sends it over to a Toon.
+func _hand_bill(lead: Dictionary, cog: Node3D, toon: ToonActor, still: Callable, contact: Callable) -> void:
+	if not _live(cog) or toon == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.0)
+	var bill := _COUNTING.take(self, "bill", 0.8)
+	_spawned.append(bill)
+	var gate := {}
+	var from: Array[Vector3] = [cog.global_position + Vector3.UP * 5.0]
+	var throws := _NIGHT.STUCK_AT - 0.7
+	await _run(_NIGHT.BILL_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_once("bill-count", elapsed, 0.1, "SA_audit.ogg")
+		_once("bill-throw", elapsed, throws, "AA_pie_throw_only.ogg")
+		_once("bill-stick", elapsed, _NIGHT.STUCK_AT, "SA_rubber_stamp.ogg")
+		_react_one(cog, "throw-paper", elapsed - throws + 1.2 if elapsed > throws - 1.2 else 0.0)
+		if elapsed < throws:
+			_THEATER.hold(cog, bill, 0.0, sin(elapsed * 6.0) * 0.08)
+			from[0] = bill.global_position
+		elif elapsed < _NIGHT.STUCK_AT and is_instance_valid(toon):
+			var along := (elapsed - throws) / 0.7
+			bill.global_position = from[0].lerp(toon.global_position + Vector3.UP * 5.5, along) + Vector3.UP * sin(along * PI) * 1.6
+			bill.rotate_y(get_process_delta_time() * 14.0)
+		else:
+			bill.visible = false
+			if is_instance_valid(toon):
+				toon.pose_action("cringe", elapsed - _NIGHT.STUCK_AT)
+			if _latch(gate, "stuck"):
+				contact.call()
+	)
+	if is_instance_valid(bill):
+		bill.queue_free()
+	if is_instance_valid(toon):
+		toon.end_action("cringe")
+
+
+## The bill was not paid. It comes back a lot bigger, and lands on the Toon.
+func _past_due(lead: Dictionary, cog: Node3D, toon: ToonActor, still: Callable, contact: Callable) -> void:
+	if not _live(cog) or toon == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.2)
+	get_tree().call_group("night_show", "take_bill")
+	var bill := _COUNTING.take(self, "bill", 1.0)
+	_spawned.append(bill)
+	bill.visible = true
+	var row: Dictionary = (lead.get("victims", [{}]) as Array)[0]
+	var lands := bool(row.get("hit", false))
+	var hurt := lands and not bool(row.get("died", false))
+	var ahead := _forward(cog)
+	var spot := toon.global_position
+	if not lands:
+		spot += Vector3.UP.cross(ahead).normalized() * 5.0
+	# Its words face the Cogs' side, where the camera is.
+	var face := Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+	var gate := {}
+	await _run(_NIGHT.PAST_DUE_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "finger-wag", elapsed)
+		_once("due-grow", elapsed, 0.4, "SA_audit.ogg")
+		_once("due-fall", elapsed, _NIGHT.HIT_AT - 0.75, "incoming_whistleALT.ogg")
+		_once("due-hit", elapsed, _NIGHT.HIT_AT, "AA_drop_safe.ogg" if lands else "AA_drop_anvil_miss.ogg")
+		_once("due-stamp", elapsed, _NIGHT.HIT_AT, "SA_rubber_stamp.ogg")
+		if is_instance_valid(bill):
+			var grown := smoothstep(0.0, 1.0, clampf(elapsed / 1.3, 0.0, 1.0))
+			var fall := clampf((elapsed - _NIGHT.HIT_AT + 0.35) / 0.35, 0.0, 1.0)
+			var gone := clampf((elapsed - 3.6) * 3.0, 0.0, 1.0)
+			# It hangs there with its words showing, tips over, and slaps down flat.
+			var tip := Basis(Vector3.RIGHT, PI * 0.5 * fall)
+			var size := lerpf(0.6, 2.2, grown) * (1.0 - gone)
+			bill.global_transform = Transform3D((face * tip).scaled(Vector3.ONE * maxf(size, 0.01)), spot + Vector3.UP * lerpf(5.5 + grown * 2.8, 0.25, fall * fall))
+		if elapsed < _NIGHT.HIT_AT:
+			return
+		if hurt and is_instance_valid(toon):
+			toon.pose_action("slip-backward", elapsed - _NIGHT.HIT_AT)
+		if _latch(gate, "hit"):
+			contact.call()
+	)
+	if is_instance_valid(bill):
+		bill.queue_free()
+	if hurt and is_instance_valid(toon):
+		toon.end_action("slip-backward")
+
+
+## A light switch comes down beside him on a cord, and he throws it.
+func _lights_out(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	await _throw_switch(lead, cog, still, contact, false)
+
+
+## The lights come back on by themselves, and he can't believe it.
+func _lights_on(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	await _throw_switch(lead, cog, still, contact, true)
+
+
+func _throw_switch(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable, on: bool) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	var length := _NIGHT.LIGHT_SECONDS if on else _NIGHT.DARK_SECONDS
+	var turns := _NIGHT.LIT_AT if on else _NIGHT.SWITCHED_AT
+	_shout(cog, String(lead.get("said", "")), length)
+	var board: Node3D = _COUNTING.make_switch(self)
+	_spawned.append(board)
+	var ahead := _forward(cog)
+	var side := Vector3.UP.cross(ahead).normalized()
+	var home := cog.global_position + side * 4.2 + Vector3.UP * 5.4 + ahead * 0.8
+	var face := Basis(Vector3.UP, atan2(ahead.x, ahead.z))
+	var gate := {}
+	await _run(length, still, func(elapsed: float) -> void:
+		if on:
+			_react_one(cog, "slip-forward" if elapsed > turns else "neutral", maxf(elapsed - turns, 0.0))
+		else:
+			_react_one(cog, "finger-wag" if elapsed < turns - 0.6 else "pickpocket", elapsed if elapsed < turns - 0.6 else elapsed - turns + 0.6)
+		_once("switch-down", elapsed, 0.1, "AA_drop_trigger_box.ogg")
+		_once("switch-throw", elapsed, turns, "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg")
+		if is_instance_valid(board):
+			var drop := 1.0 - exp(-elapsed * 7.0) * cos(elapsed * 9.0) if not on else 1.0 - exp(-elapsed * 12.0)
+			var leaves := clampf((elapsed - length + 0.8) / 0.6, 0.0, 1.0)
+			board.global_transform = Transform3D(face * Basis(Vector3.BACK, sin(elapsed * 3.0) * 0.05), home + Vector3.UP * ((1.0 - drop) * 16.0 + leaves * leaves * 20.0))
+			var thrown := smoothstep(turns - 0.12, turns, elapsed)
+			_COUNTING.set_lever(board, thrown if on else 1.0 - thrown)
+		if elapsed >= turns and _latch(gate, "switched"):
+			contact.call()
+	)
+	if is_instance_valid(board):
+		board.queue_free()
 
 
 ## Where the camera is while he writes a review. It leaves room over his wig for what he says.
@@ -5287,6 +5438,7 @@ func _cog_death(marks: Array, still: Callable) -> void:
 			length = _FAREWELL.seconds(outfit)
 			_farewell = _FAREWELL.new()
 			add_child(_farewell)
+			farewell_began.emit()
 			_farewell.setup(outfit, body, _GROUND.floor_of(body), _forward(body), tall)
 		finales.append(finale)
 	var toons := _lineup_actors()
@@ -5988,6 +6140,13 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, "ball_toons" if kind == "review" else shot, "battle")
 		if kind == "review":
 			_aim_open = _CROWD.STUCK_AT - 0.35
+		return
+	if kind in _NIGHT.KINDS:
+		var shot := "tee" if kind == "lights_out" else ("past_due" if kind == "past_due" else "cog_row")
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, "past_due" if kind == "bill" else shot, "battle")
+		if kind == "bill":
+			_aim_open = _NIGHT.STUCK_AT - 0.5
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")
