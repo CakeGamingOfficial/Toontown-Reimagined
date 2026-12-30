@@ -20,7 +20,7 @@ const _DEPTS: Array[String] = ["s", "m", "l", "c", "p"]
 ## About how strong the cogs are in each place. A task that says Anywhere can
 ## be done on the easiest street.
 const _PLACE_LEVEL := {
-	2000: 2, 1000: 3, 5000: 3, 4000: 4, 3000: 7, 9000: 6, 19000: 8,
+	2000: 2, 1000: 3, 5000: 3, 4000: 4, 3000: 7, 9000: 6, 19000: 8, 7000: 9,
 	11000: 6, 11500: 6, 11600: 7, 11700: 8, 11800: 9, 12000: 8, 12500: 9, 12600: 10, 12700: 11, 12800: 12,
 	13000: 9, 14000: 9, 10000: 11,
 }

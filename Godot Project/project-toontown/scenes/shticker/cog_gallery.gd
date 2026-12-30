@@ -108,8 +108,8 @@ const _BOSSES: Array[Dictionary] = [
 	},
 	{
 		"id": "boss_warden", "dept": "p", "name": "Lab Warden", "place": "Protobot Labs", "outfit": _OUTFITS.WARDEN,
-		"places": ["Concept Lab, Blueprint Hall", "and Prototype Works"],
-		"codes": ["tk", "rd", "te"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
+		"places": ["Concept Lab, Blueprint Hall,", "Prototype Works and Test Chamber"],
+		"codes": ["tk", "rd", "te", "cl"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
 	{
 		"id": "boss_auditor", "dept": "m", "name": "The Night Auditor", "place": "Sleep Street", "outfit": _OUTFITS.AUDITOR,
@@ -137,8 +137,9 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "The same gag track twice in a row does half damage. At half health he plays loud notes.", "tip": "Swap tracks, and lure him to stop the note.",
 	},
 	{
-		"id": "boss_mastermind", "dept": "p", "name": "The Mastermind", "place": "Test Chamber", "outfit": _OUTFITS.WARDEN,
-		"codes": ["mt"], "levels": Vector2i(12, 15), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
+		"id": "boss_mastermind", "dept": "p", "name": "The Mastermind", "place": "Pitchfork Place", "outfit": _OUTFITS.MASTERMIND,
+		"codes": ["mt"], "levels": Vector2i(12, 12), "move": "Called It!",
+		"about": "He calls the gag track a Toon will use, and it does half damage. He grows Cogs in tubes and makes storms.", "tip": "Do what he does not expect! Any hit pops a tube.",
 	},
 ]
 const _UPGRADE := "Draws up plans for a regular Cog. Two rounds later, it turns into a v2.0."

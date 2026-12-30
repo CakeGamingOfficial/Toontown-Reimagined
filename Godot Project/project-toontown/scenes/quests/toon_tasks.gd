@@ -340,7 +340,8 @@ const _LATER: Dictionary = {
 	49: [4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011],
 }
 ## TeleportReward. 300 through 305 are the original playground rewards.
-## 306 through 309 are reserved for the later Cog HQ taskline. 310 is the end of Acorn Acres.
+## 306 through 309 are reserved for the later Cog HQ taskline. 310 is the end of Acorn Acres
+## and 311 the end of Funny Farm.
 const _TELEPORT_ZONE: Dictionary = {
 	300: 2000,
 	301: 1000,
@@ -353,14 +354,15 @@ const _TELEPORT_ZONE: Dictionary = {
 	308: 13000,
 	309: 10000,
 	310: 19000,
+	311: 7000,
 }
 ## Going to Funny Farm, Goofy Speedway or Acorn Acres once is enough to teleport there.
 const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
 ## On the new taskline a ToonTask pays for these. Toons who had been there before keep it.
-const _TASK_ACCESS: Array[int] = [19000]
+const _TASK_ACCESS: Array[int] = [19000, 7000]
 ## The old tasks gave more Laff from The Brrrgh on than the new taskline does. What is over
 ## counts toward the playgrounds after it, so nobody is paid for the same Laff twice.
-const _KEEPS_OVER: Array[int] = [3000, 19000]
+const _KEEPS_OVER: Array[int] = [3000, 19000, 7000]
 ## How many stories a Cog building needs for Lil Oldman's tally.
 const _TALL := 4
 ## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
@@ -373,6 +375,7 @@ const _ZONE_NAME: Dictionary = {
 	3000: "The Brrrgh",
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
+	7000: "Funny Farm",
 	9000: "Donald's Dreamland",
 	10000: "Bossbot HQ",
 	19000: "Acorn Acres",

@@ -106,6 +106,9 @@ const _SNOW_WIN := preload("res://scenes/buildings/snow_win.gd")
 const _SNOW_SHOW := preload("res://scenes/battle/snow_show.gd")
 const _LET_GO := preload("res://scenes/buildings/branch_win.gd")
 const _TIMBER_SHOW := preload("res://scenes/battle/timber_show.gd")
+const _POPCORN := preload("res://scenes/buildings/popcorn_win.gd")
+const _TANK_SHOW := preload("res://scenes/battle/tank_show.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -636,6 +639,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_court(fight)
 	if String(run.get("place", "")) == _PLACES.MANAGER:
 		_show_deck(fight, delta)
+	if String(run.get("place", "")) == _PLACES.MASTERMIND:
+		_show_cellar(fight, delta)
 	var closed := 0.0
 	if state == "closing":
 		closed = 1.0 - clampf(float(run.get("left", 0.0)) / 2.0, 0.0, 1.0)
@@ -658,7 +663,7 @@ func _show(run: Dictionary, delta: float) -> void:
 				_once("floor-close", _CLOSE_SFX)
 		else:
 			_once("floor-open", _OPEN_SFX)
-	elif fight_state == "reserves" and not bool(fight.get("flying", false)):
+	elif fight_state == "reserves" and not bool(fight.get("flying", false)) and not bool(fight.get("growing", false)):
 		var elapsed := _reserve_elapsed(fight, delta)
 		var hold := float(fight.get("reserve_hold", 3.0))
 		# openTime, then the hold, then SUIT_LEAVE_ELEVATOR_TIME, then closeTime.
@@ -711,7 +716,9 @@ func _show(run: Dictionary, delta: float) -> void:
 		if fight_state == "reward" and not _boss_floor(run):
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			_play_theme(run, String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
+			# The Mastermind has a second song from the harvest on.
+			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or _tune == String(place["music_late"]))
+			_play_theme(run, String(place["music_late"]) if late else String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
 			var keeper := _BEAT.keeper(fight)
 			if _music != null and bool(keeper.get("double", false)) and (fight_state != "movie" or bool(keeper.get("double_was", false))):
 				_music.pitch_scale = _DOUBLE_TIME
@@ -903,6 +910,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 		return
 	if String(run["place"]) == _PLACES.MANAGER:
 		_LET_GO.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.MASTERMIND:
+		_POPCORN.pose(_room, _win_props, camera, age, delta)
 		return
 	var grown := clampf((age - 0.6) / 0.7, 0.0, 1.0)
 	var bounce := 1.0 + sin(grown * PI) * 0.35 if grown > 0.0 else 0.0
@@ -1650,6 +1660,18 @@ func _show_deck(fight: Dictionary, delta: float) -> void:
 	if show == null:
 		show = _TIMBER_SHOW.new()
 		show.name = "TimberShow"
+		_room.add_child(show)
+	show.call("watch", fight, delta)
+
+
+## The Mastermind's scarecrow, his tubes and his storm. See tank_show.gd.
+func _show_cellar(fight: Dictionary, delta: float) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("TankShow")
+	if show == null:
+		show = _TANK_SHOW.new()
+		show.name = "TankShow"
 		_room.add_child(show)
 	show.call("watch", fight, delta)
 

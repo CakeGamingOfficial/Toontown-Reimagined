@@ -250,7 +250,7 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 		if String(part.get("look", "")) == "frozen":
 			# It stands on the street, next to whoever guards it.
 			box.global_position = _ground(point + Vector3(4.2, 0.0, 0.0))
-		elif String(part.get("look", "")) in ["sold", "stump"]:
+		elif String(part.get("look", "")) in ["sold", "stump", "hay", "box"]:
 			box.global_position = _ground(point + Vector3(3.2, 0.0, 0.0))
 	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
 
@@ -307,6 +307,9 @@ func _hidden_thing(look: String) -> Node3D:
 		return whole
 	if look in ["acorn", "jug", "wire", "sold", "stump"]:
 		_woods_thing(whole, look)
+		return whole
+	if look in ["pumpkin", "hay", "box"]:
+		_farm_thing(whole, look)
 		return whole
 	if look == "mic":
 		# A microphone on a stand, with its little red light on.
@@ -376,6 +379,66 @@ func _woods_thing(whole: Node3D, look: String) -> void:
 			_bit(whole, _hoop(0.62, 0.74), red, Vector3(0.0, 1.34, 0.0), Vector3(1.0, 0.3, 1.0))
 			_bit(whole, _round(0.0, 0.34, 0.5), red, Vector3(0.0, 1.36, -0.12), Vector3(1.0, 1.0, 0.1), Vector3(-90.0, 0.0, 0.0))
 			_bit(whole, _round(0.07, 0.07, 0.3), red, Vector3(0.0, 1.36, 0.26), Vector3(1.0, 1.0, 0.1), Vector3(-90.0, 0.0, 0.0))
+
+
+## The things a Cog guards in Funny Farm.
+func _farm_thing(whole: Node3D, look: String) -> void:
+	var red := _paint(Color(1.0, 0.16, 0.1))
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	match look:
+		"pumpkin":
+			# Eight fat ribs in a ring, and a light on the stem that goes with the beep.
+			var skin := _paint(Color(0.95, 0.46, 0.08), 0.5)
+			for rib in 8:
+				var around := rib * TAU / 8.0
+				_bit(whole, _round(0.42, 0.42), skin, Vector3(cos(around) * 0.4, 0.0, sin(around) * 0.4), Vector3(1.0, 1.35, 1.0))
+			_bit(whole, _round(0.09, 0.15, 0.4), _paint(Color(0.3, 0.45, 0.14), 0.8), Vector3(0.0, 0.7, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -14.0))
+			_bit(whole, _round(0.13, 0.13), red, Vector3(0.06, 0.96, 0.0))
+		"hay":
+			whole.set_meta("flat", true)
+			var bale := BoxMesh.new()
+			bale.size = Vector3(2.8, 1.6, 1.6)
+			_bit(whole, bale, _paint(Color(0.9, 0.74, 0.3), 1.0), Vector3(0.0, 0.8, 0.0))
+			var twine := _paint(Color(0.55, 0.33, 0.14), 0.9)
+			for side: float in [-0.7, 0.7]:
+				var tie := BoxMesh.new()
+				tie.size = Vector3(0.12, 1.66, 1.66)
+				_bit(whole, tie, twine, Vector3(side, 0.8, 0.0))
+			# Loose straws, always in the same places.
+			var dice := RandomNumberGenerator.new()
+			dice.seed = 7
+			var straw := _paint(Color(0.98, 0.86, 0.45), 1.0)
+			for index in 44:
+				var front := index % 2 == 0
+				var spot := Vector3(dice.randf_range(-1.35, 1.35), 1.6 if front else dice.randf_range(0.15, 1.5), dice.randf_range(-0.75, 0.75) if front else (0.8 if index % 4 == 1 else -0.8))
+				_bit(whole, _round(0.025, 0.025, 0.6), straw, spot, Vector3.ONE, Vector3(dice.randf_range(50.0, 130.0), dice.randf_range(0.0, 360.0), 0.0) if front else Vector3(0.0, 0.0, dice.randf_range(20.0, 160.0)))
+		"box":
+			# A gray cabinet on a post, with a switch, a warning sign and a wire into the ground.
+			whole.set_meta("flat", true)
+			var steel := _paint(Color(0.5, 0.54, 0.6), 0.4)
+			var dark := _paint(Color(0.14, 0.15, 0.18), 0.5)
+			_bit(whole, _round(0.12, 0.12, 1.4), dark, Vector3(0.0, 0.7, 0.0))
+			var cabinet := BoxMesh.new()
+			cabinet.size = Vector3(1.7, 2.1, 0.8)
+			_bit(whole, cabinet, steel, Vector3(0.0, 2.3, 0.0))
+			var lid := BoxMesh.new()
+			lid.size = Vector3(1.9, 0.14, 1.0)
+			_bit(whole, lid, dark, Vector3(0.0, 3.4, 0.0))
+			_bit(whole, _round(0.09, 0.09, 2.0), dark, Vector3(1.0, 1.0, 0.0))
+			for side: float in [1.0, -1.0]:
+				var plate := BoxMesh.new()
+				plate.size = Vector3(0.95, 0.95, 0.05)
+				_bit(whole, plate, _paint(Color(1.0, 0.82, 0.12)), Vector3(0.0, 2.05, 0.42 * side))
+				# The lightning on it.
+				for leg: Array in [[Vector3(0.03 * side, 2.24, 0.46 * side), -28.0 * side], [Vector3(-0.03 * side, 1.86, 0.46 * side), -28.0 * side]]:
+					var bolt := BoxMesh.new()
+					bolt.size = Vector3(0.12, 0.46, 0.03)
+					_bit(whole, bolt, dark, leg[0], Vector3.ONE, Vector3(0.0, 0.0, leg[1]))
+				var joint := BoxMesh.new()
+				joint.size = Vector3(0.3, 0.12, 0.03)
+				_bit(whole, joint, dark, Vector3(0.0, 2.05, 0.46 * side))
+				_bit(whole, _round(0.12, 0.12), red, Vector3(-0.5, 3.0, 0.42 * side))
+				_bit(whole, _round(0.12, 0.12), _paint(Color(0.2, 0.75, 0.3)), Vector3(-0.15, 3.0, 0.42 * side))
 
 
 func _paint(color: Color, rough: float = 0.6) -> StandardMaterial3D:

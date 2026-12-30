@@ -194,6 +194,39 @@ const SCENES: Dictionary = {
 		"timbers": ["TIMBER!", "You've been cut!"],
 		"drops": ["That was... a trial cut."],
 	},
+	_OUTFITS.MASTERMIND: {
+		"call": ["Boss! They did something silly!", "Boss! This wasn't in the plan!", "Boss? You said that we would win!"],
+		"entrance": 15.4,
+		"lines": [
+			[4.7, 6.9, "You're four seconds late.", "finger-wag"],
+			[7.1, 9.2, "Relax. I planned for five.", "finger-wag"],
+			[9.5, 12.0, "I've already fought this battle. In my head.", "speak"],
+			[12.2, 13.4, "You lost. Twice.", "finger-wag"],
+		],
+		"shots": [
+			[0.0, Vector3(-7.0, 3.2, -6.0), Vector3(9.6, 7.0, -25.0), 60.0, "", Vector3(1.3, 0.2, -2.2)],
+			[1.5, Vector3(7.2, 9.4, -12.4), Vector3(10.2, 9.3, -25.4), 40.0, "", Vector3(0.1, 0.0, -0.5)],
+			[3.3, Vector3(-4.5, 2.2, -8.0), Vector3(9.6, 7.6, -26.0), 62.0],
+			[7.0, Vector3(3.6, 5.2, -13.0), Vector3(10.4, 8.3, -27.4), 50.0, "", Vector3(0.12, 0.05, -0.2)],
+			[12.1, Vector3(7.6, 9.6, -17.6), "boss", 42.0],
+			[13.4, Vector3(-9.0, 5.0, 4.0), Vector3(2.0, 7.0, -22.0), 60.0],
+		],
+		"attacks": [
+			"I thought of that first!", "Here's a bright idea!", "I'm ten steps ahead of you!", "It's called THINKING. Try it!",
+			"I saw this coming on Tuesday!", "My plan has a plan!", "Think fast! No? I did.", "Mind over splatter!",
+		],
+		"calls": ["Don't tell me. I already know.", "A pie. How original.", "You're SO easy to read.", "I wrote it down yesterday."],
+		"harvests": ["If you want something thought of, grow it yourself!", "Time to plant some ideas!", "They grow up so fast!"],
+		"ripens": ["Fresh from the think tank!", "Now that's a ripe idea!"],
+		"plugs": ["Enough! I'll use my WHOLE brain!", "Time to put my heads together!"],
+		"plugged": ["I can hear you THINKING!", "Ooh! So THAT'S what you had for lunch!"],
+		"reads": ["Everybody think of a number. I meant a GAG!", "I know what ALL of you will do!"],
+		"strikes": ["I KNEW you'd do that!", "Did you even THINK about it?", "Called it! Called it! Called it!"],
+		"puzzled": ["That is NOT what it says here!", "Wait. That isn't on my list!", "But... but the PLAN!"],
+		"fuses": ["Does NOT compute!", "Ow. My genius."],
+		"ready": ["Go on. Do what you always do.", "Surprise me. You can't."],
+		"waits": ["Don't tap on the glass!", "Shh! They're growing!"],
+	},
 }
 const SPEAK := "speak"
 

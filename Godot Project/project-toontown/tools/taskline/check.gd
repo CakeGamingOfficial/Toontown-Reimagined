@@ -9,14 +9,14 @@ extends SceneTree
 ## garden N  the same, for Toons who were already in Daisy Gardens
 ## melody N  the same, for Toons who were already in Minnie's Melodyland
 ## brrrgh N  the same, for Toons who were already past Dreamland
-## acorn N   the same, for Toons who were already past The Brrrgh
+## acorn N   the same, for Toons who were already past The Brrrgh, all the way through Funny Farm
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
-const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650], 3000: [18, 86, 80, 800], 19000: [50, 91, 100, 900]}
-const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start", 3000: "br.start", 19000: "aa.start"}
-const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8, 19000: 9}
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650], 3000: [18, 86, 80, 800], 19000: [50, 91, 100, 900], 7000: [51, 97, 120, 1000]}
+const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start", 3000: "br.start", 19000: "aa.start", 7000: "ff.start"}
+const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8, 19000: 9, 7000: 9}
 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
@@ -780,6 +780,8 @@ func _play_old_acorn(index: int) -> void:
 	tasks.visited = [2000, 1000, 5000, 4000, 3000, 9000] as Array[int]
 	if index % 2 == 0:
 		tasks.visited.append(19000)
+	if index % 3 == 0:
+		tasks.visited.append(7000)
 	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400, 401, 4002, 5001 + index % 8] as Array[int]
 	tasks.reward_tier = 18
 	tasks.track_id = 1
@@ -823,6 +825,17 @@ func _play_old_acorn(index: int) -> void:
 		return
 	laff = _play(tasks, laff, 19000)
 	_look_end(ToonTasks.for_slot(0), said, laff, 19000)
+	tasks = ToonTasks.for_slot(0)
+	if not tasks.has_teleport(7000):
+		_fail("%s: has no ride to Funny Farm" % said)
+	tasks.note_hood(7000)
+	tasks = _again(tasks)
+	if tasks.has_teleport(7000) != (index % 3 == 0):
+		_fail("%s: the way to Funny Farm changed" % said)
+	if tasks.line_hood() != 7000:
+		_fail("%s: is not in Funny Farm" % said)
+	laff = _play(tasks, laff, 7000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 7000)
 	if laff != 103:
 		_fail("%s: was paid for the same Laff twice, %d" % [said, laff])
 	if ToonTasks.for_slot(0).offers().is_empty():

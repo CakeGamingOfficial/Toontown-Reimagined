@@ -107,6 +107,8 @@ var denied := -1
 var _denied_marks: Array[TextureRect] = []
 ## The track the Metronome remembers from this Toon. It does half damage to him.
 var heard := -1
+## Who it is that knows about that track, for the words beside it.
+var heard_by := "The Metronome remembers this track."
 const _HEARD_TINT := Color(0.78, 0.62, 0.95, 1.0)
 const _DENIED := preload("res://assets/cogs/props/denied_stamp.png")
 const _DENIED_TINT := Color(0.5, 0.42, 0.42, 1.0)
@@ -971,7 +973,7 @@ func _show_detail(track: int, level: int) -> void:
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
 		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
 	if track == heard and track != denied:
-		_detail_data.text += "\nThe Metronome remembers this track.\nHalf damage to him!"
+		_detail_data.text += "\n%s\nHalf damage to him!" % heard_by
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)

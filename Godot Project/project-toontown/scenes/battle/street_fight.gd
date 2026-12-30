@@ -35,6 +35,7 @@ const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
@@ -599,6 +600,10 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0))) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_menu.denied = _MINI.denied(fight)
 	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
+	_menu.heard_by = "The Metronome remembers this track."
+	if not _THINK.mastermind(fight).is_empty():
+		_menu.heard_by = "The Mastermind called this track."
+		_menu.heard = _THINK.called(_THINK.mastermind(fight), ToonNet.peer_id())
 	_menu.chooser = _hud
 	_menu.coming.clear()
 	for track: int in ToonLoadout.TRACK_COUNT:
@@ -723,6 +728,8 @@ func _blocked_cog(cog: Dictionary, track: int) -> bool:
 		return not _LAB.works_on(_pending.y, cog)
 	# Nothing gets to the Critic at his desk. A gag that would do nothing at all can't be aimed there.
 	if _CROWD.judging(cog) and track in [-5, 1, 2]:
+		return true
+	if _THINK.in_tube(cog) and track in [1, 2]:
 		return true
 	if track == 1 and (lured or trapped):
 		return true
@@ -1238,7 +1245,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS) and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS) and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1290,7 +1297,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1384,6 +1391,19 @@ func _apply_beat(beat: Dictionary) -> void:
 		_shown["i:%d" % int(beat.get("cog", 0))] = int(beat["ice"])
 	if String(beat.get("kind", "")) in _SNAP.KINDS:
 		get_tree().call_group("snow_show", "tell", beat)
+	if String(beat.get("kind", "")) in _THINK.KINDS:
+		get_tree().call_group("tank_show", "tell", beat, _actor_for)
+	for ripe: Variant in beat.get("ripe", []):
+		_shown["g:%d" % int(ripe)] = 0
+	if bool(beat.get("popped", false)) and bool(beat.get("hit", false)):
+		get_tree().call_group("tank_show", "pop", int(beat.get("cog", 0)))
+	for gone: Variant in beat.get("unplug", []):
+		_shown["c:%d" % int(gone)] = 0
+	if beat.has("fuse"):
+		var burnt := _cog_node(int(beat.get("cog", 0))) as Node3D
+		_shown["c:%d" % int(beat.get("cog", 0))] = int(beat["fuse_hp"])
+		if burnt != null:
+			_float_hp(burnt, "-%d\nShort Circuit!" % int(beat["fuse"]), _THINK.STORM.lightened(0.3))
 	if beat.has("memo_off"):
 		_shown["y:%d" % int(beat["memo_off"])] = 0
 	if beat.has("share"):
@@ -1398,7 +1418,7 @@ func _apply_beat(beat: Dictionary) -> void:
 		_shown["i:%d" % int(beat.get("on", 0))] = 1
 	if String(beat.get("kind", "")) in ["lights_out", "lights_on"]:
 		_shown["n:%d" % int(beat.get("cog", 0))] = int(String(beat["kind"]) == "lights_out")
-	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
+	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "called", "harvest", "ripe", "plug_in", "mind_read", "short_out", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1542,6 +1562,15 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and bool(beat.get("no_help", false)):
 		text += "\nNo Help!"
 		color = _MANAGE.EASY.lightened(0.2)
+	if hit and bool(beat.get("knew", false)):
+		text += "\nCalled It!"
+		color = _THINK.PINK
+	if hit and bool(beat.get("surprised", false)):
+		text += "\nSurprise!"
+		color = _THINK.EASY.lightened(0.2)
+	if hit and bool(beat.get("popped", false)):
+		text += "\nPopped!"
+		color = _THINK.GLASS.lightened(0.2)
 	if hit and bool(beat.get("paid", false)):
 		text += "\nPaid!"
 		color = _MINI.GOLD
@@ -2076,6 +2105,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["n:%d" % int(suit.get("id", 0))] = int(suit.get("dark_was", 0))
 			_shown["i:%d" % int(suit.get("id", 0))] = int(suit.get("ice_was", 0))
 			_shown["y:%d" % int(suit.get("id", 0))] = int(bool(suit.get("memo_was", false)))
+			_shown["g:%d" % int(suit.get("id", 0))] = int(suit.get("tube_was", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime_was", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade_was", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan_was", false)))
@@ -2088,6 +2118,7 @@ func _remember(fight: Dictionary, opening: bool) -> void:
 			_shown["n:%d" % int(suit.get("id", 0))] = int(suit.get("dark", 0))
 			_shown["i:%d" % int(suit.get("id", 0))] = _SNAP.state(suit)
 			_shown["y:%d" % int(suit.get("id", 0))] = int(bool(suit.get("memo", false)))
+			_shown["g:%d" % int(suit.get("id", 0))] = int(suit.get("in_tube", 0))
 			_shown["o:%d" % int(suit.get("id", 0))] = int(bool(suit.get("overtime", false)))
 			_shown["u:%d" % int(suit.get("id", 0))] = int(suit.get("upgrade", 0))
 			_shown["m:%d" % int(suit.get("id", 0))] = int(bool(suit.get("mulligan", false)))
@@ -2263,6 +2294,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					shuffling = true
 			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
 			_show_beat(fight, suit, cog as Node3D, stand)
+			planted += Vector3.UP * _tubed(suit, cog as Node3D, -1.0, 0)
 			if _CROWD.is_critic(suit) and cog is Node3D:
 				get_tree().call_group("theater_show", "aim_gavel", _center(fight.get("toons", [])), _center(fight.get("cogs", [])))
 				_say_for_round(fight, cog as Node3D, _CROWD.line(fight, suit))
@@ -2273,6 +2305,10 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				_say_for_round(fight, cog as Node3D, _SNAP.line(suit, int(fight.get("round", 1))))
 			if _MANAGE.is_manager(suit) and cog is Node3D:
 				_say_for_round(fight, cog as Node3D, _MANAGE.line(fight, suit))
+			if _THINK.is_mastermind(suit) and cog is Node3D:
+				get_tree().call_group("tank_show", "set_actors", _actor_for)
+				get_tree().call_group("tank_show", "set_boss", cog)
+				_say_for_round(fight, cog as Node3D, _THINK.line(fight, suit))
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2307,6 +2343,23 @@ func _show_prototypes(suit: Dictionary, cog: Node) -> void:
 	if bool(suit.get("shrunk", false)):
 		body.scale = Vector3.ONE * StreetCog.full_size(suit)
 	_LAB.ice(body, int(suit.get("frozen", 0)) > 0 and int(suit.get("hp", 0)) > 0, clampf(float(suit.get("height", 6.0)), 4.0, 10.0))
+
+
+## A Cog that grows in one of the Mastermind's tubes stands in the pot, and is smaller until it is
+## ripe. Gives back how high over the floor it is. elapsed is how long ago the tube set off.
+func _tubed(suit: Dictionary, cog: Node3D, elapsed: float, order: int) -> float:
+	var show := get_tree().get_first_node_in_group("tank_show")
+	if show == null or cog == null:
+		return 0.0
+	var cog_id := int(suit.get("id", 0))
+	var row := suit.duplicate()
+	row["in_tube"] = int(_shown.get("g:%d" % cog_id, suit.get("in_tube", 0)))
+	row["hp"] = int(_shown.get("c:%d" % cog_id, suit.get("hp", 1)))
+	var how: Vector2 = show.call("tube", cog, row, elapsed, order)
+	if how.y <= 0.0:
+		return 0.0
+	cog.scale = Vector3.ONE * how.y
+	return how.x
 
 
 ## The yellow note the Branch Manager stuck on a helper.
@@ -2416,7 +2469,7 @@ func _say_for_round(fight: Dictionary, cog: Node3D, said: String) -> void:
 		ToonSpeech.cog(said)
 
 
-## The blueprint on the Cog he is upgrading, and The Mastermind choosing it.
+## The blueprint on the Cog he is upgrading, and the Lab Warden choosing it.
 func _show_upgrade(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 	if cog == null:
 		return
@@ -2439,7 +2492,7 @@ func _show_upgrade(fight: Dictionary, suit: Dictionary, cog: Node3D) -> void:
 
 
 ## How many rounds are left to stop the upgrade on this Cog, or 0 when there is none.
-## The Mastermind has three lives, so his plans only go when the last one does.
+## A Lab Warden has three lives, so his plans only go when the last one does.
 func _upgrading(fight: Dictionary, cog_id: int) -> int:
 	if int(_shown.get("c:%d" % cog_id, 0)) <= 0:
 		return 0
@@ -2577,6 +2630,10 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["YOU DO IT", _MANAGE.NOTE])
 			if _MANAGE.fells(suit) and not _movie_playing():
 				words.append(["TIMBER!", _MANAGE.SAW.lightened(0.2)])
+			if int(_shown.get("g:%d" % cog_id, 0)) > 0:
+				words.append(["RIPE IN %d" % int(_shown["g:%d" % cog_id]), _THINK.GLASS])
+			if _THINK.storms(suit) and not _movie_playing():
+				words.append(["BRAINSTORM!", _THINK.STORM.lightened(0.3)])
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
@@ -3064,6 +3121,25 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 	var spot := start.lerp(slot, along)
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, slot)
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
+	if _THINK.in_tube(suit) and _is_joining(fight, int(suit.get("id", 0))):
+		var up := _tubed(suit, cog as Node3D, elapsed, _join_index(fight, int(suit.get("id", 0))))
+		cog.call("hold_fight", true, slot + Vector3.UP * up, deg_to_rad(_line_heading(suit, slot, toon_center)))
+		cog.call("march", false)
+		return
+	# The Mastermind is behind his scarecrow.
+	if _THINK.is_mastermind(suit) and String(fight.get("state", "")) == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
+		var tank := get_tree().get_first_node_in_group("tank_show")
+		var hides: Array = tank.call("seat", elapsed) if tank != null else []
+		if not hides.is_empty():
+			cog.call("hold_fight", true, hides[0], float(hides[1]))
+			# His name would give him away.
+			if elapsed < 3.4:
+				cog.call("_release_nametag")
+			elif not (cog as Node3D).has_meta("found"):
+				(cog as Node3D).set_meta("found", true)
+				cog.call("_add_nametag")
+			_play_entrance(suit, cog, elapsed)
+			return
 	# The Branch Manager is in his chair until he has said his piece.
 	var show := get_tree().get_first_node_in_group("timber_show") if _MANAGE.is_manager(suit) and String(fight.get("state", "")) == "reserves" and _is_joining(fight, int(suit.get("id", 0))) else null
 	var chair: Array = show.call("seat", elapsed) if show != null else []
@@ -4102,6 +4178,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		var star := _SCENES.arriving(fight)
 		if bool(fight.get("flying", false)):
 			_aim_flight(camera, fight, star, elapsed, delta)
+			return
+		if bool(fight.get("growing", false)):
+			_CAMERA.cut(camera, origin - forward * (15.0 - elapsed * 0.5) - right * 5.0 + Vector3.UP * 7.0, origin + forward * 5.0 + right * 1.0 + Vector3.UP * 5.6, 66.0)
 			return
 		if not star.is_empty() and elapsed < hold:
 			var actor := _cog_node(int(star.get("id", 0))) as Node3D

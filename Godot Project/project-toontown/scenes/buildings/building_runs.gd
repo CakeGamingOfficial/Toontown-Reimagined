@@ -10,6 +10,7 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _BOARD := preload("res://scenes/cog_hq/protobot_board.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
 ## getRideElevatorInterval is 4 seconds, then the doors take openTime.
@@ -693,6 +694,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run, 9000000, "in_snap")
 	if String(run["place"]) == _PLACES.MANAGER:
 		return _night_cogs(run, 9500000, "in_timber")
+	if String(run["place"]) == _PLACES.MASTERMIND:
+		return _night_cogs(run, 10000000, "")
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
@@ -798,15 +801,21 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 	var last := ceili(float(shift) / float(party))
 	var active: Array = []
 	var reserves: Array = []
-	for index: int in shift + helpers + 2:
+	# The Mastermind grows his last helpers himself, two crops of them. See think_tank.gd.
+	var tubes := 2 * helpers if waits == "" else 1
+	for index: int in shift + helpers + 1 + tubes:
 		var leads := index == shift
 		var first := index < party
 		var spot := _stand(origin, "office", active.size(), false, true) if first else _out_seat(origin, "office", index)
 		var row: Dictionary
 		if leads:
-			var star := _cog_by_code(String(boss["code"])).duplicate()
+			var star: Dictionary = _BOARD.MASTERMIND.duplicate() if String(run["place"]) == _PLACES.MASTERMIND else _cog_by_code(String(boss["code"])).duplicate()
 			star["level"] = int(boss["level"])
 			row = _cog_row(star, number + index, spot)
+			if boss.has("size"):
+				row["size"] = float(boss["size"])
+				row["height"] = float(star["height"]) * float(boss["size"])
+				row["head_tall"] = float(star["head_tall"]) * float(boss["size"])
 			for key: String in ["name", "outfit"]:
 				row[key] = String(boss[key])
 			var more: Vector2i = boss["more_hp"]
@@ -815,16 +824,28 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				# He doesn't take the lift. He is in his chair the whole time.
 				var stands := origin + _PLACES.CHAIR_STANDS
 				row["pos"] = [stands.x, stands.y, stands.z]
+			if String(run["place"]) == _PLACES.MASTERMIND:
+				# He has been behind his scarecrow all along.
+				var hides := origin + _PLACES.CROW_STANDS
+				row["pos"] = [hides.x, hides.y, hides.z]
 		else:
 			row = _show_row(String(about["track"]), randi_range(crew.x, crew.y), number + index, spot)
 		if first:
 			active.append(row)
 			continue
 		row["wave"] = floori(float(index) / float(party)) if index < shift else last
-		if index == shift + helpers + 1:
-			row[waits] = true
+		if index > shift + helpers:
+			if waits == "":
+				row["in_tube"] = 2
+				row["batch"] = 1 if index <= shift + helpers * 2 else 2
+			else:
+				row[waits] = true
 		row["join"] = 100
-		row["from_h"] = _PLACES.CHAIR_FACES if leads and String(run["place"]) == _PLACES.MANAGER else 180.0
+		row["from_h"] = 180.0
+		if leads and String(run["place"]) == _PLACES.MANAGER:
+			row["from_h"] = _PLACES.CHAIR_FACES
+		if leads and String(run["place"]) == _PLACES.MASTERMIND:
+			row["from_h"] = _PLACES.CROW_FACES
 		reserves.append(row)
 	var heads := _stand_headings("office", active.size())
 	for index: int in active.size():

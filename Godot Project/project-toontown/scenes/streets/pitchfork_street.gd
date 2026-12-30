@@ -21,6 +21,8 @@ const _HQ_HALL := Vector2(19.0, 15.0)
 const _DOCK_TOP := 0.95
 ## The hills and fields are always drawn. Everything else waits until it is this near.
 const _BLOCK_FAR := 360.0
+## The Mastermind's barn has its name on its own front. See boss_places.gd.
+const _QUIET: Dictionary = {37: "The Think Tank Barn"}
 ## The big wheel stands above everything, so it shows from farther off.
 const _WHEEL_FAR := 520.0
 
@@ -52,7 +54,13 @@ func _model(key: String) -> PackedScene:
 
 func _sign_of(row: Dictionary) -> Array:
 	var the_sign: Array = row["sign"]
+	if the_sign.is_empty():
+		return []
 	return [Vector3(the_sign[0], the_sign[1], the_sign[2]), Vector2(the_sign[3], the_sign[4]), the_sign[5], the_sign[6]]
+
+
+func _quiet_shops() -> Dictionary:
+	return _QUIET
 
 
 func _cog_house() -> PackedScene:

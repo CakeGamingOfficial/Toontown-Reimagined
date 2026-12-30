@@ -11,7 +11,8 @@ extends Node3D
 ## and takes one bow too many. The Night Auditor loses count and starts over with sheep, which
 ## puts him to sleep, until his own alarm clock goes off. The Abominable Lawbot bangs his gavel
 ## one time too many. It breaks, lands on his head, and he freezes solid in his own cold. The
-## Branch Manager does something himself for once, and saws off the limb he is standing on.
+## Branch Manager does something himself for once, and saws off the limb he is standing on. The
+## Mastermind thinks so hard that all of his corn pops, and it takes him out through the roof.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -27,7 +28,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -71,6 +72,13 @@ const _LINES: Dictionary = {
 		[5.0, 0.9, "...Oh."],
 		[6.0, 1.3, "I think I've... been let go."],
 	],
+	_OUTFITS.MASTERMIND: [
+		[0.1, 1.8, "I know EXACTLY how this ends."],
+		[2.0, 1.7, "You trip. I laugh. And then..."],
+		[3.9, 1.6, "...why does it smell like butter?"],
+		[6.1, 1.6, "The CORN! I forgot about the CORN!"],
+		[8.0, 2.0, "I DIDN'T THINK OF THAAAAT!"],
+	],
 }
 # The Groundbreaker's times.
 const _OPENS := 1.5
@@ -110,6 +118,18 @@ const _LETS_GO := 7.3
 const _THUDS := 7.95
 const _LIMB_UP := 11.0
 const _LIMB_OUT := 4.6
+# The Mastermind's times: when the cobs have rolled up to his feet, when the first one pops, when it
+# all shoots up, when he is only a twinkle in the sky, and when he comes back down. Then how high
+# the popcorn carries him before that.
+const _CORN := "res://assets/buildings/boss/mastermind_%s.glb"
+const _ROLLED := 2.6
+const _POPS := 5.0
+const _SHOOTS := 8.0
+const _TWINKLES := 8.95
+const _RETURNS := 10.15
+const _HILL := 13.0
+const _GRAINS := 460
+const _LOOSE := 120
 
 var _who := ""
 var _cog: Node3D
@@ -140,8 +160,12 @@ var _block: Node3D
 var _limb: Node3D
 var _rest: Node3D
 var _blade: Node3D
-## How high over the floor the Branch Manager is.
+## How high over the floor he is, and how far from where he stood.
 var _high := 0.0
+var _drift := Vector3.ZERO
+var _cobs: Array[Node3D] = []
+var _corn: MultiMeshInstance3D
+var _twinkle: MeshInstance3D
 
 
 static func has(outfit: String) -> bool:
@@ -186,6 +210,11 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		_limb = _prop(_WOOD % "limb_cut")
 		_rest = _prop(_WOOD % "limb_left")
 		_blade = _prop(_WOOD % "saw")
+	elif outfit == _OUTFITS.MASTERMIND:
+		get_tree().call_group("tank_show", "unplug")
+		for _index: int in 7:
+			_cobs.append(_prop(_CORN % "cob"))
+		_make_corn()
 	elif outfit == _OUTFITS.CRITIC:
 		_life = 7.0
 		for _index: int in 16:
@@ -220,12 +249,17 @@ func play(elapsed: float, delta: float) -> Vector2:
 				_limb.visible = false
 				_blade.visible = false
 				_puff(80)
+			elif _who == _OUTFITS.MASTERMIND:
+				_sound(_HIT + "AA_drop_bigweight.ogg")
+				_sound(_CORN.replace("%s.glb", "popping.ogg"), 2.0)
 			elif _who != _OUTFITS.CRITIC:
 				_scatter()
 		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
 			get_tree().call_group("theater_show", "blackout")
 		if _who == _OUTFITS.LAWBOT:
 			_toss_bark(elapsed)
+		if _who == _OUTFITS.MASTERMIND:
+			_pose_corn(elapsed)
 		_move_notes(delta)
 		var after := _FINALE.BOOM + elapsed - boom
 		return Vector2(after, after)
@@ -239,6 +273,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _freeze(elapsed)
 	if _who == _OUTFITS.MANAGER:
 		return _saw_off(elapsed)
+	if _who == _OUTFITS.MASTERMIND:
+		return _pop_corn(elapsed)
 	return _tick(elapsed, delta)
 
 
@@ -272,7 +308,7 @@ func place() -> void:
 		body.visible = fall < 1.0
 		return
 	_cog.set_meta("tag_lift", _high)
-	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1)
+	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1) + _cog.global_basis.inverse() * _drift
 	body.rotation.z = _lean
 	body.rotation.x = _dip
 
@@ -647,6 +683,158 @@ func _saw_shot() -> Array:
 	return _from(18.0 + maxf(_time - 9.4, 0.0) * 0.6, -3.4, 4.4, Vector3.UP * lerpf(9.0, 4.2, smoothstep(_LETS_GO, _THUDS, _time)), 70.0, shake)
 
 
+# The Mastermind
+
+func _make_corn() -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = preload("res://scenes/battle/tank_show.gd").mesh_of("kernel")
+	many.instance_count = _GRAINS + _LOOSE
+	_corn = MultiMeshInstance3D.new()
+	_corn.multimesh = many
+	_corn.extra_cull_margin = 90.0
+	_corn.visible = false
+	add_child(_corn)
+	var star := SphereMesh.new()
+	star.radius = 1.0
+	star.height = 2.0
+	var light := StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.albedo_color = Color(1.0, 0.98, 0.7)
+	star.material = light
+	_twinkle = MeshInstance3D.new()
+	_twinkle.mesh = star
+	_twinkle.visible = false
+	add_child(_twinkle)
+
+
+## Over the hole in the roof, which is in the middle of the room.
+func _hole_way() -> Vector3:
+	var tank := get_tree().get_first_node_in_group("tank_show") as Node3D
+	return (tank.global_position - _spot).slide(Vector3.UP) if tank != null else Vector3.ZERO
+
+
+func _pop_corn(elapsed: float) -> Vector2:
+	_lean = 0.0
+	_drift = Vector3.ZERO
+	for index: int in _cobs.size():
+		var cob := _cobs[index]
+		var goes := 1.0 + index * 0.13
+		var along := clampf((elapsed - goes) / (_ROLLED - 1.0), 0.0, 1.0)
+		var turn := index * TAU / _cobs.size() + 0.4
+		var to := _spot + Vector3(cos(turn), 0.0, sin(turn)) * (3.0 + (index % 2) * 0.8)
+		var hot := smoothstep(4.0, _POPS, elapsed)
+		cob.visible = along > 0.0 and elapsed < _POPS + index * 0.12
+		var roll := (1.0 - pow(1.0 - along, 2.0))
+		cob.global_transform = Transform3D((Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, roll * 14.0)).scaled(Vector3.ONE * 1.3), (to + Vector3(24.0, 0.0, 6.0)).lerp(to, roll) + Vector3.UP * (0.65 + absf(sin(elapsed * 31.0 + index)) * 0.4 * hot))
+		if elapsed >= _POPS + index * 0.12 and _first("pop%d" % index):
+			_sound(_CORN.replace("%s.glb", "pop.ogg"), 3.0, 0.8 + index * 0.08)
+	if _first("roll"):
+		_sound(_SFX + "ice_score_rise.ogg", -8.0)
+	if elapsed >= 3.7 and _first("smoke"):
+		get_tree().call_group("tank_show", "smoke", _spot + Vector3.UP * _tall * 0.86)
+	if elapsed >= 4.6 and _first("smoke_more"):
+		get_tree().call_group("tank_show", "smoke", _spot + Vector3.UP * _tall * 0.86)
+	if elapsed >= _POPS + 0.4 and _first("popping"):
+		_sound(_CORN.replace("%s.glb", "popping.ogg"), 4.0)
+	if elapsed >= _SHOOTS and _first("shoot"):
+		_sound(_SFX + "MG_cannon_hit_dirt.ogg")
+		_sound(_HIT + "incoming_whistleALT.ogg")
+	if elapsed >= _SHOOTS + 0.42 and _first("roof"):
+		get_tree().call_group("tank_show", "roof")
+	if elapsed >= _TWINKLES and _first("twinkle"):
+		_sound(_SFX + "threeSparkles.ogg", 4.0)
+	if elapsed >= _RETURNS - 0.5 and _first("return"):
+		_sound(_HIT + "incoming_whistleALT.ogg", 3.0)
+	_pose_corn(elapsed)
+	var spark := clampf((elapsed - _TWINKLES) / 0.6, 0.0, 1.0)
+	_twinkle.visible = spark > 0.0 and spark < 1.0
+	_twinkle.global_transform = Transform3D(Basis(Vector3.BACK, spark * 2.0).scaled(Vector3(2.6, 0.45, 0.45).lerp(Vector3(0.45, 2.6, 0.45), absf(sin(spark * 9.0))) * maxf(sin(spark * PI), 0.01)), _spot + _hole_way() + Vector3(2.0, 30.2, 1.0))
+	if elapsed < _POPS:
+		_high = 0.0
+		_dip = 0.12 * smoothstep(3.4, 3.8, elapsed) * (1.0 - smoothstep(4.6, _POPS, elapsed))
+		return Vector2(0.35 + sin(elapsed * (5.0 + elapsed * 2.0)) * 0.1, 0.0)
+	_dip = 0.0
+	if elapsed < _SHOOTS:
+		_high = _hill(elapsed) + absf(sin(elapsed * 17.0)) * 0.35
+		_lean = sin(elapsed * 8.0) * 0.12
+	elif elapsed < _RETURNS:
+		var up := clampf((elapsed - _SHOOTS) / 0.85, 0.0, 1.0)
+		_high = lerpf(_HILL, 74.0, up * up)
+		_drift = _hole_way() * smoothstep(0.0, 0.45, up)
+		_lean = up * 9.0
+	else:
+		var down := clampf((elapsed - _RETURNS) / (float(_BOOM_AT[_who]) - _RETURNS), 0.0, 1.0)
+		_high = 74.0 * (1.0 - down)
+		_drift = _hole_way() * (1.0 - down)
+		_lean = PI * (1.0 - down * 0.7)
+	return Vector2(2.75 + sin(elapsed * 22.0) * 0.4, 0.0)
+
+
+func _hill(elapsed: float) -> float:
+	return _HILL * pow(clampf((elapsed - _POPS) / (_SHOOTS - _POPS), 0.0, 1.0), 1.4)
+
+
+## A mountain of popcorn that pushes up out of the floor and rolls down its own sides. What is loose
+## jumps out of it. When he lands on it, it goes everywhere.
+func _pose_corn(elapsed: float) -> void:
+	var boom := float(_BOOM_AT[_who])
+	var since := elapsed - _POPS
+	_corn.visible = since > 0.0
+	if since <= 0.0:
+		return
+	var after := maxf(elapsed - boom, 0.0)
+	var sunk := smoothstep(_SHOOTS + 0.2, _SHOOTS + 1.1, elapsed)
+	var top := lerpf(_hill(elapsed), 3.0, sunk) + 0.3
+	var foot := lerpf(2.5, 9.5, clampf(since / (_SHOOTS - _POPS), 0.0, 1.0)) + sunk * 4.0
+	for index: int in _GRAINS:
+		var turn := index * 2.39996
+		var part := fmod(index * 0.75488 + 1000.0 - since * 0.16 * (1.0 - sunk), 1.0)
+		var wide := lerpf(foot, 1.3, pow(part, 0.75))
+		var place := Vector3(cos(turn) * wide, top * part + 0.25, sin(turn) * wide)
+		if after > 0.0:
+			# Away it goes, and it stays where it falls.
+			var way := Vector3(cos(turn), 0.0, sin(turn)) * (4.0 + fmod(index * 0.377, 1.0) * 13.0)
+			var flies := minf(after, 0.55 + fmod(index * 0.231, 1.0) * 0.75)
+			var ends := 0.55 + fmod(index * 0.231, 1.0) * 0.75
+			place = place * Vector3(1.0, 1.0 - flies / ends, 1.0) + way * flies + Vector3.UP * (ends * 11.0 * (flies / ends) * (1.0 - flies / ends) * 2.0 + 0.2)
+		var grown := clampf(since * 5.0 - index * 0.012, 0.01, 1.0)
+		var spin := index * 1.7 + (after * 6.0 if after < 1.0 else 6.0)
+		_corn.multimesh.set_instance_transform(index, _corn_at(Basis.from_euler(Vector3(spin, turn, index * 0.9)).scaled(Vector3.ONE * grown * (2.7 + fmod(index * 0.71, 1.0) * 1.2)), place))
+	for index: int in _LOOSE:
+		var clock := since * 1.1 - fmod(index * 0.75488, 1.0)
+		var part := fmod(maxf(clock, 0.0), 1.0)
+		var turn := index * 2.39996 + floorf(clock) * 1.3
+		var fast := 5.0 + fmod(index * 0.37, 1.0) * 7.0
+		# The big one goes straight up behind him.
+		var shot := elapsed >= _SHOOTS and elapsed < _RETURNS
+		var high := part * (1.0 - part) * 4.0 * (4.0 + fmod(index * 0.53, 1.0) * 7.0) + top * 0.6
+		var place := Vector3(cos(turn), 0.0, sin(turn)) * fast * part + Vector3.UP * high
+		if shot:
+			part = clampf((elapsed - _SHOOTS) * 1.5 - fmod(index * 0.75488, 1.0) * 0.8, 0.0, 1.0)
+			place = Vector3(cos(turn), 0.0, sin(turn)) * (1.4 + part * 2.5) + _hole_way() * part + Vector3.UP * lerpf(top, 60.0, part)
+		var there := clock > 0.0 and after <= 0.0
+		_corn.multimesh.set_instance_transform(_GRAINS + index, _corn_at(Basis.from_euler(Vector3(part * 9.0 + index, index, part * 7.0)).scaled(Vector3.ONE * (3.0 if there else 0.01)), place))
+
+
+func _corn_at(turned: Basis, place: Vector3) -> Transform3D:
+	return Transform3D(turned, _spot - _corn.global_position + place)
+
+
+func _corn_shot() -> Array:
+	var shake := _jolt(10.8, 0.6) + _jolt(_SHOOTS, 0.5) + 0.03 * smoothstep(_POPS, _SHOOTS, _time) * (1.0 if _time < _SHOOTS else 0.0)
+	if _time < 3.6:
+		return _from(13.5 - _time * 0.6, -3.0, 4.4, Vector3.UP * _tall * 0.62, 60.0, shake)
+	if _time < _POPS + 0.3:
+		return _from(11.0 - (_time - 3.6) * 0.5, 1.6, _tall * 0.6, Vector3.UP * _tall * 0.7, 52.0, shake)
+	if _time < _SHOOTS + 0.12:
+		return _from(21.0 + (_time - _POPS) * 0.8, -4.0, 5.0, Vector3.UP * lerpf(5.5, 12.5, smoothstep(_POPS, _SHOOTS, _time)), 68.0, shake)
+	if _time < _RETURNS + 0.1:
+		# From the floor, up through the roof.
+		return _from(15.0, 0.0, 1.6, _hole_way() + Vector3.UP * 46.0, 62.0, shake)
+	return _from(21.0 + maxf(_time - 10.8, 0.0) * 0.6, -3.4, 5.4, Vector3.UP * 5.6, 70.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
@@ -659,6 +847,8 @@ func shot() -> Array:
 		return _freeze_shot()
 	if _who == _OUTFITS.MANAGER:
 		return _saw_shot()
+	if _who == _OUTFITS.MASTERMIND:
+		return _corn_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

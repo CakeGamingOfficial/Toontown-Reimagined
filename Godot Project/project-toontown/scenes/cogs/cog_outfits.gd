@@ -16,6 +16,7 @@ const CRITIC := "critic"
 const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
+const MASTERMIND := "mastermind"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -70,6 +71,11 @@ const _CLOTH: Dictionary = {
 		"torso": "res://assets/cogs/cloth/branch_manager_blazer.png",
 		"arms": "res://assets/cogs/cloth/branch_manager_sleeve.png",
 		"legs": "res://assets/cogs/cloth/branch_manager_leg.png",
+	},
+	MASTERMIND: {
+		"torso": "res://assets/cogs/cloth/mastermind_coat.png",
+		"arms": "res://assets/cogs/cloth/mastermind_sleeve.png",
+		"legs": "res://assets/cogs/cloth/mastermind_leg.png",
 	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))

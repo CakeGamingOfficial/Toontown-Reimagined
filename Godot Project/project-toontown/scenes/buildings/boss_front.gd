@@ -64,6 +64,17 @@ const _TREE_SOLID: Array = [
 	[Vector3(-6.6, 2.4, 4.4), Vector3(4.6, 4.8, 0.9)],
 	[Vector3(6.4, 2.5, 4.2), Vector3(2.8, 5.0, 2.0)],
 ]
+## The Mastermind's barn: the hay and the sign on its left, his mailbox and the socket on its right,
+## and the scarecrow that watches the street.
+const _BARN_SOLID: Array = [
+	[Vector3(-12.0, 1.7, 3.0), Vector3(8.0, 3.4, 3.4)],
+	[Vector3(11.6, 1.8, 2.6), Vector3(3.6, 3.6, 3.0)],
+	[Vector3(17.6, 3.5, 5.2), Vector3(2.6, 7.0, 2.2)],
+]
+const _CROW_AT := Vector3(17.6, 0.0, 5.2)
+const _CROW_SIZE := 1.1
+const _CLOUD_AT := Vector3(0.0, 40.0, -4.0)
+const _MIND := "res://assets/buildings/boss/mastermind_%s.glb"
 const _BUCKET_AT := Vector3(-10.6, 20.4, -1.6)
 const _BIRD_AT := Vector3(3.4, 9.3, 1.25)
 const _FOG := preload("res://scenes/battle/snow_show.gd")
@@ -71,6 +82,9 @@ const _FOG := preload("res://scenes/battle/snow_show.gd")
 var _thumb: Node3D
 var _bucket: Node3D
 var _bird: Node3D
+var _crow_head: Node3D
+var _cloud: Node3D
+var _bolt: Node3D
 var _ball: Node3D
 var _glow: MeshInstance3D
 var _red: MeshInstance3D
@@ -101,6 +115,22 @@ func _build(id: String) -> void:
 		_bird.position = _BIRD_AT
 		_bird.scale = Vector3.ONE * 0.62
 		_block(_TREE_SOLID)
+	if id == _PLACES.MASTERMIND:
+		set_meta("no_solid", true)
+		var crow := _add(_MIND % "crow")
+		crow.position = _CROW_AT
+		crow.rotation.y = -0.3
+		crow.scale = Vector3.ONE * _CROW_SIZE
+		_crow_head = _add(_MIND % "crow_head")
+		_crow_head.reparent(crow, false)
+		_crow_head.position = Vector3(0.0, 5.9, 0.05)
+		_crow_head.scale = Vector3.ONE * 0.78
+		_cloud = _add(_MIND % "cloud")
+		_cloud.position = _CLOUD_AT
+		_bolt = _add(_MIND % "bolt")
+		_bolt.position = _CLOUD_AT + Vector3(0.0, -3.0, 2.0)
+		_bolt.scale = Vector3(5.0, 5.4, 5.0)
+		_block(_BARN_SOLID)
 	if id == _PLACES.METRONOME:
 		_build_studio()
 	if id == _PLACES.AUDITOR:
@@ -206,6 +236,21 @@ func _add_fog() -> void:
 	fog.emitting = true
 
 
+## The scarecrow turns its head to follow whoever is looking at it. Over the roof there is a storm
+## that never goes anywhere.
+func _watch_street(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var way := (_crow_head.get_parent() as Node3D).to_local(camera.global_position)
+		_crow_head.rotation.y = lerp_angle(_crow_head.rotation.y, clampf(atan2(way.x, way.z), -1.5, 1.5), minf(delta * 2.5, 1.0))
+		_crow_head.rotation.z = sin(_age * 0.9) * 0.05
+	_cloud.rotation.y = sin(_age * 0.21) * 0.4
+	_cloud.position = _CLOUD_AT + Vector3(sin(_age * 0.31) * 1.4, sin(_age * 0.7) * 0.5, 0.0)
+	_cloud.scale = Vector3(15.0, 10.5, 12.0) * (1.0 + sin(_age * 1.3) * 0.02)
+	var beat := fmod(_age, 5.2)
+	_bolt.visible = beat < 0.09 or (beat > 0.17 and beat < 0.3)
+
+
 func _block(rows: Array) -> void:
 	var body := StaticBody3D.new()
 	body.name = "BossFrontSolid"
@@ -239,6 +284,8 @@ func _process(delta: float) -> void:
 		var jab := absf(sin(beat * PI * 2.0)) if beat < 1.0 else 0.0
 		_thumb.position = _THUMB_AT + Vector3(0.0, 0.0, -jab * 1.6)
 		_thumb.rotation.y = sin(_age * 1.3) * 0.04
+	if _crow_head != null:
+		_watch_street(delta)
 	if _bucket != null:
 		# Somebody down below pulls it up a little, and lets it go again.
 		_bucket.position.y = _BUCKET_AT.y + sin(_age * 0.7) * 1.1

@@ -36,6 +36,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/donalds_dreamland.json",
 	"res://scenes/quests/taskline/the_brrrgh.json",
 	"res://scenes/quests/taskline/acorn_acres.json",
+	"res://scenes/quests/taskline/funny_farm.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",

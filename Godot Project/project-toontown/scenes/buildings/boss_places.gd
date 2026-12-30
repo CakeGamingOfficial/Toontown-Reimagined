@@ -12,6 +12,7 @@ const CRITIC := "critic"
 const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
+const MASTERMIND := "mastermind"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
@@ -175,6 +176,30 @@ const PLACES: Dictionary = {
 		"locked": "The door is locked. A sign says: \"By appointment only. (Don't.)\"",
 		"lost": "The Branch Manager is still up in his tree. You can try again.",
 	},
+	MASTERMIND: {
+		"slug": "pitchfork_place", "block": 37, "zone": 7300, "shop": 7837, "hood_tier": 50, "lane": "ff.finale", "home": true,
+		"title": "The Think Tank Barn", "street": "Pitchfork Place", "track": "p",
+		"boss": {"code": "mt", "name": "The Mastermind", "level": 12, "outfit": "mastermind", "size": 1.35, "more_hp": Vector2i(60, 150)},
+		"crew": Vector2i(9, 11),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/mastermind_loft.glb",
+			"office": "res://assets/buildings/boss/mastermind_cellar.glb",
+		},
+		"lift": "res://assets/buildings/boss/mastermind_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/mt.glb", "res://assets/buildings/boss/mastermind_crow.glb", "res://assets/buildings/boss/mastermind_crow_head.glb", "res://assets/buildings/boss/mastermind_tube.glb", "res://assets/buildings/boss/mastermind_glass.glb", "res://assets/buildings/boss/mastermind_shard.glb", "res://assets/buildings/boss/mastermind_cloud.glb", "res://assets/buildings/boss/mastermind_bolt.glb", "res://assets/buildings/boss/mastermind_plug.glb", "res://assets/buildings/boss/mastermind_kernel.glb", "res://assets/buildings/boss/mastermind_heap.glb", "res://assets/buildings/boss/mastermind_cob.glb",
+			"res://assets/buildings/boss/mastermind_thought.png", "res://assets/buildings/boss/mastermind_zap.ogg", "res://assets/buildings/boss/mastermind_thunder.ogg", "res://assets/buildings/boss/mastermind_machine.ogg", "res://assets/buildings/boss/mastermind_popping.ogg", "res://assets/buildings/boss/mastermind_pop.ogg",
+		],
+		"front": "",
+		"win": [
+			"res://assets/buildings/boss/mastermind_banner.glb", "res://assets/buildings/boss/mastermind_piece.glb", "res://assets/buildings/boss/mastermind_crow_head.glb",
+			"res://assets/buildings/boss/mastermind_bucket.glb", "res://assets/buildings/boss/mastermind_bucket.glb", "res://assets/buildings/boss/mastermind_bucket.glb", "res://assets/buildings/boss/mastermind_bucket.glb",
+			"res://assets/buildings/boss/mastermind_heap.glb", "res://assets/buildings/boss/mastermind_heap.glb", "res://assets/buildings/boss/mastermind_heap.glb",
+		],
+		"music": "res://assets/buildings/boss/mastermind.ogg", "music_late": "res://assets/buildings/boss/mastermind_storm.ogg",
+		"locked": "The door is locked. A sign says: \"I knew that you would try the door.\"",
+		"lost": "The Mastermind is still down in his root cellar. You can try again.",
+	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
 ## from the middle of the room, and the headings are where a Cog looks.
@@ -195,6 +220,10 @@ const _APART := 70.0
 const CHAIR := Vector3(-27.2, 0.45, -23.8)
 const CHAIR_STANDS := Vector3(-19.4, 0.45, -16.2)
 const CHAIR_FACES := 229.0
+## The Mastermind's scarecrow, and where he stands behind it.
+const CROW := Vector3(10.0, 0.0, -25.0)
+const CROW_STANDS := Vector3(10.9, 0.0, -28.2)
+const CROW_FACES := 164.0
 const _SPOTS := 8
 
 

@@ -22803,6 +22803,240 @@
   }
  },
  "npcs": {
+  "7104": {
+   "name": "Happy Lee Everafter",
+   "where": "Apple-y Ever After\nBarnyard Boulevard",
+   "zone": 7604,
+   "live": true
+  },
+  "7105": {
+   "name": "Jamie Session",
+   "where": "Jam Session\nBarnyard Boulevard",
+   "zone": 7605,
+   "live": true
+  },
+  "7107": {
+   "name": "Wheeler Goode",
+   "where": "Wheel Good Tractors\nBarnyard Boulevard",
+   "zone": 7607,
+   "live": true
+  },
+  "7109": {
+   "name": "Shelly Yolks",
+   "where": "The Yolk's on You\nBarnyard Boulevard",
+   "zone": 7609,
+   "live": true
+  },
+  "7111": {
+   "name": "Rosemary Thyme",
+   "where": "Thyme to Grow\nBarnyard Boulevard",
+   "zone": 7611,
+   "live": true
+  },
+  "7115": {
+   "name": "Haywood Parcel",
+   "where": "Hay, You've Got Mail\nBarnyard Boulevard",
+   "zone": 7615,
+   "live": true
+  },
+  "7117": {
+   "name": "Cora Values",
+   "where": "Core Values\nBarnyard Boulevard",
+   "zone": 7617,
+   "live": true
+  },
+  "7124": {
+   "name": "Lady Crumbleton",
+   "where": "The Pie Society\nBarnyard Boulevard",
+   "zone": 7624,
+   "live": true
+  },
+  "7125": {
+   "name": "Loafer Lou",
+   "where": "Loafing Around\nBarnyard Boulevard",
+   "zone": 7625,
+   "live": true
+  },
+  "7135": {
+   "name": "Kirk Gherkin",
+   "where": "In a Real Pickle\nBarnyard Boulevard",
+   "zone": 7635,
+   "live": true
+  },
+  "7201": {
+   "name": "Buttercup Fillmore",
+   "where": "Fill 'Er Up, Buttercup\nHaywire Highway",
+   "zone": 7701,
+   "live": true
+  },
+  "7202": {
+   "name": "Dozy Dale",
+   "where": "Hit the Hay Inn\nHaywire Highway",
+   "zone": 7702,
+   "live": true
+  },
+  "7203": {
+   "name": "Flo Flapjack",
+   "where": "Grits and Giggles\nHaywire Highway",
+   "zone": 7703,
+   "live": true
+  },
+  "7206": {
+   "name": "Patch Strawman",
+   "where": "Outstanding in Our Field\nHaywire Highway",
+   "zone": 7706,
+   "live": true
+  },
+  "7207": {
+   "name": "Colonel Kernel",
+   "where": "Pop Goes the Kernel\nHaywire Highway",
+   "zone": 7707,
+   "live": true
+  },
+  "7208": {
+   "name": "Miles Astray",
+   "where": "Lost and Confounded\nHaywire Highway",
+   "zone": 7708,
+   "live": true
+  },
+  "7210": {
+   "name": "Dolton Bolt",
+   "where": "Nuts and Dolts\nHaywire Highway",
+   "zone": 7710,
+   "live": true
+  },
+  "7212": {
+   "name": "Watson Watts",
+   "where": "Totally Wired\nHaywire Highway",
+   "zone": 7712,
+   "live": true
+  },
+  "7215": {
+   "name": "Belgian Bill",
+   "where": "Waffle Lot of Fun\nHaywire Highway",
+   "zone": 7715,
+   "live": true
+  },
+  "7217": {
+   "name": "Crowley Scarewell",
+   "where": "The Last Straw\nHaywire Highway",
+   "zone": 7717,
+   "live": true
+  },
+  "7219": {
+   "name": "Rachel Ratchet",
+   "where": "Fix and Giggles\nHaywire Highway",
+   "zone": 7719,
+   "live": true
+  },
+  "7220": {
+   "name": "Betty Butters",
+   "where": "Butter Late Than Never\nHaywire Highway",
+   "zone": 7720,
+   "live": true
+  },
+  "7221": {
+   "name": "Rhoda Detour",
+   "where": "Detour de Force\nHaywire Highway",
+   "zone": 7721,
+   "live": true
+  },
+  "7223": {
+   "name": "Connie Nection",
+   "where": "Crossed Wires\nHaywire Highway",
+   "zone": 7723,
+   "live": true
+  },
+  "7225": {
+   "name": "Lulu Moobell",
+   "where": "Moo-ving On Up\nHaywire Highway",
+   "zone": 7725,
+   "live": true
+  },
+  "7226": {
+   "name": "Dawn Tickington",
+   "where": "Cock-a-Doodle Due\nHaywire Highway",
+   "zone": 7726,
+   "live": true
+  },
+  "7238": {
+   "name": "Tic Tockley",
+   "where": "Second-Hand Clocks\nHaywire Highway",
+   "zone": 7738,
+   "live": true
+  },
+  "7242": {
+   "name": "Chamomile Brewer",
+   "where": "Tea'd Off\nHaywire Highway",
+   "zone": 7742,
+   "live": true
+  },
+  "7243": {
+   "name": "Nap Haystead",
+   "where": "Rise and Shine Straw\nHaywire Highway",
+   "zone": 7743,
+   "live": true
+  },
+  "7244": {
+   "name": "Sparky Plugg",
+   "where": "Short Circuit City\nHaywire Highway",
+   "zone": 7744,
+   "live": true
+  },
+  "7303": {
+   "name": "Henrietta Layer",
+   "where": "Eggs Marks the Spot\nPitchfork Place",
+   "zone": 7803,
+   "live": true
+  },
+  "7306": {
+   "name": "Mel Onball",
+   "where": "One in a Melon\nPitchfork Place",
+   "zone": 7806,
+   "live": true
+  },
+  "7307": {
+   "name": "Cooper Staves",
+   "where": "Barrel of Chuckles\nPitchfork Place",
+   "zone": 7807,
+   "live": true
+  },
+  "7311": {
+   "name": "Wormsley Applegate",
+   "where": "Worm Welcome\nPitchfork Place",
+   "zone": 7811,
+   "live": true
+  },
+  "7313": {
+   "name": "Marma Lade",
+   "where": "Jam Packed\nPitchfork Place",
+   "zone": 7813,
+   "live": true
+  },
+  "7317": {
+   "name": "Eggbert Scramble",
+   "where": "Coop de Ville\nPitchfork Place",
+   "zone": 7817,
+   "live": true
+  },
+  "7319": {
+   "name": "Piggy Sue",
+   "where": "Ham It Up\nPitchfork Place",
+   "zone": 7819,
+   "live": true
+  },
+  "7325": {
+   "name": "Granny Smithers",
+   "where": "Core Curriculum\nPitchfork Place",
+   "zone": 7825,
+   "live": true
+  },
+  "7334": {
+   "name": "Artie Choke",
+   "where": "Turnip the Volume\nPitchfork Place",
+   "zone": 7834,
+   "live": true
+  },
   "1106": {
    "name": "Mrs. Starch",
    "where": "Wet Suit Dry Cleaners\nBarnacle Boulevard",

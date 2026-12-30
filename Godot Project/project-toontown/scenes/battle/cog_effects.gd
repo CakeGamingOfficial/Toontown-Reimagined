@@ -11,6 +11,7 @@ const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -85,6 +86,15 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 	if bool(suit.get("cutting", false)):
 		var until := maxi(int(suit.get("count", 1)), 1)
 		found.append(_effect("timber", "Budget Cuts", "Every third round a tree falls on every Toon. Hit him hard enough in that round and he drops the saw and misses his turn. He can't cut while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _MANAGE.SAW, until, null))
+	if _THINK.is_mastermind(suit):
+		var knew := _THINK.called(suit, ToonNet.peer_id())
+		if knew >= 0:
+			found.append(_effect("called", "Called It", "He knew that you would use %s, so it does half damage to him. Your other attacks do a quarter more.\nThis round only." % _THINK.TRACK_WORDS[knew], _THINK.PINK, 1, BattleMenu.icon_for(knew, 4)))
+		if bool(suit.get("storm", false)):
+			var until := maxi(int(suit.get("count", 1)), 1)
+			found.append(_effect("brainstorm", "Brainstorm", "Every second round he calls every Toon. Lightning hits everyone who does what he thought, or nothing. If nobody does, he blows a fuse and misses his turn.\n%s" % ("This round!" if until == 1 else "Next round."), _THINK.STORM, until, null))
+	if _THINK.in_tube(suit):
+		found.append(_effect("harvest", "Growing", "It can't attack until it is ripe. Any gag that hits it pops the tube and the Cog. You can't trap it or lure it.\nRipe in %s." % _count(int(suit["in_tube"]), "turn"), _THINK.GLASS, int(suit["in_tube"]), null))
 	if _CROWD.judging(suit):
 		found.append(_effect("score", "Tough Crowd", "Nothing hurts him while he judges your show. Every point of damage he shrugs off is still worth half a point.\nLasts until the finale.", _CROWD.GOLD, 0, null))
 	elif bool(suit.get("verdict", false)):

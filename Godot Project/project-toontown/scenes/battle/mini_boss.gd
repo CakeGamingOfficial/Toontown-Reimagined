@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The special move of each facility's boss. The server runs the rules on the
 ## fight's own Cog rows, so everyone sees the same numbers. The Mint Supervisor, the
-## Factory Foreman, the Office Clerk, the Club President, The Mastermind and the Lab Wardens have one.
+## Factory Foreman, the Office Clerk, the Club President and the Lab Wardens have one.
 ##
 ## Savings: he puts up a shield of coins, and hits use up the coins before his
 ## health. After two rounds he spends what is left to heal every Cog in his row, one
@@ -23,12 +23,12 @@ extends RefCounted
 ## only paid for once. A Cog that was fired stays gone. If he was lured or frozen that
 ## round he can't swing, and he keeps the ball for the next one.
 ##
-## Upgrade: The Mastermind or a Lab Warden picks a regular Cog and draws up plans for it. If it is still
+## Upgrade: a Lab Warden picks a regular Cog and draws up plans for it. If it is still
 ## standing at the end of the next round, it becomes a v2.0 with the health it has left.
 ## Beating, luring or freezing that Cog stops the upgrade, and then he takes a round off.
 ## While he is lured or frozen himself, the upgrade does not move on.
 
-## The Groundbreaker's two moves are in groundwork.gd.
+## The Groundbreaker's two moves are in groundwork.gd, and the Mastermind's three in think_tank.gd.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -37,6 +37,7 @@ const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -378,6 +379,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_NIGHT.end_round(fight, beats)
 	_SNAP.end_round(fight, beats)
 	_MANAGE.end_round(fight, beats)
+	_THINK.end_round(fight, beats, bags)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -426,6 +428,8 @@ static func notice(fight: Dictionary) -> String:
 		return _SNAP.notice(fight)
 	if not _MANAGE.manager(fight).is_empty():
 		return _MANAGE.notice(fight)
+	if not _THINK.mastermind(fight).is_empty():
+		return _THINK.notice(fight, ToonNet.peer_id())
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -482,6 +486,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 		return _SNAP.notice_look(fight)
 	if not _MANAGE.manager(fight).is_empty():
 		return _MANAGE.notice_look(fight)
+	if not _THINK.mastermind(fight).is_empty():
+		return _THINK.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -534,6 +540,14 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": "timber"}
 		"trial_cut":
 			return {"kind": "trial_cut"}
+		"called":
+			return {"kind": "called"}
+		"harvest", "ripe":
+			return {"kind": "harvest"}
+		"plug_in", "mind_read", "lightning":
+			return {"kind": "brainstorm"}
+		"short_out":
+			return {"kind": "short_out"}
 		"gag":
 			if bool(beat.get("cracked", false)):
 				return {"kind": "cracked"}
@@ -565,7 +579,7 @@ static func order_line(fight: Dictionary) -> String:
 	return ""
 
 
-## What The Mastermind says when he starts on a Cog.
+## What a Lab Warden says when he starts on a Cog.
 static func plans_line(fight: Dictionary) -> String:
 	if String(fight.get("plans", "")) != "drawn":
 		return ""

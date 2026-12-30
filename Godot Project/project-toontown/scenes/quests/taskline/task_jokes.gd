@@ -100,6 +100,19 @@ const _LOCAL: Dictionary = {
 		["He takes a very deep breath first.", "That is when I go and stand somewhere else.", "I have lost two hats."],
 		["There is a tree growing in somebody's office.", "It came with the bark blueprint.", "I was told that it is not a tree. It is a filing system."],
 	],
+	7000: [
+		["Do not scratch.", "It is the straw. It gets into everything.", "He says that we have to look natural."],
+		["Who is in charge of the scarecrow?", "Nobody is in charge of the scarecrow.", "The scarecrow is in charge of us."],
+		["He knew that you were going to ask that.", "Ask what?", "He wrote down the answer on Tuesday."],
+		["Three hundred punchlines came through last night.", "One of them made the lights flicker.", "I think that it was the one about the cow."],
+		["All of the wires go to the machine.", "What does it do with the jokes?", "It learns them. It has not laughed yet."],
+		["I planted a lightbulb.", "Did it come up?", "No. But the potatoes can see me now."],
+	],
+	14000: [
+		["Things keep coming over the wall.", "This one had a handle, and then it had a bang.", "The note said \"Sorry\". It had a heart on it."],
+		["The machine knows every joke but one.", "Which one?", "If we knew that, it would know it too."],
+		["The Director is never late.", "Has he ever smiled?", "There was a test once. It was inconclusive."],
+	],
 	19000: [
 		["Do not talk near the acorns.", "Why not? We are the ones who are listening.", "Then who is listening to us?"],
 		["The Branch Manager wants it done by noon.", "What does he want done?", "He said that somebody else would know."],

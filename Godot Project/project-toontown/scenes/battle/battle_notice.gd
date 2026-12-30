@@ -36,6 +36,10 @@ const _TITLES := {
 	"timber": ["Timber!", Color(0.62, 0.32, 0.12)],
 	"no_help": ["No More Help!", Color(0.3, 0.68, 0.34)],
 	"trial_cut": ["Dropped It!", Color(0.3, 0.68, 0.34)],
+	"called": ["Called It!", Color(0.86, 0.3, 0.5)],
+	"harvest": ["Harvest Time!", Color(0.05, 0.6, 0.56)],
+	"brainstorm": ["Brainstorm!", Color(0.42, 0.34, 0.86)],
+	"short_out": ["Short Circuit!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 

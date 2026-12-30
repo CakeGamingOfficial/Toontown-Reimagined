@@ -2,7 +2,7 @@ extends "res://scenes/cog_hq/protobot_rooms.gd"
 
 ## The rooms of the Test Chamber, zone 14400, where the Protobots are tested, and so
 ## is everybody who walks in. Scanner beams, a maze with cheese rolling through
-## it, a memory game and floating platforms, with the Mastermind at the end.
+## it, a memory game and floating platforms, with a Lab Warden at the end.
 
 const _PLAN := "res://assets/cog_hq/protobot/proto_chamber.json"
 const _CLICK_SFX := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
@@ -414,7 +414,7 @@ func _put_up_walkways() -> void:
 			bridge.add_child(slab)
 
 
-# The Mastermind
+# The Lab Warden
 
 
 ## The glass goes up when the Cog inside is called to the fight.

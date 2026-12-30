@@ -17,20 +17,20 @@ const _BOSS_LEVELS: Array[int] = [13, 14, 15, 12]
 const _SPOTS: Array[Vector2] = [Vector2(-2.5, 2), Vector2(2.5, 2), Vector2(-7.5, 0), Vector2(7.5, 0)]
 const _TRIO: Array[Vector2] = [Vector2(0, 2), Vector2(-5, 0), Vector2(5, 0)]
 const _BESIDE: Array[Vector2] = [Vector2(-7, -3), Vector2(7, -3), Vector2(11, -7)]
-## The second set of helpers waits in the glass tubes behind the Mastermind, one for
+## The second set of helpers waits in the glass tubes behind the Lab Warden, one for
 ## each toon. They come out when one Cog or none is left standing.
 const _TUBES: Array = [[12, -18.0, 698.0], [12, 18.0, 698.0], [12, 0.0, 702.0]]
 const _TUBE_PLACE := 2
 ## How far above its own levels a Protobot may be. These buildings push them.
 const _PUSHED := 8
-## Only met at the end of the Test Chamber, so it is not in the Cog list: nothing
+## Only met in his barn on Pitchfork Place, so it is not in the Cog list: nothing
 ## that picks from the list can put it on a street or in an invasion.
-const _MASTERMIND := {"code": "mt", "name": "The Mastermind", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
+const MASTERMIND := {"code": "mt", "name": "The Mastermind", "dept": "p", "body": "a", "height": 8.95, "head_tall": 2.4, "type": 8}
 ## Which Cog the boss of each place is, the title they go by, and how much too big they are.
 const _BOSSES: Array[Dictionary] = [
 	{"code": "rd", "name": "Lab Warden", "size": 2.0},
 	{"code": "te", "name": "Lab Warden", "size": 2.3},
-	{"code": "mt", "name": "The Mastermind", "size": 1.75},
+	{"code": "cl", "name": "Lab Warden", "size": 1.75},
 	{"code": "tk", "name": "Lab Warden", "size": 1.8},
 ]
 
@@ -52,7 +52,7 @@ static func roll(toons: int, which: int, number: int) -> Array:
 		var kinds: Array = (_HELPERS[hall] as Array).slice(0, size - 1) if last else (_MIX[hall] as Array).slice(0, size)
 		var used: PackedStringArray = []
 		if last:
-			var boss: Dictionary = _MASTERMIND if String(leader["code"]) == String(_MASTERMIND["code"]) else protobots.filter(func(row: Dictionary) -> bool: return String(row["code"]) == String(leader["code"]))[0]
+			var boss: Dictionary = protobots.filter(func(row: Dictionary) -> bool: return String(row["code"]) == String(leader["code"]))[0]
 			var suit := _suit(boss, _SCALE.level(_BOSS_LEVELS[hall], toons), Vector2(0.0, middle), cell, leader)
 			StreetSuits.dress_v3(suit)
 			suit["outfit"] = preload("res://scenes/cogs/cog_outfits.gd").WARDEN

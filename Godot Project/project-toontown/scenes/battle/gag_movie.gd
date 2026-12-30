@@ -43,6 +43,7 @@ const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -193,7 +194,7 @@ const _SHOTS: Dictionary = {
 	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
 	# Far enough back for the Club President, his ball and the Cog it lands on.
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
-	# The Mastermind is twice as tall as the Cogs he upgrades.
+	# A Lab Warden is twice as tall as the Cogs he upgrades.
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
 	# Past the Cogs to the row of Toons, for the wrecking ball.
 	"ball_toons": {"rel": false, "x": 5.5, "y": 6.5, "z": 7.0, "look": 3.4, "along": -6.0},
@@ -203,6 +204,10 @@ const _SHOTS: Dictionary = {
 	"snowed": {"rel": false, "x": 12.0, "y": 0.5, "z": 7.0, "look": 3.2, "along": -6.5},
 	# From high behind the Toons, with the whole tree in the picture.
 	"felled": {"rel": false, "x": -3.0, "y": -21.0, "z": 9.0, "look": 5.5, "along": 2.0},
+	# All of the Mastermind, from behind the Toons.
+	"thinker": {"rel": false, "x": -4.0, "y": -15.5, "z": 6.0, "look": 7.4, "along": 5.0},
+	# The Toons from in front of the Cogs, with room over them for what he thinks they will do.
+	"thoughts": {"rel": false, "x": 6.5, "y": 0.6, "z": 5.0, "look": 5.4, "along": -6.5, "cut": true},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -328,6 +333,21 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _MANAGE.TIMBER_SECONDS + (5.6 if died else 0.0)
 	if kind == "trial_cut":
 		return _MANAGE.DROP_SECONDS
+	match kind:
+		"called":
+			return _THINK.CALL_SECONDS
+		"harvest":
+			return _THINK.HARVEST_SECONDS
+		"ripe":
+			return _THINK.RIPE_SECONDS
+		"plug_in":
+			return _THINK.PLUG_SECONDS
+		"mind_read":
+			return _THINK.ALL_SECONDS
+		"lightning":
+			return _THINK.STORM_SECONDS + (5.6 if died else 0.0)
+		"short_out":
+			return _THINK.FUSE_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1302,6 +1322,10 @@ func aim_camera(camera: Camera3D, basis: Dictionary, delta: float) -> void:
 		look = anchor + Vector3.UP * (height * 0.66)
 	if pos.distance_squared_to(look) < 0.36:
 		pos = look - forward * 6.0 + Vector3.UP * 2.0
+	if bool(shot.get("cut", false)):
+		# On the way there it would go right through the Cogs.
+		_CAMERA.cut(camera, pos, look, 80.0)
+		return
 	_CAMERA.glide(camera, pos, look, 80.0, delta)
 
 
@@ -1765,6 +1789,20 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _timber(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "trial_cut":
 		await _trial_cut(lead, _first_cog(marks), still, contact)
+	elif kind == "called":
+		await _call_it(lead, _first_cog(marks), still, contact)
+	elif kind == "harvest":
+		await _harvest(lead, _first_cog(marks), still, contact)
+	elif kind == "ripe":
+		await _ripen(lead, _first_cog(marks), still, contact)
+	elif kind == "plug_in":
+		await _plug_in(lead, _first_cog(marks), still, contact)
+	elif kind == "mind_read":
+		await _read_minds(lead, _first_cog(marks), still, contact)
+	elif kind == "lightning":
+		await _lightning(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "short_out":
+		await _short_out(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -2826,6 +2864,170 @@ func _trial_cut(lead: Dictionary, cog: Node3D, still: Callable, contact: Callabl
 		deck.set("busy", false)
 
 
+func _tank() -> Node:
+	return get_tree().get_first_node_in_group("tank_show")
+
+
+## The Mastermind taps his forehead, points at a Toon, and what they were going to do comes up over
+## them for everybody to see.
+func _call_it(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 3.6)
+	var gate := {}
+	await _run(_THINK.CALL_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "finger-wag", elapsed)
+		_once("call-think", elapsed, 0.3, "res://assets/audio/sfx/sparkly.ogg")
+		_once("call-pop", elapsed, _THINK.CALLED_AT, "res://assets/audio/sfx/GUI_balloon_popup.ogg")
+		if elapsed >= _THINK.CALLED_AT and _latch(gate, "called"):
+			contact.call()
+	)
+
+
+## He throws his arms up, and the floor starts to shake. The tubes themselves come up after the round.
+func _harvest(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 4.2)
+	var tank := _tank()
+	var gate := {}
+	await _run(_THINK.HARVEST_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "magic1", elapsed)
+		_once("harvest-pull", elapsed, _THINK.PULLED_AT - 0.2, "res://assets/audio/battle/AA_drop_boat_miss.ogg")
+		if elapsed >= _THINK.PULLED_AT and _latch(gate, "pulled"):
+			_sfx("res://assets/buildings/boss/mastermind_machine.ogg")
+			contact.call()
+		if elapsed >= _THINK.PULLED_AT and tank != null:
+			tank.call("shake", cog.global_position if _live(cog) else Vector3.ZERO)
+	)
+
+
+## The glass opens in a cloud of steam, and out they step.
+func _ripen(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var grown: Array[Node3D] = []
+	for id: Variant in lead.get("ripe", []):
+		var one := _cog_by_id(int(id))
+		if one != null:
+			grown.append(one)
+	_shout(cog, String(lead.get("said", "")), 3.0)
+	var gate := {}
+	await _run(_THINK.RIPE_SECONDS, still, func(elapsed: float) -> void:
+		_once("ripe-ding", elapsed, _THINK.RIPE_AT - 0.35, "res://assets/audio/sfx/MG_pairing_all_matched.ogg")
+		if elapsed >= _THINK.RIPE_AT and _latch(gate, "ripe"):
+			contact.call()
+		for one: Node3D in grown:
+			_react_one(one, "landing" if elapsed >= _THINK.RIPE_AT else "", maxf(elapsed - _THINK.RIPE_AT, 0.0))
+	)
+	for one: Node3D in grown:
+		_react_one(one, "", 0.0)
+
+
+## The big plug comes flying out of the wall and goes in between his shoulders.
+func _plug_in(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var tank := _tank()
+	if not _live(cog) or tank == null:
+		contact.call()
+		return
+	tank.call("set_boss", cog)
+	_shout(cog, String(lead.get("said", "")), 3.0)
+	var gate := {}
+	await _run(_THINK.PLUG_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(tank):
+			return
+		var goes := _THINK.PLUGGED_AT - 1.1
+		_react_one(cog, "magic1" if elapsed < _THINK.PLUGGED_AT else "flail", elapsed if elapsed < _THINK.PLUGGED_AT else elapsed - _THINK.PLUGGED_AT)
+		_once("plug-fly", elapsed, goes, "res://assets/audio/battle/incoming_whistleALT.ogg")
+		tank.call("plug_in", clampf((elapsed - goes) / 1.1, 0.001, 1.0) if elapsed >= goes else 0.0)
+		if elapsed >= _THINK.PLUGGED_AT and _latch(gate, "plugged"):
+			_sfx("res://assets/buildings/boss/mastermind_zap.ogg")
+			tank.call("sparks", _mouth(cog))
+			contact.call()
+		if elapsed >= _THINK.PLUGGED_AT and elapsed < _THINK.PLUGGED_AT + 1.4:
+			tank.call("flash")
+		if elapsed >= _THINK.PLUGGED_AT + 1.5 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("then", "")), 2.0)
+	)
+	_react_one(cog, "", 0.0)
+
+
+## The lights go down, and a storm cloud and a thought come up over every single Toon.
+func _read_minds(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	_shout(cog, String(lead.get("said", "")), 4.2)
+	var gate := {}
+	await _run(_THINK.ALL_SECONDS, still, func(elapsed: float) -> void:
+		_react_one(cog, "magic1", elapsed)
+		_once("minds-storm", elapsed, _THINK.CLOUDS_AT - 0.6, "SA_brainstorm.ogg")
+		if elapsed >= _THINK.CLOUDS_AT and _latch(gate, "clouds"):
+			_sfx("res://assets/buildings/boss/mastermind_thunder.ogg")
+			contact.call()
+	)
+
+
+## Down it comes, on everyone who did what he thought.
+func _lightning(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var tank := _tank()
+	var hit: Array[ToonActor] = []
+	var near: Array[ToonActor] = []
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon == null:
+			continue
+		near.append(toon)
+		if bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	if tank == null or near.is_empty():
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.6)
+	var gate := {}
+	await _run(_THINK.STORM_SECONDS, still, func(elapsed: float) -> void:
+		if not is_instance_valid(tank):
+			return
+		_react_one(cog, "finger-wag" if elapsed < 3.0 else "", elapsed if elapsed < 3.0 else 0.0)
+		_once("storm-roll", elapsed, 0.4, "res://assets/buildings/boss/mastermind_thunder.ogg")
+		if elapsed < _THINK.STRUCK_AT:
+			return
+		if _latch(gate, "struck"):
+			for toon: ToonActor in near:
+				if is_instance_valid(toon):
+					# When it misses, it comes down right behind them.
+					tank.call("strike", toon, Vector3.ZERO if bool(lead.get("hit", false)) else _forward(cog) * 5.0)
+			_sfx("res://assets/buildings/boss/mastermind_zap.ogg")
+			_sfx("res://assets/buildings/boss/mastermind_thunder.ogg")
+			contact.call()
+		for toon: ToonActor in hit:
+			if is_instance_valid(toon):
+				toon.pose_action("cringe", elapsed - _THINK.STRUCK_AT)
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+
+
+## Nobody did what he thought. His brain gets far too hot, and out goes the fuse.
+func _short_out(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var tank := _tank()
+	if not _live(cog) or tank == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("then", "")), 2.4)
+	var gate := {}
+	await _run(_THINK.FUSE_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(tank):
+			return
+		if elapsed < _THINK.BLOWS_AT:
+			_react_one(cog, "flail", elapsed)
+			_once("fuse-hum", elapsed, 0.8, "res://assets/buildings/boss/mastermind_machine.ogg")
+			return
+		if _latch(gate, "blows"):
+			_sfx("res://assets/buildings/boss/mastermind_zap.ogg")
+			_sfx("AA_drop_bigweight.ogg")
+			tank.call("sparks", _mouth(cog))
+			tank.call("smoke", _mouth(cog) + Vector3.UP * 2.0)
+			tank.call("flash")
+			contact.call()
+		_react_one(cog, "slip-backward", elapsed - _THINK.BLOWS_AT)
+		if elapsed >= _THINK.BLOWS_AT + 1.4 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("said", "")), 2.0)
+	)
+
+
 ## Where the camera is while he writes a review. It leaves room over his wig for what he says.
 func _review_shot() -> Array:
 	var ahead := _forward(_aim_cog)
@@ -2847,7 +3049,7 @@ func _score_shot() -> Array:
 	return [board.to_global(Vector3(3.0, 15.0, -11.0)), board.to_global(Vector3(0.0, 21.6, -34.0)), 46.0]
 
 
-## The Mastermind finishes his upgrade. The battle changes the Cog when this makes contact.
+## A Lab Warden finishes his upgrade. The battle changes the Cog when this makes contact.
 func _upgraded(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
 	var gate := {}
 	if _live(cog):
@@ -6622,6 +6824,20 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		var shot := "cog_row" if kind == "memo" else ("tee" if kind == "cuts" else "felled")
 		_assign_shot(true, shot, "battle")
 		_assign_shot(false, shot, "battle")
+		return
+	if kind in _THINK.KINDS:
+		match kind:
+			"called", "mind_read":
+				_assign_shot(true, "thinker", "battle")
+				_assign_shot(false, "thoughts", "battle")
+				_aim_open = (_THINK.CALLED_AT if kind == "called" else _THINK.CLOUDS_AT) - 0.4
+			"lightning":
+				_assign_shot(true, "thinker", "battle")
+				_assign_shot(false, "thoughts", "battle")
+				_aim_open = _THINK.STRUCK_AT - 1.0
+			_:
+				_assign_shot(true, "thinker", "battle")
+				_assign_shot(false, "thinker", "battle")
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")

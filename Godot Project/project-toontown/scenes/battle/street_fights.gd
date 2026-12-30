@@ -17,6 +17,7 @@ const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -298,7 +299,7 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		# ToontownBattleGlobals.getBossBattleCreditMultiplier.
 		fight["boss_round"] = boss_round
 	if slug.begins_with("boss_crd") or slug.begins_with("boss_cfo") or slug.begins_with("boss_cj"):
-		# The C.R.D.'s Cogs walk out of the glass tubes, as the Mastermind's do.
+		# The C.R.D.'s Cogs walk out of the glass tubes, as the Lab Warden's do.
 		fight["wave"] = true
 	if spawn is Vector3:
 		fight["spawn"] = [spawn.x, spawn.y, spawn.z]
@@ -369,7 +370,7 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 	if not facility.is_empty():
 		fight["facility"] = facility
 	if not waiting.is_empty():
-		# The Mastermind's second set of helpers.
+		# The Test Chamber's second set of helpers.
 		fight["reserves"] = waiting
 		fight["wave"] = true
 	_next += 1
@@ -1228,6 +1229,8 @@ func _resolve(fight: Dictionary) -> void:
 		body["dark_was"] = int(body.get("dark", 0))
 		body["ice_was"] = _SNAP.state(body)
 		body["memo_was"] = bool(body.get("memo", false))
+		body["tube_was"] = int(body.get("in_tube", 0))
+		body["crop_was"] = int(body.get("crop", 0))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
@@ -1292,7 +1295,7 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		# A cog that is still lured skips its attack. Sound, throw, and squirt
 		# already cleared the lure when they connected, so those cogs swing.
-		if bool(fighter.get("lured", false)) or _CROWD.judging(fighter):
+		if bool(fighter.get("lured", false)) or _CROWD.judging(fighter) or _THINK.in_tube(fighter):
 			continue
 		if int(fighter.get("frozen", 0)) > 0:
 			fighter["frozen"] = int(fighter["frozen"]) - 1
@@ -1312,6 +1315,9 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if _MANAGE.fells(fighter):
 			_fell_tree(fight, fighter, beats)
+			continue
+		if _THINK.storms(fighter):
+			_brainstorm(fight, fighter, beats)
 			continue
 		if _CROWD.rules(fighter):
 			_final_verdict(fight, fighter, beats)
@@ -1587,7 +1593,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 			beats.append(_beat("%s called %s, who set a %s on the %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, true, 0))
 			continue
 		if gag_track == 2:
-			_lure(fight, toon, suit, gag, hit, acc, beats, gag_track, gag_level)
+			if not _THINK.in_tube(suit):
+				_lure(fight, toon, suit, gag, hit, acc, beats, gag_track, gag_level)
 			continue
 		if not hit:
 			beats.append(_beat("%s called %s, but the %s missed the %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, false, 0))
@@ -1602,6 +1609,11 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		npc_hp = _SNAP.cut(struck, npc_hp)
 		var passed := _MANAGE.strike(fight, suit, gag_track)
 		npc_hp = _MANAGE.cut(passed, npc_hp)
+		var knew := _THINK.strike(suit, gag_track, int(toon.get("id", 0)))
+		npc_hp = _THINK.cut(knew, npc_hp)
+		var popped := _THINK.in_tube(suit)
+		if popped:
+			npc_hp = maxi(npc_hp, int(suit.get("hp", 0)))
 		_hurt_cog(suit, npc_hp, gag_track)
 		var soaked_through := _GROUND.wash(suit, gag_track)
 		if gag_track == 3 or gag_track == ToonLoadout.THROW or gag_track == ToonLoadout.SQUIRT:
@@ -1614,6 +1626,9 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		_note_ground(beat, soaked_through, dug_in)
 		_SNAP.mark(beat, suit, struck)
 		_MANAGE.mark(fight, beat, suit, passed)
+		_THINK.mark(beat, knew)
+		if popped:
+			beat["popped"] = true
 		npc_hp = full_hp
 		if revived:
 			beat["cog_hp"] = 0
@@ -1660,7 +1675,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		# BattleCalculatorAI keeps a same-track gag when an earlier one already
 		# defeated the cog. The next track finds no target and does not swing.
 		# Nobody can trap or lure the Critic while he sits at his desk.
-		if track in [1, 2] and _CROWD.judging(body):
+		if track in [1, 2] and (_CROWD.judging(body) or _THINK.in_tube(body)):
 			continue
 		if int(body.get("hp", 0)) > 0 or int(body.get("killed_track", -2)) == track:
 			living.append(body)
@@ -1720,6 +1735,13 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var passed := _MANAGE.strike(fight, suit, track)
 		dealt = _MANAGE.cut(passed, dealt)
 		counted = _MANAGE.cut(passed, counted)
+		var knew := _THINK.strike(suit, track, toon_id)
+		dealt = _THINK.cut(knew, dealt)
+		counted = _THINK.cut(knew, counted)
+		# The Cog in a tube goes with the glass.
+		var popped := _THINK.in_tube(suit)
+		if popped:
+			dealt = maxi(dealt, int(suit.get("hp", 0)))
 		var before_hp := int(suit.get("hp", 0))
 		_hurt_cog(suit, dealt, track)
 		var washed := _GROUND.wash(suit, track)
@@ -1737,6 +1759,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		_note_ground(beat, washed, dug_in)
 		_SNAP.mark(beat, suit, struck)
 		_MANAGE.mark(fight, beat, suit, passed)
+		_THINK.mark(beat, knew)
+		if popped:
+			beat["popped"] = true
 		_note_paid(beat, suit, toon)
 		if old_joke:
 			beat["old_joke"] = true
@@ -1832,6 +1857,8 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	damage = _SNAP.cut(struck, damage)
 	var passed := _MANAGE.strike(fight, suit, 1)
 	damage = _MANAGE.cut(passed, damage)
+	var knew := _THINK.strike(suit, 1, int(laid.get("owner", 0)))
+	damage = _THINK.cut(knew, damage)
 	var before_hp := int(suit.get("hp", 0))
 	_hurt_cog(suit, damage, 1)
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
@@ -1846,6 +1873,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	beat["attack"] = "spring"
 	_SNAP.mark(beat, suit, struck)
 	_MANAGE.mark(fight, beat, suit, passed)
+	_THINK.mark(beat, knew)
 	if revived:
 		beat["cog_hp"] = 0
 		beat["revived"] = true
@@ -2415,6 +2443,27 @@ func _fell_tree(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## Lightning hits every Toon who did what the Mastermind thought. When nobody did, he blows a fuse.
+func _brainstorm(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var victims := _THINK.predictable(fight, suit)
+	if victims.is_empty():
+		if (fight["toons"] as Array).any(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0):
+			beats.append(_THINK.blow_fuse(fight, suit))
+		return
+	var damage := _THINK.lightning_damage(fight)
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	var beat := _THINK.lightning(suit)
+	_hit_everyone(fight, victims, damage, beat)
+	var names: PackedStringArray = []
+	for victim: Dictionary in victims:
+		names.append(String(victim.get("name", "a Toon")))
+	var lands := bool(beat["hit"])
+	beat["text"] = "The lightning hit %s for %d damage!" % [", ".join(names), damage] if lands else "The lightning missed!"
+	beat["banner"] = ("He knew what %s would do!" % " and ".join(names) if names.size() < 3 else "He knew what you would do!") if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -2644,6 +2693,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_NIGHT.send_home(fight)
 	_SNAP.send_home(fight)
 	_MANAGE.send_home(fight)
+	_THINK.send_home(fight)
+	fight.erase("growing")
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
 	if not show and (reserves.is_empty() or kept.size() >= MAX_COGS):
@@ -2659,7 +2710,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary):
+			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary):
 				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
@@ -2675,6 +2726,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 				comes = _SNAP.comes(fight)
 			if _MANAGE.waits(cog):
 				comes = _MANAGE.comes(fight)
+			if _THINK.waits(cog):
+				comes = _THINK.comes(fight, cog)
 		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:
@@ -2708,6 +2761,12 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		_throw_back(fight)
 	fight["joining"] = ids
 	_place(fight)
+	if not joining.is_empty() and joining.all(func(cog: Dictionary) -> bool: return cog.has("in_tube")):
+		# These come up out of the ground, each in its own place in the line.
+		fight["growing"] = true
+		for cog: Dictionary in fight.get("cogs", []):
+			if int(cog.get("id", 0)) in ids:
+				cog["from"] = cog["slot"]
 	fight["state"] = "reserves"
 	# SuitTimings.fromSky, then one second between each suit. Waiter and diner
 	# reserves fly in. A building floor opens the far elevator, holds them
@@ -2728,6 +2787,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 		# SUIT_LEAVE_ELEVATOR_TIME and take closeTime to shut.
 		hold = 3.0
 		var star := _SCENES.arriving(fight)
+		if bool(fight.get("growing", false)):
+			hold = 0.0
 		if not star.is_empty():
 			# A mini-boss has a scene of its own before it walks out.
 			hold = float(_SCENES.of(star)["entrance"])
@@ -2738,6 +2799,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			var row: Dictionary = item
 			walk = maxf(walk, _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 		span = hold + maxf(walk, 4.0)
+		if bool(fight.get("growing", false)):
+			span = _THINK.GROW_SECONDS
 	elif wave:
 		# They walk out of the tubes one second apart.
 		for item in fight.get("cogs", []):
@@ -3262,7 +3325,11 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	}
 	if cog.has("from_h"):
 		row["from_h"] = float(cog["from_h"])
-	for key: String in ["perch", "immune", "seat"]:
+	if _THINK.is_mastermind(row):
+		# He is bigger than his farmhands.
+		for key: String in ["size", "head_tall"]:
+			row[key] = float(cog.get(key, 1.0))
+	for key: String in ["perch", "immune", "seat", "in_tube", "batch"]:
 		if cog.has(key):
 			row[key] = cog[key]
 	if bool(cog.get("stunned", false)):

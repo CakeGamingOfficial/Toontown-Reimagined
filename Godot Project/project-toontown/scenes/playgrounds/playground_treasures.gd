@@ -12,6 +12,8 @@ const SCALE := 0.9
 const GRAB_REACH := 2.15
 const FLY_TIME := 1.0
 const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000}
+## A word in the name of what a hunt is for, and what lies there instead of the treats.
+const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick"}
 
 var kind := ""
 
@@ -64,7 +66,7 @@ static func heal_for_hood(hood: int) -> int:
 
 
 var _look := 0.0
-var _bottles := false
+var _hunt := ""
 
 
 func _ready() -> void:
@@ -315,27 +317,112 @@ func _advance_fly(slot: Dictionary, delta: float, player: Node3D) -> void:
 		shadow.visible = true
 
 
-## A hunt for messages in bottles puts a bottle where each starfish lies.
+## Some hunts are for a thing of their own, and one of those lies where each treat was.
 func _dress_hunt() -> void:
 	var tasks := ToonTasks.live()
-	var bottles := false
+	var hunt := ""
 	if tasks != null:
 		for job in tasks.open_parts(["treat"]):
-			bottles = bottles or String(job["part"].get("item", "")).contains("Bottle")
-	if bottles == _bottles:
+			for word: String in _HUNTS:
+				if String(job["part"].get("item", "")).contains(word):
+					hunt = String(_HUNTS[word])
+	if hunt == _hunt:
 		return
-	_bottles = bottles
+	_hunt = hunt
 	for slot in _slots:
 		var model := slot["model"] as Node3D
 		for child in model.get_children():
 			if child is Node3D:
-				(child as Node3D).visible = not bottles
-		var bottle := (slot["root"] as Node3D).get_node_or_null("bottle") as Node3D
-		if bottles and bottle == null:
-			bottle = _bottle()
-			(slot["root"] as Node3D).add_child(bottle)
-		if bottle != null:
-			bottle.visible = bottles
+				(child as Node3D).visible = hunt == ""
+		var root := slot["root"] as Node3D
+		for kind_of: String in _HUNTS.values():
+			var old := root.get_node_or_null(kind_of) as Node3D
+			if old != null:
+				old.visible = kind_of == hunt
+		if hunt != "" and root.get_node_or_null(hunt) == null:
+			root.add_child(_hunted(hunt))
+
+
+func _hunted(hunt: String) -> Node3D:
+	match hunt:
+		"carrot":
+			return _carrot()
+		"chick":
+			return _chick()
+	return _bottle()
+
+
+## A carrot halfway out of the ground, with a plug on a cord where its root should be.
+func _carrot() -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "carrot"
+	whole.position.y = 0.15
+	whole.rotation_degrees = Vector3(0.0, 0.0, 16.0)
+	var orange := Color(1.0, 0.5, 0.1)
+	_piece(whole, 0.5, 0.24, 1.7, 0.85, orange)
+	_piece(whole, 0.3, 0.5, 0.18, 1.79, orange)
+	for ring: float in [0.45, 0.95, 1.4]:
+		var wide := 0.24 + 0.26 * ring / 1.7 + 0.015
+		_piece(whole, wide, wide, 0.05, ring, Color(0.86, 0.38, 0.06))
+	for leaf in 5:
+		var around := leaf * TAU / 5.0
+		var stalk := _piece(whole, 0.02, 0.13, 1.2, 2.35, Color(0.25, 0.7, 0.2))
+		stalk.position += Vector3(cos(around) * 0.28, 0.0, sin(around) * 0.28)
+		stalk.rotation = Vector3(sin(around) * 0.45, 0.0, -cos(around) * 0.45)
+	# The cord lies on the grass beside it.
+	var gray := Color(0.2, 0.2, 0.24)
+	var cord := [Vector3(0.1, 0.1, 0.0), Vector3(0.7, 0.0, 0.35), Vector3(1.2, -0.15, 0.2), Vector3(1.6, -0.25, 0.5)]
+	for index in cord.size() - 1:
+		_stick(whole, cord[index], cord[index + 1], 0.06, gray)
+	var ahead := (Vector3(1.6, -0.25, 0.5) - Vector3(1.2, -0.15, 0.2)).normalized()
+	var end: Vector3 = cord[3]
+	_stick(whole, end, end + ahead * 0.4, 0.2, gray)
+	var across := ahead.cross(Vector3.UP).normalized() * 0.1
+	for side: float in [-1.0, 1.0]:
+		_stick(whole, end + ahead * 0.4 + across * side, end + ahead * 0.7 + across * side, 0.04, Color(0.86, 0.84, 0.7))
+	return whole
+
+
+## A small round chick, looking for the way home.
+func _chick() -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "chick"
+	whole.rotation_degrees.y = randf_range(0.0, 360.0)
+	whole.scale = Vector3.ONE * 1.25
+	var fluff := Color(1.0, 0.86, 0.22)
+	var beak := Color(1.0, 0.55, 0.1)
+	_ball(whole, 0.62, Vector3(0.0, 0.8, 0.0), Vector3(1.0, 0.9, 1.12), fluff)
+	_ball(whole, 0.46, Vector3(0.0, 1.55, 0.25), Vector3.ONE, fluff)
+	_stick(whole, Vector3(0.0, 1.95, 0.2), Vector3(0.05, 2.25, 0.05), 0.05, fluff)
+	_stick(whole, Vector3(0.0, 0.95, -0.55), Vector3(0.0, 1.3, -0.95), 0.16, fluff)
+	var bill := _piece(whole, 0.0, 0.14, 0.32, 1.5, beak)
+	bill.position.z = 0.82
+	bill.rotation_degrees.x = 90.0
+	for side: float in [-1.0, 1.0]:
+		_ball(whole, 0.3, Vector3(0.58 * side, 0.85, -0.05), Vector3(0.45, 0.85, 1.2), Color(0.96, 0.76, 0.14))
+		_ball(whole, 0.085, Vector3(0.18 * side, 1.66, 0.65), Vector3.ONE, Color(0.06, 0.05, 0.08))
+		_stick(whole, Vector3(0.22 * side, 0.3, 0.05), Vector3(0.22 * side, 0.04, 0.05), 0.05, beak)
+		_stick(whole, Vector3(0.22 * side, 0.04, 0.0), Vector3(0.22 * side, 0.04, 0.4), 0.07, beak)
+	return whole
+
+
+func _ball(whole: Node3D, wide: float, at: Vector3, stretch: Vector3, color: Color) -> void:
+	var ball := _piece(whole, wide, wide, wide, at.y, color)
+	var shape := SphereMesh.new()
+	shape.radius = wide
+	shape.height = wide * 2.0
+	shape.radial_segments = 20
+	shape.rings = 10
+	ball.mesh = shape
+	ball.position = at
+	ball.scale = stretch
+
+
+## A straight piece between two points.
+func _stick(whole: Node3D, from: Vector3, to: Vector3, wide: float, color: Color) -> void:
+	var piece := _piece(whole, wide, wide, from.distance_to(to), 0.0, color)
+	piece.position = (from + to) * 0.5
+	piece.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
 
 
 ## A green bottle with a rolled-up note in it, leaning a little.
@@ -353,7 +440,7 @@ func _bottle() -> Node3D:
 	return whole
 
 
-func _piece(whole: Node3D, top: float, bottom: float, tall: float, height: float, color: Color) -> void:
+func _piece(whole: Node3D, top: float, bottom: float, tall: float, height: float, color: Color) -> MeshInstance3D:
 	var shape := CylinderMesh.new()
 	shape.top_radius = top
 	shape.bottom_radius = bottom
@@ -369,6 +456,7 @@ func _piece(whole: Node3D, top: float, bottom: float, tall: float, height: float
 	piece.material_override = look
 	piece.position.y = height
 	whole.add_child(piece)
+	return piece
 
 
 func _place_one() -> void:
