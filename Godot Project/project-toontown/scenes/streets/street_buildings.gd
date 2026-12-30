@@ -2,7 +2,7 @@ extends Node
 
 ## DistributedBuildingMgr for one street. CogdoPopFactor is 1.5, so the
 ## classic 18 percent of takeover blocks becomes 27, and bmin and bmax grow
-## the same way. Half of that quota, truncated, is Sellbot Field Offices.
+## the same way. Half of that quota, truncated, is Field Offices.
 ## Toontown Central streets still stop at the raised bmax. Welcome Valley
 ## never has one. A street cog walks to a shop and takes it. Clients only
 ## play the drop the server started.
@@ -17,24 +17,37 @@ const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 const _SIGN := preload("res://assets/buildings/cog/suit_sign.glb")
 const _WALLS := preload("res://assets/buildings/cog/suit_walls.glb")
 const _SUIT_DOOR := preload("res://assets/buildings/cog/suit_door.glb")
-const _FIELD := preload("res://assets/buildings/field_office/office.glb")
+## Each department has its own Field Office, with its own elevator.
+const _FIELD: Dictionary = {
+	"s": "res://assets/buildings/field_office/field_office_s.glb",
+	"m": "res://assets/buildings/field_office/field_office_m.glb",
+	"l": "res://assets/buildings/field_office/field_office_l.glb",
+	"c": "res://assets/buildings/field_office/field_office_c.glb",
+	"p": "res://assets/buildings/field_office/field_office_p.glb",
+}
+const _FIELD_LIFTS: Dictionary = {
+	"s": "res://assets/buildings/field_office/field_lift_s.glb",
+	"m": "res://assets/buildings/field_office/field_lift_m.glb",
+	"l": "res://assets/buildings/field_office/field_lift_l.glb",
+	"c": "res://assets/buildings/field_office/field_lift_c.glb",
+	"p": "res://assets/buildings/field_office/field_lift_p.glb",
+}
 const _FIELD_SIGN := preload("res://assets/buildings/field_office/sign.glb")
-const _FIELD_ELEVATOR := preload("res://assets/buildings/field_office/elevator.glb")
 const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
 ## Buildings shared by several departments. These never take a street on their
 ## own; only ~spawnbuilding makes one. The key is the departments in _DEPTS order,
-## with the Protobots first. Theirs are the modular towers: one shared middle with
+## with the Protobots first. All of them are modular towers: one shared middle with
 ## a wing for each department joined to its sides. The tall one has room for four.
-## "smlc" is the tall one with the original four, since "clms" is the crowded
-## building. "pclms" has all five inside and shows four of them.
+## "smlc" and "clms" look the same, but "clms" is the crowded building, with more
+## Cogs inside. "pclms" has all five inside and shows four of them.
 const _MIXED := {
-	"cl": "res://assets/buildings/multi/lawbot-bossbot-v4.glb",
-	"cm": "res://assets/buildings/multi/cashbot-bossbot-v4.glb",
-	"cs": "res://assets/buildings/multi/sellbot-bossbot-v4.glb",
-	"lm": "res://assets/buildings/multi/cashbot-lawbot-v4.glb",
-	"ls": "res://assets/buildings/multi/sellbot-lawbot-v4.glb",
-	"ms": "res://assets/buildings/multi/sellbot-cashbot-v4.glb",
-	"clms": "res://assets/buildings/multi/high-population-four-department-v4.glb",
+	"cl": "res://assets/buildings/multi/modular-lawbot-bossbot.glb",
+	"cm": "res://assets/buildings/multi/modular-cashbot-bossbot.glb",
+	"cs": "res://assets/buildings/multi/modular-sellbot-bossbot.glb",
+	"lm": "res://assets/buildings/multi/modular-cashbot-lawbot.glb",
+	"ls": "res://assets/buildings/multi/modular-sellbot-lawbot.glb",
+	"ms": "res://assets/buildings/multi/modular-sellbot-cashbot.glb",
+	"clms": "res://assets/buildings/multi/modular-sellbot-cashbot-lawbot-bossbot.glb",
 	"pc": "res://assets/buildings/multi/modular-bossbot-protobot.glb",
 	"pl": "res://assets/buildings/multi/modular-lawbot-protobot.glb",
 	"pm": "res://assets/buildings/multi/modular-cashbot-protobot.glb",
@@ -80,11 +93,12 @@ const _EYE_LOWER: Array[Quaternion] = [
 ## Model units. Without it the Sellbot and Lawbot pupils sink into the lens
 ## when they look to the side.
 const _EYE_LIFT := 0.04
-## How far each building's wings sit behind its elevator, in street units. The
+## How far the wings sit behind the elevator, in street units. The
 ## flats beside the lot are only 1 to 3 behind it, so they cut through the wings.
-const _MIXED_WINGS := {"cl": 0.0, "cm": 5.4, "cs": 2.7, "lm": 6.8, "ls": 2.3, "ms": 5.4, "clms": 4.0}
-## The modular towers all share one front, so their wings sit the same way.
 const _MODULAR_WINGS := 2.3
+## The dark stone under a shared building, in the model's own size.
+const _BASE_DEEP := 0.4
+const _BASE_COLOR := Color(0.2, 0.22, 0.27)
 const _CORP_ICON := preload("res://assets/gui/cogs/CorpIcon.png")
 const _LEGAL_ICON := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY_ICON := preload("res://assets/gui/cogs/MoneyIcon.png")
@@ -103,27 +117,12 @@ const _FLOORS: Array[Vector2i] = [
 	Vector2i(3, 4), Vector2i(3, 5), Vector2i(4, 5), Vector2i(5, 5),
 ]
 const _NAMES := {"c": "Bossbot", "l": "Lawbot", "m": "Cashbot", "s": "Sellbot", "p": "Protobot"}
-const _MEDAL := {
-	"c": Color(0.863, 0.776, 0.769),
-	"s": Color(0.843, 0.745, 0.745),
-	"l": Color(0.749, 0.776, 0.824),
-	"m": Color(0.749, 0.769, 0.749),
-}
 const _LIGHT_OFF := Color(0.5, 0.5, 0.5)
 const _LIGHT_ON := Color(1.0, 1.0, 1.0)
 ## ElevatorUtils.getLeftClosePoint for a normal elevator. Open is the origin.
 const _DOOR_SLIDE := 3.5
-## The blank panel under each shared building's eyes, in model units: its center
-## on the wall, then the width and height the shop name can fill.
-const _MIXED_PANELS := {
-	"cl": [Vector3(0.0, 4.42, 3.285), Vector2(3.3, 0.9)],
-	"cm": [Vector3(2.28, 3.9, 3.04), Vector2(2.2, 0.44)],
-	"cs": [Vector3(0.0, 4.28, 3.21), Vector2(2.3, 0.5)],
-	"lm": [Vector3(0.5, 9.8, 6.21), Vector2(3.4, 1.25)],
-	"ls": [Vector3(-0.02, 5.4, 1.9), Vector2(3.2, 0.68)],
-	"ms": [Vector3(0.77, 4.19, 3.415), Vector2(2.2, 0.42)],
-	"clms": [Vector3(0.37, 4.95, 3.13), Vector2(2.8, 0.8)],
-}
+## Where the shop name goes on a shared building's plaque, in model units: its
+## center on the wall, then the width and height the words can fill.
 const _MODULAR_PANEL := [Vector3(0.0, 4.2, 3.86), Vector2(3.4, 0.68)]
 ## The emblem on the back wall of a shared building's elevators.
 const _MIXED_EMBLEMS := {
@@ -145,10 +144,7 @@ const _MIXED_EMBLEMS := {
 	"pclm": "res://assets/buildings/multi/emblems/cashbot-lawbot-bossbot-protobot-emblem.png",
 	"pclms": "res://assets/buildings/multi/emblems/sellbot-cashbot-lawbot-protobot-emblem.png",
 }
-## Sellbot and Lawbot has no blank panel, so the usual plaque hangs on the
-## columns: its center and size. The name goes on the lower part of it.
-const _MIXED_PLAQUES := {"ls": [Vector3(-0.02, 5.7, 1.87), Vector2(3.9, 1.9)]}
-## The modular towers hang one over their lowest row of windows.
+## The plaque hangs over the lowest row of windows: its center and size.
 const _MODULAR_PLAQUE := [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)]
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
@@ -687,11 +683,10 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	var block := int(row.get("block", 0))
 	var office := bool(row.get("cogdo", false))
 	var track := _face_track(row)
-	# A field office is tt_m_ara_cbe_fieldOfficeMoverShaker, not a department tower.
 	var mix := String(row.get("mix", ""))
-	if not _MIXED.has(mix):
+	if office or not _MIXED.has(mix):
 		mix = ""
-	var kind := "field" if office else track
+	var kind := "field_" + track if office else track
 	if mix != "":
 		kind = "mix_" + mix
 	var have: Variant = _actors.get(block)
@@ -706,14 +701,14 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 			_suit_flats(landmark, tower)
 			_actors[block] = tower
 		return tower
-	var model: PackedScene = _FIELD if office else _model(track)
+	var model := load(String(_FIELD.get(track, _FIELD["s"]))) as PackedScene if office else _model(track)
 	if model == null:
 		return null
 	var building := model.instantiate() as Node3D
 	if building == null:
 		return null
 	var holder := _holder()
-	var eyes := _take_eyes(building)
+	var eyes := _take_face(building) if office else _take_eyes(building)
 	building.name = ("FieldOffice%d" if office else "CogBuilding%d") % block
 	holder.add_child(building)
 	# setupSuitBuilding copies the sb slot, whose width is the lot (about
@@ -761,10 +756,18 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 		_CAMERA_WALL.copy(found as StaticBody3D)
 	# The toon flats hide either way. A cog tower hangs suit walls on them.
 	# A field office hangs the cogdo cards, or that side of the block is sky.
+	if office:
+		# The same gap as under a shared building. This one stands with Z up.
+		_stone_slab(building, Vector3(42.0, 17.0, 4.0), Vector3(0.0, 8.0, -1.99))
+		# And one over the elevator, whose roof is a little lower than the doorway.
+		_stone_slab(building, Vector3(19.0, 1.0, 2.4), Vector3(0.0, 1.2, 13.3))
+	var own_parts := building.get_children()
 	_suit_flats(landmark, building, office)
 	if office:
-		# setupCogdo setColorScale(0.6) on the office and the walls with it.
-		_tint(building, Color(0.6, 0.6, 0.6))
+		# setupCogdo setColorScale(0.6) on the walls. The office itself is already painted dark.
+		for piece: Node in building.get_children():
+			if not own_parts.has(piece):
+				_tint(piece, Color(0.6, 0.6, 0.6))
 		_both_sides(building)
 	_actors[block] = building
 	return building
@@ -809,7 +812,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	# Keep the 8 x 9 opening identical on every lot. Align the full threshold, including lateral offset.
 	var upright := Basis(Vector3.UP.cross(out), Vector3.UP, out)
 	var fit_basis := upright.scaled(Vector3.ONE * _MIXED_TALL)
-	var forward := _mixed_forward(landmark, lot_door.origin, out, float(_MIXED_WINGS.get(mix, _MODULAR_WINGS)))
+	var forward := _mixed_forward(landmark, lot_door.origin, out, _MODULAR_WINGS)
 	tower.global_transform = Transform3D(fit_basis, lot_door.origin + out * forward + Vector3.UP * 0.06 - fit_basis * threshold.position)
 	_mixed_slim(landmark, tower, model, threshold.position.x, mix)
 	var half_opening := 4.0 / _MIXED_TALL
@@ -845,8 +848,9 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	tower.add_child(the_marker)
 	the_marker.global_transform = Transform3D(lot_door.basis, car.global_position)
 	_quiet(model)
+	_mixed_base(tower, model, threshold.position)
 	_mixed_solid(tower, model, threshold.position, half_opening)
-	_mixed_sign(tower, String(row.get("title", "")), mix)
+	_mixed_sign(tower, String(row.get("title", "")))
 	var back := _find_exact(model, "BoardingBack") as MeshInstance3D
 	var emblem: Sprite3D = mixed_emblem(mix)
 	if back != null and back.mesh != null and emblem != null:
@@ -894,25 +898,53 @@ static func mixed_emblem(mix: String) -> Sprite3D:
 	return icon
 
 
+## The ground of a street ends at the front of the lot, and a shared building stands a little
+## behind that line. This slab fills the gap, or the sky shows under its walls.
+func _mixed_base(tower: Node3D, model: Node3D, door: Vector3) -> void:
+	var box := _mixed_box(model, _mixed_parts(model))
+	_stone_slab(tower, Vector3(box.size.x, _BASE_DEEP, door.z - box.position.z), Vector3(box.get_center().x, -0.005 - _BASE_DEEP * 0.5, (box.position.z + door.z) * 0.5))
+
+
+func _stone_slab(building: Node3D, size: Vector3, middle: Vector3) -> void:
+	var slab := BoxMesh.new()
+	slab.size = size
+	var stone := StandardMaterial3D.new()
+	stone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stone.albedo_color = _BASE_COLOR
+	slab.material = stone
+	var base := MeshInstance3D.new()
+	base.name = "StoneBase"
+	base.mesh = slab
+	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	building.add_child(base)
+	base.position = middle
+
+
 ## Puts the shop name on a shared building. The words are broken wherever the
 ## letters come out largest inside the panel.
-func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
-	var modular := not _MIXED_PANELS.has(mix)
-	if modular or _MIXED_PLAQUES.has(mix):
-		var hang: Array = _MODULAR_PLAQUE if modular else _MIXED_PLAQUES[mix]
-		var size: Vector2 = hang[1]
-		var plaque := _SIGN.instantiate() as Node3D
-		if plaque != null:
-			plaque.name = "ShopPlaque"
-			tower.add_child(plaque)
-			# suitSign is 2.096 wide and 0.646 tall, already facing the street.
-			plaque.position = hang[0]
-			plaque.scale = Vector3(size.x / 2.096, size.y / 0.646, 1.0)
-			_sign_material(plaque)
-			_quiet(plaque)
-	var panel: Array = _MODULAR_PANEL if modular else _MIXED_PANELS[mix]
+func _mixed_sign(tower: Node3D, title: String) -> void:
+	var size: Vector2 = _MODULAR_PLAQUE[1]
+	var plaque := _SIGN.instantiate() as Node3D
+	if plaque != null:
+		plaque.name = "ShopPlaque"
+		tower.add_child(plaque)
+		# suitSign is 2.096 wide and 0.646 tall, already facing the street.
+		plaque.position = _MODULAR_PLAQUE[0]
+		plaque.scale = Vector3(size.x / 2.096, size.y / 0.646, 1.0)
+		_sign_material(plaque)
+		_quiet(plaque)
+	var panel: Array = _MODULAR_PANEL
 	var room: Vector2 = panel[1]
-	var words := (title.strip_edges() + ", Inc." if title.strip_edges() != "" else "Cogs, Inc.").split(" ", false)
+	# A short name on a big panel stays about as large as on any cog building.
+	var label := _name_label(title.strip_edges() + ", Inc." if title.strip_edges() != "" else "Cogs, Inc.", room, 0.5)
+	tower.add_child(label)
+	label.position = panel[0]
+
+
+## A name for a sign. The words are broken wherever the letters come out largest inside
+## the room there is, and no line is ever taller than the tallest.
+func _name_label(title: String, room: Vector2, tallest: float) -> Label3D:
+	var words := title.split(" ", false)
 	var font := ToonGui.suit_font()
 	var font_size := 64
 	var line_height := font.get_height(font_size)
@@ -942,8 +974,7 @@ func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
 	label.text = text
 	label.font = font
 	label.font_size = font_size
-	# A short name on a big panel stays about as large as on any cog building.
-	label.pixel_size = minf(best, 0.5 / line_height)
+	label.pixel_size = minf(best, tallest / line_height)
 	label.modulate = Color(1, 1, 1)
 	label.outline_modulate = Color(0.08, 0.08, 0.1, 0.9)
 	label.outline_size = 10
@@ -952,8 +983,7 @@ func _mixed_sign(tower: Node3D, title: String, mix: String) -> void:
 	label.render_priority = 4
 	label.outline_render_priority = 3
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tower.add_child(label)
-	label.position = panel[0]
+	return label
 
 
 ## Gives a shared building with no clip of its own the four-department eye motion.
@@ -1285,6 +1315,8 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 	var xform: Transform3D = slot["xform"]
 	if tower.has_meta("elevator") and library == _mixed_wall_source:
 		xform = _clear_of_car(tower, xform)
+	elif office:
+		xform = _clear_of_office_door(tower, xform)
 	piece.global_transform = xform
 	_use_vertex_colors(piece)
 	_quiet(piece)
@@ -1336,6 +1368,38 @@ func _clear_of_car(tower: Node3D, wall: Transform3D) -> Transform3D:
 	if inner_is_start:
 		trimmed.origin = wall.origin + wall.basis.x * (1.0 - left)
 	trimmed.basis.x = wall.basis.x * left
+	return trimmed
+
+
+## The same for a Field Office, where the wall can come through at any angle. Only the
+## longer part outside the doorway and the elevator is kept.
+func _clear_of_office_door(office: Node3D, wall: Transform3D) -> Transform3D:
+	var side := office.global_basis.x.normalized()
+	# A Field Office stands with Z up, and its front looks down its own Y axis.
+	var inward := office.global_basis.y.normalized()
+	var near := wall.origin - office.global_position
+	var from := Vector2(near.dot(side), near.dot(inward))
+	var span := Vector2(wall.basis.x.dot(side), wall.basis.x.dot(inward))
+	var doorway := Rect2(-10.0, -2.0, 20.0, 14.0)
+	var enters := 0.0
+	var leaves := 1.0
+	for axis: int in 2:
+		if absf(span[axis]) < 0.01:
+			if from[axis] <= doorway.position[axis] or from[axis] >= doorway.end[axis]:
+				return wall
+			continue
+		var one := (doorway.position[axis] - from[axis]) / span[axis]
+		var other := (doorway.end[axis] - from[axis]) / span[axis]
+		enters = maxf(enters, minf(one, other))
+		leaves = minf(leaves, maxf(one, other))
+	if enters >= leaves:
+		return wall
+	var trimmed := wall
+	if enters >= 1.0 - leaves:
+		trimmed.basis.x = wall.basis.x * maxf(enters, 0.02)
+	else:
+		trimmed.origin = wall.origin + wall.basis.x * leaves
+		trimmed.basis.x = wall.basis.x * maxf(1.0 - leaves, 0.02)
 	return trimmed
 
 
@@ -1824,7 +1888,7 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	var office := bool(row.get("cogdo", false))
 	var door := _find(building, "door_origin")
 	if door != null:
-		var car: PackedScene = _FIELD_ELEVATOR if office else _ELEVATOR
+		var car := load(String(_FIELD_LIFTS.get(track, _FIELD_LIFTS["s"]))) as PackedScene if office else _ELEVATOR
 		var elevator := car.instantiate() as Node3D
 		if elevator != null:
 			door.add_child(elevator)
@@ -1856,26 +1920,26 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	origin.add_child(the_sign)
 	_drop_import_spin(the_sign)
 	_sign_material(the_sign)
-	var the_wrap := 12
-	var caption := _field_caption(String(row.get("title", "")))
-	if not office:
-		the_wrap = 17
-		caption = _caption(String(row.get("title", "")), track)
+	if office:
+		# setupCogdo: scale (20, 8, 8 * zScale), over the door.
+		the_sign.transform = Transform3D(Basis.from_scale(Vector3(20.0, 8.0, 10.5)), Vector3.ZERO)
+		var words := _name_label(_field_caption(String(row.get("title", ""))), Vector2(8.6, 1.75), 1.1)
+		origin.add_child(words)
+		words.position = Vector3(0.0, -0.3, 0.0)
+		words.basis = Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
+		return
+	var the_wrap := 17
+	var caption := _caption(String(row.get("title", "")), track)
 	var metrics := _sign_metrics(caption, the_wrap)
 	var text_height := metrics.x
 	var z_scale := metrics.y
 	# setupSuitBuilding: pos (0, 0, textHeight * 0.8 / zScale), scale (8, 8, 8 * zScale).
-	# setupCogdo: pos (0, 0, -1.2 + that), scale (20, 8, 8 * zScale).
 	# Local +Y points into the tower. A step the other way keeps the plaque off
 	# the front card. Panda draws it there with a decal; without one the wall wins.
 	var lift := text_height * 0.8 / z_scale
 	the_sign.transform = Transform3D.IDENTITY
-	if office:
-		the_sign.position = Vector3(0.0, -0.35, -1.2 + lift)
-		the_sign.scale = Vector3(20.0, 8.0, 8.0 * z_scale)
-	else:
-		the_sign.position = Vector3(0.0, -0.35, lift)
-		the_sign.scale = Vector3(8.0, 8.0, 8.0 * z_scale)
+	the_sign.position = Vector3(0.0, -0.35, lift)
+	the_sign.scale = Vector3(8.0, 8.0, 8.0 * z_scale)
 	var label := Label3D.new()
 	label.text = caption
 	label.font = ToonGui.suit_font()
@@ -1891,16 +1955,12 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 	var sample := "0".repeat(the_wrap)
 	var cell := label.font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size)
 	label.width = maxf(cell.x, float(the_wrap) * label.font_size)
-	var text_z := -0.13 if office else -0.21
-	label.position = Vector3(0.0, -0.04, text_z + text_height * 0.1 / z_scale)
+	label.position = Vector3(0.0, -0.04, -0.21 + text_height * 0.1 / z_scale)
 	_aim_title(the_sign, label, origin)
 	# The lot squeezes the plaque on X and the sign grows on Z, so a square
 	# glyph scale comes out tall and narrow. Widen the line so it fills the frame.
-	# The field office plaque is 20 wide instead of 8, and its text scale is 8/20 of that.
 	var glyph := 0.082
 	var wide := 1.45
-	if office:
-		wide *= 8.0 / 20.0
 	label.scale = Vector3(glyph * wide, glyph / z_scale, glyph)
 	the_sign.add_child(label)
 
@@ -1923,6 +1983,29 @@ func _take_eyes(building: Node3D) -> Node3D:
 		part.owner = null
 		eyes.add_child(part)
 	return eyes
+
+
+## The top half of a Field Office and its eyes, which rock and look around. They stay out of
+## the flat mesh too. The steps to them keep their names, so the animation still finds them.
+func _take_face(building: Node3D) -> Node3D:
+	var body := building.get_node_or_null("office") as Node3D
+	var upper := building.get_node_or_null("office/Upper") as Node3D
+	if body == null or upper == null:
+		return null
+	var face := Node3D.new()
+	face.name = "Eyes"
+	var step := Node3D.new()
+	step.name = "office"
+	face.add_child(step)
+	_use_vertex_colors(upper)
+	body.remove_child(upper)
+	upper.owner = null
+	step.add_child(upper)
+	for found: Node in building.find_children("*", "AnimationPlayer", false, false):
+		building.remove_child(found)
+		found.owner = null
+		face.add_child(found)
+	return face
 
 
 ## Blinks and looks around for as long as the building stands, each one at its own moment.
@@ -1954,7 +2037,7 @@ func _drop_import_spin(root: Node3D) -> void:
 
 
 ## TextNode.getHeight for a two-or-three line plaque, then (height + 2) / 3.
-## A cog building wraps at 17. A field office wraps at 12.
+## A cog building wraps at 17.
 func _sign_metrics(caption: String, the_wrap: int = 17) -> Vector2:
 	var height := 0.0
 	var limit := maxi(the_wrap, 1)
@@ -2213,8 +2296,7 @@ func _medallion(elevator: Node, track: String) -> void:
 	var icon := Sprite3D.new()
 	icon.name = "DeptIcon"
 	icon.texture = _icon(track)
-	icon.modulate = _MEDAL.get(track, Color.WHITE)
-	icon.pixel_size = 0.01
+	icon.pixel_size = 0.6 / float(icon.texture.get_width())
 	icon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	icon.position = Vector3(0.0, 6.79, 6.8)
 	icon.rotation_degrees = Vector3(90.0, 0.0, 0.0)

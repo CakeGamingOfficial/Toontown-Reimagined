@@ -1404,7 +1404,7 @@ Protobots are in every part of this playground: the first one you meet, a whole 
 
 # Minnie’s Melodyland taskline plan
 
-31 ToonTasks take a Toon from Minnie’s Melodyland to Donald’s Dreamland. That is the same number as Donald’s Dock, but the Cogs are tougher and each task asks for more. It should take a little over 3 hours alone and less with friends. The times are estimates and need a play-through.
+35 ToonTasks take a Toon from Minnie’s Melodyland to Donald’s Dreamland. That is four more than Donald’s Dock, because of the Critic, and the Cogs are tougher and each task asks for more. It should take a little over 3 hours alone and less with friends. The times are estimates and need a play-through.
 
 All the rules from the earlier plans carry over: random tasks, two choices for every training frame, never the same type twice in a row, and everything works alone or with friends.
 
@@ -1412,7 +1412,7 @@ All the rules from the earlier plans carry over: random tasks, two choices for e
 
 Every song in Minnie’s Melodyland has started skipping. The trail from Daisy Gardens leads here, where Cogs are hiding tape recorders and recording every laugh in town.
 
-Detective Lima’s friend, Detective Dirge on Baritone Boulevard, takes the case. The tapes lead through the Cog buildings to Metronome Studios on Tenor Terrace, and to a Protobot called the Metronome, who never misses a beat and never laughs. He is carrying the fourth piece of the blueprint.
+Detective Lima’s friend, Detective Dirge on Baritone Boulevard, takes the case. The tapes lead through the Cog buildings to Metronome Studios on Alto Avenue, and to a Protobot called the Metronome, who never misses a beat and never laughs. Behind him is the Critic, a Lawbot who judges every stolen laugh from a theater on Tenor Terrace. The Critic is carrying the fourth piece of the blueprint.
 
 ### Protobot lore
 
@@ -1421,7 +1421,8 @@ This playground answers one question: why the Cogs want the stolen punchlines.
 1. **Caught on tape.** The tapes have nothing on them but laughing and jokes.
 2. **Broken records.** The Protobots are repeating punchlines to themselves, over and over, and getting them wrong.
 3. **Play it back.** Fran Foley works out what the tapes are for. Somebody is teaching Protobots to understand jokes, because a Cog who sees the joke coming can’t be beaten by it. A Toon who has finished Sellbot HQ hears that it is “that C.R.D.”.
-4. **The Metronome.** The new blueprint piece shows a machine with giant ears.
+4. **The Metronome.** He only made the recordings. The labels on them are in somebody else’s red pen.
+5. **The Critic.** He decides which laughs are worth copying. The new blueprint piece shows a machine with giant ears.
 
 Kai has agreed to this story. Don should check it against the Protobot lore in their notes.
 
@@ -1484,7 +1485,7 @@ Six errands, done in order. Flippy visits the Toon HQ here too. Each errand has 
 
 ### Fisherman Fanny: optional
 
-Two side tasks for a 70 fish bucket and the Hardwood Rod. They aren’t part of the 31.
+Two side tasks for a 70 fish bucket and the Hardwood Rod. They aren’t part of the 35.
 
 ## Part 3: The missing beat
 
@@ -1493,13 +1494,13 @@ It opens when Professor Pete, Flippy, Banker Bob and Charlie Carp are done.
 1. **Final exam.** Get the last film reel back from a level 6 or higher Cog. Prize: your new gag track is ready to use.
 2. **Play it back.** Take the tapes to Fran Foley’s sound studio, and beat the Cogs who jump you at the door. Prize: jellybeans.
 3. **Finding the key.** Take back 2 Cog buildings with two or more stories, or 3 of any size. Prize: jellybeans.
-4. **The Metronome.** Beat him in a mini-boss fight in his own building, Metronome Studios on Tenor Terrace. Prize: teleport access to Minnie’s Melodyland.
+4. **The Metronome.** Beat him in a mini-boss fight in his own building, Metronome Studios on Alto Avenue. Prize: the key to his tape library.
 
 ### The Metronome mini-boss fight
 
 Kai asked for a mini-boss fight that tests the Toon’s combat ability so far, in his own building and location. Kai has agreed to the three parts of the fight below.
 
-**His building: Metronome Studios.** As Kai suggested, he moves into one of the empty buildings on Tenor Terrace. Six have a door but no name or shopkeeper. Kai agreed to the one at the far end, across from the tunnel to Donald’s Dreamland, so Toons finish the playground right where the next one begins. It also has two doors: a front door, and a stage door around the corner.
+**His building: Metronome Studios.** As Kai suggested, he moves into an empty building. It was first on Tenor Terrace, and moved to a piano-shaped shop on Alto Avenue so the Critic can have the one across from the tunnel to Donald’s Dreamland. See docs/critic-boss-plan.md.
 
 The building itself stays. It gets a sign, a big metronome arm that swings and ticks on the roof, and a red recording light over the door. Toons can see it all playground long and wonder what is inside. Cogs can’t take it over, so it is always there.
 
@@ -1520,6 +1521,24 @@ The fight has three parts, with no break between them.
 | His health and loud note | Lower | Grows with the group |
 
 If you go sad, you keep the ToonTask and can try again as often as you like. The fight starts over from the sound check. A Toon needs only Throw and Squirt to win, so no choice of gag tracks can leave anyone stuck.
+
+## Part 4: The Critic
+
+It opens when the Metronome is beaten.
+
+1. **Read the labels.** Every stolen laugh has a star rating in red pen. The Metronome only recorded them, and somebody else was judging them.
+2. **Audition tickets.** Get into the Tough Crowd Theater with tickets taken from the Lawbots on Tenor Terrace.
+3. **Rescue the shopkeepers.** They are the acts he shut down. In the fight they sit in the balcony boxes and throw gags back.
+4. **The Critic.** Beat him in the Tough Crowd Theater on Tenor Terrace, across from the tunnel to Donald’s Dreamland. Prize: teleport access to Minnie’s Melodyland, and up to 50 jellybeans every time he is beaten, 10 for each star.
+
+### The Critic mini-boss fight
+
+The full design is in docs/critic-boss-plan.md. In short:
+
+- **Six acts.** He is in the line with three other Cogs, but nothing hurts him yet. He asks for something in each act and gives it a score. New Cogs come out of the elevator under the scoreboard.
+- **Intermission.** Everyone’s gags are filled back up, more for a better score.
+- **Grand finale.** Now he can be hurt. Nine Cogs from the audience fly in to help him, a few at a time. He gives Bad Reviews that halve a Toon’s damage, and a Final Verdict that is counted in one round ahead.
+- A Toon alone can win without Sound or Lure, and a lost finale starts over from the first act.
 
 ### What opens Donald’s Dreamland
 
@@ -1576,7 +1595,8 @@ This is on top of what the earlier playgrounds need.
 - **Street percentages:** 25% Protobots, taken from the most common department.
 - **Flippy’s visit:** a spot in the Toon HQ here.
 - **New task givers:** Detective Dirge, Rinky Dink, Cliff Cleff, Corny Canter, Fran Foley and Charlie Carp have no tasks today.
-- **The Metronome fight:** the sign, light and roof arm on an empty Tenor Terrace building, keeping Cogs from taking it over, the lobby and studio inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
+- **The Critic fight:** built 2026-12-29. See docs/critic-boss-plan.md.
+- **The Metronome fight:** the sign, light and roof arm on an empty Alto Avenue building, keeping Cogs from taking it over, the lobby and studio inside, his own look, the two new boss moves, and a play-through alone and with friends to set the numbers.
 - **New writing:** 171 tasks need their own lines and jokes.
 
 ## Still open
@@ -1586,7 +1606,7 @@ This is on top of what the earlier playgrounds need.
 
 # All Minnie’s Melodyland tasks
 
-168 possible tasks for the 28 steps that are random. A Toon plays one for each step, and every one can be finished alone or with friends. The other 3 steps are the same for everyone: meeting Detective Dirge, picking a gag track and the Metronome.
+178 possible tasks for the 31 steps that are random. A Toon plays one for each step, and every one can be finished alone or with friends. The other 4 steps are the same for everyone: meeting Detective Dirge, picking a gag track, the Metronome and the Critic.
 
 ## Part 1: Off key
 
@@ -1833,7 +1853,30 @@ Each one ends with Charlie Carp of Harp Tarps on Baritone Boulevard cutting a bi
 
 ### The Metronome mini-boss fight (the same for everyone)
 
-- Beat the Metronome in Metronome Studios on Tenor Terrace
+- Beat the Metronome in Metronome Studios on Alto Avenue
+
+### Read the labels
+
+- Take the tape labels to Detective Dirge
+- Get a label book from the Fine Print, then take it to Detective Dirge
+- Carry the oldest tape to Detective Dirge
+
+### Audition tickets
+
+- Recover 4 Audition Tickets on Tenor Terrace
+- Recover a Golden Ticket on Tenor Terrace
+- Defeat 6 Lawbots on Tenor Terrace, 3 of them level 5 or higher
+- Track down the Usher on Tenor Terrace
+
+### Rescue the shopkeepers
+
+- Rescue 3 shopkeepers from Cog buildings
+- Take back 2 Cog buildings with two or more stories in Minnie’s Melodyland
+- Take back a building with three or more stories, and any other
+
+### The Critic mini-boss fight (the same for everyone)
+
+- Beat the Critic in the Tough Crowd Theater on Tenor Terrace
 
 # Donald’s Dreamland taskline plan
 

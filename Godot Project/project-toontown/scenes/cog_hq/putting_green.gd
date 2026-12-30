@@ -649,9 +649,10 @@ func _show_golfer(delta: float) -> void:
 	var aim_way := atan2(toward.z, toward.x)
 	var ground := at(0.0, 0.0, _UP + 0.05).y
 	if _swing < 0.5:
-		_golfer.call("follow_through", ball_at, ground, aim_way, _swing)
+		# The ball is already on its way, so the swing starts where the club meets it.
+		_golfer.call("swing", ball_at, ground, aim_way, 10.0 / 24.0 + _swing, -1.0)
 	else:
-		_golfer.call("address", ball_at, ground, aim_way, 0.25 + 0.1 * sin(_clock * 2.0))
+		_golfer.call("address", ball_at, ground, aim_way, 0.0, delta)
 
 
 func _gather(from: Vector2i, color: int) -> Array[Vector2i]:

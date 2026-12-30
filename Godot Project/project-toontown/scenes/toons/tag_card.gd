@@ -89,7 +89,7 @@ func _draw_plate(canvas: RID, rect: Rect2) -> void:
 	RenderingServer.canvas_item_add_circle(canvas, hub, px * 1.05, steel.lightened(0.15), true)
 	RenderingServer.canvas_item_add_circle(canvas, hub, px * 0.9, cloth.darkened(0.35), true)
 	var badge: Texture2D = _BADGES[dept]
-	RenderingServer.canvas_item_add_texture_rect(canvas, Rect2(hub - Vector2.ONE * px * 0.72, Vector2.ONE * px * 1.44), badge.get_rid())
+	RenderingServer.canvas_item_add_texture_rect(canvas, Rect2(hub - Vector2.ONE * px * 0.9, Vector2.ONE * px * 1.8), badge.get_rid())
 
 
 func _draw_bubble(canvas: RID, rect: Rect2) -> void:

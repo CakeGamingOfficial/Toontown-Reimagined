@@ -2612,6 +2612,14 @@ static func persist_gag(av_id: int, track: int, level: int) -> void:
 	_BANK.spend_gag(av_id, track, level)
 
 
+## Gags that come back in the middle of a battle, as [track, level, how many].
+static func persist_gifts(av_id: int, gifts: Array) -> void:
+	var net := live()
+	if net == null or not ToonNet.is_authority():
+		return
+	_BANK.give_gags(av_id, gifts)
+
+
 static func persist_exp(av_id: int, amounts: Array, force: bool = false) -> void:
 	var net := live()
 	if net == null or not ToonNet.is_authority():

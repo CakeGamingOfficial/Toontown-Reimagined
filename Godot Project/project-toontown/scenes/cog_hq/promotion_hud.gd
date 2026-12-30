@@ -63,6 +63,7 @@ static func place(owner_toon: Node) -> void:
 func _ready() -> void:
 	layer = 2
 	_card = Control.new()
+	_card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_card.mouse_filter = Control.MOUSE_FILTER_PASS
 	_card.draw.connect(_draw_card)
 	_card.mouse_entered.connect(_look.bind(true))

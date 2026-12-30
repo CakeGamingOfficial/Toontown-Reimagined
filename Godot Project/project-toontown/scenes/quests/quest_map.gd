@@ -243,6 +243,7 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	for index in icons.size():
 		var icon := TextureRect.new()
 		icon.texture = icons[index]
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -643,10 +644,10 @@ func _refresh_cogs() -> void:
 		marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marker.set_meta("rel", spot["rel"])
+		marker.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		# An emblem holds two or four medallions, so it needs more room to read.
 		if track.begins_with("mix_"):
 			marker.set_meta("frac", 0.085)
-			marker.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		marker.set_meta("letters", track.trim_prefix("mix_"))
 		marker.set_meta("floors", int(spot["floors"]))
 		_panel.add_child(marker)

@@ -27,6 +27,8 @@ const _LATE := preload("res://scenes/battle/late_cog.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -68,6 +70,7 @@ const _PUFF_GAP := 0.1
 const _PUFF_LIFE := 0.5
 
 var _layer: CanvasLayer
+var _gift_token := ""
 var _banner: _NOTICE
 ## PlayByPlayText. The name of the attack a Cog is using.
 var _attack_note: Label
@@ -585,7 +588,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_menu.coming.clear()
 	for track: int in ToonLoadout.TRACK_COUNT:
 		_menu.coming.append(Vector2i(_SUMMARY.held_points(ToonNet.peer_id(), track), _pending_exp(track)))
-	_menu.setup(loadout, false, building, credit, ToonLoadout.credit_level(fight.get("cogs", [])), int(fight.get("bonus", -1)), _fight_can_run(fight))
+	_menu.setup(loadout, false, building, credit, ToonLoadout.credit_level(_CROWD.counted(fight.get("cogs", []))), int(fight.get("bonus", -1)), _fight_can_run(fight))
 	_menu.hold_choices = preload("res://scenes/shticker/ui_settings.gd").gag_lock_on()
 	if not _menu.drafted.is_connected(_on_draft):
 		_menu.drafted.connect(_on_draft)
@@ -703,6 +706,9 @@ func _blocked_cog(cog: Dictionary, track: int) -> bool:
 	# A second lure extends the timer. A trap cannot be laid on a lured or trapped cog.
 	if track == _LAB.TRACK:
 		return not _LAB.works_on(_pending.y, cog)
+	# Nothing gets to the Critic at his desk. A gag that would do nothing at all can't be aimed there.
+	if _CROWD.judging(cog) and track in [-5, 1, 2]:
+		return true
 	if track == 1 and (lured or trapped):
 		return true
 	return false
@@ -1038,6 +1044,32 @@ func _apply_restock(fight: Dictionary) -> void:
 		_REWARDS.restock_track(pockets, int(card.get("level", -1)))
 
 
+## The gags the crowd throws back in the Critic's theater, and the refill in the middle.
+func _take_gifts(fight: Dictionary) -> void:
+	var gifts: Dictionary = fight.get("gifts", {})
+	var token := "%d:%d" % [int(fight.get("id", 0)), int(gifts.get("n", 0))]
+	if gifts.is_empty() or token == _gift_token or not _mine(fight):
+		return
+	_gift_token = token
+	var toon := _toon()
+	var loadout: ToonLoadout = toon.call("battle_loadout") if toon != null else null
+	if loadout == null:
+		return
+	var crowd := String(gifts.get("why", "")) == "crowd"
+	for gift: Array in (gifts["rows"] as Dictionary).get(str(ToonNet.peer_id()), []):
+		var track := int(gift[0])
+		var level := int(gift[1])
+		loadout.set_gag(track, level, loadout.count_of(track, level) + int(gift[2]), loadout.unlocked(track, level))
+		if crowd:
+			_log_line("The crowd threw you a %s!" % loadout.gag_name(track, level), _LOG_TOON)
+	if not crowd:
+		_log_line("Your gags are filled up again!", _LOG_TOON)
+	_save_soon(loadout)
+	if _menu.is_built():
+		pouch_changed()
+	get_tree().call_group("theater_show", "throw_gags", gifts, _actor_for)
+
+
 func _movie_playing() -> bool:
 	var movie := _gags as GagMovie
 	return movie != null and movie.has_aim()
@@ -1062,6 +1094,8 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_pose_local("", 0.0)
 		if state == "input":
 			_remember(fight, false)
+			_take_gifts(fight)
+			_banner.roof = minf(_menu.roof(), _hud.roof())
 			# A Cog still walking up has the middle of the screen, health card and all.
 			_banner.tell(_MINI.notice(fight) if _mine(fight) and _lone_walker(fight) == null else "", _MINI.notice_look(fight))
 	if state == "reward":
@@ -1189,7 +1223,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS) and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS) and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1241,7 +1275,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1327,7 +1361,9 @@ func _apply_beat(beat: Dictionary) -> void:
 		return
 	if String(beat.get("kind", "")) == "double":
 		_shown["b:%d" % int(beat.get("cog", 0))] = 1
-	if String(beat.get("kind", "")) in ["double", "count_in", "off_beat"]:
+	if String(beat.get("kind", "")) in _CROWD.KINDS or bool(beat.get("cheered", false)):
+		get_tree().call_group("theater_show", "tell", beat, _actor_for)
+	if String(beat.get("kind", "")) in ["double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1448,6 +1484,9 @@ func _show_number(beat: Dictionary) -> void:
 			# The coins took all of it.
 			text += "\nCoins"
 			color = _MINI.GOLD
+	elif int(beat.get("shrugged", 0)) > 0:
+		text = "Not Impressed"
+		color = _CROWD.GOLD
 	else:
 		return
 	if hit and bool(beat.get("halved", false)):
@@ -2095,10 +2134,12 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			continue
 		if faceoff:
 			_walk_cog(fight, suit, cog, toon_center)
-		elif int(fight.get("building", 0)) != 0 and (state == "reserves" or _marching(fight, delta)):
+		elif int(fight.get("building", 0)) != 0 and not bool(fight.get("flying", false)) and (state == "reserves" or _marching(fight, delta)):
 			_walk_building_reserve(fight, suit, cog, toon_center, delta)
 		elif state == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
-			if String(fight.get("slug", "")).begins_with("boss_vp") or bool(fight.get("wave", false)):
+			if bool(fight.get("flying", false)):
+				_fly_over(fight, suit, cog, toon_center, delta)
+			elif String(fight.get("slug", "")).begins_with("boss_vp") or bool(fight.get("wave", false)):
 				_walk_cog_vp_reserve(fight, suit, cog, toon_center)
 			elif (fight.has("waves") or String(fight.get("slug", "")).begins_with("boss_ceo")) and cog.has_method("fly_into_battle"):
 				cog.call("fly_into_battle", stand, deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
@@ -2128,6 +2169,9 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					shuffling = true
 			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
 			_show_beat(fight, suit, cog as Node3D, stand)
+			if _CROWD.is_critic(suit) and cog is Node3D:
+				get_tree().call_group("theater_show", "aim_gavel", _center(fight.get("toons", [])), _center(fight.get("cogs", [])))
+				_say_for_round(fight, cog as Node3D, _CROWD.line(fight, suit))
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
 				if cog.has_method("march"):
@@ -2137,6 +2181,9 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					cog.call("begin_react", "", 0.0)
 				if cog.has_method("match_life"):
 					cog.call("match_life", suit)
+			elif cog.has_method("stop_marching"):
+				# The round can start on the very frame it arrives, and it would walk on the spot.
+				cog.call("stop_marching")
 			_clear_taunt(cog, fight)
 			if state != "movie" and not _movie_playing():
 				_show_prototypes(suit, cog)
@@ -2378,6 +2425,10 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["DUG IN", _GROUND.DIRT])
 			if _BEAT.plays(suit) and not _movie_playing():
 				words.append(["LOUD NOTE!", _BEAT.RED])
+			if _CROWD.judging(suit):
+				words.append(["JUDGING", _CROWD.GOLD])
+			elif _CROWD.rules(suit) and not _movie_playing():
+				words.append(["VERDICT!", _CROWD.RED])
 			if _has_mulligan(cog_id):
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
@@ -2870,6 +2921,39 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 		_play_entrance(suit, cog, elapsed)
 
 
+## In the Critic's theater the Cogs fly over from where they sat. He has something to say first.
+func _fly_over(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3, delta: float) -> void:
+	var from := _vec(suit.get("from", suit.get("slot", [])))
+	var slot := _vec(suit.get("slot", []))
+	var from_h := deg_to_rad(float(suit.get("from_h", 0.0)))
+	var theater := get_tree().get_first_node_in_group("theater_show")
+	if suit.has("seat") and theater != null:
+		# Everyone sits a little different, and gets up from right there.
+		from = theater.call("spot_of", int(suit["seat"]), from)
+	var elapsed := _reserve_elapsed(fight, delta)
+	var opens := float(fight.get("flight_at", 0.0))
+	if elapsed < opens and not suit.has("seat"):
+		cog.call("hold_fight", true, from, from_h)
+		_play_entrance(suit, cog, elapsed)
+		return
+	if not suit.has("seat"):
+		# He is in the line already, and only makes room for the others.
+		var walk := from.distance_to(slot) / SUIT_SPEED
+		var along := 1.0 if walk < 0.05 else clampf((elapsed - opens) / walk, 0.0, 1.0)
+		cog.call("hold_fight", true, from.lerp(slot, along), lerp_angle(from_h, deg_to_rad(_line_heading(suit, slot, toon_center)), along))
+		cog.call("march", along < 1.0)
+		return
+	var step := delta if elapsed >= opens else 0.0
+	var wait := float(_join_index(fight, int(suit.get("id", 0)))) * StreetCog.ACROSS_GAP
+	var small := float(theater.call("size_of", int(suit["seat"]))) if theater != null else 0.0
+	var whole := StreetCog.full_size(suit)
+	if small > 0.0 and cog is Node3D:
+		(cog as Node3D).scale = Vector3.ONE * lerpf(small, whole, smoothstep(0.6, 2.6, elapsed - opens - wait))
+	# The first step is out of the row, onto the floor in front of the seat.
+	var stand := _vec(suit.get("from", suit.get("slot", []))) - Vector3(sin(from_h), 0.0, cos(from_h)) * 2.2
+	cog.call("fly_across", from, from_h, stand, slot, deg_to_rad(_line_heading(suit, slot, toon_center)), step, wait)
+
+
 ## A mini-boss talks to the Toons from the open elevator.
 func _play_entrance(suit: Dictionary, cog: Node, elapsed: float) -> void:
 	var line := _SCENES.line_at(suit, elapsed)
@@ -2880,8 +2964,15 @@ func _play_entrance(suit: Dictionary, cog: Node, elapsed: float) -> void:
 		cog.set_meta("chat_until", Time.get_ticks_msec() + int((float(line[1]) - elapsed) * 1000.0) if text != "" else 0)
 		if text != "":
 			ToonSpeech.cog(text)
-	if text != "" and cog.has_method("play_attack"):
-		cog.call("play_attack", String(line[3]), elapsed - float(line[0]))
+	# begin_react, because the Cog keeps that move up when it poses itself later in the frame.
+	if text != "" and cog.has_method("begin_react"):
+		cog.set_meta("scene_move", true)
+		cog.call("begin_react", String(line[3]), elapsed - float(line[0]))
+	elif cog.has_meta("scene_move"):
+		cog.remove_meta("scene_move")
+		cog.call("begin_react", "", 0.0)
+	if _CROWD.is_critic(suit):
+		get_tree().call_group("theater_show", "play_scene", cog, bool(suit.get("act_two", false)), elapsed)
 
 
 ## True while the Cogs from the elevator are still on their way to the line. The
@@ -2926,6 +3017,14 @@ func _reserve_elapsed(fight: Dictionary, delta: float) -> float:
 
 
 func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vector3) -> void:
+	if suit.has("perch") and _face_elapsed > float(fight.get("taunt_for", 3.5)):
+		# He has said his piece at his desk, and comes down to the others.
+		var place := _vec(suit.get("slot", []))
+		var step := _BOSS_PLACES.leave_desk(_vec((suit["perch"] as Array).slice(0, 3)), place, deg_to_rad(_line_heading(suit, place, toon_center)), _face_elapsed - float(fight.get("taunt_for", 3.5)))
+		_clear_taunt(cog, fight)
+		cog.call("hold_fight", true, step[0], float(step[1]))
+		cog.call("march", bool(step[2]))
+		return
 	var slug := String(fight.get("slug", ""))
 	var vp := slug.begins_with("boss_vp")
 	var taunt_for := float(fight.get("taunt_for", 3.5))
@@ -2951,7 +3050,9 @@ func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vect
 	var walking := along > 0.001 and along < 1.0
 	if cog.has_method("march"):
 		cog.call("march", walking)
-	if int(suit.get("id", 0)) == int(fight.get("taunt_cog", 0)) and _face_elapsed < taunt_for:
+	if suit.has("perch") and not _SCENES.of(suit).is_empty():
+		_play_entrance(suit, cog, _face_elapsed)
+	elif int(suit.get("id", 0)) == int(fight.get("taunt_cog", 0)) and _face_elapsed < taunt_for:
 		_show_taunt(fight, cog, taunt_for - _face_elapsed)
 	else:
 		_clear_taunt(cog, fight)
@@ -3832,6 +3933,9 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		var hold := float(fight.get("reserve_hold", 0.0))
 		var elapsed := _reserve_elapsed(fight, delta)
 		var star := _SCENES.arriving(fight)
+		if bool(fight.get("flying", false)):
+			_aim_flight(camera, fight, star, elapsed, delta)
+			return
 		if not star.is_empty() and elapsed < hold:
 			var actor := _cog_node(int(star.get("id", 0))) as Node3D
 			var face := actor.global_position + Vector3.UP * _cog_height(int(star.get("id", 0))) * 0.8 if actor != null else origin
@@ -3899,7 +4003,18 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		var taunt_for := float(fight.get("taunt_for", 3.5))
 		var lead := _cog_node(int(fight.get("taunt_cog", _lead_cog(fight))))
 		var cog_pos := _center(fight.get("cogs", []))
-		if lead is Node3D:
+		var host := _SCENES.opening(fight)
+		if not host.is_empty() and _face_elapsed < taunt_for:
+			_aim_scene(camera, fight, host, _face_elapsed)
+			return
+		var walker := _cog_node(int(host.get("id", 0))) as Node3D
+		if walker != null:
+			# One long look at him on his way from the desk to the line.
+			var gone := _face_elapsed - taunt_for
+			var room := _vec(fight.get("out", [])) + Vector3(0.0, 0.0, 37.5)
+			_CAMERA.cut(camera, room + Vector3(-1.0 - gone * 0.7, 7.0 - gone * 0.15, 7.0 + gone * 0.6), walker.global_position + Vector3.UP * 5.4, 50.0 + gone)
+			return
+		if lead is Node3D and host.is_empty():
 			cog_pos = (lead as Node3D).global_position
 		if _face_elapsed < taunt_for:
 			fov = 30.0
@@ -3953,6 +4068,49 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			pos = pos.lerp(origin - forward * 10.0 + Vector3.UP * 4.0, far)
 			look = look.lerp(walker.global_position + Vector3.UP * _cog_height(int(row.get("id", 0))) * 0.6, far)
 	_place_camera(camera, pos, look, fov, delta)
+
+
+## One moment of a mini-boss's scene.
+func _aim_scene(camera: Camera3D, fight: Dictionary, star: Dictionary, elapsed: float) -> void:
+	var room := _vec(fight.get("out", [])) + Vector3(0.0, 0.0, 37.5)
+	var actor := _cog_node(int(star.get("id", 0))) as Node3D
+	var face := actor.global_position + Vector3.UP * _cog_height(int(star.get("id", 0))) * 0.9 if actor != null else room
+	var shot := _SCENES.shot_at(star, elapsed, room, face)
+	_CAMERA.cut(camera, shot[0], shot[1], shot[2])
+
+
+## The Critic's scene first, when he has one, and then the Cogs on their way over from the seats.
+func _aim_flight(camera: Camera3D, fight: Dictionary, star: Dictionary, elapsed: float, delta: float) -> void:
+	var opens := float(fight.get("flight_at", 0.0))
+	if not star.is_empty() and elapsed < opens:
+		_aim_scene(camera, fight, star, elapsed)
+		return
+	var room := _vec(fight.get("out", [])) + Vector3(0.0, 0.0, 37.5)
+	var middle := Vector3.ZERO
+	var seats := Vector3.ZERO
+	var spots: Array[Vector3] = []
+	for row: Dictionary in fight.get("cogs", []):
+		var suit := _cog_node(int(row.get("id", 0))) as Node3D
+		if suit != null and row.has("seat") and _is_joining(fight, int(row.get("id", 0))):
+			middle += suit.global_position
+			spots.append(_vec(row.get("from", [])))
+			seats += spots[-1]
+	if spots.is_empty():
+		return
+	middle /= float(spots.size())
+	seats /= float(spots.size())
+	var spread := 0.0
+	for spot in spots:
+		spread = maxf(spread, spot.distance_to(seats))
+	# Close by while they get up, and then it backs away to the line as they fly past.
+	# For the rows further back it looks down over the heads in front.
+	var high := lerpf(5.2, 10.0, clampf((seats.y - room.y) / 2.0, 0.0, 1.0))
+	var near := seats + Vector3(-14.5 - spread * 1.3, high, lerpf(7.5, 3.0, clampf((seats.y - room.y) / 2.0, 0.0, 1.0)) + spread * 0.3)
+	# The last seats are close to the wall.
+	near.z = minf(near.z, room.z + 29.0)
+	var away := smoothstep(StreetCog.SPRINGS + 0.2, StreetCog.ACROSS - 1.2, elapsed - opens)
+	var spot_now := near.lerp(room + Vector3(-11.0, 6.0, 13.0), away)
+	_CAMERA.cut(camera, spot_now, middle + Vector3.UP * lerpf(3.8, 4.6, away), lerpf(54.0, 58.0, away))
 
 
 ## As much from top to bottom as on a 4 by 3 screen, and turned up until the tallest Cog in the

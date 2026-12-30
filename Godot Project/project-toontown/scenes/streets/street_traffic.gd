@@ -536,7 +536,8 @@ func _publish_buildings() -> void:
 
 
 func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
-	# CogdoRatio 0.5 of the street's building quota. The taking cog is a Sellbot.
+	# CogdoRatio 0.5 of the street's building quota. It belongs to the department of the Cog
+	# that takes the shop, and each department has a Field Office of its own.
 	# FieldOfficeNumFloors is 1 game floor; CogdoLayout adds the executive battle.
 	# A lot marked narrow has a neighbor where the office's wide front would go.
 	if bool(picked.get("narrow", false)):
@@ -565,7 +566,7 @@ func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> voi
 	if total <= 0 or randi() % total >= need_cogdo:
 		return
 	picked["cogdo"] = true
-	picked["track"] = "s"
+	picked["mix"] = ""
 	picked["floors"] = 2
 
 

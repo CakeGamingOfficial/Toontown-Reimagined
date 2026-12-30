@@ -110,16 +110,17 @@ The aim is a Phase 2 of about the same length for every team.
 
 | Toons | Level of the 9 Cogs | The Critic's health | Most Cogs out at once, with him |
 | --- | --- | --- | --- |
-| 1 | About 3 | 110 | 2 |
-| 2 | About 5 | 185 | 3 |
-| 3 | About 6 | 260 | 4 |
-| 4 | About 7 | 335 | 4 |
+| 1 | About 3 | 75 | 2 |
+| 2 | About 5 | 170 | 3 |
+| 3 | About 6 | 265 | 4 |
+| 4 | About 7 | 360 | 4 |
 
-- He is level 9. The health column is a level 9 Cog's usual 110, plus 75 for each extra Toon. In `boss_places.gd` that is `"more_hp": Vector2i(0, 75)`.
+- He is level 9. The health column is a level 9 Cog's usual 110, less 35, plus 95 for each extra Toon. In `boss_places.gd` that is `"more_hp": Vector2i(-35, 95)`.
 - At about 25 damage per Toon per round, Phase 2 takes roughly 10 to 12 rounds. That is arithmetic, not a play-through.
 - **Bad Review when alone:** a Toon can't use Toon-Up on themselves, so it should wear off after one round instead of two.
 - **Final Verdict:** the damage that cancels it is set per Toon, so Lure is never needed. The Metronome's loud note already works this way (`NEED_EACH` in `keep_beat.gd`).
 - **If a Toon leaves or goes sad:** Cogs that have not come out yet drop to the smaller team's levels.
+- **Alone in the finale:** he only attacks every other round, his Final Verdict does 8 damage, and the crowd cheers the Toon up a little each time a Cog is beaten. Three test runs with 45 laff and only Throw and Squirt all won.
 - If one Toon alone still finds it too hard, lower The Critic's damage first. Don't lower the number of Cogs.
 
 **Optional, for the older bosses:** the Metronome's health already grows with the team, but the Groundbreaker has 72 health for any team size, because his row has no `more_hp`. The same treatment would help him.

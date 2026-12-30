@@ -414,6 +414,11 @@ func _build() -> void:
 
 
 ## Handheld Mode draws the whole menu larger, so it is laid out in a smaller view.
+## Words above the gags have to end over this line.
+func roof() -> float:
+	return _tray.roof() * scale.y if _tray != null and not _tray.page and is_visible_in_tree() else INF
+
+
 func _view() -> Vector2:
 	return get_viewport().get_visible_rect().size / scale.y
 

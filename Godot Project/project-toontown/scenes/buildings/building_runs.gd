@@ -8,6 +8,7 @@ extends Node
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
 ## getRideElevatorInterval is 4 seconds, then the doors take openTime.
@@ -262,6 +263,7 @@ func _tick(run: Dictionary, delta: float) -> void:
 			status = String(fights.call("state_of", int(run.get("fight", 0))))
 		if status != "gone":
 			_copy_hp(run)
+			run["stars"] = int(fights.call("stars_of", int(run.get("fight", 0))))
 		else:
 			_after_floor(run)
 		return
@@ -500,6 +502,10 @@ func _ride_next(run: Dictionary) -> void:
 	run["left"] = RIDE_TIME
 	run["depart"] = false
 	run["aboard"] = []
+	if String(run.get("place", "")) == _PLACES.CRITIC:
+		# Everybody is already in their seats when the doors open.
+		run["plan"] = _show_cogs(run)
+		run["cogs"] = (run["plan"] as Dictionary)["active"]
 	_mark(run)
 
 
@@ -651,6 +657,8 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 ## there are Toons, and one more for each friend. Then it comes up itself, with a helper
 ## for each friend.
 func _boss_cogs(run: Dictionary) -> Dictionary:
+	if String(run["place"]) == _PLACES.CRITIC:
+		return _show_cogs(run)
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
@@ -687,6 +695,65 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		(active[index] as Dictionary)["from_h"] = float(heads[index])
 	var out := origin + Vector3(0.0, 0.0, -_room_depth("office"))
 	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z]}
+
+
+## The Critic is there from the start, at his desk. A few Cogs are on the floor with him, more
+## wait for the acts to come, and nine sit in the seats for the finale. See tough_crowd.gd.
+func _show_cogs(run: Dictionary) -> Dictionary:
+	var about := _PLACES.of(String(run["place"]))
+	var boss: Dictionary = about["boss"]
+	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
+	var origin := room_at(run)
+	# Every other mini-boss has ten numbers for its Cogs, and this one needs more.
+	var number := 8000000 + posmod(int(run["id"]), 9000) * 50
+	var levels: Array = _CROWD.levels(party)
+	var active: Array = []
+	var reserves: Array = []
+	for index: int in _CROWD.on_stage(party) * _CROWD.ACT_COUNT:
+		var first := index < _CROWD.on_stage(party)
+		var spot := _stand(origin, "office", index, false, true) if first else _out_seat(origin, "office", index)
+		var range_of: Vector2i = levels[0]
+		var row := _show_row(String(about["track"]), randi_range(range_of.x, range_of.y), number + 1 + index, spot)
+		if first:
+			active.append(row)
+			continue
+		row["from_h"] = 180.0
+		reserves.append(row)
+	var heads := _stand_headings("office", active.size())
+	for index in active.size():
+		(active[index] as Dictionary)["from_h"] = float(heads[index])
+	var seats := range(_PLACES.SEATS)
+	seats.shuffle()
+	for index: int in _CROWD.GUESTS:
+		var seat := int(seats[index])
+		var row := _show_row(String(about["track"]), int(levels[1]), number + 30 + index, origin + _PLACES.seat_at(seat))
+		row["seat"] = seat
+		row["from_h"] = _PLACES.SEAT_FACES
+		reserves.append(row)
+	var star := _cog_by_code(String(boss["code"]))
+	star["level"] = int(boss["level"])
+	var desk := origin + _PLACES.DESK
+	var lead := _cog_row(star, number, desk)
+	for key: String in ["name", "outfit"]:
+		lead[key] = String(boss[key])
+	var more: Vector2i = boss["more_hp"]
+	lead.merge({
+		"titled": true, "boss": true, "immune": true, "more_hp": more.x + more.y * (party - 1),
+		"perch": [desk.x, desk.y, desk.z, _PLACES.DESK_FACES], "from_h": _PLACES.DESK_FACES,
+	})
+	active.append(lead)
+	var out := origin + Vector3(0.0, 0.0, -_room_depth("office"))
+	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z], "crowd": randi()}
+
+
+## "least" is the lowest level this kind of Cog can have, for when the group gets smaller.
+func _show_row(track: String, level: int, number: int, spot: Vector3) -> Dictionary:
+	var cog := _pick_cog(track, level).duplicate()
+	var least := int(cog.get("type", 1))
+	cog["level"] = clampi(level, least, least + 4)
+	var row := _cog_row(cog, number, spot)
+	row["least"] = least
+	return row
 
 
 func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -> Dictionary:

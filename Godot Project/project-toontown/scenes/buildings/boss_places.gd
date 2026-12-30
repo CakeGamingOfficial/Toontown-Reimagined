@@ -8,6 +8,7 @@ extends RefCounted
 
 const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
+const CRITIC := "critic"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
@@ -38,8 +39,8 @@ const PLACES: Dictionary = {
 		"lost": "The Groundbreaker is still digging. You can try again.",
 	},
 	METRONOME: {
-		"slug": "tenor_terrace", "block": 20, "zone": 4300, "shop": 4820, "hood_tier": 8, "lane": "mm.finale",
-		"title": "Metronome Studios", "street": "Tenor Terrace", "track": "p",
+		"slug": "alto_avenue", "block": 49, "zone": 4100, "shop": 4649, "hood_tier": 8, "lane": "mm.finale",
+		"title": "Metronome Studios", "street": "Alto Avenue", "track": "p",
 		"boss": {"code": "cl", "name": "The Metronome", "level": 8, "outfit": "metronome", "more_hp": Vector2i(20, 70)},
 		"crew": Vector2i(5, 6),
 		"rooms": {
@@ -62,12 +63,96 @@ const PLACES: Dictionary = {
 		"locked": "The door is locked. A sign says: \"Quiet! Recording! Signed, the Metronome.\"",
 		"lost": "The Metronome is still recording. You can try again.",
 	},
+	CRITIC: {
+		"slug": "tenor_terrace", "block": 20, "zone": 4300, "shop": 4820, "hood_tier": 8, "lane": "mm.critic",
+		"title": "The Tough Crowd Theater", "street": "Tenor Terrace", "track": "l",
+		"boss": {"code": "bw", "name": "The Critic", "level": 9, "outfit": "critic", "more_hp": Vector2i(-35, 95)},
+		"crew": Vector2i(1, 7),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/critic_lobby.glb",
+			"office": "res://assets/buildings/boss/critic_theater.glb",
+		},
+		"lift": "res://assets/buildings/boss/critic_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/critic.glb", "res://assets/buildings/boss/critic_star.glb", "res://assets/buildings/boss/critic_pen.glb",
+			"res://assets/buildings/boss/critic_review.glb", "res://assets/buildings/boss/critic_gavel.glb", "res://assets/buildings/boss/critic_block.glb",
+			"res://assets/buildings/boss/critic_paddle_1.glb", "res://assets/buildings/boss/critic_paddle_2.glb", "res://assets/buildings/boss/critic_paddle_3.glb",
+			"res://assets/buildings/boss/critic_paddle_4.glb", "res://assets/buildings/boss/critic_paddle_5.glb", "res://assets/buildings/boss/critic.ogg",
+		],
+		"front": "res://assets/buildings/boss/critic_front.glb",
+		"win": [
+			"res://assets/buildings/boss/critic_banner.glb",
+			"res://assets/buildings/boss/critic_star.glb", "res://assets/buildings/boss/critic_star.glb", "res://assets/buildings/boss/critic_star.glb",
+			"res://assets/buildings/boss/critic_star.glb", "res://assets/buildings/boss/critic_star.glb",
+			"res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb",
+			"res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb",
+			"res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb", "res://assets/buildings/boss/critic_rose.glb",
+		],
+		"music": "res://assets/buildings/boss/critic.ogg",
+		"locked": "The door is locked. A sign says: \"Sold out! You wouldn't like it. Signed, the Critic.\"",
+		"lost": "The Critic didn't like the show. You can try again from the first act.",
+	},
 }
+## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
+## from the middle of the room, and the headings are where a Cog looks.
+const SEATS := 24
+const SEAT_FACES := 90.0
+const DESK := Vector3(24.6, 4.0, -20.6)
+const DESK_FACES := 130.0
+## How long he takes to push himself up, and how fast he walks over after that.
+const _GETS_UP := 0.8
+const _STROLL := 5.6
+const _FIRST_ROW := Vector3(20.8, 0.0, 29.2)
+const _NEXT_ROW := Vector3(6.0, 2.2, 0.0)
 ## The waiting room is this far from its middle to either door.
 const LOBBY_HALF := 16.0
 ## Visits at the same time each get their own rooms, this far above the last.
 const _APART := 70.0
 const _SPOTS := 8
+
+
+## Where a Cog sits in the theater. The seats of a row come in pairs.
+## The way from his desk to his place in the line: up, down the steps behind the desk, around it,
+## and across the floor.
+static func _way_down(desk: Vector3, place: Vector3) -> Curve3D:
+	var ground := desk.y - DESK.y
+	var ahead := Vector3(-DESK.x, 0.0, -DESK.z).normalized()
+	var side := Vector3(ahead.z, 0.0, -ahead.x)
+	if side.z > 0.0:
+		side = -side
+	var spots: Array[Vector3] = [desk + Vector3.UP * 1.1, desk + side * 7.8, desk + side * 9.4 + ahead * 8.5, place]
+	spots[1].y = ground + 1.0
+	spots[2].y = ground
+	var way := Curve3D.new()
+	for index: int in spots.size():
+		var turn := (spots[mini(index + 1, spots.size() - 1)] - spots[maxi(index - 1, 0)]) / 6.0
+		turn.y = 0.0
+		way.add_point(spots[index], -turn, turn)
+	return way
+
+
+static func leave_seconds(desk: Vector3, place: Vector3) -> float:
+	return _GETS_UP + _way_down(desk, place).get_baked_length() / _STROLL
+
+
+## Where he is on that way: [the spot, his turn, whether he is walking].
+static func leave_desk(desk: Vector3, place: Vector3, faces: float, age: float) -> Array:
+	var way := _way_down(desk, place)
+	var long := way.get_baked_length()
+	var gone := clampf((age - _GETS_UP) * _STROLL, 0.0, long)
+	var from := deg_to_rad(DESK_FACES)
+	if age < _GETS_UP:
+		return [desk + Vector3.UP * 1.1 * smoothstep(0.0, _GETS_UP, age), from, false]
+	var ahead := way.sample_baked(minf(gone + 0.6, long)) - way.sample_baked(maxf(gone - 0.6, 0.0))
+	var turn := lerp_angle(from, atan2(-ahead.x, -ahead.z), smoothstep(0.0, 2.0, gone))
+	return [way.sample_baked(gone), lerp_angle(turn, faces, smoothstep(long - 3.0, long, gone)), gone < long]
+
+
+static func seat_at(seat: int) -> Vector3:
+	var row := floori(seat / 8.0)
+	var place := seat % 8
+	var pair := floori(place / 2.0)
+	return _FIRST_ROW + _NEXT_ROW * row - Vector3(0.0, 0.0, pair * 10.0 + (-2.39 if place % 2 == 0 else 2.39))
 
 
 static func at(slug: String, block: int) -> String:

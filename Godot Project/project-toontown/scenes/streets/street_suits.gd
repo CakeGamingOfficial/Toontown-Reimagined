@@ -1125,7 +1125,9 @@ func spawn_building(query: String, near: Vector3) -> String:
 				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
 			args = PackedStringArray([mix.trim_prefix("p").substr(0, 1), words[words.size() - 1]])
 	if field_office:
-		track = "s"
+		track = "s" if args.is_empty() else String(buildings.call("track_named", args[0]))
+		if track == "":
+			return "Name one department, like ~spawnbuilding fieldoffice lawbot."
 		floors = 2
 	elif not args.is_empty():
 		track = String(buildings.call("track_named", String(args[0])))
@@ -1143,7 +1145,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 	var shop: Dictionary = buildings.call("nearest_block", near, false)
 	if shop.is_empty():
 		if field_office:
-			return "Couldn't spawn a Sellbot Field Office."
+			return "Couldn't spawn a Field Office."
 		if cog.is_empty():
 			return "Couldn't spawn a building."
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
@@ -1175,12 +1177,12 @@ func spawn_building(query: String, near: Vector3) -> String:
 	}
 	if not _apply_building("spawn", plan):
 		if field_office:
-			return "Couldn't spawn a Sellbot Field Office."
+			return "Couldn't spawn a Field Office."
 		if cog.is_empty():
 			return "Couldn't spawn a building."
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	if field_office:
-		return "Successfully spawned a Sellbot Field Office."
+		return "Successfully spawned a Field Office."
 	if mix != "":
 		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("mixed_name", mix))]
 	if cog.is_empty():

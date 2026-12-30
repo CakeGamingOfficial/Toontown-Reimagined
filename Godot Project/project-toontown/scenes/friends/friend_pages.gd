@@ -46,6 +46,7 @@ var _prototype_art: Array[Texture2D] = []
 
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_PASS
 
 

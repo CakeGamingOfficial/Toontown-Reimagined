@@ -33,6 +33,7 @@ extends RefCounted
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
+const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -370,6 +371,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_build_plans(fight, beats)
 	_GROUND.end_round(fight, beats)
 	_BEAT.end_round(fight, beats)
+	_CROWD.end_round(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -410,6 +412,8 @@ static func notice(fight: Dictionary) -> String:
 		return _GROUND.notice(fight)
 	if not _BEAT.keeper(fight).is_empty():
 		return _BEAT.notice(fight, ToonNet.peer_id())
+	if _CROWD.on(fight):
+		return _CROWD.notice(fight, ToonNet.peer_id())
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -458,6 +462,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 		return _GROUND.notice_look(fight)
 	if not _BEAT.keeper(fight).is_empty():
 		return _BEAT.notice_look(fight)
+	if _CROWD.on(fight):
+		return _CROWD.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -484,6 +490,12 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": "dug"}
 		"ball_in", "wreck":
 			return {"kind": "wreck"}
+		"score", "review":
+			return {"kind": String(beat["kind"])}
+		"wind_up", "verdict":
+			return {"kind": "verdict"}
+		"overruled":
+			return {"kind": "overruled"}
 		"double", "count_in", "loud":
 			return {"kind": "loud"}
 		"off_beat":

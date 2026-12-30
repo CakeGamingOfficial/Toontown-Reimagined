@@ -239,6 +239,9 @@ class Tab extends Press:
 	var picture: Texture2D
 	var open := false
 
+	func _enter_tree() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 	func choose(on: bool) -> void:
 		if open != on:
 			open = on

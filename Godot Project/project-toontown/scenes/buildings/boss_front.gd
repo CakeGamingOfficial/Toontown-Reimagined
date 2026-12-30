@@ -3,8 +3,10 @@ extends Node3D
 ## What a mini-boss has put on the front of the shop it moved into. See boss_places.gd.
 
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _BATCH := preload("res://scenes/playgrounds/street_batch.gd")
 const _TICKER := preload("res://scenes/cogs/ticking_arm.gd")
 const _ARM := "res://assets/buildings/boss/metronome_roof_arm.glb"
+const _THUMB := "res://assets/buildings/boss/critic_thumb.glb"
 const _BALL := "res://assets/buildings/boss/groundbreaker_ball.glb"
 ## Where the rope hangs from the crane, in the shop's own axes: X across, Y back, Z up.
 const _ROPE_AT := Vector3(5.0, -8.0, 56.0)
@@ -22,11 +24,24 @@ const _STUDIO_SOLID: Array = [
 	[Vector3(24.8, -7.0, 3.0), Vector3(6.4, 3.6, 6.0)],
 	[Vector3(7.4, -9.6, 3.0), Vector3(1.4, 1.4, 6.0)],
 ]
+## The giant thumb over the sign of the theater, and what stands in front of it.
+const _THUMB_AT := Vector3(7.6, 0.4, 56.2)
+const _THEATER_SOLID: Array = [
+	[Vector3(-4.8, -12.6, 5.0), Vector3(6.6, 6.0, 10.0)],
+	[Vector3(23.2, -11.5, 2.4), Vector3(3.6, 2.2, 4.8)],
+	[Vector3(0.4, -7.3, 15.0), Vector3(5.2, 5.2, 30.0)],
+	[Vector3(29.6, -7.3, 15.0), Vector3(5.2, 5.2, 30.0)],
+	[Vector3(7.2, -6.6, 6.0), Vector3(4.6, 3.6, 12.0)],
+	[Vector3(22.8, -6.6, 6.0), Vector3(4.6, 3.6, 12.0)],
+]
 
+var _thumb: Node3D
 var _ball: Node3D
 var _glow: MeshInstance3D
 var _red: MeshInstance3D
 var _age := 0.0
+## The shop this front stands in for, until the street stops drawing it.
+var _shop: Node3D
 
 
 ## Dresses the shop up, once.
@@ -44,12 +59,24 @@ func _build(id: String) -> void:
 	_add(String(_PLACES.of(id)["front"]))
 	if id == _PLACES.METRONOME:
 		_build_studio()
+	if id == _PLACES.CRITIC:
+		# The street would merge this with the shop, and then both would go.
+		set_meta("no_solid", true)
+		_shop = get_parent() as Node3D
+		_cover_shop()
+		_thumb = _add(_THUMB)
+		if _thumb != null:
+			_thumb.position = _THUMB_AT
+		_block(_THEATER_SOLID)
 	if id != _PLACES.GROUNDBREAKER:
 		return
 	_ball = _add(_BALL)
 	if _ball != null:
 		_ball.position = _ROPE_AT
+		# The street leaves these out when it merges the shop, so they can still move.
+		_ball.set_meta("no_solid", true)
 	_glow = MeshInstance3D.new()
+	_glow.set_meta("no_solid", true)
 	var bulb := SphereMesh.new()
 	bulb.radius = 1.7
 	bulb.height = 3.4
@@ -66,10 +93,22 @@ func _build(id: String) -> void:
 	_block(_SOLID)
 
 
+## The courthouse stands where the shop was, so the shop is not drawn. Its door still works.
+## The street draws all its shops as one, so this one has to come out of that first.
+func _cover_shop() -> void:
+	_BATCH.unfold(_shop)
+	for part: Node in _shop.find_children("*", "GeometryInstance3D", true, false):
+		if not is_ancestor_of(part):
+			(part as GeometryInstance3D).layers = 0
+	if _shop.has_meta("street_unfolded"):
+		_shop = null
+
+
 ## The arm on the roof swings and ticks, and the recording light blinks.
 func _build_studio() -> void:
 	var arm := _TICKER.new()
 	arm.name = "RoofArm"
+	arm.set_meta("no_solid", true)
 	add_child(arm)
 	arm.position = _ARM_AT
 	arm.out = Vector3(0.0, -1.0, 0.0)
@@ -78,6 +117,7 @@ func _build_studio() -> void:
 	arm.add_voice(90.0, -4.0)
 	arm.add_child((load(_ARM) as PackedScene).instantiate())
 	_red = MeshInstance3D.new()
+	_red.set_meta("no_solid", true)
 	var pane := BoxMesh.new()
 	pane.size = Vector3(9.4, 0.5, 2.8)
 	var light := StandardMaterial3D.new()
@@ -118,6 +158,14 @@ func _add(path: String) -> Node3D:
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _shop != null:
+		_cover_shop()
+	if _thumb != null:
+		# Two quick jabs down, and then it waits.
+		var beat := fmod(_age, 3.2)
+		var jab := absf(sin(beat * PI * 2.0)) if beat < 1.0 else 0.0
+		_thumb.position = _THUMB_AT + Vector3(0.0, 0.0, -jab * 1.6)
+		_thumb.rotation.y = sin(_age * 1.3) * 0.04
 	if _ball != null:
 		_ball.rotation = Vector3(0.05 * sin(_age * 0.9), 0.16 * sin(_age * 1.15), 0.0)
 	if _glow != null:

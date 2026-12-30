@@ -12,6 +12,7 @@ const WARDEN := "warden"
 ## The mini-bosses of the taskline, each with a head of its own.
 const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
+const CRITIC := "critic"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -47,8 +48,17 @@ const _CLOTH: Dictionary = {
 		"arms": "res://assets/cogs/cloth/metronome_sleeve.png",
 		"legs": "res://assets/cogs/cloth/metronome_leg.png",
 	},
+	CRITIC: {
+		"torso": "res://assets/cogs/cloth/critic_blazer.png",
+		"arms": "res://assets/cogs/cloth/critic_sleeve.png",
+		"legs": "res://assets/cogs/cloth/critic_leg.png",
+	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
+## The Critic's fountain pen, as a part of him.
+const PEN := "OutfitPen"
+## The middle of his fist, along the line his fingers curl around. The nib comes out by his thumb.
+const PEN_AT := Vector3(-0.25, -0.35, -0.16)
 const DENIED := "res://assets/cogs/props/denied_stamp.png"
 const COIN := "res://assets/cogs/props/mint_coin.png"
 const GOLD := Color(0.93, 0.68, 0.16)
@@ -115,7 +125,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -170,6 +180,9 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 	if outfit == METRONOME:
 		_swap_head(actor, "res://assets/cogs/heads/metronome.glb", 0.86)
 		_add_arm(actor)
+	if outfit == CRITIC:
+		_swap_head(actor, "res://assets/cogs/heads/critic.glb", 1.45)
+		_add_pen(actor)
 	if outfit == FOREMAN:
 		_add_hard_hat(actor, code)
 	if outfit == CLERK:
@@ -215,6 +228,20 @@ static func _add_stamp(actor: Node3D) -> void:
 	_block_part(stamp, Vector3(0.98, 0.05, 0.48), -0.78, _paint(Color(0.86, 0.1, 0.1)))
 	hand.add_child(stamp)
 	stamp.basis = _GRIP.orthonormalized().transposed().scaled(Vector3.ONE * 1.3)
+
+
+## The Critic carries a pen as long as his arm, right through his fist.
+static func _add_pen(actor: Node3D) -> void:
+	var hand := actor.find_child("joint_Rhold", true, false) as Node3D
+	var packed := load("res://assets/buildings/boss/critic_pen.glb") as PackedScene
+	if hand == null or packed == null or hand.has_node(PEN) or actor.name == &"LoseActor":
+		return
+	var pen := packed.instantiate() as Node3D
+	pen.name = PEN
+	hand.add_child(pen)
+	pen.basis = Basis.from_scale(Vector3.ONE * 0.5)
+	pen.position = PEN_AT
+	pen.visible = gripped(hand)
 
 
 ## Some clips never move that joint. It then sits out beside him with nothing holding it.

@@ -680,6 +680,7 @@ func _suit_look(panel: Control, label: Label, over: bool) -> void:
 
 func _suit_colors(panel: Control, label: Label, look: _TagCard.Look) -> void:
 	var card := panel.get_theme_stylebox("panel") as _TagCard
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if card != null:
 		card.set_look(look)
 	label.add_theme_color_override("font_color", _TagCard.COG_WORDS_OVER if look == _TagCard.Look.OVER else _TagCard.COG_WORDS)

@@ -688,6 +688,7 @@ func _build() -> void:
 	_full.resize(ToonLoadout.TRACK_COUNT + _DEPT_FULL.size())
 	_hot.resize(_full.size())
 	_board = Control.new()
+	_board.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.draw.connect(_draw_board)
@@ -699,6 +700,7 @@ func _build() -> void:
 	_promo_line.visible = false
 	_promo_icon = TextureRect.new()
 	_promo_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_promo_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_promo_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_promo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_promo_icon.visible = false

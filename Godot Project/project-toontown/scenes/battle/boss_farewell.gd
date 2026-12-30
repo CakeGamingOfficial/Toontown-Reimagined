@@ -6,7 +6,9 @@ extends Node3D
 ##
 ## The Groundbreaker's pit opens under him. He hangs in the air, falls in, says he is fine, and
 ## his own wrecking ball comes down on him. The Metronome can't stop swinging. He counts faster
-## and faster, gets it wrong, stands dead still for one last tick, and flies to pieces.
+## and faster, gets it wrong, stands dead still for one last tick, and flies to pieces. The
+## Critic hears applause for the first time in his life. He takes a bow by mistake, likes it,
+## and takes one bow too many.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -15,10 +17,13 @@ const _SFX := "res://assets/audio/sfx/"
 const _HIT := "res://assets/audio/battle/"
 const _CRACK := "res://assets/buildings/boss/crack.glb"
 const _BALL := "res://assets/buildings/boss/groundbreaker_ball.glb"
+const _ROSE := "res://assets/buildings/boss/critic_rose.glb"
 const _NOTE := "res://assets/buildings/boss/loud_note.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6}
 const _AFTER := 2.85
+## The theater goes dark behind the smoke, just before the Toons start to dance.
+const _LIGHTS_OUT := 10.3
 ## The model of the ball hangs along its own -Z.
 const _UPRIGHT := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 ## [when it starts, how long it stays, what he says]
@@ -34,6 +39,12 @@ const _LINES: Dictionary = {
 		[4.3, 1.9, "Five! Nine! Two! Eleventy!"],
 		[7.6, 0.8, "...Is this a rest?"],
 	],
+	_OUTFITS.CRITIC: [
+		[0.2, 1.5, "What's that noise?"],
+		[2.0, 2.0, "Is that... applause? For me?"],
+		[4.4, 2.0, "Thank you! Thank you! You're too kind!"],
+		[6.8, 1.6, "Five stars! ENCORE!"],
+	],
 }
 # The Groundbreaker's times.
 const _OPENS := 1.5
@@ -46,6 +57,11 @@ const _SWINGS := 2.2
 const _WHIRLS := 6.4
 const _STOPS := 7.4
 const _LAST_TICK := 8.05
+# The Critic's times: the first flowers, his two bows, and when he can't stop anymore.
+const _FLOWERS := 0.9
+const _BOW := 2.7
+const _BOWS_AGAIN := 4.5
+const _ENCORE := 6.6
 
 var _who := ""
 var _cog: Node3D
@@ -60,6 +76,10 @@ var _ball: Node3D
 var _notes: Array[Dictionary] = []
 var _swung := 0.0
 var _lean := 0.0
+## How far the Critic bows, and how long what flies around stays on the floor.
+var _dip := 0.0
+var _life := 2.1
+var _thrown := 0
 
 
 static func has(outfit: String) -> bool:
@@ -83,6 +103,10 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 	if outfit == _OUTFITS.GROUNDBREAKER:
 		_hole = _prop(_CRACK)
 		_ball = _prop(_BALL)
+	elif outfit == _OUTFITS.CRITIC:
+		_life = 7.0
+		for _index: int in 16:
+			_notes.append({"node": _prop(_ROSE), "age": -1.0, "speed": Vector3.ZERO, "at": Vector3.ZERO})
 	else:
 		for index: int in 14:
 			var note := _prop(_NOTE)
@@ -103,12 +127,17 @@ func play(elapsed: float, delta: float) -> Vector2:
 	if elapsed >= boom:
 		if _first("boom"):
 			_sound(_SFX + ("SZ_MM_cymbal.ogg" if _who == _OUTFITS.METRONOME else "MG_cannon_hit_dirt.ogg"))
-			_scatter()
+			if _who != _OUTFITS.CRITIC:
+				_scatter()
+		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
+			get_tree().call_group("theater_show", "blackout")
 		_move_notes(delta)
 		var after := _FINALE.BOOM + elapsed - boom
 		return Vector2(after, after)
 	if _who == _OUTFITS.GROUNDBREAKER:
 		return _dig(elapsed)
+	if _who == _OUTFITS.CRITIC:
+		return _bow(elapsed, delta)
 	return _tick(elapsed, delta)
 
 
@@ -124,6 +153,7 @@ func place() -> void:
 	if _time >= boom:
 		body.position = home
 		body.rotation.z = 0.0
+		body.rotation.x = 0.0
 		if _first("shown"):
 			body.visible = true
 		return
@@ -135,6 +165,7 @@ func place() -> void:
 		return
 	body.position = home
 	body.rotation.z = _lean
+	body.rotation.x = _dip
 
 
 func is_for(cog: Node) -> bool:
@@ -244,18 +275,70 @@ func _move_notes(delta: float) -> void:
 		row["speed"] = (row["speed"] as Vector3) + Vector3.DOWN * 13.0 * delta
 		row["at"] = (row["at"] as Vector3) + (row["speed"] as Vector3) * delta
 		var age := float(row["age"])
-		var size := minf(age * 5.0, 1.0) * (1.0 - smoothstep(1.7, 2.1, age)) * 0.6
+		var size := minf(age * 5.0, 1.0) * (1.0 - smoothstep(_life - 0.4, _life, age)) * (0.6 if _who != _OUTFITS.CRITIC else 1.0)
 		note.visible = size > 0.01
 		if (row["at"] as Vector3).y < _spot.y + 0.3 and (row["speed"] as Vector3).y < 0.0:
 			# Each one hops on, a little lower every time.
 			row["speed"] = (row["speed"] as Vector3) * Vector3(0.8, -0.6, 0.8)
+			if _who == _OUTFITS.CRITIC:
+				# A flower stays where it falls.
+				row["speed"] = Vector3.ZERO
+				row["at"] = Vector3((row["at"] as Vector3).x, _spot.y + 0.3, (row["at"] as Vector3).z)
+				row["down"] = true
+		if row.has("down"):
+			row["speed"] = Vector3.ZERO
+			note.global_transform = Transform3D(Basis(Vector3.UP, (row["at"] as Vector3).x * 3.0) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * maxf(size, 0.01)), row["at"])
+			continue
 		note.global_transform = Transform3D(Basis(Vector3.UP, atan2(_toward.x, _toward.z)) * Basis(Vector3.BACK, sin(age * 9.0) * 0.4) * Basis.from_scale(Vector3.ONE * maxf(size, 0.01)), row["at"])
+
+
+# The Critic
+
+func _bow(elapsed: float, delta: float) -> Vector2:
+	_move_notes(delta)
+	if _first("clap"):
+		_sound(_SFX + "KART_Applause_2.ogg")
+	if elapsed >= _BOWS_AGAIN - 0.3 and _first("clap_more"):
+		_sound(_SFX + "KART_Applause_4.ogg")
+	# The seats are on the right of the room.
+	while _thrown < _notes.size() and elapsed >= _FLOWERS + _thrown * 0.3:
+		_thrown += 1
+		var from := _spot + Vector3(17.0, 5.0, randf_range(-4.0, 12.0))
+		var to := _spot + _toward * randf_range(1.5, 5.0) + _side * randf_range(-3.5, 3.5)
+		_throw_note(from, (to - from) / 1.35 + Vector3.UP * 13.0 * 0.5 * 1.35)
+	var bow := smoothstep(_BOW, _BOW + 0.5, elapsed) - smoothstep(_BOW + 1.0, _BOW + 1.5, elapsed)
+	bow += (smoothstep(_BOWS_AGAIN, _BOWS_AGAIN + 0.35, elapsed) - smoothstep(_BOWS_AGAIN + 1.3, _BOWS_AGAIN + 1.7, elapsed)) * 1.35
+	if elapsed < _ENCORE:
+		_dip = -bow * 0.5
+		return Vector2(0.35 + sin(elapsed * 6.0) * 0.12, 0.0)
+	# Up and down, faster and faster, until his springs give up.
+	var into := elapsed - _ENCORE
+	_dip = -absf(sin(into * into * 5.5)) * 0.6
+	if _first("whirl"):
+		_sound(_HIT + "incoming_whistleALT.ogg", -4.0)
+	return Vector2(2.7 + sin(into * 16.0) * 0.4, minf(into, 2.0))
+
+
+func _bow_shot() -> Array:
+	var shake := _jolt(8.6, 0.5)
+	if _time < 1.6:
+		return _from(9.4 - _time * 0.5, -2.4, 3.2, Vector3.UP * _tall * 0.7, 62.0, shake)
+	if _time < _BOW - 0.1:
+		# Over to the seats, where it is coming from.
+		return [_spot + Vector3(-6.0, _tall * 1.05, 2.0), _spot + Vector3(16.0, 3.0, 8.0), 66.0]
+	if _time < _ENCORE:
+		return _from(12.0 - (_time - _BOW) * 0.5, -3.0, 4.6, Vector3.UP * _tall * 0.5, 62.0, shake)
+	if _time < 8.6:
+		return _from(14.0, 1.8, 4.0, Vector3.UP * _tall * 0.62, 68.0, 0.05)
+	return _from(13.0 + (_time - 8.6) * 0.6, -3.2, 3.8, Vector3.UP * 4.4, 76.0, shake)
 
 
 # The camera
 
 ## [camera, what it looks at, how wide]
 func shot() -> Array:
+	if _who == _OUTFITS.CRITIC:
+		return _bow_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

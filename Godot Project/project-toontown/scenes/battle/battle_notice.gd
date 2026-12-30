@@ -19,6 +19,11 @@ const _TITLES := {
 	"wreck": ["Wrecking Ball!", Color(0.95, 0.6, 0.1)],
 	"jokes": ["Keeping the Beat", Color(0.62, 0.3, 0.72)],
 	"loud": ["Loud Note!", Color(0.95, 0.25, 0.2)],
+	"score": ["Tonight's Score", Color(1.0, 0.7, 0.15)],
+	"finale": ["The Grand Finale", Color(0.62, 0.16, 0.46)],
+	"review": ["Bad Review!", Color(0.9, 0.14, 0.16)],
+	"verdict": ["Final Verdict!", Color(0.9, 0.14, 0.16)],
+	"overruled": ["Overruled!", Color(0.3, 0.68, 0.34)],
 	"off_beat": ["Off the Beat!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
@@ -36,6 +41,10 @@ var text := "":
 
 var _look := {}
 var _low := false
+## What stands under the card. It moves up when a card about a gag opens there.
+var roof := INF
+var _lift := 0.0
+var _under := INF
 var _age := 0.0
 
 
@@ -51,6 +60,10 @@ func _input(_event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
+	var lift := maxf(_under + 10.0 * size.y / 720.0 - roof, 0.0) if text != "" and not _low else 0.0
+	if lift != _lift:
+		_lift = lerpf(_lift, lift, 1.0 - exp(-delta * 14.0)) if absf(lift - _lift) > 0.5 and _age >= _POP else lift
+		queue_redraw()
 	if text != "" and _age < _POP:
 		_age += delta
 		queue_redraw()
@@ -98,6 +111,10 @@ func _draw() -> void:
 	if not page:
 		# Just above the gag page. The Cogs have the upper half, with their cards and icons.
 		hub.y = view.y * (0.96 if _low else (0.68 if big <= 1.0 else 0.58)) - tall * 0.5
+		_under = hub.y + tall * 0.5
+		hub.y -= _lift
+	else:
+		_under = 0.0
 	var grow := 1.0 - 0.25 * pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
 	draw_set_transform(hub * (1.0 - grow), 0.0, Vector2.ONE * grow)
 	var card := Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall))

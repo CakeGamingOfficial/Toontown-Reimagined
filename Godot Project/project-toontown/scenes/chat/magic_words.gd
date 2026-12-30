@@ -2117,7 +2117,7 @@ static func _spawn_building(scene: Node, args: PackedStringArray) -> String:
 	if suits == null or buildings == null or body == null or not suits.has_method("spawn_building"):
 		return "Cog buildings can only be spawned on a street."
 	if args.is_empty():
-		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice."
+		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice lawbot."
 	return String(suits.call("spawn_building", " ".join(args), body.global_position))
 
 

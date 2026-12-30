@@ -449,6 +449,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		arrow.size = Vector2(px, px)
 		arrow.pivot_offset = arrow.size * 0.5
 		card.dept = _TagCard.dept_in(text) if card.cog else ""
+		panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		card.lines = text.count("\n") + 1
 		card.fit(px)
 	else:
