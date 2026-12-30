@@ -100,6 +100,19 @@ const _LOCAL: Dictionary = {
 		["He takes a very deep breath first.", "That is when I go and stand somewhere else.", "I have lost two hats."],
 		["There is a tree growing in somebody's office.", "It came with the bark blueprint.", "I was told that it is not a tree. It is a filing system."],
 	],
+	19000: [
+		["Do not talk near the acorns.", "Why not? We are the ones who are listening.", "Then who is listening to us?"],
+		["The Branch Manager wants it done by noon.", "What does he want done?", "He said that somebody else would know."],
+		["That tree is sold. That one is sold, too.", "What about the squirrel?", "The squirrel is asking for too much."],
+		["All of the wires go to the farm.", "I thought that a farm had cows.", "It does. The cows are not in charge."],
+		["The seventh piece of the blueprint is up in the tree.", "It is in a briefcase, in a desk, in an office.", "I have only ever seen the bottom of the ladder."],
+		["I raked leaves for a whole day.", "Then the wind blew.", "I have asked for a meeting with the wind."],
+	],
+	10000: [
+		["The new course goes right through the woods.", "Every hole used to be a tree.", "That is why it is so quiet."],
+		["Somebody keeps hitting golf balls over our wall.", "There are notes on them.", "She has a very good swing."],
+		["He never does anything himself.", "Who told you that?", "Somebody else told me for him."],
+	],
 	13000: [
 		["Somebody named Justin Case keeps writing to us.", "He is worried. He is right to be.", "We have a drawer for his letters. It is full."],
 		["Every punchline needs three copies.", "One for us, one for the file, and one for the Director.", "I have never seen the third one come back."],

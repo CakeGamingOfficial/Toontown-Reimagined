@@ -123,7 +123,8 @@ func _find_street() -> void:
 
 ## Whether this boss has moved in yet, as far as this Toon can see.
 func _moved_in(id: String) -> bool:
-	return id != "" and _tasks.knows_line(int(_BOSSES.of(id)["hood_tier"]))
+	# The Branch Manager's treehouse was never a shop, so there is nothing else behind that door.
+	return id != "" and (bool(_BOSSES.of(id).get("home", false)) or _tasks.knows_line(int(_BOSSES.of(id)["hood_tier"])))
 
 
 func _dress_bosses() -> void:
@@ -212,7 +213,7 @@ func _refresh() -> void:
 	for job in _tasks.open_parts(_STANDING):
 		var part: Dictionary = job["part"]
 		# The yard of a Cog HQ is one place, and a playground is not.
-		if not _here(part) or (int(part["zone"]) % 1000 == 0 and int(part["zone"]) < 10000):
+		if not _here(part) or (int(part["zone"]) % 1000 == 0 and (int(part["zone"]) < 10000 or int(part["zone"]) == 19000)):
 			continue
 		var kind := String(part["kind"])
 		if kind in ["follow", "listen"] and not bool(part.get("comes", false)):
@@ -249,6 +250,8 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 		if String(part.get("look", "")) == "frozen":
 			# It stands on the street, next to whoever guards it.
 			box.global_position = _ground(point + Vector3(4.2, 0.0, 0.0))
+		elif String(part.get("look", "")) in ["sold", "stump"]:
+			box.global_position = _ground(point + Vector3(3.2, 0.0, 0.0))
 	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
 
 
@@ -302,6 +305,9 @@ func _hidden_thing(look: String) -> Node3D:
 		toon.show_style(ToonStyle.random_named("m" if randi() % 2 == 0 else "f"))
 		_turn(toon, 0.0)
 		return whole
+	if look in ["acorn", "jug", "wire", "sold", "stump"]:
+		_woods_thing(whole, look)
+		return whole
 	if look == "mic":
 		# A microphone on a stand, with its little red light on.
 		var chrome := StandardMaterial3D.new()
@@ -326,6 +332,78 @@ func _hidden_thing(look: String) -> Node3D:
 	_bit(whole, _round(0.05, 0.11, 0.9), tin, Vector3(0.18, 1.4, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -25.0))
 	_bit(whole, _round(0.61, 0.61, 0.3), oil, Vector3(0.0, -0.1, 0.0))
 	return whole
+
+
+## The things a Cog guards in Acorn Acres.
+func _woods_thing(whole: Node3D, look: String) -> void:
+	var red := _paint(Color(0.85, 0.12, 0.1))
+	match look:
+		"acorn":
+			# One that ticks has a small red light where the stem should be.
+			_bit(whole, _round(0.62, 0.62), _paint(Color(0.78, 0.5, 0.2), 0.35), Vector3(0.0, -0.1, 0.0), Vector3(1.0, 1.25, 1.0))
+			_bit(whole, _round(0.1, 0.02, 0.25), _paint(Color(0.55, 0.33, 0.12)), Vector3(0.0, -0.95, 0.0), Vector3(1.0, -1.0, 1.0))
+			_bit(whole, _round(0.72, 0.72), _paint(Color(0.36, 0.22, 0.1), 0.9), Vector3(0.0, 0.42, 0.0), Vector3(1.0, 0.55, 1.0))
+			_bit(whole, _round(0.07, 0.1, 0.35), _paint(Color(0.3, 0.18, 0.08)), Vector3(0.0, 0.92, 0.0))
+			red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_bit(whole, _round(0.12, 0.12), red, Vector3(0.0, 1.13, 0.0))
+		"jug":
+			var syrup := _paint(Color(0.62, 0.27, 0.05), 0.12)
+			_bit(whole, _round(0.55, 0.65, 1.1), syrup, Vector3(0.0, -0.15, 0.0))
+			_bit(whole, _round(0.22, 0.55, 0.4), syrup, Vector3(0.0, 0.6, 0.0))
+			_bit(whole, _round(0.26, 0.26, 0.25), red, Vector3(0.0, 0.9, 0.0))
+			_bit(whole, _round(0.63, 0.66, 0.5), _paint(Color(0.98, 0.94, 0.8)), Vector3(0.0, -0.2, 0.0))
+			_bit(whole, _hoop(0.17, 0.27), syrup, Vector3(0.5, 0.5, 0.0), Vector3.ONE, Vector3(90.0, 0.0, 0.0))
+		"wire":
+			# A coil that somebody dropped, with one copper end sticking out.
+			var rubber := _paint(Color(0.12, 0.12, 0.15), 0.4)
+			for turn in 4:
+				_bit(whole, _hoop(0.5, 0.66), rubber, Vector3(0.05 * (turn % 2), -0.3 + turn * 0.16, 0.0), Vector3.ONE, Vector3(6.0 - turn * 4.0, 0.0, 4.0))
+			_bit(whole, _round(0.08, 0.08, 0.8), rubber, Vector3(0.62, 0.5, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -20.0))
+			_bit(whole, _round(0.04, 0.04, 0.3), _paint(Color(0.95, 0.55, 0.25), 0.25), Vector3(0.8, 1.0, 0.0), Vector3.ONE, Vector3(0.0, 0.0, -20.0))
+		"sold":
+			whole.set_meta("flat", true)
+			var board := BoxMesh.new()
+			board.size = Vector3(2.4, 1.3, 0.12)
+			_bit(whole, _round(0.09, 0.09, 2.0), _paint(Color(0.45, 0.29, 0.14), 0.9), Vector3(0.0, 1.0, 0.0))
+			_bit(whole, board, _paint(Color(0.98, 0.97, 0.92)), Vector3(0.0, 2.6, 0.0))
+			for side: float in [0.0, 180.0]:
+				_letters(whole, "SOLD", Vector3(0.0, 2.6, 0.08 if side == 0.0 else -0.08), side)
+		"stump":
+			# The Branch Manager tries his stamp out on these.
+			whole.set_meta("flat", true)
+			_bit(whole, _round(1.0, 1.25, 1.3), _paint(Color(0.4, 0.26, 0.13), 0.95), Vector3(0.0, 0.65, 0.0))
+			_bit(whole, _round(0.93, 0.93, 0.06), _paint(Color(0.88, 0.7, 0.44), 0.8), Vector3(0.0, 1.31, 0.0))
+			_bit(whole, _hoop(0.62, 0.74), red, Vector3(0.0, 1.34, 0.0), Vector3(1.0, 0.3, 1.0))
+			_bit(whole, _round(0.0, 0.34, 0.5), red, Vector3(0.0, 1.36, -0.12), Vector3(1.0, 1.0, 0.1), Vector3(-90.0, 0.0, 0.0))
+			_bit(whole, _round(0.07, 0.07, 0.3), red, Vector3(0.0, 1.36, 0.26), Vector3(1.0, 1.0, 0.1), Vector3(-90.0, 0.0, 0.0))
+
+
+func _paint(color: Color, rough: float = 0.6) -> StandardMaterial3D:
+	var coat := StandardMaterial3D.new()
+	coat.albedo_color = color
+	coat.roughness = rough
+	return coat
+
+
+func _hoop(inside: float, outside: float) -> PrimitiveMesh:
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = inside
+	hoop.outer_radius = outside
+	return hoop
+
+
+func _letters(whole: Node3D, words: String, at: Vector3, heading: float) -> void:
+	var sign_words := Label3D.new()
+	sign_words.text = words
+	sign_words.font = preload("res://assets/toons/fonts/ImpressBT.ttf")
+	sign_words.font_size = 128
+	sign_words.outline_size = 0
+	sign_words.pixel_size = 0.0075
+	sign_words.modulate = Color(0.85, 0.12, 0.1)
+	sign_words.double_sided = false
+	sign_words.position = at
+	sign_words.rotation_degrees.y = heading
+	whole.add_child(sign_words)
 
 
 ## A ball, or a cylinder when it has a height.
@@ -591,12 +669,12 @@ func _crew(part: Dictionary, quest_id: int, spot: int, each: int) -> Array[Dicti
 			var codes := _ODDS.codes_of(part)
 			var code := String(codes[dice.randi_range(0, codes.size() - 1)]) if not codes.is_empty() else ""
 			if code == "":
-				code = String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], dice.randi_range(maxi(level - 1, 1), level))["code"])
+				code = String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], _ODDS.type_for(level, dice))["code"])
 			made.append({"code": code, "level": level, "wave": wave, "called": String(part.get("called", ""))})
 	# Friends of a Cog with a name come one after another, and never as many as four at once.
 	for index in int(part.get("friends", 0)):
 		var level := maxi(least - 1, 1)
-		made.append({"code": String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], dice.randi_range(maxi(level - 1, 1), level))["code"]), "level": level, "wave": 1 + floori(index / float(each)), "called": ""})
+		made.append({"code": String(_ODDS.cog_at(depts[dice.randi_range(0, depts.length() - 1)], _ODDS.type_for(level, dice))["code"]), "level": level, "wave": 1 + floori(index / float(each)), "called": ""})
 	return made
 
 

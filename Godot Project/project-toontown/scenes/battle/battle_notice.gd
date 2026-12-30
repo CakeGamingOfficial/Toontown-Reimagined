@@ -32,6 +32,10 @@ const _TITLES := {
 	"iced": ["Iced Over!", Color(0.12, 0.52, 0.86)],
 	"blizzard": ["Blizzard!", Color(0.28, 0.36, 0.72)],
 	"cracked": ["Cracked It!", Color(0.3, 0.68, 0.34)],
+	"memo": ["You Do It!", Color(0.8, 0.52, 0.06)],
+	"timber": ["Timber!", Color(0.62, 0.32, 0.12)],
+	"no_help": ["No More Help!", Color(0.3, 0.68, 0.34)],
+	"trial_cut": ["Dropped It!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 

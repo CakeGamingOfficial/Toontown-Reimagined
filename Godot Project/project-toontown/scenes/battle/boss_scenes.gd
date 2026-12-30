@@ -167,6 +167,33 @@ const SCENES: Dictionary = {
 		"ready": ["Mmmph! Mmm-mmmph!", "Mmmmmph!"],
 		"blows": ["CASE CLOSED!", "HAVE AN ICE DAY!"],
 	},
+	_OUTFITS.MANAGER: {
+		"call": ["Boss! They got past the front desk!", "Boss! We need you to do something!", "Is the boss in? No? He's always in!"],
+		"entrance": 12.6,
+		"lines": [
+			[2.7, 5.6, "Do you have an appointment?", "sit"],
+			[6.0, 7.7, "...No?", "sit"],
+			[8.0, 10.1, "Then this meeting never happened.", "sit"],
+			[10.4, 12.4, "Somebody handle this. Somebody ELSE.", "finger-wag"],
+		],
+		"shots": [
+			[0.0, Vector3(4.0, 2.6, -17.0), Vector3(0.0, 5.0, -37.5), 58.0],
+			[2.4, Vector3(-9.4, 8.8, -8.2), Vector3(-26.4, 7.7, -23.0), 48.0, "", Vector3(-0.35, -0.03, -0.3)],
+			[8.0, Vector3(-13.6, 8.6, -12.0), Vector3(-26.8, 8.3, -23.4), 48.0],
+			[10.2, Vector3(-9.6, 3.0, -9.4), "boss", 46.0],
+		],
+		"attacks": [
+			"Let's circle back to that!", "I'll have my Cogs call your Cogs!", "Per my last memo!", "Put it on my desk!",
+			"You're out on a limb!", "This is above my branch!", "Leaf it to me! No, wait. To them!", "I don't do walk-ins!",
+		],
+		"notes": ["I'll let you handle this one. I believe in you.", "You do it!", "This has YOU written all over it."],
+		"cuts": ["We're making some cuts!"],
+		"saws": ["I'll let the saw handle this one.", "Saw! My ten o'clock tree!", "That tree is over budget!"],
+		"ready": ["Any minute now...", "Tick tock, tree.", "Don't look at me. Look up!"],
+		"alone": ["You want ME to do it?", "Myself? With these?", "Is nobody on the clock?"],
+		"timbers": ["TIMBER!", "You've been cut!"],
+		"drops": ["That was... a trial cut."],
+	},
 }
 const SPEAK := "speak"
 

@@ -11,10 +11,12 @@ const METRONOME := "metronome"
 const CRITIC := "critic"
 const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
+const MANAGER := "branch_manager"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
 ## more_hp is health on top of its level, for one Toon and for each friend.
+## home is for a boss with a building of its own, which is there before the taskline is.
 const PLACES: Dictionary = {
 	GROUNDBREAKER: {
 		"slug": "oak_street", "block": 15, "zone": 5300, "shop": 5815, "hood_tier": 7, "lane": "dg.finale",
@@ -147,6 +149,32 @@ const PLACES: Dictionary = {
 		"locked": "The door is frozen shut. A sign says: \"Court is in session! No giggling!\"",
 		"lost": "The Abominable Lawbot is still holding court. You can try again.",
 	},
+	MANAGER: {
+		"slug": "pancake_pass", "block": 25, "zone": 19300, "shop": 19825, "hood_tier": 18, "lane": "aa.finale", "home": true,
+		"title": "The Branch Office", "street": "Pancake Pass", "track": "c",
+		"boss": {"code": "cr", "name": "The Branch Manager", "level": 11, "outfit": "branch_manager", "more_hp": Vector2i(20, 110)},
+		"crew": Vector2i(7, 9),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/branch_lobby.glb",
+			"office": "res://assets/buildings/boss/branch_deck.glb",
+		},
+		"lift": "res://assets/buildings/boss/branch_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/branch_manager.glb", "res://assets/buildings/boss/branch_saw.glb", "res://assets/buildings/boss/branch_timber.glb", "res://assets/buildings/boss/branch_chair.glb",
+			"res://assets/buildings/boss/branch_note.glb", "res://assets/buildings/boss/branch_bird.glb", "res://assets/buildings/boss/branch_stump.glb", "res://assets/buildings/boss/branch_leaf.glb",
+			"res://assets/buildings/boss/branch_limb_cut.glb", "res://assets/buildings/boss/branch_limb_left.glb", "res://assets/buildings/boss/branch.ogg",
+		],
+		"front": "",
+		"win": [
+			"res://assets/buildings/boss/branch_banner.glb", "res://assets/buildings/boss/branch_chair.glb", "res://assets/buildings/boss/branch_sprout.glb", "res://assets/buildings/boss/branch_bird.glb",
+			"res://assets/buildings/boss/branch_piece.glb", "res://assets/buildings/boss/branch_case.glb", "res://assets/buildings/boss/branch_saw.glb",
+			"res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb",
+			"res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb", "res://assets/buildings/boss/branch_acorn.glb",
+		],
+		"music": "res://assets/buildings/boss/branch.ogg",
+		"locked": "The door is locked. A sign says: \"By appointment only. (Don't.)\"",
+		"lost": "The Branch Manager is still up in his tree. You can try again.",
+	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
 ## from the middle of the room, and the headings are where a Cog looks.
@@ -163,6 +191,10 @@ const _NEXT_ROW := Vector3(6.0, 2.2, 0.0)
 const LOBBY_HALF := 16.0
 ## Visits at the same time each get their own rooms, this far above the last.
 const _APART := 70.0
+## Where the Branch Manager sits, on the deck, and where he stands once he has gotten up.
+const CHAIR := Vector3(-27.2, 0.45, -23.8)
+const CHAIR_STANDS := Vector3(-19.4, 0.45, -16.2)
+const CHAIR_FACES := 229.0
 const _SPOTS := 8
 
 

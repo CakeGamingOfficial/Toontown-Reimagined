@@ -36,6 +36,7 @@ const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
+const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -376,6 +377,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_CROWD.end_round(fight, beats)
 	_NIGHT.end_round(fight, beats)
 	_SNAP.end_round(fight, beats)
+	_MANAGE.end_round(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -422,6 +424,8 @@ static func notice(fight: Dictionary) -> String:
 		return _NIGHT.notice(fight, ToonNet.peer_id())
 	if not _SNAP.judge(fight).is_empty():
 		return _SNAP.notice(fight)
+	if not _MANAGE.manager(fight).is_empty():
+		return _MANAGE.notice(fight)
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -476,6 +480,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 		return _NIGHT.notice_look(fight)
 	if not _SNAP.judge(fight).is_empty():
 		return _SNAP.notice_look(fight)
+	if not _MANAGE.manager(fight).is_empty():
+		return _MANAGE.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -522,9 +528,17 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": "iced"}
 		"cold_snap", "breath", "blizzard":
 			return {"kind": "blizzard"}
+		"memo":
+			return {"kind": "memo"}
+		"cuts", "saw", "timber":
+			return {"kind": "timber"}
+		"trial_cut":
+			return {"kind": "trial_cut"}
 		"gag":
 			if bool(beat.get("cracked", false)):
 				return {"kind": "cracked"}
+			if beat.has("memo_off"):
+				return {"kind": "no_help"}
 			return {"kind": "paid" if bool(beat.get("paid", false)) else "undug"}
 		"cog":
 			return {"kind": "overtime"}

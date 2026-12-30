@@ -22803,6 +22803,312 @@
   }
  },
  "npcs": {
+  "1106": {
+   "name": "Mrs. Starch",
+   "where": "Wet Suit Dry Cleaners\nBarnacle Boulevard",
+   "zone": 1604,
+   "live": true
+  },
+  "19101": {
+   "name": "Hazel Butterworth",
+   "where": "Nuts to You\nHickory Hollow",
+   "zone": 19601,
+   "live": true
+  },
+  "19102": {
+   "name": "Russell Upp",
+   "where": "Leaf It to Us\nHickory Hollow",
+   "zone": 19602,
+   "live": true
+  },
+  "19103": {
+   "name": "Conifer Connie",
+   "where": "Pine and Dandy\nHickory Hollow",
+   "zone": 19603,
+   "live": true
+  },
+  "19104": {
+   "name": "Oakley Dokeley",
+   "where": "Oak-ay Dokay\nHickory Hollow",
+   "zone": 19604,
+   "live": true
+  },
+  "19105": {
+   "name": "Woody Grain",
+   "where": "Wood You Believe It\nHickory Hollow",
+   "zone": 19605,
+   "live": true
+  },
+  "19106": {
+   "name": "Shelly Walnut",
+   "where": "In a Nutshell\nHickory Hollow",
+   "zone": 19606,
+   "live": true
+  },
+  "19107": {
+   "name": "Maple Drizzle",
+   "where": "Sap Happy\nHickory Hollow",
+   "zone": 19607,
+   "live": true
+  },
+  "19108": {
+   "name": "Pip Leafwick",
+   "where": "Rake Expectations\nHickory Hollow",
+   "zone": 19608,
+   "live": true
+  },
+  "19109": {
+   "name": "Miss Featherly",
+   "where": "Hoot Couture\nHickory Hollow",
+   "zone": 19609,
+   "live": true
+  },
+  "19110": {
+   "name": "Tye Tangler",
+   "where": "Knot Again\nHickory Hollow",
+   "zone": 19610,
+   "live": true
+  },
+  "19111": {
+   "name": "Rye Loafer",
+   "where": "Bark-ery\nHickory Hollow",
+   "zone": 19611,
+   "live": true
+  },
+  "19112": {
+   "name": "Starla Sprig",
+   "where": "Twig and Famous\nHickory Hollow",
+   "zone": 19612,
+   "live": true
+  },
+  "19113": {
+   "name": "Professor Stumpwell",
+   "where": "Stump the Expert\nHickory Hollow",
+   "zone": 19613,
+   "live": true
+  },
+  "19114": {
+   "name": "Manny Limbs",
+   "where": "Branch Office\nHickory Hollow",
+   "zone": 19614,
+   "live": true
+  },
+  "19116": {
+   "name": "Penny Pockets",
+   "where": "Squirrel It Away\nHickory Hollow",
+   "zone": 19616,
+   "live": true
+  },
+  "19117": {
+   "name": "Twiggy Tumbles",
+   "where": "Tree-mendous Toys\nHickory Hollow",
+   "zone": 19617,
+   "live": true
+  },
+  "19118": {
+   "name": "Waltz Nutley",
+   "where": "Shell We Dance\nHickory Hollow",
+   "zone": 19618,
+   "live": true
+  },
+  "19119": {
+   "name": "Dr. Molar Roots",
+   "where": "Root Canal Dentist\nHickory Hollow",
+   "zone": 19619,
+   "live": true
+  },
+  "19121": {
+   "name": "Paige Turner-Leaf",
+   "where": "The Daily Rustle\nHickory Hollow",
+   "zone": 19621,
+   "live": true
+  },
+  "19122": {
+   "name": "Mega Bite",
+   "where": "Log In Here\nHickory Hollow",
+   "zone": 19622,
+   "live": true
+  },
+  "19123": {
+   "name": "Autumn Giggles",
+   "where": "Fall Over Laughing\nHickory Hollow",
+   "zone": 19623,
+   "live": true
+  },
+  "19124": {
+   "name": "Barkley Woofington",
+   "where": "Bough Wow\nHickory Hollow",
+   "zone": 19624,
+   "live": true
+  },
+  "1402": {
+   "name": "Penny Postcard",
+   "where": "Message Received\nDriftwood Drive",
+   "zone": 1902,
+   "live": true
+  },
+  "19207": {
+   "name": "Brook Waters",
+   "where": "Up the Creek\nS'more Street",
+   "zone": 19707,
+   "live": true
+  },
+  "19208": {
+   "name": "Snappy Lens",
+   "where": "Mug Shots\nS'more Street",
+   "zone": 19708,
+   "live": true
+  },
+  "19209": {
+   "name": "Dusty Miles",
+   "where": "Home Sweet Roam\nS'more Street",
+   "zone": 19709,
+   "live": true
+  },
+  "19210": {
+   "name": "Pepper Scorch",
+   "where": "Hot Stuff\nS'more Street",
+   "zone": 19710,
+   "live": true
+  },
+  "19212": {
+   "name": "Minnie Morsel",
+   "where": "Light Bites\nS'more Street",
+   "zone": 19712,
+   "live": true
+  },
+  "19213": {
+   "name": "Candace Waxler",
+   "where": "Wick of the Week\nS'more Street",
+   "zone": 19713,
+   "live": true
+  },
+  "19220": {
+   "name": "Rucky Sacks",
+   "where": "Pack It In\nS'more Street",
+   "zone": 19720,
+   "live": true
+  },
+  "19221": {
+   "name": "Dr. Chinwick",
+   "where": "Lantern Jaw\nS'more Street",
+   "zone": 19721,
+   "live": true
+  },
+  "19222": {
+   "name": "Coco Swirl",
+   "where": "Cocoa Loco\nS'more Street",
+   "zone": 19722,
+   "live": true
+  },
+  "19223": {
+   "name": "Snoozy Wheeler",
+   "where": "Wheely Good Naps\nS'more Street",
+   "zone": 19723,
+   "live": true
+  },
+  "19224": {
+   "name": "Wick Brightly",
+   "where": "Glow Getters\nS'more Street",
+   "zone": 19724,
+   "live": true
+  },
+  "19301": {
+   "name": "Griddle Gus",
+   "where": "Flipping Out\nPancake Pass",
+   "zone": 19801,
+   "live": true
+  },
+  "19302": {
+   "name": "Ramble Onward",
+   "where": "Full of Waffle\nPancake Pass",
+   "zone": 19802,
+   "live": true
+  },
+  "19303": {
+   "name": "Maple Stickley",
+   "where": "Sticky Business\nPancake Pass",
+   "zone": 19803,
+   "live": true
+  },
+  "19305": {
+   "name": "Shelly Recliner",
+   "where": "Over Easy Chairs\nPancake Pass",
+   "zone": 19805,
+   "live": true
+  },
+  "19306": {
+   "name": "Rye Crumbly",
+   "where": "Slice of Life\nPancake Pass",
+   "zone": 19806,
+   "live": true
+  },
+  "19307": {
+   "name": "Benny Dict",
+   "where": "Egg-stra Special\nPancake Pass",
+   "zone": 19807,
+   "live": true
+  },
+  "19308": {
+   "name": "Count Crunchula",
+   "where": "Cereal Numbers\nPancake Pass",
+   "zone": 19808,
+   "live": true
+  },
+  "19310": {
+   "name": "Drizzle Loafer",
+   "where": "Slow Pour Shoes\nPancake Pass",
+   "zone": 19810,
+   "live": true
+  },
+  "19311": {
+   "name": "Maybelle Soso",
+   "where": "Waffling On\nPancake Pass",
+   "zone": 19811,
+   "live": true
+  },
+  "19312": {
+   "name": "Judge Dribbles",
+   "where": "Pour Decisions\nPancake Pass",
+   "zone": 19812,
+   "live": true
+  },
+  "19313": {
+   "name": "Dot Precise",
+   "where": "Eggs-actly\nPancake Pass",
+   "zone": 19813,
+   "live": true
+  },
+  "19314": {
+   "name": "Al Phabet",
+   "where": "Stack to Basics\nPancake Pass",
+   "zone": 19814,
+   "live": true
+  },
+  "19319": {
+   "name": "Melody Ladle",
+   "where": "Spoonful Tunes\nPancake Pass",
+   "zone": 19819,
+   "live": true
+  },
+  "19320": {
+   "name": "Welcome Matt",
+   "where": "Crumb On In\nPancake Pass",
+   "zone": 19820,
+   "live": true
+  },
+  "19322": {
+   "name": "Bessie Creamer",
+   "where": "Milk It\nPancake Pass",
+   "zone": 19822,
+   "live": true
+  },
+  "19323": {
+   "name": "Patch Loaf",
+   "where": "Crumb Together\nPancake Pass",
+   "zone": 19823,
+   "live": true
+  },
   "3122": {
    "name": "Lucy Luge",
    "where": "Nothing to Luge\nWalrus Way",

@@ -15,6 +15,7 @@ const METRONOME := "metronome"
 const CRITIC := "critic"
 const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
+const MANAGER := "branch_manager"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
 	SUPERVISOR: {
@@ -64,6 +65,11 @@ const _CLOTH: Dictionary = {
 		"torso": "res://assets/cogs/cloth/abominable_lawbot_blazer.png",
 		"arms": "res://assets/cogs/cloth/abominable_lawbot_sleeve.png",
 		"legs": "res://assets/cogs/cloth/abominable_lawbot_leg.png",
+	},
+	MANAGER: {
+		"torso": "res://assets/cogs/cloth/branch_manager_blazer.png",
+		"arms": "res://assets/cogs/cloth/branch_manager_sleeve.png",
+		"legs": "res://assets/cogs/cloth/branch_manager_leg.png",
 	},
 }
 const _GRIP := Basis(Vector3(-0.15, -0.96, -0.24), Vector3(-0.73, 0.27, -0.63), Vector3(0.67, 0.08, -0.74))
@@ -137,7 +143,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -196,6 +202,8 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 		_swap_head(actor, "res://assets/cogs/heads/night_auditor.glb", 1.3)
 	if outfit == LAWBOT:
 		_swap_head(actor, "res://assets/cogs/heads/abominable_lawbot.glb", 1.3)
+	if outfit == MANAGER:
+		_swap_head(actor, "res://assets/cogs/heads/branch_manager.glb", 1.3)
 	if outfit == CRITIC:
 		_swap_head(actor, "res://assets/cogs/heads/critic.glb", 1.45)
 		_add_pen(actor)

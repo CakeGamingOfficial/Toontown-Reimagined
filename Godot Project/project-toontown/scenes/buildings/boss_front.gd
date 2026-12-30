@@ -54,9 +54,23 @@ const _COURT_SOLID: Array = [
 	[Vector3(24.6, -7.6, 3.4), Vector3(4.2, 4.2, 6.8)],
 	[Vector3(-7.6, -7.9, 1.9), Vector3(3.8, 3.8, 3.8)],
 ]
+## The Branch Manager's treehouse is a whole building, in the street's own axes with Y up. These are
+## its roots, the things in front of it, the balcony the bucket hangs from, and his bird.
+const _TREE_SOLID: Array = [
+	[Vector3(-8.2, 3.0, 0.4), Vector3(8.6, 6.0, 5.4)],
+	[Vector3(8.2, 3.0, 0.4), Vector3(8.6, 6.0, 5.4)],
+	[Vector3(-3.8, 3.0, 0.9), Vector3(1.8, 6.0, 2.6)],
+	[Vector3(3.8, 3.0, 0.9), Vector3(1.8, 6.0, 2.6)],
+	[Vector3(-6.6, 2.4, 4.4), Vector3(4.6, 4.8, 0.9)],
+	[Vector3(6.4, 2.5, 4.2), Vector3(2.8, 5.0, 2.0)],
+]
+const _BUCKET_AT := Vector3(-10.6, 20.4, -1.6)
+const _BIRD_AT := Vector3(3.4, 9.3, 1.25)
 const _FOG := preload("res://scenes/battle/snow_show.gd")
 
 var _thumb: Node3D
+var _bucket: Node3D
+var _bird: Node3D
 var _ball: Node3D
 var _glow: MeshInstance3D
 var _red: MeshInstance3D
@@ -77,7 +91,16 @@ static func put_on(building: Node3D, id: String) -> void:
 
 
 func _build(id: String) -> void:
-	_add(String(_PLACES.of(id)["front"]))
+	if String(_PLACES.of(id)["front"]) != "":
+		_add(String(_PLACES.of(id)["front"]))
+	if id == _PLACES.MANAGER:
+		set_meta("no_solid", true)
+		_bucket = _add("res://assets/buildings/boss/branch_bucket.glb")
+		_bucket.position = _BUCKET_AT
+		_bird = _add("res://assets/buildings/boss/branch_bird.glb")
+		_bird.position = _BIRD_AT
+		_bird.scale = Vector3.ONE * 0.62
+		_block(_TREE_SOLID)
 	if id == _PLACES.METRONOME:
 		_build_studio()
 	if id == _PLACES.AUDITOR:
@@ -216,6 +239,14 @@ func _process(delta: float) -> void:
 		var jab := absf(sin(beat * PI * 2.0)) if beat < 1.0 else 0.0
 		_thumb.position = _THUMB_AT + Vector3(0.0, 0.0, -jab * 1.6)
 		_thumb.rotation.y = sin(_age * 1.3) * 0.04
+	if _bucket != null:
+		# Somebody down below pulls it up a little, and lets it go again.
+		_bucket.position.y = _BUCKET_AT.y + sin(_age * 0.7) * 1.1
+		_bucket.rotation = Vector3(0.05 * sin(_age * 1.1), _age * 0.25, 0.07 * sin(_age * 0.9))
+	if _bird != null:
+		var turn := fmod(_age, 5.0)
+		_bird.rotation.y = 0.7 * (smoothstep(0.5, 0.7, turn) - smoothstep(2.0, 2.2, turn)) - 0.8 * (smoothstep(3.0, 3.2, turn) - smoothstep(4.2, 4.4, turn))
+		_bird.position.y = _BIRD_AT.y + 0.22 * absf(sin(_age * 9.0)) * (1.0 - smoothstep(0.3, 0.45, turn))
 	if _ball != null:
 		_ball.rotation = Vector3(0.05 * sin(_age * 0.9), 0.16 * sin(_age * 1.15), 0.0)
 	if _glow != null:

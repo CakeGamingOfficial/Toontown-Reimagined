@@ -16,6 +16,7 @@ const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
+const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -1226,6 +1227,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["double_was"] = bool(body.get("double", false))
 		body["dark_was"] = int(body.get("dark", 0))
 		body["ice_was"] = _SNAP.state(body)
+		body["memo_was"] = bool(body.get("memo", false))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
@@ -1307,6 +1309,9 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if _SNAP.blows(fighter):
 			_blizzard(fight, fighter, beats)
+			continue
+		if _MANAGE.fells(fighter):
+			_fell_tree(fight, fighter, beats)
 			continue
 		if _CROWD.rules(fighter):
 			_final_verdict(fight, fighter, beats)
@@ -1595,6 +1600,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		var dug_in := npc_hp < full_hp
 		var struck := _SNAP.strike(suit, gag_track)
 		npc_hp = _SNAP.cut(struck, npc_hp)
+		var passed := _MANAGE.strike(fight, suit, gag_track)
+		npc_hp = _MANAGE.cut(passed, npc_hp)
 		_hurt_cog(suit, npc_hp, gag_track)
 		var soaked_through := _GROUND.wash(suit, gag_track)
 		if gag_track == 3 or gag_track == ToonLoadout.THROW or gag_track == ToonLoadout.SQUIRT:
@@ -1606,6 +1613,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		var beat := _beat(line, gag_track, gag_level, toon, suit, true, npc_hp)
 		_note_ground(beat, soaked_through, dug_in)
 		_SNAP.mark(beat, suit, struck)
+		_MANAGE.mark(fight, beat, suit, passed)
 		npc_hp = full_hp
 		if revived:
 			beat["cog_hp"] = 0
@@ -1709,6 +1717,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var struck := _SNAP.strike(suit, track)
 		dealt = _SNAP.cut(struck, dealt)
 		counted = _SNAP.cut(struck, counted)
+		var passed := _MANAGE.strike(fight, suit, track)
+		dealt = _MANAGE.cut(passed, dealt)
+		counted = _MANAGE.cut(passed, counted)
 		var before_hp := int(suit.get("hp", 0))
 		_hurt_cog(suit, dealt, track)
 		var washed := _GROUND.wash(suit, track)
@@ -1725,6 +1736,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var beat := _beat(line, track, level, toon, suit, true, dealt)
 		_note_ground(beat, washed, dug_in)
 		_SNAP.mark(beat, suit, struck)
+		_MANAGE.mark(fight, beat, suit, passed)
 		_note_paid(beat, suit, toon)
 		if old_joke:
 			beat["old_joke"] = true
@@ -1807,6 +1819,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	beats.append(_beat("%s's %s lured the %s." % [who, gag, cog_name], track, level, toon, suit, true, 0))
 	_note_paid(beats.back(), suit, toon)
 	_SNAP.mark(beats.back(), suit, _SNAP.strike(suit, track))
+	_MANAGE.mark(fight, beats.back(), suit, _MANAGE.BARE)
 	if already:
 		return true
 	var trap: Variant = suit.get("trap", {})
@@ -1817,6 +1830,8 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	suit["trap"] = {}
 	var struck := _SNAP.strike(suit, 1)
 	damage = _SNAP.cut(struck, damage)
+	var passed := _MANAGE.strike(fight, suit, 1)
+	damage = _MANAGE.cut(passed, damage)
 	var before_hp := int(suit.get("hp", 0))
 	_hurt_cog(suit, damage, 1)
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
@@ -1830,6 +1845,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	var beat := _beat(line, 1, int(laid.get("level", 0)), toon, suit, true, damage)
 	beat["attack"] = "spring"
 	_SNAP.mark(beat, suit, struck)
+	_MANAGE.mark(fight, beat, suit, passed)
 	if revived:
 		beat["cog_hp"] = 0
 		beat["revived"] = true
@@ -2380,6 +2396,25 @@ func _blizzard(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The tree comes down on every Toon, unless they have hit the Branch Manager hard enough.
+func _fell_tree(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	if _MANAGE.drops_it(fight, suit):
+		beats.append(_MANAGE.drop(suit))
+		return
+	var damage := _MANAGE.tree_damage(fight)
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	var beat := _MANAGE.fell(suit)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The tree hit every Toon for %d damage!" % damage if lands else "The tree fell next to the Toons."
+	beat["banner"] = "It landed on everybody!" if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -2608,6 +2643,7 @@ func _sum_tracks(have: Variant, extra: Variant) -> Array:
 func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_NIGHT.send_home(fight)
 	_SNAP.send_home(fight)
+	_MANAGE.send_home(fight)
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
 	if not show and (reserves.is_empty() or kept.size() >= MAX_COGS):
@@ -2623,7 +2659,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary):
+			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary):
 				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
@@ -2637,6 +2673,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 				comes = _NIGHT.dark_comes(fight)
 			if _SNAP.waits(cog):
 				comes = _SNAP.comes(fight)
+			if _MANAGE.waits(cog):
+				comes = _MANAGE.comes(fight)
 		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:

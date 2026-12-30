@@ -9,13 +9,14 @@ extends SceneTree
 ## garden N  the same, for Toons who were already in Daisy Gardens
 ## melody N  the same, for Toons who were already in Minnie's Melodyland
 ## brrrgh N  the same, for Toons who were already past Dreamland
+## acorn N   the same, for Toons who were already past The Brrrgh
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
-const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650], 3000: [18, 86, 80, 800]}
-const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start", 3000: "br.start"}
-const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8}
+const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650], 3000: [18, 86, 80, 800], 19000: [50, 91, 100, 900]}
+const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start", 3000: "br.start", 19000: "aa.start"}
+const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8, 19000: 9}
 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
@@ -45,6 +46,7 @@ func _initialize() -> void:
 			_count()
 			_battle()
 			_off()
+			_crews()
 		"old":
 			for index in many:
 				# Each run takes the next stretch of starting points.
@@ -64,11 +66,14 @@ func _initialize() -> void:
 		"brrrgh":
 			for index in many:
 				_play_old_brrrgh(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
+		"acorn":
+			for index in many:
+				_play_old_acorn(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		"tally":
 			_tally()
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -170,11 +175,16 @@ func _play_new() -> void:
 			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == String(_BEGINS[hood])):
 				_fail("the next playground does not begin at its beginning: %s, %s" % [tasks.line_hood(), tasks.line.get("at")])
 			tasks.last_hood = hood
-			tasks.visited.append(hood)
+			if not tasks.visited.has(hood):
+				tasks.visited.append(hood)
 			tasks.save()
 		laff = _play(tasks, laff, hood)
 		tasks = ToonTasks.for_slot(0)
 		_look_end(tasks, "new Toon", laff, hood)
+		# Finishing a playground never hands out the bigger pouch or jar of a later one.
+		var earned := tasks.limits_earned()
+		if int(earned["carry"]) > int(_ENDS[hood][2]) or int(earned["beans"]) > int(_ENDS[hood][3]):
+			_fail("a new Toon gets too much after %d: %s" % [hood, earned])
 		if laff != int(_ENDS[hood][1]):
 			_fail("a new Toon ends %d with %d Laff" % [hood, laff])
 	# The next playground still runs on the old tasks, and it has to open.
@@ -763,11 +773,68 @@ func _play_old_brrrgh(index: int) -> void:
 	print("  ends with %d Laff" % laff)
 
 
+func _play_old_acorn(index: int) -> void:
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 3000
+	tasks.visited = [2000, 1000, 5000, 4000, 3000, 9000] as Array[int]
+	if index % 2 == 0:
+		tasks.visited.append(19000)
+	tasks._done = [101, 110, 145, 150, 175, 164, 165, 166, 167, 168, 169, 170, 171, 172, 400, 401, 4002, 5001 + index % 8] as Array[int]
+	tasks.reward_tier = 18
+	tasks.track_id = 1
+	tasks.track_progress = 65535
+	tasks.quest_carry = 9
+	tasks.teleport = [2000, 1000, 5000, 4000, 3000, 9000] as Array[int]
+	tasks.save()
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_carry = 120
+	# One Toon in eight still has the mix-up that left them a gag track short.
+	for track: int in [0, 1, 2] if index % 8 == 7 else [0, 1, 2, 3]:
+		pockets.set_gag(track, 0, 0, true)
+	pockets.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 1000, 0)
+	var laff := 103
+	var steps := index % 40
+	for turn in steps:
+		var offers: Array[Dictionary] = tasks.offers()
+		if offers.is_empty() or tasks.reward_tier >= 50:
+			break
+		var card: Dictionary = offers[randi() % offers.size()]
+		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
+		laff += _finish(tasks, int(card["id"]))
+	var before := tasks.snapshot()
+	tasks.line_try(true)
+	tasks = _again(tasks)
+	for key: String in ["track_id", "quest_carry"]:
+		if str(tasks.snapshot()[key]) != str(before[key]):
+			_fail("joining changed %s" % key)
+	var said := "old Toon after The Brrrgh, %d tasks, %d Laff, tier %d, credit %s, at %s" % [steps, laff, int(before["reward_tier"]), tasks.line.get("laff"), tasks.line.get("at", {})]
+	print(said)
+	if tasks.has_teleport(19000) != (index % 2 == 0):
+		_fail("%s: the way to Acorn Acres changed" % said)
+	for key: String in ["carry", "beans"]:
+		if int(tasks.limits_earned()[key]) < {"carry": 120, "beans": 1000}[key]:
+			_fail("%s: a bigger %s was lost" % [said, key])
+	if (tasks.makeup_choice() != 0) != (index % 8 == 7):
+		_fail("%s: the wrong Toons are offered a gag to make up for, %s with %s" % [said, tasks.makeup_choice(), tasks._owned_tracks()])
+	if tasks.line_hood() != 19000:
+		_fail("%s: is not in Acorn Acres" % said)
+		return
+	laff = _play(tasks, laff, 19000)
+	_look_end(ToonTasks.for_slot(0), said, laff, 19000)
+	if laff != 103:
+		_fail("%s: was paid for the same Laff twice, %d" % [said, laff])
+	if ToonTasks.for_slot(0).offers().is_empty():
+		_fail("%s: has nothing left to do" % said)
+	print("  ends with %d Laff" % laff)
+
+
 ## A Cog that really can walk there, picked the way the street picks one.
 func _walk(part: Dictionary, place: int) -> Dictionary:
 	var zones: Array = [place]
-	if place in [11000, 12000, 13000]:
-		var yard: Dictionary = _odds.cog_at({11000: "s", 12000: "m", 13000: "l"}[place], randi_range(1, 6)).duplicate()
+	if place in [10000, 11000, 12000, 13000]:
+		var yard: Dictionary = _odds.cog_at({10000: "c", 11000: "s", 12000: "m", 13000: "l"}[place], randi_range(1, 6)).duplicate()
 		yard["level"] = randi_range(4, 6)
 		yard["zone"] = place
 		return yard if _parts.cog_ok(part, yard) else {}
@@ -946,6 +1013,18 @@ func _battle() -> void:
 
 
 ## With the taskline off, a Toon still gets the old tasks and nothing else.
+## Every level of Cog with a name, or beside something hidden, really can be sent.
+func _crews() -> void:
+	var dice := RandomNumberGenerator.new()
+	for level in range(1, 13):
+		for turn in 200:
+			for dept: String in ["c", "l", "m", "s", "p"]:
+				if (_odds.cog_at(dept, _odds.type_for(level, dice)) as Dictionary).is_empty():
+					_fail("no level %d Cog of department %s can be sent" % [level, dept])
+					return
+	_went += 1
+
+
 func _off() -> void:
 	var tasks := _new_toon()
 	tasks.in_playground = true
@@ -1035,3 +1114,8 @@ func _tally() -> void:
 	tasks.turn_in(quest_id, 3112)
 	_same("Acorn Acres is open", tasks.has_teleport(19000), true)
 	_same("the last place is still The Brrrgh", tasks.playground_hood(), 3000)
+	tasks.note_hood(19000)
+	tasks = _again(tasks)
+	_same("that was the one free trip", tasks.has_teleport(19000), false)
+	tasks.grant_teleport(19000)
+	_same("the Branch Manager's task opens it for good", tasks.has_teleport(19000), true)

@@ -65,6 +65,8 @@ for k,a in dict(special=58,slow=31).items(): AT[k]=in_(a)
 TOPS=dict(crumb=184,sappy=226,milk=255,together=284,broke=313)
 for k,a in TOPS.items(): AT[k]=out_(a,TOP_R)
 spots(SHOPS,AT,json.load(open(os.path.join(HERE,'shops_info.json'))),lambda k:UP if k in TOPS else 0)
+# the Branch Manager's treehouse on the hilltop. Its model has its own sign, and no Cog building lands on it
+plan['place'].append(dict(b=25,d=19.0,m='branch_office',p=[54.2,18.0,-24.1],s=1,sign=[],w=15.0,yaw=-66))
 DARKEN.append((5,94,15)); cart(*polar(76.5,LOW-LINE+.8),face(*polar(76.5,1)))
 # --- the Cogs' huts and lanes
 SIDE=6.0; OUTER=[89,71,34.5,-32.5,-69,-105.5,-143.5]; must=[]

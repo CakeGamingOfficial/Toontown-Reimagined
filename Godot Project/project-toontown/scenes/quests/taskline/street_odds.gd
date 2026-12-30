@@ -92,6 +92,13 @@ static func cog_name(code: String) -> String:
 	return String((_cogs.get(code, {}) as Dictionary).get("name", "Cog"))
 
 
+## Which of a department's eight Cogs to send for a level. The biggest ones go on past eight.
+static func type_for(level: int, dice: RandomNumberGenerator) -> int:
+	if level <= 8:
+		return dice.randi_range(maxi(level - 1, 1), maxi(level, 1))
+	return dice.randi_range(clampi(level - 4, 6, 8), 8)
+
+
 static func cog_at(dept: String, type: int) -> Dictionary:
 	_read_cogs()
 	return _cogs.get("%s%d" % [dept, type], {})

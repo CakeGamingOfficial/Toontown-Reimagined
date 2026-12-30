@@ -1302,6 +1302,9 @@ func _keep_lose_face() -> void:
 		head.transform = posed
 	for child in head.get_children():
 		var part := _node3d(child)
+		# A head from cog_outfits.gd stands in for this one, which stays hidden.
+		if part is MeshInstance3D and head.has_node("OutfitHead"):
+			continue
 		if part != null and part.name != "Propeller":
 			part.visible = not popped
 

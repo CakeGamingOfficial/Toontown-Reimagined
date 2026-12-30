@@ -10,7 +10,8 @@ extends Node3D
 ## Critic hears applause for the first time in his life. He takes a bow by mistake, likes it,
 ## and takes one bow too many. The Night Auditor loses count and starts over with sheep, which
 ## puts him to sleep, until his own alarm clock goes off. The Abominable Lawbot bangs his gavel
-## one time too many. It breaks, lands on his head, and he freezes solid in his own cold.
+## one time too many. It breaks, lands on his head, and he freezes solid in his own cold. The
+## Branch Manager does something himself for once, and saws off the limb he is standing on.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -24,8 +25,9 @@ const _NOTE := "res://assets/buildings/boss/loud_note.glb"
 const _NIGHT := "res://assets/buildings/boss/auditor_%s.glb"
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
+const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -63,6 +65,12 @@ const _LINES: Dictionary = {
 		[3.9, 1.7, "Is it... c-c-cold in h-here?"],
 		[5.7, 1.1, "Ob-j-j-jec--"],
 	],
+	_OUTFITS.MANAGER: [
+		[0.1, 1.6, "Fine! I'll do it MYSELF!"],
+		[2.3, 1.9, "See? Nothing to it!"],
+		[5.0, 0.9, "...Oh."],
+		[6.0, 1.3, "I think I've... been let go."],
+	],
 }
 # The Groundbreaker's times.
 const _OPENS := 1.5
@@ -94,6 +102,14 @@ const _BREAKS := 1.7
 const _BONKS := 3.3
 const _FREEZES := 6.3
 const _CRACKS := 7.7
+# The Branch Manager's times: when he is up on the limb, when it is cut through, when it notices,
+# and when it lands. Then how high the limb is, and how far from the cut he stands.
+const _CLIMBS := 1.8
+const _CUT := 4.7
+const _LETS_GO := 7.3
+const _THUDS := 7.95
+const _LIMB_UP := 11.0
+const _LIMB_OUT := 4.6
 
 var _who := ""
 var _cog: Node3D
@@ -121,6 +137,11 @@ var _top: Node3D
 var _grip: Node3D
 var _bark: Node3D
 var _block: Node3D
+var _limb: Node3D
+var _rest: Node3D
+var _blade: Node3D
+## How high over the floor the Branch Manager is.
+var _high := 0.0
 
 
 static func has(outfit: String) -> bool:
@@ -161,6 +182,10 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		_block.visible = false
 		add_child(_block)
 		get_tree().call_group("snow_show", "calm")
+	elif outfit == _OUTFITS.MANAGER:
+		_limb = _prop(_WOOD % "limb_cut")
+		_rest = _prop(_WOOD % "limb_left")
+		_blade = _prop(_WOOD % "saw")
 	elif outfit == _OUTFITS.CRITIC:
 		_life = 7.0
 		for _index: int in 16:
@@ -191,6 +216,10 @@ func play(elapsed: float, delta: float) -> Vector2:
 				_top.visible = false
 				_grip.visible = false
 				_LAB.shatter(_cog, _block, _tall)
+			elif _who == _OUTFITS.MANAGER:
+				_limb.visible = false
+				_blade.visible = false
+				_puff(80)
 			elif _who != _OUTFITS.CRITIC:
 				_scatter()
 		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
@@ -208,6 +237,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _count_sheep(elapsed)
 	if _who == _OUTFITS.LAWBOT:
 		return _freeze(elapsed)
+	if _who == _OUTFITS.MANAGER:
+		return _saw_off(elapsed)
 	return _tick(elapsed, delta)
 
 
@@ -227,6 +258,7 @@ func place() -> void:
 	var home: Vector3 = body.get_meta("home")
 	var boom := float(_BOOM_AT[_who])
 	if _time >= boom:
+		_cog.remove_meta("tag_lift")
 		body.position = home
 		body.rotation.z = 0.0
 		body.rotation.x = 0.0
@@ -239,7 +271,8 @@ func place() -> void:
 		body.position = home + Vector3(tremble, -fall * fall * _tall * 1.5, 0.0)
 		body.visible = fall < 1.0
 		return
-	body.position = home
+	_cog.set_meta("tag_lift", _high)
+	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1)
 	body.rotation.z = _lean
 	body.rotation.x = _dip
 
@@ -548,6 +581,72 @@ func _freeze_shot() -> Array:
 	return _from(14.0 + (_time - 9.0) * 0.6, -3.2, 3.8, Vector3.UP * 4.0, 72.0, shake)
 
 
+# The Branch Manager
+
+func _saw_off(elapsed: float) -> Vector2:
+	if elapsed < _CLIMBS:
+		_high = 0.0
+		_dip = 0.0
+		_lean = sin(elapsed * 3.0) * 0.03
+		# He takes a good look at his own two hands.
+		return Vector2(0.35 + sin(elapsed * 5.0) * 0.1, 0.0)
+	var fall := clampf((elapsed - _LETS_GO) / (_THUDS - _LETS_GO), 0.0, 1.0)
+	var since := maxf(elapsed - _THUDS, 0.0)
+	var up := _LIMB_UP * (1.0 - fall * fall) + absf(sin(since * 12.0)) * exp(-since * 5.0) * 0.7
+	var cut := elapsed >= _CUT
+	var stroke := sin((elapsed - _CLIMBS) * TAU / 0.42)
+	var shake := (stroke * 0.012 if not cut else 0.0) + sin(elapsed * 50.0) * 0.012 * smoothstep(_LETS_GO - 0.7, _LETS_GO, elapsed) * (1.0 - fall)
+	# x runs away from the cut, and the limb's own thickness is under his feet.
+	var line := Basis(_side, Vector3.UP, _side.cross(Vector3.UP))
+	var start := _spot - _side * _LIMB_OUT
+	_rest.visible = elapsed < _THUDS + 0.1
+	_rest.global_transform = Transform3D(line, start + Vector3.UP * (_LIMB_UP - 1.0))
+	_limb.visible = true
+	_limb.global_transform = Transform3D(line * Basis(Vector3.BACK, shake - 0.1 * fall * (1.0 - fall) * 4.0), start + Vector3.UP * maxf(up - 1.0, 0.9) + _side * (0.12 if cut else 0.0))
+	_blade.visible = true
+	if not cut:
+		var deep := (elapsed - _CLIMBS) / (_CUT - _CLIMBS)
+		_blade.global_transform = Transform3D(Basis(-_side, _toward, _side.cross(_toward) * -1.0).orthonormalized().scaled(Vector3.ONE * 1.1), start + Vector3.UP * (_LIMB_UP + 0.5 - deep * 2.0) - _toward * (2.3 - stroke * 0.9))
+		if _first("sawing%d" % floori((elapsed - _CLIMBS) / 1.45)):
+			_sound(_WOOD.replace("%s.glb", "saw.ogg"), 3.0)
+	else:
+		# It is still on its way down when the Toons have already won.
+		var gone := elapsed - _CUT
+		_blade.visible = gone < 1.6
+		_blade.global_transform = Transform3D((line * Basis(Vector3.BACK, gone * 7.0)).scaled(Vector3.ONE * 1.1), start + _toward * 2.0 + Vector3.UP * (_LIMB_UP - 1.0 - gone * gone * 16.0))
+		if _first("crack"):
+			_sound(_HIT + "AA_drop_flowerpot.ogg")
+	if elapsed >= _LETS_GO - 0.25 and _first("creak"):
+		_sound(_WOOD.replace("%s.glb", "creak.ogg"), 2.0)
+	if elapsed >= _LETS_GO and _first("fall"):
+		_sound(_SFX + "MG_sfx_vine_game_fall.ogg")
+	if fall >= 1.0 and _first("thud"):
+		_sound(_HIT + "AA_drop_bigweight.ogg")
+		_puff(60)
+	_high = maxf(up, 1.7 if since < 9.0 else 0.0)
+	_lean = shake
+	_dip = -0.22 * smoothstep(_CUT + 0.3, _CUT + 0.7, elapsed) * (1.0 - fall)
+	if fall > 0.0 and fall < 1.0:
+		return Vector2(2.75 + sin(elapsed * 22.0) * 0.4, 0.0)
+	return Vector2(0.35 + (stroke * 0.12 if not cut else 0.0), 0.0) if fall <= 0.0 else Vector2(2.75, minf(since, 2.0))
+
+
+func _puff(count: int) -> void:
+	get_tree().call_group("timber_show", "burst", _spot + Vector3.UP * 1.5, count, 3.0)
+
+
+func _saw_shot() -> Array:
+	var shake := _jolt(9.4, 0.5) + _jolt(_THUDS, 0.35)
+	if _time < _CLIMBS:
+		return _from(9.4 - _time * 0.5, -2.4, 3.4, Vector3.UP * _tall * 0.7, 62.0, shake)
+	if _time < _CUT + 0.2:
+		return _from(17.0 - (_time - _CLIMBS) * 0.5, -3.0, _LIMB_UP + 2.6, Vector3.UP * (_LIMB_UP + 2.4) - _side * 1.6, 60.0, shake)
+	if _time < _LETS_GO - 0.1:
+		# Nothing at all happens for a moment.
+		return _from(12.5 - (_time - _CUT) * 0.6, 1.4, _LIMB_UP + 4.0, Vector3.UP * (_LIMB_UP + _tall * 0.62), 56.0, shake)
+	return _from(18.0 + maxf(_time - 9.4, 0.0) * 0.6, -3.4, 4.4, Vector3.UP * lerpf(9.0, 4.2, smoothstep(_LETS_GO, _THUDS, _time)), 70.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
@@ -558,6 +657,8 @@ func shot() -> Array:
 		return _sheep_shot()
 	if _who == _OUTFITS.LAWBOT:
 		return _freeze_shot()
+	if _who == _OUTFITS.MANAGER:
+		return _saw_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

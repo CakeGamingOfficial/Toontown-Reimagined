@@ -10,6 +10,7 @@ const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
+const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -79,6 +80,11 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 	if bool(suit.get("snapped", false)):
 		var left := maxi(int(suit.get("count", 1)), 1)
 		found.append(_effect("blizzard", "Cold Snap", "Every third round he blows a blizzard that hits every Toon. It is weaker with fewer Cogs beside him, and he can't blow while he is lured.\n%s" % ("This round!" if left == 1 else "In %s." % _count(left, "turn")), _SNAP.STORM, left, null))
+	if bool(suit.get("memo", false)):
+		found.append(_effect("memo", "Yellow Note", "Half of the damage meant for the Branch Manager goes to this Cog.\nBeat it or lure it to take the note off.", _MANAGE.NOTE, 0, null))
+	if bool(suit.get("cutting", false)):
+		var until := maxi(int(suit.get("count", 1)), 1)
+		found.append(_effect("timber", "Budget Cuts", "Every third round a tree falls on every Toon. Hit him hard enough in that round and he drops the saw and misses his turn. He can't cut while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _MANAGE.SAW, until, null))
 	if _CROWD.judging(suit):
 		found.append(_effect("score", "Tough Crowd", "Nothing hurts him while he judges your show. Every point of damage he shrugs off is still worth half a point.\nLasts until the finale.", _CROWD.GOLD, 0, null))
 	elif bool(suit.get("verdict", false)):

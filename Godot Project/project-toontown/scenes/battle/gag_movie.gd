@@ -42,6 +42,8 @@ const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _SNOW := preload("res://scenes/battle/snow_show.gd")
+const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
+const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
 const FIRE_SECONDS := 10.5
@@ -199,6 +201,8 @@ const _SHOTS: Dictionary = {
 	"past_due": {"rel": false, "x": 6.5, "y": 0.5, "z": 5.5, "look": 4.6, "along": -7.0},
 	# From beside the Cogs, so the whole line of Toons gets the blizzard in the face.
 	"snowed": {"rel": false, "x": 12.0, "y": 0.5, "z": 7.0, "look": 3.2, "along": -6.5},
+	# From high behind the Toons, with the whole tree in the picture.
+	"felled": {"rel": false, "x": -3.0, "y": -21.0, "z": 9.0, "look": 5.5, "along": 2.0},
 	# The Office Clerk with his form beside him.
 	"clerk_form": {"rel": true, "x": 2.5, "y": -14.0, "z": 0.85, "chest": true},
 	"gadget_self": {"rel": true, "x": 3.4, "y": 6.5, "z": 1.1, "chest": true},
@@ -314,6 +318,16 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _SNAP.BREATH_SECONDS
 	if kind == "blizzard":
 		return _SNAP.BLIZZARD_SECONDS + (5.6 if died else 0.0)
+	if kind == "memo":
+		return _MANAGE.NOTE_SECONDS
+	if kind == "cuts":
+		return _MANAGE.CUTS_SECONDS
+	if kind == "saw":
+		return _MANAGE.SAW_SECONDS
+	if kind == "timber":
+		return _MANAGE.TIMBER_SECONDS + (5.6 if died else 0.0)
+	if kind == "trial_cut":
+		return _MANAGE.DROP_SECONDS
 	if kind == "pet":
 		return pet_seconds(level, true)
 	if kind == "call":
@@ -1741,6 +1755,16 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _deep_breath(lead, _first_cog(marks), still, contact)
 	elif kind == "blizzard":
 		await _blizzard(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "memo":
+		await _stick_note(lead, _first_cog(marks), still, contact)
+	elif kind == "cuts":
+		await _budget_cuts(lead, _first_cog(marks), still, contact)
+	elif kind == "saw":
+		await _send_saw(lead, _first_cog(marks), still, contact)
+	elif kind == "timber":
+		await _timber(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "trial_cut":
+		await _trial_cut(lead, _first_cog(marks), still, contact)
 	elif kind == "savings":
 		await _savings(_first_cog(marks), still, contact)
 	elif kind == "pet":
@@ -2580,6 +2604,226 @@ func _blizzard(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callabl
 	for pile: Node3D in piles:
 		if is_instance_valid(pile):
 			pile.queue_free()
+
+
+func _deck() -> Node:
+	return get_tree().get_first_node_in_group("timber_show")
+
+
+## He holds the note up, and sticks it on a helper without even looking.
+func _stick_note(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var on := _cog_by_id(int(lead.get("on", 0)))
+	if not _live(cog) or on == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.6)
+	var paper := _TIMBER.take(self, "note", 1.0)
+	_spawned.append(paper)
+	var tall := clampf(on.global_position.distance_to(_mouth(on)) * 0.95, 4.0, 10.0)
+	var gate := {}
+	await _run(_MANAGE.NOTE_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "throw-paper", elapsed + 0.3 if elapsed < 2.4 else 0.0)
+		var goes := _MANAGE.STUCK_AT - 0.65
+		var along := clampf((elapsed - goes) / 0.65, 0.0, 1.0)
+		if elapsed < goes:
+			_THEATER.hold(cog, paper, 0.1, sin(elapsed * 9.0) * 0.12)
+			paper.scale = Vector3.ONE * maxf(smoothstep(0.1, 0.35, elapsed), 0.01)
+			paper.set_meta("from", paper.global_position)
+		elif along < 1.0 and _live(on):
+			var from: Vector3 = paper.get_meta("from", _mouth(cog))
+			var to := on.global_transform * _TIMBER.note_at(tall)
+			paper.global_transform = Transform3D(Basis(Vector3.UP, on.global_rotation.y + PI + along * TAU) * Basis(Vector3.RIGHT, sin(along * 12.0) * 0.5), from.lerp(to, along) + Vector3.UP * sin(along * PI) * 1.8)
+		_once("note-throw", elapsed, goes, "SA_powertie_throw.ogg")
+		_once("note-stick", elapsed, _MANAGE.STUCK_AT, "res://assets/audio/sfx/GUI_balloon_popup.ogg")
+		if elapsed >= _MANAGE.STUCK_AT and _latch(gate, "stuck"):
+			paper.visible = false
+			contact.call()
+		if elapsed >= _MANAGE.STUCK_AT and _live(on):
+			_react_one(on, "glower", elapsed - _MANAGE.STUCK_AT)
+	)
+	_react_one(on, "", 0.0)
+	if is_instance_valid(paper):
+		paper.queue_free()
+
+
+## Up comes the golden saw. From now on there are cuts.
+func _budget_cuts(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _MANAGE.CUTS_SECONDS)
+	var blade := _TIMBER.take(self, "saw", 1.1)
+	_spawned.append(blade)
+	var gate := {}
+	await _run(_MANAGE.CUTS_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "finger-wag", maxf(elapsed - 0.3, 0.0))
+		_THEATER.hold(cog, blade, 0.15 + sin(elapsed * 6.0) * 0.12, sin(elapsed * 4.0) * 0.25)
+		blade.scale = Vector3.ONE * 1.1 * maxf(smoothstep(0.6, 1.0, elapsed) * (1.0 + 0.25 * sin(clampf(elapsed - 0.8, 0.0, 0.4) / 0.4 * PI)), 0.01)
+		_once("cuts-saw", elapsed, 0.8, "res://assets/audio/sfx/ice_score_rise.ogg")
+		_once("cuts-try", elapsed, _MANAGE.CALLED_AT, "res://assets/buildings/boss/branch_saw.ogg")
+		if elapsed >= _MANAGE.CALLED_AT and _latch(gate, "called"):
+			contact.call()
+	)
+	if is_instance_valid(blade):
+		blade.queue_free()
+
+
+## A tree has grown beside the Cogs. He throws the saw at it, and the saw gets to work by itself.
+func _send_saw(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var deck := _deck()
+	if not _live(cog) or deck == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.8)
+	var cuts := int(lead.get("cuts", 1))
+	var blade: Node3D = deck.call("saw")
+	blade.set_meta("size", 1.1)
+	deck.set("busy", true)
+	var goes := _MANAGE.SAWS_AT - 0.8
+	var gate := {}
+	await _run(_MANAGE.SAW_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(blade):
+			return
+		_react_one(cog, "throw-paper", elapsed + 0.3 if elapsed < 2.6 else 0.0)
+		var up := clampf((elapsed - 0.2) / 0.6, 0.0, 1.0)
+		deck.call("stand_tree", cuts, up * (1.0 + 0.25 * sin(up * PI)))
+		if elapsed >= 0.2 and _latch(gate, "grow"):
+			deck.call("burst", deck.call("tree_spot", cuts), 30, 1.6)
+		_once("tree-grow", elapsed, 0.2, "res://assets/audio/sfx/GUI_balloon_popup.ogg")
+		_once("saw-throw", elapsed, goes, "AA_pie_throw_only.ogg")
+		if elapsed < goes:
+			_THEATER.hold(cog, blade, -0.4 - elapsed * 0.4, 0.0)
+			blade.set_meta("from", blade.global_position)
+		elif elapsed < _MANAGE.SAWS_AT:
+			var along := (elapsed - goes) / 0.8
+			var end: Transform3D = deck.call("saw_place", cuts, 0.0)
+			var from: Vector3 = blade.get_meta("from", _mouth(cog))
+			blade.global_transform = Transform3D((end.basis.orthonormalized() * Basis(Vector3.BACK, (1.0 - along) * TAU * 3.0)).scaled(Vector3.ONE * lerpf(1.1, 1.25, along)), from.lerp(end.origin, along) + Vector3.UP * sin(along * PI) * 3.0)
+		else:
+			deck.call("cut_at", cuts, sin((elapsed - _MANAGE.SAWS_AT) * TAU / 0.48))
+			_once("saw-cuts", elapsed, _MANAGE.SAWS_AT, "res://assets/buildings/boss/branch_saw.ogg")
+			if _latch(gate, "stuck"):
+				deck.call("burst", end_of(deck, cuts), 14, 0.4)
+				contact.call()
+	)
+	if is_instance_valid(deck):
+		deck.call("set_up", cuts)
+		deck.set("busy", false)
+
+
+func end_of(deck: Node, cuts: int) -> Vector3:
+	return (deck.call("saw_place", cuts, -1.0) as Transform3D).origin
+
+
+## The saw comes through, and the tree comes down on everybody.
+func _timber(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var deck := _deck()
+	var hit: Array[ToonActor] = []
+	var target := Vector3.ZERO
+	var count := 0
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon == null:
+			continue
+		target += toon.global_position
+		count += 1
+		if bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	if not _live(cog) or deck == null or count == 0:
+		contact.call()
+		return
+	target /= float(count)
+	if not bool(lead.get("hit", false)):
+		# It comes down behind them.
+		target += _forward(cog) * 14.0
+	var cuts := int(lead.get("cuts", 1))
+	deck.set("busy", true)
+	_shout(cog, String(lead.get("said", "")), 3.0)
+	var gate := {}
+	await _run(_MANAGE.TIMBER_SECONDS, still, func(elapsed: float) -> void:
+		if not is_instance_valid(deck):
+			return
+		_react_one(cog, "finger-wag" if elapsed < 2.4 else "", elapsed if elapsed < 2.4 else 0.0)
+		var blade: Node3D = deck.call("saw")
+		if elapsed < _MANAGE.FALLS_AT:
+			deck.call("cut_at", cuts, sin(elapsed * TAU / 0.24))
+			deck.call("stand_tree", cuts, 1.0)
+			(deck.call("tree") as Node3D).position += Vector3(sin(elapsed * 70.0), 0.0, sin(elapsed * 61.0)) * 0.05
+			_once("timber-saw", elapsed, 0.0, "res://assets/buildings/boss/branch_saw.ogg")
+		else:
+			blade.visible = elapsed < _MANAGE.LANDS_AT
+			var fall := clampf((elapsed - _MANAGE.FALLS_AT) / (_MANAGE.LANDS_AT - _MANAGE.FALLS_AT), 0.0, 1.0)
+			var since := maxf(elapsed - _MANAGE.LANDS_AT, 0.0)
+			deck.call("tip_tree", cuts, minf(pow(fall, 2.6), 1.0) - 0.07 * exp(-since * 6.0) * absf(sin(since * 11.0)), target)
+			_once("timber-creak", elapsed, _MANAGE.FALLS_AT - 0.2, "res://assets/buildings/boss/branch_creak.ogg")
+			if _latch(gate, "stump"):
+				deck.call("stump", cuts)
+		_once("timber-land", elapsed, _MANAGE.LANDS_AT, "AA_drop_bigweight.ogg")
+		if elapsed < _MANAGE.LANDS_AT:
+			return
+		var after := elapsed - _MANAGE.LANDS_AT
+		if _latch(gate, "leaves"):
+			deck.call("burst", target + Vector3.UP * 1.5, 120, 5.0)
+			contact.call()
+		for toon: ToonActor in hit:
+			if is_instance_valid(toon):
+				toon.pose_action("cringe", after)
+		# The tree is gone in one more puff of leaves.
+		var gone := smoothstep(1.5, 1.8, after)
+		var tree: Node3D = deck.call("tree")
+		if gone > 0.0 and _latch(gate, "gone"):
+			deck.call("burst", target + Vector3.UP, 70, 5.0)
+		tree.visible = gone < 1.0
+		if gone < 1.0 and gone > 0.0:
+			tree.scale = Vector3.ONE * _TIMBER.TREE_SIZE * (1.0 - gone)
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+	if is_instance_valid(deck):
+		deck.call("set_up", 0)
+		deck.set("busy", false)
+
+
+## The saw jumps out of the tree, goes over the rail, and falls a very long way.
+func _trial_cut(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var deck := _deck()
+	if not _live(cog) or deck == null:
+		contact.call()
+		return
+	var cuts := int(lead.get("cuts", 1))
+	deck.set("busy", true)
+	var gate := {}
+	await _run(_MANAGE.DROP_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(deck):
+			return
+		var blade: Node3D = deck.call("saw")
+		deck.call("stand_tree", cuts, 1.0 - smoothstep(4.3, 4.7, elapsed))
+		if elapsed < _MANAGE.DROPS_AT:
+			deck.call("cut_at", cuts, sin(elapsed * TAU / 0.24))
+			_once("trial-saw", elapsed, 0.0, "res://assets/buildings/boss/branch_saw.ogg")
+			return
+		var since := elapsed - _MANAGE.DROPS_AT
+		if _latch(gate, "off"):
+			contact.call()
+		var spot: Vector3 = deck.call("tree_spot", cuts)
+		var out := (spot - cog.global_position).slide(Vector3.UP).normalized()
+		blade.visible = since < 2.0
+		blade.global_transform = Transform3D((Basis(out.cross(Vector3.UP), -since * 9.0) * Basis(Vector3.UP, atan2(out.x, out.z))).scaled(Vector3.ONE * 1.25), spot + Vector3.UP * (2.0 + since * 13.0 - since * since * 9.5) + out * since * 13.0)
+		_once("trial-ping", elapsed, _MANAGE.DROPS_AT, "res://assets/audio/battle/AA_drop_boat_miss.ogg")
+		_once("trial-fall", elapsed, _MANAGE.DROPS_AT + 0.5, "res://assets/audio/battle/incoming_whistleALT.ogg")
+		_once("trial-land", elapsed, _MANAGE.DROPS_AT + 2.1, "res://assets/audio/battle/AA_drop_boat_cog.ogg")
+		_react_one(cog, "glower", since)
+		if since >= 1.9 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("said", "")), 1.9)
+	)
+	if is_instance_valid(deck):
+		deck.call("set_up", 0)
+		deck.set("busy", false)
 
 
 ## Where the camera is while he writes a review. It leaves room over his wig for what he says.
@@ -6373,6 +6617,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, shot, "battle")
 		if kind == "blizzard":
 			_aim_open = _SNAP.HIT_AT - 0.75
+		return
+	if kind in _MANAGE.KINDS:
+		var shot := "cog_row" if kind == "memo" else ("tee" if kind == "cuts" else "felled")
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, shot, "battle")
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")

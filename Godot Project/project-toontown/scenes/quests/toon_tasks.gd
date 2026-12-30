@@ -340,7 +340,7 @@ const _LATER: Dictionary = {
 	49: [4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011],
 }
 ## TeleportReward. 300 through 305 are the original playground rewards.
-## 306 through 309 are reserved for the later Cog HQ taskline.
+## 306 through 309 are reserved for the later Cog HQ taskline. 310 is the end of Acorn Acres.
 const _TELEPORT_ZONE: Dictionary = {
 	300: 2000,
 	301: 1000,
@@ -352,10 +352,15 @@ const _TELEPORT_ZONE: Dictionary = {
 	307: 12000,
 	308: 13000,
 	309: 10000,
+	310: 19000,
 }
-## No ToonTask pays teleport access to Funny Farm, Goofy Speedway or Acorn Acres. Going
-## there once is enough, and Toons who already have been there keep it.
+## Going to Funny Farm, Goofy Speedway or Acorn Acres once is enough to teleport there.
 const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
+## On the new taskline a ToonTask pays for these. Toons who had been there before keep it.
+const _TASK_ACCESS: Array[int] = [19000]
+## The old tasks gave more Laff from The Brrrgh on than the new taskline does. What is over
+## counts toward the playgrounds after it, so nobody is paid for the same Laff twice.
+const _KEEPS_OVER: Array[int] = [3000, 19000]
 ## How many stories a Cog building needs for Lil Oldman's tally.
 const _TALL := 4
 ## No ToonTask pays for Protobot HQ either. A level 50 Protobot suit does, and a
@@ -370,6 +375,7 @@ const _ZONE_NAME: Dictionary = {
 	5000: "Daisy Gardens",
 	9000: "Donald's Dreamland",
 	10000: "Bossbot HQ",
+	19000: "Acorn Acres",
 	11000: "Sellbot HQ",
 	12000: "Cashbot HQ",
 	13000: "Lawbot HQ",
@@ -1842,8 +1848,12 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 		_collect({"reward": pay, "line": info.has("lane")})
 	# First on the list, so it does not become the last place this Toon has been.
 	var ride := int(info.get("ride", 0))
-	if ride != 0 and not visited.has(ride):
-		visited.push_front(ride)
+	if ride != 0:
+		if not visited.has(ride):
+			visited.push_front(ride)
+		# One free trip, for a place that a later task pays for.
+		if _TASK_ACCESS.has(ride) and not teleport.has(ride):
+			line["ride"] = ride
 	if next_id == 0 and info.has("lane"):
 		_line_finish(info)
 	elif next_id == 0:
@@ -2120,7 +2130,7 @@ func _card(entry: Dictionary) -> Dictionary:
 			var zone := int((info["parts"][index] as Dictionary).get("zone", 0))
 			if zone == 0 or not _PARTS.is_open(info, card["more"], index):
 				continue
-			if posmod(zone, 1000) != 0 or zone >= 10000:
+			if posmod(zone, 1000) != 0 or (zone >= 10000 and zone != 19000):
 				card["zone"] = zone
 			else:
 				# It can be in another playground than the rest of the task.
@@ -2517,6 +2527,9 @@ func note_hood(hood: int) -> void:
 		preload("res://scenes/achievements/achievements.gd").note("home" if canonical == 16000 else "party")
 	if canonical < 1000 or canonical == 16000 or canonical == 18000:
 		return
+	if int(line.get("ride", 0)) == canonical:
+		line.erase("ride")
+		save()
 	if canonical == last_hood:
 		_remember(canonical)
 		return
@@ -2569,7 +2582,9 @@ func has_teleport(zone_id: int) -> bool:
 	var hood := zone_id - posmod(zone_id, 1000)
 	if hood == _PROTOBOT_HQ and DisguisePage.suit_maxed(_PROTOBOT_SUIT):
 		return true
-	return teleport.has(hood) or (_VISIT_ACCESS.has(hood) and visited.has(hood))
+	if teleport.has(hood) or int(line.get("ride", 0)) == hood:
+		return true
+	return _VISIT_ACCESS.has(hood) and visited.has(hood) and not (_TASK_ACCESS.has(hood) and _line_covers())
 
 
 ## addTeleportAccess. A quest reward and a later Cog HQ both call this.
@@ -2974,7 +2989,8 @@ func _required(tier: int) -> Array[int]:
 		return _TIER9.duplicate()
 	if tier == 10:
 		return _TIER10.duplicate()
-	var raw: Variant = _LATER.get(tier, [])
+	# The last tier goes on for good, and a Toon who finished the new taskline is past it.
+	var raw: Variant = _LATER.get(mini(tier, _LAST_TIER), [])
 	var found: Array[int] = []
 	if typeof(raw) == TYPE_ARRAY:
 		for item in raw:
@@ -3089,7 +3105,7 @@ func _candidates(key: String, npc_id: int, used: Dictionary, reuse: bool) -> Arr
 		if reward_tier <= 3:
 			if quest_tier >= 4:
 				continue
-		elif quest_tier != reward_tier:
+		elif quest_tier != mini(reward_tier, _LAST_TIER):
 			continue
 		found.append(quest_id)
 	return found
@@ -3795,6 +3811,9 @@ func _line_move_on(file: Dictionary) -> bool:
 			return false
 	reward_history.clear()
 	reward_tier = int(file["next_tier"])
+	line.erase("over")
+	if _KEEPS_OVER.has(int(file["hood"])) and int(line.get("laff", 0)) > 0:
+		line["over"] = int(line["laff"])
 	line.erase("laff")
 	# The old beginner tasks are behind a Toon who came this way. Later
 	# playgrounds look for them before they hand anything out.
@@ -3812,6 +3831,16 @@ func _line_start() -> bool:
 	if file.is_empty() or (line.get("joined", []) as Array).has(float(file["hood"])) or (line.get("joined", []) as Array).has(int(file["hood"])):
 		return false
 	var joined: Array = line.get("joined", [])
+	# What this Toon had before the taskline took over stays theirs.
+	line["limits"] = limits_earned()
+	if not bool(line.get("kept", false)):
+		line["kept"] = true
+		for hood in _TASK_ACCESS:
+			if visited.has(hood) and int(line.get("ride", 0)) != hood:
+				grant_teleport(hood)
+	var over := int(line.get("over", 0))
+	if int(file["hood"]) == 19000 and not joined.has(3000) and not joined.has(3000.0):
+		over = _brrrgh_over()
 	joined.append(int(file["hood"]))
 	line["joined"] = joined
 	var laff := 0
@@ -3823,9 +3852,23 @@ func _line_start() -> bool:
 	for reward_id in earned:
 		if reward_id >= 100 and reward_id <= 109:
 			laff += reward_id - 99
-	line["laff"] = laff
+	line["laff"] = laff + over
 	_line_place(file)
 	return true
+
+
+## How much more Laff the old tasks of The Brrrgh paid than the new ones do.
+func _brrrgh_over() -> int:
+	var file := _LINE.file_for(14, true)
+	var over := 0
+	for tier: Variant in file.get("tiers", []):
+		for reward_id in _required(int(tier)):
+			over += reward_id - 99 if reward_id >= 100 and reward_id <= 109 else 0
+	for home: Dictionary in file.get("lanes", []):
+		for spot: Dictionary in home["steps"]:
+			var pay := int(spot.get("pay", 0))
+			over -= pay - 99 if pay >= 100 and pay <= 109 else 0
+	return maxi(over, 0)
 
 
 ## Whether this Toon has picked the gags that this playground trains.
@@ -3927,8 +3970,11 @@ func line_try(on: bool) -> void:
 func limits_earned() -> Dictionary:
 	var paid: Array[int] = reward_history.duplicate()
 	for tier in mini(reward_tier, _LAST_TIER):
-		paid.append_array(_required(tier))
-	var found := {"carry": 0, "beans": 0}
+		# The new taskline hands these out itself, and not in the same places.
+		if not _line_walked(tier):
+			paid.append_array(_required(tier))
+	var kept: Dictionary = line.get("limits", {})
+	var found := {"carry": int(kept.get("carry", 0)), "beans": int(kept.get("beans", 0))}
 	for reward_id in paid:
 		found["carry"] = maxi(int(found["carry"]), _carry_limit(reward_id))
 		found["beans"] = maxi(int(found["beans"]), _bean_limit(reward_id))

@@ -357,6 +357,8 @@ func place() -> void:
 			lift *= now / born
 		if actor.has_method("head_top"):
 			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
+		# A boss whose defeat takes him up off the floor takes his words along.
+		lift += float(actor.get_meta("tag_lift", 0.0))
 		var point := actor.global_position + Vector3(0.0, lift, 0.0)
 		# Somebody whose clip walks them away from where they stand keeps their name overhead.
 		var feet: Variant = actor.get_meta("tag_over") if actor.has_meta("tag_over") else null

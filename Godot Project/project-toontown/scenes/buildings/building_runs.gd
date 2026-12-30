@@ -691,6 +691,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run)
 	if String(run["place"]) == _PLACES.LAWBOT:
 		return _night_cogs(run, 9000000, "in_snap")
+	if String(run["place"]) == _PLACES.MANAGER:
+		return _night_cogs(run, 9500000, "in_timber")
 	var about := _PLACES.of(String(run["place"]))
 	var boss: Dictionary = about["boss"]
 	var crew: Vector2i = about["crew"]
@@ -809,6 +811,10 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				row[key] = String(boss[key])
 			var more: Vector2i = boss["more_hp"]
 			row.merge({"titled": true, "boss": true, "more_hp": more.x + more.y * (party - 1)}, true)
+			if String(run["place"]) == _PLACES.MANAGER:
+				# He doesn't take the lift. He is in his chair the whole time.
+				var stands := origin + _PLACES.CHAIR_STANDS
+				row["pos"] = [stands.x, stands.y, stands.z]
 		else:
 			row = _show_row(String(about["track"]), randi_range(crew.x, crew.y), number + index, spot)
 		if first:
@@ -818,7 +824,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 		if index == shift + helpers + 1:
 			row[waits] = true
 		row["join"] = 100
-		row["from_h"] = 180.0
+		row["from_h"] = _PLACES.CHAIR_FACES if leads and String(run["place"]) == _PLACES.MANAGER else 180.0
 		reserves.append(row)
 	var heads := _stand_headings("office", active.size())
 	for index: int in active.size():

@@ -122,6 +122,11 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "He covers Cogs in ice, and they take half damage. At half health he starts to blow blizzards.", "tip": "Two different gag tracks crack the ice.",
 	},
 	{
+		"id": "boss_branch", "dept": "c", "name": "The Branch Manager", "place": "Pancake Pass", "outfit": _OUTFITS.MANAGER,
+		"codes": ["cr"], "levels": Vector2i(11, 11), "move": "You Do It!",
+		"about": "A helper with his yellow note takes half of his damage. At half health he starts to cut down trees.", "tip": "Hit him hard to make him drop the saw.",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

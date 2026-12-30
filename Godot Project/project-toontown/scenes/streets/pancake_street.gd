@@ -16,6 +16,8 @@ const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
 const _WOODS := preload("res://scenes/places/acorn_playground.gd")
 const _FARM := preload("res://scenes/places/farm_playground.gd")
 const _SHOPS := "res://assets/neighborhoods/acorn_playground/pancake/shops/%s.glb"
+## The Branch Manager's treehouse. No Cog building ever lands on it. See boss_places.gd.
+const _QUIET := {25: "The Branch Office"}
 const _HQ_AT := Vector3(5.0, 0.0, 103.0)
 const _HQ_YAW := 0.0
 ## Half of the doorway, and how wide and deep the coffee pot is.
@@ -51,7 +53,13 @@ func _model(key: String) -> PackedScene:
 
 func _sign_of(row: Dictionary) -> Array:
 	var the_sign: Array = row["sign"]
+	if the_sign.is_empty():
+		return []
 	return [Vector3(the_sign[0], the_sign[1], the_sign[2]), Vector2(the_sign[3], the_sign[4]), the_sign[5], the_sign[6]]
+
+
+func _quiet_shops() -> Dictionary:
+	return _QUIET
 
 
 func _cog_house() -> PackedScene:
