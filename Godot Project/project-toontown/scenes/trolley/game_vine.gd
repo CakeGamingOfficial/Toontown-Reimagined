@@ -27,7 +27,7 @@ const _BANANA_SCALE := 0.25
 const _ROPE_PARTS := 18
 ## Where the other two wing pictures are on the sheet, from the first one.
 const _WINGS: Array[Vector3] = [Vector3.ZERO, Vector3(0.0, 0.5, 0.0), Vector3(-0.5, 0.5, 0.0)]
-const _VINE_TEX := preload("res://assets/minigames/vine_0.png")
+const _VINE_TEX := preload("res://assets/minigames/hd/vine_0.png")
 const _PAINT := preload("res://scenes/shticker/card_art.gd")
 
 const _FALL_NOT := 0

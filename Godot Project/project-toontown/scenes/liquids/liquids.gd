@@ -363,12 +363,21 @@ static func _shader(path: String, lit: bool) -> Shader:
 
 
 static func _place(paint: BaseMaterial3D, piece: Node) -> String:
-	var path := paint.albedo_texture.resource_path if paint.albedo_texture != null else ""
+	# The model comes first. Areas share pictures, so a picture can be from somewhere else.
 	var node := piece
-	while path == "" and node != null:
-		path = node.scene_file_path
+	while node != null:
+		if node.scene_file_path.begins_with("res://assets/"):
+			var hue := _hue_in(node.scene_file_path)
+			if hue != "":
+				return hue
 		node = node.get_parent()
+	var path := paint.albedo_texture.resource_path if paint.albedo_texture != null else ""
+	var found := _hue_in(path)
+	return found if found != "" else "toontown_central"
+
+
+static func _hue_in(path: String) -> String:
 	for hue: String in ["treehouse"] + _HUES.keys():
 		if path.contains("/%s" % hue):
 			return hue
-	return "minigames" if path.contains("/parties/") else "toontown_central"
+	return "minigames" if path.contains("/parties/") else ""

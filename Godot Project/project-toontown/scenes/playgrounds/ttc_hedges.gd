@@ -248,6 +248,10 @@ static func _same_texture(mesh: MeshInstance3D, fence_tex: Texture2D) -> bool:
 	var right := fence_tex.get_image()
 	if left == null or right == null or left.is_empty() or right.is_empty():
 		return false
+	if left.is_compressed():
+		left.decompress()
+	if right.is_compressed():
+		right.decompress()
 	var mid_x := left.get_width() / 2
 	var mid_y := left.get_height() / 2
 	return left.get_pixel(0, 0) == right.get_pixel(0, 0) and left.get_pixel(mid_x, mid_y) == right.get_pixel(mid_x, mid_y)

@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## A block has about twenty textures, and each used to be a draw call. With one
 ## layered texture the whole block is a single surface, and the vertices say
-## which layer they use. Pictures bigger than a layer keep their own material.
+## which layer they use. Bigger pictures are stacked too, just as they are stored: one
+## more texture for every size and format they come in.
 
 const SIDE := 256
 ## A little of the opposite edge is kept while a picture is enlarged, so brick
@@ -43,6 +44,10 @@ var _layers: Dictionary[Texture2D, int] = {}
 var _waiting: Array[Texture2D] = []
 var _images: Array[Image] = []
 var _pictures: Texture2DArray
+## The stack a bigger picture is in, by size and format. The small ones are in "".
+var _stacks: Dictionary[Texture2D, String] = {}
+var _stack_images: Dictionary[String, Array] = {}
+var _stack_pictures: Dictionary[String, Texture2DArray] = {}
 var _materials: Dictionary[String, ShaderMaterial] = {}
 
 
@@ -50,7 +55,7 @@ func ask(material: Material) -> void:
 	var paint := material as StandardMaterial3D
 	if paint == null or paint.albedo_texture == null or not _simple(paint) or _layers.has(paint.albedo_texture):
 		return
-	_layers[paint.albedo_texture] = _layers.size() + 1
+	_layers[paint.albedo_texture] = 0
 	_waiting.append(paint.albedo_texture)
 
 
@@ -61,13 +66,37 @@ func load_next() -> bool:
 		blank.fill(Color.WHITE)
 		_images.append(blank)
 	if not _waiting.is_empty():
-		_images.append(_square(_waiting.pop_front()))
+		_take(_waiting.pop_front())
+		return true
+	for stack: String in _stack_images:
+		var tall := Texture2DArray.new()
+		tall.create_from_images(_stack_images[stack])
+		_stack_pictures[stack] = tall
+		_stack_images.erase(stack)
 		return true
 	if _pictures == null:
 		_pictures = Texture2DArray.new()
 		_pictures.create_from_images(_images)
 		_images = []
 	return false
+
+
+func _take(picture: Texture2D) -> void:
+	if _small(picture):
+		_layers[picture] = _images.size()
+		_images.append(_square(picture))
+		return
+	var image := picture.get_image()
+	if image == null or not image.is_compressed():
+		# It keeps its own material.
+		_layers.erase(picture)
+		return
+	var stack := "%dx%d %d %d" % [image.get_width(), image.get_height(), image.get_format(), 1 if image.has_mipmaps() else 0]
+	if not _stack_images.has(stack):
+		_stack_images[stack] = []
+	_layers[picture] = _stack_images[stack].size()
+	_stacks[picture] = stack
+	_stack_images[stack].append(image)
 
 
 func has(material: Material) -> bool:
@@ -88,7 +117,7 @@ func pick(paint: StandardMaterial3D) -> Vector2:
 
 
 func sheet(paint: StandardMaterial3D) -> String:
-	return "%d|%d|%d|%d" % [paint.shading_mode, paint.cull_mode, paint.render_priority, 1 if paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 0]
+	return "%s|%d|%d|%d|%d" % [_stacks.get(paint.albedo_texture, ""), paint.shading_mode, paint.cull_mode, paint.render_priority, 1 if paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 0]
 
 
 func material_for(paint: StandardMaterial3D) -> ShaderMaterial:
@@ -105,7 +134,7 @@ func material_for(paint: StandardMaterial3D) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
 	made.shader = shader
 	made.render_priority = paint.render_priority
-	made.set_shader_parameter("pictures", _pictures)
+	made.set_shader_parameter("pictures", _stack_pictures.get(_stacks.get(paint.albedo_texture, ""), _pictures))
 	_materials[key] = made
 	return made
 
@@ -119,8 +148,11 @@ static func _simple(paint: StandardMaterial3D) -> bool:
 		return false
 	if not paint.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]:
 		return false
-	var picture := paint.albedo_texture
-	return picture == null or (picture.get_width() <= SIDE and picture.get_height() <= SIDE)
+	return true
+
+
+static func _small(picture: Texture2D) -> bool:
+	return picture.get_width() <= SIDE and picture.get_height() <= SIDE
 
 
 static func _square(picture: Texture2D) -> Image:

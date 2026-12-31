@@ -42,8 +42,8 @@ static func entities(which: int) -> Array[Dictionary]:
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/offices/room_8_2.png", 12.0, Color(1.9, 1.7, 1.55))
-	_skin("floor", "res://assets/cog_hq/offices/room_5_0.png", 12.0)
+	_skin("wall", "res://assets/cog_hq/hd/bossbot_ceo_1.png", 12.0, Color(1.9, 1.7, 1.55))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_15.png", 12.0)
 	_skin("rug", "res://assets/cog_hq/offices/room_8_0.png", 8.0, Color(3.0, 3.0, 3.0))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))

@@ -67,10 +67,10 @@ var _first := true
 func _build() -> void:
 	# The second version is the other way around, with one more jet on each walkway.
 	_side = -1.0 if version == 1 else 1.0
-	_skin("wall", "res://assets/cog_hq/sellbot_factory_57.png", 9.0, Color(1.55, 1.5, 1.45))
-	_skin("floor", "res://assets/cog_hq/sellbot_factory_2.png", 12.0)
-	_skin("tank", "res://assets/cog_hq/sellbot_factory_52.png", 14.0, Color(1.05, 1.0, 1.0))
-	_skin("walk", "res://assets/cog_hq/sellbot_factory_51.png", 8.0, Color(1.45, 1.45, 1.45))
+	_skin("wall", "res://assets/cog_hq/hd/sellbot_factory_57.png", 9.0, Color(1.55, 1.5, 1.45))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 12.0)
+	_skin("tank", "res://assets/cog_hq/hd/sellbot_factory_52.png", 14.0, Color(1.05, 1.0, 1.0))
+	_skin("walk", "res://assets/cog_hq/hd/sellbot_factory_51.png", 8.0, Color(1.45, 1.45, 1.45))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5))

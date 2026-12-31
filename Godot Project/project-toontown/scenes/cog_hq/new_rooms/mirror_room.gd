@@ -65,9 +65,9 @@ var _side := 1.0
 
 func _build() -> void:
 	_side = 1.0 if version == 0 else -1.0
-	_skin("wall", "res://assets/cog_hq/mint/room_0_1.png", 15.0, Color(1.0, 1.1, 1.6))
-	_skin("floor", "res://assets/cog_hq/mint/connector_l_0.png", 15.0, Color(0.85, 0.9, 1.15))
-	_skin("side", "res://assets/cog_hq/mint/room_10_5.png", 10.0, Color(0.9, 1.0, 1.5))
+	_skin("wall", "res://assets/cog_hq/mint/hd/room_0_1.png", 15.0, Color(1.0, 1.1, 1.6))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 15.0, Color(0.85, 0.9, 1.15))
+	_skin("side", "res://assets/cog_hq/hd/sellbot_factory_8.png", 10.0, Color(0.9, 1.0, 1.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -_LONG + 0.5))
 	for way: float in [-1.0, 1.0]:

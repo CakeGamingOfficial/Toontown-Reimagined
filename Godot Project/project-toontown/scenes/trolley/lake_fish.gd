@@ -5,6 +5,15 @@ extends MeshInstance3D
 
 const _CLIP := "res://assets/minigames/%s.dat"
 const _PICTURE := "res://assets/minigames/%s_%d.png"
+## The fish that wear a picture they share with others.
+const _SHARED: Dictionary[String, String] = {
+	"balloonfish_1": "balloonfish_1",
+	"bearacuda_1": "balloonfish_1",
+	"nurseshark_2": "balloonfish_1",
+	"pbjfish_2": "balloonfish_1",
+	"pianotuna_0": "balloonfish_1",
+	"clownfish_2": "clownfish_2",
+}
 const _FPS := 24.0
 
 ## Every fish of one kind shares one set of frames.
@@ -57,6 +66,13 @@ func _process(delta: float) -> void:
 	mesh = _frames[_from + (step % count if _loops else mini(step, count - 1))]
 
 
+static func _picture(name: String, number: int) -> String:
+	var key := "%s_%d" % [name, number]
+	if _SHARED.has(key):
+		return "res://assets/minigames/hd/%s.png" % _SHARED[key]
+	return _PICTURE % [name, number]
+
+
 ## Reads a kind before it is needed, so nothing stutters when the first one swims in.
 static func ready_kind(name: String) -> void:
 	if _shoals.has(name):
@@ -79,7 +95,7 @@ static func ready_kind(name: String) -> void:
 		var picture := data.decode_s32(at)
 		var skin := StandardMaterial3D.new()
 		if picture >= 0:
-			skin.albedo_texture = load(_PICTURE % [name, picture]) as Texture2D
+			skin.albedo_texture = load(_picture(name, picture)) as Texture2D
 		skin.albedo_color = Color(data.decode_float(at + 8), data.decode_float(at + 12), data.decode_float(at + 16), data.decode_float(at + 20))
 		skin.transparency = [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, BaseMaterial3D.TRANSPARENCY_ALPHA][data.decode_s32(at + 4)]
 		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

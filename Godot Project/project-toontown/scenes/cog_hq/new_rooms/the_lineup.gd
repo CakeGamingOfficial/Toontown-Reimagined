@@ -52,10 +52,10 @@ static func cogs(_which: int) -> Array[Dictionary]:
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/offices/room_104_2.png", 12.0, Color(1.35, 1.3, 1.3))
-	_skin("floor", "res://assets/cog_hq/offices/room_5_0.png", 12.0)
+	_skin("wall", "res://assets/cog_hq/offices/hd/room_101_2.png", 12.0, Color(1.35, 1.3, 1.3))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_15.png", 12.0)
 	_skin("chart", _CHART, 16.0)
-	_skin("wood", "res://assets/cog_hq/offices/room_1_2.png", 10.0, Color(1.3, 1.2, 1.15))
+	_skin("wood", "res://assets/cog_hq/offices/hd/hall_0_2.png", 10.0, Color(1.3, 1.2, 1.15))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("chart", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5))

@@ -8,7 +8,7 @@ extends RefCounted
 ## How far a new entrance is from the front door: to the side, and out from the wall.
 const SIDE := 27.5
 const OUT := 13.0
-const _WALL := preload("res://assets/cog_hq/sellbot_factory_52.png")
+const _WALL := preload("res://assets/cog_hq/hd/sellbot_factory_52.png")
 const _BRASS := Color(0.86, 0.66, 0.2)
 
 

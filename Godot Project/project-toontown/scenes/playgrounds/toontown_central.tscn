@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://5uejmdh7kiu8" path="res://scenes/playgrounds/fly_camera.gd" id="3_fly"]
 [ext_resource type="Shader" uid="uid://c82r0rxxryirg" path="res://assets/neighborhoods/toontown_central/cloud_card.gdshader" id="4_cydwk"]
 [ext_resource type="Script" uid="uid://bb60l5vmfqmvl" path="res://scenes/playgrounds/toontown_central.gd" id="4_sky"]
-[ext_resource type="Texture2D" uid="uid://b0ttrxgkuc8pr" path="res://assets/neighborhoods/toontown_central/toontown_central_115.png" id="5_hyq2c"]
+[ext_resource type="Texture2D" path="res://assets/neighborhoods/toontown_central/hd/toontown_central_115.png" id="5_hyq2c"]
 [ext_resource type="Texture2D" uid="uid://cmc3v6xxkilr" path="res://assets/neighborhoods/toontown_central/toontown_central_116.png" id="6_6djck"]
 [ext_resource type="Shader" uid="uid://vvigff7is2ub" path="res://assets/neighborhoods/toontown_central/sky_gradient.gdshader" id="7_e80yu"]
 [ext_resource type="Texture2D" uid="uid://ca3wqlyyrukc1" path="res://assets/neighborhoods/toontown_central/toontown_central_117.png" id="8_evquv"]

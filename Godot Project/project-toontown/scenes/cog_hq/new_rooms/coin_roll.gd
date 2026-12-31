@@ -53,10 +53,10 @@ var _stop_at := -1
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/mint/room_0_1.png", 15.0, Color(1.5, 1.35, 1.1))
-	_skin("floor", "res://assets/cog_hq/mint/connector_l_0.png", 15.0)
-	_skin("ramp", "res://assets/cog_hq/mint/room_1_24.png", 10.0, Color(1.3, 1.15, 0.95))
-	_skin("side", "res://assets/cog_hq/mint/room_10_5.png", 10.0, Color(1.6, 1.35, 1.05))
+	_skin("wall", "res://assets/cog_hq/mint/hd/room_0_1.png", 15.0, Color(1.5, 1.35, 1.1))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 15.0)
+	_skin("ramp", "res://assets/cog_hq/hd/sellbot_factory_32.png", 10.0, Color(1.3, 1.15, 0.95))
+	_skin("side", "res://assets/cog_hq/hd/sellbot_factory_8.png", 10.0, Color(1.6, 1.35, 1.05))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5), _RISE)

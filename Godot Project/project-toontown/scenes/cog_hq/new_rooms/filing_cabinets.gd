@@ -51,10 +51,10 @@ var _stairs: Array[Drawer] = []
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/offices/room_8_2.png", 12.0, Color(1.7, 1.55, 1.45))
-	_skin("floor", "res://assets/cog_hq/offices/room_5_0.png", 12.0)
+	_skin("wall", "res://assets/cog_hq/hd/bossbot_ceo_1.png", 12.0, Color(1.7, 1.55, 1.45))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_15.png", 12.0)
 	_skin("files", _DRAWER, 8.0, Color(0.86, 0.86, 0.86))
-	_skin("step", "res://assets/cog_hq/offices/room_1_2.png", 10.0, Color(1.35, 1.25, 1.2))
+	_skin("step", "res://assets/cog_hq/offices/hd/hall_0_2.png", 10.0, Color(1.35, 1.25, 1.2))
 	var long := WAY_OUT.origin.z
 	var high := WAY_OUT.origin.y
 	var top := _FIRST - _TREAD * (_STEPS - 0.5)

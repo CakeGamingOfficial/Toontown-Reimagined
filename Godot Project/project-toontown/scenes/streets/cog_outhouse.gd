@@ -5,7 +5,7 @@ extends RefCounted
 ## Cog buildings' own walls, with the department's emblem over the door.
 ## farm_street.gd swaps it in and swings its door.
 
-const _PLATES := preload("res://assets/buildings/cog/suit_walls_2.png")
+const _PLATES := preload("res://assets/neighborhoods/toontown_central/hd/toontown_central_30.png")
 const _SHARED := preload("res://scenes/streets/street_buildings.gd")
 ## Pieces of that picture, in pixels. The edges are left out so nothing bleeds.
 const _RIVETS := Rect2(74, 131, 48, 57)

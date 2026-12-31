@@ -56,8 +56,8 @@ var _first := true
 func _build() -> void:
 	_steel = plain(Color(0.42, 0.44, 0.48))
 	_cloth = plain(Color(0.3, 0.27, 0.42))
-	_skin("wall", "res://assets/cog_hq/sellbot_factory_57.png", 9.0, Color(1.45, 1.45, 1.5))
-	_skin("floor", "res://assets/cog_hq/sellbot_factory_2.png", 12.0)
+	_skin("wall", "res://assets/cog_hq/hd/sellbot_factory_57.png", 9.0, Color(1.45, 1.45, 1.5))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 12.0)
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5))

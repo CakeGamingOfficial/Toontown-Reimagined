@@ -25,11 +25,11 @@ static func cogs(which: int) -> Array[Dictionary]:
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/offices/room_1_2.png", 14.0, Color(1.75, 1.6, 1.5))
-	_skin("floor", "res://assets/cog_hq/offices/room_5_0.png", 14.0, Color(1.1, 1.05, 1.0))
-	_skin("wood", "res://assets/cog_hq/offices/room_1_2.png", 7.0, Color(1.15, 1.0, 0.95))
-	_skin("rug", "res://assets/cog_hq/offices/room_104_2.png", 8.0, Color(0.95, 0.28, 0.25))
-	_skin("stone", "res://assets/cog_hq/offices/room_5_2.png", 10.0, Color(1.35, 1.32, 1.25))
+	_skin("wall", "res://assets/cog_hq/offices/hd/hall_0_2.png", 14.0, Color(1.75, 1.6, 1.5))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_15.png", 14.0, Color(1.1, 1.05, 1.0))
+	_skin("wood", "res://assets/cog_hq/offices/hd/hall_0_2.png", 7.0, Color(1.15, 1.0, 0.95))
+	_skin("rug", "res://assets/cog_hq/offices/hd/room_101_2.png", 8.0, Color(0.95, 0.28, 0.25))
+	_skin("stone", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 10.0, Color(1.35, 1.32, 1.25))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5))

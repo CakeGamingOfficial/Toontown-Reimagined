@@ -40,8 +40,8 @@ var _last := -1
 
 
 func _build() -> void:
-	_skin("wall", "res://assets/cog_hq/sellbot_factory_57.png", 9.0, Color(0.95, 1.05, 1.3))
-	_skin("floor", "res://assets/cog_hq/sellbot_factory_2.png", 12.0, Color(0.75, 0.8, 0.95))
+	_skin("wall", "res://assets/cog_hq/hd/sellbot_factory_57.png", 9.0, Color(0.95, 1.05, 1.3))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 12.0, Color(0.75, 0.8, 0.95))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5))

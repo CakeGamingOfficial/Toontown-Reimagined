@@ -4,15 +4,18 @@ extends "res://scenes/cog_hq/new_room.gd"
 ## stone posts at both doors.
 
 const _PICTURES := "res://assets/cog_hq/new_rooms/"
-const _OLD := "res://assets/cog_hq/courses/room_17_"
+const _FRINGE := "res://assets/cog_hq/hd/bossbot_country_club_11.png"
+const _STONE := "res://assets/cog_hq/courses/hd/hall_0_2.png"
+const _MUD := "res://assets/cog_hq/courses/hd/hall_0_7.png"
+const _HEDGE := "res://assets/cog_hq/courses/hd/hall_0_10.png"
 const _GATE := 12.4
 
 
 ## The looks every one of these rooms uses.
 func _lawn(tint := Color.WHITE, hedge := Color(1.9, 2.3, 1.6)) -> void:
 	_skin("grass", _PICTURES + "mowed_grass.png", 24.0, tint)
-	_skin("stone", _OLD + "4.png", 8.0, Color(1.25, 1.25, 1.25) * tint)
-	_skin("hedge", _OLD + "7.png", 12.0, hedge * tint)
+	_skin("stone", _STONE, 8.0, Color(1.25, 1.25, 1.25) * tint)
+	_skin("hedge", _HEDGE, 12.0, hedge * tint)
 
 
 ## Hedges along both sides and both ends, with a ragged top, and the posts at the doors.
@@ -33,7 +36,7 @@ func _hedges(half: float, long: float, high: float) -> void:
 
 func _ragged(at: Vector3, yaw: float, wide: float) -> void:
 	var paint := (_skins["hedge"] as StandardMaterial3D).duplicate() as StandardMaterial3D
-	paint.albedo_texture = load(_OLD + "3.png") as Texture2D
+	paint.albedo_texture = load(_FRINGE) as Texture2D
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	paint.uv1_scale = Vector3(wide / 12.0, 1.0, 1.0)
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED

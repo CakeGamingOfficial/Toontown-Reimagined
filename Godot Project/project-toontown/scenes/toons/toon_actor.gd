@@ -3569,10 +3569,7 @@ func _apply_eyes() -> void:
 		var color: Color = eye["color"] if eye.has("color") else Color.WHITE
 		var material := _face_material(texture, color, 0.5, 0.0)
 		mesh.material_override = material
-		var surfaces := 1
-		if mesh.mesh:
-			surfaces = maxi(mesh.mesh.get_surface_count(), 1)
-		for surface in surfaces:
+		for surface in mesh.get_surface_override_material_count():
 			mesh.set_surface_override_material(surface, material)
 	for pupil in _pupils:
 		var mesh_ref: Variant = pupil["mesh"]

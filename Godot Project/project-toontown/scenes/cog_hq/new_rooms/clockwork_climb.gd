@@ -58,9 +58,9 @@ var _steel: StandardMaterial3D
 func _build() -> void:
 	_brass = plain(Color(0.8, 0.55, 0.2))
 	_steel = plain(Color(0.46, 0.45, 0.46))
-	_skin("wall", "res://assets/cog_hq/sellbot_factory_57.png", 9.0, Color(1.7, 1.4, 1.2))
-	_skin("floor", "res://assets/cog_hq/sellbot_factory_2.png", 12.0, Color(1.05, 0.95, 0.88))
-	_skin("pit", "res://assets/cog_hq/sellbot_factory_52.png", 14.0, Color(1.0, 0.72, 0.55))
+	_skin("wall", "res://assets/cog_hq/hd/sellbot_factory_57.png", 9.0, Color(1.7, 1.4, 1.2))
+	_skin("floor", "res://assets/cog_hq/hd/bossbot_ceo_20.png", 12.0, Color(1.05, 0.95, 0.88))
+	_skin("pit", "res://assets/cog_hq/hd/sellbot_factory_52.png", 14.0, Color(1.0, 0.72, 0.55))
 	var long := WAY_OUT.origin.z
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, -0.5))
 	_door_wall("wall", _HALF * 2.0, _HIGH, Vector3(0.0, 0.0, long + 0.5), _TOP)

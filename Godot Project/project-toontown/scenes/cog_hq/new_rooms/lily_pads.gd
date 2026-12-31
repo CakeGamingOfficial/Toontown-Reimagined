@@ -49,7 +49,7 @@ var _dry := Vector3(0.0, 0.2, -14.0)
 
 func _build() -> void:
 	_lawn(Color(0.95, 1.0, 0.95))
-	_skin("mud", _OLD + "6.png", 14.0, Color(1.1, 1.05, 0.9))
+	_skin("mud", _MUD, 14.0, Color(1.1, 1.05, 0.9))
 	var long := WAY_OUT.origin.z
 	var side := 1.0 if version == 0 else -1.0
 	_hold = 1.6 if version == 0 else 1.2
