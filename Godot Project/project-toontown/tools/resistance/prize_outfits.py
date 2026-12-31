@@ -83,13 +83,13 @@ for k,(slug,name,paint,sl,cuff,low,belt,kind) in enumerate(SETS):
         if slug=='factory': gear(d,f,62,52,(214,218,228),belt)
         else: rect(d,f,60,120,96,GOLD); 
         if piece=='shorts': d.line([(f,130),(f,420)],fill=dk(low,.6),width=8); [rect(d,x,330,150,22,dk(low,.65),5) for x in(300,720)]
-        if piece=='skirt': im=ImageChops.offset(im,int(N*.5),0)
+        if piece=='skirt': im=ImageChops.offset(im,int(N*.5),0).rotate(180)      # a skirt's picture is kept upside down
         shade(im,'desat_%s_1.png'%piece,.52).resize((512,512),Image.LANCZOS).save(O+slug+'_'+piece+'.png')
     base=30101+k*10; P='res://'+O+slug+'_'
     mk=lambda i,n,g,p,m,s='',sk=False: {"kind":"clothing","id":base+i,"name":n,"price":0,"gender":g,"piece":p,"tex":base+i,"color":27,"map":P+m+'.png',"sleeve":s,"skirt":sk,"color_index":0,"prize":5101+k}
-    rows+=[mk(0,name+' Shirt','','shirt','shirt',P+'sleeve.png'),mk(1,name+' Shorts','m','bottom','shorts'),mk(2,name+' Skirt','f','bottom','skirt','',True)]
+    rows+=[mk(0,name+' Shirt','','shirt','shirt',P+'sleeve.png'),mk(1,name+' Shorts','','bottom','shorts'),mk(2,name+' Skirt','','bottom','skirt','',True)]
 J='assets/catalog/issue.json'; raw=io.open(J,encoding='utf8',newline='').read(); data=json.loads(raw)
-data['clothes']=[r for r in data['clothes'] if 'prize' not in r]+rows
+data['clothes']=[r for r in data['clothes'] if r['id'] not in [q['id'] for q in rows]]+rows
 out=json.dumps(data,ensure_ascii=False,indent=1)
 if '\r\n' in raw: out=out.replace('\n','\r\n')
 io.open(J,'w',encoding='utf8',newline='').write(out+(raw[len(raw.rstrip()):]))

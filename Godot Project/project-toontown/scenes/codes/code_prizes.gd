@@ -98,13 +98,14 @@ static func _read_item(low: String) -> Dictionary:
 	return {"prize": prize}
 
 
-## The same shirt cut for the other kind of Toon.
+## The same shirt cut for the other kind of Toon, or shorts that are in the catalog twice.
 static func _twins(one: Dictionary, other: Dictionary) -> bool:
 	for part: String in ["kind", "name", "piece", "map"]:
 		if String(one.get(part, "")) != String(other.get(part, "")):
 			return false
 	var cuts := String(one.get("gender", "")) + String(other.get("gender", ""))
-	return String(one["kind"]) == "clothing" and (cuts == "mf" or cuts == "fm")
+	var doubled := cuts == "" and String(one.get("piece", "")) == "bottom" and bool(one.get("skirt", false)) == bool(other.get("skirt", false))
+	return String(one["kind"]) == "clothing" and (cuts == "mf" or cuts == "fm" or doubled)
 
 
 ## Everything a code can give that matches a name, or a kind and a number.

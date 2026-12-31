@@ -48,7 +48,7 @@ def bottoms(name,c,belt,lead=False,apron=None):
     im=Image.new('RGB',(N,N),c); d=ImageDraw.Draw(im); [d.line([(x,150),(x,N)],fill=dk(c,.74),width=9) for x in range(0,N,128)]; M=N//2
     [pocket(d,M+k-65,300,130,220,c) for k in(-190,190)]; d.rectangle((0,N-90,N,N-50),fill=GOLD if lead else dk(c,.7)); d.rectangle((0,0,N,120),fill=belt); d.line([(0,122),(N,122)],fill=INK,width=8); d.rectangle((M-62,4,M+62,118),fill=GOLD,outline=INK,width=8); star(d,M,62,42,CREAM,w=5)
     if apron: d.rectangle((M-250,0,M+250,760),fill=CREAM,outline=INK,width=8); [d.rectangle((x,8,x+22,752),fill=apron) for x in range(M-222,M+240,72)]; d.rectangle((M-110,280,M+110,500),fill=CREAM,outline=INK,width=7); star(d,M,390,70,GOLD)
-    shade(roll(im,.5),'desat_skirt_1.png',.55).resize((256,256),Image.LANCZOS).save(O+name+'_skirt.png')
+    shade(roll(im,.5).rotate(180),'desat_skirt_1.png',.55).resize((256,256),Image.LANCZOS).save(O+name+'_skirt.png')
 GREEN,LEAD=(74,158,92),(58,104,196)
 for n,s in dict(sell=(226,62,70),cash=(255,190,40),law=(92,178,240),boss=(245,136,46),proto=(166,104,214)).items(): shirt(n,GREEN,s,0); shirt(n+'L',LEAD,s,1)
 for n,s in dict(sell=(226,62,70),cash=(255,190,40),law=(92,178,240),boss=(245,136,46),proto=(166,104,214)).items(): shirt(n+'C',GREEN,s,0,True); bottoms(n+'C',(222,184,124),BR,False,s)
