@@ -14,7 +14,7 @@ static func shown_color(dna: Color) -> Color:
 
 
 static func open_in(host: Node, door: Node3D) -> bool:
-	return _swing_named(host, door, "rightDoor", "doorFrameHoleRight", 100.0, 0.4)
+	return _swing_named(host, door, "rightDoor", "doorFrameHoleRight", 100.0, 0.05)
 
 
 ## The owner already swung this door. Other clients in the same place play it too.
@@ -24,6 +24,32 @@ static func share(host: Node, door: Node3D, kind: String) -> void:
 	var remotes := host.get_node_or_null("RemoteToons")
 	if remotes != null and remotes.has_method("note_door"):
 		remotes.call("note_door", door, kind)
+
+
+## The leaf that swings, wherever the door keeps it.
+static func leaf_of(door: Node3D) -> Node3D:
+	if door == null:
+		return null
+	var own := _own_leaf(door, "rightDoor")
+	return own if own != null else find_part(door, "rightDoor")
+
+
+## Stands the door open at once, for a Toon who is about to step out of it.
+static func stand_open(door: Node3D) -> bool:
+	if door == null:
+		return false
+	var leaf := _own_leaf(door, "rightDoor")
+	if leaf != null:
+		_turn_leaf(100.0, leaf)
+		return true
+	var panel := find_part(door, "rightDoor")
+	if panel == null:
+		return false
+	if not panel.has_meta("closed_basis"):
+		panel.set_meta("closed_basis", panel.transform.basis)
+	_show_panel(door, panel, find_part(door, "doorFrameHoleRight"))
+	_set_swing(100.0, panel)
+	return true
 
 
 static func close_left(host: Node, door: Node3D) -> bool:
@@ -43,7 +69,7 @@ static func _swing_named(host: Node, door: Node3D, panel_name: String, hole_name
 		var opening := leaf.create_tween()
 		if delay > 0.0:
 			opening.tween_interval(delay)
-		opening.tween_method(_turn_leaf.bind(leaf), 0.0, degrees, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		opening.tween_method(_turn_leaf.bind(leaf), 0.0, degrees, 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		return true
 	var panel := find_part(door, panel_name)
 	if panel == null:
@@ -56,7 +82,7 @@ static func _swing_named(host: Node, door: Node3D, panel_name: String, hole_name
 	if delay > 0.0:
 		tween.tween_interval(delay)
 	tween.tween_callback(_show_panel.bind(door, panel, hole))
-	tween.tween_method(_set_swing.bind(panel), 0.0, degrees, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(_set_swing.bind(panel), 0.0, degrees, 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return true
 
 
@@ -68,7 +94,7 @@ static func _close_named(host: Node, door: Node3D, panel_name: String, hole_name
 		if absf(leaf.rotation_degrees.y) < 1.0:
 			return true
 		var closing := leaf.create_tween()
-		closing.tween_method(_turn_leaf.bind(leaf), degrees, 0.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		closing.tween_method(_turn_leaf.bind(leaf), degrees, 0.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		if play_sound:
 			closing.tween_callback(_sound.bind(host, CLOSE_SFX))
 		return true
@@ -77,7 +103,7 @@ static func _close_named(host: Node, door: Node3D, panel_name: String, hole_name
 		return false
 	var hole := find_part(door, hole_name)
 	var tween := host.create_tween()
-	tween.tween_method(_set_swing.bind(panel), degrees, 0.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(_set_swing.bind(panel), degrees, 0.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_callback(_hide_panel.bind(door, hole))
 	if play_sound:
 		tween.tween_callback(_sound.bind(host, CLOSE_SFX))
@@ -115,7 +141,7 @@ static func _show_panel(door: Node3D, panel: Node3D, hole: Node3D) -> void:
 			other.visible = false
 	if hole != null and is_instance_valid(hole):
 		_lift(door, flat, hole)
-		_blacken(hole)
+		_blacken(hole, float(door.get_meta("hole_out", 0.15)))
 		hole.visible = true
 	if flat != null and is_instance_valid(flat):
 		_flat_tests_depth(flat)
@@ -368,7 +394,7 @@ static func _span(value: float, low: float, high: float) -> float:
 	return clampf((value - low) / (high - low), 0.0, 1.0)
 
 
-static func _blacken(hole: Node3D) -> void:
+static func _blacken(hole: Node3D, out: float) -> void:
 	if hole.has_meta("door_black"):
 		return
 	hole.set_meta("door_black", true)
@@ -385,9 +411,9 @@ static func _blacken(hole: Node3D) -> void:
 		# Door skins sit near local -0.09 and +0.29. The flat is the plane
 		# between them. One black card on each side covers the painted doors
 		# from either face, and the frame outside the hole still shows.
-		mesh.position.y += 0.15
+		mesh.position.y += out
 		var back := mesh.duplicate() as MeshInstance3D
-		back.position = Vector3(0.0, -0.3, 0.0)
+		back.position = Vector3(0.0, -2.0 * out, 0.0)
 		back.name = "Back"
 		mesh.add_child(back)
 

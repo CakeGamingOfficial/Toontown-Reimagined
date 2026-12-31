@@ -75,22 +75,30 @@ const _GAGS := preload("res://scenes/battle/gag_board.gd")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
 const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
-const _TAB_OPTIONS := preload("res://assets/gui/tutorial/book/tab_options.png")
-const _TAB_DISTRICT := preload("res://assets/gui/shticker/tab_district.png")
-const _TAB_MAP := preload("res://assets/gui/tutorial/book/tab_map.png")
-const _TAB_GAGS := preload("res://assets/gui/tutorial/book/tab_gags.png")
-const _TAB_TASKS := preload("res://assets/gui/tutorial/book/tab_tasks.png")
-const _TAB_FILM := preload("res://assets/gui/shticker/filmstrip.png")
-const _TAB_GEAR := preload("res://assets/gui/shticker/gallery/tab_gear.png")
-const _TAB_FISH := preload("res://assets/gui/shticker/fishing/tab_fish.png")
-const _TAB_KART := preload("res://assets/gui/shticker/tab_kart.png")
-const _TAB_GARDEN := preload("res://assets/gui/shticker/tab_garden.png")
-const _TAB_EVENTS := preload("res://assets/gui/shticker/tab_events.png")
-const _TAB_DISGUISE := preload("res://assets/gui/shticker/disguise/tab_icon.png")
+## One picture for each page, in the order of _PAGE_NAMES.
+const _TAB_ICONS: Array[Texture2D] = [
+	preload("res://assets/gui/shticker/pages/options.png"),
+	preload("res://assets/gui/shticker/pages/districts.png"),
+	preload("res://assets/gui/shticker/pages/map.png"),
+	preload("res://assets/gui/shticker/pages/gags.png"),
+	preload("res://assets/gui/shticker/pages/tasks.png"),
+	preload("res://assets/gui/shticker/pages/training.png"),
+	preload("res://assets/gui/shticker/pages/gallery.png"),
+	preload("res://assets/gui/shticker/pages/fishing.png"),
+	preload("res://assets/gui/shticker/pages/karts.png"),
+	preload("res://assets/gui/shticker/pages/golf.png"),
+	preload("res://assets/gui/shticker/pages/disguise.png"),
+	preload("res://assets/gui/shticker/pages/sos.png"),
+	preload("res://assets/gui/shticker/pages/garden.png"),
+	preload("res://assets/gui/shticker/pages/events.png"),
+	preload("res://assets/gui/shticker/pages/achievements.png"),
+	preload("res://assets/gui/shticker/pages/levels.png"),
+	preload("res://assets/gui/shticker/pages/codes.png"),
+	preload("res://assets/gui/shticker/pages/developer.png"),
+]
 const _FISH_PAGE := preload("res://scenes/shticker/fish_page.gd")
 const _KART_PAGE := preload("res://scenes/shticker/kart_page.gd")
 const _GOLF_PAGE := preload("res://scenes/shticker/golf_page.gd")
-const _GOLF_TAB := preload("res://assets/gui/golf/score_card_icon.png")
 const _SOS_PAGE := preload("res://scenes/shticker/sos_book.gd")
 const _GARDEN_PAGE := preload("res://scenes/shticker/garden_page.gd")
 const _EVENTS_PAGE := preload("res://scenes/shticker/events_page.gd")
@@ -452,7 +460,6 @@ func _build_book() -> void:
 	_cover.add_child(_disguise)
 	_pages.append(_disguise)
 	_sos = _SOS_PAGE.new()
-	_sos.connect("tab_ready", _set_sos_tab)
 	_cover.add_child(_sos)
 	_pages.append(_sos)
 	_garden = _GARDEN_PAGE.new()
@@ -479,24 +486,15 @@ func _build_book() -> void:
 	_developer.name = "DeveloperPage"
 	_cover.add_child(_developer)
 	_pages.append(_developer)
-	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("trophy"), _LEVELS_PAGE.tab_icon(), _FORM.icon("ticket"), _FORM.icon("tools")]
 	for index in _PAGE_NAMES.size():
 		var tab := Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
-		# The SOS tab is the playing-card back. Its picture arrives once that page has drawn it.
-		if index != PAGE_SOS:
-			var icon_index := index
-			if index > PAGE_SOS:
-				icon_index = index - 1
-			tab.icon = icons[icon_index]
+		tab.icon = _TAB_ICONS[index]
 		tab.expand_icon = true
 		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.add_theme_stylebox_override("normal", _tab_style(index, false))
 		tab.add_theme_stylebox_override("hover", _tab_style(index, false))
 		tab.add_theme_stylebox_override("pressed", _tab_style(index, true))
-		# The training tab is the filmstrip tinted grey, the same as the book icon.
-		if index == PAGE_TRACKS or index == PAGE_DISGUISE:
-			tab.modulate = Color(0.7, 0.7, 0.7, 1.0)
 		tab.pressed.connect(_on_tab.bind(index))
 		tab.mouse_entered.connect(_show_tab_name.bind(index))
 		tab.mouse_exited.connect(_hide_tab_name)
@@ -795,7 +793,12 @@ func _open_book() -> void:
 	var actor := _local_toon()
 	if actor != null:
 		actor.open_shticker()
-		await actor.shticker_opened
+		# The pages never wait on a Toon who cannot play it, such as one in a Cog suit.
+		var give_up := Time.get_ticks_msec() + 700
+		while is_inside_tree() and is_instance_valid(actor) and actor.opening_book() and Time.get_ticks_msec() < give_up:
+			await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	if not _open:
 		return
 	_present()
@@ -815,7 +818,10 @@ func _local_toon() -> ToonActor:
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method("local_toon"):
 		return scene.local_toon()
-	return null
+	# In a playground, a street or a shop, the walking part of the scene has the Toon.
+	var walker := scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	var actor: ToonActor = walker.call("local_toon") if walker != null and walker.has_method("local_toon") else null
+	return actor if actor != null and not actor.disguised else null
 
 
 func close() -> void:
@@ -861,12 +867,6 @@ func _set_page(index: int) -> void:
 	_show_page(_page)
 	_play(_turn_sound)
 	page_ready.emit(_page)
-
-
-func _set_sos_tab(icon: Texture2D) -> void:
-	if icon == null or PAGE_SOS >= _tabs.size():
-		return
-	_tabs[PAGE_SOS].icon = icon
 
 
 func _show_page(index: int) -> void:
@@ -1427,7 +1427,12 @@ func _leave_game() -> void:
 		_tasks.save()
 	if _loadout != null:
 		_loadout.save()
-	get_tree().quit()
+	var tree := get_tree()
+	var scene := tree.current_scene
+	var arrival: Node = scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	if arrival != null and arrival.has_method("quit_by_hole"):
+		await arrival.call("quit_by_hole")
+	tree.quit()
 
 
 func can_leave() -> bool:

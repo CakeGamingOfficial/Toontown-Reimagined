@@ -86,7 +86,7 @@ static func _share(host: Node, door: Node3D, kind: String) -> void:
 static func open(host: Node, door: Node3D, echo := true) -> void:
 	if echo:
 		_share(host, door, "hall")
-	_swing_named(host, door, "rightDoor", "doorFrameHoleRight", 100.0, 0.4)
+	_swing_named(host, door, "rightDoor", "doorFrameHoleRight", 100.0, 0.05)
 
 
 ## exitDoorEnterOpening. Coming out of a doorway uses the left door, and that

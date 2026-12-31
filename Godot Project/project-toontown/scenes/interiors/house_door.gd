@@ -133,6 +133,28 @@ static func open(host: Node, door: Node3D, echo := true) -> void:
 	_MOTION.open_in(host, door)
 
 
+static func has_leaf(door: Node3D) -> bool:
+	return _MOTION.find_part(door, "rightDoor") != null
+
+
+## How high the bottom of the opening is.
+static func sill_of(door: Node3D) -> float:
+	var hole := _MOTION.find_part(door, "doorFrameHoleRight")
+	return hole.global_position.y if hole != null else door.global_position.y
+
+
+static func leaf_of(door: Node3D) -> Node3D:
+	return _MOTION.leaf_of(door)
+
+
+static func stand_open(door: Node3D) -> bool:
+	return _MOTION.stand_open(door)
+
+
+static func shut_behind(host: Node, door: Node3D) -> bool:
+	return is_instance_valid(door) and _MOTION.close_in(host, door)
+
+
 static func play_close(host: Node) -> void:
 	_sound(host, CLOSE_SFX)
 

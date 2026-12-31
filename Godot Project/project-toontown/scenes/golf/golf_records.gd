@@ -105,7 +105,7 @@ static func award(match_id: int, game: Dictionary) -> bool:
 		var par := int(_RULES.hole(hole_id).get("par", 3))
 		par_sum += par
 		var diff := strokes - par
-		earned.append(["Hole", _worth(strokes, diff)])
+		earned.append(["Hole", _LEVELS.hole_worth(strokes, diff)])
 		if strokes == 1:
 			_bump(counts, _HOLE_IN_ONE)
 		if diff <= -2:
@@ -126,13 +126,13 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	_bump(counts, _COURSES_COMPLETED)
 	if total < par_sum:
 		_bump(counts, _UNDER_PAR)
-		earned.append(["Under par", 30])
+		earned.append(["Under par", 5 * played])
 	var course := int(game.get("course", 0))
 	var names: Array = game.get("names", [])
 	if names.size() > 1:
 		_bump(counts, _MULTIPLAYER)
 		if _won_course(slot, scores, game.get("aims", [])):
-			earned.append(["Won the round", 40])
+			earned.append(["Won the round", 10 * played])
 		if _won_course(slot, scores, game.get("aims", [])) and course >= 0 and course < 3:
 			_bump(counts, 7 + course)
 	if course >= 0 and course < courses_best.size():
@@ -141,7 +141,7 @@ static func award(match_id: int, game: Dictionary) -> bool:
 			lines.append("New best: %s %d" % [_RULES.course_title(course), total])
 	var gained := _LEVELS.earn(_LEVELS.GOLF, earned)
 	if not gained.is_empty():
-		lines.append("+%d golf experience" % gained["gained"])
+		lines.append("+%d golf experience for %d holes" % [gained["gained"], played])
 		if bool(gained["up"]):
 			lines.append("Golf " + _LEVELS.up_words(gained))
 	record["history"] = counts
@@ -150,17 +150,6 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	_write()
 	_note = "\n".join(lines)
 	return true
-
-
-## Every hole counts, and a good score on it counts for more.
-static func _worth(strokes: int, over: int) -> int:
-	if strokes == 1:
-		return 85
-	if over <= -2:
-		return 60
-	if over == -1:
-		return 45
-	return 35 if over == 0 else 25
 
 
 static func _won_course(slot: int, scores: Array, aims: Array) -> bool:

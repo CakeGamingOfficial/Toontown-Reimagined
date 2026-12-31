@@ -48,6 +48,10 @@ static var visit_on := false
 static var visit_scene := ""
 static var visit_point := Vector3.ZERO
 static var visit_heading := 0.0
+## The point is where a friend stands, not where to land.
+static var visit_beside := false
+## Whose side it is. They can walk on while the hole is opening.
+static var visit_av := 0
 
 var _codes: Array = []
 var _made: Dictionary = {}

@@ -7,6 +7,7 @@ extends RefCounted
 
 const OPEN_SFX := "res://assets/interiors/hq/Door_Open_1.ogg"
 const CLOSE_SFX := "res://assets/interiors/hq/Door_Close_1.ogg"
+const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 
 # Goofy Speedway is the only playground with this shop.
 static var hood: int = 8000
@@ -20,7 +21,14 @@ static func prepare(host: Node) -> void:
 	if building == null:
 		return
 	for index in [1, 2]:
-		_hide_holes(find_exterior_door(building, index))
+		var door := find_exterior_door(building, index)
+		_hide_holes(door)
+		# A Toon who has just come out has the camera behind them, where the shop is.
+		for side: String in ["rightDoor", "leftDoor"]:
+			var leaf := _find_starting(door, side) if door != null else null
+			if leaf != null:
+				for mesh: Node in leaf.find_children("*", "MeshInstance3D", true, false):
+					_CAMERA_WALL.cover(mesh as MeshInstance3D, building, _outward(building, index))
 
 
 static func find_building(host: Node) -> Node3D:
@@ -66,12 +74,9 @@ static func interior_enter_point(host: Node, index: int) -> Vector3:
 
 
 static func outside_drop(building: Node3D, index: int) -> Dictionary:
-	var origin := _find_exact(building, "door_origin_%d" % index)
-	var point := _approach(building, index, 8.0)
-	var heading := 0.0
-	if origin != null:
-		heading = _heading(point - origin.global_position)
-	return {"point": point, "heading": heading}
+	# Away from the shop. The door's own point is farther out than the Toon, so facing away
+	# from that had the Toon walking backwards out of the door.
+	return {"point": _approach(building, index, 8.0), "heading": _heading(_outward(building, index))}
 
 
 static func inside_drop(host: Node, index: int) -> Dictionary:
@@ -90,12 +95,50 @@ static func open(host: Node, door: Node3D, echo := true) -> void:
 	if echo:
 		preload("res://scenes/interiors/door_motion.gd").share(host, door, "kart")
 	_sound(host, OPEN_SFX)
+	_show_holes(door)
+	_swing(host, _find_starting(door, "rightDoor"), 100.0)
+	_swing(host, _find_starting(door, "leftDoor"), -100.0)
+
+
+## Both doors open at once, for a Toon walking out of them.
+static func stand_open(door: Node3D) -> bool:
+	if door == null:
+		return false
+	_show_holes(door)
+	for side: Array in [["rightDoor", 100.0], ["leftDoor", -100.0]]:
+		var panel := _find_starting(door, String(side[0]))
+		if panel == null:
+			continue
+		if not panel.has_meta("closed_basis"):
+			panel.set_meta("closed_basis", panel.transform.basis)
+		_set_swing(float(side[1]), panel)
+	return true
+
+
+static func close(host: Node, door: Node3D) -> void:
+	if not is_instance_valid(door):
+		return
+	var tween := host.create_tween().set_parallel(true)
+	for side: Array in [["rightDoor", 100.0], ["leftDoor", -100.0]]:
+		var panel := _find_starting(door, String(side[0]))
+		if panel != null and panel.has_meta("closed_basis"):
+			tween.tween_method(_set_swing.bind(panel), float(side[1]), 0.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(_hide_holes.bind(door))
+	tween.tween_callback(_sound.bind(host, CLOSE_SFX))
+
+
+## The left half of the opening faces into the shop, so from outside only the wall showed there.
+static func _show_holes(door: Node3D) -> void:
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color.BLACK
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for part_name in ["doorFrameHoleRight", "doorFrameHoleLeft"]:
 		var hole := _find_starting(door, part_name)
 		if hole != null:
 			hole.visible = true
-	_swing(host, _find_starting(door, "rightDoor"), 100.0)
-	_swing(host, _find_starting(door, "leftDoor"), -100.0)
+			for mesh: Node in hole.find_children("*", "MeshInstance3D", true, false):
+				(mesh as MeshInstance3D).material_override = dark
 
 
 static func hide_interior_holes(host: Node) -> void:

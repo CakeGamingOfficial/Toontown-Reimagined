@@ -1,7 +1,7 @@
 extends Node
 
-## DistributedTrolley. The car drives in along the station, waits, and leaves
-## once somebody is aboard. Keys and wheels spin the way animateTrolley does.
+## DistributedTrolley. The car waits at the station, leaves once somebody
+## is aboard, and drives back in for the next ride. Keys and wheels spin the way animateTrolley does.
 ## A solo ride then picks a one-player game from MinigamePlayerMatrix.
 
 const ENTER_TIME := 2.0
@@ -75,12 +75,8 @@ func setup(host: Node) -> bool:
 	_collect(_car, "key", _keys, _key_rest)
 	_collect(_car, "front_wheels", _front, _front_rest)
 	_collect(_car, "back_wheels", _back, _back_rest)
-	if _car.has_meta("trolley_skip_enter") and bool(_car.get_meta("trolley_skip_enter")):
-		_car.position = _rest
-		_mode = "wait"
-		_age = 0.0
-	else:
-		_car.position.x = _rest.x - _travel()
+	# It is already at the station when a Toon arrives. It only drives in after a ride has left.
+	_mode = "wait"
 	_clock = Label3D.new()
 	_clock.name = "TrolleyClock"
 	_clock.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -96,10 +92,6 @@ func setup(host: Node) -> bool:
 		_station.add_child(_clock)
 	_build_exit()
 	_build_fog()
-	if _mode != "wait":
-		_mode = "enter"
-		_age = 0.0
-		_play(AWAY_SFX)
 	return true
 
 

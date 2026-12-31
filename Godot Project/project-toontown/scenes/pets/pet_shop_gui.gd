@@ -11,6 +11,7 @@ const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
+const _SELL := preload("res://scenes/fishing/fish_sell_gui.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
 const _TRAITS := preload("res://scenes/pets/doodle_traits.gd")
@@ -22,6 +23,9 @@ const _CHOOSE_Z := -0.9
 const _NAME_SCALE := 0.09
 
 var zone := 2000
+## Who is shopping, and what selling their fish brought.
+var toon_name := "Toon"
+var sale: Dictionary = {}
 
 var _catalog: Dictionary = {}
 var _cards: Dictionary = {}
@@ -60,6 +64,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if get_node_or_null("FishSell") != null:
+		return
 	_time -= delta
 	_timer.text = str(maxi(int(ceil(_time)), 0))
 	_layout()
@@ -453,8 +459,25 @@ func _return_pet() -> void:
 func _sell_fish() -> void:
 	if _FISH.value() <= 0:
 		return
-	_FISH.sell()
-	_close("fish")
+	# The same card the fishermen use. Keeping the fish goes back to the clerk's menu.
+	if get_node_or_null("FishSell") != null:
+		return
+	var card := _SELL.new()
+	card.name = "FishSell"
+	card.toon_name = toon_name
+	(_pages["menu"] as Control).visible = false
+	_timer.visible = false
+	add_child(card)
+	var reason: String = await card.finished
+	if not is_inside_tree() or _page == "":
+		return
+	if reason == "sold":
+		sale = _FISH.sell()
+		_close("fish")
+		return
+	_timer.visible = true
+	_time = maxf(_time, 60.0)
+	_show_page("menu")
 
 
 func _close(reason: String) -> void:

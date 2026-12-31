@@ -17,7 +17,7 @@ var _tick := 0.0
 
 
 static func tab_icon() -> Texture2D:
-	return FORM.icon("trophy")
+	return load("res://assets/gui/shticker/pages/achievements.png")
 
 
 func _init() -> void:

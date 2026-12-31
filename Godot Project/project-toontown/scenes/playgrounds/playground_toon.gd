@@ -74,6 +74,10 @@ const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
 const _PET_GUI := preload("res://scenes/pets/pet_shop_gui.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
+## How fast a Toon goes through a door, and how far they walk out of one.
+const _DOOR_PACE := 7.6
+const _STEP_OUT := 4.6
+const _IRIS := preload("res://scenes/gui/iris.gdshader")
 const _TELEPORT_SFX := "res://assets/audio/sfx/AV_teleport.ogg"
 const _PICK_SCENE := "res://scenes/toons/pick_a_toon.tscn"
 const _BEAN_JAR := preload("res://scenes/gui/bean_jar.gd")
@@ -542,17 +546,39 @@ var _squish_safe := 0.0
 
 ## Train.__handleCollisionSphereEnter. Ten laff and a two-second stun.
 func squish(damage: int) -> void:
+	if _struck(damage, 4.0):
+		_squish_left = 2.0
+
+
+## DistributedLevel.setOuch with "Squish". Something heavy came down on the Toon.
+func squash(damage: int) -> bool:
+	if not _struck(damage, 4.0):
+		return false
+	_squish_left = 2.0
+	if _player != null and not _is_sad():
+		_player.squash()
+	return true
+
+
+## DistributedLevel.setOuch. It hurts, and the Toon blinks and can walk clear. False if
+## nothing could hurt them just now.
+func ouch(damage: int) -> bool:
+	return _struck(damage, 3.5)
+
+
+func _struck(damage: int, rest: float) -> bool:
 	if _loadout == null or _squish_safe > 0.0 or _battle_hold or _is_sad() or damage <= 0:
-		return
+		return false
 	_loadout.take_damage(damage)
 	_loadout.save()
-	_squish_left = 2.0
-	_squish_safe = 4.0
+	_squish_safe = rest
 	if _player != null:
 		_player.set_sad(_is_sad())
+		_player.flash_stun()
 		ToonSpeech.speak(_player, "!")
 	if _is_sad():
 		_go_home_sad()
+	return true
 
 
 ## A hazard took the last of the laff.
@@ -617,6 +643,10 @@ func _ready() -> void:
 	var restoring := reload_resume()
 	_VISIT.check(_scene_path())
 	var visiting := ToonSocial.visit_on
+	var beside := visiting and ToonSocial.visit_beside
+	var friend_at := ToonSocial.visit_point
+	var friend_facing := ToonSocial.visit_heading
+	ToonSocial.visit_beside = false
 	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != "" or from_proto != ""
 	from_toontorial = false
 	teleport_in = false
@@ -739,7 +769,9 @@ func _ready() -> void:
 		return
 	if from_hall == "in" or from_hall == "out":
 		_tasks.note_hood(_hood)
-		await _hall_step_out(from_hall)
+		if from_hall == "out":
+			await _settle_hall_exit()
+		await _step_out()
 		if sad_arrival:
 			await _death_ack()
 		_locked = false
@@ -758,7 +790,7 @@ func _ready() -> void:
 		_locked = false
 		_place_camera()
 		return
-	if from_door != "" or from_shop != "" or from_kart != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "":
+	if from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "":
 		_tasks.note_hood(_hood)
 		if from_lib == "out":
 			await _settle_library_exit()
@@ -770,8 +802,7 @@ func _ready() -> void:
 			await _settle_hq_exit()
 		if from_bldg == "out" and _BLDG.street_zone(_scene_path()) == 0:
 			await _settle_building_exit()
-		_fade_in()
-		_DOORS.play_close(self)
+		await _step_out()
 		if sad_arrival:
 			await _death_ack()
 		_locked = false
@@ -802,6 +833,8 @@ func _ready() -> void:
 		if from_portal:
 			if not task_stop.is_empty():
 				await _stand_at_task(task_stop)
+			if beside:
+				await _settle_visit(friend_at, friend_facing)
 			await _portal_in()
 		elif _boss_intro_scene():
 			# The department introduction is already playing. A teleport hole
@@ -812,8 +845,7 @@ func _ready() -> void:
 			_locked = true
 			return
 		else:
-			_fade_in()
-			await _pop_up()
+			await _portal_in()
 	if sad_arrival:
 		if _player != null:
 			_player.set_sad(true)
@@ -2508,10 +2540,13 @@ func _talk_fisherman(fisher: Node3D) -> void:
 	var panel := _SELL.new()
 	panel.name = "FishSell"
 	panel.set("toon_name", ToonActor.name_of(_player))
-	_hud().add_child(panel)
-	var reason := "cancel"
-	if panel.has_signal("finished"):
-		reason = await panel.finished
+	# Over the chat box and the frame rate panel.
+	var over := CanvasLayer.new()
+	over.layer = 101
+	_hud().add_child(over)
+	over.add_child(panel)
+	var reason: String = await panel.finished
+	over.queue_free()
 	if not is_inside_tree():
 		return
 	var line := _NO_FISH
@@ -2520,21 +2555,26 @@ func _talk_fisherman(fisher: Node3D) -> void:
 		var result: Dictionary = _FISH.sell()
 		if _book != null:
 			_book.refresh_jar()
-		var trophies := int(result.get("trophies", 0))
-		if trophies > 0 and _loadout != null:
-			_loadout.set_hp(_loadout.hp + trophies, _loadout.max_hp + trophies)
-			_loadout.save()
-			line = _TROPHY_FISH % [int(result.get("collected", 0)), int(result.get("total", 70))]
-			hold = 5.5
-		else:
-			line = _THANKS_FISH
-			hold = 3.5
+		var won := _fish_trophy(result)
+		line = _THANKS_FISH if won == "" else won
+		hold = 3.5 if won == "" else 5.5
 	elif reason == "timeout":
 		line = _FISH_SLOW
 		hold = 2.4
 	_fish_open = false
 	_locked = false
 	_fish_word(actor, line, hold)
+
+
+## A trophy for the fish just sold gives a Laff boost. These are the clerk's words for it,
+## or nothing without one.
+func _fish_trophy(sale: Dictionary) -> String:
+	var trophies := int(sale.get("trophies", 0))
+	if trophies <= 0 or _loadout == null:
+		return ""
+	_loadout.set_hp(_loadout.hp + trophies, _loadout.max_hp + trophies)
+	_loadout.save()
+	return _TROPHY_FISH % [int(sale.get("collected", 0)), int(sale.get("total", 70))]
 
 
 func _frame_fisherman(actor: Node3D) -> void:
@@ -2703,8 +2743,10 @@ func _shop_pets(clerk: Node3D) -> void:
 	var panel = _PET_GUI.new()
 	panel.name = "PetShop"
 	panel.zone = _hood
+	panel.toon_name = ToonActor.name_of(_player)
 	_hud().add_child(panel)
 	var reason: String = await panel.finished
+	var trophy := _fish_trophy(panel.sale) if reason == "fish" else ""
 	if not is_inside_tree():
 		return
 	if _book != null:
@@ -2721,8 +2763,8 @@ func _shop_pets(clerk: Node3D) -> void:
 		goodbye = "Don't worry.  We'll find a good home for your Doodle."
 		hold = 3.2
 	elif reason == "fish":
-		goodbye = "These are some fine specimens! Thanks."
-		hold = 2.6
+		goodbye = "These are some fine specimens! Thanks." if trophy == "" else trophy
+		hold = 2.6 if trophy == "" else 5.5
 	elif reason == "timeout":
 		goodbye = "Need more time to think?"
 		hold = 2.4
@@ -4200,11 +4242,7 @@ func _enter_hall() -> void:
 		# avatarEnqueueTrack, then the right door, then avatarEnterDoorTrack.
 		_HALL.open(self, door)
 		var the_facing := _HALL.face_heading(building, door, true)
-		await _hall_stride(_HALL.door_point(building, door, 1.5, -5.0), 0.5, the_facing)
-		_player.set_locomotion(0.0, false, false, 0.0)
-		if _remotes != null:
-			_remotes.note(_heading, 0.0, false, false, false)
-		await get_tree().create_timer(0.5).timeout
+		await _hall_stride(_HALL.door_point(building, door, 1.5, -5.0), 0.45, the_facing)
 		await _walk_into_door(_HALL.door_point(building, door, 1.5, 2.0), true)
 	else:
 		await _walk_into_door(_body.global_position)
@@ -4220,10 +4258,6 @@ func _leave_hall() -> void:
 		_HALL.open(self, door)
 		var the_facing := _origin_heading(origin, true)
 		await _hall_stride(_origin_point(origin, 1.5, -5.0), 0.5, the_facing)
-		_player.set_locomotion(0.0, false, false, 0.0)
-		if _remotes != null:
-			_remotes.note(_heading, 0.0, false, false, false)
-		await get_tree().create_timer(0.5).timeout
 		await _walk_into_door(_origin_point(origin, 1.5, 2.0), true)
 	else:
 		await _walk_into_door(_interior_door_goal(origin))
@@ -4267,104 +4301,6 @@ func _settle_hall_exit() -> void:
 		return
 
 
-## avatarExitTrack. The left door is open. The toon steps to (-doorX, -6)
-## in 0.2 seconds, and the iris lifts on that same step.
-func _hall_step_out(which: String) -> void:
-	if _player == null or _body == null:
-		_fade_in()
-		return
-	var door: Node3D = null
-	var start := Vector3.ZERO
-	var goal := Vector3.ZERO
-	var the_facing := _heading
-	if which == "in":
-		var origin := _DOORS.find_origin(get_parent())
-		door = _HALL.find_interior_door(get_parent())
-		if origin == null or door == null:
-			_fade_in()
-			return
-		start = _origin_point(origin, -1.5, 0.0)
-		goal = _origin_point(origin, -1.5, -6.0)
-		the_facing = _origin_heading(origin, false)
-	else:
-		for _i in 8:
-			await get_tree().physics_frame
-			var building := _HALL.find_building(get_parent())
-			if building == null:
-				_fade_in()
-				return
-			door = _HALL.find_exterior_door(building)
-			if door == null:
-				_fade_in()
-				return
-			start = _HALL.door_point(building, door, -1.5, 0.0)
-			var landed := _HALL.door_point(building, door, -1.5, -6.0)
-			if door.has_meta("hall_shell"):
-				goal = landed
-				the_facing = _HALL.face_heading(building, door, false)
-				break
-		if door == null or not door.has_meta("hall_shell"):
-			_fade_in()
-			return
-	start.y = _body.global_position.y
-	goal.y = start.y
-	_body.global_position = start
-	_heading = the_facing
-	_face(_player, the_facing)
-	_snap_exit_camera(which)
-	var cover := _blackout()
-	cover.color.a = 1.0
-	_HALL.open_out(self, door)
-	var fade := create_tween()
-	fade.tween_property(cover, "color:a", 0.0, 0.2)
-	await _hall_stride(goal, 0.2, the_facing)
-	cover.queue_free()
-	_home = goal
-	_home_heading = _heading
-	_door_cam = false
-	_place_camera()
-	_HALL.close_out(self, door)
-
-
-## avatarExitTrack. Snap once, then hold through the walk out. Heading 180 looks
-## the way the toon walks, from 5 units back at (-doorX, 5, height).
-func _snap_exit_camera(which: String) -> void:
-	if _camera == null or _player == null or _body == null:
-		return
-	var height := _npc_height(_player)
-	var cam := Vector3.ZERO
-	var look := Vector3.ZERO
-	if which == "in":
-		var origin := _DOORS.find_origin(get_parent())
-		if origin == null:
-			return
-		cam = _origin_point(origin, -1.5, 5.0)
-		var dir := origin.to_global(Vector3(0.0, -1.0, 0.0)) - origin.global_position
-		dir.y = 0.0
-		if dir.length_squared() < 0.0001:
-			return
-		dir = dir.normalized()
-		cam.y = _body.global_position.y + height
-		look = cam + dir * 8.0
-		look.y = cam.y
-	else:
-		var building := _HALL.find_building(get_parent())
-		if building == null:
-			return
-		var door := _HALL.find_exterior_door(building)
-		if door == null:
-			return
-		var shot: Dictionary = _HALL.exit_camera(building, door, _body.global_position.y, height)
-		var placed: Vector3 = shot["pos"]
-		var focus: Vector3 = shot["look"]
-		cam = placed
-		look = focus
-	_door_cam = true
-	_camera.global_position = cam
-	if cam.distance_squared_to(look) > 0.04:
-		_camera.look_at(look, Vector3.UP)
-
-
 func _into_avatar(world: Vector3) -> Vector3:
 	return _avatar_axes().inverse() * (world - _player.global_position)
 
@@ -4383,25 +4319,33 @@ func _hall_stride(goal: Vector3, duration: float, the_facing: float) -> void:
 		return
 	_through_door = true
 	var start := _body.global_position
-	_heading = the_facing
-	_face(_player, the_facing)
+	var from_heading := _heading
 	_body.velocity = Vector3.ZERO
+	var flat := Vector2(goal.x - start.x, goal.z - start.z).length()
 	var clock := 0.0
 	while clock < duration:
 		var delta := minf(get_process_delta_time(), 0.05)
 		if delta <= 0.0:
 			delta = 0.016
 		clock += delta
-		var along := _ease_in_out(clampf(clock / duration, 0.0, 1.0))
+		var along := clampf(clock / duration, 0.0, 1.0)
 		var next := start.lerp(goal, along)
 		next.y = start.y
 		_body.global_position = next
-		_player.set_locomotion(4.0, false, false, delta)
+		_turn_in_stride(from_heading, the_facing, along * 1.6)
+		var pace := maxf(flat / duration, 1.0)
+		_player.set_locomotion(pace, false, false, delta)
 		if _remotes != null:
-			_remotes.note(_heading, 4.0, false, false, false)
+			_remotes.note(_heading, pace, false, false, false)
 		await get_tree().process_frame
+	_heading = the_facing
+	_face(_player, the_facing)
 	_through_door = false
-	_player.set_locomotion(0.0, false, false, 0.0)
+
+
+## How long it takes to line up with a door from here.
+func _stride_time(goal: Vector3) -> float:
+	return clampf(Vector2(goal.x - _body.global_position.x, goal.z - _body.global_position.z).length() / _DOOR_PACE, 0.2, 0.6)
 
 
 func _origin_point(origin: Node3D, door_x: float, door_y: float) -> Vector3:
@@ -4736,12 +4680,7 @@ func _leave_hq(index: int) -> void:
 		var the_facing := _heading
 		if into.length_squared() > 0.0001:
 			the_facing = rad_to_deg(atan2(-into.x, -into.z))
-		await _hall_stride(lineup, 0.5, the_facing)
-		if _player != null:
-			_player.set_locomotion(0.0, false, false, 0.0)
-		if _remotes != null:
-			_remotes.note(_heading, 0.0, false, false, false)
-		await get_tree().create_timer(0.5).timeout
+		await _hall_stride(lineup, _stride_time(lineup), the_facing)
 	await _walk_into_door(goal)
 	_HQ.door_index = index
 	_HQ.trip = "out"
@@ -5018,21 +4957,23 @@ func _leave_house() -> void:
 	ToonLoading.change_to(_PLACES.estate_scene(_VISIT.yard_seat()))
 
 
-## DistributedDoor.avatarEnterDoorTrack. Walk loops for one second while the
-## toon eases through the doorway. The iris starts halfway through that step.
+## DistributedDoor.avatarEnterDoorTrack. The Toon keeps the stride from lining up and goes
+## straight through the doorway, and the circle closes on them as they do.
 ## hall_cam eases the camera to (0, -8, height) on the toon, the local enter shot.
 func _walk_into_door(goal: Vector3, hall_cam := true) -> void:
 	if _player == null or _body == null:
 		await _fade_black()
 		return
 	_through_door = true
-	var duration := 1.0
 	var start := _body.global_position
 	var flat := goal - start
 	flat.y = 0.0
+	var duration := clampf(flat.length() / _DOOR_PACE, 0.75, 1.2)
+	var pace := flat.length() / duration
+	var from_heading := _heading
+	var to_heading := _heading
 	if flat.length_squared() > 0.04:
-		_heading = rad_to_deg(atan2(-flat.x, -flat.z))
-		_face(_player, _heading)
+		to_heading = rad_to_deg(atan2(-flat.x, -flat.z))
 	_body.velocity = Vector3.ZERO
 	var clock := 0.0
 	var cover: ColorRect = null
@@ -5049,27 +4990,29 @@ func _walk_into_door(goal: Vector3, hall_cam := true) -> void:
 		if delta <= 0.0:
 			delta = 0.016
 		clock += delta
-		var next := start.lerp(goal, _ease_in(clampf(clock / duration, 0.0, 1.0)))
+		var along := clampf(clock / duration, 0.0, 1.0)
+		var next := start.lerp(goal, along)
 		next.y = start.y
 		_body.global_position = next
-		# setAnimState('walk') is the walk cycle, below the run cutoff.
-		_player.set_locomotion(4.0, false, false, delta)
+		_turn_in_stride(from_heading, to_heading, along)
+		_player.set_locomotion(pace, false, false, delta)
 		if _remotes != null:
-			_remotes.note(_heading, 4.0, false, false, false)
+			_remotes.note(_heading, pace, false, false, false)
 		# The iris follows this clock. A separate tween runs on real time, so a
 		# hitch finishes it early and the scene change waits on a signal that
 		# already fired. The screen stays black and the building never loads.
 		if hall_cam and _door_cam and _camera != null:
-			var blend := _ease_in_out(clampf(clock / duration, 0.0, 1.0))
+			var blend := _ease_in_out(along)
 			var local := cam_from.lerp(Vector3(0.0, -8.0, cam_height), blend)
 			_camera.global_position = _from_avatar(local)
 			var look := _from_avatar(look_from.lerp(Vector3(0.0, 0.0, cam_height), blend))
 			if _camera.global_position.distance_squared_to(look) > 0.04:
 				_camera.look_at(look, Vector3.UP)
-		if clock >= duration * 0.5:
+		if along >= 0.4:
 			if cover == null:
 				cover = _blackout()
-			cover.color.a = clampf((clock - duration * 0.5) / (duration * 0.5), 0.0, 1.0)
+			_aim_iris(cover, _body.global_position + Vector3(0.0, cam_height * 0.6, 0.0))
+			cover.color.a = clampf((along - 0.4) / 0.6, 0.0, 1.0)
 		await get_tree().process_frame
 	if hall_cam:
 		_door_cam = false
@@ -5082,6 +5025,139 @@ func _walk_into_door(goal: Vector3, hall_cam := true) -> void:
 	cover.color.a = 1.0
 
 
+## Turns over the first part of a walk, so nobody snaps round on the spot.
+func _turn_in_stride(from_heading: float, to_heading: float, along: float) -> void:
+	_heading = rad_to_deg(lerp_angle(deg_to_rad(from_heading), deg_to_rad(to_heading), smoothstep(0.0, 0.45, along)))
+	_face(_player, _heading)
+
+
+## Coming out of a door: it stands open, the Toon walks out toward the camera as the circle
+## opens on them, and it shuts behind. Then the camera swings back round behind.
+func _step_out() -> void:
+	if _player == null or _body == null or _camera == null:
+		_fade_in()
+		return
+	var home := _body.global_position
+	var out := _forward(_heading)
+	var door := _door_behind(home)
+	home = _near_door(door, home, out)
+	var start := home - out * _STEP_OUT
+	var kart := _kart_trip == "out"
+	var swings: bool = _KART.stand_open(door) if kart else _BLDG.stand_open(door)
+	_through_door = true
+	_body.velocity = Vector3.ZERO
+	_place_step(start, home)
+	var tall := _npc_height(_player)
+	var facing_us := _cam_view != _CAM_EYES
+	if facing_us:
+		_door_cam = true
+		_place_exit_camera(home, out, tall)
+	await _wait_for_curtain()
+	if not is_inside_tree():
+		return
+	var cover := _blackout()
+	var duration := 0.8
+	var clock := 0.0
+	var shut := false
+	while clock < duration:
+		var delta := clampf(get_process_delta_time(), 0.004, 0.05)
+		clock += delta
+		var along := clampf(clock / duration, 0.0, 1.0)
+		_place_step(start.lerp(home, along), home)
+		_player.set_locomotion(_STEP_OUT / duration, false, false, delta)
+		if _remotes != null:
+			_remotes.note(_heading, _STEP_OUT / duration, false, false, false)
+		if is_instance_valid(cover):
+			_aim_iris(cover, _body.global_position + Vector3(0.0, tall * 0.6, 0.0))
+			cover.color.a = clampf(1.0 - along / 0.65, 0.0, 1.0)
+		if along > 0.6 and not shut:
+			shut = true
+			if swings and kart:
+				_KART.close(self, door)
+			elif swings:
+				_BLDG.close(self, door)
+			else:
+				_DOORS.play_close(self)
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if is_instance_valid(cover):
+		cover.queue_free()
+	_body.global_position = home
+	_through_door = false
+	_player.set_locomotion(0.0, false, false, 0.0)
+	if _remotes != null:
+		_remotes.note(_heading, 0.0, false, false, false)
+	if facing_us:
+		_door_cam = false
+		_place_camera()
+		_feel.recenter(158.0, 0.0)
+		_place_camera()
+
+
+## Some buildings leave a Toon far out past their steps, or right in the doorway. The walk
+## always ends the same few feet in front of the door.
+func _near_door(door: Node3D, home: Vector3, out: Vector3) -> Vector3:
+	var leaf := _DOORS.leaf_of(door) if door != null else null
+	if leaf == null:
+		return home
+	var gap := (home - leaf.global_position).dot(out)
+	if gap > 3.5 and gap < 8.0:
+		return home
+	var spot := home + out * (_STEP_OUT + 1.2 - gap)
+	var low := _ground_under(Vector3(spot.x, _DOORS.sill_of(door), spot.z), 1.6, 5.0)
+	if is_nan(low):
+		return home
+	return Vector3(spot.x, low + 0.05, spot.z)
+
+
+## Porches and steps are not flat, so the feet follow the ground.
+func _place_step(point: Vector3, home: Vector3) -> void:
+	var low := _ground_under(Vector3(point.x, home.y, point.z), 1.4, 2.5)
+	point.y = home.y if is_nan(low) else low + 0.05
+	_body.global_position = point
+	_body.reset_physics_interpolation()
+
+
+func _place_exit_camera(home: Vector3, out: Vector3, tall: float) -> void:
+	var chest := home + Vector3(0.0, tall * 0.75, 0.0)
+	var spot := chest + out.rotated(Vector3.UP, deg_to_rad(-22.0)) * 9.0 + Vector3(0.0, tall * 0.35, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(chest, spot)
+	query.exclude = [_body.get_rid()]
+	query.collide_with_areas = false
+	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		spot = chest.lerp(hit["position"], 0.88)
+	_camera.global_position = spot
+	_camera.look_at(chest - out * 1.5, Vector3.UP)
+
+
+## The closest door to where the Toon will end up.
+func _door_behind(home: Vector3) -> Node3D:
+	if _PLACES.is_building_interior(_scene_path()) or _PLACES.is_house(_scene_path()):
+		return _DOORS.find_door(get_parent())
+	if _kart_trip == "out":
+		var garage := _KART.find_building(get_parent())
+		return _KART.find_exterior_door(garage, _KART.door_index) if garage != null else null
+	if _bldg_trip == "out":
+		var shop := _BLDG.door_left(home)
+		if shop != null:
+			return shop
+	var found: Node3D = null
+	var closest := 22.0
+	for name_like: String in ["door_double_*", "door_0*", "*_Door*", "door_*_ur"]:
+		for door: Node in get_parent().find_children(name_like, "Node3D", true, false):
+			# Many doors keep their own spot at the middle of the building. The leaf is where the door is.
+			var leaf := _DOORS.leaf_of(door as Node3D)
+			if leaf == null:
+				continue
+			var away := leaf.global_position.distance_to(home)
+			if away < closest:
+				closest = away
+				found = door as Node3D
+	return found
+
+
 ## avatarEnqueueTrack. Stand on the right jamb, five units out, before the
 ## one-second walk through the door. Toon Hall does this in _enter_hall.
 func _line_up_at_frame(frame: Dictionary) -> void:
@@ -5089,32 +5165,22 @@ func _line_up_at_frame(frame: Dictionary) -> void:
 		return
 	var spot := _right_jamb(frame)
 	spot.y = _body.global_position.y
-	await _hall_stride(spot, 0.5, _frame_into_heading(frame))
-	if _player != null:
-		_player.set_locomotion(0.0, false, false, 0.0)
-	if _remotes != null:
-		_remotes.note(_heading, 0.0, false, false, false)
-	await get_tree().create_timer(0.5).timeout
+	await _hall_stride(spot, _stride_time(spot), _frame_into_heading(frame))
 
 
 func _line_up_at_origin(origin: Node3D) -> void:
 	if _body == null or origin == null:
 		return
-	var spot := _origin_point(origin, 1.5, -5.0)
+	var spot := _origin_point(origin, 1.5, -3.6)
 	spot.y = _body.global_position.y
-	await _hall_stride(spot, 0.5, _origin_heading(origin, true))
-	if _player != null:
-		_player.set_locomotion(0.0, false, false, 0.0)
-	if _remotes != null:
-		_remotes.note(_heading, 0.0, false, false, false)
-	await get_tree().create_timer(0.5).timeout
+	await _hall_stride(spot, _stride_time(spot), _origin_heading(origin, true))
 
 
 func _right_jamb(frame: Dictionary) -> Vector3:
 	var mouth: Vector3 = frame.get("mouth", _body.global_position)
 	var outward: Vector3 = frame.get("outward", Vector3.ZERO)
 	var side := _door_side(outward)
-	return mouth + side * float(frame.get("side", 1.5)) + _flat_out(outward) * 5.0
+	return mouth + side * float(frame.get("side", 1.5)) + _flat_out(outward) * 3.6
 
 
 func _frame_into_heading(frame: Dictionary) -> float:
@@ -5529,37 +5595,6 @@ func _follow_disguise(delta: float) -> void:
 	_cog_suit.play_step(stepping, delta)
 
 
-func _pop_up() -> void:
-	var pivot := Node3D.new()
-	pivot.name = "HolePivot"
-	_body.add_child(pivot)
-	pivot.position = Vector3(0.0, -1.15, 0.0)
-	pivot.scale = Vector3(0.12, 0.12, 0.12)
-	# Keep the toon's own scale. Matching the world size against a 0.12 pivot
-	# would multiply them by about eight as the hole opens.
-	_player.reparent(pivot, false)
-	_player.position = Vector3.ZERO
-	_player.visible = true
-	var hole := _hole()
-	_body.add_child(hole)
-	_place_camera()
-	var risen := create_tween()
-	risen.set_parallel(true)
-	risen.tween_property(pivot, "position:y", 0.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	risen.tween_property(pivot, "scale", Vector3.ONE, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	risen.tween_property(hole, "scale", Vector3(1.0, 1.0, 1.0), 0.35)
-	await risen.finished
-	var shut := create_tween()
-	shut.tween_property(hole, "scale", Vector3(0.05, 1.0, 0.05), 0.25)
-	await shut.finished
-	_player.reparent(_body, false)
-	_player.position = Vector3.ZERO
-	_face(_player, _heading)
-	pivot.queue_free()
-	hole.queue_free()
-	_cache_eye_height()
-
-
 ## MapPage teleports throw the hole, then jump in. The scene changes when the
 ## track finishes, and the next place plays the jump back out.
 func teleport_to_hood(hood: int, remember := true) -> void:
@@ -5586,6 +5621,138 @@ func teleport_by(path: String, hood: int, the_ready: Callable) -> void:
 	if _tasks != null:
 		_tasks.note_hood(hood)
 	ToonLoading.change_to(path)
+
+
+## Go To. The hole opens beside the friend. An empty path means they are in this same place.
+## `the_ready` runs once the Toon is through, just before the place changes.
+func teleport_to_friend(path: String, point: Vector3, heading: float, the_ready: Callable) -> void:
+	if not await _play_teleport_out():
+		return
+	if path == "":
+		var beside := _beside(_friend_now(point), heading)
+		_player.visible = false
+		place_at(beside["point"], float(beside["heading"]))
+		await _portal_in()
+		_locked = false
+		_place_camera()
+		return
+	portal_in = true
+	teleport_in = true
+	ToonSocial.visit_on = true
+	ToonSocial.visit_beside = true
+	ToonSocial.visit_scene = path
+	ToonSocial.visit_point = point
+	ToonSocial.visit_heading = heading
+	the_ready.call()
+	ToonLoading.change_to(path)
+
+
+## The ground is not solid on the first frames of a new place, so wait for it. A friend who
+## is somewhere with no ground at all leaves the Toon at the usual way in.
+func _settle_visit(point: Vector3, heading: float) -> void:
+	_locked = true
+	for frame in 150:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+		# The list of battles comes from the server a moment after the street does.
+		var battle := get_parent().get_node_or_null("StreetFight")
+		if frame < 120 and battle != null and not bool(battle.call("knows_fights")):
+			continue
+		if not is_nan(_ground_under(point, 2.5, 30.0)):
+			var beside := _beside(_friend_now(point), heading)
+			place_at(beside["point"], float(beside["heading"]))
+			return
+	var usual := _arrival_spot()
+	place_at(usual["point"], float(usual["heading"]))
+
+
+## Where the friend is by the time the hole opens, if they are still in this place.
+func _friend_now(point: Vector3) -> Vector3:
+	var there := ToonSocial.lookup(ToonSocial.visit_av)
+	if there.is_empty() or int(there.get("district", -1)) != ToonNet.district_id():
+		return point
+	if String(there.get("place", "")) != _VISIT.place_key(_scene_path()):
+		return point
+	var now := Vector3(float(there.get("x", 0.0)), float(there.get("y", 0.0)), float(there.get("z", 0.0)))
+	return point if is_nan(_ground_under(now, 2.5, 30.0)) else now
+
+
+## An open spot next to a Toon, facing them, with ground under it and no wall between.
+## When there is none, right where they stand is always safe.
+func _beside(point: Vector3, heading: float) -> Dictionary:
+	var own := _ground_under(point, 2.5, 30.0)
+	if is_nan(own):
+		return {"point": point, "heading": heading}
+	var middle := Vector3(point.x, own, point.z)
+	var battle := get_parent().get_node_or_null("StreetFight")
+	var fight: Vector3 = battle.call("fight_by", point) if battle != null else Vector3.INF
+	if fight != Vector3.INF:
+		return _beside_fight(battle, fight)
+	var space := _body.get_world_3d().direct_space_state
+	var room := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.9
+	room.shape = ball
+	room.collision_mask &= ~_CAMERA_WALL.LAYER
+	room.exclude = [_body.get_rid()]
+	for reach: float in [3.0, 2.0]:
+		for around: float in [90.0, -90.0, 135.0, -135.0, 180.0, 45.0, -45.0, 0.0]:
+			var way := _forward(heading + around)
+			var spot := middle + way * reach
+			var look := PhysicsRayQueryParameters3D.create(middle + Vector3(0.0, 1.5, 0.0), spot + way + Vector3(0.0, 1.5, 0.0))
+			look.collision_mask &= ~_CAMERA_WALL.LAYER
+			look.exclude = [_body.get_rid()]
+			if not space.intersect_ray(look).is_empty():
+				continue
+			var low := _ground_under(spot, 1.2, 1.2)
+			if is_nan(low):
+				continue
+			spot.y = low + 0.05
+			room.transform = Transform3D(Basis.IDENTITY, spot + Vector3(0.0, 1.7, 0.0))
+			if space.intersect_shape(room, 1).is_empty():
+				return {"point": spot, "heading": rad_to_deg(atan2(way.x, way.z))}
+	return {"point": middle + Vector3(0.0, 0.05, 0.0), "heading": heading}
+
+
+## The height of the ground there, or NAN.
+## A friend in a battle. The hole opens clear of the fight, facing it, so this Toon can
+## watch or walk over to help. Battles take in anyone who comes close.
+func _beside_fight(battle: Node, fight: Vector3) -> Dictionary:
+	var world := _body.get_world_3d()
+	var room := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 1.2
+	room.shape = ball
+	room.collision_mask &= ~_CAMERA_WALL.LAYER
+	room.exclude = [_body.get_rid()]
+	for reach: float in [24.0, 28.0, 33.0, 39.0]:
+		for step in 24:
+			var way := _forward(step * 15.0)
+			var spot := fight + way * reach
+			var low := _ground_under(spot, 4.0, 4.0)
+			if is_nan(low):
+				continue
+			spot.y = low + 0.05
+			if battle.call("fight_by", spot, 3.0) != Vector3.INF:
+				continue
+			if Nametags.wall_between(world, fight + Vector3(0.0, 3.0, 0.0), spot + Vector3(0.0, 3.0, 0.0)):
+				continue
+			room.transform = Transform3D(Basis.IDENTITY, spot + Vector3(0.0, 2.0, 0.0))
+			if world.direct_space_state.intersect_shape(room, 1).is_empty():
+				return {"point": spot, "heading": rad_to_deg(atan2(-way.x, -way.z))}
+	# No room anywhere near. The usual way in is always clear.
+	var usual := _arrival_spot()
+	return {"point": usual["point"], "heading": float(usual["heading"])}
+
+
+func _ground_under(point: Vector3, above: float, below: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(point + Vector3(0.0, above, 0.0), point - Vector3(0.0, below, 0.0))
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
+	query.exclude = [_body.get_rid()]
+	query.collide_with_areas = false
+	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
 
 
 func teleport_to_scene(path: String, point: Vector3, heading: float, hood: int) -> void:
@@ -5750,17 +5917,18 @@ func _death_ack(text := _DEATH_ACK) -> void:
 func quit_to_chooser() -> void:
 	if not await _play_teleport_out():
 		return
-	var fade := ColorRect.new()
-	fade.color = Color(0, 0, 0, 0)
-	fade.mouse_filter = Control.MOUSE_FILTER_STOP
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud().add_child(fade)
-	var tween := create_tween()
-	tween.tween_property(fade, "color:a", 1.0, 1.0)
-	await tween.finished
-	if not is_inside_tree():
-		return
 	ToonLoading.change_to(_PICK_SCENE)
+
+
+## The hole, for a Toon whose player is closing the game. False when this is no place for it,
+## and then the game closes right away.
+func quit_by_hole() -> bool:
+	if _battle_hold or _filming or _bank_open or _is_sad():
+		return false
+	# Something else is moving the Toon, like a door.
+	if _locked and (_book == null or not _book.is_open()):
+		return false
+	return await _play_teleport_out()
 
 
 func _play_teleport_out() -> bool:
@@ -5785,9 +5953,19 @@ func _play_teleport_out() -> bool:
 	var sounded := false
 	var dropped := false
 	var elapsed := 0.0
+	var view := _hold_view()
+	var size := _player.scale
+	var cover: ColorRect = null
 	while elapsed < _OUT_TIME:
 		if _remotes != null:
 			_remotes.note_clip(_heading, "teleport", elapsed)
+		_portal_view(view, smoothstep(0.0, 1.1, elapsed))
+		_player.scale = size * _PORTAL.dive_shape(elapsed)
+		if elapsed > 3.0:
+			if cover == null:
+				cover = _blackout()
+			_aim_iris(cover, _player.to_global(Vector3(0.0, 1.2, 0.6)))
+			cover.color.a = clampf((elapsed - 3.0) / (_OUT_TIME - 3.0), 0.0, 1.0)
 		_player.set_hole_clip(true, _player.global_position.y)
 		_player.pose_action("teleport", elapsed)
 		portal.call("pose_at", elapsed)
@@ -5803,12 +5981,41 @@ func _play_teleport_out() -> bool:
 		_place_camera()
 		await get_tree().process_frame
 		if not is_inside_tree():
+			_cam_view = int(view["view"])
 			return false
 		elapsed += get_process_delta_time()
 	if is_instance_valid(portal):
 		portal.queue_free()
 	_player.set_hole_clip(false, 0.0)
+	_player.scale = size
+	_portal_view(view, 0.0)
+	_cam_view = int(view["view"])
+	if cover != null:
+		cover.color.a = 1.0
+	_open_again_later()
 	return true
+
+
+## A trip that is turned down at the last moment would leave the screen black.
+func _open_again_later() -> void:
+	await get_tree().create_timer(2.5).timeout
+	if is_inside_tree() and not (get_node_or_null("/root/ToonLoadingScreen") as CanvasLayer).visible:
+		_lift_blackout()
+
+
+func _hold_view() -> Dictionary:
+	var view := {"yaw": _cam_yaw, "pitch": _cam_pitch, "distance": _cam_distance, "view": _cam_view}
+	# Looking through the Toon's eyes would miss the whole thing.
+	if _cam_view == _CAM_EYES:
+		_cam_view = 0
+	return view
+
+
+## The camera swings out to the side and back, far enough to see the hole on the ground.
+func _portal_view(view: Dictionary, blend: float) -> void:
+	_cam_yaw = lerpf(float(view["yaw"]), 38.0, blend)
+	_cam_pitch = lerpf(float(view["pitch"]), 17.0, blend)
+	_cam_distance = lerpf(float(view["distance"]), maxf(float(view["distance"]), 1.75), blend)
 
 
 func _portal_in() -> void:
@@ -5817,8 +6024,19 @@ func _portal_in() -> void:
 	_portaling = true
 	_filming = true
 	_locked = true
+	_player.visible = false
 	_player.set_look_enabled(false)
 	_show_shadow(false)
+	var view := _hold_view()
+	var size := _player.scale
+	_portal_view(view, 1.0)
+	_feel.snap_camera()
+	_place_camera()
+	await _wait_for_curtain()
+	if not is_inside_tree():
+		_cam_view = int(view["view"])
+		return
+	var cover := _blackout()
 	if _remotes != null:
 		_remotes.note_clip(_heading, "arrival", 0.0)
 	_player.pose_action("teleport", _player.action_length("teleport"))
@@ -5836,19 +6054,30 @@ func _portal_in() -> void:
 	while elapsed < total:
 		if _remotes != null:
 			_remotes.note_clip(_heading, "arrival", elapsed)
+		_portal_view(view, 1.0 - smoothstep(total - 0.7, total, elapsed))
+		if is_instance_valid(cover):
+			_aim_iris(cover, _player.to_global(Vector3(0.0, 0.0, 1.5)))
+			cover.color.a = clampf(1.0 - elapsed / 0.4, 0.0, 1.0)
 		portal.call("pose_at", _arrival_hole_time(elapsed))
 		if elapsed >= _IN_OPEN and not shown:
 			shown = true
 			_player.visible = true
 		if shown:
 			_player.pose_action("leap", _JUMP_FROM + (elapsed - _IN_OPEN))
+			_player.scale = size * _PORTAL.pop_shape(elapsed - _IN_OPEN)
 		_place_camera()
 		await get_tree().process_frame
 		if not is_inside_tree():
+			_cam_view = int(view["view"])
 			return
 		elapsed += get_process_delta_time()
 	if is_instance_valid(portal):
 		portal.queue_free()
+	if is_instance_valid(cover):
+		cover.queue_free()
+	_player.scale = size
+	_portal_view(view, 0.0)
+	_cam_view = int(view["view"])
 	_player.end_action("leap")
 	_player.end_action("teleport")
 	_player.visible = true
@@ -5897,33 +6126,33 @@ func _show_shadow(shown: bool) -> void:
 		shadow.visible = shown
 
 
-func _hole() -> MeshInstance3D:
-	var hole := MeshInstance3D.new()
-	hole.name = "ArrivalHole"
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.15
-	disc.bottom_radius = 1.15
-	disc.height = 0.08
-	hole.mesh = disc
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.02, 0.02, 0.02)
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.disable_receive_shadows = true
-	hole.material_override = material
-	hole.position = Vector3(0.0, 0.04, 0.0)
-	hole.scale = Vector3(0.2, 1.0, 0.2)
-	return hole
-
-
 func _fade_in() -> void:
-	var fade := ColorRect.new()
-	fade.color = Color(0, 0, 0, 1)
-	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud().add_child(fade)
+	var fade := _blackout()
+	fade.color.a = 1.0
 	var tween := create_tween()
-	tween.tween_property(fade, "color:a", 0.0, 0.4)
+	tween.tween_property(fade, "color:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.finished.connect(fade.queue_free)
+
+
+## Black until the loading screen has gone, so nothing plays behind it.
+func _wait_for_curtain() -> void:
+	_blackout().color.a = 1.0
+	var loading := get_node_or_null("/root/ToonLoadingScreen") as CanvasLayer
+	var give_up := Time.get_ticks_msec() + 5000
+	while loading != null and is_instance_valid(loading) and loading.visible and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+
+
+## The circle closes on this spot in the world.
+func _aim_iris(cover: ColorRect, point: Vector3) -> void:
+	var paint := cover.material as ShaderMaterial
+	if paint == null or _camera == null or _camera.is_position_behind(point):
+		return
+	var view := get_viewport().get_visible_rect().size
+	var at := _camera.unproject_position(point) / view
+	paint.set_shader_parameter("at", at.clamp(Vector2(0.1, 0.1), Vector2(0.9, 0.9)))
 
 
 func _ready_hud() -> void:
@@ -6782,10 +7011,20 @@ func _add_world_tags(style: ToonStyle) -> void:
 	_margins.name = "MarginTags"
 	add_child(_margins)
 	_margins.call("setup", Nametags.under(_hud()))
+	_margins.connect("picked", _nametags.click_toon)
+	_nametags.occlude = _name_blocked
 	var spoken := "Toon" if style == null else style.display_name()
 	_player.set_meta("my_tag", true)
 	_nametags.add(_player, spoken, "player")
 	_tag_neighbors()
+
+
+## A building hides the name of a Toon who lives here. Other players' names still show.
+func _name_blocked(actor: Node3D, point: Vector3) -> bool:
+	if actor == _player or int(actor.get_meta("av", 0)) > 0:
+		return false
+	var shown := _shown_camera()
+	return shown != null and not shown.is_position_behind(point) and Nametags.behind_wall(actor, point, shown)
 
 
 ## Every Toon standing in this area gets a name. The gag sellers and the Resistance
@@ -6939,7 +7178,9 @@ func _tread_ahead(space: PhysicsDirectSpaceState3D, feet: Vector3, dir: Vector3,
 		if tread.is_empty():
 			continue
 		var normal: Vector3 = tread["normal"]
-		if normal.y < 0.7:
+		# The library's steps are a slope of 52 degrees. A Toon can walk up that, so the lip
+		# at the foot of it is a step like any other.
+		if normal.y < cos(_body.floor_max_angle):
 			continue
 		var point: Vector3 = tread["position"]
 		var rise := point.y - feet.y
@@ -7310,6 +7551,9 @@ func _blackout() -> ColorRect:
 	var fade := ColorRect.new()
 	fade.name = "TunnelFade"
 	fade.color = Color(0, 0, 0, 0)
+	var circle := ShaderMaterial.new()
+	circle.shader = _IRIS
+	fade.material = circle
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# SpeedChat++ draws at 20–50. The iris has to cover that window.

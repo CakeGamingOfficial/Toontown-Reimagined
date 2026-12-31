@@ -139,6 +139,8 @@ var _gesture_loop := true
 var _emote := -1
 var _emote_left := 0.0
 var _stun_flash := 0.0
+var _squash_age := -1.0
+var _squash_size := Vector3.ONE
 var _stun_faded := false
 var _emote_hold := false
 var _emote_phase := 0
@@ -162,6 +164,10 @@ var _book_clock := 0.0
 var _book_hold := 0.0
 var _book_frame := 0.0
 var _book_prop: Node3D
+## What a watched player last said their page was at, and what is being shown.
+var _book_told := 0.0
+var _book_shown := 0.0
+var _book_back := false
 var _book_joints: Array = []
 var _parcel: MeshInstance3D
 var _swimming := false
@@ -1168,6 +1174,11 @@ func holding_book() -> bool:
 	return _book_phase != ""
 
 
+## Taking the book out. The pages come up right after it.
+func opening_book() -> bool:
+	return _book_phase == "open"
+
+
 ## enterOpenBook plays book from 1.2s to 1.5s, waits a tenth, then readBook.
 func open_shticker() -> void:
 	if _book_phase == "open" or _book_phase == "read":
@@ -1650,8 +1661,34 @@ func remote_pose_time() -> float:
 	return 0.0
 
 
-## A remote toon reads the book the owner has open.
-func pose_remote_book(frame: float) -> void:
+## A remote toon reads the book the owner has open. Word of it comes a few times a second,
+## so this keeps the pages turning in between.
+func pose_remote_book(told: float) -> void:
+	var frame := told
+	if _book_prop == null or not is_instance_valid(_book_prop) or not _book_prop.visible:
+		_book_told = told
+		_book_shown = 1.2 * 24.0 if told < 118.5 else told
+		_book_back = false
+	elif told != _book_told:
+		_book_back = told < _book_told and told < 118.5
+		_book_told = told
+	var step := get_process_delta_time() * 24.0
+	if told > 118.5 or _book_shown > 118.5:
+		# Closing. It runs to the end by itself.
+		_book_shown = minf(maxf(_book_shown, 4.96 * 24.0) + step, 155.0)
+	elif _book_shown < 38.0:
+		_book_shown = minf(_book_shown + step, 38.0)
+	else:
+		_book_shown += -step if _book_back else step
+		if absf(_book_shown - told) > 9.0:
+			_book_shown = lerpf(_book_shown, told, 0.15)
+		if _book_shown >= 118.0:
+			_book_shown = 118.0
+			_book_back = true
+		elif _book_shown <= 38.0:
+			_book_shown = 38.0
+			_book_back = false
+	frame = _book_shown
 	_locomotion_msec = Time.get_ticks_msec()
 	_pose_lock = true
 	_ensure_book_prop()
@@ -3362,6 +3399,43 @@ func flash_stun() -> void:
 	_stun_flash = 3.5
 
 
+## Toon.enterSquish. Flat as paper, and back with a jump and a wobble.
+func squash() -> void:
+	if _squash_age < 0.0:
+		_squash_size = scale
+	_squash_age = 0.0
+
+
+func _tick_squash(delta: float) -> void:
+	if _squash_age < 0.0:
+		return
+	var before := _squash_age
+	_squash_age += delta
+	var flat := Vector3(2.0, 0.025, 2.0)
+	var shape := Vector3.ONE
+	if _squash_age < 1.5:
+		shape = Vector3.ONE.lerp(flat, minf(_squash_age / 0.1, 1.0))
+	elif _squash_age < 1.6:
+		shape = flat.lerp(Vector3.ONE * 1.4, (_squash_age - 1.5) / 0.1)
+	elif _squash_age < 1.65:
+		shape = Vector3.ONE * lerpf(1.4, 0.8, (_squash_age - 1.6) / 0.05)
+	else:
+		shape = Vector3.ONE * lerpf(0.8, 1.0, minf((_squash_age - 1.65) / 0.033, 1.0))
+	scale = _squash_size * shape
+	if _squash_age >= 1.1:
+		pose_action("jump", minf(_squash_age - 0.9, action_length("jump")))
+		if before < 1.1:
+			var voice := AudioStreamPlayer.new()
+			voice.stream = load("res://assets/audio/sfx/toon_decompress.ogg")
+			add_child(voice)
+			voice.finished.connect(voice.queue_free)
+			voice.play()
+	if _squash_age >= 1.95:
+		_squash_age = -1.0
+		scale = _squash_size
+		release_pose()
+
+
 func _tick_stun_flash(delta: float) -> void:
 	if _stun_flash <= 0.0:
 		if _stun_faded:
@@ -3411,6 +3485,7 @@ func _process(delta: float) -> void:
 	_tick_fade(delta)
 	_settle_head(delta)
 	_tick_stun_flash(delta)
+	_tick_squash(delta)
 	if disguised:
 		_tick_blink(delta)
 		return

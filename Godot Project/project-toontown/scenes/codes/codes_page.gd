@@ -30,7 +30,7 @@ var _age := 10.0
 
 
 static func tab_icon() -> Texture2D:
-	return FORM.icon("ticket")
+	return load("res://assets/gui/shticker/pages/codes.png")
 
 
 func _init() -> void:

@@ -348,8 +348,61 @@ static func toggle(text: String) -> String:
 	return start(holiday_id)
 
 
+## Short ways to say the ones people ask for most.
+const _SHORT := {
+	"double gag xp": 25, "double gags": 25, "double xp": 25, "gag xp": 25, "2x xp": 25, "xp": 25,
+	"double beans": 200, "double jellybean": 200, "jellybeans": 200, "2x beans": 200, "beans": 200,
+	"bingo": 7, "grand prix": 14, "tracks": 17,
+}
+
+
+## `tt holiday` on the server: nothing, "all", or a holiday with "stop" in front or behind.
+static func order(text: String) -> String:
+	var words := text.strip_edges()
+	var asked := words.to_lower()
+	if asked == "" or asked == "list" or asked == "all":
+		var rows: PackedStringArray = []
+		for holiday_id: int in (_NAMES if asked == "all" else _on()):
+			rows.append("  %d  %s" % [holiday_id, String(_NAMES[holiday_id])])
+		if asked == "all":
+			return "Every holiday:\n" + "\n".join(rows)
+		var now := "No holidays are on." if rows.is_empty() else "On right now:\n" + "\n".join(rows)
+		return now + "\nStart one:  tt holiday double xp   or   tt holiday double beans\nEnd one:    tt holiday stop double xp\nSee them all: tt holiday all"
+	var ending := false
+	for word: String in ["stop ", "end ", "off "]:
+		if asked.begins_with(word):
+			ending = true
+			words = words.substr(word.length())
+	for word: String in ["start ", "on "]:
+		if asked.begins_with(word):
+			words = words.substr(word.length())
+	for word: String in [" stop", " end", " off"]:
+		if words.to_lower().ends_with(word):
+			ending = true
+			words = words.left(-word.length())
+	if words.to_lower().ends_with(" on"):
+		words = words.left(-3)
+	var holiday_id := resolve(words)
+	if holiday_id == -2:
+		return "More than one holiday starts with that. Use its number, from tt holiday all."
+	if holiday_id < 0:
+		return "There is no holiday called %s. See them with tt holiday all." % words
+	var called := String(_NAMES[holiday_id])
+	if ending:
+		if not _on().has(holiday_id):
+			return "%s is not on." % called
+		stop(holiday_id)
+		return "%s has ended." % called
+	if _on().has(holiday_id):
+		return "%s is already on." % called
+	start(holiday_id)
+	return "%s has started. It stays on until you type tt holiday stop %d, or the server restarts." % [called, holiday_id]
+
+
 static func resolve(text: String) -> int:
 	var key := text.strip_edges().to_lower()
+	if _SHORT.has(key):
+		return int(_SHORT[key])
 	if key.is_valid_int():
 		var holiday_id := int(key)
 		return holiday_id if _NAMES.has(holiday_id) else -1

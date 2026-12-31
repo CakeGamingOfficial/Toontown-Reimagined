@@ -521,7 +521,7 @@ var tracked_id := 0
 ## Where this Toon is in the taskline. at is the next step of each helper, last is the sort
 ## of task they gave last, and offered is what they have picked out for that step. laff is
 ## what the old tasks already paid here, so the same Laff is not left out or paid twice.
-## trying turns on a playground that is not ready yet, from ~taskline.
+## off is there for a Toon who went back to the old ToonTasks with ~taskline off.
 var line: Dictionary = {}
 ## Battle progress waits for the end of the round before it is saved.
 var _unsaved := false
@@ -3756,7 +3756,7 @@ func _line_covers() -> bool:
 
 
 func _line_file() -> Dictionary:
-	var file := _LINE.file_for(reward_tier, bool(line.get("trying", false)))
+	var file := _LINE.file_for(reward_tier, line_wanted())
 	# This playground has no gag training, so a Toon halfway through some finishes it first.
 	if bool(file.get("after_training", false)):
 		if track_id >= 0 and not training_done():
@@ -3770,7 +3770,7 @@ func _line_file() -> Dictionary:
 
 ## Whether the taskline of the playground with this reward tier is there for this Toon.
 func knows_line(tier: int) -> bool:
-	return not _LINE.file_for(tier, bool(line.get("trying", false))).is_empty()
+	return not _LINE.file_for(tier, line_wanted()).is_empty()
 
 
 ## Whether this Toon has the ToonTask for a mini-boss, beaten already or not.
@@ -3840,8 +3840,13 @@ func lane_step(lane_id: String) -> int:
 	return _line_at(lane_id)
 
 
+## The new taskline is on for everybody, unless this Toon turned it off with ~taskline off.
+func line_wanted() -> bool:
+	return not bool(line.get("off", false))
+
+
 func _line_on(file: Dictionary) -> bool:
-	return bool(file.get("ready", false)) or bool(line.get("trying", false))
+	return bool(file.get("ready", false)) or line_wanted()
 
 
 ## Whether a Cog HQ's taskline has begun for this Toon: far enough in the playgrounds, and
@@ -4092,6 +4097,9 @@ func _line_move_on(file: Dictionary) -> bool:
 
 ## The first time the taskline takes over, a Toon who was already playing gets a fair spot.
 func _line_start() -> bool:
+	# Somebody still being made has nothing yet, and their pockets can be the last Toon's.
+	if _done.is_empty() and reward_tier == 0 and not in_playground:
+		return false
 	var file := _line_file()
 	if file.is_empty() or (line.get("joined", []) as Array).has(float(file["hood"])) or (line.get("joined", []) as Array).has(int(file["hood"])):
 		return false
@@ -4229,7 +4237,11 @@ func line_go(lane_id: String, number: int) -> bool:
 
 ## ~taskline on and off. Off leaves the place in it alone.
 func line_try(on: bool) -> void:
-	line["trying"] = on
+	line.erase("trying")
+	if on:
+		line.erase("off")
+	else:
+		line["off"] = true
 	_line_start()
 	save()
 

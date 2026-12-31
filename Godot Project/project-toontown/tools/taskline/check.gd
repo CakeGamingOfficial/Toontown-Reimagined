@@ -167,7 +167,11 @@ func _new_toon() -> ToonTasks:
 	for track: int in [4, 5]:
 		pockets.set_gag(track, 0, 0, true)
 	pockets.save()
-	return ToonTasks.for_slot(0)
+	var tasks := ToonTasks.for_slot(0)
+	# The taskline is on for everybody. The checks start on the old tasks and join from there.
+	tasks.line["off"] = true
+	tasks.save()
+	return tasks
 
 
 func _play_new() -> void:
@@ -1357,7 +1361,13 @@ func _play_old(index: int) -> void:
 	var before := tasks.snapshot()
 	var had := laff
 	var history := tasks.reward_history.duplicate()
-	tasks.line_try(true)
+	# Half of them are only loaded, the way a player from before the taskline comes back.
+	if index % 2 == 0:
+		tasks.line_try(true)
+	else:
+		tasks.line.erase("off")
+		tasks.save()
+		tasks = ToonTasks.for_slot(0)
 	tasks = _again(tasks)
 	for key: String in ["teleport", "track_id", "track_progress", "quest_carry"]:
 		if str(tasks.snapshot()[key]) != str(before[key]):

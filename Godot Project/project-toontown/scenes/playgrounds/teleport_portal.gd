@@ -6,9 +6,38 @@ extends Node3D
 
 const _MODEL := "res://assets/props/portal.glb"
 const _CLIP := "res://assets/props/portal_hole.json"
+const _RIM := preload("res://scenes/playgrounds/teleport_rim.gdshader")
+## Seconds into the clip: the hole is open on the floor, and the Toon is through it.
+const _DOWN := 1.8
+const _GONE := 3.12
+const _CANDY: Array[Color] = [Color(1.0, 0.86, 0.2), Color(1.0, 0.45, 0.72), Color(0.35, 0.8, 1.0), Color(0.55, 0.92, 0.4), Color(0.8, 0.6, 1.0)]
 
 var _joint: Node3D
 var _frames: Array[Transform3D] = []
+var _rim: MeshInstance3D
+var _center := Vector3.ZERO
+var _radius := 1.0
+var _full := 1.0
+var _last := -1.0
+var _opened := -10000
+var _coming := false
+
+
+## How the Toon's body stretches as they dive in, by seconds into the teleport clip.
+static func dive_shape(seconds: float) -> Vector3:
+	var crouch := smoothstep(2.3, 2.5, seconds) * (1.0 - smoothstep(2.5, 2.62, seconds))
+	var stretch := smoothstep(2.6, 2.75, seconds)
+	return _shape(1.0 - 0.1 * crouch + 0.26 * stretch)
+
+
+## The same for popping out, by seconds since the Toon showed up.
+static func pop_shape(seconds: float) -> Vector3:
+	return _shape(1.0 + 0.28 * exp(-4.5 * seconds) * cos(seconds * 7.0))
+
+
+static func _shape(tall: float) -> Vector3:
+	var wide := 1.0 / sqrt(maxf(tall, 0.1))
+	return Vector3(wide, wide, tall)
 
 
 func setup() -> void:
@@ -20,7 +49,10 @@ func setup() -> void:
 	_joint = find_child("scale_portal", true, false) as Node3D
 	_open_hole(model)
 	_read_clip()
+	_measure(model)
+	_make_rim()
 	pose_at(0.0)
+	_last = -1.0
 
 
 func pose_at(seconds: float) -> void:
@@ -30,11 +62,196 @@ func pose_at(seconds: float) -> void:
 	var frame := mini(int(time), _frames.size() - 1)
 	var following := mini(frame + 1, _frames.size() - 1)
 	var blend := 0.0 if following == frame else time - float(frame)
-	var from := _frames[frame]
-	if blend <= 0.001:
-		_joint.transform = from
+	var pose := _blend(_frames[frame], _frames[following], blend)
+	_note(seconds)
+	var on_floor := seconds > _DOWN - 0.1
+	var wide := Vector3.ONE
+	if on_floor:
+		# The rim jiggles like jelly after it opens.
+		var age := float(Time.get_ticks_msec() - _opened) / 1000.0
+		var jiggle := 0.24 * exp(-4.5 * age) * cos(age * 17.0) if age < 1.5 else 0.0
+		wide = Vector3(1.0 + jiggle, 1.0 - jiggle, 1.0)
+		pose = Transform3D(Basis.from_scale(wide), _center - wide * _center) * pose
+	_joint.transform = pose
+	if _rim != null:
+		var open := clampf(_blend(_frames[frame], _frames[following], blend).basis.x.length() / _full, 0.0, 1.0)
+		_rim.visible = on_floor and open > 0.03
+		var across := _radius * 2.0 * 1.34 * maxf(open, 0.01)
+		_rim.transform = Transform3D(Basis.from_scale(Vector3(across * wide.x, across * wide.y, 1.0)), _center + Vector3(0.0, 0.0, 0.05))
+
+
+## Puffs and stars go off once as the clip passes their moment. An arrival plays the end of
+## the clip backwards, so the hole opens instead of shutting.
+func _note(seconds: float) -> void:
+	var before := _last
+	_last = seconds
+	if before < 0.0:
+		_coming = seconds > _GONE
 		return
-	_joint.transform = _blend(from, _frames[following], blend)
+	if before < _DOWN and seconds >= _DOWN:
+		_opened = Time.get_ticks_msec()
+		_puff(14)
+	elif _coming and before > 3.2 and seconds <= 3.2:
+		_opened = Time.get_ticks_msec()
+		_puff(14)
+		_stars(18)
+	elif not _coming and before < _GONE and seconds >= _GONE and before > _DOWN:
+		_puff(8)
+		_stars(22)
+
+
+func _measure(model: Node) -> void:
+	pose_at(2.4)
+	_last = -1.0
+	var frame := mini(int(2.4 * 24.0), _frames.size() - 1)
+	if frame >= 0:
+		_full = maxf(_frames[frame].basis.x.length(), 0.01)
+	var box := AABB()
+	var found := false
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var placed := mesh.transform
+		var above := mesh.get_parent()
+		while above != self and above is Node3D:
+			placed = (above as Node3D).transform * placed
+			above = above.get_parent()
+		var part := placed * mesh.get_aabb()
+		box = box.merge(part) if found else part
+		found = true
+	if found:
+		_center = box.get_center()
+		_radius = maxf(maxf(box.size.x, box.size.y) * 0.5, 0.1)
+
+
+func _make_rim() -> void:
+	_rim = MeshInstance3D.new()
+	_rim.name = "Rim"
+	_rim.mesh = QuadMesh.new()
+	var paint := ShaderMaterial.new()
+	paint.shader = _RIM
+	_rim.material_override = paint
+	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rim.visible = false
+	add_child(_rim)
+
+
+## Cartoon dust thrown out along the ground.
+func _puff(count: int) -> void:
+	var dust := _burst(count, 0.55)
+	if dust == null:
+		return
+	var round_dot := GradientTexture2D.new()
+	round_dot.fill = GradientTexture2D.FILL_RADIAL
+	round_dot.fill_from = Vector2(0.5, 0.5)
+	round_dot.fill_to = Vector2(1.0, 0.5)
+	round_dot.gradient = Gradient.new()
+	round_dot.gradient.offsets = PackedFloat32Array([0.0, 0.72, 0.92])
+	round_dot.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	var quad := QuadMesh.new()
+	quad.material = _sticker(round_dot)
+	dust.mesh = quad
+	dust.direction = Vector3.UP
+	dust.spread = 88.0
+	dust.initial_velocity_min = 3.0
+	dust.initial_velocity_max = 6.5
+	dust.gravity = Vector3(0.0, 1.5, 0.0)
+	dust.damping_min = 7.0
+	dust.damping_max = 11.0
+	dust.scale_amount_min = 0.7
+	dust.scale_amount_max = 1.3
+	dust.color = Color(1.0, 0.99, 0.94, 0.9)
+	dust.emitting = true
+
+
+## Candy-colored stars popping up out of the hole.
+func _stars(count: int) -> void:
+	var stars := _burst(count, 0.9)
+	if stars == null:
+		return
+	var star := _star_mesh()
+	star.surface_set_material(0, _sticker(null))
+	stars.mesh = star
+	stars.direction = Vector3.UP
+	stars.spread = 32.0
+	stars.initial_velocity_min = 7.0
+	stars.initial_velocity_max = 13.0
+	stars.gravity = Vector3(0.0, -19.0, 0.0)
+	stars.angle_min = -180.0
+	stars.angle_max = 180.0
+	stars.angular_velocity_min = -320.0
+	stars.angular_velocity_max = 320.0
+	stars.scale_amount_min = 0.3
+	stars.scale_amount_max = 0.6
+	var ramp := Gradient.new()
+	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	var offsets := PackedFloat32Array()
+	for index in _CANDY.size():
+		offsets.append(float(index) / float(_CANDY.size()))
+	ramp.offsets = offsets
+	ramp.colors = PackedColorArray(_CANDY)
+	stars.color_initial_ramp = ramp
+	stars.emitting = true
+
+
+## It stands in the place itself, so it plays on after the hole has gone.
+func _burst(count: int, seconds: float) -> CPUParticles3D:
+	if not is_inside_tree() or not is_visible_in_tree():
+		return null
+	var host := get_tree().current_scene
+	if host == null:
+		return null
+	var burst := CPUParticles3D.new()
+	burst.name = "TeleportBurst"
+	burst.emitting = false
+	burst.one_shot = true
+	burst.explosiveness = 0.95
+	burst.amount = count
+	burst.lifetime = seconds
+	burst.local_coords = false
+	var size := global_basis.get_scale().x
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = _radius * 0.7 * size
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 0.5))
+	shrink.add_point(Vector2(0.25, 1.0))
+	shrink.add_point(Vector2(1.0, 0.0))
+	burst.scale_amount_curve = shrink
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(burst)
+	burst.global_position = to_global(_center) + Vector3(0.0, 0.2, 0.0)
+	burst.finished.connect(burst.queue_free)
+	return burst
+
+
+func _sticker(picture: Texture2D) -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	paint.billboard_keep_scale = true
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if picture != null:
+		paint.albedo_texture = picture
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return paint
+
+
+func _star_mesh() -> ArrayMesh:
+	var points := PackedVector3Array()
+	for index in 10:
+		for step: int in [-1, index, index + 1]:
+			if step < 0:
+				points.append(Vector3.ZERO)
+				continue
+			var reach := 1.0 if step % 2 == 0 else 0.48
+			var turn := TAU * float(step) / 10.0
+			points.append(Vector3(sin(turn), cos(turn), 0.0) * reach)
+	var sheet: Array = []
+	sheet.resize(Mesh.ARRAY_MAX)
+	sheet[Mesh.ARRAY_VERTEX] = points
+	var star := ArrayMesh.new()
+	star.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sheet)
+	return star
 
 
 func _blend(from: Transform3D, to: Transform3D, weight: float) -> Transform3D:

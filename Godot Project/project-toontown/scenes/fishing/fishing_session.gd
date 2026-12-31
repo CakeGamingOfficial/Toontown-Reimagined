@@ -378,10 +378,8 @@ func _catch() -> void:
 		_BEANS.add_beans(beans)
 		_refresh_jar()
 		_reward.show_beans(beans)
-		_learn([["Found jellybeans", 3]])
 	elif code == 4:
 		_reward.show_boot()
-		_learn([["Caught a boot", 2]])
 	else:
 		_reward.show_words("Nothing Bit!", _MISSED)
 	_dock.show_fish(_TANK.count(), _TANK.max_count())

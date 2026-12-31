@@ -104,6 +104,13 @@ const _BOOT_KICKED := 1001
 const BOOT_OUTDATED := 1002
 const BOOT_MISMATCH := 1003
 var _order_wait := 0.0
+## When each player's Toon last reported in, for the ones whose game has crashed.
+var _heard: Dictionary = {}
+var _silence_wait := 0.0
+const _SILENCE := 10000
+const _SEE_OFF_TIME := 4.2
+## Already on the way in or out, or riding the trolley, where a Toon says nothing for minutes.
+const _QUIET_ANIMS: Array[String] = ["teleport", "arrival", "sit"]
 ## Host unix minus this machine's unix, and the host's local offset from UTC.
 var _clock_skew := 0.0
 var _clock_zone := 0.0
@@ -890,6 +897,7 @@ func _process(delta: float) -> void:
 	if is_authority():
 		_HOLIDAYS.tick_county(delta)
 		_tick_picnic()
+		_tick_silence(delta)
 	_tick_clock(delta)
 	_tick_orders(delta)
 	if _stop_file == "" or _shutdown_started:
@@ -940,6 +948,10 @@ func _follow_order(verb: String, rest: String) -> String:
 			return _kick(rest)
 		"invasion":
 			return _order_invasion(rest)
+		"holiday":
+			var told: String = _HOLIDAYS.order(rest)
+			print("Holiday order: %s" % told.get_slice("\n", 0))
+			return told
 		"code":
 			return ToonSocial.live().order_code(rest) if ToonSocial.live() != null else "The server is still starting."
 	return "The running server does not know that command. Try tt restart after an update."
@@ -2182,7 +2194,11 @@ func _deal_again(channel: String) -> void:
 	var track_round := int(row.get("track_round", -1))
 	var votes: Dictionary = row.get("votes", {})
 	if track_round >= 0:
-		if left.size() < 2:
+		if bool(row.get("skipped", false)):
+			# They skipped out to the gag shop, so this is a new ride.
+			track_round = 0 if left.size() > 1 else -1
+			votes = {}
+		elif left.size() < 2:
 			track_round = -1
 		elif track_round < LAST_TRACK_ROUND:
 			track_round += 1
@@ -2211,6 +2227,11 @@ func _leave_trolley(peer: int = -1) -> void:
 			forget(side)
 		return
 	row["open"] = _still_playing(row)
+	var skips := _ids(row.get("skips", [])).filter(func(rider: int) -> bool: return not gone.has(rider))
+	row["skips"] = skips
+	# The toons who stayed may be enough for the skip now.
+	if int(row.get("rules_until", 0)) > int(Time.get_unix_time_from_system() * 1000.0) and skips.size() >= int(trolley_left(row).size() / 2.0) + 1:
+		row["skipped"] = true
 	# Nobody waits at the rules, or for a race pick, on a toon who has gone.
 	if _all_ready(row):
 		row["rules_until"] = mini(int(row.get("rules_until", 0)), int(Time.get_unix_time_from_system() * 1000.0))
@@ -2801,7 +2822,7 @@ func _on_peer_gone(id: int) -> void:
 		print("%s disconnected. %d still connected." % [who, _peers.size()])
 	_broadcast()
 	districts_changed.emit()
-	_drop_toon(id)
+	_see_off(id)
 	_keep_home(id, {})
 	MiniGolf.drop_peer(id)
 	var parties := get_node_or_null("PartyBoard")
@@ -2809,7 +2830,10 @@ func _on_peer_gone(id: int) -> void:
 		parties.call("drop", id)
 	_tell_race(id, "drop", {})
 	_clear_trolley_peer(id)
-	_leave_trolley(id)
+	# Every game hears about this. Only the district may take the rider off, since a game
+	# that asks gets taken off itself.
+	if is_authority():
+		_leave_trolley(id)
 	_clear_picnic_peer(id)
 	var factory := get_node_or_null("/root/StreetTraffic/FactoryBoard")
 	if factory != null and factory.has_method("drop"):
@@ -2919,8 +2943,16 @@ func _notification(what: int) -> void:
 
 func _request_shutdown() -> void:
 	if _shutdown_started:
+		if not _dedicated and _role != "host":
+			get_tree().quit()
 		return
 	_shutdown_started = true
+	# Closing the window sends the Toon off through the hole too. Closing it again won't wait.
+	if not _dedicated:
+		var scene := get_tree().current_scene
+		var toon := scene.get_node_or_null("PlaygroundToon") if scene != null else null
+		if toon != null and toon.has_method("quit_by_hole"):
+			await toon.call("quit_by_hole")
 	if _role == "host" and not _reset_told and multiplayer.multiplayer_peer != null and not _peers.is_empty():
 		_reset_told = true
 		_voluntary = true
@@ -3037,6 +3069,57 @@ func _release_toon_puppet(id: int) -> void:
 	var node := found as Node
 	if node != null and is_instance_valid(node):
 		node.queue_free()
+
+
+## A Toon who quit or lost the connection. Their own game is gone, so the district plays the
+## hole for them, and everyone nearby sees them jump in before they disappear.
+func _see_off(id: int) -> void:
+	_heard.erase(id)
+	if not _wave_off(id):
+		_drop_toon(id)
+		return
+	await get_tree().create_timer(_SEE_OFF_TIME).timeout
+	if is_inside_tree() and not _peers.has(id):
+		_drop_toon(id)
+
+
+## False when nobody would see it.
+func _wave_off(id: int) -> bool:
+	var channel := "toon:%d" % id
+	var state: Dictionary = _states.get(channel, {})
+	if _role != "host" or state.is_empty() or bool(state.get("ghost", false)) or bool(state.get("hidden", false)):
+		return false
+	var leaving := state.duplicate()
+	# Nobody can visit or whisper to them any more.
+	leaving["av"] = 0
+	if String(state.get("anim", "")) != "teleport":
+		leaving["anim"] = "teleport"
+		leaving["clip_pose"] = 0.0
+		leaving["speed"] = 0.0
+		leaving["fishing"] = false
+		leaving["pose"] = -1.0
+		leaving["door_stamp"] = 0
+		_store(channel, leaving)
+	return true
+
+
+## A game that crashed says nothing, and the link only gives up on it after half a minute or
+## more. A Toon standing in the open reports in several times a second, so a long silence is
+## enough. If the game was only stuck, its next word puts the Toon straight back.
+func _tick_silence(delta: float) -> void:
+	_silence_wait -= delta
+	if _silence_wait > 0.0 or _role != "host":
+		return
+	_silence_wait = 0.5
+	var the_now := Time.get_ticks_msec()
+	for id: int in _heard.keys():
+		if the_now - int(_heard[id]) < _SILENCE:
+			continue
+		_heard.erase(id)
+		var state: Dictionary = _states.get("toon:%d" % id, {})
+		if String(state.get("anim", "")) in _QUIET_ANIMS:
+			continue
+		_wave_off(id)
 
 
 func _drop_toon(id: int) -> void:
@@ -3739,6 +3822,7 @@ func _submit_state(channel: String, state: Dictionary) -> void:
 	if not is_authority() or not channel.begins_with("toon:"):
 		return
 	var peer := multiplayer.get_remote_sender_id()
+	_heard[peer] = Time.get_ticks_msec()
 	_store("toon:%d" % peer, state)
 
 

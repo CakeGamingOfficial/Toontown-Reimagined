@@ -848,6 +848,7 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 		actor.visible = true
 		actor.set_hole_clip(true, actor.global_position.y)
 		actor.pose_action("teleport", pose)
+		_stretch(actor, puppet, _PORTAL.dive_shape(pose))
 		var hole := _ensure_hole(actor, puppet, pose < _DROP_AT)
 		if hole != null:
 			hole.call("pose_at", pose)
@@ -884,6 +885,13 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 		tag.visible = true
 	actor.set_hole_clip(false, 0.0)
 	actor.pose_action("leap", _JUMP_FROM + (pose - _IN_OPEN))
+	_stretch(actor, puppet, _PORTAL.pop_shape(pose - _IN_OPEN))
+
+
+func _stretch(actor: ToonActor, puppet: Dictionary, shape: Vector3) -> void:
+	if not puppet.has("own_size"):
+		puppet["own_size"] = actor.scale
+	actor.scale = (puppet["own_size"] as Vector3) * shape
 
 
 func _arrival_hole(elapsed: float) -> float:
@@ -911,7 +919,7 @@ func _ensure_hole(actor: ToonActor, puppet: Dictionary, on_hand: bool) -> Node3D
 		if hand != null:
 			parent = hand
 		if portal.get_parent() != parent:
-			parent.add_child(portal)
+			portal.reparent(parent, false)
 			portal.transform = Transform3D.IDENTITY
 		return portal
 	if not bool(puppet.get("hole_down", false)):
@@ -922,6 +930,9 @@ func _ensure_hole(actor: ToonActor, puppet: Dictionary, on_hand: bool) -> Node3D
 
 
 func _clear_portal(actor: ToonActor, puppet: Dictionary) -> void:
+	if puppet.has("own_size"):
+		actor.scale = puppet["own_size"]
+		puppet.erase("own_size")
 	var portal: Variant = puppet.get("portal")
 	if not (portal is Node):
 		return

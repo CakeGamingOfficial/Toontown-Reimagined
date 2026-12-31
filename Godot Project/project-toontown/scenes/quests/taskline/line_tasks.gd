@@ -42,7 +42,7 @@ const _PICKS := 100
 ## Out of every hundred Cogs. A named street always has at least this many of the right one.
 const _LEAST_ODDS := 4.0
 ## In the order a Toon plays them. A file that is not ready stays off for everyone who has
-## not turned it on with ~taskline.
+## not turned it on with ~taskline. Everyone else plays the ready ones without asking.
 const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/toontown_central.json",
 	"res://scenes/quests/taskline/donalds_dock.json",

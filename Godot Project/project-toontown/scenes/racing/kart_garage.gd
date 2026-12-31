@@ -193,7 +193,7 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 			_note_history(track_id, place)
 			bonus = record_bonus
 		set_tickets(tickets() + won + fee + bonus)
-	var lines := _LEVELS.race_lines(_RULES.qualifying(track_id), qualified, place, racers, new_best, record_bonus > 0)
+	var lines := _LEVELS.race_lines(total_time, _RULES.qualifying(track_id), _RULES.record_time(track_id), qualified, place, racers, new_best, record_bonus > 0)
 	return {
 		# What came back, so the results card adds up.
 		"fee": fee if qualified else 0,

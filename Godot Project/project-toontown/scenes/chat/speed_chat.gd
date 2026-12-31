@@ -1286,10 +1286,7 @@ func _log_whisper(who: String, text: String) -> void:
 
 
 func _log_key() -> String:
-	var index := ToonRoster.selected_index()
-	if index < 0:
-		return "guest"
-	return str(index)
+	return _ChatSettings.current_key()
 
 
 ## Pick a Toon calls this before Play. The next area starts with an empty log.
@@ -1327,7 +1324,7 @@ func _keep_log() -> void:
 	# replace the log the previous area just stored.
 	if not _restored:
 		return
-	var saved := _read_logs()
+	var saved := _ChatSettings.logs()
 	saved[key] = {
 		"entries": _entries_of(),
 		"tab": _tab,
@@ -1338,19 +1335,10 @@ func _keep_log() -> void:
 
 
 func _stored_record() -> Dictionary:
-	var found: Variant = _read_logs().get(_log_key(), {})
+	var found: Variant = _ChatSettings.logs().get(_log_key(), {})
 	if typeof(found) != TYPE_DICTIONARY:
 		return {}
 	return found
-
-
-func _read_logs() -> Dictionary:
-	if not _SAFE.has(_LOG_PATH):
-		return {}
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_LOG_PATH))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	return parsed
 
 
 func _write_logs(saved: Dictionary) -> void:

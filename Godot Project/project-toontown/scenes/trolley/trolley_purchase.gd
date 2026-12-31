@@ -63,6 +63,7 @@ var _votes_line: Label
 var _double_line: Label
 var _perfect_line: Label
 var _curtain: ColorRect
+var _curtain_left := 12.0
 var _shop: Control
 var _riders: Control
 var _track_round := -1
@@ -105,6 +106,15 @@ func _process(delta: float) -> void:
 		_tags.place()
 	if _waiting and _next_game_ready():
 		_close("again")
+	elif _waiting and _curtain != null and is_instance_valid(_curtain):
+		# Someone is stuck or slow. Nobody should be left looking at a black screen.
+		_curtain_left -= delta
+		if _curtain_left <= 0.0:
+			_waiting = false
+			_curtain.queue_free()
+			_curtain = null
+			_open_shop()
+			_shop.call("note", "The next game did not start. Welcome to Goofy's Gag Shop.", 5.0)
 	elif not _shopping and not _waiting:
 		_animate(delta)
 
@@ -419,6 +429,10 @@ func _animate_votes(age: float) -> bool:
 
 ## Trolley Tracks plays its next round by itself while there are at least two toons.
 func _count_done() -> void:
+	# A group that skips has had enough of Trolley Tracks for now.
+	if preview_score:
+		_open_shop()
+		return
 	if _track_round < 0 or _track_round >= ToonNet.LAST_TRACK_ROUND:
 		_open_shop()
 		return
@@ -471,7 +485,7 @@ func _jar_at(age: float, index: int, counter: int) -> int:
 
 
 func _read_scores() -> void:
-	var state := ToonNet.latest("trolley:%d" % ToonNet.district_id())
+	var state := ToonNet.trolley_row()
 	var raw: Variant = state.get("results", {})
 	if not (raw is Dictionary):
 		return

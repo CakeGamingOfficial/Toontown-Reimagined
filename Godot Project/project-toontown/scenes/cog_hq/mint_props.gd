@@ -15,6 +15,7 @@ const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
 const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
+const _GUARD := preload("res://scenes/cog_hq/goon_guard.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _MAKER := preload("res://scenes/cog_hq/mint_maker.gd")
@@ -238,6 +239,8 @@ func shut_room(id: String, quiet: bool) -> void:
 func _slump(item: Dictionary) -> void:
 	var quiet := bool(item["quiet"])
 	item["fallen"] = 60.0 if quiet else 0.0
+	if is_instance_valid(item["guard"]):
+		item["guard"].call("shut")
 	var root: Variant = item["root"]
 	if quiet or not is_instance_valid(root):
 		return
@@ -611,10 +614,9 @@ func _goons_from(host: Node) -> void:
 			"scale": float(spec.get("scale", 1.0)),
 			"fov": float(spec.get("fov", 70.0)),
 			"walked": 0.0,
-			"alert": false,
 			"points": points,
 			"late": 0.0,
-			"stun": 0.0,
+			"guard": _GUARD.arm(root, mesh, _look, false, float(spec.get("scale", 1.0)), float(spec.get("reach", 15.0)), float(spec.get("fov", 70.0)), int(spec.get("strength", 1))),
 		})
 
 
@@ -651,7 +653,11 @@ func _move_stompers(body: Node3D, delta: float, busy: bool) -> void:
 			continue
 		var from := body.global_position - low
 		if from.x > -_STOMP_EDGE and from.x < foot.size.x + _STOMP_EDGE and from.z > -_STOMP_EDGE and from.z < foot.size.z + _STOMP_EDGE and from.y > -1.2 and from.y < _STOMP_TALL:
-			_hurt(int(item["damage"]), String(item["id"]))
+			var toon := _toon()
+			if not _leaving and toon != null:
+				if bool(toon.call("squash", int(item["damage"]))):
+					body.global_position.y = low.y + 0.03
+				_mind_the_sad(toon)
 
 
 ## A stomper that comes out of the wall pushes a Toon along in front of it.
@@ -966,69 +972,33 @@ func _move_goons(body: Node3D, delta: float) -> void:
 		if route.size() >= 2:
 			_walk_route(item, root, body, delta, route)
 			continue
-		if _stunned(item, root, body, delta):
-			_pose_goon(item, false, delta)
+		if not _guard_ok(item, body, delta):
 			continue
 		var home: Vector3 = item["home"]
-		var face := home
 		var speed := float(item["speed"])
-		if body != null:
-			var toward := body.global_position - root.global_position
-			toward.y = 0.0
-			var dist := toward.length()
-			var reach := float(item["reach"])
-			if dist > 0.05:
-				var look := toward.normalized()
-				var cone := cos(deg_to_rad(float(item["fov"]) * 0.5))
-				var seen := dist <= reach and home.dot(look) >= cone
-				if bool(item["alert"]):
-					seen = dist <= reach * 1.35
-				item["alert"] = seen
-				if seen:
-					face = look
-					if dist <= 3.0 and root.visible:
-						_hurt(int(item["strength"]), "goon-%s" % item["id"])
-						speed = 0.0
-		if speed > 0.0:
-			if not bool(item["alert"]):
-				var walked := float(item["walked"]) + speed * delta
-				if walked > 8.0:
-					walked = 0.0
-					home = -home
-					item["home"] = home
-					face = home
-				item["walked"] = walked
-			root.global_position += face * speed * delta
+		item["walked"] = float(item["walked"]) + speed * delta
+		if float(item["walked"]) > 8.0:
+			item["walked"] = 0.0
+			home = -home
+			item["home"] = home
+		root.global_position += home * speed * delta
 		var origin: Basis = item["basis"]
 		var base: Vector3 = item["forward"]
-		var angle := base.signed_angle_to(face, Vector3.UP)
+		var angle := base.signed_angle_to(home, Vector3.UP)
 		root.global_transform = Transform3D(Basis(Vector3.UP, angle) * origin, root.global_position)
-		# DistributedGoon.enterBattle stops the walk. Closing in is that state.
-		_pose_goon(item, speed > 0.0, delta)
+		_pose_goon(item, delta)
 
 
 func _walk_route(item: Dictionary, root: Node3D, body: Node3D, delta: float, points: PackedVector3Array) -> void:
-	if _stunned(item, root, body, delta):
+	if not _guard_ok(item, body, delta):
 		item["late"] = float(item["late"]) + delta
-		_pose_goon(item, false, delta)
 		return
 	# Everyone on the floor sees a Goon in the same place. One that was stunned
 	# hurries until it is back in step.
 	item["late"] = maxf(float(item["late"]) - delta * 0.5, 0.0)
 	_place_on_route(root, points, float(item["speed"]), _time - float(item["late"]))
 	# enterWalk keeps loop('walk') while the path pauses at a point.
-	_pose_goon(item, true, delta)
-	if body == null or not root.visible:
-		return
-	var toward := body.global_position - root.global_position
-	toward.y = 0.0
-	var gap := toward.length()
-	if gap > 3.0 or gap < 0.05:
-		return
-	var forward := Vector3(-sin(root.rotation.y), 0.0, -cos(root.rotation.y))
-	if forward.dot(toward.normalized()) < cos(deg_to_rad(float(item["fov"]) * 0.5)):
-		return
-	_hurt(int(item["strength"]), "goon-%s" % item["id"])
+	_pose_goon(item, delta)
 
 
 ## Where a Goon is at a moment of the shared clock. It waits 3 seconds at every point,
@@ -1050,13 +1020,11 @@ func _place_on_route(root: Node3D, points: PackedVector3Array, speed: float, at:
 		left -= walk + _GOON_REST
 
 
-func _stunned(item: Dictionary, root: Node3D, body: Node3D, delta: float) -> bool:
-	item["stun"] = maxf(float(item.get("stun", 0.0)) - delta, 0.0)
-	if body != null:
-		var crown := root.global_position + Vector3.UP * (1.8 * maxf(float(item.get("scale", 1.0)), 0.5))
-		if body.global_position.distance_to(crown) < 1.3:
-			item["stun"] = 4.0
-	return float(item["stun"]) > 0.0
+func _guard_ok(item: Dictionary, body: Node3D, delta: float) -> bool:
+	var toon := _toon()
+	var free := bool((item["guard"] as Node3D).call("tick", delta, body, toon))
+	_mind_the_sad(toon)
+	return free
 
 
 func _face_world(root: Node3D, step: Vector3) -> void:
@@ -1241,7 +1209,7 @@ func _lava(body: CharacterBody3D) -> void:
 			return
 	# startOuch repeats every 2 seconds. b_setOuch does nothing while stunToon
 	# is playing, and that track runs 3.5 seconds, so the next hit lands at 4.
-	_hurt(8, "ouch", 4.0, true)
+	_hurt(8, "ouch", 4.0)
 
 
 func _on_ouch(feet: Vector3) -> bool:
@@ -1290,52 +1258,30 @@ func _shown_goon(point: Vector3) -> bool:
 	return bool(the_floor.call("shows_at", point))
 
 
-func _pose_goon(item: Dictionary, moving: bool, delta: float) -> void:
-	if moving:
-		_look.walk(item.get("mesh"), float(item["speed"]), float(item["scale"]), delta)
+func _pose_goon(item: Dictionary, delta: float) -> void:
+	_look.walk(item.get("mesh"), float(item["speed"]), float(item["scale"]), delta)
 
 
-func _shout() -> void:
-	var body := _body()
-	if body == null:
-		return
-	for child in body.get_children():
-		if child is ToonActor:
-			ToonSpeech.speak(child, "!")
-			return
-
-
-func _hurt(amount: int, key: String, wait: float = 1.0, shout: bool = false) -> void:
+func _hurt(amount: int, key: String, wait: float = 1.0) -> void:
 	if amount <= 0 or _leaving:
 		return
 	if _hurt_until.has(key) and float(_hurt_until[key]) > _time:
 		return
 	_hurt_until[key] = _time + wait
 	var toon := _toon()
-	if toon == null or not toon.has_method("battle_loadout"):
+	if toon == null:
+		return
+	toon.call("ouch", amount)
+	_mind_the_sad(toon)
+
+
+## The Toon goes home by itself when the last Laff is gone. Nothing here moves after that.
+func _mind_the_sad(toon: Node) -> void:
+	if toon == null:
 		return
 	var loadout := toon.call("battle_loadout") as ToonLoadout
-	if loadout == null or loadout.hp <= 0:
-		return
-	var left := maxi(loadout.hp - amount, 0)
-	loadout.set_hp(left, loadout.max_hp)
-	loadout.save()
-	if shout:
-		_shout()
-	if left > 0:
-		return
-	_leaving = true
-	var tasks := ToonTasks.for_selected()
-	var the_place := get_tree().current_scene
-	var hood := 0 if the_place == null else _PLACES.sad_home(the_place.scene_file_path, 0)
-	if hood == 0 and tasks != null:
-		hood = tasks.playground_hood()
-	if hood == 0:
-		hood = _PLACES.TTC
-	_ARRIVAL.went_sad = true
-	_ARRIVAL.teleport_in = true
-	_ARRIVAL.portal_in = true
-	ToonLoading.change_to(_PLACES.scene_for(hood))
+	if loadout != null and loadout.hp <= 0:
+		_leaving = true
 
 
 func _stomp_voice(head: Node3D, span: float) -> AudioStreamPlayer3D:

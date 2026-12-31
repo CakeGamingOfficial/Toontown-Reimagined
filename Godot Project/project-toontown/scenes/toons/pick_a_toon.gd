@@ -910,6 +910,9 @@ func _dismiss_confirm() -> void:
 func _rebuild() -> void:
 	_confirm = null
 	for child in get_children():
+		# The theme plays on through a deleted Toon.
+		if child is AudioStreamPlayer:
+			continue
 		remove_child(child)
 		child.queue_free()
 	_build()

@@ -83,6 +83,9 @@ const _PLAYGROUND_TITLES: Dictionary = {
 	9506: "Clothing Shop",
 }
 
+## Another Toon's name at the edge of the screen was clicked.
+signal picked(actor: Node3D)
+
 var _layer: CanvasLayer
 var _widgets: Array[Dictionary] = []
 var _playground: Array[Dictionary] = []
@@ -197,6 +200,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		return
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
+		"who": actor if kind == "toon" else null,
 		"text": plain,
 		"bare": bare,
 		"chat": chat,
@@ -461,6 +465,10 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	# Only the words, without a name hanging under them.
 	panel.visible = not bool(item.get("bare", false))
 	arrow.visible = panel.visible
+	widget["who"] = item.get("who")
+	var opens: bool = panel.visible and item.get("who") != null
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP if opens else Control.MOUSE_FILTER_IGNORE
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if opens else Control.CURSOR_ARROW
 	var aim: Vector2 = item["screen"] - (root.position + arrow.position + arrow.size * 0.5)
 	if aim.length_squared() > 1.0:
 		arrow.rotation = atan2(aim.y, aim.x)
@@ -551,7 +559,20 @@ func _make_widget() -> Dictionary:
 	root.add_child(arrow)
 	if _layer != null:
 		_layer.add_child(root)
-	return {"root": root, "panel": panel, "label": label, "arrow": arrow, "card": card, "text": "", "font": null}
+	var widget := {"root": root, "panel": panel, "label": label, "arrow": arrow, "card": card, "text": "", "font": null}
+	panel.gui_input.connect(_on_card.bind(widget))
+	return widget
+
+
+func _on_card(event: InputEvent, widget: Dictionary) -> void:
+	var mouse := event as InputEventMouseButton
+	if mouse == null or not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var who: Variant = widget.get("who")
+	if typeof(who) != TYPE_OBJECT or not is_instance_valid(who) or not (who is Node3D):
+		return
+	(widget["panel"] as Control).accept_event()
+	picked.emit(who as Node3D)
 
 
 func _make_card() -> _TagCard:

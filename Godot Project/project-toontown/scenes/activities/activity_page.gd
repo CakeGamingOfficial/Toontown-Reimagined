@@ -9,16 +9,16 @@ const _GOLF := preload("res://scenes/golf/golf_records.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _HEART := preload("res://assets/gui/quests/icons/laff.png")
 const _HOW := {
-	_LEVELS.RACING: "Finish races to earn experience. Qualify, beat other racers and set new best times for more.",
-	_LEVELS.GOLF: "Finish rounds to earn experience. Every par, birdie and hole in one gives you more.",
-	_LEVELS.FISHING: "Catch fish to earn experience. Rare fish and new species give you more.",
+	_LEVELS.RACING: "The faster your time and the better your place, the more experience you earn. Records give extra.",
+	_LEVELS.GOLF: "Every hole you play earns experience, and a better score earns more. Long rounds add up!",
+	_LEVELS.FISHING: "The rarer the fish, the more experience you earn. The first of each kind counts double.",
 }
 
 var _cards: Array[Sketch] = []
 
 
 static func tab_icon() -> Texture2D:
-	return FORM.icon("flag")
+	return load("res://assets/gui/shticker/pages/levels.png")
 
 
 func _init() -> void:

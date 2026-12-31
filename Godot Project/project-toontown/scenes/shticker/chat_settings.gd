@@ -33,10 +33,22 @@ static func rows() -> Array[Dictionary]:
 
 
 static func current_key() -> String:
-	var index := ToonRoster.selected_index()
-	if index < 0:
-		return "guest"
-	return str(index)
+	return key_of(ToonRoster.selected_index())
+
+
+## The chat belongs to the Toon and not to the seat.
+static func key_of(index: int) -> String:
+	var style := ToonRoster.get_slot(index) if index >= 0 and index < ToonRoster.SLOT_COUNT else null
+	return str(style.av_id) if style != null and style.av_id > 0 else "guest"
+
+
+## Called before a Toon is made or deleted in this seat, so the next one does not get its chat.
+static func reset_slot(index: int) -> void:
+	if not _SAFE.has(_PATH):
+		return
+	var saved := logs()
+	saved.erase(key_of(index))
+	_SAFE.write(_PATH, JSON.stringify(saved))
 
 
 static func bind(key: String) -> void:
@@ -147,7 +159,7 @@ static func _read() -> void:
 	_speed_color = 0
 	_plus_color = 0
 	var saved := {}
-	var record: Variant = _logs().get(_key, {})
+	var record: Variant = logs().get(_key, {})
 	if typeof(record) == TYPE_DICTIONARY:
 		var page: Dictionary = record
 		var the_channels: Variant = page.get("channels", {})
@@ -161,7 +173,7 @@ static func _read() -> void:
 
 
 static func _write() -> void:
-	var saved := _logs()
+	var saved := logs()
 	var record: Dictionary = {}
 	var found: Variant = saved.get(_key, {})
 	if typeof(found) == TYPE_DICTIONARY:
@@ -173,13 +185,20 @@ static func _write() -> void:
 	_SAFE.write(_PATH, JSON.stringify(saved))
 
 
-static func _logs() -> Dictionary:
-	if not _SAFE.has(_PATH):
+## Every Toon's chat. Older saves went by seat, and whoever sits there now takes it over.
+static func logs() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH)) if _SAFE.has(_PATH) else null
+	if not (parsed is Dictionary):
 		return {}
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	return parsed
+	var saved: Dictionary = parsed
+	for index: int in ToonRoster.SLOT_COUNT:
+		var seat := str(index)
+		if saved.has(seat):
+			var who := key_of(index)
+			if who != "guest" and not saved.has(who):
+				saved[who] = saved[seat]
+			saved.erase(seat)
+	return saved
 
 
 static func _notify() -> void:

@@ -20,6 +20,16 @@ const _PATH := "user://activity_levels.json"
 ## Level 2 takes this much, and each level after it takes _MORE extra.
 const _FIRST := 100
 const _MORE := 50
+## What a race time is worth, on a track that takes four minutes to qualify on.
+const _SLOWEST := 15.0
+const _FASTEST := 110.0
+const _SHORT_TRACK := 240.0
+const _PLACES: PackedStringArray = ["1st", "2nd", "3rd", "4th"]
+const _PRIX: PackedInt32Array = [150, 100, 60, 30]
+## A fish by how rare it is, from 1 to 10.
+const _FISH: PackedInt32Array = [4, 6, 9, 13, 18, 25, 35, 50, 70, 100]
+## A hole by its score: two under par or better, one under, par, one over, two over, and worse.
+const _HOLE: PackedInt32Array = [60, 45, 30, 18, 10, 5]
 
 static var _loaded := false
 static var _book: Dictionary = {}
@@ -94,14 +104,20 @@ static func up_words(result: Dictionary) -> String:
 	return "Level %d!%s" % [result["level"], _laff_words(int(result["laff"]))]
 
 
-## finishing takes longer on a longer track, so it is worth more there.
-static func race_lines(seconds_to_qualify: float, qualified: bool, place: int, racers: int, new_best: bool, record: bool) -> Array:
-	var lines := [["Finished the race", int(roundf(seconds_to_qualify / 30.0)) * 5]]
+## A race is worth what the time was worth: a little for only just qualifying, and the most
+## for reaching the track's record time. Longer tracks are worth more. Then comes
+## the place, for every racer the Toon beat.
+static func race_lines(seconds: float, to_qualify: float, best_time: float, qualified: bool, place: int, racers: int, new_best: bool, record: bool) -> Array:
+	var lines := []
 	if qualified:
-		lines.append(["Qualified", 30])
+		var fast := clampf((to_qualify - seconds) / maxf(to_qualify - best_time, 1.0), 0.0, 1.0)
+		var long := sqrt(to_qualify / _SHORT_TRACK)
+		lines.append(["Your time", int(roundf(lerpf(_SLOWEST, _FASTEST, fast) * long))])
+	else:
+		lines.append(["Too slow to qualify", 5])
 	var beaten := clampi(racers - place, 0, 3)
 	if beaten > 0:
-		lines.append(["Beat %d racer%s" % [beaten, "" if beaten == 1 else "s"], 20 * beaten])
+		lines.append(["%s place" % _PLACES[clampi(place, 1, _PLACES.size()) - 1], 25 * beaten])
 	if record:
 		lines.append(["Track record", 40])
 	elif new_best:
@@ -110,24 +126,30 @@ static func race_lines(seconds_to_qualify: float, qualified: bool, place: int, r
 
 
 static func circuit_lines(qualified: bool, place: int, swept: bool) -> Array:
-	var lines := [["Finished the Grand Prix", 50]]
+	var at := clampi(place, 1, _PLACES.size()) - 1
+	var lines := [["%s place" % _PLACES[at], _PRIX[at]]]
 	if qualified:
 		lines.append(["Qualified in every race", 50])
-	if place == 1:
-		lines.append(["Won the Grand Prix", 100])
 	if swept:
 		lines.append(["Won every race", 100])
 	return lines
 
 
-## A fish from 1, the most common, to 10, the rarest. `code` is FishTank.catch_code.
+## A fish from 1, the most common, to 10, the rarest. The first of a kind is worth double.
+## `code` is FishTank.catch_code.
 static func fish_lines(rarity: int, code: int) -> Array:
-	var lines := [["Caught a fish", 5 + clampi(rarity, 1, 10)]]
+	var worth := _FISH[clampi(rarity, 1, _FISH.size()) - 1]
+	var lines := [["Caught a fish", worth]]
 	if code == 9:
-		lines.append(["New species", 25])
-	elif code == 10:
-		lines.append(["New record", 5])
+		lines.append(["New species", worth])
 	return lines
+
+
+## One hole. A better score gives more, and every hole played adds to the round.
+static func hole_worth(strokes: int, over: int) -> int:
+	if strokes == 1:
+		return 85
+	return _HOLE[clampi(over + 2, 0, _HOLE.size() - 1)]
 
 
 static func _laff_words(laff: int) -> String:

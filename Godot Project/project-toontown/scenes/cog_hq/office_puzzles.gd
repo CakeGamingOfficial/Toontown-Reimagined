@@ -8,6 +8,7 @@ extends Node
 ## be completed when its button is out of reach.
 
 const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
+const _GUARD := preload("res://scenes/cog_hq/goon_guard.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _COGS := preload("res://scenes/cog_hq/office_cogs.gd")
@@ -170,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	_poll_stompers(toon, body, delta)
 	_poll_movers(delta)
 	_poll_cameras(toon, here, delta)
-	_poll_goons(toon, here, delta)
+	_poll_goons(toon, body, delta)
 	_poll_barrels(toon, here)
 	_poll_blockers(here)
 
@@ -230,6 +231,7 @@ func shut_room(id: String, quiet: bool) -> void:
 func _slump(goon: Dictionary) -> void:
 	var quiet := bool(goon["quiet"])
 	goon["fallen"] = 60.0 if quiet else 0.0
+	(goon["guard"] as Node3D).call("shut")
 	var node := goon["node"] as Node3D
 	if quiet or node == null:
 		return
@@ -663,8 +665,8 @@ func _poll_stompers(toon: Node, body: Node3D, delta: float) -> void:
 		stomper["last"] = t
 		var under := _under_stomper(stomper, here)
 		_stomper_solid(stomper, not under)
-		if landed and under and toon.has_method("squish"):
-			toon.call("squish", int(stomper["damage"]))
+		if landed and under and bool(toon.call("squash", int(stomper["damage"]))):
+			body.global_position.y = minf(body.global_position.y, model.global_position.y + 0.03)
 
 
 ## Up to the top of its move, where it stays.
@@ -882,7 +884,7 @@ func _poll_movers(delta: float) -> void:
 			node.position = rest
 
 
-func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
+func _poll_goons(toon: Node, body: Node3D, delta: float) -> void:
 	for goon in _goons:
 		var node: Node3D = goon["node"]
 		var points: PackedVector3Array = goon["points"]
@@ -894,11 +896,7 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 			continue
 		if points.size() < 2:
 			continue
-		goon["stun"] = maxf(float(goon.get("stun", 0.0)) - delta, 0.0)
-		var crown := node.global_position + Vector3.UP * (1.8 * maxf(float(goon.get("scale", 1.0)), 0.5))
-		if here.distance_to(crown) < 1.3:
-			goon["stun"] = 4.0
-		if float(goon["stun"]) > 0.0:
+		if not bool((goon["guard"] as Node3D).call("tick", delta, body, toon)):
 			continue
 		var speed := float(goon["speed"])
 		# Everyone sees a Goon at the same place on its round. One that was stunned is
@@ -913,18 +911,6 @@ func _poll_goons(toon: Node, here: Vector3, delta: float) -> void:
 		_put_goon(goon, node, points)
 		if pace > 0.0:
 			_look.walk(goon.get("mesh"), speed, float(goon["scale"]), delta)
-		if node.global_position.distance_to(here) > float(goon["radius"]):
-			continue
-		var forward := node.global_transform.basis.y
-		forward.y = 0.0
-		var toward := here - node.global_position
-		toward.y = 0.0
-		if forward.length_squared() < 0.001 or toward.length_squared() < 0.001:
-			continue
-		if forward.normalized().dot(toward.normalized()) < cos(deg_to_rad(float(goon["fov"]) * 0.5)):
-			continue
-		if toon.has_method("squish"):
-			toon.call("squish", int(goon["strength"]))
 
 
 ## Puts a Goon where it is on its round, facing the way it goes. Path points live in
@@ -1132,11 +1118,8 @@ func _make_goon(piece: Node3D, node: Node3D, spec: Dictionary) -> Dictionary:
 		"walked": 0.0,
 		"length": _round_length(points),
 		"speed": float(spec.get("velocity", 4.0)),
-		"radius": float(spec.get("attackRadius", 15.0)),
-		"fov": float(spec.get("hFov", 70.0)),
-		"strength": _harm(int(spec.get("strength", 15))),
 		"scale": scale,
-		"stun": 0.0,
+		"guard": _GUARD.arm(node, mesh, _look, true, scale, float(spec.get("attackRadius", 15.0)), float(spec.get("hFov", 70.0)), _harm(int(spec.get("strength", 15)))),
 	}
 
 

@@ -54,7 +54,7 @@ var _none: Sketch
 
 
 static func tab_icon() -> Texture2D:
-	return load("res://assets/gui/shticker/tab_events.png")
+	return load("res://assets/gui/shticker/pages/events.png")
 
 
 func _init() -> void:

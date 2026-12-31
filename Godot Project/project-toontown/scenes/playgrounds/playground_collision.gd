@@ -56,6 +56,7 @@ func _ready() -> void:
 	_place_recorded_solids()
 	_place_shells()
 	_place_detail_solids()
+	_place_kart_walkway()
 
 
 func build_street(flat: bool) -> void:
@@ -184,7 +185,7 @@ func _collide_mesh(mesh: MeshInstance3D) -> void:
 	# Lawbot floors are translucent so the reflection shows through. They are still the floor.
 	# The estate fence is an alpha card. The original collision_fence is a
 	# solid wall behind it, and that node was not exported.
-	if cutout and not _party_piece(mesh) and not _party_grounds(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)):
+	if cutout and not _party_piece(mesh) and not _party_grounds(mesh) and not _estate_fence(mesh) and not (_lawbot and _lawbot_floor(mesh)) and not _speedway_ground(mesh):
 		return
 	var both_sides := _flat_wall(mesh) or _estate_fence(mesh) or _party_grounds(mesh)
 	var before := mesh.get_child_count()
@@ -218,6 +219,56 @@ func _lawbot_floor(mesh: MeshInstance3D) -> bool:
 	if lower.contains("shadow") or lower.contains("shad") or lower.contains("refl"):
 		return false
 	return lower.contains("floor") or lower.contains("ground")
+
+
+## The grass around the kart shop and the dirt road are see-through cards too. Without them
+## a Toon stood on the plain far below, up to the shins in the ground.
+func _speedway_ground(mesh: MeshInstance3D) -> bool:
+	return mesh.name == &"KA_groundPlane" or mesh.name == &"CS_dirtRoad"
+
+
+## The kart shop's walkway is part of the building, and a building only gets walls. Its
+## floor pieces are what Toons walk on between the two doors and the grass.
+func _place_kart_walkway() -> void:
+	for shop: Node in find_children("*_kart_shop_DNARoot", "Node3D", true, false):
+		var faces := PackedVector3Array()
+		var low := Vector3.INF
+		var high := -Vector3.INF
+		for piece: String in ["door1Frame", "KSExt_ground_center2"]:
+			var mesh := shop.find_child(piece, true, false) as MeshInstance3D
+			if mesh == null or mesh.mesh == null:
+				continue
+			var corners := mesh.mesh.get_faces()
+			for at in range(0, corners.size() - 2, 3):
+				var a := mesh.global_transform * corners[at]
+				var b := mesh.global_transform * corners[at + 1]
+				var c := mesh.global_transform * corners[at + 2]
+				if absf((b - a).cross(c - a).normalized().y) > 0.7 and maxf(a.y, maxf(b.y, c.y)) < 0.5:
+					faces.append_array(PackedVector3Array([a, b, c]))
+					if minf(a.y, minf(b.y, c.y)) > 0.0:
+						for corner: Vector3 in [a, b, c]:
+							low = low.min(corner)
+							high = high.max(corner)
+		if faces.is_empty():
+			continue
+		if high.x > low.x:
+			# The walkway is a small step up from the grass. A slope at its edge lets a Toon walk on.
+			var top: Array[Vector3] = [Vector3(low.x, high.y, low.z), Vector3(high.x, high.y, low.z), Vector3(high.x, high.y, high.z), Vector3(low.x, high.y, high.z)]
+			var foot: Array[Vector3] = [Vector3(low.x - 1.2, -0.42, low.z - 1.2), Vector3(high.x + 1.2, -0.42, low.z - 1.2), Vector3(high.x + 1.2, -0.42, high.z + 1.2), Vector3(low.x - 1.2, -0.42, high.z + 1.2)]
+			for side in 4:
+				var next := (side + 1) % 4
+				faces.append_array(PackedVector3Array([top[side], top[next], foot[next], top[side], foot[next], foot[side]]))
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		shape.backface_collision = true
+		var held := CollisionShape3D.new()
+		held.shape = shape
+		var body := StaticBody3D.new()
+		body.name = "WalkwaySolid"
+		body.collision_mask = 0
+		body.add_child(held)
+		shop.add_child(body)
+		body.global_transform = Transform3D.IDENTITY
 
 
 ## The party grounds are painted on see-through cards, but the grass is still the
@@ -290,6 +341,14 @@ func _add_recorded_solid(landmark: Node3D, record: Dictionary) -> void:
 		faces.append(a)
 		faces.append(b)
 		faces.append(c)
+	if String(landmark.name).to_lower().contains("clothes_shop"):
+		# The recorded steps start a foot off the ground, and a Toon who walked up to them
+		# was stopped by that edge. The same slope carries on down to the sidewalk.
+		var low_left := Vector3(-8.9, -7.7, -0.2)
+		var low_right := Vector3(-0.6, -7.7, -0.2)
+		var top_left := Vector3(-8.9, -6.3, 1.0)
+		var top_right := Vector3(-0.6, -6.3, 1.0)
+		faces.append_array(PackedVector3Array([low_right, top_right, top_left, low_right, top_left, low_left]))
 	if faces.size() >= 3 and _shop_landmark(String(landmark.name)):
 		_thicken_faces(body, faces)
 	elif faces.size() >= 3:

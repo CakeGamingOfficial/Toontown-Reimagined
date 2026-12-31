@@ -37,6 +37,8 @@ static func set_slot(index: int, style: ToonStyle) -> void:
 	DisguisePage.reset_slot(index)
 	KartGarage.reset_slot(index)
 	FriendsBook.reset_slot(index)
+	CogGallery.reset_slot(index)
+	load("res://scenes/shticker/chat_settings.gd").reset_slot(index)
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
 	if style.av_id <= 0:
 		style.av_id = _fresh_id()
@@ -70,6 +72,8 @@ static func clear_slot(index: int) -> void:
 	DisguisePage.reset_slot(index)
 	KartGarage.reset_slot(index)
 	FriendsBook.reset_slot(index)
+	CogGallery.reset_slot(index)
+	load("res://scenes/shticker/chat_settings.gd").reset_slot(index)
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
 	_slots[index] = null
 	if _selected == index:

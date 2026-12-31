@@ -333,6 +333,25 @@ func _rows() -> Array:
 	return state.get("rows", [])
 
 
+## Whether the server has told this street about its battles yet.
+func knows_fights() -> bool:
+	var suits := get_parent().get_node_or_null("StreetSuits")
+	if suits == null or not ToonNet.online():
+		return true
+	return not ToonNet.latest("fights:%d:%s" % [int(suits.get("district_id")), str(suits.get("street_slug"))]).is_empty()
+
+
+## The middle of a battle that would take in somebody at this spot, or Vector3.INF.
+func fight_by(spot: Vector3, spare: float = 2.0) -> Vector3:
+	for item: Variant in _rows():
+		if not (item is Dictionary) or String((item as Dictionary).get("state", "")) == "":
+			continue
+		var origin := _vec((item as Dictionary).get("origin", []))
+		if absf(origin.y - spot.y) < 12.0 and Vector2(origin.x - spot.x, origin.z - spot.z).length() <= JOIN_REACH + spare:
+			return origin
+	return Vector3.INF
+
+
 ## For the stream HUD: the battle this toon is in, with the health shown on the
 ## screen right now. Empty outside of a battle.
 func battle_view() -> Dictionary:
@@ -1245,9 +1264,10 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 			_pose_local("", 0.0)
 		var applied := {}
 		var banner := String(lead.get("banner", ""))
-		if banner != "":
+		# What a Cog calls its attack is for the Toons who are in this battle.
+		if banner != "" and _mine(fight):
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS) and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS) and String(lead.get("attack", "")) != "" and _mine(fight):
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:

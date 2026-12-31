@@ -486,6 +486,14 @@ func _on_toon_tag(event: InputEvent, actor: Node) -> void:
 	toon_clicked.emit(actor as Node3D)
 
 
+## The same Toon's name at the edge of the screen does what the one over their head does.
+func click_toon(actor: Node3D) -> void:
+	if picking_friends:
+		friend_clicked.emit(actor)
+	else:
+		toon_clicked.emit(actor)
+
+
 func _arm_friend(item: Dictionary, panel: Control) -> void:
 	var kind := String(item.get("kind", ""))
 	if kind != "player" and kind != "toon":

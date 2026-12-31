@@ -588,15 +588,47 @@ static func _raise(ids: Array, more: int, slot: int) -> void:
 
 
 static func _keep(slot: int, counts: Dictionary) -> void:
-	if slot < 0 or slot >= ToonRoster.SLOT_COUNT:
+	var who := _toon_in(slot)
+	if who.is_empty():
 		return
+	var toons := _all_toons()
+	toons[who] = counts
+	_store(toons)
+
+
+## The gallery belongs to the Toon, so it is saved under the Toon's own number and not the seat's.
+static func _toon_in(slot: int) -> String:
+	var style := ToonRoster.get_slot(slot) if slot >= 0 and slot < ToonRoster.SLOT_COUNT else null
+	return str(style.av_id) if style != null and style.av_id > 0 else ""
+
+
+static func _store(toons: Dictionary) -> void:
+	_SAFE.write_soon(_SAVE, JSON.stringify({"toons": toons}))
+
+
+## Older saves went by seat. Whoever sits there now keeps what is in it, and an empty seat's is dropped.
+static func _all_toons() -> Dictionary:
 	var root := _read_file()
-	var slots: Array = root.get("slots", [])
-	while slots.size() < ToonRoster.SLOT_COUNT:
-		slots.append({})
-	slots[slot] = counts
-	root["slots"] = slots
-	_SAFE.write_soon(_SAVE, JSON.stringify(root))
+	if root.get("toons") is Dictionary:
+		return root["toons"]
+	var toons := {}
+	var slots: Variant = root.get("slots", [])
+	if slots is Array:
+		for index: int in (slots as Array).size():
+			var who := _toon_in(index)
+			if not who.is_empty() and slots[index] is Dictionary and not (slots[index] as Dictionary).is_empty():
+				toons[who] = slots[index]
+	return toons
+
+
+## Called before a Toon is made or deleted here. It also moves an older save over in time,
+## so the next Toon in this seat starts with an empty gallery.
+static func reset_slot(index: int) -> void:
+	var toons := _all_toons()
+	var who := _toon_in(index)
+	if not who.is_empty():
+		toons.erase(who)
+	_store(toons)
 
 
 func _init() -> void:
@@ -1369,12 +1401,8 @@ static func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 
 
 static func _counts(slot: int = ToonRoster.selected_index()) -> Dictionary:
-	if slot < 0:
-		return {}
-	var slots: Array = _read_file().get("slots", [])
-	if slot >= slots.size() or typeof(slots[slot]) != TYPE_DICTIONARY:
-		return {}
-	return slots[slot]
+	var kept: Variant = _all_toons().get(_toon_in(slot), {})
+	return kept if kept is Dictionary else {}
 
 
 static func _read_file() -> Dictionary:

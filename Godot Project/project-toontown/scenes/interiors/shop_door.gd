@@ -124,6 +124,8 @@ static func prepare(host: Node) -> void:
 		var door := find_exterior_door(building)
 		if door == null:
 			continue
+		if not _is_door_root(str(door.name)):
+			door = _moving_door(building, door)
 		_entries.append({
 			"building": building,
 			"door": door,
@@ -174,6 +176,9 @@ static func _hang_landmark(host: Node, suffix: String, zone_id: int, door_code: 
 	var building := _find_suffix(host, suffix)
 	if building == null:
 		return
+	# The painted door is moved out from the wall below, so the black opening has to come
+	# out past it. Behind it, the door looked shut while a Toon walked through.
+	building.set_meta("hole_out", 0.42)
 	_place_landmark(building, zone_id, door_code, pivot, tint)
 	# The export already drew this door on the wall. The swinging leaves sit
 	# on that same plane, so they stay hidden until the door opens.
@@ -196,16 +201,61 @@ static func _place_landmark(building: Node3D, zone_id: int, door_code: String, p
 		door.set_meta("shop_mouth", building.get_meta("farm_mouth"))
 		door.set_meta("shop_forward", building.get_meta("farm_forward"))
 		door.visible = false
+	else:
+		# These landmarks all face the same way in their own space. Guessing the front from
+		# the walls put the School House's inside the building, so its door never opened.
+		var front := -door.global_transform.basis.y
+		front.y = 0.0
+		if front.length_squared() > 0.0001:
+			door.set_meta("shop_forward", front.normalized())
 	if building.has_meta("own_leaves"):
 		door.set_meta("own_leaves", building.get_meta("own_leaves"))
+	if building.has_meta("hole_out"):
+		door.set_meta("hole_out", building.get_meta("hole_out"))
 	_add_panels(door)
-	_tint_tree(door, tint)
+	# The leaf that swings is the same paint as the closed door it swings out of.
+	var painted := _painted_door(building)
+	_tint_tree(door, painted if painted.a > 0.0 else tint)
 	_buildings.append(building)
 	_entries.append({
 		"building": building,
 		"door": door,
 		"point": outside_trigger(building, door),
 	})
+
+
+## A building that dances keeps its door in the middle of itself and says where the doorway
+## is with a point. The door goes there. Without it, a Toon was stopped by the wall
+## long before reaching the door.
+static func _moving_door(building: Node3D, painted: Node3D) -> Node3D:
+	var origin := _find_exact(painted, "door_origin")
+	if origin == null:
+		return painted
+	var front := origin.global_position - painted.global_position
+	front.y = 0.0
+	if front.length_squared() < 0.01:
+		return painted
+	front = front.normalized()
+	var door := Node3D.new()
+	door.name = "door_double_square_ur"
+	building.add_child(door)
+	# The kit's doors stand on Z and face -Y.
+	door.global_transform = Transform3D(Basis((-front).cross(Vector3.UP), -front, Vector3.UP), origin.global_position)
+	door.set_meta("shop_forward", front)
+	door.set_meta("hole_out", 0.42)
+	var mesh := painted as MeshInstance3D
+	var material := mesh.get_active_material(0) as StandardMaterial3D if mesh != null and mesh.mesh != null else null
+	door.set_meta("leaf_tint", material.albedo_color if material != null else Color(0.88, 0.84, 0.68))
+	return door
+
+
+static func _painted_door(building: Node3D) -> Color:
+	for flat_name: String in ["door_double_square_ur_flat", "door_double_clothshop_flat"]:
+		var flat := _find_base(building, flat_name) as MeshInstance3D
+		var material := flat.get_active_material(0) as StandardMaterial3D if flat != null else null
+		if material != null:
+			return material.albedo_color
+	return Color(0, 0, 0, 0)
 
 
 static func _find_suffix(node: Node, suffix: String) -> Node3D:
@@ -326,6 +376,54 @@ static func open(host: Node, door: Node3D, echo := true) -> void:
 		guard += 1
 
 
+## The door of the shop a Toon has just come out of. Its leaves are hung here, since no one
+## has opened it yet on this visit to the street.
+static func door_left(where: Vector3) -> Node3D:
+	var best: Node3D = null
+	var best_away := 6.0
+	for entry in _entries:
+		var building: Node3D = entry["building"]
+		var door: Node3D = entry["door"]
+		if not is_instance_valid(building) or not is_instance_valid(door) or building.has_meta("cog_building"):
+			continue
+		var gap: Vector3 = (outside_drop(building, door)["point"] as Vector3) - where
+		gap.y = 0.0
+		if gap.length() < best_away:
+			best_away = gap.length()
+			best = door
+	_add_panels(best)
+	return best
+
+
+## Stands the door open at once, for a Toon walking out of it. `close` shuts it again.
+static func stand_open(door: Node3D) -> bool:
+	if door == null:
+		return false
+	if _MOTION.stand_open(door):
+		return true
+	var host_node: Node = door
+	var guard := 0
+	while host_node != null and guard < 6:
+		var right := _find_exact(host_node, "def_right_door")
+		var left := _find_exact(host_node, "def_left_door")
+		if right != null or left != null:
+			_hold_open(right, 100.0)
+			_hold_open(left, -100.0)
+			return true
+		host_node = host_node.get_parent()
+		guard += 1
+	return false
+
+
+static func _hold_open(panel: Node3D, degrees: float) -> void:
+	if panel == null:
+		return
+	panel.visible = true
+	if not panel.has_meta("closed_basis"):
+		panel.set_meta("closed_basis", panel.transform.basis)
+	_set_swing(_swing_to(panel, degrees), panel)
+
+
 static func close(host: Node, door: Node3D) -> void:
 	if door == null:
 		return
@@ -394,14 +492,18 @@ static func _add_panels(door: Node3D) -> void:
 		return
 	if _find_exact(door, "def_right_door") != null or _find_exact(door, "def_left_door") != null:
 		return
-	var source := _door_model(_strip_digits(str(door.name)))
+	var code := _strip_digits(str(door.name))
+	# The kit has another name for the clothing shop door that some street shops use.
+	if code == "door_double_clothshop":
+		code = "door_double_clothesshop_ur"
+	var source := _door_model(code)
 	if source == null:
 		return
 	# The street export baked the 9 by 9 card onto the facade and left this
 	# node at the building origin. The panels are built around a card whose
 	# corner is (-4.5, 0, 0), so they have to take the same shift as the card.
 	var shift := _panel_shift(door)
-	var tint := _flat_color(door)
+	var tint: Color = door.get_meta("leaf_tint", _flat_color(door))
 	for part_name in _PANELS:
 		var part := _find_base(source, part_name)
 		if part == null:
@@ -425,7 +527,7 @@ static func _panel_shift(door: Node3D) -> Vector3:
 	var box: AABB = flat.transform * flat.get_aabb()
 	if box.size.y > 0.2 or box.size.x < 8.0 or box.size.z < 8.0:
 		return Vector3.ZERO
-	return box.position - Vector3(-4.5, 0.0, 0.0)
+	return Vector3(box.get_center().x, box.position.y, box.position.z)
 
 
 static func _door_model(code: String) -> Node3D:

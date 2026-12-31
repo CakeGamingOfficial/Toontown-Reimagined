@@ -34,8 +34,21 @@ static func friend(av: int, called: String, host: Node) -> String:
 			if _VISIT.card_of(owner).is_empty():
 				return "%s is busy right now; try again later." % called
 	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
-	point += Vector3(3.0, 0.0, 0.0)
 	var heading := float(where.get("heading", 0.0))
+	var toon := tree.current_scene.get_node_or_null("PlaygroundToon") if tree != null and tree.current_scene != null else null
+	if toon != null:
+		if bool(toon.call("battle_busy")):
+			return "You can't leave right now."
+		if bool(toon.call("_is_sad")):
+			return "You need more laff to teleport."
+		var leave := func() -> void:
+			if owner > 0:
+				_VISIT.visit(owner)
+		ToonSocial.visit_av = av
+		toon.call("teleport_to_friend", "" if here == full else place, point, heading, leave)
+		return ""
+	# The Toontorial has no holes to throw.
+	point += Vector3(3.0, 0.0, 0.0)
 	if here == full:
 		if host == null or not host.has_method("visit_friend"):
 			return "You can't reach %s from here." % called
