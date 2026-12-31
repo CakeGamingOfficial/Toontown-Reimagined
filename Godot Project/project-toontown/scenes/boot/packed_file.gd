@@ -1,9 +1,10 @@
 extends RefCounted
 
-## Reads an animation file. In a finished release these are squeezed to about a
-## fifth of their size, and this opens them up again. In the project folder they
-## are plain files, which work the same way. "tools/pack_phases.gd" does the
-## squeezing, and only to kinds of files that are read through here.
+## Reads an animation file. These are squeezed to about a fifth of their size,
+## and this opens them up again. A plain file works the same way.
+## "tools/squeeze_anims.gd" squeezes new ones in the project, and
+## "tools/pack_phases.gd" catches any it missed when a release is made. Both only
+## squeeze the kinds of files that are read through here.
 
 ## A squeezed file starts with this, then its full size, then its contents.
 const MARK := "TTSQ"

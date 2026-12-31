@@ -278,14 +278,17 @@ func _squeeze_all(packs: Dictionary) -> bool:
 
 
 func _can_squeeze(item: String, source: String) -> bool:
-	if _SQUEEZED_FILES.has(item):
-		return true
 	if source.begins_with("res://"):
-		return false
+		return _SQUEEZED_FILES.has(item)
 	var file := FileAccess.open(source, FileAccess.READ)
 	if file == null:
 		return false
 	var start := file.get_buffer(7)
+	# "squeeze_anims.gd" already did this one in the project.
+	if start.slice(0, 4) == "TTSQ".to_ascii_buffer():
+		return false
+	if _SQUEEZED_FILES.has(item):
+		return true
 	for kind in _SQUEEZED:
 		if start.slice(0, kind.length()) == kind.to_ascii_buffer():
 			return true
