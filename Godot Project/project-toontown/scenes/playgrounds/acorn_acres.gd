@@ -1,27 +1,21 @@
 extends Node3D
 
 ## Chip 'n Dale's Acorn Acres motion the bind-pose export does not carry.
-## The sky keeps the world's rotation and only follows the camera across the
-## ground, while its cloud cards drift. Flat cards yaw to face the camera.
+## The sky is the shared Toontown one. Flat cards yaw to face the camera.
 
+const _SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/acorn_acres/audio/OZ_SZ.ogg"
 const MUSIC_VOLUME := 0.8
 
-var _sky: Node3D
-var _sky_height := 0.0
-var _cloud1: Node3D
-var _cloud2: Node3D
-var _cloud1_rest: Basis
-var _cloud2_rest: Basis
-var _cloud_heading := 0.0
 var _billboards: Array[Dictionary] = []
 var _waterfall: StandardMaterial3D
 
 
 func _ready() -> void:
 	_ready_music()
-	_ready_sky()
+	_SKY.ensure(self)
 	_ready_billboards()
 	_open_backdrops(self)
 	_ready_waterfall()
@@ -46,10 +40,11 @@ func _open_backdrops(node: Node) -> void:
 
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	_process_sky(delta, camera)
 	_process_billboards(camera)
 	if _DRESSING.follow(self):
 		_ready_billboards()
+	if not Engine.is_editor_hint():
+		_DAY.attend(self)
 	if _waterfall:
 		# The waterfall actor loops its tide card. Scroll the same texture.
 		_waterfall.uv1_offset.y += delta * 0.35
@@ -92,58 +87,6 @@ func _ready_music() -> void:
 	player.volume_db = linear_to_db(MUSIC_VOLUME)
 	add_child(player)
 	player.play()
-
-
-func _ready_sky() -> void:
-	_cloud1 = find_child("cloud1", true, false) as Node3D
-	_cloud2 = find_child("cloud2", true, false) as Node3D
-	if _cloud1:
-		_sky = _cloud1.get_parent() as Node3D
-		_cloud1_rest = _cloud1.basis
-	if _cloud2:
-		_cloud2_rest = _cloud2.basis
-	if _sky == null:
-		_sky = _find_exact(self, "OZSky") as Node3D
-	if _sky:
-		# The mountain ring sits farther out than the Toontown Central dome.
-		# Grow it so the shell stays behind the backdrops when the camera
-		# frames the whole playground.
-		_sky.scale *= 3.0
-		_sky_height = _sky.global_position.y
-		_sky.visible = true
-	if _cloud1:
-		_soften_clouds(_cloud1)
-	if _cloud2:
-		_soften_clouds(_cloud2)
-
-
-func _process_sky(delta: float, camera: Camera3D) -> void:
-	# CompassEffect PRot|PZ: the dome follows the camera but keeps the world's
-	# rotation and height. cloud1 gains a quarter degree per second.
-	if _sky and camera:
-		var place := camera.global_position
-		_sky.global_position = Vector3(place.x, _sky_height, place.z)
-	_cloud_heading += delta * 0.25
-	if _cloud1:
-		_cloud1.basis = _cloud1_rest * Basis(Vector3(0, 0, 1), deg_to_rad(_cloud_heading))
-	if _cloud2:
-		_cloud2.basis = _cloud2_rest * Basis(Vector3(0, 0, 1), deg_to_rad(-_cloud_heading * 0.8))
-
-
-func _soften_clouds(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mesh := (node as MeshInstance3D).mesh
-		if mesh:
-			for surface in mesh.get_surface_count():
-				var material := mesh.surface_get_material(surface)
-				if material is StandardMaterial3D:
-					var standard := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
-					standard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					standard.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-					standard.cull_mode = BaseMaterial3D.CULL_DISABLED
-					mesh.surface_set_material(surface, standard)
-	for child in node.get_children():
-		_soften_clouds(child)
 
 
 func _ready_billboards() -> void:

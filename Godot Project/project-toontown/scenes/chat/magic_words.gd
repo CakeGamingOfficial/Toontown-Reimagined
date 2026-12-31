@@ -333,7 +333,7 @@ const _ABOUT := {
 	"reload": "Starts the place you are in over again.",
 	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
 	"timescale": "Slows the whole game down or speeds it up, from 0.05 to 8. 1 is normal.",
-	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the real time.",
+	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the clock.",
 	"win": "Wins the battle you are in right away.",
 	"mark": "Remembers the spot where you are standing, so ~back can return you to it.",
 	"back": "Returns you to the spot you saved with ~mark, even from another place.",
@@ -1647,14 +1647,14 @@ static func _time_scale(args: PackedStringArray) -> String:
 static func _set_time(scene: Node, args: PackedStringArray) -> String:
 	if args.is_empty():
 		if _DAY.clock_hour() >= 0.0:
-			return "Clock is forced to %d:00. ~settime off uses the real clock." % int(_DAY.clock_hour())
+			return "Clock is forced to %d:00. ~settime off goes back to the clock." % int(_DAY.clock_hour())
 		var now := Time.get_time_dict_from_system()
 		return "Clock is %02d:%02d. ~settime 18 forces an hour. 6 is sunrise, 12 is noon, 18 is sunset." % [int(now.get("hour", 0)), int(now.get("minute", 0))]
 	var word := args[0].to_lower()
 	if word == "off" or word == "real":
 		_DAY.set_forced_hour(-1.0)
 		_wake_day(scene)
-		return "Clock follows the real time."
+		return "The sky follows the clock again."
 	if not word.is_valid_float():
 		return "Use ~settime 18, or ~settime off."
 	var hour := float(word)
@@ -1665,7 +1665,7 @@ static func _set_time(scene: Node, args: PackedStringArray) -> String:
 	var cycle := scene.get_node_or_null("DayCycle")
 	if cycle == null:
 		return "Clock is forced to %d:00. This place does not run day and night." % int(hour)
-	return "Clock is forced to %d:00. ~settime off uses the real clock." % int(hour)
+	return "Clock is forced to %d:00. ~settime off goes back to the clock." % int(hour)
 
 
 static func _win_battle() -> String:

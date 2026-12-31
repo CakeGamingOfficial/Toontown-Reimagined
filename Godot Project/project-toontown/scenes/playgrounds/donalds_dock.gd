@@ -11,6 +11,7 @@ const BOAT_PATH := "res://assets/neighborhoods/donalds_dock/boat_path.json"
 const MUSIC_PATH := "res://assets/neighborhoods/donalds_dock/audio/DD_nbrhood.ogg"
 const MUSIC_VOLUME := 0.8
 const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const DOCK_TIME := 10.0
 const PIER_TIME := 5.0
@@ -88,6 +89,8 @@ func _process(delta: float) -> void:
 	# Decorations bring trees of their own that turn to face the camera.
 	if _DRESSING.follow(self):
 		_ready_billboards()
+	if not Engine.is_editor_hint():
+		_DAY.attend(self)
 	_process_fish()
 	_process_boat(delta)
 

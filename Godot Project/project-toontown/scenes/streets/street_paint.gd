@@ -135,6 +135,13 @@ func material_for(paint: StandardMaterial3D) -> ShaderMaterial:
 	made.shader = shader
 	made.render_priority = paint.render_priority
 	made.set_shader_parameter("pictures", _stack_pictures.get(_stacks.get(paint.albedo_texture, ""), _pictures))
+	# The windows light up at night, and night_lights.gd has to know which layers they are on.
+	var rows := {}
+	var stack: String = _stacks.get(paint.albedo_texture, "")
+	for picture: Texture2D in _layers:
+		if _stacks.get(picture, "") == stack:
+			rows[_layers[picture]] = picture.resource_path.get_file()
+	made.set_meta("night_rows", rows)
 	_materials[key] = made
 	return made
 

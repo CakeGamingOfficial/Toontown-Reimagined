@@ -13,6 +13,9 @@ const CLOUDS := preload("res://assets/sky/ttc_cloud_layer.png")
 const SKY_SHADER_PATH := "res://assets/neighborhoods/toontown_central/toontown_sky.gdshader"
 const HOOD_SHADER_PATH := "res://scenes/sky/hood_sky.gdshader"
 
+const SUN := preload("res://assets/sky/sun.png")
+const MOON := preload("res://assets/sky/moon.png")
+
 const PROFILES := {
 	"mm": {
 		"sky": "res://assets/sky/melodyland_sunset.png",
@@ -42,6 +45,8 @@ var _material: ShaderMaterial
 var _hidden: Array[Node3D] = []
 var _original_environment: Environment
 var _night := 1.0
+## What day_cycle.gd last asked for, kept in case the sky is painted again.
+var _hour: Dictionary = {}
 ## True when an imported sky card may have joined the tree since the last scan.
 var _rescan := true
 
@@ -113,6 +118,10 @@ func _apply_sky() -> void:
 		return
 	if _material == null:
 		_material = _make_material()
+		if kind != "cog":
+			_material.set_shader_parameter("sun_tex", SUN)
+			_material.set_shader_parameter("moon_tex", MOON)
+		set_hour(_hour)
 	var current := world.environment
 	if current and current.sky and current.sky.sky_material == _material:
 		return
@@ -158,8 +167,23 @@ func _make_material() -> ShaderMaterial:
 
 func set_night(amount: float) -> void:
 	_night = clampf(amount, 0.0, 1.0)
+	_dim()
+
+
+## A firework show turns the sky down. A sky that is night already needs much less of that.
+func _dim() -> void:
 	if _material:
-		_material.set_shader_parameter("night", _night)
+		_material.set_shader_parameter("night", lerpf(_night, 1.0, 0.75 * float(_hour.get("star_glow", 0.0))))
+
+
+## The colors, stars, sun and moon of this time of day. See day_sky.gdshaderinc.
+func set_hour(look: Dictionary) -> void:
+	_hour = look
+	if _material == null or kind == "cog":
+		return
+	for part: String in look:
+		_material.set_shader_parameter(part, look[part])
+	_dim()
 
 
 func _world() -> WorldEnvironment:

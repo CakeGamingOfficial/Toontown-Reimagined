@@ -1,5 +1,7 @@
 shader_type sky;
 
+#include "res://scenes/sky/day_sky.gdshaderinc"
+
 // A hood sky painted on panels in the original game. crop picks the part of
 // the texture the panels actually used. The zenith is a separate cap so the
 // wrap does not pinch into rays.
@@ -31,5 +33,10 @@ void sky() {
 		float cover = smoothstep(0.2, 0.55, horiz);
 		color = mix(top, band, cover);
 	}
+	// The painted clouds stay, in the colors of the hour.
+	float paint = dot(color, vec3(0.3, 0.59, 0.11));
+	vec3 turned = hour_gradient(height) * (0.72 + 0.5 * paint) + hour_cloud * 0.16 * smoothstep(0.35, 0.8, paint);
+	color = mix(color, turned, hour_mix);
+	color = hour_heavens(color, dir);
 	COLOR = color * night;
 }

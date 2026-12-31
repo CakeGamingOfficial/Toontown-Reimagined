@@ -125,6 +125,8 @@ func _build(id: int) -> void:
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_glow.albedo_color = Color(1.0, 0.85, 0.45, 0.0)
+	# Over the night that day_cycle.gd lays on the town.
+	_glow.render_priority = 91
 	_lit.material_override = _glow
 	_lit.visible = false
 	add_child(_lit)

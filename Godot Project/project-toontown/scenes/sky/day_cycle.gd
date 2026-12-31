@@ -1,26 +1,78 @@
 extends Node
 
-## Optional sunlight for playgrounds and streets. The baked colors stay in
-## charge: the sun only adds a little light, and soft shadows are that extra
-## light being blocked. Donald's Dreamland keeps its night sky and lights the
-## streetlamps. The Brrrgh adds a pale fog. Indoors and Cog HQs stay as they are.
+## Day and night over the playgrounds and streets. A Toontown day lasts an hour, from the
+## game's shared clock, so everyone in a district sees the same sky. The sky turns through
+## sunrise, day, sunset and a starry night, the town takes on the color of the hour, and the
+## streetlamps, windows and fireflies come out in the evening (night_lights.gd).
+## At midday everything looks just as it was painted. Donald's Dreamland is always night.
+## Indoors, Cog HQs and the Toontorial stay as they are.
 
 const _DISPLAY := preload("res://scenes/shticker/display_settings.gd")
+const _LIGHTS := preload("res://scenes/sky/night_lights.gd")
+const _TINT := preload("res://scenes/sky/town_night.gdshader")
+const _FIREWORK_SHOW := preload("res://scenes/effects/firework_show.gd")
+const _PLACES := preload("res://scenes/places/hood_places.gd")
+
+## Seconds in a Toontown day.
+const DAY_LONG := 3600.0
+## How far through that hour each time of day comes. Night runs through the top of the hour,
+## when the firework shows are.
+const _DIAL: Array[Vector2] = [Vector2(0.0, 5.0), Vector2(0.1, 7.75), Vector2(0.66, 16.4), Vector2(0.78, 20.0), Vector2(1.0, 29.0)]
+const _DIAL_START := 480.0
+## Cog building rooms hang this high over their street, and they have their own light.
+const _ROOMS_ABOVE := 200.0
+## Drawn over the town, and under the lamps, the Halloween decorations and the fireworks.
+const _OVER := 88
+const _STEP := 0.2
+
+## The colors of each hour: how much they replace the painted sky, straight up, the horizon,
+## the clouds, the town, and the stars.
+const _HOURS: Array[Dictionary] = [
+	{"at": 0.0, "mix": 1.0, "top": Color(0.035, 0.06, 0.24), "low": Color(0.16, 0.24, 0.55), "cloud": Color(0.36, 0.43, 0.74), "town": Color(0.46, 0.54, 0.86), "stars": 1.0},
+	{"at": 4.4, "mix": 1.0, "top": Color(0.045, 0.07, 0.26), "low": Color(0.2, 0.25, 0.56), "cloud": Color(0.38, 0.43, 0.74), "town": Color(0.47, 0.54, 0.86), "stars": 1.0},
+	{"at": 5.3, "mix": 1.0, "top": Color(0.13, 0.18, 0.46), "low": Color(0.72, 0.44, 0.6), "cloud": Color(0.66, 0.5, 0.74), "town": Color(0.66, 0.64, 0.86), "stars": 0.4},
+	{"at": 6.1, "mix": 1.0, "top": Color(0.3, 0.47, 0.8), "low": Color(1.0, 0.66, 0.46), "cloud": Color(1.0, 0.78, 0.74), "town": Color(0.92, 0.82, 0.82), "stars": 0.0},
+	{"at": 7.0, "mix": 0.6, "top": Color(0.3, 0.6, 0.94), "low": Color(1.0, 0.88, 0.66), "cloud": Color(1.0, 0.94, 0.86), "town": Color(1.0, 0.95, 0.88), "stars": 0.0},
+	{"at": 8.6, "mix": 0.0, "top": Color(0.3, 0.6, 0.94), "low": Color(0.8, 0.9, 1.0), "cloud": Color.WHITE, "town": Color.WHITE, "stars": 0.0},
+	{"at": 15.6, "mix": 0.0, "top": Color(0.3, 0.56, 0.9), "low": Color(1.0, 0.9, 0.66), "cloud": Color.WHITE, "town": Color.WHITE, "stars": 0.0},
+	{"at": 17.0, "mix": 0.6, "top": Color(0.32, 0.5, 0.84), "low": Color(1.0, 0.8, 0.44), "cloud": Color(1.0, 0.9, 0.72), "town": Color(1.0, 0.93, 0.8), "stars": 0.0},
+	{"at": 18.1, "mix": 1.0, "top": Color(0.36, 0.34, 0.68), "low": Color(1.0, 0.6, 0.34), "cloud": Color(1.0, 0.68, 0.54), "town": Color(0.98, 0.78, 0.68), "stars": 0.0},
+	{"at": 19.0, "mix": 1.0, "top": Color(0.16, 0.15, 0.44), "low": Color(0.76, 0.34, 0.46), "cloud": Color(0.66, 0.44, 0.68), "town": Color(0.7, 0.62, 0.82), "stars": 0.35},
+	{"at": 20.2, "mix": 1.0, "top": Color(0.035, 0.06, 0.24), "low": Color(0.16, 0.24, 0.55), "cloud": Color(0.36, 0.43, 0.74), "town": Color(0.46, 0.54, 0.86), "stars": 1.0},
+	{"at": 24.0, "mix": 1.0, "top": Color(0.035, 0.06, 0.24), "low": Color(0.16, 0.24, 0.55), "cloud": Color(0.36, 0.43, 0.74), "town": Color(0.46, 0.54, 0.86), "stars": 1.0},
+]
+
+static var forced_hour := -1.0
 
 var _sun: DirectionalLight3D
-var _lamps: Array[OmniLight3D] = []
-var _emissions: Array[StandardMaterial3D] = []
-var _overrides: Array[MeshInstance3D] = []
-var _lamp_key := "unset"
+var _lights: Node3D
+var _sheet: MeshInstance3D
+var _paint: ShaderMaterial
 var _kind := "tt"
 var _cleared := true
 var _fog_known := false
-var _fog_was := false
+var _fog_sky := 1.0
+var _fog_color := Color.WHITE
 var _ambient_known := false
 var _ambient_energy := 1.0
-var _ambient_color := Color.WHITE
+var _wait := 0.0
+var _painted_hour := -1.0
+var _town := Color.WHITE
+## How brightly the lamps burn, from 0 to 1.
+var lamps := 0.0
+## 0 at night, and over 0.46 when the lamps are out. -1 when there is no day and night here.
+## The estates light their houses by it.
 var _painted_day := -1.0
-static var forced_hour := -1.0
+
+
+## Called every frame by a place that has day and night.
+static func attend(host: Node3D) -> void:
+	var cycle := host.get_node_or_null("DayCycle")
+	if cycle == null:
+		cycle = (load("res://scenes/sky/day_cycle.gd") as GDScript).new()
+		cycle.name = "DayCycle"
+		host.add_child(cycle)
+	cycle.call("follow", host)
 
 
 static func set_forced_hour(hour: float) -> void:
@@ -31,247 +83,244 @@ static func clock_hour() -> float:
 	return forced_hour
 
 
+## The hour of the day outside, from 0 to 24. ~settime replaces the clock.
+static func hour_now() -> float:
+	if forced_hour >= 0.0:
+		return fposmod(forced_hour, 24.0)
+	if _DISPLAY.sky_clock() == "real":
+		var now := Time.get_time_dict_from_system()
+		return float(now.get("hour", 12)) + float(now.get("minute", 0)) / 60.0 + float(now.get("second", 0)) / 3600.0
+	var part := fposmod(ToonNet.now() - _DIAL_START, DAY_LONG) / DAY_LONG
+	for mark in range(1, _DIAL.size()):
+		if part <= _DIAL[mark].x:
+			return fposmod(remap(part, _DIAL[mark - 1].x, _DIAL[mark].x, _DIAL[mark - 1].y, _DIAL[mark].y), 24.0)
+	return 0.0
+
+
 func follow(host: Node3D) -> void:
+	# A district server draws nothing.
+	if DisplayServer.get_name() == "headless":
+		return
 	_kind = str(host.get("sky_kind"))
-	var forced := forced_hour >= 0.0
-	if not _outdoor(host) or (not forced and not _DISPLAY.day_cycle_on()):
+	if not _outdoor(host) or (forced_hour < 0.0 and not _DISPLAY.day_cycle_on()):
 		if not _cleared:
 			_clear(host)
 		return
 	_cleared = false
-	_ensure_sun(host)
-	var day := _day_amount()
-	# The clock only moves this value once a second. Repainting the sun,
-	# fog, and lamps every frame was the same picture sixty times.
-	if is_equal_approx(day, _painted_day):
-		return
-	_painted_day = day
-	_paint_sun(day)
-	_paint_sky(host, day)
-	_paint_air(host, day)
-	if _kind == "dl":
-		_bind_lamps(host)
-		_paint_lamps(lerpf(1.7, 0.45, day))
-	elif not _lamps.is_empty():
-		_release_lamps()
-
-
-func _outdoor(host: Node3D) -> bool:
-	if _kind == "cog":
-		return false
-	return not host.scene_file_path.contains("/interiors/")
-
-
-func _day_amount() -> float:
-	return clampf(sin((_hours() - 6.0) / 24.0 * TAU), 0.0, 1.0)
-
-
-func _ensure_sun(host: Node3D) -> void:
-	if _sun != null and is_instance_valid(_sun):
-		return
-	_sun = DirectionalLight3D.new()
-	_sun.name = "DaySun"
-	_sun.shadow_enabled = true
-	_sun.shadow_blur = 1.6
-	_sun.light_angular_distance = 0.5
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 90.0
-	_sun.directional_shadow_blend_splits = true
-	_sun.directional_shadow_fade_start = 0.75
-	_sun.shadow_bias = 0.06
-	_sun.light_specular = 0.05
-	host.add_child(_sun)
-
-
-func _paint_sun(day: float) -> void:
-	if _sun == null:
-		return
-	_sun.visible = true
-	var hours := _hours()
-	var pitch := lerpf(-0.15, -1.12, day)
-	_sun.rotation = Vector3(pitch, hours / 24.0 * TAU, 0.0)
-	if _kind == "dl":
-		_sun.light_color = Color(0.62, 0.7, 0.95)
-		_sun.light_energy = lerpf(0.05, 0.1, day)
-		_sun.shadow_enabled = false
-		return
-	if _kind == "br":
-		_sun.light_color = Color(0.82, 0.88, 1.0)
-		_sun.light_energy = lerpf(0.05, 0.18, day)
-	else:
-		_sun.light_color = Color(1.0, 0.96, 0.86).lerp(Color(1.0, 0.72, 0.45), 1.0 - day)
-		_sun.light_energy = lerpf(0.05, 0.22, day)
-	_sun.shadow_enabled = day > 0.2 and _DISPLAY.shadows_on()
-
-
-func _hours() -> float:
-	# 6:00 is sunrise, 12:00 is noon, 18:00 is sunset. ~settime replaces the clock.
-	if forced_hour >= 0.0:
-		return forced_hour
-	var now := Time.get_time_dict_from_system()
-	return float(now.get("hour", 12)) + float(now.get("minute", 0)) / 60.0
+	_wait -= get_process_delta_time()
+	if _wait <= 0.0 or _painted_hour < 0.0:
+		_wait = _STEP
+		var hour := hour_now()
+		if absf(hour - _painted_hour) > 0.002:
+			_painted_hour = hour
+			_turn(host, 0.0 if _kind == "dl" else hour)
+	_shade(host)
 
 
 func wake() -> void:
-	_painted_day = -1.0
+	_painted_hour = -1.0
 
 
-func _paint_sky(host: Node, day: float) -> void:
-	var sky := host.get_node_or_null("ToontownSky")
-	if sky == null or not sky.has_method("set_night"):
-		return
-	var night := lerpf(0.45, 1.0, day)
+func _outdoor(host: Node3D) -> bool:
+	var path := host.scene_file_path
+	if _kind == "cog" or path.contains("/interiors/") or path.contains("/cog_hq/"):
+		return false
+	return not _PLACES.is_house(path) and not path.ends_with("tutorial_zone.tscn")
+
+
+## The two marks an hour is between, blended.
+static func look_at_hour(hour: float) -> Dictionary:
+	for mark in range(1, _HOURS.size()):
+		var late := _HOURS[mark]
+		if hour > float(late["at"]):
+			continue
+		var early := _HOURS[mark - 1]
+		var part := smoothstep(float(early["at"]), float(late["at"]), hour)
+		var look := {}
+		for key: String in early:
+			look[key] = lerp(early[key], late[key], part)
+		return look
+	return _HOURS[0]
+
+
+func _turn(host: Node3D, hour: float) -> void:
+	var look := look_at_hour(hour)
+	lamps = smoothstep(17.7, 19.0, hour) if hour > 12.0 else 1.0 - smoothstep(5.2, 6.3, hour)
+	_painted_day = (1.0 - lamps) * 0.46
+	_town = look["town"]
 	if _kind == "dl":
-		night = lerpf(0.78, 0.94, day)
+		# It was painted as night already, so the town only sinks a little.
+		_town = Color(0.8, 0.82, 0.94)
 	elif _kind == "br":
-		night = lerpf(0.58, 0.92, day)
-	sky.call("set_night", night)
+		# Snow gives back what light there is.
+		_town = _town.lerp(Color.WHITE, 0.16)
+	if host.has_meta("night_town"):
+		# Nobody should have to guess where a race turns.
+		_town = _town.lerp(Color.WHITE, 0.24)
+	_turn_sky(host, hour, look)
+	_turn_sun(host, hour)
+	_turn_air(host, look)
 
 
-func _paint_air(host: Node, day: float) -> void:
-	var env := _environment(host)
-	if env == null:
+func _turn_sky(host: Node3D, hour: float, look: Dictionary) -> void:
+	var sky := host.get_node_or_null("ToontownSky")
+	if sky == null or not sky.has_method("set_hour"):
 		return
+	var blend := float(look["mix"])
+	var sun_up := sin((hour - 6.0) / 12.0 * PI)
+	var sun := smoothstep(-0.24, -0.05, sun_up)
+	var clear := 1.0
+	match str(sky.get("kind")):
+		"mm":
+			# The sunset there is the painted one. Only the night is new.
+			blend = 1.0 - smoothstep(4.6, 6.2, hour) if hour < 12.0 else smoothstep(18.4, 20.0, hour)
+			clear = blend
+			sun = 0.0
+		"br":
+			clear = 0.75
+			sun *= 0.35
+		"dl":
+			blend = 0.0
+			clear = 0.6
+			sun = 0.0
+	var moon_part := fposmod(hour - 18.6, 24.0) / 10.6
+	var moon := 0.0
+	if moon_part < 1.0:
+		moon = smoothstep(0.0, 0.1, moon_part) * smoothstep(1.0, 0.9, moon_part)
+	var moon_way := _way(moon_part, 34.0, -0.5)
+	if _kind == "dl":
+		moon = 1.0
+		moon_way = _way(0.4, 34.0, -0.5)
+	var town := _town
+	sky.call("set_hour", {
+		"hour_mix": blend,
+		"hour_top": look["top"],
+		"hour_low": look["low"],
+		"hour_cloud": Color.WHITE.lerp(look["cloud"], minf(blend * 1.6, 1.0)),
+		"hour_land": town,
+		"star_glow": float(look["stars"]) * clear,
+		"sun_way": _way((hour - 6.0) / 12.0, 64.0, 0.35),
+		"sun_glow": sun,
+		"sun_shine": Color(1.0, 0.93, 0.7).lerp(Color(1.0, 0.7, 0.34), 1.0 - smoothstep(0.0, 0.5, sun_up)),
+		"moon_way": moon_way,
+		"moon_glow": moon,
+	})
+
+
+## Where something that rises in the east and sets in the west is, part of the way over.
+static func _way(part: float, top: float, lean: float) -> Vector3:
+	var turn := PI * part
+	var high := deg_to_rad(top) * sin(turn)
+	var around := lerpf(PI * 0.12, PI * 0.88, clampf(part, -0.2, 1.2)) + PI
+	return Vector3(cos(around) * cos(high), sin(high), (sin(around) + lean) * cos(high)).normalized()
+
+
+## Soft shadows from the sun. What light it adds is taken off the light all around, so a wall in
+## the sun is as bright as it was painted.
+func _turn_sun(host: Node3D, hour: float) -> void:
+	if _sun == null:
+		_sun = DirectionalLight3D.new()
+		_sun.name = "DaySun"
+		_sun.shadow_blur = 1.6
+		_sun.light_angular_distance = 0.5
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_sun.directional_shadow_max_distance = 90.0
+		_sun.directional_shadow_blend_splits = true
+		_sun.directional_shadow_fade_start = 0.75
+		_sun.shadow_bias = 0.06
+		_sun.light_specular = 0.0
+		host.add_child(_sun)
+	var high := sin((hour - 6.0) / 12.0 * PI)
+	var strong := smoothstep(0.02, 0.3, high) * (0.0 if _kind == "dl" else 0.6 if _kind == "br" else 1.0)
+	# The race tracks have a sun of their own.
+	_sun.visible = strong > 0.01 and _DISPLAY.shadows_on() and not host.has_meta("night_town")
+	_sun.light_energy = 0.14 * strong
+	_sun.shadow_enabled = _sun.visible
+	if _sun.visible:
+		# Never so low that a shadow runs right across the playground.
+		var way := _way((hour - 6.0) / 12.0, 64.0, 0.35)
+		way.y = maxf(way.y, 0.42)
+		_sun.look_at_from_position(Vector3.ZERO, -way.normalized(), Vector3.UP)
+
+
+func _turn_air(host: Node3D, look: Dictionary) -> void:
+	var world := host.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world == null or world.environment == null:
+		return
+	var env := world.environment
 	if not _fog_known:
-		_fog_was = env.fog_enabled
+		_fog_sky = env.fog_sky_affect
+		_fog_color = env.fog_light_color
 		_fog_known = true
 	if not _ambient_known:
 		_ambient_energy = env.ambient_light_energy
-		_ambient_color = env.ambient_light_color
 		_ambient_known = true
-	if _kind == "dl":
-		env.ambient_light_color = Color(0.72, 0.76, 0.95)
-		env.ambient_light_energy = lerpf(0.74, 0.88, day) * _ambient_energy
-	elif _kind == "br":
-		env.ambient_light_color = Color(0.8, 0.86, 0.96)
-		env.ambient_light_energy = lerpf(0.7, 0.94, day) * _ambient_energy
-	else:
-		env.ambient_light_color = Color(0.7, 0.76, 0.98).lerp(_ambient_color, day)
-		env.ambient_light_energy = lerpf(0.68, 1.0, day) * _ambient_energy
-	if _kind != "br":
-		env.fog_enabled = _fog_was
-		return
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color(0.82, 0.87, 0.93)
-	# A light haze. Night is only a little thicker than day.
-	env.fog_density = lerpf(0.0035, 0.0016, day)
-	env.fog_aerial_perspective = 0.1
-	env.fog_sky_affect = 0.06
+	# White haze would hide the colors of the evening.
+	env.fog_sky_affect = _fog_sky * (1.0 - 0.93 * float(look["mix"]))
+	env.fog_light_color = _fog_color.lerp(look["low"], 0.55 * float(look["mix"]))
+	env.ambient_light_energy = _ambient_energy * (1.0 - (_sun.light_energy * 0.85 if _sun != null and _sun.visible else 0.0))
 
 
-func _environment(host: Node) -> Environment:
-	var world := host.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if world == null:
-		return null
-	return world.environment
+## The sheet over the town. A firework show and the Halloween night bring darkness of their own,
+## and two at once would be nearly black, so this one gives way by just that much.
+func _shade(host: Node3D) -> void:
+	if _sheet == null:
+		_paint = ShaderMaterial.new()
+		_paint.shader = _TINT
+		_paint.render_priority = _OVER
+		var card := QuadMesh.new()
+		card.size = Vector2.ONE
+		_sheet = MeshInstance3D.new()
+		_sheet.name = "TownLight"
+		_sheet.mesh = card
+		_sheet.material_override = _paint
+		_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sheet.extra_cull_margin = 16384.0
+		host.add_child(_sheet)
+		_lights = _LIGHTS.new()
+		_lights.name = "NightLights"
+		host.add_child(_lights)
+	var camera := get_viewport().get_camera_3d()
+	var indoors := camera != null and camera.global_position.y > _ROOMS_ABOVE
+	var town := _town
+	for other in [_dark_of(_FIREWORK_SHOW.playing(host), "_dusk", "_dusk_view"), _dark_of(host.get_node_or_null("HalloweenNight"), "_tint", "_view")]:
+		var dark: Vector3 = other
+		town = Color(minf(town.r / maxf(dark.x, 0.05), 1.0), minf(town.g / maxf(dark.y, 0.05), 1.0), minf(town.b / maxf(dark.z, 0.05), 1.0))
+	_sheet.visible = not indoors and (town.r < 0.998 or town.g < 0.998 or town.b < 0.998)
+	if _sheet.visible:
+		_paint.set_shader_parameter("tint", Vector3(town.r, town.g, town.b))
+		_paint.set_shader_parameter("heaven", Vector3(town.r, town.g, town.b) if _kind == "dl" else Vector3.ONE)
+	_lights.call("follow", host, camera, 0.0 if indoors else lamps, _paint, _kind)
 
 
-func _bind_lamps(host: Node3D) -> void:
-	var key := str(host.get_meta("holiday_kind", ""))
-	if key == _lamp_key:
-		return
-	_release_lamps()
-	_lamp_key = key
-	for node in host.find_children("prop_post_*light_streetlamp*", "Node3D", true, false):
-		if not (node is Node3D):
-			continue
-		var lamp_node := node as Node3D
-		var light := OmniLight3D.new()
-		light.name = "LampGlow"
-		light.light_color = Color(1.0, 0.8, 0.42)
-		light.omni_range = 9.0
-		light.shadow_enabled = false
-		light.light_specular = 0.0
-		light.position = _bulb_local(lamp_node)
-		lamp_node.add_child(light)
-		_lamps.append(light)
-		_emit_bulb(lamp_node)
-
-
-func _bulb_local(node: Node3D) -> Vector3:
-	var mesh := _first_mesh(node)
-	if mesh == null or mesh.mesh == null:
-		return Vector3.ZERO
-	var center := mesh.global_transform * mesh.mesh.get_aabb().get_center()
-	return node.to_local(center)
-
-
-func _first_mesh(node: Node) -> MeshInstance3D:
-	if node is MeshInstance3D:
-		return node as MeshInstance3D
-	var found := node.find_child("*", true, false) as MeshInstance3D
-	if found != null:
-		return found
-	for child in node.find_children("*", "MeshInstance3D", true, false):
-		if child is MeshInstance3D:
-			return child as MeshInstance3D
-	return null
-
-
-func _emit_bulb(node: Node3D) -> void:
-	var meshes: Array[MeshInstance3D] = []
-	if node is MeshInstance3D:
-		meshes.append(node as MeshInstance3D)
-	for child in node.find_children("*", "MeshInstance3D", true, false):
-		if child is MeshInstance3D:
-			meshes.append(child as MeshInstance3D)
-	for mesh in meshes:
-		if mesh.mesh == null:
-			continue
-		var box := mesh.mesh.get_aabb()
-		if box.size.length() > 4.0:
-			continue
-		for surface in mesh.mesh.get_surface_count():
-			var active := mesh.get_active_material(surface)
-			if not (active is StandardMaterial3D):
-				continue
-			var copy := (active as StandardMaterial3D).duplicate() as StandardMaterial3D
-			copy.emission_enabled = true
-			copy.emission = Color(1.0, 0.76, 0.32)
-			copy.emission_energy_multiplier = 0.0
-			mesh.set_surface_override_material(surface, copy)
-			_emissions.append(copy)
-			if not _overrides.has(mesh):
-				_overrides.append(mesh)
-
-
-func _paint_lamps(glow: float) -> void:
-	for mat in _emissions:
-		mat.emission_energy_multiplier = glow
-	for lamp in _lamps:
-		if is_instance_valid(lamp):
-			lamp.light_energy = glow
-			lamp.visible = true
+static func _dark_of(node: Node, paint: String, view: String) -> Vector3:
+	if node == null:
+		return Vector3.ONE
+	var sheet := node.get(paint) as ShaderMaterial
+	var seen := node.get(view) as Node3D
+	if sheet == null or seen == null or not seen.visible:
+		return Vector3.ONE
+	var tint: Variant = sheet.get_shader_parameter("tint")
+	return tint if tint is Vector3 else Vector3.ONE
 
 
 func _clear(host: Node) -> void:
 	_cleared = true
+	_painted_hour = -1.0
 	_painted_day = -1.0
-	if _sun != null and is_instance_valid(_sun):
+	lamps = 0.0
+	if _sun != null:
 		_sun.visible = false
-		_sun.shadow_enabled = false
+	if _sheet != null:
+		_sheet.visible = false
+		_lights.call("put_out")
 	var sky := host.get_node_or_null("ToontownSky")
-	if sky != null and sky.has_method("set_night"):
-		sky.call("set_night", 1.0)
-	var env := _environment(host)
-	if env != null and _fog_known:
-		env.fog_enabled = _fog_was
-	if env != null and _ambient_known:
-		env.ambient_light_energy = _ambient_energy
-		env.ambient_light_color = _ambient_color
-	_release_lamps()
-	_lamp_key = "unset"
-
-
-func _release_lamps() -> void:
-	for mesh in _overrides:
-		if is_instance_valid(mesh) and mesh.mesh != null:
-			for surface in mesh.mesh.get_surface_count():
-				mesh.set_surface_override_material(surface, null)
-	_overrides.clear()
-	_emissions.clear()
-	for lamp in _lamps:
-		if is_instance_valid(lamp):
-			lamp.queue_free()
-	_lamps.clear()
+	if sky != null and sky.has_method("set_hour"):
+		sky.call("set_hour", {"hour_mix": 0.0, "hour_cloud": Color.WHITE, "hour_land": Color.WHITE, "star_glow": 0.0, "sun_glow": 0.0, "moon_glow": 0.0})
+	var world := host.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world != null and world.environment != null:
+		if _fog_known:
+			world.environment.fog_sky_affect = _fog_sky
+			world.environment.fog_light_color = _fog_color
+		if _ambient_known:
+			world.environment.ambient_light_energy = _ambient_energy

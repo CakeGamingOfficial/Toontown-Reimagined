@@ -5,6 +5,7 @@ extends Node3D
 ## tools/build_race_towns.py makes the towns from the original's own plans.
 
 const _SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _TRACKS := "res://assets/racing/tracks/"
 ## DistributedRace.fogColor, and where its haze starts and ends.
 const _HAZE := Color(0.6, 0.7, 0.8)
@@ -38,6 +39,8 @@ func dress(slug: String, track: Node3D) -> void:
 	world.environment = air
 	add_child(world)
 	_SKY.ensure(self, "tt")
+	# The road and the karts are not part of the scenery, and lamps along the road light up too.
+	set_meta("night_town", get_parent())
 	if track != null:
 		_find_turning(track)
 	if not city:
@@ -52,6 +55,7 @@ func dress(slug: String, track: Node3D) -> void:
 func follow(camera: Camera3D) -> void:
 	if camera == null:
 		return
+	_DAY.attend(self)
 	if _skyline != null:
 		_skyline.global_position = _skyline_home + Vector3(camera.global_position.x, 0.0, camera.global_position.z)
 	for item: Dictionary in _turning:

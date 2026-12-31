@@ -1,18 +1,17 @@
 extends Node3D
 
 ## Donald's Dock street presentation the bind-pose export does not carry.
-## The sky keeps the world's rotation and only follows the camera across the
-## ground. Flat cards yaw to face the camera. Every street in the neighborhood
+## The sky is the shared Toontown one. Flat cards yaw to face the camera. Every street in the neighborhood
 ## loops the same street theme.
 
+const _SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/donalds_dock/audio/DD_SZ.ogg"
 const MUSIC_VOLUME := 0.8
 ## A camera higher than this is in a Cog building. Those rooms are 320 up.
 const INDOORS_ABOVE := 200.0
 
-var _sky: Node3D
-var _sky_height := 0.0
 var _air: Environment
 var _haze := 1.0
 var _billboards: Array[Dictionary] = []
@@ -21,7 +20,7 @@ var _view := preload("res://scenes/streets/street_view.gd").new()
 
 func _ready() -> void:
 	_ready_music()
-	_ready_sky()
+	_SKY.ensure(self)
 	_ready_fog()
 	_ready_billboards()
 	_close_hq_doors(self)
@@ -40,11 +39,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	_view.follow(camera)
-	_process_sky(camera)
+	_process_haze(camera)
 	_process_billboards(camera)
 	# Decorations bring trees of their own that turn to face the camera.
 	if _DRESSING.follow(self):
 		_ready_billboards()
+	_DAY.attend(self)
 
 
 func _ready_music() -> void:
@@ -62,31 +62,13 @@ func _ready_music() -> void:
 	player.play()
 
 
-func _ready_sky() -> void:
-	_sky = _find_exact(self, "DDSky") as Node3D
-	if _sky:
-		_sky_height = _sky.global_position.y
-		# The dome lives in one block. Leaving it there hides the sky whenever
-		# that block is stashed.
-		if _sky.get_parent() != self:
-			var keep := _sky.global_transform
-			_sky.reparent(self)
-			_sky.global_transform = keep
-		_sky.visible = true
-
-
-func _process_sky(camera: Camera3D) -> void:
-	# CompassEffect PRot|PZ: the dome follows the camera across the street
-	# but keeps the world's rotation and height.
+func _process_haze(camera: Camera3D) -> void:
 	if camera == null:
 		return
 	var place := camera.global_position
-	# The rooms of the Cog buildings hang high over the street, right in the top of the
-	# dome. DDStreet.exit clears the sky and the fog for them.
+	# The rooms of the Cog buildings hang high over the street. DDStreet.exit clears the fog
+	# for them.
 	var indoors := place.y > INDOORS_ABOVE
-	if _sky:
-		_sky.visible = not indoors
-		_sky.global_position = Vector3(place.x, _sky_height, place.z)
 	if _air != null:
 		var haze := 0.0 if indoors else _haze
 		if _air.fog_density != haze:

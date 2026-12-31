@@ -26,7 +26,6 @@ const MUSIC_VOLUME := 0.8
 var _view := preload("res://scenes/streets/street_view.gd").new()
 var _billboards: Array[Dictionary] = []
 var _billboard_turn := 0
-var _day: Node
 var _snow: Node
 
 
@@ -42,9 +41,6 @@ func _ready() -> void:
 	# The farm link has to exist before collision and before the toon looks for a shaft.
 	preload("res://scenes/places/farm_link.gd").place(self)
 	_ensure_playground_toon()
-	_day = _DAY.new()
-	_day.name = "DayCycle"
-	add_child(_day)
 	if sky_kind == "br":
 		_snow = _SNOW.new()
 		_snow.name = "BrrrghSnow"
@@ -190,8 +186,7 @@ func _process(_delta: float) -> void:
 	_process_billboards(camera)
 	if _DRESSING.follow(self):
 		_ready_billboards()
-	if _day != null and _day.has_method("follow"):
-		_day.call("follow", self)
+	_DAY.attend(self)
 	if _snow != null and camera != null and _snow.has_method("follow"):
 		_snow.call("follow", camera)
 

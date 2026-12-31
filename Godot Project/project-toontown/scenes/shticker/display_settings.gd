@@ -25,7 +25,10 @@ const _SIZES: Array[Vector2i] = [
 
 static var _mode := "windowed"
 static var _vsync := true
-static var _day_cycle := false
+## "toontown" is the town's own short day, "real" is the computer's clock, and "day" is always
+## daytime.
+const SKY_CLOCKS: Array[String] = ["toontown", "real", "day"]
+static var _sky_clock := "toontown"
 static var _width := 0
 static var _height := 0
 static var _ready := false
@@ -131,15 +134,21 @@ static func set_fullscreen(enabled: bool) -> void:
 
 static func day_cycle_on() -> bool:
 	_ensure()
-	return _day_cycle
+	return _sky_clock != "day"
 
 
-static func set_day_cycle(enabled: bool) -> void:
+static func sky_clock() -> String:
 	_ensure()
-	if _day_cycle == enabled:
+	return _sky_clock
+
+
+static func set_sky_clock(which: String) -> void:
+	_ensure()
+	if _sky_clock == which or not SKY_CLOCKS.has(which):
 		return
-	_day_cycle = enabled
+	_sky_clock = which
 	_save()
+	_apply_picture()
 
 
 static func frame_limit() -> int:
@@ -211,7 +220,7 @@ static func set_quality(level: int) -> void:
 static func restore_picture() -> void:
 	_ensure()
 	_frame_limit = 0
-	_day_cycle = false
+	_sky_clock = "toontown"
 	set_quality(1)
 	set_vsync(true)
 
@@ -244,7 +253,9 @@ static func _ensure() -> void:
 	if not _MODES.has(_mode):
 		_mode = "windowed"
 	_vsync = bool(config.get_value("display", "vsync", true))
-	_day_cycle = bool(config.get_value("display", "day_cycle", false))
+	_sky_clock = str(config.get_value("display", "sky_clock", "toontown"))
+	if not SKY_CLOCKS.has(_sky_clock):
+		_sky_clock = "toontown"
 	_width = int(config.get_value("display", "width", 0))
 	_height = int(config.get_value("display", "height", 0))
 	_frame_limit = maxi(int(config.get_value("display", "frame_limit", 0)), 0)
@@ -307,7 +318,7 @@ static func _save() -> void:
 	config.set_value("display", "mode", _mode)
 	config.set_value("display", "fullscreen", _mode != "windowed")
 	config.set_value("display", "vsync", _vsync)
-	config.set_value("display", "day_cycle", _day_cycle)
+	config.set_value("display", "sky_clock", _sky_clock)
 	config.set_value("display", "width", _width)
 	config.set_value("display", "height", _height)
 	config.set_value("display", "frame_limit", _frame_limit)

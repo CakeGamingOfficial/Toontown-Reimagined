@@ -617,7 +617,12 @@ func _fill_video(sheet: Control) -> void:
 	)
 	page.switch_line("VSync", "Matches your monitor so the picture never tears.", DisplaySettings.vsync_on, DisplaySettings.set_vsync)
 	page.head("Outdoors")
-	page.switch_line("Day and Night", "The sun rises and sets with your clock. Shows in the next place you go.", DisplaySettings.day_cycle_on, DisplaySettings.set_day_cycle)
+	page.pick_line("Day and Night", "Toontown Time is a new day every hour, the same for everyone. My Clock follows your own clock.", func() -> String:
+		return String({"toontown": "Toontown Time", "real": "My Clock", "day": "Always Day"}[DisplaySettings.sky_clock()])
+	, func(by: int) -> void:
+		var clocks := DisplaySettings.SKY_CLOCKS
+		DisplaySettings.set_sky_clock(clocks[posmod(clocks.find(DisplaySettings.sky_clock()) + by, clocks.size())])
+	)
 	var shade := page.switch_line("Sun Shadows", "Shadows from the Day and Night sun.", DisplaySettings.shadows_on, DisplaySettings.set_shadows)
 	var plain := shade.paint
 	shade.paint = func() -> void:

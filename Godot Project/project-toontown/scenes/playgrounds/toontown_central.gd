@@ -11,6 +11,7 @@ const BUTTERFLY_SCENE := "res://assets/neighborhoods/toontown_central/props/butt
 const MUSIC_PATH := "res://assets/neighborhoods/toontown_central/audio/TC_nbrhood.ogg"
 const MUSIC_VOLUME := 0.8
 const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _DRESSING := preload("res://scenes/playgrounds/holiday_dressing.gd")
 var _billboards: Array[Dictionary] = []
 
@@ -87,6 +88,7 @@ func _process(delta: float) -> void:
 	# Decorations bring trees of their own that turn to face the camera.
 	if _DRESSING.follow(self):
 		_ready_billboards()
+	_DAY.attend(self)
 	_process_fish()
 	_process_telescope()
 	if not _butterflies_grounded:

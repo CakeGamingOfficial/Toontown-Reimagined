@@ -29,7 +29,7 @@ var _swings: Array[Node3D] = []
 var _spins: Array[Node3D] = []
 var _flames: Array[Node3D] = []
 var _fire: OmniLight3D
-var _lamps: Array[OmniLight3D] = []
+var _lamps: Array[Node3D] = []
 var _look := 0.0
 var _glow_art: GradientTexture2D
 var _spray: Node3D
@@ -195,20 +195,14 @@ func _wall(shape: Array, at: Transform3D) -> void:
 	_solids.add_child(node)
 
 
-## Only the closest few are lit. The ground is one big piece, and it takes eight lights.
+## The bulb and its halo. The light on the grass around it comes from night_lights.gd.
 func _light_lamps() -> void:
 	var day := get_parent().get_node_or_null("DayCycle")
 	var bright := float(day.get("_painted_day")) if day != null else -1.0
 	var glow := 1.0 - clampf(bright * 2.2, 0.0, 1.0) if bright >= 0.0 else 0.0
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var eye := camera.global_position
-	_lamps.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool: return a.position.distance_squared_to(eye) < b.position.distance_squared_to(eye))
-	for index in _lamps.size():
-		_lamps[index].visible = glow > 0.02
-		_lamps[index].light_energy = 1.7 * glow if index < 6 else 0.0
-		(_lamps[index].get_child(0) as Sprite3D).modulate.a = glow
+	for lamp in _lamps:
+		lamp.visible = glow > 0.02
+		(lamp.get_child(0) as Sprite3D).modulate.a = glow
 
 
 ## The pieces that light up, move, or say something.
@@ -217,10 +211,8 @@ func _liven(kinds: Dictionary) -> void:
 		var bulb := _one("bulb", at * Transform3D(Basis.IDENTITY, Vector3(0.0, 6.62, 0.0)))
 		bulb.material_override = _bright()
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.8, 0.42)
-		lamp.omni_range = 13.0
-		lamp.light_specular = 0.0
+		var lamp := Node3D.new()
+		lamp.add_to_group("night_lamp")
 		lamp.position = at.origin + Vector3.UP * 6.4
 		lamp.visible = false
 		add_child(lamp)
@@ -229,6 +221,7 @@ func _liven(kinds: Dictionary) -> void:
 		halo.texture = _halo()
 		halo.pixel_size = 0.09
 		halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		halo.render_priority = 91
 		halo.position.y = 0.8
 		lamp.add_child(halo)
 	for at: Transform3D in kinds.get("swing", []):

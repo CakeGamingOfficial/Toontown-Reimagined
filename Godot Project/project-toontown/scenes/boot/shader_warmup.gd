@@ -23,6 +23,10 @@ const _SPATIAL: PackedStringArray = [
 	"res://scenes/playgrounds/hall_decal.gdshader",
 	"res://scenes/battle/prop_pose.gdshader",
 	"res://scenes/cog_hq/train_clip.gdshader",
+	"res://scenes/sky/town_night.gdshader",
+	"res://scenes/sky/night_glow.gdshader",
+	"res://scenes/sky/lamp_halo.gdshader",
+	"res://scenes/sky/fireflies.gdshader",
 	"res://assets/neighborhoods/toontown_central/sky_gradient.gdshader",
 	"res://assets/neighborhoods/toontown_central/cloud_card.gdshader",
 ]

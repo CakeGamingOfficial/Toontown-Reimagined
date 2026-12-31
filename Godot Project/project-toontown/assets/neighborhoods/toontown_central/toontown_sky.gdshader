@@ -1,5 +1,7 @@
 shader_type sky;
 
+#include "res://scenes/sky/day_sky.gdshaderinc"
+
 uniform sampler2D gradient_tex : source_color, repeat_disable, filter_linear;
 uniform sampler2D cloud_tex : source_color, repeat_enable, filter_linear;
 uniform float night = 1.0;
@@ -41,6 +43,9 @@ void sky() {
 		color = mix(color, vec3(0.22, 0.65, 0.77), 0.19 * smoothstep(0.14, 0.72, height));
 	}
 
+	color = mix(color, hour_gradient(height), hour_mix);
+	color = hour_heavens(color, dir);
+
 	// The sheet pinches into rays well before straight up, so that cap stays gradient.
 	float horiz = length(dir.xz);
 	if (horiz > 0.7) {
@@ -58,6 +63,8 @@ void sky() {
 			first.rgb = mix(first.rgb, vec3(1.0, 0.95, 0.82), warmth);
 			second.rgb = mix(second.rgb, vec3(1.0, 0.95, 0.82), warmth);
 		}
+		first.rgb *= hour_cloud;
+		second.rgb *= hour_cloud;
 		color = mix(color, first.rgb, first.a * cover);
 		color = mix(color, second.rgb, second.a * cover);
 	}
@@ -71,6 +78,7 @@ void sky() {
 		color = farm_field(color, height, far_ridge, vec3(0.79, 0.69, 0.32), vec3(0.91, 0.83, 0.44), 0.18);
 		color = farm_field(color, height, mid_ridge, vec3(0.75, 0.63, 0.24), vec3(0.88, 0.78, 0.34), 0.14);
 		color = farm_field(color, height, near_ridge, vec3(0.69, 0.55, 0.17), vec3(0.83, 0.71, 0.27), 0.10);
+		color = mix(color, color * hour_land, 1.0 - smoothstep(far_ridge - 0.002, far_ridge + 0.002, height));
 	}
 	COLOR = color * night;
 }
