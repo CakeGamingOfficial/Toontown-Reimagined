@@ -1,63 +1,87 @@
 """Paints the launcher's three scenes, one for each version the player can pick.
-    python launcher/art/paint.py PICTURES launcher/assets
-PICTURES is the folder of 1024 pixel places that tools/worldmap/bake.gd makes for the Shticker Book."""
+    python launcher/art/paint.py MAP CLOUDS TOONS launcher/assets
+MAP is the big copy of the watercolor Shticker Book map, 2048 x 1536 (whole.jpg works too, but is softer).
+CLOUDS is assets/gui/worldmap. TOONS is the folder of cut-outs that toons.gd makes.
+Each scene is a close-up of the map, moved so that its place stands under the logo, with a sky painted above."""
 import math,os,random,sys
-from PIL import Image,ImageChops,ImageDraw,ImageFilter
-IN,OUT=sys.argv[1:3]; K=2; W,H=1024*K,760*K; INK=(28,18,40); LAN=Image.LANCZOS
+from PIL import Image,ImageChops,ImageDraw,ImageEnhance,ImageFilter
+MAP,CLOUDS,TOONS,OUT=sys.argv[1:5]; K=2; W,H=1024*K,760*K; INK=(28,18,40); LAN=Image.LANCZOS; CUB=Image.BICUBIC
+sheet=Image.open(MAP).convert('RGB'); sheet=sheet if sheet.width==2048 else sheet.resize((2048,1536),LAN)
 mix=lambda a,b,t:tuple(int(x+(y-x)*t) for x,y in zip(a,b))
-def art(name,side): return Image.open(os.path.join(IN,name+'.png')).convert('RGBA').resize((int(side*K),)*2,LAN)
-def put(s,name,x,y,side,fade=None,flip=False):
-    im=art(name,side); im=im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im
-    if fade: a=im.getchannel('A'); im=Image.blend(im.convert('RGB'),Image.new('RGB',im.size,fade[0]),fade[1]).convert('RGBA'); im.putalpha(a)
-    X,Y=int(x*K-im.width/2),int(y*K-im.height*.644); lay=Image.new('RGBA',s.size); lay.paste(im,(X,Y)); s.alpha_composite(lay)
-def glow(s,x,y,rx,ry,c,a,blur):
-    m=Image.new('L',(W//4,H//4),0); k=K/4.; ImageDraw.Draw(m).ellipse(((x-rx)*k,(y-ry)*k,(x+rx)*k,(y+ry)*k),fill=a); s.paste(c,(0,0),m.filter(ImageFilter.GaussianBlur(blur*k)).resize((W,H),Image.BICUBIC))
-def strokes(size,q,n,ang,lo,hi):
-    """a grey sheet of brush marks, lighter and darker than the middle"""
-    m=Image.new('L',(size[0]//2,size[1]//2),128); d=ImageDraw.Draw(m)
-    for _ in range(n):
-        x,y=q.uniform(-40,m.width),q.uniform(0,m.height); l=q.uniform(50,190); t=ang+q.uniform(-.12,.12); d.line((x,y,x+l*math.cos(t),y+l*math.sin(t)),fill=int(128+q.uniform(-lo,hi)),width=q.randint(2,9))
-    return m.filter(ImageFilter.GaussianBlur(1.6)).resize(size,Image.BICUBIC)
-def brushed(im,tex): g=Image.merge('RGB',(tex,)*3); return ImageChops.add(im,g,1,-128)
-def hill(s,q,base,waves,top,low,line,tex):
-    """rolling ground from its ridge down, with an ink edge"""
-    X=range(-8,W+9,8); T=[(x,(base+sum(h*math.sin(x/K/w+p) for h,w,p in waves))*K+q.uniform(-1.1,1.1)) for x in X]
-    m=Image.new('L',(W,H),0); ImageDraw.Draw(m).polygon(T+[(W+8,H+8),(-8,H+8)],fill=255); t=min(y for x,y in T); g=Image.new('RGB',(1,H)); [g.putpixel((0,y),mix(top,low,max(0,min(1,(y-t)/(230.*K))))) for y in range(H)]
-    s.paste(brushed(g.resize((W,H)),tex),(0,0),m); d=ImageDraw.Draw(s)
-    if line:
-        for a,b in zip(T,T[1:]): d.line((a,b),fill=INK,width=int(line*K))
-        for x,y in T: r=line*K/2; d.ellipse((x-r,y-r,x+r,y+r),fill=INK)
-def cloud(s,q,x,y,w,c,low):
-    B=[(x+w*(i/6.-.5),y-w*.13*math.sin(math.pi*(i+.5)/7)*q.uniform(.7,1.3),w*q.uniform(.12,.19)) for i in range(7)]; e=2.6
+def down(stops):
+    """colors from the top of the window to the bottom: (y, color)"""
+    g=Image.new('RGB',(1,760))
+    for y in range(760):
+        for (a,c),(b,d) in zip(stops,stops[1:]):
+            if a<=y<=b: g.putpixel((0,y),mix(c,d,(y-a)/float(b-a)))
+    return g.resize((W,H),Image.BILINEAR)
+def gray(points):
+    m=Image.new('L',(1,760))
+    for y in range(760):
+        for (a,c),(b,d) in zip(points,points[1:]):
+            if a<=y<=b: m.putpixel((0,y),int(c+(d-c)*(y-a)/float(b-a)))
+    return m.resize((W,H),Image.BILINEAR)
+def crop(x,y):
+    """the map from that corner, 1024 x 760, with the painting turned over past its torn edge"""
+    T,B,L,R=46,1478,46,2000; big=sheet.crop((L,T,R,B)); w,h=big.size; out=Image.new('RGB',(w*3,h*3))
+    flip,turn=big.transpose(Image.FLIP_LEFT_RIGHT),Image.FLIP_TOP_BOTTOM
+    for i in range(3):
+        for j in range(3): im=big if i==1 else flip; out.paste(im if j==1 else im.transpose(turn),(i*w,j*h))
+    x,y=x-L+w,y-T+h; return out.crop((x,y,x+1024,y+760)).resize((W,H),LAN).filter(ImageFilter.UnsharpMask(3,70,2))
+def grain():
+    """paper, like the map's"""
+    a=Image.effect_noise((1024,760),54).filter(ImageFilter.GaussianBlur(1.1)); b=a.filter(ImageFilter.GaussianBlur(6)); return ImageChops.subtract(a,b,1.6,128).resize((W,H),CUB)
+def blotch(q,cells,blur):
+    m=Image.new('L',(cells,cells)); m.putdata([q.randint(0,255) for _ in range(cells*cells)]); return m.resize((W,H),CUB).filter(ImageFilter.GaussianBlur(blur))
+PAPER=grain()
+def papered(im): return ImageChops.add(im,Image.merge('RGB',(PAPER,)*3),1,-128)
+def ridge(q,base,waves):
+    X=range(-8,W+9,6); T=[(x,(base+sum(h*math.sin(x/float(K)/w+p) for h,w,p in waves))*K) for x in X]
+    m=Image.new('L',(W,H),0); ImageDraw.Draw(m).polygon(T+[(W+8,H+8),(-8,H+8)],fill=255); return m.filter(ImageFilter.GaussianBlur(2.2)),T
+def cloud(s,name,x,y,w,tint,a):
+    im=Image.open(os.path.join(CLOUDS,name+'.png')).convert('RGBA'); im=im.resize((int(w*K),int(w*K*im.height/im.width)),LAN); r=ImageChops.multiply(im.convert('RGB'),Image.new('RGB',im.size,tint))
+    s.paste(r,(int(x*K-im.width/2),int(y*K-im.height/2)),im.getchannel('A').point(lambda v:int(v*a)))
+def rays(s,cx,cy,color,a):
+    m=Image.new('L',(W//2,H//2),0); d=ImageDraw.Draw(m)
+    for i in range(16):
+        t=i*math.pi/8+.1; d.polygon([(cx*K/2,cy*K/2)]+[((cx+1400*math.cos(t+o))*K/2,(cy+1400*math.sin(t+o))*K/2) for o in(-.085,.085)],fill=a)
+    s.paste(color,(0,0),m.filter(ImageFilter.GaussianBlur(5)).resize((W,H),CUB))
+def glow(s,x,y,r,c,a):
+    m=Image.new('L',(W//8,H//8),0); k=K/8.; ImageDraw.Draw(m).ellipse([(x-r)*k,(y-r)*k,(x+r)*k,(y+r)*k],fill=a); s.paste(c,(0,0),m.filter(ImageFilter.GaussianBlur(r*.42*k)).resize((W,H),CUB))
+def sun(s,x,y,size):
+    """the map's own doughnut sun"""
+    c=sheet.crop((1605,71,1709,175)).resize((int(size*K),)*2,LAN); n=c.width; m=Image.new('L',(n,n),0); ImageDraw.Draw(m).ellipse((n*.17,n*.17,n*.83,n*.83),fill=255)
+    glow(s,x,y,size*1.5,(255,255,240),190); s.paste(c,(int(x*K-n/2),int(y*K-n/2)),m.filter(ImageFilter.GaussianBlur(n*.045)))
+def bright(im): r=ImageEnhance.Color(ImageEnhance.Brightness(im.convert('RGB')).enhance(1.16)).enhance(1.12).convert('RGBA'); r.putalpha(im.getchannel('A')); return r
+def toon(s,name,x,foot,tall,flip=False):
+    """a cut-out with the map's ink line round it, and a soft shadow"""
+    p=os.path.join(TOONS,name+'.png')
+    if not os.path.exists(p): return
+    im=Image.open(p).convert('RGBA'); im=bright(im); im=im.crop(im.getbbox()); im=im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im; im=im.resize((int(im.width*tall*K/im.height),int(tall*K)),LAN)
+    b=6*K; f=Image.new('RGBA',(im.width+b*2,im.height+b*2)); f.paste(im,(b,b)); a=f.getchannel('A'); e=a.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(.9)); X,Y=int(x*K-f.width/2),int(foot*K-f.height+b)
+    m=Image.new('L',(W//4,H//4),0); k=K/4.; r=im.width/float(K)*.44; ImageDraw.Draw(m).ellipse([(x-r)*k,(foot-9)*k,(x+r)*k,(foot+7)*k],fill=120); s.paste(INK,(0,0),m.filter(ImageFilter.GaussianBlur(2)).resize((W,H),CUB))
+    s.paste(INK,(X,Y),e); s.paste(f.convert('RGB'),(X,Y),a)
+def scene(name,corner,sky,far,mist,shade,sundry,toons,seed,line=214):
+    q=random.Random(seed); land=crop(*corner); s=sky(q,land)
+    s=papered(s) if far else s
+    if far:
+        m,_=ridge(q,line-26,((15,120,.5),(7,47,2))); s.paste(ImageChops.multiply(papered(down(((0,far[0]),(line+40,far[1]),(760,far[1])))),Image.new('RGB',(W,H),(255,255,255))),(0,0),m)
+        m,_=ridge(q,line,((9,160,2.4),(4,52,.2))); s.paste(land,(0,0),m)
+        s.paste(mist[0],(0,0),ImageChops.multiply(m,gray(((0,0),(line-14,mist[1]),(line+70,0),(760,0)))))
+    if shade: s=Image.composite(ImageChops.multiply(s,Image.new('RGB',s.size,shade[0])),s,gray(shade[1]))
+    sundry(s,q)
+    for t in toons: toon(s,*t)
+    s.save(os.path.join(OUT,'scene_'+name+'.jpg'),quality=88,optimize=True)
+def day(q,land):
+    s=down(((0,(24,128,226)),(150,(92,190,250)),(240,(206,240,255)),(760,(206,240,255)))); s.paste((255,255,255),(0,0),blotch(q,9,30).point(lambda v:max(0,v-120)//3)); rays(s,74,92,(255,252,214),58); sun(s,74,92,104)
+    for n,x,y,w in(('cloud_wide_a',505,60,170),('cloud_wide_b',40,206,170),('cloud_wide_b',575,196,130),('cloud_wide_a',980,60,150)): cloud(s,n,x,y,w,(255,255,255),.96)
+    return s
+def night(q,land):
+    s=land.copy(); s.paste(papered(down(((0,(30,20,86)),(220,(84,52,150)),(760,(84,52,150))))),(0,0),gray(((0,255),(120,215),(215,0),(760,0)))); return s
+def stars(s,q):
     d=ImageDraw.Draw(s)
-    for r,f in((e,INK),(0,low)):
-        for a,b,u in B: d.ellipse(((a-u-r)*K,(b-u*.8-r)*K,(a+u+r)*K,(b+u*.8+r)*K),fill=f)
-    for a,b,u in B: d.ellipse(((a-u*.86)*K,(b-u*.76)*K,(a+u*.8)*K,(b+u*.42)*K),fill=c)
-def scene(name,sky,light,far,near,hero,side,back,night,seed):
-    q=random.Random(seed); g=Image.new('RGB',(1,H)); [g.putpixel((0,y),mix(sky[0],sky[1],min(1,y/(430.*K))**.9)) for y in range(H)]
-    s=brushed(g.resize((W,H)),strokes((W,H),q,1500,-.5,9,9)).convert('RGBA'); cx,cy=296,150
-    rays=Image.new('L',(W//2,H//2),0); d=ImageDraw.Draw(rays)
-    for i in range(18):
-        t=i*math.pi/9+.08; d.polygon([(cx*K/2,cy*K/2)]+[((cx+1300*math.cos(t+o))*K/2,(cy+1300*math.sin(t+o))*K/2) for o in(-.075,.075)],fill=light[1])
-    s.paste(light[0],(0,0),rays.filter(ImageFilter.GaussianBlur(2)).resize((W,H),Image.BICUBIC)); glow(s,cx,cy,190,140,light[0],light[2],70)
-    if night:
-        d=ImageDraw.Draw(s)
-        for _ in range(46):
-            x,y,r=q.uniform(10,1014),q.uniform(8,300),q.choice((1.2,1.6,2.2,4.6,5.6)); P=[((x+math.sin(j*math.pi/5)*(r if j%2==0 else r*.45))*K,(y-math.cos(j*math.pi/5)*(r if j%2==0 else r*.45))*K) for j in range(10)]
-            if r>4: d.line(P+P[:2],fill=INK,width=int(3*K),joint='curve')
-            d.polygon(P,fill=(255,226,120))
-    c=back['cloud']
-    for x,y,w in((70,96,150),(520,66,120),(960,330,150),(600,300,110),(30,250,110)): cloud(s,q,x,y,w,c[0],c[1])
-    tex=strokes((W,H),q,2400,-.35,16,14)
-    hill(s,q,352,((22,150,.4),(9,61,2)),far[0],far[1],2.4,tex)
-    for n,x,y,z in side: put(s,n,x,y,z,(back['haze'],.2))
-    hill(s,q,424,((16,190,2.2),(6,70,.3)),near[0],near[1],3,tex); d=ImageDraw.Draw(s)
-    for _ in range(130):
-        x,y=q.uniform(0,1024),q.uniform(470,760); [d.line([(x*K+o*K,y*K),(x*K+o*1.8*K,(y-q.uniform(5,9))*K)],fill=mix(near[1],INK,.45),width=int(1.6*K)) for o in(-3,0,3)]
-    glow(s,cx,492,232,60,INK,120,16); put(s,hero[0],cx,450,hero[1])
-    for n,x,y,z in back['trees']: glow(s,x,y+2,z*.24,z*.08,INK,110,4); put(s,n,x,y,z)
-    s.convert('RGB').save(os.path.join(OUT,'scene_'+name+'.jpg'),quality=86,optimize=True)
-G=((168,214,104),(84,160,66)); g2=((132,206,84),(52,138,58))
-scene('main',((52,142,236),(186,234,255)),((255,246,190),44,210),G,g2,('toontown_central',460),(('daisy_gardens',46,372,190),('donalds_dock',556,368,190)),{'cloud':((255,255,255),(196,220,244)),'haze':(190,226,250),'trees':(('grove',34,520,130),('grove',566,522,120),('grove',980,560,140))},0,4)
-scene('experimental',((40,26,104),(176,122,214)),((255,190,240),34,150),((132,104,190),(84,62,150)),((112,86,184),(58,42,122)),('donalds_dreamland',460),(('minnies_melodyland',50,374,190),('the_brrrgh',556,370,190)),{'cloud':((232,214,250),(160,134,208)),'haze':(150,116,206),'trees':(('dream',34,522,120),('candy',566,524,120),('dream',980,560,130))},1,9)
-scene('overhaul',((58,40,78),(250,158,92)),((255,214,130),44,210),((134,104,110),(86,66,84)),((112,96,104),(62,54,72)),('sellbot_hq',410),(('cashbot_hq',50,366,170),('lawbot_hq',556,362,170)),{'cloud':((214,176,176),(140,108,130)),'haze':(196,130,120),'trees':(('rubble',34,520,120),('rubble',566,524,120),('rubble',980,560,130))},0,7)
+    for x,y in((40,40),(108,96),(66,168),(120,28),(476,34),(520,96),(572,52),(468,158),(590,150),(20,110),(548,14),(990,66)):
+        r=q.choice((5,7,9)); glow(s,x,y,r*2.4,(255,226,130),120); P=[((x+math.sin(j*math.pi/5+.2)*(r if j%2==0 else r*.46))*K,(y-math.cos(j*math.pi/5+.2)*(r if j%2==0 else r*.46))*K) for j in range(10)]; d=ImageDraw.Draw(s); d.polygon(P,fill=(255,232,96)); d.line(P+P[:2],fill=(150,96,30),width=3,joint='curve')
+none=lambda s,q:None
+scene('main',(665,374),day,((150,206,150),(120,188,104)),((226,246,226),120),None,none,(('main_a',78,546,204),('main_b',524,546,198)),4)
+scene('experimental',(293,-103),night,None,None,((150,120,220),((0,0),(400,0),(520,190),(760,230))),stars,(('exp_a',78,546,196),('exp_b',528,546,196)),9)

@@ -22,10 +22,12 @@ namespace ToontownLauncher
         const int Tall = 760;
         static readonly RectangleF NewsAt = new RectangleF(598, 74, 408, 460);
         static readonly RectangleF BoardAt = new RectangleF(16, 552, 992, 194);
-        static readonly RectangleF SettingsAt = new RectangleF(188, 92, 648, 562);
+        const int MostServers = 6;
+        static readonly RectangleF SettingsAt = new RectangleF(188, 52, 648, 656);
+        static readonly RectangleF ServersAt = new RectangleF(202, 70, 620, 590);
         static readonly RectangleF NotesAt = new RectangleF(152, 64, 720, 620);
         static readonly RectangleF CreditsAt = new RectangleF(252, 190, 520, 356);
-        static readonly Color Tab = Color.FromArgb(124, 156, 206);
+        static readonly Color Tab = Color.FromArgb(70, 158, 236);
 
         readonly string _baseDir;
         readonly string _configPath;
@@ -47,6 +49,19 @@ namespace ToontownLauncher
         ToonButton _soloTab;
         ToonButton _hostTab;
         ToonButton _joinTab;
+        ToonButton _musicButton;
+        ToonButton _serversButton;
+        Lamp _lamp;
+        Overlay _servers;
+        Lamp[] _serverLamps;
+        ToonButton[] _serverPicks;
+        ToonButton[] _serverDrops;
+        ToonLabel _serverNote;
+        ToonField _serverName;
+        ToonField _serverAddress;
+        ToonField _serverPort;
+        ToonButton[] _afterButtons;
+        string _afterChoice = "return";
         ToonLabel _patchStatus;
         ToonLabel _patchPercent;
         PieBar _bar;
@@ -64,7 +79,6 @@ namespace ToontownLauncher
         ToonLabel _resValue;
         SceneButton _channelMain;
         SceneButton _channelExperimental;
-        SceneButton _channelOverhaul;
         string _windowMode = "windowed";
         string _branchChoice = "main";
         List<Size> _resolutions;
@@ -85,6 +99,14 @@ namespace ToontownLauncher
         System.Windows.Forms.Timer _stripes;
         int _handOffTries;
         int _seenAt;
+        System.Windows.Forms.Timer _asking;
+        DownloadMeter _meter;
+        string _meterLabel;
+        string _askedFor = "";
+        string _typed = "";
+        DateTime _askedAt = DateTime.MinValue;
+        Process _game;
+        bool _musicPlaying;
 
         public MainForm()
         {
@@ -93,6 +115,7 @@ namespace ToontownLauncher
             _config = LauncherConfig.Load(_configPath);
             DisplayFile.ReadInto(_config);
             PlaceLegacyGame();
+            SelfUpdate.Sweep();
             Look.Scale = FitScale();
             _logo = CropLogo(Look.Picture("logo.png"));
             _pie = Look.Picture("pie.png");
@@ -113,7 +136,6 @@ namespace ToontownLauncher
                     Icon = new Icon(iconStream);
             }
             Build();
-            ClearPartials();
             ApplyMode();
             PaintScene();
             ShowVersion();
@@ -121,6 +143,10 @@ namespace ToontownLauncher
             _stripes.Interval = 40;
             _stripes.Tick += delegate { if (_busy) _bar.Nudge(); };
             _stripes.Start();
+            _asking = new System.Windows.Forms.Timer();
+            _asking.Interval = 500;
+            _asking.Tick += delegate { OnHalfSecond(); };
+            _asking.Start();
         }
 
         // Follows the size Windows is set to, but never past the edge of the screen.
@@ -193,6 +219,7 @@ namespace ToontownLauncher
             base.OnSizeChanged(e);
             if (!IsHandleCreated || WindowState != FormWindowState.Normal)
                 return;
+            PlayMusic();
             CutCorners();
             if (_behind != null && _behind.Size != ClientSize)
                 PaintScene();
@@ -202,6 +229,7 @@ namespace ToontownLauncher
         {
             base.OnShown(e);
             _play.Focus();
+            PlayMusic();
             BeginCheckVersion();
         }
 
@@ -249,7 +277,7 @@ namespace ToontownLauncher
 
         Image Scene(string channel)
         {
-            var name = channel == "main" ? "scene_main.jpg" : channel == "experimental" ? "scene_experimental.jpg" : "scene_overhaul.jpg";
+            var name = channel == "main" ? "scene_main.jpg" : "scene_experimental.jpg";
             Image scene;
             if (!_scenes.TryGetValue(name, out scene))
             {
@@ -319,6 +347,9 @@ namespace ToontownLauncher
         {
             var left = ContentAlignment.MiddleLeft;
             var middle = ContentAlignment.MiddleCenter;
+            Button(this, "Screenshots", Look.Blue, 17f, 456, 14, 114, 40, OpenScreenshots);
+            _musicButton = Button(this, _config.Music ? "music" : "no music", Look.Yellow, 17f, 576, 14, 38, 40, FlipMusic);
+            _musicButton.AccessibleName = "Music";
             var settings = Button(this, "Settings", Look.Yellow, 17f, 620, 14, 104, 40, ShowSettings);
             var credits = Button(this, "Credits", Look.Blue, 17f, 730, 14, 94, 40, ShowCredits);
             var github = Button(this, "GitHub", Look.Blue, 17f, 830, 14, 90, 40, delegate { OpenPage("https://github.com/CakeGamingOfficial/Toontown-Reimagined/releases"); });
@@ -336,9 +367,11 @@ namespace ToontownLauncher
             _joinTab = Button(this, "Join", Tab, 20f, 308, 568, 128, 44, delegate { Choose("join"); });
             _modeBody = Words(this, "", Look.Plain(16f), Color.White, left, 1.6f, 36, 618, 660, 44);
             _addressLabel = Words(this, "Address", Look.Plain(17f), Color.White, left, 1.6f, 36, 620, 76, 40);
-            _addressBox = Add(this, new ToonField("Address"), 112, 620, 340, 40);
+            _addressBox = Add(this, new ToonField("Address"), 112, 620, 296, 40);
             _addressBox.Box.Text = _config.Address;
-            _portLabel = Words(this, "Port", Look.Plain(17f), Color.White, left, 1.6f, 466, 620, 44, 40);
+            _serversButton = Button(this, "Servers", Color.FromArgb(246, 158, 40), 18f, 574, 618, 128, 44, ShowServers);
+            _lamp = Add(this, new Lamp(true), 450, 570, 256, 40);
+            _portLabel = Words(this, "Port", Look.Plain(17f), Color.White, left, 1.6f, 422, 620, 44, 40);
             _portBox = Add(this, new ToonField("Port"), 510, 620, 92, 40);
             _portBox.Box.Text = _config.Port.ToString();
             _play = Button(this, "PLAY!", Look.Green, 50f, 716, 568, 272, 96, PlayCurrent);
@@ -346,11 +379,12 @@ namespace ToontownLauncher
             _patchPercent = Words(this, "", Look.Loud(20f), Color.FromArgb(255, 226, 90), ContentAlignment.MiddleRight, 2f, 906, 666, 82, 26);
             _bar = Add(this, new PieBar(_pie), 30, 692, 964, 42);
 
-            _lock = new[] { _soloTab, _hostTab, _joinTab, _play, notes, check, github, settings, credits };
+            _lock = new[] { _soloTab, _hostTab, _joinTab, _play, notes, check, github, settings, credits, _serversButton };
             _settings = BuildSettings();
             _credits = BuildCredits();
             _notesCard = BuildNotes();
-            _overlays = new[] { _settings, _credits, _notesCard };
+            _servers = BuildServers();
+            _overlays = new[] { _settings, _credits, _notesCard, _servers };
         }
 
         Overlay MakeOverlay()
@@ -370,26 +404,33 @@ namespace ToontownLauncher
             Words(card, "Game version", head, Look.Ink, left, 0f, x, y + 50, 300, 26);
             _channelMain = new SceneButton("Main", "Latest full release", Scene("main"));
             _channelExperimental = new SceneButton("Experimental", "Newest pre-release", Scene("experimental"));
-            _channelOverhaul = new SceneButton("Facility Overhaul", "Newest -FO pre-release", Scene(ReleaseClient.Overhaul));
-            Add(card, _channelMain, x, y + 78, 190, 142);
-            Add(card, _channelExperimental, x + 201, y + 78, 190, 142);
-            Add(card, _channelOverhaul, x + 402, y + 78, 190, 142);
+            Add(card, _channelMain, x, y + 74, 290, 128);
+            Add(card, _channelExperimental, x + 302, y + 74, 290, 128);
             _channelMain.Click += delegate { ChooseChannel("main"); };
             _channelExperimental.Click += delegate { ChooseChannel("experimental"); };
-            _channelOverhaul.Click += delegate { ChooseChannel(ReleaseClient.Overhaul); };
-            Words(card, "Window", head, Look.Ink, left, 0f, x, y + 232, 300, 26);
-            _winWindowed = Button(card, "Windowed", Tab, 18f, x, y + 260, 190, 44, delegate { ChooseWindow("windowed"); });
-            _winBorder = Button(card, "Borderless", Tab, 18f, x + 201, y + 260, 190, 44, delegate { ChooseWindow("borderless"); });
-            _winFull = Button(card, "Fullscreen", Tab, 18f, x + 402, y + 260, 190, 44, delegate { ChooseWindow("fullscreen"); });
-            Words(card, "Resolution", head, Look.Ink, left, 0f, x, y + 318, 300, 26);
-            Button(card, "<", Look.Yellow, 18f, x, y + 346, 46, 44, delegate { StepResolution(-1); }).AccessibleName = "Smaller";
-            _resValue = Words(card, "", Look.Loud(20f), Look.Brown, ContentAlignment.MiddleCenter, 0f, x + 50, y + 346, 290, 42);
-            Button(card, ">", Look.Yellow, 18f, x + 345, y + 346, 46, 44, delegate { StepResolution(1); }).AccessibleName = "Larger";
-            Words(card, "Port", head, Look.Ink, left, 0f, x + 402, y + 318, 150, 26);
-            _settingsPort = Add(card, new ToonField("Port"), x + 402, y + 346, 190, 42);
-            _settingsNote = Words(card, "", Look.Plain(16f), Look.Brown, left, 0f, x, y + 402, 592, 44);
-            Button(card, "Cancel", Color.FromArgb(150, 156, 176), 20f, x + 268, y + 474, 156, 52, HideOverlays);
-            Button(card, "Save", Look.Green, 22f, x + 436, y + 474, 156, 52, SaveSettings);
+            Words(card, "Window", head, Look.Ink, left, 0f, x, y + 206, 300, 26);
+            _winWindowed = Button(card, "Windowed", Tab, 18f, x, y + 232, 190, 42, delegate { ChooseWindow("windowed"); });
+            _winBorder = Button(card, "Borderless", Tab, 18f, x + 201, y + 232, 190, 42, delegate { ChooseWindow("borderless"); });
+            _winFull = Button(card, "Fullscreen", Tab, 18f, x + 402, y + 232, 190, 42, delegate { ChooseWindow("fullscreen"); });
+            Words(card, "Resolution", head, Look.Ink, left, 0f, x, y + 280, 300, 26);
+            Button(card, "<", Look.Yellow, 18f, x, y + 306, 46, 42, delegate { StepResolution(-1); }).AccessibleName = "Smaller";
+            _resValue = Words(card, "", Look.Loud(20f), Look.Brown, ContentAlignment.MiddleCenter, 0f, x + 50, y + 306, 290, 40);
+            Button(card, ">", Look.Yellow, 18f, x + 345, y + 306, 46, 42, delegate { StepResolution(1); }).AccessibleName = "Larger";
+            Words(card, "Port", head, Look.Ink, left, 0f, x + 402, y + 280, 150, 26);
+            _settingsPort = Add(card, new ToonField("Port"), x + 402, y + 306, 190, 42);
+            Words(card, "When the game starts, the launcher should", head, Look.Ink, left, 0f, x, y + 354, 592, 26);
+            _afterButtons = new[]
+            {
+                Button(card, "Return After", Tab, 18f, x, y + 380, 190, 42, delegate { ChooseAfter("return"); }),
+                Button(card, "Minimize", Tab, 18f, x + 201, y + 380, 190, 42, delegate { ChooseAfter("minimize"); }),
+                Button(card, "Close", Tab, 18f, x + 402, y + 380, 190, 42, delegate { ChooseAfter("close"); })
+            };
+            Words(card, "Game files", head, Look.Ink, left, 0f, x, y + 428, 300, 26);
+            Button(card, "Repair Game", Color.FromArgb(246, 158, 40), 18f, x, y + 454, 190, 42, RepairGame);
+            Words(card, "Checks every game file, and downloads only the ones that are broken or missing.", Look.Plain(15f), Look.Brown, left, 0f, x + 206, y + 454, 386, 42);
+            _settingsNote = Words(card, "", Look.Plain(15f), Look.Brown, left, 0f, x, y + 502, 592, 26);
+            Button(card, "Cancel", Color.FromArgb(150, 156, 176), 20f, x + 268, y + 572, 156, 52, HideOverlays);
+            Button(card, "Save", Look.Green, 22f, x + 436, y + 572, 156, 52, SaveSettings);
             return card;
         }
 
@@ -415,7 +456,7 @@ namespace ToontownLauncher
 
         void PaintTab(ToonButton button, bool on)
         {
-            button.Fill = on ? Color.FromArgb(255, 176, 32) : Tab;
+            button.Fill = on ? Color.FromArgb(255, 92, 128) : Tab;
             button.On = on;
         }
 
@@ -429,6 +470,8 @@ namespace ToontownLauncher
             _addressBox.Visible = _mode == "join";
             _portLabel.Visible = _mode != "solo";
             _portBox.Visible = _mode != "solo";
+            _serversButton.Visible = _mode == "join";
+            _lamp.Visible = _mode == "join" && Address().Length > 0;
             if (_mode == "solo")
             {
                 _modeBody.Text = "Play on this computer.";
@@ -444,14 +487,14 @@ namespace ToontownLauncher
             }
             else
             {
-                Look.Place(_portLabel, 466, 620, 44, 40);
-                Look.Place(_portBox, 510, 620, 92, 40);
+                Look.Place(_portLabel, 422, 620, 44, 40);
+                Look.Place(_portBox, 464, 620, 92, 40);
             }
         }
 
         static string ChannelName(string channel)
         {
-            return channel == "main" ? "Main" : channel == "experimental" ? "Experimental" : "Facility Overhaul";
+            return channel == "main" ? "Main" : "Experimental";
         }
 
         void ShowVersion()
@@ -478,7 +521,9 @@ namespace ToontownLauncher
         void ShowReady()
         {
             var installed = _config.TagFor(PlayChannel());
-            if (!File.Exists(GameExe()) || !File.Exists(PackPath()))
+            if (HasPartials())
+                SetPatch("A download is waiting. Press Play to carry on where it stopped.", 0);
+            else if (!File.Exists(GameExe()) || !File.Exists(PackPath()))
                 SetPatch("Press Play to download the game.", 0);
             else if (!string.IsNullOrEmpty(_remoteTag) && _remoteTag != installed)
                 SetPatch("Release " + _remoteTag + " is out! Press Play to update.", 0);
@@ -507,7 +552,6 @@ namespace ToontownLauncher
             var channel = ReleaseClient.Channel(_branchChoice);
             _channelMain.On = channel == "main";
             _channelExperimental.On = channel == "experimental";
-            _channelOverhaul.On = channel == ReleaseClient.Overhaul;
         }
 
         void ShowSettings()
@@ -527,6 +571,8 @@ namespace ToontownLauncher
                     break;
                 }
             }
+            _afterChoice = _config.AfterStart;
+            ApplyAfterChoice();
             ApplyWindowChoice();
             ShowResolution();
             _settingsPort.Box.Text = _portBox.Box.Text;
@@ -630,6 +676,7 @@ namespace ToontownLauncher
                         return;
                     Remember(info);
                     ShowVersion();
+                    UpdateLauncher(info.Launcher);
                 };
                 if (InvokeRequired)
                     BeginInvoke(apply);
@@ -673,7 +720,7 @@ namespace ToontownLauncher
 
         void CheckForUpdates()
         {
-            RunUpdate(false);
+            RunUpdate(false, false);
         }
 
         void PlayCurrent()
@@ -681,10 +728,17 @@ namespace ToontownLauncher
             if (!FieldsOk(_mode))
                 return;
             SaveFields();
-            RunUpdate(true);
+            RunUpdate(true, false);
         }
 
-        async void RunUpdate(bool launch)
+        void RepairGame()
+        {
+            HideOverlays();
+            RunUpdate(false, true);
+        }
+
+        // With repair on, every file is read and checked, not only the missing ones.
+        async void RunUpdate(bool launch, bool repair)
         {
             if (_busy)
                 return;
@@ -693,13 +747,13 @@ namespace ToontownLauncher
                 return;
             if (launch)
                 SaveFields();
-            if (_playLocal)
+            if (_playLocal && launch)
             {
                 _playLocal = false;
-                if (launch)
-                    Launch(mode);
+                Launch(mode);
                 return;
             }
+            _playLocal = false;
             EnsureExe();
             _busy = true;
             SetBusy(true);
@@ -713,36 +767,22 @@ namespace ToontownLauncher
                 var info = await ReleaseClient.GetLatestAsync(PlayChannel(), _cancel.Token);
                 Remember(info);
                 ShowVersion();
-                var needed = await PacksToDownload(info);
+                var needed = await PacksToDownload(info, repair);
                 if (needed.Count == 0)
                 {
                     RememberInstalled(info.Tag);
-                    SetPatch("Up to date (" + info.Tag + ").", 100);
+                    ClearPartials(null);
+                    SetPatch(repair ? "Every file is in good shape. Nothing needed a repair." : "Up to date (" + info.Tag + ").", 100);
                     FinishUpdate(launch, mode);
                     return;
                 }
-                for (var i = 0; i < needed.Count; i++)
-                {
-                    var pack = needed[i];
-                    var dest = Path.Combine(ChannelDir(), pack.Name);
-                    var partial = dest + ".partial";
-                    if (File.Exists(partial))
-                        File.Delete(partial);
-                    var label = pack.Name;
-                    if (needed.Count > 1)
-                        label = pack.Name + " (" + (i + 1) + " of " + needed.Count + ")";
-                    var progress = new Progress<int>(delegate (int pct)
-                    {
-                        SetPatch("Downloading " + label + "...", pct);
-                    });
-                    await ReleaseClient.DownloadAsync(pack.Url, partial, pack.Name, progress, _cancel.Token);
-                    if (pack.Sha256.Length > 0 && !await PackFile.MatchesAsync(partial, pack, null, _cancel.Token))
-                        throw new InvalidOperationException("The download of " + pack.Name + " was damaged. Try again.");
-                    PackFile.Replace(partial, dest);
-                }
+                if (GameStart.IsRunning(GameExe()))
+                    throw new InvalidOperationException("Close the game first, then try again.");
+                await DownloadAll(needed);
                 RememberInstalled(info.Tag);
                 ShowVersion();
-                SetPatch("Updated to " + info.Tag + ".", 100);
+                ClearPartials(null);
+                SetPatch(repair ? "Repaired " + (needed.Count == 1 ? "1 file." : needed.Count + " files.") : "Updated to " + info.Tag + ".", 100);
                 FinishUpdate(launch, mode);
             }
             catch (OperationCanceledException)
@@ -753,7 +793,6 @@ namespace ToontownLauncher
             }
             catch (Exception ex)
             {
-                TryDeletePartial();
                 if (NoRelease(ex) && File.Exists(GameExe()) && File.Exists(PackPath()))
                 {
                     SetPatch("Up to date.", 100);
@@ -832,7 +871,14 @@ namespace ToontownLauncher
                     return;
                 GameStart.HandToGame(hwnd);
                 _handOff.Stop();
-                GameStart.ReopenWhenGameExits(GameStart.WindowProcessId(hwnd), Application.ExecutablePath);
+                Music.Stop();
+                if (_config.AfterStart == "minimize")
+                {
+                    StepAside(GameStart.WindowProcessId(hwnd));
+                    return;
+                }
+                if (_config.AfterStart != "close")
+                    GameStart.ReopenWhenGameExits(GameStart.WindowProcessId(hwnd), Application.ExecutablePath);
                 Close();
                 return;
             }
@@ -1015,6 +1061,7 @@ namespace ToontownLauncher
             if (_resolutions != null && _resIndex >= 0 && _resIndex < _resolutions.Count)
                 size = _resolutions[_resIndex];
             _config.WindowMode = _windowMode;
+            _config.AfterStart = _afterChoice;
             _config.Width = size.Width < 640 || size.Height < 480 ? 0 : size.Width;
             _config.Height = size.Width < 640 || size.Height < 480 ? 0 : size.Height;
             var nextChannel = ReleaseClient.Channel(_branchChoice);
@@ -1128,8 +1175,7 @@ namespace ToontownLauncher
             {
                 Path.Combine(root, "Toontown.exe"),
                 Path.Combine(root, "main", "Toontown.exe"),
-                Path.Combine(root, "experimental", "Toontown.exe"),
-                Path.Combine(root, ReleaseClient.Overhaul, "Toontown.exe")
+                Path.Combine(root, "experimental", "Toontown.exe")
             };
             foreach (var source in sources)
             {
@@ -1148,7 +1194,7 @@ namespace ToontownLauncher
             return true;
         }
 
-        async System.Threading.Tasks.Task<System.Collections.Generic.List<ReleasePack>> PacksToDownload(ReleaseInfo info)
+        async System.Threading.Tasks.Task<System.Collections.Generic.List<ReleasePack>> PacksToDownload(ReleaseInfo info, bool all)
         {
             var needed = new System.Collections.Generic.List<ReleasePack>();
             // Progress messages can land after the check ends. This drops those.
@@ -1158,10 +1204,10 @@ namespace ToontownLauncher
             foreach (var pack in info.Packs)
             {
                 var dest = Path.Combine(ChannelDir(), pack.Name);
-                if (sameRelease && File.Exists(dest))
+                if (sameRelease && !all && File.Exists(dest))
                     continue;
                 // A new release often holds a pack that did not change. Keep that one.
-                var label = pack.Name;
+                var label = pack.Name + " (" + (info.Packs.IndexOf(pack) + 1) + " of " + info.Packs.Count + ")";
                 var progress = new Progress<int>(delegate (int pct)
                 {
                     if (!checking)
@@ -1188,23 +1234,371 @@ namespace ToontownLauncher
             return needed;
         }
 
-        void ClearPartials()
+        bool HasPartials()
+        {
+            return Directory.GetFiles(ChannelDir(), "*.partial").Length > 0;
+        }
+
+        // Throws out half-finished files, except the ones this release still needs.
+        void ClearPartials(ICollection<string> keep)
+        {
+            foreach (var partial in Directory.GetFiles(ChannelDir(), "*.partial"))
+                if (keep == null || !keep.Contains(partial))
+                    SelfUpdate.Remove(partial);
+        }
+
+        async System.Threading.Tasks.Task DownloadAll(List<ReleasePack> needed)
         {
             var dir = ChannelDir();
-            if (!Directory.Exists(dir))
-                return;
-            foreach (var partial in Directory.GetFiles(dir, "*.partial"))
+            var keep = new List<string>();
+            _meter = new DownloadMeter();
+            long have = 0;
+            foreach (var pack in needed)
             {
-                if (!partial.EndsWith(".pck.partial", StringComparison.OrdinalIgnoreCase) && !partial.EndsWith(".exe.partial", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                try { File.Delete(partial); }
-                catch (Exception) { }
+                var partial = Downloader.PartialFor(Path.Combine(dir, pack.Name), pack);
+                keep.Add(partial);
+                _meter.Total += Math.Max(0, pack.Size);
+                if (File.Exists(partial))
+                    have += new FileInfo(partial).Length;
+            }
+            ClearPartials(keep);
+            CheckRoom(dir, _meter.Total - have);
+            try
+            {
+                for (var i = 0; i < needed.Count; i++)
+                {
+                    var pack = needed[i];
+                    var dest = Path.Combine(dir, pack.Name);
+                    _meterLabel = needed.Count == 1 ? "Downloading: " : "Downloading file " + (i + 1) + " of " + needed.Count + ": ";
+                    await Downloader.GetAsync(pack, keep[i], _meter, delegate (string words) { _meterLabel = null; SetPatch(words, _meter.Percent); }, _cancel.Token);
+                    _meterLabel = null;
+                    if (pack.Sha256.Length > 0)
+                    {
+                        SetPatch("Checking " + pack.Name + "...", _meter.Percent);
+                        if (!await PackFile.MatchesAsync(keep[i], pack, null, _cancel.Token))
+                        {
+                            SelfUpdate.Remove(keep[i]);
+                            throw new InvalidOperationException("The download of " + pack.Name + " was damaged. Try again.");
+                        }
+                    }
+                    PackFile.Replace(keep[i], dest);
+                    _meter.Finished += Math.Max(0, pack.Size);
+                    _meter.Current = 0;
+                }
+            }
+            finally
+            {
+                _meter = null;
+                _meterLabel = null;
             }
         }
 
-        void TryDeletePartial()
+        static void CheckRoom(string dir, long needed)
         {
-            ClearPartials();
+            long free;
+            try { free = new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace; }
+            catch (Exception) { return; }
+            // A little is left over for the computer itself.
+            var missing = needed + 200000000L - free;
+            if (missing > 0)
+                throw new InvalidOperationException("This drive is too full. Free up " + DownloadMeter.Size(missing) + " more, then try again.");
+        }
+
+        // Runs twice a second: the download line, and the server lamp on the Join tab.
+        void OnHalfSecond()
+        {
+            if (_meter != null && _meterLabel != null)
+                SetPatch(_meterLabel + _meter.Words(), _meter.Percent);
+            if (WindowState == FormWindowState.Minimized)
+                return;
+            if (_servers.Visible)
+            {
+                if ((DateTime.Now - _askedAt).TotalSeconds > 15)
+                    AskAll();
+                return;
+            }
+            if (_mode != "join")
+                return;
+            var now = Address() + " " + Port();
+            _lamp.Visible = Address().Length > 0;
+            // Waits until the typing stops.
+            var still = now == _typed;
+            _typed = now;
+            if (!still || Address().Length == 0 || (now == _askedFor && (DateTime.Now - _askedAt).TotalSeconds < 15))
+                return;
+            if (now != _askedFor)
+                _lamp.Checking();
+            _askedFor = now;
+            _askedAt = DateTime.Now;
+            AskOne(_lamp, Address(), Port(), delegate { return _askedFor == now; });
+        }
+
+        async void AskOne(Lamp lamp, string address, int port, Func<bool> wanted)
+        {
+            var answer = await ServerCheck.AskAsync(address, port);
+            if (!IsDisposed && wanted())
+                lamp.Show(answer);
+        }
+
+        Overlay BuildServers()
+        {
+            var card = MakeOverlay();
+            var r = ServersAt;
+            var x = r.X + 28;
+            _serverLamps = new Lamp[MostServers];
+            _serverPicks = new ToonButton[MostServers];
+            _serverDrops = new ToonButton[MostServers];
+            for (var i = 0; i < MostServers; i++)
+            {
+                var at = i;
+                var y = r.Y + 54 + i * 52;
+                _serverLamps[i] = Add(card, new Lamp(false), x, y, 380, 46);
+                _serverPicks[i] = Button(card, "Pick", Look.Green, 18f, x + 396, y + 2, 112, 42, delegate { PickServer(at); });
+                _serverDrops[i] = Button(card, "x", Look.Red, 17f, x + 518, y + 2, 42, 42, delegate { DropServer(at); });
+            }
+            var left = ContentAlignment.MiddleLeft;
+            var low = r.Y + 384;
+            _serverNote = Words(card, "", Look.Plain(16f), Look.Brown, left, 0f, x, low - 16, 564, 24);
+            var head = Look.Loud(17f);
+            Words(card, "Name", head, Look.Ink, left, 0f, x, low + 14, 180, 24);
+            Words(card, "Address", head, Look.Ink, left, 0f, x + 200, low + 14, 180, 24);
+            Words(card, "Port", head, Look.Ink, left, 0f, x + 466, low + 14, 90, 24);
+            _serverName = Add(card, new ToonField("Server name"), x, low + 40, 190, 42);
+            _serverName.Box.MaxLength = 28;
+            _serverAddress = Add(card, new ToonField("Server address"), x + 200, low + 40, 256, 42);
+            _serverPort = Add(card, new ToonField("Server port"), x + 466, low + 40, 98, 42);
+            Button(card, "Close", Color.FromArgb(150, 156, 176), 20f, r.X + r.Width / 2 - 166, r.Y + 506, 156, 52, HideOverlays);
+            Button(card, "Add", Look.Green, 22f, r.X + r.Width / 2 + 10, r.Y + 506, 156, 52, AddServer);
+            return card;
+        }
+
+        void ShowServers()
+        {
+            var known = false;
+            foreach (var server in _config.Servers)
+                known |= server.Address == Address() && server.Port == Port();
+            _serverName.Box.Text = "";
+            _serverAddress.Box.Text = known ? "" : Address();
+            _serverPort.Box.Text = known || Port() == 0 ? "4343" : Port().ToString();
+            FillServers();
+            ShowOverlay(_servers, ServersAt, "Servers");
+        }
+
+        void FillServers()
+        {
+            for (var i = 0; i < MostServers; i++)
+            {
+                var there = i < _config.Servers.Count;
+                _serverLamps[i].Visible = _serverPicks[i].Visible = _serverDrops[i].Visible = there;
+                if (there)
+                    _serverLamps[i].Text = _config.Servers[i].Name;
+            }
+            _serverNote.Text = _config.Servers.Count == 0 ? "No servers yet. Give one a name and add it here." : "";
+            AskAll();
+        }
+
+        void AskAll()
+        {
+            _askedAt = DateTime.Now;
+            for (var i = 0; i < Math.Min(MostServers, _config.Servers.Count); i++)
+            {
+                var at = i;
+                var server = _config.Servers[i];
+                if (_serverLamps[i].State.Length == 0)
+                    _serverLamps[i].Checking();
+                AskOne(_serverLamps[i], server.Address, server.Port, delegate { return at < _config.Servers.Count && _config.Servers[at] == server; });
+            }
+        }
+
+        void PickServer(int at)
+        {
+            var server = _config.Servers[at];
+            _addressBox.Box.Text = server.Address;
+            _portBox.Box.Text = server.Port.ToString();
+            _askedFor = "";
+            SaveFields();
+            HideOverlays();
+        }
+
+        void DropServer(int at)
+        {
+            _config.Servers.RemoveAt(at);
+            foreach (var lamp in _serverLamps)
+                lamp.Checking();
+            SaveQuietly();
+            FillServers();
+        }
+
+        void AddServer()
+        {
+            var server = new SavedServer();
+            server.Name = _serverName.Box.Text.Trim();
+            server.Address = _serverAddress.Box.Text.Trim();
+            int port;
+            if (!int.TryParse(_serverPort.Box.Text.Trim(), out port) || port < 1 || port > 65535)
+            {
+                _serverNote.Text = "Type a port from 1 to 65535.";
+                return;
+            }
+            server.Port = port;
+            if (server.Name.Length == 0 || server.Address.Length == 0)
+            {
+                _serverNote.Text = server.Name.Length == 0 ? "Give the server a name first." : "Type the server's address first.";
+                return;
+            }
+            var at = _config.Servers.FindIndex(delegate (SavedServer known) { return string.Equals(known.Name, server.Name, StringComparison.OrdinalIgnoreCase); });
+            if (at < 0 && _config.Servers.Count >= MostServers)
+            {
+                _serverNote.Text = "The list is full. Take one off with its red x first.";
+                return;
+            }
+            if (at < 0)
+                _config.Servers.Add(server);
+            else
+            {
+                _config.Servers[at] = server;
+                _serverLamps[at].Checking();
+            }
+            SaveQuietly();
+            _serverName.Box.Text = "";
+            _serverAddress.Box.Text = "";
+            FillServers();
+        }
+
+        void SaveQuietly()
+        {
+            try { _config.Save(_configPath); }
+            catch (Exception) { }
+        }
+
+        // A newer launcher in the release takes this one's place and starts.
+        async void UpdateLauncher(ReleasePack launcher)
+        {
+            if (_busy || launcher == null || launcher.Sha256.Length == 0 || launcher.Size <= 0 || launcher.Sha256 == _config.LauncherSkip)
+                return;
+            var fresh = Application.ExecutablePath + ".new";
+            _busy = true;
+            SetBusy(true);
+            var swapped = false;
+            try
+            {
+                if (!await SelfUpdate.SameAsync(launcher))
+                {
+                    SetPatch("Getting the newest launcher...", 0);
+                    _cancel = new CancellationTokenSource();
+                    SelfUpdate.Remove(fresh);
+                    await Downloader.GetAsync(launcher, fresh, new DownloadMeter(), delegate { }, _cancel.Token);
+                    if (await PackFile.MatchesAsync(fresh, launcher, null, _cancel.Token))
+                    {
+                        if (SelfUpdate.IsNewer(fresh))
+                            swapped = SelfUpdate.Swap(fresh);
+                        else
+                        {
+                            _config.LauncherSkip = launcher.Sha256;
+                            SaveQuietly();
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // The launcher that is open still works, so the player can go on.
+            }
+            if (IsDisposed)
+                return;
+            SelfUpdate.Remove(fresh);
+            _busy = false;
+            SetBusy(false);
+            if (swapped)
+            {
+                try
+                {
+                    Process.Start(Application.ExecutablePath);
+                    Close();
+                    return;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            ShowReady();
+        }
+
+        void PlayMusic()
+        {
+            if (_config.Music && !_musicPlaying && _game == null && WindowState != FormWindowState.Minimized)
+                _musicPlaying = Music.Play(220);
+        }
+
+        void FlipMusic()
+        {
+            _config.Music = !_config.Music;
+            _musicButton.Text = _config.Music ? "music" : "no music";
+            if (!_config.Music)
+            {
+                Music.Stop();
+                _musicPlaying = false;
+            }
+            PlayMusic();
+            SaveQuietly();
+        }
+
+        // F9 in the game puts its pictures in this folder.
+        void OpenScreenshots()
+        {
+            var pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Toontown Reimagined");
+            try
+            {
+                Directory.CreateDirectory(pictures);
+                Process.Start("explorer.exe", "\"" + pictures + "\"");
+            }
+            catch (Exception)
+            {
+                SetPatch("The screenshots folder could not be opened.", 0);
+            }
+        }
+
+        void ApplyAfterChoice()
+        {
+            PaintTab(_afterButtons[0], _afterChoice == "return");
+            PaintTab(_afterButtons[1], _afterChoice == "minimize");
+            PaintTab(_afterButtons[2], _afterChoice == "close");
+        }
+
+        void ChooseAfter(string choice)
+        {
+            _afterChoice = choice;
+            ApplyAfterChoice();
+        }
+
+        // Waits in the taskbar until the game closes.
+        void StepAside(int gameId)
+        {
+            _musicPlaying = false;
+            WindowState = FormWindowState.Minimized;
+            try
+            {
+                var game = Process.GetProcessById(gameId);
+                _game = game;
+                game.EnableRaisingEvents = true;
+                game.Exited += delegate
+                {
+                    if (IsDisposed || !IsHandleCreated)
+                        return;
+                    BeginInvoke((Action)delegate
+                    {
+                        _game = null;
+                        ShowVersion();
+                        PlayMusic();
+                    });
+                };
+                if (game.HasExited)
+                    _game = null;
+            }
+            catch (Exception)
+            {
+                _game = null;
+            }
         }
 
         static string QuoteArg(string text)
@@ -1251,6 +1645,9 @@ namespace ToontownLauncher
                 _handOff.Stop();
             if (_stripes != null)
                 _stripes.Stop();
+            if (_asking != null)
+                _asking.Stop();
+            Music.Stop();
             base.OnFormClosing(e);
         }
 

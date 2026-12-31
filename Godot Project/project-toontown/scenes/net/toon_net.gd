@@ -66,6 +66,7 @@ var _peers: Dictionary = {}
 var _avatars: Dictionary = {}
 var _silence_keep := false
 const _BANK := preload("res://scenes/net/toon_bank.gd")
+const _LIGHT := preload("res://scenes/net/status_light.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 var _next_id := 1
 var _port := _PORT
@@ -875,6 +876,11 @@ func _become_dedicated() -> void:
 		return
 	_status = "Dedicated server listening on UDP port %d.\nDistricts: %s\n%s\nCtrl+C tells connected toons, then stops the server." % [_port, ", ".join(names), _address_block()]
 	print(_status)
+	var light := _LIGHT.new()
+	light.name = "StatusLight"
+	add_child(light)
+	if not light.open(_port, func() -> int: return _peers.size()):
+		print("The launcher can not show how many toons are on, since TCP port %d is taken." % _port)
 	# A line left from before this start is an old order.
 	if FileAccess.file_exists(_ORDER):
 		DirAccess.remove_absolute(_ORDER)

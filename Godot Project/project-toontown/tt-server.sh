@@ -219,7 +219,89 @@ import_assets() {
 	local godot
 	godot="$(find_godot)" || { say "Could not find Godot ${WANTED_VERSION} in ${HOME}."; return 1; }
 	say "Importing new and changed models and textures..."
-	"$godot" --headless --path "$PROJECT" --import >"${HOME}/toontown-import.log" 2>&1
+	local log="${HOME}/toontown-import.log"
+	: >"$log"
+	# Printed a line at a time, or the percent would only move in jumps.
+	local live=()
+	command -v stdbuf >/dev/null 2>&1 && live=(stdbuf -oL)
+	"${live[@]}" "$godot" --headless --path "$PROJECT" --import >"$log" 2>&1 &
+	local job=$!
+	trap 'kill "$job" 2>/dev/null' EXIT
+	watch_import "$job" "$log"
+	wait "$job"
+	local result=$?
+	trap - EXIT
+	return "$result"
+}
+
+# "about 4 minutes", from a number of seconds.
+about() {
+	if [ "$1" -lt 50 ]; then
+		echo "less than a minute"
+	else
+		echo "about $(minutes $((($1 + 30) / 60)))"
+	fi
+}
+
+# How far the import is: the phase, the files done and the files in all. Godot
+# names every file it finishes after "reimport", and says how many at the start.
+import_step() {
+	awk '
+		{ gsub(/\033\[[0-9;]*m/, ""); sub(/\r$/, "") }
+		/ reimport \| Started .*\([0-9]+ steps\)/ {
+			n = $0; sub(/.*\(/, "", n); sub(/ steps.*/, "", n)
+			if (all == 0) all = n + 0
+			phase = "files"
+			next
+		}
+		/ reimport \| (Finalizing|Executing|Preparing)/ { if (/Finalizing/) phase = "end"; next }
+		/^\[ *[0-9]+% \] reimport \| / {
+			p = $0; sub(/^\[ */, "", p); sub(/%.*/, "", p)
+			if (p + 0 > most) most = p + 0
+			done++
+		}
+		END {
+			if (done > all) done = all
+			print (phase == "" ? "look" : phase), done + 0, all + 0, most + 0
+		}
+	' "$1" 2>/dev/null
+}
+
+# Shows the percent and the time left until the import is over. In a window the
+# line is rewritten in place. Anywhere else it prints a line every ten percent.
+watch_import() {
+	local job="$1"
+	local log="$2"
+	local began=$SECONDS
+	local from=0 told=-1 shown="" phase count all most percent left line
+	while kill -0 "$job" 2>/dev/null; do
+		read -r phase count all most <<<"$(import_step "$log")"
+		percent="${most:-0}"
+		line="  Looking for what changed..."
+		if [ "$phase" = "files" ] && [ "${all:-0}" -gt 0 ]; then
+			[ "$from" -gt 0 ] || from=$((SECONDS > 0 ? SECONDS : 1))
+			[ "$percent" -le 99 ] || percent=99
+			line="  ${percent}% done, $((all * percent / 100)) of ${all} files"
+			# The first few files say little about the rest.
+			if [ "$percent" -ge 2 ] && [ $((SECONDS - from)) -ge 5 ]; then
+				left=$(((SECONDS - from) * (100 - percent) / percent))
+				line="${line}, $(about "$left") left"
+			fi
+		elif [ "$phase" = "end" ]; then
+			percent=99
+			line="  99% done, finishing up..."
+		fi
+		if [ -t 1 ]; then
+			printf '\r\033[K%s' "$line"
+		elif [ "$phase" != "look" ] && [ $((percent / 10)) -gt "$told" ]; then
+			told=$((percent / 10))
+			say "$line"
+		fi
+		sleep 1
+	done
+	[ -t 1 ] && printf '\r\033[K'
+	left=$((SECONDS - began))
+	say "  Import finished after $((left / 60))m $((left % 60))s."
 }
 
 go_back() {

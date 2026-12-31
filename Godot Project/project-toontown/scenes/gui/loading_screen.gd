@@ -56,7 +56,7 @@ const _GENERAL: PackedStringArray = [
 	"Open or close your Shticker Book by pressing the \"F8\" key.",
 	"You can look up by pressing the \"Page Up\" key and look down by pressing the \"Page Down\" key.",
 	"Press the \"Control\" key to jump.",
-	"Press the \"F9\" key to take a screenshot, which will be saved in your Toontown folder on your computer.",
+	"Press the \"F9\" key to take a screenshot, which will be saved in your Pictures folder.",
 	"You can change your screen resolution, adjust audio, and control other options on the Options Page in the Shticker Book.",
 	"Try on your friend's clothing at the closet in their house.",
 	"You can go to your house using the \"Go Home\" button on your map.",

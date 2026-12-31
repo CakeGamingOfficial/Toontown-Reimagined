@@ -24,12 +24,17 @@ namespace ToontownLauncher
         public string Release;
         public string MainRelease;
         public string ExperimentalRelease;
-        public string OverhaulRelease;
         public string Branch;
         public string InstalledBranch;
         public string WindowMode;
         public int Width;
         public int Height;
+        public List<SavedServer> Servers = new List<SavedServer>();
+        // What the launcher does once the game is open: return, minimize or close.
+        public string AfterStart = "return";
+        public bool Music = true;
+        // A launcher in a release that turned out not to be newer than this one.
+        public string LauncherSkip = "";
 
         public LauncherConfig()
         {
@@ -38,7 +43,6 @@ namespace ToontownLauncher
             Release = "";
             MainRelease = "";
             ExperimentalRelease = "";
-            OverhaulRelease = "";
             Branch = "main";
             InstalledBranch = "";
             WindowMode = "windowed";
@@ -75,12 +79,10 @@ namespace ToontownLauncher
                     hadExperimental = true;
                     config.ExperimentalRelease = root["experimentalRelease"].ToString();
                 }
-                if (root.ContainsKey("overhaulRelease") && root["overhaulRelease"] != null)
-                    config.OverhaulRelease = root["overhaulRelease"].ToString();
                 if (root.ContainsKey("branch") && root["branch"] != null && ReleaseClient.IsBranchName(root["branch"].ToString()))
-                    config.Branch = root["branch"].ToString().Trim();
+                    config.Branch = ReleaseClient.Channel(root["branch"].ToString().Trim());
                 if (root.ContainsKey("installedBranch") && root["installedBranch"] != null && ReleaseClient.IsBranchName(root["installedBranch"].ToString()))
-                    config.InstalledBranch = root["installedBranch"].ToString().Trim();
+                    config.InstalledBranch = ReleaseClient.Channel(root["installedBranch"].ToString().Trim());
                 if (root.ContainsKey("window") && root["window"] != null)
                 {
                     var mode = root["window"].ToString();
@@ -91,6 +93,30 @@ namespace ToontownLauncher
                     config.Width = Convert.ToInt32(root["width"]);
                 if (root.ContainsKey("height") && root["height"] != null)
                     config.Height = Convert.ToInt32(root["height"]);
+                if (root.ContainsKey("afterStart") && root["afterStart"] != null)
+                {
+                    var after = root["afterStart"].ToString();
+                    if (after == "return" || after == "minimize" || after == "close")
+                        config.AfterStart = after;
+                }
+                if (root.ContainsKey("music") && root["music"] is bool)
+                    config.Music = (bool)root["music"];
+                if (root.ContainsKey("launcherSkip") && root["launcherSkip"] != null)
+                    config.LauncherSkip = root["launcherSkip"].ToString();
+                var servers = root.ContainsKey("servers") ? root["servers"] as IList : null;
+                if (servers != null)
+                    foreach (var item in servers)
+                    {
+                        var row = item as Dictionary<string, object>;
+                        if (row == null || !row.ContainsKey("name") || !row.ContainsKey("address") || row["name"] == null || row["address"] == null)
+                            continue;
+                        var server = new SavedServer();
+                        server.Name = row["name"].ToString();
+                        server.Address = row["address"].ToString();
+                        if (row.ContainsKey("port"))
+                            server.Port = Convert.ToInt32(row["port"]);
+                        config.Servers.Add(server);
+                    }
             }
             catch (Exception)
             {
@@ -126,12 +152,24 @@ namespace ToontownLauncher
             root["release"] = TagFor(Branch);
             root["mainRelease"] = MainRelease ?? "";
             root["experimentalRelease"] = ExperimentalRelease ?? "";
-            root["overhaulRelease"] = OverhaulRelease ?? "";
             root["branch"] = Branch ?? "main";
             root["installedBranch"] = InstalledBranch ?? "";
             root["window"] = WindowMode ?? "windowed";
             root["width"] = Width;
             root["height"] = Height;
+            root["afterStart"] = AfterStart ?? "return";
+            root["music"] = Music;
+            root["launcherSkip"] = LauncherSkip ?? "";
+            var servers = new List<object>();
+            foreach (var server in Servers)
+            {
+                var row = new Dictionary<string, object>();
+                row["name"] = server.Name;
+                row["address"] = server.Address;
+                row["port"] = server.Port;
+                servers.Add(row);
+            }
+            root["servers"] = servers;
             var serializer = new JavaScriptSerializer();
             File.WriteAllText(path, serializer.Serialize(root));
         }
@@ -140,8 +178,6 @@ namespace ToontownLauncher
         {
             if (ReleaseClient.IsExperimental(channel))
                 return ExperimentalRelease ?? "";
-            if (ReleaseClient.IsOverhaul(channel))
-                return OverhaulRelease ?? "";
             return MainRelease ?? "";
         }
 
@@ -151,8 +187,6 @@ namespace ToontownLauncher
                 tag = "";
             if (ReleaseClient.IsExperimental(channel))
                 ExperimentalRelease = tag;
-            else if (ReleaseClient.IsOverhaul(channel))
-                OverhaulRelease = tag;
             else
                 MainRelease = tag;
             Release = tag;
@@ -306,6 +340,8 @@ namespace ToontownLauncher
         // Toontown.exe, when the release holds one. A new version of Godot makes
         // packs that an older Toontown.exe can not open.
         public ReleasePack Game;
+        // This launcher, when the release holds one.
+        public ReleasePack Launcher;
 
         public ReleaseInfo()
         {
@@ -317,9 +353,7 @@ namespace ToontownLauncher
     {
         const string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=100";
 
-        // Temporary: facility-overhaul only takes pre-releases with -FO in the tag or
-        // the name, and the other channels leave those out.
-        public const string Overhaul = "facility-overhaul";
+        // Old test pre-releases with -FO in the tag or the name are left out.
         static readonly Regex OverhaulMark = new Regex("-FO(?![A-Za-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public static bool IsBranchName(string name)
@@ -327,7 +361,7 @@ namespace ToontownLauncher
             if (string.IsNullOrEmpty(name))
                 return false;
             var text = name.Trim();
-            return string.Equals(text, "main", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "experimental", StringComparison.OrdinalIgnoreCase) || IsOverhaul(text);
+            return string.Equals(text, "main", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "experimental", StringComparison.OrdinalIgnoreCase) || IsRetired(text);
         }
 
         public static bool IsExperimental(string branch)
@@ -335,23 +369,22 @@ namespace ToontownLauncher
             return string.Equals(branch, "experimental", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool IsOverhaul(string branch)
+        // The old Facility Overhaul choice. Whoever had it picked gets Experimental.
+        static bool IsRetired(string branch)
         {
-            return string.Equals(branch, Overhaul, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(branch, "facility-overhaul", StringComparison.OrdinalIgnoreCase);
         }
 
-        // One of the three channels. Anything else is main.
+        // One of the two channels. Anything else is main.
         public static string Channel(string branch)
         {
-            if (IsExperimental(branch))
+            if (IsExperimental(branch) || IsRetired(branch))
                 return "experimental";
-            return IsOverhaul(branch) ? Overhaul : "main";
+            return "main";
         }
 
         static string NoneYet(string branch)
         {
-            if (IsOverhaul(branch))
-                return "Facility Overhaul has no pre-release yet.";
             return IsExperimental(branch) ? "Experimental has no pre-release yet." : "Main has no full release yet.";
         }
 
@@ -391,8 +424,7 @@ namespace ToontownLauncher
             var serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = int.MaxValue;
             var list = serializer.DeserializeObject(json) as IList;
-            var overhaul = IsOverhaul(branch);
-            var early = overhaul || IsExperimental(branch);
+            var early = IsExperimental(branch);
             if (list == null || list.Count == 0)
                 throw new InvalidOperationException(NoneYet(branch));
             Dictionary<string, object> newest = null;
@@ -404,7 +436,7 @@ namespace ToontownLauncher
                     continue;
                 if (IsTrue(row, "prerelease") != early)
                     continue;
-                if (HasOverhaulMark(row) != overhaul)
+                if (HasOverhaulMark(row))
                     continue;
                 var published = PublishedAt(row);
                 if (newest == null || published > newestAt)
@@ -461,7 +493,8 @@ namespace ToontownLauncher
                     if (asset == null || !asset.ContainsKey("name") || asset["name"] == null)
                         continue;
                     var isGame = string.Equals(asset["name"].ToString().Trim(), "Toontown.exe", StringComparison.OrdinalIgnoreCase);
-                    var name = isGame ? "Toontown.exe" : PackName(asset["name"].ToString());
+                    var isLauncher = string.Equals(asset["name"].ToString().Trim(), "ToontownLauncher.exe", StringComparison.OrdinalIgnoreCase);
+                    var name = isGame ? "Toontown.exe" : isLauncher ? "ToontownLauncher.exe" : PackName(asset["name"].ToString());
                     if (name.Length == 0 || seen.ContainsKey(name))
                         continue;
                     if (!asset.ContainsKey("browser_download_url") || asset["browser_download_url"] == null)
@@ -476,6 +509,8 @@ namespace ToontownLauncher
                     pack.Sha256 = Sha256Of(asset);
                     if (isGame)
                         info.Game = pack;
+                    else if (isLauncher)
+                        info.Launcher = pack;
                     else
                         info.Packs.Add(pack);
                     seen[name] = true;
@@ -536,48 +571,6 @@ namespace ToontownLauncher
             if (aMain != bMain)
                 return aMain ? -1 : 1;
             return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
-        }
-
-        public static async Task DownloadAsync(string url, string dest, string packName, IProgress<int> progress, CancellationToken cancel)
-        {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            using (var http = new HttpClient())
-            {
-                http.Timeout = TimeSpan.FromHours(2);
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation("User-Agent", "ToontownLauncher");
-                request.Headers.TryAddWithoutValidation("Accept", "application/octet-stream");
-                using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel))
-                {
-                    if (!response.IsSuccessStatusCode)
-                        throw new InvalidOperationException("GitHub returned an error (" + (int)response.StatusCode + ") for " + packName + ".");
-                    var total = response.Content.Headers.ContentLength.GetValueOrDefault(-1);
-                    using (var input = await response.Content.ReadAsStreamAsync())
-                    using (var output = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
-                    {
-                        var buffer = new byte[1024 * 64];
-                        long got = 0;
-                        var last = -1;
-                        while (true)
-                        {
-                            var read = await input.ReadAsync(buffer, 0, buffer.Length, cancel);
-                            if (read <= 0)
-                                break;
-                            await output.WriteAsync(buffer, 0, read, cancel);
-                            got += read;
-                            if (progress != null && total > 0)
-                            {
-                                var pct = (int)(got * 100L / total);
-                                if (pct != last)
-                                {
-                                    last = pct;
-                                    progress.Report(pct);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -731,6 +724,23 @@ namespace ToontownLauncher
                     Opened = DateTime.MinValue;
                 return false;
             }
+        }
+
+        // True when this very copy of the game is open. Its files can not be replaced then.
+        public static bool IsRunning(string exe)
+        {
+            foreach (var process in Process.GetProcessesByName("Toontown"))
+            {
+                try
+                {
+                    if (string.Equals(process.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            return false;
         }
 
         public static IntPtr FindGameWindow()

@@ -317,17 +317,100 @@ namespace ToontownLauncher
                     g.DrawBezier(gold, cx - half + 5, cy + 15, cx - half / 2, cy + 8, cx + half / 2, cy + 8, cx + half - 5, cy + 15);
                 }
             }
-            Words(g, text, font, Color.FromArgb(255, 242, 160), new RectangleF(cx - half, cy - 22, width, 38), ContentAlignment.MiddleCenter, 2.6f);
+            Bouncy(g, text, font, Color.FromArgb(255, 242, 160), new RectangleF(cx - half, cy - 22, width, 38), 2.6f);
+            Star(g, cx - half - 4, cy + 4, 11f, -16f);
+            Star(g, cx + half + 4, cy + 4, 11f, 16f);
         }
 
-        // The blue board the buttons sit on.
+        // The wooden sign the buttons sit on, with a gold star in each corner.
         public static void Board(Graphics g, RectangleF r)
         {
-            Shadow(g, r, 24f);
-            Shape(g, r, 24f, Color.FromArgb(64, 132, 232), Color.FromArgb(28, 66, 168), 4f);
-            using (var path = Round(new RectangleF(r.X + 7, r.Y + 7, r.Width - 14, r.Height - 14), 18f))
-            using (var gold = new Pen(Yellow, 2.5f))
+            Shadow(g, r, 26f);
+            Shape(g, r, 26f, Color.FromArgb(214, 132, 62), Color.FromArgb(150, 78, 34), 4f);
+            using (var path = Round(r, 26f))
+            {
+                var saved = g.Save();
+                g.SetClip(path, CombineMode.Intersect);
+                var random = new Random(5);
+                var plank = r.Height / 4f;
+                for (var row = 0; row < 4; row++)
+                {
+                    var top = r.Y + row * plank;
+                    using (var tint = new SolidBrush(Color.FromArgb(row % 2 == 0 ? 26 : 0, 255, 214, 140)))
+                        g.FillRectangle(tint, r.X, top, r.Width, plank);
+                    using (var pen = new Pen(Color.FromArgb(58, 84, 36, 14), 1.8f))
+                        for (var n = 0; n < 16; n++)
+                        {
+                            var x = r.X + (float)random.NextDouble() * r.Width - 40;
+                            var y = top + 6 + (float)random.NextDouble() * (plank - 12);
+                            var wide = 60 + (float)random.NextDouble() * 170;
+                            g.DrawBezier(pen, x, y, x + wide * 0.3f, y - 3, x + wide * 0.7f, y + 3, x + wide, y);
+                        }
+                    if (row == 0)
+                        continue;
+                    using (var pen = new Pen(Color.FromArgb(150, 70, 30, 14), 2.6f))
+                        g.DrawBezier(pen, r.X, top, r.X + r.Width * 0.3f, top - 2, r.X + r.Width * 0.7f, top + 2, r.Right, top);
+                    using (var pen = new Pen(Color.FromArgb(70, 255, 220, 160), 1.6f))
+                        g.DrawBezier(pen, r.X, top + 2.4f, r.X + r.Width * 0.3f, top + 0.4f, r.X + r.Width * 0.7f, top + 4.4f, r.Right, top + 2.4f);
+                }
+                g.Restore(saved);
+                using (var pen = new Pen(Ink, 4f))
+                    g.DrawPath(pen, path);
+            }
+            using (var path = Round(new RectangleF(r.X + 7, r.Y + 7, r.Width - 14, r.Height - 14), 20f))
+            using (var gold = new Pen(Yellow, 3f))
                 g.DrawPath(gold, path);
+            Star(g, r.X + 12, r.Y + 12, 13f, -14f);
+            Star(g, r.Right - 12, r.Y + 12, 13f, 14f);
+            Star(g, r.X + 12, r.Bottom - 12, 13f, 12f);
+            Star(g, r.Right - 12, r.Bottom - 12, 13f, -12f);
+        }
+
+        // A fat gold star, turned a little.
+        public static void Star(Graphics g, float x, float y, float size, float turn)
+        {
+            var points = new PointF[10];
+            for (var i = 0; i < 10; i++)
+            {
+                var reach = i % 2 == 0 ? size : size * 0.56f;
+                var angle = (turn + i * 36f - 90f) * Math.PI / 180.0;
+                points[i] = new PointF(x + (float)Math.Cos(angle) * reach, y + (float)Math.Sin(angle) * reach);
+            }
+            using (var pen = new Pen(Ink, 5.5f))
+            using (var fill = new LinearGradientBrush(new RectangleF(x - size, y - size - 1, size * 2, size * 2 + 2), Color.FromArgb(255, 240, 120), Color.FromArgb(255, 184, 28), 90f))
+            using (var round = new Pen(fill, 1.5f))
+            {
+                pen.LineJoin = round.LineJoin = LineJoin.Round;
+                g.DrawPolygon(pen, points);
+                g.FillPolygon(fill, points);
+                g.DrawPolygon(round, points);
+            }
+            using (var shine = new SolidBrush(Color.FromArgb(200, 255, 255, 240)))
+                g.FillEllipse(shine, x - size * 0.34f, y - size * 0.42f, size * 0.36f, size * 0.26f);
+        }
+
+        // Big words whose letters hop up and down, like the ones on a Toontown sign.
+        public static void Bouncy(Graphics g, string text, Font font, Color color, RectangleF r, float line)
+        {
+            var x = r.X + (r.Width - Width(text, font)) / 2f;
+            var tall = font.Size * 1.2f;
+            var y = r.Y + (r.Height - tall) / 2f;
+            var count = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var letter = text.Substring(i, 1);
+                var wide = Width(letter, font);
+                if (letter != " ")
+                {
+                    var up = count++ % 2 == 0;
+                    var saved = g.Save();
+                    g.TranslateTransform(x + wide / 2f, y + tall / 2f + font.Size * (up ? -0.045f : 0.045f));
+                    g.RotateTransform(up ? -5f : 5f);
+                    Row(g, letter, font, color, -wide / 2f, -tall / 2f, line);
+                    g.Restore(saved);
+                }
+                x += wide;
+            }
         }
 
         public static void Card(Graphics g, RectangleF r)
@@ -448,7 +531,7 @@ namespace ToontownLauncher
         }
     }
 
-    // A chunky button with an ink edge. It sinks when it is pressed.
+    // A shiny jellybean of a button with an ink edge. It sinks when it is pressed.
     class ToonButton : Painted
     {
         readonly Font _font;
@@ -496,7 +579,7 @@ namespace ToontownLauncher
             else if (Hot)
                 fill = Look.Mix(fill, Color.White, 0.18f);
             var lip = H > 60 ? 8f : 5f;
-            var radius = Math.Min(H * 0.34f, 22f);
+            var radius = Math.Min(H * 0.5f, 40f);
             var line = H > 60 ? 4f : 3f;
             var sink = Down ? lip - 1.5f : 0f;
             var all = new RectangleF(line / 2 + 1, line / 2 + 1 + sink, W - line - 2, H - line - 2 - sink);
@@ -504,9 +587,13 @@ namespace ToontownLauncher
             var dark = Look.Mix(fill, Look.Ink, 0.42f);
             Look.Shape(g, all, radius, dark, dark, line);
             Look.Shape(g, face, radius, Look.Mix(fill, Color.White, 0.22f), fill, 0f);
-            using (var shine = Look.Round(new RectangleF(face.X + radius * 0.5f, face.Y + 4, face.Width - radius, Math.Max(4f, face.Height * 0.24f)), 30f))
-            using (var brush = new SolidBrush(Color.FromArgb(Enabled ? 105 : 50, 255, 255, 255)))
-                g.FillPath(brush, shine);
+            var bead = Math.Max(4f, face.Height * 0.2f);
+            using (var brush = new SolidBrush(Color.FromArgb(Enabled ? 150 : 60, 255, 255, 255)))
+            {
+                using (var shine = Look.Round(new RectangleF(face.X + radius * 0.62f, face.Y + 4, Math.Max(bead, face.Width - radius * 1.24f - bead * 1.6f), bead), bead / 2f))
+                    g.FillPath(brush, shine);
+                g.FillEllipse(brush, face.Right - radius * 0.62f - bead, face.Y + 4, bead, bead);
+            }
             using (var path = Look.Round(all, radius))
             using (var pen = new Pen(Look.Ink, line))
                 g.DrawPath(pen, path);
@@ -528,9 +615,43 @@ namespace ToontownLauncher
                     font.Dispose();
                 font = new Font(_font.FontFamily, size, _font.Style, GraphicsUnit.Pixel);
             }
-            Look.Words(g, Text, font, Enabled ? Color.White : Color.FromArgb(226, 226, 232), new RectangleF(face.X, face.Y + 1, face.Width, face.Height), ContentAlignment.MiddleCenter, size > 30f ? 4f : 2.2f);
+            if (size > 30f)
+            {
+                Look.Bouncy(g, Text, font, Enabled ? Color.White : Color.FromArgb(226, 226, 232), new RectangleF(face.X, face.Y + 1, face.Width, face.Height), 4f);
+                if (Look.Width(Text, font) < face.Width - 90f)
+                {
+                    Look.Star(g, face.X + 32, face.Y + face.Height / 2f + 2, 14f, -14f);
+                    Look.Star(g, face.Right - 32, face.Y + face.Height / 2f + 2, 14f, 14f);
+                }
+            }
+            else
+                Look.Words(g, Text, font, Enabled ? Color.White : Color.FromArgb(226, 226, 232), new RectangleF(face.X, face.Y + 1, face.Width, face.Height), ContentAlignment.MiddleCenter, 2.2f);
             if (font != _font)
                 font.Dispose();
+        }
+
+        // Two joined notes, with a line through them when the music is off.
+        static void Note(Graphics g, float x, float y, bool on)
+        {
+            foreach (var thick in new[] { true, false })
+                using (var pen = new Pen(thick ? Look.Ink : Color.White, thick ? 5.6f : 2.4f))
+                using (var fill = new SolidBrush(pen.Color))
+                {
+                    var more = thick ? 1.6f : 0f;
+                    pen.StartCap = pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    g.DrawLines(pen, new[] { new PointF(x - 3.5f, y + 5), new PointF(x - 3.5f, y - 6), new PointF(x + 6f, y - 8), new PointF(x + 6f, y + 3) });
+                    g.FillEllipse(fill, x - 9f - more, y + 2f - more, 7f + more * 2, 5.4f + more * 2);
+                    g.FillEllipse(fill, x + 0.5f - more, y - more, 7f + more * 2, 5.4f + more * 2);
+                }
+            if (on)
+                return;
+            foreach (var thick in new[] { true, false })
+                using (var pen = new Pen(thick ? Look.Ink : Look.Red, thick ? 6.5f : 3.4f))
+                {
+                    pen.StartCap = pen.EndCap = LineCap.Round;
+                    g.DrawLine(pen, x - 9, y + 9, x + 9, y - 9);
+                }
         }
 
         bool Mark(Graphics g, RectangleF face)
@@ -543,6 +664,11 @@ namespace ToontownLauncher
                 a = new[] { new PointF(x + 3.5f, y - 6), new PointF(x - 3.5f, y), new PointF(x + 3.5f, y + 6) };
             else if (Text == ">")
                 a = new[] { new PointF(x - 3.5f, y - 6), new PointF(x + 3.5f, y), new PointF(x - 3.5f, y + 6) };
+            else if (Text == "music" || Text == "no music")
+            {
+                Note(g, x, y, Text == "music");
+                return true;
+            }
             else if (Text == "-")
                 a = new[] { new PointF(x - 6, y), new PointF(x + 6, y) };
             else if (Text == "x")
@@ -654,7 +780,7 @@ namespace ToontownLauncher
                 var saved = g.Save();
                 g.SetClip(path, CombineMode.Intersect);
                 if (_scene != null)
-                    g.DrawImage(_scene, picture, new RectangleF(_scene.Width * 0.02f, _scene.Height * 0.3f, _scene.Width * 0.54f, _scene.Width * 0.54f * picture.Height / picture.Width), GraphicsUnit.Pixel);
+                    g.DrawImage(_scene, picture, new RectangleF(_scene.Width * 0.02f, _scene.Height * 0.27f, _scene.Width * 0.58f, _scene.Width * 0.58f * picture.Height / picture.Width), GraphicsUnit.Pixel);
                 using (var brush = new SolidBrush(On ? Look.Yellow : Color.FromArgb(255, 252, 240)))
                     g.FillRectangle(brush, r.X, picture.Bottom, r.Width, 44);
                 if (!On)
@@ -743,7 +869,7 @@ namespace ToontownLauncher
         protected override void Draw(Graphics g)
         {
             var track = new RectangleF(12, H / 2 - 11, W - 24, 22);
-            Look.Shape(g, track, 11f, Color.FromArgb(18, 34, 104), Color.FromArgb(34, 60, 146), 3f);
+            Look.Shape(g, track, 11f, Color.FromArgb(86, 40, 18), Color.FromArgb(120, 62, 28), 3f);
             var size = H - 2;
             var x = track.X + 8 + (track.Width - 16) * _value / 100f;
             if (_value > 0)

@@ -29,6 +29,7 @@ RaceBus="*res://scenes/racing/race_matches.gd"
 ToonSocialBus="*res://scenes/net/toon_social.gd"
 DevConsole="*res://scenes/debug/dev_console.gd"
 DiscordPresence="*res://scenes/discord/discord_presence.gd"
+ScreenshotKey="*res://scenes/gui/screenshot_key.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [debug]

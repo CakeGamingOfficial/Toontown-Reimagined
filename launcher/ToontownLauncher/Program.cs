@@ -1,6 +1,12 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
+
+// Every build gets a higher number by itself. That is how a launcher knows that the
+// one in a release is newer.
+[assembly: AssemblyVersion("2.0.*")]
+[assembly: AssemblyTitle("Toontown Reimagined Launcher")]
 
 namespace ToontownLauncher
 {
