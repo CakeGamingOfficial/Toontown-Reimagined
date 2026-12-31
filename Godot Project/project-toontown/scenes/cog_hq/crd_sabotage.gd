@@ -409,7 +409,7 @@ func _make_labels() -> void:
 	add_child(layer)
 	_notes = _card(layer)
 	_prompt = _card(layer)
-	_prompt.text = "Press E to pull the lever"
+	_prompt.text = Keybinds.words("Press E to pull the lever")
 	_show_prompt(false)
 	_row = Control.new()
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE

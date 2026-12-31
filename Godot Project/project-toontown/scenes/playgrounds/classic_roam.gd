@@ -3,6 +3,10 @@ extends Node3D
 ## One classic character walking the original playground route.
 ## The route is a row from classic_routes.json. Panda Z-up points are
 ## already stored as Godot (x, height, -y).
+##
+## Everyone in the same playground sees the same thing. One player's game leads: it picks
+## the walks and who to talk to, and tells the rest. A walk is a route and the moment it
+## began on the server's clock, so every game works out the same spot by itself.
 
 const _ACTOR := preload("res://scenes/chars/classic_actor.gd")
 const _ROUTES := "res://assets/chars/classic_routes.json"
@@ -12,6 +16,10 @@ const _CHATTER := "res://assets/chars/classic_chatter.json"
 const _NEAR := 8.0
 const _CHATTY := 120.0
 const _INTEREST := 50.0
+## The one who leads says where they are this often. Quiet for this long, and someone else takes over.
+const _RETELL := 3.0
+const _LOST := 8000
+const _LISTEN := 5000
 
 ## How far across each character is, for the solid post a toon bumps into.
 const _GIRTH := {"chip": 0.6, "dale": 0.6, "pluto": 0.8}
@@ -29,7 +37,6 @@ var _actor: Node3D
 var _rng := RandomNumberGenerator.new()
 var _node := "a"
 var _points: Array[Vector3] = []
-var _step := 0
 var _moving := false
 var _wait := 2.0
 var _anim := 0.0
@@ -59,6 +66,19 @@ var _chat_for := 0.0
 var _interest := 0.0
 var _leave := 0.0
 var _last_cat := ""
+## Where this walk began, when, and how far the ones before it went.
+var _from := "a"
+var _began := 0.0
+var _total := 0.0
+var _long := 0.0
+## Who they are talking to.
+var _guest := 0
+## Another game leads until this moment, in ticks. A new arrival listens first.
+var _led_until := 0
+var _retell := 0.0
+var _told := false
+var _look := 0.0
+var _others: Dictionary = {}
 var _last_msg := -1
 
 
@@ -103,6 +123,10 @@ func _ready() -> void:
 	global_position = _plant(_spot("a") + Vector3(_orbit, 0.0, 0.0))
 	_wait = _rng.randf_range(1.0, 5.0)
 	_make_solid()
+	add_to_group("classic_roam")
+	if ToonNet.networked() and _follows == "":
+		_led_until = Time.get_ticks_msec() + _LISTEN
+		_tell({"do": "ask"})
 
 
 ## A post around the character, so a toon walks around instead of through. It
@@ -145,6 +169,18 @@ func _process(delta: float) -> void:
 	if _actor == null or not _actor.has_method("pose"):
 		return
 	_anim += delta
+	_retell -= delta
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.5
+		_find_others()
+	if _follows == "" and _retell <= 0.0:
+		if _leading():
+			_tell_state()
+		elif not _told:
+			# The others may not have heard yet that this Toon is here.
+			_retell = 0.7
+			_tell({"do": "ask"})
 	if _held:
 		_actor.call("pose", _idle, _anim, 1.0, true)
 		_face_toon()
@@ -166,7 +202,9 @@ func _process(delta: float) -> void:
 		return
 	if not _moving:
 		_actor.call("pose", _idle, _anim, 1.0, true)
-		if _wants_chat() and _player_near():
+		if not _leading():
+			pass
+		elif _wants_chat() and _guest_near() > 0:
 			_begin_chat()
 		else:
 			_wait -= delta
@@ -175,25 +213,40 @@ func _process(delta: float) -> void:
 		_hop()
 		return
 	_actor.call("pose", _walk, _anim, 1.0, true)
-	if _step >= _points.size():
-		_arrive()
-		return
-	var target := _points[_step]
-	var flat := target - global_position
-	flat.y = 0.0
-	var distance := flat.length()
-	if distance < 0.2:
-		global_position = _plant(target)
-		_step += 1
-		if _step >= _points.size():
+	var gone := maxf(ToonNet.now() - _began, 0.0) * _speed
+	if gone >= _long:
+		global_position = _plant(_points[-1])
+		if _leading() or gone > _long + _speed * 2.0:
 			_arrive()
+		else:
+			_actor.call("pose", _idle, _anim, 1.0, true)
 		return
-	var step_len := minf(_speed * delta, distance)
-	var dir := flat / distance
-	var next := global_position + dir * step_len
-	global_position = _plant(next)
-	look_at(global_position + dir, Vector3.UP)
+	_place_along(gone)
 	_hop()
+
+
+## Puts them this many feet into the walk, facing the way they are going.
+func _place_along(gone: float) -> void:
+	var left := gone
+	for index in range(1, _points.size()):
+		var leg := _points[index] - _points[index - 1]
+		leg.y = 0.0
+		var size := leg.length()
+		if size < 0.01:
+			continue
+		if left <= size:
+			var spot := _points[index - 1].lerp(_points[index], left / size)
+			# The ground carries on from where they are, so a bridge is not mistaken for a roof.
+			if Vector2(spot.x - global_position.x, spot.z - global_position.z).length() < 3.0:
+				spot.y = global_position.y
+			global_position = _plant(spot)
+			look_at(global_position + leg / size, Vector3.UP)
+			return
+		left -= size
+
+
+func walked() -> float:
+	return _total + (clampf((ToonNet.now() - _began) * _speed, 0.0, _long) if _moving else 0.0)
 
 
 ## CharFollowChipState.orbitChip. He circles closer in on a bridge, to stay off its rails.
@@ -206,12 +259,11 @@ func _run_rings(delta: float) -> void:
 		return
 	var here := lead.global_position
 	if _lead_was == Vector3.INF:
-		_lead_was = here
 		var away := global_position - here
-		_turn = atan2(-away.z, away.x)
 		_orbit = Vector2(away.x, away.z).length()
-	_turn += Vector2(here.x - _lead_was.x, here.z - _lead_was.z).length() / _RING * TAU
 	_lead_was = here
+	# How far Chip has ever walked says where on the ring Dale is, so it is the same for everyone.
+	_turn = fposmod(float(lead.call("walked")) / _RING, 1.0) * TAU
 	var room := float(route.get("orbit", 3.0))
 	var narrow: Array = route.get("narrow", [])
 	for spot: Array in narrow:
@@ -277,6 +329,13 @@ func _wants_chat() -> bool:
 
 
 func _begin_chat() -> void:
+	_guest = _guest_near()
+	_total = walked()
+	_open_chat()
+	_tell_state()
+
+
+func _open_chat() -> void:
 	_talking = true
 	_moving = false
 	_leaving = false
@@ -299,12 +358,20 @@ func _end_chat(then_walk: bool) -> void:
 	if then_walk:
 		_begin_walk()
 		return
+	_hush()
+	_wait = _rng.randf_range(3.0, 15.0)
+	_tell_state()
+
+
+func _hush() -> void:
 	set_meta("chat_line", "")
 	set_meta("chat_until", 0)
-	_wait = _rng.randf_range(3.0, 15.0)
 
 
 func _blather(delta: float) -> void:
+	if not _leading():
+		_face_toon()
+		return
 	if _leaving:
 		_leave -= delta
 		if _leave <= 0.0:
@@ -312,9 +379,15 @@ func _blather(delta: float) -> void:
 		return
 	_chat_for += delta
 	_interest += delta
-	if not _player_near():
-		_end_chat(false)
-		return
+	if not _near(_body_of(_guest)):
+		# Someone else may still be here to talk to.
+		_guest = _guest_near()
+		if _guest <= 0:
+			_end_chat(false)
+			return
+		_greeted = false
+		_next_line = minf(_next_line, 1.0)
+		_tell_state()
 	if _interest >= _INTEREST:
 		_say_category("bye", false)
 		_leaving = true
@@ -354,6 +427,8 @@ func _pick(category: String) -> int:
 
 
 func _speak(category: String, index: int, face: bool, relay: bool) -> void:
+	if relay and _leading():
+		_tell({"do": "line", "said": category, "index": index, "face": face, "guest": _guest})
 	var rows: Array = _pack.get(category, [])
 	if index < 0 or index >= rows.size():
 		return
@@ -369,6 +444,7 @@ func _speak(category: String, index: int, face: bool, relay: bool) -> void:
 		return
 	var pal := _pal()
 	if pal != null and pal.has_method("echo_line"):
+		pal.set("_guest", _guest)
 		pal.call("echo_line", category, index)
 
 
@@ -389,6 +465,7 @@ func release_chat() -> void:
 func _hold_pal() -> void:
 	var pal := _pal()
 	if pal != null and pal.has_method("hold_chat"):
+		pal.set("_guest", _guest)
 		pal.call("hold_chat")
 
 
@@ -425,12 +502,16 @@ func _watch_chat() -> void:
 
 
 func _on_player_spoke(_text: String) -> void:
-	if _player_near():
+	toon_spoke(ToonRoster.avatar_id())
+
+
+## Someone near them talked, so they stay interested.
+func toon_spoke(av: int) -> void:
+	if _talking and _near(_body_of(av)):
 		_interest = 0.0
 
 
-func _player_near() -> bool:
-	var body := _toon_body()
+func _near(body: Node3D) -> bool:
 	if body == null:
 		return false
 	var offset := body.global_position - global_position
@@ -438,8 +519,140 @@ func _player_near() -> bool:
 	return offset.length() <= _NEAR
 
 
+## The closest Toon in reach, or 0.
+func _guest_near() -> int:
+	var best := 0
+	var reach := _NEAR
+	for av: int in [ToonRoster.avatar_id()] + _others.keys():
+		var body := _body_of(av)
+		if body == null:
+			continue
+		var offset := body.global_position - global_position
+		offset.y = 0.0
+		if offset.length() <= reach:
+			reach = offset.length()
+			best = av
+	return best
+
+
+func _body_of(av: int) -> Node3D:
+	if av == ToonRoster.avatar_id():
+		return _toon_body()
+	var found: Variant = _others.get(av)
+	return found as Node3D if is_instance_valid(found) else null
+
+
+## The other players' Toons here, looked up now and then rather than every frame.
+func _find_others() -> void:
+	var social := ToonSocial.live()
+	if social == null or _follows != "" or not ToonNet.networked():
+		return
+	var kept: Dictionary = {}
+	for av in social.neighbors():
+		var body := _body_of(av)
+		if body == null:
+			body = social.call("_find_actor", get_tree().root, av) as Node3D
+		if body != null:
+			kept[av] = body
+	_others = kept
+
+
+## This game decides what they do. Alone or offline, it always does.
+func _leading() -> bool:
+	return not ToonNet.networked() or Time.get_ticks_msec() >= _led_until
+
+
+func _tell(note: Dictionary) -> void:
+	var social := ToonSocial.live()
+	if social == null or not ToonNet.networked():
+		return
+	note["who"] = String(route.get("id", ""))
+	note["peer"] = ToonNet.peer_id()
+	social.tell_walker(note)
+
+
+func _tell_state() -> void:
+	_retell = _RETELL
+	_tell({
+		"do": "state", "node": _node, "from": _from, "began": _began, "total": _total,
+		"mode": "talk" if _talking else ("walk" if _moving else "wait"), "guest": _guest,
+	})
+
+
+func hear_walker(note: Dictionary) -> void:
+	if String(note.get("who", "")) != String(route.get("id", "-")) or _follows != "" or _actor == null:
+		return
+	var what := String(note.get("do", ""))
+	if what == "ask":
+		if _leading():
+			_tell_state()
+		return
+	var peer := int(note.get("peer", 0))
+	var nodes: Dictionary = route["nodes"]
+	# The lowest number leads. One that has only just arrived picks up from whoever was leading.
+	if peer > ToonNet.peer_id():
+		if _leading():
+			return
+		_led_until = 0 if what == "state" else _led_until
+	else:
+		_led_until = Time.get_ticks_msec() + _LOST
+	if what == "line":
+		_guest = int(note.get("guest", 0))
+		_speak(String(note.get("said", "")), int(note.get("index", -1)), bool(note.get("face", true)), true)
+		return
+	if what != "state" or not nodes.has(note.get("node", "")) or not nodes.has(note.get("from", "")):
+		return
+	_told = true
+	var mode := String(note.get("mode", "wait"))
+	_guest = int(note.get("guest", 0))
+	_total = float(note.get("total", 0.0))
+	var same := _node == String(note["node"]) and _from == String(note["from"]) and is_equal_approx(_began, float(note.get("began", 0.0)))
+	_node = String(note["node"])
+	_from = String(note["from"])
+	_began = float(note.get("began", 0.0))
+	if mode == "talk":
+		if not _talking:
+			_open_chat()
+		if not same or _points.is_empty():
+			_set_out()
+		_moving = false
+		_stop_at(note)
+		return
+	if _talking:
+		_talking = false
+		_leaving = false
+		_release_pal()
+		if mode == "wait":
+			_hush()
+	if mode == "walk":
+		if not same or not _moving:
+			_set_out()
+			_moving = true
+			_anim = 0.0
+		return
+	_moving = false
+	_wait = _rng.randf_range(3.0, 15.0)
+	_stop_at(note)
+
+
+## They stand at the end of the last walk.
+func _stop_at(note: Dictionary) -> void:
+	var spot := _spot(String(note["node"]))
+	if Vector2(spot.x - global_position.x, spot.z - global_position.z).length() > 0.3:
+		global_position = _plant(spot)
+
+
+## The road from one place to the next, and how long it is.
+func _set_out() -> void:
+	_points = _route(_from, _node)
+	_long = 0.0
+	for index in range(1, _points.size()):
+		var leg := _points[index] - _points[index - 1]
+		_long += Vector2(leg.x, leg.z).length()
+
+
 func _face_toon() -> void:
-	var body := _toon_body()
+	var body := _body_of(_guest)
 	if body == null:
 		return
 	var aim := body.global_position - global_position
@@ -450,6 +663,8 @@ func _face_toon() -> void:
 
 
 func _toon_name() -> String:
+	if _guest > 0 and _guest != ToonRoster.avatar_id():
+		return String(ToonSocial.lookup(_guest).get("name", "Toon"))
 	var body := _toon_body()
 	if body == null or String(body.name) == "":
 		return "Toon"
@@ -485,22 +700,26 @@ func _begin_walk() -> void:
 		_wait = 3.0
 		return
 	var dest := String(links[_rng.randi_range(0, links.size() - 1)])
-	_points = _route(_node, dest)
-	_step = 1
+	_from = _node
 	_node = dest
+	_set_out()
+	_began = ToonNet.now()
 	_moving = true
 	_anim = 0.0
+	_tell_state()
 
 
 func _arrive() -> void:
+	_total = walked()
 	_moving = false
-	_points.clear()
-	_step = 0
 	_anim = 0.0
-	if _wants_chat() and _player_near():
+	_wait = _rng.randf_range(3.0, 15.0)
+	if not _leading():
+		return
+	if _wants_chat() and _guest_near() > 0:
 		_begin_chat()
 		return
-	_wait = _rng.randf_range(3.0, 15.0)
+	_tell_state()
 
 
 func _route(from_name: String, to_name: String) -> Array[Vector3]:

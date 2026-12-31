@@ -1061,6 +1061,14 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	var pad_listen := _listen.begins_with("pad:")
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index <= MOUSE_BUTTON_MIDDLE and _listen != "" and not _on_a_bind(click.position):
+		# A click anywhere else means never mind.
+		_listen = ""
+		_pad_armed = false
+		_refresh_binds()
+		_tell("Nothing was changed.")
+		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		var escape := key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE
@@ -1074,6 +1082,7 @@ func _input(event: InputEvent) -> void:
 				_listen = ""
 				_pad_armed = false
 				_refresh_binds()
+				_tell("Nothing was changed.")
 				get_viewport().set_input_as_handled()
 			elif _popup:
 				_request_close()
@@ -1100,6 +1109,8 @@ func _input(event: InputEvent) -> void:
 		_KEYS.assign(_listen, code)
 		if took != "":
 			_tell("%s had that key, so the two swapped." % _KEYS.LABELS[_KEYS.ACTIONS.find(took)])
+		else:
+			_tell("%s is now %s." % [_KEYS.LABELS[_KEYS.ACTIONS.find(_listen)], _KEYS.label(_listen)])
 		_listen = ""
 		_refresh_binds()
 		return
@@ -1134,6 +1145,15 @@ func _input(event: InputEvent) -> void:
 		_listen = ""
 		_pad_armed = false
 		_refresh_binds()
+
+
+## The buttons that hold a key, and the one that empties a controller button.
+func _on_a_bind(at: Vector2) -> bool:
+	var spots: Array = _key_faces.values() + _pad_faces.values() + [_pad_clear]
+	for spot: Variant in spots:
+		if is_instance_valid(spot) and (spot as Control).is_visible_in_tree() and (spot as Control).get_global_rect().has_point(at):
+			return true
+	return false
 
 
 func _pad_busy() -> bool:

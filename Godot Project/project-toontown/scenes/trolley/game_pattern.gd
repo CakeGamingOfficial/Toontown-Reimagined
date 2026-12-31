@@ -643,8 +643,8 @@ func _keys() -> Array[bool]:
 	var down: Array[bool] = [false, false, false, false]
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return down
-	down[0] = Keybinds.held("forward") or Input.is_physical_key_pressed(KEY_UP)
-	down[1] = Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT)
-	down[2] = Keybinds.held("back") or Input.is_physical_key_pressed(KEY_DOWN)
-	down[3] = Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT)
+	down[0] = Keybinds.either("forward", KEY_UP)
+	down[1] = Keybinds.either("right", KEY_RIGHT)
+	down[2] = Keybinds.either("back", KEY_DOWN)
+	down[3] = Keybinds.either("left", KEY_LEFT)
 	return down

@@ -124,6 +124,13 @@ func _process(delta: float) -> void:
 	_publish_cogdos(delta)
 
 
+## The department a building shows on the street. An invasion dresses every building as its own,
+## so the floors inside have to follow. See street_buildings.gd, _face_track.
+static func shown_track(building: Dictionary, district: int) -> String:
+	var forced: String = _HOLIDAYS.building_track(district)
+	return forced if forced != "" else String(building.get("track", "c"))
+
+
 func board(district: int, slug: String, block: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	_ensure_catalog()
 	if not ToonNet.is_authority() or peer < 0 or block == 0 or hp <= 0:
@@ -142,7 +149,7 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"district": district,
 			"slug": slug,
 			"block": block,
-			"track": String(building.get("track", "c")),
+			"track": shown_track(building, district),
 			"mix": String(building.get("mix", "")),
 			"difficulty": int(building.get("difficulty", 0)),
 			"floors": maxi(int(building.get("floors", 1)), 1),

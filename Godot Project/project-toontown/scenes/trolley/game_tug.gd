@@ -279,8 +279,8 @@ func _tick_cog_walk(delta: float) -> void:
 func _read_keys() -> void:
 	if not _keys_on:
 		return
-	var right_down := Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_RIGHT)
-	var left_down := Input.is_physical_key_pressed(KEY_LEFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_LEFT)
+	var right_down := Keybinds.either("right", KEY_RIGHT)
+	var left_down := Keybinds.either("left", KEY_LEFT)
 	if right_down and not _right_was:
 		_press(0)
 	if left_down and not _left_was:

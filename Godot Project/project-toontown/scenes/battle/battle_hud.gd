@@ -76,6 +76,10 @@ var _plain_shell: StyleBox
 var _banner: Control
 var _banner_text := ""
 var _clock_time := 0.0
+var _bobbed := ""
+## What the screen was last laid out for, and when.
+var _laid: Array = []
+var _laid_at := 0
 
 
 func bind_host(host: Node) -> void:
@@ -141,7 +145,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if visible and _UI.painted_look():
 		_clock_time += delta
-		_banner.queue_redraw()
+		if _banner_text != "" or _bobbed != "":
+			_bobbed = _banner_text
+			_banner.queue_redraw()
 
 
 ## TownBattle.__enterPanels plus the clock. Choices already made stay on the cards.
@@ -153,10 +159,26 @@ func show_battle(toons: Array, state: String, seconds: int) -> void:
 	_state = state
 	_seconds = seconds
 	visible = true
+	_layout_if_new()
+
+
+## The battle asks on every frame. Laying the cards out and drawing them again is only worth it
+## when something on them is different. A look now and then catches what arrives late, like
+## another Toon's face.
+func _layout_if_new() -> void:
+	var now: Array = [
+		_toons.duplicate(true), _state, _seconds, _choosing, _choose_toon, _choose_count, _invalid, _skip_slot,
+		_UI.battle_look(), _UI.size_up(), get_viewport().get_visible_rect().size,
+	]
+	if now == _laid and Time.get_ticks_msec() - _laid_at < 500:
+		return
+	_laid = now
+	_laid_at = Time.get_ticks_msec()
 	_layout()
 
 
 func hide_all() -> void:
+	_laid = []
 	_toons = []
 	_state = ""
 	_seconds = -1

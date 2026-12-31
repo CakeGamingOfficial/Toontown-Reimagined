@@ -437,8 +437,8 @@ func _disc(x: float, y: float, radius: float, color: Color, height: float) -> vo
 
 
 func _pound(delta: float) -> void:
-	var left := Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT)
-	var right := Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT)
+	var left := Keybinds.either("left", KEY_LEFT)
+	var right := Keybinds.either("right", KEY_RIGHT)
 	# Both keys in one frame count as one pound.
 	var pounded := (right and _can_right) or (left and _can_left)
 	_can_right = not right
@@ -686,7 +686,7 @@ func _enter_fall() -> void:
 	_toon.play_gesture("jump", 1.0, true)
 	_flutter = _loop_sfx("target_wind_float_clothloop", 0.45)
 	_sfx("target_chute")
-	_panel.help = "Use the arrow keys to land on target"
+	_panel.help = Keybinds.words("Use the arrow keys to land on target")
 
 
 func _enter_bounce() -> void:

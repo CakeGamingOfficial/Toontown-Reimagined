@@ -1143,7 +1143,7 @@ func _map_hotkey(event: InputEvent) -> bool:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return false
-	return key.keycode == KEY_ALT or key.physical_keycode == KEY_ALT
+	return (key.keycode == KEY_ALT or key.physical_keycode == KEY_ALT) and _KEYS.spare(KEY_ALT)
 
 
 ## The game says this, not the Toon, so it is not a speech bubble.
@@ -1552,6 +1552,8 @@ func visit_friend(point: Vector3, heading: float) -> void:
 	_body.global_position = point
 	_heading = heading
 	_face(_player, heading)
+	if _remotes != null:
+		_remotes.turn(heading)
 
 
 ## Turns the toon to look at a point. A boss room may have turned the body itself, and that

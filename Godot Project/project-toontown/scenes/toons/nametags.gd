@@ -402,9 +402,11 @@ func place() -> void:
 			_hide_icon(item)
 			_hide_chat(item)
 			continue
-		_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
 		# In a battle the health card shows the name. The tag can still be clicked.
-		label.modulate.a = 0.0 if Engine.get_process_frames() - int(actor.get_meta("carded", -9)) < 3 else 1.0
+		var carded := Engine.get_process_frames() - int(actor.get_meta("carded", -9)) < 3
+		if not carded:
+			_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
+		label.modulate.a = 0.0 if carded else 1.0
 		_place(label, point)
 		_place_icon(item, label)
 		_arm_friend(item, label)

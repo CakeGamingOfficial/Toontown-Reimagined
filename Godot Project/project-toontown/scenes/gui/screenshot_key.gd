@@ -31,7 +31,7 @@ static func folder() -> String:
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or key.keycode != KEY_F9:
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_F9 or not Keybinds.spare(KEY_F9):
 		return
 	get_viewport().set_input_as_handled()
 	_take()

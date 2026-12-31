@@ -3241,7 +3241,7 @@ func _cage_line(index: int) -> String:
 		106: "If you hit a Toon with a pie, it gives that Toon a Laff point!",
 	}
 	var text := String(lines.get(index, ""))
-	return text.replace("%(toon)s", _toon_name_here())
+	return Keybinds.words(text).replace("%(toon)s", _toon_name_here())
 
 
 func _toon_name_here() -> String:

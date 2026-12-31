@@ -208,7 +208,7 @@ func _physics_process(delta: float) -> void:
 	_watch_lap()
 	_send_pose(delta)
 	_paint_hud()
-	if Keybinds.held("jump") or (Input.is_physical_key_pressed(KEY_L) and not Keybinds.typing()):
+	if Keybinds.held("jump") or _arrow(KEY_L):
 		_throw_gag()
 
 
@@ -238,7 +238,7 @@ func _drive(delta: float) -> void:
 
 
 func _arrow(key: Key) -> bool:
-	return Input.is_physical_key_pressed(key) and not Keybinds.typing()
+	return Input.is_physical_key_pressed(key) and Keybinds.spare(key) and not Keybinds.typing()
 
 
 func _hold_still(delta: float) -> void:

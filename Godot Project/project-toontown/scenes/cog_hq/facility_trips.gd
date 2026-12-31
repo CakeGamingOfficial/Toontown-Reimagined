@@ -507,6 +507,8 @@ func _fight(peer: int, payload: Dictionary) -> void:
 	if the_floor.is_empty() or fights == null:
 		return
 	var cog_id := int(payload.get("cog", 0))
+	if bool(fights.call("join_fight", int(_trips[int(_peer[peer])]["district"]), named, cog_id, peer, String(payload.get("name", "Toon")), int(payload.get("hp", 1)), int(payload.get("max", 1)))):
+		return
 	var lead: Dictionary = {}
 	for row: Dictionary in the_floor["rows"]:
 		if int(row["do_id"]) == cog_id:

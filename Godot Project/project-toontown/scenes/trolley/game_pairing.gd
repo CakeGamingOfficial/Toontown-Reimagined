@@ -261,7 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		if key.keycode == KEY_CTRL and not key.echo and party_size() > 1:
+		if (Keybinds.matches(event, "jump") or (key.keycode == KEY_CTRL and Keybinds.spare(KEY_CTRL, "jump"))) and not key.echo and party_size() > 1:
 			_signalling = key.pressed
 			if key.pressed:
 				_signal()

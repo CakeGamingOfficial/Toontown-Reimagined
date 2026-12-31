@@ -1425,7 +1425,7 @@ func _ensure_room(run: Dictionary) -> void:
 	if office:
 		kind = "maze" if int(run.get("floor", 0)) == 0 else "penthouse"
 	var mix := String(run.get("mix", ""))
-	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix and int(_room.get_meta("spot", 0)) == int(run.get("spot", 0)):
+	if _room != null and int(_room.get_meta("block", -1)) == block and String(_room.get_meta("kind", "")) == kind and String(_room.get_meta("mix", "")) == mix and int(_room.get_meta("spot", 0)) == int(run.get("spot", 0)) and String(_room.get_meta("track", "")) == String(run.get("track", "")):
 		return
 	if _room != null:
 		_drop_room()
@@ -1455,6 +1455,7 @@ func _ensure_room(run: Dictionary) -> void:
 	_room.set_meta("block", block)
 	_room.set_meta("kind", kind)
 	_room.set_meta("mix", mix)
+	_room.set_meta("track", String(run.get("track", "")))
 	_room.set_meta("spot", int(run.get("spot", 0)))
 	_room.position = _RUNS.room_at(run)
 	add_child(_room)
@@ -1621,6 +1622,8 @@ func _look_ahead(delta: float) -> void:
 		if elevator == null:
 			continue
 		var dist := elevator.global_position.distance_to(here)
+		row = row.duplicate()
+		row["track"] = _RUNS.shown_track(row, ToonNet.district_id())
 		var path := String(_own_rooms(row).get("lobby", ""))
 		if dist < best and path != "":
 			best = dist

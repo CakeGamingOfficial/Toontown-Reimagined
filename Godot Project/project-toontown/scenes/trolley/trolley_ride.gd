@@ -237,7 +237,7 @@ func _show_rules() -> void:
 	_game.finished.connect(_reward)
 	_rules = _RULES.new()
 	_rules.title = str(_game.get("title"))
-	_rules.words = str(_game.get("instructions"))
+	_rules.words = Keybinds.words(str(_game.get("instructions")))
 	_rules.play.connect(_ask_ready)
 	_rules.skip.connect(_ask_skip)
 	var layer := CanvasLayer.new()

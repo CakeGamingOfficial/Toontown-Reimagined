@@ -608,6 +608,11 @@ namespace ReleaseBuilder
         readonly ToonButton _change;
         readonly ToonButton _details;
         readonly ToonButton _publish;
+        readonly ToonButton _sign;
+        // Signed in to GitHub: 1 yes, 0 no, -1 not known yet.
+        volatile int _signed = -1;
+        volatile bool _asking;
+        int _askAgain;
         readonly ToonButton _kindSmall;
         readonly ToonButton _kindFull;
         Publisher _pub;
@@ -686,6 +691,9 @@ namespace ReleaseBuilder
             _publish.Bounds = new Rectangle(706, 74, 222, 56);
             _publish.Text = "Publish";
             _publish.Click += delegate { PublishOrStop(); };
+            _sign = new ToonButton(_toonSmall, Yellow, Outline);
+            _sign.Bounds = new Rectangle(224, 103, 250, 33);
+            _sign.Click += delegate { SignIn(); };
             _kindSmall = new ToonButton(_toonSmall, Yellow, Outline);
             _kindSmall.Bounds = new Rectangle(42, 211, 150, 38);
             _kindSmall.Text = "Small update";
@@ -718,7 +726,7 @@ namespace ReleaseBuilder
             _log.Bounds = new Rectangle(596, 322, 318, 294);
             _log.Visible = false;
             _log.MaxLength = 0;
-            Controls.AddRange(new Control[] { _go, _publish, _kindSmall, _kindFull, _open, _change, _details, _log });
+            Controls.AddRange(new Control[] { _go, _publish, _sign, _kindSmall, _kindFull, _open, _change, _details, _log });
 
             _timer.Interval = 100;
             _timer.Tick += delegate { Tick(); };
@@ -730,6 +738,7 @@ namespace ReleaseBuilder
         {
             base.OnShown(e);
             AskHub();
+            AskSigned();
 #if SHOTS
             if (_publishAs != null)
             {
@@ -779,6 +788,50 @@ namespace ReleaseBuilder
             });
             thread.IsBackground = true;
             thread.Start();
+        }
+
+        // Whether this PC is signed in to GitHub. It asks out of sight, so the window never waits.
+        void AskSigned()
+        {
+            if (_asking)
+                return;
+            _asking = true;
+            var thread = new Thread(delegate()
+            {
+                var signed = 0;
+                try { signed = Hub.FindProgram() && Hub.SignedIn() ? 1 : 0; }
+                catch (Exception) { }
+                _signed = signed;
+                _asking = false;
+                try { BeginInvoke((Action)SetButtons); }
+                catch (InvalidOperationException) { }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        // GitHub's own program does the sign-in, in the web browser. This app never sees a password.
+        void SignIn()
+        {
+            if (_signed != 0)
+                return;
+            if (!Hub.FindProgram())
+            {
+                Tell("Signing in needs GitHub's own program. Get it from cli.github.com, then open this app again.");
+                return;
+            }
+            if (MessageBox.Show(this, "A black window opens and shows a short code. Press Enter there, then type the code on the GitHub page that opens in your browser.\n\nThis app never sees your password. The button turns green when it worked.", Name_, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
+                return;
+            try
+            {
+                Process.Start(Hub.Program, "auth login -h github.com -p https -w");
+                // Looks every few seconds for five minutes, so the button changes by itself.
+                _askAgain = 3000;
+            }
+            catch (Exception trouble)
+            {
+                Tell("The sign-in window did not open: " + trouble.Message);
+            }
         }
 
         const long Heavy = 300000000;
@@ -854,8 +907,9 @@ namespace ReleaseBuilder
                 if (!Hub.SignedIn())
                 {
                     Cursor = Cursors.Default;
-                    if (MessageBox.Show(this, "You need to sign in to GitHub on this PC once. A black window opens. Follow what it says, then press Publish again.\n\nOpen it now?", Name_, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                        Process.Start(Hub.Program, "auth login -h github.com -p https -w");
+                    _signed = 0;
+                    SetButtons();
+                    SignIn();
                     return null;
                 }
                 var all = Hub.Releases();
@@ -1031,6 +1085,11 @@ namespace ReleaseBuilder
             _publish.Text = Uploading ? "Stop" : "Publish";
             _kindSmall.Fill = _settings.Small ? Yellow : Color.FromArgb(214, 234, 252);
             _kindFull.Fill = _settings.Small ? Color.FromArgb(214, 234, 252) : Yellow;
+            _sign.Fill = _signed == 1 ? Green : _signed == 0 ? Yellow : Color.FromArgb(214, 234, 252);
+            _sign.ForeColor = _signed == 1 ? Color.White : Outline;
+            _sign.Cursor = _signed == 1 ? Cursors.Default : Cursors.Hand;
+            _sign.Text = _signed == 1 ? "Signed in to GitHub" : _signed == 0 ? "Sign in to GitHub" : "Checking GitHub...";
+            _sign.Invalidate();
             _publish.Invalidate();
             _kindSmall.Invalidate();
             _kindFull.Invalidate();
@@ -1040,6 +1099,10 @@ namespace ReleaseBuilder
 
         void Tick()
         {
+            if (_signed == 1)
+                _askAgain = 0;
+            else if (_askAgain > 0 && --_askAgain % 40 == 0)
+                AskSigned();
             if (_builder == null && _pub == null)
                 return;
             var fresh = new StringBuilder();

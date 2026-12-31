@@ -30,6 +30,13 @@ static func waiting(fight: Dictionary) -> bool:
 	return float(fight.get("march_left", 0.0)) > 0.0 and int(only.get("id", 0)) in (fight.get("joining", []) as Array)
 
 
+## True when a Cog that is not still walking up from an elevator is left to fight.
+static func someone_there(fight: Dictionary) -> bool:
+	var joining: Array = fight.get("joining", [])
+	return (fight.get("cogs", []) as Array).any(func(cog: Dictionary) -> bool:
+		return int(cog.get("hp", 0)) > 0 and not int(cog.get("id", 0)) in joining)
+
+
 ## The Cogs from the street walk while the Toons pick their gags. True when one of them has
 ## just arrived.
 static func walk(fight: Dictionary, step: float) -> bool:

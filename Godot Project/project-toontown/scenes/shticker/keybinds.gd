@@ -11,11 +11,11 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "use"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Use",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN, KEY_E]
 
 const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
 const PAD_LABELS: PackedStringArray = [
@@ -54,6 +54,29 @@ static func held(action: String) -> bool:
 	if _pad_pressed(action):
 		return true
 	return _direction_down(action)
+
+
+## The bound control, or a second key a minigame has always had, such as an arrow.
+## Once that second key is given to something else, it only does that.
+static func either(action: String, second: Key) -> bool:
+	return held(action) or (Input.is_physical_key_pressed(second) and spare(second, action) and not typing())
+
+
+## Nothing else on the Controls page has this key.
+static func spare(keycode: Key, but := "") -> bool:
+	return key_owner(keycode, but) == ""
+
+
+## How to play, with the keys this player really uses.
+static func words(text: String) -> String:
+	var said := text.replace("arrow keys", "movement keys")
+	var jump := label("jump")
+	if jump != "Ctrl":
+		said = said.replace("the Ctrl key", "the %s key" % jump).replace("Ctrl", jump)
+	var use := label("use")
+	if use != "E":
+		said = said.replace("Press E ", "Press %s " % use).replace(" E steps", " %s steps" % use)
+	return said
 
 
 ## The bound pad button, or the left stick. The keyboard key is left out,
@@ -158,14 +181,12 @@ static func aim_held() -> bool:
 	return _pad_pressed("aim")
 
 
-## The E key, or the bound Use button. Cranes and golf tees use it.
+## The bound Use key or button. Cranes and golf tees use it.
 static func use_held() -> bool:
 	if typing():
 		return false
-	if Input.is_physical_key_pressed(KEY_E):
-		return true
 	_ensure()
-	return _pad_pressed("use")
+	return Input.is_physical_key_pressed(_code("use")) or _pad_pressed("use")
 
 
 static func event_is_cancel(event: InputEvent) -> bool:
@@ -238,7 +259,17 @@ static func matches(event: InputEvent, action: String) -> bool:
 
 static func label(action: String) -> String:
 	_ensure()
-	return OS.get_keycode_string(_code(action)).replace("Page", "Page ")
+	return key_name(_code(action))
+
+
+## What is printed on the key. Other countries put other letters in the same places.
+static func key_name(keycode: Key) -> String:
+	if keycode == KEY_NONE:
+		return "None"
+	var printed := KEY_NONE
+	if keycode >= KEY_SPACE and keycode < KEY_SPECIAL and DisplayServer.get_name() != "headless":
+		printed = DisplayServer.keyboard_get_label_from_physical(keycode)
+	return OS.get_keycode_string(keycode if printed == KEY_NONE else printed).replace("Page", "Page ")
 
 
 static func pad_label(action: String) -> String:
@@ -288,6 +319,8 @@ static func restore_keys() -> void:
 ## The other action a key would be taken from, or nothing.
 static func key_owner(keycode: Key, but: String) -> String:
 	_ensure()
+	if keycode == KEY_NONE:
+		return ""
 	for other in ACTIONS:
 		if other != but and _code(other) == _normalize(keycode):
 			return other
@@ -362,6 +395,11 @@ static func _ensure() -> void:
 				break
 	if not config.has_section_key("pad", "run") and not _only("run", _pad, PAD_ACTIONS):
 		_pad["run"] = -1
+	if not config.has_section_key("keys", "use"):
+		for left: Key in [KEY_E, KEY_F, KEY_X, KEY_Z, KEY_NONE]:
+			_keys["use"] = left
+			if _only("use", _keys, ACTIONS):
+				break
 	if not config.has_section_key("keys", "cogs"):
 		for unused: Key in [KEY_G, KEY_H, KEY_J, KEY_K, KEY_NONE]:
 			_keys["cogs"] = unused

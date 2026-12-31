@@ -144,7 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or _KEYS.typing():
 		return
-	if key.keycode == KEY_F7 or key.physical_keycode == KEY_F7:
+	if (key.keycode == KEY_F7 or key.physical_keycode == KEY_F7) and _KEYS.spare(KEY_F7):
 		if _ask.open():
 			return
 		if _panel.visible:
@@ -665,6 +665,14 @@ func invite_toon(actor: Node3D) -> void:
 
 func open_true_friends() -> void:
 	_open_secrets()
+
+
+## From a box at the side of the screen.
+func open_friend(av: int) -> void:
+	for friend: Dictionary in FriendsBook.page(2):
+		if FriendsBook.avatar_of(friend) == av:
+			_show_card(friend)
+			return
 
 
 func close_card() -> void:

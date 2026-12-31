@@ -455,10 +455,10 @@ func _turn(delta: float) -> void:
 	var aiming := _spin_time <= 0.0
 	var view := get_viewport().get_visible_rect().size
 	var mouse := get_viewport().get_mouse_position()
-	var left := Input.is_key_pressed(KEY_LEFT) or mouse.x < view.x * 0.025
-	var right := Input.is_key_pressed(KEY_RIGHT) or mouse.x > view.x * 0.975
-	var up := Input.is_key_pressed(KEY_UP) or mouse.y < view.y * 0.025
-	var down := Input.is_key_pressed(KEY_DOWN) or mouse.y > view.y * 0.975
+	var left := Keybinds.either("left", KEY_LEFT) or mouse.x < view.x * 0.025
+	var right := Keybinds.either("right", KEY_RIGHT) or mouse.x > view.x * 0.975
+	var up := Keybinds.either("forward", KEY_UP) or mouse.y < view.y * 0.025
+	var down := Keybinds.either("back", KEY_DOWN) or mouse.y > view.y * 0.975
 	var yaw_vel := 0.0
 	var pitch_vel := 0.0
 	if left and aiming:
@@ -478,7 +478,7 @@ func _turn(delta: float) -> void:
 		_adjust.stop()
 		_adjust.queue_free()
 		_adjust = null
-	var ctrl := Input.is_key_pressed(KEY_CTRL)
+	var ctrl := Keybinds.either("jump", KEY_CTRL)
 	if ctrl and not _ctrl:
 		_ctrl_counts = aiming
 	elif _ctrl and not ctrl and _ctrl_counts and aiming:

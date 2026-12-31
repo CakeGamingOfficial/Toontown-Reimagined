@@ -350,14 +350,14 @@ func _enter(index: int, body: CharacterBody3D) -> void:
 
 func _aim_barrel(delta: float) -> void:
 	var yaw_dir := 0.0
-	if Input.is_physical_key_pressed(KEY_LEFT):
+	if Keybinds.either("left", KEY_LEFT):
 		yaw_dir += 1.0
-	if Input.is_physical_key_pressed(KEY_RIGHT):
+	if Keybinds.either("right", KEY_RIGHT):
 		yaw_dir -= 1.0
 	var pitch_dir := 0.0
-	if Input.is_physical_key_pressed(KEY_UP):
+	if Keybinds.either("forward", KEY_UP):
 		pitch_dir += 1.0
-	if Input.is_physical_key_pressed(KEY_DOWN):
+	if Keybinds.either("back", KEY_DOWN):
 		pitch_dir -= 1.0
 	var pushed := _board.held()
 	yaw_dir = clampf(yaw_dir - pushed.x, -1.0, 1.0)
@@ -371,7 +371,7 @@ func _aim_barrel(delta: float) -> void:
 		toon.set_locomotion(0.0, false, false, delta)
 	var moving := not is_equal_approx(before.x, _aim_yaw) or not is_equal_approx(before.y, _pitch)
 	_loop_adjust(moving)
-	var fire := Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_SPACE)
+	var fire := Keybinds.either("jump", KEY_SPACE)
 	if fire and not _fire_down:
 		_fire_down = true
 		_launch()

@@ -66,6 +66,8 @@ const _MEDAL_SIZE := 1.22
 const _FROM := PI * 0.74
 const _SWEEP := PI * 1.52
 const _LOW := 0.25
+## The eyes and the rays only drift, so they do not need every frame.
+const _DRIFT := 0.05
 
 var _head: TextureRect
 var _face: TextureRect
@@ -88,6 +90,8 @@ var _front: Control
 var _face_area := Rect2()
 var _trail := 0.0
 var _clock := 0.0
+## Seconds until the eyes and the rays move again.
+var _still := 0.0
 
 
 func setup(style: ToonStyle) -> void:
@@ -238,6 +242,10 @@ func _process(delta: float) -> void:
 		_trail = maxf(_trail - delta * 0.35, ratio)
 	else:
 		_trail = ratio
+		_still -= delta
+		if _still > 0.0:
+			return
+	_still = _DRIFT
 	_repaint()
 
 

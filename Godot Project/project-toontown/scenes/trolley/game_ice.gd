@@ -275,7 +275,7 @@ func _take_aim(delta: float) -> void:
 	_keep_playing(_down_sound, down and tire.force > 0.01)
 	var key := false
 	if not (get_viewport().gui_get_focus_owner() is LineEdit):
-		key = Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_CTRL)
+		key = Keybinds.either("jump", KEY_CTRL)
 	if key and not _key_down:
 		_send_off()
 	elif _age >= _INPUT_TIME:

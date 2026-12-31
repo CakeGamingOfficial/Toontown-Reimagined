@@ -110,6 +110,14 @@ func note(heading: float, speed: float, turning: bool, jumping: bool, hidden: bo
 		_wait = 0.0
 
 
+## Something else placed this Toon, like a seat in an elevator, so the others see the way it
+## faces there and not the way it last walked.
+func turn(heading: float) -> void:
+	if absf(wrapf(heading - _heading, -180.0, 180.0)) > 15.0:
+		_wait = 0.0
+	_heading = heading
+
+
 ## The trolley publishes sit instead of a walk speed. A change goes out immediately.
 func note_anim(heading: float, anim: String) -> void:
 	# The teleport movie owns the channel until the hole finishes.

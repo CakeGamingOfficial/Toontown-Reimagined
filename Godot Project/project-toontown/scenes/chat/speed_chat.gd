@@ -8,6 +8,8 @@ extends Control
 
 signal menu_opened
 signal phrase_said(text: String)
+## An emotion was picked. The Toon only does it, and says nothing.
+signal emoted
 
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
@@ -631,6 +633,12 @@ func _choose(raw: String, trick: int = -1, emote: int = -1) -> void:
 	if _to_guild():
 		_send_guild(spoken, true)
 		return
+	# The Emotions menu only moves the Toon. "Hi!" and the like are said as well.
+	if emote >= 0 and raw.begins_with("%s "):
+		_play_emote(emote)
+		_publish(spoken, true, emote, true)
+		emoted.emit()
+		return
 	_remember(spoken)
 	phrase_is_speedchat = true
 	phrase_said.emit(spoken)
@@ -823,7 +831,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	var enter := key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER or key.physical_keycode == KEY_ENTER
-	if not enter or _entry.has_focus() or _typing_blocked():
+	if not enter or not _KEYS.spare(KEY_ENTER) or _entry.has_focus() or _typing_blocked():
 		return
 	_focus_entry()
 	get_viewport().set_input_as_handled()
@@ -1236,11 +1244,11 @@ func _send_whisper(spoken: String, speedchat: bool) -> void:
 	_tap()
 
 
-func _publish(spoken: String, speedchat: bool, emote: int = -1) -> void:
+func _publish(spoken: String, speedchat: bool, emote: int = -1, silent := false) -> void:
 	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "said")
 	var social := ToonSocial.live()
 	if social != null:
-		social.say(spoken, speedchat, emote)
+		social.say(spoken, speedchat, emote, silent)
 
 
 func _play_emote(index: int) -> void:
@@ -1271,7 +1279,10 @@ func _hear(from_name: String, text: String, whisper: bool) -> void:
 
 
 func _pull_whispers() -> void:
-	for item in FriendsBook.take_incoming():
+	var waiting := FriendsBook.take_incoming()
+	if not waiting.is_empty() and ToonSocial.live() != null:
+		ToonSocial.live().chime(ToonSocial.WHISPER_SOUND)
+	for item in waiting:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
 		var note: Dictionary = item

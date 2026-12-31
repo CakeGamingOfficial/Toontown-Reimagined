@@ -44,6 +44,9 @@ const _LIST_FULL := "You can't be friends because one of you has too many friend
 ## ResistanceChat.EFFECT_RADIUS. Same district and scene, then this far.
 const _UNITE_RADIUS := 30.0
 
+const WHISPER_SOUND := "res://assets/audio/sfx/GUI_whisper_3.ogg"
+const SYSTEM_SOUND := "res://assets/audio/sfx/clock03.ogg"
+
 static var visit_on := false
 static var visit_scene := ""
 static var visit_point := Vector3.ZERO
@@ -62,6 +65,10 @@ var _context := 1
 var _greeted: Dictionary = {}
 var _guilds := _GUILDS.new(self)
 var _vault_of_codes: Object
+var _bell: AudioStreamPlayer
+## The small boxes at the side of the screen.
+var _side: CanvasLayer
+var _friend_watch := preload("res://scenes/friends/friend_watch.gd").new()
 
 
 static func live() -> ToonSocial:
@@ -85,7 +92,8 @@ static func lookup(av: int) -> Dictionary:
 	return {}
 
 
-func say(text: String, speedchat: bool, emote: int = -1) -> void:
+## A silent one only shows the emotion.
+func say(text: String, speedchat: bool, emote: int = -1, silent := false) -> void:
 	var spoken := text.strip_edges()
 	if spoken == "":
 		return
@@ -94,6 +102,7 @@ func say(text: String, speedchat: bool, emote: int = -1) -> void:
 		"text": spoken,
 		"speedchat": speedchat,
 		"emote": emote,
+		"silent": silent,
 		"from_av": ToonRoster.avatar_id(),
 		"from_name": _my_name(),
 		"place": _place(),
@@ -125,6 +134,43 @@ func whisper(av: int, text: String, speedchat: bool) -> void:
 		"from_name": _my_name(),
 		"district": ToonNet.district_id(),
 	})
+
+
+## WhisperComingToVisit. The one being visited hears about it as this Toon sets off.
+func visiting(av: int) -> void:
+	if av <= 0 or av == ToonRoster.avatar_id():
+		return
+	_send({
+		"kind": "whisper",
+		"text": "%s is coming to visit you." % _my_name(),
+		"visit": true,
+		"speedchat": true,
+		"to_av": av,
+		"from_av": ToonRoster.avatar_id(),
+		"from_name": _my_name(),
+		"district": ToonNet.district_id(),
+	})
+
+
+## Where Mickey and the others are, for everyone here. It rides on the reply to a Toon's
+## details, which goes to one Toon and which an older game quietly drops.
+func tell_walker(note: Dictionary) -> void:
+	for av in neighbors():
+		_send({"kind": "card_fail", "to_av": av, "from_av": ToonRoster.avatar_id(), "walker": note})
+
+
+## Every other Toon in this same place and district.
+func neighbors() -> Array[int]:
+	var found: Array[int] = []
+	if not ToonNet.networked():
+		return found
+	var here := _place()
+	for channel in ToonNet.channels("toon:"):
+		var state := ToonNet.latest(channel)
+		var av := int(state.get("av", 0))
+		if av > 0 and av != ToonRoster.avatar_id() and String(state.get("place", "")) == here and int(state.get("district", -99)) == ToonNet.district_id():
+			found.append(av)
+	return found
 
 
 func call_for_help(av: int) -> void:
@@ -228,6 +274,8 @@ func _turn_away(peer: int, code: int) -> void:
 
 
 func _process(delta: float) -> void:
+	for news in _friend_watch.look(delta):
+		_side_note(String(news["text"]), int(news["av"]))
 	if ToonNet.is_authority():
 		_guilds.tick(delta)
 	if not ToonNet.is_authority() or _later.is_empty():
@@ -598,6 +646,8 @@ func _show(msg: Dictionary) -> void:
 		dropped_friend.emit(int(msg.get("av", 0)))
 	elif kind == "card_pull":
 		_answer_card(int(msg.get("to_av", 0)))
+	elif msg.get("walker") is Dictionary:
+		get_tree().call_group("classic_roam", "hear_walker", msg["walker"])
 	elif kind == "card_give" or kind == "card_fail":
 		card_ready.emit(msg)
 	elif kind == "guild":
@@ -640,18 +690,51 @@ func _show_banner(text: String) -> void:
 		preload("res://scenes/chat/game_notice.gd").tell(hud, text)
 
 
+## LocalToon.setSystemMessage. A small box at the side of the screen, and a line in the chat log.
+func _side_note(text: String, av: int) -> void:
+	if _side == null:
+		_side = preload("res://scenes/friends/side_note.gd").new()
+		_side.name = "SideNotes"
+		add_child(_side)
+	_side.call("tell", text, av)
+	chime(SYSTEM_SOUND)
+	var chat := get_tree().root.find_child("SpeedChat", true, false)
+	if chat != null and chat.has_method("log_game_line"):
+		chat.call("log_game_line", text)
+
+
+## LocalToon.displayWhisper. A whisper has its own sound, and a line from the game has another.
+func chime(path: String) -> void:
+	if _bell == null:
+		_bell = ToonAudio.effect_player()
+		add_child(_bell)
+	_bell.stream = load(path) as AudioStream
+	_bell.play()
+
+
 func _show_chat(msg: Dictionary) -> void:
 	var from_av := int(msg.get("from_av", 0))
 	if from_av == ToonRoster.avatar_id() or FriendsBook.ignored_av(from_av):
 		return
+	if bool(msg.get("visit", false)):
+		_side_note("%s is coming to visit you." % String(msg.get("from_name", "Toon")), from_av)
+		return
 	var the_whisper := String(msg.get("kind", "")) == "whisper"
 	if the_whisper and not FriendsBook.has_id("av:%d" % from_av) and not _GUILD_BOOK.has(from_av):
+		return
+	if not the_whisper and bool(msg.get("silent", false)):
+		var mover := _find_actor(get_tree().root, from_av)
+		if mover != null and mover.has_method("play_emote"):
+			mover.call("play_emote", int(msg.get("emote", -1)))
 		return
 	var text := String(msg.get("text", ""))
 	if not bool(msg.get("speedchat", false)) and not FriendsBook.true_friend_of(from_av):
 		text = _garble()
 	var called := String(msg.get("from_name", "Toon"))
-	if not the_whisper:
+	if the_whisper:
+		chime(WHISPER_SOUND)
+	else:
+		get_tree().call_group("classic_roam", "toon_spoke", from_av)
 		_bubble(from_av, text, bool(msg.get("speedchat", false)), int(msg.get("emote", -1)))
 	heard.emit(called, text, the_whisper)
 

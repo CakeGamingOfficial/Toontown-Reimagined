@@ -494,9 +494,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_UP or key.keycode == KEY_W:
+	if Keybinds.matches(event, "forward") or (key.keycode == KEY_UP and Keybinds.spare(KEY_UP, "forward")):
 		_nudge(-1)
-	elif key.keycode == KEY_DOWN or key.keycode == KEY_S:
+	elif Keybinds.matches(event, "back") or (key.keycode == KEY_DOWN and Keybinds.spare(KEY_DOWN, "back")):
 		_nudge(1)
 	elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		_cast(_choice_votes(), _choice_dir())

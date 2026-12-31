@@ -10,6 +10,7 @@ const _DOORS := preload("res://scenes/interiors/shop_door.gd")
 ## phase_3/models/props/arrow, the quad NametagGlobals.setArrowModel installs.
 const _ARROW_TEX := preload("res://assets/gui/nametag/arrow.png")
 const _MOVER := preload("res://scenes/shticker/screen_mover.gd")
+const _SIDE_NOTE := preload("res://scenes/friends/side_note.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
@@ -390,6 +391,9 @@ func _covered(centers: Array[Vector2], host: Node, tall: float, half: Vector2) -
 	var map := _layer.get_parent().get_node_or_null("QuestMap")
 	if map != null:
 		areas["map"] = map.call("screen_rect")
+	var notes: Array[Rect2] = _SIDE_NOTE.areas
+	for spot: int in notes.size():
+		areas["note%d" % spot] = notes[spot]
 	var reach := half * tall
 	for index: int in centers.size():
 		var tag := Rect2(centers[index] - reach, reach * 2.0)

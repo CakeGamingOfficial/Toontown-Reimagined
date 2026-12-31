@@ -94,19 +94,19 @@ func wants_out(delta: float) -> bool:
 
 func stick() -> Vector2:
 	var move := Vector2.ZERO
-	if Keybinds.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
+	if Keybinds.either("left", KEY_LEFT):
 		move.x -= 1.0
-	if Keybinds.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
+	if Keybinds.either("right", KEY_RIGHT):
 		move.x += 1.0
-	if Keybinds.held("forward") or Input.is_physical_key_pressed(KEY_UP):
+	if Keybinds.either("forward", KEY_UP):
 		move.y += 1.0
-	if Keybinds.held("back") or Input.is_physical_key_pressed(KEY_DOWN):
+	if Keybinds.either("back", KEY_DOWN):
 		move.y -= 1.0
 	return move
 
 
 func pressing() -> bool:
-	return Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_SPACE)
+	return Keybinds.either("jump", KEY_SPACE)
 
 
 ## Puts the toon somewhere, facing a heading. 0 looks away from the camera.

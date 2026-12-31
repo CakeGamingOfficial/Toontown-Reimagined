@@ -45,6 +45,7 @@ static func friend(av: int, called: String, host: Node) -> String:
 			if owner > 0:
 				_VISIT.visit(owner)
 		ToonSocial.visit_av = av
+		_tell_them(av)
 		toon.call("teleport_to_friend", "" if here == full else place, point, heading, leave)
 		return ""
 	# The Toontorial has no holes to throw.
@@ -52,8 +53,10 @@ static func friend(av: int, called: String, host: Node) -> String:
 	if here == full:
 		if host == null or not host.has_method("visit_friend"):
 			return "You can't reach %s from here." % called
+		_tell_them(av)
 		host.call("visit_friend", point, heading)
 		return ""
+	_tell_them(av)
 	ToonSocial.visit_on = true
 	ToonSocial.visit_scene = place
 	ToonSocial.visit_point = point
@@ -62,3 +65,9 @@ static func friend(av: int, called: String, host: Node) -> String:
 		_VISIT.visit(owner)
 	ToonLoading.change_to(place)
 	return ""
+
+
+static func _tell_them(av: int) -> void:
+	var social := ToonSocial.live()
+	if social != null:
+		social.visiting(av)

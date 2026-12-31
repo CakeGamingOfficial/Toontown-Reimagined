@@ -18,6 +18,8 @@ const _OLD_ASPECT := 4.0 / 3.0
 # health card and the effects under it go above that.
 const _HEAD_LINE := 0.6
 const JOIN_REACH := 20.0
+## DistributedBattleBase.setupCollisions. The battle is a tube this wide.
+const SIDEWALK_REACH := 9.0
 ## Movie.play runs for anyone who can see the battle. The camera track is
 ## added only when the local toon is pending or active.
 const WATCH_REACH := 60.0
@@ -176,6 +178,8 @@ var _unsaved: ToonLoadout
 var _unsaved_for := 0
 var _helped: Dictionary = {}
 static var sad_fight := -1
+## The last round this Toon was told to wait for.
+var _waiting_key := ""
 
 
 static func attach(host: Node) -> void:
@@ -420,7 +424,8 @@ func _watch(rows: Array, delta: float) -> void:
 	# A running toon crosses a whole Cog between two scans, so bumping into one
 	# is looked for on every frame.
 	var opening := _joinable(rows)
-	if opening.is_empty():
+	_tell_waiting(rows)
+	if opening.is_empty() or String(opening.get("state", "")) in ["movie", "reserves"]:
 		_try_start()
 	else:
 		_stood_known = false
@@ -451,6 +456,26 @@ func _watchable(rows: Array) -> Dictionary:
 	return best
 
 
+## A battle can be joined at any time until it is won. While the attacks play, the server
+## keeps the place until the next round. A boss's battles only take who they started with then.
+func _open_to_me(fight: Dictionary) -> bool:
+	if (fight.get("toons", []) as Array).size() >= 4 or int(fight.get("building", 0)) != 0:
+		return false
+	var state := String(fight.get("state", ""))
+	return state in ["faceoff", "input"] or state in ["movie", "reserves"] and not String(fight.get("slug", "")).begins_with("boss_")
+
+
+## Tells a Toon who came along in the middle of a round that they have a place.
+func _tell_waiting(rows: Array) -> void:
+	for fight: Variant in rows:
+		if not (fight is Dictionary) or not ((fight as Dictionary).get("waiting", {}) as Dictionary).has(ToonNet.peer_id()):
+			continue
+		var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+		if key != _waiting_key:
+			_waiting_key = key
+			_toon().call("show_notice", "You will join this battle when the round ends.")
+
+
 func _joinable(rows: Array) -> Dictionary:
 	var here := _point()
 	var best: Dictionary = {}
@@ -459,8 +484,7 @@ func _joinable(rows: Array) -> Dictionary:
 		if not (item is Dictionary):
 			continue
 		var fight: Dictionary = item
-		var opening_state := String(fight.get("state", ""))
-		if opening_state != "faceoff" and opening_state != "input":
+		if not _open_to_me(fight):
 			continue
 		var origin := _vec(fight.get("origin", []))
 		var dist := Vector2(origin.x - here.x, origin.z - here.z).length()
@@ -558,16 +582,14 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 
 
 func _try_join(fight: Dictionary, mine: bool) -> void:
-	var join_state := String(fight.get("state", ""))
-	if mine or _ask_wait > 0.0 or _busy() or _too_sad() or (join_state != "faceoff" and join_state != "input"):
+	if mine or _ask_wait > 0.0 or _busy() or _too_sad() or not _open_to_me(fight):
 		return
 	var origin := _vec(fight.get("origin", []))
 	var here := _point()
 	if absf(origin.y - here.y) > 8.0:
 		return
-	if _on_sidewalk(here, origin.y):
-		return
-	if Vector2(origin.x - here.x, origin.z - here.z).length() > JOIN_REACH:
+	# Someone walking past on the sidewalk is left alone, unless they come right up to it.
+	if Vector2(origin.x - here.x, origin.z - here.z).length() > (SIDEWALK_REACH if _on_sidewalk(here, origin.y) else JOIN_REACH):
 		return
 	var toon := _toon()
 	if toon == null:
@@ -1477,7 +1499,6 @@ func _apply_beat(beat: Dictionary) -> void:
 			"hit": bool(victim.get("hit", false)),
 			"damage": int(victim.get("damage", 0)),
 			"died": bool(victim.get("died", false)),
-			"skill": victim.get("skill", []),
 		}
 		if bool(victim.get("hit", false)):
 			row["toon_hp"] = int(victim.get("hp", 0))
@@ -1564,7 +1585,7 @@ func _show_number(beat: Dictionary) -> void:
 		return
 	var text := ""
 	var color := Color(0.9, 0.0, 0.0, 1.0)
-	if not hit:
+	if not hit and not (heal and damage > 0):
 		text = "MISSED"
 		color = Color(1.0, 0.0, 0.0, 1.0)
 	elif heal and damage > 0:
@@ -1824,7 +1845,7 @@ func _begin_sad(peer: int, beat: Dictionary) -> void:
 		_dying = true
 		_tell_tasks(_task_watch.went_sad())
 		_end_round_tasks()
-		_grant_sad_skill(beat)
+		sad_fight = int(_fight.get("id", 0))
 		var loadout := _loadout()
 		if loadout != null:
 			loadout.zero_gags()
@@ -1864,21 +1885,6 @@ func _begin_sad(peer: int, beat: Dictionary) -> void:
 	if is_instance_valid(actor):
 		actor.set_meta("gone_sad", true)
 		actor.visible = false
-
-
-func _grant_sad_skill(beat: Dictionary) -> void:
-	var fight_id := int(_fight.get("id", 0))
-	if sad_fight == fight_id and fight_id != 0:
-		return
-	var loadout := _loadout()
-	if loadout == null:
-		return
-	var gained: Variant = beat.get("skill", [])
-	if not (gained is Array) or (gained as Array).is_empty():
-		return
-	var skill: Array = gained
-	_pay_experience(loadout, skill, skill)
-	sad_fight = fight_id
 
 
 ## Only what fits under the most a track can hold is kept. ToonTasks count all the gags were
@@ -2812,8 +2818,16 @@ static func _show_cog_face(card: Control, code: String) -> void:
 	if face == null or code.is_empty():
 		return
 	if String(card.get_meta("face_code", "")) == code and face.texture != null:
+		# The head never moves, so once it is drawn the picture stays and the 3D view rests.
+		var shown := int(card.get_meta("face_frames", 0)) + 1
+		card.set_meta("face_frames", shown)
+		if shown == 15:
+			var drawn := card.get_node_or_null("FacePort") as SubViewport
+			if drawn != null:
+				drawn.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	card.set_meta("face_code", code)
+	card.set_meta("face_frames", 0)
 	var old := card.get_node_or_null("FacePort")
 	if old != null:
 		old.queue_free()

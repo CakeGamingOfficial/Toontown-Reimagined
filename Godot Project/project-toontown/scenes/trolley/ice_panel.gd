@@ -42,7 +42,7 @@ func _draw() -> void:
 	if _warned < _WARN_TIME:
 		var red := Color(1.0, 0.15, 0.12, 1.0 - _warned / _WARN_TIME)
 		var edge := Color(1.0, 1.0, 1.0, red.a)
-		_ART.write(self, "Remember to press the Ctrl key!", _at(0.0, 0.0), int(0.15 * unit), size.x * 0.94, red, edge, int(0.04 * unit))
+		_ART.write(self, Keybinds.words("Remember to press the Ctrl key!"), _at(0.0, 0.0), int(0.15 * unit), size.x * 0.94, red, edge, int(0.04 * unit))
 
 
 func _at(x: float, z: float) -> Vector2:

@@ -716,7 +716,7 @@ func _steer() -> void:
 	_up_was_down = jumping
 	var key := false
 	if not (get_viewport().gui_get_focus_owner() is LineEdit):
-		key = Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_CTRL)
+		key = Keybinds.either("jump", KEY_CTRL)
 	if key and not _fire_was_down and _shot_age < 0.0:
 		_shot_age = 0.0
 		_shot_hits.clear()

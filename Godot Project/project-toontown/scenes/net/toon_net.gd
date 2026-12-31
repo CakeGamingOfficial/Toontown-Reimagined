@@ -3887,7 +3887,11 @@ func _keep_toon(record: Dictionary) -> void:
 	if not is_authority() or not (record is Dictionary):
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	var av_id := int(_avatars.get(sender, record.get("av_id", 0)))
+	# The record says whose it is. After a change of Toons the last one claimed is the old one,
+	# and this save would go over that Toon's jellybeans and tasks.
+	var av_id := int(record.get("av_id", 0))
+	if av_id <= 0:
+		av_id = int(_avatars.get(sender, 0))
 	if av_id <= 0:
 		return
 	_avatars[sender] = av_id

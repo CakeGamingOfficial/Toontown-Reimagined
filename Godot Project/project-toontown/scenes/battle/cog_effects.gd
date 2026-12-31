@@ -144,15 +144,24 @@ func _input(event: InputEvent) -> void:
 
 ## Centered under a card this wide.
 func show_effects(effects: Array[Dictionary], card: Vector2) -> void:
+	if effects != _effects:
+		queue_redraw()
 	_effects = effects
 	size = Vector2(effects.size() * (SIZE + _SPACE) - _SPACE, SIZE)
 	position = Vector2((card.x - size.x) * 0.5, card.y + 3.0)
 	visible = not effects.is_empty()
-	queue_redraw()
 
 
 ## The effect the mouse is on, or an empty one. A button in front keeps the mouse.
 func hovered() -> Dictionary:
+	var was := _hot
+	var found := _find_hot()
+	if _hot != was:
+		queue_redraw()
+	return found
+
+
+func _find_hot() -> Dictionary:
 	_hot = -1
 	if not is_visible_in_tree():
 		return {}

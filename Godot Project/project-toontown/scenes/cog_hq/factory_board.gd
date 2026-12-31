@@ -78,11 +78,13 @@ func engage(district: int, cog_id: int, origin: Vector3, yaw: float, peer: int, 
 	var trip := int(_peer.get(peer, 0))
 	if trip <= 0 or not _trips.has(trip):
 		return
-	var lead := _find(trip, cog_id)
-	if lead.is_empty():
-		return
 	var fights := get_node_or_null("../StreetFights")
 	if fights == null or not fights.has_method("open_group"):
+		return
+	if bool(fights.call("join_fight", district, _slug(trip), cog_id, peer, toon_name, hp, max_hp)):
+		return
+	var lead := _find(trip, cog_id)
+	if lead.is_empty():
 		return
 	var spec: Dictionary = lead.get("cog", {})
 	var cell := int(spec.get("cell", 0))

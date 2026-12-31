@@ -181,12 +181,7 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 		return
 	var existing := _fight_with(district, slug, peer, cog_id)
 	if not existing.is_empty():
-		var existing_state := String(existing.get("state", ""))
-		if existing_state == "faceoff" or existing_state == "input":
-			_add_toon(existing, peer, toon_name, hp, max_hp)
-			if existing_state == "faceoff":
-				_place(existing)
-				_mark(existing)
+		_ask_in(existing, peer, toon_name, hp, max_hp)
 		return
 	var cog := _find_cog(district, slug, cog_id)
 	if cog.is_empty() or int(cog.get("phase", -1)) != 1:
@@ -262,8 +257,58 @@ func _shares_spot(district: int, slug: String, origin: Vector3, cog: Dictionary,
 			_add_toon(other, peer, toon_name, hp, max_hp)
 			_place(other)
 			_mark(other)
+		else:
+			_ask_in(other, peer, toon_name, hp, max_hp)
 		return true
 	return false
+
+
+## BattleBase keeps a battle open to others the whole time. A Toon who comes along while the
+## attacks play is remembered, and steps in when the next round starts.
+func _ask_in(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
+	var state := String(fight.get("state", ""))
+	if state in ["faceoff", "input"]:
+		_add_toon(fight, peer, toon_name, hp, max_hp)
+		if state == "faceoff":
+			_place(fight)
+			_mark(fight)
+		return
+	if not state in ["movie", "reserves"] or int(fight.get("building", 0)) != 0 or not _toon(fight, peer).is_empty():
+		return
+	if not fight.has("waiting"):
+		fight["waiting"] = {}
+	var waiting: Dictionary = fight["waiting"]
+	var fresh := not waiting.has(peer)
+	if fresh and (fight["toons"] as Array).size() + waiting.size() >= MAX_TOONS:
+		return
+	waiting[peer] = {"name": toon_name, "hp": hp, "max_hp": max_hp, "at": ToonNet.now()}
+	if fresh:
+		_mark(fight)
+
+
+## They ask again about once a second, so an old one has walked away.
+func _let_in_waiting(fight: Dictionary) -> void:
+	var waiting: Dictionary = fight.get("waiting", {})
+	fight.erase("waiting")
+	for peer: int in waiting:
+		var row: Dictionary = waiting[peer]
+		if ToonNet.now() - float(row["at"]) > STILL_HERE or ToonNet.stored_laff(peer).x == 0:
+			continue
+		if _fights.any(func(other: Dictionary) -> bool: return String(other.get("state", "")) != "gone" and not _toon(other, peer).is_empty()):
+			continue
+		_add_toon(fight, peer, String(row["name"]), int(row["hp"]), int(row["max_hp"]))
+
+
+## A Toon who walks up to a battle in a facility. Its Cogs may not be on the floor's own list,
+## like a second group or one that was just beaten. True when there is such a battle.
+func join_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: String, hp: int, max_hp: int) -> bool:
+	if not ToonNet.is_authority() or cog_id == 0 or peer < 0 or hp <= 0:
+		return false
+	var fight := _fight_with(district, slug, peer, cog_id)
+	if fight.is_empty():
+		return false
+	_ask_in(fight, peer, toon_name, hp, max_hp)
+	return true
 
 
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
@@ -344,12 +389,7 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 		lead = int((cogs[0] as Dictionary).get("id", 0))
 	var existing := _fight_with(district, slug, peer, lead)
 	if not existing.is_empty():
-		var existing_state := String(existing.get("state", ""))
-		if existing_state == "faceoff" or existing_state == "input":
-			_add_toon(existing, peer, toon_name, hp, max_hp)
-			if existing_state == "faceoff":
-				_place(existing)
-				_mark(existing)
+		_ask_in(existing, peer, toon_name, hp, max_hp)
 		return
 	var fight := {
 		"id": _next,
@@ -407,7 +447,7 @@ func open_task(district: int, slug: String, peer: int, sent: Dictionary) -> void
 			return
 		# There is only room for one battle here, so this Toon helps with that one first.
 		if _flat(_point(other.get("origin", [])), origin) < BATTLE_CELL:
-			if hp > 0 and String(other["state"]) in ["faceoff", "input"]:
+			if hp > 0 and String(other["state"]) != "reward":
 				open_group(district, slug, [{"id": _first_id(other)}], peer, toon_name, hp, max_hp, origin, 0.0)
 			return
 	var first: Array = []
@@ -906,11 +946,15 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			return
 		if float(fight.get("adjust", 0.0)) > 0.0 or _any_running(fight):
 			return
-		if float(fight.get("march_left", 0.0)) > 0.0:
-			return
 		if late:
 			return
 		if float(fight["left"]) <= 0.0 or _all_chosen(fight):
+			# Nobody waits for the Cogs still walking up while there is another one to fight.
+			if float(fight.get("march_left", 0.0)) > 0.0:
+				if not _LATE.someone_there(fight):
+					return
+				fight["march_left"] = 0.0
+				fight["joining"] = []
 			_resolve(fight)
 		return
 	if state == "movie" and float(fight["left"]) <= 0.0:
@@ -963,20 +1007,13 @@ func _reward_complete(fight: Dictionary) -> bool:
 
 func _reward_rows(fight: Dictionary, roster: Array) -> Array:
 	var rows: Array = []
-	var seen: Dictionary = {}
+	# BattleExperienceAI.assignRewards(activeToons). Nobody who went sad or left is paid.
 	for item in roster:
 		if not (item is Dictionary):
 			continue
 		var toon: Dictionary = item
 		var peer := int(toon.get("id", 0))
-		seen[peer] = true
 		rows.append(_reward_row(fight, peer, String(toon.get("name", "Toon")), toon))
-	var book: Dictionary = fight.get("skill", {})
-	for key in book.keys():
-		var peer := int(key)
-		if seen.has(peer):
-			continue
-		rows.append(_reward_row(fight, peer, "Toon", {}))
 	return rows
 
 
@@ -1003,24 +1040,13 @@ func _reward_row(fight: Dictionary, peer: int, toon_name: String, toon: Dictiona
 	return {"id": peer, "name": toon_name, "before": before, "earned": earned, "worth": worth}
 
 
-func _skill_copy(fight: Dictionary, peer: int) -> Array:
-	var earned := _earned_for(fight, peer)
-	var copy: Array = []
-	for amount in earned:
-		copy.append(int(amount))
-	return copy
-
-
-## movieDone grants the sad toon's experience before the battle continues.
-## The book entry is cleared so the victory card does not add it a second time.
-func _cash_out(fight: Dictionary, toon: Dictionary) -> void:
+## BattleCalculatorAI.toonLeftBattle. A Toon who goes sad loses what they earned here, and
+## on the floors below when this is a Cog building.
+func _forfeit(fight: Dictionary, toon: Dictionary) -> void:
 	var peer := int(toon.get("id", 0))
 	if int(fight.get("building", 0)) != 0:
 		_pour_toon(fight, peer)
-	_reward_row(fight, peer, String(toon.get("name", "Toon")), toon)
-	var book: Dictionary = fight.get("skill", {})
-	book.erase(str(peer))
-	fight["skill"] = book
+	(fight.get("skill", {}) as Dictionary).erase(str(peer))
 
 
 func _earned_for(fight: Dictionary, peer: int) -> Array:
@@ -1185,6 +1211,7 @@ func _taunt_line(cog: Dictionary, any: bool = false) -> String:
 
 
 func _begin_input(fight: Dictionary) -> void:
+	_let_in_waiting(fight)
 	if (fight["toons"] as Array).is_empty() or (fight["cogs"] as Array).is_empty():
 		fight["state"] = "gone"
 		_mark(fight)
@@ -1582,6 +1609,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 	var rolled: Dictionary = _toon_hit(fight, {"track": gag_track, "level": gag_level, "target": -1, "exp": int(choice.get("exp", 0)), "id": int(toon.get("id", 0))}, living, true)
 	var hit := bool(rolled.get("hit", true))
 	var acc := int(rolled.get("acc", 95))
+	# It counts for the next gag, but no other gag shares its aim.
+	_note_hit(fight, gag_track, gag_level, -4, true, hit)
 	for item in living:
 		var suit: Dictionary = item
 		var cog_name := String(suit.get("name", "cog"))
@@ -1925,12 +1954,17 @@ func _heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, gag: String,
 	var landed := false
 	for item in patients:
 		var patient: Dictionary = item
+		var before := int(patient.get("hp", 0))
 		if not hit:
-			var missed := _beat("%s's %s missed." % [who, gag], track, level, toon, {}, false, 0, "")
+			# __calcToonAtkHp. A Toon-Up that misses still does a fifth of its work.
+			patient["hp"] = mini(before + int(float(amount) * 0.2), int(patient.get("max_hp", before)))
+			var little := int(patient["hp"]) - before
+			healed_sum += maxi(little, 0)
+			var missed := _beat("%s's %s missed." % [who, gag], track, level, toon, {}, false, little, "")
+			missed["toon_hp"] = int(patient["hp"])
 			missed["toon_id"] = int(patient.get("id", 0))
 			beats.append(missed)
 			continue
-		var before := int(patient.get("hp", 0))
 		patient["hp"] = mini(before + amount, int(patient.get("max_hp", before)))
 		var gained := int(patient.get("hp", 0)) - before
 		healed_sum += maxi(gained, 0)
@@ -1989,7 +2023,7 @@ func _toon_hit(fight: Dictionary, choice: Dictionary, living: Array, npc := fals
 		prop = ToonLoadout.lure_organic_accuracy(level)
 	var attack_acc := prop + _shared_exp(fight, choice, track) + defense
 	var noted := _hit_list(fight)
-	if not noted.is_empty():
+	if not noted.is_empty() and track != ToonLoadout.TOON_UP:
 		var prev: Dictionary = noted[noted.size() - 1]
 		if int(prev.get("track", -2)) == track and _copies_previous(track, target, group, prev):
 			return {"hit": bool(prev.get("hit", false)), "acc": attack_acc}
@@ -2333,8 +2367,7 @@ func _hurt_toon(fight: Dictionary, victim: Dictionary, damage: int, row: Diction
 	row["hp"] = int(victim.get("hp", 0))
 	row["died"] = int(victim.get("hp", 0)) <= 0
 	if bool(row["died"]):
-		row["skill"] = _skill_copy(fight, int(victim.get("id", 0)))
-		_cash_out(fight, victim)
+		_forfeit(fight, victim)
 		ToonNet.persist_zero_gags(_avatar(victim))
 
 
@@ -2582,6 +2615,9 @@ func _finish_movie(fight: Dictionary) -> void:
 			toons.append(toon)
 		_persist_one(toon)
 	fight["toons"] = toons
+	if toons.is_empty() and not kept.is_empty():
+		# Someone who was about to join carries on alone.
+		_let_in_waiting(fight)
 	if factory and boss_down and kept.is_empty() and not toons.is_empty():
 		fight["factory_won"] = true
 	if mint and boss_down and kept.is_empty() and not toons.is_empty():
@@ -3710,6 +3746,8 @@ func cog_paused(cog_id: int) -> bool:
 ## battle joins it if there is room and its roll is good, and otherwise flies away.
 ## Returns "" when no battle is in the way, "joined", or "leave".
 const BATTLE_CELL := 12.0
+## Seconds since a waiting Toon last asked to join.
+const STILL_HERE := 2.5
 ## SUIT_HOOD_INFO_JCHANCE, in percent. The place in the list is the number of Toons, less every
 ## Cog the battle has had so far, plus 2. More Toons bring more Cogs.
 const JOIN_CHANCE: Array[int] = [1, 5, 10, 40, 60, 80]

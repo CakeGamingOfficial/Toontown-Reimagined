@@ -155,6 +155,8 @@ var _head_clock := 0.0
 var _emote_voice: AudioStreamPlayer3D
 ## Place.enterStickerBook plays openBook, then readBook, then closeBook.
 const _BOOK_MODEL := "res://assets/props/shticker_book.glb"
+## How long the X side of a cover is once the original book is all the way out.
+const _BOOK_FULL := 0.3625
 const _BOOK_CLIP := "res://assets/toons/anims/shticker_book.book"
 const _EMOTE_AUDIO := "res://assets/audio/emotes/"
 const _YES_NOD := [0.1, -30.0, 0.15, 20.0, 0.15, -20.0, 0.15, 20.0, 0.15, -20.0, 0.15, 20.0, 0.1, 0.0]
@@ -1280,7 +1282,9 @@ func _ensure_book_prop() -> void:
 	else:
 		hand.add_child(prop)
 	_book_joints.clear()
-	_ingest(_read_walk(_BOOK_CLIP), [], _book_joints, prop)
+	if not _clip_cache.has(_BOOK_CLIP):
+		_clip_cache[_BOOK_CLIP] = _parse_walk(_BOOK_CLIP, true)
+	_ingest(_clip_cache[_BOOK_CLIP], [], _book_joints, prop)
 
 
 func _pose_book_prop(time: float) -> void:
@@ -1299,7 +1303,15 @@ func _pose_book_prop(time: float) -> void:
 		var node := joint["node"] as Node3D
 		if not is_instance_valid(node):
 			continue
-		node.transform = _joint_pose(joint, frame, following, blend)
+		# The frames are where the covers go. Our book is built at its real size, so it only
+		# takes how far out the original has grown, not how the original was stretched.
+		var from: Transform3D = joint["frames"][frame]
+		var to: Transform3D = joint["frames"][following]
+		var along := from.basis.x.lerp(to.basis.x, blend)
+		var grown := clampf(along.length() / _BOOK_FULL, 0.001, 1.0)
+		var wide := along.normalized()
+		var out := wide.cross(from.basis.y.lerp(to.basis.y, blend)).normalized()
+		node.transform = Transform3D(Basis(wide, out.cross(wide), out) * Basis.from_scale(Vector3.ONE * grown), from.origin.lerp(to.origin, blend))
 
 
 ## enterSwim pitches the geom -89 degrees and loops swim. enterDive sinks that
@@ -1936,7 +1948,9 @@ func _read_walk(path: String) -> Dictionary:
 	return _clip_cache[path]
 
 
-static func _parse_walk(path: String) -> Dictionary:
+## With sized on, the joints keep their size in each frame. The Shticker Book needs it:
+## it starts out tiny and grows as it comes out.
+static func _parse_walk(path: String, sized := false) -> Dictionary:
 	var result := {"surfaces": {}, "joints": {}}
 	if not FileAccess.file_exists(path):
 		return result
@@ -1979,22 +1993,23 @@ static func _parse_walk(path: String) -> Dictionary:
 			bind_cells[cell] = file.get_float()
 		for _frame_index in frame_count:
 			var cells := file.get_buffer(64).to_float32_array()
-			frames.append(_transform_from_panda(cells))
-		joints[joint_name] = {"bind": _transform_from_panda(bind_cells), "frames": frames}
+			frames.append(_transform_from_panda(cells, sized))
+		joints[joint_name] = {"bind": _transform_from_panda(bind_cells, sized), "frames": frames}
 	file.close()
 	result["surfaces"] = surfaces_by_name
 	result["joints"] = joints
 	return result
 
 
-static func _transform_from_panda(cells: PackedFloat32Array) -> Transform3D:
+static func _transform_from_panda(cells: PackedFloat32Array, sized := false) -> Transform3D:
 	# Same reading as the glTF importer: Panda's row-vector matrix becomes a Godot basis.
 	var the_basis := Basis(
 		Vector3(cells[0], cells[1], cells[2]),
 		Vector3(cells[4], cells[5], cells[6]),
 		Vector3(cells[8], cells[9], cells[10])
 	)
-	the_basis = the_basis.orthonormalized()
+	if not sized:
+		the_basis = the_basis.orthonormalized()
 	return Transform3D(the_basis, Vector3(cells[12], cells[13], cells[14]))
 
 

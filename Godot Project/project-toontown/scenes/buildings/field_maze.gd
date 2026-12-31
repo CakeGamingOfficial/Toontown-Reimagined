@@ -1658,7 +1658,7 @@ func _walk(body: Node3D, delta: float) -> void:
 
 ## The arrow keys work here whatever the walking keys are, as on the trolley.
 func _pressed(action: String, arrow: Key) -> bool:
-	return Keybinds.held(action) or Input.is_physical_key_pressed(arrow)
+	return Keybinds.either(action, arrow)
 
 
 func _clear_at(px: float, py: float) -> bool:

@@ -236,7 +236,7 @@ func _steer(delta: float) -> void:
 	elif _adjust != null:
 		_hush_adjust()
 		_share_aim(true)
-	var fire := Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_SPACE)
+	var fire := Keybinds.either("jump", KEY_SPACE)
 	if fire and not _fire_down:
 		_shoot()
 	_fire_down = fire

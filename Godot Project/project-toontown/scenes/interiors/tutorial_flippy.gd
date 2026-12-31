@@ -79,7 +79,14 @@ func play(host: Node, flippy: ToonActor) -> void:
 	_arrows_off()
 	_talking = false
 	if chat != null:
-		await chat.phrase_said
+		# An emotion counts too.
+		var picked := [false]
+		chat.phrase_said.connect(func(_text: String) -> void: picked[0] = true, CONNECT_ONE_SHOT)
+		chat.emoted.connect(func() -> void: picked[0] = true, CONNECT_ONE_SHOT)
+		while not picked[0] and is_inside_tree():
+			await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	_talking = true
 	await get_tree().create_timer(0.45).timeout
 	_flippy.play_gesture("applause", 1.0, true)

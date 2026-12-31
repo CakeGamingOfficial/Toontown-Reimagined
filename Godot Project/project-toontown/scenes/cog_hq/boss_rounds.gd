@@ -697,7 +697,7 @@ func _lay_cranes() -> void:
 
 
 func _crane_help() -> void:
-	_tell("Step up to a crane's podium. Turn and slide it with your movement keys. Hold Ctrl to pick something up, and let go while it swings toward him to throw it. A click does the same: once for the magnet, again to let go. Throw a safe to knock his helmet off, then a stunned goon to make him dizzy. Safes hurt most while he is dizzy. E steps off.")
+	_tell(_KEYS.words("Step up to a crane's podium. Turn and slide it with your movement keys. Hold Ctrl to pick something up, and let go while it swings toward him to throw it. A click does the same: once for the magnet, again to let go. Throw a safe to knock his helmet off, then a stunned goon to make him dizzy. Safes hurt most while he is dizzy. E steps off."))
 
 
 func start_cannons(boss: Node) -> void:
@@ -1469,7 +1469,7 @@ func _take_crane(index: int, body: CharacterBody3D) -> void:
 
 ## Hold Ctrl and it is on. A click switches it, and stays that way.
 func _tick_magnet(delta: float) -> void:
-	var ctrl := Input.is_key_pressed(KEY_CTRL) and not _KEYS.typing()
+	var ctrl := _KEYS.either("jump", KEY_CTRL)
 	if _crane < 0:
 		_ctrl_down = ctrl
 		return
@@ -1787,28 +1787,26 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 		return
 	var turn := 0.0
 	var tilt := 0.0
-	if _KEYS.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
+	if _KEYS.either("left", KEY_LEFT):
 		turn += 1.0
-	if _KEYS.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
+	if _KEYS.either("right", KEY_RIGHT):
 		turn -= 1.0
-	if _KEYS.held("forward") or Input.is_physical_key_pressed(KEY_UP):
+	if _KEYS.either("forward", KEY_UP):
 		tilt += 1.0
-	if _KEYS.held("back") or Input.is_physical_key_pressed(KEY_DOWN):
+	if _KEYS.either("back", KEY_DOWN):
 		tilt -= 1.0
 	_crane_h = clampf(_crane_h + turn * delta * 15.0, -55.0, 50.0)
 	_barrel_p = clampf(_barrel_p + tilt * delta * 15.0, 10.0, 85.0)
 	_aim_cannon()
 	_stand_at_cannon(body)
 	_cannon_adjust(turn != 0.0 or tilt != 0.0)
-	var firing := (Input.is_key_pressed(KEY_CTRL) or _KEYS.held("jump")) and not _KEYS.typing()
+	var firing := _KEYS.either("jump", KEY_CTRL)
 	if firing and not _ctrl_down and _air.is_empty() and _land_left <= 0.0 and _cool <= 0.0:
 		_fire_juror()
 		shots -= 1
 	_ctrl_down = firing
 	var keys := "%s, %s, %s, %s" % [_KEYS.label("forward"), _KEYS.label("left"), _KEYS.label("back"), _KEYS.label("right")]
 	var fire := _KEYS.label("jump")
-	if fire != "Ctrl":
-		fire += " or Ctrl"
 	_court_note("Shoot Toons into the jury chairs!\nAim: %s or the arrow keys.  Fire: %s.\nToons left to shoot: %d.  %s" % [keys, fire, maxi(shots, 0), _jury_count()])
 	if (_KEYS.use_held() and _cool <= 0.0) or (shots <= 0 and _air.is_empty() and _land_left <= 0.0):
 		_leave_cannon()
@@ -2376,7 +2374,7 @@ func _tick_station(delta: float, body: CharacterBody3D) -> void:
 	if _squashed or _board_age < _board_span:
 		_station_sound(false)
 		return
-	var fire := _KEYS.held("jump") or Input.is_physical_key_pressed(KEY_CTRL)
+	var fire := _KEYS.either("jump", KEY_CTRL)
 	if _KEYS.use_held() and not _station_arm and not fire and _swing_age < 0.0:
 		_step_off()
 		return
@@ -8185,7 +8183,7 @@ func _tick_cfo_lesson(delta: float) -> void:
 	_lesson_line(watch, "Watch this!", false)
 	_lesson_line(away, "Hey!  Get away from that!", true)
 	_lesson_line(instruct, "Control a magnet by stepping up to a podium.", false)
-	_lesson_line(instruct + 4.0, "Use the arrow keys to move the crane, and press the Ctrl key to grab an object.", false)
+	_lesson_line(instruct + 4.0, _KEYS.words("Use the arrow keys to move the crane, and press the Ctrl key to grab an object."), false)
 	_lesson_line(instruct + 8.0, "Grab a safe with a magnet and knock the C.F.O.'s safe-ty helmet off.", false)
 	_lesson_line(instruct + 12.0, "Once his helmet is gone, grab a disabled goon and hit him in the head!", false)
 	_lesson_line(eek, "Eek!  Gotta run!", false)
@@ -10079,7 +10077,7 @@ func _tick_seltzer_movie() -> void:
 		_station = ""
 		_play_music_file("res://assets/cog_hq/audio/BossBot_CEO_v2.ogg", "ceo2")
 		_quiet_movie()
-		_tell("Walk into a table or a golf ball to use it. Turn left and right to aim. Hold Ctrl, then let go to fire. E steps off. Snacks ride the belts.")
+		_tell(_KEYS.words("Walk into a table or a golf ball to use it. Turn left and right to aim. Hold Ctrl, then let go to fire. E steps off. Snacks ride the belts."))
 
 
 func _aim_intro_movie() -> void:
@@ -11722,9 +11720,9 @@ func _sit_at(kind: String, index: int, table_index: int, span: float, body: Char
 
 func _aim_station(delta: float, speed: float) -> void:
 	var turn := 0.0
-	if _KEYS.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
+	if _KEYS.either("left", KEY_LEFT):
 		turn -= 1.0
-	if _KEYS.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
+	if _KEYS.either("right", KEY_RIGHT):
 		turn += 1.0
 	_station_sound(turn != 0.0 and _station == "bottle")
 	_tee_h = fposmod(_tee_h - turn * speed * delta, 360.0)

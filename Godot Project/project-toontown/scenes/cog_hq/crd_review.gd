@@ -521,7 +521,7 @@ func _check_hands(body: CharacterBody3D) -> void:
 
 
 func _ask(text: String) -> void:
-	_prompt.text = text
+	_prompt.text = Keybinds.words(text)
 	_show_prompt(true)
 
 

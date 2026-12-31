@@ -581,7 +581,7 @@ func _move_toon(delta: float) -> void:
 	_toon.rotation_degrees.y = rad_to_deg(atan2(-_way.x, _way.y))
 	var key := false
 	if not (get_viewport().gui_get_focus_owner() is LineEdit):
-		key = Keybinds.held("jump") or Input.is_physical_key_pressed(KEY_CTRL)
+		key = Keybinds.either("jump", KEY_CTRL)
 	if key and not _key_down and _since_pie > _PIE_GAP:
 		_since_pie = 0.0
 		_throws = (_throws + 1) & 15

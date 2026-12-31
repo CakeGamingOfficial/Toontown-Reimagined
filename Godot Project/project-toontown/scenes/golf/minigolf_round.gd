@@ -356,9 +356,9 @@ func _play(game: Dictionary, phase: String, delta: float) -> void:
 func _turn(delta: float) -> void:
 	var push := 0.0
 	if not _KEYS.typing():
-		if _KEYS.held("right") or Input.is_physical_key_pressed(KEY_RIGHT):
+		if _KEYS.either("right", KEY_RIGHT):
 			push += 1.0
-		if _KEYS.held("left") or Input.is_physical_key_pressed(KEY_LEFT):
+		if _KEYS.either("left", KEY_LEFT):
 			push -= 1.0
 	if push == 0.0:
 		_turn_speed = 0.0
