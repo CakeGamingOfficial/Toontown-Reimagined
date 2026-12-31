@@ -1,6 +1,6 @@
 extends "res://scenes/playgrounds/teleport_portal.gd"
 
-## Clarabelle's five wackiest teleports. These have no hole to jump in: each one is a little show
+## Clarabelle's wackiest teleports. The first five are here ten more in teleport_acts_more.gd, and the ten rarest in teleport_acts_rare.gd. These have no hole to jump in: each one is a little show
 ## of its own that takes the Toon away and brings them back. A show takes as long as the usual
 ## teleport, so other players see it end when the Toon goes. It stands where the Toon stood, in
 ## the Toon's own space, with Z up and the Toon facing +Y.
@@ -15,6 +15,10 @@ const _SOUNDS := {
 	"puff": "res://assets/audio/sfx/teleport_puff.ogg", "whee": "res://assets/audio/sfx/teleport_whee.ogg",
 	"flutter": "res://assets/audio/sfx/teleport_flutter.ogg", "pop": "res://assets/audio/sfx/GUI_balloon_popup.ogg",
 }
+const _FIRST: PackedStringArray = ["drain", "cannon", "saucer", "anvil", "balloon"]
+const _MORE := "res://scenes/playgrounds/teleport_acts_more.gd"
+const _RAREST: PackedStringArray = ["paper", "rocket", "frog", "pan", "pencil", "copies", "hand", "disco", "pinball", "slingshot"]
+const _RARE := "res://scenes/playgrounds/teleport_acts_rare.gd"
 const _UP := Vector3(0.0, 0.0, 1.0)
 
 var going := true
@@ -28,6 +32,8 @@ var _cued: Dictionary = {}
 var _clips: Dictionary = {}
 var _prop: Node3D
 var _more: Node3D
+## The Toon turns over in the air, so the shadow is kept apart, flat on the ground under them.
+var _ground: MeshInstance3D
 
 
 ## The show this Toon has on, ready to go, or null when theirs is a hole.
@@ -35,10 +41,16 @@ static func start(actor: ToonActor, away: bool) -> Node3D:
 	var row := worn_by(actor)
 	if not row.has("act") or actor.get_parent() == null:
 		return null
-	var act := (load("res://scenes/playgrounds/teleport_acts.gd") as GDScript).new() as Node3D
+	var act := (load(_script_of(String(row.get("look", "")))) as GDScript).new() as Node3D
 	act.name = "TeleportAct"
 	act.call("_begin", actor, String(row.get("look", "")), away)
 	return act
+
+
+static func _script_of(look: String) -> String:
+	if _RAREST.has(look):
+		return _RARE
+	return "res://scenes/playgrounds/teleport_acts.gd" if _FIRST.has(look) else _MORE
 
 
 func _begin(actor: ToonActor, look: String, away: bool) -> void:
@@ -51,6 +63,16 @@ func _begin(actor: ToonActor, look: String, away: bool) -> void:
 	_radius = 1.6
 	actor.get_parent().add_child(self)
 	transform = _rest
+	_make_ground()
+	_dress()
+	for part: Node3D in [_prop, _more]:
+		if part != null:
+			add_child(part)
+			part.visible = false
+
+
+## Makes what the show needs.
+func _dress() -> void:
 	match _look:
 		"drain":
 			_prop = floor_picture("drain")
@@ -62,10 +84,6 @@ func _begin(actor: ToonActor, look: String, away: bool) -> void:
 			_prop = _saucer()
 		"anvil":
 			_prop = _anvil()
-	for part: Node3D in [_prop, _more]:
-		if part != null:
-			add_child(part)
-			part.visible = false
 
 
 ## Shows the moment `seconds` into it.
@@ -78,6 +96,7 @@ func go(seconds: float) -> void:
 		transform = _rest
 	var time := clampf(seconds, 0.0, AWAY if going else BACK)
 	call("_%s_%s" % [_look, "away" if going else "back"], time)
+	_lay_ground()
 
 
 ## Takes the show down. The Toon is back to their own size, on their own spot.
@@ -85,10 +104,49 @@ func finish() -> void:
 	if _toon != null and is_instance_valid(_toon):
 		_toon.transform = _rest
 		_toon.set_hole_clip(false, 0.0)
+		_toon.show_shadow(true)
 		for clip: String in _clips:
 			_toon.end_action(clip)
 		_toon.release_pose()
 	queue_free()
+
+
+func _make_ground() -> void:
+	# These stand on a hole, and nothing has a shadow over a hole.
+	if _look in ["drain", "fish", "trapdoor", "pan", "disco"]:
+		return
+	var card := QuadMesh.new()
+	card.orientation = PlaneMesh.FACE_Z
+	card.size = Vector2(3.2, 3.2)
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.render_priority = -1
+	paint.albedo_texture = load("res://assets/neighborhoods/toontown_central/props/drop_shadow.png") as Texture2D
+	_ground = MeshInstance3D.new()
+	_ground.mesh = card
+	_ground.material_override = paint
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ground)
+
+
+## Under the middle of the Toon, smaller and fainter the higher they are.
+func _lay_ground() -> void:
+	_toon.show_shadow(false)
+	if _ground == null:
+		return
+	var here := _rest.affine_inverse() * _put
+	var middle := here * (_UP * _tall * 0.5)
+	var size := here.basis.get_scale()
+	var high := maxf(middle.z - _tall * 0.5, 0.0)
+	var near := clampf(1.0 - high / 14.0, 0.0, 1.0)
+	_ground.visible = _toon.visible and near > 0.02
+	_ground.position = Vector3(middle.x, middle.y, 0.05)
+	var wide := clampf(maxf(size.x, size.y), 0.05, 2.0) * lerpf(0.5, 1.0, near)
+	_ground.scale = Vector3(wide, wide, 1.0)
+	(_ground.material_override as StandardMaterial3D).albedo_color = Color(0.0, 0.0, 0.0, 0.5 * near)
 
 
 func _process(_delta: float) -> void:
@@ -429,8 +487,9 @@ func _cue(called: String, now: bool, turn := 0) -> bool:
 	if not now or _cued.has(key):
 		return false
 	_cued[key] = true
-	if _SOUNDS.has(called):
-		_sound(String(_SOUNDS[called]), 1.0 + 0.14 * float(turn))
+	var made := "res://assets/audio/sfx/teleport_%s.ogg" % called
+	if _SOUNDS.has(called) or ResourceLoader.exists(made):
+		_sound(String(_SOUNDS.get(called, made)), 1.0 + 0.14 * float(turn))
 	return true
 
 
@@ -564,6 +623,8 @@ static func _part(host: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshIn
 
 ## Something to know each one by, for its picture. It has Z up.
 static func model(look: String) -> Node3D:
+	if not _FIRST.has(look):
+		return (load(_script_of(look)) as GDScript).call("sample", look) as Node3D
 	var shown := Node3D.new()
 	match look:
 		"drain":

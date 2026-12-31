@@ -2166,11 +2166,19 @@ func _set_named_visible(body: Node, prefix: String, shown: bool) -> void:
 func _sync_shoes(clips: Array) -> void:
 	var want := "feet"
 	if _shoe_mesh != "":
+		var has_legs := clips.is_empty()
 		for clip in clips:
 			var inst := clip.get("instance") as Node
-			if inst != null and String(inst.name) == _shoe_mesh:
+			if inst == null:
+				continue
+			if String(inst.name) == _shoe_mesh:
 				want = _shoe_mesh
+				has_legs = true
 				break
+			has_legs = has_legs or String(inst.name).begins_with("feet") or String(inst.name).begins_with("legs")
+		# A dog's ears move on their own, and say nothing about what is on its feet.
+		if not has_legs:
+			return
 	if want == _shoe_shown:
 		return
 	_shoe_shown = want
@@ -2733,6 +2741,12 @@ func _instance(path: String) -> Node3D:
 	if packed == null:
 		return null
 	return packed.instantiate() as Node3D
+
+
+## Every body the Toon has, near and far, has a shadow of its own.
+func show_shadow(shown: bool) -> void:
+	for shadow: Node in find_children("drop_shadow", "MeshInstance3D", true, false):
+		(shadow as Node3D).visible = shown
 
 
 ## phase_3 drop_shadow on joint_shadow. The card is 8 units, scaled to 0.4,

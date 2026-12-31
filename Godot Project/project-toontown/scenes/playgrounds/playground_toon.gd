@@ -6144,11 +6144,8 @@ func _play_teleport_sound() -> void:
 
 
 func _show_shadow(shown: bool) -> void:
-	if _player == null:
-		return
-	var shadow := _find(_player, "drop_shadow")
-	if shadow != null:
-		shadow.visible = shown
+	if _player != null:
+		_player.show_shadow(shown)
 
 
 func _fade_in() -> void:

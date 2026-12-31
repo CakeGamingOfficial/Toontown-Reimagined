@@ -834,9 +834,7 @@ func _keep_teleport(peer: int) -> bool:
 func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 	actor.hide_remote_book()
 	actor.set_swimming(false)
-	var shadow := actor.find_child("drop_shadow", true, false) as Node3D
-	if shadow != null:
-		shadow.visible = false
+	actor.show_shadow(false)
 	var tag: Control = puppet.get("tag")
 	var pose := _elapsed_pose(puppet)
 	if anim == "teleport":
@@ -977,9 +975,7 @@ func _clear_portal(actor: ToonActor, puppet: Dictionary) -> void:
 
 func _show_ground(actor: ToonActor) -> void:
 	actor.set_hole_clip(false, 0.0)
-	var shadow := actor.find_child("drop_shadow", true, false) as Node3D
-	if shadow != null:
-		shadow.visible = true
+	actor.show_shadow(true)
 
 
 func _play_teleport_sound(actor: ToonActor) -> void:

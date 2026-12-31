@@ -747,6 +747,12 @@ func _lay_hole() -> void:
 	var row := _MODEL.record({"id": int(_worn["teleport"])})
 	_hole.global_position = _actor.global_position + Vector3.UP * 0.05
 	_hole.scale = Vector3.ONE * (0.55 if row.has("act") else 1.5)
+	# A show's prop is as big as the Toon, so it stands at their side.
+	var eye := _actor.get_viewport().get_camera_3d()
+	if row.has("act") and eye != null:
+		var beside := eye.global_basis.x
+		beside.y = 0.0
+		_hole.global_position += beside.normalized() * 2.7
 
 
 ## The color the Toon already has on, when the new design comes in it.
