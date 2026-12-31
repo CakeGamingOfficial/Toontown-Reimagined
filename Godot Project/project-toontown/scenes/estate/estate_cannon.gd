@@ -409,6 +409,7 @@ func _launch() -> void:
 	_loop_adjust(false)
 	_board.aiming(false)
 	_flying = true
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "cannon")
 	_in_target = false
 	_in_bumper = false
 	_in_sky = false

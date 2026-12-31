@@ -181,6 +181,8 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 	var before := personal_best(track_id)
 	var new_best := qualified and (before <= 0.0 or total_time < before)
 	if qualified:
+		if racers >= 4 and place == racers:
+			(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "last")
 		_note_best(track_id, total_time)
 		if race_type == _RULES.PRACTICE:
 			won = _RULES.PRACTICE_TICKETS

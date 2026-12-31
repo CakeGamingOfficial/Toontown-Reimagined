@@ -15,7 +15,7 @@ const _ITEM_KINDS: PackedStringArray = ["clothing", "accessory", "furniture", "w
 ## Other words for a kind, so "hat 101" and "shirt 1001" work.
 const _SAID := {
 	"shirt": "clothing", "shorts": "clothing", "skirt": "clothing", "bottom": "clothing", "clothes": "clothing", "clothing": "clothing",
-	"hat": "accessory", "glasses": "accessory", "backpack": "accessory", "shoes": "accessory", "accessory": "accessory",
+	"hat": "accessory", "glasses": "accessory", "backpack": "accessory", "shoes": "accessory", "gloves": "accessory", "teleport": "accessory", "accessory": "accessory",
 	"furniture": "furniture", "wallpaper": "wallpaper", "flooring": "flooring", "floor": "flooring", "moulding": "moulding", "molding": "moulding",
 	"wainscoting": "wainscoting", "window": "window", "phrase": "phrase", "emote": "emote", "emotion": "emote", "nametag": "nametag",
 	"trick": "trick", "statue": "garden", "garden": "garden",

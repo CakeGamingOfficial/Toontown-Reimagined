@@ -380,6 +380,7 @@ func _catch() -> void:
 		_reward.show_beans(beans)
 	elif code == 4:
 		_reward.show_boot()
+		(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "boot")
 	else:
 		_reward.show_words("Nothing Bit!", _MISSED)
 	_dock.show_fish(_TANK.count(), _TANK.max_count())

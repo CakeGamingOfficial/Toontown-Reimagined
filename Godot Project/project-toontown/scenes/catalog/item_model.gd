@@ -8,6 +8,7 @@ const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _STATUE := preload("res://scenes/estate/garden_statue.gd")
 const _SHOE_LEGS := "res://assets/toons/parts/legs_s.glb"
+const _HANDS := "res://assets/toons/parts/torso_ms.glb"
 const _SHORTS := "res://assets/toons/parts/torso_ms.glb"
 const _SKIRT := "res://assets/toons/parts/torso_md.glb"
 const _KINDS := {
@@ -20,9 +21,12 @@ const _KINDS := {
 const _STAND := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 
 static var _book: Dictionary = {}
+static var _pair: ArrayMesh
 
 
-static func kind_name(kind: String) -> String:
+static func kind_name(kind: String, item: Dictionary = {}) -> String:
+	if kind == "accessory" and String(record(item).get("slot", "")) == "teleport":
+		return "Teleport"
 	return String(_KINDS.get(kind, ""))
 
 
@@ -65,6 +69,10 @@ static func key(item: Dictionary) -> String:
 static func angle(item: Dictionary) -> Vector3:
 	match String(item.get("kind", "")):
 		"accessory":
+			if String(record(item).get("slot", "")) == "teleport":
+				return Vector3(0.0, 0.45, 1.0) if record(item).has("act") else Vector3(0.0, 0.85, 1.0)
+			if String(record(item).get("slot", "")) == "gloves":
+				return Vector3(0.12, 0.1, 1.0)
 			if String(record(item).get("slot", "")) == "backpack":
 				return Vector3(-0.55, 0.45, -1.0)  # The side that shows when it is worn.
 		"clothing":
@@ -135,9 +143,72 @@ static func _plain(item: Dictionary, shirt: bool, sleeve: bool) -> Texture2D:
 	return ToonActor._SHORTS[clampi(number, 0, ToonActor._SHORTS.size() - 1)]
 
 
+## A pair of gloves hanging side by side. One shows its back, as on a Toon, and the other
+## its palm. Both are made from a Toon's right hand.
+static func _hands() -> Node3D:
+	if _pair == null:
+		var points := PackedVector3Array()
+		var places := PackedVector2Array()
+		var body := (load(_HANDS) as PackedScene).instantiate() as Node3D
+		for node in body.find_children("hands*", "MeshInstance3D", true, false):
+			var tool := MeshDataTool.new()
+			for surface in (node as MeshInstance3D).mesh.get_surface_count():
+				tool.create_from_surface((node as MeshInstance3D).mesh, surface)
+				for face in tool.get_face_count():
+					if tool.get_vertex(tool.get_face_vertex(face, 0)).x > 0.0:
+						for corner in 3:
+							points.append(tool.get_vertex(tool.get_face_vertex(face, corner)))
+							places.append(tool.get_vertex_uv(tool.get_face_vertex(face, corner)))
+		body.free()
+		_pair = _hang(points, places)
+	var hands := MeshInstance3D.new()
+	hands.mesh = _pair
+	return hands
+
+
+## On the picture, left to right is cuff to fingertips, and the lower half is the back.
+static func _hang(points: PackedVector3Array, places: PackedVector2Array) -> ArrayMesh:
+	var ends: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var sides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var many: Array[int] = [0, 0, 0, 0]
+	var hub := Vector3.ZERO
+	for index in points.size():
+		hub += points[index] / points.size()
+		var end := 0 if places[index].x < 0.15 else (1 if places[index].x > 0.6 else -1)
+		if end >= 0:
+			ends[end] += points[index]
+			many[end] += 1
+		if places[index].x > 0.2 and places[index].x < 0.75:
+			var half := 1 if places[index].y > 0.5 else 0
+			sides[half] += points[index]
+			many[2 + half] += 1
+	var up := (ends[0] / many[0] - ends[1] / many[1]).normalized()
+	var out := (sides[1] / many[3] - sides[0] / many[2])
+	out = (out - up * out.dot(up)).normalized()
+	var over := out.cross(up)
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for hand: float in [-1.0, 1.0]:
+		for index in points.size():
+			var at := points[index] - hub
+			# The Toon's models have Z up, and the picture is taken from -Y.
+			var flat := Vector3(-at.dot(over) * hand, at.dot(out) * hand, at.dot(up))
+			made.set_uv(places[index])
+			made.add_vertex(flat.rotated(Vector3(0.0, 1.0, 0.0), hand * -0.16) + Vector3(hand * 0.42, 0.0, 0.0))
+	made.generate_normals()
+	made.generate_tangents()
+	return made.commit()
+
+
 static func _accessory(row: Dictionary) -> Node3D:
 	var model: Node3D = null
-	if String(row.get("slot", "")) == "shoes":
+	if String(row.get("slot", "")) == "teleport":
+		# Loaded here because the hole reads its record from this script.
+		var path := "res://scenes/playgrounds/teleport_%s.gd" % ("acts" if row.has("act") else "portal")
+		return _stood((load(path) as GDScript).call("model", String(row.get("look", ""))) as Node3D)
+	if String(row.get("slot", "")) == "gloves":
+		model = _hands()
+	elif String(row.get("slot", "")) == "shoes":
 		model = (load(_SHOE_LEGS) as PackedScene).instantiate() as Node3D
 		var shoe := model.find_child(String(row.get("mesh", "")), true, false)
 		if shoe == null:

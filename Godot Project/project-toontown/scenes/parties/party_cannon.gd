@@ -180,6 +180,7 @@ func _aimed() -> Vector3:
 
 func _launch() -> void:
 	_flying = true
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "cannon")
 	_air = 0.0
 	_vel = _aimed() * _SPEED
 	body.global_position += _aimed() * 3.0

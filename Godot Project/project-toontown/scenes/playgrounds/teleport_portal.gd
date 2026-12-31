@@ -10,6 +10,21 @@ const _RIM := preload("res://scenes/playgrounds/teleport_rim.gdshader")
 ## Seconds into the clip: the hole is open on the floor, and the Toon is through it.
 const _DOWN := 1.8
 const _GONE := 3.12
+## The pictures of the holes Clarabelle sells, made by tools/teleports/holes.py. The hole in them is 100
+## across the middle and the picture reaches 170.
+const _ART := "res://assets/toons/accessories/holes/"
+const _REACH := 1.7
+const _BITS := 9
+const _MODEL_OF := preload("res://scenes/catalog/item_model.gd")
+## The dust each one kicks up. White is the usual.
+const _DUST := {
+	"flowers": Color(0.72, 0.9, 0.5), "lily": Color(0.6, 0.88, 1.0), "donut": Color(1.0, 0.76, 0.87), "space": Color(0.68, 0.55, 1.0),
+	"candy": Color(1.0, 0.72, 0.84), "lava": Color(0.5, 0.42, 0.48), "sea": Color(0.97, 0.88, 0.66), "record": Color(0.8, 0.6, 1.0),
+	"pumpkin": Color(1.0, 0.7, 0.36), "gears": Color(0.78, 0.8, 0.86), "burrow": Color(0.72, 0.53, 0.36), "mouth": Color(1.0, 0.65, 0.72),
+	"treasure": Color(1.0, 0.86, 0.42), "storm": Color(0.62, 0.64, 0.8), "party": Color(1.0, 0.8, 0.9), "drain": Color(0.7, 0.92, 1.0),
+}
+## What flies out of these is white in the picture, and comes in candy colors.
+const _PAINTED: PackedStringArray = ["donut", "paint", "party"]
 const _CANDY: Array[Color] = [Color(1.0, 0.86, 0.2), Color(1.0, 0.45, 0.72), Color(0.35, 0.8, 1.0), Color(0.55, 0.92, 0.4), Color(0.8, 0.6, 1.0)]
 
 var _joint: Node3D
@@ -21,6 +36,20 @@ var _full := 1.0
 var _last := -1.0
 var _opened := -10000
 var _coming := false
+## Which of Clarabelle's holes this is. Nothing for the one every Toon has.
+var _look := ""
+var _bits: Array[MeshInstance3D] = []
+
+
+## The teleport this Toon has on, from the accessory list. Empty for the usual one.
+static func worn_by(actor: Node) -> Dictionary:
+	if actor == null or not is_instance_valid(actor):
+		return {}
+	var worn: Variant = actor.get_meta("accessories", {})
+	if not (worn is Dictionary) or not (worn as Dictionary).has("teleport"):
+		return {}
+	var row := _MODEL_OF.record({"id": int((worn as Dictionary)["teleport"])})
+	return row if String(row.get("slot", "")) == "teleport" else {}
 
 
 ## How the Toon's body stretches as they dive in, by seconds into the teleport clip.
@@ -40,7 +69,10 @@ static func _shape(tall: float) -> Vector3:
 	return Vector3(wide, wide, tall)
 
 
-func setup() -> void:
+## `row` is a teleport from the accessory list. One with an act of its own has no hole.
+func setup(row: Dictionary = {}) -> void:
+	if not row.has("act"):
+		_look = String(row.get("look", ""))
 	var packed := load(_MODEL) as PackedScene
 	if packed == null:
 		return
@@ -50,7 +82,10 @@ func setup() -> void:
 	_open_hole(model)
 	_read_clip()
 	_measure(model)
-	_make_rim()
+	if _look == "":
+		_make_rim()
+	else:
+		_make_floor(model)
 	pose_at(0.0)
 	_last = -1.0
 
@@ -73,6 +108,8 @@ func pose_at(seconds: float) -> void:
 		wide = Vector3(1.0 + jiggle, 1.0 - jiggle, 1.0)
 		pose = Transform3D(Basis.from_scale(wide), _center - wide * _center) * pose
 	_joint.transform = pose
+	if not _bits.is_empty():
+		_raise_bits(on_floor, clampf(pose.basis.x.length() / _full, 0.0, 1.0))
 	if _rim != null:
 		var open := clampf(_blend(_frames[frame], _frames[following], blend).basis.x.length() / _full, 0.0, 1.0)
 		_rim.visible = on_floor and open > 0.03
@@ -134,6 +171,92 @@ func _make_rim() -> void:
 	add_child(_rim)
 
 
+## The painted hole takes the place of the plain one, and its cutouts stand around it.
+func _make_floor(model: Node) -> void:
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.visible = false
+	var open := _joint.transform
+	var disc := floor_picture(_look)
+	_joint.add_child(disc)
+	disc.transform = open.affine_inverse() * Transform3D(Basis.from_scale(Vector3(_radius, _radius, 1.0)), _center + Vector3(0.0, 0.0, 0.05))
+	for index in _BITS:
+		var bit := cutout(_look, index % 3)
+		var turn := TAU * (float(index) + 0.5) / float(_BITS)
+		bit.position = _center + Vector3(sin(turn), cos(turn), 0.0) * _radius * 1.32
+		bit.visible = false
+		add_child(bit)
+		_bits.append(bit)
+
+
+## The cutouts spring up one after another as the hole opens, and go back down with it.
+func _raise_bits(on_floor: bool, open: float) -> void:
+	var age := float(Time.get_ticks_msec() - _opened) / 1000.0
+	for index in _bits.size():
+		var own := age - 0.03 * float(index)
+		var tall := (1.0 - exp(-9.0 * own) * cos(own * 15.0)) * open if own > 0.0 and on_floor else 0.0
+		_bits[index].visible = tall > 0.03
+		if _bits[index].visible:
+			var wide := _radius * (0.85 if index % 3 == 0 else 0.7)
+			_bits[index].scale = Vector3(wide * open, wide * tall, wide * open)
+
+
+## The hole from above, a yard across the hole itself, flat in Panda's Z-up space.
+static func floor_picture(look: String) -> MeshInstance3D:
+	var disc := MeshInstance3D.new()
+	disc.name = "Floor"
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 2.0 * _REACH
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_texture = load(_ART + look + ".png") as Texture2D
+	# Always under the cutouts.
+	paint.render_priority = -1
+	quad.material = paint
+	disc.mesh = quad
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return disc
+
+
+## One of the four little pictures that go with a hole. It turns to the camera and stands on its bottom edge.
+static func cutout(look: String, index: int) -> MeshInstance3D:
+	var bit := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.center_offset = Vector3(0.0, 0.48, 0.0)
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.billboard_keep_scale = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_pick_bit(paint, look, index)
+	quad.material = paint
+	bit.mesh = quad
+	bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bit
+
+
+static func _pick_bit(paint: StandardMaterial3D, look: String, index: int) -> void:
+	paint.albedo_texture = load(_ART + look + "_bits.png") as Texture2D
+	paint.texture_repeat = false
+	paint.uv1_scale = Vector3(0.25, 1.0, 1.0)
+	paint.uv1_offset = Vector3(0.25 * float(index), 0.0, 0.0)
+
+
+## The hole lying open with its cutouts up, for a picture of it. It has Z up.
+static func model(look: String) -> Node3D:
+	var shown := Node3D.new()
+	shown.add_child(floor_picture(look))
+	for index in _BITS:
+		var bit := cutout(look, index % 3)
+		var turn := TAU * (float(index) + 0.5) / float(_BITS)
+		bit.position = Vector3(sin(turn), cos(turn), 0.01) * 1.32
+		bit.scale = Vector3.ONE * (0.85 if index % 3 == 0 else 0.7)
+		shown.add_child(bit)
+	return shown
+
+
 ## Cartoon dust thrown out along the ground.
 func _puff(count: int) -> void:
 	var dust := _burst(count, 0.55)
@@ -158,7 +281,7 @@ func _puff(count: int) -> void:
 	dust.damping_max = 11.0
 	dust.scale_amount_min = 0.7
 	dust.scale_amount_max = 1.3
-	dust.color = Color(1.0, 0.99, 0.94, 0.9)
+	dust.color = _DUST.get(_look, Color(1.0, 0.99, 0.94, 0.9))
 	dust.emitting = true
 
 
@@ -167,9 +290,18 @@ func _stars(count: int) -> void:
 	var stars := _burst(count, 0.9)
 	if stars == null:
 		return
-	var star := _star_mesh()
-	star.surface_set_material(0, _sticker(null))
-	stars.mesh = star
+	if _look == "":
+		var star := _star_mesh()
+		star.surface_set_material(0, _sticker(null))
+		stars.mesh = star
+	else:
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE * 2.2
+		var paint := _sticker(null)
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pick_bit(paint, _look, 3)
+		quad.material = paint
+		stars.mesh = quad
 	stars.direction = Vector3.UP
 	stars.spread = 32.0
 	stars.initial_velocity_min = 7.0
@@ -181,6 +313,9 @@ func _stars(count: int) -> void:
 	stars.angular_velocity_max = 320.0
 	stars.scale_amount_min = 0.3
 	stars.scale_amount_max = 0.6
+	if _look != "" and not _PAINTED.has(_look):
+		stars.emitting = true
+		return
 	var ramp := Gradient.new()
 	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
 	var offsets := PackedFloat32Array()

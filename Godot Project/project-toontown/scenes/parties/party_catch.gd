@@ -199,6 +199,7 @@ func _fall_all() -> void:
 		_remove(drop)
 		if String(drop["kind"]) == "anvil":
 			_down = _STUN
+			(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "anvil")
 			sound("target_impact_only")
 		else:
 			# The party board says whose it was.

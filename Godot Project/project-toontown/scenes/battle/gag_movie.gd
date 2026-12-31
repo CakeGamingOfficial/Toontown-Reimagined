@@ -6979,7 +6979,7 @@ func _run_out(actor: ToonActor, still: Callable) -> void:
 		return
 	var portal := _PORTAL.new() as Node3D
 	portal.name = "TeleportPortal"
-	portal.call("setup")
+	portal.call("setup", _PORTAL.worn_by(actor))
 	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
 	if hand == null:
 		actor.add_child(portal)

@@ -194,7 +194,7 @@ func _draw_cell(cell: Control) -> void:
 	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), tint, k)
 	if kind in ["clothing", "accessory"]:
 		_BADGES.draw(cell, item, Vector2(cell.size.x - 19.0 * k, 19.0 * k), 28.0 * k)
-	LOOK.ART.write(cell, _MODEL.kind_name(kind), Vector2(84.0, 15.0) * k, int(13.0 * k), 150.0 * k, tint.darkened(0.35))
+	LOOK.ART.write(cell, _MODEL.kind_name(kind, item), Vector2(84.0, 15.0) * k, int(13.0 * k), 150.0 * k, tint.darkened(0.35))
 	SHEET.wrap(cell, _MODEL.title(item), Rect2(Vector2(9.0, 153.0) * k, Vector2(150.0, 40.0) * k), int(18.0 * k), LOOK.INK)
 	var price := int(item.get("price", 0))
 	if price == 0:

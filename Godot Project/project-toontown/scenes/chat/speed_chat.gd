@@ -1237,6 +1237,7 @@ func _send_whisper(spoken: String, speedchat: bool) -> void:
 
 
 func _publish(spoken: String, speedchat: bool, emote: int = -1) -> void:
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "said")
 	var social := ToonSocial.live()
 	if social != null:
 		social.say(spoken, speedchat, emote)

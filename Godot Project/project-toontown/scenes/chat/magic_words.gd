@@ -101,6 +101,10 @@ const _WORDS: Dictionary = {
 	"setbackpack": "accessory",
 	"shoes": "accessory",
 	"setshoes": "accessory",
+	"gloves": "accessory",
+	"setgloves": "accessory",
+	"hole": "accessory",
+	"sethole": "accessory",
 	"accessory": "accessory",
 	"accessories": "accessory",
 	"acc": "accessory",
@@ -237,7 +241,7 @@ const _USAGE := {
 	"gm": "~togglegm, or ~setgm 1",
 	"districts": "~districts",
 	"district": "~district host, ~district join 127.0.0.1, or ~district open Name",
-	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes",
+	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes, ~gloves, ~hole mot1",
 	"quest": "~quest finish 164, ~quest finish 1, ~quest set 164, or ~quest set 2 175",
 	"taskcredit": "~taskcredit 5, or ~taskcredit 1 for normal",
 	"taskline": "~taskline on, ~taskline go pete 7, ~taskline go sellhq 2, ~taskline task 227, or ~taskline off",
@@ -303,7 +307,7 @@ const _ABOUT := {
 	"gm": "Puts a staff icon over your name. Use 1 to 4 to choose one, or 0 to remove it.",
 	"districts": "Lists the districts, and tells you which one you are in.",
 	"district": "Hosts, joins, opens or closes a district for playing with other people.",
-	"accessory": "Puts on a hat, glasses, backpack or shoes. Naming the type by itself takes that item off.",
+	"accessory": "Puts on a hat, glasses, backpack, shoes, gloves or teleport (~hole). Naming the type by itself takes that item off.",
 	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
 	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
 	"taskline": "Tries out the new taskline before it is ready. on and off switch it for this Toon, go puts a helper on one of their steps, and task gives you one task by number.",
@@ -2588,8 +2592,12 @@ static func _accessory(scene: Node, word: String, args: PackedStringArray) -> St
 			slot = "backpack"
 		"shoes", "setshoes":
 			slot = "shoes"
+		"gloves", "setgloves":
+			slot = "gloves"
+		"hole", "sethole":
+			slot = "teleport"
 	var rest := args
-	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes"].has(rest[0].to_lower()):
+	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes", "gloves", "teleport"].has(rest[0].to_lower()):
 		slot = rest[0].to_lower()
 		rest = rest.slice(1)
 	if rest.is_empty() or rest[0].to_lower() == "off" or rest[0] == "0":

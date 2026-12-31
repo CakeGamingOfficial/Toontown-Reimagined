@@ -20,6 +20,7 @@ const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
+const _ACTS := preload("res://scenes/playgrounds/teleport_acts.gd")
 const _DOOR := preload("res://scenes/interiors/door_motion.gd")
 const _SHOP_DOOR := preload("res://scenes/interiors/shop_door.gd")
 const _HOUSE_DOOR := preload("res://scenes/interiors/house_door.gd")
@@ -846,6 +847,8 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 				tag.visible = false
 			return
 		actor.visible = true
+		if _play_act(actor, puppet, true, pose):
+			return
 		actor.set_hole_clip(true, actor.global_position.y)
 		actor.pose_action("teleport", pose)
 		_stretch(actor, puppet, _PORTAL.dive_shape(pose))
@@ -860,6 +863,8 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 	var total := _IN_OPEN + _IN_HOLD + _IN_OPEN
 	if leap > _JUMP_FROM:
 		total = maxf(total, _IN_OPEN + (leap - _JUMP_FROM))
+	if _PORTAL.worn_by(actor).has("act"):
+		total = _ACTS.BACK
 	if pose >= total:
 		_clear_portal(actor, puppet)
 		actor.visible = true
@@ -867,6 +872,10 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 			tag.visible = true
 		actor.release_pose()
 		actor.set_locomotion(0.0, false, false, 0.016)
+		return
+	if _play_act(actor, puppet, false, pose):
+		if tag != null:
+			tag.visible = actor.visible
 		return
 	var landing := _ensure_hole(actor, puppet, false)
 	if landing != null:
@@ -886,6 +895,22 @@ func _play_portal(actor: ToonActor, puppet: Dictionary, anim: String) -> void:
 	actor.set_hole_clip(false, 0.0)
 	actor.pose_action("leap", _JUMP_FROM + (pose - _IN_OPEN))
 	_stretch(actor, puppet, _PORTAL.pop_shape(pose - _IN_OPEN))
+
+
+## A teleport with an act of its own. False for the ones that use a hole.
+func _play_act(actor: ToonActor, puppet: Dictionary, going: bool, pose: float) -> bool:
+	var act: Variant = puppet.get("act")
+	if not is_instance_valid(act) or bool(act.going) != going:
+		if is_instance_valid(act):
+			act.finish()
+		act = _ACTS.start(actor, going)
+		if act == null:
+			puppet.erase("act")
+			return false
+		act.watched = true
+		puppet["act"] = act
+	act.go(pose)
+	return true
 
 
 func _stretch(actor: ToonActor, puppet: Dictionary, shape: Vector3) -> void:
@@ -909,7 +934,7 @@ func _ensure_hole(actor: ToonActor, puppet: Dictionary, on_hand: bool) -> Node3D
 		portal = _PORTAL.new() as Node3D
 		portal.name = "TeleportPortal"
 		actor.add_child(portal)
-		portal.call("setup")
+		portal.call("setup", _PORTAL.worn_by(actor))
 		puppet["portal"] = portal
 		puppet["hole_down"] = false
 		puppet["hole_set"] = false
@@ -933,6 +958,11 @@ func _clear_portal(actor: ToonActor, puppet: Dictionary) -> void:
 	if puppet.has("own_size"):
 		actor.scale = puppet["own_size"]
 		puppet.erase("own_size")
+	if puppet.has("act"):
+		if is_instance_valid(puppet["act"]):
+			puppet["act"].finish()
+		puppet.erase("act")
+		_show_ground(actor)
 	var portal: Variant = puppet.get("portal")
 	if not (portal is Node):
 		return
@@ -942,6 +972,10 @@ func _clear_portal(actor: ToonActor, puppet: Dictionary) -> void:
 	puppet.erase("hole_down")
 	puppet.erase("hole_set")
 	puppet.erase("sounded")
+	_show_ground(actor)
+
+
+func _show_ground(actor: ToonActor) -> void:
 	actor.set_hole_clip(false, 0.0)
 	var shadow := actor.find_child("drop_shadow", true, false) as Node3D
 	if shadow != null:

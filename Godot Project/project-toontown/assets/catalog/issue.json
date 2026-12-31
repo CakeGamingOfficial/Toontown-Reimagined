@@ -240,6 +240,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -510,6 +550,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -773,6 +853,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -1036,6 +1156,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -1285,6 +1445,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -1555,6 +1755,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -1798,6 +2038,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -2054,6 +2334,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -2282,6 +2602,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -2545,6 +2905,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -2787,6 +3187,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -3022,6 +3462,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -3257,6 +3737,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -3514,6 +4034,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -3742,6 +4302,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -4026,6 +4626,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -4254,6 +4894,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -4503,6 +5183,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -4738,6 +5458,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -5001,6 +5761,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -5237,6 +6037,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -5465,6 +6305,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -5693,6 +6573,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -5928,6 +6848,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -6156,6 +7116,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -6405,6 +7405,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -6640,6 +7680,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -6883,6 +7963,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -7146,6 +8266,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -7374,6 +8534,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -7602,6 +8802,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -7823,6 +9063,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -8079,6 +9359,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -8314,6 +9634,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -8564,6 +9924,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -8813,6 +10213,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -9048,6 +10488,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -9276,6 +10756,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -9511,6 +11031,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -9753,6 +11313,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -10002,6 +11602,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -10245,6 +11885,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -10480,6 +12160,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -10722,6 +12442,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -10978,6 +12738,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -11213,6 +13013,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -11455,6 +13295,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -11683,6 +13563,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -11926,6 +13846,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -12161,6 +14121,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -12403,6 +14403,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -12638,6 +14678,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -13013,6 +15093,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -13437,6 +15557,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -13623,6 +15783,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -13803,6 +16003,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -14220,6 +16460,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -14420,6 +16700,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -14613,6 +16933,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -14820,6 +17180,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -15020,6 +17420,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -15220,6 +17660,46 @@
     "price": 500,
     "gender": "",
     "slot": "glasses"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -15421,6 +17901,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -15621,6 +18141,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -15814,6 +18374,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -16035,6 +18635,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -16228,6 +18868,46 @@
     "price": 1200,
     "gender": "",
     "slot": "backpack"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -16421,6 +19101,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -16614,6 +19334,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 517,
+    "name": "mow17",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 518,
+    "name": "mow18",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 617,
+    "name": "mot17",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 618,
+    "name": "mot18",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -16822,6 +19582,46 @@
     "price": 800,
     "gender": "",
     "slot": "shoes"
+   },
+   {
+    "kind": "accessory",
+    "id": 519,
+    "name": "mow19",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 520,
+    "name": "mow20",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 619,
+    "name": "mot19",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 620,
+    "name": "mot20",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -17036,6 +19836,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 501,
+    "name": "mow1",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 502,
+    "name": "mow2",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 601,
+    "name": "mot1",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 602,
+    "name": "mot2",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -17229,6 +20069,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 503,
+    "name": "mow3",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 504,
+    "name": "mow4",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 603,
+    "name": "mot3",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 604,
+    "name": "mot4",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -17430,6 +20310,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 505,
+    "name": "mow5",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 506,
+    "name": "mow6",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 605,
+    "name": "mot5",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 606,
+    "name": "mot6",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -17630,6 +20550,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 507,
+    "name": "mow7",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 508,
+    "name": "mow8",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 607,
+    "name": "mot7",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 608,
+    "name": "mot8",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 624,
+    "name": "mot24",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -17823,6 +20783,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 509,
+    "name": "mow9",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 510,
+    "name": "mow10",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 609,
+    "name": "mot9",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 610,
+    "name": "mot10",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 625,
+    "name": "mot25",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -18016,6 +21016,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 511,
+    "name": "mow11",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 512,
+    "name": "mow12",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 611,
+    "name": "mot11",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 612,
+    "name": "mot12",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 621,
+    "name": "mot21",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -18217,6 +21257,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 513,
+    "name": "mow13",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 514,
+    "name": "mow14",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 613,
+    "name": "mot13",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 614,
+    "name": "mot14",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 622,
+    "name": "mot22",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ],
   [
@@ -18410,6 +21490,46 @@
     "price": 800,
     "gender": "",
     "slot": "hat"
+   },
+   {
+    "kind": "accessory",
+    "id": 515,
+    "name": "mow15",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 516,
+    "name": "mow16",
+    "price": 600,
+    "gender": "",
+    "slot": "gloves"
+   },
+   {
+    "kind": "accessory",
+    "id": 615,
+    "name": "mot15",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 616,
+    "name": "mot16",
+    "price": 800,
+    "gender": "",
+    "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 623,
+    "name": "mot23",
+    "price": 1500,
+    "gender": "",
+    "slot": "teleport"
    }
   ]
  ],

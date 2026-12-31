@@ -117,6 +117,8 @@ var _cycle_time := {"walk": 0.0, "run": 0.0, "jump": 0.0, "rjump": 0.0, "land": 
 var _extra := {}
 var _accessory_ids := {}
 var _shoe_mesh := ""
+## The gloves this Toon has on. Nothing means the plain ones, in the Toon's own glove color.
+var _gloves: Texture2D
 var _shoe_shown := ""
 static var _accessory_book: Dictionary = {}
 var _idle_time := 0.0
@@ -2026,6 +2028,7 @@ func _dress_body(body: Node) -> void:
 	var hide_curl := false
 	_shoe_mesh = ""
 	_shoe_shown = ""
+	_gloves = null
 	for slot in _accessory_ids.keys():
 		var item: Dictionary = items.get(str(int(_accessory_ids[slot])), {})
 		if item.is_empty():
@@ -2041,6 +2044,9 @@ func _dress_body(body: Node) -> void:
 		elif kind == "shoes":
 			_shoe_mesh = String(item.get("mesh", ""))
 			_paint_shoes(body, item)
+		elif kind == "gloves":
+			_gloves = _mapped(String(item.get("texture", "")))
+	_paint_gloves(body)
 	_set_named_visible(body, "ears", not hide_ears)
 	_set_named_visible(body, "inner", not hide_ears)
 	_set_named_visible(body, "curl", not hide_curl)
@@ -2116,6 +2122,27 @@ func _retint_accessory(node: Node, texture: Texture2D) -> void:
 		mesh.material_override = _body_material(found, Color.WHITE, 0.0)
 	for child in node.get_children():
 		_retint_accessory(child, texture)
+
+
+func _paint_gloves(body: Node) -> void:
+	var hands: Array = []
+	_collect_named_meshes(body, "hands", hands)
+	for mesh: MeshInstance3D in hands:
+		var material := mesh.material_override as ShaderMaterial
+		if material == null:
+			continue
+		var picture := _glove_picture(mesh)
+		material.set_shader_parameter("albedo_color", _glove_tint())
+		material.set_shader_parameter("use_albedo_texture", 1.0 if picture != null else 0.0)
+		material.set_shader_parameter("albedo_texture", picture)
+
+
+func _glove_picture(mesh: MeshInstance3D) -> Texture2D:
+	return _gloves if _gloves != null else _own_picture(mesh)
+
+
+func _glove_tint() -> Color:
+	return Color.WHITE if _gloves != null else ToonStyle.fur_color(_style.glove_color)
 
 
 func _paint_shoes(body: Node, item: Dictionary) -> void:
@@ -2843,8 +2870,8 @@ func _recolor(node: Node) -> void:
 			var texture: Texture2D = null
 			var paint := false
 			if part == "hands":
-				color = ToonStyle.fur_color(_style.glove_color)
-				texture = _own_picture(mesh)
+				color = _glove_tint()
+				texture = _glove_picture(mesh)
 				paint = true
 			elif part == "arms" or part == "neck":
 				color = _style.painted_color("arm")

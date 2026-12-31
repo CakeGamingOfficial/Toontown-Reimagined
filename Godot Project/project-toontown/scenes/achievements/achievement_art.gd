@@ -7,10 +7,15 @@ const _MAP := preload("res://scenes/shticker/map_places.gd")
 const _LAND := preload("res://assets/gui/worldmap/land.webp")
 const _FACES := preload("res://scenes/cogs/cog_faces.gd")
 
+## A picture that nothing holds on to is thrown away right after it is drawn.
+static var _held := {}
+
 
 static func picture(art: String) -> Texture2D:
 	if art.begins_with("res://"):
-		return load(art) as Texture2D
+		if not _held.has(art):
+			_held[art] = load(art) as Texture2D
+		return _held[art]
 	if _FACES.kept(art) == null:
 		_FACES.ask(art)
 	return _FACES.kept(art)

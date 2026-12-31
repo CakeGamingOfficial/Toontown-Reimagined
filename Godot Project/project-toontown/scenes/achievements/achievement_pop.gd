@@ -112,6 +112,6 @@ func _draw() -> void:
 	var left := area.position.x + 88.0 * k
 	var wide := box.x - 104.0 * k
 	var y := area.position.y
-	_ART.write(self, String(_shown.get("head", "Achievement Earned!")), Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, String(_shown.get("head", "Rare Achievement Earned!" if bool(_shown.get("rare", false)) else "Achievement Earned!")), Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
 	_ART.write(self, String(_shown["title"]), Vector2(left, y + 41.0 * k), int(22.0 * k), wide, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 	_ART.write(self, String(_shown["words"]), Vector2(left, y + 63.0 * k), int(14.0 * k), wide, Color(_ART.INK, 0.8), Color.TRANSPARENT, 0, 0.0)

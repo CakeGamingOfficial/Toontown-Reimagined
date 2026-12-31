@@ -996,6 +996,7 @@ func scratch() -> void:
 
 
 func _scratched() -> void:
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "scratch")
 	_mood = _LIFE.nudge(_mood, {
 		"affection": 0.45, "anger": -0.1, "boredom": -0.8, "excitement": 0.5,
 		"fatigue": -0.25, "loneliness": -0.2, "playfulness": 0.1,

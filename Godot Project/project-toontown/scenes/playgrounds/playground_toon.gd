@@ -74,6 +74,7 @@ const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
 const _PET_GUI := preload("res://scenes/pets/pet_shop_gui.gd")
 const _PORTAL := preload("res://scenes/playgrounds/teleport_portal.gd")
+const _ACTS := preload("res://scenes/playgrounds/teleport_acts.gd")
 ## How fast a Toon goes through a door, and how far they walk out of one.
 const _DOOR_PACE := 7.6
 const _STEP_OUT := 4.6
@@ -150,6 +151,7 @@ const GRAVITY := 64.348
 ## the Silly Meter extension set 32.174 * 0.75, and only on the estate.
 const _APRIL_GRAVITY := 32.174 * 0.75
 const JUMP_FORCE := 24.0
+const _FEATS := preload("res://scenes/achievements/achievements.gd")
 const JUMP_LOCK := 0.2
 const HARD_LAND := -30.0
 const HARD_LOCK := 0.3
@@ -5939,36 +5941,45 @@ func _play_teleport_out() -> bool:
 	_locked = true
 	_filming = true
 	_portaling = true
+	_FEATS.note("hole")
 	_body.velocity = Vector3.ZERO
 	_player.set_look_enabled(false)
 	_show_shadow(false)
-	var portal := _make_portal()
-	var hand := _find(_player, "def_joint_right_hold")
-	if hand == null:
-		_player.add_child(portal)
-	else:
-		hand.add_child(portal)
-	portal.transform = Transform3D.IDENTITY
-	portal.call("pose_at", 0.0)
-	var sounded := false
-	var dropped := false
+	# One of Clarabelle's wackiest does everything itself.
+	var act := _ACTS.start(_player, true)
+	var portal: Node3D = act
+	if act == null:
+		portal = _make_portal()
+		var hand := _find(_player, "def_joint_right_hold")
+		if hand == null:
+			_player.add_child(portal)
+		else:
+			hand.add_child(portal)
+		portal.transform = Transform3D.IDENTITY
+		portal.call("pose_at", 0.0)
+	var sounded := act != null
+	var dropped := act != null
 	var elapsed := 0.0
 	var view := _hold_view()
+	view["far"] = 1.75 if act == null else 2.5
 	var size := _player.scale
 	var cover: ColorRect = null
 	while elapsed < _OUT_TIME:
 		if _remotes != null:
 			_remotes.note_clip(_heading, "teleport", elapsed)
 		_portal_view(view, smoothstep(0.0, 1.1, elapsed))
-		_player.scale = size * _PORTAL.dive_shape(elapsed)
 		if elapsed > 3.0:
 			if cover == null:
 				cover = _blackout()
-			_aim_iris(cover, _player.to_global(Vector3(0.0, 1.2, 0.6)))
+			_aim_iris(cover, act.focus() if act != null else _player.to_global(Vector3(0.0, 1.2, 0.6)))
 			cover.color.a = clampf((elapsed - 3.0) / (_OUT_TIME - 3.0), 0.0, 1.0)
-		_player.set_hole_clip(true, _player.global_position.y)
-		_player.pose_action("teleport", elapsed)
-		portal.call("pose_at", elapsed)
+		if act != null:
+			act.go(elapsed)
+		else:
+			_player.scale = size * _PORTAL.dive_shape(elapsed)
+			_player.set_hole_clip(true, _player.global_position.y)
+			_player.pose_action("teleport", elapsed)
+			portal.call("pose_at", elapsed)
 		if elapsed >= _SOUND_AT and not sounded:
 			sounded = true
 			_play_teleport_sound()
@@ -5984,7 +5995,9 @@ func _play_teleport_out() -> bool:
 			_cam_view = int(view["view"])
 			return false
 		elapsed += get_process_delta_time()
-	if is_instance_valid(portal):
+	if act != null:
+		act.finish()
+	elif is_instance_valid(portal):
 		portal.queue_free()
 	_player.set_hole_clip(false, 0.0)
 	_player.scale = size
@@ -6015,7 +6028,7 @@ func _hold_view() -> Dictionary:
 func _portal_view(view: Dictionary, blend: float) -> void:
 	_cam_yaw = lerpf(float(view["yaw"]), 38.0, blend)
 	_cam_pitch = lerpf(float(view["pitch"]), 17.0, blend)
-	_cam_distance = lerpf(float(view["distance"]), maxf(float(view["distance"]), 1.75), blend)
+	_cam_distance = lerpf(float(view["distance"]), maxf(float(view["distance"]), float(view.get("far", 1.75))), blend)
 
 
 func _portal_in() -> void:
@@ -6028,6 +6041,9 @@ func _portal_in() -> void:
 	_player.set_look_enabled(false)
 	_show_shadow(false)
 	var view := _hold_view()
+	var act := _ACTS.start(_player, false)
+	if act != null:
+		view["far"] = 2.5
 	var size := _player.scale
 	_portal_view(view, 1.0)
 	_feel.snap_camera()
@@ -6039,16 +6055,20 @@ func _portal_in() -> void:
 	var cover := _blackout()
 	if _remotes != null:
 		_remotes.note_clip(_heading, "arrival", 0.0)
-	_player.pose_action("teleport", _player.action_length("teleport"))
-	var portal := _make_portal()
-	_body.add_child(portal)
-	portal.global_transform = _player.global_transform
-	portal.global_position = _player.to_global(Vector3(0.0, -2.4, 0.0))
-	portal.call("pose_at", _OUT_TIME)
+	var portal: Node3D = act
+	if act == null:
+		_player.pose_action("teleport", _player.action_length("teleport"))
+		portal = _make_portal()
+		_body.add_child(portal)
+		portal.global_transform = _player.global_transform
+		portal.global_position = _player.to_global(Vector3(0.0, -2.4, 0.0))
+		portal.call("pose_at", _OUT_TIME)
 	var leap := _player.action_length("leap")
 	var total := _IN_OPEN + _IN_HOLD + _IN_OPEN
 	if leap > _JUMP_FROM:
 		total = maxf(total, _IN_OPEN + (leap - _JUMP_FROM))
+	if act != null:
+		total = _ACTS.BACK
 	var elapsed := 0.0
 	var shown := false
 	while elapsed < total:
@@ -6056,10 +6076,13 @@ func _portal_in() -> void:
 			_remotes.note_clip(_heading, "arrival", elapsed)
 		_portal_view(view, 1.0 - smoothstep(total - 0.7, total, elapsed))
 		if is_instance_valid(cover):
-			_aim_iris(cover, _player.to_global(Vector3(0.0, 0.0, 1.5)))
+			_aim_iris(cover, act.focus() if act != null else _player.to_global(Vector3(0.0, 0.0, 1.5)))
 			cover.color.a = clampf(1.0 - elapsed / 0.4, 0.0, 1.0)
-		portal.call("pose_at", _arrival_hole_time(elapsed))
-		if elapsed >= _IN_OPEN and not shown:
+		if act != null:
+			act.go(elapsed)
+		else:
+			portal.call("pose_at", _arrival_hole_time(elapsed))
+		if act == null and elapsed >= _IN_OPEN and not shown:
 			shown = true
 			_player.visible = true
 		if shown:
@@ -6071,7 +6094,9 @@ func _portal_in() -> void:
 			_cam_view = int(view["view"])
 			return
 		elapsed += get_process_delta_time()
-	if is_instance_valid(portal):
+	if act != null:
+		act.finish()
+	elif is_instance_valid(portal):
 		portal.queue_free()
 	if is_instance_valid(cover):
 		cover.queue_free()
@@ -6103,7 +6128,7 @@ func _arrival_hole_time(elapsed: float) -> float:
 func _make_portal() -> Node3D:
 	var portal: Node3D = _PORTAL.new() as Node3D
 	portal.name = "TeleportPortal"
-	portal.call("setup")
+	portal.call("setup", _PORTAL.worn_by(_player))
 	return portal
 
 
@@ -6335,6 +6360,9 @@ func _walk(delta: float) -> void:
 	var ground := _swim.glide(wanted, Vector2(_body.velocity.x, _body.velocity.z), delta) if swimming else _feel.move(wanted, on_floor, delta)
 	_body.velocity.x = ground.x
 	_body.velocity.z = ground.y
+	if on_floor and not swimming and speed != 0.0:
+		var went := _body.get_real_velocity()
+		_FEATS.ran(minf(Vector2(went.x, went.z).length(), ground.length()) * delta)
 	var jumped := false
 	var impact := _body.velocity.y
 	if on_floor:
@@ -6349,6 +6377,7 @@ func _walk(delta: float) -> void:
 		_jumping = false
 	elif hop:
 		_body.velocity.y = JUMP_FORCE
+		_FEATS.note("jump")
 		jumped = true
 		_jumping = true
 	elif on_floor and _body.has_meta("spring") and may_jump:

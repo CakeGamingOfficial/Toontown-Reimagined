@@ -10,6 +10,8 @@ extends RefCounted
 ##            so a Toon gets credit for things it did before achievements were added
 ##     art    a picture: the path of a file, "cog_f" or "boss_vp" for a Cog's picture, or
 ##            "map_2000" for a place on the map
+## Two more words can follow the tint: a riddle that is shown until it is earned, and true
+## for the ones that are rare.
 ## Something the game does not save can be counted with `note`, and its fact is "did:name".
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
@@ -18,14 +20,18 @@ const _FISH := preload("res://scenes/fishing/fish_tank.gd")
 const _GOLF := preload("res://scenes/golf/golf_records.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _GAGS := preload("res://scenes/battle/battle_menu.gd")
+const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _PATH := "user://achievements.json"
 const PLACES := 0
 const GAGS := 1
 const COGS := 2
 const SUITS := 3
 const LIFE := 4
-const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life"]
+const WACKY := 5
+const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life", "Wacky"]
 const _ICONS := "res://assets/gui/quests/icons/%s.png"
+const _FUNNY := "res://assets/gui/achievements/%s.svg"
 const _MAPS := "res://assets/gui/worldmap/%s.png"
 const _DEPTS: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 const _DEPT_ART: PackedStringArray = ["boss", "law", "cash", "sell", "proto"]
@@ -35,10 +41,14 @@ const _GREEN := Color(0.35, 0.75, 0.3)
 const _PINK := Color(0.95, 0.45, 0.7)
 const _BLUE := Color(0.22, 0.6, 0.96)
 const _GOLD := Color(0.98, 0.7, 0.15)
+const _PURPLE := Color(0.6, 0.42, 0.85)
+const _MILE := 5280.0
+const _BLACK := 26
 
 static var _rows: Array[Dictionary] = []
 static var _saved := {}
 static var _loaded := false
+static var _ran := 0.0
 
 
 static func rows() -> Array[Dictionary]:
@@ -47,8 +57,8 @@ static func rows() -> Array[Dictionary]:
 	return _rows
 
 
-static func _add(id: String, group: int, title: String, words: String, goal: int, fact: String, art: String, tint: Color) -> void:
-	_rows.append({"id": id, "group": group, "title": title, "words": words, "goal": goal, "fact": fact, "art": art, "tint": tint})
+static func _add(id: String, group: int, title: String, words: String, goal: int, fact: String, art: String, tint: Color, riddle := "", rare := false) -> void:
+	_rows.append({"id": id, "group": group, "title": title, "words": words, "goal": goal, "fact": fact, "art": art, "tint": tint, "riddle": riddle, "rare": rare})
 
 
 static func _build() -> void:
@@ -99,6 +109,37 @@ static func _build() -> void:
 	_add("kart", LIFE, "New Set of Wheels", "Get a kart", 1, "kart", _ICONS % "kart", _PINK)
 	_add("race_1", LIFE, "Checkered Flag", "Qualify in a race", 1, "races", _ICONS % "kart", _PINK)
 	_add("golf_1", LIFE, "Fore!", "Finish a round of MiniGolf", 1, "golf", _ICONS % "golf", _GREEN)
+	_build_wacky()
+
+
+static func _build_wacky() -> void:
+	_add("jump", WACKY, "Spring in Your Step", "Jump 1,000 times", 1000, "did:jump", _FUNNY % "spring", _GREEN)
+	_add("miles", WACKY, "Toon Marathon", "Run 26 miles", 26, "miles", _FUNNY % "shoe", _BLUE)
+	_add("cannon", WACKY, "Loose Cannon", "Get shot out of a cannon 25 times", 25, "did:cannon", _FUNNY % "cannon", _GOLD)
+	_add("holes", WACKY, "Hole-y Moly", "Teleport 100 times", 100, "did:hole", _ICONS % "hole", _PURPLE)
+	_add("chatty", WACKY, "Motor Mouth", "Say 500 things out loud", 500, "did:said", _FUNNY % "mouth", _PINK)
+	_add("scratch", WACKY, "You Scratch My Back", "Scratch a Doodle 50 times", 50, "did:scratch", _FUNNY % "paw", _PURPLE)
+	_add("boots", WACKY, "If the Boot Fits", "Reel in 10 old boots", 10, "did:boot", _FUNNY % "boot", _BLUE)
+	_add("anvils", WACKY, "Heavy Headed", "Get bonked by 10 anvils in Party Catch", 10, "did:anvil", _FUNNY % "anvil", _BLUE)
+	_add("missed", WACKY, "Is This Thing On?", "Miss with 100 gags", 100, "did:miss", _FUNNY % "mic", _PURPLE)
+	_add("sad_25", WACKY, "Drama Club", "Go sad 25 times", 25, "did:sad", _FUNNY % "mask", _GOLD)
+	_add("slips", WACKY, "You're Fired!", "Get rid of 10 Cogs with pink slips", 10, "did:slip", _FUNNY % "slip", _GREEN)
+	_add("cupcake", WACKY, "Just Desserts", "Finish off a level 8 or higher Cog with a Cupcake", 1, "did:cupcake", _GAGS._ICONS[ToonLoadout.TRACK_NAMES.find("Throw") * ToonLoadout.LEVEL_COUNT].resource_path, _PINK)
+	_add("too_much", WACKY, "A Bit Much", "Finish off a level 1 Cog with a level 7 gag", 1, "did:too_much", _GAGS._ICONS[ToonLoadout.TRACK_NAMES.find("Drop") * ToonLoadout.LEVEL_COUNT + 6].resource_path, _GREEN)
+	_add("broke", WACKY, "Not a Bean", "Have no jellybeans at all, not even in the bank", 1, "broke", _FUNNY % "moth", _PURPLE)
+	_add("bank", WACKY, "Full of Beans", "Fill up your jellybean bank", 1, "bank", _FUNNY % "bank", _GREEN)
+	_add("dressy", WACKY, "Fashion Disaster", "Wear a hat, glasses, a backpack, shoes and gloves all at once", 5, "dressy", _FUNNY % "fancy", _GREEN)
+	_add("ace", WACKY, "Hole Lot of Luck", "Get 10 holes in one", 10, "aces", _FUNNY % "ace", _PINK, "", true)
+	_add("strike", WACKY, "Strike!", "Be there when 4 Cogs go down in one round", 1, "did:strike", _FUNNY % "pins", _BLUE, "", true)
+	_add("whisker", WACKY, "By a Whisker", "Finish off a Cog with only 1 Laff left", 1, "did:whisker", _FUNNY % "whisker", _BLUE, "", true)
+	_add("solo", WACKY, "One-Toon Show", "Take back a five-story Cog building all by yourself", 1, "did:solo", _FUNNY % "spot", _PURPLE, "", true)
+	_add("last", WACKY, "Fashionably Late", "Qualify in a race of 4, and still come in last", 1, "did:last", _FUNNY % "snail", _PURPLE, "", true)
+	_add("sevens", WACKY, "Lucky Sevens", "Have exactly 777 jellybeans in your jar", 1, "sevens", _FUNNY % "seven", _PINK, "Some jars are luckier than others...", true)
+	_add("sleepy", WACKY, "Sleepwalker", "Be in Donald's Dreamland at midnight in Toontown", 1, "sleepy", _FUNNY % "moon", _BLUE, "Where do you go when the clock strikes twelve?")
+	_add("black_cat", WACKY, "Bad Luck Charm", "Play as a black Cat on Halloween or on Friday the 13th", 1, "black_cat", _FUNNY % "cat", _PURPLE, "Cross your own path on a very unlucky day...", true)
+	_add("new_year", WACKY, "Happy Toon Year!", "Play on New Year's Day", 1, "new_year", _FUNNY % "hat", _PINK, "Start things off with a laugh...", true)
+	_add("fool", WACKY, "April Toon", "Play on April Toons' Day", 1, "fool", _FUNNY % "fool", _GREEN, "The silliest day of the year. No kidding...", true)
+	_add("wacky_all", WACKY, "Certifiably Silly", "Earn every other Wacky achievement", _rows.filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY).size(), "wacky", _FUNNY % "silly", _GOLD, "", true)
 
 
 static func _dept_at(zone: int) -> int:
@@ -158,7 +199,32 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	known["kart"] = int(KartGarage.has_kart())
 	known["races"] = KartGarage.history().filter(func(times: Variant) -> bool: return int(times) > 0).size() + KartGarage.old_cups()
 	known["golf"] = _GOLF.history()[0]
+	known["aces"] = _GOLF.history()[2]
+	known["miles"] = floori(float(known.get("did:feet", 0)) / _MILE)
+	known["broke"] = int(_BEANS.spendable() == 0)
+	known["bank"] = int(_BEANS.bank() >= _BEANS.BANK_MAX)
+	known["sevens"] = int(_BEANS.pouch() == 777)
+	var dressed := ((load("res://scenes/catalog/catalog_closet.gd") as GDScript).call("accessory_ids") as Dictionary).duplicate()
+	dressed.erase("teleport")
+	known["dressy"] = dressed.size()
+	_add_days(known, Time.get_datetime_dict_from_system())
+	known["wacky"] = rows().filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY and String(row["id"]) != "wacky_all" and earned(String(row["id"])) > 0).size()
 	return known
+
+
+## The ones that only a certain day or hour can give.
+static func _add_days(known: Dictionary, day: Dictionary) -> void:
+	var month := int(day["month"])
+	var date := int(day["day"])
+	known["new_year"] = int(month == 1 and date == 1)
+	known["fool"] = int(month == 4 and date == 1)
+	var style := ToonRoster.selected_style()
+	var unlucky := (month == 10 and date == 31) or (date == 13 and int(day["weekday"]) == Time.WEEKDAY_FRIDAY)
+	known["black_cat"] = int(unlucky and style != null and style.species() == "c" and style.head_color == _BLACK)
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene := tree.current_scene if tree != null else null
+	var dreaming := scene != null and scene.scene_file_path.get_file() == "donalds_dreamland.tscn"
+	known["sleepy"] = int(dreaming and _DAY.hour_now() < 1.0)
 
 
 static func have(row: Dictionary, known: Dictionary) -> int:
@@ -202,14 +268,22 @@ static func look(tasks: ToonTasks, loadout: ToonLoadout) -> Array[Dictionary]:
 
 
 ## Counts something the game does not save anywhere else, such as "sad".
-static func note(what: String) -> void:
+static func note(what: String, many := 1) -> void:
 	if ToonRoster.avatar_id() <= 0:
 		return
 	var mine := _mine()
 	var did: Dictionary = mine.get("did", {})
-	did[what] = int(did.get(what, 0)) + 1
+	did[what] = int(did.get(what, 0)) + many
 	mine["did"] = did
 	_keep(mine)
+
+
+## A little more running. It is written down every 200 feet.
+static func ran(feet: float) -> void:
+	_ran += feet
+	if _ran >= 200.0:
+		note("feet", int(_ran))
+		_ran = 0.0
 
 
 static func _mine() -> Dictionary:

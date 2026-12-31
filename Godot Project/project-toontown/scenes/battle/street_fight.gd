@@ -3,6 +3,7 @@ extends Node
 ## The street copy of a battle. The server decides the round. This shows the
 ## face-off, the gag each toon picked, and then plays the movie.
 
+const _FEATS := preload("res://scenes/achievements/achievements.gd")
 const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
@@ -185,6 +186,11 @@ static func attach(host: Node) -> void:
 	var node: Node = load("res://scenes/battle/street_fight.gd").new()
 	node.name = "StreetFight"
 	host.add_child(node)
+
+
+## How many Cogs have gone down in the round that is playing.
+var _strikes := 0
+var _strike_round := -1
 
 
 func _ready() -> void:
@@ -1702,6 +1708,9 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	var kind := String(beat.get("kind", ""))
 	if not _mine(fight) or not kind in ["gag", "fire", "wreck"]:
 		return
+	var own := int(beat.get("toon", 0)) == ToonNet.peer_id()
+	if own and kind == "gag" and not bool(beat.get("hit", false)):
+		_FEATS.note("miss")
 	# A v2.0 gets back up. That knockdown is not a defeat. The Skelecog
 	# that stays down is the one QuestManagerAI puts in suitsKilled.
 	if bool(beat.get("revived", false)):
@@ -1734,6 +1743,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 			if bool((item as Dictionary).get("had_revives", false)):
 				revives = maxi(revives, 1)
 			break
+	_note_feats(beat, own, level)
 	var tasks := ToonTasks.live()
 	if facility and outfit != "":
 		var met := CogGallery.note_mini_boss(outfit, code)
@@ -1747,6 +1757,31 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		var how: Dictionary = _task_watch.how(beat)
 		how.merge(sort)
 		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, how)
+
+
+## The silly things a defeat can earn an achievement for.
+func _note_feats(beat: Dictionary, own: bool, level: int) -> void:
+	if _strike_round != _show_gen:
+		_strike_round = _show_gen
+		_strikes = 0
+	_strikes += 1
+	if _strikes == 4:
+		_FEATS.note("strike")
+	if not own:
+		return
+	if String(beat.get("kind", "")) == "fire":
+		_FEATS.note("slip")
+		return
+	var loadout := _loadout()
+	if loadout != null and loadout.hp == 1:
+		_FEATS.note("whisker")
+	if String(beat.get("kind", "")) != "gag":
+		return
+	var gag := int(beat.get("level", -1))
+	if level >= 8 and gag == 0 and ToonLoadout.TRACK_NAMES[int(beat.get("track", 0))] == "Throw":
+		_FEATS.note("cupcake")
+	elif level == 1 and gag == 6:
+		_FEATS.note("too_much")
 
 
 ## What only ToonTasks ask about a Cog: which version it is, whether it is a laser

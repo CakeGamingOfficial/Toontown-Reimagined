@@ -31,13 +31,14 @@ const _NOTES: Array[String] = [
 ## Each tab's piece, and what to call it.
 const _PAGES := [
 	["shirt", "Shirts"], ["bottom", "Bottoms"], ["hat", "Hats"], ["glasses", "Glasses"],
-	["backpack", "Backpacks"], ["shoes", "Shoes"], ["outfits", "Outfits"],
+	["backpack", "Backpacks"], ["shoes", "Shoes"], ["gloves", "Gloves"], ["teleport", "Teleports"], ["outfits", "Outfits"],
 ]
 ## The middle of what the camera looks at and how much it sees, both in Toon heights, then
 ## how far above that the camera is for each step back.
 const _FRAMES := {
 	"hat": Vector3(0.92, 1.15, 0.08), "glasses": Vector3(0.78, 0.75, 0.05),
 	"backpack": Vector3(0.52, 1.25, 0.2), "shoes": Vector3(0.12, 0.62, 0.16),
+	"gloves": Vector3(0.36, 0.85, 0.12), "teleport": Vector3(0.35, 2.3, 0.5),
 }
 const _WHOLE := Vector3(0.56, 1.75, 0.12)
 ## Backpacks are looked at from behind and a little to the side.
@@ -67,6 +68,7 @@ var _cells: Array[Button] = []
 var _dots: Array[Button] = []
 var _shots: Dictionary[String, Texture2D] = {}
 var _booth: SubViewport
+var _hole: Node3D
 var _shuffle_button: Button
 var _save_button: Button
 var _done_button: Button
@@ -216,8 +218,8 @@ func _home(view: Vector2) -> Vector2:
 
 func _seat() -> void:
 	for index in _tabs.size():
-		_tabs[index].position = Vector2(16.0, 63.0 + 87.5 * index) * k
-		_tabs[index].size = Vector2(80.0, 83.0) * k
+		_tabs[index].position = Vector2(16.0, 63.0 + 68.0 * index) * k
+		_tabs[index].size = Vector2(80.0, 65.0) * k
 		_tabs[index].queue_redraw()
 	var low := tall - 114.0
 	if not _dots.is_empty():
@@ -282,6 +284,8 @@ func _heading_words() -> String:
 		var on := _outfit_on()
 		return String(_outfits[on].get("name", "")) if on >= 0 else "Outfits"
 	var item := _on_item(_page)
+	if item.is_empty() and _page == "teleport":
+		return "Portable Hole"
 	if item.is_empty():
 		return "No %s" % String(_PAGES[_page_index(_page)][1])
 	if int(item.get("id", -1)) < 0:
@@ -289,12 +293,17 @@ func _heading_words() -> String:
 	return _MODEL.title(item)
 
 
+## Every Toon has the plain hole, so there is always one.
+static func _bare_word(page: String) -> String:
+	return "Classic" if page == "teleport" else "None"
+
+
 static func _page_index(page: String) -> int:
 	return _PAGES.find_custom(func(row: Array) -> bool: return String(row[0]) == page)
 
 
 static func _tint(page: String) -> Color:
-	var tints: Array[Color] = [LOOK.BLUE, LOOK.ORANGE, LOOK.RED, LOOK.TEAL, LOOK.PURPLE, LOOK.GREEN, LOOK.PINK]
+	var tints: Array[Color] = [LOOK.BLUE, LOOK.ORANGE, LOOK.RED, LOOK.TEAL, LOOK.PURPLE, LOOK.GREEN, LOOK.YELLOW.darkened(0.15), LOOK.BLUE.lerp(LOOK.PURPLE, 0.5), LOOK.PINK]
 	return tints[_page_index(page)]
 
 
@@ -335,6 +344,7 @@ func _turn_page(page: String) -> void:
 		_turning = true
 		_turn_goal = _front + (_BEHIND if page == "backpack" else 0.0)
 	_page = page
+	_lay_hole()
 	_fill()
 	_show_worn.call_deferred()
 
@@ -424,7 +434,7 @@ func _pieces_in(cell: Button) -> Array[Dictionary]:
 static func _outfit_pieces(outfit: Dictionary) -> Array[Dictionary]:
 	var pieces: Array[Dictionary] = [outfit["shirt"], outfit["bottom"]]
 	var worn: Dictionary = outfit["worn"]
-	for page: Array in _PAGES.slice(2, 6):
+	for page: Array in _PAGES.slice(2, -1):
 		if worn.has(page[0]):
 			pieces.append({"kind": "accessory", "id": int(worn[page[0]]), "slot": page[0]})
 	return pieces
@@ -442,17 +452,17 @@ func _draw_tab(tab: Button, index: int) -> void:
 	var rim := tint if the_open or tab.is_hovered() else tint.lerp(Color(0.86, 0.84, 0.78), 0.6)
 	LOOK.ART.blob(tab, area, 13.0 * k, rim.darkened(0.3), rim.darkened(0.3))
 	LOOK.ART.blob(tab, area.grow(-2.0 * k), 11.0 * k, rim.lightened(0.15), rim)
-	LOOK.ART.blob(tab, Rect2(Vector2(6.0, 6.0) * k, Vector2(68.0, 52.0) * k), 9.0 * k, Color.WHITE, Color(0.97, 0.91, 0.77))
-	var hub := Vector2(40.0, 32.0) * k
+	LOOK.ART.blob(tab, Rect2(Vector2(6.0, 6.0) * k, Vector2(68.0, 36.0) * k), 9.0 * k, Color.WHITE, Color(0.97, 0.91, 0.77))
+	var hub := Vector2(40.0, 24.0) * k
 	if page == "outfits":
-		LOOK.icon(tab, "heart", hub, 19.0 * k, tint)
+		LOOK.icon(tab, "heart", hub, 16.0 * k, tint)
 	else:
 		var shot := _shot_of(_on_item(page))
 		if shot != null:
-			tab.draw_texture_rect(shot, Rect2(hub - Vector2.ONE * 24.0 * k, Vector2.ONE * 48.0 * k), false)
+			tab.draw_texture_rect(shot, Rect2(hub - Vector2.ONE * 18.0 * k, Vector2.ONE * 36.0 * k), false)
 		elif _on_item(page).is_empty():
-			LOOK.ART.write(tab, "None", hub, int(15.0 * k), 60.0 * k, LOOK.GREY)
-	LOOK.ART.write(tab, String(_PAGES[index][1]), Vector2(40.0, 69.0) * k, int(14.0 * k), 72.0 * k, Color.WHITE, rim.darkened(0.6), int(4.0 * k))
+			LOOK.ART.write(tab, _bare_word(page), hub, int(15.0 * k), 60.0 * k, LOOK.GREY)
+	LOOK.ART.write(tab, String(_PAGES[index][1]), Vector2(40.0, 52.5) * k, int(14.0 * k), 72.0 * k, Color.WHITE, rim.darkened(0.6), int(4.0 * k))
 
 
 func _draw_cell(cell: Button, index: int) -> void:
@@ -462,7 +472,7 @@ func _draw_cell(cell: Button, index: int) -> void:
 	if shot != null:
 		cell.draw_texture_rect(shot, Rect2(Vector2.ZERO, cell.size).grow(-9.0 * k), false)
 	elif _bare(item):
-		LOOK.ART.write(cell, "None", cell.size * 0.5, int(22.0 * k), cell.size.x - 16.0 * k, LOOK.INK)
+		LOOK.ART.write(cell, _bare_word(_page), cell.size * 0.5, int(22.0 * k), cell.size.x - 16.0 * k, LOOK.INK)
 	if not _extras.has(_page) and _designs[index].size() > 1:
 		# There are more colors of this one.
 		for spot in 3:
@@ -723,6 +733,22 @@ func _pick(index: int) -> void:
 		_choose(_in_color(_designs[index]))
 
 
+## On the teleport tab, the one that is picked lies open under the Toon.
+func _lay_hole() -> void:
+	if _hole != null and is_instance_valid(_hole):
+		_hole.queue_free()
+	_hole = null
+	if _page != "teleport" or _actor == null or not is_instance_valid(_actor) or not _worn.has("teleport"):
+		return
+	_hole = _MODEL.make({"kind": "accessory", "id": int(_worn["teleport"])})
+	if _hole == null:
+		return
+	_actor.get_parent().add_child(_hole)
+	var row := _MODEL.record({"id": int(_worn["teleport"])})
+	_hole.global_position = _actor.global_position + Vector3.UP * 0.05
+	_hole.scale = Vector3.ONE * (0.55 if row.has("act") else 1.5)
+
+
 ## The color the Toon already has on, when the new design comes in it.
 func _in_color(design: Array) -> int:
 	var rows := _rows()
@@ -751,6 +777,7 @@ func _put_on(item: Dictionary) -> void:
 		_worn[_page] = int(item["id"])
 	if _actor != null and is_instance_valid(_actor):
 		_actor.wear_accessories(_worn)
+	_lay_hole()
 	_refresh()
 
 
@@ -961,6 +988,8 @@ func _escape() -> void:
 func _close() -> void:
 	_spin = 0.0
 	_apply_heading(_first_heading)
+	if _hole != null and is_instance_valid(_hole):
+		_hole.queue_free()
 	_release_camera()
 	shut.emit()
 	queue_free()
@@ -1072,7 +1101,7 @@ func _index_of(rows: Array[Dictionary], snap: Dictionary, piece: String) -> int:
 ## Every accessory the account owns, by slot, after the one that takes it off.
 static func _all_accessories() -> Dictionary[String, Array]:
 	var pages: Dictionary[String, Array] = {}
-	for page: Array in _PAGES.slice(2, 6):
+	for page: Array in _PAGES.slice(2, -1):
 		pages[String(page[0])] = []
 	for item_id in _CLOSET.wearable_ids("accessories"):
 		var item := {"kind": "accessory", "id": item_id}

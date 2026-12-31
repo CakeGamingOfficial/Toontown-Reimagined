@@ -1363,6 +1363,8 @@ func note_building(the_track: String, floors: int, zone: int, helpers: Array = [
 	_keep_notes()
 	var dept := the_track.to_lower()
 	_keep_tally(floors)
+	if floors >= 5 and helpers.is_empty():
+		preload("res://scenes/achievements/achievements.gd").note("solo")
 	_tell([{"kind": BUILDING, "dept": dept, "floors": floors, "place": zone}])
 	var changed := false
 	for entry in _plain():
