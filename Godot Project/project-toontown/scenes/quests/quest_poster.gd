@@ -16,6 +16,7 @@ const _BROWN := Color(0.86, 0.56, 0.26)
 const _BEAN := preload("res://assets/gui/quests/icons/bean.png")
 const _SHOPS := "res://assets/interiors/shops/shops.json"
 const _DONE := Color(0.25, 0.75, 0.35)
+const _RANGERS := preload("res://scenes/resistance/resistance_toon.gd")
 const _INK := Color(0.16, 0.12, 0.3)
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 
@@ -571,6 +572,10 @@ func _show_visit(npc_id: int) -> void:
 	if npc_id == 0 or npc_id == 1000:
 		_show_portrait(_officer_style())
 		return
+	var leader: Array = _RANGERS.leader_row(npc_id)
+	if not leader.is_empty():
+		_show_portrait(_RANGERS.style_of(leader), leader[8])
+		return
 	var style := _npc_style(npc_id)
 	if style == null:
 		_icon.visible = false
@@ -692,11 +697,11 @@ func _pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 	return xform
 
 
-func _show_portrait(style: ToonStyle) -> void:
+func _show_portrait(style: ToonStyle, worn := {}) -> void:
 	if style == null:
 		_icon.visible = false
 		return
-	var shot := _head_shot(style)
+	var shot := _head_shot(style, worn)
 	_port = shot["port"]
 	_icon.texture = _port.get_texture()
 	_icon.visible = true
@@ -773,7 +778,7 @@ func _show_officer() -> void:
 
 ## QuestPoster.createNpcToonHead uses ToonHead with forGui, then fitGeometry.
 ## A close perspective lens sits inside the skull and shows the body.
-func _head_shot(style: ToonStyle) -> Dictionary:
+func _head_shot(style: ToonStyle, worn := {}) -> Dictionary:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -807,6 +812,8 @@ func _head_shot(style: ToonStyle) -> Dictionary:
 	actor.footsteps = false
 	stage.add_child(actor)
 	actor.show_style(style)
+	if not worn.is_empty():
+		actor.wear_accessories(worn)
 	_keep_head(actor)
 	actor.set_locomotion(0.0, false, false, 0.0)
 	return {"port": port, "actor": actor, "camera": camera}

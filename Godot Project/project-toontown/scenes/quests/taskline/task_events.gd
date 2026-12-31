@@ -83,6 +83,7 @@ static func attach(host: Node, toon: Node, tasks: ToonTasks) -> void:
 	node.set("_toon", toon)
 	node.set("_tasks", tasks)
 	host.add_child(node)
+	(load("res://scenes/quests/taskline/facility_finds.gd") as GDScript).call("attach", node, toon, tasks, _TITLES.zone_of(host.scene_file_path))
 
 
 ## The trip through a tunnel or a shop door is about to start.

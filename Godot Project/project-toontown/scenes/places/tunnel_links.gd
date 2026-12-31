@@ -228,6 +228,27 @@ static func hq_step(zone_id: int) -> int:
 	return 0
 
 
+## The next branch on the shortest walk to a place. Zero when there is no way to walk there,
+## or when the Toon is in that playground or HQ already.
+static func step_toward(from_zone: int, to_zone: int) -> int:
+	var start := branch_of(from_zone)
+	var goal := branch_of(to_zone) if _EXITS.has(branch_of(to_zone)) else hood_of(to_zone)
+	if start == goal or not _EXITS.has(start) or not _EXITS.has(goal):
+		return 0
+	# Walked backward, so the first one to touch the start is the next step.
+	var queue: Array[int] = [goal]
+	var seen := {goal: true}
+	while not queue.is_empty():
+		var zone: int = queue.pop_front()
+		if (_EXITS[start] as Array).has(zone):
+			return zone
+		for next: int in _EXITS[zone]:
+			if not seen.has(next) and _EXITS.has(next):
+				seen[next] = true
+				queue.append(next)
+	return 0
+
+
 static func scene_for_zone(zone_id: int) -> String:
 	var branch := branch_of(zone_id)
 	if _BRANCH.has(branch):

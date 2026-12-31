@@ -447,6 +447,10 @@ func _tunnel_toward(scene: Node, here: int, dest: int) -> Vector3:
 	if chosen == null:
 		chosen = _raw_shaft(scene, dest_branch)
 	if chosen == null:
+		# It is farther than the next tunnel, so the arrow leads there one tunnel at a time.
+		var step := _LINKS.step_toward(here, dest) if here != 0 else 0
+		if step != 0 and step != dest_branch:
+			return _tunnel_toward(scene, here, step)
 		return _MISS
 	return chosen.global_position
 

@@ -129,6 +129,8 @@ const _WORDS: Dictionary = {
 	"endh": "endholiday",
 	"holiday": "holiday",
 	"holidays": "holiday",
+	"code": "code",
+	"codes": "code",
 	"invasion": "invasion",
 	"invasions": "invasion",
 	"spawninvasion": "invasion",
@@ -236,12 +238,13 @@ const _USAGE := {
 	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes",
 	"quest": "~quest finish 164, ~quest finish 1, ~quest set 164, or ~quest set 2 175",
 	"taskcredit": "~taskcredit 5, or ~taskcredit 1 for normal",
-	"taskline": "~taskline on, ~taskline go pete 7, ~taskline task 227, or ~taskline off",
+	"taskline": "~taskline on, ~taskline go pete 7, ~taskline go sellhq 2, ~taskline task 227, or ~taskline off",
 	"autotask": "~autotask, ~autotask on, or ~autotask off",
 	"taskdrops": "~taskdrops, ~taskdrops on, or ~taskdrops off",
 	"startholiday": "~startholiday 3",
 	"endholiday": "~endholiday 3",
 	"holiday": "~holiday 7, or ~holiday Fish Bingo",
+	"code": "~code make TOONFEST 500 beans, ~code list, or ~code find hat",
 	"invasion": "~invasion start flunky 1000, ~invasion start sellbot 1000, ~invasion stop",
 	"deptinvasion": "~deptinvasion sellbot",
 	"invasionstatus": "~invasionstatus",
@@ -306,6 +309,7 @@ const _ABOUT := {
 	"startholiday": "Starts a holiday or event, by number or name.",
 	"endholiday": "Ends a holiday or event that is running, by number or name.",
 	"holiday": "Starts a holiday or event, or ends it if it is already running.",
+	"code": "Makes prize codes for the Codes page, when this game is the one hosting. On the server it is tt code.",
 	"invasion": "Starts an invasion of one Cog or a whole department, or stops the one that is going.",
 	"deptinvasion": "Starts an invasion of every Cog in one department.",
 	"invasionstatus": "Tells you about the invasion that is going on, if there is one.",
@@ -740,6 +744,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _holiday_word(scene, args, false)
 		"holiday":
 			return _holiday_toggle(scene, args)
+		"code":
+			return _code_word(args)
 		"invasion":
 			return _invasion_word(args)
 		"deptinvasion":
@@ -2249,6 +2255,12 @@ static func _journal_quest(tasks: ToonTasks, number: int) -> int:
 	return -1
 
 
+static func _code_word(args: PackedStringArray) -> String:
+	if not ToonNet.networked() or not ToonNet.is_authority() or ToonSocial.live() == null:
+		return "Codes are made on the server. Type tt code there to see how."
+	return ToonSocial.live().order_code(" ".join(args)).replace("tt code", "~code")
+
+
 static func _invasion_word(args: PackedStringArray) -> String:
 	if args.is_empty():
 		return "You didn't enter a valid command! Commands are ~invasion start or stop."
@@ -2446,11 +2458,11 @@ static func _taskline_word(scene: Node, args: PackedStringArray) -> String:
 			if args.size() < 3 or not args[2].is_valid_int():
 				return "Go where? Try ~taskline go pete 7."
 			for lane_id in _taskline_lanes():
-				if lane_id == args[1].to_lower() or lane_id.get_slice(".", 1) == args[1].to_lower():
+				if args[1].to_lower() in [lane_id, lane_id.replace(".", ""), lane_id.get_slice(".", 1) if not lane_id.ends_with(".hq") else lane_id.get_slice(".", 0)]:
 					if not tasks.line_go(lane_id, int(args[2])):
 						return "That helper has steps 1 to %d." % (_LINE.lane(lane_id)["steps"] as Array).size()
 					_refresh_tasks(scene)
-					return "%s is on step %d now. Ask at Toon HQ." % [_LINE.lane(lane_id)["name"], int(args[2])]
+					return "%s is on step %d now. Ask them, or a Toon HQ officer." % [_LINE.lane(lane_id)["name"], int(args[2])]
 			return "No helper called %s. There is %s." % [args[1], ", ".join(_taskline_lanes())]
 		"task":
 			if args.size() < 2 or not args[1].is_valid_int():
@@ -2468,7 +2480,9 @@ static func _taskline_lanes() -> PackedStringArray:
 	var found := PackedStringArray()
 	for file in _LINE.files():
 		for home: Dictionary in file["lanes"]:
-			found.append(String(home["id"]))
+			# The places kept for the Field Offices have no steps yet.
+			if not (home["steps"] as Array).is_empty():
+				found.append(String(home["id"]))
 	return found
 
 

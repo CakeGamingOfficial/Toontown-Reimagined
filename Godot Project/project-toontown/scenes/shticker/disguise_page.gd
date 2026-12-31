@@ -21,6 +21,8 @@ const _PART_NAMES: PackedStringArray = [
 	"lUparm", "lLowarm", "lHand", "rUparm", "rLowarm", "rHand",
 ]
 # suitDepts order: Bossbot, Lawbot, Cashbot, Sellbot, then our own Protobot.
+## The letter ToonTasks use for each department, in the same order.
+const DEPT_LETTERS := "clmsp"
 const _DEPTS: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 ## The tabs follow the Taskline: Sellbot, Cashbot, Lawbot, Bossbot, Protobot. Saves use
 ## the order of `_DEPTS`, so only the places of the tabs change.
@@ -403,17 +405,9 @@ const _PART_GROUPS: PackedInt32Array = [7, 56, 1984, 14336, 114688]
 
 
 static func grant_factory(levels: Array, kind: int = 0) -> String:
-	var record := _read_disk()
-	var parts := _dept_row(record.get("parts", []))
 	var lines: PackedStringArray = []
-	var bit := _next_part(parts[_SELLBOT])
-	if bit != 0:
-		parts[_SELLBOT] = parts[_SELLBOT] | bit
-		lines.append("You recovered a Sellbot %s." % _part_label(bit))
-		_gained_parts.append("Sellbot %s" % _part_label(bit))
-		record["parts"] = parts
-		_keep_suit_rows(record)
-		_write_disk(record)
+	for label in grant_parts(11500 + 100 * kind):
+		lines.append("You recovered a Sellbot %s." % label)
 	var terms := factory_terms(levels, kind)
 	var paid := recover_merits(terms[0], terms[1], terms[2])
 	if paid != "":
@@ -421,25 +415,37 @@ static func grant_factory(levels: Array, kind: int = 0) -> String:
 	return "\n".join(lines)
 
 
-## A win in one of the Protobot buildings hands over this many suit parts. The
-## harder ones give more. A finished suit is paid in schematics instead.
-const _PROTOBOT := 4
+## How many suit parts a win in each Cog facility hands over. The four in an HQ make a
+## whole suit, and the harder ones give more. A finished suit is paid in Merits instead.
+const PARTS_PAID: Dictionary = {
+	11500: 1, 11600: 2, 11700: 3, 11800: 4,
+	12500: 2, 12600: 3, 12700: 3, 12800: 4,
+	13300: 3, 13400: 3, 13500: 4, 13600: 4,
+	10500: 4, 10600: 4, 10800: 4, 10700: 5,
+	14600: 2, 14200: 3, 14300: 3, 14400: 4,
+}
 
 
-static func grant_protobot(count: int) -> void:
+## The names of the parts, in the order they came.
+static func grant_parts(zone: int) -> PackedStringArray:
+	var got: PackedStringArray = []
+	var dept: int = {10: 0, 13: 1, 12: 2, 11: 3, 14: 4}.get(floori(zone / 1000.0), -1)
+	if dept < 0:
+		return got
 	var record := _read_disk()
 	var parts := _dept_row(record.get("parts", []))
-	for _index: int in count:
-		var bit := _next_part(int(parts[_PROTOBOT]), _PROTOBOT)
+	for _index: int in int(PARTS_PAID.get(zone, 0)):
+		var bit := _next_part(int(parts[dept]), dept)
 		if bit == 0:
 			break
-		parts[_PROTOBOT] = int(parts[_PROTOBOT]) | bit
-		_gained_parts.append("Protobot %s" % _part_label(bit))
-	if _gained_parts.is_empty():
-		return
-	record["parts"] = parts
-	_keep_suit_rows(record)
-	_write_disk(record)
+		parts[dept] = int(parts[dept]) | bit
+		got.append(_part_label(bit))
+		_gained_parts.append("%s %s" % [_DEPTS[dept], _part_label(bit)])
+	if not got.is_empty():
+		record["parts"] = parts
+		_keep_suit_rows(record)
+		_write_disk(record)
+	return got
 
 
 ## PromotionManagerAI.recoverMerits for a Cashbot mint. No suit part. Cogbucks
@@ -909,6 +915,10 @@ static func ready_for_promotion(dept: int) -> bool:
 	# A finished level 50 suit has a 0 cap. 0 merits still counts as ready,
 	# which is what lets that suit board the department boss elevator.
 	return int(merits[dept]) >= promotion_cap(dept)
+
+
+static func merits(dept: int) -> int:
+	return int(_dept_row(_read_disk().get("merits", []))[dept])
 
 
 static func promotions(dept: int) -> int:

@@ -50,6 +50,7 @@ const _PROMOTION := preload("res://scenes/cog_hq/promotion_hud.gd")
 const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _TASKLINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 const _ENDING := preload("res://scenes/ending/ending_party.gd")
+const _LAST_LAUGH := preload("res://scenes/ending/last_laugh.gd")
 const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
 const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
 const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
@@ -2883,7 +2884,55 @@ func _try_quest_npc() -> void:
 				_greet_idle(_clerk_actor(npc))
 			return
 	_npc_ready = false
-	var actor := _clerk_actor(npc)
+	await _quest_talk(npc_id, _clerk_actor(npc), card, spoiled, shop_offers)
+
+
+## A Toon Resistance leader at an outpost, or Lord Lowden Clear in Toon Hall. False when there
+## is no ToonTask to talk about, and then they say something else.
+func leader_talk(npc_id: int, actor: Node3D, leave: float) -> bool:
+	if _tasks == null or not can_chat():
+		return false
+	var card := _tasks.for_npc(npc_id)
+	var offered: Array[Dictionary] = []
+	if card.is_empty():
+		offered = _tasks.offers_for(npc_id)
+	var note := _tasks.leader_note(npc_id) if card.is_empty() and offered.is_empty() else PackedStringArray()
+	if card.is_empty() and offered.is_empty() and note.is_empty():
+		if npc_id != 90000 or not _tasks.laugh_seen() or _reminded == npc_id:
+			_reminded = 0
+			return false
+		_reminded = npc_id
+		await _laugh_again(actor)
+		return true
+	# Every other visit in the middle of a task is only a chat.
+	if card.is_empty() == false and bool(card.get("ready", false)) or not offered.is_empty():
+		_reminded = 0
+	elif _reminded == npc_id:
+		_reminded = 0
+		return false
+	else:
+		_reminded = npc_id
+	_talk_leave = leave
+	if note.is_empty():
+		await _quest_talk(npc_id, actor, card, false, offered)
+	else:
+		await _speak_pages(actor, note)
+	_talk_leave = INF
+	return true
+
+
+## How far away this Toon can walk before the one who is talking stops, and who said last that
+## a task is not done yet.
+var _talk_leave := INF
+var _reminded := 0
+
+
+func _walked_off(actor: Node3D) -> bool:
+	return _talk_leave < INF and (_body == null or not is_instance_valid(actor) or battle_busy() or _body.global_position.distance_to(actor.global_position) > _talk_leave)
+
+
+## Everything a Toon with ToonTasks does: takes one back, hands one out, or asks how it goes.
+func _quest_talk(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, shop_offers: Array[Dictionary]) -> void:
 	var toward := actor.global_position - _body.global_position
 	toward.y = 0.0
 	if toward.length_squared() > 0.0001:
@@ -2942,6 +2991,13 @@ func _try_quest_npc() -> void:
 		await _go_to_party(actor)
 		if not is_inside_tree():
 			return
+	elif String(_TASKLINE.info(quest_id).get("scene", "")) == "laugh":
+		await _speak_pages(actor, PackedStringArray(["AHEM! Everybody is here! And the Chief Research Director is NOT!", "Stand right there! Somebody has been waiting a very long time to tell you something!"]))
+		if not is_inside_tree():
+			return
+		await _play_laugh()
+		if not is_inside_tree():
+			return
 	var finished := _tasks.after_pages(quest_id)
 	_deliver_hold = String(card.get("headline", "")) == "DELIVER"
 	var paid := _tasks.reward_due(quest_id)
@@ -2973,6 +3029,29 @@ func _play_party() -> void:
 		return
 	_locked = false
 	_tasks.note_ending()
+
+
+func _play_laugh() -> void:
+	_pin_for_panel()
+	await _LAST_LAUGH.play_laugh(get_parent() as Node3D)
+	if not is_inside_tree():
+		return
+	_locked = false
+	_tasks.note_laugh()
+
+
+## Lord Lowden Clear would like to hear that joke again, too.
+func _laugh_again(actor: Node3D) -> void:
+	_npc_ready = false
+	_say_clerk(actor, "I am STILL laughing about that joke! Shall we hear it again?", 60.0)
+	_pin_for_panel()
+	var yes := await _yes_no(["Would you like to see", "the last laugh again?"])
+	_locked = false
+	if not is_inside_tree():
+		return
+	_say_clerk(null, "", 0.0)
+	if yes:
+		await _play_laugh()
 
 
 ## Flippy remembers the party as well as anybody.
@@ -3296,6 +3375,8 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 	if carry > 0 and _loadout != null and _loadout.max_carry < carry:
 		_loadout.max_carry = carry
 		_loadout.save()
+	if ToonTasks.BOOSTS.has(paid) and _loadout != null:
+		_boost_gags(int(ToonTasks.BOOSTS[paid]))
 	if beans > 0 and _BEANS.pouch_limit() < beans:
 		_BEANS.set_pouch_limit(beans)
 	if bool(card.get("unlock_track", false)) and _loadout != null and _tasks != null:
@@ -3303,6 +3384,21 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 		if track >= 0:
 			_loadout.set_gag(track, 0, _loadout.count_of(track, 0), true)
 			_loadout.save()
+
+
+## Experience for every gag track this Toon has, and any new gag that comes with it.
+func _boost_gags(amount: int) -> void:
+	var before: Dictionary = {}
+	var earned: Dictionary = {}
+	for track in ToonLoadout.TRACK_COUNT:
+		if not _loadout.unlocked(track, 0):
+			continue
+		before[track] = _loadout.experience_of(track)
+		earned[track] = _loadout.add_experience(track, amount)
+	var panel := (load("res://scenes/battle/reward_panel.gd") as GDScript).new() as Node
+	panel.call("grant_only", _loadout, before, earned)
+	panel.free()
+	_loadout.save()
 
 
 ## The gag pouch and jellybean jar hold more than they used to. A Toon who already did the
@@ -3325,7 +3421,8 @@ func _nearest_quest_npc() -> Node3D:
 	var best: Node3D = null
 	var best_gap := _CLERK_REACH
 	for node in host.find_children("*", "StaticBody3D", true, false):
-		if not node.has_meta("npc_id"):
+		# The Toon Resistance starts its own talks. See resistance_toon.gd.
+		if not node.has_meta("npc_id") or node.has_meta("resistance"):
 			continue
 		var body := node as Node3D
 		var actor := _clerk_actor(body)
@@ -3354,6 +3451,8 @@ func _speak_pages(actor: Node3D, lines: PackedStringArray) -> void:
 		if line.is_empty():
 			continue
 		await _confirm_line(actor, line)
+		if _walked_off(actor):
+			break
 	if is_inside_tree():
 		_say_clerk(null, "", 0.0)
 
@@ -3362,7 +3461,7 @@ func _confirm_line(actor: Node3D, line: String) -> void:
 	_say_clerk(actor, line, 60.0)
 	_quest_advance = false
 	_quest_wait = true
-	while not _quest_advance:
+	while not _quest_advance and not _walked_off(actor):
 		await get_tree().process_frame
 		if not is_inside_tree():
 			_quest_wait = false

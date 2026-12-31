@@ -14,6 +14,8 @@ const _LEAVE := 3.0
 ## Lord Lowden Clear stands behind his counter, so he calls out from farther off.
 const _CALLS_OUT := {"Lord Lowden Clear": 8.5}
 const _SEEN := 130.0
+## The ones who hand out ToonTasks. toon_tasks.gd has their names.
+const _LEADERS := {"Lord Lowden Clear": 90000, "Noah Sale": 90001, "Loosie Change": 90002, "Justin Case": 90003, "Birdie Fore": 90004, "Tess Tube": 90005}
 
 var _actor: ToonActor
 var _home := 0.0
@@ -31,6 +33,10 @@ func dress(row: Array, heading: float, seller: bool) -> void:
 	_reach = float(_CALLS_OUT.get(String(row[0]), _REACH))
 	if seller:
 		add_to_group(_STREET_CLERK.GROUP)
+	if _LEADERS.has(String(row[0])):
+		# The arrow of a ToonTask looks for this.
+		set_meta("npc_id", _LEADERS[String(row[0])])
+		set_meta("resistance", true)
 	_actor = make_actor(row)
 	_actor.set_meta("at_home", true)
 	add_child(_actor)
@@ -38,8 +44,20 @@ func dress(row: Array, heading: float, seller: bool) -> void:
 	_shape()
 
 
-## A Toon in the Resistance uniform. It gets dressed once it is added to a scene.
-static func make_actor(row: Array) -> ToonActor:
+## The row of the leader with this number, or nothing. The task cards show their faces.
+static func leader_row(npc_id: int) -> Array:
+	var called: Variant = _LEADERS.find_key(npc_id)
+	if called == null:
+		return []
+	var sites: Dictionary = (load("res://scenes/resistance/resistance.gd") as GDScript).get_script_constant_map()["_SITES"]
+	for site: Dictionary in sites.values():
+		var first: Array = (site["crew"] as Array)[0]
+		if String(first[2]) == String(called):
+			return first.slice(2)
+	return []
+
+
+static func style_of(row: Array) -> ToonStyle:
 	var style := ToonStyle.new()
 	style.first_name = String(row[0])
 	style.head = String(row[1])
@@ -55,6 +73,12 @@ static func make_actor(row: Array) -> ToonActor:
 	style.bottom_map = _CLOTHES + String(row[7]) + ".png"
 	style.top_color = _WHITE
 	style.bot_color = _WHITE
+	return style
+
+
+## A Toon in the Resistance uniform. It gets dressed once it is added to a scene.
+static func make_actor(row: Array) -> ToonActor:
+	var style := style_of(row)
 	var actor := ToonActor.new()
 	actor.name = String(row[0])
 	# A node's name cannot hold the dot in Al E. Bye.
@@ -118,6 +142,11 @@ func _process(delta: float) -> void:
 func _talk(toon: Node) -> void:
 	_talker = self
 	_face_player()
+	if has_meta("npc_id") and await toon.call("leader_talk", int(get_meta("npc_id")), _actor, _reach + _LEAVE):
+		if is_inside_tree():
+			_talker = null
+			_turn(_home)
+		return
 	for line in _LORE.next_talk(String(_actor.get_meta("called"))):
 		if not await toon.call("chat_line", _actor, line, _reach + _LEAVE):
 			break

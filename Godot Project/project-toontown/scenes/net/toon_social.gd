@@ -21,6 +21,9 @@ signal guild_heard(from_name: String, text: String)
 
 const _GUILDS := preload("res://scenes/guilds/guild_hall.gd")
 const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
+## Loaded when they are needed, because they lead back to this script.
+const _CODES := "res://scenes/codes/code_vault.gd"
+const _CODE_BOOK := "res://scenes/codes/code_book.gd"
 
 ## Whether a game and a server can play together. Raise _VERSION when what they
 ## say to each other changes in a way an older game would get wrong, and raise
@@ -54,6 +57,7 @@ var _context := 1
 ## Peers that have said which version they are.
 var _greeted: Dictionary = {}
 var _guilds := _GUILDS.new(self)
+var _vault_of_codes: Object
 
 
 static func live() -> ToonSocial:
@@ -300,6 +304,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_relay_unfriend(msg)
 	elif kind == "guild":
 		_guilds.handle(msg, from_peer)
+	elif kind == "code":
+		_vault().call("handle", msg, from_peer)
 
 
 func _route_card(msg: Dictionary, from_peer: int) -> void:
@@ -592,6 +598,19 @@ func _show(msg: Dictionary) -> void:
 		card_ready.emit(msg)
 	elif kind == "guild":
 		_show_guild(msg)
+	elif kind == "code":
+		(load(_CODE_BOOK) as GDScript).call("receive", msg)
+
+
+## Makes, lists and stops codes. Only the server has them.
+func order_code(words: String) -> String:
+	return String(_vault().call("order", words))
+
+
+func _vault() -> Object:
+	if _vault_of_codes == null:
+		_vault_of_codes = (load(_CODES) as GDScript).new(self)
+	return _vault_of_codes
 
 
 func _show_guild(msg: Dictionary) -> void:

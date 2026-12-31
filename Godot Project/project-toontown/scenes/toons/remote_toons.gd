@@ -270,6 +270,7 @@ func _send() -> void:
 		"av": av,
 		"name": style.display_name(),
 		"guild": preload("res://scenes/guilds/guild_book.gd").called(),
+		"title": _title(),
 		"x": where.x,
 		"y": where.y,
 		"z": where.z,
@@ -353,6 +354,11 @@ func _protobot_suit() -> Array:
 	var progress := DisguisePage.suit_progress(4)
 	var rank := clampi(int(progress.get("type", 0)), 0, 7) if DisguisePage.suit_complete(4) else 0
 	return [rank, int(progress.get("level", 0)) + 1]
+
+
+func _title() -> int:
+	var tasks := ToonTasks.live()
+	return 0 if tasks == null or tasks.title_text() == "" else int(tasks.line["title"])
 
 
 ## Boarding Groups for the C.R.D. need to know who may not see him yet.
@@ -471,6 +477,8 @@ func _apply(channel: String) -> void:
 	actor.set_meta("av", int(state.get("av", 0)))
 	actor.set_meta("gm", int(state.get("gm", 0)))
 	actor.set_meta("guild", String(state.get("guild", "")).left(24))
+	# Only the number is sent, so nobody can write a title of their own.
+	actor.set_meta("title", String(ToonTasks.TITLES.get(int(state.get("title", 0)), "")))
 	actor.set_meta("hp", int(state.get("hp", 15)))
 	actor.set_meta("max_hp", int(state.get("max_hp", 15)))
 	if bool(actor.get_meta("ran_home", false)) and jumped:

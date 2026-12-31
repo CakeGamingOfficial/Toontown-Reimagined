@@ -25,9 +25,11 @@ const PAGE_SOS := 11
 const PAGE_GARDEN := 12
 const PAGE_EVENTS := 13
 const PAGE_ACHIEVEMENTS := 14
-const PAGE_DEVELOPER := 15
-const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Developer"]
+const PAGE_CODES := 15
+const PAGE_DEVELOPER := 16
+const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Codes", "Developer"]
 const _ACHIEVEMENTS_PAGE := preload("res://scenes/achievements/achievement_page.gd")
+const _CODES_PAGE := preload("res://scenes/codes/codes_page.gd")
 const _ACHIEVEMENT_POP := preload("res://scenes/achievements/achievement_pop.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -59,7 +61,7 @@ const _TAB_TINTS: Array[Color] = [
 	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
 	Color(0.65, 0.42, 0.9), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
 	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.98, 0.7, 0.15),
-	Color(0.4, 0.5, 0.6),
+	Color(0.98, 0.42, 0.62), Color(0.4, 0.5, 0.6),
 ]
 ## The first pages keep their tabs on the right edge, as in the original. Every later page,
 ## and any new one, goes on the left. Each side has room for sixteen.
@@ -110,6 +112,7 @@ var _disguise: DisguisePage
 var _sos: Control
 var _events: Control
 var _achievements: _ACHIEVEMENTS_PAGE
+var _codes: _CODES_PAGE
 var _developer: Control
 var _districts_page: DistrictPage
 var _loadout: ToonLoadout
@@ -462,11 +465,15 @@ func _build_book() -> void:
 	_achievements.loadout = _loadout
 	_cover.add_child(_achievements)
 	_pages.append(_achievements)
+	_codes = _CODES_PAGE.new()
+	_codes.prize_came.connect(_after_code)
+	_cover.add_child(_codes)
+	_pages.append(_codes)
 	_developer = _DEVELOPER_PAGE.new()
 	_developer.name = "DeveloperPage"
 	_cover.add_child(_developer)
 	_pages.append(_developer)
-	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("trophy"), _FORM.icon("tools")]
+	var icons: Array[Texture2D] = [_TAB_OPTIONS, _TAB_DISTRICT, _TAB_MAP, _TAB_GAGS, _TAB_TASKS, _TAB_FILM, _TAB_GEAR, _TAB_FISH, _TAB_KART, _GOLF_TAB, _TAB_DISGUISE, _TAB_GARDEN, _TAB_EVENTS, _FORM.icon("trophy"), _FORM.icon("ticket"), _FORM.icon("tools")]
 	for index in _PAGE_NAMES.size():
 		var tab := Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
@@ -887,6 +894,8 @@ func _show_page(index: int) -> void:
 		_events.call("refresh")
 	elif index == PAGE_ACHIEVEMENTS:
 		_achievements.refresh()
+	elif index == PAGE_CODES:
+		_codes.refresh()
 	elif index == PAGE_DEVELOPER and _developer != null:
 		_developer.call("refresh")
 	for page_index in _pages.size():
@@ -918,6 +927,12 @@ func refresh_jar() -> void:
 		_JAR.show(jar, _beans, _BEANS.pouch(), _BEANS.pouch_limit(), "%d/%d" % [_BEANS.pouch(), _BEANS.pouch_limit()])
 	if _saved != null:
 		_saved.text = _saved_beans()
+
+
+## A code can pay jellybeans or fill the gag bag, which other pages show.
+func _after_code() -> void:
+	refresh_jar()
+	refresh_gags()
 
 
 func _saved_beans() -> String:
@@ -1544,6 +1559,8 @@ func _layout() -> void:
 		_events.call("layout", page_size)
 	if _achievements != null:
 		_achievements.layout(page_size)
+	if _codes != null:
+		_codes.layout(page_size)
 	if _developer != null:
 		_developer.call("layout", page_size)
 	# pageTabFrame scale 1.25, each tab scale 0.06, frame ±0.575, step 0.07.
@@ -1674,7 +1691,7 @@ func _layout_tasks(page_size: Vector2) -> void:
 				box.size = each
 		elif box.has_meta("task_tab"):
 			var wide := page_size.x * 0.15
-			var k := page_size.y / 560.0
+			var k := maxf(page_size.y, 1.0) / 560.0
 			box.set("letters", 17.0)
 			box.call("seat", (page_size.x - (2 - int(box.get_meta("task_tab"))) * wide * 1.03) / k, 22.0, wide / k, 37.0, k)
 		elif box.name == "GuildNote":

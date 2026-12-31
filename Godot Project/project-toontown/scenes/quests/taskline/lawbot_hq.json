@@ -1,0 +1,794 @@
+{
+	"hood": 13000,
+	"tiers": [],
+	"ready": false,
+	"rare": 0,
+	"opens": {
+		"tier": 14,
+		"after": "cash.hq",
+		"hint": [
+			"AHEM! Justin Case has written me FORTY letters! They are all about YOU!",
+			"When you reach The Brrrgh, come back and see me! Bring a coat!"
+		]
+	},
+	"pools": {},
+	"lanes": [
+		{
+			"id": "law.hq",
+			"name": "Justin Case",
+			"from": 90003,
+			"to": 90003,
+			"needs": [],
+			"steps": [
+				{
+					"pay": 612,
+					"versions": [
+						{
+							"n": 8201,
+							"sort": "visit",
+							"lines": [
+								"There is a Toon near the courthouse at Lawbot Headquarters who keeps writing to us. He is worried about everything.",
+								"Go and see Lord Lowden Clear in Toon Hall first. Bring a scarf."
+							],
+							"kind": "visit",
+							"npc": 90000,
+							"after": [
+								"AHEM! THERE YOU ARE! Every stolen punchline is against the LAW now! WHOSE law?",
+								"Somebody wrote it down! Somebody ALWAYS writes it down!"
+							],
+							"then": {
+								"n": 8202,
+								"sort": "visit",
+								"lines": [
+									"Go and see Justin Case at Lawbot Headquarters! He is in the cellar behind the courthouse steps! Do NOT touch the pile!"
+								],
+								"kind": "visit",
+								"npc": 90003,
+								"after": [
+									"Justin Case. What if it's cold? What if it's colder? What if it's a Lawbot?",
+									"Here's a coat. Here are eight more coats.",
+									"You'll need a Lawbot suit to get in to see the Chief Justice. The parts are in the District Attorney's Offices. Every one you finish gives you some, and the harder ones give you more. I made you a list. I made you a list of the lists.",
+									"The Lawbots have made it illegal to tell a joke that they stole from you. I want to know why. I haven't slept."
+								],
+								"knows": [
+									{
+										"tasks": [
+											5481,
+											5482,
+											5483,
+											5484,
+											5485,
+											5486
+										],
+										"after": [
+											"Justin Case. You've come from Blake Ice, at the Chronicle? He printed my letters? He printed all of them? Even the one about the ice?",
+											"Oh dear. Here's a coat. Here are eight more coats.",
+											"You'll need a Lawbot suit to get in to see the Chief Justice. The parts are in the District Attorney's Offices. Every one you finish gives you some, and the harder ones give you more. I made you a list. I made you a list of the lists.",
+											"The Lawbots have made it illegal to tell a joke that they stole from you. I want to know why. I haven't slept."
+										]
+									}
+								]
+							}
+						}
+					],
+					"from": 0,
+					"also": 90000
+				},
+				{
+					"pay": 5003,
+					"versions": [
+						{
+							"n": 8203,
+							"sort": "finish",
+							"lines": [
+								"We'll start with the A Office. A is for \"Are you sure about this?\"",
+								"Finish it. I've packed you a lunch. I've packed you a second lunch, in case somebody takes the first one."
+							],
+							"after": [
+								"You came back! I had a suitcase for if you didn't. I'll just put that away.",
+								"It's a list of jokes that are against the law! \"Knock-knock jokes, five years. Puns, ten years. Pie jokes, LIFE!\"",
+								"And that's a stamp. It's the one on all of those freeze orders up in The Brrrgh. It's still wet! Don't get it on the coats."
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13300
+								}
+							],
+							"speech": "I need to finish the A Office.",
+							"caption": "Finish the A Office"
+						},
+						{
+							"n": 8204,
+							"sort": "item",
+							"lines": [
+								"The A Office has a file on everybody. Mine is under \"W\", for \"Worries\".",
+								"Get 6 case files from Cogs in there, then finish it."
+							],
+							"after": [
+								"Six files! This one is about a Toon who laughed in a library.",
+								"It's a list of jokes that are against the law! \"Knock-knock jokes, five years. Puns, ten years. Pie jokes, LIFE!\"",
+								"And that's a stamp. It's the one on all of those freeze orders up in The Brrrgh. It's still wet! Don't get it on the coats."
+							],
+							"parts": [
+								{
+									"kind": "recover",
+									"goal": 6,
+									"item": "Case File",
+									"chance": 75,
+									"zone": 13300
+								},
+								{
+									"kind": "office",
+									"zone": 13300
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to get 6 case files from Cogs in the A Office, then finish it."
+						},
+						{
+							"n": 8205,
+							"sort": "cogs",
+							"lines": [
+								"There are so many Lawbots in the A Office that they have to take turns to object.",
+								"Defeat 14 Cogs in there, then finish it."
+							],
+							"after": [
+								"Fourteen! I'd only packed for twelve.",
+								"It's a list of jokes that are against the law! \"Knock-knock jokes, five years. Puns, ten years. Pie jokes, LIFE!\"",
+								"And that's a stamp. It's the one on all of those freeze orders up in The Brrrgh. It's still wet! Don't get it on the coats."
+							],
+							"parts": [
+								{
+									"kind": "cog",
+									"goal": 14,
+									"zone": 13300
+								},
+								{
+									"kind": "office",
+									"zone": 13300
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to defeat 14 Cogs in the A Office, then finish it."
+						},
+						{
+							"n": 8206,
+							"sort": "upright",
+							"lines": [
+								"What if you go sad in there? What if you go sad, and it's raining?",
+								"Finish the A Office without going sad. If you do, come back, get dry, and try again."
+							],
+							"after": [
+								"You're fine! You're completely fine! I don't know what to do with my hands.",
+								"It's a list of jokes that are against the law! \"Knock-knock jokes, five years. Puns, ten years. Pie jokes, LIFE!\"",
+								"And that's a stamp. It's the one on all of those freeze orders up in The Brrrgh. It's still wet! Don't get it on the coats."
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13300,
+									"upright": true
+								}
+							],
+							"speech": "I need to finish the A Office without going sad.",
+							"caption": "Finish the A Office Without Going Sad"
+						},
+						{
+							"n": 8207,
+							"sort": "find",
+							"lines": [
+								"The A Office took our joke books, and they've read them all. Nobody in there has smiled. That's what worries me.",
+								"Find 3 stolen joke books, then finish it."
+							],
+							"after": [
+								"They underlined all of the punchlines. In pencil. With a ruler.",
+								"It's a list of jokes that are against the law! \"Knock-knock jokes, five years. Puns, ten years. Pie jokes, LIFE!\"",
+								"And that's a stamp. It's the one on all of those freeze orders up in The Brrrgh. It's still wet! Don't get it on the coats."
+							],
+							"parts": [
+								{
+									"kind": "find",
+									"goal": 3,
+									"item": "Stolen Joke Book",
+									"look": "joke",
+									"zone": 13300
+								},
+								{
+									"kind": "office",
+									"zone": 13300
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to find 3 stolen joke books in the A Office, then finish it."
+						}
+					]
+				},
+				{
+					"pay": 5103,
+					"versions": [
+						{
+							"n": 8208,
+							"sort": "finish",
+							"lines": [
+								"The B Office has very thick doors. Nobody puts thick doors on nothing.",
+								"Finish it, and see what they're keeping in there. Bring friends if you can."
+							],
+							"after": [
+								"You got in! And you got out! That's both of the things that I was worried about.",
+								"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+								"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+								"And they're all graded, in red pen. \"Two stars. Two stars. One star.\" Somebody chose which ones were worth keeping."
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13400
+								}
+							],
+							"speech": "I need to finish the B Office.",
+							"caption": "Finish the B Office",
+							"knows": [
+								{
+									"tasks": [
+										3520,
+										3521
+									],
+									"after": [
+										"You got in! And you got out! That's both of the things that I was worried about.",
+										"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+										"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+										"\"Two stars. Two stars. One star.\" I know that red pen! That's the Critic! He used to practice his bow in our elevator."
+									]
+								}
+							]
+						},
+						{
+							"n": 8209,
+							"sort": "item",
+							"lines": [
+								"The Lawbots in the B Office put a tag on everything. One of them tagged his own lunch.",
+								"Get 6 evidence tags from Cogs in there, then finish it."
+							],
+							"after": [
+								"\"Exhibit twelve: a whoopee cushion. Do not sit.\" They sat.",
+								"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+								"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+								"And they're all graded, in red pen. \"Two stars. Two stars. One star.\" Somebody chose which ones were worth keeping."
+							],
+							"parts": [
+								{
+									"kind": "recover",
+									"goal": 6,
+									"item": "Evidence Tag",
+									"chance": 75,
+									"zone": 13400
+								},
+								{
+									"kind": "office",
+									"zone": 13400
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to get 6 evidence tags from Cogs in the B Office, then finish it.",
+							"knows": [
+								{
+									"tasks": [
+										3520,
+										3521
+									],
+									"after": [
+										"\"Exhibit twelve: a whoopee cushion. Do not sit.\" They sat.",
+										"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+										"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+										"\"Two stars. Two stars. One star.\" I know that red pen! That's the Critic! He used to practice his bow in our elevator."
+									]
+								}
+							]
+						},
+						{
+							"n": 8210,
+							"sort": "tough",
+							"lines": [
+								"The B Office keeps its key on the tallest Lawbot, so that nobody can reach it.",
+								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
+							],
+							"after": [
+								"I packed you a ladder, and you didn't even need it!",
+								"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+								"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+								"And they're all graded, in red pen. \"Two stars. Two stars. One star.\" Somebody chose which ones were worth keeping."
+							],
+							"parts": [
+								{
+									"kind": "cog",
+									"goal": 6,
+									"tough": [
+										8,
+										9,
+										10,
+										11
+									],
+									"zone": 13400
+								},
+								{
+									"kind": "office",
+									"zone": 13400
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to defeat 6 tough Cogs in the B Office, then finish it.",
+							"knows": [
+								{
+									"tasks": [
+										3520,
+										3521
+									],
+									"after": [
+										"I packed you a ladder, and you didn't even need it!",
+										"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+										"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+										"\"Two stars. Two stars. One star.\" I know that red pen! That's the Critic! He used to practice his bow in our elevator."
+									]
+								}
+							]
+						},
+						{
+							"n": 8211,
+							"sort": "row",
+							"lines": [
+								"What if you win one? What if you win two? I'm not used to this kind of worrying.",
+								"Win 4 battles in a row in the B Office, then finish it. If you go sad, you start counting again."
+							],
+							"after": [
+								"Four in a row! I only packed three handkerchiefs.",
+								"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+								"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+								"And they're all graded, in red pen. \"Two stars. Two stars. One star.\" Somebody chose which ones were worth keeping."
+							],
+							"parts": [
+								{
+									"kind": "win",
+									"goal": 4,
+									"breaks": "sad",
+									"zone": 13400
+								},
+								{
+									"kind": "office",
+									"zone": 13400
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to win 4 battles in a row in the B Office, then finish it.",
+							"knows": [
+								{
+									"tasks": [
+										3520,
+										3521
+									],
+									"after": [
+										"Four in a row! I only packed three handkerchiefs.",
+										"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+										"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+										"\"Two stars. Two stars. One star.\" I know that red pen! That's the Critic! He used to practice his bow in our elevator."
+									]
+								}
+							]
+						},
+						{
+							"n": 8212,
+							"sort": "find",
+							"lines": [
+								"Three of our things are down in the B Office, waiting for a trial. They didn't do anything!",
+								"Find 3 pieces of Toon evidence, then finish it."
+							],
+							"after": [
+								"Free at last! I've packed them a little suitcase each.",
+								"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+								"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+								"And they're all graded, in red pen. \"Two stars. Two stars. One star.\" Somebody chose which ones were worth keeping."
+							],
+							"parts": [
+								{
+									"kind": "find",
+									"goal": 3,
+									"item": "Piece of Toon Evidence",
+									"look": "evidence",
+									"zone": 13400
+								},
+								{
+									"kind": "office",
+									"zone": 13400
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to find 3 pieces of Toon evidence in the B Office, then finish it.",
+							"knows": [
+								{
+									"tasks": [
+										3520,
+										3521
+									],
+									"after": [
+										"Free at last! I've packed them a little suitcase each.",
+										"It's the evidence room! They've got every joke that you ever got back, with a label and a number on it.",
+										"Exhibit forty-one is a rubber chicken. It has its own lawyer.",
+										"\"Two stars. Two stars. One star.\" I know that red pen! That's the Critic! He used to practice his bow in our elevator."
+									]
+								}
+							]
+						}
+					]
+				},
+				{
+					"pay": 5203,
+					"versions": [
+						{
+							"n": 8213,
+							"sort": "finish",
+							"lines": [
+								"The C Office sends out all of the letters. I got one. It said that I would be getting another one.",
+								"Finish it, and see what they're planning. Bring friends if you can."
+							],
+							"after": [
+								"Nobody gave you a letter, did they? If they did, don't open it. Give it to the pile.",
+								"It's a court date. \"The Cogs against All Jokes.\" And look at who's invited. Lawbots, Lawbots, a stenographer, Lawbots...",
+								"There isn't one Toon on it! A trial about jokes, and nobody funny is allowed in. That's how you lose a trial."
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13500
+								}
+							],
+							"speech": "I need to finish the C Office.",
+							"caption": "Finish the C Office"
+						},
+						{
+							"n": 8214,
+							"sort": "item",
+							"lines": [
+								"The C Office is inviting everybody to court, and it doesn't want them to come. So it keeps the invitations.",
+								"Get 6 subpoenas from Cogs in there, then finish it."
+							],
+							"after": [
+								"That's how you spell it? I've been worried about the wrong word.",
+								"It's a court date. \"The Cogs against All Jokes.\" And look at who's invited. Lawbots, Lawbots, a stenographer, Lawbots...",
+								"There isn't one Toon on it! A trial about jokes, and nobody funny is allowed in. That's how you lose a trial."
+							],
+							"parts": [
+								{
+									"kind": "recover",
+									"goal": 6,
+									"item": "Subpoena",
+									"chance": 75,
+									"zone": 13500
+								},
+								{
+									"kind": "office",
+									"zone": 13500
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to get 6 subpoenas from Cogs in the C Office, then finish it."
+						},
+						{
+							"n": 8215,
+							"sort": "cogs",
+							"lines": [
+								"The C Office is full. They've got Lawbots standing in the cupboards.",
+								"Defeat 16 Cogs in there, then finish it. Bring friends if you can."
+							],
+							"after": [
+								"Sixteen! There's room to swing a briefcase in there now.",
+								"It's a court date. \"The Cogs against All Jokes.\" And look at who's invited. Lawbots, Lawbots, a stenographer, Lawbots...",
+								"There isn't one Toon on it! A trial about jokes, and nobody funny is allowed in. That's how you lose a trial."
+							],
+							"parts": [
+								{
+									"kind": "cog",
+									"goal": 16,
+									"zone": 13500
+								},
+								{
+									"kind": "office",
+									"zone": 13500
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to defeat 16 Cogs in the C Office, then finish it."
+						},
+						{
+							"n": 8216,
+							"sort": "fast",
+							"lines": [
+								"A Lawbot can make anything last for years. So the quicker you are, the less they like it.",
+								"Win 3 battles in 4 turns or fewer in the C Office, then finish it."
+							],
+							"after": [
+								"Already? I hadn't finished worrying about the first one!",
+								"It's a court date. \"The Cogs against All Jokes.\" And look at who's invited. Lawbots, Lawbots, a stenographer, Lawbots...",
+								"There isn't one Toon on it! A trial about jokes, and nobody funny is allowed in. That's how you lose a trial."
+							],
+							"parts": [
+								{
+									"kind": "win",
+									"goal": 3,
+									"rounds": 4,
+									"zone": 13500
+								},
+								{
+									"kind": "office",
+									"zone": 13500
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to win 3 battles in 4 turns or fewer each in the C Office, then finish it."
+						},
+						{
+							"n": 8217,
+							"sort": "find",
+							"lines": [
+								"A judge can't start without a gavel. So a Ranger hid three of theirs. Then he forgot where.",
+								"Find 3 hidden gavels in the C Office, then finish it."
+							],
+							"after": [
+								"Bang, bang, bang! Sorry. I've always wanted to do that.",
+								"It's a court date. \"The Cogs against All Jokes.\" And look at who's invited. Lawbots, Lawbots, a stenographer, Lawbots...",
+								"There isn't one Toon on it! A trial about jokes, and nobody funny is allowed in. That's how you lose a trial."
+							],
+							"parts": [
+								{
+									"kind": "find",
+									"goal": 3,
+									"item": "Hidden Gavel",
+									"look": "gavel",
+									"zone": 13500
+								},
+								{
+									"kind": "office",
+									"zone": 13500
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to find 3 hidden gavels in the C Office, then finish it."
+						}
+					]
+				},
+				{
+					"pay": 102,
+					"versions": [
+						{
+							"n": 8218,
+							"sort": "finish",
+							"lines": [
+								"The D Office is where they keep the contracts. I've been putting this one off. I've been putting it off since spring.",
+								"Finish it, and get those contracts. Bring friends. Bring a coat."
+							],
+							"after": [
+								"You're alive! I mean, of course you are. I never doubted it. I've unpacked the tissues.",
+								"These are the contracts. \"Once the machine has learned every joke, all jokes belong to the Cogs.\" ALL of them. Signed, the Director.",
+								"Wait. There's a blank line. One joke they haven't got.",
+								"One joke! I didn't pack for good news!"
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13600
+								}
+							],
+							"speech": "I need to finish the D Office.",
+							"caption": "Finish the D Office"
+						},
+						{
+							"n": 8219,
+							"sort": "item",
+							"lines": [
+								"Somebody has been signing things in the D Office. The pens are all worn out.",
+								"Get 5 signed contracts from Cogs in there, then finish it. Bring friends if you can."
+							],
+							"after": [
+								"Did you read the small print? There's smaller print under it.",
+								"These are the contracts. \"Once the machine has learned every joke, all jokes belong to the Cogs.\" ALL of them. Signed, the Director.",
+								"Wait. There's a blank line. One joke they haven't got.",
+								"One joke! I didn't pack for good news!"
+							],
+							"parts": [
+								{
+									"kind": "recover",
+									"goal": 5,
+									"item": "Signed Contract",
+									"chance": 75,
+									"zone": 13600
+								},
+								{
+									"kind": "office",
+									"zone": 13600
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to get 5 signed contracts from Cogs in the D Office, then finish it."
+						},
+						{
+							"n": 8220,
+							"sort": "tough",
+							"lines": [
+								"The biggest Lawbots of all stand around the safe in the D Office. They take turns to look serious.",
+								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
+							],
+							"after": [
+								"They left the safe open! The biggest one was leaning on it.",
+								"These are the contracts. \"Once the machine has learned every joke, all jokes belong to the Cogs.\" ALL of them. Signed, the Director.",
+								"Wait. There's a blank line. One joke they haven't got.",
+								"One joke! I didn't pack for good news!"
+							],
+							"parts": [
+								{
+									"kind": "cog",
+									"goal": 6,
+									"tough": [
+										9,
+										10,
+										11,
+										12
+									],
+									"zone": 13600
+								},
+								{
+									"kind": "office",
+									"zone": 13600
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to defeat 6 tough Cogs in the D Office, then finish it."
+						},
+						{
+							"n": 8221,
+							"sort": "find",
+							"lines": [
+								"They couldn't lock the best punchlines up, because somebody kept giggling. So they froze them instead.",
+								"Find 3 frozen punchlines in the D Office, then finish it. Bring friends if you can."
+							],
+							"after": [
+								"Put them by the heater. No, not that close! They'll all go off at once.",
+								"These are the contracts. \"Once the machine has learned every joke, all jokes belong to the Cogs.\" ALL of them. Signed, the Director.",
+								"Wait. There's a blank line. One joke they haven't got.",
+								"One joke! I didn't pack for good news!"
+							],
+							"parts": [
+								{
+									"kind": "find",
+									"goal": 3,
+									"item": "Frozen Punchline",
+									"look": "ice",
+									"zone": 13600
+								},
+								{
+									"kind": "office",
+									"zone": 13600
+								}
+							],
+							"mode": "steps",
+							"speech": "I need to find 3 frozen punchlines in the D Office, then finish it."
+						},
+						{
+							"n": 8222,
+							"sort": "upright",
+							"lines": [
+								"The D Office has a room for sad Toons. It has forty chairs. I don't want you in any of them.",
+								"Finish the D Office without going sad. If you do, come back for a new coat. Bring friends if you can."
+							],
+							"after": [
+								"Forty empty chairs! Oh, that's the nicest thing I've heard all year.",
+								"These are the contracts. \"Once the machine has learned every joke, all jokes belong to the Cogs.\" ALL of them. Signed, the Director.",
+								"Wait. There's a blank line. One joke they haven't got.",
+								"One joke! I didn't pack for good news!"
+							],
+							"parts": [
+								{
+									"kind": "office",
+									"zone": 13600,
+									"upright": true
+								}
+							],
+							"speech": "I need to finish the D Office without going sad.",
+							"caption": "Finish the D Office Without Going Sad"
+						}
+					]
+				},
+				{
+					"pay": 614,
+					"versions": [
+						{
+							"n": 8223,
+							"sort": "suit",
+							"lines": [
+								"Is your suit all there? What if it isn't? Any of the Offices will have the part you need.",
+								"Then you need Jury Notices. That's how a Lawbot gets a seat in front of the Chief Justice. You get them by beating Lawbots, and the Offices pay the most."
+							],
+							"after": [
+								"Walk slowly, frown, and carry paper. You'll fit right in.",
+								"You've got enough Jury Notices to see the Chief Justice. I've packed your bag. It's the big one. Both of the big ones."
+							],
+							"parts": [
+								{
+									"kind": "suit",
+									"dept": "l"
+								},
+								{
+									"kind": "merits",
+									"dept": "l"
+								}
+							],
+							"mode": "steps",
+							"caption": "Finish Your Lawbot Suit and Earn Your Jury Notices",
+							"speech": "I need to finish my Lawbot suit and earn enough Jury Notices to see the Chief Justice."
+						}
+					]
+				},
+				{
+					"pay": 102,
+					"versions": [
+						{
+							"n": 8224,
+							"sort": "boss",
+							"lines": [
+								"The Chief Justice is waiting, and he's already decided. He decided before breakfast.",
+								"Beat him, then look under his bench and tear up those contracts. Take friends with you. And take a hat, just in case."
+							],
+							"after": [
+								"The contracts were under his bench? And you tore them up? All of them? I had a spare pair of scissors and everything.",
+								"So the law is only paper now. But that machine is still out there, and it's one joke short.",
+								"There's one suitcase that I've never opened. It says \"In case we win\". I've never needed it. Would you ask Lord Lowden Clear to look after it for me?"
+							],
+							"parts": [
+								{
+									"kind": "cj",
+									"zone": 13000
+								}
+							],
+							"knows": [
+								{
+									"tasks": [
+										5500
+									],
+									"after": [
+										"The contracts were under his bench? And you tore them up? All of them? I had a spare pair of scissors and everything.",
+										"So the law is only paper now. But that machine is still out there, and it's one joke short.",
+										"And the Abominable Lawbot, up in The Brrrgh? He only signed things. This is where they wrote them.",
+										"There's one suitcase that I've never opened. It says \"In case we win\". I've never needed it. Would you ask Lord Lowden Clear to look after it for me?"
+									]
+								}
+							],
+							"then": {
+								"n": 8225,
+								"sort": "visit",
+								"lines": [
+									"Take it to him in Toon Hall. Hold it by the handle. Not that way up. And don't shake it."
+								],
+								"kind": "visit",
+								"npc": 90000,
+								"after": [
+									"ONE JOKE! They are missing ONE JOKE! I will shout it from the roof when I find out which!",
+									"And what is THIS? \"In case we win\"! I will keep it under my hat! It is a very big hat!",
+									"Birdie Fore is by Acorn Acres! When she says her name, DUCK!"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "law.field",
+			"name": "Justin Case",
+			"from": 90003,
+			"to": 90003,
+			"needs": [
+				"law.hq"
+			],
+			"note": "KEPT FOR LATER: the Lawbot Field Office tasks go in this list of steps once the Field Offices are finished. While it is empty the game skips it. Everybody gets the tasks when they are added, even a Toon who has finished this HQ. If one of them pays a prize, add its pay next to versions, the same as above.",
+			"steps": []
+		}
+	]
+}

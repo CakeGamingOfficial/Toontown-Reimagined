@@ -312,7 +312,8 @@ static func every_accessory() -> Dictionary[int, Dictionary]:
 static func own_everything() -> int:
 	_ensure()
 	for row: Dictionary in issue().get("clothes", []):
-		_share("clothes", int(row["id"]))
+		if not row.has("prize"):
+			_share("clothes", int(row["id"]))
 	for number in every_accessory():
 		_share("accessories", number)
 	_write()
@@ -399,6 +400,13 @@ static func may_wear(item: Dictionary) -> bool:
 	return item_id < 0 or wearable_ids(_list_name(item)).has(item_id)
 
 
+## Puts a piece in the wardrobe without putting it on.
+static func keep(item: Dictionary) -> void:
+	_ensure()
+	if _share(_list_name(item), int(item.get("id", -1))):
+		_write()
+
+
 ## Gives the Toon being played a piece that only they can wear. False when they have it already.
 static func earn(item: Dictionary) -> bool:
 	var item_id := int(item.get("id", -1))
@@ -412,6 +420,16 @@ static func earn(item: Dictionary) -> bool:
 	_add_id(_row(), key, item_id)
 	_write()
 	return true
+
+
+## The pieces of an outfit that a ToonTask pays, for the kind of Toon being played.
+static func prize_clothes(reward_id: int) -> Array[Dictionary]:
+	var style := ToonRoster.selected_style()
+	var found: Array[Dictionary] = []
+	for row: Dictionary in issue().get("clothes", []):
+		if int(row.get("prize", 0)) == reward_id and (String(row["gender"]) == "" or style == null or String(row["gender"]) == style.gender):
+			found.append(row)
+	return found
 
 
 static func _add_id(record: Dictionary, key: String, item_id: int) -> void:

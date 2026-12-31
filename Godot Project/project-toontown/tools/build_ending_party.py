@@ -238,7 +238,50 @@ def streamer(color, long):
     return m
 
 
-PIECES = {"cake": cake, "table": table, "frame": frame, "board": board, "balloons": balloons, "weight": weight, "balloon": balloon, "gifts": gifts, "banner": banner, "bunting": bunting,
+BROWN = (.66, .36, .18)
+
+
+def case():
+    """Justin Case's suitcase, without its lid. The hinge of the lid is at (0, .75, 1.2)."""
+    m = Model()
+    w, d, h = 1.5, .75, 1.2
+    m.box("plain", (-w, -d, 0), (w, d, .16), BROWN, 5, .06)
+    for low, high in (((-w, -d, 0), (w, -d + .14, h)), ((-w, d - .14, 0), (w, d, h)), ((-w, -d, 0), (-w + .14, d, h)), ((w - .14, -d, 0), (w, d, h))):
+        m.box("plain", low, high, BROWN, 5, .05)
+    m.box("plain", (-w + .1, -d + .1, .12), (w - .1, d - .1, .3), (.98, .80, .86), 5, .02)
+    # What is left of the confetti, which was packed very tightly.
+    for i in range(90):
+        a, b = math.sin(i * 12.9) * .5 + .5, math.sin(i * 78.2 + 1) * .5 + .5
+        x, y = -w + .3 + a * (2 * w - .6), -d + .3 + b * (2 * d - .6)
+        m.ball((x, y, .62 + .32 * math.sin(math.pi * a) * math.sin(math.pi * b)), (.17, .12, .05), PARTY[i % 7], 6, 4)
+    for x in (-w * .62, w * .62):
+        m.box("plain", (x - .13, -d - .05, -.01), (x + .13, d + .05, .05), DARK, 5, .01)
+        m.box("plain", (x - .13, -d - .05, 0), (x + .13, -d + .02, h + .01), DARK, 5, .02)
+        m.box("plain", (x - .19, -d - .1, h - .34), (x + .19, -d, h - .06), GOLD, 5, .03)
+    for x in (-w, w):
+        for y in (-d, d):
+            m.ball((x * .985, y * .97, .12), .16, GOLD, 8, 6)
+    # A handle, because Justin carries it everywhere.
+    m.tube([(-.42, -d - .02, h * .52), (-.4, -d - .26, h * .52), (.4, -d - .26, h * .52), (.42, -d - .02, h * .52)], .07, DARK, 8)
+    return m
+
+
+def case_lid():
+    """It turns around its back edge, which is at (0, 0, 0)."""
+    m = Model()
+    w, d = 1.5, 1.5
+    m.box("plain", (-w, -d, 0), (w, 0, .34), BROWN, 5, .06)
+    m.box("plain", (-w + .12, -d + .12, -.03), (w - .12, -.12, .05), (.98, .80, .86), 5, .01)
+    for x in (-w * .62, w * .62):
+        m.box("plain", (x - .13, -d - .05, -.01), (x + .13, .05, .39), DARK, 5, .02)
+    m.box("plain", (-.62, -d + .3, .33), (.62, -.3, .40), WHITE, 5, .02)
+    for x in (-w, w):
+        for y in (-d, 0):
+            m.ball((x * .985, y * .99, .2), .16, GOLD, 8, 6)
+    return m
+
+
+PIECES = {"case": case, "case_lid": case_lid, "cake": cake, "table": table, "frame": frame, "board": board, "balloons": balloons, "weight": weight, "balloon": balloon, "gifts": gifts, "banner": banner, "bunting": bunting,
           "streamer_pink": lambda: streamer(PINK, 9.0), "streamer_blue": lambda: streamer(BLUE, 7.5), "streamer_yellow": lambda: streamer(YELLOW, 10.5)}
 
 

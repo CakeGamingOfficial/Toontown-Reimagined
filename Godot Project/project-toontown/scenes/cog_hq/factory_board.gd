@@ -640,6 +640,7 @@ func _publish_self(peer: int, trip: int) -> void:
 		"trip": trip,
 		"entrance": int(info.get("entrance", 0)),
 		"layout": int(info.get("layout", 0)),
+		"toons": maxi((info.get("peers", []) as Array).size(), 1),
 	})
 
 

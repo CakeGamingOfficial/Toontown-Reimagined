@@ -11,6 +11,13 @@ extends RefCounted
 ## A file:     hood, tiers (the old reward tiers it takes over), next_tier, ready, rare, lanes
 ##             after_training: it waits for a Toon who is still training a gag the old way
 ## A lane:     id, name, from (who offers it, 0 for HQ), to (who takes it back), hq, needs, steps
+##
+## A Cog HQ has no tiers, so it runs next to the playgrounds. It has opens instead: tier (how far
+## a Toon has to be), after (the lane that comes first) and hint (what is said until then).
+## A step there can have its own from, and also: a Toon who gives it as well, and skips the
+## visit to himself. story: it waits for the end of the main story, and waits is what is said.
+## A lane with no steps yet is a place kept for later. Everybody gets its tasks once it has some.
+##
 ## A step:     pay (a reward id), two (offer two sorts), done_by (old tasks), and versions
 ##             or pool, the name of a list in the file's pools
 ## A version:  n (its own number), sort, and then the fields of a part, or parts and mode.
@@ -18,6 +25,7 @@ extends RefCounted
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
 ##             tally: every tall Cog building since this playground began counts already. ride: a playground this opens on the map, for one trip when a later task pays for good.
 ##             then: the next part of the same task, given by whoever took this one.
+##             knows: other lines for a Toon who has done one of its tasks. The first that fits is used.
 ##             scene: what is played when the task is handed in. party: the ending, in Toon Hall.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
@@ -38,6 +46,11 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/the_brrrgh.json",
 	"res://scenes/quests/taskline/acorn_acres.json",
 	"res://scenes/quests/taskline/funny_farm.json",
+	"res://scenes/quests/taskline/sellbot_hq.json",
+	"res://scenes/quests/taskline/cashbot_hq.json",
+	"res://scenes/quests/taskline/lawbot_hq.json",
+	"res://scenes/quests/taskline/bossbot_hq.json",
+	"res://scenes/quests/taskline/protobot_hq.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
@@ -49,6 +62,7 @@ const _PART_KEYS: Array[String] = [
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
 	"mixed", "together", "invasion", "inside",
+	"tough", "upright",
 ]
 
 static var _files: Array[Dictionary] = []
@@ -56,6 +70,11 @@ static var _lanes: Dictionary = {}
 static var _tasks: Dictionary = {}
 static var _made: Dictionary = {}
 static var _read := false
+
+
+## Words that depend on the size of the group are written again after this.
+static func forget() -> void:
+	_made.clear()
 
 
 static func is_line(quest_id: int) -> bool:
@@ -82,6 +101,12 @@ static func file_for(tier: int, trying: bool) -> Dictionary:
 static func lane(lane_id: String) -> Dictionary:
 	_load()
 	return _lanes.get(lane_id, {})
+
+
+## Whether this Toon hands out that step. Most lanes have one helper for all of it.
+static func gives(home: Dictionary, index: int, npc_id: int) -> bool:
+	var spot := step(String(home["id"]), index)
+	return int(spot.get("from", home.get("from", 0))) == npc_id or int(spot.get("also", -1)) == npc_id
 
 
 static func step(lane_id: String, index: int) -> Dictionary:
@@ -177,7 +202,7 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene", "knows"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):
@@ -246,7 +271,7 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed"]:
 		if part.has(key):
 			part[key] = int(part[key])
-	for key: String in ["tracks", "finish", "uses", "fish"]:
+	for key: String in ["tracks", "finish", "uses", "fish", "tough"]:
 		if part.has(key):
 			var whole: Array = []
 			for item: Variant in part[key]:

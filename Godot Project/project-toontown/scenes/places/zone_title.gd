@@ -223,6 +223,8 @@ static func _zone(scene_path: String) -> int:
 		return preload("res://scenes/cog_hq/course_run.gd").zone()
 	if scene_path.ends_with("sellbot_factory.tscn"):
 		return preload("res://scenes/cog_hq/factory_elevator.gd").zone()
+	if scene_path.ends_with("cashbot_mint.tscn"):
+		return int((load("res://scenes/cog_hq/mint_elevator.gd") as GDScript).get("mint_id"))
 	if _ZONE.has(scene_path):
 		return int(_ZONE[scene_path])
 	var linked := _LINKS.zone_for_scene(scene_path)

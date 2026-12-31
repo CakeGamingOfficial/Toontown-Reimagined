@@ -63,13 +63,21 @@ const _NO_POSTER_REWARD := [101, 110, 121, 131, 141, 145, 150, 160, 161, 162, 16
 
 # NPCToons ids the Toontown Central chain visits, and the interior zone the
 # quest map uses for that building.
-const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2119: 2629, 2311: 2809}
+## The last six are the Toon Resistance: Lord Lowden Clear, and the leader at each Cog HQ.
+const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2119: 2629, 2311: 2809,
+	90000: 2513, 90001: 11000, 90002: 12000, 90003: 13000, 90004: 10000, 90005: 14000}
 const _NPC_NAME := {
 	2002: "Banker Bob",
 	2001: "Flippy",
 	2005: "Librarian Larry",
 	2119: "Honey Haha",
 	2311: "Franz Neckvein",
+	90000: "Lord Lowden Clear",
+	90001: "Noah Sale",
+	90002: "Loosie Change",
+	90003: "Justin Case",
+	90004: "Birdie Fore",
+	90005: "Tess Tube",
 }
 const _NPC_WHERE := {
 	2002: "Toontown Bank\nToontown Central",
@@ -77,7 +85,23 @@ const _NPC_WHERE := {
 	2005: "Toontown Library\nToontown Central",
 	2119: "The Laughin' Place\nSilly Street",
 	2311: "The Punch Line Gym\nPunchline Place",
+	90000: "Toon Hall\nToontown Central",
+	90001: "Resistance Outpost\nSellbot HQ",
+	90002: "Resistance Outpost\nCashbot HQ",
+	90003: "Resistance Outpost\nLawbot HQ",
+	90004: "Resistance Outpost\nBossbot HQ",
+	90005: "Resistance Outpost\nProtobot HQ",
 }
+
+## What only the Cog HQ tasklines pay: something to wear under a name, an outfit that is not
+## for sale, and experience for every gag track this Toon has.
+const TITLES: Dictionary = {5001: "Factory Wrecker", 5002: "Mint Breaker", 5003: "Paper Shredder", 5004: "Hole in One", 5005: "Back to the Drawing Board",
+	5011: "Beta Tester", 5012: "Toon Pioneer", 5013: "Party Animal", 5014: "Lucky Duck", 5015: "Super Fan", 5016: "Contest Winner"}
+## The ones only a code gives. See scenes/codes/code_prizes.gd.
+const CODE_TITLES: Array[int] = [5011, 5012, 5013, 5014, 5015, 5016]
+const OUTFITS: Dictionary = {5101: "Factory Outfit", 5102: "Mint Outfit", 5103: "Office Outfit", 5104: "Golf Outfit", 5105: "Lab Outfit"}
+const BOOSTS: Dictionary = {5201: 200, 5202: 500, 5203: 1000, 5204: 1500, 5205: 2000}
+const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 
 const _PATH := "user://toon_tasks.json"
 
@@ -543,8 +567,17 @@ func has_laff_meter() -> bool:
 ## journal after the phone offers Flippy. An empty journal after the gag
 ## choice offers the next Central reward, three tasks when the pool has them.
 func offers() -> Array[Dictionary]:
+	var shown := _line_offers(0)
 	if _line_covers():
-		return _line_offers(0)
+		return shown
+	# A Cog HQ's task can be there next to the old ones.
+	for card in _old_offers():
+		if shown.size() < 3:
+			shown.append(card)
+	return shown
+
+
+func _old_offers() -> Array[Dictionary]:
 	if _active.size() >= quest_carry or not _done.has(145):
 		return []
 	if _chain_active():
@@ -830,6 +863,9 @@ func _gives(info: Dictionary, part: Dictionary, npc_id: int) -> bool:
 func _tell(events: Array[Dictionary], wait := false) -> void:
 	_GUILD.saw(events)
 	_keep_notes()
+	for event in events:
+		if String(event.get("kind", "")) == "sad":
+			_PARTS.fell = true
 	var changed := false
 	for entry in _active:
 		var info := _info(int(entry["id"]))
@@ -2015,6 +2051,40 @@ func after_pages(quest_id: int) -> PackedStringArray:
 	return pages
 
 
+## Titles this Toon has earned, in the order the HQs come in.
+func titles() -> Array[int]:
+	var had: Array[int] = []
+	for reward_id: int in TITLES:
+		if (line.get("titles", []) as Array).any(func(item: Variant) -> bool: return int(item) == reward_id):
+			had.append(reward_id)
+	return had
+
+
+## A title from a code. It goes on right away.
+func give_title(number: int) -> void:
+	if not CODE_TITLES.has(number):
+		return
+	if not titles().has(number):
+		var had: Array = line.get("titles", [])
+		had.append(number)
+		line["titles"] = had
+	line["title"] = number
+	save()
+
+
+## The words under this Toon's name, or nothing.
+func title_text() -> String:
+	return String(TITLES.get(int(line.get("title", 0)), ""))
+
+
+## Puts on the title before or after this one. Nothing at all is one of the choices.
+func turn_title(by: int) -> void:
+	var choices: Array[int] = [0]
+	choices.append_array(titles())
+	line["title"] = choices[posmod(choices.find(int(line.get("title", 0))) + by, choices.size())]
+	save()
+
+
 ## The toon who takes the task back says how many jellybeans came with it.
 func _with_bonus(quest_id: int, the_line: String) -> String:
 	if not _known(quest_id):
@@ -2443,6 +2513,12 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		return "Reward: Final %s track training" % the_track
 	if reward_id == 1000:
 		return "Reward: Clothing Ticket"
+	if TITLES.has(reward_id):
+		return "Reward: The title \"%s\"" % TITLES[reward_id]
+	if OUTFITS.has(reward_id):
+		return "Reward: %s" % OUTFITS[reward_id]
+	if BOOSTS.has(reward_id):
+		return "Reward: %d EXP for every gag track" % BOOSTS[reward_id]
 	return ""
 
 
@@ -2478,6 +2554,12 @@ func _reward_line(quest_id: int) -> String:
 		return "You may now carry and use \"%s\" gags." % the_track
 	if reward_id == 1000:
 		return "You can change your clothes"
+	if TITLES.has(reward_id):
+		return "You are now a \"%s\"! It is under your name for everybody to see." % TITLES[reward_id] if reward_id < 5004 else "You get the title \"%s\"! It is under your name for everybody to see." % TITLES[reward_id]
+	if OUTFITS.has(reward_id):
+		return "You get the %s! Nobody can buy one. It is in the wardrobe at your house." % OUTFITS[reward_id]
+	if BOOSTS.has(reward_id):
+		return "Every gag track you have gets %d experience!" % BOOSTS[reward_id]
 	return ""
 
 
@@ -2485,7 +2567,13 @@ func _pages(quest_id: int, key: String) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if not _known(quest_id):
 		return lines
-	var raw: Variant = _info(quest_id).get(key, [])
+	var info := _info(quest_id)
+	var raw: Variant = info.get(key, [])
+	# Some lines are different for a Toon who has seen what they are about.
+	for other: Dictionary in info.get("knows", []):
+		if other.has(key) and _did_any(other["tasks"]):
+			raw = other[key]
+			break
 	if typeof(raw) != TYPE_ARRAY:
 		return lines
 	for the_line in raw:
@@ -2495,6 +2583,14 @@ func _pages(quest_id: int, key: String) -> PackedStringArray:
 			continue
 		lines.append(String(the_line).replace("{task}", _WORDS.spoken(_info(quest_id)) if _info(quest_id).has("title") else ""))
 	return lines
+
+
+## Whether this Toon has done any of these taskline tasks, by their own numbers.
+func _did_any(numbers: Array) -> bool:
+	for quest_id in _done:
+		if _LINE.is_line(quest_id) and numbers.any(func(number: Variant) -> bool: return int(number) == _LINE.number_of(quest_id)):
+			return true
+	return false
 
 
 func grant_book() -> void:
@@ -2917,7 +3013,24 @@ func _kind_done(entry: Dictionary, info: Dictionary) -> bool:
 		return true
 	if String(info.get("kind", "")) == GAG:
 		return _gag_held(info) >= int(info.get("goal", 1))
+	_measure(entry, info)
 	return int(entry.get("progress", 0)) >= int(info.get("goal", 1))
+
+
+## A task about the Cog suit is done as soon as the suit is, and it stays done after a promotion.
+func _measure(entry: Dictionary, info: Dictionary) -> void:
+	if not info.has("parts") or not entry.has("more"):
+		return
+	for index: int in (info["parts"] as Array).size():
+		var part: Dictionary = info["parts"][index]
+		if not String(part["kind"]) in _PARTS.SUITS or _PARTS.part_done(info, entry["more"], index):
+			continue
+		var dept := DisguisePage.DEPT_LETTERS.find(String(part["dept"]))
+		if not DisguisePage.suit_complete(dept) or (String(part["kind"]) == "merits" and not DisguisePage.ready_for_promotion(dept)):
+			continue
+		(entry["more"]["counts"] as Array)[index] = _PARTS.goal_of(info, index)
+		entry["progress"] = _PARTS.progress(info, entry["more"])
+		_unsaved = true
 
 
 ## DeliverGagQuest is finished by carrying the gags, not by using them.
@@ -3427,6 +3540,14 @@ func _collect(info: Dictionary) -> void:
 		clothing_tickets += 1
 	grant_teleport(_teleport_zone(reward_id))
 	_grant_money(reward_id)
+	if TITLES.has(reward_id):
+		var had: Array = line.get("titles", [])
+		had.append(reward_id)
+		line["titles"] = had
+		line["title"] = reward_id
+	if OUTFITS.has(reward_id):
+		for item: Dictionary in _CLOSET.prize_clothes(reward_id):
+			_CLOSET.earn(item)
 	_grant_suit_part(reward_id)
 	if not on_line:
 		_advance_tier()
@@ -3657,6 +3778,17 @@ func note_ending() -> void:
 	save()
 
 
+## The last laugh, which ends the Cog HQs, is another scene in Toon Hall.
+func laugh_seen() -> bool:
+	return bool(line.get("laugh_seen", false))
+
+
+func note_laugh() -> void:
+	if not laugh_seen():
+		line["laugh_seen"] = true
+		save()
+
+
 var _crd_look := -1
 var _crd_beaten := false
 
@@ -3683,6 +3815,42 @@ func _line_put(what: String, lane_id: String, value: Variant) -> void:
 	(line[what] as Dictionary)[lane_id] = value
 
 
+## How far this Toon is with a Cog HQ's helper, or -1 while that taskline is off.
+func lane_step(lane_id: String) -> int:
+	var home := _LINE.lane(lane_id)
+	if home.is_empty() or not _line_on(home["file"]):
+		return -1
+	return _line_at(lane_id)
+
+
+func _line_on(file: Dictionary) -> bool:
+	return bool(file.get("ready", false)) or bool(line.get("trying", false))
+
+
+## Whether a Cog HQ's taskline has begun for this Toon: far enough in the playgrounds, and
+## finished with the HQ before it.
+func _hq_open(file: Dictionary) -> bool:
+	var opens: Dictionary = file.get("opens", {})
+	return reward_tier >= int(opens.get("tier", 0)) and (String(opens.get("after", "")) == "" or lane_done(String(opens["after"])))
+
+
+## What a Resistance leader says when the next task has to wait for something.
+func leader_note(npc_id: int) -> PackedStringArray:
+	for file in _LINE.files():
+		if not file.has("opens") or not _line_on(file):
+			continue
+		var opens: Dictionary = file["opens"]
+		for home: Dictionary in file["lanes"]:
+			if lane_done(String(home["id"])):
+				continue
+			var spot := _LINE.step(String(home["id"]), _line_at(String(home["id"])))
+			if bool(spot.get("story", false)) and _LINE.gives(home, _line_at(String(home["id"])), npc_id) and crd_waits():
+				return PackedStringArray(spot["waits"] as Array)
+			if int(spot.get("also", -1)) == npc_id and not _hq_open(file) and (String(opens.get("after", "")) == "" or lane_done(String(opens["after"]))):
+				return PackedStringArray(opens["hint"] as Array)
+	return PackedStringArray()
+
+
 ## A helper with nothing left to give. A Toon who is past the playground did all of it.
 func lane_done(lane_id: String) -> bool:
 	var home := _LINE.lane(lane_id)
@@ -3704,11 +3872,13 @@ func open_lanes(npc_id: int = -1) -> Array[Dictionary]:
 		busy[String(_info(int(entry["id"])).get("lane", ""))] = true
 	for file in _LINE.files():
 		# A Cog HQ has no tiers of its own. It runs next to the playgrounds.
-		if not is_same(file, here) and not ((file["tiers"] as Array).is_empty() and (bool(file.get("ready", false)) or bool(line.get("trying", false)))):
+		if not is_same(file, here) and not ((file["tiers"] as Array).is_empty() and _line_on(file) and _hq_open(file)):
 			continue
 		for home: Dictionary in file["lanes"]:
 			var lane_id := String(home["id"])
-			if busy.has(lane_id) or lane_done(lane_id) or (npc_id >= 0 and int(home.get("from", 0)) != npc_id):
+			if busy.has(lane_id) or lane_done(lane_id) or (npc_id >= 0 and not _LINE.gives(home, _line_at(lane_id), npc_id)):
+				continue
+			if bool(_LINE.step(lane_id, _line_at(lane_id)).get("story", false)) and crd_waits():
 				continue
 			if (home.get("needs", []) as Array).all(func(other: Variant) -> bool: return lane_done(String(other))):
 				open.append(home)
@@ -3716,6 +3886,9 @@ func open_lanes(npc_id: int = -1) -> Array[Dictionary]:
 	for index in open.size():
 		var home := open[index]
 		order[String(home["id"])] = float(_line_at(String(home["id"]))) / (home["steps"] as Array).size() + index * 0.0001
+		# The way into a Cog HQ comes first, or three busy helpers could hide it.
+		if ((home["file"] as Dictionary)["tiers"] as Array).is_empty():
+			order[String(home["id"])] = -1.0
 	open.sort_custom(func(one: Dictionary, two: Dictionary) -> bool:
 		return float(order[String(one["id"])]) < float(order[String(two["id"])])
 	)
@@ -3744,6 +3917,11 @@ func _line_offers(npc_id: int) -> Array[Dictionary]:
 			# The same tasks wait here until one is done, so asking again changes nothing.
 			_line_put("offered", lane_id, ids)
 			changed = true
+		# Lord Lowden Clear does not send anybody to himself. He goes on to the next part.
+		if npc_id != 0 and int(spot.get("also", 0)) == npc_id:
+			for index in ids.size():
+				var after: Array = _LINE.info(ids[index]).get("next", [])
+				ids[index] = int(after[0]) if not after.is_empty() else ids[index]
 		for quest_id in ids:
 			shown.append(_offer_card(quest_id, _line_pay(int(spot.get("pay", 0)))))
 	if changed:
@@ -3802,6 +3980,8 @@ func _line_owned(reward_id: int) -> bool:
 		return training_done()
 	if _carry_limit(reward_id) > 0:
 		return ToonLoadout.for_slot(_slot).max_carry >= _carry_limit(reward_id)
+	if TITLES.has(reward_id):
+		return titles().has(reward_id)
 	if _bean_limit(reward_id) > 0:
 		return int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", _slot).get("limit", 0)) >= _bean_limit(reward_id)
 	return false
@@ -3937,6 +4117,9 @@ func _line_settle(paid: int) -> void:
 ## Skips every step whose prize the old tasks already paid. It stops at the first one that
 ## still has something to give, so no prize is lost.
 func _line_place(file: Dictionary) -> void:
+	# The old tasks never paid what a Cog HQ does.
+	if (file["tiers"] as Array).is_empty():
+		return
 	var frames := 0
 	for frame in 15:
 		frames += 1 if track_progress & (1 << frame) != 0 else 0

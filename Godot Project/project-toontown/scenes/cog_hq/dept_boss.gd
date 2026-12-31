@@ -1409,6 +1409,9 @@ func _ranger_pages(prize: int, spoken: String, news: PackedStringArray) -> Array
 		pages.append({"words": "I found your promotion papers in the lab, too.\nCongratulations! You're now %s" % spoken.trim_prefix("You have been promoted to ").trim_suffix(".") + "!"})
 	for line in news:
 		pages.append({"words": line})
+	var tasks := ToonTasks.live()
+	if tasks != null and tasks.lane_step("proto.hq") == 6:
+		pages.append({"words": "Go and tell Tess at the outpost! Then hurry to Toon Hall.\nEverybody wants to see you there!"})
 	pages.append({"words": "The Resistance is lucky to have you.\nSee ya!"})
 	return pages
 

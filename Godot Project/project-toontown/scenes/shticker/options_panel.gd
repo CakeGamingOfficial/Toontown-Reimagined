@@ -702,6 +702,10 @@ func _fill_play(sheet: Control) -> void:
 		plain.call()
 		# Only the Minimal screen has gag columns to lay on their side.
 		rows.dim(_UI.battle_look() != _UI.LOOK_MINIMAL)
+	var tasks := ToonTasks.live()
+	if tasks != null and not tasks.titles().is_empty():
+		page.head("Name Tag")
+		page.pick_line("Title", "The words under your name. The Toon Resistance gives them out at the Cog HQs.", func() -> String: return tasks.title_text() if tasks.title_text() != "" else "None", tasks.turn_title)
 	page.head("Walking")
 	page.switch_line("Diagonal Movement", "Forward and a side key walk on a slant instead of turning.", _UI.diagonal_on, _UI.set_diagonal_on)
 	page.switch_line("Always Run", "The same as pressing the Run key. It stays on until you change it.", _UI.run_on, _UI.set_run_on)

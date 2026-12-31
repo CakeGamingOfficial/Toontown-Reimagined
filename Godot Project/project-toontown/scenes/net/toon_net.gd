@@ -909,7 +909,7 @@ func _tick_orders(delta: float) -> void:
 	_order_wait = 0.5
 	if not FileAccess.file_exists(_ORDER):
 		return
-	var line := FileAccess.get_file_as_string(_ORDER).replace("\n", " ").strip_edges().left(200)
+	var line := FileAccess.get_file_as_string(_ORDER).replace("\n", " ").strip_edges().left(600)
 	var answer := _follow_order(line.get_slice(" ", 0), line.substr(line.get_slice(" ", 0).length()).strip_edges())
 	var file := FileAccess.open(_ANSWER, FileAccess.WRITE)
 	if file != null:
@@ -925,7 +925,7 @@ func _follow_order(verb: String, rest: String) -> String:
 			var social := ToonSocial.live()
 			if social == null or rest == "":
 				return "There was nothing to say."
-			social.announce(rest)
+			social.announce(rest.left(200))
 			print("Told everyone: %s" % rest)
 			return "Everyone online was told."
 		"players":
@@ -934,6 +934,8 @@ func _follow_order(verb: String, rest: String) -> String:
 			return _kick(rest)
 		"invasion":
 			return _order_invasion(rest)
+		"code":
+			return ToonSocial.live().order_code(rest) if ToonSocial.live() != null else "The server is still starting."
 	return "The running server does not know that command. Try tt restart after an update."
 
 

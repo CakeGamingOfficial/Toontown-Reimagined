@@ -10,6 +10,7 @@ extends SceneTree
 ## melody N  the same, for Toons who were already in Minnie's Melodyland
 ## brrrgh N  the same, for Toons who were already past Dreamland
 ## acorn N   the same, for Toons who were already past The Brrrgh, all the way through Funny Farm
+## hq N      N Toons do all five Cog HQs, and only what should count does
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
@@ -71,9 +72,12 @@ func _initialize() -> void:
 				_play_old_acorn(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		"tally":
 			_tally()
+		"hq":
+			for index in many:
+				_play_hq(index)
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn", "hq"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -132,6 +136,8 @@ func _look_lane(lane: Dictionary) -> void:
 	for index in (lane["steps"] as Array).size():
 		var step: Dictionary = lane["steps"][index]
 		var pool: Array = _line.versions(String(lane["id"]), index)
+		if step.has("from") and ToonTasks.npc_name(int(step["from"])) == "":
+			_fail("%s step %d comes from nobody" % [lane["id"], index + 1])
 		if pool.is_empty():
 			_fail("%s step %d is empty" % [lane["id"], index + 1])
 		var sorts: Dictionary = {}
@@ -146,6 +152,8 @@ func _look_lane(lane: Dictionary) -> void:
 
 
 func _new_toon() -> ToonTasks:
+	if ToonRoster.get_slot(0) == null:
+		ToonRoster.set_slot(0, ToonStyle.random_named("m"))
 	ToonRoster.select_slot(0)
 	ToonTasks.reset_slot(0)
 	ToonLoadout.reset_slot(0)
@@ -172,7 +180,7 @@ func _play_new() -> void:
 	var laff := 15
 	for hood: int in _ENDS:
 		if hood != 2000:
-			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == String(_BEGINS[hood])):
+			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")).ends_with(".hq") or String(card.get("lane", "")) == String(_BEGINS[hood])):
 				_fail("the next playground does not begin at its beginning: %s, %s" % [tasks.line_hood(), tasks.line.get("at")])
 			tasks.last_hood = hood
 			if not tasks.visited.has(hood):
@@ -352,6 +360,7 @@ func _do_parts(tasks: ToonTasks, quest_id: int, info: Dictionary) -> void:
 	for turn in 400:
 		var entry: Dictionary = tasks._entry(quest_id)
 		if tasks._kind_done(entry, info):
+			tasks.flush()
 			return
 		for index in (info["parts"] as Array).size():
 			if _parts.is_open(info, entry["more"], index):
@@ -363,6 +372,12 @@ func _do_parts(tasks: ToonTasks, quest_id: int, info: Dictionary) -> void:
 func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 	var kind := String(part["kind"])
 	var place := int(part["zone"])
+	if (load("res://scenes/quests/taskline/task_words.gd") as GDScript).get_script_constant_map()["FACILITIES"].has(place):
+		_do_inside(tasks, part, turn)
+		return
+	if kind in ["suit", "merits"]:
+		_dress(String(part["dept"]), kind == "merits")
+		return
 	if kind in ["cog", "recover", "hit"]:
 		var cog := _walk(part, place)
 		if cog.is_empty():
@@ -463,11 +478,15 @@ func _each(part: int, parts: int) -> void:
 			if hood != 2000:
 				tasks.visited.append(hood)
 			tasks._done = [101, 110] as Array[int]
-			tasks.quest_carry = int(_SLOTS.get(hood, 4)) if hood != 2000 else 2
+			tasks.quest_carry = int(_SLOTS.get(hood, 4 if _ENDS.has(hood) else 9)) if hood != 2000 else 2
 			# The old tasks before this tier opened every slot.
 			if hood == 3000:
 				tasks.quest_carry = 9
-			tasks.reward_tier = int(_ENDS[hood][0]) - (1 if hood == 5000 else 3)
+			if _ENDS.has(hood):
+				tasks.reward_tier = int(_ENDS[hood][0]) - (1 if hood == 5000 else 3)
+			else:
+				tasks.reward_tier = int(_line.lane(String(_line.info(quest_id)["lane"]))["file"]["opens"]["tier"])
+				_undress()
 			tasks.save()
 			tasks.line_try(true)
 			tasks.assign(quest_id)
@@ -479,6 +498,193 @@ func _each(part: int, parts: int) -> void:
 				_do_parts(tasks, quest_id, info)
 				if not tasks._kind_done(_again(tasks)._entry(quest_id), info):
 					_fail("task %d is not done after a save" % quest_id)
+
+
+## A trip through a Cog facility: what counts there, and everything that looks like it and does not.
+func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
+	var kind := String(part["kind"])
+	var place := int(part["zone"])
+	var letter: String = {10: "c", 11: "s", 12: "m", 13: "l", 14: "p"}[floori(place / 1000.0)]
+	var had := _count_in(tasks, part)
+	if kind in ["cog", "recover"]:
+		for toons: int in ([1, 2, 3, 4] if part.has("tough") and had == 0 else [1]):
+			var level: int = _parts.tough(part, toons) if part.has("tough") else 3
+			if part.has("tough"):
+				tasks.note_cog_defeat("tm", place, letter, level - 1, false, 0, false, [], {"party": toons})
+				if _count_in(tasks, part) != had:
+					_fail("a level %d Cog is tough for %d Toons in %d" % [level - 1, toons, place])
+			tasks.note_cog_defeat("tm", place + (100 if place % 1000 != 800 else -100), letter, 12, false, 0, false, [], {"party": toons})
+			if _count_in(tasks, part) != had:
+				_fail("a Cog from another facility counts for %d" % place)
+			tasks.note_cog_defeat("tm", place, letter, level, false, 0, false, [], {"party": toons})
+			if part.has("tough") and _count_in(tasks, part) != had + 1:
+				_fail("a level %d Cog is not tough for %d Toons in %d" % [level, toons, place])
+			had = _count_in(tasks, part)
+			if had >= int(part["goal"]) or had == 0:
+				return
+		return
+	if kind == "win":
+		tasks.note_events([{"kind": "win", "place": place, "round": 5 if part.has("rounds") else 1, "used": [4], "lost": 0}])
+		if part.has("rounds") and _count_in(tasks, part) != had:
+			_fail("a slow battle counts in %d" % place)
+		if part.has("breaks") and turn == 1:
+			tasks.note_events([{"kind": "sad", "breaks": "sad"}])
+			if _count_in(tasks, part) != 0:
+				_fail("going sad does not break a run in %d" % place)
+		if part.has("rounds"):
+			tasks.note_events([{"kind": "win", "place": place, "round": 4, "used": [4], "lost": 0}])
+		return
+	if kind == "find":
+		tasks.note_events([{"kind": "find", "place": place, "key": "0:0"}])
+		if _count_in(tasks, part) != had:
+			_fail("anything at all can be found in %d" % place)
+		tasks.note_events([{"kind": "find", "place": place, "key": part["key"]}])
+		return
+	if bool(part.get("upright", false)):
+		tasks.note_events([{"kind": "sad", "breaks": "sad"}])
+		tasks.note_events([{"kind": kind, "place": place}])
+		if _count_in(tasks, part) != had:
+			_fail("%d counts for a Toon who went sad" % place)
+	_parts.fell = false
+	match kind:
+		"factory":
+			tasks.note_factory(place + (100 if place < 11800 else -100))
+			tasks.note_factory(place)
+		"mint":
+			tasks.note_mint(place + (100 if place < 12800 else -100))
+			tasks.note_mint(place)
+		"office":
+			tasks.note_office(place)
+		"course":
+			tasks.note_course(place)
+		"hall":
+			tasks.note_hall(place)
+
+
+func _count_in(tasks: ToonTasks, part: Dictionary) -> int:
+	for entry in tasks._active:
+		var info: Dictionary = tasks._info(int(entry["id"]))
+		for index: int in (info.get("parts", []) as Array).size():
+			if String(info["parts"][index].get("key", "")) == String(part["key"]):
+				return _parts.count_of(entry["more"], index)
+	return -1
+
+
+const _SUIT_DEPTS := "clmsp"
+
+
+func _undress() -> void:
+	var page: GDScript = load("res://scenes/shticker/disguise_page.gd")
+	page.call("_write_disk", {"parts": [0, 0, 0, 0, 0], "merits": [0, 0, 0, 0, 0], "types": [0, 0, 0, 0, 0], "levels": [0, 0, 0, 0, 0]})
+
+
+## Each of the four places once gives the whole suit, and one place on its own does not.
+func _dress(letter: String, paid: bool) -> void:
+	var page: GDScript = load("res://scenes/shticker/disguise_page.gd")
+	var dept := _SUIT_DEPTS.find(letter)
+	if not paid:
+		var hood: int = [10000, 13000, 12000, 11000, 14000][dept]
+		for zone: int in page.get("PARTS_PAID"):
+			if zone - zone % 1000 == hood:
+				if page.call("suit_complete", dept):
+					_fail("the %s suit is finished before the last place" % letter)
+				page.call("grant_parts", zone)
+		if not page.call("suit_complete", dept):
+			_fail("four places do not make the %s suit" % letter)
+		return
+	var record: Dictionary = page.call("_read_disk")
+	(record["merits"] as Array)[dept] = 1000000
+	page.call("_write_disk", record)
+
+
+const _HQ_LAFF: Dictionary = {"sell": 3, "cash": 5, "law": 6, "boss": 3, "proto": 4}
+
+
+## All five Cog HQs in a row, by a Toon who is still on the old tasks or on the new ones.
+func _play_hq(index: int) -> void:
+	_went += 1
+	var tasks := _new_toon()
+	_undress()
+	tasks.in_playground = true
+	tasks.last_hood = 5000
+	tasks.visited = [2000, 1000, 5000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 400, 401] as Array[int]
+	# Half of them have found the things in the playgrounds that the leaders talk about.
+	var knows := index % 2 == 1
+	if knows:
+		for number: int in [2421, 2491, 4421, 4500, 5481, 5500, 3520, 6251, 6291, 7231, 7261]:
+			tasks._done.append(int(_line.picks(number)[0]))
+	tasks.quest_carry = 9
+	tasks.save()
+	tasks.line_try(true)
+	var loadout := ToonLoadout.for_slot(0)
+	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
+	beans.call("write_slot", 0, 0, 0, 0, 1000, 0)
+	for file: Dictionary in _line.files():
+		if not file.has("opens"):
+			continue
+		var home: Dictionary = file["lanes"][0]
+		var lane_id := String(home["id"])
+		var short := lane_id.get_slice(".", 0)
+		tasks.reward_tier = int(file["opens"]["tier"]) - 1
+		tasks.save()
+		tasks = ToonTasks.for_slot(0)
+		if not _hq_cards(tasks, 0, lane_id).is_empty() or tasks.leader_note(90000).is_empty():
+			_fail("%s is open too early, or Lord Lowden Clear does not say why it is not" % short)
+		tasks.reward_tier = int(file["opens"]["tier"])
+		tasks.save()
+		tasks = ToonTasks.for_slot(0)
+		var laff := 0
+		for step: int in (home["steps"] as Array).size():
+			var from: int = 0 if step == 0 and index % 4 < 2 else (90000 if step == 0 else int(home["from"]))
+			if step > 0 and not _hq_cards(tasks, 0, lane_id).is_empty():
+				_fail("a Toon HQ officer hands out %s step %d" % [short, step + 1])
+			if bool((home["steps"][step] as Dictionary).get("story", false)):
+				if not _hq_cards(tasks, from, lane_id).is_empty() or tasks.leader_note(from).is_empty():
+					_fail("the C.R.D. can be asked for before the last piece")
+				tasks.line["party"] = true
+				tasks.save()
+			var cards := _hq_cards(tasks, from, lane_id)
+			if cards.size() != 1:
+				_fail("%s step %d has %d tasks at %d, line %s" % [short, step + 1, cards.size(), from, tasks.line.get("at")])
+				return
+			var card: Dictionary = cards[0]
+			var pay := int(card.get("pay", 0))
+			if pay != int(home["steps"][step]["pay"]):
+				_fail("%s step %d pays %d" % [short, step + 1, pay])
+			if index < 2:
+				print("%s %d: %s | %s | %s" % [short, step + 1, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
+			tasks.assign(int(card["id"]), from, pay)
+			tasks = _again(tasks)
+			var spoken := tasks.after_pages(int(card["id"]))
+			for page in spoken:
+				if page == "" or page.contains("%") or page.contains("{"):
+					_fail("%s step %d says %s" % [short, step + 1, page])
+			laff += _finish(tasks, int(card["id"]))
+			tasks = _again(tasks)
+		if laff != int(_HQ_LAFF[short]):
+			_fail("%s gives %d Laff" % [short, laff])
+		if tasks.titles().size() != _HQ_LAFF.keys().find(short) + 1 or tasks.title_text() != String(ToonTasks.TITLES[tasks.titles()[-1]]):
+			_fail("%s gives no title: %s" % [short, tasks.line.get("titles")])
+		if not tasks.lane_done(short + ".field"):
+			_fail("the place kept for the %s Field Office is in the way" % short)
+	var closet: GDScript = load("res://scenes/catalog/catalog_closet.gd")
+	if (closet.call("prize_clothes", 5101) as Array).size() != 2:
+		_fail("the Factory Outfit has %d pieces" % (closet.call("prize_clothes", 5101) as Array).size())
+	for reward_id: int in ToonTasks.OUTFITS:
+		for item: Dictionary in closet.call("prize_clothes", reward_id):
+			if not (closet.call("wearable_ids", "clothes") as Array).has(int(item["id"])):
+				_fail("%s is not in the wardrobe" % item["name"])
+	var worn := tasks.title_text()
+	for turn in 6:
+		tasks.turn_title(1)
+	if tasks.title_text() != worn:
+		_fail("going through the titles does not come back round")
+
+
+func _hq_cards(tasks: ToonTasks, npc_id: int, lane_id: String) -> Array[Dictionary]:
+	return tasks.offers_for(npc_id).filter(func(card: Dictionary) -> bool: return String(card.get("lane", "")) == lane_id)
+
 
 ## A visit, with everything that can go wrong with what is being carried.
 func _deliver(tasks: ToonTasks, part: Dictionary) -> void:

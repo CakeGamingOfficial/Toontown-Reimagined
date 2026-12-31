@@ -1713,12 +1713,6 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		var how: Dictionary = _task_watch.how(beat)
 		how.merge(sort)
 		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, how)
-		# The office boss and the Club President are the facility, the way a
-		# Mint supervisor is the Mint. Their own defeat still counts as a Cog.
-		if facility and place >= 13300 and place <= 13600 and place % 100 == 0:
-			tasks.note_office(place, helpers)
-		elif facility and place >= 10500 and place <= 10800 and place % 100 == 0:
-			tasks.note_course(place, helpers)
 
 
 ## What only ToonTasks ask about a Cog: which version it is, whether it is a laser
@@ -3572,19 +3566,23 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		if _factory_key != office_key:
 			_factory_key = office_key
 			leaving = true
+			_note_parts(_battle_hood(), fight)
+			if tasks != null:
+				tasks.note_office(_battle_hood(), _other_laff(fight))
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "course" and bool(fight.get("boss_down", false)):
 		var course_key := "course:%s" % fight.get("id", 0)
 		if _factory_key != course_key:
 			_factory_key = course_key
 			leaving = true
+			_note_parts(_battle_hood(), fight)
+			if tasks != null:
+				tasks.note_course(_battle_hood(), _other_laff(fight))
 	if bool(fight.get("hall_won", false)):
 		var hall_key := "hall:%s" % fight.get("id", 0)
 		if _factory_key != hall_key:
 			_factory_key = hall_key
 			leaving = true
-			# One suit part in the Concept Lab, and one more in each harder place.
-			var hall := int((fight.get("facility", {}) as Dictionary).get("which", 0))
-			DisguisePage.grant_protobot(_TRIPS.PROTO_PARTS[clampi(hall, 0, _TRIPS.PROTO_PARTS.size() - 1)])
+			_note_parts(_battle_hood(), fight)
 			if tasks != null:
 				tasks.note_hall(_battle_hood(), _other_laff(fight))
 	if _TRIPS.kind_of(String(fight.get("slug", ""))) == "mint":
@@ -3594,6 +3592,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 			var supervisor := bool(fight.get("mint_won", false))
 			if supervisor:
 				leaving = true
+				_note_parts(_battle_hood(), fight)
 			var which := int(fight.get("mint", 0))
 			if which == 0:
 				which = _MINT_RIDE.mint_id
@@ -4542,6 +4541,13 @@ func _point() -> Vector3:
 	if toon == null:
 		return Vector3.ZERO
 	return toon.call("battle_point")
+
+
+## The suit parts for beating a whole facility.
+func _note_parts(zone: int, fight: Dictionary) -> void:
+	var tasks := ToonTasks.live()
+	if not DisguisePage.grant_parts(zone).is_empty() and tasks != null:
+		tasks.note_part(zone, _other_laff(fight))
 
 
 func _battle_hood() -> int:

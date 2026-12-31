@@ -99,14 +99,86 @@ const TALKS: Dictionary = {
 		["The outposts send each other letters by pie. You bake the note inside.", "It's slow, and it's messy, and it's the best mail I have ever had."],
 	],
 }
+## New talks, for a Toon who has done that many steps of the HQ's taskline. The newest comes
+## first, and a Toon who has not come that far never hears it.
+const _NEWS_AFTER: Array[int] = [3, 5, 7]
+const _NEWS: Dictionary = {
+	"Rusty Hinges": ["sell.hq", [
+		["Noah showed me the gear that you brought back. I tried it on my hinges.", "Too big. I don't squeak any less, but now I squeak louder."],
+		["Forty Protobots! The Resistance was started by nine Toons in a closet.", "Nine against forty. Those are good odds, if you bring enough pie."],
+		["You beat the V.P., and Noah smiled! I have it on the calendar!", "In all my years, I've only seen him smile once. That was today."],
+	]],
+	"Sue Pervise": ["sell.hq", [
+		["I've been watching the Gear Factory. Big boxes go out of the back at night.", "Whatever is in them, the Sellbots aren't trying to sell it. That worries me."],
+		["Now that we know they're building Protobots, I know what the trucks are for.", "They go to a lab. I waved at one. It waved back. I didn't like that."],
+		["It's gone quiet since you beat the V.P. The Sellbots walk the loop the other way around now.", "They think it will help."],
+	]],
+	"Penny Wise": ["cash.hq", [
+		["I counted the money going into the Mints, and the money coming out.", "They don't match! Somebody is spending it, and it isn't a Cashbot."],
+		["So all that money pays for Research. We only ever researched one thing.", "It was which pie flies the farthest. It was cream."],
+		["Loosie ran around the whole yard, jingling, while you beat the C.F.O.!", "Rangers have three rules, and I remember the third one now. Never tell Loosie to be quiet."],
+	]],
+	"Bill Fold": ["cash.hq", [
+		["The Dollar Mint is missing a page from its books. I looked under everything.", "I found a sandwich. It wasn't the page."],
+		["The invoices say \"listening machines\". They bought hundreds of them.", "If you want to know what a Toon thinks is funny, you could just ask!"],
+		["The C.F.O. has stopped throwing safes. He says they cost too much to pick up.", "He should have thought of that before he threw forty."],
+	]],
+	"Paige Turner": ["law.hq", [
+		["My book has a new chapter. It's about the B Office, and the rubber chicken who had to go to court.", "The chicken won."],
+		["One joke that they haven't got! I looked through the whole library for it.", "I laughed so much that they asked me to leave."],
+		["The last chapter of my book was going to be about a pie.", "Now it's about a Toon who tore up every contract. There's still a pie in it."],
+	]],
+	"Al E. Bye": ["law.hq", [
+		["The Lawbots have locked up jokes for years. I once told one, and I got two weekends.", "It was a good joke. It was worth it."],
+		["A blank line on a contract makes a Lawbot very nervous.", "I drew a smiley face on one once. They sent for an ambulance."],
+		["You tore up the contracts! So I can say it out loud. I WAS here! I DID see you!", "Oh, that feels wonderful."],
+	]],
+	"Chip Shott": ["boss.hq", [
+		["The Bossbots asked for permission to mow the lawn. We heard them do it.", "They needed three signatures, and the grass still grew."],
+		["They pay rent! I told the lookout, and he laughed so hard that he fell off the golf ball.", "He's all right. He landed in the sand."],
+		["Birdie got a hole in one, and I was the only one who saw where the ball went in.", "It was my lunchbox. Don't tell her."],
+	]],
+	"Sandy Trapp": ["boss.hq", [
+		["Every time a Bossbot mails a scorecard, he looks up at the hills first.", "I think he's checking that somebody is watching."],
+		["If the Bossbots pay rent, then they aren't in charge at all.", "I told one that. He called a meeting about it. They're still in there."],
+		["Birdie planted an acorn on the ninth hole. I water it every day.", "The Bossbots think it's a flag. It's the best-kept secret in the bunker."],
+	]],
+	"Mal Function": ["proto.hq", [
+		["Tess gave me the crumpled sketches to file. I filed them under \"Uh-oh\".", "There wasn't any room left in \"Oh no\"."],
+		["The machine is stuck on one joke. I tried telling it one of mine.", "It went quiet for an hour. Then it asked for the manager."],
+		["The gadget is a loudspeaker! I held it the whole time, and I never knew.", "I did wonder why it kept saying hello."],
+	]],
+	"Polly Graff": ["proto.hq", [
+		["I tested one of the Protobots. I asked if it knew a good joke.", "It said yes, and the needle didn't move. It really thinks so."],
+		["The machine has every joke in Toontown, and not one of them makes it laugh.", "You can't laugh on your own. Well, I can. But I practiced."],
+		["Lord Lowden whispered \"thank you\". I had my needle ready.", "It went off the page, out of the window and into the lake. But it was true!"],
+	]],
+}
+## How many new talks each of them had the last time.
+static var _knew: Dictionary = {}
 ## Which talk each of them gives next. It lasts until the game is closed.
 static var _next: Dictionary = {}
 
 
 static func next_talk(who: String) -> PackedStringArray:
-	var talks: Array = TALKS.get(who, [])
+	var talks: Array = _news(who) + (TALKS.get(who, []) as Array)
 	if talks.is_empty():
 		return PackedStringArray()
 	var at := int(_next.get(who, 0)) % talks.size()
 	_next[who] = at + 1
 	return PackedStringArray(talks[at] as Array)
+
+
+static func _news(who: String) -> Array:
+	var tasks := ToonTasks.live()
+	if tasks == null or not _NEWS.has(who):
+		return []
+	var step := tasks.lane_step(String(_NEWS[who][0]))
+	var heard: Array = []
+	for index: int in _NEWS_AFTER.size():
+		if step >= _NEWS_AFTER[index]:
+			heard.push_front(_NEWS[who][1][index])
+	if heard.size() != int(_knew.get(who, 0)):
+		_knew[who] = heard.size()
+		_next[who] = 0
+	return heard

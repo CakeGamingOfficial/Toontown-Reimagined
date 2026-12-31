@@ -44,6 +44,7 @@ const KINDS: Array[String] = [
 	"visit", "building", "beans",
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
 	"office", "course", "field", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart",
+	"find", "suit", "merits",
 	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "gags", "use", "boss", "exp",
 	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
@@ -53,6 +54,18 @@ const EVENTS: Array[String] = ["joke", "treat", "quiz", "follow", "listen", "wan
 ## Parts that end by talking to somebody.
 const TALKS: Array[String] = ["visit", "quiz", "gags"]
 const _BATTLES: Array[String] = ["wanted", "guard", "hold"]
+## Parts that look at the Cog suit a Toon has. Nothing that happens counts for them.
+const SUITS: Array[String] = ["suit", "merits"]
+
+## How many Toons are on this trip through a Cog facility, or 0 anywhere else.
+static var group := 0
+## Whether this Toon has gone sad since the trip began.
+static var fell := false
+
+
+## The lowest level that is tough for a group of this size.
+static func tough(part: Dictionary, toons: int) -> int:
+	return int((part["tough"] as Array)[clampi(toons, 1, 4) - 1])
 
 
 static func fresh(info: Dictionary) -> Dictionary:
@@ -351,6 +364,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 		return 1 if kind in _BATTLES and String(event.get("key", "")) == String(part.get("key", "-")) else 0
 	if kind != what:
 		return 0
+	if bool(part.get("upright", false)) and fell:
+		return 0
 	# A Cog who came for this ToonTask is the only one it wants.
 	if bool(part.get("comes", false)) and String(event.get("key", "")) != String(part.get("key", "-")):
 		return 0
@@ -360,6 +375,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 	if kind in _PLAIN:
 		return 1
 	match kind:
+		"find":
+			return 1 if String(event.get("key", "")) == String(part.get("key", "-")) else 0
 		"fish":
 			return 1
 		"joke", "treat":
@@ -455,6 +472,8 @@ static func cog_ok(part: Dictionary, cog: Dictionary) -> bool:
 	elif String(wanted) != "" and String(wanted) != "any" and String(wanted) != code:
 		return false
 	var level := int(cog.get("level", -1))
+	if part.has("tough") and level < tough(part, group if group > 0 else int(cog.get("party", 1))):
+		return false
 	return (not part.has("level") or level >= int(part["level"])) and (not part.has("top") or level <= int(part["top"]))
 
 

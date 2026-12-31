@@ -23,9 +23,8 @@ const BOSSES: PackedStringArray = ["vp", "cfo", "cj", "ceo", "crd"]
 ## The buildings in Protobot HQ, in the order the doors count them.
 const PROTO_HALLS: PackedStringArray = ["protobot_blueprint.tscn", "protobot_works.tscn", "protobot_chamber.tscn", "protobot_concept.tscn"]
 ## What each of those pays, in the same order. The Concept Lab was built last and is
-## the easiest: suit parts for a win, schematics for its boss once the suit is
+## the easiest: schematics for its boss once the suit is
 ## finished, and how much more its gags and Cogs count.
-const PROTO_PARTS: Array[int] = [2, 3, 4, 1]
 const PROTO_SCHEMATICS: Array[int] = [8, 14, 20, 5]
 const PROTO_CREDIT: Array[float] = [2.0, 2.5, 3.0, 1.5]
 const _PROTOBOTS := preload("res://scenes/cog_hq/protobot_board.gd")

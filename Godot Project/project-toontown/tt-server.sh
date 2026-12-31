@@ -3,7 +3,7 @@
 #
 # Set it up once:   bash "$HOME/tt/tt-server.sh" setup
 # After that:       tt update | start | stop | restart | status | log | backup
-#                    players | say | kick | invasion
+#                    players | say | kick | invasion | code
 #
 # Godot is found the same way start-server.sh finds it, and that script still
 # does the running. This one adds a service, backups and safe updates around it.
@@ -338,6 +338,7 @@ usage() {
 	say "  tt say ...   show everyone online a message"
 	say "  tt kick NAME            take someone off the server"
 	say "  tt invasion flunky 500  start a Cog invasion (tt invasion stop ends it)"
+	say "  tt code      make prize codes for the Codes page (type it alone to see how)"
 	say "  tt log       watch what it prints (Ctrl+C to leave; the server keeps going)"
 	say "  tt backup    back up everyone's toons now"
 	say ""
@@ -368,6 +369,10 @@ main() {
 			shift
 			[ -n "$*" ] || die "Say which Cog too. For example: tt invasion flunky 500, or tt invasion stop"
 			ask "invasion $*"
+			;;
+		code)
+			shift
+			ask "code $*"
 			;;
 		status) status ;;
 		log) tail -n 40 -F "$LOG" ;;

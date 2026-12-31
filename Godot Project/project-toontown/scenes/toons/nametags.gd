@@ -12,6 +12,7 @@ const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _GUILD_INK := Color(0.5, 0.27, 0.78, 1.0)
+const _TITLE_INK := Color(0.66, 0.36, 0.05, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
@@ -717,44 +718,57 @@ func _place(control: Control, world: Vector3) -> void:
 	control.visible = true
 
 
-## A Toon's guild is written under its name, in smaller letters.
+## A Toon's title and guild are written under its name, in smaller letters.
 func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 	var kind := String(item.get("kind", ""))
 	if kind != "player" and kind != "toon":
 		return
-	var wanted := ""
+	var wanted: PackedStringArray = ["", ""]
 	if not item.has("toon_plain"):
-		wanted = _GUILD.called() if bool(actor.get_meta("my_tag", false)) else String(actor.get_meta("guild", ""))
-	if String(item.get("guild", "")) == wanted:
+		if bool(actor.get_meta("my_tag", false)):
+			var tasks := ToonTasks.live()
+			wanted = [tasks.title_text() if tasks != null else "", _GUILD.called()]
+		else:
+			wanted = [String(actor.get_meta("title", "")), String(actor.get_meta("guild", ""))]
+	if item.get("under", PackedStringArray(["", ""])) == wanted:
 		return
-	item["guild"] = wanted
+	item["under"] = wanted
 	var panel := item["label"] as Control
-	var line := panel.get_node_or_null("Guild") as Label
-	if line == null:
-		line = Label.new()
-		line.name = "Guild"
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.size_flags_vertical = Control.SIZE_SHRINK_END
-		ToonGui.style_label(line, _GUILD_INK, 12, Color(0, 0, 0, 0), 0)
-		panel.add_child(line)
-	line.text = wanted
-	line.visible = wanted != ""
+	var under := panel.get_node_or_null("Under") as VBoxContainer
+	if under == null:
+		under = VBoxContainer.new()
+		under.name = "Under"
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		under.size_flags_vertical = Control.SIZE_SHRINK_END
+		under.add_theme_constant_override("separation", -2)
+		for ink: Color in [_TITLE_INK, _GUILD_INK]:
+			var line := Label.new()
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ToonGui.style_label(line, ink, 12, Color(0, 0, 0, 0), 0)
+			under.add_child(line)
+		panel.add_child(under)
+	for index in 2:
+		var line := under.get_child(index) as Label
+		line.text = wanted[index]
+		line.visible = wanted[index] != ""
+	under.visible = wanted[0] != "" or wanted[1] != ""
 
 
-## The name keeps the top of the card, and leaves room under it for the guild.
+## The name keeps the top of the card, and leaves room under it for the rest.
 func _fit_guild(panel: Control, label: Label, px: int) -> void:
-	var line := panel.get_node_or_null("Guild") as Label
-	if line == null:
+	var under := panel.get_node_or_null("Under") as VBoxContainer
+	if under == null:
 		return
-	if not line.visible:
+	if not under.visible:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.custom_minimum_size.y = 0.0
 		return
-	line.add_theme_font_size_override("font_size", maxi(int(px * 0.72), 10))
+	for line: Label in under.get_children():
+		line.add_theme_font_size_override("font_size", maxi(int(px * 0.72), 10))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	label.custom_minimum_size.y = 0.0
-	label.custom_minimum_size.y = label.get_minimum_size().y + line.get_minimum_size().y * 0.86
+	label.custom_minimum_size.y = label.get_minimum_size().y + under.get_combined_minimum_size().y * 0.86
 
 
 func _sync_gm(item: Dictionary) -> void:

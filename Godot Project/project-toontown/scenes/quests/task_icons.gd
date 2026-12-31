@@ -16,6 +16,9 @@ const _DEPT: Dictionary = {
 const _KIND: Dictionary = {
 	"cog": COG,
 	"recover": PACKAGE,
+	"find": PACKAGE,
+	"suit": preload("res://assets/gui/quests/icons/part.png"),
+	"merits": preload("res://assets/gui/quests/icons/part.png"),
 	"deliver": PACKAGE,
 	"mailbox": PACKAGE,
 	"trolley": preload("res://assets/gui/quests/icons/trolley.png"),
