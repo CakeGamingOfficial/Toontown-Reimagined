@@ -712,6 +712,10 @@ func play_gag_reward(loadout: ToonLoadout, before: Dictionary, earned: Dictionar
 	panel.z_index = 40
 	panel.empty_hold = 4.5
 	_layer.add_child(panel)
+	# Only this Toon's own card has its ToonTasks. The others come with a name.
+	var quests: Array = []
+	if toon_name == "" and _journal() != null:
+		quests = _journal().victory_rows()
 	if toon_name == "":
 		toon_name = "Toon"
 		var host := get_parent()
@@ -721,7 +725,7 @@ func play_gag_reward(loadout: ToonLoadout, before: Dictionary, earned: Dictionar
 				if child is ToonActor:
 					toon_name = child.name
 					break
-	await panel.present(toon_name, loadout, before, earned, "", true, [], not grant)
+	await panel.present(toon_name, loadout, before, earned, "", true, quests, not grant)
 	if is_instance_valid(panel):
 		panel.queue_free()
 

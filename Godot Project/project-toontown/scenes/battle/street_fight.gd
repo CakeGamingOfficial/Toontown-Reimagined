@@ -3660,7 +3660,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		var notes := tasks.take_battle_notes()
 		if notes != "":
 			recovered = notes if recovered == "" else "%s\n%s" % [recovered, notes]
-		quests = tasks.take_quest_gains()
+		quests = tasks.victory_rows()
 	if card:
 		for item in rows:
 			if token != _reward_token or not is_inside_tree():

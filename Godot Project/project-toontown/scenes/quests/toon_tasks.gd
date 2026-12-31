@@ -428,6 +428,7 @@ const _MELODY_FILE := "res://scenes/quests/mm_quests.json"
 const _REST_FILE := "res://scenes/quests/rest_quests.json"
 const _PROTO_FILE := "res://scenes/quests/proto_quests.json"
 const _DIALOG := preload("res://scenes/quests/quest_dialog.gd")
+const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
@@ -453,6 +454,8 @@ const _BRRRGH_CHOICES: Array[int] = [5001, 5002, 5003, 5004, 5005, 5006, 5007, 5
 const _ALL_TRACKS := 6
 ## The last tier goes on for good, so its tasks can be taken again.
 const _LAST_TIER := 49
+## What can happen in a battle or at the end of a facility, for the victory screen.
+const _WON_BY: Array[String] = ["cog", "building", "hit", "damage", "aim", "win", "heal", "combo", "boss", EXP, USE, FACTORY, FOREMAN, MINT, SUPERVISOR, OFFICE, COURSE, HALL, FIELD, RESCUE, PART, VP, CFO, CJ, CEO, CRD, MEGA_BOSS, MINI_BOSS]
 const _HEAL := 0
 const _TRAP := 1
 const _LURE := 2
@@ -890,7 +893,7 @@ func _tell(events: Array[Dictionary], wait := false) -> void:
 			for item: String in told["missed"]:
 				_battle_notes.append("Items Not Recovered: %s" % item)
 		entry["progress"] = _PARTS.progress(info, entry["more"])
-		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in ["cog", "building", "hit", "damage", "aim", "win", "heal", "combo", EXP, USE]:
+		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in _WON_BY:
 			_remember_gain(int(entry["id"]), before, int(entry["progress"]), info)
 	if changed and wait:
 		_unsaved = true
@@ -1110,7 +1113,9 @@ func note_factory(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
+		var before := int(entry["progress"])
 		_credit(entry, info, gain)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
 		save()
@@ -1240,7 +1245,9 @@ func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
+		var before := int(entry["progress"])
 		_credit(entry, info, gain)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
 		save()
@@ -1268,7 +1275,9 @@ func note_mint(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
+		var before := int(entry["progress"])
 		_credit(entry, info, gain)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
 		save()
@@ -1292,7 +1301,9 @@ func note_supervisor(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
+		var before := int(entry["progress"])
 		_credit(entry, info, gain)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
 		save()
@@ -1316,7 +1327,9 @@ func note_foreman(zone: int, helpers: Array = []) -> void:
 			continue
 		if int(entry["progress"]) >= int(info["goal"]):
 			continue
+		var before := int(entry["progress"])
 		_credit(entry, info, gain)
+		_remember_gain(quest_id, before, int(entry["progress"]), info)
 		changed = true
 	if changed:
 		save()
@@ -1610,6 +1623,56 @@ func take_quest_gains() -> Array:
 	var pending := _quest_gains.duplicate(true)
 	_quest_gains = []
 	return pending
+
+
+## Every task this Toon holds, for the victory screen: the ToonTasks and then the Daily, Weekly
+## and Just for Fun ones. before is lower than after for the ones this battle moved. A
+## goal of nought is a task with nothing to count.
+func victory_rows() -> Array:
+	var gains := {}
+	for gain: Dictionary in take_quest_gains():
+		gains[int(gain["id"])] = gain
+	var cards := entries()
+	for entry in _specials_open():
+		cards.append(_card(entry))
+	var rows: Array = []
+	for card in cards:
+		var goal := int(card["goal"])
+		var now := int(card["progress"])
+		var row := {
+			"title": _held_title(card),
+			"before": now,
+			"after": now,
+			"goal": goal if goal > 1 or bool(card.get("show_count", false)) else 0,
+			"ready": bool(card["ready"]),
+			"note": _held_note(card),
+			"picture": _TASK_ICONS.of(card),
+			"moved": gains.has(int(card["id"])),
+		}
+		if row["moved"]:
+			row["before"] = mini(int(gains[int(card["id"])]["before"]), now)
+		rows.append(row)
+	return rows
+
+
+func _held_title(card: Dictionary) -> String:
+	var caption := String(card.get("caption", "ToonTask"))
+	var kind := String(card.get("kind", ""))
+	if kind == VISIT and not caption.begins_with("Visit "):
+		return "Visit " + caption
+	if kind in [TRACK, FRIEND, PHONE, TROLLEY, GAG]:
+		return caption
+	return _reward_title(card).replace("Defeat A ", "Defeat a ").replace("Recover A ", "Recover a ")
+
+
+## The small line under a task that has no count to show.
+func _held_note(card: Dictionary) -> String:
+	if bool(card["ready"]):
+		if card.has("special"):
+			return "Done! Collect it in your Shticker Book"
+		var who := String(card.get("return_name", ""))
+		return "Done! Return to " + (who if who != "" else "an HQ Officer")
+	return ", ".join(String(card.get("brief", card.get("where", ""))).split("\n", false))
 
 
 func _keep_notes() -> void:

@@ -25,6 +25,8 @@ const _TALL := 344.0
 const _TOP := 14.0
 const _FIRST_ROW := 74.0
 const _ROWS_TALL := 246.0
+## More ToonTasks than this go side by side on a wider card.
+const _ONE_COLUMN := 5
 const _TITLE_INK := Color(1.0, 0.94, 0.3)
 const _BLUE := Color(0.2, 0.5, 0.95)
 const _GREEN := Color(0.25, 0.75, 0.25)
@@ -111,7 +113,7 @@ var _age := 0.0
 ## How full each bar is, gags first and then the suits, and whether it is filling now.
 var _full: Array[float] = []
 var _hot: Array[bool] = []
-## The ToonTask page: [title, count, goal, done]. A goal of nought has no bar.
+## The ToonTask page: [title, count, goal, done, note, picture, gained]. A goal of nought has no bar.
 var _tasks: Array[Array] = []
 var _name: Label
 var _quest_title: Label
@@ -495,7 +497,8 @@ func _show_quest(line: String) -> void:
 	_layout()
 
 
-## RewardPanel.getQuestIntervalList. Each task ticks from its old count.
+## RewardPanel.getQuestIntervalList. Every task the Toon holds is listed, and the ones this
+## battle moved tick up from their old count.
 func _tick_quests(quests: Array) -> void:
 	for track in ToonLoadout.TRACK_COUNT:
 		_frames[track].visible = false
@@ -514,6 +517,8 @@ func _tick_quests(quests: Array) -> void:
 		var gain: Dictionary = quests[index]
 		var start := int(gain.get("before", 0))
 		var finish := int(gain.get("after", start))
+		if finish <= start:
+			continue
 		var elapsed := 0.0
 		while elapsed < 0.5:
 			if _skip:
@@ -526,7 +531,8 @@ func _tick_quests(quests: Array) -> void:
 			_paint_quests(quests, shown)
 		if _skip:
 			break
-	await _wait(0.5)
+	# Long enough to read them all. Skip closes it sooner.
+	await _wait(1.0 + 0.2 * quests.size())
 
 
 func _paint_quests(quests: Array, shown: Array) -> void:
@@ -535,7 +541,9 @@ func _paint_quests(quests: Array, shown: Array) -> void:
 		var gain: Dictionary = quests[index]
 		var progress := int(shown[index]) if index < shown.size() else int(gain.get("after", 0))
 		var goal := int(gain.get("goal", 1))
-		_tasks.append([String(gain.get("title", "")), progress, goal, progress >= goal])
+		var ready := bool(gain.get("ready", false)) and progress >= int(gain.get("after", 0))
+		var plus := int(gain.get("after", 0)) - int(gain.get("before", 0))
+		_tasks.append([String(gain.get("title", "")), progress, goal, ready, String(gain.get("note", "")), gain.get("picture"), plus])
 
 
 func _read_suit(suit: Dictionary) -> void:
@@ -864,7 +872,11 @@ func _layout() -> void:
 
 
 func _wide() -> float:
-	return _SUIT_WIDE if _merit_on else _WIDE
+	return _SUIT_WIDE if _merit_on or _side_by_side() else _WIDE
+
+
+func _side_by_side() -> bool:
+	return _quest_title.visible and _tasks.size() > _ONE_COLUMN
 
 
 func _process(delta: float) -> void:
@@ -972,34 +984,61 @@ func _draw_bar(left: float, right: float, index: int, count: int, color: Color, 
 
 
 func _draw_tasks(page: Rect2) -> void:
-	var count := maxi(_tasks.size(), 1)
+	var columns := 2 if _side_by_side() else 1
+	var count := maxi(ceili(_tasks.size() / float(columns)), 1)
 	var step := minf(_ROWS_TALL / count, 62.0)
+	var gap := 10.0
+	var wide := (page.size.x - 76.0 - gap * (columns - 1)) / columns
 	for index in _tasks.size():
-		var row := _tasks[index]
-		var done := bool(row[3])
-		var goal := int(row[2])
-		var tint := _GREEN if done else _BLUE
-		var top := _FIRST_ROW + (_ROWS_TALL - step * count) * 0.5 + step * index
-		var box := Rect2(page.position.x + 14.0, top + 3.0, page.size.x - 76.0, step - 6.0)
-		_ART.blob(_board, box, 12.0, tint.lightened(0.15), tint.darkened(0.15))
-		_ART.blob(_board, box.grow(-2.5), 10.0, Color.WHITE, Color.WHITE.lerp(tint, 0.14))
-		var y := box.get_center().y
-		var hub := Vector2(box.position.x + 24.0, y)
-		_ART.medal(_board, hub, minf(step * 0.36, 17.0), tint)
-		if done:
-			_board.draw_polyline(PackedVector2Array([hub + Vector2(-7.0, 0.0), hub + Vector2(-2.0, 6.0), hub + Vector2(8.0, -7.0)]), Color.WHITE, 4.5, true)
-		else:
-			_ART.write(_board, str(index + 1), hub, 18, 24.0, Color.WHITE, tint.darkened(0.6), 5)
-		var left := box.position.x + 48.0
-		var room := box.end.x - left - 14.0
-		var ink := _GREEN.darkened(0.6) if done else _ART.INK
-		if goal < 1 or step < 34.0:
-			_ART.write(_board, String(row[0]) + ("  -  Complete!" if done and goal > 0 else ""), Vector2(left, y), 18, room, ink, Color.WHITE, 0, 0.0)
-			continue
-		_ART.write(_board, String(row[0]), Vector2(left, y - step * 0.17), 18, room, ink, Color.WHITE, 0, 0.0)
-		var tube := Rect2(left + 4.0, y + step * 0.17 - 6.5, room - 118.0, 13.0)
-		_ART.bar(_board, tube, float(row[1]) / goal, 0.0, tint)
-		_ART.write(_board, "Complete!" if done else "%d of %d" % [row[1], goal], Vector2(box.end.x - 62.0, tube.get_center().y), 16, 100.0, ink, Color.WHITE, 0)
+		@warning_ignore("integer_division")
+		var left := page.position.x + 14.0 + (wide + gap) * (index / count)
+		var top := _FIRST_ROW + (_ROWS_TALL - step * count) * 0.5 + step * (index % count)
+		_draw_task(_tasks[index], Rect2(left, top + 2.5, wide, step - 5.0), index + 1)
+
+
+func _draw_task(row: Array, box: Rect2, number: int) -> void:
+	var done := bool(row[3])
+	var goal := int(row[2])
+	var note := String(row[4]) if row.size() > 4 else ""
+	var picture: Texture2D = row[5] if row.size() > 5 else null
+	var plus := int(row[6]) if row.size() > 6 else 0
+	var tint := _GREEN if done else _BLUE
+	# What this battle moved has a gold edge.
+	if plus > 0:
+		_ART.blob(_board, box.grow(2.0), 13.0, Color(1.0, 0.85, 0.3), Color(1.0, 0.65, 0.1))
+	_ART.blob(_board, box, 12.0, tint.lightened(0.15), tint.darkened(0.15))
+	_ART.blob(_board, box.grow(-2.5), 10.0, Color.WHITE, Color.WHITE.lerp(tint, 0.14))
+	var y := box.get_center().y
+	var hub := Vector2(box.position.x + 24.0, y)
+	_ART.medal(_board, hub, minf(box.size.y * 0.42, 18.0), tint, picture)
+	if done:
+		var tick := hub + Vector2(10.0, 8.0) if picture != null else hub
+		if picture != null:
+			_board.draw_circle(tick, 9.0, _GREEN.darkened(0.35), true, -1.0, true)
+		var small := 0.6 if picture != null else 1.0
+		_board.draw_polyline(PackedVector2Array([tick + Vector2(-7.0, 0.0) * small, tick + Vector2(-2.0, 6.0) * small, tick + Vector2(8.0, -7.0) * small]), Color.WHITE, 4.5 * small, true)
+	elif picture == null:
+		_ART.write(_board, str(number), hub, 18, 24.0, Color.WHITE, tint.darkened(0.6), 5)
+	var left := box.position.x + 48.0
+	var room := box.end.x - left - 12.0
+	var ink := _GREEN.darkened(0.6) if done else _ART.INK
+	var bar := goal > 0 and not (done and note != "")
+	if not bar and note == "":
+		_ART.fit(_board, String(row[0]), Vector2(left, y), 18, room, ink, 0.0)
+		return
+	var px := clampi(int(box.size.y * 0.42), 14, 18)
+	_ART.fit(_board, String(row[0]), Vector2(left, y - box.size.y * 0.2), px, room - (40.0 if plus > 0 else 0.0), ink, 0.0)
+	if plus > 0:
+		var badge := Rect2(box.end.x - 44.0, y - box.size.y * 0.2 - 8.0, 36.0, 16.0)
+		_ART.blob(_board, badge, 8.0, _GREEN.lightened(0.2), _GREEN.darkened(0.15))
+		_ART.write(_board, "+%d" % plus, badge.get_center(), 14, 30.0, Color.WHITE, _GREEN.darkened(0.65), 4)
+	var low := y + box.size.y * 0.23
+	if not bar:
+		_ART.fit(_board, note, Vector2(left, low), px - 2, room, Color(ink, 0.8), 0.0)
+		return
+	var tube := Rect2(left + 4.0, low - 5.5, room - 92.0, 11.0)
+	_ART.bar(_board, tube, float(row[1]) / goal, 0.0, tint)
+	_ART.write(_board, "%d of %d" % [row[1], goal], Vector2(box.end.x - 48.0, low), px - 2, 78.0, ink)
 
 
 ## Something new, on a spinning sunburst.

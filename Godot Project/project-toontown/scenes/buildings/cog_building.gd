@@ -946,6 +946,8 @@ func _credit_place(run: Dictionary) -> void:
 			if id == _PLACES.CRITIC:
 				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
 			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
+			# The victory screen is over by now, and the next battle did not earn this.
+			tasks.take_quest_gains()
 
 
 func _credit_building(run: Dictionary) -> void:
@@ -975,12 +977,14 @@ func _credit_building(run: Dictionary) -> void:
 		_rescue_line = String(rewards.call("grant_field_sos", int(_maze.call("hood_step"))))
 		# A field office is its own objective. It does not count as a cog building.
 		tasks.note_field(zone, _victor_laff(run))
+		tasks.take_quest_gains()
 		return
 	# A shared building counts for a task about any of its departments.
 	var depts := String(run.get("mix", ""))
 	if depts == "":
 		depts = String(run.get("track", ""))
 	tasks.note_building(depts, int(run.get("floors", 1)), zone, _victor_laff(run))
+	tasks.take_quest_gains()
 
 
 func _victor_laff(run: Dictionary) -> Array:
