@@ -109,6 +109,8 @@ const _TIMBER_SHOW := preload("res://scenes/battle/timber_show.gd")
 const _POPCORN := preload("res://scenes/buildings/popcorn_win.gd")
 const _TANK_SHOW := preload("res://scenes/battle/tank_show.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
+const _DAMP_SHOW := preload("res://scenes/battle/damp_show.gd")
+const _DAMP_WIN := preload("res://scenes/buildings/damp_win.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -637,6 +639,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_counting(fight, delta)
 	if String(run.get("place", "")) == _PLACES.LAWBOT:
 		_show_court(fight)
+	if String(run.get("place", "")) == _PLACES.BLANKET:
+		_show_attic(fight)
 	if String(run.get("place", "")) == _PLACES.MANAGER:
 		_show_deck(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MASTERMIND:
@@ -907,6 +911,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 		return
 	if String(run["place"]) == _PLACES.LAWBOT:
 		_SNOW_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.BLANKET:
+		_DAMP_WIN.pose(_room, _win_props, camera, age, delta)
 		return
 	if String(run["place"]) == _PLACES.MANAGER:
 		_LET_GO.pose(_room, _win_props, camera, age, delta)
@@ -1684,6 +1691,18 @@ func _show_court(fight: Dictionary) -> void:
 	if show == null:
 		show = _SNOW_SHOW.new()
 		show.name = "SnowShow"
+		_room.add_child(show)
+	show.call("watch", fight)
+
+
+## The water in the Wet Blanket's attic. See damp_show.gd.
+func _show_attic(fight: Dictionary) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("DampShow")
+	if show == null:
+		show = _DAMP_SHOW.new()
+		show.name = "DampShow"
 		_room.add_child(show)
 	show.call("watch", fight)
 

@@ -25,6 +25,10 @@ const _BODY: PackedVector2Array = [Vector2(0.0, 1.16), Vector2(0.14, 1.06), Vect
 const _CAP: PackedVector2Array = [Vector2(0.91, 0.9), Vector2(0.93, 1.1), Vector2(0.99, 0.98), Vector2(1.05, 0.55)]
 const _ICE := preload("res://scenes/battle/ice.gdshader")
 const _ICON := "res://assets/gui/battle/prototype_%d.png"
+const _MODEL := "res://assets/cog_hq/prototypes/%s.glb"
+const _MODELS: PackedStringArray = ["shrink", "freeze", "overclock"]
+## Where a hand holds each ray. The Overclock stands on the palm.
+const GRIPS: PackedVector3Array = [Vector3(0, -0.38, 0.42), Vector3(0, -0.4, -0.1)]
 
 
 static func icon(which: int) -> Texture2D:
@@ -54,38 +58,18 @@ static func can_use(which: int, cogs: Array) -> bool:
 # How it looks
 
 
-## The gadget, about a unit and a half long. A ray points along -Z.
+## The gadget, about a unit and a half long. A ray points along -Z and the Overclock's dial
+## faces +Z. The shading is painted into the picture, so no light is needed.
 static func prop(which: int) -> Node3D:
-	var made := Node3D.new()
+	var made := (load(_MODEL % _MODELS[which]) as PackedScene).instantiate() as Node3D
 	made.name = "Prototype"
-	var steel := Color(0.5, 0.56, 0.62)
-	var dark := Color(0.2, 0.23, 0.28)
-	var orange := Color(0.96, 0.5, 0.12)
-	var ink := INKS[which]
-	if which == OVERCLOCK:
-		_box(made, Vector3(1.0, 0.8, 0.6), Vector3.ZERO, steel)
-		_box(made, Vector3(1.08, 0.12, 0.68), Vector3(0, -0.4, 0), orange)
-		_box(made, Vector3(1.08, 0.12, 0.68), Vector3(0, 0.4, 0), orange)
-		_tube(made, 0.32, 0.32, 0.08, Vector3(0, 0.02, 0.32), Color.WHITE, Vector3(PI * 0.5, 0, 0))
-		_tube(made, 0.38, 0.38, 0.06, Vector3(0, 0.02, 0.3), dark, Vector3(PI * 0.5, 0, 0))
-		var hand := _box(made, Vector3(0.06, 0.28, 0.04), Vector3(0.08, 0.1, 0.38), Color(0.9, 0.15, 0.1))
-		hand.rotation.z = -0.7
-		_tube(made, 0.05, 0.05, 0.4, Vector3(0.62, 0.3, 0), dark, Vector3.ZERO)
-		_ball(made, 0.13, Vector3(0.62, 0.55, 0), Color(0.9, 0.15, 0.1))
-		_ball(made, 0.16, Vector3(-0.22, 0.54, 0), ink)
-		_ball(made, 0.16, Vector3(0.18, 0.54, 0), ink)
-		return made
-	_tube(made, 0.2, 0.26, 0.8, Vector3(0, 0, 0.1), steel, Vector3(-PI * 0.5, 0, 0))
-	_ball(made, 0.27, Vector3(0, 0, 0.52), orange)
-	_ball(made, 0.24, Vector3(0, 0.27, 0.2), ink)
-	_box(made, Vector3(0.16, 0.5, 0.22), Vector3(0, -0.36, 0.3), orange)
-	_box(made, Vector3(0.08, 0.08, 0.3), Vector3(0, -0.24, 0.05), dark)
-	for ring: int in 3:
-		# The Shrink Ray's rings get smaller toward the tip, like its target.
-		var wide := 0.36 - 0.08 * float(ring) if which == SHRINK else 0.3
-		_tube(made, wide, wide, 0.07, Vector3(0, 0, -0.38 - 0.2 * float(ring)), ink, Vector3(PI * 0.5, 0, 0))
-	_tube(made, 0.07, 0.07, 0.6, Vector3(0, 0, -0.6), dark, Vector3(PI * 0.5, 0, 0))
-	_ball(made, 0.12, Vector3(0, 0, -0.95), Color.WHITE)
+	for part: Node in made.find_children("*", "MeshInstance3D", true, false):
+		var shape := part as MeshInstance3D
+		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for index: int in shape.get_surface_override_material_count():
+			var skin := shape.get_active_material(index).duplicate() as BaseMaterial3D
+			skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			shape.set_surface_override_material(index, skin)
 	return made
 
 
@@ -291,45 +275,3 @@ static func _skin(ink: Color) -> StandardMaterial3D:
 	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	skin.albedo_color = ink
 	return skin
-
-
-## These have no lights of their own to rely on, so the darker sides are painted on.
-static func _part(host: Node3D, mesh: PrimitiveMesh, at: Vector3, ink: Color) -> MeshInstance3D:
-	var skin := _skin(ink)
-	skin.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	skin.roughness = 0.5
-	skin.emission_enabled = true
-	skin.emission = Color(ink.r, ink.g, ink.b) * 0.15
-	mesh.material = skin
-	var made := MeshInstance3D.new()
-	made.mesh = mesh
-	made.position = at
-	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	host.add_child(made)
-	return made
-
-
-static func _box(host: Node3D, size: Vector3, at: Vector3, ink: Color) -> MeshInstance3D:
-	var shape := BoxMesh.new()
-	shape.size = size
-	return _part(host, shape, at, ink)
-
-
-static func _ball(host: Node3D, wide: float, at: Vector3, ink: Color) -> MeshInstance3D:
-	var shape := SphereMesh.new()
-	shape.radius = wide
-	shape.height = wide * 2.0
-	shape.radial_segments = 20
-	shape.rings = 10
-	return _part(host, shape, at, ink)
-
-
-static func _tube(host: Node3D, top: float, bottom: float, tall: float, at: Vector3, ink: Color, turn: Vector3) -> MeshInstance3D:
-	var shape := CylinderMesh.new()
-	shape.top_radius = top
-	shape.bottom_radius = bottom
-	shape.height = tall
-	shape.radial_segments = 22
-	var made := _part(host, shape, at, ink)
-	made.rotation = turn
-	return made

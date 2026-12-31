@@ -1,7 +1,8 @@
 extends RefCounted
 
-## The boosters Patty Perks sells to guilds. Each one works for the whole guild until its time
-## runs out, and buying the same one again adds more time. They are paid for with guild coins.
+## The boosters Patty Perks sells to guilds. Everyone in the guild gets the time, and each Toon's
+## own time only goes down while they are playing. Buying the same one again adds more time, as
+## often as you like, and different ones can be on together. They are paid for with guild coins.
 ##
 ## To change the prices or how long boosters last, edit LENGTHS. Lines can be added or removed.
 const LENGTHS: Array[Dictionary] = [
@@ -18,10 +19,8 @@ const KINDS: Array[Dictionary] = [
 	{"id": PROMOTION, "title": "Double Cog Promotion XP", "short": "2x Promotion"},
 	{"id": GAGS, "title": "Double Gag XP", "short": "2x Gag XP"},
 ]
-## The most time one booster can have left, in seconds.
-const MOST := 7 * 24 * 60 * 60
 
-## When each of this Toon's boosters ends, on this computer's own clock.
+## When each of this Toon's boosters ends if they keep playing, on this computer's own clock.
 static var _ends: Dictionary[String, int] = {}
 
 

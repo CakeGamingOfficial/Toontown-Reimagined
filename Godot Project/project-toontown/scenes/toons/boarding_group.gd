@@ -3,6 +3,7 @@ extends CanvasLayer
 ## GroupPanel, GroupInvitee, and the Go countdown from DistributedBoardingParty.
 ## The panel is drawn here, with each Toon's own laff meter beside the name.
 
+const _RANK := preload("res://scenes/cog_hq/facility_rank.gd")
 const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _BADGE := preload("res://scenes/toons/boarding_badge.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
@@ -39,6 +40,10 @@ var _spots: Array[Panel] = []
 var _sign: Panel
 var _going: Label
 var _dest: Label
+## How hard that place is next to the others here. See facility_rank.gd.
+var _gears: TextureRect
+var _hard: Label
+var _level := 0
 var _go: Button
 var _leave: Button
 var _hide: Button
@@ -82,6 +87,13 @@ func _ready() -> void:
 	_going.text = "Going To:"
 	_sign = _plate(_panel)
 	_dest = _label(_panel)
+	_gears = TextureRect.new()
+	_gears.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_gears.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_gears.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_gears)
+	_hard = _label(_panel)
+	_hard.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_dest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prev = _toon_button("", _step_dest.bind(-1), "left")
 	_next = _toon_button("", _step_dest.bind(1), "right")
@@ -214,6 +226,12 @@ func _fill(group: Dictionary, me: int) -> void:
 		_go.text = words
 		_paint(_go, _RED if _confirm >= 0.0 else _GREEN, _laid.y / 720.0)
 	_dest.text = BoardingParty.dest_name(group)
+	_level = _RANK.rank(String(group.get("zone", "")), int(group.get("dest", 0)))
+	_gears.visible = _level > 0
+	_hard.visible = _level > 0
+	_hard.text = _RANK.word(_level)
+	if _level > 0:
+		_gears.texture = _RANK.gears(_level)
 
 
 func _build_rows(group: Dictionary, room: int) -> void:
@@ -449,7 +467,8 @@ func _close_dialog() -> void:
 func _layout(view: Vector2) -> void:
 	var spots := _rows.size() + _spots.size()
 	var tall := 32.0 if spots <= 4 else 26.0
-	var high := _HEAD + float(spots) * tall + _FOOT
+	var more := 27.0 if _level > 0 else 0.0
+	var high := _HEAD + float(spots) * tall + _FOOT + more
 	# Handheld Mode grows the list as far as the chat box and laff meter allow.
 	var s := view.y / 720.0
 	var k := s * clampf((_FLOOR - _TOP) / high, 0.6, _laid_size)
@@ -476,9 +495,13 @@ func _layout(view: Vector2) -> void:
 	_place_in(_dest, 46.0, foot + 20.0, _WIDE - 92.0, 30.0, k)
 	_place_in(_prev, 10.0, foot + 20.0, 28.0, 30.0, k)
 	_place_in(_next, _WIDE - 38.0, foot + 20.0, 28.0, 30.0, k)
-	_place_in(_go, _WIDE * 0.5 + 3.0, foot + 60.0, _WIDE * 0.5 - 15.0, 40.0, k)
+	_place_in(_gears, _WIDE * 0.5 - 88.0, foot + 53.0, 104.0, 22.0, k)
+	if _level > 0:
+		ToonGui.style_label(_hard, _RANK.COLORS[_level - 1], int(15.0 * k), Color.TRANSPARENT, 0)
+	_place_in(_hard, _WIDE * 0.5 + 23.0, foot + 53.0, 72.0, 22.0, k)
+	_place_in(_go, _WIDE * 0.5 + 3.0, foot + 60.0 + more, _WIDE * 0.5 - 15.0, 40.0, k)
 	var alone := not _go.visible
-	_place_in(_leave, 50.0 if alone else 12.0, foot + 60.0, _WIDE - 100.0 if alone else _WIDE * 0.5 - 15.0, 40.0, k)
+	_place_in(_leave, 50.0 if alone else 12.0, foot + 60.0 + more, _WIDE - 100.0 if alone else _WIDE * 0.5 - 15.0, 40.0, k)
 	_place_in(_hide, _WIDE - 5.0, high * 0.5 - 22.0, 24.0, 44.0, k)
 	for button: Button in [_prev, _next, _hide]:
 		_paint(button, _YELLOW, k)

@@ -1,0 +1,1112 @@
+{
+ "hood": 2000,
+ "tiers": [],
+ "ready": false,
+ "rare": 0,
+ "side": true,
+ "opens": {
+  "tier": 4,
+  "after": "",
+  "hint": []
+ },
+ "pools": {},
+ "lanes": [
+  {
+   "id": "silly.meter",
+   "name": "Flippy",
+   "from": 2001,
+   "to": 2001,
+   "needs": [],
+   "steps": [
+    {
+     "pay": 605,
+     "versions": [
+      {
+       "n": 9001,
+       "sort": "visit",
+       "lines": [
+        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+        "Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
+        "They need a Toon who can be silly on purpose. Let all three of them have a look at you!"
+       ],
+       "after": [
+        "All three of them wrote \"promising\"! One of them spelled it with a Q.",
+        "And look! The meter went up one notch! It has not done that in weeks!"
+       ],
+       "mode": "steps",
+       "parts": [
+        {
+         "kind": "visit",
+         "npc": 2018,
+         "say": [
+          "Hold still, please. This will not hurt. It might tickle.",
+          "It says you are nine percent silly. That is not a lot. My lunch was eleven."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2019,
+         "say": [
+          "Say \"cheese\". Now say it with your elbows.",
+          "Thirty percent! That is good for elbows."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2020,
+         "say": [
+          "Ladies and gentlemen, a TOON! Take a bow! Lower! Now fall over!",
+          "Wonderful! The meter did not move at all, but I enjoyed it."
+         ]
+        }
+       ],
+       "headline": "VISIT",
+       "caption": "The Three Silly Scientists",
+       "where": "By the Silly Meter\nin Toon Hall",
+       "speech": "I need to let the three silly scientists measure me."
+      },
+      {
+       "n": 9002,
+       "sort": "visit",
+       "lines": [
+        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+        "The scientists say it needs a very silly Toon. I said I know one. I hope you don't mind.",
+        "Go and see all three of them, over by the meter!"
+       ],
+       "after": [
+        "They measured you with a ruler, a clipboard and a drum roll. That is the most careful science there is.",
+        "And the meter went up one notch! It likes you!"
+       ],
+       "mode": "steps",
+       "parts": [
+        {
+         "kind": "visit",
+         "npc": 2019,
+         "say": [
+          "I am going to tell you a joke, and measure what happens. Why did the pie cross the road?",
+          "It was thrown. You blinked twice. That is science."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2020,
+         "say": [
+          "And NOW, the amazing Toon who will make the Silly Meter rise! Drum roll, please!",
+          "Nothing? Not even a wiggle? The drum roll was very good."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2018,
+         "say": [
+          "Please walk to me like a duck. Now like a duck who is late.",
+          "I have written down \"duck\". This is going very well."
+         ]
+        }
+       ],
+       "headline": "VISIT",
+       "caption": "The Three Silly Scientists",
+       "where": "By the Silly Meter\nin Toon Hall",
+       "speech": "I need to let the three silly scientists measure me."
+      },
+      {
+       "n": 9003,
+       "sort": "visit",
+       "lines": [
+        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+        "Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
+        "The fish is fine. Now they would like to try a Toon. That is you!"
+       ],
+       "after": [
+        "So you are part Toon and part toast. I always thought so.",
+        "But the meter went up one notch, and that is what counts!"
+       ],
+       "mode": "steps",
+       "parts": [
+        {
+         "kind": "visit",
+         "npc": 2020,
+         "say": [
+          "Tell the audience your name! Louder! Now tell it to the meter!",
+          "The needle moved! No. That was me leaning on it."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2018,
+         "say": [
+          "Do not laugh yet. I have to turn this on first.",
+          "Now laugh. Hmm. It says \"toast\". I think it is still my turn to fix this."
+         ]
+        },
+        {
+         "kind": "visit",
+         "npc": 2019,
+         "say": [
+          "Stand on one leg. Now the other one. Now neither.",
+          "You fell over at a perfect speed. I will tell the others."
+         ]
+        }
+       ],
+       "headline": "VISIT",
+       "caption": "The Three Silly Scientists",
+       "where": "By the Silly Meter\nin Toon Hall",
+       "speech": "I need to let the three silly scientists measure me."
+      }
+     ]
+    },
+    {
+     "pay": 606,
+     "versions": [
+      {
+       "n": 9004,
+       "sort": "jokes",
+       "lines": [
+        "Doctor Dimm thinks the meter runs on jokes, and he wants to know which ones still work.",
+        "Knock on 5 different joke doors, and listen to what they say. He will write it down."
+       ],
+       "after": [
+        "Five knock-knock jokes! Dimm laughed at the third one. He says it was a sneeze.",
+        "That was silly, and the meter felt it. Up one more notch!",
+        "Doctor Dimm says every punchline you ever got back helped a little. He has a chart. It is mostly a drawing of a duck."
+       ],
+       "kind": "joke",
+       "goal": 5,
+       "different": "door",
+       "anywhere": true,
+       "where": "At joke doors on any street",
+       "speech": "I need to hear 5 knock-knock jokes for Doctor Dimm."
+      },
+      {
+       "n": 9005,
+       "sort": "punchlines",
+       "lines": [
+        "Some shopkeepers have started a joke and can't finish it. That is terrible for the meter.",
+        "Tell all four of them the right punchline. Doctor Dimm will be listening through a cup."
+       ],
+       "after": [
+        "All four finished! Dimm heard every word, and also a lot of plumbing.",
+        "That was silly, and the meter felt it. Up one more notch!",
+        "Doctor Dimm says every punchline you ever got back helped a little. He has a chart. It is mostly a drawing of a duck."
+       ],
+       "parts": [
+        {
+         "kind": "quiz",
+         "npc": 2112,
+         "say": [
+          "Ha! That's the one! I nearly had to operate on it."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2119,
+         "say": [
+          "Haha! Thank you, honey. I have been stuck on that since breakfast."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2207,
+         "say": [
+          "I knew it all along. I was testing you."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2302,
+         "say": [
+          "Hee hee! I feel a wiggle coming on!"
+         ]
+        }
+       ],
+       "caption": "Finish a Joke for 4 Shopkeepers",
+       "where": "On the streets of\nToontown Central",
+       "speech": "I need to help 4 shopkeepers finish a joke."
+      },
+      {
+       "n": 9006,
+       "sort": "treats",
+       "lines": [
+        "Doctor Dimm built a rubber chicken cannon to cheer up the meter. It worked once, and it was pointing out of the window.",
+        "Pick up 6 rubber chickens around the playground. He says they squeak if you are close."
+       ],
+       "after": [
+        "Six rubber chickens! Dimm counted them twice. Then he hugged them.",
+        "That was silly, and the meter felt it. Up one more notch!",
+        "Doctor Dimm says every punchline you ever got back helped a little. He has a chart. It is mostly a drawing of a duck."
+       ],
+       "kind": "treat",
+       "goal": 6,
+       "item": "Rubber Chicken",
+       "caption": "Pick Up 6 Rubber Chickens",
+       "where": "Around the playground\nin Toontown Central",
+       "speech": "I need to pick up 6 rubber chickens for Doctor Dimm."
+      }
+     ]
+    },
+    {
+     "pay": 5006,
+     "versions": [
+      {
+       "n": 9007,
+       "sort": "item",
+       "lines": [
+        "Doctor Dimm opened the back of the meter, and half of it is missing!",
+        "The Cogs took its springs. Get 3 of them back. Hold them tight, or you will be in Donald's Dock."
+       ],
+       "after": [
+        "Boing! Boing! That was two of them. Where is the... never mind. It's on the ceiling.",
+        "The meter bounces again! Up another notch!",
+        "The scientists want you to have a title. Doctor Surlee made it himself. It took him all night, and it is two words."
+       ],
+       "kind": "recover",
+       "item": "Meter Spring",
+       "goal": 3,
+       "chance": 60,
+       "anywhere": true
+      },
+      {
+       "n": 9008,
+       "sort": "item",
+       "lines": [
+        "The meter used to sit on whoopee cushions. It is how it knows when something is funny.",
+        "The Cogs took them for their office chairs. Get 3 back, before there is a meeting."
+       ],
+       "after": [
+        "Did they have a meeting? They did? I wish I had been there.",
+        "The meter bounces again! Up another notch!",
+        "The scientists want you to have a title. Doctor Surlee made it himself. It took him all night, and it is two words."
+       ],
+       "kind": "recover",
+       "item": "Whoopee Cushion",
+       "goal": 3,
+       "chance": 60,
+       "anywhere": true
+      },
+      {
+       "n": 9009,
+       "sort": "item",
+       "lines": [
+        "The meter has little wheels inside, and they are supposed to squeak. The squeak is the most important part.",
+        "The Cogs took them away to oil them. Get 3 back while they still squeak."
+       ],
+       "after": [
+        "Squeak, squeak! Doctor Dimm says that is a C sharp. I say it's a wheel.",
+        "The meter bounces again! Up another notch!",
+        "The scientists want you to have a title. Doctor Surlee made it himself. It took him all night, and it is two words."
+       ],
+       "kind": "recover",
+       "item": "Squeaky Wheel",
+       "goal": 3,
+       "chance": 60,
+       "anywhere": true
+      }
+     ]
+    },
+    {
+     "pay": 607,
+     "versions": [
+      {
+       "n": 9010,
+       "sort": "hits",
+       "lines": [
+        "Doctor Surlee has a new idea. He says the silliest thing in the world is something landing on a Cog's face.",
+        "Hit Cogs with 20 Throw gags. \"In science, we call that a pie,\" he says. \"Again, please. Wider.\""
+       ],
+       "after": [
+        "Twenty pies! Surlee gave you full marks, and asked if there was any left.",
+        "Another notch! Surlee calls this \"slapstick science\". He has made himself a badge."
+       ],
+       "kind": "hit",
+       "goal": 20,
+       "tracks": [
+        4
+       ],
+       "anywhere": true,
+       "headline": "SLAPSTICK"
+      },
+      {
+       "n": 9011,
+       "sort": "hits",
+       "lines": [
+        "Doctor Surlee has a new idea. He says the silliest thing in the world is something landing on a Cog's face.",
+        "Hit Cogs with 20 Squirt gags. He would like to know how wet is too wet. For science."
+       ],
+       "after": [
+        "Twenty! So how wet is too wet? \"More,\" says Surlee. He wrote that down.",
+        "Another notch! Surlee calls this \"slapstick science\". He has made himself a badge."
+       ],
+       "kind": "hit",
+       "goal": 20,
+       "tracks": [
+        5
+       ],
+       "anywhere": true,
+       "headline": "SLAPSTICK"
+      },
+      {
+       "n": 9012,
+       "sort": "hits",
+       "lines": [
+        "Doctor Surlee has a new idea. He says the silliest thing in the world is something landing on a Cog's face.",
+        "Hit Cogs with 12 Drop gags. Surlee says things fall at the same speed, but a piano is funnier."
+       ],
+       "after": [
+        "Twelve! Surlee has proved it. The piano is funnier.",
+        "Another notch! Surlee calls this \"slapstick science\". He has made himself a badge."
+       ],
+       "kind": "hit",
+       "goal": 12,
+       "tracks": [
+        6
+       ],
+       "anywhere": true,
+       "headline": "SLAPSTICK"
+      }
+     ],
+     "tier": 8,
+     "waits": [
+      "The meter is still going up! But Doctor Surlee's next test needs a few more gags than you have.",
+      "See if anybody needs help in Donald's Dock and Daisy Gardens. Come back when you have been to Minnie's Melodyland!"
+     ]
+    },
+    {
+     "pay": 5202,
+     "versions": [
+      {
+       "n": 9013,
+       "sort": "street",
+       "lines": [
+        "When things got silly before, the whole street joined in! Hydrants, mailboxes, even trash cans.",
+        "Win 4 battles next to one of those. They make gags stronger, and Surlee wants to know what they think is funny."
+       ],
+       "after": [
+        "The hydrants want to help! The mailbox sent a letter. It only says \"Ha\".",
+        "Up it goes! But Surlee found a puddle under the meter this morning. We mopped it up, and now it is back.",
+        "It is probably nothing. It is a very cold nothing."
+       ],
+       "kind": "win",
+       "goal": 4,
+       "beside": true,
+       "anywhere": true,
+       "caption": "Win 4 Battles Next to a Hydrant, Mailbox or Trash Can",
+       "where": "On streets where they stand",
+       "speech": "I need to win 4 battles next to a hydrant, a mailbox or a trash can."
+      },
+      {
+       "n": 9014,
+       "sort": "combo",
+       "lines": [
+        "Surlee says one pie is a joke, and two pies are a running joke. That is his next test.",
+        "Repeat a gag track in 3 different battles. With a friend it only takes one turn!"
+       ],
+       "after": [
+        "Three running jokes! Surlee had to sit down. He is still laughing about the second pie.",
+        "Up it goes! But Surlee found a puddle under the meter this morning. We mopped it up, and now it is back.",
+        "It is probably nothing. It is a very cold nothing."
+       ],
+       "kind": "combo",
+       "goal": 3,
+       "different": "fight",
+       "anywhere": true,
+       "caption": "Repeat a Gag Track in 3 Battles",
+       "where": "With a friend, or two\nturns in a row alone",
+       "speech": "I need to repeat a gag track in 3 different battles."
+      },
+      {
+       "n": 9015,
+       "sort": "variety",
+       "lines": [
+        "Surlee says the meter is bored. It has seen a pie before. It would like a show.",
+        "Win 3 battles, and use three different gag tracks in each of them!"
+       ],
+       "after": [
+        "What a show! The meter wiggled in the second act.",
+        "Up it goes! But Surlee found a puddle under the meter this morning. We mopped it up, and now it is back.",
+        "It is probably nothing. It is a very cold nothing."
+       ],
+       "kind": "win",
+       "goal": 3,
+       "variety": 3,
+       "anywhere": true
+      }
+     ],
+     "tier": 8,
+     "waits": [
+      "The meter is still going up! But Doctor Surlee's next test needs a few more gags than you have.",
+      "See if anybody needs help in Donald's Dock and Daisy Gardens. Come back when you have been to Minnie's Melodyland!"
+     ]
+    },
+    {
+     "pay": 5106,
+     "versions": [
+      {
+       "n": 9016,
+       "sort": "follow",
+       "lines": [
+        "The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
+        "Surlee saw a Cog go by, and it was dripping. Follow it for a minute, but keep back. Then find out what it is carrying."
+       ],
+       "after": [
+        "You were as quiet as a mouse in slippers!",
+        "An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
+        "The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
+       ],
+       "mode": "steps",
+       "street": [
+        2100,
+        2200,
+        2300
+       ],
+       "parts": [
+        {
+         "kind": "follow",
+         "comes": true,
+         "goal": 60,
+         "level": 4,
+         "top": 5,
+         "drips": true
+        },
+        {
+         "kind": "wanted",
+         "called": "The Drip",
+         "level": 4,
+         "top": 5
+        }
+       ],
+       "caption": "Follow the Dripping Cog, then Catch It",
+       "speech": "I need to follow a dripping Cog, then find out what it is carrying."
+      },
+      {
+       "n": 9017,
+       "sort": "listen",
+       "lines": [
+        "The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
+        "Some of the Cogs on that street are damp, and they are whispering. Listen in on two of them. Then defeat 2 Cogs, and look in their pockets."
+       ],
+       "after": [
+        "\"Keep it damp, keep it serious.\" That's what they said? And there was a bucket?",
+        "An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
+        "The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
+       ],
+       "mode": "steps",
+       "street": [
+        2100,
+        2200,
+        2300
+       ],
+       "parts": [
+        {
+         "kind": "listen",
+         "goal": 2
+        },
+        {
+         "kind": "cog",
+         "goal": 2
+        }
+       ],
+       "caption": "Listen In on 2 Cogs, then Defeat 2",
+       "speech": "I need to listen in on 2 damp Cogs, then defeat 2 Cogs."
+      },
+      {
+       "n": 9018,
+       "sort": "guard",
+       "lines": [
+        "The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
+        "They are footprints, and they are shaped like a Cog's shoes. Find 3 of them. Somebody will be guarding the last one."
+       ],
+       "after": [
+        "The footprints stop at a drain pipe? With a bucket next to it?",
+        "An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
+        "The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
+       ],
+       "kind": "guard",
+       "goal": 3,
+       "bare": 2,
+       "look": "wet prints",
+       "item": "Wet Footprint",
+       "level": 4,
+       "top": 5,
+       "street": [
+        2100,
+        2200,
+        2300
+       ]
+      }
+     ],
+     "tier": 8,
+     "waits": [
+      "The meter is still going up! But Doctor Surlee's next test needs a few more gags than you have.",
+      "See if anybody needs help in Donald's Dock and Daisy Gardens. Come back when you have been to Minnie's Melodyland!"
+     ]
+    },
+    {
+     "pay": 608,
+     "versions": [
+      {
+       "n": 9019,
+       "sort": "punchlines",
+       "lines": [
+        "It is raining on the meter! Professor Prepostera says, \"Toon Hall does not have a ceiling problem. Toon Hall has a COG problem.\"",
+        "The damp is getting into the jokes, too. Five shopkeepers have gone soggy in the middle of one. Go and finish it for them!"
+       ],
+       "after": [
+        "Five dry jokes! The best kind. Prepostera wanted a towel anyway.",
+        "The meter shook itself like a dog, and went up another notch!",
+        "The scientists think they know who did this. There is a shop called Wet Blanket Party Planners on Pajama Place. They have sent a very stern letter."
+       ],
+       "parts": [
+        {
+         "kind": "quiz",
+         "npc": 2109,
+         "say": [
+          "Ha! I needed that. I wash clothes all day, and now they come out sad."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2215,
+         "say": [
+          "Pffft! Seltzer up the nose. Worth it."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2211,
+         "say": [
+          "Haha! Oh no. I got soup on you. You're soup now."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2123,
+         "say": [
+          "Hee! Did you hear that? It came right out of the can."
+         ]
+        },
+        {
+         "kind": "quiz",
+         "npc": 2315,
+         "say": [
+          "Bawk! Sorry. The sandwich liked that one, too."
+         ]
+        }
+       ],
+       "caption": "Finish a Joke for 5 Soggy Shopkeepers",
+       "where": "On the streets of\nToontown Central",
+       "speech": "I need to help 5 soggy shopkeepers finish a joke."
+      },
+      {
+       "n": 9020,
+       "sort": "jokes",
+       "lines": [
+        "It is raining on the meter! Professor Prepostera says, \"Toon Hall does not have a ceiling problem. Toon Hall has a COG problem.\"",
+        "Prepostera wants to dry it out with warm jokes. Hear 8 different joke doors. Fresh ones, please, not from the fridge."
+       ],
+       "after": [
+        "Eight warm jokes! The meter is steaming a little. That's normal, says Prepostera, who does not know.",
+        "The meter shook itself like a dog, and went up another notch!",
+        "The scientists think they know who did this. There is a shop called Wet Blanket Party Planners on Pajama Place. They have sent a very stern letter."
+       ],
+       "kind": "joke",
+       "goal": 8,
+       "different": "door",
+       "anywhere": true,
+       "where": "At joke doors on any street",
+       "speech": "I need to hear 8 knock-knock jokes for Professor Prepostera."
+      },
+      {
+       "n": 9021,
+       "sort": "treats",
+       "lines": [
+        "It is raining on the meter! Professor Prepostera says, \"Toon Hall does not have a ceiling problem. Toon Hall has a COG problem.\"",
+        "All that rain washed the giggles right out of the meter, and the wind took them outside. Pick up 7 lost giggles around the playground."
+       ],
+       "after": [
+        "Seven giggles! Quick, put them back in before I start. Hee. Too late.",
+        "The meter shook itself like a dog, and went up another notch!",
+        "The scientists think they know who did this. There is a shop called Wet Blanket Party Planners on Pajama Place. They have sent a very stern letter."
+       ],
+       "kind": "treat",
+       "goal": 7,
+       "item": "Lost Giggle",
+       "caption": "Pick Up 7 Lost Giggles",
+       "where": "Around the playground\nin Toontown Central",
+       "speech": "I need to pick up 7 lost giggles for Professor Prepostera."
+      }
+     ],
+     "tier": 14,
+     "waits": [
+      "Somebody out there has a bucket, and the scientists are looking for them. It may take a while. Doctor Dimm keeps stopping to pet things.",
+      "Help the other playgrounds for now, and come back when you have been to The Brrrgh!"
+     ]
+    },
+    {
+     "pay": 5301,
+     "versions": [
+      {
+       "n": 9022,
+       "sort": "fun",
+       "lines": [
+        "Wet Blanket Party Planners wrote back. They are very hurt. Their parties are only a LITTLE damp. So it was not them, and the scientists are sorry.",
+        "Professor Prepostera says we all need to do something out of our tree. Have your Doodle do 5 tricks, or ride the trolley 3 times. Whatever makes you laugh!"
+       ],
+       "after": [
+        "I heard you laughing from here! So did the meter.",
+        "The meter loved that. Another notch!",
+        "Professor Prepostera has written down how to teach a Doodle to speak. It is mostly pictures of biscuits, but it works!"
+       ],
+       "mode": "either",
+       "parts": [
+        {
+         "kind": "trick",
+         "goal": 5
+        },
+        {
+         "kind": "trolley",
+         "goal": 3
+        }
+       ],
+       "caption": "Do 5 Doodle Tricks, or Ride the Trolley 3 Times",
+       "where": "At your estate, or\nin any playground",
+       "speech": "I need to do 5 Doodle tricks, or ride the trolley 3 times."
+      },
+      {
+       "n": 9023,
+       "sort": "fun",
+       "lines": [
+        "Wet Blanket Party Planners wrote back. They are very hurt. Their parties are only a LITTLE damp. So it was not them, and the scientists are sorry.",
+        "Professor Prepostera says the meter needs some fresh air, and it can't go out. Go out for it! Finish 2 kart races, or a round of MiniGolf."
+       ],
+       "after": [
+        "You smell like tires and windmills. Wonderful!",
+        "The meter loved that. Another notch!",
+        "Professor Prepostera has written down how to teach a Doodle to speak. It is mostly pictures of biscuits, but it works!"
+       ],
+       "mode": "either",
+       "parts": [
+        {
+         "kind": "race",
+         "goal": 2
+        },
+        {
+         "kind": "golf",
+         "goal": 1
+        }
+       ],
+       "caption": "Finish 2 Kart Races, or a Round of MiniGolf",
+       "where": "At Goofy Speedway, or at\nChip 'n Dale's MiniGolf",
+       "speech": "I need to finish 2 kart races, or a round of MiniGolf."
+      },
+      {
+       "n": 9024,
+       "sort": "fun",
+       "lines": [
+        "Wet Blanket Party Planners wrote back. They are very hurt. Their parties are only a LITTLE damp. So it was not them, and the scientists are sorry.",
+        "Professor Prepostera hit the meter with a fish once, and he thinks it was the wrong fish. Catch 8 of them, so he can choose."
+       ],
+       "after": [
+        "He is going to use all eight, one after another. I have asked him to do it outside.",
+        "The meter loved that. Another notch!",
+        "Professor Prepostera has written down how to teach a Doodle to speak. It is mostly pictures of biscuits, but it works!"
+       ],
+       "kind": "catch",
+       "goal": 8,
+       "anywhere": true,
+       "where": "In any pond"
+      }
+     ],
+     "tier": 14,
+     "waits": [
+      "Somebody out there has a bucket, and the scientists are looking for them. It may take a while. Doctor Dimm keeps stopping to pet things.",
+      "Help the other playgrounds for now, and come back when you have been to The Brrrgh!"
+     ]
+    },
+    {
+     "pay": 609,
+     "versions": [
+      {
+       "n": 9025,
+       "sort": "hold",
+       "lines": [
+        "The meter's spare parts are drying at Jesse's Joke Repair, on Silly Street. And the Cogs found out.",
+        "They are coming with buckets! Defend the shop from 3 waves of them."
+       ],
+       "after": [
+        "Not one drop on the spare parts! Jesse says thank you. The parts say boing.",
+        "One more notch! And the wet footprints lead UP. Up the wall. Up to the attic.",
+        "There is something above Toon Hall, and it is dripping. We need to know where all this water comes from."
+       ],
+       "kind": "hold",
+       "npc": 2118,
+       "waves": 3,
+       "level": 6,
+       "top": 8,
+       "street": 2100,
+       "caption": "Defend Jesse's Joke Repair from 3 Waves of Cogs",
+       "where": "Jesse's Joke Repair\nSilly Street",
+       "speech": "I need to defend Jesse's Joke Repair from 3 waves of Cogs."
+      },
+      {
+       "n": 9026,
+       "sort": "guard",
+       "lines": [
+        "Professor Prepostera ordered confetti for when the meter reaches the top. You know, to be ready.",
+        "Three crates of it never got here. The Cogs are standing on them. Get all 3, and keep them dry!"
+       ],
+       "after": [
+        "Dry as a cracker! Prepostera opened one to check. We will be sweeping until spring.",
+        "One more notch! And the wet footprints lead UP. Up the wall. Up to the attic.",
+        "There is something above Toon Hall, and it is dripping. We need to know where all this water comes from."
+       ],
+       "kind": "guard",
+       "goal": 3,
+       "look": "crate",
+       "item": "Crate of Confetti",
+       "level": 6,
+       "top": 8,
+       "street": [
+        2100,
+        2200,
+        2300
+       ]
+      },
+      {
+       "n": 9027,
+       "sort": "clock",
+       "lines": [
+        "The scientists painted the meter with waterproof paint. It has to dry for 15 minutes, and the Cogs would love to get it wet.",
+        "Keep them busy! Win 3 battles before the paint is dry."
+       ],
+       "after": [
+        "It's dry! I touched it to make sure. Now it has my thumb on it.",
+        "One more notch! And the wet footprints lead UP. Up the wall. Up to the attic.",
+        "There is something above Toon Hall, and it is dripping. We need to know where all this water comes from."
+       ],
+       "kind": "win",
+       "goal": 3,
+       "anywhere": true,
+       "within": 900,
+       "caption": "Win 3 Battles in 15 Minutes",
+       "speech": "I need to win 3 battles before the paint is dry, in 15 minutes."
+      }
+     ],
+     "tier": 14,
+     "waits": [
+      "Somebody out there has a bucket, and the scientists are looking for them. It may take a while. Doctor Dimm keeps stopping to pet things.",
+      "Help the other playgrounds for now, and come back when you have been to The Brrrgh!"
+     ]
+    },
+    {
+     "pay": 610,
+     "versions": [
+      {
+       "n": 9028,
+       "sort": "building",
+       "lines": [
+        "The ladder is done! Doctor Dimm climbed up and put his ear to the ceiling. He heard dripping, and somebody sighing.",
+        "The water comes in pipes, all the way from the Cog buildings! Take back 2 of them, and turn off the taps."
+       ],
+       "after": [
+        "Two buildings, and both of them had the tap running! What a waste.",
+        "That was one of the taps, and you turned it off. The meter went up two inches and a hiccup!",
+        "Doctor Dimm says he is going to follow the last pipe himself. I told him to wait for you. He said \"yes\", but he was already leaving."
+       ],
+       "kind": "building",
+       "goal": 2,
+       "anywhere": true
+      },
+      {
+       "n": 9029,
+       "sort": "building",
+       "lines": [
+        "The ladder is done! Doctor Dimm climbed up and put his ear to the ceiling. He heard dripping, and somebody sighing.",
+        "The water comes in pipes, from a Cog building where the departments share the bill. Take back a multi-department building, and turn off the tap."
+       ],
+       "after": [
+        "They were arguing about whose tap it was? That's the silliest thing I ever heard. The meter thought so, too.",
+        "That was one of the taps, and you turned it off. The meter went up two inches and a hiccup!",
+        "Doctor Dimm says he is going to follow the last pipe himself. I told him to wait for you. He said \"yes\", but he was already leaving."
+       ],
+       "kind": "building",
+       "goal": 1,
+       "mixed": 2,
+       "anywhere": true
+      },
+      {
+       "n": 9030,
+       "sort": "building",
+       "lines": [
+        "The ladder is done! Doctor Dimm climbed up and put his ear to the ceiling. He heard dripping, and somebody sighing.",
+        "The water comes in pipes, from a tall Cog building. It has to be tall, or the water would not reach. Take back one with four or more stories."
+       ],
+       "after": [
+        "All the way to the top! And the tap was in the basement. It always is.",
+        "That was one of the taps, and you turned it off. The meter went up two inches and a hiccup!",
+        "Doctor Dimm says he is going to follow the last pipe himself. I told him to wait for you. He said \"yes\", but he was already leaving."
+       ],
+       "kind": "building",
+       "goal": 1,
+       "floors": 4,
+       "anywhere": true
+      }
+     ],
+     "tier": 50,
+     "waits": [
+      "The scientists are building a very long ladder to see what is up there. They are building it lying down, so it is going well.",
+      "Come back when you have been to Funny Farm. You will want to be ready for this!"
+     ]
+    },
+    {
+     "pay": 610,
+     "versions": [
+      {
+       "n": 9031,
+       "sort": "lost Toon",
+       "lines": [
+        "Doctor Dimm followed the last pipe, and he has not come back! The meter dropped half a notch when it noticed.",
+        "He was last seen on Punchline Place, looking at a drain. Find him and walk him home. The Cogs know that he knows!"
+       ],
+       "after": [
+        "Doctor Dimm! You are soaked! \"I found him,\" he says. \"He is very tall, and he did not like my hat.\"",
+        "He has a name. The Cogs call him The Wet Blanket. His whole job is to make sure nothing is ever funny.",
+        "He lives in the attic, right above our meter. He has been there the whole time! But the door up there is stuck, and it will take a lot of silliness to open it."
+       ],
+       "kind": "escort",
+       "who": 2018,
+       "stops": 2,
+       "level": 7,
+       "top": 9,
+       "street": [
+        2300
+       ],
+       "where": "From Punchline Place\nto the playground",
+       "caption": "Walk Doctor Dimm Home",
+       "headline": "LOST TOON",
+       "speech": "I need to find Doctor Dimm and walk home together."
+      },
+      {
+       "n": 9032,
+       "sort": "lost Toon",
+       "lines": [
+        "Doctor Dimm got back safely. But Doctor Surlee went out to look for him, and now HE is lost!",
+        "Somebody saw him on Punchline Place, throwing pies at a drain. Find him and walk him home. The Cogs know that he knows!"
+       ],
+       "after": [
+        "Doctor Surlee! You are soaked! \"I found him,\" he says. \"I threw a pie. He filed it.\"",
+        "He has a name. The Cogs call him The Wet Blanket. His whole job is to make sure nothing is ever funny.",
+        "He lives in the attic, right above our meter. He has been there the whole time! But the door up there is stuck, and it will take a lot of silliness to open it."
+       ],
+       "kind": "escort",
+       "who": 2019,
+       "stops": 2,
+       "level": 7,
+       "top": 9,
+       "street": [
+        2300
+       ],
+       "where": "From Punchline Place\nto the playground",
+       "caption": "Walk Doctor Surlee Home",
+       "headline": "LOST TOON",
+       "speech": "I need to find Doctor Surlee and walk home together."
+      },
+      {
+       "n": 9033,
+       "sort": "lost Toon",
+       "lines": [
+        "Doctor Dimm got back safely. But Professor Prepostera went to follow the pipe, with a drum, and has not been heard since. That is very unusual!",
+        "Look on Punchline Place, and walk the Professor home. The Cogs know what the Professor saw!"
+       ],
+       "after": [
+        "Professor! You are soaked! And so is the drum. \"I found him,\" says the Professor. \"He did not clap.\"",
+        "He has a name. The Cogs call him The Wet Blanket. His whole job is to make sure nothing is ever funny.",
+        "He lives in the attic, right above our meter. He has been there the whole time! But the door up there is stuck, and it will take a lot of silliness to open it."
+       ],
+       "kind": "escort",
+       "who": 2020,
+       "stops": 2,
+       "level": 7,
+       "top": 9,
+       "street": [
+        2300
+       ],
+       "where": "From Punchline Place\nto the playground",
+       "caption": "Walk Professor Prepostera Home",
+       "headline": "LOST TOON",
+       "speech": "I need to find Professor Prepostera and walk home together."
+      }
+     ],
+     "tier": 50,
+     "waits": [
+      "The scientists are building a very long ladder to see what is up there. They are building it lying down, so it is going well.",
+      "Come back when you have been to Funny Farm. You will want to be ready for this!"
+     ]
+    },
+    {
+     "pay": 611,
+     "versions": [
+      {
+       "n": 9034,
+       "sort": "mix",
+       "lines": [
+        "The attic door only opens for something silly. We tried a tickle, and it opened a crack.",
+        "The scientists say it needs one of everything! Ride the trolley, hear a knock-knock joke, hit a Cog with a pie and win a battle."
+       ],
+       "after": [
+        "A trolley, a joke, a pie and a win! Full steam ahead!",
+        "It's open! The attic door is open! And the meter is almost at the top!",
+        "Take a towel. I mean it. Take two."
+       ],
+       "parts": [
+        {
+         "kind": "trolley",
+         "goal": 1
+        },
+        {
+         "kind": "joke",
+         "goal": 1,
+         "zone": 0
+        },
+        {
+         "kind": "hit",
+         "goal": 1,
+         "tracks": [
+          4
+         ],
+         "zone": 0,
+         "word": "landed"
+        },
+        {
+         "kind": "win",
+         "goal": 1,
+         "zone": 0
+        }
+       ],
+       "headline": "FULL STEAM",
+       "caption": "A Trolley Ride, a Joke, a Pie and a Win",
+       "where": "Anywhere",
+       "speech": "I need to ride the trolley, hear a joke, hit a Cog with a pie and win a battle."
+      },
+      {
+       "n": 9035,
+       "sort": "mix",
+       "lines": [
+        "The attic door only opens for something silly. We tried a tickle, and it opened a crack.",
+        "The scientists say it needs one of everything! Catch a fish, ride the trolley, hit a Cog with a Squirt gag and win a battle."
+       ],
+       "after": [
+        "A fish, a trolley, a splash and a win! Full steam ahead!",
+        "It's open! The attic door is open! And the meter is almost at the top!",
+        "Take a towel. I mean it. Take two."
+       ],
+       "parts": [
+        {
+         "kind": "catch",
+         "goal": 1,
+         "zone": 0
+        },
+        {
+         "kind": "trolley",
+         "goal": 1
+        },
+        {
+         "kind": "hit",
+         "goal": 1,
+         "tracks": [
+          5
+         ],
+         "zone": 0
+        },
+        {
+         "kind": "win",
+         "goal": 1,
+         "zone": 0
+        }
+       ],
+       "headline": "FULL STEAM",
+       "caption": "A Fish, a Trolley Ride, a Splash and a Win",
+       "where": "Anywhere",
+       "speech": "I need to catch a fish, ride the trolley, squirt a Cog and win a battle."
+      },
+      {
+       "n": 9036,
+       "sort": "mix",
+       "lines": [
+        "The attic door only opens for something silly. We tried a tickle, and it opened a crack.",
+        "The scientists say it needs one of everything! Finish a kart race, hear 2 knock-knock jokes, drop something on a Cog and win a battle."
+       ],
+       "after": [
+        "A race, two jokes, a thump and a win! Full steam ahead!",
+        "It's open! The attic door is open! And the meter is almost at the top!",
+        "Take a towel. I mean it. Take two."
+       ],
+       "parts": [
+        {
+         "kind": "race",
+         "goal": 1
+        },
+        {
+         "kind": "joke",
+         "goal": 2,
+         "zone": 0
+        },
+        {
+         "kind": "hit",
+         "goal": 1,
+         "tracks": [
+          6
+         ],
+         "zone": 0
+        },
+        {
+         "kind": "win",
+         "goal": 1,
+         "zone": 0
+        }
+       ],
+       "headline": "FULL STEAM",
+       "caption": "A Kart Race, 2 Jokes, a Thump and a Win",
+       "where": "Anywhere",
+       "speech": "I need to finish a kart race, hear 2 jokes, drop something on a Cog and win a battle."
+      }
+     ],
+     "tier": 50,
+     "waits": [
+      "The scientists are building a very long ladder to see what is up there. They are building it lying down, so it is going well.",
+      "Come back when you have been to Funny Farm. You will want to be ready for this!"
+     ]
+    },
+    {
+     "pay": 5007,
+     "versions": [
+      {
+       "n": 9037,
+       "sort": "boss",
+       "lines": [
+        "This is it. The Wet Blanket is right above us, and the meter has one notch to go.",
+        "He soaks your gags, so change them up! And he feels better when nobody throws or squirts anything. So throw things!",
+        "The attic ladder is behind the Silly Meter. The scientists will hold it. Most of them."
+       ],
+       "after": [
+        "YOU DID IT! Listen to that! That's not rain. That's the meter!",
+        "The whole town is going to be silly for a day. Your Doodle has a lot to say, and your estate will be very bouncy!",
+        "Wet Blanket Party Planners brought the punch. It is only a LITTLE damp."
+       ],
+       "kind": "boss",
+       "boss": "wet_blanket",
+       "caption": "The Wet Blanket",
+       "where": "The Attic\nToon Hall",
+       "speech": "I need to defeat The Wet Blanket.",
+       "scene": "silly"
+      }
+     ],
+     "tier": 50,
+     "waits": [
+      "The scientists are building a very long ladder to see what is up there. They are building it lying down, so it is going well.",
+      "Come back when you have been to Funny Farm. You will want to be ready for this!"
+     ]
+    }
+   ]
+  }
+ ]
+}

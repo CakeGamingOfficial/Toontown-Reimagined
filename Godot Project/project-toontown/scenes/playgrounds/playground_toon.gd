@@ -51,6 +51,8 @@ const _STREET_CLERK := preload("res://scenes/streets/street_clerk.gd")
 const _TASKLINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 const _ENDING := preload("res://scenes/ending/ending_party.gd")
 const _LAST_LAUGH := preload("res://scenes/ending/last_laugh.gd")
+const _SILLY_DAY := preload("res://scenes/ending/silly_day.gd")
+const _SCIENTISTS := preload("res://scenes/interiors/silly_scientists.gd")
 const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
 const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
 const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
@@ -2879,9 +2881,16 @@ func _try_quest_npc() -> void:
 				await _party_again(_clerk_actor(npc))
 			elif npc_id == 2004 or npc_id == 1007 or npc_id == 3008 or npc_id == 4008 or npc_id == 5007 or npc_id == 9010:
 				_meet_tailor(npc)
+			elif npc_id in _SCIENTISTS.IDS and _SCIENTISTS.hello(npc_id) != "":
+				_npc_ready = false
+				_say_clerk(_clerk_actor(npc), _SCIENTISTS.hello(npc_id), 5.0)
 			else:
 				_npc_ready = false
-				_greet_idle(_clerk_actor(npc))
+				var note := _tasks.chapter_note(npc_id)
+				if note.is_empty():
+					_greet_idle(_clerk_actor(npc))
+				else:
+					await _speak_pages(_clerk_actor(npc), note)
 			return
 	_npc_ready = false
 	await _quest_talk(npc_id, _clerk_actor(npc), card, spoiled, shop_offers)
@@ -2998,6 +3007,16 @@ func _quest_talk(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, sh
 		await _play_laugh()
 		if not is_inside_tree():
 			return
+	elif String(_TASKLINE.info(quest_id).get("scene", "")) == "silly":
+		await _speak_pages(actor, PackedStringArray(["You're back! And you're dripping! Is he... Did you...", "Shh! Listen! The meter is moving! Everybody hold on to your hat!"]))
+		if not is_inside_tree():
+			return
+		_pin_for_panel()
+		await _SILLY_DAY.play_silly(get_parent() as Node3D)
+		if not is_inside_tree():
+			return
+		_locked = false
+		_tasks.note_silly()
 	var finished := _tasks.after_pages(quest_id)
 	_deliver_hold = String(card.get("headline", "")) == "DELIVER"
 	var paid := _tasks.reward_due(quest_id)
@@ -3207,18 +3226,26 @@ func _yes_no(lines: PackedStringArray) -> bool:
 		words.z_index = 2
 		host.add_child(words)
 		labels.append(words)
-	var yes := _vault_button(host, "Yes", Vector2(0.24, -0.18), true)
-	var no := _vault_button(host, "No", Vector2(-0.24, -0.18), false)
+	# The card is only as big as the words on it. Two is the height of the screen.
+	var view := host.get_viewport().get_visible_rect().size
+	var px := maxi(int(round(0.052 * view.y * 0.5)), 1)
+	var row := 0.085
+	var wide := 0.0
+	for line in lines:
+		wide = maxf(wide, ToonGui.font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / (view.y * 0.5))
+	wide = clampf(wide + 0.34, 0.9, view.x / view.y * 1.9)
+	var tall := 0.48 + row * labels.size()
+	var top := tall * 0.5 - 0.14
+	var low := top - row * labels.size() - 0.11
+	var yes := _vault_button(host, "Yes", Vector2(0.2, low), true)
+	var no := _vault_button(host, "No", Vector2(-0.2, low), false)
 	yes.pressed.connect(func() -> void: host.set_meta("choice", 1))
 	no.pressed.connect(func() -> void: host.set_meta("choice", 2))
-	var view := host.get_viewport().get_visible_rect().size
-	# A short Yes or No sits on a small card. The bank window size left a field of cream.
-	ToonGui.place(frame, view, 0.0, 0.0, 1.48, 0.92)
-	var px := maxi(int(round(0.04 * view.y * 0.5)), 1)
+	ToonGui.place(frame, view, 0.0, 0.0, wide, tall)
 	for index in labels.size():
 		var words := labels[index]
 		ToonGui.style_label(words, Color(0.05, 0.05, 0.05), px, Color(0, 0, 0, 0), 0)
-		ToonGui.place(words, view, 0.0, 0.30 - float(index) * 0.075, 1.28, 0.07)
+		ToonGui.place(words, view, 0.0, top - row * (float(index) + 0.5), wide - 0.2, row)
 	while int(host.get_meta("choice")) == 0:
 		await get_tree().process_frame
 		if not is_inside_tree() or not is_instance_valid(host):
@@ -5980,7 +6007,7 @@ func _leave_water() -> void:
 func _fall_gravity() -> float:
 	if _player != null and _player.under_water():
 		return GRAVITY
-	if _PLACES.is_estate(_scene_path()) and (_HOLIDAYS.running(29) or _HOLIDAYS.running(116)):
+	if _PLACES.is_estate(_scene_path()) and (_HOLIDAYS.running(29) or _HOLIDAYS.running(116) or (_tasks != null and _tasks.silly_day())):
 		return _APRIL_GRAVITY
 	return GRAVITY
 

@@ -25,6 +25,7 @@ func _ready() -> void:
 	_play_music()
 	_TOON.attach(self)
 	preload("res://scenes/ending/ending_party.gd").hang_blueprint(self)
+	preload("res://scenes/interiors/attic_hatch.gd").attach(self)
 
 
 func _build_room() -> void:

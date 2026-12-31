@@ -64,12 +64,15 @@ const _NO_POSTER_REWARD := [101, 110, 121, 131, 141, 145, 150, 160, 161, 162, 16
 # NPCToons ids the Toontown Central chain visits, and the interior zone the
 # quest map uses for that building.
 ## The last six are the Toon Resistance: Lord Lowden Clear, and the leader at each Cog HQ.
-const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2119: 2629, 2311: 2809,
+const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2018: 2513, 2019: 2513, 2020: 2513, 2119: 2629, 2311: 2809,
 	90000: 2513, 90001: 11000, 90002: 12000, 90003: 13000, 90004: 10000, 90005: 14000}
 const _NPC_NAME := {
 	2002: "Banker Bob",
 	2001: "Flippy",
 	2005: "Librarian Larry",
+	2018: "Doctor Dimm",
+	2019: "Doctor Surlee",
+	2020: "Professor Prepostera",
 	2119: "Honey Haha",
 	2311: "Franz Neckvein",
 	90000: "Lord Lowden Clear",
@@ -83,6 +86,9 @@ const _NPC_WHERE := {
 	2002: "Toontown Bank\nToontown Central",
 	2001: "Toon Hall\nToontown Central",
 	2005: "Toontown Library\nToontown Central",
+	2018: "Toon Hall\nToontown Central",
+	2019: "Toon Hall\nToontown Central",
+	2020: "Toon Hall\nToontown Central",
 	2119: "The Laughin' Place\nSilly Street",
 	2311: "The Punch Line Gym\nPunchline Place",
 	90000: "Toon Hall\nToontown Central",
@@ -93,13 +99,16 @@ const _NPC_WHERE := {
 	90005: "Resistance Outpost\nProtobot HQ",
 }
 
-## What only the Cog HQ tasklines pay: something to wear under a name, an outfit that is not
+## What only the Cog HQ and Silly Meter tasklines pay: something to wear under a name, an outfit that is not
 ## for sale, and experience for every gag track this Toon has.
 const TITLES: Dictionary = {5001: "Factory Wrecker", 5002: "Mint Breaker", 5003: "Paper Shredder", 5004: "Hole in One", 5005: "Back to the Drawing Board",
+	5006: "Lab Assistant", 5007: "Certified Silly",
 	5011: "Beta Tester", 5012: "Toon Pioneer", 5013: "Party Animal", 5014: "Lucky Duck", 5015: "Super Fan", 5016: "Contest Winner"}
 ## The ones only a code gives. See scenes/codes/code_prizes.gd.
 const CODE_TITLES: Array[int] = [5011, 5012, 5013, 5014, 5015, 5016]
-const OUTFITS: Dictionary = {5101: "Factory Outfit", 5102: "Mint Outfit", 5103: "Office Outfit", 5104: "Golf Outfit", 5105: "Lab Outfit"}
+const OUTFITS: Dictionary = {5101: "Factory Outfit", 5102: "Mint Outfit", 5103: "Office Outfit", 5104: "Golf Outfit", 5105: "Lab Outfit", 5106: "Three Lab Coats"}
+## Notes for a trick, which give any Doodle this Toon has a head start at it.
+const TRICKS: Dictionary = {5301: [6, "Speak"]}
 const BOOSTS: Dictionary = {5201: 200, 5202: 500, 5203: 1000, 5204: 1500, 5205: 2000}
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 
@@ -2519,6 +2528,8 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		return "Reward: %s" % OUTFITS[reward_id]
 	if BOOSTS.has(reward_id):
 		return "Reward: %d EXP for every gag track" % BOOSTS[reward_id]
+	if TRICKS.has(reward_id):
+		return "Reward: A head start at the %s Doodle trick" % TRICKS[reward_id][1]
 	return ""
 
 
@@ -2555,7 +2566,11 @@ func _reward_line(quest_id: int) -> String:
 	if reward_id == 1000:
 		return "You can change your clothes"
 	if TITLES.has(reward_id):
-		return "You are now a \"%s\"! It is under your name for everybody to see." % TITLES[reward_id] if reward_id < 5004 else "You get the title \"%s\"! It is under your name for everybody to see." % TITLES[reward_id]
+		return "You are now a \"%s\"! It is under your name for everybody to see." % TITLES[reward_id] if reward_id < 5004 or reward_id == 5006 else "You get the title \"%s\"! It is under your name for everybody to see." % TITLES[reward_id]
+	if reward_id == 5106:
+		return "You get three lab coats, and the shorts that go with them! Nobody can buy these. They are in the wardrobe at your house."
+	if TRICKS.has(reward_id):
+		return "Your Doodle gets a big head start at the %s trick!" % TRICKS[reward_id][1]
 	if OUTFITS.has(reward_id):
 		return "You get the %s! Nobody can buy one. It is in the wardrobe at your house." % OUTFITS[reward_id]
 	if BOOSTS.has(reward_id):
@@ -3548,6 +3563,8 @@ func _collect(info: Dictionary) -> void:
 	if OUTFITS.has(reward_id):
 		for item: Dictionary in _CLOSET.prize_clothes(reward_id):
 			_CLOSET.earn(item)
+	if TRICKS.has(reward_id) and not _line_owned(reward_id):
+		_CLOSET.buy(ToonRoster.selected_style(), {"kind": "trick", "id": int(TRICKS[reward_id][0]), "name": String(TRICKS[reward_id][1]), "price": 500, "gender": ""})
 	_grant_suit_part(reward_id)
 	if not on_line:
 		_advance_tier()
@@ -3851,6 +3868,36 @@ func leader_note(npc_id: int) -> PackedStringArray:
 	return PackedStringArray()
 
 
+## How far this Toon is with a side taskline, or -1 while it is off or has not begun.
+func side_step(lane_id: String) -> int:
+	var home := _LINE.lane(lane_id)
+	if home.is_empty() or not _line_on(home["file"]) or not _hq_open(home["file"]):
+		return -1
+	return _line_at(lane_id)
+
+
+## The day after the Silly Meter reaches the top. Doodles talk and the estate is bouncy.
+func silly_day() -> bool:
+	return float(line.get("silly_until", 0.0)) > Time.get_unix_time_from_system()
+
+
+func note_silly() -> void:
+	line["silly_until"] = Time.get_unix_time_from_system() + 86400.0
+	save()
+
+
+## What the giver of a side taskline says while its next chapter is still closed.
+func chapter_note(npc_id: int) -> PackedStringArray:
+	for file in _LINE.files():
+		if not bool(file.get("side", false)) or not _line_on(file) or not _hq_open(file):
+			continue
+		for home: Dictionary in file["lanes"]:
+			var spot := _LINE.step(String(home["id"]), _line_at(String(home["id"])))
+			if reward_tier < int(spot.get("tier", 0)) and _LINE.gives(home, _line_at(String(home["id"])), npc_id):
+				return PackedStringArray(spot["waits"] as Array)
+	return PackedStringArray()
+
+
 ## A helper with nothing left to give. A Toon who is past the playground did all of it.
 func lane_done(lane_id: String) -> bool:
 	var home := _LINE.lane(lane_id)
@@ -3878,7 +3925,8 @@ func open_lanes(npc_id: int = -1) -> Array[Dictionary]:
 			var lane_id := String(home["id"])
 			if busy.has(lane_id) or lane_done(lane_id) or (npc_id >= 0 and not _LINE.gives(home, _line_at(lane_id), npc_id)):
 				continue
-			if bool(_LINE.step(lane_id, _line_at(lane_id)).get("story", false)) and crd_waits():
+			var spot := _LINE.step(lane_id, _line_at(lane_id))
+			if (bool(spot.get("story", false)) and crd_waits()) or reward_tier < int(spot.get("tier", 0)):
 				continue
 			if (home.get("needs", []) as Array).all(func(other: Variant) -> bool: return lane_done(String(other))):
 				open.append(home)
@@ -3888,7 +3936,7 @@ func open_lanes(npc_id: int = -1) -> Array[Dictionary]:
 		order[String(home["id"])] = float(_line_at(String(home["id"]))) / (home["steps"] as Array).size() + index * 0.0001
 		# The way into a Cog HQ comes first, or three busy helpers could hide it.
 		if ((home["file"] as Dictionary)["tiers"] as Array).is_empty():
-			order[String(home["id"])] = -1.0
+			order[String(home["id"])] = 2.0 if bool((home["file"] as Dictionary).get("side", false)) else -1.0
 	open.sort_custom(func(one: Dictionary, two: Dictionary) -> bool:
 		return float(order[String(one["id"])]) < float(order[String(two["id"])])
 	)
@@ -3982,6 +4030,8 @@ func _line_owned(reward_id: int) -> bool:
 		return ToonLoadout.for_slot(_slot).max_carry >= _carry_limit(reward_id)
 	if TITLES.has(reward_id):
 		return titles().has(reward_id)
+	if TRICKS.has(reward_id):
+		return CatalogCloset.catalog_tokens().has("trick:%d:0" % int(TRICKS[reward_id][0]))
 	if _bean_limit(reward_id) > 0:
 		return int((load("res://scenes/toons/jellybeans.gd") as GDScript).call("read_slot", _slot).get("limit", 0)) >= _bean_limit(reward_id)
 	return false

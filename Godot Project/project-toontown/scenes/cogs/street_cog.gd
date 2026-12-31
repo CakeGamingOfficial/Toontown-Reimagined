@@ -161,6 +161,9 @@ var _propeller: Node3D
 var _prop_bank: Dictionary = {}
 var _sound: AudioStreamPlayer3D
 var _fight_key := ""
+## A lured Cog sways in this pose until something wakes it.
+var _lured := false
+var _lured_time := 0.0
 ## Suit.healthColors and healthGlowColors. The chest light replaces the badge in a battle.
 const _HEALTH_COLORS: Array[Color] = [
 	Color(0, 1, 0, 1),
@@ -713,6 +716,7 @@ func _ensure_landing() -> void:
 func hold_fight(held: bool, point: Vector3, yaw: float) -> void:
 	set_meta("in_fight", held)
 	if not held:
+		_lured = false
 		set_meta("fly_battle", false)
 		_fight_key = ""
 		_hide_health()
@@ -951,7 +955,22 @@ func begin_react(key: String, elapsed: float) -> void:
 	elif changed and bool(get_meta("in_fight", false)):
 		# A hit pose can leave the head joint wide. Idle again on the same
 		# neutral frame, or that joint stays at the react.
-		_idle(0.0)
+		_rest_pose(0.0)
+
+
+## Suit.loop('lured'). It holds between moves until the Cog wakes.
+func hold_lured(on: bool) -> void:
+	if on and not _lured:
+		_lured_time = 0.0
+	_lured = on
+
+
+func _rest_pose(delta: float) -> void:
+	if not _lured:
+		_idle(delta)
+		return
+	_lured_time += delta
+	play_attack("lured", fmod(_lured_time, 68.0 / 24.0))
 
 
 ## Suit.getLoseActor. The live suit hides and suit-lose-mod plays until its last piece is gone.
@@ -1546,7 +1565,7 @@ func _process(delta: float) -> void:
 			# One that joined while you looked away was not being posed, and would stay frozen.
 			if _detail == 0:
 				_detail = _camera_detail()
-			_idle(delta)
+			_rest_pose(delta)
 		return
 	if bool(get_meta("factory", false)):
 		if _phase == 2:

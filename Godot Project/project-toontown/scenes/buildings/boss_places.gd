@@ -13,6 +13,10 @@ const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
+const BLANKET := "wet_blanket"
+## The Wet Blanket is not on a street. The way to him is a ladder in Toon Hall, and only for Toons
+## who are at that ToonTask. See attic_hatch.gd.
+const HALL := "toon_hall"
 ## hood_tier is a reward tier of the playground, so the building is only dressed up once
 ## that playground's taskline is there. lane is the part of the taskline the boss ends.
 ## lift is the elevator in both rooms. It has to be the size of the usual one.
@@ -199,6 +203,31 @@ const PLACES: Dictionary = {
 		"music": "res://assets/buildings/boss/mastermind.ogg", "music_late": "res://assets/buildings/boss/mastermind_storm.ogg",
 		"locked": "The door is locked. A sign says: \"I knew that you would try the door.\"",
 		"lost": "The Mastermind is still down in his root cellar. You can try again.",
+	},
+	BLANKET: {
+		"slug": "toon_hall", "block": 1, "zone": 2000, "shop": 0, "hood_tier": 4, "lane": "silly.meter", "home": true,
+		"title": "The Attic", "street": "Toon Hall", "track": "c",
+		"boss": {"code": "cr", "name": "The Wet Blanket", "level": 12, "outfit": "wet_blanket", "size": 1.2, "more_hp": Vector2i(60, 150)},
+		"crew": Vector2i(8, 10),
+		"rooms": {
+			"lobby": "res://assets/buildings/boss/damp_landing.glb",
+			"office": "res://assets/buildings/boss/damp_attic.glb",
+		},
+		"lift": "res://assets/buildings/boss/damp_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/wet_blanket.glb", "res://assets/buildings/boss/damp_bucket_full.glb", "res://assets/buildings/boss/damp_cloud.glb", "res://assets/buildings/boss/damp_puddle.glb",
+			"res://assets/buildings/boss/damp_tub.glb", "res://assets/buildings/boss/damp_tub_empty.glb", "res://assets/buildings/boss/damp_drop.glb",
+		],
+		"front": "",
+		"win": [
+			"res://assets/buildings/boss/damp_banner.glb", "res://assets/buildings/boss/damp_plug.glb", "res://assets/buildings/boss/damp_duck.glb", "res://assets/buildings/boss/damp_fish.glb",
+			"res://assets/buildings/boss/damp_bucket.glb", "res://assets/buildings/boss/damp_bucket.glb", "res://assets/buildings/boss/damp_bucket.glb",
+			"res://assets/buildings/boss/damp_fish.glb", "res://assets/buildings/boss/damp_fish.glb", "res://assets/buildings/boss/damp_fish.glb",
+			"res://assets/buildings/boss/damp_mop.glb", "res://assets/buildings/boss/damp_duck.glb", "res://assets/buildings/boss/damp_duck.glb",
+		],
+		"music": "res://assets/buildings/boss/damp.ogg",
+		"locked": "The hatch is shut. A sign says: \"Closed. (It leaks.)\"",
+		"lost": "The Wet Blanket is still up in the attic. You can try again.",
 	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are

@@ -709,6 +709,9 @@ func _show_portrait(style: ToonStyle, worn := {}) -> void:
 
 
 func _npc_style(npc_id: int) -> ToonStyle:
+	var team: GDScript = load("res://scenes/interiors/silly_scientists.gd")
+	if npc_id in team.IDS:
+		return team.call("style", npc_id)
 	_load_npcs()
 	var dna: Variant = _npc_dna.get(npc_id, [])
 	if typeof(dna) != TYPE_ARRAY or (dna as Array).size() < 14:

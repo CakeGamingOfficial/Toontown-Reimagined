@@ -42,9 +42,9 @@ func _ready() -> void:
 	for row in _KARTS:
 		_park(geom, row)
 	_side_six(geom)
-	_letter(geom, "Gate_4", "The Front Two")
-	_letter(geom, "Gate_3", "The Middle Four")
-	_letter(geom, "Gate_2", "The Back Eight")
+	_letter(geom, "Gate_4", "The Front Two", 0)
+	_letter(geom, "Gate_3", "The Middle Four", 1)
+	_letter(geom, "Gate_2", "The Back Eight", 2)
 	_letter(geom, "GateHouse", "The Clubhouse")
 	_letter(geom, "TunnelEntrance", "Playground")
 
@@ -63,7 +63,7 @@ func _side_six(geom: Node3D) -> void:
 	copy.name = "Gate_Side"
 	gate.get_parent().add_child(copy)
 	copy.global_transform = move * gate.global_transform
-	_letter(geom, "Gate_Side", "Side Six")
+	_letter(geom, "Gate_Side", "Side Six", 3)
 	var twin := kart.duplicate() as Node3D
 	twin.name = "SideSix"
 	geom.add_child(twin)
@@ -93,7 +93,7 @@ func _park(geom: Node3D, row: Dictionary) -> void:
 
 
 ## BossbotCogHQLoader.makeSigns. The line sits on sign_origin, just off the board.
-func _letter(geom: Node, gate_name: String, words: String) -> void:
+func _letter(geom: Node, gate_name: String, words: String, which := -1) -> void:
 	var gate := _find(geom, gate_name)
 	var origin := _find_prefix(gate, "sign_origin") as Node3D
 	if origin == null:
@@ -117,6 +117,10 @@ func _letter(geom: Node, gate_name: String, words: String) -> void:
 	label.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
 	label.position = Vector3(0.0, 0.12, -0.25)
 	origin.add_child(label)
+	# The letters are read from behind that axis, so the plaque turns to the same side.
+	var out := -label.global_basis.z.normalized()
+	var facing := Basis(Vector3.UP.cross(out).normalized(), Vector3.UP, out)
+	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "bossbot_country_club.tscn", which, 5.6, Transform3D(facing, label.global_position), Vector3(0.0, 2.2, 0.3))
 
 
 static func _to_godot(panda: Vector3) -> Vector3:

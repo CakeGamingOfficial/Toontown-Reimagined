@@ -694,6 +694,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run, 9000000, "in_snap")
 	if String(run["place"]) == _PLACES.MANAGER:
 		return _night_cogs(run, 9500000, "in_timber")
+	if String(run["place"]) == _PLACES.BLANKET:
+		return _night_cogs(run, 10500000, "in_leak")
 	if String(run["place"]) == _PLACES.MASTERMIND:
 		return _night_cogs(run, 10000000, "")
 	var about := _PLACES.of(String(run["place"]))
@@ -815,7 +817,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 			if boss.has("size"):
 				row["size"] = float(boss["size"])
 				row["height"] = float(star["height"]) * float(boss["size"])
-				row["head_tall"] = float(star["head_tall"]) * float(boss["size"])
+				row["head_tall"] = float(star.get("head_tall", 0.0)) * float(boss["size"])
 			for key: String in ["name", "outfit"]:
 				row[key] = String(boss[key])
 			var more: Vector2i = boss["more_hp"]

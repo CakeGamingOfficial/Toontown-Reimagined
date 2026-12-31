@@ -44,6 +44,8 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
+const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _DRIP := preload("res://scenes/battle/damp_show.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -323,6 +325,19 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _SNAP.BREATH_SECONDS
 	if kind == "blizzard":
 		return _SNAP.BLIZZARD_SECONDS + (5.6 if died else 0.0)
+	match kind:
+		"soak":
+			return _WET.SOAK_SECONDS
+		"rain_check":
+			return _WET.RAIN_SECONDS
+		"leak":
+			return _WET.LEAK_SECONDS
+		"run_bath":
+			return _WET.FILL_SECONDS
+		"cold_shower":
+			return _WET.POUR_SECONDS + (5.6 if died else 0.0)
+		"washed_up":
+			return _WET.TIP_SECONDS
 	if kind == "memo":
 		return _MANAGE.NOTE_SECONDS
 	if kind == "cuts":
@@ -1779,6 +1794,18 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _deep_breath(lead, _first_cog(marks), still, contact)
 	elif kind == "blizzard":
 		await _blizzard(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "soak":
+		await _soak(lead, _first_cog(marks), still, contact)
+	elif kind == "rain_check":
+		await _rain_check(lead, _first_cog(marks), still, contact)
+	elif kind == "leak":
+		await _spring_leak(lead, _first_cog(marks), still, contact)
+	elif kind == "run_bath":
+		await _run_bath(lead, _first_cog(marks), still, contact)
+	elif kind == "cold_shower":
+		await _cold_shower(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "washed_up":
+		await _washed_up(lead, _first_cog(marks), still, contact)
 	elif kind == "memo":
 		await _stick_note(lead, _first_cog(marks), still, contact)
 	elif kind == "cuts":
@@ -1856,7 +1883,7 @@ func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Calla
 		if is_instance_valid(prop):
 			prop.visible = hand != null and elapsed < _LAB.SECONDS - 0.5
 			if hand != null:
-				prop.global_position = hand.global_position + (Vector3(0, 0.15, 0) if ray else Vector3(0, 0.3, 0))
+				prop.global_position = hand.global_position + Vector3(0, 0.5, 0)
 				var way := Vector3.FORWARD
 				var lens := get_viewport().get_camera_3d()
 				if not ray and lens != null:
@@ -1866,6 +1893,8 @@ func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Calla
 				if ray and cog != null and is_instance_valid(cog):
 					way = (cog.global_position + Vector3(0, tall * 0.5, 0) - prop.global_position).normalized()
 				prop.global_basis = Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * 0.72 * maxf(clampf(elapsed / 0.4, 0.0, 1.0), 0.01))
+				if ray:
+					prop.global_position = hand.global_position - prop.global_basis * _LAB.GRIPS[which]
 		var on := ray and works and elapsed >= 2.0 and elapsed < 3.2 and cog != null and is_instance_valid(cog)
 		beam.visible = on
 		if on:
@@ -2757,6 +2786,232 @@ func end_of(deck: Node, cuts: int) -> Vector3:
 	return (deck.call("saw_place", cuts, -1.0) as Transform3D).origin
 
 
+func _damp_room() -> Node3D:
+	return get_tree().get_first_node_in_group("damp_show") as Node3D
+
+
+## He swings his bucket, and the water lands on a picture of the gag track, which goes gray.
+func _soak(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.4)
+	var bucket := _DRIP.take(self, "bucket_full")
+	_spawned.append(bucket)
+	var wet: Array = lead.get("damp", [])
+	var signs: Array[Sprite3D] = []
+	var ahead := _forward(cog)
+	var side := ahead.cross(Vector3.UP)
+	var from := _GROUND.floor_of(cog)
+	for index: int in wet.size():
+		var sign_of := Sprite3D.new()
+		sign_of.texture = BattleMenu.icon_for(int(wet[index]), 3)
+		sign_of.pixel_size = 2.6 / maxf(sign_of.texture.get_width(), 1.0)
+		sign_of.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign_of.no_depth_test = true
+		sign_of.render_priority = 4
+		add_child(sign_of)
+		_spawned.append(sign_of)
+		signs.append(sign_of)
+	var spot := func(index: int) -> Vector3:
+		return from + ahead * 5.0 + side * (index - (wet.size() - 1) * 0.5) * 3.2 + Vector3.UP * 5.4
+	var gate := {}
+	await _run(_WET.SOAK_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		var throws := _WET.SOAKED_AT - 0.4
+		_react_one(cog, "throw-object", maxf(elapsed - throws + 1.05, 0.0))
+		var swing := smoothstep(throws - 0.35, throws + 0.12, elapsed) * (1.0 - smoothstep(throws + 0.5, throws + 0.9, elapsed))
+		var up := maxf(smoothstep(0.0, 0.3, elapsed) * (1.0 - smoothstep(3.2, 3.5, elapsed)), 0.01)
+		bucket.visible = true
+		bucket.global_transform = Transform3D(Basis(side, -swing * 1.9).scaled(Vector3.ONE * up), from + ahead * (1.8 + swing * 1.4) - side * 1.6 + Vector3.UP * (3.0 + swing * 1.3))
+		_once("soak-throw", elapsed, throws, "firehose_spray.ogg")
+		_once("soak-land", elapsed, _WET.SOAKED_AT, "res://assets/audio/sfx/TT_splash2.ogg")
+		for index: int in signs.size():
+			var sign_of := signs[index]
+			var grown := clampf((elapsed - 0.35) * 3.0, 0.0, 1.0)
+			var droop := smoothstep(_WET.SOAKED_AT, _WET.SOAKED_AT + 0.9, elapsed)
+			sign_of.visible = grown > 0.0
+			sign_of.scale = Vector3(1.0, 1.0 - droop * 0.16, 1.0) * grown * (1.0 + sin(grown * PI) * 0.25)
+			sign_of.global_position = (spot.call(index) as Vector3) + Vector3.DOWN * droop * 1.0 + Vector3.UP * sin(elapsed * 3.0) * 0.12
+			sign_of.modulate = Color.WHITE.lerp(Color(0.42, 0.55, 0.72), droop)
+			sign_of.modulate.a = 1.0 - smoothstep(3.4, 3.8, elapsed)
+		if elapsed >= throws and _latch(gate, "water"):
+			for index: int in signs.size():
+				get_tree().call_group("damp_show", "arc", bucket.global_position, spot.call(index), 0.4)
+		if elapsed >= _WET.SOAKED_AT and _latch(gate, "soaked"):
+			for index: int in signs.size():
+				get_tree().call_group("damp_show", "splash", spot.call(index), 34)
+			contact.call()
+	)
+	for prop: Node3D in ([bucket] as Array[Node3D]) + (signs as Array):
+		if is_instance_valid(prop):
+			prop.queue_free()
+
+
+## A cloud of his own comes over, and he stands under it with his arms out.
+func _rain_check(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.2)
+	var cloud := _DRIP.take(self, "cloud")
+	_spawned.append(cloud)
+	var over := _head_top(cog) + Vector3.UP * 3.4
+	var gate := {}
+	await _run(_WET.RAIN_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "magic1", elapsed * 0.8)
+		var here := smoothstep(0.0, 0.7, elapsed)
+		var gone := smoothstep(_WET.RAIN_SECONDS - 0.5, _WET.RAIN_SECONDS - 0.05, elapsed)
+		cloud.visible = true
+		cloud.global_transform = Transform3D(Basis.from_scale(Vector3(1.0, 1.0 + sin(elapsed * 9.0) * 0.05, 1.0) * 1.25 * maxf(here * (1.0 - gone), 0.01)), over + Vector3.RIGHT * (1.0 - here) * 9.0)
+		if elapsed >= 0.7 and _latch(gate, "rain"):
+			get_tree().call_group("damp_show", "shower", over + Vector3.DOWN * 0.8, 1.6, 2.1)
+			_once("sip-rain", elapsed, 0.7, "firehose_spray.ogg")
+		_once("sip-heal", elapsed, _WET.SIPS_AT, "res://assets/audio/sfx/ice_score_rise.ogg")
+		if elapsed >= _WET.SIPS_AT and _latch(gate, "sip"):
+			contact.call()
+	)
+	if is_instance_valid(cloud):
+		cloud.queue_free()
+
+
+func _head_top(cog: Node3D) -> Vector3:
+	var head := _joint(cog, "joint_head")
+	return head.global_position + Vector3.UP * 1.6 if head != null else cog.global_position + Vector3.UP * 8.0
+
+
+## Three sighs, each longer than the one before, and the roof can't take it any more.
+func _spring_leak(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _WET.LEAK_SECONDS)
+	var gate := {}
+	await _run(_WET.LEAK_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "speak" if elapsed < _WET.LEAKS_AT else "magic1", elapsed if elapsed < _WET.LEAKS_AT else elapsed - _WET.LEAKS_AT)
+		_once("leak-creak", elapsed, 0.7, "res://assets/buildings/boss/branch_creak.ogg")
+		_once("leak-burst", elapsed, _WET.LEAKS_AT, "firehose_spray.ogg")
+		_once("leak-splash", elapsed, _WET.LEAKS_AT + 0.35, "res://assets/audio/sfx/TT_splash2.ogg")
+		if elapsed >= _WET.LEAKS_AT and _latch(gate, "leak"):
+			contact.call()
+	)
+
+
+## He pulls a rope, and a whole bath comes down from the rafters on two more. Then somebody
+## upstairs turns on the tap.
+func _run_bath(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _damp_room()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), _WET.FILL_SECONDS)
+	var gate := {}
+	await _run(_WET.FILL_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "finger-wag", elapsed)
+		room.call("lower_bath", smoothstep(0.3, _WET.FILLS_AT, elapsed))
+		_once("bath-down", elapsed, 0.3, "res://assets/buildings/boss/branch_creak.ogg")
+		_once("bath-fill", elapsed, _WET.FILLS_AT, "firehose_spray.ogg")
+		if elapsed >= _WET.FILLS_AT and _latch(gate, "fill"):
+			room.call("tap", 2.2)
+			contact.call()
+	)
+
+
+## The bath tips over, and everybody under it is cold and wet.
+func _cold_shower(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var room := _damp_room()
+	var hit: Array[ToonActor] = []
+	var target := Vector3.ZERO
+	var count := 0
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon == null:
+			continue
+		target += toon.global_position
+		count += 1
+		if bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	if not _live(cog) or room == null or count == 0:
+		contact.call()
+		return
+	target /= float(count)
+	if not bool(lead.get("hit", false)):
+		# It pours down behind them.
+		target += _forward(cog) * 11.0
+	room.set("busy", true)
+	_shout(cog, String(lead.get("said", "")), 2.4)
+	var gate := {}
+	await _run(_WET.POUR_SECONDS, still, func(elapsed: float) -> void:
+		if not is_instance_valid(room):
+			return
+		_react_one(cog, "finger-wag" if elapsed < 2.4 else "", elapsed if elapsed < 2.4 else 0.0)
+		room.call("move_bath", target, smoothstep(0.0, 0.8, elapsed), smoothstep(1.2, _WET.POURS_AT - 0.1, elapsed) * (1.0 - smoothstep(3.0, 3.6, elapsed)))
+		_once("shower-creak", elapsed, 0.6, "res://assets/buildings/boss/branch_creak.ogg")
+		_once("shower-pour", elapsed, _WET.POURS_AT - 0.35, "firehose_spray.ogg")
+		_once("shower-land", elapsed, _WET.POURS_AT, "res://assets/audio/sfx/TT_splash2.ogg")
+		if elapsed >= _WET.POURS_AT - 0.35 and _latch(gate, "pour"):
+			room.call("pour", target, 1.2)
+		if elapsed < _WET.POURS_AT:
+			return
+		if _latch(gate, "hit"):
+			contact.call()
+		var since := elapsed - _WET.POURS_AT
+		for index: int in hit.size():
+			var toon := hit[index]
+			if not is_instance_valid(toon):
+				continue
+			toon.pose_action("cringe", since)
+			if since >= 1.5 + index * 0.12 and _latch(gate, "drip-%d" % index):
+				room.call("splash", toon.global_position + Vector3.UP * 2.4, 26)
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+	if is_instance_valid(room):
+		room.call("put_away")
+		room.set("busy", false)
+
+
+## The bath swings the wrong way on its ropes, and it all goes over him.
+func _washed_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _damp_room()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	room.set("busy", true)
+	var home := _GROUND.floor_of(cog)
+	var gate := {}
+	await _run(_WET.TIP_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		room.call("move_bath", home, smoothstep(0.2, 1.1, elapsed), smoothstep(1.2, _WET.TIPS_AT - 0.1, elapsed) * (1.0 - smoothstep(2.9, 3.5, elapsed)))
+		_once("tip-swing", elapsed, 0.2, "res://assets/audio/battle/incoming_whistleALT.ogg")
+		_once("tip-pour", elapsed, _WET.TIPS_AT - 0.35, "firehose_spray.ogg")
+		_once("tip-land", elapsed, _WET.TIPS_AT, "res://assets/audio/sfx/TT_splash2.ogg")
+		if elapsed >= _WET.TIPS_AT - 0.35 and _latch(gate, "pour"):
+			room.call("pour", home, 1.1)
+		if elapsed < _WET.TIPS_AT:
+			_react_one(cog, "glower", elapsed)
+			return
+		if _latch(gate, "hit"):
+			contact.call()
+		var since := elapsed - _WET.TIPS_AT
+		_react_one(cog, "slip-backward", since)
+		if since >= 1.4 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("said", "")), 1.9)
+	)
+	if is_instance_valid(room):
+		room.call("put_away")
+		room.set("busy", false)
+
+
 ## The saw comes through, and the tree comes down on everybody.
 func _timber(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
 	var deck := _deck()
@@ -3612,6 +3867,7 @@ func _marks(beats: Array, cog_of: Callable) -> Array:
 			"id": cog_id,
 			"hit": bool(beat.get("hit", false)),
 			"hp": int(beat.get("cog_hp", 1)),
+			"lured": bool(beat.get("lured", false)),
 			"revived": bool(beat.get("revived", false)),
 			"vanish": bool(beat.get("vanish", false)),
 		})
@@ -3979,6 +4235,7 @@ func _plant_geysers(rows: Array) -> void:
 		if cog == null or not is_instance_valid(cog):
 			continue
 		if cog.has_meta("lure_home"):
+			_hold_lured(cog, false)
 			cog.global_position = cog.get_meta("lure_home")
 			cog.remove_meta("lure_home")
 			cog.remove_meta("lure_ahead")
@@ -4412,7 +4669,7 @@ func _lure(actor: ToonActor, prop_name: String, level: int, marks: Array, still:
 	actor.end_action(clip)
 
 
-## MovieLure. Dollar cogs play walknreach, then loop neutral 2.6 toward the toons.
+## MovieLure. Dollar cogs play walknreach, then loop lured 2.6 toward the toons.
 ## Magnets scrub the landing clip. Hypno and the presentation play hypnotize.
 func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 	var react := "reach"
@@ -4465,7 +4722,8 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 		if playing:
 			_react_one(cog, react, clip_time)
 		else:
-			# The clip is done. loop('neutral') is the pose they hold while lured.
+			# The clip is done. loop('lured') is the pose they hold from now on.
+			_hold_lured(cog, true)
 			_react_one(cog, "", 0.0)
 		if not cog.has_meta("lure_home"):
 			cog.set_meta("lure_home", _GROUND.floor_of(cog))
@@ -4481,7 +4739,7 @@ func _step_lure(marks: Array, level: int, elapsed: float) -> void:
 		var spot := home + ahead * 2.6
 		if dollar:
 			# The reach clip is the step. Large suits ease 0.9 back while it plays,
-			# then every suit is set onto reachPos and returns to neutral.
+			# then every suit is set onto reachPos.
 			var placed := home
 			if playing and _large_suit(cog):
 				placed = home - ahead * 0.9 * clampf(age / 1.4, 0.0, 1.0)
@@ -4620,6 +4878,7 @@ func _wake_lured(marks: Array, elapsed: float, at: float) -> void:
 func _stand_home(cog: Node3D) -> void:
 	if cog == null or not is_instance_valid(cog):
 		return
+	_hold_lured(cog, false)
 	cog.visible = true
 	if cog.has_meta("lure_home"):
 		cog.global_position = cog.get_meta("lure_home")
@@ -4686,7 +4945,8 @@ func _sound(actor: ToonActor, prop_name: String, level: int, marks: Array, still
 		if level >= 6:
 			_opera_rings(rings, prop, elapsed)
 		_toon_moves.step(show, elapsed, prop, marks)
-		_react_marks(struck, elapsed, react_at, "squirt-small")
+		# A sound only wakes them.
+		_react_marks(struck, elapsed, react_at, "squirt-small", -1.0, false)
 		_wake_lured(marks, elapsed, react_at)
 		var note_at := 2.45
 		var appear_at := 1.15
@@ -6013,7 +6273,25 @@ func _pose_sprung(elapsed: float) -> void:
 			node.scale = Vector3.ONE * maxf(1.0 - clampf((age - 2.4) / 0.8, 0.0, 1.0), 0.01)
 
 
-func _react_marks(marks: Array, elapsed: float, at: float, hit_key: String, miss_at: float = -1.0) -> void:
+func _hold_lured(cog: Node3D, on: bool) -> void:
+	if cog != null and cog.has_method("hold_lured"):
+		cog.call("hold_lured", on)
+
+
+## A pie or a squirt knocks a lured Cog off its feet and back where it came from. The hit
+## starts, and 0.2 later the Cog is already falling. Each body starts the fall at its own time.
+const _KNOCK_FROM := {"a": 2.43, "b": 1.94, "c": 2.58}
+
+
+func _knock_back(cog: Node3D, hit_key: String, age: float) -> void:
+	_hold_lured(cog, false)
+	if age < 0.2:
+		_react_one(cog, hit_key, age)
+	else:
+		_react_one(cog, "slip-forward", float(_KNOCK_FROM.get(str(cog.get("body")), 2.58)) + age - 0.2)
+
+
+func _react_marks(marks: Array, elapsed: float, at: float, hit_key: String, miss_at: float = -1.0, knocks: bool = true) -> void:
 	var dodge := at if miss_at < 0.0 else miss_at
 	for mark in marks:
 		var row: Dictionary = mark
@@ -6023,6 +6301,11 @@ func _react_marks(marks: Array, elapsed: float, at: float, hit_key: String, miss
 		if not bool(row.get("hit", false)):
 			_dodge(row.get("cog"), marks.size() > 1, elapsed - when)
 			continue
+		if bool(row.get("lured", false)) and _node3d(row.get("cog")) != null:
+			if knocks:
+				_knock_back(_node3d(row.get("cog")), hit_key, elapsed - when)
+				continue
+			_hold_lured(_node3d(row.get("cog")), false)
 		# A killing hit still plays the react. The lose-mod follows the gag.
 		_react_one(row.get("cog"), hit_key, elapsed - when)
 
@@ -6819,6 +7102,13 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, shot, "battle")
 		if kind == "blizzard":
 			_aim_open = _SNAP.HIT_AT - 0.75
+		return
+	if kind in _WET.KINDS:
+		var shot := "felled" if kind in ["run_bath", "cold_shower"] else ("tee" if kind in ["leak", "washed_up"] else "cog_row")
+		_assign_shot(true, shot, "battle")
+		_assign_shot(false, "snowed" if kind == "cold_shower" else shot, "battle")
+		if kind == "cold_shower":
+			_aim_open = _WET.POURS_AT - 0.5
 		return
 	if kind in _MANAGE.KINDS:
 		var shot := "cog_row" if kind == "memo" else ("tee" if kind == "cuts" else "felled")

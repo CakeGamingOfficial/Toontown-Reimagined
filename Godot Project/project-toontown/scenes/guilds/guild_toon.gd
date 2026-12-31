@@ -50,7 +50,7 @@ func _lines() -> PackedStringArray:
 	if _job == PERKS:
 		if _BOOK.called() == "":
 			return ["Hi there! I sell boosters to guilds.", "Come back when you are in one. Quill can help you start your own!"]
-		return ["Hi there! Boosters make everyone in your guild earn double for a while."]
+		return ["Hi there! Boosters make everyone in your guild earn double for a while.", "The time only counts down while you are playing, and you can add more whenever you like!"]
 	var guild := _BOOK.called()
 	if guild != "":
 		return ["Welcome back! I hope %s is having a Toontastic time." % guild, "To see your guild, open your Friends list and press Guild."]

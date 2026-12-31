@@ -70,7 +70,7 @@ const _PLAIN_WORDS: Array[String] = [
 	"Kart", "Race", "Races", "Round", "Rounds", "Plant", "Plants", "Something",
 	"Things", "Garden", "Water", "Flower", "Flowers", "Trick", "Tricks", "Care", "Maze", "Geyser", "Facilities",
 	"Multi-Department", "Three-Department", "Four-Department", "Five-Department",
-	"Going", "Sad", "Tough", "Switch", "Enough", "Suit", "Toons", "Stolen",
+	"Wet", "Going", "Sad", "Tough", "Switch", "Enough", "Suit", "Toons", "Stolen",
 ]
 const DONE_WORD: Dictionary = {
 	"recover": "recovered", "fish": "recovered", "hit": "landed", "aim": "landed", "damage": "damage", "win": "won",
@@ -287,7 +287,7 @@ static func part_words(part: Dictionary) -> String:
 		"hold":
 			return "Defend %s" % shop_name(int(part.get("npc", 0)))
 		"escort":
-			return "Walk a Lost Toon Home"
+			return "Walk %s Home" % (ToonTasks.npc_name(int(part["who"])) if part.has("who") else "a Lost Toon")
 		"recover", "fish":
 			return _count(goal, String(part.get("item", "Item")))
 		"hit":
@@ -425,6 +425,8 @@ static func _win_words(part: Dictionary, goal: int) -> String:
 		said += " Against %s Departments" % _SMALL[mini(int(part["depts"]), _SMALL.size() - 1)]
 	if int(part.get("party", 1)) > 1:
 		said += " with Another Toon"
+	if part.has("beside"):
+		said += " Next to a Hydrant, Mailbox or Trash Can"
 	if part.has("breaks") and goal > 1:
 		said += " in a Row"
 	return said

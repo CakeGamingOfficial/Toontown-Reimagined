@@ -21,7 +21,7 @@ func _init(kind: String) -> void:
 
 
 func _get_tooltip(_at: Vector2) -> String:
-	return "%s\n%s left" % [_BOOSTS.title(booster), _BOOSTS.time_left(booster)]
+	return "%s\n%s of play time left" % [_BOOSTS.title(booster), _BOOSTS.time_left(booster)]
 
 
 func _draw() -> void:

@@ -932,7 +932,7 @@ static func _apply_summon(card: Dictionary) -> String:
 			return "This cog does not exist!"
 		return String(load(_HOLIDAYS).begin_invasion(cog, 1000, false))
 	var suits := tree.root.find_child("StreetSuits", true, false)
-	if suits == null:
+	if suits == null or not suits.has_method("summon_named"):
 		return "Stand on a street to use this summon."
 	var near := Vector3.ZERO
 	var body := _own_body()

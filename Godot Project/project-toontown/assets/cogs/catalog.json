@@ -1132,6 +1132,10 @@
         "frames": 74,
         "fps": 24.0
       },
+      "lured": {
+        "frames": 69,
+        "fps": 24.0
+      },
       "hypnotized": {
         "frames": 82,
         "fps": 24.0
@@ -1262,6 +1266,10 @@
         "frames": 74,
         "fps": 24.0
       },
+      "lured": {
+        "frames": 69,
+        "fps": 24.0
+      },
       "hypnotized": {
         "frames": 82,
         "fps": 24.0
@@ -1390,6 +1398,10 @@
       },
       "rake-react": {
         "frames": 74,
+        "fps": 24.0
+      },
+      "lured": {
+        "frames": 69,
         "fps": 24.0
       },
       "hypnotized": {

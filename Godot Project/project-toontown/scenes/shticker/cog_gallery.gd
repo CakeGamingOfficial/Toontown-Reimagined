@@ -127,6 +127,11 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "A helper with his yellow note takes half of his damage. At half health he starts to cut down trees.", "tip": "Hit him hard to make him drop the saw.",
 	},
 	{
+		"id": "boss_blanket", "dept": "c", "name": "The Wet Blanket", "place": "Toon Hall", "outfit": _OUTFITS.BLANKET,
+		"codes": ["cr"], "levels": Vector2i(12, 12), "move": "Damp Squib!",
+		"about": "He soaks your gag tracks, and they do half damage. At half health he pours cold baths on everyone.", "tip": "Hit him with Sound or Drop to tip the bath on him.",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

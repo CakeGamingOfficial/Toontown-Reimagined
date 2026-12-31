@@ -29,6 +29,9 @@ const _BANK_MOST := 1000000
 const REROLL := 100
 const _SAVE_EVERY := 3.0
 const _TELL_EVERY := 1.0
+## How often the time that boosters have left is taken down, and how often that is saved.
+const _SPEND_EVERY := 1.0
+const _SPENT_SAVE := 30.0
 
 static var _here: WeakRef
 
@@ -44,6 +47,8 @@ var _moved: Dictionary[String, bool] = {}
 var _unsaved := false
 var _save_in := 0.0
 var _tell_in := 0.0
+var _spent := 0.0
+var _spent_save_in := _SPENT_SAVE
 
 
 func _init(social: ToonSocial) -> void:
@@ -51,7 +56,7 @@ func _init(social: ToonSocial) -> void:
 	_here = weakref(self)
 
 
-## Whether this Toon's guild has a booster on. The district's battles ask this.
+## Whether this Toon has a booster on. The district's battles ask this.
 static func boosted(av: int, kind: String) -> bool:
 	var hall: Object = _here.get_ref() if _here != null else null
 	return hall != null and bool(hall.call("_boosted", av, kind))
@@ -60,17 +65,39 @@ static func boosted(av: int, kind: String) -> bool:
 func _boosted(av: int, kind: String) -> bool:
 	_open()
 	var id: String = _home.get(av, "")
-	return id != "" and _left(id).has(kind)
+	return id != "" and _left(id, av).has(kind)
 
 
-## The seconds each booster has left.
-func _left(id: String) -> Dictionary:
+## The seconds each booster has left for this member. Everyone has their own, and it only goes
+## down while they are here.
+func _left(id: String, av: int) -> Dictionary:
 	var left := {}
-	var ends: Dictionary = _guild(id).get("boosts", {})
-	for kind: String in ends:
-		if int(ends[kind]) > _now():
-			left[kind] = int(ends[kind]) - _now()
+	var kept: Dictionary = (_members(id)[str(av)] as Dictionary).get("boosts", {})
+	for kind: String in kept:
+		if float(kept[kind]) > 0.0:
+			left[kind] = ceili(float(kept[kind]))
 	return left
+
+
+## Takes this much time off the boosters of every Toon who is here.
+func _spend(time: float) -> void:
+	var here: Dictionary[int, bool] = {}
+	for channel: String in ToonNet.channels("toon:"):
+		here[int(ToonNet.latest(channel).get("av", 0))] = true
+	for av: int in here:
+		var id: String = _home.get(av, "")
+		if id == "":
+			continue
+		var kept: Dictionary = (_members(id)[str(av)] as Dictionary).get("boosts", {})
+		for kind: String in kept.keys():
+			kept[kind] = float(kept[kind]) - time
+			if float(kept[kind]) <= 0.0:
+				kept.erase(kind)
+				_keep()
+			elif _spent_save_in <= 0.0:
+				_keep()
+	if _spent_save_in <= 0.0:
+		_spent_save_in = _SPENT_SAVE
 
 
 func tick(delta: float) -> void:
@@ -80,6 +107,11 @@ func tick(delta: float) -> void:
 		for id: String in _moved:
 			_tell_tasks(id)
 		_moved.clear()
+	_spent += delta
+	_spent_save_in -= delta
+	if _loaded and _spent >= _SPEND_EVERY:
+		_spend(_spent)
+		_spent = 0.0
 	_save_in -= delta
 	if _unsaved and _save_in <= 0.0:
 		_save_in = _SAVE_EVERY
@@ -177,6 +209,30 @@ func _open() -> void:
 			_home[av.to_int()] = id
 		# A task that has been taken out of the game since.
 		_guild(id)["tasks"] = _tasks(id).filter(_real)
+		_share_old(id)
+
+
+## Boosters used to run out at one moment for the whole guild. Whatever is left of those now
+## goes to each member.
+func _share_old(id: String) -> void:
+	var ends: Variant = _guild(id).get("boosts")
+	if not (ends is Dictionary):
+		return
+	_guild(id).erase("boosts")
+	for kind: String in ends:
+		_add_time(id, kind, int(ends[kind]) - _now())
+	_keep()
+
+
+## More time on a booster for everyone in the guild, on top of what they have left.
+func _add_time(id: String, kind: String, time: int) -> void:
+	if time <= 0:
+		return
+	for key: String in _members(id):
+		var row: Dictionary = _members(id)[key]
+		if not (row.get("boosts") is Dictionary):
+			row["boosts"] = {}
+		row["boosts"][kind] = float((row["boosts"] as Dictionary).get(kind, 0.0)) + time
 
 
 static func _real(task: Dictionary) -> bool:
@@ -428,14 +484,8 @@ func _boost(id: String, peer: int, kind: String, length: int) -> void:
 	if coins < int(pick["coins"]):
 		_note(peer, "Your guild needs %d guild coins for that. Finish guild ToonTasks to earn more!" % int(pick["coins"]))
 		return
-	var time := int(_left(id).get(kind, 0)) + int(pick["minutes"]) * 60
-	if time > _BOOSTS.MOST:
-		_note(peer, "That booster already has plenty of time left. Try again later!")
-		return
 	_guild(id)["coins"] = coins - int(pick["coins"])
-	if not (_guild(id).get("boosts") is Dictionary):
-		_guild(id)["boosts"] = {}
-	(_guild(id)["boosts"] as Dictionary)[kind] = _now() + time
+	_add_time(id, kind, int(pick["minutes"]) * 60)
 	_keep()
 	_send_all(id)
 	for key: String in _members(id):
@@ -547,7 +597,7 @@ func _send_state(av: int) -> void:
 	if id != "":
 		guild = _guild(id).duplicate(true)
 		guild["id"] = id
-		guild["left"] = _left(id)
+		guild["left"] = _left(id, av)
 	_social._tell(peer, {"kind": "guild", "do": "state", "guild": guild, "prizes": (_root["prizes"] as Dictionary).get(str(av), []), "av": av})
 
 

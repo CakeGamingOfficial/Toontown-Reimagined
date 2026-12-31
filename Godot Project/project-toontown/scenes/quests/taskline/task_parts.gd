@@ -524,6 +524,8 @@ static func _win_ok(part: Dictionary, event: Dictionary) -> bool:
 			return false
 	if part.has("lose") and int(event.get("lost", 0)) > int(part["lose"]):
 		return false
+	if bool(part.get("beside", false)) and not bool(event.get("beside", false)):
+		return false
 	return int(event.get("cogs", 1)) >= int(part.get("cogs", 1)) and int(event.get("depts", 1)) >= int(part.get("depts", 1))
 
 

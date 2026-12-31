@@ -4,6 +4,9 @@ extends Node
 ## stands in Toon Hall all year with Doctor Dimm, Doctor Surlee, and Professor
 ## Prepostera. During holidays 60 and 116 each phase lasts a week, as it did in the
 ## original. The cardboard meter and cards only show if the model fails to load.
+##
+## For a Toon on the Silly Meter taskline it is stuck, and goes up one notch with every
+## ToonTask. From the fifth one on, water drips on it from the attic.
 
 const _LIGHT := preload("res://scenes/chars/painted_light.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -13,7 +16,7 @@ const _READER := "res://assets/interiors/toon_hall/silly_reader.glb"
 const _CLIPBOARD := "res://assets/interiors/toon_hall/clipboard.glb"
 const _FPS := 24.0
 const _DAY_SECONDS := 86400.0
-const _CLOTHES := "res://assets/toons/clothes/"
+const _TEAM := preload("res://scenes/interiors/silly_scientists.gd")
 const _SFX := "res://assets/interiors/toon_hall/audio/"
 const _PHASE_SECONDS := 604800.0
 const _FLAT := ["SillyMeterFlat", "FlatDuck", "FlatMonkey", "FlatHorse"]
@@ -80,6 +83,13 @@ var _sound: AudioStreamPlayer3D
 var _sound_name := ""
 var _bodies: Array[StaticBody3D] = []
 var _clock := 0
+## This Toon's notches, looked up twice a second. -1 while the meter is not stuck for them.
+var _notch := -1
+var _notch_left := 0.0
+## The ending of the taskline moves the meter by itself. -1 when it is not playing.
+var staged := -1
+var _puddle: Node3D
+var _drops: Array[MeshInstance3D] = []
 
 
 static func attach(hall: Node3D) -> void:
@@ -90,12 +100,18 @@ static func attach(hall: Node3D) -> void:
 
 func _ready() -> void:
 	_hall = get_parent() as Node3D
+	_notch = _TEAM.notches()
 	_load_meter()
 	_place_scientists()
 	_apply(_current_phase(), true)
 
 
 func _process(delta: float) -> void:
+	_notch_left -= delta
+	if _notch_left <= 0.0:
+		_notch_left = 0.5
+		_look_up()
+	_drip()
 	var phase := _current_phase()
 	if phase != _phase:
 		_apply(phase, true)
@@ -109,6 +125,8 @@ func _process(delta: float) -> void:
 
 
 func _current_phase() -> int:
+	if staged >= 0 and _meter != null and _rig != null:
+		return staged
 	var holiday := 0
 	if _HOLIDAYS.running(60):
 		holiday = 60
@@ -116,6 +134,10 @@ func _current_phase() -> int:
 		holiday = 116
 	if _meter == null or _rig == null:
 		return -1
+	if holiday == 0 and _notch >= 0:
+		# The last notch goes with a bang, and after that it stays at the top.
+		_clock = 0
+		return _notch if _notch < 13 else 14
 	if holiday == 0:
 		# The rest of the year it climbs one step a day, tops out, and starts again.
 		_clock = 0
@@ -148,7 +170,7 @@ func _apply(phase: int, restart: bool) -> void:
 	if _stand != null:
 		_stand.set_deferred("disabled", not live)
 	for body in _bodies:
-		body.visible = live
+		_put_in(body, live and not _TEAM.away(int(body.get_meta("npc_id"))))
 	if not live:
 		_stop_sound()
 		return
@@ -156,6 +178,72 @@ func _apply(phase: int, restart: bool) -> void:
 	_start_loop_sound(phase)
 	_pose(phase)
 	_sync_scientists(true)
+
+
+func _put_in(body: StaticBody3D, here: bool) -> void:
+	body.visible = here
+	var solid := body.get_node_or_null("Solid") as CollisionShape3D
+	if solid != null:
+		solid.set_deferred("disabled", not here)
+
+
+func _look_up() -> void:
+	_notch = _TEAM.notches()
+	if _phase >= 0:
+		for body in _bodies:
+			var here := not _TEAM.away(int(body.get_meta("npc_id")))
+			if body.visible != here:
+				_put_in(body, here)
+	var wet := _notch >= 4 and _notch < 13 and _phase >= 0
+	if wet and _puddle == null:
+		_make_puddle()
+	if _puddle != null:
+		_puddle.visible = wet
+		# It gets a little bigger every time.
+		_puddle.scale = Vector3.ONE * (0.55 + 0.055 * _notch)
+
+
+## A puddle beside the meter, and three drops that fall into it from the ceiling.
+func _make_puddle() -> void:
+	_puddle = Node3D.new()
+	_puddle.name = "Puddle"
+	_hall.add_child(_puddle)
+	_puddle.position = Vector3(5.2, 0.05, 3.4)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.36, 0.62, 0.86, 0.72)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.roughness = 0.05
+	water.metallic_specular = 0.9
+	for spot: Array in [[Vector3.ZERO, 1.7], [Vector3(1.4, 0.004, 0.5), 1.0], [Vector3(-1.1, 0.008, 0.9), 0.8], [Vector3(0.4, 0.012, -1.3), 0.7]]:
+		var pool := CylinderMesh.new()
+		pool.top_radius = float(spot[1])
+		pool.bottom_radius = float(spot[1])
+		pool.height = 0.02
+		var piece := MeshInstance3D.new()
+		piece.mesh = pool
+		piece.material_override = water
+		piece.position = spot[0]
+		_puddle.add_child(piece)
+	for index in 3:
+		var ball := SphereMesh.new()
+		ball.radius = 0.16
+		ball.height = 0.5
+		var drop := MeshInstance3D.new()
+		drop.mesh = ball
+		drop.material_override = water
+		_puddle.add_child(drop)
+		_drops.append(drop)
+
+
+func _drip() -> void:
+	if _puddle == null or not _puddle.visible:
+		return
+	for index in _drops.size():
+		var age := fposmod(Time.get_ticks_msec() * 0.001 + index * 0.83, 2.5)
+		var drop := _drops[index]
+		var high := 34.0 - 16.0 * age * age
+		drop.visible = high > 0.0
+		drop.position = Vector3([0.0, 1.1, -0.7][index], high, [0.0, 0.4, 0.5][index]) / _puddle.scale.x
 
 
 func _show_stages(phase: int) -> void:
@@ -349,40 +437,26 @@ func _moves_with_arrow(bone: int) -> bool:
 
 
 func _place_scientists() -> void:
-	_place_scientist(2018, "Doctor Dimm", 1, ["fll", "ss", "s", "m", 15, 0, 15, 15], "tt_t_chr_shirt_scientistB.png", "tt_t_chr_shorts_scientistC.png", _READER, true)
-	_place_scientist(2019, "Doctor Surlee", 2, ["pls", "ls", "l", "m", 9, 0, 9, 9], "tt_t_chr_shirt_scientistA.png", "tt_t_chr_shorts_scientistB.png", _CLIPBOARD, true)
-	_place_scientist(2020, "Professor Prepostera", 3, ["hss", "ms", "m", "m", 20, 0, 20, 20], "tt_t_chr_shirt_scientistC.png", "tt_t_chr_shorts_scientistA.png", _CLIPBOARD, false)
+	_place_scientist(2018, 1, _READER, true)
+	_place_scientist(2019, 2, _CLIPBOARD, true)
+	_place_scientist(2020, 3, _CLIPBOARD, false)
 
 
-func _place_scientist(npc_id: int, npc_name: String, origin_index: int, dna: Array, shirt: String, shorts: String, prop_path: String, hides_prop: bool) -> void:
+func _place_scientist(npc_id: int, origin_index: int, prop_path: String, hides_prop: bool) -> void:
 	var origin := _find(_hall, "npc_origin_%d" % origin_index) as Node3D
 	if origin == null:
 		return
+	var style := _TEAM.style(npc_id)
 	var body := StaticBody3D.new()
-	body.name = npc_name
+	body.name = style.first_name
 	body.set_meta("npc_id", npc_id)
 	body.set_meta("hides_prop", hides_prop)
 	body.visible = false
 	_hall.add_child(body)
 	body.global_position = origin.global_position + Vector3(0.0, 0.02, 0.0)
 	var actor := ToonActor.new()
-	actor.name = npc_name
+	actor.name = style.first_name
 	body.add_child(actor)
-	var style := ToonStyle.new()
-	style.first_name = npc_name
-	style.head = String(dna[0])
-	style.torso = String(dna[1])
-	style.legs = String(dna[2])
-	style.gender = String(dna[3])
-	style.arm_color = int(dna[4])
-	style.glove_color = int(dna[5])
-	style.leg_color = int(dna[6])
-	style.head_color = int(dna[7])
-	style.top_color = 27
-	style.bot_color = 27
-	style.top_map = _CLOTHES + shirt
-	style.sleeve_map = _CLOTHES + "tt_t_chr_shirtSleeve_scientist.png"
-	style.bottom_map = _CLOTHES + shorts
 	actor.show_style(style)
 	_face(actor, origin)
 	actor.ensure_clip("scientistJealous")
@@ -482,10 +556,17 @@ func _say(body: StaticBody3D, delta: float) -> void:
 	var lines := _professor_lines()
 	var left := float(body.get_meta("line_left", 0.0)) - delta
 	var index := int(body.get_meta("line", -1))
+	# Somebody is talking to the Professor. The show goes on afterwards.
+	var talk := body.get_node_or_null(String(body.name))
+	if talk != null and int(talk.get_meta("chat_until", 0)) > Time.get_ticks_msec() and String(talk.get_meta("chat_line", "")) != String(body.get_meta("called", "")):
+		body.set_meta("line_left", 6.0)
+		body.set_meta("line", -1)
+		return
 	if left <= 0.0:
 		index += 1
 		if index < lines.size():
 			left = 4.5
+			body.set_meta("called", lines[index])
 			var actor := body.get_node_or_null(String(body.name))
 			for speaker: Node in [body, actor]:
 				if speaker != null:
@@ -500,6 +581,8 @@ func _say(body: StaticBody3D, delta: float) -> void:
 
 
 func _professor_lines() -> PackedStringArray:
+	if _notch >= 0 and _clock == 0:
+		return _TEAM.calls(_notch)
 	if _phase <= 11:
 		return _PRE
 	if _HOLIDAYS.running(116):

@@ -29,6 +29,8 @@ const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _PROTOBOT := 4
 const _BOSS_HIGH := 15.5
 const _HALL_DOORS: Array[int] = [1, 2, 3, 4]
+## Which building each of those is, the way facility_trips.gd counts them.
+const _COUNTED: Dictionary[String, int] = {"BLUEPRINT HALL": 0, "PROTOTYPE WORKS": 1, "TEST CHAMBER": 2, "CONCEPT LAB": 3}
 
 var _age := 0.0
 var _buggy: Node3D
@@ -49,7 +51,8 @@ func _ready() -> void:
 	_block(_LAB_PLAN)
 	_tunnel()
 	for door: Dictionary in _DOORS:
-		_letter(String(door["name"]), door["at"] as Vector3 + (door["out"] as Vector3) * 2.0 + Vector3(0, 0, float(door["high"])), door["out"], door["room"])
+		var over := _letter(String(door["name"]), door["at"] as Vector3 + (door["out"] as Vector3) * 2.0 + Vector3(0, 0, float(door["high"])), door["out"], door["room"])
+		preload("res://scenes/cog_hq/facility_rank.gd").hang(self, "protobot_yard.tscn", int(_COUNTED.get(String(door["name"]), -1)), 9.5, over.global_transform, Vector3(0.0, -4.6, 1.2))
 	_letter("PITCHFORK PLACE", _MOUTH + Vector3(0, 4.0, 18.2), Vector3(0, 1, 0), Vector2(24, 2.6))
 	_letter("FUNNY FARM", _MOUTH + Vector3(0, 4.0, 15.4), Vector3(0, 1, 0), Vector2(20, 2.2))
 	_darken(Vector3(0.0, 8.5, -133.94), Vector2(20.0, 17.0), 0.0)

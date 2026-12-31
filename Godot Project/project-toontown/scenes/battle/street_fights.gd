@@ -18,6 +18,7 @@ const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
+const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -1230,6 +1231,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["ice_was"] = _SNAP.state(body)
 		body["memo_was"] = bool(body.get("memo", false))
 		body["tube_was"] = int(body.get("in_tube", 0))
+		body["damp_was"] = (body.get("damp", []) as Array).duplicate()
 		body["crop_was"] = int(body.get("crop", 0))
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
@@ -1315,6 +1317,9 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		if _MANAGE.fells(fighter):
 			_fell_tree(fight, fighter, beats)
+			continue
+		if _WET.pours(fighter):
+			_cold_shower(fight, fighter, beats)
 			continue
 		if _THINK.storms(fighter):
 			_brainstorm(fight, fighter, beats)
@@ -1611,6 +1616,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		npc_hp = _MANAGE.cut(passed, npc_hp)
 		var knew := _THINK.strike(suit, gag_track, int(toon.get("id", 0)))
 		npc_hp = _THINK.cut(knew, npc_hp)
+		var soggy := _WET.strike(fight, suit, gag_track)
+		npc_hp = _WET.cut(soggy, npc_hp)
 		var popped := _THINK.in_tube(suit)
 		if popped:
 			npc_hp = maxi(npc_hp, int(suit.get("hp", 0)))
@@ -1627,6 +1634,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		_SNAP.mark(beat, suit, struck)
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
+		_WET.mark(beat, soggy)
 		if popped:
 			beat["popped"] = true
 		npc_hp = full_hp
@@ -1738,6 +1746,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var knew := _THINK.strike(suit, track, toon_id)
 		dealt = _THINK.cut(knew, dealt)
 		counted = _THINK.cut(knew, counted)
+		var soggy := _WET.strike(fight, suit, track)
+		dealt = _WET.cut(soggy, dealt)
+		counted = _WET.cut(soggy, counted)
 		# The Cog in a tube goes with the glass.
 		var popped := _THINK.in_tube(suit)
 		if popped:
@@ -1760,6 +1771,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		_SNAP.mark(beat, suit, struck)
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
+		_WET.mark(beat, soggy)
 		if popped:
 			beat["popped"] = true
 		_note_paid(beat, suit, toon)
@@ -1859,6 +1871,8 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	damage = _MANAGE.cut(passed, damage)
 	var knew := _THINK.strike(suit, 1, int(laid.get("owner", 0)))
 	damage = _THINK.cut(knew, damage)
+	var soggy := _WET.strike(fight, suit, 1)
+	damage = _WET.cut(soggy, damage)
 	var before_hp := int(suit.get("hp", 0))
 	_hurt_cog(suit, damage, 1)
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
@@ -1874,6 +1888,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	_SNAP.mark(beat, suit, struck)
 	_MANAGE.mark(fight, beat, suit, passed)
 	_THINK.mark(beat, knew)
+	_WET.mark(beat, soggy)
 	if revived:
 		beat["cog_hp"] = 0
 		beat["revived"] = true
@@ -2464,6 +2479,25 @@ func _brainstorm(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The Wet Blanket's bath comes down on every Toon, or over him when a Sound or Drop gag has hit him.
+func _cold_shower(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	if _WET.bonked(suit):
+		beats.append(_WET.tip(fight, suit))
+		return
+	var damage := _WET.bath_damage(fight)
+	if bool(suit.get("shrunk", false)):
+		damage = ceili(float(damage) * 0.5)
+	var beat := _WET.pour(suit)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The cold bath hit every Toon for %d damage!" % damage if lands else "The bath came down next to the Toons."
+	beat["banner"] = "Everybody is soaked!" if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -2694,6 +2728,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_SNAP.send_home(fight)
 	_MANAGE.send_home(fight)
 	_THINK.send_home(fight)
+	_WET.send_home(fight)
 	fight.erase("growing")
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
@@ -2710,7 +2745,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary):
+			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary) and not _WET.waits(item as Dictionary):
 				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
@@ -2728,6 +2763,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 				comes = _MANAGE.comes(fight)
 			if _THINK.waits(cog):
 				comes = _THINK.comes(fight, cog)
+			if _WET.waits(cog):
+				comes = _WET.comes(fight)
 		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:

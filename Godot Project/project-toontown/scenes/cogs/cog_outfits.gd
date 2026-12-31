@@ -17,8 +17,15 @@ const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
+## The Silly Meter's. He is on no street, so he has no department's story to him.
+const BLANKET := "wet_blanket"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
+	BLANKET: {
+		"torso": "res://assets/cogs/cloth/wet_blanket_blazer.png",
+		"arms": "res://assets/cogs/cloth/wet_blanket_sleeve.png",
+		"legs": "res://assets/cogs/cloth/wet_blanket_leg.png",
+	},
 	SUPERVISOR: {
 		"torso": "res://assets/cogs/cloth/supervisor_blazer.png",
 		"arms": "res://assets/cogs/cloth/supervisor_sleeve.png",
@@ -149,7 +156,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -210,6 +217,8 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 		_swap_head(actor, "res://assets/cogs/heads/abominable_lawbot.glb", 1.3)
 	if outfit == MANAGER:
 		_swap_head(actor, "res://assets/cogs/heads/branch_manager.glb", 1.3)
+	if outfit == BLANKET:
+		_swap_head(actor, "res://assets/cogs/heads/wet_blanket.glb", 1.3)
 	if outfit == CRITIC:
 		_swap_head(actor, "res://assets/cogs/heads/critic.glb", 1.45)
 		_add_pen(actor)

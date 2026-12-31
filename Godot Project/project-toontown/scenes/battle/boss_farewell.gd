@@ -13,6 +13,7 @@ extends Node3D
 ## one time too many. It breaks, lands on his head, and he freezes solid in his own cold. The
 ## Branch Manager does something himself for once, and saws off the limb he is standing on. The
 ## Mastermind thinks so hard that all of his corn pops, and it takes him out through the roof.
+## The Wet Blanket gets the joke, days late. He tries to hold the laugh in, and it is too big.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -28,7 +29,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -71,6 +72,15 @@ const _LINES: Dictionary = {
 		[2.3, 1.9, "See? Nothing to it!"],
 		[5.0, 0.9, "...Oh."],
 		[6.0, 1.3, "I think I've... been let go."],
+	],
+	_OUTFITS.BLANKET: [
+		[0.1, 1.9, "I have read your joke again."],
+		[2.2, 1.7, "The chicken... crossed the road..."],
+		[4.0, 1.4, "...to get to the other--"],
+		[5.5, 0.9, "Pfft."],
+		[6.5, 1.0, "No. NO. I am NOT going to--"],
+		[7.6, 0.8, "Pffffft!"],
+		[8.5, 1.7, "HA! HAHA! HAHAHAHAAA!"],
 	],
 	_OUTFITS.MASTERMIND: [
 		[0.1, 1.8, "I know EXACTLY how this ends."],
@@ -166,6 +176,13 @@ var _drift := Vector3.ZERO
 var _cobs: Array[Node3D] = []
 var _corn: MultiMeshInstance3D
 var _twinkle: MeshInstance3D
+# The Wet Blanket's times: when the first laugh gets out, when the second one does, and when he gives up.
+const _DAMP := "res://assets/buildings/boss/damp_%s.glb"
+const _SNORTS := 5.5
+const _HOLDS := 6.4
+const _SLIPS := 7.6
+const _GIVES_UP := 8.5
+var _swell := Vector3.ONE
 
 
 static func has(outfit: String) -> bool:
@@ -215,6 +232,8 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		for _index: int in 7:
 			_cobs.append(_prop(_CORN % "cob"))
 		_make_corn()
+	elif outfit == _OUTFITS.BLANKET:
+		get_tree().call_group("damp_show", "calm")
 	elif outfit == _OUTFITS.CRITIC:
 		_life = 7.0
 		for _index: int in 16:
@@ -252,6 +271,9 @@ func play(elapsed: float, delta: float) -> Vector2:
 			elif _who == _OUTFITS.MASTERMIND:
 				_sound(_HIT + "AA_drop_bigweight.ogg")
 				_sound(_CORN.replace("%s.glb", "popping.ogg"), 2.0)
+			elif _who == _OUTFITS.BLANKET:
+				_sound("res://assets/effects/fireworks/firework_explosion_02.ogg", 2.0)
+				get_tree().call_group("damp_show", "splash", _spot + Vector3.UP * _tall * 0.5, 180, 15.0)
 			elif _who != _OUTFITS.CRITIC:
 				_scatter()
 		if _who == _OUTFITS.CRITIC and elapsed >= _LIGHTS_OUT and _first("dark"):
@@ -275,6 +297,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _saw_off(elapsed)
 	if _who == _OUTFITS.MASTERMIND:
 		return _pop_corn(elapsed)
+	if _who == _OUTFITS.BLANKET:
+		return _hold_it_in(elapsed)
 	return _tick(elapsed, delta)
 
 
@@ -296,6 +320,8 @@ func place() -> void:
 	if _time >= boom:
 		_cog.remove_meta("tag_lift")
 		body.position = home
+		if body.has_meta("size"):
+			body.scale = body.get_meta("size")
 		body.rotation.z = 0.0
 		body.rotation.x = 0.0
 		if _first("shown"):
@@ -311,6 +337,10 @@ func place() -> void:
 	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1) + _cog.global_basis.inverse() * _drift
 	body.rotation.z = _lean
 	body.rotation.x = _dip
+	if _who == _OUTFITS.BLANKET:
+		if not body.has_meta("size"):
+			body.set_meta("size", body.scale)
+		body.scale = (body.get_meta("size") as Vector3) * _swell
 
 
 func is_for(cog: Node) -> bool:
@@ -835,6 +865,51 @@ func _corn_shot() -> Array:
 	return _from(21.0 + maxf(_time - 10.8, 0.0) * 0.6, -3.4, 5.4, Vector3.UP * 5.6, 70.0, shake)
 
 
+# The Wet Blanket
+
+## He is as still as a wet sock. Then something in him starts to shake, and every laugh he holds
+## in makes him rounder, until there is no more room.
+func _hold_it_in(elapsed: float) -> Vector2:
+	_high = 0.0
+	_dip = 0.0
+	var shake := smoothstep(4.4, 5.4, elapsed) * 0.4 + smoothstep(_HOLDS, _SLIPS, elapsed) * 0.6 + smoothstep(_GIVES_UP, 10.2, elapsed) * 1.6
+	_lean = sin(elapsed * 41.0) * 0.035 * shake
+	var full := smoothstep(_HOLDS, _GIVES_UP, elapsed) * 0.34 + smoothstep(_GIVES_UP, 10.2, elapsed) * 0.42
+	for snort: float in [_SNORTS, _SLIPS]:
+		var since := elapsed - snort
+		if since >= 0.0 and _first("snort%.1f" % snort):
+			_sound(_HIT + "AA_sound_bikehorn.ogg", -5.0, 1.5)
+			get_tree().call_group("damp_show", "splash", _spot + Vector3.UP * _tall * 0.86 + _toward * 1.4, 40, 7.0)
+		if since >= 0.0 and since < 0.5:
+			_high += sin(since / 0.5 * PI) * 0.8
+			full -= sin(since / 0.5 * PI) * 0.12
+	if elapsed >= _GIVES_UP:
+		_high += absf(sin((elapsed - _GIVES_UP) * 9.0)) * 0.9
+		_dip = sin(elapsed * 13.0) * 0.1
+		if _first("laugh"):
+			_sound(_SFX + "ice_score_rise.ogg")
+		# The water shakes out of him, first on one side and then on the other.
+		for index: int in 4:
+			if elapsed >= _GIVES_UP + index * 0.38 and _first("shake%d" % index):
+				get_tree().call_group("damp_show", "splash", _spot + Vector3.UP * _tall * 0.6 + _side * (1.8 if index % 2 == 0 else -1.8), 50, 9.0)
+	_swell = Vector3(1.0 + full, 1.0 + full * 0.16, 1.0 + full)
+	return Vector2(0.3 + sin(elapsed * (4.0 + shake * 9.0)) * 0.12, 0.0)
+
+
+func _laugh_shot() -> Array:
+	var shake := _jolt(10.2, 0.6) + 0.03 * smoothstep(_GIVES_UP, 10.2, _time) * (1.0 if _time < 10.2 else 0.0)
+	if _time < 2.1:
+		return _from(12.5 - _time * 0.6, -3.0, 4.2, Vector3.UP * _tall * 0.64, 58.0, shake)
+	if _time < _SNORTS - 0.1:
+		# Slowly closer. Nothing moves but his mouth.
+		return _from(11.0 - (_time - 2.1) * 0.9, 2.2, _tall * 0.36, Vector3.UP * _tall * 0.74, 48.0, shake)
+	if _time < _HOLDS:
+		return _from(8.4, 1.6, _tall * 0.42, Vector3.UP * _tall * 0.74, 48.0, shake + _jolt(_SNORTS, 0.15))
+	if _time < _GIVES_UP:
+		return _from(10.5, 2.6, 3.0, Vector3.UP * _tall * 0.62, 60.0, shake + _jolt(_SLIPS, 0.2))
+	return _from(13.5 + (_time - _GIVES_UP) * 0.7, -2.8, 3.6, Vector3.UP * _tall * 0.56, 68.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
@@ -849,6 +924,8 @@ func shot() -> Array:
 		return _saw_shot()
 	if _who == _OUTFITS.MASTERMIND:
 		return _corn_shot()
+	if _who == _OUTFITS.BLANKET:
+		return _laugh_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

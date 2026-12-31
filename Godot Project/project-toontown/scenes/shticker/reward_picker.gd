@@ -171,7 +171,8 @@ func _problem() -> String:
 		return ""
 	if _kind(_rows[_pick]) == 2:
 		return "Wait until the Cog invasion is over." if _HOLIDAYS.invading() else ""
-	if get_tree().root.find_child("StreetSuits", true, false) == null:
+	var street := get_tree().root.find_child("StreetSuits", true, false)
+	if street == null or not street.has_method("summon_named"):
 		return "Go to a street to use this summons."
 	return ""
 

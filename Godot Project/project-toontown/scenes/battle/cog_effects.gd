@@ -12,6 +12,7 @@ const _NIGHT := preload("res://scenes/battle/night_audit.gd")
 const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
+const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -86,6 +87,14 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 	if bool(suit.get("cutting", false)):
 		var until := maxi(int(suit.get("count", 1)), 1)
 		found.append(_effect("timber", "Budget Cuts", "Every third round a tree falls on every Toon. Hit him hard enough in that round and he drops the saw and misses his turn. He can't cut while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _MANAGE.SAW, until, null))
+	if _WET.is_blanket(suit):
+		var damp: Array = suit.get("damp", [])
+		if not damp.is_empty():
+			found.append(_effect("soak", "Damp Squib", "He soaked %s. It does half damage to every Cog until he soaks something else." % _WET.names_of(damp), _WET.WATER, 0, BattleMenu.icon_for(int(damp[0]), 0)))
+		found.append(_effect("rain_check", "Rain Check", "He gets some health back at the end of a round when nobody hits a Cog with Throw or Squirt. He can't while he is lured.", _WET.STORM, 0, null))
+		if bool(suit.get("leaking", false)):
+			var until := maxi(int(suit.get("count", 1)), 1)
+			found.append(_effect("cold_shower", "Cold Shower", "Every third round a cold bath comes down on every Toon. Hit him with Sound or Drop in that round and it tips over him. It waits while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _WET.WATER, until, null))
 	if _THINK.is_mastermind(suit):
 		var knew := _THINK.called(suit, ToonNet.peer_id())
 		if knew >= 0:

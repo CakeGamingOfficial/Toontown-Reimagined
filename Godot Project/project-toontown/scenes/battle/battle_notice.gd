@@ -40,6 +40,11 @@ const _TITLES := {
 	"harvest": ["Harvest Time!", Color(0.05, 0.6, 0.56)],
 	"brainstorm": ["Brainstorm!", Color(0.42, 0.34, 0.86)],
 	"short_out": ["Short Circuit!", Color(0.3, 0.68, 0.34)],
+	"soak": ["Damp Squib!", Color(0.2, 0.52, 0.86)],
+	"rain_check": ["Rain Check!", Color(0.27, 0.36, 0.58)],
+	"leak": ["It's Leaking!", Color(0.2, 0.52, 0.86)],
+	"cold_shower": ["Cold Shower!", Color(0.14, 0.44, 0.8)],
+	"washed_up": ["All Washed Up!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
 

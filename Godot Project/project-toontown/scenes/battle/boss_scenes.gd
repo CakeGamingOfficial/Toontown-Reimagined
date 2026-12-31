@@ -17,6 +17,7 @@ extends RefCounted
 ##   rates_1 to rates_5, writes, winds, rules, overruled, ready   the same for the Critic. See tough_crowd.gd
 ##   bills, collects, lights_out, lights_on, last_call, in_dark   the same for the Night Auditor. See night_audit.gd
 ##   ices, ices_himself, snaps, breathes, ready, blows   the same for the Abominable Lawbot. See cold_snap.gd
+##   soaks, rains, leaks, fills, ready, pours, tipped, waits   the same for the Wet Blanket. See wet_blanket.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -193,6 +194,36 @@ const SCENES: Dictionary = {
 		"alone": ["You want ME to do it?", "Myself? With these?", "Is nobody on the clock?"],
 		"timbers": ["TIMBER!", "You've been cut!"],
 		"drops": ["That was... a trial cut."],
+	},
+	_OUTFITS.BLANKET: {
+		"call": ["Sir? They're... smiling.", "Sir! Somebody giggled down here!", "Sir! There's a joke in the attic!"],
+		"entrance": 14.6,
+		"lines": [
+			[2.4, 5.0, "I heard laughing. I have come to put a stop to it.", "speak"],
+			[5.3, 8.1, "I have read the joke. I have filed the joke.", "finger-wag"],
+			[8.4, 10.4, "I am not amused.", "glower"],
+			[10.9, 14.2, "Your meter is STUCK because I am SITTING on it.", "finger-wag"],
+		],
+		"shots": [
+			[0.0, Vector3(6.0, 1.6, -13.0), Vector3(0.0, 7.0, -37.5), 58.0],
+			[2.4, Vector3(-1.8, 6.4, -20.5), "boss", 46.0],
+			[5.3, Vector3(3.4, 4.4, -22.0), "boss", 48.0],
+			[8.4, Vector3(0.2, 7.4, -24.6), "boss", 40.0, "", Vector3(0.0, 0.0, -0.35)],
+			[10.9, Vector3(-12.0, 7.4, -4.0), Vector3(-25.0, 7.0, -17.0), 54.0, "", Vector3(-0.5, 0.1, -0.7)],
+			[12.9, Vector3(-1.4, 4.4, -20.0), "boss", 50.0],
+		],
+		"attacks": [
+			"That was not funny.", "Kindly stop enjoying yourself.", "Let me dampen your spirits.", "I don't get it. I don't want to.",
+			"Your fun has been towed.", "This party is over. So is the next one.", "Ha. There. Are you happy?", "You're all wet!",
+		],
+		"soaks": ["That gag is all wet.", "Let me pour cold water on that.", "It was a dry joke. I fixed it."],
+		"rains": ["Ahh. Nice and gray.", "I'll take a rain check on the pie.", "Nobody threw anything. Lovely."],
+		"leaks": ["Fine. Now EVERYBODY gets wet!"],
+		"fills": ["You all need to cool down.", "I'm running you a bath. A COLD one."],
+		"ready": ["Hold still. This is for your own good.", "Please line up under the bath."],
+		"pours": ["RINSE AND REPEAT!", "BATH TIME IS OVER!"],
+		"tipped": ["That was MY good blanket.", "Now I'm wet. WETTER.", "I meant to do that. I did not."],
+		"waits": ["Is it over yet?", "Sigh.", "I could be at home. Being gray.", "Please stop bouncing."],
 	},
 	_OUTFITS.MASTERMIND: {
 		"call": ["Boss! They did something silly!", "Boss! This wasn't in the plan!", "Boss? You said that we would win!"],

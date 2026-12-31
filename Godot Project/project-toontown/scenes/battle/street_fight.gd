@@ -36,6 +36,7 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
+const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
@@ -604,6 +605,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	if not _THINK.mastermind(fight).is_empty():
 		_menu.heard_by = "The Mastermind called this track."
 		_menu.heard = _THINK.called(_THINK.mastermind(fight), ToonNet.peer_id())
+	_menu.soaked = _WET.damp(fight)
 	_menu.chooser = _hud
 	_menu.coming.clear()
 	for track: int in ToonLoadout.TRACK_COUNT:
@@ -1245,7 +1247,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var banner := String(lead.get("banner", ""))
 		if banner != "":
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS) and String(lead.get("attack", "")) != "":
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS) and String(lead.get("attack", "")) != "":
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1297,7 +1299,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS or kind in _WET.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1412,13 +1414,22 @@ func _apply_beat(beat: Dictionary) -> void:
 		var helper := _cog_node(int(share["cog"])) as Node3D
 		if helper != null and int(share["damage"]) > 0:
 			_float_hp(helper, "-%d\nPassed On" % int(share["damage"]), _MANAGE.NOTE)
+	if String(beat.get("kind", "")) in _WET.KINDS:
+		get_tree().call_group("damp_show", "tell", beat)
+	if beat.has("sip") or beat.has("splash"):
+		var bather := _cog_node(int(beat.get("cog", 0))) as Node3D
+		_shown["c:%d" % int(beat.get("cog", 0))] = int(beat.get("sip_hp", beat.get("splash_hp", 1)))
+		if bather != null and beat.has("sip"):
+			_float_hp(bather, "+%d\nRain Check" % int(beat["sip"]), Color(0.0, 0.9, 0.0, 1.0))
+		elif bather != null:
+			_float_hp(bather, "-%d\nAll Washed Up!" % int(beat["splash"]), _WET.WATER.lightened(0.3))
 	if String(beat.get("kind", "")) == "memo":
 		_shown["y:%d" % int(beat.get("on", 0))] = 1
 	if String(beat.get("kind", "")) == "ice_over":
 		_shown["i:%d" % int(beat.get("on", 0))] = 1
 	if String(beat.get("kind", "")) in ["lights_out", "lights_on"]:
 		_shown["n:%d" % int(beat.get("cog", 0))] = int(String(beat["kind"]) == "lights_out")
-	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "called", "harvest", "ripe", "plug_in", "mind_read", "short_out", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
+	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "called", "harvest", "ripe", "plug_in", "mind_read", "short_out", "soak", "rain_check", "leak", "run_bath", "washed_up", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -1568,6 +1579,9 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and bool(beat.get("surprised", false)):
 		text += "\nSurprise!"
 		color = _THINK.EASY.lightened(0.2)
+	if hit and bool(beat.get("soggy", false)):
+		text += "\nSoggy!"
+		color = _WET.WATER.lightened(0.15)
 	if hit and bool(beat.get("popped", false)):
 		text += "\nPopped!"
 		color = _THINK.GLASS.lightened(0.2)
@@ -2269,7 +2283,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				if cog.has_method("march"):
 					cog.call("march", false)
 		else:
-			# A lured cog stands on reachPos, 2.6 toward the toons, in neutral.
+			# A lured cog stands on reachPos, 2.6 toward the toons.
 			var planted := stand
 			if cog.has_meta("lure_spot") and (bool(suit.get("lured", false)) or state == "movie"):
 				planted = cog.get_meta("lure_spot")
@@ -2303,8 +2317,12 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				get_tree().call_group("tank_show", "set_actors", _actor_for)
 				get_tree().call_group("tank_show", "set_boss", cog)
 				_say_for_round(fight, cog as Node3D, _THINK.line(fight, suit))
+			if _WET.is_blanket(suit) and cog is Node3D:
+				_say_for_round(fight, cog as Node3D, _WET.line(fight, suit))
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
 			if state != "movie" and not _movie_playing():
+				if cog.has_method("hold_lured"):
+					cog.call("hold_lured", bool(suit.get("lured", false)))
 				if cog.has_method("march"):
 					cog.call("march", shuffling)
 				# Clearing the last reaction also stops the walk, and the Cog would slide over.
@@ -2626,6 +2644,8 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["TIMBER!", _MANAGE.SAW.lightened(0.2)])
 			if int(_shown.get("g:%d" % cog_id, 0)) > 0:
 				words.append(["RIPE IN %d" % int(_shown["g:%d" % cog_id]), _THINK.GLASS])
+			if _WET.pours(suit) and not _movie_playing():
+				words.append(["COLD SHOWER!", _WET.WATER.lightened(0.25)])
 			if _THINK.storms(suit) and not _movie_playing():
 				words.append(["BRAINSTORM!", _THINK.STORM.lightened(0.3)])
 			if _has_mulligan(cog_id):

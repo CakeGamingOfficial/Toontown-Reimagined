@@ -11,6 +11,7 @@ extends SceneTree
 ## brrrgh N  the same, for Toons who were already past Dreamland
 ## acorn N   the same, for Toons who were already past The Brrrgh, all the way through Funny Farm
 ## hq N      N Toons do all five Cog HQs, and only what should count does
+## silly N   N Toons do the whole Silly Meter side taskline with Flippy
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
@@ -75,9 +76,12 @@ func _initialize() -> void:
 		"hq":
 			for index in many:
 				_play_hq(index)
+		"silly":
+			for index in many:
+				_play_silly(index)
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn", "hq"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn", "hq", "silly"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -430,6 +434,11 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 			tasks.note_events([{"kind": "escort", "place": place - posmod(place, 1000)}])
 		"follow", "listen":
 			var cog := _walk(part, place)
+			if cog.is_empty() and part.has("comes") and part.has("level"):
+				# It is sent just for this, so it can be higher than the street's own Cogs.
+				var sent := RandomNumberGenerator.new()
+				cog = (_odds.cog_at("c", _odds.type_for(int(part["level"]), sent)) as Dictionary).duplicate()
+				cog["level"] = int(part["level"])
 			if cog.is_empty():
 				_fail("no such Cog to follow on %d: %s" % [place, part])
 				return
@@ -452,7 +461,7 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		"phone":
 			tasks.note_phone()
 		"win":
-			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))] if not part.has("variety") else range(4, 4 + int(part["variety"]))), "lost": 0, "cogs": 2, "depts": 2, "from": ["s", "p"], "party": 1}])
+			tasks.note_events([{"kind": "win", "place": place, "round": 1, "used": part.get("uses", [int(part.get("only", 4))] if not part.has("variety") else range(4, 4 + int(part["variety"]))), "lost": 0, "cogs": 2, "depts": 2, "from": ["s", "p"], "party": 1, "beside": part.has("beside")}])
 		"use":
 			# Practice with an old gag is worth nothing.
 			var newest := maxi(tasks._newest_track(), 0)
@@ -621,7 +630,7 @@ func _play_hq(index: int) -> void:
 	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
 	beans.call("write_slot", 0, 0, 0, 0, 1000, 0)
 	for file: Dictionary in _line.files():
-		if not file.has("opens"):
+		if not file.has("opens") or bool(file.get("side", false)):
 			continue
 		var home: Dictionary = file["lanes"][0]
 		var lane_id := String(home["id"])
@@ -672,6 +681,9 @@ func _play_hq(index: int) -> void:
 	if (closet.call("prize_clothes", 5101) as Array).size() != 2:
 		_fail("the Factory Outfit has %d pieces" % (closet.call("prize_clothes", 5101) as Array).size())
 	for reward_id: int in ToonTasks.OUTFITS:
+		# The lab coats come from Flippy, not from the leaders.
+		if reward_id == 5106:
+			continue
 		for item: Dictionary in closet.call("prize_clothes", reward_id):
 			if not (closet.call("wearable_ids", "clothes") as Array).has(int(item["id"])):
 				_fail("%s is not in the wardrobe" % item["name"])
@@ -680,6 +692,61 @@ func _play_hq(index: int) -> void:
 		tasks.turn_title(1)
 	if tasks.title_text() != worn:
 		_fail("going through the titles does not come back round")
+
+
+## Flippy gives all of it and takes all of it back, and each chapter waits for its playground.
+func _play_silly(index: int) -> void:
+	_went += 1
+	var tasks := _new_toon()
+	_undress()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks.visited = [2000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 400, 401] as Array[int]
+	tasks.quest_carry = 9
+	tasks.save()
+	tasks.line_try(true)
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 1000, 0)
+	var home: Dictionary = _line.lane("silly.meter")
+	for step: int in (home["steps"] as Array).size():
+		var needs := maxi(int((home["steps"][step] as Dictionary).get("tier", 0)), int(home["file"]["opens"]["tier"]))
+		if tasks.reward_tier < needs:
+			tasks.reward_tier = needs - 1
+			tasks.save()
+			tasks = ToonTasks.for_slot(0)
+			if not _hq_cards(tasks, 2001, "silly.meter").is_empty():
+				_fail("silly step %d is open before tier %d" % [step + 1, needs])
+			if step > 0 and tasks.chapter_note(2001).is_empty():
+				_fail("Flippy does not say why silly step %d is not open" % (step + 1))
+			tasks.reward_tier = needs
+			tasks.save()
+			tasks = ToonTasks.for_slot(0)
+		for other: int in [0, 90000]:
+			if not _hq_cards(tasks, other, "silly.meter").is_empty():
+				_fail("somebody else hands out silly step %d" % (step + 1))
+		var cards := _hq_cards(tasks, 2001, "silly.meter")
+		if cards.size() != 1 or tasks.lane_step("silly.meter") != step:
+			_fail("silly step %d has %d tasks, and the meter is at %d" % [step + 1, cards.size(), tasks.lane_step("silly.meter")])
+			return
+		var card: Dictionary = cards[0]
+		var pay := int(card.get("pay", 0))
+		if index == 0:
+			print("silly %d: %s | %s | %s" % [step + 1, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
+		tasks.assign(int(card["id"]), 2001, pay)
+		tasks = _again(tasks)
+		if tasks.has_boss("wet_blanket") != (step == 12):
+			_fail("the ladder is there at silly step %d" % (step + 1))
+		_finish(tasks, int(card["id"]))
+		tasks = _again(tasks)
+	if not tasks.lane_done("silly.meter") or not _hq_cards(tasks, 2001, "silly.meter").is_empty():
+		_fail("the Silly Meter is never finished")
+	var closet: GDScript = load("res://scenes/catalog/catalog_closet.gd")
+	for item: Dictionary in closet.call("prize_clothes", 5106):
+		if not (closet.call("wearable_ids", "clothes") as Array).has(int(item["id"])):
+			_fail("%s is not in the wardrobe" % item["name"])
+	tasks.note_silly()
+	if not _again(tasks).silly_day():
+		_fail("there is no silly day after it")
 
 
 func _hq_cards(tasks: ToonTasks, npc_id: int, lane_id: String) -> Array[Dictionary]:
@@ -1225,7 +1292,7 @@ func _battle() -> void:
 	_same("missed and hurt", _kinds(watch.end_round()), "use,hurt,hit,damage,miss")
 	_same("hit now", watch.how({})["clean"], false)
 	var won: Array = watch.win(2100)
-	_same("won", won[0], {"kind": "win", "place": 2100, "round": 2, "used": [4, 5], "lost": 5, "cogs": 2, "depts": 2, "from": ["s", "m"], "party": 2})
+	_same("won", won[0], {"kind": "win", "place": 2100, "round": 2, "used": [4, 5], "lost": 5, "cogs": 2, "depts": 2, "from": ["s", "m"], "party": 2, "beside": false})
 	watch.begin_round({"id": 51, "round": 1, "beats": [], "cogs": cogs, "toons": [7]}, 7)
 	_same("sad", _kinds(watch.went_sad()), "sad")
 	_same("sad is no win", _kinds(watch.win(2100)), "")

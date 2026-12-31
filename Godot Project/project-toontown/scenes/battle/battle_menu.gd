@@ -109,6 +109,8 @@ var _denied_marks: Array[TextureRect] = []
 var heard := -1
 ## Who it is that knows about that track, for the words beside it.
 var heard_by := "The Metronome remembers this track."
+## The tracks that the Wet Blanket has soaked. They do half damage to every Cog.
+var soaked: Array = []
 const _HEARD_TINT := Color(0.78, 0.62, 0.95, 1.0)
 const _DENIED := preload("res://assets/cogs/props/denied_stamp.png")
 const _DENIED_TINT := Color(0.5, 0.42, 0.42, 1.0)
@@ -909,7 +911,7 @@ func _paint_slot(track: int, level: int) -> void:
 		slot.modulate = _PROP_BONUS
 	else:
 		slot.modulate = _PRESSABLE
-	if track == heard and not blocked:
+	if (track == heard or soaked.has(track)) and not blocked:
 		slot.modulate = _HEARD_TINT
 	if track == denied:
 		slot.modulate = _DENIED_TINT
@@ -972,6 +974,8 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
 		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
+	if soaked.has(track) and track != denied:
+		_detail_data.text += "\nThe Wet Blanket soaked this track.\nHalf damage!"
 	if track == heard and track != denied:
 		_detail_data.text += "\n%s\nHalf damage to him!" % heard_by
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)

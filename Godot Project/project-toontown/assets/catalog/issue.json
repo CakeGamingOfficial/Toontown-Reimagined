@@ -25969,7 +25969,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistC.png",
    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",
@@ -25983,7 +25984,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistA.png",
    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",
@@ -25997,7 +25999,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shirt_scientistB.png",
    "sleeve": "res://assets/toons/clothes/catalog/tt_t_chr_shirtSleeve_scientist.png",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",
@@ -26487,7 +26490,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistA.png",
    "sleeve": "",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",
@@ -26501,7 +26505,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistB.png",
    "sleeve": "",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",
@@ -26515,7 +26520,8 @@
    "map": "res://assets/toons/clothes/catalog/tt_t_chr_shorts_scientistC.png",
    "sleeve": "",
    "skirt": false,
-   "color_index": 0
+   "color_index": 0,
+   "prize": 5106
   },
   {
    "kind": "clothing",

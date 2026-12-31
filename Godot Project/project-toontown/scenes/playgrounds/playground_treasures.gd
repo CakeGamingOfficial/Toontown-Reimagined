@@ -13,7 +13,7 @@ const GRAB_REACH := 2.15
 const FLY_TIME := 1.0
 const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000}
 ## A word in the name of what a hunt is for, and what lies there instead of the treats.
-const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick"}
+const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick", "Rubber Chicken": "rubber", "Lost Giggle": "giggle"}
 
 var kind := ""
 
@@ -324,7 +324,7 @@ func _dress_hunt() -> void:
 	if tasks != null:
 		for job in tasks.open_parts(["treat"]):
 			for word: String in _HUNTS:
-				if String(job["part"].get("item", "")).contains(word):
+				if (" %s " % String(job["part"].get("item", ""))).contains(" %s " % word):
 					hunt = String(_HUNTS[word])
 	if hunt == _hunt:
 		return
@@ -349,6 +349,10 @@ func _hunted(hunt: String) -> Node3D:
 			return _carrot()
 		"chick":
 			return _chick()
+		"rubber":
+			return _rubber()
+		"giggle":
+			return _giggle()
 	return _bottle()
 
 
@@ -403,6 +407,56 @@ func _chick() -> Node3D:
 		_ball(whole, 0.085, Vector3(0.18 * side, 1.66, 0.65), Vector3.ONE, Color(0.06, 0.05, 0.08))
 		_stick(whole, Vector3(0.22 * side, 0.3, 0.05), Vector3(0.22 * side, 0.04, 0.05), 0.05, beak)
 		_stick(whole, Vector3(0.22 * side, 0.04, 0.0), Vector3(0.22 * side, 0.04, 0.4), 0.07, beak)
+	return whole
+
+
+## A rubber chicken that landed on its head.
+func _rubber() -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "rubber"
+	whole.position.y = 0.1
+	whole.rotation_degrees = Vector3(0.0, randf_range(0.0, 360.0), 14.0)
+	var skin := Color(1.0, 0.82, 0.3)
+	var comb := Color(0.9, 0.16, 0.14)
+	var feet := Color(1.0, 0.55, 0.12)
+	_ball(whole, 0.34, Vector3(0.0, 0.34, 0.0), Vector3(0.9, 1.1, 1.0), skin)
+	_stick(whole, Vector3(0.0, 0.5, 0.0), Vector3(0.05, 1.4, 0.0), 0.17, skin)
+	_ball(whole, 0.5, Vector3(0.08, 1.75, 0.0), Vector3(0.9, 1.35, 0.95), skin)
+	for index in 3:
+		_ball(whole, 0.13, Vector3(-0.3 + index * 0.02, 0.18 + index * 0.17, 0.0), Vector3.ONE, comb)
+	var bill := _piece(whole, 0.0, 0.11, 0.38, 0.32, feet)
+	bill.position.x = 0.46
+	bill.rotation_degrees.z = -90.0
+	_ball(whole, 0.09, Vector3(0.4, 0.17, 0.0), Vector3(0.8, 1.4, 0.8), comb)
+	for side: float in [-1.0, 1.0]:
+		_ball(whole, 0.08, Vector3(0.24, 0.45, 0.2 * side), Vector3.ONE, Color(0.06, 0.05, 0.08))
+		_ball(whole, 0.26, Vector3(0.05, 1.75, 0.44 * side), Vector3(0.7, 1.5, 0.4), Color(0.96, 0.72, 0.2))
+		_stick(whole, Vector3(0.1, 2.3, 0.18 * side), Vector3(0.28, 3.0, 0.3 * side), 0.06, feet)
+		for toe in 3:
+			_stick(whole, Vector3(0.28, 3.0, 0.3 * side), Vector3(0.5 - toe * 0.2, 3.22, 0.3 * side + (0.1 if toe == 1 else 0.0)), 0.05, feet)
+	return whole
+
+
+## A giggle that got away, in a bubble.
+func _giggle() -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "giggle"
+	_ball(whole, 0.85, Vector3(0.0, 1.5, 0.0), Vector3.ONE, Color(1.0, 0.8, 0.95, 0.34))
+	_ball(whole, 0.14, Vector3(-0.34, 1.95, 0.5), Vector3(1.4, 0.8, 0.6), Color(1.0, 1.0, 1.0, 0.9))
+	for row: Array in [["HEE", 1.68, Color(1.0, 0.86, 0.15)], ["HEE", 1.22, Color(1.0, 0.5, 0.75)]]:
+		var laugh := Label3D.new()
+		laugh.text = row[0]
+		laugh.font = preload("res://assets/toons/fonts/ImpressBT.ttf")
+		laugh.font_size = 96
+		laugh.outline_size = 26
+		laugh.outline_modulate = Color(0.4, 0.1, 0.35)
+		laugh.pixel_size = 0.0066
+		laugh.modulate = row[2]
+		laugh.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		laugh.render_priority = 2
+		laugh.outline_render_priority = 1
+		laugh.position.y = row[1]
+		whole.add_child(laugh)
 	return whole
 
 

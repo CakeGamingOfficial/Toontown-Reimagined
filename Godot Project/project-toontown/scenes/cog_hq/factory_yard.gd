@@ -57,7 +57,7 @@ static func add_entrance(geom: Node3D, front: Node3D, car: Node3D, way: float) -
 
 
 ## The name goes on the beam over the door.
-static func add_sign(geom: Node3D, car: Node3D, door: Node3D, title: String) -> void:
+static func add_sign(geom: Node3D, car: Node3D, door: Node3D, title: String, which := -1) -> void:
 	var at := _frame_of(car)
 	var frame := door if door != null else _doorway(geom, car)
 	if frame == null:
@@ -86,6 +86,7 @@ static func add_sign(geom: Node3D, car: Node3D, door: Node3D, title: String) -> 
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.position.z = 0.34
 	the_sign.add_child(label)
+	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "sellbot_factory_exterior.tscn", which, 8.4, the_sign.global_transform, Vector3(0.0, 3.4, 0.2))
 
 
 ## A car's place with Y up and Z pointing out of the door.

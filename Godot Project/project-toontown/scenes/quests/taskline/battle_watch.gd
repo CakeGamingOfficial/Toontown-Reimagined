@@ -26,6 +26,8 @@ var _depts: Array[String] = []
 ## Tells one battle from the next, for a task that wants something once in each.
 var _token := ""
 var _party := 1
+## Next to a hydrant, a mailbox or a trash can, which is what makes a gag track stronger.
+var _beside := false
 ## Who has thrown and who has landed something this round.
 var _threw: Dictionary = {}
 var _landed: Dictionary = {}
@@ -57,6 +59,7 @@ func begin_round(fight: Dictionary, me: int) -> Array[Dictionary]:
 			_depts.append(String(cog.get("dept", "")))
 	_most = maxi(maxi(_most, standing), _cogs.size())
 	_party = maxi((fight.get("toons", []) as Array).size(), 1)
+	_beside = int(fight.get("bonus", -1)) >= 0
 	return left
 
 
@@ -97,6 +100,7 @@ func win(place: int) -> Array[Dictionary]:
 		told.append({
 			"kind": "win", "place": place, "round": _round, "used": _used.duplicate(), "lost": _lost,
 			"cogs": _most, "depts": _depts.size(), "from": _depts.duplicate(), "party": _party,
+			"beside": _beside,
 		})
 	_start_over()
 	return told
@@ -128,6 +132,7 @@ func _start_over() -> void:
 	_hit = false
 	_sad = false
 	_most = 0
+	_beside = false
 	_depts.clear()
 
 

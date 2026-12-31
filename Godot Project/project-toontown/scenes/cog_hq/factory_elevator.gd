@@ -190,7 +190,7 @@ func _exterior(host: Node) -> void:
 		_cars.append(car)
 	for index: int in _cars.size():
 		_cars[index].set_meta("entrance", index)
-		_YARD.add_sign(geom, _cars[index], geom.find_child("FactoryDoor%d" % index, true, false) as Node3D, MAKER.TITLES[index])
+		_YARD.add_sign(geom, _cars[index], geom.find_child("FactoryDoor%d" % index, true, false) as Node3D, MAKER.TITLES[index], index)
 
 
 func _interior(host: Node) -> void:

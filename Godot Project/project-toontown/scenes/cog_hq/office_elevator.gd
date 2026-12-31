@@ -230,6 +230,7 @@ func _sign(geom: Node, index: int) -> void:
 	up = toward.cross(right)
 	label.global_basis = Basis(right, up, toward)
 	label.global_position = origin.global_position + toward * 0.35
+	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "lawbot_da_lobby.tscn", index, 7.0, label.global_transform, Vector3(0.0, 2.55, 1.6))
 
 
 func _offer() -> void:

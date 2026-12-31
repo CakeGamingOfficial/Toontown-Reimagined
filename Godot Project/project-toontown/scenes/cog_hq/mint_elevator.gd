@@ -458,6 +458,7 @@ func _sign(geom: Node3D, car: Node3D) -> void:
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	geom.add_child(label)
 	label.global_transform = Transform3D(Basis(right, Vector3.UP, face), spot + face * 0.2)
+	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "cashbot_trainyard.tscn", _cars.size(), 7.4, label.global_transform, Vector3(0.0, 2.7, 1.0))
 
 
 ## The other players are told too. Without that they keep seeing the last thing

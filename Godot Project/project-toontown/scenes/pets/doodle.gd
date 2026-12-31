@@ -840,7 +840,7 @@ const _MOOD_LINES := {
 func _mood_chat() -> void:
 	if remote or gui:
 		return
-	var talking := _HOLIDAYS.running(29) or _HOLIDAYS.running(116)
+	var talking := _HOLIDAYS.running(29) or _HOLIDAYS.running(116) or (ToonTasks.live() != null and ToonTasks.live().silly_day())
 	var mood := "neutral"
 	if talking:
 		mood = _LIFE.dominant(_mood, _rows)

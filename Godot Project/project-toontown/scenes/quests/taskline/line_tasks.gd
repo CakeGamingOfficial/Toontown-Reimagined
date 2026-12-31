@@ -18,6 +18,10 @@ extends RefCounted
 ## visit to himself. story: it waits for the end of the main story, and waits is what is said.
 ## A lane with no steps yet is a place kept for later. Everybody gets its tasks once it has some.
 ##
+## A side taskline is like a Cog HQ, with side: its tasks are offered after all the others. A step
+## there can have tier and waits, for a chapter that opens later: how far a Toon has to be, and
+## what is said until then.
+##
 ## A step:     pay (a reward id), two (offer two sorts), done_by (old tasks), and versions
 ##             or pool, the name of a list in the file's pools
 ## A version:  n (its own number), sort, and then the fields of a part, or parts and mode.
@@ -27,6 +31,8 @@ extends RefCounted
 ##             then: the next part of the same task, given by whoever took this one.
 ##             knows: other lines for a Toon who has done one of its tasks. The first that fits is used.
 ##             scene: what is played when the task is handed in. party: the ending, in Toon Hall.
+##             beside: the battle has to be next to a hydrant, a mailbox or a trash can.
+##             who: the Toon to walk home, when it is somebody special. drips: the Cog leaves puddles.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
@@ -51,6 +57,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/lawbot_hq.json",
 	"res://scenes/quests/taskline/bossbot_hq.json",
 	"res://scenes/quests/taskline/protobot_hq.json",
+	"res://scenes/quests/taskline/silly_meter.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
@@ -62,7 +69,7 @@ const _PART_KEYS: Array[String] = [
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
 	"mixed", "together", "invasion", "inside",
-	"tough", "upright",
+	"tough", "upright", "beside", "who", "drips",
 ]
 
 static var _files: Array[Dictionary] = []
@@ -268,7 +275,7 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key in _PART_KEYS:
 		if from.has(key):
 			part[key] = from[key]
-	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed"]:
+	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed", "who"]:
 		if part.has(key):
 			part[key] = int(part[key])
 	for key: String in ["tracks", "finish", "uses", "fish", "tough"]:

@@ -10,6 +10,9 @@ extends Node3D
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
+const _TEAM := preload("res://scenes/interiors/silly_scientists.gd")
+## What a scientist says when somebody finds them.
+const _WET_LINES: Array[String] = ["You found me! I was following a drip, and then I was the drip.", "Is it raining? It has been raining on only me for an hour.", "I know who did it! Walk me home, and I will tell everybody!"]
 const _JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
 const _TITLES := preload("res://scenes/places/zone_title.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
@@ -251,7 +254,7 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 		if String(part.get("look", "")) == "frozen":
 			# It stands on the street, next to whoever guards it.
 			box.global_position = _ground(point + Vector3(4.2, 0.0, 0.0))
-		elif String(part.get("look", "")) in ["sold", "stump", "hay", "box"]:
+		elif String(part.get("look", "")) in ["sold", "stump", "hay", "box", "crate"]:
 			box.global_position = _ground(point + Vector3(3.2, 0.0, 0.0))
 	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
 
@@ -308,6 +311,9 @@ func _hidden_thing(look: String) -> Node3D:
 		return whole
 	if look in ["acorn", "jug", "wire", "sold", "stump"]:
 		_woods_thing(whole, look)
+		return whole
+	if look in ["wet prints", "crate"]:
+		_wet_thing(whole, look)
 		return whole
 	if look in ["pumpkin", "hay", "box"]:
 		_farm_thing(whole, look)
@@ -383,6 +389,48 @@ func _woods_thing(whole: Node3D, look: String) -> void:
 
 
 ## The things a Cog guards in Funny Farm.
+func _wet_thing(whole: Node3D, look: String) -> void:
+	whole.set_meta("flat", true)
+	if look == "wet prints":
+		# The same shoes as the oily ones, but these are only wet, with a puddle where they stood.
+		var water := _water()
+		for step in 4:
+			var side := 0.45 if step % 2 == 0 else -0.45
+			_bit(whole, _round(0.32, 0.32), water, Vector3(side, 0.0, step * 1.1), Vector3(1.0, 0.1, 1.7))
+			_bit(whole, _round(0.26, 0.26), water, Vector3(side, 0.0, step * 1.1 + 0.85), Vector3(1.0, 0.1, 1.0))
+		_bit(whole, _round(0.9, 0.9), water, Vector3(0.1, -0.03, -1.0), Vector3(1.2, 0.05, 0.9))
+		return
+	# A crate of confetti, with some of it already out.
+	var pine := _paint(Color(0.78, 0.55, 0.3), 0.9)
+	var dark := _paint(Color(0.5, 0.32, 0.16), 0.9)
+	var side_of := BoxMesh.new()
+	side_of.size = Vector3(1.9, 1.5, 1.5)
+	_bit(whole, side_of, pine, Vector3(0.0, 0.8, 0.0))
+	for high: float in [0.12, 1.5]:
+		var rail := BoxMesh.new()
+		rail.size = Vector3(2.02, 0.2, 1.62)
+		_bit(whole, rail, dark, Vector3(0.0, high, 0.0))
+	for x: float in [-0.92, 0.92]:
+		for z: float in [-0.72, 0.72]:
+			var post := BoxMesh.new()
+			post.size = Vector3(0.2, 1.5, 0.2)
+			_bit(whole, post, dark, Vector3(x, 0.8, z))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var paper := BoxMesh.new()
+	paper.size = Vector3(0.2, 0.02, 0.13)
+	for index in 46:
+		var on_top := index < 30
+		var at := Vector3(dice.randf_range(-0.8, 0.8), 1.62 + dice.randf_range(0.0, 0.16), dice.randf_range(-0.6, 0.6)) if on_top else Vector3(dice.randf_range(-1.8, 1.8), 0.03, dice.randf_range(0.9, 1.7))
+		_bit(whole, paper, _paint(Color.from_hsv(dice.randf(), 0.75, 1.0)), at, Vector3.ONE, Vector3(dice.randf_range(-25.0, 25.0), dice.randf_range(0.0, 360.0), 0.0))
+
+
+func _water() -> StandardMaterial3D:
+	var water := _paint(Color(0.3, 0.56, 0.85, 0.66), 0.05)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return water
+
+
 func _farm_thing(whole: Node3D, look: String) -> void:
 	var red := _paint(Color(1.0, 0.16, 0.1))
 	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -521,6 +569,39 @@ func _stroll(delta: float) -> void:
 			actor.global_position = next
 			stand["at"] = (int(stand["at"]) + 1) % route.size()
 		stand["point"] = actor.global_position
+		if bool(stand["job"]["part"].get("drips", false)):
+			_leave_puddle(stand, actor)
+
+
+## A small puddle every few steps, and the empty bucket it came from.
+func _leave_puddle(stand: Dictionary, actor: Node3D) -> void:
+	if not stand.has("bucket"):
+		stand["bucket"] = true
+		_carry_bucket(actor)
+	var last: Vector3 = stand.get("dripped", Vector3.INF)
+	if last.is_finite() and last.distance_to(actor.global_position) < 5.0:
+		return
+	stand["dripped"] = actor.global_position
+	var puddle := Node3D.new()
+	add_child(puddle)
+	puddle.global_position = _ground(actor.global_position) + Vector3.UP * 0.05
+	_bit(puddle, _round(0.7, 0.7), _water(), Vector3.ZERO, Vector3(1.0, 0.04, 0.8))
+	_bit(puddle, _round(0.35, 0.35), _water(), Vector3(0.6, 0.0, 0.4), Vector3(1.0, 0.05, 1.0))
+	_clear_later(puddle, 25.0)
+
+
+func _carry_bucket(actor: Node3D) -> void:
+	var hand := actor.find_child("joint_Lhold", true, false) as Node3D
+	if hand == null:
+		return
+	var held := Node3D.new()
+	hand.add_child(held)
+	held.global_basis = Basis.IDENTITY
+	held.global_position = hand.global_position + Vector3.DOWN * 0.75
+	var tin := _paint(Color(0.62, 0.66, 0.72), 0.35)
+	_bit(held, _round(0.5, 0.36, 0.8), tin, Vector3.ZERO)
+	_bit(held, _round(0.44, 0.44, 0.02), _paint(Color(0.12, 0.13, 0.16)), Vector3(0.0, 0.41, 0.0))
+	_bit(held, _hoop(0.45, 0.5), tin, Vector3(0.0, 0.4, 0.0), Vector3.ONE, Vector3(90.0, 0.0, 0.0))
 
 
 func _take_away(name_of: String) -> void:
@@ -1119,7 +1200,7 @@ func _escort(here: Vector3, delta: float) -> void:
 			walking = {"id": _lost_id, "style": (_lost.get_meta("style") as Dictionary)}
 			_trail = [here]
 			_steps = 0.0
-			_speak(_JOKES.any(_JOKES.LOST_LINES))
+			_speak(_JOKES.any(_WET_LINES if (_still_lost()["part"] as Dictionary).has("who") else _JOKES.LOST_LINES))
 			_tell("Lead the way! Walk through the tunnel to the playground.")
 		return
 	# In a battle the lost Toon hides a little way off, and a Toon who goes sad has to come back.
@@ -1160,7 +1241,7 @@ func _stop_escort(here: Vector3) -> void:
 		if _steps >= _STOP_EVERY * (stop + 1):
 			var fight_part := part.duplicate()
 			fight_part["zone"] = _place
-			_tell("The Cogs are after the lost Toon!")
+			_tell("The Cogs are after %s!" % _lost_name())
 			_begin({"id": job["id"], "part": fight_part}, stop, _on_road(here))
 		return
 
@@ -1194,6 +1275,8 @@ func _find_lost(here: Vector3) -> void:
 		seed(hash("lost%d" % id))
 		var style := ToonStyle.random_named("m" if id % 2 == 0 else "f")
 		randomize()
+		if job["part"].has("who"):
+			style = _TEAM.style(int(job["part"]["who"]))
 		_show_lost(style, spot)
 		return
 
@@ -1203,8 +1286,17 @@ func _arrive() -> void:
 	_lost_id = 0
 	_report({"kind": "escort", "way": "home"})
 	_speak(_JOKES.any(_JOKES.HOME_LINES))
-	_tell("You walked the lost Toon home!")
+	_tell("You walked %s home!" % _lost_name())
 	_clear_later(_lost, 8.0)
+
+
+## One of the scientists has a name to go by. Anybody else is only lost.
+func _lost_name() -> String:
+	var called := String((_lost.get_meta("style") as Dictionary).get("first_name", "")) if is_instance_valid(_lost) else ""
+	for npc_id in _TEAM.IDS:
+		if called == ToonTasks.npc_name(npc_id):
+			return called
+	return "the lost Toon"
 
 
 ## A good walk away from the tunnel to the playground.

@@ -933,7 +933,7 @@ func show_guild_shop() -> void:
 	actions.append(_hide_dialog)
 	var running := _BOOSTS.words()
 	_guild_notice(
-		"Which booster would you like? It works for everyone in %s.\n\nYour guild has %d guild coins.%s" % [_GUILD.called(), _coins(), "\nOn now: %s" % running if running != "" else ""],
+		"Which booster would you like? It works for everyone in %s, and only counts down while they play.\n\nYour guild has %d guild coins.%s" % [_GUILD.called(), _coins(), "\nOn now: %s" % running if running != "" else ""],
 		captions, actions, {"title": "Guild Boosters", "stack": true})
 
 
