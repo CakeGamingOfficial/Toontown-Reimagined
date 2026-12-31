@@ -494,6 +494,20 @@ namespace ToontownLauncher
             }
         }
 
+        // Antivirus can take the new program away before it starts. The old one goes back.
+        public static void PutBack()
+        {
+            var old = Here + ".old";
+            try
+            {
+                if (!File.Exists(Here) && File.Exists(old))
+                    File.Move(old, Here);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         public static void Remove(string file)
         {
             try

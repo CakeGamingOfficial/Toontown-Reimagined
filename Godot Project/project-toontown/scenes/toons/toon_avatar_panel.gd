@@ -9,6 +9,7 @@ const _CARD := preload("res://scenes/friends/friend_card.gd")
 const _ASK := preload("res://scenes/friends/friend_ask.gd")
 const _GAGS := preload("res://scenes/friends/friend_gags.gd")
 const _FACTS := preload("res://scenes/friends/friend_facts.gd")
+const _MEMORY := preload("res://scenes/friends/friend_memory.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 
 var _av := 0
@@ -161,7 +162,7 @@ func _open_detail() -> void:
 	_detail_state = "query"
 	if ToonSocial.lookup(_av).is_empty() and not (is_instance_valid(_actor) and _actor.visible):
 		_detail_state = "data"
-		_show_page("%s is offline." % _called)
+		_show_page("%s is offline." % _called, _MEMORY.card(_av))
 		return
 	var social := ToonSocial.live()
 	if social == null or not ToonNet.networked():
@@ -176,6 +177,8 @@ func _show_page(note: String, card: Dictionary = {}) -> void:
 	var where := ToonSocial.lookup(_av)
 	var district := String(where.get("district_name", ""))
 	var place := _LOOK.place_of(where)
+	if where.is_empty() and _MEMORY.has(_av):
+		place = _MEMORY.seen(_av)
 	_page.show_page(_called, district if district != "" else "offline", place if place != "" else "offline", Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))), note, card)
 
 

@@ -1044,6 +1044,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_book.toggle_hotkey()
 		get_viewport().set_input_as_handled()
 		return
+	if _book != null and not _group_hold and _KEYS.event_is(event, "cogs"):
+		_book.toggle_gallery()
+		get_viewport().set_input_as_handled()
+		return
 	if _KEYS.event_is(event, "run"):
 		_UI_SETTINGS.set_run_on(not _UI_SETTINGS.run_on())
 		_note_run()

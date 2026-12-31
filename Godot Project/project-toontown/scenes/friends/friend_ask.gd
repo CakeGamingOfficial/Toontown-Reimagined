@@ -26,6 +26,8 @@ var _code := ""
 var _aside := false
 var _stack := false
 var _small := false
+## News from someone else. It stays until it is answered, even while the book is open.
+var news := false
 ## Finds a small card a place where nothing else is.
 var clear_of := Callable()
 var _home := Vector2.ZERO
@@ -75,7 +77,8 @@ func open() -> bool:
 
 
 ## `more` may hold "title", "aside" to leave the screen free for clicking, "code" for
-## something to copy down, "stack" to put each button on its own line, "small" for
+## something to copy down, "news" for something another Toon sent,
+## "stack" to put each button on its own line, "small" for
 ## a card where the original asked about friends, "face" for a picture beside the words, and "type" for the hint in a typing line.
 func ask(text: String, captions: Array, actions: Array, more: Dictionary = {}) -> void:
 	_clear()
@@ -85,6 +88,8 @@ func ask(text: String, captions: Array, actions: Array, more: Dictionary = {}) -
 	_code = String(more.get("code", ""))
 	_stack = bool(more.get("stack", false))
 	_small = bool(more.get("small", false))
+	news = bool(more.get("news", false))
+	_card.visible = true
 	_face = more.get("face", Callable())
 	_seen = null
 	_words.text = text
@@ -110,6 +115,17 @@ func ask(text: String, captions: Array, actions: Array, more: Dictionary = {}) -
 	if typed.visible:
 		typed.grab_focus()
 	_layout()
+
+
+## A cutscene has the whole screen. News waits for it to end.
+func wait(on: bool) -> void:
+	_card.visible = not on
+
+
+## The same as pressing the last button, so whoever asked gets an answer.
+func back_out() -> void:
+	if _card.visible and not _buttons.is_empty():
+		_buttons.back().pressed.emit()
 
 
 ## The click that closes a question must not land on what is behind it.
@@ -207,7 +223,7 @@ func _stay_clear() -> void:
 
 ## The part of the screen a small card covers.
 func small_area() -> Rect2:
-	return Rect2(_card.position, _card.size) if open() and _small else Rect2()
+	return Rect2(_card.position, _card.size) if open() and _small and _card.visible else Rect2()
 
 
 func _draw_card() -> void:

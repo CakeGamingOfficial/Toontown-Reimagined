@@ -180,7 +180,7 @@ func _draw() -> void:
 	_LOOK.ART.write(self, "Online" if _online else "Offline", Vector2(left + 17.0 * k, y * k), int(15.0 * k), room, _LOOK.INK, Color.TRANSPARENT, 0, 0.0)
 	if _true:
 		_LOOK.icon(self, "heart", Vector2(size.x - 24.0 * k, y * k), 9.0 * k, _LOOK.PINK)
-	if _online:
+	if _place != "":
 		_LOOK.ART.fit(self, _place, Vector2(left, (y + 19.0) * k), int(14.0 * k), room, Color(_LOOK.INK, 0.8), 0.0)
 	if _guild != "":
 		_LOOK.icon(self, "guild", Vector2(left + 6.0 * k, (y + 38.0) * k), 7.0 * k, _LOOK.PURPLE)

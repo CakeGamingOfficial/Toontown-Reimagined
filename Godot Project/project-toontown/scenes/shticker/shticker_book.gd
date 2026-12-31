@@ -371,6 +371,18 @@ func toggle_hotkey() -> void:
 	open_to_gags()
 
 
+## The Cog Gallery key. It opens the book there, turns to it, or closes the book again.
+func toggle_gallery() -> void:
+	if _guided or _tasks == null or not _tasks.book_ready():
+		return
+	if _open and _presented and _page == PAGE_COGS:
+		_close()
+		return
+	if not _open:
+		_open_book()
+	_set_page(PAGE_COGS)
+
+
 func open_to_gags() -> void:
 	if _tasks == null or not _tasks.book_ready():
 		return

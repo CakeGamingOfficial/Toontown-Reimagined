@@ -35,6 +35,9 @@ namespace ToontownLauncher
         public bool Music = true;
         // A launcher in a release that turned out not to be newer than this one.
         public string LauncherSkip = "";
+        // The release each channel had before its last update, for What's New.
+        public string MainBefore = "";
+        public string ExperimentalBefore = "";
 
         public LauncherConfig()
         {
@@ -103,6 +106,10 @@ namespace ToontownLauncher
                     config.Music = (bool)root["music"];
                 if (root.ContainsKey("launcherSkip") && root["launcherSkip"] != null)
                     config.LauncherSkip = root["launcherSkip"].ToString();
+                if (root.ContainsKey("mainBefore") && root["mainBefore"] != null)
+                    config.MainBefore = root["mainBefore"].ToString();
+                if (root.ContainsKey("experimentalBefore") && root["experimentalBefore"] != null)
+                    config.ExperimentalBefore = root["experimentalBefore"].ToString();
                 var servers = root.ContainsKey("servers") ? root["servers"] as IList : null;
                 if (servers != null)
                     foreach (var item in servers)
@@ -160,6 +167,8 @@ namespace ToontownLauncher
             root["afterStart"] = AfterStart ?? "return";
             root["music"] = Music;
             root["launcherSkip"] = LauncherSkip ?? "";
+            root["mainBefore"] = MainBefore ?? "";
+            root["experimentalBefore"] = ExperimentalBefore ?? "";
             var servers = new List<object>();
             foreach (var server in Servers)
             {
@@ -179,6 +188,19 @@ namespace ToontownLauncher
             if (ReleaseClient.IsExperimental(channel))
                 return ExperimentalRelease ?? "";
             return MainRelease ?? "";
+        }
+
+        public string CameFrom(string channel)
+        {
+            return (ReleaseClient.IsExperimental(channel) ? ExperimentalBefore : MainBefore) ?? "";
+        }
+
+        public void SetCameFrom(string channel, string tag)
+        {
+            if (ReleaseClient.IsExperimental(channel))
+                ExperimentalBefore = tag;
+            else
+                MainBefore = tag;
         }
 
         public void SetTag(string channel, string tag)
@@ -330,8 +352,18 @@ namespace ToontownLauncher
         public string Sha256 = "";
     }
 
+    // One release's patch notes.
+    sealed class ReleaseNote
+    {
+        public string Tag;
+        public string Body;
+        public DateTime Published;
+    }
+
     sealed class ReleaseInfo
     {
+        // This channel's releases, newest first.
+        public List<ReleaseNote> History = new List<ReleaseNote>();
         public string Tag;
         public string Name;
         public string Page;
@@ -342,6 +374,8 @@ namespace ToontownLauncher
         public ReleasePack Game;
         // This launcher, when the release holds one.
         public ReleasePack Launcher;
+        // A small update holds only what changed since this full release.
+        public string Base = "";
 
         public ReleaseInfo()
         {
@@ -351,7 +385,14 @@ namespace ToontownLauncher
 
     static class ReleaseClient
     {
-        const string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=100";
+        static string ReleasesUrl = "https://api.github.com/repos/CakeGamingOfficial/Toontown-Reimagined/releases?per_page=100";
+
+#if TESTS
+        public static void UseList(string url) { ReleasesUrl = url; }
+#endif
+
+        // A small update has a pack with this name. The middle is the full release it goes on.
+        public static readonly Regex UpdateName = new Regex(@"^update_(.+)\.pck$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         // Old test pre-releases with -FO in the tag or the name are left out.
         static readonly Regex OverhaulMark = new Regex("-FO(?![A-Za-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -427,6 +468,7 @@ namespace ToontownLauncher
             var early = IsExperimental(branch);
             if (list == null || list.Count == 0)
                 throw new InvalidOperationException(NoneYet(branch));
+            var history = new List<ReleaseNote>();
             Dictionary<string, object> newest = null;
             var newestAt = DateTime.MinValue;
             foreach (var item in list)
@@ -439,6 +481,14 @@ namespace ToontownLauncher
                 if (HasOverhaulMark(row))
                     continue;
                 var published = PublishedAt(row);
+                if (row.ContainsKey("tag_name") && row["tag_name"] != null)
+                {
+                    var note = new ReleaseNote();
+                    note.Tag = row["tag_name"].ToString().Trim();
+                    note.Body = row.ContainsKey("body") && row["body"] != null ? row["body"].ToString().Trim() : "";
+                    note.Published = published;
+                    history.Add(note);
+                }
                 if (newest == null || published > newestAt)
                 {
                     newest = row;
@@ -447,7 +497,38 @@ namespace ToontownLauncher
             }
             if (newest == null)
                 throw new InvalidOperationException(NoneYet(branch));
-            return ParseRelease(newest);
+            var info = ParseRelease(newest);
+            history.Sort(delegate (ReleaseNote a, ReleaseNote b) { return b.Published.CompareTo(a.Published); });
+            info.History = history;
+            if (info.Base.Length > 0)
+                AddBase(info, list);
+            return info;
+        }
+
+        // Everything a small update leaves out comes from the full release under it.
+        static void AddBase(ReleaseInfo info, IList list)
+        {
+            foreach (var item in list)
+            {
+                var row = item as Dictionary<string, object>;
+                if (row == null || IsTrue(row, "draft") || !row.ContainsKey("tag_name") || row["tag_name"] == null)
+                    continue;
+                if (!string.Equals(row["tag_name"].ToString().Trim(), info.Base, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var full = ParseRelease(row);
+                if (full.Base.Length > 0)
+                    break;
+                foreach (var pack in full.Packs)
+                {
+                    if (!info.Packs.Exists(delegate (ReleasePack have) { return string.Equals(have.Name, pack.Name, StringComparison.OrdinalIgnoreCase); }))
+                        info.Packs.Add(pack);
+                }
+                info.Packs.Sort(ComparePacks);
+                if (info.Game == null)
+                    info.Game = full.Game;
+                return;
+            }
+            throw new InvalidOperationException("This update goes on top of " + info.Base + ", and GitHub no longer has that release.");
         }
 
         static bool IsTrue(Dictionary<string, object> root, string key)
@@ -512,7 +593,12 @@ namespace ToontownLauncher
                     else if (isLauncher)
                         info.Launcher = pack;
                     else
+                    {
                         info.Packs.Add(pack);
+                        var update = UpdateName.Match(name);
+                        if (update.Success)
+                            info.Base = update.Groups[1].Value;
+                    }
                     seen[name] = true;
                 }
             }
@@ -582,6 +668,65 @@ namespace ToontownLauncher
         public static Task<bool> MatchesAsync(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
         {
             return Task.Run(delegate { return Matches(path, pack, progress, cancel); }, cancel);
+        }
+
+        // Reading every pack takes a while, and most of them stay the same between
+        // updates. One that was read before and has not been touched since is not read
+        // again. Repair Game skips this and reads them all.
+        public static async Task<bool> KnownAsync(string path, ReleasePack pack, bool again, IProgress<int> progress, CancellationToken cancel)
+        {
+            if (!again && pack.Size > 0 && pack.Sha256.Length > 0 && File.Exists(path) && new FileInfo(path).Length == pack.Size && ReadSeen(path) == Mark(path, pack))
+                return true;
+            var same = await MatchesAsync(path, pack, progress, cancel);
+            if (same)
+                WriteSeen(path, pack);
+            return same;
+        }
+
+        static string Mark(string path, ReleasePack pack)
+        {
+            return pack.Size + " " + File.GetLastWriteTimeUtc(path).Ticks + " " + pack.Sha256.ToLowerInvariant();
+        }
+
+        static string SeenFile(string path)
+        {
+            return Path.Combine(Path.GetDirectoryName(path), "checked.txt");
+        }
+
+        static List<string> SeenLines(string path)
+        {
+            try
+            {
+                if (File.Exists(SeenFile(path)))
+                    return new List<string>(File.ReadAllLines(SeenFile(path)));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return new List<string>();
+        }
+
+        static string ReadSeen(string path)
+        {
+            var start = Path.GetFileName(path) + "|";
+            foreach (var line in SeenLines(path))
+                if (line.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+                    return line.Substring(start.Length);
+            return "";
+        }
+
+        // Keeps a note that this file was read and is right.
+        public static void WriteSeen(string path, ReleasePack pack)
+        {
+            var start = Path.GetFileName(path) + "|";
+            var lines = SeenLines(path);
+            lines.RemoveAll(delegate (string line) { return line.StartsWith(start, StringComparison.OrdinalIgnoreCase); });
+            try
+            {
+                lines.Add(start + Mark(path, pack));
+                File.WriteAllLines(SeenFile(path), lines.ToArray());
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         static bool Matches(string path, ReleasePack pack, IProgress<int> progress, CancellationToken cancel)
@@ -704,17 +849,12 @@ namespace ToontownLauncher
             {
                 AllowSetForegroundWindow(-1);
                 var info = new ProcessStartInfo();
-                info.FileName = "explorer.exe";
-                info.UseShellExecute = false;
-                info.CreateNoWindow = true;
-                if (string.IsNullOrEmpty(arguments))
-                    info.Arguments = "\"" + exe + "\"";
-                else
-                {
-                    var link = Path.Combine(Path.GetTempPath(), "ToontownLauncher.lnk");
-                    WriteShortcut(link, exe, arguments, directory);
-                    info.Arguments = "\"" + link + "\"";
-                }
+                // Straight to the game. Going through a shortcut or Explorer looks like a
+                // virus to antivirus programs.
+                info.FileName = exe;
+                info.Arguments = arguments ?? "";
+                info.WorkingDirectory = directory;
+                info.UseShellExecute = true;
                 Process.Start(info);
                 return true;
             }
@@ -784,32 +924,6 @@ namespace ToontownLauncher
             uint processId;
             GetWindowThreadProcessId(hwnd, out processId);
             return (int)processId;
-        }
-
-        public static void ReopenWhenGameExits(int gamePid, string launcherExe)
-        {
-            if (gamePid <= 0 || string.IsNullOrEmpty(launcherExe))
-                return;
-            var script = "Wait-Process -Id " + gamePid + " -ErrorAction SilentlyContinue; Start-Process -FilePath '" + launcherExe.Replace("'", "''") + "'";
-            var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-            var info = new ProcessStartInfo();
-            info.FileName = "powershell.exe";
-            info.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded;
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            Process.Start(info);
-        }
-
-        static void WriteShortcut(string link, string exe, string arguments, string directory)
-        {
-            var shellType = Type.GetTypeFromProgID("WScript.Shell");
-            var shell = Activator.CreateInstance(shellType);
-            var shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { link });
-            var type = shortcut.GetType();
-            type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { exe });
-            type.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
-            type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { directory });
-            type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, new object[0]);
         }
     }
 }

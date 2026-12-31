@@ -17,6 +17,7 @@ const _BOOSTS := preload("res://scenes/guilds/guild_boosts.gd")
 const _GUILD_PAGE := preload("res://scenes/guilds/guild_page.gd")
 const _HALL := preload("res://scenes/guilds/guild_hall.gd")
 const _GUILD_TAB := 3
+const _MEMORY := preload("res://scenes/friends/friend_memory.gd")
 
 ## The pages of FriendsBook behind each tab, and what an empty one says.
 const _PAGES: Array[int] = [1, 2, 5]
@@ -55,6 +56,10 @@ var _faces: _FACES
 var _guild: _GUILD_PAGE
 ## The Toon clicked next is asked to join the guild, not to be a friend.
 var _for_guild := false
+## Another Toon's question is on the screen, waiting for an answer.
+var _asking_me := false
+## Where this was among the other panels, or -1 when it has not moved.
+var _seat := -1
 
 
 func _ready() -> void:
@@ -83,12 +88,16 @@ func _ready() -> void:
 	social.dropped_friend.connect(_on_dropped)
 	social.called_for_help.connect(_on_help)
 	social.guild_asked.connect(_on_guild)
+	social.card_ready.connect(_MEMORY.keep)
 
 
 func _process(delta: float) -> void:
 	var host := _host()
 	var filming := host != null and host.has_method("in_cutscene") and bool(host.call("in_cutscene"))
-	filming = filming or _LOOK.reading(self)
+	_ask.wait(filming)
+	var reading := _LOOK.reading(self)
+	filming = filming or reading
+	_step_forward(reading and _ask.open() and _ask.news)
 	if filming:
 		_put_away()
 	_button.visible = not filming and not _obscured and not _panel.visible and not _card.visible
@@ -104,6 +113,19 @@ func _process(delta: float) -> void:
 		_layout()
 
 
+## The open book takes every click, also under something drawn on top of it. The last one
+## in the row gets a click first, so this moves there while a question is over the book.
+func _step_forward(on: bool) -> void:
+	if on == (_seat >= 0):
+		return
+	if on:
+		_seat = get_index()
+		get_parent().move_child(self, -1)
+	else:
+		get_parent().move_child(self, _seat)
+		_seat = -1
+
+
 ## SuitAvatarPanel and ToonAvatarPanel hide bFriendsList while a card is open.
 func obscure_button(the_hidden: bool) -> void:
 	_obscured = the_hidden
@@ -114,7 +136,7 @@ func obscure_button(the_hidden: bool) -> void:
 func _put_away() -> void:
 	_hide_list()
 	_hide_card()
-	if _ask.open():
+	if _ask.open() and not _ask.news:
 		_hide_dialog()
 
 
@@ -131,7 +153,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_list()
 		get_viewport().set_input_as_handled()
 	elif (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE) and _ask.open():
-		_hide_dialog()
+		if _ask.news:
+			_ask.back_out()
+		else:
+			_hide_dialog()
 		get_viewport().set_input_as_handled()
 
 
@@ -223,6 +248,7 @@ func _turn_to(tab: int) -> void:
 
 ## Friends come and go, so the numbers and the names are looked at twice a second.
 func _look_around() -> void:
+	_MEMORY.look()
 	var here := FriendsBook.page(1).size()
 	if here != _online_count:
 		_online_count = here
@@ -305,7 +331,8 @@ func _fill_card() -> void:
 	var here := FriendsBook.is_online(_picked)
 	var av := FriendsBook.avatar_of(_picked)
 	var where := ToonSocial.lookup(av)
-	_card.set_facts(here, _LOOK.place_of(where), Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))), String(where.get("guild", _GUILD.called() if _GUILD.has(av) else "")))
+	var laff := Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))) if here else _MEMORY.laff(av)
+	_card.set_facts(here, _LOOK.place_of(where) if here else _MEMORY.seen(av), laff, String(where.get("guild", _GUILD.called() if _GUILD.has(av) else "")))
 	if bool(_picked.get("guild", false)):
 		_card.set_choices(_guild_choices(av, here))
 		return
@@ -318,7 +345,7 @@ func _fill_card() -> void:
 	if av > 0 or FriendsBook.local_id(_picked) > 0:
 		choices.append({"id": "whisper", "kind": "whisper", "words": "Whisper", "tint": _LOOK.GREEN, "off": av > 0 and not here})
 	if av > 0:
-		choices.append({"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here})
+		choices.append({"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here and not _MEMORY.has(av)})
 		if not FriendsBook.is_true_friend(_picked):
 			choices.append({"id": "true", "kind": "heart", "words": "True Friends", "tint": _LOOK.PINK})
 	if av > 0 and _GUILD.my_rank() >= _HALL.OFFICER and here and String(where.get("guild", "")) == "":
@@ -528,7 +555,7 @@ func _ask_new_friend() -> void:
 	_picking = true
 	_hide_list()
 	_hide_card()
-	_show_notice("Click on the Toon you would like to make friends with.", ["Cancel"], [_hide_dialog], {"aside": true, "title": "Add Friend"})
+	_show_notice("Click on the Toon you would like to make friends with.", ["Cancel"], [_hide_dialog], {"small": true, "aside": true, "title": "Add Friend"})
 
 
 func ask_remove(friend: Dictionary) -> void:
@@ -681,28 +708,42 @@ func _offer_toon(actor: Node3D) -> void:
 		_show_notice("Cannot make friends now.", ["OK"], [_hide_dialog])
 		return
 	social.invite(av)
-	_show_notice("Seeing if %s is available." % friend_name, ["Cancel"], [_hide_dialog])
+	_show_notice("Seeing if %s is available." % friend_name, ["Cancel"], [_hide_dialog], {"small": true})
 
 
 func _on_invite_note(text: String) -> void:
 	if text == "":
 		return
 	var caption := "Cancel" if text.begins_with("Asking") else "OK"
-	_show_notice(text, [caption], [_hide_dialog])
+	_note(text, caption, "Friends")
 
 
-func _on_invited(_from_av: int, from_name: String, context: int) -> void:
+## A note must not take the place of a question someone is waiting on.
+func _note(text: String, caption: String, title: String) -> void:
+	if _asking_me:
+		preload("res://scenes/chat/game_notice.gd").tell(get_parent() as CanvasLayer, text)
+	else:
+		_news(text, [caption], [_hide_dialog], {"title": title})
+
+
+func _on_invited(from_av: int, from_name: String, context: int) -> void:
+	# One question at a time. The first Toon still needs an answer.
+	if _asking_me:
+		var live := ToonSocial.live()
+		if live != null:
+			live.answer(context, false, "busy")
+		return
 	if FriendsBook.count() >= FriendsBook.MAX_FRIENDS:
 		var social := ToonSocial.live()
 		if social != null:
 			social.answer(context, false, "full")
-		_show_notice(
+		_news(
 			"%s would like to be your friend, but you already have too many friends on your list!" % from_name,
 			["OK"],
 			[_hide_dialog]
 		)
 		return
-	_show_notice(
+	_news(
 		"Would you like to make friends with %s?" % from_name,
 		["Yes", "No"],
 		[func() -> void:
@@ -714,8 +755,10 @@ func _on_invited(_from_av: int, from_name: String, context: int) -> void:
 			var social := ToonSocial.live()
 			if social != null:
 				social.answer(context, false, "no")
-			_hide_dialog()]
+			_hide_dialog()],
+		{"face": _asker_face.bind(from_av)}
 	)
+	_asking_me = true
 
 
 ## A friend in a battle pressed SOS. Someone who is busy only gets the line in the chat.
@@ -746,7 +789,16 @@ func _tell(text: String) -> void:
 
 ## While choosing someone, the prompt sits at the top and nametags can still be clicked.
 func _show_notice(text: String, captions: Array, actions: Array, more: Dictionary = {}) -> void:
+	_asking_me = false
 	_ask.ask(text, captions, actions, more)
+
+
+## What another Toon sent. The original put it near the top, right of the middle, and it
+## showed over the Shticker Book too.
+func _news(text: String, captions: Array, actions: Array, more: Dictionary = {}) -> void:
+	more["small"] = true
+	more["news"] = true
+	_show_notice(text, captions, actions, more)
 
 
 ## Everything about guilds is asked where the original asked about friends: a small card
@@ -793,6 +845,7 @@ func _hide_dialog() -> void:
 	_cog_token += 1
 	_picking = false
 	_for_guild = false
+	_asking_me = false
 	_ask.dismiss()
 
 
@@ -871,7 +924,7 @@ func _guild_choices(av: int, here: bool) -> Array[Dictionary]:
 	var choices: Array[Dictionary] = [
 		{"id": "goto", "kind": "goto", "words": "Go To", "tint": _LOOK.ORANGE, "off": not here},
 		{"id": "whisper", "kind": "whisper", "words": "Whisper", "tint": _LOOK.GREEN, "off": not here},
-		{"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here},
+		{"id": "details", "kind": "details", "words": "Details", "tint": _LOOK.BLUE, "off": not here and not _MEMORY.has(av)},
 	]
 	if not FriendsBook.knows(av):
 		choices.append({"id": "befriend", "kind": "friend", "words": "Add Friend", "tint": _LOOK.TEAL, "off": not here})
@@ -966,7 +1019,7 @@ func _ask_boost(booster: String, length: int) -> void:
 
 func _on_guild(msg: Dictionary) -> void:
 	if String(msg.get("do", "")) == "note":
-		_guild_says(String(msg.get("text", "")))
+		_note(String(msg.get("text", "")), "OK", "Guild")
 		return
 	var context := int(msg.get("context", 0))
 	if FriendsBook.ignored_av(int(msg.get("from_av", 0))):
@@ -976,9 +1029,10 @@ func _on_guild(msg: Dictionary) -> void:
 	if _ask.open() or (toon != null and bool(toon.get("_battle_hold"))):
 		_GUILD.send("answer", {"context": context, "said": "busy"})
 		return
-	_guild_notice("%s would like you to join the guild %s!" % [msg.get("from_name", "Toon"), msg.get("name", "")], ["Yes", "No"], [
+	_news("%s would like you to join the guild %s!" % [msg.get("from_name", "Toon"), msg.get("name", "")], ["Yes", "No"], [
 		_guild_send.bind("answer", {"context": context, "said": "yes"}),
 		_guild_send.bind("answer", {"context": context, "said": "no"})], {"title": "Guild", "face": _asker_face.bind(int(msg.get("from_av", 0)))})
+	_asking_me = true
 
 
 ## The Toon who is asking, once the picture is ready.

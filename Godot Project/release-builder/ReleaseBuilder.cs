@@ -50,6 +50,14 @@ namespace ReleaseBuilder
         // Set when a folder was only given for one run, to keep the usual one.
         public string Usual;
         public double[] Took = { 550, 40, 12, 1 };
+        // A small update, or the whole game.
+        public bool Small;
+        public const string SmallFolder = "small update";
+
+        public string Output
+        {
+            get { return Small ? Path.Combine(Release, SmallFolder) : Release; }
+        }
 
         public static Settings Load()
         {
@@ -65,6 +73,7 @@ namespace ReleaseBuilder
                     var value = line.Substring(at + 1);
                     if (name == "release") made.Release = value;
                     if (name == "godot") made.Godot = value;
+                    if (name == "small") made.Small = value == "yes";
                     int step;
                     double took;
                     if (name.StartsWith("step") && int.TryParse(name.Substring(4), out step) && step >= 0 && step < 4
@@ -86,6 +95,7 @@ namespace ReleaseBuilder
             var lines = new List<string>();
             lines.Add("release=" + (Usual ?? Release));
             lines.Add("godot=" + Godot);
+            lines.Add("small=" + (Small ? "yes" : "no"));
             for (var step = 0; step < Took.Length; step++)
                 lines.Add("step" + step + "=" + Took[step].ToString("0.0", CultureInfo.InvariantCulture));
             try
@@ -127,6 +137,10 @@ namespace ReleaseBuilder
         public readonly Queue<string> Fresh = new Queue<string>();
         public DateTime StepBegan;
         public DateTime Began;
+        public readonly bool Small;
+        // The full release a small update goes on.
+        public string Base = "";
+        public long UpdateSize;
 
         readonly string _project;
         readonly string _launcher;
@@ -147,8 +161,9 @@ namespace ReleaseBuilder
         static readonly Regex Colors = new Regex("\u001b\\[[0-9;]*[A-Za-z]");
         static readonly Regex Percent = new Regex(@"^\s*\[\s*(\d+)%\s*\]\s*(\S+)\s*\|?\s*(.*)$");
 
-        public Builder(string project, string launcher, string godot, string release)
+        public Builder(string project, string launcher, string godot, string release, bool small)
         {
+            Small = small;
             _project = project;
             _launcher = launcher;
             _godot = godot;
@@ -235,12 +250,29 @@ namespace ReleaseBuilder
             Directory.CreateDirectory(done);
 
             Begin(0, "Opening the project in Godot...");
+            HubRelease full = null;
+            var known = Path.Combine(_work, "base.json");
+            if (Small)
+            {
+                Doing = "Asking GitHub for the last full release...";
+                full = Hub.NewestFull(Hub.Releases());
+                if (full == null)
+                    throw new Trouble("GitHub has no full release to put a small update on. Make the full game first.");
+                Base = full.Tag;
+                Hub.SaveContents(full, known, delegate(double part, string doing)
+                {
+                    if (Stopping)
+                        throw new Trouble("Stopped. The files from your last build are still there.");
+                    Doing = doing;
+                });
+                Doing = "Opening the project in Godot...";
+            }
             Godot(new[] { "--headless", "--path", _project, "--export-release", "Windows Desktop", game }, ReadExport);
             if (!File.Exists(game) || !File.Exists(pack))
                 throw new Trouble("Godot could not export the game.\n" + LastErrors());
 
             Begin(1, "Looking through the game's files...");
-            var code = Godot(new[] { "--headless", "--path", packer, "--script", script, "--", "--progress", "--from=" + pack, "--out=" + done }, ReadPacker);
+            var code = Godot(new[] { "--headless", "--path", packer, "--script", script, "--", "--progress", "--from=" + pack, "--out=" + done, Small ? "--base=" + known : "--whole" }, ReadPacker);
             if (code != 0)
                 throw new Trouble("The game could not be split into phase files.\n" + LastErrors());
 
@@ -252,7 +284,14 @@ namespace ReleaseBuilder
             Begin(3, "Moving the files into your folder...");
             CheckFree();
             var moves = new List<string>();
-            moves.Add(game);
+            // Players already have this one unless Godot itself was updated.
+            var had = full == null ? null : full.Find("Toontown.exe");
+            if (had == null || had.Sha256 != Hub.Sum(game))
+                moves.Add(game);
+            if (Small)
+                // Only the files this app put here last time.
+                foreach (var old in Plan.Find(_release, true))
+                    File.Delete(old);
             moves.AddRange(Directory.GetFiles(done, "*.pck"));
             for (var index = 0; index < moves.Count; index++)
             {
@@ -263,6 +302,8 @@ namespace ReleaseBuilder
                     File.Delete(target);
                 File.Move(moves[index], target);
                 AddFile(name, new FileInfo(target).Length);
+                if (Hub.IsUpdate(name))
+                    UpdateSize = new FileInfo(target).Length;
                 Part = (index + 1.0) / (moves.Count + 1.0);
             }
             // The launcher goes in the same upload, so have it ready there too.
@@ -566,6 +607,11 @@ namespace ReleaseBuilder
         readonly ToonButton _open;
         readonly ToonButton _change;
         readonly ToonButton _details;
+        readonly ToonButton _publish;
+        readonly ToonButton _kindSmall;
+        readonly ToonButton _kindFull;
+        Publisher _pub;
+        volatile List<HubRelease> _releases;
         readonly TextBox _log;
         readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer();
         readonly string _project;
@@ -584,6 +630,7 @@ namespace ReleaseBuilder
         {
             var here = AppDomain.CurrentDomain.BaseDirectory;
             _project = Path.Combine(here, "project-toontown");
+            Hub.FindProgram();
             _launcher = Path.GetFullPath(Path.Combine(here, @"..\launcher\ToontownLauncher\bin\ToontownLauncher.exe"));
             foreach (var arg in args)
             {
@@ -599,6 +646,16 @@ namespace ReleaseBuilder
                     _shots = arg.Substring(8);
                 else if (arg.StartsWith("--stopat="))
                     _stopAt = int.Parse(arg.Substring(9));
+                else if (arg.StartsWith("--gh="))
+                    Hub.Program = arg.Substring(5);
+                else if (arg.StartsWith("--api="))
+                    Hub.Api = arg.Substring(6);
+                else if (arg.StartsWith("--project="))
+                    _project = arg.Substring(10);
+                else if (arg == "--small" || arg == "--full")
+                    _settings.Small = arg == "--small";
+                else if (arg.StartsWith("--publish="))
+                    _publishAs = arg.Substring(10);
 #endif
             }
             _logo = LoadImage("logo.png");
@@ -618,13 +675,25 @@ namespace ReleaseBuilder
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(960, 700);
+            ClientSize = new Size(960, 768);
             BackColor = SkyMid;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
             _go = new ToonButton(_toon, Green, Color.White);
-            _go.Bounds = new Rectangle(706, 40, 222, 64);
+            _go.Bounds = new Rectangle(706, 12, 222, 56);
             _go.Click += delegate { GoOrStop(); };
+            _publish = new ToonButton(_toon, Blue, Color.White);
+            _publish.Bounds = new Rectangle(706, 74, 222, 56);
+            _publish.Text = "Publish";
+            _publish.Click += delegate { PublishOrStop(); };
+            _kindSmall = new ToonButton(_toonSmall, Yellow, Outline);
+            _kindSmall.Bounds = new Rectangle(42, 211, 150, 38);
+            _kindSmall.Text = "Small update";
+            _kindSmall.Click += delegate { Choose(true); };
+            _kindFull = new ToonButton(_toonSmall, Yellow, Outline);
+            _kindFull.Bounds = new Rectangle(200, 211, 120, 38);
+            _kindFull.Text = "Full game";
+            _kindFull.Click += delegate { Choose(false); };
             _open = new ToonButton(_toonSmall, Blue, Color.White);
             _open.Bounds = new Rectangle(808, 147, 120, 38);
             _open.Text = "Open";
@@ -634,7 +703,7 @@ namespace ReleaseBuilder
             _change.Text = "Change";
             _change.Click += delegate { ChangeFolder(); };
             _details = new ToonButton(_small, Color.FromArgb(214, 234, 252), Outline);
-            _details.Bounds = new Rectangle(810, 218, 104, 28);
+            _details.Bounds = new Rectangle(810, 286, 104, 28);
             _details.Text = "Show details";
             _details.Click += delegate { ToggleDetails(); };
             _log = new TextBox();
@@ -646,10 +715,10 @@ namespace ReleaseBuilder
             _log.BackColor = Color.FromArgb(16, 28, 48);
             _log.ForeColor = Color.FromArgb(206, 226, 246);
             _log.Font = new Font("Consolas", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
-            _log.Bounds = new Rectangle(596, 254, 318, 294);
+            _log.Bounds = new Rectangle(596, 322, 318, 294);
             _log.Visible = false;
             _log.MaxLength = 0;
-            Controls.AddRange(new Control[] { _go, _open, _change, _details, _log });
+            Controls.AddRange(new Control[] { _go, _publish, _kindSmall, _kindFull, _open, _change, _details, _log });
 
             _timer.Interval = 100;
             _timer.Tick += delegate { Tick(); };
@@ -660,12 +729,195 @@ namespace ReleaseBuilder
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            AskHub();
+#if SHOTS
+            if (_publishAs != null)
+            {
+                var form = ReadyToPublish();
+                if (form == null)
+                    return;
+                form.Press(_publishAs.StartsWith("main"), _publishAs.Contains(":") ? _publishAs.Split(':')[1] : null);
+                form.Show(this);
+                Application.DoEvents();
+                using (var picture = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(picture, new Rectangle(0, 0, form.Width, form.Height));
+                    picture.Save(Path.Combine(_shots, "form.png"), ImageFormat.Png);
+                }
+                var plan = form.Take();
+                form.Close();
+                Upload(plan);
+                return;
+            }
+#endif
             if (_startNow)
                 GoOrStop();
         }
 
+        bool Uploading
+        {
+            get { return _pub != null && _pub.Running; }
+        }
+
+        void Choose(bool small)
+        {
+            _settings.Small = small;
+            _settings.Save();
+            SetButtons();
+            Invalidate();
+        }
+
+        // What is on GitHub now, for the line about small updates. It is fine without.
+        void AskHub()
+        {
+            var thread = new Thread(delegate()
+            {
+                try { _releases = Hub.Releases(); }
+                catch (Exception) { }
+                try { BeginInvoke((Action)Invalidate); }
+                catch (InvalidOperationException) { }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        const long Heavy = 300000000;
+
+        string KindText()
+        {
+            if (!_settings.Small)
+                return "Everything, about 3.5 GB. Make one now and then, or when small updates get big.";
+            var all = _releases;
+            if (all == null)
+                return "Only what changed since your last full release.";
+            var full = Hub.NewestFull(all);
+            if (full == null)
+                return "GitHub has no full release yet, so make the full game first.";
+            var newest = Hub.Newest(all);
+            var size = newest.Update != null && Hub.BaseOf(newest.Update.Name) == full.Tag ? newest.Update.Size : 0;
+            var text = "Goes on top of " + full.Tag + ". Never delete " + full.Tag + " from GitHub: small updates need its files.";
+            if (size > 0)
+                text += " The last one was " + SizeText(size) + (size > Heavy ? ". Time for a full game!" : ".");
+            return text;
+        }
+
+        void PublishOrStop()
+        {
+            if (Uploading)
+            {
+                if (MessageBox.Show(this, "Stop the upload? Nothing goes public, and you can carry on later.", Name_, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && _pub.Running)
+                    _pub.Stop();
+                return;
+            }
+            var form = ReadyToPublish();
+            if (form == null)
+                return;
+            using (form)
+                if (form.ShowDialog(this) == DialogResult.OK)
+                    Upload(form.Plan);
+        }
+
+        void Upload(Plan plan)
+        {
+            _pub = new Publisher(plan, delegate(string text)
+            {
+                lock (_said)
+                    _said.Enqueue(text);
+            });
+            _told = false;
+            _shown = 0;
+            _pub.Start();
+            SetButtons();
+            Invalidate();
+        }
+
+        readonly Queue<string> _said = new Queue<string>();
+
+        // Everything that could go wrong is looked at before the form opens.
+        PublishForm ReadyToPublish()
+        {
+            var folder = _settings.Output;
+            var missing = Plan.Missing(folder, _settings.Small);
+            if (missing != null)
+            {
+                Tell(missing);
+                return null;
+            }
+            if (!Hub.FindProgram())
+            {
+                Tell("Publishing needs GitHub's own program. Get it from cli.github.com, then open this app again.");
+                return null;
+            }
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                if (!Hub.SignedIn())
+                {
+                    Cursor = Cursors.Default;
+                    if (MessageBox.Show(this, "You need to sign in to GitHub on this PC once. A black window opens. Follow what it says, then press Publish again.\n\nOpen it now?", Name_, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                        Process.Start(Hub.Program, "auth login -h github.com -p https -w");
+                    return null;
+                }
+                var all = Hub.Releases();
+                _releases = all;
+                if (_settings.Small)
+                {
+                    var full = Hub.NewestFull(all);
+                    var goes = Hub.BaseOf(Path.GetFileName(Plan.Find(folder, true).Find(delegate(string path) { return Hub.IsUpdate(Path.GetFileName(path)); })));
+                    if (full == null || !string.Equals(full.Tag, goes, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Tell("This small update was made for " + goes + ", but the last full release is " + (full == null ? "gone" : full.Tag) + ". Build it again first.");
+                        return null;
+                    }
+                }
+                return new PublishForm(folder, _settings.Small, Path.Combine(Path.GetDirectoryName(_project), "Claude outputs"), all, Unpushed(), _toon);
+            }
+            catch (Trouble trouble)
+            {
+                Tell(trouble.Message);
+                return null;
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+        }
+
+        void Tell(string text)
+        {
+            MessageBox.Show(this, text, Name_, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // The server takes its copy from GitHub, so both should be at the same change.
+        bool Unpushed()
+        {
+            try
+            {
+                string here, there;
+                if (Hub.Run("git", "rev-parse HEAD", _project, out here, null) != 0 || Hub.Run("git", "ls-remote origin refs/heads/" + Hub.Branch, _project, out there, null) != 0)
+                    return false;
+                return !there.Trim().StartsWith(here.Trim());
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (Uploading)
+            {
+                if (e.CloseReason == CloseReason.UserClosing
+                    && MessageBox.Show(this, "The upload isn't finished. Stop and close? Nothing goes public.", Name_, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+                _pub.Stop();
+                for (var wait = 0; wait < 50 && _pub.Running; wait++)
+                    Thread.Sleep(100);
+            }
             if (_builder != null && _builder.Running)
             {
                 if (e.CloseReason == CloseReason.UserClosing
@@ -696,7 +948,8 @@ namespace ReleaseBuilder
             }
             if (!File.Exists(_settings.Godot) && !FindGodot())
                 return;
-            _builder = new Builder(_project, _launcher, _settings.Godot, _settings.Release);
+            _builder = new Builder(_project, _launcher, _settings.Godot, _settings.Output, _settings.Small);
+            _pub = null;
             _told = false;
             _shown = 0;
             _log.Clear();
@@ -750,8 +1003,8 @@ namespace ReleaseBuilder
         {
             try
             {
-                Directory.CreateDirectory(_settings.Release);
-                Process.Start("explorer.exe", "\"" + _settings.Release + "\"");
+                Directory.CreateDirectory(_settings.Output);
+                Process.Start("explorer.exe", "\"" + _settings.Output + "\"");
             }
             catch (Exception problem)
             {
@@ -770,26 +1023,43 @@ namespace ReleaseBuilder
         {
             var running = _builder != null && _builder.Running;
             _go.Fill = running ? Red : Green;
-            _go.Text = running ? "Stop" : _builder != null && _builder.Finished ? "Build again" : "Build release";
-            _go.Enabled = !(running && _builder.Stopping);
-            _change.Enabled = !running;
+            _go.Text = running ? "Stop" : _builder != null && _builder.Finished ? "Build again" : "Build";
+            _go.Enabled = !(running && _builder.Stopping) && !Uploading;
+            _change.Enabled = _kindSmall.Enabled = _kindFull.Enabled = !running && !Uploading;
+            _publish.Enabled = !running && !(Uploading && _pub.Stopping);
+            _publish.Fill = Uploading ? Red : Blue;
+            _publish.Text = Uploading ? "Stop" : "Publish";
+            _kindSmall.Fill = _settings.Small ? Yellow : Color.FromArgb(214, 234, 252);
+            _kindFull.Fill = _settings.Small ? Color.FromArgb(214, 234, 252) : Yellow;
+            _publish.Invalidate();
+            _kindSmall.Invalidate();
+            _kindFull.Invalidate();
             _go.Invalidate();
             _change.Invalidate();
         }
 
         void Tick()
         {
-            if (_builder == null)
+            if (_builder == null && _pub == null)
                 return;
             var fresh = new StringBuilder();
-            lock (_builder.Lock)
-                while (_builder.Fresh.Count > 0)
-                    fresh.AppendLine(_builder.Fresh.Dequeue());
+            if (_builder != null)
+                lock (_builder.Lock)
+                    while (_builder.Fresh.Count > 0)
+                        fresh.AppendLine(_builder.Fresh.Dequeue());
+            lock (_said)
+                while (_said.Count > 0)
+                    fresh.AppendLine(_said.Dequeue());
             if (fresh.Length > 0)
             {
                 if (_log.TextLength > 400000)
                     _log.Clear();
                 _log.AppendText(fresh.ToString());
+            }
+            if (_pub != null)
+            {
+                TickUpload();
+                return;
             }
             if (!_builder.Running && _told)
                 return;
@@ -819,6 +1089,32 @@ namespace ReleaseBuilder
                 System.Media.SystemSounds.Asterisk.Play();
             }
             else if (!_builder.Stopping)
+                System.Media.SystemSounds.Exclamation.Play();
+            FlashWindow(Handle, true);
+        }
+
+        void TickUpload()
+        {
+            if (!_pub.Running && _told)
+                return;
+            _shown = _pub.Finished ? 1 : _pub.Part;
+            Text = _pub.Running ? (int)(_shown * 100) + "% - " + Name_ : Name_;
+            Invalidate();
+#if SHOTS
+            Shot();
+#endif
+            if (_pub.Running)
+            {
+                if (_pub.Stopping && _publish.Enabled)
+                    SetButtons();
+                return;
+            }
+            _told = true;
+            SetButtons();
+            AskHub();
+            if (_pub.Finished)
+                System.Media.SystemSounds.Asterisk.Play();
+            else if (!_pub.Stopping)
                 System.Media.SystemSounds.Exclamation.Play();
             FlashWindow(Handle, true);
         }
@@ -861,7 +1157,7 @@ namespace ReleaseBuilder
             return text + ", about " + minutes + (minutes == 1 ? " minute left" : " minutes left");
         }
 
-        static string SizeText(long bytes)
+        public static string SizeText(long bytes)
         {
             return bytes >= 1000000000 ? (bytes / 1000000000.0).ToString("0.00") + " GB" : (bytes / 1000000.0).ToString("0.0") + " MB";
         }
@@ -895,19 +1191,22 @@ namespace ReleaseBuilder
 
             Shape.Card(g, new Rectangle(24, 138, 912, 56), Card);
             Text_(g, "Send files to", _toonSmall, Outline, new Rectangle(42, 138, 120, 56));
-            Text_(g, _settings.Release, _ui, Outline, new Rectangle(164, 138, 504, 56), TextFormatFlags.PathEllipsis);
+            Text_(g, _settings.Output, _ui, Outline, new Rectangle(164, 138, 504, 56), TextFormatFlags.PathEllipsis);
 
-            Shape.Card(g, new Rectangle(24, 206, 536, 354), Card);
+            Shape.Card(g, new Rectangle(24, 202, 912, 56), Card);
+            TextRenderer.DrawText(g, KindText(), _small, new Rectangle(334, 206, 594, 48), Outline, TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+
+            Shape.Card(g, new Rectangle(24, 274, 536, 354), Card);
             for (var step = 0; step < 4; step++)
-                DrawStep(g, step, 218 + step * 84);
+                DrawStep(g, step, 286 + step * 84);
 
-            Shape.Card(g, new Rectangle(576, 206, 360, 354), Card);
-            Text_(g, _log.Visible ? "Details" : "Finished files", _toonSmall, Outline, new Rectangle(596, 214, 200, 36));
+            Shape.Card(g, new Rectangle(576, 274, 360, 354), Card);
+            Text_(g, _log.Visible ? "Details" : "Finished files", _toonSmall, Outline, new Rectangle(596, 282, 200, 36));
             if (!_log.Visible)
                 DrawFiles(g);
 
-            DrawBar(g, new Rectangle(24, 574, 912, 46));
-            DrawNote(g, new Rectangle(28, 624, 904, 70));
+            DrawBar(g, new Rectangle(24, 642, 912, 46));
+            DrawNote(g, new Rectangle(28, 692, 904, 70));
         }
 
         void DrawStep(Graphics g, int step, int top)
@@ -972,14 +1271,14 @@ namespace ReleaseBuilder
                     }
             if (files.Count == 0)
             {
-                Text_(g, "Each file shows up here as it's made.", _ui, Soft, new Rectangle(596, 256, 320, 30));
+                Text_(g, "Each file shows up here as it's made.", _ui, Soft, new Rectangle(596, 324, 320, 30));
                 return;
             }
             var tall = Math.Min(24f, 264f / files.Count);
             long all = 0;
             for (var index = 0; index < files.Count; index++)
             {
-                var top = (int)(252 + index * tall);
+                var top = (int)(320 + index * tall);
                 using (var brush = new SolidBrush(Green))
                     g.FillEllipse(brush, 598, top + tall / 2 - 4, 8, 8);
                 Text_(g, files[index].Name, _small, Outline, new Rectangle(612, top, 200, (int)tall));
@@ -987,9 +1286,9 @@ namespace ReleaseBuilder
                 all += files[index].Size;
             }
             using (var pen = new Pen(Color.FromArgb(200, 216, 234), 1.5f))
-                g.DrawLine(pen, 598, 524, 914, 524);
-            Text_(g, files.Count + (files.Count == 1 ? " file" : " files"), _uiBold, Outline, new Rectangle(596, 526, 160, 28));
-            Text_(g, SizeText(all), _uiBold, Outline, new Rectangle(756, 526, 158, 28), TextFormatFlags.Right);
+                g.DrawLine(pen, 598, 592, 914, 592);
+            Text_(g, files.Count + (files.Count == 1 ? " file" : " files"), _uiBold, Outline, new Rectangle(596, 594, 160, 28));
+            Text_(g, SizeText(all), _uiBold, Outline, new Rectangle(756, 594, 158, 28), TextFormatFlags.Right);
         }
 
         void DrawBar(Graphics g, Rectangle area)
@@ -998,7 +1297,7 @@ namespace ReleaseBuilder
             using (var brush = new SolidBrush(Outline))
                 g.FillPath(brush, path);
             var inner = Rectangle.Inflate(area, -4, -4);
-            var failed = _builder != null && !_builder.Running && !_builder.Finished;
+            var failed = _pub != null ? !_pub.Running && !_pub.Finished : _builder != null && !_builder.Running && !_builder.Finished;
             var wide = (int)(inner.Width * _shown);
             if (wide > 0)
             {
@@ -1012,7 +1311,8 @@ namespace ReleaseBuilder
                     using (var brush = new SolidBrush(Color.FromArgb(110, 255, 255, 255)))
                         g.FillPath(brush, path);
             }
-            var caption = _builder == null ? "Ready when you are!"
+            var caption = _pub != null ? (_pub.Finished ? "It's out!" : _pub.Running ? (int)(_shown * 100) + "%" : _pub.Stopping ? "Stopped" : "It didn't finish")
+                : _builder == null ? "Ready when you are!"
                 : _builder.Finished ? "All done!"
                 : _builder.Running ? (int)(_shown * 100) + "%"
                 : _builder.Stopping ? "Stopped" : "It didn't finish";
@@ -1023,12 +1323,17 @@ namespace ReleaseBuilder
         void DrawNote(Graphics g, Rectangle area)
         {
             string text;
-            if (_builder == null)
+            if (_pub != null)
+                text = _pub.Running ? _pub.Doing
+                    : _pub.Finished ? _pub.Plan.Tag + " is out for everyone on " + (_pub.Plan.Main ? "Main" : "Experimental") + ". If it needs a server update, type tt update on your server now."
+                    : _pub.Problem ?? "Something went wrong.";
+            else if (_builder == null)
                 text = "This takes about ten minutes. You can keep using your PC, but close the game and the launcher first.";
             else if (_builder.Running)
                 text = LeftText();
             else if (_builder.Finished)
-                text = "It took " + Clock(_builder.Took[0] + _builder.Took[1] + _builder.Took[2] + _builder.Took[3]) + ". Now make a new release on GitHub with a new version number, and upload everything in this folder.";
+                text = "It took " + Clock(_builder.Took[0] + _builder.Took[1] + _builder.Took[2] + _builder.Took[3]) + ". Press Publish when you want it to go out."
+                    + (_builder.UpdateSize > Heavy ? " This small update has grown to " + SizeText(_builder.UpdateSize) + ", so think about a full game instead." : "");
             else
                 text = _builder.Problem ?? "Something went wrong.";
             TextRenderer.DrawText(g, text, _uiBold, area, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -1086,13 +1391,15 @@ namespace ReleaseBuilder
 
 #if SHOTS
         string _shots;
+        string _publishAs;
         int _shotAt;
         int _stopAt;
         void Shot()
         {
-            if (_stopAt > 0 && (DateTime.Now - _builder.Began).TotalSeconds > _stopAt && !_builder.Stopping && _builder.Running)
+            var running = _pub != null ? _pub.Running : _builder.Running;
+            if (_stopAt > 0 && _builder != null && (DateTime.Now - _builder.Began).TotalSeconds > _stopAt && !_builder.Stopping && _builder.Running)
                 _builder.Stop();
-            if (_shots == null || (_shotAt++ % 50 != 0 && _builder.Running))
+            if (_shots == null || (_shotAt++ % 50 != 0 && running))
                 return;
             using (var picture = new Bitmap(ClientSize.Width, ClientSize.Height))
             {
@@ -1104,7 +1411,7 @@ namespace ReleaseBuilder
                 foreach (Control control in Controls)
                     if (control.Visible)
                         control.DrawToBitmap(picture, control.Bounds);
-                picture.Save(Path.Combine(_shots, (_builder.Running ? (_shotAt / 50).ToString("000") : "end") + ".png"), ImageFormat.Png);
+                picture.Save(Path.Combine(_shots, (running ? (_shotAt / 50).ToString("000") : "end") + ".png"), ImageFormat.Png);
             }
         }
 #endif

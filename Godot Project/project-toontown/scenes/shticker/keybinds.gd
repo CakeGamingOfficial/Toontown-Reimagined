@@ -11,19 +11,19 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN]
 
-const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
+const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
 const PAD_LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
 ]
 const PAD_DEFAULTS: Array[int] = [
 	int(JOY_BUTTON_DPAD_UP), int(JOY_BUTTON_DPAD_DOWN), int(JOY_BUTTON_DPAD_LEFT), int(JOY_BUTTON_DPAD_RIGHT),
-	int(JOY_BUTTON_A), _AXIS + int(JOY_AXIS_TRIGGER_LEFT), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER),
+	int(JOY_BUTTON_A), _AXIS + int(JOY_AXIS_TRIGGER_LEFT), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER), -1,
 	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), int(JOY_BUTTON_BACK), -1, -1,
 ]
 
@@ -362,6 +362,11 @@ static func _ensure() -> void:
 				break
 	if not config.has_section_key("pad", "run") and not _only("run", _pad, PAD_ACTIONS):
 		_pad["run"] = -1
+	if not config.has_section_key("keys", "cogs"):
+		for unused: Key in [KEY_G, KEY_H, KEY_J, KEY_K, KEY_NONE]:
+			_keys["cogs"] = unused
+			if _only("cogs", _keys, ACTIONS):
+				break
 	if not config.has_section_key("keys", "dive"):
 		for open: Key in [KEY_C, KEY_V, KEY_X, KEY_Z]:
 			_keys["dive"] = open

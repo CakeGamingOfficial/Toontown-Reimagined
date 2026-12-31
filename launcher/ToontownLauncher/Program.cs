@@ -7,6 +7,9 @@ using System.Windows.Forms;
 // one in a release is newer.
 [assembly: AssemblyVersion("2.0.*")]
 [assembly: AssemblyTitle("Toontown Reimagined Launcher")]
+[assembly: AssemblyDescription("Downloads, updates and starts Toontown Reimagined.")]
+[assembly: AssemblyCompany("Toontown Reimagined")]
+[assembly: AssemblyProduct("Toontown Reimagined")]
 
 namespace ToontownLauncher
 {

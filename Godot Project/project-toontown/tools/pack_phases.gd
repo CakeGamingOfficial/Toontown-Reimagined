@@ -8,14 +8,21 @@ extends SceneTree
 ## finished files go. With --check it reads the finished files back instead,
 ## and compares every file in them with what went in.
 ##
+## --base= makes a small update instead. It names a list of what is in the last
+## full release, written by the release builder. Only two files come out:
+## Toontown.pck, and update_<that release>.pck with everything that is new or
+## different in the phase files. The game opens that one last, over the others.
+##
 ## The bat runs this from tools/packer, an empty project. Inside the real one a
 ## run without a window would start a district server.
 
 ## Which phase each part of the game goes in. The numbers follow the original
 ## game's phase folders. Phase 14 is new, for Funny Farm. The longest matching
-## start wins. Anything that nothing here matches stays in Toontown.pck, so a
-## new folder is never left out.
+## start wins. A new folder of art goes in 3.5 until it gets a line of its own.
+## Everything else, such as the scripts, stays in Toontown.pck. Every small update
+## carries that one whole, so keep it small.
 const _RULES := {
+	"assets/": "3.5",
 	"assets/toons/": "3",
 	"assets/gui/": "3",
 	"assets/audio/": "3.5",
@@ -70,6 +77,7 @@ const _MAIN := "Toontown.pck"
 ## The game reads this from Toontown.pck to know which phase files to open.
 const _LIST := "phases.txt"
 const _MANIFEST := "manifest.json"
+const _UPDATE := "update_%s.pck"
 ## Godot exports these by itself, or the export filter names them. It leaves
 ## out every other file under assets, such as the animations, so those are
 ## added here. A new kind of animation can not be forgotten.
@@ -93,12 +101,13 @@ const _WARN := 1950000000
 var _root := ""
 var _from := ""
 var _out := ""
-
+var _base := ""
 
 ## The script that squeezes animations and opens them again.
 var _opener: GDScript
 ## Squeezed files, as name to the fingerprint of the file before.
 var _before := {}
+var _gone: Array[String] = []
 var _jobs: Array = []
 var _saved := 0
 var _tell := false
@@ -114,6 +123,8 @@ func _init() -> void:
 			_from = arg.trim_prefix("--from=").replace("\\", "/")
 		elif arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=").replace("\\", "/")
+		elif arg.begins_with("--base="):
+			_base = arg.trim_prefix("--base=").replace("\\", "/")
 		elif arg == "--check":
 			check = true
 		elif arg == "--progress":
@@ -174,41 +185,125 @@ func _build() -> bool:
 		return false
 	if not _squeeze_all(packs):
 		return false
+	if _base != "":
+		return _build_small(packs)
 	var names: Array[String] = []
 	for pack: String in packs:
 		if pack != _MAIN:
 			names.append(pack)
 	names.sort_custom(func(a: String, b: String) -> bool: return a.trim_prefix("phase_").to_float() < b.trim_prefix("phase_").to_float())
-	var list := _out.path_join(_LIST)
-	var file := FileAccess.open(list, FileAccess.WRITE)
-	if file == null:
-		printerr("Could not write in %s." % _out)
-		return false
-	file.store_string("\n".join(names) + "\n")
-	file.close()
-	_put(packs, _MAIN, _LIST, list)
 	var manifest := {}
 	names.append(_MAIN)
 	for pack in names:
 		_steps += (packs[pack] as Array).size() * 2
+	var lines: Array[String] = []
 	for pack in names:
+		if pack == _MAIN and not _list(packs, lines):
+			return false
 		if not _write(pack, packs[pack] as Array, manifest):
 			return false
-	DirAccess.remove_absolute(list)
-	for job: Array in _jobs:
-		DirAccess.remove_absolute(String(job[1]))
-	DirAccess.remove_absolute(_out.path_join(_TEMP))
+		lines.append("%s %d" % [pack, _size_of(_out.path_join(pack))])
+	_sweep()
 	print("  Files that are the same share one copy, which saved %.1f MB." % (float(_saved) / 1000000.0))
 	if manifest.size() != exported.size() + added + 1:
 		printerr("Some files were lost: %d went in, %d came out." % [exported.size() + added + 1, manifest.size()])
 		return false
-	file = FileAccess.open(_out.path_join(_MANIFEST), FileAccess.WRITE)
-	if file == null:
+	return _save_plan(names, manifest)
+
+
+## The last full release's phase files stay as they are on the player's computer.
+## This works out what has to lie on top of them for the game to come out right.
+func _build_small(packs: Dictionary) -> bool:
+	var plan: Variant = JSON.parse_string(FileAccess.get_file_as_string(_base))
+	if not plan is Dictionary or not (plan as Dictionary).has_all(["tag", "packs"]):
+		printerr("Could not read %s." % _base)
+		return false
+	var tag := String((plan as Dictionary)["tag"])
+	var update := _UPDATE % tag
+	# What the old phase files give the game, as name to fingerprint.
+	var old := {}
+	var lines: Array[String] = []
+	var phases := (plan as Dictionary)["packs"] as Dictionary
+	for pack: String in phases:
+		var row := phases[pack] as Dictionary
+		lines.append("%s %d" % [pack, int(row["size"])])
+		old.merge(row["files"] as Dictionary, true)
+	if old.is_empty():
+		printerr("%s has no phase files in it." % tag)
+		return false
+	print("Finding what changed since %s ..." % tag)
+	var fresh := {_MAIN: [], update: []}
+	var whole := {}
+	for pack: String in packs:
+		for entry: Array in packs[pack]:
+			var item := String(entry[0])
+			var sum := FileAccess.get_md5(String(entry[1]))
+			whole[item] = sum
+			# An old phase file would lie over a file in Toontown.pck too.
+			if pack == _MAIN and not old.has(item):
+				(fresh[_MAIN] as Array).append(entry)
+			elif String(old.get(item, "")) != sum:
+				(fresh[update] as Array).append(entry)
+	_gone.clear()
+	for item: String in old:
+		if not whole.has(item):
+			_gone.append(item)
+	var manifest := {}
+	_steps = ((fresh[update] as Array).size() + (fresh[_MAIN] as Array).size()) * 2
+	if not _write(update, fresh[update] as Array, manifest, _gone):
+		return false
+	lines.append("%s %d" % [update, _size_of(_out.path_join(update))])
+	if not _list(fresh, lines) or not _write(_MAIN, fresh[_MAIN] as Array, manifest):
+		return false
+	_sweep()
+	# Lay the pieces over each other and see that the whole game comes out.
+	var got := old.duplicate()
+	for item in _gone:
+		got.erase(item)
+	got.merge(manifest, true)
+	got.erase(_LIST)
+	if got.hash() != whole.hash() and not got.recursive_equal(whole, 2):
+		printerr("The small update does not add up to the whole game.")
+		return false
+	print("  %d files are new or different, and %d are gone." % [(fresh[update] as Array).size(), _gone.size()])
+	return _save_plan([_MAIN, update], manifest)
+
+
+## The list the game reads from Toontown.pck: each phase file and how big it is.
+func _list(packs: Dictionary, lines: Array[String]) -> bool:
+	var file := FileAccess.open(_out.path_join(_LIST), FileAccess.WRITE)
+	if file == null or not file.store_string("\n".join(lines) + "\n"):
 		printerr("Could not write in %s." % _out)
 		return false
-	file.store_string(JSON.stringify({"packs": names, "files": manifest, "squeezed": _before}))
+	file.close()
+	_put(packs, _MAIN, _LIST, _out.path_join(_LIST))
+	return true
+
+
+func _save_plan(names: Array[String], manifest: Dictionary) -> bool:
+	var squeezed := {}
+	for item: String in _before:
+		if manifest.has(item):
+			squeezed[item] = _before[item]
+	var file := FileAccess.open(_out.path_join(_MANIFEST), FileAccess.WRITE)
+	if file == null or not file.store_string(JSON.stringify({"packs": names, "files": manifest, "squeezed": squeezed})):
+		printerr("Could not write in %s." % _out)
+		return false
 	file.close()
 	return true
+
+
+## Throws out the working files.
+func _sweep() -> void:
+	DirAccess.remove_absolute(_out.path_join(_LIST))
+	for job: Array in _jobs:
+		DirAccess.remove_absolute(String(job[1]))
+	DirAccess.remove_absolute(_out.path_join(_TEMP))
+
+
+func _size_of(path: String) -> int:
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file.get_length() if file != null else 0
 
 
 func _check() -> bool:
@@ -359,7 +454,8 @@ func _put(packs: Dictionary, pack: String, item: String, source: String) -> void
 
 ## The files go in by name, so a pack with nothing new in it comes out exactly
 ## the same as last time and nobody has to download it again.
-func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
+## `gone` has files from the packs under this one that the game should not see any more.
+func _write(pack: String, files: Array, manifest: Dictionary, gone: Array[String] = []) -> bool:
 	var path := _out.path_join(pack)
 	files.sort_custom(func(a: Array, b: Array) -> bool: return String(a[0]) < String(b[0]))
 	var packer := PCKPacker.new()
@@ -390,6 +486,10 @@ func _write(pack: String, files: Array, manifest: Dictionary) -> bool:
 			var opened := FileAccess.open(source, FileAccess.READ)
 			bytes += opened.get_length() if opened != null else 0
 		_step(1)
+	for item in gone:
+		if packer.add_file_removal("res://" + item) != OK:
+			printerr("Could not take out %s." % item)
+			return false
 	if _tell:
 		print("@write %d %d %s" % [files.size(), bytes, pack])
 	if packer.flush() != OK:

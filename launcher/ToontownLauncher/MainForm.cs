@@ -16,14 +16,14 @@ using System.Windows.Forms;
 
 namespace ToontownLauncher
 {
-    sealed class MainForm : Form, IPainted
+    sealed partial class MainForm : Form, IPainted
     {
         const int Wide = 1024;
         const int Tall = 760;
         static readonly RectangleF NewsAt = new RectangleF(598, 74, 408, 460);
         static readonly RectangleF BoardAt = new RectangleF(16, 552, 992, 194);
         const int MostServers = 6;
-        static readonly RectangleF SettingsAt = new RectangleF(188, 52, 648, 656);
+        static readonly RectangleF SettingsAt = new RectangleF(188, 42, 648, 690);
         static readonly RectangleF ServersAt = new RectangleF(202, 70, 620, 590);
         static readonly RectangleF NotesAt = new RectangleF(152, 64, 720, 620);
         static readonly RectangleF CreditsAt = new RectangleF(252, 190, 520, 356);
@@ -384,7 +384,10 @@ namespace ToontownLauncher
             _credits = BuildCredits();
             _notesCard = BuildNotes();
             _servers = BuildServers();
-            _overlays = new[] { _settings, _credits, _notesCard, _servers };
+            _toons = BuildToons();
+            _fresh = BuildFresh();
+            _where = BuildWhere();
+            _overlays = new[] { _settings, _credits, _notesCard, _servers, _toons, _fresh, _where };
         }
 
         Overlay MakeOverlay()
@@ -425,12 +428,16 @@ namespace ToontownLauncher
                 Button(card, "Minimize", Tab, 18f, x + 201, y + 380, 190, 42, delegate { ChooseAfter("minimize"); }),
                 Button(card, "Close", Tab, 18f, x + 402, y + 380, 190, 42, delegate { ChooseAfter("close"); })
             };
-            Words(card, "Game files", head, Look.Ink, left, 0f, x, y + 428, 300, 26);
+            Words(card, "Game files and help", head, Look.Ink, left, 0f, x, y + 428, 300, 26);
             Button(card, "Repair Game", Color.FromArgb(246, 158, 40), 18f, x, y + 454, 190, 42, RepairGame);
-            Words(card, "Checks every game file, and downloads only the ones that are broken or missing.", Look.Plain(15f), Look.Brown, left, 0f, x + 206, y + 454, 386, 42);
-            _settingsNote = Words(card, "", Look.Plain(15f), Look.Brown, left, 0f, x, y + 502, 592, 26);
-            Button(card, "Cancel", Color.FromArgb(150, 156, 176), 20f, x + 268, y + 572, 156, 52, HideOverlays);
-            Button(card, "Save", Look.Green, 22f, x + 436, y + 572, 156, 52, SaveSettings);
+            Button(card, "My Toons", Look.Blue, 18f, x + 201, y + 454, 190, 42, ShowToons);
+            Button(card, "Copy Report", Look.Blue, 18f, x + 402, y + 454, 190, 42, CopyReport);
+            Words(card, "Repair fixes broken files. My Toons makes backups. A report helps when you ask for help.", Look.Plain(15f), Look.Brown, left, 0f, x, y + 498, 592, 24);
+            _settingsNote = Words(card, "", Look.Plain(15f), Look.Brown, left, 0f, x, y + 526, 592, 26);
+            Words(card, "Game folder: " + ShortPath(GameRoot(), 66), Look.Plain(15f), Look.Brown, left, 0f, x, y + 552, 592, 26);
+            Button(card, "Open Game Folder", Look.Blue, 18f, x, y + 606, 230, 52, OpenGameFolder);
+            Button(card, "Cancel", Color.FromArgb(150, 156, 176), 20f, x + 268, y + 606, 156, 52, HideOverlays);
+            Button(card, "Save", Look.Green, 22f, x + 436, y + 606, 156, 52, SaveSettings);
             return card;
         }
 
@@ -510,8 +517,8 @@ namespace ToontownLauncher
         {
             var tag = CurrentTag();
             _releaseName.Text = !string.IsNullOrEmpty(_remoteName) ? _remoteName : string.IsNullOrEmpty(tag) ? "Toontown Reimagined" : tag;
-            if (!string.IsNullOrEmpty(_remoteNotes))
-                _news.Text = _remoteNotes;
+            if (!string.IsNullOrEmpty(AllNotes()))
+                _news.Text = AllNotes();
             else if (!string.IsNullOrEmpty(_remoteTag))
                 _news.Text = "This release has no patch notes yet.";
             else
@@ -657,8 +664,9 @@ namespace ToontownLauncher
         void FillNotes()
         {
             var tag = CurrentTag();
-            _notesTitle.Text = !string.IsNullOrEmpty(_remoteName) ? _remoteName : string.IsNullOrEmpty(tag) ? "" : tag;
-            _notesBox.Text = string.IsNullOrEmpty(_remoteNotes) ? "This release has no patch notes yet." : _remoteNotes;
+            var missed = Missed().Count;
+            _notesTitle.Text = missed > 1 ? missed + " updates since " + NotesSince() : !string.IsNullOrEmpty(_remoteName) ? _remoteName : string.IsNullOrEmpty(tag) ? "" : tag;
+            _notesBox.Text = string.IsNullOrEmpty(AllNotes()) ? "This release has no patch notes yet." : AllNotes();
         }
 
         async void BeginCheckVersion()
@@ -770,6 +778,7 @@ namespace ToontownLauncher
                 var needed = await PacksToDownload(info, repair);
                 if (needed.Count == 0)
                 {
+                    DropOldUpdates(info);
                     RememberInstalled(info.Tag);
                     ClearPartials(null);
                     SetPatch(repair ? "Every file is in good shape. Nothing needed a repair." : "Up to date (" + info.Tag + ").", 100);
@@ -778,7 +787,14 @@ namespace ToontownLauncher
                 }
                 if (GameStart.IsRunning(GameExe()))
                     throw new InvalidOperationException("Close the game first, then try again.");
+                if (!_agreed && NothingYet())
+                {
+                    FinishUpdate(false, mode);
+                    AskWhere(needed, delegate { RunUpdate(launch, repair); });
+                    return;
+                }
                 await DownloadAll(needed);
+                DropOldUpdates(info);
                 RememberInstalled(info.Tag);
                 ShowVersion();
                 ClearPartials(null);
@@ -872,14 +888,10 @@ namespace ToontownLauncher
                 GameStart.HandToGame(hwnd);
                 _handOff.Stop();
                 Music.Stop();
-                if (_config.AfterStart == "minimize")
-                {
-                    StepAside(GameStart.WindowProcessId(hwnd));
-                    return;
-                }
-                if (_config.AfterStart != "close")
-                    GameStart.ReopenWhenGameExits(GameStart.WindowProcessId(hwnd), Application.ExecutablePath);
-                Close();
+                if (_config.AfterStart == "close")
+                    Close();
+                else
+                    StepAside(GameStart.WindowProcessId(hwnd), _config.AfterStart != "minimize");
                 return;
             }
             if (_handOffTries >= 75)
@@ -969,6 +981,9 @@ namespace ToontownLauncher
 
         void RememberInstalled(string tag)
         {
+            var had = _config.TagFor(PlayChannel());
+            if (had.Length > 0 && had != tag)
+                _config.SetCameFrom(PlayChannel(), had);
             _config.SetTag(PlayChannel(), tag ?? "");
             try { _config.Save(_configPath); }
             catch (Exception) { }
@@ -1074,6 +1089,8 @@ namespace ToontownLauncher
                 _remoteName = "";
                 _remotePage = "";
                 _remoteNotes = "";
+                _history = new List<ReleaseNote>();
+                _waiting = null;
             }
             try
             {
@@ -1103,6 +1120,7 @@ namespace ToontownLauncher
             _remoteName = info.Name;
             _remotePage = info.Page;
             _remoteNotes = info.Body;
+            _history = info.History;
         }
 
         void OpenReleasePage()
@@ -1214,7 +1232,7 @@ namespace ToontownLauncher
                         return;
                     SetPatch("Checking " + label + "...", pct);
                 });
-                if (!await PackFile.MatchesAsync(dest, pack, progress, _cancel.Token))
+                if (!await PackFile.KnownAsync(dest, pack, all, progress, _cancel.Token))
                     needed.Add(pack);
             }
             // Toontown.exe is checked even when the release is already installed. An
@@ -1232,6 +1250,17 @@ namespace ToontownLauncher
             }
             checking = false;
             return needed;
+        }
+
+        // A small update that this release does not use only takes up room.
+        void DropOldUpdates(ReleaseInfo info)
+        {
+            foreach (var path in Directory.GetFiles(ChannelDir(), "update_*.pck"))
+            {
+                var name = Path.GetFileName(path);
+                if (ReleaseClient.UpdateName.IsMatch(name) && !info.Packs.Exists(delegate (ReleasePack pack) { return string.Equals(pack.Name, name, StringComparison.OrdinalIgnoreCase); }))
+                    SelfUpdate.Remove(path);
+            }
         }
 
         bool HasPartials()
@@ -1282,6 +1311,8 @@ namespace ToontownLauncher
                         }
                     }
                     PackFile.Replace(keep[i], dest);
+                    if (pack.Sha256.Length > 0)
+                        PackFile.WriteSeen(dest, pack);
                     _meter.Finished += Math.Max(0, pack.Size);
                     _meter.Current = 0;
                 }
@@ -1307,6 +1338,9 @@ namespace ToontownLauncher
         // Runs twice a second: the download line, and the server lamp on the Join tab.
         void OnHalfSecond()
         {
+            if (!Visible)
+                return;
+            LookForNews();
             if (_meter != null && _meterLabel != null)
                 SetPatch(_meterLabel + _meter.Words(), _meter.Percent);
             if (WindowState == FormWindowState.Minimized)
@@ -1519,6 +1553,7 @@ namespace ToontownLauncher
                 }
                 catch (Exception)
                 {
+                    SelfUpdate.PutBack();
                 }
             }
             ShowReady();
@@ -1571,11 +1606,14 @@ namespace ToontownLauncher
             ApplyAfterChoice();
         }
 
-        // Waits in the taskbar until the game closes.
-        void StepAside(int gameId)
+        // Waits until the game closes, in the taskbar or out of sight.
+        void StepAside(int gameId, bool hide)
         {
             _musicPlaying = false;
-            WindowState = FormWindowState.Minimized;
+            if (hide)
+                Hide();
+            else
+                WindowState = FormWindowState.Minimized;
             try
             {
                 var game = Process.GetProcessById(gameId);
@@ -1583,22 +1621,28 @@ namespace ToontownLauncher
                 game.EnableRaisingEvents = true;
                 game.Exited += delegate
                 {
-                    if (IsDisposed || !IsHandleCreated)
-                        return;
-                    BeginInvoke((Action)delegate
-                    {
-                        _game = null;
-                        ShowVersion();
-                        PlayMusic();
-                    });
+                    if (!IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)GameOver);
                 };
                 if (game.HasExited)
-                    _game = null;
+                    GameOver();
             }
             catch (Exception)
             {
-                _game = null;
+                GameOver();
             }
+        }
+
+        void GameOver()
+        {
+            _game = null;
+            if (!Visible)
+            {
+                Show();
+                Activate();
+            }
+            ShowVersion();
+            PlayMusic();
         }
 
         static string QuoteArg(string text)
