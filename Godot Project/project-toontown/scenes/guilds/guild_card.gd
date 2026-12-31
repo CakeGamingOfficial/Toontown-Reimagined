@@ -7,6 +7,7 @@ extends Control
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
 const _TASKS := preload("res://scenes/guilds/guild_tasks.gd")
+const _BOOK := preload("res://scenes/guilds/guild_book.gd")
 const _PURPLE := Color(0.58, 0.4, 0.9)
 const _GREEN := Color(0.25, 0.72, 0.32)
 const _GREY := Color(0.55, 0.6, 0.72)
@@ -67,7 +68,7 @@ func _draw() -> void:
 	var middle := left + room * 0.5
 	_ART.write(self, _TASKS.words(id, level, goal), Vector2(middle, tall * 0.385), int(unit * 0.165), room, _ART.INK)
 	var foot := tall * 0.845
-	var pay := "%d beans each, %d guild coins" % [_TASKS.beans(id, level), _TASKS.coins(id, level)]
+	var pay := "%d beans each, %d guild coins" % [_BOOK.task_beans(id, level), _TASKS.coins(id, level)]
 	if offer:
 		_ART.write(self, pay, Vector2(left, tall * 0.7), int(unit * 0.14), room - unit * 0.85, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 		return

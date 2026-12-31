@@ -104,6 +104,14 @@ var _bonus_track := -1
 const _PROP_BONUS := Color(1.0, 0.6, 0.0, 1.0)
 ## The track the Office Clerk stamped. Nobody can use it this round.
 var denied := -1
+## How many other Toons are in the battle. Toon-Up is for them, so it is gray when there are none.
+var others := -1:
+	set(count):
+		if others == count:
+			return
+		others = count
+		if is_inside_tree() and _waiting:
+			_layout()
 var _denied_marks: Array[TextureRect] = []
 ## The track the Metronome remembers from this Toon. It does half damage to him.
 var heard := -1
@@ -890,6 +898,11 @@ func _xp_line(track: int) -> String:
 	return "%d points to %s." % [left, gag]
 
 
+## Whether nothing in this track can be used this round.
+func shut(track: int) -> bool:
+	return track == denied or (track == ToonLoadout.TOON_UP and others == 0)
+
+
 func _paint_slot(track: int, level: int) -> void:
 	if _loadout == null:
 		return
@@ -902,7 +915,7 @@ func _paint_slot(track: int, level: int) -> void:
 	var buffed := _loadout.is_organic(track, level) or track == _bonus_track
 	var outline := Color.WHITE if buffed else Color(0.05, 0.12, 0.28)
 	_counts[index].add_theme_color_override("font_outline_color", outline)
-	var blocked := owned <= 0 or track == denied
+	var blocked := owned <= 0 or shut(track)
 	var slot := _slots[index]
 	slot.disabled = blocked
 	if blocked:
@@ -974,6 +987,8 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
 		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
+	if track == ToonLoadout.TOON_UP and others == 0:
+		_detail_data.text = "Toon-Up is for other Toons.\nYou are the only one here."
 	if soaked.has(track) and track != denied:
 		_detail_data.text += "\nThe Wet Blanket soaked this track.\nHalf damage!"
 	if track == heard and track != denied:
@@ -990,6 +1005,8 @@ func _show_detail(track: int, level: int) -> void:
 func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int) -> String:
 	if track == ToonLoadout.TOON_UP:
 		var chance := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
+		if ToonLoadout.affects_group(track, level) and others > 1:
+			return "Heals %d Toons %d laff each    %d%% to hit" % [others, base / others, chance]
 		return "Heals %d laff    %d%% to hit" % [base, chance]
 	if track == 1:
 		return "100%% to hit    sets %d trap damage" % base
@@ -1163,7 +1180,7 @@ func _select_track(track: int) -> void:
 func _hold_gag(track: int, level: int) -> void:
 	if not _waiting:
 		return
-	if track >= 0 and (track == denied or _loadout == null or _loadout.count_of(track, level) <= 0):
+	if track >= 0 and (shut(track) or _loadout == null or _loadout.count_of(track, level) <= 0):
 		return
 	_draft = Vector2i(track, level)
 	_hide_sos()

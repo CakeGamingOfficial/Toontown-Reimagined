@@ -279,6 +279,7 @@ func _send() -> void:
 		"av": av,
 		"name": style.display_name(),
 		"guild": preload("res://scenes/guilds/guild_book.gd").called(),
+		"guild_ink": preload("res://scenes/guilds/guild_book.gd").ink(),
 		"title": _title(),
 		"x": where.x,
 		"y": where.y,
@@ -486,6 +487,7 @@ func _apply(channel: String) -> void:
 	actor.set_meta("av", int(state.get("av", 0)))
 	actor.set_meta("gm", int(state.get("gm", 0)))
 	actor.set_meta("guild", String(state.get("guild", "")).left(24))
+	actor.set_meta("guild_ink", int(state.get("guild_ink", 0)))
 	# Only the number is sent, so nobody can write a title of their own.
 	actor.set_meta("title", String(ToonTasks.TITLES.get(int(state.get("title", 0)), "")))
 	actor.set_meta("hp", int(state.get("hp", 15)))

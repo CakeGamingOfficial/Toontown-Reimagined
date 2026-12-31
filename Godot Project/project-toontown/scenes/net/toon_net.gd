@@ -426,20 +426,6 @@ static func share_dev(kind: String, state: Dictionary) -> void:
 		net._share_dev.rpc_id(1, kind, packed)
 
 
-## A public party listing. The host id is the sender, so one toon cannot
-## overwrite another toon's party.
-static func share_party(state: Dictionary) -> void:
-	var net := live()
-	if net == null or net._role == "offline":
-		return
-	var packed := net._pack(state) as Dictionary
-	if is_authority():
-		net._store("party:%d" % peer_id(), packed)
-		return
-	if net._role == "client":
-		net._share_party.rpc_id(1, packed)
-
-
 static func minigolf_act(kind: String, a: int, b: float, c: float) -> void:
 	var net := live()
 	if net == null:
@@ -3725,13 +3711,6 @@ func _share_dev(kind: String, state: Dictionary) -> void:
 	if kind != "gags" and kind != "cogs" and kind != "rules" and kind != "boss" and kind != "fireworks" and kind != "catalog":
 		return
 	_store("dev:" + kind, state)
-
-
-@rpc("any_peer", "reliable")
-func _share_party(state: Dictionary) -> void:
-	if not is_authority():
-		return
-	_store("party:%d" % multiplayer.get_remote_sender_id(), state)
 
 
 @rpc("any_peer", "reliable")

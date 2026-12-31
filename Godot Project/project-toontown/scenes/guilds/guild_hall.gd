@@ -8,6 +8,7 @@ extends RefCounted
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _TASKS := preload("res://scenes/guilds/guild_tasks.gd")
 const _BOOSTS := preload("res://scenes/guilds/guild_boosts.gd")
+const _LEVELS := preload("res://scenes/guilds/guild_levels.gd")
 const _PATH := "user://guilds.json"
 const MOST := 50
 ## How many ToonTasks a guild can work on at once.
@@ -25,7 +26,7 @@ const _MOST_GAIN := 20
 ## The most a Toon can give at once, and the most the guild bank holds.
 const MOST_GIVEN := 1000
 const _BANK_MOST := 1000000
-## What new ToonTasks to choose from cost the guild bank.
+## What new ToonTasks to choose from cost the guild bank, until a guild level makes it less.
 const REROLL := 100
 const _SAVE_EVERY := 3.0
 const _TELL_EVERY := 1.0
@@ -189,6 +190,18 @@ func handle(msg: Dictionary, peer: int) -> void:
 				_boost(id, peer, String(msg.get("booster", "")), int(msg.get("length", -1)))
 			else:
 				_note(peer, "Only the leader and officers can buy boosters.")
+		"message":
+			var said := int(msg.get("message", 0))
+			if rank >= OFFICER and said >= 0 and said < _LEVELS.MESSAGES.size() and bool(_LEVELS.perk(_level(id), "message", false)):
+				_guild(id)["message"] = said
+				_keep()
+				_send_all(id)
+		"ink":
+			var ink := int(msg.get("ink", 0))
+			if rank >= OFFICER and _LEVELS.ink_open(ink, _level(id)):
+				_guild(id)["ink"] = ink
+				_keep()
+				_send_all(id)
 		"gain":
 			_gain(id, av, int(msg.get("run", 0)), int(msg.get("many", 0)))
 		"say":
@@ -210,6 +223,10 @@ func _open() -> void:
 		# A task that has been taken out of the game since.
 		_guild(id)["tasks"] = _tasks(id).filter(_real)
 		_share_old(id)
+		# A guild from before levels keeps what it has done.
+		if not _guild(id).has("points"):
+			_guild(id)["points"] = int(_guild(id).get("done", 0)) * _LEVELS.OLD_TASK
+			_keep()
 
 
 ## Boosters used to run out at one moment for the whole guild. Whatever is left of those now
@@ -269,6 +286,19 @@ func _task(id: String, run: int) -> Dictionary:
 	return {}
 
 
+func _level(id: String) -> int:
+	return _LEVELS.level(int(_guild(id).get("points", 0)))
+
+
+## Starts the weekly goal over on a Monday.
+func _turn_week(id: String) -> void:
+	var week := _LEVELS.week(_now())
+	if int(_guild(id).get("week", -1)) != week:
+		_guild(id)["week"] = week
+		_guild(id)["week_done"] = 0
+		_keep()
+
+
 func _name(id: String) -> String:
 	return String(_guild(id)["name"])
 
@@ -307,7 +337,7 @@ func _make(av: int, peer: int, raw: String) -> void:
 			_note(peer, "There is already a guild called %s. Try another name!" % _name(id))
 			return
 	var fresh := str(_number())
-	(_root["guilds"] as Dictionary)[fresh] = {"name": called, "made": _now(), "done": 0, "bank": 0, "coins": 0, "members": {}, "tasks": [], "offers": []}
+	(_root["guilds"] as Dictionary)[fresh] = {"name": called, "made": _now(), "done": 0, "points": 0, "bank": 0, "coins": 0, "members": {}, "tasks": [], "offers": []}
 	_add(fresh, av, LEADER)
 	_offer(fresh, "")
 	_social._tell(peer, {"kind": "guild", "do": "made"})
@@ -468,10 +498,11 @@ func _reroll(id: String, peer: int) -> void:
 	if _tasks(id).size() >= SLOTS:
 		return
 	var bank := int(_guild(id).get("bank", 0))
-	if bank < REROLL:
-		_note(peer, "The guild bank needs %d jellybeans for that." % REROLL)
+	var price := int(_LEVELS.perk(_level(id), "reroll", REROLL))
+	if bank < price:
+		_note(peer, "The guild bank needs %d jellybeans for that." % price)
 		return
-	_guild(id)["bank"] = bank - REROLL
+	_guild(id)["bank"] = bank - price
 	_offer(id, "")
 	_send_all(id)
 
@@ -481,10 +512,11 @@ func _boost(id: String, peer: int, kind: String, length: int) -> void:
 		return
 	var pick: Dictionary = _BOOSTS.LENGTHS[length]
 	var coins := int(_guild(id).get("coins", 0))
-	if coins < int(pick["coins"]):
-		_note(peer, "Your guild needs %d guild coins for that. Finish guild ToonTasks to earn more!" % int(pick["coins"]))
+	var price := _LEVELS.cost(int(pick["coins"]), _level(id))
+	if coins < price:
+		_note(peer, "Your guild needs %d guild coins for that. Finish guild ToonTasks to earn more!" % price)
 		return
-	_guild(id)["coins"] = coins - int(pick["coins"])
+	_guild(id)["coins"] = coins - price
 	_add_time(id, kind, int(pick["minutes"]) * 60)
 	_keep()
 	_send_all(id)
@@ -524,18 +556,45 @@ func _gain(id: String, av: int, run: int, many: int) -> void:
 func _finish(id: String, task: Dictionary) -> void:
 	var done := String(task["id"])
 	var level := int(task["level"])
-	var beans := _TASKS.beans(done, level)
-	_guild(id)["coins"] = int(_guild(id).get("coins", 0)) + _TASKS.coins(done, level)
+	var before := _level(id)
+	var earned := _TASKS.coins(done, level)
+	_pay(id, done, _LEVELS.beans(_TASKS.beans(done, level), before))
+	_guild(id)["coins"] = int(_guild(id).get("coins", 0)) + earned
+	_guild(id)["points"] = int(_guild(id).get("points", 0)) + earned
+	# Everyone who is still here gets a hundred stars between them, by how much they did.
+	var shares: Dictionary = task["shares"]
+	for key: String in shares:
+		if _members(id).has(key):
+			var row: Dictionary = _members(id)[key]
+			row["helped"] = int(row.get("helped", 0)) + roundi(100.0 * int(shares[key]) / maxi(int(task["goal"]), 1))
+	_turn_week(id)
+	_guild(id)["week_done"] = int(_guild(id)["week_done"]) + 1
+	var news: Array[Dictionary] = []
+	for step: Dictionary in _LEVELS.WEEK:
+		if int(step["tasks"]) == int(_guild(id)["week_done"]):
+			_pay(id, "week", int(step["beans"]))
+			_guild(id)["coins"] = int(_guild(id)["coins"]) + int(step["coins"])
+			news.append({"kind": "guild", "do": "week", "tasks": int(step["tasks"])})
+	for reached: int in range(before + 1, _level(id) + 1):
+		_pay(id, "level", _LEVELS.LEVEL_BEANS * reached)
+		news.append({"kind": "guild", "do": "leveled", "level": reached})
 	_tasks(id).erase(task)
 	_guild(id)["done"] = int(_guild(id).get("done", 0)) + 1
 	_offer(id, done)
 	_moved.erase(id)
+	_send_all(id)
+	for key: String in _members(id):
+		for line: Dictionary in news:
+			_social._tell(_social._peer_of(key.to_int()), line)
+
+
+## Something for everyone in the guild to collect.
+func _pay(id: String, what: String, beans: int) -> void:
 	var prizes: Dictionary = _root["prizes"]
 	for key: String in _members(id):
 		var pile: Array = prizes.get(key, [])
-		pile.append({"task": done, "beans": beans})
+		pile.append({"task": what, "beans": beans})
 		prizes[key] = pile
-	_send_all(id)
 
 
 func _collect(av: int, peer: int) -> void:
@@ -595,7 +654,9 @@ func _send_state(av: int) -> void:
 	var id: String = _home.get(av, "")
 	var guild := {}
 	if id != "":
+		_turn_week(id)
 		guild = _guild(id).duplicate(true)
+		guild["days"] = _LEVELS.days_left(_now())
 		guild["id"] = id
 		guild["left"] = _left(id, av)
 	_social._tell(peer, {"kind": "guild", "do": "state", "guild": guild, "prizes": (_root["prizes"] as Dictionary).get(str(av), []), "av": av})

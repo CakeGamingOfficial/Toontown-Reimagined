@@ -22,10 +22,12 @@ static var _skins: Dictionary[String, Dictionary] = {}
 
 
 ## The two big pictures the gags and Cog props are painted from.
-static func ask_pictures() -> void:
+static func picture_files() -> PackedStringArray:
+	var found := PackedStringArray()
 	for kind: String in ["picture", "print"]:
 		if not _paints.has(kind):
-			_AHEAD.ask(_GAGS + ("pictures.png" if kind == "picture" else "cog_pictures.png"))
+			found.append(_GAGS + ("pictures.png" if kind == "picture" else "cog_pictures.png"))
+	return found
 
 
 ## Reads a gag in the background. False when it has no new model.

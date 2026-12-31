@@ -652,6 +652,15 @@ func can_run(fight: Dictionary) -> bool:
 	return true
 
 
+## How many other Toons are still in the battle.
+static func others(fight: Dictionary, peer: int) -> int:
+	var count := 0
+	for body: Dictionary in fight.get("toons", []):
+		if int(body.get("id", 0)) != peer and int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)):
+			count += 1
+	return count
+
+
 func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
 	if not ToonNet.is_authority():
 		return
@@ -678,6 +687,11 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 			return
 		(fight["choices"] as Array).remove_at(existing)
 	if track >= 0 and track == _MINI.denied(fight):
+		_mark_redo(fight, peer)
+		_mark(fight)
+		return
+	# TownBattle.checkHealTrapLure. There is nobody to use a Toon-Up on.
+	if track == ToonLoadout.TOON_UP and others(fight, peer) == 0:
 		_mark_redo(fight, peer)
 		_mark(fight)
 		return
@@ -1931,33 +1945,30 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 func _heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, gag: String, who: String, beats: Array) -> void:
 	var track := int(choice.get("track", 0))
 	var level := int(choice.get("level", 0))
-	var amount := _overclocked(fight, ToonLoadout.gag_damage(track, level, int(choice.get("exp", 0)), _buffed(fight, choice)))
-	var targets: Array = []
-	if ToonLoadout.affects_group(track, level):
-		targets = fight["toons"]
-	else:
-		var picked := _toon(fight, int(choice.get("target", -1)))
-		if picked.is_empty():
-			picked = toon
-		targets = [picked]
+	# __createToonTargetList. Nobody can use a Toon-Up on themselves, and one for the whole
+	# group goes to everyone else.
+	var group := ToonLoadout.affects_group(track, level)
 	var patients: Array = []
-	for item in targets:
-		var body: Dictionary = item
-		if int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)):
+	for body: Dictionary in fight["toons"]:
+		if is_same(body, toon) or int(body.get("hp", 0)) <= 0 or bool(body.get("running", false)):
+			continue
+		if group or int(body.get("id", 0)) == int(choice.get("target", -1)):
 			patients.append(body)
 	if patients.is_empty():
 		return
+	var worth := float(_overclocked(fight, ToonLoadout.gag_damage(track, level, int(choice.get("exp", 0)), _buffed(fight, choice))))
 	var rolled: Dictionary = _toon_hit(fight, choice, [])
 	var hit: bool = bool(rolled["hit"])
-	_note_hit(fight, track, level, int(choice.get("target", -1)), ToonLoadout.affects_group(track, level), hit)
+	_note_hit(fight, track, level, int(choice.get("target", -1)), group, hit)
+	# __calcToonAtkHp. A miss still does a fifth of its work, and the Toons share it evenly.
+	var amount := int(worth * (1.0 if hit else 0.2) / patients.size())
 	var healed_sum := 0
 	var landed := false
 	for item in patients:
 		var patient: Dictionary = item
 		var before := int(patient.get("hp", 0))
 		if not hit:
-			# __calcToonAtkHp. A Toon-Up that misses still does a fifth of its work.
-			patient["hp"] = mini(before + int(float(amount) * 0.2), int(patient.get("max_hp", before)))
+			patient["hp"] = mini(before + amount, int(patient.get("max_hp", before)))
 			var little := int(patient["hp"]) - before
 			healed_sum += maxi(little, 0)
 			var missed := _beat("%s's %s missed." % [who, gag], track, level, toon, {}, false, little, "")

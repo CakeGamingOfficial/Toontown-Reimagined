@@ -296,8 +296,7 @@ static func drop_for(hood: int) -> Vector3:
 		17000:
 			return Vector3(-49.6, 0.35, -102.0)
 		18000:
-			# One cell north of the party clock, on the shifted party grid.
-			return Vector3(-2.8, 2.0, -14.6)
+			return (load("res://scenes/parties/toon_party.gd") as GDScript).call("arrival") as Vector3
 		19000:
 			# On the south path, just inside the way from Donald's Dock.
 			return Vector3(0.0, 0.5, 112.0)

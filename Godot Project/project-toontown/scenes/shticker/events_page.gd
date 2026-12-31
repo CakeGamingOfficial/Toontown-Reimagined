@@ -1,14 +1,18 @@
 extends "res://scenes/shticker/book_sheet.gd"
 
 ## EventsPage. The calendar shows a month of holidays, and everything on the day that is
-## chosen. Hosting tells how the player's own party is doing. Invitations lists every
-## party the player can go to right now.
+## chosen. Hosting shows the player's own party and who is coming, and changes it.
+## Invitations lists every party the player can go to, and answers the host.
 
 ## The book sends the toon there.
 signal go_to(hood: int)
 
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PARTY := preload("res://scenes/parties/toon_party.gd")
+const _BOOK := preload("res://scenes/parties/party_book.gd")
+const _HALL := preload("res://scenes/parties/party_hall.gd")
+const _SHOP := preload("res://scenes/parties/party_shop.gd")
+const _WINDOW := preload("res://scenes/parties/party_window.gd")
 const _CORAL := Color(0.95, 0.55, 0.35)
 const _VIOLET := Color(0.68, 0.5, 0.95)
 const _TEAL := Color(0.25, 0.7, 0.62)
@@ -23,7 +27,9 @@ const _FILTERS: PackedStringArray = ["Show All", "Only Holidays", "Only Parties"
 const _DAYS_IN: PackedInt32Array = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const _ONLY_HOLIDAYS := 1
 const _ONLY_PARTIES := 2
-const _MOST := 24
+const _MINE := "Your party!"
+const _MOST := 40
+const _ANSWERS: PackedStringArray = ["No answer yet", "Coming!", "Can't come"]
 
 var _left := FORM.Arrow.new()
 var _right := FORM.Arrow.new()
@@ -44,10 +50,17 @@ var _tick := 0.0
 var _colon := true
 var _host_card: Sketch
 var _visit_own := FORM.Push.new("Go to My Party", FORM.GREEN)
-var _acts: Array[Tile] = []
+var _begin := FORM.Push.new("Start It Now", FORM.YELLOW)
+var _door := FORM.Push.new("", FORM.BLUE)
+var _cancel := FORM.Push.new("Cancel Party", FORM.RED)
+var _sure := false
+var _guest_card: Sketch
+var _guest_list := Shelf.new()
 var _guests := Shelf.new()
 var _invited: Array[Dictionary] = []
-var _chosen := 0
+var _chosen := ""
+var _yes := FORM.Push.new("I'm Coming", FORM.GREEN)
+var _no := FORM.Push.new("Can't Come", FORM.RED)
 var _party_facts: Sketch
 var _go := FORM.Push.new("Go to Party", FORM.GREEN)
 var _none: Sketch
@@ -105,28 +118,37 @@ func _build_calendar() -> void:
 
 func _build_parties() -> void:
 	_host_card = _add(1, _draw_host)
-	for at: int in _PARTY._ACTIVITIES.size():
-		var tile := Tile.new(_VIOLET, _draw_activity, at)
-		tile.mouse_filter = MOUSE_FILTER_IGNORE
-		sheets[1].add_child(tile)
-		_acts.append(tile)
-	_visit_own.pressed.connect(func() -> void:
-		_PARTY.clear_visit()
-		go_to.emit(_PARTY_ZONE)
-	)
-	sheets[1].add_child(_visit_own)
+	_guest_card = _add(1, _draw_guests)
+	_visit_own.pressed.connect(func() -> void: _travel(_BOOK.mine()))
+	_begin.pressed.connect(func() -> void: _BOOK.send("begin"))
+	_door.pressed.connect(func() -> void: _BOOK.send("public", {"on": not bool(_BOOK.mine().get("public", true))}))
+	_cancel.pressed.connect(func() -> void:
+		if _sure:
+			_BOOK.send("cancel")
+		_sure = not _sure
+		fill())
+	for press: FORM.Push in [_visit_own, _begin, _door, _cancel]:
+		sheets[1].add_child(press)
+	sheets[1].add_child(_guest_list)
+	for at: int in _SHOP.GUESTS:
+		var tile := Tile.new(_VIOLET, _draw_guest, at)
+		tile.mouse_filter = MOUSE_FILTER_PASS
+		_guest_list.add(tile)
 	sheets[2].add_child(_guests)
 	for at: int in _MOST:
 		var tile := Tile.new(_TEAL, _draw_invite, at)
 		tile.pressed.connect(func() -> void:
-			_chosen = at
+			_chosen = _SHOP.key_of(_invited[at])
 			fill()
 		)
 		_guests.add(tile)
 	_party_facts = _add(2, _draw_party)
 	_none = _add(2, _draw_none)
-	_go.pressed.connect(_go_to_party)
-	sheets[2].add_child(_go)
+	_go.pressed.connect(func() -> void: _travel(_pick_of()))
+	_yes.pressed.connect(_reply.bind(true))
+	_no.pressed.connect(_reply.bind(false))
+	for press: FORM.Push in [_go, _yes, _no]:
+		sheets[2].add_child(press)
 
 
 func _add(sheet: int, how: Callable) -> Sketch:
@@ -158,17 +180,28 @@ func seat() -> void:
 
 
 func _seat_parties() -> void:
-	var top := room.size.y * 0.48
-	var button := px * 2.6
-	_host_card.put(Rect2(room.position, Vector2(room.size.x, top)))
-	_visit_own.put(Rect2(room.position.x + room.size.x * 0.33, room.position.y + top - button - 12.0, room.size.x * 0.34, button), int(px * 1.1))
-	var cell := Vector2(room.size.x / 4.0, (room.size.y - top - 6.0) / 2.0)
-	for tile: Tile in _acts:
-		tile.put(Rect2(room.position + Vector2(float(tile.at % 4) * cell.x, top + 6.0 + floorf(float(tile.at) / 4.0) * cell.y), cell - Vector2(5.0, 5.0)), px)
-	var half := room.size.x * 0.46
+	var button := px * 2.5
+	var half := room.size.x * 0.5
+	var hosting := _PARTY.hosting()
+	_host_card.put(Rect2(room.position, Vector2(half if hosting else room.size.x, room.size.y)))
+	_guest_card.put(Rect2(room.position.x + half + 6.0, room.position.y, half - 6.0, room.size.y))
+	var x := room.position.x + 14.0
+	var wide := half - 34.0
+	var low := room.end.y - button - 16.0
+	_visit_own.put(Rect2(x, low - button - 6.0, wide, button), int(px * 1.1))
+	_begin.put(Rect2(x, low - button - 6.0, wide * 0.49, button), px)
+	_cancel.put(Rect2(x + wide * 0.51, low - button - 6.0, wide * 0.49, button), px)
+	_door.put(Rect2(x, low, wide, button), px)
+	_guest_list.put(Rect2(room.position.x + half + 18.0, room.position.y + px * 5.0, half - 34.0, room.size.y - px * 5.0 - 18.0), 1, px * 2.5, px)
+	half = room.size.x * 0.46
 	_guests.put(Rect2(room.position, Vector2(half, room.size.y)), 1, px * 3.8, px)
 	_party_facts.put(Rect2(room.position.x + half + 6.0, room.position.y, room.size.x - half - 6.0, room.size.y))
-	_go.put(Rect2(room.position.x + half + 6.0 + (room.size.x - half) * 0.22, room.end.y - button - 14.0, (room.size.x - half) * 0.54, button), int(px * 1.1))
+	x = room.position.x + half + 22.0
+	wide = room.size.x - half - 40.0
+	var both := _yes.visible and _no.visible
+	_yes.put(Rect2(x if both else x + wide * 0.23, low - button - 6.0, wide * 0.49, button), px)
+	_no.put(Rect2(x + wide * (0.51 if both else 0.23), low - button - 6.0, wide * 0.49, button), px)
+	_go.put(Rect2(x + wide * 0.18, low, wide * 0.64, button), int(px * 1.1))
 	_none.put(room)
 
 
@@ -179,20 +212,47 @@ func fill() -> void:
 	_fill_month()
 	_filter_button.say(_FILTERS[_filter])
 	_today_button.disabled = _picked == _today
-	_read_parties()
-	var live := _PARTY.active()
+	_fill_parties()
+	for sketch: Sketch in [_heading, _week, _day_facts, _clock, _host_card, _guest_card, _party_facts]:
+		sketch.queue_redraw()
+
+
+func _fill_parties() -> void:
+	var mine := _BOOK.mine()
+	var live := _BOOK.on(mine)
+	var hosting := not mine.is_empty()
+	_sure = _sure and hosting and not live
 	_visit_own.visible = live
-	for tile: Tile in _acts:
-		tile.show_as(not _planned(tile.at), false)
+	_begin.visible = hosting and not live
+	_cancel.visible = _begin.visible
+	_cancel.say("Yes, Cancel It" if _sure else "Cancel Party")
+	_door.visible = hosting
+	_door.say("Make It Private" if bool(mine.get("public", true)) else "Make It Public")
+	_guest_card.visible = hosting
+	var guests: Array = (mine.get("guests", {}) as Dictionary).values()
+	_guest_list.visible = not guests.is_empty()
+	for tile: Tile in _guest_list.tiles:
+		tile.visible = tile.at < guests.size()
+		if tile.visible:
+			tile.tint = [FORM.GREY, FORM.GREEN, FORM.RED][int(guests[tile.at]["said"])]
+			tile.queue_redraw()
+	_invited = _BOOK.others().slice(0, _MOST)
+	var party := _pick_of()
 	for tile: Tile in _guests.tiles:
 		tile.visible = tile.at < _invited.size()
-		tile.show_as(false, tile.at == _chosen)
+		tile.show_as(false, tile.visible and _SHOP.key_of(_invited[tile.at]) == _SHOP.key_of(party))
 	_guests.visible = not _invited.is_empty()
 	_party_facts.visible = _guests.visible
 	_go.visible = _guests.visible
+	var full := int(party.get("inside", 0)) >= _SHOP.MOST
+	_go.disabled = not _BOOK.on(party) or full
+	_go.say("It's Full" if full else ("Go to Party" if _BOOK.on(party) else "Not Yet"))
+	var asked := bool(party.get("asked", false))
+	_yes.visible = asked and int(party["said"]) != _HALL.YES
+	_no.visible = asked and int(party["said"]) != _HALL.NO
 	_none.visible = _invited.is_empty()
-	for sketch: Sketch in [_heading, _week, _day_facts, _clock, _host_card, _party_facts]:
-		sketch.queue_redraw()
+	if room.size.y > 2.0:
+		_seat_parties()
 
 
 func _process(delta: float) -> void:
@@ -207,10 +267,10 @@ func _process(delta: float) -> void:
 	_clock.queue_redraw()
 	if not lit:
 		return
-	if tab == 1:
-		_host_card.queue_redraw()
-	elif tab == 2 and int(_tick) % 3 == 0:
-		fill()
+	if tab > 0:
+		_fill_parties()
+		for sketch: Sketch in [_host_card, _guest_card, _party_facts]:
+			sketch.queue_redraw()
 
 
 func _read_today() -> void:
@@ -267,15 +327,23 @@ func _weekday(date: Vector3i) -> int:
 
 func _events(date: Vector3i) -> PackedStringArray:
 	var rows := _HOLIDAYS.lines(date.x, date.y, date.z, _filter != _ONLY_PARTIES)
-	if _filter != _ONLY_HOLIDAYS and _PARTY.hosting() and _party_day() == date:
-		rows.append("Your party!")
+	if _filter == _ONLY_HOLIDAYS:
+		return rows
+	if _PARTY.hosting() and _party_day(_BOOK.mine()) == date:
+		rows.append(_MINE)
+	# Strangers' parties would bury the ones this Toon has been asked to.
+	for party: Dictionary in _BOOK.others():
+		if bool(party["asked"]) and int(party["said"]) != _HALL.NO and _party_day(party) == date:
+			rows.append("%s party, %s" % [_WINDOW.whose(String(party["name"])), _WINDOW.time_words(float(party["start"]))])
 	return rows
 
 
-## The party's start is in the player's own time.
-func _party_day() -> Vector3i:
-	var zone := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
-	var when := Time.get_datetime_dict_from_unix_time(int(float(_PARTY._party.get("start", 0.0))) + zone)
+func _is_party(row: String) -> bool:
+	return row == _MINE or row.contains(" party, ")
+
+
+func _party_day(party: Dictionary) -> Vector3i:
+	var when := _BOOK.local(float(party["start"]))
 	return Vector3i(int(when["year"]), int(when["month"]), int(when["day"]))
 
 
@@ -308,7 +376,7 @@ func _draw_day(tile: Tile) -> void:
 	for row: int in mini(rows.size(), 2):
 		if y + small * 0.6 > box.end.y:
 			break
-		var color := _VIOLET if rows[row] == "Your party!" else _CORAL.darkened(0.1)
+		var color := _VIOLET if _is_party(rows[row]) else _CORAL.darkened(0.1)
 		tile.draw_circle(Vector2(box.position.x + small * 0.7, y), small * 0.3, color, true, -1.0, true)
 		tile.draw_string(ToonGui.font(), Vector2(box.position.x + small * 1.2, y + small * 0.36), rows[row], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - small * 1.5, small, FORM.INK, TextServer.JUSTIFICATION_NONE)
 		y += small * 1.2
@@ -329,9 +397,12 @@ func _draw_day_facts(on: Sketch) -> void:
 		return
 	var step := minf((on.size.y - y - 10.0) / float(rows.size()), px * 4.4)
 	for row: String in rows:
-		var color := _VIOLET if row == "Your party!" else _CORAL
+		var color := _VIOLET if _is_party(row) else _CORAL
 		ART.shape(on, Rect2(10.0, y + 2.0, on.size.x - 23.0, step - 5.0), 7.0, color.lightened(0.75), color.lightened(0.5), color.darkened(0.35), 1.6)
-		prose(on, row, Rect2(16.0, y + 3.0, on.size.x - 35.0, step - 8.0), px)
+		if step < px * 3.2:
+			ART.fit(on, row, Vector2(on.size.x * 0.5 - 1.5, y + step * 0.5 - 0.5), mini(px, int(step * 0.62)), on.size.x - 35.0, FORM.INK)
+		else:
+			prose(on, row, Rect2(16.0, y + 3.0, on.size.x - 35.0, step - 8.0), px)
 		y += step
 
 
@@ -351,57 +422,70 @@ func _draw_clock(on: Sketch) -> void:
 	ART.write(on, "%02d %s" % [int(now.get("minute", 0)), "PM" if hour >= 12 else "AM"], Vector2(middle - letters * 0.18, y), letters, on.size.x, FORM.INK, Color.TRANSPARENT, 0, 0.0)
 
 
-func _planned(at: int) -> bool:
-	return _PARTY.hosting() and _names_in(_PARTY._party.get("activities", [])).has(String(_PARTY._ACTIVITIES[at]["id"]))
-
-
-func _names_in(rows: Variant) -> PackedStringArray:
-	var ids := PackedStringArray()
-	if rows is Array:
-		for row: Variant in rows:
-			ids.append(String(row))
-	return ids
-
-
 func _draw_host(on: Sketch) -> void:
 	panel(on, _VIOLET)
-	var side := on.size.y * 0.42
-	on.draw_texture_rect(FORM.icon("party"), Rect2(on.size.x * 0.05, on.size.y * 0.1, side, side), false)
-	on.draw_texture_rect(FORM.icon("party"), Rect2(on.size.x * 0.95 - side, on.size.y * 0.1, side, side), false)
-	var hosting := _PARTY.hosting()
-	var words := "You have no party planned"
-	if hosting:
-		words = "Your party is on!" if _PARTY.active() else "Your party is planned!"
-	ART.fit(on, words, Vector2(on.size.x * 0.5, on.size.y * 0.15), int(px * 1.5), on.size.x - side * 2.0 - 60.0, FORM.INK)
-	var body := _PARTY.summary() if hosting else "Go to a playground Party Gate to plan your own party! A party costs %s, and more for each activity." % beans(_PARTY._BASE)
-	prose(on, body, Rect2(on.size.x * 0.08 + side, on.size.y * 0.25, on.size.x * 0.84 - side * 2.0, on.size.y * 0.42), px)
-	if not hosting:
-		ART.fit(on, "Here is what you can have at your party:", Vector2(on.size.x * 0.5, on.size.y * 0.86), px, on.size.x - 30.0, _VIOLET.darkened(0.45))
-
-
-func _draw_activity(tile: Tile) -> void:
-	var box := tile.inside()
-	var row: Dictionary = _PARTY._ACTIVITIES[tile.at]
-	var middle := box.get_center().x
-	ART.fit(tile, String(row["name"]), Vector2(middle, box.size.y * 0.36), int(px * 1.05), box.size.x - 10.0, FORM.INK)
-	if tile.dull:
-		ART.fit(tile, beans(int(row["cost"])), Vector2(middle, box.size.y * 0.68), px, box.size.x - 10.0, Color(FORM.INK, 0.75))
+	var mine := _BOOK.mine()
+	var middle := on.size.x * 0.5
+	if mine.is_empty():
+		var side := on.size.y * 0.42
+		on.draw_texture_rect(FORM.icon("party"), Rect2(middle - side * 0.5, on.size.y * 0.07, side, side), false)
+		ART.fit(on, "You have no party planned", Vector2(middle, on.size.y * 0.58), int(px * 1.5), on.size.x - 40.0, FORM.INK)
+		prose(on, "Go to a playground Party Gate to plan your own party! A party costs at least %s, and more for each activity." % beans(_SHOP.BASE), Rect2(on.size.x * 0.15, on.size.y * 0.66, on.size.x * 0.7, on.size.y * 0.24), px)
+		return
+	var live := _BOOK.on(mine)
+	var y := line(on, "Your party is on!" if live else "Your party is planned!", px * 1.9, int(px * 1.4))
+	if live:
+		y = line(on, "%s, %d of %d Toons are there" % [_BOOK.when(mine), int(mine["inside"]), _SHOP.MOST], y, px, _VIOLET.darkened(0.45))
 	else:
-		check(tile, Vector2(middle, box.size.y * 0.7), px * 0.7)
+		y = line(on, "%s, %s" % [_WINDOW.day_words(float(mine["start"])), _WINDOW.time_words(float(mine["start"]))], y, px, _VIOLET.darkened(0.45))
+		y = line(on, _BOOK.when(mine), y, px)
+	y = line(on, "Any Toon can come" if bool(mine["public"]) else "Only invited Toons can come", y, px)
+	y = _sights(on, String(mine["layout"]), y)
+	var low := on.size.y - px * 5.0 - 42.0
+	if _sure:
+		ART.fit(on, "You would get %s back." % beans(int(int(mine["cost"]) * _SHOP.REFUND)), Vector2(middle, low - px * 0.4), px, on.size.x - 30.0, FORM.RED.darkened(0.3))
+		low -= px * 1.4
+	prose(on, _SHOP.summary(String(mine["layout"])), Rect2(16.0, y, on.size.x - 36.0, maxf(low - y, px)), px)
 
 
-## Every party this toon may walk into now, and not the toon's own.
-func _read_parties() -> void:
-	_invited.clear()
-	for channel: String in ToonNet.channels("party:"):
-		var row := ToonNet.latest(channel)
-		if _invited.size() < _MOST and _PARTY._welcome(row) and int(channel.trim_prefix("party:")) != ToonNet.peer_id():
-			_invited.append(row)
-	_chosen = clampi(_chosen, 0, maxi(_invited.size() - 1, 0))
+## Pictures of what is at the party, in one row.
+func _sights(on: Sketch, layout: String, y: float) -> float:
+	var acts := _SHOP.highlights(layout)
+	if acts.is_empty():
+		acts = [_SHOP.row("a", _SHOP.CLOCK)]
+	var side := minf(px * 3.4, (on.size.x - 40.0) / float(acts.size()) - 4.0)
+	var x := (on.size.x - (side + 4.0) * float(acts.size())) * 0.5
+	for act: Dictionary in acts:
+		on.draw_circle(Vector2(x + side * 0.5, y + side * 0.5), side * 0.5, Color(0.68, 0.87, 0.55), true, -1.0, true)
+		on.draw_texture_rect(_SHOP.picture("a", int(act["id"])), Rect2(x + side * 0.05, y + side * 0.05, side * 0.9, side * 0.9), false)
+		x += side + 4.0
+	return y + side + 6.0
 
 
-func _minutes(row: Dictionary) -> int:
-	return maxi(int((float(row.get("until", 0.0)) - Time.get_unix_time_from_system()) / 60.0), 0)
+func _draw_guests(on: Sketch) -> void:
+	panel(on, _VIOLET)
+	var guests: Array = (_BOOK.mine().get("guests", {}) as Dictionary).values()
+	var coming := guests.filter(func(guest: Dictionary) -> bool: return int(guest["said"]) == _HALL.YES).size()
+	var y := line(on, "Your Guests", px * 1.7, int(px * 1.3))
+	line(on, "%d invited, %d coming" % [guests.size(), coming] if not guests.is_empty() else "Nobody was invited", y, px, _VIOLET.darkened(0.45))
+
+
+func _draw_guest(tile: Tile) -> void:
+	var guests: Array = (_BOOK.mine().get("guests", {}) as Dictionary).values()
+	if tile.at >= guests.size():
+		return
+	var box := tile.inside()
+	var said := int(guests[tile.at]["said"])
+	ART.fit(tile, String(guests[tile.at]["name"]), Vector2(10.0, box.get_center().y), px, box.size.x * 0.58, FORM.INK, 0.0)
+	ART.fit(tile, _ANSWERS[said], Vector2(box.end.x - 8.0, box.get_center().y), int(px * 0.9), box.size.x * 0.36, Color(FORM.INK, 0.8), 1.0)
+
+
+## The party that is picked on the list, or the first one.
+func _pick_of() -> Dictionary:
+	for party: Dictionary in _invited:
+		if _SHOP.key_of(party) == _chosen:
+			return party
+	return _invited[0] if not _invited.is_empty() else {}
 
 
 func _draw_invite(tile: Tile) -> void:
@@ -410,37 +494,44 @@ func _draw_invite(tile: Tile) -> void:
 	var row := _invited[tile.at]
 	var box := tile.inside()
 	var side := box.size.y * 0.8
-	tile.draw_texture_rect(FORM.icon("letter" if bool(row.get("private", false)) else "party"), Rect2(box.position + Vector2(6.0, box.size.y * 0.1), Vector2(side, side)), false)
+	var asked := bool(row["asked"])
+	tile.draw_texture_rect(FORM.icon("letter" if asked else "party"), Rect2(box.position + Vector2(6.0, box.size.y * 0.1), Vector2(side, side)), false)
 	var x := side + 16.0
-	ART.fit(tile, "%s's Party" % String(row.get("name", "A Toon")), Vector2(x, box.size.y * 0.34), px, box.size.x - x - 8.0, FORM.INK, 0.0)
-	ART.fit(tile, "%d minutes left" % _minutes(row), Vector2(x, box.size.y * 0.7), int(px * 0.9), box.size.x - x - 8.0, Color(FORM.INK, 0.75), 0.0)
+	ART.fit(tile, "%s Party" % _WINDOW.whose(String(row["name"])), Vector2(x, box.size.y * 0.34), px, box.size.x - x - 8.0, FORM.INK, 0.0)
+	var words := _BOOK.when(row)
+	if asked:
+		words += ", " + ["you're invited!", "you're coming", "you said no"][int(row["said"])]
+	ART.fit(tile, words, Vector2(x, box.size.y * 0.7), int(px * 0.9), box.size.x - x - 8.0, Color(FORM.INK, 0.75), 0.0)
 
 
 func _draw_party(on: Sketch) -> void:
 	panel(on, _TEAL)
-	if _invited.is_empty():
+	var row := _pick_of()
+	if row.is_empty():
 		return
-	var row := _invited[_chosen]
-	var side := on.size.y * 0.3
-	on.draw_texture_rect(FORM.icon("party"), Rect2((on.size.x - side) * 0.5, on.size.y * 0.04, side, side), false)
-	var y := on.size.y * 0.4
-	y = line(on, "%s's Party" % String(row.get("name", "A Toon")), y, int(px * 1.35))
-	y = line(on, "You are invited!" if bool(row.get("private", false)) else "Everyone can come!", y, px, _TEAL.darkened(0.45))
-	var acts := String(row.get("activities", ""))
-	prose(on, acts if acts != "" else "A Party Clock", Rect2(18.0, y, on.size.x - 40.0, on.size.y - y - px * 4.6), px)
+	var live := _BOOK.on(row)
+	var y := line(on, "%s Party" % _WINDOW.whose(String(row["name"])), px * 1.9, int(px * 1.35))
+	y = line(on, "You are invited!" if bool(row["asked"]) else "Everyone can come!", y, px, _TEAL.darkened(0.45))
+	y = line(on, _BOOK.when(row) if live else "%s, %s" % [_WINDOW.day_words(float(row["start"])), _WINDOW.time_words(float(row["start"]))], y, px)
+	y = line(on, "%d of %d Toons are there" % [int(row["inside"]), _SHOP.MOST] if live else _BOOK.when(row), y, px)
+	y = _sights(on, String(row["layout"]), y)
+	prose(on, _SHOP.summary(String(row["layout"])), Rect2(18.0, y, on.size.x - 40.0, maxf(on.size.y - y - px * 5.0 - 36.0, px)), px)
 
 
 func _draw_none(on: Sketch) -> void:
 	var side := on.size.y * 0.42
 	on.draw_texture_rect(FORM.icon("letter"), Rect2((on.size.x - side) * 0.5, on.size.y * 0.08, side, side), false, Color(1.0, 1.0, 1.0, 0.7))
 	ART.fit(on, "No invitations right now", Vector2(on.size.x * 0.5, on.size.y * 0.6), int(px * 1.5), on.size.x - 40.0, FORM.INK)
-	prose(on, "When a Toon starts a party you can go to, it is listed here. You can also ask at a playground Party Gate.", Rect2(on.size.x * 0.18, on.size.y * 0.67, on.size.x * 0.64, on.size.y * 0.2), px)
+	prose(on, "When a Toon invites you or plans a party for everyone, it is listed here. You can also ask at a playground Party Gate.", Rect2(on.size.x * 0.18, on.size.y * 0.67, on.size.x * 0.64, on.size.y * 0.2), px)
 
 
-func _go_to_party() -> void:
-	_read_parties()
-	if _invited.is_empty():
-		fill()
-		return
-	_PARTY.begin_visit(_invited[_chosen])
-	go_to.emit(_PARTY_ZONE)
+func _reply(yes: bool) -> void:
+	var party := _pick_of()
+	party["said"] = _HALL.YES if yes else _HALL.NO
+	_BOOK.send("reply", {"host": int(party["av"]), "yes": yes})
+	fill()
+
+
+func _travel(party: Dictionary) -> void:
+	if _PARTY.visit_key(_SHOP.key_of(party)):
+		go_to.emit(_PARTY_ZONE)

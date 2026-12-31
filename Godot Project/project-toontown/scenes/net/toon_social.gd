@@ -18,8 +18,12 @@ signal card_ready(card: Dictionary)
 ## A guild message that asks or says something. "do" is invited or note.
 signal guild_asked(msg: Dictionary)
 signal guild_heard(from_name: String, text: String)
+## News about a party, after party_book.gd has taken it in.
+signal party_told(msg: Dictionary)
 
 const _GUILDS := preload("res://scenes/guilds/guild_hall.gd")
+const _PARTIES := preload("res://scenes/parties/party_hall.gd")
+const _PARTY_BOOK := preload("res://scenes/parties/party_book.gd")
 const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
 ## Loaded when they are needed, because they lead back to this script.
 const _CODES := "res://scenes/codes/code_vault.gd"
@@ -64,6 +68,7 @@ var _context := 1
 ## Peers that have said which version they are.
 var _greeted: Dictionary = {}
 var _guilds := _GUILDS.new(self)
+var _parties := _PARTIES.new(self)
 var _vault_of_codes: Object
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
@@ -278,6 +283,8 @@ func _process(delta: float) -> void:
 		_side_note(String(news["text"]), int(news["av"]))
 	if ToonNet.is_authority():
 		_guilds.tick(delta)
+		_parties.tick(delta)
+	_PARTY_BOOK.look()
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
 	var pending: Array = _later.keys()
@@ -356,6 +363,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_relay_unfriend(msg)
 	elif kind == "guild":
 		_guilds.handle(msg, from_peer)
+	elif kind == "party":
+		_parties.handle(msg, from_peer)
 	elif kind == "code":
 		_vault().call("handle", msg, from_peer)
 
@@ -652,6 +661,8 @@ func _show(msg: Dictionary) -> void:
 		card_ready.emit(msg)
 	elif kind == "guild":
 		_show_guild(msg)
+	elif kind == "party":
+		_show_party(msg)
 	elif kind == "code":
 		(load(_CODE_BOOK) as GDScript).call("receive", msg)
 
@@ -681,6 +692,22 @@ func _show_guild(msg: Dictionary) -> void:
 		var line := _GUILD_BOOK.receive(msg)
 		if line != "":
 			_show_banner(line)
+
+
+func _show_party(msg: Dictionary) -> void:
+	var line := _PARTY_BOOK.receive(msg)
+	var party: Dictionary = msg.get("party", {})
+	var host := int(party.get("av", 0))
+	var what := String(msg.get("do", ""))
+	if what == "started" and bool(msg.get("mine", false)):
+		_show_banner("Your party has started! Walk to a Party Gate to go there.")
+	elif (what == "started" or what == "invited") and not FriendsBook.ignored_av(host):
+		_side_note(("%s's party has started! Go to a Party Gate to join in." if what == "started" else "%s invited you to a party! Look at the Events page of your book.") % String(party.get("name", "A Toon")), host)
+	elif what == "note":
+		_side_note(line, 0)
+	elif line != "":
+		_show_banner(line)
+	party_told.emit(msg)
 
 
 func _show_banner(text: String) -> void:

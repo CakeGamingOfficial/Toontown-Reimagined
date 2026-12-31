@@ -1007,7 +1007,7 @@ func _show_lengths(booster: String) -> void:
 	var actions: Array = []
 	for index: int in _BOOSTS.LENGTHS.size():
 		var pick: Dictionary = _BOOSTS.LENGTHS[index]
-		captions.append("%s: %d coins" % [pick["words"], int(pick["coins"])])
+		captions.append("%s: %d coins" % [pick["words"], _GUILD.booster_cost(index)])
 		actions.append(_ask_boost.bind(booster, index))
 	captions.append("Back")
 	actions.append(show_guild_shop)
@@ -1016,7 +1016,7 @@ func _show_lengths(booster: String) -> void:
 
 func _ask_boost(booster: String, length: int) -> void:
 	var pick: Dictionary = _BOOSTS.LENGTHS[length]
-	var cost := int(pick["coins"])
+	var cost := _GUILD.booster_cost(length)
 	if _GUILD.my_rank() < _HALL.OFFICER:
 		_guild_says("Only the leader and officers can buy boosters.")
 	elif _coins() < cost:

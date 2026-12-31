@@ -10,6 +10,7 @@ extends Node
 signal changed(spot: String)
 signal heard(spot: String, kind: String, data: Dictionary)
 
+const _HALL := preload("res://scenes/parties/party_hall.gd")
 const _STATIONS: PackedStringArray = ["tug", "cog", "catch", "cannon", "trampoline", "jukebox", "fireworks"]
 const _TEAM := 4
 const _WAIT := 12.0
@@ -127,8 +128,15 @@ func drop(peer: int) -> void:
 	(room["members"] as Dictionary).erase(peer)
 	for spot in (room["games"] as Dictionary).keys():
 		_quit(room, String(spot), peer)
+	_count_heads(key, room)
 	if (room["members"] as Dictionary).is_empty():
 		_rooms.erase(key)
+
+
+func _count_heads(key: String, room: Dictionary) -> void:
+	var hall := _HALL.live()
+	if hall != null:
+		hall.call("crowd", key, (room["members"] as Dictionary).size())
 
 
 func _hear(peer: int, spot: String, kind: String, data: Dictionary) -> void:
@@ -194,7 +202,7 @@ func _hear(peer: int, spot: String, kind: String, data: Dictionary) -> void:
 				queue.push_front(queue.pop_at(pick))
 				_send(room, spot)
 		"fire":
-			if station == "fireworks" and game.is_empty() and _hosts(peer, String(_room_of[peer])):
+			if station == "fireworks" and game.is_empty() and _hosts(peer, String(_room_of[peer])) and _HALL.live().call("light", String(_room_of[peer])):
 				games[spot] = {"phase": "fire", "who": {}, "at": int(ToonNet.now()), "delay": 5}
 				_send(room, spot)
 
@@ -203,21 +211,26 @@ func _enter_room(peer: int, key: String) -> void:
 	drop(peer)
 	if key == "" or key.length() > 80:
 		return
+	var hall := _HALL.live()
+	var inside := ((_rooms.get(key, {}) as Dictionary).get("members", {}) as Dictionary).size()
+	var why := String(hall.call("door", peer, key, inside)) if hall != null else "wait"
+	if why != "in":
+		_whisper(peer, "", "door", {"why": why})
+		return
 	if not _rooms.has(key):
 		_rooms[key] = {"members": {}, "games": {}}
 	var room: Dictionary = _rooms[key]
 	(room["members"] as Dictionary)[peer] = true
 	_room_of[peer] = key
+	_count_heads(key, room)
 	for spot in room["games"]:
 		_send(room, String(spot), false, peer)
 
 
 ## The toon who planned this party.
 func _hosts(peer: int, key: String) -> bool:
-	if not ToonNet.networked():
-		return true
-	var row := ToonNet.latest("party:%d" % peer)
-	return key == "%s-%d" % [String(row.get("name", "")).to_lower().replace(" ", ""), int(float(row.get("start", 0.0)))]
+	var hall := _HALL.live()
+	return hall != null and bool(hall.call("hosts", peer, key))
 
 
 func _name_of(peer: int) -> String:

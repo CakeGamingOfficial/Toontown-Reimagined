@@ -11,7 +11,7 @@ const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## A toon's own name stays this color. putOnSuit is the only time it changes.
 const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
-const _GUILD_INK := Color(0.5, 0.27, 0.78, 1.0)
+const _LEVELS := preload("res://scenes/guilds/guild_levels.gd")
 const _TITLE_INK := Color(0.66, 0.36, 0.05, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
@@ -733,14 +733,14 @@ func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 	var kind := String(item.get("kind", ""))
 	if kind != "player" and kind != "toon":
 		return
-	var wanted: PackedStringArray = ["", ""]
+	var wanted: PackedStringArray = ["", "", "0"]
 	if not item.has("toon_plain"):
 		if bool(actor.get_meta("my_tag", false)):
 			var tasks := ToonTasks.live()
-			wanted = [tasks.title_text() if tasks != null else "", _GUILD.called()]
+			wanted = [tasks.title_text() if tasks != null else "", _GUILD.called(), str(_GUILD.ink())]
 		else:
-			wanted = [String(actor.get_meta("title", "")), String(actor.get_meta("guild", ""))]
-	if item.get("under", PackedStringArray(["", ""])) == wanted:
+			wanted = [String(actor.get_meta("title", "")), String(actor.get_meta("guild", "")), str(actor.get_meta("guild_ink", 0))]
+	if item.get("under", PackedStringArray(["", "", "0"])) == wanted:
 		return
 	item["under"] = wanted
 	var panel := item["label"] as Control
@@ -751,7 +751,7 @@ func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		under.size_flags_vertical = Control.SIZE_SHRINK_END
 		under.add_theme_constant_override("separation", -2)
-		for ink: Color in [_TITLE_INK, _GUILD_INK]:
+		for ink: Color in [_TITLE_INK, _LEVELS.INKS[0]]:
 			var line := Label.new()
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -762,6 +762,7 @@ func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 		var line := under.get_child(index) as Label
 		line.text = wanted[index]
 		line.visible = wanted[index] != ""
+	(under.get_child(1) as Label).add_theme_color_override("font_color", _LEVELS.ink(int(wanted[2])))
 	under.visible = wanted[0] != "" or wanted[1] != ""
 
 

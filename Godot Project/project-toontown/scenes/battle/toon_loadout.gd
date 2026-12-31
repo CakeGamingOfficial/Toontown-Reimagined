@@ -646,7 +646,7 @@ static func affects_label(track: int, level: int = -1) -> String:
 		return "One Cog"
 	if affects_group(track, level):
 		if track == TOON_UP:
-			return "All Toons"
+			return "All Other Toons"
 		return "All Cogs"
 	if track == TOON_UP:
 		return "One Toon"

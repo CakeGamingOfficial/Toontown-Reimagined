@@ -132,7 +132,7 @@ func layout(view: Vector2) -> void:
 			slot.size = Vector2(well, well)
 			slot.z_index = 3
 			slot.modulate = Color.WHITE
-			slot.disabled = open == menu.denied or not menu._loadout.gag_usable(open, level) or menu._loadout.count_of(open, level) <= 0
+			slot.disabled = menu.shut(open) or not menu._loadout.gag_usable(open, level) or menu._loadout.count_of(open, level) <= 0
 			if open == menu.denied and menu._loadout.gag_usable(open, level):
 				menu._put_mark(level, slot.position, slot.size, -0.3)
 	if menu.denied >= 0 and open != menu.denied and tracks.has(menu.denied):
@@ -178,7 +178,7 @@ func _layout_page(view: Vector2) -> void:
 			slot.size = Vector2(58.0 * _u, row.size.y - 6.0 * _u)
 			slot.z_index = 3
 			slot.modulate = Color.WHITE
-			slot.disabled = not has or track == menu.denied or not menu._loadout.gag_usable(track, level) or menu._loadout.count_of(track, level) <= 0
+			slot.disabled = not has or menu.shut(track) or not menu._loadout.gag_usable(track, level) or menu._loadout.count_of(track, level) <= 0
 			if track == menu.denied and has and menu._loadout.gag_usable(track, level):
 				menu._put_mark(level, slot.position, slot.size, -0.12)
 	seat_info()

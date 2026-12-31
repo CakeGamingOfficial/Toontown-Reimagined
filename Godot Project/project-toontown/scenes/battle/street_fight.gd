@@ -27,6 +27,7 @@ const BATTLE_MUSIC := "res://assets/audio/battle/encntr_general_bg.mp3"
 ## CogHQLoader battleMusic. Every fight in a Cog HQ and its facilities plays this.
 const _HQ_MUSIC := "res://assets/cog_hq/audio/encntr_suit_winning.ogg"
 const _HQ_SCENES := "res://scenes/cog_hq/"
+const _FIGHTS := preload("res://scenes/battle/street_fights.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _LATE := preload("res://scenes/battle/late_cog.gd")
@@ -176,6 +177,8 @@ var _cog_cards: Dictionary = {}
 ## A Toon whose numbers changed and are not saved yet, and in how many frames they will be.
 var _unsaved: ToonLoadout
 var _unsaved_for := 0
+## Files the first round needs. A few are asked for each frame.
+var _to_ask := PackedStringArray()
 var _helped: Dictionary = {}
 static var sad_fight := -1
 ## The last round this Toon was told to wait for.
@@ -244,6 +247,9 @@ func _ready() -> void:
 	if view != null and not view.size_changed.is_connected(_layout):
 		view.size_changed.connect(_layout)
 	_layout()
+	# Listing these the first time takes a moment, so it is done while the street loads.
+	GagMovie.card_files()
+	_AHEAD.ask(_battle_song())
 
 
 func _exit_tree() -> void:
@@ -253,6 +259,9 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_cool = maxf(_cool - delta, 0.0)
 	_ask_wait = maxf(_ask_wait - delta, 0.0)
+	for index: int in mini(_to_ask.size(), 5):
+		_AHEAD.ask(_to_ask[-1])
+		_to_ask.remove_at(_to_ask.size() - 1)
 	if _unsaved != null:
 		_unsaved_for -= 1
 		if _unsaved_for <= 0:
@@ -637,6 +646,15 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 		_hud.hide_choose()
 		_menu.tuck()
 		return
+	var others := _FIGHTS.others(fight, ToonNet.peer_id())
+	_menu.others = others
+	if others == 0 and _need_target and _pending.x == ToonLoadout.TOON_UP:
+		# The Toon it was for has gone.
+		_need_target = false
+		_hud.hide_choose()
+		if _asking:
+			_menu.cancel()
+		return
 	if _need_target and _ask_seq == seq:
 		_show_targets(fight)
 		return
@@ -713,8 +731,22 @@ func _ask(fight: Dictionary, seq: int, loadout: ToonLoadout) -> void:
 		_send(pick.x, pick.y, -1, loadout.experience_of(pick.x))
 		return
 	_pending = pick
+	var friend := _only_friend(_fight) if pick.x == ToonLoadout.TOON_UP else -1
+	if friend >= 0:
+		_send(pick.x, pick.y, friend, _exp_for(pick.x))
+		return
 	_need_target = true
 	_show_targets(_fight)
+
+
+## The other Toon, when there are two. The original never asks who the Toon-Up is for then.
+func _only_friend(fight: Dictionary) -> int:
+	if _FIGHTS.others(fight, ToonNet.peer_id()) != 1:
+		return -1
+	for body: Dictionary in fight.get("toons", []):
+		if int(body.get("id", 0)) != ToonNet.peer_id() and int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)):
+			return int(body["id"])
+	return -1
 
 
 func _show_targets(fight: Dictionary) -> void:
@@ -946,6 +978,14 @@ func _on_target(slot: int) -> void:
 func _on_draft(track: int, level: int) -> void:
 	_pending = Vector2i(track, level)
 	_draft_target = -999
+	var friend := _only_friend(_fight) if track == ToonLoadout.TOON_UP and _needs_target(track, level) else -1
+	if friend >= 0:
+		_need_target = false
+		_hud.hide_choose()
+		_draft_target = friend
+		_preview(track, level, friend, _exp_for(track))
+		_menu.arm_lock(true)
+		return
 	if _needs_target(track, level):
 		_need_target = true
 		_sos_toons = _draft_targets_toons(track, level)
@@ -2916,11 +2956,10 @@ static func _cog_head_pose(mesh: Node3D, actor: Node3D) -> Transform3D:
 func _ask_ahead(fight: Dictionary) -> void:
 	if not _mine(fight):
 		return
-	preload("res://scenes/battle/gag_paint.gd").ask_pictures()
-	GagMovie.ask_cards()
+	_to_ask = preload("res://scenes/battle/gag_paint.gd").picture_files() + GagMovie.card_files()
 	for item in fight.get("cogs", []):
 		var suit: Dictionary = item
-		_AHEAD.ask("res://assets/cogs/heads/%s.glb" % _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
+		_to_ask.append("res://assets/cogs/heads/%s.glb" % _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
 
 
 ## The gag menu is made while the Toon still walks, not at the moment it has to open.
@@ -3974,6 +4013,7 @@ func _start_music() -> void:
 	_place = _place_track(get_parent())
 	if _place != null:
 		_place.stop()
+	_AHEAD.take(_battle_song(), true)
 	var stream := ToonAudio.stream(_battle_song())
 	if stream == null:
 		return
@@ -4006,7 +4046,8 @@ func _stop_music() -> void:
 
 func _boss_score() -> AudioStreamPlayer:
 	var scene := get_tree().current_scene
-	if scene == null:
+	# Only the bosses' own rooms have one, and looking through a whole street takes a while.
+	if scene == null or not scene.scene_file_path.begins_with(_HQ_SCENES):
 		return null
 	var named := scene.find_child("VpMusic", true, false) as AudioStreamPlayer
 	if named != null:

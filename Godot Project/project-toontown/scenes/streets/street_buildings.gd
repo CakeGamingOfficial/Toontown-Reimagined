@@ -247,6 +247,8 @@ static var _kept: Dictionary[String, PackedScene] = {}
 static var _bulb_paints: Dictionary[String, StandardMaterial3D] = {}
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
+## Buildings being put together out of sight while their shops empty, a piece each frame.
+var _making: Dictionary[int, Dictionary] = {}
 var _heard: Dictionary = {}
 var _heard_back := {}
 ## The smoke, sparks and confetti of each building that is landing or giving out.
@@ -460,7 +462,7 @@ func _ready() -> void:
 		get_parent().add_child(rider)
 	# Settled towers sit outside the visgroup, so culling has to keep running
 	# after the drop finishes or every tower on the street stays drawn.
-	set_process(not _actors.is_empty() or not _active.is_empty())
+	set_process(not _actors.is_empty() or not _active.is_empty() or not _making.is_empty())
 
 
 func _on_net(channel: String) -> void:
@@ -476,7 +478,8 @@ func _process(_delta: float) -> void:
 	if not _active.is_empty():
 		_animate()
 	_cull_towers()
-	if _active.is_empty() and _actors.is_empty():
+	_make_ahead()
+	if _active.is_empty() and _actors.is_empty() and _making.is_empty():
 		set_process(false)
 
 
@@ -654,7 +657,9 @@ func _sync(rows: Array) -> void:
 			_read_ahead(row)
 			_show_shop(landmark)
 			landmark.set_meta("suit_approaching", true)
-			_drop_actor(block)
+			if not _making.has(block):
+				_drop_actor(block)
+				_making[block] = {"row": row.duplicate()}
 			_active.erase(block)
 			continue
 		if state == "liberating":
@@ -688,6 +693,9 @@ func _sync(rows: Array) -> void:
 			gone.append(block)
 	for block in gone:
 		_release_block(int(block))
+	for block: int in _making.keys():
+		if not live.has(block):
+			_drop_making(block)
 	preload("res://scenes/playgrounds/street_batch.gd").flush()
 
 
@@ -796,13 +804,71 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 		return have
 	if have != null:
 		_drop_actor(block)
-	if mix != "":
-		var tower := _mixed_tower(landmark, row, mix)
-		if tower != null:
-			tower.set_meta("dept", kind)
-			_suit_flats(landmark, tower)
-			_actors[block] = tower
-		return tower
+	var begun: Dictionary = _making.get(block, {})
+	if String(begun.get("kind", "")) != kind or String((begun.get("row", {}) as Dictionary).get("title", "")) != String(row.get("title", "")):
+		_drop_making(block)
+		begun = _begin(landmark, row, kind, track, mix)
+	_making.erase(block)
+	for step: Callable in begun["steps"]:
+		step.call()
+	var made: Node3D = begun["made"]
+	if made != null:
+		made.visible = true
+		made.process_mode = Node.PROCESS_MODE_INHERIT
+		_actors[block] = made
+	return made
+
+
+## Puts one more piece on a building whose shop is still emptying. All of it on the frame it
+## falls is a visible stop.
+func _make_ahead() -> void:
+	for block: int in _making:
+		var begun := _making[block]
+		var row: Dictionary = begun["row"]
+		if not begun.has("steps"):
+			for path: String in _files(row):
+				if not _kept.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					return
+			var track := _face_track(row)
+			var mix := String(row.get("mix", ""))
+			if bool(row.get("cogdo", false)) or not _MIXED.has(mix):
+				mix = ""
+			var kind := "field_" + track if bool(row.get("cogdo", false)) else track
+			begun.merge(_begin(_landmarks[block], row, "mix_" + mix if mix != "" else kind, track, mix))
+			return
+		var steps: Array = begun["steps"]
+		if not steps.is_empty():
+			(steps.pop_front() as Callable).call()
+			return
+
+
+func _drop_making(block: int) -> void:
+	var made: Variant = _making.get(block, {}).get("made")
+	_making.erase(block)
+	if made is Node and is_instance_valid(made):
+		(made as Node).queue_free()
+
+
+## The building, still hidden and not solid, and what is left to do to it.
+func _begin(landmark: Node3D, row: Dictionary, kind: String, track: String, mix: String) -> Dictionary:
+	var office := bool(row.get("cogdo", false))
+	var steps: Array[Callable] = []
+	var made := _mixed_tower(landmark, row, mix) if mix != "" else _plain_tower(landmark, row, kind, track, steps)
+	if made != null:
+		made.set_meta("dept", kind)
+		made.visible = false
+		made.process_mode = Node.PROCESS_MODE_DISABLED
+		# This one adds a step for each wall.
+		steps.append(func() -> void:
+			steps.append_array(_suit_flats(landmark, made, office))
+			if office:
+				steps.append(_both_sides.bind(made)))
+	return {"kind": kind, "made": made, "steps": steps}
+
+
+func _plain_tower(landmark: Node3D, row: Dictionary, kind: String, track: String, steps: Array[Callable]) -> Node3D:
+	var block := int(row.get("block", 0))
+	var office := bool(row.get("cogdo", false))
 	var model := _packed(String(_FIELD.get(track, _FIELD["s"]))) if office else _model(track)
 	if model == null:
 		return null
@@ -840,12 +906,21 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 	var faced := row.duplicate()
 	faced["track"] = track
 	faced["cogdo"] = office
+	steps.append(_dress_tower.bind(building, faced))
+	steps.append(_finish_tower.bind(building, eyes, office))
+	return building
+
+
+func _dress_tower(building: Node3D, faced: Dictionary) -> void:
 	_dress(building, faced)
 	_use_vertex_colors(building)
 	_quiet(building)
 	# The front shell is wound inward. From the sidewalk those faces are the
 	# back, so a one-sided wall is a hole. The egg drew them from both sides.
 	_both_sides(building)
+
+
+func _finish_tower(building: Node3D, eyes: Node3D, office: bool) -> void:
 	# One surface per texture. The elevator alone was a dozen separate draws,
 	# and every taken block on the street paid that cost.
 	preload("res://scenes/playgrounds/street_batch.gd").flatten_prop(building)
@@ -863,16 +938,6 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 		_stone_slab(building, Vector3(42.0, 17.0, 4.0), Vector3(0.0, 8.0, -1.99))
 		# And one over the elevator, whose roof is a little lower than the doorway.
 		_stone_slab(building, Vector3(19.0, 1.0, 2.4), Vector3(0.0, 1.2, 13.3))
-	var own_parts := building.get_children()
-	_suit_flats(landmark, building, office)
-	if office:
-		# setupCogdo setColorScale(0.6) on the walls. The office itself is already painted dark.
-		for piece: Node in building.get_children():
-			if not own_parts.has(piece):
-				_tint(piece, Color(0.6, 0.6, 0.6))
-		_both_sides(building)
-	_actors[block] = building
-	return building
 
 
 ## A building shared by several departments. The model brings its own elevator,
@@ -1402,18 +1467,20 @@ func _mixed_solid(tower: Node3D, model: Node3D, door: Vector3, leaf: float) -> v
 ## DNAFlatBuilding.setup_suit_flat_building. Each toon wall becomes the suit
 ## wall of that story, and a wall that had a joke door gets suit_door centered
 ## on it. The pieces ride down with the tower. The toon flat hides when it lands.
-func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> void:
+## Gives back one step for each wall.
+func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> Array[Callable]:
+	var steps: Array[Callable] = []
 	_remember_block(landmark)
 	if not landmark.has_meta("block_nodes"):
-		return
+		return steps
 	_sources()
 	if office:
 		if _cogdo_source == null:
 			_cogdo_source = _COGDO_WALLS.instantiate() as Node3D
 		if _cogdo_source == null:
-			return
+			return steps
 	elif _wall_source == null:
-		return
+		return steps
 	var rows: Array = landmark.get_meta("block_nodes")
 	for item in rows:
 		if not (item is Node3D) or item == landmark:
@@ -1428,7 +1495,8 @@ func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> void:
 		var slots: Array = (item as Node).get_meta("cog_walls")
 		for slot in slots:
 			if slot is Dictionary:
-				_place_slot(tower, slot, office)
+				steps.append(_place_slot.bind(tower, slot, office))
+	return steps
 
 
 func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
@@ -1455,6 +1523,9 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 	_quiet(piece)
 	_front_piece(piece, 1)
 	_wall_solid(piece)
+	if office:
+		# setupCogdo setColorScale(0.6) on the walls. The office itself is already painted dark.
+		_tint(piece, Color(0.6, 0.6, 0.6))
 	# The field office flats are the cogdo walls. The suit door stays on a cog building.
 	if office or not slot.has("door") or _door_source == null:
 		return
@@ -1689,6 +1760,7 @@ func _holder() -> Node3D:
 
 
 func _drop_actor(block: int) -> void:
+	_drop_making(block)
 	var have: Variant = _actors.get(block)
 	_actors.erase(block)
 	_heard.erase(block)

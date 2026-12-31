@@ -2,6 +2,7 @@ extends Node
 class_name StreetSuits
 
 const _COG := preload("res://scenes/cogs/street_cog.gd")
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 
@@ -1951,6 +1952,12 @@ func _warm_step() -> bool:
 func _warm_idle() -> void:
 	var extra := _pending_code(false)
 	if not extra.is_empty():
+		var path := "res://assets/cogs/suits/%s.glb" % String(extra.get("code", ""))
+		_AHEAD.ask(path)
+		if _AHEAD.reading(path):
+			return
+		# Kept until the Cog has been made from it.
+		var _model := _AHEAD.take(path)
 		_warm_code(extra)
 		return
 	StreetCog.bake_one()

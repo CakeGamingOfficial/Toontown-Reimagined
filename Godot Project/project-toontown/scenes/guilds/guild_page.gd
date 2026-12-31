@@ -18,6 +18,7 @@ const _BOOST := 27.0
 const _WIDE := 268.0
 const _LEFT := 12.0
 const _CARD := preload("res://scenes/guilds/guild_card.gd")
+const _LEVEL_PAGE := preload("res://scenes/guilds/guild_level_page.gd")
 const _TOP := 170.0
 const _FOOT := 390.0
 ## A prize to collect takes this much off the top of the list.
@@ -26,6 +27,7 @@ const _CARD_TALL := 80.0
 const MEMBERS := 0
 const TASKS := 1
 const OFFERS := 2
+const LEVEL := 3
 
 ## what is invite, chat, donate, leave, whisper, goto or show. The last three come with a member.
 ## A task to give up on comes with its "run".
@@ -63,6 +65,7 @@ func _ready() -> void:
 	_prize = _BUTTON.make(self, "yes", "", _LOOK.GREEN, _BOOK.send.bind("collect"))
 	_tabs.append(_BUTTON.make(self, "", "Members", _LOOK.BLUE, _turn.bind(MEMBERS)))
 	_tabs.append(_BUTTON.make(self, "", "ToonTasks", _LOOK.PURPLE, _turn.bind(TASKS)))
+	_tabs.append(_BUTTON.make(self, "", "Level", _LOOK.GREEN, _turn.bind(LEVEL)))
 	for kind: Dictionary in _BOOSTS.KINDS:
 		var icon := _BOOST_ICON.new(String(kind["id"]))
 		_boosts.append(icon)
@@ -125,14 +128,15 @@ func refresh() -> void:
 	_donate.visible = not guild.is_empty()
 	_back.visible = choosing and officer
 	_reroll.visible = _back.visible
-	_reroll.call("change", "", "Reroll: %d Beans" % _HALL.REROLL, _LOOK.PURPLE, _BOOK.bank() < _HALL.REROLL)
+	_reroll.call("change", "", "Reroll: %d Beans" % _BOOK.reroll_cost(), _LOOK.PURPLE, _BOOK.bank() < _BOOK.reroll_cost())
 	_prize.visible = waiting > 0
 	_prize.call("change", "yes", "Collect %d Jellybeans" % waiting, _LOOK.GREEN, false)
 	for index: int in _tabs.size():
 		_tabs[index].visible = not guild.is_empty()
-		_tabs[index].set("faded", index != mini(_view, TASKS))
+		_tabs[index].set("faded", index != [MEMBERS, TASKS, TASKS, 2][_view])
 		_tabs[index].queue_redraw()
-	_tabs[TASKS].set("words", "ToonTasks %d/%d" % [_BOOK.tasks().size(), _HALL.SLOTS])
+	_tabs[TASKS].set("words", "Tasks %d/%d" % [_BOOK.tasks().size(), _HALL.SLOTS])
+	_tabs[2].set("words", "Level %d" % _BOOK.level())
 	_tabs[MEMBERS].set("words", "Members %d" % _BOOK.members().size())
 	_scroll.visible = not guild.is_empty()
 	_seat_boosts()
@@ -143,6 +147,8 @@ func refresh() -> void:
 	elif _view == TASKS:
 		for task: Dictionary in _BOOK.tasks():
 			listed += "%d," % int(task["run"])
+	elif _view == LEVEL:
+		pass
 	elif not guild.is_empty():
 		keys = _sorted()
 		for key: String in keys:
@@ -159,6 +165,8 @@ func refresh() -> void:
 		elif _view == TASKS:
 			for slot: int in _HALL.SLOTS:
 				_add_slot(slot, officer)
+		elif _view == LEVEL:
+			_rows.add_child(_LEVEL_PAGE.new())
 		else:
 			for key: String in keys:
 				_add_member(member(key))
@@ -167,6 +175,8 @@ func refresh() -> void:
 		var row := _rows.get_child(index)
 		if row is _ROW:
 			_update(row as _ROW)
+		elif row is _LEVEL_PAGE:
+			(row as _LEVEL_PAGE).refresh()
 		elif _view == TASKS and index < _BOOK.tasks().size():
 			(row as _CARD).show_task(_BOOK.tasks()[index])
 	queue_redraw()
@@ -262,11 +272,13 @@ func seat(k: float) -> void:
 	for child: Node in _rows.get_children():
 		if child is _ROW:
 			(child as _ROW).fit(_WIDE - 14.0, k)
+		elif child is _LEVEL_PAGE:
+			(child as _LEVEL_PAGE).seat(_WIDE - 14.0, k)
 		else:
 			_seat_card(child as _CARD, k)
 	for index: int in _tabs.size():
-		_tabs[index].call("seat", _LEFT + index * 135.0, 137.0, 133.0, 29.0, k)
-		_tabs[index].set("letters", 15.0)
+		_tabs[index].call("seat", _LEFT + index * 90.0, 137.0, 88.0, 29.0, k)
+		_tabs[index].set("letters", 14.0)
 	# A plain member has two buttons, so they are wider.
 	var three := _BOOK.my_rank() >= _HALL.OFFICER
 	var each := 85.0 if three else 131.0
@@ -293,7 +305,7 @@ func _draw() -> void:
 	_LOOK.ART.write(self, String(guild["name"]), Vector2(middle, 82.0 * k), int(21.0 * k), room * k, _LOOK.PURPLE.darkened(0.2))
 	var here := _BOOK.members().keys().filter(_online).size()
 	var count := "%d of %d members, %d online" % [_BOOK.members().size(), _HALL.MOST, here]
-	_LOOK.ART.write(self, "Picked for a level %d guild" % int(guild.get("level", 1)) if _view == OFFERS else count, Vector2(middle, 100.0 * k), int(13.0 * k), room * k, Color(_LOOK.INK, 0.75))
+	_LOOK.ART.write(self, "Picked for how strong your Toons are" if _view == OFFERS else count, Vector2(middle, 100.0 * k), int(13.0 * k), room * k, Color(_LOOK.INK, 0.75))
 	_LOOK.ART.write(self, "Bank: %d beans, %d coins" % [_BOOK.bank(), int(guild.get("coins", 0))], Vector2(_LEFT + 2.0, 121.0) * k, int(14.0 * k), (_WIDE - 86.0) * k, _LOOK.TEAL.darkened(0.45), Color.TRANSPARENT, 0, 0.0)
 
 

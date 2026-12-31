@@ -2564,7 +2564,7 @@ func _battle_mesh(clip: Dictionary, frame: int, following: int) -> ArrayMesh:
 		if uvs.size() == positions.size():
 			arrays[Mesh.ARRAY_TEX_UV] = uvs
 		if surface_index < original.get_surface_count():
-			var colors := _corner_colors(original, surface_index, positions.size())
+			var colors := _colors_of(clip, original, surface_index, positions.size())
 			if colors.size() == positions.size():
 				arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_CUSTOM0] = _pose_rgba(next_positions)
@@ -2649,7 +2649,7 @@ func _mesh_for_frame(clip: Dictionary, frame: int, amount: float, steps: int = _
 		if uvs.size() == positions.size():
 			arrays[Mesh.ARRAY_TEX_UV] = uvs
 		if surface_index < original.get_surface_count():
-			var colors := _corner_colors(original, surface_index, positions.size())
+			var colors := _colors_of(clip, original, surface_index, positions.size())
 			if colors.size() == positions.size():
 				arrays[Mesh.ARRAY_COLOR] = colors
 		posed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -3418,6 +3418,15 @@ func _apply_corner_normals(instance: MeshInstance3D, corner_normals: PackedVecto
 		rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built)
 		rebuilt.surface_set_material(surface_index, source.surface_get_material(surface_index))
 	instance.mesh = rebuilt
+
+
+## The colors are the same in every pose, and asking the renderer for them is slow.
+func _colors_of(clip: Dictionary, mesh: Mesh, surface_index: int, corner_count: int) -> PackedColorArray:
+	var key := "%d:%d:%d" % [mesh.get_instance_id(), surface_index, corner_count]
+	var known: Dictionary = clip.get_or_add("corner_colors", {})
+	if not known.has(key):
+		known[key] = _corner_colors(mesh, surface_index, corner_count)
+	return known[key]
 
 
 func _corner_colors(mesh: Mesh, surface_index: int, corner_count: int) -> PackedColorArray:

@@ -17,6 +17,10 @@ static func ask(path: String) -> void:
 		_asked[path] = true
 
 
+static func reading(path: String) -> bool:
+	return _asked.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
 ## The file itself. One that was never asked for is read here and now.
 static func take(path: String, keep := false) -> Resource:
 	if _kept.has(path):

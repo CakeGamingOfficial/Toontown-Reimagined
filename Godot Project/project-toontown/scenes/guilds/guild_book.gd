@@ -5,6 +5,7 @@ extends RefCounted
 
 const _HALL := preload("res://scenes/guilds/guild_hall.gd")
 const _TASKS := preload("res://scenes/guilds/guild_tasks.gd")
+const _LEVELS := preload("res://scenes/guilds/guild_levels.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _BOOSTS := preload("res://scenes/guilds/guild_boosts.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -61,6 +62,35 @@ static func beans_waiting() -> int:
 	for prize: Dictionary in _prizes:
 		sum += int(prize.get("beans", 0))
 	return sum
+
+
+static func level() -> int:
+	return _LEVELS.level(int(mine().get("points", 0)))
+
+
+## What a guild ToonTask pays everyone, with what the guild's level adds.
+static func task_beans(id: String, at: int) -> int:
+	return _LEVELS.beans(_TASKS.beans(id, at), level())
+
+
+static func reroll_cost() -> int:
+	return int(_LEVELS.perk(level(), "reroll", _HALL.REROLL))
+
+
+static func booster_cost(length: int) -> int:
+	return _LEVELS.cost(int(_BOOSTS.LENGTHS[length]["coins"]), level())
+
+
+static func message() -> String:
+	if mine().is_empty() or not bool(_LEVELS.perk(level(), "message", false)):
+		return ""
+	return _LEVELS.MESSAGES[clampi(int(mine().get("message", 0)), 0, _LEVELS.MESSAGES.size() - 1)]
+
+
+## The color of the guild's name under this Toon.
+static func ink() -> int:
+	var chosen := int(mine().get("ink", 0))
+	return chosen if _LEVELS.ink_open(chosen, level()) else 0
 
 
 static func bank() -> int:
@@ -155,6 +185,10 @@ static func receive(msg: Dictionary) -> String:
 		"boosted":
 			var length := clampi(int(msg.get("length", 0)), 0, _BOOSTS.LENGTHS.size() - 1)
 			return "Your guild has %s for %s!" % [_BOOSTS.title(String(msg.get("booster", ""))), _BOOSTS.LENGTHS[length]["words"]]
+		"leveled":
+			return "Your guild is now level %d! Open your Friends list and press Guild to see what is new." % int(msg.get("level", 1))
+		"week":
+			return "Weekly goal reached: %d guild ToonTasks! Collect your jellybeans on the Guild page." % int(msg.get("tasks", 0))
 		"made":
 			_BEANS.take_beans(PRICE)
 		"gave":

@@ -5460,11 +5460,17 @@ func _word_cards(file_name: String, tint: Color, speed: float, life: float, amou
 	return particles
 
 
+static var _cards := PackedStringArray()
+
+
 ## The words and flakes that fly from the Cogs' attacks.
-static func ask_cards() -> void:
+static func card_files() -> PackedStringArray:
+	if not _cards.is_empty():
+		return _cards
 	for file_name: String in ResourceLoader.list_directory(_PARTICLE_CARDS):
 		if file_name.ends_with(".png"):
-			_AHEAD.ask(_PARTICLE_CARDS + file_name)
+			_cards.append(_PARTICLE_CARDS + file_name)
+	return _cards
 
 
 ## The round is known, so what the Cogs will hold is read while the Toons go first.
