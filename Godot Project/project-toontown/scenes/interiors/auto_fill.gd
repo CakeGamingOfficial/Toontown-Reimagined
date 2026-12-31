@@ -126,15 +126,15 @@ static func total(buys: Array) -> int:
 	return sum
 
 
-## Buys the plan, one pouch bean for each gag, and returns what to tell the toon.
+## Buys the plan, one jellybean for each gag, and returns what to tell the toon.
 static func fill(loadout: ToonLoadout) -> String:
 	var chosen := rules()
-	var beans := int(_BEANS.pouch())
+	var beans := int(_BEANS.spendable())
 	var buys := plan(loadout, beans, chosen)
 	var amount := total(buys)
 	if amount == 0:
 		return _why_not(loadout, beans)
-	if not _BEANS.take_beans(amount, false):
+	if not _BEANS.take_beans(amount):
 		return "Sorry, you are all out of jellybeans!"
 	for track in buys.size():
 		for level in (buys[track] as Array).size():

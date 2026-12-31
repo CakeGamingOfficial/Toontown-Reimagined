@@ -7,6 +7,7 @@ extends Node
 signal finished
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -316,7 +317,7 @@ func _press_cast() -> void:
 	if _TANK.count() >= _TANK.max_count():
 		_show_modal(_FULL)
 		return
-	if _BEANS.pouch() < _ROLL.cast_cost(_rod):
+	if _BEANS.spendable() < _ROLL.cast_cost(_rod):
 		_show_modal(_BROKE)
 		return
 	_state = "aim"
@@ -336,7 +337,7 @@ func _release_cast() -> void:
 		_show_lesson(true)
 		_play("pole-neutral", true)
 		return
-	if not _BEANS.take_beans(_ROLL.cast_cost(_rod), false):
+	if not _BEANS.take_beans(_ROLL.cast_cost(_rod)):
 		_state = "wait"
 		_show_modal(_BROKE)
 		_play("pole-neutral", true)
@@ -369,6 +370,7 @@ func _catch() -> void:
 		if _TANK.add_fish(genus, species, weight):
 			var news := "New Species!" if kind == 9 else ("New Record!" if kind == 10 else "")
 			_reward.show_fish(genus, _TANK.species_name(genus, species), _TANK.weight_line(weight), _TANK.bean_value(genus, species, weight), news)
+			_learn(_LEVELS.fish_lines(_TANK.rarity(genus, species), kind))
 		else:
 			_reward.show_words("Bucket Full!", _FULL)
 	elif code == 3:
@@ -376,8 +378,10 @@ func _catch() -> void:
 		_BEANS.add_beans(beans)
 		_refresh_jar()
 		_reward.show_beans(beans)
+		_learn([["Found jellybeans", 3]])
 	elif code == 4:
 		_reward.show_boot()
+		_learn([["Caught a boot", 2]])
 	else:
 		_reward.show_words("Nothing Bit!", _MISSED)
 	_dock.show_fish(_TANK.count(), _TANK.max_count())
@@ -387,6 +391,12 @@ func _catch() -> void:
 	_queue = PackedStringArray(["reel", "reel-neutral", "fish-again"])
 	_queue_at = 0
 	_play("reel", false)
+
+
+## The card says what the catch was worth. A new level gets a card of its own.
+func _learn(lines: Array) -> void:
+	var gained := _LEVELS.earn(_LEVELS.FISHING, lines, false)
+	_reward.show_experience(int(gained.get("gained", 0)))
 
 
 func _show_gui() -> void:
@@ -758,7 +768,7 @@ func _stand_at(at: Vector3) -> void:
 
 
 func _refresh_jar() -> void:
-	_dock.show_beans(_BEANS.pouch(), _BEANS.pouch_limit())
+	_dock.show_beans(_BEANS.spendable(), _BEANS.pouch_limit())
 	var host := get_parent()
 	if host != null and host.has_method("refresh_fishing_jar"):
 		host.call("refresh_fishing_jar")

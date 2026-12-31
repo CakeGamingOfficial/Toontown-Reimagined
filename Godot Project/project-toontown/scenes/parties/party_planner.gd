@@ -1113,7 +1113,7 @@ func _total() -> int:
 
 
 func _beans() -> int:
-	return _BEANS.pouch() + _BEANS.bank()
+	return _BEANS.spendable()
 
 
 func _first_open(w: int, h: int) -> Vector2i:

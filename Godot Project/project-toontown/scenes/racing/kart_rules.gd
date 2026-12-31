@@ -25,9 +25,6 @@ const SLIP := 5
 const _WINNINGS: Array[float] = [3.0, 1.0, 0.5, 0.15]
 const PRACTICE_TICKETS := 20
 const PERIOD_BONUS: Array[int] = [10, 100, 1000]
-const QUAL_NEED: Array[int] = [1, 10, 100]
-const WIN_NEED: Array[int] = [1, 10, 100]
-const CIRCUIT_NEED: Array[int] = [1, 5, 25]
 ## Grand Prix. Three races, and the points decide who won all of it.
 const CIRCUIT_POINTS: Array[int] = [10, 8, 6, 4]
 ## The next race starts by itself after this long on the results.
@@ -217,51 +214,6 @@ static func track_index(track_id: int) -> int:
 
 static func bonus_for(period: int) -> int:
 	return PERIOD_BONUS[clampi(period, 0, PERIOD_BONUS.size() - 1)]
-
-
-static func qual_need(step: int) -> int:
-	return QUAL_NEED[clampi(step, 0, 2)]
-
-
-static func win_need(step: int) -> int:
-	return WIN_NEED[clampi(step, 0, 2)]
-
-
-static func circuit_need(step: int) -> int:
-	return CIRCUIT_NEED[clampi(step, 0, 2)]
-
-
-static func trophy_text(index: int) -> String:
-	var hoods: PackedStringArray = ["Speedway", "Rural", "Urban"]
-	if index < 9:
-		var count := qual_need(index % 3)
-		var word := "Race" if count == 1 else "Races"
-		return "%d %s %s Qualified" % [count, hoods[index / 3], word]
-	if index == 9:
-		return "100 Total Races Qualified"
-	if index < 19:
-		var which := index - 10
-		var count := win_need(which % 3)
-		var word := "Race" if count == 1 else "Races"
-		return "%d %s %s Won" % [count, hoods[which / 3], word]
-	if index == 19:
-		return "100 Total Races Won"
-	if index < 23:
-		var count := circuit_need(index - 20)
-		var word := "Race" if count == 1 else "Races"
-		return "%d Circuit %s Qualified" % [count, word]
-	if index < 26:
-		var count := circuit_need(index - 23)
-		var word := "Race" if count == 1 else "Races"
-		return "%d Circuit %s Won" % [count, word]
-	if index < 29:
-		var count := circuit_need(index - 26)
-		var word := "Race" if count == 1 else "Races"
-		return "%d Circuit %s Swept" % [count, word]
-	if index == 29:
-		return "Grand Touring"
-	var cups := [10, 20, 30]
-	return "%d Kart Racing trophies won! Laff point boost!" % cups[clampi(index - 30, 0, 2)]
 
 
 ## Minutes, seconds, and hundredths of a second, such as 1:05.27.

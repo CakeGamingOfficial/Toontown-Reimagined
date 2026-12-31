@@ -208,6 +208,15 @@ static func bean_value(genus: int, species: int, weight: int) -> int:
 	return ceili(15.0 * (rarity_value + weight_value))
 
 
+## From 1, the most common, to 10, the rarest.
+static func rarity(genus: int, species: int) -> int:
+	var index := int(genus / 2)
+	if index < 0 or index >= _RARITY.size():
+		return 1
+	var row: Array = _RARITY[index]
+	return int(row[species]) if species >= 0 and species < row.size() else 1
+
+
 static func weight_line(weight: int) -> String:
 	var pounds := int(weight / 16.0)
 	var ounces := weight % 16

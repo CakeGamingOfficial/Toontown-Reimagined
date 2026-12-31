@@ -3712,7 +3712,7 @@ func _shop_with(clerk: Node3D) -> void:
 	if toward.length_squared() > 0.0001:
 		_heading = _heading_toward(toward)
 		_face(_player, _heading)
-	if _BEANS.pouch() <= 0:
+	if _BEANS.spendable() <= 0:
 		_say_clerk(actor, "You need to ride the Trolley to get some jellybeans.", 3.2)
 		return
 	_say_clerk(actor, "Choose what you want to buy.", 1.0)

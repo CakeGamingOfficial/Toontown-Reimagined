@@ -1,14 +1,16 @@
 class_name KartGarage
 extends RefCounted
 
-## Tickets, kart DNA, trunk, best times, and trophies belong to the toon who
+## Tickets, kart DNA, trunk, best times, and wins belong to the toon who
 ## bought the kart. The district keeps the speedway boards in its own copy.
 ## RaceManagerAI pays tickets back plus winnings only when the time qualifies.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
 const _FILE := "user://kart_garage.json"
-const _MAX_HP := ToonLoadout.MAX_LAFF
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
+
+const _MOST_CIRCUITS := 25
 
 static var _book: Dictionary = {}
 static var _loaded := false
@@ -66,12 +68,18 @@ static func personal_best(track_id: int) -> float:
 	return float(best[index])
 
 
-static func trophy_flags() -> Array:
-	_ensure()
+## [qualified x3, won x3, circuits won, .., circuits swept, circuits qualified], by kind of track.
+static func history() -> Array:
+	return _row().get("history", _blank_history())
+
+
+## Cups from before there were levels. Each one gave a Laff point.
+static func old_cups() -> int:
 	var flags: Array = _row().get("trophies", [])
-	while flags.size() < 33:
-		flags.append(0)
-	return flags
+	var cups := 0
+	for index: int in range(30, mini(flags.size(), 33)):
+		cups += int(int(flags[index]) == 1)
+	return cups
 
 
 static func board(track_id: int, period: int) -> Array:
@@ -170,7 +178,8 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 	var fee := _RULES.entry_fee(track_id, race_type)
 	var won := 0
 	var bonus := 0
-	var prizes := PackedInt32Array()
+	var before := personal_best(track_id)
+	var new_best := qualified and (before <= 0.0 or total_time < before)
 	if qualified:
 		_note_best(track_id, total_time)
 		if race_type == _RULES.PRACTICE:
@@ -183,15 +192,15 @@ static func finish_race(track_id: int, race_type: int, total_time: float, qualif
 			won = _RULES.winnings_for(place, racers, fee, race_type, true)
 			_note_history(track_id, place)
 			bonus = record_bonus
-		prizes = _note_trophies()
 		set_tickets(tickets() + won + fee + bonus)
+	var lines := _LEVELS.race_lines(_RULES.qualifying(track_id), qualified, place, racers, new_best, record_bonus > 0)
 	return {
 		# What came back, so the results card adds up.
 		"fee": fee if qualified else 0,
 		"winnings": won,
 		"bonus": bonus,
 		"qualified": qualified,
-		"trophies": prizes,
+		"experience": _LEVELS.earn(_LEVELS.RACING, lines),
 		"time": total_time,
 	}
 
@@ -202,7 +211,7 @@ static func finish_circuit(row: Dictionary) -> Dictionary:
 	var fee := int(row.get("fee", 0))
 	var won := int(row.get("winnings", 0))
 	var history: Array = _row().get("history", _blank_history())
-	var most: int = _RULES.CIRCUIT_NEED[2]
+	var most := _MOST_CIRCUITS
 	if int(row.get("place", 0)) == 1:
 		history[6] = mini(int(history[6]) + 1, most)
 	if bool(row.get("swept", false)):
@@ -210,14 +219,14 @@ static func finish_circuit(row: Dictionary) -> Dictionary:
 	if bool(row.get("qualified", false)):
 		history[11] = mini(int(history[11]) + 1, most)
 	_row()["history"] = history
-	var prizes := _note_trophies()
 	set_tickets(tickets() + fee + won)
+	var lines := _LEVELS.circuit_lines(bool(row.get("qualified", false)), int(row.get("place", 0)), bool(row.get("swept", false)))
 	return {
 		"fee": fee,
 		"winnings": won,
 		# Already paid, race by race.
 		"bonus": int(row.get("bonus", 0)),
-		"trophies": prizes,
+		"experience": _LEVELS.earn(_LEVELS.RACING, lines),
 		"circuit": true,
 	}
 
@@ -265,65 +274,6 @@ static func note_record(track_id: int, total_time: float, race_type: int, racers
 	return bonus
 
 
-static func _note_trophies() -> PackedInt32Array:
-	var flags: Array = _row().get("trophies", _blank_trophies())
-	var history: Array = _row().get("history", _blank_history())
-	var earned := PackedInt32Array()
-	for which in range(3):
-		_award_steps(flags, earned, int(history[which]), which * 3, _RULES.QUAL_NEED)
-		_award_steps(flags, earned, int(history[3 + which]), 10 + which * 3, _RULES.WIN_NEED)
-	_award_steps(flags, earned, int(history[11]), 20, _RULES.CIRCUIT_NEED)
-	_award_steps(flags, earned, int(history[6]), 23, _RULES.CIRCUIT_NEED)
-	_award_steps(flags, earned, int(history[10]), 26, _RULES.CIRCUIT_NEED)
-	var qual_total := int(history[0]) + int(history[1]) + int(history[2])
-	var win_total := int(history[3]) + int(history[4]) + int(history[5])
-	if qual_total >= 100:
-		_award(flags, earned, 9)
-	if win_total >= 100:
-		_award(flags, earned, 19)
-	var best: Array = _row().get("best", _blank_best())
-	var driven := 0
-	for time in best:
-		if float(time) > 0.0:
-			driven += 1
-	if driven >= _RULES.TRACK_IDS.size():
-		_award(flags, earned, 29)
-	var collected := 0
-	for index in range(30):
-		if int(flags[index]) == 1:
-			collected += 1
-	for cup in range(3):
-		if collected >= (cup + 1) * 10:
-			if _award(flags, earned, 30 + cup):
-				_grant_laff()
-	_row()["trophies"] = flags
-	earned.sort()
-	return earned
-
-
-static func _award_steps(flags: Array, earned: PackedInt32Array, count: int, first: int, needs: Array) -> void:
-	for step in needs.size():
-		if count >= int(needs[step]):
-			_award(flags, earned, first + step)
-
-
-static func _award(flags: Array, earned: PackedInt32Array, index: int) -> bool:
-	if index < 0 or index >= flags.size() or int(flags[index]) == 1:
-		return false
-	flags[index] = 1
-	earned.append(index)
-	return true
-
-
-static func _grant_laff() -> void:
-	var loadout := ToonLoadout.in_play()
-	if loadout == null or loadout.max_hp >= _MAX_HP:
-		return
-	var maximum := mini(loadout.max_hp + 1, _MAX_HP)
-	loadout.set_hp(maximum, maximum)
-	loadout.save()
-
-
 static func racer_name() -> String:
 	var style := ToonRoster.selected_style()
 	if style == null:
@@ -349,13 +299,6 @@ static func _blank_best() -> Array:
 static func _blank_history() -> Array:
 	var row: Array = []
 	for _index in range(12):
-		row.append(0)
-	return row
-
-
-static func _blank_trophies() -> Array:
-	var row: Array = []
-	for _index in range(33):
 		row.append(0)
 	return row
 
@@ -393,7 +336,6 @@ static func _row() -> Dictionary:
 		"owned": [],
 		"best": _blank_best(),
 		"history": _blank_history(),
-		"trophies": _blank_trophies(),
 	}
 	_book[key] = garage
 	return garage
@@ -415,7 +357,7 @@ static func _claim_legacy() -> void:
 			"owned": _book.get("owned", []),
 			"best": _book.get("best", _blank_best()),
 			"history": _book.get("history", _blank_history()),
-			"trophies": _book.get("trophies", _blank_trophies()),
+			"trophies": _book.get("trophies", []),
 		}
 	_book.erase("tickets")
 	_book.erase("dna")

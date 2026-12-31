@@ -381,7 +381,7 @@ func _refresh() -> void:
 	if loadout == null:
 		return
 	_paint_jar()
-	_broke = _BEANS.pouch() <= 0
+	_broke = _BEANS.spendable() <= 0
 	for track in ToonLoadout.TRACK_COUNT:
 		for level in ToonLoadout.LEVEL_COUNT:
 			_paint_slot(track, level)
@@ -410,8 +410,9 @@ func _paint_slot(track: int, level: int) -> void:
 	_counts[index].modulate = Color(0.85, 0.85, 0.88) if blocked else Color.WHITE
 
 
+## The number is all the beans this toon can spend, so a bank can fill the jar too.
 func _paint_jar() -> void:
-	_JAR.show(_jar, _beans, _BEANS.pouch(), _BEANS.pouch_limit())
+	_JAR.show(_jar, _beans, _BEANS.spendable(), _BEANS.pouch_limit())
 
 
 ## A set's name can make a message long. It shrinks to stay on the panel.
@@ -429,7 +430,7 @@ func _show_beans() -> void:
 		var most := loadout.carry_limit(_eyed.x, _eyed.y)
 		_status.text = "%s: you have %d of %d" % [loadout.gag_name(_eyed.x, _eyed.y), held, most]
 		return
-	var money := _BEANS.pouch()
+	var money := _BEANS.spendable()
 	if money <= 0:
 		_status.text = "Sorry, you are all out of jellybeans!"
 	elif money == 1:
@@ -455,14 +456,14 @@ func _press(track: int, level: int) -> void:
 		if loadout.toss_gag(track, level):
 			_refresh()
 		return
-	if _BEANS.pouch() <= 0:
+	if _BEANS.spendable() <= 0:
 		_broke = true
 		_note("Sorry, you are all out of jellybeans!")
 		_refresh()
 		return
 	var result := loadout.purchase(track, level)
 	if result > 0:
-		if _BEANS.take_beans(1, false):
+		if _BEANS.take_beans(1):
 			_note("You purchased %s" % loadout.gag_name(track, level))
 		else:
 			loadout.toss_gag(track, level)
@@ -669,12 +670,12 @@ func _load_loadout() -> void:
 			var want := _wanted(rows, track, level)
 			while loadout.count_of(track, level) < want:
 				needed = true
-				if _BEANS.pouch() <= 0:
+				if _BEANS.spendable() <= 0:
 					short_beans = true
 					break
 				var result := loadout.purchase(track, level)
 				if result > 0:
-					if _BEANS.take_beans(1, false):
+					if _BEANS.take_beans(1):
 						bought += 1
 					else:
 						loadout.toss_gag(track, level)
@@ -735,7 +736,7 @@ func _extras_in_the_way(rows: Array) -> int:
 			if loadout.gag_usable(track, level):
 				missing += maxi(mini(want, loadout.carry_limit(track, level)) - owned, 0)
 	var room := maxi(loadout.max_carry - carried, 0)
-	return clampi(mini(missing, _BEANS.pouch()) - room, 0, extra)
+	return clampi(mini(missing, _BEANS.spendable()) - room, 0, extra)
 
 
 ## The weakest extras go first.

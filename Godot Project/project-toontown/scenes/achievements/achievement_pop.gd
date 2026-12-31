@@ -1,10 +1,12 @@
 extends Control
 
-## Watches for new achievements, and shows each one on a card that slides in under the top of
+## Watches for new achievements and activity levels, and shows each one on a card that slides in under the top of
 ## the screen. It waits until the Toon is out of a battle, and while a question or the book is open. The Shticker Book owns it.
 
 const _LIST := preload("res://scenes/achievements/achievements.gd")
 const _PICTURE := preload("res://scenes/achievements/achievement_art.gd")
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
+const _LEVEL_ART := preload("res://scenes/activities/level_art.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _SOUND := preload("res://assets/toons/audio/GUI_create_toon_fwd.mp3")
 const _EVERY := 2.0
@@ -66,6 +68,10 @@ func _process(delta: float) -> void:
 		_queue.append({"title": "%d Achievements!" % fresh.size(), "words": "See them all in your Shticker Book", "art": "res://assets/gui/quests/icons/laff.png", "tint": _ART.GOLD})
 	else:
 		_queue.append_array(fresh)
+	_LEVELS.settle()
+	for news: Dictionary in _LEVELS.take_news():
+		var laff := int(news["laff"])
+		_queue.push_front({"head": "Level Up!", "title": "%s Level %d" % [_LEVELS.NAMES[news["which"]], news["level"]], "words": "+%d Laff Point%s!" % [laff, "" if laff == 1 else "s"] if laff > 0 else "See your levels in the Shticker Book", "art": (_LEVEL_ART.PICTURES[news["which"]] as Texture2D).resource_path, "tint": _LEVEL_ART.TINTS[news["which"]]})
 	if _shown.is_empty() and not _queue.is_empty():
 		_shown = _queue.pop_front()
 		_age = 0.0
@@ -79,6 +85,10 @@ func _seat(box: Vector2, k: float) -> Vector2:
 	var note := hud.get_node_or_null("GameNotice") as Control
 	if note != null and note.visible:
 		spot.y = maxf(spot.y, note.position.y + note.size.y + 12.0 * k)
+	# A fish that was just caught is looked at in the middle, so this goes beside it.
+	for fish: Control in get_tree().get_nodes_in_group("catch_card"):
+		if fish.is_visible_in_tree():
+			spot.x = maxf(fish.position.x - box.x - 24.0 * k, 12.0 * k)
 	var friends := hud.get_node_or_null("FriendsList") as FriendsList
 	if friends != null:
 		spot = friends.clear_spot(Rect2(spot, box), 12.0 * k)
@@ -102,6 +112,6 @@ func _draw() -> void:
 	var left := area.position.x + 88.0 * k
 	var wide := box.x - 104.0 * k
 	var y := area.position.y
-	_ART.write(self, "Achievement Earned!", Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, String(_shown.get("head", "Achievement Earned!")), Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
 	_ART.write(self, String(_shown["title"]), Vector2(left, y + 41.0 * k), int(22.0 * k), wide, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 	_ART.write(self, String(_shown["words"]), Vector2(left, y + 63.0 * k), int(14.0 * k), wide, Color(_ART.INK, 0.8), Color.TRANSPARENT, 0, 0.0)

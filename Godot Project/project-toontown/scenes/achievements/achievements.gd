@@ -97,8 +97,8 @@ static func _build() -> void:
 	_add("fish_all", LIFE, "Something Fishy", "Catch every kind of fish", _FISH.TOTAL, "fish", _ICONS % "fish", _GOLD)
 	_add("ending", LIFE, "The End... for Now", "Finish the main story and go to the party in Toon Hall", 1, "did:ending", _ICONS % "treat", _GOLD)
 	_add("kart", LIFE, "New Set of Wheels", "Get a kart", 1, "kart", _ICONS % "kart", _PINK)
-	_add("race_1", LIFE, "Checkered Flag", "Win a racing trophy", 1, "races", _ICONS % "kart", _PINK)
-	_add("golf_1", LIFE, "Fore!", "Win a golf trophy", 1, "golf", _ICONS % "golf", _GREEN)
+	_add("race_1", LIFE, "Checkered Flag", "Qualify in a race", 1, "races", _ICONS % "kart", _PINK)
+	_add("golf_1", LIFE, "Fore!", "Finish a round of MiniGolf", 1, "golf", _ICONS % "golf", _GREEN)
 
 
 static func _dept_at(zone: int) -> int:
@@ -156,8 +156,8 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	known["guild"] = int(_GUILD.called() != "")
 	known["fish"] = _FISH.collected()
 	known["kart"] = int(KartGarage.has_kart())
-	known["races"] = KartGarage.trophy_flags().filter(func(won: Variant) -> bool: return bool(won)).size()
-	known["golf"] = Array(_GOLF.trophies()).filter(func(won: int) -> bool: return won > 0).size()
+	known["races"] = KartGarage.history().filter(func(times: Variant) -> bool: return int(times) > 0).size() + KartGarage.old_cups()
+	known["golf"] = _GOLF.history()[0]
 	return known
 
 

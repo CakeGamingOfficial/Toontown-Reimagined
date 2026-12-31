@@ -17,6 +17,7 @@ var _heading := ""
 var _name := ""
 var _weight := ""
 var _beans := 0
+var _experience := 0
 var _tint := _FORM.BLUE
 ## fish, boot, beans or none.
 var _kind := "none"
@@ -30,6 +31,7 @@ var _button: _FORM.Push
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	add_to_group("catch_card")
 	_photo = _PHOTO.new()
 	_photo.name = "FishPhoto"
 	add_child(_photo)
@@ -77,6 +79,12 @@ func show_words(heading: String, words: String) -> void:
 	_open()
 
 
+## Call this right after one of the others.
+func show_experience(points: int) -> void:
+	_experience = points
+	queue_redraw()
+
+
 func put_away() -> void:
 	visible = false
 	_photo.clear()
@@ -85,6 +93,7 @@ func put_away() -> void:
 func _open() -> void:
 	_photo.clear()
 	_age = 0.0
+	_experience = 0
 	visible = true
 	arrange(get_viewport_rect().size)
 
@@ -120,6 +129,10 @@ func _draw() -> void:
 		_rays(Vector2(mid, size.y * 0.42))
 	_ART.card(self, Rect2(Vector2.ZERO, size), _px * 1.3, _tint, _px * 0.4)
 	_FORM.ribbon(self, _heading, Vector2(mid, _px * 0.15), int(_px * 1.75), _FORM.RED if not _star or _kind != "fish" else Color(1.0, 0.62, 0.1))
+	if _experience > 0:
+		var tag := Rect2(size.x - _px * 4.6, size.y - _px * 0.8, _px * 5.6, _px * 2.2)
+		_ART.shape(self, tag, _px * 1.1, Color(0.62, 0.9, 1.0), Color(0.3, 0.68, 0.98), _FORM.INK, _px * 0.18)
+		_ART.write(self, "+%d XP" % _experience, tag.get_center(), int(_px * 1.25), tag.size.x, Color.WHITE, _FORM.INK, int(_px * 0.35))
 	match _kind:
 		"fish":
 			_ART.shape(self, _photo.get_rect().grow(_px * 0.32), _px * 0.5, _tint.lightened(0.2), _tint.darkened(0.15), _FORM.INK, _px * 0.16)

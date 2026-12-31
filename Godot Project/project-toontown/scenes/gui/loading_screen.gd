@@ -236,7 +236,7 @@ const _KARTING: PackedStringArray = [
 	"Tickets are required as deposits to race.",
 	"A special page in the Shticker Book allows you to customize your kart.",
 	"A special page in the Shticker Book allows you to view records on each track.",
-	"A special page in the Shticker Book allows you to display trophies.",
+	"Racing, golf and fishing each have a level. Levels 5, 10 and 20 give you a Laff boost!",
 	"Screwball Stadium is the easiest track at Goofy Speedway.",
 	"Airborne Acres has the most hills and jumps of any track at Goofy Speedway.",
 	"Blizzard Boulevard is the most challenging track at Goofy Speedway.",

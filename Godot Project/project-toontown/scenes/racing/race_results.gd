@@ -1,13 +1,14 @@
 extends Control
 
 ## RaceEndPanels. The finishing order is on top. The lower part counts the tickets, then
-## turns to a new record and to each trophy that was won. The exit button comes up once the
+## turns to a new record and to the experience the race gave. The exit button comes up once the
 ## tickets are counted.
 
 signal closed
 
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
-const _TROPHY := preload("res://scenes/racing/race_trophy.gd")
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
+const _LEVEL_ART := preload("res://scenes/activities/level_art.gd")
 const _TICKETS := preload("res://assets/gui/shticker/karts/tickets.png")
 const _G := preload("res://scenes/gui/game_art.gd")
 const _BRIGHT := preload("res://scenes/gui/bright_card.gd")
@@ -31,6 +32,7 @@ var _exit: _FORM.Push
 var _faces: Node
 var _prize: Control
 var _shown := -1
+var _page_age := 0.0
 var _age := 0.0
 var _up := 0.0
 var _count_time := 0.0
@@ -57,10 +59,9 @@ func setup(track: int, kind: int, racers: int, result: Dictionary) -> void:
 	_exit.visible = false
 	_exit.pressed.connect(_close)
 	add_child(_exit)
-	# A trophy moves the brush around, so it gets a canvas of its own.
 	_prize = Control.new()
 	_prize.mouse_filter = MOUSE_FILTER_IGNORE
-	_prize.draw.connect(_draw_trophy)
+	_prize.draw.connect(_draw_badge)
 	add_child(_prize)
 	_start_count()
 	_show_page(0)
@@ -129,6 +130,7 @@ func place_racer(peer: int, place: int, racer_name: String, style: ToonStyle, se
 
 func _process(delta: float) -> void:
 	_age += delta
+	_page_age += delta
 	_up += delta
 	if _over:
 		_sum_age += delta
@@ -188,13 +190,13 @@ func _steps() -> Array[int]:
 	return [int(_result.get("fee", 0)), int(_result.get("winnings", 0)), int(_result.get("bonus", 0))]
 
 
-## Page -2 is the tickets, -1 the new record, and the rest are trophies.
+## Page -2 is the tickets, -1 the new record, and 0 the experience.
 func _pages() -> Array[int]:
 	var pages: Array[int] = [-2]
 	if int(_result.get("bonus", 0)) > 0 and not _done:
 		pages.append(-1)
-	for index: int in _result.get("trophies", PackedInt32Array()):
-		pages.append(index)
+	if not (_result.get("experience", {}) as Dictionary).is_empty():
+		pages.append(0)
 	return pages
 
 
@@ -202,6 +204,7 @@ func _show_page(which: int) -> void:
 	if which == _shown:
 		return
 	_shown = which
+	_page_age = 0.0
 	_prize.visible = _pages()[which] >= 0
 	_prize.queue_redraw()
 
@@ -293,18 +296,20 @@ func _draw_row(row: Dictionary, area: Rect2, slid: float, k: float) -> void:
 func _draw_money(area: Rect2, k: float) -> void:
 	var page := _pages()[maxi(_shown, 0)]
 	_ART.shape(self, area, 16.0 * k, Color(0.88, 0.95, 1.0), Color(0.76, 0.88, 1.0), _G.LOOK.BLUE, 3.0 * k)
-	var title := "Tickets" if page == -2 else ("New Record!" if page == -1 else "New Trophy!")
+	var title := "Tickets" if page == -2 else ("New Record!" if page == -1 else "Experience")
 	_G.LOOK.banner(self, title, Rect2(area.position + Vector2(area.size.x * 0.5 - 120.0 * k, 10.0 * k), Vector2(240.0, 34.0) * k), _G.LOOK.ORANGE if page == -2 else _G.LOOK.PINK, k)
+	if page == 0:
+		_prize.queue_redraw()
+		_draw_experience(area, k)
+		return
 	if page < 0:
 		var art := _TICKETS.get_size()
 		var fit := 128.0 * k / maxf(art.x, art.y)
 		draw_texture_rect(_TICKETS, Rect2(Vector2(area.end.x - 104.0 * k, area.position.y + 104.0 * k) - art * fit * 0.5, art * fit), false)
 	if page != -2:
-		var words := _RULES.trophy_text(page) if page >= 0 else ""
-		if page == -1:
-			var bonus := int(_result.get("bonus", 0))
-			var period := maxi(_RULES.PERIOD_BONUS.find(bonus), 0)
-			words = "You have set a new %s record for %s! Your bonus is %d tickets." % [_RULES.PERIOD_NAMES[period], _RULES.track_name(_track), bonus]
+		var bonus := int(_result.get("bonus", 0))
+		var period := maxi(_RULES.PERIOD_BONUS.find(bonus), 0)
+		var words := "You have set a new %s record for %s! Your bonus is %d tickets." % [_RULES.PERIOD_NAMES[period], _RULES.track_name(_track), bonus]
 		_BRIGHT.wrap(self, words, Rect2(area.position + Vector2(30.0, 54.0) * k, Vector2(570.0, 160.0) * k), int(25.0 * k), _ART.INK)
 		return
 	# Each amount runs up for a second, and the total follows it.
@@ -333,10 +338,32 @@ func _money_line(words: String, amount: int, area: Rect2, busy: bool, k: float) 
 	_ART.write(self, str(amount), area.position + Vector2(550.0, 17.0) * k, int(23.0 * k), 160.0 * k, ink, Color.TRANSPARENT, 0, 1.0)
 
 
-func _draw_trophy() -> void:
-	var page := _pages()[clampi(_shown, 0, _pages().size() - 1)]
-	if page >= 0:
-		_TROPHY.paint(_prize, Rect2(Vector2.ZERO, _prize.size), page)
+func _draw_badge() -> void:
+	var gained: Dictionary = _result.get("experience", {})
+	if not gained.is_empty():
+		_LEVEL_ART.badge(_prize, _LEVELS.RACING, _LEVELS.level_at(_points_now()), _prize.size * 0.5, _prize.size.y * 0.42)
+
+
+## The bar starts to fill as soon as its page comes round.
+func _points_now() -> int:
+	var gained: Dictionary = _result.get("experience", {})
+	return int(lerpf(float(gained["before"]), float(gained["after"]), clampf((_page_age - 0.5) / 1.6, 0.0, 1.0)))
+
+
+func _draw_experience(area: Rect2, k: float) -> void:
+	var gained: Dictionary = _result["experience"]
+	var lines: Array = gained["lines"]
+	var y := area.position.y + 62.0 * k
+	for line: Array in lines:
+		_ART.write(self, String(line[0]), Vector2(area.position.x + 50.0 * k, y), int(20.0 * k), 380.0 * k, _ART.INK, Color.TRANSPARENT, 0, 0.0)
+		_ART.write(self, "+%d" % line[1], Vector2(area.position.x + 580.0 * k, y), int(21.0 * k), 120.0 * k, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+		y += 26.0 * k
+	var points := _points_now()
+	var up := bool(gained["up"]) and points >= _LEVELS.need(int(gained["level"]))
+	var words := _LEVELS.up_words(gained) if up else "Racing level %d" % _LEVELS.level_at(points)
+	_ART.write(self, words, area.position + Vector2(50.0, 182.0) * k, int(22.0 * k), 330.0 * k, _G.LOOK.ORANGE.darkened(0.25) if up else _ART.INK, Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, _LEVEL_ART.bar_words(points), area.position + Vector2(580.0, 182.0) * k, int(17.0 * k), 250.0 * k, Color(_ART.INK, 0.8), Color.TRANSPARENT, 0, 1.0)
+	_LEVEL_ART.bar(self, _LEVELS.RACING, points, Rect2(area.position + Vector2(50.0, 202.0) * k, Vector2(530.0, 16.0) * k))
 
 
 func _time_text(seconds: float) -> String:

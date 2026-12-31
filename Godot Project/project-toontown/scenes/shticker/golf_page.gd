@@ -1,32 +1,20 @@
 extends "res://scenes/shticker/book_sheet.gd"
 
-## GolfPage. The best score on each course and hole, with the hole's par, and the thirty
-## trophies in their ten kinds. Ten trophies of any kind earn a cup, which is a Laff point.
+## GolfPage. The best score on each course and hole, with the hole's par.
 
 const _RECORDS := preload("res://scenes/golf/golf_records.gd")
 const _RULES := preload("res://scenes/golf/minigolf_rules.gd")
 const _GREEN := Color(0.25, 0.7, 0.45)
-const _AMBER := Color(0.95, 0.66, 0.2)
-const _METALS: Array[Color] = [BRONZE, SILVER, GOLD]
-const _CUPS: PackedStringArray = ["Bronze Cup", "Silver Cup", "Gold Cup"]
-const _KINDS: PackedStringArray = [
-	"Courses completed", "Courses under par", "Holes in one", "Eagles or better", "Birdies or better",
-	"Pars or better", "Multiplayer courses", "Walk In The Par wins", "Hole Some Fun wins", "Kit And Caboodle wins",
-]
 
 var _courses: Array[Tile] = []
 var _holes: Array[Sketch] = []
 var _legend: Sketch
-var _kinds: Array[Tile] = []
-var _cups: Array[Tile] = []
-var _line: Sketch
 var _pars: PackedInt32Array = []
 
 
 func _init() -> void:
 	build("Golf", [
 		["Records", FORM.icon("flag"), _GREEN, "Golfing Records"],
-		["Trophies", FORM.icon("trophy"), _AMBER, "Golfing Trophies"],
 	])
 	for at: int in _RULES.COURSE_TITLES.size():
 		_courses.append(_still(0, _GREEN, _draw_course, at))
@@ -39,13 +27,6 @@ func _init() -> void:
 		_holes.append(list)
 	_legend = Sketch.new(_draw_legend)
 	sheets[0].add_child(_legend)
-	for at: int in _KINDS.size():
-		_kinds.append(_still(1, _AMBER, _draw_kind, at))
-	for at: int in _CUPS.size():
-		_cups.append(_still(1, _AMBER, _draw_cup, at))
-	_line = Sketch.new(_draw_line)
-	sheets[1].add_child(_line)
-
 
 ## A card that only shows something.
 func _still(sheet: int, color: Color, how: Callable, at: int) -> Tile:
@@ -64,16 +45,6 @@ func seat() -> void:
 	for column: int in _holes.size():
 		_holes[column].put(Rect2(room.position.x + each * float(column) + 2.0, room.position.y + top + 2.0, each - 6.0, room.size.y - top - foot - 4.0))
 	_legend.put(Rect2(room.position.x, room.end.y - foot, room.size.x, foot))
-	var left := room.size.x * 0.76
-	var cell := Vector2(left / 2.0, room.size.y / 5.0)
-	for tile: Tile in _kinds:
-		var spot := Vector2(floorf(float(tile.at) / 5.0), float(tile.at % 5))
-		tile.put(Rect2(room.position + spot * cell, cell - Vector2(5.0, 5.0)), px)
-	var line_h := px * 3.4
-	var tall := (room.size.y - line_h) / 3.0
-	for tile: Tile in _cups:
-		tile.put(Rect2(room.position.x + left + 2.0, room.position.y + tall * float(tile.at), room.size.x - left - 4.0, tall - 5.0), px)
-	_line.put(Rect2(room.position.x + left, room.end.y - line_h, room.size.x - left, line_h))
 
 
 func fill() -> void:
@@ -82,13 +53,6 @@ func fill() -> void:
 		tile.show_as(courses[tile.at] == 0, false)
 	for list: Sketch in _holes:
 		list.queue_redraw()
-	var won := _RECORDS.trophies()
-	for tile: Tile in _kinds:
-		tile.show_as(won[tile.at * 3] == 0, false)
-	var cups := _RECORDS.cups()
-	for tile: Tile in _cups:
-		tile.show_as(cups[tile.at] == 0, false)
-	_line.queue_redraw()
 
 
 func _draw_course(tile: Tile) -> void:
@@ -144,45 +108,3 @@ func _draw_legend(on: Sketch) -> void:
 		on.draw_circle(hub, px * 0.5 - 1.5, row[0] as Color, true, -1.0, true)
 		ART.fit(on, String(row[1]), hub + Vector2(px * 0.8, 0.0), int(px * 0.92), on.size.x * 0.2, Color(FORM.INK, 0.8), 0.0)
 		x += on.size.x * 0.22
-
-
-## Three trophies of one kind, and how far the next one is.
-func _draw_kind(tile: Tile) -> void:
-	var box := tile.inside()
-	var need: Array = _RECORDS._NEED[tile.at]
-	var have := _RECORDS.history()[tile.at]
-	var side := box.size.y * 0.62
-	for step: int in 3:
-		var won := have >= int(need[step])
-		var area := Rect2(box.end.x - (side * 0.86) * float(3 - step) - 5.0, box.size.y * 0.06, side, side)
-		var bowl := cup(tile, area, _METALS[step], won)
-		if won:
-			_draw_ball(tile, Vector2(bowl.x, bowl.y), bowl.z * 0.85)
-	var wide := box.size.x - side * 2.6 - 18.0
-	ART.fit(tile, _KINDS[tile.at], Vector2(9.0, box.size.y * 0.24), px, wide, FORM.INK, 0.0)
-	var goal := 0
-	for step: int in 3:
-		if have < int(need[step]):
-			goal = int(need[step])
-			break
-	ART.fit(tile, "All three won!" if goal == 0 else "%d of %d" % [have, goal], Vector2(9.0, box.size.y * 0.52), px, wide, Color(FORM.INK, 0.78), 0.0)
-	ART.bar(tile, Rect2(11.0, box.size.y * 0.79, box.size.x - 24.0, box.size.y * 0.09), 1.0 if goal == 0 else float(have) / float(goal), 0.0, FORM.GREEN if goal > 0 else GOLD)
-
-
-func _draw_ball(on: CanvasItem, hub: Vector2, by: float) -> void:
-	on.draw_circle(hub, by, FORM.INK, true, -1.0, true)
-	on.draw_circle(hub, by * 0.84, Color.WHITE, true, -1.0, true)
-	for spot: Vector2 in [Vector2(-0.3, -0.3), Vector2(0.2, -0.4), Vector2(0.0, 0.05), Vector2(0.42, 0.1), Vector2(-0.4, 0.25), Vector2(0.12, 0.46)]:
-		on.draw_circle(hub + spot * by, by * 0.1, Color(0.68, 0.7, 0.78), true, -1.0, true)
-
-
-func _won() -> int:
-	return _RECORDS.trophies().count(1)
-
-
-func _draw_cup(tile: Tile) -> void:
-	draw_prize(tile, _CUPS[tile.at], (tile.at + 1) * 10, _won(), _METALS[tile.at], _draw_ball)
-
-
-func _draw_line(on: Sketch) -> void:
-	prose(on, "Every 10 trophies win a cup and 1 Laff point.", Rect2(6.0, 0.0, on.size.x - 12.0, on.size.y), px)

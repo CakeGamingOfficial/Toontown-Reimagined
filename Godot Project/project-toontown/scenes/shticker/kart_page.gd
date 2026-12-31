@@ -2,21 +2,18 @@ extends "res://scenes/shticker/book_sheet.gd"
 
 ## KartPage. Customize shows the toon's kart on a turntable, and a click on a part the
 ## toon owns puts it on. A kart and its parts are bought from a clerk in the Kart Shop.
-## Records are the toon's best time on each track, and Trophies are the 33 racing prizes.
+## Records are the toon's best time on each track.
 
 const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _GARAGE := preload("res://scenes/racing/kart_garage.gd")
 const _MODEL := preload("res://scenes/racing/kart_model.gd")
 const _RULES := preload("res://scenes/racing/kart_rules.gd")
-const _TROPHY := preload("res://scenes/racing/race_trophy.gd")
 const _DIR := "res://assets/gui/shticker/karts/"
 const _MAPS := "res://assets/racing/maps/"
 const _RED := Color(0.92, 0.28, 0.25)
 const _BLUE := Color(0.25, 0.6, 0.95)
-const _AMBER := Color(0.95, 0.66, 0.2)
 const _GENRES: Array[Color] = [Color(0.93, 0.4, 0.34), Color(0.4, 0.75, 0.35), Color(0.45, 0.55, 0.92)]
 const _GENRE_NAMES: PackedStringArray = ["Speedway", "Rural", "Urban"]
-const _SHELVES: PackedStringArray = ["Races Qualified", "Races Won", "Grand Prix"]
 const _MOST := 40
 const _CATEGORIES: Array[Dictionary] = [
 	{"key": "eBlockButton", "kind": "hood", "word": "Hood"},
@@ -66,17 +63,12 @@ var _files: Dictionary = {}
 var _drawing := false
 var _tracks: Array[Tile] = []
 var _record_line: Sketch
-var _prizes: Array[Tile] = []
-var _shelf_names: Array[Sketch] = []
-var _prize_line: Sketch
-var _prize := 0
 
 
 func _init() -> void:
 	build("Karts", [
 		["Customize", FORM.icon("kart"), _RED, "Kart Customizer"],
 		["Records", FORM.icon("watch"), _BLUE, "Personal Best Records"],
-		["Trophies", FORM.icon("trophy"), _AMBER, "Racing Trophies"],
 	])
 	_build_kart()
 	for at: int in _RULES.TRACK_IDS.size():
@@ -85,15 +77,6 @@ func _init() -> void:
 		sheets[1].add_child(tile)
 		_tracks.append(tile)
 	_record_line = _add(1, _draw_record_line)
-	for at: int in 33:
-		var tile := Tile.new(_AMBER, _draw_prize, at)
-		tile.pressed.connect(_choose_prize.bind(at))
-		tile.mouse_entered.connect(_choose_prize.bind(at))
-		sheets[2].add_child(tile)
-		_prizes.append(tile)
-	for at: int in _SHELVES.size():
-		_shelf_names.append(_add(2, _draw_shelf_name.bind(at)))
-	_prize_line = _add(2, _draw_prize_line)
 
 
 func _add(sheet: int, how: Callable) -> Sketch:
@@ -197,24 +180,6 @@ func seat() -> void:
 	for tile: Tile in _tracks:
 		tile.put(Rect2(room.position + Vector2(floorf(float(tile.at) / 4.0), float(tile.at % 4)) * card, card - Vector2(6.0, 6.0)), px)
 	_record_line.put(Rect2(room.position.x, room.end.y - line_h, room.size.x, line_h))
-	_seat_prizes()
-
-
-func _seat_prizes() -> void:
-	var name_h := px * 1.45
-	var line_h := px * 2.6
-	var cups := room.size.x * 0.17
-	var wide := room.size.x - cups - 6.0
-	var tall := (room.size.y - line_h) / 3.0
-	for tile: Tile in _prizes:
-		if tile.at >= 30:
-			tile.put(Rect2(room.position.x + wide + 6.0, room.position.y + float(tile.at - 30) * tall, cups, tall - 5.0), px)
-			continue
-		var cell := wide / 10.0
-		tile.put(Rect2(room.position.x + cell * float(tile.at % 10), room.position.y + floorf(float(tile.at) / 10.0) * tall + name_h, cell - 3.0, tall - name_h - 5.0), px)
-	for at: int in _shelf_names.size():
-		_shelf_names[at].put(Rect2(room.position.x, room.position.y + tall * float(at), wide, name_h))
-	_prize_line.put(Rect2(room.position.x, room.end.y - line_h, room.size.x, line_h))
 
 
 func fill() -> void:
@@ -242,7 +207,6 @@ func fill() -> void:
 	_keep.visible = _asking
 	for tile: Tile in _tracks:
 		tile.show_as(_GARAGE.personal_best(_RULES.TRACK_IDS[tile.at]) <= 0.0, false)
-	_show_prizes()
 	for sketch: Sketch in [_frame, _heading, _record_line]:
 		sketch.queue_redraw()
 	if room.size.y > 2.0:
@@ -250,13 +214,6 @@ func fill() -> void:
 	if is_visible_in_tree():
 		_show_kart()
 		_draw_pictures()
-
-
-func _show_prizes() -> void:
-	var flags := _GARAGE.trophy_flags()
-	for tile: Tile in _prizes:
-		tile.show_as(int(flags[tile.at]) != 1, tile.at == _prize)
-	_prize_line.queue_redraw()
 
 
 func _notification(what: int) -> void:
@@ -535,32 +492,3 @@ func _draw_record_line(on: Sketch) -> void:
 		if best > 0.0 and best <= _RULES.qualifying(id):
 			done += 1
 	ART.fit(on, "Speedway, Rural and Urban tracks. You have a qualifying time on %d of %d." % [done, _RULES.TRACK_IDS.size()], on.size * Vector2(0.5, 0.58), px, on.size.x - 12.0, FORM.INK)
-
-
-func _choose_prize(at: int) -> void:
-	if _prize != at:
-		_prize = at
-		_show_prizes()
-
-
-func _draw_prize(tile: Tile) -> void:
-	var box := tile.inside()
-	var side := minf(box.size.x, box.size.y) * (0.92 if tile.at < 30 else 0.86)
-	var spot := Rect2(box.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
-	if tile.dull:
-		mystery(tile, box.get_center(), minf(side * 0.7, px * 2.6), FORM.GREY)
-	else:
-		_TROPHY.paint(tile, spot, tile.at)
-
-
-func _draw_shelf_name(on: Sketch, at: int) -> void:
-	var flags := _GARAGE.trophy_flags()
-	var have := flags.slice(at * 10, at * 10 + 10).count(1) + flags.slice(at * 10, at * 10 + 10).count(1.0)
-	ART.fit(on, _SHELVES[at], Vector2(6.0, on.size.y * 0.5), px, on.size.x * 0.6, _AMBER.darkened(0.55), 0.0)
-	ART.fit(on, "%d of 10" % have, Vector2(on.size.x - 8.0, on.size.y * 0.5), px, on.size.x * 0.3, _AMBER.darkened(0.55), 1.0)
-
-
-func _draw_prize_line(on: Sketch) -> void:
-	var won := int(_GARAGE.trophy_flags()[_prize]) == 1
-	ART.fit(on, "Trophy %d: %s" % [_prize + 1, _RULES.trophy_text(_prize)], on.size * Vector2(0.5, 0.35), int(px * 1.1), on.size.x - 12.0, FORM.INK)
-	ART.fit(on, "You won this one!" if won else "Not won yet", on.size * Vector2(0.5, 0.82), px, on.size.x - 12.0, FORM.GREEN.darkened(0.45) if won else Color(FORM.INK, 0.65))

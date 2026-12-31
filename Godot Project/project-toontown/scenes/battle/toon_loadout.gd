@@ -18,7 +18,7 @@ const POCKET := 10
 const CARRY := 20
 const MAX_CARRY := 120
 ## The most Laff a Toon can have.
-const MAX_LAFF := 165
+const MAX_LAFF := 168
 ## A battle choice with this track calls an online friend. Its level is that friend's number.
 const CALL_FRIEND := -8
 const SKILL_CREDIT := 1

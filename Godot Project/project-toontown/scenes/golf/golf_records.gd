@@ -8,21 +8,9 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://golf.json"
 const _ROSTER := preload("res://scenes/toons/toon_roster.gd")
 const _RULES := preload("res://scenes/golf/minigolf_rules.gd")
-const _LOADOUT := preload("res://scenes/battle/toon_loadout.gd")
-const _NET := preload("res://scenes/net/toon_net.gd")
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 
-const _NAMES: PackedStringArray = [
-	"Courses Completed",
-	"Courses Under Par",
-	"Hole In One Shots",
-	"Eagle Or Better Shots",
-	"Birdie Or Better Shots",
-	"Par Or Better Shots",
-	"Multiplayer Courses Completed",
-	"Walk In The Par Wins",
-	"Hole Some Fun Wins",
-	"The Hole Kit And Caboodle Wins",
-]
+const _KINDS := 10
 ## TrophyRequirements, three levels each. Par Or Better is the one counter
 ## the original increments with no cap.
 const _NEED := [
@@ -54,7 +42,7 @@ static var _note := ""
 
 
 static func history() -> PackedInt32Array:
-	return _copy_ints(_row().get("history", []), _NAMES.size())
+	return _copy_ints(_row().get("history", []), _KINDS)
 
 
 static func hole_best() -> PackedInt32Array:
@@ -65,37 +53,14 @@ static func course_best() -> PackedInt32Array:
 	return _copy_ints(_row().get("courses", []), _RULES.COURSE_TITLES.size())
 
 
-static func trophies() -> PackedByteArray:
+## Cups from before there were levels: one for every ten trophies, and each gave a Laff point.
+static func old_cups() -> int:
 	var counts := history()
-	var won := PackedByteArray()
-	for index in _NEED.size():
-		var need: Array = _NEED[index]
-		for level in need.size():
-			won.append(1 if counts[index] >= need[level] else 0)
-	return won
-
-
-static func cups() -> PackedByteArray:
-	var won := trophies()
-	var total := 0
-	for flag in won:
-		total += int(flag)
-	var each := won.size() / _CUPS
-	var owned := PackedByteArray()
-	for cup in _CUPS:
-		owned.append(1 if total >= (cup + 1) * each else 0)
-	return owned
-
-
-static func trophy_text(index: int) -> String:
-	var flat := 0
-	for group in _NEED.size():
-		var need: Array = _NEED[group]
-		for level in need.size():
-			if flat == index:
-				return "%d %s" % [need[level], _NAMES[group]]
-			flat += 1
-	return ""
+	var won := 0
+	for index: int in _NEED.size():
+		for goal: int in _NEED[index]:
+			won += int(counts[index] >= goal)
+	return mini(won / 10, _CUPS)
 
 
 static func note() -> String:
@@ -120,11 +85,10 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	var row: Array = scores[slot]
 	var holes: Array = game.get("holes", [])
 	var record := _row()
-	var counts := _copy_ints(record.get("history", []), _NAMES.size())
+	var counts := _copy_ints(record.get("history", []), _KINDS)
 	var holes_best := _copy_ints(record.get("holes", []), _RULES.HOLE_TITLES.size())
 	var courses_best := _copy_ints(record.get("courses", []), _RULES.COURSE_TITLES.size())
-	var before_trophies := _flags_from(counts)
-	var before_cups := _cups_from(before_trophies)
+	var earned := []
 	var lines: PackedStringArray = []
 	var total := 0
 	var par_sum := 0
@@ -141,6 +105,7 @@ static func award(match_id: int, game: Dictionary) -> bool:
 		var par := int(_RULES.hole(hole_id).get("par", 3))
 		par_sum += par
 		var diff := strokes - par
+		earned.append(["Hole", _worth(strokes, diff)])
 		if strokes == 1:
 			_bump(counts, _HOLE_IN_ONE)
 		if diff <= -2:
@@ -161,38 +126,41 @@ static func award(match_id: int, game: Dictionary) -> bool:
 	_bump(counts, _COURSES_COMPLETED)
 	if total < par_sum:
 		_bump(counts, _UNDER_PAR)
+		earned.append(["Under par", 30])
 	var course := int(game.get("course", 0))
 	var names: Array = game.get("names", [])
 	if names.size() > 1:
 		_bump(counts, _MULTIPLAYER)
+		if _won_course(slot, scores, game.get("aims", [])):
+			earned.append(["Won the round", 40])
 		if _won_course(slot, scores, game.get("aims", [])) and course >= 0 and course < 3:
 			_bump(counts, 7 + course)
 	if course >= 0 and course < courses_best.size():
 		if courses_best[course] == 0 or total < courses_best[course]:
 			courses_best[course] = total
 			lines.append("New best: %s %d" % [_RULES.course_title(course), total])
-	var after := _flags_from(counts)
-	for index in after.size():
-		if after[index] == 1 and before_trophies[index] == 0:
-			if lines.size() < 3:
-				lines.append("New trophy: %s" % trophy_text(index))
-	var after_cups := _cups_from(after)
-	var new_cups := 0
-	for index in after_cups.size():
-		if after_cups[index] == 1 and before_cups[index] == 0:
-			new_cups += 1
-	if new_cups > 0:
-		var loadout := _LOADOUT.for_selected()
-		loadout.set_hp(loadout.max_hp + new_cups, loadout.max_hp + new_cups)
-		loadout.save()
-		_NET.persist_laff(_ROSTER.avatar_id(), loadout.hp, loadout.max_hp)
-		lines.append("Laff +%d" % new_cups)
+	var gained := _LEVELS.earn(_LEVELS.GOLF, earned)
+	if not gained.is_empty():
+		lines.append("+%d golf experience" % gained["gained"])
+		if bool(gained["up"]):
+			lines.append("Golf " + _LEVELS.up_words(gained))
 	record["history"] = counts
 	record["holes"] = holes_best
 	record["courses"] = courses_best
 	_write()
 	_note = "\n".join(lines)
 	return true
+
+
+## Every hole counts, and a good score on it counts for more.
+static func _worth(strokes: int, over: int) -> int:
+	if strokes == 1:
+		return 85
+	if over <= -2:
+		return 60
+	if over == -1:
+		return 45
+	return 35 if over == 0 else 25
 
 
 static func _won_course(slot: int, scores: Array, aims: Array) -> bool:
@@ -225,26 +193,6 @@ static func _bump(counts: PackedInt32Array, index: int) -> void:
 	if cap > 0 and counts[index] >= cap:
 		return
 	counts[index] += 1
-
-
-static func _flags_from(counts: PackedInt32Array) -> PackedByteArray:
-	var won := PackedByteArray()
-	for index in _NEED.size():
-		var need: Array = _NEED[index]
-		for level in need.size():
-			won.append(1 if counts[index] >= need[level] else 0)
-	return won
-
-
-static func _cups_from(won: PackedByteArray) -> PackedByteArray:
-	var total := 0
-	for flag in won:
-		total += int(flag)
-	var each := won.size() / _CUPS
-	var owned := PackedByteArray()
-	for cup in _CUPS:
-		owned.append(1 if total >= (cup + 1) * each else 0)
-	return owned
 
 
 static func _row() -> Dictionary:

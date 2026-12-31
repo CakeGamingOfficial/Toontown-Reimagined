@@ -28,7 +28,7 @@ const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 165\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 168\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -203,6 +203,8 @@ const _WORDS: Dictionary = {
 	"timescale": "timescale",
 	"slowmo": "timescale",
 	"settime": "settime",
+	"level": "level",
+	"activitylevel": "level",
 	"win": "win",
 	"endbattle": "win",
 	"victory": "win",
@@ -215,7 +217,7 @@ const _USAGE := {
 	"help": "~help",
 	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
 	"hp": "~hp 15",
-	"maxhp": "~maxhp 165",
+	"maxhp": "~maxhp 168",
 	"run": "~run",
 	"oobe": "~oobe",
 	"getpos": "~getpos",
@@ -269,6 +271,7 @@ const _USAGE := {
 	"showzones": "~showzones",
 	"timescale": "~timescale 0.2, or ~timescale 1",
 	"settime": "~settime 18, or ~settime off",
+	"level": "~level fishing 5",
 	"win": "~win",
 	"mark": "~mark, then ~back",
 	"back": "~back",
@@ -280,7 +283,7 @@ const _ABOUT := {
 	"help": "Lists examples of the magic words.",
 	"tp": "Teleports you to a playground, street, Cog HQ, Cog HQ lobby or your estate.",
 	"hp": "Sets your laff. With no number, it tells you what your laff is.",
-	"maxhp": "Sets your laff limit, from 15 to 165, and fills your laff up to it.",
+	"maxhp": "Sets your laff limit, from 15 to 168, and fills your laff up to it.",
 	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
 	"oobe": "Frees the camera from your toon so you can fly it around. Say it again to go back.",
 	"getpos": "Tells you your toon's exact X, Y and Z position, and which district you are in.",
@@ -334,6 +337,7 @@ const _ABOUT := {
 	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
 	"timescale": "Slows the whole game down or speeds it up, from 0.05 to 8. 1 is normal.",
 	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the clock.",
+	"level": "Sets your racing, golf or fishing level, from 1 to 20.",
 	"win": "Wins the battle you are in right away.",
 	"mark": "Remembers the spot where you are standing, so ~back can return you to it.",
 	"back": "Returns you to the spot you saved with ~mark, even from another place.",
@@ -686,6 +690,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _show_zones(scene)
 		"timescale":
 			return _time_scale(args)
+		"level":
+			return _set_level(args)
 		"settime":
 			return _set_time(scene, args)
 		"win":
@@ -1082,7 +1088,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 165, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, maxed every Cog suit, Protobot too, and discovered everyone in the Cog Gallery. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
+		return "Maxed laff to 168, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, maxed every Cog suit, Protobot too, and discovered everyone in the Cog Gallery. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
 
 
@@ -1642,6 +1648,15 @@ static func _time_scale(args: PackedStringArray) -> String:
 		return "Time scale has to be from 0.05 to 8."
 	Engine.time_scale = scale
 	return "Time scale is %.2f." % scale
+
+
+static func _set_level(args: PackedStringArray) -> String:
+	var levels: GDScript = load("res://scenes/activities/activity_levels.gd")
+	var which := args[0].to_lower() if not args.is_empty() else ""
+	if args.size() < 2 or not (levels.get("ALL") as PackedStringArray).has(which) or not args[1].is_valid_int():
+		return "Use ~level racing 5, ~level golf 5 or ~level fishing 5."
+	levels.call("set_level", which, int(args[1]))
+	return "Your %s level is now %d." % [which, levels.call("level", which)]
 
 
 static func _set_time(scene: Node, args: PackedStringArray) -> String:

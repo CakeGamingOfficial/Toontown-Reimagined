@@ -158,7 +158,7 @@ func _greet() -> void:
 		await _reply(_NEXT_TIME)
 	elif _PARTY.hosting():
 		await _reply(_TOO_MANY)
-	elif _BEANS.pouch() + _BEANS.bank() < 100:
+	elif _BEANS.spendable() < 100:
 		await _reply(_MIN_COST)
 	else:
 		_say(_ON_YOUR_WAY, 1.2)

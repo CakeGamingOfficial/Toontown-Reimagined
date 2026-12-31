@@ -92,7 +92,7 @@ func _px(tall: float) -> int:
 
 ## Works out again what a fill would buy, after a choice or a purchase.
 func refresh() -> void:
-	_buys = _FILL.plan(loadout, int(_BEANS.pouch()), _chosen)
+	_buys = _FILL.plan(loadout, int(_BEANS.spendable()), _chosen)
 	_order.say(_FILL.ORDER_NAMES[int(_chosen["order"])])
 	for track in _shares.size():
 		var share := int(_chosen["shares"][track])
@@ -158,6 +158,6 @@ func _summary() -> String:
 		return "Buys %d %s for %d %s, for %s in all." % [amount, "gag" if amount == 1 else "gags", amount, "jellybean" if amount == 1 else "jellybeans", after]
 	if loadout.pouch_full():
 		return "Your pouch is full. These choices are kept for next time."
-	if int(_BEANS.pouch()) <= 0:
+	if int(_BEANS.spendable()) <= 0:
 		return "You are out of jellybeans. These choices are kept for next time."
 	return "There is nothing to buy with these choices."

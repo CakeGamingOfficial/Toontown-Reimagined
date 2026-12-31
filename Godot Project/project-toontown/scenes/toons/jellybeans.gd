@@ -79,6 +79,12 @@ static func buy_next_vault() -> bool:
 	return true
 
 
+## Every jellybean this toon can pay with. Shops take them from the jar first, then the
+## bank, then the vault.
+static func spendable() -> int:
+	return pouch() + bank() + vault()
+
+
 ## This toon's jar size. The book, the bank, and the trolley all read it.
 static func pouch_limit() -> int:
 	_ensure()

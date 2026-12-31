@@ -347,7 +347,7 @@ func _show_page(page: String) -> void:
 			var old_name := String(_KENNEL.current().get("name", ""))
 			ask += "\nYou'll lose %s for good!" % (old_name if old_name != "" else "your Doodle")
 		(root.get_meta("text") as Label).text = ask
-		(root.get_meta("money") as Label).text = str(_BEANS.pouch() + _BEANS.bank())
+		(root.get_meta("money") as Label).text = str(_BEANS.spendable())
 		_preview.show_pet(offer["dna"], "")
 	elif page == "return":
 		var record := _KENNEL.current()
@@ -360,9 +360,9 @@ func _show_offer() -> void:
 	(root.get_meta("pet_name") as Label).text = "Name: ???"
 	var gender := "Boy" if int(offer["gender"]) == 1 else "Girl"
 	(root.get_meta("desc") as Label).text = "Gender: %s\nCost: %d jellybeans\nTraits: %s" % [gender, int(offer["cost"]), String(offer.get("blurb", "Standard"))]
-	(root.get_meta("money") as Label).text = str(_BEANS.pouch() + _BEANS.bank())
+	(root.get_meta("money") as Label).text = str(_BEANS.spendable())
 	var adopt := root.get_meta("adopt") as TextureButton
-	adopt.disabled = int(offer["cost"]) > _BEANS.pouch() + _BEANS.bank()
+	adopt.disabled = int(offer["cost"]) > _BEANS.spendable()
 	adopt.modulate = Color(0.55, 0.55, 0.55) if adopt.disabled else Color.WHITE
 	_preview.show_pet(offer["dna"], "")
 
@@ -374,7 +374,7 @@ func _step(direction: int) -> void:
 
 func _to_names() -> void:
 	var offer: Dictionary = _pets[_index]
-	if int(offer["cost"]) > _BEANS.pouch() + _BEANS.bank():
+	if int(offer["cost"]) > _BEANS.spendable():
 		return
 	_show_page("name")
 
@@ -698,7 +698,7 @@ func _layout() -> void:
 		var jar := page.get_node_or_null("BeanJar") as TextureRect
 		if jar != null:
 			# The number is all the beans this toon can spend, so a bank can fill the jar too.
-			_JAR.show(jar, page.get_meta("money"), _BEANS.pouch() + _BEANS.bank(), _BEANS.pouch_limit())
+			_JAR.show(jar, page.get_meta("money"), _BEANS.spendable(), _BEANS.pouch_limit())
 	if _picture.visible and _page == "choose":
 		var board := (_pages["choose"] as Control).get_child(0) as Control
 		# Cream window inside PetShopInterface_MainPannel, measured on the card.
