@@ -64,6 +64,9 @@ static func key(item: Dictionary) -> String:
 ## Where the picture is taken from.
 static func angle(item: Dictionary) -> Vector3:
 	match String(item.get("kind", "")):
+		"accessory":
+			if String(record(item).get("slot", "")) == "backpack":
+				return Vector3(-0.55, 0.45, -1.0)  # The side that shows when it is worn.
 		"clothing":
 			return Vector3(-0.2, 0.12, -1.0)  # Toons face away from the camera until they are turned.
 		"window":

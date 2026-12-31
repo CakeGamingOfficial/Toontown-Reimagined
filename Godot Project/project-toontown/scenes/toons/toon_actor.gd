@@ -2034,7 +2034,7 @@ func _place_accessory(body: Node, item: Dictionary, key: String, anchor_name: St
 const _WOOL_HAT := 1.18
 const _WOOL_LIFT := Vector3(0.0, 0.0, 0.1)
 ## Bows, hearts, crowns, and other hats that leave a sheep's big front curl showing.
-const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175]
+const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175, 198]
 
 
 func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
